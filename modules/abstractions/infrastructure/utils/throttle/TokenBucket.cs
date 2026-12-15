@@ -58,7 +58,7 @@ public sealed class TokenBucket : IDisposable {
                     return;
             }
 
-            await Task.Delay(10, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("TokenBucket.DelayMs"), ct).ConfigureAwait(false);
         }
     }
 

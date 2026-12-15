@@ -5,7 +5,7 @@ namespace Infrastructure.Utils.Cpu;
 /// </summary>
 public static class CpuParallelism {
     private static readonly int _coreCount = Environment.ProcessorCount;
-    private static readonly ExpiringValue<double> _loadCache = new(MeasureCpuLoad, TimeSpan.FromSeconds(1));
+    private static readonly ExpiringValue<double> _loadCache = new(MeasureCpuLoad, FeatureFlagCatalog.GetTimeSpan("CpuParallelism.DurationMs"));
 
     private static WindowsCpuBaseline _windowsBaseline;
     private static FallbackCpuBaseline _fallbackBaseline;

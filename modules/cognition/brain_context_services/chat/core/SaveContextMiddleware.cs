@@ -57,7 +57,7 @@ public sealed partial class SaveContextMiddleware : ServiceEntity, IChatMiddlewa
             } catch (Exception ex) when (attempt == 1) {
                 _logger?.LogError(ex, "[SaveContext] 上下文保存失败（尝试 {Attempt}/2），即将重试", attempt);
                 try {
-                    await Task.Delay(TimeSpan.FromMilliseconds(200), ct).ConfigureAwait(false);
+                    await Task.Delay(FeatureFlagCatalog.GetTimeSpan("SaveContextMiddleware.DelayMs"), ct).ConfigureAwait(false);
                 } catch (OperationCanceledException) {
                     throw;
                 }

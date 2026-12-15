@@ -139,7 +139,7 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
             _managedPanes.Add(paneId);
             _windowTarget = paneId;
 
-            await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("TmuxPaneBackend.DelayMs"), cancellationToken).ConfigureAwait(false);
             await SendCommandToPaneAsync(paneId, command, cancellationToken).ConfigureAwait(false);
 
             return new JoinCode.Abstractions.Interfaces.CreatePaneResult { PaneId = paneId, BackendType = JoinCode.Abstractions.Interfaces.BackendType.Tmux };
@@ -155,7 +155,7 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
 
         _managedPanes.Add(newPaneId);
 
-        await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("TmuxPaneBackend.Delay1Ms"), cancellationToken).ConfigureAwait(false);
         await SendCommandToPaneAsync(newPaneId, command, cancellationToken).ConfigureAwait(false);
         await RebalancePanesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -171,7 +171,7 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
             _managedPanes.Add(paneId);
             _windowTarget = "claude-swarm:swarm-view";
 
-            await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("TmuxPaneBackend.Delay2Ms"), cancellationToken).ConfigureAwait(false);
             await SendCommandToPaneAsync(paneId, command, cancellationToken).ConfigureAwait(false);
 
             return new JoinCode.Abstractions.Interfaces.CreatePaneResult { PaneId = paneId, BackendType = JoinCode.Abstractions.Interfaces.BackendType.Tmux };
@@ -187,7 +187,7 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
 
         _managedPanes.Add(newPaneId);
 
-        await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("TmuxPaneBackend.Delay3Ms"), cancellationToken).ConfigureAwait(false);
         await RunTmuxAsync(GetSwarmTmuxArgs("send-keys", "-t", newPaneId, command, "Enter"), cancellationToken).ConfigureAwait(false);
         await RebalancePanesAsync(cancellationToken).ConfigureAwait(false);
 

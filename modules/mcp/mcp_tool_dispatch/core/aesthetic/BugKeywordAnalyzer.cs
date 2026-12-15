@@ -6,12 +6,12 @@ namespace McpToolRegistry;
 /// </summary>
 public sealed class BugKeywordAnalyzer : IAestheticAnalyzer {
     private const string CooldownKey = "bug-keyword-alert";
-    private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan Cooldown = FeatureFlagCatalog.GetTimeSpan("BugKeywordAnalyzer.CooldownMs");
     private readonly CooldownService _cooldown;
     private static readonly Regex BugKeywordsRegex = new(
         @"\b(BUG|FIXME|HACK|WORKAROUND|XXX)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
-        TimeSpan.FromMilliseconds(50));
+        FeatureFlagCatalog.GetTimeSpan("BugKeywordAnalyzer.DurationMs"));
 
     /// <summary>
     /// 构造 bug 关键字分析器 — 注入可选冷却服务，默认用全局单例

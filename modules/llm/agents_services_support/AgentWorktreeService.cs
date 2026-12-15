@@ -153,7 +153,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
                 $"branch -D {session.BranchName}",
                 cancellationToken).ConfigureAwait(false);
 
-            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("AgentWorktreeService.DelayMs"), cancellationToken).ConfigureAwait(false);
 
             await RemoveSessionAsync(agentId).ConfigureAwait(false);
 

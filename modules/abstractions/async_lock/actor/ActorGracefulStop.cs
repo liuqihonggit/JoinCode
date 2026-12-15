@@ -49,7 +49,7 @@ public static class ActorGracefulStop {
         cts.CancelAfter(timeout);
         try {
             while (!lifecycle.IsDisposed) {
-                await Task.Delay(10, cts.Token).ConfigureAwait(false);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("ActorGracefulStop.DelayMs"), cts.Token).ConfigureAwait(false);
             }
         } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
             throw new TimeoutException($"GracefulStop 超时 {timeout.TotalMilliseconds:F0}ms,Actor 未终止");

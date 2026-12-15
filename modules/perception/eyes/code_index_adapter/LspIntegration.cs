@@ -35,7 +35,7 @@ public sealed partial class LspIntegration : ServiceEntity, IDisposable {
     private void OnLspDocumentChanged(object? sender, DocumentChangedEventArgs e) {
         if (_disposed != 0) return;
 
-        _ = SafeUpdateAsync(e.FilePath, _updateCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _updateCts.Token).ConfigureAwait(false);
+        _ = SafeUpdateAsync(e.FilePath, _updateCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("LspIntegration.WaitTimeoutMs"), _updateCts.Token).ConfigureAwait(false);
     }
 
     /// <summary>

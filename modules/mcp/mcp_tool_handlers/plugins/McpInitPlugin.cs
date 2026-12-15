@@ -26,7 +26,7 @@ public sealed partial class McpInitPlugin : WorkflowPluginBase {
         var logger = serviceProvider.GetService<ILogger<McpInitPlugin>>();
         var sw = PerfTimer.Start("  McpInit DI解析");
         try {
-            using var cts = TimeoutHelper.CreateLinkedTimeout(cancellationToken, TimeSpan.FromSeconds(15));
+            using var cts = TimeoutHelper.CreateLinkedTimeout(cancellationToken, FeatureFlagCatalog.GetTimeSpan("McpInitPlugin.LinkedTimeoutMs"));
             var mcpService = serviceProvider.GetRequiredService<IMcpService>();
             sw?.Stop();
             await mcpService.InitializeAsync(serviceProvider, cts.Token).ConfigureAwait(false);

@@ -13,13 +13,13 @@ internal sealed class CrossProcessLock : IDisposable {
     internal const string LeaseSuffix = ".jcclease";
 
     /// <summary>默认 TTL — 最后一次续期后超过该时长视为 owner 已崩溃。</summary>
-    internal static readonly TimeSpan DefaultTtl = TimeSpan.FromSeconds(15);
+    internal static readonly TimeSpan DefaultTtl = FeatureFlagCatalog.GetTimeSpan("CrossProcessLock.DefaultTtlMs");
 
     /// <summary>心跳间隔 — TTL 的 1/3，容忍两次连续丢失。</summary>
-    private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan HeartbeatInterval = FeatureFlagCatalog.GetTimeSpan("CrossProcessLock.HeartbeatIntervalMs");
 
     /// <summary>时钟容差 — 跨进程文件时间戳与本地时钟的允许偏差。</summary>
-    private static readonly TimeSpan ClockSkewTolerance = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ClockSkewTolerance = FeatureFlagCatalog.GetTimeSpan("CrossProcessLock.ClockSkewToleranceMs");
 
     /// <summary>租约文件超过该大小时心跳触发压缩重写。</summary>
     private static readonly int MaxLeaseFileBytes = FeatureFlagCatalog.GetInt("CrossProcessLock.MaxLeaseFileBytes"); // yaml默认 32 * 1024

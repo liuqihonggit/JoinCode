@@ -239,7 +239,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
             });
 
             // 接收消息循环（带读超时保护，防对端挂死）
-            var wsReadTimeout = TimeSpan.FromSeconds(30);
+            var wsReadTimeout = FeatureFlagCatalog.GetTimeSpan("BridgeServer.WsReadTimeoutMs");
             var wsReadTimeoutMs = Environment.GetEnvironmentVariable(JccEnvVar.ResilienceWsReadTimeoutMs.ToValue());
             if (wsReadTimeoutMs is not null && int.TryParse(wsReadTimeoutMs, out var ms) && ms > 0)
                 wsReadTimeout = TimeSpan.FromMilliseconds(ms);
@@ -536,7 +536,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
         var bytes = Encoding.UTF8.GetBytes(json);
 
         using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        writeCts.CancelAfter(TimeSpan.FromSeconds(10));
+        writeCts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("BridgeServer.CancelAfterMs"));
         try {
             await webSocket.SendAsync(
                 new ArraySegment<byte>(bytes),

@@ -7,7 +7,8 @@
   3. flags 的 key 集合必须与 JccFeatureFlag 枚举成员一一对应；
   4. 每个 env 必须以 JCC_ 开头（防止写了没人能覆盖的开关）；
   5. thresholds 与 parameters 的每个 key 必须有 FeatureFlagCatalog.Get*("key") 消费点
-     （防止 YAML 写了却没人读的孤孤立项 / 删了消费点没清 YAML）。
+     （防止 YAML 写了却没人读的孤孤立项 / 删了消费点没清 YAML）；
+  6. 生产代码不得裸写时长字面量（TimeSpan.From*(数字) / Task.Delay(数字) / CancelAfter(数字)）。
 
 零第三方依赖：用极简解析器读取本文件的固定结构（单层 key:value + `- key:` 序列），
 避免 pyyaml 缺失导致门禁静默空转。
@@ -38,6 +39,30 @@ TUI_ALLOWED_TYPES = {"int", "long", "double"}
 TUI_CONSUMER_RE = re.compile(r'TuiParams\.Get(?:Int|Long|Double)\("([^"]+)"\)')
 REQUIRED_FIELDS = {"key", "env", "type", "default", "fail_safe", "group", "description"}
 SECTIONS = ("flags", "thresholds", "parameters")
+
+# 裸写时长字面量（TimeSpan.From*(<数字>) / Task.Delay(<数字>)）检查。
+# 依赖边界之外的工程拿不到参数目录：独立 CLI 工具节点（cli_nodes groups）与上游原语程序集
+# （abstractions_primitives_*，反向引用会成环）。PluginErrors 是错误提示文案里的示例字符串。
+TIME_LITERAL_ALLOWLIST = {
+    "modules/tools/cli_nodes/groups/web/private/WebCommands.cs",
+    "modules/tools/cli_nodes/groups/web/private/WebLlm.cs",
+    "modules/tools/cli_nodes/groups/tools/private/ToolSkillCommands.cs",
+    "modules/tools/cli_nodes/groups/system/private/SystemCommands.cs",
+    "modules/tools/cli_nodes/groups/system/private/SystemConfigCommands.cs",
+    "modules/tools/cli_nodes/groups/media/private/MediaCommands.cs",
+    "modules/tools/cli_nodes/groups/media/private/MediaLlm.cs",
+    "modules/tools/cli_nodes/groups/media/private/MediaStateCommands.cs",
+    "modules/tools/cli_nodes/groups/code/private/CodeLlm.cs",
+    "modules/tools/cli_nodes/groups/code/private/LspConnection.cs",
+    "modules/plugins/plugins_contracts/plugin_core/PluginErrors.cs",
+    "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliAuthorizationBroker.cs",
+    "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs",
+    "modules/abstractions/abstractions_primitives_http/src/SocketsHttpHandlerFactory.cs",
+    "modules/abstractions/abstractions_primitives_clock/src/ActiveRuntimeClock.cs",
+}
+TIME_LITERAL_RE = re.compile(
+    r"TimeSpan\.From(?:Seconds|Minutes|Milliseconds|Hours|Days)\(\s*[0-9]|(?:Task\.Delay|CancelAfter)\(\s*[0-9]"
+)
 
 
 def fail(message: str) -> None:
@@ -193,6 +218,33 @@ def verify_tui_params() -> int:
     return len(declared)
 
 
+def verify_time_literals() -> None:
+    """禁止在生产代码裸写时长字面量：所有时长须走 FeatureFlagCatalog.GetTimeSpan / TuiParams。"""
+    offenders: list[str] = []
+    for root in SOURCE_ROOTS:
+        if not root.exists():
+            continue
+        for file in root.rglob("*.cs"):
+            parts = file.as_posix()
+            if any(p in parts for p in ("/obj/", "/bin/", ".g.cs")):
+                continue
+            if any(seg == "tests" or seg.endswith("_tests") or seg.endswith(".Tests")
+                   for seg in file.relative_to(REPO).parts):
+                continue
+            rel = file.relative_to(REPO).as_posix()
+            if rel in TIME_LITERAL_ALLOWLIST:
+                continue
+            try:
+                text = file.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            for line_no, line in enumerate(text.splitlines(), 1):
+                if TIME_LITERAL_RE.search(line):
+                    offenders.append(f"{rel}:{line_no}")
+    if offenders:
+        fail(f"发现未接 YAML 的时长字面量（{len(offenders)} 处，改用 FeatureFlagCatalog.GetTimeSpan / 登记参数）: {offenders[:10]}")
+
+
 def main() -> None:
     """执行全部检查。"""
     if not CATALOG_FILE.exists():
@@ -235,6 +287,7 @@ def main() -> None:
         fail(f"flags 与 JccFeatureFlag 枚举不一致；缺少={missing}，多出={extra}")
 
     tui_count = verify_tui_params()
+    verify_time_literals()
     summary = (
         f"[OK] 开关目录通过：{len(document['flags'])} 开关 / "
         f"{len(document['thresholds'])} 阈值 / {len(document['parameters'])} 参数 / "

@@ -439,7 +439,7 @@ public sealed class CliSession {
                 result = await command.ExecuteAsync(context).ConfigureAwait(false);
             } else {
                 var execTask = command.ExecuteAsync(context);
-                var timeoutTask = Task.Delay(TimeSpan.FromSeconds(5), context.CancellationToken);
+                var timeoutTask = Task.Delay(FeatureFlagCatalog.GetTimeSpan("CliSession.DelayMs"), context.CancellationToken);
 
                 if (await Task.WhenAny(execTask, timeoutTask).ConfigureAwait(false) == timeoutTask) {
                     var taskId = Guid.NewGuid().ToString("N")[..8];

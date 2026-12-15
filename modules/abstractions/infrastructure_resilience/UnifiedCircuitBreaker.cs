@@ -96,7 +96,7 @@ public sealed partial class UnifiedCircuitBreaker : IDisposable {
 
         Name = name;
         _failureThreshold = failureThreshold;
-        _openDuration = openDuration ?? TimeSpan.FromSeconds(30);
+        _openDuration = openDuration ?? FeatureFlagCatalog.GetTimeSpan("UnifiedCircuitBreaker.DurationMs");
         _halfOpenMaxProbe = halfOpenMaxProbe;
     }
 

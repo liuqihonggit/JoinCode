@@ -13,7 +13,7 @@ internal sealed class DshFileReferenceService {
     internal const int DefaultMaxEntries = 50_000;
 
     /// <summary>索引缓存时长：避免每次击键都全树遍历</summary>
-    internal static readonly TimeSpan DefaultCacheTtl = TimeSpan.FromSeconds(5);
+    internal static readonly TimeSpan DefaultCacheTtl = FeatureFlagCatalog.GetTimeSpan("DshFileReferenceService.DefaultCacheTtlMs");
 
     /// <summary>默认排除目录（版本库/依赖/构建产物，对齐 DSH 默认清单）</summary>
     private static readonly FrozenSet<string> ExcludedDirectories = new[] {

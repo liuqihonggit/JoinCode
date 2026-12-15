@@ -239,11 +239,11 @@ public partial class PluginManager {
             _deps.Logger?.LogDebug("通知插件 {Consumer} 放弃对 {Plugin} 的资源引用", consumer, pluginName);
         }
 
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        var deadline = DateTime.UtcNow + FeatureFlagCatalog.GetTimeSpan("PluginManager.DurationMs");
         while (DateTime.UtcNow < deadline) {
             var refCounts = graph.GetReferenceCounts(pluginName);
             if (refCounts.Values.All(c => c == 0)) return true;
-            await Task.Delay(100, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("PluginManager.DelayMs"), ct).ConfigureAwait(false);
         }
 
         _deps.Logger?.LogWarning("插件 {Plugin} Prepare 阶段超时,引用计数未归零,回退强制卸载", pluginName);

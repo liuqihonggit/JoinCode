@@ -66,7 +66,7 @@ public sealed partial class StdioProcessManager : IAsyncDisposable {
         _stdoutReadTask = Task.Run(() => ReadStdoutAsync(_readCts.Token), ct);
         _stderrReadTask = Task.Run(() => ReadStderrAsync(_readCts.Token), ct);
 
-        await Task.Delay(500, ct).ConfigureAwait(false);
+        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.DelayMs"), ct).ConfigureAwait(false);
 
         _logger?.LogInformation("[StdioManager] 进程已启动, PID: {Pid}", _process.Id);
     }
@@ -95,17 +95,17 @@ public sealed partial class StdioProcessManager : IAsyncDisposable {
         ArgumentNullException.ThrowIfNull(predicate);
         if (timeout.HasValue && timeout.Value < TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(timeout), timeout.Value, "超时时间不能为负数");
-        timeout ??= TimeSpan.FromSeconds(30);
+        timeout ??= FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.DurationMs");
         var startTime = _clock.GetUtcNow();
 
         while (_clock.GetUtcNow() - startTime < timeout) {
             ct.ThrowIfCancellationRequested();
 
             if (await _outputChannel.TryPredicateAsync(predicate, ct).ConfigureAwait(false)) {
-                return await _outputChannel.GetAllAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                return await _outputChannel.GetAllAsync(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.Duration1Ms"), ct).ConfigureAwait(false);
             }
 
-            await Task.Delay(50, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.Delay1Ms"), ct).ConfigureAwait(false);
         }
 
         throw new TimeoutException($"[TRN020] 等待输出超时 (>{timeout.Value.TotalSeconds}s)");
@@ -113,23 +113,23 @@ public sealed partial class StdioProcessManager : IAsyncDisposable {
 
     /// <summary>清空 stdout 缓冲区</summary>
     public Task ClearOutputAsync() =>
-        _outputChannel.ClearAsync(TimeSpan.FromSeconds(5));
+        _outputChannel.ClearAsync(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.Duration2Ms"));
 
     /// <summary>获取 stdout 全部内容（用换行符连接）</summary>
     public Task<string> GetOutputAsync() =>
-        _outputChannel.GetAllAsync(TimeSpan.FromSeconds(5));
+        _outputChannel.GetAllAsync(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.Duration3Ms"));
 
     /// <summary>获取 stdout 自上次以来的增量内容</summary>
     public Task<string> GetOutputIncrementalAsync() =>
-        _outputChannel.GetIncrementalAsync(TimeSpan.FromSeconds(5));
+        _outputChannel.GetIncrementalAsync(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.Duration4Ms"));
 
     /// <summary>获取 stderr 全部内容（用换行符连接）</summary>
     public Task<string> GetErrorAsync() =>
-        _errorChannel.GetAllAsync(TimeSpan.FromSeconds(5));
+        _errorChannel.GetAllAsync(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.Duration5Ms"));
 
     /// <summary>获取 stderr 自上次以来的增量内容</summary>
     public Task<string> GetErrorIncrementalAsync() =>
-        _errorChannel.GetIncrementalAsync(TimeSpan.FromSeconds(5));
+        _errorChannel.GetIncrementalAsync(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.Duration6Ms"));
 
     /// <summary>
     /// 等待并读取 stderr，直到满足条件或超时
@@ -145,17 +145,17 @@ public sealed partial class StdioProcessManager : IAsyncDisposable {
         ArgumentNullException.ThrowIfNull(predicate);
         if (timeout.HasValue && timeout.Value < TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(timeout), timeout.Value, "超时时间不能为负数");
-        timeout ??= TimeSpan.FromSeconds(30);
+        timeout ??= FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.Duration7Ms");
         var startTime = _clock.GetUtcNow();
 
         while (_clock.GetUtcNow() - startTime < timeout) {
             ct.ThrowIfCancellationRequested();
 
             if (await _errorChannel.TryPredicateAsync(predicate, ct).ConfigureAwait(false)) {
-                return await _errorChannel.GetAllAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                return await _errorChannel.GetAllAsync(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.Duration8Ms"), ct).ConfigureAwait(false);
             }
 
-            await Task.Delay(50, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.Delay2Ms"), ct).ConfigureAwait(false);
         }
 
         throw new TimeoutException($"[TRN021] 等待stderr输出超时 (>{timeout.Value.TotalSeconds}s)");
@@ -207,7 +207,7 @@ public sealed partial class StdioProcessManager : IAsyncDisposable {
         try {
             while (!ct.IsCancellationRequested) {
                 var line = await _stdoutReader.ReadLineAsync()
-                    .WaitAsync(TimeSpan.FromSeconds(30), ct)
+                    .WaitAsync(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.WaitTimeoutMs"), ct)
                     .ConfigureAwait(false);
                 if (line == null) break;
 
@@ -227,7 +227,7 @@ public sealed partial class StdioProcessManager : IAsyncDisposable {
         try {
             while (!ct.IsCancellationRequested) {
                 var line = await _stderrReader.ReadLineAsync()
-                    .WaitAsync(TimeSpan.FromSeconds(30), ct)
+                    .WaitAsync(FeatureFlagCatalog.GetTimeSpan("StdioProcessManager.WaitTimeout1Ms"), ct)
                     .ConfigureAwait(false);
                 if (line == null) break;
 

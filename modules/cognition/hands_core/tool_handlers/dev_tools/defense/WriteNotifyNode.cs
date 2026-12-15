@@ -95,10 +95,10 @@ public sealed class WriteNotifyNode : IDisposable {
                 await _lspFileSync.ChangeDocumentAsync(
                     filePath,
                     [new TextDocumentContentChangeEvent { Text = changeContent }],
-                    ct).WaitAsync(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+                    ct).WaitAsync(FeatureFlagCatalog.GetTimeSpan("WriteNotifyNode.WaitTimeoutMs"), ct).ConfigureAwait(false);
 
                 await _lspFileSync.SaveDocumentAsync(filePath, ct)
-                    .WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                    .WaitAsync(FeatureFlagCatalog.GetTimeSpan("WriteNotifyNode.WaitTimeout1Ms"), ct).ConfigureAwait(false);
             } catch (OperationCanceledException) { } catch (Exception ex) {
                 _telemetryService?.RecordCount("file.lsp_notify.error", new Dictionary<string, string> {
                     ["operation"] = "change_and_save",

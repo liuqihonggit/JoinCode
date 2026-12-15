@@ -79,7 +79,7 @@ public sealed partial class WebSocketTransport : TransportBase, IMcpTransport {
 
         if (_ws != null && _ws.State == System.Net.WebSockets.WebSocketState.Open) {
             try {
-                using var cts = TimeoutHelper.CreateLinkedTimeout(ct, TimeSpan.FromSeconds(5));
+                using var cts = TimeoutHelper.CreateLinkedTimeout(ct, FeatureFlagCatalog.GetTimeSpan("WebSocketTransport.LinkedTimeoutMs"));
                 await _ws.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "Client disconnecting", cts.Token).ConfigureAwait(false);
             } catch (Exception ex) {
                 _logger?.LogDebug("关闭 WebSocket 时出错: {Error}", ex.Message);

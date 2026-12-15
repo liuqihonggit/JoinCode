@@ -43,7 +43,7 @@ internal sealed class BridgePointerManager : IDisposable {
         _refreshTimer?.Dispose();
         _refreshTimer = new Timer(async _ => {
             await WritePointerAsync(config, sessionId, environmentId).ConfigureAwait(false);
-        }, null, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+        }, null, FeatureFlagCatalog.GetTimeSpan("BridgePointerManager.DurationMs"), FeatureFlagCatalog.GetTimeSpan("BridgePointerManager.Duration1Ms"));
     }
 
     /// <summary>清除崩溃恢复指针 — resume 模式下保留指针文件供下次 --continue</summary>

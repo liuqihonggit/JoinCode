@@ -41,13 +41,13 @@ public readonly record struct MemoryTypeProfile(TimeSpan Ttl, double RelevanceWe
 /// </summary>
 public static class MemoryTypeProfiles {
     private static readonly FrozenDictionary<MemoryType, MemoryTypeProfile> Profiles = new Dictionary<MemoryType, MemoryTypeProfile> {
-        [MemoryType.User] = new(TimeSpan.FromDays(365), 1.0),
-        [MemoryType.Feedback] = new(TimeSpan.FromDays(180), 0.9),
-        [MemoryType.Project] = new(TimeSpan.FromDays(90), 0.8),
-        [MemoryType.Reference] = new(TimeSpan.FromDays(30), 0.6)
+        [MemoryType.User] = new(FeatureFlagCatalog.GetTimeSpan("MemoryType.UserRetentionMs"), 1.0),
+        [MemoryType.Feedback] = new(FeatureFlagCatalog.GetTimeSpan("MemoryType.FeedbackRetentionMs"), 0.9),
+        [MemoryType.Project] = new(FeatureFlagCatalog.GetTimeSpan("MemoryType.ProjectRetentionMs"), 0.8),
+        [MemoryType.Reference] = new(FeatureFlagCatalog.GetTimeSpan("MemoryType.ReferenceRetentionMs"), 0.6)
     }.ToFrozenDictionary();
 
-    private static readonly MemoryTypeProfile DefaultProfile = new(TimeSpan.FromDays(30), 0.5);
+    private static readonly MemoryTypeProfile DefaultProfile = new(FeatureFlagCatalog.GetTimeSpan("MemoryType.DurationMs"), 0.5);
 
     /// <summary>
     /// 获取记忆类型名称

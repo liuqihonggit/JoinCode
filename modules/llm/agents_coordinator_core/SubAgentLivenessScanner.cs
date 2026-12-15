@@ -271,7 +271,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
         if (_scanLoop is not null) {
             try { await _scanLoop.ConfigureAwait(false); } catch (OperationCanceledException) { }
         }
-        await _fft.DisposeAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        await _fft.DisposeAsync(FeatureFlagCatalog.GetTimeSpan("SubAgentLivenessScanner.DisposeTimeoutMs")).ConfigureAwait(false);
         while (true) {
             var current = _detectors;
             if (Interlocked.CompareExchange(ref _detectors, ImmutableHamT<string, SubAgentIdleDetector>.Empty, current) == current) break;

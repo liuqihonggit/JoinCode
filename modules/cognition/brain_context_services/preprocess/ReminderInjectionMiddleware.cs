@@ -25,7 +25,7 @@ public sealed partial class ReminderInjectionMiddleware : ServiceEntity, IPrepar
 
     /// <inheritdoc/>
     public async Task InvokeAsync(PreprocessContext context, MiddlewareDelegate<PreprocessContext> next, CancellationToken ct) {
-        if (CooldownService.ShouldTrigger("tool-idle-reminder", TimeSpan.FromMinutes(2))) {
+        if (CooldownService.ShouldTrigger("tool-idle-reminder", FeatureFlagCatalog.GetTimeSpan("ReminderInjectionMiddleware.DurationMs"))) {
             CooldownService.RecordTrigger("tool-idle-reminder");
             var idleReminders = await _toolIdleReminder.CheckAndGenerateRemindersAsync(ct).ConfigureAwait(false);
             if (idleReminders.Count > 0) {

@@ -13,5 +13,5 @@ public sealed class FeatureFlagOptions : RemoteRefreshOptionsBase {
     /// <summary>
     /// 初始化特性标志远程刷新配置选项 — 刷新间隔默认 5 分钟,缓存过期默认 10 分钟
     /// </summary>
-    public FeatureFlagOptions() : base(TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(10)) { }
+    public FeatureFlagOptions() : base(FeatureFlagCatalog.GetTimeSpan("FeatureFlagOptions.DurationMs"), FeatureFlagCatalog.GetTimeSpan("FeatureFlagOptions.Duration1Ms")) { }
 }

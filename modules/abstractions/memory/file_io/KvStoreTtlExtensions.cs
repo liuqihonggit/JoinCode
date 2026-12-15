@@ -71,7 +71,7 @@ public static class KvStoreTtlExtensions {
     }
 
     /// <summary>续期抑制窗口 — 剩余寿命高于此阈值内的新鲜条目跳过续期写回（1 分钟）。</summary>
-    public static readonly TimeSpan RenewSuppressThreshold = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan RenewSuppressThreshold = FeatureFlagCatalog.GetTimeSpan("KvStoreTtlExtensions.RenewSuppressThresholdMs");
 
     /// <summary>
     /// 续期判定 — 剩余寿命 &gt; renewTtl - SuppressThreshold 时条目新鲜无需续期

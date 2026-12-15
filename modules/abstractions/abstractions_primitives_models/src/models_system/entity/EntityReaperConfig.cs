@@ -7,12 +7,12 @@ public sealed class EntityReaperConfig {
     /// <summary>
     /// 扫描间隔 — 默认 60 秒
     /// </summary>
-    public TimeSpan ScanInterval { get; init; } = TimeSpan.FromSeconds(60);
+    public TimeSpan ScanInterval { get; init; } = FeatureFlagCatalog.GetTimeSpan("EntityReaperConfig.ScanIntervalMs");
 
     /// <summary>
     /// 泄漏告警阈值 — 超过此时间未 Dispose 的 Entity 视为疑似泄漏
     /// </summary>
-    public TimeSpan MaxAgeBeforeLeakWarning { get; init; } = TimeSpan.FromMinutes(30);
+    public TimeSpan MaxAgeBeforeLeakWarning { get; init; } = FeatureFlagCatalog.GetTimeSpan("EntityReaperConfig.MaxAgeBeforeLeakWarningMs");
 
     /// <summary>
     /// 是否启用自动回收 — false 时只告警不回收

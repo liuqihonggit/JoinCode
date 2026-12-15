@@ -13,7 +13,7 @@ public sealed partial class SkillSearchService : ServiceEntity, ISkillSearchServ
     private long _lastIndexTicks = DateTime.MinValue.Ticks;
     private TaskCompletionSource? _indexGate;
 
-    private static readonly TimeSpan IndexTtl = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan IndexTtl = FeatureFlagCatalog.GetTimeSpan("SkillSearchService.IndexTtlMs");
 
     /// <summary>懒解析 ISkillService — 首次调用搜索方法时才构造，避免 IToolRegistry 解析链提前触发</summary>
     private ISkillService SkillService => _skillService ??= _serviceProvider.GetRequiredService<ISkillService>();

@@ -36,7 +36,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
         FullMode: BoundedChannelFullMode.Wait,
         HighWatermark: 200,
         CriticalWatermark: 240,
-        SendTimeout: TimeSpan.FromSeconds(10));
+        SendTimeout: FeatureFlagCatalog.GetTimeSpan("MailboxBase.SendTimeoutMs"));
 
     /// <summary>
     /// tell 同步发送 — 只入命令通道，不等待响应（fire-and-forget）。
@@ -68,7 +68,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
         Tell(new DrainBarrierCmd<TMessage>(tcs));
         for (var i = 0; i < 16; i++) {
             if (tcs.Task.IsCompleted) return;
-            var winner = await Task.WhenAny(tcs.Task, Task.Delay(500, ct)).ConfigureAwait(false);
+            var winner = await Task.WhenAny(tcs.Task, Task.Delay(FeatureFlagCatalog.GetTimeSpan("MailboxBase.DelayMs"), ct)).ConfigureAwait(false);
             if (winner == tcs.Task) return;
         }
         throw new TimeoutException("WaitForCommandsDrainedAsync 重试16次×500ms全超时 — Consumer 可能已停止或 channel 已关闭");

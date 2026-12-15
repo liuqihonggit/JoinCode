@@ -165,7 +165,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
                         .ConfigureAwait(false);
                 };
                 _ = runWithReleaser()
-                    .WaitAsync(TimeSpan.FromSeconds(10), forkToken).ConfigureAwait(false);
+                    .WaitAsync(FeatureFlagCatalog.GetTimeSpan("ForkSubAgentManagerActor.WaitTimeoutMs"), forkToken).ConfigureAwait(false);
 
                 return new ForkResult {
                     ForkId = forkId,

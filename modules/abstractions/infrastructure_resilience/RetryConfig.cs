@@ -8,10 +8,10 @@ public sealed class RetryConfig {
     public int MaxRetries { get; init; } = 3;
 
     /// <summary>基础退避延迟，默认 1 秒</summary>
-    public TimeSpan BaseDelay { get; init; } = TimeSpan.FromSeconds(1);
+    public TimeSpan BaseDelay { get; init; } = FeatureFlagCatalog.GetTimeSpan("RetryConfig.BaseDelayMs");
 
     /// <summary>单次退避最大延迟上限，默认 30 秒</summary>
-    public TimeSpan MaxDelay { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan MaxDelay { get; init; } = FeatureFlagCatalog.GetTimeSpan("RetryConfig.MaxDelayMs");
 
     /// <summary>退避策略，默认带抖动的指数退避</summary>
     public BackoffStrategy Strategy { get; init; } = BackoffStrategy.ExponentialWithJitter;

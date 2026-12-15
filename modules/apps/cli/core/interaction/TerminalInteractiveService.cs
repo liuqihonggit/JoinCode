@@ -22,7 +22,7 @@ public sealed class TerminalInteractiveService : IInteractiveService {
         _inputWaiter = new InteractiveInputWaiter(
             IsInputReady,
             HasPendingBackgroundNotification,
-            ct => Task.Delay(100, ct));
+            ct => Task.Delay(FeatureFlagCatalog.GetTimeSpan("TerminalInteractiveService.DelayMs"), ct));
     }
 
     /// <summary>非阻塞检查输入是否就绪；无控制台句柄（如 ForceInteractive + 重定向）时退化为立即读取。</summary>

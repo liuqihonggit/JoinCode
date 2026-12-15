@@ -15,3 +15,4 @@ global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;
 global using McpProtocol.Contracts;
 global using Structura.Collections;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

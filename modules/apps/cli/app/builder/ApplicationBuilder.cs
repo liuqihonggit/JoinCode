@@ -108,8 +108,8 @@ public static class ApplicationBuilder {
         var policyOptions = new Core.Policy.RemotePolicyOptions {
             ApiEndpoint = Environment.GetEnvironmentVariable(JccEnvVar.RemotePolicyEndpoint.ToValue()) ?? string.Empty,
             ClientKey = Environment.GetEnvironmentVariable(JccEnvVar.RemotePolicyKey.ToValue()) ?? string.Empty,
-            RefreshInterval = ParseTimeSpanSeconds("JCC_REMOTE_POLICY_REFRESH_SECONDS", TimeSpan.FromMinutes(10)),
-            CacheExpiration = ParseTimeSpanSeconds("JCC_REMOTE_POLICY_CACHE_SECONDS", TimeSpan.FromMinutes(15)),
+            RefreshInterval = ParseTimeSpanSeconds("JCC_REMOTE_POLICY_REFRESH_SECONDS", FeatureFlagCatalog.GetTimeSpan("ApplicationBuilder.DurationMs")),
+            CacheExpiration = ParseTimeSpanSeconds("JCC_REMOTE_POLICY_CACHE_SECONDS", FeatureFlagCatalog.GetTimeSpan("ApplicationBuilder.Duration1Ms")),
         };
         services.AddSingleton(Options.Create(policyOptions));
 

@@ -187,7 +187,7 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     /// <param name="info">工具超时信息</param>
     /// <returns>提示行；挂起不足 1 分钟时为空串（不污染正常提示）</returns>
     private static string BuildSuspendedLine(ToolTimeoutInfo info) =>
-        info.Suspended >= TimeSpan.FromMinutes(1)
+        info.Suspended >= FeatureFlagCatalog.GetTimeSpan("ToolTimeoutNotifier.InfoThresholdMs")
             ? $"- 其中系统睡眠/挂起 {FormatDuration((int)info.Suspended.TotalMilliseconds)} 未计入活跃时长（预算未被睡眠消费）"
             : string.Empty;
 
@@ -203,7 +203,7 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         if (typical is null)
             return "- 历史耗时：暂无样本，本次耗时结束后会被记住";
 
-        var suggested = _durations.SuggestTimeoutMs(signature, (int)TimeSpan.FromMinutes(3).TotalMilliseconds);
+        var suggested = _durations.SuggestTimeoutMs(signature, (int)FeatureFlagCatalog.GetTimeSpan("ToolTimeoutNotifier.TimeoutMs").TotalMilliseconds);
         return $"- 历史耗时：同类命令中位 {FormatDuration(typical.Value)}；下次请显式给 timeout_ms≥{suggested}，不要等它再次到期";
     }
 

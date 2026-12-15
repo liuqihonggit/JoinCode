@@ -13,7 +13,7 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
     private static readonly int ToolResultSummaryLimit = FeatureFlagCatalog.GetInt("BridgeEventConsumer.ToolResultSummaryLimit"); // yaml默认 200
 
     /// <summary>工具结果原始输出预览行数上限（对齐基准 terminal.ts MAX_LINES_TO_SHOW=3 — 超出折叠）。</summary>
-    private const int ToolResultPreviewLines = 3;
+    private static readonly int ToolResultPreviewLines = FeatureFlagCatalog.GetInt("BridgeEventConsumer.ToolResultPreviewLines"); // yaml默认 3
 
     /// <summary>工具结果原始输出存储上限（字符）— 点击原地展开必须能看全常见输出；
     /// 旧值 960（= 基准 renderTruncatedContent 的 3 行渲染前缀预算）把数据本身截掉，

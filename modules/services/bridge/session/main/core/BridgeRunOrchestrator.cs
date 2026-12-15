@@ -80,7 +80,7 @@ internal sealed class BridgeRunOrchestrator {
         }
 
         await using var statusTimer = new Timer(_ => _owner.UpdateStatusDisplay(config), null,
-            TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+            FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.DurationMs"), FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.Duration1Ms"));
 
         _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
@@ -309,7 +309,7 @@ internal sealed class BridgeRunOrchestrator {
         }
 
         await using var statusTimer = new Timer(_ => _owner.UpdateStatusDisplay(config), null,
-            TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+            FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.Duration2Ms"), FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.Duration3Ms"));
 
         // 12. 启动主循环
         _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);

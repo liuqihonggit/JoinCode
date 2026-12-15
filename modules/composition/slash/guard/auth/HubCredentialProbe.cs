@@ -10,7 +10,7 @@ internal static class HubCredentialProbe {
     /// <summary>Hub 无可用凭据时返回可执行提示；有可用凭据或 Hub 未启动返回 null。</summary>
     public static async Task<string?> TryGetIssueAsync(CancellationToken cancellationToken) {
         try {
-            using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            using var client = new System.Net.Http.HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("HubCredentialProbe.TimeoutMs") };
             using var response = await client.GetAsync(ConfigDefaultUrl, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) return null;
             var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

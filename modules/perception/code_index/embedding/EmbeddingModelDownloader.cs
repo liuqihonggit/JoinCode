@@ -103,7 +103,7 @@ public sealed class EmbeddingModelDownloader {
 
     private static async Task<string> SelectSourceAsync(IHttpClientProvider http, CancellationToken ct) {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromSeconds(3));
+        cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("EmbeddingModelDownloader.CancelAfterMs"));
         var client = http.GetClient();
         var tasks = BaseUrls.Select(async url => {
             try {

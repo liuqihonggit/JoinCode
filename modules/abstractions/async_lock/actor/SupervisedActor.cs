@@ -37,11 +37,11 @@ public sealed record SupervisorStrategy(
 
     /// <summary>OneForOne — 只重启失败的子 Actor,最多 3 次/分钟</summary>
     public static readonly SupervisorStrategy OneForOne = new(
-        3, TimeSpan.FromMinutes(1), DefaultDecider, RestartAllSiblings: false);
+        3, FeatureFlagCatalog.GetTimeSpan("SupervisedActor.DurationMs"), DefaultDecider, RestartAllSiblings: false);
 
     /// <summary>AllForOne — 重启所有子 Actor(一个失败影响全部),最多 3 次/分钟</summary>
     public static readonly SupervisorStrategy AllForOne = new(
-        3, TimeSpan.FromMinutes(1), DefaultDecider, RestartAllSiblings: true);
+        3, FeatureFlagCatalog.GetTimeSpan("SupervisedActor.Duration1Ms"), DefaultDecider, RestartAllSiblings: true);
 
     /// <summary>Escalate — 向上抛给父 Actor 处理</summary>
     public static readonly SupervisorStrategy Escalate = new(

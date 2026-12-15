@@ -1,3 +1,4 @@
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using Core.Configuration;
 global using Core.Configuration.ModelFetch;
 global using Core.Configuration.Providers;

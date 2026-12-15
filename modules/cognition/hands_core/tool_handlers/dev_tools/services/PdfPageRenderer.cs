@@ -71,18 +71,18 @@ public static class PdfPageRenderer {
     /// 渲染目标宽度，对齐 TS: pdftoppm -r 100
     /// US Letter (8.5") 在 100 DPI 下约 850 像素宽
     /// </summary>
-    private const int RenderWidth = 850;
+    private static readonly int RenderWidth = FeatureFlagCatalog.GetInt("PdfPageRenderer.RenderWidth"); // yaml默认 850
 
     /// <summary>
     /// 渲染目标高度，对齐 TS: pdftoppm -r 100
     /// US Letter (11") 在 100 DPI 下约 1100 像素高
     /// </summary>
-    private const int RenderHeight = 1100;
+    private static readonly int RenderHeight = FeatureFlagCatalog.GetInt("PdfPageRenderer.RenderHeight"); // yaml默认 1100
 
     /// <summary>
     /// JPEG 编码质量，对齐 TS: sharp jpeg quality 80
     /// </summary>
-    private const int JpegQuality = 80;
+    private static readonly int JpegQuality = FeatureFlagCatalog.GetInt("PdfPageRenderer.JpegQuality"); // yaml默认 80
 
     /// <summary>
     /// 提取 PDF 页面为 JPEG 图像。

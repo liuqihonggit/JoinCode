@@ -63,7 +63,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     private readonly BackgroundTaskActor _backgroundTaskActor;
 
     /// <summary>子代理到期提示的默认阈值 — 越过只提示主代理决策，执行层不自动终止（ADR 0172）</summary>
-    private static readonly TimeSpan DefaultSubAgentExpiryThreshold = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan DefaultSubAgentExpiryThreshold = FeatureFlagCatalog.GetTimeSpan("AgentServiceImpl.DefaultSubAgentExpiryThresholdMs");
 
     /// <summary>已提示过到期的子代理 — 同一子代理只打扰主代理一次</summary>
 

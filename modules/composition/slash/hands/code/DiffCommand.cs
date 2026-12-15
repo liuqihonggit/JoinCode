@@ -275,7 +275,7 @@ public sealed class DiffCommand : ChatCommandBase {
     private static async Task<string> RunGitCommandAsync(string arguments, CancellationToken cancellationToken, IFileSystem fs, IGitCommandRunner gitRunner) {
         try {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(TimeSpan.FromSeconds(15));
+            cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("DiffCommand.CancelAfterMs"));
             Diag.WriteLifecycle($"[DIAG-DIFF] RunGitCommandAsync start: git {arguments}");
             var result = await gitRunner.ExecuteAsync(arguments, fs.GetCurrentDirectory(), cts.Token).ConfigureAwait(false);
             Diag.WriteLifecycle($"[DIAG-DIFF] RunGitCommandAsync end: git {arguments}, exitCode={result.ExitCode}, outputLen={result.Output.Length}");

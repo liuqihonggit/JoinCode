@@ -7,7 +7,7 @@ namespace McpToolRegistry;
 /// </summary>
 public sealed class SympathyAnalyzer : IAestheticAnalyzer {
     private const string CooldownKey = "sympathy";
-    private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan Cooldown = FeatureFlagCatalog.GetTimeSpan("SympathyAnalyzer.CooldownMs");
     private readonly CooldownService _cooldown;
     private static readonly Regex SympathyKeywordsRegex = new(
         @"(癌症|cancer|患病|住院|手术|化疗|放疗|肿瘤|leukemia|tumour|tumor|脑梗|心梗|中风|尿毒症|肝硬化|肾衰竭|器官移植" +
@@ -18,7 +18,7 @@ public sealed class SympathyAnalyzer : IAestheticAnalyzer {
         @"|deadline|截止日期|截止时间|urgent|asap|紧急|火烧眉毛|迫在眉睫|最后期限" +
         @"|深夜加班|凌晨|通宵|熬通宵|连续熬夜|加班到很晚|没时间休息|没时间睡觉)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
-        TimeSpan.FromMilliseconds(50));
+        FeatureFlagCatalog.GetTimeSpan("SympathyAnalyzer.DurationMs"));
 
     /// <summary>
     /// 构造同情分析器 — 注入可选冷却服务，默认用全局单例

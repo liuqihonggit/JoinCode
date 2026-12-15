@@ -185,7 +185,7 @@ public sealed partial class SkillDiscoveryService : FileWatcherActorBase, ISkill
         }
 
         TrySend(new FileWatcherStartCmd(
-            _options.SkillsDirectory, "*.*", TimeSpan.FromMilliseconds(500),
+            _options.SkillsDirectory, "*.*", FeatureFlagCatalog.GetTimeSpan("SkillDiscoveryService.DurationMs"),
             IncludeSubdirectories: true,
             NotifyFilter: NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.DirectoryName
         ));

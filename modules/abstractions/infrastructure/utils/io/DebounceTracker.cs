@@ -11,7 +11,7 @@ public sealed class DebounceTracker : IDisposable {
     /// <summary>
     /// 防抖间隔，默认 500ms
     /// </summary>
-    public TimeSpan DebounceInterval { get; set; } = TimeSpan.FromMilliseconds(500);
+    public TimeSpan DebounceInterval { get; set; } = FeatureFlagCatalog.GetTimeSpan("DebounceTracker.DebounceIntervalMs");
 
     /// <summary>
     /// 内部写入识别窗口（毫秒），默认 5000ms

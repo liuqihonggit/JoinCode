@@ -121,7 +121,7 @@ public sealed partial class AnalyticsFileSink : ActorBase<IAnalyticsCommand, Uni
         _fileSystem = fileSystem;
         _killswitch = killswitch ?? new AnalyticsSinkKillswitch();
         _logger = logger;
-        _flushInterval = flushInterval ?? TimeSpan.FromSeconds(5);
+        _flushInterval = flushInterval ?? FeatureFlagCatalog.GetTimeSpan("AnalyticsFileSink.DurationMs");
         _batchSize = batchSize;
         _outputDirectory = outputDirectory ?? JoinCode.Abstractions.Configuration.AppData.AppDataConstants.AnalyticsDirectory;
 

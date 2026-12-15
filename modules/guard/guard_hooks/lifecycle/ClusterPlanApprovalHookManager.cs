@@ -7,7 +7,7 @@ public sealed partial class ClusterPlanApprovalHookManager : ServiceEntity, IClu
     private readonly IHookOrchestrator _orchestrator;
     private readonly ILogger<ClusterPlanApprovalHookManager>? _logger;
 
-    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan DefaultTimeout = FeatureFlagCatalog.GetTimeSpan("ClusterPlanApprovalHookManager.DefaultTimeoutMs");
 
     /// <summary>
     /// 构造集群计划审批钩子管理器

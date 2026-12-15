@@ -476,7 +476,7 @@ public sealed partial class CodeIndexToolHandlers {
         if (stats.SymbolCount == 0)
             return $"\n\n💡 代码索引未构建（0 个符号）。用 code-index 工具构建索引后再试。";
         var age = DateTimeOffset.Now - stats.LastUpdated;
-        var staleHint = age > TimeSpan.FromHours(1)
+        var staleHint = age > FeatureFlagCatalog.GetTimeSpan("CodeIndexToolHandlers.AgeThresholdMs")
             ? $"\n   ⚠️ 索引可能陈旧（{age.TotalHours:F0} 小时前更新），用 code_index_rebuild 更新后再试。"
             : "\n   如最近修改了代码，用 code_index_rebuild 更新索引。";
         return $"\n\n💡 已索引 {stats.SymbolCount} 个符号（{stats.LastUpdated:yyyy-MM-dd HH:mm} 更新），但未找到 '{symbolName}'。" +

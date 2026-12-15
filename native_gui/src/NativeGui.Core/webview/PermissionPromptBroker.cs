@@ -17,7 +17,7 @@ internal sealed class PermissionPromptBroker {
     public PermissionPromptBroker(Action<BridgeMessage> send, TimeSpan? timeout = null) {
         ArgumentNullException.ThrowIfNull(send);
         _send = send;
-        _timeout = timeout ?? TimeSpan.FromMinutes(5);
+        _timeout = timeout ?? FeatureFlagCatalog.GetTimeSpan("PermissionPromptBroker.DurationMs");
     }
 
     /// <summary>在途权限请求数（诊断/测试用）</summary>

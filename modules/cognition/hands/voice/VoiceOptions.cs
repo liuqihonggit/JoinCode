@@ -43,12 +43,12 @@ public sealed partial class VoiceOptions : ServiceEntity {
     /// <summary>
     /// 最大录制时长，默认 5 分钟。
     /// </summary>
-    public TimeSpan MaxRecordingDuration { get; init; } = TimeSpan.FromMinutes(5);
+    public TimeSpan MaxRecordingDuration { get; init; } = FeatureFlagCatalog.GetTimeSpan("VoiceOptions.MaxRecordingDurationMs");
 
     /// <summary>
     /// 静音检测间隔，默认 1 秒。
     /// </summary>
-    public TimeSpan SilenceDetectionInterval { get; init; } = TimeSpan.FromSeconds(1);
+    public TimeSpan SilenceDetectionInterval { get; init; } = FeatureFlagCatalog.GetTimeSpan("VoiceOptions.SilenceDetectionIntervalMs");
 
     /// <summary>
     /// 静音判定阈值，默认 0.01。
@@ -58,7 +58,7 @@ public sealed partial class VoiceOptions : ServiceEntity {
     /// <summary>
     /// 静音超时时长，达到则停止录制，默认 3 秒。
     /// </summary>
-    public TimeSpan SilenceTimeout { get; init; } = TimeSpan.FromSeconds(3);
+    public TimeSpan SilenceTimeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("VoiceOptions.SilenceTimeoutMs");
 }
 
 /// <summary>

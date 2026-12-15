@@ -105,7 +105,7 @@ public static class BackgroundEventTexts {
     /// <para>一个监控 tick（5s）以内的差值只是"墙钟比活跃多走了一点点"的噪声，不是睡眠。
     /// 低于它就不提，否则每条任务都挂着"睡眠 2 秒"，反而让人不信这行字。</para>
     /// </summary>
-    public static readonly TimeSpan SleepDisplayThreshold = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan SleepDisplayThreshold = FeatureFlagCatalog.GetTimeSpan("BackgroundEventTexts.SleepDisplayThresholdMs");
 
     /// <summary>
     /// 后台任务耗时说明 — 面板/列表/工具输出共用同一句话（ADR 0177）

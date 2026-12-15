@@ -34,8 +34,8 @@ internal static class AtomicFile {
 
     /// <summary>租约等待上限 — 测试环境 5s，生产 30s；全仓唯一出处。</summary>
     internal static TimeSpan LeaseTimeout => TestEnvironmentDetector.IsTestEnvironment
-        ? TimeSpan.FromSeconds(5)
-        : TimeSpan.FromSeconds(30);
+        ? FeatureFlagCatalog.GetTimeSpan("AtomicFile.DurationMs")
+        : FeatureFlagCatalog.GetTimeSpan("AtomicFile.Duration1Ms");
 
     /// <summary>读取完整快照；文件不存在返回 <see cref="FileSnapshot.Empty"/>。</summary>
     internal static async Task<FileSnapshot> ReadSnapshotAsync(IFileSystem fs, string path, CancellationToken ct) {

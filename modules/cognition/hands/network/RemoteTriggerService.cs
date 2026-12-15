@@ -44,7 +44,7 @@ public sealed partial class RemoteTriggerService : ServiceEntity, IRemoteTrigger
         }
 
         try {
-            using var cts = TimeoutHelper.CreateLinkedTimeout(ct, TimeSpan.FromSeconds(20));
+            using var cts = TimeoutHelper.CreateLinkedTimeout(ct, FeatureFlagCatalog.GetTimeSpan("RemoteTriggerService.LinkedTimeoutMs"));
 
             var response = await _httpClient.SendAsync(request, cts.Token).ConfigureAwait(false);
             var responseBody = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);

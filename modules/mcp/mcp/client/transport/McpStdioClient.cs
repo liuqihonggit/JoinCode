@@ -167,7 +167,7 @@ public sealed class McpStdioClient : McpClientBase {
 
         if (_readTask != null) {
             try {
-                await _readTask.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);
+                await _readTask.WaitAsync(FeatureFlagCatalog.GetTimeSpan("McpStdioClient.WaitTimeoutMs"), cancellationToken).ConfigureAwait(false);
             } catch (Exception ex) {
                 _logger?.LogDebug("等待读取任务完成时出错: {Error}", ex.Message);
             }
@@ -175,7 +175,7 @@ public sealed class McpStdioClient : McpClientBase {
 
         if (_writeConsumerTask != null) {
             try {
-                await _writeConsumerTask.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);
+                await _writeConsumerTask.WaitAsync(FeatureFlagCatalog.GetTimeSpan("McpStdioClient.WaitTimeout1Ms"), cancellationToken).ConfigureAwait(false);
             } catch (Exception ex) {
                 _logger?.LogDebug("等待写消费者任务完成时出错: {Error}", ex.Message);
             }

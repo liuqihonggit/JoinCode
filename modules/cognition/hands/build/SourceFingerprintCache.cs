@@ -5,7 +5,7 @@ internal sealed class SourceFingerprintCache {
     private long _computedAtTicks;
     private readonly ILogger? _logger;
 
-    private static readonly TimeSpan CacheValidity = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan CacheValidity = FeatureFlagCatalog.GetTimeSpan("SourceFingerprintCache.CacheValidityMs");
 
     internal SourceFingerprintCache(ILogger? logger) {
         _logger = logger;

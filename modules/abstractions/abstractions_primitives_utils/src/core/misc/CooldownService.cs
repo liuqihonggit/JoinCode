@@ -8,7 +8,7 @@ namespace JoinCode.Abstractions.Utils;
 /// </summary>
 public sealed class CooldownService {
     private readonly ConcurrentDictionary<string, DateTime> _lastTrigger = new();
-    private static readonly TimeSpan DefaultCooldown = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan DefaultCooldown = FeatureFlagCatalog.GetTimeSpan("CooldownService.DefaultCooldownMs");
 
     /// <summary>
     /// 全局单例 — 向后兼容旧代码的静态访问
@@ -57,7 +57,7 @@ public sealed class CooldownService {
 
     /// <summary>静态向后兼容：清理过期记录</summary>
     public static void Cleanup(TimeSpan? maxAge = null) {
-        var threshold = DateTime.UtcNow - (maxAge ?? TimeSpan.FromHours(1));
+        var threshold = DateTime.UtcNow - (maxAge ?? FeatureFlagCatalog.GetTimeSpan("CooldownService.DurationMs"));
         foreach (var kvp in Instance._lastTrigger) {
             if (kvp.Value < threshold) {
                 Instance._lastTrigger.TryRemove(kvp.Key, out _);

@@ -79,7 +79,7 @@ public sealed record PendingAsyncHook {
     /// <summary>
     /// 超时时间
     /// </summary>
-    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(15);
+    public TimeSpan Timeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("AsyncHookRegistry.TimeoutMs");
 
     /// <summary>
     /// 执行的命令

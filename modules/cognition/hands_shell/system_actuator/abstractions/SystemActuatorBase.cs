@@ -430,7 +430,7 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
     }
 
     /// <summary>执行器回收超时 — 5 分钟无活动</summary>
-    private static readonly TimeSpan SystemActuatorReclaimTimeout = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan SystemActuatorReclaimTimeout = FeatureFlagCatalog.GetTimeSpan("SystemActuatorBase.SystemActuatorReclaimTimeoutMs");
 
     #endregion
 }

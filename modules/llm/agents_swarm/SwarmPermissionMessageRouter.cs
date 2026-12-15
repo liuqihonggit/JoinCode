@@ -113,7 +113,7 @@ public sealed partial class SwarmPermissionMessageRouter : ServiceEntity, ISwarm
                 if (ct.IsCancellationRequested) break;
 
                 if (message.MessageType == SwarmPermissionMessageType.PermissionRequest.ToValue()) {
-                    _ = ProcessRequestAsync(message, ct).WaitAsync(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+                    _ = ProcessRequestAsync(message, ct).WaitAsync(FeatureFlagCatalog.GetTimeSpan("SwarmPermissionMessageRouter.WaitTimeoutMs"), ct).ConfigureAwait(false);
                 }
             }
         } catch (OperationCanceledException) {

@@ -210,7 +210,7 @@ public sealed partial class AgentServiceImpl {
     private static async Task<bool> WaitActiveAsync(TimeSpan budget, CancellationToken ct) {
         var clock = new ActiveRuntimeClock();
         var remaining = budget;
-        var maxSlice = TimeSpan.FromSeconds(30);
+        var maxSlice = FeatureFlagCatalog.GetTimeSpan("AgentServiceImpl.MaxSliceMs");
 
         while (remaining > TimeSpan.Zero) {
             var slice = remaining < maxSlice ? remaining : maxSlice;

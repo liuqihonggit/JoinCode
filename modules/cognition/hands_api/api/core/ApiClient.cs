@@ -13,7 +13,7 @@ public sealed record ApiClientOptions {
     /// <summary>
     /// 请求超时时间
     /// </summary>
-    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan Timeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("ApiClient.TimeoutMs");
 
     /// <summary>
     /// 重试策略配置；为 null 时使用默认配置
@@ -110,7 +110,7 @@ public sealed partial class ApiClient : ServiceEntity, IApiClient, IDisposable {
         var settings = settingsOptions?.Value;
         return settings is not null && !string.IsNullOrEmpty(settings.BaseUrl)
             ? settings.ToApiClientOptions()
-            : new ApiClientOptions { BaseUrl = "http://localhost:8080", Timeout = TimeSpan.FromSeconds(30) };
+            : new ApiClientOptions { BaseUrl = "http://localhost:8080", Timeout = FeatureFlagCatalog.GetTimeSpan("ApiClient.Timeout1Ms") };
     }
 
     /// <summary>
@@ -225,7 +225,7 @@ public sealed partial class ApiClient : ServiceEntity, IApiClient, IDisposable {
         _networkService.StateChanged += handler;
         try {
             if (!_networkService.IsNetworkAvailable()) {
-                await tcs.Task.WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+                await tcs.Task.WaitAsync(FeatureFlagCatalog.GetTimeSpan("ApiClient.WaitTimeoutMs"), ct).ConfigureAwait(false);
             }
         } catch (TimeoutException) {
             throw ApiException.Connection(_options.BaseUrl, new TimeoutException("等待网络恢复超时(30s)"));

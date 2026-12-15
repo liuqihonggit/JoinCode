@@ -137,6 +137,11 @@ public static class FeatureFlagCatalog {
             : 0;
     }
 
+    /// <summary>读取时长参数（YAML 中 type 为 long、单位毫秒）：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
+    /// <param name="key">参数键名（约定以 Ms 结尾，便于 /doctor 单位化显示）。</param>
+    /// <returns>时长。</returns>
+    public static TimeSpan GetTimeSpan(string key) => TimeSpan.FromMilliseconds(GetLong(key));
+
     /// <summary>在 thresholds 与 parameters 两段查找数值定义，按期望类型校验。</summary>
     /// <param name="key">参数键名。</param>
     /// <param name="expectedType">期望类型（int/long/decimal）。</param>

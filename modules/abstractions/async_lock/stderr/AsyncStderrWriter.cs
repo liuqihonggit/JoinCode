@@ -33,7 +33,7 @@ public static class AsyncStderrWriter {
 
     private static void EnsureDrainStarted() {
         if (Interlocked.CompareExchange(ref _drainStarted, 1, 0) != 0) return;
-        _drainTimer = new Timer(static _ => DrainQueue(), null, TimeSpan.Zero, TimeSpan.FromMilliseconds(50));
+        _drainTimer = new Timer(static _ => DrainQueue(), null, TimeSpan.Zero, FeatureFlagCatalog.GetTimeSpan("AsyncStderrWriter.DurationMs"));
     }
 
     private static void DrainQueue() {

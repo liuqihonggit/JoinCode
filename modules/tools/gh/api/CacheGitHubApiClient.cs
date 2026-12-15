@@ -202,12 +202,12 @@ internal sealed class GhCacheService : IGhCacheService {
     // === TTL 常量(集中定义) ===
     //  GitHub GET 大多是"可变状态"：PR 是否合并、check-runs 是否跑完、run 是否取消都会在 TTL 内变化。
     //  因此 API 级缓存只做"极短绝对 TTL + 不续期"，PR/CI 状态直接不缓存；只有日志类不可变数据才长缓存。
-    private static readonly TimeSpan SearchTtl = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan DetailTtl = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan ListTtl = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan GraphqlTtl = TimeSpan.FromSeconds(15);
-    internal static readonly TimeSpan LogTtl = TimeSpan.FromDays(7);
-    internal static readonly TimeSpan RunIdReverseLookupTtl = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan SearchTtl = FeatureFlagCatalog.GetTimeSpan("CacheGitHubApiClient.SearchTtlMs");
+    private static readonly TimeSpan DetailTtl = FeatureFlagCatalog.GetTimeSpan("CacheGitHubApiClient.DetailTtlMs");
+    private static readonly TimeSpan ListTtl = FeatureFlagCatalog.GetTimeSpan("CacheGitHubApiClient.ListTtlMs");
+    private static readonly TimeSpan GraphqlTtl = FeatureFlagCatalog.GetTimeSpan("CacheGitHubApiClient.GraphqlTtlMs");
+    internal static readonly TimeSpan LogTtl = FeatureFlagCatalog.GetTimeSpan("CacheGitHubApiClient.LogTtlMs");
+    internal static readonly TimeSpan RunIdReverseLookupTtl = FeatureFlagCatalog.GetTimeSpan("CacheGitHubApiClient.RunIdReverseLookupTtlMs");
 
     /// <summary>创建 gh 缓存服务 — kvStore=null 时为 NoOp(不缓存)</summary>
     public GhCacheService(IKvStore? kvStore, ILogger? logger) {

@@ -30,8 +30,8 @@ public sealed partial class ReleaseNotesService : ServiceEntity, IReleaseNotesSe
         _httpClient = httpClient;
         _repoOwner = repoOwner ?? JccEndpointsResolver.RepoOwner;
         _repoName = repoName ?? JccEndpointsResolver.RepoName;
-        _requestTimeout = requestTimeout ?? TimeSpan.FromSeconds(5);
-        _cacheDuration = cacheDuration ?? TimeSpan.FromHours(1);
+        _requestTimeout = requestTimeout ?? FeatureFlagCatalog.GetTimeSpan("ReleaseNotesService.TimeoutMs");
+        _cacheDuration = cacheDuration ?? FeatureFlagCatalog.GetTimeSpan("ReleaseNotesService.DurationMs");
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 

@@ -22,3 +22,4 @@ global using System.Threading;
 global using System.Threading.Channels;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using Structura.Collections;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

@@ -23,7 +23,7 @@ public class AgentBase : Entity, IAgent {
     /// <summary>暂停门闩 — 暂停时置位，恢复/超时解除；不发信号量，纯任务完成源</summary>
     private TaskCompletionSource? _pauseGate;
     /// <summary>暂停最长等待 — 超时自动恢复执行，避免无人恢复时永久卡住</summary>
-    private static readonly TimeSpan PauseWaitTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan PauseWaitTimeout = FeatureFlagCatalog.GetTimeSpan("AgentBase.PauseWaitTimeoutMs");
     /// <summary>上次缓存安全参数（可选），用于 LLM 缓存复用</summary>
     protected JoinCode.Abstractions.LLM.Chat.CacheSafeParams? _lastCacheSafeParams;
 

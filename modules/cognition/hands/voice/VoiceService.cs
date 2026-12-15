@@ -266,7 +266,7 @@ public sealed partial class VoiceService : ActorBase<IVoiceCommand, Unit>, IVoic
                 Tell(new WriteAudioCmd(buffer, tcs));
                 await AskAwait(tcs, ct).ConfigureAwait(false);
 
-                await Task.Delay(100, ct).ConfigureAwait(false);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("VoiceService.DelayMs"), ct).ConfigureAwait(false);
             }
         } catch (OperationCanceledException) {
         } catch (Exception ex) {

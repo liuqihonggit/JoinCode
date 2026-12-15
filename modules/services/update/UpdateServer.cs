@@ -97,7 +97,7 @@ public sealed class UpdateServer {
             ctx.Response.ContentType = "application/json";
             await ctx.Response.WriteAsync("""{"status":"shutting_down"}""").ConfigureAwait(false);
             _ = FireAndForgetTask<Unit>.Run(async ct => {
-                await Task.Delay(100).ConfigureAwait(false);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("UpdateServer.DelayMs")).ConfigureAwait(false);
                 await _app.StopAsync().ConfigureAwait(false);
             }, "update-server-shutdown");
         }));

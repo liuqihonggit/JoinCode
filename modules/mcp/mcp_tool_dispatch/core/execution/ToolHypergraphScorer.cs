@@ -29,9 +29,9 @@ public sealed class ToolHypergraphScorer : ServiceEntity, IHyperedgeReloadable, 
 
         if (_monitor is not null) {
             _syncTimer = new Timer(async _ => await SyncSharedScoresAsync().ConfigureAwait(false),
-                null, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+                null, FeatureFlagCatalog.GetTimeSpan("ToolHypergraphScorer.DurationMs"), FeatureFlagCatalog.GetTimeSpan("ToolHypergraphScorer.Duration1Ms"));
             _rebuildTimer = new Timer(async _ => await RebuildFromTransitionsAsync().ConfigureAwait(false),
-                null, TimeSpan.FromHours(2), TimeSpan.FromHours(2));
+                null, FeatureFlagCatalog.GetTimeSpan("ToolHypergraphScorer.Duration2Ms"), FeatureFlagCatalog.GetTimeSpan("ToolHypergraphScorer.Duration3Ms"));
         }
     }
 

@@ -177,7 +177,7 @@ internal sealed class TeammateLoopRunner {
     /// </summary>
     private static async Task<bool> WaitForRetryOrCancelAsync(CancellationToken ct) {
         try {
-            await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("TeammateLoopRunner.DelayMs"), ct).ConfigureAwait(false);
             return false;
         } catch (OperationCanceledException) {
             return true;

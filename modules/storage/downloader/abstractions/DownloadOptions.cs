@@ -25,7 +25,7 @@ public sealed class DownloadOptions {
     public long MinChunkSize { get; init; } = 64 * 1024;
 
     /// <summary>单分片 HTTP 请求超时。默认 100s</summary>
-    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(100);
+    public TimeSpan Timeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("DownloadOptions.TimeoutMs");
 
     /// <summary>期望的 Content-Length,用于校验(不匹配则报错)。null=不校验</summary>
     public long? ExpectedContentLength { get; init; }

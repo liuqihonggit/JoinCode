@@ -26,7 +26,7 @@ public sealed class ToolPatrolService : IToolPatrolService, IHostedService, IAsy
         TimeSpan? interval = null,
         ILogger<ToolPatrolService>? logger = null) {
         _engine = engine;
-        _interval = interval ?? TimeSpan.FromHours(1);
+        _interval = interval ?? FeatureFlagCatalog.GetTimeSpan("ToolPatrolService.DurationMs");
         _logger = logger;
     }
 

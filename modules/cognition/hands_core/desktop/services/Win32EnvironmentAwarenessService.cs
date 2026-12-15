@@ -79,7 +79,7 @@ public sealed partial class Win32EnvironmentAwarenessService : ServiceEntity, IE
             if (state is CursorState.Normal or CursorState.Help)
                 return true;
 
-            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("Win32EnvironmentAwarenessService.DelayMs"), cancellationToken).ConfigureAwait(false);
         }
 
         return false;

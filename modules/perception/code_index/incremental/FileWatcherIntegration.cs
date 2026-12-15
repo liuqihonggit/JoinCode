@@ -54,7 +54,7 @@ public sealed partial class FileWatcherIntegration : FileWatcherActorBase {
         _workspaceRoot = workspaceRoot;
         _onError = onError;
         _logger = logger;
-        _debounceInterval = debounceInterval ?? TimeSpan.FromMilliseconds(500);
+        _debounceInterval = debounceInterval ?? FeatureFlagCatalog.GetTimeSpan("FileWatcherIntegration.DurationMs");
         _excludedDirs = new HashSet<string>(DefaultExcludedDirs, StringComparer.OrdinalIgnoreCase);
     }
 

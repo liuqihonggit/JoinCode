@@ -396,7 +396,7 @@ public sealed class EngineApplicationBuilder {
 
     private static async Task<bool> IsHubServerAvailableAsync() {
         try {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
+            using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("EngineApplicationBuilder.TimeoutMs") };
             var response = await client.GetAsync("http://localhost:3457/health").ConfigureAwait(false);
             return response.IsSuccessStatusCode;
         } catch {
@@ -475,7 +475,7 @@ public sealed class EngineApplicationBuilder {
     private static async Task<WorkflowConfig> FetchHubModelsAsync(
         WorkflowConfig config, string? configuredModel, IModelConfigLoader? modelConfigLoader,
         string? vendorFilter = null, bool requireConfiguredModel = false, string? preferredProvider = null) {
-        using var modelClient = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        using var modelClient = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("EngineApplicationBuilder.Timeout1Ms") };
         var modelsResponse = await modelClient.GetAsync("http://localhost:3457/v1/models").ConfigureAwait(false);
         if (!modelsResponse.IsSuccessStatusCode) {
             Diag.WriteLine($"[HUB] /v1/models 返回 {(int)modelsResponse.StatusCode} — 无可用模型");
@@ -552,7 +552,7 @@ public sealed class EngineApplicationBuilder {
     /// 从 Hub /config/default 获取供应商配置，首次启动时写入本地 settings.json
     /// </summary>
     private static async Task<HubConfigDefaultResponse?> FetchHubConfigDefaultAsync() {
-        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("EngineApplicationBuilder.Timeout2Ms") };
         var response = await client.GetAsync("http://localhost:3457/config/default").ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) {
             Diag.WriteLine($"[HUB] /config/default 返回 {response.StatusCode}");
@@ -635,7 +635,7 @@ public sealed class EngineApplicationBuilder {
     /// </summary>
     private static async Task RegisterAgentAsync(string hubEndpoint, string agentId) {
         try {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("EngineApplicationBuilder.Timeout3Ms") };
             var requestBody = JsonSerializer.Serialize(
                 new HubAgentRegisterRequest {
                     AgentId = agentId,
@@ -661,7 +661,7 @@ public sealed class EngineApplicationBuilder {
     public static async Task UnregisterAgentAsync(string hubEndpoint, string agentId) {
         if (string.IsNullOrEmpty(agentId)) return;
         try {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("EngineApplicationBuilder.Timeout4Ms") };
             var requestBody = JsonSerializer.Serialize(
                 new HubAgentUnregisterRequest { AgentId = agentId },
                 HubModelsJsonContext.Default.HubAgentUnregisterRequest);

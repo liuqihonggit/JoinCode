@@ -573,7 +573,7 @@ public sealed class DoctorCommand : ChatCommandBase {
 
         if (!string.IsNullOrEmpty(endpoint)) {
             try {
-                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+                using var http = new System.Net.Http.HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("DoctorCommand.TimeoutMs") };
                 var response = await http.GetAsync(endpoint, context.CancellationToken).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode) {
                     sb.AppendLine($"  端点: {TerminalColors.Success}可达 ({(int)response.StatusCode}){AnsiStyleEnumConstants.Reset}");
@@ -661,7 +661,7 @@ public sealed class DoctorCommand : ChatCommandBase {
                 if (connected) {
                     try {
                         using var mcpCts = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
-                        mcpCts.CancelAfter(TimeSpan.FromSeconds(10));
+                        mcpCts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("DoctorCommand.CancelAfterMs"));
                         var toolsResult = await client.ListToolsAsync(mcpCts.Token).ConfigureAwait(false);
                         if (toolsResult.Success)
                             sb.AppendLine($"      工具: {toolsResult.GetData().Count} 个");

@@ -35,7 +35,7 @@ public class VisionToolHandlers {
         }
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromSeconds(30));
+        cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("VisionToolHandlers.CancelAfterMs"));
 
         UiElementDetectionResult result;
         try {
@@ -82,7 +82,7 @@ public class VisionToolHandlers {
         }
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromSeconds(30));
+        cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("VisionToolHandlers.CancelAfter1Ms"));
 
         UiElement? element;
         try {

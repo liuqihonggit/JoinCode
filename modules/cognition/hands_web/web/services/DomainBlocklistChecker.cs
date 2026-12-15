@@ -5,7 +5,7 @@ namespace Services.Web;
 /// 对齐TS版 checkDomainBlocklist — 调用 api.anthropic.com 检查域名安全性
 /// </summary>
 public sealed partial class DomainBlocklistChecker : ServiceEntity, IDomainBlocklistChecker {
-    private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan CheckTimeout = FeatureFlagCatalog.GetTimeSpan("DomainBlocklistChecker.CheckTimeoutMs");
 
     private readonly IApiClient _apiClient;
     private readonly IWebFetchCache _cache;

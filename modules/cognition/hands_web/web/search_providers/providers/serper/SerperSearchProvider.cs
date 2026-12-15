@@ -7,7 +7,7 @@ namespace Services.Web;
 /// </summary>
 public sealed partial class SerperSearchProvider : SearchProviderBase {
     private const string Endpoint = "https://google.serper.dev/search";
-    private const int DefaultPriority = 200;
+    private static readonly int DefaultPriority = FeatureFlagCatalog.GetInt("SerperSearchProvider.DefaultPriority"); // yaml默认 200
 
     private const string DefaultApiKeyEnvVar = "SERPER_API_KEY";
 

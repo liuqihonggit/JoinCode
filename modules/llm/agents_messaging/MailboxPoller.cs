@@ -29,7 +29,7 @@ public sealed partial class MailboxPoller : IMailboxPoller, IAsyncDisposable {
         _mailboxService = mailboxService ?? throw new ArgumentNullException(nameof(mailboxService));
         _messageBroker = messageBroker ?? throw new ArgumentNullException(nameof(messageBroker));
         _logger = logger;
-        _pollInterval = pollInterval ?? TimeSpan.FromMilliseconds(500);
+        _pollInterval = pollInterval ?? FeatureFlagCatalog.GetTimeSpan("MailboxPoller.DurationMs");
         _messageSink = messageSink;
     }
 

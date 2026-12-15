@@ -43,7 +43,7 @@ public sealed partial class BridgeHeartbeatService : ServiceEntity {
     /// DI 构造函数 — 使用默认心跳间隔 30s 和超时 90s
     /// </summary>
     public BridgeHeartbeatService()
-        : this(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(90), null) {
+        : this(FeatureFlagCatalog.GetTimeSpan("BridgeHeartbeatService.DurationMs"), FeatureFlagCatalog.GetTimeSpan("BridgeHeartbeatService.Duration1Ms"), null) {
     }
 
     /// <summary>启动心跳循环</summary>

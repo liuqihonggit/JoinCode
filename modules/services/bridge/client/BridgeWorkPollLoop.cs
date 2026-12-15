@@ -17,7 +17,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
     private readonly BridgePollDependencies _deps;
     private readonly BridgePollRunState _run;
 
-    private static readonly TimeSpan PollErrorGiveUp = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan PollErrorGiveUp = FeatureFlagCatalog.GetTimeSpan("BridgeWorkPollLoop.PollErrorGiveUpMs");
 
     // 传输代次 — 对齐 TS 端 v2Generation，防止并发 handshake 竞态
 
@@ -272,7 +272,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
         // 优先使用 CapacityWakeService 唤醒 — 对齐 TS 端 capacityWake.wake()
         _deps.CapacityWake?.WakeUp();
         // 备用: 取消当前等待以触发下一轮轮询
-        _run.LoopCts?.CancelAfter(TimeSpan.FromMilliseconds(100));
+        _run.LoopCts?.CancelAfter(FeatureFlagCatalog.GetTimeSpan("BridgeWorkPollLoop.CancelAfterMs"));
     }
 
     #region 轮询循环

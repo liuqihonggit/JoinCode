@@ -131,7 +131,7 @@ public sealed partial class StdioTransport : TransportBase, IMcpTransport {
 
             if (line is null) {
                 _logger?.LogDebug("Input stream returned null, waiting...");
-                await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("StdioTransport.DelayMs"), cancellationToken).ConfigureAwait(false);
                 continue;
             }
 

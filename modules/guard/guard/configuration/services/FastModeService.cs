@@ -41,7 +41,7 @@ public sealed partial class FastModeService : ActorBase<FastModeCommand, FastMod
         _provider = config?.Provider;
         _primaryModelId = config?.Provider?.ModelId ?? loader.GetDefaultModelId(VendorKindEnumConstants.OpenAi);
         _fastModelId = fastModelId ?? loader.GetDefaultFastModelId(VendorKindEnumConstants.OpenAi);
-        _cooldownDuration = cooldownDuration ?? TimeSpan.FromMinutes(5);
+        _cooldownDuration = cooldownDuration ?? FeatureFlagCatalog.GetTimeSpan("FastModeService.DurationMs");
         _logger = logger;
     }
 

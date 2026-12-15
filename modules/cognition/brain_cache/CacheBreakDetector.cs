@@ -7,8 +7,8 @@ namespace JoinCode.Abstractions.LLM.Chat;
 public class CacheBreakDetector {
     private static readonly double CacheEvictionRelativeThreshold = FeatureFlagCatalog.GetDouble("CacheBreakDetector.CacheEvictionRelativeThreshold"); // yaml默认 0.95
     private static readonly int CacheEvictionAbsoluteThreshold = FeatureFlagCatalog.GetInt("CacheBreakDetector.CacheEvictionAbsoluteThreshold"); // yaml默认 2000
-    private static readonly TimeSpan Ttl5Min = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan Ttl1Hour = TimeSpan.FromHours(1);
+    private static readonly TimeSpan Ttl5Min = FeatureFlagCatalog.GetTimeSpan("CacheBreakDetector.Ttl5MinMs");
+    private static readonly TimeSpan Ttl1Hour = FeatureFlagCatalog.GetTimeSpan("CacheBreakDetector.Ttl1HourMs");
 
     private readonly Func<DateTimeOffset>? _clock;
     private bool _hasPreviousCacheHit;

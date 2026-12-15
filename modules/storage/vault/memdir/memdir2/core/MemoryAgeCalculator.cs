@@ -122,7 +122,7 @@ public sealed record MemoryAgeOptions {
     /// <summary>
     /// 最大年龄
     /// </summary>
-    public TimeSpan MaxAge { get; init; } = TimeSpan.FromDays(365);
+    public TimeSpan MaxAge { get; init; } = FeatureFlagCatalog.GetTimeSpan("MemoryAgeCalculator.MaxAgeMs");
 
     /// <summary>
     /// 默认选项

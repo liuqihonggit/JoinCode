@@ -121,7 +121,7 @@ public sealed partial class PlanApprovalMessageRouter : ServiceEntity, IPlanAppr
                 if (ct.IsCancellationRequested) break;
 
                 if (message.MessageType == TeammateMessageType.PlanApprovalRequest.ToValue()) {
-                    _ = ProcessPlanApprovalRequestAsync(message, ct).WaitAsync(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+                    _ = ProcessPlanApprovalRequestAsync(message, ct).WaitAsync(FeatureFlagCatalog.GetTimeSpan("PlanApprovalMessageRouter.WaitTimeoutMs"), ct).ConfigureAwait(false);
                 }
             }
         } catch (OperationCanceledException) {

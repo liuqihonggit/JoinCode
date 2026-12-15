@@ -206,7 +206,7 @@ public sealed class SandboxIpcClient : IAsyncDisposable {
 
 
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(60));
+            timeoutCts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("SandboxIpcClient.CancelAfterMs"));
 
             try {
                 return await tcs.Task.WaitAsync(timeoutCts.Token).ConfigureAwait(false);

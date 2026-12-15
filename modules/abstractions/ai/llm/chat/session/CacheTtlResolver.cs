@@ -9,18 +9,18 @@ public static class CacheTtlResolver {
     /// <summary>
     /// DashScope Session 缓存官方 TTL 5 分钟。
     /// </summary>
-    public static readonly TimeSpan DashScopeTtl = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan DashScopeTtl = FeatureFlagCatalog.GetTimeSpan("CacheTtlResolver.DashScopeTtlMs");
 
     /// <summary>
     /// Anthropic ephemeral 缓存官方 TTL 5 分钟。
     /// </summary>
-    public static readonly TimeSpan AnthropicTtl = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan AnthropicTtl = FeatureFlagCatalog.GetTimeSpan("CacheTtlResolver.AnthropicTtlMs");
 
     /// <summary>
     /// DeepSeek 与未知 vendor 的保守默认 24 小时 — DeepSeek Context Caching on Disk
     /// 保留前缀数小时到数天，缩短会误剪仍热的缓存（实测 miss 成本约 4 倍）。
     /// </summary>
-    public static readonly TimeSpan DeepSeekDefaultTtl = TimeSpan.FromHours(24);
+    public static readonly TimeSpan DeepSeekDefaultTtl = FeatureFlagCatalog.GetTimeSpan("CacheTtlResolver.DeepSeekDefaultTtlMs");
 
     /// <summary>
     /// 按 base_url 返回 vendor 的默认缓存 TTL。

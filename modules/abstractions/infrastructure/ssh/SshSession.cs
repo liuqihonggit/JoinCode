@@ -66,7 +66,7 @@ public sealed class SshSession : ISshSession {
                 throw new InvalidOperationException("[SSH002] 无法启动 SSH 进程");
             }
 
-            await Task.Delay(1000, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("SshSession.DelayMs"), ct).ConfigureAwait(false);
 
             if (_sshProcess.HasExited) {
                 var error = $"SSH 进程意外退出，退出码: {_sshProcess.ExitCode}";
@@ -332,7 +332,7 @@ public sealed class SshSession : ISshSession {
                 _sshProcess = Process.Start(startInfo);
 
                 if (_sshProcess != null && !_sshProcess.HasExited) {
-                    await Task.Delay(1000, ct).ConfigureAwait(false);
+                    await Task.Delay(FeatureFlagCatalog.GetTimeSpan("SshSession.Delay1Ms"), ct).ConfigureAwait(false);
 
                     if (!_sshProcess.HasExited) {
                         _stateMachine.TransitionTo(SshConnectionState.Connected);

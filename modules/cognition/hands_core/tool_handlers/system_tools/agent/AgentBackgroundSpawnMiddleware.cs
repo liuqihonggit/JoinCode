@@ -25,7 +25,7 @@ public sealed partial class AgentBackgroundSpawnMiddleware : ServiceEntity, IAge
     /// 默认后台启动后的有界同步等待预算（ADR 0172 P4）— 预算内跑完照旧返回结果，
     /// 超时则只回句柄、由完成事件唤醒主代理，绝不让工具调用整轮阻塞到子代理自然结束。
     /// </summary>
-    public TimeSpan SyncWaitBudget { get; set; } = TimeSpan.FromSeconds(60);
+    public TimeSpan SyncWaitBudget { get; set; } = FeatureFlagCatalog.GetTimeSpan("AgentBackgroundSpawnMiddleware.SyncWaitBudgetMs");
 
     /// <inheritdoc />
     public int Order => OrderIndex.Default.OrderOf("agent_tool_middlewares", nameof(AgentBackgroundSpawnMiddleware));

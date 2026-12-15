@@ -40,6 +40,19 @@ public sealed class FeatureFlagCatalogParametersTests {
     }
 
     [Fact]
+    public void GetTimeSpan_FromParameters_ReadsYamlDefault() {
+        // 时长参数（long 毫秒，key 以 Ms 结尾）经 GetTimeSpan 转为 TimeSpan
+        FeatureFlagCatalog.GetTimeSpan("GitHubApiClient.PortCheckTimeoutMs").Should().Be(TimeSpan.FromSeconds(2));
+        FeatureFlagCatalog.GetTimeSpan("AttentionFatigueDetector.CumulativeWindowMs").Should().Be(TimeSpan.FromDays(3650));
+    }
+
+    [Fact]
+    public void GetTimeSpan_UnknownKey_Throws() {
+        var act = () => FeatureFlagCatalog.GetTimeSpan("NoSuchParam.__missing_ms__");
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
     public void GetInt_UnknownKey_Throws() {
         var act = () => FeatureFlagCatalog.GetInt("NoSuchParam.__missing__");
         act.Should().Throw<InvalidOperationException>();

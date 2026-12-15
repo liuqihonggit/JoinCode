@@ -174,7 +174,7 @@ public sealed class MeshTransport : ITransportTopology {
 
         try {
             using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            connectCts.CancelAfter(TimeSpan.FromSeconds(5));
+            connectCts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("MeshTransport.CancelAfterMs"));
             await client.ConnectAsync(connectCts.Token).ConfigureAwait(false);
         } catch (OperationCanceledException) { return null; } catch (Exception ex) when (ex is IOException or TimeoutException) {
             TransportDiagnostics.Log("MESH", () => $"connect failed: peer={peerPid}, pipe={pipeName}, {ex.GetType().Name}: {ex.Message}");

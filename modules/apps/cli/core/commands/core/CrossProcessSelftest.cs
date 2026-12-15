@@ -9,12 +9,12 @@ namespace JoinCode;
 /// </summary>
 internal static class CrossProcessSelftest {
     private static readonly int WorkerCount = FeatureFlagCatalog.GetInt("CrossProcessSelftest.WorkerCount"); // yaml默认 3
-    private const int CompeteSeconds = 8;
-    private const int HoldMs = 60;
-    private static readonly TimeSpan ChildTimeout = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan AcquiredWaitTimeout = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan TakeoverWaitTimeout = TimeSpan.FromSeconds(45);
-    private static readonly TimeSpan MinTakeoverDelay = TimeSpan.FromSeconds(8);
+    private static readonly int CompeteSeconds = FeatureFlagCatalog.GetInt("CrossProcessSelftest.CompeteSeconds"); // yaml默认 8
+    private static readonly int HoldMs = FeatureFlagCatalog.GetInt("CrossProcessSelftest.HoldMs"); // yaml默认 60
+    private static readonly TimeSpan ChildTimeout = FeatureFlagCatalog.GetTimeSpan("CrossProcessSelftest.ChildTimeoutMs");
+    private static readonly TimeSpan AcquiredWaitTimeout = FeatureFlagCatalog.GetTimeSpan("CrossProcessSelftest.AcquiredWaitTimeoutMs");
+    private static readonly TimeSpan TakeoverWaitTimeout = FeatureFlagCatalog.GetTimeSpan("CrossProcessSelftest.TakeoverWaitTimeoutMs");
+    private static readonly TimeSpan MinTakeoverDelay = FeatureFlagCatalog.GetTimeSpan("CrossProcessSelftest.MinTakeoverDelayMs");
 
     private static IFileSystem Fs => IO.FileSystem.FileSystemFactory.Create();
 
@@ -118,7 +118,7 @@ internal static class CrossProcessSelftest {
             Console.WriteLine("  " + acquiredLine);
 
             // 等待心跳续期 2 次（间隔 5s）后再强杀 — 验收日志需包含 renew 时间线
-            await Task.Delay(TimeSpan.FromSeconds(11)).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("CrossProcessSelftest.DelayMs")).ConfigureAwait(false);
             Console.WriteLine("[crossproc] owner held 11s (renew x2), killing...");
             worker.Process.Kill(entireProcessTree: true);
             await worker.Process.WaitForExitAsync().ConfigureAwait(false);
@@ -137,7 +137,7 @@ internal static class CrossProcessSelftest {
                     break;
                 }
                 candidate.Dispose();
-                await Task.Delay(500).ConfigureAwait(false);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("CrossProcessSelftest.Delay2Ms")).ConfigureAwait(false);
             }
 
             if (lease is null) {
@@ -299,7 +299,7 @@ internal static class CrossProcessSelftest {
         await lease.PutAsync(K("crash:before"), K($"before|{workerId}|{DateTime.UtcNow.Ticks}")).ConfigureAwait(false);
         Console.WriteLine($"[worker {workerId}] ACQUIRED pid={Environment.ProcessId} dataDir={dataDir}");
         Console.Out.Flush();
-        await Task.Delay(TimeSpan.FromMinutes(2)).ConfigureAwait(false);
+        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("CrossProcessSelftest.Delay1Ms")).ConfigureAwait(false);
         Console.WriteLine($"[worker {workerId}] NOT-KILLED");
         return 3;
     }
@@ -346,7 +346,7 @@ internal static class CrossProcessSelftest {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         while (sw.Elapsed < timeout) {
             if (output.FirstOrDefault(l => l.Contains(marker, StringComparison.Ordinal)) is { } line) return line;
-            await Task.Delay(100).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("CrossProcessSelftest.Delay3Ms")).ConfigureAwait(false);
         }
         return null;
     }

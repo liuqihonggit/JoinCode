@@ -38,7 +38,7 @@ internal static class SubagentSelftest
         await File.WriteAllTextAsync(configPath, BuildMockConfig()).ConfigureAwait(false);
 
         using var mockServer = StartMockServer(mockServerPath, configPath, out var readyTask);
-        using var envScope = EnvVarScope.Set("JCC_ENDPOINT", await readyTask.WaitAsync(TimeSpan.FromSeconds(25)).ConfigureAwait(false))
+        using var envScope = EnvVarScope.Set("JCC_ENDPOINT", await readyTask.WaitAsync(FeatureFlagCatalog.GetTimeSpan("SubagentSelftest.WaitTimeoutMs")).ConfigureAwait(false))
             .Add("OPENAI_API_KEY", "sk-test-subagent-selftest")
             .Add("JCC_VENDOR", "openai")
             .Add("JCC_MODEL_ID", "gpt-4o")
@@ -62,7 +62,7 @@ internal static class SubagentSelftest
             var bootstrapHandle = session.Services.GetService<JoinCode.App.Modules.McpPluginBootstrapHandle>();
             if (bootstrapHandle is not null)
             {
-                await bootstrapHandle.Completion.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+                await bootstrapHandle.Completion.WaitAsync(FeatureFlagCatalog.GetTimeSpan("SubagentSelftest.WaitTimeout1Ms")).ConfigureAwait(false);
             }
 
             var consumer = new RecordingSubagentConsumer();

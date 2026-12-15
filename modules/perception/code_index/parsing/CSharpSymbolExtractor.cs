@@ -43,7 +43,7 @@ public sealed partial class CSharpSymbolExtractor : ILanguagePlugin, IDisposable
     private readonly ILogger? _logger;
     private int _disposed;
 
-    private static readonly TimeSpan ParseTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ParseTimeout = FeatureFlagCatalog.GetTimeSpan("CSharpSymbolExtractor.ParseTimeoutMs");
 
     private void Log(string message) {
         _logger?.LogDebug(message);

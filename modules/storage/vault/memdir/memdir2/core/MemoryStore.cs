@@ -53,7 +53,7 @@ public sealed partial class MemoryStore : ServiceEntity, IDisposable {
         ImmutableInterlocked.Update(ref _memories, d => d.SetItem(entry.Id, entry));
         _logger?.LogInformation(L.T(StringKey.VaultLogStoreAddMemory), entry.Id, type);
 
-        _ = SaveMemoriesAsync(_disposeCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _disposeCts.Token).ConfigureAwait(false);
+        _ = SaveMemoriesAsync(_disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("MemoryStore.WaitTimeoutMs"), _disposeCts.Token).ConfigureAwait(false);
         return entry;
     }
 
@@ -154,7 +154,7 @@ public sealed partial class MemoryStore : ServiceEntity, IDisposable {
         if (!hadKey) return false;
 
         _logger?.LogInformation(L.T(StringKey.VaultLogStoreDeleteMemory), id);
-        _ = SaveMemoriesAsync(_disposeCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _disposeCts.Token).ConfigureAwait(false);
+        _ = SaveMemoriesAsync(_disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("MemoryStore.WaitTimeout1Ms"), _disposeCts.Token).ConfigureAwait(false);
 
         return true;
     }
@@ -171,7 +171,7 @@ public sealed partial class MemoryStore : ServiceEntity, IDisposable {
         ImmutableInterlocked.Update(ref _memories, d => d.SetItem(id, archived));
 
         _logger?.LogInformation(L.T(StringKey.VaultLogStoreArchiveMemory), id);
-        _ = SaveMemoriesAsync(_disposeCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _disposeCts.Token).ConfigureAwait(false);
+        _ = SaveMemoriesAsync(_disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("MemoryStore.WaitTimeout2Ms"), _disposeCts.Token).ConfigureAwait(false);
 
         return true;
     }
@@ -188,7 +188,7 @@ public sealed partial class MemoryStore : ServiceEntity, IDisposable {
         ImmutableInterlocked.Update(ref _memories, d => d.SetItem(id, restored));
 
         _logger?.LogInformation(L.T(StringKey.VaultLogStoreRestoreMemory), id);
-        _ = SaveMemoriesAsync(_disposeCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _disposeCts.Token).ConfigureAwait(false);
+        _ = SaveMemoriesAsync(_disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("MemoryStore.WaitTimeout3Ms"), _disposeCts.Token).ConfigureAwait(false);
 
         return true;
     }
@@ -243,7 +243,7 @@ public sealed partial class MemoryStore : ServiceEntity, IDisposable {
 
         if (expiredIds.Length > 0) {
             _logger?.LogInformation(L.T(StringKey.VaultLogStoreCleanedExpired), expiredIds.Length);
-            _ = SaveMemoriesAsync(_disposeCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _disposeCts.Token).ConfigureAwait(false);
+            _ = SaveMemoriesAsync(_disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("MemoryStore.WaitTimeout4Ms"), _disposeCts.Token).ConfigureAwait(false);
         }
 
         return expiredIds.Length;

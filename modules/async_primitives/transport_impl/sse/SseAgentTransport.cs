@@ -14,7 +14,7 @@ public sealed partial class SseTransportConfig {
     public string? AuthToken { get; init; }
 
     /// <summary>连接超时</summary>
-    public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(10);
+    public TimeSpan ConnectTimeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.ConnectTimeoutMs");
 
     /// <summary>重连最大尝试次数</summary>
     public int MaxReconnectAttempts { get; init; } = 3;
@@ -75,7 +75,7 @@ public sealed partial class SseAgentTransport : IAgentTransport {
         _config = config ?? throw new ArgumentNullException(nameof(config));
         _logger = logger;
         _clock = clock ?? SystemClockService.Instance;
-        _httpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        _httpClient = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.TimeoutMs") };
         _state = TransportState.Disconnected;
     }
 
@@ -126,17 +126,17 @@ public sealed partial class SseAgentTransport : IAgentTransport {
 
     /// <inheritdoc/>
     public async Task<string> WaitForOutputAsync(Func<string, bool> predicate, TimeSpan? timeout = null, CancellationToken ct = default) {
-        timeout ??= TimeSpan.FromSeconds(30);
+        timeout ??= FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.DurationMs");
         var startTime = _clock.GetUtcNow();
 
         while (_clock.GetUtcNow() - startTime < timeout) {
             ct.ThrowIfCancellationRequested();
 
             if (await _outputChannel.TryPredicateAsync(predicate, ct).ConfigureAwait(false)) {
-                return await _outputChannel.GetAllAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                return await _outputChannel.GetAllAsync(FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.Duration1Ms"), ct).ConfigureAwait(false);
             }
 
-            await Task.Delay(50, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.DelayMs"), ct).ConfigureAwait(false);
         }
 
         throw new TimeoutException($"[TRN018] 等待SSE输出超时 (>{timeout.Value.TotalSeconds}s)");
@@ -144,17 +144,17 @@ public sealed partial class SseAgentTransport : IAgentTransport {
 
     /// <inheritdoc/>
     public async Task<string> WaitForErrorAsync(Func<string, bool> predicate, TimeSpan? timeout = null, CancellationToken ct = default) {
-        timeout ??= TimeSpan.FromSeconds(30);
+        timeout ??= FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.Duration2Ms");
         var startTime = _clock.GetUtcNow();
 
         while (_clock.GetUtcNow() - startTime < timeout) {
             ct.ThrowIfCancellationRequested();
 
             if (await _errorChannel.TryPredicateAsync(predicate, ct).ConfigureAwait(false)) {
-                return await _errorChannel.GetAllAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                return await _errorChannel.GetAllAsync(FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.Duration3Ms"), ct).ConfigureAwait(false);
             }
 
-            await Task.Delay(50, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.Delay1Ms"), ct).ConfigureAwait(false);
         }
 
         throw new TimeoutException($"[TRN019] 等待SSE错误超时 (>{timeout.Value.TotalSeconds}s)");
@@ -162,23 +162,23 @@ public sealed partial class SseAgentTransport : IAgentTransport {
 
     /// <inheritdoc/>
     public Task<string> GetOutputAsync() =>
-        _outputChannel.GetAllAsync(TimeSpan.FromSeconds(5));
+        _outputChannel.GetAllAsync(FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.Duration4Ms"));
 
     /// <inheritdoc/>
     public Task<string> GetOutputIncrementalAsync() =>
-        _outputChannel.GetIncrementalAsync(TimeSpan.FromSeconds(5));
+        _outputChannel.GetIncrementalAsync(FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.Duration5Ms"));
 
     /// <inheritdoc/>
     public Task<string> GetErrorAsync() =>
-        _errorChannel.GetAllAsync(TimeSpan.FromSeconds(5));
+        _errorChannel.GetAllAsync(FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.Duration6Ms"));
 
     /// <inheritdoc/>
     public Task<string> GetErrorIncrementalAsync() =>
-        _errorChannel.GetIncrementalAsync(TimeSpan.FromSeconds(5));
+        _errorChannel.GetIncrementalAsync(FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.Duration7Ms"));
 
     /// <inheritdoc/>
     public Task ClearOutputAsync() =>
-        _outputChannel.ClearAsync(TimeSpan.FromSeconds(5));
+        _outputChannel.ClearAsync(FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.Duration8Ms"));
 
     /// <inheritdoc/>
     public async ValueTask DisposeAsync() {

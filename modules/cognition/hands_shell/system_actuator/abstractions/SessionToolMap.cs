@@ -356,7 +356,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <param name="ct">取消令牌</param>
     public void StartMonitoring(IToolTimeoutNotifier? notifier = null, TimeSpan? checkInterval = null, CancellationToken ct = default) {
         _monitoringCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var interval = checkInterval ?? TimeSpan.FromSeconds(5);
+        var interval = checkInterval ?? FeatureFlagCatalog.GetTimeSpan("SessionToolMap.DurationMs");
 
         _monitoringTask = Task.Run(async () => {
             while (!_monitoringCts.Token.IsCancellationRequested) {
@@ -459,13 +459,13 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// 硬上限 — 到期后长时间无人决策才执行的兜底终止线（ADR 0172，默认 30 分钟）
     /// <para>ADR 0177：单位是"活跃时长"，睡眠/休眠不消耗这条线。</para>
     /// </summary>
-    public TimeSpan HardLimit { get; set; } = TimeSpan.FromMinutes(30);
+    public TimeSpan HardLimit { get; set; } = FeatureFlagCatalog.GetTimeSpan("SessionToolMap.HardLimitMs");
 
     /// <summary>
     /// 硬上限二次确认宽限期 — 发出"即将兜底终止"后再给主代理这段时间做决定（ADR 0172）
     /// <para>ADR 0177：单位是"活跃时长"，睡眠不替主代理消耗决策窗口。</para>
     /// </summary>
-    public TimeSpan GracePeriod { get; set; } = TimeSpan.FromMinutes(2);
+    public TimeSpan GracePeriod { get; set; } = FeatureFlagCatalog.GetTimeSpan("SessionToolMap.GracePeriodMs");
 
     /// <summary>
     /// 未送达兜底窗口 — 硬上限提醒连续这么久（活跃时长）都送不出去，就按资源兜底终止（ADR 0177）
@@ -478,7 +478,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// （<c>hard_killed_undelivered</c>），让"通道坏了"与"主代理选择继续等"在事后能分开。
     /// </para>
     /// </summary>
-    public TimeSpan UndeliveredFallback { get; set; } = TimeSpan.FromMinutes(60);
+    public TimeSpan UndeliveredFallback { get; set; } = FeatureFlagCatalog.GetTimeSpan("SessionToolMap.UndeliveredFallbackMs");
 
     /// <summary>
     /// 实际硬上限（活跃时长）— 全局上限 + 条目自身的续期增量（ADR 0172/0177）

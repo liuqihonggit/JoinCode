@@ -23,7 +23,7 @@ internal static class HubSessionProbe {
 
     private static async Task<(bool? LoggedIn, string? CredentialHint, string? CredentialShortHint)> TryFetchCredentialAsync(CancellationToken cancellationToken) {
         try {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("HubSessionProbe.TimeoutMs") };
             using var response = await client.GetAsync($"{HubBaseUrl}/config/default", cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) return (null, null, null);
             var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -37,7 +37,7 @@ internal static class HubSessionProbe {
 
     private static async Task<List<HubModelInfo>?> TryFetchModelsAsync(CancellationToken cancellationToken) {
         try {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("HubSessionProbe.Timeout1Ms") };
             using var response = await client.GetAsync($"{HubBaseUrl}/v1/models", cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) return null;
             var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

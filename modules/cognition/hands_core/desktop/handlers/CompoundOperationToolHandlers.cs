@@ -60,7 +60,7 @@ public class CompoundOperationToolHandlers {
         sb.AppendLine($"拖拽完成: ({fromX},{fromY}) → ({toX},{toY}),悬停 {hoverMs}ms");
 
         if (popupItemX is not null && popupItemY is not null) {
-            await Task.Delay(300, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("CompoundOperationToolHandlers.DelayMs"), ct).ConfigureAwait(false);
             var popupClick = await _input.ClickAsync(popupItemX.Value, popupItemY.Value, MouseAction.Click, ct).ConfigureAwait(false);
             if (popupClick.Succeeded)
                 sb.AppendLine($"点击弹出项 ({popupItemX},{popupItemY}) 成功");

@@ -7,7 +7,7 @@ namespace Services.Web;
 /// </summary>
 public sealed partial class TavilySearchProvider : SearchProviderBase {
     private const string Endpoint = "https://api.tavily.com/search";
-    private const int DefaultPriority = 100;
+    private static readonly int DefaultPriority = FeatureFlagCatalog.GetInt("TavilySearchProvider.DefaultPriority"); // yaml默认 100
 
     private const string DefaultApiKeyEnvVar = "TAVILY_API_KEY";
 

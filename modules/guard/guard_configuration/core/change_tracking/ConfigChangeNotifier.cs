@@ -87,7 +87,7 @@ public sealed partial class ConfigChangeNotifier : FileWatcherActorBase, IConfig
         TrySend(new FileWatcherStopCmd());
         var watchRoot = FindWatchRoot(start.WorkingDirectory);
         Tell(new FileWatcherStartCmd(
-            watchRoot, "*.*", TimeSpan.FromMilliseconds(500),
+            watchRoot, "*.*", FeatureFlagCatalog.GetTimeSpan("ConfigChangeNotifier.DurationMs"),
             IncludeSubdirectories: true,
             NotifyFilter: NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName | NotifyFilters.CreationTime
         ));

@@ -199,7 +199,7 @@ internal sealed class BridgeSessionMonitor {
             try {
                 var cleanups = _owner.Services.PendingCleanups.Keys.ToArray();
                 await Task.WhenAll(cleanups).WaitAsync(
-                    TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                    FeatureFlagCatalog.GetTimeSpan("BridgeSessionMonitor.DurationMs"), ct).ConfigureAwait(false);
             } catch (Exception ex) {
                 _owner.Services.Logger?.LogDebug(ex, "BridgeMain: pending cleanups timeout (non-fatal)");
             }

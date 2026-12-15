@@ -8,7 +8,7 @@ public sealed class CircuitBreakerConfig {
     public int FailureThreshold { get; init; } = 5;
 
     /// <summary>熔断器开启持续时间，超时后进入半开状态，默认 30 秒</summary>
-    public TimeSpan OpenDuration { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan OpenDuration { get; init; } = FeatureFlagCatalog.GetTimeSpan("CircuitBreakerConfig.OpenDurationMs");
 
     /// <summary>半开状态最大探测请求数，默认 1</summary>
     public int HalfOpenMaxProbe { get; init; } = 1;

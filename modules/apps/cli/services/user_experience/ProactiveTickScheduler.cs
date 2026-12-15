@@ -33,8 +33,8 @@ public sealed class ProactiveTickScheduler {
         _stateService = stateService;
         _focusDetector = focusDetector;
         _logger = logger;
-        _tickInterval = tickInterval ?? TimeSpan.FromSeconds(5);
-        _blurredTickInterval = blurredTickInterval ?? TimeSpan.FromSeconds(30);
+        _tickInterval = tickInterval ?? FeatureFlagCatalog.GetTimeSpan("ProactiveTickScheduler.DurationMs");
+        _blurredTickInterval = blurredTickInterval ?? FeatureFlagCatalog.GetTimeSpan("ProactiveTickScheduler.Duration1Ms");
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
     }
 

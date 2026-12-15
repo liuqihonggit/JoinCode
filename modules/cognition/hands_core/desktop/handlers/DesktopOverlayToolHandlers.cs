@@ -50,7 +50,7 @@ public class DesktopOverlayToolHandlers {
             var intervals = Math.Max(1, durationMs / 50);
             for (var i = 0; i < intervals; i++) {
                 Gdi32NativeMethods.Rectangle(hdc, x, y, x + width, y + height);
-                try { await Task.Delay(50, ct).ConfigureAwait(false); } catch (TaskCanceledException) { cancelled = true; break; }
+                try { await Task.Delay(FeatureFlagCatalog.GetTimeSpan("DesktopOverlayToolHandlers.DelayMs"), ct).ConfigureAwait(false); } catch (TaskCanceledException) { cancelled = true; break; }
             }
 
             Gdi32NativeMethods.DeleteObject(hPen);

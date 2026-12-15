@@ -9,7 +9,7 @@ public sealed partial class McpMonitorConfig {
     /// <summary>事件过滤器列表,为空表示接收所有事件。</summary>
     public List<string> EventFilters { get; init; } = [];
     /// <summary>轮询间隔,默认 5 秒。</summary>
-    public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(5);
+    public TimeSpan PollInterval { get; init; } = FeatureFlagCatalog.GetTimeSpan("McpMonitorConfig.PollIntervalMs");
     /// <summary>最大事件数,达到上限后停止上报,默认 100。</summary>
     public int MaxEvents { get; init; } = 100;
     /// <summary>是否自动重连,默认 true。</summary>

@@ -115,7 +115,7 @@ public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, ITo
             JoinCode.Abstractions.Configuration.AppData.AppDataConstants.JccDirectory,
             "tool-health.json");
         _timers = new ActorTimers<IToolHealthCommand>(this);
-        _timers.StartPeriodicTimer("decay", new DecayTickCmd(), TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+        _timers.StartPeriodicTimer("decay", new DecayTickCmd(), FeatureFlagCatalog.GetTimeSpan("ToolHealthMonitor.IntervalMs"), FeatureFlagCatalog.GetTimeSpan("ToolHealthMonitor.Interval1Ms"));
         _loadTask = FireAndForgetTask<Unit>.FromExistingTask(LoadFromDiskAsync(), "ToolHealthMonitor init");
     }
 
@@ -316,7 +316,7 @@ public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, ITo
     /// <param name="ct">取消令牌</param>
     /// <returns>被加热的工具数量</returns>
     public async Task<int> HeatColdToolsAsync(int coldThreshold = -20, int boostScore = 30, TimeSpan? ttl = null, CancellationToken ct = default) {
-        var actualTtl = ttl ?? TimeSpan.FromHours(1);
+        var actualTtl = ttl ?? FeatureFlagCatalog.GetTimeSpan("ToolHealthMonitor.DurationMs");
         var tcs = TcsFactory.Create<int>();
         Tell(new HeatColdToolsCmd(coldThreshold, boostScore, DateTime.UtcNow + actualTtl, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);

@@ -133,9 +133,9 @@ public static class SemanticSearchReranker {
     /// </summary>
     private static async Task<List<ChunkSearchResult>> ApplyGraphWeightsAsync(
         List<ChunkSearchResult> results, ICallGraph callGraph, CancellationToken ct) {
-        const float CallRelationBonus = 0.05f;
-        const float SameFileBonus = 0.03f;
-        const float SameNamespaceBonus = 0.02f;
+        var CallRelationBonus = FeatureFlagCatalog.GetFloat("SemanticSearchReranker.CallRelationBonus");
+        var SameFileBonus = FeatureFlagCatalog.GetFloat("SemanticSearchReranker.SameFileBonus");
+        var SameNamespaceBonus = FeatureFlagCatalog.GetFloat("SemanticSearchReranker.SameNamespaceBonus");
 
         var weights = new float[results.Count];
         var namespaces = results.Select(ExtractNamespace).ToArray();

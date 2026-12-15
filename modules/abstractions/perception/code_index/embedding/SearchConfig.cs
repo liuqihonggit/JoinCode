@@ -9,10 +9,10 @@ namespace JoinCode.Abstractions.CodeIndex;
 /// </summary>
 public static class SearchConfig {
     /// <summary>默认 top_k — 搜索结果数量。</summary>
-    public const int DefaultTopK = 20;
+    public static readonly int DefaultTopK = FeatureFlagCatalog.GetInt("SearchConfig.DefaultTopK"); // yaml默认 20
 
     /// <summary>过采样倍数 — oversampleK = top_k × OversampleFactor。</summary>
-    public const int OversampleFactor = 5;
+    public static readonly int OversampleFactor = FeatureFlagCatalog.GetInt("SearchConfig.OversampleFactor"); // yaml默认 5
 
     /// <summary>过采样最小增量 — oversampleK = max(top_k × OversampleFactor, top_k + OversampleMinOffset)。</summary>
     public static readonly int OversampleMinOffset = FeatureFlagCatalog.GetInt("SearchConfig.OversampleMinOffset"); // yaml默认 20

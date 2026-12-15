@@ -11,7 +11,7 @@ public sealed record AttentionFatigueConfig {
     public int CompactionThreshold { get; init; } = 3;
 
     /// <summary>运行时长阈值，默认2小时</summary>
-    public TimeSpan DurationThreshold { get; init; } = TimeSpan.FromHours(2);
+    public TimeSpan DurationThreshold { get; init; } = FeatureFlagCatalog.GetTimeSpan("AttentionFatigueDetector.DurationThresholdMs");
 
     /// <summary>错误决策率阈值（0~1），默认0.3（30%）</summary>
     public double ErrorRateThreshold { get; init; } = 0.3;
@@ -32,7 +32,7 @@ public sealed record AttentionFatigueConfig {
 /// </summary>
 public static class AttentionFatigueDetector {
     private static readonly FrequencyGate Gate = new();
-    private static readonly TimeSpan CumulativeWindow = TimeSpan.FromDays(365 * 10);
+    private static readonly TimeSpan CumulativeWindow = FeatureFlagCatalog.GetTimeSpan("AttentionFatigueDetector.CumulativeWindowMs"); // yaml默认 3650 天
     private static DateTime _sessionStart = DateTime.UtcNow;
 
     private const string CompactionKey = "compaction";

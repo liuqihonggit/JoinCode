@@ -16,11 +16,11 @@ public sealed class IOThrottleOptions {
     /// <summary>默认令牌填充速率（每秒令牌数）</summary>
     public static readonly double DefaultTokenRefillRatePerSecond = FeatureFlagCatalog.GetDouble("IOThrottleOptions.DefaultTokenRefillRatePerSecond"); // yaml默认 50
     /// <summary>默认读操作令牌消耗</summary>
-    public const double DefaultReadTokenCost = 1;
+    public static readonly double DefaultReadTokenCost = FeatureFlagCatalog.GetDouble("IOThrottleOptions.DefaultReadTokenCost"); // yaml默认 1
     /// <summary>默认写操作令牌消耗</summary>
-    public const double DefaultWriteTokenCost = 3;
+    public static readonly double DefaultWriteTokenCost = FeatureFlagCatalog.GetDouble("IOThrottleOptions.DefaultWriteTokenCost"); // yaml默认 3
     /// <summary>默认删除操作令牌消耗</summary>
-    public const double DefaultDeleteTokenCost = 5;
+    public static readonly double DefaultDeleteTokenCost = FeatureFlagCatalog.GetDouble("IOThrottleOptions.DefaultDeleteTokenCost"); // yaml默认 5
 
     /// <summary>
     /// 最大并发读操作数（默认：10）

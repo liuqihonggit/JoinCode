@@ -175,7 +175,7 @@ public sealed class ParallelTaskScheduler : IDisposable {
                     return;
                 }
             }
-            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("ParallelTaskScheduler.DelayMs"), cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -191,7 +191,7 @@ public sealed class ParallelTaskScheduler : IDisposable {
                 return;
             }
 
-            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("ParallelTaskScheduler.Delay1Ms"), cancellationToken).ConfigureAwait(false);
         }
     }
 

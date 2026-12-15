@@ -8,7 +8,7 @@ namespace Services.Web;
 /// </summary>
 public sealed partial class DeepSeekSearchProvider : SearchProviderBase {
     private const string Endpoint = "https://api.deepseek.com/v1/tools/search";
-    private const int DefaultPriority = 90;
+    private static readonly int DefaultPriority = FeatureFlagCatalog.GetInt("DeepSeekSearchProvider.DefaultPriority"); // yaml默认 90
 
     private const string DefaultApiKeyEnvVar = "DEEPSEEK_API_KEY";
 

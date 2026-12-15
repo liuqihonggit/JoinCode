@@ -56,7 +56,7 @@ public static partial class ServiceRegistration {
         services.TryAddSingleton<IMemoryCache>(sp => new MemoryCache(new MemoryCacheOptions {
             SizeLimit = 4096,
             CompactionPercentage = 0.25,
-            ExpirationScanFrequency = TimeSpan.FromMinutes(5),
+            ExpirationScanFrequency = FeatureFlagCatalog.GetTimeSpan("ServiceRegistration.ExpirationScanFrequencyMs"),
         }));
         services.TryAddSingleton<IProjectLocator, ProjectLocator>();
         services.TryAddSingleton<IConfigRoot>(sp => {

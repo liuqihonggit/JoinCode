@@ -220,7 +220,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
             throw new InvalidOperationException($"Background task not found: {taskId}");
 
         while (BackgroundTaskStateTransitions.CanCancel(entry.Status)) {
-            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("SystemActuatorRegistry.DelayMs"), cancellationToken).ConfigureAwait(false);
         }
 
         return ToInfo(entry);

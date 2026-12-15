@@ -95,7 +95,7 @@ public sealed partial class AgentHubServer {
                 request.Headers.Add("Authorization", $"Bearer {apiKey}");
             }
 
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("AgentHubServer.TimeoutMs") };
             using var response = await client.SendAsync(request, _cts.Token).ConfigureAwait(false);
 
             if (response.StatusCode is HttpStatusCode.Unauthorized) {
@@ -166,7 +166,7 @@ public sealed partial class AgentHubServer {
     /// <summary>检查端点连通性 — 2秒超时。</summary>
     private static async Task<bool> CheckEndpointConnectivityAsync(string endpoint) {
         try {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("AgentHubServer.Timeout1Ms") };
             await client.GetAsync(endpoint).ConfigureAwait(false);
             return true;
         } catch {

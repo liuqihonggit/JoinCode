@@ -127,7 +127,7 @@ public sealed partial class AgentHubServer {
         try {
             using var handler = SocketsHttpHandlerFactory.CreateWithDnsRefresh();
             using var client = new HttpClient(handler) {
-                Timeout = TimeSpan.FromMinutes(5),
+                Timeout = FeatureFlagCatalog.GetTimeSpan("AgentHubServer.Timeout2Ms"),
                 BaseAddress = new Uri(entry.Endpoint)
             };
 
@@ -284,7 +284,7 @@ public sealed partial class AgentHubServer {
     }
 
     /// <summary>冷启动等首次模型拉取的预算 — 超出后照常返回「没拉到模型」，不把请求挂死。</summary>
-    private static readonly TimeSpan FirstModelFetchBudget = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan FirstModelFetchBudget = FeatureFlagCatalog.GetTimeSpan("AgentHubServer.FirstModelFetchBudgetMs");
 
     /// <summary>
     /// 等待首次模型拉取（仅当它还在进行中）— 已有模型或拉取已结束则立即返回。

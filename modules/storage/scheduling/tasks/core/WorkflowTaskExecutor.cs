@@ -275,7 +275,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
                 for (var i = 0; i < maxRetries; i++) {
                     ct.ThrowIfCancellationRequested();
                     _progressSink?.OnStepRetried(runState.Definition.WorkflowId, step.StepId, i + 1);
-                    await Task.Delay(TimeSpan.FromMilliseconds(200 * (i + 1)), ct).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromMilliseconds(FeatureFlagCatalog.GetLong("WorkflowTaskExecutor.BackoffBaseMs") * (i + 1)), ct).ConfigureAwait(false);
                     result = await ExecuteStepAsync(step, runState, ct).ConfigureAwait(false);
                     if (result.State != StepState.Failed) break;
                 }

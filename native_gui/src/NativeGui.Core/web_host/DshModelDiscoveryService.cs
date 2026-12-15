@@ -20,7 +20,7 @@ internal sealed class DshModelDiscoveryService {
     private const int ModelLimit = 500;
 
     /// <summary>请求超时（发现是用户主动点按的一次性动作，超时后给出可重试的引导错误）</summary>
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan RequestTimeout = FeatureFlagCatalog.GetTimeSpan("DshModelDiscoveryService.RequestTimeoutMs");
 
     /// <summary>
     /// 执行一次模型发现；失败返回 <c>llm/discoverModels-rejected</c> 并解释原因与下一步。

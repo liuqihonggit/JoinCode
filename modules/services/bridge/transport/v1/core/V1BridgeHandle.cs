@@ -72,7 +72,7 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
                     _ = transport.WriteAsync(keepAliveJson, _disposeCts.Token);
                 }
             } catch (Exception ex) { _logger?.LogWarning(ex, "[V1BridgeHandle] Keep-alive 失败"); }
-        }, null, TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(120));
+        }, null, FeatureFlagCatalog.GetTimeSpan("V1BridgeHandle.DurationMs"), FeatureFlagCatalog.GetTimeSpan("V1BridgeHandle.Duration1Ms"));
 
         // 对齐 TS 端: pointerRefreshTimer — perpetual 模式下每小时刷新指针 mtime
         if (_coreContext.Parameters.Perpetual) {
@@ -90,7 +90,7 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
                         Source = BridgePointerSource.Repl.ToValue(),
                     }, _disposeCts.Token).ConfigureAwait(false);
                 } catch (Exception ex) { _logger?.LogWarning(ex, "[V1BridgeHandle] 指针刷新失败"); }
-            }, null, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+            }, null, FeatureFlagCatalog.GetTimeSpan("V1BridgeHandle.Duration2Ms"), FeatureFlagCatalog.GetTimeSpan("V1BridgeHandle.Duration3Ms"));
         }
     }
 

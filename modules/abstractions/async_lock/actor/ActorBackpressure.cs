@@ -80,7 +80,7 @@ public sealed record ActorBackpressure {
         FullMode: BoundedChannelFullMode.Wait,
         HighWatermark: 1600,
         CriticalWatermark: 1900,
-        SendTimeout: TimeSpan.FromSeconds(30));
+        SendTimeout: FeatureFlagCatalog.GetTimeSpan("ActorBackpressure.SendTimeoutMs"));
 
     /// <summary>LLM Gateway — 容量 200 + Wait + 60s 超时(LLM 是瓶颈,200 缓冲约 30-60 分钟任务量)</summary>
     public static readonly ActorBackpressure LlmGateway = new(
@@ -88,7 +88,7 @@ public sealed record ActorBackpressure {
         FullMode: BoundedChannelFullMode.Wait,
         HighWatermark: 160,
         CriticalWatermark: 190,
-        SendTimeout: TimeSpan.FromSeconds(60));
+        SendTimeout: FeatureFlagCatalog.GetTimeSpan("ActorBackpressure.SendTimeout1Ms"));
 
     /// <summary>Router → Worker 分发 — 容量 1000 + Wait + 10s 超时(分发快,10s 超时说明 Worker 全卡死)</summary>
     public static readonly ActorBackpressure Router = new(
@@ -96,7 +96,7 @@ public sealed record ActorBackpressure {
         FullMode: BoundedChannelFullMode.Wait,
         HighWatermark: 800,
         CriticalWatermark: 950,
-        SendTimeout: TimeSpan.FromSeconds(10));
+        SendTimeout: FeatureFlagCatalog.GetTimeSpan("ActorBackpressure.SendTimeout2Ms"));
 
     /// <summary>编译队列 — 容量 100 + Wait + 60s 超时(编译慢但串行,100 足够多仓库并发)</summary>
     public static readonly ActorBackpressure Build = new(
@@ -104,7 +104,7 @@ public sealed record ActorBackpressure {
         FullMode: BoundedChannelFullMode.Wait,
         HighWatermark: 80,
         CriticalWatermark: 95,
-        SendTimeout: TimeSpan.FromSeconds(60));
+        SendTimeout: FeatureFlagCatalog.GetTimeSpan("ActorBackpressure.SendTimeout3Ms"));
 }
 
 /// <summary>背压水位等级 — [EnumValue] 由 EnumMetadataGenerator 自动生成映射</summary>

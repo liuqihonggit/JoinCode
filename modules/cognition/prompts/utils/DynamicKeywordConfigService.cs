@@ -86,7 +86,7 @@ public sealed partial class DynamicKeywordConfigService : ServiceEntity, IDynami
 
             _watcher = _fs.Watch(dir, ConfigFileName);
             _watcher.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size;
-            _watcher.DebounceInterval = TimeSpan.FromMilliseconds(200);
+            _watcher.DebounceInterval = FeatureFlagCatalog.GetTimeSpan("DynamicKeywordConfigService.DebounceIntervalMs");
             _watcher.DebouncedChanged += OnWatcherDebouncedChanged;
             _watcher.EnableRaisingEvents = true;
         } catch (Exception ex) {

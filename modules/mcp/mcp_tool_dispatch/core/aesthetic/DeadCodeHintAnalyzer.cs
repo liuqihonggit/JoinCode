@@ -6,12 +6,12 @@ namespace McpToolRegistry;
 /// </summary>
 public sealed class DeadCodeHintAnalyzer : IAestheticAnalyzer {
     private const string CooldownKey = "dead-code-hint";
-    private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan Cooldown = FeatureFlagCatalog.GetTimeSpan("DeadCodeHintAnalyzer.CooldownMs");
     private readonly CooldownService _cooldown;
     private static readonly Regex DeadCodeKeywordsRegex = new(
         @"\b(unreferenced|never\s+called|dead\s+code|unused\s+method|unused\s+function|orphaned|no\s+callers)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
-        TimeSpan.FromMilliseconds(50));
+        FeatureFlagCatalog.GetTimeSpan("DeadCodeHintAnalyzer.DurationMs"));
 
     /// <summary>
     /// 构造死代码提示分析器 — 注入可选冷却服务，默认用全局单例

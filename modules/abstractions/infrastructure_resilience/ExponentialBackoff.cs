@@ -22,7 +22,7 @@ public sealed class ExponentialBackoff {
     /// <summary>
     /// 默认实例：基础延迟 200ms，最大延迟 30s，最大位移 5 位
     /// </summary>
-    public static ExponentialBackoff Default { get; } = new(TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(30), 5);
+    public static ExponentialBackoff Default { get; } = new(FeatureFlagCatalog.GetTimeSpan("ExponentialBackoff.DurationMs"), FeatureFlagCatalog.GetTimeSpan("ExponentialBackoff.Duration1Ms"), 5);
 
     /// <summary>
     /// 构造指数退避策略

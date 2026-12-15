@@ -6,8 +6,8 @@ namespace Core.Context;
 public sealed partial class ContextLayer : IContextLayer {
     private static readonly int SummaryTargetRatio = FeatureFlagCatalog.GetInt("ContextLayer.SummaryTargetRatio"); // yaml默认 4
     private static readonly int IndexTargetRatio = FeatureFlagCatalog.GetInt("ContextLayer.IndexTargetRatio"); // yaml默认 10
-    private const int DefaultSummaryLength = 200;
-    private const int DefaultIndexLength = 50;
+    private static readonly int DefaultSummaryLength = FeatureFlagCatalog.GetInt("ContextLayer.DefaultSummaryLength"); // yaml默认 200
+    private static readonly int DefaultIndexLength = FeatureFlagCatalog.GetInt("ContextLayer.DefaultIndexLength"); // yaml默认 50
 
     /// <summary>
     /// 获取上下文层类型

@@ -377,3 +377,33 @@ tools:
 <!-- 替代方案: 继续维持 unreachable（可调项永远硬编码）；把 NativeTui.Core 强接主参数目录（破坏零依赖与可搬离设计，违反架构约束）；把 Win32 魔数也塞进 YAML（语义错误，只增噪音） -->
 <!-- 验证: 全量编译 0/0；TUI Host / GUI Host 单独编译 0/0；门禁 10 开关/6 阈值/335 参数/73 TUI 参数 + 孤立项负向判红；台账 511 项（unreachable 仅余 modules 21）；TuiParamsTests 5 项全绿 -->
 
+## 9. 阶段五：彻底全量 YAML 化——剩余可调常量 + 全部生产时长字面量（2026-12-15，TASK235）
+
+用户追问「PR 合并后大头是不是迁完了，能不能彻底全面迁 YAML」。复核确认：声明的 `const` 已扫完，但有三类逃逸形态——仍被归入 `internal` 的可调 `const`、`static readonly TimeSpan` 字段（不是 const，台账从未覆盖）、以及生产代码内联的 `TimeSpan.From*` / `Task.Delay` / `CancelAfter` 字面量（§7 曾明确划在口径外）。本轮推翻 §7 的「TimeSpan 不在口径内」边界。
+
+### D16：时长类型进目录，`GetTimeSpan` 统一入口
+- `FeatureFlagCatalog.GetTimeSpan(key)` = `TimeSpan.FromMilliseconds(GetLong(key))`；YAML 时长参数统一 `type: long`、单位毫秒、key 以 `Ms` 结尾，`/doctor` 现有 `FormatThreshold` 自动显示 `N ms`，无需新增类型。
+- 内联处直接调用 `GetTimeSpan`；`Task.Delay(N, ct)` / `CancelAfter(N)` 借 TimeSpan 重载完成替换，不改调用链。
+
+### D17：全部生产时长字面量脚本化迁移
+- 按工程引用图算出可触及参数目录的 176 个工程；对其中 237 个文件的 408 处 `TimeSpan.From*` 与 43 处 `Task.Delay`/`CancelAfter` 字面量做正则迁移，生成 450 个 parameters + 3 个 TUI 参数（`tui_params.yml` 73→76）。
+- 4 处「字面量基数 × 公式」参数化基数（`AttentionFatigueDetector.CumulativeWindowMs`、`RemoteAgentTask` / `WorkflowTaskExecutor` / `BackpressureWriter` 的 `BackoffBaseMs`）；算法公式本体（指数/线性放大、`Math.Clamp` 上下界）保留。
+- 误伤：`PluginErrors` 文案字符串里的 API 示例被正则命中，构建报错后回退并删除对应项；说明纯正则迁移必须配编译与门禁双重兜底。
+- 其余 33 个可调 `const`（IO 令牌消耗、搜索 top_k/过采样、PDF 渲染质量、7 个搜索提供方优先级、退避倍数、预览行数、上下文摘要长度等）同步进主目录。
+
+### D18：裸写时长门禁
+`Verify-FeatureFlagCatalog.py` 增加 `verify_time_literals()`：生产代码（跳过测试工程）出现 `TimeSpan.From*(数字)` 或 `Task.Delay(数字)` / `CancelAfter(数字)` 即 FAIL。15 个文件白名单：10 个独立 CLI 工具节点 + 4 个上游原语程序集（依赖边界拿不到目录，与 TASK232 一致）+ `PluginErrors.cs`（运维文案示例字符串）。负向实验：可达工程临时写入 `TimeSpan.FromSeconds(5)` 判红 1 处，删除后恢复 OK。
+
+### 边界与诚实记录
+
+- 结果：`feature_flags.yaml` 参数 335 → 822，TUI 73 → 76；台账 511 → 478（33 项迁出；compiletime=178 / local=19 / unreachable=21 / internal=260）。
+- 仍不迁的三类：① 15 个白名单文件的 27 行裸写时长（依赖边界 + 文案示例）；② 182 处非字面量 `TimeSpan.From*(变量/公式)`，绝大多数已读上游配置对象，纯算法公式保留；③ 非时长的内联数值字面量（协议码、布局、算法结构、部分默认回退值）。
+- 验收：slnx 0 警告 0 错误；4 个 native 工程各 0/0；门禁 10 开关 / 6 阈值 / 822 参数 / 76 TUI 参数（2.95s）；台账 478 项；Abs.Core FeatureFlags 26、Composition Doctor 10、Host Doctor 4、NativeTui 3468、NativeGui.Core 438、NativeGui.Host 68 全绿。
+- 未逐项做行为回归；参数数量已近千，`/doctor params` 分页页数随之增长（20/页）。
+
+<!-- 🤖 Auto Decision: 2026-12-15 -->
+<!-- 决策: 推翻 ADR 0213 §7「TimeSpan 字面量不在口径内」的边界，把时长类型与全部可达工程的内联时长字面量纳入 YAML，并加裸写门禁；仍拒绝迁 Win32/协议/算法结构常量 -->
+<!-- 原因: 用户要求彻底全面迁移；仅迁 const 会留下两类明显漏洞（static readonly TimeSpan 与内联 TimeSpan/Delay），"YAML 唯一真相"不成立；内联时长正是超时/轮询/缓存 TTL 等最常调的值 -->
+<!-- 替代方案: 只迁 static readonly TimeSpan（仍漏 400+ 内联字面量）；全仓所有数字字面量进 YAML（把协议码/布局/算法结构变成外部契约，违反 ADR 0023 减法原则，噪音淹没真正可调项） -->
+<!-- 验证: slnx 0/0 + 4 native 工程 0/0；门禁 822 参数/76 TUI（约 3s）+ 裸写时长负向判红；台账 478 项；六组相关测试 4014 项全绿 -->
+

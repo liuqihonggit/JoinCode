@@ -213,7 +213,7 @@ public partial class GitHubToolHandlers {
         HashSet<long> reportedJobIds) {
         _ = FireAndForgetTask<Unit>.Run(async ct => {
             try {
-                using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+                using var timer = new PeriodicTimer(FeatureFlagCatalog.GetTimeSpan("GitHubToolHandlers.IntervalMs"));
                 while (await timer.WaitForNextTickAsync(CancellationToken.None).ConfigureAwait(false)) {
                     var runResult = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repo}/actions/runs/{runId}").ConfigureAwait(false);
                     if (!runResult.Success) continue;

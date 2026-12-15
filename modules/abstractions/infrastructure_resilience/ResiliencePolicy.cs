@@ -29,8 +29,8 @@ public sealed class ResiliencePolicy {
     /// <returns>HTTP 默认韧性策略</returns>
     public static ResiliencePolicy HttpDefault(string name) => new() {
         Name = name,
-        TotalTimeout = TimeSpan.FromSeconds(60),
-        OperationTimeout = TimeSpan.FromSeconds(30),
+        TotalTimeout = FeatureFlagCatalog.GetTimeSpan("ResiliencePolicy.TotalTimeoutMs"),
+        OperationTimeout = FeatureFlagCatalog.GetTimeSpan("ResiliencePolicy.OperationTimeoutMs"),
         Retry = new RetryConfig(),
         CircuitBreaker = new CircuitBreakerConfig(),
     };
@@ -42,10 +42,10 @@ public sealed class ResiliencePolicy {
     /// <returns>LLM 默认韧性策略</returns>
     public static ResiliencePolicy LlmDefault(string name) => new() {
         Name = name,
-        TotalTimeout = TimeSpan.FromSeconds(120),
-        OperationTimeout = TimeSpan.FromSeconds(30),
-        Retry = new RetryConfig { MaxRetries = 3, BaseDelay = TimeSpan.FromSeconds(1), MaxDelay = TimeSpan.FromSeconds(30) },
-        CircuitBreaker = new CircuitBreakerConfig { FailureThreshold = 5, OpenDuration = TimeSpan.FromSeconds(30) },
+        TotalTimeout = FeatureFlagCatalog.GetTimeSpan("ResiliencePolicy.TotalTimeout1Ms"),
+        OperationTimeout = FeatureFlagCatalog.GetTimeSpan("ResiliencePolicy.OperationTimeout1Ms"),
+        Retry = new RetryConfig { MaxRetries = 3, BaseDelay = FeatureFlagCatalog.GetTimeSpan("ResiliencePolicy.BaseDelayMs"), MaxDelay = FeatureFlagCatalog.GetTimeSpan("ResiliencePolicy.MaxDelayMs") },
+        CircuitBreaker = new CircuitBreakerConfig { FailureThreshold = 5, OpenDuration = FeatureFlagCatalog.GetTimeSpan("ResiliencePolicy.OpenDurationMs") },
     };
 
     /// <summary>
@@ -55,8 +55,8 @@ public sealed class ResiliencePolicy {
     /// <returns>子进程默认韧性策略</returns>
     public static ResiliencePolicy SubprocessDefault(string name) => new() {
         Name = name,
-        OperationTimeout = TimeSpan.FromSeconds(30),
-        CircuitBreaker = new CircuitBreakerConfig { FailureThreshold = 5, OpenDuration = TimeSpan.FromSeconds(60) },
-        HealthCheck = new HealthCheckConfig { Interval = TimeSpan.FromSeconds(5), Timeout = TimeSpan.FromSeconds(5), FailureThreshold = 3 },
+        OperationTimeout = FeatureFlagCatalog.GetTimeSpan("ResiliencePolicy.OperationTimeout2Ms"),
+        CircuitBreaker = new CircuitBreakerConfig { FailureThreshold = 5, OpenDuration = FeatureFlagCatalog.GetTimeSpan("ResiliencePolicy.OpenDuration1Ms") },
+        HealthCheck = new HealthCheckConfig { Interval = FeatureFlagCatalog.GetTimeSpan("ResiliencePolicy.IntervalMs"), Timeout = FeatureFlagCatalog.GetTimeSpan("ResiliencePolicy.TimeoutMs"), FailureThreshold = 3 },
     };
 }

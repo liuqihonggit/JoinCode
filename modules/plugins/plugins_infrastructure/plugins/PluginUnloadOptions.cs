@@ -5,7 +5,7 @@ namespace Core.Plugins;
 /// </summary>
 public sealed class PluginUnloadOptions {
     /// <summary>协作卸载超时时间 — 等待插件自清理的最长时间</summary>
-    public TimeSpan CooperativeTimeout { get; init; } = TimeSpan.FromSeconds(5);
+    public TimeSpan CooperativeTimeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("PluginUnloadOptions.CooperativeTimeoutMs");
     /// <summary>超时后是否强制卸载 ALC（AssemblyLoadContext）</summary>
     public bool ForceAlcUnloadOnTimeout { get; init; } = true;
 
@@ -16,7 +16,7 @@ public sealed class PluginUnloadOptions {
     /// 快速卸载选项（1秒超时，强制卸载）
     /// </summary>
     public static readonly PluginUnloadOptions Fast = new() {
-        CooperativeTimeout = TimeSpan.FromSeconds(1),
+        CooperativeTimeout = FeatureFlagCatalog.GetTimeSpan("PluginUnloadOptions.CooperativeTimeout1Ms"),
         ForceAlcUnloadOnTimeout = true
     };
 
@@ -24,7 +24,7 @@ public sealed class PluginUnloadOptions {
     /// 优雅卸载选项（10秒超时，不强制卸载）
     /// </summary>
     public static readonly PluginUnloadOptions Graceful = new() {
-        CooperativeTimeout = TimeSpan.FromSeconds(10),
+        CooperativeTimeout = FeatureFlagCatalog.GetTimeSpan("PluginUnloadOptions.CooperativeTimeout2Ms"),
         ForceAlcUnloadOnTimeout = false
     };
 
@@ -41,7 +41,7 @@ public sealed class PluginUnloadOptions {
 /// 插件卸载选项构建器 - 支持链式配置
 /// </summary>
 public sealed class PluginUnloadOptionsBuilder {
-    private TimeSpan _cooperativeTimeout = TimeSpan.FromSeconds(5);
+    private TimeSpan _cooperativeTimeout = FeatureFlagCatalog.GetTimeSpan("PluginUnloadOptions._cooperativeTimeout3Ms");
     private bool _forceAlcUnloadOnTimeout = true;
 
     private PluginUnloadOptionsBuilder() {
@@ -61,14 +61,14 @@ public sealed class PluginUnloadOptionsBuilder {
     /// 从快速卸载选项开始
     /// </summary>
     public static PluginUnloadOptionsBuilder CreateFast() => Create()
-        .WithTimeout(TimeSpan.FromSeconds(1))
+        .WithTimeout(FeatureFlagCatalog.GetTimeSpan("PluginUnloadOptions.WithTimeoutMs"))
         .WithForceUnload(true);
 
     /// <summary>
     /// 从优雅卸载选项开始
     /// </summary>
     public static PluginUnloadOptionsBuilder CreateGraceful() => Create()
-        .WithTimeout(TimeSpan.FromSeconds(10))
+        .WithTimeout(FeatureFlagCatalog.GetTimeSpan("PluginUnloadOptions.WithTimeout1Ms"))
         .WithForceUnload(false);
 
     /// <summary>

@@ -74,7 +74,7 @@ public sealed partial class InteractiveHandler : ServiceEntity {
             PermissionPromptStartTime = _clock.GetUtcNowOffset(),
             ClassifierCheckInProgress = @params.Result.PendingClassifierCheck != null && !@params.AwaitAutomatedChecksBeforeDialog,
             OnUserInteraction = () => {
-                const int GRACE_PERIOD_MS = 200;
+                var GRACE_PERIOD_MS = FeatureFlagCatalog.GetInt("InteractiveHandler.GracePeriodMs");
                 if (Environment.TickCount - permissionPromptStartTimeMs < GRACE_PERIOD_MS) {
                     return Task.CompletedTask;
                 }
@@ -131,11 +131,11 @@ public sealed partial class InteractiveHandler : ServiceEntity {
         SetupBridgeCallbacks(@params, resolveOnce, permissionPromptStartTimeMs, displayInput);
 
         if (!@params.AwaitAutomatedChecksBeforeDialog) {
-            _ = ExecuteHooksAsync(@params, resolveOnce, permissionPromptStartTimeMs, userInteracted).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+            _ = ExecuteHooksAsync(@params, resolveOnce, permissionPromptStartTimeMs, userInteracted).WaitAsync(FeatureFlagCatalog.GetTimeSpan("InteractiveHandler.WaitTimeoutMs")).ConfigureAwait(false);
         }
 
         if (@params.Result.PendingClassifierCheck != null && !@params.AwaitAutomatedChecksBeforeDialog) {
-            _ = ExecuteClassifierAsync(@params, resolveOnce, permissionPromptStartTimeMs, userInteracted).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+            _ = ExecuteClassifierAsync(@params, resolveOnce, permissionPromptStartTimeMs, userInteracted).WaitAsync(FeatureFlagCatalog.GetTimeSpan("InteractiveHandler.WaitTimeout1Ms")).ConfigureAwait(false);
         }
     }
 

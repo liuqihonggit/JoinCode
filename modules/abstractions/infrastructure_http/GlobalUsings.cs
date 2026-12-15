@@ -4,6 +4,7 @@ global using Infrastructure.Utils.Resilience;
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Constants;
 global using JoinCode.Abstractions.Configuration.AppData;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Http;
 global using JoinCode.Abstractions.Interfaces;

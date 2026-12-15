@@ -9,7 +9,7 @@ namespace Infrastructure.Pipeline;
 /// </summary>
 public sealed partial class PendingConfirmationQueue : ServiceEntity, JoinCode.Abstractions.Interfaces.IPendingConfirmationQueue {
     /// <summary>默认票据有效期 — 覆盖一轮无人值守任务后在下次前台交互内可被看到。</summary>
-    private static readonly TimeSpan DefaultTtl = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan DefaultTtl = FeatureFlagCatalog.GetTimeSpan("PendingConfirmationQueue.DefaultTtlMs");
 
     /// <summary>默认票据上限 — 超过后丢弃最旧票据，避免长时间运行内存无界增长。</summary>
     private static readonly int DefaultMaxEntries = FeatureFlagCatalog.GetInt("PendingConfirmationQueue.DefaultMaxEntries"); // yaml默认 200

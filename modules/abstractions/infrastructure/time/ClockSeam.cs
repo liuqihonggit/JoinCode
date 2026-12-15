@@ -36,20 +36,20 @@ public static class ClockSeam {
             return;
 
         // 阈值 1s：验收只驱动毫秒级跳变，不需要等 60s 的生产阈值。
-        var clock = new ActiveRuntimeClock(provider, TimeSpan.FromSeconds(1));
+        var clock = new ActiveRuntimeClock(provider, FeatureFlagCatalog.GetTimeSpan("ClockSeam.DurationMs"));
 
         // 先让真实时间走一小段，活跃量才是一个可观测的非零值（否则两次推进间隔微秒级，active 恒为 0，
         // 「不倒退」就退化成 0>=0，证明力不够）。仅在测试时钟启用时付这 40ms。
-        await Task.Delay(30).ConfigureAwait(false);
+        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("ClockSeam.DelayMs")).ConfigureAwait(false);
 
         // 第一次推进：建立锚点（构造期已取过一次时间，这里触发第 2 次 → 跳变生效）。
-        clock.Advance(TimeSpan.FromMilliseconds(50));
+        clock.Advance(FeatureFlagCatalog.GetTimeSpan("ClockSeam.Duration1Ms"));
         var activeBefore = clock.Active;
 
-        await Task.Delay(10).ConfigureAwait(false);
+        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("ClockSeam.Delay1Ms")).ConfigureAwait(false);
 
         // 第二次推进：单调钟若被前跳，本次 delta 会远超阈值。
-        var gap = clock.Advance(TimeSpan.FromMilliseconds(50));
+        var gap = clock.Advance(FeatureFlagCatalog.GetTimeSpan("ClockSeam.Duration2Ms"));
         var activeAfter = clock.Active;
         var rollbacks = clock.WallRollbacks;
         var suspended = clock.Suspended;

@@ -555,7 +555,7 @@ public partial class GitHubToolHandlers {
     /// </summary>
     private async Task<ToolResult> FilterByRegexAsync(GhRepoCtx repo, GhRunTarget target, string? jobId, string filter, int maxLines, int skip, bool wantRefresh) {
         var pattern = filter.Replace("\\|", "|");
-        var regex = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.Compiled, TimeSpan.FromSeconds(5));
+        var regex = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.Compiled, FeatureFlagCatalog.GetTimeSpan("GitHubToolHandlers.RegexTimeoutMs"));
         var logLines = GetLogStreamAsync(repo.Owner, repo.Repo, target.RunId, jobId, false, wantRefresh, repo.Ct);
         var matched = new List<string>(maxLines);
         var skipped = 0;

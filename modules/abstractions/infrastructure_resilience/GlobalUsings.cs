@@ -16,3 +16,4 @@ global using System.Text;
 global using System.Threading;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using Structura.Collections;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

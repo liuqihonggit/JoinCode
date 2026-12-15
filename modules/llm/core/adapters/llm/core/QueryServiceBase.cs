@@ -77,7 +77,7 @@ public abstract partial class QueryServiceBase : IQueryService {
         var handler = SocketsHttpHandlerFactory.CreateWithDnsRefresh();
         HttpClient? client = null;
         try {
-            client = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(5) };
+            client = new HttpClient(handler) { Timeout = FeatureFlagCatalog.GetTimeSpan("QueryServiceBase.TimeoutMs") };
 
             var baseUrl = GetBaseUrl(config);
             client.BaseAddress = new Uri(baseUrl);

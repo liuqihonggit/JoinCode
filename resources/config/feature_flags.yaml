@@ -2378,3 +2378,94 @@ parameters:
     fail_safe: true
     group: abstractions
     description: "DefaultCompletionCostPer1K（abstractions）"
+  - key: NativeGui.AvaloniaInteractiveService.BackgroundNotificationPollMs
+    env: JCC_PARAM_NATIVE_GUI_AVALONIA_INTERACTIVE_SERVICE_BACKGROUND_NOTIFICATION_POLL_MS
+    type: int
+    default: 100
+    fail_safe: true
+    group: native_gui
+    description: "后台通知轮询间隔（毫秒）— 问答卡片挂起期间检测待处理通知。"
+  - key: NativeGui.ShakeAnimationHelper.StepMs
+    env: JCC_PARAM_NATIVE_GUI_SHAKE_ANIMATION_HELPER_STEP_MS
+    type: int
+    default: 50
+    fail_safe: true
+    group: native_gui
+    description: "抖动动画每步间隔（毫秒）。"
+  - key: NativeGui.DshGoalStore.DefaultMaxGoalRounds
+    env: JCC_PARAM_NATIVE_GUI_DSH_GOAL_STORE_DEFAULT_MAX_GOAL_ROUNDS
+    type: int
+    default: 10
+    fail_safe: true
+    group: native_gui
+    description: "Goal 默认轮次上限（前端 zod 可选；v1 常量 10）。"
+  - key: NativeGui.DshMessageFeedbackStore.MaxNoteBytes
+    env: JCC_PARAM_NATIVE_GUI_DSH_MESSAGE_FEEDBACK_STORE_MAX_NOTE_BYTES
+    type: int
+    default: 4096
+    fail_safe: true
+    group: native_gui
+    description: "消息反馈备注 UTF-8 字节上限（DSH note-too-large 阈值）。"
+  - key: NativeGui.DshSessionStore.SearchResultLimit
+    env: JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_SEARCH_RESULT_LIMIT
+    type: int
+    default: 20
+    fail_safe: true
+    group: native_gui
+    description: "会话搜索命中上限（DSH session/search 固定 20）。"
+  - key: NativeGui.DshSessionStore.SnippetLimit
+    env: JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_SNIPPET_LIMIT
+    type: int
+    default: 240
+    fail_safe: true
+    group: native_gui
+    description: "会话搜索片段截断长度。"
+  - key: NativeGui.DshSessionStore.SnippetPadding
+    env: JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_SNIPPET_PADDING
+    type: int
+    default: 80
+    fail_safe: true
+    group: native_gui
+    description: "搜索命中点前保留的上下文字符数。"
+  - key: NativeGui.DshSessionStore.ReferenceScanLimit
+    env: JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_REFERENCE_SCAN_LIMIT
+    type: int
+    default: 50
+    fail_safe: true
+    group: native_gui
+    description: "@ 补全扫描的会话上限（按更新时间取最近会话，控制逐条读标题/元信息的 I/O）。"
+  - key: NativeGui.DshSessionStore.DefaultPageSize
+    env: JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_DEFAULT_PAGE_SIZE
+    type: int
+    default: 100
+    fail_safe: true
+    group: native_gui
+    description: "会话列表默认分页大小。"
+  - key: NativeGui.DshSessionStore.MaxSessions
+    env: JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_MAX_SESSIONS
+    type: int
+    default: 200
+    fail_safe: true
+    group: native_gui
+    description: "一次投影/列表返回的最大会话条数（前端空 cursor 即从头拉取）。"
+  - key: NativeGui.DshTurnChangeCollector.OversizedBytes
+    env: JCC_PARAM_NATIVE_GUI_DSH_TURN_CHANGE_COLLECTOR_OVERSIZED_BYTES
+    type: int
+    default: 1048576
+    fail_safe: true
+    group: native_gui
+    description: "超过该大小的文件只报 oversized，不做逐行对比（前端显示\"过大\"）。"
+  - key: NativeGui.DshTurnChangeCollector.BinaryProbeBytes
+    env: JCC_PARAM_NATIVE_GUI_DSH_TURN_CHANGE_COLLECTOR_BINARY_PROBE_BYTES
+    type: int
+    default: 8192
+    fail_safe: true
+    group: native_gui
+    description: "二进制探测窗口字节数（出现 NUL 即视为二进制）。"
+  - key: NativeGui.DshUserQuestionBroker.BackgroundPollIntervalMs
+    env: JCC_PARAM_NATIVE_GUI_DSH_USER_QUESTION_BROKER_BACKGROUND_POLL_INTERVAL_MS
+    type: int
+    default: 100
+    fail_safe: true
+    group: native_gui
+    description: "后台通知轮询间隔（毫秒）— 与 AvaloniaInteractiveService 的帧拍一致。"

@@ -13,7 +13,7 @@ public sealed record HistoryEntry(string Text, IReadOnlyDictionary<int, string>?
 public sealed class HistoryRing
 {
     /// <summary>历史容量上限（基准 history.ts MAX_HISTORY_ITEMS）。</summary>
-    public const int Capacity = 100;
+    public static readonly int Capacity = TuiParams.GetInt("History.Capacity"); // yaml默认 100
 
     private readonly List<HistoryEntry> _entries = [];
 

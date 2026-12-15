@@ -51,7 +51,7 @@ public sealed record CommandGroup(CommandGroupKind Kind, IReadOnlyList<CommandSu
 public sealed class CommandGrouping(CommandUsageMemory usage)
 {
     /// <summary>最近使用组条数上限（基准 top 5 recently used skills）。</summary>
-    public const int RecentLimit = 5;
+    public static readonly int RecentLimit = TuiParams.GetInt("CommandGrouping.RecentLimit"); // yaml默认 5
 
     /// <summary>投影为扁平有序列表（recently-used → 来源组拼接 — 直接作 SlashSuggester 空查询 Items）。</summary>
     public IReadOnlyList<CommandSuggestion> Project(IReadOnlyList<CommandSuggestion> commands) =>

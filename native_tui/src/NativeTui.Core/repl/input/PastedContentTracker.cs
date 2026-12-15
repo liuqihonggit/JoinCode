@@ -10,13 +10,13 @@ namespace NativeTui.Core.Repl;
 public sealed partial class PastedContentTracker
 {
     /// <summary>粘贴折叠阈值（基准 PASTE_THRESHOLD = 800）。</summary>
-    public const int PasteThreshold = 800;
+    public static readonly int PasteThreshold = TuiParams.GetInt("PastedContentTracker.PasteThreshold"); // yaml默认 800
 
     /// <summary>全输入截断阈值（基准 TRUNCATION_THRESHOLD = 10000）。</summary>
     public const int TruncationThreshold = 10000;
 
     /// <summary>截断保留预览长度（基准 PREVIEW_LENGTH = 1000 — 前 500 + 后 500）。</summary>
-    public const int PreviewLength = 1000;
+    public static readonly int PreviewLength = TuiParams.GetInt("PastedContentTracker.PreviewLength"); // yaml默认 1000
 
     /// <summary>折叠引用行数上限默认值（基准 maxLines = min(rows - 10, 2) 的保守基线）。</summary>
     public const int DefaultMaxVisibleLines = 2;

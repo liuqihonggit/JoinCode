@@ -48,10 +48,10 @@ public sealed record SubagentEntry(
 public sealed class SubagentGroupCoordinator
 {
     /// <summary>最大可见条数（对齐模型选择器 visibleOptionCount=Math.min(10, n) 先例；基准组内无截断靠虚拟化，本项目窗口为对等机制）。</summary>
-    public const int MaxVisible = 10;
+    public static readonly int MaxVisible = TuiParams.GetInt("SubagentGroup.MaxVisible"); // yaml默认 10
 
     /// <summary>活动日志环形容量（交互层 Step2 — 基准单代理折叠尾部窗口 3 条语义：最近 3 条 + "+N more"）。</summary>
-    public const int MaxRecentActivities = 3;
+    public static readonly int MaxRecentActivities = TuiParams.GetInt("SubagentGroup.MaxRecentActivities"); // yaml默认 3
 
     private readonly List<SubagentEntry> _agents = [];
 

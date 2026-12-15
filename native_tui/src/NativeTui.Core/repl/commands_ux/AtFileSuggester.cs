@@ -15,13 +15,13 @@ public sealed record AtFileSuggestion(string RelativePath);
 public sealed class AtFileSuggester
 {
     /// <summary>建议条数上限（基准 typeahead file suggestions 上限 20）。</summary>
-    public const int MaxSuggestions = 20;
+    public static readonly int MaxSuggestions = TuiParams.GetInt("AtFileSuggester.MaxSuggestions"); // yaml默认 20
 
     /// <summary>枚举文件数截断守卫（大仓库防卡死 — 基准 git ls-files 5s 超时的同步等价）。</summary>
-    public const int MaxIndexedFiles = 50_000;
+    public static readonly int MaxIndexedFiles = TuiParams.GetInt("AtFileSuggester.MaxIndexedFiles"); // yaml默认 50000
 
     /// <summary>索引存活时长 ms（超时下次建议惰性重建 — 目录变更最迟此时长后可见）。</summary>
-    public const int IndexTimeToLiveMs = 30_000;
+    public static readonly int IndexTimeToLiveMs = TuiParams.GetInt("AtFileSuggester.IndexTimeToLiveMs"); // yaml默认 30000
 
     /// <summary>忽略目录名（不踏入索引 — 版本库/依赖产物/构建产物/临时归置目录）。</summary>
     private static readonly string[] IgnoredDirectoryNames =

@@ -26,7 +26,7 @@ public sealed partial class ReplShell
     internal readonly WheelSpeedTracker _wheelSpeed;
 
     /// <summary>动画 tick 周期（基准 spinner setInterval 50ms）。</summary>
-    internal const int TickMs = 50;
+    internal static readonly int TickMs = TuiParams.GetInt("ReplShell.TickMs"); // yaml默认 50
 
     /// <summary>当前渲染主题（S9 接线 — ThemeSelection.Resolve(配置名) 解析，默认 dark；
     /// /theme 拦截切换后下一帧生效，构造 themeName 由宿主配置通道注入）。</summary>
@@ -90,7 +90,7 @@ public sealed partial class ReplShell
     /// handlePromptSubmit.ts:334-343：排队期间登记簿已清，发送时附件随快照上屏不丢）。</summary>
 
     /// <summary>排队输入条数上限（守卫 — 狂敲防队列无限膨胀：满后新输入丢弃带反馈）。</summary>
-    internal const int MaxQueuedInputs = 10;
+    internal static readonly int MaxQueuedInputs = TuiParams.GetInt("ReplShell.MaxQueuedInputs"); // yaml默认 10
 
     /// <summary>前台查询身份（ADR 0165 阶段 1）— 当前「订阅中」的查询；null = 前台无查询。
     /// Ctrl+B 只改这个值，不 abort、不重跑。</summary>
@@ -106,11 +106,11 @@ public sealed partial class ReplShell
     /// <summary>上次 Esc 按下时间戳（ms — 双击窗口判定；0 = 无先前击）。</summary>
 
     /// <summary>Esc 双击窗口时长（ms — 闲时双击清空输入的判定窗口；基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800）。</summary>
-    internal const int EscapeDoubleClickWindowMs = 800;
+    internal static readonly int EscapeDoubleClickWindowMs = TuiParams.GetInt("ReplShell.EscapeDoubleClickWindowMs"); // yaml默认 800
 
     /// <summary>ctrl+d/ctrl+c 退出双击确认窗口时长（ms — 基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800 统一；
     /// 窗口内二次空输入按下才退出，通知提示与窗口同长自然到期清除）。</summary>
-    internal const int ExitConfirmWindowMs = 800;
+    internal static readonly int ExitConfirmWindowMs = TuiParams.GetInt("ReplShell.ExitConfirmWindowMs"); // yaml默认 800
 
     /// <summary>上次 ctrl+d 退出确认按下时间戳（ms — 0 = 无先前击；空输入门槛由调用路径保证）。</summary>
 
@@ -480,7 +480,7 @@ public sealed partial class ReplShell
     /// <summary>stdin 静默 gap 自愈检测器（基准 App.tsx:30-35 STDIN_RESUME_GAP_MS — tmux/ssh 重连后重断言终端模式）。</summary>
 
     /// <summary>stdin 静默 gap 阈值（ms）— 超过即重断言终端模式（bracketed paste 等可能被外部重置）。</summary>
-    internal const long TerminalResumeGapMs = 5000;
+    internal static readonly long TerminalResumeGapMs = TuiParams.GetLong("ReplShell.TerminalResumeGapMs"); // yaml默认 5000
 
     /// <summary>事件驱动唤醒信号 — 有键/引擎事件时置位，<see cref="PaceTick"/> 节拍等待
     /// 提前结束（输入回显/流式输出低延迟 — 基准事件驱动渲染 16ms 节流的轮询近似）。</summary>

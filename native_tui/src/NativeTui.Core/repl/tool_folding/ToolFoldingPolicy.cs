@@ -11,18 +11,18 @@ namespace NativeTui.Core.Repl;
 public static class ToolFoldingPolicy
 {
     /// <summary>工具输出折叠行数上限（Bash 结果形态 — terminal.ts MAX_LINES_TO_SHOW）。</summary>
-    public const int MaxToolOutputLines = 3;
+    public const int MaxToolOutputLines = 3; // 编译期约束：ToolResultItem 构造器默认参数值引用，无法改为运行期读取
 
     /// <summary>Write 结果预览行数上限（FileWriteTool/UI.tsx MAX_LINES_TO_RENDER）。</summary>
-    public const int MaxWritePreviewLines = 10;
+    public static readonly int MaxWritePreviewLines = TuiParams.GetInt("ToolFoldingPolicy.MaxWritePreviewLines"); // yaml默认 10
 
     /// <summary>错误结果块渲染行数上限（FallbackToolUseErrorMessage MAX_RENDERED_LINES=10 —
     /// 错误内容整体渲染为红块，超出截断并给展开引导）。</summary>
-    public const int MaxErrorRenderLines = 10;
+    public static readonly int MaxErrorRenderLines = TuiParams.GetInt("ToolFoldingPolicy.MaxErrorRenderLines"); // yaml默认 10
 
     /// <summary>API 错误正文显示上限字符（TASK069-E4 — 对齐基准 AssistantTextMessage.tsx:19
     /// MAX_API_ERROR_CHARS=1000：超限截断 + 展开引导，ctrl+o 进 transcript 看全文）。</summary>
-    public const int MaxApiErrorChars = 1000;
+    public static readonly int MaxApiErrorChars = TuiParams.GetInt("ToolFoldingPolicy.MaxApiErrorChars"); // yaml默认 1000
 
     /// <summary>错误截断展开提示（基准 CtrlOToExpand `(ctrl+o to expand)`）。</summary>
     public const string ErrorExpandHint = "(ctrl+o 展开)";
@@ -31,13 +31,13 @@ public static class ToolFoldingPolicy
     public static string ErrorHiddenLinesHint(int hiddenLines) => $"… +{hiddenLines} lines (ctrl+o to see all)";
 
     /// <summary>聚合 hint 最短展示时长 ms（CollapsedReadSearchContent.tsx MIN_HINT_DISPLAY_MS — 防快完成工具一帧闪过）。</summary>
-    public const int MinHintDisplayMs = 700;
+    public static readonly int MinHintDisplayMs = TuiParams.GetInt("ToolFoldingPolicy.MinHintDisplayMs"); // yaml默认 700
 
     /// <summary>单工具渲染行数估值（小终端塌缩估算 — AgentTool/UI.tsx ESTIMATED_LINES_PER_TOOL）。</summary>
-    public const int EstimatedLinesPerTool = 9;
+    public static readonly int EstimatedLinesPerTool = TuiParams.GetInt("ToolFoldingPolicy.EstimatedLinesPerTool"); // yaml默认 9
 
     /// <summary>终端缓冲行数（小终端塌缩估算的固定头部余量 — AgentTool/UI.tsx TERMINAL_BUFFER_LINES）。</summary>
-    public const int TerminalBufferLines = 7;
+    public static readonly int TerminalBufferLines = TuiParams.GetInt("ToolFoldingPolicy.TerminalBufferLines"); // yaml默认 7
 
     /// <summary>无输出占位文案（BashToolResultMessage.tsx L156 — stdout/stderr 皆空且非预期完成时）。</summary>
     public const string NoOutputText = "(No output)";

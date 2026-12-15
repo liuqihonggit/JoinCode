@@ -33,7 +33,7 @@ public sealed record BackgroundTaskEntry(string Kind, string TaskId, string Desc
 public sealed class BackgroundTaskPanel
 {
     /// <summary>最大可见条数（对齐 MaxQueuedInputs=10 / SubagentGroupCoordinator.MaxVisible 先例 — 防 300 规模刷屏）。</summary>
-    public const int MaxVisible = 10;
+    public static readonly int MaxVisible = TuiParams.GetInt("BackgroundTaskPanel.MaxVisible"); // yaml默认 10
 
     /// <summary>终态驱逐时长（ms — 基准 CoordinatorAgentStatus evictAfter 5s：终态条目驻留 5s 供用户确认结果后移除）。</summary>
     public const int EvictAfterMs = 5000;

@@ -25,6 +25,8 @@ import sys
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 CATALOG_FILE = REPO / "resources/config/feature_flags.yaml"
+TUI_PARAMS_FILE = REPO / "native_tui/resources/tui_params.yml"
+TUI_SOURCE_ROOT = REPO / "native_tui"
 FEATURE_FLAG_ENUM_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs"
 SOURCE_ROOTS = [
     REPO / "modules",
@@ -32,6 +34,8 @@ SOURCE_ROOTS = [
     REPO / "native_gui",
 ]
 ALLOWED_TYPES = {"bool", "int", "long", "double", "float", "decimal"}
+TUI_ALLOWED_TYPES = {"int", "long", "double"}
+TUI_CONSUMER_RE = re.compile(r'TuiParams\.Get(?:Int|Long|Double)\("([^"]+)"\)')
 REQUIRED_FIELDS = {"key", "env", "type", "default", "fail_safe", "group", "description"}
 SECTIONS = ("flags", "thresholds", "parameters")
 
@@ -127,6 +131,68 @@ def collect_consumed_keys() -> set[str]:
     return keys
 
 
+def verify_tui_params() -> int:
+    """对账 native_tui/resources/tui_params.yml 与 TuiParams.Get* 消费点（零项目依赖的本地目录）。
+
+    规则：条目必填 key/type/default、key 唯一、type 合法；每个声明 key 必须有消费点
+    （防孤立项），每个消费点必须已声明（防运行期 `[TUI-PARAM-UNKNOWN]`）。
+    """
+    if not TUI_PARAMS_FILE.exists():
+        fail(f"找不到 TUI 参数目录: {TUI_PARAMS_FILE}")
+    entries: list[dict[str, str]] = []
+    item: dict[str, str] | None = None
+    for raw in TUI_PARAMS_FILE.read_text(encoding="utf-8").splitlines():
+        line = raw.rstrip()
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        m = re.match(r"^\s+-\s+key:\s*(.+?)\s*$", line)
+        if m:
+            if item is not None:
+                entries.append(item)
+            item = {"key": m.group(1).strip().strip('"\'')}
+            continue
+        if item is not None:
+            m = re.match(r"^\s{4}([a-z_]+):\s*(.+?)\s*$", line)
+            if m and m.group(1) in ("key", "type", "default"):
+                item[m.group(1)] = m.group(2).strip().strip('"\'')
+    if item is not None:
+        entries.append(item)
+
+    if not entries:
+        fail("tui_params.yml 的 params 段不能为空")
+
+    declared: set[str] = set()
+    for index, entry in enumerate(entries):
+        missing = {"key", "type", "default"} - entry.keys()
+        if missing:
+            fail(f"tui_params[{index}] 缺少字段 {sorted(missing)}")
+        key = entry["key"]
+        if key in declared:
+            fail(f"tui_params key '{key}' 重复")
+        if entry["type"] not in TUI_ALLOWED_TYPES:
+            fail(f"tui_params.{key} 的 type '{entry['type']}' 不合法（仅支持 int/long/double）")
+        declared.add(key)
+
+    consumed: set[str] = set()
+    for file in TUI_SOURCE_ROOT.rglob("*.cs"):
+        parts = file.as_posix()
+        if any(p in parts for p in ("/obj/", "/bin/", ".g.cs", "/tests/")):
+            continue
+        try:
+            consumed.update(TUI_CONSUMER_RE.findall(file.read_text(encoding="utf-8")))
+        except (OSError, UnicodeDecodeError):
+            continue
+
+    orphan = sorted(declared - consumed)
+    undeclared = sorted(consumed - declared)
+    if orphan:
+        fail(f"tui_params 孤立项（无 TuiParams.Get* 消费点）: {orphan}")
+    if undeclared:
+        fail(f"TuiParams 读取了未声明的 key（运行期会抛错）: {undeclared}")
+    return len(declared)
+
+
 def main() -> None:
     """执行全部检查。"""
     if not CATALOG_FILE.exists():
@@ -168,12 +234,14 @@ def main() -> None:
         extra = sorted(declared_flags - enum_members)
         fail(f"flags 与 JccFeatureFlag 枚举不一致；缺少={missing}，多出={extra}")
 
+    tui_count = verify_tui_params()
     summary = (
         f"[OK] 开关目录通过：{len(document['flags'])} 开关 / "
-        f"{len(document['thresholds'])} 阈值 / {len(document['parameters'])} 参数"
+        f"{len(document['thresholds'])} 阈值 / {len(document['parameters'])} 参数 / "
+        f"{tui_count} TUI 参数"
     )
     if "--json" in sys.argv:
-        print(json.dumps({"ok": True, **{k: len(v) for k, v in document.items()}}, ensure_ascii=False))
+        print(json.dumps({"ok": True, **{k: len(v) for k, v in document.items()}, "tui_params": tui_count}, ensure_ascii=False))
     else:
         print(summary)
 

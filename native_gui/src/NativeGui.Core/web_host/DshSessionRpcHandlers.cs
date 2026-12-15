@@ -15,7 +15,7 @@ internal sealed class DshSessionRpcHandlers {
     }
 
     /// <summary>会话列表一次返回的最大条数（前端空 cursor 即从头拉取）</summary>
-    private const int SessionListLimit = DshSessionStore.MaxSessions;
+    private static readonly int SessionListLimit = DshSessionStore.MaxSessions; // 复用 NativeGui.DshSessionStore.MaxSessions（YAML 参数）
 
     /// <summary>session/list：列出引擎里的会话（引擎未就绪时为空列表）</summary>
     public async Task<DshRpcResult> SessionList(JsonElement args, CancellationToken cancellationToken) {

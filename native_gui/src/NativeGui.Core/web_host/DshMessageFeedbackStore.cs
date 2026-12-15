@@ -8,7 +8,7 @@ namespace JoinCode.Gui.WebHost;
 /// </summary>
 internal sealed class DshMessageFeedbackStore {
     /// <summary>备注 UTF-8 字节上限（DSH note-too-large 阈值）</summary>
-    internal const int MaxNoteBytes = 4096;
+    internal static readonly int MaxNoteBytes = FeatureFlagCatalog.GetInt("NativeGui.DshMessageFeedbackStore.MaxNoteBytes"); // yaml默认 4096
 
     private readonly IFileSystem _fs;
     private readonly string _filePath;

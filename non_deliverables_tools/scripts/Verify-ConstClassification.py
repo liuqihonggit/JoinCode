@@ -35,7 +35,7 @@ NUMERIC_TYPES = {"int", "long", "double", "float", "decimal", "uint", "ulong", "
 CATEGORIES = {
     "compiletime": "C# 编译期约束（默认参数值 / 特性参数 / 数组尺寸 / 模式匹配 / 链式 const 引用）—— 技术上无法改为运行时读取",
     "local": "方法内局部常量（含生成器内局部常量）—— 作用域局部，不是全局可调参数",
-    "unreachable": "依赖边界 —— 独立工具节点 / 顶层语句程序 / 上游程序集 / native_tui 与 native_gui 零依赖核心，无法引用参数目录程序集",
+    "unreachable": "依赖边界 —— 独立工具节点 / 顶层语句程序 / 上游程序集，无法引用参数目录程序集（native_tui 走本地 tui_params.yml；native_gui 已接入主目录）",
     "internal": "内部实现常量 —— 协议码 / Win32 魔数 / 算法与显示参数 / 业务默认值等，不是运行期可调项",
     "unclassified": "尚未归类（必须人工归类后才能通过）",
 }

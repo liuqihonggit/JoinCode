@@ -8,7 +8,7 @@ namespace NativeTui.Core.Repl;
 public sealed class SuggestionBox
 {
     /// <summary>可见条数上限（基准非全屏 maxVisibleItems = min(6, rows-3)，TUI 固定 6）。</summary>
-    public const int MaxVisibleItems = 6;
+    public static readonly int MaxVisibleItems = TuiParams.GetInt("SuggestionBox.MaxVisibleItems"); // yaml默认 6
 
     /// <summary>可见高度 = min(条数, 上限) + 溢出提示行（超出上限时 1 行）。
     /// 溢出提示是 TASK214 新增：此前 `/` 只画 6 条、无「还有多少 / 怎么翻」，用户以为命令只有 6 个。</summary>

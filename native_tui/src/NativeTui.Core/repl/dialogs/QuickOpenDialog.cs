@@ -17,7 +17,7 @@ public sealed class QuickOpenDialog : IScrollItem
     public const int MaxResults = 20;
 
     /// <summary>可见行数（基准 QuickOpenDialog VISIBLE_RESULTS = 8）。</summary>
-    public const int MaxVisible = 8;
+    public static readonly int MaxVisible = TuiParams.GetInt("QuickOpenDialog.MaxVisible"); // yaml默认 8
 
     /// <summary>标题文案。</summary>
     private const string TitleText = "快速打开";

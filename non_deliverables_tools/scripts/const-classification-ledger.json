@@ -3,7 +3,7 @@
  "categories": {
   "compiletime": "C# 编译期约束（默认参数值 / 特性参数 / 数组尺寸 / 模式匹配 / 链式 const 引用）—— 技术上无法改为运行时读取",
   "local": "方法内局部常量（含生成器内局部常量）—— 作用域局部，不是全局可调参数",
-  "unreachable": "依赖边界 —— 独立工具节点 / 顶层语句程序 / 上游程序集 / native_tui 与 native_gui 零依赖核心，无法引用参数目录程序集",
+  "unreachable": "依赖边界 —— 独立工具节点 / 顶层语句程序 / 上游程序集，无法引用参数目录程序集（native_tui 走本地 tui_params.yml；native_gui 已接入主目录）",
   "internal": "内部实现常量 —— 协议码 / Win32 魔数 / 算法与显示参数 / 业务默认值等，不是运行期可调项",
   "unclassified": "尚未归类（必须人工归类后才能通过）"
  },
@@ -66,26 +66,6 @@
    ]
   },
   "modules/abstractions/abstractions_primitives_configuration/src/app_data/WorkflowConstants.cs": {
-   "BridgeRequestTimeoutSeconds": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ],
-   "CodeLinesCollapseThreshold": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ],
-   "DefaultBarWidth": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ],
-   "DefaultBridgePort": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ],
    "DefaultEventHistoryLimit": [
     "int",
     "compiletime",
@@ -96,35 +76,10 @@
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
    ],
-   "DefaultRetryCount": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ],
    "DefaultSearchResultLimit": [
     "int",
     "compiletime",
     "模式匹配（C# 要求编译期常量）"
-   ],
-   "DockerExtraTimeoutSeconds": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ],
-   "FileContentTruncateLength": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ],
-   "FileLinesWarning": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ],
-   "FileSizeWarningBytes": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ],
    "LineCountThreshold": [
     "int",
@@ -151,30 +106,10 @@
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
    ],
-   "MaxRetryDelayMs": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ],
-   "MaxToolResultLength": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ],
    "MaxTurns": [
     "int",
     "compiletime",
     "链式 const 引用（被其它 const 声明引用）"
-   ],
-   "MinRetryDelayMs": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ],
-   "NotificationDurationMs": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ],
    "PowerShellDefaultTimeoutMs": [
     "int",
@@ -190,11 +125,6 @@
     "int",
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
-   ],
-   "SummaryIntervalMs": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
   "modules/abstractions/abstractions_primitives_configuration/src/execution/FileOperationConfig.cs": {
@@ -2352,35 +2282,21 @@
     "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
    ]
   },
-  "native_gui/apps/NativeGui.Host/hosting/AvaloniaInteractiveService.cs": {
-   "BackgroundNotificationPollMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_gui/apps/NativeGui.Host/hosting/ShakeAnimationHelper.cs": {
-   "StepMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
   "native_gui/src/NativeGui.Core/web_host/DshConPty.cs": {
    "ExtendedStartupInfoPresent": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "ConPTY / STARTUPINFOEXW Win32 API 协议常量（固定值，不可运行期调整）"
    ],
    "HandleFlagInherit": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "ConPTY / STARTUPINFOEXW Win32 API 协议常量（固定值，不可运行期调整）"
    ],
    "StartfUseStdHandles": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "ConPTY / STARTUPINFOEXW Win32 API 协议常量（固定值，不可运行期调整）"
    ]
   },
   "native_gui/src/NativeGui.Core/web_host/DshDirectoryBrowser.cs": {
@@ -2402,20 +2318,6 @@
     "默认参数值（C# 要求编译期常量）"
    ]
   },
-  "native_gui/src/NativeGui.Core/web_host/DshGoalStore.cs": {
-   "DefaultMaxGoalRounds": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_gui/src/NativeGui.Core/web_host/DshMessageFeedbackStore.cs": {
-   "MaxNoteBytes": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
   "native_gui/src/NativeGui.Core/web_host/DshModelDiscoveryService.cs": {
    "ModelLimit": [
     "int",
@@ -2430,62 +2332,18 @@
     "默认参数值（C# 要求编译期常量）"
    ]
   },
-  "native_gui/src/NativeGui.Core/web_host/DshRpcDispatcher.cs": {
-   "SessionListLimit": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
   "native_gui/src/NativeGui.Core/web_host/DshSessionFollowSnapshot.cs": {
    "EmptyCursor": [
     "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_gui/src/NativeGui.Core/web_host/DshSessionRpcHandlers.cs": {
-   "SessionListLimit": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "协议哨兵值（空游标），非可调参数"
    ]
   },
   "native_gui/src/NativeGui.Core/web_host/DshSessionStore.cs": {
-   "DefaultPageSize": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "MaxSessions": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
    "ReferenceCandidateLimit": [
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）"
-   ],
-   "ReferenceScanLimit": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "SearchResultLimit": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "SnippetLimit": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "SnippetPadding": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
    ]
   },
   "native_gui/src/NativeGui.Core/web_host/DshTerminalService.cs": {
@@ -2527,18 +2385,6 @@
     "默认参数值（C# 要求编译期常量）"
    ]
   },
-  "native_gui/src/NativeGui.Core/web_host/DshTurnChangeCollector.cs": {
-   "BinaryProbeBytes": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "OversizedBytes": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
   "native_gui/src/NativeGui.Core/web_host/DshTurnRunner.cs": {
    "Step": [
     "int",
@@ -2546,100 +2392,48 @@
     "默认参数值（C# 要求编译期常量）"
    ]
   },
-  "native_gui/src/NativeGui.Core/web_host/DshUserQuestionBroker.cs": {
-   "BackgroundPollIntervalMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
   "native_tui/src/NativeTui.Core/animation/SpinnerMath.cs": {
-   "GlimmerFastMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "GlimmerMargin": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
    "GlimmerOff": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "GlimmerSlowMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "GlimmerTrail": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "GlyphFrameMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "StallFadeMs": [
-    "double",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "StallSmoothRate": [
-    "double",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "StallSmoothStepMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "StallThresholdMs": [
-    "double",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "算法哨兵值（shimmer 熄灭态），非可调参数"
    ]
   },
   "native_tui/src/NativeTui.Core/bridge/SimulatedEngine.cs": {
    "CompletedAtMs": [
     "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "演示/模拟引擎固定时间线与夹具数据（演示专用，非运行时可调参数）"
    ],
    "DefaultSubagentCount": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "演示/模拟引擎固定时间线与夹具数据（演示专用，非运行时可调参数）"
    ],
    "DemoToolHiddenLines": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "演示/模拟引擎固定时间线与夹具数据（演示专用，非运行时可调参数）"
    ],
    "PermissionCompletedAtMs": [
     "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "演示/模拟引擎固定时间线与夹具数据（演示专用，非运行时可调参数）"
    ],
    "RespondingAtMs": [
     "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "演示/模拟引擎固定时间线与夹具数据（演示专用，非运行时可调参数）"
    ],
    "SubagentFinishBaseMs": [
     "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "演示/模拟引擎固定时间线与夹具数据（演示专用，非运行时可调参数）"
    ],
    "SubagentFirstToolAtMs": [
     "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "演示/模拟引擎固定时间线与夹具数据（演示专用，非运行时可调参数）"
    ],
    "SubagentStartedAtMs": [
     "long",
@@ -2648,8 +2442,8 @@
    ],
    "SubagentToolIntervalMs": [
     "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "演示/模拟引擎固定时间线与夹具数据（演示专用，非运行时可调参数）"
    ],
    "SubagentToolUsesPerAgent": [
     "int",
@@ -2658,13 +2452,13 @@
    ],
    "TokenDeltaPerTick": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "演示/模拟引擎固定时间线与夹具数据（演示专用，非运行时可调参数）"
    ],
    "ToolUseAtMs": [
     "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "演示/模拟引擎固定时间线与夹具数据（演示专用，非运行时可调参数）"
    ]
   },
   "native_tui/src/NativeTui.Core/components/ScrollBox.cs": {
@@ -2684,15 +2478,15 @@
   "native_tui/src/NativeTui.Core/markdown/MarkdownLayout.cs": {
    "ListIndentCols": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/BackgroundTaskDetailDialog.cs": {
    "ValueIndent": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/BackgroundTaskPanel.cs": {
@@ -2700,58 +2494,32 @@
     "int",
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxVisible": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/BannerItem.cs": {
    "Gap": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ],
    "LogoWidth": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/CommandDialogCoordinator.cs": {
    "ConfirmOptionCount": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/FooterBar.cs": {
    "NarrowScreenColumns": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/InputBuffer.Edit.cs": {
-   "UndoDebounceMs": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/InputBuffer.cs": {
-   "UndoCapacity": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/KillRing.cs": {
-   "MaxSize": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/MarkdownMessageItem.cs": {
@@ -2769,8 +2537,8 @@
   "native_tui/src/NativeTui.Core/repl/MessageActionsBar.cs": {
    "ExtractWidth": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/MessageItems.cs": {
@@ -2783,217 +2551,74 @@
   "native_tui/src/NativeTui.Core/repl/MessageRenderer.Tool.cs": {
    "BlinkIntervalMs": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "local",
+    "方法内局部常量（动画闪烁方波周期，方法内自用）"
    ],
    "ErrorBodyIndent": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/MessageRenderer.cs": {
    "AssistantContentIndent": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/ModelPicker.cs": {
-   "MaxVisible": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/PermissionCoordinator.cs": {
    "OptionCount": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/PermissionRequestItem.cs": {
    "labelColumn": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/PromptInputBox.cs": {
    "PromptWidth": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/ReferenceScene.cs": {
    "Height": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "参考场景画布尺寸（80x24 演示场景固定值）"
    ],
    "Width": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/ReplShell.Dialogs.cs": {
-   "GlobalSearchDebounceMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/ReplShell.cs": {
-   "EscapeDoubleClickWindowMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "ExitConfirmWindowMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "MaxQueuedInputs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "TerminalResumeGapMs": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "TickMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/ReplView.cs": {
-   "CompactRowsThreshold": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "FoldStep": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "VisibleItemLimit": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/SpinnerItem.cs": {
-   "BtwTipThresholdMs": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "ClearTipThresholdMs": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "ShowTokensAfterMs": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "ThinkingBareWidth": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "ThinkingDelayMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "ThinkingGlowPeriodS": [
-    "double",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "参考场景画布尺寸（80x24 演示场景固定值）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/StreamingTextItem.cs": {
    "ContentIndentCols": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/SubagentGroup.cs": {
-   "MaxRecentActivities": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "MaxVisible": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/ThinkingLifecycle.cs": {
-   "DurationDisplayMs": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "MinThinkingDisplayMs": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/ToolStreamingItem.cs": {
-   "LineCharLimit": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/UltrathinkHighlighter.cs": {
    "RainbowColorCount": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/WheelSpeedTracker.cs": {
-   "AccelMax": [
-    "double",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "AccelStep": [
-    "double",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "AccelWindowMs": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "BounceGapMaxMs": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/actions/MessageActionsFooter.cs": {
    "Height": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/actions/UserMessageTruncator.cs": {
@@ -3002,39 +2627,10 @@
     "compiletime",
     "特性参数（C# 要求编译期常量）"
    ],
-   "MaxDisplayChars": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
    "TailChars": [
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/commands_ux/AtFileSuggester.cs": {
-   "IndexTimeToLiveMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "MaxIndexedFiles": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "MaxSuggestions": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/commands_ux/CommandGrouping.cs": {
-   "RecentLimit": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/commands_ux/CommandUsageMemory.cs": {
@@ -3047,45 +2643,8 @@
   "native_tui/src/NativeTui.Core/repl/dialogs/ExportDialog.cs": {
    "OptionCount": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/dialogs/FuzzyMatcher.cs": {
-   "BasePerMatchedChar": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "BasenameBonus": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "ConsecutiveBonus": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "EmptyQueryScore": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "ScoreNoMatch": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "ShortPathBonusCap": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "WordStartBonus": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/dialogs/GlobalSearchDialog.cs": {
@@ -3103,25 +2662,20 @@
   "native_tui/src/NativeTui.Core/repl/dialogs/IdleReturnDialog.cs": {
    "FixedRows": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/dialogs/QuickOpenDialog.cs": {
    "FixedRows": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ],
    "MaxResults": [
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）"
-   ],
-   "MaxVisible": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/dialogs/RipgrepSearcher.cs": {
@@ -3134,44 +2688,18 @@
   "native_tui/src/NativeTui.Core/repl/dialogs/SessionPickerDialog.cs": {
    "FallbackTerminalRows": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ],
    "FixedRows": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ],
    "RowsPerItem": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/history/HistoryRing.cs": {
-   "Capacity": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/history/HistorySearch.cs": {
-   "Capacity": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/input/EscapeFlushPolicy.cs": {
-   "NormalTimeoutMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "PasteTimeoutMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/input/PastedContentTracker.cs": {
@@ -3180,16 +2708,6 @@
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
    ],
-   "PasteThreshold": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "PreviewLength": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
    "TruncationThreshold": [
     "int",
     "compiletime",
@@ -3197,16 +2715,6 @@
    ]
   },
   "native_tui/src/NativeTui.Core/repl/input/RawStdinPump.cs": {
-   "ChannelCapacity": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "CommandCapacity": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
    "ReadBlockSize": [
     "int",
     "compiletime",
@@ -3216,152 +2724,100 @@
   "native_tui/src/NativeTui.Core/repl/input/Win32InputPump.cs": {
    "DoubleClick": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableExtendedFlags": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableMouseInput": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableQuickEditMode": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableWindowInput": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EventTypeKey": [
     "ushort",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EventTypeMouse": [
     "ushort",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "LeftAltPressed": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "LeftButtonDown": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "LeftCtrlPressed": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "MouseHorizontalWheeled": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "MouseMoved": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "MouseWheeled": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "RightAltPressed": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "RightButtonDown": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "RightCtrlPressed": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "ShiftPressed": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "StdInputHandle": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/notifications/ReplNotifications.cs": {
-   "DefaultTimeoutMs": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/notifications/TokenUsageTracker.cs": {
-   "AutoCompactBufferTokens": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "WarningBufferTokens": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/permissions/ToolPermissionForms.cs": {
    "CommandIndent": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/selection/SelectionState.cs": {
-   "MultiClickDistance": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "MultiClickTimeoutMs": [
-    "long",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/suggestions/SlashSuggester.cs": {
-   "AliasSubsequenceMinQueryLength": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/suggestions/SuggestionBox.cs": {
-   "MaxVisibleItems": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/terminal_status/TerminalTitleTracker.cs": {
-   "FrameIntervalMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/tool_folding/ToolErrorJsonText.cs": {
@@ -3372,40 +2828,10 @@
    ]
   },
   "native_tui/src/NativeTui.Core/repl/tool_folding/ToolFoldingPolicy.cs": {
-   "EstimatedLinesPerTool": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "MaxApiErrorChars": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "MaxErrorRenderLines": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
    "MaxToolOutputLines": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "MaxWritePreviewLines": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "MinHintDisplayMs": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ],
-   "TerminalBufferLines": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "compiletime",
+    "作为 ToolResultItem 构造器默认参数值被引用（C# 要求编译期常量）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/tool_folding/ToolTitleFormatter.cs": {
@@ -3420,13 +2846,6 @@
     "特性参数（C# 要求编译期常量）"
    ]
   },
-  "native_tui/src/NativeTui.Core/repl/transcript/TranscriptController.cs": {
-   "DefaultViewportHeight": [
-    "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
-   ]
-  },
   "native_tui/src/NativeTui.Core/repl/transcript/TranscriptLines.cs": {
    "MaxThinkingLines": [
     "int",
@@ -3435,8 +2854,8 @@
    ],
    "UnboundedLayoutWidth": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "布局哨兵值（不限宽），非可调参数"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/transcript/TranscriptRenderer.cs": {
@@ -3454,148 +2873,148 @@
   "native_tui/src/NativeTui.Core/repl/vim/VimTypes.cs": {
    "MaxCount": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Vim 计数语义上限（协议规格固定），非可调参数"
    ]
   },
   "native_tui/src/NativeTui.Core/terminal/ConsoleModeMath.cs": {
    "EnableEchoInput": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableExtendedFlags": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableLineInput": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableProcessedInput": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableQuickEditMode": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableVirtualTerminalInput": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableVirtualTerminalProcessing": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ]
   },
   "native_tui/src/NativeTui.Core/terminal/RawConsoleMode.cs": {
    "StdInputHandle": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "StdOutputHandle": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ]
   },
   "native_tui/src/NativeTui.Core/terminal/TerminalCapabilities.cs": {
    "MinimumVteVersion": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ]
   },
   "native_tui/src/NativeTui.Core/terminal/TerminalViewportProbe.cs": {
    "StdOutputHandle": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ]
   },
   "native_tui/src/NativeTui.Core/terminal/Win32ConsoleInput.cs": {
    "EnableExtendedFlags": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableMouseInput": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableVirtualTerminalInput": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EnableWindowInput": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EventTypeKey": [
     "ushort",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "EventTypeMouse": [
     "ushort",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "StdInputHandle": [
     "int",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "altPressed": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "ctrlPressed": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "doubleClick": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "leftDown": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "mouseHwheeled": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "mouseWheeled": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "rightDown": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ],
    "shiftPressed": [
     "uint",
-    "unreachable",
-    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+    "internal",
+    "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ]
   }
  }

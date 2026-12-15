@@ -8,7 +8,7 @@ namespace NativeTui.Core.Repl;
 public static class KillRing
 {
     /// <summary>环容量（基准 KILL_RING_MAX_SIZE）。</summary>
-    private const int MaxSize = 10;
+    private static readonly int MaxSize = TuiParams.GetInt("KillRing.MaxSize"); // yaml默认 10
 
     private static readonly List<string> s_ring = [];
     private static int s_ringIndex;

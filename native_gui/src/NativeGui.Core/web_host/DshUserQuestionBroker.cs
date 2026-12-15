@@ -29,7 +29,7 @@ internal sealed class DshUserQuestionBroker {
     private IAgentNotificationQueue? _notificationQueue;
 
     /// <summary>后台通知轮询间隔 — 与 AvaloniaInteractiveService 的 100ms 帧拍一致</summary>
-    private const int BackgroundPollIntervalMs = 100;
+    private static readonly int BackgroundPollIntervalMs = FeatureFlagCatalog.GetInt("NativeGui.DshUserQuestionBroker.BackgroundPollIntervalMs"); // yaml默认 100
 
     /// <summary>$events 流打开时挂接发送通道（连接级单例；旧连接被新连接替换）</summary>
     /// <param name="send">帧值发送委托（宿主闭包绑定 streamId）</param>

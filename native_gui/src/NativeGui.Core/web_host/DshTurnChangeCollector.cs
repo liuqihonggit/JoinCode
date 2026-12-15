@@ -7,10 +7,10 @@ namespace JoinCode.Gui.WebHost;
 /// </summary>
 internal sealed class DshTurnChangeCollector {
     /// <summary>超过该大小的文件只报 oversized，不做逐行对比（前端显示"过大"）</summary>
-    private const int OversizedBytes = 1024 * 1024;
+    private static readonly int OversizedBytes = FeatureFlagCatalog.GetInt("NativeGui.DshTurnChangeCollector.OversizedBytes"); // yaml默认 1048576
 
     /// <summary>二进制探测窗口（出现 NUL 即视为二进制）</summary>
-    private const int BinaryProbeBytes = 8192;
+    private static readonly int BinaryProbeBytes = FeatureFlagCatalog.GetInt("NativeGui.DshTurnChangeCollector.BinaryProbeBytes"); // yaml默认 8192
 
     /// <summary>带单个 <c>file_path</c> 参数的改动型工具</summary>
     private static readonly FrozenSet<string> SinglePathTools = new[] {

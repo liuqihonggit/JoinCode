@@ -1,0 +1,299 @@
+# NativeTui 可调参数目录 — TUI 运行时只读；改这里不需要改代码（需重启进程）。
+# 由 native_tui/resources/tui_params.yml 提供，加载器：TuiParams（零项目依赖，YamlDotNet 解析）。
+# 覆盖方式：环境变量 JCC_TUI_PARAM_<KEY 大写下划线>（例如 JCC_TUI_PARAM_SPINNER_GLYPHFRAMEMS=100）。
+# type 支持 int / long / double；default 为默认值；未知 key 或类型不符时启动即抛错（fail-closed）。
+version: 1
+
+params:
+  - key: Spinner.GlyphFrameMs
+    type: int
+    default: 120
+    description: "glyph 帧周期 120ms（SpinnerAnimationRow: floor(time/120)）。"
+  - key: Spinner.GlimmerSlowMs
+    type: int
+    default: 200
+    description: "非 requesting shimmer 步长 200ms。"
+  - key: Spinner.GlimmerFastMs
+    type: int
+    default: 50
+    description: "requesting shimmer 步长 50ms。"
+  - key: Spinner.GlimmerMargin
+    type: int
+    default: 10
+    description: "shimmer 窗口左右各延 10 列（进入/退出消息两侧的缓冲）。"
+  - key: Spinner.GlimmerTrail
+    type: int
+    default: 20
+    description: "cycleLength = messageWidth + 20（一个完整往返周期宽度）。"
+  - key: Spinner.StallThresholdMs
+    type: double
+    default: 3000
+    description: "停滞判定阈值：3s 无新 token。"
+  - key: Spinner.StallFadeMs
+    type: double
+    default: 2000
+    description: "停滞渐变时长：2s 内 0→1。"
+  - key: Spinner.StallSmoothStepMs
+    type: int
+    default: 50
+    description: "停滞平滑步长周期（每 50ms 步进一次）。"
+  - key: Spinner.StallSmoothRate
+    type: double
+    default: 0.1
+    description: "停滞平滑每步逼近比例（diff * 0.1）。"
+  - key: BackgroundTaskPanel.MaxVisible
+    type: int
+    default: 10
+    description: "最大可见条数（对齐 MaxQueuedInputs=10 / SubagentGroupCoordinator.MaxVisible 先例 — 防 300 规模刷屏）。"
+  - key: InputBuffer.UndoDebounceMs
+    type: long
+    default: 1000
+    description: "undo 防抖分组窗口（ms — 基准 useInputBuffer debounceMs）。"
+  - key: InputBuffer.UndoCapacity
+    type: int
+    default: 100
+    description: "undo 快照栈容量（超容量淘汰最旧）。"
+  - key: KillRing.MaxSize
+    type: int
+    default: 10
+    description: "环容量（基准 KILL_RING_MAX_SIZE）。"
+  - key: ModelPicker.MaxVisible
+    type: int
+    default: 10
+    description: "最大可见条数（基准 visibleOptionCount=Math.min(10, n)）。"
+  - key: ReplShell.GlobalSearchDebounceMs
+    type: int
+    default: 300
+    description: "原 repl/ReplShell.Dialogs.cs 常量 GlobalSearchDebounceMs"
+  - key: ReplShell.EscapeDoubleClickWindowMs
+    type: int
+    default: 800
+    description: "Esc 双击窗口时长（ms — 闲时双击清空输入的判定窗口；基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800）。"
+  - key: ReplShell.ExitConfirmWindowMs
+    type: int
+    default: 800
+    description: "ctrl+d/ctrl+c 退出双击确认窗口时长（ms — 基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800 统一； 窗口内二次空输入按下才退出，通知提示与窗口同长自然到期清除）。"
+  - key: ReplShell.MaxQueuedInputs
+    type: int
+    default: 10
+    description: "排队输入条数上限（守卫 — 狂敲防队列无限膨胀：满后新输入丢弃带反馈）。"
+  - key: ReplShell.TerminalResumeGapMs
+    type: long
+    default: 5000
+    description: "stdin 静默 gap 阈值（ms）— 超过即重断言终端模式（bracketed paste 等可能被外部重置）。"
+  - key: ReplShell.TickMs
+    type: int
+    default: 50
+    description: "动画 tick 周期（基准 spinner setInterval 50ms）。"
+  - key: ReplView.CompactRowsThreshold
+    type: int
+    default: 24
+    description: "小终端塌缩阈值（TASK066 F3 — 基准 PromptInputFooter.tsx:110 isShort = rows &lt; 24： 全屏 bottom slot flexShrink=0 每行挤占消息区，行数不足先丢可选行 — footer 附加行 （C# Row2 通知/告警/Token 警告 — 基准塌 StatusLine）+ spinner lastToolInfo 行 （ICompactAware 投影抑制）；工具进度域 rows &lt; N*9+7 塌缩在 Driver 侧既有实现 （ToolFoldingPolicy.ShouldCondense — AgentTool/UI.tsx:469-470 公式）。 rows ≥ 阈值零破坏走原路径。"
+  - key: ReplView.FoldStep
+    type: int
+    default: 50
+    description: "折叠推进步长（基准 MESSAGE_CAP_STEP=50 — 量化推进，减少每帧头部裁剪位移抖动）。"
+  - key: ReplView.VisibleItemLimit
+    type: int
+    default: 200
+    description: "渲染项数上限（超出触发头部折叠 — 基准 MAX_MESSAGES_WITHOUT_VIRTUALIZATION=200， 非虚拟化渲染内存守卫；被裁内容已滚入终端 scrollback 可回看）。"
+  - key: SpinnerItem.ThinkingDelayMs
+    type: int
+    default: 3000
+    description: "思考 shimmer 延迟（基准 THINKING_DELAY_MS）。"
+  - key: SpinnerItem.ThinkingGlowPeriodS
+    type: double
+    default: 2
+    description: "思考 shimmer 周期秒（基准 THINKING_GLOW_PERIOD_S）。"
+  - key: SpinnerItem.ThinkingBareWidth
+    type: int
+    default: 8
+    description: "裸 \"thinking\" 宽度（缩退阈值，基准 THINKING_BARE_WIDTH）。"
+  - key: SpinnerItem.ShowTokensAfterMs
+    type: long
+    default: 30000
+    description: "30s 后无需 verbose 也显示 timer/tokens（基准 SHOW_TOKENS_AFTER_MS）。"
+  - key: SpinnerItem.BtwTipThresholdMs
+    type: long
+    default: 30000
+    description: "/btw 提示阈值（基准 Spinner.tsx:258 — elapsed &gt; 30_000ms 且未用过 /btw）。"
+  - key: SpinnerItem.ClearTipThresholdMs
+    type: long
+    default: 1800000
+    description: "/clear 提示阈值（基准 Spinner.tsx:257 — elapsed &gt; 1_800_000ms）。"
+  - key: SubagentGroup.MaxRecentActivities
+    type: int
+    default: 3
+    description: "活动日志环形容量（交互层 Step2 — 基准单代理折叠尾部窗口 3 条语义：最近 3 条 + \"+N more\"）。"
+  - key: SubagentGroup.MaxVisible
+    type: int
+    default: 10
+    description: "最大可见条数（对齐模型选择器 visibleOptionCount=Math.min(10, n) 先例；基准组内无截断靠虚拟化，本项目窗口为对等机制）。"
+  - key: ThinkingLifecycle.DurationDisplayMs
+    type: long
+    default: 2000
+    description: "时长展示窗口（基准 setTimeout(clear, 2000)）。"
+  - key: ThinkingLifecycle.MinThinkingDisplayMs
+    type: long
+    default: 2000
+    description: "thinking 最短总展示时长（基准 2000ms）。"
+  - key: ToolStreamingItem.LineCharLimit
+    type: int
+    default: 200
+    description: "单行输出字符截断上限（对齐 ToolResultSummaryLimit=200 显示截断先例 — 防单行 dump 刷宽）。"
+  - key: WheelSpeedTracker.AccelMax
+    type: double
+    default: 6
+    description: "加速度上限 — 基准 WHEEL_ACCEL_MAX（ScrollKeybindingHandler.tsx:49）； 有效 cap = max(本值, base×2)（:262 — 高 base 旋钮时上限随之上抬）。"
+  - key: WheelSpeedTracker.AccelStep
+    type: double
+    default: 0.3
+    description: "窗内乘数步进 — 基准 WHEEL_ACCEL_STEP（ScrollKeybindingHandler.tsx:48）： 浮点累积（非整数计数），返回时 floor。"
+  - key: WheelSpeedTracker.AccelWindowMs
+    type: long
+    default: 40
+    description: "加速度判定窗（ms）— 基准 WHEEL_ACCEL_WINDOW_MS（ScrollKeybindingHandler.tsx:47）： 间隔 ≤ 窗的连续事件 ramp；基准 :259 gap &gt; 窗才重置（gap=40 恰在窗内）。"
+  - key: WheelSpeedTracker.BounceGapMaxMs
+    type: long
+    default: 200
+    description: "弹跳判定窗（ms）— 基准 WHEEL_BOUNCE_GAP_MAX_MS（ScrollKeybindingHandler.tsx:65）： 翻转事件挂起后，翻回原方向事件须在 ≤ 窗内到达才算编码器弹跳（翻转+翻回的 噪声模式）；超窗按真翻转提交重置。磨损/廉价光电编码器快速旋转时发反向 假刻度（实测 28% 事件率 :51-54），模式恒为翻转后翻回。"
+  - key: UserMessageTruncator.MaxDisplayChars
+    type: int
+    default: 10000
+    description: "显示字符上限（基准 MAX_DISPLAY_CHARS）。"
+  - key: AtFileSuggester.IndexTimeToLiveMs
+    type: int
+    default: 30000
+    description: "索引存活时长 ms（超时下次建议惰性重建 — 目录变更最迟此时长后可见）。"
+  - key: AtFileSuggester.MaxIndexedFiles
+    type: int
+    default: 50000
+    description: "枚举文件数截断守卫（大仓库防卡死 — 基准 git ls-files 5s 超时的同步等价）。"
+  - key: AtFileSuggester.MaxSuggestions
+    type: int
+    default: 20
+    description: "建议条数上限（基准 typeahead file suggestions 上限 20）。"
+  - key: CommandGrouping.RecentLimit
+    type: int
+    default: 5
+    description: "最近使用组条数上限（基准 top 5 recently used skills）。"
+  - key: QuickOpenDialog.MaxVisible
+    type: int
+    default: 8
+    description: "可见行数（基准 QuickOpenDialog VISIBLE_RESULTS = 8）。"
+  - key: FuzzyMatcher.BasePerMatchedChar
+    type: int
+    default: 16
+    description: "每个匹配字符的基础分。"
+  - key: FuzzyMatcher.BasenameBonus
+    type: int
+    default: 8
+    description: "文件名区匹配奖励（basename 段内每匹配字符）。"
+  - key: FuzzyMatcher.ConsecutiveBonus
+    type: int
+    default: 12
+    description: "连续接续奖励（每对相邻匹配位置）。"
+  - key: FuzzyMatcher.EmptyQueryScore
+    type: int
+    default: 1
+    description: "空查询基础分（全匹配最低分 — 排序退化为路径短优先 + 字母序）。"
+  - key: FuzzyMatcher.ScoreNoMatch
+    type: int
+    default: 0
+    description: "不匹配哨兵分（子序列不满足或空路径非空查询）。"
+  - key: FuzzyMatcher.ShortPathBonusCap
+    type: int
+    default: 96
+    description: "短路径奖励上限（加 max(0, cap - path.Length) — 路径越短加分越高，长路径归零）。"
+  - key: FuzzyMatcher.WordStartBonus
+    type: int
+    default: 28
+    description: "词首匹配奖励（分隔符/点/下划线/连字符/空格后首位或驼峰大写首）。"
+  - key: History.Capacity
+    type: int
+    default: 100
+    description: "历史环形缓冲容量（HistoryRing / HistorySearch 共用）"
+  - key: EscapeFlushPolicy.NormalTimeoutMs
+    type: int
+    default: 50
+    description: "普通 ESC 前缀超时阈值（ms — 序列后半段通常原子到达，50ms 足够覆盖慢链路分裂）。"
+  - key: EscapeFlushPolicy.PasteTimeoutMs
+    type: int
+    default: 500
+    description: "粘贴前缀超时阈值（ms — 大块粘贴跨包传输，基准 PASTE_TIMEOUT）。"
+  - key: PastedContentTracker.PasteThreshold
+    type: int
+    default: 800
+    description: "粘贴折叠阈值（基准 PASTE_THRESHOLD = 800）。"
+  - key: PastedContentTracker.PreviewLength
+    type: int
+    default: 1000
+    description: "截断保留预览长度（基准 PREVIEW_LENGTH = 1000 — 前 500 + 后 500）。"
+  - key: RawStdinPump.ChannelCapacity
+    type: int
+    default: 256
+    description: "键事件通道容量（键风暴缓冲上限 — FullMode=Wait 下 TryWrite 满返 false 走回退续投 路径，不丢键不阻塞；DropWrite 会静默吞键与本泵\"满即停\"语义相反，禁用）。"
+  - key: RawStdinPump.CommandCapacity
+    type: int
+    default: 64
+    description: "解析命令邮箱容量（读线程解码块 + 帧拍冲刷屏障；有界背压防无界增长）。"
+  - key: ReplNotifications.DefaultTimeoutMs
+    type: long
+    default: 8000
+    description: "默认显示时长（基准 DEFAULT_TIMEOUT_MS = 8000ms）。"
+  - key: TokenUsageTracker.AutoCompactBufferTokens
+    type: long
+    default: 13000
+    description: "自动压缩缓冲（基准 AUTOCOMPACT_BUFFER_TOKENS = 13000 — limit 减得自动压缩触发线）。"
+  - key: TokenUsageTracker.WarningBufferTokens
+    type: long
+    default: 20000
+    description: "警告显示缓冲（基准 WARNING_THRESHOLD_BUFFER_TOKENS = 20000 — 触发线再减得显示阈值）。"
+  - key: SelectionState.MultiClickDistance
+    type: int
+    default: 1
+    description: "多击判定距离窗（cell 容差）— 基准 MULTI_CLICK_DISTANCE（App.tsx:93）。"
+  - key: SelectionState.MultiClickTimeoutMs
+    type: long
+    default: 500
+    description: "多击判定时间窗（ms）— 基准 MULTI_CLICK_TIMEOUT_MS（App.tsx:92）。"
+  - key: SlashSuggester.AliasSubsequenceMinQueryLength
+    type: int
+    default: 3
+    description: "别名字序列匹配的最短查询长度 — 1~2 字符的别名字序列几乎命中所有命令 （TASK214 真机：输入 `/he` 由别名带出 /tasks（bashes）、/rewind（checkpoint）等无关项）。 命令名子序列不受此限（名字本身是强相关信号）。"
+  - key: SuggestionBox.MaxVisibleItems
+    type: int
+    default: 6
+    description: "可见条数上限（基准非全屏 maxVisibleItems = min(6, rows-3)，TUI 固定 6）。"
+  - key: TerminalTitleTracker.FrameIntervalMs
+    type: int
+    default: 960
+    description: "帧间隔 ms（基准 REPL.tsx:475 TITLE_ANIMATION_INTERVAL_MS = 960）。"
+  - key: ToolFoldingPolicy.EstimatedLinesPerTool
+    type: int
+    default: 9
+    description: "单工具渲染行数估值（小终端塌缩估算 — AgentTool/UI.tsx ESTIMATED_LINES_PER_TOOL）。"
+  - key: ToolFoldingPolicy.MaxApiErrorChars
+    type: int
+    default: 1000
+    description: "API 错误正文显示上限字符（TASK069-E4 — 对齐基准 AssistantTextMessage.tsx:19 MAX_API_ERROR_CHARS=1000：超限截断 + 展开引导，ctrl+o 进 transcript 看全文）。"
+  - key: ToolFoldingPolicy.MaxErrorRenderLines
+    type: int
+    default: 10
+    description: "错误结果块渲染行数上限（FallbackToolUseErrorMessage MAX_RENDERED_LINES=10 — 错误内容整体渲染为红块，超出截断并给展开引导）。"
+  - key: ToolFoldingPolicy.MaxWritePreviewLines
+    type: int
+    default: 10
+    description: "Write 结果预览行数上限（FileWriteTool/UI.tsx MAX_LINES_TO_RENDER）。"
+  - key: ToolFoldingPolicy.MinHintDisplayMs
+    type: int
+    default: 700
+    description: "聚合 hint 最短展示时长 ms（CollapsedReadSearchContent.tsx MIN_HINT_DISPLAY_MS — 防快完成工具一帧闪过）。"
+  - key: ToolFoldingPolicy.TerminalBufferLines
+    type: int
+    default: 7
+    description: "终端缓冲行数（小终端塌缩估算的固定头部余量 — AgentTool/UI.tsx TERMINAL_BUFFER_LINES）。"
+  - key: TranscriptController.DefaultViewportHeight
+    type: int
+    default: 24
+    description: "默认视口行数（宿主设置前的占位 — 常见 24 行终端）。"

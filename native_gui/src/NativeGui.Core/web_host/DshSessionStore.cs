@@ -137,13 +137,13 @@ internal sealed class DshSessionStore {
     }
 
     /// <summary>搜索命中上限（DSH session/search 固定 20）</summary>
-    private const int SearchResultLimit = 20;
+    private static readonly int SearchResultLimit = FeatureFlagCatalog.GetInt("NativeGui.DshSessionStore.SearchResultLimit"); // yaml默认 20
 
     /// <summary>片段截断长度</summary>
-    private const int SnippetLimit = 240;
+    private static readonly int SnippetLimit = FeatureFlagCatalog.GetInt("NativeGui.DshSessionStore.SnippetLimit"); // yaml默认 240
 
     /// <summary>命中点前保留的上下文字符数</summary>
-    private const int SnippetPadding = 80;
+    private static readonly int SnippetPadding = FeatureFlagCatalog.GetInt("NativeGui.DshSessionStore.SnippetPadding"); // yaml默认 80
 
     /// <summary>
     /// @ 会话引用候选（TASK066 C8 <c>sessionReferenceResolver/candidates</c>）：
@@ -211,7 +211,7 @@ internal sealed class DshSessionStore {
     private const int ReferenceCandidateLimit = 20;
 
     /// <summary>@ 补全扫描的会话上限（按更新时间取最近的会话，控制逐条读标题/元信息的 I/O）</summary>
-    private const int ReferenceScanLimit = 50;
+    private static readonly int ReferenceScanLimit = FeatureFlagCatalog.GetInt("NativeGui.DshSessionStore.ReferenceScanLimit"); // yaml默认 50
 
     /// <summary>列出会话 ID → 标题（供会话投影与工作区归属填充）</summary>
     /// <param name="limit">最多返回条数</param>
@@ -531,8 +531,8 @@ internal sealed class DshSessionStore {
     /// <summary>默认代理预设 — 与 agentPresets/list 返回的 standard 对齐</summary>
     internal const string DefaultAgentPreset = "standard";
 
-    private const int DefaultPageSize = 100;
+    private static readonly int DefaultPageSize = FeatureFlagCatalog.GetInt("NativeGui.DshSessionStore.DefaultPageSize"); // yaml默认 100
 
     /// <summary>一次投影/列表返回的最大会话条数（前端空 cursor 即从头拉取）</summary>
-    internal const int MaxSessions = 200;
+    internal static readonly int MaxSessions = FeatureFlagCatalog.GetInt("NativeGui.DshSessionStore.MaxSessions"); // yaml默认 200
 }

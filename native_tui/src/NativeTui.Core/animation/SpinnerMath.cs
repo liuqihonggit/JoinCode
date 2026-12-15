@@ -8,34 +8,34 @@ namespace NativeTui.Core.Animation;
 public static class SpinnerMath
 {
     /// <summary>glyph 帧周期 120ms（SpinnerAnimationRow: floor(time/120)）。</summary>
-    public const int GlyphFrameMs = 120;
+    public static readonly int GlyphFrameMs = TuiParams.GetInt("Spinner.GlyphFrameMs"); // yaml默认 120
 
     /// <summary>非 requesting shimmer 步长 200ms。</summary>
-    public const int GlimmerSlowMs = 200;
+    public static readonly int GlimmerSlowMs = TuiParams.GetInt("Spinner.GlimmerSlowMs"); // yaml默认 200
 
     /// <summary>requesting shimmer 步长 50ms。</summary>
-    public const int GlimmerFastMs = 50;
+    public static readonly int GlimmerFastMs = TuiParams.GetInt("Spinner.GlimmerFastMs"); // yaml默认 50
 
     /// <summary>shimmer 窗口左右各延 10 列（进入/退出消息两侧的缓冲）。</summary>
-    public const int GlimmerMargin = 10;
+    public static readonly int GlimmerMargin = TuiParams.GetInt("Spinner.GlimmerMargin"); // yaml默认 10
 
     /// <summary>cycleLength = messageWidth + 20（一个完整往返周期宽度）。</summary>
-    public const int GlimmerTrail = 20;
+    public static readonly int GlimmerTrail = TuiParams.GetInt("Spinner.GlimmerTrail"); // yaml默认 20
 
     /// <summary>shimmer 熄灭哨兵值（reducedMotion 或停滞时）。</summary>
     public const int GlimmerOff = -100;
 
     /// <summary>停滞判定阈值：3s 无新 token。</summary>
-    public const double StallThresholdMs = 3000;
+    public static readonly double StallThresholdMs = TuiParams.GetDouble("Spinner.StallThresholdMs"); // yaml默认 3000
 
     /// <summary>停滞渐变时长：2s 内 0→1。</summary>
-    public const double StallFadeMs = 2000;
+    public static readonly double StallFadeMs = TuiParams.GetDouble("Spinner.StallFadeMs"); // yaml默认 2000
 
     /// <summary>停滞平滑步长周期（每 50ms 步进一次）。</summary>
-    public const int StallSmoothStepMs = 50;
+    public static readonly int StallSmoothStepMs = TuiParams.GetInt("Spinner.StallSmoothStepMs"); // yaml默认 50
 
     /// <summary>停滞平滑每步逼近比例（diff * 0.1）。</summary>
-    public const double StallSmoothRate = 0.1;
+    public static readonly double StallSmoothRate = TuiParams.GetDouble("Spinner.StallSmoothRate"); // yaml默认 0.1
 
     /// <summary>停滞红（基准 ERROR_RED rgb(171,43,63)）。</summary>
     public static readonly Color ErrorRed = Color.FromRgb(171, 43, 63);

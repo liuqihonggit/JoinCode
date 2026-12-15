@@ -22,20 +22,6 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/abstractions/abstractions_models/models/models_agent/agent/chat_room/PresencePolicy.cs": {
-   "DefaultErrorThreshold": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/abstractions/abstractions_models/models/models_agent/agent/chat_room/RoundRobinScheduler.cs": {
-   "DefaultWaterlineThreshold": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/abstractions/abstractions_models/models/models_system/shell/ShellModels.cs": {
    "PreviewSizeBytes": [
     "int",
@@ -65,30 +51,11 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/abstractions/abstractions_primitives_configuration/src/execution/FileOperationConfig.cs": {
-   "ApiImageMaxBase64Size": [
-    "int",
-    "compiletime",
-    "链式 const 引用（与 const 表达式互锁）"
-   ],
-   "ImageTargetRawSize": [
-    "int",
-    "compiletime",
-    "链式 const 引用（与 const 表达式互锁）"
-   ]
-  },
   "modules/abstractions/abstractions_primitives_configuration/src/settings/MemoryFreshnessNote.cs": {
    "MillisecondsPerDay": [
     "long",
     "internal",
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ]
-  },
-  "modules/abstractions/abstractions_primitives_interfaces/src/tools/WaitTarget.cs": {
-   "MaxSubjectChars": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliArgNormalizer.cs": {
@@ -101,13 +68,6 @@
     "int",
     "internal",
     "MSYS 路径协议最小长度（盘符 + /Git/ + 名称），结构性边界"
-   ]
-  },
-  "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliNodeInheritanceResolver.cs": {
-   "MaxDepth": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliNodeRunner.cs": {
@@ -131,77 +91,10 @@
     "internal",
     "CLI 工具节点退出码协议（0 = 成功），对外契约固定"
    ],
-   "FullHelpEntryLimit": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
    "lineWidth": [
     "int",
     "internal",
     "CLI 帮助文本排版宽度（显示契约，非运行时可调项）"
-   ]
-  },
-  "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliToolHelp.cs": {
-   "ToolListPreviewLimit": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "modules/abstractions/abstractions_primitives_utils/src/core/misc/AnsiStripper.cs": {
-   "StackAllocThreshold": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/abstractions/abstractions_utils/core/misc/OutputInterventionPrompts.cs": {
-   "MaxConsecutiveMalformed": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs": {
-   "MaxChoiceNumber": [
-    "int",
-    "compiletime",
-    "模式匹配（C# 要求编译期常量）"
-   ],
-   "MinChoiceNumber": [
-    "int",
-    "compiletime",
-    "模式匹配（C# 要求编译期常量）"
-   ]
-  },
-  "modules/abstractions/abstractions_utils/core/misc/RoundGateSession.cs": {
-   "MaxAppealStreak": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxIdleStreak": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxSelfAcceptFailStreak": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxUserRejectStreak": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/abstractions/async_lock/lock/CasRetry.cs": {
-   "MaxSpinCount": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/abstractions/async_lock/transport/NamedPipeTransport.cs": {
@@ -257,18 +150,6 @@
     "int",
     "internal",
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ]
-  },
-  "modules/abstractions/infrastructure/pipeline/core/PendingConfirmationQueue.cs": {
-   "MaxArgumentKeys": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxArgumentTextLength": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
    ]
   },
   "modules/abstractions/infrastructure/utils/generation/TaskIdGenerator.cs": {
@@ -397,13 +278,6 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/apps/cli/core/onboarding/OnboardingFlowController.cs": {
-   "TotalStepCount": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/apps/cli/core/services/CliGuardConfig.cs": {
    "ScanDirNotFoundExitCode": [
     "int",
@@ -421,20 +295,6 @@
     "long",
     "local",
     "时间换算防溢出上限（long.MaxValue / 1000），非可调项"
-   ]
-  },
-  "modules/async_primitives/transport_impl/bridge/shared/messaging/BridgeDebugUtils.cs": {
-   "DebugTruncateLimit": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "modules/async_primitives/transport_impl/bridge/shared/messaging/NdjsonParser.cs": {
-   "MaxSummaryLen": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
    ]
   },
   "modules/async_primitives/transport_impl/pipe/PipeHttpMessageHandler.cs": {
@@ -782,20 +642,6 @@
     "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
    ]
   },
-  "modules/cognition/hands_shell/shell/handlers/middleware/ShellBuildInterceptMiddleware.cs": {
-   "MaxTailLines": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）、默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/cognition/hands_shell/shell/services/ToolDurationHistory.cs": {
-   "MaxSamples": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
   "modules/cognition/hands_shell/system/PreventSleepService.cs": {
    "ES_AWAYMODE_REQUIRED": [
     "uint",
@@ -816,20 +662,6 @@
     "uint",
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
-   ]
-  },
-  "modules/cognition/hands_web/web/middleware/WebContentProcessingMiddleware.cs": {
-   "MaxMarkdownLength": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "modules/cognition/hands_web/web/search_providers/providers/subagent/SubAgentSearchProvider.cs": {
-   "MaxHtmlLength": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
    ]
   },
   "modules/collections/structura/collections/ImmutableHamT.cs": {
@@ -923,25 +755,11 @@
     "DI 报错候选提示条数上限（UX 显示契约）"
    ]
   },
-  "modules/composition/composition/improvement/BehaviorProbe.cs": {
-   "DefaultRequests": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/composition/composition/node_registry/core/NodeServiceResolver.cs": {
    "MaxSuggestions": [
     "int",
     "local",
     "DI 服务解析失败时的候选提示条数上限（UX 显示契约）"
-   ]
-  },
-  "modules/composition/slash/ai/model/SamplingCommand.cs": {
-   "MaxTemperature": [
-    "float",
-    "compiletime",
-    "模式匹配（C# 要求编译期常量）"
    ]
   },
   "modules/composition/slash/brain/task/GoalCommand.cs": {
@@ -1091,13 +909,6 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/guard/guard_hooks/execution/interception/defense/MtpPerturbationNode.cs": {
-   "AnomalyThreshold": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/guard/guard_oauth/PkceGenerator.cs": {
    "DefaultVerifierLength": [
     "int",
@@ -1106,72 +917,10 @@
    ]
   },
   "modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs": {
-   "BudgetEntryLimit": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "CacheEntryLimit": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "DefaultMaxCallsPerTask": [
-    "int",
-    "compiletime",
-    "模式匹配（C# 要求编译期常量）"
-   ],
-   "DefaultTimeoutMs": [
-    "int",
-    "compiletime",
-    "模式匹配（C# 要求编译期常量）"
-   ],
-   "MaxCacheDirectoryLength": [
-    "int",
-    "compiletime",
-    "模式匹配（C# 要求编译期常量）"
-   ],
-   "MaxCacheIdentityLength": [
-    "int",
-    "compiletime",
-    "模式匹配（C# 要求编译期常量）"
-   ],
-   "MaxCacheParameterBytes": [
-    "int",
-    "compiletime",
-    "模式匹配（C# 要求编译期常量）"
-   ],
-   "MaxCacheParameters": [
-    "int",
-    "compiletime",
-    "模式匹配（C# 要求编译期常量）"
-   ],
-   "MaxCacheReasonLength": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxOperationFieldLength": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ],
-   "MaxTimeoutMs": [
-    "int",
-    "compiletime",
-    "模式匹配（C# 要求编译期常量）"
-   ],
    "frameOverhead": [
     "int",
     "internal",
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
-   ]
-  },
-  "modules/llm/agents_output/SubAgentOutputEnvelope.cs": {
-   "MaxSummaryChars": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）、默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/llm/agents_output/SubAgentOutputTruncator.cs": {
@@ -1179,13 +928,6 @@
     "int",
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/llm/agents_services_support/AgentMemoryService.cs": {
-   "MaxEntrypointLines": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
    ]
   },
   "modules/llm/core/adapters/chat/services/HubAgentClient.cs": {
@@ -1244,13 +986,6 @@
     "int",
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/perception/eyes/lsp/core/LspDiagnosticRegistry.cs": {
-   "MaxDiagnosticsPerFile": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
    ]
   },
   "modules/perception/eyes/lsp/server/LspServerInstance.cs": {
@@ -1366,13 +1101,6 @@
     "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
    ]
   },
-  "modules/services/bridge/session/main/core/BridgeMain.Helpers.cs": {
-   "TitleMaxLen": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
   "modules/services/hub/app/Program.cs": {
    "DefaultPort": [
     "int",
@@ -1392,25 +1120,6 @@
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
-   ]
-  },
-  "modules/storage/downloader/planning/ChunkPlanner.cs": {
-   "MaxChunkSize": [
-    "long",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ],
-   "MinChunkSize": [
-    "long",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/tools/cli_nodes/groups/code/private/NotebookCommands.cs": {
-   "PreviewLength": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
    ]
   },
   "modules/tools/cli_nodes/groups/media/private/MediaNative.cs": {
@@ -1594,25 +1303,6 @@
     "触摸叠加层准星臂长（像素，显示几何契约）"
    ]
   },
-  "modules/tools/cli_nodes/groups/web/private/WebCommands.cs": {
-   "FallbackExcerptChars": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ],
-   "MaxFetchMarkdownChars": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "modules/tools/github_client/GitHubApiClient.LogStreams.cs": {
-   "LogShardMinChunkSize": [
-    "long",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/tools/simd_vector_verify/Program.cs": {
    "count": [
     "int",
@@ -1657,32 +1347,6 @@
     "ConPTY / STARTUPINFOEXW Win32 API 协议常量（固定值，不可运行期调整）"
    ]
   },
-  "native_gui/src/NativeGui.Core/web_host/DshDirectoryBrowser.cs": {
-   "DefaultMaxEntries": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "native_gui/src/NativeGui.Core/web_host/DshFileReferenceService.cs": {
-   "DefaultMaxEntries": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "DefaultMaxResults": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "native_gui/src/NativeGui.Core/web_host/DshModelDiscoveryService.cs": {
-   "ModelLimit": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "native_gui/src/NativeGui.Core/web_host/DshProviderSettingsStore.cs": {
    "NamespaceRevision": [
     "int",
@@ -1695,45 +1359,6 @@
     "long",
     "internal",
     "协议哨兵值（空游标），非可调参数"
-   ]
-  },
-  "native_gui/src/NativeGui.Core/web_host/DshSessionStore.cs": {
-   "ReferenceCandidateLimit": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "native_gui/src/NativeGui.Core/web_host/DshTerminalService.cs": {
-   "MaxCols": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxInputBytes": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxReplayChars": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxRows": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxTerminals": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "Scrollback": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "native_gui/src/NativeGui.Core/web_host/DshTranscriptProjector.cs": {
@@ -1819,20 +1444,6 @@
     "演示/模拟引擎固定时间线与夹具数据（演示专用，非运行时可调参数）"
    ]
   },
-  "native_tui/src/NativeTui.Core/components/ScrollBox.cs": {
-   "DefaultOverscanRows": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/diff/CellDiffer.cs": {
-   "MergeGapThreshold": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "native_tui/src/NativeTui.Core/markdown/MarkdownLayout.cs": {
    "ListIndentCols": [
     "int",
@@ -1845,13 +1456,6 @@
     "int",
     "internal",
     "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/BackgroundTaskPanel.cs": {
-   "EvictAfterMs": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/BannerItem.cs": {
@@ -1880,30 +1484,11 @@
     "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
-  "native_tui/src/NativeTui.Core/repl/MarkdownMessageItem.cs": {
-   "BodyIndentCols": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ],
-   "MaxThinkingLines": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
   "native_tui/src/NativeTui.Core/repl/MessageActionsBar.cs": {
    "ExtractWidth": [
     "int",
     "internal",
     "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/MessageItems.cs": {
-   "MaxThinkingLines": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/MessageRenderer.Tool.cs": {
@@ -1974,42 +1559,11 @@
     "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
-  "native_tui/src/NativeTui.Core/repl/actions/UserMessageTruncator.cs": {
-   "HeadChars": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ],
-   "TailChars": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/commands_ux/CommandUsageMemory.cs": {
-   "DefaultCapacity": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "native_tui/src/NativeTui.Core/repl/dialogs/ExportDialog.cs": {
    "OptionCount": [
     "int",
     "internal",
     "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/dialogs/GlobalSearchDialog.cs": {
-   "DefaultVisibleResultCount": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxResults": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/dialogs/IdleReturnDialog.cs": {
@@ -2024,18 +1578,6 @@
     "int",
     "internal",
     "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
-   ],
-   "MaxResults": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/dialogs/RipgrepSearcher.cs": {
-   "MaxCountPerFile": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/dialogs/SessionPickerDialog.cs": {
@@ -2053,18 +1595,6 @@
     "int",
     "internal",
     "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
-   ]
-  },
-  "native_tui/src/NativeTui.Core/repl/input/PastedContentTracker.cs": {
-   "DefaultMaxVisibleLines": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "TruncationThreshold": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/input/RawStdinPump.cs": {
@@ -2173,13 +1703,6 @@
     "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
-  "native_tui/src/NativeTui.Core/repl/tool_folding/ToolErrorJsonText.cs": {
-   "MaxDetails": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "native_tui/src/NativeTui.Core/repl/tool_folding/ToolFoldingPolicy.cs": {
    "MaxToolOutputLines": [
     "int",
@@ -2187,24 +1710,7 @@
     "作为 ToolResultItem 构造器默认参数值被引用（C# 要求编译期常量）"
    ]
   },
-  "native_tui/src/NativeTui.Core/repl/tool_folding/ToolTitleFormatter.cs": {
-   "MaxCommandDisplayChars": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ],
-   "MaxCommandDisplayLines": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
   "native_tui/src/NativeTui.Core/repl/transcript/TranscriptLines.cs": {
-   "MaxThinkingLines": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ],
    "UnboundedLayoutWidth": [
     "int",
     "internal",

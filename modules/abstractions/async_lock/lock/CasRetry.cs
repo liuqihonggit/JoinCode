@@ -20,7 +20,7 @@ namespace Core.Utils;
 /// </remarks>
 public static class CasRetry {
     /// <summary>最大自旋次数 — 超过判定为活锁,抛异常快速失败</summary>
-    public const int MaxSpinCount = 100;
+    public static readonly int MaxSpinCount = FeatureFlagCatalog.GetInt("CasRetry.MaxSpinCount"); // yaml默认 100
 
     /// <summary>
     /// 对 <paramref name="location"/> 执行乐观并发更新:

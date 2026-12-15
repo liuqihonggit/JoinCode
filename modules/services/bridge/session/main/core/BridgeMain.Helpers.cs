@@ -312,7 +312,7 @@ public sealed partial class BridgeMain {
         return flat.Length > TitleMaxLen ? flat[..TitleMaxLen] : flat;
     }
 
-    private const int TitleMaxLen = 80; // 对齐 TS 端 TITLE_MAX_LEN
+    private static readonly int TitleMaxLen = FeatureFlagCatalog.GetInt("BridgeMain.TitleMaxLen"); // yaml默认 80 // 对齐 TS 端 TITLE_MAX_LEN
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhitespaceRegex();

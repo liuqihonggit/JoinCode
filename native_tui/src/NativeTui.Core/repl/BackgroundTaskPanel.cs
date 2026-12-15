@@ -36,7 +36,7 @@ public sealed class BackgroundTaskPanel
     public static readonly int MaxVisible = TuiParams.GetInt("BackgroundTaskPanel.MaxVisible"); // yaml默认 10
 
     /// <summary>终态驱逐时长（ms — 基准 CoordinatorAgentStatus evictAfter 5s：终态条目驻留 5s 供用户确认结果后移除）。</summary>
-    public const int EvictAfterMs = 5000;
+    public static readonly int EvictAfterMs = TuiParams.GetInt("BackgroundTaskPanel.EvictAfterMs"); // yaml默认 5000
 
     /// <summary>运行中状态（协议值 — 内部判定统一引用，防字面量散落）。</summary>
     public const string RunningState = "running";
@@ -230,12 +230,13 @@ public sealed class BackgroundTaskPanel
     /// 调用方：ReplView.Render 每帧拍（墙钟直取，对齐 spinner WallNowMs 先例）；测试传可控时间。</summary>
     /// <param name="nowMs">当前墙钟（Environment.TickCount64 — 测试可传偏移值控制过期）</param>
     /// <param name="evictAfterMs">终态驻留时长（默认 <see cref="EvictAfterMs"/>）</param>
-    public void TickEvict(long nowMs, int evictAfterMs = EvictAfterMs)
+    public void TickEvict(long nowMs, int? evictAfterMs = null)
     {
+        var ttl = evictAfterMs ?? EvictAfterMs;
         for (var i = _tasks.Count - 1; i >= 0; i--)
         {
             var entry = _tasks[i];
-            if (entry.FinalizedAtMs <= 0 || nowMs - entry.FinalizedAtMs < evictAfterMs)
+            if (entry.FinalizedAtMs <= 0 || nowMs - entry.FinalizedAtMs < ttl)
             {
                 continue;
             }

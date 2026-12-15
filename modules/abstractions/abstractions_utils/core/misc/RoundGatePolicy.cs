@@ -114,10 +114,10 @@ public static class RoundGatePolicy {
     public static readonly int DefaultMaxStopRejections = FeatureFlagCatalog.GetInt("RoundGatePolicy.DefaultMaxStopRejections"); // yaml默认 6
 
     /// <summary>最小合法选项编号（隐式出口 阻塞上报）。</summary>
-    public const int MinChoiceNumber = (int)RoundGateChoice.BlockedReport;
+    public static readonly int MinChoiceNumber = FeatureFlagCatalog.GetInt("RoundGatePolicy.MinChoiceNumber"); // yaml默认 0
 
     /// <summary>最大合法选项编号（放弃/失败终止）。</summary>
-    public const int MaxChoiceNumber = (int)RoundGateChoice.Abandon;
+    public static readonly int MaxChoiceNumber = FeatureFlagCatalog.GetInt("RoundGatePolicy.MaxChoiceNumber"); // yaml默认 11
 
     /// <summary>闸门工具名（来自 SystemToolName 枚举唯一数据源）。</summary>
     public static string ToolName => SystemToolNameEnumConstants.RoundGate;
@@ -249,7 +249,7 @@ public static class RoundGatePolicy {
     /// <param name="choice">解析结果。</param>
     /// <returns>合法返回 true。</returns>
     public static bool TryFromNumber(int number, out RoundGateChoice choice) {
-        if (number is >= MinChoiceNumber and <= MaxChoiceNumber
+        if (number >= MinChoiceNumber && number <= MaxChoiceNumber
             && Enum.IsDefined(typeof(RoundGateChoice), number)) {
             choice = (RoundGateChoice)number;
             return true;

@@ -9,7 +9,7 @@ namespace Tools.Shell;
 /// </summary>
 public sealed class ToolDurationHistory : JoinCode.Abstractions.Interfaces.IToolDurationHistory {
     /// <summary>每条命令保留的样本数 — 足够平滑抖动，又不会让很久以前的历史永远压着</summary>
-    internal const int MaxSamples = 8;
+    internal static readonly int MaxSamples = FeatureFlagCatalog.GetInt("ToolDurationHistory.MaxSamples"); // yaml默认 8
 
     /// <summary>推荐超时安全上界 — 必须低于 SessionToolMap 硬上限（默认 30 分钟），免得推荐值自己撞到兜底处决</summary>
     internal static readonly int MaxSuggestMs = FeatureFlagCatalog.GetInt("ToolDurationHistory.MaxSuggestMs"); // yaml默认 25 * 60 * 1000

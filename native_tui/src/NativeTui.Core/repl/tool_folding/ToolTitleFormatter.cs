@@ -12,10 +12,10 @@ namespace NativeTui.Core.Repl;
 public static class ToolTitleFormatter
 {
     /// <summary>命令标题显示行数上限（BashTool/UI.tsx MAX_COMMAND_DISPLAY_LINES）。</summary>
-    public const int MaxCommandDisplayLines = 2;
+    public static readonly int MaxCommandDisplayLines = TuiParams.GetInt("ToolTitleFormatter.MaxCommandDisplayLines"); // yaml默认 2
 
     /// <summary>命令标题显示字符上限（BashTool/UI.tsx MAX_COMMAND_DISPLAY_CHARS）。</summary>
-    public const int MaxCommandDisplayChars = 160;
+    public static readonly int MaxCommandDisplayChars = TuiParams.GetInt("ToolTitleFormatter.MaxCommandDisplayChars"); // yaml默认 160
 
     /// <summary>Read 工具名（引擎侧契约名）。</summary>
     public const string ReadTool = "Read";

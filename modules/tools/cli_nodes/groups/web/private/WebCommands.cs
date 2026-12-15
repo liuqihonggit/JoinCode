@@ -165,8 +165,8 @@ internal static class WebCommands {
 
     // ==================== web_fetch（抓取 + 二级模型加工） ====================
 
-    private const int MaxFetchMarkdownChars = 100_000;
-    private const int FallbackExcerptChars = 5_000;
+    private static readonly int MaxFetchMarkdownChars = FeatureFlagCatalog.GetInt("WebCommands.MaxFetchMarkdownChars"); // yaml默认 100000
+    private static readonly int FallbackExcerptChars = FeatureFlagCatalog.GetInt("WebCommands.FallbackExcerptChars"); // yaml默认 5000
 
     /// <summary>
     /// 抓取网页并交给二级模型按 prompt 加工。

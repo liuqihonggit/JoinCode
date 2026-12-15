@@ -352,7 +352,7 @@ public sealed partial class GitHubApiClient {
     /// 自动分片下限 — 32KB。日志普遍只有几百 KB,1MB 下限会让并发失效;
     /// 下限过小则小日志被切成一堆几十毫秒的请求,固定开销反而占主导。
     /// </summary>
-    private const long LogShardMinChunkSize = 32 * 1024;
+    private static readonly long LogShardMinChunkSize = FeatureFlagCatalog.GetLong("GitHubApiClient.LogShardMinChunkSize"); // yaml默认 32768
 
     /// <summary>
     /// 尝试分片下载日志到临时文件 — 复用 IDownloader 探测→PLINQ 分片→合并,对 302 签名 blob 提速

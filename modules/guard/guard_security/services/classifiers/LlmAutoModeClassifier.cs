@@ -15,16 +15,16 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
     private readonly string _auditPath;
     private readonly double _llmThreshold;
 
-    private const int CacheEntryLimit = 512;
-    private const int MaxCacheParameters = 32;
-    private const int MaxCacheParameterBytes = 16 * 1024;
-    private const int MaxCacheIdentityLength = 256;
-    private const int MaxCacheDirectoryLength = 2048;
-    private const int MaxCacheReasonLength = 256;
-    private const int BudgetEntryLimit = 1024;
-    private const int DefaultMaxCallsPerTask = 10;
-    private const int DefaultTimeoutMs = 2500;
-    private const int MaxTimeoutMs = 3_000;
+    private static readonly int CacheEntryLimit = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.CacheEntryLimit"); // yaml默认 512
+    private static readonly int MaxCacheParameters = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.MaxCacheParameters"); // yaml默认 32
+    private static readonly int MaxCacheParameterBytes = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.MaxCacheParameterBytes"); // yaml默认 16384
+    private static readonly int MaxCacheIdentityLength = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.MaxCacheIdentityLength"); // yaml默认 256
+    private static readonly int MaxCacheDirectoryLength = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.MaxCacheDirectoryLength"); // yaml默认 2048
+    private static readonly int MaxCacheReasonLength = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.MaxCacheReasonLength"); // yaml默认 256
+    private static readonly int BudgetEntryLimit = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.BudgetEntryLimit"); // yaml默认 1024
+    private static readonly int DefaultMaxCallsPerTask = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.DefaultMaxCallsPerTask"); // yaml默认 10
+    private static readonly int DefaultTimeoutMs = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.DefaultTimeoutMs"); // yaml默认 2500
+    private static readonly int MaxTimeoutMs = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.MaxTimeoutMs"); // yaml默认 3000
     private static readonly TimeSpan CacheTtl = FeatureFlagCatalog.GetTimeSpan("LlmAutoModeClassifier.CacheTtlMs");
     private static readonly TimeSpan BudgetTtl = FeatureFlagCatalog.GetTimeSpan("LlmAutoModeClassifier.BudgetTtlMs");
 
@@ -87,7 +87,7 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
     private static string[] OperationSummaryKeys => LlmAutoModeData.Default.OperationSummaryKeys;
 
     /// <summary>单个摘要字段的最大长度 — 防止超长路径/描述把判定通道提示词撑爆。</summary>
-    private const int MaxOperationFieldLength = 256;
+    private static readonly int MaxOperationFieldLength = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.MaxOperationFieldLength"); // yaml默认 256
 
     /// <summary>
     /// 判定用系统提示词 — 固定边界：AI 不能推翻硬规则，不能执行工具，只能给判定。
@@ -259,7 +259,7 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
 
     /// <summary>超时下限 100ms、上限 3s；非法值回落 2500ms。</summary>
     private static int ResolveTimeoutMs(int? configured) =>
-        configured is >= 100 and <= MaxTimeoutMs ? configured.Value : DefaultTimeoutMs;
+        configured is { } value && value >= 100 && value <= MaxTimeoutMs ? value : DefaultTimeoutMs;
 
     /// <summary>只为目录和代理作用域明确的 Bash 调用生成键；目录是命令声明目录，不是最终沙箱路径。</summary>
     private static JudgeCacheKey? TryCreateCacheKey(ClassificationRequest request, ClassificationResult rule, bool shadow) {
@@ -267,8 +267,8 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
         if (!string.Equals(request.ToolName, ShellToolNameEnumConstants.Bash, StringComparison.Ordinal) ||
             mode is not (PermissionMode.Auto or PermissionMode.Unattended) ||
             SubAgentContext.Current is not { } agent ||
-            agent.SessionId is not { Length: > 0 and <= MaxCacheIdentityLength } sessionId ||
-            agent.AgentId is not { Length: > 0 and <= MaxCacheIdentityLength } agentId ||
+            agent.SessionId is not { Length: > 0 } sessionId || sessionId.Length > MaxCacheIdentityLength ||
+            agent.AgentId is not { Length: > 0 } agentId || agentId.Length > MaxCacheIdentityLength ||
             string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(agentId)) {
             return null;
         }
@@ -295,7 +295,7 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
             }
         }
 
-        return directory is { Length: > 0 and <= MaxCacheDirectoryLength } && Path.IsPathFullyQualified(directory)
+        return directory is { Length: > 0 } && directory.Length <= MaxCacheDirectoryLength && Path.IsPathFullyQualified(directory)
             ? directory
             : null;
     }

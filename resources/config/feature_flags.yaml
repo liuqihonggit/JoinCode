@@ -6627,3 +6627,430 @@ parameters:
     fail_safe: true
     group: mcp
     description: "MCP 名称规范化默认最大长度"
+  - key: PresencePolicy.DefaultErrorThreshold
+    env: JCC_PARAM_PRESENCE_POLICY_DEFAULT_ERROR_THRESHOLD
+    type: int
+    default: 3
+    fail_safe: true
+    group: abstractions
+    description: "聊天室成员连续错误达到即掉线的默认阈值"
+  - key: RoundRobinScheduler.DefaultWaterlineThreshold
+    env: JCC_PARAM_ROUND_ROBIN_SCHEDULER_DEFAULT_WATERLINE_THRESHOLD
+    type: int
+    default: 3
+    fail_safe: true
+    group: abstractions
+    description: "轮盘调度默认水位线阈值"
+  - key: FileOperationConfig.ApiImageMaxBase64Size
+    env: JCC_PARAM_FILE_OPERATION_CONFIG_API_IMAGE_MAX_BASE64_SIZE
+    type: int
+    default: 5242880
+    fail_safe: true
+    group: abstractions
+    description: "API 图像 base64 编码长度上限（字节）"
+  - key: FileOperationConfig.ImageTargetRawSize
+    env: JCC_PARAM_FILE_OPERATION_CONFIG_IMAGE_TARGET_RAW_SIZE
+    type: int
+    default: 3932160
+    fail_safe: true
+    group: abstractions
+    description: "图像压缩目标原始大小上限（字节）"
+  - key: WaitTarget.MaxSubjectChars
+    env: JCC_PARAM_WAIT_TARGET_MAX_SUBJECT_CHARS
+    type: int
+    default: 40
+    fail_safe: true
+    group: abstractions
+    description: "等待目标主题默认截断字符数"
+  - key: CliNodeInheritanceResolver.MaxDepth
+    env: JCC_PARAM_CLI_NODE_INHERITANCE_RESOLVER_MAX_DEPTH
+    type: int
+    default: 3
+    fail_safe: true
+    group: abstractions
+    description: "CLI 节点继承链最大深度"
+  - key: CliNodeRunner.FullHelpEntryLimit
+    env: JCC_PARAM_CLI_NODE_RUNNER_FULL_HELP_ENTRY_LIMIT
+    type: int
+    default: 20
+    fail_safe: true
+    group: abstractions
+    description: "CLI 全量帮助直接展示的条目上限"
+  - key: CliToolHelp.ToolListPreviewLimit
+    env: JCC_PARAM_CLI_TOOL_HELP_TOOL_LIST_PREVIEW_LIMIT
+    type: int
+    default: 20
+    fail_safe: true
+    group: abstractions
+    description: "CLI 工具列表预览条目上限"
+  - key: AnsiStripper.StackAllocThreshold
+    env: JCC_PARAM_ANSI_STRIPPER_STACK_ALLOC_THRESHOLD
+    type: int
+    default: 4096
+    fail_safe: true
+    group: abstractions
+    description: "ANSI 剥离栈上缓冲区长度阈值（字符）"
+  - key: OutputInterventionPrompts.MaxConsecutiveMalformed
+    env: JCC_PARAM_OUTPUT_INTERVENTION_PROMPTS_MAX_CONSECUTIVE_MALFORMED
+    type: int
+    default: 3
+    fail_safe: true
+    group: abstractions
+    description: "连续畸形输出触发干预的默认次数上限"
+  - key: RoundGatePolicy.MinChoiceNumber
+    env: JCC_PARAM_ROUND_GATE_POLICY_MIN_CHOICE_NUMBER
+    type: int
+    default: 0
+    fail_safe: true
+    group: abstractions
+    description: "评审门禁可选编号下限"
+  - key: RoundGatePolicy.MaxChoiceNumber
+    env: JCC_PARAM_ROUND_GATE_POLICY_MAX_CHOICE_NUMBER
+    type: int
+    default: 11
+    fail_safe: true
+    group: abstractions
+    description: "评审门禁可选编号上限"
+  - key: RoundGateSession.MaxAppealStreak
+    env: JCC_PARAM_ROUND_GATE_SESSION_MAX_APPEAL_STREAK
+    type: int
+    default: 2
+    fail_safe: true
+    group: abstractions
+    description: "评审门禁申诉连续上限"
+  - key: RoundGateSession.MaxIdleStreak
+    env: JCC_PARAM_ROUND_GATE_SESSION_MAX_IDLE_STREAK
+    type: int
+    default: 2
+    fail_safe: true
+    group: abstractions
+    description: "评审门禁连续空转上限"
+  - key: RoundGateSession.MaxSelfAcceptFailStreak
+    env: JCC_PARAM_ROUND_GATE_SESSION_MAX_SELF_ACCEPT_FAIL_STREAK
+    type: int
+    default: 3
+    fail_safe: true
+    group: abstractions
+    description: "评审门禁自验收连续失败上限"
+  - key: RoundGateSession.MaxUserRejectStreak
+    env: JCC_PARAM_ROUND_GATE_SESSION_MAX_USER_REJECT_STREAK
+    type: int
+    default: 2
+    fail_safe: true
+    group: abstractions
+    description: "评审门禁用户连续拒绝上限"
+  - key: CasRetry.MaxSpinCount
+    env: JCC_PARAM_CAS_RETRY_MAX_SPIN_COUNT
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "CAS 自旋重试上限（超过判定活锁）"
+  - key: PendingConfirmationQueue.MaxArgumentKeys
+    env: JCC_PARAM_PENDING_CONFIRMATION_QUEUE_MAX_ARGUMENT_KEYS
+    type: int
+    default: 32
+    fail_safe: true
+    group: abstractions
+    description: "待确认队列参数快照的键数上限"
+  - key: PendingConfirmationQueue.MaxArgumentTextLength
+    env: JCC_PARAM_PENDING_CONFIRMATION_QUEUE_MAX_ARGUMENT_TEXT_LENGTH
+    type: int
+    default: 512
+    fail_safe: true
+    group: abstractions
+    description: "待确认队列参数文本截断长度"
+  - key: OnboardingFlowController.TotalStepCount
+    env: JCC_PARAM_ONBOARDING_FLOW_CONTROLLER_TOTAL_STEP_COUNT
+    type: int
+    default: 4
+    fail_safe: true
+    group: apps
+    description: "引导流程总步数"
+  - key: BridgeDebugUtils.DebugTruncateLimit
+    env: JCC_PARAM_BRIDGE_DEBUG_UTILS_DEBUG_TRUNCATE_LIMIT
+    type: int
+    default: 2000
+    fail_safe: true
+    group: async_primitives
+    description: "桥调试日志文本截断长度"
+  - key: NdjsonParser.MaxSummaryLen
+    env: JCC_PARAM_NDJSON_PARSER_MAX_SUMMARY_LEN
+    type: int
+    default: 80
+    fail_safe: true
+    group: async_primitives
+    description: "NDJSON 事件摘要截断长度"
+  - key: ShellBuildInterceptMiddleware.MaxTailLines
+    env: JCC_PARAM_SHELL_BUILD_INTERCEPT_MIDDLEWARE_MAX_TAIL_LINES
+    type: int
+    default: 15
+    fail_safe: true
+    group: cognition
+    description: "编译输出截断后保留的尾部行数"
+  - key: ToolDurationHistory.MaxSamples
+    env: JCC_PARAM_TOOL_DURATION_HISTORY_MAX_SAMPLES
+    type: int
+    default: 8
+    fail_safe: true
+    group: cognition
+    description: "命令时长历史每个命令保留的样本数"
+  - key: WebContentProcessingMiddleware.MaxMarkdownLength
+    env: JCC_PARAM_WEB_CONTENT_PROCESSING_MIDDLEWARE_MAX_MARKDOWN_LENGTH
+    type: int
+    default: 100000
+    fail_safe: true
+    group: cognition
+    description: "Web 内容处理 Markdown 长度上限"
+  - key: SubAgentSearchProvider.MaxHtmlLength
+    env: JCC_PARAM_SUB_AGENT_SEARCH_PROVIDER_MAX_HTML_LENGTH
+    type: int
+    default: 50000
+    fail_safe: true
+    group: cognition
+    description: "子智能体搜索抓取 HTML 截断长度"
+  - key: BehaviorProbe.DefaultRequests
+    env: JCC_PARAM_BEHAVIOR_PROBE_DEFAULT_REQUESTS
+    type: int
+    default: 60
+    fail_safe: true
+    group: composition
+    description: "行为探针默认请求数"
+  - key: SamplingCommand.MaxTemperature
+    env: JCC_PARAM_SAMPLING_COMMAND_MAX_TEMPERATURE
+    type: float
+    default: 2.0
+    fail_safe: true
+    group: composition
+    description: "采样温度参数上限"
+  - key: MtpPerturbationNode.AnomalyThreshold
+    env: JCC_PARAM_MTP_PERTURBATION_NODE_ANOMALY_THRESHOLD
+    type: int
+    default: 3
+    fail_safe: true
+    group: guard
+    description: "MTP 扰动防御连续异常触发阈值"
+  - key: LlmAutoModeClassifier.BudgetEntryLimit
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_BUDGET_ENTRY_LIMIT
+    type: int
+    default: 1024
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器预算缓存条目上限"
+  - key: LlmAutoModeClassifier.CacheEntryLimit
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_CACHE_ENTRY_LIMIT
+    type: int
+    default: 512
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器结果缓存条目上限"
+  - key: LlmAutoModeClassifier.DefaultMaxCallsPerTask
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_DEFAULT_MAX_CALLS_PER_TASK
+    type: int
+    default: 10
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器单任务默认最大调用次数"
+  - key: LlmAutoModeClassifier.DefaultTimeoutMs
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_DEFAULT_TIMEOUT_MS
+    type: int
+    default: 2500
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器默认超时（毫秒）"
+  - key: LlmAutoModeClassifier.MaxCacheDirectoryLength
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_DIRECTORY_LENGTH
+    type: int
+    default: 2048
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器缓存目录路径最大长度"
+  - key: LlmAutoModeClassifier.MaxCacheIdentityLength
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_IDENTITY_LENGTH
+    type: int
+    default: 256
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器缓存身份字段最大长度"
+  - key: LlmAutoModeClassifier.MaxCacheParameterBytes
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_PARAMETER_BYTES
+    type: int
+    default: 16384
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器缓存参数最大字节数"
+  - key: LlmAutoModeClassifier.MaxCacheParameters
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_PARAMETERS
+    type: int
+    default: 32
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器缓存参数最多个数"
+  - key: LlmAutoModeClassifier.MaxCacheReasonLength
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_REASON_LENGTH
+    type: int
+    default: 256
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器缓存理由最大长度"
+  - key: LlmAutoModeClassifier.MaxOperationFieldLength
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_OPERATION_FIELD_LENGTH
+    type: int
+    default: 256
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器操作字段最大长度"
+  - key: LlmAutoModeClassifier.MaxTimeoutMs
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_TIMEOUT_MS
+    type: int
+    default: 3000
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器超时上限（毫秒）"
+  - key: SubAgentOutputEnvelope.MaxSummaryChars
+    env: JCC_PARAM_SUB_AGENT_OUTPUT_ENVELOPE_MAX_SUMMARY_CHARS
+    type: int
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "子智能体输出概要最大字符数"
+  - key: AgentMemoryService.MaxEntrypointLines
+    env: JCC_PARAM_AGENT_MEMORY_SERVICE_MAX_ENTRYPOINT_LINES
+    type: int
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "子智能体入口记忆文件最大行数"
+  - key: LspDiagnosticRegistry.MaxDiagnosticsPerFile
+    env: JCC_PARAM_LSP_DIAGNOSTIC_REGISTRY_MAX_DIAGNOSTICS_PER_FILE
+    type: int
+    default: 10
+    fail_safe: true
+    group: perception
+    description: "LSP 诊断登记每文件最多保留条数"
+  - key: BridgeMain.TitleMaxLen
+    env: JCC_PARAM_BRIDGE_MAIN_TITLE_MAX_LEN
+    type: int
+    default: 80
+    fail_safe: true
+    group: services
+    description: "Bridge 会话标题最大长度"
+  - key: ChunkPlanner.MaxChunkSize
+    env: JCC_PARAM_CHUNK_PLANNER_MAX_CHUNK_SIZE
+    type: long
+    default: 16777216
+    fail_safe: true
+    group: storage
+    description: "分片下载最大分片大小（字节）"
+  - key: ChunkPlanner.MinChunkSize
+    env: JCC_PARAM_CHUNK_PLANNER_MIN_CHUNK_SIZE
+    type: long
+    default: 1048576
+    fail_safe: true
+    group: storage
+    description: "分片下载最小分片大小（字节）"
+  - key: NotebookCommands.PreviewLength
+    env: JCC_PARAM_NOTEBOOK_COMMANDS_PREVIEW_LENGTH
+    type: int
+    default: 80
+    fail_safe: true
+    group: tools
+    description: "Notebook 命令预览截断长度"
+  - key: WebCommands.FallbackExcerptChars
+    env: JCC_PARAM_WEB_COMMANDS_FALLBACK_EXCERPT_CHARS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: tools
+    description: "Web 抓取回退摘要截断字符数"
+  - key: WebCommands.MaxFetchMarkdownChars
+    env: JCC_PARAM_WEB_COMMANDS_MAX_FETCH_MARKDOWN_CHARS
+    type: int
+    default: 100000
+    fail_safe: true
+    group: tools
+    description: "Web 抓取 Markdown 最大字符数"
+  - key: GitHubApiClient.LogShardMinChunkSize
+    env: JCC_PARAM_GIT_HUB_API_CLIENT_LOG_SHARD_MIN_CHUNK_SIZE
+    type: long
+    default: 32768
+    fail_safe: true
+    group: tools
+    description: "GitHub 运行日志分片最小分块大小（字节）"
+  - key: DshDirectoryBrowser.DefaultMaxEntries
+    env: JCC_PARAM_DSH_DIRECTORY_BROWSER_DEFAULT_MAX_ENTRIES
+    type: int
+    default: 1000
+    fail_safe: true
+    group: native_gui
+    description: "目录选择单次列表条目上限"
+  - key: DshFileReferenceService.DefaultMaxEntries
+    env: JCC_PARAM_DSH_FILE_REFERENCE_SERVICE_DEFAULT_MAX_ENTRIES
+    type: int
+    default: 50000
+    fail_safe: true
+    group: native_gui
+    description: "文件引用索引条目上限"
+  - key: DshFileReferenceService.DefaultMaxResults
+    env: JCC_PARAM_DSH_FILE_REFERENCE_SERVICE_DEFAULT_MAX_RESULTS
+    type: int
+    default: 20
+    fail_safe: true
+    group: native_gui
+    description: "文件引用补全返回条数上限"
+  - key: DshModelDiscoveryService.ModelLimit
+    env: JCC_PARAM_DSH_MODEL_DISCOVERY_SERVICE_MODEL_LIMIT
+    type: int
+    default: 500
+    fail_safe: true
+    group: native_gui
+    description: "模型发现条目上限"
+  - key: DshSessionStore.ReferenceCandidateLimit
+    env: JCC_PARAM_DSH_SESSION_STORE_REFERENCE_CANDIDATE_LIMIT
+    type: int
+    default: 20
+    fail_safe: true
+    group: native_gui
+    description: "会话引用候选条数上限"
+  - key: DshTerminalService.MaxCols
+    env: JCC_PARAM_DSH_TERMINAL_SERVICE_MAX_COLS
+    type: int
+    default: 500
+    fail_safe: true
+    group: native_gui
+    description: "嵌入式终端最大列数"
+  - key: DshTerminalService.MaxRows
+    env: JCC_PARAM_DSH_TERMINAL_SERVICE_MAX_ROWS
+    type: int
+    default: 200
+    fail_safe: true
+    group: native_gui
+    description: "嵌入式终端最大行数"
+  - key: DshTerminalService.MaxInputBytes
+    env: JCC_PARAM_DSH_TERMINAL_SERVICE_MAX_INPUT_BYTES
+    type: int
+    default: 65536
+    fail_safe: true
+    group: native_gui
+    description: "嵌入式终端单次输入最大字节数"
+  - key: DshTerminalService.MaxReplayChars
+    env: JCC_PARAM_DSH_TERMINAL_SERVICE_MAX_REPLAY_CHARS
+    type: int
+    default: 200000
+    fail_safe: true
+    group: native_gui
+    description: "嵌入式终端回放输出最大字符数"
+  - key: DshTerminalService.MaxTerminals
+    env: JCC_PARAM_DSH_TERMINAL_SERVICE_MAX_TERMINALS
+    type: int
+    default: 8
+    fail_safe: true
+    group: native_gui
+    description: "嵌入式终端会话最大终端数"
+  - key: DshTerminalService.Scrollback
+    env: JCC_PARAM_DSH_TERMINAL_SERVICE_SCROLLBACK
+    type: int
+    default: 5000
+    fail_safe: true
+    group: native_gui
+    description: "嵌入式终端回滚缓冲区行数"

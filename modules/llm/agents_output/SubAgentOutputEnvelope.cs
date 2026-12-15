@@ -18,7 +18,7 @@ public enum SubAgentEnvelopeState {
 /// <para>content 不转义（LLM 伪 XML，对齐 openCode），agentId/summary 转义防注入。</para>
 /// </summary>
 public static class SubAgentOutputEnvelope {
-    private const int MaxSummaryChars = 100;
+    private static readonly int MaxSummaryChars = FeatureFlagCatalog.GetInt("SubAgentOutputEnvelope.MaxSummaryChars"); // yaml默认 100
 
     /// <summary>
     /// 包装子智能体输出为结构化 XML

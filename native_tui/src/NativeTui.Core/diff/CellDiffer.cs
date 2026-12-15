@@ -80,7 +80,7 @@ public sealed class CellDiffer
     }
 
     /// <summary>同行段合并间隙阈值（列 — 重写间隙 cell 的成本 ≈ 一条定位序列成本时的平衡点）。</summary>
-    private const int MergeGapThreshold = 8;
+    private static readonly int MergeGapThreshold = TuiParams.GetInt("CellDiffer.MergeGapThreshold"); // yaml默认 8
 
     /// <summary>prev ∪ next 的 damage 行并集（6.2 — 基准 diffEach 扫 next.damage ∪ prev.damage：
     /// 双帧任一写入过的行才可能有 cell 差异；null = 无标记降级全量扫描[写入口全标后不可达，防御兜底]）。</summary>

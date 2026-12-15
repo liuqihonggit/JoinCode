@@ -14,7 +14,7 @@ public sealed record CommandUsageView(int Count, DateTimeOffset LastUsed);
 public sealed class CommandUsageMemory
 {
     /// <summary>默认容量（LRU 上限）。</summary>
-    public const int DefaultCapacity = 32;
+    public static readonly int DefaultCapacity = TuiParams.GetInt("CommandUsageMemory.DefaultCapacity"); // yaml默认 32
 
     /// <summary>默认持久化路径（~/.jcc/command-history.json — 经 JccHome 跟随 JCC_APP_DATA_FOLDER 覆盖，测试隔离不污染真实用户目录）。</summary>
     public static string DefaultFilePath => JccHome.Combine("command-history.json");
@@ -24,10 +24,11 @@ public sealed class CommandUsageMemory
     private readonly Dictionary<string, CommandUsageView> _entries = new(StringComparer.Ordinal);
 
     /// <summary>创建空记忆 — capacity 为 LRU 容量上限；timeProvider 为时间注入面（测试确定性，默认系统时钟）。</summary>
-    public CommandUsageMemory(int capacity = DefaultCapacity, TimeProvider? timeProvider = null)
+    public CommandUsageMemory(int? capacity = null, TimeProvider? timeProvider = null)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
-        _capacity = capacity;
+        var resolvedCapacity = capacity ?? DefaultCapacity;
+        ArgumentOutOfRangeException.ThrowIfLessThan(resolvedCapacity, 1);
+        _capacity = resolvedCapacity;
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
@@ -66,7 +67,7 @@ public sealed class CommandUsageMemory
     /// <summary>从 JSON 文件加载 — 文件不存在/损坏/字段异常均降级为空记忆（历史数据不阻塞启动）。</summary>
     public static async Task<CommandUsageMemory> LoadAsync(
         string path,
-        int capacity = DefaultCapacity,
+        int? capacity = null,
         TimeProvider? timeProvider = null,
         CancellationToken cancellationToken = default)
     {

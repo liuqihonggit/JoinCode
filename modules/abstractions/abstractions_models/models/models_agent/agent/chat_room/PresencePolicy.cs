@@ -34,7 +34,7 @@ public sealed record PresenceVerdict {
 /// </summary>
 public static class PresencePolicy {
     /// <summary>连续错误默认阈值。</summary>
-    public const int DefaultErrorThreshold = 3;
+    public static readonly int DefaultErrorThreshold = FeatureFlagCatalog.GetInt("PresencePolicy.DefaultErrorThreshold"); // yaml默认 3
 
     /// <summary>
     /// 依据预算准入结果与连续错误数判定成员是否掉线。
@@ -46,7 +46,7 @@ public static class PresencePolicy {
     public static PresenceVerdict Decide(
         BudgetDecision decision,
         int consecutiveErrors,
-        int errorThreshold = DefaultErrorThreshold) {
+        int? errorThreshold = null) {
         if (!decision.Allowed) {
             return new PresenceVerdict {
                 ShouldGoOffline = true,
@@ -57,7 +57,7 @@ public static class PresencePolicy {
             };
         }
 
-        var threshold = errorThreshold <= 0 ? DefaultErrorThreshold : errorThreshold;
+        var threshold = errorThreshold is > 0 ? errorThreshold.Value : DefaultErrorThreshold;
         if (consecutiveErrors >= threshold) {
             return new PresenceVerdict {
                 ShouldGoOffline = true,

@@ -503,7 +503,7 @@ public static class CliNodeRunner {
     private readonly record struct HelpEntry(string Id, string Summary, string Category);
 
     /// <summary>工具数超过此值时 <c>-h</c> 只输出索引 —— 172 个工具的完整参数表是 70 KB，一次倒出来直接占满上下文。</summary>
-    private const int FullHelpEntryLimit = 20;
+    private static readonly int FullHelpEntryLimit = FeatureFlagCatalog.GetInt("CliNodeRunner.FullHelpEntryLimit"); // yaml默认 20
 
     /// <summary>
     /// 渲染 <c>-h</c> 输出：小组给全文，大组给压缩索引。

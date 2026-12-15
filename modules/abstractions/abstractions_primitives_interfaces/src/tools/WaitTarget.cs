@@ -15,7 +15,7 @@ namespace JoinCode.Abstractions.Tools;
 /// </summary>
 public static partial class WaitTarget {
     /// <summary>目标主题的最大展示长度 — 一行一条，超出从尾部截断。</summary>
-    public const int MaxSubjectChars = 40;
+    public static readonly int MaxSubjectChars = FeatureFlagCatalog.GetInt("WaitTarget.MaxSubjectChars"); // yaml默认 40
 
     /// <summary>github 等待类命令的 PR 编号（<c>gh pr checks 738 --watch</c> / <c>gh pr wait 738</c>）。</summary>
     [GeneratedRegex(@"gh\s+pr\s+(?:checks|wait)\s+#?(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -106,11 +106,12 @@ public static partial class WaitTarget {
     /// <param name="text">原文。</param>
     /// <param name="maxChars">最大长度。</param>
     /// <returns>可读的单行主题。</returns>
-    public static string TruncateTail(string? text, int maxChars = MaxSubjectChars) {
+    public static string TruncateTail(string? text, int? maxChars = null) {
+        var limit = maxChars ?? MaxSubjectChars;
         var normalized = NormalizeWhitespace(text);
-        if (normalized.Length <= maxChars)
+        if (normalized.Length <= limit)
             return normalized;
-        var keep = Math.Max(1, maxChars - 1);
+        var keep = Math.Max(1, limit - 1);
         return string.Concat("…", normalized.AsSpan(normalized.Length - keep));
     }
 

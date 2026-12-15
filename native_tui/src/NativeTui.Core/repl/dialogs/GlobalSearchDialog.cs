@@ -19,10 +19,10 @@ namespace NativeTui.Core.Repl.Dialogs;
 public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
 {
     /// <summary>结果上限（达到即停收集 + 截断标记 — 基准 MAX_TOTAL_MATCHES 语义的任务书取值 100）。</summary>
-    public const int MaxResults = 100;
+    public static readonly int MaxResults = TuiParams.GetInt("GlobalSearchDialog.MaxResults"); // yaml默认 100
 
     /// <summary>默认可见结果行数（基准 VISIBLE_RESULTS=12 的紧凑取值 — 宿主构造可调）。</summary>
-    public const int DefaultVisibleResultCount = 8;
+    public static readonly int DefaultVisibleResultCount = TuiParams.GetInt("GlobalSearchDialog.DefaultVisibleResultCount"); // yaml默认 8
 
     /// <summary>标题（渲染层 1 空格缩进 bold permission 色）。</summary>
     public const string TitleText = "全局搜索";
@@ -55,17 +55,18 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
     /// <param name="rootPath">搜索根目录（绝对路径形态由宿主决定）。</param>
     /// <param name="searchSource">搜索源（null = BeginSearchAsync 空转清场）。</param>
     /// <param name="visibleResultCount">可见结果行数（结果窗口高度）。</param>
-    public GlobalSearchDialog(string rootPath, ISearchSource? searchSource = null, int visibleResultCount = DefaultVisibleResultCount)
+    public GlobalSearchDialog(string rootPath, ISearchSource? searchSource = null, int? visibleResultCount = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
-        if (visibleResultCount < 1)
+        var count = visibleResultCount ?? DefaultVisibleResultCount;
+        if (count < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(visibleResultCount), "可见结果行数至少为 1");
         }
 
         _rootPath = rootPath;
         _source = searchSource;
-        VisibleResultCount = visibleResultCount;
+        VisibleResultCount = count;
     }
 
     /// <summary>当前查询文本（字符/退格编辑；BeginSearchAsync 同步宿主防抖后的最新值）。</summary>

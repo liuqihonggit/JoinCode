@@ -12,10 +12,10 @@ public static class UserMessageTruncator
     public static readonly int MaxDisplayChars = TuiParams.GetInt("UserMessageTruncator.MaxDisplayChars"); // yaml默认 10000
 
     /// <summary>截断保留头部长度（基准 TRUNCATE_HEAD_CHARS）。</summary>
-    public const int HeadChars = 2_500;
+    public static readonly int HeadChars = TuiParams.GetInt("UserMessageTruncator.HeadChars"); // yaml默认 2500
 
     /// <summary>截断保留尾部长度（基准 TRUNCATE_TAIL_CHARS）。</summary>
-    public const int TailChars = 2_500;
+    public static readonly int TailChars = TuiParams.GetInt("UserMessageTruncator.TailChars"); // yaml默认 2500
 
     /// <summary>中间截断标记（head/tail 之间独立两行边界 — 任务指定文案）。</summary>
     public const string TruncationMarker = "\n…截断…\n";

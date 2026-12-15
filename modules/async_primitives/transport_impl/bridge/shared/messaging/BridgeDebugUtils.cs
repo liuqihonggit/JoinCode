@@ -6,7 +6,7 @@ namespace JoinCode.Transport.Bridge;
 /// </summary>
 public static partial class BridgeDebugUtils {
     /// <summary>调试日志截断上限</summary>
-    private const int DebugTruncateLimit = 2000;
+    private static readonly int DebugTruncateLimit = FeatureFlagCatalog.GetInt("BridgeDebugUtils.DebugTruncateLimit"); // yaml默认 2000
 
     /// <summary>
     /// JSON 敏感字段脱敏 — 对齐 TS 端 redactSecrets

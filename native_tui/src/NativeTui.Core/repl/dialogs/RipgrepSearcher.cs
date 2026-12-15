@@ -40,7 +40,7 @@ public sealed partial class RipgrepSearcher : ISearchSource
     public const string ExecutableName = "rg";
 
     /// <summary>单文件命中行上限（任务书 --max-count 50 — rg 输出量界；总量上限由对话框收集侧钳制）。</summary>
-    public const int MaxCountPerFile = 50;
+    public static readonly int MaxCountPerFile = TuiParams.GetInt("RipgrepSearcher.MaxCountPerFile"); // yaml默认 50
 
     /// <summary>排除目录（.git/依赖缓存/构建产物 — 否定 glob 形态附加，rg 遍历剪枝）。</summary>
     public static readonly string[] ExcludedDirectories = [".git", "node_modules", "bin", "obj", "artifacts"];

@@ -5,7 +5,7 @@ namespace Services.Web;
 /// Order=500 在HTTP获取之后执行
 /// </summary>
 public sealed partial class WebContentProcessingMiddleware : ServiceEntity, IWebMiddleware {
-    private const int MaxMarkdownLength = 100_000;
+    private static readonly int MaxMarkdownLength = FeatureFlagCatalog.GetInt("WebContentProcessingMiddleware.MaxMarkdownLength"); // yaml默认 100000
 
     private readonly IHtmlToMarkdownConverter _htmlToMarkdownConverter;
     private readonly IBinaryContentStorage _binaryContentStorage;

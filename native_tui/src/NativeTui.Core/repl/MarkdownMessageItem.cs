@@ -11,10 +11,10 @@ namespace NativeTui.Core.Repl;
 public sealed class MarkdownMessageItem(MarkdownDocument document, ICodeHighlighter? highlighter = null, int thinkingDurationMs = 0, string? thinkingContent = null, int messageId = 0, bool thinkingRedacted = false) : IScrollItem, ICursorNavigable, ITextMatchable
 {
     /// <summary>思考内容行数上限守卫（超限折叠截断提示 — CoT 刷屏防护）。</summary>
-    private const int MaxThinkingLines = 200;
+    private static readonly int MaxThinkingLines = TuiParams.GetInt("MarkdownMessageItem.MaxThinkingLines"); // yaml默认 200
 
     /// <summary>Markdown 正文缩进列（● + 空格，对齐基准 NoSelect minWidth 2）。</summary>
-    private const int BodyIndentCols = 2;
+    private static readonly int BodyIndentCols = TuiParams.GetInt("MarkdownMessageItem.BodyIndentCols"); // yaml默认 2
 
     /// <summary>块模型文档（暴露供宿主断言与演示构造）。</summary>
     public MarkdownDocument Document { get; } = document;

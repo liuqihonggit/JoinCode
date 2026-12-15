@@ -14,7 +14,7 @@ namespace NativeTui.Core.Repl;
 public static class TranscriptLines
 {
     /// <summary>CoT 全文行数上限守卫（对齐消息项截断先例 — CoT 刷屏防护）。</summary>
-    private const int MaxThinkingLines = 200;
+    private static readonly int MaxThinkingLines = TuiParams.GetInt("TranscriptLines.MaxThinkingLines"); // yaml默认 200
 
     /// <summary>工具结果缩进前缀（对齐 MessageRenderer 渲染形态 — transcript 行可读定位）。</summary>
     private const string ToolResultIndent = Figures.ToolResultIndent;

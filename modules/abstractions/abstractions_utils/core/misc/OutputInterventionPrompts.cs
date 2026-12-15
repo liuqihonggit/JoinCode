@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Utils;
 /// </summary>
 public static class OutputInterventionPrompts {
     /// <summary>允许的最大连续异常输出次数，超过即强制结束。</summary>
-    public const int MaxConsecutiveMalformed = 3;
+    public static readonly int MaxConsecutiveMalformed = FeatureFlagCatalog.GetInt("OutputInterventionPrompts.MaxConsecutiveMalformed"); // yaml默认 3
 
     /// <summary>
     /// 检测 LLM 输出是否包含可疑的 XML 工具调用标签 — 协议层未识别但文本疑似工具调用。
@@ -28,9 +28,10 @@ public static class OutputInterventionPrompts {
     /// <param name="count">当前连续异常次数（1 基）。</param>
     /// <param name="max">容忍上限。</param>
     /// <returns>注入用户消息的 system-reminder 文本。</returns>
-    public static string BuildMalformedXmlPrompt(int count, int max = MaxConsecutiveMalformed) {
+    public static string BuildMalformedXmlPrompt(int count, int? max = null) {
+        var limit = max ?? MaxConsecutiveMalformed;
         return $"<system-reminder>系统检测到你的输出包含异常的 XML 工具调用标签" +
-               $"（第{count}次，最多{max}次）。" +
+               $"（第{count}次，最多{limit}次）。" +
                $"请使用正确的 function calling 协议输出工具调用，不要在 content 文本中输出 XML 标签。</system-reminder>";
     }
 }

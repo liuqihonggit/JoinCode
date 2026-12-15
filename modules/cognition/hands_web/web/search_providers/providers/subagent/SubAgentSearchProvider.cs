@@ -9,7 +9,7 @@ namespace Services.Web;
 public sealed partial class SubAgentSearchProvider : SearchProviderBase {
     private const string DuckDuckGoEndpoint = "https://html.duckduckgo.com/html/";
     private static readonly int DefaultPriority = FeatureFlagCatalog.GetInt("SubAgentSearchProvider.DefaultPriority"); // yaml默认 999
-    private const int MaxHtmlLength = 50000;
+    private static readonly int MaxHtmlLength = FeatureFlagCatalog.GetInt("SubAgentSearchProvider.MaxHtmlLength"); // yaml默认 50000
 
     private readonly IApiClient _apiClient;
     private readonly IQueryService? _queryService;

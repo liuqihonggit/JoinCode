@@ -43,18 +43,35 @@ public partial class FileToolHandlers {
 
         var fileLength = _fs.GetFileLength(file_path);
         var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(file_path);
+        var plan = BuildFilePlan(file_path, fileLength);
+        var job = DeletionJob.Create(plan, dryRun: false, isBuildArtifact);
+        job.MarkEvaluated();
         var warnBytes = FeatureFlagCatalog.GetLong("DeletionWarnBytes");
         if (!isBuildArtifact && fileLength >= warnBytes) {
             var hardGateMessage = $"⛔ 删除被硬闸阻断：文件大小 {DeletionFacts.FormatBytes(fileLength)} ≥ 硬阈 {DeletionFacts.FormatBytes(warnBytes)}，必须由用户手动执行。\n目标：{file_path}\n建议：先 dry_run 查看解析后事实；非超阈文件优先改用 delete_path 默认软删除（.jcc/trash）。";
-            await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", BuildFilePlan(file_path, fileLength),
+            job.MarkRejected(hardGateMessage);
+            await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", plan,
                 0, 0, 0, 1, "Blocked:size", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
             return ToolResultBuilder.Error().WithText(hardGateMessage).Build();
         }
 
+        // Ask 统一闸门：file_delete 必须先获人类授权，mcp_call 直调不再豁免。
+        job.MarkAwaitingApproval("等待人类在权限确认中批准");
+        if (!PermissionApprovalScope.IsApprovedOnce) {
+            await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", plan,
+                0, 0, 0, 0, "Blocked:approval", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
+            return BuildApprovalRequiredMessage(job);
+        }
+        job.MarkApproved();
+
         // 默认软删除：与 delete_path 共用隔离区；移动失败不回退物理删除。
         if (!isBuildArtifact && FeatureFlagCatalog.GetBool("DeletionSoftDelete")) {
-            return await SoftDeleteFileAsync(file_path, fileLength, cancellationToken).ConfigureAwait(false);
+            job.MarkExecuting(DeletionExecutionState.SoftDelete);
+            var softResult = await SoftDeleteFileAsync(file_path, fileLength, cancellationToken).ConfigureAwait(false);
+            CompleteJob(job, softResult);
+            return softResult;
         }
+        job.MarkExecuting(isBuildArtifact ? DeletionExecutionState.BuildArtifact : DeletionExecutionState.Physical);
 
         var success = await _fileOperationService.DeleteFileAsync(
             file_path,
@@ -63,6 +80,7 @@ public partial class FileToolHandlers {
         if (!success) {
             RecordFileMetrics(FileOperationType.Delete, FileOperationResult.Failed);
             var deleteMsg = $"文件删除失败：{file_path}\n[诊断] 文件存在但删除失败，可能被其他进程锁定或无删除权限。";
+            job.MarkFailed("DeleteFileAsync 返回失败");
             return ToolResultBuilder.Error().WithText(deleteMsg)
                 .WithDiagnostic(ToolDiagnostic.Create("DeleteFailed", deleteMsg,
                     [new DiagnosticDetail("filePath", file_path)],
@@ -73,13 +91,15 @@ public partial class FileToolHandlers {
         if (_fs.FileExists(file_path)) {
             RecordFileMetrics(FileOperationType.Delete, FileOperationResult.Failed);
             const string stillExistsMessage = "删除命令返回成功，但文件仍然存在（执行后校验失败）。";
+            job.MarkPartial("执行后文件仍存在");
             return ToolResultBuilder.Error().WithText(stillExistsMessage)
                 .WithDiagnostic(ToolDiagnostic.Create("DeleteVerifyFailed", stillExistsMessage,
                     [new DiagnosticDetail("filePath", file_path)],
                     ["检查文件是否被其他进程锁定或路径大小写不一致。"])).Build();
         }
 
-        await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", BuildFilePlan(file_path, fileLength),
+        job.MarkVerified();
+        await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", plan,
             1, 0, 0, 0, isBuildArtifact ? "DeletedBuildArtifact" : "Success", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
 
         // ── 统一写入后通知 ──

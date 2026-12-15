@@ -59,28 +59,47 @@ public partial class FileToolHandlers {
 
         if (plan.Error is not null) return BuildDeletePathError(target, plan.Error);
 
+        var job = DeletionJob.Create(plan, dry_run, isBuildArtifact);
+        job.MarkEvaluated();
         var gate = EvaluateDeletionPlan(plan);
         if (gate is not null) {
+            job.MarkRejected(gate);
             await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:" + gate, cancellationToken)
                 .ConfigureAwait(false);
             return BuildDeletePathError(target, gate);
         }
 
         if (dry_run) {
+            job.MarkPreview();
             return ToolResultBuilder.Success()
                 .WithText(BuildDryRunText(plan))
                 .Build();
         }
 
+        job.MarkAwaitingApproval("等待人类在权限确认中批准");
+        if (!PermissionApprovalScope.IsApprovedOnce) {
+            await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:approval", cancellationToken)
+                .ConfigureAwait(false);
+            return BuildApprovalRequiredMessage(job);
+        }
+        job.MarkApproved();
+
         // 编译产物可再生，用户明确要求直接物理删除，不进入回收站。
         if (isBuildArtifact) {
-            return await DeleteBuildArtifactAsync(plan, reason, cancellationToken).ConfigureAwait(false);
+            job.MarkExecuting(DeletionExecutionState.BuildArtifact);
+            var buildResult = await DeleteBuildArtifactAsync(plan, reason, cancellationToken).ConfigureAwait(false);
+            CompleteJob(job, buildResult);
+            return buildResult;
         }
 
         // 默认软删除：先移入隔离区，保留期后再物理清除；移动失败不回退为物理删除。
         if (FeatureFlagCatalog.GetBool("DeletionSoftDelete")) {
-            return await SoftDeletePathAsync(target, recursive, reason, plan, cancellationToken).ConfigureAwait(false);
+            job.MarkExecuting(DeletionExecutionState.SoftDelete);
+            var softResult = await SoftDeletePathAsync(target, recursive, reason, plan, cancellationToken).ConfigureAwait(false);
+            CompleteJob(job, softResult);
+            return softResult;
         }
+        job.MarkExecuting(DeletionExecutionState.Physical);
 
         var deletedFiles = 0;
         var deletedDirectories = 0;
@@ -112,10 +131,13 @@ public partial class FileToolHandlers {
 
         var summary = BuildPlanSummary(plan);
         if (failures.Count == 0 && remaining == 0) {
+            job.MarkVerified();
             return ToolResultBuilder.Success()
                 .WithText($"删除完成：{summary}\n- 已删除文件：{deletedFiles}\n- 已删除目录：{deletedDirectories}\n- 残留：0")
                 .Build();
         }
+
+        job.MarkPartial($"失败 {failures.Count}，残留 {remaining}");
 
         var failureText = failures.Count == 0 ? "(无)" : string.Join("\n", failures.Select(static item => "  - " + item));
         var message = $"删除未完全成功：{summary}\n- 已删除文件：{deletedFiles}\n- 已删除目录：{deletedDirectories}"
@@ -128,41 +150,6 @@ public partial class FileToolHandlers {
             .Build();
     }
 
-    /// <summary>删除计划 — 枚举阶段固化的对象列表（执行阶段不再重新解析路径）。</summary>
-    private sealed record DeletionPlan {
-        /// <summary>目标路径。</summary>
-        public required string Target { get; init; }
-
-        /// <summary>目标是否目录。</summary>
-        public required bool IsDirectory { get; init; }
-
-        /// <summary>待删文件（路径 + 大小）。</summary>
-        public required IReadOnlyList<PlannedFile> Files { get; init; }
-
-        /// <summary>待删目录（从深到浅执行）。</summary>
-        public required IReadOnlyList<string> Directories { get; init; }
-
-        /// <summary>总字节。</summary>
-        public required long TotalBytes { get; init; }
-
-        /// <summary>最大单文件字节。</summary>
-        public required long MaxFileBytes { get; init; }
-
-        /// <summary>ReparsePoint 命中数。</summary>
-        public required int ReparsePointCount { get; init; }
-
-        /// <summary>枚举是否不完整。</summary>
-        public required bool IsIncomplete { get; init; }
-
-        /// <summary>排序路径列表的 SHA256 指纹。</summary>
-        public required string Fingerprint { get; init; }
-
-        /// <summary>计划错误（非空表示不能删除）。</summary>
-        public string? Error { get; init; }
-    }
-
-    /// <summary>待删文件条目。</summary>
-    private sealed record PlannedFile(string Path, long Length);
 
     /// <summary>构建删除计划 — 逐层枚举，显式跳过 ReparsePoint，禁止 recursive=false 删非空目录。</summary>
     private static DeletionPlan BuildDeletionPlan(IFileSystem fs, string target, bool recursive, int maxFiles, int budgetMs) {
@@ -332,6 +319,30 @@ public partial class FileToolHandlers {
             .WithDiagnostic(ToolDiagnostic.Create("DeletePathRejected", fullMessage,
                 [new DiagnosticDetail("target", target)],
                 ["先执行 delete_path dry_run 查看解析后的绝对路径/容量/文件数；能软删除的优先使用默认软删除（.jcc/trash）；已超硬阈的目标由用户手动执行。"]))
+            .Build();
+    }
+
+    /// <summary>完成作业：执行结果映射到 Verified/Partial。</summary>
+    private static void CompleteJob(DeletionJob job, ToolResult result) {
+        if (result.IsError) {
+            job.MarkPartial("执行返回错误，详见结果");
+        } else {
+            job.MarkVerified();
+        }
+    }
+
+    /// <summary>Ask 统一闸门 — 未获人类批准时返回待授权状态，不执行任何删除。</summary>
+    private static ToolResult BuildApprovalRequiredMessage(DeletionJob job) {
+        var action = job.IsBuildArtifact
+            ? "编译产物将直接物理删除（不进入项目隔离区）"
+            : "默认软删除到 .jcc/trash（保留 7 天，可恢复）";
+        var message = $"⛔ 删除需要人类授权（当前未获批准）\n- 作业：{job.JobId}\n{BuildPlanSummary(job.Plan)}"
+            + $"\n- 下一步：让用户在权限确认中批准；{action}"
+            + "\n- 预览：先调用 delete_path dry_run 查看解析事实；AI 不得自证。";
+        return ToolResultBuilder.Error().WithText(message)
+            .WithDiagnostic(ToolDiagnostic.Create("DeletionApprovalRequired", message,
+                [new DiagnosticDetail("target", job.Plan.Target), new DiagnosticDetail("jobId", job.JobId)],
+                ["在 Ask 模式由用户确认后重试；不要用 mcp_call 或自算 hash 绕过。"]))
             .Build();
     }
 

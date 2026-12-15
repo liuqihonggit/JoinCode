@@ -214,6 +214,8 @@ Gen-UserReferenceDocs.py --check         → [OK] 参考页与源码一致
 ## 5. AB 真机验收（2026-12-14）
 
 > A = 正常路径，B = 阻断/边界路径。全部由真实 `jcc mcp_call` 执行，单测仅作回归，不作为验收依据。
+>
+> 注：A12/A13 是 TASK236 之前的 `mcp_call` 直调验收；TASK236 后 `delete_path` / `file_delete` 的非 `dry_run` 执行必须先经人类授权，直调返回 `AwaitingApproval`，见 TASK236。
 
 | 编号 | 端 | 场景 | 真机命令 / 开关 | 实际结果 |
 |---|---|---|---|---|

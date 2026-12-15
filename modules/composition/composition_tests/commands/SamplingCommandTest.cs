@@ -47,6 +47,8 @@ public sealed class SamplingCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("采样参数: 温度 0.70, 最大 Token 2048");
+        output.Should().Contain("修改: /sampling <温度 0-2> [最大Token]");
+        output.Should().Contain("恢复默认: /sampling unset");
     }
 
     [Fact]

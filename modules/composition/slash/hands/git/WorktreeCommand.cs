@@ -4,9 +4,9 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /worktree 命令 — 管理智能体 Git Worktree，支持 list/cleanup/remove/create/status 操作
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Worktree, Description = "管理智能体 Git Worktree", Usage = "/worktree [list|cleanup|remove|create|status] [options]", Category = ChatCommandCategory.Code, IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "Worktree 操作", Enum = new[] { "list", "cleanup", "remove", "create", "status" })]
-[ChatCommandArg("options", Type = "string", Description = "操作特定参数,如 create 的分支名")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Worktree, Description = "管理智能体 Git Worktree", Usage = "/worktree [list|create|status|remove|cleanup] [options]", Category = ChatCommandCategory.Code, Examples = ["/worktree list", "/worktree status"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "操作: list=列出全部 worktree, create=创建 worktree, status=查看指定 worktree 状态, remove=移除 worktree, cleanup=清理过期 worktree", Enum = new[] { "list", "create", "status", "remove", "cleanup" })]
+[ChatCommandArg("options", Type = "string", Description = "操作参数: create 接分支名/路径，status/remove 接 worktree 名称或分支名")]
 public sealed class WorktreeCommand : ChatCommandBase {
     /// <summary>
     /// 异步执行 /worktree 命令

@@ -3,9 +3,9 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /mcp 命令 — 管理 MCP 服务器，支持 list/status/add/remove/reconnect/enable/disable 操作
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Mcp, Description = "管理 MCP 服务器", Usage = "/mcp [list|status|add|remove|reconnect|enable|disable] [args]", Category = ChatCommandCategory.Tools, ArgumentHint = "[list|status|add|remove|reconnect|enable|disable]", IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "MCP 管理操作", Enum = new[] { "list", "status", "add", "remove", "reconnect", "enable", "disable" })]
-[ChatCommandArg("args", Type = "string", Description = "操作参数（add/remove 时为服务器名或配置 JSON）")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Mcp, Description = "管理 MCP 服务器", Usage = "/mcp [list|status|add|enable|disable|reconnect|remove] [args]", Category = ChatCommandCategory.Tools, ArgumentHint = "[list|status|add|enable|disable|reconnect|remove]", Examples = ["/mcp list", "/mcp status"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "操作: list=列出已配置服务器(默认), status=查看连接状态, add=添加服务器, enable=启用服务器, disable=禁用服务器, reconnect=重连, remove=移除服务器", Enum = new[] { "list", "status", "add", "enable", "disable", "reconnect", "remove" })]
+[ChatCommandArg("args", Type = "string", Description = "操作参数: add <名称> <命令|url> [参数...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE]；remove <名称> [-s user|project]；其余操作接服务器名")]
 public sealed class McpCommand : ChatCommandBase {
     /// <summary>
     /// 异步执行 /mcp 命令
@@ -54,7 +54,7 @@ public sealed class McpCommand : ChatCommandBase {
             break;
             default:
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知操作: {actionStr}{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.WriteLine("可用操作: list, status, add, remove, reconnect, enable, disable");
+            TerminalHelper.WriteLine("可用操作: list, status, add, enable, disable, reconnect, remove");
             break;
         }
 

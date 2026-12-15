@@ -148,7 +148,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
 
   /assistant — 长期助手模式
     用法: /assistant [on|off|status]
-    --action                   string    可选   助手模式动作  取值: on/off/status  默认=status
+    --action                   string    可选   操作: on=开启长期助手模式, off=关闭, status=查看当前状态（默认）  取值: on/off/status  默认=status
 
   /buddy — 查看你的伙伴精灵
     用法: /buddy
@@ -159,14 +159,14 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     --description              string    必填   要生成的代码描述
 
   /memory — 编辑记忆文件
-    用法: /memory [edit|open|add|search|list|db|stats|health|cleanup]
+    用法: /memory [list|search|add|edit|open|db|stats|health|cleanup]
     别名: /mem
-    --action                   string    可选   记忆操作  取值: edit/open/add/search/list/db/stats/health/cleanup
+    --action                   string    可选   操作: list=列出记忆文件(默认), search=搜索记忆, add=添加记忆, edit=编辑指定编号文件, open=打开记忆目录, db=数据库操作, stats=统计, health=健康检查, cleanup=清理  取值: list/search/add/edit/open/db/stats/health/cleanup
 
   /plan — 计划模式管理
     用法: /plan [on|off|status|open] [描述]
-    --action                   string    可选   计划操作  取值: on/off/status/open
-    --description              string    可选   计划描述（on/open 时可选）
+    --action                   string    可选   计划操作: on=进入计划模式(可附目标描述), off=退出计划模式, status=查看当前状态, open=打开计划文件  取值: on/off/status/open
+    --description              string    可选   计划目标描述（仅 on 时可附带）
 
   /room — 多模型聊天室：开场 / 发言 / 看记录 / 看账单 / 管额度
     用法: /room [init|new|ls|in|out|say|log|who|topup|rejoin|model|help]
@@ -187,7 +187,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
 
   /login — 登录到 AI 服务
     用法: /login [provider] [--oauth] | /login status
-    --provider                 string    可选   AI 服务供应商名称；status 查看当前凭据状态
+    --provider                 string    可选   AI 服务供应商名称；status 查看当前凭据状态（省略时进入交互式选择）
     --oauth                    boolean   可选   使用 OAuth 登录而非 API Key  默认=false
 
   /logout — 登出 AI 服务
@@ -200,12 +200,12 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
 
   /privacy-settings — 管理隐私设置
     用法: /privacy-settings [show|telemetry on|off|analytics on|off|crash-reports on|off]
-    --action                   string    可选   隐私设置操作  取值: show/telemetry/analytics/crash-reports  默认=show
-    --value                    string    可选   设置值 on/off,仅在 action=telemetry/analytics/crash-reports 时使用  取值: on/off
+    --action                   string    可选   操作: show=查看当前设置(默认), telemetry=遥测开关, analytics=分析开关, crash-reports=崩溃报告开关  取值: show/telemetry/analytics/crash-reports  默认=show
+    --value                    string    可选   开关值: on=启用, off=关闭（telemetry/analytics/crash-reports 后必须跟 on 或 off）  取值: on/off
 
   /trust — 管理工作区信任目录
-    用法: /trust [add|remove|list|clear]
-    --action                   string    可选   信任目录操作  取值: add/remove/list/clear  默认=list
+    用法: /trust [list|add|remove|clear]
+    --action                   string    可选   操作: list=列出已信任目录, add=信任当前工作区, remove=移除当前工作区信任, clear=清除所有信任目录  取值: list/add/remove/clear  默认=list
 
   /bridge — Bridge 远程控制管理
     用法: /bridge [qr|sessions|status|connect|disconnect]
@@ -259,15 +259,15 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     (无结构化参数)
 
   /worktree — 管理智能体 Git Worktree
-    用法: /worktree [list|cleanup|remove|create|status] [options]
-    --action                   string    可选   Worktree 操作  取值: list/cleanup/remove/create/status
-    --options                  string    可选   操作特定参数,如 create 的分支名
+    用法: /worktree [list|create|status|remove|cleanup] [options]
+    --action                   string    可选   操作: list=列出全部 worktree, create=创建 worktree, status=查看指定 worktree 状态, remove=移除 worktree, cleanup=清理过期 worktree  取值: list/create/status/remove/cleanup
+    --options                  string    可选   操作参数: create 接分支名/路径，status/remove 接 worktree 名称或分支名
 
   /config — 管理配置设置
-    用法: /config [get|set|list|remove] [key] [value]
-    --action                   string    可选   配置操作  取值: get/set/list/remove
-    --key                      string    可选   配置键名
-    --value                    string    可选   配置值（set 操作时需要）
+    用法: /config [list|get|set|remove] [key] [value]
+    --action                   string    可选   配置操作: list=查看当前配置与已知项(默认), get=读取单个键, set=写入键值, remove=移除单个键恢复默认  取值: list/get/set/remove
+    --key                      string    可选   配置键名（get/set/remove 时需要）
+    --value                    string    可选   配置值（set 时需要；含空格时直接写在后面）
 
   /doctor — 诊断环境配置和依赖
     用法: /doctor [params [域] [页码]]
@@ -285,8 +285,8 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
   /permissions — 管理权限规则和工作区目录
     用法: /permissions [list|add|remove|clear|workspace|pending] [args]
     别名: /perm
-    --action                   string    可选   权限操作  取值: list/add/remove/clear/workspace/pending  默认=list
-    --args                     string    可选   操作特定参数,如 add 的权限规则
+    --action                   string    可选   操作: list=查看权限规则(默认), add=添加规则, remove=移除规则, clear=清空所有规则, workspace=管理工作区目录, pending=查看待确认规则  取值: list/add/remove/clear/workspace/pending  默认=list
+    --args                     string    可选   操作参数: add <匹配模式> <allow|ask|plan> [说明], remove <匹配模式>, workspace list|add|remove|clear [路径]
 
   /profile — 查看或切换运行时配置档
     用法: /profile [名称|list]
@@ -294,17 +294,17 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
 
   /reset-config — 重置配置文件到默认状态（需确认；非交互加 --yes）
     用法: /reset-config [all|auth|settings|trust|onboarding] [--yes]
-    --scope                    string    可选   重置范围  取值: all/auth/settings/trust/onboarding  默认=all
+    --scope                    string    可选   重置范围: all=全部配置, auth=登录凭据, settings=设置项, trust=信任目录, onboarding=首次引导状态  取值: all/auth/settings/trust/onboarding  默认=all
 
   /sandbox-toggle — 切换沙箱模式
     用法: /sandbox-toggle [on|off|status|exclude|switch]
     别名: /sandbox
-    --action                   string    可选   沙箱操作  取值: on/off/status/exclude/switch  默认=status
+    --action                   string    可选   操作: status=查看当前沙箱模式(默认), on=开启, off=关闭, switch=切换, exclude=管理排除路径  取值: on/off/status/exclude/switch  默认=status
 
   /theme — 切换控制台主题
     用法: /theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi]
     别名: /color
-    --theme                    string    可选   主题名称  取值: dark/light/auto/dark-daltonized/light-daltonized/dark-ansi/light-ansi
+    --theme                    string    可选   主题名称（省略时列出当前主题与全部可选主题）  取值: dark/light/auto/dark-daltonized/light-daltonized/dark-ansi/light-ansi
 
   /vim — 切换 Vim 输入模式（无参数时切换）
     用法: /vim [on|off]
@@ -360,7 +360,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
 
   /effort — 调整推理力度
     用法: /effort [low|medium|high|max|auto|unset]
-    --level                    string    可选   推理力度级别  取值: low/medium/high/max/auto/unset
+    --level                    string    可选   推理力度: low/medium/high/max=固定级别, auto=跟随模型默认, unset=清除覆盖（省略时查看当前）  取值: low/medium/high/max/auto/unset
 
   /extra-usage — 查看额外用量信息
     用法: /extra-usage
@@ -368,11 +368,11 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
 
   /fast — 切换快速模式（使用更小/更快的模型）
     用法: /fast [on|off]
-    --state                    string    可选   开关状态  取值: on/off
+    --state                    string    可选   开关状态: on=启用快速模式（需先设置主模型）, off=关闭（省略时查看当前状态）  取值: on/off
 
   /model — 切换或查看模型
     用法: /model [list|model-id|default|info]
-    --model_id                 string    可选   模型 ID、default 或 info
+    --model_id                 string    可选   list=列出可用模型, info=查看当前模型, default=恢复默认, 或直接传模型 ID 切换
 
   /rate-limit-options — 配置速率限制选项
     用法: /rate-limit-options [show]
@@ -397,7 +397,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
 
   /chrome — Chrome 浏览器集成
     用法: /chrome [connect|disconnect|install|toggle|status]
-    --action                   string    可选   Chrome 操作  取值: connect/disconnect/install/toggle/status
+    --action                   string    可选   操作: status=查看连接状态, connect=连接浏览器, disconnect=断开, install=安装集成, toggle=切换开关  取值: connect/disconnect/install/toggle/status
 
   /desktop — 将会话转移到桌面应用
     用法: /desktop
@@ -406,13 +406,13 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
 
   /ide — IDE 集成管理
     用法: /ide [detect|connect|disconnect|status|open]
-    --action                   string    可选   IDE 操作  取值: detect/connect/disconnect/status/open
+    --action                   string    可选   操作: detect=检测已安装 IDE, connect=连接, disconnect=断开, status=查看状态, open=在 IDE 中打开文件  取值: detect/connect/disconnect/status/open
     --file_path                string    可选   open 操作时打开的文件路径（可附 :行号）
 
   /mobile — 移动端连接
     用法: /mobile [start|stop|url]
     别名: /ios, /android
-    --action                   string    可选   移动端操作  取值: start/stop/url
+    --action                   string    可选   操作: start=启动移动端连接, stop=停止连接, url=显示连接地址  取值: start/stop/url
 
   /brief — 切换简要消息模式
     用法: /brief [on|off]
@@ -459,8 +459,8 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
   /session — 管理历史会话
     用法: /session [list|resume|delete] [id]
     别名: /sessions
-    --action                   string    可选   会话操作  取值: list/resume/delete
-    --id                       string    可选   会话 ID（resume/delete 时需要）
+    --action                   string    可选   操作: list=列出历史会话, resume=恢复会话, delete=删除会话  取值: list/resume/delete
+    --id                       string    可选   会话 ID 或标题关键词（resume/delete 时需要）
 
   /btw — 快速向 AI 提一个侧边问题
     用法: /btw <question>
@@ -542,12 +542,12 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
   /tasks — 列出和管理后台任务
     用法: /tasks [list|kill|detail|create|update|complete|todo]
     别名: /task, /bashes
-    --action                   string    可选   任务操作  取值: list/kill/detail/create/update/complete/todo
+    --action                   string    可选   操作: list=列出后台任务, detail <id>=查看详情, create=创建任务, update <id>=更新, complete <id>=完成, kill <id>=中止, todo=待办管理  取值: list/kill/detail/create/update/complete/todo
 
   /hooks — 管理 Hook 配置
     用法: /hooks [list|add|remove|test] [args]
-    --action                   string    可选   Hook 操作  取值: list/add/remove/test
-    --args                     string    可选   操作特定参数,如 add 的 Hook 配置
+    --action                   string    可选   操作: list=列出当前 Hook, add=添加 Hook, remove=移除 Hook, test=试运行指定 Hook  取值: list/add/remove/test
+    --args                     string    可选   操作参数: add <事件名> <命令>，remove/test 接事件名或 Hook 标识
 
   /install — 让 AI 执行安装任务
     用法: /install <package-or-command>
@@ -558,15 +558,15 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     (无结构化参数)
 
   /mcp — 管理 MCP 服务器
-    用法: /mcp [list|status|add|remove|reconnect|enable|disable] [args]
-    --action                   string    可选   MCP 管理操作  取值: list/status/add/remove/reconnect/enable/disable
-    --args                     string    可选   操作参数（add/remove 时为服务器名或配置 JSON）
+    用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]
+    --action                   string    可选   操作: list=列出已配置服务器(默认), status=查看连接状态, add=添加服务器, enable=启用服务器, disable=禁用服务器, reconnect=重连, remove=移除服务器  取值: list/status/add/enable/disable/reconnect/remove
+    --args                     string    可选   操作参数: add <名称> <命令|url> [参数...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE]；remove <名称> [-s user|project]；其余操作接服务器名
 
   /plugin — 管理插件
-    用法: /plugin [list|install|uninstall|enable|disable] [name]
+    用法: /plugin [list|install|enable|disable|uninstall] [name]
     别名: /plugins, /marketplace
-    --action                   string    可选   插件操作  取值: list/install/uninstall/enable/disable
-    --name                     string    可选   插件名称
+    --action                   string    可选   插件操作: list=查看插件与启用状态(默认), install=安装外部插件, enable=启用插件, disable=禁用插件, uninstall=卸载已加载插件  取值: list/install/enable/disable/uninstall
+    --name                     string    可选   插件名称（install 时为可执行文件路径）
 
   /skills — 查看可用技能（自定义命令）
     用法: /skills [list|info <skill-name>]

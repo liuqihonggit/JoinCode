@@ -8,8 +8,8 @@ namespace JoinCode.ChatCommands;
 /// 待办：需要 SessionStore 服务实现会话持久化和恢复
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.Session, Description = "管理历史会话", Usage = "/session [list|resume|delete] [id]", Category = ChatCommandCategory.Session, Aliases = ["sessions"], ArgumentHint = "[list|resume|delete]", IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "会话操作", Enum = new[] { "list", "resume", "delete" })]
-[ChatCommandArg("id", Type = "string", Description = "会话 ID（resume/delete 时需要）")]
+[ChatCommandArg("action", Type = "string", Description = "操作: list=列出历史会话, resume=恢复会话, delete=删除会话", Enum = new[] { "list", "resume", "delete" })]
+[ChatCommandArg("id", Type = "string", Description = "会话 ID 或标题关键词（resume/delete 时需要）")]
 public sealed class SessionCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /session 命令，根据子操作分发到 list/resume/delete 会话管理逻辑。

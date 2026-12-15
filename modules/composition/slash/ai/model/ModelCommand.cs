@@ -4,8 +4,8 @@ namespace JoinCode.ChatCommands;
 /// /model 命令 — 切换或查看模型
 /// 支持通过模型 ID 直接切换、查看当前模型信息、恢复默认模型,无参数时进入交互式选择器
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Model, Description = "切换或查看模型", Usage = "/model [list|model-id|default|info]", Category = ChatCommandCategory.Model, ArgumentHint = "[list|model-id|default|info]")]
-[ChatCommandArg("model_id", Type = "string", Description = "模型 ID、default 或 info")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Model, Description = "切换或查看模型", Usage = "/model [list|model-id|default|info]", Category = ChatCommandCategory.Model, ArgumentHint = "[list|model-id|default|info]", Examples = ["/model list", "/model info", "/model default"])]
+[ChatCommandArg("model_id", Type = "string", Description = "list=列出可用模型, info=查看当前模型, default=恢复默认, 或直接传模型 ID 切换")]
 public sealed class ModelCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /model 命令 — 根据参数分派到模型选择器、模型信息展示、默认模型切换或直接切换模型

@@ -5,8 +5,8 @@ namespace JoinCode.ChatCommands;
 /// /hooks 命令 — 管理 Hook 配置，支持 list/add/remove/test 操作
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.Hooks, Description = "管理 Hook 配置", Usage = "/hooks [list|add|remove|test] [args]", Category = ChatCommandCategory.Tools, ArgumentHint = "[list|add|remove|test]", IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "Hook 操作", Enum = new[] { "list", "add", "remove", "test" })]
-[ChatCommandArg("args", Type = "string", Description = "操作特定参数,如 add 的 Hook 配置")]
+[ChatCommandArg("action", Type = "string", Description = "操作: list=列出当前 Hook, add=添加 Hook, remove=移除 Hook, test=试运行指定 Hook", Enum = new[] { "list", "add", "remove", "test" })]
+[ChatCommandArg("args", Type = "string", Description = "操作参数: add <事件名> <命令>，remove/test 接事件名或 Hook 标识")]
 public sealed class HooksCommand : ChatCommandBase {
     /// <summary>支持的 Hook 事件清单（错误提示与列表页脚共用）。</summary>
     private const string SupportedEvents = "PreToolUse, PostToolUse, Notification, Stop, SessionStart, SubagentStart, SubagentStop, PreCompact, PostCompact";

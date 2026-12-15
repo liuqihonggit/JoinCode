@@ -3,9 +3,9 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /plan 命令 — 计划模式管理，支持进入/退出/查看状态/打开计划文件
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Plan, Description = "计划模式管理", Usage = "/plan [on|off|status|open] [描述]", Category = ChatCommandCategory.Agent, ArgumentHint = "[on|off|status|open]", ExposeToMcp = true)]
-[ChatCommandArg("action", Type = "string", Description = "计划操作", Enum = new[] { "on", "off", "status", "open" })]
-[ChatCommandArg("description", Type = "string", Description = "计划描述（on/open 时可选）")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Plan, Description = "计划模式管理", Usage = "/plan [on|off|status|open] [描述]", Category = ChatCommandCategory.Agent, ArgumentHint = "[on|off|status|open]", Examples = ["/plan on 重构登录模块", "/plan status", "/plan off"], ExposeToMcp = true)]
+[ChatCommandArg("action", Type = "string", Description = "计划操作: on=进入计划模式(可附目标描述), off=退出计划模式, status=查看当前状态, open=打开计划文件", Enum = new[] { "on", "off", "status", "open" })]
+[ChatCommandArg("description", Type = "string", Description = "计划目标描述（仅 on 时可附带）")]
 public sealed class PlanCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /plan 命令，根据子命令进入/退出/查看/打开计划模式
@@ -15,9 +15,12 @@ public sealed class PlanCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context);
         var parts = ChatCommandBase.GetSplitArgs(context);
-        var subCommand = parts.Length > 0 ? parts[0].ToLowerInvariant() : "toggle";
+        var subCommand = parts.Length > 0 ? parts[0].ToLowerInvariant() : string.Empty;
 
         switch (subCommand) {
+            case "":
+            await ShowPlanStatusAsync(context).ConfigureAwait(false);
+            break;
             case PlanSubCommandEnumConstants.On:
             case PlanSubCommandEnumConstants.Enter:
             await EnterPlanModeAsync(context, parts).ConfigureAwait(false);
@@ -35,15 +38,16 @@ public sealed class PlanCommand : ChatCommandBase {
             if (RejectExtraArgs(parts)) break;
             await OpenPlanFileAsync(context, context.GetCommandServices().FileSystem).ConfigureAwait(false);
             break;
-            case PlanSubCommandEnumConstants.Toggle:
             default:
-            // 拼错的选项不能被当成计划描述：/plan --force 会静默进入计划模式并把 "--force" 写成目标
+            // 无参不再是隐式 toggle，未知 token 也不再当作计划目标：/plan statsu 会被静默带进计划模式。
+            // 进入计划模式必须明确写 /plan on，拼错子命令时保持现状并给出正确写法。
             if (args.StartsWith('-')) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {args}{AnsiStyleEnumConstants.Reset}");
-                TerminalHelper.WriteLine($"用法: {Usage}");
-                break;
+            } else {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知操作: {args}{AnsiStyleEnumConstants.Reset}");
             }
-            await TogglePlanModeAsync(context, args).ConfigureAwait(false);
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("进入计划模式请用: /plan on <目标描述>（查看状态用 /plan status）");
             break;
         }
 
@@ -58,22 +62,6 @@ public sealed class PlanCommand : ChatCommandBase {
 
         TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', parts[1..])}。用法: /plan {parts[0].ToLowerInvariant()}{AnsiStyleEnumConstants.Reset}");
         return true;
-    }
-
-    private static async Task TogglePlanModeAsync(ChatCommandContext context, string args) {
-        var planModeManager = ResolvePlanModeManager(context);
-        if (planModeManager is null) {
-            TerminalHelper.WriteLine($"{TerminalColors.Warning}计划模式管理器不可用，尝试通过 PlanService 执行{AnsiStyleEnumConstants.Reset}");
-            await FallbackExecutePlanAsync(context, args).ConfigureAwait(false);
-            return;
-        }
-
-        if (planModeManager.IsInPlanMode) {
-            await ExitPlanModeAsync(context).ConfigureAwait(false);
-        } else {
-            var description = string.IsNullOrWhiteSpace(args) ? null : args;
-            await EnterPlanModeAsync(context, description).ConfigureAwait(false);
-        }
     }
 
     private static async Task EnterPlanModeAsync(ChatCommandContext context, string? description) {
@@ -152,6 +140,11 @@ public sealed class PlanCommand : ChatCommandBase {
                 }
             }
         }
+
+        TerminalHelper.WriteLine();
+        TerminalHelper.WriteLine(planModeManager.IsInPlanMode
+            ? "使用 /plan off 退出计划模式；/plan open 打开计划文件"
+            : "使用 /plan on [目标] 进入计划模式；/plan open 查看计划文件");
     }
 
     private static async Task OpenPlanFileAsync(ChatCommandContext context, IFileSystem fs) {

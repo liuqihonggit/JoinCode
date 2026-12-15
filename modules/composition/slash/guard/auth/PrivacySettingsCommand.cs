@@ -5,9 +5,9 @@ namespace JoinCode.ChatCommands;
 /// /privacy-settings 命令 — 管理隐私设置
 /// 支持查看和修改遥测、分析、崩溃报告三项隐私开关
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.PrivacySettings, Description = "管理隐私设置", Usage = "/privacy-settings [show|telemetry on|off|analytics on|off|crash-reports on|off]", Category = ChatCommandCategory.Auth, ArgumentHint = "[show|telemetry|analytics|crash-reports]", IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "隐私设置操作", Enum = new[] { "show", "telemetry", "analytics", "crash-reports" }, Default = "show")]
-[ChatCommandArg("value", Type = "string", Description = "设置值 on/off,仅在 action=telemetry/analytics/crash-reports 时使用", Enum = new[] { "on", "off" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.PrivacySettings, Description = "管理隐私设置", Usage = "/privacy-settings [show|telemetry on|off|analytics on|off|crash-reports on|off]", Category = ChatCommandCategory.Auth, ArgumentHint = "[show|telemetry|analytics|crash-reports]", Examples = ["/privacy-settings", "/privacy-settings telemetry on", "/privacy-settings telemetry off"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "操作: show=查看当前设置(默认), telemetry=遥测开关, analytics=分析开关, crash-reports=崩溃报告开关", Enum = new[] { "show", "telemetry", "analytics", "crash-reports" }, Default = "show")]
+[ChatCommandArg("value", Type = "string", Description = "开关值: on=启用, off=关闭（telemetry/analytics/crash-reports 后必须跟 on 或 off）", Enum = new[] { "on", "off" })]
 public sealed class PrivacySettingsCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /privacy-settings 命令 — 查看或修改隐私设置
@@ -28,6 +28,7 @@ public sealed class PrivacySettingsCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  遥测:     {(telemetry == "on" ? "已启用" : "未启用")}");
             TerminalHelper.WriteLine($"  分析:     {(analytics == "on" ? "已启用" : "未启用")}");
             TerminalHelper.WriteLine($"  崩溃报告: {(crashReports == "on" ? "已启用" : "未启用")}");
+            TerminalHelper.WriteLine("修改: /privacy-settings telemetry on|off（analytics、crash-reports 同理）");
         } else if (args.StartsWith("show ", StringComparison.Ordinal)) {
             // show 是只读子命令，不能把 "show extra" 当成某个未知设置名
             TerminalHelper.WriteLine("用法: /privacy-settings show");
@@ -41,6 +42,7 @@ public sealed class PrivacySettingsCommand : ChatCommandBase {
         } else {
             TerminalHelper.WriteLine($"未知设置: {args}");
             TerminalHelper.WriteLine("支持: telemetry, analytics, crash-reports");
+            TerminalHelper.WriteLine("用法: /privacy-settings <设置名> on|off，或 /privacy-settings show 查看当前值");
         }
 
         return ChatCommandResult.Continue();

@@ -7,9 +7,9 @@ namespace JoinCode.ChatCommands;
 /// 对齐内容：list+install+uninstall+enable+disable 核心操作
 /// 架构差异：TS 有 discover/marketplace/validate/trust-warning 交互式 UI，C# 为命令行操作
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Plugin, Description = "管理插件", Usage = "/plugin [list|install|uninstall|enable|disable] [name]", Category = ChatCommandCategory.Tools, Aliases = ["plugins", "marketplace"], ArgumentHint = "[list|install|uninstall|enable|disable]", IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "插件操作", Enum = new[] { "list", "install", "uninstall", "enable", "disable" })]
-[ChatCommandArg("name", Type = "string", Description = "插件名称")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Plugin, Description = "管理插件", Usage = "/plugin [list|install|enable|disable|uninstall] [name]", Category = ChatCommandCategory.Tools, Aliases = ["plugins", "marketplace"], ArgumentHint = "[list|install|enable|disable|uninstall]", Examples = ["/plugin list", "/plugin disable McpInit", "/plugin enable McpInit"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "插件操作: list=查看插件与启用状态(默认), install=安装外部插件, enable=启用插件, disable=禁用插件, uninstall=卸载已加载插件", Enum = new[] { "list", "install", "enable", "disable", "uninstall" })]
+[ChatCommandArg("name", Type = "string", Description = "插件名称（install 时为可执行文件路径）")]
 public sealed class PluginCommand : ChatCommandBase {
     /// <summary>
     /// 异步执行 /plugin 命令，管理插件列表/安装/卸载/启用/禁用
@@ -65,7 +65,7 @@ public sealed class PluginCommand : ChatCommandBase {
         }
 
         TerminalHelper.WriteLine($"未知操作: {args}");
-        TerminalHelper.WriteLine("支持: list, install, uninstall, enable, disable");
+        TerminalHelper.WriteLine("支持: list, install, enable, disable, uninstall");
         return ChatCommandResult.Continue();
     }
 

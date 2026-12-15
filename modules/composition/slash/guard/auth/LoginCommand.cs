@@ -7,8 +7,8 @@ namespace JoinCode.ChatCommands;
 /// 对齐内容：API Key登录+OAuth登录+登录后刷新(成本重置+速率限制重置)
 /// 架构差异：TS 有 trustedDevice/growthbook/policyLimits 等 Anthropic 专有刷新，C# 为多 Provider 架构
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Login, Description = "登录到 AI 服务", Usage = "/login [provider] [--oauth] | /login status", Category = ChatCommandCategory.Auth, ArgumentHint = "[provider|status] [--oauth]")]
-[ChatCommandArg("provider", Type = "string", Description = "AI 服务供应商名称；status 查看当前凭据状态")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Login, Description = "登录到 AI 服务", Usage = "/login [provider] [--oauth] | /login status", Category = ChatCommandCategory.Auth, ArgumentHint = "[provider|status] [--oauth]", Examples = ["/login status", "/login openai", "/login openai --oauth"])]
+[ChatCommandArg("provider", Type = "string", Description = "AI 服务供应商名称；status 查看当前凭据状态（省略时进入交互式选择）")]
 [ChatCommandArg("oauth", Type = "boolean", Description = "使用 OAuth 登录而非 API Key", Default = "false")]
 public sealed class LoginCommand : ChatCommandBase {
     private static readonly string AuthPath = AppDataConstants.Paths.AuthFilePath;

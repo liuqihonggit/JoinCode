@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// /assistant 命令 — 长期助手模式开关，支持开启、关闭和查看状态
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.Assistant, Description = "长期助手模式", Usage = "/assistant [on|off|status]", Category = ChatCommandCategory.Agent)]
-[ChatCommandArg("action", Type = "string", Description = "助手模式动作", Enum = new[] { "on", "off", "status" }, Default = "status")]
+[ChatCommandArg("action", Type = "string", Description = "操作: on=开启长期助手模式, off=关闭, status=查看当前状态（默认）", Enum = new[] { "on", "off", "status" }, Default = "status")]
 public sealed class AssistantCommand : ToggleCommandBase {
     /// <summary>
     /// 获取命令名称
@@ -97,6 +97,7 @@ public sealed class AssistantCommand : ToggleCommandBase {
         TerminalHelper.WriteLine(L.T(StringKey.HostAssistantModeStatusHeader));
         TerminalHelper.WriteLine(enabled ? L.T(StringKey.HostAssistantStatusEnabled) : L.T(StringKey.HostAssistantStatusDisabled));
         TerminalHelper.WriteLine(L.T(StringKey.HostAssistantEnvStatusLabel, JccEnvVarEnumConstants.AssistantMode, Environment.GetEnvironmentVariable(JccEnvVarEnumConstants.AssistantMode) ?? "(未设置)"));
+        TerminalHelper.WriteLine(enabled ? "关闭: /assistant off" : "开启: /assistant on");
 
         return Task.CompletedTask;
     }

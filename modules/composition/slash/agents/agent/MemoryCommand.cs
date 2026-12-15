@@ -3,8 +3,8 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /memory 命令 — 编辑和管理记忆文件，支持编辑、打开、添加、搜索、列表、统计、健康检查和清理操作
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Memory, Description = "编辑记忆文件", Usage = "/memory [edit|open|add|search|list|db|stats|health|cleanup]", Category = ChatCommandCategory.Agent, Aliases = ["mem"], IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "记忆操作", Enum = [MemorySubCommandEnumConstants.Edit, MemorySubCommandEnumConstants.Open, MemorySubCommandEnumConstants.Add, MemorySubCommandEnumConstants.Search, MemorySubCommandEnumConstants.List, MemorySubCommandEnumConstants.Db, MemorySubCommandEnumConstants.Stats, MemorySubCommandEnumConstants.Health, MemorySubCommandEnumConstants.Cleanup])]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Memory, Description = "编辑记忆文件", Usage = "/memory [list|search|add|edit|open|db|stats|health|cleanup]", Category = ChatCommandCategory.Agent, Aliases = ["mem"], Examples = ["/memory", "/memory search 项目规则"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "操作: list=列出记忆文件(默认), search=搜索记忆, add=添加记忆, edit=编辑指定编号文件, open=打开记忆目录, db=数据库操作, stats=统计, health=健康检查, cleanup=清理", Enum = [MemorySubCommandEnumConstants.List, MemorySubCommandEnumConstants.Search, MemorySubCommandEnumConstants.Add, MemorySubCommandEnumConstants.Edit, MemorySubCommandEnumConstants.Open, MemorySubCommandEnumConstants.Db, MemorySubCommandEnumConstants.Stats, MemorySubCommandEnumConstants.Health, MemorySubCommandEnumConstants.Cleanup])]
 public sealed class MemoryCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /memory 命令，根据子命令分派到对应的记忆管理操作

@@ -6,7 +6,7 @@ namespace JoinCode.ChatCommands;
 /// 支持按范围重置:all(全部)、auth(认证)、settings(设置)、trust(信任)、onboarding(引导)
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.ResetConfig, Description = "重置配置文件到默认状态（需确认；非交互加 --yes）", Usage = "/reset-config [all|auth|settings|trust|onboarding] [--yes]", Category = ChatCommandCategory.Config, ArgumentHint = "[all|auth|settings|trust|onboarding] [--yes]")]
-[ChatCommandArg("scope", Type = "string", Description = "重置范围", Enum = new[] { "all", "auth", "settings", "trust", "onboarding" }, Default = "all")]
+[ChatCommandArg("scope", Type = "string", Description = "重置范围: all=全部配置, auth=登录凭据, settings=设置项, trust=信任目录, onboarding=首次引导状态", Enum = new[] { "all", "auth", "settings", "trust", "onboarding" }, Default = "all")]
 public sealed class ResetConfigCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /reset-config 命令 — 根据范围参数重置对应配置文件

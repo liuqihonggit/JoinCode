@@ -6,7 +6,7 @@ namespace JoinCode.ChatCommands;
 /// 支持启用、禁用、查看状态、查看命令排除清单、切换沙箱类型
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.SandboxToggle, Description = "切换沙箱模式", Usage = "/sandbox-toggle [on|off|status|exclude|switch]", Category = ChatCommandCategory.Config, Aliases = ["sandbox"], ArgumentHint = "[on|off|status|exclude|switch]", IsHidden = true, IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "沙箱操作", Enum = new[] { "on", "off", "status", "exclude", "switch" }, Default = "status")]
+[ChatCommandArg("action", Type = "string", Description = "操作: status=查看当前沙箱模式(默认), on=开启, off=关闭, switch=切换, exclude=管理排除路径", Enum = new[] { "on", "off", "status", "exclude", "switch" }, Default = "status")]
 public sealed class SandboxToggleCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /sandbox-toggle 命令 — 根据子命令分发到对应沙箱操作

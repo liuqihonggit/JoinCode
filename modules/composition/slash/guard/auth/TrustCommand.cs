@@ -4,8 +4,8 @@ namespace JoinCode.ChatCommands;
 /// /trust 命令 — 管理工作区信任目录
 /// 支持添加、移除、列出、清除信任目录,信任的工作区可执行受限操作
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Trust, Description = "管理工作区信任目录", Usage = "/trust [add|remove|list|clear]", Category = ChatCommandCategory.Auth, ArgumentHint = "[add|remove|list|clear]", IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "信任目录操作", Enum = new[] { "add", "remove", "list", "clear" }, Default = "list")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Trust, Description = "管理工作区信任目录", Usage = "/trust [list|add|remove|clear]", Category = ChatCommandCategory.Auth, ArgumentHint = "[list|add|remove|clear]", Examples = ["/trust", "/trust add", "/trust list"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "操作: list=列出已信任目录, add=信任当前工作区, remove=移除当前工作区信任, clear=清除所有信任目录", Enum = new[] { "list", "add", "remove", "clear" }, Default = "list")]
 public sealed class TrustCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /trust 命令 — 管理工作区信任目录

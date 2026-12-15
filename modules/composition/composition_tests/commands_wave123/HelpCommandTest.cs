@@ -101,6 +101,45 @@ public sealed class HelpCommandTest {
     }
 
     [Fact]
+    public async Task Execute_WithCommandArgument_ShowsStructuredArgumentHelp() {
+        var registry = new ChatCommandRegistry();
+        registry.Register(new PlanCommand());
+        registry.SetCategory("plan", ChatCommandCategory.Agent);
+        var services = CommandTestHarness.CreateServices(commandRegistry: registry);
+        var context = CommandTestHarness.CreateContext(services, arguments: "plan");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new HelpCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("参数:");
+        output.Should().Contain("action");
+        output.Should().Contain("计划操作");
+        output.Should().Contain("可选值: on, off, status, open");
+        output.Should().Contain("description");
+        output.Should().Contain("仅 on 时可附带");
+        output.Should().Contain("示例:");
+        output.Should().Contain("/plan on 重构登录模块");
+        output.Should().NotContain("参数: [on|off|status|open]", "结构化参数已展开，不应再重复一行原始参数提示");
+    }
+
+    [Fact]
+    public async Task Execute_WithConfigCommand_ShowsLifecycleOrderedActions() {
+        var registry = new ChatCommandRegistry();
+        registry.Register(new ConfigCommand());
+        registry.SetCategory("config", ChatCommandCategory.Config);
+        var services = CommandTestHarness.CreateServices(commandRegistry: registry);
+        var context = CommandTestHarness.CreateContext(services, arguments: "config");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new HelpCommand().ExecuteAsync(context));
+
+        output.Should().Contain("可选值: list, get, set, remove");
+        output.Should().Contain("list=查看当前配置与已知项");
+        output.Should().Contain("remove=移除单个键恢复默认");
+    }
+
+    [Fact]
     public async Task Execute_WithUnknownCommand_SuggestsClosestWithoutFullList() {
         var registry = new ChatCommandRegistry();
         registry.Register(new ExitCommand());

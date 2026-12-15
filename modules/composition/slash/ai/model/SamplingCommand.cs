@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /sampling 命令 — 查看或设置采样参数(温度/最大 Token)
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Sampling, Description = "查看或设置采样参数（温度/最大Token）", Usage = "/sampling [温度] [最大Token|unset]", Category = ChatCommandCategory.Model, ArgumentHint = "[温度 0-2] [最大Token]|unset")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Sampling, Description = "查看或设置采样参数（温度/最大Token）", Usage = "/sampling [温度] [最大Token|unset]", Category = ChatCommandCategory.Model, ArgumentHint = "[温度 0-2] [最大Token]|unset", Examples = ["/sampling", "/sampling 0.7 2048", "/sampling unset"])]
 [ChatCommandArg("temperature", Type = "number", Description = "采样温度,范围 0-2;单独传 unset 则重置温度与最大Token为引擎默认")]
 [ChatCommandArg("maxTokens", Type = "number", Description = "最大输出 Token 数,须为正整数;传 unset 则只清除最大Token覆盖;仅在 temperature 之后位置传入")]
 public sealed class SamplingCommand : ChatCommandBase {
@@ -30,6 +30,7 @@ public sealed class SamplingCommand : ChatCommandBase {
             var tempText = settingsProvider.Temperature?.ToString("0.00") ?? "默认";
             var maxText = settingsProvider.MaxTokens?.ToString() ?? "默认";
             TerminalHelper.WriteLine($"采样参数: 温度 {tempText}, 最大 Token {maxText}");
+            TerminalHelper.WriteLine("修改: /sampling <温度 0-2> [最大Token]；恢复默认: /sampling unset");
             return Task.FromResult(ChatCommandResult.Continue());
         }
 

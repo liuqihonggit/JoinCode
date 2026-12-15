@@ -7,7 +7,7 @@ namespace JoinCode.ChatCommands;
 /// 支持别名 /ios、/android
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.Mobile, Description = "移动端连接", Usage = "/mobile [start|stop|url]", Category = ChatCommandCategory.Platform, Aliases = ["ios", "android"], ArgumentHint = "start|stop|url", IsHidden = true)]
-[ChatCommandArg("action", Type = "string", Description = "移动端操作", Enum = new[] { "start", "stop", "url" })]
+[ChatCommandArg("action", Type = "string", Description = "操作: start=启动移动端连接, stop=停止连接, url=显示连接地址", Enum = new[] { "start", "stop", "url" })]
 public sealed class MobileCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /mobile 命令 — 根据子参数分发启动、停止、查看 URL、状态操作

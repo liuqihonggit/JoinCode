@@ -4,8 +4,8 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /effort 命令 — 调整推理力度
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Effort, Description = "调整推理力度", Usage = "/effort [low|medium|high|max|auto|unset]", Category = ChatCommandCategory.Model, ArgumentHint = "[low|medium|high|max|auto|unset]")]
-[ChatCommandArg("level", Type = "string", Description = "推理力度级别", Enum = new[] { "low", "medium", "high", "max", "auto", "unset" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Effort, Description = "调整推理力度", Usage = "/effort [low|medium|high|max|auto|unset]", Category = ChatCommandCategory.Model, ArgumentHint = "[low|medium|high|max|auto|unset]", Examples = ["/effort", "/effort high"])]
+[ChatCommandArg("level", Type = "string", Description = "推理力度: low/medium/high/max=固定级别, auto=跟随模型默认, unset=清除覆盖（省略时查看当前）", Enum = new[] { "low", "medium", "high", "max", "auto", "unset" })]
 public sealed class EffortCommand : ChatCommandBase {
     // 对齐 TS: COMMON_HELP_ARGS
     // 对齐 TS: current/status 关键字

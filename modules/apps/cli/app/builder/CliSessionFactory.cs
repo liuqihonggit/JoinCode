@@ -12,11 +12,13 @@ public static class CliSessionFactory {
     /// </summary>
     public static Task<EngineSessionFactory.Result> CreateCliSessionAsync(
         CommandLineOptions options, IFileSystem fs, CancellationToken cancellationToken = default) {
-        // ADR 0100: ConsoleActor 日志走 Actor 串行化；无 Actor 时引擎回退默认 console
+        // ADR 0100: 有 ConsoleActor 走 Actor 串行化；-p 非交互 / mcp serve / bridge 没有 Actor，
+        // 仍走 ConsoleActorLoggerProvider（写 stderr、堆栈仅 JCC_DEBUGLOG 出现）——
+        // 返回 null 会让引擎回退 AddConsole，异常堆栈整段打在用户屏幕上。
         var consoleActor = Cli.TerminalHelper.GetConsoleActor();
-        ILoggerProvider? loggerProvider = consoleActor is not null
+        ILoggerProvider loggerProvider = consoleActor is not null
             ? new Cli.Display.ConsoleActorLoggerProvider(consoleActor)
-            : null;
+            : new Cli.Display.ConsoleActorLoggerProvider(Cli.Display.ConsoleActorLoggerProvider.WriteToStderr);
 
         return EngineSessionFactory.CreateSessionAsync(
             options, fs, CliModuleCatalog.Create(), loggerProvider, cancellationToken);

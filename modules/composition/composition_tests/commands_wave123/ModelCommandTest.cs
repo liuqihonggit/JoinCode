@@ -89,6 +89,22 @@ public sealed class ModelCommandTest {
     }
 
     [Fact]
+    public async Task Execute_NoArgs_HubModeEmptyModels_PointsToDoctorNotVendor() {
+        var catalog = CreateCatalog(providerDisplayName: "hub");
+        catalog.Setup(c => c.GetModelsForProvider(It.IsAny<string>())).Returns([]);
+        var workflowConfig = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "hub", Protocol = "hub" }
+        };
+        var (cmd, context, _, _) = Arrange("", catalog: catalog, fastMode: CreateFastMode(primaryModel: ""), workflowConfig: workflowConfig);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("/doctor", "Hub 模式下该找 /doctor 看 Hub 与凭据状态");
+        output.Should().Contain("Hub 模式下 /vendor 不生效");
+        output.Should().NotContain("或 /vendor 切换供应商后重试", "Hub 下 /vendor 不生效，不能再叫用户白切一遍");
+    }
+
+    [Fact]
     public async Task Execute_Info_NoCredential_ExplainsLogin() {
         var workflowConfig = new WorkflowConfig {
             Provider = new ProviderConfig { Vendor = "openai", Protocol = "openai" }

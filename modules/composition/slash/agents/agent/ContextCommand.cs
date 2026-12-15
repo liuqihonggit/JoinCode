@@ -27,6 +27,13 @@ public sealed class ContextCommand : ChatCommandBase {
             currentModel = fastModeService.FastModelId;
         }
 
+        // 模型名是面板的第一行信息：「-」「unknown」既不说原因也不说下一步，用户只能猜是不是坏了
+        var modelLabel = fastModeService is null
+            ? "未知（当前形态未加载模型服务）"
+            : string.IsNullOrWhiteSpace(currentModel) || currentModel is "-" or "unknown"
+                ? "未设置（用 /model <model-id> 选择；窗口按默认 128k 估算）"
+                : currentModel;
+
         var provider = context.GetCommandServices().WorkflowConfig?.Provider?.Vendor
             ?? Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue())
             ?? VendorKind.OpenAi.ToValue();
@@ -37,7 +44,7 @@ public sealed class ContextCommand : ChatCommandBase {
             ?? 128_000;
 
         var contextData = new ContextData {
-            Model = currentModel,
+            Model = modelLabel,
             TotalTokens = EstimateTokens(history),
             MaxTokens = maxTokens,
         };

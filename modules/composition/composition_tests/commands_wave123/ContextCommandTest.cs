@@ -123,8 +123,8 @@ public sealed class ContextCommandTest {
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        result.ShouldContinue.Should().BeTrue("FastModeService 缺失应降级为 unknown 模型名而非崩溃");
-        output.Should().Contain("模型: unknown");
+        result.ShouldContinue.Should().BeTrue("FastModeService 缺失应降级为「未加载模型服务」而非崩溃");
+        output.Should().Contain("模型: 未知（当前形态未加载模型服务）", "降级也要说清原因，只印 unknown 用户以为坏了");
         output.Should().Contain("已用 Token: 4 / 200,000");
     }
 

@@ -27,6 +27,12 @@ public sealed class CostCommand(IModelConfigLoader? modelConfigLoader = null) : 
         }
 
         var scope = args.Length > 0 ? args[0].ToLowerInvariant() : "session";
+        // -h/--help 是用户想「看怎么用」，不是写错了范围；两者都报「未知统计范围」会让人以为用法只有记住的一条
+        if (scope is "-h" or "--help" or "help") {
+            TerminalHelper.WriteLine("用法: /cost [today|session|total]（默认 session）");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+
         if (scope is not (CostScopeEnumConstants.Today or CostScopeEnumConstants.Session or CostScopeEnumConstants.Total)) {
             TerminalHelper.WriteLine($"未知统计范围: {scope}。用法: /cost [today|session|total]");
             return Task.FromResult(ChatCommandResult.Continue());

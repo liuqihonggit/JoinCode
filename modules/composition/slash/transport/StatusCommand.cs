@@ -117,7 +117,7 @@ public sealed class StatusCommand : ChatCommandBase {
         }
 
         var apiStatus = hubIssue is not null
-            ? $"{TerminalColors.Warning}{hubIssue}{AnsiStyleEnumConstants.Reset}"
+            ? $"{TerminalColors.Warning}{ShortenHubIssue(hubIssue)}{AnsiStyleEnumConstants.Reset}"
             : credential.IsWarning
                 ? $"{TerminalColors.Warning}{credential.Display}{AnsiStyleEnumConstants.Reset}"
                 : $"{TerminalColors.Success}{credential.Display}{AnsiStyleEnumConstants.Reset}";
@@ -125,14 +125,14 @@ public sealed class StatusCommand : ChatCommandBase {
         var mcpStatus = mcpToolCount switch {
             < 0 => $"{TerminalColors.Muted}未注册{AnsiStyleEnumConstants.Reset}",
             0 => $"{TerminalColors.Muted}0 个{AnsiStyleEnumConstants.Reset}",
-            _ => $"{TerminalColors.Muted}{mcpToolCount} 个{AnsiStyleEnumConstants.Reset}"
+            _ => $"{TerminalColors.Muted}{mcpToolCount} 个（内置 + MCP）{AnsiStyleEnumConstants.Reset}"
         };
 
         var panel = new TabPanel(
             ["概览", "Token 用量"],
             tabIndex => tabIndex switch {
                 // slash_call / MCP 等无会话上下文时这些字段是空串，直接渲染会变成「会话ID:     」这种断行
-                0 => RenderOverview(new RenderOverviewContext(version, cwd, OrDash(context.SessionId), context.SessionStartedAt, duration, OrDash(providerName), OrDash(currentModel), isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo)),
+                0 => RenderOverview(new RenderOverviewContext(version, cwd, OrDash(context.SessionId), context.SessionStartedAt, duration, OrDash(providerName), DescribeModel(currentModel), isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo)),
                 1 => RenderTokenUsage(tokenInfo),
                 _ => string.Empty
             });
@@ -143,6 +143,20 @@ public sealed class StatusCommand : ChatCommandBase {
     }
 
     private static string OrDash(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value;
+
+    /// <summary>Hub 凭据告警压缩成一行 — 面板字段宽度固定，长句会被终端折成两三行把对齐冲掉；处理步骤有 /doctor 承接。</summary>
+    /// <param name="issue">Hub 返回的告警原文（形如「结论 —— 处理步骤」）。</param>
+    /// <returns>结论一句 + 指向 /doctor 的下一步。</returns>
+    private static string ShortenHubIssue(string issue) {
+        var separator = issue.IndexOf('—');
+        return separator > 0 ? $"{issue[..separator].TrimEnd()} → 处理步骤见 /doctor" : issue;
+    }
+
+    /// <summary>未选模型时给出下一步 — 只印一个「-」用户不知道是自己没配还是坏了。</summary>
+    private static string DescribeModel(string? model) =>
+        string.IsNullOrWhiteSpace(model) || model is "-" or "unknown"
+            ? "未设置（用 /model <model-id> 选择）"
+            : model;
 
     /// <summary>按顺序取第一个非空白值 — 空串配置项不能挡住环境变量与默认值。</summary>
     private static string FirstNonBlank(params string?[] values) {
@@ -169,7 +183,8 @@ public sealed class StatusCommand : ChatCommandBase {
         }
 
         sb.AppendLine($"  API密钥:    {ctx.ApiStatus}");
-        sb.AppendLine($"  MCP工具:    {ctx.McpStatus}");
+        // 「MCP工具: 401 个」在没有 MCP 服务的新用户眼里既像报错又像 401 错误码：它统计的是注册表里的全部工具（内置 + MCP）
+        sb.AppendLine($"  可用工具:   {ctx.McpStatus}");
         sb.AppendLine();
         sb.AppendLine(ctx.MessageInfo);
         return sb.ToString();

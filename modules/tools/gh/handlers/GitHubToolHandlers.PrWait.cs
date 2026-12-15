@@ -37,8 +37,8 @@ public partial class GitHubToolHandlers {
             headSha = prDetail?.Head?.Sha;
         } catch (Exception ex) { return Fail($"解析 PR head sha 失败: {ex.Message}"); }
         if (string.IsNullOrEmpty(headSha)) return Fail("无法从 PR 响应中解析 head.sha");
-        var timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds ?? 1800, 1, 7200));
-        var initialInterval = TimeSpan.FromSeconds(Math.Clamp(pollIntervalSeconds ?? 5, 1, 60));
+        var timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds ?? FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitDefaultTimeoutSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.MinPollIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitMaxTimeoutSeconds")));
+        var initialInterval = TimeSpan.FromSeconds(Math.Clamp(pollIntervalSeconds ?? FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitDefaultPollIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.MinPollIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitMaxPollIntervalSeconds")));
 
         if (failFast) {
             var runId = await ResolveRunIdFromHeadShaAsync(client, owner, repoName, headSha, ct).ConfigureAwait(false);

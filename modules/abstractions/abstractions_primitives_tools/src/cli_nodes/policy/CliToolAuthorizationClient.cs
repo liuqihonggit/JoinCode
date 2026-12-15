@@ -118,7 +118,7 @@ internal static class CliToolAuthorizationClient {
                 session.PipeName,
                 PipeDirection.InOut,
                 PipeOptions.Asynchronous);
-            await pipe.ConnectAsync(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);
+            await pipe.ConnectAsync(FeatureFlagCatalog.GetTimeSpan("CliToolAuthorizationClient.ConnectTimeoutMs"), cancellationToken).ConfigureAwait(false);
             using var reader = new StreamReader(pipe, new UTF8Encoding(false), leaveOpen: true);
             using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
 

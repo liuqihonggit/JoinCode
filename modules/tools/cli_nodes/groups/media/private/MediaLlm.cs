@@ -19,7 +19,7 @@ namespace JoinCode.CliNode.Media;
 internal sealed partial class MediaLlmJsonContext : JsonSerializerContext;
 
 internal static class MediaLlm {
-    private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromMinutes(3) };
+    private static readonly HttpClient HttpClient = new() { Timeout = FeatureFlagCatalog.GetTimeSpan("MediaLlm.HttpTimeoutMs") };
 
     /// <summary>从 settings.json + 环境变量解析 LLM 配置。profile 支持 "vendor/profile" 形式取第一段。</summary>
     public static LlmConfig ResolveConfig() {

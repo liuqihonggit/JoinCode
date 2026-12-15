@@ -56,7 +56,7 @@ public sealed class ActiveRuntimeClock : IActiveRuntimeClock {
     /// <param name="suspendThreshold">挂起判定阈值（默认 60s）— 超过该缺口才判为睡眠/时钟跳变</param>
     public ActiveRuntimeClock(TimeProvider? timeProvider = null, TimeSpan? suspendThreshold = null) {
         _time = timeProvider ?? TimeProvider.System;
-        _suspendThreshold = suspendThreshold ?? TimeSpan.FromSeconds(60);
+        _suspendThreshold = suspendThreshold ?? FeatureFlagCatalog.GetTimeSpan("ActiveRuntimeClock.SuspendThresholdMs");
         _lastTimestamp = _time.GetTimestamp();
         _lastWallTicks = _time.GetUtcNow().Ticks;
     }

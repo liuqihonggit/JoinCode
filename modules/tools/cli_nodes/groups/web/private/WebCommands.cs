@@ -285,10 +285,10 @@ internal static class WebCommands {
             AutomaticDecompression = DecompressionMethods.All,
             AllowAutoRedirect = allowAutoRedirect,
             MaxAutomaticRedirections = 10,
-            ConnectTimeout = TimeSpan.FromSeconds(20),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+            ConnectTimeout = FeatureFlagCatalog.GetTimeSpan("WebCommands.HttpConnectTimeoutMs"),
+            PooledConnectionLifetime = FeatureFlagCatalog.GetTimeSpan("WebCommands.HttpPooledConnectionLifetimeMs")
         };
-        var http = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(30) };
+        var http = new HttpClient(handler) { Timeout = FeatureFlagCatalog.GetTimeSpan("WebCommands.HttpTimeoutMs") };
         http.DefaultRequestHeaders.UserAgent.ParseAdd(
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36");
         http.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");

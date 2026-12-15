@@ -112,7 +112,7 @@ internal sealed class LspConnection : IAsyncDisposable {
             ["rootUri"] = new Uri(rootDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar).AbsoluteUri,
             ["capabilities"] = new JsonObject()
         };
-        var timeout = TimeSpan.FromSeconds(entry.StartupTimeoutSeconds > 0 ? entry.StartupTimeoutSeconds : 30);
+        var timeout = entry.StartupTimeoutSeconds > 0 ? TimeSpan.FromSeconds(entry.StartupTimeoutSeconds) : FeatureFlagCatalog.GetTimeSpan("LspConnection.StartupTimeoutFallbackMs");
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(timeout);
         var result = await RequestAsync("initialize", parameters, cts.Token).ConfigureAwait(false);
@@ -297,7 +297,7 @@ internal sealed class LspConnection : IAsyncDisposable {
     public async ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         try {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var cts = new CancellationTokenSource(FeatureFlagCatalog.GetTimeSpan("LspConnection.ShutdownTimeoutMs"));
             await RequestAsync("shutdown", null, cts.Token).ConfigureAwait(false);
             await NotifyAsync("exit", null, cts.Token).ConfigureAwait(false);
         } catch (Exception) {

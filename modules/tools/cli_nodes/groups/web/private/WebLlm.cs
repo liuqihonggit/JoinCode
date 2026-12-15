@@ -53,7 +53,7 @@ internal sealed class WebErrorInfo {
 }
 
 internal static class WebLlm {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(3) };
+    private static readonly HttpClient Http = new() { Timeout = FeatureFlagCatalog.GetTimeSpan("WebLlm.HttpTimeoutMs") };
 
     /// <summary>
     /// 应用数据目录下的 settings.yml —— 与宿主 <c>AppDataPaths</c> 同一套解析：

@@ -158,7 +158,7 @@ internal static partial class MediaCommands {
         }
         using var process = Process.Start(psi);
         if (process is null) { Console.Out.WriteLine($"启动失败: {fileName}"); return 0; }
-        await Task.Delay(200, ct).ConfigureAwait(false);
+        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.LaunchDelayMs"), ct).ConfigureAwait(false);
         Console.Out.WriteLine($"已启动: {fileName} PID={process.Id}");
         return 0;
     }
@@ -174,11 +174,11 @@ internal static partial class MediaCommands {
         CheckInteractive();
         if (!User32.SetCursorPos(x, y)) Console.Error.WriteLine($"警告: SetCursorPos({x},{y}) 失败");
         if (down != 0) SendMouse(down);
-        if (up != 0) { await Task.Delay(60, ct).ConfigureAwait(false); SendMouse(up); }
+        if (up != 0) { await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false); SendMouse(up); }
         if (actionText == MouseAct.DoubleClick) {
-            await Task.Delay(60, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false);
             SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
-            await Task.Delay(60, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false);
             SendMouse(User32.MOUSEEVENTF_LEFTUP);
         }
         Console.Out.WriteLine($"鼠标{action} ({x},{y}): 成功");
@@ -206,7 +206,7 @@ internal static partial class MediaCommands {
         const int steps = 20;
         for (var i = 1; i <= steps; i++) {
             User32.SetCursorPos(fx + (tx - fx) * i / steps, fy + (ty - fy) * i / steps);
-            await Task.Delay(8, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.MoveStepDelayMs"), ct).ConfigureAwait(false);
         }
         if (hoverMs > 0) await Task.Delay(hoverMs, ct).ConfigureAwait(false);
         SendMouse(User32.MOUSEEVENTF_LEFTUP);
@@ -268,7 +268,7 @@ internal static partial class MediaCommands {
         const int steps = 20;
         for (var i = 1; i <= steps; i++) {
             User32.SetCursorPos(fx + (tx - fx) * i / steps, fy + (ty - fy) * i / steps);
-            await Task.Delay(8, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.MoveStepDelayMs"), ct).ConfigureAwait(false);
         }
         if (hoverMs > 0) await Task.Delay(hoverMs, ct).ConfigureAwait(false);
         SendMouse(User32.MOUSEEVENTF_LEFTUP);
@@ -355,7 +355,7 @@ internal static partial class MediaCommands {
         var idleCount = 0;
         while (DateTime.UtcNow < deadline) {
             var pos1 = GetCursorPos();
-            await Task.Delay(150, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.IdlePollDelayMs"), ct).ConfigureAwait(false);
             var pos2 = GetCursorPos();
             if (pos1 == pos2) idleCount++; else idleCount = 0;
             if (idleCount >= 4) { Console.Out.WriteLine($"桌面已空闲（光标静止 600ms）"); return 0; }
@@ -385,7 +385,7 @@ internal static partial class MediaCommands {
                     Gdi32.Rectangle(hdc, x, y, x + width, y + height);
                     User32.InvalidateRect(IntPtr.Zero, IntPtr.Zero, true);
                     User32.UpdateWindow(IntPtr.Zero);
-                    await Task.Delay(50, ct).ConfigureAwait(false);
+                    await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.OverlayFrameDelayMs"), ct).ConfigureAwait(false);
                 } while (DateTime.UtcNow < deadline);
             } finally {
                 Gdi32.SelectObject(hdc, oldPen);

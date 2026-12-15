@@ -1,4 +1,5 @@
 global using JoinCode.Abstractions.Tools;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using System.Collections.Concurrent;
 global using System.Collections.Frozen;
 global using System.Globalization;

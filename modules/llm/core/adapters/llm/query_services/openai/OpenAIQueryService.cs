@@ -539,7 +539,7 @@ public class OpenAIQueryService : QueryServiceBase {
         // HttpClient.Timeout 只覆盖到响应头，ReadAsStreamAsync 之后的流读取无兜底，
         // 每行读取独立计时，行间有数据的正常慢流不会误杀，行间静默超过上限才快速失败。
         using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var idleTimeout = TimeSpan.FromMilliseconds(Math.Max(StreamIdleTimeoutMs, 1_000));
+        var idleTimeout = TimeSpan.FromMilliseconds(Math.Max(StreamIdleTimeoutMs, FeatureFlagCatalog.GetInt("OpenAIQueryService.MinStreamIdleTimeoutMs")));
 
         string? line;
         while (true) {

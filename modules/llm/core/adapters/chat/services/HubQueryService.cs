@@ -175,7 +175,7 @@ public sealed partial class HubQueryService : IQueryService {
         using var reader = stream.AsUtf8Reader();
 
         using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var idleTimeout = TimeSpan.FromMilliseconds(Math.Max(_config.RequestTimeoutMs, 1_000));
+        var idleTimeout = TimeSpan.FromMilliseconds(Math.Max(_config.RequestTimeoutMs, FeatureFlagCatalog.GetInt("HubQueryService.MinStreamIdleTimeoutMs")));
 
         string? line;
         while (true) {

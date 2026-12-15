@@ -5878,3 +5878,255 @@ parameters:
     fail_safe: true
     group: abstractions
     description: "背压写入重试退避基础间隔（毫秒，按 2^retry 指数放大）"
+  - key: WebCommands.HttpConnectTimeoutMs
+    env: JCC_PARAM_WEB_COMMANDS_HTTP_CONNECT_TIMEOUT_MS
+    type: long
+    default: 20000
+    fail_safe: true
+    group: tools
+    description: "web 工具 HTTP 连接超时（毫秒）"
+  - key: WebCommands.HttpPooledConnectionLifetimeMs
+    env: JCC_PARAM_WEB_COMMANDS_HTTP_POOLED_CONNECTION_LIFETIME_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: tools
+    description: "web 工具 HTTP 连接池存活时长（毫秒）"
+  - key: WebCommands.HttpTimeoutMs
+    env: JCC_PARAM_WEB_COMMANDS_HTTP_TIMEOUT_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: tools
+    description: "web 工具 HTTP 总超时（毫秒，默认 30 分钟）"
+  - key: WebLlm.HttpTimeoutMs
+    env: JCC_PARAM_WEB_LLM_HTTP_TIMEOUT_MS
+    type: long
+    default: 180000
+    fail_safe: true
+    group: tools
+    description: "web 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟）"
+  - key: ToolSkillCommands.ProcessTimeoutMs
+    env: JCC_PARAM_TOOL_SKILL_COMMANDS_PROCESS_TIMEOUT_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: tools
+    description: "工具/技能子进程执行超时（毫秒，默认 2 分钟）"
+  - key: SystemCommands.MaxSleepMs
+    env: JCC_PARAM_SYSTEM_COMMANDS_MAX_SLEEP_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: tools
+    description: "sleep_until 单次等待上限（毫秒，默认 24 小时）"
+  - key: SystemConfigCommands.HttpTimeoutMs
+    env: JCC_PARAM_SYSTEM_CONFIG_COMMANDS_HTTP_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: tools
+    description: "system 工具触发请求 HTTP 超时（毫秒，默认 30 秒）"
+  - key: SystemConfigCommands.ProcessTimeoutMs
+    env: JCC_PARAM_SYSTEM_CONFIG_COMMANDS_PROCESS_TIMEOUT_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: tools
+    description: "system 工具子进程执行超时（毫秒，默认 2 分钟）"
+  - key: MediaCommands.LaunchDelayMs
+    env: JCC_PARAM_MEDIA_COMMANDS_LAUNCH_DELAY_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: tools
+    description: "启动媒体程序后的等待（毫秒）"
+  - key: MediaCommands.InputEnterDelayMs
+    env: JCC_PARAM_MEDIA_COMMANDS_INPUT_ENTER_DELAY_MS
+    type: long
+    default: 60
+    fail_safe: true
+    group: tools
+    description: "鼠标按下/抬起的输入间隔（毫秒）"
+  - key: MediaCommands.MoveStepDelayMs
+    env: JCC_PARAM_MEDIA_COMMANDS_MOVE_STEP_DELAY_MS
+    type: long
+    default: 8
+    fail_safe: true
+    group: tools
+    description: "鼠标移动每一步的间隔（毫秒）"
+  - key: MediaCommands.IdlePollDelayMs
+    env: JCC_PARAM_MEDIA_COMMANDS_IDLE_POLL_DELAY_MS
+    type: long
+    default: 150
+    fail_safe: true
+    group: tools
+    description: "等待鼠标空闲的轮询间隔（毫秒）"
+  - key: MediaCommands.OverlayFrameDelayMs
+    env: JCC_PARAM_MEDIA_COMMANDS_OVERLAY_FRAME_DELAY_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: tools
+    description: "叠加层动画帧间隔（毫秒）"
+  - key: MediaLlm.HttpTimeoutMs
+    env: JCC_PARAM_MEDIA_LLM_HTTP_TIMEOUT_MS
+    type: long
+    default: 180000
+    fail_safe: true
+    group: tools
+    description: "media 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟）"
+  - key: MediaStateCommands.ClickDelayMs
+    env: JCC_PARAM_MEDIA_STATE_COMMANDS_CLICK_DELAY_MS
+    type: long
+    default: 60
+    fail_safe: true
+    group: tools
+    description: "media 单击按下/抬起间隔（毫秒）"
+  - key: MediaStateCommands.HttpTimeoutMs
+    env: JCC_PARAM_MEDIA_STATE_COMMANDS_HTTP_TIMEOUT_MS
+    type: long
+    default: 180000
+    fail_safe: true
+    group: tools
+    description: "media 状态工具 HTTP 超时（毫秒，默认 3 分钟）"
+  - key: CodeLlm.HttpTimeoutMs
+    env: JCC_PARAM_CODE_LLM_HTTP_TIMEOUT_MS
+    type: long
+    default: 180000
+    fail_safe: true
+    group: tools
+    description: "code 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟）"
+  - key: LspConnection.ShutdownTimeoutMs
+    env: JCC_PARAM_LSP_CONNECTION_SHUTDOWN_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: tools
+    description: "code 工具 LSP shutdown/exit 超时（毫秒）"
+  - key: LspConnection.StartupTimeoutFallbackMs
+    env: JCC_PARAM_LSP_CONNECTION_STARTUP_TIMEOUT_FALLBACK_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: tools
+    description: "code 工具 LSP 启动超时未配置时的兜底值（毫秒）"
+  - key: GitHubToolHandlers.PrChecksDefaultIntervalSeconds
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_PR_CHECKS_DEFAULT_INTERVAL_SECONDS
+    type: int
+    default: 10
+    fail_safe: true
+    group: tools
+    description: "gh_pr_checks watch 轮询间隔默认值（秒）"
+  - key: GitHubToolHandlers.PrChecksMaxIntervalSeconds
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_PR_CHECKS_MAX_INTERVAL_SECONDS
+    type: int
+    default: 300
+    fail_safe: true
+    group: tools
+    description: "gh_pr_checks watch 轮询间隔上限（秒）"
+  - key: GitHubToolHandlers.WaitDefaultTimeoutSeconds
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_DEFAULT_TIMEOUT_SECONDS
+    type: int
+    default: 1800
+    fail_safe: true
+    group: tools
+    description: "gh_pr_wait / gh_run_wait 默认超时（秒）"
+  - key: GitHubToolHandlers.WaitMaxTimeoutSeconds
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_MAX_TIMEOUT_SECONDS
+    type: int
+    default: 7200
+    fail_safe: true
+    group: tools
+    description: "gh_pr_wait / gh_run_wait 超时上限（秒）"
+  - key: GitHubToolHandlers.WaitDefaultPollIntervalSeconds
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_DEFAULT_POLL_INTERVAL_SECONDS
+    type: int
+    default: 5
+    fail_safe: true
+    group: tools
+    description: "gh_pr_wait / gh_run_wait 初始轮询间隔默认值（秒）"
+  - key: GitHubToolHandlers.WaitMaxPollIntervalSeconds
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_MAX_POLL_INTERVAL_SECONDS
+    type: int
+    default: 60
+    fail_safe: true
+    group: tools
+    description: "gh_pr_wait / gh_run_wait 轮询间隔上限（秒）"
+  - key: GitHubToolHandlers.MinPollIntervalSeconds
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_MIN_POLL_INTERVAL_SECONDS
+    type: int
+    default: 1
+    fail_safe: true
+    group: tools
+    description: "gh 等待类工具轮询间隔下限（秒）"
+  - key: EnvironmentToolHandlers.MaxWaitForIdleSeconds
+    env: JCC_PARAM_ENVIRONMENT_TOOL_HANDLERS_MAX_WAIT_FOR_IDLE_SECONDS
+    type: int
+    default: 120
+    fail_safe: true
+    group: cognition
+    description: "桌面 wait_for_idle 最大等待（秒）"
+  - key: GitHubCommandRunner.DefaultStreamingTimeoutMs
+    env: JCC_PARAM_GIT_HUB_COMMAND_RUNNER_DEFAULT_STREAMING_TIMEOUT_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: abstractions
+    description: "gh 流式执行默认超时（毫秒）"
+  - key: OpenAIQueryService.MinStreamIdleTimeoutMs
+    env: JCC_PARAM_OPEN_AI_QUERY_SERVICE_MIN_STREAM_IDLE_TIMEOUT_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: llm
+    description: "OpenAI 流式空闲超时下限（毫秒）"
+  - key: HubQueryService.MinStreamIdleTimeoutMs
+    env: JCC_PARAM_HUB_QUERY_SERVICE_MIN_STREAM_IDLE_TIMEOUT_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: llm
+    description: "Hub 流式空闲超时下限（毫秒）"
+  - key: PipeQueryService.MinStreamIdleTimeoutMs
+    env: JCC_PARAM_PIPE_QUERY_SERVICE_MIN_STREAM_IDLE_TIMEOUT_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: llm
+    description: "Pipe 流式空闲超时下限（毫秒）"
+  - key: CliAuthorizationBroker.GrantLifetimeMs
+    env: JCC_PARAM_CLI_AUTHORIZATION_BROKER_GRANT_LIFETIME_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "CLI 一次性授权 grant 存活窗口（毫秒）"
+  - key: CliToolAuthorizationClient.ConnectTimeoutMs
+    env: JCC_PARAM_CLI_TOOL_AUTHORIZATION_CLIENT_CONNECT_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "CLI 授权管道连接超时（毫秒）"
+  - key: SocketsHttpHandlerFactory.PooledConnectionLifetimeMs
+    env: JCC_PARAM_SOCKETS_HTTP_HANDLER_FACTORY_POOLED_CONNECTION_LIFETIME_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "HTTP 连接池默认存活时长（毫秒）"
+  - key: SocketsHttpHandlerFactory.ConnectTimeoutMs
+    env: JCC_PARAM_SOCKETS_HTTP_HANDLER_FACTORY_CONNECT_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "HTTP 默认连接超时（毫秒）"
+  - key: ActiveRuntimeClock.SuspendThresholdMs
+    env: JCC_PARAM_ACTIVE_RUNTIME_CLOCK_SUSPEND_THRESHOLD_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "活动运行时钟的挂起检测阈值（毫秒）"

@@ -4,3 +4,8 @@ global using JoinCode.Abstractions.Models.Update;
 global using JoinCode.Abstractions.State;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.LLM;
+global using System.Collections.Frozen;
+global using System.Globalization;
+global using YamlDotNet.Core;
+global using YamlDotNet.RepresentationModel;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

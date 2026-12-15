@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Tools;
 /// </summary>
 internal sealed class CliAuthorizationBroker : IAsyncDisposable {
     /// <summary>一次性 grant 的存活窗口 — 授权与执行之间只隔一次往返，30 秒足够且限制重放面。</summary>
-    internal static readonly TimeSpan GrantLifetime = TimeSpan.FromSeconds(30);
+    internal static readonly TimeSpan GrantLifetime = FeatureFlagCatalog.GetTimeSpan("CliAuthorizationBroker.GrantLifetimeMs");
 
     private readonly string _pipeName;
     private readonly CancellationTokenSource _cts = new();

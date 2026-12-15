@@ -41,25 +41,7 @@ REQUIRED_FIELDS = {"key", "env", "type", "default", "fail_safe", "group", "descr
 SECTIONS = ("flags", "thresholds", "parameters")
 
 # 裸写时长字面量（TimeSpan.From*(<数字>) / Task.Delay(<数字>)）检查。
-# 依赖边界之外的工程拿不到参数目录：独立 CLI 工具节点（cli_nodes groups）与上游原语程序集
-# （abstractions_primitives_*，反向引用会成环）。PluginErrors 是错误提示文案里的示例字符串。
-TIME_LITERAL_ALLOWLIST = {
-    "modules/tools/cli_nodes/groups/web/private/WebCommands.cs",
-    "modules/tools/cli_nodes/groups/web/private/WebLlm.cs",
-    "modules/tools/cli_nodes/groups/tools/private/ToolSkillCommands.cs",
-    "modules/tools/cli_nodes/groups/system/private/SystemCommands.cs",
-    "modules/tools/cli_nodes/groups/system/private/SystemConfigCommands.cs",
-    "modules/tools/cli_nodes/groups/media/private/MediaCommands.cs",
-    "modules/tools/cli_nodes/groups/media/private/MediaLlm.cs",
-    "modules/tools/cli_nodes/groups/media/private/MediaStateCommands.cs",
-    "modules/tools/cli_nodes/groups/code/private/CodeLlm.cs",
-    "modules/tools/cli_nodes/groups/code/private/LspConnection.cs",
-    "modules/plugins/plugins_contracts/plugin_core/PluginErrors.cs",
-    "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliAuthorizationBroker.cs",
-    "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs",
-    "modules/abstractions/abstractions_primitives_http/src/SocketsHttpHandlerFactory.cs",
-    "modules/abstractions/abstractions_primitives_clock/src/ActiveRuntimeClock.cs",
-}
+# 无白名单：参数目录已下沉到 Abstractions.Primitives.Shared，全仓生产代码均可读取。
 TIME_LITERAL_RE = re.compile(
     r"TimeSpan\.From(?:Seconds|Minutes|Milliseconds|Hours|Days)\(\s*[0-9]|(?:Task\.Delay|CancelAfter)\(\s*[0-9]"
 )
@@ -218,6 +200,93 @@ def verify_tui_params() -> int:
     return len(declared)
 
 
+def strip_comments_and_strings(text: str) -> str:
+    """把注释与字符串/字符字面量替换成空格，保留换行与行号（避免文案示例被误判）。
+
+    插值字符串整体视为字符串（含 {表达式} 部分），极少数在插值洞里写时长字面量的情况不在门禁覆盖。
+    """
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if ch == "/" and nxt == "/":
+            while i < n and text[i] != "\n":
+                out.append(" ")
+                i += 1
+            continue
+        if ch == "/" and nxt == "*":
+            out.append("  ")
+            i += 2
+            while i < n and not (text[i] == "*" and i + 1 < n and text[i + 1] == "/"):
+                out.append("\n" if text[i] == "\n" else " ")
+                i += 1
+            if i < n:
+                out.append("  ")
+                i += 2
+            continue
+        prefix_len = 0
+        if ch in "$@":
+            j = i
+            while j < n and text[j] in "$@":
+                j += 1
+            if j < n and text[j] == '"':
+                prefix_len = j - i
+        if ch == '"' or prefix_len:
+            start = i
+            quote_at = start + prefix_len
+            verbatim = "@" in text[start:quote_at]
+            raw = text[quote_at:quote_at + 3] == '"""'
+            i = quote_at
+            if raw:
+                i += 3
+                while i < n and text[i:i + 3] != '"""':
+                    out.append("\n" if text[i] == "\n" else " ")
+                    i += 1
+                i += 3
+            else:
+                i += 1
+                while i < n:
+                    c = text[i]
+                    if verbatim:
+                        if c == '"':
+                            if i + 1 < n and text[i + 1] == '"':
+                                out.append("  ")
+                                i += 2
+                                continue
+                            i += 1
+                            break
+                    else:
+                        if c == "\\":
+                            out.append("  ")
+                            i += 2
+                            continue
+                        if c == '"':
+                            i += 1
+                            break
+                    out.append("\n" if c == "\n" else " ")
+                    i += 1
+            continue
+        if ch == "'":
+            i += 1
+            while i < n:
+                c = text[i]
+                if c == "\\":
+                    out.append("  ")
+                    i += 2
+                    continue
+                if c == "'":
+                    i += 1
+                    break
+                out.append("\n" if c == "\n" else " ")
+                i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def verify_time_literals() -> None:
     """禁止在生产代码裸写时长字面量：所有时长须走 FeatureFlagCatalog.GetTimeSpan / TuiParams。"""
     offenders: list[str] = []
@@ -232,13 +301,12 @@ def verify_time_literals() -> None:
                    for seg in file.relative_to(REPO).parts):
                 continue
             rel = file.relative_to(REPO).as_posix()
-            if rel in TIME_LITERAL_ALLOWLIST:
-                continue
             try:
                 text = file.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
                 continue
-            for line_no, line in enumerate(text.splitlines(), 1):
+            stripped = strip_comments_and_strings(text)
+            for line_no, line in enumerate(stripped.splitlines(), 1):
                 if TIME_LITERAL_RE.search(line):
                     offenders.append(f"{rel}:{line_no}")
     if offenders:

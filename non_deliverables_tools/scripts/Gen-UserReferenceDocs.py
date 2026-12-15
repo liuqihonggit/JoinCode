@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """生成 docs/reference/ 全量参考页 — 斜杠命令 / CLI 参数 / 环境变量。
 
-数据源唯一：[ChatCommand] 源码、JccCliArg 枚举、CliArg 特性、GetEnvironmentVariable 实测调用点。
+数据源唯一：[ChatCommand] 源码、JccCliArg 枚举、CliArg 特性、GetEnvironmentVariable 实测调用点；
+环境变量分类/受众/说明来自 resources/config/env_catalog.yaml（Verify-EnvCatalog.py 对账）。
 README 只留 3 屏上手 + 指向本目录的链接，长表格一律由本脚本产出，禁止手改生成物。
 
 用法: python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py [--check]
   --check: 只比对已生成文件是否与源码一致，不一致退出码 1（供 CI 门禁）。
 """
+import json
 import re
 import sys
 import argparse
@@ -20,6 +22,7 @@ import generate_slash_cli_node as gen  # noqa: E402
 OUT_DIR = REPO_ROOT / "docs" / "reference"
 ENUM_PATH = REPO_ROOT / "modules/abstractions/abstractions_primitives_utils/src/constants/jcc_mcp/JccCliArg.cs"
 CLI_ARG_PATH = REPO_ROOT / "modules/apps/cli/core/services/CliArg.cs"
+ENV_CATALOG_PATH = REPO_ROOT / "resources/config/env_catalog.yaml"
 PARSER_GLOBS = (
     "artifacts/obj/JoinCode/*/net10.0/generated/CliOption.Generator/*/CliArgParser.g.cs",
 )
@@ -251,7 +254,36 @@ def render_flags(options: list[dict],
     return "\n".join(lines)
 
 
-def render_env(env: dict[str, list[str]]) -> str:
+def load_env_catalog() -> dict[str, dict[str, str]]:
+    """解析 resources/config/env_catalog.yaml（固定缩进结构，保持架构 CI 零第三方依赖）。"""
+    result: dict[str, dict[str, str]] = {}
+    current: dict[str, str] | None = None
+    for raw in ENV_CATALOG_PATH.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or line == "env_vars:" or line.startswith("schema_version:"):
+            continue
+        if line.startswith("- name:"):
+            current = {"name": line.split(":", 1)[1].strip().strip('"')}
+            result[current["name"]] = current
+            continue
+        if current is not None and ":" in line:
+            key, value = line.split(":", 1)
+            value = value.strip()
+            if value.startswith('"'):
+                value = json.loads(value)
+            current[key.strip()] = value
+    return result
+
+
+AUDIENCE_LABELS = {
+    "user": "用户",
+    "diagnostic": "诊断",
+    "internal": "内部",
+    "test": "测试",
+}
+
+
+def render_env(env: dict[str, list[str]], catalog: dict[str, dict[str, str]]) -> str:
     lines = [
         "# 环境变量全表",
         "",
@@ -259,15 +291,23 @@ def render_env(env: dict[str, list[str]]) -> str:
         f"源码中真实读取的环境变量共 **{len(env)}** 个（`Environment.GetEnvironmentVariable` 调用点 + "
         f"`[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。",
         "",
-        "| 变量 | 读取点 |",
-        "|---|---|",
+        "分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，"
+        "读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。"
+        "受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。",
+        "",
+        "| 变量 | 分类 | 受众 | 说明 | 读取点 |",
+        "|---|---|---|---|---|",
     ]
     for name in sorted(env):
         places = env[name]
         shown = ", ".join(f"`{p}`" for p in places[:3])
         if len(places) > 3:
             shown += f" 等 {len(places)} 处"
-        lines.append(f"| `{name}` | {shown} |")
+        meta = catalog.get(name, {})
+        category = md_escape(meta.get("category", "—"))
+        audience = AUDIENCE_LABELS.get(meta.get("audience", ""), meta.get("audience", "—"))
+        description = md_escape(meta.get("description", "—"))
+        lines.append(f"| `{name}` | {category} | {audience} | {description} | {shown} |")
     lines += ["", "---", "", "生成：`python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py`", ""]
     return "\n".join(lines)
 
@@ -398,6 +438,7 @@ def main() -> int:
     parser = load_parser_tokens()
     options, drift = load_cli_options(flags, parser)
     env = load_env_vars()
+    env_catalog = load_env_catalog()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     overrides, derived, tree = load_config_layout()
@@ -407,7 +448,7 @@ def main() -> int:
     pages = {
         "slash-commands.md": render_commands(commands),
         "cli-flags.md": render_flags(options, drift),
-        "env-vars.md": render_env(env),
+        "env-vars.md": render_env(env, env_catalog),
         "config-files.md": render_config(overrides, derived, tree),
     }
     stale = []

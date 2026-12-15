@@ -4,7 +4,7 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **38** 个门禁脚本。
+共 **39** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
@@ -16,6 +16,7 @@
 | [`Verify-CliNodeInheritance.py`](../../non_deliverables_tools/scripts/Verify-CliNodeInheritance.py) | G2 节点继承的生产落地门禁（TASK097 §14）：node.inherit.yaml 叠加文件必须真的生效。 | `ci-unit-tests.yml` |
 | [`Verify-ComponentReferences.py`](../../non_deliverables_tools/scripts/Verify-ComponentReferences.py) | 门禁：modules/** 方向的 ProjectReference 必须带「源码 / 打包组件」条件对。 | `ci-unit-tests.yml` |
 | [`Verify-ConstClassification.py`](../../non_deliverables_tools/scripts/Verify-ConstClassification.py) | 数值常量分类台账门禁 — ADR 0213 阶段三。 | `ci-unit-tests.yml` |
+| [`Verify-EnvCatalog.py`](../../non_deliverables_tools/scripts/Verify-EnvCatalog.py) | 环境变量语义词典门禁 — ADR 0213 组织层扩展。 | `ci-unit-tests.yml` |
 | [`Verify-ErrorCatalog.py`](../../non_deliverables_tools/scripts/Verify-ErrorCatalog.py) | 运行时错误词典门禁 — ADR 0213 组织层扩展。 | `ci-unit-tests.yml` |
 | [`Verify-ExecutionToolRegistry.py`](../../non_deliverables_tools/scripts/Verify-ExecutionToolRegistry.py) | 执行工具治理注册表门禁 — ADR 0213。 | —（本地） |
 | [`Verify-ExplicitOrder.py`](../../non_deliverables_tools/scripts/Verify-ExplicitOrder.py) | 真机校验「显式顺序表」是否生效 — 启动 jcc 比对实际装配顺序与 YAML 声明。 | `ci-unit-tests.yml` |

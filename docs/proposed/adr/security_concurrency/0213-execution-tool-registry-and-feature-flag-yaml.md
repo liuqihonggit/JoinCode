@@ -580,3 +580,24 @@ TASK268 收口后用户再问「是不是可以继续清?」。台账 442 项里
 <!-- 原因: 用户要求组织层直观好看、方便 AI 读上下文并一次做完；7945 行单文件对 AI 不友好，错误码与门禁缺可读索引，env/slash 已有生成物若再造表会成双真相 -->
 <!-- 替代方案: 只加一份索引文档不拆文件（AI 仍需打开大文件）；把 env/命令也做成手写 YAML（与源码生成物重复且必漂移）；直接把错误说明写进 C# 枚举（文案与指引仍不可检索） -->
 <!-- 验证: 门禁 10 开关/6 阈值/1117 参数/97 TUI 参数（分域 16 文件）；错误词典 33+23 通过；38 门禁索引生成物 --check 通过；slnx 0/0（3m04s）；Reasoning 385、Composition 1513 通过（1 已知环境失败）；真机 doctor params 分域后仍正常且覆盖 120 生效 -->
+
+## 16. 阶段十二：环境变量语义词典与模块地图（2026-12-16，TASK280）
+
+阶段十一把参数目录、错误码、门禁索引收进组织层，同时明确把「环境变量只有读取点没有语义」「模块只有 README 项目表没有域级总览」留作候选。本轮一次补齐这两块，仍然遵守「能生成的不手写第二份」：读取点/工程元数据从源码与 csproj 生成，人只维护无法推导的语义。
+
+### D31：环境变量分类/受众/说明入 YAML 词典，读取点仍从源码扫描
+- 新增 `resources/config/env_catalog.yaml`（156 条）：`name` / `category` / `audience`（user·diagnostic·internal·test）/ `description`；只登记「变量是什么、给谁用、干什么」，不登记读取点。
+- `docs/reference/env-vars.md` 由 `Gen-UserReferenceDocs.py` 合并两份真相：读取点用原有 `GetEnvironmentVariable` / `[CliOption(EnvVar=...)]` / 常量与枚举间接引用扫描；语义读 `env_catalog.yaml`，表格扩展为 `变量 | 分类 | 受众 | 说明 | 读取点`。
+- 新增 `Verify-EnvCatalog.py`：字段完整、name 唯一、audience 枚举合法，并导入 `Gen-UserReferenceDocs.load_env_vars()` 与词典双向精确对账（源码新增或删除读取点未同步词典即红），接入 `ci-unit-tests.yml`。
+
+### D32：模块地图完全由 README 标题 + csproj + 参数分域文件生成
+- `Sync-OrgReferenceDocs.py` 增加 `render_modules()` → `docs/reference/modules.md`：18 个域（`modules/*` 16 + `native_tui`/`native_gui`）、231 个工程。
+- 域定位取 `modules/<domain>/README.md` 首行标题（UI 域固定文案）；工程说明取 csproj `<Description>`；角色按路径/命名/`<OutputType>` 归类（库 / 可执行入口 / 测试 / 测试运行器 / 源码生成器 / 示例·探针）；依赖域从 `<ProjectReference>` 去重反推；参数目录按同名 `params-<domain>.yaml` 统计并链接。
+- 页面结构：域总览表（定位 / 工程数 / 可执行入口 / 依赖域 / 参数目录）+ 每域工程明细表；`--check` 与 params/errors/gates 共用 `ci-architecture.yml` 校验，防 csproj/目录漂移。
+- 边界：语言/LSP 映射仅 71 行、3 消费方，仍留代码（迁 YAML 引入运行时解析与失败路径，收益不足）；孤儿参数审计需精确排除 `native_gui` 与枚举间接引用，留独立批次。
+
+<!-- 🤖 Auto Decision: 2026-12-16 -->
+<!-- 决策: 环境变量语义收敛到 resources/config/env_catalog.yaml 并由 Verify-EnvCatalog.py 双向对账；模块地图由 Sync-OrgReferenceDocs.py 从 README 标题/csproj/参数分域文件生成 docs/reference/modules.md；语言/LSP 映射与孤儿参数审计留后 -->
+<!-- 原因: env-vars.md 只有读取点、用户与 AI 无法知道开关含义；csproj 的 Description/ProjectReference 与 README 标题已包含完整模块事实，可零手工维护生成总览；另建手写架构文档会产生第二真相 -->
+<!-- 替代方案: 把读取点也写进 env_catalog.yaml（与源码双写必漂移）；为模块地图手写 modules.yaml（新增第二份分类数据）；把 LanguageMapCatalog 硬迁 YAML（运行时解析风险大于 71 行静态表的收益） -->
+<!-- 验证: Verify-EnvCatalog.py 156 项（用户 111/诊断 23/内部 16/测试 6）；Gen-UserReferenceDocs --check 97 命令/35 CLI 参数/156 变量；Sync-OrgReferenceDocs --check 含 modules.md（18 域/231 工程/39 门禁）通过；Verify-FeatureFlagCatalog 1117 参数/97 TUI 参数；任务编号与文档状态门禁通过 -->

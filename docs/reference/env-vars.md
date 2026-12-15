@@ -4,164 +4,166 @@
 
 源码中真实读取的环境变量共 **156** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
-| 变量 | 读取点 |
-|---|---|
-| `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` | `modules/apps/native_tui_host/Program.cs` |
-| `CLAUDE_CODE_SCROLL_SPEED` | `modules/apps/native_tui_host/Program.cs` |
-| `CLAUDE_CODE_UNATTENDED_RETRY` | `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
-| `JCC_ABSOLUTE_TIMEOUT_SECONDS` | `modules/composition/composition/dependency_injection/core/CoreParts.cs` |
-| `JCC_AGENT_ROLE` | `modules/apps/engine/adapters/SessionController.Processing.cs`, `modules/cognition/brain_context_services/chat/core/TranscriptPersistMiddleware.cs` |
-| `JCC_ALLOW_DIRECT_FALLBACK` | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs` |
-| `JCC_ALLOW_NESTED_LAUNCH` | `modules/apps/cli/core/commands/core/Program.cs` |
-| `JCC_ALLOW_UNSANDBOXED` | `modules/cognition/hands_shell/shell/handlers/tool_handlers/ShellToolBase.cs` |
-| `JCC_ANN_TYPE` | `modules/perception/code_index/indexing/CodeIndexHyperParams.cs` |
-| `JCC_API_BASE_URL` | `modules/composition/slash/transport/BridgeMainCommand.cs` |
-| `JCC_API_TIMEOUT_MS` | `modules/apps/engine/adapters/SessionController.Processing.cs` |
-| `JCC_API_VERSION` | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
-| `JCC_APP_DATA_FOLDER` | `modules/services/bridge/core/runtime/ConcurrentSession.cs`, `modules/services/bridge/core/services/BridgePointer.cs`, `modules/tools/cli_nodes/groups/web/private/WebLlm.cs` |
-| `JCC_ASSISTANT_MODE` | `modules/apps/engine/services/user_experience/AssistantModeService.cs`, `modules/composition/composition_tests/commands/AssistantCommandTest.cs` |
-| `JCC_AUTO_MODE_GATE_ENABLED` | `modules/cognition/brain_planning/planning/planning2/PlanModeManager.Steps.cs` |
-| `JCC_BACKGROUND_DRAIN_MS` | `modules/apps/cli/entry/runners/NonInteractiveModeRunner.cs` |
-| `JCC_BASH_AST_ESCALATE` | `modules/guard/guard_security/services/bash_validation/BashAstRiskEscalator.cs`, `modules/guard/guard_security_tests/defense/BashAstEscalationTests.cs` |
-| `JCC_BRIDGE_MIN_VERSION` | `modules/services/bridge_config/V2BridgeConfig.cs` |
-| `JCC_BRIDGE_MODE` | `modules/composition/slash/transport/BridgeMainCommand.cs` |
-| `JCC_BRIDGE_SESSION_INGRESS_URL` | `modules/services/bridge/session/main/core/BridgeMain.Helpers.cs`, `modules/services/bridge/session/main/core/BridgeRunOrchestrator.cs`, `modules/services/bridge/transport/shared/BridgeInit.cs` |
-| `JCC_BRIDGE_USE_CCR_V2` | `modules/services/bridge/core/runtime/BridgeRuntimeGate.cs`, `modules/services/bridge/session/main/pipeline/middleware/WorkCcrV2RegisterMiddleware.cs` |
-| `JCC_BRIEF` | `modules/composition/composition_tests/commands/BriefCommandTest.cs` |
-| `JCC_BROWSER_AUTOMATION` | `modules/composition/composition/dependency_injection/core/ServiceRegistration.CoreServices.cs` |
-| `JCC_CAPABILITIES_DIR` | `modules/apps/engine/app/modules/CapabilityManifest.cs` |
-| `JCC_CLI_AUDIT_LOG` | `modules/abstractions/abstractions_primitives_tools_tests/CliAuthorizationBrokerTests.cs` |
-| `JCC_CLI_AUTH_PIPE` | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 8 处 |
-| `JCC_CLI_AUTH_TOKEN` | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 5 处 |
-| `JCC_CLI_TOOLS_DIR` | `modules/apps/cli/core/commands/core/CliToolCommand.cs` |
-| `JCC_CLOCK_MODE` | `modules/abstractions/infrastructure/time/ClockServiceFactory.cs` |
-| `JCC_CLUSTER_DECOMPOSITION_OVERRIDE` | `modules/storage/clock/goal/core/goal_evaluator/DecomposabilityAnalyzer.cs` |
-| `JCC_CLUSTER_MAX_CONCURRENCY` | `modules/abstractions/abstractions_primitives_models/src/models_agent/agent/cluster/ClusterExecutionOptions.cs` |
-| `JCC_CLUSTER_TIMEOUT_SECONDS` | `modules/abstractions/abstractions_primitives_models/src/models_agent/agent/cluster/ClusterExecutionOptions.cs` |
-| `JCC_CMD_PATH` | `modules/cognition/hands_shell/system_actuator/instances/CmdSystemActuator.cs` |
-| `JCC_CODE_EXECUTION_MAX_MEMORY` | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
-| `JCC_CODE_EXECUTION_TIMEOUT` | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
-| `JCC_CONSOLE_MODE` | `modules/abstractions/infrastructure/io/console/ConsoleOutputFactory.cs` |
-| `JCC_COORDINATOR_MODE` | `modules/cognition/prompts/core/SystemPromptProviderOptions.cs`, `modules/llm/agents_services_support/AgentRoleProfileRegistry.cs` |
-| `JCC_CUSTOM_MODEL_OPTION` | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
-| `JCC_CUSTOM_MODEL_OPTION_DESCRIPTION` | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
-| `JCC_CUSTOM_MODEL_OPTION_NAME` | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
-| `JCC_DEBUGLOG` | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs`, `modules/apps/cli/core/commands/core/Program.Diagnostics.cs`, `modules/apps/cli/core/services/CliArg.cs` 等 5 处 |
-| `JCC_DEBUG_TIMING` | `modules/abstractions/abstractions_utils/core/misc/PerfTimer.cs` |
-| `JCC_DIAG_TARGET` | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
-| `JCC_DISABLE_RETRY` | `modules/cognition/brain_other_tests/query/core/QueryEngineTests.cs`, `modules/cognition/brain_query/query2/token_budget/core/QueryEngine.ExecutionSettings.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
-| `JCC_DISABLE_STREAMING_FALLBACK` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
-| `JCC_DI_TRACE` | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
-| `JCC_DOCTOR_VERBOSE` | `modules/composition/slash/guard/config/DoctorCommand.cs` |
-| `JCC_DTOT_DIR` | `modules/cognition/brain_query/query2/dtot/DToTGraphLoader.cs`, `modules/storage/clock/goal/core/goal_graph/DToTPolicyProvider.cs` |
-| `JCC_DTOT_STATE_DIR` | `modules/cognition/brain_query/query2/dtot/DToTStateStore.cs` |
-| `JCC_DUMP_MESSAGES` | `modules/cognition/brain_context_services/chat/core/MessageDumpMiddleware.cs`, `modules/cognition/brain_context_services/context/ChatFileContextService.cs`, `modules/cognition/brain_context_tests/context/ChatFileContextServiceDumpTests.cs` |
-| `JCC_EAGER_TOOL_REGISTRATION` | `modules/composition/composition/dependency_injection/infrastructure/McpParts.cs` |
-| `JCC_EFFORT_LEVEL` | `modules/composition/slash/ai/model/EffortCommand.cs` |
-| `JCC_EMBEDDING_BACKEND` | `modules/perception/code_index/indexing/CodeIndexHyperParams.cs` |
-| `JCC_ENABLE_OAUTH` | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
-| `JCC_ENABLE_STREAM_WATCHDOG` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
-| `JCC_ENDPOINT` | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs`, `modules/cognition/hands/network/RemoteTriggerService.cs`, `modules/composition/composition_tests/commands_wave123/VendorCommandTest.cs` 等 9 处 |
-| `JCC_ENTRYPOINT` | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
-| `JCC_EXEC_PATH` | `modules/composition/slash/transport/BridgeMainCommand.cs` |
-| `JCC_EXPERIENCE_ADOPT` | `modules/composition/composition/improvement/ImprovementStore.cs` |
-| `JCC_FAULT_AT` | `modules/abstractions/abstractions_primitives_attributes/src/parts/FaultInjection.cs` |
-| `JCC_FILE_SYSTEM_MODE` | `modules/abstractions/infrastructure/io/file_system/FileSystemFactory.cs` |
-| `JCC_FORCE_TERMINAL` | `modules/abstractions/infrastructure/utils/services/TestEnvironmentDetector.cs` |
-| `JCC_FORCE_TTY` | `modules/apps/native_tui_host/Program.cs` |
-| `JCC_GH_DEBUG` | `modules/tools/gh/GhHost.cs` |
-| `JCC_GH_LOG_SHARDS` | `modules/tools/github_client/GitHubApiClient.LogStreams.cs` |
-| `JCC_GH_MAX_CONCURRENCY` | `modules/tools/gh/log_fetcher/GitHubRunLogFilterRunner.cs` |
-| `JCC_GH_NO_RANGE` | `modules/tools/gh/GhHost.cs` |
-| `JCC_GH_PROGRESS` | `modules/tools/gh/GhSubCommand.cs` |
-| `JCC_GITEA_API_BASE` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
-| `JCC_GITHUB_API_BASE` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
-| `JCC_GITHUB_API_FALLBACK_URLS` | `modules/tools/github_client/GitHubApiClient.PortCheck.cs` |
-| `JCC_GITHUB_API_URL` | `modules/tools/github_client/GitHubApiClient.cs` |
-| `JCC_GITHUB_HOST` | `modules/tools/github_client/GitHubApiClient.Transfers.cs` |
-| `JCC_GITHUB_TOKEN` | `modules/cognition/hands_core/tool_handlers/dev_tools/handlers/GitToolHandlers.cs`, `modules/tools/github_client/GitHubApiClient.Auth.cs` |
-| `JCC_GITHUB_UPLOADS_URL` | `modules/tools/github_client/GitHubApiClient.Transfers.cs` |
-| `JCC_GITLAB_API_BASE` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
-| `JCC_GIT_BASH_PATH` | `modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs` |
-| `JCC_HTTP_MODE` | `modules/abstractions/infrastructure_http/HttpClientProviderFactory.cs`, `modules/mcp/mcp_tests/auth/McpAuthFallbackTests.cs` |
-| `JCC_IMPROVEMENT_FILE` | `modules/apps/cli/core/commands/core/ExperienceCommand.cs`, `modules/composition/composition/improvement/ImprovementStore.cs` |
-| `JCC_LANGUAGE` | `modules/abstractions/abstractions_utils/core/misc/LocalLanguageDetector.cs`, `modules/perception/vision_tests/tool_handlers/LocalLanguageDetectorTests.cs` |
-| `JCC_LOG_LEVEL` | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs` |
-| `JCC_LSP_REQUEST_TIMEOUT_SECONDS` | `modules/tools/cli_nodes/groups/code/private/LspConnection.cs` |
-| `JCC_MAX_OUTPUT_CHARS` | `modules/abstractions/abstractions_primitives_models/src/models_chat/chat/ContentReplacementConstants.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
-| `JCC_MCP_REGISTRY_URL` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
-| `JCC_MEETING_CONFIG` | `modules/llm/agents_configuration/MeetingConfigLoader.cs` |
-| `JCC_MODEL_ID` | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 8 处 |
-| `JCC_NODE_PROFILE` | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
-| `JCC_NON_STREAMING_TIMEOUT_MS` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
-| `JCC_NO_MOUSE_TRACKING` | `modules/apps/native_tui_host/Program.cs` |
-| `JCC_ONNX_MAX_SEQ_LEN` | `modules/composition/slash/guard/config/DoctorCommand.cs` |
-| `JCC_ORGANIZATION_ID` | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
-| `JCC_OUTPUT_FORMAT` | `modules/apps/cli/core/commands/core/FlatSubCommandRouter.cs`, `modules/tools/gh/GhHelpers.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` 等 4 处 |
-| `JCC_PAGE_SIZE` | `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
-| `JCC_PERMISSION_AUDIT_PATH` | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
-| `JCC_PERMISSION_MODE` | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs` |
-| `JCC_PLUGINS_FILE` | `modules/apps/engine/app/modules/PluginManifest.cs` |
-| `JCC_POWERSHELL_PATH` | `modules/cognition/hands_shell/system_actuator/instances/PowerShellSystemActuator.cs` |
-| `JCC_PROBE` | `modules/composition/pipelines/registration/DataDrivenPipelineComposition.Registration.cs` |
-| `JCC_PROCESS_MODE` | `modules/abstractions/infrastructure/io/process/ProcessServiceFactory.cs` |
-| `JCC_PROFILE` | `modules/guard/guard_configuration/core/mapping/EnvOverrideApplier.cs` |
-| `JCC_PROFILE_DIR` | `modules/composition/composition/node_registry/profile/NodeProfileLoader.cs` |
-| `JCC_PROMPT_DIR` | `modules/abstractions/abstractions_primitives_utils/src/prompts/PromptResourceLoader.cs` |
-| `JCC_PROTOCOL` | `modules/guard/guard/configuration/services/ProviderSwitchService.cs`, `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
-| `JCC_PYTHON_PATH` | `modules/cognition/hands_shell/system_actuator/instances/PythonSystemActuator.cs` |
-| `JCC_REMOTE_MEMORY_DIR` | `modules/llm/agents_services_support/AgentMemoryService.cs` |
-| `JCC_REMOTE_POLICY_ENDPOINT` | `modules/apps/cli/app/builder/ApplicationBuilder.cs` |
-| `JCC_REMOTE_POLICY_KEY` | `modules/apps/cli/app/builder/ApplicationBuilder.cs` |
-| `JCC_REMOTE_TRIGGER_TOKEN` | `modules/tools/cli_nodes/groups/system/private/SystemConfigCommands.cs` |
-| `JCC_REPO_NAME` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
-| `JCC_REPO_OWNER` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
-| `JCC_RESILIENCE_ENABLED` | `modules/llm/core/dependency_injection/ServiceRegistration.cs`, `modules/services/bridge/session/core/BridgeSubprocessManager.cs` |
-| `JCC_RESILIENCE_WS_READ_TIMEOUT_MS` | `modules/services/bridge/server/BridgeServer.cs` |
-| `JCC_RESUME_TIMEOUT_SECONDS` | `modules/composition/composition/dependency_injection/core/CoreParts.cs` |
-| `JCC_RG_EXE` | `modules/tools/cli_nodes/groups/search/private/SearchCommands.cs` |
-| `JCC_ROUND_GATE` | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
-| `JCC_ROUND_GATE_MAX_REJECT` | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
-| `JCC_ROUND_GATE_STRICT` | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
-| `JCC_RUN_LOG_FETCHER` | `modules/tools/gh/log_fetcher/GitHubRunLogFilterRunner.cs` |
-| `JCC_SANDBOX_ENABLED` | `modules/cognition/hands_shell/shell/handlers/tool_handlers/ShellToolBase.cs` |
-| `JCC_SANDBOX_MODE` | `modules/guard/guard_sandbox/core/SandboxLifecycleActor.cs`, `modules/guard/guard_sandbox/core/SandboxManager.cs`, `modules/guard/guard_sandbox/core/SandboxProviderBase.cs` |
-| `JCC_SERVICES_DIR` | `modules/composition/composition/dependency_injection/core/ServicePartsLoader.cs` |
-| `JCC_SESSION_KIND` | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
-| `JCC_SETTINGS_FILE_NAME` | `modules/tools/cli_nodes/groups/web/private/WebLlm.cs` |
-| `JCC_SHELL_PREFIX` | `modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs` |
-| `JCC_SKIP_CODE_INDEX` | `modules/apps/cli/entry/startup/core/SessionInitStep.cs` |
-| `JCC_SKIP_MODEL_FETCH` | `modules/apps/engine/app/builder/EngineSessionFactory.cs` |
-| `JCC_SNAPSHOT_UPDATE` | `modules/cognition/brain_prompts_tests/SystemPromptSectionSnapshotTests.cs` |
-| `JCC_STATE_FILE_PATH` | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
-| `JCC_STREAM_IDLE_TIMEOUT_MS` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
-| `JCC_SUBAGENT_MODEL` | `modules/cognition/prompts/core/SystemPromptProviderOptions.cs`, `modules/llm/agents_spawn/unified/ContextSetupMiddleware.cs` |
-| `JCC_SUBPROCESS_ENV_SCRUB` | `modules/cognition/hands_shell/shell/services/SubprocessEnvCleaner.cs` |
-| `JCC_TEAM_ROUND_ROBIN` | `modules/llm/agents_tests/agents/coordinator/agent_tests/MeetingAssemblerTests.cs` |
-| `JCC_TEAM_WATERLINE` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
-| `JCC_TELEMETRY_ENABLED` | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
-| `JCC_TELEMETRY_EXPORT` | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
-| `JCC_TELEMETRY_METRICS` | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
-| `JCC_TELEMETRY_TRACING` | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
-| `JCC_TOOL_EXE_DIR` | `modules/apps/cli/core/commands/core/CliToolCommand.cs` |
-| `JCC_TOOL_SELFTEST` | `modules/composition/composition/dependency_injection/infrastructure/McpParts.cs` |
-| `JCC_TRANSPORT_CB_COOLDOWN_MS` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
-| `JCC_TRANSPORT_CB_THRESHOLD` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
-| `JCC_TRANSPORT_CHAIN_TIMEOUT_MS` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
-| `JCC_TRANSPORT_CIRCUIT_BREAKER` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
-| `JCC_TRANSPORT_CONNECT_TIMEOUT_MS` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs`, `modules/mcp/mcp_tests/core/a_to_t/TransportFallbackConfigTests.cs` |
-| `JCC_TRANSPORT_FALLBACK` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs`, `modules/mcp/mcp_tests/core/a_to_t/TransportFallbackConfigTests.cs` |
-| `JCC_TRANSPORT_HEALTH_CHECK` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
-| `JCC_TRUSTED_DEVICE_TOKEN` | `modules/services/bridge_tests/bridge/core/bridge/BridgeDeviceTokenServiceTests.cs` |
-| `JCC_TUI_PERMISSION_PROBE` | `modules/apps/native_tui_host/TuiPermissionProbe.cs` |
-| `JCC_TUI_TAB_STATUS` | `modules/apps/native_tui_host/Program.cs` |
-| `JCC_UPDATE_CHANNEL` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/cognition/hands/integration/core/UpgradeService.cs` |
-| `JCC_UPDATE_MANIFEST_URL` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/cognition/hands/integration/core/UpgradeService.cs` |
-| `JCC_UPDATE_SOURCE_TYPE` | `modules/cognition/hands/integration/core/UpgradeService.cs` |
-| `JCC_USER_TYPE` | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
-| `JCC_USE_POWERSHELL_TOOL` | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
-| `JCC_VENDOR` | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 10 处 |
-| `JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK` | `modules/cognition/hands_web/web/search_providers/providers/subagent/SubAgentSearchProvider.cs` |
+分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
+
+| 变量 | 分类 | 受众 | 说明 | 读取点 |
+|---|---|---|---|---|
+| `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` | 界面与终端 | 用户 | 兼容 Claude Code：禁用终端标题更新。 | `modules/apps/native_tui_host/Program.cs` |
+| `CLAUDE_CODE_SCROLL_SPEED` | 界面与终端 | 用户 | 兼容 Claude Code：终端滚动速度倍率。 | `modules/apps/native_tui_host/Program.cs` |
+| `CLAUDE_CODE_UNATTENDED_RETRY` | 运行时与会话 | 用户 | 兼容 Claude Code：无人值守模式的重试开关。 | `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
+| `JCC_ABSOLUTE_TIMEOUT_SECONDS` | 运行时与会话 | 用户 | 单次运行的绝对超时秒数。 | `modules/composition/composition/dependency_injection/core/CoreParts.cs` |
+| `JCC_AGENT_ROLE` | 运行时与会话 | 内部 | 当前会话的代理角色标识（主代理/子代理等）。 | `modules/apps/engine/adapters/SessionController.Processing.cs`, `modules/cognition/brain_context_services/chat/core/TranscriptPersistMiddleware.cs` |
+| `JCC_ALLOW_DIRECT_FALLBACK` | 运行时与会话 | 内部 | 允许引擎在装配失败时走直接回退路径。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs` |
+| `JCC_ALLOW_NESTED_LAUNCH` | 运行时与会话 | 内部 | 允许在已有 JCC 进程内再次启动（嵌套启动）。 | `modules/apps/cli/core/commands/core/Program.cs` |
+| `JCC_ALLOW_UNSANDBOXED` | 沙箱与安全 | 用户 | 允许 Shell 工具在未沙箱模式下执行。 | `modules/cognition/hands_shell/shell/handlers/tool_handlers/ShellToolBase.cs` |
+| `JCC_ANN_TYPE` | 代码索引与感知 | 内部 | 代码索引使用的近似最近邻检索类型。 | `modules/perception/code_index/indexing/CodeIndexHyperParams.cs` |
+| `JCC_API_BASE_URL` | 模型与供应商 | 用户 | LLM API 基础地址覆盖。 | `modules/composition/slash/transport/BridgeMainCommand.cs` |
+| `JCC_API_TIMEOUT_MS` | 模型与供应商 | 用户 | 单次 LLM API 请求超时毫秒数。 | `modules/apps/engine/adapters/SessionController.Processing.cs` |
+| `JCC_API_VERSION` | 模型与供应商 | 用户 | LLM API 版本号。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
+| `JCC_APP_DATA_FOLDER` | 路径与文件 | 用户 | JCC 应用数据根目录覆盖（默认 ~/.jcc）。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs`, `modules/services/bridge/core/services/BridgePointer.cs`, `modules/tools/cli_nodes/groups/web/private/WebLlm.cs` |
+| `JCC_ASSISTANT_MODE` | 运行时与会话 | 用户 | 助手模式（默认/规划等交互模式）。 | `modules/apps/engine/services/user_experience/AssistantModeService.cs`, `modules/composition/composition_tests/commands/AssistantCommandTest.cs` |
+| `JCC_AUTO_MODE_GATE_ENABLED` | 安全与权限 | 用户 | 自动模式下启用规划审批门禁。 | `modules/cognition/brain_planning/planning/planning2/PlanModeManager.Steps.cs` |
+| `JCC_BACKGROUND_DRAIN_MS` | 运行时与会话 | 用户 | 非交互模式退出前等待后台任务排空的毫秒数。 | `modules/apps/cli/entry/runners/NonInteractiveModeRunner.cs` |
+| `JCC_BASH_AST_ESCALATE` | 沙箱与安全 | 诊断 | Bash AST 风险升级开关（诊断/验证用）。 | `modules/guard/guard_security/services/bash_validation/BashAstRiskEscalator.cs`, `modules/guard/guard_security_tests/defense/BashAstEscalationTests.cs` |
+| `JCC_BRIDGE_MIN_VERSION` | 桥接与传输 | 内部 | 桥接协议最低版本要求。 | `modules/services/bridge_config/V2BridgeConfig.cs` |
+| `JCC_BRIDGE_MODE` | 桥接与传输 | 内部 | 桥接运行模式选择。 | `modules/composition/slash/transport/BridgeMainCommand.cs` |
+| `JCC_BRIDGE_SESSION_INGRESS_URL` | 桥接与传输 | 用户 | 桥接会话入口地址。 | `modules/services/bridge/session/main/core/BridgeMain.Helpers.cs`, `modules/services/bridge/session/main/core/BridgeRunOrchestrator.cs`, `modules/services/bridge/transport/shared/BridgeInit.cs` |
+| `JCC_BRIDGE_USE_CCR_V2` | 桥接与传输 | 内部 | 桥接注册走 CCR v2 扩散层。 | `modules/services/bridge/core/runtime/BridgeRuntimeGate.cs`, `modules/services/bridge/session/main/pipeline/middleware/WorkCcrV2RegisterMiddleware.cs` |
+| `JCC_BRIEF` | 测试与故障注入 | 测试 | Brief 命令测试用环境变量开关。 | `modules/composition/composition_tests/commands/BriefCommandTest.cs` |
+| `JCC_BROWSER_AUTOMATION` | 工具与外围 | 用户 | 启用浏览器自动化能力装配。 | `modules/composition/composition/dependency_injection/core/ServiceRegistration.CoreServices.cs` |
+| `JCC_CAPABILITIES_DIR` | 路径与文件 | 用户 | 能力清单外部目录覆盖。 | `modules/apps/engine/app/modules/CapabilityManifest.cs` |
+| `JCC_CLI_AUDIT_LOG` | 测试与故障注入 | 测试 | CLI 授权审计日志测试用路径。 | `modules/abstractions/abstractions_primitives_tools_tests/CliAuthorizationBrokerTests.cs` |
+| `JCC_CLI_AUTH_PIPE` | 认证与权限 | 内部 | CLI 宿主授权管道标识。 | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 8 处 |
+| `JCC_CLI_AUTH_TOKEN` | 认证与权限 | 内部 | CLI 宿主授权令牌（敏感，勿记录）。 | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 5 处 |
+| `JCC_CLI_TOOLS_DIR` | 路径与文件 | 用户 | CLI 工具可执行文件目录。 | `modules/apps/cli/core/commands/core/CliToolCommand.cs` |
+| `JCC_CLOCK_MODE` | 运行时与会话 | 诊断 | 时钟服务模式（真实/可替换时钟）。 | `modules/abstractions/infrastructure/time/ClockServiceFactory.cs` |
+| `JCC_CLUSTER_DECOMPOSITION_OVERRIDE` | 运行时与会话 | 诊断 | 覆盖目标可分解性判定的开关。 | `modules/storage/clock/goal/core/goal_evaluator/DecomposabilityAnalyzer.cs` |
+| `JCC_CLUSTER_MAX_CONCURRENCY` | 运行时与会话 | 用户 | 集群/子任务最大并发数。 | `modules/abstractions/abstractions_primitives_models/src/models_agent/agent/cluster/ClusterExecutionOptions.cs` |
+| `JCC_CLUSTER_TIMEOUT_SECONDS` | 运行时与会话 | 用户 | 集群执行超时秒数。 | `modules/abstractions/abstractions_primitives_models/src/models_agent/agent/cluster/ClusterExecutionOptions.cs` |
+| `JCC_CMD_PATH` | 工具与外围 | 用户 | Windows cmd 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/CmdSystemActuator.cs` |
+| `JCC_CODE_EXECUTION_MAX_MEMORY` | 沙箱与安全 | 用户 | 代码执行沙箱最大内存限制。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
+| `JCC_CODE_EXECUTION_TIMEOUT` | 沙箱与安全 | 用户 | 代码执行超时限制（秒）。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
+| `JCC_CONSOLE_MODE` | 界面与终端 | 诊断 | 控制台输出实现选择（诊断用）。 | `modules/abstractions/infrastructure/io/console/ConsoleOutputFactory.cs` |
+| `JCC_COORDINATOR_MODE` | 运行时与会话 | 内部 | 协调器模式开关（多代理编排）。 | `modules/cognition/prompts/core/SystemPromptProviderOptions.cs`, `modules/llm/agents_services_support/AgentRoleProfileRegistry.cs` |
+| `JCC_CUSTOM_MODEL_OPTION` | 模型与供应商 | 用户 | 自定义模型选项标识（模型目录覆盖）。 | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
+| `JCC_CUSTOM_MODEL_OPTION_DESCRIPTION` | 模型与供应商 | 用户 | 自定义模型选项说明文字。 | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
+| `JCC_CUSTOM_MODEL_OPTION_NAME` | 模型与供应商 | 用户 | 自定义模型选项显示名。 | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
+| `JCC_DEBUGLOG` | 遥测与诊断 | 诊断 | 启用调试日志输出。 | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs`, `modules/apps/cli/core/commands/core/Program.Diagnostics.cs`, `modules/apps/cli/core/services/CliArg.cs` 等 5 处 |
+| `JCC_DEBUG_TIMING` | 遥测与诊断 | 诊断 | 输出阶段耗时统计（PerfTimer）。 | `modules/abstractions/abstractions_utils/core/misc/PerfTimer.cs` |
+| `JCC_DIAG_TARGET` | 遥测与诊断 | 诊断 | 诊断日志目标通道选择。 | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
+| `JCC_DISABLE_RETRY` | 运行时与会话 | 用户 | 关闭请求/操作自动重试。 | `modules/cognition/brain_other_tests/query/core/QueryEngineTests.cs`, `modules/cognition/brain_query/query2/token_budget/core/QueryEngine.ExecutionSettings.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
+| `JCC_DISABLE_STREAMING_FALLBACK` | 模型与供应商 | 诊断 | 关闭流式失败后的非流式回退。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
+| `JCC_DI_TRACE` | 遥测与诊断 | 诊断 | 启用依赖注入解析追踪。 | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
+| `JCC_DOCTOR_VERBOSE` | 遥测与诊断 | 诊断 | 让 /doctor 输出包含参数 key 与来源等详细信息。 | `modules/composition/slash/guard/config/DoctorCommand.cs` |
+| `JCC_DTOT_DIR` | 推理与 D-ToT | 用户 | D-ToT 外部状态机/策略目录覆盖（同名覆盖内嵌 yml）。 | `modules/cognition/brain_query/query2/dtot/DToTGraphLoader.cs`, `modules/storage/clock/goal/core/goal_graph/DToTPolicyProvider.cs` |
+| `JCC_DTOT_STATE_DIR` | 推理与 D-ToT | 用户 | D-ToT 状态快照目录覆盖（默认会话目录下 dtot/）。 | `modules/cognition/brain_query/query2/dtot/DToTStateStore.cs` |
+| `JCC_DUMP_MESSAGES` | 遥测与诊断 | 诊断 | 转储中间消息供排障。 | `modules/cognition/brain_context_services/chat/core/MessageDumpMiddleware.cs`, `modules/cognition/brain_context_services/context/ChatFileContextService.cs`, `modules/cognition/brain_context_tests/context/ChatFileContextServiceDumpTests.cs` |
+| `JCC_EAGER_TOOL_REGISTRATION` | 工具与外围 | 内部 | 启动时预注册 MCP/工具，而非延迟注册。 | `modules/composition/composition/dependency_injection/infrastructure/McpParts.cs` |
+| `JCC_EFFORT_LEVEL` | 模型与供应商 | 用户 | 推理努力级别（low/medium/high）。 | `modules/composition/slash/ai/model/EffortCommand.cs` |
+| `JCC_EMBEDDING_BACKEND` | 代码索引与感知 | 用户 | 代码索引嵌入后端选择。 | `modules/perception/code_index/indexing/CodeIndexHyperParams.cs` |
+| `JCC_ENABLE_OAUTH` | 认证与权限 | 用户 | 启用 OAuth 认证流程。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
+| `JCC_ENABLE_STREAM_WATCHDOG` | 模型与供应商 | 诊断 | 启用流式响应空闲看门狗。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
+| `JCC_ENDPOINT` | 模型与供应商 | 用户 | LLM 服务端点地址。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs`, `modules/cognition/hands/network/RemoteTriggerService.cs`, `modules/composition/composition_tests/commands_wave123/VendorCommandTest.cs` 等 9 处 |
+| `JCC_ENTRYPOINT` | 桥接与传输 | 内部 | 桥接会话入口类型标识。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
+| `JCC_EXEC_PATH` | 桥接与传输 | 用户 | 桥接命令使用的 JCC 可执行文件路径。 | `modules/composition/slash/transport/BridgeMainCommand.cs` |
+| `JCC_EXPERIENCE_ADOPT` | 运行时与会话 | 内部 | 启动期采纳的经验 cue（经验库实验）。 | `modules/composition/composition/improvement/ImprovementStore.cs` |
+| `JCC_FAULT_AT` | 测试与故障注入 | 测试 | 故障注入点名称（测试专用）。 | `modules/abstractions/abstractions_primitives_attributes/src/parts/FaultInjection.cs` |
+| `JCC_FILE_SYSTEM_MODE` | 路径与文件 | 诊断 | 文件系统服务实现模式（诊断用）。 | `modules/abstractions/infrastructure/io/file_system/FileSystemFactory.cs` |
+| `JCC_FORCE_TERMINAL` | 界面与终端 | 诊断 | 强制按终端环境处理（测试/诊断）。 | `modules/abstractions/infrastructure/utils/services/TestEnvironmentDetector.cs` |
+| `JCC_FORCE_TTY` | 界面与终端 | 诊断 | 强制启用 TTY 交互路径。 | `modules/apps/native_tui_host/Program.cs` |
+| `JCC_GH_DEBUG` | 工具与外围 | 诊断 | GitHub CLI 桥接调试输出。 | `modules/tools/gh/GhHost.cs` |
+| `JCC_GH_LOG_SHARDS` | 工具与外围 | 用户 | gh 日志并行抓取分片数。 | `modules/tools/github_client/GitHubApiClient.LogStreams.cs` |
+| `JCC_GH_MAX_CONCURRENCY` | 工具与外围 | 用户 | gh 请求/日志抓取最大并发数。 | `modules/tools/gh/log_fetcher/GitHubRunLogFilterRunner.cs` |
+| `JCC_GH_NO_RANGE` | 工具与外围 | 诊断 | 禁用 gh 日志 Range 分段请求。 | `modules/tools/gh/GhHost.cs` |
+| `JCC_GH_PROGRESS` | 工具与外围 | 用户 | gh 长任务进度输出开关。 | `modules/tools/gh/GhSubCommand.cs` |
+| `JCC_GITEA_API_BASE` | 工具与外围 | 用户 | Gitea API 基础地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
+| `JCC_GITHUB_API_BASE` | 工具与外围 | 用户 | GitHub API 基础地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
+| `JCC_GITHUB_API_FALLBACK_URLS` | 工具与外围 | 用户 | GitHub API 备用地址列表（逗号分隔）。 | `modules/tools/github_client/GitHubApiClient.PortCheck.cs` |
+| `JCC_GITHUB_API_URL` | 工具与外围 | 用户 | GitHub API 请求地址覆盖。 | `modules/tools/github_client/GitHubApiClient.cs` |
+| `JCC_GITHUB_HOST` | 工具与外围 | 用户 | GitHub 主机名覆盖（企业实例）。 | `modules/tools/github_client/GitHubApiClient.Transfers.cs` |
+| `JCC_GITHUB_TOKEN` | 工具与外围 | 用户 | GitHub 访问令牌（敏感，勿记录）。 | `modules/cognition/hands_core/tool_handlers/dev_tools/handlers/GitToolHandlers.cs`, `modules/tools/github_client/GitHubApiClient.Auth.cs` |
+| `JCC_GITHUB_UPLOADS_URL` | 工具与外围 | 用户 | GitHub 上传接口地址覆盖。 | `modules/tools/github_client/GitHubApiClient.Transfers.cs` |
+| `JCC_GITLAB_API_BASE` | 工具与外围 | 用户 | GitLab API 基础地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
+| `JCC_GIT_BASH_PATH` | 工具与外围 | 用户 | Git Bash 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs` |
+| `JCC_HTTP_MODE` | 网络与传输 | 诊断 | HTTP 客户端实现模式（诊断/测试）。 | `modules/abstractions/infrastructure_http/HttpClientProviderFactory.cs`, `modules/mcp/mcp_tests/auth/McpAuthFallbackTests.cs` |
+| `JCC_IMPROVEMENT_FILE` | 路径与文件 | 用户 | 经验库 JSONL 文件路径覆盖。 | `modules/apps/cli/core/commands/core/ExperienceCommand.cs`, `modules/composition/composition/improvement/ImprovementStore.cs` |
+| `JCC_LANGUAGE` | 界面与终端 | 用户 | 界面语言（zh/en）。 | `modules/abstractions/abstractions_utils/core/misc/LocalLanguageDetector.cs`, `modules/perception/vision_tests/tool_handlers/LocalLanguageDetectorTests.cs` |
+| `JCC_LOG_LEVEL` | 遥测与诊断 | 用户 | 日志级别（如 debug/info/warn/error）。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs` |
+| `JCC_LSP_REQUEST_TIMEOUT_SECONDS` | 工具与外围 | 用户 | LSP 请求超时秒数。 | `modules/tools/cli_nodes/groups/code/private/LspConnection.cs` |
+| `JCC_MAX_OUTPUT_CHARS` | 运行时与会话 | 用户 | 单次文本输出字符上限（内容替换阈值）。 | `modules/abstractions/abstractions_primitives_models/src/models_chat/chat/ContentReplacementConstants.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
+| `JCC_MCP_REGISTRY_URL` | 工具与外围 | 用户 | MCP 注册表地址。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
+| `JCC_MEETING_CONFIG` | 路径与文件 | 用户 | meeting.json 路径覆盖；未设置时加载器明确报错。 | `modules/llm/agents_configuration/MeetingConfigLoader.cs` |
+| `JCC_MODEL_ID` | 模型与供应商 | 用户 | 当前使用的模型 ID。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 8 处 |
+| `JCC_NODE_PROFILE` | 运行时与会话 | 用户 | 节点管道 Profile（base/headless/sdk/ci）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
+| `JCC_NON_STREAMING_TIMEOUT_MS` | 模型与供应商 | 用户 | 非流式回退请求超时毫秒数。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
+| `JCC_NO_MOUSE_TRACKING` | 界面与终端 | 用户 | 禁用 TUI 鼠标追踪。 | `modules/apps/native_tui_host/Program.cs` |
+| `JCC_ONNX_MAX_SEQ_LEN` | 代码索引与感知 | 用户 | ONNX 嵌入模型最大序列长度。 | `modules/composition/slash/guard/config/DoctorCommand.cs` |
+| `JCC_ORGANIZATION_ID` | 认证与权限 | 用户 | 组织 ID（企业/计费认证）。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
+| `JCC_OUTPUT_FORMAT` | 运行时与会话 | 用户 | CLI 输出格式（如 text/json）。 | `modules/apps/cli/core/commands/core/FlatSubCommandRouter.cs`, `modules/tools/gh/GhHelpers.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` 等 4 处 |
+| `JCC_PAGE_SIZE` | 工具与外围 | 用户 | gh 分页抓取每页数量。 | `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
+| `JCC_PERMISSION_AUDIT_PATH` | 路径与文件 | 用户 | 权限审计日志输出路径。 | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
+| `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs` |
+| `JCC_PLUGINS_FILE` | 路径与文件 | 用户 | 插件清单文件路径覆盖。 | `modules/apps/engine/app/modules/PluginManifest.cs` |
+| `JCC_POWERSHELL_PATH` | 工具与外围 | 用户 | PowerShell 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/PowerShellSystemActuator.cs` |
+| `JCC_PROBE` | 运行时与会话 | 诊断 | 启动期行为门禁探针（JCC_PROBE=1 时启用）。 | `modules/composition/pipelines/registration/DataDrivenPipelineComposition.Registration.cs` |
+| `JCC_PROCESS_MODE` | 运行时与会话 | 诊断 | 进程服务实现模式（诊断用）。 | `modules/abstractions/infrastructure/io/process/ProcessServiceFactory.cs` |
+| `JCC_PROFILE` | 运行时与会话 | 用户 | 运行 profile 选择。 | `modules/guard/guard_configuration/core/mapping/EnvOverrideApplier.cs` |
+| `JCC_PROFILE_DIR` | 路径与文件 | 用户 | 外部 profile 目录 — 同名覆盖内嵌 profile，改配置不必重编译。 | `modules/composition/composition/node_registry/profile/NodeProfileLoader.cs` |
+| `JCC_PROMPT_DIR` | 路径与文件 | 用户 | 外部提示词目录 — 同名覆盖内嵌提示词 yml。 | `modules/abstractions/abstractions_primitives_utils/src/prompts/PromptResourceLoader.cs` |
+| `JCC_PROTOCOL` | 模型与供应商 | 用户 | LLM 供应商协议/接口类型。 | `modules/guard/guard/configuration/services/ProviderSwitchService.cs`, `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
+| `JCC_PYTHON_PATH` | 工具与外围 | 用户 | Python 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/PythonSystemActuator.cs` |
+| `JCC_REMOTE_MEMORY_DIR` | 路径与文件 | 用户 | 远程记忆目录。 | `modules/llm/agents_services_support/AgentMemoryService.cs` |
+| `JCC_REMOTE_POLICY_ENDPOINT` | 安全与权限 | 用户 | 远端策略服务地址。 | `modules/apps/cli/app/builder/ApplicationBuilder.cs` |
+| `JCC_REMOTE_POLICY_KEY` | 安全与权限 | 用户 | 远端策略服务访问密钥（敏感，勿记录）。 | `modules/apps/cli/app/builder/ApplicationBuilder.cs` |
+| `JCC_REMOTE_TRIGGER_TOKEN` | 安全与权限 | 用户 | 远程触发令牌（敏感，勿记录）。 | `modules/tools/cli_nodes/groups/system/private/SystemConfigCommands.cs` |
+| `JCC_REPO_NAME` | 工具与外围 | 内部 | 仓库名覆盖（GitHub 端点解析）。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
+| `JCC_REPO_OWNER` | 工具与外围 | 内部 | 仓库所有者覆盖（GitHub 端点解析）。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
+| `JCC_RESILIENCE_ENABLED` | 桥接与传输 | 用户 | 启用传输弹性（重试/降级）机制。 | `modules/llm/core/dependency_injection/ServiceRegistration.cs`, `modules/services/bridge/session/core/BridgeSubprocessManager.cs` |
+| `JCC_RESILIENCE_WS_READ_TIMEOUT_MS` | 桥接与传输 | 用户 | 桥接 WebSocket 读取超时毫秒数。 | `modules/services/bridge/server/BridgeServer.cs` |
+| `JCC_RESUME_TIMEOUT_SECONDS` | 运行时与会话 | 用户 | 恢复会话超时秒数。 | `modules/composition/composition/dependency_injection/core/CoreParts.cs` |
+| `JCC_RG_EXE` | 工具与外围 | 用户 | ripgrep 可执行文件路径覆盖。 | `modules/tools/cli_nodes/groups/search/private/SearchCommands.cs` |
+| `JCC_ROUND_GATE` | 运行时与会话 | 用户 | 轮次闸门模式（on/off/auto）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
+| `JCC_ROUND_GATE_MAX_REJECT` | 运行时与会话 | 用户 | 轮次闸门最大拒绝次数。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
+| `JCC_ROUND_GATE_STRICT` | 运行时与会话 | 用户 | 轮次闸门严格模式开关。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
+| `JCC_RUN_LOG_FETCHER` | 工具与外围 | 诊断 | gh 运行日志抓取器选择（诊断/测试）。 | `modules/tools/gh/log_fetcher/GitHubRunLogFilterRunner.cs` |
+| `JCC_SANDBOX_ENABLED` | 沙箱与安全 | 用户 | 启用 Shell 工具沙箱。 | `modules/cognition/hands_shell/shell/handlers/tool_handlers/ShellToolBase.cs` |
+| `JCC_SANDBOX_MODE` | 沙箱与安全 | 用户 | 沙箱实现模式选择。 | `modules/guard/guard_sandbox/core/SandboxLifecycleActor.cs`, `modules/guard/guard_sandbox/core/SandboxManager.cs`, `modules/guard/guard_sandbox/core/SandboxProviderBase.cs` |
+| `JCC_SERVICES_DIR` | 路径与文件 | 用户 | 外部服务零件清单目录 — 同名 YAML 覆盖内嵌版本。 | `modules/composition/composition/dependency_injection/core/ServicePartsLoader.cs` |
+| `JCC_SESSION_KIND` | 桥接与传输 | 内部 | 并发会话类型标识。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
+| `JCC_SETTINGS_FILE_NAME` | 路径与文件 | 用户 | 设置文件名覆盖。 | `modules/tools/cli_nodes/groups/web/private/WebLlm.cs` |
+| `JCC_SHELL_PREFIX` | 工具与外围 | 用户 | Shell 命令前缀覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs` |
+| `JCC_SKIP_CODE_INDEX` | 代码索引与感知 | 用户 | 启动时跳过代码索引构建。 | `modules/apps/cli/entry/startup/core/SessionInitStep.cs` |
+| `JCC_SKIP_MODEL_FETCH` | 模型与供应商 | 用户 | 跳过启动时模型列表拉取（1/true/yes）。 | `modules/apps/engine/app/builder/EngineSessionFactory.cs` |
+| `JCC_SNAPSHOT_UPDATE` | 测试与故障注入 | 测试 | 重建系统提示词黄金快照（测试专用）。 | `modules/cognition/brain_prompts_tests/SystemPromptSectionSnapshotTests.cs` |
+| `JCC_STATE_FILE_PATH` | 路径与文件 | 用户 | 状态文件路径覆盖。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
+| `JCC_STREAM_IDLE_TIMEOUT_MS` | 模型与供应商 | 用户 | 流式响应空闲超时毫秒数。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
+| `JCC_SUBAGENT_MODEL` | 模型与供应商 | 用户 | 子代理使用的模型覆盖。 | `modules/cognition/prompts/core/SystemPromptProviderOptions.cs`, `modules/llm/agents_spawn/unified/ContextSetupMiddleware.cs` |
+| `JCC_SUBPROCESS_ENV_SCRUB` | 沙箱与安全 | 用户 | 清理子进程环境变量（敏感信息隔离）。 | `modules/cognition/hands_shell/shell/services/SubprocessEnvCleaner.cs` |
+| `JCC_TEAM_ROUND_ROBIN` | 测试与故障注入 | 测试 | 团队轮转调度测试开关。 | `modules/llm/agents_tests/agents/coordinator/agent_tests/MeetingAssemblerTests.cs` |
+| `JCC_TEAM_WATERLINE` | 运行时与会话 | 用户 | 团队并发水位/阈值配置。 | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
+| `JCC_TELEMETRY_ENABLED` | 遥测与诊断 | 用户 | 启用遥测采集。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
+| `JCC_TELEMETRY_EXPORT` | 遥测与诊断 | 用户 | 遥测导出目标/开关。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
+| `JCC_TELEMETRY_METRICS` | 遥测与诊断 | 用户 | 启用指标（metrics）遥测。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
+| `JCC_TELEMETRY_TRACING` | 遥测与诊断 | 用户 | 启用链路追踪（tracing）。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
+| `JCC_TOOL_EXE_DIR` | 路径与文件 | 用户 | 独立工具可执行文件目录。 | `modules/apps/cli/core/commands/core/CliToolCommand.cs` |
+| `JCC_TOOL_SELFTEST` | 工具与外围 | 诊断 | 工具自检模式开关。 | `modules/composition/composition/dependency_injection/infrastructure/McpParts.cs` |
+| `JCC_TRANSPORT_CB_COOLDOWN_MS` | 桥接与传输 | 用户 | 传输熔断冷却毫秒数。 | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
+| `JCC_TRANSPORT_CB_THRESHOLD` | 桥接与传输 | 用户 | 传输熔断触发阈值。 | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
+| `JCC_TRANSPORT_CHAIN_TIMEOUT_MS` | 桥接与传输 | 用户 | 传输链总超时毫秒数。 | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
+| `JCC_TRANSPORT_CIRCUIT_BREAKER` | 桥接与传输 | 用户 | 启用传输熔断器。 | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
+| `JCC_TRANSPORT_CONNECT_TIMEOUT_MS` | 桥接与传输 | 用户 | 传输连接超时毫秒数。 | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs`, `modules/mcp/mcp_tests/core/a_to_t/TransportFallbackConfigTests.cs` |
+| `JCC_TRANSPORT_FALLBACK` | 桥接与传输 | 用户 | 启用传输回退链。 | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs`, `modules/mcp/mcp_tests/core/a_to_t/TransportFallbackConfigTests.cs` |
+| `JCC_TRANSPORT_HEALTH_CHECK` | 桥接与传输 | 用户 | 启用传输健康检查。 | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
+| `JCC_TRUSTED_DEVICE_TOKEN` | 测试与故障注入 | 测试 | 可信设备令牌测试用值。 | `modules/services/bridge_tests/bridge/core/bridge/BridgeDeviceTokenServiceTests.cs` |
+| `JCC_TUI_PERMISSION_PROBE` | 界面与终端 | 诊断 | 权限确认对话框真机诊断探针（仅交互 TUI，不调 LLM）。 | `modules/apps/native_tui_host/TuiPermissionProbe.cs` |
+| `JCC_TUI_TAB_STATUS` | 界面与终端 | 用户 | TUI 标签页状态显示开关。 | `modules/apps/native_tui_host/Program.cs` |
+| `JCC_UPDATE_CHANNEL` | 更新与分发 | 用户 | 更新通道（如 stable/beta）。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/cognition/hands/integration/core/UpgradeService.cs` |
+| `JCC_UPDATE_MANIFEST_URL` | 更新与分发 | 用户 | 更新清单地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/cognition/hands/integration/core/UpgradeService.cs` |
+| `JCC_UPDATE_SOURCE_TYPE` | 更新与分发 | 用户 | 更新来源类型选择。 | `modules/cognition/hands/integration/core/UpgradeService.cs` |
+| `JCC_USER_TYPE` | 安全与权限 | 用户 | 用户类型（影响 Shell 工具授权策略）。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
+| `JCC_USE_POWERSHELL_TOOL` | 工具与外围 | 用户 | 在 Windows 上优先使用 PowerShell 工具执行 Shell。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
+| `JCC_VENDOR` | 模型与供应商 | 用户 | LLM 供应商名称。 | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 10 处 |
+| `JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK` | 工具与外围 | 用户 | 网页搜索允许回退到公共检索实现。 | `modules/cognition/hands_web/web/search_providers/providers/subagent/SubAgentSearchProvider.cs` |
 
 ---
 

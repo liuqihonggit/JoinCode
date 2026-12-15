@@ -97,9 +97,21 @@ public sealed class EngineSession : IAsyncDisposable {
             var deadlineMs = Environment.TickCount64 + (waitForModels ? 10_000 : 2_500);
             while (true) {
                 var (loggedIn, credentialHint, credentialShortHint, models) = await HubSessionProbe.FetchAsync(cancellationToken).ConfigureAwait(false);
-                if (loggedIn is { } state) _loggedIn = state;
-                _credentialHint = credentialHint;
-                _credentialShortHint = credentialShortHint;
+                // 凭据态一旦变化立刻刷新 session_info（否则等模型目录轮询 10s 期间，登录成功与状态栏“未登录”同屏矛盾）。
+                var credentialsChanged = false;
+                if (loggedIn is { } state && state != _loggedIn) {
+                    _loggedIn = state;
+                    credentialsChanged = true;
+                }
+                if (!string.Equals(_credentialHint, credentialHint, StringComparison.Ordinal)) {
+                    _credentialHint = credentialHint;
+                    credentialsChanged = true;
+                }
+                if (!string.Equals(_credentialShortHint, credentialShortHint, StringComparison.Ordinal)) {
+                    _credentialShortHint = credentialShortHint;
+                    credentialsChanged = true;
+                }
+                if (credentialsChanged) RefreshSessionInfo();
                 if (models is { Count: > 0 }) {
                     selected = await ApplyHubModelsAsync(models, cancellationToken).ConfigureAwait(false);
                     break;

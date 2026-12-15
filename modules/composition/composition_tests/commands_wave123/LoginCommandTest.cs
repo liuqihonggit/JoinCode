@@ -143,7 +143,31 @@ public sealed class LoginCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("OpenAI 登录成功！");
         output.Should().NotContain("请在 Hub 端配置凭据", "Hub 与 jcc 共用本机 auth.yml，把用户支去服务端配置是死路");
+        output.Should().NotContain("本次会话不会使用", "Hub 会话路由直接读取共享凭据，不能和“凭据即时生效”自相矛盾");
         fs.FileExists(AuthPath).Should().BeTrue("Hub 模式下凭据同样落 auth.yml");
+    }
+
+    [Fact]
+    public async Task Execute_EmptyArgs_PromptMessageIncludesProviderChoicesBeforeSelection() {
+        var definition = new FakeProviderDefinition();
+        var registry = CreateRegistry(name => name == "openai" ? definition : null, "openai", "deepseek");
+        var services = CommandTestHarness.CreateServices(
+            fileSystem: TestFileSystem.Current,
+            configureDi: di => di.AddSingleton(registry.Object));
+        string? promptMessage = null;
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "",
+            prompt: message => { promptMessage = message; return "1"; },
+            readPassword: _ => "sk-key");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LoginCommand().ExecuteAsync(context));
+
+        promptMessage.Should().NotBeNull();
+        promptMessage.Should().Contain("1. openai");
+        promptMessage.Should().Contain("2. deepseek");
+        promptMessage.Should().Contain("直接回车默认 openai");
+        output.Should().Contain("OpenAI 登录成功！");
     }
 
     /// <summary>

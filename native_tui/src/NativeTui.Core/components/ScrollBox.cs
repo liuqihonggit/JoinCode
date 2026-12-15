@@ -46,7 +46,7 @@ public sealed class ScrollBox
     /// 视口上下各预留渲染行数；"Generous because real heights can be 10x the estimate"）。</summary>
     public static readonly int DefaultOverscanRows = TuiParams.GetInt("ScrollBox.DefaultOverscanRows"); // yaml默认 80
 
-    private readonly List<IScrollItem> _items = [];
+    private readonly SnapshotList<IScrollItem> _items = new();
     private int _lastMaxScroll = -1;
     private int _lastScrollTop;
 
@@ -94,13 +94,14 @@ public sealed class ScrollBox
     public void Add(IScrollItem item) => _items.Add(item);
 
     /// <summary>内容项只读视图（驱动层与测试断言用；变更走 Add/Insert）。</summary>
-    public IReadOnlyList<IScrollItem> Items => _items;
+    public IReadOnlyList<IScrollItem> Items => _items.Items;
 
     /// <summary>内容项数量。</summary>
     public int Count => _items.Count;
 
     /// <summary>内容总高度（全部项按指定宽度测量求和）— inline 模式建屏（屏高 = 内容高）用。</summary>
-    public int MeasureContentHeight(int width) => _items.Sum(item => item.MeasureHeight(width));
+    public int MeasureContentHeight(int width) =>
+        _items.Snapshot().Sum(item => item.MeasureHeight(width));
 
     /// <summary>
     /// 在指定位置插入内容项 — REPL 尾部常驻项（spinner）场景：
@@ -108,8 +109,19 @@ public sealed class ScrollBox
     /// </summary>
     public void Insert(int index, IScrollItem item) => _items.Insert(index, item);
 
+    /// <summary>原子插入到常驻 spinner 之前（后台线程追加对话框/输出项 — 防 Count/Insert 间被并发改动）。</summary>
+    public void InsertBeforeLast(IScrollItem item) => _items.InsertBeforeLast(item);
+
+    /// <summary>移除首个指定类型内容项（权限/命令对话框收尾 — 单快照查找删除，返回是否命中）。</summary>
+    public bool RemoveFirstOfType<TDialog>()
+        where TDialog : class, IScrollItem =>
+        _items.RemoveFirstOfType<TDialog>();
+
     /// <summary>移除指定位置内容项（权限对话框完成/收尾移除场景 — 项类型由调用方判定）。</summary>
     public void RemoveAt(int index) => _items.RemoveAt(index);
+
+    /// <summary>清空全部内容项（/clear 场景 — 发布空快照）。</summary>
+    public void Clear() => _items.Clear();
 
     /// <summary>查找内容项索引（流式项替换/清理场景 — Driver 定位原位置；未找到 -1）。</summary>
     public int IndexOf(IScrollItem item) => _items.IndexOf(item);
@@ -134,8 +146,11 @@ public sealed class ScrollBox
     /// </summary>
     public void Render(Screen screen, Rect frame, Theme theme)
     {
-        var heights = _items.Select(item => item.MeasureHeight(frame.Width)).ToArray();
-        var contentHeight = heights.Sum();
+        // 渲染前取快照容器数组：后台引擎线程会追加命令/权限对话框项（BeginCommandPrompt 等），
+    // 单次读取自洽数组避免 Count 与 heights 错位（真机 IndexOutOfRangeException）。
+    var items = _items.Snapshot();
+    var heights = items.Select(item => item.MeasureHeight(frame.Width)).ToArray();
+    var contentHeight = heights.Sum();
         var maxScroll = Math.Max(0, contentHeight - frame.Height);
         if (Sticky || (_lastMaxScroll >= 0 && _lastScrollTop == _lastMaxScroll && maxScroll > _lastMaxScroll))
         {
@@ -156,18 +171,18 @@ public sealed class ScrollBox
         _renderedFrames.Clear();
         using (screen.ClipScope(frame))
         {
-            for (var i = 0; i < _items.Count; i++)
+            for (var i = 0; i < items.Length; i++)
             {
                 var itemBottom = itemTop + heights[i];
                 if (itemBottom > windowTop && itemTop < windowBottom)
                 {
                     var itemFrame = new Rect(frame.X, frame.Y + itemTop - ScrollTop, frame.Width, heights[i]);
-                    _items[i].Render(screen, itemFrame, theme);
-                    _renderedFrames.Add((_items[i], itemFrame));
+                    items[i].Render(screen, itemFrame, theme);
+                    _renderedFrames.Add((items[i], itemFrame));
                     rendered++;
-                    if (ReferenceEquals(_items[i], HighlightItem))
+                    if (ReferenceEquals(items[i], HighlightItem))
                     {
-                        _items[i].RenderSelectedAccent(screen, itemFrame, theme);
+                        items[i].RenderSelectedAccent(screen, itemFrame, theme);
                         ApplyHighlightBackground(screen, itemFrame, theme);
                     }
                 }

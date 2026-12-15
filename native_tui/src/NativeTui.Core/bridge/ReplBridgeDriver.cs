@@ -593,12 +593,20 @@ public sealed class ReplBridgeDriver
     {
         IsBusy = false;
         _deps.Spinner.EndToolCountdown();
+        var hadVisibleAnswer = _state.StreamingItem?.Text.Length > 0
+            || _state.BufferedSegment.Length > 0
+            || _state.TurnSegments.Count > 0;
         _state.ActiveSubagentGroup?.FinalizePending();
         _state.ActiveSubagentGroup = null;
         CloseActiveToolGroup();
         FinalizeStreamingItem();
         // TASK182 — 禁用流式时被打断/异常也可能还有攒着的正文：先落项再清账（已收到的不丢）
         FlushBufferedSegment();
+        if (interrupted && hadVisibleAnswer)
+        {
+            // 半截回答必须有明确终态标记，避免用户把中断输出当成完整回答。
+            AddMessage(new SystemNoticeItem("已中断生成 — 以上为部分回答"));
+        }
         // TASK181 — 回合落幕即清段账：未发聚合消息（被打断/异常）时各段已是正文终态，不再参与折叠
         _state.TurnSegments.Clear();
         _state.ToolStreamingItem = null;

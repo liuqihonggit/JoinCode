@@ -213,4 +213,26 @@ public sealed class ScrollBoxTests
         Assert.Equal(new Rune('x'), screen[0, 0].Value);
         Assert.Equal(new Rune('a'), screen[1, 0].Value);
     }
+
+    [Fact]
+    public void Render_ItemAddsAnotherItemDuringRender_UsesSnapshotWithoutIndexOutOfRange()
+    {
+        using var screen = new Screen(cols: 10, rows: 2);
+        var box = new ScrollBox(stickyScroll: true);
+        box.Add(new AddingOnRenderItem(box));
+        box.Render(screen, new Rect(0, 0, 10, 2), Theme.Dark);
+        Assert.Equal(2, box.Count);
+        Assert.Equal(1, box.LastRenderedCount);
+    }
+
+    private sealed class AddingOnRenderItem(ScrollBox box) : IScrollItem
+    {
+        public int MeasureHeight(int width) => 1;
+
+        public void Render(Screen screen, Rect frame, Theme theme)
+        {
+            box.InsertBeforeLast(new LineItem('b'));
+            screen.WriteText(frame.Y, frame.X, "a", 0, frame.Right);
+        }
+    }
 }

@@ -78,7 +78,7 @@ public sealed class SpinnerItemTests
         item.AnimTimeMs = 4000;
         item.Render(screen, new Rect(0, 0, 40, 2), Theme.Dark);
         // thinkingOnly："(thinking)" 以 shimmer 色整体渲染（无 dim 外层括号）
-        Assert.Equal("* Working… (thinking)", RowText.Of(screen, 1, 0, 21));
+        Assert.Equal("* Working… (思考中)", RowText.Of(screen, 1, 0, 19));
         // animTime 4000：elapsedSec=1 → opacity=(sin(π)+1)/2=0.5 → 153↔185 插值 → (169,169,169)
         var shimmer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(169, 169, 169) });
         Assert.Equal(shimmer, screen[1, 12].StyleId);
@@ -101,7 +101,7 @@ public sealed class SpinnerItemTests
         item.EffortSuffix = " hard";
         item.AnimTimeMs = 1000;
         item.Render(screen, new Rect(0, 0, 60, 2), Theme.Dark);
-        Assert.Equal("✶ Working… (thinking hard)", RowText.Of(screen, 1, 0, 26));
+        Assert.Equal("✶ Working… (思考中 hard)", RowText.Of(screen, 1, 0, 24));
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class SpinnerItemTests
         item.EffortSuffix = " hard";
         item.AnimTimeMs = 1000;
         item.Render(screen, new Rect(0, 0, 30, 2), Theme.Dark);
-        Assert.Equal("✶ Working… (thinking hard)", RowText.Of(screen, 1, 0, 26));
+        Assert.Equal("✶ Working… (思考中 hard)", RowText.Of(screen, 1, 0, 24));
 
         // columns=25：availableSpace = 9；13 不行但 >8 → 缩为裸 "thinking"
         var item2 = Item();
@@ -122,7 +122,7 @@ public sealed class SpinnerItemTests
         item2.EffortSuffix = " hard";
         item2.AnimTimeMs = 1000;
         item2.Render(screen, new Rect(0, 0, 25, 2), Theme.Dark);
-        Assert.Equal("✶ Working… (thinking)", RowText.Of(screen, 1, 0, 21));
+        Assert.Equal("✶ Working… (思考中)", RowText.Of(screen, 1, 0, 19));
     }
 
     [Fact]
@@ -139,10 +139,10 @@ public sealed class SpinnerItemTests
         item.WallNowMs = 5000;
         item.Render(screen, new Rect(0, 0, 40, 2), Theme.Dark);
         // ThoughtFor 非 thinkingOnly → dim 括号包裹
-        Assert.Equal("· Working… (thought for 5s)", RowText.Of(screen, 1, 0, 27));
+        Assert.Equal("· Working… (已思考 5s)", RowText.Of(screen, 1, 0, 22));
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         Assert.Equal(dim, screen[1, 12].StyleId);
-        Assert.Equal(dim, screen[1, 26].StyleId);
+        Assert.Equal(dim, screen[1, 21].StyleId);
     }
 
     [Fact]

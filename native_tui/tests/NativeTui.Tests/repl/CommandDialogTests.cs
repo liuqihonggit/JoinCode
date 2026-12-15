@@ -371,6 +371,25 @@ public sealed class CommandDialogTests
         Assert.Equal("   ❯ ok", RowText.Of(screen, 6, 0, 7));
     }
 
+    /// <summary>多行消息 — 对话框按行数扩展高度并逐行渲染，输入行随之下移（/login 供应商列表依赖）。</summary>
+    [Fact]
+    public void PromptDialog_MultilineMessage_ExpandsHeightAndRendersAllLines()
+    {
+        var coordinator = new CommandDialogCoordinator();
+        coordinator.BeginPrompt("请选择要登录的供应商:\n  1. openai（内置端点）\n  2. deepseek\n请输入供应商序号:");
+        coordinator.AppendPromptInput('1');
+
+        var item = new CommandDialogItem(coordinator);
+        Assert.Equal(12, item.MeasureHeight(40));
+        using var screen = new Screen(cols: 40, rows: 12);
+        item.Render(screen, new Rect(0, 0, 40, 12), Theme.Dark);
+
+        Assert.Contains("1. openai", RowText.Of(screen, 5, 0, 40));
+        Assert.Contains("2. deepseek", RowText.Of(screen, 6, 0, 40));
+        Assert.Contains("请输入供应商序号:", RowText.Of(screen, 7, 0, 40));
+        Assert.Equal("   ❯ 1", RowText.Of(screen, 9, 0, 6));
+    }
+
     /// <summary>密文退格 — 尾字符删除（掩码长度随原文同步缩短后提交）。</summary>
     [Fact]
     public async Task PasswordDialog_Backspace_EditsSecretBeforeSubmit()

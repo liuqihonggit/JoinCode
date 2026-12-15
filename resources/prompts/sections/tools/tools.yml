@@ -50,9 +50,9 @@ blocks:
   delete_safety: |-
     删除安全（先解析、后删除）：
     1) 删除前必须让工具返回解析后的目标事实（规范化绝对路径、文件数、目录数、总字节、最大单文件、ReparsePoint、枚举完整性、清单指纹），不要依据原始命令字符串判断。
-    2) 通道优先级：delete_path 结构化删除 > Python 脚本 > 其他；PowerShell 删除会被宿主直接拦截（Windows 裸跑无可靠沙箱），不要尝试用 PowerShell 删文件。
-    3) 编译产物（bin、obj、build、artifacts、TestResults、coverage、dist）可删；但混合工程/多解决方案里非当前项目的构建产物先确认可再生，不确定时先 dry_run 或问用户。
-    4) 无人值守（Bypass/Unattended）由删除主管 AI 审核：主管拒绝时调整范围重试，不要换 shell、别名或脚本绕过；主管通过后直接执行。
+    2) 删除统一走 delete_path；不要用 PowerShell、Python 或 shell 拼接生成删除命令。PowerShell 删除会被宿主直接拦截（含 -File 脚本与 -EncodedCommand）。
+    3) 编译产物（bin、obj、build、artifacts、TestResults、coverage、dist）可删；但只限当前项目根内的构建输出，用户目录/系统目录里的同名目录不算编译产物。
+    4) 结构化删除在无人值守（Bypass/Unattended）由删除主管 AI 审核；shell 删除只走宿主硬闸/Ask，不会进入主管，别把 shell 当成绕过通道。
     5) 指纹可选：想核对两次调用清单是否一致时带 expected_fingerprint；不带也能删。
     6) 路径含空格/引号必须核对解析后的绝对路径，警惕 C:\Program Files\... 被空格或引号错误截断成 C:\Program；优先用 delete_path 的结构化 path 参数，不要拼接 shell 字符串。
     7) 量化硬阈：总字节 ≥512MiB、文件数 >1000、命中 ReparsePoint、枚举不完整 → 立即停止，并把事实和阈值一起报告给用户。

@@ -107,7 +107,31 @@ public class DeletionJobTests {
         act.Should().Throw<InvalidOperationException>("执行后不得回退到只读观察态");
     }
 
-    private static DeletionJob CreateJob(bool dryRun) {
+    [Fact]
+    public void Expired_ShouldBeTerminal() {
+        var job = CreateJob(dryRun: false);
+        job.MarkEvaluated();
+        job.MarkAwaitingApproval("等待授权", DeletionApprovalKind.Supervisor);
+        job.MarkExpired("授权超时");
+
+        job.State.Should().Be(DeletionJobState.Expired);
+        job.RejectionKind.Should().Be(DeletionRejectionKind.Expired);
+        var act = () => job.MarkCancelled("超时后取消");
+        act.Should().Throw<InvalidOperationException>("Expired 是终态，不能再取消");
+    }
+
+    [Fact]
+    public void ChannelAndApprovalKind_ShouldBeRecorded() {
+        var job = CreateJob(dryRun: false, DeletionChannel.FileDelete);
+        job.MarkEvaluated();
+        job.MarkAwaitingApproval("人类批准", DeletionApprovalKind.Human);
+        job.MarkApproved();
+
+        job.Channel.Should().Be(DeletionChannel.FileDelete);
+        job.ApprovalKind.Should().Be(DeletionApprovalKind.Human);
+    }
+
+    private static DeletionJob CreateJob(bool dryRun, DeletionChannel channel = DeletionChannel.DeletePath) {
         var plan = new DeletionPlan {
             Target = "/work/cache",
             IsDirectory = true,
@@ -119,6 +143,6 @@ public class DeletionJobTests {
             IsIncomplete = false,
             Fingerprint = "sha256:test",
         };
-        return DeletionJob.Create(plan, dryRun, isBuildArtifact: false);
+        return DeletionJob.Create(plan, dryRun, isBuildArtifact: false, channel);
     }
 }

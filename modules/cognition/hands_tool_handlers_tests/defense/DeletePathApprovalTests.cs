@@ -76,6 +76,31 @@ public class DeletePathApprovalTests {
         setup.FileSystem.FileExists(Target).Should().BeFalse("人类 Ask 批准后直接执行");
     }
 
+    [Fact]
+    public async Task Unattended_FileDelete_WithApprovingSupervisor_ShouldDelete() {
+        using var setup = await Setup.CreateAsync(new StubSupervisor(DeletionReviewVerdict.Approve));
+        using var mode = JoinCode.Abstractions.Security.Permission.PermissionModeScope.Enter(
+            JoinCode.Abstractions.Security.PermissionMode.Bypass);
+
+        var result = await setup.Handlers.FileDeleteAsync(Target);
+
+        result.IsError.Should().BeFalse();
+        setup.FileSystem.FileExists(Target).Should().BeFalse("file_delete 也必须走主管审核并执行");
+    }
+
+    [Fact]
+    public async Task Unattended_FileDelete_WithRejectingSupervisor_ShouldKeepFile() {
+        using var setup = await Setup.CreateAsync(new StubSupervisor(DeletionReviewVerdict.Reject));
+        using var mode = JoinCode.Abstractions.Security.Permission.PermissionModeScope.Enter(
+            JoinCode.Abstractions.Security.PermissionMode.Unattended);
+
+        var result = await setup.Handlers.FileDeleteAsync(Target);
+
+        result.IsError.Should().BeTrue();
+        result.GetTextContent().Should().Contain("主管");
+        setup.FileSystem.FileExists(Target).Should().BeTrue("file_delete 主管拒绝不得删除");
+    }
+
     private static string ExtractFingerprint(string text) {
         var match = Regex.Match(text, @"sha256:[0-9a-f]{64}");
         if (!match.Success) throw new InvalidOperationException("预览文本缺少指纹：" + text);

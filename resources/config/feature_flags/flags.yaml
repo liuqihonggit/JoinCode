@@ -59,7 +59,7 @@ flags:
     default: true
     fail_safe: true
     group: safety
-    description: 删除二阶段确认
+    description: 删除确认：只控制 DeletionConfirmNode 首次 hash 提示；Ask 授权与硬闸永远保留
   - key: DeletionProtectSystemPaths
     env: JCC_DELETION_PROTECT_SYSTEM_PATHS
     type: bool

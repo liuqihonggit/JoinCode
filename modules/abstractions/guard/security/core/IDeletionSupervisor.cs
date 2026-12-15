@@ -46,6 +46,8 @@ public sealed record DeletionSupervisorRequest {
     public string? Reason { get; init; }
     /// <summary>Shell 命令摘要（仅 shell 路径，禁止全文密钥）。</summary>
     public string? CommandSummary { get; init; }
+    /// <summary>工具参数白名单摘要（不含正文/密钥）。</summary>
+    public string? ArgumentsSummary { get; init; }
     /// <summary>是否 shell 删除。</summary>
     public bool IsShellCommand { get; init; }
 }

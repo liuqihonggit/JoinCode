@@ -101,7 +101,7 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
             Status = status,
             Truncation = truncation,
             Fingerprint = fingerprint,
-            IsBuildArtifact = DeletionFacts.IsBuildArtifactPath(normalized),
+            IsBuildArtifact = DeletionFacts.IsBuildArtifactPath(normalized, _fs.GetCurrentDirectory()),
         };
     }
 
@@ -203,8 +203,15 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
     }
 
     private bool IsReparsePoint(string path) {
-        try { return _fs.GetFileAttributes(path).HasFlag(FileAttributes.ReparsePoint); }
-        catch { return false; }
+        try {
+            return _fs.GetFileAttributes(path).HasFlag(FileAttributes.ReparsePoint);
+        } catch (FileNotFoundException) {
+            return false; // 不存在不是链接；由 NotFound 分支处理
+        } catch (DirectoryNotFoundException) {
+            return false;
+        } catch {
+            return true; // 无法判定按命中处理（fail-closed）
+        }
     }
 
     private static string NormalizePath(string path) {

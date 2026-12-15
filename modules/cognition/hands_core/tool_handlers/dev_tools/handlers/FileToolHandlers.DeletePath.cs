@@ -44,9 +44,9 @@ public partial class FileToolHandlers {
         if (safety.Rejection is not null) return safety.Rejection;
 
         var target = safety.Context.ResolvedPath;
-        var policyRejection = DeletionPathPolicy.Evaluate(target);
+        var policyRejection = DeletionPathPolicy.Evaluate(target, _fs.GetCurrentDirectory());
         if (policyRejection is not null) return BuildDeletePathError(target, policyRejection);
-        var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(target);
+        var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(target, _fs.GetCurrentDirectory());
 
         DeletionPlan plan;
         try {
@@ -59,28 +59,33 @@ public partial class FileToolHandlers {
             return BuildDeletePathError(target, $"枚举不完整：{ex.Message}，已阻断删除。");
         }
 
-        if (plan.Error is not null) return BuildDeletePathError(target, plan.Error);
+        if (plan.Error is not null) return BuildDeletePathError(target, plan.Error, plan);
 
-        var job = DeletionJob.Create(plan, dry_run, isBuildArtifact);
+        var job = DeletionJob.Create(plan, dry_run, isBuildArtifact, DeletionChannel.DeletePath);
         job.MarkEvaluated();
-        var gate = EvaluateDeletionPlan(plan);
-        if (gate is not null) {
-            job.MarkRejected(gate);
-            await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:" + gate, cancellationToken)
-                .ConfigureAwait(false);
-            return BuildDeletePathError(target, gate);
-        }
-
+        var facts = ToDeletionFacts(plan, isBuildArtifact);
+        var gate = DeletionHardGate.Evaluate(
+            facts,
+            FeatureFlagCatalog.GetLong("DeletionWarnBytes"),
+            FeatureFlagCatalog.GetInt("DeletionMaxFiles"),
+            FeatureFlagCatalog.GetLong("DeletionCautionBytes"));
         if (dry_run) {
             job.MarkPreview();
             return ToolResultBuilder.Success()
-                .WithText(BuildDryRunText(plan))
+                .WithText(BuildDryRunText(plan, isBuildArtifact, gate.Verdict == DeletionGateVerdict.Allow ? null : gate.Reason))
                 .Build();
+        }
+        if (gate.Verdict == DeletionGateVerdict.Block) {
+            job.MarkRejected(gate.Reason, DeletionRejectionKind.HardGate);
+            await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:" + gate.Reason, cancellationToken)
+                .ConfigureAwait(false);
+            return BuildDeletePathError(target, gate.Reason, plan);
         }
 
         // 指纹可选断言：提供但与当前事实不一致 → 回显新事实，不执行（防清单漂移）。
         if (!string.IsNullOrWhiteSpace(expected_fingerprint) && !MatchesExpectedFingerprint(expected_fingerprint, plan)) {
             job.MarkAwaitingSelfConfirm();
+            job.MarkBackToPreview("指纹与当前事实不一致");
             await WriteDeletionAuditAsync(target, recursive, reason, plan,
                 0, 0, 0, 0, "Blocked:self-confirm", cancellationToken).ConfigureAwait(false);
             return ToolResultBuilder.Success().WithText(BuildSelfConfirmText(plan, expected_fingerprint)).Build();
@@ -88,14 +93,13 @@ public partial class FileToolHandlers {
 
         // 授权闸门：人类 Ask 批准直接执行；无人值守由主管审核；其余需人类授权。
         if (PermissionApprovalScope.Source == PermissionGrantSource.Human) {
-            job.MarkAwaitingApproval("人类在权限确认中批准");
+            job.MarkAwaitingApproval("人类在权限确认中批准", DeletionApprovalKind.Human);
             job.MarkApproved();
         } else if (PermissionModeScope.IsUnattended) {
-            var supervisorResult = await ReviewUnattendedDeletionAsync(job, "delete_path", reason, cancellationToken)
-                .ConfigureAwait(false);
+            var supervisorResult = await ReviewUnattendedDeletionAsync(job, "delete_path", reason,
+                BuildDeletePathArguments(path, recursive, dry_run), cancellationToken).ConfigureAwait(false);
             if (supervisorResult is not null) return supervisorResult;
-            job.MarkAwaitingApproval("AI 主管审核通过");
-            job.MarkApproved();
+
         } else {
             job.MarkAwaitingApproval("等待人类在权限确认中批准");
             await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:approval", cancellationToken)
@@ -172,11 +176,11 @@ public partial class FileToolHandlers {
 
     /// <summary>构建删除计划 — 逐层枚举，显式跳过 ReparsePoint，禁止 recursive=false 删非空目录。</summary>
     private static DeletionPlan BuildDeletionPlan(IFileSystem fs, string target, bool recursive, int maxFiles, int budgetMs) {
-        var attributes = fs.GetFileAttributes(target);
         var isDirectory = fs.DirectoryExists(target);
         if (!isDirectory && !fs.FileExists(target)) {
             return EmptyPlan(target, isDirectory, "目标不存在（无可删之物）。");
         }
+        var attributes = fs.GetFileAttributes(target);
         if (attributes.HasFlag(FileAttributes.ReparsePoint)) {
             return EmptyPlan(target, isDirectory, "删除目标本身是符号链接/junction（ReparsePoint），拒绝删除。");
         }
@@ -284,27 +288,20 @@ public partial class FileToolHandlers {
         Error = error,
     };
 
-    /// <summary>硬闸 — 与 shell 侧 DeletionHardGate 同规则（0.5GB / 1000 文件 / ReparsePoint / 不完整）。</summary>
-    private static string? EvaluateDeletionPlan(DeletionPlan plan) {
-        var warnBytes = FeatureFlagCatalog.GetLong("DeletionWarnBytes");
-        var maxFiles = FeatureFlagCatalog.GetInt("DeletionMaxFiles");
-        if (plan.ReparsePointCount > 0) {
-            return $"目标子树命中 {plan.ReparsePointCount} 个符号链接/junction，递归删除可能越过目标目录，已阻断。";
-        }
-        if (DeletionFacts.IsBuildArtifactPath(plan.Target)) {
-            return null; // 编译产物可再生，用户明确允许直接删除，不走容量/文件数硬闸
-        }
-        if (plan.IsIncomplete) {
-            return "枚举不完整（扫描预算耗尽或权限/IO 异常），无法确认实际删除范围，已阻断。";
-        }
-        if (plan.TotalBytes >= warnBytes) {
-            return $"删除容量 {DeletionFacts.FormatBytes(plan.TotalBytes)} ≥ 硬阈 {DeletionFacts.FormatBytes(warnBytes)}，必须由用户手动执行。";
-        }
-        if (plan.Files.Count > maxFiles) {
-            return $"删除文件数 {plan.Files.Count} > 硬阈 {maxFiles}，必须由用户手动执行或分拆明确的小范围操作。";
-        }
-        return null;
-    }
+    /// <summary>把不可变删除计划映射为统一事实 — 硬闸、主管与审计共用同一份字段。</summary>
+    private static DeletionFacts ToDeletionFacts(DeletionPlan plan, bool isBuildArtifact) => new() {
+        TargetPath = plan.Target,
+        TotalBytes = plan.TotalBytes,
+        FileCount = plan.Files.Count,
+        DirectoryCount = plan.IsDirectory ? Math.Max(0, plan.Directories.Count - 1) : 0,
+        ReparsePointCount = plan.ReparsePointCount,
+        IsIncomplete = plan.IsIncomplete,
+        IsLowerBound = plan.IsIncomplete,
+        MaxFileBytes = plan.MaxFileBytes,
+        IsBuildArtifact = isBuildArtifact,
+        Status = DeletionPathStatus.Found,
+        Fingerprint = plan.Fingerprint,
+    };
 
     /// <summary>执行后校验 — 重新枚举目标根，统计残留对象数。</summary>
     private static int CountRemaining(IFileSystem fs, string target, bool isDirectory) {
@@ -323,12 +320,16 @@ public partial class FileToolHandlers {
         + $"\n- 规模：{plan.Files.Count} 文件 / {plan.Directories.Count} 目录 / {DeletionFacts.FormatBytes(plan.TotalBytes)}"
         + $"\n- 指纹：{plan.Fingerprint}（清单变化即变化，可用来确认前后一致）";
 
-    /// <summary>干跑预览 — 事实 + 下一步；编译产物提示直接删除，普通数据提示软删除。</summary>
-    private static string BuildDryRunText(DeletionPlan plan) {
-        var nextStep = DeletionFacts.IsBuildArtifactPath(plan.Target)
+    /// <summary>干跑预览 — 事实 + 下一步 + 硬闸提示；编译产物提示直接删除，普通数据提示软删除。</summary>
+    private static string BuildDryRunText(DeletionPlan plan, bool isBuildArtifact, string? gateWarning) {
+        var retentionDays = FeatureFlagCatalog.GetInt("DeletionTrashRetentionDays");
+        var nextStep = isBuildArtifact
             ? "确认无误后去掉 dry_run 重试；编译产物将直接物理删除，不进入项目隔离区"
-            : "确认无误后去掉 dry_run 重试；默认先移入项目隔离区 .jcc/trash（保留 7 天，可恢复）";
-        return $"删除预览（未执行，未改动任何文件）\n{BuildPlanSummary(plan)}\n- 下一步：{nextStep}";
+            : $"确认无误后去掉 dry_run 重试；默认先移入项目隔离区 .jcc/trash（保留 {retentionDays} 天，可恢复）";
+        var warning = string.IsNullOrWhiteSpace(gateWarning)
+            ? string.Empty
+            : $"\n- 硬闸提示：{gateWarning}（dry_run 只预览，执行时会被阻断）";
+        return $"删除预览（未执行，未改动任何文件）\n{BuildPlanSummary(plan)}\n- 下一步：{nextStep}{warning}";
     }
 
     /// <summary>自确认比对 — 指纹必须与当前枚举事实完全一致，空值/差异一律视为未确认。</summary>
@@ -341,52 +342,84 @@ public partial class FileToolHandlers {
         var status = string.IsNullOrWhiteSpace(providedFingerprint)
             ? "首次调用，未提供 expected_fingerprint"
             : $"提供的指纹与当前事实不一致（provided={providedFingerprint}）";
-        return $"删除自确认（AI 主管已放行审核，但未执行删除）\n{BuildPlanSummary(plan)}"
+        return $"删除自确认（尚未执行删除）\n{BuildPlanSummary(plan)}"
             + $"\n- 状态：{status}"
             + $"\n- 下一步：确认上面事实无误后，带 expected_fingerprint=\"{plan.Fingerprint}\" 再次调用才会执行；"
             + "未带或不一致不会删除任何文件。";
     }
 
-    /// <summary>无人值守删除审核 — 主管通过/不可用返回 null（放行）；拒绝/需预览返回错误结果。</summary>
+    /// <summary>无人值守删除审核 — 批准/不可用返回 null（放行）；拒绝返回错误；needPreview 返回只读预览。</summary>
     private async Task<ToolResult?> ReviewUnattendedDeletionAsync(
-        DeletionJob job, string toolName, string? reason, CancellationToken cancellationToken) {
+        DeletionJob job, string toolName, string? reason, string argumentsSummary, CancellationToken cancellationToken) {
         var supervisor = _deletionSupervisor;
-        if (supervisor is null) return null; // 主管不可用：结构化删除放行（硬闸 + 审计仍在）
+        if (supervisor is null) {
+            job.MarkAwaitingApproval("AI 主管不可用（未装配），按硬闸放行", DeletionApprovalKind.SupervisorUnavailable);
+            job.MarkApproved();
+            return null;
+        }
 
         var decision = await supervisor.ReviewAsync(new DeletionSupervisorRequest {
             ToolName = toolName,
-            Facts = ToReviewFacts(job.Plan),
+            Facts = ToReviewFacts(job),
             Reason = reason,
+            ArgumentsSummary = argumentsSummary,
         }, cancellationToken).ConfigureAwait(false);
-        if (decision is null) return null;
-        if (decision.Verdict == DeletionReviewVerdict.Approve) return null;
+        if (decision is null) {
+            job.MarkAwaitingApproval("AI 主管不可用（超时/解析失败），按硬闸放行", DeletionApprovalKind.SupervisorUnavailable);
+            job.MarkApproved();
+            return null;
+        }
 
-        job.MarkRejected(decision.Reason);
-        var message = $"⛔ AI 主管未批准删除（{decision.Verdict}）：{decision.Reason}\n{BuildPlanSummary(job.Plan)}"
+        switch (decision.Verdict) {
+            case DeletionReviewVerdict.Approve:
+                job.MarkAwaitingApproval("AI 主管批准", DeletionApprovalKind.Supervisor);
+                job.MarkApproved();
+                return null;
+            case DeletionReviewVerdict.NeedPreview:
+                job.MarkPreview(decision.Reason);
+                return BuildSupervisorPreview(job, decision.Reason);
+            default:
+                job.MarkRejected(decision.Reason, DeletionRejectionKind.SupervisorRejected);
+                return BuildSupervisorRejected(job, decision.Reason);
+        }
+    }
+
+    /// <summary>主管要求先预览 — 返回只读事实，不执行删除。</summary>
+    private static ToolResult BuildSupervisorPreview(DeletionJob job, string reason) {
+        var message = $"AI 主管要求先预览删除事实（未执行删除）：{reason}\n"
+            + BuildDryRunText(job.Plan, job.IsBuildArtifact, null);
+        return ToolResultBuilder.Success().WithText(message).Build();
+    }
+
+    /// <summary>主管拒绝 — 回显理由与解析后事实，便于 AI 调整范围。</summary>
+    private static ToolResult BuildSupervisorRejected(DeletionJob job, string reason) {
+        var message = $"⛔ AI 主管拒绝删除（{reason}）\n{BuildPlanSummary(job.Plan)}"
             + "\n- 下一步：先 dry_run 查看事实；缩小范围后重试；或把事实报告给用户。";
         return ToolResultBuilder.Error()
             .WithText(message)
             .WithDiagnostic(ToolDiagnostic.Create("DeletionSupervisorRejected", message,
-                [new DiagnosticDetail("target", job.Plan.Target), new DiagnosticDetail("verdict", decision.Verdict.ToString())],
-                ["调整范围后重试；主管拒绝不影响改用 delete_path 软删除。"]))
+                [new DiagnosticDetail("target", job.Plan.Target), new DiagnosticDetail("verdict", "Reject")],
+                ["调整范围后重试；先 dry_run 查看当前事实。"]))
             .Build();
     }
 
-    /// <summary>把删除计划映射为主管审核事实（只含计量信息）。</summary>
-    private static DeletionReviewFacts ToReviewFacts(DeletionPlan plan) => new() {
-        TargetPath = plan.Target,
-        TotalBytes = plan.TotalBytes,
-        FileCount = plan.Files.Count,
-        DirectoryCount = plan.Directories.Count,
-        ReparsePointCount = plan.ReparsePointCount,
-        IsIncomplete = plan.IsIncomplete,
-        IsBuildArtifact = DeletionFacts.IsBuildArtifactPath(plan.Target),
-        IsLowerBound = plan.IsIncomplete,
-        Fingerprint = plan.Fingerprint,
+    /// <summary>把删除作业映射为主管审核事实 — 与硬闸、审计共用同一套字段。</summary>
+    private static DeletionReviewFacts ToReviewFacts(DeletionJob job) => new() {
+        TargetPath = job.Plan.Target,
+        TotalBytes = job.Plan.TotalBytes,
+        FileCount = job.Plan.Files.Count,
+        DirectoryCount = job.Plan.IsDirectory ? Math.Max(0, job.Plan.Directories.Count - 1) : 0,
+        ReparsePointCount = job.Plan.ReparsePointCount,
+        IsIncomplete = job.Plan.IsIncomplete,
+        IsBuildArtifact = job.IsBuildArtifact,
+        IsLowerBound = job.Plan.IsIncomplete,
+        Fingerprint = job.Plan.Fingerprint,
     };
 
-    private static ToolResult BuildDeletePathError(string target, string message) {
-        var fullMessage = $"{message}\n目标：{target}";
+    private static ToolResult BuildDeletePathError(string target, string message, DeletionPlan? plan = null) {
+        var fullMessage = plan is null
+            ? $"{message}\n目标：{target}"
+            : $"{message}\n{BuildPlanSummary(plan)}";
         return ToolResultBuilder.Error()
             .WithText(fullMessage)
             .WithDiagnostic(ToolDiagnostic.Create("DeletePathRejected", fullMessage,
@@ -406,9 +439,10 @@ public partial class FileToolHandlers {
 
     /// <summary>Ask 统一闸门 — 未获人类批准时返回待授权状态，不执行任何删除。</summary>
     private static ToolResult BuildApprovalRequiredMessage(DeletionJob job) {
+        var retentionDays = FeatureFlagCatalog.GetInt("DeletionTrashRetentionDays");
         var action = job.IsBuildArtifact
             ? "编译产物将直接物理删除（不进入项目隔离区）"
-            : "默认软删除到 .jcc/trash（保留 7 天，可恢复）";
+            : $"默认软删除到 .jcc/trash（保留 {retentionDays} 天，可恢复）";
         var message = $"⛔ 删除需要人类授权（当前未获批准）\n- 作业：{job.JobId}\n{BuildPlanSummary(job.Plan)}"
             + $"\n- 下一步：让用户在权限确认中批准；{action}"
             + "\n- 预览：先调用 delete_path dry_run 查看解析事实；AI 不得自证。";
@@ -423,6 +457,9 @@ public partial class FileToolHandlers {
         try { return fs.GetFileAttributes(path).HasFlag(FileAttributes.ReparsePoint); }
         catch { return true; } // 无法判定按命中处理（fail-closed）
     }
+
+    private static string BuildDeletePathArguments(string path, bool recursive, bool dryRun) =>
+        $"path={path}; recursive={recursive}; dry_run={dryRun}";
 
     private static string ComputePathFingerprint(IReadOnlyList<string> paths) {
         if (paths.Count == 0) {

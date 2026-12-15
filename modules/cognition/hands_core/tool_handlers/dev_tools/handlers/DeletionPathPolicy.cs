@@ -15,8 +15,9 @@ internal static class DeletionPathPolicy {
 
     /// <summary>评估路径是否命中删除黑名单；命中返回原因，放行返回 null。</summary>
     /// <param name="path">已解析的绝对路径。</param>
+    /// <param name="projectRoot">项目根；非空时编译产物豁免只适用于项目内路径。</param>
     /// <returns>拒绝原因；放行返回 null。</returns>
-    internal static string? Evaluate(string path) {
+    internal static string? Evaluate(string path, string? projectRoot = null) {
         if (!FeatureFlagCatalog.GetBool("DeletionProtectSystemPaths")) return null;
         if (string.IsNullOrWhiteSpace(path)) return null;
 
@@ -44,10 +45,6 @@ internal static class DeletionPathPolicy {
             return $"拒绝删除数据库文件（{extension}）。";
         }
 
-        if (DeletionFacts.IsBuildArtifactPath(fullPath)) {
-            return null; // 编译产物可再生，用户明确允许删除（默认仍走软删除）
-        }
-
         // 系统临时目录是合法清理场景（我们的验收/构建产物也在其下）；只跳过系统目录保护，
         // 盘根/.git/数据库文件的检查仍生效。
         var isUnderTemp = IsUnder(fullPath, Path.GetTempPath());
@@ -65,6 +62,11 @@ internal static class DeletionPathPolicy {
                         StringComparison.OrdinalIgnoreCase)) {
                 return "拒绝删除用户主目录根本身。";
             }
+        }
+
+        // 编译产物豁免必须晚于受保护路径检查，且只适用于项目根内的构建输出。
+        if (DeletionFacts.IsBuildArtifactPath(fullPath, projectRoot)) {
+            return null;
         }
 
         return null;

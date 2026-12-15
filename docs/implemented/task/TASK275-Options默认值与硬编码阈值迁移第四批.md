@@ -1,6 +1,7 @@
-# TASK274 Options 默认值与硬编码阈值迁移第四批（127 项主目录 + 1 项 TUI）
+# TASK275 Options 默认值与硬编码阈值迁移第四批（127 项主目录 + 1 项 TUI）
 
 - 状态：已完成（2026-12-16）
+- 编号说明：合并后复核发现与走查第三十五批（#1048，先合并）同占 TASK274，按先合并先占用规则改号为 TASK275（文档、标题、ADR §14、README 同步）。
 - 关联：[ADR 0213 §14](../../proposed/adr/security_concurrency/0213-execution-tool-registry-and-feature-flag-yaml.md)、[TASK271](TASK271-编译期常量与模式匹配阈值迁移第三批.md)、[TASK268](TASK268-台账剩余项收口与编译期超参数迁移.md)
 - 起点：main `3f7ecc3ee`（PR #1046 合并后，工作区按用户要求先 `reset --hard origin/main`）
 - 用户输入：「继续,你要先reset」——先回到最新主干，再把上一批（编译期/默认参数）之外的最大一类未迁移项一次清完。

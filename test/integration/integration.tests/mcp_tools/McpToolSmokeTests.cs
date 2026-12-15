@@ -356,7 +356,8 @@ public sealed class McpToolSmokeTests {
         var deleteResult = await ctx.Gateway.ExecuteAsync("file_delete", deleteArgs, CancellationToken.None).ConfigureAwait(true);
         deleteResult.IsError.Should().BeTrue("file_delete 应被安全规则阻止(AGENTS.md 禁止删除)");
         var deleteText = deleteResult.Content.FirstOrDefault()?.Text ?? "";
-        deleteText.Should().Contain(JoinCode.Abstractions.Constants.TrashDirectoryCatalog.Name, "错误提示应引导移动到归档目录");
+        deleteText.Should().Contain("delete_path", "错误提示应引导改用结构化删除");
+        deleteText.Should().Contain(".jcc/trash", "应明确默认软删除去向");
     }
 
     /// <summary>

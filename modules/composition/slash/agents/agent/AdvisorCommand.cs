@@ -71,7 +71,8 @@ public sealed class AdvisorCommand(IModelConfigLoader? modelConfigLoader = null)
             // 此时直接拒绝会误伤合法模型；至少明确告知「无法校验」，避免用户把拼错当成已生效。
             if (allModelIds.Count == 0) {
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}当前没有可用模型清单，无法校验顾问模型 {args}；已保存。{AnsiStyleEnumConstants.Reset}");
-                TerminalHelper.WriteLine("运行 /model 查看当前可用的模型 ID。");
+                var provider = ModelAvailabilityHint.ResolveProvider(context.GetCommandServices().WorkflowConfig?.Provider?.Vendor);
+                TerminalHelper.WriteLine(ModelAvailabilityHint.EmptyCatalogGuide(provider));
             }
 
             advisorService.SetAdvisorModel(args);

@@ -88,17 +88,13 @@ public sealed class ConfigCommand : ChatCommandBase {
         var value = string.Join(" ", args[2..]);
 
         // 说明文字取自唯一清单 —— 与 config_set/config_list 用的是同一份描述
+        // 不在清单里的键在这里不拦：真正写不进去时由下方失败分支统一报「不在已知配置项清单」，
+        // 避免先预告「可能失败」再报「设置失败」两条重复消息；拼写建议只附在那一条失败消息里。
+        var unknownKeyHint = string.Empty;
         if (ConfigKeyRegistry.Get(key) is { } setting) {
             TerminalHelper.WriteLine($"  {key}: {setting.Description}");
         } else {
-            // 不在清单里的键：不拦（插件/历史键仍可能被别的代码读取），但必须说清楚，
-            // 否则打字错误会静默写进 settings.yml —— 用户以为改了，运行时读的是另一个键
-            // 建议来自唯一清单 —— 与 config_get 的 UnknownSetting 诊断同一份算法
-            var hint = string.Join(", ", ConfigKeyRegistry.Suggest(key));
-            TerminalHelper.WriteLine(
-                $"{TerminalColors.Warning}注意: '{key}' 不在已知配置项里，写入可能失败。" +
-                (hint.Length > 0 ? $" 你是不是想用: {hint}？" : " 已知项见 /config list。") +
-                $"{AnsiStyleEnumConstants.Reset}");
+            unknownKeyHint = string.Join(", ", ConfigKeyRegistry.Suggest(key));
         }
 
         // profile 指向 vendor 预设名；写进未知名后 /vendor 无法切换、运行态也没有对应端点。
@@ -164,7 +160,9 @@ public sealed class ConfigCommand : ChatCommandBase {
             // 写盘失败（含「路径无法解析，什么都没写」）不能报成功 —— 否则用户以为改了，下次启动还是旧值。
             // 原因不能写「见上方日志」：CLI 里上方什么都没有，用户只能干瞪眼。
             var reason = ConfigKeyRegistry.Get(key) is null
-                ? "该键不在已知配置项清单，未写入；用 /config list 查看可写键"
+                ? unknownKeyHint.Length > 0
+                    ? $"该键不在已知配置项清单，未写入；你是不是想用: {unknownKeyHint}？ 用 /config list 查看可写键"
+                    : "该键不在已知配置项清单，未写入；用 /config list 查看可写键"
                 : "未能写入配置文件；设 JCC_DEBUGLOG=1 重跑可看详细日志";
             TerminalHelper.WriteLine($"{TerminalColors.Error}设置失败: {key}（{reason}）{AnsiStyleEnumConstants.Reset}");
             return;

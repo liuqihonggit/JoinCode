@@ -158,6 +158,19 @@ public sealed class AdvisorCommandTest {
     }
 
     [Fact]
+    public async Task Execute_UnknownModel_EmptyCatalog_GuidesToStatusInsteadOfModelList() {
+        var service = new Mock<IAdvisorService>();
+        var loader = LoaderWithModels();
+        var (cmd, context, _) = Arrange(arguments: "any-model", service: service, loader: loader);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前没有可用模型清单，无法校验顾问模型 any-model");
+        output.Should().Contain("可运行 /status 查看 API 密钥状态", "空清单时排查入口与 /model 共用同一口径，不再让用户去 /model 看一个空列表");
+        output.Should().NotContain("运行 /model 查看当前可用的模型 ID");
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new AdvisorCommand();
         cmd.Name.Should().Be("advisor");

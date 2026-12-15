@@ -1,7 +1,7 @@
 namespace NativeTui.Core.Repl;
 
 /// <summary>
-/// 「需要外壳引用」的 REPL 引擎装饰器（TASK158）。
+/// 「需要外壳引用」的 REPL 引擎装饰器（TASK258）。
 /// <para><b>为什么是接口而不是「inner is CommandPickerEngine」</b>：装饰层数是会变的 ——
 /// TASK078 在透明化层与选择器层之间插入了澄清层之后，两处按具体类型判断的传播同时失效，
 /// <c>CommandPickerEngine._shell</c> 恒为 null，<c>/vendor</c> 与 <c>/model</c> 的选择器再也打不开

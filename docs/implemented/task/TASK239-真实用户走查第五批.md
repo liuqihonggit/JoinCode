@@ -1,9 +1,9 @@
-# TASK193 真实用户走查第五批（日常命令与自我诊断）
+# TASK239 真实用户走查第五批（日常命令与自我诊断）
 
 - 状态：已完成（2026-12-12）
 - 起点基线：`0c7d5982a`（#986、#987 合入后的 main）。前 4 条真机发现与 #986 重叠，rebase 时按上游实现为准合并；`/code-index` 参数守卫与 #987 完全重叠，本批去重，不重复提交。
 - 本轮做过的两次上游 rebase 已全部对齐上游实现；最终提交 11 个，每个都经过编译 + 真机复验。
-- 规矩继承 [TASK191](./TASK191-真实用户走查第三批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、三路径复验、P1→P3 排序、不删文件、不自动 pull、不并行提交。
+- 规矩继承 [TASK237](./TASK237-真实用户走查第三批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、三路径复验、P1→P3 排序、不删文件、不自动 pull、不并行提交。
 
 ## 1. 本批额外约束
 

@@ -1,4 +1,4 @@
-# TASK158 — TUI 选择器回调的进程级证据（顺带修掉 Attach 断链）
+# TASK258 — TUI 选择器回调的进程级证据（顺带修掉 Attach 断链）
 <!-- TASK-STATUS
 status: in_progress
 evidence: 
@@ -77,7 +77,7 @@ TASK078 插入澄清层之前，链是 `transparency → picker`，类型判断�
 
 修复前：前两条红（列表提供者调用 0 次），第三条绿。
 
-### 进程级（`task158_tui_picker_probe.py`，两场景 11 条全 PASS）
+### 进程级（`task258_tui_picker_probe.py`，两场景 11 条全 PASS）
 
 探针只做四件事：ConPTY 起 TUI、敲一轮、`/vendor`（或 `/model`）无参回车、方向键把焦点挪到目标行再回车、再敲一轮。
 焦点位置**每步都从屏幕复核**（选择器行渲染形如 `❯ 2. anthropic`），不靠「按几次↓」的假设。

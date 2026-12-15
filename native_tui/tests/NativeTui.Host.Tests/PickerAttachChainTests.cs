@@ -1,14 +1,14 @@
 namespace NativeTui.Host.Tests;
 
 /// <summary>
-/// 选择器装饰链的 Attach 传播（TASK158）。
+/// 选择器装饰链的 Attach 传播（TASK258）。
 /// <para><b>为什么需要</b>：TUI 的引擎是三层装饰 —— <c>PromptTransparencyEngine</c> →
 /// <c>ClarifyModeEngine</c> → <c>CommandPickerEngine</c>（vendor 外层包 model 内层），
 /// <c>ReplShell</c> 只拿到最外层，选择器靠 <c>Attach(shell)</c> 拿外壳引用。</para>
 /// <para>真实的坏味道在传播条件：两个上层装饰器都写成「<c>inner is CommandPickerEngine</c> 才往下传」
 /// （同文件同族互知）。一旦中间插入第三个装饰器，链就断了 —— <c>CommandPickerEngine._shell</c> 恒为 null，
 /// <c>Submit</c> 的拦截分支永不成立，于是 <c>/vendor</c> 去执行命令打印清单、选择器根本不出来。
-/// 生产里这正是 TASK158 现场观察到的现象，而单测因为各自只装饰一层，一直没照出来。</para>
+/// 生产里这正是 TASK258 现场观察到的现象，而单测因为各自只装饰一层，一直没照出来。</para>
 /// </summary>
 public sealed class PickerAttachChainTests {
     private static readonly ModelPickerItem[] VendorItems = [new("anthropic", "Anthropic", "默认模型: x", IsCurrent: false)];

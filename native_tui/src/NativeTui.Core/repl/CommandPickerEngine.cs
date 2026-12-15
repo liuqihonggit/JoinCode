@@ -34,7 +34,7 @@ public sealed class CommandPickerEngine(
     ///（组装方只 Attach 最外层，内层拦截依赖 shell 引用；同文件同族互知，类型耦合可接受）。</summary>
     public void Attach(ReplShell shell) {
         _shell = shell;
-        // 按能力往内传（不是按具体类型）：叠层装饰的层数会变，类型判断迟早漏一层（TASK158）。
+        // 按能力往内传（不是按具体类型）：叠层装饰的层数会变，类型判断迟早漏一层（TASK258）。
         if (inner is IShellAttachable nested) {
             nested.Attach(shell);
         }

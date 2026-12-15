@@ -1,4 +1,4 @@
-# TASK229 真实用户走查第二十三批 — 配置持久化与错误噪音
+# TASK251 真实用户走查第二十三批 — 配置持久化与错误噪音
 
 - 起点：`w2 = 4cba6fea0`（PR #1019 合并后，`w2 == origin/main`）。
 - 方式：真实用户路径逐条执行 `/vim`、`/config`、`/session`、`/insights`、`/falv`、`/room`、`/bridge`、`/permissions` 等命令；先收集 20+ 个入口，再集中在配置读写、用户可见错误和空状态三类修复。

@@ -1,4 +1,4 @@
-# TASK211 — 公平轮盘辩论发言机制实现清单
+# TASK262 — 公平轮盘辩论发言机制实现清单
 
 > 状态：completed（功能与真机验收全部完成；PR 按用户 2026-12-12 决定暂缓，代码留本地 w4 分支）
 > 日期：2026-12-11
@@ -8,7 +8,7 @@
 ## 任务清单（完成即打勾）
 
 ### P1 纯逻辑层（L0，确定性单测）
-- [x] T1.1 落文档：DSG060 设计 + ADR 0203 决策 + TASK211 清单
+- [x] T1.1 落文档：DSG060 设计 + ADR 0203 决策 + TASK262 清单
 - [x] T1.2 `SpeakingMode` 枚举（FreeChat/RoundRobin）
 - [x] T1.3 `RoundRobinState` record（cursor/round/spoken/waterline）
 - [x] T1.4 `SpeechChoice` + `SpeechOption` + `RoundTurn` + `AdvanceResult` DTO

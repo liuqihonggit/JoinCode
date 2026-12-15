@@ -1,7 +1,7 @@
 namespace JoinCode.ChatCommands;
 
 /// <summary>
-/// <c>/room</c> 命令 — 多模型聊天室的 TUI 入口：开场、发言、看记录、看账单、管额度（DSG061 / TASK212 P7）。
+/// <c>/room</c> 命令 — 多模型聊天室的 TUI 入口：开场、发言、看记录、看账单、管额度（DSG061 / TASK263 P7）。
 /// <para>
 /// 设计取向：用户不该为了开会去手敲 MCP 工具 JSON。最常用的一条路径是
 /// <c>/room init</c> → 改 <c>.jcc/meeting.json</c> → <c>/room new</c> → <c>/room</c> 一直回车往下推进。

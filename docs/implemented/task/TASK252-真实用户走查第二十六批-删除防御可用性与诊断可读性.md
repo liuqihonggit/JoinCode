@@ -1,4 +1,4 @@
-# TASK232 真实用户走查第二十六批 — 删除防御可用性与诊断可读性
+# TASK252 真实用户走查第二十六批 — 删除防御可用性与诊断可读性
 
 - 起点：`w2 = b29909bf4`（#1025「执行工具 YAML 注册与结构化删除防护」合并后，`w2 == origin/main`）。
 - 方式：以真实用户身份用 `jcc -p '<prompt>'` + 本地 MockServer 剧本（`.xxx/ux26/run-mock.ps1`）驱动真实工具调用，扫 #1025 新面：`delete_path`、`delete_path` 的 `dry_run` 预览、`powershell` 内的 `Remove-Item`、`/doctor` 的 `[执行工具]` / `[安全开关]`、删除阈值。共 12 条候选，全部带真机日志。

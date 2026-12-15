@@ -1,4 +1,4 @@
-# TASK212 — 多模型会议系统配置驱动架构实现清单
+# TASK263 — 多模型会议系统配置驱动架构实现清单
 
 > 状态：done（P0 方案 / P1 成员模型字段 / P2 双层账本 / P3 掉线提示 / P4 配置驱动 / P5 真实调用链路 全部落地并真机验收；A7 YAML 零件登记实测后判定不做，理由见 P4.2）
 > 日期：2026-12-12
@@ -11,7 +11,7 @@
 - [x] P0.1 调研模型接入点/额度/零件化现状（源码坐实）
 - [x] P0.2 落 DSG061 设计（两层边界 + 三层组装 + JSON 样例 + 双层额度 + 零件清单）
 - [x] P0.3 落 ADR 0204 架构决策（两层分离 + 零件化 + 成员级连接画像）
-- [x] P0.4 落 TASK212 清单与四列验收表
+- [x] P0.4 落 TASK263 清单与四列验收表
 
 ### P1 成员模型字段与连接画像
 - [x] P1.1 `TeamMemberInfo` 增 `ModelRef{Provider,ModelId,Endpoint,ApiKeyEnv,QuotaUsd}` + JsonContext 显式注册 `ModelRef`（record 属性随 `List<TeamMemberInfo>` 自动可达）

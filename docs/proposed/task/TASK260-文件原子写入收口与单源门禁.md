@@ -1,4 +1,4 @@
-# TASK161 文件原子写入收口与单源门禁
+# TASK260 文件原子写入收口与单源门禁
 <!-- TASK-STATUS
 status: in_progress
 evidence: 
@@ -8,11 +8,11 @@ updated: 2026-12-06
 
 - 状态: done
 - 日期: 2026-12-01
-- 关联: TASK160、ADR 0158 D6
+- 关联: TASK259、ADR 0158 D6
 
 ## 背景
 
-TASK160 修掉的 Delete 自锁，根因不是锁本身，而是同一套「取租约 → 写临时文件 → rename」
+TASK259 修掉的 Delete 自锁，根因不是锁本身，而是同一套「取租约 → 写临时文件 → rename」
 在 `FileWriter`、`FileEditor`、`ThrottledFileService`、`FileOperationService` 里各写了一份，
 共 9 处租约获取点，每处自带 `IsTestEnvironment() ? 5s : 30s` 与错误处理。
 改一处、漏一处就会重新长出自锁；流追踪只能事后兜住，不能阻止新增副本。
@@ -105,10 +105,10 @@ Windows 本地跑不出来（`/test` 映射到盘根，普通用户可建目录�
 
 ## 后续进展
 
-本节原列「5 个公开类型合并为 `FileLease`」为下一步可选项，已由 TASK162 完成：
+本节原列「5 个公开类型合并为 `FileLease`」为下一步可选项，已由 TASK261 完成：
 `FileLock` / `BatchLock` / `BatchLockResult` / `FileLockService` 归档，公开类型收敛为
 `NamedMutexMailboxLock` 一个；多路径租约由 internal `MultiLease` 统一排序并共享超时预算。
-TASK162 §5 记录了当时未做的命名重命名与 `CrossProcessLock` 简化，本轮决定不做（命名纯债务、租约重写风险大于收益）。
+TASK261 §5 记录了当时未做的命名重命名与 `CrossProcessLock` 简化，本轮决定不做（命名纯债务、租约重写风险大于收益）。
 后续批次又收紧了三处租约语义：`MultiLease` 按操作系统选路径比较器（Linux 上不再折叠大小写不同的路径）、
 进程内占位与跨进程租约共享单一超时预算（不再 2×timeout）、继承流兄弟任务按保守同链重入处理并补测试。
 `MailboxActor` 的跨进程标记已读也改为从读取开始持租约，消除读-改-写窗口丢追加。

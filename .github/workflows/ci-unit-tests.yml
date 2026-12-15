@@ -303,6 +303,11 @@ jobs:
       - name: Verify hardcoded const classification ledger
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ConstClassification.py
+      # 任务文档编号唯一性：两条并行编号线（走查批次 / 主线迁移）曾导致同号多文件。
+      # TASK152+ 强唯一且标题与文件名一致；TASK151 及以前的 32 组归档重号基线冻结（只减不增）。
+      - name: Verify TASK numbering uniqueness
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Verify-TaskNumbering.py
       - name: Verify parked ledger discipline
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ParkedParts.py

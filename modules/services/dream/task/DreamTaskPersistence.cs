@@ -79,7 +79,7 @@ public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence
         // TASK159 — 这里**不能**再自己取文件租约（NamedMutexMailboxLock.AcquireAsync）：
         // IFileOperationService.WriteFileAsync 内部已经对同一文件加锁（→ AtomicFile.WriteAsync）。
         // 同进程的租约是排他的，外层持着再让内层抢同一个 key = 自己等自己，直到 30s 超时或取消
-        // （TASK160 起内层会立即抛「重入」，但结论不变：外层不该再加锁）。
+        // （TASK259 起内层会立即抛「重入」，但结论不变：外层不该再加锁）。
         // 症状是「整合的 LLM 已经回了、写进度文件却卡住」——真机表现为整个整合永远跑不完，
         // 单元测试用 mock 掉 IFileOperationService 时看不见这一层。
         var json = JsonSerializer.Serialize(dto, DreamJsonContext.Default.DreamTaskDto);
@@ -98,7 +98,7 @@ public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence
 
         try {
             // 不在这里另加锁：写入方是「临时文件 + MoveFile(overwrite)」原子替换，
-            // 读侧用 FileShare.ReadWrite 直接读快照即可；外层锁只增加自锁面（TASK160）。
+            // 读侧用 FileShare.ReadWrite 直接读快照即可；外层锁只增加自锁面（TASK259）。
             var result = await _fileOperationService.ReadFileAsync(filePath, cancellationToken: ct).ConfigureAwait(false);
             if (!result.Success) {
                 return null;
@@ -146,7 +146,7 @@ public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence
         ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
         var filePath = GetFilePath(taskId);
 
-        // TASK160 — 与 SaveAsync 同理：IFileOperationService.DeleteFileAsync 内部已经加锁，
+        // TASK259 — 与 SaveAsync 同理：IFileOperationService.DeleteFileAsync 内部已经加锁，
         // 外层再拿同一把锁会被重入守卫当场拒绝（旧实现则是等 30s 超时后把失败吞成 false）。
         await _fileOperationService.DeleteFileAsync(filePath, ct).ConfigureAwait(false);
 

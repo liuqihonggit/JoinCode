@@ -1,4 +1,4 @@
-# TASK191 真实用户走查第三批（CLI 契约与错误路径）
+# TASK237 真实用户走查第三批（CLI 契约与错误路径）
 
 - 状态：待合并（2026-12-11；17 个提交，分支 `w2`，目标 `main`）
 - 起点基线：`353add092`；开始时 `git status --short --branch` 为 `## w2...origin/w2`，无未提交变更；备份 `.xxx/ux-20261211-baseline.bundle` 已 `git bundle verify`。

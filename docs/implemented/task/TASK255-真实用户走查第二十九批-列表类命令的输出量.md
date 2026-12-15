@@ -1,4 +1,4 @@
-# TASK235 真实用户走查第二十九批 — 列表类命令的输出量
+# TASK255 真实用户走查第二十九批 — 列表类命令的输出量
 
 - 起点：`w2 = 9f36592fa`（#1032 合并后，`w2 == origin/main`）。
 - 方式：以全新用户身份（独立 `JCC_APP_DATA_FOLDER`）逐条跑列表类命令——`/tools`、`/env`、`/mcp list`、`/permissions list|pending`、`/agents list`、`/tasks list`、`/skills list`、`/hooks list`、`/plugin list`、`/workflows list`、`/tag list`、`/session list`——先用行数量出「哪条会把终端冲掉」，再看空状态是否给下一步。共 5 条候选。

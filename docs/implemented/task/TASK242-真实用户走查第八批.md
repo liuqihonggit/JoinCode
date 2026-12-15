@@ -1,8 +1,8 @@
-# TASK196 真实用户走查第八批（配置与文件会话命令）
+# TASK242 真实用户走查第八批（配置与文件会话命令）
 
 - 状态：进行中（2026-12-12）
 - 起点基线：`85c407c9f`（#993 合入后的 main，分支 `w2` 与其同步）。
-- 规矩继承 [TASK194](./TASK194-真实用户走查第六批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、P1→P3 排序、不删文件、不自动 pull、不并行提交。
+- 规矩继承 [TASK240](./TASK240-真实用户走查第六批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、P1→P3 排序、不删文件、不自动 pull、不并行提交。
 - 本批边界：配置档（`/profile`、`/vendor`、`/config`）、状态栏（`/statusline`）、信任目录（`/trust`）、文件与会话类（`/files`、`/diff`、`/summary`、`/share`）；不重复 #986–#993 已修项。
 
 ## 1. 问题台账

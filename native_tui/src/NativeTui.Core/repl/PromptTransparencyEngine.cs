@@ -13,7 +13,7 @@ public sealed class PromptTransparencyEngine(IReplEngine inner) : IReplEngine, I
     /// <summary>绑定外壳（new ReplShell(装饰器) 之后调用一次）— 叠层装饰时递归传播内层同族。</summary>
     public void Attach(ReplShell shell) {
         _shell = shell;
-        // 按能力往内传：中间可以再插任意层装饰（澄清层就是这么插进来的，TASK158）。
+        // 按能力往内传：中间可以再插任意层装饰（澄清层就是这么插进来的，TASK258）。
         if (inner is IShellAttachable nested) {
             nested.Attach(shell);
         }

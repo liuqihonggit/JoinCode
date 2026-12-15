@@ -1,4 +1,4 @@
-# TASK162 锁设施公开面收口：流追踪下沉与去结果对象
+# TASK261 锁设施公开面收口：流追踪下沉与去结果对象
 <!-- TASK-STATUS
 status: in_progress
 evidence: 
@@ -8,19 +8,19 @@ updated: 2026-12-06
 
 ## 1. 背景
 
-TASK161 把「取租约 → 临时文件 → rename」收口到 `AtomicFile`，文件服务内租约获取点从 9 处降到 2 处。
+TASK260 把「取租约 → 临时文件 → rename」收口到 `AtomicFile`，文件服务内租约获取点从 9 处降到 2 处。
 但锁设施本身仍是 6 个文件 902 行、5 个公开类型（`FileLock`、`BatchLock`、`BatchLockResult`、
 `FileLockService`、`NamedMutexMailboxLock`），存在两处结构问题：
 
-1. **重入守卫挂在包装层，直连调用者拿不到。** 同链重入检测（TASK160）实现在 `FileLock` 里，
+1. **重入守卫挂在包装层，直连调用者拿不到。** 同链重入检测（TASK259）实现在 `FileLock` 里，
    而 `AgentDiscoveryService`、`MailboxActor`、`PithosKvStoreLeaseFactory` 都直接调
    `NamedMutexMailboxLock.AcquireAsync`（5 参重载，`flowIds = null`）。这些调用点一旦自锁，
-   仍然要等满 10s/30s 超时——正是 TASK160 判定为「把自锁伪装成慢调用」的形态。
+   仍然要等满 10s/30s 超时——正是 TASK259 判定为「把自锁伪装成慢调用」的形态。
 2. **单路径也要穿过整套批量机制。** `FileLockService.AcquireAsync` 只是
    「单元素批量」→ 排序去重 → `FileLock` → `NamedMutexMailboxLock`。
    调用方还要处理 `BatchLockResult.Success` 与 `GetLock()`，忘记检查就静默跳过写入。
 
-另外发现 TASK160 引入的一个副作用：`LeaseFlowContext.Enter()` 把父节点设为
+另外发现 TASK259 引入的一个副作用：`LeaseFlowContext.Enter()` 把父节点设为
 `s_current` 上一个节点，但释放时只置失效、不摘链。链长因此等于「本 async 流累计取过多少次租约」，
 而每次获取都要 `ActiveIds()` 遍历整条链 —— 长生命周期流（一次任务顺序写上千个文件）退化成 O(n²)。
 

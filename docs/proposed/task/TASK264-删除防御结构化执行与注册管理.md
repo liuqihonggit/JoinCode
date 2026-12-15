@@ -1,4 +1,4 @@
-# TASK231. 删除防御结构化执行与注册管理
+# TASK264. 删除防御结构化执行与注册管理
 
 <!-- TASK-STATUS
 status: in_progress
@@ -92,7 +92,7 @@ updated: 2026-12-14
 - [x] 编译产物直删：`bin/obj/build/artifacts/TestResults/coverage/dist` 豁免容量/文件数硬闸，直接物理删除、不进回收站
 - [x] 间接删除展开：`bash -c` / `xargs` / `find -exec` 内层命令按同一事实闸评估
 - [x] `/doctor` 增加 `[执行工具]` 与 `[安全开关]` 诊断节
-- [x] 文档：ADR 0213、TASK231、更新 `docs/README.md`
+- [x] 文档：ADR 0213、TASK264、更新 `docs/README.md`
 
 ### 阶段二（后续切片）
 
@@ -215,7 +215,7 @@ Gen-UserReferenceDocs.py --check         → [OK] 参考页与源码一致
 
 > A = 正常路径，B = 阻断/边界路径。全部由真实 `jcc mcp_call` 执行，单测仅作回归，不作为验收依据。
 >
-> 注：A12/A13 是 TASK236 之前的 `mcp_call` 直调验收；TASK236 后 `delete_path` / `file_delete` 的非 `dry_run` 执行必须先经人类授权，直调返回 `AwaitingApproval`，见 TASK236。
+> 注：A12/A13 是 TASK257 之前的 `mcp_call` 直调验收；TASK257 后 `delete_path` / `file_delete` 的非 `dry_run` 执行必须先经人类授权，直调返回 `AwaitingApproval`，见 TASK257。
 
 | 编号 | 端 | 场景 | 真机命令 / 开关 | 实际结果 |
 |---|---|---|---|---|

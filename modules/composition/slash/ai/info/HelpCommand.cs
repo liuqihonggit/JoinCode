@@ -118,8 +118,30 @@ public sealed class HelpCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"分类: {info.Category.ToValue()}");
         TerminalHelper.WriteLine($"描述: {info.Description}");
         TerminalHelper.WriteLine($"用法: {info.Usage}");
-        if (!string.IsNullOrWhiteSpace(info.ArgumentHint)) {
+        if (info.Arguments is { Count: > 0 } arguments) {
+            TerminalHelper.WriteLine("参数:");
+            foreach (var arg in arguments) {
+                var type = string.IsNullOrWhiteSpace(arg.ItemsType) ? arg.Type : $"{arg.Type}<{arg.ItemsType}>";
+                var required = arg.Required ? "必填" : "可选";
+                var defaultText = string.IsNullOrWhiteSpace(arg.Default) ? string.Empty : $"，默认: {arg.Default}";
+                TerminalHelper.WriteLine($"  {arg.Name} ({type}，{required}{defaultText}) {arg.Description}");
+                if (arg.Enum is { Length: > 0 }) {
+                    TerminalHelper.WriteLine($"    可选值: {string.Join(", ", arg.Enum)}");
+                }
+                if (!string.IsNullOrWhiteSpace(arg.ItemsDescription)) {
+                    TerminalHelper.WriteLine($"    元素: {arg.ItemsDescription}");
+                }
+            }
+        } else if (!string.IsNullOrWhiteSpace(info.ArgumentHint)
+            && !string.Equals(info.ArgumentHint, info.Usage, StringComparison.Ordinal)) {
             TerminalHelper.WriteLine($"参数: {info.ArgumentHint}");
+        }
+
+        if (info.Examples is { Count: > 0 } examples) {
+            TerminalHelper.WriteLine("示例:");
+            foreach (var example in examples) {
+                TerminalHelper.WriteLine($"  {example}");
+            }
         }
 
         if (info.Aliases.Length > 0) {

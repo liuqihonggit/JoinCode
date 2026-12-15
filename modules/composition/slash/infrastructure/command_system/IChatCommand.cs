@@ -26,13 +26,29 @@ public static class ChatCommandContextExtensions {
 /// </summary>
 public abstract class ChatCommandBase : IChatCommand {
     private readonly ChatCommandAttribute? _attr;
+    private readonly Lazy<IReadOnlyList<ChatCommandArgumentInfo>> _argumentInfos;
 
     /// <summary>
     /// 构造 — 反射读取类型上的 ChatCommandAttribute 特性缓存到 _attr
     /// </summary>
     protected ChatCommandBase() {
         _attr = GetType().GetCustomAttributes(typeof(ChatCommandAttribute), false).Cast<ChatCommandAttribute>().FirstOrDefault();
+        _argumentInfos = new Lazy<IReadOnlyList<ChatCommandArgumentInfo>>(LoadArgumentInfos);
     }
+
+    private IReadOnlyList<ChatCommandArgumentInfo> LoadArgumentInfos() => GetType()
+        .GetCustomAttributes(typeof(ChatCommandArgAttribute), false)
+        .Cast<ChatCommandArgAttribute>()
+        .Select(a => new ChatCommandArgumentInfo(
+            a.Name,
+            a.Type,
+            a.Description,
+            a.Required,
+            a.Default,
+            a.Enum ?? [],
+            a.ItemsType,
+            a.ItemsDescription))
+        .ToArray();
 
     /// <summary>命令名称 — 从特性读取</summary>
     public virtual string Name => _attr?.Name ?? string.Empty;
@@ -44,6 +60,15 @@ public abstract class ChatCommandBase : IChatCommand {
     public virtual string[] Aliases => _attr?.Aliases ?? [];
     /// <summary>参数提示文本 — 从特性读取</summary>
     public virtual string ArgumentHint => _attr?.ArgumentHint ?? string.Empty;
+
+    /// <summary>
+    /// 结构化参数说明 — 从 <see cref="ChatCommandArgAttribute"/> 读取并缓存，供 /help &lt;命令&gt; 显示每个参数的含义/必填/枚举/默认值。
+    /// 与源码生成器写入 MCP schema 的是同一份特性，避免帮助与 AI 调用口径漂移。
+    /// </summary>
+    public virtual IReadOnlyList<ChatCommandArgumentInfo> Arguments => _argumentInfos.Value;
+
+    /// <summary>典型用法示例 — 从特性读取</summary>
+    public virtual IReadOnlyList<string> Examples => _attr?.Examples ?? [];
     /// <summary>是否隐藏命令 — 从特性读取</summary>
     public virtual bool IsHidden => _attr?.IsHidden ?? false;
 

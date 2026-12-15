@@ -22,6 +22,11 @@ public sealed class ChatCommandAttribute : Attribute {
     /// <summary>获取参数提示。</summary>
     public string ArgumentHint { get; init; } = string.Empty;
 
+    /// <summary>
+    /// 典型用法示例 — /help &lt;命令&gt; 逐行展示，帮助用户照抄验证；只写真实可执行的完整命令。
+    /// </summary>
+    public string[] Examples { get; init; } = Array.Empty<string>();
+
     /// <summary>获取命令是否隐藏。</summary>
     public bool IsHidden { get; init; }
 

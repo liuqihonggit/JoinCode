@@ -4,10 +4,10 @@ namespace JoinCode.ChatCommands;
 /// /config 命令 — 管理配置设置
 /// 支持获取、设置、列出、移除配置项,提供已知配置项的元数据描述
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Config, Description = "管理配置设置", Usage = "/config [get|set|list|remove] [key] [value]", Category = ChatCommandCategory.Config, ArgumentHint = "[get|set|list|remove]", IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "配置操作", Enum = [ConfigActionEnumConstants.Get, ConfigActionEnumConstants.Set, ConfigActionEnumConstants.List, ConfigActionEnumConstants.Remove])]
-[ChatCommandArg("key", Type = "string", Description = "配置键名")]
-[ChatCommandArg("value", Type = "string", Description = "配置值（set 操作时需要）")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Config, Description = "管理配置设置", Usage = "/config [list|get|set|remove] [key] [value]", Category = ChatCommandCategory.Config, ArgumentHint = "[list|get|set|remove]", Examples = ["/config", "/config get profile", "/config set fastMode true"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "配置操作: list=查看当前配置与已知项(默认), get=读取单个键, set=写入键值, remove=移除单个键恢复默认", Enum = [ConfigActionEnumConstants.List, ConfigActionEnumConstants.Get, ConfigActionEnumConstants.Set, ConfigActionEnumConstants.Remove])]
+[ChatCommandArg("key", Type = "string", Description = "配置键名（get/set/remove 时需要）")]
+[ChatCommandArg("value", Type = "string", Description = "配置值（set 时需要；含空格时直接写在后面）")]
 public sealed class ConfigCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /config 命令 — 根据子命令分发到对应配置操作

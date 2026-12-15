@@ -29,6 +29,7 @@ public sealed class PrivacySettingsCommandTest {
         output.Should().Contain("遥测:").And.Contain("未启用");
         output.Should().Contain("分析:").And.Contain("未启用");
         output.Should().Contain("崩溃报告:").And.Contain("未启用");
+        output.Should().Contain("修改: /privacy-settings telemetry on|off");
     }
 
     [Fact]

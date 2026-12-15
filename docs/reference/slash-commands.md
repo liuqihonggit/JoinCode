@@ -15,7 +15,7 @@
 | `/assistant` | 长期助手模式 | action=on\|off\|status | — | — | — |
 | `/buddy` | 查看你的伙伴精灵 | — | — | — | 是 |
 | `/generate` | 生成代码 | description* | — | — | — |
-| `/memory` | 编辑记忆文件 | action=edit\|open\|add\|search\|list\|db\|stats\|health\|cleanup | mem | — | — |
+| `/memory` | 编辑记忆文件 | action=list\|search\|add\|edit\|open\|db\|stats\|health\|cleanup | mem | — | — |
 | `/plan` | 计划模式管理 | action=on\|off\|status\|open, description | — | 是 | — |
 | `/room` | 多模型聊天室：开场 / 发言 / 看记录 / 看账单 / 管额度 | action=init\|new\|ls\|in\|out\|say\|log\|who\|topup\|rejoin\|model\|help, args | chatroom, cr | — | — |
 | `/switch` | 切换查看指定子代理输出 | target | — | — | — |
@@ -29,7 +29,7 @@
 | `/logout` | 登出 AI 服务 | provider | — | — | — |
 | `/oauth-refresh` | 刷新 OAuth Token | provider | — | — | 是 |
 | `/privacy-settings` | 管理隐私设置 | action=show\|telemetry\|analytics\|crash-reports, value=on\|off | — | — | — |
-| `/trust` | 管理工作区信任目录 | action=add\|remove\|list\|clear | — | — | — |
+| `/trust` | 管理工作区信任目录 | action=list\|add\|remove\|clear | — | — | — |
 
 ## Bridge
 
@@ -52,13 +52,13 @@
 | `/files` | 列出当前上下文中的文件 | — | — | 是 | — |
 | `/review` | 审查 Pull Request 或代码变更 | pr_number | — | 是 | — |
 | `/security-review` | 对当前分支变更进行安全审查 | — | — | 是 | — |
-| `/worktree` | 管理智能体 Git Worktree | action=list\|cleanup\|remove\|create\|status, options | — | — | — |
+| `/worktree` | 管理智能体 Git Worktree | action=list\|create\|status\|remove\|cleanup, options | — | — | — |
 
 ## Config
 
 | 命令 | 说明 | 参数 | 别名 | MCP | 隐藏 |
 |---|---|---|---|---|---|
-| `/config` | 管理配置设置 | action=get\|set\|list\|remove, key, value | — | — | — |
+| `/config` | 管理配置设置 | action=list\|get\|set\|remove, key, value | — | — | — |
 | `/doctor` | 诊断环境配置和依赖 | — | dr | — | — |
 | `/env` | 显示环境变量 | filter | — | — | — |
 | `/init` | AI驱动初始化项目配置文件 | mode=quick | — | — | — |
@@ -173,8 +173,8 @@
 | `/hooks` | 管理 Hook 配置 | action=list\|add\|remove\|test, args | — | — | — |
 | `/install` | 让 AI 执行安装任务 | package* | — | — | — |
 | `/install-github-app` | 设置 JoinCode GitHub Actions 工作流 | — | — | — | — |
-| `/mcp` | 管理 MCP 服务器 | action=list\|status\|add\|remove\|reconnect\|enable\|disable, args | — | — | — |
-| `/plugin` | 管理插件 | action=list\|install\|uninstall\|enable\|disable, name | plugins, marketplace | — | — |
+| `/mcp` | 管理 MCP 服务器 | action=list\|status\|add\|enable\|disable\|reconnect\|remove, args | — | — | — |
+| `/plugin` | 管理插件 | action=list\|install\|enable\|disable\|uninstall, name | plugins, marketplace | — | — |
 | `/skills` | 查看可用技能（自定义命令） | action=list\|info, skill-name | — | — | — |
 | `/tools` | 显示可用工具列表（/tools <关键词> 过滤） | — | — | 是 | — |
 

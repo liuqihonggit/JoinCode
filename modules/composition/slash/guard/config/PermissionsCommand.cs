@@ -4,9 +4,9 @@ namespace JoinCode.ChatCommands;
 /// /permissions 命令 — 管理权限规则和工作区目录
 /// 支持列出、添加、移除、清除权限规则,以及管理工作区额外目录
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Permissions, Description = "管理权限规则和工作区目录", Usage = "/permissions [list|add|remove|clear|workspace|pending] [args]", Category = ChatCommandCategory.Config, Aliases = ["perm"], ArgumentHint = "[list|add|remove|clear|workspace|pending]", IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "权限操作", Enum = new[] { "list", "add", "remove", "clear", "workspace", "pending" }, Default = "list")]
-[ChatCommandArg("args", Type = "string", Description = "操作特定参数,如 add 的权限规则")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Permissions, Description = "管理权限规则和工作区目录", Usage = "/permissions [list|add|remove|clear|workspace|pending] [args]", Category = ChatCommandCategory.Config, Aliases = ["perm"], ArgumentHint = "[list|add|remove|clear|workspace|pending]", Examples = ["/permissions", "/permissions add my-agent ask", "/permissions workspace add ../shared"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "操作: list=查看权限规则(默认), add=添加规则, remove=移除规则, clear=清空所有规则, workspace=管理工作区目录, pending=查看待确认规则", Enum = new[] { "list", "add", "remove", "clear", "workspace", "pending" }, Default = "list")]
+[ChatCommandArg("args", Type = "string", Description = "操作参数: add <匹配模式> <allow|ask|plan> [说明], remove <匹配模式>, workspace list|add|remove|clear [路径]")]
 public sealed class PermissionsCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /permissions 命令 — 根据子命令分发到对应权限或工作区操作

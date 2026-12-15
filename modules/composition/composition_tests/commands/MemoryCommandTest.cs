@@ -455,7 +455,7 @@ public sealed class MemoryCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new MemoryCommand();
         cmd.Name.Should().Be("memory");
-        cmd.Usage.Should().Be("/memory [edit|open|add|search|list|db|stats|health|cleanup]");
+        cmd.Usage.Should().Be("/memory [list|search|add|edit|open|db|stats|health|cleanup]");
         cmd.Aliases.Should().Contain("mem");
         cmd.Description.Should().Contain("记忆");
     }

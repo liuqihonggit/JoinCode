@@ -6,8 +6,8 @@ namespace JoinCode.ChatCommands;
 /// 对齐内容：7个主题选项(auto/dark/light/dark-daltonized/light-daltonized/dark-ansi/light-ansi)
 /// 架构差异：TS 有实时预览+语法高亮切换，C# 是直接切换
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Theme, Description = "切换控制台主题", Usage = "/theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi]", Category = ChatCommandCategory.Config, Aliases = ["color"], IsAvailableWithoutLogin = true)]
-[ChatCommandArg("theme", Type = "string", Description = "主题名称", Enum = new[] { "dark", "light", "auto", "dark-daltonized", "light-daltonized", "dark-ansi", "light-ansi" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Theme, Description = "切换控制台主题", Usage = "/theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi]", Category = ChatCommandCategory.Config, Aliases = ["color"], Examples = ["/theme", "/theme dark"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("theme", Type = "string", Description = "主题名称（省略时列出当前主题与全部可选主题）", Enum = new[] { "dark", "light", "auto", "dark-daltonized", "light-daltonized", "dark-ansi", "light-ansi" })]
 public sealed class ThemeCommand : ChatCommandBase {
     /// <summary>
     /// 主题显示标签映射 — 仅 UI 显示字符串,不参与序列化

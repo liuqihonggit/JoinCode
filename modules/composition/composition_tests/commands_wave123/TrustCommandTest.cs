@@ -165,7 +165,7 @@ public sealed class TrustCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("用法: /trust [add|remove|list|clear]");
+        output.Should().Contain("用法: /trust [list|add|remove|clear]");
         output.Should().Contain("/trust add    信任当前工作区");
         output.Should().Contain("/trust clear  清除所有信任目录");
         manager.Verify(m => m.Trust(It.IsAny<string>()), Times.Never, "未知子命令不应触发任何信任操作");

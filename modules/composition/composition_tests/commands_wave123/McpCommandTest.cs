@@ -416,7 +416,7 @@ public sealed class McpCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知操作: bogus");
-        output.Should().Contain("可用操作: list, status, add, remove, reconnect, enable, disable");
+        output.Should().Contain("可用操作: list, status, add, enable, disable, reconnect, remove");
     }
 
     [Fact]

@@ -4,8 +4,8 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /fast 命令 — 切换快速模式(使用更小/更快的模型)
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Fast, Description = "切换快速模式（使用更小/更快的模型）", Usage = "/fast [on|off]", Category = ChatCommandCategory.Model)]
-[ChatCommandArg("state", Type = "string", Description = "开关状态", Enum = new[] { "on", "off" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Fast, Description = "切换快速模式（使用更小/更快的模型）", Usage = "/fast [on|off]", Category = ChatCommandCategory.Model, Examples = ["/fast", "/fast on"])]
+[ChatCommandArg("state", Type = "string", Description = "开关状态: on=启用快速模式（需先设置主模型）, off=关闭（省略时查看当前状态）", Enum = new[] { "on", "off" })]
 public sealed class FastCommand : ToggleCommandBase {
     /// <summary>命令名称</summary>
     public override string Name => ChatCommandNameEnumConstants.Fast;

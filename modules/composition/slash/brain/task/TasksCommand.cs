@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// /tasks 命令 — 列出和管理后台任务，支持 kill/detail/create/update/complete/todo 等操作。
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.Tasks, Description = "列出和管理后台任务", Usage = "/tasks [list|kill|detail|create|update|complete|todo]", Category = ChatCommandCategory.Task, Aliases = ["task", "bashes"], ExposeToMcp = true, IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "任务操作", Enum = new[] { "list", "kill", "detail", "create", "update", "complete", "todo" })]
+[ChatCommandArg("action", Type = "string", Description = "操作: list=列出后台任务, detail <id>=查看详情, create=创建任务, update <id>=更新, complete <id>=完成, kill <id>=中止, todo=待办管理", Enum = new[] { "list", "kill", "detail", "create", "update", "complete", "todo" })]
 public sealed class TasksCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /tasks 命令，根据子操作分发到对应的后台任务管理逻辑。

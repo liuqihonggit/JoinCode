@@ -185,14 +185,20 @@ public sealed partial class ChatCommandRegistry : JoinCode.Abstractions.Interfac
     public IEnumerable<ChatCommandInfo> GetCommandInfos() {
         if (!_cachedCommandInfosValid) {
             _cachedCommandInfos = _registry.GetCategorizedEntries()
-                .Select(e => new ChatCommandInfo(
-                    e.Value.Name,
-                    e.Value.Description,
-                    e.Value.Usage,
-                    e.Value.Aliases,
-                    e.Value.ArgumentHint,
-                    e.Value.IsHidden || !e.IsEnabled,
-                    e.Category))
+                .Select(e => {
+                    var chatCommand = e.Value as ChatCommandBase;
+                    return new ChatCommandInfo(
+                        e.Value.Name,
+                        e.Value.Description,
+                        e.Value.Usage,
+                        e.Value.Aliases,
+                        e.Value.ArgumentHint,
+                        e.Value.IsHidden || !e.IsEnabled,
+                        e.Category) {
+                        Arguments = chatCommand?.Arguments ?? [],
+                        Examples = chatCommand?.Examples ?? [],
+                    };
+                })
                 .ToArray();
             _cachedCommandInfosValid = true;
         }
@@ -363,6 +369,12 @@ internal sealed class LegacyConsoleOutput : JoinCode.Abstractions.Interfaces.ICo
 /// <param name="IsHidden">是否隐藏</param>
 /// <param name="Category">命令分类</param>
 public sealed record ChatCommandInfo(string Name, string Description, string Usage, string[] Aliases, string ArgumentHint, bool IsHidden, ChatCommandCategory Category = ChatCommandCategory.Other) {
+    /// <summary>结构化参数说明（来自 [ChatCommandArg]，供 /help &lt;命令&gt; 展示）。</summary>
+    public IReadOnlyList<ChatCommandArgumentInfo> Arguments { get; init; } = [];
+
+    /// <summary>典型用法示例（来自 [ChatCommand] Examples）。</summary>
+    public IReadOnlyList<string> Examples { get; init; } = [];
+
     /// <summary>
     /// 简化构造 — 别名空、参数提示空、不隐藏、分类为 Other
     /// </summary>
@@ -371,6 +383,25 @@ public sealed record ChatCommandInfo(string Name, string Description, string Usa
     /// <param name="Usage">用法示例</param>
     public ChatCommandInfo(string Name, string Description, string Usage) : this(Name, Description, Usage, [], string.Empty, false, ChatCommandCategory.Other) { }
 }
+
+/// <summary>斜杠命令参数帮助条目 — 与 [ChatCommandArg] 特性一一对应。</summary>
+/// <param name="Name">参数名。</param>
+/// <param name="Type">参数类型（string/number/boolean/array/object）。</param>
+/// <param name="Description">参数描述。</param>
+/// <param name="Required">是否必填。</param>
+/// <param name="Default">默认值文本。</param>
+/// <param name="Enum">允许的枚举值。</param>
+/// <param name="ItemsType">数组元素类型。</param>
+/// <param name="ItemsDescription">数组元素描述。</param>
+public sealed record ChatCommandArgumentInfo(
+    string Name,
+    string Type,
+    string Description,
+    bool Required,
+    string? Default,
+    string[] Enum,
+    string? ItemsType,
+    string? ItemsDescription);
 
 /// <summary>
 /// 命令解析结果 — 由 ChatCommandRegistry.Parse 产生，标记成功/失败及命令名、参数、错误信息

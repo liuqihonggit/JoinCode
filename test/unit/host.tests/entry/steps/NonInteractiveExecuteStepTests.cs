@@ -128,6 +128,39 @@ public sealed class NonInteractiveExecuteStepTests {
         errorCode.Should().Be("LLM_HTTP_ERROR");
     }
 
+    /// <summary>
+    /// 通用排查清单只在错误本身没说清时补 — 真机上 Hub 返回「凭据已被上游拒绝…
+    /// 请更新对应环境变量后重启 jcchub」，紧跟一句「请检查 1/2/3」会让用户不知道听哪句。
+    /// </summary>
+    [Theory]
+    [InlineData("HTTP 400: 凭据已被上游拒绝：deepseek（环境变量 DEEPSEEK_API_KEY） —— 请更新对应环境变量后重启 jcchub", false)]
+    [InlineData("API Key 未设置，请运行 /login 完成配置", false)]
+    [InlineData("凭据不可用，建议先执行 /doctor 看诊断", false)]
+    [InlineData("Connection refused (localhost:9999)", true)]
+    [InlineData("LLM 请求失败", true)]
+    [InlineData("", true)]
+    public void NeedsGenericChecklist_SkipsWhenMessageAlreadyCarriesNextStep(string message, bool expected) =>
+        NonInteractiveExecuteStep.NeedsGenericChecklist(message).Should().Be(expected);
+
+    /// <summary>
+    /// Hub 模式（ADR 0155）忽略 --vendor/-m，但必须说出来 — 真机带 -m gpt-4o 时横幅仍是「模型: 未设置」，
+    /// 用户只会以为参数坏了，然后被一条凭据 400 彻底带偏。
+    /// </summary>
+    [Fact]
+    public void DescribeIgnoredProviderFlags_ReportsVendorAndModel() {
+        var options = new CommandLineOptions { Vendor = "openai", Model = "gpt-4o" };
+
+        var note = NonInteractiveExecuteStep.DescribeIgnoredProviderFlags(options);
+
+        note.Should().NotBeNull();
+        note.Should().Contain("--vendor openai").And.Contain("-m gpt-4o").And.Contain("/model");
+    }
+
+    [Fact]
+    public void DescribeIgnoredProviderFlags_ReturnsNullWhenNothingPassed() {
+        NonInteractiveExecuteStep.DescribeIgnoredProviderFlags(new CommandLineOptions()).Should().BeNull();
+    }
+
     private static StartupContext CreateContext(bool dryRun, string prompt) {
         var config = new WorkflowConfig {
             Provider = new ProviderConfig {

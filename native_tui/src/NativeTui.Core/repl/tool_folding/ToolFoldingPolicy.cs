@@ -11,7 +11,7 @@ namespace NativeTui.Core.Repl;
 public static class ToolFoldingPolicy
 {
     /// <summary>工具输出折叠行数上限（Bash 结果形态 — terminal.ts MAX_LINES_TO_SHOW）。</summary>
-    public const int MaxToolOutputLines = 3; // 编译期约束：ToolResultItem 构造器默认参数值引用，无法改为运行期读取
+    public static readonly int MaxToolOutputLines = TuiParams.GetInt("ToolFoldingPolicy.MaxToolOutputLines"); // yaml默认 3
 
     /// <summary>Write 结果预览行数上限（FileWriteTool/UI.tsx MAX_LINES_TO_RENDER）。</summary>
     public static readonly int MaxWritePreviewLines = TuiParams.GetInt("ToolFoldingPolicy.MaxWritePreviewLines"); // yaml默认 10

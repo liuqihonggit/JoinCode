@@ -29,10 +29,10 @@ public sealed record ActorBackpressure {
     public TimeSpan? SendTimeout { get; init; }
 
     /// <summary>背压重试最大次数(默认16)</summary>
-    public int MaxRetries { get; init; } = 16;
+    public int MaxRetries { get; init; } = FeatureFlagCatalog.GetInt("ActorBackpressure.MaxRetries"); // yaml默认 16
 
     /// <summary>重试队列容量(默认1024)</summary>
-    public int RetryQueueCapacity { get; init; } = 1024;
+    public int RetryQueueCapacity { get; init; } = FeatureFlagCatalog.GetInt("ActorBackpressure.RetryQueueCapacity"); // yaml默认 1024
 
     /// <summary>构造 Actor 背压配置 — Capacity 负数抛 <see cref="ArgumentOutOfRangeException"/></summary>
     public ActorBackpressure(
@@ -41,14 +41,16 @@ public sealed record ActorBackpressure {
         int? HighWatermark = null,
         int? CriticalWatermark = null,
         TimeSpan? SendTimeout = null,
-        int MaxRetries = 16,
-        int RetryQueueCapacity = 1024) {
+        int? MaxRetries = null,
+        int? RetryQueueCapacity = null) {
+        var effectiveMaxRetries = MaxRetries ?? FeatureFlagCatalog.GetInt("ActorBackpressure.MaxRetries");
+        var effectiveRetryQueueCapacity = RetryQueueCapacity ?? FeatureFlagCatalog.GetInt("ActorBackpressure.RetryQueueCapacity");
         if (Capacity < 0)
             throw new ArgumentOutOfRangeException(nameof(Capacity), Capacity, "Capacity 不能为负数(0=无界,正数=有界通道容量)");
-        if (MaxRetries <= 0)
-            throw new ArgumentOutOfRangeException(nameof(MaxRetries), MaxRetries, "MaxRetries 必须 > 0");
-        if (RetryQueueCapacity <= 0)
-            throw new ArgumentOutOfRangeException(nameof(RetryQueueCapacity), RetryQueueCapacity, "RetryQueueCapacity 必须 > 0");
+        if (effectiveMaxRetries <= 0)
+            throw new ArgumentOutOfRangeException(nameof(MaxRetries), effectiveMaxRetries, "MaxRetries 必须 > 0");
+        if (effectiveRetryQueueCapacity <= 0)
+            throw new ArgumentOutOfRangeException(nameof(RetryQueueCapacity), effectiveRetryQueueCapacity, "RetryQueueCapacity 必须 > 0");
         if (HighWatermark.HasValue && (HighWatermark.Value < 0 || HighWatermark.Value > Capacity))
             throw new ArgumentOutOfRangeException(nameof(HighWatermark), HighWatermark.Value, "HighWatermark 必须 >= 0 且 <= Capacity");
         if (CriticalWatermark.HasValue && (CriticalWatermark.Value < 0 || CriticalWatermark.Value > Capacity))
@@ -59,8 +61,8 @@ public sealed record ActorBackpressure {
         this.HighWatermark = HighWatermark;
         this.CriticalWatermark = CriticalWatermark;
         this.SendTimeout = SendTimeout;
-        this.MaxRetries = MaxRetries;
-        this.RetryQueueCapacity = RetryQueueCapacity;
+        this.MaxRetries = effectiveMaxRetries;
+        this.RetryQueueCapacity = effectiveRetryQueueCapacity;
 
         // 水位线倒置检查:仅当用户显式设置两个水位线时才校验 High < Critical
         // (默认值 null 时由 Effective 计算,整数截断可能使小容量的 High==Critical,属计算精度而非用户错误,不抛)

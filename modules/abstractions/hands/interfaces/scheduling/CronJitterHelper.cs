@@ -12,12 +12,12 @@ public sealed record CronJitterConfig {
     /// <summary>
     /// 重复任务前向延迟上限（毫秒）
     /// </summary>
-    public long RecurringCapMs { get; init; } = 15 * 60 * 1000;
+    public long RecurringCapMs { get; init; } = FeatureFlagCatalog.GetLong("CronJitterConfig.RecurringCapMs"); // yaml默认 900000
 
     /// <summary>
     /// 一次性任务后向提前最大时间（毫秒）
     /// </summary>
-    public long OneShotMaxMs { get; init; } = 90 * 1000;
+    public long OneShotMaxMs { get; init; } = FeatureFlagCatalog.GetLong("CronJitterConfig.OneShotMaxMs"); // yaml默认 90000
 
     /// <summary>
     /// 一次性任务后向提前最小时间（毫秒）
@@ -32,7 +32,7 @@ public sealed record CronJitterConfig {
     /// <summary>
     /// 重复任务最大存活时间（毫秒），0 表示无限制
     /// </summary>
-    public long RecurringMaxAgeMs { get; init; } = 7 * 24 * 60 * 60 * 1000;
+    public long RecurringMaxAgeMs { get; init; } = FeatureFlagCatalog.GetLong("CronJitterConfig.RecurringMaxAgeMs"); // yaml默认 604800000
 
     /// <summary>
     /// 默认配置

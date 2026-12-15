@@ -20,25 +20,31 @@ public sealed partial class OutputLoopDetector : IOutputLoopDetector {
     /// 初始化输出循环检测器，指定检测窗口大小、模式长度范围、重复次数阈值、检查间隔和冷却期字符数。
     /// </summary>
     public OutputLoopDetector(
-        int windowSize = 2000,
-        int minPatternLength = 10,
-        int maxPatternLength = 500,
-        int requiredRepeats = 10,
-        int checkInterval = 50,
-        int cooldownChars = 500) {
-        ArgumentOutOfRangeException.ThrowIfLessThan(windowSize, 100);
-        ArgumentOutOfRangeException.ThrowIfLessThan(minPatternLength, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(minPatternLength, maxPatternLength);
-        ArgumentOutOfRangeException.ThrowIfLessThan(requiredRepeats, 2);
-        ArgumentOutOfRangeException.ThrowIfLessThan(checkInterval, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(cooldownChars, 0);
+        int? windowSize = null,
+        int? minPatternLength = null,
+        int? maxPatternLength = null,
+        int? requiredRepeats = null,
+        int? checkInterval = null,
+        int? cooldownChars = null) {
+        var effectiveWindowSize = windowSize ?? FeatureFlagCatalog.GetInt("OutputLoopDetector.WindowSize");
+        var effectiveMinPatternLength = minPatternLength ?? FeatureFlagCatalog.GetInt("OutputLoopDetector.MinPatternLength");
+        var effectiveMaxPatternLength = maxPatternLength ?? FeatureFlagCatalog.GetInt("OutputLoopDetector.MaxPatternLength");
+        var effectiveRequiredRepeats = requiredRepeats ?? FeatureFlagCatalog.GetInt("OutputLoopDetector.RequiredRepeats");
+        var effectiveCheckInterval = checkInterval ?? FeatureFlagCatalog.GetInt("OutputLoopDetector.CheckInterval");
+        var effectiveCooldownChars = cooldownChars ?? FeatureFlagCatalog.GetInt("OutputLoopDetector.CooldownChars");
+        ArgumentOutOfRangeException.ThrowIfLessThan(effectiveWindowSize, 100);
+        ArgumentOutOfRangeException.ThrowIfLessThan(effectiveMinPatternLength, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(effectiveMinPatternLength, effectiveMaxPatternLength);
+        ArgumentOutOfRangeException.ThrowIfLessThan(effectiveRequiredRepeats, 2);
+        ArgumentOutOfRangeException.ThrowIfLessThan(effectiveCheckInterval, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(effectiveCooldownChars, 0);
 
-        _windowSize = windowSize;
-        _minPatternLength = minPatternLength;
-        _maxPatternLength = maxPatternLength;
-        _requiredRepeats = requiredRepeats;
-        _checkInterval = checkInterval;
-        _cooldownChars = cooldownChars;
+        _windowSize = effectiveWindowSize;
+        _minPatternLength = effectiveMinPatternLength;
+        _maxPatternLength = effectiveMaxPatternLength;
+        _requiredRepeats = effectiveRequiredRepeats;
+        _checkInterval = effectiveCheckInterval;
+        _cooldownChars = effectiveCooldownChars;
     }
 
     /// <summary>

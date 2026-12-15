@@ -12,11 +12,11 @@ public sealed class ContextCollapseOptions {
     /// <summary>
     /// 最多折叠的段数
     /// </summary>
-    public int MaxSegmentsToCollapse { get; init; } = 10;
+    public int MaxSegmentsToCollapse { get; init; } = FeatureFlagCatalog.GetInt("ContextCollapseOptions.MaxSegmentsToCollapse"); // yaml默认 10
     /// <summary>
     /// 可折叠段的最小 token 数
     /// </summary>
-    public int MinSegmentTokenCount { get; init; } = 100;
+    public int MinSegmentTokenCount { get; init; } = FeatureFlagCatalog.GetInt("ContextCollapseOptions.MinSegmentTokenCount"); // yaml默认 100
     /// <summary>
     /// 可折叠段的最小优先级
     /// </summary>
@@ -28,7 +28,7 @@ public sealed class ContextCollapseOptions {
     /// <summary>
     /// 摘要最大长度
     /// </summary>
-    public int MaxSummaryLength { get; init; } = 200;
+    public int MaxSummaryLength { get; init; } = FeatureFlagCatalog.GetInt("ContextCollapseOptions.MaxSummaryLength"); // yaml默认 200
     /// <summary>
     /// 目标压缩比
     /// </summary>

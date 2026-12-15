@@ -4,14 +4,14 @@ namespace JoinCode.Abstractions.Brain.Context.Hierarchy;
 public class ContextHierarchyOptions {
     /// <summary>获取或设置触发压缩的 Token 阈值。</summary>
     [Range(100, 128000)]
-    public int TokenThreshold { get; set; } = 4000;
+    public int TokenThreshold { get; set; } = FeatureFlagCatalog.GetInt("ContextHierarchyOptions.TokenThreshold"); // yaml默认 4000
 
     /// <summary>获取或设置是否启用自动压缩。</summary>
     public bool AutoCompressionEnabled { get; set; } = true;
 
     /// <summary>获取或设置最大层级数。</summary>
     [Range(1, 10)]
-    public int MaxLayers { get; set; } = 3;
+    public int MaxLayers { get; set; } = FeatureFlagCatalog.GetInt("ContextHierarchyOptions.MaxLayers"); // yaml默认 3
 
     /// <summary>获取或设置默认压缩比率。</summary>
     [Range(0.01, 0.99)]
@@ -31,9 +31,9 @@ public class ContextHierarchyOptions {
 }
 
 public sealed class ContextHierarchyOptionsBuilder {
-    private int _tokenThreshold = 4000;
+    private int _tokenThreshold = FeatureFlagCatalog.GetInt("ContextHierarchyOptions.TokenThreshold"); // yaml默认 4000
     private bool _autoCompressionEnabled = true;
-    private int _maxLayers = 3;
+    private int _maxLayers = FeatureFlagCatalog.GetInt("ContextHierarchyOptions.MaxLayers"); // yaml默认 3
     private double _defaultCompressionRatio = 0.5;
 
     private ContextHierarchyOptionsBuilder() {

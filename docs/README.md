@@ -50,6 +50,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 | 类型 | 落点 | 判据 |
 |------|------|------|
+| 2026-12-16 | 新增 TASK274 + ADR 0213 §14：**Options 默认值与硬编码阈值迁移第四批**。前九阶段只覆盖 const 与默认参数，本轮从「非 const 阈值字面量」扫描入手，一次性迁移 128 项：主目录 990 → **1117** 参数（+127）、TUI 96 → **97**（+1）；`ReasoningOptions`/`ContextFoldThresholds`/`OutputLoopConfig`/`ShellExecutionConfig`/`V2BridgeConfig`/`BridgePollIntervalConfig`/`BridgeWorkPollOptions`/`V1+V2ReplBridgeTransport`/`ActorBase`/`AutoDreamConfig`/`CronJitterConfig`/`LspToolHandlers`/`DockerSandboxProvider`/`HousekeepingService`/`MemoryManagementToolHandlers`/`MemorySearchHistory` 等属性默认值直读 `FeatureFlagCatalog`，方法体阈值改局部读取，默认参数（7 个清理方法、`OutputLoopDetector` 构造 6 参数、`ActorBackpressure` 构造、`MemorySearchHistory`、`ToolResultItem` 构造）改可空 fallback；`ToolFoldingPolicy.MaxToolOutputLines` 转 `static readonly` 进 TUI 目录；台账 328 → **327** 项（compiletime=36）。门禁 `1117 参数 / 97 TUI 参数` 通过；slnx 与 3 个 slnx 外 UI 工程 0/0；18 个测试工程 **10428** 项通过；真机 `/doctor params` 展示 `ReasoningOptions.MaxNodes`/`ActorBase.AskTimeoutMs`/`V2BridgeConfig.HttpTimeoutMs` 且环境变量覆盖生效。 |
 | 全局规范 / 跨模块架构决策 | `{状态}/adr/<主题>/` | 有"替代方案取舍"、长期约束所有人和所有未来改动 |
 | 方案设计（可含多个候选） | `{状态}/design/` | 描述"怎么设计"，尚未收敛为规范 |
 | 一次性执行（迁移/对齐/功能实现） | `{状态}/task/` | 有明确完成态，完成后价值递减 |

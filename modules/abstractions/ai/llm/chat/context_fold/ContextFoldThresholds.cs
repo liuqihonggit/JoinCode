@@ -24,13 +24,13 @@ public sealed class ContextFoldThresholds {
     /// <summary>获取或设置可剪裁的最小字符数。</summary>
     public int MinSnipChars { get; init; } = 1024;
     /// <summary>获取或设置剪裁保留的头部行数。</summary>
-    public int SnipHeadLines { get; init; } = 40;
+    public int SnipHeadLines { get; init; } = FeatureFlagCatalog.GetInt("ContextFoldThresholds.SnipHeadLines"); // yaml默认 40
     /// <summary>获取或设置剪裁保留的尾部行数。</summary>
-    public int SnipTailLines { get; init; } = 40;
+    public int SnipTailLines { get; init; } = FeatureFlagCatalog.GetInt("ContextFoldThresholds.SnipTailLines"); // yaml默认 40
     /// <summary>获取或设置剪裁保留的头部字符数。</summary>
-    public int SnipHeadChars { get; init; } = 8000;
+    public int SnipHeadChars { get; init; } = FeatureFlagCatalog.GetInt("ContextFoldThresholds.SnipHeadChars"); // yaml默认 8000
     /// <summary>获取或设置剪裁保留的尾部字符数。</summary>
-    public int SnipTailChars { get; init; } = 8000;
+    public int SnipTailChars { get; init; } = FeatureFlagCatalog.GetInt("ContextFoldThresholds.SnipTailChars"); // yaml默认 8000
 
     /// <summary>
     /// 剪裁时保护区的最小消息数兜底 — 对齐 Reasonix Go 版 tailStart 的 minKeep/tailFloor。
@@ -42,12 +42,12 @@ public sealed class ContextFoldThresholds {
     /// <summary>
     /// L4 prune 保护阈值（token）— 保护最近此 token 数的消息不被 prune，对齐 openCode prune protect 40k。
     /// </summary>
-    public int PruneProtectTokens { get; init; } = 40_000;
+    public int PruneProtectTokens { get; init; } = FeatureFlagCatalog.GetInt("ContextFoldThresholds.PruneProtectTokens"); // yaml默认 40000
 
     /// <summary>
     /// L4 prune 门槛（token）— 只 prune 超过此 token 数的过期工具结果，对齐 openCode prune minimum 20k。
     /// </summary>
-    public int PruneMinimumTokens { get; init; } = 20_000;
+    public int PruneMinimumTokens { get; init; } = FeatureFlagCatalog.GetInt("ContextFoldThresholds.PruneMinimumTokens"); // yaml默认 20000
 
     /// <summary>获取默认阈值实例。</summary>
     public static ContextFoldThresholds Default { get; } = new();

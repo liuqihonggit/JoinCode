@@ -9,7 +9,7 @@ public sealed record ReferenceResolutionOptions {
     /// <summary>
     /// 搜索深度限制（目录层级）
     /// </summary>
-    public int SearchDepth { get; init; } = 10;
+    public int SearchDepth { get; init; } = FeatureFlagCatalog.GetInt("ReferenceResolutionOptions.SearchDepth"); // yaml默认 10
 
     /// <summary>
     /// 包含的文件模式列表（Glob 模式）
@@ -29,7 +29,7 @@ public sealed record ReferenceResolutionOptions {
     /// <summary>
     /// 最大返回结果数
     /// </summary>
-    public int MaxResults { get; init; } = 50;
+    public int MaxResults { get; init; } = FeatureFlagCatalog.GetInt("ReferenceResolutionOptions.MaxResults"); // yaml默认 50
 
     /// <summary>
     /// 是否启用模糊匹配
@@ -132,7 +132,7 @@ public sealed record ReferenceResolutionOptions {
 /// 引用解析选项构建器 - 支持链式配置
 /// </summary>
 public sealed class ReferenceResolutionOptionsBuilder {
-    private int _searchDepth = 10;
+    private int _searchDepth = FeatureFlagCatalog.GetInt("ReferenceResolutionOptions.SearchDepth"); // yaml默认 10
     private List<string> _includePatterns = new()
     {
         "**/*.cs", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx",
@@ -142,7 +142,7 @@ public sealed class ReferenceResolutionOptionsBuilder {
     };
     private List<string> _excludePatterns = new(ReferenceResolutionOptions.DefaultExcludePatterns);
     private double _minRelevanceScore = 0.3;
-    private int _maxResults = 50;
+    private int _maxResults = FeatureFlagCatalog.GetInt("ReferenceResolutionOptions.MaxResults"); // yaml默认 50
     private bool _enableFuzzyMatching = true;
     private double _fuzzyMatchThreshold = 0.6;
     private string? _projectRoot;

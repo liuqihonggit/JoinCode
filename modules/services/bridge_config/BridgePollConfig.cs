@@ -8,11 +8,11 @@ namespace Core.Bridge;
 public sealed class BridgePollIntervalConfig {
     /// <summary>非容量时轮询间隔（毫秒）— 默认 2000</summary>
     [JsonPropertyName("poll_interval_ms_not_at_capacity")]
-    public int PollIntervalMsNotAtCapacity { get; init; } = 2000;
+    public int PollIntervalMsNotAtCapacity { get; init; } = FeatureFlagCatalog.GetInt("BridgePollIntervalConfig.PollIntervalMsNotAtCapacity"); // yaml默认 2000
 
     /// <summary>容量满时轮询间隔（毫秒）— 默认 600000（10分钟），0 表示禁用</summary>
     [JsonPropertyName("poll_interval_ms_at_capacity")]
-    public int PollIntervalMsAtCapacity { get; init; } = 600000;
+    public int PollIntervalMsAtCapacity { get; init; } = FeatureFlagCatalog.GetInt("BridgePollIntervalConfig.PollIntervalMsAtCapacity"); // yaml默认 600000
 
     /// <summary>非独占心跳间隔（毫秒）— 默认 0（禁用）</summary>
     [JsonPropertyName("non_exclusive_heartbeat_interval_ms")]
@@ -20,23 +20,23 @@ public sealed class BridgePollIntervalConfig {
 
     /// <summary>多会话：非容量时轮询间隔（毫秒）— 默认 2000</summary>
     [JsonPropertyName("multisession_poll_interval_ms_not_at_capacity")]
-    public int MultisessionPollIntervalMsNotAtCapacity { get; init; } = 2000;
+    public int MultisessionPollIntervalMsNotAtCapacity { get; init; } = FeatureFlagCatalog.GetInt("BridgePollIntervalConfig.MultisessionPollIntervalMsNotAtCapacity"); // yaml默认 2000
 
     /// <summary>多会话：部分容量时轮询间隔（毫秒）— 默认 2000</summary>
     [JsonPropertyName("multisession_poll_interval_ms_partial_capacity")]
-    public int MultisessionPollIntervalMsPartialCapacity { get; init; } = 2000;
+    public int MultisessionPollIntervalMsPartialCapacity { get; init; } = FeatureFlagCatalog.GetInt("BridgePollIntervalConfig.MultisessionPollIntervalMsPartialCapacity"); // yaml默认 2000
 
     /// <summary>多会话：容量满时轮询间隔（毫秒）— 默认 600000</summary>
     [JsonPropertyName("multisession_poll_interval_ms_at_capacity")]
-    public int MultisessionPollIntervalMsAtCapacity { get; init; } = 600000;
+    public int MultisessionPollIntervalMsAtCapacity { get; init; } = FeatureFlagCatalog.GetInt("BridgePollIntervalConfig.MultisessionPollIntervalMsAtCapacity"); // yaml默认 600000
 
     /// <summary>回收超时（毫秒）— 默认 5000</summary>
     [JsonPropertyName("reclaim_older_than_ms")]
-    public int ReclaimOlderThanMs { get; init; } = 5000;
+    public int ReclaimOlderThanMs { get; init; } = FeatureFlagCatalog.GetInt("BridgePollIntervalConfig.ReclaimOlderThanMs"); // yaml默认 5000
 
     /// <summary>v2 会话 keepalive 间隔（毫秒）— 默认 120000（2分钟）</summary>
     [JsonPropertyName("session_keepalive_interval_v2_ms")]
-    public int SessionKeepaliveIntervalV2Ms { get; init; } = 120000;
+    public int SessionKeepaliveIntervalV2Ms { get; init; } = FeatureFlagCatalog.GetInt("BridgePollIntervalConfig.SessionKeepaliveIntervalV2Ms"); // yaml默认 120000
 
     /// <summary>默认配置 — 对齐 TS 端 DEFAULT_POLL_CONFIG，每次返回新实例防止篡改</summary>
     public static BridgePollIntervalConfig Defaults => new();

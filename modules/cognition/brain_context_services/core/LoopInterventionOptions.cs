@@ -75,7 +75,7 @@ public sealed partial class LoopInterventionOptions : ServiceEntity {
 /// </summary>
 public sealed record ShannonEntropyConfig {
     /// <summary>熵值历史窗口大小</summary>
-    public int WindowSize { get; init; } = 10;
+    public int WindowSize { get; init; } = FeatureFlagCatalog.GetInt("ShannonEntropyConfig.WindowSize"); // yaml默认 10
 
     /// <summary>连续下降轮数阈值（连续 DeclineThreshold 轮熵递减则进入 Suspected 状态）</summary>
     public int DeclineThreshold { get; init; } = 4;
@@ -96,7 +96,7 @@ public sealed record ShannonEntropyConfig {
 /// </summary>
 public abstract class LoopPatternDetectorConfig {
     /// <summary>检测窗口大小</summary>
-    public int WindowSize { get; set; } = 100;
+    public int WindowSize { get; set; } = FeatureFlagCatalog.GetInt("LoopPatternDetectorConfig.WindowSize"); // yaml默认 100
 
     /// <summary>最小重复模式长度</summary>
     public int MinPatternLength { get; set; } = 3;
@@ -110,22 +110,22 @@ public abstract class LoopPatternDetectorConfig {
 /// </summary>
 public sealed record OutputLoopConfig {
     /// <summary>检测窗口大小</summary>
-    public int WindowSize { get; init; } = 2000;
+    public int WindowSize { get; init; } = FeatureFlagCatalog.GetInt("OutputLoopConfig.WindowSize"); // yaml默认 2000
 
     /// <summary>最小重复模式长度</summary>
-    public int MinPatternLength { get; init; } = 10;
+    public int MinPatternLength { get; init; } = FeatureFlagCatalog.GetInt("OutputLoopConfig.MinPatternLength"); // yaml默认 10
 
     /// <summary>触发所需的最少重复次数</summary>
-    public int RequiredRepeats { get; init; } = 10;
+    public int RequiredRepeats { get; init; } = FeatureFlagCatalog.GetInt("OutputLoopConfig.RequiredRepeats"); // yaml默认 10
 
     /// <summary>最大重复模式长度</summary>
-    public int MaxPatternLength { get; init; } = 500;
+    public int MaxPatternLength { get; init; } = FeatureFlagCatalog.GetInt("OutputLoopConfig.MaxPatternLength"); // yaml默认 500
 
     /// <summary>检查间隔（字符数）</summary>
-    public int CheckInterval { get; init; } = 50;
+    public int CheckInterval { get; init; } = FeatureFlagCatalog.GetInt("OutputLoopConfig.CheckInterval"); // yaml默认 50
 
     /// <summary>冷却期字符数</summary>
-    public int CooldownChars { get; init; } = 500;
+    public int CooldownChars { get; init; } = FeatureFlagCatalog.GetInt("OutputLoopConfig.CooldownChars"); // yaml默认 500
 }
 
 /// <summary>
@@ -133,10 +133,10 @@ public sealed record OutputLoopConfig {
 /// </summary>
 public sealed record LogicFingerprintConfig {
     /// <summary>指纹前缀长度</summary>
-    public int FingerprintPrefixLen { get; init; } = 200;
+    public int FingerprintPrefixLen { get; init; } = FeatureFlagCatalog.GetInt("LogicFingerprintConfig.FingerprintPrefixLen"); // yaml默认 200
 
     /// <summary>指纹后缀长度</summary>
-    public int FingerprintSuffixLen { get; init; } = 200;
+    public int FingerprintSuffixLen { get; init; } = FeatureFlagCatalog.GetInt("LogicFingerprintConfig.FingerprintSuffixLen"); // yaml默认 200
 
     /// <summary>滑动窗口大小</summary>
     public int WindowSize { get; init; } = 5;

@@ -23,7 +23,7 @@ public class CompressionOptions {
     /// <summary>
     /// 最大输出token数
     /// </summary>
-    public int MaxOutputTokens { get; set; } = 4000;
+    public int MaxOutputTokens { get; set; } = FeatureFlagCatalog.GetInt("CompressionOptions.MaxOutputTokens"); // yaml默认 4000
 
     /// <summary>
     /// 是否保留导入/引用语句
@@ -48,7 +48,7 @@ public class CompressionOptions {
     /// <summary>
     /// 摘要的最大长度
     /// </summary>
-    public int MaxSummaryLength { get; set; } = 500;
+    public int MaxSummaryLength { get; set; } = FeatureFlagCatalog.GetInt("CompressionOptions.MaxSummaryLength"); // yaml默认 500
 
     /// <summary>
     /// 是否保留关键决策点
@@ -73,7 +73,7 @@ public class CompressionOptions {
     /// <summary>
     /// 压缩超时时间（毫秒）
     /// </summary>
-    public int CompressionTimeoutMs { get; set; } = 5000;
+    public int CompressionTimeoutMs { get; set; } = FeatureFlagCatalog.GetInt("CompressionOptions.CompressionTimeoutMs"); // yaml默认 5000
 
     /// <summary>
     /// 是否保留文档字符串/XML注释

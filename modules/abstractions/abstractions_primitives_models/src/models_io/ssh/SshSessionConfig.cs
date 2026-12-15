@@ -24,19 +24,19 @@ public sealed class SshSessionConfig {
     public SshKnownHostsPolicy KnownHostsPolicy { get; init; } = SshKnownHostsPolicy.AcceptNew;
 
     /// <summary>获取连接超时时间(毫秒)。</summary>
-    public int ConnectionTimeoutMs { get; init; } = 30000;
+    public int ConnectionTimeoutMs { get; init; } = FeatureFlagCatalog.GetInt("SshSessionConfig.ConnectionTimeoutMs"); // yaml默认 30000
 
     /// <summary>获取保活间隔(毫秒)。</summary>
-    public int KeepAliveIntervalMs { get; init; } = 30000;
+    public int KeepAliveIntervalMs { get; init; } = FeatureFlagCatalog.GetInt("SshSessionConfig.KeepAliveIntervalMs"); // yaml默认 30000
 
     /// <summary>获取最大重连次数。</summary>
-    public int MaxReconnectAttempts { get; init; } = 10;
+    public int MaxReconnectAttempts { get; init; } = FeatureFlagCatalog.GetInt("SshSessionConfig.MaxReconnectAttempts"); // yaml默认 10
 
     /// <summary>获取重连延迟(毫秒)。</summary>
-    public int ReconnectDelayMs { get; init; } = 1000;
+    public int ReconnectDelayMs { get; init; } = FeatureFlagCatalog.GetInt("SshSessionConfig.ReconnectDelayMs"); // yaml默认 1000
 
     /// <summary>获取最大重连延迟(毫秒)。</summary>
-    public int MaxReconnectDelayMs { get; init; } = 30000;
+    public int MaxReconnectDelayMs { get; init; } = FeatureFlagCatalog.GetInt("SshSessionConfig.MaxReconnectDelayMs"); // yaml默认 30000
 
     /// <summary>获取是否自动重连。</summary>
     public bool AutoReconnect { get; init; } = true;

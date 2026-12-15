@@ -7054,3 +7054,892 @@ parameters:
     fail_safe: true
     group: native_gui
     description: "嵌入式终端回滚缓冲区行数"
+  - key: ReasoningOptions.MaxNodes
+    env: JCC_PARAM_REASONING_OPTIONS_MAX_NODES
+    type: int
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "推理引擎 DAG 最大节点数"
+  - key: ReasoningOptions.MaxEvidencePerClaim
+    env: JCC_PARAM_REASONING_OPTIONS_MAX_EVIDENCE_PER_CLAIM
+    type: int
+    default: 20
+    fail_safe: true
+    group: llm
+    description: "推理引擎单个假定最大证据数"
+  - key: ReasoningOptions.MaxDepth
+    env: JCC_PARAM_REASONING_OPTIONS_MAX_DEPTH
+    type: int
+    default: 10
+    fail_safe: true
+    group: llm
+    description: "推理引擎 DAG 最大深度"
+  - key: ReasoningOptions.MaxTokens
+    env: JCC_PARAM_REASONING_OPTIONS_MAX_TOKENS
+    type: int
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "推理引擎 Token 预算上限"
+  - key: ReasoningOptions.DefaultLlmMaxTokens
+    env: JCC_PARAM_REASONING_OPTIONS_DEFAULT_LLM_MAX_TOKENS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: llm
+    description: "推理引擎默认 LLM 响应最大 Token 数"
+  - key: ReasoningOptions.MaxPromptTokens
+    env: JCC_PARAM_REASONING_OPTIONS_MAX_PROMPT_TOKENS
+    type: int
+    default: 4000
+    fail_safe: true
+    group: llm
+    description: "推理引擎提示词最大 Token 数"
+  - key: ReasoningOptions.DagSummarizationThreshold
+    env: JCC_PARAM_REASONING_OPTIONS_DAG_SUMMARIZATION_THRESHOLD
+    type: int
+    default: 30
+    fail_safe: true
+    group: llm
+    description: "推理引擎 DAG 摘要触发节点数阈值"
+  - key: ReasoningOptions.RoundOverheadTokens
+    env: JCC_PARAM_REASONING_OPTIONS_ROUND_OVERHEAD_TOKENS
+    type: int
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "推理引擎每轮固定 Token 开销估算"
+  - key: CompressionOptions.MaxOutputTokens
+    env: JCC_PARAM_COMPRESSION_OPTIONS_MAX_OUTPUT_TOKENS
+    type: int
+    default: 4000
+    fail_safe: true
+    group: abstractions
+    description: "上下文压缩摘要输出最大 Token 数"
+  - key: CompressionOptions.MaxSummaryLength
+    env: JCC_PARAM_COMPRESSION_OPTIONS_MAX_SUMMARY_LENGTH
+    type: int
+    default: 500
+    fail_safe: true
+    group: abstractions
+    description: "上下文压缩摘要最大字符数"
+  - key: CompressionOptions.CompressionTimeoutMs
+    env: JCC_PARAM_COMPRESSION_OPTIONS_COMPRESSION_TIMEOUT_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "上下文压缩超时（毫秒）"
+  - key: ContextCollapseOptions.MaxSegmentsToCollapse
+    env: JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MAX_SEGMENTS_TO_COLLAPSE
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "上下文折叠单次最多折叠段数"
+  - key: ContextCollapseOptions.MinSegmentTokenCount
+    env: JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MIN_SEGMENT_TOKEN_COUNT
+    type: int
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "上下文折叠可折叠段最小 Token 数"
+  - key: ContextCollapseOptions.MaxSummaryLength
+    env: JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MAX_SUMMARY_LENGTH
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "上下文折叠摘要最大字符数"
+  - key: ShannonEntropyConfig.WindowSize
+    env: JCC_PARAM_SHANNON_ENTROPY_CONFIG_WINDOW_SIZE
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "Shannon 熵减检测器历史窗口大小"
+  - key: OutputLoopConfig.WindowSize
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_WINDOW_SIZE
+    type: int
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器窗口大小（字符）"
+  - key: OutputLoopConfig.MinPatternLength
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_MIN_PATTERN_LENGTH
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测最小重复模式长度"
+  - key: OutputLoopConfig.RequiredRepeats
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_REQUIRED_REPEATS
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测触发所需重复次数"
+  - key: OutputLoopConfig.MaxPatternLength
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_MAX_PATTERN_LENGTH
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测最大重复模式长度"
+  - key: OutputLoopConfig.CheckInterval
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_CHECK_INTERVAL
+    type: int
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测最小检查间隔（字符）"
+  - key: OutputLoopConfig.CooldownChars
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_COOLDOWN_CHARS
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测冷却期字符数"
+  - key: LogicFingerprintConfig.FingerprintPrefixLen
+    env: JCC_PARAM_LOGIC_FINGERPRINT_CONFIG_FINGERPRINT_PREFIX_LEN
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "逻辑指纹检测前缀长度（字符）"
+  - key: LogicFingerprintConfig.FingerprintSuffixLen
+    env: JCC_PARAM_LOGIC_FINGERPRINT_CONFIG_FINGERPRINT_SUFFIX_LEN
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "逻辑指纹检测后缀长度（字符）"
+  - key: LoopPatternDetectorConfig.WindowSize
+    env: JCC_PARAM_LOOP_PATTERN_DETECTOR_CONFIG_WINDOW_SIZE
+    type: int
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "循环模式检测器基类默认窗口大小"
+  - key: ContextFoldThresholds.SnipHeadLines
+    env: JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_SNIP_HEAD_LINES
+    type: int
+    default: 40
+    fail_safe: true
+    group: abstractions
+    description: "上下文剪裁保留头部行数"
+  - key: ContextFoldThresholds.SnipTailLines
+    env: JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_SNIP_TAIL_LINES
+    type: int
+    default: 40
+    fail_safe: true
+    group: abstractions
+    description: "上下文剪裁保留尾部行数"
+  - key: ContextFoldThresholds.SnipHeadChars
+    env: JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_SNIP_HEAD_CHARS
+    type: int
+    default: 8000
+    fail_safe: true
+    group: abstractions
+    description: "上下文剪裁保留头部字符数"
+  - key: ContextFoldThresholds.SnipTailChars
+    env: JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_SNIP_TAIL_CHARS
+    type: int
+    default: 8000
+    fail_safe: true
+    group: abstractions
+    description: "上下文剪裁保留尾部字符数"
+  - key: ContextFoldThresholds.PruneProtectTokens
+    env: JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_PRUNE_PROTECT_TOKENS
+    type: int
+    default: 40000
+    fail_safe: true
+    group: abstractions
+    description: "上下文剪裁保护最近消息的 Token 阈值"
+  - key: ContextFoldThresholds.PruneMinimumTokens
+    env: JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_PRUNE_MINIMUM_TOKENS
+    type: int
+    default: 20000
+    fail_safe: true
+    group: abstractions
+    description: "上下文剪裁可剪裁过期结果的 Token 门槛"
+  - key: SshSessionConfig.ConnectionTimeoutMs
+    env: JCC_PARAM_SSH_SESSION_CONFIG_CONNECTION_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "SSH 连接超时（毫秒）"
+  - key: SshSessionConfig.KeepAliveIntervalMs
+    env: JCC_PARAM_SSH_SESSION_CONFIG_KEEP_ALIVE_INTERVAL_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "SSH 保活间隔（毫秒）"
+  - key: SshSessionConfig.MaxReconnectAttempts
+    env: JCC_PARAM_SSH_SESSION_CONFIG_MAX_RECONNECT_ATTEMPTS
+    type: int
+    default: 10
+    fail_safe: true
+    group: abstractions
+    description: "SSH 最大重连次数"
+  - key: SshSessionConfig.ReconnectDelayMs
+    env: JCC_PARAM_SSH_SESSION_CONFIG_RECONNECT_DELAY_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "SSH 重连基础延迟（毫秒）"
+  - key: SshSessionConfig.MaxReconnectDelayMs
+    env: JCC_PARAM_SSH_SESSION_CONFIG_MAX_RECONNECT_DELAY_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "SSH 重连最大延迟（毫秒）"
+  - key: ContextHierarchyOptions.TokenThreshold
+    env: JCC_PARAM_CONTEXT_HIERARCHY_OPTIONS_TOKEN_THRESHOLD
+    type: int
+    default: 4000
+    fail_safe: true
+    group: abstractions
+    description: "上下文层级压缩触发 Token 阈值"
+  - key: ContextHierarchyOptions.MaxLayers
+    env: JCC_PARAM_CONTEXT_HIERARCHY_OPTIONS_MAX_LAYERS
+    type: int
+    default: 3
+    fail_safe: true
+    group: abstractions
+    description: "上下文层级最大层数"
+  - key: ReferenceResolutionOptions.SearchDepth
+    env: JCC_PARAM_REFERENCE_RESOLUTION_OPTIONS_SEARCH_DEPTH
+    type: int
+    default: 10
+    fail_safe: true
+    group: abstractions
+    description: "引用解析最大搜索深度"
+  - key: ReferenceResolutionOptions.MaxResults
+    env: JCC_PARAM_REFERENCE_RESOLUTION_OPTIONS_MAX_RESULTS
+    type: int
+    default: 50
+    fail_safe: true
+    group: abstractions
+    description: "引用解析最大返回结果数"
+  - key: CacheSettings.ExpirationMinutes
+    env: JCC_PARAM_CACHE_SETTINGS_EXPIRATION_MINUTES
+    type: int
+    default: 60
+    fail_safe: true
+    group: abstractions
+    description: "缓存默认过期时间（分钟）"
+  - key: ToolExecutionSettings.ToolCacheExpirationMinutes
+    env: JCC_PARAM_TOOL_EXECUTION_SETTINGS_TOOL_CACHE_EXPIRATION_MINUTES
+    type: int
+    default: 60
+    fail_safe: true
+    group: abstractions
+    description: "工具缓存默认过期时间（分钟）"
+  - key: LlmExecutionSettings.MaxTokens
+    env: JCC_PARAM_LLM_EXECUTION_SETTINGS_MAX_TOKENS
+    type: int
+    default: 4096
+    fail_safe: true
+    group: abstractions
+    description: "LLM 执行配置默认最大输出 Token 数"
+  - key: LlmExecutionSettings.TimeoutSeconds
+    env: JCC_PARAM_LLM_EXECUTION_SETTINGS_TIMEOUT_SECONDS
+    type: int
+    default: 120
+    fail_safe: true
+    group: abstractions
+    description: "LLM 执行配置默认超时（秒）"
+  - key: SearchScopeSettings.SearchCommandTimeoutSeconds
+    env: JCC_PARAM_SEARCH_SCOPE_SETTINGS_SEARCH_COMMAND_TIMEOUT_SECONDS
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "搜索范围配置的搜索命令默认超时（秒）"
+  - key: ShellExecutionConfig.MaxOutputBytes
+    env: JCC_PARAM_SHELL_EXECUTION_CONFIG_MAX_OUTPUT_BYTES
+    type: int
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "Shell 命令最大输出字节数"
+  - key: ShellExecutionConfig.DefaultTimeoutSeconds
+    env: JCC_PARAM_SHELL_EXECUTION_CONFIG_DEFAULT_TIMEOUT_SECONDS
+    type: int
+    default: 180
+    fail_safe: true
+    group: abstractions
+    description: "Shell 命令默认超时（秒）"
+  - key: ShellExecutionConfig.SearchCommandTimeoutSeconds
+    env: JCC_PARAM_SHELL_EXECUTION_CONFIG_SEARCH_COMMAND_TIMEOUT_SECONDS
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "搜索类 Shell 命令默认超时（秒）"
+  - key: ShellExecutionConfig.AbsoluteTimeoutSeconds
+    env: JCC_PARAM_SHELL_EXECUTION_CONFIG_ABSOLUTE_TIMEOUT_SECONDS
+    type: int
+    default: 180
+    fail_safe: true
+    group: abstractions
+    description: "Shell 命令绝对超时上限（秒）"
+  - key: ShellExecutionConfig.ResumeTimeoutSeconds
+    env: JCC_PARAM_SHELL_EXECUTION_CONFIG_RESUME_TIMEOUT_SECONDS
+    type: int
+    default: 600
+    fail_safe: true
+    group: abstractions
+    description: "超时任务续期默认超时（秒）"
+  - key: ShellExecutionConfig.TimeoutKeywordBufferSeconds
+    env: JCC_PARAM_SHELL_EXECUTION_CONFIG_TIMEOUT_KEYWORD_BUFFER_SECONDS
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "超时关键字检测缓冲时间（秒）"
+  - key: V2BridgeConfig.InitRetryMaxAttempts
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_INIT_RETRY_MAX_ATTEMPTS
+    type: int
+    default: 3
+    fail_safe: true
+    group: services
+    description: "桥 v2 初始化重试最大次数"
+  - key: V2BridgeConfig.InitRetryBaseDelayMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_INIT_RETRY_BASE_DELAY_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: services
+    description: "桥 v2 初始化重试基础延迟（毫秒）"
+  - key: V2BridgeConfig.InitRetryMaxDelayMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_INIT_RETRY_MAX_DELAY_MS
+    type: int
+    default: 4000
+    fail_safe: true
+    group: services
+    description: "桥 v2 初始化重试最大延迟（毫秒）"
+  - key: V2BridgeConfig.HttpTimeoutMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_HTTP_TIMEOUT_MS
+    type: int
+    default: 10000
+    fail_safe: true
+    group: services
+    description: "桥 v2 HTTP 超时（毫秒）"
+  - key: V2BridgeConfig.UuidDedupBufferSize
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_UUID_DEDUP_BUFFER_SIZE
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "桥 v2 UUID 去重缓冲区大小"
+  - key: V2BridgeConfig.HeartbeatIntervalMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_HEARTBEAT_INTERVAL_MS
+    type: int
+    default: 20000
+    fail_safe: true
+    group: services
+    description: "桥 v2 心跳间隔（毫秒）"
+  - key: V2BridgeConfig.TokenRefreshBufferMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_TOKEN_REFRESH_BUFFER_MS
+    type: int
+    default: 300000
+    fail_safe: true
+    group: services
+    description: "桥 v2 Token 刷新提前缓冲（毫秒）"
+  - key: V2BridgeConfig.TeardownArchiveTimeoutMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_TEARDOWN_ARCHIVE_TIMEOUT_MS
+    type: int
+    default: 1500
+    fail_safe: true
+    group: services
+    description: "桥 v2 拆卸归档超时（毫秒）"
+  - key: V2BridgeConfig.ConnectTimeoutMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_CONNECT_TIMEOUT_MS
+    type: int
+    default: 15000
+    fail_safe: true
+    group: services
+    description: "桥 v2 连接超时（毫秒）"
+  - key: V2BridgeConfig.SessionKeepaliveIntervalV2Ms
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_SESSION_KEEPALIVE_INTERVAL_V2_MS
+    type: int
+    default: 120000
+    fail_safe: true
+    group: services
+    description: "桥 v2 keepalive 帧间隔（毫秒）"
+  - key: BridgePollIntervalConfig.PollIntervalMsNotAtCapacity
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_POLL_INTERVAL_MS_NOT_AT_CAPACITY
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "桥轮询非容量时轮询间隔（毫秒）"
+  - key: BridgePollIntervalConfig.PollIntervalMsAtCapacity
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_POLL_INTERVAL_MS_AT_CAPACITY
+    type: int
+    default: 600000
+    fail_safe: true
+    group: services
+    description: "桥轮询容量满时轮询间隔（毫秒）"
+  - key: BridgePollIntervalConfig.MultisessionPollIntervalMsNotAtCapacity
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_MULTISESSION_POLL_INTERVAL_MS_NOT_AT_CAPACITY
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "多会话桥非容量时轮询间隔（毫秒）"
+  - key: BridgePollIntervalConfig.MultisessionPollIntervalMsPartialCapacity
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_MULTISESSION_POLL_INTERVAL_MS_PARTIAL_CAPACITY
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "多会话桥部分容量时轮询间隔（毫秒）"
+  - key: BridgePollIntervalConfig.MultisessionPollIntervalMsAtCapacity
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_MULTISESSION_POLL_INTERVAL_MS_AT_CAPACITY
+    type: int
+    default: 600000
+    fail_safe: true
+    group: services
+    description: "多会话桥容量满时轮询间隔（毫秒）"
+  - key: BridgePollIntervalConfig.ReclaimOlderThanMs
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_RECLAIM_OLDER_THAN_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: services
+    description: "桥轮询回收超时阈值（毫秒）"
+  - key: BridgePollIntervalConfig.SessionKeepaliveIntervalV2Ms
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_SESSION_KEEPALIVE_INTERVAL_V2_MS
+    type: int
+    default: 120000
+    fail_safe: true
+    group: services
+    description: "桥轮询 v2 会话 keepalive 间隔（毫秒）"
+  - key: BridgeWorkPollOptions.IdlePollIntervalMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_IDLE_POLL_INTERVAL_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询空闲间隔（毫秒）"
+  - key: BridgeWorkPollOptions.AtCapacityPollIntervalMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_AT_CAPACITY_POLL_INTERVAL_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询容量满时间隔（毫秒）"
+  - key: BridgeWorkPollOptions.HeartbeatIntervalMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_HEARTBEAT_INTERVAL_MS
+    type: int
+    default: 20000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询心跳间隔（毫秒）"
+  - key: BridgeWorkPollOptions.ErrorRetryBaseDelayMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_ERROR_RETRY_BASE_DELAY_MS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询错误重试基础延迟（毫秒）"
+  - key: BridgeWorkPollOptions.ErrorRetryMaxDelayMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_ERROR_RETRY_MAX_DELAY_MS
+    type: int
+    default: 60000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询错误重试最大延迟（毫秒）"
+  - key: BridgeWorkPollOptions.MaxEnvironmentRecreations
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_MAX_ENVIRONMENT_RECREATIONS
+    type: int
+    default: 3
+    fail_safe: true
+    group: services
+    description: "桥工作轮询最大环境重建次数"
+  - key: BridgeWorkPollOptions.UuidDedupBufferSize
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_UUID_DEDUP_BUFFER_SIZE
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询 UUID 去重缓冲区大小"
+  - key: BridgeWorkPollOptions.ReclaimOlderThanMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_RECLAIM_OLDER_THAN_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询回收超时阈值（毫秒）"
+  - key: SerialBatchUploaderOptions.MaxBatchSize
+    env: JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_MAX_BATCH_SIZE
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "批量事件上传最大批次大小"
+  - key: SerialBatchUploaderOptions.MaxQueueSize
+    env: JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_MAX_QUEUE_SIZE
+    type: int
+    default: 100000
+    fail_safe: true
+    group: async_primitives
+    description: "批量事件上传最大队列深度"
+  - key: SerialBatchUploaderOptions.BaseDelayMs
+    env: JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_BASE_DELAY_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "批量事件上传指数退避基础延迟（毫秒）"
+  - key: SerialBatchUploaderOptions.MaxDelayMs
+    env: JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_MAX_DELAY_MS
+    type: int
+    default: 8000
+    fail_safe: true
+    group: async_primitives
+    description: "批量事件上传指数退避最大延迟（毫秒）"
+  - key: SerialBatchUploaderOptions.JitterMs
+    env: JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_JITTER_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: async_primitives
+    description: "批量事件上传抖动范围（毫秒）"
+  - key: V1ReplBridgeTransport.BatchSize
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_BATCH_SIZE
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v1 传输上传最大批次大小"
+  - key: V1ReplBridgeTransport.MaxQueueSize
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_MAX_QUEUE_SIZE
+    type: int
+    default: 100000
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v1 传输上传最大队列深度"
+  - key: V1ReplBridgeTransport.BaseDelayMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_BASE_DELAY_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v1 传输上传退避基础延迟（毫秒）"
+  - key: V1ReplBridgeTransport.MaxDelayMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_MAX_DELAY_MS
+    type: int
+    default: 8000
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v1 传输上传退避最大延迟（毫秒）"
+  - key: V1ReplBridgeTransport.JitterMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_JITTER_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v1 传输上传抖动范围（毫秒）"
+  - key: V2ReplBridgeTransport.EventBatchSize
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_BATCH_SIZE
+    type: int
+    default: 100
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 事件上传最大批次大小"
+  - key: V2ReplBridgeTransport.EventMaxQueueSize
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE
+    type: int
+    default: 10000
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 事件上传最大队列深度"
+  - key: V2ReplBridgeTransport.EventBaseDelayMs
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_BASE_DELAY_MS
+    type: int
+    default: 100
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 事件上传退避基础延迟（毫秒）"
+  - key: V2ReplBridgeTransport.EventJitterMs
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 事件上传抖动范围（毫秒）"
+  - key: V2ReplBridgeTransport.DeliveryBatchSize
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_BATCH_SIZE
+    type: int
+    default: 100
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 投递上传最大批次大小"
+  - key: V2ReplBridgeTransport.DeliveryMaxQueueSize
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_MAX_QUEUE_SIZE
+    type: int
+    default: 10000
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 投递上传最大队列深度"
+  - key: V2ReplBridgeTransport.DeliveryBaseDelayMs
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_BASE_DELAY_MS
+    type: int
+    default: 50
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 投递上传退避基础延迟（毫秒）"
+  - key: V2ReplBridgeTransport.DeliveryJitterMs
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_JITTER_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 投递上传抖动范围（毫秒）"
+  - key: AutoDreamConfig.MinHours
+    env: JCC_PARAM_AUTO_DREAM_CONFIG_MIN_HOURS
+    type: int
+    default: 24
+    fail_safe: true
+    group: services
+    description: "自动做梦最小间隔小时数"
+  - key: AutoDreamConfig.MinSessions
+    env: JCC_PARAM_AUTO_DREAM_CONFIG_MIN_SESSIONS
+    type: int
+    default: 5
+    fail_safe: true
+    group: services
+    description: "自动做梦最小会话数量"
+  - key: AutoDreamConfig.SessionScanIntervalMs
+    env: JCC_PARAM_AUTO_DREAM_CONFIG_SESSION_SCAN_INTERVAL_MS
+    type: int
+    default: 600000
+    fail_safe: true
+    group: services
+    description: "自动做梦会话扫描间隔（毫秒）"
+  - key: CronJitterConfig.RecurringCapMs
+    env: JCC_PARAM_CRON_JITTER_CONFIG_RECURRING_CAP_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: abstractions
+    description: "重复任务抖动前向延迟上限（毫秒）"
+  - key: CronJitterConfig.OneShotMaxMs
+    env: JCC_PARAM_CRON_JITTER_CONFIG_ONE_SHOT_MAX_MS
+    type: long
+    default: 90000
+    fail_safe: true
+    group: abstractions
+    description: "一次性任务抖动后向提前上限（毫秒）"
+  - key: CronJitterConfig.RecurringMaxAgeMs
+    env: JCC_PARAM_CRON_JITTER_CONFIG_RECURRING_MAX_AGE_MS
+    type: long
+    default: 604800000
+    fail_safe: true
+    group: abstractions
+    description: "重复任务最大存活时间（毫秒）"
+  - key: ActorBackpressure.MaxRetries
+    env: JCC_PARAM_ACTOR_BACKPRESSURE_MAX_RETRIES
+    type: int
+    default: 16
+    fail_safe: true
+    group: abstractions
+    description: "Actor 背压重试最大次数"
+  - key: ActorBackpressure.RetryQueueCapacity
+    env: JCC_PARAM_ACTOR_BACKPRESSURE_RETRY_QUEUE_CAPACITY
+    type: int
+    default: 1024
+    fail_safe: true
+    group: abstractions
+    description: "Actor 背压重试队列容量"
+  - key: LspToolHandlers.MaxCompletionSuggestions
+    env: JCC_PARAM_LSP_TOOL_HANDLERS_MAX_COMPLETION_SUGGESTIONS
+    type: int
+    default: 20
+    fail_safe: true
+    group: mcp
+    description: "LSP 补全建议展示条数上限"
+  - key: LspToolHandlers.MaxWorkspaceSymbols
+    env: JCC_PARAM_LSP_TOOL_HANDLERS_MAX_WORKSPACE_SYMBOLS
+    type: int
+    default: 30
+    fail_safe: true
+    group: mcp
+    description: "LSP 工作区符号展示条数上限"
+  - key: LspToolHandlers.MaxDocumentationChars
+    env: JCC_PARAM_LSP_TOOL_HANDLERS_MAX_DOCUMENTATION_CHARS
+    type: int
+    default: 100
+    fail_safe: true
+    group: mcp
+    description: "LSP 补全文档展示最大字符数"
+  - key: DockerSandboxProvider.ContainerCreateTimeoutMs
+    env: JCC_PARAM_DOCKER_SANDBOX_PROVIDER_CONTAINER_CREATE_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: guard
+    description: "Docker 沙箱创建容器超时（毫秒）"
+  - key: DockerSandboxProvider.ContainerRemoveTimeoutMs
+    env: JCC_PARAM_DOCKER_SANDBOX_PROVIDER_CONTAINER_REMOVE_TIMEOUT_MS
+    type: int
+    default: 10000
+    fail_safe: true
+    group: guard
+    description: "Docker 沙箱移除容器超时（毫秒）"
+  - key: DockerSandboxProvider.ExecuteTimeoutMs
+    env: JCC_PARAM_DOCKER_SANDBOX_PROVIDER_EXECUTE_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: guard
+    description: "Docker 沙箱执行命令默认超时（毫秒）"
+  - key: OutputLoopDetector.WindowSize
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_WINDOW_SIZE
+    type: int
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认窗口大小（字符）"
+  - key: OutputLoopDetector.MinPatternLength
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_MIN_PATTERN_LENGTH
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认最小模式长度"
+  - key: OutputLoopDetector.MaxPatternLength
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_MAX_PATTERN_LENGTH
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认最大模式长度"
+  - key: OutputLoopDetector.RequiredRepeats
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_REQUIRED_REPEATS
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认所需重复次数"
+  - key: OutputLoopDetector.CheckInterval
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_CHECK_INTERVAL
+    type: int
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认检查间隔（字符）"
+  - key: OutputLoopDetector.CooldownChars
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_COOLDOWN_CHARS
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认冷却期字符数"
+  - key: HousekeepingService.DefaultRetentionDays
+    env: JCC_PARAM_HOUSEKEEPING_SERVICE_DEFAULT_RETENTION_DAYS
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "内务清理默认保留天数"
+  - key: ActorBase.AskTimeoutMs
+    env: JCC_PARAM_ACTOR_BASE_ASK_TIMEOUT_MS
+    type: int
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "Actor Ask 等待超时（毫秒）"
+  - key: ActorBase.RetrySingleTimeoutMs
+    env: JCC_PARAM_ACTOR_BASE_RETRY_SINGLE_TIMEOUT_MS
+    type: int
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "Actor Ask 重试单次超时（毫秒）"
+  - key: ActorBase.RetryMaxRetries
+    env: JCC_PARAM_ACTOR_BASE_RETRY_MAX_RETRIES
+    type: int
+    default: 16
+    fail_safe: true
+    group: abstractions
+    description: "Actor Ask 重试最大次数"
+  - key: ActorBase.BackoffBaseDelayMs
+    env: JCC_PARAM_ACTOR_BASE_BACKOFF_BASE_DELAY_MS
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "Actor Ask 重试退避基础延迟（毫秒）"
+  - key: ActorBase.BackoffMaxDelayMs
+    env: JCC_PARAM_ACTOR_BASE_BACKOFF_MAX_DELAY_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "Actor Ask 重试退避最大延迟（毫秒）"
+  - key: ActorBase.BackoffMaxExponent
+    env: JCC_PARAM_ACTOR_BASE_BACKOFF_MAX_EXPONENT
+    type: int
+    default: 10
+    fail_safe: true
+    group: abstractions
+    description: "Actor Ask 重试退避指数上限"
+  - key: MemoryManagementToolHandlers.DefaultScanLimit
+    env: JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_DEFAULT_SCAN_LIMIT
+    type: int
+    default: 10
+    fail_safe: true
+    group: storage
+    description: "记忆扫描默认返回条数上限"
+  - key: MemoryManagementToolHandlers.MaxContentPreviewChars
+    env: JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_MAX_CONTENT_PREVIEW_CHARS
+    type: int
+    default: 100
+    fail_safe: true
+    group: storage
+    description: "记忆内容预览展示最大字符数"
+  - key: MemoryManagementToolHandlers.ProcessedIdsDisplayLimit
+    env: JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_PROCESSED_IDS_DISPLAY_LIMIT
+    type: int
+    default: 10
+    fail_safe: true
+    group: storage
+    description: "记忆清理已处理 ID 展示条数上限"
+  - key: MemorySearchHistory.DefaultPastConversationResults
+    env: JCC_PARAM_MEMORY_SEARCH_HISTORY_DEFAULT_PAST_CONVERSATION_RESULTS
+    type: int
+    default: 10
+    fail_safe: true
+    group: storage
+    description: "过往对话记忆搜索默认最大结果数"
+  - key: MemorySearchHistory.DefaultRecentSearches
+    env: JCC_PARAM_MEMORY_SEARCH_HISTORY_DEFAULT_RECENT_SEARCHES
+    type: int
+    default: 20
+    fail_safe: true
+    group: storage
+    description: "最近搜索历史默认返回条数"
+  - key: BridgeWorkHandler.SessionTimeoutFallbackMs
+    env: JCC_PARAM_BRIDGE_WORK_HANDLER_SESSION_TIMEOUT_FALLBACK_MS
+    type: int
+    default: 86400000
+    fail_safe: true
+    group: services
+    description: "桥工作会话超时看门狗默认兜底（毫秒）"
+  - key: BridgeWorkHandler.HeartbeatIntervalFallbackMs
+    env: JCC_PARAM_BRIDGE_WORK_HANDLER_HEARTBEAT_INTERVAL_FALLBACK_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "桥工作容量节流延迟默认兜底（毫秒）"

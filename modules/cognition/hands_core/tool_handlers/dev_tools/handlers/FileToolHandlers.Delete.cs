@@ -2,9 +2,9 @@ namespace Tools.Handlers;
 
 public partial class FileToolHandlers {
     /// <summary>删除指定文件，删除前自动备份以支持恢复</summary>
-    [McpTool(FileToolNameEnumConstants.FileDelete, "Delete the specified file", "file")]
+    [McpTool(FileToolNameEnumConstants.FileDelete, "删除单文件（默认软删到 .jcc/trash；编译产物直接删除）", "file")]
     public async Task<ToolResult> FileDeleteAsync(
-        [McpToolParameter("File path, relative or absolute")] string file_path,
+        [McpToolParameter("文件路径，相对或绝对")] string file_path,
         CancellationToken cancellationToken = default) {
         // ── 参数校验 ──
         var validationError = ValidationHelper.CombineErrors(
@@ -62,7 +62,7 @@ public partial class FileToolHandlers {
 
         if (!success) {
             RecordFileMetrics(FileOperationType.Delete, FileOperationResult.Failed);
-            var deleteMsg = $"Failed to delete file: {file_path}\n[诊断] 文件存在但删除失败，可能被其他进程锁定或无删除权限。";
+            var deleteMsg = $"文件删除失败：{file_path}\n[诊断] 文件存在但删除失败，可能被其他进程锁定或无删除权限。";
             return ToolResultBuilder.Error().WithText(deleteMsg)
                 .WithDiagnostic(ToolDiagnostic.Create("DeleteFailed", deleteMsg,
                     [new DiagnosticDetail("filePath", file_path)],
@@ -85,7 +85,7 @@ public partial class FileToolHandlers {
         // ── 统一写入后通知 ──
         _writeDefense.NotifyWriteComplete(file_path, null, "delete", FileOperationType.Delete);
         return ToolResultBuilder.Success().WithText(
-            isBuildArtifact ? $"Build artifact deleted (no trash): {file_path}" : $"File deleted: {file_path}").Build();
+            isBuildArtifact ? $"编译产物已直接删除（不进入项目隔离区）：{file_path}" : $"文件已删除：{file_path}").Build();
     }
 
     /// <summary>文件软删除 — 移入隔离区并写审计；移动失败不物理删除。</summary>
@@ -116,7 +116,7 @@ public partial class FileToolHandlers {
             move.TrashPath, "file_delete").ConfigureAwait(false);
         _writeDefense.NotifyWriteComplete(filePath, null, "delete", FileOperationType.Delete);
         return ToolResultBuilder.Success()
-            .WithText($"File moved to trash（保留 {retentionDays} 天）：{move.TrashPath}\n- 原文件：{filePath}\n- 保留至：{move.ExpiresAt:yyyy-MM-dd}")
+            .WithText($"文件已移入项目隔离区（不是系统回收站，保留 {retentionDays} 天）：{move.TrashPath}\n- 原文件：{filePath}\n- 保留至：{move.ExpiresAt:yyyy-MM-dd}")
             .Build();
     }
 

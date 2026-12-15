@@ -18,7 +18,7 @@ public partial class FileToolHandlers {
     /// <param name="dry_run">只预览事实，不执行删除。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>删除结果或预览事实。</returns>
-    [McpTool(FileToolNameEnumConstants.DeletePath, "Delete a file or directory using structured deletion intent (enumerates first, no shell recursion)", "file")]
+    [McpTool(FileToolNameEnumConstants.DeletePath, "结构化删除文件/目录：先枚举并回显容量；普通数据默认软删到 .jcc/trash，编译产物直接删除", "file")]
     public async Task<ToolResult> DeletePathAsync(
         [McpToolParameter("File or directory path, relative or absolute")] string path,
         [McpToolParameter("Allow recursive directory deletion (default: false)", Required = false, DefaultValue = "false")] bool recursive = false,
@@ -68,7 +68,7 @@ public partial class FileToolHandlers {
 
         if (dry_run) {
             return ToolResultBuilder.Success()
-                .WithText($"删除预览（未执行，未改动任何文件）\n{BuildPlanSummary(plan)}")
+                .WithText(BuildDryRunText(plan))
                 .Build();
         }
 
@@ -315,8 +315,15 @@ public partial class FileToolHandlers {
     private static string BuildPlanSummary(DeletionPlan plan) =>
         $"- 目标：{plan.Target}（{(plan.IsDirectory ? "目录" : "文件")}）"
         + $"\n- 规模：{plan.Files.Count} 文件 / {plan.Directories.Count} 目录 / {DeletionFacts.FormatBytes(plan.TotalBytes)}"
-        + $"\n- 指纹：{plan.Fingerprint}（清单变化即变化，可用来确认前后一致）"
-        + "\n- 下一步：确认无误后去掉 dry_run 重试；默认先移入隔离区（保留 7 天，可回滚）";
+        + $"\n- 指纹：{plan.Fingerprint}（清单变化即变化，可用来确认前后一致）";
+
+    /// <summary>干跑预览 — 事实 + 下一步；编译产物提示直接删除，普通数据提示软删除。</summary>
+    private static string BuildDryRunText(DeletionPlan plan) {
+        var nextStep = DeletionFacts.IsBuildArtifactPath(plan.Target)
+            ? "确认无误后去掉 dry_run 重试；编译产物将直接物理删除，不进入项目隔离区"
+            : "确认无误后去掉 dry_run 重试；默认先移入项目隔离区 .jcc/trash（保留 7 天，可恢复）";
+        return $"删除预览（未执行，未改动任何文件）\n{BuildPlanSummary(plan)}\n- 下一步：{nextStep}";
+    }
 
     private static ToolResult BuildDeletePathError(string target, string message) {
         var fullMessage = $"{message}\n目标：{target}";
@@ -382,7 +389,7 @@ public partial class FileToolHandlers {
         await WriteDeletionAuditAsync(target, recursive, reason, plan,
             0, 0, 0, remaining, "SoftDeleted", cancellationToken, move.TrashPath).ConfigureAwait(false);
 
-        var message = $"已移入隔离区（保留 {retentionDays} 天）：{move.TrashPath}"
+        var message = $"已移入项目隔离区（不是系统回收站，保留 {retentionDays} 天）：{move.TrashPath}"
             + $"\n- 原目标：{target}\n- 保留至：{move.ExpiresAt:yyyy-MM-dd}\n- 残留：{remaining}";
         if (remaining == 0) {
             return ToolResultBuilder.Success().WithText(message).Build();
@@ -417,7 +424,7 @@ public partial class FileToolHandlers {
         var summary = BuildPlanSummary(plan);
         if (remaining == 0) {
             return ToolResultBuilder.Success()
-                .WithText($"编译产物已直接删除（不进入回收站）：{summary}")
+                .WithText($"编译产物已直接删除（不进入项目隔离区）：{summary}")
                 .Build();
         }
 

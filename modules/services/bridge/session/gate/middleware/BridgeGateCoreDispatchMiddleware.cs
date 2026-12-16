@@ -40,63 +40,68 @@ public sealed class BridgeGateCoreDispatchMiddleware : IBridgeInitGateMiddleware
         await BridgeRuntimeGate.WaitForNetworkAsync(_networkService, ctx.Logger, ct).ConfigureAwait(false);
 
         if (useCcrV2) {
-            var envLessParams = new V2BridgeParams {
-                BaseUrl = baseUrl,
-                OrgUUID = orgUUID,
-                Title = title,
-                GetAccessToken = ctx.GetAccessToken,
-                OnInboundMessage = ctx.Options.OnInboundMessage,
-                OnUserMessage = BridgeInit.CreateOnUserMessage(ctx.Options, baseUrl, ctx.GetAccessToken),
-                OnPermissionResponse = ctx.Options.OnPermissionResponse,
-                OnInterrupt = ctx.Options.OnInterrupt,
-                OnSetModel = ctx.Options.OnSetModel,
-                OnSetMaxThinkingTokens = ctx.Options.OnSetMaxThinkingTokens,
-                OnSetPermissionMode = ctx.Options.OnSetPermissionMode,
-                OnStateChange = ctx.Options.OnStateChange,
-                OutboundOnly = ctx.Options.OutboundOnly,
-                Tags = ctx.Options.Tags,
-                InitialMessages = ctx.Options.InitialMessages,
-                InitialHistoryCap = 200,
-                GetTrustedDeviceToken = ctx.Options.GetTrustedDeviceToken,
-            };
-
+            var envLessParams = BuildV2Params(ctx, baseUrl, orgUUID, title);
             ctx.Handle = await BridgeRemoteCore.InitV2BridgeCoreAsync(
                 envLessParams, httpClient, transportFactory, ctx.V2Pipeline ?? throw new InvalidOperationException("V2Pipeline is not set."), ctx.Logger, ct).ConfigureAwait(false);
         } else {
-            var coreParams = new BridgeCoreParams {
-                Dir = Environment.CurrentDirectory,
-                MachineName = Environment.MachineName,
-                Branch = "main",
-                Title = title,
-                BaseUrl = baseUrl,
-                SessionIngressUrl = BridgeInit.ResolveSessionIngressUrl(baseUrl),
-                WorkerType = "tengu",
-                GetAccessToken = ctx.GetAccessToken,
-                CreateSession = (envId, sessionTitle, gitRepoUrl, token, cts) =>
-                    BridgeInit.CreateSessionViaApiAsync(baseUrl, token, envId, sessionTitle, httpClient, cts),
-                ArchiveSession = (sid, cts) =>
-                    BridgeSessionApi.ArchiveAsync(sid, baseUrl, ctx.GetAccessToken() ?? throw new InvalidOperationException("AccessToken is not available."),
-                        orgUUID, 30000, httpClient, cts),
-                OnInboundMessage = ctx.Options.OnInboundMessage,
-                OnUserMessage = BridgeInit.CreateOnUserMessage(ctx.Options, baseUrl, ctx.GetAccessToken),
-                OnPermissionResponse = ctx.Options.OnPermissionResponse,
-                OnInterrupt = ctx.Options.OnInterrupt,
-                OnSetModel = ctx.Options.OnSetModel,
-                OnSetMaxThinkingTokens = ctx.Options.OnSetMaxThinkingTokens,
-                OnSetPermissionMode = ctx.Options.OnSetPermissionMode,
-                OnStateChange = ctx.Options.OnStateChange,
-                OutboundOnly = ctx.Options.OutboundOnly,
-                Tags = ctx.Options.Tags,
-                InitialMessages = ctx.Options.InitialMessages,
-                InitialHistoryCap = 200,
-                Perpetual = ctx.Options.Perpetual,
-                GetTrustedDeviceToken = ctx.Options.GetTrustedDeviceToken,
-            };
-
+            var coreParams = BuildCoreParams(ctx, baseUrl, orgUUID, title, httpClient);
             ctx.Handle = await BridgeRemoteCore.InitBridgeCoreAsync(
                 coreParams, httpClient, ctx.FileSystem, transportFactory, ctx.V1Pipeline ?? throw new InvalidOperationException("V1Pipeline is not set."), ctx.Logger, ct).ConfigureAwait(false);
         }
 
         await next(ctx, ct).ConfigureAwait(false);
     }
+
+    private static V2BridgeParams BuildV2Params(BridgeInitGateContext ctx, string baseUrl, string orgUUID, string title) =>
+        new() {
+            BaseUrl = baseUrl,
+            OrgUUID = orgUUID,
+            Title = title,
+            GetAccessToken = ctx.GetAccessToken,
+            OnInboundMessage = ctx.Options.OnInboundMessage,
+            OnUserMessage = BridgeInit.CreateOnUserMessage(ctx.Options, baseUrl, ctx.GetAccessToken),
+            OnPermissionResponse = ctx.Options.OnPermissionResponse,
+            OnInterrupt = ctx.Options.OnInterrupt,
+            OnSetModel = ctx.Options.OnSetModel,
+            OnSetMaxThinkingTokens = ctx.Options.OnSetMaxThinkingTokens,
+            OnSetPermissionMode = ctx.Options.OnSetPermissionMode,
+            OnStateChange = ctx.Options.OnStateChange,
+            OutboundOnly = ctx.Options.OutboundOnly,
+            Tags = ctx.Options.Tags,
+            InitialMessages = ctx.Options.InitialMessages,
+            InitialHistoryCap = 200,
+            GetTrustedDeviceToken = ctx.Options.GetTrustedDeviceToken,
+        };
+
+    private static BridgeCoreParams BuildCoreParams(
+        BridgeInitGateContext ctx, string baseUrl, string orgUUID, string title, HttpClient httpClient) =>
+        new() {
+            Dir = Environment.CurrentDirectory,
+            MachineName = Environment.MachineName,
+            Branch = "main",
+            Title = title,
+            BaseUrl = baseUrl,
+            SessionIngressUrl = BridgeInit.ResolveSessionIngressUrl(baseUrl),
+            WorkerType = "tengu",
+            GetAccessToken = ctx.GetAccessToken,
+            CreateSession = (envId, sessionTitle, gitRepoUrl, token, cts) =>
+                BridgeInit.CreateSessionViaApiAsync(baseUrl, token, envId, sessionTitle, httpClient, cts),
+            ArchiveSession = (sid, cts) =>
+                BridgeSessionApi.ArchiveAsync(sid, baseUrl, ctx.GetAccessToken() ?? throw new InvalidOperationException("AccessToken is not available."),
+                    orgUUID, 30000, httpClient, cts),
+            OnInboundMessage = ctx.Options.OnInboundMessage,
+            OnUserMessage = BridgeInit.CreateOnUserMessage(ctx.Options, baseUrl, ctx.GetAccessToken),
+            OnPermissionResponse = ctx.Options.OnPermissionResponse,
+            OnInterrupt = ctx.Options.OnInterrupt,
+            OnSetModel = ctx.Options.OnSetModel,
+            OnSetMaxThinkingTokens = ctx.Options.OnSetMaxThinkingTokens,
+            OnSetPermissionMode = ctx.Options.OnSetPermissionMode,
+            OnStateChange = ctx.Options.OnStateChange,
+            OutboundOnly = ctx.Options.OutboundOnly,
+            Tags = ctx.Options.Tags,
+            InitialMessages = ctx.Options.InitialMessages,
+            InitialHistoryCap = 200,
+            Perpetual = ctx.Options.Perpetual,
+            GetTrustedDeviceToken = ctx.Options.GetTrustedDeviceToken,
+        };
 }

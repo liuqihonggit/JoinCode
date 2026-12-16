@@ -411,6 +411,18 @@ public sealed class GraphAnalytics : ServiceEntity, IGraphAnalytics {
             });
         }
 
+        var scored = ScoreSymbols(snap, tokens);
+        var sorted = scored.Values.ToList();
+        sorted.Sort((a, b) => b.Score.CompareTo(a.Score));
+
+        return Task.FromResult(new GraphQueryResult {
+            Query = query,
+            Matches = BuildMatches(snap, sorted, maxResults),
+            TotalMatches = sorted.Count,
+        });
+    }
+
+    private static Dictionary<string, (SymbolInfo Symbol, int Score)> ScoreSymbols(IndexSnapshot snap, string[] tokens) {
         var scored = new Dictionary<string, (SymbolInfo Symbol, int Score)>(StringComparer.Ordinal);
 
         foreach (var kvp in snap.SymbolsByFqn) {
@@ -444,10 +456,13 @@ public sealed class GraphAnalytics : ServiceEntity, IGraphAnalytics {
                 }
             }
         }
+        return scored;
+    }
 
-        var sorted = scored.Values.ToList();
-        sorted.Sort((a, b) => b.Score.CompareTo(a.Score));
-
+    private static List<GraphQueryMatch> BuildMatches(
+        IndexSnapshot snap,
+        List<(SymbolInfo Symbol, int Score)> sorted,
+        int maxResults) {
         var matches = new List<GraphQueryMatch>();
         foreach (var (symbol, score) in sorted.Take(maxResults)) {
             var related = new List<string>();
@@ -464,12 +479,7 @@ public sealed class GraphAnalytics : ServiceEntity, IGraphAnalytics {
                 RelatedSymbols = related.Distinct(StringComparer.Ordinal).Take(10).ToList(),
             });
         }
-
-        return Task.FromResult(new GraphQueryResult {
-            Query = query,
-            Matches = matches,
-            TotalMatches = sorted.Count,
-        });
+        return matches;
     }
 
     /// <summary>

@@ -67,6 +67,12 @@ public static class DurationConfirmGuard {
     private const int HashLength = 6;
 
     /// <summary>
+    /// 取消码前缀 — hex 只含 0-9a-f，此处用非 hex 的 '!' 让确认码与取消码值域不相交，
+    /// 从首字符即可分流，彻底杜绝两码碰撞（1/2^24 概率也不接受）。
+    /// </summary>
+    public const string CancelPrefix = "!";
+
+    /// <summary>
     /// 声明式时长参数目录 — 键为「工具键」（大小写不敏感），值为该工具下 {参数名 → 单位}。
     /// <para>新增 AI 可填的时长参数只改这里，不改门卫逻辑；工具键同时登记别名以覆盖宿主名与 CLI id。</para>
     /// </summary>
@@ -113,30 +119,33 @@ public static class DurationConfirmGuard {
         var thresholdSeconds = FeatureFlagCatalog.GetInt("DurationConfirmGuard.ConfirmAboveSeconds");
 
         // 第二轮（带回传码）：这是对「刚才那次超阈值调用」的答复，三路分派：
-        //   确认码 → 放行；取消码 → 本次作废、工具不执行；都不匹配 → 漂移拒绝。
+        //   确认码（纯 6 位 hex）→ 放行；取消码（! 前缀 + 6 位 hex）→ 本次作废、工具不执行；
+        //   都不匹配 → 漂移拒绝。
+        // 取消码带 '!' 前缀 → 与确认码值域不相交，数学上零碰撞；首字符即可分流。
         // 两码都由「工具+参数+原始值+单位」算出（取消码多一段用途盐），改值即失配，
         // 杜绝「改数值沿用旧码」与「用旧取消码作废新调用」。
         // 想改用别的数值：去掉回传码重新发起（走第一轮，阈值内则直接放行）。
         if (!string.IsNullOrWhiteSpace(providedHash)) {
             var normalizedProvided = providedHash.Trim().TrimStart('#');
+            var isCancelIntent = normalizedProvided.StartsWith(CancelPrefix, StringComparison.Ordinal);
             foreach (var (paramName, unit) in specs) {
                 if (!TryGetArgument(arguments, paramName, out var rawValue)) continue;
+                // 完整码直接比：确认码纯 hex、取消码带 '!' 前缀，值域不相交 → 首字符即定意图，零碰撞。
+                var expected = isCancelIntent
+                    ? ComputeCancelHash(toolKey, paramName, rawValue, unit)
+                    : ComputeHash(toolKey, paramName, rawValue, unit);
                 if (!TryToSeconds(rawValue, unit, out var seconds)) {
                     // fail-closed：确认轮出现无法解析的登记参数 → 拒绝。
-                    return Mismatch(toolKey, paramName, rawValue, unit, seconds: null, providedHash,
-                        ComputeHash(toolKey, paramName, rawValue, unit));
+                    return Mismatch(toolKey, paramName, rawValue, unit, seconds: null, providedHash, expected);
                 }
-                if (string.Equals(ComputeHash(toolKey, paramName, rawValue, unit), normalizedProvided,
-                        StringComparison.OrdinalIgnoreCase)) {
-                    return Pass();
-                }
-                if (string.Equals(ComputeCancelHash(toolKey, paramName, rawValue, unit), normalizedProvided,
-                        StringComparison.OrdinalIgnoreCase)) {
-                    return Cancelled(toolKey, paramName, rawValue, unit, seconds);
+                if (string.Equals(expected, normalizedProvided, StringComparison.OrdinalIgnoreCase)) {
+                    return isCancelIntent
+                        ? Cancelled(toolKey, paramName, rawValue, unit, seconds)
+                        : Pass();
                 }
             }
             // 没有任何参数匹配提供的码 → 漂移/伪造，拒绝。
-            return MismatchForUnmatchedHash(toolKey, specs, arguments, providedHash);
+            return MismatchForUnmatchedHash(toolKey, specs, arguments, providedHash, isCancelIntent);
         }
 
         // 第一轮（无确认码）：找第一个超阈值的登记参数 → 拦截回显。
@@ -162,11 +171,14 @@ public static class DurationConfirmGuard {
         ComputeHashWithPurpose(toolKey, parameterName, rawValue, unit, purpose: null);
 
     /// <summary>
-    /// 计算取消码：SHA256(工具\0参数\0值\0单位\0cancel) 前 6 位小写 hex。
-    /// <para>与确认码共用绑定信息、仅多一段用途盐：同值下两码可区分，换值后旧取消码立即失配。</para>
+    /// 计算取消码：'!' 前缀 + SHA256(工具\0参数\0值\0单位\0cancel) 前 6 位小写 hex。
+    /// <para>
+    /// '!' 是非 hex 字符 → 与纯 hex 的确认码值域不相交，首字符即可分流，彻底杜绝两码碰撞。
+    /// hash 部分与确认码共用绑定信息、仅多一段用途盐：换值后旧取消码立即失配（防漂移）。
+    /// </para>
     /// </summary>
     public static string ComputeCancelHash(string toolKey, string parameterName, string rawValue, DurationUnit unit) =>
-        ComputeHashWithPurpose(toolKey, parameterName, rawValue, unit, purpose: "cancel");
+        CancelPrefix + ComputeHashWithPurpose(toolKey, parameterName, rawValue, unit, purpose: "cancel");
 
     private static string ComputeHashWithPurpose(
         string toolKey, string parameterName, string rawValue, DurationUnit unit, string? purpose) {
@@ -216,8 +228,8 @@ public static class DurationConfirmGuard {
             时长参数需要二阶段确认（第一轮）— 工具未执行。
 
             {facts}
-            确认码：#{confirmCode} — 确认按此值执行
-            取消码：#{cancelCode} — 作废本次调用，工具不执行
+            确认码：{confirmCode} — 确认按此值执行
+            取消码：{cancelCode} — 作废本次调用，工具不执行
 
             ✅ 确认执行：原样重发并在参数中附 {ConfirmHashParameter}={confirmCode}
             ✅ 发现填错 / 改主意：原样重发并附 {ConfirmHashParameter}={cancelCode} 取消本次，再自行重新发起
@@ -254,9 +266,9 @@ public static class DurationConfirmGuard {
 
             {facts}
             提供的码：{provided ?? "(未提供)"}
-            确认码：#{expected} / 取消码：#{cancelCode}
+            期望的码：{expected}（确认码纯 hex / 取消码带 ! 前缀）
 
-            ✅ 确认执行：原样重发本轮参数并附 {ConfirmHashParameter}={expected}
+            ✅ 确认执行：原样重发本轮参数并附 {ConfirmHashParameter}={ComputeHash(toolKey, paramName, rawValue, unit)}
             ✅ 作废本次：原样重发并附 {ConfirmHashParameter}={cancelCode}
             ⚠️ 若单位填错，请改用正确单位的数值重新发起（视为新一轮第一轮）。
             """;
@@ -264,18 +276,21 @@ public static class DurationConfirmGuard {
             DurationConfirmVerdict.Mismatch, message, expected, cancelCode, paramName);
     }
 
-    /// <summary>第二轮提供的确认码与任何登记参数都不匹配时，构造带期望码提示的拒绝。</summary>
+    /// <summary>第二轮提供的码与任何登记参数都不匹配时，构造带期望码提示的拒绝。</summary>
     private static DurationConfirmDecision MismatchForUnmatchedHash(
         string toolKey,
         FrozenDictionary<string, DurationUnit> specs,
         IReadOnlyDictionary<string, string> arguments,
-        string providedHash) {
+        string providedHash,
+        bool isCancelIntent) {
         var (paramName, unit, rawValue) = specs
             .Select(spec => (Name: spec.Key, Unit: spec.Value, Raw: TryGetArgument(arguments, spec.Key, out var v) ? v : string.Empty))
             .FirstOrDefault();
         var expected = string.IsNullOrEmpty(rawValue)
-            ? "(本次调用未提供时长参数，确认码作废；请去掉确认码重新发起)"
-            : ComputeHash(toolKey, paramName, rawValue, unit);
+            ? "(本次调用未提供时长参数，回传码作废；请去掉回传码重新发起)"
+            : isCancelIntent
+                ? ComputeCancelHash(toolKey, paramName, rawValue, unit)
+                : ComputeHash(toolKey, paramName, rawValue, unit);
         var seconds = TryToSeconds(rawValue, unit, out var s) ? s : (double?)null;
         return Mismatch(toolKey, paramName, rawValue, unit, seconds, providedHash, expected);
     }

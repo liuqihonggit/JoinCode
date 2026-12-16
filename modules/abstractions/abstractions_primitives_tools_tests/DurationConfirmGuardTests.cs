@@ -37,12 +37,24 @@ public sealed class DurationConfirmGuardTests {
         result.ConfirmHash.Should().NotBeNullOrWhiteSpace();
         result.ConfirmHash!.Length.Should().Be(6);
         result.CancelHash.Should().NotBeNullOrWhiteSpace();
-        result.CancelHash!.Length.Should().Be(6);
+        result.CancelHash!.Should().StartWith("!");
+        result.CancelHash.Length.Should().Be(7, "! 前缀 + 6 位 hex");
         result.CancelHash.Should().NotBe(result.ConfirmHash);
         result.Message.Should().Contain("300 秒");
         result.Message.Should().Contain("300000 毫秒");
-        result.Message.Should().Contain("确认码：#" + result.ConfirmHash);
-        result.Message.Should().Contain("取消码：#" + result.CancelHash);
+        result.Message.Should().Contain("确认码：" + result.ConfirmHash);
+        result.Message.Should().Contain("取消码：" + result.CancelHash);
+    }
+
+    [Fact]
+    public void CancelAndConfirmHash_DomainsDisjoint_NoCollisionPossible() {
+        var confirm = DurationConfirmGuard.ComputeHash("Bash", "timeout", "300", DurationUnit.Seconds);
+        var cancel = DurationConfirmGuard.ComputeCancelHash("Bash", "timeout", "300", DurationUnit.Seconds);
+
+        // 确认码纯 hex、取消码带 '!' 前缀 → 首字符不同，值域不相交，零碰撞。
+        cancel.Should().StartWith("!");
+        confirm.Should().NotContain("!");
+        cancel.Length.Should().Be(confirm.Length + 1);
     }
 
     [Fact]

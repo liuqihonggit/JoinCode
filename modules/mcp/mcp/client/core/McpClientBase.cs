@@ -333,11 +333,14 @@ public abstract class McpClientBase : IMcpClient {
                 var response = await SendRequestWithRetryAsync(request, cancellationToken).ConfigureAwait(false);
 
                 if (response.Error != null) {
+                    var message = string.IsNullOrWhiteSpace(response.Error.Message)
+                        ? $"JSON-RPC 错误 (code {response.Error.Code})"
+                        : $"{response.Error.Message} (code {response.Error.Code})";
                     return new ToolResult {
                         IsError = true,
                         Content = new List<ToolContent>
                         {
-                            new() { Type = ToolContentType.Text, Text = response.Error.Message }
+                            new() { Type = ToolContentType.Text, Text = message }
                         }
                     };
                 }
@@ -345,7 +348,10 @@ public abstract class McpClientBase : IMcpClient {
                 var result = response.DeserializeResult(McpClientJsonContext.Default.ToolResult);
 
                 return result ?? new ToolResult {
-                    Content = new List<ToolContent> { new() { Type = ToolContentType.Text, Text = "Empty response" } }
+                    IsError = true,
+                    Content = new List<ToolContent> {
+                        new() { Type = ToolContentType.Text, Text = "Error: Empty response（MCP 服务器未返回结果）" }
+                    }
                 };
             } catch (Exception ex) {
                 _logger?.LogError(ex, "调用工具 {ToolName} 失败", toolName);

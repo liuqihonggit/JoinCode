@@ -143,6 +143,56 @@ public sealed class McpClientToolHandlersConnectTests {
     }
 
     [Fact]
+    public async Task McpConnectAsync_ToolSyncFails_SuccessResponseContainsVisibleWarning() {
+        var fakeClient = new ConnectFakeMcpClient();
+        var factory = new ConnectFakeClientFactory(fakeClient);
+        var registry = new ConnectFakeToolRegistry {
+            SyncResult = new RemoteToolsSyncResult(false, [], "list tools timeout")
+        };
+        var deps = new McpClientToolDeps(ClientFactory: factory, ToolRegistry: registry);
+        await using var handler = new McpClientToolHandlers(deps, NullLogger<McpClientToolHandlers>.Instance);
+
+        var result = await handler.McpConnectAsync("conn", "http://x", "http");
+
+        result.IsError.Should().BeFalse();
+        result.GetFirstText().Should().Contain("同步工具失败");
+        result.GetFirstText().Should().Contain("list tools timeout");
+    }
+
+    [Fact]
+    public async Task McpCallToolAsync_InvalidArgumentsJson_ReturnsErrorWithoutCallingServer() {
+        var fakeClient = new ConnectFakeMcpClient();
+        var factory = new ConnectFakeClientFactory(fakeClient);
+        var deps = new McpClientToolDeps(ClientFactory: factory);
+        await using var handler = new McpClientToolHandlers(deps, NullLogger<McpClientToolHandlers>.Instance);
+        (await handler.McpConnectAsync("conn", "http://x", "http")).IsError.Should().BeFalse();
+
+        var result = await handler.McpCallToolAsync("conn", "echo", "{not-json");
+
+        result.IsError.Should().BeTrue();
+        result.GetFirstText().Should().Contain("合法 JSON");
+        fakeClient.CallCount.Should().Be(0, "参数解析失败时不能把空参数静默发给 MCP 服务器");
+    }
+
+    [Fact]
+    public async Task McpDisableServerAsync_DisconnectThrows_ReturnsErrorNotFalseSuccess() {
+        var fs = new InMemoryFileSystem();
+        var manager = new McpServerStateManager(fs, "mem/mcp_disabled.json");
+        var fakeClient = new ConnectFakeMcpClient();
+        var factory = new ConnectFakeClientFactory(fakeClient);
+        var deps = new McpClientToolDeps(ServerStateManager: manager, ClientFactory: factory);
+        await using var handler = new McpClientToolHandlers(deps, NullLogger<McpClientToolHandlers>.Instance);
+        (await handler.McpConnectAsync("conn", "http://x", "http")).IsError.Should().BeFalse();
+        fakeClient.DisconnectError = new InvalidOperationException("disconnect boom");
+
+        var result = await handler.McpDisableServerAsync("conn");
+
+        result.IsError.Should().BeTrue();
+        result.GetFirstText().Should().Contain("断开当前连接失败");
+        result.GetFirstText().Should().Contain("disconnect boom");
+    }
+
+    [Fact]
     public async Task McpConnectAsync_WithElicitationHandler_Succeeds() {
         var fakeClient = new ConnectFakeMcpClient();
         var factory = new ConnectFakeClientFactory(fakeClient);
@@ -199,6 +249,8 @@ public sealed class McpClientToolHandlersConnectTests {
     }
 
     private sealed class ConnectFakeMcpClient : IMcpClient {
+        public int CallCount { get; private set; }
+        public Exception? DisconnectError { get; set; }
         public bool IsConnected => true;
         public Implementation? ServerInfo => new() { Name = "FakeServer", Version = "1.0" };
         public ServerCapabilities? ServerCapabilities => new() { Tools = new ToolsCapability() };
@@ -208,11 +260,14 @@ public sealed class McpClientToolHandlersConnectTests {
 
         public void SetElicitationHandler(IElicitationHandler handler) { }
         public Task ConnectAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task DisconnectAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DisconnectAsync(CancellationToken cancellationToken = default) =>
+            DisconnectError is not null ? Task.FromException(DisconnectError) : Task.CompletedTask;
         public Task<OperationResult<IReadOnlyList<ToolInfo>>> ListToolsAsync(CancellationToken cancellationToken = default)
             => Task.FromResult(OperationResult<IReadOnlyList<ToolInfo>>.Ok([]));
-        public Task<ToolResult> CallToolAsync(string toolName, Dictionary<string, JsonElement>? arguments = null, CancellationToken cancellationToken = default, McpProgressCallback? onProgress = null)
-            => Task.FromResult(ToolResultBuilder.Success().WithText("ok").Build());
+        public Task<ToolResult> CallToolAsync(string toolName, Dictionary<string, JsonElement>? arguments = null, CancellationToken cancellationToken = default, McpProgressCallback? onProgress = null) {
+            CallCount++;
+            return Task.FromResult(ToolResultBuilder.Success().WithText("ok").Build());
+        }
         public Task<OperationResult<IReadOnlyList<McpResource>>> ListResourcesAsync(CancellationToken cancellationToken = default)
             => Task.FromResult(OperationResult<IReadOnlyList<McpResource>>.Ok([]));
         public Task<OperationResult<McpResourceContent?>> ReadResourceAsync(string uri, CancellationToken cancellationToken = default)
@@ -259,9 +314,10 @@ public sealed class McpClientToolHandlersConnectTests {
 
     private sealed class ConnectFakeToolRegistry : IMcpToolRegistry {
         public List<string> SyncedClients { get; } = [];
+        public RemoteToolsSyncResult SyncResult { get; init; } = new(true, []);
         public Task<RemoteToolsSyncResult> SyncRemoteToolsAsync(string clientId, CancellationToken cancellationToken = default) {
             SyncedClients.Add(clientId);
-            return Task.FromResult(new RemoteToolsSyncResult(true, []));
+            return Task.FromResult(SyncResult);
         }
         public void RegisterRemoteClient(string clientId, IMcpClient client) { }
         public Task<bool> UnregisterRemoteClientAsync(string clientId, CancellationToken cancellationToken = default) => Task.FromResult(true);

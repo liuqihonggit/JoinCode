@@ -69,7 +69,13 @@ public sealed partial class McpServerStateManager {
 
         if (!changed) return false;
 
-        await PersistAsync(cancellationToken).ConfigureAwait(false);
+        try {
+            await PersistAsync(cancellationToken).ConfigureAwait(false);
+        } catch {
+            Volatile.Read(ref _disabledServers).TryRemove(serverName, out _);
+            throw;
+        }
+
         _logger?.LogInformation("MCP 服务器 {ServerName} 已禁用", serverName);
         return true;
 
@@ -86,7 +92,13 @@ public sealed partial class McpServerStateManager {
 
         if (!changed) return false;
 
-        await PersistAsync(cancellationToken).ConfigureAwait(false);
+        try {
+            await PersistAsync(cancellationToken).ConfigureAwait(false);
+        } catch {
+            Volatile.Read(ref _disabledServers).TryAdd(serverName, 0);
+            throw;
+        }
+
         _logger?.LogInformation("MCP 服务器 {ServerName} 已启用", serverName);
         return true;
 
@@ -101,22 +113,18 @@ public sealed partial class McpServerStateManager {
     }
 
     private async Task PersistAsync(CancellationToken cancellationToken) {
-        try {
-            var servers = Volatile.Read(ref _disabledServers).Keys.ToList();
-            var state = new McpServerDisabledState {
-                DisabledServers = servers
-            };
+        var servers = Volatile.Read(ref _disabledServers).Keys.ToList();
+        var state = new McpServerDisabledState {
+            DisabledServers = servers
+        };
 
-            var json = RelaxedJsonSerializer.Serialize(state, McpClientJsonContext.Default);
-            var directory = Path.GetDirectoryName(_stateFilePath);
-            if (!string.IsNullOrEmpty(directory)) {
-                DirectoryHelper.EnsureDirectoryExists(_fs, directory);
-            }
-
-            await _fs.WriteAllTextAsync(_stateFilePath, json, cancellationToken).ConfigureAwait(false);
-        } catch (Exception ex) {
-            _logger?.LogWarning(ex, "持久化 MCP 服务器状态失败");
+        var json = RelaxedJsonSerializer.Serialize(state, McpClientJsonContext.Default);
+        var directory = Path.GetDirectoryName(_stateFilePath);
+        if (!string.IsNullOrEmpty(directory)) {
+            DirectoryHelper.EnsureDirectoryExists(_fs, directory);
         }
+
+        await _fs.WriteAllTextAsync(_stateFilePath, json, cancellationToken).ConfigureAwait(false);
     }
 }
 

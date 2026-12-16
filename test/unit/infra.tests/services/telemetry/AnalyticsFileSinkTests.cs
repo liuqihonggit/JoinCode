@@ -136,6 +136,25 @@ public sealed class AnalyticsFileSinkTests {
     }
 
     [Fact]
+    public async Task FlushAsync_ChineseErrorText_WritesReadableUtf8WithoutUnicodeEscapes() {
+        var fs = new TestInMemFs();
+        var outputDir = ".jcc/analytics-chinese";
+        await using var sink = new AnalyticsFileSink(fs, outputDirectory: outputDir, flushInterval: TimeSpan.FromSeconds(60));
+
+        sink.LogEvent("errors.command", new Dictionary<string, string> {
+            ["category"] = "command",
+            ["message"] = "命令执行失败: 未找到配置",
+        });
+
+        await sink.FlushAsync();
+
+        var file = fs.EnumerateFiles(outputDir).Single();
+        var json = await fs.ReadAllTextAsync(file);
+        Assert.Contains("命令执行失败: 未找到配置", json);
+        Assert.DoesNotContain("\\u", json);
+    }
+
+    [Fact]
     public async Task LogEvent_ManyEvents_DoesNotCrashWhenChannelFull() {
         var fs = new TestInMemFs();
         await using var sink = new AnalyticsFileSink(fs, flushInterval: TimeSpan.FromSeconds(60), batchSize: 10);

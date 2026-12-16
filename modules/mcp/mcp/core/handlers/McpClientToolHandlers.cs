@@ -127,24 +127,44 @@ public partial class McpClientToolHandlers : ServiceEntity {
                 client.SetElicitationHandler(_deps.ElicitationHandler);
             }
 
+            string? syncWarning = null;
             if (_deps.ToolRegistry is not null) {
                 _deps.ToolRegistry.RegisterRemoteClient(connection_name, client);
                 var syncResult = await _deps.ToolRegistry.SyncRemoteToolsAsync(connection_name, cancellationToken).ConfigureAwait(false);
                 if (!syncResult.Success) {
                     _logger?.LogWarning("MCP 服务器 '{ConnectionName}' 连接成功但同步工具失败: {Error}", connection_name, syncResult.ErrorMessage);
+                    syncWarning = $"警告：连接已建立，但同步工具失败：{syncResult.ErrorMessage}。可重试 mcp_connect 重新同步，或用 mcp_list_tools 检查。";
+                    _deps.TelemetryService.RecordError("mcp", $"MCP 服务器 '{connection_name}' 连接成功但同步工具失败: {syncResult.ErrorMessage}", new Dictionary<string, string> {
+                        ["operation"] = "mcp_connect",
+                        ["connection"] = connection_name,
+                        ["phase"] = "sync_tools",
+                    });
                 }
             }
 
             var responseText = BuildConnectResponse(connection_name, client);
+            if (syncWarning is not null) {
+                responseText = $"{responseText}{Environment.NewLine}{syncWarning}";
+            }
 
             if (!_isRestoring) {
-                await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+                var persistWarning = await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+                if (persistWarning is not null) {
+                    responseText = $"{responseText}{Environment.NewLine}警告：连接配置持久化失败：{persistWarning}";
+                }
             }
 
             return ToolResultBuilder.Success().WithText(responseText).Build();
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogError(ex, L.T(StringKey.ConnectMcpServerFailedLog), connection_name);
-            return ToolExceptionDiagnosticHelper.BuildErrorResult("mcp_connect", ex, _logger, "connection_name", connection_name, "endpoint", endpoint);
+            _deps.TelemetryService.RecordError("mcp", ex, new Dictionary<string, string> {
+                ["operation"] = "mcp_connect",
+                ["connection"] = connection_name,
+                ["phase"] = "connect",
+            });
+            var errorResult = ToolExceptionDiagnosticHelper.BuildErrorResult("mcp_connect", ex, _logger, "connection_name", connection_name, "endpoint", endpoint);
+            RecordToolResultErrorTelemetry("mcp_connect", errorResult, connection_name);
+            return errorResult;
         }
     }
 
@@ -177,7 +197,12 @@ public partial class McpClientToolHandlers : ServiceEntity {
             }
 
             if (!_isRestoring) {
-                await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+                var persistWarning = await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+                if (persistWarning is not null) {
+                    return ToolResultBuilder.Success()
+                        .WithText($"{L.T(StringKey.Disconnected, connection_name)}{Environment.NewLine}警告：连接配置持久化失败：{persistWarning}")
+                        .Build();
+                }
             }
 
             return ToolResultBuilder.Success()
@@ -185,6 +210,11 @@ public partial class McpClientToolHandlers : ServiceEntity {
                 .Build();
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogError(ex, L.T(StringKey.DisconnectFailedLog), connection_name);
+            _deps.TelemetryService.RecordError("mcp", ex, new Dictionary<string, string> {
+                ["operation"] = "mcp_disconnect",
+                ["connection"] = connection_name,
+                ["phase"] = "disconnect",
+            });
             return ToolExceptionDiagnosticHelper.BuildErrorResult("mcp_disconnect", ex, _logger, "connection_name", connection_name);
         }
     }
@@ -200,7 +230,18 @@ public partial class McpClientToolHandlers : ServiceEntity {
             return ToolResultBuilder.Error().WithText("MCP 服务器状态管理器未配置").Build();
         }
 
-        var disabled = await _deps.ServerStateManager.DisableAsync(connection_name, cancellationToken).ConfigureAwait(false);
+        bool disabled;
+        try {
+            disabled = await _deps.ServerStateManager.DisableAsync(connection_name, cancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            _logger?.LogWarning(ex, "禁用 MCP 服务器 {ServerName} 失败", connection_name);
+            _deps.TelemetryService.RecordError("mcp", ex, new Dictionary<string, string> {
+                ["operation"] = "mcp_disable_server",
+                ["connection"] = connection_name,
+                ["phase"] = "persist_state",
+            });
+            return ToolResultBuilder.Error().WithText($"禁用 MCP 服务器 '{connection_name}' 失败: {ex.Message}").Build();
+        }
 
         try {
             if (_clients.TryGetValue(connection_name, out var client)) {
@@ -216,12 +257,29 @@ public partial class McpClientToolHandlers : ServiceEntity {
                     await _deps.ToolRegistry.UnregisterRemoteClientAsync(connection_name, cancellationToken).ConfigureAwait(false);
                 }
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogWarning(ex, "禁用 MCP 服务器 {ServerName} 时断开连接失败", connection_name);
+            _deps.TelemetryService.RecordError("mcp", ex, new Dictionary<string, string> {
+                ["operation"] = "mcp_disable_server",
+                ["connection"] = connection_name,
+                ["phase"] = "disconnect",
+            });
+            // 禁用标记已落盘，但当前会话连接仍未断开；必须把部分失败明确返回给 AI，不能只写日志却报成功
+            return ToolResultBuilder.Error()
+                .WithText($"MCP 服务器 '{connection_name}' 已标记为禁用，但断开当前连接失败: {ex.Message}。当前会话可能仍保持连接，请重试 mcp_disable_server 或重启 jcc。")
+                .Build();
         }
 
         if (!_isRestoring) {
-            await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+            var persistWarning = await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+            if (persistWarning is not null) {
+                var baseMessage = disabled
+                    ? $"MCP 服务器 '{connection_name}' 已禁用并断开连接"
+                    : $"MCP 服务器 '{connection_name}' 已处于禁用状态";
+                return ToolResultBuilder.Success()
+                    .WithText($"{baseMessage}{Environment.NewLine}警告：连接配置持久化失败：{persistWarning}")
+                    .Build();
+            }
         }
 
         return disabled
@@ -240,7 +298,18 @@ public partial class McpClientToolHandlers : ServiceEntity {
             return ToolResultBuilder.Error().WithText("MCP 服务器状态管理器未配置").Build();
         }
 
-        var enabled = await _deps.ServerStateManager.EnableAsync(connection_name, cancellationToken).ConfigureAwait(false);
+        bool enabled;
+        try {
+            enabled = await _deps.ServerStateManager.EnableAsync(connection_name, cancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            _logger?.LogWarning(ex, "启用 MCP 服务器 {ServerName} 失败", connection_name);
+            _deps.TelemetryService.RecordError("mcp", ex, new Dictionary<string, string> {
+                ["operation"] = "mcp_enable_server",
+                ["connection"] = connection_name,
+                ["phase"] = "persist_state",
+            });
+            return ToolResultBuilder.Error().WithText($"启用 MCP 服务器 '{connection_name}' 失败: {ex.Message}").Build();
+        }
 
         return enabled
             ? ToolResultBuilder.Success().WithText($"MCP 服务器 '{connection_name}' 已启用，可使用 mcp_connect 重新连接").Build()
@@ -313,6 +382,17 @@ public partial class McpClientToolHandlers : ServiceEntity {
             Dictionary<string, JsonElement>? arguments = null;
             if (!string.IsNullOrEmpty(arguments_json)) {
                 arguments = LlmJsonHelper.Deserialize(arguments_json, McpToolDispatchJsonContext.Default.DictionaryStringJsonElement, out var repairHint, _logger);
+                if (arguments is null) {
+                    var detail = string.IsNullOrEmpty(repairHint) ? string.Empty : $"（{repairHint}）";
+                    var argumentError = $"tool 参数必须是合法 JSON 对象{detail}";
+                    _deps.TelemetryService.RecordError("mcp", argumentError, new Dictionary<string, string> {
+                        ["operation"] = "mcp_call_tool",
+                        ["connection"] = connection_name,
+                        ["tool"] = tool_name,
+                        ["phase"] = "parse_arguments",
+                    });
+                    return ToolResultBuilder.Error().WithText(argumentError).Build();
+                }
                 if (!string.IsNullOrEmpty(repairHint))
                     _logger?.LogInformation("[McpClient] tool 参数 JSON 已修复: {RepairHint}", repairHint);
             }
@@ -323,6 +403,13 @@ public partial class McpClientToolHandlers : ServiceEntity {
 
             if (result.IsError) {
                 builder.WithText(L.T(StringKey.ToolCallError));
+                var errorText = result.Content.FirstOrDefault(c => c.Type == ToolContentType.Text)?.Text ?? "未知错误";
+                _deps.TelemetryService.RecordError("mcp", $"MCP 工具调用失败: {connection_name}/{tool_name}: {errorText}", new Dictionary<string, string> {
+                    ["operation"] = "mcp_call_tool",
+                    ["connection"] = connection_name,
+                    ["tool"] = tool_name,
+                    ["phase"] = "tool_result",
+                });
             } else {
                 builder.WithText(L.T(StringKey.ToolCallSuccess));
             }
@@ -628,6 +715,30 @@ public partial class McpClientToolHandlers : ServiceEntity {
             _logger?.LogWarning(ex, "Failed to resize MCP image, using original");
             return (base64Data, mimeType);
         }
+    }
+
+    private void RecordToolResultErrorTelemetry(
+        string operation,
+        ToolResult result,
+        string? connectionName = null,
+        string? toolName = null) {
+        if (!result.IsError) {
+            return;
+        }
+
+        var message = result.Content.FirstOrDefault(c => c.Type == ToolContentType.Text)?.Text ?? "未知错误";
+        var tags = new Dictionary<string, string> {
+            ["operation"] = operation,
+            ["phase"] = "result",
+        };
+        if (!string.IsNullOrEmpty(connectionName)) {
+            tags["connection"] = connectionName;
+        }
+        if (!string.IsNullOrEmpty(toolName)) {
+            tags["tool"] = toolName;
+        }
+
+        _deps.TelemetryService.RecordError("mcp", message, tags);
     }
 
     private static string GetExtensionFromMimeType(string mimeType) {

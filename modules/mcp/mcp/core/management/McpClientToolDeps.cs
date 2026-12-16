@@ -11,6 +11,7 @@ namespace McpToolDispatch;
 /// <param name="ElicitationHandler">Elicitation 处理器（可选，用于服务器反向请求用户输入）</param>
 /// <param name="ServerStateManager">MCP 服务器状态管理器（可选，用于查询禁用/启用状态）</param>
 /// <param name="ClientFactory">MCP 客户端工厂（可选，用于按传输类型创建客户端）</param>
+/// <param name="TelemetryService">遥测服务（可选，用于上报 MCP 调用错误）</param>
 public sealed record McpClientToolDeps(
     McpOAuthService? OAuthService = null,
     IMcpOutputStorage? OutputStorage = null,
@@ -19,7 +20,8 @@ public sealed record McpClientToolDeps(
     IMcpToolRegistry? ToolRegistry = null,
     IElicitationHandler? ElicitationHandler = null,
     McpServerStateManager? ServerStateManager = null,
-    IMcpClientFactory? ClientFactory = null) {
+    IMcpClientFactory? ClientFactory = null,
+    ITelemetryService? TelemetryService = null) {
     /// <summary>
     /// 从服务提供者构造依赖项集合
     /// </summary>
@@ -34,6 +36,7 @@ public sealed record McpClientToolDeps(
             ToolRegistry: sp.GetService<IMcpToolRegistry>(),
             ElicitationHandler: sp.GetService<IElicitationHandler>(),
             ServerStateManager: sp.GetService<McpServerStateManager>(),
-            ClientFactory: sp.GetService<IMcpClientFactory>());
+            ClientFactory: sp.GetService<IMcpClientFactory>(),
+            TelemetryService: sp.GetService<ITelemetryService>());
     }
 }

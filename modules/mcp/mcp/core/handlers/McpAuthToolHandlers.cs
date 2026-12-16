@@ -329,22 +329,14 @@ public sealed partial class McpAuthToolHandlers : IAsyncDisposable, IMcpAuthConf
 
     private async Task PersistAuthConfigAsync(string authName, McpAuthConfigType authType, CancellationToken ct) {
         if (_persistenceService == null) return;
-        try {
-            if (_authProviders.TryGetValue(authName, out var provider)) {
-                await _persistenceService.SaveAsync(authName, authType.ToValue(), provider.AuthType.ToString(), ct).ConfigureAwait(false);
-            }
-        } catch (Exception ex) {
-            _logger?.LogWarning(ex, L.T(StringKey.PersistAuthConfigFailedLog), authName);
+        if (_authProviders.TryGetValue(authName, out var provider)) {
+            await _persistenceService.SaveAsync(authName, authType.ToValue(), provider.AuthType.ToString(), ct).ConfigureAwait(false);
         }
     }
 
     private async Task RemovePersistedAuthConfigAsync(string authName, CancellationToken ct) {
         if (_persistenceService == null) return;
-        try {
-            await _persistenceService.RemoveAsync(authName, ct).ConfigureAwait(false);
-        } catch (Exception ex) {
-            _logger?.LogWarning(ex, L.T(StringKey.RemovePersistedAuthConfigFailedLog), authName);
-        }
+        await _persistenceService.RemoveAsync(authName, ct).ConfigureAwait(false);
     }
 
     /// <summary>释放资源 — 释放所有认证提供者并清理锁。</summary>

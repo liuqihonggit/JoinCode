@@ -108,7 +108,7 @@ public sealed class SlashCommandRunnerTests {
     /// registry 只记一条 Warning 就把它丢掉，Runner 拿到空清单 → 整类斜杠命令静默消失。</para>
     /// </summary>
     [Fact]
-    public async Task RunAsync_Throws_WhenDeclaredCommandCategoryNodeCannotBeResolved() {
+    public async Task RunAsync_ReturnsVisibleFailure_WhenDeclaredCommandCategoryNodeCannotBeResolved() {
         var realRegistry = JoinCode.Composition.NodeRegistry.NodeRegistry.Build(new EmptyServiceProvider());
         var profile = new ResolvedProfile("ghost", new Dictionary<string, ResolvedConsumerConfig> {
             ["command-dispatch"] = new("command-dispatch", [
@@ -123,10 +123,11 @@ public sealed class SlashCommandRunnerTests {
             .AddSingleton(profileManager.Object)
             .BuildServiceProvider();
 
-        Func<Task> act = async () => await SlashCommandRunner.RunAsync("/help", provider);
+        var result = await SlashCommandRunner.RunAsync("/help", provider);
 
-        var assertion = await act.Should().ThrowAsync<InvalidOperationException>();
-        assertion.Which.Message.Should().Contain("command-dispatch").And.Contain("ghost-command");
+        result.Handled.Should().BeTrue("解析失败必须作为可见命令错误返回给调用方，而不是抛异常后被宿主吞掉");
+        result.Output.Should().Contain("命令执行失败");
+        result.Output.Should().Contain("ghost-command");
     }
 
     /// <summary>半途失败命令 — 先产出部分输出，再抛异常或取消。</summary>

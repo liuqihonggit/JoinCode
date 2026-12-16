@@ -212,7 +212,8 @@ public sealed partial class AnalyticsFileSink : ActorBase<IAnalyticsCommand, Uni
 
             var sb = new StringBuilder(events.Count * 128);
             foreach (var evt in events) {
-                var json = JsonSerializer.Serialize(evt, AnalyticsJsonContext.Default.AnalyticsEvent);
+                // 走统一宽松序列化入口：默认编码器会把中文错误消息/标签转义成 \uXXXX，日志看起来像乱码
+                var json = RelaxedJsonSerializer.SerializeCompact(evt, AnalyticsJsonContext.Default);
                 sb.Append(json).Append('\n');
             }
 

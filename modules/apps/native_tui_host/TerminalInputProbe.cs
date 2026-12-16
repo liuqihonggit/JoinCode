@@ -24,6 +24,8 @@ internal static class TerminalInputProbe {
         var originalEncoding = Console.OutputEncoding;
         Console.OutputEncoding = Encoding.UTF8;
         try {
+            // 与交互宿主一致：真实键盘中文采样要求输入代码页为 UTF-8，否则原始字节解码后呈乱码
+            Console.InputEncoding = Encoding.UTF8;
             return await SampleAsync(Console.Out).ConfigureAwait(false);
         } finally {
             Console.OutputEncoding = originalEncoding;

@@ -197,4 +197,28 @@ public sealed class FooterBarDynamicTests
         Assert.Contains("未登录", RowText.Of(screen, 1, 0, 60));
         Assert.Contains("静态通知", RowText.Of(screen, 2, 0, 60));
     }
+
+    [Fact]
+    public void ModalDialogActive_HidesEscInterruptHint()
+    {
+        using var screen = new Screen(cols: 60, rows: 2);
+        var footer = new FooterBar();
+        var state = new FooterState { Busy = true, ModalDialogActive = true };
+        footer.Render(screen, new Rect(0, 0, 60, 2), Theme.Dark, state);
+
+        Assert.DoesNotContain("esc 打断", RowText.Of(screen, 0, 0, 60));
+    }
+
+    [Fact]
+    public void ModalDialogActive_NonAutoMode_HidesEscInterruptButKeepsModeLabel()
+    {
+        using var screen = new Screen(cols: 80, rows: 2);
+        var footer = new FooterBar();
+        var state = new FooterState { Mode = PermissionMode.Plan, Busy = true, ModalDialogActive = true };
+        footer.Render(screen, new Rect(0, 0, 80, 2), Theme.Dark, state);
+
+        var row = RowText.Of(screen, 0, 0, 80);
+        Assert.Contains("计划模式 已开启", row);
+        Assert.DoesNotContain("esc 打断", row);
+    }
 }

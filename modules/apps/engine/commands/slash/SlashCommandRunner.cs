@@ -50,6 +50,38 @@ public static class SlashCommandRunner {
         Action? onExitRequested = null,
         IEventConsumer? eventConsumer = null,
         CancellationToken cancellationToken = default) {
+        var telemetry = services.GetService<ITelemetryService>();
+        var commandName = ExtractCommandName(input);
+        try {
+            return await RunCoreAsync(
+                input, services, telemetry, commandName, clearScreen, confirm, prompt, readPassword,
+                beginSessionPicker, onExitRequested, eventConsumer, cancellationToken).ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            // 取消不是失败：不打印异常文案、不计错误遥测，保留正常结束语义
+            return new SlashCommandResult(true, true, string.Empty);
+        } catch (Exception ex) {
+            // DI 缺失 / 节点解析失败等发生在命令执行 try 之外的异常也必须变成用户可见的命令错误，并上报遥测
+            telemetry.RecordError("command", ex, new Dictionary<string, string> {
+                ["command"] = commandName,
+                ["phase"] = "unexpected",
+            });
+            return new SlashCommandResult(true, true, $"命令执行失败: {ex.Message}");
+        }
+    }
+
+    private static async Task<SlashCommandResult> RunCoreAsync(
+        string input,
+        IServiceProvider services,
+        ITelemetryService? telemetry,
+        string commandName,
+        Action? clearScreen,
+        Func<string, bool>? confirm,
+        Func<string, string?>? prompt,
+        Func<string, string?>? readPassword,
+        Func<SessionPickerRequest, CancellationToken, Task<string?>>? beginSessionPicker,
+        Action? onExitRequested,
+        IEventConsumer? eventConsumer,
+        CancellationToken cancellationToken) {
         var nodeRegistry = services.GetRequiredService<INodeRegistry>();
         var profileManager = services.GetRequiredService<IProfileManager>();
         var categoryNodes = await nodeRegistry.GetServicesForConsumerAsync<CommandCategoryNode>(
@@ -75,27 +107,46 @@ public static class SlashCommandRunner {
         var sessionId = chatContext?.SessionId ?? string.Empty;
 
         var parseResult = commandRegistry.Parse(input);
-        if (!parseResult.IsSuccess)
-            return new SlashCommandResult(true, true, $"解析失败: {parseResult.ErrorMessage}");
+        if (!parseResult.IsSuccess) {
+            var parseError = $"解析失败: {parseResult.ErrorMessage}";
+            telemetry.RecordError("command", parseError, new Dictionary<string, string> {
+                ["command"] = commandName,
+                ["phase"] = "parse",
+            });
+            return new SlashCommandResult(true, true, parseError);
+        }
 
-        var commandName = parseResult.CommandName;
-        if (commandName is null)
+        var commandNameFromParse = parseResult.CommandName;
+        if (commandNameFromParse is null)
             return new SlashCommandResult(false, true, string.Empty);
+        commandName = commandNameFromParse;
 
         // 路由 — 先查斜杠命令，再查 MCP 工具
         CmdDescriptor? descriptor = null;
         if (cmdMap is not null) {
             try {
                 descriptor = await cmdMap.ResolveAsync(commandName, cancellationToken).ConfigureAwait(false);
+            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+                return new SlashCommandResult(true, true, string.Empty);
             } catch (Exception ex) {
+                telemetry.RecordError("command", ex, new Dictionary<string, string> {
+                    ["command"] = commandName,
+                    ["phase"] = "route",
+                });
                 return new SlashCommandResult(true, true, $"命令路由失败: {ex.Message}");
             }
         }
 
         var command = descriptor?.SlashCommand;
-        if (command is null)
-            return SlashCommandResult.Unknown(commandName,
-                commandRegistry.TrySuggestClosestCommandName(commandName, out var suggestion) ? suggestion : null);
+        if (command is null) {
+            var suggestion = commandRegistry.TrySuggestClosestCommandName(commandName, out var closest) ? closest : null;
+            var unknown = SlashCommandResult.Unknown(commandName, suggestion);
+            telemetry.RecordError("command", unknown.Output, new Dictionary<string, string> {
+                ["command"] = commandName,
+                ["phase"] = "unknown",
+            });
+            return unknown;
+        }
 
         var context = new ChatCommandContext {
             Arguments = parseResult.Arguments,
@@ -116,6 +167,7 @@ public static class SlashCommandRunner {
         await using var commandWriter = new System.IO.StringWriter(commandOutput);
         var shouldContinue = true;
         object? commandData = null;
+        using var errorTelemetryScope = ChatCommandErrorTelemetry.Begin(telemetry, commandName);
         try {
             System.Console.SetOut(commandWriter);
             var result = await command.ExecuteAsync(context).ConfigureAwait(false);
@@ -125,6 +177,10 @@ public static class SlashCommandRunner {
             // 用户主动打断（TUI Esc / Ctrl+C）不是失败：保留已产出的部分输出，不补英文异常文案
             return new SlashCommandResult(true, true, commandOutput.ToString().TrimEnd());
         } catch (Exception ex) {
+            telemetry.RecordError("command", ex, new Dictionary<string, string> {
+                ["command"] = commandName,
+                ["phase"] = "execute",
+            });
             // 半截输出不能丢 —— 旧实现整段替换成「命令执行失败: {ex.Message}」，
             // 已经打印的进度/表格全被抹掉，且 ex.Message 常是英文 .NET 文案（如 A task was canceled.）
             var partial = commandOutput.ToString().TrimEnd();
@@ -140,6 +196,18 @@ public static class SlashCommandRunner {
             onExitRequested?.Invoke();
 
         return new SlashCommandResult(true, shouldContinue, commandOutput.ToString().TrimEnd(), commandData);
+    }
+
+    /// <summary>从输入提取命令名用于错误遥测标签（解析失败时也能定位用户在敲哪条命令）。</summary>
+    private static string ExtractCommandName(string input) {
+        var trimmed = input.TrimStart();
+        if (trimmed.StartsWith('/')) {
+            trimmed = trimmed[1..];
+        }
+
+        var separator = trimmed.IndexOfAny([' ', '\t', '\r', '\n']);
+        var name = separator >= 0 ? trimmed[..separator] : trimmed;
+        return string.IsNullOrEmpty(name) ? "unknown" : name;
     }
 
     /// <summary>

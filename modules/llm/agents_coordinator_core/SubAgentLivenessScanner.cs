@@ -159,56 +159,66 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
         var parentMap = new Dictionary<string, string>();
 
         foreach (var agent in runningAgents) {
-            var agentId = agent.ObjectId.UniqueId;
-            var lastActivity = GetLastActivityAt(agent);
-            var sessionId = GetSessionId(agent);
-            var hasGrandchildren = sessionsWithActiveChildren.Contains(sessionId);
-
-            var detector = GetOrAddDetector(agentId, _ => new SubAgentIdleDetector(
-                TimeSpan.FromSeconds(_options.IdleThresholdSeconds),
-                TimeSpan.FromSeconds(_options.ConfirmationWindowSeconds),
-                _clock));
-
-            var result = detector.Record(lastActivity, hasGrandchildren);
-
-            if (result.Event.HasValue)
-                _logger?.LogDebug("[SubAgentLivenessScanner] Agent {AgentId} 状态转换: {Event} → {State}",
-                    agentId, result.Event, result.State);
-
-            if (hasGrandchildren) {
-                var idleSpan = _clock() - lastActivity;
-                if (idleSpan > TimeSpan.FromSeconds(_options.IdleThresholdSeconds))
-                    _logger?.LogDebug("[SubAgentLivenessScanner] Agent {AgentId} 无活动 {Seconds:F0}s 但有孙代理，豁免检测",
-                        agentId, idleSpan.TotalSeconds);
-            }
-
-            // 构建 parentMap（用于链路检测）
-            var parentId = GetParentAgentId(agent);
-            if (parentId is not null)
-                parentMap[agentId] = parentId;
-
-            if (result.IsStalled) {
-                confirmedIds.Add(agentId);
-                _logger?.LogWarning("[SubAgentLivenessScanner] 子代理 {AgentId} 确认卡死，最后活动: {LastActivity}",
-                    agentId, lastActivity);
-
-                AgentStalled?.Invoke(this, new SubAgentStalledEventArgs {
-                    AgentId = agentId,
-                    Kind = StallKind.Single,
-                    LastActivityAt = lastActivity,
-                    Result = result,
-                });
-            }
+            ScanAgent(agent, sessionsWithActiveChildren, confirmedIds, parentMap);
         }
 
-        // 链路卡死检测
-        if (confirmedIds.Count >= _options.ChainStallThreshold) {
-            var chainResults = _chainDetector.CheckAllChains(confirmedIds, parentMap);
-            foreach (var chainResult in chainResults.Where(r => r.IsChainStalled)) {
-                _logger?.LogWarning("[SubAgentLivenessScanner] 链路卡死: {Chain}（{Confirmed}/{Total} 节点确认）",
-                    string.Join("→", chainResult.Chain), chainResult.ConfirmedNodes, chainResult.TotalNodes);
-                ChainStalled?.Invoke(this, chainResult);
-            }
+        CheckChainStalls(confirmedIds, parentMap);
+    }
+
+    private void ScanAgent(
+        IAgent agent,
+        FrozenSet<string> sessionsWithActiveChildren,
+        HashSet<string> confirmedIds,
+        Dictionary<string, string> parentMap) {
+        var agentId = agent.ObjectId.UniqueId;
+        var lastActivity = GetLastActivityAt(agent);
+        var sessionId = GetSessionId(agent);
+        var hasGrandchildren = sessionsWithActiveChildren.Contains(sessionId);
+
+        var detector = GetOrAddDetector(agentId, _ => new SubAgentIdleDetector(
+            TimeSpan.FromSeconds(_options.IdleThresholdSeconds),
+            TimeSpan.FromSeconds(_options.ConfirmationWindowSeconds),
+            _clock));
+
+        var result = detector.Record(lastActivity, hasGrandchildren);
+
+        if (result.Event.HasValue)
+            _logger?.LogDebug("[SubAgentLivenessScanner] Agent {AgentId} 状态转换: {Event} → {State}",
+                agentId, result.Event, result.State);
+
+        if (hasGrandchildren) {
+            var idleSpan = _clock() - lastActivity;
+            if (idleSpan > TimeSpan.FromSeconds(_options.IdleThresholdSeconds))
+                _logger?.LogDebug("[SubAgentLivenessScanner] Agent {AgentId} 无活动 {Seconds:F0}s 但有孙代理，豁免检测",
+                    agentId, idleSpan.TotalSeconds);
+        }
+
+        // 构建 parentMap（用于链路检测）
+        var parentId = GetParentAgentId(agent);
+        if (parentId is not null)
+            parentMap[agentId] = parentId;
+
+        if (result.IsStalled) {
+            confirmedIds.Add(agentId);
+            _logger?.LogWarning("[SubAgentLivenessScanner] 子代理 {AgentId} 确认卡死，最后活动: {LastActivity}",
+                agentId, lastActivity);
+
+            AgentStalled?.Invoke(this, new SubAgentStalledEventArgs {
+                AgentId = agentId,
+                Kind = StallKind.Single,
+                LastActivityAt = lastActivity,
+                Result = result,
+            });
+        }
+    }
+
+    private void CheckChainStalls(HashSet<string> confirmedIds, Dictionary<string, string> parentMap) {
+        if (confirmedIds.Count < _options.ChainStallThreshold) return;
+        var chainResults = _chainDetector.CheckAllChains(confirmedIds, parentMap);
+        foreach (var chainResult in chainResults.Where(r => r.IsChainStalled)) {
+            _logger?.LogWarning("[SubAgentLivenessScanner] 链路卡死: {Chain}（{Confirmed}/{Total} 节点确认）",
+                string.Join("→", chainResult.Chain), chainResult.ConfirmedNodes, chainResult.TotalNodes);
+            ChainStalled?.Invoke(this, chainResult);
         }
     }
 

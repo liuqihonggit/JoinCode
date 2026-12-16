@@ -58,16 +58,7 @@ public sealed partial class SandboxManager {
         }
     }
 
-    private async Task<AbstractionsSandboxExecutionResult> ExecuteViaIpcAsync(string command, SandboxExecutionOptions options, CancellationToken ct) {
-        if (_ipcClient is not { } ipcClient) {
-            throw new InvalidOperationException("[GRD002] IPC 客户端未初始化");
-        }
-
-        var executionId = Guid.NewGuid().ToString("N")[..16];
-        var timeoutSeconds = options.GetTimeoutSeconds();
-        var configuredTimeout = TimeSpan.FromSeconds(timeoutSeconds);
-        var stopwatch = Stopwatch.StartNew();
-
+    private SandboxExecuteRequest BuildIpcRequest(string command) {
         var activeProvider = _lifecycleActor.ActiveProvider;
         var activeSandboxId = _lifecycleActor.ActiveSandboxId;
 
@@ -80,13 +71,36 @@ public sealed partial class SandboxManager {
             PopulateSandboxEnvVars(envVars, activeProvider, activeSandboxId);
         }
 
-        var request = new SandboxExecuteRequest {
+        return new SandboxExecuteRequest {
             Command = command,
             WorkingDirectory = workingDir,
             TimeoutMs = 0,
             EnvironmentVariables = envVars.Count > 0 ? envVars : []
         };
+    }
 
+    private static AbstractionsSandboxExecutionResult BuildIpcStopResult(
+        SandboxExecutionState state, string executionId, Stopwatch stopwatch, TimeSpan configuredTimeout, string? errorMessage = null) {
+        return new AbstractionsSandboxExecutionResult {
+            State = state,
+            ExecutionId = executionId,
+            Elapsed = stopwatch.Elapsed,
+            ConfiguredTimeout = configuredTimeout,
+            ErrorMessage = errorMessage
+        };
+    }
+
+    private async Task<AbstractionsSandboxExecutionResult> ExecuteViaIpcAsync(string command, SandboxExecutionOptions options, CancellationToken ct) {
+        if (_ipcClient is not { } ipcClient) {
+            throw new InvalidOperationException("[GRD002] IPC 客户端未初始化");
+        }
+
+        var executionId = Guid.NewGuid().ToString("N")[..16];
+        var timeoutSeconds = options.GetTimeoutSeconds();
+        var configuredTimeout = TimeSpan.FromSeconds(timeoutSeconds);
+        var stopwatch = Stopwatch.StartNew();
+
+        var request = BuildIpcRequest(command);
         var ipcTask = ipcClient.ExecuteAsync(request, ct);
 
         try {
@@ -108,31 +122,14 @@ public sealed partial class SandboxManager {
             }
 
             if (ct.IsCancellationRequested) {
-                return new AbstractionsSandboxExecutionResult {
-                    State = SandboxExecutionState.ForceStopped,
-                    ExecutionId = executionId,
-                    Elapsed = stopwatch.Elapsed,
-                    ConfiguredTimeout = configuredTimeout,
-                    ErrorMessage = "外部取消请求，执行已终止"
-                };
+                return BuildIpcStopResult(SandboxExecutionState.ForceStopped, executionId, stopwatch, configuredTimeout, "外部取消请求，执行已终止");
             }
 
             _logger?.LogWarning("[SandboxManager] IPC执行超时 - ExecutionId: {Id}, 超时: {Timeout}s, 命令仍在卫星进程中, 不中断", executionId, timeoutSeconds);
 
-            return new AbstractionsSandboxExecutionResult {
-                State = SandboxExecutionState.TimedOut,
-                ExecutionId = executionId,
-                Elapsed = stopwatch.Elapsed,
-                ConfiguredTimeout = configuredTimeout
-            };
+            return BuildIpcStopResult(SandboxExecutionState.TimedOut, executionId, stopwatch, configuredTimeout);
         } catch (OperationCanceledException) {
-            return new AbstractionsSandboxExecutionResult {
-                State = SandboxExecutionState.ForceStopped,
-                ExecutionId = executionId,
-                Elapsed = stopwatch.Elapsed,
-                ConfiguredTimeout = configuredTimeout,
-                ErrorMessage = "外部取消请求，执行已终止"
-            };
+            return BuildIpcStopResult(SandboxExecutionState.ForceStopped, executionId, stopwatch, configuredTimeout, "外部取消请求，执行已终止");
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "[SandboxManager] IPC执行异常，回退到直接执行");
             return await ExecuteDirectlyAsync(command, options, ct).ConfigureAwait(false);

@@ -11,6 +11,7 @@ public sealed partial class GoalEngineControlMiddleware : ServiceEntity, IGoalLi
         switch (ctx.Operation) {
             case GoalOperation.Start:
             case GoalOperation.Resume:
+            case GoalOperation.Reset:
             ctx.ShouldStartEngineLoop = true;
             break;
 

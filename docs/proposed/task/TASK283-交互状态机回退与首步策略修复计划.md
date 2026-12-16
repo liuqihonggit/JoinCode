@@ -158,7 +158,7 @@ flowchart TD
 | 恢复 | `GoalOperation.Resume` 从 `Paused` 续跑，清 `PausedAt` | ✅ |
 | 触发入口 | `/goal`（slash）、`goal_update` 工具、引擎循环 → `GoalEngine.Commands` | — |
 
-**修复项 B1（P1）**：把转换表接进生产。实施取证发现命令路径在调用生命周期管线**之前**就已直接赋值（管线里看到的已是新状态，无法校验旧态），因此校验落在 `GoalEngine.Commands` 写入前：新增 `GoalStateTransitions.Transit(state, target, trigger)`，10 处命令赋值全部改为经它执行，非法迁移抛 `InvalidOperationException` 并保持原状态。「重置同目标进度」需先确认需求，本轮不新增 `GoalOperation.Reset`。
+**修复项 B1（P1）**：把转换表接进生产。实施取证发现命令路径在调用生命周期管线**之前**就已直接赋值（管线里看到的已是新状态，无法校验旧态），因此校验落在 `GoalEngine.Commands` 写入前：新增 `GoalStateTransitions.Transit(state, target, trigger)`，10 处命令赋值全部改为经它执行，非法迁移抛 `InvalidOperationException` 并保持原状态。「重置同目标进度」需求已确认，由 [TASK284](../../implemented/task/TASK284-同一目标进度重置.md) 落地（`GoalOperation.Reset` + `/goal reset`，`Transit` 改为按语义操作查表）。
 
 ## 5. 状态机 C — 诚实模块（不是状态机，一次性提示 + 对话层交接）
 
@@ -251,7 +251,7 @@ flowchart TD
 | 1 | ADR 0215 增补「起点/终点/触发入口/回退 N/A 判定」模板 | `docs/proposed/adr/architecture/0215-...md` | — | P0 |
 | 2 | C3 提示词消歧：`goal_driven` 与 `proactive` 的协商条件（含 `goal_driven:9`） | `resources/prompts/sections/domain/goal_driven.yml`、`workflow/proactive.yml` | 无 | P0 |
 | 3 | 真机复现：回「① 继续上述目标」是否被 D-ToT `IsSupplement` 吞作任务补充 | 仅真机验证，先不改代码 | 无 | P0（调查） |
-| 4 | B1：Goal 迁移接入转换表校验（或确认需求后新增 `GoalOperation.Reset` + `/goal reset`） | `GoalStateTransitions.cs` + `GoalEngine.Commands.cs` + 单测 | 先确认 Reset 需求 | P1 |
+| 4 | B1：Goal 迁移接入转换表校验（或确认需求后新增 `GoalOperation.Reset` + `/goal reset`） | `GoalStateTransitions.cs` + `GoalEngine.Commands.cs` + 单测 | 已由 TASK284 落地（Reset + `/goal reset`） | P1 |
 | 5 | C2（可选）：第 27 行提示语迁文案目录，不碰 checklist 解析器 | `HonestyNotice.cs` + `goal_driven.yml` | 2 | P2 |
 | 6 | 方案 B（条件项）：若第 3 项复现且影响使用，设计“待确认方向”持久状态 + 下一轮拦截中间件 | 新中间件 + 持久状态 + 单测 | 2、3 | 待决策 |
 
@@ -299,6 +299,6 @@ flowchart TD
   - `jcc prompt --section goal_driven` 输出含「用户已经明确说出要做什么时，直接按该目标执行，不必再反问」「只有以下情况必须先协商再动手…」；`--section proactive` 输出「Level 1-2 默认自主…按目标驱动规则先协商」。
   - 隔离目录 `JCC_DTOT=1 JCC_DTOT_STATE_DIR=.workbuddy/tmp_dtot_repro` 两轮 `-p`：第一轮 `实现登录功能` 落快照；第二轮 `① 继续上述目标` 日志依次 `[DTOT-RESUME] 命中快照: dtot.dispatch` → `[DTOT-SUPPLEMENT] 承接上一轮快照并追加补充要求` → `[DTOT-S2] 完成度=Fully...` → `[DTOT-S3] 追问已输出`；快照 `task_description` 变为「实现登录功能\n补充要求: ① 继续上述目标」。撞车确认。
   - 构建：`dotnet build build/sln/JoinCode.slnx -m:1` → 0 警告 0 错误；`Clock.Tests` 538 通过、`Brain.Prompts.Tests` 232 通过。
-- **未做**：`GoalOperation.Reset`（待确认需求）、C2 文案迁目录（可选）、IsSupplement 撞车修复（待方案决策）。
+- **未做**：C2 文案迁目录（可选）、IsSupplement 撞车修复（待方案决策）；`GoalOperation.Reset` 已由 [TASK284](../../implemented/task/TASK284-同一目标进度重置.md) 补齐。
 
 <!-- 🤖 Auto Decision: 待实施后按项目纪律回填（决策/原因/替代方案/验证） -->

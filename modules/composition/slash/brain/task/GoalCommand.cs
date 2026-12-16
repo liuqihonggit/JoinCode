@@ -2,9 +2,9 @@
 namespace JoinCode.ChatCommands;
 
 /// <summary>
-/// /goal 命令 — 目标自主循环引擎，支持 GoalSpec 收集模式、生命周期管理（pause/resume/clear）和定时目标模式。
+/// /goal 命令 — 目标自主循环引擎，支持 GoalSpec 收集模式、生命周期管理（pause/resume/clear/reset）和定时目标模式。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Goal, Description = "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）", Usage = "/goal [初始提示] [--constraint '约束'] [--budget <token数>] | /goal status | /goal list | /goal pause | /goal resume | /goal clear | /goal --cron <表达式> <描述>", Category = ChatCommandCategory.Task, ArgumentHint = "[初始提示|status|list|show|子命令]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Goal, Description = "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）", Usage = "/goal [初始提示] [--constraint '约束'] [--budget <token数>] | /goal status | /goal list | /goal pause | /goal resume | /goal reset | /goal clear | /goal --cron <表达式> <描述>", Category = ChatCommandCategory.Task, ArgumentHint = "[初始提示|status|list|show|子命令]")]
 [ChatCommandArg("subcommand", Type = "string", Description = "生命周期/状态子命令,省略时进入 GoalSpec 收集模式或显示状态", Enum = new[] { "status", "list", "show", "pause", "resume", "clear", "stop", "off", "reset", "cancel" })]
 [ChatCommandArg("objective", Type = "string", Description = "目标描述/初始提示,作为自主循环的目标")]
 [ChatCommandArg("constraint", Type = "array", Description = "约束条件,可多次指定 --constraint", ItemsType = "string", ItemsDescription = "单条约束文本")]
@@ -93,10 +93,22 @@ public sealed partial class GoalCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已恢复{AnsiStyleEnumConstants.Reset}");
             break;
 
+            case ResumeLifecycleEnumConstants.Reset:
+            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Reset)) break;
+            if (goalEngine.CurrentState is null) {
+                await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
+            }
+            if (goalEngine.CurrentState is null) {
+                WriteNoGoalToControl("重置");
+                break;
+            }
+            await goalEngine.ResetAsync(context.CancellationToken).ConfigureAwait(false);
+            TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已重置（同一目标从第一步重新开始）{AnsiStyleEnumConstants.Reset}");
+            break;
+
             case ResumeLifecycleEnumConstants.Clear:
             case ResumeLifecycleEnumConstants.Stop:
             case ResumeLifecycleEnumConstants.Off:
-            case ResumeLifecycleEnumConstants.Reset:
             case ResumeLifecycleEnumConstants.Cancel:
             if (HasExtraLifecycleArgs(parts, subCommand)) break;
             await goalEngine.ClearAsync(context.CancellationToken).ConfigureAwait(false);
@@ -185,10 +197,20 @@ public sealed partial class GoalCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已恢复{AnsiStyleEnumConstants.Reset}");
             break;
 
+            case ResumeLifecycleEnumConstants.Reset:
+            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Reset)) break;
+            var resetGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
+            if (resetGoals.Count == 0) {
+                WriteNoGoalToControl("重置");
+                break;
+            }
+            await registry.ResetAsync(context.CancellationToken).ConfigureAwait(false);
+            TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已重置（同一目标从第一步重新开始）{AnsiStyleEnumConstants.Reset}");
+            break;
+
             case ResumeLifecycleEnumConstants.Clear:
             case ResumeLifecycleEnumConstants.Stop:
             case ResumeLifecycleEnumConstants.Off:
-            case ResumeLifecycleEnumConstants.Reset:
             case ResumeLifecycleEnumConstants.Cancel:
             if (HasExtraLifecycleArgs(parts, subCommand)) break;
             await registry.ClearAsync(context.CancellationToken).ConfigureAwait(false);

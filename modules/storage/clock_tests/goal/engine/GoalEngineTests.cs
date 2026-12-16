@@ -355,6 +355,44 @@ public sealed class GoalEngineTests {
     }
 
     [Fact]
+    public async Task ResetAsync_When_No_Active_Goal_Should_Not_Throw() {
+        var (kernel, evaluator, serviceProvider) = CreateMocks();
+        await using var engine = new GoalEngine(kernel.Object, evaluator.Object, heartbeat: CreateHeartbeatMock().Object, serviceProvider: serviceProvider.Object);
+        try {
+            await engine.ResetAsync().ConfigureAwait(true);
+
+            Assert.Null(engine.CurrentState);
+        } finally {
+            await SafeDisposeAsync(engine).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ResetAsync_AfterClear_Should_ReturnSameGoalToPursuing() {
+        using var gate = new SemaphoreSlim(0, 1);
+        var (kernel, evaluator, serviceProvider) = CreateBlockingMocks(gate);
+
+        await using var engine = new GoalEngine(kernel.Object, evaluator.Object, heartbeat: CreateHeartbeatMock().Object, serviceProvider: serviceProvider.Object);
+        try {
+            var started = await engine.StartAsync("重置测试目标").ConfigureAwait(true);
+            await engine.ClearAsync().ConfigureAwait(true);
+            Assert.Equal(GoalStatus.Unmet, engine.CurrentState?.Status);
+
+            await engine.ResetAsync().ConfigureAwait(true);
+
+            Assert.Equal(GoalStatus.Pursuing, engine.CurrentState?.Status);
+            Assert.Equal(started.GoalId, engine.CurrentState?.GoalId);
+            Assert.Equal("重置测试目标", engine.CurrentState?.Objective);
+            Assert.Null(engine.CurrentState?.AchievedAt);
+            Assert.Null(engine.CurrentState?.LastEvaluation);
+            Assert.Equal(0, engine.CurrentState?.TurnsCompleted);
+        } finally {
+            try { gate.Release(); } catch (SemaphoreFullException ex) { _ = ex; }
+            await SafeDisposeAsync(engine).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task StartAsync_Should_Switch_Permission_Mode_To_Unattended() {
         var (kernel, evaluator, serviceProvider) = CreateMocks();
         var permissionManager = new Mock<IToolPermissionManager>();

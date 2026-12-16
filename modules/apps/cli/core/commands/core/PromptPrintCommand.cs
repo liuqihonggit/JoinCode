@@ -86,6 +86,14 @@ internal static class PromptPrintCommand {
         var target = sections.FirstOrDefault(candidate =>
             string.Equals(candidate.Name, requested, StringComparison.OrdinalIgnoreCase));
         if (target is null) {
+            // 关键词触发的段落（coding_config/state_machine_design 等）不进 provider 常驻列表，
+            // 由 KeywordInjectionMiddleware 按输入关键词注入；这里直接查生成的映射器，保证自省命令
+            // 能打印「真实会被注入的那份正文」。
+            var keywordContent = Core.Prompts.Utils.KeywordSectionMapper.GetSectionContentForName(requested);
+            if (keywordContent is not null) {
+                Console.Out.WriteLine(keywordContent);
+                return 0;
+            }
             TerminalHelper.WriteError($"未找到提示词段落 '{requested}'（prompt 命令的段落查找层拦截）。");
             // 段落名多为英文单词，拼错一位很常见；先给近邻再列全量，避免用户在一长串名字里找。
             var suggestions = LlmJsonHelper.SuggestToolNames(requested, sections.Select(section => section.Name));

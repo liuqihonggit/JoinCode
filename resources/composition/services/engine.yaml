@@ -98,6 +98,13 @@ parts:
   - id: service/IGoalEngine
     type: Core.Goal.GoalEngine
     scenarios: [goal]
+  # 目标状态持久化与多目标注册表 — 此前遗漏导致 /goal 进度无法跨进程恢复、reset/clear 误报无目标
+  - id: service/IGoalStateStore
+    type: Core.Goal.GoalStateStore
+    scenarios: [goal]
+  - id: service/IGoalRegistry
+    type: Core.Goal.PersistentGoalRegistry
+    scenarios: [goal]
   - id: service/IGoalEnginePostConfigure
     type: Core.Goal.GoalEnginePostConfigure
     scenarios: [goal]

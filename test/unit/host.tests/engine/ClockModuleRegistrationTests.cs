@@ -30,4 +30,22 @@ public sealed class ClockModuleRegistrationTests {
             typeof(Core.Goal.GoalCompletionSignalMiddleware),
         });
     }
+
+    [Fact]
+    public void ConfigureServices_RegistersGoalPersistenceAndRegistry() {
+        var services = new ServiceCollection();
+        var context = new AppModuleContext {
+            Options = new CommandLineOptions(),
+            Config = new WorkflowConfig(),
+        };
+
+        new ClockModule().ConfigureServices(services, context);
+
+        services.Should().Contain(d => d.ServiceType == typeof(JoinCode.Abstractions.Interfaces.Scheduling.IGoalStateStore)
+            && d.ImplementationType == typeof(Core.Goal.GoalStateStore),
+            "goal 场景必须注册 IGoalStateStore，否则 /goal 进度无法跨进程持久化与恢复");
+        services.Should().Contain(d => d.ServiceType == typeof(JoinCode.Abstractions.Interfaces.Scheduling.IGoalRegistry)
+            && d.ImplementationType == typeof(Core.Goal.PersistentGoalRegistry),
+            "goal 场景必须注册 IGoalRegistry，否则 /goal 只能操作内存单目标，重启后报当前没有目标");
+    }
 }

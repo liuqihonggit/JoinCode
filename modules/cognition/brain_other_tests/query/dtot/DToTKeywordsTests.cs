@@ -28,4 +28,16 @@ public sealed class DToTKeywordsTests {
 
         keywords.Should().Contain("D-ToT", "领域标识符必须保留，否则真实任务的既有实现检索会漏判");
     }
+
+    [Theory]
+    [InlineData("① 继续上述目标", true)]
+    [InlineData("继续上述目标", true)]
+    [InlineData("② 换一个目标", true)]
+    [InlineData("③ 暂不处理", true)]
+    [InlineData("继续实现登录功能", false)]
+    [InlineData("1", false)]
+    [InlineData("", false)]
+    public void DirectionChoice_MatchesHonestyOptionsOnly(string input, bool expected) {
+        DToTDirectionChoice.IsDirectionChoice(input, DToTKeywordCatalog.Default).Should().Be(expected);
+    }
 }

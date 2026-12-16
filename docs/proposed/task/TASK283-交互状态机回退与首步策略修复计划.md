@@ -185,7 +185,7 @@ flowchart LR
 | 回退第一步 | **不适用且不应实现**：回到 `/model` 前需回滚已持久化模型配置，与 TASK083「只读清单」冲突 |
 | 中断/恢复 | 用户不答即留在 REPL（无自动执行）；下次发言自然恢复（对话层，无代码保证） |
 
-**已复现的风险（2026-12-16 真机）**：用户按提示回「① 继续上述目标」时，若上一轮快照含 `task_description`、在 30 分钟窗口内、该句被判为非任务，则命中 `DToTStateMachine.IsSupplement` → 强制 `task_signal=task` 并拼进任务描述，绕过“方向确认”再走一轮 S1/S2/S3。真机隔离目录两轮 `-p` 已打出 `[DTOT-SUPPLEMENT] 承接上一轮快照并追加补充要求`，快照 `task_description` 变为「实现登录功能\n补充要求: ① 继续上述目标」。是否按方案 B 修（代码级 pending 状态 / 定向放行方向选择）待决策。
+**已复现的风险（2026-12-16 真机）**：用户按提示回「① 继续上述目标」时，若上一轮快照含 `task_description`、在 30 分钟窗口内、该句被判为非任务，则命中 `DToTStateMachine.IsSupplement` → 强制 `task_signal=task` 并拼进任务描述，绕过“方向确认”再走一轮 S1/S2/S3。真机隔离目录两轮 `-p` 已打出 `[DTOT-SUPPLEMENT] 承接上一轮快照并追加补充要求`，快照 `task_description` 变为「实现登录功能\n补充要求: ① 继续上述目标」。**已由 TASK285 定向放行修复**（关键词目录新增方向确认前缀/短语，`DToTDirectionChoice` 在 `IsSupplement` 前放行并保留原任务描述，真机复验通过）。
 
 **待决策（决定第 5 节是否还有代码任务）**：
 
@@ -252,8 +252,8 @@ flowchart TD
 | 2 | C3 提示词消歧：`goal_driven` 与 `proactive` 的协商条件（含 `goal_driven:9`） | `resources/prompts/sections/domain/goal_driven.yml`、`workflow/proactive.yml` | 无 | P0 |
 | 3 | 真机复现：回「① 继续上述目标」是否被 D-ToT `IsSupplement` 吞作任务补充 | 仅真机验证，先不改代码 | 无 | P0（调查） |
 | 4 | B1：Goal 迁移接入转换表校验（或确认需求后新增 `GoalOperation.Reset` + `/goal reset`） | `GoalStateTransitions.cs` + `GoalEngine.Commands.cs` + 单测 | 已由 TASK284 落地（Reset + `/goal reset`） | P1 |
-| 5 | C2（可选）：第 27 行提示语迁文案目录，不碰 checklist 解析器 | `HonestyNotice.cs` + `goal_driven.yml` | 2 | P2 |
-| 6 | 方案 B（条件项）：若第 3 项复现且影响使用，设计“待确认方向”持久状态 + 下一轮拦截中间件 | 新中间件 + 持久状态 + 单测 | 2、3 | 待决策 |
+| 5 | C2（可选）：提示语迁文案目录，不碰 checklist 解析器 | `HonestyNotice.cs` + `resources/honesty/notice.yml` | 2 | P2 ✅ TASK285 |
+| 6 | 方案 B（条件项）：若第 3 项复现且影响使用，设计“待确认方向”持久状态 + 下一轮拦截中间件 | 新中间件 + 持久状态 + 单测 | 2、3 | ✅ TASK285 采用定向放行（复用关键词表 + `DToTDirectionChoice`，不新增中间件） |
 
 **不立项（不是遗漏，是结论）**：A1（D-ToT 无持久实例可 Reset，无触发入口）；D1（`ResetToDraft` 与 `Create()`/`MarkBackToPreview` 重复）；C1 按原描述的 `ask_user_question` 方案（命令上下文不可调用）；诚实模块状态机化（无跨轮状态，强行建模=假状态机）。
 
@@ -267,8 +267,8 @@ flowchart TD
 | 协商条件消歧（C3） | `goal_driven.yml` / `proactive.yml` 真机 `jcc prompt` 输出 | ✅ 已改两段 + 快照 | ✅ 真机 `jcc prompt --section goal_driven/proactive` 输出新口径；Brain.Prompts 232 通过 |
 | IsSupplement 撞车复现 | `① 继续上述目标` 真机走查 `[DTOT-SUPPLEMENT]` 日志 | ✅ 已复现 | ✅ 真机打出 `[DTOT-SUPPLEMENT]` 且快照被追加“补充要求”；修复方案待决策 |
 | Goal 迁移校验（B1，校验部分） | `GoalStateTransitions.Transit` 被 `GoalEngine.Commands` 10 处调用 | ✅ 已实现 | ✅ Clock 538 通过（含 Transit 合法/非法新测） |
-| 文案迁目录（C2，可选） | 第 27 行提示语 | ❌ 未实施 | ❌ 待真机 `/model` 输出 |
-| 方案 B（若决策实施） | 待确认方向状态 / 定向放行 | ❌ 未实施 | ❌ 待决策 |
+| 文案迁目录（C2，可选） | 标题/方向提示/三选项由 `resources/honesty/notice.yml` 渲染 | ✅ 已实现（`HonestyNoticeText`，TASK285） | 🟡 资源渲染单测通过；真机 `/model` 切换在工具元命令宿主模型目录为空未触发 |
+| 方案 B（若决策实施） | 待确认方向状态 / 定向放行 | ✅ 定向放行已实现（`DToTDirectionChoice` + 快照保留，TASK285） | ✅ 真机两轮 `-p` 输出 `[DTOT-DIRECTION] 方向确认输入（非任务补充）→ 保留上下文直接放行`，`task_description` 保持「实现登录功能」，`s3Turns=0` |
 
 ## 9. 真机验收场景（ADR 0080）
 
@@ -300,5 +300,6 @@ flowchart TD
   - 隔离目录 `JCC_DTOT=1 JCC_DTOT_STATE_DIR=.workbuddy/tmp_dtot_repro` 两轮 `-p`：第一轮 `实现登录功能` 落快照；第二轮 `① 继续上述目标` 日志依次 `[DTOT-RESUME] 命中快照: dtot.dispatch` → `[DTOT-SUPPLEMENT] 承接上一轮快照并追加补充要求` → `[DTOT-S2] 完成度=Fully...` → `[DTOT-S3] 追问已输出`；快照 `task_description` 变为「实现登录功能\n补充要求: ① 继续上述目标」。撞车确认。
   - 构建：`dotnet build build/sln/JoinCode.slnx -m:1` → 0 警告 0 错误；`Clock.Tests` 538 通过、`Brain.Prompts.Tests` 232 通过。
 - **未做**：C2 文案迁目录（可选）、IsSupplement 撞车修复（待方案决策）；`GoalOperation.Reset` 已由 [TASK284](../../implemented/task/TASK284-同一目标进度重置.md) 补齐。
+- **后续收口（2026-12-16，[TASK285](../../implemented/task/TASK285-状态机设计提示词与目标重置真机验收.md)）**：C2 文案迁 `resources/honesty/notice.yml`；IsSupplement 撞车按「方向确认定向放行」修复并真机复验；另将状态机设计规范写入关键词提示词并补齐 `/goal` 持久化与回执体验。
 
 <!-- 🤖 Auto Decision: 待实施后按项目纪律回填（决策/原因/替代方案/验证） -->

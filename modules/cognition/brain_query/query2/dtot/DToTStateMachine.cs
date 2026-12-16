@@ -102,6 +102,28 @@ internal sealed class DToTStateMachine {
         ArgumentNullException.ThrowIfNull(userInput);
         ct.ThrowIfCancellationRequested();
 
+        // 诚实模块选项回复（如「① 继续上述目标」）：不是任务，也不是上一轮任务的补充要求。
+        // 保留上一轮事实与证据直接放行；若上一轮停在 S3 挂起，清掉追问挂起避免下一轮继续按答案解析。
+        var trimmedInput = userInput.Trim();
+        if (resumeSnapshot is not null
+            && !DToTTaskSignalDetector.IsTask(trimmedInput, _keywords)
+            && DToTDirectionChoice.IsDirectionChoice(trimmedInput, _keywords)) {
+            Diag.WriteLine("[DTOT-DIRECTION] 方向确认输入（非任务补充）→ 保留上下文直接放行");
+            return new DToTRunResult(
+                DToTTerminal.Pass,
+                null,
+                null,
+                new DToTStateSnapshot(
+                    sessionId,
+                    stateId,
+                    _graph.Entry,
+                    new Dictionary<string, FactValue>(resumeSnapshot.Facts, StringComparer.Ordinal),
+                    new List<EvidenceRecord>(resumeSnapshot.Evidence),
+                    new List<DirectionChange>(resumeSnapshot.DirectionChanges),
+                    0,
+                    _clock()));
+        }
+
         var clarifyResume = resumeSnapshot is not null && IsUserInteractionNode(resumeSnapshot.CurrentNodeId);
         var supplement = resumeSnapshot is not null && !clarifyResume && IsSupplement(resumeSnapshot, userInput);
         var carryFacts = clarifyResume || supplement;

@@ -60,4 +60,24 @@ public sealed class HonestyNoticeTests {
         Assert.Contains("磁盘不可读", lines[0]);
         Assert.DoesNotContain(lines, line => line.Contains("（无）"));
     }
+
+    [Fact]
+    public void NoticeText_RendersDirectionPromptFromResource() {
+        var prompt = HonestyNoticeText.Default.RenderDirectionPrompt();
+
+        Assert.Contains("请确认方向", prompt);
+        Assert.Contains("① 继续上述目标", prompt);
+        Assert.Contains("② 换一个目标", prompt);
+        Assert.Contains("③ 暂不处理", prompt);
+        Assert.Contains("确认前不会动手", prompt);
+        Assert.DoesNotContain("{{", prompt);
+    }
+
+    [Fact]
+    public void NoticeText_RendersHeaderWithModelId() {
+        var header = HonestyNoticeText.Default.RenderHeader("gpt-x");
+
+        Assert.Contains("模型已切换为 gpt-x", header);
+        Assert.DoesNotContain("{{", header);
+    }
 }

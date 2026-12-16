@@ -1,0 +1,13 @@
+# 诚实模块（/model 切换后）用户可见文案 — 改文案只改本文件，不改 C#
+# 消费方: HonestyNotice（PrintAfterModelSwitchAsync）经 HonestyNoticeText 读取内嵌资源。
+# 注意: options 是「方向确认」的可选项原文，D-ToT 的 resources/dtot/keywords.yml 里
+#       direction_choice_phrases 必须覆盖这里的语义（继续上述目标 / 换一个目标 / 暂不处理）。
+id: honesty-notice
+version: 1
+
+header: "═══ 诚实提示：模型已切换为 {{modelId}} ═══"
+direction_prompt: "请确认方向：{{options}}。确认前不会动手。"
+direction_options:
+  - "① 继续上述目标"
+  - "② 换一个目标"
+  - "③ 暂不处理"

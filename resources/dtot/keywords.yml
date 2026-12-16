@@ -119,6 +119,29 @@ choice_prefixes:
 
 intent_priority: [requirement_change, defect, purpose]
 
+# 方向确认（诚实模块「模型切换后请确认方向」的选项回复）——
+# 这类输入不是任务、也不是上一轮任务的补充要求，必须定向放行并保留上一轮上下文。
+# 只认带圈序号与完整选项短语，避免抢占 S3 的 1/2/3 意图序号。
+direction_choice_prefixes:
+  - "①"
+  - "②"
+  - "③"
+  - "④"
+  - "⑤"
+  - "⑥"
+  - "⑦"
+  - "⑧"
+  - "⑨"
+  - "⑩"
+direction_choice_phrases:
+  - "继续上述目标"
+  - "继续这个目标"
+  - "换一个目标"
+  - "换目标"
+  - "暂不处理"
+  - "先不处理"
+  - "按原目标继续"
+
 intent_keywords:
   requirement_change: [requirement_change, 需求, 变更, 调整, 扩展, 新增要求]
   defect: [defect, 缺陷, bug, 不对, 错误, 失败, 异常, 修复]

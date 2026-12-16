@@ -98,12 +98,12 @@ public sealed partial class GoalCommand : ChatCommandBase {
             if (goalEngine.CurrentState is null) {
                 await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
             }
-            if (goalEngine.CurrentState is null) {
+            if (goalEngine.CurrentState is not { } resetState) {
                 WriteNoGoalToControl("重置");
                 break;
             }
             await goalEngine.ResetAsync(context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已重置（同一目标从第一步重新开始）{AnsiStyleEnumConstants.Reset}");
+            ShowResetReceipt(resetState);
             break;
 
             case ResumeLifecycleEnumConstants.Clear:
@@ -111,11 +111,23 @@ public sealed partial class GoalCommand : ChatCommandBase {
             case ResumeLifecycleEnumConstants.Off:
             case ResumeLifecycleEnumConstants.Cancel:
             if (HasExtraLifecycleArgs(parts, subCommand)) break;
+            if (goalEngine.CurrentState is null) {
+                await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
+            }
+            if (goalEngine.CurrentState is null) {
+                WriteNoGoalToControl("清除");
+                break;
+            }
             await goalEngine.ClearAsync(context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine("目标已清除");
+            TerminalHelper.WriteLine("  若想保留目标从第一步重来，用 /goal reset（清除后目标不可恢复）");
             break;
 
             default:
+            if (TrySuggestLifecycleSubcommand(subCommand, out var engineSuggestion)) {
+                WriteUnknownSubcommand(subCommand, engineSuggestion);
+                break;
+            }
             var parsed = ParseGoalArgs(args);
             if (parsed.Error is { } parseError) {
                 WriteParseError(parseError);
@@ -137,8 +149,14 @@ public sealed partial class GoalCommand : ChatCommandBase {
     private async Task<ChatCommandResult> ExecuteViaRegistryAsync(IGoalRegistry registry, ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context);
 
+        // 新进程里 registry 是空的：先绑定当前会话并恢复持久化目标，
+        // 否则 pause/resume/reset/clear 都会把「磁盘上有目标」误报成「当前没有进行中的目标」。
+        if (!string.IsNullOrWhiteSpace(context.SessionId)) {
+            registry.SetSessionId(context.SessionId);
+        }
+        await registry.RehydrateAllAsync(context.CancellationToken).ConfigureAwait(false);
+
         if (string.IsNullOrEmpty(args)) {
-            await registry.RehydrateAllAsync(context.CancellationToken).ConfigureAwait(false);
             var goals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
             if (goals.Count > 0) {
                 ShowGoalsList(goals);
@@ -157,9 +175,11 @@ public sealed partial class GoalCommand : ChatCommandBase {
             case "list":
             case "show":
             if (HasExtraLifecycleArgs(parts, subCommand)) break;
-            await registry.RehydrateAllAsync(context.CancellationToken).ConfigureAwait(false);
             var statusGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
-            if (statusGoals.Count > 0) {
+            if (statusGoals.Count == 1) {
+                // 单个目标时给出完整状态与下一步提示，避免 /goal status 只回一行列表
+                ShowGoalState(statusGoals[0]);
+            } else if (statusGoals.Count > 1) {
                 ShowGoalsList(statusGoals);
             } else {
                 ShowNoActiveGoals();
@@ -205,7 +225,8 @@ public sealed partial class GoalCommand : ChatCommandBase {
                 break;
             }
             await registry.ResetAsync(context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已重置（同一目标从第一步重新开始）{AnsiStyleEnumConstants.Reset}");
+            var currentResetId = registry.CurrentEngine?.CurrentState?.GoalId;
+            ShowResetReceipt(resetGoals.FirstOrDefault(g => g.GoalId == currentResetId) ?? resetGoals[0]);
             break;
 
             case ResumeLifecycleEnumConstants.Clear:
@@ -213,11 +234,21 @@ public sealed partial class GoalCommand : ChatCommandBase {
             case ResumeLifecycleEnumConstants.Off:
             case ResumeLifecycleEnumConstants.Cancel:
             if (HasExtraLifecycleArgs(parts, subCommand)) break;
+            var clearGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
+            if (clearGoals.Count == 0) {
+                WriteNoGoalToControl("清除");
+                break;
+            }
             await registry.ClearAsync(context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine("目标已清除");
+            TerminalHelper.WriteLine("  若想保留目标从第一步重来，用 /goal reset（清除后目标不可恢复）");
             break;
 
             default:
+            if (TrySuggestLifecycleSubcommand(subCommand, out var registrySuggestion)) {
+                WriteUnknownSubcommand(subCommand, registrySuggestion);
+                break;
+            }
             var parsed = ParseGoalArgs(args);
             if (parsed.Error is { } registryParseError) {
                 WriteParseError(registryParseError);
@@ -262,7 +293,8 @@ public sealed partial class GoalCommand : ChatCommandBase {
         try {
             var state = await registry.StartAsync(
                 prompt,
-                tokenBudget: tokenBudget,
+                presetConstraints,
+                tokenBudget,
                 cancellationToken: context.CancellationToken).ConfigureAwait(false);
             ShowCollectionStarted(state);
         } catch (InvalidOperationException ex) {
@@ -522,8 +554,24 @@ public sealed partial class GoalCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  评估器: {evalColor}{state.LastEvaluation.Reason}{AnsiStyleEnumConstants.Reset}");
         }
 
+        TerminalHelper.WriteLine($"  下一步: {BuildNextStepHint(state.Status)}");
         TerminalHelper.NewLine();
     }
+
+    /// <summary>重置成功回执 — 主行保持既有文案，附目标摘要让用户确认「重置的是哪个目标、进度已归零」。</summary>
+    private static void ShowResetReceipt(GoalState? state) {
+        TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已重置（同一目标从第一步重新开始）{AnsiStyleEnumConstants.Reset}");
+        if (state is null) return;
+        TerminalHelper.WriteLine($"  目标: {FormatObjectiveForDisplay(state.Objective)}");
+        TerminalHelper.WriteLine($"  ID: {state.GoalId} · 轮数/Token 与评估已归零 · 继续发消息即从第一步推进");
+    }
+
+    /// <summary>按当前状态给出一条可操作的下一步提示（不隐藏已有子命令）。</summary>
+    private static string BuildNextStepHint(GoalStatus status) => status switch {
+        GoalStatus.Pursuing => "/goal pause 暂停 · /goal reset 从第一步重来 · /goal clear 清除",
+        GoalStatus.Paused => "/goal resume 恢复执行 · /goal reset 从第一步重来 · /goal clear 清除",
+        _ => "/goal reset 同一目标从第一步重来 · /goal clear 清除",
+    };
 
     /// <summary>
     /// GoalSpec 收集模式启动回执 — 此时 objective 是内部收集提示词，不能当"目标"整段展示；
@@ -568,6 +616,58 @@ public sealed partial class GoalCommand : ChatCommandBase {
     private static void WriteNoGoalToControl(string action) {
         TerminalHelper.WriteLine(
             $"{TerminalColors.Warning}当前没有进行中的目标，无法{action}（/goal <描述> 启动新目标）{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static readonly string[] KnownLifecycleSubcommands =
+        ["status", "list", "show", "pause", "resume", "clear", "stop", "off", "cancel", "reset"];
+
+    /// <summary>
+    /// 子命令拼错（如 rest/resum）时给出纠错建议 —— 否则会被 default 当成目标描述直接启动新目标，
+    /// 用户以为在操作旧目标，实际开了新目标。仅对短 ASCII 单词做 1 次编辑距离匹配，不拦中文目标。
+    /// </summary>
+    private static bool TrySuggestLifecycleSubcommand(string subCommand, out string suggestion) {
+        suggestion = string.Empty;
+        if (subCommand.Length < 3 || subCommand.Length > 10) return false;
+        foreach (var ch in subCommand) {
+            if (ch > 127) return false;
+        }
+        foreach (var known in KnownLifecycleSubcommands) {
+            if (Math.Abs(known.Length - subCommand.Length) > 1) continue;
+            if (IsWithinOneEdit(subCommand, known)) {
+                suggestion = known;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool IsWithinOneEdit(string a, string b) {
+        if (a.Length == b.Length) {
+            var diffs = 0;
+            for (var i = 0; i < a.Length; i++) {
+                if (a[i] != b[i]) diffs++;
+            }
+            return diffs <= 1;
+        }
+
+        var shorter = a.Length < b.Length ? a : b;
+        var longer = a.Length < b.Length ? b : a;
+        int si = 0, li = 0, skipped = 0;
+        while (si < shorter.Length && li < longer.Length) {
+            if (shorter[si] == longer[li]) {
+                si++;
+                li++;
+                continue;
+            }
+            if (++skipped > 1) return false;
+            li++;
+        }
+        return true;
+    }
+
+    private static void WriteUnknownSubcommand(string subCommand, string suggestion) {
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知子命令: {subCommand}。你是想用 /goal {suggestion}？{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine("  可用: /goal status | pause | resume | reset | clear；启动新目标: /goal <描述> [--constraint '约束'] [--budget <token数>]");
     }
 
     private static string FormatStatus(GoalStatus status) => status switch {

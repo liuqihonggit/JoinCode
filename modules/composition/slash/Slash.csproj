@@ -91,4 +91,9 @@
   <ItemGroup>
     <EmbeddedResource Include="$(RepoRoot)resources/composition/commit_guard.yml" LogicalName="JoinCode.Slash.commit_guard.yml" />
   </ItemGroup>
+
+  <!-- 诚实模块用户可见文案 — 提示语与方向选项的唯一来源（HonestyNoticeText 读取） -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/honesty/notice.yml" LogicalName="JoinCode.Slash.honesty.notice.yml" />
+  </ItemGroup>
 </Project>

@@ -158,6 +158,47 @@ public sealed class DToTStateMachineTests {
         probes.HistoryCalls.Should().Be(0, "过期快照 + 非任务输入按 non_task 放行");
     }
 
+    [Theory]
+    [InlineData("① 继续上述目标")]
+    [InlineData("继续上述目标")]
+    [InlineData("② 换一个目标")]
+    [InlineData("③ 暂不处理")]
+    public async Task DirectionChoiceWithFreshSnapshot_PassesWithoutBecomingSupplement(string input) {
+        var probes = new FakeProbes { Hits = 0 };
+        var snapshot = new DToTStateSnapshot(
+            SessionId,
+            StateId,
+            "dtot.dispatch",
+            new Dictionary<string, FactValue>(StringComparer.Ordinal) { [DToTFacts.TaskDescription] = FactValue.FromString("实现增量编译优化") },
+            [],
+            [],
+            0,
+            DateTimeOffset.UtcNow);
+
+        var result = await RunAsync(probes, input, snapshot).ConfigureAwait(true);
+
+        result.Terminal.Should().Be(DToTTerminal.Pass, "方向确认必须放行给主模型，而不是走 D-ToT 前置检查");
+        result.Snapshot.Facts[DToTFacts.TaskDescription].StringValue.Should().Be("实现增量编译优化",
+            "方向确认不是补充要求，不得把它拼进上一轮任务描述");
+        result.Snapshot.S3Turns.Should().Be(0);
+        probes.HistoryCalls.Should().Be(0, "方向确认不触发历史/代码探针");
+    }
+
+    [Fact]
+    public async Task DirectionChoiceWhileS3Suspended_ClearsClarifyResumeState() {
+        var probes = new FakeProbes { Hits = 2 };
+        var first = await RunAsync(probes, "实现增量编译优化", null).ConfigureAwait(true);
+        first.Terminal.Should().Be(DToTTerminal.Suspended);
+
+        var second = await RunAsync(probes, "① 继续上述目标", first.Snapshot).ConfigureAwait(true);
+
+        second.Terminal.Should().Be(DToTTerminal.Pass);
+        second.Snapshot.S3Turns.Should().Be(0, "放弃 S3 追问后不得在下一轮继续按 S3 答案解析");
+        second.Snapshot.CurrentNodeId.Should().NotBe("dtot.clarify.intent");
+        second.Snapshot.Facts[DToTFacts.TaskDescription].StringValue.Should().Be("实现增量编译优化");
+        probes.HistoryCalls.Should().Be(1, "第二轮方向确认不再重跑探针");
+    }
+
     [Fact]
     public async Task UnparseableAnswers_SuspendTwiceThenDefaultToPurpose() {
         var probes = new FakeProbes { Hits = 2 };

@@ -74,12 +74,12 @@ public sealed class WorktreeCommand : ChatCommandBase {
         }
 
         var currentDir = context.GetCommandServices().FileSystem.GetCurrentDirectory();
-        var sessionByPath = sessions.ToLookup(s => s.WorktreePath, StringComparer.OrdinalIgnoreCase);
 
         foreach (var worktreePath in worktrees) {
             // git worktree 清单用正斜杠，其他命令用平台分隔符 —— 归一后再比较，当前项才会带 *
-            var isCurrent = NormalizeSeparators(worktreePath).Equals(NormalizeSeparators(currentDir), StringComparison.OrdinalIgnoreCase);
-            var session = sessionByPath[worktreePath].FirstOrDefault();
+            var normalizedWorktreePath = NormalizeSeparators(worktreePath);
+            var isCurrent = normalizedWorktreePath.Equals(NormalizeSeparators(currentDir), StringComparison.OrdinalIgnoreCase);
+            var session = sessions.FirstOrDefault(s => NormalizeSeparators(s.WorktreePath).Equals(normalizedWorktreePath, StringComparison.OrdinalIgnoreCase));
 
             var prefix = isCurrent ? "* " : "  ";
             TerminalHelper.WriteLine($"{prefix}{worktreePath}");

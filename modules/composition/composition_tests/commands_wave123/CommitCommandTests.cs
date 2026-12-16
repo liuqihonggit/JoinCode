@@ -188,4 +188,28 @@ public sealed class WorktreeCommandTest {
         output.Should().Contain("未知参数: extra");
         output.Should().Contain("/worktree status");
     }
+
+    [Fact]
+    public async Task Execute_List_SeparatorDifferenceStillShowsSessionMetadata() {
+        var (cmd, context, worktree) = Arrange("list");
+        var root = Path.Combine(Path.GetTempPath(), "repo");
+        var sessionPath = Path.Combine(root, ".jcc", "worktrees", "demo");
+        var gitListPath = sessionPath.Replace('\\', '/');
+        worktree.Setup(w => w.ListWorktreesAsync(null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([gitListPath]);
+        worktree.Setup(w => w.GetAllSessionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new AgentWorktreeSession {
+                AgentId = "demo",
+                OriginalCwd = root,
+                WorktreePath = sessionPath,
+                BranchName = "worktree-demo",
+                GitRootPath = root,
+                CreatedAt = new DateTime(2026, 12, 16, 13, 25, 36, DateTimeKind.Utc),
+            }]);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("智能体: demo");
+        output.Should().Contain("分支: worktree-demo");
+    }
 }

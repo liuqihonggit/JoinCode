@@ -185,7 +185,33 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     public async Task<AgentWorktreeSession?> GetSessionAsync(string agentId, CancellationToken cancellationToken = default) {
         var reply = TcsFactory.Create<AgentWorktreeSession?>();
         _sessionActor.Tell(new GetSessionCmd(agentId, reply));
-        return await _sessionActor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
+        var session = await _sessionActor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
+        return session ?? DiscoverSession(agentId);
+    }
+
+    /// <summary>
+    /// 从磁盘现有 worktree 反查会话 — 覆盖进程重启后仅内存丢失会话记录的场景，
+    /// 让 /worktree status/remove 仍能识别已存在的 worktree 与分支。
+    /// </summary>
+    private AgentWorktreeSession? DiscoverSession(string agentId) {
+        if (string.IsNullOrWhiteSpace(agentId)) return null;
+
+        var cwd = _fileOperationService.GetCurrentDirectory();
+        // 当前目录若是 git worktree，FindGitRootAsync 会解析到主仓库；worktree 存放目录属于当前工作区，须用工作区根。
+        var workspaceRoot = GitWorkspaceResolver.FindGitWorkspaceDir(cwd, _fs);
+        if (string.IsNullOrEmpty(workspaceRoot)) return null;
+
+        var worktreePath = AgentWorktreeSession.GenerateWorktreePath(workspaceRoot, agentId);
+        if (!_fileOperationService.DirectoryExists(worktreePath)) return null;
+
+        return new AgentWorktreeSession {
+            AgentId = agentId,
+            OriginalCwd = cwd,
+            WorktreePath = worktreePath,
+            BranchName = AgentWorktreeSession.GenerateBranchName(agentId),
+            GitRootPath = workspaceRoot,
+            CreatedAt = _fileOperationService.GetDirectoryLastWriteTimeUtc(worktreePath),
+        };
     }
 
     /// <summary>
@@ -216,7 +242,33 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     public async Task<IEnumerable<AgentWorktreeSession>> GetAllSessionsAsync(CancellationToken cancellationToken = default) {
         var reply = TcsFactory.Create<IEnumerable<AgentWorktreeSession>>();
         _sessionActor.Tell(new GetAllSessionsCmd(reply));
-        return await _sessionActor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
+        var sessions = (await _sessionActor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false)).ToList();
+        AppendDiscoveredSessions(sessions);
+        return sessions;
+    }
+
+    /// <summary>补扫磁盘上已有但内存会话表缺失的 worktree 目录。</summary>
+    private void AppendDiscoveredSessions(List<AgentWorktreeSession> sessions) {
+        var cwd = _fileOperationService.GetCurrentDirectory();
+        var workspaceRoot = GitWorkspaceResolver.FindGitWorkspaceDir(cwd, _fs);
+        if (string.IsNullOrEmpty(workspaceRoot)) return;
+
+        var worktreesDir = WorkflowConstants.Paths.GetProjectWorktreesDir(workspaceRoot);
+        if (!_fileOperationService.DirectoryExists(worktreesDir)) return;
+
+        var known = sessions.Select(s => s.AgentId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in _fileOperationService.GetDirectories(worktreesDir, "*", SearchOption.TopDirectoryOnly)) {
+            var agentId = Path.GetFileName(entry);
+            if (!known.Add(agentId)) continue;
+            sessions.Add(new AgentWorktreeSession {
+                AgentId = agentId,
+                OriginalCwd = cwd,
+                WorktreePath = entry,
+                BranchName = AgentWorktreeSession.GenerateBranchName(agentId),
+                GitRootPath = workspaceRoot,
+                CreatedAt = _fileOperationService.GetDirectoryLastWriteTimeUtc(entry),
+            });
+        }
     }
 
     /// <summary>
@@ -487,7 +539,9 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
             if (_sessions.Count > 0) return;
 
             var cwd = _fileOperationService.GetCurrentDirectory();
-            var gitRoot = await FindGitRootAsync(cwd).ConfigureAwait(false);
+            // 与 DiscoverSession 同一口径：当前目录是 worktree 时设置文件在工作区根，不在主仓库根。
+            var gitRoot = GitWorkspaceResolver.FindGitWorkspaceDir(cwd, _fs)
+                ?? await FindGitRootAsync(cwd).ConfigureAwait(false);
             if (string.IsNullOrEmpty(gitRoot)) return;
 
             var localSettingsPath = _fileOperationService.CombinePath(gitRoot, AppDataConstants.Paths.LocalSettingsRelativePath);

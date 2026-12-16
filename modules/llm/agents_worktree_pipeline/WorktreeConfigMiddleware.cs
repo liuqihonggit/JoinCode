@@ -67,7 +67,8 @@ public sealed partial class WorktreeConfigMiddleware : ServiceEntity, IWorktreeC
                     sourcePath, destPath, _fs.FileExists(sourcePath));
 
                 if (!_fs.FileExists(sourcePath)) {
-                    _logger?.LogWarning("源配置文件不存在,跳过: {Source}", sourcePath);
+                    // 可选配置文件默认列表里的文件经常不存在，属于正常情况，不应把 warn 行打到用户终端
+                    _logger?.LogDebug("源配置文件不存在,跳过: {Source}", sourcePath);
                     continue;
                 }
 

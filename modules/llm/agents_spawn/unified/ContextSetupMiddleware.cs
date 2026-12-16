@@ -45,9 +45,6 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
         }
 
         var isBackground = context.SpawnOptions.RunInBackground;
-        var mergedAllowedTools = MergeAllowedTools(context.SpawnOptions.AllowedTools, context.Definition?.Tools);
-        var mergedDeniedTools = MergeDeniedTools(context.SpawnOptions.DeniedTools, context.Definition?.DisallowedTools);
-        var backgroundAllowedTools = BackgroundExecutionPolicy.PreserveToolsExceptDenied(mergedAllowedTools);
 
         var subOptions = new SubAgentOptions {
             Role = context.SpawnOptions.Role,
@@ -59,14 +56,7 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
             SystemPrompt = context.SystemPrompt,
             // 后台 spawn 保留调用方已有工具集，只剔除交互工具；未指定工具集时使用后台默认白名单。
             // 不能无条件收敛默认白名单：会丢掉调用方显式授权的 Git 等工具。
-            Tools = new ToolFilter {
-                Allowed = isBackground
-                    ? backgroundAllowedTools.Count > 0 ? backgroundAllowedTools : [.. BackgroundExecutionPolicy.AllowedTools]
-                    : mergedAllowedTools ?? [],
-                Denied = isBackground
-                    ? BackgroundExecutionPolicy.MergeDeniedTools(mergedDeniedTools)
-                    : mergedDeniedTools
-            },
+            Tools = BuildToolFilter(context, isBackground),
             PreloadSkills = context.Definition?.Skills ?? [],
             PermissionMode = isBackground
                 ? BackgroundExecutionPolicy.ModeValue
@@ -89,6 +79,25 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
         context.ResolvedSubOptions = subOptions;
 
         await next(context, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>计算子代理工具过滤集 — 后台模式保留调用方工具并剔除交互工具，未指定时用后台默认白名单。</summary>
+    private ToolFilter BuildToolFilter(UnifiedSpawnContext context, bool isBackground) {
+        if (context.SpawnOptions is not { } spawnOptions)
+            throw new InvalidOperationException("SpawnOptions 未设置时不应构建 ToolFilter");
+
+        var mergedAllowedTools = MergeAllowedTools(spawnOptions.AllowedTools, context.Definition?.Tools);
+        var mergedDeniedTools = MergeDeniedTools(spawnOptions.DeniedTools, context.Definition?.DisallowedTools);
+        var backgroundAllowedTools = BackgroundExecutionPolicy.PreserveToolsExceptDenied(mergedAllowedTools);
+
+        return new ToolFilter {
+            Allowed = isBackground
+                ? backgroundAllowedTools.Count > 0 ? backgroundAllowedTools : [.. BackgroundExecutionPolicy.AllowedTools]
+                : mergedAllowedTools ?? [],
+            Denied = isBackground
+                ? BackgroundExecutionPolicy.MergeDeniedTools(mergedDeniedTools)
+                : mergedDeniedTools
+        };
     }
 
     /// <summary>

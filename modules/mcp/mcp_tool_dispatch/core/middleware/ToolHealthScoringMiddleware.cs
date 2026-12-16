@@ -40,16 +40,7 @@ public sealed partial class ToolHealthScoringMiddleware : ServiceEntity, IToolEx
     /// <returns>表示异步操作的任务</returns>
     public async Task InvokeAsync(ToolExecutionContext context, MiddlewareDelegate<ToolExecutionContext> next, CancellationToken ct) {
         if (_monitor.IsBlacklisted(context.ToolName)) {
-            _logger.LogWarning("工具 {ToolName} 已被用户加入黑名单，拒绝执行", context.ToolName);
-            context.Result = new ToolResult {
-                Content = [new ToolContent
-                {
-                    Type = ToolContentType.Text,
-                    Text = $"工具 '{context.ToolName}' 已被用户禁用（黑名单）。" +
-                           $"如需重新启用，请在 settings.json 的 toolExecution.blacklistedTools 中移除。"
-                }],
-                IsError = true
-            };
+            RejectBlacklisted(context);
             return;
         }
 
@@ -64,6 +55,29 @@ public sealed partial class ToolHealthScoringMiddleware : ServiceEntity, IToolEx
         // 「连续失败 4 次」，既污染评分又给 AI 注入「建议换工具」的错误提示（TASK231 真机）。
         var isExpectedOutcome = context.Result.IsError && ToolErrorCodes.IsExpectedOutcome(context.Result.ErrorCode);
 
+        await RecordOutcomeAsync(context, isExpectedOutcome, ct).ConfigureAwait(false);
+        await UpdateScoresAsync(ct).ConfigureAwait(false);
+
+        if (consecutiveFailuresBefore >= _monitor.Config.WarningThreshold && context.Result.IsError && !isExpectedOutcome) {
+            InjectSwitchAdvice(context, recordBefore, consecutiveFailuresBefore);
+        }
+    }
+
+    private void RejectBlacklisted(ToolExecutionContext context) {
+        _logger.LogWarning("工具 {ToolName} 已被用户加入黑名单，拒绝执行", context.ToolName);
+        context.Result = new ToolResult {
+            Content = [new ToolContent
+            {
+                Type = ToolContentType.Text,
+                Text = $"工具 '{context.ToolName}' 已被用户禁用（黑名单）。" +
+                       $"如需重新启用，请在 settings.json 的 toolExecution.blacklistedTools 中移除。"
+            }],
+            IsError = true
+        };
+    }
+
+    private async Task RecordOutcomeAsync(ToolExecutionContext context, bool isExpectedOutcome, CancellationToken ct) {
+        if (context.Result is null) return;
         if (context.Result.IsError && !isExpectedOutcome) {
             var errorMsg = context.Result.GetFirstText();
             await _monitor.RecordFailureAsync(context.ToolName, errorMsg, ct).ConfigureAwait(false);
@@ -76,27 +90,30 @@ public sealed partial class ToolHealthScoringMiddleware : ServiceEntity, IToolEx
             await _monitor.RecordTransitionAsync(lastTool, context.ToolName, ct).ConfigureAwait(false);
         }
         _lastToolName = context.ToolName;
+    }
 
+    private async Task UpdateScoresAsync(CancellationToken ct) {
         var allRecords = await _monitor.GetAllRecordsAsync(ct).ConfigureAwait(false);
         _scorer.UpdateSharedScores(allRecords);
+    }
 
-        if (consecutiveFailuresBefore >= _monitor.Config.WarningThreshold && context.Result.IsError && !isExpectedOutcome) {
-            var healthCooldownKey = $"health-warn-{context.ToolName}";
-            if (!CooldownService.ShouldTrigger(healthCooldownKey)) return;
-            CooldownService.RecordTrigger(healthCooldownKey);
+    private void InjectSwitchAdvice(ToolExecutionContext context, ToolHealthRecord? recordBefore, int consecutiveFailuresBefore) {
+        var healthCooldownKey = $"health-warn-{context.ToolName}";
+        if (!CooldownService.ShouldTrigger(healthCooldownKey)) return;
+        CooldownService.RecordTrigger(healthCooldownKey);
 
-            var effectiveScore = _scorer.CalculateFinalScore(context.ToolName, recordBefore?.Score ?? 0);
-            _logger.LogWarning("工具 {ToolName} 连续失败{Count}次（评分{EffectiveScore}），注入提示词",
-                context.ToolName, consecutiveFailuresBefore, effectiveScore);
+        var effectiveScore = _scorer.CalculateFinalScore(context.ToolName, recordBefore?.Score ?? 0);
+        _logger.LogWarning("工具 {ToolName} 连续失败{Count}次（评分{EffectiveScore}），注入提示词",
+            context.ToolName, consecutiveFailuresBefore, effectiveScore);
 
-            var warning = new JoinCode.Abstractions.LLM.Chat.ApiMessage(
-                JoinCode.Abstractions.LLM.Chat.MessageRole.User,
-                $"[系统提示] 工具 '{context.ToolName}' 已连续失败 {consecutiveFailuresBefore} 次" +
-                $"（评分: {effectiveScore}）。建议尝试替代工具或换一种方式完成任务。");
+        var warning = new JoinCode.Abstractions.LLM.Chat.ApiMessage(
+            JoinCode.Abstractions.LLM.Chat.MessageRole.User,
+            $"[系统提示] 工具 '{context.ToolName}' 已连续失败 {consecutiveFailuresBefore} 次" +
+            $"（评分: {effectiveScore}）。建议尝试替代工具或换一种方式完成任务。");
 
-            context.Result = context.Result with {
-                InjectedMessages = [.. (context.Result.InjectedMessages ?? []), warning]
-            };
-        }
+        if (context.Result is not { } result) return;
+        context.Result = result with {
+            InjectedMessages = [.. (result.InjectedMessages ?? []), warning]
+        };
     }
 }

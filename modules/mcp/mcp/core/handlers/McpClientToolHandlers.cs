@@ -243,6 +243,30 @@ public partial class McpClientToolHandlers : ServiceEntity {
             return ToolResultBuilder.Error().WithText($"禁用 MCP 服务器 '{connection_name}' 失败: {ex.Message}").Build();
         }
 
+        var disconnectError = await DisconnectDisabledServerAsync(connection_name, cancellationToken).ConfigureAwait(false);
+        if (disconnectError is not null) return disconnectError;
+
+        if (!_isRestoring) {
+            var persistWarning = await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+            if (persistWarning is not null) {
+                var baseMessage = disabled
+                    ? $"MCP 服务器 '{connection_name}' 已禁用并断开连接"
+                    : $"MCP 服务器 '{connection_name}' 已处于禁用状态";
+                return ToolResultBuilder.Success()
+                    .WithText($"{baseMessage}{Environment.NewLine}警告：连接配置持久化失败：{persistWarning}")
+                    .Build();
+            }
+        }
+
+        return disabled
+            ? ToolResultBuilder.Success().WithText($"MCP 服务器 '{connection_name}' 已禁用并断开连接").Build()
+            : ToolResultBuilder.Success().WithText($"MCP 服务器 '{connection_name}' 已处于禁用状态").Build();
+    }
+
+    /// <summary>
+    /// 断开已禁用服务器的当前活动连接并注销远程工具；失败时返回错误结果，成功返回 null
+    /// </summary>
+    private async Task<ToolResult?> DisconnectDisabledServerAsync(string connection_name, CancellationToken cancellationToken) {
         try {
             if (_clients.TryGetValue(connection_name, out var client)) {
                 await client.DisconnectAsync(cancellationToken).ConfigureAwait(false);
@@ -269,22 +293,7 @@ public partial class McpClientToolHandlers : ServiceEntity {
                 .WithText($"MCP 服务器 '{connection_name}' 已标记为禁用，但断开当前连接失败: {ex.Message}。当前会话可能仍保持连接，请重试 mcp_disable_server 或重启 jcc。")
                 .Build();
         }
-
-        if (!_isRestoring) {
-            var persistWarning = await SaveStateAsync(cancellationToken).ConfigureAwait(false);
-            if (persistWarning is not null) {
-                var baseMessage = disabled
-                    ? $"MCP 服务器 '{connection_name}' 已禁用并断开连接"
-                    : $"MCP 服务器 '{connection_name}' 已处于禁用状态";
-                return ToolResultBuilder.Success()
-                    .WithText($"{baseMessage}{Environment.NewLine}警告：连接配置持久化失败：{persistWarning}")
-                    .Build();
-            }
-        }
-
-        return disabled
-            ? ToolResultBuilder.Success().WithText($"MCP 服务器 '{connection_name}' 已禁用并断开连接").Build()
-            : ToolResultBuilder.Success().WithText($"MCP 服务器 '{connection_name}' 已处于禁用状态").Build();
+        return null;
     }
 
     /// <summary>

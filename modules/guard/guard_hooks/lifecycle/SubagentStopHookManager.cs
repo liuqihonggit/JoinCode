@@ -24,23 +24,7 @@ public sealed partial class SubagentStopHookManager : ServiceEntity, ISubagentSt
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(HookTimeout);
 
-        var payload = new Dictionary<string, JsonElement> {
-            ["sessionId"] = JsonElementHelper.FromString(context.SessionId),
-            ["agentId"] = JsonElementHelper.FromString(context.AgentId),
-            ["agentType"] = JsonElementHelper.FromString(context.AgentType),
-            ["isSuccess"] = JsonElementHelper.FromBoolean(context.IsSuccess),
-            ["error"] = JsonElementHelper.FromString(context.Error ?? string.Empty),
-            ["executionTimeMs"] = JsonElementHelper.FromInt64(context.ExecutionTimeMs ?? 0),
-        };
-
-        if (context.WorktreePath is not null) {
-            payload["worktreePath"] = JsonElementHelper.FromString(context.WorktreePath);
-        }
-
-        if (context.Metadata.Count > 0) {
-            payload["metadata"] = JsonSerializer.SerializeToElement(context.Metadata, HooksJsonContext.Default.DictionaryStringJsonElement);
-        }
-
+        var payload = BuildStopPayload(context);
         var additionalData = new Dictionary<string, JsonElement>();
         var wasBlocked = false;
 
@@ -80,6 +64,27 @@ public sealed partial class SubagentStopHookManager : ServiceEntity, ISubagentSt
         RecordSubagentStopHookMetrics(context.AgentType, wasBlocked);
 
         return new SubagentStopHookResult { AdditionalData = additionalData };
+    }
+
+    private static Dictionary<string, JsonElement> BuildStopPayload(SubagentStopHookContext context) {
+        var payload = new Dictionary<string, JsonElement> {
+            ["sessionId"] = JsonElementHelper.FromString(context.SessionId),
+            ["agentId"] = JsonElementHelper.FromString(context.AgentId),
+            ["agentType"] = JsonElementHelper.FromString(context.AgentType),
+            ["isSuccess"] = JsonElementHelper.FromBoolean(context.IsSuccess),
+            ["error"] = JsonElementHelper.FromString(context.Error ?? string.Empty),
+            ["executionTimeMs"] = JsonElementHelper.FromInt64(context.ExecutionTimeMs ?? 0),
+        };
+
+        if (context.WorktreePath is not null) {
+            payload["worktreePath"] = JsonElementHelper.FromString(context.WorktreePath);
+        }
+
+        if (context.Metadata.Count > 0) {
+            payload["metadata"] = JsonSerializer.SerializeToElement(context.Metadata, HooksJsonContext.Default.DictionaryStringJsonElement);
+        }
+
+        return payload;
     }
 
     private void RecordSubagentStopHookMetrics(string agentType, bool blocked)

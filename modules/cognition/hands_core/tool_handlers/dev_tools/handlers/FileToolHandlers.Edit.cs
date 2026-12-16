@@ -10,12 +10,9 @@ public partial class FileToolHandlers {
         [McpToolParameter("Replace all occurrences, default false", Required = false, DefaultValue = "false")] bool replace_all = false,
         CancellationToken cancellationToken = default) {
         // ── 参数校验 ──
-        var validationError = ValidationHelper.CombineErrors(
-            ValidationHelper.ValidateRequired(file_path, "file_path"),
-            ValidationHelper.ValidateStringLength(file_path, 4096, "file_path"));
+        var validationError = ValidateEditFilePath(file_path);
         if (validationError != null) {
-            var validationDiag = BuildValidationErrorDiagnostic(validationError);
-            return ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build();
+            return validationError;
         }
 
         // ── 统一写入防御链 — FileEdit 独有校验全部进链按需调用 ──
@@ -67,9 +64,28 @@ public partial class FileToolHandlers {
         }
 
         // ── 构建成功响应 ──
+        var toolResult = BuildEditSuccessResult(result, replace_all);
+
+        // ── 统一写入后通知 — LSP 诊断清除 + LSP 文件变更 + 遥测 + 写入监听器 ──
+        _writeDefense.NotifyWriteComplete(result.FilePath, null, FileToolNameEnumConstants.FileEdit, FileOperationType.Edit);
+        return toolResult;
+    }
+
+    private static ToolResult? ValidateEditFilePath(string filePath) {
+        var validationError = ValidationHelper.CombineErrors(
+            ValidationHelper.ValidateRequired(filePath, "file_path"),
+            ValidationHelper.ValidateStringLength(filePath, 4096, "file_path"));
+        if (validationError is null) {
+            return null;
+        }
+        var validationDiag = BuildValidationErrorDiagnostic(validationError);
+        return ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build();
+    }
+
+    private static ToolResult BuildEditSuccessResult(FileEditResult result, bool replaceAll) {
         var fileSize = ContentReplacementConstants.FormatFileSize(result.UpdatedContent.Length);
         var lineCount = result.UpdatedContent.AsSpan().Count('\n') + 1;
-        var response = replace_all
+        var response = replaceAll
             ? $"The file {result.FilePath} has been updated. All {result.ReplaceCount} occurrences were successfully replaced. ({fileSize}, {lineCount} lines)"
             : $"The file {result.FilePath} has been updated successfully. ({fileSize}, {lineCount} lines)";
 
@@ -78,9 +94,6 @@ public partial class FileToolHandlers {
         if (result.StructuredPatch.Any()) {
             toolResult.StructuredPatch = result.StructuredPatch.ToArray();
         }
-
-        // ── 统一写入后通知 — LSP 诊断清除 + LSP 文件变更 + 遥测 + 写入监听器 ──
-        _writeDefense.NotifyWriteComplete(result.FilePath, null, FileToolNameEnumConstants.FileEdit, FileOperationType.Edit);
         return toolResult;
     }
 

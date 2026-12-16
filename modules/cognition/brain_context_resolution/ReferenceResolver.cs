@@ -222,45 +222,7 @@ public sealed partial class ReferenceResolver : ServiceEntity, IReferenceResolve
 
             foreach (var filePath in searchResult.Filenames) {
                 cancellationToken.ThrowIfCancellationRequested();
-
-                try {
-                    // 使用 IFileOperationService 检查文件存在，支持 InMemoryFileSystem
-                    if (!_fileOperationService.FileExists(filePath)) continue;
-
-                    var relativePath = Path.GetRelativePath(projectRoot, filePath);
-                    var fileType = Path.GetExtension(filePath).TrimStart('.');
-                    var keywords = ReferenceTextMatcher.ExtractKeywords(relativePath);
-
-                    var lastWriteTimeUtc = await _fileOperationService
-                        .GetLastWriteTimeUtcAsync(filePath, cancellationToken)
-                        .ConfigureAwait(false);
-
-                    // 获取文件大小：优先通过 ListDirectoryAsync 获取，回退到默认值 0
-                    long fileSize = 0;
-                    try {
-                        var dirPath = Path.GetDirectoryName(filePath) ?? projectRoot;
-                        var fileName = Path.GetFileName(filePath);
-                        var dirList = await _fileOperationService
-                            .ListDirectoryAsync(dirPath, false, cancellationToken)
-                            .ConfigureAwait(false);
-                        var entry = dirList.Files.FirstOrDefault(f => f.Name == fileName);
-                        fileSize = entry?.Size ?? 0;
-                    } catch (Exception ex) {
-                        // 无法获取文件大小时使用默认值
-                        _logger?.LogWarning("获取代码引用文件大小时失败: {Error}", ex.Message);
-                    }
-
-                    var indexedRef = IndexedReference.Create(
-                        relativePath,
-                        fileType,
-                        keywords,
-                        lastWriteTimeUtc,
-                        fileSize);
-
-                    index.AddReference(indexedRef);
-                } catch (Exception ex) {
-                    _logger?.LogWarning(ex, "索引文件失败: {FilePath}", filePath);
-                }
+                await IndexSingleFileAsync(index, projectRoot, filePath, cancellationToken).ConfigureAwait(false);
             }
 
             stopwatch.Stop();
@@ -275,6 +237,47 @@ public sealed partial class ReferenceResolver : ServiceEntity, IReferenceResolve
         } catch (Exception ex) {
             _logger?.LogError(ex, "构建代码引用索引时发生错误");
             return index;
+        }
+    }
+
+    private async Task IndexSingleFileAsync(ReferenceIndex index, string projectRoot, string filePath, CancellationToken cancellationToken) {
+        try {
+            // 使用 IFileOperationService 检查文件存在，支持 InMemoryFileSystem
+            if (!_fileOperationService.FileExists(filePath)) return;
+
+            var relativePath = Path.GetRelativePath(projectRoot, filePath);
+            var fileType = Path.GetExtension(filePath).TrimStart('.');
+            var keywords = ReferenceTextMatcher.ExtractKeywords(relativePath);
+
+            var lastWriteTimeUtc = await _fileOperationService
+                .GetLastWriteTimeUtcAsync(filePath, cancellationToken)
+                .ConfigureAwait(false);
+
+            // 获取文件大小：优先通过 ListDirectoryAsync 获取，回退到默认值 0
+            long fileSize = 0;
+            try {
+                var dirPath = Path.GetDirectoryName(filePath) ?? projectRoot;
+                var fileName = Path.GetFileName(filePath);
+                var dirList = await _fileOperationService
+                    .ListDirectoryAsync(dirPath, false, cancellationToken)
+                    .ConfigureAwait(false);
+                var entry = dirList.Files.FirstOrDefault(f => f.Name == fileName);
+                fileSize = entry?.Size ?? 0;
+            } catch (Exception ex) {
+                // 无法获取文件大小时使用默认值
+                _logger?.LogWarning("获取代码引用文件大小时失败: {Error}", ex.Message);
+            }
+
+            var indexedRef = IndexedReference.Create(
+                relativePath,
+                fileType,
+                keywords,
+                lastWriteTimeUtc,
+                fileSize);
+
+            index.AddReference(indexedRef);
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "索引文件失败: {FilePath}", filePath);
         }
     }
 

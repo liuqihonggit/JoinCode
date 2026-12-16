@@ -654,6 +654,26 @@ partial class Program {
 
         // 1. 结构化 JSON 快照（DTO + JsonSerializer，AOT 安全）
         var idShort = snapshot.Id.ToString("N")[..8];
+        WriteCrashDumpJson(dumpDir, timestamp, idShort, snapshot, source);
+
+        // 2. 人类可读文本快照
+        WriteCrashDumpText(dumpDir, timestamp, idShort, snapshot, source);
+
+        // 3. stderr 输出（仅 UnhandledException，避免 pipe 阻塞）
+        if (source == "UnhandledException") {
+            try {
+                Console.Error.WriteLine($"[CRASH] {snapshot.ExceptionType}: {snapshot.ExceptionMessage}");
+                Console.Error.WriteLine($"[CRASH] 快照已保存到 {dumpDir}");
+            } catch (Exception stderrEx) { Diag.WriteError("[CrashDump] stderr 输出失败", stderrEx); }
+        }
+    }
+
+    private static void WriteCrashDumpJson(
+        string dumpDir,
+        string timestamp,
+        string idShort,
+        CrashSnapshot snapshot,
+        string source) {
         try {
             var jsonPath = System.IO.Path.Combine(dumpDir, $"crash_{timestamp}_{idShort}.json");
             var dto = new CrashDumpSnapshotDto(
@@ -677,8 +697,14 @@ partial class Program {
             );
             SafeFileIO.WriteAllText(jsonPath, JsonSerializer.Serialize(dto, Cli.Output.CliOutputJsonContext.Default.CrashDumpSnapshotDto)).GetAwaiter().GetResult();  // style-allow: sync-block — CLI 崩溃转储同步收尾: 进程退出前同步落盘
         } catch (Exception jsonEx) { Diag.WriteError("[CrashDump] 写入 JSON 快照失败", jsonEx); }
+    }
 
-        // 2. 人类可读文本快照
+    private static void WriteCrashDumpText(
+        string dumpDir,
+        string timestamp,
+        string idShort,
+        CrashSnapshot snapshot,
+        string source) {
         try {
             var txtPath = System.IO.Path.Combine(dumpDir, $"crash_{timestamp}_{idShort}.log");
             var txt = new StringBuilder();
@@ -705,14 +731,6 @@ partial class Program {
 
             SafeFileIO.WriteAllText(txtPath, txt.ToString()).GetAwaiter().GetResult();  // style-allow: sync-block — CLI 崩溃转储同步收尾: 进程退出前同步落盘
         } catch (Exception txtEx) { Diag.WriteError("[CrashDump] 写入文本快照失败", txtEx); }
-
-        // 3. stderr 输出（仅 UnhandledException，避免 pipe 阻塞）
-        if (source == "UnhandledException") {
-            try {
-                Console.Error.WriteLine($"[CRASH] {snapshot.ExceptionType}: {snapshot.ExceptionMessage}");
-                Console.Error.WriteLine($"[CRASH] 快照已保存到 {dumpDir}");
-            } catch (Exception stderrEx) { Diag.WriteError("[CrashDump] stderr 输出失败", stderrEx); }
-        }
     }
 
 

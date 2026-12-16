@@ -76,15 +76,24 @@ public sealed class AutoRebaseService : IAutoRebaseService {
             };
         }
 
-        var conflictFiles = await _gitRunner.GetConflictFilesAsync(workDir, cancellationToken).ConfigureAwait(false);
+        return await HandleRebaseConflictAsync(request, workDir, stashed, cancellationToken).ConfigureAwait(false);
+    }
 
-        await _gitRunner.ExecuteAsync($"{rebase} --abort", workDir, cancellationToken).ConfigureAwait(false);
+    private async Task<AutoRebaseResult> HandleRebaseConflictAsync(
+        AutoRebaseRequest request,
+        string workDir,
+        bool stashed,
+        CancellationToken ct) {
+        var rebase = GitSubCommand.Rebase.ToValue();
+        var conflictFiles = await _gitRunner.GetConflictFilesAsync(workDir, ct).ConfigureAwait(false);
+
+        await _gitRunner.ExecuteAsync($"{rebase} --abort", workDir, ct).ConfigureAwait(false);
 
         if (stashed)
-            await SafeStashPopAsync(workDir, cancellationToken).ConfigureAwait(false);
+            await SafeStashPopAsync(workDir, ct).ConfigureAwait(false);
 
         if (request.CaptainId is not null)
-            await NotifyConflictAsync(request, conflictFiles, cancellationToken).ConfigureAwait(false);
+            await NotifyConflictAsync(request, conflictFiles, ct).ConfigureAwait(false);
 
         _logger?.LogWarning("[AutoRebase] rebase 冲突 for {AgentId}, 冲突文件: {Files}", request.AgentId, string.Join(", ", conflictFiles));
 

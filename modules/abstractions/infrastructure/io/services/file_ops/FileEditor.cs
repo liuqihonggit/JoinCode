@@ -206,22 +206,7 @@ public sealed class FileEditor {
             var fileEncoding = await FileEncodingDetector.DetectFromFileAsync(normalizedPath, _fs, cancellationToken).ConfigureAwait(false);
 
             // Read all lines — UTF-8 用 mmap + LineSpanIndexer，其他编码走 StreamReader
-            List<string> allLines;
-            if (fileEncoding is UTF8Encoding) {
-                var content = await _fs.ReadAllTextAsync(normalizedPath, cancellationToken).ConfigureAwait(false);
-                var contentSpan = content.AsSpan();
-                var ranges = LineSpanIndexer.BuildLineRanges(contentSpan, cancellationToken);
-                allLines = new List<string>(ranges.Count);
-                foreach (var (start, length) in ranges)
-                    allLines.Add(new string(contentSpan.Slice(start, length)));
-            } else {
-                allLines = new List<string>();
-                await using var stream = _fs.CreateStream(normalizedPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                using var reader = new StreamReader(stream, fileEncoding);
-                string? line;
-                while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null)
-                    allLines.Add(line);
-            }
+            var allLines = await ReadAllLinesForEditAsync(normalizedPath, fileEncoding, cancellationToken).ConfigureAwait(false);
             var totalLines = allLines.Count;
 
             if (startLine > totalLines) {
@@ -261,6 +246,27 @@ public sealed class FileEditor {
     }
 
 
+
+    private async Task<List<string>> ReadAllLinesForEditAsync(string normalizedPath, Encoding fileEncoding, CancellationToken cancellationToken) {
+        // Read all lines — UTF-8 用 mmap + LineSpanIndexer，其他编码走 StreamReader
+        if (fileEncoding is UTF8Encoding) {
+            var content = await _fs.ReadAllTextAsync(normalizedPath, cancellationToken).ConfigureAwait(false);
+            var contentSpan = content.AsSpan();
+            var ranges = LineSpanIndexer.BuildLineRanges(contentSpan, cancellationToken);
+            var lines = new List<string>(ranges.Count);
+            foreach (var (start, length) in ranges)
+                lines.Add(new string(contentSpan.Slice(start, length)));
+            return lines;
+        }
+
+        var streamLines = new List<string>();
+        await using var stream = _fs.CreateStream(normalizedPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(stream, fileEncoding);
+        string? line;
+        while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null)
+            streamLines.Add(line);
+        return streamLines;
+    }
 
     private async Task<(string Content, bool HasCrlf, Encoding Encoding)> ReadFileWithLineEndingDetectionAsync(string path, CancellationToken ct) {
         var snapshot = await AtomicFile.ReadSnapshotAsync(_fs, path, ct).ConfigureAwait(false);

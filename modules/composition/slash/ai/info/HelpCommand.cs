@@ -110,7 +110,6 @@ public sealed class HelpCommand : ChatCommandBase {
             .Select(group => new CommandCategoryGroup(group.Key, group.Select(item => item.Command).ToList()))
             .ToList();
         var pageCommands = pageItems.Select(item => item.Command).ToList();
-        var tabs = pageCategories.Select(c => c.Category.ToValue()).ToArray();
 
         TerminalHelper.WriteLine($"全部命令（第 {page}/{totalPages} 页，共 {commands.Count} 条）:");
         TerminalHelper.WriteLine();
@@ -121,7 +120,19 @@ public sealed class HelpCommand : ChatCommandBase {
         var maxUsageWidth = pageCommands.Max(c => DisplayWidth(c.Usage ?? string.Empty));
         var usageColumnWidth = Math.Min(Math.Max(24, maxUsageWidth + 2), Math.Min(44, Math.Max(24, contentLimit - 12)));
 
-        var panel = new TabPanel(tabs, tabIndex => {
+        var panel = BuildCommandsTabPanel(pageCategories, usageColumnWidth, contentLimit);
+
+        await panel.ShowAsync(context.CancellationToken).ConfigureAwait(false);
+        TerminalHelper.WriteLine();
+        WritePageHints(page, totalPages);
+    }
+
+    private static TabPanel BuildCommandsTabPanel(
+        List<CommandCategoryGroup> pageCategories,
+        int usageColumnWidth,
+        int contentLimit) {
+        var tabs = pageCategories.Select(c => c.Category.ToValue()).ToArray();
+        return new TabPanel(tabs, tabIndex => {
             var cat = pageCategories[tabIndex];
             var sb = new StringBuilder();
             foreach (var cmd in cat.Commands) {
@@ -143,9 +154,9 @@ public sealed class HelpCommand : ChatCommandBase {
             // TabPanel 会在内容后补空行 → 这里去掉尾部换行，避免两段之间出现两个空行
             return sb.ToString().TrimEnd();
         });
+    }
 
-        await panel.ShowAsync(context.CancellationToken).ConfigureAwait(false);
-        TerminalHelper.WriteLine();
+    private static void WritePageHints(int page, int totalPages) {
         if (totalPages > 1) {
             var hints = new List<string>();
             if (page > 1) {

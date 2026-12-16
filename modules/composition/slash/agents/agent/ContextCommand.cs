@@ -51,6 +51,20 @@ public sealed class ContextCommand : ChatCommandBase {
             MaxTokens = maxTokens,
         };
 
+        AddRoleCategories(history, contextData);
+
+        var visualizer = new ContextVisualizer();
+        TerminalHelper.WriteLine(visualizer.Render(contextData));
+
+        TerminalHelper.WriteLine($"  会话开始: {context.SessionStartedAt:yyyy-MM-dd HH:mm:ss} UTC");
+        TerminalHelper.WriteLine($"  会话时长: {DurationFormatter.Format(sessionDuration, new DurationFormatOptions { UseAbbreviations = false, HideTrailingZeros = false })}");
+        TerminalHelper.WriteLine($"  消息数量: {history.Count}");
+        TerminalHelper.NewLine();
+
+        return ChatCommandResult.Continue();
+    }
+
+    private static void AddRoleCategories(IReadOnlyList<ApiMessageRecord> history, ContextData contextData) {
         var roleCounts = history
             .GroupBy(m => m.Role)
             .ToDictionary(g => g.Key, g => g.Count());
@@ -75,16 +89,6 @@ public sealed class ContextCommand : ChatCommandBase {
                 }
             ));
         }
-
-        var visualizer = new ContextVisualizer();
-        TerminalHelper.WriteLine(visualizer.Render(contextData));
-
-        TerminalHelper.WriteLine($"  会话开始: {context.SessionStartedAt:yyyy-MM-dd HH:mm:ss} UTC");
-        TerminalHelper.WriteLine($"  会话时长: {DurationFormatter.Format(sessionDuration, new DurationFormatOptions { UseAbbreviations = false, HideTrailingZeros = false })}");
-        TerminalHelper.WriteLine($"  消息数量: {history.Count}");
-        TerminalHelper.NewLine();
-
-        return ChatCommandResult.Continue();
     }
 
     private static int EstimateTokens(IReadOnlyList<ApiMessageRecord> history) {

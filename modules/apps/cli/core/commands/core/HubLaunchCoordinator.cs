@@ -362,6 +362,10 @@ internal static class HubLaunchCoordinator {
         if (await IsHubServerRunningAsync(hubEndpoint).ConfigureAwait(false))
             return;
 
+        await LaunchHubProcessAsync(launch.Path, hubEndpoint).ConfigureAwait(false);
+    }
+
+    private static async Task LaunchHubProcessAsync(string launchPath, string hubEndpoint) {
         try {
             // 为什么用 ShellExecute 语义（UseShellExecute=true）而不是 CreateProcess + 重定向：
             // RedirectStandardOutput 只替换子进程自己的 stdout/stderr 槽位，CreateProcess(bInheritHandles=TRUE)
@@ -370,8 +374,8 @@ internal static class HubLaunchCoordinator {
             // 真机复现：hub 不在时首跑（需要现拉 hub）挂住 10 分钟以上，hub 已在时同一条命令 558ms。
             // ShellExecuteEx 不传 bInheritHandles，子进程不持有调用方任何句柄，根因消除。
             var psi = new ProcessStartInfo {
-                FileName = launch.Path,
-                WorkingDirectory = Path.GetDirectoryName(launch.Path) ?? AppContext.BaseDirectory,
+                FileName = launchPath,
+                WorkingDirectory = Path.GetDirectoryName(launchPath) ?? AppContext.BaseDirectory,
                 UseShellExecute = true,
                 // ShellExecute 语义下 CreateNoWindow 被忽略，隐藏窗口靠 WindowStyle。
                 WindowStyle = ProcessWindowStyle.Hidden,

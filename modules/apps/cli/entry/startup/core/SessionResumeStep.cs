@@ -42,26 +42,44 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
             : await FindSessionByIdOrTitleAsync(transcriptService, options.ResumeSessionId ?? throw new InvalidOperationException("ResumeSessionId required"), ct).ConfigureAwait(false);
 
         if (sessionId is null) {
-            if (options.ContinueSession) {
-                // --continue 无历史会话 → 提示到 stderr（不污染 stdout JSON），启动新会话
-                Cli.TerminalHelper.WriteError("无历史会话可恢复，将启动新会话");
-                Diag.WriteLine("[STEP] SessionResume: 无历史会话可恢复，将启动新会话");
+            if (await HandleMissingSessionAsync(context, options.ContinueSession, options.ResumeSessionId).ConfigureAwait(false)) {
                 await next(context, ct).ConfigureAwait(false);
-                return;
-            }
-
-            // --resume <id> 未找到 → 错误退出（非静默创建新会话）
-            var resumeId = options.ResumeSessionId ?? throw new InvalidOperationException("ResumeSessionId required");
-            Diag.WriteLine($"[STEP] SessionResume: 未找到会话: {resumeId}");
-            context.ExitCode = (int)ExitCode.SessionResumeFailed;
-            context.StructuredError = Cli.Output.CliErrorCatalog.ResourceSessionNotFound(resumeId);
-            if (context.OutputContract is null) {
-                Cli.TerminalHelper.WriteLine($"错误: 未找到会话 '{resumeId}'");
-                Cli.TerminalHelper.WriteLine("使用 /history 查看可用会话列表");
             }
             return;
         }
 
+        await RestoreMessagesAsync(context, transcriptService, sessionId, ct).ConfigureAwait(false);
+        await next(context, ct).ConfigureAwait(false);
+    }
+
+    private static Task<bool> HandleMissingSessionAsync(
+        StartupContext context,
+        bool continueSession,
+        string? resumeSessionId) {
+        if (continueSession) {
+            // --continue 无历史会话 → 提示到 stderr（不污染 stdout JSON），启动新会话
+            Cli.TerminalHelper.WriteError("无历史会话可恢复，将启动新会话");
+            Diag.WriteLine("[STEP] SessionResume: 无历史会话可恢复，将启动新会话");
+            return Task.FromResult(true);
+        }
+
+        // --resume <id> 未找到 → 错误退出（非静默创建新会话）
+        var resumeId = resumeSessionId ?? throw new InvalidOperationException("ResumeSessionId required");
+        Diag.WriteLine($"[STEP] SessionResume: 未找到会话: {resumeId}");
+        context.ExitCode = (int)ExitCode.SessionResumeFailed;
+        context.StructuredError = Cli.Output.CliErrorCatalog.ResourceSessionNotFound(resumeId);
+        if (context.OutputContract is null) {
+            Cli.TerminalHelper.WriteLine($"错误: 未找到会话 '{resumeId}'");
+            Cli.TerminalHelper.WriteLine("使用 /history 查看可用会话列表");
+        }
+        return Task.FromResult(false);
+    }
+
+    private static async Task RestoreMessagesAsync(
+        StartupContext context,
+        ITranscriptService transcriptService,
+        string sessionId,
+        CancellationToken ct) {
         // 加载历史消息 — 过滤非消息条目(custom-title/content-replacement/agent-name 等 Type 非空)
         var entries = await transcriptService.LoadTranscriptAsync(sessionId, ct).ConfigureAwait(false);
         var messages = entries
@@ -77,14 +95,12 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
         var chatService = context.Host.Services.GetRequiredService<IChatService>();
         await chatService.LoadSessionMessagesAsync(messages, ct).ConfigureAwait(false);
 
-        session.OverrideSessionId(sessionId);
+        context.Session?.OverrideSessionId(sessionId);
 
         var customTitle = await transcriptService.GetCustomTitleAsync(sessionId, ct).ConfigureAwait(false);
         var title = string.IsNullOrEmpty(customTitle) ? sessionId : customTitle;
         Cli.TerminalHelper.WriteLine($"已恢复会话: {title} ({messages.Count} 条消息)");
         Diag.WriteLine($"[STEP] SessionResume: restored {sessionId} with {messages.Count} messages");
-
-        await next(context, ct).ConfigureAwait(false);
     }
 
     /// <summary>

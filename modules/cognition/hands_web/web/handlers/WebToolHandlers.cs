@@ -59,35 +59,51 @@ public class WebToolHandlers {
         var result = await _webService.FetchAsync(url, cancellationToken).ConfigureAwait(false);
 
         if (!result.Success) {
-            RecordWebMetrics("fetch", "failed");
-            var errorMsg = result.ErrorMessage ?? "Failed to fetch web content";
-            errorMsg += $"\n[诊断] URL: {url}, HTTP 状态码: {result.StatusCode}";
-            return ToolResultBuilder.Error()
-                .WithText(errorMsg)
-                .WithDiagnostic(ToolDiagnostic.Create("FetchFailed", errorMsg,
-                    [new DiagnosticDetail("url", url), new DiagnosticDetail("statusCode", result.StatusCode.ToString())],
-                    ["检查 URL 是否正确、网络是否可用、目标服务器是否正常。"]))
-                .WithEntityMetadata(EntityMetadataEntry.Int("http_status_code", result.StatusCode))
-                .Build();
+            return BuildFetchFailureResult(url, result);
         }
 
         if (result.RedirectUrl != null) {
-            var statusText = result.RedirectStatusCode switch {
-                301 => "Moved Permanently",
-                308 => "Permanent Redirect",
-                307 => "Temporary Redirect",
-                _ => "Found"
-            };
-
-            var redirectMessage = $"REDIRECT DETECTED: The URL redirects to a different host.\n\nOriginal URL: {result.Url}\nRedirect URL: {result.RedirectUrl}\nStatus: {result.RedirectStatusCode} {statusText}\n\nTo complete your request, I need to fetch content from the redirected URL. Please use WebFetch again with these parameters:\n- url: \"{result.RedirectUrl}\"\n- prompt: \"{prompt}\"";
-
-            RecordWebMetrics("fetch", "redirect");
-            return ToolResultBuilder.Success()
-                .WithText(redirectMessage)
-                .WithEntityMetadata(EntityMetadataEntry.Int("http_status_code", result.RedirectStatusCode))
-                .Build();
+            return BuildFetchRedirectResult(prompt, result);
         }
 
+        return await BuildFetchSuccessResultAsync(prompt, url, result, cancellationToken).ConfigureAwait(false);
+    }
+
+    private ToolResult BuildFetchFailureResult(string url, WebFetchResult result) {
+        RecordWebMetrics("fetch", "failed");
+        var errorMsg = result.ErrorMessage ?? "Failed to fetch web content";
+        errorMsg += $"\n[诊断] URL: {url}, HTTP 状态码: {result.StatusCode}";
+        return ToolResultBuilder.Error()
+            .WithText(errorMsg)
+            .WithDiagnostic(ToolDiagnostic.Create("FetchFailed", errorMsg,
+                [new DiagnosticDetail("url", url), new DiagnosticDetail("statusCode", result.StatusCode.ToString())],
+                ["检查 URL 是否正确、网络是否可用、目标服务器是否正常。"]))
+            .WithEntityMetadata(EntityMetadataEntry.Int("http_status_code", result.StatusCode))
+            .Build();
+    }
+
+    private ToolResult BuildFetchRedirectResult(string prompt, WebFetchResult result) {
+        var statusText = result.RedirectStatusCode switch {
+            301 => "Moved Permanently",
+            308 => "Permanent Redirect",
+            307 => "Temporary Redirect",
+            _ => "Found"
+        };
+
+        var redirectMessage = $"REDIRECT DETECTED: The URL redirects to a different host.\n\nOriginal URL: {result.Url}\nRedirect URL: {result.RedirectUrl}\nStatus: {result.RedirectStatusCode} {statusText}\n\nTo complete your request, I need to fetch content from the redirected URL. Please use WebFetch again with these parameters:\n- url: \"{result.RedirectUrl}\"\n- prompt: \"{prompt}\"";
+
+        RecordWebMetrics("fetch", "redirect");
+        return ToolResultBuilder.Success()
+            .WithText(redirectMessage)
+            .WithEntityMetadata(EntityMetadataEntry.Int("http_status_code", result.RedirectStatusCode))
+            .Build();
+    }
+
+    private async Task<ToolResult> BuildFetchSuccessResultAsync(
+        string prompt,
+        string url,
+        WebFetchResult result,
+        CancellationToken cancellationToken) {
         var markdownContent = result.Content ?? string.Empty;
 
         string processedResult;

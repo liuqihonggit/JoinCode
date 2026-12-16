@@ -87,7 +87,23 @@ public static class SedEditParser {
         // 必须以 s/ 开头
         if (!expression.StartsWith("s/", StringComparison.Ordinal)) return null;
 
-        var rest = expression[2..]; // 跳过 's/'
+        var parsed = TryParseSubstitutionParts(expression[2..]); // 跳过 's/'
+        if (parsed is null) return null;
+        var (patternText, replacementText, flagsText) = parsed.Value;
+
+        // 验证标志
+        if (!IsValidSedFlags(flagsText)) return null;
+
+        return new SedEditInfo {
+            FilePath = filePath,
+            Pattern = patternText,
+            Replacement = replacementText,
+            Flags = flagsText,
+            ExtendedRegex = extendedRegex
+        };
+    }
+
+    private static (string Pattern, string Replacement, string Flags)? TryParseSubstitutionParts(string rest) {
         var pattern = new StringBuilder();
         var replacement = new StringBuilder();
         var flags = new StringBuilder();
@@ -98,20 +114,7 @@ public static class SedEditParser {
 
             if (c == '\\' && i + 1 < rest.Length) {
                 // 转义字符
-                var next = rest[i + 1];
-                switch (state) {
-                    case ParseState.Pattern:
-                    pattern.Append('\\');
-                    pattern.Append(next);
-                    break;
-                    case ParseState.Replacement:
-                    replacement.Append('\\');
-                    replacement.Append(next);
-                    break;
-                    case ParseState.Flags:
-                    // flags 中不允许转义
-                    return null;
-                }
+                if (!TryAppendEscapedChar(state, rest[i + 1], pattern, replacement)) return null;
                 i++; // 跳过转义字符
                 continue;
             }
@@ -148,16 +151,25 @@ public static class SedEditParser {
         // 最终状态必须是 Flags（即至少有两个 / 分隔符）
         if (state != ParseState.Flags) return null;
 
-        // 验证标志
-        if (!IsValidSedFlags(flags.ToString())) return null;
+        return (pattern.ToString(), replacement.ToString(), flags.ToString());
+    }
 
-        return new SedEditInfo {
-            FilePath = filePath,
-            Pattern = pattern.ToString(),
-            Replacement = replacement.ToString(),
-            Flags = flags.ToString(),
-            ExtendedRegex = extendedRegex
-        };
+    private static bool TryAppendEscapedChar(
+        ParseState state,
+        char next,
+        StringBuilder pattern,
+        StringBuilder replacement) {
+        switch (state) {
+            case ParseState.Pattern:
+                pattern.Append('\\').Append(next);
+                return true;
+            case ParseState.Replacement:
+                replacement.Append('\\').Append(next);
+                return true;
+            default:
+                // flags 中不允许转义
+                return false;
+        }
     }
 
     /// <summary>

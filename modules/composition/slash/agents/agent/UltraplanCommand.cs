@@ -76,7 +76,11 @@ public sealed class UltraplanCommand : ChatCommandBase {
                 var prompt = $"Create a detailed step-by-step plan (maximum {steps} steps) to accomplish the following goal. For each step, specify: 1) What to do, 2) Why it's needed, 3) How to verify it succeeded.\n\nGoal: {goal}";
 
                 var result = await context.GetCommandServices().ChatService.SendMessageAsync(prompt, context.CancellationToken).ConfigureAwait(false);
-                TerminalHelper.WriteLine(result);
+                if (ChatCommandBase.IsEmptyResponseFallback(result)) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成计划（模型或网络不可用）；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
+                } else {
+                    TerminalHelper.WriteLine(result);
+                }
             }
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("计划已取消");

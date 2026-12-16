@@ -46,6 +46,12 @@ internal sealed class RenderController(ReplShell host) {
         host._collab.View.Footer.Notifications?.Tick(host._renderState.AnimTimeMs);
         host._collab.View.Input = host._inputState.Input.Text;
         host._collab.View.CursorCol = host._inputState.Input.CursorCol;
+        host._collab.View.Footer = host._collab.View.Footer with {
+            ModalDialogActive = host._hostState.Permission.IsPending
+                || host._dialogs.CommandDialog.IsPending
+                || host._dialogs.AskQuestions.IsPending
+                || host._dialogs.ModelPicker.IsPending,
+        };
         // TASK066 F3 — 塌缩门控投影（视口模式屏高=终端 rows 才判 rows < 24；inline 不塌 —
         // 基准 isFullscreen 条件，见 ReplView.ViewportRender）
         // TASK109 P19 — inline 浏览态帧高也等于视口，投影同步打开（否则塌缩/视口语义不一致）

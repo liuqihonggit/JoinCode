@@ -61,7 +61,13 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
 
         if (handler is null) {
             _logger.LogWarning(L.T(StringKey.ToolNotFoundLog, toolName));
-            return ToolErrorJsonBuilder.ToToolResult(ToolErrorType.ToolNotFound, $"Tool '{toolName}' not found.", toolName, ToolErrorCode.ToolNotFoundInRegistry);
+            var notFoundResult = ToolErrorJsonBuilder.ToToolResult(ToolErrorType.ToolNotFound, $"Tool '{toolName}' not found.", toolName, ToolErrorCode.ToolNotFoundInRegistry);
+            _telemetryService.RecordError("tool", $"Tool '{toolName}' not found.", new Dictionary<string, string> {
+                ["tool"] = toolName,
+                ["error_code"] = notFoundResult.ErrorCode ?? "unknown",
+                ["phase"] = "resolve",
+            });
+            return notFoundResult;
         }
 
         await using var span = _telemetryService?.StartSpan($"tool.{toolName}", TelemetrySpanKind.Client);
@@ -212,6 +218,7 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         });
 
         if (action != PermissionConfirmAction.Allow && action != PermissionConfirmAction.AlwaysAllow) {
+            RecordPermissionDenied(toolName);
             // 预期结果（用户拒绝 / 无法询问）不是故障：降到 Debug，终端只留一条可行动的说明
             _logger.LogDebug("工具执行未获批准: {ToolName} (automatic={Automatic})", toolName, confirmResult.AutomaticDenial);
             // TASK069-P3 — 拒绝时带上用户按 Tab 填写的说明（对齐基准 REJECT_MESSAGE_WITH_REASON_PREFIX）：
@@ -385,11 +392,25 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         ToolResult? result,
         Dictionary<string, JsonElement> arguments,
         string? errorMessage = null) {
+        var isError = result?.IsError ?? true;
+        var resolvedErrorMessage = errorMessage ?? result?.Content?.FirstOrDefault(c => c.Type == ToolContentType.Text)?.Text;
+        if (isError) {
+            // 所有返回给 AI 的工具/MCP 错误结果都在统一出口落一条错误遥测，避免只写日志或只上屏、无法用于修 bug
+            _telemetryService.RecordError(
+                "tool",
+                resolvedErrorMessage ?? $"Tool '{toolName}' failed without error message.",
+                new Dictionary<string, string> {
+                    ["tool"] = toolName,
+                    ["error_code"] = result?.ErrorCode ?? "unknown",
+                    ["phase"] = "result",
+                });
+        }
+
         Supervise(toolName, result, arguments);
         ToolExecutionCompleted?.Invoke(this, new ToolExecutionCompletedEventArgs {
             ToolName = toolName,
-            IsError = result?.IsError ?? true,
-            ErrorMessage = errorMessage ?? result?.Content?.FirstOrDefault(c => c.Type == ToolContentType.Text)?.Text,
+            IsError = isError,
+            ErrorMessage = resolvedErrorMessage,
             Duration = TimeSpan.Zero,
             Arguments = arguments
         });

@@ -101,7 +101,9 @@ public abstract class ChatCommandBase : IChatCommand {
     internal static T? GetService<T>(ChatCommandContext context) where T : class {
         var service = context.Services.GetService<T>();
         if (service is null && !TerminalHelper.IsInputRedirected) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}{typeof(T).Name} 服务未初始化{AnsiStyleEnumConstants.Reset}");
+            var message = $"{typeof(T).Name} 服务未初始化";
+            ChatCommandErrorTelemetry.RecordMessage("GetService", message);
+            TerminalHelper.WriteLine($"{TerminalColors.Error}{message}{AnsiStyleEnumConstants.Reset}");
         }
         return service;
     }
@@ -125,7 +127,9 @@ public abstract class ChatCommandBase : IChatCommand {
     internal static T? GetService<T>(ChatCommandContext context, Type serviceType) where T : class {
         var service = context.Services.GetService(serviceType) as T;
         if (service is null && !TerminalHelper.IsInputRedirected) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}{serviceType.Name} 服务未初始化{AnsiStyleEnumConstants.Reset}");
+            var message = $"{serviceType.Name} 服务未初始化";
+            ChatCommandErrorTelemetry.RecordMessage("GetService", message);
+            TerminalHelper.WriteLine($"{TerminalColors.Error}{message}{AnsiStyleEnumConstants.Reset}");
         }
         return service;
     }
@@ -134,6 +138,7 @@ public abstract class ChatCommandBase : IChatCommand {
     /// 统一错误处理
     /// </summary>
     internal static void HandleError(string operation, Exception ex) {
+        ChatCommandErrorTelemetry.RecordHandled(operation, ex);
         TerminalHelper.WriteLine($"{TerminalColors.Error}{operation}失败: {ex.Message}{AnsiStyleEnumConstants.Reset}");
     }
 
@@ -161,7 +166,9 @@ public abstract class ChatCommandBase : IChatCommand {
         var args = GetNormalizedArgs(context);
         if (string.IsNullOrWhiteSpace(args)) return false;
 
-        TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}（不接受参数）{AnsiStyleEnumConstants.Reset}");
+        var message = $"未知参数: {args}。用法: {Usage}（不接受参数）";
+        ChatCommandErrorTelemetry.RecordMessage("RejectUnexpectedArguments", message);
+        TerminalHelper.WriteLine($"{TerminalColors.Error}{message}{AnsiStyleEnumConstants.Reset}");
         return true;
     }
 

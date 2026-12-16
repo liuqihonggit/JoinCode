@@ -88,8 +88,8 @@ public sealed partial class McpClientToolHandlers {
     /// 只持久化连接配置，不持久化敏感凭证（BearerToken/ApiKey/Password）。
     /// 无锁读取 _connectionConfigs（ConcurrentDictionary 线程安全枚举），可在 _clientLock 锁内调用。
     /// </summary>
-    private async Task SaveStateAsync(CancellationToken cancellationToken = default) {
-        if (_persistenceFs is null || _stateFilePath is null) return;
+    private async Task<string?> SaveStateAsync(CancellationToken cancellationToken = default) {
+        if (_persistenceFs is null || _stateFilePath is null) return null;
 
         try {
             var configs = _connectionConfigs.Values.ToList();
@@ -102,8 +102,14 @@ public sealed partial class McpClientToolHandlers {
 
             var json = RelaxedJsonSerializer.Serialize(data, McpClientJsonContext.Default);
             await _persistenceFs.WriteAllTextAsync(_stateFilePath, json, cancellationToken).ConfigureAwait(false);
+            return null;
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogWarning(ex, "保存 MCP 连接状态失败");
+            _deps.TelemetryService.RecordError("mcp", ex, new Dictionary<string, string> {
+                ["operation"] = "save_connection_state",
+                ["phase"] = "persist_state",
+            });
+            return ex.Message;
         }
     }
 

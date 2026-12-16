@@ -15,6 +15,10 @@ public sealed record FooterState
     /// <summary>是否忙（输入 ❯ dim + 左侧追加 dim esc to interrupt）。</summary>
     public bool Busy { get; init; }
 
+    /// <summary>当前是否有模态对话框（权限/问答/命令输入/模型选择等）占用焦点；为 true 时隐藏左侧
+    /// 「esc 打断 / ? 查看快捷键」提示，避免与对话框内的 Esc 语义冲突（例如 /login 输入框已写「Esc 取消」）。</summary>
+    public bool ModalDialogActive { get; init; }
+
     /// <summary>agents 导航提示（非 busy 时以 ` · ` 追加在左侧模式串后，dim）。</summary>
     public string? AgentsHint { get; init; }
 

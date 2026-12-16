@@ -186,7 +186,7 @@ public sealed class HelpCommandTest {
             () => new HelpCommand().ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("用法: /help [命令|关键词|all]");
+        output.Should().Contain("用法: /help [命令|关键词|all [页码]]");
     }
 
     /// <summary>不知道英文命令名时按描述关键词搜索 — /help 版本 命中 /version，且不打印整页列表。</summary>
@@ -212,7 +212,7 @@ public sealed class HelpCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new HelpCommand();
         cmd.Name.Should().Be("help");
-        cmd.Usage.Should().Be("/help [命令|关键词|all]");
+        cmd.Usage.Should().Be("/help [命令|关键词|all [页码]]");
         cmd.Aliases.Should().Contain("?", "? 为 /help 的别名");
         cmd.ExposeToMcp.Should().BeTrue("help 应暴露给 MCP");
     }

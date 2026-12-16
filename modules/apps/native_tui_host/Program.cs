@@ -267,6 +267,13 @@ public static class Program {
         }
 
         Console.OutputEncoding = Encoding.UTF8;
+        // RawStdinPump 按 UTF-8 读取原始字节；Windows 控制台输入代码页未切到 UTF-8 时中文键盘输入会被系统按本地代码页编码，
+        // 解码后变成 U+FFFD（看似乱码且命令名丢失）。重定向 stdin 的探针场景设置可能抛 IOException，保持静默降级。
+        try {
+            Console.InputEncoding = Encoding.UTF8;
+        } catch (Exception ex) when (ex is IOException or PlatformNotSupportedException or UnauthorizedAccessException) {
+            Diag.WriteLine($"[NativeTui.Host] 设置 UTF-8 输入编码失败（可能为管道/重定向输入）: {ex.Message}");
+        }
         using var raw = (Environment.GetEnvironmentVariable(JccEnvVar.ForceTty.ToValue()) == "1" ? (IDisposable?)null : new RawConsoleMode());
         // TASK077 — 启动诊断行保存（纫入 TUI 渲染 — 应用内选区覆盖，不写 Console.Error 避免 scrollback 重复）
         // TASK108 P12 — 携带语义：状态行 dim、诊断行 Warning（首帧「引擎启动中…」不再画成错误红）

@@ -126,7 +126,7 @@ public sealed class FooterBar
 
         if (state.Mode == PermissionMode.Auto)
         {
-            if (state.VimMode is null)
+            if (state.VimMode is null && !state.ModalDialogActive)
             {
                 screen.WriteText(frame.Y, frame.X, state.Busy ? "esc 打断" : "? 查看快捷键", dim, frame.Right);
             }
@@ -137,7 +137,8 @@ public sealed class FooterBar
         var modeStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = PermissionModeInfo.ColorOf(state.Mode, theme) });
         col = screen.WriteText(frame.Y, col, $"{PermissionModeInfo.Symbol(state.Mode)} {PermissionModeInfo.Title(state.Mode)} 已开启", modeStyle, frame.Right);
         col = screen.WriteText(frame.Y, col, "（shift+tab 切换）", dim, frame.Right);
-        var suffix = state.Busy ? "esc 打断" : state.AgentsHint;
+        // 模态对话框打开时 Esc 属于对话框（取消/拒绝），不再展示易误解的「esc 打断」
+        var suffix = state.ModalDialogActive ? null : state.Busy ? "esc 打断" : state.AgentsHint;
         if (suffix is not null)
         {
             col = screen.WriteText(frame.Y, col, Figures.MiddotSeparator, dim, frame.Right);

@@ -186,6 +186,13 @@ parameters:
     fail_safe: true
     group: composition
     description: "洞察命令分析转录文本的分块大小（字符）"
+  - key: HelpCommand.AllPageSize
+    env: JCC_PARAM_HELP_COMMAND_ALL_PAGE_SIZE
+    type: int
+    default: 20
+    fail_safe: true
+    group: composition
+    description: "帮助命令 /help all 分页每页命令条数"
   - key: ExecuteCommand.MaxOutputDetailChars
     env: JCC_PARAM_EXECUTE_COMMAND_MAX_OUTPUT_DETAIL_CHARS
     type: int

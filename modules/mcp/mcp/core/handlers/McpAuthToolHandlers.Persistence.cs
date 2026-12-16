@@ -91,18 +91,15 @@ public sealed partial class McpAuthToolHandlers {
     private async Task SaveAuthEntryAsync(McpAuthEntry entry, CancellationToken ct) {
         if (_authPersistenceFs is null || _authStateFilePath is null) return;
 
-        try {
-            var data = await LoadAuthStateDataAsync().ConfigureAwait(false) ?? new McpAuthStateData();
-            var existing = data.AuthConfigs.FirstOrDefault(x => x.AuthName == entry.AuthName);
-            if (existing is not null) {
-                data.AuthConfigs.Remove(existing);
-            }
-            data.AuthConfigs.Add(entry);
-
-            await WriteAuthStateDataAsync(data, ct).ConfigureAwait(false);
-        } catch (Exception ex) {
-            _logger?.LogWarning(ex, "保存 MCP 认证状态失败");
+        // 持久化失败必须向上抛出：调用方已返回 Error/ToolResult，AI 才能知道凭据没有真正落盘
+        var data = await LoadAuthStateDataAsync().ConfigureAwait(false) ?? new McpAuthStateData();
+        var existing = data.AuthConfigs.FirstOrDefault(x => x.AuthName == entry.AuthName);
+        if (existing is not null) {
+            data.AuthConfigs.Remove(existing);
         }
+        data.AuthConfigs.Add(entry);
+
+        await WriteAuthStateDataAsync(data, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -111,17 +108,13 @@ public sealed partial class McpAuthToolHandlers {
     private async Task RemoveAuthEntryAsync(string authName, CancellationToken ct) {
         if (_authPersistenceFs is null || _authStateFilePath is null) return;
 
-        try {
-            var data = await LoadAuthStateDataAsync().ConfigureAwait(false);
-            if (data is null) return;
+        var data = await LoadAuthStateDataAsync().ConfigureAwait(false);
+        if (data is null) return;
 
-            var existing = data.AuthConfigs.FirstOrDefault(x => x.AuthName == authName);
-            if (existing is not null) {
-                data.AuthConfigs.Remove(existing);
-                await WriteAuthStateDataAsync(data, ct).ConfigureAwait(false);
-            }
-        } catch (Exception ex) {
-            _logger?.LogWarning(ex, "移除 MCP 认证状态失败");
+        var existing = data.AuthConfigs.FirstOrDefault(x => x.AuthName == authName);
+        if (existing is not null) {
+            data.AuthConfigs.Remove(existing);
+            await WriteAuthStateDataAsync(data, ct).ConfigureAwait(false);
         }
     }
 

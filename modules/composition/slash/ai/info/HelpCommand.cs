@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// /help 命令 — 默认展示常用命令精简总览（一屏可见），"/help all" 输出完整分类列表，
 /// 指定命令名时输出参数与示例详情，未知命令名时按描述关键词搜索（如 /help 登录）。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Help, Description = "显示常用命令、搜索关键词或查看命令帮助", Usage = "/help [命令|关键词|all]", Category = ChatCommandCategory.Info, Aliases = ["?"], ExposeToMcp = true, IsAvailableWithoutLogin = true, ArgumentHint = "[命令|关键词|all]", Examples = ["/help", "/help model", "/help 登录", "/help all"])]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Help, Description = "显示常用命令、搜索关键词或查看命令帮助", Usage = "/help [命令|关键词|all [页码]]", Category = ChatCommandCategory.Info, Aliases = ["?"], ExposeToMcp = true, IsAvailableWithoutLogin = true, ArgumentHint = "[命令|关键词|all [页码]]", Examples = ["/help", "/help model", "/help 登录", "/help all", "/help all 2"])]
 public sealed class HelpCommand : ChatCommandBase {
     /// <summary>默认总览的常用命令顺序（按真实使用链路排列，仅展示当前注册表中存在的命令）。</summary>
     private static readonly string[] FeaturedCommandNames = [
@@ -23,8 +23,17 @@ public sealed class HelpCommand : ChatCommandBase {
         }
 
         var query = GetNormalizedArgs(context).TrimStart('/').Trim();
-        if (query.Equals("all", StringComparison.OrdinalIgnoreCase)) {
-            await ShowAllCommandsAsync(context, services.CommandRegistry).ConfigureAwait(false);
+        var parts = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length > 0 && parts[0].Equals("all", StringComparison.OrdinalIgnoreCase)) {
+            var page = 1;
+            if (parts.Length > 2 || (parts.Length == 2 && (!int.TryParse(parts[1], out page) || page < 1))) {
+                const string message = "用法: /help [命令|关键词|all [页码]]";
+                ChatCommandErrorTelemetry.RecordMessage("help", message);
+                TerminalHelper.WriteLine($"{TerminalColors.Error}{message}{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
+
+            await ShowAllCommandsAsync(context, services.CommandRegistry, page).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
 
@@ -73,25 +82,47 @@ public sealed class HelpCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"{TerminalColors.Muted}不知道命令名可按描述搜索: /help <关键词>（如 /help 登录）{AnsiStyleEnumConstants.Reset}");
     }
 
-    /// <summary>完整分类列表（/help all）— 保留既有 TabPanel 分类输出。</summary>
-    private static async Task ShowAllCommandsAsync(ChatCommandContext context, ChatCommandRegistry registry) {
+    /// <summary>完整分类列表（/help all [页码]）— 按页切片避免长列表淹没屏幕，保留 TabPanel 分类输出。</summary>
+    private static async Task ShowAllCommandsAsync(ChatCommandContext context, ChatCommandRegistry registry, int page) {
         var commands = registry.GetCommandInfos().Where(c => !c.IsHidden).ToList();
         if (commands.Count == 0) {
             TerminalHelper.WriteLine("暂无可用命令。");
             return;
         }
 
+        var pageSize = FeatureFlagCatalog.GetInt("HelpCommand.AllPageSize"); // yaml默认 20
         var categories = CategorizeCommands(commands);
-        var tabs = categories.Select(c => c.Category.ToValue()).ToArray();
+        var totalPages = Math.Max(1, (commands.Count + pageSize - 1) / pageSize);
+        if (page > totalPages) {
+            var pageError = $"页码超出范围: 第 {page} 页不存在（共 {totalPages} 页）";
+            ChatCommandErrorTelemetry.RecordMessage("help", pageError);
+            TerminalHelper.WriteLine($"{TerminalColors.Error}{pageError}{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        var pageItems = categories
+            .SelectMany(group => group.Commands.Select(cmd => (group.Category, Command: cmd)))
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+        var pageCategories = pageItems
+            .GroupBy(item => item.Category)
+            .Select(group => new CommandCategoryGroup(group.Key, group.Select(item => item.Command).ToList()))
+            .ToList();
+        var pageCommands = pageItems.Select(item => item.Command).ToList();
+        var tabs = pageCategories.Select(c => c.Category.ToValue()).ToArray();
+
+        TerminalHelper.WriteLine($"全部命令（第 {page}/{totalPages} 页，共 {commands.Count} 条）:");
+        TerminalHelper.WriteLine();
 
         // 列宽按显示宽度（CJK 占 2 列）全局对齐；两端都夹住 —— 上限 44 防长用法把描述挤出屏，
         // 上限「终端宽 - 2」防整行超过终端宽度被硬折行（/goal /falv 的用法曾把描述挤到续行尾）
         var contentLimit = Math.Max(40, TerminalHelper.GetWidth() - 2);
-        var maxUsageWidth = commands.Max(c => DisplayWidth(c.Usage ?? string.Empty));
+        var maxUsageWidth = pageCommands.Max(c => DisplayWidth(c.Usage ?? string.Empty));
         var usageColumnWidth = Math.Min(Math.Max(24, maxUsageWidth + 2), Math.Min(44, Math.Max(24, contentLimit - 12)));
 
         var panel = new TabPanel(tabs, tabIndex => {
-            var cat = categories[tabIndex];
+            var cat = pageCategories[tabIndex];
             var sb = new StringBuilder();
             foreach (var cmd in cat.Commands) {
                 var usage = string.IsNullOrEmpty(cmd.Usage) ? $"/{cmd.Name}" : cmd.Usage;
@@ -115,6 +146,16 @@ public sealed class HelpCommand : ChatCommandBase {
 
         await panel.ShowAsync(context.CancellationToken).ConfigureAwait(false);
         TerminalHelper.WriteLine();
+        if (totalPages > 1) {
+            var hints = new List<string>();
+            if (page > 1) {
+                hints.Add($"上一页: /help all {page - 1}");
+            }
+            if (page < totalPages) {
+                hints.Add($"下一页: /help all {page + 1}");
+            }
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}{string.Join(" · ", hints)}{AnsiStyleEnumConstants.Reset}");
+        }
         TerminalHelper.WriteLine($"{TerminalColors.Muted}查看单条命令详情: /help <命令>（含别名与参数格式）{AnsiStyleEnumConstants.Reset}");
     }
 
@@ -145,7 +186,9 @@ public sealed class HelpCommand : ChatCommandBase {
     private static ChatCommandResult ShowCommandHelp(ChatCommandRegistry registry, string query) {
         var parts = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length > 1) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /help [命令|关键词|all]{AnsiStyleEnumConstants.Reset}");
+            const string message = "用法: /help [命令|关键词|all [页码]]";
+            ChatCommandErrorTelemetry.RecordMessage("help", message);
+            TerminalHelper.WriteLine($"{TerminalColors.Error}{message}{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
 
@@ -159,7 +202,9 @@ public sealed class HelpCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未找到命令: {name}{AnsiStyleEnumConstants.Reset}");
+            var notFound = $"未找到命令: {name}";
+            ChatCommandErrorTelemetry.RecordMessage("help", notFound);
+            TerminalHelper.WriteLine($"{TerminalColors.Error}{notFound}{AnsiStyleEnumConstants.Reset}");
             if (registry.TrySuggestClosestCommandName(name, out var suggestion)) {
                 TerminalHelper.WriteLine($"你是不是要找 /{suggestion}？输入 /help {suggestion} 查看用法。");
             } else {

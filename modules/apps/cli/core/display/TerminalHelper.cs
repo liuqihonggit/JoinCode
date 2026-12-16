@@ -159,6 +159,9 @@ public static class TerminalHelper {
     /// </summary>
     /// <param name="text">要写入的文本，null 时仅换行</param>
     public static void WriteLine(string? text = null) {
+        if (text is not null && text.Contains(TerminalColors.Error, StringComparison.Ordinal)) {
+            ChatCommandErrorTelemetry.RecordOutput(text);
+        }
         if (SuppressStdout) { WriteError(text); return; }
         if (TryWriteThroughGate(w => {
             if (text is null) w.WriteLine();

@@ -334,6 +334,11 @@ public sealed class CliSession {
         } catch (Exception ex) {
             span?.SetTag("error", true);
             span?.SetTag("error.message", ex.Message);
+            telemetry.RecordError(isCommandInput ? "command" : "chat", ex, new Dictionary<string, string> {
+                ["command"] = isCommandInput ? input.SafeTruncate(40) : string.Empty,
+                ["phase"] = "unhandled",
+                ["session_id"] = _run.SessionId,
+            });
             throw;
         }
     }
@@ -362,9 +367,17 @@ public sealed class CliSession {
 
     private async Task HandleCommandAsync(string input, CancellationToken cancellationToken) {
         Diag.WriteLifecycle($"[DIAG-CLI] HandleCommandAsync entry: input='{(input.SafeTruncate(60))}'");
+        var telemetry = _deps.OptionalServices?.Core.ServiceProvider?.GetService<ITelemetryService>();
         var parseResult = _deps.CommandRegistry.Parse(input);
         if (!parseResult.IsSuccess) {
             Diag.WriteLifecycle($"[DIAG-CLI] Parse FAILED for: '{input}', error={parseResult.ErrorMessage}");
+            var parseError = $"解析失败: {parseResult.ErrorMessage}";
+            TerminalHelper.WriteLine(parseError);
+            _eventConsumer?.OnLocalCommandOutput(parseError);
+            telemetry.RecordError("command", parseError, new Dictionary<string, string> {
+                ["command"] = parseResult.CommandName ?? input.SafeTruncate(40),
+                ["phase"] = "parse",
+            });
             return;
         }
 
@@ -374,7 +387,11 @@ public sealed class CliSession {
         if (command == null) {
             var allCommands = _deps.CommandRegistry.GetAllCommands().Keys.OrderBy(k => k).ToArray();
             Diag.WriteLifecycle($"[DIAG-CLI] Command NOT FOUND: '{parseResult.CommandName}', registeredCount={allCommands.Length}, registered=[{string.Join(", ", allCommands)}]");
-            ShowUnknownCommandHelp(parseResult.CommandName ?? string.Empty);
+            var unknownMessage = ShowUnknownCommandHelp(parseResult.CommandName ?? string.Empty);
+            telemetry.RecordError("command", unknownMessage, new Dictionary<string, string> {
+                ["command"] = parseResult.CommandName ?? "unknown",
+                ["phase"] = "unknown",
+            });
             return;
         }
 
@@ -431,6 +448,7 @@ public sealed class CliSession {
         TerminalHelper.SetOut(commandWriter);
 
         ChatCommandResult result;
+        using var errorTelemetryScope = ChatCommandErrorTelemetry.Begin(telemetry, command.Name);
         try {
             Diag.WriteLifecycle($"[DIAG-CLI] executing command '{command.Name}', args='{parseResult.Arguments}'");
 
@@ -446,16 +464,7 @@ public sealed class CliSession {
                     commandOutput.Append($"命令执行超过 5s，已转后台 (任务ID: {taskId})\n");
                     commandOutput.Append("使用 /tasks 查看任务状态\n");
 
-                    _ = execTask.ContinueWith(t => {
-                        try {
-                            originalOut.WriteLine(t.IsFaulted
-                                ? $"[后台任务 {taskId}] 失败: {t.Exception?.InnerException?.Message}"
-                                : $"[后台任务 {taskId}] 完成");
-                            originalOut.Flush();
-                        } catch (Exception bgEx) {
-                            Diag.WriteLifecycle($"[DIAG-CLI] 后台任务 {taskId} 输出异常: {bgEx.Message}");
-                        }
-                    }, TaskScheduler.Default);
+                    _ = ObserveBackgroundCommandAsync(execTask, originalOut, taskId, command.Name);
 
                     result = ChatCommandResult.Continue();
                 } else {
@@ -466,6 +475,10 @@ public sealed class CliSession {
             Diag.WriteLifecycle($"[DIAG-CLI] command '{command.Name}' returned: ShouldContinue={result.ShouldContinue}, resultType={result.GetType().FullName}");
         } catch (Exception ex) {
             Diag.WriteLifecycle($"[DIAG-CLI] command '{command.Name}' THREW {ex.GetType().Name}: {ex.Message}");
+            telemetry.RecordError("command", ex, new Dictionary<string, string> {
+                ["command"] = command.Name,
+                ["phase"] = "execute",
+            });
             throw;
         } finally {
             TerminalHelper.SetOut(originalOut);
@@ -486,12 +499,42 @@ public sealed class CliSession {
         }
     }
 
-    private void ShowUnknownCommandHelp(string commandName) {
+    private Task ObserveBackgroundCommandAsync(Task execTask, TextWriter originalOut, string taskId, string commandName) =>
+        execTask.ContinueWith(t => {
+            try {
+                originalOut.WriteLine(t.IsFaulted
+                    ? $"[后台任务 {taskId}] 失败: {t.Exception?.InnerException?.Message}"
+                    : $"[后台任务 {taskId}] 完成");
+                originalOut.Flush();
+            } catch (Exception bgEx) {
+                Diag.WriteLifecycle($"[DIAG-CLI] 后台任务 {taskId} 输出异常: {bgEx.Message}");
+            }
+
+            if (t.IsFaulted) {
+                ReportBackgroundCommandFailure(t.Exception?.InnerException ?? t.Exception, commandName, taskId);
+            }
+        }, TaskScheduler.Default);
+
+    private void ReportBackgroundCommandFailure(Exception? failure, string commandName, string taskId) {
+        var telemetry = _deps.OptionalServices?.Core.ServiceProvider?.GetService<ITelemetryService>();
+        telemetry.RecordError(
+            "command",
+            failure ?? new InvalidOperationException("后台任务失败"),
+            new Dictionary<string, string> {
+                ["command"] = commandName,
+                ["phase"] = "background",
+                ["task_id"] = taskId,
+            });
+    }
+
+    private string ShowUnknownCommandHelp(string commandName) {
         // 与 TUI/桥接宿主同一口径：单行提示 + 拼写近邻建议，不再把全部命令灌进终端
         var message = _deps.CommandRegistry.TrySuggestClosestCommandName(commandName, out var suggestion)
             ? $"未知命令: /{commandName}（是否想输入 /{suggestion}？输入 /help 查看可用命令）"
             : $"未知命令: /{commandName}（输入 /help 查看可用命令）";
         TerminalHelper.WriteLine(message);
+        _eventConsumer?.OnLocalCommandOutput(message);
+        return message;
     }
 
     private async Task StreamResponseAsync(string input, CancellationToken cancellationToken) {

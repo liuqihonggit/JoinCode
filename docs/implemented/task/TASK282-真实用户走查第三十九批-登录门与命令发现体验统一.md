@@ -8,7 +8,7 @@
 
 | # | 路径 | 修复前现象 | 判定 |
 |---|------|------------|------|
-| 1 | 未登录提交（`/model`、任意消息） | 拦截后输入框文本被回填保留；用户按要求接着敲 `/login` 或下一条命令时被拼成 `/model/login`、`hello/status` 再次失败；必须知道先 Ctrl+U/Esc 才能自救（真机：`.xxx/ux38/logs/ux40_scenarios.txt`） | P0 交互死结，修 |
+| 1 | 未登录提交（`/model`、任意消息） | 拦截后输入框文本被回填保留；用户按要求接着敲 `/login` 或下一条命令时被拼成 `/model/login`、`hello/status` 再次失败；必须知道先 Ctrl+U/Esc 才能自救（真实 TUI 复现） | P0 交互死结，修 |
 | 2 | 未登录拦截提示 | 「命令未执行：未登录，请先处理下方状态栏提示」要求用户自己找底部；实际 footer 已有可直接执行的原因 | P1 可操作性，修 |
 | 3 | `/help` 关键词 | 只支持命令名/别名精确匹配；不知道 `/login` 英文名的新手输入 `/help 模型`、`/help 版本` 只能看到「未找到命令」 | P1 发现性，修 |
 | 4 | `/vendor` 与 `/vendor list` | 列出未内置也未配置的 `bedrock`、`jev`；真机选中后切换服务报「未知供应商」，与 `/login` 只列 7 个可用供应商矛盾 | P1 选项可信度，修 |
@@ -29,15 +29,15 @@
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |----------|--------|--------|--------|
-| 登录拦截清空输入且保留历史 | `SubmitController` → TUI 输入/历史 | 是 | 是：`.xxx/ux38/logs/ux40_after.txt` 中 `/model` 被拦截后输入框清空、提示「命令未执行：未登录 · 未配置凭据，运行 /login」，紧接着 `/status` 独立执行成功，无 `/modelstatus` 粘连 |
+| 登录拦截清空输入且保留历史 | `SubmitController` → TUI 输入/历史 | 是 | 是：真实 TUI 中 `/model` 被拦截后输入框清空、提示「命令未执行：未登录 · 未配置凭据，运行 /login」，紧接着 `/status` 独立执行成功，无 `/modelstatus` 粘连 |
 | `/help` 关键词搜索 | `HelpCommand` → TUI/CLI/MCP | 是 | 是：`jcc.exe -p "/help 模型"` 输出 5 条匹配（`/advisor /fast /model /room /status`）；`-p "/help 登录"` 命 `/login`；`-p "/help versio"` 仍提示「你是不是要找 /version？」 |
-| `/login` 序号或名称 | `LoginCommand.PickProviderName` → 命令对话框 | 是 | 是：`.xxx/ux38/logs/ux40_login.txt` 裸 `/login` 同屏显示 7 家供应商与「请输入供应商序号或名称」，输入 `openai` 直接进入 Key 输入并显示「openai 登录成功！」 |
-| `/vendor` 注册表过滤 | `VendorCommand`、`VendorPickerAssembly` → `/vendor` 选择器与列表 | 是 | 是：`.xxx/ux38/logs/ux40_esc.txt` 真机 `/vendor` 选择器只显示 7 家（1. openai … 7. zhipu，无 bedrock/jev）；Esc 正常关闭，`/model` 选择器显示中文标题「选择模型」与「当前模型不支持推理力度调节（gpt-4o-mini）」 |
-| 权限/问答/确认中文界面 | `PermissionRequestItem`、`ToolPermissionForms`、`AskQuestionDialogItem`、`CommandDialogItem`、`ModelPickerDialog`/effort 行 | 是 | 是：`.xxx/ux38/logs/ux40_after.txt` 权限探针三次确认依次显示「读取文件 / 写入文件 / 工具调用」、`是否允许执行？`、`1. 允许 / 2. 允许，此工具不再询问 / 3. 拒绝` 与 `Esc 取消`；`.xxx/ux38/logs/ux40_esc.txt` 复验模型选择器中文 |
+| `/login` 序号或名称 | `LoginCommand.PickProviderName` → 命令对话框 | 是 | 是：真实 TUI 裸 `/login` 同屏显示 7 家供应商与「请输入供应商序号或名称」，输入 `openai` 直接进入 Key 输入并显示「openai 登录成功！」 |
+| `/vendor` 注册表过滤 | `VendorCommand`、`VendorPickerAssembly` → `/vendor` 选择器与列表 | 是 | 是：真实 TUI `/vendor` 选择器只显示 7 家（1. openai … 7. zhipu，无 bedrock/jev）；Esc 正常关闭，`/model` 选择器显示中文标题「选择模型」与「当前模型不支持推理力度调节（gpt-4o-mini）」 |
+| 权限/问答/确认中文界面 | `PermissionRequestItem`、`ToolPermissionForms`、`AskQuestionDialogItem`、`CommandDialogItem`、`ModelPickerDialog`/effort 行 | 是 | 是：真实 TUI 权限探针三次确认依次显示「读取文件 / 写入文件 / 工具调用」、`是否允许执行？`、`1. 允许 / 2. 允许，此工具不再询问 / 3. 拒绝` 与 `Esc 取消`；复验模型选择器中文 |
 
 ## 4. 统一验证
 
-- 真机证据：`.xxx/ux38/logs/ux40_scenarios.txt`（修复前拦截粘连复现）、`.xxx/ux38/logs/ux40_after.txt`（拦截清空、权限探针、`/vendor` 过滤）、`.xxx/ux38/logs/ux40_esc.txt`（Esc 关闭选择器、模型选择器中文）、`.xxx/ux38/logs/ux40_login.txt`（`/login` 名称选择）；CLI 输出见上表命令。
+- 真机证据：真实 TUI 走查记录（修复前拦截粘连复现、拦截清空、权限探针、`/vendor` 过滤、Esc 关闭选择器、模型选择器中文、`/login` 名称选择）；CLI 输出见上表命令。
 - 全量测试：Composition.Tests **1523/1523**、NativeTui.Tests **3472/3472**、NativeTui.Host.Tests **195/195** 通过。
 - 编译：`JoinCode.csproj` 0 警告 0 错误；`Build-AllDomains.ps1 -Mode Fast` 239 个工程通过。
 - 门禁：`Verify-TaskNumbering.py`、`Verify-NoLockPrimitives.py`（28 文件 / 64 处存量，零新增）、`Verify-ExplicitOrder.py`、`Verify-SlashCommandPolicies.py`、`Verify-ConstClassification.py`（327 项）、`Verify-FeatureFlagCatalog.py`、`Gen-UserReferenceDocs.py --check` 通过。

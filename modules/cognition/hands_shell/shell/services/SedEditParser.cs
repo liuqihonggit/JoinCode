@@ -25,10 +25,20 @@ public static class SedEditParser {
         // 检查 glob 模式
         if (tokens.Any(t => t.Contains('*') || t.Contains('?'))) return null;
 
-        var hasInPlaceFlag = false;
-        var extendedRegex = false;
-        string? expression = null;
-        string? filePath = null;
+        if (!TryParseEditOptions(tokens, out var hasInPlaceFlag, out var extendedRegex, out var expression, out var filePath)) return null;
+
+        // 必须同时满足：有 -i 标志、有表达式、有文件路径
+        if (!hasInPlaceFlag || expression is null || filePath is null) return null;
+
+        // 解析替换表达式 s/pattern/replacement/flags
+        return ParseSubstitutionExpression(expression, filePath, extendedRegex);
+    }
+
+    private static bool TryParseEditOptions(List<string> tokens, out bool hasInPlaceFlag, out bool extendedRegex, out string? expression, out string? filePath) {
+        hasInPlaceFlag = false;
+        extendedRegex = false;
+        expression = null;
+        filePath = null;
 
         for (var i = 0; i < tokens.Count; i++) {
             var token = tokens[i];
@@ -47,13 +57,13 @@ public static class SedEditParser {
                 if (i + 1 < tokens.Count) {
                     expression = tokens[++i];
                 } else {
-                    return null;
+                    return false;
                 }
             } else if (token.StartsWith("--expression=")) {
                 expression = token["--expression=".Length..];
             } else if (token.StartsWith("-")) {
                 // 不认识的标志，安全起见拒绝
-                return null;
+                return false;
             } else {
                 // 非标志参数：第一个作为表达式，第二个作为文件路径
                 if (expression is null) {
@@ -62,16 +72,12 @@ public static class SedEditParser {
                     filePath = token;
                 } else {
                     // 超过2个非标志参数，太复杂
-                    return null;
+                    return false;
                 }
             }
         }
 
-        // 必须同时满足：有 -i 标志、有表达式、有文件路径
-        if (!hasInPlaceFlag || expression is null || filePath is null) return null;
-
-        // 解析替换表达式 s/pattern/replacement/flags
-        return ParseSubstitutionExpression(expression, filePath, extendedRegex);
+        return true;
     }
 
     /// <summary>

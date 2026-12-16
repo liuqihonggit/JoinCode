@@ -302,38 +302,50 @@ public sealed partial class TeamMemorySyncService : ActorBase<ITeamMemorySyncCom
             break;
 
             case FileChangedCmd fileChanged:
-            _eventLog.Enqueue(new MemorySyncEvent {
-                EventId = Guid.NewGuid().ToString("N")[..8],
-                FilePath = fileChanged.FilePath,
-                Type = SyncEventType.LocalChanged,
-                Timestamp = _clock.GetUtcNow(),
-                ContentHash = await SyncFileHash.ComputeAsync(_fs, fileChanged.FilePath).ConfigureAwait(false)
-            });
-            if (_options.EnableAutoSync)
-                await SyncSingleFileAsync(fileChanged.FilePath, ct).ConfigureAwait(false);
+            await HandleFileChangedAsync(fileChanged, ct).ConfigureAwait(false);
             break;
 
             case FileDeletedCmd fileDeleted:
-            _localEntries.TryRemove(fileDeleted.FilePath, out _);
-            _eventLog.Enqueue(new MemorySyncEvent {
-                EventId = Guid.NewGuid().ToString("N")[..8],
-                FilePath = fileDeleted.FilePath,
-                Type = SyncEventType.LocalChanged,
-                Timestamp = _clock.GetUtcNow()
-            });
+            HandleFileDeleted(fileDeleted);
             break;
 
             case FileRenamedCmd fileRenamed:
-            _localEntries.TryRemove(fileRenamed.OldPath, out _);
-            _eventLog.Enqueue(new MemorySyncEvent {
-                EventId = Guid.NewGuid().ToString("N")[..8],
-                FilePath = fileRenamed.NewPath,
-                Type = SyncEventType.LocalChanged,
-                Timestamp = _clock.GetUtcNow(),
-                ContentHash = await SyncFileHash.ComputeAsync(_fs, fileRenamed.NewPath).ConfigureAwait(false)
-            });
+            await HandleFileRenamedAsync(fileRenamed, ct).ConfigureAwait(false);
             break;
         }
+    }
+
+    private async Task HandleFileChangedAsync(FileChangedCmd fileChanged, CancellationToken ct) {
+        _eventLog.Enqueue(new MemorySyncEvent {
+            EventId = Guid.NewGuid().ToString("N")[..8],
+            FilePath = fileChanged.FilePath,
+            Type = SyncEventType.LocalChanged,
+            Timestamp = _clock.GetUtcNow(),
+            ContentHash = await SyncFileHash.ComputeAsync(_fs, fileChanged.FilePath).ConfigureAwait(false)
+        });
+        if (_options.EnableAutoSync)
+            await SyncSingleFileAsync(fileChanged.FilePath, ct).ConfigureAwait(false);
+    }
+
+    private void HandleFileDeleted(FileDeletedCmd fileDeleted) {
+        _localEntries.TryRemove(fileDeleted.FilePath, out _);
+        _eventLog.Enqueue(new MemorySyncEvent {
+            EventId = Guid.NewGuid().ToString("N")[..8],
+            FilePath = fileDeleted.FilePath,
+            Type = SyncEventType.LocalChanged,
+            Timestamp = _clock.GetUtcNow()
+        });
+    }
+
+    private async Task HandleFileRenamedAsync(FileRenamedCmd fileRenamed, CancellationToken ct) {
+        _localEntries.TryRemove(fileRenamed.OldPath, out _);
+        _eventLog.Enqueue(new MemorySyncEvent {
+            EventId = Guid.NewGuid().ToString("N")[..8],
+            FilePath = fileRenamed.NewPath,
+            Type = SyncEventType.LocalChanged,
+            Timestamp = _clock.GetUtcNow(),
+            ContentHash = await SyncFileHash.ComputeAsync(_fs, fileRenamed.NewPath).ConfigureAwait(false)
+        });
     }
 
     /// <summary>

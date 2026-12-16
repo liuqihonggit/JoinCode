@@ -52,48 +52,53 @@ public sealed class StreamingIncrementalE2ETests {
         Assert.True(port > 0, "MockServer 就绪行未解析出端口");
 
         try {
-            using var envScope = EnvVarScope.Set("JCC_ENDPOINT", $"http://localhost:{port}")
-                .Add("OPENAI_API_KEY", "sk-test-stream-e2e")
-                .Add("JCC_VENDOR", "openai")
-                .Add("JCC_MODEL_ID", "gpt-4o")
-                .Add("JCC_PERMISSION_MODE", "bypass")
-                .Add("JCC_SKIP_MODEL_FETCH", "1")
-                .Add("JCC_SKIP_CODE_INDEX", "1")
-                .Add("JCC_SKIP_WEB_FETCH_PREFLIGHT", "1")
-                .Add("JCC_DTOT", "0")
-                .Add("JCC_APP_DATA_FOLDER", configDir)
-                .Add("JCC_STATE_FILE_PATH", fs.CombinePath(configDir, "workflow_state.json"))
-                .Add("JCC_PLUGINS_FILE", Path.Combine(AppContext.BaseDirectory, "e2e.plugins.yaml"))
-                .Add(E2eEnvironment.AllowDirectFallbackKey, E2eEnvironment.AllowDirectFallbackValue);
-
-            var session = await JoinCode.App.Builder.EngineSessionFactory.CreateGuiSessionAsync()
-                .ConfigureAwait(true);
-            try {
-                var bootstrapHandle = session.Services.GetService<JoinCode.App.Modules.McpPluginBootstrapHandle>();
-                if (bootstrapHandle is not null)
-                {
-                    await bootstrapHandle.Completion.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-                }
-
-                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                var timings = new List<long>();
-                var chatService = session.ChatService ?? throw new InvalidOperationException("ChatService 不应为 null");
-                await foreach (var evt in chatService.StreamWithEventsAsync(
-                    "给我讲一个很长的故事", ct).ConfigureAwait(true)) {
-                    if (evt.Type == ChatStreamEventType.Content) {
-                        timings.Add(stopwatch.ElapsedMilliseconds);
-                    }
-                }
-                return timings;
-            } finally {
-                try { await session.Host.DisposeAsync(); } catch (Exception disposeEx) { _output.WriteLine($"[E2E清理] Host.DisposeAsync 异常(已忽略): {disposeEx.Message}"); }
-            }
+            var stateFilePath = fs.CombinePath(configDir, "workflow_state.json");
+            return await CollectContentTimingsAsync(configDir, stateFilePath, port, ct).ConfigureAwait(true);
         } finally {
             if (!mockServer.HasExited) {
                 try { mockServer.Kill(entireProcessTree: true); } catch (Exception killEx) { _output.WriteLine($"[E2E清理] MockServer 进程终止失败: {killEx.Message}"); }
             }
             mockServer.Dispose();
             try { fs.DeleteDirectory(configDir, recursive: true); } catch (Exception cleanEx) { _output.WriteLine($"[E2E清理] 临时配置目录删除失败: {cleanEx.Message}"); }
+        }
+    }
+
+    private async Task<List<long>> CollectContentTimingsAsync(string configDir, string stateFilePath, int port, CancellationToken ct) {
+        using var envScope = EnvVarScope.Set("JCC_ENDPOINT", $"http://localhost:{port}")
+            .Add("OPENAI_API_KEY", "sk-test-stream-e2e")
+            .Add("JCC_VENDOR", "openai")
+            .Add("JCC_MODEL_ID", "gpt-4o")
+            .Add("JCC_PERMISSION_MODE", "bypass")
+            .Add("JCC_SKIP_MODEL_FETCH", "1")
+            .Add("JCC_SKIP_CODE_INDEX", "1")
+            .Add("JCC_SKIP_WEB_FETCH_PREFLIGHT", "1")
+            .Add("JCC_DTOT", "0")
+            .Add("JCC_APP_DATA_FOLDER", configDir)
+            .Add("JCC_STATE_FILE_PATH", stateFilePath)
+            .Add("JCC_PLUGINS_FILE", Path.Combine(AppContext.BaseDirectory, "e2e.plugins.yaml"))
+            .Add(E2eEnvironment.AllowDirectFallbackKey, E2eEnvironment.AllowDirectFallbackValue);
+
+        var session = await JoinCode.App.Builder.EngineSessionFactory.CreateGuiSessionAsync()
+            .ConfigureAwait(true);
+        try {
+            var bootstrapHandle = session.Services.GetService<JoinCode.App.Modules.McpPluginBootstrapHandle>();
+            if (bootstrapHandle is not null)
+            {
+                await bootstrapHandle.Completion.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+            }
+
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            var timings = new List<long>();
+            var chatService = session.ChatService ?? throw new InvalidOperationException("ChatService 不应为 null");
+            await foreach (var evt in chatService.StreamWithEventsAsync(
+                "给我讲一个很长的故事", ct).ConfigureAwait(true)) {
+                if (evt.Type == ChatStreamEventType.Content) {
+                    timings.Add(stopwatch.ElapsedMilliseconds);
+                }
+            }
+            return timings;
+        } finally {
+            try { await session.Host.DisposeAsync(); } catch (Exception disposeEx) { _output.WriteLine($"[E2E清理] Host.DisposeAsync 异常(已忽略): {disposeEx.Message}"); }
         }
     }
 

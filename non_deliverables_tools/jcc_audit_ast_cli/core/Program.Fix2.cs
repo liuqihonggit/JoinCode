@@ -450,40 +450,64 @@ partial class Program {
     /// </summary>
     private static async Task<int> RunSyncAsyncCommand(string[] args) {
         if (args.Length == 0 || args.Contains("--help", StringComparer.Ordinal) || args.Contains("-h", StringComparer.Ordinal)) {
-            Console.WriteLine("用法: jcc-audit sync-async <slnx> [--dry-run] [--exclude <dir>]... [--include <dir>]...");
-            Console.WriteLine();
-            Console.WriteLine("同步化转换:");
-            Console.WriteLine("  1. async Task<T> Method() → T Method()（移除 async，改返回类型）");
-            Console.WriteLine("  2. async Task Method() → void Method()");
-            Console.WriteLine("  3. await expr → expr.GetAwaiter().GetResult()（外部库方法）");
-            Console.WriteLine("  4. await Method() → Method()（源码内 async 方法，签名已改）");
-            Console.WriteLine("  5. return Task.CompletedTask → 移除");
-            Console.WriteLine("  6. return Task.FromResult(x) → return x");
-            Console.WriteLine("  7. await using → using, await foreach → foreach");
-            Console.WriteLine();
-            Console.WriteLine("选项:");
-            Console.WriteLine("  --dry-run              仅预览，不实际写入文件");
-            Console.WriteLine("  --exclude <dir>        排除目录（可多次指定，如 --exclude app/gui）");
-            Console.WriteLine("  --include <dir>        只处理指定目录（可多次指定，如 --include lib/abstractions）");
+            WriteSyncAsyncHelp();
             return 0;
         }
 
         var targetPath = args[0];
         var dryRun = args.Contains("--dry-run", StringComparer.Ordinal);
-        var excludes = new List<string>();
-        var includes = new List<string>();
-        for (var i = 0; i < args.Length - 1; i++) {
-            if (args[i] == "--exclude" && i + 1 < args.Length)
-                excludes.Add(args[i + 1]);
-            if (args[i] == "--include" && i + 1 < args.Length)
-                includes.Add(args[i + 1]);
-        }
+        ParseSyncAsyncFilters(args, out var excludes, out var includes);
 
         if (string.IsNullOrEmpty(targetPath)) {
             Console.Error.WriteLine("必须指定解决方案路径。");
             return 1;
         }
 
+        WriteSyncAsyncBanner(targetPath, dryRun, excludes, includes);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+
+        try {
+            var (fixedFiles, fixedMethods, fixedAwaits, skipped) = await SyncAsyncFixer.SyncAllAsync(targetPath, dryRun, excludes.ToArray(), includes.ToArray(), cts.Token).ConfigureAwait(false);
+
+            WriteSyncAsyncReport(fixedFiles, fixedMethods, fixedAwaits, skipped);
+            return fixedMethods + fixedAwaits > 0 ? (dryRun ? 3 : 0) : 0;
+        } catch (OperationCanceledException) {
+            Console.Error.WriteLine("扫描超时（15 分钟限制）。");
+            return 2;
+        }
+    }
+
+    private static void WriteSyncAsyncHelp() {
+        Console.WriteLine("用法: jcc-audit sync-async <slnx> [--dry-run] [--exclude <dir>]... [--include <dir>]...");
+        Console.WriteLine();
+        Console.WriteLine("同步化转换:");
+        Console.WriteLine("  1. async Task<T> Method() → T Method()（移除 async，改返回类型）");
+        Console.WriteLine("  2. async Task Method() → void Method()");
+        Console.WriteLine("  3. await expr → expr.GetAwaiter().GetResult()（外部库方法）");
+        Console.WriteLine("  4. await Method() → Method()（源码内 async 方法，签名已改）");
+        Console.WriteLine("  5. return Task.CompletedTask → 移除");
+        Console.WriteLine("  6. return Task.FromResult(x) → return x");
+        Console.WriteLine("  7. await using → using, await foreach → foreach");
+        Console.WriteLine();
+        Console.WriteLine("选项:");
+        Console.WriteLine("  --dry-run              仅预览，不实际写入文件");
+        Console.WriteLine("  --exclude <dir>        排除目录（可多次指定，如 --exclude app/gui）");
+        Console.WriteLine("  --include <dir>        只处理指定目录（可多次指定，如 --include lib/abstractions）");
+    }
+
+    private static void ParseSyncAsyncFilters(string[] args, out List<string> excludes, out List<string> includes) {
+        excludes = new List<string>();
+        includes = new List<string>();
+        for (var i = 0; i < args.Length - 1; i++) {
+            if (args[i] == "--exclude" && i + 1 < args.Length)
+                excludes.Add(args[i + 1]);
+            if (args[i] == "--include" && i + 1 < args.Length)
+                includes.Add(args[i + 1]);
+        }
+    }
+
+    private static void WriteSyncAsyncBanner(string targetPath, bool dryRun, List<string> excludes, List<string> includes) {
         Console.WriteLine("=== JccAuditCli sync-async ===");
         Console.WriteLine($"解决方案: {Path.GetFullPath(targetPath)}");
         Console.WriteLine($"模式: {(dryRun ? "预览 (DryRun)" : "实际写入")}");
@@ -491,23 +515,14 @@ partial class Program {
             Console.WriteLine($"排除: {string.Join(", ", excludes)}");
         if (includes.Count > 0)
             Console.WriteLine($"只处理: {string.Join(", ", includes)}");
+    }
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(15));
-
-        try {
-            var (fixedFiles, fixedMethods, fixedAwaits, skipped) = await SyncAsyncFixer.SyncAllAsync(targetPath, dryRun, excludes.ToArray(), includes.ToArray(), cts.Token).ConfigureAwait(false);
-
-            Console.WriteLine();
-            Console.WriteLine("=== sync-async 报告 ===");
-            Console.WriteLine($"修复文件: {fixedFiles}");
-            Console.WriteLine($"修复方法: {fixedMethods}");
-            Console.WriteLine($"修复 await: {fixedAwaits}");
-            Console.WriteLine($"跳过文件: {skipped}");
-
-            return fixedMethods + fixedAwaits > 0 ? (dryRun ? 3 : 0) : 0;
-        } catch (OperationCanceledException) {
-            Console.Error.WriteLine("扫描超时（15 分钟限制）。");
-            return 2;
-        }
+    private static void WriteSyncAsyncReport(int fixedFiles, int fixedMethods, int fixedAwaits, int skipped) {
+        Console.WriteLine();
+        Console.WriteLine("=== sync-async 报告 ===");
+        Console.WriteLine($"修复文件: {fixedFiles}");
+        Console.WriteLine($"修复方法: {fixedMethods}");
+        Console.WriteLine($"修复 await: {fixedAwaits}");
+        Console.WriteLine($"跳过文件: {skipped}");
     }
 }

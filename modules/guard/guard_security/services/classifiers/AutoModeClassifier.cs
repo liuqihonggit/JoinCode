@@ -130,68 +130,40 @@ public sealed partial class AutoModeClassifier : ServiceEntity, IAutoModeClassif
         return Task.FromResult(result);
     }
 
+    private static ClassificationResult CreateResult(SecurityClassification classification, double confidence, string reason, SecurityAction action) => new() {
+        Classification = classification,
+        Confidence = confidence,
+        Reason = reason,
+        Action = action
+    };
+
     private ClassificationResult ClassifyInternal(ClassificationRequest request) {
         if (ToolClassification.ReadOnlyTools.Contains(request.ToolName) || IsReadOperation(request.OperationType)) {
-            return new ClassificationResult {
-                Classification = SecurityClassification.Safe,
-                Confidence = 0.95,
-                Reason = "只读操作",
-                Action = SecurityAction.AutoApprove
-            };
+            return CreateResult(SecurityClassification.Safe, 0.95, "只读操作", SecurityAction.AutoApprove);
         }
 
         // delete_path 的 dry_run 只枚举与计量、不删任何东西：按敏感工具要审批，会让「先看清再决定」这条路走不通
         if (IsDeletePathPreview(request)) {
-            return new ClassificationResult {
-                Classification = SecurityClassification.Safe,
-                Confidence = 0.95,
-                Reason = "删除预览（只读，不执行删除）",
-                Action = SecurityAction.AutoApprove
-            };
+            return CreateResult(SecurityClassification.Safe, 0.95, "删除预览（只读，不执行删除）", SecurityAction.AutoApprove);
         }
 
         if (IsDangerousCommand(request)) {
-            return new ClassificationResult {
-                Classification = SecurityClassification.Dangerous,
-                Confidence = 0.99,
-                Reason = "检测到危险命令模式",
-                Action = SecurityAction.Block
-            };
+            return CreateResult(SecurityClassification.Dangerous, 0.99, "检测到危险命令模式", SecurityAction.Block);
         }
 
         if (ToolClassification.SensitiveTools.Contains(request.ToolName)) {
-            return new ClassificationResult {
-                Classification = SecurityClassification.HighRisk,
-                Confidence = 0.9,
-                Reason = "敏感工具操作",
-                Action = SecurityAction.RequireApproval
-            };
+            return CreateResult(SecurityClassification.HighRisk, 0.9, "敏感工具操作", SecurityAction.RequireApproval);
         }
 
         if (IsSensitivePathOperation(request)) {
-            return new ClassificationResult {
-                Classification = SecurityClassification.MediumRisk,
-                Confidence = 0.8,
-                Reason = "涉及敏感路径",
-                Action = SecurityAction.RequireConfirmation
-            };
+            return CreateResult(SecurityClassification.MediumRisk, 0.8, "涉及敏感路径", SecurityAction.RequireConfirmation);
         }
 
         if (ToolClassification.SafeWriteTools.Contains(request.ToolName) || IsWriteOperation(request.OperationType)) {
-            return new ClassificationResult {
-                Classification = SecurityClassification.LowRisk,
-                Confidence = 0.85,
-                Reason = "非敏感写入操作",
-                Action = SecurityAction.AutoApprove
-            };
+            return CreateResult(SecurityClassification.LowRisk, 0.85, "非敏感写入操作", SecurityAction.AutoApprove);
         }
 
-        return new ClassificationResult {
-            Classification = SecurityClassification.MediumRisk,
-            Confidence = 0.6,
-            Reason = "未知操作类型，默认中等风险",
-            Action = SecurityAction.RequireConfirmation
-        };
+        return CreateResult(SecurityClassification.MediumRisk, 0.6, "未知操作类型，默认中等风险", SecurityAction.RequireConfirmation);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -249,8 +249,9 @@ public static class GoalGraphTemplates {
         Instruction = "Negative review loop completed",
     };
 
-    internal static string BuildNegReviewSystemPrompt() {
-        return """
+    internal static string BuildNegReviewSystemPrompt() => NegReviewSystemPromptTemplate;
+
+    private const string NegReviewSystemPromptTemplate = """
 你是一个严格的负向评价专家。你的职责是勇敢说出不足，而非赞美。
 
 ## 评价清单（必须逐项执行）
@@ -310,7 +311,6 @@ public static class GoalGraphTemplates {
 
 ⚠️ JSON 块必须放在输出的最后，用 ```json 和 ``` 包裹。这是程序解析的唯一数据源。
 """;
-    }
 
     internal static string BuildNegReviewInstruction(string objective) {
         return $"""

@@ -54,6 +54,11 @@ public sealed class InstallGitHubAppCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        await InstallAppAndConfigureAsync(repoName, ct).ConfigureAwait(false);
+        return ChatCommandResult.Continue();
+    }
+
+    private async Task InstallAppAndConfigureAsync(string repoName, CancellationToken ct) {
         // Step 4: 安装 GitHub App（提示用户在浏览器中安装）
         TerminalHelper.NewLine();
         TerminalHelper.WriteLine($"{TerminalColors.Accent}正在打开浏览器安装 JoinCode GitHub App...{AnsiStyleEnumConstants.Reset}");
@@ -65,7 +70,7 @@ public sealed class InstallGitHubAppCommand : ChatCommandBase {
         var installed = await Confirmation.ConfirmAsync("已安装 GitHub App？", ct).ConfigureAwait(false);
         if (!installed) {
             TerminalHelper.WriteLine("安装已取消");
-            return ChatCommandResult.Continue();
+            return;
         }
 
         // Step 5: 选择工作流类型
@@ -75,7 +80,7 @@ public sealed class InstallGitHubAppCommand : ChatCommandBase {
         var (secretName, secretValue, authType) = await ChooseApiKeyMethodAsync(TestEnvironmentDetector.IsNonInteractive, ct).ConfigureAwait(false);
         if (string.IsNullOrEmpty(secretValue)) {
             TerminalHelper.WriteLine("安装已取消");
-            return ChatCommandResult.Continue();
+            return;
         }
 
         // Step 7: 执行创建
@@ -87,8 +92,6 @@ public sealed class InstallGitHubAppCommand : ChatCommandBase {
         } else {
             GitHubAppUiHelpers.ShowError(createResult.ErrorMessage ?? "Unknown error", createResult.FixHint);
         }
-
-        return ChatCommandResult.Continue();
     }
 
     /// <summary>

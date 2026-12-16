@@ -36,45 +36,10 @@ public sealed partial class TeamManager {
             if (data is null) return;
 
             // 恢复团队 + 成员 + 消息 + 成员详情到 ChatRoomState
-            if (data.Teams is not null) {
-                foreach (var team in data.Teams) {
-                    var room = new ChatRoomState { Info = team };
-
-                    if (data.TeamMembers is not null && data.TeamMembers.TryGetValue(team.TeamId, out var memberList)) {
-                        room = room with { Members = memberList.ToImmutableHamTSet() };
-                    }
-
-                    if (data.TeamMessages is not null && data.TeamMessages.TryGetValue(team.TeamId, out var msgList)) {
-                        room = room.WithMessages(msgList);
-                    }
-
-                    if (data.TeamMemberDetails is not null && data.TeamMemberDetails.TryGetValue(team.TeamId, out var detailList)) {
-                        room = room with { MemberDetails = detailList.ToImmutableHamT(m => m.AgentId) };
-                    }
-
-                    // 恢复发言模式与轮盘状态（DSG060 / ADR 0203）
-                    if (data.SpeakingModes is not null && data.SpeakingModes.TryGetValue(team.TeamId, out var mode)) {
-                        room = room with { SpeakingMode = mode };
-                    }
-                    if (data.RoundRobins is not null && data.RoundRobins.TryGetValue(team.TeamId, out var rr)) {
-                        room = room with { RoundRobin = rr.ToState() };
-                    }
-
-                    // 恢复会议额度账本（DSG061 / ADR 0204）；旧数据无此字段时保留默认总池 200 USD
-                    if (data.MeetingBudgets is not null && data.MeetingBudgets.TryGetValue(team.TeamId, out var budget)) {
-                        room = room with { Budget = budget.ToState() };
-                    }
-
-                    _registry.AddRoom(team.TeamId, room);
-                }
-            }
+            RestoreRooms(data);
 
             // 恢复代理到团队映射
-            if (data.AgentToTeam is not null) {
-                foreach (var kvp in data.AgentToTeam) {
-                    _registry.RegisterAgentToTeam(kvp.Key, kvp.Value);
-                }
-            }
+            RestoreAgentMapping(data);
 
             // 恢复计数器（取较大值避免 ID 冲突）
             _teamCounter = Math.Max(_teamCounter, data.TeamCounter);
@@ -83,6 +48,49 @@ public sealed partial class TeamManager {
             _logger?.LogDebug("团队状态已从 {FilePath} 加载: {TeamCount} 个团队", _stateFilePath, _registry.Count);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "加载团队状态失败，将使用空状态启动");
+        }
+    }
+
+    private void RestoreRooms(TeamStateData data) {
+        if (data.Teams is null) return;
+
+        foreach (var team in data.Teams) {
+            var room = new ChatRoomState { Info = team };
+
+            if (data.TeamMembers is not null && data.TeamMembers.TryGetValue(team.TeamId, out var memberList)) {
+                room = room with { Members = memberList.ToImmutableHamTSet() };
+            }
+
+            if (data.TeamMessages is not null && data.TeamMessages.TryGetValue(team.TeamId, out var msgList)) {
+                room = room.WithMessages(msgList);
+            }
+
+            if (data.TeamMemberDetails is not null && data.TeamMemberDetails.TryGetValue(team.TeamId, out var detailList)) {
+                room = room with { MemberDetails = detailList.ToImmutableHamT(m => m.AgentId) };
+            }
+
+            // 恢复发言模式与轮盘状态（DSG060 / ADR 0203）
+            if (data.SpeakingModes is not null && data.SpeakingModes.TryGetValue(team.TeamId, out var mode)) {
+                room = room with { SpeakingMode = mode };
+            }
+            if (data.RoundRobins is not null && data.RoundRobins.TryGetValue(team.TeamId, out var rr)) {
+                room = room with { RoundRobin = rr.ToState() };
+            }
+
+            // 恢复会议额度账本（DSG061 / ADR 0204）；旧数据无此字段时保留默认总池 200 USD
+            if (data.MeetingBudgets is not null && data.MeetingBudgets.TryGetValue(team.TeamId, out var budget)) {
+                room = room with { Budget = budget.ToState() };
+            }
+
+            _registry.AddRoom(team.TeamId, room);
+        }
+    }
+
+    private void RestoreAgentMapping(TeamStateData data) {
+        if (data.AgentToTeam is null) return;
+
+        foreach (var kvp in data.AgentToTeam) {
+            _registry.RegisterAgentToTeam(kvp.Key, kvp.Value);
         }
     }
 

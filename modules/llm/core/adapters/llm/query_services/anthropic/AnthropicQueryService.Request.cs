@@ -31,12 +31,22 @@ public sealed partial class AnthropicQueryService {
             };
         }
 
+        await ApplyToolsAsync(request, settings, kernel, systemBlocks, anthropicMessages).ConfigureAwait(false);
+        return request;
+    }
+
+    private async Task ApplyToolsAsync(
+        AnthropicMessagesRequest request,
+        ChatOptions? settings,
+        IChatClient? kernel,
+        List<AnthropicSystemContentBlock> systemBlocks,
+        List<AnthropicMessage> anthropicMessages) {
         if (settings?.ToolChoice != ToolChoice.AutoInvoke || kernel == null)
-            return request;
+            return;
 
         var allTools = BuildBaseTools(kernel);
         if (allTools.Count == 0)
-            return request;
+            return;
 
         var deferredToolInfos = settings.DeferredTools;
         var discoveredTools = settings.DiscoveredTools;
@@ -66,8 +76,6 @@ public sealed partial class AnthropicQueryService {
         if (settings?.ContextManagement is not null) {
             request.ContextManagement = ConvertContextManagement(settings.ContextManagement);
         }
-
-        return request;
     }
 
     /// <summary>

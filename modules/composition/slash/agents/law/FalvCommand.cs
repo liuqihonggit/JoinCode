@@ -66,14 +66,19 @@ public sealed class FalvCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        await DispatchAsync(engine, args, context).ConfigureAwait(false);
+        return ChatCommandResult.Continue();
+    }
+
+    private static async Task DispatchAsync(IReasoningEngine engine, string args, ChatCommandContext context) {
         // 选项必须整词匹配：旧 StartsWith 会把 --continuex 当成 --continue + x，把 --continue bogus 静默按 default 续费
         if (ChatCommandBase.TryTakeSubCommand(args, JccCliArgEnumConstants.Continue, out var refillArg)) {
             if (refillArg.Length > 0 && refillArg.ToLowerInvariant() is not ("rounds" or "tokens" or "both" or "default")) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知续费方式: {refillArg}。用法: /falv --continue [rounds|tokens|both|default]{AnsiStyleEnumConstants.Reset}");
-                return ChatCommandResult.Continue();
+                return;
             }
             await ContinueReasoningAsync(engine, refillArg, context.CancellationToken).ConfigureAwait(false);
-            return ChatCommandResult.Continue();
+            return;
         }
 
         switch (FalvSubOptionExtensions.FromValue(args)) {
@@ -112,8 +117,6 @@ public sealed class FalvCommand : ChatCommandBase {
             ShowBudgetIfExhausted(engine);
             break;
         }
-
-        return ChatCommandResult.Continue();
     }
 
     private static async Task AddAssumptionAsync(IReasoningEngine engine, string content, CancellationToken ct) {

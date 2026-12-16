@@ -125,6 +125,25 @@ public sealed partial class StdioTransport : TransportBase, IMcpTransport {
 
         _logger?.LogDebug("Waiting for message headers...");
 
+        var (headersComplete, inlineMessage) = await ReadHeadersAsync(headers, cancellationToken).ConfigureAwait(false);
+        if (inlineMessage is not null) return inlineMessage;
+        if (!headersComplete) return null;
+
+        if (!headers.TryGetValue("Content-Length", out var contentLengthStr) ||
+            !int.TryParse(contentLengthStr, out var contentLength)) {
+            _logger?.LogDebug("No valid Content-Length header found");
+            return null;
+        }
+
+        _logger?.LogDebug("Reading message body, Content-Length: {Length}", contentLength);
+
+        var json = await ReadBodyAsync(contentLength, cancellationToken).ConfigureAwait(false);
+        _logger?.LogDebug("Message body read: {Json}", json);
+
+        return ParseMessage(json);
+    }
+
+    private async Task<(bool HeadersComplete, JsonRpcMessage? InlineMessage)> ReadHeadersAsync(Dictionary<string, string> headers, CancellationToken cancellationToken) {
         while (!cancellationToken.IsCancellationRequested) {
             var line = await _input.ReadLineAsync(cancellationToken).ConfigureAwait(false);
             _logger?.LogDebug("Read line: '{Line}'", line ?? "(null)");
@@ -138,7 +157,7 @@ public sealed partial class StdioTransport : TransportBase, IMcpTransport {
             var trimmedLine = line.TrimStart();
             if (trimmedLine.StartsWith("{") || trimmedLine.StartsWith("[")) {
                 _logger?.LogDebug("Detected JSON message without headers");
-                return ParseMessage(trimmedLine);
+                return (false, ParseMessage(trimmedLine));
             }
 
             if (string.IsNullOrEmpty(line)) {
@@ -155,14 +174,10 @@ public sealed partial class StdioTransport : TransportBase, IMcpTransport {
             }
         }
 
-        if (!headers.TryGetValue("Content-Length", out var contentLengthStr) ||
-            !int.TryParse(contentLengthStr, out var contentLength)) {
-            _logger?.LogDebug("No valid Content-Length header found");
-            return null;
-        }
+        return (true, null);
+    }
 
-        _logger?.LogDebug("Reading message body, Content-Length: {Length}", contentLength);
-
+    private async Task<string> ReadBodyAsync(int contentLength, CancellationToken cancellationToken) {
         var buffer = new char[contentLength];
         var totalRead = 0;
 
@@ -178,10 +193,7 @@ public sealed partial class StdioTransport : TransportBase, IMcpTransport {
             totalRead += read;
         }
 
-        var json = new string(buffer);
-        _logger?.LogDebug("Message body read: {Json}", json);
-
-        return ParseMessage(json);
+        return new string(buffer);
     }
 
     private JsonRpcMessage ParseMessage(string json) {

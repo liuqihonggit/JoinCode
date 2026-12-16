@@ -184,6 +184,15 @@ public sealed class NodeProfileResolver {
         ApplyExcludes(child, consumers);
 
         // 2. 添加子 Profile 明确新增的消费点或节点
+        ApplyIncludes(child, consumers);
+
+        // 3. 覆写子 Profile 明确修改的节点属性
+        ApplyOverrides(child, consumers);
+
+        return new ResolvedProfile(child.Name, consumers.ToFrozenDictionary(StringComparer.Ordinal));
+    }
+
+    private void ApplyIncludes(NodeProfile child, Dictionary<string, ResolvedConsumerConfig> consumers) {
         foreach (var (consumerId, config) in child.Includes) {
             if (consumers.TryGetValue(consumerId, out var existing)) {
                 var existingNodes = IndexNodes(consumerId, existing.Nodes);
@@ -213,8 +222,9 @@ public sealed class NodeProfileResolver {
                 consumers[consumerId] = new ResolvedConsumerConfig(consumerId, nodes, config.Contract ?? NodeContract.Middleware);
             }
         }
+    }
 
-        // 3. 覆写子 Profile 明确修改的节点属性
+    private static void ApplyOverrides(NodeProfile child, Dictionary<string, ResolvedConsumerConfig> consumers) {
         foreach (var overrideEntry in child.Overrides) {
             if (consumers.TryGetValue(overrideEntry.Consumer, out var consumerConfig)) {
                 var found = false;
@@ -236,7 +246,5 @@ public sealed class NodeProfileResolver {
                 throw new InvalidOperationException($"Override references non-existent consumer '{overrideEntry.Consumer}' in profile '{child.Name}'");
             }
         }
-
-        return new ResolvedProfile(child.Name, consumers.ToFrozenDictionary(StringComparer.Ordinal));
     }
 }

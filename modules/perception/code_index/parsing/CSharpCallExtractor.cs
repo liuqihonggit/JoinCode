@@ -304,15 +304,7 @@ public sealed class CSharpCallExtractor {
     }
 
     private static CallEdge? TryExtractEventHandlerEdge(Node assignmentNode, string filePath, List<MethodLookupEntry> methodLookup, SymbolIndex symbols) {
-        var isEventAssignment = false;
-        foreach (var child in assignmentNode.Children) {
-            if (child.Type is "+=" or "-=") {
-                isEventAssignment = true;
-                break;
-            }
-        }
-
-        if (!isEventAssignment) {
+        if (!IsEventAssignmentNode(assignmentNode)) {
             return null;
         }
 
@@ -332,40 +324,37 @@ public sealed class CSharpCallExtractor {
         }
 
         var callerFqn = FindCallerFqn(assignmentNode, methodLookup);
+        var calleeFqn = ResolveEventHandlerTarget(handlerName, callerFqn, symbols);
+        return CreateEventHandlerEdge(callerFqn, calleeFqn, filePath, assignmentNode.StartPosition.Row + 1);
+    }
 
+    private static bool IsEventAssignmentNode(Node assignmentNode) {
+        foreach (var child in assignmentNode.Children) {
+            if (child.Type is "+=" or "-=") return true;
+        }
+        return false;
+    }
+
+    private static string ResolveEventHandlerTarget(string handlerName, string callerFqn, SymbolIndex symbols) {
         var parentClassFqn = ExtractParentClassFqn(callerFqn);
         if (parentClassFqn is not null) {
             var candidateFqn = $"{parentClassFqn}.{handlerName}";
-            if (symbols.TryGetByFqn(candidateFqn, out var match)) {
-                return new CallEdge {
-                    CallerSymbol = callerFqn,
-                    CalleeSymbol = candidateFqn,
-                    CallSiteFilePath = filePath,
-                    CallSiteLine = assignmentNode.StartPosition.Row + 1,
-                    CallKind = CallKind.EventHandler
-                };
+            if (symbols.TryGetByFqn(candidateFqn, out _)) {
+                return candidateFqn;
             }
         }
 
         var globalMatch = symbols.GetByName(handlerName).FirstOrDefault(s => s.Kind is SymbolKind.Method);
-        if (globalMatch is not null) {
-            return new CallEdge {
-                CallerSymbol = callerFqn,
-                CalleeSymbol = globalMatch.FullyQualifiedName,
-                CallSiteFilePath = filePath,
-                CallSiteLine = assignmentNode.StartPosition.Row + 1,
-                CallKind = CallKind.EventHandler
-            };
-        }
-
-        return new CallEdge {
-            CallerSymbol = callerFqn,
-            CalleeSymbol = handlerName,
-            CallSiteFilePath = filePath,
-            CallSiteLine = assignmentNode.StartPosition.Row + 1,
-            CallKind = CallKind.EventHandler
-        };
+        return globalMatch is not null ? globalMatch.FullyQualifiedName : handlerName;
     }
+
+    private static CallEdge CreateEventHandlerEdge(string callerFqn, string calleeFqn, string filePath, int line) => new() {
+        CallerSymbol = callerFqn,
+        CalleeSymbol = calleeFqn,
+        CallSiteFilePath = filePath,
+        CallSiteLine = line,
+        CallKind = CallKind.EventHandler
+    };
 
     private static bool IsNameofExpression(Node invocationNode) {
         var funcNode = invocationNode.GetChildForField(TreeSitterFieldIds.Function);

@@ -108,48 +108,7 @@ public sealed class PipeOpenAIMockServer : IAsyncDisposable {
         }
 
         try {
-            var buffer = new byte[ReadBufferSize];
-            await using var ms = new MemoryStream();
-
-            while (!ct.IsCancellationRequested) {
-                var readTask = pipeServer.ReadAsync(buffer, ct).AsTask();
-                var completed = await Task.WhenAny(readTask, Task.Delay(5000, ct)).ConfigureAwait(true);
-                if (completed != readTask) {
-                    _logger.LogWarning("[MockServer] 读请求超时(5000ms)无新数据，视为连接结束（区别于客户端主动断开：若紧随\"处理请求\"后出现此日志，说明响应写入后客户端未发后续请求，run #858 排障线索）");
-                    return null;
-                }
-
-                var bytesRead = await readTask.ConfigureAwait(true);
-                if (bytesRead == 0) {
-                    return null;
-                }
-
-                await ms.WriteAsync(buffer.AsMemory(0, bytesRead), ct).ConfigureAwait(true);
-
-                var requestText = Encoding.UTF8.GetString(ms.ToArray());
-                var headerEndIndex = requestText.IndexOf("\r\n\r\n", StringComparison.Ordinal);
-                if (headerEndIndex < 0) {
-                    continue;
-                }
-
-                var headerPart = requestText[..headerEndIndex];
-                var contentLengthMatch = Regex.Match(
-                    headerPart, @"Content-Length:\s*(\d+)", RegexOptions.IgnoreCase);
-
-                if (!contentLengthMatch.Success) {
-                    break;
-                }
-
-                var contentLength = int.Parse(contentLengthMatch.Groups[1].Value);
-                var bodyStart = headerEndIndex + 4;
-                var bodyReceived = ms.Length - bodyStart;
-
-                if (bodyReceived >= contentLength) {
-                    break;
-                }
-            }
-
-            var fullRequest = Encoding.UTF8.GetString(ms.ToArray());
+            var fullRequest = await ReadPipeRequestTextAsync(pipeServer, ct).ConfigureAwait(true);
             if (string.IsNullOrEmpty(fullRequest)) {
                 return null;
             }
@@ -162,6 +121,52 @@ public sealed class PipeOpenAIMockServer : IAsyncDisposable {
         } catch (Exception) {
             return null;
         }
+    }
+
+    private async Task<string?> ReadPipeRequestTextAsync(NamedPipeServerStream pipeServer, CancellationToken ct) {
+        var buffer = new byte[ReadBufferSize];
+        await using var ms = new MemoryStream();
+
+        while (!ct.IsCancellationRequested) {
+            var readTask = pipeServer.ReadAsync(buffer, ct).AsTask();
+            var completed = await Task.WhenAny(readTask, Task.Delay(5000, ct)).ConfigureAwait(true);
+            if (completed != readTask) {
+                _logger.LogWarning("[MockServer] 读请求超时(5000ms)无新数据，视为连接结束（区别于客户端主动断开：若紧随\"处理请求\"后出现此日志，说明响应写入后客户端未发后续请求，run #858 排障线索）");
+                return null;
+            }
+
+            var bytesRead = await readTask.ConfigureAwait(true);
+            if (bytesRead == 0) {
+                return null;
+            }
+
+            await ms.WriteAsync(buffer.AsMemory(0, bytesRead), ct).ConfigureAwait(true);
+
+            var requestText = Encoding.UTF8.GetString(ms.ToArray());
+            var headerEndIndex = requestText.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            if (headerEndIndex < 0) {
+                continue;
+            }
+
+            var headerPart = requestText[..headerEndIndex];
+            var contentLengthMatch = Regex.Match(
+                headerPart, @"Content-Length:\s*(\d+)", RegexOptions.IgnoreCase);
+
+            if (!contentLengthMatch.Success) {
+                break;
+            }
+
+            var contentLength = int.Parse(contentLengthMatch.Groups[1].Value);
+            var bodyStart = headerEndIndex + 4;
+            var bodyReceived = ms.Length - bodyStart;
+
+            if (bodyReceived >= contentLength) {
+                break;
+            }
+        }
+
+        var fullRequest = Encoding.UTF8.GetString(ms.ToArray());
+        return string.IsNullOrEmpty(fullRequest) ? null : fullRequest;
     }
 
     private static HttpRequest? ParseHttpRequest(string requestText) {

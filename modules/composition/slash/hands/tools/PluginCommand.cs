@@ -213,43 +213,55 @@ public sealed class PluginCommand : ChatCommandBase {
         }
 
         try {
-            var disabled = await ReadDisabledPluginsAsync(configService, context.CancellationToken).ConfigureAwait(false);
-            var disabledSet = new HashSet<string>(disabled, StringComparer.OrdinalIgnoreCase);
-            if (!knownLoaded && !disabledSet.Contains(name)) {
-                TerminalHelper.WriteLine($"插件 '{name}' 未加载");
-                TerminalHelper.WriteLine("使用 /plugin list 查看当前已加载的插件");
-                return ChatCommandResult.Continue();
-            }
-
-            if (enable) {
-                var index = disabled.FindIndex(item => string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
-                if (index >= 0) {
-                    disabled.RemoveAt(index);
-                    var updatedJson = RelaxedJsonSerializer.Serialize(disabled, CliJsonContext.Default);
-                    var saved = await configService.SetAsync("plugins.disabledPlugins", updatedJson, context.CancellationToken).ConfigureAwait(false);
-                    TerminalHelper.WriteLine(saved
-                        ? $"{TerminalColors.Success}已启用插件: {name}（重启后生效）{AnsiStyleEnumConstants.Reset}"
-                        : $"{TerminalColors.Error}启用插件失败: {name}（配置保存失败）{AnsiStyleEnumConstants.Reset}");
-                } else {
-                    TerminalHelper.WriteLine($"插件 '{name}' 未被禁用");
-                }
-            } else {
-                if (!disabledSet.Contains(name)) {
-                    disabled.Add(name);
-                    var updatedJson = RelaxedJsonSerializer.Serialize(disabled, CliJsonContext.Default);
-                    var saved = await configService.SetAsync("plugins.disabledPlugins", updatedJson, context.CancellationToken).ConfigureAwait(false);
-                    TerminalHelper.WriteLine(saved
-                        ? $"{TerminalColors.Success}已禁用插件: {name}（重启后生效）{AnsiStyleEnumConstants.Reset}"
-                        : $"{TerminalColors.Error}禁用插件失败: {name}（配置保存失败）{AnsiStyleEnumConstants.Reset}");
-                } else {
-                    TerminalHelper.WriteLine($"插件 '{name}' 已被禁用");
-                }
-            }
+            await ApplyToggleAsync(configService, name, enable, knownLoaded, context).ConfigureAwait(false);
         } catch (Exception ex) {
             ChatCommandBase.HandleError($"{(enable ? "启用" : "禁用")}插件", ex);
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private static async Task ApplyToggleAsync(IConfigurationService configService, string name, bool enable, bool knownLoaded, ChatCommandContext context) {
+        var disabled = await ReadDisabledPluginsAsync(configService, context.CancellationToken).ConfigureAwait(false);
+        var disabledSet = new HashSet<string>(disabled, StringComparer.OrdinalIgnoreCase);
+        if (!knownLoaded && !disabledSet.Contains(name)) {
+            TerminalHelper.WriteLine($"插件 '{name}' 未加载");
+            TerminalHelper.WriteLine("使用 /plugin list 查看当前已加载的插件");
+            return;
+        }
+
+        if (enable) {
+            await EnablePluginAsync(configService, disabled, name, context).ConfigureAwait(false);
+        } else {
+            await DisablePluginAsync(configService, disabled, disabledSet.Contains(name), name, context).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task EnablePluginAsync(IConfigurationService configService, List<string> disabled, string name, ChatCommandContext context) {
+        var index = disabled.FindIndex(item => string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0) {
+            disabled.RemoveAt(index);
+            var updatedJson = RelaxedJsonSerializer.Serialize(disabled, CliJsonContext.Default);
+            var saved = await configService.SetAsync("plugins.disabledPlugins", updatedJson, context.CancellationToken).ConfigureAwait(false);
+            TerminalHelper.WriteLine(saved
+                ? $"{TerminalColors.Success}已启用插件: {name}（重启后生效）{AnsiStyleEnumConstants.Reset}"
+                : $"{TerminalColors.Error}启用插件失败: {name}（配置保存失败）{AnsiStyleEnumConstants.Reset}");
+        } else {
+            TerminalHelper.WriteLine($"插件 '{name}' 未被禁用");
+        }
+    }
+
+    private static async Task DisablePluginAsync(IConfigurationService configService, List<string> disabled, bool alreadyDisabled, string name, ChatCommandContext context) {
+        if (!alreadyDisabled) {
+            disabled.Add(name);
+            var updatedJson = RelaxedJsonSerializer.Serialize(disabled, CliJsonContext.Default);
+            var saved = await configService.SetAsync("plugins.disabledPlugins", updatedJson, context.CancellationToken).ConfigureAwait(false);
+            TerminalHelper.WriteLine(saved
+                ? $"{TerminalColors.Success}已禁用插件: {name}（重启后生效）{AnsiStyleEnumConstants.Reset}"
+                : $"{TerminalColors.Error}禁用插件失败: {name}（配置保存失败）{AnsiStyleEnumConstants.Reset}");
+        } else {
+            TerminalHelper.WriteLine($"插件 '{name}' 已被禁用");
+        }
     }
 
     private static async Task<ChatCommandResult> UnloadPluginAsync(IPluginManager? pluginManager, string name) {

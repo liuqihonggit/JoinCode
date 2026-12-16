@@ -124,21 +124,7 @@ public static class PsModeValidation {
 
         var segments = command.Split(';', '|', StringSplitOptions.RemoveEmptyEntries);
 
-        var hasCdCommand = false;
-        var hasSymlinkCreate = false;
-        var hasWriteCommand = false;
-
-        foreach (var segment in segments) {
-            var trimmed = segment.Trim();
-            var tokens = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (tokens.Length == 0) continue;
-
-            var cmdName = StripCallOperators(tokens[0]).ToLowerInvariant();
-
-            if (IsCwdChangingCmdlet(cmdName)) hasCdCommand = true;
-            if (IsSymlinkCreatingCommand(cmdName, tokens[1..])) hasSymlinkCreate = true;
-            if (IsAcceptEditsAllowedCmdlet(cmdName)) hasWriteCommand = true;
-        }
+        ScanCompoundRisks(segments, out var hasCdCommand, out var hasSymlinkCreate, out var hasWriteCommand);
 
         if (hasCdCommand && hasWriteCommand) {
             return new ShellPermissionCheckResult(
@@ -152,6 +138,34 @@ public static class PsModeValidation {
                 "Compound command creates a filesystem link — cannot auto-allow because path validation cannot follow just-created links");
         }
 
+        var unsupported = FindUnsupportedSegment(segments);
+        if (unsupported is not null) {
+            return new ShellPermissionCheckResult(
+                PermissionBehavior.Passthrough,
+                $"No mode-specific handling for '{unsupported}' in acceptEdits mode");
+        }
+
+        return new ShellPermissionCheckResult(PermissionBehavior.Allow, "Auto-allowed in acceptEdits mode");
+    }
+
+    private static void ScanCompoundRisks(string[] segments, out bool hasCdCommand, out bool hasSymlinkCreate, out bool hasWriteCommand) {
+        hasCdCommand = false;
+        hasSymlinkCreate = false;
+        hasWriteCommand = false;
+        foreach (var segment in segments) {
+            var trimmed = segment.Trim();
+            var tokens = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length == 0) continue;
+
+            var cmdName = StripCallOperators(tokens[0]).ToLowerInvariant();
+
+            if (IsCwdChangingCmdlet(cmdName)) hasCdCommand = true;
+            if (IsSymlinkCreatingCommand(cmdName, tokens[1..])) hasSymlinkCreate = true;
+            if (IsAcceptEditsAllowedCmdlet(cmdName)) hasWriteCommand = true;
+        }
+    }
+
+    private static string? FindUnsupportedSegment(string[] segments) {
         foreach (var segment in segments) {
             var trimmed = segment.Trim();
             var tokens = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -163,14 +177,10 @@ public static class PsModeValidation {
                 continue;
             }
 
-            if (!IsAcceptEditsAllowedCmdlet(cmdName)) {
-                return new ShellPermissionCheckResult(
-                    PermissionBehavior.Passthrough,
-                    $"No mode-specific handling for '{cmdName}' in acceptEdits mode");
-            }
+            if (!IsAcceptEditsAllowedCmdlet(cmdName)) return cmdName;
         }
 
-        return new ShellPermissionCheckResult(PermissionBehavior.Allow, "Auto-allowed in acceptEdits mode");
+        return null;
     }
 
     /// <summary>

@@ -275,6 +275,11 @@ public sealed partial class GoalCommand : ChatCommandBase {
         string? initialHint,
         List<string>? presetConstraints,
         int? tokenBudget) {
+        if (context.Prompt is null) {
+            WriteGoalRequiresInteractiveSession();
+            return;
+        }
+
         var prompt = GoalSpecPromptBuilder.Build(initialHint, presetConstraints);
 
         _logger?.LogInformation("启动 GoalSpec 收集流程 via Registry (初始提示: {Hint}, 预填约束: {Count}, 预算: {Budget})",
@@ -317,6 +322,11 @@ public sealed partial class GoalCommand : ChatCommandBase {
         string? initialHint,
         List<string>? presetConstraints,
         int? tokenBudget) {
+        if (context.Prompt is null) {
+            WriteGoalRequiresInteractiveSession();
+            return;
+        }
+
         var prompt = GoalSpecPromptBuilder.Build(initialHint, presetConstraints);
 
         _logger?.LogInformation("启动 GoalSpec 收集流程 (初始提示: {Hint}, 预填约束: {Count}, 预算: {Budget})",
@@ -452,6 +462,10 @@ public sealed partial class GoalCommand : ChatCommandBase {
                 remaining = afterOption;
             } else {
                 remaining = ExtractWord(remaining, out var word);
+                if (word.StartsWith("--", StringComparison.Ordinal)) {
+                    error ??= $"未知选项: {word}（支持 --constraint 与 --budget；定时目标用 --cron 前缀）";
+                    continue;
+                }
                 objectiveParts.Add(word);
             }
         }
@@ -519,6 +533,11 @@ public sealed partial class GoalCommand : ChatCommandBase {
 
         remaining = string.Empty;
         return input;
+    }
+
+    private static void WriteGoalRequiresInteractiveSession() {
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}当前没有交互式会话，无法持续运行自主目标，未启动 GoalSpec 收集{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine("请在交互式终端运行 /goal；已有目标可用 /goal status 查看。");
     }
 
     private static void ShowNoActiveGoals() {

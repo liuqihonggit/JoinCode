@@ -45,7 +45,8 @@ public sealed class GoalCommandTest {
         string arguments = "",
         Mock<IGoalEngine>? engine = null,
         Mock<IGoalRegistry>? registry = null,
-        Mock<ICronTaskStore>? cronStore = null) {
+        Mock<ICronTaskStore>? cronStore = null,
+        bool interactive = true) {
         var commandServices = new CommandServices {
             ChatService = Mock.Of<IChatService>(),
             CodeService = Mock.Of<ICodeService>(),
@@ -61,6 +62,8 @@ public sealed class GoalCommandTest {
             SessionId = "test-session",
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
+            Prompt = interactive ? _ => "" : null,
+            ReadPassword = interactive ? _ => "" : null,
         };
         return (new GoalCommand(), context);
     }
@@ -93,6 +96,56 @@ public sealed class GoalCommandTest {
         output.Should().Contain("  LLM 将逐个询问目标规格字段，收集完成后开始自主工作。");
         output.Should().Contain("◎ /goal 已启动");
         output.Should().Contain("  ID: goal-1", "收集模式启动只渲染紧凑状态，不把内部收集提示词当目标展示");
+    }
+
+    [Fact]
+    public async Task Execute_EmptyArgs_NoInteractiveChannel_DoesNotStartGoalAndGuides() {
+        var engine = CreateEngine(currentState: null);
+        var (cmd, context) = Arrange(arguments: "", engine: engine, interactive: false);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "一次性非交互进程无法持续驱动目标，不能报已启动后随进程退出");
+        output.Should().Contain("当前没有交互式会话");
+        output.Should().Contain("请在交互式终端运行 /goal");
+        output.Should().NotContain("/goal 已启动");
+    }
+
+    [Fact]
+    public async Task Execute_GoalViaRegistry_NoInteractiveChannel_DoesNotStart() {
+        var registry = new Mock<IGoalRegistry>();
+        registry.Setup(r => r.ListActiveGoalsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        registry.Setup(r => r.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Goal());
+        var (cmd, context) = Arrange(arguments: "", registry: registry, interactive: false);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        registry.Verify(r => r.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+        output.Should().Contain("当前没有交互式会话");
+        output.Should().NotContain("/goal 已启动");
+    }
+
+    [Fact]
+    public void ParseGoalArgs_UnknownDoubleDashOption_ReportsError() {
+        var parsed = GoalCommand.ParseGoalArgs("--bad 优化性能");
+
+        parsed.Error.Should().Contain("未知选项: --bad");
+        parsed.Objective.Should().Be("优化性能", "拼错的选项不能被吞进目标文本后偷偷启动自主循环");
+    }
+
+    [Fact]
+    public async Task Execute_UnknownOption_DoesNotStartGoal() {
+        var engine = CreateEngine(currentState: null);
+        var (cmd, context) = Arrange(arguments: "--bad 优化性能", engine: engine);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        output.Should().Contain("未知选项: --bad");
+        output.Should().NotContain("/goal 已启动");
     }
 
     [Fact]

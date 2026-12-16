@@ -47,8 +47,14 @@ public sealed class CustomChatCommand : IChatCommand {
         }
 
         try {
-            var result = await context.GetCommandServices().ChatService.SendMessageAsync(prompt).ConfigureAwait(false);
-            TerminalHelper.WriteLine(result);
+            var result = await context.GetCommandServices().ChatService.SendMessageAsync(prompt, context.CancellationToken).ConfigureAwait(false);
+            if (ChatCommandBase.IsEmptyResponseFallback(result)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成结果（模型或网络不可用）；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
+            } else {
+                TerminalHelper.WriteLine(result);
+            }
+        } catch (OperationCanceledException) {
+            TerminalHelper.WriteLine("自定义命令已取消");
         } catch (Exception ex) {
             ChatCommandBase.HandleError("自定义命令执行", ex);
         }

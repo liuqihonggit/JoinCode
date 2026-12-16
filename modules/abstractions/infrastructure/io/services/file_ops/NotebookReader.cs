@@ -111,46 +111,49 @@ public static class NotebookReader {
         var images = new List<NotebookImage>();
 
         for (var i = 0; i < doc.Cells.Count; i++) {
-            var cell = doc.Cells[i];
-            var cellId = cell.Id ?? $"cell-{i}";
-            var sourceText = cell.SourceText;
-
-            // 对齐 TS: cellContentToToolResult — <cell id="..."> 格式
-            var metadata = new List<string>();
-            if (cell.Type != NotebookCellType.Code) {
-                metadata.Add($"<cell_type>{cell.CellType}</cell_type>");
-            }
-            if (cell.Type == NotebookCellType.Code && language != "python") {
-                metadata.Add($"<language>{language}</language>");
-            }
-
-            sb.AppendLine($"<cell id=\"{cellId}\">{string.Join("", metadata)}{sourceText}</cell id=\"{cellId}\">");
-
-            // 对齐 TS: 处理 code cell 的输出
-            if (cell.Type != NotebookCellType.Code || cell.Outputs is not { Count: > 0 }) {
-                sb.AppendLine();
-                continue;
-            }
-
-            var includeLargeOutputs = !IsLargeOutputs(cell.Outputs);
-            if (!includeLargeOutputs) {
-                sb.AppendLine("  Outputs are too large to include. Use the notebook_edit tool to view outputs.");
-            } else {
-                foreach (var output in cell.Outputs) {
-                    var (outputText, outputImages) = ProcessOutput(output);
-                    if (!string.IsNullOrEmpty(outputText)) {
-                        sb.AppendLine(outputText);
-                    }
-                    if (outputImages is not null) {
-                        images.AddRange(outputImages);
-                    }
-                }
-            }
-
-            sb.AppendLine();
+            AppendCellText(sb, doc.Cells[i], i, language, images);
         }
 
         return NotebookReadResult.Ok(sb.ToString(), images);
+    }
+
+    private static void AppendCellText(StringBuilder sb, NotebookCell cell, int index, string language, List<NotebookImage> images) {
+        var cellId = cell.Id ?? $"cell-{index}";
+        var sourceText = cell.SourceText;
+
+        // 对齐 TS: cellContentToToolResult — <cell id="..."> 格式
+        var metadata = new List<string>();
+        if (cell.Type != NotebookCellType.Code) {
+            metadata.Add($"<cell_type>{cell.CellType}</cell_type>");
+        }
+        if (cell.Type == NotebookCellType.Code && language != "python") {
+            metadata.Add($"<language>{language}</language>");
+        }
+
+        sb.AppendLine($"<cell id=\"{cellId}\">{string.Join("", metadata)}{sourceText}</cell id=\"{cellId}\">");
+
+        // 对齐 TS: 处理 code cell 的输出
+        if (cell.Type != NotebookCellType.Code || cell.Outputs is not { Count: > 0 }) {
+            sb.AppendLine();
+            return;
+        }
+
+        var includeLargeOutputs = !IsLargeOutputs(cell.Outputs);
+        if (!includeLargeOutputs) {
+            sb.AppendLine("  Outputs are too large to include. Use the notebook_edit tool to view outputs.");
+        } else {
+            foreach (var output in cell.Outputs) {
+                var (outputText, outputImages) = ProcessOutput(output);
+                if (!string.IsNullOrEmpty(outputText)) {
+                    sb.AppendLine(outputText);
+                }
+                if (outputImages is not null) {
+                    images.AddRange(outputImages);
+                }
+            }
+        }
+
+        sb.AppendLine();
     }
 
     /// <summary>

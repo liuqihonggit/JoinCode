@@ -150,11 +150,16 @@ internal static class HubLaunchCoordinator {
         Diag.WriteLine($"[HUB] 已固化 hub 副本: {targetDir}（{files.Length} 个文件）");
 
         // 清掉旧指纹的副本（每个 18MB，不清理会越堆越多）。
-        // 仍被旧 hub 占用的目录删不掉，记录后忽略 —— 下次运行还会再试。
         var root = Path.GetDirectoryName(targetDir);
         if (root is null)
             return;
+        CleanupStaleHubCopies(root, targetDir);
+    }
 
+    /// <summary>
+    /// 清理旧指纹的 hub 副本；仍被旧 hub 占用的目录删不掉，记录后忽略（下次运行还会再试）。
+    /// </summary>
+    private static void CleanupStaleHubCopies(string root, string targetDir) {
         foreach (var stale in Directory.EnumerateDirectories(root)) {
             if (string.Equals(stale, targetDir, StringComparison.OrdinalIgnoreCase))
                 continue;

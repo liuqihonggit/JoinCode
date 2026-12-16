@@ -5,7 +5,35 @@ public sealed partial class BashAstSecurityWalker {
         Node node, List<BashSimpleCommandInfo> innerCommands, Dictionary<string, string> varScope) {
         if (node is null)
             return new StringOrTooComplex(new BashAstSecurityResult.TooComplex("Null argument node", "NULL_ARG"));
+        if (node.Type == "concatenation")
+            return WalkConcatenation(node, innerCommands, varScope);
+        return WalkSingleArgument(node, innerCommands, varScope);
+    }
 
+    private static StringOrTooComplex WalkConcatenation(
+        Node node, List<BashSimpleCommandInfo> innerCommands, Dictionary<string, string> varScope) {
+        if (BraceExpansionRegex.IsMatch(node.Text))
+            return new StringOrTooComplex(TooComplexNode(node));
+        var result = new StringBuilder();
+        var pending = new Stack<Node>();
+        PushChildrenReverse(pending, node);
+        while (pending.Count > 0) {
+            var child = pending.Pop();
+            if (child.Type == "concatenation") {
+                if (BraceExpansionRegex.IsMatch(child.Text))
+                    return new StringOrTooComplex(TooComplexNode(child));
+                PushChildrenReverse(pending, child);
+                continue;
+            }
+            var part = WalkSingleArgument(child, innerCommands, varScope);
+            if (part.IsTooComplex) return part;
+            result.Append(part.Value);
+        }
+        return new StringOrTooComplex(result.ToString());
+    }
+
+    private static StringOrTooComplex WalkSingleArgument(
+        Node node, List<BashSimpleCommandInfo> innerCommands, Dictionary<string, string> varScope) {
         switch (node.Type) {
             case "word": {
                 if (BraceExpansionRegex.IsMatch(node.Text))
@@ -25,27 +53,6 @@ public sealed partial class BashAstSecurityWalker {
 
             case "string":
             return WalkString(node, innerCommands, varScope);
-
-            case "concatenation": {
-                if (BraceExpansionRegex.IsMatch(node.Text))
-                    return new StringOrTooComplex(TooComplexNode(node));
-                var result = new StringBuilder();
-                var pending = new Stack<Node>();
-                PushChildrenReverse(pending, node);
-                while (pending.Count > 0) {
-                    var child = pending.Pop();
-                    if (child.Type == "concatenation") {
-                        if (BraceExpansionRegex.IsMatch(child.Text))
-                            return new StringOrTooComplex(TooComplexNode(child));
-                        PushChildrenReverse(pending, child);
-                        continue;
-                    }
-                    var part = WalkArgument(child, innerCommands, varScope);
-                    if (part.IsTooComplex) return part;
-                    result.Append(part.Value);
-                }
-                return new StringOrTooComplex(result.ToString());
-            }
 
             case "arithmetic_expansion": {
                 var err = WalkArithmetic(node);

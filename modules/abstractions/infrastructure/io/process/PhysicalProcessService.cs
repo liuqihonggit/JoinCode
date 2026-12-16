@@ -29,17 +29,7 @@ public sealed class PhysicalProcessService : IProcessService {
         var argsDisplay = ComputeArgsDisplay(options.ArgumentList, options.Arguments);
         _logger?.LogDebug("[Process] 执行: {FileName} {Arguments}", options.FileName, argsDisplay);
 
-        System.Diagnostics.Process? startedProcess;
-        try {
-            startedProcess = System.Diagnostics.Process.Start(psi);
-        } catch (Exception startEx) {
-            _logger?.LogDebug(startEx, "[Process] 启动失败: {FileName}", options.FileName);
-            throw;
-        }
-        if (startedProcess is null) {
-            throw new InvalidOperationException($"[INF014] 无法启动进程: {options.FileName}");
-        }
-        using var process = startedProcess;
+        using var process = StartProcess(psi, options.FileName);
 
         // TASK071-D1 — 写入 stdin（对齐基准 hooks.ts stdin.write(jsonInput) + stdin.end()）
         if (options.StandardInput is not null) {
@@ -57,23 +47,8 @@ public sealed class PhysicalProcessService : IProcessService {
             ? process.StandardError.ReadToEndAsync(ct)
             : Task.FromResult(string.Empty);
 
-        if (options.TimeoutMs is > 0) {
-            using var cts = TimeoutHelper.CreateLinkedTimeout(ct, TimeSpan.FromMilliseconds(options.TimeoutMs.Value));
-            try {
-                await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
-            } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-                _logger?.LogDebug("[Process] 超时, 终止 PID={Id}", process.Id);
-                process.Kill();
-                return CreateTimeoutResult(sw.Elapsed);
-            }
-        } else {
-            try {
-                await process.WaitForExitAsync(ct).ConfigureAwait(false);
-            } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-                try { process.Kill(); } catch (Exception killEx) { _logger?.LogDebug(killEx, "[Process] 取消后杀进程失败: PID={Id}", process.Id); }
-                throw;
-            }
-        }
+        if (await WaitForExitAsync(process, options.TimeoutMs, ct).ConfigureAwait(false))
+            return CreateTimeoutResult(sw.Elapsed);
 
         await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
 
@@ -85,6 +60,38 @@ public sealed class PhysicalProcessService : IProcessService {
             StandardError = await stderrTask.ConfigureAwait(false),
             ExecutionTime = sw.Elapsed
         };
+    }
+
+    private System.Diagnostics.Process StartProcess(System.Diagnostics.ProcessStartInfo psi, string fileName) {
+        System.Diagnostics.Process? startedProcess;
+        try {
+            startedProcess = System.Diagnostics.Process.Start(psi);
+        } catch (Exception startEx) {
+            _logger?.LogDebug(startEx, "[Process] 启动失败: {FileName}", fileName);
+            throw;
+        }
+        return startedProcess ?? throw new InvalidOperationException($"[INF014] 无法启动进程: {fileName}");
+    }
+
+    private async Task<bool> WaitForExitAsync(System.Diagnostics.Process process, int? timeoutMs, CancellationToken ct) {
+        if (timeoutMs is > 0) {
+            using var cts = TimeoutHelper.CreateLinkedTimeout(ct, TimeSpan.FromMilliseconds(timeoutMs.Value));
+            try {
+                await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+            } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
+                _logger?.LogDebug("[Process] 超时, 终止 PID={Id}", process.Id);
+                process.Kill();
+                return true;
+            }
+        } else {
+            try {
+                await process.WaitForExitAsync(ct).ConfigureAwait(false);
+            } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
+                try { process.Kill(); } catch (Exception killEx) { _logger?.LogDebug(killEx, "[Process] 取消后杀进程失败: PID={Id}", process.Id); }
+                throw;
+            }
+        }
+        return false;
     }
 
     /// <inheritdoc/>

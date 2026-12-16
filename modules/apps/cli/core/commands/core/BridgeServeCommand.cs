@@ -33,17 +33,7 @@ internal static class BridgeServeCommand {
     /// </summary>
     private static async Task<int> ExecuteBridgeAsync(string? vendor, string? model, string? profile, CancellationToken ct) {
         var fs = IO.FileSystem.FileSystemFactory.Create();
-        var options = new CommandLineOptions {
-            NonInteractive = true,
-            TrustWorkspace = true,
-            Skip = new SkipFlags { ModelFetch = true, ProviderValidation = true }
-        };
-        if (!string.IsNullOrEmpty(vendor))
-            options = options with { Vendor = vendor };
-        if (!string.IsNullOrEmpty(model))
-            options = options with { Model = model };
-        if (!string.IsNullOrEmpty(profile))
-            options = options with { Profile = profile };
+        var options = BuildBridgeOptions(vendor, model, profile);
         Core.Utils.TestEnvironmentDetector.ForceNonInteractive = true;
         using var logLevelScope = EnvVarScope.Set("JCC_LOG_LEVEL", "Error");
 
@@ -92,6 +82,21 @@ internal static class BridgeServeCommand {
         } finally {
             Console.SetOut(originalOut);
         }
+    }
+
+    private static CommandLineOptions BuildBridgeOptions(string? vendor, string? model, string? profile) {
+        var options = new CommandLineOptions {
+            NonInteractive = true,
+            TrustWorkspace = true,
+            Skip = new SkipFlags { ModelFetch = true, ProviderValidation = true }
+        };
+        if (!string.IsNullOrEmpty(vendor))
+            options = options with { Vendor = vendor };
+        if (!string.IsNullOrEmpty(model))
+            options = options with { Model = model };
+        if (!string.IsNullOrEmpty(profile))
+            options = options with { Profile = profile };
+        return options;
     }
 
     /// <summary>构造后台任务事件泵（M8-8）— 解析 fork/teammate 查询面与 Shell 后台任务注册表（均引擎单例注册，可选），

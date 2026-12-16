@@ -148,26 +148,9 @@ public sealed partial class ThrottledFileService : IFileOperationService, IDispo
                 return await _fs.EditFileAsync<FileEditResult>(normalizedPath, async (bytes, ct) => {
                     var (originalContent, encoding) = FileEncodingDetector.DecodeBytes(bytes);
 
-                    var comparison = StringComparison.Ordinal;
-                    var replaceCount = 0;
-                    string updatedContent;
-
-                    if (replaceAll) {
-                        updatedContent = originalContent.Replace(oldString, newString, comparison);
-                        replaceCount = (originalContent.Length - updatedContent.Length) / (oldString.Length - newString.Length);
-                        if (replaceCount < 0) replaceCount = 0;
-                    } else {
-                        var index = originalContent.IndexOf(oldString, comparison);
-                        if (index == -1) {
-                            RecordFileMetrics(FileOperationType.Edit, FileOperationResult.Failed);
-                            return new EditFileTransformResult<FileEditResult>(null, FileEditResult.FailureResult(normalizedPath, oldString, newString, "未找到匹配的字符串"));
-                        }
-                        var sb = new StringBuilder(originalContent.Length - oldString.Length + newString.Length);
-                        sb.Append(originalContent, 0, index);
-                        sb.Append(newString);
-                        sb.Append(originalContent, index + oldString.Length, originalContent.Length - index - oldString.Length);
-                        updatedContent = sb.ToString();
-                        replaceCount = 1;
+                    if (!TryReplaceContent(originalContent, oldString, newString, replaceAll, out var updatedContent, out var replaceCount)) {
+                        RecordFileMetrics(FileOperationType.Edit, FileOperationResult.Failed);
+                        return new EditFileTransformResult<FileEditResult>(null, FileEditResult.FailureResult(normalizedPath, oldString, newString, "未找到匹配的字符串"));
                     }
 
                     var newBytes = FileEncodingDetector.EncodeString(updatedContent, encoding);
@@ -189,6 +172,29 @@ public sealed partial class ThrottledFileService : IFileOperationService, IDispo
             RecordFileMetrics(FileOperationType.Edit, FileOperationResult.Failed);
             return FileEditResult.FailureResult(filePath, oldString, newString, ex.Message);
         }
+    }
+
+    private static bool TryReplaceContent(string originalContent, string oldString, string newString, bool replaceAll, out string updatedContent, out int replaceCount) {
+        var comparison = StringComparison.Ordinal;
+        updatedContent = originalContent;
+        replaceCount = 0;
+
+        if (replaceAll) {
+            updatedContent = originalContent.Replace(oldString, newString, comparison);
+            replaceCount = (originalContent.Length - updatedContent.Length) / (oldString.Length - newString.Length);
+            if (replaceCount < 0) replaceCount = 0;
+            return true;
+        }
+
+        var index = originalContent.IndexOf(oldString, comparison);
+        if (index == -1) return false;
+        var sb = new StringBuilder(originalContent.Length - oldString.Length + newString.Length);
+        sb.Append(originalContent, 0, index);
+        sb.Append(newString);
+        sb.Append(originalContent, index + oldString.Length, originalContent.Length - index - oldString.Length);
+        updatedContent = sb.ToString();
+        replaceCount = 1;
+        return true;
     }
 
     /// <inheritdoc />

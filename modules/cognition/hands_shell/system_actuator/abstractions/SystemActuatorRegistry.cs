@@ -137,47 +137,50 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
         // 否则后台任务会被误判为"已完成"且拿不到真实退出码/输出
         var exitTask = context is SystemActuatorCommandContext concrete ? concrete.ExitTask : context.ResultTask;
 
-        _ = exitTask.ContinueWith(t => {
-            try {
-                var result = t.Result;
-
-                entry.ExitCode = result.ExitCode;
-                entry.CompletedAt = DateTime.UtcNow;
-
-                if (result.ExitCode == 0) {
-                    entry.Status = TaskExecutionStatus.Completed;
-                } else {
-                    entry.Status = TaskExecutionStatus.Failed;
-                    entry.ErrorMessage = result.ExitCode != 0
-                        ? $"Process exited with code {result.ExitCode}"
-                        : null;
-                }
-
-                _logger?.LogInformation(
-                    "后台任务 {TaskId} 完成，状态: {Status}, 退出码: {ExitCode}",
-                    entry.TaskId, entry.Status, entry.ExitCode);
-
-                RecordBackgroundTaskMetrics(entry.Status.ToString(), result.ExitCode == 0);
-                EnqueueTaskNotification(entry, context);
-            } catch (AggregateException ae) when (ae.InnerException is OperationCanceledException) {
-                entry.Status = TaskExecutionStatus.Cancelled;
-                entry.CompletedAt = DateTime.UtcNow;
-                RecordBackgroundTaskMetrics("cancelled", false);
-                _logger?.LogInformation("后台任务被取消: {TaskId}", entry.TaskId);
-                EnqueueTaskNotification(entry, context, "killed");
-            } catch (Exception ex) {
-                entry.Status = TaskExecutionStatus.Failed;
-                entry.ErrorMessage = ex.Message;
-                entry.CompletedAt = DateTime.UtcNow;
-                RecordBackgroundTaskMetrics("error", false);
-                _logger?.LogError(ex, "后台任务执行异常: {TaskId}", entry.TaskId);
-                EnqueueTaskNotification(entry, context, "failed");
-            }
-        }, TaskScheduler.Default);
+        _ = exitTask.ContinueWith(t => OnTaskExited(entry, context, t), TaskScheduler.Default);
 
         _logger?.LogInformation("后台任务已注册: {TaskId}, 命令: {Command}", context.TaskId, context.Command);
 
         return Task.FromResult(ToInfo(entry));
+    }
+
+    /// <summary>统计并记录后台任务退出的终态（完成/取消/异常），并投递任务通知。</summary>
+    private void OnTaskExited(SystemActuatorBackgroundTaskEntry entry, ISystemActuatorCommandContext context, Task<SystemActuatorExecutionResult> task) {
+        try {
+            var result = task.Result;
+
+            entry.ExitCode = result.ExitCode;
+            entry.CompletedAt = DateTime.UtcNow;
+
+            if (result.ExitCode == 0) {
+                entry.Status = TaskExecutionStatus.Completed;
+            } else {
+                entry.Status = TaskExecutionStatus.Failed;
+                entry.ErrorMessage = result.ExitCode != 0
+                    ? $"Process exited with code {result.ExitCode}"
+                    : null;
+            }
+
+            _logger?.LogInformation(
+                "后台任务 {TaskId} 完成，状态: {Status}, 退出码: {ExitCode}",
+                entry.TaskId, entry.Status, entry.ExitCode);
+
+            RecordBackgroundTaskMetrics(entry.Status.ToString(), result.ExitCode == 0);
+            EnqueueTaskNotification(entry, context);
+        } catch (AggregateException ae) when (ae.InnerException is OperationCanceledException) {
+            entry.Status = TaskExecutionStatus.Cancelled;
+            entry.CompletedAt = DateTime.UtcNow;
+            RecordBackgroundTaskMetrics("cancelled", false);
+            _logger?.LogInformation("后台任务被取消: {TaskId}", entry.TaskId);
+            EnqueueTaskNotification(entry, context, "killed");
+        } catch (Exception ex) {
+            entry.Status = TaskExecutionStatus.Failed;
+            entry.ErrorMessage = ex.Message;
+            entry.CompletedAt = DateTime.UtcNow;
+            RecordBackgroundTaskMetrics("error", false);
+            _logger?.LogError(ex, "后台任务执行异常: {TaskId}", entry.TaskId);
+            EnqueueTaskNotification(entry, context, "failed");
+        }
     }
 
     /// <inheritdoc />

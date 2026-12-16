@@ -316,7 +316,11 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
             // 继续重连流程
         }
 
-        // 指数退避重连 — 对齐 TS 端 WebSocketTransport autoReconnect
+        ScheduleReconnect(closeCode);
+    }
+
+    /// <summary>指数退避调度重连 — 对齐 TS 端 WebSocketTransport autoReconnect，10 分钟预算。</summary>
+    private void ScheduleReconnect(int? closeCode) {
         var now = _clock.GetUtcNowOffset().ToUnixTimeMilliseconds();
 
         if (_reconnect.StartTime == 0) {

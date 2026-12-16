@@ -91,55 +91,72 @@ public sealed class TerminalInteractiveService : IInteractiveService {
         foreach (var q in questions) {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (string.IsNullOrWhiteSpace(q.Question))
-                return AskUserQuestionResult.FailureResult("Question text cannot be empty");
+            var validationError = ValidateQuestion(q);
+            if (validationError is not null)
+                return AskUserQuestionResult.FailureResult(validationError);
 
-            if (q.Options.Count < 2 || q.Options.Count > 4)
-                return AskUserQuestionResult.FailureResult($"Question '{q.Question}' must have 2-4 options");
-
-            var labels = q.Options.Select(o => o.Label).ToList();
-            if (labels.Distinct().Count() != labels.Count)
-                return AskUserQuestionResult.FailureResult($"Question '{q.Question}' has duplicate option labels");
-
-            if (TerminalHelper.IsHeadless)
-                return AskUserQuestionResult.FailureResult("Non-interactive mode: cannot prompt for user input");
-
-            TerminalHelper.WriteLine();
-            WriteWrapped(Sanitize(q.Header), bold: true, indent: 0);
-            WriteWrapped(Sanitize(q.Question), bold: false, indent: 0);
-            TerminalHelper.WriteLine();
-
-            for (var i = 0; i < q.Options.Count; i++) {
-                var opt = q.Options[i];
-                WriteOptionLabel(i + 1, opt.Label);
-                if (!string.IsNullOrWhiteSpace(opt.Description))
-                    WriteOptionDescription(opt.Description);
-            }
-
-            TerminalHelper.WriteLine();
-
-            if (q.MultiSelect) {
-                TerminalHelper.WriteRaw($"请选择 (1-{q.Options.Count}, 逗号分隔, 0=取消): ");
-                var multi = await ReadSelectionAsync(q.Options.Count, multiSelect: true, cancellationToken).ConfigureAwait(false);
-                if (multi.Deferred)
-                    return AskUserQuestionResult.DeferredResult(answers.Count > 0 ? answers : null);
-                if (multi.Indices.Count == 0)
-                    return AskUserQuestionResult.CancelledResult();
-                answers[q.Question] = string.Join(", ", multi.Indices.Select(idx => q.Options[idx - 1].Label));
-            } else {
-                TerminalHelper.WriteRaw($"请选择 (1-{q.Options.Count}, 0=取消): ");
-                var single = await ReadSelectionAsync(q.Options.Count, multiSelect: false, cancellationToken).ConfigureAwait(false);
-                if (single.Deferred)
-                    return AskUserQuestionResult.DeferredResult(answers.Count > 0 ? answers : null);
-                if (single.Indices.Count == 0)
-                    return AskUserQuestionResult.CancelledResult();
-                answers[q.Question] = q.Options[single.Indices[0] - 1].Label;
-            }
+            var earlyResult = await AskSingleQuestionAsync(q, answers, cancellationToken).ConfigureAwait(false);
+            if (earlyResult is not null)
+                return earlyResult;
 
             _logger?.LogInformation("[TerminalInteractive] Q: {Question} A: {Answer}", q.Question, answers[q.Question]);
         }
 
         return AskUserQuestionResult.QuestionsResult(answers);
+    }
+
+    private static string? ValidateQuestion(QuestionItem q) {
+        if (string.IsNullOrWhiteSpace(q.Question))
+            return "Question text cannot be empty";
+
+        if (q.Options.Count < 2 || q.Options.Count > 4)
+            return $"Question '{q.Question}' must have 2-4 options";
+
+        var labels = q.Options.Select(o => o.Label).ToList();
+        if (labels.Distinct().Count() != labels.Count)
+            return $"Question '{q.Question}' has duplicate option labels";
+
+        if (TerminalHelper.IsHeadless)
+            return "Non-interactive mode: cannot prompt for user input";
+
+        return null;
+    }
+
+    /// <summary>展示单个问题并收集答案；返回非 null 表示提前终止（延后/取消）。</summary>
+    private async Task<AskUserQuestionResult?> AskSingleQuestionAsync(QuestionItem q, Dictionary<string, string> answers, CancellationToken cancellationToken) {
+        TerminalHelper.WriteLine();
+        WriteWrapped(Sanitize(q.Header), bold: true, indent: 0);
+        WriteWrapped(Sanitize(q.Question), bold: false, indent: 0);
+        TerminalHelper.WriteLine();
+
+        for (var i = 0; i < q.Options.Count; i++) {
+            var opt = q.Options[i];
+            WriteOptionLabel(i + 1, opt.Label);
+            if (!string.IsNullOrWhiteSpace(opt.Description))
+                WriteOptionDescription(opt.Description);
+        }
+
+        TerminalHelper.WriteLine();
+
+        if (q.MultiSelect) {
+            TerminalHelper.WriteRaw($"请选择 (1-{q.Options.Count}, 逗号分隔, 0=取消): ");
+            var multi = await ReadSelectionAsync(q.Options.Count, multiSelect: true, cancellationToken).ConfigureAwait(false);
+            if (multi.Deferred)
+                return AskUserQuestionResult.DeferredResult(answers.Count > 0 ? answers : null);
+            if (multi.Indices.Count == 0)
+                return AskUserQuestionResult.CancelledResult();
+            answers[q.Question] = string.Join(", ", multi.Indices.Select(idx => q.Options[idx - 1].Label));
+            return null;
+        }
+
+        TerminalHelper.WriteRaw($"请选择 (1-{q.Options.Count}, 0=取消): ");
+        var single = await ReadSelectionAsync(q.Options.Count, multiSelect: false, cancellationToken).ConfigureAwait(false);
+        if (single.Deferred)
+            return AskUserQuestionResult.DeferredResult(answers.Count > 0 ? answers : null);
+        if (single.Indices.Count == 0)
+            return AskUserQuestionResult.CancelledResult();
+        answers[q.Question] = q.Options[single.Indices[0] - 1].Label;
+        return null;
     }
 
     /// <summary>

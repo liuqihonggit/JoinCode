@@ -325,9 +325,14 @@ public class NotebookToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 
+        var response = BuildNotebookReadResponse(notebook, file_path, show_content == true);
+        return ToolResultBuilder.Success().WithText(response).Build();
+    }
+
+    private string BuildNotebookReadResponse(NotebookDocument notebook, string filePath, bool showContent) {
         var response = new System.Text.StringBuilder();
         response.AppendLine(L.T(StringKey.NotebookInfoHeader));
-        response.AppendLine(L.T(StringKey.NotebookPathLabel, file_path));
+        response.AppendLine(L.T(StringKey.NotebookPathLabel, filePath));
         response.AppendLine(L.T(StringKey.NotebookFormatVersion, notebook.NbFormat, notebook.NbFormatMinor));
         response.AppendLine(L.T(StringKey.NotebookTotalCells, notebook.CellCount));
         response.AppendLine(L.T(StringKey.NotebookCodeCells, notebook.GetCodeCellCount()));
@@ -346,19 +351,19 @@ public class NotebookToolHandlers {
                 $"{c.Type switch { NotebookCellType.Code => ObjectSymbol.DiamondFilled.ToValue(), NotebookCellType.Markdown => ObjectSymbol.Pencil.ToValue(), _ => ObjectSymbol.File.ToValue() }} [{c.Index}] {c.Type,-10} {c.Preview}")));
         response.AppendLine();
 
-        if (show_content == true && cells.Count > 0) {
-            response.AppendLine();
-            response.AppendLine($"{ObjectSymbol.File.ToValue()} {L.T(StringKey.NotebookCellContentHeader)}");
-            response.AppendLine();
+        if (!showContent || cells.Count == 0) return response.ToString();
 
-            for (var i = 0; i < notebook.Cells.Count; i++) {
-                var cell = notebook.Cells[i];
-                response.AppendLine(L.T(StringKey.NotebookCellSeparator, i, cell.Type));
-                response.AppendLine(cell.SourceText);
-                response.AppendLine();
-            }
+        response.AppendLine();
+        response.AppendLine($"{ObjectSymbol.File.ToValue()} {L.T(StringKey.NotebookCellContentHeader)}");
+        response.AppendLine();
+
+        for (var i = 0; i < notebook.Cells.Count; i++) {
+            var cell = notebook.Cells[i];
+            response.AppendLine(L.T(StringKey.NotebookCellSeparator, i, cell.Type));
+            response.AppendLine(cell.SourceText);
+            response.AppendLine();
         }
 
-        return ToolResultBuilder.Success().WithText(response.ToString()).Build();
+        return response.ToString();
     }
 }

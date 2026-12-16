@@ -184,24 +184,28 @@ public partial class BundledSkillToolHandlers {
             }
         }
 
+        var type = CodeDebugTypeExtensions.FromValue(debug_type) ?? CodeDebugType.Error;
+        var response = await BuildDebugReportAsync(path, isDirectory, error_message, type, cancellationToken).ConfigureAwait(false);
+        return ToolResultBuilder.Success().WithText(response).Build();
+    }
+
+    private async Task<string> BuildDebugReportAsync(string path, bool isDirectory, string? errorMessage, CodeDebugType type, CancellationToken cancellationToken) {
         var response = new System.Text.StringBuilder();
         response.AppendLine($"{ObjectSymbol.Pencil.ToValue()} Debug Diagnostics");
         response.AppendLine($"Path: {path}");
         response.AppendLine();
 
-        if (!string.IsNullOrEmpty(error_message)) {
+        if (!string.IsNullOrEmpty(errorMessage)) {
             response.AppendLine("Error message:");
             response.AppendLine("```");
-            response.AppendLine(error_message);
+            response.AppendLine(errorMessage);
             response.AppendLine("```");
             response.AppendLine();
         }
 
-        var type = CodeDebugTypeExtensions.FromValue(debug_type) ?? CodeDebugType.Error;
-
         // 分析错误信息
-        if (!string.IsNullOrEmpty(error_message)) {
-            var analysis = AnalyzeError(error_message);
+        if (!string.IsNullOrEmpty(errorMessage)) {
+            var analysis = AnalyzeError(errorMessage);
             response.AppendLine($"{ObjectSymbol.Search.ToValue()} Error analysis:");
             response.AppendLine(analysis);
             response.AppendLine();
@@ -211,7 +215,7 @@ public partial class BundledSkillToolHandlers {
         response.AppendLine($"{ObjectSymbol.DiamondFilled.ToValue()} Diagnostic suggestions:");
 
         var searchPath = isDirectory ? path : (Path.GetDirectoryName(path) ?? path);
-        var suggestions = await GetDebugSuggestionsAsync(searchPath, type, error_message, cancellationToken).ConfigureAwait(false);
+        var suggestions = await GetDebugSuggestionsAsync(searchPath, type, errorMessage, cancellationToken).ConfigureAwait(false);
 
         if (suggestions.Count == 0) {
             response.AppendLine("- No obvious issues detected");
@@ -228,7 +232,7 @@ public partial class BundledSkillToolHandlers {
         response.AppendLine("3. Check related dependencies and configuration");
         response.AppendLine("4. Verify input data and boundary conditions");
 
-        return ToolResultBuilder.Success().WithText(response.ToString()).Build();
+        return response.ToString();
     }
 
     #endregion

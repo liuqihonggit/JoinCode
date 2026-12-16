@@ -21,13 +21,7 @@ public sealed class ReleaseNotesCommand : ChatCommandBase {
         TerminalHelper.NewLine();
 
         if (releaseNotesService is null) {
-            if (!string.IsNullOrEmpty(version))
-                TerminalHelper.WriteLine($"查看版本 {version} 的发布说明");
-
-            if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-                TerminalHelper.WriteLine("发布说明服务未初始化");
-            }
-            TerminalHelper.WriteLine($"请访问发布说明页面: {JccEndpointsResolver.ReleasesPageUrl}");
+            WriteServiceUnavailable(version);
             return ChatCommandResult.Continue();
         }
 
@@ -41,36 +35,54 @@ public sealed class ReleaseNotesCommand : ChatCommandBase {
             }
 
             // 指定版本时按可用数据过滤 —— 旧实现直接忽略参数，/release-notes 9.9.9 会展示无关版本
-            var visible = releases;
-            if (!string.IsNullOrEmpty(version)) {
-                var normalized = version.TrimStart('v', 'V');
-                visible = releases
-                    .Where(r => string.Equals(r.Version.TrimStart('v', 'V'), normalized, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-                if (visible.Count == 0) {
-                    TerminalHelper.WriteLine($"未找到版本 {version} 的发布说明（仅能查询最近 {releases.Count} 个版本）");
-                    TerminalHelper.WriteLine($"可用版本: {string.Join(", ", releases.Select(r => r.Version))}");
-                    TerminalHelper.WriteLine($"请访问发布说明页面: {JccEndpointsResolver.ReleasesPageUrl}");
-                    return ChatCommandResult.Continue();
-                }
-            }
+            var visible = FilterReleases(releases, version, out var notFound);
+            if (notFound) return ChatCommandResult.Continue();
 
-            foreach (var release in visible) {
-                TerminalHelper.WriteLine($"版本 {release.Version}:");
-                var lines = release.Notes.Split('\n');
-                foreach (var line in lines) {
-                    var trimmed = line.Trim();
-                    if (!string.IsNullOrEmpty(trimmed))
-                        TerminalHelper.WriteLine($"  · {trimmed}");
-                }
-                TerminalHelper.WriteLine($"  发布于: {release.PublishedAt:yyyy-MM-dd}");
-                TerminalHelper.NewLine();
-            }
+            foreach (var release in visible) WriteReleaseNotes(release);
         } catch (Exception ex) {
             ChatCommandBase.HandleError("获取发布说明", ex);
             TerminalHelper.WriteLine($"请访问发布说明页面: {JccEndpointsResolver.ReleasesPageUrl}");
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private static void WriteServiceUnavailable(string version) {
+        if (!string.IsNullOrEmpty(version))
+            TerminalHelper.WriteLine($"查看版本 {version} 的发布说明");
+
+        if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
+            TerminalHelper.WriteLine("发布说明服务未初始化");
+        }
+        TerminalHelper.WriteLine($"请访问发布说明页面: {JccEndpointsResolver.ReleasesPageUrl}");
+    }
+
+    private static IReadOnlyList<ReleaseInfo> FilterReleases(IReadOnlyList<ReleaseInfo> releases, string version, out bool notFound) {
+        notFound = false;
+        if (string.IsNullOrEmpty(version)) return releases;
+
+        var normalized = version.TrimStart('v', 'V');
+        var visible = releases
+            .Where(r => string.Equals(r.Version.TrimStart('v', 'V'), normalized, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (visible.Count > 0) return visible;
+
+        notFound = true;
+        TerminalHelper.WriteLine($"未找到版本 {version} 的发布说明（仅能查询最近 {releases.Count} 个版本）");
+        TerminalHelper.WriteLine($"可用版本: {string.Join(", ", releases.Select(r => r.Version))}");
+        TerminalHelper.WriteLine($"请访问发布说明页面: {JccEndpointsResolver.ReleasesPageUrl}");
+        return visible;
+    }
+
+    private static void WriteReleaseNotes(ReleaseInfo release) {
+        TerminalHelper.WriteLine($"版本 {release.Version}:");
+        var lines = release.Notes.Split('\n');
+        foreach (var line in lines) {
+            var trimmed = line.Trim();
+            if (!string.IsNullOrEmpty(trimmed))
+                TerminalHelper.WriteLine($"  · {trimmed}");
+        }
+        TerminalHelper.WriteLine($"  发布于: {release.PublishedAt:yyyy-MM-dd}");
+        TerminalHelper.NewLine();
     }
 }

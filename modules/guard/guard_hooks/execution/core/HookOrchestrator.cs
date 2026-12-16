@@ -159,36 +159,7 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
     private async IAsyncEnumerable<HookResult> ExecuteHooksInternalAsync(
         HookInput input,
         [EnumeratorCancellation] CancellationToken cancellationToken) {
-        var configHooks = await _configurationManager.GetHooksForEventAsync(
-            input.Event,
-            input.Matcher,
-            cancellationToken).ConfigureAwait(false);
-
-        var sessionHooks = input.SessionId != null
-            ? await _sessionHookManager.GetSessionHooksAsync(
-                input.SessionId,
-                input.Event,
-                cancellationToken).ConfigureAwait(false)
-            : new List<SourcedHookConfig>();
-
-        var allHooks = configHooks
-            .Concat(sessionHooks)
-            .OrderBy(h => h.Source.GetPriority())
-            .ToList();
-
-        var functionHooks = input.SessionId != null
-            ? await _sessionHookManager.GetSessionFunctionHooksAsync(
-                input.SessionId,
-                input.Event,
-                cancellationToken).ConfigureAwait(false)
-            : new List<FunctionHook>();
-
-        _logger?.LogDebug(
-            "Found {ConfigCount} config hooks, {SessionCount} session hooks, {FunctionCount} function hooks for event {Event}",
-            configHooks.Count,
-            sessionHooks.Count,
-            functionHooks.Count,
-            input.Event);
+        var (allHooks, functionHooks) = await LoadHooksAsync(input, cancellationToken).ConfigureAwait(false);
 
         foreach (var hookConfig in allHooks) {
             if (cancellationToken.IsCancellationRequested) {
@@ -231,6 +202,42 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
                 }
             }
         }
+    }
+
+    private async Task<(List<SourcedHookConfig> AllHooks, List<FunctionHook> FunctionHooks)> LoadHooksAsync(
+        HookInput input, CancellationToken cancellationToken) {
+        var configHooks = await _configurationManager.GetHooksForEventAsync(
+            input.Event,
+            input.Matcher,
+            cancellationToken).ConfigureAwait(false);
+
+        var sessionHooks = input.SessionId != null
+            ? await _sessionHookManager.GetSessionHooksAsync(
+                input.SessionId,
+                input.Event,
+                cancellationToken).ConfigureAwait(false)
+            : new List<SourcedHookConfig>();
+
+        var allHooks = configHooks
+            .Concat(sessionHooks)
+            .OrderBy(h => h.Source.GetPriority())
+            .ToList();
+
+        var functionHooks = input.SessionId != null
+            ? await _sessionHookManager.GetSessionFunctionHooksAsync(
+                input.SessionId,
+                input.Event,
+                cancellationToken).ConfigureAwait(false)
+            : new List<FunctionHook>();
+
+        _logger?.LogDebug(
+            "Found {ConfigCount} config hooks, {SessionCount} session hooks, {FunctionCount} function hooks for event {Event}",
+            configHooks.Count,
+            sessionHooks.Count,
+            functionHooks.Count,
+            input.Event);
+
+        return (allHooks, functionHooks);
     }
 
     private async Task<HookResult?> ExecuteSingleHookAsync(

@@ -47,23 +47,7 @@ public sealed class ForkCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            var forkEntries = new List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry>();
-            foreach (var entry in mainEntries) {
-                var forkedEntry = new JoinCode.Abstractions.LLM.Chat.TranscriptEntry {
-                    SessionId = forkSessionId,
-                    Role = entry.Role,
-                    Content = entry.Content,
-                    Timestamp = entry.Timestamp,
-                    ModelId = entry.ModelId,
-                    PromptTokens = entry.PromptTokens,
-                    CompletionTokens = entry.CompletionTokens,
-                    AgentId = entry.AgentId,
-                    IsSidechain = false,
-                    ToolName = entry.ToolName,
-                    ToolUseId = entry.ToolUseId,
-                };
-                forkEntries.Add(forkedEntry);
-            }
+            var forkEntries = BuildForkEntries(mainEntries, forkSessionId);
 
             await transcriptService.AppendEntriesAsync(
                 forkSessionId, forkEntries, context.CancellationToken).ConfigureAwait(false);
@@ -72,18 +56,43 @@ public sealed class ForkCommand : ChatCommandBase {
             var baseName = !string.IsNullOrEmpty(customTitle) ? customTitle : firstPrompt;
             var effectiveTitle = $"{baseName} (Branch)";
 
-            TerminalHelper.WriteLine($"{TerminalColors.Success}已创建对话分支{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.WriteLine($"  分支 ID: {forkSessionId}");
-            TerminalHelper.WriteLine($"  标题: {effectiveTitle}");
-            TerminalHelper.WriteLine($"  消息数: {forkEntries.Count}");
-            TerminalHelper.NewLine();
-            TerminalHelper.WriteLine($"使用 /resume {forkSessionId} 恢复到分支");
-            TerminalHelper.WriteLine($"使用 /resume {currentSessionId} 返回原始会话");
+            WriteForkSummary(forkSessionId, effectiveTitle, forkEntries.Count, currentSessionId);
         } catch (Exception ex) {
             ChatCommandBase.HandleError("创建分支", ex);
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private static List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> BuildForkEntries(
+        List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> mainEntries, string forkSessionId) {
+        var forkEntries = new List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry>();
+        foreach (var entry in mainEntries) {
+            forkEntries.Add(new JoinCode.Abstractions.LLM.Chat.TranscriptEntry {
+                SessionId = forkSessionId,
+                Role = entry.Role,
+                Content = entry.Content,
+                Timestamp = entry.Timestamp,
+                ModelId = entry.ModelId,
+                PromptTokens = entry.PromptTokens,
+                CompletionTokens = entry.CompletionTokens,
+                AgentId = entry.AgentId,
+                IsSidechain = false,
+                ToolName = entry.ToolName,
+                ToolUseId = entry.ToolUseId,
+            });
+        }
+        return forkEntries;
+    }
+
+    private static void WriteForkSummary(string forkSessionId, string effectiveTitle, int messageCount, string currentSessionId) {
+        TerminalHelper.WriteLine($"{TerminalColors.Success}已创建对话分支{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"  分支 ID: {forkSessionId}");
+        TerminalHelper.WriteLine($"  标题: {effectiveTitle}");
+        TerminalHelper.WriteLine($"  消息数: {messageCount}");
+        TerminalHelper.NewLine();
+        TerminalHelper.WriteLine($"使用 /resume {forkSessionId} 恢复到分支");
+        TerminalHelper.WriteLine($"使用 /resume {currentSessionId} 返回原始会话");
     }
 
     private static string DeriveFirstPrompt(IReadOnlyList<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> entries) {

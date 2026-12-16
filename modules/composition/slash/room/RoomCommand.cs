@@ -63,47 +63,7 @@ public sealed class RoomCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            switch (action) {
-                case "":
-                    await DefaultAsync(context, teamManager).ConfigureAwait(false);
-                    break;
-                case "new":
-                    await NewAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "ls":
-                case "list":
-                    await ListAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "in":
-                case "enter":
-                    await EnterAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "say":
-                case "next":
-                    await SayAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "log":
-                case "logs":
-                    await LogAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "who":
-                case "status":
-                    await WhoAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "topup":
-                    await TopUpAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
-                    break;
-                case "rejoin":
-                    await RejoinAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
-                    break;
-                case "model":
-                    await ModelAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
-                    break;
-                default:
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}未知子命令: {action}。{AnsiStyleEnumConstants.Reset}");
-                    PrintHelp();
-                    break;
-            }
+            await DispatchTeamActionAsync(context, action, teamManager, rest).ConfigureAwait(false);
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("已取消");
         } catch (Exception ex) when (ex is not OutOfMemoryException) {
@@ -112,6 +72,50 @@ public sealed class RoomCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private static async Task DispatchTeamActionAsync(ChatCommandContext context, string action, ITeamManager teamManager, string[] rest) {
+        switch (action) {
+            case "":
+                await DefaultAsync(context, teamManager).ConfigureAwait(false);
+                break;
+            case "new":
+                await NewAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "ls":
+            case "list":
+                await ListAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "in":
+            case "enter":
+                await EnterAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "say":
+            case "next":
+                await SayAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "log":
+            case "logs":
+                await LogAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "who":
+            case "status":
+                await WhoAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "topup":
+                await TopUpAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
+                break;
+            case "rejoin":
+                await RejoinAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
+                break;
+            case "model":
+                await ModelAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
+                break;
+            default:
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知子命令: {action}。{AnsiStyleEnumConstants.Reset}");
+                PrintHelp();
+                break;
+        }
     }
 
     /// <summary>

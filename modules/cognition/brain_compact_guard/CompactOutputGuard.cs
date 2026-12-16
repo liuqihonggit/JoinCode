@@ -72,74 +72,38 @@ public sealed class CompactOutputGuard : ServiceEntity {
     /// <returns>校验结果，包含合法性、失败原因、兜底级别和清洗后的摘要</returns>
     public CompactGuardResult Validate(string summary, int originalMessageChars) {
         if (string.IsNullOrEmpty(summary)) {
-            return new CompactGuardResult {
-                IsValid = false,
-                FailureReason = CompactGuardFailureReason.SummaryCollapsed,
-                FallbackLevel = CompactFallbackLevel.Truncate,
-                SanitizedSummary = string.Empty,
-                DiagnosticInfo = "Empty summary"
-            };
+            return CreateInvalid(CompactGuardFailureReason.SummaryCollapsed, CompactFallbackLevel.Truncate, string.Empty, "Empty summary");
         }
 
         var gibberishResult = GibberishDetector.Detect(summary);
         if (gibberishResult.IsGibberish) {
             _logger?.LogWarning("CompactOutputGuard: gibberish detected - {Reason}", gibberishResult.Reason);
-            return new CompactGuardResult {
-                IsValid = false,
-                FailureReason = CompactGuardFailureReason.GibberishDetected,
-                FallbackLevel = CompactFallbackLevel.Microcompact,
-                SanitizedSummary = summary,
-                DiagnosticInfo = gibberishResult.Reason
-            };
+            return CreateInvalid(CompactGuardFailureReason.GibberishDetected, CompactFallbackLevel.Microcompact, summary, gibberishResult.Reason);
         }
 
         var collapseResult = SummaryCollapseDetector.Detect(summary, originalMessageChars);
         if (collapseResult.IsCollapsed) {
             _logger?.LogWarning("CompactOutputGuard: summary collapsed - {Reason}", collapseResult.Reason);
-            return new CompactGuardResult {
-                IsValid = false,
-                FailureReason = CompactGuardFailureReason.SummaryCollapsed,
-                FallbackLevel = CompactFallbackLevel.Truncate,
-                SanitizedSummary = summary,
-                DiagnosticInfo = collapseResult.Reason
-            };
+            return CreateInvalid(CompactGuardFailureReason.SummaryCollapsed, CompactFallbackLevel.Truncate, summary, collapseResult.Reason);
         }
 
         var repetitionResult = SummaryRepetitionDetector.Detect(summary);
         if (repetitionResult.IsRepetition) {
             _logger?.LogWarning("CompactOutputGuard: repetition detected - {Reason}", repetitionResult.Reason);
             var sanitized = DeduplicateParagraphs(summary);
-            return new CompactGuardResult {
-                IsValid = false,
-                FailureReason = CompactGuardFailureReason.RepetitionDetected,
-                FallbackLevel = CompactFallbackLevel.Sanitize,
-                SanitizedSummary = sanitized,
-                DiagnosticInfo = repetitionResult.Reason
-            };
+            return CreateInvalid(CompactGuardFailureReason.RepetitionDetected, CompactFallbackLevel.Sanitize, sanitized, repetitionResult.Reason);
         }
 
         var formatResult = SummaryFormatValidator.Validate(summary);
         if (formatResult.HasInterventionContamination) {
             _logger?.LogWarning("CompactOutputGuard: intervention contamination detected");
             var sanitized = StripInterventionKeywords(summary);
-            return new CompactGuardResult {
-                IsValid = false,
-                FailureReason = CompactGuardFailureReason.InterventionContamination,
-                FallbackLevel = CompactFallbackLevel.Sanitize,
-                SanitizedSummary = sanitized,
-                DiagnosticInfo = formatResult.Reason
-            };
+            return CreateInvalid(CompactGuardFailureReason.InterventionContamination, CompactFallbackLevel.Sanitize, sanitized, formatResult.Reason);
         }
 
         if (formatResult.HasFormatError) {
             _logger?.LogWarning("CompactOutputGuard: format error - {Reason}", formatResult.Reason);
-            return new CompactGuardResult {
-                IsValid = false,
-                FailureReason = CompactGuardFailureReason.FormatInvalid,
-                FallbackLevel = CompactFallbackLevel.Sanitize,
-                SanitizedSummary = summary,
-                DiagnosticInfo = formatResult.Reason
-            };
+            return CreateInvalid(CompactGuardFailureReason.FormatInvalid, CompactFallbackLevel.Sanitize, summary, formatResult.Reason);
         }
 
         return new CompactGuardResult {
@@ -149,6 +113,16 @@ public sealed class CompactOutputGuard : ServiceEntity {
             SanitizedSummary = summary
         };
     }
+
+    private static CompactGuardResult CreateInvalid(
+        CompactGuardFailureReason failureReason, CompactFallbackLevel fallbackLevel, string sanitizedSummary, string? diagnosticInfo) =>
+        new() {
+            IsValid = false,
+            FailureReason = failureReason,
+            FallbackLevel = fallbackLevel,
+            SanitizedSummary = sanitizedSummary,
+            DiagnosticInfo = diagnosticInfo
+        };
 
     private static string DeduplicateParagraphs(string summary) {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

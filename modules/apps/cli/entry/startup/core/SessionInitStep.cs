@@ -15,20 +15,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         var host = context.Host;
         Diag.WriteLine($"[REPO-CASE] audit={JccFeatureFlags.RepoCaseAuditEnabled}");
 
-        host.Services.GetRequiredService<IPlanModeManager>().CleanupOldPlanFiles();
-
-        var housekeeping = host.Services.GetService<IHousekeepingService>();
-        housekeeping?.CleanupOldSessionFiles();
-
-        // 迁移旧扁平 .json 到每会话子目录(幂等,失败不阻塞启动)
-        var transcriptSvc = host.Services.GetService<ITranscriptService>();
-        if (transcriptSvc is not null) {
-            try {
-                await transcriptSvc.MigrateLegacyAsync(ct).ConfigureAwait(false);
-            } catch (Exception ex) when (ex is not OperationCanceledException) {
-                Diag.WriteLine($"[STEP] SessionInit: transcript migration failed: {ex.Message}");
-            }
-        }
+        var housekeeping = await RunHousekeepingAsync(host, ct).ConfigureAwait(false);
 
         var ctxMgr = host.Services.GetRequiredService<IChatContextManager>();
         housekeeping?.CleanupOldImageCaches(ctxMgr.SessionId);
@@ -56,10 +43,6 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         var sam = host.Services.GetRequiredService<SessionAdminMiddleware>();
         var ssm = host.Services.GetRequiredService<SessionSaveMiddleware>();
         var amp = host.Services.GetRequiredService<MiddlewarePipeline<ChatAdminContext>>();
-        var chatService = host.Services.GetRequiredService<IChatService>();
-        var codeService = host.Services.GetRequiredService<ICodeService>();
-        var planService = host.Services.GetRequiredService<IPlanService>();
-        var toolRegistry = host.Services.GetRequiredService<IToolRegistry>();
         var goalEngine = host.Services.GetService<IGoalEngine>();
         var cronTaskStore = host.Services.GetService<ICronTaskStore>();
 
@@ -70,6 +53,35 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         StartCodeIndexServiceBackground(host.Services, ct, context.IsNonInteractive);
 
         // 显式激活子代理卡死防护纵深防御体系（ADR 0106）— 协调器注册为 Singleton 但无消费方注入，DI 懒创建导致 Start() 永不调用
+        ActivateStallDefenseSafely(host);
+
+        var services = Cli.EngineServiceContext.FromServiceProvider(host.Services, goalEngine, cronTaskStore: cronTaskStore, workflowConfig: context.Config);
+        // T6：sessionId 同源 — 复用引擎工厂生成的 ID（transcript 落盘已下沉引擎管道，双方必须一致）
+        var engineSessionId = context.SessionId ?? host.Services.GetService<IChatContextManager>()?.SessionId;
+        context.SessionId = engineSessionId;
+        context.Session = await CreateSessionAsync(host, context, services, engineSessionId, ct).ConfigureAwait(false);
+        await next(context, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<IHousekeepingService?> RunHousekeepingAsync(IHost host, CancellationToken ct) {
+        host.Services.GetRequiredService<IPlanModeManager>().CleanupOldPlanFiles();
+
+        var housekeeping = host.Services.GetService<IHousekeepingService>();
+        housekeeping?.CleanupOldSessionFiles();
+
+        // 迁移旧扁平 .json 到每会话子目录(幂等,失败不阻塞启动)
+        var transcriptSvc = host.Services.GetService<ITranscriptService>();
+        if (transcriptSvc is not null) {
+            try {
+                await transcriptSvc.MigrateLegacyAsync(ct).ConfigureAwait(false);
+            } catch (Exception ex) when (ex is not OperationCanceledException) {
+                Diag.WriteLine($"[STEP] SessionInit: transcript migration failed: {ex.Message}");
+            }
+        }
+        return housekeeping;
+    }
+
+    private static void ActivateStallDefenseSafely(IHost host) {
         try {
             host.Services.GetService<Core.Agents.Coordinator.Liveness.SubAgentStallDefenseCoordinator>();
             Diag.WriteLine("[STEP] SubAgentStallDefenseCoordinator 激活成功");
@@ -77,16 +89,22 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
             Diag.WriteLine($"[STEP] SubAgentStallDefenseCoordinator 激活失败: {ex.GetType().FullName}: {ex.Message}");
             Diag.WriteLine($"[STEP] StackTrace:\n{ex.StackTrace}");
         }
+    }
 
-        var services = Cli.EngineServiceContext.FromServiceProvider(host.Services, goalEngine, cronTaskStore: cronTaskStore, workflowConfig: context.Config);
-        // T6：sessionId 同源 — 复用引擎工厂生成的 ID（transcript 落盘已下沉引擎管道，双方必须一致）
-        var engineSessionId = context.SessionId ?? host.Services.GetService<IChatContextManager>()?.SessionId;
-        context.SessionId = engineSessionId;
-        var session = new CliSession(chatService, codeService, planService, toolRegistry, host.Services.GetRequiredService<IFileSystem>(), services, sessionId: engineSessionId, agentMode: context.Options.IsNdjsonMode, includePartialMessages: context.Options.IncludePartialMessages);
+    private static async Task<CliSession> CreateSessionAsync(
+        IHost host, StartupContext context, Cli.EngineServiceContext services, string? engineSessionId, CancellationToken ct) {
+        var session = new CliSession(
+            host.Services.GetRequiredService<IChatService>(),
+            host.Services.GetRequiredService<ICodeService>(),
+            host.Services.GetRequiredService<IPlanService>(),
+            host.Services.GetRequiredService<IToolRegistry>(),
+            host.Services.GetRequiredService<IFileSystem>(),
+            services,
+            sessionId: engineSessionId,
+            agentMode: context.Options.IsNdjsonMode,
+            includePartialMessages: context.Options.IncludePartialMessages);
         await session.InitializeAsync(ct).ConfigureAwait(false);
-
-        context.Session = session;
-        await next(context, ct).ConfigureAwait(false);
+        return session;
     }
 
     private static async Task StartCronGoalBridgeAsync(IServiceProvider services, IGoalEngine? goalEngine, ICronTaskStore? cronTaskStore, CancellationToken ct) {

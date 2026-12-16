@@ -75,7 +75,32 @@ public static class SkillDescriptionTruncator {
     public static string FormatSkillsWithinBudget(IReadOnlyList<SkillDefinition> skills, int charBudget) {
         if (skills.Count == 0) return string.Empty;
 
-        // 分离 bundled 和非 bundled 技能
+        var (bundled, nonBundled) = PartitionSkills(skills);
+
+        // 第一层: 尝试全部完整显示
+        var fullText = BuildFullListing(skills);
+        if (fullText.Length <= charBudget) return fullText;
+
+        // 第二层: 分区处理 — bundled 不截断，其余共享剩余预算
+        var (bundledLines, bundledCharCount) = BuildBundledLines(bundled);
+        if (nonBundled.Count == 0) return string.Join('\n', bundledLines);
+
+        var remainingBudget = charBudget - bundledCharCount;
+        if (remainingBudget <= 0) return string.Join('\n', bundledLines);
+
+        var availableForDesc = remainingBudget - ComputeNameOverhead(nonBundled);
+        if (availableForDesc <= 0) {
+            // 极端退化: 仅显示名称
+            return BuildNameOnlyListing(bundledLines, nonBundled);
+        }
+
+        var maxDescLen = availableForDesc / nonBundled.Count;
+        if (maxDescLen < MinDescLength) return BuildNameOnlyListing(bundledLines, nonBundled);
+
+        return BuildTruncatedListing(bundledLines, nonBundled, maxDescLen);
+    }
+
+    private static (List<SkillDefinition> Bundled, List<SkillDefinition> NonBundled) PartitionSkills(IReadOnlyList<SkillDefinition> skills) {
         var bundled = new List<SkillDefinition>();
         var nonBundled = new List<SkillDefinition>();
         foreach (var skill in skills) {
@@ -84,70 +109,50 @@ public static class SkillDescriptionTruncator {
             else
                 nonBundled.Add(skill);
         }
+        return (bundled, nonBundled);
+    }
 
-        // 第一层: 尝试全部完整显示
+    private static string BuildFullListing(IReadOnlyList<SkillDefinition> skills) {
         var fullLines = new List<string>(skills.Count);
         foreach (var skill in skills) {
-            var desc = GetDescription(skill);
-            fullLines.Add($"- {skill.Name}: {desc}");
+            fullLines.Add($"- {skill.Name}: {GetDescription(skill)}");
         }
-        var fullText = string.Join('\n', fullLines);
-        if (fullText.Length <= charBudget) return fullText;
+        return string.Join('\n', fullLines);
+    }
 
-        // 第二层: 分区处理 — bundled 不截断，其余共享剩余预算
-        var bundledLines = new List<string>(bundled.Count);
-        var bundledCharCount = 0;
+    private static (List<string> Lines, int CharCount) BuildBundledLines(List<SkillDefinition> bundled) {
+        var lines = new List<string>(bundled.Count);
+        var charCount = 0;
         foreach (var skill in bundled) {
-            var desc = GetDescription(skill);
-            var line = $"- {skill.Name}: {desc}";
-            bundledLines.Add(line);
-            bundledCharCount += line.Length + 1; // +1 for newline
+            var line = $"- {skill.Name}: {GetDescription(skill)}";
+            lines.Add(line);
+            charCount += line.Length + 1; // +1 for newline
         }
+        return (lines, charCount);
+    }
 
-        if (nonBundled.Count == 0) {
-            return string.Join('\n', bundledLines);
-        }
-
-        var remainingBudget = charBudget - bundledCharCount;
-        if (remainingBudget <= 0) {
-            return string.Join('\n', bundledLines);
-        }
-
-        // 计算非 bundled 技能的名称开销
+    private static int ComputeNameOverhead(List<SkillDefinition> nonBundled) {
         var nameOverhead = 0;
         foreach (var skill in nonBundled) {
             nameOverhead += $"- {skill.Name}: ".Length + 1; // +1 for newline
         }
+        return nameOverhead;
+    }
 
-        var availableForDesc = remainingBudget - nameOverhead;
-        if (availableForDesc <= 0) {
-            // 极端退化: 仅显示名称
-            var nameOnlyLines = new List<string>(bundledLines.Count + nonBundled.Count);
-            nameOnlyLines.AddRange(bundledLines);
-            foreach (var skill in nonBundled) {
-                nameOnlyLines.Add($"- {skill.Name}");
-            }
-            return string.Join('\n', nameOnlyLines);
+    private static string BuildNameOnlyListing(List<string> bundledLines, List<SkillDefinition> nonBundled) {
+        var nameOnlyLines = new List<string>(bundledLines.Count + nonBundled.Count);
+        nameOnlyLines.AddRange(bundledLines);
+        foreach (var skill in nonBundled) {
+            nameOnlyLines.Add($"- {skill.Name}");
         }
+        return string.Join('\n', nameOnlyLines);
+    }
 
-        var maxDescLen = availableForDesc / nonBundled.Count;
-
-        // 第三层: 极端退化检查
-        if (maxDescLen < MinDescLength) {
-            var nameOnlyLines = new List<string>(bundledLines.Count + nonBundled.Count);
-            nameOnlyLines.AddRange(bundledLines);
-            foreach (var skill in nonBundled) {
-                nameOnlyLines.Add($"- {skill.Name}");
-            }
-            return string.Join('\n', nameOnlyLines);
-        }
-
-        // 正常截断
+    private static string BuildTruncatedListing(List<string> bundledLines, List<SkillDefinition> nonBundled, int maxDescLen) {
         var result = new List<string>(bundledLines.Count + nonBundled.Count);
         result.AddRange(bundledLines);
         foreach (var skill in nonBundled) {
-            var desc = GetDescription(skill);
-            var truncated = TruncateDescription(desc, maxDescLen);
+            var truncated = TruncateDescription(GetDescription(skill), maxDescLen);
             result.Add($"- {skill.Name}: {truncated}");
         }
         return string.Join('\n', result);

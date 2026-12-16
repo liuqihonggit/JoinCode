@@ -194,13 +194,23 @@ public class ErrorRecoveryToolHandlers {
         sb.AppendLine($"**错误信息**: {error_message}");
         sb.AppendLine();
 
-        var hasStaleMarkers = false;
-        var hasBranchConflict = false;
-
         sb.AppendLine("### 诊断结果");
 
+        var hasStaleMarkers = await AppendStaleMarkerDiagnosisAsync(sb, source_worktree_path, target_worktree_path, ct).ConfigureAwait(false);
+        var hasBranchConflict = await AppendBranchConflictDiagnosisAsync(sb, source_worktree_path, target_worktree_path, ct).ConfigureAwait(false);
+
+        sb.AppendLine();
+        sb.AppendLine("### 修复方案");
+        AppendMergeFixSuggestions(sb, hasStaleMarkers, hasBranchConflict);
+
+        return ToolResultBuilder.Success().WithText(sb.ToString()).Build();
+    }
+
+    private async Task<bool> AppendStaleMarkerDiagnosisAsync(
+        StringBuilder sb, string sourceWorktreePath, string targetWorktreePath, CancellationToken ct) {
+        var hasStaleMarkers = false;
         try {
-            var sourceStale = await _gitRunner.DetectStaleConflictMarkersAsync(source_worktree_path, ct).ConfigureAwait(false);
+            var sourceStale = await _gitRunner.DetectStaleConflictMarkersAsync(sourceWorktreePath, ct).ConfigureAwait(false);
             if (sourceStale.HasStaleMarkers) {
                 hasStaleMarkers = true;
                 sb.AppendLine($"- ⚠️ **源 worktree 存在遗留冲突标记**: {string.Join(", ", sourceStale.Files)}");
@@ -208,7 +218,7 @@ public class ErrorRecoveryToolHandlers {
                 sb.AppendLine("  需要手动解决冲突后重新 commit，或用 `git checkout -- <file>` 撤回");
             }
 
-            var targetStale = await _gitRunner.DetectStaleConflictMarkersAsync(target_worktree_path, ct).ConfigureAwait(false);
+            var targetStale = await _gitRunner.DetectStaleConflictMarkersAsync(targetWorktreePath, ct).ConfigureAwait(false);
             if (targetStale.HasStaleMarkers) {
                 hasStaleMarkers = true;
                 sb.AppendLine($"- ⚠️ **目标 worktree 存在遗留冲突标记**: {string.Join(", ", targetStale.Files)}");
@@ -222,16 +232,21 @@ public class ErrorRecoveryToolHandlers {
             _logger?.LogDebug(ex, "检测遗留冲突标记失败");
             sb.AppendLine("- 无法检测遗留冲突标记");
         }
+        return hasStaleMarkers;
+    }
 
+    private async Task<bool> AppendBranchConflictDiagnosisAsync(
+        StringBuilder sb, string sourceWorktreePath, string targetWorktreePath, CancellationToken ct) {
+        var hasBranchConflict = false;
         try {
-            var sourceBranchResult = await _gitRunner.ExecuteAsync("branch --show-current", source_worktree_path, ct).ConfigureAwait(false);
-            var targetBranchResult = await _gitRunner.ExecuteAsync("branch --show-current", target_worktree_path, ct).ConfigureAwait(false);
+            var sourceBranchResult = await _gitRunner.ExecuteAsync("branch --show-current", sourceWorktreePath, ct).ConfigureAwait(false);
+            var targetBranchResult = await _gitRunner.ExecuteAsync("branch --show-current", targetWorktreePath, ct).ConfigureAwait(false);
 
             var sourceBranch = sourceBranchResult.Success ? sourceBranchResult.Output.Trim() : "";
             var targetBranch = targetBranchResult.Success ? targetBranchResult.Output.Trim() : "";
 
             if (!string.IsNullOrEmpty(sourceBranch) && !string.IsNullOrEmpty(targetBranch)) {
-                var conflictCheck = await _gitRunner.DetectMergeConflictAsync(targetBranch, sourceBranch, target_worktree_path, ct).ConfigureAwait(false);
+                var conflictCheck = await _gitRunner.DetectMergeConflictAsync(targetBranch, sourceBranch, targetWorktreePath, ct).ConfigureAwait(false);
                 if (conflictCheck.HasConflict) {
                     hasBranchConflict = true;
                     sb.AppendLine($"- ⚠️ **分支合并冲突**: {targetBranch} ← {sourceBranch}");
@@ -244,9 +259,10 @@ public class ErrorRecoveryToolHandlers {
             _logger?.LogDebug(ex, "检测分支合并冲突失败");
             sb.AppendLine("- 无法检测分支合并冲突");
         }
+        return hasBranchConflict;
+    }
 
-        sb.AppendLine();
-        sb.AppendLine("### 修复方案");
+    private static void AppendMergeFixSuggestions(StringBuilder sb, bool hasStaleMarkers, bool hasBranchConflict) {
         if (hasStaleMarkers) {
             sb.AppendLine("1. **清理遗留冲突标记**:");
             sb.AppendLine("   - 检查冲突文件，手动解决冲突内容");
@@ -262,7 +278,5 @@ public class ErrorRecoveryToolHandlers {
         if (!hasStaleMarkers && !hasBranchConflict) {
             sb.AppendLine("- 冲突可能已在预检后自动解决，尝试重新执行 merge");
         }
-
-        return ToolResultBuilder.Success().WithText(sb.ToString()).Build();
     }
 }

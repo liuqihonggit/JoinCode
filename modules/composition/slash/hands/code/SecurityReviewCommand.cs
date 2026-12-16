@@ -104,6 +104,10 @@ RECENT COMMITS:
 
 DIFF CONTENT:
 {TruncateDiff(gitDiff, 30000)}
+""" + SecurityReviewPromptGuidance;
+    }
+
+    private const string SecurityReviewPromptGuidance = """
 
 ## Objective
 
@@ -164,7 +168,6 @@ For each vulnerability found:
 
 If no high-confidence vulnerabilities are found, state: "No high-confidence security vulnerabilities identified in the reviewed changes."
 """;
-    }
 
     private static string TruncateDiff(string diff, int maxLength) => StringTruncator.Truncate(diff, maxLength, "\n... (diff truncated)", suffixWithinLimit: false);
 

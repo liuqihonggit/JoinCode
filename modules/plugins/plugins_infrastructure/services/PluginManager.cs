@@ -421,38 +421,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
                 throw new FileNotFoundException(PluginErrors.ExternalExeNotFound(exePath), exePath);
             }
 
-            _deps.Logger?.LogInformation("正在加载外部插件: {PluginName} 从 {ExePath}", pluginName, exePath);
-
-            var utf8NoBom = new UTF8Encoding(false);
-            var startInfo = new ProcessStartInfo {
-                FileName = exePath,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardInput = true,
-                RedirectStandardError = true,
-                StandardOutputEncoding = utf8NoBom,
-                StandardErrorEncoding = utf8NoBom,
-                StandardInputEncoding = utf8NoBom,
-            };
-
-            var process = new Process { StartInfo = startInfo };
-            process.ErrorDataReceived += (sender, e) => {
-                if (!string.IsNullOrEmpty(e.Data)) {
-                    _deps.Logger?.LogWarning("外部插件 {PluginName} stderr: {Data}", pluginName, e.Data);
-                }
-            };
-
-            bool started;
-            try { started = process.Start(); } catch (Exception) { process.Dispose(); throw; }
-
-            if (!started) {
-                process.Dispose();
-                RecordPluginMetrics("external", "load", false);
-                throw new InvalidOperationException(PluginErrors.ExternalProcessStartFailed(exePath));
-            }
-
-            process.BeginErrorReadLine();
+            var process = StartExternalProcess(exePath, pluginName);
 
             var host = new ExternalPluginHost(pluginName, process, exePath, _deps.Logger);
 
@@ -469,6 +438,42 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
             RecordPluginMetrics("external", "load", false);
             throw;
         }
+    }
+
+    private Process StartExternalProcess(string exePath, string pluginName) {
+        _deps.Logger?.LogInformation("正在加载外部插件: {PluginName} 从 {ExePath}", pluginName, exePath);
+
+        var utf8NoBom = new UTF8Encoding(false);
+        var startInfo = new ProcessStartInfo {
+            FileName = exePath,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardInput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = utf8NoBom,
+            StandardErrorEncoding = utf8NoBom,
+            StandardInputEncoding = utf8NoBom,
+        };
+
+        var process = new Process { StartInfo = startInfo };
+        process.ErrorDataReceived += (sender, e) => {
+            if (!string.IsNullOrEmpty(e.Data)) {
+                _deps.Logger?.LogWarning("外部插件 {PluginName} stderr: {Data}", pluginName, e.Data);
+            }
+        };
+
+        bool started;
+        try { started = process.Start(); } catch (Exception) { process.Dispose(); throw; }
+
+        if (!started) {
+            process.Dispose();
+            RecordPluginMetrics("external", "load", false);
+            throw new InvalidOperationException(PluginErrors.ExternalProcessStartFailed(exePath));
+        }
+
+        process.BeginErrorReadLine();
+        return process;
     }
 
     /// <summary>

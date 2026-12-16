@@ -50,23 +50,9 @@ public sealed partial class CSharpSymbolExtractor {
         var lines = sourceCode.Split('\n');
         var chunks = new List<ChunkInfo>(symbols.Count);
 
-        var classFqnToLocation = new Dictionary<string, (int StartLine, int EndLine)>();
-        foreach (var symbol in symbols) {
-            if (!IsParentDocumentKind(symbol.Kind)) continue;
-            var sourceText = ExtractLineRange(lines, symbol.StartLine, symbol.EndLine);
-            if (string.IsNullOrWhiteSpace(sourceText)) continue;
-            classFqnToLocation[symbol.FullyQualifiedName] = (symbol.StartLine, symbol.EndLine);
-        }
+        var classFqnToLocation = BuildClassLocationMap(symbols, lines);
 
-        var hasTopLevelChildren = false;
-        foreach (var symbol in symbols) {
-            if (IsParentDocumentKind(symbol.Kind)) continue;
-            var parentFqn = GetParentFqn(symbol.FullyQualifiedName);
-            if (parentFqn is null || !classFqnToLocation.ContainsKey(parentFqn)) {
-                hasTopLevelChildren = true;
-                break;
-            }
-        }
+        var hasTopLevelChildren = HasTopLevelChildren(symbols, classFqnToLocation);
 
         var fileParentStartLine = 1;
         var fileParentEndLine = lines.Length;
@@ -77,26 +63,7 @@ public sealed partial class CSharpSymbolExtractor {
 
             var contentHash = HashUtility.ComputeContentHash(sourceText);
             var chunkId = HashUtility.ComputeContentHash($"{filePath}|{symbol.FullyQualifiedName}|{contentHash}");
-
-            string? parentFilePath = null;
-            var parentStartLine = 0;
-            var parentEndLine = 0;
-            string? parentSymbolFqn = null;
-
-            if (!IsParentDocumentKind(symbol.Kind)) {
-                var parentFqn = GetParentFqn(symbol.FullyQualifiedName);
-                if (parentFqn is not null && classFqnToLocation.TryGetValue(parentFqn, out var loc)) {
-                    parentFilePath = filePath;
-                    parentStartLine = loc.StartLine;
-                    parentEndLine = loc.EndLine;
-                    parentSymbolFqn = parentFqn;
-                } else if (hasTopLevelChildren) {
-                    parentFilePath = filePath;
-                    parentStartLine = fileParentStartLine;
-                    parentEndLine = fileParentEndLine;
-                    parentSymbolFqn = filePath;
-                }
-            }
+            var parent = ResolveParentLocation(symbol, classFqnToLocation, filePath, hasTopLevelChildren, fileParentStartLine, fileParentEndLine);
 
             chunks.Add(new ChunkInfo {
                 ChunkId = chunkId,
@@ -108,14 +75,58 @@ public sealed partial class CSharpSymbolExtractor {
                 LanguageId = "c-sharp",
                 ContentHash = contentHash,
                 SourceText = sourceText,
-                ParentFilePath = parentFilePath,
-                ParentStartLine = parentStartLine,
-                ParentEndLine = parentEndLine,
-                ParentSymbolFqn = parentSymbolFqn
+                ParentFilePath = parent.FilePath,
+                ParentStartLine = parent.StartLine,
+                ParentEndLine = parent.EndLine,
+                ParentSymbolFqn = parent.SymbolFqn
             });
         }
 
         return chunks;
+    }
+
+    private static Dictionary<string, (int StartLine, int EndLine)> BuildClassLocationMap(
+        IReadOnlyList<SymbolInfo> symbols, string[] lines) {
+        var map = new Dictionary<string, (int StartLine, int EndLine)>();
+        foreach (var symbol in symbols) {
+            if (!IsParentDocumentKind(symbol.Kind)) continue;
+            var sourceText = ExtractLineRange(lines, symbol.StartLine, symbol.EndLine);
+            if (string.IsNullOrWhiteSpace(sourceText)) continue;
+            map[symbol.FullyQualifiedName] = (symbol.StartLine, symbol.EndLine);
+        }
+        return map;
+    }
+
+    private static bool HasTopLevelChildren(
+        IReadOnlyList<SymbolInfo> symbols,
+        Dictionary<string, (int StartLine, int EndLine)> classFqnToLocation) {
+        foreach (var symbol in symbols) {
+            if (IsParentDocumentKind(symbol.Kind)) continue;
+            var parentFqn = GetParentFqn(symbol.FullyQualifiedName);
+            if (parentFqn is null || !classFqnToLocation.ContainsKey(parentFqn)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static (string? FilePath, int StartLine, int EndLine, string? SymbolFqn) ResolveParentLocation(
+        SymbolInfo symbol,
+        Dictionary<string, (int StartLine, int EndLine)> classFqnToLocation,
+        string filePath,
+        bool hasTopLevelChildren,
+        int fileParentStartLine,
+        int fileParentEndLine) {
+        if (IsParentDocumentKind(symbol.Kind)) return (null, 0, 0, null);
+
+        var parentFqn = GetParentFqn(symbol.FullyQualifiedName);
+        if (parentFqn is not null && classFqnToLocation.TryGetValue(parentFqn, out var loc)) {
+            return (filePath, loc.StartLine, loc.EndLine, parentFqn);
+        }
+        if (hasTopLevelChildren) {
+            return (filePath, fileParentStartLine, fileParentEndLine, filePath);
+        }
+        return (null, 0, 0, null);
     }
 
     /// <summary>

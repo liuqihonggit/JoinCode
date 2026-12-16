@@ -65,17 +65,8 @@ public class CronToolHandlers {
         [McpToolParameter("Whether this is a recurring task (default: true). Set to false for one-shot tasks.", Required = false)] bool? recurring = true,
         [McpToolParameter("Whether to persist the task to disk (default: false). Session-only tasks are lost when the session ends.", Required = false)] bool? durable = false,
         CancellationToken cancellationToken = default) {
-        if (!CronExpressionParser.IsValid(cron)) {
-            return ToolResultBuilder.Error()
-                .WithText($"Invalid cron expression: {cron}\nFormat: minute hour day month weekday\nExamples: \"0 9 * * *\" (daily 9am), \"0 */6 * * *\" (every 6h), \"0 9 * * 1-5\" (weekdays 9am)")
-                .Build();
-        }
-
-        if (string.IsNullOrWhiteSpace(prompt)) {
-            return ToolResultBuilder.Error()
-                .WithText("prompt cannot be empty")
-                .Build();
-        }
+        var inputError = ValidateCronInputs(cron, prompt);
+        if (inputError is not null) return inputError;
 
         var isRecurring = recurring ?? true;
         var isDurable = durable ?? false;
@@ -115,6 +106,26 @@ public class CronToolHandlers {
         // 对齐 TS: 创建后通知调度器刷新 — CronScheduler 的 Timer 会在下一个 tick 检测到新任务
         _schedulerRef?.NotifyTaskChanged();
 
+        return BuildCreateCronResponse(task, cron, isRecurring, isDurable, agentId, nextRun);
+    }
+
+    private static ToolResult? ValidateCronInputs(string cron, string prompt) {
+        if (!CronExpressionParser.IsValid(cron)) {
+            return ToolResultBuilder.Error()
+                .WithText($"Invalid cron expression: {cron}\nFormat: minute hour day month weekday\nExamples: \"0 9 * * *\" (daily 9am), \"0 */6 * * *\" (every 6h), \"0 9 * * 1-5\" (weekdays 9am)")
+                .Build();
+        }
+
+        if (string.IsNullOrWhiteSpace(prompt)) {
+            return ToolResultBuilder.Error()
+                .WithText("prompt cannot be empty")
+                .Build();
+        }
+        return null;
+    }
+
+    private static ToolResult BuildCreateCronResponse(
+        CronTask task, string cron, bool isRecurring, bool isDurable, string? agentId, long? nextRun) {
         var humanSchedule = CronToHuman(cron);
         var response = new StringBuilder();
         response.Append($"Created scheduled task {task.Id}: {humanSchedule} ({(isRecurring ? "recurring" : "one-shot")})");

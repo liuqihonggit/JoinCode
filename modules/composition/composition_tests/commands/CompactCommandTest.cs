@@ -96,7 +96,7 @@ public sealed class CompactCommandTest {
     }
 
     [Fact]
-    public async Task Execute_SummaryGenerationFails_StillCompactsWithFallback() {
+    public async Task Execute_SummaryGenerationFails_ReportsErrorAndKeepsHistory() {
         var (cmd, context, chat, _) = Arrange(history: CreateHistory());
         chat.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("网络错误"));
@@ -105,9 +105,24 @@ public sealed class CompactCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("生成摘要失败: 网络错误");
-        chat.Verify(c => c.CompactHistoryAsync("[无法生成摘要]", It.IsAny<CancellationToken>()), Times.Once,
-            "摘要生成失败应回退占位摘要继续压缩而非中断命令");
-        output.Should().Contain("上下文已压缩");
+        chat.Verify(c => c.CompactHistoryAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "摘要失败时不能用占位文案覆盖真实历史");
+        output.Should().NotContain("上下文已压缩");
+    }
+
+    [Fact]
+    public async Task Execute_FallbackResponse_WarnsAndDoesNotOverwriteHistory() {
+        var (cmd, context, chat, _) = Arrange(history: CreateHistory());
+        chat.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("抱歉，我无法生成回复。");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未生成摘要（模型或网络不可用）");
+        output.Should().NotContain("抱歉，我无法生成回复");
+        chat.Verify(c => c.CompactHistoryAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "模型兜底文案不能当作摘要写入历史");
     }
 
     [Fact]

@@ -50,9 +50,12 @@ public sealed class CompactCommand : ChatCommandBase {
             for (var attempt = 0; attempt < maxPtRetries; attempt++) {
                 try {
                     var summary = await GenerateSummaryFromHistoryAsync(history, context, customInstructions).ConfigureAwait(false);
-                    var compressedTokens = (summary?.Length ?? 0) / 4;
+                    if (summary is null) {
+                        return ChatCommandResult.Continue();
+                    }
+                    var compressedTokens = summary.Length / 4;
 
-                    await context.GetCommandServices().ChatService.CompactHistoryAsync(summary ?? "[无摘要]", context.CancellationToken).ConfigureAwait(false);
+                    await context.GetCommandServices().ChatService.CompactHistoryAsync(summary, context.CancellationToken).ConfigureAwait(false);
 
                     var fallbackData = new CompactSummaryData {
                         MessagesSummarized = messageCount,
@@ -80,12 +83,15 @@ public sealed class CompactCommand : ChatCommandBase {
             // 最终失败
             try {
                 var summary = await GenerateSummaryFromHistoryAsync(history, context, customInstructions).ConfigureAwait(false);
-                await context.GetCommandServices().ChatService.CompactHistoryAsync(summary ?? "[无摘要]", context.CancellationToken).ConfigureAwait(false);
+                if (summary is null) {
+                    return ChatCommandResult.Continue();
+                }
+                await context.GetCommandServices().ChatService.CompactHistoryAsync(summary, context.CancellationToken).ConfigureAwait(false);
                 return ChatCommandResult.ContinueWith(new CompactSummaryData {
                     MessagesSummarized = messageCount,
                     Direction = CompactDirection.UpTo,
                     OriginalTokens = originalTokens,
-                    CompressedTokens = (summary?.Length ?? 0) / 4,
+                    CompressedTokens = summary.Length / 4,
                 });
             } catch (Exception ex) {
                 HandleError("生成摘要", ex);
@@ -111,7 +117,7 @@ public sealed class CompactCommand : ChatCommandBase {
     /// <summary>
     /// 使用结构化 Prompt 生成摘要 — 对齐 TS compactConversation
     /// </summary>
-    private async Task<string> GenerateSummaryFromHistoryAsync(IReadOnlyList<ApiMessageRecord> history, ChatCommandContext context, string? customInstructions) {
+    private async Task<string?> GenerateSummaryFromHistoryAsync(IReadOnlyList<ApiMessageRecord> history, ChatCommandContext context, string? customInstructions) {
         if (history.Count == 0) {
             return "[无对话内容可压缩]";
         }
@@ -121,10 +127,14 @@ public sealed class CompactCommand : ChatCommandBase {
 
         try {
             var rawSummary = await context.GetCommandServices().ChatService.SendMessageAsync(compactPrompt, context.CancellationToken).ConfigureAwait(false);
-            return Core.Prompts.Templates.Memory.CompactPromptTemplate.FormatCompactSummary(rawSummary ?? "[无摘要]");
+            if (ChatCommandBase.IsEmptyResponseFallback(rawSummary)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成摘要（模型或网络不可用），未执行压缩；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
+                return null;
+            }
+            return Core.Prompts.Templates.Memory.CompactPromptTemplate.FormatCompactSummary(rawSummary);
         } catch (Exception ex) {
             HandleError("生成摘要", ex);
-            return "[无法生成摘要]";
+            return null;
         }
     }
 

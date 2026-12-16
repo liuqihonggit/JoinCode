@@ -378,57 +378,57 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
                 await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
             }
         }
+    }
 
-        async Task<bool> RunBlocksSecondForkCoreAsync() {
-            var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-            var bgAgent = new AgentBase(new AgentCreateContext { Task = "Background fork" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
-            var syncAgent = new AgentBase(new AgentCreateContext { Task = "Sync fork" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
-            var agentQueue = new Queue<AgentBase>(new[] { bgAgent, syncAgent });
+    private async Task<bool> RunBlocksSecondForkCoreAsync() {
+        var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
+        var bgAgent = new AgentBase(new AgentCreateContext { Task = "Background fork" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
+        var syncAgent = new AgentBase(new AgentCreateContext { Task = "Sync fork" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
+        var agentQueue = new Queue<AgentBase>(new[] { bgAgent, syncAgent });
 
-            var bgAgentResult = new SubAgentResult { AgentId = "bg-agent", IsSuccess = true, Output = "BG done" };
-            var bgDelayTask = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => bgAgentResult, TaskScheduler.Default);
+        var bgAgentResult = new SubAgentResult { AgentId = "bg-agent", IsSuccess = true, Output = "BG done" };
+        var bgDelayTask = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => bgAgentResult, TaskScheduler.Default);
 
-            _lifecycleManagerMock
-                .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
-                .ReturnsAsync((string _, SubAgentOptions _, CancellationToken _, string? _) => agentQueue.Dequeue());
-            _lifecycleManagerMock
-                .Setup(x => x.ExecuteAsync(bgAgent, It.IsAny<CancellationToken>()))
-                .Returns(bgDelayTask);
-            _lifecycleManagerMock
-                .Setup(x => x.ExecuteAsync(syncAgent, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new SubAgentResult { AgentId = "sync-agent", IsSuccess = true, Output = "Sync done" });
+        _lifecycleManagerMock
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .ReturnsAsync((string _, SubAgentOptions _, CancellationToken _, string? _) => agentQueue.Dequeue());
+        _lifecycleManagerMock
+            .Setup(x => x.ExecuteAsync(bgAgent, It.IsAny<CancellationToken>()))
+            .Returns(bgDelayTask);
+        _lifecycleManagerMock
+            .Setup(x => x.ExecuteAsync(syncAgent, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SubAgentResult { AgentId = "sync-agent", IsSuccess = true, Output = "Sync done" });
 
-            await using var manager = new ForkSubAgentManagerActor(
-                CreatePipeline(),
-                new ForkManagerDependencies(_lifecycleManagerMock.Object, _messageBrokerMock.Object),
-                NullLogger<ForkSubAgentManagerActor>.Instance,
-                null,
-                new SubAgentConcurrencyOptions { MaxConcurrentForks = 1 });
+        await using var manager = new ForkSubAgentManagerActor(
+            CreatePipeline(),
+            new ForkManagerDependencies(_lifecycleManagerMock.Object, _messageBrokerMock.Object),
+            NullLogger<ForkSubAgentManagerActor>.Instance,
+            null,
+            new SubAgentConcurrencyOptions { MaxConcurrentForks = 1 });
 
-            var bgResult = await manager.ForkAsync(new ForkOptions {
-                ParentSessionId = "parent-bg",
-                TaskDescription = "BG",
-                RunInBackground = true,
-            }).ConfigureAwait(true);
-            bgResult.State.Should().Be(ForkState.Running);
+        var bgResult = await manager.ForkAsync(new ForkOptions {
+            ParentSessionId = "parent-bg",
+            TaskDescription = "BG",
+            RunInBackground = true,
+        }).ConfigureAwait(true);
+        bgResult.State.Should().Be(ForkState.Running);
 
-            var secondForkCompleted = false;
-            _ = FireAndForgetTask<Core.Utils.Unit>.Run(async ct => {
-                try {
-                    await manager.ForkAsync(new ForkOptions {
-                        ParentSessionId = "parent-sync",
-                        TaskDescription = "Sync",
-                    }).ConfigureAwait(true);
-                    secondForkCompleted = true;
-                } catch (System.TimeoutException ex) {
-                    Console.WriteLine($"[Retry] 第二个 fork 锁超时(预期,后台仍持有): {ex.Message}");
-                }
-            }, "second-fork-attempt");
+        var secondForkCompleted = false;
+        _ = FireAndForgetTask<Core.Utils.Unit>.Run(async ct => {
+            try {
+                await manager.ForkAsync(new ForkOptions {
+                    ParentSessionId = "parent-sync",
+                    TaskDescription = "Sync",
+                }).ConfigureAwait(true);
+                secondForkCompleted = true;
+            } catch (System.TimeoutException ex) {
+                Console.WriteLine($"[Retry] 第二个 fork 锁超时(预期,后台仍持有): {ex.Message}");
+            }
+        }, "second-fork-attempt");
 
-            await WaitUntilAsync(() => manager.InputCount == 0, TimeSpan.FromMilliseconds(500));
-            await Task.Delay(500);
-            return secondForkCompleted;
-        }
+        await WaitUntilAsync(() => manager.InputCount == 0, TimeSpan.FromMilliseconds(500));
+        await Task.Delay(500);
+        return secondForkCompleted;
     }
 
     /// <summary>

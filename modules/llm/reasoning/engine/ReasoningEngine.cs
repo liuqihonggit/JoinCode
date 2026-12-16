@@ -240,61 +240,22 @@ public sealed class ReasoningEngine : IReasoningEngine {
         _budget.IncrementRound();
         RecordTokenUsage(_options.RoundOverheadTokens);
 
-        var context = new ReasoningContext {
-            AllItems = GetAllItems(),
-            AllEvidence = GetAllEvidence(),
-            Dag = _dag,
-            Options = _options,
-            ConeOrchestrator = _coneOrchestrator,
-
-        };
-
         if (_agents.TryGetValue(AgentRole.Prosecutor, out var prosecutor)) {
-            var prosAction = await prosecutor.ReasonAsync(context, ct).ConfigureAwait(false);
+            var prosAction = await prosecutor.ReasonAsync(CreateReasoningContext(), ct).ConfigureAwait(false);
             ApplyAgentAction(prosAction);
         }
 
-        if (_coneOrchestrator.GetRole(AgentRole.Defender) is { } defCone &&
-            _coneOrchestrator.GetRole(AgentRole.Prosecutor) is { } prosCone) {
-            var latestProsFragments = prosCone.ActiveFragmentIds.Take(3).ToList();
-            foreach (var fragId in latestProsFragments) {
-                _coneOrchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, fragId, out _);
-            }
-        }
-
-        context = new ReasoningContext {
-            AllItems = GetAllItems(),
-            AllEvidence = GetAllEvidence(),
-            Dag = _dag,
-            Options = _options,
-            ConeOrchestrator = _coneOrchestrator,
-
-        };
+        TransferConeFragments(AgentRole.Prosecutor, AgentRole.Defender);
 
         if (_agents.TryGetValue(AgentRole.Defender, out var defender)) {
-            var defAction = await defender.ReasonAsync(context, ct).ConfigureAwait(false);
+            var defAction = await defender.ReasonAsync(CreateReasoningContext(), ct).ConfigureAwait(false);
             ApplyAgentAction(defAction);
         }
 
-        if (_coneOrchestrator.GetRole(AgentRole.Judge) is { } judgeCone &&
-            _coneOrchestrator.GetRole(AgentRole.Defender) is { } defCone2) {
-            var latestDefFragments = defCone2.ActiveFragmentIds.Take(3).ToList();
-            foreach (var fragId in latestDefFragments) {
-                _coneOrchestrator.TryTransferFragment(AgentRole.Defender, AgentRole.Judge, fragId, out _);
-            }
-        }
-
-        context = new ReasoningContext {
-            AllItems = GetAllItems(),
-            AllEvidence = GetAllEvidence(),
-            Dag = _dag,
-            Options = _options,
-            ConeOrchestrator = _coneOrchestrator,
-
-        };
+        TransferConeFragments(AgentRole.Defender, AgentRole.Judge);
 
         if (_agents.TryGetValue(AgentRole.Judge, out var judge)) {
-            var judgeAction = await judge.ReasonAsync(context, ct).ConfigureAwait(false);
+            var judgeAction = await judge.ReasonAsync(CreateReasoningContext(), ct).ConfigureAwait(false);
             ApplyVerdicts(judgeAction.Verdicts);
         }
 
@@ -303,6 +264,26 @@ public sealed class ReasoningEngine : IReasoningEngine {
         }
 
         _lastRunAt = DateTime.UtcNow;
+    }
+
+    private ReasoningContext CreateReasoningContext() =>
+        new() {
+            AllItems = GetAllItems(),
+            AllEvidence = GetAllEvidence(),
+            Dag = _dag,
+            Options = _options,
+            ConeOrchestrator = _coneOrchestrator,
+        };
+
+    private void TransferConeFragments(AgentRole fromRole, AgentRole toRole) {
+        if (_coneOrchestrator.GetRole(toRole) is not { } toCone ||
+            _coneOrchestrator.GetRole(fromRole) is not { } fromCone) {
+            return;
+        }
+        var latestFragments = fromCone.ActiveFragmentIds.Take(3).ToList();
+        foreach (var fragId in latestFragments) {
+            _coneOrchestrator.TryTransferFragment(fromRole, toRole, fragId, out _);
+        }
     }
 
     /// <summary>

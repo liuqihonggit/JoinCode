@@ -148,25 +148,9 @@ public static class MeetingControl {
             return Fail($"代理 {trimmedId} 不是团队 {teamId} 的成员（/room who 可查成员表）");
         }
 
-        var quotaLine = string.Empty;
-        if (addQuota > 0m) {
-            if (member.Model is not { } modelRef) {
-                return Fail($"成员 {trimmedId} 未挂模型，无法加额度", "先用 /room model <成员> <模型> 挂上模型");
-            }
-
-            var oldQuota = modelRef.QuotaUsd;
-            var newQuota = (oldQuota ?? 0m) + addQuota;
-            var modelResult = await teamManager
-                .SetMemberModelAsync(teamId, trimmedId, modelRef with { QuotaUsd = newQuota }, cancellationToken)
-                .ConfigureAwait(false);
-            if (!modelResult.Success) {
-                return Fail(modelResult.ErrorMessage ?? "加额度失败");
-            }
-
-            quotaLine = oldQuota is { } before
-                ? $"成员额度: {MeetingBudget.FormatUsd(before)} → {MeetingBudget.FormatUsd(newQuota)} USD"
-                : $"成员额度: 未单设 → {MeetingBudget.FormatUsd(newQuota)} USD（本次起该成员受成员级额度约束）";
-        }
+        var (quotaLine, quotaFailure) = await ApplyRejoinQuotaAsync(
+            teamManager, teamId, trimmedId, member, addQuota, cancellationToken).ConfigureAwait(false);
+        if (quotaFailure is not null) return quotaFailure;
 
         var budget = await teamManager.GetBudgetAsync(teamId, cancellationToken).ConfigureAwait(false);
         var offlineRecord = budget.OfflineOf(trimmedId);
@@ -188,6 +172,46 @@ public static class MeetingControl {
             missed = messages.Count(m => m.Timestamp > record.AtUtc);
         }
 
+        return new MeetingActionResult {
+            Success = true,
+            Lines = BuildRejoinLines(trimmedId, quotaLine, offlineRecord, missed, member.IsActive),
+        };
+    }
+
+    private static async Task<(string QuotaLine, MeetingActionResult? Failure)> ApplyRejoinQuotaAsync(
+        ITeamManager teamManager,
+        string teamId,
+        string trimmedId,
+        TeamMemberInfo member,
+        decimal addQuota,
+        CancellationToken cancellationToken) {
+        if (addQuota <= 0m) return (string.Empty, null);
+
+        if (member.Model is not { } modelRef) {
+            return (string.Empty, Fail($"成员 {trimmedId} 未挂模型，无法加额度", "先用 /room model <成员> <模型> 挂上模型"));
+        }
+
+        var oldQuota = modelRef.QuotaUsd;
+        var newQuota = (oldQuota ?? 0m) + addQuota;
+        var modelResult = await teamManager
+            .SetMemberModelAsync(teamId, trimmedId, modelRef with { QuotaUsd = newQuota }, cancellationToken)
+            .ConfigureAwait(false);
+        if (!modelResult.Success) {
+            return (string.Empty, Fail(modelResult.ErrorMessage ?? "加额度失败"));
+        }
+
+        var quotaLine = oldQuota is { } before
+            ? $"成员额度: {MeetingBudget.FormatUsd(before)} → {MeetingBudget.FormatUsd(newQuota)} USD"
+            : $"成员额度: 未单设 → {MeetingBudget.FormatUsd(newQuota)} USD（本次起该成员受成员级额度约束）";
+        return (quotaLine, null);
+    }
+
+    private static List<string> BuildRejoinLines(
+        string trimmedId,
+        string quotaLine,
+        MemberOfflineRecord? offlineRecord,
+        int missed,
+        bool wasActive) {
         var lines = new List<string> { $"成员 {trimmedId} 已复会（重新入座）" };
         if (quotaLine.Length > 0) {
             lines.Add(quotaLine);
@@ -195,15 +219,14 @@ public static class MeetingControl {
         if (offlineRecord is { } frozen) {
             lines.Add($"冻结原因: {frozen.Status} · {frozen.Reason}");
             lines.Add($"离线期间新消息: {missed} 条（自 {frozen.AtUtc.ToLocalTime():MM-dd HH:mm}）");
-        } else if (member.IsActive) {
+        } else if (wasActive) {
             lines.Add("该成员本就在线；连续错误计数已清零。");
         } else {
             lines.Add("此前无冻结记录（可能被手动停权），已重新激活。");
         }
         lines.Add($"下线期间的上下文不会丢：下一轮会把最近 {MeetingTurnRunner.ContextMessageLimit} 条消息带进提示词。");
         lines.Add("轮盘不插队——复会只是回到队列，这一回合轮到谁由当前游标决定。");
-
-        return new MeetingActionResult { Success = true, Lines = lines };
+        return lines;
     }
 
     /// <summary>
@@ -242,6 +265,39 @@ public static class MeetingControl {
         }
 
         var current = member.Model;
+        var validationFailure = ValidateModelPatch(trimmedId, current, patch, isProtocolEnabled);
+        if (validationFailure is not null) return validationFailure;
+
+        var nextProvider = !string.IsNullOrWhiteSpace(patch.Provider) ? patch.Provider?.Trim() : current?.Provider;
+        var nextModelId = string.IsNullOrWhiteSpace(patch.ModelId) ? current?.ModelId : patch.ModelId?.Trim();
+        var nextApiKeyEnv = patch.PatchApiKeyEnv
+            ? patch.ApiKeyEnv ?? string.Empty
+            : current?.ApiKeyEnv ?? string.Empty;
+
+        var nextRef = new ModelRef {
+            Provider = nextProvider ?? string.Empty,
+            ModelId = nextModelId ?? string.Empty,
+            Endpoint = string.IsNullOrWhiteSpace(patch.Endpoint) ? current?.Endpoint : patch.Endpoint.Trim(),
+            ApiKeyEnv = nextApiKeyEnv,
+            QuotaUsd = patch.PatchQuota ? patch.QuotaUsd : current?.QuotaUsd,
+        };
+
+        var result = await teamManager.SetMemberModelAsync(teamId, trimmedId, nextRef, cancellationToken).ConfigureAwait(false);
+        if (!result.Success) {
+            return Fail(result.ErrorMessage ?? "更新成员模型失败");
+        }
+
+        return Success(
+            $"成员 {trimmedId} 的模型画像已更新",
+            $"  provider: {nextRef.Provider} · model: {nextRef.ModelId}",
+            $"  endpoint: {(string.IsNullOrWhiteSpace(nextRef.Endpoint) ? "全局端点" : nextRef.Endpoint)}",
+            $"  密钥环境变量: {(string.IsNullOrWhiteSpace(nextRef.ApiKeyEnv) ? "未设置（免密钥反代）" : nextRef.ApiKeyEnv)}",
+            $"  成员额度: {(nextRef.QuotaUsd is { } q ? $"{MeetingBudget.FormatUsd(q)} USD" : "仅用总池")}",
+            "改动下一回合生效；该成员的在线状态与历史记录不受影响。");
+    }
+
+    private static MeetingActionResult? ValidateModelPatch(
+        string trimmedId, ModelRef? current, MemberModelPatch patch, Func<string, bool>? isProtocolEnabled) {
         if (current is null && (string.IsNullOrWhiteSpace(patch.ModelId) || string.IsNullOrWhiteSpace(patch.Provider))) {
             return Fail(
                 $"成员 {trimmedId} 尚未挂模型，本次必须同时给模型与协议",
@@ -274,32 +330,7 @@ public static class MeetingControl {
         if (string.IsNullOrWhiteSpace(nextModelId)) {
             return Fail("model 不能为空");
         }
-
-        var nextQuota = patch.PatchQuota ? patch.QuotaUsd : current?.QuotaUsd;
-        var nextApiKeyEnv = patch.PatchApiKeyEnv
-            ? patch.ApiKeyEnv ?? string.Empty
-            : current?.ApiKeyEnv ?? string.Empty;
-
-        var nextRef = new ModelRef {
-            Provider = nextProvider,
-            ModelId = nextModelId,
-            Endpoint = string.IsNullOrWhiteSpace(patch.Endpoint) ? current?.Endpoint : patch.Endpoint.Trim(),
-            ApiKeyEnv = nextApiKeyEnv,
-            QuotaUsd = nextQuota,
-        };
-
-        var result = await teamManager.SetMemberModelAsync(teamId, trimmedId, nextRef, cancellationToken).ConfigureAwait(false);
-        if (!result.Success) {
-            return Fail(result.ErrorMessage ?? "更新成员模型失败");
-        }
-
-        return Success(
-            $"成员 {trimmedId} 的模型画像已更新",
-            $"  provider: {nextRef.Provider} · model: {nextRef.ModelId}",
-            $"  endpoint: {(string.IsNullOrWhiteSpace(nextRef.Endpoint) ? "全局端点" : nextRef.Endpoint)}",
-            $"  密钥环境变量: {(string.IsNullOrWhiteSpace(nextRef.ApiKeyEnv) ? "未设置（免密钥反代）" : nextRef.ApiKeyEnv)}",
-            $"  成员额度: {(nextRef.QuotaUsd is { } q ? $"{MeetingBudget.FormatUsd(q)} USD" : "仅用总池")}",
-            "改动下一回合生效；该成员的在线状态与历史记录不受影响。");
+        return null;
     }
 
     private static MeetingActionResult Fail(string error, params string[] hints) => new() {

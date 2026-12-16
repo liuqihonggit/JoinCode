@@ -107,19 +107,10 @@ public partial class FileToolHandlers {
         }
 
         // ── 统一写入防御链 — replacement 可能含密钥，必须检测 ──
-        var safety = await _writeDefense
-            .Begin(file_path, replacement, FileOperationType.EditRegex, "editing")
-            .Then(_writeDefense.RejectUncPath)           // UNC 路径拒绝
-            .Then(_writeDefense.RejectNotebookEdit)      // .ipynb 拒绝
-            .Then(_writeDefense.ResolveSandboxAsync)     // 沙箱路径解析
-            .Then(_writeDefense.CheckTeamMemSecrets)     // 团队密钥检测（replacement 可能含密钥）
-            .Then(_writeDefense.RequireReadBeforeWrite)  // 写前读校验
-            .Then(_writeDefense.GuardStaleWriteAsync)    // 脏写保护
-            .Then(_writeDefense.BackupBeforeWriteAsync)  // 写前备份
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-
-        if (safety.Rejection is not null) return safety.Rejection;
-        file_path = safety.Context.ResolvedPath;
+        var (regexRejection, regexResolvedPath) = await RunWriteDefenseAsync(
+            file_path, replacement, FileOperationType.EditRegex, "editing", rejectNotebook: true, checkSecrets: true, cancellationToken).ConfigureAwait(false);
+        if (regexRejection is not null) return regexRejection;
+        file_path = regexResolvedPath;
 
         // ── 执行正则编辑 ──
         FileEditResult result;
@@ -181,19 +172,10 @@ public partial class FileToolHandlers {
         }
 
         // ── 统一写入防御链 — new_content 可能含密钥，必须检测 ──
-        var safety = await _writeDefense
-            .Begin(file_path, new_content, FileOperationType.InsertLines, "inserting")
-            .Then(_writeDefense.RejectUncPath)           // UNC 路径拒绝
-            .Then(_writeDefense.RejectNotebookEdit)      // .ipynb 拒绝
-            .Then(_writeDefense.ResolveSandboxAsync)     // 沙箱路径解析
-            .Then(_writeDefense.CheckTeamMemSecrets)     // 团队密钥检测（new_content 可能含密钥）
-            .Then(_writeDefense.RequireReadBeforeWrite)  // 写前读校验
-            .Then(_writeDefense.GuardStaleWriteAsync)    // 脏写保护
-            .Then(_writeDefense.BackupBeforeWriteAsync)  // 写前备份
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-
-        if (safety.Rejection is not null) return safety.Rejection;
-        file_path = safety.Context.ResolvedPath;
+        var (insertRejection, insertResolvedPath) = await RunWriteDefenseAsync(
+            file_path, new_content, FileOperationType.InsertLines, "inserting", rejectNotebook: true, checkSecrets: true, cancellationToken).ConfigureAwait(false);
+        if (insertRejection is not null) return insertRejection;
+        file_path = insertResolvedPath;
 
         // ── 执行插入行 ──
         FileLineEditResult result;
@@ -255,18 +237,10 @@ public partial class FileToolHandlers {
         }
 
         // ── 统一写入防御链 — 删除行不引入新内容，跳过密钥检测（ContentToCheck=null） ──
-        var safety = await _writeDefense
-            .Begin(file_path, null, FileOperationType.DeleteLines, "deleting lines")
-            .Then(_writeDefense.RejectUncPath)           // UNC 路径拒绝
-            .Then(_writeDefense.RejectNotebookEdit)      // .ipynb 拒绝
-            .Then(_writeDefense.ResolveSandboxAsync)     // 沙箱路径解析
-            .Then(_writeDefense.RequireReadBeforeWrite)  // 写前读校验
-            .Then(_writeDefense.GuardStaleWriteAsync)    // 脏写保护
-            .Then(_writeDefense.BackupBeforeWriteAsync)  // 写前备份
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-
-        if (safety.Rejection is not null) return safety.Rejection;
-        file_path = safety.Context.ResolvedPath;
+        var (deleteRejection, deleteResolvedPath) = await RunWriteDefenseAsync(
+            file_path, null, FileOperationType.DeleteLines, "deleting lines", rejectNotebook: true, checkSecrets: false, cancellationToken).ConfigureAwait(false);
+        if (deleteRejection is not null) return deleteRejection;
+        file_path = deleteResolvedPath;
 
         // ── 执行删除行 ──
         FileLineEditResult result;

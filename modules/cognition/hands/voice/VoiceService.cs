@@ -162,56 +162,59 @@ public sealed partial class VoiceService : ActorBase<IVoiceCommand, Unit>, IVoic
         }
 
         if (command is StopRecordingCmd cmd) {
-            try {
-                _recordingCts?.Cancel();
-                SetState(VoiceRecordingState.Processing);
+            await StopRecordingAsync(cmd).ConfigureAwait(false);
+        }
+    }
 
-                var duration = _clock.GetUtcNow() - _recordingStartTime;
-                var audioData = _recordingStream?.ToArray() ?? Array.Empty<byte>();
+    private async ValueTask StopRecordingAsync(StopRecordingCmd cmd) {
+        try {
+            _recordingCts?.Cancel();
+            SetState(VoiceRecordingState.Processing);
 
-                _recordingStream?.Dispose();
-                _recordingStream = null;
+            var duration = _clock.GetUtcNow() - _recordingStartTime;
+            var audioData = _recordingStream?.ToArray() ?? Array.Empty<byte>();
 
-                if (audioData.Length == 0) {
-                    SetState(VoiceRecordingState.Idle);
-                    Become(Handle);
-                    cmd.Tcs.TrySetResult(new VoiceRecordingResult {
-                        Success = false,
-                        AudioData = audioData,
-                        Duration = duration,
-                        ErrorMessage = L.T(StringKey.VoiceRecordingDataEmpty)
-                    });
-                    return;
-                }
+            _recordingStream?.Dispose();
+            _recordingStream = null;
 
-                string? transcription = null;
-                try {
-                    transcription = await TranscribeAsync(audioData, _options.WhisperLanguage, cmd.Ct).ConfigureAwait(false);
-                } catch (Exception ex) {
-                    _logger?.LogError(ex, L.T(StringKey.VoiceTranscriptionFailed));
-                }
-
+            if (audioData.Length == 0) {
                 SetState(VoiceRecordingState.Idle);
-                Become(Handle);
-                _logger?.LogInformation(L.T(StringKey.VoiceRecordingComplete, duration.TotalMilliseconds, transcription?.Length ?? 0));
-
-                cmd.Tcs.TrySetResult(new VoiceRecordingResult {
-                    Success = true,
-                    AudioData = audioData,
-                    Duration = duration,
-                    Transcription = transcription
-                });
-            } catch (Exception ex) {
-                SetState(VoiceRecordingState.Error);
                 Become(Handle);
                 cmd.Tcs.TrySetResult(new VoiceRecordingResult {
                     Success = false,
-                    AudioData = Array.Empty<byte>(),
-                    Duration = TimeSpan.Zero,
-                    ErrorMessage = ex.Message
+                    AudioData = audioData,
+                    Duration = duration,
+                    ErrorMessage = L.T(StringKey.VoiceRecordingDataEmpty)
                 });
+                return;
             }
-            return;
+
+            string? transcription = null;
+            try {
+                transcription = await TranscribeAsync(audioData, _options.WhisperLanguage, cmd.Ct).ConfigureAwait(false);
+            } catch (Exception ex) {
+                _logger?.LogError(ex, L.T(StringKey.VoiceTranscriptionFailed));
+            }
+
+            SetState(VoiceRecordingState.Idle);
+            Become(Handle);
+            _logger?.LogInformation(L.T(StringKey.VoiceRecordingComplete, duration.TotalMilliseconds, transcription?.Length ?? 0));
+
+            cmd.Tcs.TrySetResult(new VoiceRecordingResult {
+                Success = true,
+                AudioData = audioData,
+                Duration = duration,
+                Transcription = transcription
+            });
+        } catch (Exception ex) {
+            SetState(VoiceRecordingState.Error);
+            Become(Handle);
+            cmd.Tcs.TrySetResult(new VoiceRecordingResult {
+                Success = false,
+                AudioData = Array.Empty<byte>(),
+                Duration = TimeSpan.Zero,
+                ErrorMessage = ex.Message
+            });
         }
     }
 

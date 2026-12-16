@@ -60,6 +60,41 @@ public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
         }
     }
 
+    private async Task<GitHubApiResponse?> HandleSendExceptionAsync(
+        Exception ex, HttpMethod method, string path, bool routeSwitched, CancellationToken ct) {
+        ct.ThrowIfCancellationRequested();
+        _logger?.LogError(ex, "GitHub API 请求失败: {Method} {Path}", method, path);
+        if (!routeSwitched && await TrySwitchToFallbackRouteAsync(ct).ConfigureAwait(false)) {
+            return null;
+        }
+        var friendlyError = await BuildNetworkErrorMessageAsync(ex, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        return new GitHubApiResponse { Success = false, StatusCode = 0, Error = friendlyError };
+    }
+
+    private async Task<GitHubApiResponse?> HandleRateLimitedAsync(
+        HttpResponseMessage response, string responseBody, CancellationToken ct) {
+        var retryAfter = ParseRetryAfter(response);
+        if (retryAfter is null || retryAfter.Value > FeatureFlagCatalog.GetTimeSpan("GitHubApiClient.RetryAfterThresholdMs")) {
+            return new GitHubApiResponse { Success = false, StatusCode = 429, Error = $"GitHub rate limit exceeded. {responseBody}" };
+        }
+        _logger?.LogWarning("GitHub rate limit 命中，{Delay}s 后重试", retryAfter.Value.TotalSeconds);
+        await Task.Delay(retryAfter.Value, ct).ConfigureAwait(false);
+        return null;
+    }
+
+    private (GitHubApiResponse? Failure, TimeSpan RetryDelay) HandleNonSuccessStatus(
+        string responseBody, int statusCode, int retry5xx, HttpMethod method, string path) {
+        if (Is5xxRetryable(statusCode) && retry5xx < Max5xxRetries) {
+            var backoff = Compute5xxBackoff(retry5xx + 1);
+            _logger?.LogWarning("GitHub API 5xx({Code}), 第{Retry}次重试,{Backoff:F0}s 后重试: {Method} {Path}",
+                statusCode, retry5xx + 1, backoff.TotalSeconds, method, path);
+            return (null, backoff);
+        }
+        var errorMsg = ExtractErrorMessage(responseBody) ?? $"HTTP {statusCode}";
+        return (new GitHubApiResponse { Success = false, StatusCode = statusCode, Error = errorMsg, Body = responseBody }, default);
+    }
+
     /// <summary>
     /// 通用 REST API 调用 — 构造请求 → 发送 → 处理 rate limit → 解析响应 → 分页合并
     /// </summary>
@@ -85,18 +120,13 @@ public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
             try {
                 response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             } catch (Exception ex) {
-                ct.ThrowIfCancellationRequested();
-                _logger?.LogError(ex, "GitHub API 请求失败: {Method} {Path}", method, path);
-                if (!routeSwitched && await TrySwitchToFallbackRouteAsync(ct).ConfigureAwait(false)) {
-                    routeSwitched = true;
-                    isFirstPage = true;
-                    nextUrl = null;
-                    allBodies.Clear();
-                    continue;
-                }
-                var friendlyError = await BuildNetworkErrorMessageAsync(ex, ct).ConfigureAwait(false);
-                ct.ThrowIfCancellationRequested();
-                return new GitHubApiResponse { Success = false, StatusCode = 0, Error = friendlyError };
+                var failure = await HandleSendExceptionAsync(ex, method, path, routeSwitched, ct).ConfigureAwait(false);
+                if (failure is not null) return failure;
+                routeSwitched = true;
+                isFirstPage = true;
+                nextUrl = null;
+                allBodies.Clear();
+                continue;
             }
 
             using (response) {
@@ -105,25 +135,17 @@ public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
                 if (readFailure is not null) return readFailure;
 
                 if (IsRateLimited(response)) {
-                    var retryAfter = ParseRetryAfter(response);
-                    if (retryAfter is null || retryAfter.Value > FeatureFlagCatalog.GetTimeSpan("GitHubApiClient.RetryAfterThresholdMs")) {
-                        return new GitHubApiResponse { Success = false, StatusCode = 429, Error = $"GitHub rate limit exceeded. {responseBody}" };
-                    }
-                    _logger?.LogWarning("GitHub rate limit 命中，{Delay}s 后重试", retryAfter.Value.TotalSeconds);
-                    await Task.Delay(retryAfter.Value, ct).ConfigureAwait(false);
+                    var rateLimitFailure = await HandleRateLimitedAsync(response, responseBody, ct).ConfigureAwait(false);
+                    if (rateLimitFailure is not null) return rateLimitFailure;
                     continue;
                 }
 
                 if (!response.IsSuccessStatusCode) {
-                    if (Is5xxRetryable(lastStatusCode) && retry5xx < Max5xxRetries) {
-                        retry5xx++;
-                        var backoff = Compute5xxBackoff(retry5xx);
-                        _logger?.LogWarning("GitHub API 5xx({Code}), 第{Retry}次重试,{Backoff:F0}s 后重试: {Method} {Path}", lastStatusCode, retry5xx, backoff.TotalSeconds, method, path);
-                        await Task.Delay(backoff, ct).ConfigureAwait(false);
-                        continue;
-                    }
-                    var errorMsg = ExtractErrorMessage(responseBody) ?? $"HTTP {lastStatusCode}";
-                    return new GitHubApiResponse { Success = false, StatusCode = lastStatusCode, Error = errorMsg, Body = responseBody };
+                    var (failure, retryDelay) = HandleNonSuccessStatus(responseBody, lastStatusCode, retry5xx, method, path);
+                    if (failure is not null) return failure;
+                    retry5xx++;
+                    await Task.Delay(retryDelay, ct).ConfigureAwait(false);
+                    continue;
                 }
 
                 allBodies.Add(responseBody);

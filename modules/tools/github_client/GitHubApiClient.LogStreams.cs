@@ -154,28 +154,7 @@ public sealed partial class GitHubApiClient {
             await stream.CopyToAsync(memStream, ct).ConfigureAwait(false);
             memStream.Position = 0;
 
-            // 收集到 List 再 yield(CS1626: yield 不能在带 catch 的 try 块中)
-            List<string>? zipLines = null;
-            string? zipErrorMsg = null;
-            var buffer = memStream.GetBuffer();
-            try {
-                await using var archive = new System.IO.Compression.ZipArchive(memStream, System.IO.Compression.ZipArchiveMode.Read);
-                zipLines = new List<string>();
-                foreach (var entry in archive.Entries) {
-                    if (entry.Length == 0) continue;
-                    await using var entryStream = entry.Open();
-                    // GitHub 归档通常 UTF-8；显式启用 BOM 检测以兼容 UTF-16 条目
-                    using var reader = new StreamReader(entryStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-                    string? line;
-                    while ((line = await reader.ReadLineAsync(ct).ConfigureAwait(false)) is not null) {
-                        zipLines.Add(AnsiStripper.Strip(FormatZipEntryLine(entry.Name, line)));
-                    }
-                }
-            } catch (Exception ex) {
-                // 友好错误: 包含 scope、响应大小、前 4 字节 hex、原始异常
-                zipErrorMsg = BuildZipDecompressionError(scope, ex, buffer, memStream.Length);
-            }
-
+            var (zipLines, zipErrorMsg) = await ReadZipLinesAsync(memStream, scope, ct).ConfigureAwait(false);
             if (zipErrorMsg is not null) {
                 yield return zipErrorMsg;
                 yield break;
@@ -196,6 +175,32 @@ public sealed partial class GitHubApiClient {
         while ((textLine = await textReader.ReadLineAsync(ct).ConfigureAwait(false)) is not null) {
             yield return AnsiStripper.Strip(textLine);
         }
+    }
+
+    private static async Task<(List<string>? Lines, string? ErrorMessage)> ReadZipLinesAsync(
+        MemoryStream memStream, string scope, CancellationToken ct) {
+        // 收集到 List 再 yield(CS1626: yield 不能在带 catch 的 try 块中)
+        List<string>? zipLines = null;
+        string? zipErrorMsg = null;
+        var buffer = memStream.GetBuffer();
+        try {
+            await using var archive = new System.IO.Compression.ZipArchive(memStream, System.IO.Compression.ZipArchiveMode.Read);
+            zipLines = new List<string>();
+            foreach (var entry in archive.Entries) {
+                if (entry.Length == 0) continue;
+                await using var entryStream = entry.Open();
+                // GitHub 归档通常 UTF-8；显式启用 BOM 检测以兼容 UTF-16 条目
+                using var reader = new StreamReader(entryStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                string? line;
+                while ((line = await reader.ReadLineAsync(ct).ConfigureAwait(false)) is not null) {
+                    zipLines.Add(AnsiStripper.Strip(FormatZipEntryLine(entry.Name, line)));
+                }
+            }
+        } catch (Exception ex) {
+            // 友好错误: 包含 scope、响应大小、前 4 字节 hex、原始异常
+            zipErrorMsg = BuildZipDecompressionError(scope, ex, buffer, memStream.Length);
+        }
+        return (zipLines, zipErrorMsg);
     }
 
     /// <summary>

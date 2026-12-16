@@ -1,4 +1,4 @@
-# TASK289 时长参数单位防错门卫（秒/毫秒二阶段确认）
+# TASK292 时长参数单位防错门卫（秒/毫秒二阶段确认）
 
 - 起点：`w3`（TASK288 已合并前基线）。
 - 依据：[ADR 0216](../adr/security_concurrency/0216-duration-unit-confirmation-guard.md)。

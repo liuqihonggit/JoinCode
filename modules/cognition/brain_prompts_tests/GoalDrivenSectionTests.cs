@@ -44,4 +44,14 @@ public sealed class GoalDrivenSectionTests {
         content.Should().Contain("切换模型");
         content.Should().Contain("重新确认方向");
     }
+
+    [Fact]
+    public void GetContent_AllowsAutonomyWhenGoalExplicit_AndListsConsultConditions() {
+        var content = GoalDrivenSection.GetContent();
+
+        content.Should().NotBeNull();
+        content.Should().Contain("用户已经明确说出要做什么时，直接按该目标执行");
+        content.Should().Contain("只有以下情况必须先协商再动手");
+        content.Should().NotContain("每次开始工作前，先反问用户");
+    }
 }

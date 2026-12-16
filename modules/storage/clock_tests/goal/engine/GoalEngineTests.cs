@@ -83,6 +83,46 @@ public sealed class GoalEngineTests {
         };
     }
 
+    private static (Mock<IChatClient> kernel, Mock<IGoalEvaluator> evaluator, Mock<IServiceProvider> serviceProvider) CreateBlockingMocks(TaskCompletionSource<bool> gate) {
+        var kernel = new Mock<IChatClient>();
+        var evaluator = new Mock<IGoalEvaluator>();
+        var serviceProvider = new Mock<IServiceProvider>();
+
+        var agentService = new Mock<IAgentService>();
+        agentService
+            .Setup(s => s.RunAgentStreamAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
+            .Returns((AgentSpawnOptions opts, CancellationToken ct) => StreamAgentBlocking(opts, ct, gate));
+        serviceProvider
+            .Setup(sp => sp.GetService(It.Is<Type>(t => t == typeof(IAgentService))))
+            .Returns(agentService.Object);
+
+        var agentFactory = new Core.Agents.Coordinator.AgentFactory();
+        serviceProvider
+            .Setup(sp => sp.GetService(It.Is<Type>(t => t == typeof(IAgentFactory))))
+            .Returns(agentFactory);
+
+        return (kernel, evaluator, serviceProvider);
+    }
+
+    private static async IAsyncEnumerable<AgentStreamChunk> StreamAgentBlocking(
+        AgentSpawnOptions opts, [EnumeratorCancellation] CancellationToken ct, TaskCompletionSource<bool> gate) {
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        linkedCts.CancelAfter(GateTimeout);
+        await gate.Task.WaitAsync(linkedCts.Token);
+
+        yield return new AgentStreamChunk {
+            Type = AgentStreamChunkType.Content,
+            Content = "工作中",
+            AgentId = "test-agent",
+        };
+        yield return new AgentStreamChunk {
+            Type = AgentStreamChunkType.Complete,
+            Content = "工作中",
+            AgentId = "test-agent",
+            ExecutionTimeMs = 50,
+        };
+    }
+
     private static Mock<IGoalHeartbeat> CreateHeartbeatMock() {
         var heartbeat = new Mock<IGoalHeartbeat>();
         heartbeat.SetupGet(h => h.RefCount).Returns(0);
@@ -350,6 +390,44 @@ public sealed class GoalEngineTests {
         try {
             await engine.ResumeAsync().ConfigureAwait(true);
         } finally {
+            await SafeDisposeAsync(engine).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ResetAsync_When_No_Active_Goal_Should_Not_Throw() {
+        var (kernel, evaluator, serviceProvider) = CreateMocks();
+        await using var engine = new GoalEngine(kernel.Object, evaluator.Object, heartbeat: CreateHeartbeatMock().Object, serviceProvider: serviceProvider.Object);
+        try {
+            await engine.ResetAsync().ConfigureAwait(true);
+
+            Assert.Null(engine.CurrentState);
+        } finally {
+            await SafeDisposeAsync(engine).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ResetAsync_AfterClear_Should_ReturnSameGoalToPursuing() {
+        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (kernel, evaluator, serviceProvider) = CreateBlockingMocks(gate);
+
+        await using var engine = new GoalEngine(kernel.Object, evaluator.Object, heartbeat: CreateHeartbeatMock().Object, serviceProvider: serviceProvider.Object);
+        try {
+            var started = await engine.StartAsync("重置测试目标").ConfigureAwait(true);
+            await engine.ClearAsync().ConfigureAwait(true);
+            Assert.Equal(GoalStatus.Unmet, engine.CurrentState?.Status);
+
+            await engine.ResetAsync().ConfigureAwait(true);
+
+            Assert.Equal(GoalStatus.Pursuing, engine.CurrentState?.Status);
+            Assert.Equal(started.GoalId, engine.CurrentState?.GoalId);
+            Assert.Equal("重置测试目标", engine.CurrentState?.Objective);
+            Assert.Null(engine.CurrentState?.AchievedAt);
+            Assert.Null(engine.CurrentState?.LastEvaluation);
+            Assert.Equal(0, engine.CurrentState?.TurnsCompleted);
+        } finally {
+            gate.TrySetResult(true);
             await SafeDisposeAsync(engine).ConfigureAwait(true);
         }
     }

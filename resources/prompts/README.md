@@ -5,7 +5,7 @@
 > 本文件由 `non_deliverables_tools/scripts/Sync-CatalogDocs.py` 生成，CI 会校验是否过期。
 
 <!-- BEGIN GENERATED: prompts -->
-共 87 个提示词。
+共 88 个提示词。
 
 | name | kind | category | params | triggers | 文件 |
 |---|---|---|---|---|---|
@@ -63,6 +63,7 @@
 | `shell_info` | section | system | bash, shell_name, display_name, shell_path | - | [sections/system/shell_info.yml](sections/system/shell_info.yml) |
 | `simple_mode` | section | workflow | cwd, date | - | [sections/workflow/simple_mode.yml](sections/workflow/simple_mode.yml) |
 | `skill` | section | domain | skill_tool | - | [sections/domain/skill.yml](sections/domain/skill.yml) |
+| `state_machine_design` | section | workflow | - | 11 kw | [sections/workflow/state_machine_design.yml](sections/workflow/state_machine_design.yml) |
 | `structured_task_workflow` | section | workflow | - | 16 kw | [sections/workflow/structured_task_workflow.yml](sections/workflow/structured_task_workflow.yml) |
 | `summarize_tool_results` | section | tools | - | - | [sections/tools/summarize_tool_results.yml](sections/tools/summarize_tool_results.yml) |
 | `system` | section | system | - | - | [sections/system/system.yml](sections/system/system.yml) |

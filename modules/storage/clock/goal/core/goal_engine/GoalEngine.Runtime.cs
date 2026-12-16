@@ -249,6 +249,16 @@ public sealed partial class GoalEngine {
                 c.Reply.SetResult(null);
                 break;
 
+            case ResetCmd c:
+                if (_deps.LifecyclePipeline is not null) {
+                    await ResetViaPipelineAsync(c.CancellationToken).ConfigureAwait(false);
+                } else {
+                    await ResetDirectAsync(c.CancellationToken).ConfigureAwait(false);
+                }
+                await PersistStateAsync(c.CancellationToken).ConfigureAwait(false);
+                c.Reply.SetResult(null);
+                break;
+
             case RehydrateCmd c:
                 await RehydrateCoreAsync(c.CancellationToken, c.GoalId).ConfigureAwait(false);
                 c.Reply.SetResult(null);
@@ -297,6 +307,10 @@ public sealed partial class GoalEngine {
     }
 
     private sealed class ClearCmd : GoalEngineCommand {
+        internal CancellationToken CancellationToken { get; init; }
+    }
+
+    private sealed class ResetCmd : GoalEngineCommand {
         internal CancellationToken CancellationToken { get; init; }
     }
 

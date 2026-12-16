@@ -57,20 +57,16 @@ public sealed partial class KeywordInjectionMiddleware : ServiceEntity, IAnalyze
             _logger?.LogDebug("[UserPromptInjection] 检测到关键词 '{Keyword}'，类型: {Type}",
                 keywordResult.MatchedKeyword, keywordResult.Type);
 
-            var injectionId = $"user-prompt-injection-{keywordResult.Type}";
-            await _reminderManager.AddReminderAsync(
-                injectionId,
-                keywordResult.SuggestedPrompt,
-                priority: 100,
-                ct: ct).ConfigureAwait(false);
-
+            // 章节正文与 SuggestedPrompt 指向同一份 GetContent() 文本：只注入一次，
+            // 否则每次关键词命中都在系统提醒里塞两份相同全文（白耗 token、稀释关键指令）。
             var sectionContent = KeywordSectionMapper.GetSectionContentForKeywordType(keywordResult.Type);
-            if (sectionContent != null) {
-                var sectionId = $"section-injection-{keywordResult.Type}";
+            var promptContent = string.IsNullOrWhiteSpace(sectionContent) ? keywordResult.SuggestedPrompt : sectionContent;
+            if (!string.IsNullOrWhiteSpace(promptContent)) {
+                var injectionId = $"user-prompt-injection-{keywordResult.Type}";
                 await _reminderManager.AddReminderAsync(
-                    sectionId,
-                    sectionContent,
-                    priority: 90,
+                    injectionId,
+                    promptContent,
+                    priority: 100,
                     ct: ct).ConfigureAwait(false);
             }
 

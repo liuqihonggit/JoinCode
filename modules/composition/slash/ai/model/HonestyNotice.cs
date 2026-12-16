@@ -19,12 +19,13 @@ internal static class HonestyNotice {
     public static async Task PrintAfterModelSwitchAsync(ChatCommandContext context, string modelId) {
         var fs = ChatCommandBase.GetService<IFileSystem>(context, typeof(IFileSystem));
         var checklist = fs is null ? null : await LoadChecklistAsync(fs).ConfigureAwait(false);
+        var text = HonestyNoticeText.Default;
 
-        TerminalHelper.WriteLine($"{TerminalColors.Warning}═══ 诚实提示：模型已切换为 {modelId} ═══{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}{text.RenderHeader(modelId)}{AnsiStyleEnumConstants.Reset}");
         await PrintGoalAsync(context).ConfigureAwait(false);
         PrintChecklist(checklist);
 
-        TerminalHelper.WriteLine("请确认方向：① 继续上述目标 ② 换一个目标 ③ 暂不处理。确认前不会动手。");
+        TerminalHelper.WriteLine(text.RenderDirectionPrompt());
     }
 
     /// <summary>

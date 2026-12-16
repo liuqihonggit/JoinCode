@@ -10,6 +10,7 @@ sections:
   - goal_driven
   - system_reminders
   - coding_philosophy
+  - state_machine_design
   - hooks
   - coding_config
   - context_compression

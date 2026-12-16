@@ -18,6 +18,8 @@ internal sealed class DToTKeywordCatalog {
         IReadOnlyDictionary<string, IReadOnlyList<string>> intentKeywords,
         IReadOnlyDictionary<string, char> choicePrefixes,
         IReadOnlyList<string> intentPriority,
+        IReadOnlyList<string> directionChoicePrefixes,
+        IReadOnlyList<string> directionChoicePhrases,
         int maxKeywords,
         int cjkGramLength) {
         TaskVerbs = taskVerbs;
@@ -27,6 +29,8 @@ internal sealed class DToTKeywordCatalog {
         IntentKeywords = intentKeywords;
         ChoicePrefixes = choicePrefixes;
         IntentPriority = intentPriority;
+        DirectionChoicePrefixes = directionChoicePrefixes;
+        DirectionChoicePhrases = directionChoicePhrases;
         MaxKeywords = maxKeywords;
         CjkGramLength = cjkGramLength;
     }
@@ -54,6 +58,12 @@ internal sealed class DToTKeywordCatalog {
 
     /// <summary>意图关键词匹配优先级（靠前优先）。</summary>
     public IReadOnlyList<string> IntentPriority { get; }
+
+    /// <summary>方向确认前缀（带圈序号；不抢占 S3 的 1/2/3 意图序号）。</summary>
+    public IReadOnlyList<string> DirectionChoicePrefixes { get; }
+
+    /// <summary>方向确认选项短语（诚实模块提示的选项原文，如「继续上述目标」）。</summary>
+    public IReadOnlyList<string> DirectionChoicePhrases { get; }
 
     /// <summary>关键词提取上限。</summary>
     public int MaxKeywords { get; }
@@ -132,8 +142,38 @@ internal sealed class DToTKeywordCatalog {
             intentKeywords.ToFrozenDictionary(StringComparer.Ordinal),
             choicePrefixes.ToFrozenDictionary(StringComparer.Ordinal),
             intentPriority,
+            SimpleYaml.GetScalarList(root, "direction_choice_prefixes", source),
+            SimpleYaml.GetScalarList(root, "direction_choice_phrases", source),
             SimpleYaml.TryGetInt(root, "max_keywords", source) ?? 8,
             SimpleYaml.TryGetInt(root, "cjk_gram_length", source) ?? 4);
+    }
+}
+
+/// <summary>方向确认输入判定 — 诚实模块的选项回复不属于任务，也不承接为上一轮任务的补充要求。</summary>
+internal static class DToTDirectionChoice {
+    /// <summary>判断输入是否为方向确认（带圈序号前缀或完整选项短语）。</summary>
+    /// <param name="input">用户输入。</param>
+    /// <param name="keywords">词表。</param>
+    /// <returns>是方向确认时返回 <see langword="true"/>。</returns>
+    public static bool IsDirectionChoice(string input, DToTKeywordCatalog keywords) {
+        var text = input.Trim();
+        if (text.Length == 0) {
+            return false;
+        }
+
+        foreach (var prefix in keywords.DirectionChoicePrefixes) {
+            if (text.StartsWith(prefix, StringComparison.Ordinal)) {
+                return true;
+            }
+        }
+
+        foreach (var phrase in keywords.DirectionChoicePhrases) {
+            if (text.Contains(phrase, StringComparison.Ordinal)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 

@@ -8,6 +8,9 @@ namespace JoinCode.Abstractions.Configuration.FeatureFlags;
 /// </para>
 /// </summary>
 public enum JccFeatureFlag {
+    /// <summary>ReAct 循环感知状态（<c>JCC_PERCEPTION</c>，未设置=启用）。</summary>
+    Perception,
+
     /// <summary>D-ToT 确定性前置检查（<c>JCC_DTOT</c>，未设置=启用）。</summary>
     DToT,
 
@@ -53,6 +56,9 @@ public enum JccFeatureFlag {
 /// </para>
 /// </summary>
 public static class JccFeatureFlags {
+    /// <summary>ReAct 循环感知状态启用（ADR 0216）。</summary>
+    public static bool PerceptionEnabled => IsEnabled(JccFeatureFlag.Perception);
+
     /// <summary>D-ToT 前置检查启用。</summary>
     public static bool DToTEnabled => IsEnabled(JccFeatureFlag.DToT);
 

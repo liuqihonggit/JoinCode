@@ -43,7 +43,35 @@ public interface IBackgroundStatusDigest {
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>运行中句柄令牌集合；null 表示探测失败。</returns>
     Task<IReadOnlySet<string>?> GetRunningHandlesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 结构化感知快照 — 运行中句柄 + 本轮发现的失联句柄（ADR 0216）。
+    /// <para>
+    /// 与 <see cref="BuildDigestAsync"/> 共用同一收集口径；失联判定先清理死进程再收集，
+    /// 避免同一条目既报“运行中”又报“已退出”。
+    /// </para>
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结构化快照；探测异常向上抛出，由感知会话降级为 Unknown。</returns>
+    Task<BackgroundPerceptionSnapshot> CollectPerceptionAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// 后台感知结构化快照。
+/// </summary>
+/// <param name="Running">运行中句柄。</param>
+/// <param name="Lost">本轮发现的失联句柄（进程已退出但登记未注销）。</param>
+public sealed record BackgroundPerceptionSnapshot(
+    IReadOnlyList<RunningHandle> Running,
+    IReadOnlyList<BackgroundLostHandle> Lost);
+
+/// <summary>
+/// 失联的后台句柄 — “进程死了但登记还在”的必达事实。
+/// </summary>
+/// <param name="Handle">可读句柄（如 PID 4242）。</param>
+/// <param name="Subject">等待对象主题。</param>
+/// <param name="Detail">命令/工具补充信息。</param>
+public sealed record BackgroundLostHandle(string Handle, string Subject, string Detail);
 
 /// <summary>
 /// 一条运行中的后台句柄 — 闸门回执与拒绝文案共用，避免两处各拼一套文本。
@@ -53,7 +81,13 @@ public interface IBackgroundStatusDigest {
 /// <param name="ElapsedText">已等时长（已格式化）。</param>
 /// <param name="SameTargetCount">同一目标的并行等待数（1 表示没有重复）。</param>
 public sealed record RunningHandle(
-    string Handle, string Subject, string ElapsedText, int SameTargetCount);
+    string Handle, string Subject, string ElapsedText, int SameTargetCount) {
+    /// <summary>活跃时长 — 间隔提示判定口径（ADR 0216）。</summary>
+    public TimeSpan ActiveElapsed { get; init; }
+
+    /// <summary>起跑时刻（仅展示）。</summary>
+    public DateTimeOffset? StartedAt { get; init; }
+}
 
 /// <summary>
 /// 闸门 6 的句柄校验结果。

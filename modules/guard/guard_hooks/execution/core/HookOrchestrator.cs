@@ -27,6 +27,7 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
     private readonly IAsyncHookRegistry _asyncHookRegistry;
     private readonly IHookConditionEvaluator _conditionEvaluator;
     private readonly ITrustFolderManager? _trustFolderManager;
+    private readonly IHookFailureSink? _failureSink;
     private readonly ILogger<HookOrchestrator>? _logger;
 
     /// <summary>
@@ -40,6 +41,7 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
     /// <param name="conditionEvaluator">钩子条件求值器</param>
     /// <param name="trustFolderManager">可选的工作区信任管理器（TASK071-D9 — null = 不检查 trust，对齐基准 shouldSkipHookDueToTrust）</param>
     /// <param name="logger">可选的日志记录器</param>
+    /// <param name="failureSink">可选的钩子失败汇聚点（ADR 0216 — 只上报失败，不打开高噪声事件流）</param>
     public HookOrchestrator(
         IHookConfigurationManager configurationManager,
         IHookExecutorFactory executorFactory,
@@ -48,7 +50,8 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
         IAsyncHookRegistry asyncHookRegistry,
         IHookConditionEvaluator conditionEvaluator,
         ITrustFolderManager? trustFolderManager = null,
-        ILogger<HookOrchestrator>? logger = null) {
+        ILogger<HookOrchestrator>? logger = null,
+        IHookFailureSink? failureSink = null) {
         _configurationManager = configurationManager;
         _executorFactory = executorFactory;
         _sessionHookManager = sessionHookManager;
@@ -57,6 +60,7 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
         _conditionEvaluator = conditionEvaluator;
         _trustFolderManager = trustFolderManager;
         _logger = logger;
+        _failureSink = failureSink;
     }
 
     /// <inheritdoc />
@@ -255,6 +259,15 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
                 "Hook {HookType} completed with outcome {Outcome}",
                 hook.Type,
                 result.Outcome);
+
+            if (result.Outcome is HookOutcome.Blocking or HookOutcome.NonBlockingError or HookOutcome.Cancelled) {
+                _failureSink?.Report(new HookFailureRecord(
+                    hook.GetDisplayText(),
+                    input.Event,
+                    result.Outcome,
+                    result.Message ?? result.BlockingError?.BlockingError,
+                    DateTimeOffset.UtcNow));
+            }
 
             return result;
         } catch (OperationCanceledException) {

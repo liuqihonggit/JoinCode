@@ -199,6 +199,22 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         }
     }
 
+    /// <inheritdoc />
+    public async Task<BackgroundPerceptionSnapshot> CollectPerceptionAsync(CancellationToken cancellationToken = default) {
+        // 先对账再收集：死进程从 map 摘除后不会再出现在运行中句柄里。
+        var grace = TimeSpan.FromMilliseconds(FeatureFlagCatalog.GetInt("PerceptionSession.DeadReapGraceMs"));
+        var reaped = _toolMap?.ReapDeadProcesses(grace) ?? [];
+        var entries = await CollectEntriesAsync(cancellationToken).ConfigureAwait(false);
+        var running = BuildRunningHandles(entries);
+        var lost = reaped
+            .Select(info => new BackgroundLostHandle(
+                $"PID {info.ProcessId}",
+                string.IsNullOrWhiteSpace(info.Subject) ? info.ToolName : info.Subject,
+                string.IsNullOrWhiteSpace(info.Command) ? info.ToolName : info.Command))
+            .ToList();
+        return new BackgroundPerceptionSnapshot(running, lost);
+    }
+
     /// <summary>收集四类运行中句柄 — registry 与进程表按 BackgroundTaskId 去重。</summary>
     private async Task<List<DigestEntry>> CollectEntriesAsync(CancellationToken cancellationToken) {
         var entries = new List<DigestEntry>();
@@ -375,7 +391,10 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         foreach (var group in GroupEntries(entries)) {
             foreach (var entry in group) {
                 result.Add(new RunningHandle(
-                    entry.Token, entry.Subject, FormatDuration(entry.Elapsed), group.Count));
+                    entry.Token, entry.Subject, FormatDuration(entry.Elapsed), group.Count) {
+                    ActiveElapsed = entry.Elapsed,
+                    StartedAt = entry.StartedAt,
+                });
             }
         }
         return result;

@@ -1,6 +1,7 @@
 global using Core.Configuration;
 global using Core.Query;
 global using Core.Query.BudgetAnalysis;
+global using Core.Query.Perception;
 global using Core.Query.Snip;
 global using Core.Query.StopHooks;
 global using Core.Query.Transitions;

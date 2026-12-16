@@ -369,7 +369,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                             (int)gap.TotalSeconds);
                         // ADR 0177: 把"旧墙钟口径本会误报到期的任务数"记下来 —— 这是保护生效的客观证据
                         BackgroundEventMetrics.RecordSuspendGap();
-                        var reaped = ReapDeadProcesses();
+                        var reaped = ReapDeadProcesses().Count;
                         if (reaped > 0)
                             _logger?.LogInformation("[SessionToolMap] 睡眠恢复对账：注销 {Count} 个睡眠期间已退出的进程", reaped);
                         var suppressed = CountWallOnlyExpiries();
@@ -413,15 +413,21 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     }
 
     /// <summary>
-    /// 睡眠恢复对账 — 注销睡眠期间被系统回收的进程（ADR 0177）
-    /// <para>否则唤醒后条目仍在，硬上限提醒会针对一个早已不存在的进程反复投递。</para>
+    /// 死进程对账 — 注销已在系统中退出的工具进程（ADR 0177 / ADR 0216）。
+    /// <para>
+    /// 睡眠恢复时以零宽限调用；感知轮询传入活跃宽限，避免与正常 Unregister 的收尾竞态。
+    /// 返回被摘除的条目，供感知层生成“进程已退出但登记仍在”的必达事件。
+    /// </para>
     /// </summary>
-    /// <returns>注销的条目数</returns>
-    private int ReapDeadProcesses() {
-        var removed = 0;
+    /// <param name="minAge">最小活跃时长宽限；零表示不设宽限。</param>
+    /// <returns>被摘除的条目。</returns>
+    public IReadOnlyList<ToolLifecycleInfo> ReapDeadProcesses(TimeSpan minAge = default) {
+        var removed = new List<ToolLifecycleInfo>();
         foreach (var kvp in _tools) {
             var info = kvp.Value;
             if (info.ProcessId <= 0)
+                continue;
+            if (minAge > TimeSpan.Zero && ActiveElapsed(info) < minAge)
                 continue;
 
             var dead = false;
@@ -434,8 +440,8 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                 dead = true;
             }
 
-            if (dead && _tools.TryRemove(kvp.Key, out _))
-                removed++;
+            if (dead && _tools.TryRemove(kvp.Key, out var removedInfo))
+                removed.Add(removedInfo);
         }
         return removed;
     }

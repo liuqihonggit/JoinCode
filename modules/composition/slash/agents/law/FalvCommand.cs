@@ -277,23 +277,28 @@ public sealed class FalvCommand : ChatCommandBase {
 
     private static void ShowVerdicts(IReasoningEngine engine) {
         TerminalHelper.WriteLine("=== 裁决结果 ===");
-        foreach (var fact in engine.GetFacts()) {
+        var facts = engine.GetFacts().ToList();
+        foreach (var fact in facts) {
             TerminalHelper.WriteLine($"  {TerminalColors.Primary}事实{AnsiStyleEnumConstants.Reset}: {fact.Content} (置信度:{fact.Confidence}%)");
         }
 
-        var rejected = engine.GetAllItems().Where(x => x.State == DataState.Rejected);
+        var rejected = engine.GetAllItems().Where(x => x.State == DataState.Rejected).ToList();
         foreach (var item in rejected) {
             TerminalHelper.WriteLine($"  {TerminalColors.Error}被驳斥{AnsiStyleEnumConstants.Reset}: {item.Content}");
         }
 
-        var pending = engine.GetAllItems().Where(x => x.State == DataState.PendingEvidence);
+        var pending = engine.GetAllItems().Where(x => x.State == DataState.PendingEvidence).ToList();
         foreach (var item in pending) {
             TerminalHelper.WriteLine($"  {TerminalColors.Warning}待补充{AnsiStyleEnumConstants.Reset}: {item.Content}");
         }
 
-        var verified = engine.GetAllItems().Where(x => x.State == DataState.Verified);
+        var verified = engine.GetAllItems().Where(x => x.State == DataState.Verified).ToList();
         foreach (var item in verified) {
             TerminalHelper.WriteLine($"  已验证(部分接受): {item.Content} (置信度:{item.Confidence}%)");
+        }
+
+        if (facts.Count + rejected.Count + pending.Count + verified.Count == 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}  (暂无裁决数据，可先通过 /falv <假定内容> 添加后运行 /falv --judge){AnsiStyleEnumConstants.Reset}");
         }
     }
 

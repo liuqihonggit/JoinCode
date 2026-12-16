@@ -445,7 +445,7 @@ public sealed class GoalCommandTest {
                 IsDurable = true,
             });
         var (cmd, context) = Arrange(
-            arguments: "--cron */5 * * * * 每五分钟检查构建",
+            arguments: "--cron '*/5 * * * *' 每五分钟检查构建",
             engine: engine,
             cronStore: cronStore);
 
@@ -676,6 +676,8 @@ public sealed class GoalCommandTest {
     /// 修复后选项解析为位置无关全串扫描;"选项在前"既有形态与目标在前的文档形态均正确剥离。</summary>
     [Theory]
     [InlineData("--cron */5 * * * * 每五分钟检查", true, "*/5 * * * *", "每五分钟检查")]
+    [InlineData("--cron '*/5 * * * *' 每五分钟检查", true, "*/5 * * * *", "每五分钟检查")]
+    [InlineData("--cron \"0 9 * * 1\" 每周一早九点", true, "0 9 * * 1", "每周一早九点")]
     [InlineData("-c 0 9 * * 1 每周一早九点", true, "0 9 * * 1", "每周一早九点")]
     [InlineData("--cron */5 * *", true, null, "")]
     [InlineData("--constraint '不许改配置' --constraint 必须有测试 优化性能", false, null, "优化性能")]

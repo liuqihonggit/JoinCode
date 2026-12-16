@@ -414,8 +414,21 @@ public sealed partial class GoalCommand : ChatCommandBase {
         }
 
         var rest = args.StartsWith("--cron ", StringComparison.OrdinalIgnoreCase)
-            ? args["--cron ".Length..]
-            : args["-c ".Length..];
+            ? args["--cron ".Length..].TrimStart()
+            : args["-c ".Length..].TrimStart();
+        if (rest.Length == 0) {
+            return new GoalParseResult(string.Empty, [], null, null, true);
+        }
+
+        // 斜杠命令不做 shell 解析：用户按习惯给含空格的表达式加引号时，引号会原样进入参数。
+        // 先剥掉外层引号，否则 "'*/5 * * * *'" 会被拆成带引号的五段并被判为非法表达式。
+        if (rest[0] is '\'' or '"') {
+            var quote = rest[0];
+            var endQuote = rest.IndexOf(quote, 1);
+            rest = endQuote > 0
+                ? $"{rest[1..endQuote]} {rest[(endQuote + 1)..]}"
+                : rest[1..];
+        }
 
         var tokens = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (tokens.Length < 5) {

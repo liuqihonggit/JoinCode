@@ -31,6 +31,7 @@ public sealed class WorkflowsCommand : ChatCommandBase {
         if (ChatCommandBase.TryTakeSubCommand(args, "run", out var name)) {
             if (string.IsNullOrEmpty(name)) {
                 TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsRunUsage));
+                TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsListHint));
                 return ChatCommandResult.Continue();
             }
             return await RunWorkflowAsync(context, name).ConfigureAwait(false);
@@ -39,6 +40,7 @@ public sealed class WorkflowsCommand : ChatCommandBase {
         if (ChatCommandBase.TryTakeSubCommand(args, "status", out var workflowId)) {
             if (string.IsNullOrEmpty(workflowId)) {
                 TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsStatusUsage));
+                TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsListHint));
                 return ChatCommandResult.Continue();
             }
             return await GetWorkflowStatusAsync(context, workflowId).ConfigureAwait(false);

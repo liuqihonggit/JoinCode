@@ -124,4 +124,70 @@ public class ForbiddenLockPrimitiveRuleTests {
 
         await test.RunAsync().ConfigureAwait(true);
     }
+
+    [Fact]
+    public async Task BaselinedFile_WithinAllowedCount_NoDiagnostic() {
+        var test = new CSharpAnalyzerTest<ConcurrencyRules, DefaultVerifier> {
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            TestCode = """
+                using System.Threading;
+
+                class TestClass
+                {
+                    private readonly SemaphoreSlim _first = new(1, 1);
+                    private readonly SemaphoreSlim _second = new(1, 1);
+                }
+                """,
+        };
+        test.TestState.AdditionalFiles.Add(("lock-primitive-baseline.txt", "Test0.cs|2"));
+
+        await test.RunAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task BaselinedFile_ExceedingAllowedCount_ReportsNewOccurrence() {
+        var test = new CSharpAnalyzerTest<ConcurrencyRules, DefaultVerifier> {
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            TestCode = """
+                using System.Threading;
+
+                class TestClass
+                {
+                    private readonly SemaphoreSlim _first = new(1, 1);
+                    private readonly SemaphoreSlim {|#0:_second|} = new(1, 1);
+                }
+                """,
+            ExpectedDiagnostics = {
+                new DiagnosticResult("JCC4008", DiagnosticSeverity.Error)
+                    .WithLocation(0)
+                    .WithArguments("SemaphoreSlim", "互斥改用 Actor/Channel; 限流改用令牌状态 + CAS; 信号改用 Channel 或 TaskCompletionSource"),
+            },
+        };
+        test.TestState.AdditionalFiles.Add(("lock-primitive-baseline.txt", "Test0.cs|1"));
+
+        await test.RunAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task BaselinedFile_ZeroAllowance_DoesNotExemptWholeFile() {
+        var test = new CSharpAnalyzerTest<ConcurrencyRules, DefaultVerifier> {
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            TestCode = """
+                using System.Threading;
+
+                class TestClass
+                {
+                    private readonly SemaphoreSlim {|#0:_gate|} = new(1, 1);
+                }
+                """,
+            ExpectedDiagnostics = {
+                new DiagnosticResult("JCC4008", DiagnosticSeverity.Error)
+                    .WithLocation(0)
+                    .WithArguments("SemaphoreSlim", "互斥改用 Actor/Channel; 限流改用令牌状态 + CAS; 信号改用 Channel 或 TaskCompletionSource"),
+            },
+        };
+        test.TestState.AdditionalFiles.Add(("lock-primitive-baseline.txt", "Test0.cs|0"));
+
+        await test.RunAsync().ConfigureAwait(true);
+    }
 }

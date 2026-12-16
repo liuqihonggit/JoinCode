@@ -1,5 +1,5 @@
 # JCC4008 锁原语存量基线（只减不增，B6 归档锁生态时清零）
-# 格式: 仓库相对路径|允许出现的最大次数（|0 = 仅分析器拦截的间接消费豁免）
+# 格式: 仓库相对路径|允许出现的最大次数（分析器与脚本均按次数限量校验，超出即失败）
 # 更新: python non_deliverables_tools/scripts/Verify-NoLockPrimitives.py --write-baseline
 
 modules/abstractions/async_lock/mailbox/PriorityMailbox.cs|1
@@ -12,7 +12,6 @@ modules/llm/agents_tests/agents/coordinator/agent_tests/AgentCoordinatorConcurre
 modules/llm/llm_tests/adapters/fallback/StreamIdleWatchdogTests.cs|2
 modules/perception/code_index_tests/a_to_c/ConcurrencySafetyTests.cs|2
 modules/services/bridge_tests/bridge/core/bridge/BufferedChannelTests.cs|2
-modules/storage/clock/goal/core/goal_engine/GoalStateUpdater.cs|0
 modules/storage/clock_tests/goal/engine/GoalEnginePipelineTests.cs|4
 modules/storage/clock_tests/goal/engine/GoalEngineTests.cs|5
 modules/storage/scheduling_tests/scheduling/tasks/MonitorMcpTaskExecutorTests.cs|1

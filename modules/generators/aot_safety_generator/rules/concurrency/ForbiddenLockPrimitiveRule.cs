@@ -1,10 +1,13 @@
+using System.Globalization;
+
 namespace AotSafety.Generator.Rules;
 
 /// <summary>
 /// JCC4008: 并发红线 — 禁止显式锁原语（lock/Monitor/信号量/互斥量/读写锁/锁生态类型）。
 /// 项目并发模型为 Actor 单写者邮箱、不可变快照 + CAS、Channel 管道与原子文件租约；
 /// 显式锁会隐藏共享状态所有权，导致重入歧义、死锁与跨进程僵死。
-/// 存量文件通过 lock-primitive-baseline.txt 临时豁免，基线只减不增，B6 归档锁生态时清零。
+/// 存量文件通过 lock-primitive-baseline.txt 按次数限量豁免（基线只减不增，超出次数同样报错），
+/// B6 归档锁生态时清零。
 /// </summary>
 [AnalyzerRule(
     AnalyzerId = "Concurrency",
@@ -51,57 +54,94 @@ public sealed class ForbiddenLockPrimitiveRule : AnalyzerRuleBase<ForbiddenLockP
         "PulseAll",
         "Wait");
 
+    private sealed class BaselineEntry {
+        public BaselineEntry(string path, int allowedCount) {
+            Path = path;
+            AllowedCount = allowedCount;
+        }
+
+        public string Path { get; }
+        public int AllowedCount { get; }
+    }
+
+    private sealed class PendingDiagnostic {
+        public PendingDiagnostic(
+            string filePath,
+            Location location,
+            string construct,
+            string replacement,
+            int spanStart) {
+            FilePath = filePath;
+            Location = location;
+            Construct = construct;
+            Replacement = replacement;
+            SpanStart = spanStart;
+        }
+
+        public string FilePath { get; }
+        public Location Location { get; }
+        public string Construct { get; }
+        public string Replacement { get; }
+        public int SpanStart { get; }
+    }
+
     public override void Register(CompilationStartAnalysisContext context, ProjectContext projectContext) {
         var baseline = LoadBaseline(context.Options.AdditionalFiles, context.CancellationToken);
+        var pending = new ConcurrentQueue<PendingDiagnostic>();
         var reported = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
 
         context.RegisterSyntaxNodeAction(
-            ctx => AnalyzeLockStatement(ctx, baseline, reported),
+            ctx => AnalyzeLockStatement(ctx, pending, reported),
             SyntaxKind.LockStatement);
 
         context.RegisterSyntaxNodeAction(
-            ctx => AnalyzeMonitorInvocation(ctx, baseline, reported),
+            ctx => AnalyzeMonitorInvocation(ctx, pending, reported),
             SyntaxKind.InvocationExpression);
 
         context.RegisterSyntaxNodeAction(
-            ctx => AnalyzeVariableDeclaration(ctx, baseline, reported),
+            ctx => AnalyzeVariableDeclaration(ctx, pending, reported),
             SyntaxKind.VariableDeclaration);
 
         context.RegisterSyntaxNodeAction(
-            ctx => AnalyzePropertyDeclaration(ctx, baseline, reported),
+            ctx => AnalyzePropertyDeclaration(ctx, pending, reported),
             SyntaxKind.PropertyDeclaration);
 
         context.RegisterSyntaxNodeAction(
-            ctx => AnalyzeParameter(ctx, baseline, reported),
+            ctx => AnalyzeParameter(ctx, pending, reported),
             SyntaxKind.Parameter);
 
         context.RegisterSyntaxNodeAction(
-            ctx => AnalyzeMethodDeclaration(ctx, baseline, reported),
+            ctx => AnalyzeMethodDeclaration(ctx, pending, reported),
             SyntaxKind.MethodDeclaration);
 
         context.RegisterSyntaxNodeAction(
-            ctx => AnalyzeLocalFunction(ctx, baseline, reported),
+            ctx => AnalyzeLocalFunction(ctx, pending, reported),
             SyntaxKind.LocalFunctionStatement);
 
         context.RegisterSyntaxNodeAction(
-            ctx => AnalyzeObjectCreation(ctx, baseline, reported),
+            ctx => AnalyzeObjectCreation(ctx, pending, reported),
             SyntaxKind.ObjectCreationExpression);
 
         context.RegisterSyntaxNodeAction(
-            ctx => AnalyzeImplicitObjectCreation(ctx, baseline, reported),
+            ctx => AnalyzeImplicitObjectCreation(ctx, pending, reported),
             SyntaxKind.ImplicitObjectCreationExpression);
+
+        // 编译结束按文件路径与源码位置排序后再扣除基线额度：
+        // 同一存量文件新增的锁原语（超出允许次数）仍会报 JCC4008，不再整文件豁免。
+        context.RegisterCompilationEndAction(
+            endContext => ReportExcess(endContext, baseline, pending));
     }
 
     private static void AnalyzeLockStatement(
         SyntaxNodeAnalysisContext context,
-        ImmutableHashSet<string> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending,
         ConcurrentDictionary<string, byte> reported) {
         if (context.CancellationToken.IsCancellationRequested) return;
 
         var statement = (LockStatementSyntax)context.Node;
         Report(
             context,
-            baseline,
+            pending,
             reported,
             statement.LockKeyword.GetLocation(),
             "lock 语句",
@@ -110,7 +150,7 @@ public sealed class ForbiddenLockPrimitiveRule : AnalyzerRuleBase<ForbiddenLockP
 
     private static void AnalyzeMonitorInvocation(
         SyntaxNodeAnalysisContext context,
-        ImmutableHashSet<string> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending,
         ConcurrentDictionary<string, byte> reported) {
         if (context.CancellationToken.IsCancellationRequested) return;
 
@@ -122,7 +162,7 @@ public sealed class ForbiddenLockPrimitiveRule : AnalyzerRuleBase<ForbiddenLockP
 
         Report(
             context,
-            baseline,
+            pending,
             reported,
             invocation.Expression.GetLocation(),
             $"Monitor.{method.Name}",
@@ -131,7 +171,7 @@ public sealed class ForbiddenLockPrimitiveRule : AnalyzerRuleBase<ForbiddenLockP
 
     private static void AnalyzeVariableDeclaration(
         SyntaxNodeAnalysisContext context,
-        ImmutableHashSet<string> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending,
         ConcurrentDictionary<string, byte> reported) {
         if (context.CancellationToken.IsCancellationRequested) return;
 
@@ -143,57 +183,57 @@ public sealed class ForbiddenLockPrimitiveRule : AnalyzerRuleBase<ForbiddenLockP
                 ILocalSymbol local => local.Type,
                 _ => null
             };
-            CheckType(context, baseline, reported, type, variable.Identifier.GetLocation());
+            CheckType(context, pending, reported, type, variable.Identifier.GetLocation());
         }
     }
 
     private static void AnalyzePropertyDeclaration(
         SyntaxNodeAnalysisContext context,
-        ImmutableHashSet<string> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending,
         ConcurrentDictionary<string, byte> reported) {
         if (context.CancellationToken.IsCancellationRequested) return;
 
         var property = (PropertyDeclarationSyntax)context.Node;
         var symbol = context.SemanticModel.GetDeclaredSymbol(property, context.CancellationToken) as IPropertySymbol;
-        CheckType(context, baseline, reported, symbol?.Type, property.Type.GetLocation());
+        CheckType(context, pending, reported, symbol?.Type, property.Type.GetLocation());
     }
 
     private static void AnalyzeParameter(
         SyntaxNodeAnalysisContext context,
-        ImmutableHashSet<string> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending,
         ConcurrentDictionary<string, byte> reported) {
         if (context.CancellationToken.IsCancellationRequested) return;
 
         var parameter = (ParameterSyntax)context.Node;
         var symbol = context.SemanticModel.GetDeclaredSymbol(parameter, context.CancellationToken) as IParameterSymbol;
-        CheckType(context, baseline, reported, symbol?.Type, parameter.Type?.GetLocation() ?? parameter.Identifier.GetLocation());
+        CheckType(context, pending, reported, symbol?.Type, parameter.Type?.GetLocation() ?? parameter.Identifier.GetLocation());
     }
 
     private static void AnalyzeMethodDeclaration(
         SyntaxNodeAnalysisContext context,
-        ImmutableHashSet<string> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending,
         ConcurrentDictionary<string, byte> reported) {
         if (context.CancellationToken.IsCancellationRequested) return;
 
         var method = (MethodDeclarationSyntax)context.Node;
         var symbol = context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken) as IMethodSymbol;
-        CheckType(context, baseline, reported, symbol?.ReturnType, method.ReturnType.GetLocation());
+        CheckType(context, pending, reported, symbol?.ReturnType, method.ReturnType.GetLocation());
     }
 
     private static void AnalyzeLocalFunction(
         SyntaxNodeAnalysisContext context,
-        ImmutableHashSet<string> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending,
         ConcurrentDictionary<string, byte> reported) {
         if (context.CancellationToken.IsCancellationRequested) return;
 
         var function = (LocalFunctionStatementSyntax)context.Node;
         var symbol = context.SemanticModel.GetDeclaredSymbol(function, context.CancellationToken) as IMethodSymbol;
-        CheckType(context, baseline, reported, symbol?.ReturnType, function.ReturnType.GetLocation());
+        CheckType(context, pending, reported, symbol?.ReturnType, function.ReturnType.GetLocation());
     }
 
     private static void AnalyzeObjectCreation(
         SyntaxNodeAnalysisContext context,
-        ImmutableHashSet<string> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending,
         ConcurrentDictionary<string, byte> reported) {
         if (context.CancellationToken.IsCancellationRequested) return;
 
@@ -201,12 +241,12 @@ public sealed class ForbiddenLockPrimitiveRule : AnalyzerRuleBase<ForbiddenLockP
         if (IsCoveredByDeclaration(creation)) return;
 
         var type = context.SemanticModel.GetTypeInfo(creation, context.CancellationToken).Type;
-        CheckType(context, baseline, reported, type, creation.Type.GetLocation());
+        CheckType(context, pending, reported, type, creation.Type.GetLocation());
     }
 
     private static void AnalyzeImplicitObjectCreation(
         SyntaxNodeAnalysisContext context,
-        ImmutableHashSet<string> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending,
         ConcurrentDictionary<string, byte> reported) {
         if (context.CancellationToken.IsCancellationRequested) return;
 
@@ -214,7 +254,7 @@ public sealed class ForbiddenLockPrimitiveRule : AnalyzerRuleBase<ForbiddenLockP
         if (IsCoveredByDeclaration(creation)) return;
 
         var typeInfo = context.SemanticModel.GetTypeInfo(creation, context.CancellationToken);
-        CheckType(context, baseline, reported, typeInfo.Type ?? typeInfo.ConvertedType, creation.NewKeyword.GetLocation());
+        CheckType(context, pending, reported, typeInfo.Type ?? typeInfo.ConvertedType, creation.NewKeyword.GetLocation());
     }
 
     private static bool IsCoveredByDeclaration(ExpressionSyntax creation) {
@@ -230,7 +270,7 @@ public sealed class ForbiddenLockPrimitiveRule : AnalyzerRuleBase<ForbiddenLockP
 
     private static void CheckType(
         SyntaxNodeAnalysisContext context,
-        ImmutableHashSet<string> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending,
         ConcurrentDictionary<string, byte> reported,
         ITypeSymbol? type,
         Location location) {
@@ -239,12 +279,12 @@ public sealed class ForbiddenLockPrimitiveRule : AnalyzerRuleBase<ForbiddenLockP
 
         var fullName = original.ToDisplayString();
         if (BannedBclTypes.Contains(fullName)) {
-            Report(context, baseline, reported, location, original.Name, ReplacementFor(original.Name));
+            Report(context, pending, reported, location, original.Name, ReplacementFor(original.Name));
             return;
         }
 
         if (BannedProjectTypes.Contains(original.Name)) {
-            Report(context, baseline, reported, location, original.Name, ReplacementFor(original.Name));
+            Report(context, pending, reported, location, original.Name, ReplacementFor(original.Name));
         }
     }
 
@@ -270,23 +310,57 @@ public sealed class ForbiddenLockPrimitiveRule : AnalyzerRuleBase<ForbiddenLockP
 
     private static void Report(
         SyntaxNodeAnalysisContext context,
-        ImmutableHashSet<string> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending,
         ConcurrentDictionary<string, byte> reported,
         Location location,
         string construct,
         string replacement) {
         var path = context.Node.SyntaxTree.FilePath ?? string.Empty;
-        if (IsBaselined(path, baseline)) return;
-
         var line = location.GetLineSpan().StartLinePosition.Line;
         var key = $"{path}|{line}|{construct}";
         if (!reported.TryAdd(key, 0)) return;
 
-        context.ReportDiagnostic(Diagnostic.Create(Descriptor, location, construct, replacement));
+        pending.Enqueue(new PendingDiagnostic(
+            path,
+            location,
+            construct,
+            replacement,
+            location.SourceSpan.Start));
     }
 
-    private static ImmutableHashSet<string> LoadBaseline(ImmutableArray<AdditionalText> additionalFiles, CancellationToken cancellationToken) {
-        var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.OrdinalIgnoreCase);
+    private static void ReportExcess(
+        CompilationAnalysisContext context,
+        ImmutableArray<BaselineEntry> baseline,
+        ConcurrentQueue<PendingDiagnostic> pending) {
+        if (pending.IsEmpty) return;
+
+        var groups = new Dictionary<string, List<PendingDiagnostic>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in pending) {
+            var normalized = NormalizePath(item.FilePath);
+            if (!groups.TryGetValue(normalized, out var list)) {
+                list = new List<PendingDiagnostic>();
+                groups.Add(normalized, list);
+            }
+            list.Add(item);
+        }
+
+        foreach (var pair in groups.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase)) {
+            var allowed = ResolveAllowedCount(pair.Key, baseline);
+            var ordered = pair.Value
+                .OrderBy(item => item.SpanStart)
+                .ThenBy(item => item.Construct, StringComparer.Ordinal)
+                .ToList();
+            for (var i = allowed; i < ordered.Count; i++) {
+                var item = ordered[i];
+                context.ReportDiagnostic(Diagnostic.Create(Descriptor, item.Location, item.Construct, item.Replacement));
+            }
+        }
+    }
+
+    private static ImmutableArray<BaselineEntry> LoadBaseline(
+        ImmutableArray<AdditionalText> additionalFiles,
+        CancellationToken cancellationToken) {
+        var builder = ImmutableArray.CreateBuilder<BaselineEntry>();
 
         foreach (var file in additionalFiles) {
             if (!file.Path.EndsWith(BaselineFileName, StringComparison.OrdinalIgnoreCase)) continue;
@@ -300,23 +374,42 @@ public sealed class ForbiddenLockPrimitiveRule : AnalyzerRuleBase<ForbiddenLockP
 
                 var separator = raw.IndexOf('|');
                 var path = (separator >= 0 ? raw.Substring(0, separator) : raw).Trim().Replace('\\', '/');
-                if (path.Length > 0) builder.Add(path);
+                if (path.Length == 0) continue;
+
+                // 基线按次数限量豁免；缺失或非法次数按 0 处理（fail-closed）。
+                var allowed = 0;
+                if (separator >= 0) {
+                    var countText = raw.Substring(separator + 1).Trim();
+                    if (!int.TryParse(countText, NumberStyles.None, CultureInfo.InvariantCulture, out allowed) || allowed < 0) {
+                        allowed = 0;
+                    }
+                }
+
+                builder.Add(new BaselineEntry(path, allowed));
             }
         }
 
         return builder.ToImmutable();
     }
 
-    private static bool IsBaselined(string filePath, ImmutableHashSet<string> baseline) {
-        if (baseline.Count == 0) return false;
+    private static int ResolveAllowedCount(string normalizedFilePath, ImmutableArray<BaselineEntry> baseline) {
+        if (baseline.Length == 0) return 0;
 
-        var normalized = filePath.Replace('\\', '/');
-        var withPrefix = "/" + normalized;
         foreach (var entry in baseline) {
-            if (normalized.Equals(entry, StringComparison.OrdinalIgnoreCase)) return true;
-            if (withPrefix.EndsWith("/" + entry, StringComparison.OrdinalIgnoreCase)) return true;
+            if (normalizedFilePath.Equals(entry.Path, StringComparison.OrdinalIgnoreCase)) {
+                return entry.AllowedCount;
+            }
         }
 
-        return false;
+        var withPrefix = "/" + normalizedFilePath;
+        foreach (var entry in baseline) {
+            if (withPrefix.EndsWith("/" + entry.Path, StringComparison.OrdinalIgnoreCase)) {
+                return entry.AllowedCount;
+            }
+        }
+
+        return 0;
     }
+
+    private static string NormalizePath(string filePath) => filePath.Replace('\\', '/');
 }

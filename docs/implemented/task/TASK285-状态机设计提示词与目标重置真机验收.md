@@ -45,6 +45,7 @@
 | `/goal reset` 真机回执与落盘 | `slash_call /goal '{"subcommand":"reset"}' --resume verify-session` → 「◎ /goal 已重置（同一目标从第一步重新开始）」+ 目标摘要；随后 JSON 中 `status=0`、`turnsCompleted=0`、`tokensUsed=0`、`lastEvaluation=null`，`goalId/objective/constraints/tokenBudget` 保留 | 终端输出 + `g1.json` |
 | 拼错子命令纠错 | `slash_call /goal rest --resume verify-session` → 「未知子命令: rest。你是想用 /goal reset？」+ 可用列表；目录内未新增目标（仍只有 `g1.json`） | 终端输出 |
 | clear 与无目标诚实提示 | `slash_call /goal '{"subcommand":"clear"}' --resume verify-session` → 「目标已清除」+「若想保留目标从第一步重来，用 /goal reset（清除后目标不可恢复）」，落盘 `status=3`（Unmet）；随后 status 输出「当前没有活跃目标」，再次 clear 输出「当前没有进行中的目标，无法清除（/goal <描述> 启动新目标）」 | 终端输出 + `g1.json` |
+| 诚实提示 `/model` 真机触发 | 隔离 `JCC_APP_DATA_FOLDER=.xxx/task285/appdata_honesty`（`settings.yml` 配 openai 两模型 + `auth.yml`）下，经 **TUI 宿主真实入口** `EngineSession.CreateAsync()` → `Client.Submit`：`/model list` 显示 `1. GPT-4o * / 2. GPT-4o mini`；`/model gpt-4o-mini` 输出「═══ 诚实提示：模型已切换为 gpt-4o-mini ═══」「已确认的目标：（无）」+ 未完成项指引 +「请确认方向：① 继续上述目标 ② 换一个目标 ③ 暂不处理。确认前不会动手。」「已切换模型: GPT-4o mini」 | `.xxx/task285/honesty_probe_run.txt` |
 
 ## 5. 测试与门禁
 
@@ -55,6 +56,6 @@
 
 ## 6. 未做项与边界
 
-- **诚实提示的 `/model` 真机触发**：`jcc slash_call /model` 走工具元命令宿主，跳过供应商/模型配置加载，隔离配置下 `openai` 模型目录为空，无法通过模型校验进入切换后打印路径（输出「未知模型 … 当前没有可用模型」）；资源渲染由 `HonestyNoticeTests.NoticeText_RendersDirectionPromptFromResource` / `NoticeText_RendersHeaderWithModelId` 覆盖。真实交互 TUI 有凭据环境可直接看到迁移后的标题与 `① 继续上述目标 / ② 换一个目标 / ③ 暂不处理`。
+- **`jcc slash_call /model` 的入口边界（既有限制，非本功能缺陷）**：`slash_call` 走工具元命令宿主（`Skip.ProviderConfig=true`），按设计不加载供应商/模型配置，模型目录为空会被 `/model` 模型校验拦下；真机验证已改走 TUI 宿主的真实入口 `EngineSession.CreateAsync()`（见 §4 最后一行），不再依赖工具元命令宿主。
 - 未新建自动化 E2E 覆盖 `/goal` 真机持久化，本轮以预置状态 + 真实 `jcc.exe slash_call` 验证并留存输出；后续可在 E2E 中补目标启动→重启→reset 全链路。
 - 清理：验收用的 `.jcc/goal-state/verify-session` 已删除，不污染项目状态。

@@ -267,7 +267,7 @@ flowchart TD
 | 协商条件消歧（C3） | `goal_driven.yml` / `proactive.yml` 真机 `jcc prompt` 输出 | ✅ 已改两段 + 快照 | ✅ 真机 `jcc prompt --section goal_driven/proactive` 输出新口径；Brain.Prompts 232 通过 |
 | IsSupplement 撞车复现 | `① 继续上述目标` 真机走查 `[DTOT-SUPPLEMENT]` 日志 | ✅ 已复现 | ✅ 真机打出 `[DTOT-SUPPLEMENT]` 且快照被追加“补充要求”；修复方案待决策 |
 | Goal 迁移校验（B1，校验部分） | `GoalStateTransitions.Transit` 被 `GoalEngine.Commands` 10 处调用 | ✅ 已实现 | ✅ Clock 538 通过（含 Transit 合法/非法新测） |
-| 文案迁目录（C2，可选） | 标题/方向提示/三选项由 `resources/honesty/notice.yml` 渲染 | ✅ 已实现（`HonestyNoticeText`，TASK285） | 🟡 资源渲染单测通过；真机 `/model` 切换在工具元命令宿主模型目录为空未触发 |
+| 文案迁目录（C2，可选） | 标题/方向提示/三选项由 `resources/honesty/notice.yml` 渲染 | ✅ 已实现（`HonestyNoticeText`，TASK285） | ✅ 真机 TUI 宿主入口 `/model gpt-4o-mini` 输出标题、目标与「请确认方向：① 继续上述目标 ② 换一个目标 ③ 暂不处理。确认前不会动手。」 |
 | 方案 B（若决策实施） | 待确认方向状态 / 定向放行 | ✅ 定向放行已实现（`DToTDirectionChoice` + 快照保留，TASK285） | ✅ 真机两轮 `-p` 输出 `[DTOT-DIRECTION] 方向确认输入（非任务补充）→ 保留上下文直接放行`，`task_description` 保持「实现登录功能」，`s3Turns=0` |
 
 ## 9. 真机验收场景（ADR 0080）

@@ -410,14 +410,25 @@ public sealed class McpToolSmokeTests {
             }
         }
 
+        Console.WriteLine(BuildDefaultArgsReport(allTools.Count, results, crashed.Count, timedOut.Count));
+
+        crashed.Should().BeEmpty($"以下工具崩溃: {string.Join(", ", crashed.Select(c => c.ToolName))}");
+        timedOut.Should().BeEmpty($"以下工具超时: {string.Join(", ", timedOut.Select(c => c.ToolName))}");
+    }
+
+    private static string BuildDefaultArgsReport(
+        int toolCount,
+        List<(string ToolName, ToolValidationKind Kind, string Status, string? ErrorMessage)> results,
+        int crashedCount,
+        int timedOutCount) {
         var report = new StringBuilder();
         report.AppendLine("# 默认值参数全量验证报告");
         report.AppendLine($"时间: {DateTimeOffset.UtcNow:O}");
-        report.AppendLine($"工具总数: {allTools.Count}");
+        report.AppendLine($"工具总数: {toolCount}");
         report.AppendLine($"成功: {results.Count(r => r.Status == "OK")}");
         report.AppendLine($"错误(非崩溃): {results.Count(r => r.Status == "ERROR")}");
-        report.AppendLine($"崩溃: {crashed.Count}");
-        report.AppendLine($"超时: {timedOut.Count}");
+        report.AppendLine($"崩溃: {crashedCount}");
+        report.AppendLine($"超时: {timedOutCount}");
         report.AppendLine($"跳过: {results.Count(r => r.Status == "SKIPPED")}");
         report.AppendLine();
         report.AppendLine("## 详细结果");
@@ -431,10 +442,7 @@ public sealed class McpToolSmokeTests {
             };
             report.AppendLine($"{mnemonic} [{kind}] {toolName} {truncatedError}");
         }
-        Console.WriteLine(report.ToString());
-
-        crashed.Should().BeEmpty($"以下工具崩溃: {string.Join(", ", crashed.Select(c => c.ToolName))}");
-        timedOut.Should().BeEmpty($"以下工具超时: {string.Join(", ", timedOut.Select(c => c.ToolName))}");
+        return report.ToString();
     }
 
     /// <summary>

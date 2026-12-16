@@ -154,6 +154,32 @@ public static class AnalyzerDrivenFixer {
         var root = await tree.GetRootAsync(ct).ConfigureAwait(false);
 
         // 按行:列定位 InvocationExpression
+        var invocations = CollectInvocations(root, text, violations, ct);
+
+        if (invocations.Count == 0) {
+            Console.WriteLine($"    {Path.GetFileName(filePath)}: 未定位到 invocation，跳过");
+            return (0, 0, violations.Count);
+        }
+
+        // 一次性替换所有违规 invocation → invocation.GetAwaiter().GetResult()
+        var newRoot = root.ReplaceNodes(invocations,
+            (oldNode, _) => CreateGetAwaiterGetResult(oldNode));
+
+        if (newRoot != root) {
+            if (!dryRun) {
+                var newText = newRoot.ToFullString();
+                await File.WriteAllTextAsync(filePath, newText, ct).ConfigureAwait(false);
+            }
+
+            Console.WriteLine($"    {Path.GetFileName(filePath)}: {invocations.Count} 处修复");
+            return (1, invocations.Count, 0);
+        }
+
+        return (0, 0, violations.Count);
+    }
+
+    private static List<InvocationExpressionSyntax> CollectInvocations(
+        SyntaxNode root, SourceText text, List<Violation> violations, CancellationToken ct) {
         var invocations = new List<InvocationExpressionSyntax>();
         var foundPositions = new HashSet<int>();
 
@@ -191,27 +217,7 @@ public static class AnalyzerDrivenFixer {
                 invocations.Add(invocation);
             }
         }
-
-        if (invocations.Count == 0) {
-            Console.WriteLine($"    {Path.GetFileName(filePath)}: 未定位到 invocation，跳过");
-            return (0, 0, violations.Count);
-        }
-
-        // 一次性替换所有违规 invocation → invocation.GetAwaiter().GetResult()
-        var newRoot = root.ReplaceNodes(invocations,
-            (oldNode, _) => CreateGetAwaiterGetResult(oldNode));
-
-        if (newRoot != root) {
-            if (!dryRun) {
-                var newText = newRoot.ToFullString();
-                await File.WriteAllTextAsync(filePath, newText, ct).ConfigureAwait(false);
-            }
-
-            Console.WriteLine($"    {Path.GetFileName(filePath)}: {invocations.Count} 处修复");
-            return (1, invocations.Count, 0);
-        }
-
-        return (0, 0, violations.Count);
+        return invocations;
     }
 
     /// <summary>

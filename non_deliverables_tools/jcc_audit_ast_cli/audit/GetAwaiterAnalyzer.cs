@@ -20,44 +20,57 @@ public static class GetAwaiterAnalyzer {
 
         foreach (var file in csFiles) {
             if (ct.IsCancellationRequested) break;
-
-            var sourceText = await File.ReadAllTextAsync(file, ct).ConfigureAwait(false);
-            var text = SourceText.From(sourceText);
-            var tree = CSharpSyntaxTree.ParseText(text, path: file);
-            var root = await tree.GetRootAsync(ct).ConfigureAwait(false);
-
-            foreach (var invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>()) {
-                if (ct.IsCancellationRequested) break;
-
-                if (!GetAwaiterPatternDetector.IsGetAwaiterGetResultPattern(invocation)) continue;
-
-                var enclosing = GetAwaiterPatternDetector.GetEnclosingFunction(invocation);
-                var funcName = GetAwaiterPatternDetector.GetEnclosingFunctionName(invocation);
-                var lineNum = text.Lines.GetLineFromPosition(invocation.SpanStart).LineNumber + 1;
-                var innerExpr = GetAwaiterPatternDetector.ExtractInnerExpression(invocation)?.ToString().Trim() ?? "?";
-                var (riskLevel, reason) = GetAwaiterPatternDetector.GetRiskLevel(invocation);
-
-                var funcType = enclosing switch {
-                    LambdaExpressionSyntax => "lambda",
-                    AnonymousMethodExpressionSyntax => "anonymous",
-                    MethodDeclarationSyntax => "方法",
-                    _ => "?"
-                };
-
-                var access = "?";
-                var returnType = "?";
-                if (enclosing is MethodDeclarationSyntax method) {
-                    access = GetAwaiterPatternDetector.GetAccessibility(method);
-                    returnType = GetAwaiterPatternDetector.GetReturnType(method);
-                } else if (enclosing is LambdaExpressionSyntax or AnonymousMethodExpressionSyntax) {
-                    access = "lambda";
-                    returnType = "委托";
-                }
-
-                results.Add((file, lineNum, funcName, funcType, access, returnType, riskLevel, reason, innerExpr));
-            }
+            await CollectFileViolationsAsync(file, results, ct).ConfigureAwait(false);
         }
 
+        PrintReport(rootPath, results);
+        return results.Count;
+    }
+
+    private static async Task CollectFileViolationsAsync(
+        string file,
+        List<(string file, int line, string funcName, string funcType, string access, string returnType, string riskLevel, string reason, string innerExpr)> results,
+        CancellationToken ct) {
+        var sourceText = await File.ReadAllTextAsync(file, ct).ConfigureAwait(false);
+        var text = SourceText.From(sourceText);
+        var tree = CSharpSyntaxTree.ParseText(text, path: file);
+        var root = await tree.GetRootAsync(ct).ConfigureAwait(false);
+
+        foreach (var invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>()) {
+            if (ct.IsCancellationRequested) break;
+
+            if (!GetAwaiterPatternDetector.IsGetAwaiterGetResultPattern(invocation)) continue;
+
+            var enclosing = GetAwaiterPatternDetector.GetEnclosingFunction(invocation);
+            var funcName = GetAwaiterPatternDetector.GetEnclosingFunctionName(invocation);
+            var lineNum = text.Lines.GetLineFromPosition(invocation.SpanStart).LineNumber + 1;
+            var innerExpr = GetAwaiterPatternDetector.ExtractInnerExpression(invocation)?.ToString().Trim() ?? "?";
+            var (riskLevel, reason) = GetAwaiterPatternDetector.GetRiskLevel(invocation);
+
+            var funcType = enclosing switch {
+                LambdaExpressionSyntax => "lambda",
+                AnonymousMethodExpressionSyntax => "anonymous",
+                MethodDeclarationSyntax => "方法",
+                _ => "?"
+            };
+
+            var access = "?";
+            var returnType = "?";
+            if (enclosing is MethodDeclarationSyntax method) {
+                access = GetAwaiterPatternDetector.GetAccessibility(method);
+                returnType = GetAwaiterPatternDetector.GetReturnType(method);
+            } else if (enclosing is LambdaExpressionSyntax or AnonymousMethodExpressionSyntax) {
+                access = "lambda";
+                returnType = "委托";
+            }
+
+            results.Add((file, lineNum, funcName, funcType, access, returnType, riskLevel, reason, innerExpr));
+        }
+    }
+
+    private static void PrintReport(
+        string rootPath,
+        List<(string file, int line, string funcName, string funcType, string access, string returnType, string riskLevel, string reason, string innerExpr)> results) {
         // 输出汇总
         var byRisk = results.GroupBy(r => r.riskLevel).ToDictionary(g => g.Key, g => g.Count());
         Console.WriteLine();
@@ -87,7 +100,5 @@ public static class GetAwaiterAnalyzer {
         Console.WriteLine($"  可安全改（中风险 private 方法）: {safeCount} 处");
         Console.WriteLine($"  需评估（高风险）: {byRisk.GetValueOrDefault("高风险", 0)} 处");
         Console.WriteLine($"  不能改: {byRisk.GetValueOrDefault("不能改", 0)} 处");
-
-        return results.Count;
     }
 }

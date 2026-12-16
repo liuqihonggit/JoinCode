@@ -411,31 +411,8 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
                     t.InputSchema?.ToString()))
                 .ToList();
 
-            ToolDriftReport? driftReport = null;
-            McpReconnectResult? reconnectResult = null;
-            if (previousSpecs is { Count: > 0 }) {
-                driftReport = ToolListDriftClassifier.Classify(previousSpecs, newSpecs);
-                _logger.LogInformation(
-                    "远程客户端 {ClientId} 工具漂移检测: {DriftKind} - {Summary}",
-                    clientId, driftReport.Kind, driftReport.Summary);
-
-                if (!driftReport.IsCacheSafe) {
-                    _logger.LogWarning(
-                        "远程客户端 {ClientId} 检测到缓存不安全漂移: {DriftKind}，前缀缓存可能失效",
-                        clientId, driftReport.Kind);
-                }
-
-                reconnectResult = McpReconnectPolicy.Decide(driftReport, _acceptLevel);
-                if (!reconnectResult.Accepted) {
-                    _logger.LogWarning(
-                        "远程客户端 {ClientId} 重连策略拒绝同步: {Reason}",
-                        clientId, reconnectResult.Reason);
-
-                    return new RemoteToolsSyncResult(
-                        false, Array.Empty<string>(), reconnectResult.Reason,
-                        driftReport, reconnectResult);
-                }
-            }
+            var (driftReport, reconnectResult, rejectedResult) = GuardDrift(clientId, previousSpecs, newSpecs);
+            if (rejectedResult is not null) return rejectedResult;
 
             var toolItems = toolsResult.GetData()
                 .Select(tool => {
@@ -459,6 +436,33 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
             _logger.LogError(ex, "从远程客户端 {ClientId} 同步工具失败", clientId);
             return new RemoteToolsSyncResult(false, Array.Empty<string>(), ex.Message);
         }
+    }
+
+    private (ToolDriftReport? DriftReport, McpReconnectResult? ReconnectResult, RemoteToolsSyncResult? RejectedResult) GuardDrift(
+        string clientId, IReadOnlyList<ToolSpec>? previousSpecs, List<ToolSpec> newSpecs) {
+        if (previousSpecs is not { Count: > 0 }) return (null, null, null);
+
+        var driftReport = ToolListDriftClassifier.Classify(previousSpecs, newSpecs);
+        _logger.LogInformation(
+            "远程客户端 {ClientId} 工具漂移检测: {DriftKind} - {Summary}",
+            clientId, driftReport.Kind, driftReport.Summary);
+
+        if (!driftReport.IsCacheSafe) {
+            _logger.LogWarning(
+                "远程客户端 {ClientId} 检测到缓存不安全漂移: {DriftKind}，前缀缓存可能失效",
+                clientId, driftReport.Kind);
+        }
+
+        var reconnectResult = McpReconnectPolicy.Decide(driftReport, _acceptLevel);
+        if (!reconnectResult.Accepted) {
+            _logger.LogWarning(
+                "远程客户端 {ClientId} 重连策略拒绝同步: {Reason}",
+                clientId, reconnectResult.Reason);
+
+            return (driftReport, reconnectResult,
+                new RemoteToolsSyncResult(false, Array.Empty<string>(), reconnectResult.Reason, driftReport, reconnectResult));
+        }
+        return (driftReport, reconnectResult, null);
     }
 
     /// <summary>获取远程客户端和已知的工具规格</summary>

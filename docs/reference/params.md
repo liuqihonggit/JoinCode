@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **10** / 阈值 **6** / 参数 **1117** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **10** / 阈值 **6** / 参数 **1118** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -14,7 +14,7 @@
 | `apps` | 71 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 184 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
-| `composition` | 30 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
+| `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 62 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 63 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
@@ -705,7 +705,7 @@
 | `WriteNotifyNode.WaitTimeout1Ms` | 5000 | `JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT1_MS` | WriteNotifyNode WaitTimeout（时长；默认 5 秒） |
 | `WriteNotifyNode.WaitTimeoutMs` | 10000 | `JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT_MS` | WriteNotifyNode WaitTimeout（时长；默认 10 秒） |
 
-### composition（30）
+### composition（31）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -726,6 +726,7 @@
 | `DoctorCommand.CancelAfterMs` | 10000 | `JCC_PARAM_DOCTOR_COMMAND_CANCEL_AFTER_MS` | DoctorCommand CancelAfter（时长；默认 10 秒） |
 | `DoctorCommand.TimeoutMs` | 5000 | `JCC_PARAM_DOCTOR_COMMAND_TIMEOUT_MS` | DoctorCommand Timeout（时长；默认 5 秒） |
 | `ExecuteCommand.MaxOutputDetailChars` | 4000 | `JCC_PARAM_EXECUTE_COMMAND_MAX_OUTPUT_DETAIL_CHARS` | 工具执行结果详情输出截断长度（字符） |
+| `HelpCommand.AllPageSize` | 20 | `JCC_PARAM_HELP_COMMAND_ALL_PAGE_SIZE` | 帮助命令 /help all 分页每页命令条数 |
 | `HubCredentialProbe.TimeoutMs` | 2000 | `JCC_PARAM_HUB_CREDENTIAL_PROBE_TIMEOUT_MS` | HubCredentialProbe Timeout（时长；默认 2 秒） |
 | `InitCommand.TimeoutMs` | 2000 | `JCC_PARAM_INIT_COMMAND_TIMEOUT_MS` | InitCommand Timeout（时长；默认 2 秒） |
 | `InsightsCommand.ChunkSize` | 25000 | `JCC_PARAM_INSIGHTS_COMMAND_CHUNK_SIZE` | 洞察命令分析转录文本的分块大小（字符） |

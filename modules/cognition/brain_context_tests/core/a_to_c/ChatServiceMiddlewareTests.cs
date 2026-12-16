@@ -193,6 +193,24 @@ public sealed class ChatServiceMiddlewareTests {
     // === ToolUseContext 共享 ===
 
     [Fact]
+    public async Task OneShotApis_MarkSkipDToTPreCheck_InteractiveStreamDoesNot() {
+        var capture = new SkipDToTCaptureMiddleware();
+        await using var service = CreateService([
+            capture,
+            new MockQueryLoopMiddleware()
+        ]);
+
+        await service.SendMessageAsync("one-shot").ConfigureAwait(true);
+        capture.LastSkip.Should().BeTrue("SendMessageAsync 承载斜杠命令等内部提示词，必须跳过 D-ToT 前置检查");
+
+        await foreach (var _ in service.SendMessageStreamAsync("one-shot-stream").ConfigureAwait(true)) { }
+        capture.LastSkip.Should().BeTrue("SendMessageStreamAsync 同样是一次性内部提示词入口");
+
+        await foreach (var _ in service.StreamWithEventsAsync("interactive").ConfigureAwait(true)) { }
+        capture.LastSkip.Should().BeFalse("交互式对话流仍需经过 D-ToT 前置检查");
+    }
+
+    [Fact]
     public async Task Pipeline_ToolUseContext_SharedAcrossMiddlewares() {
         var contextCapture = new ToolUseContextCaptureMiddleware();
 
@@ -321,6 +339,23 @@ public sealed class ChatServiceMiddlewareTests {
             StreamMiddlewareDelegate<ChatMiddlewareContext, ChatStreamEvent> next,
             [EnumeratorCancellation] CancellationToken ct) {
             LastTurn = context.ConversationTurn;
+            await foreach (var evt in next(context, ct).ConfigureAwait(true)) {
+                yield return evt;
+            }
+        }
+    }
+
+    /// <summary>
+    /// D-ToT 跳过标记捕获中间件 — 验证一次性接口与交互式事件流标记不同
+    /// </summary>
+    private sealed class SkipDToTCaptureMiddleware : IChatMiddleware {
+        public bool LastSkip { get; private set; }
+
+        public async IAsyncEnumerable<ChatStreamEvent> InvokeAsync(
+            ChatMiddlewareContext context,
+            StreamMiddlewareDelegate<ChatMiddlewareContext, ChatStreamEvent> next,
+            [EnumeratorCancellation] CancellationToken ct) {
+            LastSkip = context.SkipDToTPreCheck;
             await foreach (var evt in next(context, ct).ConfigureAwait(true)) {
                 yield return evt;
             }

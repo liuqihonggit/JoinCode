@@ -151,6 +151,12 @@ public sealed class ChatMiddlewareContext {
     public bool RequireRoundGate { get; init; }
 
     /// <summary>
+    /// 跳过 D-ToT 确定性前置检查 — 由 ChatService 的一次性接口（SendMessageAsync / SendMessageStreamAsync）设置。
+    /// 这些调用承载斜杠命令或压缩摘要等内部提示词，不是用户任务输入，不能被追问门截断，也不能污染会话快照。
+    /// </summary>
+    public bool SkipDToTPreCheck { get; init; }
+
+    /// <summary>
     /// 工具调用总次数
     /// </summary>
     public int TotalToolCalls { get; set; }

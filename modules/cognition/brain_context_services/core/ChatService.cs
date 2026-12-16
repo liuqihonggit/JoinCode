@@ -94,7 +94,7 @@ public partial class ChatService : IChatService {
     public async IAsyncEnumerable<string> SendMessageStreamAsync(string message, [EnumeratorCancellation] CancellationToken cancellationToken = default) {
         using var queryScope = ChatQueryScope.Enter(conversationTurn: NextConversationTurn(), sessionId: _contextManager.SessionId);
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-        var context = new ChatMiddlewareContext { Message = message, SpanName = "chat.send.stream", ConversationTurn = queryScope.ConversationTurn, ToolUseContext = queryScope.ToolUseContext, SessionId = queryScope.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId, QueryId = queryScope.QueryId };
+        var context = new ChatMiddlewareContext { Message = message, SpanName = "chat.send.stream", ConversationTurn = queryScope.ConversationTurn, ToolUseContext = queryScope.ToolUseContext, SessionId = queryScope.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId, QueryId = queryScope.QueryId, SkipDToTPreCheck = true };
 
         await foreach (var evt in _middlewarePipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false)) {
             if (evt.Type == ChatStreamEventType.Content && evt.Content is not null) {
@@ -128,7 +128,7 @@ public partial class ChatService : IChatService {
     public async Task<string> SendMessageAsync(string message, CancellationToken cancellationToken = default) {
         using var queryScope = ChatQueryScope.Enter(conversationTurn: NextConversationTurn(), sessionId: _contextManager.SessionId);
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-        var context = new ChatMiddlewareContext { Message = message, SpanName = "chat.send.sync", ConversationTurn = queryScope.ConversationTurn, ToolUseContext = queryScope.ToolUseContext, SessionId = queryScope.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId, QueryId = queryScope.QueryId };
+        var context = new ChatMiddlewareContext { Message = message, SpanName = "chat.send.sync", ConversationTurn = queryScope.ConversationTurn, ToolUseContext = queryScope.ToolUseContext, SessionId = queryScope.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId, QueryId = queryScope.QueryId, SkipDToTPreCheck = true };
 
         var responseBuilder = new StringBuilder();
 

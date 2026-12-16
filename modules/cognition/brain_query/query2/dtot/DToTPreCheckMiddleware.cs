@@ -64,6 +64,12 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
             return;
         }
 
+        if (context.Options?.SkipDToTPreCheck == true) {
+            Diag.WriteLine("[DTOT-SKIP] 调用方为一次性内部提示词，跳过前置检查 → 放行");
+            await next(context, ct).ConfigureAwait(false);
+            return;
+        }
+
         var sessionId = context.Options?.SessionId ?? SessionIdFactory.DefaultSessionId;
         var userInput = StripSystemReminders(context.UserInput);
         Diag.WriteLine($"[DTOT-ENTER] session={sessionId}, input={Truncate(userInput, 80)}");

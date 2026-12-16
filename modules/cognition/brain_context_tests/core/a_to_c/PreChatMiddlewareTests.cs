@@ -1,7 +1,7 @@
 namespace Brain.Tests.Context;
 
 /// <summary>
-/// PreChatMiddleware 用户输入边界 — 斜杠命令的同步内部提示词不得触发用户关键词/同义词工作流：
+/// PreChatMiddleware 用户输入边界 — 斜杠命令的一次性内部提示词不得触发用户关键词/同义词工作流：
 /// 那些工作流会改写提示词，并把「已自动注入 X」当成助手正文显示（/insights 曾把系统提示当洞察）。
 /// </summary>
 public sealed class PreChatMiddlewareTests {
@@ -44,7 +44,7 @@ public sealed class PreChatMiddlewareTests {
     }
 
     [Fact]
-    public async Task InvokeAsync_SyncSlashCommand_SkipsUserPromptKeywordInjection() {
+    public async Task InvokeAsync_OneShotCommandPrompt_SkipsUserPromptKeywordInjection() {
         var preprocessor = new Mock<IChatPreprocessor>();
         preprocessor.Setup(p => p.AnalyzeAndInjectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PreprocessResult {
@@ -55,18 +55,22 @@ public sealed class PreChatMiddlewareTests {
         preprocessor.Setup(p => p.PrepareContextAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         await using var middleware = Create(preprocessor);
-        var context = new ChatMiddlewareContext {
-            Message = "Analyze the following usage data",
-            SpanName = "chat.send.sync",
-            ToolUseContext = new ToolUseContext(),
-        };
 
-        var events = await CollectAsync(middleware, context);
+        foreach (var spanName in new[] { "chat.send.sync", "chat.send.stream" }) {
+            var context = new ChatMiddlewareContext {
+                Message = "Analyze the following usage data",
+                SpanName = spanName,
+                SkipDToTPreCheck = true,
+                ToolUseContext = new ToolUseContext(),
+            };
 
-        preprocessor.Verify(p => p.AnalyzeAndInjectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
-            "内部同步提示词不是用户输入，不能跑用户关键词工作流");
-        events.Should().NotContain(e => e.Content != null && e.Content.Contains("不应出现在斜杠命令输出"));
-        events.Should().Contain(e => e.Content == "answer");
+            var events = await CollectAsync(middleware, context);
+
+            preprocessor.Verify(p => p.AnalyzeAndInjectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+                "内部一次性提示词不是用户输入，不能跑用户关键词工作流");
+            events.Should().NotContain(e => e.Content != null && e.Content.Contains("不应出现在斜杠命令输出"));
+            events.Should().Contain(e => e.Content == "answer");
+        }
     }
 
     [Fact]

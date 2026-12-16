@@ -44,10 +44,10 @@ public sealed class DToTPreCheckMiddlewareTests {
         }
     }
 
-    private static QueryMiddlewareContext CreateContext(string input) => new() {
+    private static QueryMiddlewareContext CreateContext(string input, bool skipDToT = false) => new() {
         UserInput = input,
         ChatHistory = new MessageList(),
-        Options = new QueryOptions { SessionId = "dtot-mw-session" },
+        Options = new QueryOptions { SessionId = "dtot-mw-session", SkipDToTPreCheck = skipDToT },
         Config = new QueryEngineConfig(),
         Kernel = new Mock<IChatClient>().Object,
         ToolRegistry = new Mock<IToolRegistry>().Object,
@@ -124,6 +124,30 @@ public sealed class DToTPreCheckMiddlewareTests {
         }
 
         calls.Should().Be(1, "开关关闭时必须放行旧链路");
+    }
+
+    [Fact]
+    public async Task SkipOption_InternalCommandPrompt_CallsNextWithoutSavingState() {
+        await using var fileSystem = new IOFileSystem();
+        var envName = JccEnvVar.DToTEnabled.ToValue();
+        var previous = Environment.GetEnvironmentVariable(envName);
+        var store = NewStore(fileSystem);
+        var calls = 0;
+        try {
+            Environment.SetEnvironmentVariable(envName, "1");
+            await using var middleware = CreateMiddleware(fileSystem, new FixedProbes { Hits = 2 }, store);
+            var context = CreateContext("Performance implications", skipDToT: true);
+
+            await middleware.InvokeAsync(context, (_, _) => {
+                calls++;
+                return Task.CompletedTask;
+            }, CancellationToken.None).ConfigureAwait(true);
+        } finally {
+            Environment.SetEnvironmentVariable(envName, previous);
+        }
+
+        calls.Should().Be(1, "斜杠命令的一次性内部提示词必须放行模型链路");
+        store.TryLoad("dtot-mw-session").Should().BeNull("跳过检查不得把内部提示词写进会话 D-ToT 快照");
     }
 
     [Fact]

@@ -134,6 +134,16 @@ public abstract class ChatCommandBase : IChatCommand {
         return service;
     }
 
+    /// <summary>ChatService 在模型没有返回内容时使用的占位文案。</summary>
+    private const string EmptyResponseFallback = "抱歉，我无法生成回复。";
+
+    /// <summary>
+    /// 判断 ChatService 返回值是否为模型无内容时的通用兜底文案。
+    /// 调用型命令不能把这句话当成真实结果直接展示（或写入会话摘要），应提示模型/网络不可用。
+    /// </summary>
+    internal static bool IsEmptyResponseFallback(string? text) =>
+        string.IsNullOrWhiteSpace(text) || text.StartsWith(EmptyResponseFallback, StringComparison.Ordinal);
+
     /// <summary>
     /// 统一错误处理
     /// </summary>

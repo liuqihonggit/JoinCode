@@ -5,9 +5,7 @@ namespace JoinCode.ChatCommands;
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.SecurityReview, Description = "对当前分支变更进行安全审查", Usage = "/security-review", Category = ChatCommandCategory.Code, ExposeToMcp = true)]
 public sealed class SecurityReviewCommand : ChatCommandBase {
-    /// <summary>ChatService 在模型没有返回任何内容时使用的占位文案。</summary>
-    private const string EmptyResponseFallback = "抱歉，我无法生成回复。";
-    /// <summary>
+        /// <summary>
     /// 异步执行 /security-review 命令，对当前分支变更进行安全审查
     /// </summary>
     /// <param name="context">命令执行上下文</param>
@@ -64,7 +62,7 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
             Diag.WriteLifecycle("[DIAG-SEC-REVIEW] SendMessageAsync start (LLM call)");
             var result = await context.GetCommandServices().ChatService.SendMessageAsync(prompt, context.CancellationToken).ConfigureAwait(false);
             Diag.WriteLifecycle($"[DIAG-SEC-REVIEW] SendMessageAsync end, resultLen={result.Length}");
-            if (string.IsNullOrWhiteSpace(result) || result.StartsWith(EmptyResponseFallback, StringComparison.Ordinal)) {
+            if (ChatCommandBase.IsEmptyResponseFallback(result)) {
                 // 与 /insights 对齐：通用兜底不是审查结论，必须告诉用户是模型/网络不可用。
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成安全审查（模型或网络不可用）；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
             } else {

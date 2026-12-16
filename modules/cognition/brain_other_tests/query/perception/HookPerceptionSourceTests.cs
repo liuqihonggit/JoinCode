@@ -1,7 +1,7 @@
 namespace Core.Tests.Query.Perception;
 
 /// <summary>
-/// HookPerceptionSource / HookFailureSink — 钩子失败只上报一次、转必达事件（ADR 0216）。
+/// HookPerceptionSource / HookFailureSink — 钩子失败只上报一次、转必达事件（ADR 0217）。
 /// </summary>
 public sealed class HookPerceptionSourceTests {
     [Fact]

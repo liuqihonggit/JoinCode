@@ -1,7 +1,7 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 待确认感知源 — 把等待用户/远程确认的票据带入感知面（ADR 0216）。
+/// 待确认感知源 — 把等待用户/远程确认的票据带入感知面（ADR 0217）。
 /// <para>待确认事项不阻塞循环，但必须让模型看到“还有人在等它”，否则会重复发起同一调用。</para>
 /// </summary>
 public sealed class PendingConfirmationPerceptionSource : IPerceptionSource {

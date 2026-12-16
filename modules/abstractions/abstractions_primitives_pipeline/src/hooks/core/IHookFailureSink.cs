@@ -16,7 +16,7 @@ public sealed record HookFailureRecord(
     DateTimeOffset EndedAt);
 
 /// <summary>
-/// 钩子失败汇聚点 — 与事件广播解耦，避免为了感知失败而全局打开高噪声事件流（ADR 0216）。
+/// 钩子失败汇聚点 — 与事件广播解耦，避免为了感知失败而全局打开高噪声事件流（ADR 0217）。
 /// </summary>
 public interface IHookFailureSink {
     /// <summary>登记一条钩子失败。</summary>

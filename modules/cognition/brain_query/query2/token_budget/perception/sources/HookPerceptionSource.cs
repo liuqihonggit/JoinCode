@@ -1,7 +1,7 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 钩子感知源 — 收集执行失败/取消的钩子结果，按必达事件投递（ADR 0216）。
+/// 钩子感知源 — 收集执行失败/取消的钩子结果，按必达事件投递（ADR 0217）。
 /// <para>
 /// 不依赖高噪声的 HookExecutionEvent 全量流：由 <see cref="IHookFailureSink"/> 只上报失败，
 /// 成功钩子不产生任何感知噪声。

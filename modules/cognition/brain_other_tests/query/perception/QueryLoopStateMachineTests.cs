@@ -1,7 +1,7 @@
 namespace Core.Tests.Query.Perception;
 
 /// <summary>
-/// QueryLoopStateMachine — 合法迁移、非法迁移与终态收敛（ADR 0216）。
+/// QueryLoopStateMachine — 合法迁移、非法迁移与终态收敛（ADR 0217）。
 /// </summary>
 public sealed class QueryLoopStateMachineTests {
     [Fact]

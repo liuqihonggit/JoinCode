@@ -1,7 +1,7 @@
 namespace Core.Query;
 
 /// <summary>
-/// ReAct 循环阶段（ADR 0216）— 控制流显式化，状态必须可观察。
+/// ReAct 循环阶段（ADR 0217）— 控制流显式化，状态必须可观察。
 /// <para>每次查询实例从 <see cref="Perceiving"/> 起跑；每轮迭代按 Reasoning → Acting/Observing 或 Finalizing 迁移。</para>
 /// </summary>
 public enum QueryLoopPhase {
@@ -34,7 +34,7 @@ public enum QueryLoopPhase {
 }
 
 /// <summary>
-/// ReAct 循环语义操作 — 转换表唯一键的组成部分（ADR 0216 / TASK285 状态机规范）。
+/// ReAct 循环语义操作 — 转换表唯一键的组成部分（ADR 0217 / TASK285 状态机规范）。
 /// </summary>
 public enum QueryLoopOperation {
     /// <summary>启动查询。</summary>

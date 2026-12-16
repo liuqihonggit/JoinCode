@@ -203,7 +203,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     }
 
     /// <summary>
-    /// 核心循环主体 — 状态迁移经 <see cref="QueryLoopStateMachine"/> 唯一入口（ADR 0216）。
+    /// 核心循环主体 — 状态迁移经 <see cref="QueryLoopStateMachine"/> 唯一入口（ADR 0217）。
     /// </summary>
     private async Task ExecuteCoreLoopCoreAsync(
         QueryMiddlewareContext context,
@@ -328,7 +328,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                         break;
                 }
 
-                // 收尾前最后一次必达复查 — 感知事件（钩子失败/睡眠恢复/失联）不得静默丢失（ADR 0216）
+                // 收尾前最后一次必达复查 — 感知事件（钩子失败/睡眠恢复/失联）不得静默丢失（ADR 0217）
                 var mustDeliverText = await CollectMustDeliverAsync(perception, cancellationToken).ConfigureAwait(false);
                 if (ShouldBlockStopForMustDeliver(context, mustDeliverText, ref perceptionMustDeliverRounds, loopState)) {
                     continue;

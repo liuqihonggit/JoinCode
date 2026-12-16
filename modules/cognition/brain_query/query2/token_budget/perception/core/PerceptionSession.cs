@@ -1,14 +1,14 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 感知会话 — 单次查询内的有界收集、分级渲染与必达跟踪（ADR 0216）。
+/// 感知会话 — 单次查询内的有界收集、分级渲染与必达跟踪（ADR 0217）。
 /// <para>
 /// 关键约束：所有源并行收集且各有超时；任何源失败只降级为 Unknown，不得拖慢或中断 ReAct 循环；
 /// 渲染采用“零内容零注入”，避免无变化时每轮增长 token。
 /// </para>
 /// </summary>
 public sealed class PerceptionSession {
-    /// <summary>注入文本的开头标记 — 持久化层据此识别并丢弃临时投影（ADR 0216）。</summary>
+    /// <summary>注入文本的开头标记 — 持久化层据此识别并丢弃临时投影（ADR 0217）。</summary>
     public const string MessageOpenTag = PerceptionMessageTags.OpenTag;
 
     private static readonly TimeSpan SourceTimeout = FeatureFlagCatalog.GetTimeSpan("PerceptionSession.SourceTimeoutMs");

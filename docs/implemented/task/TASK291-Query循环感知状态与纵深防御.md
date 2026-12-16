@@ -1,7 +1,7 @@
 # TASK291 ReAct 循环感知状态与纵深防御
 
 - 状态：已完成（2026-12-16）
-- 关联：[ADR 0216](../adr/architecture/0216-react-loop-perception-state.md)
+- 关联：[ADR 0217](../adr/architecture/0217-react-loop-perception-state.md)
 - 用户输入：ReAct 循环是否状态机；加入“感知”状态表示后台/远程/钩子等；不造成超时、防止死后台，并有生命周期追踪/间隔提示/必然提示等纵深防御
 
 ## 1. 任务清单

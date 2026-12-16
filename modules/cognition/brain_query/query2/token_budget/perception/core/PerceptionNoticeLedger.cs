@@ -1,7 +1,7 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 单个句柄的提示记账 — 间隔提示与阈值升级的唯一判定点（ADR 0216）。
+/// 单个句柄的提示记账 — 间隔提示与阈值升级的唯一判定点（ADR 0217）。
 /// <para>只记录“已经提示过什么”，不持有任何后台句柄，不参与执行权。</para>
 /// </summary>
 internal sealed class PerceptionNoticeLedger {

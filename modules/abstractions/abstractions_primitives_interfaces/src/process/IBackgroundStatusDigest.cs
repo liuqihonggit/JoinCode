@@ -45,7 +45,7 @@ public interface IBackgroundStatusDigest {
     Task<IReadOnlySet<string>?> GetRunningHandlesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 结构化感知快照 — 运行中句柄 + 本轮发现的失联句柄（ADR 0216）。
+    /// 结构化感知快照 — 运行中句柄 + 本轮发现的失联句柄（ADR 0217）。
     /// <para>
     /// 与 <see cref="BuildDigestAsync"/> 共用同一收集口径；失联判定先清理死进程再收集，
     /// 避免同一条目既报“运行中”又报“已退出”。
@@ -82,7 +82,7 @@ public sealed record BackgroundLostHandle(string Handle, string Subject, string 
 /// <param name="SameTargetCount">同一目标的并行等待数（1 表示没有重复）。</param>
 public sealed record RunningHandle(
     string Handle, string Subject, string ElapsedText, int SameTargetCount) {
-    /// <summary>活跃时长 — 间隔提示判定口径（ADR 0216）。</summary>
+    /// <summary>活跃时长 — 间隔提示判定口径（ADR 0217）。</summary>
     public TimeSpan ActiveElapsed { get; init; }
 
     /// <summary>起跑时刻（仅展示）。</summary>

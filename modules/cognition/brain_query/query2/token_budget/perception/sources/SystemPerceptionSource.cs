@@ -1,7 +1,7 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 系统感知源 — 把睡眠/挂起恢复事件带入循环感知面（ADR 0216 / ADR 0177）。
+/// 系统感知源 — 把睡眠/挂起恢复事件带入循环感知面（ADR 0217 / ADR 0177）。
 /// <para>事件由 <see cref="IActiveRuntimeClock.SuspendedDetected"/> 触发，按必达投递一次。</para>
 /// </summary>
 public sealed class SystemPerceptionSource : IPerceptionSource, IDisposable {

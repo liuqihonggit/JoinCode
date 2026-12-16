@@ -4,10 +4,11 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **39** 个门禁脚本。
+共 **40** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
+| [`Verify-AdrNumbering.py`](../../non_deliverables_tools/scripts/Verify-AdrNumbering.py) | ADR 编号唯一性门禁 — 新 ADR 从 0193 起单一递增，禁止并发 PR 复用同一编号。 | `ci-architecture.yml` |
 | [`Verify-AnalyzerGuidance.py`](../../non_deliverables_tools/scripts/Verify-AnalyzerGuidance.py) | AI 引导式诊断契约审计（ADR 0207）。 | —（本地） |
 | [`Verify-AnalyzerRuleIds.py`](../../non_deliverables_tools/scripts/Verify-AnalyzerRuleIds.py) | 扫描 [AnalyzerRule] 的 Id 唯一性与号段占用。 | —（本地） |
 | [`Verify-AtomicFileSingleWriter.py`](../../non_deliverables_tools/scripts/Verify-AtomicFileSingleWriter.py) | 原子文件写入门禁：租约 + 临时文件 + rename 只允许存在于 AtomicFile.cs。 | `ci-unit-tests.yml` |

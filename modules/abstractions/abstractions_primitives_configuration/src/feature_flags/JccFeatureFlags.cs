@@ -56,7 +56,7 @@ public enum JccFeatureFlag {
 /// </para>
 /// </summary>
 public static class JccFeatureFlags {
-    /// <summary>ReAct 循环感知状态启用（ADR 0216）。</summary>
+    /// <summary>ReAct 循环感知状态启用（ADR 0217）。</summary>
     public static bool PerceptionEnabled => IsEnabled(JccFeatureFlag.Perception);
 
     /// <summary>D-ToT 前置检查启用。</summary>

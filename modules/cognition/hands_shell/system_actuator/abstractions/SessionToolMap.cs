@@ -413,7 +413,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     }
 
     /// <summary>
-    /// 死进程对账 — 注销已在系统中退出的工具进程（ADR 0177 / ADR 0216）。
+    /// 死进程对账 — 注销已在系统中退出的工具进程（ADR 0177 / ADR 0217）。
     /// <para>
     /// 睡眠恢复时以零宽限调用；感知轮询传入活跃宽限，避免与正常 Unregister 的收尾竞态。
     /// 返回被摘除的条目，供感知层生成“进程已退出但登记仍在”的必达事件。

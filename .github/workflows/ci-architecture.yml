@@ -57,6 +57,11 @@ jobs:
         shell: bash
         run: timeout 60 python3 non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py --check
 
+      # ADR 编号从 0193 起单一递增；并发 PR 同时取号时，后合并者必须先重编号。
+      - name: Verify ADR numbering
+        shell: bash
+        run: timeout 30 python3 non_deliverables_tools/scripts/Verify-AdrNumbering.py
+
   # 契约面改动专用闸门（PR #723 事故）：`Build` 只编 source-only 的 Pack.slnx（设计如此，跳过 tests），
   # 于是「接口加一个参数、4 个测试 fake 没跟」漂移要等 9 个测试 job 各自编到才暴露 —— 一次红九份。
   # 这里在 PR 早期用全量解决方案（含 test/ 全部实现方）编一遍，让漂移变成 1 个红。

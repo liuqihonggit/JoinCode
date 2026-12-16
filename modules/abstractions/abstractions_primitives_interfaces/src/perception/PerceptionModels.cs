@@ -1,7 +1,7 @@
 namespace JoinCode.Abstractions.Interfaces;
 
 /// <summary>
-/// 感知临时投影的消息标记 — 持久化层据此识别并丢弃，避免过期快照落库（ADR 0198 / ADR 0216）。
+/// 感知临时投影的消息标记 — 持久化层据此识别并丢弃，避免过期快照落库（ADR 0198 / ADR 0217）。
 /// </summary>
 public static class PerceptionMessageTags {
     /// <summary>感知投影开头标记。</summary>
@@ -9,7 +9,7 @@ public static class PerceptionMessageTags {
 }
 
 /// <summary>
-/// 感知源类别 — 决定投影分组与提示优先级（ADR 0216）。
+/// 感知源类别 — 决定投影分组与提示优先级（ADR 0217）。
 /// </summary>
 public enum PerceptionSourceKind {
     /// <summary>后台任务/工具进程/子代理/编译队列。</summary>
@@ -29,7 +29,7 @@ public enum PerceptionSourceKind {
 }
 
 /// <summary>
-/// 感知事件优先级（ADR 0216）。
+/// 感知事件优先级（ADR 0217）。
 /// <para>MustDeliver 必须在收尾前送达；MustNotify 至少提示一次；Advisory 可按间隔省略。</para>
 /// </summary>
 public enum PerceptionEventSeverity {

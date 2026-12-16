@@ -328,7 +328,7 @@ public sealed partial class SessionController {
     }
 
     /// <summary>
-    /// 回写本回合增量 — 丢弃后台现状/感知摘要（ADR 0198 / ADR 0216：摘要只服务当轮，
+    /// 回写本回合增量 — 丢弃后台现状/感知摘要（ADR 0198 / ADR 0217：摘要只服务当轮，
     /// 落库会让过期快照在历史与 transcript 里逐轮累积）。
     /// </summary>
     private static async Task PersistTurnDeltaAsync(IChatContextManager contextManager, AgentTurnSnapshot turn, CancellationToken ct) {

@@ -1,7 +1,7 @@
 namespace Core.Tests.Context;
 
 /// <summary>
-/// ChatMessagePersister — 临时投影判定（后台摘要 / 感知摘要不落库，ADR 0198 / ADR 0216）。
+/// ChatMessagePersister — 临时投影判定（后台摘要 / 感知摘要不落库，ADR 0198 / ADR 0217）。
 /// </summary>
 public sealed class ChatMessagePersisterTests {
     [Theory]

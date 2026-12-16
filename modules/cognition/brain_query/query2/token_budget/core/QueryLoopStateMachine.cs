@@ -8,7 +8,7 @@ namespace Core.Query;
 public readonly record struct QueryLoopTransitionKey(QueryLoopPhase From, QueryLoopOperation Operation);
 
 /// <summary>
-/// ReAct 循环状态机 — 语义操作表为唯一真相源（ADR 0216 / TASK285）。
+/// ReAct 循环状态机 — 语义操作表为唯一真相源（ADR 0217 / TASK285）。
 /// <para>
 /// 只承载控制流阶段，不承载业务计数器（收尾裁决仍由 <c>RoundGateSession</c> 负责）。
 /// 状态迁移必须经 <see cref="Transit"/>，非法迁移直接抛错，避免散落赋值静默漂移。

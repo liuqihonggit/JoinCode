@@ -1,7 +1,7 @@
 namespace JoinCode.Abstractions.Interfaces;
 
 /// <summary>
-/// 感知源 — 只读快照契约（ADR 0216）。
+/// 感知源 — 只读快照契约（ADR 0217）。
 /// <para>
 /// 实现约束：禁止等待任何后台任务完成、禁止在收集内启动长任务、禁止把源失败伪装成空结果。
 /// 超时与降级由 <c>PerceptionSession</c> 统一负责；源自身只负责尽快返回当前事实。

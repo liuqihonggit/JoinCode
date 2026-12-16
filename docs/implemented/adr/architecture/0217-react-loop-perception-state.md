@@ -1,7 +1,8 @@
-# 0216. ReAct 循环显式状态机与感知状态（Perceiving）+ 纵深防御
+# 0217. ReAct 循环显式状态机与感知状态（Perceiving）+ 纵深防御
 
 - 状态：accepted（2026-12-16 实现；真机验证状态机与感知会话创建，钩子失败/后台句柄注入分支由单测覆盖）
 - 日期：2026-12-16
+- 编号说明：TASK292 的 ADR 0216（security_concurrency）先合并，本 ADR 重编号为 0217，避免新增跨目录重号
 - 决策者：用户（要求加入“感知”状态表示后台/远程/钩子等，且不得造成超时、不得死后台，需生命周期追踪/间隔提示/必然提示等纵深防御）
 - 关联：[ADR 0164](0164-round-gate-state-machine.md)（收尾闸门）、[ADR 0165](0165-everything-is-background-query-identity.md)（万物皆后台）、[ADR 0172](0172-execution-ownership-background.md)（执行权归后台）、[ADR 0177](0177-sleep-resume-active-runtime.md)（活跃时长）、[ADR 0198](0198-background-status-digest-and-await-gate-validation.md)（后台投影与闸门 6）、[TASK291](../task/TASK291-Query循环感知状态与纵深防御.md)
 

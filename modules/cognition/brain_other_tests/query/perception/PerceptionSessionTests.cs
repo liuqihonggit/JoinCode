@@ -1,7 +1,7 @@
 namespace Core.Tests.Query.Perception;
 
 /// <summary>
-/// PerceptionSession — 有界收集、零内容零注入、间隔提示与必达去重（ADR 0216）。
+/// PerceptionSession — 有界收集、零内容零注入、间隔提示与必达去重（ADR 0217）。
 /// </summary>
 public sealed class PerceptionSessionTests {
     [Fact]

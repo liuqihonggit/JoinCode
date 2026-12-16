@@ -1,7 +1,7 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 后台感知源 — 复用 <see cref="IBackgroundStatusDigest"/> 的四类运行中句柄与失联对账（ADR 0216）。
+/// 后台感知源 — 复用 <see cref="IBackgroundStatusDigest"/> 的四类运行中句柄与失联对账（ADR 0217）。
 /// <para>不直接访问任何注册表，避免复制 BackgroundStatusDigestProvider 的收集口径。</para>
 /// </summary>
 public sealed class BackgroundPerceptionSource : IPerceptionSource {

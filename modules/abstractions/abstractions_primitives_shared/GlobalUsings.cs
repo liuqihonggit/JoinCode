@@ -6,6 +6,8 @@ global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.LLM;
 global using System.Collections.Frozen;
 global using System.Globalization;
+global using System.Security.Cryptography;
+global using System.Text;
 global using YamlDotNet.Core;
 global using YamlDotNet.RepresentationModel;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;

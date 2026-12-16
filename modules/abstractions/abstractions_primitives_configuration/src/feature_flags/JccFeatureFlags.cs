@@ -38,6 +38,9 @@ public enum JccFeatureFlag {
     /// <summary>删除优先移入隔离区（<c>JCC_DELETION_SOFT_DELETE</c>，未设置=启用；保留期后再物理清除）。</summary>
     DeletionSoftDelete,
 
+    /// <summary>时长参数单位防错门卫（<c>JCC_DURATION_CONFIRM</c>，未设置=启用；秒/毫秒混淆超阈值时二阶段确认，ADR 0216）。</summary>
+    DurationConfirm,
+
 }
 
 /// <summary>
@@ -79,6 +82,9 @@ public static class JccFeatureFlags {
 
     /// <summary>删除优先移入隔离区启用（默认启用，显式假值才关闭）。</summary>
     public static bool DeletionSoftDeleteEnabled => IsEnabled(JccFeatureFlag.DeletionSoftDelete);
+
+    /// <summary>时长参数单位防错门卫启用（默认启用，显式假值才关闭；ADR 0216）。</summary>
+    public static bool DurationConfirmEnabled => IsEnabled(JccFeatureFlag.DurationConfirm);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

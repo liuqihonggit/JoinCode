@@ -233,8 +233,32 @@ public static class CliNodeRunner {
     private static async Task<int> RunLocalAsync(
         CliNodeDefinition definition, string toolId, CliNodeHandler handler,
         IReadOnlyDictionary<string, string> options, CancellationToken ct) {
+        // ADR 0216：时长参数单位防错门卫 —— 与宿主中间件调用同一共享判定，口径一致。
+        // 确认码从参数中消费掉，不传给 handler（handler 只认自己声明的参数）。
+        var effectiveOptions = options;
+        if (DurationConfirmGuard.HasDurationParameters(toolId)) {
+            var mutable = new Dictionary<string, string>(options, StringComparer.OrdinalIgnoreCase);
+            string? providedHash = null;
+            foreach (var key in mutable.Keys.ToList()) {
+                if (!string.Equals(key, DurationConfirmGuard.ConfirmHashParameter, StringComparison.OrdinalIgnoreCase)) continue;
+                providedHash = mutable[key];
+                mutable.Remove(key);
+                break;
+            }
+            var decision = DurationConfirmGuard.Evaluate(toolId, mutable, providedHash);
+            if (decision.ShouldBlock) {
+                var isCancel = decision.Decision == DurationConfirmVerdict.Cancelled;
+                WriteError(isCancel
+                    ? $"工具 '{toolId}' 时长确认已取消（未执行）："
+                    : $"工具 '{toolId}' 时长参数防错门卫拦截：");
+                WriteError(decision.Message ?? "时长参数需要二次确认。");
+                return ExitInvalidArguments;
+            }
+            effectiveOptions = mutable;
+        }
+
         try {
-            return await handler(options, ct).ConfigureAwait(false);
+            return await handler(effectiveOptions, ct).ConfigureAwait(false);
         } catch (OperationCanceledException) {
             WriteError($"工具 '{toolId}' 已取消。");
             return ExitInvalidArguments;

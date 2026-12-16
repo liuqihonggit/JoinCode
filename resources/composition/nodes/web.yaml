@@ -86,6 +86,8 @@ parts:
     factory: ToolExecutionCrashSnapshotNodeFactory
   - key: tool-execution-pipeline:argument-repair-mw
     type: McpToolRegistry.ArgumentRepairMiddleware
+  - key: tool-execution-pipeline:duration-confirm-mw
+    type: McpToolRegistry.DurationConfirmMiddleware
   - key: tool-execution-pipeline:required-params-mw
     type: McpToolRegistry.RequiredParamsMiddleware
   - key: tool-execution-pipeline:schema-validation-mw

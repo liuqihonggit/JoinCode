@@ -14,6 +14,8 @@ public enum ToolErrorCode {
     [EnumValue("SV002")] SchemaValidationOutOfRange,
     [EnumValue("SV003")] SchemaValidationUnknownField,
     [EnumValue("SV004")] SchemaValidationFormatError,
+    // 时长参数单位防错门卫（ADR 0216）：超阈值要求二阶段确认，非权限拒绝。
+    [EnumValue("SV005")] DurationConfirmRequired,
 
     // === permission_denied (PD) ===
     [EnumValue("PD001")] PermissionDeniedByPolicy,
@@ -41,6 +43,8 @@ public enum ToolErrorCode {
     [EnumValue("CNL001")] CancelledByUser,
     [EnumValue("CNL002")] CancelledBySiblingError,
     [EnumValue("CNL003")] CancelledByTimeout,
+    // 时长参数防错门卫：AI 回传取消码主动作废本次调用（ADR 0216），非故障。
+    [EnumValue("CNL004")] DurationConfirmCancelled,
 }
 
 /// <summary>
@@ -81,8 +85,10 @@ public static class ToolErrorCodes {
     private static readonly FrozenSet<string> ExpectedOutcomeCodes = new[] {
         ToolErrorCode.PermissionRequiredNoHandler,
         ToolErrorCode.PermissionRequiredPendingConfirmation,
+        ToolErrorCode.DurationConfirmRequired,
         ToolErrorCode.CancelledByUser,
         ToolErrorCode.CancelledBySiblingError,
         ToolErrorCode.CancelledByTimeout,
+        ToolErrorCode.DurationConfirmCancelled,
     }.Select(code => code.ToValue()).ToFrozenSet(StringComparer.Ordinal);
 }

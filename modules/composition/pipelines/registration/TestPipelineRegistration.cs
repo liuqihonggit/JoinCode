@@ -254,6 +254,7 @@ public static class TestPipelineRegistration {
             new PipelineBuilder<ToolExecutionContext>()
                 .WithShortCircuit(ctx => ctx.IsShortCircuited)
                 .Use(sp.GetRequiredService<McpToolRegistry.ArgumentRepairMiddleware>())
+                .Use(sp.GetRequiredService<McpToolRegistry.DurationConfirmMiddleware>())
                 .Use(sp.GetRequiredService<McpToolRegistry.RequiredParamsMiddleware>())
                 .Use(sp.GetRequiredService<McpToolRegistry.SchemaValidationMiddleware>())
                 .Use(sp.GetRequiredService<McpToolRegistry.AgentRestrictionMiddleware>())

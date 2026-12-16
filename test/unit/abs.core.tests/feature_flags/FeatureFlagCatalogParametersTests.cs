@@ -13,7 +13,7 @@ public sealed class FeatureFlagCatalogParametersTests {
     [Fact]
     public void Default_AllSections_LoadWithoutThrow() {
         var data = FeatureFlagCatalog.Default;
-        data.Flags.Should().HaveCount(10);
+        data.Flags.Should().HaveCount(11);
         data.Thresholds.Should().HaveCount(6);
         data.Parameters.Count.Should().BeGreaterThan(200);
     }

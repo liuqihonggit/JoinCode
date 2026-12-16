@@ -205,6 +205,11 @@ tool_error_codes:
     title: 参数格式错误
     cause: 值不符合 format 或 pattern 约束
     next_step: 按 schema 格式（路径、URL、枚举等）修正参数
+  - code: SV005
+    name: DurationConfirmRequired
+    title: 时长参数需要二阶段确认
+    cause: 时长参数换算后超过确认阈值，需 AI 复核秒/毫秒数量级（工具未执行）
+    next_step: 原样重发并附确认码执行，或附取消码作废后重新发起
   - code: PD001
     name: PermissionDeniedByPolicy
     title: 被策略拒绝
@@ -290,3 +295,8 @@ tool_error_codes:
     title: 因超时取消
     cause: 操作超过总时限被取消
     next_step: 缩短操作范围，或调整超时设置
+  - code: CNL004
+    name: DurationConfirmCancelled
+    title: 时长参数确认已取消
+    cause: AI 回传取消码主动作废本次时长调用，工具未执行（受控结局，非故障）
+    next_step: 用正确的时长数值或改用其他命令重新发起，新调用不要带回传码

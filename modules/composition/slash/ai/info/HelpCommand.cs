@@ -202,18 +202,26 @@ public sealed class HelpCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            var notFound = $"未找到命令: {name}";
-            ChatCommandErrorTelemetry.RecordMessage("help", notFound);
-            TerminalHelper.WriteLine($"{TerminalColors.Error}{notFound}{AnsiStyleEnumConstants.Reset}");
-            if (registry.TrySuggestClosestCommandName(name, out var suggestion)) {
-                TerminalHelper.WriteLine($"你是不是要找 /{suggestion}？输入 /help {suggestion} 查看用法。");
-            } else {
-                TerminalHelper.WriteLine("输入 /help 查看常用命令，或 /help all 查看全部命令。");
-            }
-
+            WriteCommandNotFound(registry, name);
             return ChatCommandResult.Continue();
         }
 
+        PrintCommandDetails(info);
+        return ChatCommandResult.Continue();
+    }
+
+    private static void WriteCommandNotFound(ChatCommandRegistry registry, string name) {
+        var notFound = $"未找到命令: {name}";
+        ChatCommandErrorTelemetry.RecordMessage("help", notFound);
+        TerminalHelper.WriteLine($"{TerminalColors.Error}{notFound}{AnsiStyleEnumConstants.Reset}");
+        if (registry.TrySuggestClosestCommandName(name, out var suggestion)) {
+            TerminalHelper.WriteLine($"你是不是要找 /{suggestion}？输入 /help {suggestion} 查看用法。");
+        } else {
+            TerminalHelper.WriteLine("输入 /help 查看常用命令，或 /help all 查看全部命令。");
+        }
+    }
+
+    private static void PrintCommandDetails(ChatCommandInfo info) {
         TerminalHelper.WriteLine($"命令: /{info.Name}");
         TerminalHelper.WriteLine($"分类: {info.Category.ToValue()}");
         TerminalHelper.WriteLine($"描述: {info.Description}");
@@ -247,8 +255,6 @@ public sealed class HelpCommand : ChatCommandBase {
         if (info.Aliases.Length > 0) {
             TerminalHelper.WriteLine($"别名: {string.Join("、", info.Aliases.Select(a => "/" + a))}");
         }
-
-        return ChatCommandResult.Continue();
     }
 
     /// <summary>按描述关键词搜索命令（中文新手不知道英文命令名时可用）；返回是否命中至少一条。</summary>

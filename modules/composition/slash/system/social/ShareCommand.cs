@@ -36,23 +36,7 @@ public sealed class ShareCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            var sb = new StringBuilder();
-            sb.AppendLine($"# JoinCode 对话分享");
-            sb.AppendLine($"> 会话ID: {context.SessionId}");
-            sb.AppendLine($"> 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            sb.AppendLine($"> 消息数: {dialogue.Count}");
-            sb.AppendLine();
-
-            foreach (var msg in dialogue) {
-                var roleLabel = string.Equals(msg.Role, MessageRoleEnumConstants.User, StringComparison.OrdinalIgnoreCase)
-                    ? "👤 用户" : "🤖 助手";
-
-                sb.AppendLine($"## {roleLabel}");
-                sb.AppendLine(msg.Content);
-                sb.AppendLine();
-            }
-
-            var content = sb.ToString();
+            var content = BuildShareContent(context.SessionId, dialogue);
 
             TerminalHelper.WriteLine($"{TerminalColors.Success}分享内容已生成{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"  长度: {content.Length:N0} 字符");
@@ -61,28 +45,52 @@ public sealed class ShareCommand : ChatCommandBase {
             TerminalHelper.WriteLine(content.SafeTruncate(500));
             TerminalHelper.WriteLine("--- 结束 ---");
 
-            try {
-                var sharePath = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                    AppDataConstants.AppDataFolder, "shares",
-                    $"share-{DateTime.Now:yyyyMMdd-HHmmss}.md");
-
-                var dir = Path.GetDirectoryName(sharePath);
-                var fs = context.GetCommandServices().FileSystem;
-                if (!string.IsNullOrEmpty(dir) && !fs.DirectoryExists(dir))
-                    DirectoryHelper.EnsureDirectoryExists(fs, dir);
-
-                await fs.WriteAllTextAsync(sharePath, content, context.CancellationToken).ConfigureAwait(false);
-                TerminalHelper.NewLine();
-                TerminalHelper.WriteLine($"{TerminalColors.Success}已保存到: {sharePath}{AnsiStyleEnumConstants.Reset}");
-            } catch (Exception ex) {
-                TerminalHelper.NewLine();
-                ChatCommandBase.HandleError("保存分享文件", ex);
-            }
+            await TrySaveShareFileAsync(context, content).ConfigureAwait(false);
         } catch (Exception ex) {
             ChatCommandBase.HandleError("生成分享内容", ex);
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private static string BuildShareContent(string? sessionId, List<ApiMessageRecord> dialogue) {
+        var sb = new StringBuilder();
+        sb.AppendLine($"# JoinCode 对话分享");
+        sb.AppendLine($"> 会话ID: {sessionId}");
+        sb.AppendLine($"> 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"> 消息数: {dialogue.Count}");
+        sb.AppendLine();
+
+        foreach (var msg in dialogue) {
+            var roleLabel = string.Equals(msg.Role, MessageRoleEnumConstants.User, StringComparison.OrdinalIgnoreCase)
+                ? "👤 用户" : "🤖 助手";
+
+            sb.AppendLine($"## {roleLabel}");
+            sb.AppendLine(msg.Content);
+            sb.AppendLine();
+        }
+
+        return sb.ToString();
+    }
+
+    private static async Task TrySaveShareFileAsync(ChatCommandContext context, string content) {
+        try {
+            var sharePath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                AppDataConstants.AppDataFolder, "shares",
+                $"share-{DateTime.Now:yyyyMMdd-HHmmss}.md");
+
+            var dir = Path.GetDirectoryName(sharePath);
+            var fs = context.GetCommandServices().FileSystem;
+            if (!string.IsNullOrEmpty(dir) && !fs.DirectoryExists(dir))
+                DirectoryHelper.EnsureDirectoryExists(fs, dir);
+
+            await fs.WriteAllTextAsync(sharePath, content, context.CancellationToken).ConfigureAwait(false);
+            TerminalHelper.NewLine();
+            TerminalHelper.WriteLine($"{TerminalColors.Success}已保存到: {sharePath}{AnsiStyleEnumConstants.Reset}");
+        } catch (Exception ex) {
+            TerminalHelper.NewLine();
+            ChatCommandBase.HandleError("保存分享文件", ex);
+        }
     }
 }

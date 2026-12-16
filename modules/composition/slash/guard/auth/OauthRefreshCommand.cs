@@ -33,44 +33,64 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        var provider = ChatCommandBase.GetNormalizedArgs(context);
-        if (string.IsNullOrEmpty(provider)) {
-            var providers = await services.TokenStorage.GetStoredProvidersAsync(context.CancellationToken).ConfigureAwait(false);
-            if (providers.Count == 0) {
-                TerminalHelper.WriteLine("无已存储的 OAuth Token，请先使用 /login --oauth 登录");
-                return ChatCommandResult.Continue();
-            }
-
-            provider = providers[0];
-            if (providers.Count > 1) {
-                TerminalHelper.WriteLine($"发现 {providers.Count} 个供应商，默认刷新: {provider}");
-                TerminalHelper.WriteLine($"使用 /oauth-refresh <provider> 指定供应商");
-            }
+        var provider = await ResolveProviderAsync(services.TokenStorage, context).ConfigureAwait(false);
+        if (provider is null) {
+            return ChatCommandResult.Continue();
         }
 
+        await RefreshProviderTokenAsync(context, services.TokenStorage, oauthClient, optionsFactory.Value, provider).ConfigureAwait(false);
+        return ChatCommandResult.Continue();
+    }
+
+    private static async Task<string?> ResolveProviderAsync(ITokenStorage tokenStorage, ChatCommandContext context) {
+        var provider = ChatCommandBase.GetNormalizedArgs(context);
+        if (!string.IsNullOrEmpty(provider)) {
+            return provider;
+        }
+
+        var providers = await tokenStorage.GetStoredProvidersAsync(context.CancellationToken).ConfigureAwait(false);
+        if (providers.Count == 0) {
+            TerminalHelper.WriteLine("无已存储的 OAuth Token，请先使用 /login --oauth 登录");
+            return null;
+        }
+
+        provider = providers[0];
+        if (providers.Count > 1) {
+            TerminalHelper.WriteLine($"发现 {providers.Count} 个供应商，默认刷新: {provider}");
+            TerminalHelper.WriteLine($"使用 /oauth-refresh <provider> 指定供应商");
+        }
+        return provider;
+    }
+
+    private static async Task RefreshProviderTokenAsync(
+        ChatCommandContext context,
+        ITokenStorage tokenStorage,
+        IOAuthClient oauthClient,
+        OAuthOptions options,
+        string provider) {
         // TASK073 Phase 3 — Token 刷新开始：触发 auth_status 事件（对齐基准侧 AwsAuthStatusManager.startAuthentication）
         var eventConsumer = context.GetCommandServices().EventConsumer;
 
         try {
-            var existingToken = await services.TokenStorage.LoadTokenAsync(provider, context.CancellationToken).ConfigureAwait(false);
+            var existingToken = await tokenStorage.LoadTokenAsync(provider, context.CancellationToken).ConfigureAwait(false);
             if (existingToken is null) {
                 TerminalHelper.WriteLine($"供应商 '{provider}' 无已存储的 Token");
-                return ChatCommandResult.Continue();
+                return;
             }
 
             if (string.IsNullOrEmpty(existingToken.RefreshToken)) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}供应商 '{provider}' 无 Refresh Token，无法刷新{AnsiStyleEnumConstants.Reset}");
                 TerminalHelper.WriteLine("请使用 /login --oauth 重新登录");
-                return ChatCommandResult.Continue();
+                return;
             }
 
             TerminalHelper.WriteLine($"正在刷新供应商 '{provider}' 的 Token...");
             eventConsumer?.OnAuthStatus(isAuthenticating: true);
 
-            var config = optionsFactory.Value.ToOAuthConfig(provider);
+            var config = options.ToOAuthConfig(provider);
             var newToken = await oauthClient.RefreshTokenAsync(config, existingToken.RefreshToken, context.CancellationToken).ConfigureAwait(false);
 
-            await services.TokenStorage.SaveTokenAsync(provider, newToken, context.CancellationToken).ConfigureAwait(false);
+            await tokenStorage.SaveTokenAsync(provider, newToken, context.CancellationToken).ConfigureAwait(false);
 
             TerminalHelper.WriteLine($"{TerminalColors.Success}Token 刷新成功{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"  供应商: {provider}");
@@ -83,7 +103,5 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
             // TASK073 Phase 3 — Token 刷新失败：触发 auth_status 事件（对齐基准侧 AwsAuthStatusManager.endAuthentication(success: false)）
             eventConsumer?.OnAuthStatus(isAuthenticating: false, error: ex.Message);
         }
-
-        return ChatCommandResult.Continue();
     }
 }

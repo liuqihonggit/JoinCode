@@ -43,43 +43,56 @@ public sealed class AdvisorCommand(IModelConfigLoader? modelConfigLoader = null)
             TerminalHelper.WriteLine("用法: /advisor <model-id>（/advisor off 关闭）");
             return ChatCommandResult.Continue();
         } else {
-            // 命令由注册表反射创建，构造函数参数不会被 DI 注入 —— 生产路径必须从服务提供者解析，
-            // 否则模型清单恒为空，任何拼错的顾问模型都会被静默启用
-            var modelConfigLoader = _modelConfigLoader ?? ChatCommandBase.GetService<IModelConfigLoader>(context);
-            var allModelIds = modelConfigLoader?.GetAllModelIds() ?? [];
-            // Hub/精简启动下配置加载器可能为空，模型目录才是运行态真清单（/model 同源）
-            if (allModelIds.Count == 0
-                && ChatCommandBase.GetService<IModelCatalog>(context) is { } catalog) {
-                allModelIds = catalog.GetProviders()
-                    .SelectMany(p => p.Models.Select(m => m.Id))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-            }
-            // 有模型清单时必须命中；旧实现警告后仍然设置，拼错的模型会被启用并在下一次请求时失败
-            if (allModelIds.Count > 0
-                && !allModelIds.Any(m => string.Equals(m, args, StringComparison.OrdinalIgnoreCase))) {
-                TerminalHelper.WriteLine($"{TerminalColors.Warning}{L.T(StringKey.HostAdvisorModelNotSupported, args)}{AnsiStyleEnumConstants.Reset}");
-                TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorSupportedModelsLabel));
-                foreach (var model in allModelIds) {
-                    TerminalHelper.WriteLine($"  {model}");
-                }
-                TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorModelNotSet));
-                return ChatCommandResult.Continue();
-            }
-
-            // 没有模型清单时不能把任意字符串当成已验证的模型：Hub 刚启动时 /model 可能尚未拉到清单，
-            // 此时直接拒绝会误伤合法模型；至少明确告知「无法校验」，避免用户把拼错当成已生效。
-            if (allModelIds.Count == 0) {
-                TerminalHelper.WriteLine($"{TerminalColors.Warning}当前没有可用模型清单，无法校验顾问模型 {args}；已保存。{AnsiStyleEnumConstants.Reset}");
-                var provider = ModelAvailabilityHint.ResolveProvider(context.GetCommandServices().WorkflowConfig?.Provider?.Vendor);
-                TerminalHelper.WriteLine(ModelAvailabilityHint.EmptyCatalogGuide(provider));
-            }
-
-            advisorService.SetAdvisorModel(args);
-            TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorModelLabel, args));
-            TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorReviewMsg));
+            return await HandleSetModelAsync(context, advisorService, args).ConfigureAwait(false);
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private Task<ChatCommandResult> HandleSetModelAsync(ChatCommandContext context, IAdvisorService advisorService, string args) {
+        // 命令由注册表反射创建，构造函数参数不会被 DI 注入 —— 生产路径必须从服务提供者解析，
+        // 否则模型清单恒为空，任何拼错的顾问模型都会被静默启用
+        var modelConfigLoader = _modelConfigLoader ?? ChatCommandBase.GetService<IModelConfigLoader>(context);
+        var allModelIds = modelConfigLoader?.GetAllModelIds() ?? [];
+        // Hub/精简启动下配置加载器可能为空，模型目录才是运行态真清单（/model 同源）
+        if (allModelIds.Count == 0
+            && ChatCommandBase.GetService<IModelCatalog>(context) is { } catalog) {
+            allModelIds = catalog.GetProviders()
+                .SelectMany(p => p.Models.Select(m => m.Id))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        // 有模型清单时必须命中；旧实现警告后仍然设置，拼错的模型会被启用并在下一次请求时失败
+        if (allModelIds.Count > 0
+            && !allModelIds.Any(m => string.Equals(m, args, StringComparison.OrdinalIgnoreCase))) {
+            WriteModelNotSupported(allModelIds, args);
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+
+        // 没有模型清单时不能把任意字符串当成已验证的模型：Hub 刚启动时 /model 可能尚未拉到清单，
+        // 此时直接拒绝会误伤合法模型；至少明确告知「无法校验」，避免用户把拼错当成已生效。
+        if (allModelIds.Count == 0) {
+            WriteUnverifiableModelWarning(context, args);
+        }
+
+        advisorService.SetAdvisorModel(args);
+        TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorModelLabel, args));
+        TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorReviewMsg));
+        return Task.FromResult(ChatCommandResult.Continue());
+    }
+
+    private static void WriteModelNotSupported(IReadOnlyCollection<string> allModelIds, string args) {
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}{L.T(StringKey.HostAdvisorModelNotSupported, args)}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorSupportedModelsLabel));
+        foreach (var model in allModelIds) {
+            TerminalHelper.WriteLine($"  {model}");
+        }
+        TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorModelNotSet));
+    }
+
+    private static void WriteUnverifiableModelWarning(ChatCommandContext context, string args) {
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}当前没有可用模型清单，无法校验顾问模型 {args}；已保存。{AnsiStyleEnumConstants.Reset}");
+        var provider = ModelAvailabilityHint.ResolveProvider(context.GetCommandServices().WorkflowConfig?.Provider?.Vendor);
+        TerminalHelper.WriteLine(ModelAvailabilityHint.EmptyCatalogGuide(provider));
     }
 }

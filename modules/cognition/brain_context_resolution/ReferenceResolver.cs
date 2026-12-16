@@ -126,44 +126,10 @@ public sealed partial class ReferenceResolver : ServiceEntity, IReferenceResolve
             }
 
             // 1. 检查是否是目录别名（并行解析）
-            if (DirectoryAliases.TryGetValue(description, out var aliases)) {
-                var aliasTasks = aliases.Select(alias => ResolveCodeReferenceAsync(alias, opts, cancellationToken));
-                var aliasResults = await Task.WhenAll(aliasTasks).ConfigureAwait(false);
-                results.AddRange(aliasResults.Where(r => r.IsResolved));
-            }
+            await AddAliasMatchesAsync(description, opts, results, cancellationToken).ConfigureAwait(false);
 
             // 2. 尝试 Glob 搜索（并行执行）
-            var globPatterns = ReferenceTextMatcher.InferGlobPatterns(description);
-            var globTasks = globPatterns.Select(async pattern => {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                var searchResult = await _searchService.GlobSearchAsync(
-                    pattern,
-                    projectRoot,
-                    cancellationToken).ConfigureAwait(false);
-
-                if (searchResult.Success && searchResult.Filenames.Count > 0) {
-                    var fileMatches = searchResult.Filenames
-                        .Select(f => FileMatch.Create(f, ReferenceMatchType.Fuzzy, ReferenceTextMatcher.CalculateRelevanceScore(f, description)))
-                        .Where(fm => fm.RelevanceScore >= opts.MinRelevanceScore)
-                        .Take(opts.MaxResults)
-                        .ToList();
-
-                    if (fileMatches.Count > 0) {
-                        return new CodeReference {
-                            ReferencePath = description,
-                            ResolvedPath = projectRoot,
-                            MatchType = ReferenceMatchType.Fuzzy,
-                            RelevanceScore = fileMatches.Average(fm => fm.RelevanceScore),
-                            FileMatches = fileMatches
-                        };
-                    }
-                }
-                return null;
-            });
-
-            var globResults = await Task.WhenAll(globTasks).ConfigureAwait(false);
-            results.AddRange(globResults.OfType<CodeReference>());
+            await AddGlobMatchesAsync(description, projectRoot, opts, results, cancellationToken).ConfigureAwait(false);
 
             // 3. 尝试 Grep 搜索（在文件内容中查找）
             if (results.Count == 0) {
@@ -180,6 +146,58 @@ public sealed partial class ReferenceResolver : ServiceEntity, IReferenceResolve
             _logger?.LogError(ex, "查找匹配文件时发生错误: {Description}", description);
             return results;
         }
+    }
+
+    private async Task AddAliasMatchesAsync(
+        string description,
+        ReferenceResolutionOptions opts,
+        List<CodeReference> results,
+        CancellationToken cancellationToken) {
+        if (!DirectoryAliases.TryGetValue(description, out var aliases)) {
+            return;
+        }
+        var aliasTasks = aliases.Select(alias => ResolveCodeReferenceAsync(alias, opts, cancellationToken));
+        var aliasResults = await Task.WhenAll(aliasTasks).ConfigureAwait(false);
+        results.AddRange(aliasResults.Where(r => r.IsResolved));
+    }
+
+    private async Task AddGlobMatchesAsync(
+        string description,
+        string projectRoot,
+        ReferenceResolutionOptions opts,
+        List<CodeReference> results,
+        CancellationToken cancellationToken) {
+        var globPatterns = ReferenceTextMatcher.InferGlobPatterns(description);
+        var globTasks = globPatterns.Select(async pattern => {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var searchResult = await _searchService.GlobSearchAsync(
+                pattern,
+                projectRoot,
+                cancellationToken).ConfigureAwait(false);
+
+            if (searchResult.Success && searchResult.Filenames.Count > 0) {
+                var fileMatches = searchResult.Filenames
+                    .Select(f => FileMatch.Create(f, ReferenceMatchType.Fuzzy, ReferenceTextMatcher.CalculateRelevanceScore(f, description)))
+                    .Where(fm => fm.RelevanceScore >= opts.MinRelevanceScore)
+                    .Take(opts.MaxResults)
+                    .ToList();
+
+                if (fileMatches.Count > 0) {
+                    return new CodeReference {
+                        ReferencePath = description,
+                        ResolvedPath = projectRoot,
+                        MatchType = ReferenceMatchType.Fuzzy,
+                        RelevanceScore = fileMatches.Average(fm => fm.RelevanceScore),
+                        FileMatches = fileMatches
+                    };
+                }
+            }
+            return null;
+        });
+
+        var globResults = await Task.WhenAll(globTasks).ConfigureAwait(false);
+        results.AddRange(globResults.OfType<CodeReference>());
     }
 
     /// <inheritdoc />

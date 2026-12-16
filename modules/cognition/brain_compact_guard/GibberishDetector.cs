@@ -46,12 +46,7 @@ public static class GibberishDetector {
         options ??= new GibberishDetectionOptions();
 
         if (string.IsNullOrEmpty(text) || text.Length < options.MinLengthForCheck) {
-            return new GibberishDetectionResult {
-                IsGibberish = false,
-                IsRepetition = false,
-                Skipped = true,
-                Reason = "Text too short for gibberish detection"
-            };
+            return CreateResult(false, false, true, reason: "Text too short for gibberish detection");
         }
 
         var freq = new Dictionary<char, int>();
@@ -63,22 +58,11 @@ public static class GibberishDetector {
         var uniqueChars = freq.Count;
 
         if (uniqueChars <= 2 && text.Length >= options.MinLengthForCheck) {
-            return new GibberishDetectionResult {
-                IsGibberish = false,
-                IsRepetition = true,
-                Skipped = false,
-                NormalizedEntropy = 0,
-                Reason = $"Only {uniqueChars} unique character(s) in {text.Length} chars"
-            };
+            return CreateResult(false, true, false, reason: $"Only {uniqueChars} unique character(s) in {text.Length} chars");
         }
 
         if (uniqueChars < options.MinUniqueCharsForCheck) {
-            return new GibberishDetectionResult {
-                IsGibberish = false,
-                IsRepetition = false,
-                Skipped = true,
-                Reason = $"Too few unique characters ({uniqueChars}) for entropy check"
-            };
+            return CreateResult(false, false, true, reason: $"Too few unique characters ({uniqueChars}) for entropy check");
         }
 
         var entropy = CalculateShannonEntropy(freq, text.Length);
@@ -86,30 +70,28 @@ public static class GibberishDetector {
         var normalizedEntropy = maxEntropy > 0 ? entropy / maxEntropy : 0;
 
         if (normalizedEntropy > options.HighEntropyThreshold) {
-            return new GibberishDetectionResult {
-                IsGibberish = true,
-                IsRepetition = false,
-                Skipped = false,
-                NormalizedEntropy = normalizedEntropy,
-                Reason = $"High normalized entropy ({normalizedEntropy:F3}) suggests random characters"
-            };
+            return CreateResult(true, false, false, normalizedEntropy, $"High normalized entropy ({normalizedEntropy:F3}) suggests random characters");
         }
 
         if (normalizedEntropy < options.LowEntropyThreshold) {
-            return new GibberishDetectionResult {
-                IsGibberish = false,
-                IsRepetition = true,
-                Skipped = false,
-                NormalizedEntropy = normalizedEntropy,
-                Reason = $"Low normalized entropy ({normalizedEntropy:F3}) suggests repetitive content"
-            };
+            return CreateResult(false, true, false, normalizedEntropy, $"Low normalized entropy ({normalizedEntropy:F3}) suggests repetitive content");
         }
 
+        return CreateResult(false, false, false, normalizedEntropy);
+    }
+
+    private static GibberishDetectionResult CreateResult(
+        bool isGibberish,
+        bool isRepetition,
+        bool skipped,
+        double normalizedEntropy = 0,
+        string? reason = null) {
         return new GibberishDetectionResult {
-            IsGibberish = false,
-            IsRepetition = false,
-            Skipped = false,
-            NormalizedEntropy = normalizedEntropy
+            IsGibberish = isGibberish,
+            IsRepetition = isRepetition,
+            Skipped = skipped,
+            NormalizedEntropy = normalizedEntropy,
+            Reason = reason
         };
     }
 

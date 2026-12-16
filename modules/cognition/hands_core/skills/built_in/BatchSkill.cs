@@ -40,7 +40,11 @@ public sealed class BatchSkill {
     }
 
     private static string BuildPromptTemplate() {
-        return $""""
+        return BuildPromptResearchPhase() + BuildPromptExecutionPhase() + PromptProgressPhaseSection;
+    }
+
+    private static string BuildPromptResearchPhase() {
+        return $"""
 # Batch: Parallel Work Orchestration
 
 You are orchestrating a large, parallelizable change across this codebase.
@@ -80,6 +84,11 @@ Enter plan mode, then:
 
 5. Present the plan for approval.
 
+""";
+    }
+
+    private static string BuildPromptExecutionPhase() {
+        return $"""
 ## Phase 2: Spawn Workers (After Plan Approval)
 
 Once the plan is approved, spawn one background agent per work unit using the `Agent` tool. **All agents must use `isolation: "worktree"` and `run_in_background: true`.** Launch them all in a single message block so they run in parallel.
@@ -95,6 +104,10 @@ For each agent, the prompt must be fully self-contained. Include:
 {WorkerInstructions}
 ```
 
+""";
+    }
+
+    private const string PromptProgressPhaseSection = """
 ## Phase 3: Track Progress
 
 After launching all workers, render an initial status table:
@@ -107,6 +120,5 @@ After launching all workers, render an initial status table:
 As background-agent completion notifications arrive, parse the `PR: <url>` line from each agent's result and re-render the table with updated status (`done` / `failed`) and PR links. Keep a brief failure note for any agent that did not produce a PR.
 
 When all agents have reported, render the final table and a one-line summary (e.g., "22/24 units landed as PRs").
-"""";
-    }
+""";
 }

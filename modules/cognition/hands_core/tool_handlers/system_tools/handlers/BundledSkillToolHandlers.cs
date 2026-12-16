@@ -271,6 +271,18 @@ public partial class BundledSkillToolHandlers {
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
         }
 
+        var results = await ExecuteBatchFileOperationsAsync(files, operation, search, replace, cancellationToken).ConfigureAwait(false);
+        AppendBatchResultsSummary(response, results);
+
+        return ToolResultBuilder.Success().WithText(response.ToString()).Build();
+    }
+
+    private async Task<List<(string File, bool Success, string Message)>> ExecuteBatchFileOperationsAsync(
+        IReadOnlyList<string> files,
+        string operation,
+        string? search,
+        string? replace,
+        CancellationToken cancellationToken) {
         var results = new List<(string File, bool Success, string Message)>();
 
         var tasks = files.Select(async file => {
@@ -284,7 +296,12 @@ public partial class BundledSkillToolHandlers {
             }
         });
         results.AddRange(await Task.WhenAll(tasks).ConfigureAwait(false));
+        return results;
+    }
 
+    private static void AppendBatchResultsSummary(
+        System.Text.StringBuilder response,
+        List<(string File, bool Success, string Message)> results) {
         var succeeded = results.Count(r => r.Success);
         var failed = results.Count(r => !r.Success);
 
@@ -316,8 +333,6 @@ public partial class BundledSkillToolHandlers {
                 response.AppendLine($"  ... and {succeeded - 5} more successful items");
             }
         }
-
-        return ToolResultBuilder.Success().WithText(response.ToString()).Build();
     }
 
     #endregion

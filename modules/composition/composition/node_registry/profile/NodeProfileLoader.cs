@@ -304,54 +304,11 @@ public static class NodeProfileLoader {
         var totalNodes = 0;
 
         foreach (var relative in includeFiles) {
-            if (chain.Contains(relative, StringComparer.Ordinal))
-                throw new InvalidOperationException(
-                    $"{JoinCode.Abstractions.Parts.PartDiagTags.ProfileFragment} include 出现循环：{string.Join(" -> ", chain)} -> {relative}。" +
-                    "处置: 去掉环上的一个 includes-files 条目。");
-
-            NodeProfile? fragment;
-            try {
-                fragment = resolve(relative);
-            } catch (InvalidOperationException) {
-                throw;
-            } catch (Exception ex) {
-                throw new InvalidOperationException(
-                    $"{JoinCode.Abstractions.Parts.PartDiagTags.ProfileFragment} 分片 '{relative}' 解析失败（来源: {sourceName}）: {ex.Message}", ex);
-            }
-
-            if (fragment is null)
-                throw new InvalidOperationException(
-                    $"{JoinCode.Abstractions.Parts.PartDiagTags.ProfileFragment} 分片不存在: '{relative}'" +
-                    $"（由 {sourceName} 声明，链: {string.Join(" -> ", chain)}）。" +
-                    "处置: 核对 includes-files 的相对路径与文件名大小写，或补上该分片文件。");
+            var fragment = ResolveFragment(relative, sourceName, resolve, chain);
 
             chain.Add(relative);
             try {
-                foreach (var (consumerId, config) in fragment.Consumers) {
-                    totalNodes += config.Nodes.Count;
-                    if (!consumers.TryGetValue(consumerId, out var existing)) {
-                        consumers[consumerId] = config;
-                        origins[consumerId] = relative;
-                        continue;
-                    }
-
-                    if (!string.Equals(existing.Contract, config.Contract, StringComparison.Ordinal))
-                        throw new InvalidOperationException(
-                            $"{JoinCode.Abstractions.Parts.PartDiagTags.ProfileFragment} 消费点 '{consumerId}' 在多个分片里契约不一致：" +
-                            $"'{existing.Contract}'（{origins.GetValueOrDefault(consumerId, sourceName)}） vs " +
-                            $"'{config.Contract}'（{relative}）。处置: 只在一个分片里声明 contract。");
-
-                    var seen = new HashSet<string>(existing.Nodes.Select(static n => n.Id), StringComparer.Ordinal);
-                    foreach (var node in config.Nodes) {
-                        if (!seen.Add(node.Id))
-                            throw new InvalidOperationException(
-                                $"{JoinCode.Abstractions.Parts.PartDiagTags.ProfileFragment} 节点重复声明: '{consumerId}:{node.Id}' 同时出现在 " +
-                                $"'{origins.GetValueOrDefault(consumerId, sourceName)}' 与 '{relative}'。" +
-                                "处置: 同一 consumer:node 只能声明一次（静默去重会掩盖真实拼写错误）。");
-                    }
-
-                    consumers[consumerId] = existing with { Nodes = [.. existing.Nodes, .. config.Nodes] };
-                }
+                totalNodes += MergeFragment(consumers, origins, relative, sourceName, fragment);
             } finally {
                 chain.RemoveAt(chain.Count - 1);
             }
@@ -361,6 +318,69 @@ public static class NodeProfileLoader {
             $"{JoinCode.Abstractions.Parts.PartDiagTags.ProfileFragment} profile={profile.Name} fragments={includeFiles.Count} nodes={totalNodes}");
 
         return profile with { Consumers = consumers.ToFrozenDictionary(StringComparer.Ordinal) };
+    }
+
+    private static NodeProfile ResolveFragment(
+        string relative,
+        string sourceName,
+        Func<string, NodeProfile?> resolve,
+        List<string> chain) {
+        if (chain.Contains(relative, StringComparer.Ordinal))
+            throw new InvalidOperationException(
+                $"{JoinCode.Abstractions.Parts.PartDiagTags.ProfileFragment} include 出现循环：{string.Join(" -> ", chain)} -> {relative}。" +
+                "处置: 去掉环上的一个 includes-files 条目。");
+
+        NodeProfile? fragment;
+        try {
+            fragment = resolve(relative);
+        } catch (InvalidOperationException) {
+            throw;
+        } catch (Exception ex) {
+            throw new InvalidOperationException(
+                $"{JoinCode.Abstractions.Parts.PartDiagTags.ProfileFragment} 分片 '{relative}' 解析失败（来源: {sourceName}）: {ex.Message}", ex);
+        }
+
+        if (fragment is null)
+            throw new InvalidOperationException(
+                $"{JoinCode.Abstractions.Parts.PartDiagTags.ProfileFragment} 分片不存在: '{relative}'" +
+                $"（由 {sourceName} 声明，链: {string.Join(" -> ", chain)}）。" +
+                "处置: 核对 includes-files 的相对路径与文件名大小写，或补上该分片文件。");
+        return fragment;
+    }
+
+    private static int MergeFragment(
+        Dictionary<string, ConsumerConfig> consumers,
+        Dictionary<string, string> origins,
+        string relative,
+        string sourceName,
+        NodeProfile fragment) {
+        var totalNodes = 0;
+        foreach (var (consumerId, config) in fragment.Consumers) {
+            totalNodes += config.Nodes.Count;
+            if (!consumers.TryGetValue(consumerId, out var existing)) {
+                consumers[consumerId] = config;
+                origins[consumerId] = relative;
+                continue;
+            }
+
+            if (!string.Equals(existing.Contract, config.Contract, StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    $"{JoinCode.Abstractions.Parts.PartDiagTags.ProfileFragment} 消费点 '{consumerId}' 在多个分片里契约不一致：" +
+                    $"'{existing.Contract}'（{origins.GetValueOrDefault(consumerId, sourceName)}） vs " +
+                    $"'{config.Contract}'（{relative}）。处置: 只在一个分片里声明 contract。");
+
+            var seen = new HashSet<string>(existing.Nodes.Select(static n => n.Id), StringComparer.Ordinal);
+            foreach (var node in config.Nodes) {
+                if (!seen.Add(node.Id))
+                    throw new InvalidOperationException(
+                        $"{JoinCode.Abstractions.Parts.PartDiagTags.ProfileFragment} 节点重复声明: '{consumerId}:{node.Id}' 同时出现在 " +
+                        $"'{origins.GetValueOrDefault(consumerId, sourceName)}' 与 '{relative}'。" +
+                        "处置: 同一 consumer:node 只能声明一次（静默去重会掩盖真实拼写错误）。");
+            }
+
+            consumers[consumerId] = existing with { Nodes = [.. existing.Nodes, .. config.Nodes] };
+        }
+        return totalNodes;
     }
 
     /// <summary>
@@ -403,63 +423,73 @@ public static class NodeProfileLoader {
 
         var inherits = root.Children.TryGetValue("inherits", out var inheritsNode) ? inheritsNode.ToString() : null;
 
-        var consumers = new Dictionary<string, ConsumerConfig>(StringComparer.Ordinal);
-        if (root.Children.TryGetValue("consumers", out var consumersNode)) {
-            if (consumersNode is not YamlMappingNode consumersMapping)
-                throw new InvalidOperationException($"Profile '{name}': 'consumers' must be a mapping, got {consumersNode.GetType().Name}");
-            foreach (var (key, value) in consumersMapping.Children) {
-                var consumerId = key.ToString() ?? "";
-                if (string.IsNullOrEmpty(consumerId))
-                    throw new InvalidOperationException($"Profile '{name}': consumer has empty key");
-                var nodes = ParseConsumerNodes(value, name);
-                consumers[consumerId] = new ConsumerConfig(consumerId, nodes.ToArray(), ParseContract(value, name, consumerId));
-            }
-        }
-
-        var excludes = FrozenSet<string>.Empty;
-        if (root.Children.TryGetValue("excludes", out var excludesNode) && excludesNode is YamlSequenceNode excludesSeq) {
-            excludes = excludesSeq.Children.Select(n => n.ToString() ?? "").ToFrozenSet(StringComparer.Ordinal);
-        }
-
-        var overrides = Array.Empty<NodeProfileOverride>();
-        if (root.Children.TryGetValue("overrides", out var overridesNode) && overridesNode is YamlSequenceNode overridesSeq) {
-            var overrideList = new List<NodeProfileOverride>();
-            foreach (var item in overridesSeq.Children) {
-                if (item is not YamlMappingNode overrideMap) continue;
-                var consumer = overrideMap.Children.TryGetValue("consumer", out var c) ? c.ToString() ?? "" : "";
-                var node = overrideMap.Children.TryGetValue("node", out var n) ? n.ToString() ?? "" : "";
-                var priority = overrideMap.Children.TryGetValue("priority", out var p)
-                    ? int.TryParse(p.ToString(), out var pv) ? pv : throw new InvalidOperationException($"Profile '{name}': override for consumer '{consumer}', node '{node}' has invalid priority value '{p}'")
-                    : (int?)null;
-                var config = overrideMap.Children.TryGetValue("config", out var cfg) && cfg is YamlMappingNode cfgMap
-                    ? cfgMap.Children.ToFrozenDictionary(k => k.Key.ToString() ?? "", v => v.Value.ToString() ?? "", StringComparer.Ordinal)
-                    : null;
-                overrideList.Add(new NodeProfileOverride(consumer, node, priority, config));
-            }
-            overrides = overrideList.ToArray();
-        }
-
-        var includes = FrozenDictionary<string, ConsumerConfig>.Empty;
-        if (root.Children.TryGetValue("includes", out var includesNode) && includesNode is YamlMappingNode includesMap) {
-            var includeDict = new Dictionary<string, ConsumerConfig>(StringComparer.Ordinal);
-            foreach (var (key, value) in includesMap.Children) {
-                var consumerId = key.ToString() ?? "";
-                if (string.IsNullOrEmpty(consumerId))
-                    throw new InvalidOperationException($"Profile '{name}': include consumer has empty key");
-                var nodes = ParseConsumerNodes(value, name);
-                includeDict[consumerId] = new ConsumerConfig(consumerId, nodes.ToArray(), ParseContract(value, name, consumerId));
-            }
-            includes = includeDict.ToFrozenDictionary(StringComparer.Ordinal);
-        }
-
         return new NodeProfile(
             Name: name,
             Inherits: inherits,
-            Consumers: consumers.ToFrozenDictionary(StringComparer.Ordinal),
-            Excludes: excludes,
-            Overrides: overrides,
-            Includes: includes
+            Consumers: ParseConsumers(root, name).ToFrozenDictionary(StringComparer.Ordinal),
+            Excludes: ParseExcludes(root),
+            Overrides: ParseOverrides(root, name),
+            Includes: ParseIncludes(root, name)
         );
+    }
+
+    private static Dictionary<string, ConsumerConfig> ParseConsumers(YamlMappingNode root, string name) {
+        var consumers = new Dictionary<string, ConsumerConfig>(StringComparer.Ordinal);
+        if (!root.Children.TryGetValue("consumers", out var consumersNode)) {
+            return consumers;
+        }
+        if (consumersNode is not YamlMappingNode consumersMapping)
+            throw new InvalidOperationException($"Profile '{name}': 'consumers' must be a mapping, got {consumersNode.GetType().Name}");
+        foreach (var (key, value) in consumersMapping.Children) {
+            var consumerId = key.ToString() ?? "";
+            if (string.IsNullOrEmpty(consumerId))
+                throw new InvalidOperationException($"Profile '{name}': consumer has empty key");
+            var nodes = ParseConsumerNodes(value, name);
+            consumers[consumerId] = new ConsumerConfig(consumerId, nodes.ToArray(), ParseContract(value, name, consumerId));
+        }
+        return consumers;
+    }
+
+    private static FrozenSet<string> ParseExcludes(YamlMappingNode root) {
+        if (root.Children.TryGetValue("excludes", out var excludesNode) && excludesNode is YamlSequenceNode excludesSeq) {
+            return excludesSeq.Children.Select(n => n.ToString() ?? "").ToFrozenSet(StringComparer.Ordinal);
+        }
+        return FrozenSet<string>.Empty;
+    }
+
+    private static NodeProfileOverride[] ParseOverrides(YamlMappingNode root, string name) {
+        if (!root.Children.TryGetValue("overrides", out var overridesNode) || overridesNode is not YamlSequenceNode overridesSeq) {
+            return Array.Empty<NodeProfileOverride>();
+        }
+        var overrideList = new List<NodeProfileOverride>();
+        foreach (var item in overridesSeq.Children) {
+            if (item is not YamlMappingNode overrideMap) continue;
+            var consumer = overrideMap.Children.TryGetValue("consumer", out var c) ? c.ToString() ?? "" : "";
+            var node = overrideMap.Children.TryGetValue("node", out var n) ? n.ToString() ?? "" : "";
+            var priority = overrideMap.Children.TryGetValue("priority", out var p)
+                ? int.TryParse(p.ToString(), out var pv) ? pv : throw new InvalidOperationException($"Profile '{name}': override for consumer '{consumer}', node '{node}' has invalid priority value '{p}'")
+                : (int?)null;
+            var config = overrideMap.Children.TryGetValue("config", out var cfg) && cfg is YamlMappingNode cfgMap
+                ? cfgMap.Children.ToFrozenDictionary(k => k.Key.ToString() ?? "", v => v.Value.ToString() ?? "", StringComparer.Ordinal)
+                : null;
+            overrideList.Add(new NodeProfileOverride(consumer, node, priority, config));
+        }
+        return overrideList.ToArray();
+    }
+
+    private static FrozenDictionary<string, ConsumerConfig> ParseIncludes(YamlMappingNode root, string name) {
+        if (!root.Children.TryGetValue("includes", out var includesNode) || includesNode is not YamlMappingNode includesMap) {
+            return FrozenDictionary<string, ConsumerConfig>.Empty;
+        }
+        var includeDict = new Dictionary<string, ConsumerConfig>(StringComparer.Ordinal);
+        foreach (var (key, value) in includesMap.Children) {
+            var consumerId = key.ToString() ?? "";
+            if (string.IsNullOrEmpty(consumerId))
+                throw new InvalidOperationException($"Profile '{name}': include consumer has empty key");
+            var nodes = ParseConsumerNodes(value, name);
+            includeDict[consumerId] = new ConsumerConfig(consumerId, nodes.ToArray(), ParseContract(value, name, consumerId));
+        }
+        return includeDict.ToFrozenDictionary(StringComparer.Ordinal);
     }
 
     /// <summary>

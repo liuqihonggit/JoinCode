@@ -486,46 +486,9 @@ public sealed class RoomCommand : ChatCommandBase {
             return;
         }
 
-        string? endpoint = null;
-        string? provider = null;
-        decimal? quota = null;
-
-        for (var i = 2; i < rest.Length; i++) {
-            var flag = rest[i];
-            var value = i + 1 < rest.Length ? rest[i + 1] : null;
-            switch (flag) {
-                case "--endpoint":
-                case "-e":
-                    if (string.IsNullOrWhiteSpace(value) || value.StartsWith("-", StringComparison.Ordinal)) {
-                        TerminalHelper.WriteLine($"{TerminalColors.Error}--endpoint 需要一个 URL{AnsiStyleEnumConstants.Reset}");
-                        return;
-                    }
-                    endpoint = value;
-                    i++;
-                    break;
-                case "--provider":
-                case "-p":
-                    if (string.IsNullOrWhiteSpace(value) || value.StartsWith("-", StringComparison.Ordinal)) {
-                        TerminalHelper.WriteLine($"{TerminalColors.Error}--provider 需要一个协议名或供应商标识（如 openai-compatible / deepseek）{AnsiStyleEnumConstants.Reset}");
-                        return;
-                    }
-                    provider = value;
-                    i++;
-                    break;
-                case "--quota":
-                case "-q":
-                    if (value is null || !decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) || parsed < 0m) {
-                        TerminalHelper.WriteLine($"{TerminalColors.Error}--quota 应为非负数字{AnsiStyleEnumConstants.Reset}");
-                        return;
-                    }
-                    quota = parsed;
-                    i++;
-                    break;
-                default:
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}不认识的参数: {flag}{AnsiStyleEnumConstants.Reset}");
-                    TerminalHelper.WriteLine("  可用: --endpoint URL / --provider 协议 / --quota 金额");
-                    return;
-            }
+        var (optionsOk, endpoint, provider, quota) = ParseModelOptions(rest);
+        if (!optionsOk) {
+            return;
         }
 
         var patch = new MemberModelPatch {
@@ -539,6 +502,51 @@ public sealed class RoomCommand : ChatCommandBase {
             .SetModelAsync(teamManager, team.TeamId, rest[0], patch, null, cancellationToken)
             .ConfigureAwait(false);
         PrintOutcome(outcome);
+    }
+
+    private static (bool Ok, string? Endpoint, string? Provider, decimal? Quota) ParseModelOptions(string[] rest) {
+        string? endpoint = null;
+        string? provider = null;
+        decimal? quota = null;
+
+        for (var i = 2; i < rest.Length; i++) {
+            var flag = rest[i];
+            var value = i + 1 < rest.Length ? rest[i + 1] : null;
+            switch (flag) {
+                case "--endpoint":
+                case "-e":
+                    if (string.IsNullOrWhiteSpace(value) || value.StartsWith("-", StringComparison.Ordinal)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}--endpoint 需要一个 URL{AnsiStyleEnumConstants.Reset}");
+                        return (false, null, null, null);
+                    }
+                    endpoint = value;
+                    i++;
+                    break;
+                case "--provider":
+                case "-p":
+                    if (string.IsNullOrWhiteSpace(value) || value.StartsWith("-", StringComparison.Ordinal)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}--provider 需要一个协议名或供应商标识（如 openai-compatible / deepseek）{AnsiStyleEnumConstants.Reset}");
+                        return (false, null, null, null);
+                    }
+                    provider = value;
+                    i++;
+                    break;
+                case "--quota":
+                case "-q":
+                    if (value is null || !decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) || parsed < 0m) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}--quota 应为非负数字{AnsiStyleEnumConstants.Reset}");
+                        return (false, null, null, null);
+                    }
+                    quota = parsed;
+                    i++;
+                    break;
+                default:
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}不认识的参数: {flag}{AnsiStyleEnumConstants.Reset}");
+                    TerminalHelper.WriteLine("  可用: --endpoint URL / --provider 协议 / --quota 金额");
+                    return (false, null, null, null);
+            }
+        }
+        return (true, endpoint, provider, quota);
     }
 
     /// <summary>

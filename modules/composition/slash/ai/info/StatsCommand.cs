@@ -37,11 +37,29 @@ public sealed class StatsCommand : ChatCommandBase {
         }
 
         // 记账真相在 CostTracker（含会话标识落库）；UsageTracker 无生产者，仅兜底
-        var costTracker = context.GetCommandServices().CostTracker;
-        long cacheCreation;
-        long cacheRead;
-        StatsData data;
+        var resolved = ResolveScopeStats(context, scope);
+        if (resolved is null) {
+            var fallbackData = new StatsData {
+                TotalSessions = 1,
+                ActiveDays = 1,
+            };
+            TerminalHelper.WriteLine(new StatsRenderer().Render(fallbackData));
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}  (使用量追踪服务不可用，显示默认数据){AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
 
+        var (data, cacheCreation, cacheRead) = resolved.Value;
+        TerminalHelper.WriteLine(new StatsRenderer().Render(data));
+
+        if (cacheCreation > 0 || cacheRead > 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}  缓存创建: {cacheCreation:N0}, 缓存读取: {cacheRead:N0}{AnsiStyleEnumConstants.Reset}");
+        }
+
+        return ChatCommandResult.Continue();
+    }
+
+    private (StatsData Data, long CacheCreation, long CacheRead)? ResolveScopeStats(ChatCommandContext context, string scope) {
+        var costTracker = context.GetCommandServices().CostTracker;
         if (costTracker is not null) {
             var costStats = scope switch {
                 "total" => costTracker.GetTotalStatistics(),
@@ -50,37 +68,20 @@ public sealed class StatsCommand : ChatCommandBase {
                     : costTracker.GetSessionStatistics(context.SessionId),
                 _ => costTracker.GetTodayStatistics()
             };
-            data = MapToStatsData(costStats, context);
-            cacheCreation = costStats.CacheCreationTokens;
-            cacheRead = costStats.CacheReadTokens;
-        } else {
-            var usageTracker = context.GetCommandServices().UsageTracker;
-            if (usageTracker is null) {
-                var fallbackData = new StatsData {
-                    TotalSessions = 1,
-                    ActiveDays = 1,
-                };
-                TerminalHelper.WriteLine(new StatsRenderer().Render(fallbackData));
-                TerminalHelper.WriteLine($"{TerminalColors.Muted}  (使用量追踪服务不可用，显示默认数据){AnsiStyleEnumConstants.Reset}");                return ChatCommandResult.Continue();
-            }
-
-            var stats = scope switch {
-                "total" => usageTracker.GetTotalStatistics(),
-                "session" => usageTracker.GetSessionStatistics(context.SessionId),
-                _ => usageTracker.GetTodayStatistics()
-            };
-            data = MapToStatsData(stats, context);
-            cacheCreation = stats.TotalCacheCreationTokens;
-            cacheRead = stats.TotalCacheReadTokens;
+            return (MapToStatsData(costStats, context), costStats.CacheCreationTokens, costStats.CacheReadTokens);
         }
 
-        TerminalHelper.WriteLine(new StatsRenderer().Render(data));
-
-        if (cacheCreation > 0 || cacheRead > 0) {
-            TerminalHelper.WriteLine($"{TerminalColors.Muted}  缓存创建: {cacheCreation:N0}, 缓存读取: {cacheRead:N0}{AnsiStyleEnumConstants.Reset}");
+        var usageTracker = context.GetCommandServices().UsageTracker;
+        if (usageTracker is null) {
+            return null;
         }
 
-        return ChatCommandResult.Continue();
+        var stats = scope switch {
+            "total" => usageTracker.GetTotalStatistics(),
+            "session" => usageTracker.GetSessionStatistics(context.SessionId),
+            _ => usageTracker.GetTodayStatistics()
+        };
+        return (MapToStatsData(stats, context), stats.TotalCacheCreationTokens, stats.TotalCacheReadTokens);
     }
 
     /// <summary>

@@ -83,6 +83,27 @@ public sealed class PluginCommand : ChatCommandBase {
             Diag.WriteLine($"[PLUGIN] 读取 disabledPlugins 失败: {ex.Message}");
             disabled = [];
         }
+        var allPlugins = CollectPluginEntries(pluginManager, disabled);
+
+        if (allPlugins.Count == 0) {
+            TerminalHelper.WriteLine("  当前无已加载的插件");
+            TerminalHelper.NewLine();
+            TerminalHelper.WriteLine("使用 /plugin install <exe-path> 安装插件");
+            return ChatCommandResult.Continue();
+        }
+
+        // 插件名来自字典枚举，顺序每次启动都可能不同；列成稳定顺序才好对比
+        allPlugins = [.. allPlugins
+            .OrderBy(p => p.Type, StringComparer.Ordinal)
+            .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)];
+
+        await DisplayPluginListAsync(allPlugins).ConfigureAwait(false);
+        return ChatCommandResult.Continue();
+    }
+
+    private static List<(string Name, string Type, string Status)> CollectPluginEntries(
+        IPluginManager pluginManager,
+        IReadOnlyList<string> disabled) {
         var disabledSet = new HashSet<string>(disabled, StringComparer.OrdinalIgnoreCase);
         var loadedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var allPlugins = new List<(string Name, string Type, string Status)>();
@@ -103,19 +124,10 @@ public sealed class PluginCommand : ChatCommandBase {
                 allPlugins.Add((name, "插件", "已禁用（重启后生效）"));
             }
         }
+        return allPlugins;
+    }
 
-        if (allPlugins.Count == 0) {
-            TerminalHelper.WriteLine("  当前无已加载的插件");
-            TerminalHelper.NewLine();
-            TerminalHelper.WriteLine("使用 /plugin install <exe-path> 安装插件");
-            return ChatCommandResult.Continue();
-        }
-
-        // 插件名来自字典枚举，顺序每次启动都可能不同；列成稳定顺序才好对比
-        allPlugins = [.. allPlugins
-            .OrderBy(p => p.Type, StringComparer.Ordinal)
-            .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)];
-
+    private static async Task DisplayPluginListAsync(List<(string Name, string Type, string Status)> allPlugins) {
         // 交互模式：PaginatedList
         if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
             var list = new PaginatedList<(string Name, string Type, string Status)>(
@@ -125,7 +137,7 @@ public sealed class PluginCommand : ChatCommandBase {
                 pageSize: 10);
 
             await list.ShowAsync(CancellationToken.None).ConfigureAwait(false);
-            return ChatCommandResult.Continue();
+            return;
         }
 
         // 非交互模式：纯文本
@@ -136,7 +148,6 @@ public sealed class PluginCommand : ChatCommandBase {
         }
         TerminalHelper.NewLine();
         TerminalHelper.WriteLine("使用 /plugin install <exe-path> 安装插件");
-        return ChatCommandResult.Continue();
     }
 
     /// <summary>读取 plugins.disabledPlugins（字符串数组；配置缺失返回空集合，解析/读取异常向上抛由调用方决定降级）。</summary>

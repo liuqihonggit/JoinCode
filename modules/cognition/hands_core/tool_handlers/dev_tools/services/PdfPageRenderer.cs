@@ -116,25 +116,47 @@ public static class PdfPageRenderer {
         }
     }
 
+    private static (int StartPage, int EndPage, PdfExtractResult? Error) ResolvePageRange(int? firstPage, int? lastPage, int totalPages) {
+        // 确定要渲染的页码范围（1-indexed → 0-indexed）
+        var startPage = Math.Max((firstPage ?? 1) - 1, 0);
+        var endPage = Math.Min((lastPage ?? totalPages) - 1, totalPages - 1);
+
+        if (startPage >= totalPages) {
+            return (startPage, endPage, PdfExtractResult.Fail("out_of_range",
+                $"Requested page {firstPage} exceeds total pages ({totalPages})."));
+        }
+
+        return (startPage, endPage, null);
+    }
+
+    private static async Task<(long Size, PdfExtractResult? Error)> ReadAndValidatePdfSizeAsync(string filePath, IFileSystem fs) {
+        long originalSize;
+        await using (var sizeStream = fs.OpenRead(filePath)) {
+            originalSize = sizeStream.Length;
+        }
+
+        if (originalSize == 0) {
+            return (originalSize, PdfExtractResult.Fail("empty", $"PDF file is empty: {filePath}"));
+        }
+
+        // 对齐 TS: PDF_MAX_EXTRACT_SIZE = 100MB
+        if (originalSize > 100 * 1024 * 1024) {
+            return (originalSize, PdfExtractResult.Fail("too_large",
+                $"PDF file exceeds maximum extract size of 100MB."));
+        }
+
+        return (originalSize, null);
+    }
+
     private static async Task<PdfExtractResult> ExtractPagesCoreAsync(string filePath, IFileSystem fs, int? firstPage, int? lastPage) {
         try {
             if (!fs.FileExists(filePath)) {
                 return PdfExtractResult.Fail("not_found", $"PDF file not found: {filePath}");
             }
 
-            long originalSize;
-            await using (var sizeStream = fs.OpenRead(filePath)) {
-                originalSize = sizeStream.Length;
-            }
-
-            if (originalSize == 0) {
-                return PdfExtractResult.Fail("empty", $"PDF file is empty: {filePath}");
-            }
-
-            // 对齐 TS: PDF_MAX_EXTRACT_SIZE = 100MB
-            if (originalSize > 100 * 1024 * 1024) {
-                return PdfExtractResult.Fail("too_large",
-                    $"PDF file exceeds maximum extract size of 100MB.");
+            var (originalSize, sizeError) = await ReadAndValidatePdfSizeAsync(filePath, fs).ConfigureAwait(false);
+            if (sizeError is not null) {
+                return sizeError;
             }
 
             using var docLib = DocLib.Instance;
@@ -145,13 +167,9 @@ public static class PdfPageRenderer {
 
             var totalPages = docReader.GetPageCount();
 
-            // 确定要渲染的页码范围（1-indexed → 0-indexed）
-            var startPage = Math.Max((firstPage ?? 1) - 1, 0);
-            var endPage = Math.Min((lastPage ?? totalPages) - 1, totalPages - 1);
-
-            if (startPage >= totalPages) {
-                return PdfExtractResult.Fail("out_of_range",
-                    $"Requested page {firstPage} exceeds total pages ({totalPages}).");
+            var (startPage, endPage, rangeError) = ResolvePageRange(firstPage, lastPage, totalPages);
+            if (rangeError is not null) {
+                return rangeError;
             }
 
             var pages = new List<PdfPageImage>();

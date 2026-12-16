@@ -85,6 +85,15 @@ public static partial class SedValidation {
         }
 
         // 7. 反斜杠技巧 — s\ 作为分隔符或 \X 替代分隔符
+        if (ContainsBackslashTrick(trimmed)) {
+            return true;
+        }
+
+        // 8. 提取表达式并检查危险模式
+        return HasDangerousSedExpression(trimmed);
+    }
+
+    private static bool ContainsBackslashTrick(string trimmed) {
         var backslashIdx = trimmed.IndexOf('\\');
         while (backslashIdx >= 0) {
             if (backslashIdx + 1 < trimmed.Length) {
@@ -100,8 +109,10 @@ public static partial class SedValidation {
             }
             backslashIdx = trimmed.IndexOf('\\', backslashIdx + 1);
         }
+        return false;
+    }
 
-        // 8. 提取表达式并检查危险模式
+    private static bool HasDangerousSedExpression(string trimmed) {
         var extraction = ExtractSedExpressions(trimmed);
         if (!extraction.Success) {
             return true;

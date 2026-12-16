@@ -91,7 +91,21 @@ public class PermissionConfig {
     /// </summary>
     public static PermissionConfig CreateDefault() {
         return new PermissionConfig {
-            AutoApprovedTools = new ToolPermissionRule[] {
+            AutoApprovedTools = BuildDefaultAutoApprovedTools(),
+            DangerousOperationPatterns = BuildDefaultDangerousOperationPatterns(),
+            WriteOperationPatterns = BuildDefaultWriteOperationPatterns(),
+            ReadOperationPatterns = BuildDefaultReadOperationPatterns(),
+            ShellOperationPatterns = BuildDefaultShellOperationPatterns(),
+            SensitivePathPatterns = BuildDefaultSensitivePathPatterns(),
+            // 委托 DangerousCommandCatalog.DangerousPatternEntries（唯一数据源）— P0-② 单数据源改造
+            DangerousCommandPatterns = DangerousCommandCatalog.DangerousPatternEntries
+                .Select(e => new DangerousCommandPattern { Pattern = e.Pattern, Description = e.Description })
+                .ToList()
+        };
+    }
+
+    private static ImmutableHamT<string, ToolPermissionRuleGroup> BuildDefaultAutoApprovedTools() {
+        return new ToolPermissionRule[] {
                 new() { ToolName = FileToolNameEnumConstants.FileRead, Description = "Read file" },
                 new() { ToolName = "file_list", Description = "List files" },
                 new() { ToolName = FileToolNameEnumConstants.DirectoryList, Description = "List directory" },
@@ -114,21 +128,30 @@ public class PermissionConfig {
                 new() { ToolName = "quadtree_render", Description = "Render quadtree" },
                 new() { ToolName = "quadtree_neighbor", Description = "Find quadtree neighbor" },
                 new() { ToolName = "screen_indicate", Description = "Indicate screen cell" }
-            }.ToToolRuleMap(),
-            DangerousOperationPatterns =
+        }.ToToolRuleMap();
+    }
+
+    private static List<OperationPattern> BuildDefaultDangerousOperationPatterns() {
+        return
             [
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Delete, PatternType = PatternType.Contains, Description = "删除操作" },
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Bash, PatternType = PatternType.Contains, Description = "Bash命令" },
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Shell, PatternType = PatternType.Contains, Description = "Shell命令" }
-            ],
-            WriteOperationPatterns =
+            ];
+    }
+
+    private static List<OperationPattern> BuildDefaultWriteOperationPatterns() {
+        return
             [
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Write, PatternType = PatternType.Contains, Description = "写入操作" },
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Edit, PatternType = PatternType.Contains, Description = "编辑操作" },
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Create, PatternType = PatternType.Contains, Description = "创建操作" },
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Delete, PatternType = PatternType.Contains, Description = "删除操作" }
-            ],
-            ReadOperationPatterns =
+            ];
+    }
+
+    private static List<OperationPattern> BuildDefaultReadOperationPatterns() {
+        return
             [
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Read, PatternType = PatternType.Contains, Description = "读取操作" },
                 new OperationPattern { Pattern = OperationTypeEnumConstants.List, PatternType = PatternType.Contains, Description = "列出操作" },
@@ -136,15 +159,21 @@ public class PermissionConfig {
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Search, PatternType = PatternType.Contains, Description = "搜索操作" },
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Glob, PatternType = PatternType.Contains, Description = "模式匹配" },
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Grep, PatternType = PatternType.Contains, Description = "文本搜索" }
-            ],
-            ShellOperationPatterns =
+            ];
+    }
+
+    private static List<OperationPattern> BuildDefaultShellOperationPatterns() {
+        return
             [
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Bash, PatternType = PatternType.Contains, Description = "Bash命令" },
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Shell, PatternType = PatternType.Contains, Description = "Shell命令" },
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Execute, PatternType = PatternType.Contains, Description = "执行命令" },
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Run, PatternType = PatternType.Contains, Description = "运行命令" }
-            ],
-            SensitivePathPatterns =
+            ];
+    }
+
+    private static List<SensitivePathPattern> BuildDefaultSensitivePathPatterns() {
+        return
             [
                 new SensitivePathPattern { Path = "{Windows}", PathType = PathType.SpecialFolder, Description = "Windows目录" },
                 new SensitivePathPattern { Path = "{System}", PathType = PathType.SpecialFolder, Description = "系统目录" },
@@ -152,11 +181,6 @@ public class PermissionConfig {
                 new SensitivePathPattern { Path = ".git\\config", PathType = PathType.Contains, Description = "Git配置" },
                 new SensitivePathPattern { Path = ".ssh\\", PathType = PathType.Contains, Description = "SSH目录" },
                 new SensitivePathPattern { Path = "/etc/", PathType = PathType.Contains, Description = "系统配置目录" }
-            ],
-            // 委托 DangerousCommandCatalog.DangerousPatternEntries（唯一数据源）— P0-② 单数据源改造
-            DangerousCommandPatterns = DangerousCommandCatalog.DangerousPatternEntries
-                .Select(e => new DangerousCommandPattern { Pattern = e.Pattern, Description = e.Description })
-                .ToList()
-        };
+            ];
     }
 }

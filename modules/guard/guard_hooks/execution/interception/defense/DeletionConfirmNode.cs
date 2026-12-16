@@ -136,40 +136,10 @@ public sealed class DeletionConfirmNode {
         [NotNullWhen(true)] out string? rejection) {
         rejection = null;
         // 硬闸（容量/文件数/ReparsePoint/不完整）必须先评估；人类授权也不能绕过硬闸。
-        // 按「最小执行单元」拆段（含管道右侧）：Get-ChildItem | Remove-Item 也必须能命中。
-        var suspects = new List<DeletionFacts>();
-        foreach (var sub in ShellCommand.SplitPipelineStages(command)) {
-            if (string.IsNullOrWhiteSpace(sub)) continue;
-            ShellCommand parsed;
-            try { parsed = ShellCommand.Parse(sub); }
-            catch { continue; }
-
-            var candidates = new List<string>();
-            if (IsDeletionCommand(parsed)) {
-                candidates.Add(sub);
-            } else {
-                // 间接删除：bash -c / xargs rm / find -exec rm 等，展开内层命令后按同一套事实闸评估。
-                foreach (var expanded in ExpandIndirectDeletion(parsed)) {
-                    candidates.Add(expanded);
-                }
-            }
-
-            foreach (var candidate in candidates) {
-                ShellCommand candidateParsed;
-                try { candidateParsed = ShellCommand.Parse(candidate); }
-                catch { continue; }
-                if (!IsDeletionCommand(candidateParsed)) continue;
-
-                var facts = ComputeFacts(candidateParsed, candidate, workingDirectory);
-                var gate = DeletionHardGate.Evaluate(facts, _warnBytes, _maxDeleteFiles, _cautionBytes);
-                if (gate.Verdict == DeletionGateVerdict.Block) {
-                    rejection = BuildHardGateMessage(command, facts, gate.Reason);
-                    return true;
-                }
-                if (gate.Verdict == DeletionGateVerdict.RequireConfirm) {
-                    suspects.Add(facts);
-                }
-            }
+        var (suspects, hardGateRejection) = CollectSuspects(command, workingDirectory);
+        if (hardGateRejection is not null) {
+            rejection = hardGateRejection;
+            return true;
         }
 
         if (suspects.Count == 0) return false; // 非删除命令，或全部无嫌疑/空目标
@@ -199,6 +169,44 @@ public sealed class DeletionConfirmNode {
         // ── 第一轮：拒绝 + 事实块；AI 不得自证 ──
         rejection = BuildFirstRoundMessage(command, suspect, _argvHash.ComputeArgvHash(command));
         return true;
+    }
+
+    private (List<DeletionFacts> Suspects, string? Rejection) CollectSuspects(string command, string? workingDirectory) {
+        // 按「最小执行单元」拆段（含管道右侧）：Get-ChildItem | Remove-Item 也必须能命中。
+        var suspects = new List<DeletionFacts>();
+        foreach (var sub in ShellCommand.SplitPipelineStages(command)) {
+            if (string.IsNullOrWhiteSpace(sub)) continue;
+            ShellCommand parsed;
+            try { parsed = ShellCommand.Parse(sub); }
+            catch { continue; }
+
+            var candidates = new List<string>();
+            if (IsDeletionCommand(parsed)) {
+                candidates.Add(sub);
+            } else {
+                // 间接删除：bash -c / xargs rm / find -exec rm 等，展开内层命令后按同一套事实闸评估。
+                foreach (var expanded in ExpandIndirectDeletion(parsed)) {
+                    candidates.Add(expanded);
+                }
+            }
+
+            foreach (var candidate in candidates) {
+                ShellCommand candidateParsed;
+                try { candidateParsed = ShellCommand.Parse(candidate); }
+                catch { continue; }
+                if (!IsDeletionCommand(candidateParsed)) continue;
+
+                var facts = ComputeFacts(candidateParsed, candidate, workingDirectory);
+                var gate = DeletionHardGate.Evaluate(facts, _warnBytes, _maxDeleteFiles, _cautionBytes);
+                if (gate.Verdict == DeletionGateVerdict.Block) {
+                    return (suspects, BuildHardGateMessage(command, facts, gate.Reason));
+                }
+                if (gate.Verdict == DeletionGateVerdict.RequireConfirm) {
+                    suspects.Add(facts);
+                }
+            }
+        }
+        return (suspects, null);
     }
 
     /// <summary>计算一条删除子命令的全部目标事实 — 多目标逐个统计后合并，避免只看第一个而漏掉后面的非空目录。</summary>

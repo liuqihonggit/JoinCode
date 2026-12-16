@@ -83,14 +83,7 @@ public partial class ShellToolHandlers : ShellToolBase {
             var signature = _durationHistory is null || run_in_background == true
                 ? null
                 : ToolDurationHistory.Signature(command, workDir);
-            var effectiveTimeout = timeout;
-            if (timeout is null && _durationHistory is not null && signature is not null) {
-                effectiveTimeout = _durationHistory.SuggestTimeoutMs(signature, DefaultTimeoutMs);
-                if (effectiveTimeout != DefaultTimeoutMs) {
-                    _logger?.LogInformation("[ShellToolHandlers] 按时长记忆抬高超时: {Signature} {Default}ms → {Effective}ms",
-                        signature, DefaultTimeoutMs, effectiveTimeout);
-                }
-            }
+            var effectiveTimeout = ResolveEffectiveTimeout(timeout, signature);
 
             var context = new ShellPipelineContext {
                 Command = command,
@@ -118,21 +111,7 @@ public partial class ShellToolHandlers : ShellToolBase {
             var normalizedCommand = ShellPathRetryHelper.TryNormalizeCommand(command, toForwardSlash: true);
             if (normalizedCommand is null) return result;
 
-            var retryContext = new ShellPipelineContext {
-                Command = normalizedCommand,
-                Provider = actuator,
-                Description = description,
-                Timeout = timeout,
-                TimeoutPolicy = TimeoutPolicy,
-                WorkingDirectory = workDir,
-                Background = run_in_background,
-                AutoBackground = auto_background,
-                DangerouslyDisableSandbox = dangerously_disable_sandbox,
-                ConfirmedCommand = confirmed_command,
-                ArgvHash = argv_hash,
-                CancellationToken = cancellationToken,
-                OnProgress = onProgress,
-            };
+            var retryContext = CreateRetryContext(normalizedCommand, context, timeout);
 
             await _pipeline.ExecuteAsync(retryContext, cancellationToken).ConfigureAwait(false);
             RecordDuration(signature, retryContext);
@@ -142,6 +121,39 @@ public partial class ShellToolHandlers : ShellToolBase {
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return ToolExceptionDiagnosticHelper.BuildErrorResult(ShellToolNameEnumConstants.Bash, ex, _logger, "command", command);
         }
+    }
+
+    private int? ResolveEffectiveTimeout(int? timeout, string? signature) {
+        if (timeout is not null || _durationHistory is null || signature is null) {
+            return timeout;
+        }
+        var effectiveTimeout = _durationHistory.SuggestTimeoutMs(signature, DefaultTimeoutMs);
+        if (effectiveTimeout != DefaultTimeoutMs) {
+            _logger?.LogInformation("[ShellToolHandlers] 按时长记忆抬高超时: {Signature} {Default}ms → {Effective}ms",
+                signature, DefaultTimeoutMs, effectiveTimeout);
+        }
+        return effectiveTimeout;
+    }
+
+    private static ShellPipelineContext CreateRetryContext(
+        string normalizedCommand,
+        ShellPipelineContext original,
+        int? timeout) {
+        return new ShellPipelineContext {
+            Command = normalizedCommand,
+            Provider = original.Provider,
+            Description = original.Description,
+            Timeout = timeout,
+            TimeoutPolicy = original.TimeoutPolicy,
+            WorkingDirectory = original.WorkingDirectory,
+            Background = original.Background,
+            AutoBackground = original.AutoBackground,
+            DangerouslyDisableSandbox = original.DangerouslyDisableSandbox,
+            ConfirmedCommand = original.ConfirmedCommand,
+            ArgvHash = original.ArgvHash,
+            CancellationToken = original.CancellationToken,
+            OnProgress = original.OnProgress,
+        };
     }
 
     /// <summary>

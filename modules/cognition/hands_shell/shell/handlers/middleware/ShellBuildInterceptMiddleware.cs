@@ -37,63 +37,75 @@ public sealed partial class ShellBuildInterceptMiddleware : ServiceEntity, IShel
             if (string.IsNullOrWhiteSpace(coreCommand))
                 coreCommand = context.Command;
 
-            var agentId = _subAgentContextAccessor.Current?.AgentId ?? "main";
-            var request = BuildRequest.Parse(coreCommand, context.WorkingDirectory) with { AgentId = agentId };
-            var buildId = await _buildQueueService.SubmitAsync(request, ct).ConfigureAwait(false);
-
-            var entry = _buildQueueService.GetBuild(buildId);
-
-            if (entry?.Status is BuildQueueEntryStatus.Completed or BuildQueueEntryStatus.Failed) {
-                SetResultFromEntry(context, entry);
-                return;
-            }
-
-            if (entry?.Status == BuildQueueEntryStatus.Cancelled) {
-                context.ExecutionResult = new SystemActuatorExecutionResult {
-                    Stdout = string.Empty,
-                    Stderr = "Build was cancelled",
-                    ExitCode = -1,
-                    Interrupted = true,
-                };
-                var cancelDiag = BuildCancelledDiagnostic(buildId);
-                context.Result = ToolResultBuilder.Error().WithText(cancelDiag.FormattedMessage).WithDiagnostic(cancelDiag)
-                    .WithEntityMetadata(ShellOutputMiddleware.BuildShellEntityMetadata(context.ExecutionResult))
-                    .Build();
-                return;
-            }
-
-            try {
-                var waitTask = _buildQueueService.WaitAsync(buildId, ct);
-                var timeoutTask = Task.Delay(DefaultTimeout, ct);
-                var completedTask = await Task.WhenAny(waitTask, timeoutTask).ConfigureAwait(false);
-
-                if (completedTask == waitTask) {
-                    var result = await waitTask.ConfigureAwait(false);
-                    SetResultFromBuildResult(context, result);
-                } else {
-                    var currentEntry = _buildQueueService.GetBuild(buildId);
-                    var elapsed = currentEntry?.StartedAt.HasValue == true
-                        ? (int)(_clock.GetUtcNowOffset() - currentEntry.StartedAt.Value).TotalSeconds
-                        : 0;
-                    var statusText = currentEntry?.Status == BuildQueueEntryStatus.Queued ? "queued" : "compiling";
-
-                    // 同目标合并后，"再跑一次"不再能等到结果（会复用同一 buildId），提示必须改成看队列/看输出。
-                    var text = JccFeatureFlags.BuildSingleEntryEnabled
-                        ? currentEntry?.StartedAt.HasValue == true
-                            ? $"Build {buildId} is {statusText} ({elapsed}s elapsed). 同一目标再提交会复用这个 build_id；看进度 build_queue_status，看输出 build_output build_id=\"{buildId}\"，放弃 build_cancel。"
-                            : $"Build {buildId} is {statusText}. 同一目标再提交会复用这个 build_id；看进度 build_queue_status，看输出 build_output build_id=\"{buildId}\"，放弃 build_cancel。"
-                        : $"Build {buildId} is {statusText} ({elapsed}s elapsed). Run the same build command again to wait for the result, or cancel it.";
-
-                    context.Result = ToolResultBuilder.Success().WithText(text).Build();
-                }
-            } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-                throw;
-            }
-
+            await HandleBuildAsync(context, coreCommand, ct).ConfigureAwait(false);
             return;
         }
 
         await next(context, ct).ConfigureAwait(false);
+    }
+
+    private async Task HandleBuildAsync(ShellPipelineContext context, string coreCommand, CancellationToken ct) {
+        var agentId = _subAgentContextAccessor.Current?.AgentId ?? "main";
+        var request = BuildRequest.Parse(coreCommand, context.WorkingDirectory) with { AgentId = agentId };
+        var buildId = await _buildQueueService.SubmitAsync(request, ct).ConfigureAwait(false);
+
+        var entry = _buildQueueService.GetBuild(buildId);
+
+        if (entry?.Status is BuildQueueEntryStatus.Completed or BuildQueueEntryStatus.Failed) {
+            SetResultFromEntry(context, entry);
+            return;
+        }
+
+        if (entry?.Status == BuildQueueEntryStatus.Cancelled) {
+            SetCancelledResult(context, buildId);
+            return;
+        }
+
+        try {
+            await WaitForBuildAsync(context, buildId, ct).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
+            throw;
+        }
+    }
+
+    private void SetCancelledResult(ShellPipelineContext context, string buildId) {
+        context.ExecutionResult = new SystemActuatorExecutionResult {
+            Stdout = string.Empty,
+            Stderr = "Build was cancelled",
+            ExitCode = -1,
+            Interrupted = true,
+        };
+        var cancelDiag = BuildCancelledDiagnostic(buildId);
+        context.Result = ToolResultBuilder.Error().WithText(cancelDiag.FormattedMessage).WithDiagnostic(cancelDiag)
+            .WithEntityMetadata(ShellOutputMiddleware.BuildShellEntityMetadata(context.ExecutionResult))
+            .Build();
+    }
+
+    private async Task WaitForBuildAsync(ShellPipelineContext context, string buildId, CancellationToken ct) {
+        var waitTask = _buildQueueService.WaitAsync(buildId, ct);
+        var timeoutTask = Task.Delay(DefaultTimeout, ct);
+        var completedTask = await Task.WhenAny(waitTask, timeoutTask).ConfigureAwait(false);
+
+        if (completedTask == waitTask) {
+            var result = await waitTask.ConfigureAwait(false);
+            SetResultFromBuildResult(context, result);
+            return;
+        }
+
+        var currentEntry = _buildQueueService.GetBuild(buildId);
+        var elapsed = currentEntry?.StartedAt.HasValue == true
+            ? (int)(_clock.GetUtcNowOffset() - currentEntry.StartedAt.Value).TotalSeconds
+            : 0;
+        var statusText = currentEntry?.Status == BuildQueueEntryStatus.Queued ? "queued" : "compiling";
+
+        // 同目标合并后，"再跑一次"不再能等到结果（会复用同一 buildId），提示必须改成看队列/看输出。
+        var text = JccFeatureFlags.BuildSingleEntryEnabled
+            ? currentEntry?.StartedAt.HasValue == true
+                ? $"Build {buildId} is {statusText} ({elapsed}s elapsed). 同一目标再提交会复用这个 build_id；看进度 build_queue_status，看输出 build_output build_id=\"{buildId}\"，放弃 build_cancel。"
+                : $"Build {buildId} is {statusText}. 同一目标再提交会复用这个 build_id；看进度 build_queue_status，看输出 build_output build_id=\"{buildId}\"，放弃 build_cancel。"
+            : $"Build {buildId} is {statusText} ({elapsed}s elapsed). Run the same build command again to wait for the result, or cancel it.";
+
+        context.Result = ToolResultBuilder.Success().WithText(text).Build();
     }
 
     private static void SetResultFromEntry(ShellPipelineContext context, BuildQueueEntry entry) {

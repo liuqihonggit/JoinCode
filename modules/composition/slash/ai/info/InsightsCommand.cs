@@ -257,31 +257,14 @@ public sealed class InsightsCommand : ChatCommandBase {
             var multiClauding = MultiClaudingDetector.Detect(sessions);
 
             // Step 5: 生成 AI 洞察文本
-            TerminalHelper.WriteLine("正在生成洞察文本...");
-            var dataContext = InsightPrompts.BuildInsightDataContext(aggregated, facetSummary, multiClauding);
-            var deepPrompt = BuildDeepInsightPrompt(dataContext, aggregated, facetSummary, multiClauding);
-            var insightsText = await context.GetCommandServices().ChatService.SendMessageAsync(deepPrompt, context.CancellationToken).ConfigureAwait(false);
-            if (ChatCommandBase.IsEmptyResponseFallback(insightsText)) {
-                insightsText = string.Empty;
-                TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成洞察文本（模型或网络不可用），报告将仅包含统计数据{AnsiStyleEnumConstants.Reset}");
-            }
+            var insightsText = await GenerateInsightsTextAsync(context, aggregated, facetSummary, multiClauding).ConfigureAwait(false);
 
             // Step 6: 生成 HTML 报告
             TerminalHelper.WriteLine("正在生成 HTML 报告...");
-            var html = InsightHtmlReport.Generate(aggregated, facetSummary, multiClauding, insightsText ?? string.Empty);
+            var html = InsightHtmlReport.Generate(aggregated, facetSummary, multiClauding, insightsText);
 
             // Step 7: 保存到文件
-            var reportDir = Path.Combine(
-                AppDataConstants.Paths.JccDirectory,
-                "usage-data");
-            var fs = context.GetCommandServices().FileSystem;
-            DirectoryHelper.EnsureDirectoryExists(fs, reportDir);
-
-            var reportPath = Path.Combine(reportDir, "report.html");
-            await fs.WriteAllTextAsync(reportPath, html, context.CancellationToken).ConfigureAwait(false);
-
-            TerminalHelper.NewLine();
-            TerminalHelper.WriteLine($"HTML 报告已生成: {reportPath}");
+            await SaveHtmlReportAsync(context, html).ConfigureAwait(false);
 
             // 同时输出终端统计
             var report = InsightDataAggregator.FormatStatsReport(aggregated);
@@ -292,6 +275,37 @@ public sealed class InsightsCommand : ChatCommandBase {
         } catch (Exception ex) {
             TerminalHelper.WriteLine($"生成报告失败: {ex.Message}");
         }
+    }
+
+    private static async Task<string> GenerateInsightsTextAsync(
+        ChatCommandContext context,
+        AggregatedInsightData aggregated,
+        FacetSummary? facetSummary,
+        MultiClaudingResult multiClauding) {
+        TerminalHelper.WriteLine("正在生成洞察文本...");
+        var dataContext = InsightPrompts.BuildInsightDataContext(aggregated, facetSummary, multiClauding);
+        var deepPrompt = BuildDeepInsightPrompt(dataContext, aggregated, facetSummary, multiClauding);
+        var insightsText = await context.GetCommandServices().ChatService.SendMessageAsync(deepPrompt, context.CancellationToken).ConfigureAwait(false);
+        if (ChatCommandBase.IsEmptyResponseFallback(insightsText)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成洞察文本（模型或网络不可用），报告将仅包含统计数据{AnsiStyleEnumConstants.Reset}");
+            return string.Empty;
+        }
+        return insightsText ?? string.Empty;
+    }
+
+    private static async Task<string> SaveHtmlReportAsync(ChatCommandContext context, string html) {
+        var reportDir = Path.Combine(
+            AppDataConstants.Paths.JccDirectory,
+            "usage-data");
+        var fs = context.GetCommandServices().FileSystem;
+        DirectoryHelper.EnsureDirectoryExists(fs, reportDir);
+
+        var reportPath = Path.Combine(reportDir, "report.html");
+        await fs.WriteAllTextAsync(reportPath, html, context.CancellationToken).ConfigureAwait(false);
+
+        TerminalHelper.NewLine();
+        TerminalHelper.WriteLine($"HTML 报告已生成: {reportPath}");
+        return reportPath;
     }
 
     /// <summary>

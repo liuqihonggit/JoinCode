@@ -54,9 +54,13 @@ public static class PowerShellToolPrompt {
         int maxTimeoutMs,
         int defaultTimeoutMs,
         int maxOutputLength) {
-        var maxTimeoutMinutes = maxTimeoutMs / 60000;
-        var defaultTimeoutMinutes = defaultTimeoutMs / 60000;
+        return string.Concat(
+            BuildPromptSyntaxSection(editionSection),
+            BuildPromptUsageSection(maxTimeoutMs, defaultTimeoutMs, maxOutputLength, backgroundNote, sleepGuidance)
+        );
+    }
 
+    private static string BuildPromptSyntaxSection(string editionSection) {
         return string.Concat(
             "执行给定的 PowerShell 命令，可选超时。工作目录在命令之间持久化；shell 状态（变量、函数）不会。\n\n",
             "重要：此工具用于通过 PowerShell 进行终端操作：git、npm、docker 和 PS cmdlet。不要将其用于文件操作（读取、写入、编辑、搜索、查找文件）- 请改用专门的工具。\n\n",
@@ -91,7 +95,20 @@ public static class PowerShellToolPrompt {
             "'@\n",
             "</example>\n",
             "   - 使用 `@'...'@`（单引号，字面量）而不是 `@\"...\"@`（双引号，插值），除非你需要变量展开\n",
-            "   - 对于包含 `-`、`@` 或其他 PowerShell 解析为操作符的字符的参数，使用停止解析标记：`git log --% --format=%H`\n\n",
+            "   - 对于包含 `-`、`@` 或其他 PowerShell 解析为操作符的字符的参数，使用停止解析标记：`git log --% --format=%H`\n\n"
+        );
+    }
+
+    private static string BuildPromptUsageSection(
+        int maxTimeoutMs,
+        int defaultTimeoutMs,
+        int maxOutputLength,
+        string backgroundNote,
+        string sleepGuidance) {
+        var maxTimeoutMinutes = maxTimeoutMs / 60000;
+        var defaultTimeoutMinutes = defaultTimeoutMs / 60000;
+
+        return string.Concat(
             "使用说明：\n",
             "  - 命令参数是必需的。\n",
             $"  - 你可以指定可选的超时时间（以毫秒为单位，最多 {maxTimeoutMs}ms / {maxTimeoutMinutes} 分钟）。如果未指定，命令将在 {defaultTimeoutMs}ms（{defaultTimeoutMinutes} 分钟）后超时。\n",

@@ -42,15 +42,7 @@ public sealed partial class DeletionSupervisor : ServiceEntity, IDeletionSupervi
         var promptContext = new DeletionReviewPromptContext(
             request, projectRoot, isWithinProject, isUnderTemp, isMixedProject, memory, flagsSnapshot, data);
         var userPrompt = BuildUserPrompt(promptContext);
-        string? raw;
-        try {
-            raw = await _judgeClient.JudgeAsync(data.SystemPrompt, userPrompt, ct).ConfigureAwait(false);
-        } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-            throw;
-        } catch (Exception ex) {
-            _logger?.LogWarning(ex, "[DELETION-SUPERVISOR] 审核调用失败，按不可用回落");
-            return null;
-        }
+        var raw = await AskJudgeAsync(data.SystemPrompt, userPrompt, ct).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(raw)) return null;
 
         var payload = RelaxedJsonSerializer.Deserialize<DeletionSupervisorDecisionPayload>(
@@ -73,6 +65,30 @@ public sealed partial class DeletionSupervisor : ServiceEntity, IDeletionSupervi
             Confidence = Clamp(payload.Confidence),
         };
 
+        await PersistDecisionAsync(projectRoot, request, decision, isWithinProject, flagsSnapshot, data.MaxNotesChars, ct).ConfigureAwait(false);
+        return decision;
+    }
+
+    private async Task<string?> AskJudgeAsync(string systemPrompt, string userPrompt, CancellationToken ct) {
+        if (_judgeClient is null) return null;
+        try {
+            return await _judgeClient.JudgeAsync(systemPrompt, userPrompt, ct).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
+            throw;
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "[DELETION-SUPERVISOR] 审核调用失败，按不可用回落");
+            return null;
+        }
+    }
+
+    private async Task PersistDecisionAsync(
+        string? projectRoot,
+        DeletionSupervisorRequest request,
+        DeletionSupervisorDecision decision,
+        bool isWithinProject,
+        string flagsSnapshot,
+        int maxNotesChars,
+        CancellationToken ct) {
         var record = new DeletionDecisionRecord {
             Timestamp = DateTimeOffset.UtcNow,
             Tool = request.ToolName,
@@ -92,9 +108,8 @@ public sealed partial class DeletionSupervisor : ServiceEntity, IDeletionSupervi
             .AppendDecisionAsync(_fileSystem, projectRoot, record, _logger, ct)
             .ConfigureAwait(false);
         await DeletionSupervisorMemory
-            .AppendNoteAsync(_fileSystem, projectRoot, decision.Note, data.MaxNotesChars, _logger, ct)
+            .AppendNoteAsync(_fileSystem, projectRoot, decision.Note, maxNotesChars, _logger, ct)
             .ConfigureAwait(false);
-        return decision;
     }
 
     private sealed record DeletionReviewPromptContext(

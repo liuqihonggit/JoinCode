@@ -51,6 +51,16 @@ public sealed partial class ToolPortingPlanRunner : ServiceEntity {
         var result = await _executionEngine.ExecuteAsync(executionOptions).ConfigureAwait(false);
 
         // 生成报告
+        LogExecutionReport(result);
+
+        return new ToolPortingExecutionResult {
+            Success = result.Success,
+            Report = result.Report,
+            ExecutionLog = _executionLog.ToString()
+        };
+    }
+
+    private void LogExecutionReport(ExecutionResult result) {
         Log("");
         Log("=".PadRight(60, '='));
         Log(L.T(StringKey.ExecutionReport));
@@ -88,12 +98,6 @@ public sealed partial class ToolPortingPlanRunner : ServiceEntity {
         Log("=".PadRight(60, '='));
         Log(L.T(StringKey.ExecutionResultLabel, result.Success ? L.T(StringKey.SuccessLabel) : L.T(StringKey.FailedLabel)));
         Log("=".PadRight(60, '='));
-
-        return new ToolPortingExecutionResult {
-            Success = result.Success,
-            Report = report,
-            ExecutionLog = _executionLog.ToString()
-        };
     }
 
     /// <summary>

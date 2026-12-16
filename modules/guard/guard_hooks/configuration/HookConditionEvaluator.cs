@@ -88,26 +88,81 @@ public sealed partial class HookConditionEvaluator : ServiceEntity, IHookConditi
         }
     }
 
+    private enum ConditionCombine { Leaf, Single, Any, All }
+
+    private sealed class ConditionFrame {
+        internal string Condition { get; init; } = "";
+        internal ConditionCombine Combine { get; set; }
+        internal string[] Parts { get; set; } = [];
+        internal int NextIndex { get; set; }
+        internal bool Accumulator { get; set; }
+        internal bool Negate { get; set; }
+        internal bool Initialized { get; set; }
+    }
+
     internal bool EvaluateCondition(string condition, HookInput input) {
+        var stack = new Stack<ConditionFrame>();
+        stack.Push(new ConditionFrame { Condition = condition });
+
+        while (stack.Count > 0) {
+            var frame = stack.Peek();
+            if (!frame.Initialized) {
+                frame.Initialized = true;
+                InitializeConditionFrame(frame);
+            }
+
+            if (frame.Combine == ConditionCombine.Leaf) {
+                var leafValue = EvaluateSingleCondition(frame.Condition, input);
+                var finalLeaf = frame.Negate ? !leafValue : leafValue;
+                stack.Pop();
+                if (stack.Count == 0) return finalLeaf;
+                AccumulateCondition(stack.Peek(), finalLeaf);
+                continue;
+            }
+
+            if (frame.NextIndex < frame.Parts.Length) {
+                var child = frame.Parts[frame.NextIndex++];
+                stack.Push(new ConditionFrame { Condition = child });
+                continue;
+            }
+
+            var value = frame.Negate ? !frame.Accumulator : frame.Accumulator;
+            stack.Pop();
+            if (stack.Count == 0) return value;
+            AccumulateCondition(stack.Peek(), value);
+        }
+
+        return false;
+    }
+
+    private static void InitializeConditionFrame(ConditionFrame frame) {
+        var condition = frame.Condition;
         if (condition.Contains("||")) {
-            var parts = condition.Split("||", StringSplitOptions.TrimEntries);
-            return parts.Any(p => EvaluateCondition(p, input));
+            frame.Combine = ConditionCombine.Any;
+            frame.Parts = condition.Split("||", StringSplitOptions.TrimEntries);
+            frame.Accumulator = false;
+        } else if (condition.Contains("&&")) {
+            frame.Combine = ConditionCombine.All;
+            frame.Parts = condition.Split("&&", StringSplitOptions.TrimEntries);
+            frame.Accumulator = true;
+        } else if (condition.StartsWith('!')) {
+            frame.Combine = ConditionCombine.Single;
+            frame.Parts = [condition[1..].Trim()];
+            frame.Negate = !frame.Negate;
+        } else if (condition.StartsWith('(') && condition.EndsWith(')')) {
+            frame.Combine = ConditionCombine.Single;
+            frame.Parts = [condition[1..^1].Trim()];
+        } else {
+            frame.Combine = ConditionCombine.Leaf;
         }
+    }
 
-        if (condition.Contains("&&")) {
-            var parts = condition.Split("&&", StringSplitOptions.TrimEntries);
-            return parts.All(p => EvaluateCondition(p, input));
-        }
-
-        if (condition.StartsWith("!")) {
-            return !EvaluateCondition(condition[1..].Trim(), input);
-        }
-
-        if (condition.StartsWith("(") && condition.EndsWith(")")) {
-            return EvaluateCondition(condition[1..^1].Trim(), input);
-        }
-
-        return EvaluateSingleCondition(condition, input);
+    private static void AccumulateCondition(ConditionFrame frameParent, bool childValue) {
+        frameParent.Accumulator = frameParent.Combine switch {
+            ConditionCombine.Any => frameParent.Accumulator || childValue,
+            ConditionCombine.All => frameParent.Accumulator && childValue,
+            _ => childValue,
+        };
     }
 
     internal bool EvaluateSingleCondition(string condition, HookInput input) {

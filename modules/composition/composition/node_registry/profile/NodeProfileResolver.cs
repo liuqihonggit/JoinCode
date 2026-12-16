@@ -63,21 +63,41 @@ public sealed class NodeProfileResolver {
     }
 
     private ResolvedProfile Resolve(string profileName, HashSet<string> visited, int depth) {
-        if (!_profiles.TryGetValue(profileName, out var profile))
-            throw new ArgumentException($"Profile '{profileName}' 不存在。可用 Profile: {string.Join(", ", _profiles.Keys.Order())}");
+        var chain = new List<NodeProfile>();
+        var chainNames = new HashSet<string>(StringComparer.Ordinal);
+        var currentName = profileName;
+        var currentDepth = depth;
 
-        if (depth > MaxInheritanceDepth)
-            throw new InvalidOperationException($"Profile '{profileName}' 继承链超过最大深度 {MaxInheritanceDepth}");
+        while (true) {
+            if (!_profiles.TryGetValue(currentName, out var profile))
+                throw new ArgumentException($"Profile '{currentName}' 不存在。可用 Profile: {string.Join(", ", _profiles.Keys.Order())}");
 
-        if (profile.Inherits is null) return ResolveSelf(profile);
+            if (currentDepth > MaxInheritanceDepth)
+                throw new InvalidOperationException($"Profile '{currentName}' 继承链超过最大深度 {MaxInheritanceDepth}");
 
-        if (visited.Contains(profileName))
-            throw new InvalidOperationException($"Profile 继承成环: '{profileName}' 已出现在链中 [{string.Join(" → ", visited.Append(profileName))}]");
+            if (profile.Inherits is null) {
+                chain.Add(profile);
+                break;
+            }
 
-        visited.Add(profileName);
-        var parent = Resolve(profile.Inherits, visited, depth + 1);
-        visited.Remove(profileName);
-        return Merge(parent, profile);
+            if (visited.Contains(currentName) || chainNames.Contains(currentName)) {
+                var path = visited.Concat(chainNames).Append(currentName);
+                throw new InvalidOperationException($"Profile 继承成环: '{currentName}' 已出现在链中 [{string.Join(" → ", path)}]");
+            }
+
+            chainNames.Add(currentName);
+            chain.Add(profile);
+            currentName = profile.Inherits;
+            currentDepth++;
+        }
+
+        var resolved = ResolveSelf(chain[^1]);
+        for (var i = chain.Count - 2; i >= 0; i--) {
+            resolved = Merge(resolved, chain[i]);
+        }
+
+        foreach (var name in chainNames) visited.Remove(name);
+        return resolved;
     }
 
     private ResolvedProfile ResolveSelf(NodeProfile profile) {

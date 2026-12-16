@@ -60,40 +60,31 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
     }
 
     private async Task<WebFetchResult> FetchWithRedirectSafetyAsync(string url, CancellationToken cancellationToken, int depth = 0) {
-        if (depth > MaxRedirects) {
-            return new WebFetchResult(false, url, ErrorMessage: L.T(StringKey.WebRedirectLimitExceeded, MaxRedirects));
-        }
+        while (true) {
+            if (depth > MaxRedirects) {
+                return new WebFetchResult(false, url, ErrorMessage: L.T(StringKey.WebRedirectLimitExceeded, MaxRedirects));
+            }
 
-        // SSRF 复检 — 每次实际请求(含重定向跟随)前重新解析宿主再检查。
-        // HttpClient 内部仍会再解析一次 DNS(TOCTOU 窗口收窄到此),本层保证重定向链全跳复检（ADR 0196）。
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var requestUri)) {
-            return new WebFetchResult(false, url, ErrorMessage: $"Invalid URL: {url}");
-        }
+            // SSRF 复检 — 每次实际请求(含重定向跟随)前重新解析宿主再检查。
+            // HttpClient 内部仍会再解析一次 DNS(TOCTOU 窗口收窄到此),本层保证重定向链全跳复检（ADR 0196）。
+            var invalid = ValidateRedirectTarget(url);
+            if (invalid is not null) return invalid;
 
-        var guardDecision = PrivateNetworkGuard.ValidateHost(requestUri.Host, _dnsResolver);
-        if (!guardDecision.Allowed) {
-            var message = $"{guardDecision.Reason}\n\n" +
-                          $"拦截层: SSRF guard (WebFetchMiddleware 复检)\n" +
-                          "正确做法: 确认目标主机可公网解析且非内网地址后再请求，内网地址不允许通过 web 工具访问";
-            return new WebFetchResult(false, url, ErrorMessage: message);
-        }
+            var response = await _apiClient.SendAsync(
+                ApiRequest.Get(url) with { SkipRetry = true },
+                cancellationToken).ConfigureAwait(false);
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Accept.ParseAdd("text/markdown, text/html, */*");
-        request.Headers.UserAgent.ParseAdd("JoinCode/WebFetch");
+            var statusCode = (int)response.StatusCode;
 
-        var response = await _apiClient.SendAsync(
-            ApiRequest.Get(url) with { SkipRetry = true },
-            cancellationToken).ConfigureAwait(false);
+            // egress代理检测: 403 + X-Proxy-Error: blocked-by-allowlist
+            var egressBlocked = statusCode == 403 &&
+                response.Headers.Contains("X-Proxy-Error") &&
+                response.Headers.GetValues("X-Proxy-Error").Any(v => v.Contains("blocked-by-allowlist", StringComparison.OrdinalIgnoreCase));
 
-        var statusCode = (int)response.StatusCode;
+            if (statusCode is not (301 or 302 or 307 or 308)) {
+                return await ReadSuccessResultAsync(response, url, statusCode, egressBlocked, cancellationToken).ConfigureAwait(false);
+            }
 
-        // egress代理检测: 403 + X-Proxy-Error: blocked-by-allowlist
-        var egressBlocked = statusCode == 403 &&
-            response.Headers.Contains("X-Proxy-Error") &&
-            response.Headers.GetValues("X-Proxy-Error").Any(v => v.Contains("blocked-by-allowlist", StringComparison.OrdinalIgnoreCase));
-
-        if (statusCode is 301 or 302 or 307 or 308) {
             var redirectLocation = response.Headers.Location?.ToString();
             if (string.IsNullOrEmpty(redirectLocation)) {
                 return new WebFetchResult(false, url, ErrorMessage: L.T(StringKey.WebRedirectMissingLocation));
@@ -103,18 +94,36 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
                 ? absoluteUri.ToString()
                 : new Uri(new Uri(url), redirectLocation).ToString();
 
-            if (IsPermittedRedirect(url, redirectUrl)) {
-                return await FetchWithRedirectSafetyAsync(redirectUrl, cancellationToken, depth + 1).ConfigureAwait(false);
+            if (!IsPermittedRedirect(url, redirectUrl)) {
+                return new WebFetchResult(
+                    true, url,
+                    StatusCode: statusCode,
+                    StatusText: GetStatusText(statusCode),
+                    RedirectUrl: redirectUrl,
+                    RedirectStatusCode: statusCode);
             }
 
-            return new WebFetchResult(
-                true, url,
-                StatusCode: statusCode,
-                StatusText: GetStatusText(statusCode),
-                RedirectUrl: redirectUrl,
-                RedirectStatusCode: statusCode);
+            url = redirectUrl;
+            depth++;
+        }
+    }
+
+    /// <summary>SSRF 复检 — 每次实际请求(含重定向跟随)前重新解析宿主再检查；非法返回失败结果，合法返回 null。</summary>
+    private WebFetchResult? ValidateRedirectTarget(string url) {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var requestUri)) {
+            return new WebFetchResult(false, url, ErrorMessage: $"Invalid URL: {url}");
         }
 
+        var guardDecision = PrivateNetworkGuard.ValidateHost(requestUri.Host, _dnsResolver);
+        if (guardDecision.Allowed) return null;
+
+        var message = $"{guardDecision.Reason}\n\n" +
+                      $"拦截层: SSRF guard (WebFetchMiddleware 复检)\n" +
+                      "正确做法: 确认目标主机可公网解析且非内网地址后再请求，内网地址不允许通过 web 工具访问";
+        return new WebFetchResult(false, url, ErrorMessage: message);
+    }
+
+    private async Task<WebFetchResult> ReadSuccessResultAsync(HttpResponseMessage response, string url, int statusCode, bool egressBlocked, CancellationToken cancellationToken) {
         response.EnsureSuccessStatusCode();
 
         // 对齐TS版: 始终以 arraybuffer 获取，后续根据 Content-Type 决定处理方式

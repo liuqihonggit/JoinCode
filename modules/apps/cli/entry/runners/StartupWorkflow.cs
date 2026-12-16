@@ -27,47 +27,59 @@ internal static class StartupWorkflow {
             var state = onboardingService.CurrentState;
 
             if (state.CurrentStep == OnboardingStep.ApiKey) {
-                var (success, errorMessage, newConfig) = await PromptAndSaveProviderConfigAsync(config, fs, registry, options).ConfigureAwait(false);
+                var (completed, newConfig) = await HandleApiKeyStepAsync(onboardingService, fs, registry, options, config).ConfigureAwait(false);
                 config = newConfig;
-                if (!success && !string.IsNullOrEmpty(errorMessage)) {
-                    Cli.TerminalHelper.WriteLine();
-                    Cli.TerminalHelper.WriteLine(errorMessage);
-                    Cli.TerminalHelper.WriteLine("按任意键继续...");
-                    WaitForKeyPress();
-                    await onboardingService.CompleteAsync().ConfigureAwait(false);
-                    return;
-                } else if (!success) {
-                    await onboardingService.CompleteAsync().ConfigureAwait(false);
-                    return;
-                }
-                await onboardingService.NextStepAsync().ConfigureAwait(false);
+                if (completed) return;
                 continue;
             }
 
-            // 简化版 Onboarding 显示 — 纯文本，无 TUI 渲染
-            Cli.TerminalHelper.WriteLine($"[{state.CurrentStepIndex + 1}/{state.TotalSteps}] {state.CurrentStep}");
-            Cli.TerminalHelper.WriteLine("按 Enter 继续，Esc 跳过");
-
-            if (!CanPromptForTrust(options)) {
-                await onboardingService.CompleteAsync().ConfigureAwait(false);
+            if (!await HandleInteractiveStepAsync(onboardingService, state, options).ConfigureAwait(false))
                 break;
-            } else {
-                var key = Cli.TerminalHelper.ReadKey(intercept: true);
-
-                switch (key.Key) {
-                    case ConsoleKey.Enter:
-                    if (state.CurrentStep == OnboardingStep.Complete || state.CurrentStepIndex >= state.TotalSteps - 1) {
-                        await onboardingService.CompleteAsync().ConfigureAwait(false);
-                    } else {
-                        await onboardingService.NextStepAsync().ConfigureAwait(false);
-                    }
-                    break;
-                    case ConsoleKey.Escape:
-                    await onboardingService.SkipAsync().ConfigureAwait(false);
-                    break;
-                }
-            }
         }
+    }
+
+    private static async Task<(bool Completed, WorkflowConfig? Config)> HandleApiKeyStepAsync(
+        IOnboardingService onboardingService, IFileSystem fs, IProviderDefinitionRegistry registry,
+        CommandLineOptions options, WorkflowConfig? config) {
+        var (success, errorMessage, newConfig) = await PromptAndSaveProviderConfigAsync(config, fs, registry, options).ConfigureAwait(false);
+        if (!success) {
+            if (!string.IsNullOrEmpty(errorMessage)) {
+                Cli.TerminalHelper.WriteLine();
+                Cli.TerminalHelper.WriteLine(errorMessage);
+                Cli.TerminalHelper.WriteLine("按任意键继续...");
+                WaitForKeyPress();
+            }
+            await onboardingService.CompleteAsync().ConfigureAwait(false);
+            return (true, newConfig);
+        }
+        await onboardingService.NextStepAsync().ConfigureAwait(false);
+        return (false, newConfig);
+    }
+
+    private static async Task<bool> HandleInteractiveStepAsync(IOnboardingService onboardingService, OnboardingState state, CommandLineOptions options) {
+        // 简化版 Onboarding 显示 — 纯文本，无 TUI 渲染
+        Cli.TerminalHelper.WriteLine($"[{state.CurrentStepIndex + 1}/{state.TotalSteps}] {state.CurrentStep}");
+        Cli.TerminalHelper.WriteLine("按 Enter 继续，Esc 跳过");
+
+        if (!CanPromptForTrust(options)) {
+            await onboardingService.CompleteAsync().ConfigureAwait(false);
+            return false;
+        }
+
+        var key = Cli.TerminalHelper.ReadKey(intercept: true);
+        switch (key.Key) {
+            case ConsoleKey.Enter:
+            if (state.CurrentStep == OnboardingStep.Complete || state.CurrentStepIndex >= state.TotalSteps - 1) {
+                await onboardingService.CompleteAsync().ConfigureAwait(false);
+            } else {
+                await onboardingService.NextStepAsync().ConfigureAwait(false);
+            }
+            break;
+            case ConsoleKey.Escape:
+            await onboardingService.SkipAsync().ConfigureAwait(false);
+            break;
+        }
+        return true;
     }
 
     /// <summary>

@@ -140,60 +140,67 @@ public sealed partial class ContextCollapseService : ServiceEntity, IContextColl
         var segments = new List<CollapsibleSegment>();
         var segmentId = 0;
 
-        var codeBlockRanges = ExtractCodeBlockRanges(content);
-        foreach (var (start, end) in codeBlockRanges) {
-            var blockContent = content[start..end];
-            var tokenCount = EstimateTokenCount(blockContent);
-            if (tokenCount >= options.MinSegmentTokenCount) {
-                segments.Add(new CollapsibleSegment {
-                    Id = $"seg_{++segmentId}",
-                    Content = blockContent,
-                    Type = CollapsibleSegmentType.CodeBlock,
-                    StartOffset = start,
-                    EndOffset = end,
-                    TokenCount = tokenCount,
-                    CollapsePriority = CalculateCodeBlockPriority(blockContent, tokenCount, options.Strategy),
-                    KeyReferences = ExtractKeyReferences(blockContent)
-                });
-            }
-        }
-
-        var repetitivePatterns = DetectRepetitivePatterns(content);
-        foreach (var pattern in repetitivePatterns) {
-            var tokenCount = EstimateTokenCount(pattern.Content);
-            if (tokenCount >= options.MinSegmentTokenCount) {
-                segments.Add(new CollapsibleSegment {
-                    Id = $"seg_{++segmentId}",
-                    Content = pattern.Content,
-                    Type = CollapsibleSegmentType.RepetitivePattern,
-                    StartOffset = pattern.StartOffset,
-                    EndOffset = pattern.EndOffset,
-                    TokenCount = tokenCount,
-                    CollapsePriority = CalculateRepetitivePriority(tokenCount, pattern.RepetitionCount, options.Strategy),
-                    KeyReferences = Array.Empty<string>()
-                });
-            }
-        }
-
-        var toolOutputs = ExtractToolOutputRanges(content);
-        foreach (var (start, end) in toolOutputs) {
-            var blockContent = content[start..end];
-            var tokenCount = EstimateTokenCount(blockContent);
-            if (tokenCount >= options.MinSegmentTokenCount) {
-                segments.Add(new CollapsibleSegment {
-                    Id = $"seg_{++segmentId}",
-                    Content = blockContent,
-                    Type = CollapsibleSegmentType.ToolOutput,
-                    StartOffset = start,
-                    EndOffset = end,
-                    TokenCount = tokenCount,
-                    CollapsePriority = CalculateToolOutputPriority(tokenCount, options.Strategy),
-                    KeyReferences = ExtractKeyReferences(blockContent)
-                });
-            }
-        }
+        CollectCodeBlockSegments(content, options, segments, ref segmentId);
+        CollectRepetitiveSegments(content, options, segments, ref segmentId);
+        CollectToolOutputSegments(content, options, segments, ref segmentId);
 
         return segments.OrderBy(s => s.StartOffset).ToList();
+    }
+
+    private void CollectCodeBlockSegments(string content, ContextCollapseOptions options, List<CollapsibleSegment> segments, ref int segmentId) {
+        foreach (var (start, end) in ExtractCodeBlockRanges(content)) {
+            var blockContent = content[start..end];
+            var tokenCount = EstimateTokenCount(blockContent);
+            if (tokenCount < options.MinSegmentTokenCount)
+                continue;
+            segments.Add(new CollapsibleSegment {
+                Id = $"seg_{++segmentId}",
+                Content = blockContent,
+                Type = CollapsibleSegmentType.CodeBlock,
+                StartOffset = start,
+                EndOffset = end,
+                TokenCount = tokenCount,
+                CollapsePriority = CalculateCodeBlockPriority(blockContent, tokenCount, options.Strategy),
+                KeyReferences = ExtractKeyReferences(blockContent)
+            });
+        }
+    }
+
+    private void CollectRepetitiveSegments(string content, ContextCollapseOptions options, List<CollapsibleSegment> segments, ref int segmentId) {
+        foreach (var pattern in DetectRepetitivePatterns(content)) {
+            var tokenCount = EstimateTokenCount(pattern.Content);
+            if (tokenCount < options.MinSegmentTokenCount)
+                continue;
+            segments.Add(new CollapsibleSegment {
+                Id = $"seg_{++segmentId}",
+                Content = pattern.Content,
+                Type = CollapsibleSegmentType.RepetitivePattern,
+                StartOffset = pattern.StartOffset,
+                EndOffset = pattern.EndOffset,
+                TokenCount = tokenCount,
+                CollapsePriority = CalculateRepetitivePriority(tokenCount, pattern.RepetitionCount, options.Strategy),
+                KeyReferences = Array.Empty<string>()
+            });
+        }
+    }
+
+    private void CollectToolOutputSegments(string content, ContextCollapseOptions options, List<CollapsibleSegment> segments, ref int segmentId) {
+        foreach (var (start, end) in ExtractToolOutputRanges(content)) {
+            var blockContent = content[start..end];
+            var tokenCount = EstimateTokenCount(blockContent);
+            if (tokenCount < options.MinSegmentTokenCount)
+                continue;
+            segments.Add(new CollapsibleSegment {
+                Id = $"seg_{++segmentId}",
+                Content = blockContent,
+                Type = CollapsibleSegmentType.ToolOutput,
+                StartOffset = start,
+                EndOffset = end,
+                TokenCount = tokenCount,
+                CollapsePriority = CalculateToolOutputPriority(tokenCount, options.Strategy),
+                KeyReferences = ExtractKeyReferences(blockContent)
+            });
+        }
     }
 
     /// <summary>

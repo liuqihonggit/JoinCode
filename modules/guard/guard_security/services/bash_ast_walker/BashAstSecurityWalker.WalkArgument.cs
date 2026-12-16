@@ -127,6 +127,11 @@ public sealed partial class BashAstSecurityWalker {
         return ValidateArithmeticNode(node);
     }
 
+    private static readonly FrozenSet<string> ArithmeticOperatorTokens = new HashSet<string>(StringComparer.Ordinal) {
+        "(", ")", "++", "--", "+", "-", "*", "/", "%", "**", "==", "!=", "<", ">", "<=", ">=",
+        "&&", "||", "!", "~", "^", "|", "&", "<<", ">>", "?", ":", ",", "number"
+    }.ToFrozenSet();
+
     private static BashAstSecurityResult? ValidateArithmeticNode(Node node) {
         if (node is null) return null;
 
@@ -134,42 +139,16 @@ public sealed partial class BashAstSecurityWalker {
         pending.Push(node);
         while (pending.Count > 0) {
             var current = pending.Pop();
-            switch (current.Type) {
-                case "(":
-                case ")":
-                case "++":
-                case "--":
-                case "+":
-                case "-":
-                case "*":
-                case "/":
-                case "%":
-                case "**":
-                case "==":
-                case "!=":
-                case "<":
-                case ">":
-                case "<=":
-                case ">=":
-                case "&&":
-                case "||":
-                case "!":
-                case "~":
-                case "^":
-                case "|":
-                case "&":
-                case "<<":
-                case ">>":
-                case "?":
-                case ":":
-                case ",":
-                case "number":
+            var type = current.Type;
+            if (ArithmeticOperatorTokens.Contains(type)) {
                 PushChildrenReverse(pending, current);
-                break;
+                continue;
+            }
 
+            switch (type) {
                 case "variable_name":
                 case "word":
-                if (current.Type == "word" && current.Children.Count > 0) {
+                if (type == "word" && current.Children.Count > 0) {
                     PushChildrenReverse(pending, current);
                     break;
                 }

@@ -486,30 +486,32 @@ public sealed partial class SessionController {
             onTimingSummary: summary => {
                 _deps.Consumer.OnTimingSummary(summary);
             },
-            onDone: (usage, mid) => {
-                modelId = mid;
-                _run.TotalTurns++;
-                _deps.Consumer.OnDone(usage, mid, evt.StopReason);
-                EmitContextUsage(usage);
-                if (usage is { PromptTokens: > 0 })
-                    _run.LastDoneUsage = usage;
-                RecordUsageForSession(usage, mid);
-                _run.LastStopReason = evt.StopReason;
-                if (_run.TurnToolCalls.Count > 0) {
-                    var summary = string.Join(", ", _run.TurnToolCalls.Select(tc => tc.ToolName));
-                    var toolUseIds = new List<string>();
-                    foreach (var tc in _run.TurnToolCalls) {
-                        if (tc.CallId is not null)
-                            toolUseIds.Add(tc.CallId);
-                    }
-                    _deps.Consumer.OnToolUseSummary(summary, toolUseIds.Count > 0 ? toolUseIds : null);
-                    _run.TurnToolCalls.Clear();
-                }
-            },
+            onDone: (usage, mid) => modelId = HandleDoneEvent(usage, mid, evt),
             // TASK130-A5 — SystemNotice 旁白：只上屏，不进 fullResponse（否则污染上下文历史）。
             // 此前未传该回调 → Switch 静默丢弃，hook systemMessage 即便产出也到不了用户。
             onSystemNotice: notice => _deps.Consumer.OnSystemNotice(notice));
         return modelId;
+    }
+
+    private string? HandleDoneEvent(TokenUsage? usage, string? mid, ChatStreamEvent evt) {
+        _run.TotalTurns++;
+        _deps.Consumer.OnDone(usage, mid, evt.StopReason);
+        EmitContextUsage(usage);
+        if (usage is { PromptTokens: > 0 })
+            _run.LastDoneUsage = usage;
+        RecordUsageForSession(usage, mid);
+        _run.LastStopReason = evt.StopReason;
+        if (_run.TurnToolCalls.Count > 0) {
+            var summary = string.Join(", ", _run.TurnToolCalls.Select(tc => tc.ToolName));
+            var toolUseIds = new List<string>();
+            foreach (var tc in _run.TurnToolCalls) {
+                if (tc.CallId is not null)
+                    toolUseIds.Add(tc.CallId);
+            }
+            _deps.Consumer.OnToolUseSummary(summary, toolUseIds.Count > 0 ? toolUseIds : null);
+            _run.TurnToolCalls.Clear();
+        }
+        return mid;
     }
 
     /// <summary>

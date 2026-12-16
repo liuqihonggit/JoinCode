@@ -316,6 +316,10 @@ public static class ApplicationBuilder {
 
         // 其他主题取第一个 word（兼容多参数输入如 "gh pr" → "gh"）
         var firstWord = t.Contains(' ') ? t.AsSpan(0, t.IndexOf(' ')).ToString() : t;
+        return ShowFirstWordTopic(t, firstWord);
+    }
+
+    private static bool ShowFirstWordTopic(string t, string firstWord) {
         switch (firstWord.ToLowerInvariant()) {
             case "options" or "opt":
             Cli.TerminalHelper.WriteLine(CliArgParser.GetHelpText("categorized").Replace("cliarg", "jcc"));

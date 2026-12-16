@@ -70,29 +70,9 @@ public static class SummaryFormatValidator {
             reasons.Add("Unclosed <analysis> tag");
         }
 
-        foreach (var keyword in options.InterventionKeywords) {
-            if (summary.Contains(keyword, StringComparison.OrdinalIgnoreCase)) {
-                hasIntervention = true;
-                reasons.Add($"Intervention keyword: '{keyword}'");
-                break;
-            }
-        }
-
-        foreach (var keyword in options.SelfReferenceKeywords) {
-            if (summary.Contains(keyword, StringComparison.OrdinalIgnoreCase)) {
-                hasSelfReference = true;
-                reasons.Add($"Self-reference keyword: '{keyword}'");
-                break;
-            }
-        }
-
-        foreach (var marker in options.TruncationMarkers) {
-            if (summary.Contains(marker, StringComparison.OrdinalIgnoreCase)) {
-                hasTruncation = true;
-                reasons.Add($"Truncation marker: '{marker}'");
-                break;
-            }
-        }
+        hasIntervention = ContainsAnyKeyword(summary, options.InterventionKeywords, "Intervention keyword", reasons);
+        hasSelfReference = ContainsAnyKeyword(summary, options.SelfReferenceKeywords, "Self-reference keyword", reasons);
+        hasTruncation = ContainsAnyKeyword(summary, options.TruncationMarkers, "Truncation marker", reasons);
 
         var isValid = !hasFormatError && !hasIntervention && !hasSelfReference;
 
@@ -104,6 +84,16 @@ public static class SummaryFormatValidator {
             HasTruncationMarker = hasTruncation,
             Reason = reasons.Count > 0 ? string.Join("; ", reasons) : null
         };
+    }
+
+    private static bool ContainsAnyKeyword(string summary, IEnumerable<string> keywords, string reasonPrefix, List<string> reasons) {
+        foreach (var keyword in keywords) {
+            if (summary.Contains(keyword, StringComparison.OrdinalIgnoreCase)) {
+                reasons.Add($"{reasonPrefix}: '{keyword}'");
+                return true;
+            }
+        }
+        return false;
     }
 
     private static bool HasUnclosedTag(string text, string tagName) {

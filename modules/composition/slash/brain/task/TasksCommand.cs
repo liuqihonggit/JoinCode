@@ -135,6 +135,7 @@ public sealed class TasksCommand : ChatCommandBase {
         }
 
         TerminalHelper.WriteLine($"{TerminalColors.Error}未找到任务: {taskId}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /tasks list 查看任务列表{AnsiStyleEnumConstants.Reset}");
     }
 
     /// <summary>
@@ -197,6 +198,7 @@ public sealed class TasksCommand : ChatCommandBase {
         }
 
         TerminalHelper.WriteLine($"{TerminalColors.Error}未找到任务: {taskId}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /tasks list 查看任务列表{AnsiStyleEnumConstants.Reset}");
     }
 
     /// <summary>
@@ -481,6 +483,10 @@ public sealed class TasksCommand : ChatCommandBase {
 
         if (result.Success) {
             TerminalHelper.WriteLine($"{TerminalColors.Success}任务 {taskId} 已完成{AnsiStyleEnumConstants.Reset}");
+        } else if (result.ErrorMessage?.Contains("不存在", StringComparison.Ordinal) == true) {
+            // 与其他子命令一致：按「未找到任务」反馈并给出下一步命令，而不是把服务层句式透出成另一种错误。
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未找到任务: {taskId}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /tasks list 查看任务列表{AnsiStyleEnumConstants.Reset}");
         } else {
             TerminalHelper.WriteLine($"{TerminalColors.Error}完成任务失败: {result.ErrorMessage}{AnsiStyleEnumConstants.Reset}");
         }

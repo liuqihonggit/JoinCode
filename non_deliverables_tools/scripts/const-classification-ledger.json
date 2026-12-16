@@ -58,6 +58,13 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
+  "modules/abstractions/abstractions_primitives_shared/shared/DurationConfirmGuard.cs": {
+   "HashLength": [
+    "int",
+    "internal",
+    "确认码/取消码 hex 长度（协议码格式，与 ArgvHashNode.HashLength 一致），协议固定值非运行时可调项"
+   ]
+  },
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliArgNormalizer.cs": {
    "MaxRestorableLength": [
     "int",

@@ -71,6 +71,8 @@ parts:
   - id: service/IToolExecutionMiddleware
     type: McpToolRegistry.ArgumentRepairMiddleware
   - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.DurationConfirmMiddleware
+  - id: service/IToolExecutionMiddleware
     type: McpToolRegistry.FeatureFlagMiddleware
   - id: service/IToolExecutionMiddleware
     type: McpToolRegistry.GitCommitConstraintHidingMiddleware

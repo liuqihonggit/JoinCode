@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（10 项）
+# flags：布尔安全开关（11 项）
 schema_version: 1
 
 flags:
@@ -74,3 +74,10 @@ flags:
     fail_safe: true
     group: safety
     description: 删除优先移入隔离区（.jcc/trash），保留期后再物理清除
+  - key: DurationConfirm
+    env: JCC_DURATION_CONFIRM
+    type: bool
+    default: true
+    fail_safe: true
+    group: safety
+    description: 时长参数单位防错门卫（ADR 0216，超阈值秒/毫秒二阶段确认；显式 false 才关闭）

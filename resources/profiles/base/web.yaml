@@ -120,6 +120,8 @@ consumers:
           pipeline-name: ToolExecution
       - id: argument-repair-mw
         priority: 100
+      - id: duration-confirm-mw
+        priority: 150
       - id: required-params-mw
         priority: 200
       - id: schema-validation-mw

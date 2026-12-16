@@ -10,6 +10,7 @@ global using IO.ProcessService;
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.CodeIndex;
 global using JoinCode.Abstractions.Configuration;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Configuration.Execution;
 global using JoinCode.Abstractions.Configuration.Settings;

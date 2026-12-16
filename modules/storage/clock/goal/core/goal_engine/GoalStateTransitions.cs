@@ -32,6 +32,24 @@ public static class GoalStateTransitions {
     }
 
     /// <summary>
+    /// 执行一次状态迁移 — 非法迁移抛 <see cref="InvalidOperationException"/>，合法才写入。
+    /// <para>所有生产迁移（Start/Pause/Resume/Clear/MarkCompleted/MarkUnmet）都必须经此入口，
+    /// 防止命令路径直接给 Status 赋值绕过转换表。</para>
+    /// </summary>
+    /// <param name="state">目标状态对象。</param>
+    /// <param name="target">目标状态。</param>
+    /// <param name="trigger">触发迁移的命令名（用于错误信息定位）。</param>
+    /// <exception cref="InvalidOperationException">迁移不在合法转换表内。</exception>
+    public static void Transit(GoalState state, GoalStatus target, string trigger) {
+        ArgumentNullException.ThrowIfNull(state);
+        if (!CanTransitionTo(state.Status, target)) {
+            throw new InvalidOperationException(
+                $"[GoalState] 非法状态迁移 {state.Status} → {target}（触发: {trigger}）");
+        }
+        state.Status = target;
+    }
+
+    /// <summary>
     /// 是否为终态 — Achieved/Unmet/BudgetLimited 为终态（可重新 Start 但不可自动转出）
     /// </summary>
     public static bool IsTerminal(GoalStatus state) =>

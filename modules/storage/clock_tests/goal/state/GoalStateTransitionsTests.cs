@@ -70,4 +70,32 @@ public sealed class GoalStateTransitionsTests {
             GoalStateTransitions.CanTransitionTo(state, state).Should().BeTrue();
         }
     }
+
+    [Theory]
+    [InlineData(GoalStatus.Pursuing, GoalStatus.Paused)]
+    [InlineData(GoalStatus.Paused, GoalStatus.Pursuing)]
+    [InlineData(GoalStatus.Pursuing, GoalStatus.Achieved)]
+    [InlineData(GoalStatus.Unmet, GoalStatus.Pursuing)]
+    public void Transit_ShouldUpdateStatus_WhenTransitionAllowed(GoalStatus from, GoalStatus to) {
+        var state = new GoalState { GoalId = "g1", Objective = "test", Status = from };
+
+        GoalStateTransitions.Transit(state, to, "test");
+
+        state.Status.Should().Be(to);
+    }
+
+    [Theory]
+    [InlineData(GoalStatus.Paused, GoalStatus.Achieved)]
+    [InlineData(GoalStatus.Paused, GoalStatus.BudgetLimited)]
+    [InlineData(GoalStatus.Achieved, GoalStatus.Paused)]
+    [InlineData(GoalStatus.Unmet, GoalStatus.Achieved)]
+    public void Transit_ShouldThrowAndKeepStatus_WhenTransitionIllegal(GoalStatus from, GoalStatus to) {
+        var state = new GoalState { GoalId = "g1", Objective = "test", Status = from };
+
+        var act = () => GoalStateTransitions.Transit(state, to, "PauseAsync");
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage($"*{from} → {to}*PauseAsync*");
+        state.Status.Should().Be(from);
+    }
 }

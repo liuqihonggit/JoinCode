@@ -222,7 +222,7 @@ public sealed partial class GoalEngine {
 
         if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _run.State.Status = GoalStatus.Paused;
+        GoalStateTransitions.Transit(_run.State, GoalStatus.Paused, nameof(PauseAsync));
         _run.State.PausedAt = _deps.Clock.GetUtcNow();
 
 
@@ -251,7 +251,7 @@ public sealed partial class GoalEngine {
 
         if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _run.State.Status = GoalStatus.Paused;
+        GoalStateTransitions.Transit(_run.State, GoalStatus.Paused, nameof(PauseAsync));
         _run.State.PausedAt = _deps.Clock.GetUtcNow();
 
 
@@ -273,7 +273,7 @@ public sealed partial class GoalEngine {
 
         if (_run.State == null || _run.State.Status != GoalStatus.Paused) return;
 
-        _run.State.Status = GoalStatus.Pursuing;
+        GoalStateTransitions.Transit(_run.State, GoalStatus.Pursuing, nameof(ResumeAsync));
         _run.State.PausedAt = null;
 
 
@@ -315,7 +315,7 @@ public sealed partial class GoalEngine {
 
         if (_run.State == null || _run.State.Status != GoalStatus.Paused) return;
 
-        _run.State.Status = GoalStatus.Pursuing;
+        GoalStateTransitions.Transit(_run.State, GoalStatus.Pursuing, nameof(ResumeAsync));
         _run.State.PausedAt = null;
 
 
@@ -350,7 +350,7 @@ public sealed partial class GoalEngine {
 
         if (_run.State == null) return;
 
-        _run.State.Status = GoalStatus.Unmet;
+        GoalStateTransitions.Transit(_run.State, GoalStatus.Unmet, nameof(ClearAsync));
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
 
 
@@ -386,7 +386,7 @@ public sealed partial class GoalEngine {
 
         if (_run.State == null) return;
 
-        _run.State.Status = GoalStatus.Unmet;
+        GoalStateTransitions.Transit(_run.State, GoalStatus.Unmet, nameof(ClearAsync));
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
 
 
@@ -472,7 +472,7 @@ public sealed partial class GoalEngine {
 
         if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _run.State.Status = GoalStatus.Achieved;
+        GoalStateTransitions.Transit(_run.State, GoalStatus.Achieved, nameof(MarkCompletedAsync));
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
         _run.State.LastEvaluation = GoalEvaluationResult.Completed(reason);
 
@@ -514,7 +514,7 @@ public sealed partial class GoalEngine {
 
         if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _run.State.Status = GoalStatus.Achieved;
+        GoalStateTransitions.Transit(_run.State, GoalStatus.Achieved, nameof(MarkCompletedAsync));
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
         _run.State.LastEvaluation = GoalEvaluationResult.Completed(reason);
 
@@ -542,7 +542,7 @@ public sealed partial class GoalEngine {
 
         if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _run.State.Status = GoalStatus.Unmet;
+        GoalStateTransitions.Transit(_run.State, GoalStatus.Unmet, nameof(MarkUnmetAsync));
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
         _run.State.LastEvaluation = GoalEvaluationResult.NotCompleted(reason);
 
@@ -585,7 +585,7 @@ public sealed partial class GoalEngine {
 
         if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _run.State.Status = GoalStatus.Unmet;
+        GoalStateTransitions.Transit(_run.State, GoalStatus.Unmet, nameof(MarkUnmetAsync));
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
         _run.State.LastEvaluation = GoalEvaluationResult.NotCompleted(reason);
 

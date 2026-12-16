@@ -8,6 +8,7 @@ non_deliverables_tools/lock_gate/lock-primitive-baseline.txt 逐文件对账。
 - 新增文件或次数增加 -> 失败（禁止把锁带回来）
 - 次数减少但基线未同步 -> 失败（提示运行 --write-baseline，保持基线诚实）
 - 基线条目已归零 -> 失败（必须从基线删除，避免僵尸豁免）
+- 与 JCC4008 分析器同口径：基线按 路径|次数 限量，存量文件新增同样被兜底拦截
 
 用法:
     python non_deliverables_tools/scripts/Verify-NoLockPrimitives.py
@@ -179,23 +180,16 @@ def read_baseline(path: Path) -> dict[str, int]:
     return baseline
 
 
-def write_baseline(path: Path, counts: dict[str, int], repo_root: Path) -> None:
-    # |0 是分析器专用豁免（间接消费锁类型，文本扫描不可见），重写时必须保留；
-    # 文件已删除或重新出现文本级锁原语时以当前扫描结果为准。
-    preserved = {
-        file_path: 0
-        for file_path, allowed in (read_baseline(path).items() if path.exists() else [])
-        if allowed == 0 and file_path not in counts and (repo_root / file_path).exists()
-    }
-    merged = {**counts, **preserved}
+def write_baseline(path: Path, counts: dict[str, int]) -> None:
     lines = [
         "# JCC4008 锁原语存量基线（只减不增，B6 归档锁生态时清零）",
-        "# 格式: 仓库相对路径|允许出现的最大次数（|0 = 仅分析器拦截的间接消费豁免）",
+        "# 格式: 仓库相对路径|允许出现的最大次数（分析器与脚本均按次数限量校验，超出即失败）",
         "# 更新: python non_deliverables_tools/scripts/Verify-NoLockPrimitives.py --write-baseline",
         "",
     ]
-    lines.extend(f"{file_path}|{count}" for file_path, count in sorted(merged.items()))
+    lines.extend(f"{file_path}|{count}" for file_path, count in sorted(counts.items()))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
 
 
 def main() -> int:
@@ -213,7 +207,7 @@ def main() -> int:
     actual = scan(repo_root)
 
     if args.write_baseline:
-        write_baseline(baseline_path, actual, repo_root)
+        write_baseline(baseline_path, actual)
         print(f"已写入基线: {baseline_path} ({len(actual)} 个文件, {sum(actual.values())} 处)")
         return 0
 
@@ -228,9 +222,6 @@ def main() -> int:
             failures.append(f"锁原语增加: {file_path} 基线 {allowed} -> 实际 {count}")
 
     for file_path, allowed in sorted(baseline.items()):
-        # |0 是分析器专用豁免（如间接消费 AsyncLock 属性，文本扫描看不见），B6 统一清零
-        if allowed == 0:
-            continue
         count = actual.get(file_path, 0)
         if count == 0:
             failures.append(f"基线僵尸条目: {file_path} 已无锁原语，请运行 --write-baseline 移除")

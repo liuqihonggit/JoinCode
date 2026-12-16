@@ -310,6 +310,10 @@ public sealed class DoctorCommand : ChatCommandBase {
         for (var index = 1; index < parts.Length; index++) {
             var part = parts[index];
             if (int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)) {
+                if (parsed < 1) {
+                    var example = group is null ? "/doctor params 2" : $"/doctor params {group} 2";
+                    return (false, null, 1, $"页码需为正整数（收到: {part}），例如 {example}");
+                }
                 page = parsed;
             } else if (group is null) {
                 group = part;

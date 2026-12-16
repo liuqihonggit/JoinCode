@@ -52,7 +52,11 @@ public sealed class BtwCommand : ChatCommandBase {
         try {
             TerminalHelper.WriteLine($"{TerminalColors.Muted}── 侧边问题 ──{AnsiStyleEnumConstants.Reset}");
             var response = await RunSideQuestionAsync(context, question).ConfigureAwait(false);
-            TerminalHelper.WriteLine(response);
+            if (ChatCommandBase.IsEmptyResponseFallback(response)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成回答（模型或网络不可用）；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
+            } else {
+                TerminalHelper.WriteLine(response);
+            }
             TerminalHelper.WriteLine($"{TerminalColors.Muted}── 侧边回答结束 ──{AnsiStyleEnumConstants.Reset}");
         } catch (Exception ex) {
             ChatCommandBase.HandleError("侧边提问", ex);

@@ -20,9 +20,6 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
     /// <summary>展示给用户的规则文件位置（统一正斜杠）。</summary>
     private static string RulesDisplayPath => RulesRelativePath.Replace('\\', '/');
 
-    /// <summary>模型不可用时 ChatService 的通用兜底正文 — 不是模型产出，必须按“未返回内容”处理。</summary>
-    private const string EmptyResponseFallback = "抱歉，我无法生成回复。";
-
     private readonly IModelConfigLoader? _modelConfigLoader = modelConfigLoader;
 
     /// <summary>
@@ -91,7 +88,7 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
 
         var result = await context.GetCommandServices().ChatService.SendMessageAsync(prompt, context.CancellationToken).ConfigureAwait(false);
 
-        if (!string.IsNullOrWhiteSpace(result) && !result.StartsWith(EmptyResponseFallback, StringComparison.Ordinal)) {
+        if (!ChatCommandBase.IsEmptyResponseFallback(result)) {
             TerminalHelper.NewLine();
             if (fs.FileExists(rulesFile)) {
                 TerminalHelper.WriteLine($"项目规则已生成，请检查 {RulesDisplayPath}");

@@ -29,25 +29,31 @@ public sealed class InstallCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        // 有参数时：StepFlow 确认 + 执行
-        var installFlow = new StepFlow(
-        [
-            new Step("确认安装", $"即将安装: {TerminalColors.Accent}{target}{AnsiStyleEnumConstants.Reset}\n\nAI 将自动检测操作系统并使用合适的包管理器。\n按 Enter 确认开始安装。"),
-            new Step("安装中", $"{TerminalColors.Muted}正在请求 AI 安装: {target}{AnsiStyleEnumConstants.Reset}\n\n请等待 AI 完成安装和验证..."),
-        ]);
+        TerminalHelper.WriteLine($"即将安装: {TerminalColors.Accent}{target}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine("AI 将自动检测操作系统并使用合适的包管理器。");
 
-        var stepResult = await installFlow.ShowAsync(context.CancellationToken).ConfigureAwait(false);
+        if (context.Confirm is null) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}安装需要交互确认，当前为非交互模式，已取消；请在交互式终端中重新运行 /install {target}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
 
-        if (stepResult < 0) {
+        if (!context.Confirm.Invoke("确认开始安装？")) {
             TerminalHelper.WriteLine("安装已取消");
             return ChatCommandResult.Continue();
         }
+
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}正在请求 AI 安装: {target}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine("请等待 AI 完成安装和验证...");
 
         var prompt = $"Please install {target} on this system. Detect the operating system and use the appropriate package manager. Verify the installation was successful after completing it.";
 
         try {
             var result = await context.GetCommandServices().ChatService.SendMessageAsync(prompt, context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine(result);
+            if (ChatCommandBase.IsEmptyResponseFallback(result)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成安装结果（模型或网络不可用）；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
+            } else {
+                TerminalHelper.WriteLine(result);
+            }
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("安装任务已取消");
         } catch (Exception ex) {

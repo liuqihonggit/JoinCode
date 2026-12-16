@@ -216,4 +216,22 @@ public sealed class DoctorCommandTest {
 
         output.Should().Contain("请求第 999 页超出范围，已按末页显示", "页码越界被钳到末页时必须说明，否则用户以为真的有 999 页");
     }
+
+    [Fact]
+    public async Task Execute_ParamsZeroPage_RejectsWithPositiveIntegerHint() {
+        var services = new CommandServices {
+            ChatService = Mock.Of<IChatService>(),
+            CodeService = Mock.Of<ICodeService>(),
+            PlanService = Mock.Of<IPlanService>(),
+            FileSystem = TestFileSystem.Current,
+            ServiceProvider = new ServiceCollection().BuildServiceProvider(),
+        };
+        var context = CommandTestHarness.CreateContext(services, arguments: "params abstractions 0");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => new DoctorCommand().ExecuteAsync(context));
+
+        output.Should().Contain("页码需为正整数（收到: 0）");
+        output.Should().Contain("/doctor params abstractions 2");
+        output.Should().NotContain("第 1/", "非法页码不能静默展示第一页");
+    }
 }

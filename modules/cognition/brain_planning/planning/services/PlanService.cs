@@ -38,6 +38,12 @@ public partial class PlanService : ServiceEntity, IPlanService {
     /// <returns>计划执行的结果文本</returns>
     public async Task<string> ExecutePlanAsync(string userPrompt, CancellationToken cancellationToken = default) {
         var result = await ExecutePlanWithResultAsync(userPrompt, cancellationToken).ConfigureAwait(false);
+        if (!result.Success) {
+            var message = string.IsNullOrWhiteSpace(result.Error)
+                ? "[BRN010] 执行计划失败"
+                : $"[BRN010] 执行计划失败: {result.Error}";
+            throw new WorkflowException(message);
+        }
         return result.Result;
     }
 
@@ -116,7 +122,9 @@ public partial class PlanService : ServiceEntity, IPlanService {
             span?.SetStatus(TelemetryStatusCode.Error, ex.Message);
             span?.RecordException(ex);
             RecordPlanMetrics(stopwatch.ElapsedMilliseconds, isSuccess: false);
-            throw new WorkflowException("[BRN010] 执行计划失败", ex);
+            // 失败详情已写入 executionResult.Error；不能改成抛通用错误码，否则 /ultraplan --execute 与
+            // VerifyPlanExecution 这类按 Success/Error 渲染的调用方拿不到真实原因。
+            return executionResult;
         }
     }
 

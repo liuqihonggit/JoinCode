@@ -7,8 +7,7 @@ namespace JoinCode.ChatCommands;
 [ChatCommand(Name = ChatCommandNameEnumConstants.Insights, Description = "AI生成会话洞察分析", Usage = "/insights [stats|deep|report]", Category = ChatCommandCategory.Info, ArgumentHint = "[stats|deep|report]")]
 [ChatCommandArg("mode", Type = "string", Description = "洞察模式: stats=跨会话统计, deep=深度洞察, report=HTML报告; 省略=AI基础洞察", Enum = new[] { "stats", "deep", "report" })]
 public sealed class InsightsCommand : ChatCommandBase {
-    private const string EmptyResponseFallback = "抱歉，我无法生成回复。";
-    private readonly IClockService _clock = SystemClockService.Instance;
+        private readonly IClockService _clock = SystemClockService.Instance;
     /// <summary>
     /// 执行 /insights 命令 — 根据参数分派到 stats/deep/report 或基础 AI 洞察模式
     /// </summary>
@@ -151,7 +150,7 @@ public sealed class InsightsCommand : ChatCommandBase {
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(result) || result.StartsWith(EmptyResponseFallback, StringComparison.Ordinal)) {
+        if (ChatCommandBase.IsEmptyResponseFallback(result)) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成洞察（模型或网络不可用）；可用 /insights stats 查看本地统计{AnsiStyleEnumConstants.Reset}");
         } else {
             // SendMessageAsync 只把流聚合后返回，不会自己渲染（真机：TUI 里只剩两行进度，洞察正文被丢掉）
@@ -207,7 +206,7 @@ public sealed class InsightsCommand : ChatCommandBase {
 
             var deepPrompt = BuildDeepInsightPrompt(dataContext, aggregated, facetSummary, multiClauding);
             var result = await context.GetCommandServices().ChatService.SendMessageAsync(deepPrompt, context.CancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrWhiteSpace(result)) {
+            if (ChatCommandBase.IsEmptyResponseFallback(result)) {
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成深度洞察（模型或网络不可用）；可用 /insights stats 查看本地统计{AnsiStyleEnumConstants.Reset}");
             } else {
                 TerminalHelper.WriteLine(result);
@@ -262,6 +261,10 @@ public sealed class InsightsCommand : ChatCommandBase {
             var dataContext = InsightPrompts.BuildInsightDataContext(aggregated, facetSummary, multiClauding);
             var deepPrompt = BuildDeepInsightPrompt(dataContext, aggregated, facetSummary, multiClauding);
             var insightsText = await context.GetCommandServices().ChatService.SendMessageAsync(deepPrompt, context.CancellationToken).ConfigureAwait(false);
+            if (ChatCommandBase.IsEmptyResponseFallback(insightsText)) {
+                insightsText = string.Empty;
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成洞察文本（模型或网络不可用），报告将仅包含统计数据{AnsiStyleEnumConstants.Reset}");
+            }
 
             // Step 6: 生成 HTML 报告
             TerminalHelper.WriteLine("正在生成 HTML 报告...");
@@ -415,7 +418,7 @@ public sealed class InsightsCommand : ChatCommandBase {
             try {
                 var prompt = InsightPrompts.BuildTranscriptSummaryPrompt(chunk);
                 var summary = await chatService.SendMessageAsync(prompt, cancellationToken).ConfigureAwait(false);
-                if (!string.IsNullOrWhiteSpace(summary)) {
+                if (!ChatCommandBase.IsEmptyResponseFallback(summary)) {
                     summaries.Add(summary);
                 }
             } catch (OperationCanceledException) { throw; } catch (Exception ex) {

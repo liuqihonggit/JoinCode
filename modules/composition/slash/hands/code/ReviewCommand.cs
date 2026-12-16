@@ -61,7 +61,7 @@ public sealed class ReviewCommand : ChatCommandBase {
             }
 
             var result = builder.ToString();
-            if (string.IsNullOrWhiteSpace(result) || result.StartsWith(EmptyResponseFallback, StringComparison.Ordinal)) {
+            if (ChatCommandBase.IsEmptyResponseFallback(result)) {
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成审查结论（模型或网络不可用）；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
             } else {
                 TerminalHelper.WriteLine(result);
@@ -72,9 +72,6 @@ public sealed class ReviewCommand : ChatCommandBase {
             ChatCommandBase.HandleError("审查", ex);
         }
     }
-
-    /// <summary>模型不可用时的通用兜底正文 — 不是审查结论，必须换成可行动的提示。</summary>
-    private const string EmptyResponseFallback = "抱歉，我无法生成回复。";
 
     /// <summary>
     /// 构建 prompt — 对齐 TS review.ts getPromptForCommand

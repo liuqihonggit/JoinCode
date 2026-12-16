@@ -5,76 +5,69 @@ public static class BashSafeWrapperStripper {
     /// <summary>从参数数组中剥离安全包装命令（time/nohup/timeout/nice/env/stdbuf）。</summary>
     public static string[] StripSafeWrappers(string[] argv) {
         var a = argv;
-        for (; ; )
-        {
-            if (a.Length == 0) break;
-
-            switch (a[0]) {
-                case "time":
-                case "nohup":
-                a = a[1..];
-                break;
-                case "timeout": {
-                    var i = 1;
-                    while (i < a.Length) {
-                        var arg = a[i];
-                        if (arg is "--foreground" or "--preserve-status" or "--verbose") i++;
-                        else if (arg.StartsWith("--kill-after=") || arg.StartsWith("--signal=")) i++;
-                        else if ((arg is "--kill-after" or "--signal") && i + 1 < a.Length) i += 2;
-                        else if (arg.StartsWith("--")) return a;
-                        else if (arg == "-v") i++;
-                        else if ((arg is "-k" or "-s") && i + 1 < a.Length) i += 2;
-                        else if (arg.StartsWith("-k") || arg.StartsWith("-s")) i++;
-                        else if (arg.StartsWith('-')) return a;
-                        else break;
-                    }
-                    if (i < a.Length && BashSecurityRegex.DurationRegex().IsMatch(a[i])) a = a[(i + 1)..];
-                    else if (i < a.Length) return a;
-                    else goto Done;
-                }
-                break;
-                case "nice": {
-                    if (a.Length > 2 && a[1] == "-n" && BashSecurityRegex.NiceNumRegex().IsMatch(a[2])) a = a[3..];
-                    else if (a.Length > 1 && BashSecurityRegex.NiceLegacyRegex().IsMatch(a[1])) a = a[2..];
-                    else if (a.Length > 1 && a[1].Contains('$')) return a;
-                    else if (a.Length > 1) a = a[1..];
-                    else goto Done;
-                }
-                break;
-                case "env": {
-                    var i = 1;
-                    while (i < a.Length) {
-                        var arg = a[i];
-                        if (arg.Contains('=') && !arg.StartsWith('-')) i++;
-                        else if (arg is "-i" or "-0" or "-v") i++;
-                        else if (arg == "-u" && i + 1 < a.Length) i += 2;
-                        else if (arg.StartsWith('-')) return a;
-                        else break;
-                    }
-                    if (i < a.Length) a = a[i..];
-                    else goto Done;
-                }
-                break;
-                case "stdbuf": {
-                    var i = 1;
-                    while (i < a.Length) {
-                        var arg = a[i];
-                        if (i + 1 < a.Length && BashSecurityRegex.StdbufShortSepRegex().IsMatch(arg)) i += 2;
-                        else if (BashSecurityRegex.StdbufShortFusedRegex().IsMatch(arg)) i++;
-                        else if (BashSecurityRegex.StdbufLongRegex().IsMatch(arg)) i++;
-                        else if (arg.StartsWith('-')) return a;
-                        else break;
-                    }
-                    if (i > 1 && i < a.Length) a = a[i..];
-                    else goto Done;
-                }
-                break;
-                default:
-                goto Done;
-            }
+        while (a.Length > 0) {
+            var next = a[0] switch {
+                "time" or "nohup" => a[1..],
+                "timeout" => TryStripTimeout(a),
+                "nice" => TryStripNice(a),
+                "env" => TryStripEnv(a),
+                "stdbuf" => TryStripStdbuf(a),
+                _ => null,
+            };
+            if (next is null) break;
+            a = next;
         }
-    Done:
         return a;
+    }
+
+    private static string[]? TryStripTimeout(string[] a) {
+        var i = 1;
+        while (i < a.Length) {
+            var arg = a[i];
+            if (arg is "--foreground" or "--preserve-status" or "--verbose") i++;
+            else if (arg.StartsWith("--kill-after=") || arg.StartsWith("--signal=")) i++;
+            else if ((arg is "--kill-after" or "--signal") && i + 1 < a.Length) i += 2;
+            else if (arg.StartsWith("--")) return null;
+            else if (arg == "-v") i++;
+            else if ((arg is "-k" or "-s") && i + 1 < a.Length) i += 2;
+            else if (arg.StartsWith("-k") || arg.StartsWith("-s")) i++;
+            else if (arg.StartsWith('-')) return null;
+            else break;
+        }
+        return i < a.Length && BashSecurityRegex.DurationRegex().IsMatch(a[i]) ? a[(i + 1)..] : null;
+    }
+
+    private static string[]? TryStripNice(string[] a) {
+        if (a.Length > 2 && a[1] == "-n" && BashSecurityRegex.NiceNumRegex().IsMatch(a[2])) return a[3..];
+        if (a.Length > 1 && BashSecurityRegex.NiceLegacyRegex().IsMatch(a[1])) return a[2..];
+        if (a.Length > 1 && a[1].Contains('$')) return null;
+        return a.Length > 1 ? a[1..] : null;
+    }
+
+    private static string[]? TryStripEnv(string[] a) {
+        var i = 1;
+        while (i < a.Length) {
+            var arg = a[i];
+            if (arg.Contains('=') && !arg.StartsWith('-')) i++;
+            else if (arg is "-i" or "-0" or "-v") i++;
+            else if (arg == "-u" && i + 1 < a.Length) i += 2;
+            else if (arg.StartsWith('-')) return null;
+            else break;
+        }
+        return i < a.Length ? a[i..] : null;
+    }
+
+    private static string[]? TryStripStdbuf(string[] a) {
+        var i = 1;
+        while (i < a.Length) {
+            var arg = a[i];
+            if (i + 1 < a.Length && BashSecurityRegex.StdbufShortSepRegex().IsMatch(arg)) i += 2;
+            else if (BashSecurityRegex.StdbufShortFusedRegex().IsMatch(arg)) i++;
+            else if (BashSecurityRegex.StdbufLongRegex().IsMatch(arg)) i++;
+            else if (arg.StartsWith('-')) return null;
+            else break;
+        }
+        return i > 1 && i < a.Length ? a[i..] : null;
     }
 
     /// <summary>从命令字符串中剥离安全包装命令及安全环境变量赋值。</summary>

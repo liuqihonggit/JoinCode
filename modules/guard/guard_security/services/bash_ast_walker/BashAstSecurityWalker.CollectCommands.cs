@@ -5,6 +5,17 @@ public sealed partial class BashAstSecurityWalker {
         Node node, List<BashSimpleCommandInfo> commands, Dictionary<string, string> varScope) {
         if (node is null)
             return new BashAstSecurityResult.TooComplex("Null node", "NULL_NODE");
+        var pending = new Stack<Node>();
+        pending.Push(node);
+        while (pending.Count > 0) {
+            var err = CollectCommandNode(pending.Pop(), commands, varScope, pending);
+            if (err is not null) return err;
+        }
+        return null;
+    }
+
+    private static BashAstSecurityResult? CollectCommandNode(
+        Node node, List<BashSimpleCommandInfo> commands, Dictionary<string, string> varScope, Stack<Node> pending) {
         switch (node.Type) {
             case "command":
             return WalkCommand(node, [], commands, varScope);
@@ -16,10 +27,9 @@ public sealed partial class BashAstSecurityWalker {
             return null;
 
             case "negated_command": {
-                foreach (var child in node.Children) {
-                    if (child is null) continue;
-                    var err = CollectCommands(child, commands, varScope);
-                    if (err is not null) return err;
+                var children = node.Children;
+                for (var i = children.Count - 1; i >= 0; i--) {
+                    if (children[i] is { } child) pending.Push(child);
                 }
                 return null;
             }

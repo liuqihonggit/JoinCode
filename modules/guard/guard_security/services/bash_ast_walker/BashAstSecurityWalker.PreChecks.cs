@@ -53,9 +53,12 @@ public sealed partial class BashAstSecurityWalker {
     }
 
     private static bool HasErrorNode(Node node) {
-        if (node.IsError || node.IsMissing) return true;
-        foreach (var child in node.Children) {
-            if (HasErrorNode(child)) return true;
+        var pending = new Stack<Node>();
+        pending.Push(node);
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            if (current.IsError || current.IsMissing) return true;
+            foreach (var child in current.Children) pending.Push(child);
         }
         return false;
     }

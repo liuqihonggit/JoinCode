@@ -36,7 +36,7 @@ public sealed class RoundGateInvariantTests {
         for (var depth = 1; depth <= 4; depth++) {
             foreach (var strict in new[] { false, true }) {
                 var buffer = new int[depth];
-                ForEachSequence(buffer, 0, strict);
+                ForEachSequence(buffer, strict);
             }
         }
     }
@@ -50,15 +50,18 @@ public sealed class RoundGateInvariantTests {
         session.EvaluateStop(required: false).Allowed.Should().BeTrue();
     }
 
-    private static void ForEachSequence(int[] buffer, int index, bool strict) {
-        if (index == buffer.Length) {
+    private static void ForEachSequence(int[] buffer, bool strict) {
+        while (true) {
             Check(buffer, strict);
-            return;
-        }
 
-        for (var i = 0; i < Steps.Count; i++) {
-            buffer[index] = i;
-            ForEachSequence(buffer, index + 1, strict);
+            var pos = buffer.Length - 1;
+            while (pos >= 0) {
+                buffer[pos]++;
+                if (buffer[pos] < Steps.Count) break;
+                buffer[pos] = 0;
+                pos--;
+            }
+            if (pos < 0) return;
         }
     }
 

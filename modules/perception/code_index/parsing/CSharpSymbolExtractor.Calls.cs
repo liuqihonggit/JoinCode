@@ -3,35 +3,38 @@ namespace JoinCode.CodeIndex.Ast;
 public sealed partial class CSharpSymbolExtractor {
     /// <summary>联合主遍历 — 单次 AST 遍历同时收集调用边、依赖边、类型引用（合并 CollectCalls + CollectDependencies + CollectTypeReferences）</summary>
     private static void CollectCallsAndDeps(Node node, CSharpCollectContext context, string? currentTypeFqn) {
-        if (node.IsError) return;
+        var pending = new Stack<(Node Node, string? TypeFqn)>();
+        pending.Push((node, currentTypeFqn));
+        while (pending.Count > 0) {
+            var (current, currentType) = pending.Pop();
+            if (current.IsError) continue;
 
-        var nodeType = node.Type;
-        var symbolsCtx = context.Symbols;
-        var indexes = context.Indexes;
-        var outputs = context.Outputs;
+            var nodeType = current.Type;
+            var symbolsCtx = context.Symbols;
+            var indexes = context.Indexes;
+            var outputs = context.Outputs;
 
-        CSharpCallExtractor.ProcessCallNode(node, nodeType, symbolsCtx.FilePath, symbolsCtx.ClassNameSet, symbolsCtx.InterfaceNameSet, indexes.VariableTypeMap,
-            indexes.MethodLookup, indexes.Symbols, indexes.ExtensionMethodMap, outputs.Calls);
-        CSharpDependencyExtractor.ProcessDepNode(node, nodeType, symbolsCtx.FileFqn, symbolsCtx.FilePath, outputs.Deps, symbolsCtx.InterfaceNames, indexes.TypeFqnMap);
+            CSharpCallExtractor.ProcessCallNode(current, nodeType, symbolsCtx.FilePath, symbolsCtx.ClassNameSet, symbolsCtx.InterfaceNameSet, indexes.VariableTypeMap,
+                indexes.MethodLookup, indexes.Symbols, indexes.ExtensionMethodMap, outputs.Calls);
+            CSharpDependencyExtractor.ProcessDepNode(current, nodeType, symbolsCtx.FileFqn, symbolsCtx.FilePath, outputs.Deps, symbolsCtx.InterfaceNames, indexes.TypeFqnMap);
 
-        if (currentTypeFqn is not null) {
-            if (!outputs.TypeUsageMap.TryGetValue(currentTypeFqn, out var usedTypes)) {
-                usedTypes = new HashSet<string>(StringComparer.Ordinal);
-                outputs.TypeUsageMap[currentTypeFqn] = usedTypes;
+            if (currentType is not null) {
+                if (!outputs.TypeUsageMap.TryGetValue(currentType, out var usedTypes)) {
+                    usedTypes = new HashSet<string>(StringComparer.Ordinal);
+                    outputs.TypeUsageMap[currentType] = usedTypes;
+                }
+                CSharpDependencyExtractor.ProcessTypeReferenceNode(current, nodeType, usedTypes);
             }
-            CSharpDependencyExtractor.ProcessTypeReferenceNode(node, nodeType, usedTypes);
-        }
 
-        var newTypeFqn = currentTypeFqn;
-        if (CSharpDependencyExtractor.TypeDeclNodeTypes.Contains(nodeType)) {
-            newTypeFqn = CSharpDependencyExtractor.TryGetTypeDeclSourceFqn(node, indexes.TypeFqnMap);
-        }
+            var newTypeFqn = currentType;
+            if (CSharpDependencyExtractor.TypeDeclNodeTypes.Contains(nodeType)) {
+                newTypeFqn = CSharpDependencyExtractor.TryGetTypeDeclSourceFqn(current, indexes.TypeFqnMap);
+            }
 
-        var children = node.NamedChildren;
-        var childCount = children.Count;
-        for (var ci = 0; ci < childCount; ci++) {
-            var child = children[ci];
-            CollectCallsAndDeps(child, context, newTypeFqn);
+            var children = current.NamedChildren;
+            for (var ci = children.Count - 1; ci >= 0; ci--) {
+                pending.Push((children[ci], newTypeFqn));
+            }
         }
     }
 
@@ -239,42 +242,42 @@ public sealed partial class CSharpSymbolExtractor {
     private static void CollectSymbols(Node node, string filePath, List<SymbolInfo> symbols,
         string? parentSymbol, string? parentFqn, string? ns,
         Dictionary<string, string> rawVariableTypes, HashSet<string> interfaceNames) {
-        if (node.IsError) {
-            return;
-        }
+        var pending = new Stack<(Node Node, string? ParentSymbol, string? ParentFqn, string? Namespace)>();
+        pending.Push((node, parentSymbol, parentFqn, ns));
+        while (pending.Count > 0) {
+            var (current, curParentSymbol, curParentFqn, curNs) = pending.Pop();
+            if (current.IsError) continue;
 
-        var nodeType = node.Type;
+            var nodeType = current.Type;
+            CSharpCallExtractor.ProcessVariableTypeNodeUnfiltered(current, nodeType, rawVariableTypes);
+            CSharpDependencyExtractor.ProcessInterfaceNameNode(current, nodeType, interfaceNames);
 
-        CSharpCallExtractor.ProcessVariableTypeNodeUnfiltered(node, nodeType, rawVariableTypes);
-        CSharpDependencyExtractor.ProcessInterfaceNameNode(node, nodeType, interfaceNames);
-
-        if (nodeType == "compilation_unit") {
-            CollectCompilationUnitChildren(node, filePath, symbols, rawVariableTypes, interfaceNames);
-            return;
-        }
-
-        if (TryExtractSymbol(node, nodeType, filePath, parentSymbol, parentFqn, ns, out var symbol, out var currentNs)) {
-            symbols.Add(symbol);
-
-            if (TryExtractPrimaryConstructor(node, filePath, symbol.Name, symbol.FullyQualifiedName, currentNs, symbols)) {
+            if (nodeType == "compilation_unit") {
+                CollectCompilationUnitChildren(current, filePath, symbols, rawVariableTypes, interfaceNames);
+                continue;
             }
 
-            var children = node.NamedChildren;
-            var childCount = children.Count;
-            for (var ci = 0; ci < childCount; ci++) {
-                CollectSymbols(children[ci], filePath, symbols, symbol.Name, symbol.FullyQualifiedName, currentNs, rawVariableTypes, interfaceNames);
+            if (TryExtractSymbol(current, nodeType, filePath, curParentSymbol, curParentFqn, curNs, out var symbol, out var currentNs)) {
+                symbols.Add(symbol);
+                _ = TryExtractPrimaryConstructor(current, filePath, symbol.Name, symbol.FullyQualifiedName, currentNs, symbols);
+                PushSymbolChildren(pending, current, symbol.Name, symbol.FullyQualifiedName, currentNs);
+                continue;
             }
-            return;
-        }
 
-        if (TryExtractFieldSymbols(node, filePath, parentSymbol, parentFqn, ns, symbols)) {
-            return;
-        }
+            if (TryExtractFieldSymbols(current, filePath, curParentSymbol, curParentFqn, curNs, symbols)) {
+                continue;
+            }
 
-        var fallbackChildren = node.NamedChildren;
-        var fallbackCount = fallbackChildren.Count;
-        for (var ci = 0; ci < fallbackCount; ci++) {
-            CollectSymbols(fallbackChildren[ci], filePath, symbols, parentSymbol, parentFqn, ns, rawVariableTypes, interfaceNames);
+            PushSymbolChildren(pending, current, curParentSymbol, curParentFqn, curNs);
+        }
+    }
+
+    private static void PushSymbolChildren(
+        Stack<(Node Node, string? ParentSymbol, string? ParentFqn, string? Namespace)> pending,
+        Node node, string? parentSymbol, string? parentFqn, string? ns) {
+        var children = node.NamedChildren;
+        for (var i = children.Count - 1; i >= 0; i--) {
+            pending.Push((children[i], parentSymbol, parentFqn, ns));
         }
     }
 

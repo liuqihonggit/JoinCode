@@ -184,6 +184,26 @@ public sealed partial class AnthropicQueryService : QueryServiceBase {
         AnthropicMessagesRequest request,
         IChatClient? kernel,
         [EnumeratorCancellation] CancellationToken cancellationToken) {
+        var descRequest = new ToolDescriptionRequestState();
+        await foreach (var msg in StreamAnthropicOnceAsync(request, kernel, descRequest, cancellationToken).ConfigureAwait(false)) {
+            yield return msg;
+        }
+
+        // 两阶段工具加载: 检测到 tool_description_request → 构建第二次请求(含 tool_descriptions)
+        if (descRequest.Content is not null && kernel is not null) {
+            Logger?.LogDebug("[WIRE] Anthropic 收到 tool_description_request, 发送第二次请求");
+            var secondRequest = CreateSecondAnthropicRequestWithDescriptions(request, descRequest.Content, kernel);
+            await foreach (var msg in StreamAnthropicOnceAsync(secondRequest, null, new ToolDescriptionRequestState(), cancellationToken).ConfigureAwait(false)) {
+                yield return msg;
+            }
+        }
+    }
+
+    private async IAsyncEnumerable<StreamEvent> StreamAnthropicOnceAsync(
+        AnthropicMessagesRequest request,
+        IChatClient? kernel,
+        ToolDescriptionRequestState descRequest,
+        [EnumeratorCancellation] CancellationToken cancellationToken) {
         var json = JsonSerializer.Serialize(request, AnthropicJsonContext.Default.AnthropicMessagesRequest);
         var endpoint = GetChatEndpoint(Config);
 
@@ -306,14 +326,11 @@ public sealed partial class AnthropicQueryService : QueryServiceBase {
             if (descRequestContent is not null) break;
         }
 
-        // 两阶段工具加载: 检测到 tool_description_request → 构建第二次请求(含 tool_descriptions)
-        if (descRequestContent is not null && kernel != null) {
-            Logger?.LogDebug("[WIRE] Anthropic 收到 tool_description_request, 发送第二次请求");
-            var secondRequest = CreateSecondAnthropicRequestWithDescriptions(request, descRequestContent, kernel);
-            await foreach (var msg in SendAnthropicStreamingRequestAsync(secondRequest, null, cancellationToken).ConfigureAwait(false)) {
-                yield return msg;
-            }
-        }
+        descRequest.Content = descRequestContent;
+    }
+
+    private sealed class ToolDescriptionRequestState {
+        internal string? Content { get; set; }
     }
 
     #endregion

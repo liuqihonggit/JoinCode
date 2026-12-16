@@ -164,10 +164,16 @@ public sealed class CSharpCallExtractor {
     }
 
     internal static void CollectVariableTypes(Node node, HashSet<string> classNameSet, Dictionary<string, string> map) {
-        ProcessVariableTypeNode(node, node.Type, classNameSet, map);
+        var pending = new Stack<Node>();
+        pending.Push(node);
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            ProcessVariableTypeNode(current, current.Type, classNameSet, map);
 
-        foreach (var child in node.NamedChildren) {
-            CollectVariableTypes(child, classNameSet, map);
+            var children = current.NamedChildren;
+            for (var i = children.Count - 1; i >= 0; i--) {
+                pending.Push(children[i]);
+            }
         }
     }
 
@@ -247,14 +253,18 @@ public sealed class CSharpCallExtractor {
         SymbolIndex symbols, Dictionary<string, string> extensionMethodMap,
         List<CallEdge> calls) {
 
-        if (node.IsError) {
-            return;
-        }
+        var pending = new Stack<Node>();
+        pending.Push(node);
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            if (current.IsError) continue;
 
-        ProcessCallNode(node, node.Type, filePath, classNameSet, interfaceNameSet, variableTypeMap, methodLookup, symbols, extensionMethodMap, calls);
+            ProcessCallNode(current, current.Type, filePath, classNameSet, interfaceNameSet, variableTypeMap, methodLookup, symbols, extensionMethodMap, calls);
 
-        foreach (var child in node.NamedChildren) {
-            CollectCalls(child, filePath, classNameSet, interfaceNameSet, variableTypeMap, methodLookup, symbols, extensionMethodMap, calls);
+            var children = current.NamedChildren;
+            for (var i = children.Count - 1; i >= 0; i--) {
+                pending.Push(children[i]);
+            }
         }
     }
 

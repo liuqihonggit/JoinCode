@@ -87,38 +87,47 @@ public sealed partial class BashAstParser : IDisposable {
         => BashSemanticChecker.CheckSemantics(commands);
 
     private static bool HasErrorNode(Node node) {
-        if (node.IsError || node.IsMissing) return true;
-        foreach (var child in node.Children) {
-            if (HasErrorNode(child)) return true;
+        var pending = new Stack<Node>();
+        pending.Push(node);
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            if (current.IsError || current.IsMissing) return true;
+            foreach (var child in current.Children) pending.Push(child);
         }
         return false;
     }
 
     private static void WalkForCommands(Node node, List<BashSimpleCommandInfo> commands) {
-        switch (node.Type) {
-            case "program":
-            case "list":
-            case "pipeline":
-            case "subshell":
-            case "compound_statement":
-            case "if_command":
-            case "while_command":
-            case "for_command":
-            case "case_command":
-            case "function_definition":
-            foreach (var child in node.Children)
-                WalkForCommands(child, commands);
-            break;
+        var pending = new Stack<Node>();
+        pending.Push(node);
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            switch (current.Type) {
+                case "program":
+                case "list":
+                case "pipeline":
+                case "subshell":
+                case "compound_statement":
+                case "if_command":
+                case "while_command":
+                case "for_command":
+                case "case_command":
+                case "function_definition": {
+                    var children = current.Children;
+                    for (var i = children.Count - 1; i >= 0; i--) pending.Push(children[i]);
+                    break;
+                }
 
-            case "redirected_statement":
-            ExtractRedirectedStatement(node, commands);
-            break;
+                case "redirected_statement":
+                ExtractRedirectedStatement(current, commands);
+                break;
 
-            case "command":
-            case "declaration_command":
-            var cmd = ExtractCommand(node);
-            if (cmd is not null) commands.Add(cmd);
-            break;
+                case "command":
+                case "declaration_command":
+                var cmd = ExtractCommand(current);
+                if (cmd is not null) commands.Add(cmd);
+                break;
+            }
         }
     }
 

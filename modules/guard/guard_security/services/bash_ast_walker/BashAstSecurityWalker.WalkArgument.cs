@@ -30,8 +30,16 @@ public sealed partial class BashAstSecurityWalker {
                 if (BraceExpansionRegex.IsMatch(node.Text))
                     return new StringOrTooComplex(TooComplexNode(node));
                 var result = new StringBuilder();
-                foreach (var child in node.Children) {
-                    if (child is null) continue;
+                var pending = new Stack<Node>();
+                PushChildrenReverse(pending, node);
+                while (pending.Count > 0) {
+                    var child = pending.Pop();
+                    if (child.Type == "concatenation") {
+                        if (BraceExpansionRegex.IsMatch(child.Text))
+                            return new StringOrTooComplex(TooComplexNode(child));
+                        PushChildrenReverse(pending, child);
+                        continue;
+                    }
                     var part = WalkArgument(child, innerCommands, varScope);
                     if (part.IsTooComplex) return part;
                     result.Append(part.Value);
@@ -115,74 +123,74 @@ public sealed partial class BashAstSecurityWalker {
     private static BashAstSecurityResult? ValidateArithmeticNode(Node node) {
         if (node is null) return null;
 
-        switch (node.Type) {
-            case "arithmetic_expansion":
-            foreach (var child in node.Children) {
-                var err = ValidateArithmeticNode(child);
-                if (err is not null) return err;
-            }
-            return null;
+        var pending = new Stack<Node>();
+        pending.Push(node);
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            switch (current.Type) {
+                case "(":
+                case ")":
+                case "++":
+                case "--":
+                case "+":
+                case "-":
+                case "*":
+                case "/":
+                case "%":
+                case "**":
+                case "==":
+                case "!=":
+                case "<":
+                case ">":
+                case "<=":
+                case ">=":
+                case "&&":
+                case "||":
+                case "!":
+                case "~":
+                case "^":
+                case "|":
+                case "&":
+                case "<<":
+                case ">>":
+                case "?":
+                case ":":
+                case ",":
+                case "number":
+                PushChildrenReverse(pending, current);
+                break;
 
-            case "(":
-            case ")":
-            case "++":
-            case "--":
-            case "+":
-            case "-":
-            case "*":
-            case "/":
-            case "%":
-            case "**":
-            case "==":
-            case "!=":
-            case "<":
-            case ">":
-            case "<=":
-            case ">=":
-            case "&&":
-            case "||":
-            case "!":
-            case "~":
-            case "^":
-            case "|":
-            case "&":
-            case "<<":
-            case ">>":
-            case "?":
-            case ":":
-            case ",":
-            case "number":
-            break;
-
-            case "variable_name":
-            case "word":
-            if (node.Type == "word" && node.Children.Count > 0) {
-                foreach (var child in node.Children) {
-                    var err = ValidateArithmeticNode(child);
-                    if (err is not null) return err;
+                case "variable_name":
+                case "word":
+                if (current.Type == "word" && current.Children.Count > 0) {
+                    PushChildrenReverse(pending, current);
+                    break;
                 }
+                return new BashAstSecurityResult.TooComplex(
+                    $"算术展开中包含变量引用: {current.Text}", "ARITH_VAR");
+
+                case "simple_expansion":
+                case "subscript":
+                return new BashAstSecurityResult.TooComplex(
+                    $"算术展开中包含变量展开: {current.Text}", "ARITH_EXPANSION");
+
+                case "command_substitution":
+                return new BashAstSecurityResult.TooComplex(
+                    "算术展开中包含命令替换", "ARITH_CMDSUB");
+
+                default:
+                PushChildrenReverse(pending, current);
                 break;
             }
-            return new BashAstSecurityResult.TooComplex(
-                $"算术展开中包含变量引用: {node.Text}", "ARITH_VAR");
-
-            case "simple_expansion":
-            case "subscript":
-            return new BashAstSecurityResult.TooComplex(
-                $"算术展开中包含变量展开: {node.Text}", "ARITH_EXPANSION");
-
-            case "command_substitution":
-            return new BashAstSecurityResult.TooComplex(
-                "算术展开中包含命令替换", "ARITH_CMDSUB");
-
-            default:
-            foreach (var child in node.Children) {
-                var err = ValidateArithmeticNode(child);
-                if (err is not null) return err;
-            }
-            break;
         }
 
         return null;
+    }
+
+    private static void PushChildrenReverse(Stack<Node> pending, Node node) {
+        var children = node.Children;
+        for (var i = children.Count - 1; i >= 0; i--) {
+            if (children[i] is { } child) pending.Push(child);
+        }
     }
 }

@@ -125,33 +125,16 @@ public static class BridgeMessaging {
             await HandleInitializeAsync(handlers.Transport, requestId, handlers.SessionId, ct).ConfigureAwait(false);
             break;
 
-            case "set_model": {
-                var model = GetRequestField(request, "model");
-                handlers.OnSetModel?.Invoke(model);
-                await SendControlResponseAsync(handlers.Transport, requestId, handlers.SessionId, success: true, ct: ct).ConfigureAwait(false);
-            }
+            case "set_model":
+            await HandleSetModelAsync(request, handlers, requestId, ct).ConfigureAwait(false);
             break;
 
-            case "set_max_thinking_tokens": {
-                var maxTokens = GetRequestIntField(request, "max_thinking_tokens");
-                handlers.OnSetMaxThinkingTokens?.Invoke(maxTokens);
-                await SendControlResponseAsync(handlers.Transport, requestId, handlers.SessionId, success: true, ct: ct).ConfigureAwait(false);
-            }
+            case "set_max_thinking_tokens":
+            await HandleSetMaxThinkingTokensAsync(request, handlers, requestId, ct).ConfigureAwait(false);
             break;
 
-            case "set_permission_mode": {
-                var mode = GetRequestField(request, "mode");
-                if (handlers.OnSetPermissionMode is not null && mode is not null) {
-                    var result = handlers.OnSetPermissionMode(mode);
-                    if (result.Success) {
-                        await SendControlResponseAsync(handlers.Transport, requestId, handlers.SessionId, success: true, ct: ct).ConfigureAwait(false);
-                    } else {
-                        await SendControlResponseAsync(handlers.Transport, requestId, handlers.SessionId, success: false, error: result.ErrorMessage ?? "Permission mode change denied", ct: ct).ConfigureAwait(false);
-                    }
-                } else {
-                    await SendControlResponseAsync(handlers.Transport, requestId, handlers.SessionId, success: false, error: "Permission mode change not supported", ct: ct).ConfigureAwait(false);
-                }
-            }
+            case "set_permission_mode":
+            await HandleSetPermissionModeAsync(request, handlers, requestId, ct).ConfigureAwait(false);
             break;
 
             case "interrupt":
@@ -168,6 +151,41 @@ public static class BridgeMessaging {
                 error: $"REPL bridge does not handle control_request subtype: {subtype}",
                 ct).ConfigureAwait(false);
             break;
+        }
+    }
+
+    private static async Task HandleSetModelAsync(
+        JsonElement request, ServerControlRequestHandlers handlers, string requestId, CancellationToken ct) {
+        var transport = handlers.Transport;
+        if (transport is null) return;
+        var model = GetRequestField(request, "model");
+        handlers.OnSetModel?.Invoke(model);
+        await SendControlResponseAsync(transport, requestId, handlers.SessionId, success: true, ct: ct).ConfigureAwait(false);
+    }
+
+    private static async Task HandleSetMaxThinkingTokensAsync(
+        JsonElement request, ServerControlRequestHandlers handlers, string requestId, CancellationToken ct) {
+        var transport = handlers.Transport;
+        if (transport is null) return;
+        var maxTokens = GetRequestIntField(request, "max_thinking_tokens");
+        handlers.OnSetMaxThinkingTokens?.Invoke(maxTokens);
+        await SendControlResponseAsync(transport, requestId, handlers.SessionId, success: true, ct: ct).ConfigureAwait(false);
+    }
+
+    private static async Task HandleSetPermissionModeAsync(
+        JsonElement request, ServerControlRequestHandlers handlers, string requestId, CancellationToken ct) {
+        var transport = handlers.Transport;
+        if (transport is null) return;
+        var mode = GetRequestField(request, "mode");
+        if (handlers.OnSetPermissionMode is not null && mode is not null) {
+            var result = handlers.OnSetPermissionMode(mode);
+            if (result.Success) {
+                await SendControlResponseAsync(transport, requestId, handlers.SessionId, success: true, ct: ct).ConfigureAwait(false);
+            } else {
+                await SendControlResponseAsync(transport, requestId, handlers.SessionId, success: false, error: result.ErrorMessage ?? "Permission mode change denied", ct: ct).ConfigureAwait(false);
+            }
+        } else {
+            await SendControlResponseAsync(transport, requestId, handlers.SessionId, success: false, error: "Permission mode change not supported", ct: ct).ConfigureAwait(false);
         }
     }
 

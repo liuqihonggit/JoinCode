@@ -35,6 +35,28 @@ public sealed partial class AgentHubServer {
 
         var results = await Task.WhenAll(tasks).ConfigureAwait(false);
 
+        var updatedEntries = BuildUpdatedEntries(currentCatalog, providerNames, results);
+
+        var newCatalog = new ProviderCatalog();
+        // 激活项只认用户的选择：拉模型只是补全目录，把 providerNames[0] 当激活供应商会让
+        // 用户 settings.yml 里的 current.profile 在第一次拉取后被悄悄改掉。
+        // 用户没选过时，仅当目录只剩一个供应商才算无歧义（与 ResolveProvider 同一口径）；
+        // 多供应商时保持为空，由 /config/default 的客户端提示用户 /model 选择，
+        // 而不是把注册表顺序的第一个供应商冒充成用户的选择。
+        var activeProvider = !string.IsNullOrEmpty(currentCatalog.CurrentProviderName)
+            ? currentCatalog.CurrentProviderName
+            : (providerNames.Count == 1 ? providerNames[0] : string.Empty);
+        newCatalog.UpdateProviders(updatedEntries, activeProvider);
+        _catalog = newCatalog;
+
+        _logger?.LogInformation("[AgentHubServer] === 模型列表拉取完成 ===");
+        LogCatalogSummary(providerNames);
+    }
+
+    private static Dictionary<string, ProviderEntry> BuildUpdatedEntries(
+        ProviderCatalog currentCatalog,
+        IReadOnlyList<string> providerNames,
+        (string Name, IReadOnlyList<ModelEntry>? Models)[] results) {
         var updatedEntries = new Dictionary<string, ProviderEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in providerNames) {
             var existing = currentCatalog[name];
@@ -58,20 +80,10 @@ public sealed partial class AgentHubServer {
                 currentModel: currentModel,
                 models: models);
         }
+        return updatedEntries;
+    }
 
-        var newCatalog = new ProviderCatalog();
-        // 激活项只认用户的选择：拉模型只是补全目录，把 providerNames[0] 当激活供应商会让
-        // 用户 settings.yml 里的 current.profile 在第一次拉取后被悄悄改掉。
-        // 用户没选过时，仅当目录只剩一个供应商才算无歧义（与 ResolveProvider 同一口径）；
-        // 多供应商时保持为空，由 /config/default 的客户端提示用户 /model 选择，
-        // 而不是把注册表顺序的第一个供应商冒充成用户的选择。
-        var activeProvider = !string.IsNullOrEmpty(currentCatalog.CurrentProviderName)
-            ? currentCatalog.CurrentProviderName
-            : (providerNames.Count == 1 ? providerNames[0] : string.Empty);
-        newCatalog.UpdateProviders(updatedEntries, activeProvider);
-        _catalog = newCatalog;
-
-        _logger?.LogInformation("[AgentHubServer] === 模型列表拉取完成 ===");
+    private void LogCatalogSummary(IReadOnlyList<string> providerNames) {
         foreach (var name in providerNames) {
             var entry = _catalog[name];
             _logger?.LogInformation("[AgentHubServer] {Name}: {Count} 个模型，当前: {Current}",

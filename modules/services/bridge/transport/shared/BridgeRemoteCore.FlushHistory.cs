@@ -19,6 +19,28 @@ public static partial class BridgeRemoteCore {
         string sessionId,
         CancellationToken ct,
         HashSet<string>? previouslyFlushedUUIDs = null) {
+        var eligible = FilterEligibleMessages(messages, initialHistoryCap, previouslyFlushedUUIDs);
+        if (eligible.Length == 0) return;
+
+        var events = new List<string>(eligible.Length * 2);
+        // 对齐 TS 端: toSDKMessages(capped).map(m => ({...m, session_id: sessionId}))
+        if (toSDKMessages is not null) {
+            foreach (var msg in eligible) {
+                foreach (var sdkMsg in toSDKMessages(msg)) {
+                    events.Add(BridgeMessaging.InjectSessionId(sdkMsg, sessionId));
+                }
+            }
+        } else {
+            for (var i = 0; i < eligible.Length; i++) {
+                events.Add(BridgeMessaging.InjectSessionId(eligible[i], sessionId));
+            }
+        }
+
+        await FlushEventsAsync(events, transport, previouslyFlushedUUIDs, ct).ConfigureAwait(false);
+    }
+
+    private static string[] FilterEligibleMessages(
+        string[] messages, int initialHistoryCap, HashSet<string>? previouslyFlushedUUIDs) {
         // 对齐 TS 端: eligible = msgs.filter(isEligibleBridgeMessage)
         // C# 端: messages 已经是过滤后的字符串数组，直接使用
         var eligible = messages;
@@ -28,63 +50,34 @@ public static partial class BridgeRemoteCore {
             eligible = eligible[^initialHistoryCap..];
         }
 
-        if (eligible.Length == 0) return;
+        if (eligible.Length == 0) return eligible;
 
         // 对齐 TS 端: previouslyFlushedUUIDs 过滤 — 排除已刷新的消息防止重复发送
         // 重复 UUID 会导致服务器杀死 WebSocket 连接
-        if (previouslyFlushedUUIDs is not null) {
-            eligible = eligible.Where(m => {
-                var uuid = BridgeMessaging.ExtractUuid(m);
-                return uuid is null || !previouslyFlushedUUIDs.Contains(uuid);
-            }).ToArray();
+        if (previouslyFlushedUUIDs is null) return eligible;
 
-            if (eligible.Length == 0) return;
-        }
+        return eligible.Where(m => {
+            var uuid = BridgeMessaging.ExtractUuid(m);
+            return uuid is null || !previouslyFlushedUUIDs.Contains(uuid);
+        }).ToArray();
+    }
 
-        // 对齐 TS 端: toSDKMessages(capped).map(m => ({...m, session_id: sessionId}))
-        if (toSDKMessages is not null) {
-            var events = new List<string>(eligible.Length * 2);
-            foreach (var msg in eligible) {
-                var sdkMsgs = toSDKMessages(msg);
-                foreach (var sdkMsg in sdkMsgs) {
-                    events.Add(BridgeMessaging.InjectSessionId(sdkMsg, sessionId));
-                }
-            }
-            await FlushEventsAsync(events).ConfigureAwait(false);
-        } else {
-            var events = new string[eligible.Length];
-            for (var i = 0; i < eligible.Length; i++) {
-                events[i] = BridgeMessaging.InjectSessionId(eligible[i], sessionId);
-            }
-            // 对齐 TS 端: snapshot droppedBatchCount before writeBatch
-            var dropsBefore = transport.DroppedBatchCount;
-            await transport.WriteBatchAsync(events, ct).ConfigureAwait(false);
+    private static async Task FlushEventsAsync(
+        List<string> events, IReplBridgeTransport transport, HashSet<string>? previouslyFlushedUUIDs, CancellationToken ct) {
+        if (events.Count == 0) return;
+        var dropsBefore = transport.DroppedBatchCount;
+        await transport.WriteBatchAsync(events, ct).ConfigureAwait(false);
+        if (transport.DroppedBatchCount > dropsBefore) return;
+        MarkFlushedUuids(events, previouslyFlushedUUIDs);
+    }
 
-            // 对齐 TS 端: 如果批次被丢弃，不标记 UUID
-            if (transport.DroppedBatchCount > dropsBefore) {
-                return;
-            }
-
-            // 对齐 TS 端: flush 成功后标记 UUID
-            MarkFlushedUuids(events, previouslyFlushedUUIDs);
-        }
-
-        async Task FlushEventsAsync(List<string> events) {
-            if (events.Count == 0) return;
-            var dropsBefore = transport.DroppedBatchCount;
-            await transport.WriteBatchAsync(events, ct).ConfigureAwait(false);
-            if (transport.DroppedBatchCount > dropsBefore) return;
-            MarkFlushedUuids(events, previouslyFlushedUUIDs);
-        }
-
-        // 标记已刷新的 UUID — 防止重连时重复发送
-        static void MarkFlushedUuids(IEnumerable<string> events, HashSet<string>? flushed) {
-            if (flushed is null) return;
-            foreach (var evt in events) {
-                var uuid = BridgeMessaging.ExtractUuid(evt);
-                if (uuid is not null)
-                    flushed.Add(uuid);
-            }
+    // 标记已刷新的 UUID — 防止重连时重复发送
+    private static void MarkFlushedUuids(IEnumerable<string> events, HashSet<string>? flushed) {
+        if (flushed is null) return;
+        foreach (var evt in events) {
+            var uuid = BridgeMessaging.ExtractUuid(evt);
+            if (uuid is not null)
+                flushed.Add(uuid);
         }
     }
 

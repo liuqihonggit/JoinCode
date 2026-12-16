@@ -314,7 +314,7 @@ public sealed class HelpCommand : ChatCommandBase {
         // 按分类枚举顺序分组，保持一致的展示顺序
         var groups = new Dictionary<ChatCommandCategory, List<ChatCommandInfo>>();
 
-        foreach (var cmd in commands) {
+        foreach (var cmd in commands.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)) {
             if (!groups.TryGetValue(cmd.Category, out var list)) {
                 list = [];
                 groups[cmd.Category] = list;

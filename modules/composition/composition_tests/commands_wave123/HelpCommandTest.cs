@@ -209,6 +209,30 @@ public sealed class HelpCommandTest {
     }
 
     [Fact]
+    public async Task Execute_All_SortsCommandsByNameWithinCategoryForStablePaging() {
+        static ChatCommandRegistry Build(bool reverse) {
+            var registry = new ChatCommandRegistry();
+            IChatCommand[] commands = reverse
+                ? [new VersionCommand(), new HelpCommand(), new ExitCommand()]
+                : [new ExitCommand(), new HelpCommand(), new VersionCommand()];
+            foreach (var command in commands) {
+                registry.Register(command);
+                registry.SetCategory(command.Name, ChatCommandCategory.Info);
+            }
+            return registry;
+        }
+
+        var (_, first) = await CommandTestHarness.CaptureOutputAsync(
+            () => new HelpCommand().ExecuteAsync(CreateContext(Build(false), "all")));
+        var (_, second) = await CommandTestHarness.CaptureOutputAsync(
+            () => new HelpCommand().ExecuteAsync(CreateContext(Build(true), "all")));
+
+        first.Should().Be(second, "分页内容不能随命令注册顺序漂移，否则跨进程翻页会重复或漏项");
+        first.IndexOf("/exit", StringComparison.Ordinal).Should().BeLessThan(first.IndexOf("/help", StringComparison.Ordinal));
+        first.IndexOf("/help", StringComparison.Ordinal).Should().BeLessThan(first.IndexOf("/version", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new HelpCommand();
         cmd.Name.Should().Be("help");

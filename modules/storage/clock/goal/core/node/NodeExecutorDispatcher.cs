@@ -75,7 +75,35 @@ internal sealed class AgentNodeExecutor : INodeExecutor {
     private async Task<NodeResult> ExecuteViaAgentServiceAsync(string nodeId, GoalNodePayload payload, string instruction, GraphExecutionContext context, CancellationToken ct) {
         var agentService = _agentService
             ?? throw new InvalidOperationException("IAgentService 未注入");
-        var spawnOptions = new AgentSpawnOptions {
+        var spawnOptions = BuildSpawnOptions(nodeId, payload, instruction, context);
+
+        if (_dispatchGuard is not null && payload.OwnedFiles is { Length: > 0 }) {
+            var decision = _dispatchGuard.CheckBeforeDispatch(payload.OwnedFiles);
+            if (decision.ShouldCaptainHandle) {
+                _logger?.LogInformation("[GoalGraph] {NodeId}({Name}): 热点文件契约改，队长自己揽 — {Reason}，热点文件: {Files}",
+                    nodeId, payload.Name, decision.Reason, string.Join(", ", decision.HotSpotFiles));
+                spawnOptions = spawnOptions with { Role = AgentRole.Coordinator };
+            }
+        }
+
+        var (totalTokens, totalTurns, lastOutput) = await RunAgentStreamAsync(agentService, spawnOptions, context, ct).ConfigureAwait(false);
+
+        payload.TokensUsed = totalTokens;
+        payload.TurnsCompleted = totalTurns;
+
+        var emptyResult = await HandleEmptyResponseAsync(nodeId, payload, lastOutput, context, ct).ConfigureAwait(false);
+        if (emptyResult is not null) return emptyResult;
+
+        if (!string.IsNullOrEmpty(lastOutput)) {
+            await _stateUpdater.AppendChatMessageAsync(context, $"[{payload.Name}]: {lastOutput}", ct).ConfigureAwait(false);
+        }
+
+        return NodeResult.Succeeded(lastOutput, totalTokens);
+    }
+
+    private AgentSpawnOptions BuildSpawnOptions(
+        string nodeId, GoalNodePayload payload, string instruction, GraphExecutionContext context) =>
+        new() {
             Description = payload.Name,
             Prompt = instruction,
             Role = payload.Role,
@@ -89,15 +117,8 @@ internal sealed class AgentNodeExecutor : INodeExecutor {
             SystemPrompt = payload.SystemPrompt,
         };
 
-        if (_dispatchGuard is not null && payload.OwnedFiles is { Length: > 0 }) {
-            var decision = _dispatchGuard.CheckBeforeDispatch(payload.OwnedFiles);
-            if (decision.ShouldCaptainHandle) {
-                _logger?.LogInformation("[GoalGraph] {NodeId}({Name}): 热点文件契约改，队长自己揽 — {Reason}，热点文件: {Files}",
-                    nodeId, payload.Name, decision.Reason, string.Join(", ", decision.HotSpotFiles));
-                spawnOptions = spawnOptions with { Role = AgentRole.Coordinator };
-            }
-        }
-
+    private async Task<(int TotalTokens, int TotalTurns, string LastOutput)> RunAgentStreamAsync(
+        IAgentService agentService, AgentSpawnOptions spawnOptions, GraphExecutionContext context, CancellationToken ct) {
         var totalTokens = 0;
         var totalTurns = 0;
         var lastOutput = string.Empty;
@@ -105,14 +126,7 @@ internal sealed class AgentNodeExecutor : INodeExecutor {
         var teamMemberAdded = false;
 
         await foreach (var chunk in agentService.RunAgentStreamAsync(spawnOptions, ct).ConfigureAwait(false)) {
-            if (!teamMemberAdded && _teamManager is not null && context.TeamId is not null && !string.IsNullOrEmpty(chunk.AgentId)) {
-                teamMemberAdded = true;
-                try {
-                    await _teamManager.AddTeamMemberAsync(context.TeamId, chunk.AgentId, ct).ConfigureAwait(false);
-                } catch (Exception ex) {
-                    _logger?.LogWarning("[GoalGraph] 加入团队失败: {Message}", ex.Message);
-                }
-            }
+            teamMemberAdded = await TryAddTeamMemberAsync(chunk, context, teamMemberAdded, ct).ConfigureAwait(false);
 
             if (chunk.Type == AgentStreamChunkType.Content) {
                 responseBuilder.Append(chunk.Content);
@@ -124,11 +138,25 @@ internal sealed class AgentNodeExecutor : INodeExecutor {
                 }
             }
         }
+        return (totalTokens, totalTurns, lastOutput);
+    }
 
-        payload.TokensUsed = totalTokens;
-        payload.TurnsCompleted = totalTurns;
+    private async Task<bool> TryAddTeamMemberAsync(AgentStreamChunk chunk, GraphExecutionContext context, bool alreadyAdded, CancellationToken ct) {
+        if (alreadyAdded || _teamManager is null || context.TeamId is null || string.IsNullOrEmpty(chunk.AgentId)) {
+            return alreadyAdded;
+        }
+        try {
+            await _teamManager.AddTeamMemberAsync(context.TeamId, chunk.AgentId, ct).ConfigureAwait(false);
+        } catch (Exception ex) {
+            _logger?.LogWarning("[GoalGraph] 加入团队失败: {Message}", ex.Message);
+        }
+        return true;
+    }
 
-        if (string.IsNullOrEmpty(lastOutput) && _emptyResponseTracker is not null) {
+    private async Task<NodeResult?> HandleEmptyResponseAsync(
+        string nodeId, GoalNodePayload payload, string lastOutput, GraphExecutionContext context, CancellationToken ct) {
+        if (string.IsNullOrEmpty(lastOutput)) {
+            if (_emptyResponseTracker is null) return null;
             var exceeded = _emptyResponseTracker.RecordEmptyResponse();
             if (exceeded) {
                 _logger?.LogWarning("[GoalGraph] {NodeId}({Name}): LLM 连续空响应超过阈值 {_max}，标记失败",
@@ -141,15 +169,11 @@ internal sealed class AgentNodeExecutor : INodeExecutor {
             _logger?.LogWarning("[GoalGraph] {NodeId}({Name}): LLM 空响应（第 {count} 次），注入干预提示词",
                 nodeId, payload.Name, _emptyResponseTracker.ConsecutiveEmptyCount);
             await _stateUpdater.AppendChatMessageAsync(context, interventionPrompt, ct).ConfigureAwait(false);
-        } else if (!string.IsNullOrEmpty(lastOutput) && _emptyResponseTracker is not null) {
-            _emptyResponseTracker.Reset();
+            return null;
         }
 
-        if (!string.IsNullOrEmpty(lastOutput)) {
-            await _stateUpdater.AppendChatMessageAsync(context, $"[{payload.Name}]: {lastOutput}", ct).ConfigureAwait(false);
-        }
-
-        return NodeResult.Succeeded(lastOutput, totalTokens);
+        if (_emptyResponseTracker is not null) _emptyResponseTracker.Reset();
+        return null;
     }
 }
 

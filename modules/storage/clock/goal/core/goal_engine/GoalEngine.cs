@@ -82,7 +82,24 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
 
         var serviceProvider = _deps.ServiceProvider
             ?? throw new InvalidOperationException("[GoalEngine] 缺少 IServiceProvider");
-        _run.GraphEngine = new GoalGraphEngine(
+        _run.GraphEngine = CreateGraphEngine(serviceProvider);
+
+        var (dag, nodeCount, edgeCount) = BuildGraphDag(nodesJson, edgesJson);
+
+        var endSet = endNodeIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        _run.GoalGraph = new GoalGraph {
+            Name = _run.State?.Objective ?? "dynamic-graph",
+            Dag = dag,
+            StartNodeId = startNodeId,
+            EndNodeIds = endSet.ToFrozenSet(StringComparer.Ordinal),
+        };
+
+        _deps.Logger?.LogInformation("[GoalEngine] 协调者定义了 Graph: {NodeCount}个节点, {EdgeCount}条边, Start={Start}",
+            nodeCount, edgeCount, startNodeId);
+    }
+
+    private GoalGraphEngine CreateGraphEngine(IServiceProvider serviceProvider) =>
+        new(
             _deps.Kernel,
             _deps.Evaluator,
             serviceProvider,
@@ -90,6 +107,7 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
             heartbeat: _deps.Heartbeat,
             clock: _deps.Clock);
 
+    private (Dag<GoalNodePayload> Dag, int NodeCount, int EdgeCount) BuildGraphDag(string nodesJson, string edgesJson) {
         var dag = new Dag<GoalNodePayload>();
 
         var nodes = LlmJsonHelper.DeserializeValue(nodesJson, GraphDefineJsonContext.Default.GraphDefineNodeArray, out var nodesRepair, _deps.Logger)
@@ -136,16 +154,7 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
             }
         }
 
-        var endSet = endNodeIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        _run.GoalGraph = new GoalGraph {
-            Name = _run.State?.Objective ?? "dynamic-graph",
-            Dag = dag,
-            StartNodeId = startNodeId,
-            EndNodeIds = endSet.ToFrozenSet(StringComparer.Ordinal),
-        };
-
-        _deps.Logger?.LogInformation("[GoalEngine] 协调者定义了 Graph: {NodeCount}个节点, {EdgeCount}条边, Start={Start}",
-            nodes.Length, edges.Length, startNodeId);
+        return (dag, nodes.Length, edges.Length);
     }
 
     /// <summary>

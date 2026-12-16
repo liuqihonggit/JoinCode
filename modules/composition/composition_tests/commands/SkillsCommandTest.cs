@@ -110,6 +110,7 @@ public sealed class SkillsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("用法: /skills info <skill-name>");
+        output.Should().Contain("使用 /skills 查看全部可用技能");
     }
 
     [Fact]

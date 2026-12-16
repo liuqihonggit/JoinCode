@@ -206,6 +206,7 @@ public sealed class WorkflowsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("/workflows status <workflow_id>");
+        output.Should().Contain("/workflows list", "缺 ID 时要告诉用户去哪里看已加载工作流");
         executor.Verify(e => e.GetWorkflowStatusAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never, "缺工作流 ID 时不应查询");
     }

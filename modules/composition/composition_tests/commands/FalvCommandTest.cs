@@ -111,6 +111,18 @@ public sealed class FalvCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Judge_EmptyData_ShowsExplicitEmptyHint() {
+        var (cmd, context, _) = Arrange(arguments: "--judge");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+        var clean = StripAnsi(output);
+
+        clean.Should().Contain("=== 裁决结果 ===");
+        clean.Should().Contain("暂无裁决数据", "空裁决不能只留标题让用户以为渲染失败");
+        clean.Should().Contain("/falv <假定内容>");
+    }
+
+    [Fact]
     public async Task Execute_Status_RendersSummaryAndItems() {
         var engine = CreateEngine(
             summary: new ReasoningSummary {

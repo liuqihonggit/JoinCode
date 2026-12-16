@@ -130,6 +130,7 @@ public sealed class SkillsCommand : IChatCommand {
     private static void ShowSkillInfo(ChatCommandContext context, string[] args) {
         if (args.Length < 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /skills info <skill-name>{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /skills 查看全部可用技能{AnsiStyleEnumConstants.Reset}");
             return;
         }
 

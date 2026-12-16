@@ -277,6 +277,8 @@ public sealed class McpCommand : ChatCommandBase {
                 if (allServers.TryGetValue(name, out var located)
                     && !string.Equals(located.Scope, scope, StringComparison.OrdinalIgnoreCase)) {
                     TerminalHelper.WriteLine($"{TerminalColors.Muted}该服务器登记在 {located.Scope} 配置中 — 请改用 /mcp remove {name} -s {located.Scope}{AnsiStyleEnumConstants.Reset}");
+                } else {
+                    TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /mcp list 查看已配置的 MCP 服务器{AnsiStyleEnumConstants.Reset}");
                 }
             }
         } catch (Exception ex) {
@@ -308,6 +310,7 @@ public sealed class McpCommand : ChatCommandBase {
         var client = await mcpRegistry.GetRemoteClientAsync(serverName, ct).ConfigureAwait(false);
         if (client is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未找到 MCP 服务器: {serverName}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /mcp list 查看已配置的 MCP 服务器{AnsiStyleEnumConstants.Reset}");
             return;
         }
 
@@ -350,6 +353,7 @@ public sealed class McpCommand : ChatCommandBase {
         var targetClient = await mcpRegistry.GetRemoteClientAsync(target, context.CancellationToken).ConfigureAwait(false);
         if (targetClient is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未找到 MCP 服务器: {target}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /mcp list 查看已配置的 MCP 服务器{AnsiStyleEnumConstants.Reset}");
             return;
         }
 

@@ -11,7 +11,7 @@ public sealed record ToolPermissionForm
     public static readonly ToolPermissionForm Fallback = new()
     {
         Kind = PermissionFormKind.Fallback,
-        Title = "Tool use",
+        Title = "工具调用",
         CommandLines = [],
     };
 

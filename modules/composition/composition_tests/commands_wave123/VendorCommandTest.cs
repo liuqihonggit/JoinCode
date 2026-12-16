@@ -29,7 +29,8 @@ public sealed class VendorCommandTest {
         Mock<IModelCatalog>? catalog = null,
         Mock<IFastModeService>? fastMode = null,
         WorkflowConfig? workflowConfig = null,
-        Mock<IProviderSwitchService>? switchService = null) {
+        Mock<IProviderSwitchService>? switchService = null,
+        Mock<IProviderDefinitionRegistry>? providerRegistry = null) {
         var config = new Mock<IConfigurationService>();
         config.Setup(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var services = CommandTestHarness.CreateServices(
@@ -39,6 +40,7 @@ public sealed class VendorCommandTest {
                 if (fastMode is not null) di.AddSingleton(fastMode.Object);
                 if (catalog is not null) di.AddSingleton(catalog.Object);
                 if (switchService is not null) di.AddSingleton(switchService.Object);
+                if (providerRegistry is not null) di.AddSingleton(providerRegistry.Object);
             });
         var context = CommandTestHarness.CreateContext(services, arguments: arguments);
         return (new VendorCommand(), context, config);
@@ -216,6 +218,21 @@ public sealed class VendorCommandTest {
         output.Should().Contain("anthropic");
         output.Should().Contain("deepseek");
         output.Should().Contain("zhipu");
+    }
+
+    /// <summary>注册表存在时列表只显示已注册供应商 — 不能把选了必然报「未知供应商」的 bedrock/jev 列出来。</summary>
+    [Fact]
+    public async Task Execute_NoArgs_WithRegistry_FiltersUnregisteredVendors() {
+        var registry = new Moq.Mock<IProviderDefinitionRegistry>();
+        registry.Setup(r => r.GetRegisteredProviders()).Returns(["openai", "deepseek"]);
+        var (cmd, context, _) = Arrange("", workflowConfig: CreateConfig(), providerRegistry: registry);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("openai ← 当前");
+        output.Should().Contain("deepseek");
+        output.Should().NotContain("bedrock");
+        output.Should().NotContain("jev");
     }
 
     [Fact]

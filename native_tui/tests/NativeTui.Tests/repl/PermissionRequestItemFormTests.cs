@@ -2,8 +2,8 @@ namespace NativeTui.Tests.Repl;
 
 /// <summary>
 /// S8 权限对话框形态渲染测试 — PermissionRequestItem 的形态分支消费：
-/// Bash 形态（"Bash command" 标题 + 命令折行 dim + 危险警告 warning 色 + ctrl+e Esc 变体）/
-/// File 形态（"Read|Write|Edit file" 标题 + 描述行承载路径（TASK221：不再重复单列）+ patch 摘要 +N Success/-M Error）/
+/// Bash 形态（"Bash 命令" 标题 + 命令折行 dim + 危险警告 warning 色 + ctrl+e Esc 变体）/
+/// File 形态（"Read|Write|编辑文件" 标题 + 描述行承载路径（TASK221：不再重复单列）+ patch 摘要 +N Success/-M Error）/
 /// Fallback 零变化回归（("Bash","run tests") 行布局与 M7-3 单一形态完全一致 — 既有测试零破坏锚点）。
 /// </summary>
 public sealed class PermissionRequestItemFormTests
@@ -32,9 +32,9 @@ public sealed class PermissionRequestItemFormTests
     {
         using var screen = RenderForm("Bash", "需要确认: rm -rf /tmp/x", rows: 15);
 
-        // row2 标题 — bold permission "Bash command"
+        // row2 标题 — bold permission "Bash 命令"
         var titleStyle = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Foreground = Theme.Dark.Permission });
-        Assert.Equal(" Bash command", RowText.Of(screen, 2, 0, 13));
+        Assert.Equal(" Bash 命令", RowText.Of(screen, 2, 0, 10));
         Assert.Equal(titleStyle, screen[2, 1].StyleId);
 
         // row5 描述行 dim（M7-3 既有结构保留）— 3 空格 + 4 中文(8 列) + ": " + 12 字符命令
@@ -53,8 +53,8 @@ public sealed class PermissionRequestItemFormTests
 
         // row9 问题行下移 + row10 焦点选项 + row14 Esc 提示
         //（P4 改口径：解释未装配时不再承诺 ctrl+e —— 原来那半句在没有消费者的年代是空头承诺）
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 9, 0, 24));
-        Assert.Equal("❯ 1. Yes", RowText.Of(screen, 10, 0, 8));
+        Assert.Equal(" 是否允许执行？", RowText.Of(screen, 9, 0, 15));
+        Assert.Equal("❯ 1. 允许", RowText.Of(screen, 10, 0, 9));
         Assert.StartsWith(" Esc 取消", RowText.Of(screen, 14, 0, 40));
         Assert.DoesNotContain("ctrl+e", RowText.Of(screen, 14, 0, 40), StringComparison.Ordinal);
         Assert.Equal(dim, screen[14, 1].StyleId);
@@ -68,7 +68,7 @@ public sealed class PermissionRequestItemFormTests
 
         Assert.Equal("   git status", RowText.Of(screen, 6, 0, 13));
         // row7 直接空行、row8 问题行（无警告行占位）
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 8, 0, 24));
+        Assert.Equal(" 是否允许执行？", RowText.Of(screen, 8, 0, 15));
         Assert.Equal(14, new PermissionRequestItem(BeginCoordinator("Bash", "需要确认: git status")).MeasureHeight(width: 40));
     }
 
@@ -100,9 +100,9 @@ public sealed class PermissionRequestItemFormTests
     {
         using var screen = RenderForm("Edit", "编辑 'src/a.cs' (+3 -1)", rows: 15);
 
-        // row2 标题 — bold permission "Edit file"
+        // row2 标题 — bold permission "编辑文件"
         var titleStyle = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Foreground = Theme.Dark.Permission });
-        Assert.Equal(" Edit file", RowText.Of(screen, 2, 0, 10));
+        Assert.Equal(" 编辑文件", RowText.Of(screen, 2, 0, 9));
         Assert.Equal(titleStyle, screen[2, 1].StyleId);
 
         // row5 描述行已含路径；TASK221 — 不再有独立路径行，路径只出现一次
@@ -116,7 +116,7 @@ public sealed class PermissionRequestItemFormTests
         Assert.Equal(error, screen[6, 6].StyleId);
 
         // row8 问题行 + row13 基准 Esc 行（File 无 ctrl+e 变体）
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 8, 0, 24));
+        Assert.Equal(" 是否允许执行？", RowText.Of(screen, 8, 0, 15));
         Assert.Equal(" Esc 取消", RowText.Of(screen, 13, 0, 9));
         Assert.Equal(14, new PermissionRequestItem(BeginCoordinator("Edit", "编辑 'src/a.cs' (+3 -1)")).MeasureHeight(width: 40));
     }
@@ -127,10 +127,10 @@ public sealed class PermissionRequestItemFormTests
     {
         using var screen = RenderForm("Read", "读取 'docs/readme.md'", rows: 14);
 
-        Assert.Equal(" Read file", RowText.Of(screen, 2, 0, 10));
+        Assert.Equal(" 读取文件", RowText.Of(screen, 2, 0, 9));
         Assert.Equal("   读取 'docs/readme.md'", RowText.Of(screen, 5, 0, 24));
         // row6 空行、row7 问题行（无独立路径行、无 patch 行占位）
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 7, 0, 24));
+        Assert.Equal(" 是否允许执行？", RowText.Of(screen, 7, 0, 15));
         Assert.Equal(13, new PermissionRequestItem(BeginCoordinator("Read", "读取 'docs/readme.md'")).MeasureHeight(width: 40));
     }
 
@@ -141,7 +141,7 @@ public sealed class PermissionRequestItemFormTests
         using var screen = RenderForm("Write", "写入 'out/gen.cs' (+7", rows: 15);
 
         var success = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Success });
-        Assert.Equal(" Write file", RowText.Of(screen, 2, 0, 11));
+        Assert.Equal(" 写入文件", RowText.Of(screen, 2, 0, 9));
         // TASK221 — 路径已在描述行，patch 摘要上移到 row6
         Assert.Equal("   +7", RowText.Of(screen, 6, 0, 5));
         Assert.Equal(success, screen[6, 3].StyleId);
@@ -157,14 +157,14 @@ public sealed class PermissionRequestItemFormTests
         using var screen = new Screen(cols: 48, rows: 13);
         new PermissionRequestItem(BeginCoordinator("Bash", "run tests")).Render(screen, new Rect(0, 0, 48, 13), Theme.Dark);
 
-        Assert.Equal(" Tool use", RowText.Of(screen, 2, 0, 9));
+        Assert.Equal(" 工具调用", RowText.Of(screen, 2, 0, 9));
         // TASK107 — 工具行只显示工具名，描述只由下一行承载（旧版括号内重复一次整句）
         Assert.Equal("   Bash", RowText.Of(screen, 4, 0, 7));
         Assert.Equal("   run tests", RowText.Of(screen, 5, 0, 12));
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 7, 0, 24));
-        Assert.Equal("❯ 1. Yes", RowText.Of(screen, 8, 0, 8));
-        Assert.Equal("  2. Yes, and don't ask again for this tool", RowText.Of(screen, 9, 0, 43));
-        Assert.Equal("  3. No", RowText.Of(screen, 10, 0, 7));
+        Assert.Equal(" 是否允许执行？", RowText.Of(screen, 7, 0, 15));
+        Assert.Equal("❯ 1. 允许", RowText.Of(screen, 8, 0, 9));
+        Assert.Equal("  2. 允许，此工具不再询问", RowText.Of(screen, 9, 0, 25));
+        Assert.Equal("  3. 拒绝", RowText.Of(screen, 10, 0, 9));
         Assert.Equal(" Esc 取消", RowText.Of(screen, 12, 0, 9));
     }
 

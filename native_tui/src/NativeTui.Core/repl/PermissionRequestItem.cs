@@ -17,9 +17,9 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
     /// <summary>三档选项标签（对齐基准 yes / yes-dont-ask-again / no；dont-ask 文案合并 toolName 语境简化为固定串）。</summary>
     private static readonly string[] OptionLabels =
     [
-        "Yes",
-        "Yes, and don't ask again for this tool",
-        "No",
+        "允许",
+        "允许，此工具不再询问",
+        "拒绝",
     ];
 
     /// <summary>协调器（焦点与请求状态的唯一来源）。</summary>

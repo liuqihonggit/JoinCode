@@ -73,6 +73,7 @@ public sealed class LoginCommand : ChatCommandBase {
 
             TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的提供商: {providerName}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"支持的提供商: {string.Join(", ", providers)}");
+            TerminalHelper.WriteLine("不带参数运行 /login 可按列表选择，例如直接输入供应商名称或序号。");
             return ChatCommandResult.Continue();
         }
 
@@ -173,10 +174,19 @@ public sealed class LoginCommand : ChatCommandBase {
             promptLines.Add($"  {i + 1}. {providers[i]}{hint}");
         }
 
-        promptLines.Add($"请输入供应商序号 (1-{providers.Length}，直接回车默认 {defaultProvider}):");
-        var input = context.Prompt(string.Join('\n', promptLines));
-        if (int.TryParse(input?.Trim(), out var index) && index >= 1 && index <= providers.Length)
+        promptLines.Add($"请输入供应商序号或名称（1-{providers.Length}，如 {providers[0]}；直接回车默认 {defaultProvider}）:");
+        var input = context.Prompt(string.Join('\n', promptLines))?.Trim();
+        if (int.TryParse(input, out var index) && index >= 1 && index <= providers.Length)
             return providers[index - 1].ToLowerInvariant();
+        if (!string.IsNullOrEmpty(input)) {
+            foreach (var provider in providers) {
+                if (string.Equals(provider, input, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(registry.TryGet(provider)?.DisplayName, input, StringComparison.OrdinalIgnoreCase)) {
+                    return provider.ToLowerInvariant();
+                }
+            }
+        }
+
         return defaultProvider;
     }
 

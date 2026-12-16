@@ -185,15 +185,15 @@ public static class ToolPermissionForms
 
     /// <summary>shell 类工具标题（基准 BashPermissionRequest.tsx:435 title="Bash command"）。</summary>
     private static string TitleForShell(string toolName) =>
-        IsTool(toolName, "powershell") ? "PowerShell command"
-        : IsTool(toolName, "shell") ? "Shell command"
-        : "Bash command";
+        IsTool(toolName, "powershell") ? "PowerShell 命令"
+        : IsTool(toolName, "shell") ? "Shell 命令"
+        : "Bash 命令";
 
-    /// <summary>文件类工具标题（基准 FilesystemPermissionRequest — isReadOnly ? "Read file" : "Edit file"；写侧扩展 Write）。</summary>
+    /// <summary>文件类工具标题（Read/Write/Edit 中文标题，含 File 前缀别名）。</summary>
     private static string TitleForFile(string toolName) =>
-        IsTool(toolName, "write", "filewrite") ? "Write file"
-        : IsTool(toolName, "edit", "fileedit") ? "Edit file"
-        : "Read file";
+        IsTool(toolName, "write", "filewrite") ? "写入文件"
+        : IsTool(toolName, "edit", "fileedit") ? "编辑文件"
+        : "读取文件";
 
     /// <summary>任一指定字符包含检查。</summary>
     private static bool ContainsAny(string text, params ReadOnlySpan<char> chars)

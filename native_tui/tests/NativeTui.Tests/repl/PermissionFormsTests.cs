@@ -21,7 +21,7 @@ public sealed class PermissionFormsTests
         var form = ToolPermissionForms.Derive("Bash", "未知命令类型，需要确认: rm -rf /tmp/x", width: 40);
 
         Assert.Equal(PermissionFormKind.Bash, form.Kind);
-        Assert.Equal("Bash command", form.Title);
+        Assert.Equal("Bash 命令", form.Title);
         Assert.Equal(["rm -rf /tmp/x"], form.CommandLines);
         Assert.Equal("可能递归强制删除文件", form.DangerWarning);
     }
@@ -44,7 +44,7 @@ public sealed class PermissionFormsTests
         var form = ToolPermissionForms.Derive("PowerShell", "执行 'Get-ChildItem -Recurse'", width: 60);
 
         Assert.Equal(PermissionFormKind.Bash, form.Kind);
-        Assert.Equal("PowerShell command", form.Title);
+        Assert.Equal("PowerShell 命令", form.Title);
     }
 
     /// <summary>Bash 工具 + 无命令载体（纯描述）→ Fallback（既有渲染零行为变化锚点）。</summary>
@@ -54,7 +54,7 @@ public sealed class PermissionFormsTests
         var form = ToolPermissionForms.Derive("Bash", "run tests", width: 40);
 
         Assert.Equal(PermissionFormKind.Fallback, form.Kind);
-        Assert.Equal("Tool use", form.Title);
+        Assert.Equal("工具调用", form.Title);
         Assert.Empty(form.CommandLines);
         Assert.Null(form.DangerWarning);
     }
@@ -70,12 +70,12 @@ public sealed class PermissionFormsTests
 
     /// <summary>文件工具 + 引号路径 → File 形态（Read/Write/Edit 标题映射）。</summary>
     [Theory]
-    [InlineData("Read", "Read file")]
-    [InlineData("Write", "Write file")]
-    [InlineData("Edit", "Edit file")]
-    [InlineData("FileRead", "Read file")]
-    [InlineData("FileWrite", "Write file")]
-    [InlineData("FileEdit", "Edit file")]
+    [InlineData("Read", "读取文件")]
+    [InlineData("Write", "写入文件")]
+    [InlineData("Edit", "编辑文件")]
+    [InlineData("FileRead", "读取文件")]
+    [InlineData("FileWrite", "写入文件")]
+    [InlineData("FileEdit", "编辑文件")]
     public void Derive_FileToolWithPath_FileForm(string tool, string expectedTitle)
     {
         var form = ToolPermissionForms.Derive(tool, $"编辑 'src/foo.cs'", width: 40);

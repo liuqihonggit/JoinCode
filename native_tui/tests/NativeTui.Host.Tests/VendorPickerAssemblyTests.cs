@@ -24,6 +24,32 @@ public sealed class VendorPickerAssemblyTests
         Assert.False(items.Single(i => i.Id == "openai").IsCurrent);
     }
 
+    /// <summary>装配含注册表时只投影已注册供应商 — 未内置且未配置的 bedrock/jev 不能作为可选项出现。</summary>
+    [Fact]
+    public void LoadItems_WithRegistry_FiltersUnregisteredVendors()
+    {
+        var config = new WorkflowConfig { Provider = new ProviderConfig { Vendor = "openai" } };
+        var registry = new FakeProviderRegistry("openai", "anthropic", "deepseek");
+        var services = new ServiceCollection()
+            .AddSingleton(config)
+            .AddSingleton<IProviderDefinitionRegistry>(registry)
+            .BuildServiceProvider();
+
+        var items = VendorPickerAssembly.LoadItems(services);
+
+        Assert.Equal(["openai", "anthropic", "deepseek"], items.Select(i => i.Id));
+        Assert.DoesNotContain(items, i => i.Id == "bedrock");
+        Assert.DoesNotContain(items, i => i.Id == "jev");
+        Assert.True(items.Single(i => i.Id == "openai").IsCurrent);
+    }
+
+    private sealed class FakeProviderRegistry(params string[] providers) : IProviderDefinitionRegistry
+    {
+        public IProviderDefinition? TryGet(string providerName) => null;
+        public bool Contains(string providerName) => providers.Contains(providerName, StringComparer.OrdinalIgnoreCase);
+        public string[] GetRegisteredProviders() => providers;
+    }
+
     /// <summary>切换链 — config.Provider 原地改（Vendor + 默认模型跟随）+ FastMode 主模型同步。</summary>
     [Fact]
     public async Task ApplyVendor_MutatesProviderInPlaceAndFollowsDefaultModel()

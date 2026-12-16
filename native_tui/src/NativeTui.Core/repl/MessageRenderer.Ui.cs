@@ -37,7 +37,7 @@ public static partial class MessageRenderer
     /// <summary>渲染权限问题行 — 1 空格缩进默认样式（基准 PermissionPrompt 固定文案）。</summary>
     public static void RenderPermissionQuestion(Screen screen, Rect frame, Theme theme)
     {
-        screen.WriteText(frame.Y, frame.X, " Do you want to proceed?", 0, frame.Right);
+        screen.WriteText(frame.Y, frame.X, " 是否允许执行？", 0, frame.Right);
     }
 
     /// <summary>
@@ -143,8 +143,8 @@ public static partial class MessageRenderer
     public static void RenderModelEffortRow(Screen screen, Rect frame, Theme theme, PickerEffortLevel level, bool isDefault)
     {
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        var defaultSuffix = isDefault ? " (default)" : string.Empty;
-        screen.WriteText(frame.Y, frame.X, $" {level.ToSymbol()} {level.ToDisplayName()} effort{defaultSuffix} ← → to adjust", dim, frame.Right);
+        var defaultSuffix = isDefault ? "（默认）" : string.Empty;
+        screen.WriteText(frame.Y, frame.X, $" {level.ToSymbol()} {level.ToChineseName()}推理{defaultSuffix} · ← → 调节", dim, frame.Right);
     }
 
     /// <summary>渲染模型选择器 effort 不支持行（TASK066 D5 — 基准 ModelPicker.tsx:328 else 分支）：
@@ -153,8 +153,8 @@ public static partial class MessageRenderer
     public static void RenderModelEffortUnsupportedRow(Screen screen, Rect frame, Theme theme, string? focusedModelName)
     {
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        var forSuffix = string.IsNullOrEmpty(focusedModelName) ? string.Empty : $" for {focusedModelName}";
-        screen.WriteText(frame.Y, frame.X, $" {PickerEffortLevel.Low.ToSymbol()} Effort not supported{forSuffix}", dim, frame.Right);
+        var forSuffix = string.IsNullOrEmpty(focusedModelName) ? string.Empty : $"（{focusedModelName}）";
+        screen.WriteText(frame.Y, frame.X, $" {PickerEffortLevel.Low.ToSymbol()} 当前模型不支持推理力度调节{forSuffix}", dim, frame.Right);
     }
 
     /// <summary>

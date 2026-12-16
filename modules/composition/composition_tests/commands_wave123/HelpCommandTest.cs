@@ -186,14 +186,33 @@ public sealed class HelpCommandTest {
             () => new HelpCommand().ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("用法: /help [命令|all]");
+        output.Should().Contain("用法: /help [命令|关键词|all]");
+    }
+
+    /// <summary>不知道英文命令名时按描述关键词搜索 — /help 版本 命中 /version，且不打印整页列表。</summary>
+    [Fact]
+    public async Task Execute_WithDescriptionKeyword_ListsMatchingCommands() {
+        var registry = new ChatCommandRegistry();
+        registry.Register(new ExitCommand());
+        registry.Register(new VersionCommand());
+        var services = CommandTestHarness.CreateServices(commandRegistry: registry);
+        var context = CommandTestHarness.CreateContext(services, arguments: "版本");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new HelpCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("按描述匹配到");
+        output.Should().Contain("/version");
+        output.Should().NotContain("未找到命令");
+        output.Should().NotContain("/exit", "未命中的命令不应出现");
     }
 
     [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new HelpCommand();
         cmd.Name.Should().Be("help");
-        cmd.Usage.Should().Be("/help [命令|all]");
+        cmd.Usage.Should().Be("/help [命令|关键词|all]");
         cmd.Aliases.Should().Contain("?", "? 为 /help 的别名");
         cmd.ExposeToMcp.Should().BeTrue("help 应暴露给 MCP");
     }

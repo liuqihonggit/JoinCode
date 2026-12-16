@@ -79,8 +79,8 @@ public static class PickerEffortLevelExtensions
             : levels[(currentIndex - 1 + levels.Length) % levels.Length];
     }
 
-    /// <summary>中文档位名（footer 通知汉化 — 对齐种子 "中等"；Low/High/Max 依序 低/高/最高）。</summary>
-    private static string ToChineseName(this PickerEffortLevel level) => level switch
+    /// <summary>中文档位名 — 模型选择器 effort 行与 footer 通知共用（低/中等/高/最高）。</summary>
+    public static string ToChineseName(this PickerEffortLevel level) => level switch
     {
         PickerEffortLevel.Low => "低",
         PickerEffortLevel.Medium => "中等",

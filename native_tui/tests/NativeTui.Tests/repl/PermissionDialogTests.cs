@@ -120,7 +120,7 @@ public sealed class PermissionDialogTests
         Assert.Equal(new Rune(' '), screen[2, 0].Value);
     }
 
-    /// <summary>标题行 — paddingX=1 + bold permission 色 "Tool use"。</summary>
+    /// <summary>标题行 — paddingX=1 + bold permission 色 "工具调用"。</summary>
     [Fact]
     public void Render_TitleBoldPermissionPaddedOne()
     {
@@ -130,10 +130,10 @@ public sealed class PermissionDialogTests
 
         var title = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Foreground = Theme.Dark.Permission });
         Assert.Equal(new Rune(' '), screen[2, 0].Value);
-        Assert.Equal(new Rune('T'), screen[2, 1].Value);
+        Assert.Equal(new Rune('工'), screen[2, 1].Value);
         Assert.Equal(title, screen[2, 1].StyleId);
-        Assert.Equal(title, screen[2, 8].StyleId);
-        Assert.Equal(" Tool use", RowText.Of(screen, 2, 0, 9));
+        Assert.Equal(title, screen[2, 7].StyleId);
+        Assert.Equal(" 工具调用", RowText.Of(screen, 2, 0, 9));
     }
 
     /// <summary>工具行 — 3 空格缩进 + bold 工具名 + 默认样式 (描述参数)；描述行 dim。</summary>
@@ -172,9 +172,9 @@ public sealed class PermissionDialogTests
         Assert.Equal(new Rune(' '), screen[8, 1].Value);
         Assert.Equal(new Rune('1'), screen[8, 2].Value);
         Assert.Equal(dim, screen[8, 2].StyleId);
-        Assert.Equal(new Rune('Y'), screen[8, 5].Value);
+        Assert.Equal(new Rune('允'), screen[8, 5].Value);
         Assert.Equal(suggestion, screen[8, 5].StyleId);
-        Assert.Equal("❯ 1. Yes", RowText.Of(screen, 8, 0, 8));
+        Assert.Equal("❯ 1. 允许", RowText.Of(screen, 8, 0, 9));
     }
 
     /// <summary>非焦点选项行 — 空格 indicator + "2. " dim + label 默认样式。</summary>
@@ -191,9 +191,9 @@ public sealed class PermissionDialogTests
         Assert.Equal(new Rune('2'), screen[9, 2].Value);
         Assert.Equal(dim, screen[9, 2].StyleId);
         Assert.Equal(0, screen[9, 5].StyleId);
-        Assert.Equal("  2. Yes, and don't ask again for this tool", RowText.Of(screen, 9, 0, 43));
+        Assert.Equal("  2. 允许，此工具不再询问", RowText.Of(screen, 9, 0, 25));
 
-        Assert.Equal("  3. No", RowText.Of(screen, 10, 0, 7));
+        Assert.Equal("  3. 拒绝", RowText.Of(screen, 10, 0, 9));
     }
 
     /// <summary>问题行 + Esc 提示行 — question 默认样式 / "Esc to cancel" dim（各 1 空格缩进）。</summary>
@@ -205,7 +205,7 @@ public sealed class PermissionDialogTests
         new PermissionRequestItem(coordinator).Render(screen, new Rect(0, 0, 40, 13), Theme.Dark);
 
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 7, 0, 24));
+        Assert.Equal(" 是否允许执行？", RowText.Of(screen, 7, 0, 15));
         Assert.Equal(0, screen[7, 1].StyleId);
 
         Assert.Equal(" Esc 取消", RowText.Of(screen, 12, 0, 9));
@@ -280,10 +280,10 @@ public sealed class PermissionDialogTests
         item.Render(screen, new Rect(0, 0, 60, 15), Theme.Dark);
 
         // 焦点档（Yes，row8）之下即输入行
-        Assert.Contains("1. Yes", RowText.Of(screen, 8, 0, 60));
+        Assert.Contains("1. 允许", RowText.Of(screen, 8, 0, 60));
         Assert.Contains("告诉 Claude 接下来做什么", RowText.Of(screen, 9, 0, 60));
         // 后续选项与提示行整体下移一行
-        Assert.Contains("3. No", RowText.Of(screen, 11, 0, 60));
+        Assert.Contains("3. 拒绝", RowText.Of(screen, 11, 0, 60));
         Assert.Contains("Tab 收起说明", RowText.Of(screen, 13, 0, 60));
     }
 

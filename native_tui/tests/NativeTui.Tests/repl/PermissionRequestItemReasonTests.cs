@@ -35,8 +35,8 @@ public sealed class PermissionRequestItemReasonTests
         Assert.Equal(dim, screen[7, 3].StyleId);
 
         // 问题行与选项整体下移两行（原因区不覆盖既有结构，只挤占中间位置）
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 9, 0, 24));
-        Assert.Equal("❯ 1. Yes", RowText.Of(screen, 10, 0, 8));
+        Assert.Equal(" 是否允许执行？", RowText.Of(screen, 9, 0, 15));
+        Assert.Equal("❯ 1. 允许", RowText.Of(screen, 10, 0, 9));
     }
 
     /// <summary>有规则内容 — 高度 = 骨架 12 + 描述 1 + 原因 2（渲染区不得溢出或留白）。</summary>
@@ -81,7 +81,7 @@ public sealed class PermissionRequestItemReasonTests
         using var screen = new Screen(cols: 60, rows: 15);
         new PermissionRequestItem(coordinator).Render(screen, new Rect(0, 0, 60, 15), Theme.Dark);
 
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 7, 0, 24));
+        Assert.Equal(" 是否允许执行？", RowText.Of(screen, 7, 0, 15));
         for (var row = 0; row < 15; row++)
         {
             Assert.DoesNotContain("触发原因", RowText.Of(screen, row, 0, 60), StringComparison.Ordinal);

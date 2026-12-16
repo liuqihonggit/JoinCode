@@ -14,8 +14,17 @@ internal static class VendorPickerAssembly
     {
         var current = CurrentVendor(services);
         var catalog = services.GetService<IModelCatalog>();
+        // 生产装配按注册表过滤掉未配置/未内置的 VendorKind（bedrock/jev）：此前 /vendor 选择器
+        // 会把它们列出来，选中后 IProviderSwitchService 拒绝「未知供应商」（TASK282 真机走查）。
+        var registered = services.GetService<IProviderDefinitionRegistry>()?.GetRegisteredProviders() ?? [];
+        var registeredSet = registered.Length > 0
+            ? new HashSet<string>(registered, StringComparer.OrdinalIgnoreCase)
+            : null;
         return Enum.GetValues<VendorKind>()
             .Select(kind => kind.ToValue())
+            .Where(vendor => registeredSet is null
+                || vendor.Equals(current, StringComparison.OrdinalIgnoreCase)
+                || registeredSet.Contains(vendor))
             .Select(vendor => {
                 var displayName = catalog?.GetProviderDisplayName(vendor) ?? vendor;
                 var defaultModel = catalog?.GetDefaultModelForProvider(vendor) ?? string.Empty;

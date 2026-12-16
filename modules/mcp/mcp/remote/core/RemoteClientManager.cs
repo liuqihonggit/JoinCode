@@ -101,68 +101,84 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         var method = McpMethodExtensions.FromValue(args.Method);
         switch (method) {
             case McpMethod.NotificationToolsListChanged:
-            _logger.LogInformation("远程客户端 {ClientId} 发送工具列表变更通知，触发自动同步", clientId);
-            _fft.Register(async ct => {
-                try {
-                    var result = await SyncToolsAsync(clientId).ConfigureAwait(false);
-
-                    ToolsListChanged?.Invoke(this, new ToolsListChangedEventArgs {
-                        ClientId = clientId,
-                        SyncResult = result
-                    });
-                } catch (Exception ex) {
-                    _logger.LogError(ex, "处理远程客户端 {ClientId} 工具变更通知时同步失败", clientId);
-                }
-            }, $"sync-tools-{clientId}");
+            QueueToolsSync(clientId);
             break;
 
             case McpMethod.NotificationResourcesListChanged:
-            _logger.LogInformation("远程客户端 {ClientId} 发送资源列表变更通知，触发自动同步", clientId);
-            _fft.Register(async ct => {
-                try {
-                    var result = await SyncResourcesAsync(clientId).ConfigureAwait(false);
-
-                    ResourcesListChanged?.Invoke(this, new ResourcesListChangedEventArgs {
-                        ClientId = clientId,
-                        SyncResult = result
-                    });
-                } catch (Exception ex) {
-                    _logger.LogError(ex, "处理远程客户端 {ClientId} 资源变更通知时同步失败", clientId);
-                }
-            }, $"sync-resources-{clientId}");
+            QueueResourcesSync(clientId);
             break;
 
             case McpMethod.NotificationPromptsListChanged:
-            _logger.LogInformation("远程客户端 {ClientId} 发送提示模板列表变更通知，触发自动同步", clientId);
-            _fft.Register(async ct => {
-                try {
-                    var result = await SyncPromptsAsync(clientId).ConfigureAwait(false);
-
-                    PromptsListChanged?.Invoke(this, new PromptsListChangedEventArgs {
-                        ClientId = clientId,
-                        SyncResult = result
-                    });
-                } catch (Exception ex) {
-                    _logger.LogError(ex, "处理远程客户端 {ClientId} 提示模板变更通知时同步失败", clientId);
-                }
-            }, $"sync-prompts-{clientId}");
+            QueuePromptsSync(clientId);
             break;
 
             case McpMethod.NotificationElicitationComplete:
-            _logger.LogInformation("远程客户端 {ClientId} 发送引导完成通知", clientId);
+            NotifyElicitationComplete(clientId, args);
+            break;
+        }
+    }
+
+    private void QueueToolsSync(string clientId) {
+        _logger.LogInformation("远程客户端 {ClientId} 发送工具列表变更通知，触发自动同步", clientId);
+        _fft.Register(async ct => {
             try {
-                var elicParams = args.Params.HasValue
-                    ? args.Params.Value.Deserialize(McpJsonContext.Default.ElicitationCompleteNotificationParams)
-                    : null;
-                var elicitationId = elicParams?.ElicitationId ?? string.Empty;
-                ElicitationCompleteReceived?.Invoke(this, new ElicitationCompleteEventArgs {
+                var result = await SyncToolsAsync(clientId).ConfigureAwait(false);
+
+                ToolsListChanged?.Invoke(this, new ToolsListChangedEventArgs {
                     ClientId = clientId,
-                    ElicitationId = elicitationId
+                    SyncResult = result
                 });
             } catch (Exception ex) {
-                _logger.LogError(ex, "处理远程客户端 {ClientId} 引导完成通知失败", clientId);
+                _logger.LogError(ex, "处理远程客户端 {ClientId} 工具变更通知时同步失败", clientId);
             }
-            break;
+        }, $"sync-tools-{clientId}");
+    }
+
+    private void QueueResourcesSync(string clientId) {
+        _logger.LogInformation("远程客户端 {ClientId} 发送资源列表变更通知，触发自动同步", clientId);
+        _fft.Register(async ct => {
+            try {
+                var result = await SyncResourcesAsync(clientId).ConfigureAwait(false);
+
+                ResourcesListChanged?.Invoke(this, new ResourcesListChangedEventArgs {
+                    ClientId = clientId,
+                    SyncResult = result
+                });
+            } catch (Exception ex) {
+                _logger.LogError(ex, "处理远程客户端 {ClientId} 资源变更通知时同步失败", clientId);
+            }
+        }, $"sync-resources-{clientId}");
+    }
+
+    private void QueuePromptsSync(string clientId) {
+        _logger.LogInformation("远程客户端 {ClientId} 发送提示模板列表变更通知，触发自动同步", clientId);
+        _fft.Register(async ct => {
+            try {
+                var result = await SyncPromptsAsync(clientId).ConfigureAwait(false);
+
+                PromptsListChanged?.Invoke(this, new PromptsListChangedEventArgs {
+                    ClientId = clientId,
+                    SyncResult = result
+                });
+            } catch (Exception ex) {
+                _logger.LogError(ex, "处理远程客户端 {ClientId} 提示模板变更通知时同步失败", clientId);
+            }
+        }, $"sync-prompts-{clientId}");
+    }
+
+    private void NotifyElicitationComplete(string clientId, McpNotificationReceivedEventArgs args) {
+        _logger.LogInformation("远程客户端 {ClientId} 发送引导完成通知", clientId);
+        try {
+            var elicParams = args.Params.HasValue
+                ? args.Params.Value.Deserialize(McpJsonContext.Default.ElicitationCompleteNotificationParams)
+                : null;
+            var elicitationId = elicParams?.ElicitationId ?? string.Empty;
+            ElicitationCompleteReceived?.Invoke(this, new ElicitationCompleteEventArgs {
+                ClientId = clientId,
+                ElicitationId = elicitationId
+            });
+        } catch (Exception ex) {
+            _logger.LogError(ex, "处理远程客户端 {ClientId} 引导完成通知失败", clientId);
         }
     }
 

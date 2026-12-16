@@ -179,29 +179,7 @@ public sealed partial class AnthropicQueryService {
 
                 case MessageRole.Assistant:
                 FlushToolResultsAsUserMessage(pendingToolResults, messages);
-
-                if (msg.Metadata != null &&
-                    msg.Metadata.TryGetValue("ToolCalls", out var toolCallsObj)) {
-                    var contentBlocks = new List<AnthropicContentBlock>();
-                    if (!string.IsNullOrWhiteSpace(msg.Content)) {
-                        contentBlocks.Add(new AnthropicTextBlock { Text = msg.Content });
-                    }
-
-                    var toolCalls = ConvertToOpenAIToolCalls(toolCallsObj);
-                    if (toolCalls != null) {
-                        contentBlocks.AddRange(toolCalls.Select(tc => new AnthropicToolUseBlock {
-                            Id = tc.Id ?? "",
-                            Name = tc.Function?.Name ?? "",
-                            Input = tc.Function?.Arguments is not null
-                                ? JsonElementHelper.FromJson(tc.Function.Arguments)
-                                : null
-                        }));
-                    }
-
-                    messages.Add(new AnthropicMessage { Role = "assistant", Content = contentBlocks });
-                } else {
-                    messages.Add(new AnthropicMessage { Role = "assistant", Content = msg.Content });
-                }
+                messages.Add(BuildAssistantMessage(msg));
                 break;
 
                 case MessageRole.Tool:
@@ -220,6 +198,31 @@ public sealed partial class AnthropicQueryService {
         FlushToolResultsAsUserMessage(pendingToolResults, messages);
 
         return (systemBlocks, messages);
+    }
+
+    private static AnthropicMessage BuildAssistantMessage(ApiMessage msg) {
+        if (msg.Metadata == null ||
+            !msg.Metadata.TryGetValue("ToolCalls", out var toolCallsObj)) {
+            return new AnthropicMessage { Role = "assistant", Content = msg.Content };
+        }
+
+        var contentBlocks = new List<AnthropicContentBlock>();
+        if (!string.IsNullOrWhiteSpace(msg.Content)) {
+            contentBlocks.Add(new AnthropicTextBlock { Text = msg.Content });
+        }
+
+        var toolCalls = ConvertToOpenAIToolCalls(toolCallsObj);
+        if (toolCalls != null) {
+            contentBlocks.AddRange(toolCalls.Select(tc => new AnthropicToolUseBlock {
+                Id = tc.Id ?? "",
+                Name = tc.Function?.Name ?? "",
+                Input = tc.Function?.Arguments is not null
+                    ? JsonElementHelper.FromJson(tc.Function.Arguments)
+                    : null
+            }));
+        }
+
+        return new AnthropicMessage { Role = "assistant", Content = contentBlocks };
     }
 
     private static void FlushToolResultsAsUserMessage(

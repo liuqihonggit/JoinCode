@@ -48,19 +48,12 @@ public partial class FileToolHandlers {
         } catch (Exception ex) {
             RecordFileMetrics(FileOperationType.Edit, FileOperationResult.Failed);
             _logger?.LogError(ex, "FileEdit 调用抛出异常: {FilePath}", file_path);
-            var exDiagnostic = ToolDiagnostic.Create("EditFailed",
-                $"编辑文件失败: {ex.Message}",
-                [new DiagnosticDetail("filePath", file_path), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
-                ["检查文件权限、是否被其他进程锁定。"]);
-            return ToolResultBuilder.Error().WithText(exDiagnostic.FormattedMessage).WithDiagnostic(exDiagnostic).Build();
+            return BuildEditExceptionResult(ex, file_path);
         }
 
         if (!result.Success) {
             RecordFileMetrics(FileOperationType.Edit, FileOperationResult.Failed);
-            var builder = ToolResultBuilder.Error().WithText(result.ErrorMessage ?? "Failed to edit file");
-            if (result.Diagnostic is not null)
-                builder = builder.WithDiagnostic(result.Diagnostic);
-            return builder.Build();
+            return BuildEditFailureResult(result);
         }
 
         // ── 构建成功响应 ──
@@ -69,6 +62,21 @@ public partial class FileToolHandlers {
         // ── 统一写入后通知 — LSP 诊断清除 + LSP 文件变更 + 遥测 + 写入监听器 ──
         _writeDefense.NotifyWriteComplete(result.FilePath, null, FileToolNameEnumConstants.FileEdit, FileOperationType.Edit);
         return toolResult;
+    }
+
+    private static ToolResult BuildEditExceptionResult(Exception ex, string filePath) {
+        var exDiagnostic = ToolDiagnostic.Create("EditFailed",
+            $"编辑文件失败: {ex.Message}",
+            [new DiagnosticDetail("filePath", filePath), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
+            ["检查文件权限、是否被其他进程锁定。"]);
+        return ToolResultBuilder.Error().WithText(exDiagnostic.FormattedMessage).WithDiagnostic(exDiagnostic).Build();
+    }
+
+    private static ToolResult BuildEditFailureResult(FileEditResult result) {
+        var builder = ToolResultBuilder.Error().WithText(result.ErrorMessage ?? "Failed to edit file");
+        if (result.Diagnostic is not null)
+            builder = builder.WithDiagnostic(result.Diagnostic);
+        return builder.Build();
     }
 
     private static ToolResult? ValidateEditFilePath(string filePath) {

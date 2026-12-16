@@ -72,22 +72,31 @@ public class SkillToolHandlers {
         }
 
         // 非 inline/fork 模式（fallback）— 程序化执行步骤
-        Dictionary<string, JsonElement>? parameters = null;
-        if (!string.IsNullOrEmpty(args)) {
-            parameters = LlmJsonHelper.Deserialize(args, ContractsJsonContext.Default.DictionaryStringJsonElement, out var repairHint, _logger);
-            if (parameters is null) {
-                using var doc = JsonDocument.Parse(JsonSerializer.Serialize(args, McpToolDispatchJsonContext.Default.String));
-                parameters = new Dictionary<string, JsonElement> {
-                    ["args"] = doc.RootElement.Clone()
-                };
-            } else if (!string.IsNullOrEmpty(repairHint)) {
-                _logger?.LogDebug("[Skill] args JSON 已修复: {RepairHint}", repairHint);
-            }
-        }
+        var parameters = ParseSkillParameters(args);
 
         var ctx = new ExecutionContext(cancellationToken);
         var result = await SkillService.ExecuteAsync(skillName, parameters, ctx).ConfigureAwait(false);
+        return FormatSkillExecutionResult(result);
+    }
 
+    private Dictionary<string, JsonElement>? ParseSkillParameters(string? args) {
+        if (string.IsNullOrEmpty(args)) return null;
+
+        var parameters = LlmJsonHelper.Deserialize(args, ContractsJsonContext.Default.DictionaryStringJsonElement, out var repairHint, _logger);
+        if (parameters is null) {
+            using var doc = JsonDocument.Parse(JsonSerializer.Serialize(args, McpToolDispatchJsonContext.Default.String));
+            return new Dictionary<string, JsonElement> {
+                ["args"] = doc.RootElement.Clone()
+            };
+        }
+
+        if (!string.IsNullOrEmpty(repairHint)) {
+            _logger?.LogDebug("[Skill] args JSON 已修复: {RepairHint}", repairHint);
+        }
+        return parameters;
+    }
+
+    private static ToolResult FormatSkillExecutionResult(SkillResult result) {
         var response = new StringBuilder(256);
         response.AppendLine(L.T(StringKey.LabelSkill, result.SkillName));
 
@@ -106,10 +115,10 @@ public class SkillToolHandlers {
             }
 
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
-        } else {
-            response.AppendLine($"{L.T(StringKey.LabelError)} {result.ErrorMessage ?? L.T(StringKey.SkillExecutionFailed)}");
-            return ToolResultBuilder.Error().WithText(response.ToString()).Build();
         }
+
+        response.AppendLine($"{L.T(StringKey.LabelError)} {result.ErrorMessage ?? L.T(StringKey.SkillExecutionFailed)}");
+        return ToolResultBuilder.Error().WithText(response.ToString()).Build();
     }
 
     /// <summary>

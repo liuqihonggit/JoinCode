@@ -100,56 +100,13 @@ public sealed partial class WorktreeConfigMiddleware : ServiceEntity, IWorktreeC
             var readResult = await _fs.ReadFileAsync(includeFilePath, cancellationToken: ct).ConfigureAwait(false);
             if (!readResult.Success) return;
 
-            var patterns = readResult.Content
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                .Select(l => l.Trim())
-                .Where(l => l.Length > 0 && !l.StartsWith('#'))
-                .ToList();
-
+            var patterns = ParseIncludePatterns(readResult.Content);
             if (patterns.Count == 0) return;
 
-            var lsResult = await _worktreeService.Value.ExecuteGitCommandAsync(
-                gitRoot,
-                "ls-files --others --ignored --exclude-standard --directory",
-                ct).ConfigureAwait(false);
-
-            if (!lsResult.Success || string.IsNullOrWhiteSpace(lsResult.Output)) return;
-
-            var entries = lsResult.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            var collapsedDirs = new List<string>();
-            var files = new List<string>();
-
-            foreach (var entry in entries) {
-                var trimmed = entry.Trim();
-                if (trimmed.EndsWith('/')) {
-                    collapsedDirs.Add(trimmed);
-                    continue;
-                }
-
-                if (patterns.Any(p => WorktreeIncludePatternMatcher.Matches(trimmed, p.TrimStart('/')))) {
-                    files.Add(trimmed);
-                }
-            }
-
-            if (collapsedDirs.Count > 0) {
-                await ExpandCollapsedDirsAsync(collapsedDirs, patterns, files, gitRoot, ct).ConfigureAwait(false);
-            }
+            var files = await CollectIncludeFilesAsync(gitRoot, patterns, ct).ConfigureAwait(false);
 
             foreach (var relativePath in files) {
-                var srcPath = _fs.CombinePath(gitRoot, relativePath);
-                var destPath = _fs.CombinePath(worktreePath, relativePath);
-
-                if (!_fs.FileExists(srcPath)) continue;
-
-                try {
-                    var destDir = Path.GetDirectoryName(destPath);
-                    if (!string.IsNullOrEmpty(destDir) && !_fs.DirectoryExists(destDir)) {
-                        _fs.CreateDirectory(destDir);
-                    }
-                    await _fs.CopyFileAsync(srcPath, destPath, overwrite: true, cancellationToken: ct).ConfigureAwait(false);
-                } catch (Exception ex) {
-                    _logger?.LogWarning(ex, "复制 .worktreeinclude 文件失败: {File}", relativePath);
-                }
+                await CopyIncludedFileAsync(gitRoot, worktreePath, relativePath, ct).ConfigureAwait(false);
             }
 
             if (files.Count > 0) {
@@ -157,6 +114,58 @@ public sealed partial class WorktreeConfigMiddleware : ServiceEntity, IWorktreeC
             }
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "处理 .worktreeinclude 时出错");
+        }
+    }
+
+    private static List<string> ParseIncludePatterns(string content) =>
+        content
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0 && !l.StartsWith('#'))
+            .ToList();
+
+    private async Task<List<string>> CollectIncludeFilesAsync(string gitRoot, List<string> patterns, CancellationToken ct) {
+        var files = new List<string>();
+        var lsResult = await _worktreeService.Value.ExecuteGitCommandAsync(
+            gitRoot,
+            "ls-files --others --ignored --exclude-standard --directory",
+            ct).ConfigureAwait(false);
+
+        if (!lsResult.Success || string.IsNullOrWhiteSpace(lsResult.Output)) return files;
+
+        var collapsedDirs = new List<string>();
+        foreach (var entry in lsResult.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
+            var trimmed = entry.Trim();
+            if (trimmed.EndsWith('/')) {
+                collapsedDirs.Add(trimmed);
+                continue;
+            }
+
+            if (patterns.Any(p => WorktreeIncludePatternMatcher.Matches(trimmed, p.TrimStart('/')))) {
+                files.Add(trimmed);
+            }
+        }
+
+        if (collapsedDirs.Count > 0) {
+            await ExpandCollapsedDirsAsync(collapsedDirs, patterns, files, gitRoot, ct).ConfigureAwait(false);
+        }
+        return files;
+    }
+
+    private async Task CopyIncludedFileAsync(string gitRoot, string worktreePath, string relativePath, CancellationToken ct) {
+        var srcPath = _fs.CombinePath(gitRoot, relativePath);
+        var destPath = _fs.CombinePath(worktreePath, relativePath);
+
+        if (!_fs.FileExists(srcPath)) return;
+
+        try {
+            var destDir = Path.GetDirectoryName(destPath);
+            if (!string.IsNullOrEmpty(destDir) && !_fs.DirectoryExists(destDir)) {
+                _fs.CreateDirectory(destDir);
+            }
+            await _fs.CopyFileAsync(srcPath, destPath, overwrite: true, cancellationToken: ct).ConfigureAwait(false);
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "复制 .worktreeinclude 文件失败: {File}", relativePath);
         }
     }
 

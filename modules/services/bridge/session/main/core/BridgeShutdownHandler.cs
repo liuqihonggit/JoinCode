@@ -82,6 +82,22 @@ internal sealed class BridgeShutdownHandler {
 
         // 归档所有已知会话 — 对齐 TS 端: archiveSession(compatId)
         // resume 模式下跳过归档，保留会话供下次 --continue 恢复
+        await ArchiveSessionsIfNeededAsync().ConfigureAwait(false);
+
+        // 注销环境
+        // 对齐 TS 端: resumable shutdown — resume 模式下跳过注销，保留环境供下次恢复
+        await DeregisterEnvironmentAsync().ConfigureAwait(false);
+
+        // 清除崩溃恢复指针 + 停止刷新定时器
+        // 对齐 TS 端: resumable shutdown — resume 模式下保留指针文件供下次 --continue
+        await _owner.Services.PointerManager.ClearPointerAsync(_owner.Run.IsResuming, _owner._deps.Config.SpawnMode, _owner._deps.WorkingDirectory).ConfigureAwait(false);
+        _owner.Services.PointerManager.StopRefreshTimer();
+
+        _owner.Services.Logger?.LogInformation("BridgeMain: shutdown complete");
+    }
+
+    private async Task ArchiveSessionsIfNeededAsync() {
+        // resume 模式下跳过归档，保留会话供下次 --continue 恢复
         if (!_owner.Run.IsResuming && _owner._deps.ArchiveSession is not null) {
             var sessionsToArchive = _owner.Services.Tracker.Sessions.GetAllCompatIds().ToList();
             if (sessionsToArchive.Count > 0) {
@@ -94,29 +110,21 @@ internal sealed class BridgeShutdownHandler {
                     }
                 }
             }
-
         } else if (_owner.Run.IsResuming && !_owner.Run.FatalExit) {
             _owner.Services.Logger?.LogInformation($"Resume this session by running `{BrandConstants.CliCommandName} remote-control --continue`");
             _owner.Services.Logger?.LogDebug("BridgeMain: skipping archive+deregister to allow resume");
         }
+    }
 
-        // 注销环境
-        // 对齐 TS 端: resumable shutdown — resume 模式下跳过注销，保留环境供下次恢复
-        if (!_owner.Run.IsResuming && _owner.EnvironmentId is not null) {
-            try {
-                await _owner._deps.ApiClient.DeregisterEnvironmentAsync(
-                    _owner.EnvironmentId, CancellationToken.None).ConfigureAwait(false);
-                _owner.Services.Logger?.LogInformation("BridgeMain: environment deregistered");
-            } catch (Exception ex) {
-                _owner.Services.Logger?.LogWarning(ex, "BridgeMain: deregister failed (non-fatal)");
-            }
+    private async Task DeregisterEnvironmentAsync() {
+        if (_owner.Run.IsResuming || _owner.EnvironmentId is null) return;
+
+        try {
+            await _owner._deps.ApiClient.DeregisterEnvironmentAsync(
+                _owner.EnvironmentId, CancellationToken.None).ConfigureAwait(false);
+            _owner.Services.Logger?.LogInformation("BridgeMain: environment deregistered");
+        } catch (Exception ex) {
+            _owner.Services.Logger?.LogWarning(ex, "BridgeMain: deregister failed (non-fatal)");
         }
-
-        // 清除崩溃恢复指针 + 停止刷新定时器
-        // 对齐 TS 端: resumable shutdown — resume 模式下保留指针文件供下次 --continue
-        await _owner.Services.PointerManager.ClearPointerAsync(_owner.Run.IsResuming, _owner._deps.Config.SpawnMode, _owner._deps.WorkingDirectory).ConfigureAwait(false);
-        _owner.Services.PointerManager.StopRefreshTimer();
-
-        _owner.Services.Logger?.LogInformation("BridgeMain: shutdown complete");
     }
 }

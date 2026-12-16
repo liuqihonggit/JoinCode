@@ -576,25 +576,30 @@ public sealed class DoctorCommand : ChatCommandBase {
 
         sb.AppendLine($"  供应商: {TerminalColors.Success}{provider}{AnsiStyleEnumConstants.Reset}");
 
-        if (!string.IsNullOrEmpty(endpoint)) {
-            try {
-                using var http = new System.Net.Http.HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("DoctorCommand.TimeoutMs") };
-                var response = await http.GetAsync(endpoint, context.CancellationToken).ConfigureAwait(false);
-                if (response.IsSuccessStatusCode) {
-                    sb.AppendLine($"  端点: {TerminalColors.Success}可达 ({(int)response.StatusCode}){AnsiStyleEnumConstants.Reset}");
-                } else {
-                    sb.AppendLine($"  端点: {TerminalColors.Warning}响应异常 ({(int)response.StatusCode}){AnsiStyleEnumConstants.Reset}");
-                }
-            } catch (OperationCanceledException) {
-                sb.AppendLine($"  端点: {TerminalColors.Error}连接超时{AnsiStyleEnumConstants.Reset}");
-            } catch (Exception ex) {
-                sb.AppendLine($"  端点: {TerminalColors.Error}{ex.Message}{AnsiStyleEnumConstants.Reset}");
-            }
-        } else {
-            sb.AppendLine("  端点: 使用默认端点");
-        }
+        await AppendEndpointStatusAsync(sb, endpoint, context.CancellationToken).ConfigureAwait(false);
 
         sb.AppendLine($"  API 密钥: {TerminalColors.Success}已设置{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static async Task AppendEndpointStatusAsync(StringBuilder sb, string? endpoint, CancellationToken ct) {
+        if (string.IsNullOrEmpty(endpoint)) {
+            sb.AppendLine("  端点: 使用默认端点");
+            return;
+        }
+
+        try {
+            using var http = new System.Net.Http.HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("DoctorCommand.TimeoutMs") };
+            var response = await http.GetAsync(endpoint, ct).ConfigureAwait(false);
+            if (response.IsSuccessStatusCode) {
+                sb.AppendLine($"  端点: {TerminalColors.Success}可达 ({(int)response.StatusCode}){AnsiStyleEnumConstants.Reset}");
+            } else {
+                sb.AppendLine($"  端点: {TerminalColors.Warning}响应异常 ({(int)response.StatusCode}){AnsiStyleEnumConstants.Reset}");
+            }
+        } catch (OperationCanceledException) {
+            sb.AppendLine($"  端点: {TerminalColors.Error}连接超时{AnsiStyleEnumConstants.Reset}");
+        } catch (Exception ex) {
+            sb.AppendLine($"  端点: {TerminalColors.Error}{ex.Message}{AnsiStyleEnumConstants.Reset}");
+        }
     }
 
     private static void AppendPermissionConfig(StringBuilder sb, ChatCommandContext context, List<string> issues) {

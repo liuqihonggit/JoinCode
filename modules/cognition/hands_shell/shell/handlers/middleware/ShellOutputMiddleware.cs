@@ -32,7 +32,7 @@ public sealed partial class ShellOutputMiddleware : ServiceEntity, IShellMiddlew
         var shellType = context.Provider.Kind.Id;
 
         if (result.Interrupted) {
-            ToolTelemetryHelper.RecordToolCount(_telemetryService, "shell.execution.count", new Dictionary<string, string> { ["shell"] = shellType, ["operation"] = "execute", ["result"] = "interrupted" });
+            RecordExecutionCount(shellType, "interrupted");
             var interruptDiag = BuildInterruptedDiagnostic(context.Command, result.ExitCode ?? -1);
             context.Result = ToolResultBuilder.Error()
                 .WithText(BuildOutputResponse(result, context.Command))
@@ -44,31 +44,16 @@ public sealed partial class ShellOutputMiddleware : ServiceEntity, IShellMiddlew
             return;
         }
 
-        if (ShellImageOutputDetector.IsImageOutput(result.Stdout)) {
-            var parsed = ShellImageOutputDetector.ParseDataUri(result.Stdout);
-            if (parsed is { } img) {
-                var (resizedMediaType, resizedBase64Data) = (await ShellImageOutputDetector.ResizeIfOversizedAsync(img.MediaType, img.Base64Data).ConfigureAwait(false)) ?? img;
-                ToolTelemetryHelper.RecordToolCount(_telemetryService, "shell.execution.count", new Dictionary<string, string> { ["shell"] = shellType, ["operation"] = "execute", ["result"] = "ok" });
-                context.Result = new ToolResult {
-                    Content = [new ToolContent { Type = ToolContentType.Image, Data = resizedBase64Data, MimeType = resizedMediaType }],
-                    IsImage = true,
-                    EntityMetadata = BuildShellEntityMetadata(result),
-                };
-                return;
-            }
+        if (await TryBuildImageResultAsync(result, shellType).ConfigureAwait(false) is { } imageResult) {
+            context.Result = imageResult;
+            return;
         }
 
-        var output = BuildOutputResponse(result, context.Command);
-
-        var hintResult = ShellPluginHintExtractor.Extract(output, context.Command);
-        if (hintResult.Hints.Count > 0) {
-            _telemetryService?.RecordCount("shell.hints.detected", new Dictionary<string, string> { ["type"] = string.Join(",", hintResult.Hints.Select(h => h.Type)) }, description: "Shell plugin hints detected");
-        }
-        output = hintResult.StrippedOutput;
+        var output = ProcessPluginHints(BuildOutputResponse(result, context.Command), context.Command);
 
         var interpretation = InterpretCommandResult(context.Command, result.ExitCode ?? 0, result.Stdout ?? string.Empty, result.Stderr ?? string.Empty);
         if (interpretation.IsError) {
-            ToolTelemetryHelper.RecordToolCount(_telemetryService, "shell.execution.count", new Dictionary<string, string> { ["shell"] = shellType, ["operation"] = "execute", ["result"] = "failed" });
+            RecordExecutionCount(shellType, "failed");
             var failedDiag = BuildCommandFailedDiagnostic(context.Command, result.ExitCode ?? -1);
             context.Result = ToolResultBuilder.Error()
                 .WithText(output)
@@ -79,13 +64,38 @@ public sealed partial class ShellOutputMiddleware : ServiceEntity, IShellMiddlew
             return;
         }
 
-        ToolTelemetryHelper.RecordToolCount(_telemetryService, "shell.execution.count", new Dictionary<string, string> { ["shell"] = shellType, ["operation"] = "execute", ["result"] = "ok" });
+        RecordExecutionCount(shellType, "ok");
         context.Result = ToolResultBuilder.Success()
             .WithText(output)
             .WithEntityMetadata(EntityMetadataEntry.Int("exit_code", result.ExitCode ?? 0))
             .WithEntityMetadata(EntityMetadataEntry.Long("execution_time_ms", (long)result.ExecutionTime.TotalMilliseconds))
             .Build();
-        return;
+    }
+
+    private void RecordExecutionCount(string shellType, string resultKind) =>
+        ToolTelemetryHelper.RecordToolCount(_telemetryService, "shell.execution.count", new Dictionary<string, string> { ["shell"] = shellType, ["operation"] = "execute", ["result"] = resultKind });
+
+    private async Task<ToolResult?> TryBuildImageResultAsync(SystemActuatorExecutionResult result, string shellType) {
+        if (!ShellImageOutputDetector.IsImageOutput(result.Stdout)) return null;
+
+        var parsed = ShellImageOutputDetector.ParseDataUri(result.Stdout);
+        if (parsed is not { } img) return null;
+
+        var (resizedMediaType, resizedBase64Data) = (await ShellImageOutputDetector.ResizeIfOversizedAsync(img.MediaType, img.Base64Data).ConfigureAwait(false)) ?? img;
+        RecordExecutionCount(shellType, "ok");
+        return new ToolResult {
+            Content = [new ToolContent { Type = ToolContentType.Image, Data = resizedBase64Data, MimeType = resizedMediaType }],
+            IsImage = true,
+            EntityMetadata = BuildShellEntityMetadata(result),
+        };
+    }
+
+    private string ProcessPluginHints(string output, string command) {
+        var hintResult = ShellPluginHintExtractor.Extract(output, command);
+        if (hintResult.Hints.Count > 0) {
+            _telemetryService?.RecordCount("shell.hints.detected", new Dictionary<string, string> { ["type"] = string.Join(",", hintResult.Hints.Select(h => h.Type)) }, description: "Shell plugin hints detected");
+        }
+        return hintResult.StrippedOutput;
     }
 
     /// <summary>

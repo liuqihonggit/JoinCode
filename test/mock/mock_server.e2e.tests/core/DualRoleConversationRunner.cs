@@ -661,11 +661,36 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         sb.AppendLine("  \"default_response\": \"(script exhausted)\",");
         sb.AppendLine("  \"scripted_turns\": [");
 
+        AppendTurnEntries(sb, script);
+
+        sb.AppendLine();
+        // 追加额外脚本轮次 — 用于子进程（subagent）的 LLM 调用
+        if (script.MockServerExtraTurns is { Count: > 0 }) {
+            foreach (var extraTurn in script.MockServerExtraTurns) {
+                sb.AppendLine(",");
+                AppendMockTurn(sb,
+                    !string.IsNullOrEmpty(extraTurn.AiResponse.ThinkingContent) ? extraTurn.AiResponse.ThinkingContent : null,
+                    toolCalls: extraTurn.AiResponse.ToolCalls,
+                    textResponse: extraTurn.AiResponse.TextResponse,
+                    followUp: extraTurn.AiResponse.FollowUpText);
+            }
+        } else if (script.MockServerExtraTextResponses is { Count: > 0 }) {
+            foreach (var extraText in script.MockServerExtraTextResponses) {
+                sb.AppendLine(",");
+                AppendMockTurn(sb, thinkingContent: null, toolCalls: null, textResponse: extraText, followUp: null);
+            }
+        }
+
+        sb.AppendLine("  ]");
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    private void AppendTurnEntries(StringBuilder sb, ConversationScript script) {
         var isFirst = true;
         for (var i = 0; i < script.Turns.Count; i++) {
             var turn = script.Turns[i];
             var hasToolCalls = turn.AiResponse.ToolCalls is { Count: > 0 };
-            var hasText = !string.IsNullOrEmpty(turn.AiResponse.TextResponse);
             var hasFollowUp = !string.IsNullOrEmpty(turn.AiResponse.FollowUpText);
             var hasThinking = !string.IsNullOrEmpty(turn.AiResponse.ThinkingContent);
 
@@ -697,28 +722,6 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
                     httpStatusCode: turn.AiResponse.HttpStatusCode);
             }
         }
-
-        sb.AppendLine();
-        // 追加额外脚本轮次 — 用于子进程（subagent）的 LLM 调用
-        if (script.MockServerExtraTurns is { Count: > 0 }) {
-            foreach (var extraTurn in script.MockServerExtraTurns) {
-                sb.AppendLine(",");
-                AppendMockTurn(sb,
-                    !string.IsNullOrEmpty(extraTurn.AiResponse.ThinkingContent) ? extraTurn.AiResponse.ThinkingContent : null,
-                    toolCalls: extraTurn.AiResponse.ToolCalls,
-                    textResponse: extraTurn.AiResponse.TextResponse,
-                    followUp: extraTurn.AiResponse.FollowUpText);
-            }
-        } else if (script.MockServerExtraTextResponses is { Count: > 0 }) {
-            foreach (var extraText in script.MockServerExtraTextResponses) {
-                sb.AppendLine(",");
-                AppendMockTurn(sb, thinkingContent: null, toolCalls: null, textResponse: extraText, followUp: null);
-            }
-        }
-
-        sb.AppendLine("  ]");
-        sb.AppendLine("}");
-        return sb.ToString();
     }
 
     /// <summary>

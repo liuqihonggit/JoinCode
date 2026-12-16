@@ -27,6 +27,22 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
         }
         Diag.WriteLifecycle("[DIAG-SEC-REVIEW] gitRunner resolved");
 
+        var (gitStatus, gitDiffNames, gitLog, gitDiff) = await CollectGitContextAsync(context, fs, gitRunner).ConfigureAwait(false);
+
+        if (string.IsNullOrWhiteSpace(gitStatus) && string.IsNullOrWhiteSpace(gitDiff)) {
+            TerminalHelper.WriteLine("没有要审查的变更");
+            Diag.WriteLifecycle("[DIAG-SEC-REVIEW] no changes, returning early");
+            return ChatCommandResult.Continue();
+        }
+
+        var prompt = BuildSecurityReviewPrompt(gitStatus, gitDiffNames, gitLog, gitDiff);
+        await SendReviewPromptAsync(context, prompt).ConfigureAwait(false);
+
+        Diag.WriteLifecycle("[DIAG-SEC-REVIEW] ExecuteAsync returning Continue");
+        return ChatCommandResult.Continue();
+    }
+
+    private static async Task<(string GitStatus, string GitDiffNames, string GitLog, string GitDiff)> CollectGitContextAsync(ChatCommandContext context, IFileSystem fs, IGitCommandRunner gitRunner) {
         Diag.WriteLifecycle("[DIAG-SEC-REVIEW] git status --porcelain start");
         var gitStatus = await RunGitCommandAsync($"{GitSubCommand.Status.ToValue()} --porcelain", context.CancellationToken, fs, gitRunner).ConfigureAwait(false);
         Diag.WriteLifecycle($"[DIAG-SEC-REVIEW] git status --porcelain end, len={gitStatus.Length}");
@@ -49,14 +65,10 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
             Diag.WriteLifecycle($"[DIAG-SEC-REVIEW] git diff --cached end, len={gitDiff.Length}");
         }
 
-        if (string.IsNullOrWhiteSpace(gitStatus) && string.IsNullOrWhiteSpace(gitDiff)) {
-            TerminalHelper.WriteLine("没有要审查的变更");
-            Diag.WriteLifecycle("[DIAG-SEC-REVIEW] no changes, returning early");
-            return ChatCommandResult.Continue();
-        }
+        return (gitStatus, gitDiffNames, gitLog, gitDiff);
+    }
 
-        var prompt = BuildSecurityReviewPrompt(gitStatus, gitDiffNames, gitLog, gitDiff);
-
+    private static async Task SendReviewPromptAsync(ChatCommandContext context, string prompt) {
         try {
             TerminalHelper.WriteLine($"{TerminalColors.Primary}正在执行安全审查...{AnsiStyleEnumConstants.Reset}");
             Diag.WriteLifecycle("[DIAG-SEC-REVIEW] SendMessageAsync start (LLM call)");
@@ -72,9 +84,6 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
             Diag.WriteLifecycle($"[DIAG-SEC-REVIEW] SendMessageAsync EXCEPTION: {ex.GetType().Name}: {ex.Message}");
             ChatCommandBase.HandleError("安全审查", ex);
         }
-
-        Diag.WriteLifecycle("[DIAG-SEC-REVIEW] ExecuteAsync returning Continue");
-        return ChatCommandResult.Continue();
     }
 
     private static string BuildSecurityReviewPrompt(

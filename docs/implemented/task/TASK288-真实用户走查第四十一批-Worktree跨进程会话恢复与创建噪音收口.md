@@ -1,4 +1,4 @@
-# TASK287 真实用户走查第四十一批 — Worktree 跨进程会话恢复与创建噪音收口
+# TASK288 真实用户走查第四十一批 — Worktree 跨进程会话恢复与创建噪音收口
 
 - 起点：`w2 = 824de3a4d`（TASK286 / PR #1059 已合并）。
 - 方式：真实 `jcc.exe -p` 在 Git worktree 目录（`D:\project\w2` 本身挂载于主仓库 `D:\project\JoinCode`）隔离 `JCC_APP_DATA_FOLDER` 下走查 `/worktree` 全链路，再以新进程复验创建、列表、状态、移除。

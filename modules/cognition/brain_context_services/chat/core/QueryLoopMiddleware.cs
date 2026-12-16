@@ -175,6 +175,7 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
     private QueryOptions BuildQueryOptions(ChatMiddlewareContext context, ConcurrentQueue<ChatStreamEvent> steerEvents) => new() {
         SessionId = context.SessionId,
         RequireRoundGate = context.RequireRoundGate,
+        SkipDToTPreCheck = context.SkipDToTPreCheck,
         ExecutionOverrides = context.ExecutionSettings,
         ModelId = context.ToolUseContext.ModelOverride,
         EffortLevel = EffortLevelHelper.ParseEffortLevel(context.ToolUseContext.Effort),

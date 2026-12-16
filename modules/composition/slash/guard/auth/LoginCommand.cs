@@ -44,6 +44,21 @@ public sealed class LoginCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        if (args.Length == 0 && (context.Prompt is null || context.ReadPassword is null)) {
+            var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));
+            var providers = registry?.GetRegisteredProviders() ?? [];
+            if (providers.Length == 0) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未配置任何 AI 服务供应商{AnsiStyleEnumConstants.Reset}");
+                TerminalHelper.WriteLine($"请在 {AppDataConstants.Paths.SettingsFilePath} 的 vendor 节点添加配置后重试");
+                return ChatCommandResult.Continue();
+            }
+
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}当前环境没有交互式输入通道，请显式指定供应商{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"支持的提供商: {string.Join(", ", providers)}");
+            TerminalHelper.WriteLine("用法: /login <provider>；查看登录状态: /login status；在交互式终端直接运行 /login 可按列表选择。");
+            return ChatCommandResult.Continue();
+        }
+
         var providerName = args.Length > 0
             ? args[0].ToLowerInvariant()
             : PickProviderName(context);
@@ -73,7 +88,7 @@ public sealed class LoginCommand : ChatCommandBase {
 
             TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的提供商: {providerName}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"支持的提供商: {string.Join(", ", providers)}");
-            TerminalHelper.WriteLine("不带参数运行 /login 可按列表选择，例如直接输入供应商名称或序号。");
+            TerminalHelper.WriteLine("在交互式终端不带参数运行 /login 可按列表选择，例如直接输入供应商名称或序号。");
             return ChatCommandResult.Continue();
         }
 

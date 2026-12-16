@@ -48,6 +48,12 @@ public sealed class QueryOptions {
     public bool RequireRoundGate { get; init; }
 
     /// <summary>
+    /// 跳过 D-ToT 确定性前置检查 — 斜杠命令的一次性内部提示词不是用户任务输入，
+    /// 不应被意图追问门截断，也不能写入会话的 D-ToT 快照污染后续对话。
+    /// </summary>
+    public bool SkipDToTPreCheck { get; init; }
+
+    /// <summary>
     /// 执行设置覆盖 — TASK103：ChatService 路由到 QueryEngine 时透传原 ChatOptionsFactory 的产物
     /// （温度/反思开关/延迟工具等），避免灰度后端丢失聊天侧执行设置。null = 使用 QueryEngineConfig。
     /// </summary>

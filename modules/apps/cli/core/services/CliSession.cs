@@ -419,27 +419,29 @@ public sealed class CliSession {
                 var response = TerminalHelper.ReadLine();
                 return response?.ToLowerInvariant() == "y";
             },
-            Prompt = msg => {
-                if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) return null;
-                TerminalHelper.WriteRaw(msg);
-                return TerminalHelper.ReadLine();
-            },
-            ReadPassword = prompt => {
-                if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) return string.Empty;
-                TerminalHelper.WriteRaw(prompt);
-                var password = new StringBuilder();
-                while (true) {
-                    var key = TerminalHelper.ReadKey(true);
-                    if (key.Key == ConsoleKey.Enter) break;
-                    if (key.Key == ConsoleKey.Backspace) {
-                        if (password.Length > 0) password.Remove(password.Length - 1, 1);
-                    } else {
-                        password.Append(key.KeyChar);
+            Prompt = Core.Utils.TestEnvironmentDetector.IsNonInteractive
+                ? null
+                : msg => {
+                    TerminalHelper.WriteRaw(msg);
+                    return TerminalHelper.ReadLine();
+                },
+            ReadPassword = Core.Utils.TestEnvironmentDetector.IsNonInteractive
+                ? null
+                : prompt => {
+                    TerminalHelper.WriteRaw(prompt);
+                    var password = new StringBuilder();
+                    while (true) {
+                        var key = TerminalHelper.ReadKey(true);
+                        if (key.Key == ConsoleKey.Enter) break;
+                        if (key.Key == ConsoleKey.Backspace) {
+                            if (password.Length > 0) password.Remove(password.Length - 1, 1);
+                        } else {
+                            password.Append(key.KeyChar);
+                        }
                     }
+                    TerminalHelper.NewLine();
+                    return password.ToString();
                 }
-                TerminalHelper.NewLine();
-                return password.ToString();
-            }
         };
 
         var originalOut = TerminalHelper.Out;

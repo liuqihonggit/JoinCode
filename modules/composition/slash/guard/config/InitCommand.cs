@@ -20,6 +20,9 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
     /// <summary>展示给用户的规则文件位置（统一正斜杠）。</summary>
     private static string RulesDisplayPath => RulesRelativePath.Replace('\\', '/');
 
+    /// <summary>模型不可用时 ChatService 的通用兜底正文 — 不是模型产出，必须按“未返回内容”处理。</summary>
+    private const string EmptyResponseFallback = "抱歉，我无法生成回复。";
+
     private readonly IModelConfigLoader? _modelConfigLoader = modelConfigLoader;
 
     /// <summary>
@@ -88,16 +91,16 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
 
         var result = await context.GetCommandServices().ChatService.SendMessageAsync(prompt, context.CancellationToken).ConfigureAwait(false);
 
-        if (result is not null) {
+        if (!string.IsNullOrWhiteSpace(result) && !result.StartsWith(EmptyResponseFallback, StringComparison.Ordinal)) {
             TerminalHelper.NewLine();
             if (fs.FileExists(rulesFile)) {
                 TerminalHelper.WriteLine($"项目规则已生成，请检查 {RulesDisplayPath}");
             } else {
                 // 模型答复 ≠ 文件已写入：旧实现无论有没有落盘都报成功，用户以为规则生效了
-                TerminalHelper.WriteLine($"{TerminalColors.Warning}模型没有写入 {RulesDisplayPath}，请重试或手动创建该文件{AnsiStyleEnumConstants.Reset}");
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}模型返回了文本但没有写入 {RulesDisplayPath}，请重试或手动创建该文件{AnsiStyleEnumConstants.Reset}");
             }
         } else {
-            // 未配置模型/网络不可用时 SendMessage 返回 null，旧实现什么都不说
+            // 未配置模型/网络不可用时 ChatService 返回非空兜底文案或 null，旧实现只看 null 会误报“模型没有写入”
             TerminalHelper.WriteLine($"{TerminalColors.Warning}AI 未返回内容（模型或网络不可用），项目规则未生成；可先用 /init quick 生成骨架{AnsiStyleEnumConstants.Reset}");
         }
     }

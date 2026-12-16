@@ -224,6 +224,7 @@ public sealed class LoginCommandTest {
             workflowConfig: new WorkflowConfig { Provider = new ProviderConfig { Vendor = "hub" } });
         var context = CommandTestHarness.CreateContext(
             services, arguments: "",
+            prompt: _ => "",
             readPassword: _ => "sk-hub-123");
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(
@@ -234,21 +235,25 @@ public sealed class LoginCommandTest {
     }
 
     [Fact]
-    public async Task Execute_EmptyArgs_ResolvesDefaultOpenAiProvider() {
+    public async Task Execute_EmptyArgs_NoInputChannel_ShowsProviderUsageInsteadOfDefaulting() {
         string? resolved = null;
         var registry = CreateRegistry(name => {
             resolved = name;
             return null;
-        }, "openai");
+        }, "openai", "deepseek");
         var services = CommandTestHarness.CreateServices(
             configureDi: di => di.AddSingleton(registry.Object));
         var context = CommandTestHarness.CreateContext(services, arguments: "");
 
-        var (result, _) = await CommandTestHarness.CaptureOutputAsync(
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
             () => new LoginCommand().ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        resolved.Should().Be("openai", "空参默认 provider 应为 VendorKind.OpenAi 的枚举值");
+        resolved.Should().BeNull("无交互通道时不能偷偷选 openai 再报空 Key");
+        output.Should().Contain("当前环境没有交互式输入通道");
+        output.Should().Contain("支持的提供商: openai, deepseek");
+        output.Should().Contain("用法: /login <provider>");
+        output.Should().Contain("/login status");
     }
 
     [Fact]

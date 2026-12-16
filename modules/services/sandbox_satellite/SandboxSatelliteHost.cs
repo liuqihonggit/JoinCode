@@ -114,19 +114,7 @@ public sealed class SandboxSatelliteHost : IAsyncDisposable {
             return;
         }
 
-        var builder = new IO.ProcessService.ProcessStartInfoBuilder(new IO.ProcessService.ProcessEncodingProvider());
-        var psi = builder.Build(new ProcessOptions {
-            FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/sh",
-            WorkingDirectory = execRequest.WorkingDirectory ?? _fs.GetCurrentDirectory(),
-            ArgumentList = [
-                OperatingSystem.IsWindows() ? "/c" : "-c",
-                OperatingSystem.IsWindows()
-                    ? execRequest.Command
-                    : EscapeForSingleQuotedShell(execRequest.Command)
-            ],
-            EnvironmentVariables = execRequest.EnvironmentVariables ?? new Dictionary<string, string>(),
-            SkipArgumentValidation = true,
-        });
+        var psi = BuildStartInfo(execRequest);
 
         using var process = Process.Start(psi);
         if (process is null) {
@@ -139,6 +127,27 @@ public sealed class SandboxSatelliteHost : IAsyncDisposable {
             return;
         }
 
+        await AssignProcessToSandboxAsync(process).ConfigureAwait(false);
+        await WriteExecutionResultAsync(process, request, execRequest.TimeoutMs, ct).ConfigureAwait(false);
+    }
+
+    private System.Diagnostics.ProcessStartInfo BuildStartInfo(SandboxExecuteRequest execRequest) {
+        var builder = new IO.ProcessService.ProcessStartInfoBuilder(new IO.ProcessService.ProcessEncodingProvider());
+        return builder.Build(new ProcessOptions {
+            FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/sh",
+            WorkingDirectory = execRequest.WorkingDirectory ?? _fs.GetCurrentDirectory(),
+            ArgumentList = [
+                OperatingSystem.IsWindows() ? "/c" : "-c",
+                OperatingSystem.IsWindows()
+                    ? execRequest.Command
+                    : EscapeForSingleQuotedShell(execRequest.Command)
+            ],
+            EnvironmentVariables = execRequest.EnvironmentVariables ?? new Dictionary<string, string>(),
+            SkipArgumentValidation = true,
+        });
+    }
+
+    private async Task AssignProcessToSandboxAsync(Process process) {
         if (OperatingSystem.IsWindows()) {
             EnsureInnerJobObject();
             if (_innerJobObject is not null && !_innerJobObject.AssignProcess(process.Id)) {
@@ -150,11 +159,14 @@ public sealed class SandboxSatelliteHost : IAsyncDisposable {
                 Console.Error.WriteLine($"[SandboxSatellite] 将子进程 {process.Id} 加入 cgroup 失败");
             }
         }
+    }
 
+    private static async Task WriteExecutionResultAsync(
+        Process process, SandboxIpcRequest request, int timeoutMs, CancellationToken ct) {
         var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
 
-        var completed = process.WaitForExit(execRequest.TimeoutMs);
+        var completed = process.WaitForExit(timeoutMs);
         if (!completed) {
             process.Kill(entireProcessTree: true);
         }

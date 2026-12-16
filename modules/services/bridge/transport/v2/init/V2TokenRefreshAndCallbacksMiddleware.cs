@@ -20,6 +20,35 @@ internal sealed partial class V2TokenRefreshAndCallbacksMiddleware : ServiceEnti
 
         var config = ctx.Config;
         var parameters = ctx.Parameters;
+        var state = CreateInitialState(ctx);
+        ctx.State = state;
+
+        // JWT 刷新调度器 — 对齐 TS 端 §5
+        var refresh = CreateRefreshScheduler(ctx, state, sessionId, credentials);
+        refresh.ScheduleFromExpiresIn(sessionId, credentials.ExpiresIn);
+        ctx.Refresh = refresh;
+
+        // 传输回调 — 对齐 TS 端 §6
+        BridgeRemoteCore.WireTransportCallbacks(transport, sessionId, parameters, config, ctx.Logger,
+            state, ctx.TransportFactory, refresh, ct);
+
+        // 连接传输
+        if (parameters.InitialMessages is { Length: > 0 }) {
+            state.FlushGate.Start();
+        }
+        transport.Connect();
+
+        // 设置全局桥句柄
+        var handle = CreateBridgeHandle(ctx, sessionId, credentials, transport, state, refresh);
+        BridgeHandle.SetHandle(handle);
+        ctx.Handle = handle;
+
+        return next(ctx, ct);
+    }
+
+    private static BridgeInitState CreateInitialState(V2BridgeInitContext ctx) {
+        var config = ctx.Config;
+        var parameters = ctx.Parameters;
         var state = new BridgeInitState {
             FlushGate = new BridgeFlushGate<string>(),
             RecentPostedUUIDs = new BoundedUUIDSet(config.UuidDedupBufferSize),
@@ -38,11 +67,14 @@ internal sealed partial class V2TokenRefreshAndCallbacksMiddleware : ServiceEnti
                 }
             }
         }
+        return state;
+    }
 
-        ctx.State = state;
-
-        // JWT 刷新调度器 — 对齐 TS 端 §5
-        var refresh = new BridgeTokenRefreshScheduler(
+    private static BridgeTokenRefreshScheduler CreateRefreshScheduler(
+        V2BridgeInitContext ctx, BridgeInitState state, string sessionId, BridgeRemoteCredentials credentials) {
+        var config = ctx.Config;
+        var parameters = ctx.Parameters;
+        return new BridgeTokenRefreshScheduler(
             new TokenRefreshOptions {
                 GetAccessToken = () => parameters.GetAccessToken(),
                 OnRefresh = (sid, oauthToken) => {
@@ -58,37 +90,26 @@ internal sealed partial class V2TokenRefreshAndCallbacksMiddleware : ServiceEnti
                 RefreshBufferMs = config.TokenRefreshBufferMs,
                 Logger = ctx.Logger,
             });
+    }
 
-        refresh.ScheduleFromExpiresIn(sessionId, credentials.ExpiresIn);
-        ctx.Refresh = refresh;
-
-        // 传输回调 — 对齐 TS 端 §6
-        BridgeRemoteCore.WireTransportCallbacks(transport, sessionId, parameters, config, ctx.Logger,
-            state, ctx.TransportFactory, refresh, ct);
-
-        // 连接传输
-        if (parameters.InitialMessages is { Length: > 0 }) {
-            state.FlushGate.Start();
-        }
-        transport.Connect();
-
-        // 设置全局桥句柄
-        var handle = new V2BridgeHandle(
+    private static V2BridgeHandle CreateBridgeHandle(
+        V2BridgeInitContext ctx,
+        string sessionId,
+        BridgeRemoteCredentials credentials,
+        IReplBridgeTransport transport,
+        BridgeInitState state,
+        BridgeTokenRefreshScheduler refresh) =>
+        new(
             new V2BridgeSessionContext {
                 Session = new BridgeSessionInfo { SessionId = sessionId, EnvironmentId = string.Empty, SessionIngressUrl = credentials.ApiBaseUrl },
                 State = state,
-                Parameters = parameters,
+                Parameters = ctx.Parameters,
             },
             new V2BridgeTransportContext {
                 Transport = transport,
                 HttpClient = ctx.HttpClient,
-                Config = config,
+                Config = ctx.Config,
                 Refresh = refresh,
             },
             ctx.Logger);
-        BridgeHandle.SetHandle(handle);
-        ctx.Handle = handle;
-
-        return next(ctx, ct);
-    }
 }

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **11** / 阈值 **6** / 参数 **1119** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **12** / 阈值 **6** / 参数 **1127** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -13,7 +13,7 @@
 | `abstractions` | 306 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 71 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
-| `cognition` | 184 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
+| `cognition` | 192 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 63 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 63 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
@@ -29,6 +29,7 @@
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
+| `Perception` | true | `JCC_PERCEPTION` | ReAct 循环感知状态（后台/远程/钩子/系统事件的有界投影与必达提示） |
 | `DToT` | true | `JCC_DTOT` | D-ToT 确定性前置检查 |
 | `DebugLog` | false | `JCC_DEBUGLOG` | 调试日志 |
 | `BackgroundWaitTarget` | true | `JCC_BG_WAIT_TARGET` | 后台等待目标身份与摘要分组 |
@@ -517,7 +518,7 @@
 | `V2ReplBridgeTransport.EventJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS` | 桥 v2 事件上传抖动范围（毫秒） |
 | `V2ReplBridgeTransport.EventMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE` | 桥 v2 事件上传最大队列深度 |
 
-### cognition（184）
+### cognition（192）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -606,6 +607,14 @@
 | `PdfPageRenderer.JpegQuality` | 80 | `JCC_PARAM_PDF_PAGE_RENDERER_JPEG_QUALITY` | PDF 页渲染 JPEG 质量（1-100） |
 | `PdfPageRenderer.RenderHeight` | 1100 | `JCC_PARAM_PDF_PAGE_RENDERER_RENDER_HEIGHT` | PDF 页渲染高度（像素） |
 | `PdfPageRenderer.RenderWidth` | 850 | `JCC_PARAM_PDF_PAGE_RENDERER_RENDER_WIDTH` | PDF 页渲染宽度（像素） |
+| `PerceptionSession.DeadReapGraceMs` | 5000 | `JCC_PARAM_PERCEPTION_SESSION_DEAD_REAP_GRACE_MS` | 死进程对账宽限（活跃毫秒）— 避免与正常注销收尾竞态 |
+| `PerceptionSession.MaxEventChars` | 240 | `JCC_PARAM_PERCEPTION_SESSION_MAX_EVENT_CHARS` | 单条感知事件文本上限（字符） |
+| `PerceptionSession.MaxHandles` | 6 | `JCC_PARAM_PERCEPTION_SESSION_MAX_HANDLES` | 单次感知最多列出的运行中句柄数 |
+| `PerceptionSession.MaxMustDeliverRounds` | 2 | `JCC_PARAM_PERCEPTION_SESSION_MAX_MUST_DELIVER_ROUNDS` | 收尾前必达事件回灌轮次上限 — 防止感知事件永久卡住收尾 |
+| `PerceptionSession.ReNotifyActiveMs` | 120000 | `JCC_PARAM_PERCEPTION_SESSION_RE_NOTIFY_ACTIVE_MS` | 运行中句柄重复提示间隔（活跃毫秒）— 无变化不重复注入 |
+| `PerceptionSession.SourceTimeoutMs` | 300 | `JCC_PARAM_PERCEPTION_SESSION_SOURCE_TIMEOUT_MS` | 单个感知源超时（毫秒）— 超时降级为 Unknown，不拖慢循环 |
+| `PerceptionSession.TotalBudgetMs` | 800 | `JCC_PARAM_PERCEPTION_SESSION_TOTAL_BUDGET_MS` | 单次感知总预算（毫秒）— 全部源并行收集的上限 |
+| `PerceptionSession.WarningActiveMs` | 30000 | `JCC_PARAM_PERCEPTION_SESSION_WARNING_ACTIVE_MS` | 运行中句柄首次告警阈值（活跃毫秒） |
 | `PlanSlugGenerator.MaxSlugRetries` | 10 | `JCC_PARAM_PLAN_SLUG_GENERATOR_MAX_SLUG_RETRIES` | MaxSlugRetries（cognition） |
 | `PreRequestBudgetGuardMiddleware.CjkCharsPerToken` | 1.5 | `JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_CJK_CHARS_PER_TOKEN` | CjkCharsPerToken（cognition） |
 | `PreRequestBudgetGuardMiddleware.EmergencyTargetRatio` | 0.5 | `JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_EMERGENCY_TARGET_RATIO` | EmergencyTargetRatio（cognition） |

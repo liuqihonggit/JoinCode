@@ -1,9 +1,65 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/cognition：184 项
+# parameters/cognition：192 项
 schema_version: 1
 
 parameters:
+  - key: PerceptionSession.SourceTimeoutMs
+    env: JCC_PARAM_PERCEPTION_SESSION_SOURCE_TIMEOUT_MS
+    type: long
+    default: 300
+    fail_safe: true
+    group: cognition
+    description: "单个感知源超时（毫秒）— 超时降级为 Unknown，不拖慢循环"
+  - key: PerceptionSession.TotalBudgetMs
+    env: JCC_PARAM_PERCEPTION_SESSION_TOTAL_BUDGET_MS
+    type: long
+    default: 800
+    fail_safe: true
+    group: cognition
+    description: "单次感知总预算（毫秒）— 全部源并行收集的上限"
+  - key: PerceptionSession.ReNotifyActiveMs
+    env: JCC_PARAM_PERCEPTION_SESSION_RE_NOTIFY_ACTIVE_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: cognition
+    description: "运行中句柄重复提示间隔（活跃毫秒）— 无变化不重复注入"
+  - key: PerceptionSession.WarningActiveMs
+    env: JCC_PARAM_PERCEPTION_SESSION_WARNING_ACTIVE_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "运行中句柄首次告警阈值（活跃毫秒）"
+  - key: PerceptionSession.MaxHandles
+    env: JCC_PARAM_PERCEPTION_SESSION_MAX_HANDLES
+    type: int
+    default: 6
+    fail_safe: true
+    group: cognition
+    description: "单次感知最多列出的运行中句柄数"
+  - key: PerceptionSession.MaxEventChars
+    env: JCC_PARAM_PERCEPTION_SESSION_MAX_EVENT_CHARS
+    type: int
+    default: 240
+    fail_safe: true
+    group: cognition
+    description: "单条感知事件文本上限（字符）"
+  - key: PerceptionSession.MaxMustDeliverRounds
+    env: JCC_PARAM_PERCEPTION_SESSION_MAX_MUST_DELIVER_ROUNDS
+    type: int
+    default: 2
+    fail_safe: true
+    group: cognition
+    description: "收尾前必达事件回灌轮次上限 — 防止感知事件永久卡住收尾"
+  - key: PerceptionSession.DeadReapGraceMs
+    env: JCC_PARAM_PERCEPTION_SESSION_DEAD_REAP_GRACE_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "死进程对账宽限（活跃毫秒）— 避免与正常注销收尾竞态"
   - key: CacheBreakDetector.CacheEvictionRelativeThreshold
     env: JCC_PARAM_CACHE_BREAK_DETECTOR_CACHE_EVICTION_RELATIVE_THRESHOLD
     type: double

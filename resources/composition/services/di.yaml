@@ -34,6 +34,9 @@ parts:
   # 后台现状投影（ADR 0198）— 每轮摘要 + 闸门 6 句柄校验
   - id: service/IBackgroundStatusDigest
     type: Core.DependencyInjection.BackgroundStatusDigestProvider
+  # 钩子失败汇聚（ADR 0216）— 只上报失败，不打开高噪声事件流
+  - id: service/IHookFailureSink
+    type: JoinCode.Abstractions.Hooks.HookFailureSink
   - id: service/SubAgentStallDefenseHostedService
     type: Core.DependencyInjection.SubAgentStallDefenseHostedService
   - id: service/SessionToolMapMonitoringHostedService

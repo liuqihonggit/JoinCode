@@ -17,6 +17,9 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private readonly Lazy<MiddlewarePipeline<QueryMiddlewareContext>> _pipeline;
     private readonly Lazy<ToolExecutionPolicy> _executionPolicy;
 
+    /// <summary>收尾前必达事件回灌上限 — 防止感知事件把循环永久卡在收尾前。</summary>
+    private static readonly int MaxPerceptionMustDeliverRounds = FeatureFlagCatalog.GetInt("PerceptionSession.MaxMustDeliverRounds");
+
     /// <summary>
     /// DI 构造函数 — 查询管道通过 IServiceProvider 延迟解析，避免在构造期
     /// 实例化管道中间件导致循环依赖
@@ -181,6 +184,32 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     ///（TASK071 query2-③ 防阻断/回灌死循环烧钱；TASK102 后续从硬编码改为可配）。</para>
     /// </summary>
     private async Task ExecuteCoreLoopAsync(QueryMiddlewareContext context, CancellationToken cancellationToken) {
+        var loopState = new QueryLoopStateMachine();
+        loopState.Transit(QueryLoopOperation.BeginQuery);
+        var perception = CreatePerceptionSession(context);
+        try {
+            await ExecuteCoreLoopCoreAsync(context, cancellationToken, loopState, perception).ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            if (!loopState.IsTerminal) {
+                loopState.Transit(QueryLoopOperation.Cancel);
+            }
+            throw;
+        } catch (Exception) {
+            if (!loopState.IsTerminal) {
+                loopState.Transit(QueryLoopOperation.Fail);
+            }
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// 核心循环主体 — 状态迁移经 <see cref="QueryLoopStateMachine"/> 唯一入口（ADR 0216）。
+    /// </summary>
+    private async Task ExecuteCoreLoopCoreAsync(
+        QueryMiddlewareContext context,
+        CancellationToken cancellationToken,
+        QueryLoopStateMachine loopState,
+        PerceptionSession? perception) {
         var retryCount = 0;
         var totalInputTokens = 0;
         var totalOutputTokens = 0;
@@ -188,6 +217,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         var totalCacheCreation = 0;
         var totalReasoning = 0;
         var stopHookReplies = 0;
+        var perceptionMustDeliverRounds = 0;
         var totalTurns = 0;
         // TASK102/TASK132 轮次闸门：状态机单源（计数器 + 推荐 + 熔断 + 完成终验）与已拦截收尾次数
         var roundGateSession = new RoundGateSession(RoundGatePolicy.ReadStrictMode());
@@ -205,6 +235,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             cancellationToken.ThrowIfCancellationRequested();
             totalTurns++;
 
+
             // 迭代开始回调（TASK103 — ChatService 查询后端步首注入 steer 输入）
             if (context.Options?.OnIterationStart is { } onIterationStart) {
                 await onIterationStart(context.ChatHistory, cancellationToken).ConfigureAwait(false);
@@ -216,9 +247,13 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             }
 
             if (context.ShouldStop) {
+                loopState.Transit(QueryLoopOperation.Fail);
                 break;
             }
 
+            // 感知阶段 — 有界收集后台/远程/钩子/系统事件；失败降级，不阻塞循环。
+            await InjectPerceptionAsync(perception, context, cancellationToken).ConfigureAwait(false);
+            loopState.Transit(QueryLoopOperation.PerceptionCompleted);
             QueryIterationResult? iterationResult = null;
             var success = false;
             context.HasEmittedStreamContent = false;
@@ -232,6 +267,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                     retryCount = 0;
                 } catch (Exception ex) when (retryCount < _config.Retry.MaxRetries && IsRetryable(ex) && !context.HasEmittedStreamContent) {
                     retryCount++;
+                    loopState.Transit(QueryLoopOperation.Retry);
                     var delay = CalculateRetryDelay(retryCount);
                     _logger?.LogWarning(ex, "[QueryEngine] 迭代执行失败，{RetryCount}/{MaxRetries} 次重试，等待 {DelayMs}ms",
                         retryCount, _config.Retry.MaxRetries, delay);
@@ -241,6 +277,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             }
 
             if (!success || iterationResult == null) {
+                loopState.Transit(QueryLoopOperation.Fail);
                 context.PublishOutput(QueryChunkFactory.BuildRetryExhaustedErrorChunk(_config.Retry.MaxRetries));
                 return;
             }
@@ -265,11 +302,13 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
 
             // 异常输出已注入纠正提示词 — 不进入收尾判定，直接下一轮重试
             if (iterationResult.RequestsAnotherTurn) {
+                loopState.Transit(QueryLoopOperation.NextIteration);
                 continue;
             }
 
             // 处理查询完成（无工具调用）
             if (iterationResult.ToolCalls.Count == 0) {
+                loopState.Transit(QueryLoopOperation.ResponseWithoutToolCalls);
                 // TASK102/TASK132 轮次闸门：未通过状态机终验 → 回灌阻断消息并继续一轮（独立于 Stop hook 计数）
                 switch (EvaluateRoundGateStop(requireRoundGate, roundGateSession, ref roundGateRejections, out var gateMaxRejections, out var gateVerdict)) {
                     case RoundGateStopDecision.Blocked:
@@ -278,6 +317,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                                 roundGateRejections, gateMaxRejections,
                                 gateVerdict.Reason ?? "未通过闸门终验", roundGateSession.Recommend()));
                         context.IsQueryComplete = false;
+                        loopState.Transit(QueryLoopOperation.StopBlocked);
                         continue;
 
                     case RoundGateStopDecision.Exhausted:
@@ -288,16 +328,29 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                         break;
                 }
 
+                // 收尾前最后一次必达复查 — 感知事件（钩子失败/睡眠恢复/失联）不得静默丢失（ADR 0216）
+                var mustDeliverText = await CollectMustDeliverAsync(perception, cancellationToken).ConfigureAwait(false);
+                if (ShouldBlockStopForMustDeliver(context, mustDeliverText, ref perceptionMustDeliverRounds, loopState)) {
+                    continue;
+                }
+
                 // 轮内注入未消费完时不得收尾（TASK103 — 对齐 chat 循环 HasPendingSteerInput）
                 if (context.Options?.HasPendingIterationInput?.Invoke() == true) {
                     context.IsQueryComplete = false;
+                    loopState.Transit(QueryLoopOperation.StopBlocked);
                     continue;
                 }
 
                 // 纯文本循环检测 — 命中则警告并继续一轮；连续命中达上限强制结束，避免 mainAgent 路径无干预。
                 var textLoopHandling = HandleTextLoop(context, iterationResult.Content, loopDetection, ref loopWarningCount);
-                if (textLoopHandling == LoopHandling.Stop) return;
-                if (textLoopHandling == LoopHandling.Continue) continue;
+                if (textLoopHandling == LoopHandling.Stop) {
+                    loopState.Transit(QueryLoopOperation.Fail);
+                    return;
+                }
+                if (textLoopHandling == LoopHandling.Continue) {
+                    loopState.Transit(QueryLoopOperation.StopBlocked);
+                    continue;
+                }
 
                 context.Stopwatch.Stop();
                 context.IsQueryComplete = true;
@@ -319,6 +372,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
 
                     context.StopHookBlockingMessages.Clear();
                     context.IsQueryComplete = false;
+                    loopState.Transit(QueryLoopOperation.StopBlocked);
                     continue;
                 }
 
@@ -336,10 +390,12 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                     }
                     : null;
                 // duration_api_ms 取 API 调用累计耗时（TASK103 #46）；墙上时间在日志里单独可见。
+                loopState.Transit(QueryLoopOperation.Complete);
                 context.PublishOutput(QueryChunkFactory.BuildCompletionChunk(content, context.ApiDurationMs, context.TotalToolCalls, totalTurns, context.TotalCostUsd, BuildCacheSafeParams(context), usage, QueryChunkFactory.MapFinishReasonToStopReason(iterationResult.FinishReason), iterationResult.ModelId, context.StructuredOutputFromTool));
                 return;
             }
 
+            loopState.Transit(QueryLoopOperation.ResponseWithToolCalls);
             // 依次执行本轮所有工具调用 — 并发安全工具合批并行，非并发安全工具独占批次（ADR 0160）
             var scheduledToolCalls = ScheduleToolCalls(iterationResult.ToolCalls, _config.MaxToolCallIterations - context.TotalToolCalls);
             var concurrencyClassifier = _serviceProvider?.GetService<IToolConcurrencyClassifier>();
@@ -413,6 +469,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                         if (context.StructuredOutputCallCount >= context.MaxStructuredOutputRetries) {
                             _logger?.LogWarning("[QueryEngine] StructuredOutput 合成工具调用次数超限: {Count}/{Max}",
                                 context.StructuredOutputCallCount, context.MaxStructuredOutputRetries);
+                            loopState.Transit(QueryLoopOperation.Fail);
                             context.PublishOutput(QueryChunkFactory.BuildStructuredOutputRetryExhaustedErrorChunk(context.MaxStructuredOutputRetries));
                             return;
                         }
@@ -440,18 +497,141 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
 
                 // 工具调用序列循环检测 — 本批工具结果已写入历史，注入警告后进入下一轮。
                 if (HandleToolCallLoop(context, scheduledToolCalls.GetRange(batchStart, batchEnd - batchStart), loopDetection, ref loopWarningCount, ref lastToolSignature, ref repeatedToolCount)) {
+                    loopState.Transit(QueryLoopOperation.Fail);
                     return;
                 }
                 batchStart = batchEnd;
             }
 
+            loopState.Transit(QueryLoopOperation.ToolsCompleted);
             if (context.ShouldBreak) {
+                loopState.Transit(QueryLoopOperation.Fail);
                 break;
             }
+            loopState.Transit(QueryLoopOperation.ObservationCompleted);
         }
 
+        if (!loopState.IsTerminal) {
+            loopState.Transit(QueryLoopOperation.Fail);
+        }
         _logger?.LogWarning("[QueryEngine] 达到最大工具调用次数限制: {Max}", _config.MaxToolCallIterations);
         context.PublishOutput(QueryChunkFactory.BuildMaxIterationErrorChunk(_config.MaxToolCallIterations));
+    }
+
+    /// <summary>
+    /// 创建本次查询的感知会话 — 未启用/未装配感知源时返回 null（保持旧行为）。
+    /// </summary>
+    /// <param name="context">查询上下文。</param>
+    /// <returns>感知会话或 null。</returns>
+    private PerceptionSession? CreatePerceptionSession(QueryMiddlewareContext context) {
+        if (!JccFeatureFlags.PerceptionEnabled) {
+            Diag.WriteLine("[PERCEPTION] disabled by JCC_PERCEPTION");
+            return null;
+        }
+
+        if (_serviceProvider is null) {
+            Diag.WriteLine("[PERCEPTION] skipped: no service provider");
+            return null;
+        }
+
+        var sources = _serviceProvider.GetService<IEnumerable<IPerceptionSource>>();
+        if (sources is null) {
+            Diag.WriteLine("[PERCEPTION] skipped: IPerceptionSource enumeration unavailable");
+            return null;
+        }
+
+        var sourceList = sources.ToList();
+        if (sourceList.Count == 0) {
+            Diag.WriteLine("[PERCEPTION] skipped: no sources registered");
+            return null;
+        }
+
+        var hasBackgroundDigest = context.ChatHistory.Any(message =>
+            message.Role == MessageRole.User
+            && (message.Content?.StartsWith(IBackgroundStatusDigest.MessageOpenTag, StringComparison.Ordinal) == true
+                || message.Content?.StartsWith(PerceptionSession.MessageOpenTag, StringComparison.Ordinal) == true));
+        Diag.WriteLine($"[PERCEPTION] session sources={sourceList.Count} backgroundAlreadyInjected={hasBackgroundDigest}");
+        return new PerceptionSession(sourceList, hasBackgroundDigest);
+    }
+
+    /// <summary>
+    /// 感知阶段注入 — 收集失败/超时只降级，不影响主循环。
+    /// </summary>
+    /// <param name="perception">感知会话（null=关闭）。</param>
+    /// <param name="context">查询上下文。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    private static async Task InjectPerceptionAsync(
+        PerceptionSession? perception, QueryMiddlewareContext context, CancellationToken cancellationToken) {
+        if (perception is null) {
+            return;
+        }
+
+        try {
+            var snapshot = await perception.CollectAsync(cancellationToken).ConfigureAwait(false);
+            var text = perception.Consume(snapshot);
+            if (text.Length == 0) {
+                return;
+            }
+
+            context.ChatHistory.AddUserMessage(text);
+            Diag.WriteLine($"[PERCEPTION] inject len={text.Length} handles={snapshot.Handles.Count} events={snapshot.Events.Count}");
+        } catch (OperationCanceledException) {
+            throw;
+        } catch (Exception ex) {
+            Diag.WriteLine($"[PERCEPTION] 注入失败已跳过: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 收尾前必达裁决 — 有待送达事件时回灌并阻止收尾，超过上限则发出警告后放行。
+    /// </summary>
+    /// <param name="context">查询上下文。</param>
+    /// <param name="mustDeliverText">必达注入文本。</param>
+    /// <param name="rounds">已回灌轮数。</param>
+    /// <param name="loopState">循环状态机。</param>
+    /// <returns>需要阻止收尾返回 true。</returns>
+    private static bool ShouldBlockStopForMustDeliver(
+        QueryMiddlewareContext context, string mustDeliverText, ref int rounds, QueryLoopStateMachine loopState) {
+        if (string.IsNullOrEmpty(mustDeliverText)) {
+            return false;
+        }
+
+        if (rounds >= MaxPerceptionMustDeliverRounds) {
+            context.PublishOutput(new QueryStreamChunk {
+                Type = AgentStreamChunkType.Content,
+                Content = $"⚠ 感知事件连续 {rounds} 轮未消费，本轮已强制结束（详见诊断日志）。"
+            });
+            return false;
+        }
+
+        rounds++;
+        context.ChatHistory.AddUserMessage(mustDeliverText);
+        Diag.WriteLine($"[PERCEPTION] 收尾前必达回灌 round={rounds}");
+        loopState.Transit(QueryLoopOperation.StopBlocked);
+        return true;
+    }
+
+    /// <summary>
+    /// 收尾前必达复查 — 只取必达事件，返回空串表示没有待送达事实。
+    /// </summary>
+    /// <param name="perception">感知会话（null=关闭）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>必达注入文本；无内容为空串。</returns>
+    private static async Task<string> CollectMustDeliverAsync(
+        PerceptionSession? perception, CancellationToken cancellationToken) {
+        if (perception is null) {
+            return string.Empty;
+        }
+
+        try {
+            var snapshot = await perception.CollectAsync(cancellationToken).ConfigureAwait(false);
+            return perception.Consume(snapshot, mustDeliverOnly: true);
+        } catch (OperationCanceledException) {
+            throw;
+        } catch (Exception ex) {
+            Diag.WriteLine($"[PERCEPTION] 必达复查失败已跳过: {ex.Message}");
+            return string.Empty;
+        }
     }
 
     // IQueryEngine 接口实现

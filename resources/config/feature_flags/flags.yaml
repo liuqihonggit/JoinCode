@@ -4,6 +4,13 @@
 schema_version: 1
 
 flags:
+  - key: Perception
+    env: JCC_PERCEPTION
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: ReAct 循环感知状态（后台/远程/钩子/系统事件的有界投影与必达提示）
   - key: DToT
     env: JCC_DTOT
     type: bool

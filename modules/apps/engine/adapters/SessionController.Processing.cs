@@ -328,14 +328,13 @@ public sealed partial class SessionController {
     }
 
     /// <summary>
-    /// 回写本回合增量 — 丢弃后台现状摘要（ADR 0198：摘要只服务当轮，
+    /// 回写本回合增量 — 丢弃后台现状/感知摘要（ADR 0198 / ADR 0216：摘要只服务当轮，
     /// 落库会让过期快照在历史与 transcript 里逐轮累积）。
     /// </summary>
     private static async Task PersistTurnDeltaAsync(IChatContextManager contextManager, AgentTurnSnapshot turn, CancellationToken ct) {
         foreach (var message in turn.EnumerateDelta()) {
-            if (message.Role == MessageRole.User
-                && message.Content?.StartsWith(IBackgroundStatusDigest.MessageOpenTag, StringComparison.Ordinal) == true) {
-                Diag.WriteLine("[BACKGROUND-DIGEST] 持久化增量跳过后台摘要（不落库）");
+            if (message.Role == MessageRole.User && ChatMessagePersister.IsTransientProjection(message.Content)) {
+                Diag.WriteLine("[TRANSIENT-PROJECTION] 持久化增量跳过临时感知/后台摘要（不落库）");
                 continue;
             }
             await ChatMessagePersister.PersistAsync(contextManager, message, ct).ConfigureAwait(false);

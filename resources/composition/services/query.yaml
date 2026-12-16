@@ -45,3 +45,12 @@ parts:
     type: Core.Query.ToolConcurrencyClassifier
   - id: service/IUsdBudgetManager
     type: Core.Query.UsdBudget.UsdBudgetManager
+  # 感知源（ADR 0216）— 同一接口 ID 注册多个实现，QueryEngine 按 IEnumerable<IPerceptionSource> 解析。
+  - id: service/IPerceptionSource
+    type: Core.Query.Perception.BackgroundPerceptionSource
+  - id: service/IPerceptionSource
+    type: Core.Query.Perception.HookPerceptionSource
+  - id: service/IPerceptionSource
+    type: Core.Query.Perception.SystemPerceptionSource
+  - id: service/IPerceptionSource
+    type: Core.Query.Perception.PendingConfirmationPerceptionSource

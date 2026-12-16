@@ -43,6 +43,8 @@ public enum ToolErrorCode {
     [EnumValue("CNL001")] CancelledByUser,
     [EnumValue("CNL002")] CancelledBySiblingError,
     [EnumValue("CNL003")] CancelledByTimeout,
+    // 时长参数防错门卫：AI 回传取消码主动作废本次调用（ADR 0216），非故障。
+    [EnumValue("CNL004")] DurationConfirmCancelled,
 }
 
 /// <summary>
@@ -87,5 +89,6 @@ public static class ToolErrorCodes {
         ToolErrorCode.CancelledByUser,
         ToolErrorCode.CancelledBySiblingError,
         ToolErrorCode.CancelledByTimeout,
+        ToolErrorCode.DurationConfirmCancelled,
     }.Select(code => code.ToValue()).ToFrozenSet(StringComparer.Ordinal);
 }

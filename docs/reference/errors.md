@@ -42,7 +42,7 @@
 | `GEN001` | `General` | 通用错误 | 未归类的一般错误 | 查看错误详情与日志 |
 | `GEN004` | `OperationCancelled` | 操作已取消 | 用户或上层取消导致操作中止 | 如需继续请重新发起操作 |
 
-## 工具错误码 ToolErrorCode（23）
+## 工具错误码 ToolErrorCode（25）
 
 | 错误码 | 枚举成员 | 标题 | 常见原因 | 下一步 |
 |---|---|---|---|---|
@@ -52,6 +52,7 @@
 | `SV002` | `SchemaValidationOutOfRange` | 参数超出范围 | 数值或长度超出 minimum/maximum 约束 | 将参数调整到 schema 允许的范围内 |
 | `SV003` | `SchemaValidationUnknownField` | 未知参数字段 | 传入了 schema 未声明的字段 | 移除拼写错误或多余的字段 |
 | `SV004` | `SchemaValidationFormatError` | 参数格式错误 | 值不符合 format 或 pattern 约束 | 按 schema 格式（路径、URL、枚举等）修正参数 |
+| `SV005` | `DurationConfirmRequired` | 时长参数需要二阶段确认 | 时长参数换算后超过确认阈值，需 AI 复核秒/毫秒数量级（工具未执行） | 原样重发并附确认码执行，或附取消码作废后重新发起 |
 | `PD001` | `PermissionDeniedByPolicy` | 被策略拒绝 | 工具策略或权限规则禁止此次调用 | 查看授权拒绝原因，必要时申请用户确认或调整策略 |
 | `PD002` | `PermissionDeniedByUser` | 被用户拒绝 | 用户在确认对话框中拒绝了此次调用 | 尊重用户决定，说明理由后再请求 |
 | `PD00B` | `PermissionDeniedByAgentRestriction` | 被代理限制拒绝 | 当前代理可用的工具或范围受限 | 在当前代理权限范围内调用，或交由主代理执行 |
@@ -69,3 +70,4 @@
 | `CNL001` | `CancelledByUser` | 用户取消 | 用户主动中止了操作 | 如需继续请重新发起操作 |
 | `CNL002` | `CancelledBySiblingError` | 因同批错误取消 | 并行或同批其他任务失败导致本任务取消 | 先修复同批失败项再重试 |
 | `CNL003` | `CancelledByTimeout` | 因超时取消 | 操作超过总时限被取消 | 缩短操作范围，或调整超时设置 |
+| `CNL004` | `DurationConfirmCancelled` | 时长参数确认已取消 | AI 回传取消码主动作废本次时长调用，工具未执行（受控结局，非故障） | 用正确的时长数值或改用其他命令重新发起，新调用不要带回传码 |

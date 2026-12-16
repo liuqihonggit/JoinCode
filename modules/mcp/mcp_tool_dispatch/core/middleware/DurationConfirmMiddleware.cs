@@ -43,14 +43,22 @@ public sealed partial class DurationConfirmMiddleware : ServiceEntity, IToolExec
 
         var decision = DurationConfirmGuard.Evaluate(context.ToolName, stringArgs, providedHash);
         if (decision.ShouldBlock) {
-            _logger.LogWarning("Tool {ToolName} duration confirm guard blocked: {Verdict}",
-                context.ToolName, decision.Decision);
-            context.Span?.SetStatus(TelemetryStatusCode.Error, "Duration confirm required");
+            // 取消是受控的正常结局（AI 回传取消码主动作废），不是故障：不标 Span Error、日志降级为 Information。
+            var isCancel = decision.Decision == DurationConfirmVerdict.Cancelled;
+            if (isCancel) {
+                _logger.LogInformation("Tool {ToolName} duration confirm cancelled by agent", context.ToolName);
+            } else {
+                _logger.LogWarning("Tool {ToolName} duration confirm guard blocked: {Verdict}",
+                    context.ToolName, decision.Decision);
+                context.Span?.SetStatus(TelemetryStatusCode.Error, "Duration confirm required");
+            }
             context.Result = ToolErrorJsonBuilder.ToToolResult(
-                ToolErrorType.SchemaValidation,
+                isCancel ? ToolErrorType.Cancelled : ToolErrorType.SchemaValidation,
                 decision.Message ?? "时长参数需要二次确认。",
                 context.ToolName,
-                errorCode: ToolErrorCode.DurationConfirmRequired);
+                errorCode: isCancel
+                    ? ToolErrorCode.DurationConfirmCancelled
+                    : ToolErrorCode.DurationConfirmRequired);
             return;
         }
 

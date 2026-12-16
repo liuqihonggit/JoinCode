@@ -48,6 +48,24 @@ public sealed class DurationConfirmMiddlewareTest {
     }
 
     [Fact]
+    public async Task TimeoutWithCancelHash_CancelsWithoutCallingNextLayer() {
+        var cancelHash = DurationConfirmGuard.ComputeCancelHash("Bash", "timeout", "300", DurationUnit.Seconds);
+        await using var middleware = new DurationConfirmMiddleware(NullLogger<DurationConfirmMiddleware>.Instance);
+        var context = CreateContext("Bash",
+            ("timeout", JsonSerializer.SerializeToElement(300)),
+            (DurationConfirmGuard.ConfirmHashParameter, JsonSerializer.SerializeToElement(cancelHash)));
+        var called = false;
+
+        await middleware.InvokeAsync(context, (_, _) => { called = true; return Task.CompletedTask; }, CancellationToken.None);
+
+        called.Should().BeFalse("取消码须短路，不执行工具");
+        context.Result.Should().NotBeNull();
+        context.Result!.ErrorCode.Should().Be(ToolErrorCode.DurationConfirmCancelled.ToValue());
+        context.Result.GetFirstText().Should().Contain("未执行");
+        context.Arguments.ContainsKey(DurationConfirmGuard.ConfirmHashParameter).Should().BeFalse("码须被消费");
+    }
+
+    [Fact]
     public async Task TimeoutWithinThreshold_Passes() {
         await using var middleware = new DurationConfirmMiddleware(NullLogger<DurationConfirmMiddleware>.Instance);
         var context = CreateContext("Bash", ("timeout", JsonSerializer.SerializeToElement(60)));

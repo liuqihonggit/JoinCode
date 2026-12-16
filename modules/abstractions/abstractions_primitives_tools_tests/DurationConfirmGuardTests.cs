@@ -28,7 +28,7 @@ public sealed class DurationConfirmGuardTests {
     }
 
     [Fact]
-    public void TimeoutAboveThreshold_FirstRound_RequiresConfirmation_WithFactsAndHash() {
+    public void TimeoutAboveThreshold_FirstRound_RequiresConfirmation_WithFactsAndDualHash() {
         var args = new Dictionary<string, string> { ["timeout"] = "300" };
 
         var result = DurationConfirmGuard.Evaluate("Bash", args, null);
@@ -36,9 +36,13 @@ public sealed class DurationConfirmGuardTests {
         result.Decision.Should().Be(DurationConfirmVerdict.RequireConfirmation);
         result.ConfirmHash.Should().NotBeNullOrWhiteSpace();
         result.ConfirmHash!.Length.Should().Be(6);
+        result.CancelHash.Should().NotBeNullOrWhiteSpace();
+        result.CancelHash!.Length.Should().Be(6);
+        result.CancelHash.Should().NotBe(result.ConfirmHash);
         result.Message.Should().Contain("300 秒");
         result.Message.Should().Contain("300000 毫秒");
-        result.Message.Should().Contain("#" + result.ConfirmHash);
+        result.Message.Should().Contain("确认码：#" + result.ConfirmHash);
+        result.Message.Should().Contain("取消码：#" + result.CancelHash);
     }
 
     [Fact]
@@ -59,7 +63,40 @@ public sealed class DurationConfirmGuardTests {
         var result = DurationConfirmGuard.Evaluate("Bash", changedArgs, oldHash);
 
         result.Decision.Should().Be(DurationConfirmVerdict.Mismatch);
-        result.Message.Should().Contain("确认码不匹配");
+        result.Message.Should().Contain("不匹配");
+    }
+
+    [Fact]
+    public void AboveThreshold_WithMatchingCancelHash_CancelsWithoutExecution() {
+        var args = new Dictionary<string, string> { ["timeout"] = "300" };
+        var cancelHash = DurationConfirmGuard.ComputeCancelHash("Bash", "timeout", "300", DurationUnit.Seconds);
+
+        var result = DurationConfirmGuard.Evaluate("Bash", args, cancelHash);
+
+        result.Decision.Should().Be(DurationConfirmVerdict.Cancelled);
+        result.ShouldBlock.Should().BeTrue("取消也须拦截，工具不执行");
+        result.Message.Should().Contain("未执行");
+        result.Message.Should().Contain("重新发起");
+    }
+
+    [Fact]
+    public void ChangedValueWithOldCancelHash_Mismatch() {
+        var oldCancelHash = DurationConfirmGuard.ComputeCancelHash("Bash", "timeout", "300", DurationUnit.Seconds);
+        var changedArgs = new Dictionary<string, string> { ["timeout"] = "3" };
+
+        var result = DurationConfirmGuard.Evaluate("Bash", changedArgs, oldCancelHash);
+
+        result.Decision.Should().Be(DurationConfirmVerdict.Mismatch, "取消码同样绑定原值，改值即失配");
+    }
+
+    [Fact]
+    public void CancelHashIsCaseInsensitive() {
+        var cancelHash = DurationConfirmGuard.ComputeCancelHash("Bash", "timeout", "300", DurationUnit.Seconds);
+        var args = new Dictionary<string, string> { ["timeout"] = "300" };
+
+        var result = DurationConfirmGuard.Evaluate("Bash", args, "#" + cancelHash.ToUpperInvariant());
+
+        result.Decision.Should().Be(DurationConfirmVerdict.Cancelled);
     }
 
     [Fact]

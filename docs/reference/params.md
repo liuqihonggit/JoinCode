@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **10** / 阈值 **6** / 参数 **1118** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **11** / 阈值 **6** / 参数 **1119** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -15,7 +15,7 @@
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 184 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
-| `guard` | 62 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
+| `guard` | 63 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 63 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
 | `native_gui` | 32 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
@@ -39,6 +39,7 @@
 | `DeletionConfirm` | true | `JCC_DELETION_CONFIRM` | 删除确认：只控制 DeletionConfirmNode 首次 hash 提示；Ask 授权与硬闸永远保留 |
 | `DeletionProtectSystemPaths` | true | `JCC_DELETION_PROTECT_SYSTEM_PATHS` | 删除路径黑名单（系统盘/Windows/Program Files/用户敏感目录/.git/数据库文件） |
 | `DeletionSoftDelete` | true | `JCC_DELETION_SOFT_DELETE` | 删除优先移入隔离区（.jcc/trash），保留期后再物理清除 |
+| `DurationConfirm` | true | `JCC_DURATION_CONFIRM` | 时长参数单位防错门卫（ADR 0216，超阈值秒/毫秒二阶段确认；显式 false 才关闭） |
 
 ## 安全阈值（thresholds）
 
@@ -741,7 +742,7 @@
 | `ToolTimeoutNotifier.TimeoutMs` | 180000 | `JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_TIMEOUT_MS` | ToolTimeoutNotifier Timeout（时长；默认 3 分钟） |
 | `WorktreeCommand.StaleTimeoutMs` | 604800000 | `JCC_PARAM_WORKTREE_COMMAND_STALE_TIMEOUT_MS` | WorktreeCommand StaleTimeout（时长；默认 7 天） |
 
-### guard（62）
+### guard（63）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -762,6 +763,7 @@
 | `DockerSandboxProvider.ContainerCreateTimeoutMs` | 30000 | `JCC_PARAM_DOCKER_SANDBOX_PROVIDER_CONTAINER_CREATE_TIMEOUT_MS` | Docker 沙箱创建容器超时（毫秒） |
 | `DockerSandboxProvider.ContainerRemoveTimeoutMs` | 10000 | `JCC_PARAM_DOCKER_SANDBOX_PROVIDER_CONTAINER_REMOVE_TIMEOUT_MS` | Docker 沙箱移除容器超时（毫秒） |
 | `DockerSandboxProvider.ExecuteTimeoutMs` | 30000 | `JCC_PARAM_DOCKER_SANDBOX_PROVIDER_EXECUTE_TIMEOUT_MS` | Docker 沙箱执行命令默认超时（毫秒） |
+| `DurationConfirmGuard.ConfirmAboveSeconds` | 120 | `JCC_PARAM_DURATION_CONFIRM_GUARD_CONFIRM_ABOVE_SECONDS` | 时长参数二阶段确认阈值（秒）：换算后超过此值要求回显确认码（ADR 0216） |
 | `FastModeService.DurationMs` | 300000 | `JCC_PARAM_FAST_MODE_SERVICE_DURATION_MS` | FastModeService Duration（时长；默认 5 分钟） |
 | `HookConditionEvaluator.RegexMatchTimeoutMs` | 500 | `JCC_PARAM_HOOK_CONDITION_EVALUATOR_REGEX_MATCH_TIMEOUT_MS` | 正则匹配超时（毫秒）— ReDoS 防护:超过此时间则视为恶意正则,抛 RegexMatchTimeoutException 被 MatchesPattern catch 后返回 false |
 | `HookEventBroadcaster.DurationMs` | 1000 | `JCC_PARAM_HOOK_EVENT_BROADCASTER_DURATION_MS` | HookEventBroadcaster Duration（时长；默认 1 秒） |

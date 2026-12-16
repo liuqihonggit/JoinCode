@@ -247,7 +247,10 @@ public static class CliNodeRunner {
             }
             var decision = DurationConfirmGuard.Evaluate(toolId, mutable, providedHash);
             if (decision.ShouldBlock) {
-                WriteError($"工具 '{toolId}' 时长参数防错门卫拦截：");
+                var isCancel = decision.Decision == DurationConfirmVerdict.Cancelled;
+                WriteError(isCancel
+                    ? $"工具 '{toolId}' 时长确认已取消（未执行）："
+                    : $"工具 '{toolId}' 时长参数防错门卫拦截：");
                 WriteError(decision.Message ?? "时长参数需要二次确认。");
                 return ExitInvalidArguments;
             }

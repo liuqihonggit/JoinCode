@@ -36,35 +36,42 @@ AI 调用工具填写时长参数时存在**单位混淆**风险：参数以「�
 - **触发阈值**：换算后的秒数 > `DurationConfirmGuard.ConfirmAboveSeconds`（yaml 默认 **120**）时进入二阶段；未超阈值直接放行。
 - **开关**：`JccFeatureFlags.DurationConfirmEnabled`，默认开；关闭时整个门卫 no-op（AGENTS §3.2-10）。
 
-### 2.2 二阶段协议（复刻 DeletionConfirmNode 语义）
+### 2.2 双向二阶段协议（复刻 DeletionConfirmNode 语义 + 取消支路）
 
 **第一轮**（未带 `duration_confirm_hash`）：
-- 门卫短路执行，返回带事实块的拒绝消息：
-  > 时长参数需要二次确认（第一轮）— 工具未执行。
+- 门卫短路执行，返回带事实块与**双码**的拒绝消息：
+  > 时长参数需要二阶段确认（第一轮）— 工具未执行。
   > 你输入了 `duration_seconds=120000`，即 120000 秒 = 120000000 毫秒。
-  > 确认码：`#A1B2C3`（仅用于防参数漂移，不是批准凭证）
-  > ✅ 单位无误：原样重发并附 `duration_confirm_hash=A1B2C3`
-  > ✅ 单位填错：改用正确单位的数值重新发起（视为新一轮第一轮）
-  > ❌ 禁止：改数值但沿用旧确认码 — 判为参数漂移并拒绝
+  > 确认码：`#A1B2C3` — 确认按此值执行
+  > 取消码：`#D4E5F6` — 作废本次调用，工具不执行
+  > ✅ 单位无误 / 确认执行：原样重发并附 `duration_confirm_hash=A1B2C3`
+  > ✅ 发现填错 / 改主意：原样重发并附 `duration_confirm_hash=D4E5F6` 取消本次，再自行重新发起
+  > ❌ 禁止：改数值但沿用旧码 — 判为参数漂移并拒绝
 
-**第二轮**（带 `duration_confirm_hash`）：
-- 参数值必须与第一轮**逐字一致**（防意图漂移），且 `duration_confirm_hash` 必须等于 `ComputeHash(工具键 + 参数名 + 参数值 + 单位)`；任一不符 → 继续拒绝并给出差异提示。
-- 两项都通过 → **放行**，并在交给 handler 前**消费掉** `duration_confirm_hash`（不误传给工具 schema）。
-- 放行只在本次调用有效，不持久化、不跨调用复用（与 ADR 0171 单次票据同语义）。
+**第二轮**（带 `duration_confirm_hash`）：按提供的码分派为两条支路，都可以安全地"不执行"：
+- **确认支路**：提供的码 == `ComputeHash(工具键+参数名+原始值+单位)` → **放行**，执行工具。
+- **取消支路**：提供的码 == `ComputeCancelHash(工具键+参数名+原始值+单位)` → **取消判定**，工具**不执行**，返回结构化取消回执；AI 据此自行重新发起其他时长或命令。取消是**受控的正常结局**，不是失败/故障。
+- **漂移支路**：与两条支路的码都不匹配（含改数值、换单位、伪造）→ 继续拒绝并给出期望码提示。
+- 三条支路都要求参数值与第一轮**逐字一致**（码本身已绑定原值，天然实现）；放行/取消都在交付 handler 前**消费掉** `duration_confirm_hash`（不误传给 schema）。
+- 判定只在本次调用有效，不持久化、不跨调用复用（与 ADR 0171 单次票据同语义）。
+
+> **为何取消码也必须绑定原值**：若取消码是全局固定常量（如 `CANCEL`），AI 在后续任何一次调用里带上它就能作废那次调用——等于多开一条绕过口。取消码与确认码共用同一规范串、仅"用途盐"不同，既保证同值下两码可区分，又保证换值后旧取消码立即失配。
 
 ### 2.3 hash 算法（复用 ArgvHashNode）
 
-`ComputeHash = SHA256(规范串) 的前 6 位小写 hex`，规范串 = `工具键\0参数名\0原始值\0单位`。
+`ComputeHash = SHA256(规范串) 的前 6 位小写 hex`，规范串 = `工具键\0参数名\0原始值\0单位`；
+`ComputeCancelHash = SHA256(规范串\0cancel) 的前 6 位小写 hex` —— 与确认码共用绑定信息，仅多一段用途盐。
 
-- 目的不是加密，而是**防意图反推**：AI 必须真的解析出参数值才能算出确认码，无法凭自然语言意图蒙混；MTP 扰动导致第二轮参数变化时 hash 自动失配。
-- 确认码只防参数漂移，**不是批准凭证**；是否执行仍取决于门卫判定与权限管线。
+- 目的不是加密，而是**防意图反推**：AI 必须真的解析出参数值才能算出码，无法凭自然语言意图蒙混；MTP 扰动导致第二轮参数变化时码自动失配。
+- 两个码都只用于**协议分派与防参数漂移**，**不是批准凭证**；是否执行仍取决于门卫判定与权限管线。
+- 取消走 `ToolErrorType.Cancelled` + `ToolErrorCode.DurationConfirmCancelled`（CNL004，纳入 `IsExpectedOutcome`）：保留结构化回执给 AI 明确信号，但**不标 Span Error、不算崩溃快照红点**，与"用户取消"同级。
 
 ### 2.4 两条路径接入点
 
 | 路径 | 接入点 | 方式 |
 |------|--------|------|
-| 宿主 | 新增 `DurationConfirmMiddleware`，插入 `tool-execution-pipeline`，位于 `ArgumentRepairMiddleware` 之后、`SchemaValidationMiddleware` 之前（先消费确认参数再校验 schema） | 中间件 `context.Deny(事实块)` 短路；`RequireConfirmation` 不用（那是人类 Ask 语义，本门卫是 AI 自证） |
-| CLI local | `CliNodeRunner.RunLocalAsync` 调 handler 前调用同一 `DurationConfirmGuard`；命中第一轮则返回带确认码的非零退出 + 事实块 | 与宿主共用门卫实例口径 |
+| 宿主 | `DurationConfirmMiddleware`，插入 `tool-execution-pipeline`，位于 `ArgumentRepairMiddleware` 之后、`SchemaValidationMiddleware` 之前（先消费确认参数再校验 schema） | 中间件 `context.Result = 结构化回执` 短路：第一轮/漂移 → `SchemaValidation + SV005`；取消 → `Cancelled + CNL004`（不设 Span Error） |
+| CLI local | `CliNodeRunner.RunLocalAsync` 调 handler 前调用同一 `DurationConfirmGuard`；命中第一轮返回带双码的非零退出 + 事实块，命中取消返回明确的"已取消、未执行"文案 | 与宿主共用门卫实例口径 |
 
 两处都必须能读写「第二轮回传的 `duration_confirm_hash`」参数；CLI 侧通过 `--duration_confirm_hash` 传入。
 

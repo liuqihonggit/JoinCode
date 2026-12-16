@@ -90,8 +90,21 @@ public sealed class MarkdownWalker {
 
         var results = new List<MarkdownFileInfo>();
         var rootFullPath = Path.GetFullPath(rootPath);
+        var pending = new Stack<(string DirPath, string Namespace)>();
+        pending.Push((rootFullPath, string.Empty));
 
-        WalkDirectory(rootFullPath, rootFullPath, string.Empty, results);
+        while (pending.Count > 0) {
+            var (currentDirPath, currentNamespace) = pending.Pop();
+            var namespacePart = ProcessDirectory(rootFullPath, currentDirPath, currentNamespace, results);
+            if (namespacePart is null) continue;
+
+            var subDirs = _fs.GetDirectories(currentDirPath, "*", SearchOption.TopDirectoryOnly);
+            for (var i = subDirs.Length - 1; i >= 0; i--) {
+                var subDirPath = subDirs[i];
+                if (_excludeDirSet.Contains(Path.GetFileName(subDirPath))) continue;
+                pending.Push((subDirPath, namespacePart));
+            }
+        }
 
         return results;
     }
@@ -106,9 +119,9 @@ public sealed class MarkdownWalker {
         return Task.Run(() => Walk(rootPath), cancellationToken);
     }
 
-    private void WalkDirectory(string rootDirPath, string currentDirPath, string currentNamespace, List<MarkdownFileInfo> results) {
+    /// <summary>处理单个目录的 Markdown 文件；返回子目录应继承的命名空间，StopAtSkillDir 命中时返回 null（不再下钻）。</summary>
+    private string? ProcessDirectory(string rootDirPath, string currentDirPath, string currentNamespace, List<MarkdownFileInfo> results) {
         var currentDirName = _fs.GetDirectoryName(currentDirPath);
-        var relativePath = DirectoryHelper.GetRelativePath(rootDirPath, currentDirPath);
         var namespacePart = BuildNamespace(currentNamespace, currentDirName);
 
         // 检查当前目录是否包含SKILL.md
@@ -131,19 +144,8 @@ public sealed class MarkdownWalker {
             });
         }
 
-        // 如果当前目录有SKILL.md且设置了StopAtSkillDir，则不再递归子目录
-        if (_options.StopAtSkillDir && hasSkillFile)
-            return;
-
-        // 递归处理子目录
-        foreach (var subDirPath in _fs.GetDirectories(currentDirPath, "*", SearchOption.TopDirectoryOnly)) {
-            // 跳过排除的目录
-            var subDirName = Path.GetFileName(subDirPath);
-            if (_excludeDirSet.Contains(subDirName))
-                continue;
-
-            WalkDirectory(rootDirPath, subDirPath, namespacePart, results);
-        }
+        // 当前目录有SKILL.md且设置了StopAtSkillDir时不深入子目录
+        return _options.StopAtSkillDir && hasSkillFile ? null : namespacePart;
     }
 
     private static string BuildNamespace(string parentNamespace, string dirName) {

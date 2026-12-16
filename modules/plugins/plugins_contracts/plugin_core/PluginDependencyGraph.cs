@@ -49,15 +49,25 @@ public sealed class PluginDependencyGraph {
         var dependents = BuildDependentsMap(providerResolver);
         var order = new List<string>();
         var visited = new HashSet<string>();
-        Visit(root);
-        return order;
+        var stack = new Stack<(string Node, bool Expanded)>();
+        stack.Push((root, false));
 
-        void Visit(string n) {
-            if (!visited.Add(n)) return;
-            if (dependents.TryGetValue(n, out var ds))
-                foreach (var d in ds) Visit(d);
-            order.Add(n);
+        while (stack.Count > 0) {
+            var (node, expanded) = stack.Pop();
+            if (expanded) {
+                order.Add(node);
+                continue;
+            }
+            if (!visited.Add(node)) continue;
+
+            stack.Push((node, true));
+            if (!dependents.TryGetValue(node, out var ds)) continue;
+            var children = ds.ToList();
+            for (var i = children.Count - 1; i >= 0; i--) {
+                stack.Push((children[i], false));
+            }
         }
+        return order;
     }
 
     /// <summary>描述当前依赖关系(用于诊断)</summary>

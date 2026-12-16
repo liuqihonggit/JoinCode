@@ -341,15 +341,33 @@ public sealed class Dag<T> {
 
     private bool DfsFindPath(string current, string target, HashSet<string> visited, List<string> path) {
         if (current == target) return true;
+        if (!_adjacency.TryGetValue(current, out var start)) return false;
 
-        if (!_adjacency.TryGetValue(current, out var neighbors)) return false;
+        var frames = new Stack<(string Node, IEnumerator<string> Next, bool AddedPath)>();
+        frames.Push((current, start.GetEnumerator(), false));
 
-        foreach (var next in neighbors) {
-            if (!visited.Add(next)) continue;
-            path.Add(next);
-            if (DfsFindPath(next, target, visited, path))
-                return true;
-            path.RemoveAt(path.Count - 1);
+        while (frames.Count > 0) {
+            var frame = frames.Peek();
+            var descended = false;
+            while (frame.Next.MoveNext()) {
+                var next = frame.Next.Current;
+                if (!visited.Add(next)) continue;
+
+                path.Add(next);
+                if (next == target) return true;
+
+                if (_adjacency.TryGetValue(next, out var neighbors)) {
+                    frames.Push((next, neighbors.GetEnumerator(), true));
+                    descended = true;
+                    break;
+                }
+                path.RemoveAt(path.Count - 1);
+            }
+            if (descended) continue;
+
+            frames.Pop();
+            frame.Next.Dispose();
+            if (frame.AddedPath) path.RemoveAt(path.Count - 1);
         }
 
         return false;
@@ -357,27 +375,40 @@ public sealed class Dag<T> {
 
     private void DfsFindCycles(string nodeId, HashSet<string> visited, HashSet<string> stack, List<string> path, List<IReadOnlyList<string>> cycles) {
         if (stack.Contains(nodeId)) {
-            var cycleStart = path.IndexOf(nodeId);
-            if (cycleStart >= 0) {
-                var cycle = path.Skip(cycleStart).ToList();
-                cycles.Add(cycle);
-            }
+            RecordCycle(nodeId, path, cycles);
             return;
         }
-
         if (visited.Contains(nodeId)) return;
 
-        visited.Add(nodeId);
-        stack.Add(nodeId);
-        path.Add(nodeId);
+        var frames = new Stack<(string Node, IEnumerator<string>? Next)>();
+        PushFrame(nodeId);
 
-        if (_adjacency.TryGetValue(nodeId, out var neighbors)) {
-            foreach (var next in neighbors)
-                DfsFindCycles(next, visited, stack, path, cycles);
+        while (frames.Count > 0) {
+            var frame = frames.Peek();
+            if (frame.Next is not null && frame.Next.MoveNext()) {
+                var next = frame.Next.Current;
+                if (stack.Contains(next)) RecordCycle(next, path, cycles);
+                else if (!visited.Contains(next)) PushFrame(next);
+                continue;
+            }
+
+            frames.Pop();
+            frame.Next?.Dispose();
+            stack.Remove(frame.Node);
+            path.RemoveAt(path.Count - 1);
         }
 
-        stack.Remove(nodeId);
-        path.RemoveAt(path.Count - 1);
+        void PushFrame(string id) {
+            visited.Add(id);
+            stack.Add(id);
+            path.Add(id);
+            frames.Push((id, _adjacency.TryGetValue(id, out var neighbors) ? neighbors.GetEnumerator() : null));
+        }
+    }
+
+    private static void RecordCycle(string nodeId, List<string> path, List<IReadOnlyList<string>> cycles) {
+        var cycleStart = path.IndexOf(nodeId);
+        if (cycleStart >= 0) cycles.Add(path.Skip(cycleStart).ToList());
     }
 
     private void RemoveEdgeInternal(string edgeId) {

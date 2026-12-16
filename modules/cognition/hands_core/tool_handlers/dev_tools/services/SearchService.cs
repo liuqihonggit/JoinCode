@@ -347,25 +347,26 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
     }
 
     private static IReadOnlyList<string> ExpandBraces(string pattern) {
-        var openIndex = pattern.IndexOf('{');
-        if (openIndex == -1) {
-            return new List<string> { pattern };
-        }
-
-        var closeIndex = pattern.IndexOf('}', openIndex);
-        if (closeIndex == -1) {
-            // Unmatched brace, treat as literal
-            return new List<string> { pattern };
-        }
-
-        var prefix = pattern[..openIndex];
-        var suffix = pattern[(closeIndex + 1)..];
-        var alternatives = pattern[(openIndex + 1)..closeIndex].Split(',');
-
         var results = new List<string>();
-        foreach (var alt in alternatives) {
-            var expanded = ExpandBraces($"{prefix}{alt}{suffix}");
-            results.AddRange(expanded);
+        var pending = new Stack<string>();
+        pending.Push(pattern);
+
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            var openIndex = current.IndexOf('{');
+            var closeIndex = openIndex == -1 ? -1 : current.IndexOf('}', openIndex);
+            if (openIndex == -1 || closeIndex == -1) {
+                // 无括号或未闭合括号：按字面量处理
+                results.Add(current);
+                continue;
+            }
+
+            var prefix = current[..openIndex];
+            var suffix = current[(closeIndex + 1)..];
+            var alternatives = current[(openIndex + 1)..closeIndex].Split(',');
+            for (var i = alternatives.Length - 1; i >= 0; i--) {
+                pending.Push($"{prefix}{alternatives[i]}{suffix}");
+            }
         }
 
         return results;

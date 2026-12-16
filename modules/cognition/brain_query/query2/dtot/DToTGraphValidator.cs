@@ -112,37 +112,39 @@ internal static class DToTGraphValidator {
         var state = new Dictionary<string, int>(StringComparer.Ordinal); // 0=未访问 1=栈上 2=完成
 
         foreach (var root in graph.Nodes.Keys) {
-            if (!state.ContainsKey(root)) {
-                Visit(root);
+            if (state.ContainsKey(root)) continue;
+
+            var frames = new Stack<(string NodeId, IEnumerator<string> Targets)>();
+            state[root] = 1;
+            frames.Push((root, GetTargets(graph, root)));
+
+            while (frames.Count > 0) {
+                var frame = frames.Peek();
+                if (!frame.Targets.MoveNext()) {
+                    state[frame.NodeId] = 2;
+                    frames.Pop();
+                    frame.Targets.Dispose();
+                    continue;
+                }
+
+                var to = frame.Targets.Current;
+                state.TryGetValue(to, out var targetState);
+                if (targetState == 0) {
+                    state[to] = 1;
+                    frames.Push((to, GetTargets(graph, to)));
+                } else if (targetState == 1) {
+                    backEdges.Add((frame.NodeId, to));
+                }
             }
         }
 
         return backEdges;
 
-        void Visit(string nodeId) {
-            state[nodeId] = 1;
-            foreach (var transition in graph.Nodes[nodeId].Transitions) {
-                if (DToTReservedTargets.All.Contains(transition.To)) {
-                    continue;
-                }
-
-                if (!state.TryGetValue(transition.To, out var targetState)) {
-                    targetState = 0;
-                }
-
-                switch (targetState) {
-                    case 0:
-                        Visit(transition.To);
-                        break;
-                    case 1:
-                        backEdges.Add((nodeId, transition.To));
-                        break;
-                    default:
-                        break;
-                }
-            }
-            state[nodeId] = 2;
-        }
+        static IEnumerator<string> GetTargets(DToTGraph g, string nodeId) =>
+            g.Nodes[nodeId].Transitions
+                .Where(t => !DToTReservedTargets.All.Contains(t.To))
+                .Select(t => t.To)
+                .GetEnumerator();
     }
 
     /// <summary>构建每个节点的祖先集合（含间接祖先，经全部边）。</summary>

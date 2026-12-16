@@ -123,9 +123,12 @@ public sealed class BridgeBackoffStrategy {
     /// 判断是否为连接错误 — 对齐 TS 端 isConnectionError()
     /// </summary>
     private static bool IsConnectionError(Exception ex) {
-        return ex is HttpRequestException
-            || ex is System.Net.Sockets.SocketException
-            || ex is OperationCanceledException
-            || (ex.InnerException is not null && IsConnectionError(ex.InnerException));
+        var current = (Exception?)ex;
+        while (current is not null) {
+            if (current is HttpRequestException or System.Net.Sockets.SocketException or OperationCanceledException)
+                return true;
+            current = current.InnerException;
+        }
+        return false;
     }
 }

@@ -13,18 +13,19 @@ internal static class QuadtreeSplitAnimator {
     /// <param name="depth">分裂深度(0=外框,1=4框,2=16框...)</param>
     /// <returns>该层所有框的坐标列表</returns>
     public static List<QuadtreeRect> GetLayerRects(int screenX, int screenY, int screenW, int screenH, int depth) {
-        if (depth == 0)
-            return [new QuadtreeRect(screenX, screenY, screenW, screenH)];
+        var result = new List<QuadtreeRect> { new(screenX, screenY, screenW, screenH) };
 
-        var parents = GetLayerRects(screenX, screenY, screenW, screenH, depth - 1);
-        var result = new List<QuadtreeRect>(parents.Count * 4);
-        foreach (var p in parents) {
-            var halfW = p.Width / 2;
-            var halfH = p.Height / 2;
-            result.Add(new QuadtreeRect(p.X, p.Y, halfW, halfH));
-            result.Add(new QuadtreeRect(p.X + halfW, p.Y, p.Width - halfW, halfH));
-            result.Add(new QuadtreeRect(p.X, p.Y + halfH, halfW, p.Height - halfH));
-            result.Add(new QuadtreeRect(p.X + halfW, p.Y + halfH, p.Width - halfW, p.Height - halfH));
+        for (var level = 1; level <= depth; level++) {
+            var next = new List<QuadtreeRect>(result.Count * 4);
+            foreach (var p in result) {
+                var halfW = p.Width / 2;
+                var halfH = p.Height / 2;
+                next.Add(new QuadtreeRect(p.X, p.Y, halfW, halfH));
+                next.Add(new QuadtreeRect(p.X + halfW, p.Y, p.Width - halfW, halfH));
+                next.Add(new QuadtreeRect(p.X, p.Y + halfH, halfW, p.Height - halfH));
+                next.Add(new QuadtreeRect(p.X + halfW, p.Y + halfH, p.Width - halfW, p.Height - halfH));
+            }
+            result = next;
         }
         return result;
     }

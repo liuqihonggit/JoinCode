@@ -81,6 +81,7 @@ public sealed class LoginCommandTest {
         result.IsHandled.Should().BeTrue();
         output.Should().Contain("不支持的提供商: bogus");
         output.Should().Contain("openai, anthropic");
+        output.Should().Contain("不带参数运行 /login 可按列表选择");
         readPasswordCalled.Should().BeFalse("未知 provider 不应进入密钥输入环节");
     }
 
@@ -168,6 +169,31 @@ public sealed class LoginCommandTest {
         promptMessage.Should().Contain("2. deepseek");
         promptMessage.Should().Contain("直接回车默认 openai");
         output.Should().Contain("OpenAI 登录成功！");
+    }
+
+    [Fact]
+    public async Task Execute_EmptyArgs_AcceptsProviderNameInInteractivePrompt() {
+        var definition = new FakeProviderDefinition();
+        string? resolved = null;
+        var registry = CreateRegistry(name => {
+            resolved = name;
+            return name == "deepseek" ? definition : null;
+        }, "openai", "deepseek");
+        var services = CommandTestHarness.CreateServices(
+            fileSystem: TestFileSystem.Current,
+            configureDi: di => di.AddSingleton(registry.Object));
+        string? promptMessage = null;
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "",
+            prompt: message => { promptMessage = message; return "DeepSeek"; },
+            readPassword: _ => "sk-key");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LoginCommand().ExecuteAsync(context));
+
+        promptMessage.Should().Contain("序号或名称");
+        resolved.Should().Be("deepseek", "交互式选择应接受供应商名称（大小写不敏感）而不只认序号");
+        output.Should().Contain("登录成功！");
     }
 
     /// <summary>

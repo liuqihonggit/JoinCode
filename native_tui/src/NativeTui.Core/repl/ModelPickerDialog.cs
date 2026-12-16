@@ -14,7 +14,7 @@ namespace NativeTui.Core.Repl;
 /// title/subtitle 构造参数化（默认模型文案）— vendor 选择器复用同条渲染链（effort 区经
 /// Coordinator.EffortEnabled 关闭 — vendor Begin 不注入 effort 配置）。
 /// </summary>
-public sealed class ModelPickerDialog(ModelPickerCoordinator coordinator, string title = "Select model", string subtitle = "Switch between models. Applies to this session and future sessions.") : IScrollItem
+public sealed class ModelPickerDialog(ModelPickerCoordinator coordinator, string title = "选择模型", string subtitle = "切换模型（本次会话及后续会话生效）") : IScrollItem
 {
     /// <summary>固定快捷键行（基准 Byline "Enter confirm · Esc exit" — 中文界面同步汉化）。</summary>
     private const string Shortcuts = "Enter 确认 · Esc 退出";

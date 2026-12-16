@@ -167,7 +167,7 @@ internal sealed class CommandFlowController(ReplShell host) {
         host.RemoveDialogItem<CommandDialogItem>();
     }
 
-    public void BeginModelPicker(IReadOnlyList<ModelPickerItem> items, Action<string?>? onCompleted = null, string title = "Select model", string subtitle = "Switch between models. Applies to this session and future sessions.", PickerEffortConfig? effortConfig = null, Action<PickerEffortLevel?>? onEffortApplied = null)
+    public void BeginModelPicker(IReadOnlyList<ModelPickerItem> items, Action<string?>? onCompleted = null, string title = "选择模型", string subtitle = "切换模型（本次会话及后续会话生效）", PickerEffortConfig? effortConfig = null, Action<PickerEffortLevel?>? onEffortApplied = null)
     {
         host._dialogs.ModelPicker.Begin(items, effortConfig);
         host._dialogs.ModelPickerCallback = onCompleted;

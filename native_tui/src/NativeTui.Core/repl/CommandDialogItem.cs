@@ -16,7 +16,7 @@ public sealed class CommandDialogItem(CommandDialogCoordinator coordinator) : IS
     private const string Title = "命令";
 
     /// <summary>confirm 两档选项标签。</summary>
-    private static readonly string[] ConfirmOptionLabels = ["Yes", "No"];
+    private static readonly string[] ConfirmOptionLabels = ["确认", "取消"];
 
     /// <summary>协调器（消息/焦点/输入状态的唯一来源）。</summary>
     public CommandDialogCoordinator Coordinator { get; } = coordinator;

@@ -24,7 +24,7 @@ public sealed class AskQuestionDialogItem(AskQuestionCoordinator coordinator) : 
         var row = frame.Y + 1;
         MessageRenderer.RenderPermissionBorder(screen, DialogLayout.RowFrame(frame, row++), theme);
         MessageRenderer.RenderPermissionTitle(screen, DialogLayout.RowFrame(frame, row++), theme,
-            $"Question {Coordinator.QuestionIndex + 1}/{Coordinator.Questions.Count}");
+            $"问题 {Coordinator.QuestionIndex + 1}/{Coordinator.Questions.Count}");
         MessageRenderer.RenderPermissionDescription(screen, DialogLayout.RowFrame(frame, row++), theme, current.Header);
         MessageRenderer.RenderPermissionDescription(screen, DialogLayout.RowFrame(frame, row++), theme, current.Question);
         row++;
@@ -47,7 +47,7 @@ public sealed class AskQuestionDialogItem(AskQuestionCoordinator coordinator) : 
     {
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         var hint = multiSelect
-            ? " ↑/↓ 移动 · Space 切换 · Enter 确认 · Esc 取消"
+            ? " ↑/↓ 移动 · 空格 切换 · Enter 确认 · Esc 取消"
             : " ↑/↓ 移动 · Enter 确认 · Esc 取消";
         screen.WriteText(frame.Y, frame.X, hint, dim, frame.Right);
     }

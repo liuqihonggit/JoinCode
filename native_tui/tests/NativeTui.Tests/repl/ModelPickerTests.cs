@@ -152,7 +152,7 @@ public sealed class ModelPickerTests
         Assert.Equal(border, screen[1, 0].StyleId);
 
         var title = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Foreground = Theme.Dark.Permission });
-        Assert.StartsWith(" Select model", RowText.Of(screen, 2, 0, 40));
+        Assert.StartsWith(" 选择模型", RowText.Of(screen, 2, 0, 40));
         Assert.Equal(title, screen[2, 1].StyleId);
     }
 
@@ -165,7 +165,7 @@ public sealed class ModelPickerTests
         new ModelPickerDialog(coordinator).Render(screen, new Rect(0, 0, 60, 16), Theme.Dark);
 
         var text = RowText.Of(screen, 3, 0, 60);
-        Assert.StartsWith(" Switch between models.", text);
+        Assert.StartsWith(" 切换模型", text);
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         Assert.Equal(dim, screen[3, 1].StyleId);
     }

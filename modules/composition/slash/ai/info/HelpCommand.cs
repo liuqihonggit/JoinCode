@@ -2,9 +2,9 @@ namespace JoinCode.ChatCommands;
 
 /// <summary>
 /// /help 命令 — 默认展示常用命令精简总览（一屏可见），"/help all" 输出完整分类列表，
-/// 指定命令名时输出参数与示例详情。
+/// 指定命令名时输出参数与示例详情，未知命令名时按描述关键词搜索（如 /help 登录）。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Help, Description = "显示常用命令或指定命令帮助", Usage = "/help [命令|all]", Category = ChatCommandCategory.Info, Aliases = ["?"], ExposeToMcp = true, IsAvailableWithoutLogin = true, ArgumentHint = "[命令|all]", Examples = ["/help", "/help model", "/help all"])]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Help, Description = "显示常用命令、搜索关键词或查看命令帮助", Usage = "/help [命令|关键词|all]", Category = ChatCommandCategory.Info, Aliases = ["?"], ExposeToMcp = true, IsAvailableWithoutLogin = true, ArgumentHint = "[命令|关键词|all]", Examples = ["/help", "/help model", "/help 登录", "/help all"])]
 public sealed class HelpCommand : ChatCommandBase {
     /// <summary>默认总览的常用命令顺序（按真实使用链路排列，仅展示当前注册表中存在的命令）。</summary>
     private static readonly string[] FeaturedCommandNames = [
@@ -14,7 +14,7 @@ public sealed class HelpCommand : ChatCommandBase {
         "help", "exit",
     ];
 
-    /// <summary>执行 /help 命令 — 无参展示常用命令总览，all 展示完整分类列表，其他参数展示单命令详情。</summary>
+    /// <summary>执行 /help 命令 — 无参展示常用命令总览，all 展示完整分类列表，其他参数展示单命令详情或按关键词搜索。</summary>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var services = context.GetCommandServices();
         if (services.CommandRegistry is null) {
@@ -69,7 +69,8 @@ public sealed class HelpCommand : ChatCommandBase {
 
         TerminalHelper.WriteLine();
         TerminalHelper.WriteLine($"{TerminalColors.Muted}查看全部 {commands.Count} 个命令: /help all{AnsiStyleEnumConstants.Reset}");
-        TerminalHelper.WriteLine($"{TerminalColors.Muted}查看单条命令参数与示例: /help <命令>{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}查看单条命令详情: /help <命令>{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}不知道命令名可按描述搜索: /help <关键词>（如 /help 登录）{AnsiStyleEnumConstants.Reset}");
     }
 
     /// <summary>完整分类列表（/help all）— 保留既有 TabPanel 分类输出。</summary>
@@ -144,7 +145,7 @@ public sealed class HelpCommand : ChatCommandBase {
     private static ChatCommandResult ShowCommandHelp(ChatCommandRegistry registry, string query) {
         var parts = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length > 1) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /help [命令|all]{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /help [命令|关键词|all]{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
 
@@ -154,6 +155,10 @@ public sealed class HelpCommand : ChatCommandBase {
             .FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)
                 || c.Aliases.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase)));
         if (info is null) {
+            if (TryShowKeywordMatches(registry, name)) {
+                return ChatCommandResult.Continue();
+            }
+
             TerminalHelper.WriteLine($"{TerminalColors.Error}未找到命令: {name}{AnsiStyleEnumConstants.Reset}");
             if (registry.TrySuggestClosestCommandName(name, out var suggestion)) {
                 TerminalHelper.WriteLine($"你是不是要找 /{suggestion}？输入 /help {suggestion} 查看用法。");
@@ -199,6 +204,35 @@ public sealed class HelpCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    /// <summary>按描述关键词搜索命令（中文新手不知道英文命令名时可用）；返回是否命中至少一条。</summary>
+    private static bool TryShowKeywordMatches(ChatCommandRegistry registry, string keyword) {
+        var matches = registry.GetCommandInfos()
+            .Where(c => !c.IsHidden)
+            .Where(c => (c.Description?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false)
+                || c.Aliases.Any(a => a.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (matches.Count == 0) {
+            return false;
+        }
+
+        TerminalHelper.WriteLine($"没有名为「{keyword}」的命令，按描述匹配到 {matches.Count} 条:");
+        var shown = matches.Take(12).ToList();
+        var nameColumnWidth = Math.Max(16, shown.Max(c => DisplayWidth($"/{c.Name}")) + 2);
+        foreach (var cmd in shown) {
+            var description = Elide(cmd.Description ?? string.Empty, Math.Max(16, TerminalHelper.GetWidth() - nameColumnWidth - 4));
+            TerminalHelper.WriteLine($"  {PadToDisplayWidth($"/{cmd.Name}", nameColumnWidth)}{description}");
+        }
+
+        if (matches.Count > 12) {
+            TerminalHelper.WriteLine($"  …还有 {matches.Count - 12} 条，请输入更精确的关键词或使用 /help all");
+        }
+
+        TerminalHelper.WriteLine();
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}查看命令详情: /help <命令>{AnsiStyleEnumConstants.Reset}");
+        return true;
     }
 
     /// <summary>按显示宽度右侧补空格 — C# PadRight 按字符数计宽，中文宽字符会错位。</summary>

@@ -121,15 +121,15 @@ internal sealed class SubmitController(ReplShell host) {
         {
             host.AddMessage(new UserMessageItem(text));
             host.AddAttachmentItems(attachments);
-            // 拦截反馈只说明「没发出去/没执行」，具体原因留在 footer（避免同一条长原因三处重复）。
+            // 反馈直接复用 footer 的凭据原因（含 /login 或环境变量指引），不再让用户“看下方状态栏”。
             // 斜杠命令被登录门拦住时说「消息未发送」会让人误以为输入的是聊天文本。
             var blockedAction = text.StartsWith('/') ? "命令未执行" : "消息未发送";
-            host.AddMessage(new ToolResultItem(string.IsNullOrWhiteSpace(host._collab.View.Footer.LoginError)
+            var loginReason = host._collab.View.Footer.LoginError;
+            host.AddMessage(new ToolResultItem(string.IsNullOrWhiteSpace(loginReason)
                 ? $"{blockedAction}：未登录 · 运行 /login 配置凭据后重试"
-                : $"{blockedAction}：未登录，请先处理下方状态栏提示"));
-            // 凭据修好后用户最想重发同一条：文本回填输入框，不要求从历史里翻回来。
-            host.FillInput(text, cursorToStart: false);
-            host.UpdateSuggestions();
+                : $"{blockedAction}：{loginReason.Trim()}"));
+            // 提交开头已清空输入框、本条已入历史（↑ 可找回）：拦截后绝不能回填输入框，
+            // 否则用户接着输入 /login 或下一条命令会被拼成“/model/login”而再次失败（TASK282 真机）。
             return;
         }
 

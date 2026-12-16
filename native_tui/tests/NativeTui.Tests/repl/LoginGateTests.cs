@@ -91,17 +91,46 @@ public sealed class LoginGateTests
         Assert.Contains(shell.View.Messages.Items, m => m is ToolResultItem t && t.Text.Contains("未登录"));
     }
 
-    /// <summary>未登录提交被拦截后保留输入，用户修好凭据可直接重发，不必从历史里翻回。</summary>
+    /// <summary>未登录提交被拦截后清空输入框，但文本已入历史（↑ 可找回）；接着输入新命令不会与旧文本粘连。</summary>
     [Fact]
-    public void NotLoggedInSubmit_RestoresInputForRetry()
+    public void NotLoggedInSubmit_ClearsInputAndNextCommandStartsClean()
     {
         var (shell, engine) = CreateShell();
         ApplyLoginState(shell, engine, loggedIn: false);
-        TypeText(shell, "112");
+        TypeText(shell, "/model");
 
         shell.Submit();
 
-        Assert.Equal("112", shell.Input.Text);
+        Assert.Equal(string.Empty, shell.Input.Text);
+        Assert.Contains(shell.View.Messages.Items, m => m is ToolResultItem t && t.Text.Contains("未登录"));
+        // 上方向键从历史找回上一条被拦截命令
+        shell.HandleKey(new ConsoleKeyInfo('\0', ConsoleKey.UpArrow, false, false, false));
+        Assert.Equal("/model", shell.Input.Text);
+
+        // 新开外壳复验：拦截后直接键入下一条命令从空输入开始，不能拼成 /model/status
+        var (second, secondEngine) = CreateShell();
+        ApplyLoginState(second, secondEngine, loggedIn: false);
+        TypeText(second, "/model");
+        second.Submit();
+        TypeText(second, "/status");
+        Assert.Equal("/status", second.Input.Text);
+    }
+
+    /// <summary>拦截反馈直接携带 footer 凭据原因，不再让用户自己看下方状态栏。</summary>
+    [Fact]
+    public void NotLoggedInSubmit_BlockedFeedbackUsesFooterLoginReason()
+    {
+        var (shell, engine) = CreateShell();
+        engine.Events.Enqueue(new BridgeEvent.SessionInfo(
+            "1.0.0", "m", "auto", BypassAvailable: true, "C:\\", LoggedIn: false,
+            LoginShortHint: "未登录 · 未配置凭据，运行 /login"));
+        shell.DrainEngine();
+        TypeText(shell, "/model");
+
+        shell.Submit();
+
+        Assert.Contains(shell.View.Messages.Items,
+            m => m is ToolResultItem t && t.Text == "命令未执行：未登录 · 未配置凭据，运行 /login");
     }
 
     /// <summary>未登录提交 /exit — 门禁前本地拦截退出（TASK106：退出命令与登录状态无关，

@@ -26,13 +26,22 @@ public sealed class VendorCommand : ChatCommandBase {
         // 全新配置里 Vendor 可能是空串：切换回执里显示 " → anthropic" 会让用户以为当前供应商丢了
         var currentVendorDisplay = string.IsNullOrWhiteSpace(currentVendor) ? "未设置" : currentVendor;
 
-        // 无参 / list → 列出全部供应商（VendorKind 枚举为唯一数据源，规则7）并标记当前
+        // 无参 / list → 列出已注册供应商（枚举顺序 + 注册表过滤，避免列出选了会失败的未注册项）并标记当前
         if (string.IsNullOrEmpty(args) || args is "list" or "ls") {
             TerminalHelper.WriteLine("=== 可用供应商 ===");
+            var registered = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry))
+                ?.GetRegisteredProviders() ?? [];
+            var registeredSet = registered.Length > 0
+                ? new HashSet<string>(registered, StringComparer.OrdinalIgnoreCase)
+                : null;
             var marked = false;
             foreach (var kind in Enum.GetValues<VendorKind>()) {
                 var value = kind.ToValue();
                 var isCurrent = value.Equals(currentVendor, StringComparison.OrdinalIgnoreCase);
+                if (registeredSet is not null && !isCurrent && !registeredSet.Contains(value)) {
+                    continue;
+                }
+
                 if (isCurrent) marked = true;
                 TerminalHelper.WriteLine($"  {value}{(isCurrent ? " ← 当前" : string.Empty)}");
             }

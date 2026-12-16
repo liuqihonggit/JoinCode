@@ -17,6 +17,6 @@ public sealed partial class ReplShell
     public void BeginCommandConfirm(string message) => _commandFlow.BeginCommandConfirm(message);
     public void BeginCommandPrompt(string message, InputRequestKind kind = InputRequestKind.Text) => _commandFlow.BeginCommandPrompt(message, kind);
     internal void CompleteCommandDialog(bool accepted, string? promptInput) => _commandFlow.CompleteCommandDialog(accepted, promptInput);
-    public void BeginModelPicker(IReadOnlyList<ModelPickerItem> items, Action<string?>? onCompleted = null, string title = "Select model", string subtitle = "Switch between models. Applies to this session and future sessions.", PickerEffortConfig? effortConfig = null, Action<PickerEffortLevel?>? onEffortApplied = null) => _commandFlow.BeginModelPicker(items, onCompleted, title, subtitle, effortConfig, onEffortApplied);
+    public void BeginModelPicker(IReadOnlyList<ModelPickerItem> items, Action<string?>? onCompleted = null, string title = "选择模型", string subtitle = "切换模型（本次会话及后续会话生效）", PickerEffortConfig? effortConfig = null, Action<PickerEffortLevel?>? onEffortApplied = null) => _commandFlow.BeginModelPicker(items, onCompleted, title, subtitle, effortConfig, onEffortApplied);
     internal void CompleteModelPicker(string? id) => _commandFlow.CompleteModelPicker(id);
 }

@@ -39,7 +39,7 @@ public sealed class PermissionRequestItemExplanationTests
 
         Assert.Equal(15, new PermissionRequestItem(coordinator).MeasureHeight(width: 60));
         Assert.Equal("   正在生成解释", RowText.Of(screen, 7, 0, 60).TrimEnd());
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 9, 0, 24));
+        Assert.Equal(" 是否允许执行？", RowText.Of(screen, 9, 0, 15));
     }
 
     /// <summary>加载动画 — 点数随动画时钟推进（0/300/600/900ms → 0/1/2/3 点，1s 循环）。</summary>
@@ -95,8 +95,8 @@ public sealed class PermissionRequestItemExplanationTests
         Assert.Equal("   低风险: 只读网络请求，不会改动本地文件", RowText.Of(screen, 11, 0, 60).TrimEnd());
 
         // 三段把问题行挤到 row13，选项随之下移 —— 解释区只插位，不覆盖既有结构
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 13, 0, 24));
-        Assert.Equal("❯ 1. Yes", RowText.Of(screen, 14, 0, 8));
+        Assert.Equal(" 是否允许执行？", RowText.Of(screen, 13, 0, 15));
+        Assert.Equal("❯ 1. 允许", RowText.Of(screen, 14, 0, 9));
         Assert.Contains("ctrl+e 收起解释", RowText.Of(screen, 18, 0, 60), StringComparison.Ordinal);
     }
 

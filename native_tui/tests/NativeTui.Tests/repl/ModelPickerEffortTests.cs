@@ -203,7 +203,7 @@ public sealed class ModelPickerEffortTests
         new ModelPickerDialog(coordinator).Render(screen, new Rect(0, 0, 60, 20), Theme.Dark);
 
         // 3 项带描述：边框@1 标题@2 副标题@3 空行@4 项@5-10 effort@11
-        Assert.StartsWith(" ● High effort (default) ← → to adjust", RowText.Of(screen, 11, 0, 60));
+        Assert.StartsWith(" ● 高推理（默认） · ← → 调节", RowText.Of(screen, 11, 0, 60));
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         Assert.Equal(dim, screen[11, 1].StyleId);
     }
@@ -217,7 +217,7 @@ public sealed class ModelPickerEffortTests
         coordinator.CycleEffort(forward: true);
         new ModelPickerDialog(coordinator).Render(screen, new Rect(0, 0, 60, 20), Theme.Dark);
 
-        Assert.StartsWith(" ◉ Max effort ← → to adjust", RowText.Of(screen, 11, 0, 60));
+        Assert.StartsWith(" ◉ 最高推理 · ← → 调节", RowText.Of(screen, 11, 0, 60));
     }
 
     /// <summary>渲染不支持行 — "○ Effort not supported for Haiku"。</summary>
@@ -229,7 +229,7 @@ public sealed class ModelPickerEffortTests
         coordinator.MoveFocus(2);
         new ModelPickerDialog(coordinator).Render(screen, new Rect(0, 0, 60, 20), Theme.Dark);
 
-        Assert.StartsWith(" ○ Effort not supported for Haiku", RowText.Of(screen, 11, 0, 60));
+        Assert.StartsWith(" ○ 当前模型不支持推理力度调节（Haiku）", RowText.Of(screen, 11, 0, 60));
     }
 
     /// <summary>未启用 — 无 effort 行（vendor 形态，快捷键行位置不变）。</summary>

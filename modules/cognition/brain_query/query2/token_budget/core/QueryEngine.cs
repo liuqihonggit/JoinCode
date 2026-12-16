@@ -302,7 +302,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
 
             // 异常输出已注入纠正提示词 — 不进入收尾判定，直接下一轮重试
             if (iterationResult.RequestsAnotherTurn) {
-                loopState.Transit(QueryLoopOperation.Retry);
+                loopState.Transit(QueryLoopOperation.NextIteration);
                 continue;
             }
 

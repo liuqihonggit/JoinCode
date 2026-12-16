@@ -16,14 +16,14 @@
 | 6 | QueryEngine 主循环接线（Perceiving → Finalizing 回灌） | `QueryEngine.cs` | ✅ |
 | 7 | 临时投影不落库 | `ChatMessagePersister` + `SessionController.Processing` | ✅ |
 | 8 | 开关与参数目录 | `flags.yaml` + `params-cognition.yaml` + `JccFeatureFlags` | ✅ |
-| 9 | 单测 | `Brain.Other.Tests/query/perception/` | ✅ 11/11 |
+| 9 | 单测 | `Brain.Other.Tests/query/perception/` | ✅ 12/12 |
 | 10 | 真机验收 | `jcc.exe` 真实查询 + 诊断日志 + transcript | ✅ 见 §3/§4 |
 
 ## 2. 四列验收表
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| `QueryLoopStateMachine` + 12 个语义操作 | `QueryEngine.ExecuteCoreLoopCoreAsync` 每次迁移 | ✅ | ✅ 真机 `[LOOP-STATE]` 全链路（含 Acting/Observing 回边） |
+| `QueryLoopStateMachine` + 13 个语义操作 | `QueryEngine.ExecuteCoreLoopCoreAsync` 每次迁移 | ✅ | ✅ 真机 `[LOOP-STATE]` 全链路（含 Acting/Observing 回边） |
 | `IPerceptionSource` + `PerceptionSession` 预算/超时/降级 | `InjectPerceptionAsync` / `CollectMustDeliverAsync` | ✅ | ✅ 真机 `[PERCEPTION] session sources=4`；空内容零注入 |
 | `BackgroundPerceptionSource` + `CollectPerceptionAsync` + `ReapDeadProcesses` | 后台句柄投影、死进程必达 | ✅ | 🟡 真机源可用；后台句柄/死进程分支由单测覆盖（无可自然触发的后台任务） |
 | `HookPerceptionSource` / `SystemPerceptionSource` / `PendingConfirmationPerceptionSource` | 钩子失败、睡眠恢复、待确认票据 | ✅ | 🟡 真机源可用；`-p` 路径不执行用户钩子（见 §5），失败映射由 `HookPerceptionSourceTests` 覆盖 |
@@ -37,7 +37,7 @@
 - `dotnet build modules/apps/engine/JoinCode.Engine.csproj`：0 警告 0 错误
 - `dotnet build modules/composition/composition/Composition.csproj`：0 警告 0 错误
 - `dotnet build modules/apps/cli/JoinCode.csproj`（真机 `jcc.exe`）：0 警告 0 错误
-- `Brain.Other.Tests` 过滤 `QueryLoopStateMachineTests|PerceptionSessionTests|HookPerceptionSourceTests`：11/11 通过
+- `Brain.Other.Tests` 过滤 `QueryLoopStateMachineTests|PerceptionSessionTests|HookPerceptionSourceTests`：12/12 通过
 - `Brain.Context.Tests` 过滤 `ChatMessagePersisterTests`：5/5 通过
 
 ## 4. 真机验收（真实 `jcc.exe` + 本地 MockServer）

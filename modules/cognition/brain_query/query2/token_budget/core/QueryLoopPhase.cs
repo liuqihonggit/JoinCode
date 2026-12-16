@@ -52,6 +52,9 @@ public enum QueryLoopOperation {
     /// <summary>当前 LLM 调用重试（状态自环）。</summary>
     Retry,
 
+    /// <summary>进入下一轮迭代 — 文本纠正/继续一轮后重新感知。</summary>
+    NextIteration,
+
     /// <summary>本轮工具全部执行完成。</summary>
     ToolsCompleted,
 

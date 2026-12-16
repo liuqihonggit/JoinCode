@@ -56,6 +56,7 @@ public sealed class QueryLoopStateMachine {
             [Key(QueryLoopPhase.Reasoning, QueryLoopOperation.ResponseWithToolCalls)] = QueryLoopPhase.Acting,
             [Key(QueryLoopPhase.Reasoning, QueryLoopOperation.ResponseWithoutToolCalls)] = QueryLoopPhase.Finalizing,
             [Key(QueryLoopPhase.Reasoning, QueryLoopOperation.Retry)] = QueryLoopPhase.Reasoning,
+            [Key(QueryLoopPhase.Reasoning, QueryLoopOperation.NextIteration)] = QueryLoopPhase.Perceiving,
             [Key(QueryLoopPhase.Reasoning, QueryLoopOperation.Fail)] = QueryLoopPhase.Failed,
             [Key(QueryLoopPhase.Reasoning, QueryLoopOperation.Cancel)] = QueryLoopPhase.Cancelled,
 
@@ -67,7 +68,7 @@ public sealed class QueryLoopStateMachine {
             [Key(QueryLoopPhase.Observing, QueryLoopOperation.Fail)] = QueryLoopPhase.Failed,
             [Key(QueryLoopPhase.Observing, QueryLoopOperation.Cancel)] = QueryLoopPhase.Cancelled,
 
-            [Key(QueryLoopPhase.Finalizing, QueryLoopOperation.StopBlocked)] = QueryLoopPhase.Reasoning,
+            [Key(QueryLoopPhase.Finalizing, QueryLoopOperation.StopBlocked)] = QueryLoopPhase.Perceiving,
             [Key(QueryLoopPhase.Finalizing, QueryLoopOperation.Complete)] = QueryLoopPhase.Completed,
             [Key(QueryLoopPhase.Finalizing, QueryLoopOperation.Fail)] = QueryLoopPhase.Failed,
             [Key(QueryLoopPhase.Finalizing, QueryLoopOperation.Cancel)] = QueryLoopPhase.Cancelled,

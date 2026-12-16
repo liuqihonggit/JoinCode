@@ -21,14 +21,24 @@ public sealed class QueryLoopStateMachineTests {
     }
 
     [Fact]
-    public void FinalizingBlocked_ReturnsToReasoning_WithoutLosingState() {
+    public void FinalizingBlocked_ReturnsToPerceiving_WithoutLosingState() {
         var machine = new QueryLoopStateMachine();
         machine.Transit(QueryLoopOperation.BeginQuery);
         machine.Transit(QueryLoopOperation.PerceptionCompleted);
         machine.Transit(QueryLoopOperation.ResponseWithoutToolCalls);
 
-        machine.Transit(QueryLoopOperation.StopBlocked).Should().Be(QueryLoopPhase.Reasoning);
-        machine.Current.Should().Be(QueryLoopPhase.Reasoning);
+        machine.Transit(QueryLoopOperation.StopBlocked).Should().Be(QueryLoopPhase.Perceiving);
+        machine.Current.Should().Be(QueryLoopPhase.Perceiving);
+    }
+
+    [Fact]
+    public void TextCorrection_NextIterationReturnsToPerceiving() {
+        var machine = new QueryLoopStateMachine();
+        machine.Transit(QueryLoopOperation.BeginQuery);
+        machine.Transit(QueryLoopOperation.PerceptionCompleted);
+
+        machine.Transit(QueryLoopOperation.NextIteration).Should().Be(QueryLoopPhase.Perceiving);
+        machine.Transit(QueryLoopOperation.PerceptionCompleted).Should().Be(QueryLoopPhase.Reasoning);
     }
 
     [Fact]

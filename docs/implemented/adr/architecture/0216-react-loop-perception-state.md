@@ -81,6 +81,7 @@ stateDiagram-v2
     Reasoning --> Acting: ResponseWithToolCalls
     Reasoning --> Finalizing: ResponseWithoutToolCalls
     Reasoning --> Reasoning: Retry
+    Reasoning --> Perceiving: NextIteration（文本纠正后继续）
     Reasoning --> Failed: Fail
     Reasoning --> Cancelled: Cancel
     Acting --> Observing: ToolsCompleted
@@ -89,7 +90,7 @@ stateDiagram-v2
     Observing --> Perceiving: ObservationCompleted
     Observing --> Failed: Fail
     Observing --> Cancelled: Cancel
-    Finalizing --> Reasoning: StopBlocked
+    Finalizing --> Perceiving: StopBlocked（回灌后下一轮感知）
     Finalizing --> Completed: Complete
     Finalizing --> Failed: Fail
     Finalizing --> Cancelled: Cancel
@@ -117,7 +118,7 @@ stateDiagram-v2
 |---|---|
 | 起点 | 每次 `QueryAsync` 由 `QueryEngine.ExecuteCoreLoopAsync` 创建实例，`BeginQuery` 进入 `Perceiving`；每轮 `Observing → Perceiving` |
 | 终点 | `Completed` / `Failed` / `Cancelled`；实例随查询丢弃，下次查询新建（不复活） |
-| 回退上一步 | `Finalizing → Reasoning`（`StopBlocked`）是唯一真实回边：保留完整对话历史、无副作用；`Acting` 不可回退（工具副作用已发生） |
+| 回退上一步 | `Finalizing → Perceiving`（`StopBlocked`）与 `Reasoning → Perceiving`（`NextIteration`）是真实回边：保留完整对话历史、无副作用；`Acting` 不可回退（工具副作用已发生） |
 | 回退第一步 | 不适用：每次查询重建实例，无跨轮持久状态；`/clear` 属会话层外部操作，不是图内边 |
 | 中断 | 所有非终态可 `Cancelled`；`Acting` 中断时未完成工具补写 `(aborted)`，不撤销已完成副作用；原因入诊断日志与事件流 |
 | 恢复 | 本轮内无断点续跑（`Retry` 只重跑当前 LLM 调用）；跨轮靠新查询 / `IAgentWaker`，不持久化循环实例 |

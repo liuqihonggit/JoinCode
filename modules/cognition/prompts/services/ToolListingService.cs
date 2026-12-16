@@ -43,29 +43,8 @@ public sealed partial class ToolListingService : ServiceEntity {
     /// 计算当前 Agent 列表与已宣布列表的差量，只发送新增/移除的项
     /// </summary>
     public async Task InjectAgentListingAsync(string? workingDirectory = null, CancellationToken ct = default) {
-        List<JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition> agents;
-
-        if (_roleRegistry is not null) {
-            var profiles = _roleRegistry.GetAllProfiles();
-            agents = profiles.Select(p => new JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition {
-                Role = p.Role,
-                Variant = p.Variant,
-                WhenToUse = p.WhenToUse,
-                Description = p.Description,
-                Tools = p.AllowedTools?.ToList() ?? [],
-                DisallowedTools = p.DisallowedTools?.ToList() ?? [],
-                IsBackground = p.IsBackground,
-                OmitProjectRules = p.OmitProjectRules,
-                OmitGitStatus = p.OmitGitStatus,
-                PermissionMode = p.PermissionMode,
-            }).ToList();
-        } else if (_agentProvider is not null) {
-            agents = await _agentProvider.GetAgentDefinitionsAsync(workingDirectory, ct).ConfigureAwait(false);
-        } else {
-            return;
-        }
-
-        if (agents.Count == 0) return;
+        var agents = await ResolveAgentDefinitionsAsync(workingDirectory, ct).ConfigureAwait(false);
+        if (agents is null || agents.Count == 0) return;
 
         var currentTypes = new HashSet<string>(agents.Select(a => a.DisplayId));
 
@@ -77,14 +56,48 @@ public sealed partial class ToolListingService : ServiceEntity {
         if (added.Count == 0 && removed.Count == 0) return;
 
         var isInitial = _announcedAgentTypes.Count == 0;
+        var content = BuildAgentListingContent(added, removed, isInitial);
+
+        // 更新追踪集合
+        _announcedAgentTypes = currentTypes;
+
+        await _reminderManager.AddReminderAsync("agent-listing", content, priority: 50, ct: ct).ConfigureAwait(false);
+
+        _logger?.LogDebug("[ToolListing] Agent 列表已注入: {Added} 新增, {Removed} 移除, 初始={IsInitial}",
+            added.Count, removed.Count, isInitial);
+    }
+
+    private async Task<List<JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition>?> ResolveAgentDefinitionsAsync(string? workingDirectory, CancellationToken ct) {
+        if (_roleRegistry is not null) {
+            var profiles = _roleRegistry.GetAllProfiles();
+            return profiles.Select(p => new JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition {
+                Role = p.Role,
+                Variant = p.Variant,
+                WhenToUse = p.WhenToUse,
+                Description = p.Description,
+                Tools = p.AllowedTools?.ToList() ?? [],
+                DisallowedTools = p.DisallowedTools?.ToList() ?? [],
+                IsBackground = p.IsBackground,
+                OmitProjectRules = p.OmitProjectRules,
+                OmitGitStatus = p.OmitGitStatus,
+                PermissionMode = p.PermissionMode,
+            }).ToList();
+        }
+
+        if (_agentProvider is not null) {
+            return await _agentProvider.GetAgentDefinitionsAsync(workingDirectory, ct).ConfigureAwait(false);
+        }
+
+        return null;
+    }
+
+    private static string BuildAgentListingContent(List<JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition> added, List<string> removed, bool isInitial) {
         var sb = new System.Text.StringBuilder();
 
         if (isInitial) {
             sb.AppendLine("可用代理类型及其可访问的工具：");
-        } else {
-            if (added.Count > 0) {
-                sb.AppendLine("新增代理类型：");
-            }
+        } else if (added.Count > 0) {
+            sb.AppendLine("新增代理类型：");
         }
 
         foreach (var agent in added) {
@@ -97,14 +110,7 @@ public sealed partial class ToolListingService : ServiceEntity {
             sb.AppendLine($"已移除代理类型：{string.Join(", ", removed)}");
         }
 
-        // 更新追踪集合
-        _announcedAgentTypes = currentTypes;
-
-        var content = sb.ToString().TrimEnd();
-        await _reminderManager.AddReminderAsync("agent-listing", content, priority: 50, ct: ct).ConfigureAwait(false);
-
-        _logger?.LogDebug("[ToolListing] Agent 列表已注入: {Added} 新增, {Removed} 移除, 初始={IsInitial}",
-            added.Count, removed.Count, isInitial);
+        return sb.ToString().TrimEnd();
     }
 
     /// <summary>

@@ -34,25 +34,7 @@ public sealed partial class HandoffClassifier : ServiceEntity, IHandoffClassifie
         }
 
         // 审查每个工具调用
-        var dangerousInvocations = new List<(AgentToolInvocation Invocation, ClassificationResult Result)>();
-
-        foreach (var invocation in request.ToolInvocations) {
-            // 跳过已手动确认的工具（非自动批准）
-            if (!invocation.WasAutoApproved) continue;
-
-            var classRequest = new ClassificationRequest {
-                ToolName = invocation.ToolName,
-                Parameters = invocation.Parameters ?? new Dictionary<string, JsonElement>(),
-                OperationType = invocation.OperationType
-            };
-
-            var result = await _autoModeClassifier.ClassifyAsync(classRequest, ct).ConfigureAwait(false);
-
-            // 检测高风险或危险操作
-            if (result.Classification is SecurityClassification.HighRisk or SecurityClassification.Dangerous) {
-                dangerousInvocations.Add((invocation, result));
-            }
-        }
+        var dangerousInvocations = await CollectDangerousInvocationsAsync(request, ct).ConfigureAwait(false);
 
         // 无危险操作 — 安全放行
         if (dangerousInvocations.Count == 0) {
@@ -83,5 +65,29 @@ public sealed partial class HandoffClassifier : ServiceEntity, IHandoffClassifie
             WarningMessage = warning,
             Reason = reasonStr
         };
+    }
+
+    private async Task<List<(AgentToolInvocation Invocation, ClassificationResult Result)>> CollectDangerousInvocationsAsync(HandoffClassificationRequest request, CancellationToken ct) {
+        var dangerousInvocations = new List<(AgentToolInvocation Invocation, ClassificationResult Result)>();
+
+        foreach (var invocation in request.ToolInvocations) {
+            // 跳过已手动确认的工具（非自动批准）
+            if (!invocation.WasAutoApproved) continue;
+
+            var classRequest = new ClassificationRequest {
+                ToolName = invocation.ToolName,
+                Parameters = invocation.Parameters ?? new Dictionary<string, JsonElement>(),
+                OperationType = invocation.OperationType
+            };
+
+            var result = await _autoModeClassifier.ClassifyAsync(classRequest, ct).ConfigureAwait(false);
+
+            // 检测高风险或危险操作
+            if (result.Classification is SecurityClassification.HighRisk or SecurityClassification.Dangerous) {
+                dangerousInvocations.Add((invocation, result));
+            }
+        }
+
+        return dangerousInvocations;
     }
 }

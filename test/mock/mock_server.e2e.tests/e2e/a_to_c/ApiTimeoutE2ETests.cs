@@ -112,6 +112,23 @@ public sealed partial class ApiTimeoutE2ETests : IAsyncLifetime {
         Directory.CreateDirectory(stateDir);
         await E2eSettingsJsonHelper.WriteSettingsJsonToStateDirAsync(stateDir);
 
+        var exitTcs = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        StartJccProcess(exePath, stateDir, mockServerPort, prompt, apiTimeoutMs, awaitSeconds, exitTcs);
+
+        var sw = Stopwatch.StartNew();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+        try {
+            var code = await exitTcs.Task.WaitAsync(cts.Token).ConfigureAwait(true);
+            sw.Stop();
+            return (code, sw.Elapsed);
+        } catch (OperationCanceledException) {
+            sw.Stop();
+            _output.WriteLine("[ApiTimeoutE2E] jcc.exe 超时，强制终止");
+            return (-1, sw.Elapsed);
+        }
+    }
+
+    private void StartJccProcess(string exePath, string stateDir, int mockServerPort, string prompt, int apiTimeoutMs, int awaitSeconds, TaskCompletionSource<int> exitTcs) {
         var args = $"--trust --await {awaitSeconds} -p \"{prompt}\"";
 
         var psi = new ProcessStartInfo {
@@ -135,8 +152,6 @@ public sealed partial class ApiTimeoutE2ETests : IAsyncLifetime {
 
         _jccProcess = new Process { StartInfo = psi };
 
-        var exitTcs = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-
         _onJccOutput = (_, e) => {
             if (string.IsNullOrEmpty(e.Data)) return;
             _output.WriteLine($"[jcc:out] {e.Data}");
@@ -158,18 +173,6 @@ public sealed partial class ApiTimeoutE2ETests : IAsyncLifetime {
         _jccProcess.EnableRaisingEvents = true;
         _onJccExited = (_, _) => exitTcs.TrySetResult(_jccProcess.ExitCode);
         _jccProcess.Exited += _onJccExited;
-
-        var sw = Stopwatch.StartNew();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
-        try {
-            var code = await exitTcs.Task.WaitAsync(cts.Token).ConfigureAwait(true);
-            sw.Stop();
-            return (code, sw.Elapsed);
-        } catch (OperationCanceledException) {
-            sw.Stop();
-            _output.WriteLine("[ApiTimeoutE2E] jcc.exe 超时，强制终止");
-            return (-1, sw.Elapsed);
-        }
     }
 
     private async Task StartMockServerAsync(string configPath) {

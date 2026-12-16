@@ -40,6 +40,16 @@ public sealed class JudgeAgent : ReasoningAgent {
 
         var visibleEvidence = context.GetVisibleEvidenceForRole(Descriptor.Role);
 
+        CollectWeightedVerdicts(context, pending, visibleEvidence, opts, action);
+
+        if (pending.Count > 0) {
+            await ApplyLlmVerdictsAsync(context, pending, visibleEvidence, action, ct).ConfigureAwait(false);
+        }
+
+        return action;
+    }
+
+    private void CollectWeightedVerdicts(ReasoningContext context, List<DataItem> pending, IEnumerable<EvidenceRecord> visibleEvidence, ReasoningOptions opts, AgentAction action) {
         foreach (var item in pending) {
             var supportingEdgeIds = context.Dag.Edges.Values
                 .Where(e => e.ToId == item.Id && e.Label == "SUPPORTS")
@@ -64,35 +74,33 @@ public sealed class JudgeAgent : ReasoningAgent {
                 action.Verdicts.Add(verdict);
             }
         }
+    }
 
-        if (pending.Count > 0) {
-            var itemsText = string.Join("\n", pending.Select((x, i) =>
-                $"{i + 1}. [{x.State}] {x.Content} (置信度:{x.Confidence}%)"));
+    private async Task ApplyLlmVerdictsAsync(ReasoningContext context, List<DataItem> pending, IEnumerable<EvidenceRecord> visibleEvidence, AgentAction action, CancellationToken ct) {
+        var itemsText = string.Join("\n", pending.Select((x, i) =>
+            $"{i + 1}. [{x.State}] {x.Content} (置信度:{x.Confidence}%)"));
 
-            var prosCount = visibleEvidence.Count(e => e.SubmittedBy == AgentRole.Prosecutor);
-            var defCount = visibleEvidence.Count(e => e.SubmittedBy == AgentRole.Defender);
-            var userPrompt = $"请对以下假定做出裁决：\n{itemsText}\n\n当前证据概况：控方{prosCount}条，辩方{defCount}条";
+        var prosCount = visibleEvidence.Count(e => e.SubmittedBy == AgentRole.Prosecutor);
+        var defCount = visibleEvidence.Count(e => e.SubmittedBy == AgentRole.Defender);
+        var userPrompt = $"请对以下假定做出裁决：\n{itemsText}\n\n当前证据概况：控方{prosCount}条，辩方{defCount}条";
 
-            userPrompt = await CompressPromptIfNeededAsync(context, Descriptor.Role, userPrompt, ct).ConfigureAwait(false);
+        userPrompt = await CompressPromptIfNeededAsync(context, Descriptor.Role, userPrompt, ct).ConfigureAwait(false);
 
-            var (llmResponse, usage, promptTokens) = await CallLlmAsync(userPrompt, temperature: context.Options.JudgeTemperature, maxTokens: context.Options.DefaultLlmMaxTokens, ct: ct).ConfigureAwait(false);
-            if (llmResponse is not null) {
-                foreach (var v in ParseVerdictsFromLlmResponse(llmResponse, pending)
-                    .Where(v => action.Verdicts.All(x => x.ClaimId != v.ClaimId)))
-                    action.Verdicts.Add(v);
-            }
-
-            if (usage is not null) {
-                action.TokensUsed = usage.TotalTokens + promptTokens;
-            } else {
-                action.TokensUsed = promptTokens;
-            }
-
-            await BroadcastAsync("verdict_issued",
-                $"法官对 {pending.Count} 个项目做出了 {action.Verdicts.Count} 项裁决", ct).ConfigureAwait(false);
+        var (llmResponse, usage, promptTokens) = await CallLlmAsync(userPrompt, temperature: context.Options.JudgeTemperature, maxTokens: context.Options.DefaultLlmMaxTokens, ct: ct).ConfigureAwait(false);
+        if (llmResponse is not null) {
+            foreach (var v in ParseVerdictsFromLlmResponse(llmResponse, pending)
+                .Where(v => action.Verdicts.All(x => x.ClaimId != v.ClaimId)))
+                action.Verdicts.Add(v);
         }
 
-        return action;
+        if (usage is not null) {
+            action.TokensUsed = usage.TotalTokens + promptTokens;
+        } else {
+            action.TokensUsed = promptTokens;
+        }
+
+        await BroadcastAsync("verdict_issued",
+            $"法官对 {pending.Count} 个项目做出了 {action.Verdicts.Count} 项裁决", ct).ConfigureAwait(false);
     }
 
     /// <summary>

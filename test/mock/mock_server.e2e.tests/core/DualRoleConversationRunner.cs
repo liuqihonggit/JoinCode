@@ -386,38 +386,58 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         await WaitForProcessReadyAsync(ct).ConfigureAwait(true);
 
         for (var i = 0; i < script.Turns.Count; i++) {
-            var turn = script.Turns[i];
-            _logger.LogInformation("[DualRoleRunner] Turn {Index}/{Total}: UserInput=\"{Input}\"",
-                i + 1, script.Turns.Count, turn.UserInput);
-
-            await _processManager!.ClearOutputAsync().ConfigureAwait(true);
-            var seq = (ulong)(i + 1);
-            var submitJson = JsonSerializer.Serialize(new BridgeRequest.Submit(turn.UserInput) { Seq = seq }, BridgeJsonContext.Safe.BridgeRequest);
-            await _processManager.SendAsync(submitJson, ct).ConfigureAwait(true);
-
-            var events = await WaitForTurnCompletedAsync(turn.ResponseTimeout, ct, i + 1, script.Turns.Count, seq).ConfigureAwait(true);
-            var output = RebuildTextFromEvents(events);
-
-            var record = ConversationOutputParser.Parse(output);
-            var turnRecord = record with { UserInput = turn.UserInput };
-            turnRecords.Add(turnRecord);
-
-            var turnAsserts = ConversationOutputParser.EvaluateAsserts(record, turn.Asserts);
-            assertResults.AddRange(turnAsserts);
-
-            foreach (var ar in turnAsserts.Where(a => !a.IsPassed)) {
-                _logger.LogWarning("[DualRoleRunner] 断言失败: {Type} Expected=\"{Expected}\" Actual=\"{Actual}\" Desc=\"{Desc}\"",
-                    ar.Type, ar.Expected, ar.ActualValue?[..Math.Min(100, ar.ActualValue.Length)], ar.Description);
-            }
-
-            if (script.DumpMessages) {
-                DumpTurnRecord(script.Name, i, turnRecord, turnRecords);
-            }
+            await RunInteractiveTurnAsync(script, i, script.Turns[i], turnRecords, assertResults, ct).ConfigureAwait(true);
         }
 
         var stderrOutput = await CaptureStderrAsync().ConfigureAwait(true);
         LogStepComponents(stderrOutput);
 
+        await SendQuitAsync(ct).ConfigureAwait(true);
+
+        return new ConversationResult {
+            ScriptName = script.Name,
+            TurnRecords = turnRecords,
+            AssertResults = assertResults,
+            StderrOutput = stderrOutput
+        };
+    }
+
+    private async Task RunInteractiveTurnAsync(
+        ConversationScript script,
+        int index,
+        ConversationTurn turn,
+        List<ConversationTurnRecord> turnRecords,
+        List<AssertResult> assertResults,
+        CancellationToken ct) {
+        _logger.LogInformation("[DualRoleRunner] Turn {Index}/{Total}: UserInput=\"{Input}\"",
+            index + 1, script.Turns.Count, turn.UserInput);
+
+        await _processManager!.ClearOutputAsync().ConfigureAwait(true);
+        var seq = (ulong)(index + 1);
+        var submitJson = JsonSerializer.Serialize(new BridgeRequest.Submit(turn.UserInput) { Seq = seq }, BridgeJsonContext.Safe.BridgeRequest);
+        await _processManager.SendAsync(submitJson, ct).ConfigureAwait(true);
+
+        var events = await WaitForTurnCompletedAsync(turn.ResponseTimeout, ct, index + 1, script.Turns.Count, seq).ConfigureAwait(true);
+        var output = RebuildTextFromEvents(events);
+
+        var record = ConversationOutputParser.Parse(output);
+        var turnRecord = record with { UserInput = turn.UserInput };
+        turnRecords.Add(turnRecord);
+
+        var turnAsserts = ConversationOutputParser.EvaluateAsserts(record, turn.Asserts);
+        assertResults.AddRange(turnAsserts);
+
+        foreach (var ar in turnAsserts.Where(a => !a.IsPassed)) {
+            _logger.LogWarning("[DualRoleRunner] 断言失败: {Type} Expected=\"{Expected}\" Actual=\"{Actual}\" Desc=\"{Desc}\"",
+                ar.Type, ar.Expected, ar.ActualValue?[..Math.Min(100, ar.ActualValue.Length)], ar.Description);
+        }
+
+        if (script.DumpMessages) {
+            DumpTurnRecord(script.Name, index, turnRecord, turnRecords);
+        }
+    }
+
+    private async Task SendQuitAsync(CancellationToken ct) {
         try {
             var quitJson = JsonSerializer.Serialize(new BridgeRequest.Quit(), BridgeJsonContext.Safe.BridgeRequest);
             await _processManager!.SendAsync(quitJson, ct).ConfigureAwait(true);
@@ -431,13 +451,6 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         } catch (Exception ex) {
             _logger.LogDebug(ex, "[DualRoleRunner] 退出时异常（可忽略）");
         }
-
-        return new ConversationResult {
-            ScriptName = script.Name,
-            TurnRecords = turnRecords,
-            AssertResults = assertResults,
-            StderrOutput = stderrOutput
-        };
     }
 
     /// <summary>等待 bridge_serve turn_completed 事件，收集回合内所有 BridgeEvent。ADR 0150 — 验证 ack_seq 关联请求 seq。</summary>

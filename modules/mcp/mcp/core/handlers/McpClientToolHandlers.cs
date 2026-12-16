@@ -388,23 +388,8 @@ public partial class McpClientToolHandlers : ServiceEntity {
         }
 
         return await ToolResultBuilder.SafeExecuteAsync(async () => {
-            Dictionary<string, JsonElement>? arguments = null;
-            if (!string.IsNullOrEmpty(arguments_json)) {
-                arguments = LlmJsonHelper.Deserialize(arguments_json, McpToolDispatchJsonContext.Default.DictionaryStringJsonElement, out var repairHint, _logger);
-                if (arguments is null) {
-                    var detail = string.IsNullOrEmpty(repairHint) ? string.Empty : $"（{repairHint}）";
-                    var argumentError = $"tool 参数必须是合法 JSON 对象{detail}";
-                    _deps.TelemetryService.RecordError("mcp", argumentError, new Dictionary<string, string> {
-                        ["operation"] = "mcp_call_tool",
-                        ["connection"] = connection_name,
-                        ["tool"] = tool_name,
-                        ["phase"] = "parse_arguments",
-                    });
-                    return ToolResultBuilder.Error().WithText(argumentError).Build();
-                }
-                if (!string.IsNullOrEmpty(repairHint))
-                    _logger?.LogInformation("[McpClient] tool 参数 JSON 已修复: {RepairHint}", repairHint);
-            }
+            var (arguments, argumentError) = ParseToolArguments(arguments_json, connection_name, tool_name);
+            if (argumentError is not null) return argumentError;
 
             var result = await client.CallToolAsync(tool_name, arguments, cancellationToken).ConfigureAwait(false);
 
@@ -437,6 +422,28 @@ public partial class McpClientToolHandlers : ServiceEntity {
 
             return builder.Build();
         }, _logger, L.T(StringKey.CallToolFailedLog)).ConfigureAwait(false);
+    }
+
+    private (Dictionary<string, JsonElement>? Arguments, ToolResult? ErrorResult) ParseToolArguments(string? argumentsJson, string connectionName, string toolName) {
+        Dictionary<string, JsonElement>? arguments = null;
+        if (!string.IsNullOrEmpty(argumentsJson)) {
+            arguments = LlmJsonHelper.Deserialize(argumentsJson, McpToolDispatchJsonContext.Default.DictionaryStringJsonElement, out var repairHint, _logger);
+            if (arguments is null) {
+                var detail = string.IsNullOrEmpty(repairHint) ? string.Empty : $"（{repairHint}）";
+                var argumentError = $"tool 参数必须是合法 JSON 对象{detail}";
+                _deps.TelemetryService.RecordError("mcp", argumentError, new Dictionary<string, string> {
+                    ["operation"] = "mcp_call_tool",
+                    ["connection"] = connectionName,
+                    ["tool"] = toolName,
+                    ["phase"] = "parse_arguments",
+                });
+                return (null, ToolResultBuilder.Error().WithText(argumentError).Build());
+            }
+            if (!string.IsNullOrEmpty(repairHint))
+                _logger?.LogInformation("[McpClient] tool 参数 JSON 已修复: {RepairHint}", repairHint);
+        }
+
+        return (arguments, null);
     }
 
     /// <summary>

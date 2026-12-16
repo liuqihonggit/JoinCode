@@ -13,6 +13,22 @@ public sealed class StructuredTaskMarkdownWriter {
     public static async Task<string> ToMarkdownAsync(IAgentTaskContext context) {
         var sb = new StringBuilder();
 
+        AppendHeader(sb, context);
+
+        var tasks = await context.GetStructuredTasksAsync().ConfigureAwait(false);
+        if (tasks.Count > 0) {
+            sb.AppendLine(L.T(StringKey.StructuredTaskCount, tasks.Count));
+            sb.AppendLine();
+
+            foreach (var task in tasks.OrderBy(t => t.Order)) {
+                AppendTaskEntry(sb, task);
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    private static void AppendHeader(StringBuilder sb, IAgentTaskContext context) {
         sb.AppendLine(L.T(StringKey.TaskHeader, context.TaskName));
         sb.AppendLine();
         sb.AppendLine($"- **ID**: {context.TaskId}");
@@ -29,50 +45,42 @@ public sealed class StructuredTaskMarkdownWriter {
         sb.AppendLine();
         sb.AppendLine(context.Description);
         sb.AppendLine();
+    }
 
-        var tasks = await context.GetStructuredTasksAsync().ConfigureAwait(false);
-        if (tasks.Count > 0) {
-            sb.AppendLine(L.T(StringKey.StructuredTaskCount, tasks.Count));
+    private static void AppendTaskEntry(StringBuilder sb, StructuredTaskEntry task) {
+        var statusIcon = task.Status switch {
+            TaskExecutionStatusEnumConstants.Completed => "[x]",
+            TaskExecutionStatusEnumConstants.Running => "[>]",
+            TaskExecutionStatusEnumConstants.Failed => "[!]",
+            _ => "[ ]"
+        };
+
+        sb.AppendLine(L.T(StringKey.TaskOrderDescription, statusIcon, task.Order, task.Description));
+        sb.AppendLine();
+        sb.AppendLine(L.T(StringKey.LabelTaskStatus, task.Status));
+
+        if (!string.IsNullOrEmpty(task.Result)) {
+            sb.AppendLine(L.T(StringKey.LabelTaskResult, task.Result));
+        }
+
+        if (task.Possibilities.Count > 0) {
+            sb.AppendLine();
+            sb.AppendLine(L.T(StringKey.LabelPossibilities));
             sb.AppendLine();
 
-            foreach (var task in tasks.OrderBy(t => t.Order)) {
-                var statusIcon = task.Status switch {
-                    TaskExecutionStatusEnumConstants.Completed => "[x]",
-                    TaskExecutionStatusEnumConstants.Running => "[>]",
-                    TaskExecutionStatusEnumConstants.Failed => "[!]",
-                    _ => "[ ]"
-                };
+            for (var i = 0; i < task.Possibilities.Count; i++) {
+                var p = task.Possibilities[i];
+                var excludePrefix = p.Excluded ? "~~" : "";
+                var excludeSuffix = p.Excluded ? "~~" : "";
+                var reasonSuffix = p.Excluded && !string.IsNullOrEmpty(p.ExclusionReason)
+                    ? L.T(StringKey.ExclusionReasonSuffix, p.ExclusionReason)
+                    : "";
 
-                sb.AppendLine(L.T(StringKey.TaskOrderDescription, statusIcon, task.Order, task.Description));
-                sb.AppendLine();
-                sb.AppendLine(L.T(StringKey.LabelTaskStatus, task.Status));
-
-                if (!string.IsNullOrEmpty(task.Result)) {
-                    sb.AppendLine(L.T(StringKey.LabelTaskResult, task.Result));
-                }
-
-                if (task.Possibilities.Count > 0) {
-                    sb.AppendLine();
-                    sb.AppendLine(L.T(StringKey.LabelPossibilities));
-                    sb.AppendLine();
-
-                    for (var i = 0; i < task.Possibilities.Count; i++) {
-                        var p = task.Possibilities[i];
-                        var excludePrefix = p.Excluded ? "~~" : "";
-                        var excludeSuffix = p.Excluded ? "~~" : "";
-                        var reasonSuffix = p.Excluded && !string.IsNullOrEmpty(p.ExclusionReason)
-                            ? L.T(StringKey.ExclusionReasonSuffix, p.ExclusionReason)
-                            : "";
-
-                        sb.AppendLine($"  {i + 1}. {excludePrefix}{p.Description}{excludeSuffix}{reasonSuffix}");
-                    }
-                }
-
-                sb.AppendLine();
+                sb.AppendLine($"  {i + 1}. {excludePrefix}{p.Description}{excludeSuffix}{reasonSuffix}");
             }
         }
 
-        return sb.ToString();
+        sb.AppendLine();
     }
 }
 

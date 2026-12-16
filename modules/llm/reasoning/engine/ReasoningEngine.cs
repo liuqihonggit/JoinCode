@@ -139,14 +139,37 @@ public sealed class ReasoningEngine : IReasoningEngine {
     /// <param name="evidence">证据记录</param>
     /// <param name="claimId">目标假定节点标识</param>
     public void AddEvidence(EvidenceRecord evidence, string claimId) {
+        if (!CanAddEvidence(claimId)) return;
+
+        var node = new DagNode<ReasoningPayload> { Id = evidence.Id, Payload = BuildEvidencePayload(evidence) };
+        var addResult = _dag.AddNode(node);
+        if (!addResult.Success) {
+            _logger.LogWarning("添加证据节点失败: {Error}", addResult.ErrorMessage);
+            return;
+        }
+
+        if (!TryAddEvidenceEdge(evidence, claimId)) return;
+
+        _logger.LogInformation("[{Role}] 提交证据: {Content} (信任度:{Trust})", evidence.SubmittedBy, evidence.Content, evidence.TrustLevel);
+
+        var cone = _coneOrchestrator.GetRole(evidence.SubmittedBy);
+        if (cone is not null) {
+            var fragment = _coneOrchestrator.CreateFragmentFromEvidence(evidence.SubmittedBy, evidence);
+            cone.AddFragment(fragment);
+        }
+
+        _bayesianUpdater.UpdateFromEvidence(evidence);
+    }
+
+    private bool CanAddEvidence(string claimId) {
         if (_options.IsNodeLimitReached(_dag.Nodes.Count)) {
             _logger.LogWarning("已达到节点数上限 ({MaxNodes})，无法添加更多证据", _options.MaxNodes);
-            return;
+            return false;
         }
 
         if (!_dag.Nodes.ContainsKey(claimId)) {
             _logger.LogWarning("目标假定不存在: {ClaimId}", claimId);
-            return;
+            return false;
         }
 
         var existingEvidenceCount = _dag.Edges.Values
@@ -154,29 +177,26 @@ public sealed class ReasoningEngine : IReasoningEngine {
         if (_options.IsEvidenceLimitReached(existingEvidenceCount)) {
             _logger.LogWarning("假定 {ClaimId} 已达到证据数上限 ({MaxEvidence})，无法添加更多证据",
                 claimId, _options.MaxEvidencePerClaim);
-            return;
+            return false;
         }
 
-        var payload = new ReasoningPayload {
-            Id = evidence.Id,
-            Type = ReasoningNodeType.Evidence,
-            Content = evidence.Content,
-            State = DataState.Verified,
-            Category = evidence.Category,
-            TrustLevel = evidence.TrustLevel,
-            SubmittedBy = evidence.SubmittedBy,
-            Source = evidence.Source,
-            SourceUrl = evidence.SourceUrl,
-            Weight = evidence.Weight,
-        };
+        return true;
+    }
 
-        var node = new DagNode<ReasoningPayload> { Id = evidence.Id, Payload = payload };
-        var addResult = _dag.AddNode(node);
-        if (!addResult.Success) {
-            _logger.LogWarning("添加证据节点失败: {Error}", addResult.ErrorMessage);
-            return;
-        }
+    private static ReasoningPayload BuildEvidencePayload(EvidenceRecord evidence) => new() {
+        Id = evidence.Id,
+        Type = ReasoningNodeType.Evidence,
+        Content = evidence.Content,
+        State = DataState.Verified,
+        Category = evidence.Category,
+        TrustLevel = evidence.TrustLevel,
+        SubmittedBy = evidence.SubmittedBy,
+        Source = evidence.Source,
+        SourceUrl = evidence.SourceUrl,
+        Weight = evidence.Weight,
+    };
 
+    private bool TryAddEvidenceEdge(EvidenceRecord evidence, string claimId) {
         var edgeLabel = evidence.SubmittedBy == AgentRole.Defender ? "REFUTES" : "SUPPORTS";
         var edge = new DagEdge {
             FromId = evidence.Id,
@@ -189,18 +209,10 @@ public sealed class ReasoningEngine : IReasoningEngine {
         if (!edgeResult.Success) {
             _logger.LogWarning("添加证据边失败: {Error} (可能产生环)", edgeResult.ErrorMessage);
             _dag.RemoveNode(evidence.Id);
-            return;
+            return false;
         }
 
-        _logger.LogInformation("[{Role}] 提交证据: {Content} (信任度:{Trust})", evidence.SubmittedBy, evidence.Content, evidence.TrustLevel);
-
-        var cone = _coneOrchestrator.GetRole(evidence.SubmittedBy);
-        if (cone is not null) {
-            var fragment = _coneOrchestrator.CreateFragmentFromEvidence(evidence.SubmittedBy, evidence);
-            cone.AddFragment(fragment);
-        }
-
-        _bayesianUpdater.UpdateFromEvidence(evidence);
+        return true;
     }
 
     /// <summary>

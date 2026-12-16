@@ -13,6 +13,26 @@ public static class DiCycleDetector {
         IReadOnlyList<ServiceRegistration> registrations,
         IReadOnlyList<ConstructorDependency> constructorDeps,
         Dictionary<string, string> serviceToImplMapping) {
+        var dag = BuildDependencyGraph(registrations, constructorDeps);
+        FillServiceToImplMapping(registrations, serviceToImplMapping);
+        ApplyEdgeReplacements(dag, serviceToImplMapping);
+
+        var uniqueCycles = DeduplicateCycles(dag.FindAllCycles());
+
+        var results = new List<DiCycleInfo>(uniqueCycles.Count);
+        foreach (var cycle in uniqueCycles) {
+            var edges = BuildCycleEdges(cycle, constructorDeps);
+            results.Add(new DiCycleInfo(
+                cycle,
+                edges,
+                3
+            ));
+        }
+
+        return results;
+    }
+
+    private static Dag<string> BuildDependencyGraph(IReadOnlyList<ServiceRegistration> registrations, IReadOnlyList<ConstructorDependency> constructorDeps) {
         var dag = new Dag<string>();
 
         foreach (var reg in registrations) {
@@ -30,6 +50,10 @@ public static class DiCycleDetector {
             dag.TryAddEdge(new DagEdge { FromId = dep.ClassName, ToId = dep.DependencyType, Label = "INJECT" });
         }
 
+        return dag;
+    }
+
+    private static void FillServiceToImplMapping(IReadOnlyList<ServiceRegistration> registrations, Dictionary<string, string> serviceToImplMapping) {
         foreach (var reg in registrations) {
             if (!string.IsNullOrEmpty(reg.ServiceType) &&
                 reg.ServiceType != reg.ImplementationType &&
@@ -38,7 +62,9 @@ public static class DiCycleDetector {
                     serviceToImplMapping[reg.ServiceType] = reg.ImplementationType;
             }
         }
+    }
 
+    private static void ApplyEdgeReplacements(Dag<string> dag, Dictionary<string, string> serviceToImplMapping) {
         var edgeReplacements = new List<(string EdgeId, string NewTo)>();
         foreach (var edge in dag.Edges.Values) {
             if (serviceToImplMapping.TryGetValue(edge.ToId, out var impl) && impl != edge.ToId) {
@@ -51,9 +77,9 @@ public static class DiCycleDetector {
             EnsureNode(dag, newTo);
             dag.TryAddEdge(new DagEdge { FromId = oldEdge.FromId, ToId = newTo, Label = oldEdge.Label });
         }
+    }
 
-        var rawCycles = dag.FindAllCycles();
-
+    private static List<string[]> DeduplicateCycles(IReadOnlyList<IReadOnlyList<string>> rawCycles) {
         var dedup = new HashSet<string>();
         var uniqueCycles = new List<string[]>();
         foreach (var cycle in rawCycles) {
@@ -64,18 +90,7 @@ public static class DiCycleDetector {
             if (dedup.Add(key))
                 uniqueCycles.Add(normalized);
         }
-
-        var results = new List<DiCycleInfo>(uniqueCycles.Count);
-        foreach (var cycle in uniqueCycles) {
-            var edges = BuildCycleEdges(cycle, constructorDeps);
-            results.Add(new DiCycleInfo(
-                cycle,
-                edges,
-                3
-            ));
-        }
-
-        return results;
+        return uniqueCycles;
     }
 
     private static void EnsureNode(Dag<string> dag, string nodeId) {

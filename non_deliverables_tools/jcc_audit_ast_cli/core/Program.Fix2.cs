@@ -343,11 +343,7 @@ partial class Program {
     /// </summary>
     private static async Task<int> RunFixJcc9103Command(string[] args) {
         if (args.Length == 0 || args.Contains("--help", StringComparer.Ordinal)) {
-            Console.WriteLine("用法: jcc-audit fix-jcc9103 <slnx|audit-report.json> [--dry-run] [--analyzer-dir <dir>]");
-            Console.WriteLine();
-            Console.WriteLine("功能: 批量修复 JCC9103 违规 — 从同时实现 IDisposable+IAsyncDisposable 的类型中移除 IDisposable");
-            Console.WriteLine("输入: .slnx 文件（先审计再修复）或 audit-report.json（直接用已有报告）");
-            Console.WriteLine("改动: 仅移除基列表中的 IDisposable，保留 Dispose() 方法不变");
+            PrintFixJcc9103Help();
             return 0;
         }
 
@@ -360,38 +356,8 @@ partial class Program {
         Console.WriteLine($"模式: {(dryRun ? "预览 (DryRun)" : "实际写入")}");
 
         // 收集待修复文件列表
-        List<string> filesToFix;
-
-        var ext = Path.GetExtension(targetPath).ToLowerInvariant();
-        if (ext == ".json") {
-            // 从审计报告读取 JCC9103 违规文件列表
-            filesToFix = ExtractJcc9103FilesFromReport(targetPath);
-            Console.WriteLine($"从报告提取 JCC9103 违规文件: {filesToFix.Count}");
-        } else if (ext == ".slnx" || ext == ".sln") {
-            // 先审计再提取
-            var projectRoot = FindProjectRoot(targetPath);
-            if (string.IsNullOrEmpty(analyzerDir)) {
-                analyzerDir = AnalyzerLoader.FindAnalyzerDirectory(projectRoot);
-            }
-            if (string.IsNullOrEmpty(analyzerDir)) {
-                Console.Error.WriteLine("未找到分析器 DLL。请先用 build.ps1 构建项目，或用 --analyzer-dir 指定路径。");
-                return 1;
-            }
-            var analyzers = AnalyzerLoader.LoadAnalyzers(analyzerDir, "JCC9103");
-            if (analyzers.Count == 0) {
-                Console.Error.WriteLine("未加载到分析器。");
-                return 1;
-            }
-            Console.WriteLine($"已加载 {analyzers.Count} 个分析器，开始审计...");
-            var engine = new AuditEngine(analyzers);
-            using var auditCts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-            var report = await engine.AuditSolutionAsync(targetPath, false, auditCts.Token).ConfigureAwait(false);
-            filesToFix = ExtractFilesFromAuditReport(report);
-            Console.WriteLine($"审计完成，JCC9103 违规文件: {filesToFix.Count}");
-        } else {
-            Console.Error.WriteLine($"不支持的文件类型: {ext}。请提供 .slnx 或 .json 文件。");
-            return 1;
-        }
+        var filesToFix = await CollectJcc9103FilesAsync(targetPath, analyzerDir).ConfigureAwait(false);
+        if (filesToFix is null) return 1;
 
         if (filesToFix.Count == 0) {
             Console.WriteLine("无 JCC9103 违规，无需修复。");
@@ -404,6 +370,51 @@ partial class Program {
         fixReport.PrintSummary();
 
         return fixReport.TotalChanges > 0 ? (dryRun ? 3 : 0) : 0;
+    }
+
+    private static void PrintFixJcc9103Help() {
+        Console.WriteLine("用法: jcc-audit fix-jcc9103 <slnx|audit-report.json> [--dry-run] [--analyzer-dir <dir>]");
+        Console.WriteLine();
+        Console.WriteLine("功能: 批量修复 JCC9103 违规 — 从同时实现 IDisposable+IAsyncDisposable 的类型中移除 IDisposable");
+        Console.WriteLine("输入: .slnx 文件（先审计再修复）或 audit-report.json（直接用已有报告）");
+        Console.WriteLine("改动: 仅移除基列表中的 IDisposable，保留 Dispose() 方法不变");
+    }
+
+    private static async Task<List<string>?> CollectJcc9103FilesAsync(string targetPath, string analyzerDir) {
+        var ext = Path.GetExtension(targetPath).ToLowerInvariant();
+        if (ext == ".json") {
+            // 从审计报告读取 JCC9103 违规文件列表
+            var reportFiles = ExtractJcc9103FilesFromReport(targetPath);
+            Console.WriteLine($"从报告提取 JCC9103 违规文件: {reportFiles.Count}");
+            return reportFiles;
+        }
+
+        if (ext != ".slnx" && ext != ".sln") {
+            Console.Error.WriteLine($"不支持的文件类型: {ext}。请提供 .slnx 或 .json 文件。");
+            return null;
+        }
+
+        // 先审计再提取
+        var projectRoot = FindProjectRoot(targetPath);
+        var resolvedAnalyzerDir = string.IsNullOrEmpty(analyzerDir)
+            ? AnalyzerLoader.FindAnalyzerDirectory(projectRoot)
+            : analyzerDir;
+        if (string.IsNullOrEmpty(resolvedAnalyzerDir)) {
+            Console.Error.WriteLine("未找到分析器 DLL。请先用 build.ps1 构建项目，或用 --analyzer-dir 指定路径。");
+            return null;
+        }
+        var analyzers = AnalyzerLoader.LoadAnalyzers(resolvedAnalyzerDir, "JCC9103");
+        if (analyzers.Count == 0) {
+            Console.Error.WriteLine("未加载到分析器。");
+            return null;
+        }
+        Console.WriteLine($"已加载 {analyzers.Count} 个分析器，开始审计...");
+        var engine = new AuditEngine(analyzers);
+        using var auditCts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        var report = await engine.AuditSolutionAsync(targetPath, false, auditCts.Token).ConfigureAwait(false);
+        var filesToFix = ExtractFilesFromAuditReport(report);
+        Console.WriteLine($"审计完成，JCC9103 违规文件: {filesToFix.Count}");
+        return filesToFix;
     }
 
     /// <summary>

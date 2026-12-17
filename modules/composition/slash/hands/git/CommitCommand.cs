@@ -28,6 +28,18 @@ public sealed class CommitCommand : ChatCommandBase {
     /// <returns>命令执行结果</returns>
 
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var normalizedArgs = ChatCommandBase.GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(normalizedArgs)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /commit fix: 修正登录超时；省略消息时自动生成建议提交信息");
+            return ChatCommandResult.Continue();
+        }
+        // --amend/--no-verify 等旗标不被支持：不能当成提交消息，更不能让人以为已生效
+        if (normalizedArgs.StartsWith('-')) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {normalizedArgs}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         // 渐进式披露:首次调用返回说明不执行,二次确认执行(SessionId 为空时跳过,兼容测试)
         if (TryBlockForReadDisclosure(context)) {
             return ChatCommandResult.Continue();
@@ -128,7 +140,7 @@ public sealed class CommitCommand : ChatCommandBase {
     private async Task<string?> ResolveCommitMessageAsync(
         ChatCommandContext context, string[] args, IFileSystem fs, IGitCommandRunner gitRunner) {
         if (args.Length > 0) {
-            return context.Arguments;
+            return ChatCommandBase.GetNormalizedArgs(context);
         }
         return await ResolveGeneratedMessageAsync(context, fs, gitRunner).ConfigureAwait(false);
     }

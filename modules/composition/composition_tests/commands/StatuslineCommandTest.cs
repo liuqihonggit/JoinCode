@@ -212,6 +212,20 @@ public sealed class StatuslineCommandTest {
         output.Should().NotContain("格式:", "无配置服务时不应渲染格式行");
     }
 
+    [Theory]
+    [InlineData("--help", "用法: /statusline [on|off|format]")]
+    [InlineData("format --help", "用法: /statusline format <template>")]
+    public async Task Execute_HelpFlag_ShowsUsageWithoutWritingConfig(string arguments, string expectedUsage) {
+        var (cmd, config, context) = Arrange(arguments: arguments);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain(expectedUsage);
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "帮助旗标不能当成模板写进配置");
+    }
+
     [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new StatuslineCommand();

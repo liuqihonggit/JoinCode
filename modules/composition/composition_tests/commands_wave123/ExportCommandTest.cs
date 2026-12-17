@@ -219,6 +219,31 @@ public sealed class ExportCommandTest {
     }
 
     [Fact]
+    public async Task Execute_HelpFlag_EmptyHistory_ShowsUsageWithoutReadingChat() {
+        var chat = new Mock<IChatService>();
+        var (cmd, _, _, context) = Arrange(arguments: "--help", chatService: chat);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /export [filename|--clipboard]");
+        output.Should().NotContain("暂无可导出的对话内容", "帮助旗标不能被空历史早退吞掉");
+        chat.Verify(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()), Times.Never,
+            "参数校验应先于历史读取");
+    }
+
+    [Fact]
+    public async Task Execute_UnknownOption_EmptyHistory_ReportsOptionBeforeEmptyHint() {
+        var (cmd, _, _, context) = Arrange(arguments: "--clipbord", chatService: new Mock<IChatService>());
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知选项: --clipbord");
+        output.Should().Contain("用法: /export [filename|--clipboard]");
+        output.Should().NotContain("暂无可导出的对话内容", "拼错的选项应直接报错，而不是让用户误以为只是没内容");
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new ExportCommand();
         cmd.Name.Should().Be("export");

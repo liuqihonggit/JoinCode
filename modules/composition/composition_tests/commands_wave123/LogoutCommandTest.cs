@@ -201,6 +201,22 @@ public sealed class LogoutCommandTest {
     }
 
     [Fact]
+    public async Task Execute_HelpFlag_ShowsUsageWithoutTouchingCredentials() {
+        var fs = TestFileSystem.Current;
+        await fs.WriteAllTextAsync(AuthPath, "{\"openai\":\"sk-key\"}");
+        var services = CreateServices(fs);
+        var context = CommandTestHarness.CreateContext(services, arguments: "--help");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LogoutCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /logout [provider]");
+        output.Should().NotContain("未登录 --help", "帮助旗标不能当成供应商名");
+        fs.FileExists(AuthPath).Should().BeTrue("查询帮助不能删除凭据");
+    }
+
+    [Fact]
     public async Task Execute_NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new LogoutCommand();
         cmd.Name.Should().Be("logout");

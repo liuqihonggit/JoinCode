@@ -9,18 +9,23 @@ public sealed class ProfileCommand : ChatCommandBase {
     /// 执行 Profile 命令 — 无参/list 时列出全部 Profile 并标记当前，否则切换到目标 Profile
     /// </summary>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var profileManager = ChatCommandBase.GetService<IProfileManager>(context);
-        if (profileManager is null) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}ProfileManager 服务未初始化{AnsiStyleEnumConstants.Reset}");
-            return ChatCommandResult.Continue();
-        }
-
         var rawArgs = ChatCommandBase.GetNormalizedArgs(context).Trim();
         var tokens = rawArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 1 && ChatCommandBase.IsHelpFlag(tokens[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("不带参数或 list 列出全部 Profile；传名称切换当前 Profile");
+            return ChatCommandResult.Continue();
+        }
         // Profile 名不含空格：多出来的 token 不能被拼成一个「未知 Profile」，
         // 否则 /profile base extra 看起来像名字写错，实际是多打了参数。
         if (tokens.Length > 1) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', tokens[1..])}。用法: /profile [名称|list]{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        var profileManager = ChatCommandBase.GetService<IProfileManager>(context);
+        if (profileManager is null) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}ProfileManager 服务未初始化{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
 

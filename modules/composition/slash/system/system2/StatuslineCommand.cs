@@ -19,6 +19,12 @@ public sealed class StatuslineCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var configService = ChatCommandBase.GetService<IConfigurationService>(context);
         var rawArgs = ChatCommandBase.GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(rawArgs)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("子命令: on 启用 · off 禁用 · format <template> 设置模板（省略模板查看当前格式）");
+            TerminalHelper.WriteLine($"format 可用变量: {FormatVariableList}");
+            return ChatCommandResult.Continue();
+        }
         // 只归一子命令用于匹配 —— 模板是用户字面文本，不能随 ToLowerInvariant 被改写
         var args = rawArgs.ToLowerInvariant();
 
@@ -53,6 +59,12 @@ public sealed class StatuslineCommand : ChatCommandBase {
     }
 
     private static async Task HandleFormatAsync(IConfigurationService? configService, string formatValue, CancellationToken ct) {
+        if (ChatCommandBase.IsHelpFlag(formatValue)) {
+            TerminalHelper.WriteLine("用法: /statusline format <template>");
+            TerminalHelper.WriteLine($"  可用变量: {FormatVariableList}");
+            return;
+        }
+
         if (string.IsNullOrEmpty(formatValue)) {
             var currentFormat = configService is not null
                 ? await configService.GetAsync("statusline.format", ct).ConfigureAwait(false)

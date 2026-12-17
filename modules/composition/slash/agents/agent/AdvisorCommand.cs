@@ -18,6 +18,12 @@ public sealed class AdvisorCommand(IModelConfigLoader? modelConfigLoader = null)
         var advisorService = ChatCommandBase.GetService<IAdvisorService>(context);
         var args = ChatCommandBase.GetNormalizedArgs(context);
 
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("传模型 id 设置顾问模型（模型清单为空时无法校验）；/advisor off 关闭；省略参数查看状态");
+            return ChatCommandResult.Continue();
+        }
+
         if (advisorService is null)
             return ChatCommandResult.Continue();
 

@@ -76,8 +76,7 @@ public sealed class ShareCommand : ChatCommandBase {
     private static async Task TrySaveShareFileAsync(ChatCommandContext context, string content) {
         try {
             var sharePath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                AppDataConstants.AppDataFolder, "shares",
+                AppDataConstants.Paths.JccDirectory, "shares",
                 $"share-{DateTime.Now:yyyyMMdd-HHmmss}.md");
 
             var dir = Path.GetDirectoryName(sharePath);

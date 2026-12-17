@@ -276,7 +276,7 @@ public sealed class MemoryCommand : ChatCommandBase {
         for (var i = 1; i < args.Length; i++) {
             switch (args[i]) {
                 case "--type":
-                if (i + 1 >= args.Length) {
+                if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)) {
                     content = string.Empty;
                     error = "选项 --type 缺少取值。用法: /memory add <内容> [--type <User|Feedback|Project|Reference>] [--tags <标签1,标签2>]";
                     return false;
@@ -290,12 +290,17 @@ public sealed class MemoryCommand : ChatCommandBase {
                 type = parsedType.Value;
                 break;
                 case "--tags":
-                if (i + 1 >= args.Length) {
+                if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)) {
                     content = string.Empty;
                     error = "选项 --tags 缺少取值。用法: /memory add <内容> [--type <类型>] [--tags <标签1,标签2>]";
                     return false;
                 }
                 tags = args[++i].Split(',').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+                if (tags.Count == 0) {
+                    content = string.Empty;
+                    error = "选项 --tags 至少需要一个标签（格式: 标签1,标签2）";
+                    return false;
+                }
                 break;
                 default:
                 if (args[i].StartsWith("--", StringComparison.Ordinal)) {

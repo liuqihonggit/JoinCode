@@ -44,7 +44,32 @@ public sealed class LoginCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        if (args.Length == 0 && (context.Prompt is null || context.ReadPassword is null)) {
+        // 先分离旗标再定供应商：provider 可省略，/login --oauth 应在交互终端走选择器，
+        // 而不是把 "--oauth" 当成供应商名报「不支持的提供商」。
+        var useOAuth = false;
+        var positional = new List<string>();
+        foreach (var arg in args) {
+            if (arg.Equals("--oauth", StringComparison.OrdinalIgnoreCase) || arg.Equals("-o", StringComparison.OrdinalIgnoreCase)) {
+                useOAuth = true;
+            } else {
+                positional.Add(arg);
+            }
+        }
+
+        // 登录会写入/覆盖凭据：拼错的旗标（如 --oauth2）不能被静默忽略后走 API Key 登录。
+        var unknownFlags = positional.Where(a => a.StartsWith('-')).ToArray();
+        if (unknownFlags.Length > 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', unknownFlags)}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        if (positional.Count > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', positional[1..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        var providerArg = positional.Count == 1 ? positional[0].ToLowerInvariant() : null;
+        if (providerArg is null && (context.Prompt is null || context.ReadPassword is null)) {
             var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));
             var providers = registry?.GetRegisteredProviders() ?? [];
             if (providers.Length == 0) {
@@ -59,21 +84,7 @@ public sealed class LoginCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        var providerName = args.Length > 0
-            ? args[0].ToLowerInvariant()
-            : PickProviderName(context);
-        var useOAuth = args.Contains("--oauth") || args.Contains("-o");
-
-        // 登录会写入/覆盖凭据：拼错的旗标（如 --oauth2）不能被静默忽略后走 API Key 登录。
-        var unexpected = args
-            .Skip(1)
-            .Where(a => !a.Equals("--oauth", StringComparison.OrdinalIgnoreCase)
-                && !a.Equals("-o", StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-        if (unexpected.Length > 0) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', unexpected)}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
-            return ChatCommandResult.Continue();
-        }
+        var providerName = providerArg ?? PickProviderName(context);
 
         var definition = ResolveProviderDefinition(context, providerName);
         if (definition is null) {

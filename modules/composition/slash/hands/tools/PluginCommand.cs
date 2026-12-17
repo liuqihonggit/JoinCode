@@ -32,7 +32,9 @@ public sealed class PluginCommand : ChatCommandBase {
             return await ListPluginsAsync(pluginManager, context).ConfigureAwait(false);
         }
 
-        if (ChatCommandBase.TryTakeSubCommand(args, "install", out var path)) {
+        if (ChatCommandBase.TryTakeSubCommand(args, "install", out var rawPath)) {
+            // 含空格路径用户会加引号，不剥掉引号会按带引号的字面路径报“不存在”
+            var path = ChatCommandBase.Unquote(rawPath);
             if (string.IsNullOrEmpty(path)) {
                 TerminalHelper.WriteLine("用法: /plugin install <exe-path>");
                 return ChatCommandResult.Continue();

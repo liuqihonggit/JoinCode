@@ -202,4 +202,28 @@ public sealed class OauthRefreshCommandTest {
         cmd.Usage.Should().Be("/oauth-refresh [provider]");
         cmd.IsHidden.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task Execute_ProviderWithMixedCase_LoadsLowercaseTokenKey() {
+        var (cmd, storage, _, context) = Arrange(
+            arguments: "OpenAI",
+            storedToken: CreateToken());
+
+        await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        storage.Verify(s => s.LoadTokenAsync("openai", It.IsAny<CancellationToken>()), Times.Once,
+            "Token 按小写供应商名存盘，大小写混写必须归一后才能命中");
+    }
+
+    [Fact]
+    public async Task Execute_ExtraTokens_RejectsWithoutLoadingToken() {
+        var (cmd, storage, _, context) = Arrange(arguments: "openai extra", storedToken: CreateToken());
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("/oauth-refresh [provider]");
+        storage.Verify(s => s.LoadTokenAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "多余 token 时不能把整串当供应商去刷新");
+    }
 }

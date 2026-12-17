@@ -552,4 +552,33 @@ public sealed class LoginCommandTest {
         tokenStorage.Verify(t => t.SaveTokenAsync(It.IsAny<string>(), It.IsAny<OAuthToken>(), It.IsAny<CancellationToken>()),
             Times.Never, "空授权码不应保存任何令牌");
     }
+
+    [Fact]
+    public async Task Execute_OnlyOAuthFlag_NoInputChannel_ShowsProviderUsageInsteadOfUnsupportedProvider() {
+        var registry = CreateRegistry(_ => null, "openai");
+        var services = CommandTestHarness.CreateServices(
+            configureDi: di => di.AddSingleton(registry.Object));
+        var context = CommandTestHarness.CreateContext(services, arguments: "--oauth");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LoginCommand().ExecuteAsync(context));
+
+        output.Should().Contain("当前环境没有交互式输入通道");
+        output.Should().NotContain("不支持的提供商: --oauth", "provider 可省略，--oauth 是旗标不能当成供应商名");
+    }
+
+    [Fact]
+    public async Task Execute_OAuthFlagBeforeProvider_StillUsesOAuthPath() {
+        var definition = new FakeProviderDefinition(supportsOAuth: true);
+        var registry = CreateRegistry(_ => definition, "openai");
+        var services = CommandTestHarness.CreateServices(
+            configureDi: di => di.AddSingleton(registry.Object));
+        var context = CommandTestHarness.CreateContext(services, arguments: "--oauth openai");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LoginCommand().ExecuteAsync(context));
+
+        output.Should().Contain("PKCE 生成器未初始化", "旗标在前的写法也必须识别为 OAuth 登录");
+        output.Should().NotContain("不支持的提供商");
+    }
 }

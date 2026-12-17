@@ -75,39 +75,8 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
         // 将字符串 category 转换为 MemoryType
         var memoryType = MemoryTypeExtensions.FromValue(category);
 
-        List<MemoryEntry> results;
-        if (_optional?.MemoryScanner != null) {
-            // 使用 IMemoryScanner 获取记忆
-            var scanResults = memoryType.HasValue
-                ? await _optional.MemoryScanner.ScanByTypeAsync(memoryType.Value, ct).ConfigureAwait(false)
-                : await _optional.MemoryScanner.ScanAllAsync(ct).ConfigureAwait(false);
-            results = scanResults.ToList();
-        } else {
-            results = _memoryStore.Search(query, memoryType, (int)Math.Min((long)limit * 2, int.MaxValue)).ToList();
-        }
-
-        List<DetailedScoredMemory> scoredMemories;
-        if (_optional?.RelevanceSelector != null) {
-            // 使用 IMemoryRelevanceSelector 进行相关性选择
-            var selectedMemories = await _optional.RelevanceSelector.SelectRelevantMemoriesAsync(
-                results, query, limit, ct).ConfigureAwait(false);
-            scoredMemories = selectedMemories
-                .Select(sm => new DetailedScoredMemory {
-                    Memory = sm.Memory,
-                    RelevanceScore = sm.RelevanceScore,
-                    MatchReason = _relevanceScorer.GetMatchReason(sm.Memory, query)
-                })
-                .ToList();
-        } else {
-            scoredMemories = results.Select(m => new DetailedScoredMemory {
-                Memory = m,
-                RelevanceScore = _relevanceScorer.CalculateAdvancedRelevanceScore(m, query),
-                MatchReason = _relevanceScorer.GetMatchReason(m, query)
-            })
-            .OrderByDescending(m => m.RelevanceScore)
-            .Take(limit)
-            .ToList();
-        }
+        var results = await FetchCandidateMemoriesAsync(query, memoryType, limit, ct).ConfigureAwait(false);
+        var scoredMemories = await ScoreMemoriesAsync(results, query, limit, ct).ConfigureAwait(false);
 
         // 使用 IMemoryTruncator 对长内容进行截断
         if (_optional?.MemoryTruncator != null) {
@@ -127,23 +96,62 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
         };
 
         // 记录搜索历史
-        if (_optional?.SearchHistoryService is not null) {
-            try {
-                var topIds = scoredMemories
-                    .Take(5)
-                    .Select(m => m.Memory.Id)
-                    .ToImmutableList();
-
-                await _optional.SearchHistoryService.RecordSearchAsync(
-                    query, scanResult.TotalMemories, topIds, ct).ConfigureAwait(false);
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, L.T(StringKey.VaultLogRecordSearchHistoryFailed), query);
-            }
-        }
+        await RecordScanHistoryAsync(query, scanResult, ct).ConfigureAwait(false);
 
         RecordMemoryMetrics("scan", scanResult.TotalMemories, scanResult.RelevantMemories.Count);
 
         return scanResult;
+    }
+
+    private async Task<List<MemoryEntry>> FetchCandidateMemoriesAsync(string query, MemoryType? memoryType, int limit, CancellationToken ct) {
+        if (_optional?.MemoryScanner != null) {
+            // 使用 IMemoryScanner 获取记忆
+            var scanResults = memoryType.HasValue
+                ? await _optional.MemoryScanner.ScanByTypeAsync(memoryType.Value, ct).ConfigureAwait(false)
+                : await _optional.MemoryScanner.ScanAllAsync(ct).ConfigureAwait(false);
+            return scanResults.ToList();
+        }
+        return _memoryStore.Search(query, memoryType, (int)Math.Min((long)limit * 2, int.MaxValue)).ToList();
+    }
+
+    private async Task<List<DetailedScoredMemory>> ScoreMemoriesAsync(
+        List<MemoryEntry> results, string query, int limit, CancellationToken ct) {
+        if (_optional?.RelevanceSelector != null) {
+            // 使用 IMemoryRelevanceSelector 进行相关性选择
+            var selectedMemories = await _optional.RelevanceSelector.SelectRelevantMemoriesAsync(
+                results, query, limit, ct).ConfigureAwait(false);
+            return selectedMemories
+                .Select(sm => new DetailedScoredMemory {
+                    Memory = sm.Memory,
+                    RelevanceScore = sm.RelevanceScore,
+                    MatchReason = _relevanceScorer.GetMatchReason(sm.Memory, query)
+                })
+                .ToList();
+        }
+
+        return results.Select(m => new DetailedScoredMemory {
+            Memory = m,
+            RelevanceScore = _relevanceScorer.CalculateAdvancedRelevanceScore(m, query),
+            MatchReason = _relevanceScorer.GetMatchReason(m, query)
+        })
+        .OrderByDescending(m => m.RelevanceScore)
+        .Take(limit)
+        .ToList();
+    }
+
+    private async Task RecordScanHistoryAsync(string query, MemoryScanResult scanResult, CancellationToken ct) {
+        if (_optional?.SearchHistoryService is null) return;
+        try {
+            var topIds = scanResult.RelevantMemories
+                .Take(5)
+                .Select(m => m.Memory.Id)
+                .ToImmutableList();
+
+            await _optional.SearchHistoryService.RecordSearchAsync(
+                query, scanResult.TotalMemories, topIds, ct).ConfigureAwait(false);
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, L.T(StringKey.VaultLogRecordSearchHistoryFailed), query);
+        }
     }
 
     /// <inheritdoc />

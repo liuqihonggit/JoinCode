@@ -53,6 +53,23 @@ public sealed partial class PromptTestReporter {
         sb.AppendLine("========================================");
         sb.AppendLine();
 
+        AppendSummary(sb, report);
+        AppendScenarioResults(sb, report);
+        AppendFailedDetails(sb, report);
+
+        // 最终结论
+        sb.AppendLine("========================================");
+        if (report.GetIncorrectCount() == 0) {
+            sb.AppendLine($"{StatusSymbol.Tick.ToValue()} 所有Section触发逻辑正确！");
+        } else {
+            sb.AppendLine($"{StatusSymbol.Cross.ToValue()} 发现 {report.GetIncorrectCount()} 个触发逻辑错误");
+        }
+        sb.AppendLine("========================================");
+
+        return sb.ToString();
+    }
+
+    private static void AppendSummary(StringBuilder sb, PromptTriggerReport report) {
         // 测试摘要
         sb.AppendLine("----------------------------------------");
         sb.AppendLine("测试摘要");
@@ -64,7 +81,9 @@ public sealed partial class PromptTestReporter {
         sb.AppendLine($"未触发: {report.GetNotTriggeredCount()}");
         sb.AppendLine($"总耗时: {report.GetTotalDuration().TotalMilliseconds:F1}ms");
         sb.AppendLine();
+    }
 
+    private static void AppendScenarioResults(StringBuilder sb, PromptTriggerReport report) {
         // 按场景分组显示
         var resultsByScenario = report.GetResultsByScenario();
         foreach (var (scenarioName, results) in resultsByScenario) {
@@ -97,35 +116,26 @@ public sealed partial class PromptTestReporter {
                 sb.AppendLine();
             }
         }
+    }
 
+    private static void AppendFailedDetails(StringBuilder sb, PromptTriggerReport report) {
         // 失败的测试详情
         var failedResults = report.GetFailedResults();
-        if (failedResults.Count > 0) {
-            sb.AppendLine("----------------------------------------");
-            sb.AppendLine("失败的测试详情");
-            sb.AppendLine("----------------------------------------");
+        if (failedResults.Count == 0) return;
+
+        sb.AppendLine("----------------------------------------");
+        sb.AppendLine("失败的测试详情");
+        sb.AppendLine("----------------------------------------");
+        sb.AppendLine();
+
+        foreach (var result in failedResults) {
+            sb.AppendLine($"Section: {result.SectionName}");
+            sb.AppendLine($"场景: {result.ScenarioName}");
+            sb.AppendLine($"实际: {(result.IsTriggered ? "触发" : "未触发")}");
+            sb.AppendLine($"预期: {(result.ExpectedTriggered ? "触发" : "未触发")}");
+            sb.AppendLine($"条件: {result.ConditionDescription}");
             sb.AppendLine();
-
-            foreach (var result in failedResults) {
-                sb.AppendLine($"Section: {result.SectionName}");
-                sb.AppendLine($"场景: {result.ScenarioName}");
-                sb.AppendLine($"实际: {(result.IsTriggered ? "触发" : "未触发")}");
-                sb.AppendLine($"预期: {(result.ExpectedTriggered ? "触发" : "未触发")}");
-                sb.AppendLine($"条件: {result.ConditionDescription}");
-                sb.AppendLine();
-            }
         }
-
-        // 最终结论
-        sb.AppendLine("========================================");
-        if (report.GetIncorrectCount() == 0) {
-            sb.AppendLine($"{StatusSymbol.Tick.ToValue()} 所有Section触发逻辑正确！");
-        } else {
-            sb.AppendLine($"{StatusSymbol.Cross.ToValue()} 发现 {report.GetIncorrectCount()} 个触发逻辑错误");
-        }
-        sb.AppendLine("========================================");
-
-        return sb.ToString();
     }
 
     /// <summary>
@@ -140,7 +150,22 @@ public sealed partial class PromptTestReporter {
         sb.AppendLine();
 
         // 摘要表格
-        var summaryTable = new MarkdownTableBuilder()
+        sb.Append(BuildSummaryTable(report));
+        sb.AppendLine();
+
+        // 按场景分组
+        sb.AppendLine("## 按场景详细结果");
+        sb.AppendLine();
+        AppendScenarioSections(sb, report);
+
+        // 失败的测试
+        AppendFailedSection(sb, report);
+
+        return sb.ToString();
+    }
+
+    private static string BuildSummaryTable(PromptTriggerReport report) =>
+        new MarkdownTableBuilder()
             .WithTitle("测试摘要")
             .AddHeader("指标", "数值")
             .AddRow("总测试数", report.TotalCount.ToString())
@@ -150,13 +175,8 @@ public sealed partial class PromptTestReporter {
             .AddRow("未触发", report.GetNotTriggeredCount().ToString())
             .AddRow("总耗时", $"{report.GetTotalDuration().TotalMilliseconds:F1}ms")
             .Build();
-        sb.Append(summaryTable);
-        sb.AppendLine();
 
-        // 按场景分组
-        sb.AppendLine("## 按场景详细结果");
-        sb.AppendLine();
-
+    private static void AppendScenarioSections(StringBuilder sb, PromptTriggerReport report) {
         var resultsByScenario = report.GetResultsByScenario();
         foreach (var (scenarioName, results) in resultsByScenario) {
             sb.AppendLine($"### {scenarioName}");
@@ -178,24 +198,23 @@ public sealed partial class PromptTestReporter {
             sb.Append(scenarioTable.Build());
             sb.AppendLine();
         }
+    }
 
-        // 失败的测试
+    private static void AppendFailedSection(StringBuilder sb, PromptTriggerReport report) {
         var failedResults = report.GetFailedResults();
-        if (failedResults.Count > 0) {
-            sb.AppendLine("## 失败的测试");
+        if (failedResults.Count == 0) return;
+
+        sb.AppendLine("## 失败的测试");
+        sb.AppendLine();
+
+        foreach (var result in failedResults) {
+            sb.AppendLine($"### {result.SectionName} ({result.ScenarioName})");
             sb.AppendLine();
-
-            foreach (var result in failedResults) {
-                sb.AppendLine($"### {result.SectionName} ({result.ScenarioName})");
-                sb.AppendLine();
-                sb.AppendLine($"- **实际**: {(result.IsTriggered ? "触发" : "未触发")}");
-                sb.AppendLine($"- **预期**: {(result.ExpectedTriggered ? "触发" : "未触发")}");
-                sb.AppendLine($"- **条件**: {result.ConditionDescription}");
-                sb.AppendLine();
-            }
+            sb.AppendLine($"- **实际**: {(result.IsTriggered ? "触发" : "未触发")}");
+            sb.AppendLine($"- **预期**: {(result.ExpectedTriggered ? "触发" : "未触发")}");
+            sb.AppendLine($"- **条件**: {result.ConditionDescription}");
+            sb.AppendLine();
         }
-
-        return sb.ToString();
     }
 
 }

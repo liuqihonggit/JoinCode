@@ -178,6 +178,16 @@ public sealed partial class ClusterE2ETests : IAsyncLifetime {
         _jccProcess.Exited += _onJccExited;
 
         var sw = Stopwatch.StartNew();
+        return await WaitForClusterExitAsync(exitTcs, stdoutBuilder, stderrBuilder, timeoutSeconds, stateDir, sw).ConfigureAwait(true);
+    }
+
+    private async Task<(int ExitCode, TimeSpan Elapsed, string Stdout, string Stderr)> WaitForClusterExitAsync(
+        TaskCompletionSource<int> exitTcs,
+        StringBuilder stdoutBuilder,
+        StringBuilder stderrBuilder,
+        int timeoutSeconds,
+        string stateDir,
+        Stopwatch sw) {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
         try {
             var code = await exitTcs.Task.WaitAsync(cts.Token).ConfigureAwait(true);

@@ -44,62 +44,72 @@ public sealed class SettingsMergeGenerator : IIncrementalGenerator {
                 VisitNamespaces(childNamespace, currentAssembly, mergeAttr, propAttr, jsonPropAttr, results);
             else if (member is INamedTypeSymbol { TypeKind: TypeKind.Class } classType
                      && SymbolEqualityComparer.Default.Equals(classType.ContainingAssembly, currentAssembly)) {
-                var hasMergeAttr = classType.GetAttributes()
-                    .Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, mergeAttr));
-                if (!hasMergeAttr) continue;
-
-                var properties = new List<SettingsPropertyInfo>();
-                foreach (var prop in classType.GetMembers().OfType<IPropertySymbol>()) {
-                    if (prop.DeclaredAccessibility != Accessibility.Public) continue;
-                    if (prop.SetMethod is null) continue;
-
-                    var propAttrData = prop.GetAttributes()
-                        .FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, propAttr));
-
-                    var jsonName = jsonPropAttr is not null
-                        ? prop.GetAttributes()
-                            .FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, jsonPropAttr))
-                            ?.ConstructorArguments.ElementAtOrDefault(0).Value as string
-                        : null;
-
-                    var strategy = SettingsMergeStrategy.Override;
-                    bool skipCopy = false, skipMerge = false, skipKeyAccess = false;
-                    string? dictValueType = null;
-                    string? customMergeMethod = null;
-
-                    if (propAttrData is not null) {
-                        strategy = (SettingsMergeStrategy)(propAttrData.ConstructorArguments.ElementAtOrDefault(0).Value as int? ?? 0);
-                        foreach (var named in propAttrData.NamedArguments) {
-                            switch (named.Key) {
-                                case "SkipCopy": skipCopy = (bool)(named.Value.Value ?? false); break;
-                                case "SkipMerge": skipMerge = (bool)(named.Value.Value ?? false); break;
-                                case "SkipKeyAccess": skipKeyAccess = (bool)(named.Value.Value ?? false); break;
-                                case "DictionaryValueType": dictValueType = named.Value.Value as string; break;
-                                case "CustomMergeMethod": customMergeMethod = named.Value.Value as string; break;
-                            }
-                        }
-                    }
-
-                    properties.Add(new SettingsPropertyInfo(
-                        prop.Name,
-                        prop.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                        prop.Type.NullableAnnotation == NullableAnnotation.Annotated,
-                        jsonName,
-                        strategy,
-                        skipCopy,
-                        skipMerge,
-                        skipKeyAccess,
-                        dictValueType,
-                        customMergeMethod));
-                }
-
-                results.Add(new SettingsClassInfo(
-                    classType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                    classType.Name,
-                    classType.ContainingNamespace.ToDisplayString(),
-                    properties.ToImmutableArray()));
+                var classInfo = CollectSettingsClass(classType, mergeAttr, propAttr, jsonPropAttr);
+                if (classInfo is not null)
+                    results.Add(classInfo);
             }
         }
+    }
+
+    private static SettingsClassInfo? CollectSettingsClass(
+        INamedTypeSymbol classType,
+        INamedTypeSymbol mergeAttr,
+        INamedTypeSymbol propAttr,
+        INamedTypeSymbol? jsonPropAttr) {
+        var hasMergeAttr = classType.GetAttributes()
+            .Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, mergeAttr));
+        if (!hasMergeAttr) return null;
+
+        var properties = new List<SettingsPropertyInfo>();
+        foreach (var prop in classType.GetMembers().OfType<IPropertySymbol>()) {
+            if (prop.DeclaredAccessibility != Accessibility.Public) continue;
+            if (prop.SetMethod is null) continue;
+
+            var propAttrData = prop.GetAttributes()
+                .FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, propAttr));
+
+            var jsonName = jsonPropAttr is not null
+                ? prop.GetAttributes()
+                    .FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, jsonPropAttr))
+                    ?.ConstructorArguments.ElementAtOrDefault(0).Value as string
+                : null;
+
+            var strategy = SettingsMergeStrategy.Override;
+            bool skipCopy = false, skipMerge = false, skipKeyAccess = false;
+            string? dictValueType = null;
+            string? customMergeMethod = null;
+
+            if (propAttrData is not null) {
+                strategy = (SettingsMergeStrategy)(propAttrData.ConstructorArguments.ElementAtOrDefault(0).Value as int? ?? 0);
+                foreach (var named in propAttrData.NamedArguments) {
+                    switch (named.Key) {
+                        case "SkipCopy": skipCopy = (bool)(named.Value.Value ?? false); break;
+                        case "SkipMerge": skipMerge = (bool)(named.Value.Value ?? false); break;
+                        case "SkipKeyAccess": skipKeyAccess = (bool)(named.Value.Value ?? false); break;
+                        case "DictionaryValueType": dictValueType = named.Value.Value as string; break;
+                        case "CustomMergeMethod": customMergeMethod = named.Value.Value as string; break;
+                    }
+                }
+            }
+
+            properties.Add(new SettingsPropertyInfo(
+                prop.Name,
+                prop.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                prop.Type.NullableAnnotation == NullableAnnotation.Annotated,
+                jsonName,
+                strategy,
+                skipCopy,
+                skipMerge,
+                skipKeyAccess,
+                dictValueType,
+                customMergeMethod));
+        }
+
+        return new SettingsClassInfo(
+            classType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            classType.Name,
+            classType.ContainingNamespace.ToDisplayString(),
+            properties.ToImmutableArray());
     }
 
     private static void GenerateSettingsMergeCode(SourceProductionContext context, SettingsClassInfo classInfo) {
@@ -176,6 +186,17 @@ public sealed class SettingsMergeGenerator : IIncrementalGenerator {
         sb.AppendLine($"        return new {classInfo.FullyQualifiedName}");
         sb.AppendLine("        {");
 
+        AppendMergedProperties(sb, classInfo);
+
+        sb.AppendLine("        };");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        // 生成辅助方法
+        GenerateMergeHelpers(sb, classInfo);
+    }
+
+    private static void AppendMergedProperties(StringBuilder sb, SettingsClassInfo classInfo) {
         foreach (var prop in classInfo.Properties) {
             if (prop.SkipMerge) continue;
 
@@ -234,13 +255,6 @@ public sealed class SettingsMergeGenerator : IIncrementalGenerator {
                 break;
             }
         }
-
-        sb.AppendLine("        };");
-        sb.AppendLine("    }");
-        sb.AppendLine();
-
-        // 生成辅助方法
-        GenerateMergeHelpers(sb, classInfo);
     }
 
     private static void GenerateMergeHelpers(StringBuilder sb, SettingsClassInfo classInfo) {

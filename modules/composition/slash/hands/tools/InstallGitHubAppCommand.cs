@@ -54,6 +54,11 @@ public sealed class InstallGitHubAppCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        await InstallAppAndConfigureAsync(repoName, ct).ConfigureAwait(false);
+        return ChatCommandResult.Continue();
+    }
+
+    private async Task InstallAppAndConfigureAsync(string repoName, CancellationToken ct) {
         // Step 4: 安装 GitHub App（提示用户在浏览器中安装）
         TerminalHelper.NewLine();
         TerminalHelper.WriteLine($"{TerminalColors.Accent}正在打开浏览器安装 JoinCode GitHub App...{AnsiStyleEnumConstants.Reset}");
@@ -65,7 +70,7 @@ public sealed class InstallGitHubAppCommand : ChatCommandBase {
         var installed = await Confirmation.ConfirmAsync("已安装 GitHub App？", ct).ConfigureAwait(false);
         if (!installed) {
             TerminalHelper.WriteLine("安装已取消");
-            return ChatCommandResult.Continue();
+            return;
         }
 
         // Step 5: 选择工作流类型
@@ -75,7 +80,7 @@ public sealed class InstallGitHubAppCommand : ChatCommandBase {
         var (secretName, secretValue, authType) = await ChooseApiKeyMethodAsync(TestEnvironmentDetector.IsNonInteractive, ct).ConfigureAwait(false);
         if (string.IsNullOrEmpty(secretValue)) {
             TerminalHelper.WriteLine("安装已取消");
-            return ChatCommandResult.Continue();
+            return;
         }
 
         // Step 7: 执行创建
@@ -87,8 +92,6 @@ public sealed class InstallGitHubAppCommand : ChatCommandBase {
         } else {
             GitHubAppUiHelpers.ShowError(createResult.ErrorMessage ?? "Unknown error", createResult.FixHint);
         }
-
-        return ChatCommandResult.Continue();
     }
 
     /// <summary>
@@ -387,63 +390,83 @@ public sealed class InstallGitHubAppCommand : ChatCommandBase {
         string secretName,
         string authType,
         CancellationToken ct) {
+        return _apiClient is not null
+            ? await CreateWorkflowBranchViaApiAsync(repoName, workflows, secretName, authType, ct).ConfigureAwait(false)
+            : await CreateWorkflowBranchViaCliAsync(repoName, workflows, secretName, authType, ct).ConfigureAwait(false);
+    }
+
+    private async Task<bool> CreateWorkflowBranchViaApiAsync(
+        string repoName,
+        List<string> workflows,
+        string secretName,
+        string authType,
+        CancellationToken ct) {
+        var apiClient = _apiClient;
+        if (apiClient is null) return false;
+
+        var repoResult = await apiClient.SendAsync(HttpMethod.Get, $"repos/{repoName}", ct: ct).ConfigureAwait(false);
+        if (!repoResult.Success) return false;
+
         string defaultBranch;
+        try {
+            using var doc = System.Text.Json.JsonDocument.Parse(repoResult.Body);
+            defaultBranch = doc.RootElement.GetProperty("default_branch").GetString() ?? "main";
+        } catch { return false; }
+
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var newBranch = $"add-claude-github-actions-{timestamp}";
+
+        var refResult = await apiClient.SendAsync(HttpMethod.Get, $"repos/{repoName}/git/ref/heads/{defaultBranch}", ct: ct).ConfigureAwait(false);
+        if (!refResult.Success) return false;
+
         string sha;
+        try {
+            using var doc = System.Text.Json.JsonDocument.Parse(refResult.Body);
+            sha = doc.RootElement.GetProperty("object").GetProperty("sha").GetString() ?? "";
+        } catch { return false; }
 
-        if (_apiClient is not null) {
-            var repoResult = await _apiClient.SendAsync(HttpMethod.Get, $"repos/{repoName}", ct: ct).ConfigureAwait(false);
-            if (!repoResult.Success) return false;
-            try {
-                using var doc = System.Text.Json.JsonDocument.Parse(repoResult.Body);
-                defaultBranch = doc.RootElement.GetProperty("default_branch").GetString() ?? "main";
-            } catch { return false; }
+        var createBranchBody = JsonSerializer.Serialize(
+            new CreateGitRefRequest { Ref = $"refs/heads/{newBranch}", Sha = sha },
+            GitHubAppSetupJsonContext.Default.CreateGitRefRequest);
+        var createBranchResult = await apiClient.SendAsync(HttpMethod.Post, $"repos/{repoName}/git/refs", body: createBranchBody, ct: ct).ConfigureAwait(false);
+        if (!createBranchResult.Success) return false;
 
-            var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            var newBranch = $"add-claude-github-actions-{timestamp}";
-
-            var refResult = await _apiClient.SendAsync(HttpMethod.Get, $"repos/{repoName}/git/ref/heads/{defaultBranch}", ct: ct).ConfigureAwait(false);
-            if (!refResult.Success) return false;
-            try {
-                using var doc = System.Text.Json.JsonDocument.Parse(refResult.Body);
-                sha = doc.RootElement.GetProperty("object").GetProperty("sha").GetString() ?? "";
-            } catch { return false; }
-
-            var createBranchBody = JsonSerializer.Serialize(
-                new CreateGitRefRequest { Ref = $"refs/heads/{newBranch}", Sha = sha },
-                GitHubAppSetupJsonContext.Default.CreateGitRefRequest);
-            var createBranchResult = await _apiClient.SendAsync(HttpMethod.Post, $"repos/{repoName}/git/refs", body: createBranchBody, ct: ct).ConfigureAwait(false);
-            if (!createBranchResult.Success) return false;
-
-            foreach (var workflow in workflows) {
-                var (fileName, content) = GitHubAppUiHelpers.GetWorkflowContent(workflow, secretName, authType);
-                var base64Content = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(content));
-                var createFileBody = JsonSerializer.Serialize(
-                    new CreateRepoFileRequest { Message = $"Add {workflow} workflow", Content = base64Content, Branch = newBranch },
-                    GitHubAppSetupJsonContext.Default.CreateRepoFileRequest);
-                var createFileResult = await _apiClient.SendAsync(HttpMethod.Put, $"repos/{repoName}/contents/.github/workflows/{fileName}", body: createFileBody, ct: ct).ConfigureAwait(false);
-                if (!createFileResult.Success) return false;
-            }
-
-            return true;
+        foreach (var workflow in workflows) {
+            var (fileName, content) = GitHubAppUiHelpers.GetWorkflowContent(workflow, secretName, authType);
+            var base64Content = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(content));
+            var createFileBody = JsonSerializer.Serialize(
+                new CreateRepoFileRequest { Message = $"Add {workflow} workflow", Content = base64Content, Branch = newBranch },
+                GitHubAppSetupJsonContext.Default.CreateRepoFileRequest);
+            var createFileResult = await apiClient.SendAsync(HttpMethod.Put, $"repos/{repoName}/contents/.github/workflows/{fileName}", body: createFileBody, ct: ct).ConfigureAwait(false);
+            if (!createFileResult.Success) return false;
         }
 
+        return true;
+    }
+
+    private async Task<bool> CreateWorkflowBranchViaCliAsync(
+        string repoName,
+        List<string> workflows,
+        string secretName,
+        string authType,
+        CancellationToken ct) {
         // 回退路径: gh CLI
         var branchResult = await RunShellCommandAsync("gh", ["api", $"repos/{repoName}", "--jq", ".default_branch"], ct, _gitHubRunner, _processService).ConfigureAwait(false);
         if (!branchResult.Success) return false;
 
-        defaultBranch = branchResult.Output.Trim();
+        var defaultBranch = branchResult.Output.Trim();
         var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var newBranchFallback = $"add-claude-github-actions-{ts}";
+        var newBranch = $"add-claude-github-actions-{ts}";
 
         var shaResult = await RunShellCommandAsync(
             "gh", ["api", $"repos/{repoName}/git/ref/heads/{defaultBranch}", "--jq", ".object.sha"],
             ct, _gitHubRunner, _processService).ConfigureAwait(false);
         if (!shaResult.Success) return false;
 
-        sha = shaResult.Output.Trim();
+        var sha = shaResult.Output.Trim();
 
         var createBranch = await RunShellCommandAsync(
-            "gh", ["api", $"repos/{repoName}/git/refs", "-f", $"ref=refs/heads/{newBranchFallback}", "-f", $"sha={sha}"],
+            "gh", ["api", $"repos/{repoName}/git/refs", "-f", $"ref=refs/heads/{newBranch}", "-f", $"sha={sha}"],
             ct, _gitHubRunner, _processService).ConfigureAwait(false);
         if (!createBranch.Success) return false;
 
@@ -452,7 +475,7 @@ public sealed class InstallGitHubAppCommand : ChatCommandBase {
             var base64Content = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(content));
 
             var createFile = await RunShellCommandAsync(
-                "gh", ["api", $"repos/{repoName}/contents/.github/workflows/{fileName}", "-X", "PUT", "-f", $"message=Add {workflow} workflow", "-f", $"content={base64Content}", "-f", $"branch={newBranchFallback}"],
+                "gh", ["api", $"repos/{repoName}/contents/.github/workflows/{fileName}", "-X", "PUT", "-f", $"message=Add {workflow} workflow", "-f", $"content={base64Content}", "-f", $"branch={newBranch}"],
                 ct, _gitHubRunner, _processService).ConfigureAwait(false);
 
             if (!createFile.Success) return false;

@@ -20,52 +20,19 @@ public sealed partial class GitHubApiClient {
                 yield break;
             }
         }
-        var token = ResolveToken();
-        HttpResponseMessage? response = null;
-        var retry5xx = 0;
-        while (true) {
-            using var request = BuildRequest(HttpMethod.Get, path, null, null, token, true);
-            string? fetchError = null;
-            var canceled = false;
-            try {
-                response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-            } catch (OperationCanceledException) { canceled = true; } catch (Exception ex) {
-                _logger?.LogError(ex, "获取 Run 日志失败: runId={RunId}", runId);
-                fetchError = $"[ERROR] 获取 Run 日志失败: {ex.Message}";
-            }
 
-            if (canceled) yield break;
-            if (fetchError is not null) {
-                yield return fetchError;
-                yield break;
-            }
-
-            var resp = response ?? throw new InvalidOperationException("GitHub API response was null");
-            if (!resp.IsSuccessStatusCode) {
-                if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) {
-                    resp.Dispose();
-                    yield return $"[ERROR] 日志不存在(run {runId} 可能被取消或未产生日志)。提示: 用 gh run view {runId} 查看 run 状态";
-                    yield break;
-                }
-                if (Is5xxRetryable((int)resp.StatusCode) && retry5xx < Max5xxRetries) {
-                    retry5xx++;
-                    var backoff = Compute5xxBackoff(retry5xx);
-                    _logger?.LogWarning("GitHub 日志 API 5xx({Code}), 第{Retry}次重试,{Backoff:F0}s 后重试: run {RunId}", (int)resp.StatusCode, retry5xx, backoff.TotalSeconds, runId);
-                    resp.Dispose();
-                    await Task.Delay(backoff, ct).ConfigureAwait(false);
-                    continue;
-                }
-                var errBody = await ReadBodyAsync(resp, ct).ConfigureAwait(false);
-                resp.Dispose();
-                yield return $"[ERROR] HTTP {(int)resp.StatusCode}: {ExtractErrorMessage(errBody)}";
-                yield break;
-            }
-            break;
+        var (response, errorLine) = await SendLogRequestWithRetryAsync(
+            path, "Run", runId, "runId", $"run {runId}",
+            $"[ERROR] 日志不存在(run {runId} 可能被取消或未产生日志)。提示: 用 gh run view {runId} 查看 run 状态",
+            ct).ConfigureAwait(false);
+        if (errorLine is not null) {
+            yield return errorLine;
+            yield break;
         }
+        if (response is null) yield break;
 
-        var runResp = response ?? throw new InvalidOperationException("GitHub API response was null");
-        using (runResp) {
-            await using var stream = await OpenContentStreamAsync(runResp, ct).ConfigureAwait(false);
+        using (response) {
+            await using var stream = await OpenContentStreamAsync(response, ct).ConfigureAwait(false);
             await foreach (var line in ReadLogStreamLinesAsync(stream, $"run {runId}", ct).ConfigureAwait(false)) {
                 yield return line;
             }
@@ -92,55 +59,67 @@ public sealed partial class GitHubApiClient {
                 yield break;
             }
         }
-        var token = ResolveToken();
-        HttpResponseMessage? response = null;
-        var retry5xx = 0;
-        while (true) {
-            using var request = BuildRequest(HttpMethod.Get, path, null, null, token, true);
-            string? fetchError = null;
-            var canceled = false;
-            try {
-                response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-            } catch (OperationCanceledException) { canceled = true; } catch (Exception ex) {
-                _logger?.LogError(ex, "获取 Job 日志失败: jobId={JobId}", jobId);
-                fetchError = $"[ERROR] 获取 Job 日志失败: {ex.Message}";
-            }
 
-            if (canceled) yield break;
-            if (fetchError is not null) {
-                yield return fetchError;
-                yield break;
-            }
-
-            var resp = response ?? throw new InvalidOperationException("GitHub API response was null");
-            if (!resp.IsSuccessStatusCode) {
-                if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) {
-                    resp.Dispose();
-                    yield return $"[ERROR] 日志不存在(job {jobId} 可能被取消或未产生日志)。提示: 用 gh run view 查看 job 状态";
-                    yield break;
-                }
-                if (Is5xxRetryable((int)resp.StatusCode) && retry5xx < Max5xxRetries) {
-                    retry5xx++;
-                    var backoff = Compute5xxBackoff(retry5xx);
-                    _logger?.LogWarning("GitHub 日志 API 5xx({Code}), 第{Retry}次重试,{Backoff:F0}s 后重试: job {JobId}", (int)resp.StatusCode, retry5xx, backoff.TotalSeconds, jobId);
-                    resp.Dispose();
-                    await Task.Delay(backoff, ct).ConfigureAwait(false);
-                    continue;
-                }
-                var errBody = await ReadBodyAsync(resp, ct).ConfigureAwait(false);
-                resp.Dispose();
-                yield return $"[ERROR] HTTP {(int)resp.StatusCode}: {ExtractErrorMessage(errBody)}";
-                yield break;
-            }
-            break;
+        var (response, errorLine) = await SendLogRequestWithRetryAsync(
+            path, "Job", jobId, "jobId", $"job {jobId}",
+            $"[ERROR] 日志不存在(job {jobId} 可能被取消或未产生日志)。提示: 用 gh run view 查看 job 状态",
+            ct).ConfigureAwait(false);
+        if (errorLine is not null) {
+            yield return errorLine;
+            yield break;
         }
+        if (response is null) yield break;
 
-        var jobResp = response ?? throw new InvalidOperationException("GitHub API response was null");
-        using (jobResp) {
-            await using var stream = await OpenContentStreamAsync(jobResp, ct).ConfigureAwait(false);
+        using (response) {
+            await using var stream = await OpenContentStreamAsync(response, ct).ConfigureAwait(false);
             await foreach (var line in ReadLogStreamLinesAsync(stream, $"job {jobId}", ct).ConfigureAwait(false)) {
                 yield return line;
             }
+        }
+    }
+
+    private async Task<(HttpResponseMessage? Response, string? ErrorLine)> SendLogRequestWithRetryAsync(
+        string path,
+        string displayName,
+        long id,
+        string idLabel,
+        string scope,
+        string notFoundMessage,
+        CancellationToken ct) {
+        var token = ResolveToken();
+        var retry5xx = 0;
+        while (true) {
+            using var request = BuildRequest(HttpMethod.Get, path, null, null, token, true);
+            HttpResponseMessage response;
+            try {
+                response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            } catch (OperationCanceledException) {
+                return (null, null);
+            } catch (Exception ex) {
+                _logger?.LogError(ex, "获取 {DisplayName} 日志失败: {IdLabel}={Id}", displayName, idLabel, id);
+                return (null, $"[ERROR] 获取 {displayName} 日志失败: {ex.Message}");
+            }
+
+            if (response.IsSuccessStatusCode) return (response, null);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound) {
+                response.Dispose();
+                return (null, notFoundMessage);
+            }
+
+            if (Is5xxRetryable((int)response.StatusCode) && retry5xx < Max5xxRetries) {
+                retry5xx++;
+                var backoff = Compute5xxBackoff(retry5xx);
+                _logger?.LogWarning("GitHub 日志 API 5xx({Code}), 第{Retry}次重试,{Backoff:F0}s 后重试: {Scope}", (int)response.StatusCode, retry5xx, backoff.TotalSeconds, scope);
+                response.Dispose();
+                await Task.Delay(backoff, ct).ConfigureAwait(false);
+                continue;
+            }
+
+            var errBody = await ReadBodyAsync(response, ct).ConfigureAwait(false);
+            var statusCode = (int)response.StatusCode;
+            response.Dispose();
+            return (null, $"[ERROR] HTTP {statusCode}: {ExtractErrorMessage(errBody)}");
         }
     }
 
@@ -175,28 +154,7 @@ public sealed partial class GitHubApiClient {
             await stream.CopyToAsync(memStream, ct).ConfigureAwait(false);
             memStream.Position = 0;
 
-            // 收集到 List 再 yield(CS1626: yield 不能在带 catch 的 try 块中)
-            List<string>? zipLines = null;
-            string? zipErrorMsg = null;
-            var buffer = memStream.GetBuffer();
-            try {
-                await using var archive = new System.IO.Compression.ZipArchive(memStream, System.IO.Compression.ZipArchiveMode.Read);
-                zipLines = new List<string>();
-                foreach (var entry in archive.Entries) {
-                    if (entry.Length == 0) continue;
-                    await using var entryStream = entry.Open();
-                    // GitHub 归档通常 UTF-8；显式启用 BOM 检测以兼容 UTF-16 条目
-                    using var reader = new StreamReader(entryStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-                    string? line;
-                    while ((line = await reader.ReadLineAsync(ct).ConfigureAwait(false)) is not null) {
-                        zipLines.Add(AnsiStripper.Strip(FormatZipEntryLine(entry.Name, line)));
-                    }
-                }
-            } catch (Exception ex) {
-                // 友好错误: 包含 scope、响应大小、前 4 字节 hex、原始异常
-                zipErrorMsg = BuildZipDecompressionError(scope, ex, buffer, memStream.Length);
-            }
-
+            var (zipLines, zipErrorMsg) = await ReadZipLinesAsync(memStream, scope, ct).ConfigureAwait(false);
             if (zipErrorMsg is not null) {
                 yield return zipErrorMsg;
                 yield break;
@@ -217,6 +175,32 @@ public sealed partial class GitHubApiClient {
         while ((textLine = await textReader.ReadLineAsync(ct).ConfigureAwait(false)) is not null) {
             yield return AnsiStripper.Strip(textLine);
         }
+    }
+
+    private static async Task<(List<string>? Lines, string? ErrorMessage)> ReadZipLinesAsync(
+        MemoryStream memStream, string scope, CancellationToken ct) {
+        // 收集到 List 再 yield(CS1626: yield 不能在带 catch 的 try 块中)
+        List<string>? zipLines = null;
+        string? zipErrorMsg = null;
+        var buffer = memStream.GetBuffer();
+        try {
+            await using var archive = new System.IO.Compression.ZipArchive(memStream, System.IO.Compression.ZipArchiveMode.Read);
+            zipLines = new List<string>();
+            foreach (var entry in archive.Entries) {
+                if (entry.Length == 0) continue;
+                await using var entryStream = entry.Open();
+                // GitHub 归档通常 UTF-8；显式启用 BOM 检测以兼容 UTF-16 条目
+                using var reader = new StreamReader(entryStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                string? line;
+                while ((line = await reader.ReadLineAsync(ct).ConfigureAwait(false)) is not null) {
+                    zipLines.Add(AnsiStripper.Strip(FormatZipEntryLine(entry.Name, line)));
+                }
+            }
+        } catch (Exception ex) {
+            // 友好错误: 包含 scope、响应大小、前 4 字节 hex、原始异常
+            zipErrorMsg = BuildZipDecompressionError(scope, ex, buffer, memStream.Length);
+        }
+        return (zipLines, zipErrorMsg);
     }
 
     /// <summary>

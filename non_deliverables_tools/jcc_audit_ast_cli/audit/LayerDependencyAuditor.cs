@@ -26,42 +26,51 @@ public static class LayerDependencyAuditor {
         var solution = projects.Count > 0 ? projects[0].Solution : null;
 
         foreach (var project in projects) {
-            if (project.FilePath is null) continue;
-            var fromLayer = InferLayerFromPath(project.FilePath);
-            if (fromLayer is null) continue;
-
-            foreach (var projRef in project.ProjectReferences) {
-                if (solution is null) continue;
-                var refProject = solution.GetProject(projRef.ProjectId);
-                if (refProject?.FilePath is null) continue;
-                var toLayer = InferLayerFromPath(refProject.FilePath);
-                if (toLayer is null) continue;
-
-                var fromIdx = Array.IndexOf(OrderedLayers, fromLayer);
-                var toIdx = Array.IndexOf(OrderedLayers, toLayer);
-
-                // 反向依赖：上层引用了下层之下的层（如 Core 引用 Services）
-                if (toIdx > fromIdx) {
-                    violations.Add(new LayerViolationInfo {
-                        RuleId = "JCC9201",
-                        Severity = "Error",
-                        FromLayer = fromLayer,
-                        ToLayer = toLayer,
-                        FromProject = project.Name,
-                        ToProject = refProject.Name,
-                        Message = $"反向层依赖: {fromLayer}({project.Name}) → {toLayer}({refProject.Name})。七层架构要求依赖只能从上层指向下层。"
-                    });
-                }
-
-                // 记录边到 DAG（用于环检测，允许环）
-                dag.TryAddEdge(new DagEdge {
-                    FromId = fromLayer,
-                    ToId = toLayer,
-                    Label = $"{project.Name}->{refProject.Name}"
-                });
-            }
+            CollectProjectDependencies(project, solution, dag, violations);
         }
 
+        CollectCycleViolations(dag, violations);
+        return violations;
+    }
+
+    private static void CollectProjectDependencies(Project project, Solution? solution, Dag<string> dag, List<LayerViolationInfo> violations) {
+        if (project.FilePath is null) return;
+        var fromLayer = InferLayerFromPath(project.FilePath);
+        if (fromLayer is null) return;
+
+        foreach (var projRef in project.ProjectReferences) {
+            if (solution is null) continue;
+            var refProject = solution.GetProject(projRef.ProjectId);
+            if (refProject?.FilePath is null) continue;
+            var toLayer = InferLayerFromPath(refProject.FilePath);
+            if (toLayer is null) continue;
+
+            var fromIdx = Array.IndexOf(OrderedLayers, fromLayer);
+            var toIdx = Array.IndexOf(OrderedLayers, toLayer);
+
+            // 反向依赖：上层引用了下层之下的层（如 Core 引用 Services）
+            if (toIdx > fromIdx) {
+                violations.Add(new LayerViolationInfo {
+                    RuleId = "JCC9201",
+                    Severity = "Error",
+                    FromLayer = fromLayer,
+                    ToLayer = toLayer,
+                    FromProject = project.Name,
+                    ToProject = refProject.Name,
+                    Message = $"反向层依赖: {fromLayer}({project.Name}) → {toLayer}({refProject.Name})。七层架构要求依赖只能从上层指向下层。"
+                });
+            }
+
+            // 记录边到 DAG（用于环检测，允许环）
+            dag.TryAddEdge(new DagEdge {
+                FromId = fromLayer,
+                ToId = toLayer,
+                Label = $"{project.Name}->{refProject.Name}"
+            });
+        }
+    }
+
+    private static void CollectCycleViolations(Dag<string> dag, List<LayerViolationInfo> violations) {
         // 层间循环依赖检测
         var cycles = dag.FindAllCycles();
         foreach (var cycle in cycles) {
@@ -75,8 +84,6 @@ public static class LayerDependencyAuditor {
                 Message = $"层循环依赖: {string.Join(" → ", cycle)}。违反七层隔离架构。"
             });
         }
-
-        return violations;
     }
 
     /// <summary>

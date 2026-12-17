@@ -51,6 +51,16 @@ public sealed partial class ToolPortingPlanRunner : ServiceEntity {
         var result = await _executionEngine.ExecuteAsync(executionOptions).ConfigureAwait(false);
 
         // 生成报告
+        LogExecutionReport(result);
+
+        return new ToolPortingExecutionResult {
+            Success = result.Success,
+            Report = result.Report,
+            ExecutionLog = _executionLog.ToString()
+        };
+    }
+
+    private void LogExecutionReport(ExecutionResult result) {
         Log("");
         Log("=".PadRight(60, '='));
         Log(L.T(StringKey.ExecutionReport));
@@ -88,12 +98,6 @@ public sealed partial class ToolPortingPlanRunner : ServiceEntity {
         Log("=".PadRight(60, '='));
         Log(L.T(StringKey.ExecutionResultLabel, result.Success ? L.T(StringKey.SuccessLabel) : L.T(StringKey.FailedLabel)));
         Log("=".PadRight(60, '='));
-
-        return new ToolPortingExecutionResult {
-            Success = result.Success,
-            Report = report,
-            ExecutionLog = _executionLog.ToString()
-        };
     }
 
     /// <summary>
@@ -181,23 +185,34 @@ public sealed partial class ToolPortingPlanRunner : ServiceEntity {
         sb.AppendLine(L.T(StringKey.SecondWaveLabel, plan.SecondWaveCount));
         sb.AppendLine(L.T(StringKey.SuggestedAgentsLabel, plan.TotalAgentsRequired));
         sb.AppendLine();
+        AppendFirstWaveTable(sb, plan);
+        AppendSecondWaveTable(sb, plan);
+        AppendExecutionOrder(sb, plan);
+        AppendDependencyGraph(sb);
 
+        return sb.ToString();
+    }
+
+    private static string FormatPriority(TodoPriority priority) => priority switch {
+        TodoPriority.Critical => $"{PrioritySymbol.Critical.ToValue()} Critical",
+        TodoPriority.High => $"{PrioritySymbol.High.ToValue()} High",
+        TodoPriority.Medium => $"{PrioritySymbol.Medium.ToValue()} Medium",
+        _ => $"{PrioritySymbol.Low.ToValue()} Low"
+    };
+
+    private static void AppendFirstWaveTable(StringBuilder sb, TaskAssignmentPlan plan) {
         sb.AppendLine(L.T(StringKey.FirstWaveImmediateStart));
         sb.AppendLine();
         sb.AppendLine(L.T(StringKey.FirstWaveTableHeader));
         sb.AppendLine("|------|----------|--------|----------|");
 
         foreach (var assignment in plan.Assignments.Where(a => a.IsFirstWave).OrderByDescending(a => a.Priority)) {
-            var priority = assignment.Priority switch {
-                TodoPriority.Critical => $"{PrioritySymbol.Critical.ToValue()} Critical",
-                TodoPriority.High => $"{PrioritySymbol.High.ToValue()} High",
-                TodoPriority.Medium => $"{PrioritySymbol.Medium.ToValue()} Medium",
-                _ => $"{PrioritySymbol.Low.ToValue()} Low"
-            };
             var workScope = string.Join(", ", assignment.AgentWorkScopes.Select((s, i) => L.T(StringKey.AgentScopeLabel, i, s)));
-            sb.AppendLine($"| {assignment.TaskName} | {assignment.RequiredAgents} | {priority} | {workScope} |");
+            sb.AppendLine($"| {assignment.TaskName} | {assignment.RequiredAgents} | {FormatPriority(assignment.Priority)} | {workScope} |");
         }
+    }
 
+    private static void AppendSecondWaveTable(StringBuilder sb, TaskAssignmentPlan plan) {
         sb.AppendLine();
         sb.AppendLine(L.T(StringKey.SecondWaveConditionalTrigger));
         sb.AppendLine();
@@ -205,17 +220,13 @@ public sealed partial class ToolPortingPlanRunner : ServiceEntity {
         sb.AppendLine("|------|----------|--------|----------|----------|");
 
         foreach (var assignment in plan.Assignments.Where(a => !a.IsFirstWave).OrderByDescending(a => a.Priority)) {
-            var priority = assignment.Priority switch {
-                TodoPriority.Critical => $"{PrioritySymbol.Critical.ToValue()} Critical",
-                TodoPriority.High => $"{PrioritySymbol.High.ToValue()} High",
-                TodoPriority.Medium => $"{PrioritySymbol.Medium.ToValue()} Medium",
-                _ => $"{PrioritySymbol.Low.ToValue()} Low"
-            };
             var dependencies = string.Join(", ", assignment.Dependencies);
             var workScope = string.Join("; ", assignment.AgentWorkScopes.Select((s, i) => L.T(StringKey.AgentScopeLabel, i, s)));
-            sb.AppendLine($"| {assignment.TaskName} | {assignment.RequiredAgents} | {priority} | {dependencies} | {workScope} |");
+            sb.AppendLine($"| {assignment.TaskName} | {assignment.RequiredAgents} | {FormatPriority(assignment.Priority)} | {dependencies} | {workScope} |");
         }
+    }
 
+    private static void AppendExecutionOrder(StringBuilder sb, TaskAssignmentPlan plan) {
         sb.AppendLine();
         sb.AppendLine(L.T(StringKey.SectionExecutionOrder));
         sb.AppendLine();
@@ -227,7 +238,9 @@ public sealed partial class ToolPortingPlanRunner : ServiceEntity {
             }
         }
         sb.AppendLine("```");
+    }
 
+    private static void AppendDependencyGraph(StringBuilder sb) {
         sb.AppendLine();
         sb.AppendLine(L.T(StringKey.SectionDependencyGraph));
         sb.AppendLine();
@@ -244,8 +257,6 @@ public sealed partial class ToolPortingPlanRunner : ServiceEntity {
         sb.AppendLine($"├── Task-10-Config-Cron {L.T(StringKey.IndependentLabel)}");
         sb.AppendLine($"└── Task-11-File-Operations {L.T(StringKey.IndependentLabel)}");
         sb.AppendLine("```");
-
-        return sb.ToString();
     }
 
     private void Log(string message) {

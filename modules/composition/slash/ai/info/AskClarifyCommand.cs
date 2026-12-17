@@ -111,12 +111,7 @@ public sealed class AskClarifyCommand : ChatCommandBase {
     /// 澄清子循环 — 发送消息、消费事件、检查退出条件
     /// </summary>
     private static async Task RunClarifyLoopAsync(IChatService chatService, string initialArgs, CancellationToken ct) {
-        TerminalHelper.WriteLine();
-        TerminalHelper.WriteLine($"{TerminalColors.Accent}{AnsiStyleEnumConstants.Bold}╔══ 需求澄清模式 ══╗{AnsiStyleEnumConstants.Reset}");
-        TerminalHelper.WriteLine($"{TerminalColors.Accent}║ AI 会多轮提问帮你明确需求  ║{AnsiStyleEnumConstants.Reset}");
-        TerminalHelper.WriteLine($"{TerminalColors.Accent}║ 输入 {AnsiStyleEnumConstants.Bold}/end{AnsiStyleEnumConstants.Reset}{TerminalColors.Accent} 退出  需求明确后自动结束 ║{AnsiStyleEnumConstants.Reset}");
-        TerminalHelper.WriteLine($"{TerminalColors.Accent}╚════════════════════╝{AnsiStyleEnumConstants.Reset}");
-        TerminalHelper.WriteLine();
+        WriteClarifyBanner();
 
         var isFirstRound = true;
         var currentInput = initialArgs.Trim();
@@ -139,46 +134,13 @@ public sealed class AskClarifyCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}━━ AI 分析中 ━━{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine();
 
-            var responseBuilder = new StringBuilder();
-            var clarifyDone = false;
-
-            await foreach (var evt in chatService.StreamWithEventsAsync(message, ct).ConfigureAwait(false)) {
-                evt.Switch(
-                    onText: content => {
-                        if (content.Length > 0) {
-                            responseBuilder.Append(content);
-                            TerminalHelper.WriteRaw(content);
-                        }
-                    },
-                    onThinking: _ => { },
-                    onToolStart: (toolName, _, _) => {
-                        TerminalHelper.WriteLine();
-                        TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}  [工具] {toolName}{AnsiStyleEnumConstants.Reset}");
-                    },
-                    onToolEnd: (toolName, resultText, _, isToolError, _) => {
-                        if (isToolError)
-                            TerminalHelper.WriteLine($"  {TerminalColors.Error}工具错误: {Truncate(resultText, 200)}{AnsiStyleEnumConstants.Reset}");
-                    },
-                    onToolProgress: (_, _, _) => { },
-                    onLoopDetected: (_, _, _) => { },
-                    onTimingSummary: _ => { },
-                    onDone: (_, _) => { });
-            }
-
-            var response = responseBuilder.ToString();
+            var response = await ConsumeClarifyResponseAsync(chatService, message, ct).ConfigureAwait(false);
             TerminalHelper.NewLine();
 
             if (response.Contains(ClarifyDoneMarker, StringComparison.OrdinalIgnoreCase)) {
-                clarifyDone = true;
-                TerminalHelper.WriteLine();
-                TerminalHelper.WriteLine($"{TerminalColors.Accent}{AnsiStyleEnumConstants.Bold}✓ 需求澄清完成{AnsiStyleEnumConstants.Reset}");
-                TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}以上是明确后的需求总结,可以直接开始开发。{AnsiStyleEnumConstants.Reset}");
-                TerminalHelper.WriteLine();
+                WriteClarifyDoneMessage();
                 return;
             }
-
-            if (clarifyDone)
-                return;
 
             isFirstRound = false;
             currentInput = string.Empty;
@@ -186,6 +148,49 @@ public sealed class AskClarifyCommand : ChatCommandBase {
             TerminalHelper.WriteLine();
             TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}AI 还在澄清中,你可以补充信息或直接回车结束: {AnsiStyleEnumConstants.Reset}");
         }
+    }
+
+    private static void WriteClarifyBanner() {
+        TerminalHelper.WriteLine();
+        TerminalHelper.WriteLine($"{TerminalColors.Accent}{AnsiStyleEnumConstants.Bold}╔══ 需求澄清模式 ══╗{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Accent}║ AI 会多轮提问帮你明确需求  ║{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Accent}║ 输入 {AnsiStyleEnumConstants.Bold}/end{AnsiStyleEnumConstants.Reset}{TerminalColors.Accent} 退出  需求明确后自动结束 ║{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Accent}╚════════════════════╝{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine();
+    }
+
+    private static void WriteClarifyDoneMessage() {
+        TerminalHelper.WriteLine();
+        TerminalHelper.WriteLine($"{TerminalColors.Accent}{AnsiStyleEnumConstants.Bold}✓ 需求澄清完成{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}以上是明确后的需求总结,可以直接开始开发。{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine();
+    }
+
+    private static async Task<string> ConsumeClarifyResponseAsync(IChatService chatService, string message, CancellationToken ct) {
+        var responseBuilder = new StringBuilder();
+        await foreach (var evt in chatService.StreamWithEventsAsync(message, ct).ConfigureAwait(false)) {
+            evt.Switch(
+                onText: content => {
+                    if (content.Length > 0) {
+                        responseBuilder.Append(content);
+                        TerminalHelper.WriteRaw(content);
+                    }
+                },
+                onThinking: _ => { },
+                onToolStart: (toolName, _, _) => {
+                    TerminalHelper.WriteLine();
+                    TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}  [工具] {toolName}{AnsiStyleEnumConstants.Reset}");
+                },
+                onToolEnd: (toolName, resultText, _, isToolError, _) => {
+                    if (isToolError)
+                        TerminalHelper.WriteLine($"  {TerminalColors.Error}工具错误: {Truncate(resultText, 200)}{AnsiStyleEnumConstants.Reset}");
+                },
+                onToolProgress: (_, _, _) => { },
+                onLoopDetected: (_, _, _) => { },
+                onTimingSummary: _ => { },
+                onDone: (_, _) => { });
+        }
+        return responseBuilder.ToString();
     }
 
     /// <summary>

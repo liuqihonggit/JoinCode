@@ -34,23 +34,37 @@ internal sealed class CodeIndexFileScanner {
     }
 
     private void CollectCsFilesRecursive(string currentDir, HashSet<string> excludes, List<string> result) {
-        try {
-            foreach (var dir in _fs.EnumerateDirectories(currentDir, "*", SearchOption.TopDirectoryOnly)) {
-                var span = dir.AsSpan();
-                var lastSep = span.LastIndexOfAny(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                var dirName = lastSep >= 0 ? span[(lastSep + 1)..] : span;
-
-                if (excludes.Contains(dirName.ToString())) {
-                    continue;
-                }
-
-                CollectCsFilesRecursive(dir, excludes, result);
+        var pending = new Stack<(string Dir, bool Expanded)>();
+        pending.Push((currentDir, false));
+        while (pending.Count > 0) {
+            var (dir, expanded) = pending.Pop();
+            if (expanded) {
+                CollectFilesInDirectory(dir, result);
+                continue;
             }
 
-            foreach (var file in _fs.EnumerateFiles(currentDir, "*.cs", SearchOption.TopDirectoryOnly)) {
+            try {
+                var subDirs = new List<string>();
+                foreach (var subDir in _fs.EnumerateDirectories(dir, "*", SearchOption.TopDirectoryOnly)) {
+                    var span = subDir.AsSpan();
+                    var lastSep = span.LastIndexOfAny(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    var dirName = lastSep >= 0 ? span[(lastSep + 1)..] : span;
+                    if (!excludes.Contains(dirName.ToString())) {
+                        subDirs.Add(subDir);
+                    }
+                }
+                pending.Push((dir, true));
+                for (var i = subDirs.Count - 1; i >= 0; i--) pending.Push((subDirs[i], false));
+            } catch (UnauthorizedAccessException ex) { _logger?.LogWarning(ex, "CodeIndexer: 扫描目录时访问被拒绝"); }
+        }
+    }
+
+    private void CollectFilesInDirectory(string dir, List<string> result) {
+        try {
+            foreach (var file in _fs.EnumerateFiles(dir, "*.cs", SearchOption.TopDirectoryOnly)) {
                 result.Add(file);
             }
-            foreach (var file in _fs.EnumerateFiles(currentDir, "*.md", SearchOption.TopDirectoryOnly)) {
+            foreach (var file in _fs.EnumerateFiles(dir, "*.md", SearchOption.TopDirectoryOnly)) {
                 result.Add(file);
             }
         } catch (UnauthorizedAccessException ex) { _logger?.LogWarning(ex, "CodeIndexer: 扫描目录时访问被拒绝"); }

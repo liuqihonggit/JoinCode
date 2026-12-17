@@ -49,24 +49,8 @@ public sealed class ExportCommand : ChatCommandBase {
         }
 
         // 无参数：交互式选择导出方式
-        // 对齐 TS: ExportDialog — 选择导出格式和目标
         if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-            var dialog = new Dialog("导出对话", "选择导出方式:", ["保存到文件", "复制到剪贴板", "取消"]);
-            var result = await dialog.ShowAsync(context.CancellationToken).ConfigureAwait(false);
-
-            if (result.Cancelled || result.SelectedIndex == 2) {
-                TerminalHelper.WriteLine("已取消");
-                return ChatCommandResult.Continue();
-            }
-
-            if (result.SelectedIndex == 1) {
-                await CopyToClipboardAsync(context, content).ConfigureAwait(false);
-                return ChatCommandResult.Continue();
-            }
-
-            // 保存到文件
-            var defaultFilename = ExtractSmartFilename(history);
-            await WriteToFileAsync(defaultFilename, content, context.CancellationToken, context.GetCommandServices().FileSystem).ConfigureAwait(false);
+            await ExportInteractivelyAsync(history, content, context).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
 
@@ -74,6 +58,26 @@ public sealed class ExportCommand : ChatCommandBase {
         var fallbackFilename = ExtractSmartFilename(history);
         await WriteToFileAsync(fallbackFilename, content, context.CancellationToken, context.GetCommandServices().FileSystem).ConfigureAwait(false);
         return ChatCommandResult.Continue();
+    }
+
+    /// <summary>交互式选择导出方式 — 对齐 TS: ExportDialog。</summary>
+    private static async Task ExportInteractivelyAsync(IReadOnlyList<ApiMessageRecord> history, string content, ChatCommandContext context) {
+        var dialog = new Dialog("导出对话", "选择导出方式:", ["保存到文件", "复制到剪贴板", "取消"]);
+        var result = await dialog.ShowAsync(context.CancellationToken).ConfigureAwait(false);
+
+        if (result.Cancelled || result.SelectedIndex == 2) {
+            TerminalHelper.WriteLine("已取消");
+            return;
+        }
+
+        if (result.SelectedIndex == 1) {
+            await CopyToClipboardAsync(context, content).ConfigureAwait(false);
+            return;
+        }
+
+        // 保存到文件
+        var defaultFilename = ExtractSmartFilename(history);
+        await WriteToFileAsync(defaultFilename, content, context.CancellationToken, context.GetCommandServices().FileSystem).ConfigureAwait(false);
     }
 
     /// <summary>

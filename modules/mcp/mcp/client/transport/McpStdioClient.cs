@@ -59,27 +59,7 @@ public sealed class McpStdioClient : McpClientBase {
             : null;
 
         try {
-            var effectiveProcessService = _processService ?? IO.ProcessService.ProcessServiceFactory.Create();
-            var (fileName, arguments) = ParseEndpoint(_config.Endpoint);
-            var opts = new InteractiveProcessOptions {
-                FileName = fileName,
-                Arguments = arguments,
-                EnvironmentVariables = envVars ?? new Dictionary<string, string>(),
-                RedirectStandardError = true,
-            };
-
-            _interactiveProcess = await effectiveProcessService.StartInteractiveAsync(opts, cancellationToken).ConfigureAwait(false);
-            _interactiveProcess.ErrorDataReceived += OnInteractiveErrorDataReceived;
-
-            _stdinWriter = _interactiveProcess.StandardInput;
-            _stdoutReader = _interactiveProcess.StandardOutput;
-
-            _readCts = new CancellationTokenSource();
-            _readTask = Task.Run(() => ReadLoopAsync(_readCts.Token), _readCts.Token);
-
-            _writeChannel = Channel.CreateBounded<string>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
-            _writeCts = new CancellationTokenSource();
-            _writeConsumerTask = Task.Run(() => WriteLoopAsync(_writeCts.Token), _writeCts.Token);
+            await StartProcessAndLoopsAsync(envVars, cancellationToken).ConfigureAwait(false);
 
             await PerformHandshakeAsync(cancellationToken).ConfigureAwait(false);
 
@@ -92,22 +72,50 @@ public sealed class McpStdioClient : McpClientBase {
                 connectCounter.Add(1, new Dictionary<string, string> { ["server"] = _config.Name });
             }
         } catch (Exception ex) {
-            _logger?.LogError(ex, "连接 MCP 服务器失败");
-            _connectionSpan?.SetStatus(TelemetryStatusCode.Error, ex.Message);
-            _connectionSpan?.RecordException(ex);
-            if (_connectionSpan is not null) {
-                await _connectionSpan.DisposeAsync().ConfigureAwait(false);
-                _connectionSpan = null;
-            }
-
-            if (_telemetryService != null) {
-                var errorCounter = _telemetryService.GetCounter("mcp.client.connect.errors", "count", "MCP client connection error count");
-                errorCounter.Add(1, new Dictionary<string, string> { ["server"] = _config.Name });
-            }
-
-            await CleanupAsync().ConfigureAwait(false);
+            await HandleConnectFailureAsync(ex).ConfigureAwait(false);
             throw;
         }
+    }
+
+    private async Task StartProcessAndLoopsAsync(Dictionary<string, string>? envVars, CancellationToken cancellationToken) {
+        var effectiveProcessService = _processService ?? IO.ProcessService.ProcessServiceFactory.Create();
+        var (fileName, arguments) = ParseEndpoint(_config.Endpoint);
+        var opts = new InteractiveProcessOptions {
+            FileName = fileName,
+            Arguments = arguments,
+            EnvironmentVariables = envVars ?? new Dictionary<string, string>(),
+            RedirectStandardError = true,
+        };
+
+        _interactiveProcess = await effectiveProcessService.StartInteractiveAsync(opts, cancellationToken).ConfigureAwait(false);
+        _interactiveProcess.ErrorDataReceived += OnInteractiveErrorDataReceived;
+
+        _stdinWriter = _interactiveProcess.StandardInput;
+        _stdoutReader = _interactiveProcess.StandardOutput;
+
+        _readCts = new CancellationTokenSource();
+        _readTask = Task.Run(() => ReadLoopAsync(_readCts.Token), _readCts.Token);
+
+        _writeChannel = Channel.CreateBounded<string>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
+        _writeCts = new CancellationTokenSource();
+        _writeConsumerTask = Task.Run(() => WriteLoopAsync(_writeCts.Token), _writeCts.Token);
+    }
+
+    private async Task HandleConnectFailureAsync(Exception ex) {
+        _logger?.LogError(ex, "连接 MCP 服务器失败");
+        _connectionSpan?.SetStatus(TelemetryStatusCode.Error, ex.Message);
+        _connectionSpan?.RecordException(ex);
+        if (_connectionSpan is not null) {
+            await _connectionSpan.DisposeAsync().ConfigureAwait(false);
+            _connectionSpan = null;
+        }
+
+        if (_telemetryService != null) {
+            var errorCounter = _telemetryService.GetCounter("mcp.client.connect.errors", "count", "MCP client connection error count");
+            errorCounter.Add(1, new Dictionary<string, string> { ["server"] = _config.Name });
+        }
+
+        await CleanupAsync().ConfigureAwait(false);
     }
 
     /// <summary>

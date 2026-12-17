@@ -41,48 +41,59 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
         CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(agentDefinition);
 
-        // 获取当前所有父级 client IDs（如果未显式传入）
-        var effectiveParentClientIds = parentClientIds;
-        if (effectiveParentClientIds is null) {
-            try {
-                var allClients = await _remoteClientManager.GetAllClientsAsync(cancellationToken).ConfigureAwait(false);
-                effectiveParentClientIds = allClients.Keys.ToList();
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "[AgentMcpServerManager] 获取父级客户端列表失败");
-                effectiveParentClientIds = [];
-            }
-        }
+        var effectiveParentClientIds = await ResolveParentClientIdsAsync(parentClientIds, cancellationToken).ConfigureAwait(false);
 
         var result = new JoinCode.Abstractions.Interfaces.AgentMcpServerResult {
             AgentId = agentDefinition.DisplayId
         };
 
-        // 合并 parentClientIds（继承父级 MCP）
-        if (effectiveParentClientIds is { Count: > 0 }) {
-            var mergedClientIds = new List<string>(effectiveParentClientIds);
-            foreach (var parentId in effectiveParentClientIds) {
-                _agentClients.TryGetValue(parentId, out var parentTools);
-                if (parentTools is not null) {
-                    mergedClientIds.AddRange(parentTools);
-                }
-            }
-        }
-
         if (agentDefinition.McpServers is null or { Count: 0 }) {
             // 没有 agent-specific MCP，仍然记录 parent 继承
-            var clientIds = effectiveParentClientIds is not null && effectiveParentClientIds.Count > 0
-                ? new List<string>(effectiveParentClientIds)
-                : new List<string>();
-            if (clientIds.Count > 0)
-                SetAgentClients(agentDefinition.DisplayId, clientIds);
+            if (effectiveParentClientIds is { Count: > 0 })
+                SetAgentClients(agentDefinition.DisplayId, [.. effectiveParentClientIds]);
             return result;
         }
 
+        var (connectedServers, allToolNames, newlyCreatedClientIds) =
+            await ConnectDeclaredServersAsync(agentDefinition, cancellationToken).ConfigureAwait(false);
+
+        // 合并 parent + agent-specific clients
+        var allClientIds = new List<string>();
+        if (effectiveParentClientIds is not null && effectiveParentClientIds.Count > 0) {
+            allClientIds.AddRange(effectiveParentClientIds);
+        }
+        allClientIds.AddRange(newlyCreatedClientIds);
+
+        if (allClientIds.Count > 0)
+            SetAgentClients(agentDefinition.DisplayId, allClientIds);
+
+        result.ConnectedServers = connectedServers;
+        result.ToolNames = allToolNames;
+        return result;
+    }
+
+    private async Task<IReadOnlyList<string>?> ResolveParentClientIdsAsync(IReadOnlyList<string>? parentClientIds, CancellationToken cancellationToken) {
+        if (parentClientIds is not null) return parentClientIds;
+        try {
+            var allClients = await _remoteClientManager.GetAllClientsAsync(cancellationToken).ConfigureAwait(false);
+            return allClients.Keys.ToList();
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "[AgentMcpServerManager] 获取父级客户端列表失败");
+            return [];
+        }
+    }
+
+    private async Task<(
+        List<JoinCode.Abstractions.Interfaces.McpConnectedServer> ConnectedServers,
+        List<string> AllToolNames,
+        List<string> NewlyCreatedClientIds)> ConnectDeclaredServersAsync(
+        JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition agentDefinition,
+        CancellationToken cancellationToken) {
         var connectedServers = new List<JoinCode.Abstractions.Interfaces.McpConnectedServer>();
         var allToolNames = new List<string>();
         var newlyCreatedClientIds = new List<string>();
 
-        foreach (var spec in agentDefinition.McpServers) {
+        foreach (var spec in agentDefinition.McpServers ?? []) {
             try {
                 var (clientId, isNewlyCreated) = await ConnectMcpServerAsync(spec, cancellationToken).ConfigureAwait(false);
                 if (clientId is null) continue;
@@ -104,19 +115,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
             }
         }
 
-        // 合并 parent + agent-specific clients
-        var allClientIds = new List<string>();
-        if (effectiveParentClientIds is not null && effectiveParentClientIds.Count > 0) {
-            allClientIds.AddRange(effectiveParentClientIds);
-        }
-        allClientIds.AddRange(newlyCreatedClientIds);
-
-        if (allClientIds.Count > 0)
-            SetAgentClients(agentDefinition.DisplayId, allClientIds);
-
-        result.ConnectedServers = connectedServers;
-        result.ToolNames = allToolNames;
-        return result;
+        return (connectedServers, allToolNames, newlyCreatedClientIds);
     }
 
     /// <summary>

@@ -192,7 +192,23 @@ public static class ApplicationBuilder {
         if (result.DebugLog)
             Abstractions.Utils.Diagnostics.Diag.EnableDebugLog();
 
-        var options = new CommandLineOptions {
+        var options = BuildOptions(result);
+
+        // --await N: 超时自动关闭秒数
+        if (!string.IsNullOrWhiteSpace(result.Await) && int.TryParse(result.Await, out var awaitSeconds) && awaitSeconds > 0) {
+            options = options with { AwaitTimeoutSeconds = awaitSeconds };
+        }
+
+        // 环境变量映射 — 由 CliOptionGenerator 从 [CliOption(EnvVar=...)] 声明自动生成
+        // 别名展开（--yes→--no-confirm, --force/--bypass→--permission-mode bypass, --json→--format json）
+        // 已在 CliArgParser.Parse 内部完成，此处只需同步环境变量
+        CliArgParser.ApplyEnvVars(result);
+
+        return FinalizeOptions(options);
+    }
+
+    private static CommandLineOptions BuildOptions(CliArgParseResult result) =>
+        new() {
             ShowHelp = result.Help,
             ShowVersion = result.Version,
             PipeName = result.Pipe,
@@ -230,16 +246,7 @@ public static class ApplicationBuilder {
             Profile = result.Profile,
         };
 
-        // --await N: 超时自动关闭秒数
-        if (!string.IsNullOrWhiteSpace(result.Await) && int.TryParse(result.Await, out var awaitSeconds) && awaitSeconds > 0) {
-            options = options with { AwaitTimeoutSeconds = awaitSeconds };
-        }
-
-        // 环境变量映射 — 由 CliOptionGenerator 从 [CliOption(EnvVar=...)] 声明自动生成
-        // 别名展开（--yes→--no-confirm, --force/--bypass→--permission-mode bypass, --json→--format json）
-        // 已在 CliArgParser.Parse 内部完成，此处只需同步环境变量
-        CliArgParser.ApplyEnvVars(result);
-
+    private static CommandLineOptions FinalizeOptions(CommandLineOptions options) {
         if (Cli.TerminalHelper.IsHeadless) {
             options = options with { NonInteractive = true };
         }
@@ -259,7 +266,6 @@ public static class ApplicationBuilder {
         if (options.NonInteractive && options.DetectedHeadlessMode == HeadlessMode.Interactive) {
             options = options with { DetectedHeadlessMode = HeadlessMode.UserRequested };
         }
-
         return options;
     }
 
@@ -316,6 +322,10 @@ public static class ApplicationBuilder {
 
         // 其他主题取第一个 word（兼容多参数输入如 "gh pr" → "gh"）
         var firstWord = t.Contains(' ') ? t.AsSpan(0, t.IndexOf(' ')).ToString() : t;
+        return ShowFirstWordTopic(t, firstWord);
+    }
+
+    private static bool ShowFirstWordTopic(string t, string firstWord) {
         switch (firstWord.ToLowerInvariant()) {
             case "options" or "opt":
             Cli.TerminalHelper.WriteLine(CliArgParser.GetHelpText("categorized").Replace("cliarg", "jcc"));

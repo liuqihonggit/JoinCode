@@ -109,7 +109,13 @@ public static class EnterPlanModeToolPrompt {
     public static string GetAntPrompt(string askUserQuestionToolName, bool interviewPhaseEnabled = false) {
         var whatHappensSection = interviewPhaseEnabled
             ? ""
-            : $@"## 计划模式中会发生什么
+            : BuildWhatHappensSection(askUserQuestionToolName);
+
+        return BuildWhenToUseSection(askUserQuestionToolName) + whatHappensSection + AntPromptExamplesTail;
+    }
+
+    private static string BuildWhatHappensSection(string askUserQuestionToolName) {
+        return $@"## 计划模式中会发生什么
 
 在计划模式中，你将：
 1. 使用 {SearchToolNameEnumConstants.Glob}、{SearchToolNameEnumConstants.Grep} 和 {FileToolNameEnumConstants.FileRead} 工具彻底探索代码库
@@ -120,7 +126,9 @@ public static class EnterPlanModeToolPrompt {
 6. 准备好实施时使用 ExitPlanMode 退出计划模式
 
 ";
+    }
 
+    private static string BuildWhenToUseSection(string askUserQuestionToolName) {
         return $@"当任务对正确的方法有真正的模糊性，并且在编码之前获得用户输入可以防止重大返工时，使用此工具。此工具将你过渡到计划模式，在那里你可以探索代码库并设计实现方法供用户批准。
 
 ## 何时使用此工具
@@ -151,7 +159,10 @@ public static class EnterPlanModeToolPrompt {
 
 如有疑问，优先开始工作并使用 {askUserQuestionToolName} 提出具体问题，而不是进入完整的规划阶段。
 
-{whatHappensSection}## 示例
+";
+    }
+
+    private const string AntPromptExamplesTail = @"## 示例
 
 ### 好的 - 使用 EnterPlanMode：
 用户：""向应用添加用户认证""
@@ -177,5 +188,4 @@ public static class EnterPlanModeToolPrompt {
 
 - 此工具需要用户批准 - 他们必须同意进入计划模式
 ";
-    }
 }

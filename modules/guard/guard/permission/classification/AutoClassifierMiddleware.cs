@@ -64,6 +64,22 @@ public sealed partial class AutoClassifierMiddleware : ServiceEntity, IPermissio
             return;
         }
 
+        var classification = await TryClassifyAsync(context, ruleClassifier, llmClassifier, ct).ConfigureAwait(false);
+        if (classification is null) {
+            await next(context, ct).ConfigureAwait(false);
+            return;
+        }
+
+        context.Result = context.CurrentMode == PermissionMode.Unattended
+            ? MapUnattended(classification, context.ToolName)
+            : MapForeground(classification, context.ToolName);
+    }
+
+    private async Task<ClassificationResult?> TryClassifyAsync(
+        PermissionCheckContext context,
+        IAutoModeClassifier? ruleClassifier,
+        ILlmAutoModeClassifier? llmClassifier,
+        CancellationToken ct) {
         var request = new ClassificationRequest {
             ToolName = context.ToolName,
             Parameters = context.Arguments ?? new(),
@@ -72,20 +88,17 @@ public sealed partial class AutoClassifierMiddleware : ServiceEntity, IPermissio
             JudgeMaxCallsPerTask = context.Config.LlmJudgeMaxCallsPerTask,
             JudgeTimeoutMs = context.Config.LlmJudgeTimeoutMs,
         };
-        ClassificationResult classification;
+
         if (llmClassifier is not null && context.Config.LlmJudgeEnabled) {
             // shadow 仍调用 AI 并落审计，但分类器内部返回规则结果，线上权限行为不变
-            classification = await llmClassifier.ClassifyAsync(request, context.Config.LlmJudgeShadow, ct).ConfigureAwait(false);
-        } else if (ruleClassifier is not null) {
-            classification = await ruleClassifier.ClassifyAsync(request, ct).ConfigureAwait(false);
-        } else {
-            await next(context, ct).ConfigureAwait(false);
-            return;
+            return await llmClassifier.ClassifyAsync(request, context.Config.LlmJudgeShadow, ct).ConfigureAwait(false);
         }
 
-        context.Result = context.CurrentMode == PermissionMode.Unattended
-            ? MapUnattended(classification, context.ToolName)
-            : MapForeground(classification, context.ToolName);
+        if (ruleClassifier is not null) {
+            return await ruleClassifier.ClassifyAsync(request, ct).ConfigureAwait(false);
+        }
+
+        return null;
     }
 
     /// <summary>前台 Auto 映射 — 需要确认/审批时保留 ask 语义。</summary>

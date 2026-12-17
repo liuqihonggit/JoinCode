@@ -89,16 +89,8 @@ public sealed partial class AutoCompactService : ServiceEntity, ICompactService 
     public async Task<CompactResult> PartialCompactAsync(PartialCompactRequest request, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (request.Messages.Count == 0) {
-            return new CompactResult {
-                Compacted = false,
-                Level = CompactLevel.None,
-                Trigger = CompactTrigger.Manual,
-                PreCompactTokenCount = 0,
-                PostCompactTokenCount = 0,
-                ErrorMessage = "消息不足以压缩"
-            };
-        }
+        if (request.Messages.Count == 0)
+            return CreateSkippedResult(0, 0, "消息不足以压缩");
 
         var preCompactTokens = _microcompactService.EstimateMessageTokens(request.Messages);
 
@@ -111,16 +103,10 @@ public sealed partial class AutoCompactService : ServiceEntity, ICompactService 
             : request.Messages.Take(request.PivotIndex).ToList();
 
         if (messagesToSummarize.Count == 0) {
-            return new CompactResult {
-                Compacted = false,
-                Level = CompactLevel.None,
-                Trigger = CompactTrigger.Manual,
-                PreCompactTokenCount = preCompactTokens,
-                PostCompactTokenCount = preCompactTokens,
-                ErrorMessage = request.Direction == CompactDirection.UpTo
+            return CreateSkippedResult(preCompactTokens, preCompactTokens,
+                request.Direction == CompactDirection.UpTo
                     ? "选中消息之前没有可摘要的内容"
-                    : "选中消息之后没有可摘要的内容"
-            };
+                    : "选中消息之后没有可摘要的内容");
         }
 
         var direction = request.Direction == CompactDirection.UpTo
@@ -149,6 +135,15 @@ public sealed partial class AutoCompactService : ServiceEntity, ICompactService 
             }
         };
     }
+
+    private static CompactResult CreateSkippedResult(int beforeTokens, int afterTokens, string error) => new() {
+        Compacted = false,
+        Level = CompactLevel.None,
+        Trigger = CompactTrigger.Manual,
+        PreCompactTokenCount = beforeTokens,
+        PostCompactTokenCount = afterTokens,
+        ErrorMessage = error
+    };
 
     /// <summary>
     /// 判断是否应触发自动压缩 — 基于当前 token 数与上下文窗口阈值的比较

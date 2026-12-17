@@ -45,52 +45,40 @@ public sealed class FireAndForgetRule : IAnalyzerRule {
 
         var rightExpr = assignment.Right;
 
-        if (rightExpr is InvocationExpressionSyntax invocation) {
-            var symbol = ctx.SemanticModel.GetSymbolInfo(invocation).Symbol as IMethodSymbol;
-            if (symbol is null) return;
-
-            var containingType = symbol.ContainingType;
-            if (containingType is null) return;
-
-            var typeName = containingType.Name;
-            var methodName = symbol.Name;
-
-            if (typeName == "Task" && methodName == "Run") {
-                if (!HasCancellationTokenArgument(ctx, invocation, symbol)) {
-                    ctx.ReportDiagnostic(Diagnostic.Create(Map["JCC3002"], invocation.GetLocation()));
-                }
-                return;
-            }
-
-            if (IsAsyncMethod(symbol)) {
-                if (!HasCancellationTokenArgument(ctx, invocation, symbol)) {
-                    var displayStr = $"{typeName}.{methodName}";
-                    ctx.ReportDiagnostic(Diagnostic.Create(Map["JCC3001"], invocation.GetLocation(), displayStr));
-                }
-                return;
-            }
-        }
+        if (rightExpr is InvocationExpressionSyntax invocation && TryHandleInvocation(ctx, invocation))
+            return;
 
         var innerInvocation = FindInnermostInvocation(rightExpr);
-        if (innerInvocation is not null) {
-            var symbol = ctx.SemanticModel.GetSymbolInfo(innerInvocation).Symbol as IMethodSymbol;
-            if (symbol is null) return;
+        if (innerInvocation is not null && TryHandleInvocation(ctx, innerInvocation))
+            return;
+    }
 
-            var containingType = symbol.ContainingType;
-            if (containingType is null) return;
+    private static bool TryHandleInvocation(SyntaxNodeAnalysisContext ctx, InvocationExpressionSyntax invocation) {
+        var symbol = ctx.SemanticModel.GetSymbolInfo(invocation).Symbol as IMethodSymbol;
+        if (symbol is null) return true;
 
-            if (containingType.Name == "Task" && symbol.Name == "Run") {
-                if (!HasCancellationTokenArgument(ctx, innerInvocation, symbol)) {
-                    ctx.ReportDiagnostic(Diagnostic.Create(Map["JCC3002"], innerInvocation.GetLocation()));
-                }
-                return;
+        var containingType = symbol.ContainingType;
+        if (containingType is null) return true;
+
+        var typeName = containingType.Name;
+        var methodName = symbol.Name;
+
+        if (typeName == "Task" && methodName == "Run") {
+            if (!HasCancellationTokenArgument(ctx, invocation, symbol)) {
+                ctx.ReportDiagnostic(Diagnostic.Create(Map["JCC3002"], invocation.GetLocation()));
             }
-
-            if (IsAsyncMethod(symbol) && !HasCancellationTokenArgument(ctx, innerInvocation, symbol)) {
-                var displayStr = $"{containingType.Name}.{symbol.Name}";
-                ctx.ReportDiagnostic(Diagnostic.Create(Map["JCC3001"], innerInvocation.GetLocation(), displayStr));
-            }
+            return true;
         }
+
+        if (IsAsyncMethod(symbol)) {
+            if (!HasCancellationTokenArgument(ctx, invocation, symbol)) {
+                var displayStr = $"{typeName}.{methodName}";
+                ctx.ReportDiagnostic(Diagnostic.Create(Map["JCC3001"], invocation.GetLocation(), displayStr));
+            }
+            return true;
+        }
+
+        return false;
     }
 
     private static bool IsAsyncMethod(IMethodSymbol method) {

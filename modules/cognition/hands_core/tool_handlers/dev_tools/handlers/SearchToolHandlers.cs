@@ -45,21 +45,9 @@ public class SearchToolHandlers : OneShotCommandGroup {
                 return pathCheckResult;
 
             // 输入验证: 路径必须是目录
-            if (path is not null) {
-                var fullPath = _fileOperationService.GetFullPath(path);
-                if (_fileOperationService.DirectoryExists(fullPath)) {
-                    // 有效目录，继续
-                } else if (_fileOperationService.FileExists(fullPath)) {
-                    var diag = BuildPathNotDirectoryDiagnostic(path);
-                    return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-                } else {
-                    var suggestion = _fileOperationService.SuggestPathUnderCwd(fullPath);
-                    var message = $"Directory does not exist: {path}. Note: Current working directory is {_fileOperationService.GetCurrentDirectory()}.";
-                    message += suggestion is not null ? $" Did you mean {suggestion}?" : "";
-                    var diag = BuildDirectoryNotFoundDiagnostic(path, message, suggestion);
-                    return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-                }
-            }
+            var pathError = ValidateGlobPath(path);
+            if (pathError is not null)
+                return pathError;
 
             // 获取 Read deny 排除模式 — 对齐 TS getFileReadIgnorePatterns
             var denyPatterns = GetReadDenyPatterns();
@@ -104,6 +92,26 @@ public class SearchToolHandlers : OneShotCommandGroup {
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return ToolExceptionDiagnosticHelper.BuildErrorResult(SearchToolNameEnumConstants.Glob, ex, null, "pattern", pattern, "path", path ?? "(cwd)");
         }
+    }
+
+    private ToolResult? ValidateGlobPath(string? path) {
+        if (path is null) {
+            return null;
+        }
+        var fullPath = _fileOperationService.GetFullPath(path);
+        if (_fileOperationService.DirectoryExists(fullPath)) {
+            // 有效目录，继续
+            return null;
+        }
+        if (_fileOperationService.FileExists(fullPath)) {
+            var diag = BuildPathNotDirectoryDiagnostic(path);
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        var suggestion = _fileOperationService.SuggestPathUnderCwd(fullPath);
+        var message = $"Directory does not exist: {path}. Note: Current working directory is {_fileOperationService.GetCurrentDirectory()}.";
+        message += suggestion is not null ? $" Did you mean {suggestion}?" : "";
+        var notFoundDiag = BuildDirectoryNotFoundDiagnostic(path, message, suggestion);
+        return ToolResultBuilder.Error().WithText(notFoundDiag.FormattedMessage).WithDiagnostic(notFoundDiag).Build();
     }
 
     /// <summary>

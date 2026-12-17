@@ -40,34 +40,23 @@ public sealed class FileEditor {
         }
 
         var normalizedPath2 = FileSystemPathNormalizer.Normalize(_fs, filePath);
+        return await EditExistingFileAsync(normalizedPath2, oldString, newString, replaceAll, cancellationToken).ConfigureAwait(false);
+    }
 
+    private async Task<FileEditResult> EditExistingFileAsync(
+        string normalizedPath2, string oldString, string newString, bool replaceAll, CancellationToken cancellationToken) {
         try {
-            if (!_fs.FileExists(normalizedPath2)) {
-                return FileEditResult.FailureResult(normalizedPath2, oldString, newString,
-                    FileSuggestionHelper.BuildFileNotFoundDiagnostic(normalizedPath2, _fs));
-            }
-
-            var fileLength = _fs.GetFileLength(normalizedPath2);
-            const long maxEditFileSize = 1024L * 1024 * 1024;
-            if (fileLength > maxEditFileSize) {
-                return FileEditResult.FailureResult(normalizedPath2, oldString, newString,
-                    $"File too large ({fileLength} bytes) to edit. Maximum editable file size is 1 GB");
-            }
+            var validationFailure = ValidateEditableFile(normalizedPath2, oldString, newString);
+            if (validationFailure is not null) return validationFailure;
 
             var (originalContent, hasCrlf, fileEncoding) = await ReadFileWithLineEndingDetectionAsync(normalizedPath2, cancellationToken).ConfigureAwait(false);
 
             var (normalizedOld, normalizedNew, normalizedContent) = FileEditTextOps.NormalizeForMatch(oldString, newString, originalContent);
 
             // Step 1: Try exact match, then findActualString (quote normalization), then desanitize
-            var actualOldString = FileEditTextOps.FindActualString(normalizedContent, normalizedOld);
-
-            if (actualOldString is null) {
-                // Try desanitizing the old_string (reverse API sanitization of XML tags)
-                var (actual, old, newStr) = TryDesanitizeMatch(normalizedContent, normalizedOld, normalizedNew);
-                actualOldString = actual;
-                normalizedOld = old;
-                normalizedNew = newStr;
-            }
+            var (actualOldString, matchedOld, matchedNew) = ResolveActualOldString(normalizedContent, normalizedOld, normalizedNew);
+            normalizedOld = matchedOld;
+            normalizedNew = matchedNew;
 
             if (actualOldString is null) {
                 var diagnostic = EditDiagnosticBuilder.BuildDiagnostic(normalizedContent, normalizedOld);
@@ -99,22 +88,57 @@ public sealed class FileEditor {
                 normalizedPath2,
                 replaceCount);
 
-            return FileEditResult.SuccessResult(
-                normalizedPath2,
-                oldString,
-                newString,
-                originalContent,
-                updatedContent,
-                replaceCount,
-                StructuredPatchGenerator.Generate(normalizedPath2, originalContent, updatedContent, cancellationToken: cancellationToken));
+            return BuildEditSuccessResult(normalizedPath2, oldString, newString, originalContent, updatedContent, replaceCount, cancellationToken);
         } catch (Exception ex) {
             _logger?.LogError(ex, "Edit file failed: {FilePath}", normalizedPath2);
-            var diagnostic = ToolDiagnostic.Create("EditFailed",
-                $"编辑文件失败: {ex.Message}",
-                [new DiagnosticDetail("filePath", normalizedPath2), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
-                ["检查文件权限、是否被其他进程锁定。"]);
-            return FileEditResult.FailureResult(normalizedPath2, oldString, newString, diagnostic);
+            return BuildEditExceptionResult(normalizedPath2, oldString, newString, ex);
         }
+    }
+
+    private FileEditResult? ValidateEditableFile(string normalizedPath, string oldString, string newString) {
+        if (!_fs.FileExists(normalizedPath)) {
+            return FileEditResult.FailureResult(normalizedPath, oldString, newString,
+                FileSuggestionHelper.BuildFileNotFoundDiagnostic(normalizedPath, _fs));
+        }
+
+        var fileLength = _fs.GetFileLength(normalizedPath);
+        const long maxEditFileSize = 1024L * 1024 * 1024;
+        if (fileLength > maxEditFileSize) {
+            return FileEditResult.FailureResult(normalizedPath, oldString, newString,
+                $"File too large ({fileLength} bytes) to edit. Maximum editable file size is 1 GB");
+        }
+        return null;
+    }
+
+    private static (string? ActualOldString, string NormalizedOld, string NormalizedNew) ResolveActualOldString(
+        string normalizedContent, string normalizedOld, string normalizedNew) {
+        var actualOldString = FileEditTextOps.FindActualString(normalizedContent, normalizedOld);
+        if (actualOldString is null) {
+            // Try desanitizing the old_string (reverse API sanitization of XML tags)
+            var (actual, old, newStr) = TryDesanitizeMatch(normalizedContent, normalizedOld, normalizedNew);
+            return (actual, old, newStr);
+        }
+        return (actualOldString, normalizedOld, normalizedNew);
+    }
+
+    private static FileEditResult BuildEditSuccessResult(
+        string normalizedPath, string oldString, string newString, string originalContent,
+        string updatedContent, int replaceCount, CancellationToken cancellationToken) =>
+        FileEditResult.SuccessResult(
+            normalizedPath,
+            oldString,
+            newString,
+            originalContent,
+            updatedContent,
+            replaceCount,
+            StructuredPatchGenerator.Generate(normalizedPath, originalContent, updatedContent, cancellationToken: cancellationToken));
+
+    private static FileEditResult BuildEditExceptionResult(string normalizedPath, string oldString, string newString, Exception ex) {
+        var diagnostic = ToolDiagnostic.Create("EditFailed",
+            $"编辑文件失败: {ex.Message}",
+            [new DiagnosticDetail("filePath", normalizedPath), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
+            ["检查文件权限、是否被其他进程锁定。"]);
+        return FileEditResult.FailureResult(normalizedPath, oldString, newString, diagnostic);
     }
 
     /// <summary>
@@ -206,22 +230,7 @@ public sealed class FileEditor {
             var fileEncoding = await FileEncodingDetector.DetectFromFileAsync(normalizedPath, _fs, cancellationToken).ConfigureAwait(false);
 
             // Read all lines — UTF-8 用 mmap + LineSpanIndexer，其他编码走 StreamReader
-            List<string> allLines;
-            if (fileEncoding is UTF8Encoding) {
-                var content = await _fs.ReadAllTextAsync(normalizedPath, cancellationToken).ConfigureAwait(false);
-                var contentSpan = content.AsSpan();
-                var ranges = LineSpanIndexer.BuildLineRanges(contentSpan, cancellationToken);
-                allLines = new List<string>(ranges.Count);
-                foreach (var (start, length) in ranges)
-                    allLines.Add(new string(contentSpan.Slice(start, length)));
-            } else {
-                allLines = new List<string>();
-                await using var stream = _fs.CreateStream(normalizedPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                using var reader = new StreamReader(stream, fileEncoding);
-                string? line;
-                while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null)
-                    allLines.Add(line);
-            }
+            var allLines = await ReadAllLinesForEditAsync(normalizedPath, fileEncoding, cancellationToken).ConfigureAwait(false);
             var totalLines = allLines.Count;
 
             if (startLine > totalLines) {
@@ -261,6 +270,27 @@ public sealed class FileEditor {
     }
 
 
+
+    private async Task<List<string>> ReadAllLinesForEditAsync(string normalizedPath, Encoding fileEncoding, CancellationToken cancellationToken) {
+        // Read all lines — UTF-8 用 mmap + LineSpanIndexer，其他编码走 StreamReader
+        if (fileEncoding is UTF8Encoding) {
+            var content = await _fs.ReadAllTextAsync(normalizedPath, cancellationToken).ConfigureAwait(false);
+            var contentSpan = content.AsSpan();
+            var ranges = LineSpanIndexer.BuildLineRanges(contentSpan, cancellationToken);
+            var lines = new List<string>(ranges.Count);
+            foreach (var (start, length) in ranges)
+                lines.Add(new string(contentSpan.Slice(start, length)));
+            return lines;
+        }
+
+        var streamLines = new List<string>();
+        await using var stream = _fs.CreateStream(normalizedPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(stream, fileEncoding);
+        string? line;
+        while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null)
+            streamLines.Add(line);
+        return streamLines;
+    }
 
     private async Task<(string Content, bool HasCrlf, Encoding Encoding)> ReadFileWithLineEndingDetectionAsync(string path, CancellationToken ct) {
         var snapshot = await AtomicFile.ReadSnapshotAsync(_fs, path, ct).ConfigureAwait(false);

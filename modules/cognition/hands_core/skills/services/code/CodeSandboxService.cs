@@ -47,15 +47,7 @@ public sealed partial class CodeSandboxService : ServiceEntity, ICodeSandboxServ
             await _fs.WriteAllTextAsync(codeFile, code, cancellationToken).ConfigureAwait(false);
 
             var projectFile = Path.Combine(tempDir, "Sandbox.csproj");
-            var projectContent = @"<Project Sdk=""Microsoft.NET.Sdk"">
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>disable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
-</Project>";
-            await _fs.WriteAllTextAsync(projectFile, projectContent, cancellationToken).ConfigureAwait(false);
+            await _fs.WriteAllTextAsync(projectFile, SandboxProjectContent, cancellationToken).ConfigureAwait(false);
 
             var buildResult = await _processService.ExecuteAsync(new ProcessOptions {
                 FileName = "dotnet",
@@ -76,46 +68,65 @@ public sealed partial class CodeSandboxService : ServiceEntity, ICodeSandboxServ
             var dllPath = Path.Combine(tempDir, "bin", "Release", "net10.0", "Sandbox.dll");
             var exePath = _fs.FileExists(dllPath) ? dllPath : Path.Combine(tempDir, "bin", "Release", "net10.0", "Sandbox.exe");
 
-            ProcessResult runResult;
-            try {
-                runResult = await _processService.ExecuteAsync(new ProcessOptions {
-                    FileName = "dotnet",
-                    ArgumentList = new[] { exePath },
-                    WorkingDirectory = tempDir,
-                    TimeoutMs = timeoutMs
-                }, cancellationToken).ConfigureAwait(false);
-            } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
-                span?.SetStatus(TelemetryStatusCode.Error, "Execution timeout");
-                RecordSandboxMetrics(isSuccess: false, isTimeout: true);
-
-                throw new TimeoutException();
-            }
-
-            var resultBuilder = new StringBuilder();
-            if (!string.IsNullOrWhiteSpace(runResult.StandardOutput)) {
-                resultBuilder.AppendLine(L.T(StringKey.SandboxOutputLabel));
-                resultBuilder.AppendLine(runResult.StandardOutput);
-            }
-            if (!string.IsNullOrWhiteSpace(runResult.StandardError)) {
-                resultBuilder.AppendLine(L.T(StringKey.SandboxErrorLabel));
-                resultBuilder.AppendLine(runResult.StandardError);
-            }
-            if (runResult.ExitCode != 0) {
-                resultBuilder.AppendLine(L.T(StringKey.SandboxExitCodeLabel, runResult.ExitCode));
-            }
+            var runResult = await RunSandboxProcessAsync(exePath, tempDir, timeoutMs, ct: cancellationToken, span: span).ConfigureAwait(false);
 
             span?.SetStatus(TelemetryStatusCode.Ok);
             RecordSandboxMetrics(isSuccess: runResult.Success, isTimeout: false);
 
-            return resultBuilder.ToString().Trim();
+            return BuildRunOutput(runResult).Trim();
         } finally {
-            try {
-                if (_fs.DirectoryExists(tempDir)) {
-                    await DeleteDirectoryAsync(tempDir, cancellationToken).ConfigureAwait(false);
-                }
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "清理临时目录失败");
+            await CleanupTempDirectoryAsync(tempDir, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private const string SandboxProjectContent = @"<Project Sdk=""Microsoft.NET.Sdk"">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>";
+
+    private async Task<ProcessResult> RunSandboxProcessAsync(
+        string exePath, string tempDir, int timeoutMs, CancellationToken ct, ITelemetrySpan? span) {
+        try {
+            return await _processService.ExecuteAsync(new ProcessOptions {
+                FileName = "dotnet",
+                ArgumentList = new[] { exePath },
+                WorkingDirectory = tempDir,
+                TimeoutMs = timeoutMs
+            }, ct).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
+            span?.SetStatus(TelemetryStatusCode.Error, "Execution timeout");
+            RecordSandboxMetrics(isSuccess: false, isTimeout: true);
+            throw new TimeoutException();
+        }
+    }
+
+    private static string BuildRunOutput(ProcessResult runResult) {
+        var resultBuilder = new StringBuilder();
+        if (!string.IsNullOrWhiteSpace(runResult.StandardOutput)) {
+            resultBuilder.AppendLine(L.T(StringKey.SandboxOutputLabel));
+            resultBuilder.AppendLine(runResult.StandardOutput);
+        }
+        if (!string.IsNullOrWhiteSpace(runResult.StandardError)) {
+            resultBuilder.AppendLine(L.T(StringKey.SandboxErrorLabel));
+            resultBuilder.AppendLine(runResult.StandardError);
+        }
+        if (runResult.ExitCode != 0) {
+            resultBuilder.AppendLine(L.T(StringKey.SandboxExitCodeLabel, runResult.ExitCode));
+        }
+        return resultBuilder.ToString();
+    }
+
+    private async Task CleanupTempDirectoryAsync(string tempDir, CancellationToken cancellationToken) {
+        try {
+            if (_fs.DirectoryExists(tempDir)) {
+                await DeleteDirectoryAsync(tempDir, cancellationToken).ConfigureAwait(false);
             }
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "清理临时目录失败");
         }
     }
 

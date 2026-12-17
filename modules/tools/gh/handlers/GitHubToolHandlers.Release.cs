@@ -222,23 +222,8 @@ public partial class GitHubToolHandlers {
         var viewResult = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}/releases/tags/{tag}", ct: cancellationToken).ConfigureAwait(false);
         if (!viewResult.Success) return Fail(viewResult.Error);
 
-        List<(string name, string url)> assets;
-        try {
-            var release = JsonSerializer.Deserialize(viewResult.Body, GitHubApiJsonContext.Safe.ReleaseResponse);
-            if (release is null) return ToolResultBuilder.Error().WithText("解析 Release 响应失败").Build();
-            assets = [];
-            foreach (var asset in release.Assets) {
-                if (string.IsNullOrEmpty(asset.Name) || string.IsNullOrEmpty(asset.BrowserDownloadUrl)) continue;
-                if (!string.IsNullOrWhiteSpace(pattern) && !SimpleMatch(pattern, asset.Name)) continue;
-                assets.Add((asset.Name, asset.BrowserDownloadUrl));
-            }
-        } catch (Exception ex) {
-            return ToolResultBuilder.Error().WithText($"解析 Release asset 列表失败: {ex.Message}").Build();
-        }
-
-        if (assets.Count == 0) {
-            return ToolResultBuilder.Error().WithText($"Release {tag} 没有匹配的 asset{(string.IsNullOrWhiteSpace(pattern) ? string.Empty : $" (pattern={pattern})")}").Build();
-        }
+        var (assets, parseError) = ParseReleaseAssets(viewResult.Body, tag, pattern);
+        if (parseError is not null) return parseError;
 
         _fs.CreateDirectory(dir);
 
@@ -289,6 +274,25 @@ public partial class GitHubToolHandlers {
         return failCount == 0
             ? Ok(sb.ToString(), $"Release {tag} 下载完成:")
             : ToolResultBuilder.Error().WithText(sb.ToString()).Build();
+    }
+
+    private static (List<(string name, string url)> Assets, ToolResult? Error) ParseReleaseAssets(string body, string tag, string? pattern) {
+        try {
+            var release = JsonSerializer.Deserialize(body, GitHubApiJsonContext.Safe.ReleaseResponse);
+            if (release is null) return ([], ToolResultBuilder.Error().WithText("解析 Release 响应失败").Build());
+            var assets = new List<(string name, string url)>();
+            foreach (var asset in release.Assets) {
+                if (string.IsNullOrEmpty(asset.Name) || string.IsNullOrEmpty(asset.BrowserDownloadUrl)) continue;
+                if (!string.IsNullOrWhiteSpace(pattern) && !SimpleMatch(pattern, asset.Name)) continue;
+                assets.Add((asset.Name, asset.BrowserDownloadUrl));
+            }
+            if (assets.Count == 0) {
+                return ([], ToolResultBuilder.Error().WithText($"Release {tag} 没有匹配的 asset{(string.IsNullOrWhiteSpace(pattern) ? string.Empty : $" (pattern={pattern})")}").Build());
+            }
+            return (assets, null);
+        } catch (Exception ex) {
+            return ([], ToolResultBuilder.Error().WithText($"解析 Release asset 列表失败: {ex.Message}").Build());
+        }
     }
 
     /// <summary>

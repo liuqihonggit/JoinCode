@@ -341,58 +341,88 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
 
         switch (context.CurrentMode) {
             case PermissionMode.Auto:
-            var rejection = handler is not null
-                ? handler.BuildRejectionMessage(riskContext)
-                : $"危险操作已被阻止（{riskContext.Details}）。如确需执行请切换到 Ask 模式确认";
-            context.Result = ToolPermissionCheckResult.Rejected(rejection);
-            await RecordAuditAsync(context, level, riskContext, "Rejected").ConfigureAwait(false);
-            break;
+                await HandleAutoModeAsync(context, level, riskContext, handler).ConfigureAwait(false);
+                break;
 
             case PermissionMode.Ask:
-            // Unknown（黄灯ask/未知）/ LightValidation（绿灯ask/可撤回）/ Execution（红灯ask/不可撤回）都需确认
-            // 颜色区分由 IPermissionConfirmationHandler 根据 DangerLevel 实现
-            var levelTag = level switch {
-                CommandDangerLevel.Unknown => "[黄灯ask]",
-                CommandDangerLevel.LightValidation => "[绿灯ask]",
-                _ => "[红灯ask]"
-            };
-            var confirmation = handler is not null
-                ? $"{levelTag} {handler.BuildConfirmationMessage(riskContext)}"
-                : $"{levelTag} 工具 '{context.ToolName}' 请求执行操作（{riskContext.Details}）。是否批准？";
-            context.Result = ToolPermissionCheckResult.PendingConfirmation(confirmation);
-            await RecordAuditAsync(context, level, riskContext, "PendingConfirmation").ConfigureAwait(false);
-            break;
+                await HandleAskModeAsync(context, level, riskContext, handler).ConfigureAwait(false);
+                break;
 
             case PermissionMode.Plan:
-            if (level == CommandDangerLevel.LightValidation) {
-                // LightValidation 在 Plan 模式下放行（可撤回操作，类似只读）
-                await RecordAuditAsync(context, level, riskContext, "Allowed").ConfigureAwait(false);
-                return;
-            }
-            context.Result = ToolPermissionCheckResult.Rejected(
-                $"Plan 模式下禁止不可撤回操作（{riskContext.Details}）");
-            await RecordAuditAsync(context, level, riskContext, "Rejected").ConfigureAwait(false);
-            break;
+                await HandlePlanModeAsync(context, level, riskContext).ConfigureAwait(false);
+                break;
 
             case PermissionMode.Unattended:
-            // 无人值守模式：红灯/绿灯/黄灯自动执行+审计日志，黑灯已拒绝（ADR 0012）
-            // 不弹确认，AI 持续推进长任务
-            _logger?.LogInformation(
-                "无人值守模式自动执行: {Level} {Tool} ({Details})",
-                level, context.ToolName, riskContext.Details);
-            if (_auditor is not null) {
-                await _auditor.Record(new CommandExecutionAuditEntry(
-                    DateTimeOffset.UtcNow,
-                    riskContext.ShellCommand?.ToString() ?? "",
-                    level,
-                    context.CurrentMode,
-                    "AutoExecuted",
-                    riskContext.Details)).ConfigureAwait(false);
-            }
-            break;
+                await HandleUnattendedModeAsync(context, level, riskContext).ConfigureAwait(false);
+                break;
 
             default:
-            break;
+                break;
+        }
+    }
+
+    private async ValueTask HandleAutoModeAsync(
+        PermissionCheckContext context,
+        CommandDangerLevel level,
+        CommandRiskContext riskContext,
+        ICommandRiskHandler? handler) {
+        var rejection = handler is not null
+            ? handler.BuildRejectionMessage(riskContext)
+            : $"危险操作已被阻止（{riskContext.Details}）。如确需执行请切换到 Ask 模式确认";
+        context.Result = ToolPermissionCheckResult.Rejected(rejection);
+        await RecordAuditAsync(context, level, riskContext, "Rejected").ConfigureAwait(false);
+    }
+
+    private async ValueTask HandleAskModeAsync(
+        PermissionCheckContext context,
+        CommandDangerLevel level,
+        CommandRiskContext riskContext,
+        ICommandRiskHandler? handler) {
+        // Unknown（黄灯ask/未知）/ LightValidation（绿灯ask/可撤回）/ Execution（红灯ask/不可撤回）都需确认
+        // 颜色区分由 IPermissionConfirmationHandler 根据 DangerLevel 实现
+        var levelTag = level switch {
+            CommandDangerLevel.Unknown => "[黄灯ask]",
+            CommandDangerLevel.LightValidation => "[绿灯ask]",
+            _ => "[红灯ask]"
+        };
+        var confirmation = handler is not null
+            ? $"{levelTag} {handler.BuildConfirmationMessage(riskContext)}"
+            : $"{levelTag} 工具 '{context.ToolName}' 请求执行操作（{riskContext.Details}）。是否批准？";
+        context.Result = ToolPermissionCheckResult.PendingConfirmation(confirmation);
+        await RecordAuditAsync(context, level, riskContext, "PendingConfirmation").ConfigureAwait(false);
+    }
+
+    private async ValueTask HandlePlanModeAsync(
+        PermissionCheckContext context,
+        CommandDangerLevel level,
+        CommandRiskContext riskContext) {
+        if (level == CommandDangerLevel.LightValidation) {
+            // LightValidation 在 Plan 模式下放行（可撤回操作，类似只读）
+            await RecordAuditAsync(context, level, riskContext, "Allowed").ConfigureAwait(false);
+            return;
+        }
+        context.Result = ToolPermissionCheckResult.Rejected(
+            $"Plan 模式下禁止不可撤回操作（{riskContext.Details}）");
+        await RecordAuditAsync(context, level, riskContext, "Rejected").ConfigureAwait(false);
+    }
+
+    private async ValueTask HandleUnattendedModeAsync(
+        PermissionCheckContext context,
+        CommandDangerLevel level,
+        CommandRiskContext riskContext) {
+        // 无人值守模式：红灯/绿灯/黄灯自动执行+审计日志，黑灯已拒绝（ADR 0012）
+        // 不弹确认，AI 持续推进长任务
+        _logger?.LogInformation(
+            "无人值守模式自动执行: {Level} {Tool} ({Details})",
+            level, context.ToolName, riskContext.Details);
+        if (_auditor is not null) {
+            await _auditor.Record(new CommandExecutionAuditEntry(
+                DateTimeOffset.UtcNow,
+                riskContext.ShellCommand?.ToString() ?? "",
+                level,
+                context.CurrentMode,
+                "AutoExecuted",
+                riskContext.Details)).ConfigureAwait(false);
         }
     }
 

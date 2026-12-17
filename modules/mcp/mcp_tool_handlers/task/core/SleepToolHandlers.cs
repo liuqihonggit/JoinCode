@@ -26,30 +26,8 @@ public partial class SleepToolHandlers {
         [McpToolParameter("Reason for sleep (optional)", Required = false)] string? reason = null,
         [McpToolParameter("Periodic wake interval (seconds, optional, 0 means no wake, default 0)", Required = false)] int tick_interval_seconds = 0,
         CancellationToken cancellationToken = default) {
-        if (duration_seconds <= 0) {
-            return ToolResultBuilder.Error()
-                .WithText(L.T(StringKey.SleepDurationMustBePositive))
-                .Build();
-        }
-
-        var maxDuration = FeatureFlagCatalog.GetInt("SleepToolHandlers.MaxDurationSeconds"); // yaml默认 1800
-        if (duration_seconds > maxDuration) {
-            return ToolResultBuilder.Error()
-                .WithText(L.T(StringKey.SleepDurationTooLarge, maxDuration))
-                .Build();
-        }
-
-        if (tick_interval_seconds < 0) {
-            return ToolResultBuilder.Error()
-                .WithText(L.T(StringKey.SleepTickIntervalCannotBeNegative))
-                .Build();
-        }
-
-        if (tick_interval_seconds > 0 && tick_interval_seconds > duration_seconds) {
-            return ToolResultBuilder.Error()
-                .WithText(L.T(StringKey.SleepTickIntervalTooLarge))
-                .Build();
-        }
+        if (ValidateSleepArguments(duration_seconds, tick_interval_seconds) is { } validationError)
+            return validationError;
 
         try {
             var tickIntervalDisplay = tick_interval_seconds > 0
@@ -61,24 +39,7 @@ public partial class SleepToolHandlers {
                 reason ?? L.T(StringKey.SleepReasonUnspecified),
                 tickIntervalDisplay);
 
-            var startTime = DateTime.UtcNow;
-            var remainingSeconds = duration_seconds;
-            var tickCount = 0;
-
-            if (tick_interval_seconds > 0) {
-                while (remainingSeconds > 0) {
-                    var waitSeconds = Math.Min(tick_interval_seconds, remainingSeconds);
-                    await Task.Delay(TimeSpan.FromSeconds(waitSeconds), cancellationToken).ConfigureAwait(false);
-                    remainingSeconds -= waitSeconds;
-                    tickCount++;
-
-                    if (remainingSeconds > 0) {
-                        _logger?.LogInformation(L.T(StringKey.SleepTickLog, tickCount, remainingSeconds));
-                    }
-                }
-            } else {
-                await Task.Delay(TimeSpan.FromSeconds(duration_seconds), cancellationToken).ConfigureAwait(false);
-            }
+            var (startTime, tickCount) = await WaitForSleepAsync(duration_seconds, tick_interval_seconds, cancellationToken).ConfigureAwait(false);
 
             var actualDuration = DateTime.UtcNow - startTime;
 
@@ -110,6 +71,59 @@ public partial class SleepToolHandlers {
         }
     }
 
+    private static ToolResult? ValidateSleepArguments(int duration_seconds, int tick_interval_seconds) {
+        var maxDuration = FeatureFlagCatalog.GetInt("SleepToolHandlers.MaxDurationSeconds"); // yaml默认 1800
+        if (duration_seconds <= 0) {
+            return ToolResultBuilder.Error()
+                .WithText(L.T(StringKey.SleepDurationMustBePositive))
+                .Build();
+        }
+
+        if (duration_seconds > maxDuration) {
+            return ToolResultBuilder.Error()
+                .WithText(L.T(StringKey.SleepDurationTooLarge, maxDuration))
+                .Build();
+        }
+
+        if (tick_interval_seconds < 0) {
+            return ToolResultBuilder.Error()
+                .WithText(L.T(StringKey.SleepTickIntervalCannotBeNegative))
+                .Build();
+        }
+
+        if (tick_interval_seconds > 0 && tick_interval_seconds > duration_seconds) {
+            return ToolResultBuilder.Error()
+                .WithText(L.T(StringKey.SleepTickIntervalTooLarge))
+                .Build();
+        }
+
+        return null;
+    }
+
+    private async Task<(DateTime startTime, int tickCount)> WaitForSleepAsync(
+        int duration_seconds, int tick_interval_seconds, CancellationToken cancellationToken) {
+        var startTime = DateTime.UtcNow;
+        var remainingSeconds = duration_seconds;
+        var tickCount = 0;
+
+        if (tick_interval_seconds > 0) {
+            while (remainingSeconds > 0) {
+                var waitSeconds = Math.Min(tick_interval_seconds, remainingSeconds);
+                await Task.Delay(TimeSpan.FromSeconds(waitSeconds), cancellationToken).ConfigureAwait(false);
+                remainingSeconds -= waitSeconds;
+                tickCount++;
+
+                if (remainingSeconds > 0) {
+                    _logger?.LogInformation(L.T(StringKey.SleepTickLog, tickCount, remainingSeconds));
+                }
+            }
+        } else {
+            await Task.Delay(TimeSpan.FromSeconds(duration_seconds), cancellationToken).ConfigureAwait(false);
+        }
+
+        return (startTime, tickCount);
+    }
+
     /// <summary>
     /// 等待特定时间点
     /// </summary>
@@ -124,40 +138,19 @@ public partial class SleepToolHandlers {
                 .Build();
         }
 
-        DateTime targetDateTime;
-
-        // 尝试解析时间
-        if (DateTime.TryParseExact(target_time, "HH:mm",
-            System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.None, out var timeOnly)) {
-            // 今天的这个时间
-            var now = DateTime.Now;
-            targetDateTime = new DateTime(now.Year, now.Month, now.Day,
-                timeOnly.Hour, timeOnly.Minute, 0);
-
-            // 如果今天的时间已过，设置为明天
-            if (targetDateTime <= now) {
-                targetDateTime = targetDateTime.AddDays(1);
-            }
-        } else if (DateTime.TryParse(target_time, out var fullDateTime)) {
-            targetDateTime = fullDateTime;
-        } else {
+        var targetDateTime = ParseTargetTime(target_time, timezone_offset_hours);
+        if (targetDateTime is null) {
             return ToolResultBuilder.Error()
                 .WithText(L.T(StringKey.SleepTimeParseFailed, target_time))
                 .Build();
         }
 
-        // 应用时区偏移
-        if (timezone_offset_hours.HasValue) {
-            targetDateTime = targetDateTime.AddHours(-timezone_offset_hours.Value);
-        }
-
-        var waitDuration = targetDateTime - DateTime.UtcNow;
+        var waitDuration = targetDateTime.Value - DateTime.UtcNow;
 
         // 检查是否已过期
         if (waitDuration <= TimeSpan.Zero) {
             return ToolResultBuilder.Error()
-                .WithText(L.T(StringKey.SleepTargetTimeExpired, targetDateTime.ToString("yyyy-MM-dd HH:mm:ss")))
+                .WithText(L.T(StringKey.SleepTargetTimeExpired, targetDateTime.Value.ToString("yyyy-MM-dd HH:mm:ss")))
                 .Build();
         }
 
@@ -171,16 +164,46 @@ public partial class SleepToolHandlers {
 
         try {
             _logger?.LogInformation(L.T(StringKey.SleepUntilStartLog),
-                targetDateTime, waitDuration.TotalSeconds);
+                targetDateTime.Value, waitDuration.TotalSeconds);
 
             await Task.Delay(waitDuration, cancellationToken).ConfigureAwait(false);
 
             return ToolResultBuilder.Success()
-                .WithText(L.T(StringKey.SleepUntilReached, targetDateTime.ToString("yyyy-MM-dd HH:mm:ss")))
+                .WithText(L.T(StringKey.SleepUntilReached, targetDateTime.Value.ToString("yyyy-MM-dd HH:mm:ss")))
                 .Build();
         } catch (OperationCanceledException) {
             _logger?.LogInformation(L.T(StringKey.SleepUntilCancelledLog));
             throw;
         }
+    }
+
+    private static DateTime? ParseTargetTime(string targetTime, int? timezoneOffsetHours) {
+        DateTime targetDateTime;
+
+        // 尝试解析时间
+        if (DateTime.TryParseExact(targetTime, "HH:mm",
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var timeOnly)) {
+            // 今天的这个时间
+            var now = DateTime.Now;
+            targetDateTime = new DateTime(now.Year, now.Month, now.Day,
+                timeOnly.Hour, timeOnly.Minute, 0);
+
+            // 如果今天的时间已过，设置为明天
+            if (targetDateTime <= now) {
+                targetDateTime = targetDateTime.AddDays(1);
+            }
+        } else if (DateTime.TryParse(targetTime, out var fullDateTime)) {
+            targetDateTime = fullDateTime;
+        } else {
+            return null;
+        }
+
+        // 应用时区偏移
+        if (timezoneOffsetHours.HasValue) {
+            targetDateTime = targetDateTime.AddHours(-timezoneOffsetHours.Value);
+        }
+
+        return targetDateTime;
     }
 }

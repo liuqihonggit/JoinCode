@@ -123,6 +123,33 @@ public static class McpResultCollapseClassifier {
         var length = trimmedText.Length;
         var lineCount = StringTruncator.CountLines(trimmedText.AsSpan());
 
+        if (ClassifyStructuredText(trimmedText, length, lineCount) is { } structured)
+            return structured;
+
+        // 根据长度分类文本
+        if (length <= ShortTextThreshold && lineCount <= 5) {
+            return new CollapseClassification(
+                CollapseCategory.ShortText,
+                false,
+                10);
+        }
+
+        if (length > LongTextThreshold || lineCount > LineCountThreshold) {
+            return new CollapseClassification(
+                CollapseCategory.LongText,
+                true,
+                40,
+                $"长文本 ({length} 字符, {lineCount} 行)",
+                GetPreviewText(trimmedText, WorkflowConstants.Limits.PreviewTextMediumLength));
+        }
+
+        return new CollapseClassification(
+            CollapseCategory.ShortText,
+            false,
+            20);
+    }
+
+    private static CollapseClassification? ClassifyStructuredText(string trimmedText, int length, int lineCount) {
         // 检查是否为 JSON 数据
         if (IsJsonData(trimmedText)) {
             return new CollapseClassification(
@@ -171,27 +198,7 @@ public static class McpResultCollapseClassifier {
                 GetPreviewText(trimmedText, WorkflowConstants.Limits.PreviewTextShortLength));
         }
 
-        // 根据长度分类文本
-        if (length <= ShortTextThreshold && lineCount <= 5) {
-            return new CollapseClassification(
-                CollapseCategory.ShortText,
-                false,
-                10);
-        }
-
-        if (length > LongTextThreshold || lineCount > LineCountThreshold) {
-            return new CollapseClassification(
-                CollapseCategory.LongText,
-                true,
-                40,
-                $"长文本 ({length} 字符, {lineCount} 行)",
-                GetPreviewText(trimmedText, WorkflowConstants.Limits.PreviewTextMediumLength));
-        }
-
-        return new CollapseClassification(
-            CollapseCategory.ShortText,
-            false,
-            20);
+        return null;
     }
 
     /// <summary>

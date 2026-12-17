@@ -169,28 +169,8 @@ internal sealed class FileSpecialFormatReader {
     /// 对齐 TS: FileReadTool — PDF 读取决策树
     /// </summary>
     public async Task<ToolResult> ReadPdfFileAsync(string filePath, string? pages, CancellationToken cancellationToken) {
-        PdfPageRange? parsedRange = null;
-        if (pages is not null) {
-            parsedRange = PdfReader.ParsePageRange(pages);
-            if (parsedRange is null) {
-                var invalidPagesDiag = FileToolHandlers.BuildPdfInvalidPagesDiagnostic(pages);
-                return ToolResultBuilder.Error()
-                    .WithText(invalidPagesDiag.FormattedMessage)
-                    .WithDiagnostic(invalidPagesDiag)
-                    .Build();
-            }
-
-            var rangePageCount = parsedRange.LastPage == int.MaxValue
-                ? FileOperationConfig.PdfMaxPagesPerRead
-                : parsedRange.LastPage - parsedRange.FirstPage + 1;
-            if (rangePageCount > FileOperationConfig.PdfMaxPagesPerRead) {
-                var rangeExceedDiag = FileToolHandlers.BuildPdfPageRangeExceedsMaxDiagnostic(pages, FileOperationConfig.PdfMaxPagesPerRead);
-                return ToolResultBuilder.Error()
-                    .WithText(rangeExceedDiag.FormattedMessage)
-                    .WithDiagnostic(rangeExceedDiag)
-                    .Build();
-            }
-        }
+        var (parsedRange, pagesError) = ParsePagesArgument(pages);
+        if (pagesError is not null) return pagesError;
 
         filePath = await _pathResolver.ResolveSandboxPathAsync(filePath, cancellationToken).ConfigureAwait(false);
 
@@ -202,34 +182,69 @@ internal sealed class FileSpecialFormatReader {
 
         if (!result.Success) {
             _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.PdfFailed);
-            var pdfDiagnostic = ToolDiagnostic.Create(
-                "PdfReadFailed",
-                result.ErrorMessage ?? "Failed to read PDF file",
-                [new DiagnosticDetail("filePath", filePath)],
-                ["检查文件是否为有效的 PDF，或使用 pages 参数读取特定页面。"]);
-            return ToolResultBuilder.Error().WithText(pdfDiagnostic.FormattedMessage).WithDiagnostic(pdfDiagnostic).Build();
+            return BuildPdfReadFailureResult(filePath, result);
         }
 
         if (result.PageCount is not null &&
             result.PageCount > FileOperationConfig.PdfMaxInlinePageCount) {
             _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.Failed);
-            var pageDiagnostic = ToolDiagnostic.Create(
-                "PdfTooManyPages",
-                $"This PDF has {result.PageCount} pages, which is too many to read at once.",
-                [
-                    new DiagnosticDetail("filePath", filePath),
-                    new DiagnosticDetail("pageCount", result.PageCount.Value.ToString()),
-                    new DiagnosticDetail("maxInlinePages", FileOperationConfig.PdfMaxInlinePageCount.ToString()),
-                    new DiagnosticDetail("maxPagesPerRead", FileOperationConfig.PdfMaxPagesPerRead.ToString()),
-                ],
-                [$"使用 pages 参数读取特定页面范围（如 pages: \"1-5\"），每次最多 {FileOperationConfig.PdfMaxPagesPerRead} 页。"]);
-            return ToolResultBuilder.Error().WithText(pageDiagnostic.FormattedMessage).WithDiagnostic(pageDiagnostic).Build();
+            return BuildPdfTooManyPagesResult(filePath, result.PageCount.Value);
         }
 
         if (result.OriginalSize > FileOperationConfig.PdfExtractSizeThreshold) {
             return await ExtractPdfPagesAsync(filePath, null, cancellationToken).ConfigureAwait(false);
         }
 
+        return RecordPdfReadSuccess(filePath, result);
+    }
+
+    private static (PdfPageRange? Range, ToolResult? Error) ParsePagesArgument(string? pages) {
+        if (pages is null) return (null, null);
+
+        var parsedRange = PdfReader.ParsePageRange(pages);
+        if (parsedRange is null) {
+            return (null, BuildDiagnosticError(FileToolHandlers.BuildPdfInvalidPagesDiagnostic(pages)));
+        }
+
+        var rangePageCount = parsedRange.LastPage == int.MaxValue
+            ? FileOperationConfig.PdfMaxPagesPerRead
+            : parsedRange.LastPage - parsedRange.FirstPage + 1;
+        if (rangePageCount > FileOperationConfig.PdfMaxPagesPerRead) {
+            return (null, BuildDiagnosticError(FileToolHandlers.BuildPdfPageRangeExceedsMaxDiagnostic(pages, FileOperationConfig.PdfMaxPagesPerRead)));
+        }
+        return (parsedRange, null);
+    }
+
+    private static ToolResult BuildDiagnosticError(ToolDiagnostic diagnostic) =>
+        ToolResultBuilder.Error()
+            .WithText(diagnostic.FormattedMessage)
+            .WithDiagnostic(diagnostic)
+            .Build();
+
+    private static ToolResult BuildPdfReadFailureResult(string filePath, PdfReadResult result) {
+        var pdfDiagnostic = ToolDiagnostic.Create(
+            "PdfReadFailed",
+            result.ErrorMessage ?? "Failed to read PDF file",
+            [new DiagnosticDetail("filePath", filePath)],
+            ["检查文件是否为有效的 PDF，或使用 pages 参数读取特定页面。"]);
+        return BuildDiagnosticError(pdfDiagnostic);
+    }
+
+    private static ToolResult BuildPdfTooManyPagesResult(string filePath, int pageCount) {
+        var pageDiagnostic = ToolDiagnostic.Create(
+            "PdfTooManyPages",
+            $"This PDF has {pageCount} pages, which is too many to read at once.",
+            [
+                new DiagnosticDetail("filePath", filePath),
+                new DiagnosticDetail("pageCount", pageCount.ToString()),
+                new DiagnosticDetail("maxInlinePages", FileOperationConfig.PdfMaxInlinePageCount.ToString()),
+                new DiagnosticDetail("maxPagesPerRead", FileOperationConfig.PdfMaxPagesPerRead.ToString()),
+            ],
+            [$"使用 pages 参数读取特定页面范围（如 pages: \"1-5\"），每次最多 {FileOperationConfig.PdfMaxPagesPerRead} 页。"]);
+        return BuildDiagnosticError(pageDiagnostic);
+    }
+
+    private ToolResult RecordPdfReadSuccess(string filePath, PdfReadResult result) {
         _stateCache?.RecordRead(
             filePath,
             $"[pdf:{result.OriginalSize}bytes]",

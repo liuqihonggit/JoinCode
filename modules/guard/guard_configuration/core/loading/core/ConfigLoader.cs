@@ -48,54 +48,13 @@ public partial class ConfigLoader {
         try {
             // Step 1: 并行加载多源配置 + 规则文件 + auth.json（4 路并行 I/O）
             var projectDir = fs.GetCurrentDirectory();
-            var sw = PerfTimer.Start("  Step1 并行I/O");
-            var settingsTask = SettingsLoader.LoadAllSourcesAsync(
-                fs,
-                projectDir: projectDir,
-                flagSettingsSource: flagSettingsSource,
-                cancellationToken: cancellationToken,
-                logger: _logger);
-            // policy 源单独再读一次：合并后的 SettingsJson 已丢失来源，sandbox 策略锁/托管清单需要独立快照
-            var policySettingsTask = SettingsLoader.LoadPolicySettingsAsync(fs, cancellationToken, _logger);
-            // flag 源同样单独取快照：策略锁必须同时覆盖 flagSettings（基准 areSandboxSettingsLockedByPolicy）
-            var flagSettingsTask = string.IsNullOrWhiteSpace(flagSettingsSource)
-                ? Task.FromResult<SettingsJson?>(null)
-                : SettingsLoader.LoadFlagSettingsAsync(fs, flagSettingsSource, cancellationToken, _logger);
-            await using var rulesLoader = new ProjectRulesLoader(fs);
-            var projectRulesTask = rulesLoader.LoadRulesAsync(projectDir, cancellationToken);
-            var externalRulesLoader = new ExternalRulesLoader(fs);
-            var externalRulesTask = externalRulesLoader.LoadProjectRulesAsync(projectDir, cancellationToken);
-            var authTask = LoadAuthFileAsync(fs, cancellationToken);
+            var sources = await LoadConfigSourcesAsync(fs, flagSettingsSource, projectDir, cancellationToken).ConfigureAwait(false);
+            var settings = sources.Settings;
+            var policySettings = sources.PolicySettings;
+            var flagSettings = sources.FlagSettings;
+            var preloadedAuthData = sources.PreloadedAuthData;
 
-            await Task.WhenAll(settingsTask, policySettingsTask, flagSettingsTask, projectRulesTask, externalRulesTask, authTask).ConfigureAwait(false);
-            sw?.Stop();
-
-            var settings = await settingsTask.ConfigureAwait(false);
-            var policySettings = await policySettingsTask.ConfigureAwait(false);
-            var flagSettings = await flagSettingsTask.ConfigureAwait(false);
-            var preloadedAuthData = await authTask.ConfigureAwait(false);
-
-            // Step 1.5: 将 SettingsJson.Vendor 模型数据灌入 ModelConfigLoader（唯一数据入口）
-            if (_modelConfigLoader is not null) {
-                var providers = VendorModelMapper.BuildProviders(settings);
-                _modelConfigLoader.ApplyProviders(providers);
-            }
-
-            // Step 2: 注入 settings.env 到环境变量（低优先级，不覆盖已有环境变量；危险键黑名单拒绝）
-            SettingsMapper.InjectEnvFromSettings(settings, _logger);
-
-            // Step 2.1: settings.json current.debuglog=true 启用诊断日志（对齐 TS debuglog 键；
-            // --debuglog/JCC_DEBUGLOG 更早生效，此处补 settings 来源，三入口同效）
-            if (settings?.Current?.DebugLog == true) {
-                Diag.EnableDebugLog();
-            }
-
-            // Step 2.5: 环境变量覆盖 SettingsJson — 集中启动参数解析（JCC_VENDOR/MODEL_ID/ENDPOINT/PROFILE）
-            settings = EnvOverrideApplier.Apply(settings);
-
-            // Step 2.6: 环境变量指定的模型可能不在 settings.json models 列表中（如 JCC_MODEL_ID 指定新模型）
-            // 此时 ModelConfigLoader 中没有该模型的模态信息，需从模型 ID 推断并补注册
-            EnsureEnvModelInConfig(settings);
+            settings = PrepareSettings(settings);
 
             // Step 3: SettingsJson → WorkflowConfig（JSON 反序列化映射）
             var sw2 = PerfTimer.Start("  Step3-5 映射+EnvOverride+ApiKey");
@@ -114,8 +73,8 @@ public partial class ConfigLoader {
 
             // Step 6: 规则赋值
             config = config with {
-                ProjectRules = await projectRulesTask.ConfigureAwait(false),
-                ExternalRules = await externalRulesTask.ConfigureAwait(false)
+                ProjectRules = sources.ProjectRules,
+                ExternalRules = sources.ExternalRules
             };
 
             // Step 7: Provider 验证已由 SettingsMapper.ApplyProviderSettings 处理（含 JCC_ENDPOINT 降级运行）
@@ -125,6 +84,70 @@ public partial class ConfigLoader {
         } catch (Exception ex) when (ex is not ConfigurationException) {
             throw new ConfigurationException("[GRD006] 加载配置失败", ex);
         }
+    }
+
+    private SettingsJson? PrepareSettings(SettingsJson? settings) {
+        // Step 1.5: 将 SettingsJson.Vendor 模型数据灌入 ModelConfigLoader（唯一数据入口）
+        if (_modelConfigLoader is not null) {
+            var providers = VendorModelMapper.BuildProviders(settings);
+            _modelConfigLoader.ApplyProviders(providers);
+        }
+
+        // Step 2: 注入 settings.env 到环境变量（低优先级，不覆盖已有环境变量；危险键黑名单拒绝）
+        SettingsMapper.InjectEnvFromSettings(settings, _logger);
+
+        // Step 2.1: settings.json current.debuglog=true 启用诊断日志（对齐 TS debuglog 键；
+        // --debuglog/JCC_DEBUGLOG 更早生效，此处补 settings 来源，三入口同效）
+        if (settings?.Current?.DebugLog == true) {
+            Diag.EnableDebugLog();
+        }
+
+        // Step 2.5: 环境变量覆盖 SettingsJson — 集中启动参数解析（JCC_VENDOR/MODEL_ID/ENDPOINT/PROFILE）
+        settings = EnvOverrideApplier.Apply(settings);
+
+        // Step 2.6: 环境变量指定的模型可能不在 settings.json models 列表中（如 JCC_MODEL_ID 指定新模型）
+        // 此时 ModelConfigLoader 中没有该模型的模态信息，需从模型 ID 推断并补注册
+        EnsureEnvModelInConfig(settings);
+        return settings;
+    }
+
+    private async Task<(
+        SettingsJson? Settings,
+        SettingsJson? PolicySettings,
+        SettingsJson? FlagSettings,
+        string? ProjectRules,
+        List<RuleFile> ExternalRules,
+        Dictionary<string, string>? PreloadedAuthData)> LoadConfigSourcesAsync(
+        IFileSystem fs, string? flagSettingsSource, string projectDir, CancellationToken cancellationToken) {
+        var sw = PerfTimer.Start("  Step1 并行I/O");
+        var settingsTask = SettingsLoader.LoadAllSourcesAsync(
+            fs,
+            projectDir: projectDir,
+            flagSettingsSource: flagSettingsSource,
+            cancellationToken: cancellationToken,
+            logger: _logger);
+        // policy 源单独再读一次：合并后的 SettingsJson 已丢失来源，sandbox 策略锁/托管清单需要独立快照
+        var policySettingsTask = SettingsLoader.LoadPolicySettingsAsync(fs, cancellationToken, _logger);
+        // flag 源同样单独取快照：策略锁必须同时覆盖 flagSettings（基准 areSandboxSettingsLockedByPolicy）
+        var flagSettingsTask = string.IsNullOrWhiteSpace(flagSettingsSource)
+            ? Task.FromResult<SettingsJson?>(null)
+            : SettingsLoader.LoadFlagSettingsAsync(fs, flagSettingsSource, cancellationToken, _logger);
+        await using var rulesLoader = new ProjectRulesLoader(fs);
+        var projectRulesTask = rulesLoader.LoadRulesAsync(projectDir, cancellationToken);
+        var externalRulesLoader = new ExternalRulesLoader(fs);
+        var externalRulesTask = externalRulesLoader.LoadProjectRulesAsync(projectDir, cancellationToken);
+        var authTask = LoadAuthFileAsync(fs, cancellationToken);
+
+        await Task.WhenAll(settingsTask, policySettingsTask, flagSettingsTask, projectRulesTask, externalRulesTask, authTask).ConfigureAwait(false);
+        sw?.Stop();
+
+        return (
+            await settingsTask.ConfigureAwait(false),
+            await policySettingsTask.ConfigureAwait(false),
+            await flagSettingsTask.ConfigureAwait(false),
+            await projectRulesTask.ConfigureAwait(false),
+            await externalRulesTask.ConfigureAwait(false),
+            await authTask.ConfigureAwait(false));
     }
 
     /// <summary>

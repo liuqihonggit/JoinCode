@@ -146,19 +146,10 @@ public static class StructuredPatchGenerator {
             return [];
 
         // 特殊情况：一方为空
-        if (n == 0) {
-            var ops = new List<EditOp>(m);
-            for (var i = 0; i < m; i++)
-                ops.Add(new EditOp(EditType.Insert, -1, i));
-            return ops;
-        }
-
-        if (m == 0) {
-            var ops = new List<EditOp>(n);
-            for (var i = 0; i < n; i++)
-                ops.Add(new EditOp(EditType.Delete, i, -1));
-            return ops;
-        }
+        if (n == 0)
+            return BuildUniformOps(EditType.Insert, m);
+        if (m == 0)
+            return BuildUniformOps(EditType.Delete, n);
 
         // Myers diff 算法
         var v = new Dictionary<int, int> { [1] = 0 };
@@ -172,33 +163,47 @@ public static class StructuredPatchGenerator {
             var currentV = new Dictionary<int, int>(v);
             trace.Add(currentV);
 
-            for (var k = -d; k <= d; k += 2) {
-                int x;
-                if (k == -d || (k != d && v.GetValueOrDefault(k - 1, 0) < v.GetValueOrDefault(k + 1, 0))) {
-                    x = v.GetValueOrDefault(k + 1, 0); // 向下移动（插入）
-                } else {
-                    x = v.GetValueOrDefault(k - 1, 0) + 1; // 向右移动（删除）
-                }
-
-                var y = x - k;
-
-                // 沿对角线移动（相等）
-                while (x < n && y < m && oldLines[x] == newLines[y]) {
-                    x++;
-                    y++;
-                }
-
-                v[k] = x;
-
-                if (x >= n && y >= m) {
-                    // 回溯编辑脚本
-                    return Backtrack(trace, oldLines, newLines, n, m);
-                }
-            }
+            if (AdvanceFrontier(oldLines, newLines, n, m, d, v))
+                return Backtrack(trace, oldLines, newLines, n, m);
         }
 
         // 不应该到这里
         return [];
+    }
+
+    private static List<EditOp> BuildUniformOps(EditType type, int count) {
+        var ops = new List<EditOp>(count);
+        for (var i = 0; i < count; i++) {
+            ops.Add(type == EditType.Insert
+                ? new EditOp(EditType.Insert, -1, i)
+                : new EditOp(EditType.Delete, i, -1));
+        }
+        return ops;
+    }
+
+    private static bool AdvanceFrontier(string[] oldLines, string[] newLines, int n, int m, int d, Dictionary<int, int> v) {
+        for (var k = -d; k <= d; k += 2) {
+            int x;
+            if (k == -d || (k != d && v.GetValueOrDefault(k - 1, 0) < v.GetValueOrDefault(k + 1, 0))) {
+                x = v.GetValueOrDefault(k + 1, 0); // 向下移动（插入）
+            } else {
+                x = v.GetValueOrDefault(k - 1, 0) + 1; // 向右移动（删除）
+            }
+
+            var y = x - k;
+
+            // 沿对角线移动（相等）
+            while (x < n && y < m && oldLines[x] == newLines[y]) {
+                x++;
+                y++;
+            }
+
+            v[k] = x;
+
+            if (x >= n && y >= m)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>

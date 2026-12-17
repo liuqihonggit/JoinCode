@@ -21,15 +21,9 @@ internal sealed class BridgeLoopRunner {
 
         _owner.Run.LoopStartTime = _owner.Services.Clock.GetUtcNow();
 
-        // 如果有初始会话 ID，先恢复 — 对齐 TS 端: reconnectSession
-        if (initialSessionId is not null && _owner.EnvironmentId is not null) {
-            try {
-                await _owner._deps.ApiClient.ReconnectSessionAsync(
-                    _owner.EnvironmentId, initialSessionId, ct).ConfigureAwait(false);
-                _owner.Services.Logger?.LogInformation("BridgeMain: reconnected session {SessionId}", initialSessionId);
-            } catch (Exception ex) {
-                _owner.Services.Logger?.LogWarning(ex, "BridgeMain: reconnect failed for {SessionId}", initialSessionId);
-            }
+        var environmentId = _owner.EnvironmentId;
+        if (initialSessionId is not null && environmentId is not null) {
+            await ReconnectInitialSessionAsync(environmentId, initialSessionId, ct).ConfigureAwait(false);
         }
 
         // 主轮询循环
@@ -52,23 +46,7 @@ internal sealed class BridgeLoopRunner {
                 // 有工作: 处理工作项
                 await _owner.HandleWorkAsync(config, work, ct).ConfigureAwait(false);
             } catch (BridgeFatalError ex) {
-                // 致命错误: 401/403/404/410 — 对齐 TS 端: 分层判断 + fatalExit 标记
-                _owner.Run.FatalExit = true;
-                // 对齐 TS 端: logEvent("tengu_bridge_fatal_error", {status, error_type})
-                _owner.TelemetryCount("tengu_bridge_fatal_error", new Dictionary<string, string> {
-                    ["status"] = ex.StatusCode?.ToString() ?? "0",
-                    ["error_type"] = ex.ErrorType ?? "unknown",
-                });
-                if (BridgeApiClient.IsExpiredErrorType(ex.ErrorType)) {
-                    // 过期类错误 → 信息性状态消息（非错误样式）
-                    _owner.Services.Logger?.LogWarning("BridgeMain: registration expired: {Message}", ex.Message);
-                } else if (BridgeApiClient.IsSuppressible403(ex)) {
-                    // 可抑制 403 → 仅调试日志（装饰性权限不足）
-                    _owner.Services.Logger?.LogDebug("BridgeMain: suppressed 403 error: {Message}", ex.Message);
-                } else {
-                    // 其他致命错误 → 错误日志
-                    _owner.Services.Logger?.LogError(ex, "BridgeMain: fatal error, exiting loop");
-                }
+                LogFatalBridgeError(ex);
                 throw;
             } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
                 break;
@@ -92,6 +70,40 @@ internal sealed class BridgeLoopRunner {
             }
         }
 
+        await TrackBridgeShutdownAsync(config, ct).ConfigureAwait(false);
+    }
+
+    private async Task ReconnectInitialSessionAsync(string environmentId, string initialSessionId, CancellationToken ct) {
+        try {
+            await _owner._deps.ApiClient.ReconnectSessionAsync(
+                environmentId, initialSessionId, ct).ConfigureAwait(false);
+            _owner.Services.Logger?.LogInformation("BridgeMain: reconnected session {SessionId}", initialSessionId);
+        } catch (Exception ex) {
+            _owner.Services.Logger?.LogWarning(ex, "BridgeMain: reconnect failed for {SessionId}", initialSessionId);
+        }
+    }
+
+    private void LogFatalBridgeError(BridgeFatalError ex) {
+        // 致命错误: 401/403/404/410 — 对齐 TS 端: 分层判断 + fatalExit 标记
+        _owner.Run.FatalExit = true;
+        // 对齐 TS 端: logEvent("tengu_bridge_fatal_error", {status, error_type})
+        _owner.TelemetryCount("tengu_bridge_fatal_error", new Dictionary<string, string> {
+            ["status"] = ex.StatusCode?.ToString() ?? "0",
+            ["error_type"] = ex.ErrorType ?? "unknown",
+        });
+        if (BridgeApiClient.IsExpiredErrorType(ex.ErrorType)) {
+            // 过期类错误 → 信息性状态消息（非错误样式）
+            _owner.Services.Logger?.LogWarning("BridgeMain: registration expired: {Message}", ex.Message);
+        } else if (BridgeApiClient.IsSuppressible403(ex)) {
+            // 可抑制 403 → 仅调试日志（装饰性权限不足）
+            _owner.Services.Logger?.LogDebug("BridgeMain: suppressed 403 error: {Message}", ex.Message);
+        } else {
+            // 其他致命错误 → 错误日志
+            _owner.Services.Logger?.LogError(ex, "BridgeMain: fatal error, exiting loop");
+        }
+    }
+
+    private async Task TrackBridgeShutdownAsync(BridgeConfig config, CancellationToken ct) {
         // 循环退出后清理
         // 对齐 TS 端: logEvent("tengu_bridge_shutdown", {active_sessions, loop_duration_ms})
         _owner.TelemetryCount("tengu_bridge_shutdown", new Dictionary<string, string> {

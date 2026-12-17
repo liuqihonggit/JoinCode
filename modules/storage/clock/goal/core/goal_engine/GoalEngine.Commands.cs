@@ -49,6 +49,11 @@ public sealed partial class GoalEngine {
             return;
         }
 
+        _run.GoalGraph = BuildDefaultGraph(objective, tokenBudget);
+        _deps.Logger?.LogInformation("[GoalEngine] 自动构建 agent→reviewer Graph: {Objective}", objective);
+    }
+
+    private static GoalGraph BuildDefaultGraph(string objective, int? tokenBudget) {
         var dag = new Dag<GoalNodePayload>();
 
         dag.AddNode(new DagNode<GoalNodePayload> {
@@ -81,14 +86,12 @@ public sealed partial class GoalEngine {
         dag.TryAddEdge(new DagEdge { Id = backEdgeId, FromId = "reviewer", ToId = "agent", Label = "FAIL" });
         dag.Nodes["agent"].InEdgeIds.Remove(backEdgeId);
 
-        _run.GoalGraph = new GoalGraph {
+        return new GoalGraph {
             Name = objective,
             Dag = dag,
             StartNodeId = "agent",
             EndNodeIds = FrozenSet.Create("reviewer"),
         };
-
-        _deps.Logger?.LogInformation("[GoalEngine] 自动构建 agent→reviewer Graph: {Objective}", objective);
     }
 
     private async Task<GoalState> StartViaPipelineAsync(

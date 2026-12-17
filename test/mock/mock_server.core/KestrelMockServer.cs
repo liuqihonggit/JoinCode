@@ -410,53 +410,9 @@ public sealed class KestrelMockServer : IHttpMockServer {
             sb.AppendLine();
 
             using var requestJson = JsonDocument.Parse(body);
-            sb.AppendLine($"## Conversation Prefix (full) — turn {requestIndex}");
-            var prefix = TokenEstimator.ExtractConversationPrefix(requestJson.RootElement);
-            var prefixReadable = prefix.Replace('\x00', '\n').Replace('\x01', ':');
-            sb.AppendLine($"<prefix turn=\"{requestIndex}\" length=\"{prefix.Length}\">");
-            sb.AppendLine(prefixReadable);
-            sb.AppendLine("</prefix>");
-            sb.AppendLine($"(prefix length: {prefix.Length} chars)");
-            sb.AppendLine();
-
-            if (requestJson.RootElement.TryGetProperty("instructions", out var instructions) &&
-                instructions.ValueKind == JsonValueKind.String) {
-                sb.AppendLine($"## Instructions (full) — turn {requestIndex}");
-                sb.AppendLine($"<instructions turn=\"{requestIndex}\">");
-                var instrText = instructions.GetString() ?? "";
-                sb.AppendLine(instrText);
-                sb.AppendLine("</instructions>");
-                sb.AppendLine($"  (length: {instrText.Length} chars)");
-                sb.AppendLine();
-            }
-
-            sb.AppendLine($"## Messages — turn {requestIndex}");
-            sb.AppendLine($"<messages turn=\"{requestIndex}\">");
-            if (requestJson.RootElement.TryGetProperty("messages", out var messages)) {
-                foreach (var msg in messages.EnumerateArray()) {
-                    var role = msg.TryGetProperty("role", out var r) ? r.GetString() ?? "?" : "?";
-                    var content = msg.TryGetProperty("content", out var c)
-                        ? c.ValueKind == JsonValueKind.String ? c.GetString() ?? "" : c.GetRawText()
-                        : "";
-                    var preview = content.Length > 300 ? content[..300] + "..." : content;
-                    sb.AppendLine($"[{role}] {preview}");
-                    sb.AppendLine($"  (content length: {content.Length} chars)");
-                }
-            }
-
-            if (requestJson.RootElement.TryGetProperty("input", out var input)) {
-                foreach (var msg in input.EnumerateArray()) {
-                    var role = msg.TryGetProperty("role", out var r) ? r.GetString() ?? "?" : "?";
-                    var content = msg.TryGetProperty("content", out var c)
-                        ? c.ValueKind == JsonValueKind.String ? c.GetString() ?? "" : c.GetRawText()
-                        : "";
-                    var preview = content.Length > 300 ? content[..300] + "..." : content;
-                    sb.AppendLine($"[{role}] {preview}");
-                    sb.AppendLine($"  (content length: {content.Length} chars)");
-                }
-            }
-            sb.AppendLine("</messages>");
-            sb.AppendLine();
+            AppendPrefixSection(sb, requestJson.RootElement, requestIndex);
+            AppendInstructionsSection(sb, requestJson.RootElement, requestIndex);
+            AppendMessagesSection(sb, requestJson.RootElement, requestIndex);
 
             sb.AppendLine();
             sb.AppendLine($"## Raw Request Body — turn {requestIndex}");
@@ -468,6 +424,56 @@ public sealed class KestrelMockServer : IHttpMockServer {
             Console.WriteLine($"[{_serverName}]   Dumped: {filePath}");
         } catch (Exception ex) {
             Console.WriteLine($"[{_serverName}]   Dump failed: {ex.Message}");
+        }
+    }
+
+    private static void AppendPrefixSection(StringBuilder sb, JsonElement root, int requestIndex) {
+        sb.AppendLine($"## Conversation Prefix (full) — turn {requestIndex}");
+        var prefix = TokenEstimator.ExtractConversationPrefix(root);
+        var prefixReadable = prefix.Replace('\x00', '\n').Replace('\x01', ':');
+        sb.AppendLine($"<prefix turn=\"{requestIndex}\" length=\"{prefix.Length}\">");
+        sb.AppendLine(prefixReadable);
+        sb.AppendLine("</prefix>");
+        sb.AppendLine($"(prefix length: {prefix.Length} chars)");
+        sb.AppendLine();
+    }
+
+    private static void AppendInstructionsSection(StringBuilder sb, JsonElement root, int requestIndex) {
+        if (!root.TryGetProperty("instructions", out var instructions) ||
+            instructions.ValueKind != JsonValueKind.String) {
+            return;
+        }
+        sb.AppendLine($"## Instructions (full) — turn {requestIndex}");
+        sb.AppendLine($"<instructions turn=\"{requestIndex}\">");
+        var instrText = instructions.GetString() ?? "";
+        sb.AppendLine(instrText);
+        sb.AppendLine("</instructions>");
+        sb.AppendLine($"  (length: {instrText.Length} chars)");
+        sb.AppendLine();
+    }
+
+    private static void AppendMessagesSection(StringBuilder sb, JsonElement root, int requestIndex) {
+        sb.AppendLine($"## Messages — turn {requestIndex}");
+        sb.AppendLine($"<messages turn=\"{requestIndex}\">");
+        if (root.TryGetProperty("messages", out var messages)) {
+            AppendMessageEntries(sb, messages);
+        }
+        if (root.TryGetProperty("input", out var input)) {
+            AppendMessageEntries(sb, input);
+        }
+        sb.AppendLine("</messages>");
+        sb.AppendLine();
+    }
+
+    private static void AppendMessageEntries(StringBuilder sb, JsonElement entries) {
+        foreach (var msg in entries.EnumerateArray()) {
+            var role = msg.TryGetProperty("role", out var r) ? r.GetString() ?? "?" : "?";
+            var content = msg.TryGetProperty("content", out var c)
+                ? c.ValueKind == JsonValueKind.String ? c.GetString() ?? "" : c.GetRawText()
+                : "";
+            var preview = content.Length > 300 ? content[..300] + "..." : content;
+            sb.AppendLine($"[{role}] {preview}");
+            sb.AppendLine($"  (content length: {content.Length} chars)");
         }
     }
 

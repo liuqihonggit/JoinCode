@@ -306,40 +306,8 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
             foreach (var entry in entries) {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var dirName = Path.GetFileName(entry);
-
-                if (!WorktreePatternMatcher.IsEphemeralWorktree(dirName, opts.EphemeralPatterns)) {
-                    continue;
-                }
-
-                var lastWriteTime = _fileOperationService.GetDirectoryLastWriteTimeUtc(entry);
-                if (lastWriteTime > cutoffTime) {
-                    continue;
-                }
-
-                if (opts.CheckUncommittedChanges && await HasUncommittedChangesAsync(entry, cancellationToken).ConfigureAwait(false)) {
-                    _logger?.LogDebug("跳过清理：worktree 有未提交更改: {Worktree}", entry);
-                    continue;
-                }
-
-                if (opts.CheckUnpushedCommits) {
-                    var hasUnpushed = await HasUnpushedCommitsAsync(entry, null, cancellationToken).ConfigureAwait(false);
-                    if (hasUnpushed) {
-                        _logger?.LogDebug("跳过清理：worktree 有未推送提交: {Worktree}", entry);
-                        continue;
-                    }
-                }
-
-                var removeResult = await ExecuteGitCommandAsync(
-                    gitRoot,
-                    $"worktree remove --force \"{entry}\"",
-                    cancellationToken).ConfigureAwait(false);
-
-                if (removeResult.Success) {
+                if (await TryCleanupWorktreeAsync(gitRoot, entry, opts, cutoffTime, cancellationToken).ConfigureAwait(false)) {
                     cleanedCount++;
-                    _logger?.LogInformation("清理过期 worktree: {Worktree}", entry);
-                } else {
-                    _logger?.LogWarning("清理 worktree 失败: {Worktree}, 错误: {Error}", entry, removeResult.Error);
                 }
             }
 
@@ -353,6 +321,46 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
         }
 
         return cleanedCount;
+    }
+
+    private async Task<bool> TryCleanupWorktreeAsync(
+        string gitRoot, string entry, WorktreeOptions opts, DateTime cutoffTime, CancellationToken cancellationToken) {
+        var dirName = Path.GetFileName(entry);
+
+        if (!WorktreePatternMatcher.IsEphemeralWorktree(dirName, opts.EphemeralPatterns)) {
+            return false;
+        }
+
+        var lastWriteTime = _fileOperationService.GetDirectoryLastWriteTimeUtc(entry);
+        if (lastWriteTime > cutoffTime) {
+            return false;
+        }
+
+        if (opts.CheckUncommittedChanges && await HasUncommittedChangesAsync(entry, cancellationToken).ConfigureAwait(false)) {
+            _logger?.LogDebug("跳过清理：worktree 有未提交更改: {Worktree}", entry);
+            return false;
+        }
+
+        if (opts.CheckUnpushedCommits) {
+            var hasUnpushed = await HasUnpushedCommitsAsync(entry, null, cancellationToken).ConfigureAwait(false);
+            if (hasUnpushed) {
+                _logger?.LogDebug("跳过清理：worktree 有未推送提交: {Worktree}", entry);
+                return false;
+            }
+        }
+
+        var removeResult = await ExecuteGitCommandAsync(
+            gitRoot,
+            $"worktree remove --force \"{entry}\"",
+            cancellationToken).ConfigureAwait(false);
+
+        if (removeResult.Success) {
+            _logger?.LogInformation("清理过期 worktree: {Worktree}", entry);
+            return true;
+        }
+
+        _logger?.LogWarning("清理 worktree 失败: {Worktree}, 错误: {Error}", entry, removeResult.Error);
+        return false;
     }
 
     /// <summary>

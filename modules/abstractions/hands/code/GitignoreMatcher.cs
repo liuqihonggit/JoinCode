@@ -185,69 +185,72 @@ public sealed class GitignoreMatcher {
     }
 
     /// <summary>
-    /// 简单 glob 匹配（不含 **），支持 * ? [a-z]
+    /// 简单 glob 匹配（不含 **），支持 * ? [a-z]；迭代 + 单点回溯，避免递归栈深。
     /// </summary>
     private static bool MatchSimple(string pattern, int pi, string path, int si) {
+        var starPi = -1;
+        var starSi = 0;
+
         while (true) {
-            if (pi >= pattern.Length)
-                return si >= path.Length;
+            if (pi >= pattern.Length) {
+                if (si >= path.Length) return true;
+                if (!Backtrack(path, ref pi, ref si, starPi, ref starSi)) return false;
+                continue;
+            }
 
-            var pc = pattern[pi];
-
-            if (pc == '*') {
-                // * 匹配非 / 的任意字符
-                // 跳过连续的 *
+            if (pattern[pi] == '*') {
+                // * 匹配非 / 的任意字符；跳过连续的 *，记住最近的可回溯位置
                 while (pi < pattern.Length && pattern[pi] == '*')
                     pi++;
 
                 if (pi >= pattern.Length)
                     return path.IndexOf('/', si) < 0 || si >= path.Length;
 
-                // 尝试匹配剩余模式
-                for (var i = si; i <= path.Length; i++) {
-                    if (i < path.Length && path[i] == '/')
-                        break;
-                    if (MatchSimple(pattern, pi, path, i))
-                        return true;
-                }
-
-                return false;
-            }
-
-            if (si >= path.Length)
-                return false;
-
-            if (pc == '?') {
-                // ? 匹配非 / 的任意单个字符
-                if (path[si] == '/')
-                    return false;
-                pi++;
-                si++;
+                starPi = pi;
+                starSi = si;
                 continue;
             }
 
-            if (pc == '[') {
-                // 字符范围 [a-z]
-                var closeBracket = pattern.IndexOf(']', pi + 1);
-                if (closeBracket < 0)
-                    goto LiteralMatch;
-
-                var charClass = pattern.AsSpan(pi + 1, closeBracket - pi - 1);
-                if (!MatchCharClass(charClass, path[si]))
-                    return false;
-
-                pi = closeBracket + 1;
-                si++;
+            if (si >= path.Length) {
+                if (!Backtrack(path, ref pi, ref si, starPi, ref starSi)) return false;
                 continue;
             }
 
-        LiteralMatch:
-            if (char.ToLowerInvariant(pc) != char.ToLowerInvariant(path[si]))
-                return false;
+            var advance = MatchToken(pattern, pi, path, si);
+            if (advance < 0) {
+                if (!Backtrack(path, ref pi, ref si, starPi, ref starSi)) return false;
+                continue;
+            }
 
-            pi++;
+            pi += advance;
             si++;
         }
+    }
+
+    /// <summary>尝试用 pattern[pi] 匹配 path[si]；成功返回消耗的模式字符数（? → 1，[a-z] → 整段长度），失败返回 -1。</summary>
+    private static int MatchToken(string pattern, int pi, string path, int si) {
+        var pc = pattern[pi];
+        if (pc == '?')
+            return path[si] == '/' ? -1 : 1;
+
+        if (pc == '[') {
+            var closeBracket = pattern.IndexOf(']', pi + 1);
+            if (closeBracket >= 0)
+                return MatchCharClass(pattern.AsSpan(pi + 1, closeBracket - pi - 1), path[si]) ? closeBracket + 1 - pi : -1;
+        }
+
+        return char.ToLowerInvariant(pc) == char.ToLowerInvariant(path[si]) ? 1 : -1;
+    }
+
+    /// <summary>回溯到最近一个 * 之后：让该 * 多吞一个非 / 字符，失败返回 false。</summary>
+    private static bool Backtrack(string path, ref int pi, ref int si, int starPi, ref int starSi) {
+        if (starPi < 0 || starSi >= path.Length || path[starSi] == '/')
+            return false;
+
+        starSi++;
+        pi = starPi;
+        si = starSi;
+        return true;
     }
 
     /// <summary>

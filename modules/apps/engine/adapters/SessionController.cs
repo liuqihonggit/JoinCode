@@ -78,7 +78,25 @@ public sealed partial class SessionController {
         IClockService? clock = null,
         AgentBase? mainAgent = null,
         ISessionStartHookState? sessionStartHookState = null) {
-        _deps = new SessionControllerDeps {
+        _deps = CreateDeps(chatService, consumer, turnDiffService, serviceProvider, clock, mainAgent, sessionStartHookState);
+        _sessionId = sessionId;
+        _backgroundDigest = _deps.ServiceProvider?.GetService<IBackgroundStatusDigest>();
+
+        BindMainAgentPorts();
+        RegisterHookEventBridge(serviceProvider);
+        RegisterRateLimitBridge(serviceProvider);
+        RegisterElicitationBridge(serviceProvider);
+    }
+
+    private static SessionControllerDeps CreateDeps(
+        IChatService chatService,
+        IEventConsumer consumer,
+        TurnDiffService turnDiffService,
+        IServiceProvider? serviceProvider,
+        IClockService? clock,
+        AgentBase? mainAgent,
+        ISessionStartHookState? sessionStartHookState) =>
+        new() {
             ChatService = chatService,
             Consumer = consumer,
             TurnDiffService = turnDiffService,
@@ -89,65 +107,70 @@ public sealed partial class SessionController {
                 ?? serviceProvider?.GetService<ISessionStartHookState>()
                 ?? new SessionStartHookState(),
         };
-        _sessionId = sessionId;
-        _backgroundDigest = _deps.ServiceProvider?.GetService<IBackgroundStatusDigest>();
 
+    private void BindMainAgentPorts() {
         // TASK070 E2/DSG046 — 重试感知绑定：主代理 BuildChatOptions → QueryOptions.OnRetry →
         // QueryEngine 指数退避重试前回调 → consumer.OnRetry 上屏（未注入 notifier = 静默重试旧行为）。
-        if (_deps.MainAgent is not null) {
-            _deps.MainAgent.Ports.RetryNotifier = notification =>
-                _deps.Consumer.OnRetry(notification.Reason, notification.Attempt, notification.MaxRetries, notification.DelayMs);
+        if (_deps.MainAgent is null) return;
 
-            // 循环检测策略 — 优先 DI，缺失时用内置信息熵检测器兜底（mainAgent 路径不能无循环保护）
-            _deps.MainAgent.Ports.LoopDetectionStrategy ??= _deps.ServiceProvider?.GetService<ILoopDetectionStrategy>()
-                ?? new Core.Context.InformationEntropyGuardian();
+        _deps.MainAgent.Ports.RetryNotifier = notification =>
+            _deps.Consumer.OnRetry(notification.Reason, notification.Attempt, notification.MaxRetries, notification.DelayMs);
 
-            // 主代理路径绕过 QueryLoopMiddleware — 后台通知在每轮迭代步首注入查询历史，并阻止收尾丢掉回调
-            var notificationQueue = _deps.ServiceProvider?.GetService<IAgentNotificationQueue>();
-            if (notificationQueue is not null || _backgroundDigest is not null) {
-                _deps.MainAgent.Ports.IterationStartInjector =
-                    (history, ct) => InjectMainAgentIterationInputsAsync(history, notificationQueue, ct);
-                _deps.MainAgent.Ports.HasPendingIterationInput = () => notificationQueue?.HasPendingNotifications == true;
-            }
-        }
+        // 循环检测策略 — 优先 DI，缺失时用内置信息熵检测器兜底（mainAgent 路径不能无循环保护）
+        _deps.MainAgent.Ports.LoopDetectionStrategy ??= _deps.ServiceProvider?.GetService<ILoopDetectionStrategy>()
+            ?? new Core.Context.InformationEntropyGuardian();
 
+        // 主代理路径绕过 QueryLoopMiddleware — 后台通知在每轮迭代步首注入查询历史，并阻止收尾丢掉回调
+        var notificationQueue = _deps.ServiceProvider?.GetService<IAgentNotificationQueue>();
+        if (notificationQueue is null && _backgroundDigest is null) return;
+
+        _deps.MainAgent.Ports.IterationStartInjector =
+            (history, ct) => InjectMainAgentIterationInputsAsync(history, notificationQueue, ct);
+        _deps.MainAgent.Ports.HasPendingIterationInput = () => notificationQueue?.HasPendingNotifications == true;
+    }
+
+    private void RegisterHookEventBridge(IServiceProvider? serviceProvider) {
         // TASK073 Phase 3 — Hook 事件桥接：IHookOrchestrator → HookExecutionEvent → IEventConsumer 回调
         // 注册 handler 将 Hook 生命周期事件转发到 NDJSON 输出
         var hookOrchestrator = serviceProvider?.GetService<IHookOrchestrator>();
-        if (hookOrchestrator is not null) {
-            _run.HookEventHandler = evt => {
-                switch (evt) {
-                    case HookStartedEvent started:
-                        _deps.Consumer.OnHookStarted(started.HookId, started.HookName, started.HookEvent.ToString());
-                        break;
-                    case HookProgressEvent progress:
-                        _deps.Consumer.OnHookProgress(progress.HookId, progress.HookName, progress.HookEvent.ToString(), progress.Stdout, progress.Stderr);
-                        break;
-                    case HookResponseEvent response:
-                        _deps.Consumer.OnHookResponse(response.HookId, response.HookName, response.HookEvent.ToString(), response.Output, response.Stdout, response.Stderr, response.ExitCode, response.Outcome.ToString());
-                        break;
-                }
-            };
-            hookOrchestrator.RegisterHookEventHandler(_run.HookEventHandler);
-        }
+        if (hookOrchestrator is null) return;
 
+        _run.HookEventHandler = evt => {
+            switch (evt) {
+                case HookStartedEvent started:
+                    _deps.Consumer.OnHookStarted(started.HookId, started.HookName, started.HookEvent.ToString());
+                    break;
+                case HookProgressEvent progress:
+                    _deps.Consumer.OnHookProgress(progress.HookId, progress.HookName, progress.HookEvent.ToString(), progress.Stdout, progress.Stderr);
+                    break;
+                case HookResponseEvent response:
+                    _deps.Consumer.OnHookResponse(response.HookId, response.HookName, response.HookEvent.ToString(), response.Output, response.Stdout, response.Stderr, response.ExitCode, response.Outcome.ToString());
+                    break;
+            }
+        };
+        hookOrchestrator.RegisterHookEventHandler(_run.HookEventHandler);
+    }
+
+    private void RegisterRateLimitBridge(IServiceProvider? serviceProvider) {
         // TASK073 Phase 3 — RateLimit 事件桥接：IRateLimitTracker → IEventConsumer.OnRateLimit
         var rateLimitTracker = serviceProvider?.GetService<IRateLimitTracker>();
-        if (rateLimitTracker is not null) {
-            _run.RateLimitHandler = snapshot => {
-                var status = snapshot.RequestRemaining switch {
-                    <= 0 => "rejected",
-                    <= 10 => "allowed_warning",
-                    _ => "allowed"
-                };
-                long? resetsAtUnix = snapshot.RequestResetsAt.HasValue
-                    ? new DateTimeOffset(snapshot.RequestResetsAt.Value).ToUnixTimeSeconds()
-                    : null;
-                _deps.Consumer.OnRateLimit(status, resetsAtUnix, null);
-            };
-            rateLimitTracker.RegisterUpdateHandler(_run.RateLimitHandler);
-        }
+        if (rateLimitTracker is null) return;
 
+        _run.RateLimitHandler = snapshot => {
+            var status = snapshot.RequestRemaining switch {
+                <= 0 => "rejected",
+                <= 10 => "allowed_warning",
+                _ => "allowed"
+            };
+            long? resetsAtUnix = snapshot.RequestResetsAt.HasValue
+                ? new DateTimeOffset(snapshot.RequestResetsAt.Value).ToUnixTimeSeconds()
+                : null;
+            _deps.Consumer.OnRateLimit(status, resetsAtUnix, null);
+        };
+        rateLimitTracker.RegisterUpdateHandler(_run.RateLimitHandler);
+    }
+
+    private void RegisterElicitationBridge(IServiceProvider? serviceProvider) {
         // TASK073 Phase 4 — ElicitationComplete 事件桥接：IRemoteClientManager → IEventConsumer.OnElicitationComplete
         // MCP 服务器发送 notifications/elicitation_complete 通知时（URL 模式 elicitation 完成），
         // RemoteClientManager 触发 ElicitationCompleteReceived 事件 → 转发到 NDJSON 输出
@@ -486,30 +509,32 @@ public sealed partial class SessionController {
             onTimingSummary: summary => {
                 _deps.Consumer.OnTimingSummary(summary);
             },
-            onDone: (usage, mid) => {
-                modelId = mid;
-                _run.TotalTurns++;
-                _deps.Consumer.OnDone(usage, mid, evt.StopReason);
-                EmitContextUsage(usage);
-                if (usage is { PromptTokens: > 0 })
-                    _run.LastDoneUsage = usage;
-                RecordUsageForSession(usage, mid);
-                _run.LastStopReason = evt.StopReason;
-                if (_run.TurnToolCalls.Count > 0) {
-                    var summary = string.Join(", ", _run.TurnToolCalls.Select(tc => tc.ToolName));
-                    var toolUseIds = new List<string>();
-                    foreach (var tc in _run.TurnToolCalls) {
-                        if (tc.CallId is not null)
-                            toolUseIds.Add(tc.CallId);
-                    }
-                    _deps.Consumer.OnToolUseSummary(summary, toolUseIds.Count > 0 ? toolUseIds : null);
-                    _run.TurnToolCalls.Clear();
-                }
-            },
+            onDone: (usage, mid) => modelId = HandleDoneEvent(usage, mid, evt),
             // TASK130-A5 — SystemNotice 旁白：只上屏，不进 fullResponse（否则污染上下文历史）。
             // 此前未传该回调 → Switch 静默丢弃，hook systemMessage 即便产出也到不了用户。
             onSystemNotice: notice => _deps.Consumer.OnSystemNotice(notice));
         return modelId;
+    }
+
+    private string? HandleDoneEvent(TokenUsage? usage, string? mid, ChatStreamEvent evt) {
+        _run.TotalTurns++;
+        _deps.Consumer.OnDone(usage, mid, evt.StopReason);
+        EmitContextUsage(usage);
+        if (usage is { PromptTokens: > 0 })
+            _run.LastDoneUsage = usage;
+        RecordUsageForSession(usage, mid);
+        _run.LastStopReason = evt.StopReason;
+        if (_run.TurnToolCalls.Count > 0) {
+            var summary = string.Join(", ", _run.TurnToolCalls.Select(tc => tc.ToolName));
+            var toolUseIds = new List<string>();
+            foreach (var tc in _run.TurnToolCalls) {
+                if (tc.CallId is not null)
+                    toolUseIds.Add(tc.CallId);
+            }
+            _deps.Consumer.OnToolUseSummary(summary, toolUseIds.Count > 0 ? toolUseIds : null);
+            _run.TurnToolCalls.Clear();
+        }
+        return mid;
     }
 
     /// <summary>

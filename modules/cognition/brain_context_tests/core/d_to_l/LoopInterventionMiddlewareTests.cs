@@ -419,44 +419,11 @@ public sealed class LoopInterventionMiddlewareTests {
     [Fact]
     public async Task Level2_LastRetry_UsesSecondChanceTemperature() {
         var actualTemperatures = new List<float>();
-        var queryService = new Mock<IQueryService>();
-        queryService.Setup(s => s.GetStreamEventContentsAsync(
-                It.IsAny<MessageList>(), It.IsAny<ChatOptions?>(), It.IsAny<IChatClient>(), It.IsAny<CancellationToken>()))
-            .Callback<MessageList, ChatOptions?, IChatClient, CancellationToken>((_, opts, _, _) => {
-                if (opts is not null && opts.Temperature.HasValue) actualTemperatures.Add(opts.Temperature.Value);
-            })
-            .Returns(ToAsyncEnumerable(new[] { new StreamEvent { Content = "重连成功" } }));
-
+        var queryService = CreateTemperatureRecordingQueryService(actualTemperatures);
         var chatClient = new Mock<IChatClient>();
         chatClient.Setup(c => c.GetChatCompletionService()).Returns(queryService.Object);
-
-        var chunkProcessor = new Mock<IChatStreamChunkProcessor>();
-        var firstCall = true;
-        chunkProcessor.Setup(c => c.CreateIterationState())
-            .Returns(() => {
-                if (firstCall) {
-                    firstCall = false;
-                    return new IterationState();
-                }
-                return new IterationState();
-            });
-
-        chunkProcessor.Setup(c => c.ProcessChunk(It.IsAny<StreamEvent>(), It.IsAny<IterationState>(), It.IsAny<bool>()))
-            .Returns((StreamEvent chunk, IterationState state, bool _) => {
-                state.FullResponse.Append(chunk.Content);
-                return new StreamChunkResult {
-                    Action = ChunkAction.Continue,
-                    Events = [ChatStreamEvent.Text(chunk.Content ?? "")]
-                };
-            });
-
-        var contextManager = new Mock<IChatContextManager>();
-        contextManager.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MessageList());
-        contextManager.Setup(c => c.AddAssistantMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-        contextManager.Setup(c => c.RewindLastTurnAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RewindResult.Ok(RewindKind.TrimLastTurn, 2, 5));
+        var chunkProcessor = CreateTextEmittingChunkProcessor();
+        var contextManager = CreateRewindContextManager();
 
         var options = LoopInterventionOptionsBuilder.Create()
             .WithMaxRetryAttempts(2)
@@ -478,6 +445,42 @@ public sealed class LoopInterventionMiddlewareTests {
 
         actualTemperatures.Should().HaveCountGreaterThanOrEqualTo(1);
         actualTemperatures[0].Should().Be(0.6f);
+    }
+
+    private static Mock<IQueryService> CreateTemperatureRecordingQueryService(List<float> actualTemperatures) {
+        var queryService = new Mock<IQueryService>();
+        queryService.Setup(s => s.GetStreamEventContentsAsync(
+                It.IsAny<MessageList>(), It.IsAny<ChatOptions?>(), It.IsAny<IChatClient>(), It.IsAny<CancellationToken>()))
+            .Callback<MessageList, ChatOptions?, IChatClient, CancellationToken>((_, opts, _, _) => {
+                if (opts is not null && opts.Temperature.HasValue) actualTemperatures.Add(opts.Temperature.Value);
+            })
+            .Returns(ToAsyncEnumerable(new[] { new StreamEvent { Content = "重连成功" } }));
+        return queryService;
+    }
+
+    private static Mock<IChatStreamChunkProcessor> CreateTextEmittingChunkProcessor() {
+        var chunkProcessor = new Mock<IChatStreamChunkProcessor>();
+        chunkProcessor.Setup(c => c.CreateIterationState()).Returns(() => new IterationState());
+        chunkProcessor.Setup(c => c.ProcessChunk(It.IsAny<StreamEvent>(), It.IsAny<IterationState>(), It.IsAny<bool>()))
+            .Returns((StreamEvent chunk, IterationState state, bool _) => {
+                state.FullResponse.Append(chunk.Content);
+                return new StreamChunkResult {
+                    Action = ChunkAction.Continue,
+                    Events = [ChatStreamEvent.Text(chunk.Content ?? "")]
+                };
+            });
+        return chunkProcessor;
+    }
+
+    private static Mock<IChatContextManager> CreateRewindContextManager() {
+        var contextManager = new Mock<IChatContextManager>();
+        contextManager.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MessageList());
+        contextManager.Setup(c => c.AddAssistantMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        contextManager.Setup(c => c.RewindLastTurnAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RewindResult.Ok(RewindKind.TrimLastTurn, 2, 5));
+        return contextManager;
     }
 
     [Fact]

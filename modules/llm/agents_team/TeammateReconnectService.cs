@@ -105,11 +105,7 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
             _logger?.LogWarning("Max reconnect attempts ({Max}) exceeded for agent {AgentId} in team {TeamId}",
                 MaxReconnectAttempts, agentId, teamId);
 
-            return new JoinCode.Abstractions.Interfaces.ReconnectResult {
-                AgentId = agentId,
-                Status = JoinCode.Abstractions.Interfaces.ReconnectStatus.MaxRetriesExceeded,
-                AttemptCount = attempt
-            };
+            return BuildReconnectResult(agentId, JoinCode.Abstractions.Interfaces.ReconnectStatus.MaxRetriesExceeded, attempt);
         }
 
         try {
@@ -124,12 +120,8 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
 
             var team = await _teamManager.GetTeamAsync(teamId, cancellationToken).ConfigureAwait(false);
             if (team is null) {
-                return new JoinCode.Abstractions.Interfaces.ReconnectResult {
-                    AgentId = agentId,
-                    Status = JoinCode.Abstractions.Interfaces.ReconnectStatus.Failed,
-                    AttemptCount = attempt,
-                    ErrorMessage = $"Team '{teamId}' not found"
-                };
+                return BuildReconnectResult(agentId, JoinCode.Abstractions.Interfaces.ReconnectStatus.Failed, attempt,
+                    $"Team '{teamId}' not found");
             }
 
             await _teamManager.SetMemberActiveAsync(teamId, agentId, true, cancellationToken).ConfigureAwait(false);
@@ -139,30 +131,29 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
             _logger?.LogInformation("Teammate {AgentId} reconnected successfully on attempt {Attempt}",
                 agentId, attempt);
 
-            return new JoinCode.Abstractions.Interfaces.ReconnectResult {
-                AgentId = agentId,
-                Status = JoinCode.Abstractions.Interfaces.ReconnectStatus.Success,
-                AttemptCount = attempt
-            };
+            return BuildReconnectResult(agentId, JoinCode.Abstractions.Interfaces.ReconnectStatus.Success, attempt);
         } catch (OperationCanceledException) {
             TryRemoveReconnectAttempt(attemptKey, out _);
-            return new JoinCode.Abstractions.Interfaces.ReconnectResult {
-                AgentId = agentId,
-                Status = JoinCode.Abstractions.Interfaces.ReconnectStatus.Cancelled,
-                AttemptCount = attempt
-            };
+            return BuildReconnectResult(agentId, JoinCode.Abstractions.Interfaces.ReconnectStatus.Cancelled, attempt);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Reconnect attempt {Attempt} failed for agent {AgentId}",
                 attempt, agentId);
 
-            return new JoinCode.Abstractions.Interfaces.ReconnectResult {
-                AgentId = agentId,
-                Status = JoinCode.Abstractions.Interfaces.ReconnectStatus.Failed,
-                AttemptCount = attempt,
-                ErrorMessage = ex.Message
-            };
+            return BuildReconnectResult(agentId, JoinCode.Abstractions.Interfaces.ReconnectStatus.Failed, attempt, ex.Message);
         }
     }
+
+    private static JoinCode.Abstractions.Interfaces.ReconnectResult BuildReconnectResult(
+        string agentId,
+        JoinCode.Abstractions.Interfaces.ReconnectStatus status,
+        int attemptCount,
+        string? errorMessage = null) =>
+        new() {
+            AgentId = agentId,
+            Status = status,
+            AttemptCount = attemptCount,
+            ErrorMessage = errorMessage
+        };
 
     /// <summary>
     /// 异步重连团队中所有已断开的 Teammate，返回最差状态聚合结果

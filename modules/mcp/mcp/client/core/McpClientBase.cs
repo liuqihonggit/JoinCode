@@ -299,25 +299,12 @@ public abstract class McpClientBase : IMcpClient {
 
         int? progressToken = onProgress is not null ? GetNextRequestId() : null;
 
-        var requestParams = new Dictionary<string, JsonElement> {
-            ["name"] = JsonSerializer.SerializeToElement(toolName, McpClientJsonContext.Default.String),
-            ["arguments"] = JsonSerializer.SerializeToElement(
-                arguments ?? new Dictionary<string, JsonElement>(),
-                McpClientJsonContext.Default.DictionaryStringJsonElement)
-        };
-
-        if (progressToken.HasValue) {
-            requestParams["_meta"] = JsonSerializer.SerializeToElement(
-                new Dictionary<string, JsonElement> {
-                    ["progressToken"] = JsonSerializer.SerializeToElement(progressToken.Value, McpClientJsonContext.Default.Int32)
-                },
-                McpClientJsonContext.Default.DictionaryStringJsonElement);
-        }
-
         var request = new JsonRpcRequest {
             Id = GetNextRequestId(),
             Method = McpMethod.ToolsCall.ToValue(),
-            Params = JsonSerializer.SerializeToElement(requestParams, McpJsonContext.Default.DictionaryStringJsonElement)
+            Params = JsonSerializer.SerializeToElement(
+                BuildToolCallParams(toolName, arguments, progressToken),
+                McpJsonContext.Default.DictionaryStringJsonElement)
         };
 
         EventHandler<McpNotificationReceivedEventArgs>? progressHandler = null;
@@ -336,32 +323,15 @@ public abstract class McpClientBase : IMcpClient {
                     var message = string.IsNullOrWhiteSpace(response.Error.Message)
                         ? $"JSON-RPC 错误 (code {response.Error.Code})"
                         : $"{response.Error.Message} (code {response.Error.Code})";
-                    return new ToolResult {
-                        IsError = true,
-                        Content = new List<ToolContent>
-                        {
-                            new() { Type = ToolContentType.Text, Text = message }
-                        }
-                    };
+                    return CreateErrorToolResult(message);
                 }
 
                 var result = response.DeserializeResult(McpClientJsonContext.Default.ToolResult);
 
-                return result ?? new ToolResult {
-                    IsError = true,
-                    Content = new List<ToolContent> {
-                        new() { Type = ToolContentType.Text, Text = "Error: Empty response（MCP 服务器未返回结果）" }
-                    }
-                };
+                return result ?? CreateErrorToolResult("Error: Empty response（MCP 服务器未返回结果）");
             } catch (Exception ex) {
                 _logger?.LogError(ex, "调用工具 {ToolName} 失败", toolName);
-                return new ToolResult {
-                    IsError = true,
-                    Content = new List<ToolContent>
-                    {
-                        new() { Type = ToolContentType.Text, Text = $"Error: {ex.Message}" }
-                    }
-                };
+                return CreateErrorToolResult($"Error: {ex.Message}");
             }
         } finally {
             if (progressHandler is not null) {
@@ -369,6 +339,33 @@ public abstract class McpClientBase : IMcpClient {
             }
         }
     }
+
+    private static Dictionary<string, JsonElement> BuildToolCallParams(
+        string toolName,
+        Dictionary<string, JsonElement>? arguments,
+        int? progressToken) {
+        var requestParams = new Dictionary<string, JsonElement> {
+            ["name"] = JsonSerializer.SerializeToElement(toolName, McpClientJsonContext.Default.String),
+            ["arguments"] = JsonSerializer.SerializeToElement(
+                arguments ?? new Dictionary<string, JsonElement>(),
+                McpClientJsonContext.Default.DictionaryStringJsonElement)
+        };
+
+        if (progressToken.HasValue) {
+            requestParams["_meta"] = JsonSerializer.SerializeToElement(
+                new Dictionary<string, JsonElement> {
+                    ["progressToken"] = JsonSerializer.SerializeToElement(progressToken.Value, McpClientJsonContext.Default.Int32)
+                },
+                McpClientJsonContext.Default.DictionaryStringJsonElement);
+        }
+        return requestParams;
+    }
+
+    private static ToolResult CreateErrorToolResult(string message) =>
+        new() {
+            IsError = true,
+            Content = new List<ToolContent> { new() { Type = ToolContentType.Text, Text = message } }
+        };
 
     /// <summary>
     /// 解析并分发 MCP 进度通知 — 从 NotificationProgress 通知中提取 progress/total/message 并回调 onProgress

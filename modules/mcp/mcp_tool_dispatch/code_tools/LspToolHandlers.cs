@@ -533,22 +533,42 @@ public class LspToolHandlers {
 
     private static string FormatHoverContents(JsonElement? contents) {
         if (contents is null) return "";
-        var json = contents.Value;
-        return json.ValueKind switch {
-            JsonValueKind.String => json.GetString() ?? "",
-            JsonValueKind.Array => string.Join("\n", json.EnumerateArray().Select(e => FormatHoverContents(e))),
-            JsonValueKind.Object => json.TryGetProperty("value", out var value) ? value.GetString() ?? "" : json.GetRawText(),
-            _ => json.GetRawText()
-        };
+        return FormatHoverContents(contents.Value);
     }
 
     private static string FormatHoverContents(JsonElement json) {
-        return json.ValueKind switch {
-            JsonValueKind.String => json.GetString() ?? "",
-            JsonValueKind.Array => string.Join("\n", json.EnumerateArray().Select(e => FormatHoverContents(e))),
-            JsonValueKind.Object => json.TryGetProperty("value", out var value) ? value.GetString() ?? "" : json.GetRawText(),
-            _ => json.GetRawText()
-        };
+        var results = new Stack<string>();
+        var pending = new Stack<(JsonElement Element, bool Expanded, int Count)>();
+        pending.Push((json, false, 0));
+
+        while (pending.Count > 0) {
+            var (element, expanded, count) = pending.Pop();
+            if (expanded) {
+                var parts = new string[count];
+                for (var i = count - 1; i >= 0; i--) parts[i] = results.Pop();
+                results.Push(string.Join("\n", parts));
+                continue;
+            }
+
+            switch (element.ValueKind) {
+                case JsonValueKind.String:
+                    results.Push(element.GetString() ?? "");
+                    break;
+                case JsonValueKind.Array:
+                    var length = element.GetArrayLength();
+                    pending.Push((element, true, length));
+                    for (var i = length - 1; i >= 0; i--) pending.Push((element[i], false, 0));
+                    break;
+                case JsonValueKind.Object:
+                    results.Push(element.TryGetProperty("value", out var value) ? value.GetString() ?? "" : element.GetRawText());
+                    break;
+                default:
+                    results.Push(element.GetRawText());
+                    break;
+            }
+        }
+
+        return results.Pop();
     }
 
     private static string FormatDocumentation(JsonElement? documentation) {
@@ -558,18 +578,22 @@ public class LspToolHandlers {
     }
 
     private static void FormatSymbol(System.Text.StringBuilder sb, LspDocumentSymbol symbol, int indent) {
-        var prefix = new string(' ', indent * 2);
-        var kindIcon = GetSymbolKindIcon(symbol.Kind);
+        var pending = new Stack<(LspDocumentSymbol Symbol, int Indent)>();
+        pending.Push((symbol, indent));
 
-        sb.AppendLine($"{prefix}{kindIcon} {symbol.Name}");
+        while (pending.Count > 0) {
+            var (current, depth) = pending.Pop();
+            var prefix = new string(' ', depth * 2);
 
-        if (!string.IsNullOrEmpty(symbol.Detail)) {
-            sb.AppendLine($"{prefix}   {symbol.Detail}");
-        }
+            sb.AppendLine($"{prefix}{GetSymbolKindIcon(current.Kind)} {current.Name}");
 
-        if (symbol.Children != null) {
-            foreach (var child in symbol.Children) {
-                FormatSymbol(sb, child, indent + 1);
+            if (!string.IsNullOrEmpty(current.Detail)) {
+                sb.AppendLine($"{prefix}   {current.Detail}");
+            }
+
+            if (current.Children is null) continue;
+            for (var i = current.Children.Count - 1; i >= 0; i--) {
+                pending.Push((current.Children[i], depth + 1));
             }
         }
     }

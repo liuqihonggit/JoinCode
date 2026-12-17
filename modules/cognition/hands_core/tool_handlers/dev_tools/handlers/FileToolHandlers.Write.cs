@@ -17,18 +17,10 @@ public partial class FileToolHandlers {
         }
 
         // ── 统一写入防御链 — 每步有名函数，链式编排，任一失败短路 ──
-        var safety = await WriteDefense
-            .Begin(file_path, content, FileOperationType.Write, "writing")
-            .Then(_writeDefense.RejectUncPath)           // UNC 路径拒绝（防凭据泄露）
-            .Then(_writeDefense.ResolveSandboxAsync)     // 沙箱路径解析
-            .Then(_writeDefense.CheckTeamMemSecrets)     // 团队密钥检测
-            .Then(_writeDefense.RequireReadBeforeWrite)  // 写前读校验
-            .Then(_writeDefense.GuardStaleWriteAsync)    // 脏写保护
-            .Then(_writeDefense.BackupBeforeWriteAsync)  // 写前备份
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-
-        if (safety.Rejection is not null) return safety.Rejection;
-        file_path = safety.Context.ResolvedPath;
+        var (rejection, resolvedPath) = await RunWriteDefenseAsync(
+            file_path, content, FileOperationType.Write, "writing", rejectNotebook: false, checkSecrets: true, cancellationToken).ConfigureAwait(false);
+        if (rejection is not null) return rejection;
+        file_path = resolvedPath;
 
         // ── 执行写入 ──
         FileWriteResult result;
@@ -71,5 +63,24 @@ public partial class FileToolHandlers {
         // ── 统一写入后通知 — LSP 诊断清除 + LSP 文件变更 + 遥测 + 写入监听器 ──
         _writeDefense.NotifyWriteComplete(result.FilePath, content, FileToolNameEnumConstants.FileWrite, FileOperationType.Write);
         return toolResult;
+    }
+
+    private async Task<(ToolResult? Rejection, string ResolvedPath)> RunWriteDefenseAsync(
+        string filePath, string? content, FileOperationType operation, string verb,
+        bool rejectNotebook, bool checkSecrets, CancellationToken cancellationToken) {
+        var chain = _writeDefense
+            .Begin(filePath, content, operation, verb)
+            .Then(_writeDefense.RejectUncPath);
+        if (rejectNotebook)
+            chain = chain.Then(_writeDefense.RejectNotebookEdit);
+        chain = chain.Then(_writeDefense.ResolveSandboxAsync);
+        if (checkSecrets)
+            chain = chain.Then(_writeDefense.CheckTeamMemSecrets);
+        chain = chain
+            .Then(_writeDefense.RequireReadBeforeWrite)
+            .Then(_writeDefense.GuardStaleWriteAsync)
+            .Then(_writeDefense.BackupBeforeWriteAsync);
+        var safety = await chain.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        return (safety.Rejection, safety.Context.ResolvedPath);
     }
 }

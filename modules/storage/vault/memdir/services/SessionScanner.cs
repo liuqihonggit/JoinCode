@@ -63,62 +63,64 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
         if (durationMinutes < 0) durationMinutes = 0;
 
         // 统计 — 对齐 TS extractToolStats
-        var toolCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var languages = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var toolErrorCategories = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var modifiedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var userMessageTimestamps = new List<DateTime>();
-        DateTime? lastAssistantTime = null;
-
-        var userMessageCount = 0;
-        var assistantMessageCount = 0;
-        long inputTokens = 0;
-        long outputTokens = 0;
-        var gitCommits = 0;
-        var gitPushes = 0;
-        var linesAdded = 0;
-        var linesRemoved = 0;
-        var userInterruptions = 0;
-        var toolErrors = 0;
-        var usesTaskAgent = false;
-        var usesMcp = false;
-        var usesWebSearch = false;
-        var usesWebFetch = false;
-        string? firstPrompt = null;
-        decimal estimatedCost = 0;
+        var stats = new SessionStats();
 
         foreach (var entry in entries) {
             var role = entry.Role;
 
             // 助手消息统计
             if (string.Equals(role, MessageRoleEnumConstants.Assistant, StringComparison.OrdinalIgnoreCase)) {
-                ProcessAssistantEntry(entry, toolCounts,
-                    ref assistantMessageCount, ref inputTokens, ref outputTokens, ref lastAssistantTime,
-                    ref usesMcp, ref usesWebSearch, ref usesWebFetch, ref usesTaskAgent);
+                ProcessAssistantEntry(entry, stats.ToolCounts,
+                    ref stats.AssistantMessageCount, ref stats.InputTokens, ref stats.OutputTokens, ref stats.LastAssistantTime,
+                    ref stats.UsesMcp, ref stats.UsesWebSearch, ref stats.UsesWebFetch, ref stats.UsesTaskAgent);
             }
 
             // 用户消息统计
             if (string.Equals(role, MessageRoleEnumConstants.User, StringComparison.OrdinalIgnoreCase)) {
-                ProcessUserEntry(entry, ref userMessageCount, ref firstPrompt, userMessageTimestamps, ref userInterruptions);
+                ProcessUserEntry(entry, ref stats.UserMessageCount, ref stats.FirstPrompt, stats.UserMessageTimestamps, ref stats.UserInterruptions);
             }
 
             // 工具结果中的错误统计
             if (string.Equals(role, MessageRoleEnumConstants.Tool, StringComparison.OrdinalIgnoreCase) ||
                 entry.Type == "tool_result") {
-                ProcessToolResultEntry(entry, toolErrorCategories, languages, modifiedFiles,
-                    ref toolErrors, ref gitCommits, ref gitPushes, ref linesAdded, ref linesRemoved);
+                ProcessToolResultEntry(entry, stats.ToolErrorCategories, stats.Languages, stats.ModifiedFiles,
+                    ref stats.ToolErrors, ref stats.GitCommits, ref stats.GitPushes, ref stats.LinesAdded, ref stats.LinesRemoved);
             }
         }
 
         return BuildSessionMeta(new SessionMetaInput(
-            new SessionBasics(sessionId, creationTimeUtc, durationMinutes, userMessageCount, assistantMessageCount),
-            new SessionUsage(inputTokens, outputTokens, userInterruptions, toolErrors),
-            new SessionToolStats(toolCounts, languages, toolErrorCategories),
-            new SessionGitStats(gitCommits, gitPushes, linesAdded, linesRemoved, modifiedFiles),
-            new SessionFeatureFlags(usesTaskAgent, usesMcp, usesWebSearch, usesWebFetch),
-            firstPrompt,
-            estimatedCost,
-            userMessageTimestamps));
+            new SessionBasics(sessionId, creationTimeUtc, durationMinutes, stats.UserMessageCount, stats.AssistantMessageCount),
+            new SessionUsage(stats.InputTokens, stats.OutputTokens, stats.UserInterruptions, stats.ToolErrors),
+            new SessionToolStats(stats.ToolCounts, stats.Languages, stats.ToolErrorCategories),
+            new SessionGitStats(stats.GitCommits, stats.GitPushes, stats.LinesAdded, stats.LinesRemoved, stats.ModifiedFiles),
+            new SessionFeatureFlags(stats.UsesTaskAgent, stats.UsesMcp, stats.UsesWebSearch, stats.UsesWebFetch),
+            stats.FirstPrompt,
+            0m,
+            stats.UserMessageTimestamps));
+    }
+
+    private sealed class SessionStats {
+        internal Dictionary<string, int> ToolCounts { get; } = new(StringComparer.OrdinalIgnoreCase);
+        internal Dictionary<string, int> Languages { get; } = new(StringComparer.OrdinalIgnoreCase);
+        internal Dictionary<string, int> ToolErrorCategories { get; } = new(StringComparer.OrdinalIgnoreCase);
+        internal HashSet<string> ModifiedFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
+        internal List<DateTime> UserMessageTimestamps { get; } = [];
+        internal DateTime? LastAssistantTime;
+        internal int UserMessageCount;
+        internal int AssistantMessageCount;
+        internal long InputTokens;
+        internal long OutputTokens;
+        internal int GitCommits;
+        internal int GitPushes;
+        internal int LinesAdded;
+        internal int LinesRemoved;
+        internal int UserInterruptions;
+        internal int ToolErrors;
+        internal bool UsesTaskAgent;
+        internal bool UsesMcp;
+        internal bool UsesWebSearch;
+        internal bool UsesWebFetch;
+        internal string? FirstPrompt;
     }
 
     /// <summary>

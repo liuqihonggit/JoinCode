@@ -49,25 +49,8 @@ public sealed class CompactCommand : ChatCommandBase {
         try {
             for (var attempt = 0; attempt < maxPtRetries; attempt++) {
                 try {
-                    var summary = await GenerateSummaryFromHistoryAsync(history, context, customInstructions).ConfigureAwait(false);
-                    if (summary is null) {
-                        return ChatCommandResult.Continue();
-                    }
-                    var compressedTokens = summary.Length / 4;
-
-                    await context.GetCommandServices().ChatService.CompactHistoryAsync(summary, context.CancellationToken).ConfigureAwait(false);
-
-                    var fallbackData = new CompactSummaryData {
-                        MessagesSummarized = messageCount,
-                        Direction = CompactDirection.UpTo,
-                        OriginalTokens = originalTokens,
-                        CompressedTokens = compressedTokens,
-                    };
-
-                    TerminalHelper.WriteLine(new CompactSummaryRenderer().Render(fallbackData));
-                    // TASK070 C6 — 数据随结果透传宿主投影层（TUI bridge 发 compact_completed 事件；
-                    // CLI 直连路径忽略 Data，输出已由上方 Renderer 自渲染）
-                    return ChatCommandResult.ContinueWith(fallbackData);
+                    var result = await TryCompactAndReportAsync(history, context, customInstructions, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
+                    return result ?? ChatCommandResult.Continue();
                 } catch (Exception ex) when (IsPromptTooLongError(ex.Message)) {
                     // 对齐 TS: truncateHeadForPTLRetry — 无管理器可回滚或重试耗尽(attempt=maxPtRetries-1)时,
                     // break 走下方"最终失败"降级路径(兜底再试 + HandleError 收敛),禁止第 3 次 PTL 异常冒泡传播 REPL
@@ -82,17 +65,8 @@ public sealed class CompactCommand : ChatCommandBase {
 
             // 最终失败
             try {
-                var summary = await GenerateSummaryFromHistoryAsync(history, context, customInstructions).ConfigureAwait(false);
-                if (summary is null) {
-                    return ChatCommandResult.Continue();
-                }
-                await context.GetCommandServices().ChatService.CompactHistoryAsync(summary, context.CancellationToken).ConfigureAwait(false);
-                return ChatCommandResult.ContinueWith(new CompactSummaryData {
-                    MessagesSummarized = messageCount,
-                    Direction = CompactDirection.UpTo,
-                    OriginalTokens = originalTokens,
-                    CompressedTokens = summary.Length / 4,
-                });
+                var result = await TryCompactAndReportAsync(history, context, customInstructions, messageCount, originalTokens, renderSummary: false).ConfigureAwait(false);
+                return result ?? ChatCommandResult.Continue();
             } catch (Exception ex) {
                 HandleError("生成摘要", ex);
             }
@@ -102,6 +76,33 @@ public sealed class CompactCommand : ChatCommandBase {
             // 对齐基准侧 commands/compact/compact.ts:226 — 压缩结束时清除 status
             eventConsumer?.OnStatus(null);
         }
+    }
+
+    private async Task<ChatCommandResult?> TryCompactAndReportAsync(
+        IReadOnlyList<ApiMessageRecord> history,
+        ChatCommandContext context,
+        string customInstructions,
+        int messageCount,
+        int originalTokens,
+        bool renderSummary) {
+        var summary = await GenerateSummaryFromHistoryAsync(history, context, customInstructions).ConfigureAwait(false);
+        if (summary is null) return null;
+
+        await context.GetCommandServices().ChatService.CompactHistoryAsync(summary, context.CancellationToken).ConfigureAwait(false);
+
+        var fallbackData = new CompactSummaryData {
+            MessagesSummarized = messageCount,
+            Direction = CompactDirection.UpTo,
+            OriginalTokens = originalTokens,
+            CompressedTokens = summary.Length / 4,
+        };
+
+        if (renderSummary) {
+            TerminalHelper.WriteLine(new CompactSummaryRenderer().Render(fallbackData));
+        }
+        // TASK070 C6 — 数据随结果透传宿主投影层（TUI bridge 发 compact_completed 事件；
+        // CLI 直连路径忽略 Data，输出已由上方 Renderer 自渲染）
+        return ChatCommandResult.ContinueWith(fallbackData);
     }
 
     internal static (int Count, int EstimatedTokens) CalculateOriginalMetrics(IReadOnlyList<ApiMessageRecord> history) {

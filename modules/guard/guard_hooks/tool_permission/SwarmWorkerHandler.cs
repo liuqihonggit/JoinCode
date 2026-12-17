@@ -141,6 +141,21 @@ public sealed partial class SwarmWorkerHandler : ServiceEntity {
             @params.Description,
             @params.Suggestions);
 
+        RegisterPermissionCallbacks(callbacks, ctx, request, resolveOnce);
+
+        await callbacks.SendPermissionRequestViaMailboxAsync(request).ConfigureAwait(false);
+
+        _logger?.LogInformation("等待 Leader 批准: Tool={ToolName}, RequestId={RequestId}",
+            ctx.ToolName, request.Id);
+
+        return await WaitForLeaderDecisionAsync(ctx, request.Id, tcs, resolveOnce).ConfigureAwait(false);
+    }
+
+    private static void RegisterPermissionCallbacks(
+        ISwarmPermissionCallbacks callbacks,
+        PermissionContext ctx,
+        SwarmPermissionRequest request,
+        ResolveOnce<PermissionDecision> resolveOnce) {
         callbacks.RegisterPermissionCallback(new SwarmPermissionCallback {
             RequestId = request.Id,
             ToolUseId = ctx.ToolUseId,
@@ -172,12 +187,13 @@ public sealed partial class SwarmWorkerHandler : ServiceEntity {
                 resolveOnce.Resolve(ctx.CancelAndAbort(feedback));
             }
         });
+    }
 
-        await callbacks.SendPermissionRequestViaMailboxAsync(request).ConfigureAwait(false);
-
-        _logger?.LogInformation("等待 Leader 批准: Tool={ToolName}, RequestId={RequestId}",
-            ctx.ToolName, request.Id);
-
+    private async Task<PermissionDecision> WaitForLeaderDecisionAsync(
+        PermissionContext ctx,
+        string requestId,
+        TaskCompletionSource<PermissionDecision> tcs,
+        ResolveOnce<PermissionDecision> resolveOnce) {
         await using (ctx.CancellationToken.Register(() => {
             if (resolveOnce.Claim()) {
                 ctx.LogCancelled();
@@ -191,7 +207,7 @@ public sealed partial class SwarmWorkerHandler : ServiceEntity {
             linkedCts.Token.Register(() => {
                 if (resolveOnce.Claim()) {
                     _logger?.LogWarning("等待 Leader 响应超时: Tool={ToolName}, RequestId={RequestId}",
-                        ctx.ToolName, request.Id);
+                        ctx.ToolName, requestId);
                     resolveOnce.Resolve(ctx.CancelAndAbort("Leader response timeout"));
                 }
             });

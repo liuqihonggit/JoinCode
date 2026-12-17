@@ -22,6 +22,23 @@ public sealed partial class PlanModeManager {
         }
 
         var planId = GeneratePlanId();
+        var plan = CreatePlanState(planId, description, initialSteps);
+        StorePlan(planId, plan);
+
+        // 对齐 TS handlePlanModeTransition: 进入plan时清除退出通知标志
+        CurrentSessionState().NeedsPlanModeExitAttachment = false;
+
+        // 跨进程持久化: 保存活跃 plan 状态到文件
+        await SaveActivePlanStateToFileAsync(cancellationToken).ConfigureAwait(false);
+
+        // 对齐 TS: 保存当前权限模式并切换到 Plan 模式
+        await SwitchToPlanPermissionModeAsync(cancellationToken).ConfigureAwait(false);
+
+        RecordPlanMetrics("enter", true);
+        return new PlanOperationResult(true, plan);
+    }
+
+    private PlanState CreatePlanState(string planId, string? description, List<PlanStepInput>? initialSteps) {
         var steps = initialSteps?.Select((input, index) => new PlanStep {
             Index = index,
             Description = input.Description,
@@ -37,7 +54,7 @@ public sealed partial class PlanModeManager {
         sessionState.CurrentSessionSlug ??= PlanSlugGenerator.GetOrCreateSlug(
             $"session_{sessionSeq}_{_clock.GetUtcNow():yyyyMMddHHmmss}", _fs, _logger);
 
-        var plan = new PlanState {
+        return new PlanState {
             PlanId = planId,
             Description = description,
             Status = PlanStatus.Draft,
@@ -48,33 +65,28 @@ public sealed partial class PlanModeManager {
             CreatedAt = _clock.GetUtcNow(),
             LastUpdatedAt = _clock.GetUtcNow()
         };
+    }
 
+    private void StorePlan(string planId, PlanState plan) {
         while (true) {
             var current = _plans;
             var updated = current.SetItem(planId, plan);
             if (Interlocked.CompareExchange(ref _plans, updated, current) == current) break;
         }
         CurrentPlanId = planId;
+    }
 
-        // 对齐 TS handlePlanModeTransition: 进入plan时清除退出通知标志
-        CurrentSessionState().NeedsPlanModeExitAttachment = false;
-
-        // 跨进程持久化: 保存活跃 plan 状态到文件
-        await SaveActivePlanStateToFileAsync(cancellationToken).ConfigureAwait(false);
-
-        // 对齐 TS: 保存当前权限模式并切换到 Plan 模式
-        if (_permissionManager != null) {
-            CurrentSessionState().PrePlanMode = await _permissionManager.GetCurrentModeAsync(cancellationToken).ConfigureAwait(false);
-            await _permissionManager.SetPermissionModeAsync(PermissionMode.Plan, cancellationToken).ConfigureAwait(false);
-
-            // 对齐 TS: 从 Auto 模式进入 Plan 时剥离危险权限规则
-            if (CurrentSessionState().PrePlanMode == PermissionMode.Auto) {
-                CurrentSessionState().StrippedRuleCount = await _permissionManager.StripDangerousRulesAsync(cancellationToken).ConfigureAwait(false);
-            }
+    private async Task SwitchToPlanPermissionModeAsync(CancellationToken cancellationToken) {
+        if (_permissionManager == null) {
+            return;
         }
+        CurrentSessionState().PrePlanMode = await _permissionManager.GetCurrentModeAsync(cancellationToken).ConfigureAwait(false);
+        await _permissionManager.SetPermissionModeAsync(PermissionMode.Plan, cancellationToken).ConfigureAwait(false);
 
-        RecordPlanMetrics("enter", true);
-        return new PlanOperationResult(true, plan);
+        // 对齐 TS: 从 Auto 模式进入 Plan 时剥离危险权限规则
+        if (CurrentSessionState().PrePlanMode == PermissionMode.Auto) {
+            CurrentSessionState().StrippedRuleCount = await _permissionManager.StripDangerousRulesAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

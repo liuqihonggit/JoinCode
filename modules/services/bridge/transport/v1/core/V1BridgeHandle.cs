@@ -289,35 +289,39 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
         _pointerRefreshTimer?.Dispose();
         _pointerRefreshTimer = null;
 
-        // Perpetual 模式: 仅本地清理 — 对齐 TS 端
-        // 不发送 result、不调用 stopWork、不归档会话、不关闭传输
-        // 后端会自动将工作项租约超时回退为 pending（TTL 300s）
-        // 下次 daemon 启动读取指针并 reconnectSession 重新排队工作
         if (_coreContext.Parameters.Perpetual) {
-            _state.FlushGate.Drop();
-
-            // 刷新指针 mtime — 对齐 TS 端: 防止超过 BRIDGE_POINTER_TTL_MS (4h) 后变陈旧
-            try {
-                var pointerService = new BridgePointerService(_fs, _logger);
-                await pointerService.WriteAsync(_coreContext.Parameters.Dir, new BridgePointer {
-                    SessionId = SessionId,
-                    EnvironmentId = EnvironmentId,
-                    Source = BridgePointerSource.Repl.ToValue(),
-                }, ct).ConfigureAwait(false);
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "Bridge v1: Perpetual 模式刷新指针失败");
-            }
-
-            _logger?.LogInformation(
-                "Bridge v1: Perpetual teardown — 保留 env={EnvId} session={SessionId} 在服务器上",
-                EnvironmentId, SessionId);
-
-            _bridgeState = BridgeState.Disconnected;
-            _coreContext.Parameters.OnStateChange?.Invoke(BridgeState.Disconnected, null);
-            BridgeHandle.SetHandle(null);
+            await TeardownPerpetualAsync(ct).ConfigureAwait(false);
             return;
         }
 
+        await TeardownFullAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task TeardownPerpetualAsync(CancellationToken ct) {
+        _state.FlushGate.Drop();
+
+        // 刷新指针 mtime — 对齐 TS 端: 防止超过 BRIDGE_POINTER_TTL_MS (4h) 后变陈旧
+        try {
+            var pointerService = new BridgePointerService(_fs, _logger);
+            await pointerService.WriteAsync(_coreContext.Parameters.Dir, new BridgePointer {
+                SessionId = SessionId,
+                EnvironmentId = EnvironmentId,
+                Source = BridgePointerSource.Repl.ToValue(),
+            }, ct).ConfigureAwait(false);
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "Bridge v1: Perpetual 模式刷新指针失败");
+        }
+
+        _logger?.LogInformation(
+            "Bridge v1: Perpetual teardown — 保留 env={EnvId} session={SessionId} 在服务器上",
+            EnvironmentId, SessionId);
+
+        _bridgeState = BridgeState.Disconnected;
+        _coreContext.Parameters.OnStateChange?.Invoke(BridgeState.Disconnected, null);
+        BridgeHandle.SetHandle(null);
+    }
+
+    private async Task TeardownFullAsync(CancellationToken ct) {
         // 非 Perpetual 模式: 完整拆卸 — 对齐 TS 端 teardown
         _coreContext.Parameters.OnStateChange?.Invoke(BridgeState.Closing, null);
 

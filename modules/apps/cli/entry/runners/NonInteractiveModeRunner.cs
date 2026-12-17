@@ -45,25 +45,8 @@ internal static class NonInteractiveModeRunner {
     internal static async Task<int> RunAsync(WorkflowConfig config, CommandLineOptions options, IHost host) {
         Cli.TerminalHelper.Init();
         Diag.WriteLine("[RUN] NonInteractiveModeRunner entry");
-        var context = new StartupContext {
-            Config = config,
-            Options = options,
-            Host = host,
-            FileSystem = IO.FileSystem.FileSystemFactory.Create(),
-            IsNonInteractive = true
-        };
-
-        // 结构化输出模式: JSON/NDJSON 非交互模式下抑制 stdout 信息输出
-        if (options.IsStructuredOutputMode) {
-            if (options.IsJsonMode) {
-                var jsonContext = Cli.Output.CliOutputJsonContext.Default;
-                context.OutputContract = new Cli.Output.CliOutputContract(jsonMode: true, jsonContext: jsonContext);
-                Diag.WriteLine("[RUN] JSON output mode enabled (--json or --format json)");
-            } else if (options.IsNdjsonMode) {
-                Diag.WriteLine("[RUN] NDJSON stream mode enabled (--format ndjson / --output-format stream-json)");
-            }
-            Cli.TerminalHelper.SuppressStdout = true; // Bug 12: 抑制 stdout 信息输出，确保只有结构化输出
-        }
+        var context = CreateStartupContext(config, options, host);
+        ConfigureStructuredOutput(options, context);
 
         var sp = host.Services;
 
@@ -103,6 +86,36 @@ internal static class NonInteractiveModeRunner {
             MarkInterrupted(context, "控制台 Ctrl+C");
         Diag.WriteLine($"[RUN] pipeline done, exitCode={context.ExitCode}");
 
+        WriteFinalOutput(options, context);
+
+        Cli.TerminalHelper.SuppressStdout = false; // 恢复 stdout（测试可重入）
+        return context.ExitCode;
+    }
+
+    private static StartupContext CreateStartupContext(WorkflowConfig config, CommandLineOptions options, IHost host) =>
+        new() {
+            Config = config,
+            Options = options,
+            Host = host,
+            FileSystem = IO.FileSystem.FileSystemFactory.Create(),
+            IsNonInteractive = true
+        };
+
+    private static void ConfigureStructuredOutput(CommandLineOptions options, StartupContext context) {
+        // 结构化输出模式: JSON/NDJSON 非交互模式下抑制 stdout 信息输出
+        if (!options.IsStructuredOutputMode) return;
+
+        if (options.IsJsonMode) {
+            var jsonContext = Cli.Output.CliOutputJsonContext.Default;
+            context.OutputContract = new Cli.Output.CliOutputContract(jsonMode: true, jsonContext: jsonContext);
+            Diag.WriteLine("[RUN] JSON output mode enabled (--json or --format json)");
+        } else if (options.IsNdjsonMode) {
+            Diag.WriteLine("[RUN] NDJSON stream mode enabled (--format ndjson / --output-format stream-json)");
+        }
+        Cli.TerminalHelper.SuppressStdout = true; // Bug 12: 抑制 stdout 信息输出，确保只有结构化输出
+    }
+
+    private static void WriteFinalOutput(CommandLineOptions options, StartupContext context) {
         // JSON 模式: 输出统一结果信封 — 同时包含 data 和 error（Bug 16: 统一 JSON 信封返回格式）
         if (options.IsJsonMode && context.OutputContract is not null) {
             var result = new Cli.Output.CliNonInteractiveResult(context.ExitCode, context.FullResponse ?? string.Empty);
@@ -115,9 +128,6 @@ internal static class NonInteractiveModeRunner {
             // NDJSON 模式: 事件已由 CliEventConsumer 流式输出，此处输出最终 result 消息（对齐基准 SDK result message）
             WriteResultMessage(context);
         }
-
-        Cli.TerminalHelper.SuppressStdout = false; // 恢复 stdout（测试可重入）
-        return context.ExitCode;
     }
 
     /// <summary>

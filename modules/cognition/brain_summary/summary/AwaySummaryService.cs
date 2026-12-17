@@ -129,39 +129,14 @@ public sealed partial class AwaySummaryService : ActorBase<IAwaySummaryCommand, 
         try {
             var awayTicks = Volatile.Read(ref _awaySinceTicks);
             if (awayTicks == 0) {
-                return new AwaySummaryResult {
-                    Success = false,
-                    Summary = "用户未标记为离开状态",
-                    AwayTime = _clock.GetUtcNow(),
-                    ReturnTime = _clock.GetUtcNow(),
-                    Duration = TimeSpan.Zero,
-                    TotalEvents = 0,
-                    ToolCallCount = 0,
-                    MessageCount = 0,
-                    ErrorCount = 0,
-                    ErrorMessage = "用户未标记为离开状态"
-                };
+                return BuildNotAwayResult();
             }
 
             var awayTime = new DateTime(awayTicks, DateTimeKind.Utc);
             var returnTime = _clock.GetUtcNow();
             var duration = returnTime - awayTime;
             var events = _events.ToArray();
-
-            var toolCallCount = events.Count(e => e.Type == AwayEventType.ToolCall);
-            var messageCount = events.Count(e => e.Type == AwayEventType.Message);
-            var errorCount = events.Count(e => e.Type == AwayEventType.Error);
-
-            var keyEvents = events
-                .Where(e => e.Type != AwayEventType.Error)
-                .OrderByDescending(e => e.Timestamp)
-                .Take(20)
-                .ToList();
-
-            var errors = events
-                .Where(e => e.Type == AwayEventType.Error)
-                .OrderBy(e => e.Timestamp)
-                .ToList();
+            var (toolCallCount, messageCount, errorCount, keyEvents, errors) = AggregateEvents(events);
 
             var summary = BuildSummary(
                 awayTime,
@@ -195,20 +170,56 @@ public sealed partial class AwaySummaryService : ActorBase<IAwaySummaryCommand, 
             };
         } catch (Exception ex) {
             _logger?.LogError(ex, "生成离开摘要失败");
-            return new AwaySummaryResult {
-                Success = false,
-                Summary = string.Empty,
-                AwayTime = AwaySince ?? _clock.GetUtcNow(),
-                ReturnTime = _clock.GetUtcNow(),
-                Duration = TimeSpan.Zero,
-                TotalEvents = 0,
-                ToolCallCount = 0,
-                MessageCount = 0,
-                ErrorCount = 0,
-                ErrorMessage = ex.Message
-            };
+            return BuildErrorResult(ex.Message);
         }
     }
+
+    private static (int ToolCallCount, int MessageCount, int ErrorCount, IReadOnlyList<AwayEvent> KeyEvents, IReadOnlyList<AwayEvent> Errors)
+        AggregateEvents(AwayEvent[] events) {
+        var toolCallCount = events.Count(e => e.Type == AwayEventType.ToolCall);
+        var messageCount = events.Count(e => e.Type == AwayEventType.Message);
+        var errorCount = events.Count(e => e.Type == AwayEventType.Error);
+
+        var keyEvents = events
+            .Where(e => e.Type != AwayEventType.Error)
+            .OrderByDescending(e => e.Timestamp)
+            .Take(20)
+            .ToList();
+
+        var errors = events
+            .Where(e => e.Type == AwayEventType.Error)
+            .OrderBy(e => e.Timestamp)
+            .ToList();
+        return (toolCallCount, messageCount, errorCount, keyEvents, errors);
+    }
+
+    private AwaySummaryResult BuildNotAwayResult() =>
+        new() {
+            Success = false,
+            Summary = "用户未标记为离开状态",
+            AwayTime = _clock.GetUtcNow(),
+            ReturnTime = _clock.GetUtcNow(),
+            Duration = TimeSpan.Zero,
+            TotalEvents = 0,
+            ToolCallCount = 0,
+            MessageCount = 0,
+            ErrorCount = 0,
+            ErrorMessage = "用户未标记为离开状态"
+        };
+
+    private AwaySummaryResult BuildErrorResult(string errorMessage) =>
+        new() {
+            Success = false,
+            Summary = string.Empty,
+            AwayTime = AwaySince ?? _clock.GetUtcNow(),
+            ReturnTime = _clock.GetUtcNow(),
+            Duration = TimeSpan.Zero,
+            TotalEvents = 0,
+            ToolCallCount = 0,
+            MessageCount = 0,
+            ErrorCount = 0,
+            ErrorMessage = errorMessage
+        };
 
     private string BuildSummary(
         DateTime awayTime,

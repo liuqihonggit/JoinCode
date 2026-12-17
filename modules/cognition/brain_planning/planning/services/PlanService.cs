@@ -64,28 +64,7 @@ public partial class PlanService : ServiceEntity, IPlanService {
 
         try {
             _logger?.LogInformation("正在为以下请求创建并执行计划");
-
-            var chatCompletionService = _kernel.GetChatCompletionService();
-
-            var chatHistory = new MessageList();
-            var planPrompt = PlanPrompts.BuildPlanExecutionSystemPrompt(_toolCategoryProvider.GetVisibleToolCategories());
-            chatHistory.AddSystemMessage(planPrompt);
-            chatHistory.AddUserMessage($"请为以下任务创建并执行计划:\n\n{userPrompt}");
-
-            var executionSettings = new ChatOptions {
-                Temperature = 0.7f,
-                MaxTokens = 4000,
-                TopP = 0.95f,
-                ToolChoice = ToolChoice.AutoInvoke
-            };
-
-            var results = await chatCompletionService.GetApiMessageContentsAsync(
-                chatHistory,
-                executionSettings,
-                _kernel,
-                cancellationToken).ConfigureAwait(false);
-
-            var result = results[0];
+            var result = await SendPlanRequestAsync(userPrompt, cancellationToken).ConfigureAwait(false);
 
             stopwatch.Stop();
 
@@ -126,6 +105,30 @@ public partial class PlanService : ServiceEntity, IPlanService {
             // VerifyPlanExecution 这类按 Success/Error 渲染的调用方拿不到真实原因。
             return executionResult;
         }
+    }
+
+    private async Task<ApiMessage> SendPlanRequestAsync(string userPrompt, CancellationToken cancellationToken) {
+        var chatCompletionService = _kernel.GetChatCompletionService();
+
+        var chatHistory = new MessageList();
+        var planPrompt = PlanPrompts.BuildPlanExecutionSystemPrompt(_toolCategoryProvider.GetVisibleToolCategories());
+        chatHistory.AddSystemMessage(planPrompt);
+        chatHistory.AddUserMessage($"请为以下任务创建并执行计划:\n\n{userPrompt}");
+
+        var executionSettings = new ChatOptions {
+            Temperature = 0.7f,
+            MaxTokens = 4000,
+            TopP = 0.95f,
+            ToolChoice = ToolChoice.AutoInvoke
+        };
+
+        var results = await chatCompletionService.GetApiMessageContentsAsync(
+            chatHistory,
+            executionSettings,
+            _kernel,
+            cancellationToken).ConfigureAwait(false);
+
+        return results[0];
     }
 
     private void RecordPlanMetrics(long durationMs, bool isSuccess) {

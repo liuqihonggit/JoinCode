@@ -156,13 +156,12 @@ public static class RoundRobinScheduler {
             break;
         }
 
-        // 全员已获机会（理论上 Advance 前会换轮，这里兜底）：开启新一轮并从头取第一位。
+        // 全员已获机会（理论上 Advance 前会换轮，这里兜底）：开启新一轮，从头取第一位。
         if (pickedIndex is null) {
-            var nextRound = state.Round + 1;
-            var fresh = state with { Cursor = 0, Round = nextRound, Spoken = ImmutableHashSet<string>.Empty };
-            return Advance(fresh, orderedActiveMembers, context, waterlineThreshold);
+            state = state with { Cursor = 0, Round = state.Round + 1, Spoken = ImmutableHashSet<string>.Empty };
+            selected = state.Spoken;
+            pickedIndex = 0;
         }
-
 
         var speaker = orderedActiveMembers[pickedIndex.Value];
         var newSpoken = selected.Add(speaker);

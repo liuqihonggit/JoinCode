@@ -71,41 +71,52 @@ public static class LineBasedChunkExtractor {
             var chunkSpan = span.Slice(startOffset, length);
             if (chunkSpan.IsWhiteSpace()) continue;
 
-            var sourceText = chunkSpan.ToString();
-            var contentHash = HashUtility.ComputeContentHash(sourceText);
-            var chunkId = HashUtility.ComputeContentHash($"{filePath}|{startLine}|{endLine}|{contentHash}");
-
-            var containedFqns = new List<string>();
-            var containedKinds = 0;
-            foreach (var s in symbols) {
-                if (s.StartLine <= endLine && s.EndLine >= startLine) {
-                    containedFqns.Add(s.FullyQualifiedName);
-                    containedKinds |= 1 << (int)s.Kind;
-                }
-            }
-
-            var parent = FindParentLocation(parentLocations, startLine, endLine);
-
-            chunks.Add(new ChunkInfo {
-                ChunkId = chunkId,
-                SymbolFqn = $"{Path.GetFileName(filePath)}:{startLine}-{endLine}",
-                Kind = SymbolKind.Document,
-                FilePath = filePath,
-                StartLine = startLine,
-                EndLine = endLine,
-                LanguageId = languageId,
-                ContentHash = contentHash,
-                SourceText = sourceText,
-                ContainedSymbolFqns = containedFqns,
-                ContainedSymbolKinds = containedKinds,
-                ParentFilePath = parent?.FilePath,
-                ParentStartLine = parent?.StartLine ?? 0,
-                ParentEndLine = parent?.EndLine ?? 0,
-                ParentSymbolFqn = parent?.SymbolFqn,
-            });
+            chunks.Add(CreateChunk(filePath, languageId, chunkSpan, startLine, endLine, symbols, parentLocations));
         }
 
         return chunks;
+    }
+
+    private static ChunkInfo CreateChunk(
+        string filePath,
+        string languageId,
+        ReadOnlySpan<char> chunkSpan,
+        int startLine,
+        int endLine,
+        IReadOnlyList<SymbolInfo> symbols,
+        IReadOnlyList<ParentLocation>? parentLocations) {
+        var sourceText = chunkSpan.ToString();
+        var contentHash = HashUtility.ComputeContentHash(sourceText);
+        var chunkId = HashUtility.ComputeContentHash($"{filePath}|{startLine}|{endLine}|{contentHash}");
+
+        var containedFqns = new List<string>();
+        var containedKinds = 0;
+        foreach (var s in symbols) {
+            if (s.StartLine <= endLine && s.EndLine >= startLine) {
+                containedFqns.Add(s.FullyQualifiedName);
+                containedKinds |= 1 << (int)s.Kind;
+            }
+        }
+
+        var parent = FindParentLocation(parentLocations, startLine, endLine);
+
+        return new ChunkInfo {
+            ChunkId = chunkId,
+            SymbolFqn = $"{Path.GetFileName(filePath)}:{startLine}-{endLine}",
+            Kind = SymbolKind.Document,
+            FilePath = filePath,
+            StartLine = startLine,
+            EndLine = endLine,
+            LanguageId = languageId,
+            ContentHash = contentHash,
+            SourceText = sourceText,
+            ContainedSymbolFqns = containedFqns,
+            ContainedSymbolKinds = containedKinds,
+            ParentFilePath = parent?.FilePath,
+            ParentStartLine = parent?.StartLine ?? 0,
+            ParentEndLine = parent?.EndLine ?? 0,
+            ParentSymbolFqn = parent?.SymbolFqn,
+        };
     }
 
     /// <summary>

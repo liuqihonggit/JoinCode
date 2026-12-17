@@ -25,34 +25,9 @@ public sealed class UltraplanCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        var goal = string.Empty;
-        var steps = 5;
-        var autoExecute = false;
-
-        for (var i = 0; i < args.Length; i++) {
-            var arg = args[i];
-            if (arg.Equals("--steps", StringComparison.OrdinalIgnoreCase)) {
-                if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out var parsedSteps) || parsedSteps <= 0) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}--steps 需要正整数。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
-                    return ChatCommandResult.Continue();
-                }
-                steps = parsedSteps;
-                i++;
-            } else if (arg.StartsWith("--steps=", StringComparison.OrdinalIgnoreCase)) {
-                if (!int.TryParse(arg["--steps=".Length..], out var parsedSteps) || parsedSteps <= 0) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}--steps 需要正整数。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
-                    return ChatCommandResult.Continue();
-                }
-                steps = parsedSteps;
-            } else if (arg is "--execute" or "-e") {
-                autoExecute = true;
-            } else if (arg.StartsWith("-", StringComparison.Ordinal)) {
-                // 拼错的选项不能静默落进目标文本，否则计划会按默认参数生成
-                TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {arg}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
-                return ChatCommandResult.Continue();
-            } else {
-                goal = string.IsNullOrEmpty(goal) ? arg : $"{goal} {arg}";
-            }
+        var (ok, goal, steps, autoExecute) = ParseUltraplanArgs(args);
+        if (!ok) {
+            return ChatCommandResult.Continue();
         }
 
         if (string.IsNullOrEmpty(goal)) {
@@ -89,6 +64,40 @@ public sealed class UltraplanCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private (bool Ok, string Goal, int Steps, bool AutoExecute) ParseUltraplanArgs(string[] args) {
+        var goal = string.Empty;
+        var steps = 5;
+        var autoExecute = false;
+
+        for (var i = 0; i < args.Length; i++) {
+            var arg = args[i];
+            if (arg.Equals("--steps", StringComparison.OrdinalIgnoreCase)) {
+                if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out var parsedSteps) || parsedSteps <= 0) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}--steps 需要正整数。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+                    return (false, string.Empty, steps, autoExecute);
+                }
+                steps = parsedSteps;
+                i++;
+            } else if (arg.StartsWith("--steps=", StringComparison.OrdinalIgnoreCase)) {
+                if (!int.TryParse(arg["--steps=".Length..], out var parsedSteps) || parsedSteps <= 0) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}--steps 需要正整数。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+                    return (false, string.Empty, steps, autoExecute);
+                }
+                steps = parsedSteps;
+            } else if (arg is "--execute" or "-e") {
+                autoExecute = true;
+            } else if (arg.StartsWith("-", StringComparison.Ordinal)) {
+                // 拼错的选项不能静默落进目标文本，否则计划会按默认参数生成
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {arg}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+                return (false, string.Empty, steps, autoExecute);
+            } else {
+                goal = string.IsNullOrEmpty(goal) ? arg : $"{goal} {arg}";
+            }
+        }
+
+        return (true, goal, steps, autoExecute);
     }
 
     private static async Task ExecutePlanViaPlanServiceAsync(ChatCommandContext context, string goal, int steps) {

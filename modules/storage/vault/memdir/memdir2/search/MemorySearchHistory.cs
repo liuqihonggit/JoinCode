@@ -250,41 +250,11 @@ public sealed partial class MemorySearchHistoryService : ServiceEntity, IMemoryS
         for (var i = 0; i < pastMemories.Count; i++) {
             var memory = pastMemories[i];
             referencedIds.Add(memory.Id);
-
-            var typeLabel = memory.Type.GetName();
-            var ageDays = (_clock.GetUtcNow() - memory.CreatedAt).Days;
-            var ageLabel = ageDays switch {
-                0 => L.T(StringKey.VaultTodayTime),
-                1 => L.T(StringKey.VaultYesterdayTime),
-                < 7 => L.T(StringKey.VaultDaysAgoTime, ageDays),
-                < 30 => L.T(StringKey.VaultWeeksAgoTime, ageDays / 7),
-                _ => L.T(StringKey.VaultMonthsAgoTime, ageDays / 30)
-            };
-
-            sb.AppendLine($"### {i + 1}. [{typeLabel}] {memory.Title ?? L.T(StringKey.VaultNoTitleDefault)} ({ageLabel})");
-            sb.AppendLine(memory.Content);
-
-            if (!memory.Tags.IsEmpty) {
-                sb.AppendLine(L.T(StringKey.VaultLabelTagsInline, string.Join(", ", memory.Tags)));
-            }
-
-            sb.AppendLine();
+            AppendMemoryEntry(sb, i, memory);
         }
 
         // 3. 补充相关搜索历史
-        var relatedSearches = GetRecentSearches(5)
-            .Where(s => IsQueryRelated(s.Query, currentQuery))
-            .Take(3)
-            .ToList();
-
-        if (relatedSearches.Count > 0) {
-            sb.AppendLine(L.T(StringKey.VaultRelatedSearchHeader));
-            foreach (var search in relatedSearches) {
-                var timeStr = search.SearchedAt.ToString("yyyy-MM-dd HH:mm");
-                sb.AppendLine(L.T(StringKey.VaultRelatedSearchResult, timeStr, search.Query, search.ResultCount));
-            }
-            sb.AppendLine();
-        }
+        AppendRelatedSearches(sb, currentQuery);
 
         var section = new PastContextSection {
             PromptText = sb.ToString(),
@@ -298,6 +268,43 @@ public sealed partial class MemorySearchHistoryService : ServiceEntity, IMemoryS
             pastMemories.Count);
 
         return section;
+    }
+
+    private void AppendMemoryEntry(StringBuilder sb, int index, MemoryEntry memory) {
+        var typeLabel = memory.Type.GetName();
+        var ageDays = (_clock.GetUtcNow() - memory.CreatedAt).Days;
+        var ageLabel = ageDays switch {
+            0 => L.T(StringKey.VaultTodayTime),
+            1 => L.T(StringKey.VaultYesterdayTime),
+            < 7 => L.T(StringKey.VaultDaysAgoTime, ageDays),
+            < 30 => L.T(StringKey.VaultWeeksAgoTime, ageDays / 7),
+            _ => L.T(StringKey.VaultMonthsAgoTime, ageDays / 30)
+        };
+
+        sb.AppendLine($"### {index + 1}. [{typeLabel}] {memory.Title ?? L.T(StringKey.VaultNoTitleDefault)} ({ageLabel})");
+        sb.AppendLine(memory.Content);
+
+        if (!memory.Tags.IsEmpty) {
+            sb.AppendLine(L.T(StringKey.VaultLabelTagsInline, string.Join(", ", memory.Tags)));
+        }
+
+        sb.AppendLine();
+    }
+
+    private void AppendRelatedSearches(StringBuilder sb, string currentQuery) {
+        var relatedSearches = GetRecentSearches(5)
+            .Where(s => IsQueryRelated(s.Query, currentQuery))
+            .Take(3)
+            .ToList();
+
+        if (relatedSearches.Count == 0) return;
+
+        sb.AppendLine(L.T(StringKey.VaultRelatedSearchHeader));
+        foreach (var search in relatedSearches) {
+            var timeStr = search.SearchedAt.ToString("yyyy-MM-dd HH:mm");
+            sb.AppendLine(L.T(StringKey.VaultRelatedSearchResult, timeStr, search.Query, search.ResultCount));
+        }
+        sb.AppendLine();
     }
 
     /// <inheritdoc />

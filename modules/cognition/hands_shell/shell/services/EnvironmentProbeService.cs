@@ -68,60 +68,38 @@ public sealed class EnvironmentProbeService : ActorBase<IEnvProbeCommand, Unit>,
 
         var git = compById["git"].FirstOrDefault();
         var wsl = compById["wsl"].FirstOrDefault();
-        scores["git_bash"] = new ExecutorScore {
-            ExecutorId = "git_bash",
-            Score = (git?.IsInstalled == true ? 60 : 0) + (wsl?.IsInstalled == true ? 20 : 0) + (git?.Score ?? 0),
-            FailCount = healthRecords.GetValueOrDefault("git_bash_fail")?.FailCount ?? 0,
-            SuccessCount = healthRecords.GetValueOrDefault("git_bash_success")?.SuccessCount ?? 0,
-            Reason = git?.IsInstalled == true ? "Git Bash可用" : "未安装Git"
-        };
-
         var ps = compById["powershell"].FirstOrDefault();
         var dotnet = compById["dotnet"].FirstOrDefault();
-        scores["powershell"] = new ExecutorScore {
-            ExecutorId = "powershell",
-            Score = (ps?.IsInstalled == true ? 40 : 0) + (dotnet?.IsInstalled == true ? 15 : 0) + (ps?.Score ?? 0),
-            FailCount = healthRecords.GetValueOrDefault("powershell_fail")?.FailCount ?? 0,
-            SuccessCount = healthRecords.GetValueOrDefault("powershell_success")?.SuccessCount ?? 0,
-            Reason = ps?.IsInstalled == true ? "Windows原生PowerShell" : "无PowerShellD"
-        };
-
-        scores["cmd"] = new ExecutorScore {
-            ExecutorId = "cmd",
-            Score = 30,
-            FailCount = healthRecords.GetValueOrDefault("cmd_fail")?.FailCount ?? 0,
-            SuccessCount = healthRecords.GetValueOrDefault("cmd_success")?.SuccessCount ?? 0,
-            Reason = "基础CMD，兼容性强但功能有限"
-        };
-
         var python = compById["python"].FirstOrDefault();
-        scores["python_script"] = new ExecutorScore {
-            ExecutorId = "python_script",
-            Score = (python?.IsInstalled == true ? 50 : 0) + (python?.Score ?? 0),
-            FailCount = healthRecords.GetValueOrDefault("python_fail")?.FailCount ?? 0,
-            SuccessCount = healthRecords.GetValueOrDefault("python_success")?.SuccessCount ?? 0,
-            Reason = python?.IsInstalled == true ? $"Python {python.Version}" : "无Python"
-        };
-
-        scores["wsl_bash"] = new ExecutorScore {
-            ExecutorId = "wsl_bash",
-            Score = (wsl?.IsInstalled == true ? 70 : 0) + (wsl?.Score ?? 0),
-            FailCount = healthRecords.GetValueOrDefault("wsl_fail")?.FailCount ?? 0,
-            SuccessCount = healthRecords.GetValueOrDefault("wsl_success")?.SuccessCount ?? 0,
-            Reason = wsl?.IsInstalled == true ? "WSL完整Linux" : "未安装WSL"
-        };
-
         var docker = compById["docker"].FirstOrDefault();
-        scores["docker"] = new ExecutorScore {
-            ExecutorId = "docker",
-            Score = (docker?.IsInstalled == true ? 80 : 0) + (docker?.Score ?? 0),
-            FailCount = healthRecords.GetValueOrDefault("docker_fail")?.FailCount ?? 0,
-            SuccessCount = healthRecords.GetValueOrDefault("docker_success")?.SuccessCount ?? 0,
-            Reason = docker?.IsInstalled == true ? "Docker容器隔离" : "Docker未就绪"
-        };
+
+        scores["git_bash"] = BuildExecutorScore("git_bash", "git_bash",
+            (git?.IsInstalled == true ? 60 : 0) + (wsl?.IsInstalled == true ? 20 : 0) + (git?.Score ?? 0),
+            git?.IsInstalled == true ? "Git Bash可用" : "未安装Git", healthRecords);
+        scores["powershell"] = BuildExecutorScore("powershell", "powershell",
+            (ps?.IsInstalled == true ? 40 : 0) + (dotnet?.IsInstalled == true ? 15 : 0) + (ps?.Score ?? 0),
+            ps?.IsInstalled == true ? "Windows原生PowerShell" : "无PowerShellD", healthRecords);
+        scores["cmd"] = BuildExecutorScore("cmd", "cmd", 30, "基础CMD，兼容性强但功能有限", healthRecords);
+        scores["python_script"] = BuildExecutorScore("python_script", "python",
+            (python?.IsInstalled == true ? 50 : 0) + (python?.Score ?? 0),
+            python?.IsInstalled == true ? $"Python {python.Version}" : "无Python", healthRecords);
+        scores["wsl_bash"] = BuildExecutorScore("wsl_bash", "wsl",
+            (wsl?.IsInstalled == true ? 70 : 0) + (wsl?.Score ?? 0),
+            wsl?.IsInstalled == true ? "WSL完整Linux" : "未安装WSL", healthRecords);
+        scores["docker"] = BuildExecutorScore("docker", "docker",
+            (docker?.IsInstalled == true ? 80 : 0) + (docker?.Score ?? 0),
+            docker?.IsInstalled == true ? "Docker容器隔离" : "Docker未就绪", healthRecords);
 
         return scores.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
+
+    private static ExecutorScore BuildExecutorScore(string executorId, string healthKey, int score, string reason, IReadOnlyDictionary<string, ToolHealthRecord> healthRecords) => new() {
+        ExecutorId = executorId,
+        Score = score,
+        FailCount = healthRecords.GetValueOrDefault($"{healthKey}_fail")?.FailCount ?? 0,
+        SuccessCount = healthRecords.GetValueOrDefault($"{healthKey}_success")?.SuccessCount ?? 0,
+        Reason = reason
+    };
 
     /// <summary>
     /// Actor Consumer — 线程独占 _cachedReport/_lastProbeTime，串行处理命令，无需锁。

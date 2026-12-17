@@ -194,22 +194,32 @@ public static class TokenEstimator {
     /// 提取消息 content 文本 — 支持字符串和 content blocks 数组 (Anthropic 格式)
     /// </summary>
     private static string ExtractContentText(JsonElement content) {
-        if (content.ValueKind == JsonValueKind.String) {
-            return content.GetString() ?? "";
-        }
+        var sb = new StringBuilder();
+        var pending = new Stack<(JsonElement Element, bool AsBlock)>();
+        pending.Push((content, false));
 
-        if (content.ValueKind == JsonValueKind.Array) {
-            var sb = new StringBuilder();
-            foreach (var block in content.EnumerateArray()) {
-                if (block.TryGetProperty("text", out var text)) {
+        while (pending.Count > 0) {
+            var (element, asBlock) = pending.Pop();
+            if (asBlock) {
+                if (element.ValueKind != JsonValueKind.Object) continue;
+                if (element.TryGetProperty("text", out var text)) {
                     sb.Append(text.GetString() ?? "");
-                } else if (block.TryGetProperty("content", out var nestedContent)) {
-                    sb.Append(ExtractContentText(nestedContent));
+                } else if (element.TryGetProperty("content", out var nestedContent)) {
+                    pending.Push((nestedContent, false));
                 }
+                continue;
             }
-            return sb.ToString();
+
+            if (element.ValueKind == JsonValueKind.String) {
+                sb.Append(element.GetString() ?? "");
+                continue;
+            }
+
+            if (element.ValueKind != JsonValueKind.Array) continue;
+            var length = element.GetArrayLength();
+            for (var i = length - 1; i >= 0; i--) pending.Push((element[i], true));
         }
 
-        return "";
+        return sb.ToString();
     }
 }

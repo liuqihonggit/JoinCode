@@ -34,55 +34,21 @@ public class CompleteStepToolHandlers {
         [McpToolParameter("Optional caveats, follow-ups, or anything deferred", Required = false)] string? notes = null,
         CancellationToken cancellationToken = default) {
         if (string.IsNullOrWhiteSpace(step)) {
-            var diag = BuildEmptyStepDiagnostic();
-            return Task.FromResult(ToolResultBuilder.Error()
-                .WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
+            return Task.FromResult(ErrorFrom(BuildEmptyStepDiagnostic()));
         }
 
         if (string.IsNullOrWhiteSpace(result)) {
-            var diag = BuildEmptyResultDiagnostic();
-            return Task.FromResult(ToolResultBuilder.Error()
-                .WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
+            return Task.FromResult(ErrorFrom(BuildEmptyResultDiagnostic()));
         }
 
         if (evidence is null || evidence.Count == 0) {
-            var diag = BuildNoEvidenceDiagnostic();
-            return Task.FromResult(ToolResultBuilder.Error()
-                .WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
+            return Task.FromResult(ErrorFrom(BuildNoEvidenceDiagnostic()));
         }
 
         var kinds = new List<string>(evidence.Count);
-        for (var i = 0; i < evidence.Count; i++) {
-            var e = evidence[i];
-
-            if (string.IsNullOrEmpty(e.Kind) || !ValidKinds.Contains(e.Kind)) {
-                var diag = BuildInvalidKindDiagnostic(i + 1, e.Kind ?? "<null>");
-                return Task.FromResult(ToolResultBuilder.Error()
-                    .WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
-            }
-
-            if (string.IsNullOrWhiteSpace(e.Summary)) {
-                var diag = BuildEmptySummaryDiagnostic(i + 1);
-                return Task.FromResult(ToolResultBuilder.Error()
-                    .WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
-            }
-
-            if (e.Kind.Equals(StepEvidenceKindEnumConstants.Verification, StringComparison.OrdinalIgnoreCase)
-                && string.IsNullOrWhiteSpace(e.Command)) {
-                var diag = BuildMissingVerificationCommandDiagnostic(i + 1);
-                return Task.FromResult(ToolResultBuilder.Error()
-                    .WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
-            }
-
-            if ((e.Kind.Equals(StepEvidenceKindEnumConstants.Diff, StringComparison.OrdinalIgnoreCase)
-                 || e.Kind.Equals(StepEvidenceKindEnumConstants.Files, StringComparison.OrdinalIgnoreCase))
-                && (e.Paths is null || e.Paths.Count == 0)) {
-                var diag = BuildMissingPathsDiagnostic(i + 1, e.Kind);
-                return Task.FromResult(ToolResultBuilder.Error()
-                    .WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
-            }
-
-            kinds.Add(e.Kind);
+        var validationError = ValidateEvidence(evidence, kinds);
+        if (validationError is not null) {
+            return Task.FromResult(validationError);
         }
 
         var response = new StringBuilder();
@@ -95,6 +61,38 @@ public class CompleteStepToolHandlers {
         response.Append(" The host advanced the task list; continue with the next step.");
 
         return Task.FromResult(ToolResultBuilder.Success().WithText(response.ToString()).Build());
+    }
+
+    private static ToolResult ErrorFrom(ToolDiagnostic diag) =>
+        ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+
+    private static ToolResult? ValidateEvidence(List<StepEvidenceInput> evidence, List<string> kinds) {
+        for (var i = 0; i < evidence.Count; i++) {
+            var e = evidence[i];
+
+            if (string.IsNullOrEmpty(e.Kind) || !ValidKinds.Contains(e.Kind)) {
+                return ErrorFrom(BuildInvalidKindDiagnostic(i + 1, e.Kind ?? "<null>"));
+            }
+
+            if (string.IsNullOrWhiteSpace(e.Summary)) {
+                return ErrorFrom(BuildEmptySummaryDiagnostic(i + 1));
+            }
+
+            if (e.Kind.Equals(StepEvidenceKindEnumConstants.Verification, StringComparison.OrdinalIgnoreCase)
+                && string.IsNullOrWhiteSpace(e.Command)) {
+                return ErrorFrom(BuildMissingVerificationCommandDiagnostic(i + 1));
+            }
+
+            if ((e.Kind.Equals(StepEvidenceKindEnumConstants.Diff, StringComparison.OrdinalIgnoreCase)
+                 || e.Kind.Equals(StepEvidenceKindEnumConstants.Files, StringComparison.OrdinalIgnoreCase))
+                && (e.Paths is null || e.Paths.Count == 0)) {
+                return ErrorFrom(BuildMissingPathsDiagnostic(i + 1, e.Kind));
+            }
+
+            kinds.Add(e.Kind);
+        }
+
+        return null;
     }
 
     internal static ToolDiagnostic BuildEmptyStepDiagnostic() =>

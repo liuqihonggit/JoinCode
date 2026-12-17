@@ -114,6 +114,38 @@ internal static class JsonStructureRepair {
     internal static string RepairTruncatedJson(string json, List<string> hints) {
         var sb = new StringBuilder(json.Length + 16);
         var stack = new Stack<char>();
+        var inString = ScanTruncatedBody(json, sb, stack);
+
+        var modified = inString || stack.Count > 0 || sb.Length != json.Length;
+
+        if (inString) {
+            sb.Append('"');
+            hints.Add("closed truncated string");
+        }
+
+        while (stack.Count > 0) {
+            var opener = stack.Pop();
+            var closer = opener == '{' ? '}' : ']';
+
+            var len = sb.Length;
+            while (len > 0 && char.IsWhiteSpace(sb[len - 1])) len--;
+            if (len > 0 && sb[len - 1] == ',')
+                sb.Length = len - 1;
+
+            sb.Append(closer);
+            modified = true;
+        }
+
+        if (!modified)
+            return json;
+
+        if (sb.Length > json.Length)
+            hints.Add("closed truncated JSON structure");
+
+        return sb.ToString();
+    }
+
+    private static bool ScanTruncatedBody(string json, StringBuilder sb, Stack<char> stack) {
         var inString = false;
         var escape = false;
 
@@ -159,32 +191,6 @@ internal static class JsonStructureRepair {
             sb.Append(c);
         }
 
-        var modified = inString || stack.Count > 0 || sb.Length != json.Length;
-
-        if (inString) {
-            sb.Append('"');
-            hints.Add("closed truncated string");
-        }
-
-        while (stack.Count > 0) {
-            var opener = stack.Pop();
-            var closer = opener == '{' ? '}' : ']';
-
-            var len = sb.Length;
-            while (len > 0 && char.IsWhiteSpace(sb[len - 1])) len--;
-            if (len > 0 && sb[len - 1] == ',')
-                sb.Length = len - 1;
-
-            sb.Append(closer);
-            modified = true;
-        }
-
-        if (!modified)
-            return json;
-
-        if (sb.Length > json.Length)
-            hints.Add("closed truncated JSON structure");
-
-        return sb.ToString();
+        return inString;
     }
 }

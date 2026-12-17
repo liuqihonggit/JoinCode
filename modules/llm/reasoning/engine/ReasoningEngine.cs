@@ -139,14 +139,37 @@ public sealed class ReasoningEngine : IReasoningEngine {
     /// <param name="evidence">证据记录</param>
     /// <param name="claimId">目标假定节点标识</param>
     public void AddEvidence(EvidenceRecord evidence, string claimId) {
+        if (!CanAddEvidence(claimId)) return;
+
+        var node = new DagNode<ReasoningPayload> { Id = evidence.Id, Payload = BuildEvidencePayload(evidence) };
+        var addResult = _dag.AddNode(node);
+        if (!addResult.Success) {
+            _logger.LogWarning("添加证据节点失败: {Error}", addResult.ErrorMessage);
+            return;
+        }
+
+        if (!TryAddEvidenceEdge(evidence, claimId)) return;
+
+        _logger.LogInformation("[{Role}] 提交证据: {Content} (信任度:{Trust})", evidence.SubmittedBy, evidence.Content, evidence.TrustLevel);
+
+        var cone = _coneOrchestrator.GetRole(evidence.SubmittedBy);
+        if (cone is not null) {
+            var fragment = _coneOrchestrator.CreateFragmentFromEvidence(evidence.SubmittedBy, evidence);
+            cone.AddFragment(fragment);
+        }
+
+        _bayesianUpdater.UpdateFromEvidence(evidence);
+    }
+
+    private bool CanAddEvidence(string claimId) {
         if (_options.IsNodeLimitReached(_dag.Nodes.Count)) {
             _logger.LogWarning("已达到节点数上限 ({MaxNodes})，无法添加更多证据", _options.MaxNodes);
-            return;
+            return false;
         }
 
         if (!_dag.Nodes.ContainsKey(claimId)) {
             _logger.LogWarning("目标假定不存在: {ClaimId}", claimId);
-            return;
+            return false;
         }
 
         var existingEvidenceCount = _dag.Edges.Values
@@ -154,29 +177,26 @@ public sealed class ReasoningEngine : IReasoningEngine {
         if (_options.IsEvidenceLimitReached(existingEvidenceCount)) {
             _logger.LogWarning("假定 {ClaimId} 已达到证据数上限 ({MaxEvidence})，无法添加更多证据",
                 claimId, _options.MaxEvidencePerClaim);
-            return;
+            return false;
         }
 
-        var payload = new ReasoningPayload {
-            Id = evidence.Id,
-            Type = ReasoningNodeType.Evidence,
-            Content = evidence.Content,
-            State = DataState.Verified,
-            Category = evidence.Category,
-            TrustLevel = evidence.TrustLevel,
-            SubmittedBy = evidence.SubmittedBy,
-            Source = evidence.Source,
-            SourceUrl = evidence.SourceUrl,
-            Weight = evidence.Weight,
-        };
+        return true;
+    }
 
-        var node = new DagNode<ReasoningPayload> { Id = evidence.Id, Payload = payload };
-        var addResult = _dag.AddNode(node);
-        if (!addResult.Success) {
-            _logger.LogWarning("添加证据节点失败: {Error}", addResult.ErrorMessage);
-            return;
-        }
+    private static ReasoningPayload BuildEvidencePayload(EvidenceRecord evidence) => new() {
+        Id = evidence.Id,
+        Type = ReasoningNodeType.Evidence,
+        Content = evidence.Content,
+        State = DataState.Verified,
+        Category = evidence.Category,
+        TrustLevel = evidence.TrustLevel,
+        SubmittedBy = evidence.SubmittedBy,
+        Source = evidence.Source,
+        SourceUrl = evidence.SourceUrl,
+        Weight = evidence.Weight,
+    };
 
+    private bool TryAddEvidenceEdge(EvidenceRecord evidence, string claimId) {
         var edgeLabel = evidence.SubmittedBy == AgentRole.Defender ? "REFUTES" : "SUPPORTS";
         var edge = new DagEdge {
             FromId = evidence.Id,
@@ -189,18 +209,10 @@ public sealed class ReasoningEngine : IReasoningEngine {
         if (!edgeResult.Success) {
             _logger.LogWarning("添加证据边失败: {Error} (可能产生环)", edgeResult.ErrorMessage);
             _dag.RemoveNode(evidence.Id);
-            return;
+            return false;
         }
 
-        _logger.LogInformation("[{Role}] 提交证据: {Content} (信任度:{Trust})", evidence.SubmittedBy, evidence.Content, evidence.TrustLevel);
-
-        var cone = _coneOrchestrator.GetRole(evidence.SubmittedBy);
-        if (cone is not null) {
-            var fragment = _coneOrchestrator.CreateFragmentFromEvidence(evidence.SubmittedBy, evidence);
-            cone.AddFragment(fragment);
-        }
-
-        _bayesianUpdater.UpdateFromEvidence(evidence);
+        return true;
     }
 
     /// <summary>
@@ -228,61 +240,22 @@ public sealed class ReasoningEngine : IReasoningEngine {
         _budget.IncrementRound();
         RecordTokenUsage(_options.RoundOverheadTokens);
 
-        var context = new ReasoningContext {
-            AllItems = GetAllItems(),
-            AllEvidence = GetAllEvidence(),
-            Dag = _dag,
-            Options = _options,
-            ConeOrchestrator = _coneOrchestrator,
-
-        };
-
         if (_agents.TryGetValue(AgentRole.Prosecutor, out var prosecutor)) {
-            var prosAction = await prosecutor.ReasonAsync(context, ct).ConfigureAwait(false);
+            var prosAction = await prosecutor.ReasonAsync(CreateReasoningContext(), ct).ConfigureAwait(false);
             ApplyAgentAction(prosAction);
         }
 
-        if (_coneOrchestrator.GetRole(AgentRole.Defender) is { } defCone &&
-            _coneOrchestrator.GetRole(AgentRole.Prosecutor) is { } prosCone) {
-            var latestProsFragments = prosCone.ActiveFragmentIds.Take(3).ToList();
-            foreach (var fragId in latestProsFragments) {
-                _coneOrchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, fragId, out _);
-            }
-        }
-
-        context = new ReasoningContext {
-            AllItems = GetAllItems(),
-            AllEvidence = GetAllEvidence(),
-            Dag = _dag,
-            Options = _options,
-            ConeOrchestrator = _coneOrchestrator,
-
-        };
+        TransferConeFragments(AgentRole.Prosecutor, AgentRole.Defender);
 
         if (_agents.TryGetValue(AgentRole.Defender, out var defender)) {
-            var defAction = await defender.ReasonAsync(context, ct).ConfigureAwait(false);
+            var defAction = await defender.ReasonAsync(CreateReasoningContext(), ct).ConfigureAwait(false);
             ApplyAgentAction(defAction);
         }
 
-        if (_coneOrchestrator.GetRole(AgentRole.Judge) is { } judgeCone &&
-            _coneOrchestrator.GetRole(AgentRole.Defender) is { } defCone2) {
-            var latestDefFragments = defCone2.ActiveFragmentIds.Take(3).ToList();
-            foreach (var fragId in latestDefFragments) {
-                _coneOrchestrator.TryTransferFragment(AgentRole.Defender, AgentRole.Judge, fragId, out _);
-            }
-        }
-
-        context = new ReasoningContext {
-            AllItems = GetAllItems(),
-            AllEvidence = GetAllEvidence(),
-            Dag = _dag,
-            Options = _options,
-            ConeOrchestrator = _coneOrchestrator,
-
-        };
+        TransferConeFragments(AgentRole.Defender, AgentRole.Judge);
 
         if (_agents.TryGetValue(AgentRole.Judge, out var judge)) {
-            var judgeAction = await judge.ReasonAsync(context, ct).ConfigureAwait(false);
+            var judgeAction = await judge.ReasonAsync(CreateReasoningContext(), ct).ConfigureAwait(false);
             ApplyVerdicts(judgeAction.Verdicts);
         }
 
@@ -291,6 +264,26 @@ public sealed class ReasoningEngine : IReasoningEngine {
         }
 
         _lastRunAt = DateTime.UtcNow;
+    }
+
+    private ReasoningContext CreateReasoningContext() =>
+        new() {
+            AllItems = GetAllItems(),
+            AllEvidence = GetAllEvidence(),
+            Dag = _dag,
+            Options = _options,
+            ConeOrchestrator = _coneOrchestrator,
+        };
+
+    private void TransferConeFragments(AgentRole fromRole, AgentRole toRole) {
+        if (_coneOrchestrator.GetRole(toRole) is not { } toCone ||
+            _coneOrchestrator.GetRole(fromRole) is not { } fromCone) {
+            return;
+        }
+        var latestFragments = fromCone.ActiveFragmentIds.Take(3).ToList();
+        foreach (var fragId in latestFragments) {
+            _coneOrchestrator.TryTransferFragment(fromRole, toRole, fragId, out _);
+        }
     }
 
     /// <summary>

@@ -27,43 +27,11 @@ internal static class JsonNumberRepair {
                 continue;
             }
 
-            if (i + 7 < json.Length && json.AsSpan(i, 8) is "Infinity") {
-                var before = i > 0 ? json[i - 1] : '\0';
-                var afterIdx = i + 8;
-                var after = afterIdx < json.Length ? json[afterIdx] : '\0';
-                if (!IsAlphaNumeric(before) && !IsAlphaNumeric(after)) {
-                    result.Append("\"Infinity\"");
-                    changed = true;
-                    literals.Add("Infinity");
-                    i += 8;
-                    continue;
-                }
-            }
-
-            if (i + 8 < json.Length && json.AsSpan(i, 9) is "-Infinity") {
-                var before = i > 0 ? json[i - 1] : '\0';
-                var afterIdx = i + 9;
-                var after = afterIdx < json.Length ? json[afterIdx] : '\0';
-                if (!IsAlphaNumeric(before) && !IsAlphaNumeric(after)) {
-                    result.Append("\"-Infinity\"");
-                    changed = true;
-                    literals.Add("-Infinity");
-                    i += 9;
-                    continue;
-                }
-            }
-
-            if (i + 2 < json.Length && json.AsSpan(i, 3) is "NaN") {
-                var before = i > 0 ? json[i - 1] : '\0';
-                var afterIdx = i + 3;
-                var after = afterIdx < json.Length ? json[afterIdx] : '\0';
-                if (!IsAlphaNumeric(before) && !IsAlphaNumeric(after)) {
-                    result.Append("\"NaN\"");
-                    changed = true;
-                    literals.Add("NaN");
-                    i += 3;
-                    continue;
-                }
+            if (TryConvertNamedFloatLiteral(json, ref i, result, literals, "Infinity")
+                || TryConvertNamedFloatLiteral(json, ref i, result, literals, "-Infinity")
+                || TryConvertNamedFloatLiteral(json, ref i, result, literals, "NaN")) {
+                changed = true;
+                continue;
             }
 
             result.Append(json[i]);
@@ -74,6 +42,26 @@ internal static class JsonNumberRepair {
             hints.Add($"quoted named floating-point literal(s): {string.Join(", ", literals)}");
 
         return result.ToString();
+    }
+
+    private static bool TryConvertNamedFloatLiteral(
+        string json, ref int i, StringBuilder result, List<string> literals, string literal) {
+        var length = literal.Length;
+        if (i + length > json.Length || !json.AsSpan(i, length).Equals(literal.AsSpan(), StringComparison.Ordinal))
+            return false;
+
+        var before = i > 0 ? json[i - 1] : '\0';
+        var afterIdx = i + length;
+        var after = afterIdx < json.Length ? json[afterIdx] : '\0';
+        if (IsAlphaNumeric(before) || IsAlphaNumeric(after))
+            return false;
+
+        result.Append('"');
+        result.Append(literal);
+        result.Append('"');
+        literals.Add(literal);
+        i += length;
+        return true;
     }
     internal static bool IsAlphaNumeric(char c) =>
         c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '_';

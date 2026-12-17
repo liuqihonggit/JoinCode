@@ -74,11 +74,7 @@ public sealed partial class ConfigToolHandlers {
         try {
             // 对齐 TS: isSupported — 未知 key 拒绝
             if (!ConfigKeyRegistry.IsSupported(setting)) {
-                var diagnostic = BuildUnknownSettingDiagnostic(setting);
-                return ToolResultBuilder.Error()
-                    .WithText(diagnostic.FormattedMessage)
-                    .WithDiagnostic(diagnostic)
-                    .Build();
+                return BuildDiagnosticError(BuildUnknownSettingDiagnostic(setting));
             }
 
             var config = ConfigKeyRegistry.Get(setting)
@@ -87,40 +83,14 @@ public sealed partial class ConfigToolHandlers {
 
             // 对齐 TS: boolean 强转
             if (config.Type == "boolean") {
-                var lower = value.ToLowerInvariant().Trim();
-                if (lower is "true")
-                    finalValue = "true";
-                else if (lower is "false")
-                    finalValue = "false";
-                else {
-                    var boolDiag = BuildInvalidBooleanValueDiagnostic(setting, value);
-                    return ToolResultBuilder.Error()
-                        .WithText(boolDiag.FormattedMessage)
-                        .WithDiagnostic(boolDiag)
-                        .Build();
+                if (!TryNormalizeBooleanValue(value, out finalValue)) {
+                    return BuildDiagnosticError(BuildInvalidBooleanValueDiagnostic(setting, value));
                 }
             }
 
-            // 对齐 TS: options 校验
-            var options = ConfigKeyRegistry.OptionsOf(setting);
-            if (options is not null && !options.Contains(finalValue)) {
-                var optionsDiag = BuildInvalidOptionValueDiagnostic(setting, value, options);
-                return ToolResultBuilder.Error()
-                    .WithText(optionsDiag.FormattedMessage)
-                    .WithDiagnostic(optionsDiag)
-                    .Build();
-            }
-
-            // 对齐 TS: validateOnWrite — 异步验证
-            if (config.ValidateOnWrite is not null) {
-                var (valid, error) = await config.ValidateOnWrite(finalValue).ConfigureAwait(false);
-                if (!valid) {
-                    var validateDiag = BuildValidateOnWriteFailedDiagnostic(setting, finalValue, error);
-                    return ToolResultBuilder.Error()
-                        .WithText(validateDiag.FormattedMessage)
-                        .WithDiagnostic(validateDiag)
-                        .Build();
-                }
+            var valueDiag = await ValidateSetValueAsync(config, setting, value, finalValue).ConfigureAwait(false);
+            if (valueDiag is not null) {
+                return BuildDiagnosticError(valueDiag);
             }
 
             // 写入 — 对齐 TS: global → saveGlobalConfig, settings → updateSettingsForSource
@@ -130,11 +100,7 @@ public sealed partial class ConfigToolHandlers {
             var success = await _configService.SetAsync(setting, finalValue, source, config.AppStateKey, cancellationToken).ConfigureAwait(false);
 
             if (!success) {
-                var setFailedDiag = BuildSetFailedDiagnostic(setting, finalValue);
-                return ToolResultBuilder.Error()
-                    .WithText(setFailedDiag.FormattedMessage)
-                    .WithDiagnostic(setFailedDiag)
-                    .Build();
+                return BuildDiagnosticError(BuildSetFailedDiagnostic(setting, finalValue));
             }
 
             _logger?.LogInformation("Config changed: {Setting} = {Value} (was {Previous})", setting, finalValue, previousValue);
@@ -148,6 +114,37 @@ public sealed partial class ConfigToolHandlers {
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return ToolExceptionDiagnosticHelper.BuildErrorResult("config_set", ex, _logger, "setting", setting, new DiagnosticDetail("value", value));
         }
+    }
+
+    private static ToolResult BuildDiagnosticError(ToolDiagnostic diagnostic) =>
+        ToolResultBuilder.Error()
+            .WithText(diagnostic.FormattedMessage)
+            .WithDiagnostic(diagnostic)
+            .Build();
+
+    private static bool TryNormalizeBooleanValue(string value, out string normalized) {
+        var lower = value.ToLowerInvariant().Trim();
+        if (lower is "true" or "false") {
+            normalized = lower;
+            return true;
+        }
+        normalized = value;
+        return false;
+    }
+
+    private async Task<ToolDiagnostic?> ValidateSetValueAsync(
+        ConfigSetting config, string setting, string value, string finalValue) {
+        // 对齐 TS: options 校验
+        var options = ConfigKeyRegistry.OptionsOf(setting);
+        if (options is not null && !options.Contains(finalValue)) {
+            return BuildInvalidOptionValueDiagnostic(setting, value, options);
+        }
+
+        // 对齐 TS: validateOnWrite — 异步验证
+        if (config.ValidateOnWrite is null) return null;
+
+        var (valid, error) = await config.ValidateOnWrite(finalValue).ConfigureAwait(false);
+        return valid ? null : BuildValidateOnWriteFailedDiagnostic(setting, finalValue, error);
     }
 
     /// <summary>

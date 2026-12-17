@@ -83,8 +83,15 @@ public sealed partial class HttpTransport : TransportBase, IMcpTransport {
         }
 
         var json = Encoding.UTF8.GetString(payload.Span);
+        using var request = await BuildSendRequestAsync(json, ct).ConfigureAwait(false);
+        using var response = await _httpClient.SendAsync(
+            request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, _options.Endpoint);
+        await HandleResponseAsync(response, ct).ConfigureAwait(false);
+    }
+
+    private async Task<HttpRequestMessage> BuildSendRequestAsync(string json, CancellationToken ct) {
+        var request = new HttpRequestMessage(HttpMethod.Post, _options.Endpoint);
         request.Content = new StringContent(json, Encoding.UTF8, "application/json");
 
         request.Headers.Accept.Clear();
@@ -102,9 +109,10 @@ public sealed partial class HttpTransport : TransportBase, IMcpTransport {
             request.Headers.TryAddWithoutValidation(key, value);
         }
 
-        using var response = await _httpClient.SendAsync(
-            request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        return request;
+    }
 
+    private async Task HandleResponseAsync(HttpResponseMessage response, CancellationToken ct) {
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound) {
             var wasStateful = !string.IsNullOrEmpty(_sessionId);
             _sessionId = null;

@@ -86,6 +86,14 @@ public sealed class DiagCommand : ChatCommandBase {
         }
 
         TerminalHelper.WriteLine($"═══ 崩溃快照 {snapshot.Id:N} ═══");
+        WriteSnapshotHeader(snapshot);
+        WriteExceptionChain(snapshot);
+        WriteStackTrace(snapshot);
+        WriteExecutionContext(snapshot);
+        WriteTagsAndAttachments(snapshot);
+    }
+
+    private static void WriteSnapshotHeader(CrashSnapshot snapshot) {
         TerminalHelper.WriteLine($"围栏:   {snapshot.FenceName}");
         TerminalHelper.WriteLine($"严重度: {snapshot.Severity.ToValue()}");
         TerminalHelper.WriteLine($"状态:   {snapshot.State}");
@@ -99,43 +107,51 @@ public sealed class DiagCommand : ChatCommandBase {
         if (snapshot.ErrorCategory is not null)
             TerminalHelper.WriteLine($"错误类别: {snapshot.ErrorCategory}");
         TerminalHelper.WriteLine();
+    }
 
-        if (snapshot.ExceptionChain.Depth > 1) {
-            TerminalHelper.WriteLine($"异常链 (深度 {snapshot.ExceptionChain.Depth}):");
-            foreach (var frame in snapshot.ExceptionChain.Frames) {
-                var prefix = frame.Depth == 0 ? "→" : "↳";
-                TerminalHelper.WriteLine($"  {prefix} [{frame.Depth}] {frame.ExceptionType}: {frame.Message}");
-                if (frame.ErrorCode is not null)
-                    TerminalHelper.WriteLine($"       错误码: {frame.ErrorCode}");
-            }
-            TerminalHelper.WriteLine();
+    private static void WriteExceptionChain(CrashSnapshot snapshot) {
+        if (snapshot.ExceptionChain.Depth <= 1) return;
+
+        TerminalHelper.WriteLine($"异常链 (深度 {snapshot.ExceptionChain.Depth}):");
+        foreach (var frame in snapshot.ExceptionChain.Frames) {
+            var prefix = frame.Depth == 0 ? "→" : "↳";
+            TerminalHelper.WriteLine($"  {prefix} [{frame.Depth}] {frame.ExceptionType}: {frame.Message}");
+            if (frame.ErrorCode is not null)
+                TerminalHelper.WriteLine($"       错误码: {frame.ErrorCode}");
         }
+        TerminalHelper.WriteLine();
+    }
 
-        if (snapshot.StackTrace is not null) {
-            TerminalHelper.WriteLine("堆栈:");
-            var lines = snapshot.StackTrace.Split('\n');
-            foreach (var line in lines.Take(15))
-                TerminalHelper.WriteLine($"  {line.TrimEnd('\r')}");
-            if (lines.Length > 15)
-                TerminalHelper.WriteLine($"  ... (共 {lines.Length} 行)");
-            TerminalHelper.WriteLine();
-        }
+    private static void WriteStackTrace(CrashSnapshot snapshot) {
+        if (snapshot.StackTrace is null) return;
 
+        TerminalHelper.WriteLine("堆栈:");
+        var lines = snapshot.StackTrace.Split('\n');
+        foreach (var line in lines.Take(15))
+            TerminalHelper.WriteLine($"  {line.TrimEnd('\r')}");
+        if (lines.Length > 15)
+            TerminalHelper.WriteLine($"  ... (共 {lines.Length} 行)");
+        TerminalHelper.WriteLine();
+    }
+
+    private static void WriteExecutionContext(CrashSnapshot snapshot) {
         var ctx = snapshot.ExecutionContext;
-        if (ctx.OperationName is not null || ctx.ToolName is not null || ctx.TurnIndex is not null) {
-            TerminalHelper.WriteLine("执行上下文:");
-            if (ctx.OperationName is not null) TerminalHelper.WriteLine($"  操作: {ctx.OperationName}");
-            if (ctx.ToolName is not null) TerminalHelper.WriteLine($"  工具: {ctx.ToolName}");
-            if (ctx.ToolGroup is not null) TerminalHelper.WriteLine($"  工具组: {ctx.ToolGroup}");
-            if (ctx.TurnIndex is not null) TerminalHelper.WriteLine($"  轮次: {ctx.TurnIndex}");
-            if (ctx.RequestId is not null) TerminalHelper.WriteLine($"  请求ID: {ctx.RequestId}");
-            if (ctx.SessionId is not null) TerminalHelper.WriteLine($"  会话ID: {ctx.SessionId}");
-            if (ctx.ModelId is not null) TerminalHelper.WriteLine($"  模型: {ctx.ModelId}");
-            foreach (var (key, value) in ctx.Extra)
-                TerminalHelper.WriteLine($"  {key}: {value}");
-            TerminalHelper.WriteLine();
-        }
+        if (ctx.OperationName is null && ctx.ToolName is null && ctx.TurnIndex is null) return;
 
+        TerminalHelper.WriteLine("执行上下文:");
+        if (ctx.OperationName is not null) TerminalHelper.WriteLine($"  操作: {ctx.OperationName}");
+        if (ctx.ToolName is not null) TerminalHelper.WriteLine($"  工具: {ctx.ToolName}");
+        if (ctx.ToolGroup is not null) TerminalHelper.WriteLine($"  工具组: {ctx.ToolGroup}");
+        if (ctx.TurnIndex is not null) TerminalHelper.WriteLine($"  轮次: {ctx.TurnIndex}");
+        if (ctx.RequestId is not null) TerminalHelper.WriteLine($"  请求ID: {ctx.RequestId}");
+        if (ctx.SessionId is not null) TerminalHelper.WriteLine($"  会话ID: {ctx.SessionId}");
+        if (ctx.ModelId is not null) TerminalHelper.WriteLine($"  模型: {ctx.ModelId}");
+        foreach (var (key, value) in ctx.Extra)
+            TerminalHelper.WriteLine($"  {key}: {value}");
+        TerminalHelper.WriteLine();
+    }
+
+    private static void WriteTagsAndAttachments(CrashSnapshot snapshot) {
         if (snapshot.Tags.Count > 0) {
             TerminalHelper.WriteLine("标签:");
             foreach (var (key, value) in snapshot.Tags)

@@ -34,68 +34,78 @@ public static class CascadeAsyncFixer {
     /// </summary>
     public static async Task<CascadeFixResult> FixCascadeAsync(
         string slnPath, int maxIterations, bool dryRun, CancellationToken ct) {
+        var loop = new FixLoopState();
 
-        var state = CascadeFixState.Initial;
-        var iterations = 0;
-        var totalFixed = 0;
-        var errors = new List<CascadeError>();
-        var buildOutput = string.Empty;
+        while (loop.State is not CascadeFixState.Done and not CascadeFixState.Failed) {
+            await AdvanceAsync(loop, slnPath, maxIterations, dryRun, ct).ConfigureAwait(false);
+        }
 
-        while (state is not CascadeFixState.Done and not CascadeFixState.Failed) {
-            switch (state) {
-                case CascadeFixState.Initial:
-                    if (iterations >= maxIterations) {
-                        Console.WriteLine("  达到最大迭代次数，停止");
-                        state = CascadeFixState.Done;
-                    } else {
-                        iterations++;
-                        Console.WriteLine($"  === 迭代 {iterations} ===");
-                        state = CascadeFixState.Building;
-                    }
-                    break;
+        ReportRemainingErrors(loop.State, loop.Errors);
+        return new CascadeFixResult(loop.Iterations, loop.TotalFixed);
+    }
 
-                case CascadeFixState.Building:
-                    buildOutput = await RunBuildAsync(slnPath, ct).ConfigureAwait(false);
-                    state = CascadeFixState.ParsingErrors;
-                    break;
+    private sealed class FixLoopState {
+        internal CascadeFixState State = CascadeFixState.Initial;
+        internal int Iterations;
+        internal int TotalFixed;
+        internal List<CascadeError> Errors = [];
+        internal string BuildOutput = string.Empty;
+    }
 
-                case CascadeFixState.ParsingErrors:
-                    errors = ParseCascadeErrors(buildOutput);
-                    if (errors.Count == 0) {
-                        Console.WriteLine("  无级联错误，完成！");
-                        state = CascadeFixState.Done;
-                    } else {
-                        Console.WriteLine($"  发现 {errors.Count} 个级联错误");
-                        state = CascadeFixState.Fixing;
-                    }
-                    break;
-
-                case CascadeFixState.Fixing:
-                    var fixedThisRound = await FixErrorsAsync(errors, dryRun, ct).ConfigureAwait(false);
-                    totalFixed += fixedThisRound;
-                    if (fixedThisRound == 0) {
-                        Console.WriteLine("  本轮未修复任何错误，停止以避免死循环");
-                        state = CascadeFixState.Failed;
-                    } else {
-                        state = CascadeFixState.Verifying;
-                    }
-                    break;
-
-                case CascadeFixState.Verifying:
-                    // 重新编译验证
-                    buildOutput = await RunBuildAsync(slnPath, ct).ConfigureAwait(false);
-                    state = CascadeFixState.ParsingErrors;
-                    break;
+    private static async Task AdvanceAsync(FixLoopState loop, string slnPath, int maxIterations, bool dryRun, CancellationToken ct) {
+        switch (loop.State) {
+            case CascadeFixState.Initial:
+            if (loop.Iterations >= maxIterations) {
+                Console.WriteLine("  达到最大迭代次数，停止");
+                loop.State = CascadeFixState.Done;
+            } else {
+                loop.Iterations++;
+                Console.WriteLine($"  === 迭代 {loop.Iterations} ===");
+                loop.State = CascadeFixState.Building;
             }
-        }
+            break;
 
-        if (state == CascadeFixState.Failed && errors.Count > 0) {
-            Console.WriteLine("  剩余错误需要手动处理：");
-            foreach (var e in errors)
-                Console.WriteLine($"    {Path.GetFileName(e.File)}({e.Line},{e.Col}): {e.Code} {e.Message}");
-        }
+            case CascadeFixState.Building:
+            loop.BuildOutput = await RunBuildAsync(slnPath, ct).ConfigureAwait(false);
+            loop.State = CascadeFixState.ParsingErrors;
+            break;
 
-        return new CascadeFixResult(iterations, totalFixed);
+            case CascadeFixState.ParsingErrors:
+            loop.Errors = ParseCascadeErrors(loop.BuildOutput);
+            if (loop.Errors.Count == 0) {
+                Console.WriteLine("  无级联错误，完成！");
+                loop.State = CascadeFixState.Done;
+            } else {
+                Console.WriteLine($"  发现 {loop.Errors.Count} 个级联错误");
+                loop.State = CascadeFixState.Fixing;
+            }
+            break;
+
+            case CascadeFixState.Fixing:
+            var fixedThisRound = await FixErrorsAsync(loop.Errors, dryRun, ct).ConfigureAwait(false);
+            loop.TotalFixed += fixedThisRound;
+            if (fixedThisRound == 0) {
+                Console.WriteLine("  本轮未修复任何错误，停止以避免死循环");
+                loop.State = CascadeFixState.Failed;
+            } else {
+                loop.State = CascadeFixState.Verifying;
+            }
+            break;
+
+            case CascadeFixState.Verifying:
+            // 重新编译验证
+            loop.BuildOutput = await RunBuildAsync(slnPath, ct).ConfigureAwait(false);
+            loop.State = CascadeFixState.ParsingErrors;
+            break;
+        }
+    }
+
+    private static void ReportRemainingErrors(CascadeFixState state, List<CascadeError> errors) {
+        if (state != CascadeFixState.Failed || errors.Count == 0) return;
+
+        Console.WriteLine("  剩余错误需要手动处理：");
+        foreach (var e in errors)
+            Console.WriteLine($"    {Path.GetFileName(e.File)}({e.Line},{e.Col}): {e.Code} {e.Message}");
     }
 
     private static async Task<string> RunBuildAsync(string slnPath, CancellationToken ct) {

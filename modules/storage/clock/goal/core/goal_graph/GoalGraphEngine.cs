@@ -167,34 +167,49 @@ public sealed partial class GoalGraphEngine : ServiceEntity, ISubAgentConcurrenc
         DagNode<GoalNodePayload> dagNode,
         GraphExecutionContext context,
         CancellationToken ct) {
-        var graph = context.Graph;
         var payload = dagNode.Payload;
 
         await ExecuteNodeAsync(nodeId, dagNode, context, ct).ConfigureAwait(false);
         await _stateUpdater.UpdateGoalStateAsync(context).ConfigureAwait(false);
 
         if (payload.Status == GoalNodeStatus.Failed) {
-            context.MarkNodeFailed(nodeId);
-
-            var failureOutcome = _retryHandler.CheckFailureRateTermination(context);
-            if (failureOutcome is not null)
-                return failureOutcome.Value;
-
-            foreach (var edgeId in dagNode.OutEdgeIds) {
-                if (!graph.Dag.Edges.TryGetValue(edgeId, out var edge))
-                    continue;
-                if (edge.Label.Length > 0)
-                    continue;
-                if (!context.IsNodeFinished(edge.ToId)) {
-                    context.ReadyQueue.Enqueue(edge.ToId);
-                }
-            }
-
-            if (graph.IsEndNode(nodeId))
-                return NodeCompletionOutcome.GoalUnmet;
-
-            return NodeCompletionOutcome.Continue;
+            return HandleFailedNode(nodeId, dagNode, context);
         }
+
+        return await HandleCompletedNodeAsync(nodeId, dagNode, context, ct).ConfigureAwait(false);
+    }
+
+    private NodeCompletionOutcome HandleFailedNode(string nodeId, DagNode<GoalNodePayload> dagNode, GraphExecutionContext context) {
+        var graph = context.Graph;
+        context.MarkNodeFailed(nodeId);
+
+        var failureOutcome = _retryHandler.CheckFailureRateTermination(context);
+        if (failureOutcome is not null)
+            return failureOutcome.Value;
+
+        foreach (var edgeId in dagNode.OutEdgeIds) {
+            if (!graph.Dag.Edges.TryGetValue(edgeId, out var edge))
+                continue;
+            if (edge.Label.Length > 0)
+                continue;
+            if (!context.IsNodeFinished(edge.ToId)) {
+                context.ReadyQueue.Enqueue(edge.ToId);
+            }
+        }
+
+        if (graph.IsEndNode(nodeId))
+            return NodeCompletionOutcome.GoalUnmet;
+
+        return NodeCompletionOutcome.Continue;
+    }
+
+    private async Task<NodeCompletionOutcome> HandleCompletedNodeAsync(
+        string nodeId,
+        DagNode<GoalNodePayload> dagNode,
+        GraphExecutionContext context,
+        CancellationToken ct) {
+        var payload = dagNode.Payload;
+        var graph = context.Graph;
 
         context.MarkNodeCompleted(nodeId);
 

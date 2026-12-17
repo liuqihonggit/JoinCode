@@ -43,42 +43,50 @@ public sealed partial class AgentToolHandlers {
         [McpToolParameter("Agent ID or name")] string agent_id,
         CancellationToken cancellationToken = default) {
         if (string.IsNullOrWhiteSpace(agent_id)) {
-            var idDiag = AgentDiagnostics.BuildAgentIdEmptyDiagnostic();
-            return ToolResultBuilder.Error()
-                .WithText(idDiag.FormattedMessage)
-                .WithDiagnostic(idDiag)
-                .Build();
+            return ErrorFromDiagnostic(AgentDiagnostics.BuildAgentIdEmptyDiagnostic());
         }
 
         var agent = await _agentService.GetAgentAsync(agent_id, cancellationToken).ConfigureAwait(false);
 
         if (agent == null && await TryLoadDryRunStateAsync(agent_id).ConfigureAwait(false) is { } dryState) {
-            var dryResponse = new System.Text.StringBuilder();
-            dryResponse.AppendLine($"Agent status: {dryState.Status}");
-            dryResponse.AppendLine($"Agent ID: {dryState.Id}");
-            dryResponse.AppendLine($"Description: {dryState.Description}");
-            dryResponse.AppendLine($"Started at: {dryState.StartedAt:yyyy-MM-dd HH:mm:ss}");
-            if (dryState.CompletedAt.HasValue)
-                dryResponse.AppendLine($"Completed at: {dryState.CompletedAt.Value:yyyy-MM-dd HH:mm:ss}");
-            if (!string.IsNullOrEmpty(dryState.Prompt))
-                dryResponse.AppendLine($"Prompt: {dryState.Prompt}");
-            if (!string.IsNullOrEmpty(dryState.IsolationMode))
-                dryResponse.AppendLine($"Isolation: {dryState.IsolationMode}");
-            if (!string.IsNullOrEmpty(dryState.WorktreePath))
-                dryResponse.AppendLine($"WorktreePath: {dryState.WorktreePath}");
-            if (!string.IsNullOrEmpty(dryState.WorktreeBranch))
-                dryResponse.AppendLine($"WorktreeBranch: {dryState.WorktreeBranch}");
-            return ToolResultBuilder.Success().WithText(dryResponse.ToString()).Build();
+            return ToolResultBuilder.Success().WithText(BuildDryRunStatusText(dryState)).Build();
         }
 
         if (agent == null) {
-            var notFoundDiag = AgentDiagnostics.BuildAgentNotFoundDiagnostic(agent_id);
-            return ToolResultBuilder.Error()
-                .WithText(notFoundDiag.FormattedMessage)
-                .WithDiagnostic(notFoundDiag)
-                .Build();
+            return ErrorFromDiagnostic(AgentDiagnostics.BuildAgentNotFoundDiagnostic(agent_id));
         }
 
+        return ToolResultBuilder.Success()
+            .WithText(BuildAgentStatusText(agent))
+            .Build();
+    }
+
+    private static ToolResult ErrorFromDiagnostic(ToolDiagnostic diag) =>
+        ToolResultBuilder.Error()
+            .WithText(diag.FormattedMessage)
+            .WithDiagnostic(diag)
+            .Build();
+
+    private static string BuildDryRunStatusText(DryRunAgentState dryState) {
+        var dryResponse = new System.Text.StringBuilder();
+        dryResponse.AppendLine($"Agent status: {dryState.Status}");
+        dryResponse.AppendLine($"Agent ID: {dryState.Id}");
+        dryResponse.AppendLine($"Description: {dryState.Description}");
+        dryResponse.AppendLine($"Started at: {dryState.StartedAt:yyyy-MM-dd HH:mm:ss}");
+        if (dryState.CompletedAt.HasValue)
+            dryResponse.AppendLine($"Completed at: {dryState.CompletedAt.Value:yyyy-MM-dd HH:mm:ss}");
+        if (!string.IsNullOrEmpty(dryState.Prompt))
+            dryResponse.AppendLine($"Prompt: {dryState.Prompt}");
+        if (!string.IsNullOrEmpty(dryState.IsolationMode))
+            dryResponse.AppendLine($"Isolation: {dryState.IsolationMode}");
+        if (!string.IsNullOrEmpty(dryState.WorktreePath))
+            dryResponse.AppendLine($"WorktreePath: {dryState.WorktreePath}");
+        if (!string.IsNullOrEmpty(dryState.WorktreeBranch))
+            dryResponse.AppendLine($"WorktreeBranch: {dryState.WorktreeBranch}");
+        return dryResponse.ToString();
+    }
+
+    private static string BuildAgentStatusText(AgentInfo agent) {
         var response = new System.Text.StringBuilder();
         response.AppendLine($"Agent status: {agent.Status}");
         response.AppendLine($"Agent ID: {agent.Id}");
@@ -102,9 +110,7 @@ public sealed partial class AgentToolHandlers {
             response.AppendLine(agent.Output);
         }
 
-        return ToolResultBuilder.Success()
-            .WithText(response.ToString())
-            .Build();
+        return response.ToString();
     }
 
     /// <summary>

@@ -40,54 +40,18 @@ internal sealed class GlobMatcher {
             var current = pattern[index];
             switch (current) {
                 case '*':
-                    if (index + 1 < pattern.Length && pattern[index + 1] == '*') {
-                        // "**/" 允许零层目录，"**" 单独出现时跨任意层级。
-                        if (index + 2 < pattern.Length && pattern[index + 2] == '/') {
-                            output.Append("(?:.*/)?");
-                            index += 3;
-                        } else {
-                            output.Append(".*");
-                            index += 2;
-                        }
-                    } else {
-                        output.Append("[^/]*");
-                        index++;
-                    }
+                    index = TranslateStar(pattern, index, output);
                     break;
                 case '?':
                     output.Append("[^/]");
                     index++;
                     break;
-                case '[': {
-                    var closing = pattern.IndexOf(']', index + 1);
-                    if (closing < 0) {
-                        output.Append(Regex.Escape("["));
-                        index++;
-                        break;
-                    }
-                    var content = pattern[(index + 1)..closing];
-                    if (content.StartsWith('!')) content = "^" + content[1..];
-                    output.Append('[').Append(content).Append(']');
-                    index = closing + 1;
+                case '[':
+                    index = TranslateCharClass(pattern, index, output);
                     break;
-                }
-                case '{': {
-                    var closing = pattern.IndexOf('}', index + 1);
-                    if (closing < 0) {
-                        output.Append(Regex.Escape("{"));
-                        index++;
-                        break;
-                    }
-                    var alternatives = pattern[(index + 1)..closing].Split(',');
-                    output.Append("(?:");
-                    for (var i = 0; i < alternatives.Length; i++) {
-                        if (i > 0) output.Append('|');
-                        output.Append(Translate(alternatives[i]));
-                    }
-                    output.Append(')');
-                    index = closing + 1;
+                case '{':
+                    index = TranslateAlternatives(pattern, index, output);
                     break;
-                }
                 default:
                     output.Append(Regex.Escape(current.ToString()));
                     index++;
@@ -95,5 +59,47 @@ internal sealed class GlobMatcher {
             }
         }
         return output.ToString();
+    }
+
+    private static int TranslateStar(string pattern, int index, StringBuilder output) {
+        if (index + 1 < pattern.Length && pattern[index + 1] == '*') {
+            // "**/" 允许零层目录，"**" 单独出现时跨任意层级。
+            if (index + 2 < pattern.Length && pattern[index + 2] == '/') {
+                output.Append("(?:.*/)?");
+                return index + 3;
+            }
+            output.Append(".*");
+            return index + 2;
+        }
+        output.Append("[^/]*");
+        return index + 1;
+    }
+
+    private static int TranslateCharClass(string pattern, int index, StringBuilder output) {
+        var closing = pattern.IndexOf(']', index + 1);
+        if (closing < 0) {
+            output.Append(Regex.Escape("["));
+            return index + 1;
+        }
+        var content = pattern[(index + 1)..closing];
+        if (content.StartsWith('!')) content = "^" + content[1..];
+        output.Append('[').Append(content).Append(']');
+        return closing + 1;
+    }
+
+    private static int TranslateAlternatives(string pattern, int index, StringBuilder output) {
+        var closing = pattern.IndexOf('}', index + 1);
+        if (closing < 0) {
+            output.Append(Regex.Escape("{"));
+            return index + 1;
+        }
+        var alternatives = pattern[(index + 1)..closing].Split(',');
+        output.Append("(?:");
+        for (var i = 0; i < alternatives.Length; i++) {
+            if (i > 0) output.Append('|');
+            output.Append(Translate(alternatives[i]));
+        }
+        output.Append(')');
+        return closing + 1;
     }
 }

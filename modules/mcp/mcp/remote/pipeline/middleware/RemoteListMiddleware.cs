@@ -34,58 +34,24 @@ public sealed partial class RemoteListMiddleware : ServiceEntity, IRemoteSyncMid
         try {
             switch (ctx.Operation) {
                 case RemoteSyncOperation.Tools:
-                var toolsResult = await ctx.Client.ListToolsAsync(ct).ConfigureAwait(false);
-                if (!toolsResult.Success) {
-                    ctx.Success = false;
-                    ctx.ErrorMessage = toolsResult.ErrorMessage;
+                if (!await TrySyncToolsAsync(ctx, ct).ConfigureAwait(false)) {
                     await next(ctx, ct).ConfigureAwait(false);
                     return;
                 }
-
-                ctx.ToolsResult = toolsResult;
-                ctx.SyncedNames = toolsResult.GetData()
-                    .Select(t => McpNameNormalizer.BuildMcpToolName(ctx.ClientId, t.Name))
-                    .ToList();
-
-                _logger.LogInformation(
-                    "从远程客户端 {ClientId} 列出了 {Count} 个工具",
-                    ctx.ClientId, toolsResult.GetData().Count);
                 break;
 
                 case RemoteSyncOperation.Resources:
-                var resourcesResult = await ctx.Client.ListResourcesAsync(ct).ConfigureAwait(false);
-                if (!resourcesResult.Success) {
-                    ctx.Success = false;
-                    ctx.ErrorMessage = resourcesResult.ErrorMessage;
+                if (!await TrySyncResourcesAsync(ctx, ct).ConfigureAwait(false)) {
                     await next(ctx, ct).ConfigureAwait(false);
                     return;
                 }
-
-                ctx.SyncedNames = resourcesResult.GetData()
-                    .Select(r => r.Uri)
-                    .ToList();
-
-                _logger.LogInformation(
-                    "从远程客户端 {ClientId} 列出了 {Count} 个资源",
-                    ctx.ClientId, resourcesResult.GetData().Count);
                 break;
 
                 case RemoteSyncOperation.Prompts:
-                var promptsResult = await ctx.Client.ListPromptsAsync(ct).ConfigureAwait(false);
-                if (!promptsResult.Success) {
-                    ctx.Success = false;
-                    ctx.ErrorMessage = promptsResult.ErrorMessage;
+                if (!await TrySyncPromptsAsync(ctx, ct).ConfigureAwait(false)) {
                     await next(ctx, ct).ConfigureAwait(false);
                     return;
                 }
-
-                ctx.SyncedNames = promptsResult.GetData()
-                    .Select(p => p.Name)
-                    .ToList();
-
-                _logger.LogInformation(
-                    "从远程客户端 {ClientId} 列出了 {Count} 个提示模板",
-                    ctx.ClientId, promptsResult.GetData().Count);
                 break;
             }
 
@@ -97,5 +63,66 @@ public sealed partial class RemoteListMiddleware : ServiceEntity, IRemoteSyncMid
         }
 
         await next(ctx, ct).ConfigureAwait(false);
+    }
+
+    private async Task<bool> TrySyncToolsAsync(RemoteSyncContext ctx, CancellationToken ct) {
+        if (ctx.Client is null) return false;
+
+        var toolsResult = await ctx.Client.ListToolsAsync(ct).ConfigureAwait(false);
+        if (!toolsResult.Success) {
+            ctx.Success = false;
+            ctx.ErrorMessage = toolsResult.ErrorMessage;
+            return false;
+        }
+
+        ctx.ToolsResult = toolsResult;
+        ctx.SyncedNames = toolsResult.GetData()
+            .Select(t => McpNameNormalizer.BuildMcpToolName(ctx.ClientId, t.Name))
+            .ToList();
+
+        _logger.LogInformation(
+            "从远程客户端 {ClientId} 列出了 {Count} 个工具",
+            ctx.ClientId, toolsResult.GetData().Count);
+        return true;
+    }
+
+    private async Task<bool> TrySyncResourcesAsync(RemoteSyncContext ctx, CancellationToken ct) {
+        if (ctx.Client is null) return false;
+
+        var resourcesResult = await ctx.Client.ListResourcesAsync(ct).ConfigureAwait(false);
+        if (!resourcesResult.Success) {
+            ctx.Success = false;
+            ctx.ErrorMessage = resourcesResult.ErrorMessage;
+            return false;
+        }
+
+        ctx.SyncedNames = resourcesResult.GetData()
+            .Select(r => r.Uri)
+            .ToList();
+
+        _logger.LogInformation(
+            "从远程客户端 {ClientId} 列出了 {Count} 个资源",
+            ctx.ClientId, resourcesResult.GetData().Count);
+        return true;
+    }
+
+    private async Task<bool> TrySyncPromptsAsync(RemoteSyncContext ctx, CancellationToken ct) {
+        if (ctx.Client is null) return false;
+
+        var promptsResult = await ctx.Client.ListPromptsAsync(ct).ConfigureAwait(false);
+        if (!promptsResult.Success) {
+            ctx.Success = false;
+            ctx.ErrorMessage = promptsResult.ErrorMessage;
+            return false;
+        }
+
+        ctx.SyncedNames = promptsResult.GetData()
+            .Select(p => p.Name)
+            .ToList();
+
+        _logger.LogInformation(
+            "从远程客户端 {ClientId} 列出了 {Count} 个提示模板",
+            ctx.ClientId, promptsResult.GetData().Count);
+        return true;
     }
 }

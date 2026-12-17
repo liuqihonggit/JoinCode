@@ -59,42 +59,12 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
             var todo = BuildTodoItem(todoId, todoInput, todoPriority, existingTodo, _clock.GetUtcNow(), _clock.GetUtcNow());
 
             if (existingTodo == null) {
-                createdCount++;
-                var addResult = _todoDag.AddNode(new DagNode<TodoItem> { Id = todoId, Payload = todo });
-                if (addResult.Success && todo.DependsOn is { Count: > 0 } && HasCycleDependency(todoId, todo.DependsOn)) {
-                    _todoDag.RemoveNode(todoId);
-                    createdCount--;
-                    deletedCount++;
-                    goto NextItem;
-                }
-
-                if (_taskRuntime != null) {
-                    pendingTasks.Add(_taskRuntime.CreateTaskAsync(new RuntimeTaskInput {
-                        Description = todoInput.Content,
-                        Priority = MapPriority(todoPriority),
-                        GoalId = todoInput.ParentId,
-                        IsLightweight = true,
-                        IsDurable = false
-                    }, cancellationToken));
-                }
+                if (AddTodoItem(todoId, todo, todoInput, todoPriority, pendingTasks, cancellationToken)) createdCount++;
+                else deletedCount++;
             } else {
+                UpdateTodoItem(todoId, todo, todoInput, todoPriority, pendingTasks, cancellationToken);
                 updatedCount++;
-                _todoDag.RemoveNode(todoId);
-                _todoDag.AddNode(new DagNode<TodoItem> { Id = todoId, Payload = todo });
-                if (todo.DependsOn is { Count: > 0 }) {
-                    AddDependencyEdges(todoId, todo.DependsOn);
-                }
-
-                if (_taskRuntime != null) {
-                    pendingTasks.Add(_taskRuntime.UpdateTaskAsync(todoId, new RuntimeTaskUpdate {
-                        Description = todoInput.Content,
-                        Status = MapStatus(todoInput.Status),
-                        Priority = MapPriority(todoPriority)
-                    }, cancellationToken));
-                }
             }
-
-        NextItem:;
         }
 
         if (pendingTasks.Count > 0) {
@@ -107,6 +77,43 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
         await SaveTodosAsync(cancellationToken).ConfigureAwait(false);
 
         return new TodoServiceResult(true, createdCount, updatedCount, deletedCount, allTodos);
+    }
+
+    /// <summary>新增待办并创建运行期任务；返回 false 表示依赖成环被撤销（计入 deleted）。</summary>
+    private bool AddTodoItem(string todoId, TodoItem todo, TodoItemInput todoInput, string todoPriority, List<Task> pendingTasks, CancellationToken cancellationToken) {
+        var addResult = _todoDag.AddNode(new DagNode<TodoItem> { Id = todoId, Payload = todo });
+        if (addResult.Success && todo.DependsOn is { Count: > 0 } && HasCycleDependency(todoId, todo.DependsOn)) {
+            _todoDag.RemoveNode(todoId);
+            return false;
+        }
+
+        if (_taskRuntime != null) {
+            pendingTasks.Add(_taskRuntime.CreateTaskAsync(new RuntimeTaskInput {
+                Description = todoInput.Content,
+                Priority = MapPriority(todoPriority),
+                GoalId = todoInput.ParentId,
+                IsLightweight = true,
+                IsDurable = false
+            }, cancellationToken));
+        }
+        return true;
+    }
+
+    /// <summary>更新已存在的待办并重建依赖边。</summary>
+    private void UpdateTodoItem(string todoId, TodoItem todo, TodoItemInput todoInput, string todoPriority, List<Task> pendingTasks, CancellationToken cancellationToken) {
+        _todoDag.RemoveNode(todoId);
+        _todoDag.AddNode(new DagNode<TodoItem> { Id = todoId, Payload = todo });
+        if (todo.DependsOn is { Count: > 0 }) {
+            AddDependencyEdges(todoId, todo.DependsOn);
+        }
+
+        if (_taskRuntime != null) {
+            pendingTasks.Add(_taskRuntime.UpdateTaskAsync(todoId, new RuntimeTaskUpdate {
+                Description = todoInput.Content,
+                Status = MapStatus(todoInput.Status),
+                Priority = MapPriority(todoPriority)
+            }, cancellationToken));
+        }
     }
 
     /// <inheritdoc />

@@ -92,61 +92,75 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
         if (consumer is null)
             return;
 
-        if (_forkManager is not null) {
-            try {
-                var forks = await _forkManager.GetActiveForksAsync(ct).ConfigureAwait(false);
-                foreach (var fork in forks) {
-                    consumer.OnBackgroundTask(BackgroundTaskKinds.Fork, fork.ForkId,
-                        NormalizeForkDescription(fork.TaskDescription), MapForkState(fork.State));
-                    if (MapForkState(fork.State) == BackgroundTaskStates.Running)
-                        consumer.OnTaskStarted(fork.ForkId, NormalizeForkDescription(fork.TaskDescription), taskType: "fork");
-                }
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "后台任务泵 fork 快照查询失败，跳过本批");
-            }
-        }
+        await PublishForkSnapshotAsync(consumer, ct).ConfigureAwait(false);
+        await PublishTeammateSnapshotAsync(consumer, ct).ConfigureAwait(false);
+        await PublishShellSnapshotAsync(consumer, ct).ConfigureAwait(false);
+        await PublishToolTaskSnapshotAsync(consumer, ct).ConfigureAwait(false);
+    }
 
-        if (_teammateExecutor is not null) {
-            try {
-                var teammates = await _teammateExecutor.GetActiveTeammateSnapshotsAsync(ct).ConfigureAwait(false);
-                foreach (var teammate in teammates) {
-                    consumer.OnBackgroundTask(BackgroundTaskKinds.Teammate, teammate.TeammateId, teammate.Task ?? string.Empty, BackgroundTaskStates.Running);
-                    consumer.OnTaskStarted(teammate.TeammateId, teammate.Task ?? string.Empty, taskType: "teammate");
-                }
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "后台任务泵 teammate 快照查询失败，跳过本批");
+    private async Task PublishForkSnapshotAsync(IEventConsumer consumer, CancellationToken ct) {
+        if (_forkManager is null)
+            return;
+        try {
+            var forks = await _forkManager.GetActiveForksAsync(ct).ConfigureAwait(false);
+            foreach (var fork in forks) {
+                consumer.OnBackgroundTask(BackgroundTaskKinds.Fork, fork.ForkId,
+                    NormalizeForkDescription(fork.TaskDescription), MapForkState(fork.State));
+                if (MapForkState(fork.State) == BackgroundTaskStates.Running)
+                    consumer.OnTaskStarted(fork.ForkId, NormalizeForkDescription(fork.TaskDescription), taskType: "fork");
             }
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "后台任务泵 fork 快照查询失败，跳过本批");
         }
+    }
 
+    private async Task PublishTeammateSnapshotAsync(IEventConsumer consumer, CancellationToken ct) {
+        if (_teammateExecutor is null)
+            return;
+        try {
+            var teammates = await _teammateExecutor.GetActiveTeammateSnapshotsAsync(ct).ConfigureAwait(false);
+            foreach (var teammate in teammates) {
+                consumer.OnBackgroundTask(BackgroundTaskKinds.Teammate, teammate.TeammateId, teammate.Task ?? string.Empty, BackgroundTaskStates.Running);
+                consumer.OnTaskStarted(teammate.TeammateId, teammate.Task ?? string.Empty, taskType: "teammate");
+            }
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "后台任务泵 teammate 快照查询失败，跳过本批");
+        }
+    }
+
+    private async Task PublishShellSnapshotAsync(IEventConsumer consumer, CancellationToken ct) {
         // ADR 0177: Shell 后台任务也必须出现在同一面板 —— 否则用户在前台根本看不见、也掐不死
-        if (_shellRegistry is not null) {
-            try {
-                var shells = await _shellRegistry.ListTasksAsync(ct).ConfigureAwait(false);
-                foreach (var shell in shells.Where(s => s.Status == TaskExecutionStatus.Running)) {
-                    consumer.OnBackgroundTask(BackgroundTaskKinds.Shell, shell.TaskId, shell.Command, BackgroundTaskStates.Running,
-                        ShellDetail(shell));
-                    consumer.OnTaskStarted(shell.TaskId, shell.Command, taskType: "shell");
-                }
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "后台任务泵 shell 快照查询失败，跳过本批");
+        if (_shellRegistry is null)
+            return;
+        try {
+            var shells = await _shellRegistry.ListTasksAsync(ct).ConfigureAwait(false);
+            foreach (var shell in shells.Where(s => s.Status == TaskExecutionStatus.Running)) {
+                consumer.OnBackgroundTask(BackgroundTaskKinds.Shell, shell.TaskId, shell.Command, BackgroundTaskStates.Running,
+                    ShellDetail(shell));
+                consumer.OnTaskStarted(shell.TaskId, shell.Command, taskType: "shell");
             }
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "后台任务泵 shell 快照查询失败，跳过本批");
         }
+    }
 
+    private async Task PublishToolTaskSnapshotAsync(IEventConsumer consumer, CancellationToken ct) {
         // ADR 0173/0177: 托管工具任务补齐同一面板 —— 面板原先只有 fork/teammate/shell，
         // 而这批任务恰恰是"模型调了个长跑工具、结果还没回来"的那一类，看不见就只能靠模型自己想起来。
-        if (_toolTaskHost is not null) {
-            try {
-                var tasks = _toolTaskHost.List(_sessionId)
-                    .Where(task => task.Status == ToolTaskStatus.Running);
-                foreach (var task in tasks) {
-                    var label = $"{task.ToolName}（托管）";
-                    consumer.OnBackgroundTask(BackgroundTaskKinds.Tool, task.TaskId, label, BackgroundTaskStates.Running,
-                        BackgroundEventTexts.TaskRuntime(task.Elapsed, task.Suspended));
-                    consumer.OnTaskStarted(task.TaskId, label, taskType: BackgroundTaskKinds.Tool);
-                }
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "后台任务泵托管工具任务快照查询失败，跳过本批");
+        if (_toolTaskHost is null)
+            return;
+        await Task.CompletedTask.ConfigureAwait(false);
+        try {
+            var tasks = _toolTaskHost.List(_sessionId)
+                .Where(task => task.Status == ToolTaskStatus.Running);
+            foreach (var task in tasks) {
+                var label = $"{task.ToolName}（托管）";
+                consumer.OnBackgroundTask(BackgroundTaskKinds.Tool, task.TaskId, label, BackgroundTaskStates.Running,
+                    BackgroundEventTexts.TaskRuntime(task.Elapsed, task.Suspended));
+                consumer.OnTaskStarted(task.TaskId, label, taskType: BackgroundTaskKinds.Tool);
             }
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "后台任务泵托管工具任务快照查询失败，跳过本批");
         }
     }
 

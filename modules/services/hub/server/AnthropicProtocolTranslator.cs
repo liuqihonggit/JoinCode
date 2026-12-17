@@ -291,58 +291,77 @@ internal static class AnthropicProtocolTranslator {
     }
 
     private static void WriteBlock(Utf8JsonWriter writer, AnthropicOutBlock block) {
-        switch (block) {
-            case AnthropicTextOutBlock text:
-            writer.WriteStartObject();
-            writer.WriteString("type", "text");
-            writer.WriteString("text", text.Text);
-            writer.WriteEndObject();
-            break;
-
-            case AnthropicImageOutBlock image:
-            writer.WriteStartObject();
-            writer.WriteString("type", "image");
-            writer.WritePropertyName("source");
-            writer.WriteStartObject();
-            if (image.Url is not null) {
-                writer.WriteString("type", "url");
-                writer.WriteString("url", image.Url);
-            } else {
-                writer.WriteString("type", "base64");
-                writer.WriteString("media_type", image.MediaType);
-                writer.WriteString("data", image.Base64Data);
-            }
-            writer.WriteEndObject();
-            writer.WriteEndObject();
-            break;
-
-            case AnthropicToolUseOutBlock toolUse:
-            writer.WriteStartObject();
-            writer.WriteString("type", "tool_use");
-            writer.WriteString("id", toolUse.Id);
-            writer.WriteString("name", toolUse.Name);
-            writer.WritePropertyName("input");
-            writer.WriteRawValue(toolUse.InputJson, skipInputValidation: true);
-            writer.WriteEndObject();
-            break;
-
-            case AnthropicToolResultOutBlock toolResult:
-            writer.WriteStartObject();
-            writer.WriteString("type", "tool_result");
-            writer.WriteString("tool_use_id", toolResult.ToolUseId);
-            writer.WritePropertyName("content");
-            if (toolResult.Content.Count == 0) {
-                writer.WriteStringValue(string.Empty);
-            } else if (toolResult.Content is [AnthropicTextOutBlock single]) {
-                writer.WriteStringValue(single.Text);
-            } else {
-                writer.WriteStartArray();
-                foreach (var contentBlock in toolResult.Content) WriteBlock(writer, contentBlock);
+        var pending = new Stack<(AnthropicOutBlock? Block, bool Closing)>();
+        pending.Push((block, false));
+        while (pending.Count > 0) {
+            var (current, closing) = pending.Pop();
+            if (closing) {
                 writer.WriteEndArray();
+                writer.WriteEndObject();
+                continue;
             }
-            writer.WriteEndObject();
-            break;
+            if (current is null) continue;
+            switch (current) {
+                case AnthropicTextOutBlock text:
+                writer.WriteStartObject();
+                writer.WriteString("type", "text");
+                writer.WriteString("text", text.Text);
+                writer.WriteEndObject();
+                break;
+
+                case AnthropicImageOutBlock image:
+                writer.WriteStartObject();
+                writer.WriteString("type", "image");
+                writer.WritePropertyName("source");
+                writer.WriteStartObject();
+                if (image.Url is not null) {
+                    writer.WriteString("type", "url");
+                    writer.WriteString("url", image.Url);
+                } else {
+                    writer.WriteString("type", "base64");
+                    writer.WriteString("media_type", image.MediaType);
+                    writer.WriteString("data", image.Base64Data);
+                }
+                writer.WriteEndObject();
+                writer.WriteEndObject();
+                break;
+
+                case AnthropicToolUseOutBlock toolUse:
+                writer.WriteStartObject();
+                writer.WriteString("type", "tool_use");
+                writer.WriteString("id", toolUse.Id);
+                writer.WriteString("name", toolUse.Name);
+                writer.WritePropertyName("input");
+                writer.WriteRawValue(toolUse.InputJson, skipInputValidation: true);
+                writer.WriteEndObject();
+                break;
+
+                case AnthropicToolResultOutBlock toolResult:
+                if (WriteToolResultBlock(writer, toolResult, pending)) continue;
+                break;
+            }
         }
+    }
+
+    private static bool WriteToolResultBlock(Utf8JsonWriter writer, AnthropicToolResultOutBlock toolResult, Stack<(AnthropicOutBlock? Block, bool Closing)> pending) {
+        writer.WriteStartObject();
+        writer.WriteString("type", "tool_result");
+        writer.WriteString("tool_use_id", toolResult.ToolUseId);
+        writer.WritePropertyName("content");
+        if (toolResult.Content.Count == 0) {
+            writer.WriteStringValue(string.Empty);
+        } else if (toolResult.Content is [AnthropicTextOutBlock single]) {
+            writer.WriteStringValue(single.Text);
+        } else {
+            writer.WriteStartArray();
+            pending.Push((null, true));
+            for (var i = toolResult.Content.Count - 1; i >= 0; i--) {
+                pending.Push((toolResult.Content[i], false));
+            }
+            return true;
+        }
+        writer.WriteEndObject();
+        return false;
     }
 
     private static void WriteTools(Utf8JsonWriter writer, List<(string Name, string? Description, string ParametersJson)> tools) {
@@ -388,28 +407,7 @@ internal static class AnthropicProtocolTranslator {
         using var doc = JsonDocument.Parse(anthropicJson);
         var root = doc.RootElement;
 
-        var text = new StringBuilder();
-        var thinking = new StringBuilder();
-        var toolCalls = new List<(string Id, string Name, string InputJson)>();
-
-        if (root.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array) {
-            foreach (var block in content.EnumerateArray()) {
-                switch (ReadString(block, "type")) {
-                    case "text":
-                    text.Append(ReadString(block, "text"));
-                    break;
-                    case "thinking":
-                    thinking.Append(ReadString(block, "thinking"));
-                    break;
-                    case "tool_use":
-                    toolCalls.Add((
-                        ReadString(block, "id") ?? string.Empty,
-                        ReadString(block, "name") ?? string.Empty,
-                        block.TryGetProperty("input", out var input) ? input.GetRawText() : "{}"));
-                    break;
-                }
-            }
-        }
+        var (text, thinking, toolCalls) = ExtractContentBlocks(root);
 
         var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer)) {
@@ -432,24 +430,8 @@ internal static class AnthropicProtocolTranslator {
                 writer.WriteNull("content");
             if (thinking.Length > 0)
                 writer.WriteString("reasoning_content", thinking.ToString());
-            if (toolCalls.Count > 0) {
-                writer.WritePropertyName("tool_calls");
-                writer.WriteStartArray();
-                for (var i = 0; i < toolCalls.Count; i++) {
-                    var toolCall = toolCalls[i];
-                    writer.WriteStartObject();
-                    writer.WriteNumber("index", i);
-                    writer.WriteString("id", toolCall.Id);
-                    writer.WriteString("type", "function");
-                    writer.WritePropertyName("function");
-                    writer.WriteStartObject();
-                    writer.WriteString("name", toolCall.Name);
-                    writer.WriteString("arguments", toolCall.InputJson);
-                    writer.WriteEndObject();
-                    writer.WriteEndObject();
-                }
-                writer.WriteEndArray();
-            }
+            if (toolCalls.Count > 0)
+                WriteToolCalls(writer, toolCalls);
             writer.WriteEndObject();
             writer.WriteString("finish_reason", MapStopReason(ReadString(root, "stop_reason"), toolCalls.Count > 0));
             writer.WriteEndObject();
@@ -460,6 +442,53 @@ internal static class AnthropicProtocolTranslator {
         }
 
         return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    private static (StringBuilder Text, StringBuilder Thinking, List<(string Id, string Name, string InputJson)> ToolCalls)
+        ExtractContentBlocks(JsonElement root) {
+        var text = new StringBuilder();
+        var thinking = new StringBuilder();
+        var toolCalls = new List<(string Id, string Name, string InputJson)>();
+
+        if (!root.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array)
+            return (text, thinking, toolCalls);
+
+        foreach (var block in content.EnumerateArray()) {
+            switch (ReadString(block, "type")) {
+                case "text":
+                    text.Append(ReadString(block, "text"));
+                    break;
+                case "thinking":
+                    thinking.Append(ReadString(block, "thinking"));
+                    break;
+                case "tool_use":
+                    toolCalls.Add((
+                        ReadString(block, "id") ?? string.Empty,
+                        ReadString(block, "name") ?? string.Empty,
+                        block.TryGetProperty("input", out var input) ? input.GetRawText() : "{}"));
+                    break;
+            }
+        }
+        return (text, thinking, toolCalls);
+    }
+
+    private static void WriteToolCalls(Utf8JsonWriter writer, List<(string Id, string Name, string InputJson)> toolCalls) {
+        writer.WritePropertyName("tool_calls");
+        writer.WriteStartArray();
+        for (var i = 0; i < toolCalls.Count; i++) {
+            var toolCall = toolCalls[i];
+            writer.WriteStartObject();
+            writer.WriteNumber("index", i);
+            writer.WriteString("id", toolCall.Id);
+            writer.WriteString("type", "function");
+            writer.WritePropertyName("function");
+            writer.WriteStartObject();
+            writer.WriteString("name", toolCall.Name);
+            writer.WriteString("arguments", toolCall.InputJson);
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+        writer.WriteEndArray();
     }
 
     internal static string MapStopReason(string? stopReason, bool hasToolCalls) => stopReason switch {

@@ -146,19 +146,7 @@ public sealed class EngineSessionFactory {
         var engineSessionId = SessionIdGenerator.Generate();
         host.Services.GetService<IChatContextManager>()?.SwitchSession(engineSessionId);
 
-        SyncModelConfigToDi(host.Services, modelConfigLoader);
-
-        if (!options.Skip.ChatServices) {
-            await SeedWorkspaceDirectoriesAsync(host.Services, fs, cancellationToken).ConfigureAwait(false);
-            Core.DependencyInjection.ShellCapabilityInitializer.Initialize(
-                fs, host.Services.GetService<ILogger<EngineSessionFactory>>());
-        }
-
-        if (!options.Skip.ModelFetch && !IsEnvSkipModelFetch())
-            StartModelFetchBackground(fs, host.Services, cancellationToken);
-
-        if (options.NeedsConfigHotReload)
-            StartConfigChangeMonitoring(fs, host.Services);
+        await InitializeRuntimeServicesAsync(host.Services, modelConfigLoader, options, fs, cancellationToken).ConfigureAwait(false);
 
         // 这一句是启动路径上最后一个重量级同步动作：GetRequiredService<IChatService>() 会把
         // 整条聊天服务链（LLM provider、agent、middleware pipeline）全部实例化并 JIT。
@@ -181,11 +169,29 @@ public sealed class EngineSessionFactory {
     }
 
     /// <summary>
-    /// 将预创建的 ModelConfigLoader 数据同步到 DI 单例
-    /// <para>LoadConfigAsync 在 DI 容器构建前运行，用独立 ModelConfigLoader 实例加载 providers</para>
-    /// <para>DI 容器构建后 IModelConfigLoader 单例为空，需将 providers 数据灌入 DI 单例</para>
-    /// <para>否则 SessionController.DetectModalityMismatch 从 DI 获取空实例，导致模态校验误报</para>
+    /// 初始化运行期服务 — 同步模型配置、灌入持久化工作目录、启动模型拉取与配置热重载
     /// </summary>
+    private static async Task InitializeRuntimeServicesAsync(
+        IServiceProvider services,
+        ModelConfigLoader modelConfigLoader,
+        CommandLineOptions options,
+        IFileSystem fs,
+        CancellationToken cancellationToken) {
+        SyncModelConfigToDi(services, modelConfigLoader);
+
+        if (!options.Skip.ChatServices) {
+            await SeedWorkspaceDirectoriesAsync(services, fs, cancellationToken).ConfigureAwait(false);
+            Core.DependencyInjection.ShellCapabilityInitializer.Initialize(
+                fs, services.GetService<ILogger<EngineSessionFactory>>());
+        }
+
+        if (!options.Skip.ModelFetch && !IsEnvSkipModelFetch())
+            StartModelFetchBackground(fs, services, cancellationToken);
+
+        if (options.NeedsConfigHotReload)
+            StartConfigChangeMonitoring(fs, services);
+    }
+
     /// <summary>
     /// 启动时把 settings 中持久化的额外工作目录（/add-dir --remember）灌入会话工作区。
     /// <para>WorkspaceService 只持有会话内集合：不加载的话，保存成功的新目录在下一个会话里
@@ -210,6 +216,12 @@ public sealed class EngineSessionFactory {
         }
     }
 
+    /// <summary>
+    /// 将预创建的 ModelConfigLoader 数据同步到 DI 单例
+    /// <para>LoadConfigAsync 在 DI 容器构建前运行，用独立 ModelConfigLoader 实例加载 providers</para>
+    /// <para>DI 容器构建后 IModelConfigLoader 单例为空，需将 providers 数据灌入 DI 单例</para>
+    /// <para>否则 SessionController.DetectModalityMismatch 从 DI 获取空实例，导致模态校验误报</para>
+    /// </summary>
     private static void SyncModelConfigToDi(IServiceProvider services, IModelConfigLoader source) {
         var diModelConfigLoader = services.GetService<IModelConfigLoader>();
         if (diModelConfigLoader is null || diModelConfigLoader == source) return;

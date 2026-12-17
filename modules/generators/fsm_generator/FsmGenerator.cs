@@ -53,6 +53,14 @@ public sealed class FsmGenerator : IIncrementalGenerator {
         var ns = classSymbol.ContainingNamespace.IsGlobalNamespace ? "" : classSymbol.ContainingNamespace.ToDisplayString();
         var className = classSymbol.Name;
 
+        var transitions = CollectTransitions(classSymbol);
+        CollectHandlers(classSymbol, out var guards, out var actions);
+        var eventValues = CollectEventValues(eventType);
+
+        return new MachineInfo(ns, className, stateType.Name, eventType.Name, initialStateName, transitions, guards, actions, eventValues);
+    }
+
+    private static List<TransitionInfo> CollectTransitions(INamedTypeSymbol classSymbol) {
         var transitions = new List<TransitionInfo>();
         foreach (var a in classSymbol.GetAttributes()) {
             if (a.AttributeClass?.ToDisplayString() != TransitionAttr)
@@ -63,9 +71,15 @@ public sealed class FsmGenerator : IIncrementalGenerator {
             if (from is not null && evt is not null && to is not null)
                 transitions.Add(new TransitionInfo(from.Name, evt.Name, to.Name, from.Value, evt.Value));
         }
+        return transitions;
+    }
 
-        var guards = new Dictionary<(string From, string Event), string>();
-        var actions = new Dictionary<(string From, string Event), string>();
+    private static void CollectHandlers(
+        INamedTypeSymbol classSymbol,
+        out Dictionary<(string From, string Event), string> guards,
+        out Dictionary<(string From, string Event), string> actions) {
+        guards = new Dictionary<(string From, string Event), string>();
+        actions = new Dictionary<(string From, string Event), string>();
         foreach (var member in classSymbol.GetMembers()) {
             if (member is not IMethodSymbol method)
                 continue;
@@ -85,14 +99,15 @@ public sealed class FsmGenerator : IIncrementalGenerator {
                 }
             }
         }
+    }
 
+    private static List<string> CollectEventValues(INamedTypeSymbol eventType) {
         var eventValues = new List<string>();
         foreach (var member in eventType.GetMembers().OfType<IFieldSymbol>()) {
             if (member.ConstantValue is not null)
                 eventValues.Add(member.Name);
         }
-
-        return new MachineInfo(ns, className, stateType.Name, eventType.Name, initialStateName, transitions, guards, actions, eventValues);
+        return eventValues;
     }
 
     private static EnumMember? GetEnumMember(TypedConstant tc) {
@@ -132,6 +147,14 @@ public sealed class FsmGenerator : IIncrementalGenerator {
         sb.AppendLine($"    private static readonly TransitionRule<{s}>[] _fsmRules = FsmBuildRules();");
         sb.AppendLine();
 
+        AppendEventDispatch(sb, m, s, e);
+        AppendTransitionTables(sb, m, s, e, sorted);
+        sb.AppendLine("}");
+
+        return sb.ToString();
+    }
+
+    private static void AppendEventDispatch(StringBuilder sb, MachineInfo m, string s, string e) {
         foreach (var ev in m.EventValues)
             sb.AppendLine($"    internal event EventHandler<TransitionResult<{s}, {e}>>? On{ev};");
         sb.AppendLine();
@@ -145,7 +168,9 @@ public sealed class FsmGenerator : IIncrementalGenerator {
         sb.AppendLine("        }");
         sb.AppendLine("    }");
         sb.AppendLine();
+    }
 
+    private static void AppendTransitionTables(StringBuilder sb, MachineInfo m, string s, string e, List<TransitionInfo> sorted) {
         sb.AppendLine($"    private static TransitionKey<{s}, {e}>[] FsmBuildSortedKeys()");
         sb.AppendLine("    {");
         sb.AppendLine($"        return new TransitionKey<{s}, {e}>[]");
@@ -179,9 +204,6 @@ public sealed class FsmGenerator : IIncrementalGenerator {
         }
         sb.AppendLine("        };");
         sb.AppendLine("    }");
-        sb.AppendLine("}");
-
-        return sb.ToString();
     }
 
     private sealed class MachineInfo {

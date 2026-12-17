@@ -47,50 +47,7 @@ internal static class SubagentSelftest
 
         try
         {
-            await using var session = await EngineSession.CreateAsync().ConfigureAwait(false);
-            var chatService = session.Services.GetService<JoinCode.Abstractions.Interfaces.IChatService>()
-                ?? throw new InvalidOperationException("IChatService 未在引擎 DI 注册");
-            var mainAgent = JoinCode.Cli.EngineAgentFactory.CreateMainAgent(
-                session.Services, new JoinCode.Abstractions.Entity.Session().ObjectId);
-            if (mainAgent is null)
-            {
-                return (Result.Failed, ["主代理创建失败（DI 无 IQueryEngine）"]);
-            }
-
-            // 插件就绪等待（通知语义 — 八插件后台化后 kernel.Plugins 挂载晚于启动，
-            // 不等则 agent 工具 not found 短路、子代理不执行 — E2E 同款根因）
-            var bootstrapHandle = session.Services.GetService<JoinCode.App.Modules.McpPluginBootstrapHandle>();
-            if (bootstrapHandle is not null)
-            {
-                await bootstrapHandle.Completion.WaitAsync(FeatureFlagCatalog.GetTimeSpan("SubagentSelftest.WaitTimeout1Ms")).ConfigureAwait(false);
-            }
-
-            var consumer = new RecordingSubagentConsumer();
-            var controller = new JoinCode.Adapters.SessionController(
-                chatService, consumer, new JoinCode.Cli.TurnDiffService(),
-                session.SessionId, session.Services, mainAgent: mainAgent);
-            var turn = await controller.StreamResponseAsync("帮我检查项目中的README文件", CancellationToken.None).ConfigureAwait(false);
-            if (!turn.Succeeded)
-            {
-                return (Result.Failed, [$"回合失败: {turn.ErrorMessage ?? "(无)"}"]);
-            }
-
-            if (consumer.SubagentStarts.Count == 0)
-            {
-                failures.Add("OnSubagentStarted 未到达（引擎通道→Drain→分流→映射链断裂）");
-            }
-
-            if (consumer.SubagentToolUses.Count == 0)
-            {
-                failures.Add("OnSubagentToolUse 未到达（子代理工具活动事件缺失）");
-            }
-
-            if (consumer.SubagentFinishes.Count == 0)
-            {
-                failures.Add("OnSubagentFinished 未到达（终态事件缺失）");
-            }
-
-            return (failures.Count == 0 ? Result.Passed : Result.Failed, failures);
+            return await RunSessionAsync(failures).ConfigureAwait(false);
         }
         finally
         {
@@ -101,6 +58,54 @@ internal static class SubagentSelftest
 
             try { Directory.Delete(configDir, recursive: true); } catch { }
         }
+    }
+
+    private static async Task<(Result Status, IReadOnlyList<string> Failures)> RunSessionAsync(List<string> failures)
+    {
+        await using var session = await EngineSession.CreateAsync().ConfigureAwait(false);
+        var chatService = session.Services.GetService<JoinCode.Abstractions.Interfaces.IChatService>()
+            ?? throw new InvalidOperationException("IChatService 未在引擎 DI 注册");
+        var mainAgent = JoinCode.Cli.EngineAgentFactory.CreateMainAgent(
+            session.Services, new JoinCode.Abstractions.Entity.Session().ObjectId);
+        if (mainAgent is null)
+        {
+            return (Result.Failed, ["主代理创建失败（DI 无 IQueryEngine）"]);
+        }
+
+        // 插件就绪等待（通知语义 — 八插件后台化后 kernel.Plugins 挂载晚于启动，
+        // 不等则 agent 工具 not found 短路、子代理不执行 — E2E 同款根因）
+        var bootstrapHandle = session.Services.GetService<JoinCode.App.Modules.McpPluginBootstrapHandle>();
+        if (bootstrapHandle is not null)
+        {
+            await bootstrapHandle.Completion.WaitAsync(FeatureFlagCatalog.GetTimeSpan("SubagentSelftest.WaitTimeout1Ms")).ConfigureAwait(false);
+        }
+
+        var consumer = new RecordingSubagentConsumer();
+        var controller = new JoinCode.Adapters.SessionController(
+            chatService, consumer, new JoinCode.Cli.TurnDiffService(),
+            session.SessionId, session.Services, mainAgent: mainAgent);
+        var turn = await controller.StreamResponseAsync("帮我检查项目中的README文件", CancellationToken.None).ConfigureAwait(false);
+        if (!turn.Succeeded)
+        {
+            return (Result.Failed, [$"回合失败: {turn.ErrorMessage ?? "(无)"}"]);
+        }
+
+        if (consumer.SubagentStarts.Count == 0)
+        {
+            failures.Add("OnSubagentStarted 未到达（引擎通道→Drain→分流→映射链断裂）");
+        }
+
+        if (consumer.SubagentToolUses.Count == 0)
+        {
+            failures.Add("OnSubagentToolUse 未到达（子代理工具活动事件缺失）");
+        }
+
+        if (consumer.SubagentFinishes.Count == 0)
+        {
+            failures.Add("OnSubagentFinished 未到达（终态事件缺失）");
+        }
+
+        return (failures.Count == 0 ? Result.Passed : Result.Failed, failures);
     }
 
     /// <summary>脚本轮次：① 主对话 agent 工具调用 ② 子代理 read 工具 ③ 子代理文本 ④ 主对话收尾。</summary>

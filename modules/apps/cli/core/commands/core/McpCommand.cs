@@ -512,25 +512,40 @@ public sealed class McpCliCommand {
     private static async Task<Dictionary<string, JsonElement>?> ParseArgsAsync(
         string? args, string[]? kvArgs, Dictionary<string, string>? flagArgs, string? argsFile, bool argsStdin) {
         // 优先级: flagArgs (--参数 值) > kvArgs (key=value) > argsJson (JSON) > argsFile > argsStdin
-        if (flagArgs is { Count: > 0 } || kvArgs is { Length: > 0 }) {
-            var dict = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-            foreach (var (key, value) in flagArgs ?? new Dictionary<string, string>())
-                dict[key] = await ParseValueToJsonElementAsync(value, key).ConfigureAwait(false);
-            foreach (var kv in kvArgs ?? []) {
-                var eqIdx = kv.IndexOf('=');
-                if (eqIdx <= 0 || eqIdx == kv.Length - 1) {
-                    var detail = eqIdx <= 0 ? "缺少 '=' 分隔符" : "'=' 后面不能为空";
-                    TerminalHelper.WriteError(CliErrorCatalog.ArgInvalidKeyValueFormat(kv, detail).ToRustStyleString(kv));
-                    return null;
-                }
-                var key = kv[..eqIdx];
-                var value = kv[(eqIdx + 1)..];
-                dict[key] = await ParseValueToJsonElementAsync(value, key).ConfigureAwait(false);
-            }
-            return dict;
-        }
+        if (flagArgs is { Count: > 0 } || kvArgs is { Length: > 0 })
+            return await ParseFlagAndKeyValueArgsAsync(flagArgs, kvArgs).ConfigureAwait(false);
 
-        string? json = null;
+        var json = await ReadArgsJsonAsync(args, argsFile, argsStdin).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(json))
+            return new();
+
+        try {
+            return ParseJsonObject(json);
+        } catch (System.Text.Json.JsonException ex) {
+            return TryRepairArgsJson(ex, json);
+        }
+    }
+
+    private static async Task<Dictionary<string, JsonElement>?> ParseFlagAndKeyValueArgsAsync(
+        Dictionary<string, string>? flagArgs, string[]? kvArgs) {
+        var dict = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var (key, value) in flagArgs ?? new Dictionary<string, string>())
+            dict[key] = await ParseValueToJsonElementAsync(value, key).ConfigureAwait(false);
+        foreach (var kv in kvArgs ?? []) {
+            var eqIdx = kv.IndexOf('=');
+            if (eqIdx <= 0 || eqIdx == kv.Length - 1) {
+                var detail = eqIdx <= 0 ? "缺少 '=' 分隔符" : "'=' 后面不能为空";
+                TerminalHelper.WriteError(CliErrorCatalog.ArgInvalidKeyValueFormat(kv, detail).ToRustStyleString(kv));
+                return null;
+            }
+            var key = kv[..eqIdx];
+            var value = kv[(eqIdx + 1)..];
+            dict[key] = await ParseValueToJsonElementAsync(value, key).ConfigureAwait(false);
+        }
+        return dict;
+    }
+
+    private static async Task<string?> ReadArgsJsonAsync(string? args, string? argsFile, bool argsStdin) {
         if (argsStdin) {
             await using var stream = System.Console.OpenStandardInput();
             await using var ms = new System.IO.MemoryStream();
@@ -539,39 +554,36 @@ public sealed class McpCliCommand {
             var offset = 0;
             while (bytes.Length - offset >= 3 && bytes[offset] == 0xEF && bytes[offset + 1] == 0xBB && bytes[offset + 2] == 0xBF)
                 offset += 3;
-            json = System.Text.Encoding.UTF8.GetString(bytes, offset, bytes.Length - offset);
-        } else if (!string.IsNullOrEmpty(argsFile))
-            json = System.IO.File.ReadAllText(argsFile);
-        else if (!string.IsNullOrEmpty(args))
-            json = args;
-
-        if (string.IsNullOrEmpty(json))
-            return new();
-
-        try {
-            return ParseJsonObject(json);
-        } catch (System.Text.Json.JsonException ex) {
-            var repairResult = LlmJsonHelper.RepairJson(json);
-            if (repairResult.Success) {
-                try {
-                    var repairedDict = ParseJsonObject(repairResult.RepairedJson);
-                    if (repairResult.RepairHint is not null)
-                        TerminalHelper.WriteError($"JSON 参数已自动修复: {repairResult.RepairHint}");
-                    return repairedDict;
-                } catch (System.Text.Json.JsonException repairEx) {
-                    TerminalHelper.WriteError(FormatJsonError(repairEx, repairResult.RepairedJson, null, "JSON 修复后仍解析失败"));
-                }
-            } else {
-                TerminalHelper.WriteError(FormatJsonError(ex, json, null, "JSON 解析失败"));
-                if (repairResult.RepairHint is not null)
-                    TerminalHelper.WriteError($"修复提示: {repairResult.RepairHint}");
-                var shellHint = LlmJsonHelper.BuildShellQuoteHint(json);
-                if (shellHint is not null)
-                    TerminalHelper.WriteError(shellHint);
-                TerminalHelper.WriteError("正确写法: jcc mcp_call <工具> \"{\\\"参数\\\":\\\"值\\\"}\" 或 --args-file <合法 JSON 文件>");
-            }
-            return null;
+            return System.Text.Encoding.UTF8.GetString(bytes, offset, bytes.Length - offset);
         }
+        if (!string.IsNullOrEmpty(argsFile))
+            return System.IO.File.ReadAllText(argsFile);
+        if (!string.IsNullOrEmpty(args))
+            return args;
+        return null;
+    }
+
+    private static Dictionary<string, JsonElement>? TryRepairArgsJson(System.Text.Json.JsonException ex, string json) {
+        var repairResult = LlmJsonHelper.RepairJson(json);
+        if (repairResult.Success) {
+            try {
+                var repairedDict = ParseJsonObject(repairResult.RepairedJson);
+                if (repairResult.RepairHint is not null)
+                    TerminalHelper.WriteError($"JSON 参数已自动修复: {repairResult.RepairHint}");
+                return repairedDict;
+            } catch (System.Text.Json.JsonException repairEx) {
+                TerminalHelper.WriteError(FormatJsonError(repairEx, repairResult.RepairedJson, null, "JSON 修复后仍解析失败"));
+            }
+        } else {
+            TerminalHelper.WriteError(FormatJsonError(ex, json, null, "JSON 解析失败"));
+            if (repairResult.RepairHint is not null)
+                TerminalHelper.WriteError($"修复提示: {repairResult.RepairHint}");
+            var shellHint = LlmJsonHelper.BuildShellQuoteHint(json);
+            if (shellHint is not null)
+                TerminalHelper.WriteError(shellHint);
+            TerminalHelper.WriteError("正确写法: jcc mcp_call <工具> \"{\\\"参数\\\":\\\"值\\\"}\" 或 --args-file <合法 JSON 文件>");
+        }
+        return null;
     }
 
     /// <summary>

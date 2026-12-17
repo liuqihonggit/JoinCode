@@ -543,15 +543,7 @@ public class OpenAIQueryService : QueryServiceBase {
 
         string? line;
         while (true) {
-            idleCts.CancelAfter(idleTimeout);
-            try {
-                line = await reader.ReadLineAsync(idleCts.Token).ConfigureAwait(false);
-            } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
-                throw new TimeoutException(
-                    $"SSE 流式响应超过 {idleTimeout.TotalSeconds:F0}s 无新数据。" +
-                    "触发点：OpenAIQueryService.SendStreamingRequestAsync 逐行读取空闲超时。" +
-                    "处理指引：检查对端服务是否仍在推送流；对端正常但响应慢时增大 StreamIdleTimeoutMs。");
-            }
+            line = await ReadSseLineAsync(reader, idleCts, idleTimeout, cancellationToken).ConfigureAwait(false);
 
             if (line == null) {
                 Diag.WriteLine($"[WIRE {CallTrace.CurrentId}] 流异常结束(无[DONE]) | chunks={chunkCount}, content={contentChunks}, toolCalls={toolCallChunks}");
@@ -567,18 +559,8 @@ public class OpenAIQueryService : QueryServiceBase {
                 yield break;
             }
 
-            OpenAIChatChunk? chunk;
-            try {
-                chunk = RelaxedJsonSerializer.Deserialize(data, NativeJsonContext.Default.OpenAIChatChunk);
-            } catch (Exception ex) when (ex is JsonException or FormatException) {
-                Logger?.LogWarning(ex, "[WIRE {CallId}] chunk 反序列化失败, 跳过", CallTrace.CurrentId);
-                continue;
-            }
-
-            if (chunk == null) {
-                Logger?.LogWarning("[WIRE {CallId}] chunk 反序列化为 null, data={Data}", CallTrace.CurrentId, data);
-                continue;
-            }
+            var chunk = ParseSseChunk(data);
+            if (chunk == null) continue;
             chunkCount++;
             chunk.RawJson = data;
             if (chunk.Choices.Count > 0) {
@@ -588,6 +570,37 @@ public class OpenAIQueryService : QueryServiceBase {
             }
             yield return chunk;
         }
+    }
+
+    private static async Task<string?> ReadSseLineAsync(
+        StreamReader reader,
+        CancellationTokenSource idleCts,
+        TimeSpan idleTimeout,
+        CancellationToken cancellationToken) {
+        idleCts.CancelAfter(idleTimeout);
+        try {
+            return await reader.ReadLineAsync(idleCts.Token).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+            throw new TimeoutException(
+                $"SSE 流式响应超过 {idleTimeout.TotalSeconds:F0}s 无新数据。" +
+                "触发点：OpenAIQueryService.SendStreamingRequestAsync 逐行读取空闲超时。" +
+                "处理指引：检查对端服务是否仍在推送流；对端正常但响应慢时增大 StreamIdleTimeoutMs。");
+        }
+    }
+
+    private OpenAIChatChunk? ParseSseChunk(string data) {
+        OpenAIChatChunk? chunk;
+        try {
+            chunk = RelaxedJsonSerializer.Deserialize(data, NativeJsonContext.Default.OpenAIChatChunk);
+        } catch (Exception ex) when (ex is JsonException or FormatException) {
+            Logger?.LogWarning(ex, "[WIRE {CallId}] chunk 反序列化失败, 跳过", CallTrace.CurrentId);
+            return null;
+        }
+
+        if (chunk == null) {
+            Logger?.LogWarning("[WIRE {CallId}] chunk 反序列化为 null, data={Data}", CallTrace.CurrentId, data);
+        }
+        return chunk;
     }
 
     internal static ApiMessage ConvertToApiMessage(OpenAIChoice choice, OpenAIUsage? usage) {

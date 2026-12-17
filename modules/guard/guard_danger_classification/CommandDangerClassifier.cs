@@ -125,10 +125,22 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
         if (depth >= MaxIndirectDepth)
             yield break;
 
-        foreach (var target in targets) {
+        var stack = new Stack<(IEnumerator<ShellCommand> Enumerator, int Depth)>();
+        stack.Push((targets.GetEnumerator(), depth));
+
+        while (stack.Count > 0) {
+            var (enumerator, currentDepth) = stack.Peek();
+            if (!enumerator.MoveNext()) {
+                stack.Pop();
+                enumerator.Dispose();
+                continue;
+            }
+
+            var target = enumerator.Current;
             yield return target;
-            foreach (var nested in ExpandIndirect(DirectIndirectTargets(target), depth + 1)) {
-                yield return nested;
+
+            if (currentDepth + 1 < MaxIndirectDepth) {
+                stack.Push((DirectIndirectTargets(target).GetEnumerator(), currentDepth + 1));
             }
         }
     }

@@ -150,10 +150,16 @@ public sealed class CSharpDependencyExtractor {
     }
 
     internal static void CollectInterfaceNamesRecursive(Node node, HashSet<string> names) {
-        ProcessInterfaceNameNode(node, node.Type, names);
+        var pending = new Stack<Node>();
+        pending.Push(node);
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            ProcessInterfaceNameNode(current, current.Type, names);
 
-        foreach (var child in node.NamedChildren) {
-            CollectInterfaceNamesRecursive(child, names);
+            var children = current.NamedChildren;
+            for (var i = children.Count - 1; i >= 0; i--) {
+                pending.Push(children[i]);
+            }
         }
     }
 
@@ -168,20 +174,24 @@ public sealed class CSharpDependencyExtractor {
     }
 
     internal static void CollectDependencies(Node node, string fileFqn, string filePath, List<DependencyEdge> deps, HashSet<string> interfaceNames, Dictionary<string, string> typeFqnMap, string? currentTypeFqn, Dictionary<string, HashSet<string>> typeUsageMap) {
-        if (node.IsError) {
-            return;
-        }
+        var pending = new Stack<(Node Node, string? TypeFqn)>();
+        pending.Push((node, currentTypeFqn));
+        while (pending.Count > 0) {
+            var (current, currentType) = pending.Pop();
+            if (current.IsError) continue;
 
-        var nodeType = node.Type;
-        ProcessDepNode(node, nodeType, fileFqn, filePath, deps, interfaceNames, typeFqnMap);
-        CollectTypeReferenceIfNeeded(currentTypeFqn, nodeType, node, typeUsageMap);
+            var nodeType = current.Type;
+            ProcessDepNode(current, nodeType, fileFqn, filePath, deps, interfaceNames, typeFqnMap);
+            CollectTypeReferenceIfNeeded(currentType, nodeType, current, typeUsageMap);
 
-        var newTypeFqn = TypeDeclNodeTypes.Contains(nodeType)
-            ? TryGetTypeDeclSourceFqn(node, typeFqnMap)
-            : currentTypeFqn;
+            var newTypeFqn = TypeDeclNodeTypes.Contains(nodeType)
+                ? TryGetTypeDeclSourceFqn(current, typeFqnMap)
+                : currentType;
 
-        foreach (var child in node.NamedChildren) {
-            CollectDependencies(child, fileFqn, filePath, deps, interfaceNames, typeFqnMap, newTypeFqn, typeUsageMap);
+            var children = current.NamedChildren;
+            for (var i = children.Count - 1; i >= 0; i--) {
+                pending.Push((children[i], newTypeFqn));
+            }
         }
     }
 
@@ -308,20 +318,30 @@ public sealed class CSharpDependencyExtractor {
     }
 
     private static void ExtractGenericTypeArguments(Node genericNameNode, string sourceFqn, string filePath, List<DependencyEdge> deps, Dictionary<string, string> typeFqnMap) {
-        var typeArgList = FindChildByType(genericNameNode, "type_argument_list");
-        if (typeArgList is null) {
-            return;
-        }
-
-        foreach (var arg in typeArgList.NamedChildren) {
-            if (arg.Type == "identifier" || arg.Type == "type_identifier") {
-                AddTypeDependency(arg.Text, sourceFqn, filePath, deps, typeFqnMap);
-            } else if (arg.Type == "generic_name") {
-                var innerName = GetGenericNameIdentifier(arg);
+        var pending = new Stack<(Node Node, bool IsGenericArg)>();
+        pending.Push((genericNameNode, false));
+        while (pending.Count > 0) {
+            var (current, isGenericArg) = pending.Pop();
+            if (current.Type != "generic_name") {
+                AddTypeDependency(current.Text, sourceFqn, filePath, deps, typeFqnMap);
+                continue;
+            }
+            if (isGenericArg) {
+                var innerName = GetGenericNameIdentifier(current);
                 if (innerName is not null) {
                     AddTypeDependency(innerName, sourceFqn, filePath, deps, typeFqnMap);
                 }
-                ExtractGenericTypeArguments(arg, sourceFqn, filePath, deps, typeFqnMap);
+            }
+            var typeArgList = FindChildByType(current, "type_argument_list");
+            if (typeArgList is null) continue;
+            var args = typeArgList.NamedChildren;
+            for (var i = args.Count - 1; i >= 0; i--) {
+                var arg = args[i];
+                if (arg.Type is "identifier" or "type_identifier") {
+                    pending.Push((arg, false));
+                } else if (arg.Type == "generic_name") {
+                    pending.Push((arg, true));
+                }
             }
         }
     }
@@ -359,16 +379,23 @@ public sealed class CSharpDependencyExtractor {
     }
 
     private static void CollectAttributeDependencies(Node node, string sourceFqn, string filePath, List<DependencyEdge> deps, Dictionary<string, string> typeFqnMap) {
-        foreach (var child in node.Children) {
-            if (child.Type != "attribute_list") {
-                if (!TypeDeclNodeTypes.Contains(child.Type)) {
-                    CollectAttributeDependencies(child, sourceFqn, filePath, deps, typeFqnMap);
+        var pending = new Stack<Node>();
+        pending.Push(node);
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            if (current.Type == "attribute_list") {
+                foreach (var attr in current.NamedChildren) {
+                    if (attr.Type != "attribute") continue;
+                    ExtractAttributeDependency(attr, sourceFqn, filePath, deps, typeFqnMap);
                 }
                 continue;
             }
-            foreach (var attr in child.NamedChildren) {
-                if (attr.Type != "attribute") continue;
-                ExtractAttributeDependency(attr, sourceFqn, filePath, deps, typeFqnMap);
+            var children = current.Children;
+            for (var i = children.Count - 1; i >= 0; i--) {
+                var child = children[i];
+                if (child.Type == "attribute_list" || !TypeDeclNodeTypes.Contains(child.Type)) {
+                    pending.Push(child);
+                }
             }
         }
     }
@@ -410,21 +437,26 @@ public sealed class CSharpDependencyExtractor {
     }
 
     internal static void ExtractGenericNameTypeReferences(Node genericNameNode, HashSet<string> usedTypes) {
-        var nameIdentifier = GetGenericNameIdentifier(genericNameNode);
-        if (nameIdentifier is not null) {
-            AddIfUserDefinedType(genericNameNode, nameIdentifier, usedTypes);
-        }
+        var pending = new Stack<Node>();
+        pending.Push(genericNameNode);
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            if (current.Type != "generic_name") {
+                AddIfUserDefinedType(current, current.Text, usedTypes);
+                continue;
+            }
+            var nameIdentifier = GetGenericNameIdentifier(current);
+            if (nameIdentifier is not null) {
+                AddIfUserDefinedType(current, nameIdentifier, usedTypes);
+            }
 
-        var typeArgList = FindChildByType(genericNameNode, "type_argument_list");
-        if (typeArgList is null) {
-            return;
-        }
-
-        foreach (var arg in typeArgList.NamedChildren) {
-            if (arg.Type == "identifier" || arg.Type == "type_identifier") {
-                AddIfUserDefinedType(arg, arg.Text, usedTypes);
-            } else if (arg.Type == "generic_name") {
-                ExtractGenericNameTypeReferences(arg, usedTypes);
+            var typeArgList = FindChildByType(current, "type_argument_list");
+            if (typeArgList is null) continue;
+            var args = typeArgList.NamedChildren;
+            for (var i = args.Count - 1; i >= 0; i--) {
+                if (args[i].Type is "identifier" or "type_identifier" or "generic_name") {
+                    pending.Push(args[i]);
+                }
             }
         }
     }

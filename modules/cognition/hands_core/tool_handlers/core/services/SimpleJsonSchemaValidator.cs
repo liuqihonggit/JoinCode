@@ -42,9 +42,23 @@ public sealed partial class SimpleJsonSchemaValidator : ServiceEntity, IJsonSche
     }
 
     /// <summary>
-    /// 验证Schema结构合法性 — 递归检查
+    /// 验证Schema结构合法性 — 迭代遍历所有子 Schema
     /// </summary>
     private void ValidateSchemaStructure(JsonObject schema, string path, List<ValidationError> errors) {
+        var pending = new Stack<(JsonObject Schema, string Path)>();
+        pending.Push((schema, path));
+
+        while (pending.Count > 0) {
+            var (current, currentPath) = pending.Pop();
+            var children = ValidateSchemaNode(current, currentPath, errors);
+            for (var i = children.Count - 1; i >= 0; i--) {
+                pending.Push(children[i]);
+            }
+        }
+    }
+
+    /// <summary>校验单个 Schema 节点的关键字约束，按原递归顺序返回待校验的子节点。</summary>
+    private List<(JsonObject Schema, string Path)> ValidateSchemaNode(JsonObject schema, string path, List<ValidationError> errors) {
         // type 必须是合法值
         if (schema.TryGetPropertyValue("type", out var typeNode)) {
             ValidateTypeNode(typeNode, path, errors);
@@ -84,24 +98,21 @@ public sealed partial class SimpleJsonSchemaValidator : ServiceEntity, IJsonSche
             errors.Add(new ValidationError { Path = $"{path}.additionalProperties", Message = "Schema 'additionalProperties' must be a boolean or object" });
         }
 
-        // 递归验证 properties 中的子 Schema
+        var children = new List<(JsonObject Schema, string Path)>();
         if (propsNode is JsonObject propsObj) {
             foreach (var (propName, propSchema) in propsObj) {
                 if (propSchema is JsonObject propSchemaObj) {
-                    ValidateSchemaStructure(propSchemaObj, $"{path}.properties.{propName}", errors);
+                    children.Add((propSchemaObj, $"{path}.properties.{propName}"));
                 }
             }
         }
-
-        // 递归验证 items 中的子 Schema
         if (schema.TryGetPropertyValue("items", out var itemsNode2) && itemsNode2 is JsonObject itemsObj) {
-            ValidateSchemaStructure(itemsObj, $"{path}.items", errors);
+            children.Add((itemsObj, $"{path}.items"));
         }
-
-        // 递归验证 additionalProperties 中的子 Schema
         if (schema.TryGetPropertyValue("additionalProperties", out var addPropsNode2) && addPropsNode2 is JsonObject addPropsObj) {
-            ValidateSchemaStructure(addPropsObj, $"{path}.additionalProperties", errors);
+            children.Add((addPropsObj, $"{path}.additionalProperties"));
         }
+        return children;
     }
 
     /// <summary>
@@ -366,36 +377,49 @@ public sealed partial class SimpleJsonSchemaValidator : ServiceEntity, IJsonSche
     }
 
     private static bool JsonNodeDeepEquals(JsonNode? a, JsonNode? b) {
-        if (a is null && b is null) return true;
-        if (a is null || b is null) return false;
+        var pending = new Stack<(JsonNode? A, JsonNode? B)>();
+        pending.Push((a, b));
 
-        if (a is JsonValue aValue && b is JsonValue bValue) {
-            if (aValue.TryGetValue(out string? aStr) && bValue.TryGetValue(out string? bStr))
-                return aStr == bStr;
-            if (aValue.TryGetValue(out bool aBool) && bValue.TryGetValue(out bool bBool))
-                return aBool == bBool;
-            if (aValue.TryGetValue(out double aDouble) && bValue.TryGetValue(out double bDouble))
-                return Math.Abs(aDouble - bDouble) < 1e-10;
+        while (pending.Count > 0) {
+            var (left, right) = pending.Pop();
+            if (left is null && right is null) continue;
+            if (left is null || right is null) return false;
+
+            if (left is JsonValue leftValue && right is JsonValue rightValue) {
+                if (!JsonValueEquals(leftValue, rightValue)) return false;
+                continue;
+            }
+
+            if (left is JsonObject leftObj && right is JsonObject rightObj) {
+                if (leftObj.Count != rightObj.Count) return false;
+                foreach (var (key, propValue) in leftObj) {
+                    if (!rightObj.TryGetPropertyValue(key, out var otherValue)) return false;
+                    pending.Push((propValue, otherValue));
+                }
+                continue;
+            }
+
+            if (left is JsonArray leftArr && right is JsonArray rightArr) {
+                if (leftArr.Count != rightArr.Count) return false;
+                for (var i = 0; i < leftArr.Count; i++) {
+                    pending.Push((leftArr[i], rightArr[i]));
+                }
+                continue;
+            }
+
             return false;
         }
 
-        if (a is JsonObject aObj && b is JsonObject bObj) {
-            if (aObj.Count != bObj.Count) return false;
-            foreach (var (key, propValue) in aObj) {
-                if (!bObj.TryGetPropertyValue(key, out var otherValue)) return false;
-                if (!JsonNodeDeepEquals(propValue, otherValue)) return false;
-            }
-            return true;
-        }
+        return true;
+    }
 
-        if (a is JsonArray aArr && b is JsonArray bArr) {
-            if (aArr.Count != bArr.Count) return false;
-            for (var i = 0; i < aArr.Count; i++) {
-                if (!JsonNodeDeepEquals(aArr[i], bArr[i])) return false;
-            }
-            return true;
-        }
-
+    private static bool JsonValueEquals(JsonValue aValue, JsonValue bValue) {
+        if (aValue.TryGetValue(out string? aStr) && bValue.TryGetValue(out string? bStr))
+            return aStr == bStr;
+        if (aValue.TryGetValue(out bool aBool) && bValue.TryGetValue(out bool bBool))
+            return aBool == bBool;
+        if (aValue.TryGetValue(out double aDouble) && bValue.TryGetValue(out double bDouble))
+            return Math.Abs(aDouble - bDouble) < 1e-10;
         return false;
     }
 }

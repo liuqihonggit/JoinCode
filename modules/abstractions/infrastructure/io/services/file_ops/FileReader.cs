@@ -30,43 +30,11 @@ public sealed class FileReader {
         var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
 
         try {
-            if (_fs.DirectoryExists(normalizedPath)) {
-                var dirDiagnostic = ToolDiagnostic.Create(
-                    "IsDirectoryNotFile",
-                    $"Cannot read '{normalizedPath}': it is a directory, not a file.",
-                    [new DiagnosticDetail("filePath", normalizedPath), new DiagnosticDetail("type", "directory")],
-                    [$"使用 {FileToolNameEnumConstants.DirectoryList} 工具列出目录内容，或指定一个文件路径。"]);
-                return FileReadResult.FailureResult(normalizedPath, dirDiagnostic);
-            }
-
-            if (!_fs.FileExists(normalizedPath)) {
-                var diagnostic = FileSuggestionHelper.BuildFileNotFoundDiagnostic(normalizedPath, _fs);
-                return FileReadResult.FailureResult(normalizedPath, diagnostic);
-            }
-
-            var fileLength = _fs.GetFileLength(normalizedPath);
-            if (fileLength > _config.MaxReadSize) {
-                var sizeDiagnostic = ToolDiagnostic.Create(
-                    "FileTooLarge",
-                    $"File content ({fileLength} bytes) exceeds maximum allowed size ({_config.MaxReadSize} bytes).",
-                    [
-                        new DiagnosticDetail("filePath", normalizedPath),
-                        new DiagnosticDetail("fileSize", fileLength.ToString()),
-                        new DiagnosticDetail("maxSize", _config.MaxReadSize.ToString()),
-                    ],
-                    ["使用 offset 和 limit 参数读取文件的部分内容。", $"使用 {SearchToolNameEnumConstants.Grep} 工具搜索特定内容而非读取整个文件。"]);
-                return FileReadResult.FailureResult(normalizedPath, sizeDiagnostic);
-            }
+            var precheckFailure = ValidateReadableFile(normalizedPath);
+            if (precheckFailure is not null) return precheckFailure;
 
             var (isBinary, binaryReason) = await IsBinaryFileAsync(normalizedPath, cancellationToken).ConfigureAwait(false);
-            if (isBinary) {
-                var binaryDiagnostic = ToolDiagnostic.Create(
-                    "BinaryFileDetected",
-                    binaryReason,
-                    [new DiagnosticDetail("filePath", normalizedPath)],
-                    [$"使用适当的工具分析二进制文件（如 {FileToolNameEnumConstants.FileRead} 读取图片、{FileToolNameEnumConstants.FileRead} 读取 PDF）。"]);
-                return FileReadResult.FailureResult(normalizedPath, binaryDiagnostic);
-            }
+            if (isBinary) return BuildBinaryFailure(normalizedPath, binaryReason);
 
             var (selectedContent, numLines, startLine, totalLines) = await ReadFileRangeAsync(
                 normalizedPath, offset, limit, cancellationToken).ConfigureAwait(false);
@@ -91,6 +59,46 @@ public sealed class FileReader {
                 ["检查文件权限、是否被其他进程锁定。"]);
             return FileReadResult.FailureResult(normalizedPath, exDiagnostic);
         }
+    }
+
+    private FileReadResult? ValidateReadableFile(string normalizedPath) {
+        if (_fs.DirectoryExists(normalizedPath)) {
+            var dirDiagnostic = ToolDiagnostic.Create(
+                "IsDirectoryNotFile",
+                $"Cannot read '{normalizedPath}': it is a directory, not a file.",
+                [new DiagnosticDetail("filePath", normalizedPath), new DiagnosticDetail("type", "directory")],
+                [$"使用 {FileToolNameEnumConstants.DirectoryList} 工具列出目录内容，或指定一个文件路径。"]);
+            return FileReadResult.FailureResult(normalizedPath, dirDiagnostic);
+        }
+
+        if (!_fs.FileExists(normalizedPath)) {
+            var diagnostic = FileSuggestionHelper.BuildFileNotFoundDiagnostic(normalizedPath, _fs);
+            return FileReadResult.FailureResult(normalizedPath, diagnostic);
+        }
+
+        var fileLength = _fs.GetFileLength(normalizedPath);
+        if (fileLength > _config.MaxReadSize) {
+            var sizeDiagnostic = ToolDiagnostic.Create(
+                "FileTooLarge",
+                $"File content ({fileLength} bytes) exceeds maximum allowed size ({_config.MaxReadSize} bytes).",
+                [
+                    new DiagnosticDetail("filePath", normalizedPath),
+                    new DiagnosticDetail("fileSize", fileLength.ToString()),
+                    new DiagnosticDetail("maxSize", _config.MaxReadSize.ToString()),
+                ],
+                ["使用 offset 和 limit 参数读取文件的部分内容。", $"使用 {SearchToolNameEnumConstants.Grep} 工具搜索特定内容而非读取整个文件。"]);
+            return FileReadResult.FailureResult(normalizedPath, sizeDiagnostic);
+        }
+        return null;
+    }
+
+    private static FileReadResult BuildBinaryFailure(string normalizedPath, string binaryReason) {
+        var binaryDiagnostic = ToolDiagnostic.Create(
+            "BinaryFileDetected",
+            binaryReason,
+            [new DiagnosticDetail("filePath", normalizedPath)],
+            [$"使用适当的工具分析二进制文件（如 {FileToolNameEnumConstants.FileRead} 读取图片、{FileToolNameEnumConstants.FileRead} 读取 PDF）。"]);
+        return FileReadResult.FailureResult(normalizedPath, binaryDiagnostic);
     }
 
     private async Task<(string Content, int NumLines, int StartLine, int TotalLines)> ReadFileRangeAsync(

@@ -80,17 +80,28 @@ public sealed partial class AgentBackgroundSpawnMiddleware : ServiceEntity, IAge
 
         // 有界同步等待：短任务照旧把结果还给主代理，长任务立刻交还句柄（ADR 0172 P4）
         if (await TryAwaitCompletionAsync(agent.Id, ct).ConfigureAwait(false) is { } completed) {
-            var completedText = new StringBuilder();
-            completedText.AppendLine(completed.Success ? "Agent finished within the wait budget" : "Agent failed");
-            completedText.AppendLine($"Agent ID: {agent.Id}");
-            completedText.AppendLine($"Description: {agent.Description}");
-            completedText.AppendLine();
-            completedText.AppendLine(completed.Success ? completed.Output : completed.Error ?? "Unknown error");
-            ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "spawn", completed.Success);
-            context.Result = ToolResultBuilder.Success().WithText(completedText.ToString()).Build();
+            context.Result = BuildCompletedResult(agent, completed);
             return;
         }
 
+        context.BackgroundSpawnResult = BuildBackgroundSpawnResult(agent);
+        context.Result = context.BackgroundSpawnResult;
+        // 短路 — 后台模式不需要流式执行和 handoff
+    }
+
+    private ToolResult BuildCompletedResult(
+        JoinCode.Abstractions.Interfaces.AgentInfo agent, JoinCode.Abstractions.Interfaces.AgentResult completed) {
+        var completedText = new StringBuilder();
+        completedText.AppendLine(completed.Success ? "Agent finished within the wait budget" : "Agent failed");
+        completedText.AppendLine($"Agent ID: {agent.Id}");
+        completedText.AppendLine($"Description: {agent.Description}");
+        completedText.AppendLine();
+        completedText.AppendLine(completed.Success ? completed.Output : completed.Error ?? "Unknown error");
+        ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "spawn", completed.Success);
+        return ToolResultBuilder.Success().WithText(completedText.ToString()).Build();
+    }
+
+    private ToolResult BuildBackgroundSpawnResult(JoinCode.Abstractions.Interfaces.AgentInfo agent) {
         var response = new StringBuilder();
         response.AppendLine("Agent launched in background");
         response.AppendLine($"Agent ID: {agent.Id}");
@@ -110,11 +121,7 @@ public sealed partial class AgentBackgroundSpawnMiddleware : ServiceEntity, IAge
         response.AppendLine($"Use {AgentToolName.AgentStatus.ToValue()} to query agent status, or {AgentToolName.AgentRunning.ToValue()} to see all running agents.");
 
         ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "spawn", true);
-        context.BackgroundSpawnResult = ToolResultBuilder.Success()
-            .WithText(response.ToString())
-            .Build();
-        context.Result = context.BackgroundSpawnResult;
-        // 短路 — 后台模式不需要流式执行和 handoff
+        return ToolResultBuilder.Success().WithText(response.ToString()).Build();
     }
 
     /// <summary>

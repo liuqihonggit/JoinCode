@@ -178,71 +178,26 @@ public sealed partial class LspConfigLoader : ServiceEntity, ILspConfigLoader {
     private static IEnumerable<LspServerConfigEntry> GetDefaultConfigs() {
         return new List<LspServerConfigEntry>
         {
-            new()
-            {
-                ServerId = "csharp-ls",
-                Name = "C# (csharp-ls)",
-                Command = "csharp-ls",
-                Arguments = new List<string> { "--loglevel", "trace" },
-                FileExtensions = new List<string> { ".cs", ".csx" },
-                LanguageId = "csharp"
-            },
-            new()
-            {
-                ServerId = "typescript-language-server",
-                Name = "TypeScript",
-                Command = "typescript-language-server",
-                Arguments = new List<string> { "--stdio" },
-                FileExtensions = new List<string> { ".ts", ".tsx", ".js", ".jsx", ".mjs" },
-                LanguageId = "typescript"
-            },
-            new()
-            {
-                ServerId = "pylsp",
-                Name = "Python (pylsp)",
-                Command = "pylsp",
-                Arguments = new List<string>(),
-                FileExtensions = new List<string> { ".py", ".pyw" },
-                LanguageId = "python"
-            },
-            new()
-            {
-                ServerId = "rust-analyzer",
-                Name = "Rust",
-                Command = "rust-analyzer",
-                Arguments = new List<string>(),
-                FileExtensions = new List<string> { ".rs" },
-                LanguageId = "rust"
-            },
-            new()
-            {
-                ServerId = "gopls",
-                Name = "Go",
-                Command = "gopls",
-                Arguments = new List<string>(),
-                FileExtensions = new List<string> { ".go" },
-                LanguageId = "go"
-            },
-            new()
-            {
-                ServerId = "jdtls",
-                Name = "Java",
-                Command = "jdtls",
-                Arguments = new List<string>(),
-                FileExtensions = new List<string> { ".java" },
-                LanguageId = "java"
-            },
-            new()
-            {
-                ServerId = "clangd",
-                Name = "C/C++ (clangd)",
-                Command = "clangd",
-                Arguments = new List<string>(),
-                FileExtensions = new List<string> { ".cpp", ".cc", ".cxx", ".c", ".h", ".hpp" },
-                LanguageId = "cpp"
-            }
+            CreateDefaultConfig("csharp-ls", "C# (csharp-ls)", "csharp-ls", ["--loglevel", "trace"], [".cs", ".csx"], "csharp"),
+            CreateDefaultConfig("typescript-language-server", "TypeScript", "typescript-language-server", ["--stdio"], [".ts", ".tsx", ".js", ".jsx", ".mjs"], "typescript"),
+            CreateDefaultConfig("pylsp", "Python (pylsp)", "pylsp", [], [".py", ".pyw"], "python"),
+            CreateDefaultConfig("rust-analyzer", "Rust", "rust-analyzer", [], [".rs"], "rust"),
+            CreateDefaultConfig("gopls", "Go", "gopls", [], [".go"], "go"),
+            CreateDefaultConfig("jdtls", "Java", "jdtls", [], [".java"], "java"),
+            CreateDefaultConfig("clangd", "C/C++ (clangd)", "clangd", [], [".cpp", ".cc", ".cxx", ".c", ".h", ".hpp"], "cpp")
         };
     }
+
+    private static LspServerConfigEntry CreateDefaultConfig(
+        string serverId, string name, string command, string[] arguments, string[] fileExtensions, string languageId) =>
+        new() {
+            ServerId = serverId,
+            Name = name,
+            Command = command,
+            Arguments = new List<string>(arguments),
+            FileExtensions = new List<string>(fileExtensions),
+            LanguageId = languageId
+        };
 
     private static LspServerConfigEntry ResolveEnvironmentVariables(LspServerConfigEntry config) {
         var resolvedCommand = ResolveEnvInString(config.Command);

@@ -46,41 +46,21 @@ public sealed partial class ReactiveCompactService : ServiceEntity, IReactiveCom
         ArgumentNullException.ThrowIfNull(messages);
 
         if (!IsPromptTooLongError(errorMessage)) {
-            return new CompactResult {
-                Compacted = false,
-                Level = CompactLevel.None,
-                Trigger = CompactTrigger.Reactive,
-                PreCompactTokenCount = _microcompactService.EstimateMessageTokens(messages),
-                PostCompactTokenCount = _microcompactService.EstimateMessageTokens(messages)
-            };
+            return CreateUnchangedResult(messages);
         }
 
         var tokenGap = GetPromptTooLongTokenGap(errorMessage);
         var groups = _groupingService.GroupMessagesByApiRound(messages);
 
         if (groups.Count < 2) {
-            return new CompactResult {
-                Compacted = false,
-                Level = CompactLevel.None,
-                Trigger = CompactTrigger.Reactive,
-                PreCompactTokenCount = _microcompactService.EstimateMessageTokens(messages),
-                PostCompactTokenCount = _microcompactService.EstimateMessageTokens(messages),
-                ErrorMessage = "消息不足以进行响应式压缩"
-            };
+            return CreateUnchangedResult(messages, "消息不足以进行响应式压缩");
         }
 
         var dropCount = CalculateDropCount(groups, tokenGap);
         dropCount = Math.Min(dropCount, groups.Count - 1);
 
         if (dropCount < 1) {
-            return new CompactResult {
-                Compacted = false,
-                Level = CompactLevel.None,
-                Trigger = CompactTrigger.Reactive,
-                PreCompactTokenCount = _microcompactService.EstimateMessageTokens(messages),
-                PostCompactTokenCount = _microcompactService.EstimateMessageTokens(messages),
-                ErrorMessage = "无法再丢弃更多消息组"
-            };
+            return CreateUnchangedResult(messages, "无法再丢弃更多消息组");
         }
 
         var droppedGroups = groups.Take(dropCount).ToList();
@@ -88,32 +68,51 @@ public sealed partial class ReactiveCompactService : ServiceEntity, IReactiveCom
         var keptMessages = keptGroups.SelectMany(g => g).ToList();
 
         var droppedSummary = BuildDroppedGroupsSummary(droppedGroups);
+        await TryArchiveDroppedGroupsAsync(droppedGroups, droppedSummary, cancellationToken).ConfigureAwait(false);
 
-        if (_notebookService is not null) {
-            try {
-                var droppedMessages = droppedGroups.SelectMany(g => g).ToList();
-                await _notebookService.SaveFoldArchiveAsync(
-                    "default", droppedMessages, droppedSummary, cancellationToken).ConfigureAwait(false);
-            } catch (OperationCanceledException) { throw; } catch (Exception ex) {
-                _logger?.LogWarning(ex, "Failed to save reactive compact archive to notebook, continuing without archive");
-            }
+        return CreateCompactedResult(dropCount, groups.Count, tokenGap, droppedSummary, messages, keptMessages);
+    }
+
+    private CompactResult CreateUnchangedResult(IReadOnlyList<ApiMessage> messages, string? errorMessage = null) {
+        var tokens = _microcompactService.EstimateMessageTokens(messages);
+        return new CompactResult {
+            Compacted = false,
+            Level = CompactLevel.None,
+            Trigger = CompactTrigger.Reactive,
+            PreCompactTokenCount = tokens,
+            PostCompactTokenCount = tokens,
+            ErrorMessage = errorMessage
+        };
+    }
+
+    private async Task TryArchiveDroppedGroupsAsync(
+        IReadOnlyList<IReadOnlyList<ApiMessage>> droppedGroups, string droppedSummary, CancellationToken cancellationToken) {
+        if (_notebookService is null) return;
+
+        try {
+            var droppedMessages = droppedGroups.SelectMany(g => g).ToList();
+            await _notebookService.SaveFoldArchiveAsync(
+                "default", droppedMessages, droppedSummary, cancellationToken).ConfigureAwait(false);
+        } catch (OperationCanceledException) { throw; } catch (Exception ex) {
+            _logger?.LogWarning(ex, "Failed to save reactive compact archive to notebook, continuing without archive");
         }
+    }
 
-        var preCompactTokens = _microcompactService.EstimateMessageTokens(messages);
-        var postCompactTokens = _microcompactService.EstimateMessageTokens(keptMessages);
-
+    private CompactResult CreateCompactedResult(
+        int dropCount, int totalGroups, int? tokenGap, string droppedSummary,
+        IReadOnlyList<ApiMessage> messages, IReadOnlyList<ApiMessage> keptMessages) {
         return new CompactResult {
             Compacted = true,
             Level = CompactLevel.ReactiveCompact,
             Trigger = CompactTrigger.Reactive,
             Summary = droppedSummary,
-            PreCompactTokenCount = preCompactTokens,
-            PostCompactTokenCount = postCompactTokens,
+            PreCompactTokenCount = _microcompactService.EstimateMessageTokens(messages),
+            PostCompactTokenCount = _microcompactService.EstimateMessageTokens(keptMessages),
             MessagesRemoved = messages.Count - keptMessages.Count,
             MessagesPreserved = keptMessages.Count,
             Metadata = new Dictionary<string, JsonElement> {
                 ["droppedGroups"] = JsonElementHelper.FromInt32(dropCount),
-                ["totalGroups"] = JsonElementHelper.FromInt32(groups.Count),
+                ["totalGroups"] = JsonElementHelper.FromInt32(totalGroups),
                 ["tokenGap"] = JsonElementHelper.FromInt32(tokenGap ?? 0),
                 ["hasSummary"] = JsonElementHelper.FromBoolean(!string.IsNullOrEmpty(droppedSummary))
             }

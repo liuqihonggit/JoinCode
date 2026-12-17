@@ -33,22 +33,8 @@ internal static class DToTGraphValidator {
             throw SimpleYaml.Fail(source, null, $"[DTOT-GRAPH-ENTRY] entry 节点不存在: '{graph.Entry}'");
         }
 
-        // 规则 0：每个节点的 handler 必须已注册（新增节点不只是加 yml，还要有行为实现）
-        foreach (var node in graph.Nodes.Values) {
-            if (!DToTNodeHandlers.TryGet(node.Handler, out _)) {
-                throw SimpleYaml.Fail(source, null,
-                    $"[DTOT-GRAPH-HANDLER] 节点 '{node.Id}' 的 handler '{node.Handler}' 未注册；已注册: {string.Join(", ", DToTNodeHandlers.Names)}");
-            }
-        }
-
-        foreach (var node in graph.Nodes.Values) {
-            foreach (var transition in node.Transitions) {
-                if (!DToTReservedTargets.All.Contains(transition.To) && !graph.Nodes.ContainsKey(transition.To)) {
-                    throw SimpleYaml.Fail(source, null,
-                        $"[DTOT-GRAPH-TARGET] 节点 '{node.Id}' 的转移目标不存在: '{transition.To}'");
-                }
-            }
-        }
+        ValidateHandlersRegistered(graph, source);
+        ValidateTransitionTargets(graph, source);
 
         // 规则 4/5：回边 ≤ 1，且移除回边后无环
         var backEdges = FindBackEdges(graph);
@@ -57,7 +43,33 @@ internal static class DToTGraphValidator {
                 $"[DTOT-GRAPH-BACKEDGE] 回边数量 {backEdges.Count} 超过上限 1: {string.Join(", ", backEdges.Select(edge => $"{edge.From}->{edge.To}"))}");
         }
 
-        // 规则 2：fact 来源可追溯
+        ValidateFactSources(graph, source);
+        ValidateEnumCoverage(graph, source);
+    }
+
+    // 规则 0：每个节点的 handler 必须已注册（新增节点不只是加 yml，还要有行为实现）
+    private static void ValidateHandlersRegistered(DToTGraph graph, string source) {
+        foreach (var node in graph.Nodes.Values) {
+            if (!DToTNodeHandlers.TryGet(node.Handler, out _)) {
+                throw SimpleYaml.Fail(source, null,
+                    $"[DTOT-GRAPH-HANDLER] 节点 '{node.Id}' 的 handler '{node.Handler}' 未注册；已注册: {string.Join(", ", DToTNodeHandlers.Names)}");
+            }
+        }
+    }
+
+    private static void ValidateTransitionTargets(DToTGraph graph, string source) {
+        foreach (var node in graph.Nodes.Values) {
+            foreach (var transition in node.Transitions) {
+                if (!DToTReservedTargets.All.Contains(transition.To) && !graph.Nodes.ContainsKey(transition.To)) {
+                    throw SimpleYaml.Fail(source, null,
+                        $"[DTOT-GRAPH-TARGET] 节点 '{node.Id}' 的转移目标不存在: '{transition.To}'");
+                }
+            }
+        }
+    }
+
+    // 规则 2：fact 来源可追溯
+    private static void ValidateFactSources(DToTGraph graph, string source) {
         var ancestors = BuildAncestors(graph);
         foreach (var node in graph.Nodes.Values) {
             var available = new HashSet<string>(node.Outputs, StringComparer.Ordinal);
@@ -74,8 +86,10 @@ internal static class DToTGraphValidator {
                 }
             }
         }
+    }
 
-        // 规则 3：枚举穷尽性
+    // 规则 3：枚举穷尽性
+    private static void ValidateEnumCoverage(DToTGraph graph, string source) {
         foreach (var node in graph.Nodes.Values) {
             var hasFallback = node.Transitions.Any(transition =>
                 transition.When.Op is PredicateOp.Exists or PredicateOp.NotExists);
@@ -84,15 +98,7 @@ internal static class DToTGraphValidator {
             }
 
             foreach (var (fact, domain) in EnumDomains) {
-                var referenced = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var transition in node.Transitions.Where(t => string.Equals(t.When.Fact, fact, StringComparison.Ordinal))) {
-                    if (transition.When.Op == PredicateOp.Eq && transition.When.Value.Kind == FactKind.String) {
-                        referenced.Add(transition.When.Value.StringValue);
-                    } else if (transition.When.Op == PredicateOp.In && transition.When.Value.Kind == FactKind.StringArray) {
-                        referenced.UnionWith(transition.When.Value.Items);
-                    }
-                }
-
+                var referenced = CollectReferencedValues(node, fact);
                 if (referenced.Count == 0) {
                     continue;
                 }
@@ -106,43 +112,57 @@ internal static class DToTGraphValidator {
         }
     }
 
+    private static HashSet<string> CollectReferencedValues(DToTNode node, string fact) {
+        var referenced = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var transition in node.Transitions.Where(t => string.Equals(t.When.Fact, fact, StringComparison.Ordinal))) {
+            if (transition.When.Op == PredicateOp.Eq && transition.When.Value.Kind == FactKind.String) {
+                referenced.Add(transition.When.Value.StringValue);
+            } else if (transition.When.Op == PredicateOp.In && transition.When.Value.Kind == FactKind.StringArray) {
+                referenced.UnionWith(transition.When.Value.Items);
+            }
+        }
+        return referenced;
+    }
+
     /// <summary>找出所有回边（目标为当前 DFS 栈上的祖先节点）。</summary>
     private static List<(string From, string To)> FindBackEdges(DToTGraph graph) {
         var backEdges = new List<(string From, string To)>();
         var state = new Dictionary<string, int>(StringComparer.Ordinal); // 0=未访问 1=栈上 2=完成
 
         foreach (var root in graph.Nodes.Keys) {
-            if (!state.ContainsKey(root)) {
-                Visit(root);
+            if (state.ContainsKey(root)) continue;
+
+            var frames = new Stack<(string NodeId, IEnumerator<string> Targets)>();
+            state[root] = 1;
+            frames.Push((root, GetTargets(graph, root)));
+
+            while (frames.Count > 0) {
+                var frame = frames.Peek();
+                if (!frame.Targets.MoveNext()) {
+                    state[frame.NodeId] = 2;
+                    frames.Pop();
+                    frame.Targets.Dispose();
+                    continue;
+                }
+
+                var to = frame.Targets.Current;
+                state.TryGetValue(to, out var targetState);
+                if (targetState == 0) {
+                    state[to] = 1;
+                    frames.Push((to, GetTargets(graph, to)));
+                } else if (targetState == 1) {
+                    backEdges.Add((frame.NodeId, to));
+                }
             }
         }
 
         return backEdges;
 
-        void Visit(string nodeId) {
-            state[nodeId] = 1;
-            foreach (var transition in graph.Nodes[nodeId].Transitions) {
-                if (DToTReservedTargets.All.Contains(transition.To)) {
-                    continue;
-                }
-
-                if (!state.TryGetValue(transition.To, out var targetState)) {
-                    targetState = 0;
-                }
-
-                switch (targetState) {
-                    case 0:
-                        Visit(transition.To);
-                        break;
-                    case 1:
-                        backEdges.Add((nodeId, transition.To));
-                        break;
-                    default:
-                        break;
-                }
-            }
-            state[nodeId] = 2;
-        }
+        static IEnumerator<string> GetTargets(DToTGraph g, string nodeId) =>
+            g.Nodes[nodeId].Transitions
+                .Where(t => !DToTReservedTargets.All.Contains(t.To))
+                .Select(t => t.To)
+                .GetEnumerator();
     }
 
     /// <summary>构建每个节点的祖先集合（含间接祖先，经全部边）。</summary>

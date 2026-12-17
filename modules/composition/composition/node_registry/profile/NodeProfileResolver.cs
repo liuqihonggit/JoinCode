@@ -63,21 +63,41 @@ public sealed class NodeProfileResolver {
     }
 
     private ResolvedProfile Resolve(string profileName, HashSet<string> visited, int depth) {
-        if (!_profiles.TryGetValue(profileName, out var profile))
-            throw new ArgumentException($"Profile '{profileName}' 不存在。可用 Profile: {string.Join(", ", _profiles.Keys.Order())}");
+        var chain = new List<NodeProfile>();
+        var chainNames = new HashSet<string>(StringComparer.Ordinal);
+        var currentName = profileName;
+        var currentDepth = depth;
 
-        if (depth > MaxInheritanceDepth)
-            throw new InvalidOperationException($"Profile '{profileName}' 继承链超过最大深度 {MaxInheritanceDepth}");
+        while (true) {
+            if (!_profiles.TryGetValue(currentName, out var profile))
+                throw new ArgumentException($"Profile '{currentName}' 不存在。可用 Profile: {string.Join(", ", _profiles.Keys.Order())}");
 
-        if (profile.Inherits is null) return ResolveSelf(profile);
+            if (currentDepth > MaxInheritanceDepth)
+                throw new InvalidOperationException($"Profile '{currentName}' 继承链超过最大深度 {MaxInheritanceDepth}");
 
-        if (visited.Contains(profileName))
-            throw new InvalidOperationException($"Profile 继承成环: '{profileName}' 已出现在链中 [{string.Join(" → ", visited.Append(profileName))}]");
+            if (profile.Inherits is null) {
+                chain.Add(profile);
+                break;
+            }
 
-        visited.Add(profileName);
-        var parent = Resolve(profile.Inherits, visited, depth + 1);
-        visited.Remove(profileName);
-        return Merge(parent, profile);
+            if (visited.Contains(currentName) || chainNames.Contains(currentName)) {
+                var path = visited.Concat(chainNames).Append(currentName);
+                throw new InvalidOperationException($"Profile 继承成环: '{currentName}' 已出现在链中 [{string.Join(" → ", path)}]");
+            }
+
+            chainNames.Add(currentName);
+            chain.Add(profile);
+            currentName = profile.Inherits;
+            currentDepth++;
+        }
+
+        var resolved = ResolveSelf(chain[^1]);
+        for (var i = chain.Count - 2; i >= 0; i--) {
+            resolved = Merge(resolved, chain[i]);
+        }
+
+        foreach (var name in chainNames) visited.Remove(name);
+        return resolved;
     }
 
     private ResolvedProfile ResolveSelf(NodeProfile profile) {
@@ -164,6 +184,15 @@ public sealed class NodeProfileResolver {
         ApplyExcludes(child, consumers);
 
         // 2. 添加子 Profile 明确新增的消费点或节点
+        ApplyIncludes(child, consumers);
+
+        // 3. 覆写子 Profile 明确修改的节点属性
+        ApplyOverrides(child, consumers);
+
+        return new ResolvedProfile(child.Name, consumers.ToFrozenDictionary(StringComparer.Ordinal));
+    }
+
+    private void ApplyIncludes(NodeProfile child, Dictionary<string, ResolvedConsumerConfig> consumers) {
         foreach (var (consumerId, config) in child.Includes) {
             if (consumers.TryGetValue(consumerId, out var existing)) {
                 var existingNodes = IndexNodes(consumerId, existing.Nodes);
@@ -193,8 +222,9 @@ public sealed class NodeProfileResolver {
                 consumers[consumerId] = new ResolvedConsumerConfig(consumerId, nodes, config.Contract ?? NodeContract.Middleware);
             }
         }
+    }
 
-        // 3. 覆写子 Profile 明确修改的节点属性
+    private static void ApplyOverrides(NodeProfile child, Dictionary<string, ResolvedConsumerConfig> consumers) {
         foreach (var overrideEntry in child.Overrides) {
             if (consumers.TryGetValue(overrideEntry.Consumer, out var consumerConfig)) {
                 var found = false;
@@ -216,7 +246,5 @@ public sealed class NodeProfileResolver {
                 throw new InvalidOperationException($"Override references non-existent consumer '{overrideEntry.Consumer}' in profile '{child.Name}'");
             }
         }
-
-        return new ResolvedProfile(child.Name, consumers.ToFrozenDictionary(StringComparer.Ordinal));
     }
 }

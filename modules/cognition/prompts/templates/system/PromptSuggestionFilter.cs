@@ -42,29 +42,8 @@ public static class PromptSuggestionFilter {
         var words = suggestion.Trim().Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
         var wordCount = words.Length;
 
-        // 过滤 "done"
-        if (lower == "done")
-            return true;
-
-        // 过滤元文本
-        if (lower == "nothing found" ||
-            lower == "nothing found." ||
-            lower.StartsWith("nothing to suggest") ||
-            lower.StartsWith("no suggestion") ||
-            SilencePatternRegex.IsMatch(lower) ||
-            SilenceOnlyRegex.IsMatch(lower))
-            return true;
-
-        // 过滤元包装
-        if (MetaWrapperRegex.IsMatch(suggestion))
-            return true;
-
-        // 过滤错误消息
-        if (lower.StartsWith("api error:") ||
-            lower.StartsWith("prompt is too long") ||
-            lower.StartsWith("request timed out") ||
-            lower.StartsWith("invalid api key") ||
-            lower.StartsWith("image was too large"))
+        // 过滤 "done" / 元文本 / 元包装 / 错误消息
+        if (IsMetaOrErrorText(suggestion, lower))
             return true;
 
         // 过滤带前缀标签的
@@ -104,5 +83,34 @@ public static class PromptSuggestionFilter {
             return true;
 
         return false;
+    }
+
+    private static bool IsMetaOrErrorText(string suggestion, string lower) {
+        // 过滤 "done"
+        if (lower == "done") {
+            return true;
+        }
+
+        // 过滤元文本
+        if (lower == "nothing found" ||
+            lower == "nothing found." ||
+            lower.StartsWith("nothing to suggest") ||
+            lower.StartsWith("no suggestion") ||
+            SilencePatternRegex.IsMatch(lower) ||
+            SilenceOnlyRegex.IsMatch(lower)) {
+            return true;
+        }
+
+        // 过滤元包装
+        if (MetaWrapperRegex.IsMatch(suggestion)) {
+            return true;
+        }
+
+        // 过滤错误消息
+        return lower.StartsWith("api error:") ||
+            lower.StartsWith("prompt is too long") ||
+            lower.StartsWith("request timed out") ||
+            lower.StartsWith("invalid api key") ||
+            lower.StartsWith("image was too large");
     }
 }

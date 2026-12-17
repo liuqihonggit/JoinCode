@@ -294,37 +294,12 @@ public static class JsonLenientCoercer {
 
     internal static CoerceAction CoerceToNumber(string name, Type effective, JsonElement value, JsonValueKind kind) {
         if (IsIntegral(effective) && kind == JsonValueKind.Number) {
-            // 数值越界截断：JSON 数字超出目标整型范围时钳制到 [Min, Max]
-            if (value.TryGetInt64(out var l))
-                return ClampIntegral(name, effective, l);
-
-            if (value.TryGetUInt64(out var ul) && ul <= long.MaxValue)
-                return ClampIntegral(name, effective, (long)ul);
-
-            var d = value.GetDouble();
-            if (!double.IsNaN(d) && !double.IsInfinity(d) && d >= long.MinValue && d <= long.MaxValue) {
-                // 浮点数字入整型字段：在范围内则四舍五入（保留值，而非降级为默认值）
-                var rounded = Math.Round(d, MidpointRounding.AwayFromZero);
-                return ClampIntegral(name, effective, (long)rounded);
-            }
-
-            return new CoerceAction(default, true, true,
-                new JsonCoercionIssue {
-                    PropertyPath = name,
-                    ExpectedType = effective.Name,
-                    ActualValueKind = JsonValueKind.Number.ToString(),
-                    Reason = "数值超出可表示范围，已使用默认值"
-                });
+            return CoerceIntegralNumber(name, effective, value);
         }
 
-        if (kind is JsonValueKind.Object or JsonValueKind.Array)
-            return new CoerceAction(default, true, true,
-                new JsonCoercionIssue {
-                    PropertyPath = name,
-                    ExpectedType = effective.Name,
-                    ActualValueKind = kind.ToString(),
-                    Reason = $"{kind} 无法转换为数值，已使用默认值"
-                });
+        if (kind is JsonValueKind.Object or JsonValueKind.Array) {
+            return InvalidNumericKind(name, effective, kind);
+        }
 
         if (kind != JsonValueKind.String)
             return new CoerceAction(value, false, false, null);
@@ -337,6 +312,44 @@ public static class JsonLenientCoercer {
             return new CoerceAction(zero, true, false, null);
         }
 
+        return CoerceNumberString(name, effective, s, value);
+    }
+
+    private static CoerceAction CoerceIntegralNumber(string name, Type effective, JsonElement value) {
+        // 数值越界截断：JSON 数字超出目标整型范围时钳制到 [Min, Max]
+        if (value.TryGetInt64(out var l))
+            return ClampIntegral(name, effective, l);
+
+        if (value.TryGetUInt64(out var ul) && ul <= long.MaxValue)
+            return ClampIntegral(name, effective, (long)ul);
+
+        var d = value.GetDouble();
+        if (!double.IsNaN(d) && !double.IsInfinity(d) && d >= long.MinValue && d <= long.MaxValue) {
+            // 浮点数字入整型字段：在范围内则四舍五入（保留值，而非降级为默认值）
+            var rounded = Math.Round(d, MidpointRounding.AwayFromZero);
+            return ClampIntegral(name, effective, (long)rounded);
+        }
+
+        return new CoerceAction(default, true, true,
+            new JsonCoercionIssue {
+                PropertyPath = name,
+                ExpectedType = effective.Name,
+                ActualValueKind = JsonValueKind.Number.ToString(),
+                Reason = "数值超出可表示范围，已使用默认值"
+            });
+    }
+
+    private static CoerceAction InvalidNumericKind(string name, Type effective, JsonValueKind kind) {
+        return new CoerceAction(default, true, true,
+            new JsonCoercionIssue {
+                PropertyPath = name,
+                ExpectedType = effective.Name,
+                ActualValueKind = kind.ToString(),
+                Reason = $"{kind} 无法转换为数值，已使用默认值"
+            });
+    }
+
+    private static CoerceAction CoerceNumberString(string name, Type effective, string s, JsonElement value) {
         var trimmed = s.Trim();
 
         // 命名浮点字面量（NaN/Infinity/-Infinity）经 RepairJson 第2层被加引号转为字符串，

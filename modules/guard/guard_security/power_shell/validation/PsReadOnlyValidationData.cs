@@ -55,39 +55,7 @@ internal sealed class PsReadOnlyValidationData {
             }
 
             var safeFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var allowAllFlags = false;
-            var checkArgLeaks = false;
-            foreach (var property in configMap.Children) {
-                var key = property.Key is YamlScalarNode keyScalar ? keyScalar.Value : null;
-                switch (key) {
-                    case "safe_flags": {
-                        if (property.Value is not YamlSequenceNode sequence) {
-                            throw SimpleYaml.Fail(source, property.Value,
-                                $"cmdlets.{nameScalar.Value}.safe_flags 必须是序列");
-                        }
-                        foreach (var child in sequence.Children) {
-                            if (child is not YamlScalarNode flagScalar || string.IsNullOrWhiteSpace(flagScalar.Value)) {
-                                throw SimpleYaml.Fail(source, child,
-                                    $"cmdlets.{nameScalar.Value}.safe_flags 的元素必须是非空标量");
-                            }
-                            if (!safeFlags.Add(flagScalar.Value)) {
-                                throw SimpleYaml.Fail(source, child,
-                                    $"cmdlets.{nameScalar.Value}.safe_flags 元素 '{flagScalar.Value}' 重复");
-                            }
-                        }
-                        break;
-                    }
-                    case "allow_all_flags":
-                        allowAllFlags = ParseBool(property.Value, source, $"cmdlets.{nameScalar.Value}.allow_all_flags");
-                        break;
-                    case "check_arg_leaks":
-                        checkArgLeaks = ParseBool(property.Value, source, $"cmdlets.{nameScalar.Value}.check_arg_leaks");
-                        break;
-                    default:
-                        throw SimpleYaml.Fail(source, property.Key,
-                            $"cmdlets.{nameScalar.Value} 存在未知字段 '{key}'（只允许 safe_flags / allow_all_flags / check_arg_leaks）");
-                }
-            }
+            ReadCmdletProperties(configMap, nameScalar.Value, source, safeFlags, out var allowAllFlags, out var checkArgLeaks);
 
             if (!cmdlets.TryAdd(nameScalar.Value, new PsAllowlistConfig {
                     SafeFlags = safeFlags.ToFrozenSet(StringComparer.OrdinalIgnoreCase),
@@ -107,6 +75,48 @@ internal sealed class PsReadOnlyValidationData {
             ToRequiredSet(root, "cwd_changing_cmdlets", source),
             ToRequiredSet(root, "common_parameters", source),
             cmdlets.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static void ReadCmdletProperties(
+        YamlMappingNode configMap,
+        string cmdletName,
+        string source,
+        HashSet<string> safeFlags,
+        out bool allowAllFlags,
+        out bool checkArgLeaks) {
+        allowAllFlags = false;
+        checkArgLeaks = false;
+        foreach (var property in configMap.Children) {
+            var key = property.Key is YamlScalarNode keyScalar ? keyScalar.Value : null;
+            switch (key) {
+                case "safe_flags": {
+                    if (property.Value is not YamlSequenceNode sequence) {
+                        throw SimpleYaml.Fail(source, property.Value,
+                            $"cmdlets.{cmdletName}.safe_flags 必须是序列");
+                    }
+                    foreach (var child in sequence.Children) {
+                        if (child is not YamlScalarNode flagScalar || string.IsNullOrWhiteSpace(flagScalar.Value)) {
+                            throw SimpleYaml.Fail(source, child,
+                                $"cmdlets.{cmdletName}.safe_flags 的元素必须是非空标量");
+                        }
+                        if (!safeFlags.Add(flagScalar.Value)) {
+                            throw SimpleYaml.Fail(source, child,
+                                $"cmdlets.{cmdletName}.safe_flags 元素 '{flagScalar.Value}' 重复");
+                        }
+                    }
+                    break;
+                }
+                case "allow_all_flags":
+                    allowAllFlags = ParseBool(property.Value, source, $"cmdlets.{cmdletName}.allow_all_flags");
+                    break;
+                case "check_arg_leaks":
+                    checkArgLeaks = ParseBool(property.Value, source, $"cmdlets.{cmdletName}.check_arg_leaks");
+                    break;
+                default:
+                    throw SimpleYaml.Fail(source, property.Key,
+                        $"cmdlets.{cmdletName} 存在未知字段 '{key}'（只允许 safe_flags / allow_all_flags / check_arg_leaks）");
+            }
+        }
     }
 
     private static bool ParseBool(YamlNode node, string source, string path) {

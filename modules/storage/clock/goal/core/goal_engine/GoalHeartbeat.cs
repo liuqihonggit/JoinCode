@@ -83,59 +83,74 @@ public sealed partial class GoalHeartbeat : ActorBase<IGoalHeartbeatCommand, Uni
             break;
 
             case StartActivityCmd start:
-            _refcount++;
-            _activeReasons[start.Reason] = _activeReasons.GetValueOrDefault(start.Reason) + 1;
-            Volatile.Write(ref _lastActivityTicks, _clock.GetUtcNow().Ticks);
-
-            if (_refcount == 1 && !_timerActive) {
-                _timerActive = true;
-                _timers.StartPeriodicTimer("heartbeat", new HeartbeatTickCmd(), _heartbeatInterval, _heartbeatInterval);
-            }
-
-            _logger?.LogDebug(L.T(StringKey.GoalHeartbeatActivityStarted), start.Reason, _refcount);
-            start.Tcs.TrySetResult();
+            StartActivity(start);
             break;
 
             case StopActivityCmd stop:
-            if (_refcount > 0) _refcount--;
-
-            if (_activeReasons.GetValueOrDefault(stop.Reason) > 0) {
-                _activeReasons[stop.Reason]--;
-            }
-
-            if (_refcount == 0 && _timerActive) {
-                _timerActive = false;
-                _timers.Cancel("heartbeat");
-                Volatile.Write(ref _lastActivityTicks, _clock.GetUtcNow().Ticks);
-            }
-
-            _logger?.LogDebug(L.T(StringKey.GoalHeartbeatActivityStopped), stop.Reason, _refcount);
-            stop.Tcs.TrySetResult();
+            StopActivity(stop);
             break;
 
             case ResetHeartbeatCmd reset:
+            ResetHeartbeat(reset);
+            break;
+
+            case HeartbeatTickCmd:
+            await InvokeHeartbeatCallbackAsync(ct).ConfigureAwait(false);
+            break;
+        }
+    }
+
+    private void StartActivity(StartActivityCmd start) {
+        _refcount++;
+        _activeReasons[start.Reason] = _activeReasons.GetValueOrDefault(start.Reason) + 1;
+        Volatile.Write(ref _lastActivityTicks, _clock.GetUtcNow().Ticks);
+
+        if (_refcount == 1 && !_timerActive) {
+            _timerActive = true;
+            _timers.StartPeriodicTimer("heartbeat", new HeartbeatTickCmd(), _heartbeatInterval, _heartbeatInterval);
+        }
+
+        _logger?.LogDebug(L.T(StringKey.GoalHeartbeatActivityStarted), start.Reason, _refcount);
+        start.Tcs.TrySetResult();
+    }
+
+    private void StopActivity(StopActivityCmd stop) {
+        if (_refcount > 0) _refcount--;
+
+        if (_activeReasons.GetValueOrDefault(stop.Reason) > 0) {
+            _activeReasons[stop.Reason]--;
+        }
+
+        if (_refcount == 0 && _timerActive) {
             _timerActive = false;
             _timers.Cancel("heartbeat");
-            _refcount = 0;
-            _activeReasons.Clear();
-            Volatile.Write(ref _lastActivityTicks, 0);
+            Volatile.Write(ref _lastActivityTicks, _clock.GetUtcNow().Ticks);
+        }
 
-            _logger?.LogDebug(L.T(StringKey.GoalHeartbeatReset));
-            reset.Tcs.TrySetResult();
-            break;
+        _logger?.LogDebug(L.T(StringKey.GoalHeartbeatActivityStopped), stop.Reason, _refcount);
+        stop.Tcs.TrySetResult();
+    }
 
-            case HeartbeatTickCmd: {
-                var callback = _heartbeatCallback;
-                if (callback != null) {
-                    try {
-                        await callback(ct).ConfigureAwait(false);
-                    } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-                    } catch (Exception ex) {
-                        _logger?.LogWarning(ex, L.T(StringKey.GoalHeartbeatCallbackFailed));
-                    }
-                }
-            }
-            break;
+    private void ResetHeartbeat(ResetHeartbeatCmd reset) {
+        _timerActive = false;
+        _timers.Cancel("heartbeat");
+        _refcount = 0;
+        _activeReasons.Clear();
+        Volatile.Write(ref _lastActivityTicks, 0);
+
+        _logger?.LogDebug(L.T(StringKey.GoalHeartbeatReset));
+        reset.Tcs.TrySetResult();
+    }
+
+    private async ValueTask InvokeHeartbeatCallbackAsync(CancellationToken ct) {
+        var callback = _heartbeatCallback;
+        if (callback is null) return;
+
+        try {
+            await callback(ct).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, L.T(StringKey.GoalHeartbeatCallbackFailed));
         }
     }
 

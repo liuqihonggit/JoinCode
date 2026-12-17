@@ -144,44 +144,48 @@ public sealed partial class AgentHookExecutor : HookExecutorBase<AgentHook> {
                 return HookResult.Success(message: "Agent validation passed (empty response)");
             }
 
-            var decisionStr = hookDecision.Decision?.ToLowerInvariant() ?? PermissionBehaviorEnumConstants.Allow;
-            var decision = PermissionBehaviorExtensions.FromValue(decisionStr) ?? PermissionBehavior.Allow;
-            var reason = hookDecision.Reason;
-            var shouldContinue = hookDecision.Continue ?? true;
-            var confidence = hookDecision.Confidence ?? 1.0;
-
-            Logger?.LogDebug(
-                "Agent decision: {Decision} (confidence: {Confidence:F2})",
-                decisionStr,
-                confidence);
-
-            return decision switch {
-                PermissionBehavior.Block when confidence > 0.7 => HookResult.Blocking(
-                    error: reason ?? "Blocked by validation agent",
-                    command: input.ToolName ?? "unknown",
-                    message: $"[Confidence: {confidence:F0%}] {reason}"),
-
-                PermissionBehavior.Block => HookResult.NonBlockingError(
-                    error: reason ?? "Validation agent warning",
-                    message: $"[Low confidence block] {reason}"),
-
-                PermissionBehavior.Ask => new HookResult {
-                    Outcome = HookOutcome.Success,
-                    Message = reason,
-                    PreventContinuation = !shouldContinue,
-                    AdditionalContext = $"Agent suggests asking user (confidence: {confidence:F0%})"
-                },
-
-                _ => HookResult.Success(
-                    message: reason ?? "Agent validation passed",
-                    additionalContext: $"Confidence: {confidence:F0%}")
-            };
+            return EvaluateDecision(hookDecision, input);
         } catch (JsonException ex) {
             Logger?.LogWarning(ex, "Failed to parse agent JSON response");
             return HookResult.Success(
                 message: "Agent validation passed",
                 additionalContext: $"Raw response: {response.Content?[..Math.Min(response.Content.Length, 100)]}");
         }
+    }
+
+    private HookResult EvaluateDecision(HookDecision hookDecision, HookInput input) {
+        var decisionStr = hookDecision.Decision?.ToLowerInvariant() ?? PermissionBehaviorEnumConstants.Allow;
+        var decision = PermissionBehaviorExtensions.FromValue(decisionStr) ?? PermissionBehavior.Allow;
+        var reason = hookDecision.Reason;
+        var shouldContinue = hookDecision.Continue ?? true;
+        var confidence = hookDecision.Confidence ?? 1.0;
+
+        Logger?.LogDebug(
+            "Agent decision: {Decision} (confidence: {Confidence:F2})",
+            decisionStr,
+            confidence);
+
+        return decision switch {
+            PermissionBehavior.Block when confidence > 0.7 => HookResult.Blocking(
+                error: reason ?? "Blocked by validation agent",
+                command: input.ToolName ?? "unknown",
+                message: $"[Confidence: {confidence:F0%}] {reason}"),
+
+            PermissionBehavior.Block => HookResult.NonBlockingError(
+                error: reason ?? "Validation agent warning",
+                message: $"[Low confidence block] {reason}"),
+
+            PermissionBehavior.Ask => new HookResult {
+                Outcome = HookOutcome.Success,
+                Message = reason,
+                PreventContinuation = !shouldContinue,
+                AdditionalContext = $"Agent suggests asking user (confidence: {confidence:F0%})"
+            },
+
+            _ => HookResult.Success(
+                message: reason ?? "Agent validation passed",
+                additionalContext: $"Confidence: {confidence:F0%}")
+        };
     }
 
 }

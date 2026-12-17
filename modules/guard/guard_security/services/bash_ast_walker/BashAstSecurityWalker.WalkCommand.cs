@@ -16,59 +16,8 @@ public sealed partial class BashAstSecurityWalker {
 
         foreach (var child in node.Children) {
             if (child is null) continue;
-
-            switch (child.Type) {
-                case "variable_assignment": {
-                    var ev = WalkVariableAssignment(child, innerCommands, varScope);
-                    if (ev.IsTooComplex) return ev.TooComplex;
-                    var evResult = ev.GetResult();
-                    envVars.Add(new BashEnvVarInfo(evResult.Name, evResult.Value));
-                    break;
-                }
-                case "command_name": {
-                    var arg = WalkArgument(child.Children.Count > 0 ? child.Children[0] ?? child : child,
-                        innerCommands, varScope);
-                    if (arg.IsTooComplex) return arg.TooComplex;
-                    argv.Add(arg.Value);
-                    break;
-                }
-                case "word":
-                case "number":
-                case "raw_string":
-                case "string":
-                case "concatenation":
-                case "arithmetic_expansion": {
-                    var arg = WalkArgument(child, innerCommands, varScope);
-                    if (arg.IsTooComplex) return arg.TooComplex;
-                    argv.Add(arg.Value);
-                    break;
-                }
-                case "simple_expansion": {
-                    var v = ResolveSimpleExpansion(child, varScope, insideString: false);
-                    if (v.IsTooComplex) return v.TooComplex;
-                    argv.Add(v.Value);
-                    break;
-                }
-                case "file_redirect": {
-                    var r = WalkFileRedirect(child, innerCommands, varScope);
-                    if (r.IsTooComplex) return r.TooComplex;
-                    var rr = r.GetResult();
-                    redirects.Add(new BashRedirectInfo(rr.Op, rr.Target));
-                    break;
-                }
-                case "heredoc_redirect": {
-                    var err = WalkHeredocRedirect(child);
-                    if (err is not null) return err;
-                    break;
-                }
-                case "herestring_redirect": {
-                    var err = WalkHerestringRedirect(child, innerCommands, varScope);
-                    if (err is not null) return err;
-                    break;
-                }
-                default:
-                return TooComplexNode(child);
-            }
+            var error = WalkCommandChild(child, argv, envVars, redirects, innerCommands, varScope);
+            if (error is not null) return error;
         }
 
         var text = node.Text;
@@ -81,6 +30,63 @@ public sealed partial class BashAstSecurityWalker {
 
         innerCommands.Add(new BashSimpleCommandInfo([.. argv], [.. envVars], [.. redirects], text));
         return null;
+    }
+
+    private static BashAstSecurityResult? WalkCommandChild(
+        Node child,
+        List<string> argv,
+        List<BashEnvVarInfo> envVars,
+        List<BashRedirectInfo> redirects,
+        List<BashSimpleCommandInfo> innerCommands,
+        Dictionary<string, string> varScope) {
+        switch (child.Type) {
+            case "variable_assignment": {
+                var ev = WalkVariableAssignment(child, innerCommands, varScope);
+                if (ev.IsTooComplex) return ev.TooComplex;
+                var evResult = ev.GetResult();
+                envVars.Add(new BashEnvVarInfo(evResult.Name, evResult.Value));
+                return null;
+            }
+            case "command_name": {
+                var arg = WalkArgument(child.Children.Count > 0 ? child.Children[0] ?? child : child,
+                    innerCommands, varScope);
+                if (arg.IsTooComplex) return arg.TooComplex;
+                argv.Add(arg.Value);
+                return null;
+            }
+            case "word":
+            case "number":
+            case "raw_string":
+            case "string":
+            case "concatenation":
+            case "arithmetic_expansion": {
+                var arg = WalkArgument(child, innerCommands, varScope);
+                if (arg.IsTooComplex) return arg.TooComplex;
+                argv.Add(arg.Value);
+                return null;
+            }
+            case "simple_expansion": {
+                var v = ResolveSimpleExpansion(child, varScope, insideString: false);
+                if (v.IsTooComplex) return v.TooComplex;
+                argv.Add(v.Value);
+                return null;
+            }
+            case "file_redirect": {
+                var r = WalkFileRedirect(child, innerCommands, varScope);
+                if (r.IsTooComplex) return r.TooComplex;
+                var rr = r.GetResult();
+                redirects.Add(new BashRedirectInfo(rr.Op, rr.Target));
+                return null;
+            }
+            case "heredoc_redirect": {
+                return WalkHeredocRedirect(child);
+            }
+            case "herestring_redirect": {
+                return WalkHerestringRedirect(child, innerCommands, varScope);
+            }
+            default:
+                return TooComplexNode(child);
+        }
     }
 
     private static BashAstSecurityResult? WalkRedirectedStatement(

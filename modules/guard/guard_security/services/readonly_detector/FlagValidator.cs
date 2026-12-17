@@ -37,39 +37,48 @@ internal sealed class FlagValidator : IFlagValidator {
             }
 
             if (arg.StartsWith("--")) {
-                var eqIdx = arg.IndexOf('=');
-                var flagName = eqIdx >= 0 ? arg[..eqIdx] : arg;
-
-                if (!safeFlags.TryGetValue(flagName, out var flagType)) {
+                if (!TryValidateLongFlag(arg, safeFlags, out var step)) {
                     return false;
                 }
-
-                if (flagType == FlagArgType.Required && eqIdx < 0) {
-                    i += 2;
-                } else {
-                    i++;
-                }
-
+                i += step;
                 continue;
             }
 
-            for (var j = 1; j < arg.Length; j++) {
-                var shortFlag = $"-{arg[j]}";
-                if (!safeFlags.TryGetValue(shortFlag, out var flagType)) {
-                    return false;
-                }
+            if (!TryValidateShortFlags(arg, safeFlags, out var advance)) {
+                return false;
+            }
+            i += advance;
+        }
 
-                if (flagType == FlagArgType.Required) {
-                    if (j + 1 < arg.Length) {
-                        break;
-                    }
+        return true;
+    }
 
-                    i++;
-                    break;
-                }
+    private static bool TryValidateLongFlag(string arg, FrozenDictionary<string, FlagArgType> safeFlags, out int step) {
+        var eqIdx = arg.IndexOf('=');
+        var flagName = eqIdx >= 0 ? arg[..eqIdx] : arg;
+
+        if (!safeFlags.TryGetValue(flagName, out var flagType)) {
+            step = 0;
+            return false;
+        }
+
+        step = flagType == FlagArgType.Required && eqIdx < 0 ? 2 : 1;
+        return true;
+    }
+
+    private static bool TryValidateShortFlags(string arg, FrozenDictionary<string, FlagArgType> safeFlags, out int advance) {
+        advance = 1;
+        for (var j = 1; j < arg.Length; j++) {
+            var shortFlag = $"-{arg[j]}";
+            if (!safeFlags.TryGetValue(shortFlag, out var flagType)) {
+                return false;
             }
 
-            i++;
+            if (flagType == FlagArgType.Required) {
+                // 参数值已内联则消耗到此处为止，否则下一个 token 是参数值
+                advance = j + 1 < arg.Length ? 1 : 2;
+                return true;
+            }
         }
 
         return true;

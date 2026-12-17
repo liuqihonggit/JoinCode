@@ -73,7 +73,6 @@ public sealed partial class CommandInterceptionDispatcher : ServiceEntity {
         GuardContext context,
         CancellationToken cancellationToken) {
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
-        var currentCommand = command;
 
         // 阶段0: [Flags] 属性检测 — 一次性检测命令拦截属性,用于日志诊断
         var flags = InterceptionFlagDetector.Detect(command, context);
@@ -82,6 +81,23 @@ public sealed partial class CommandInterceptionDispatcher : ServiceEntity {
         }
 
         // 阶段1: 守卫链(无状态瞬时决策)
+        var (currentCommand, guardOutcome) = RunGuards(command, context);
+        if (guardOutcome is not null) {
+            return guardOutcome;
+        }
+
+        // 阶段2: 拦截器链(有状态异步处理)
+        var interceptorOutcome = await RunInterceptorsAsync(currentCommand, context, cancellationToken).ConfigureAwait(false);
+        if (interceptorOutcome is not null) {
+            return interceptorOutcome;
+        }
+
+        // 阶段3: 放行
+        return new DispatchOutcome(currentCommand, null);
+    }
+
+    private (string Command, DispatchOutcome? Outcome) RunGuards(string command, GuardContext context) {
+        var currentCommand = command;
         foreach (var guard in _guards) {
             if (!guard.CanHandle(currentCommand, context)) continue;
 
@@ -98,12 +114,12 @@ public sealed partial class CommandInterceptionDispatcher : ServiceEntity {
 
             if (decision is CommandDecision.Deny d) {
                 _logger?.LogInformation("命令拒绝({Guard}): {Reason}", guard.Name, d.Diagnostic.Reason);
-                return new DispatchOutcome(currentCommand, BuildDenyResult(d));
+                return (currentCommand, new DispatchOutcome(currentCommand, BuildDenyResult(d)));
             }
 
             if (decision is CommandDecision.Redirect red) {
                 _logger?.LogInformation("命令转交({Guard}): → {Target}", guard.Name, red.TargetTool);
-                return new DispatchOutcome(currentCommand, BuildRedirectResult(red));
+                return (currentCommand, new DispatchOutcome(currentCommand, BuildRedirectResult(red)));
             }
 
             if (decision is CommandDecision.Handoff) {
@@ -113,8 +129,13 @@ public sealed partial class CommandInterceptionDispatcher : ServiceEntity {
 
             // Allow: 继续下一个守卫
         }
+        return (currentCommand, null);
+    }
 
-        // 阶段2: 拦截器链(有状态异步处理)
+    private async Task<DispatchOutcome?> RunInterceptorsAsync(
+        string currentCommand,
+        GuardContext context,
+        CancellationToken cancellationToken) {
         foreach (var interceptor in _interceptors) {
             if (!interceptor.CanHandle(currentCommand, context)) continue;
 
@@ -139,9 +160,7 @@ public sealed partial class CommandInterceptionDispatcher : ServiceEntity {
 
             // Continue: 继续下一个拦截器
         }
-
-        // 阶段3: 放行
-        return new DispatchOutcome(currentCommand, null);
+        return null;
     }
 
     /// <summary>

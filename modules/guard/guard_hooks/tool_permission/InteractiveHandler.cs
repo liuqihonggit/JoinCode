@@ -73,54 +73,11 @@ public sealed partial class InteractiveHandler : ServiceEntity {
             PermissionResult = CreatePermissionResult(@params.Result),
             PermissionPromptStartTime = _clock.GetUtcNowOffset(),
             ClassifierCheckInProgress = @params.Result.PendingClassifierCheck != null && !@params.AwaitAutomatedChecksBeforeDialog,
-            OnUserInteraction = () => {
-                var GRACE_PERIOD_MS = FeatureFlagCatalog.GetInt("InteractiveHandler.GracePeriodMs");
-                if (Environment.TickCount - permissionPromptStartTimeMs < GRACE_PERIOD_MS) {
-                    return Task.CompletedTask;
-                }
-
-                userInteracted = true;
-                return Task.CompletedTask;
-            },
-            OnAbort = () => {
-                if (!resolveOnce.Claim()) return Task.CompletedTask;
-
-                ctx.LogDecision(
-                    new RejectDecisionArgs {
-                        RejectionSource = new PermissionRejectionSource {
-                            Type = PermissionDecisionSourceType.UserAbort
-                        }
-                    },
-                    permissionPromptStartTimeMs);
-
-                resolveOnce.Resolve(ctx.CancelAndAbort());
-                return Task.CompletedTask;
-            },
-            OnAllow = async (updatedInput, permissionUpdates, feedback) => {
-                if (!resolveOnce.Claim()) return;
-
-                var decision = await ctx.HandleUserAllowAsync(
-                    updatedInput ?? displayInput,
-                    permissionUpdates ?? new List<PermissionUpdate>(),
-                    feedback,
-                    permissionPromptStartTimeMs).ConfigureAwait(false);
-
-                resolveOnce.Resolve(decision);
-            },
-            OnReject = async (feedback) => {
-                if (!resolveOnce.Claim()) return;
-
-                ctx.LogDecision(
-                    new RejectDecisionArgs {
-                        RejectionSource = new PermissionRejectionSource {
-                            Type = PermissionDecisionSourceType.UserReject,
-                            HasFeedback = !string.IsNullOrEmpty(feedback)
-                        }
-                    },
-                    permissionPromptStartTimeMs);
-
-                resolveOnce.Resolve(ctx.CancelAndAbort(feedback));
-            },
+            OnUserInteraction = () => HandleUserInteractionAsync(() => userInteracted = true, permissionPromptStartTimeMs),
+            OnAbort = () => AbortFromQueueAsync(ctx, resolveOnce, permissionPromptStartTimeMs),
+            OnAllow = (updatedInput, permissionUpdates, feedback) =>
+                AllowFromQueueAsync(ctx, resolveOnce, displayInput, updatedInput, permissionUpdates, feedback, permissionPromptStartTimeMs),
+            OnReject = feedback => RejectFromQueueAsync(ctx, resolveOnce, feedback, permissionPromptStartTimeMs),
             RecheckPermission = async () => {
                 return null;
             }
@@ -137,6 +94,70 @@ public sealed partial class InteractiveHandler : ServiceEntity {
         if (@params.Result.PendingClassifierCheck != null && !@params.AwaitAutomatedChecksBeforeDialog) {
             _ = ExecuteClassifierAsync(@params, resolveOnce, permissionPromptStartTimeMs, userInteracted).WaitAsync(FeatureFlagCatalog.GetTimeSpan("InteractiveHandler.WaitTimeout1Ms")).ConfigureAwait(false);
         }
+    }
+
+    private static Task HandleUserInteractionAsync(Action markInteracted, int permissionPromptStartTimeMs) {
+        var GRACE_PERIOD_MS = FeatureFlagCatalog.GetInt("InteractiveHandler.GracePeriodMs");
+        if (Environment.TickCount - permissionPromptStartTimeMs < GRACE_PERIOD_MS) {
+            return Task.CompletedTask;
+        }
+
+        markInteracted();
+        return Task.CompletedTask;
+    }
+
+    private static Task AbortFromQueueAsync(
+        PermissionContext ctx, ResolveOnce<PermissionDecision> resolveOnce, int permissionPromptStartTimeMs) {
+        if (!resolveOnce.Claim()) return Task.CompletedTask;
+
+        ctx.LogDecision(
+            new RejectDecisionArgs {
+                RejectionSource = new PermissionRejectionSource {
+                    Type = PermissionDecisionSourceType.UserAbort
+                }
+            },
+            permissionPromptStartTimeMs);
+
+        resolveOnce.Resolve(ctx.CancelAndAbort());
+        return Task.CompletedTask;
+    }
+
+    private static async Task AllowFromQueueAsync(
+        PermissionContext ctx,
+        ResolveOnce<PermissionDecision> resolveOnce,
+        Dictionary<string, JsonElement> displayInput,
+        Dictionary<string, JsonElement>? updatedInput,
+        List<PermissionUpdate>? permissionUpdates,
+        string? feedback,
+        int permissionPromptStartTimeMs) {
+        if (!resolveOnce.Claim()) return;
+
+        var decision = await ctx.HandleUserAllowAsync(
+            updatedInput ?? displayInput,
+            permissionUpdates ?? new List<PermissionUpdate>(),
+            feedback,
+            permissionPromptStartTimeMs).ConfigureAwait(false);
+
+        resolveOnce.Resolve(decision);
+    }
+
+    private static async Task RejectFromQueueAsync(
+        PermissionContext ctx,
+        ResolveOnce<PermissionDecision> resolveOnce,
+        string? feedback,
+        int permissionPromptStartTimeMs) {
+        if (!resolveOnce.Claim()) return;
+
+        ctx.LogDecision(
+            new RejectDecisionArgs {
+                RejectionSource = new PermissionRejectionSource {
+                    Type = PermissionDecisionSourceType.UserReject,
+                    HasFeedback = !string.IsNullOrEmpty(feedback)
+                }
+            },
+            permissionPromptStartTimeMs);
+
+        resolveOnce.Resolve(ctx.CancelAndAbort(feedback));
     }
 
     private void SetupBridgeCallbacks(
@@ -165,57 +186,77 @@ public sealed partial class InteractiveHandler : ServiceEntity {
             bridgeSuggestions,
             @params.Result.BlockedPath);
 
-        var unsubscribe = @params.BridgeCallbacks.OnResponse(bridgeRequestId, async response => {
-            if (!resolveOnce.Claim()) return;
-
-            ctx.RemoveFromQueue();
-
-            if (response.Behavior == PermissionBehaviorEnumConstants.Allow) {
-                // PermissionCallbackUpdate → PermissionUpdate 映射
-                var permissionUpdates = response.UpdatedPermissions?.ConvertAll(u =>
-                    new PermissionUpdate {
-                        ToolName = u.ToolName ?? string.Empty,
-                        Action = u.PermissionMode ?? string.Empty,
-                        Destination = string.Empty,
-                    });
-
-                if (permissionUpdates?.Count > 0 && @params.PermissionPersistence != null) {
-                    try {
-                        await @params.PermissionPersistence.PersistPermissionUpdatesAsync(
-                            permissionUpdates, ctx.CancellationToken).ConfigureAwait(false);
-                    } catch (Exception ex) {
-                        _logger?.LogError(ex, "持久化权限更新失败: Tool={ToolName}", ctx.ToolName);
-                    }
-                }
-
-                ctx.LogDecision(
-                    new AcceptDecisionArgs {
-                        ApprovalSource = new PermissionApprovalSource {
-                            Type = PermissionDecisionSourceType.User,
-                            Permanent = permissionUpdates?.Count > 0
-                        }
-                    },
-                    permissionPromptStartTimeMs);
-
-                resolveOnce.Resolve(ctx.BuildAllow(response.UpdatedInput ?? displayInput));
-            } else {
-                ctx.LogDecision(
-                    new RejectDecisionArgs {
-                        RejectionSource = new PermissionRejectionSource {
-                            Type = PermissionDecisionSourceType.UserReject,
-                            HasFeedback = !string.IsNullOrEmpty(response.Message)
-                        }
-                    },
-                    permissionPromptStartTimeMs);
-
-                resolveOnce.Resolve(ctx.CancelAndAbort(response.Message));
-            }
-        });
+        var unsubscribe = @params.BridgeCallbacks.OnResponse(bridgeRequestId, response =>
+            HandleBridgeResponseAsync(@params, resolveOnce, permissionPromptStartTimeMs, displayInput, response));
 
         ctx.CancellationToken.Register(() => {
             @params.BridgeCallbacks?.CancelRequest(bridgeRequestId);
             unsubscribe?.Invoke();
         });
+    }
+
+    private async Task HandleBridgeResponseAsync(
+        InteractivePermissionParams @params,
+        ResolveOnce<PermissionDecision> resolveOnce,
+        int permissionPromptStartTimeMs,
+        Dictionary<string, JsonElement> displayInput,
+        PermissionCallbackResponse response) {
+        if (!resolveOnce.Claim()) return;
+
+        var ctx = @params.Context;
+        ctx.RemoveFromQueue();
+
+        if (response.Behavior == PermissionBehaviorEnumConstants.Allow) {
+            await ApplyBridgeAllowAsync(@params, ctx, resolveOnce, permissionPromptStartTimeMs, displayInput, response).ConfigureAwait(false);
+            return;
+        }
+
+        ctx.LogDecision(
+            new RejectDecisionArgs {
+                RejectionSource = new PermissionRejectionSource {
+                    Type = PermissionDecisionSourceType.UserReject,
+                    HasFeedback = !string.IsNullOrEmpty(response.Message)
+                }
+            },
+            permissionPromptStartTimeMs);
+
+        resolveOnce.Resolve(ctx.CancelAndAbort(response.Message));
+    }
+
+    private async Task ApplyBridgeAllowAsync(
+        InteractivePermissionParams @params,
+        PermissionContext ctx,
+        ResolveOnce<PermissionDecision> resolveOnce,
+        int permissionPromptStartTimeMs,
+        Dictionary<string, JsonElement> displayInput,
+        PermissionCallbackResponse response) {
+        // PermissionCallbackUpdate → PermissionUpdate 映射
+        var permissionUpdates = response.UpdatedPermissions?.ConvertAll(u =>
+            new PermissionUpdate {
+                ToolName = u.ToolName ?? string.Empty,
+                Action = u.PermissionMode ?? string.Empty,
+                Destination = string.Empty,
+            });
+
+        if (permissionUpdates?.Count > 0 && @params.PermissionPersistence != null) {
+            try {
+                await @params.PermissionPersistence.PersistPermissionUpdatesAsync(
+                    permissionUpdates, ctx.CancellationToken).ConfigureAwait(false);
+            } catch (Exception ex) {
+                _logger?.LogError(ex, "持久化权限更新失败: Tool={ToolName}", ctx.ToolName);
+            }
+        }
+
+        ctx.LogDecision(
+            new AcceptDecisionArgs {
+                ApprovalSource = new PermissionApprovalSource {
+                    Type = PermissionDecisionSourceType.User,
+                    Permanent = permissionUpdates?.Count > 0
+                }
+            },
+            permissionPromptStartTimeMs);
+
+        resolveOnce.Resolve(ctx.BuildAllow(response.UpdatedInput ?? displayInput));
     }
 
     private async Task ExecuteHooksAsync(
@@ -292,38 +333,9 @@ public sealed partial class InteractiveHandler : ServiceEntity {
             var command = ExtractCommand(ctx.Input);
             if (string.IsNullOrEmpty(command)) return;
 
-            var workingDir = Environment.CurrentDirectory;
-            var autoApproved = false;
-            string? matchedRule = null;
-
-            if (@params.Classifier != null) {
-                var classification = @params.Classifier.Classify(
-                    ShellCommand.Parse(command),
-                    workingDir);
-
-                if (classification.Category == CommandCategory.ReadOnly) {
-                    autoApproved = true;
-                    matchedRule = "read-only command";
-                }
-            }
-
-            if (!autoApproved && @params.AutoModeClassifier != null) {
-                var request = new ClassificationRequest {
-                    ToolName = ctx.ToolName,
-                    Parameters = ctx.Input,
-                    OperationType = OperationType.Execute
-                };
-
-                var result = await @params.AutoModeClassifier.ClassifyAsync(request, ctx.CancellationToken).ConfigureAwait(false);
-
-                if (result.Action == SecurityAction.AutoApprove && ShouldAutoApprove(result.Confidence)) {
-                    autoApproved = true;
-                    matchedRule = result.Reason;
-                }
-            }
+            var (autoApproved, matchedRule) = await EvaluateAutoApprovalAsync(@params, ctx, command).ConfigureAwait(false);
 
             if (resolveOnce.IsResolved() || userInteracted) return;
-
             if (autoApproved) {
                 if (!resolveOnce.Claim()) return;
 
@@ -359,6 +371,41 @@ public sealed partial class InteractiveHandler : ServiceEntity {
                 item.ClassifierCheckInProgress = false;
             });
         }
+    }
+
+    private static async Task<(bool AutoApproved, string? MatchedRule)> EvaluateAutoApprovalAsync(
+        InteractivePermissionParams @params, PermissionContext ctx, string command) {
+        var workingDir = Environment.CurrentDirectory;
+        var autoApproved = false;
+        string? matchedRule = null;
+
+        if (@params.Classifier != null) {
+            var classification = @params.Classifier.Classify(
+                ShellCommand.Parse(command),
+                workingDir);
+
+            if (classification.Category == CommandCategory.ReadOnly) {
+                autoApproved = true;
+                matchedRule = "read-only command";
+            }
+        }
+
+        if (!autoApproved && @params.AutoModeClassifier != null) {
+            var request = new ClassificationRequest {
+                ToolName = ctx.ToolName,
+                Parameters = ctx.Input,
+                OperationType = OperationType.Execute
+            };
+
+            var result = await @params.AutoModeClassifier.ClassifyAsync(request, ctx.CancellationToken).ConfigureAwait(false);
+
+            if (result.Action == SecurityAction.AutoApprove && ShouldAutoApprove(result.Confidence)) {
+                autoApproved = true;
+                matchedRule = result.Reason;
+            }
+        }
+
+        return (autoApproved, matchedRule);
     }
 
     /// <summary>自动批准的置信度阈值 — 分类器置信度 ≥ 此值且 Action=AutoApprove 时自动放行。</summary>

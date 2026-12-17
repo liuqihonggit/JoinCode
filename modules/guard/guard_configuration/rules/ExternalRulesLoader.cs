@@ -132,34 +132,35 @@ public sealed partial class ExternalRulesLoader {
     }
 
     private async Task LoadRulesRecursiveAsync(string baseDirPath, string currentDirPath, Dictionary<string, RuleFile> rules, CancellationToken cancellationToken) {
-        try {
-            var mdFiles = _fs.GetFiles(currentDirPath, "*.md", SearchOption.TopDirectoryOnly);
+        var pending = new Stack<string>();
+        pending.Push(currentDirPath);
+        while (pending.Count > 0) {
+            var currentDir = pending.Pop();
+            try {
+                var mdFiles = _fs.GetFiles(currentDir, "*.md", SearchOption.TopDirectoryOnly);
 
-            // 并行读取所有 md 文件
-            var readTasks = new List<Task<RuleFile?>>();
-            foreach (var filePath in mdFiles) {
-                if (rules.ContainsKey(filePath)) continue;
-                readTasks.Add(TryReadRuleFileAsync(baseDirPath, filePath, cancellationToken));
-            }
-            var readResults = await Task.WhenAll(readTasks).ConfigureAwait(false);
-            foreach (var rule in readResults) {
-                if (rule is not null) {
-                    rules[rule.SourcePath] = rule;
-                    _logger?.LogInformation("已加载规则: {Name} ({Strategy}) [{Path}]", rule.Name, rule.MatchStrategy, rule.SourcePath);
+                // 并行读取所有 md 文件
+                var readTasks = new List<Task<RuleFile?>>();
+                foreach (var filePath in mdFiles) {
+                    if (rules.ContainsKey(filePath)) continue;
+                    readTasks.Add(TryReadRuleFileAsync(baseDirPath, filePath, cancellationToken));
                 }
-            }
+                var readResults = await Task.WhenAll(readTasks).ConfigureAwait(false);
+                foreach (var rule in readResults) {
+                    if (rule is not null) {
+                        rules[rule.SourcePath] = rule;
+                        _logger?.LogInformation("已加载规则: {Name} ({Strategy}) [{Path}]", rule.Name, rule.MatchStrategy, rule.SourcePath);
+                    }
+                }
 
-            // 并行扫描子目录
-            var subDirs = _fs.GetDirectories(currentDirPath, "*", SearchOption.TopDirectoryOnly);
-            if (subDirs.Length > 0) {
-                var subDirTasks = new List<Task>();
-                foreach (var subDir in subDirs) {
-                    subDirTasks.Add(LoadRulesRecursiveAsync(baseDirPath, subDir, rules, cancellationToken));
+                // 按目录顺序压栈（逆序），保持与递归一致的先序遍历
+                var subDirs = _fs.GetDirectories(currentDir, "*", SearchOption.TopDirectoryOnly);
+                for (var i = subDirs.Length - 1; i >= 0; i--) {
+                    pending.Push(subDirs[i]);
                 }
-                await Task.WhenAll(subDirTasks).ConfigureAwait(false);
+            } catch (Exception ex) {
+                _logger?.LogWarning(ex, "扫描规则目录失败: {Path}", currentDir);
             }
-        } catch (Exception ex) {
-            _logger?.LogWarning(ex, "扫描规则目录失败: {Path}", currentDirPath);
         }
     }
 

@@ -313,3 +313,10 @@ dotnet_diagnostic.JCC11003.severity = suggestion
 
 [**/benchmarks/**]
 dotnet_diagnostic.JCC11003.severity = suggestion
+
+#### NASA Power of 10 规则组（ADR 0218）：新规则一律 suggestion 观察档上架（ADR 0205 §2.3） ####
+#### JCC9501 禁 goto 与直接递归（规则1）；JCC9504 函数体 ≤60 行（规则4）。 ####
+#### 存量（goto 3 处、超 60 行方法 359 个）先观察，清零后按任务文档逐条升档；禁止点豁免。 ####
+[*.cs]
+dotnet_diagnostic.JCC9501.severity = suggestion
+dotnet_diagnostic.JCC9504.severity = suggestion

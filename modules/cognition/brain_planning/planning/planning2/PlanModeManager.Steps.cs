@@ -119,24 +119,8 @@ public sealed partial class PlanModeManager {
             var step = plan.Steps[i];
 
             if (step.Status == PlanStepStatus.Approved) {
-                step.Status = PlanStepStatus.Executing;
-                var startTime = _clock.GetUtcNow();
-
-                try {
-                    // 模拟执行步骤（实际实现中这里会调用相应的工具）
-                    var result = ExecuteStep(step);
-
-                    step.Status = PlanStepStatus.Completed;
-                    step.ExecutionResult = result;
-                    step.CompletedAt = _clock.GetUtcNow();
-                    step.ExecutionTimeMs = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
-
-                    results.Add($"步骤 {i}: 成功 - {result}");
-                } catch (Exception ex) {
-                    step.Status = PlanStepStatus.Failed;
-                    step.ExecutionResult = $"错误: {ex.Message}";
-                    results.Add($"步骤 {i}: 失败 - {ex.Message}");
-
+                var errorMessage = ExecuteSingleStep(step, i, results);
+                if (errorMessage is not null) {
                     plan.Status = PlanStatus.Failed;
                     plan.LastUpdatedAt = _clock.GetUtcNow();
 
@@ -165,6 +149,29 @@ public sealed partial class PlanModeManager {
         await SaveActivePlanStateToFileAsync(cancellationToken).ConfigureAwait(false);
 
         return new PlanOperationResult(true, plan, executionResult: string.Join("\n", results));
+    }
+
+    private string? ExecuteSingleStep(PlanStep step, int index, List<string> results) {
+        step.Status = PlanStepStatus.Executing;
+        var startTime = _clock.GetUtcNow();
+
+        try {
+            // 模拟执行步骤（实际实现中这里会调用相应的工具）
+            var result = ExecuteStep(step);
+
+            step.Status = PlanStepStatus.Completed;
+            step.ExecutionResult = result;
+            step.CompletedAt = _clock.GetUtcNow();
+            step.ExecutionTimeMs = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
+
+            results.Add($"步骤 {index}: 成功 - {result}");
+            return null;
+        } catch (Exception ex) {
+            step.Status = PlanStepStatus.Failed;
+            step.ExecutionResult = $"错误: {ex.Message}";
+            results.Add($"步骤 {index}: 失败 - {ex.Message}");
+            return ex.Message;
+        }
     }
 
     /// <summary>

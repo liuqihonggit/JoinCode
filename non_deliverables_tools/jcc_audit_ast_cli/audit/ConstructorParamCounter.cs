@@ -51,42 +51,16 @@ public static class ConstructorParamCounter {
             if (ShouldSkipClass(className, ns))
                 continue;
 
-            // 找出参数最多的构造函数（一个类可能有多个构造函数）
-            ConstructorDeclarationSyntax? fattestCtor = null;
-            var maxParamCount = 0;
-
-            foreach (var ctor in classDecl.Members.OfType<ConstructorDeclarationSyntax>()) {
-                var parameters = ctor.ParameterList?.Parameters;
-                if (parameters is null)
-                    continue;
-
-                // 过滤基础设施类型后的有效参数数量
-                var effectiveCount = parameters.Value.Count(p => {
-                    var paramType = p.Type?.ToString() ?? string.Empty;
-                    return !IsInfrastructureType(paramType);
-                });
-
-                if (effectiveCount > maxParamCount) {
-                    maxParamCount = effectiveCount;
-                    fattestCtor = ctor;
-                }
-            }
-
-            if (fattestCtor is null || maxParamCount <= threshold)
+            var fattestCtor = FindFattestConstructor(classDecl, threshold);
+            if (fattestCtor is null)
                 continue;
 
-            // 提取参数类型列表（过滤基础设施类型）
-            var paramTypes = new List<string>();
             var parameterList = fattestCtor.ParameterList;
             if (parameterList is null)
                 continue;
             var allParams = parameterList.Parameters;
-            foreach (var param in allParams) {
-                var paramType = param.Type?.ToString() ?? "object";
-                if (!IsInfrastructureType(paramType)) {
-                    paramTypes.Add(paramType);
-                }
-            }
+            // 提取参数类型列表（过滤基础设施类型）
+            var paramTypes = ExtractEffectiveParamTypes(allParams);
 
             var lineInfo = fattestCtor.GetLocation().GetLineSpan();
             var signature = BuildSignature(className, allParams);
@@ -99,6 +73,42 @@ public static class ConstructorParamCounter {
                 paramTypes,
                 signature));
         }
+    }
+
+    private static ConstructorDeclarationSyntax? FindFattestConstructor(ClassDeclarationSyntax classDecl, int threshold) {
+        // 找出参数最多的构造函数（一个类可能有多个构造函数）
+        ConstructorDeclarationSyntax? fattestCtor = null;
+        var maxParamCount = 0;
+
+        foreach (var ctor in classDecl.Members.OfType<ConstructorDeclarationSyntax>()) {
+            var parameters = ctor.ParameterList?.Parameters;
+            if (parameters is null)
+                continue;
+
+            // 过滤基础设施类型后的有效参数数量
+            var effectiveCount = parameters.Value.Count(p => {
+                var paramType = p.Type?.ToString() ?? string.Empty;
+                return !IsInfrastructureType(paramType);
+            });
+
+            if (effectiveCount > maxParamCount) {
+                maxParamCount = effectiveCount;
+                fattestCtor = ctor;
+            }
+        }
+
+        return fattestCtor is null || maxParamCount <= threshold ? null : fattestCtor;
+    }
+
+    private static List<string> ExtractEffectiveParamTypes(SeparatedSyntaxList<ParameterSyntax> allParams) {
+        var paramTypes = new List<string>();
+        foreach (var param in allParams) {
+            var paramType = param.Type?.ToString() ?? "object";
+            if (!IsInfrastructureType(paramType)) {
+                paramTypes.Add(paramType);
+            }
+        }
+        return paramTypes;
     }
 
     /// <summary>

@@ -132,63 +132,7 @@ public class McpServer {
                 return null;
             }
 
-            var response = new JsonRpcResponse { Id = request.Id };
-
-            var method = McpMethodExtensions.FromValue(request.Method);
-            switch (method) {
-                case McpMethod.Initialize:
-                response = response with { Result = JsonSerializer.SerializeToElement(HandleInitialize(), McpJsonContext.Default.InitializeResult) };
-                break;
-
-                case McpMethod.Ping:
-                response = response with { Result = JsonSerializer.SerializeToElement(HandlePing(), McpJsonContext.Default.PingResult) };
-                break;
-
-                case McpMethod.ToolsList: {
-                    var result = await HandleListToolsAsync().ConfigureAwait(false);
-                    response = response with { Result = JsonSerializer.SerializeToElement(result, McpJsonContext.Default.ListToolsResult) };
-                }
-                break;
-
-                case McpMethod.ToolsCall: {
-                    var result = await HandleCallToolAsync(request.Params, cancellationToken).ConfigureAwait(false);
-                    response = response with { Result = JsonSerializer.SerializeToElement(result, McpJsonContext.Default.CallToolResult) };
-                }
-                break;
-
-                case McpMethod.ResourcesList:
-                response = response with { Result = JsonSerializer.SerializeToElement(HandleListResources(), McpJsonContext.Default.McpResourcesListResponse) };
-                break;
-
-                case McpMethod.ResourcesRead: {
-                    var result = await HandleReadResourceAsync(request.Params, cancellationToken).ConfigureAwait(false);
-                    response = response with { Result = JsonSerializer.SerializeToElement(result, McpJsonContext.Default.McpResourceReadResponse) };
-                }
-                break;
-
-                case McpMethod.PromptsList:
-                response = response with { Result = JsonSerializer.SerializeToElement(HandleListPrompts(), McpJsonContext.Default.McpPromptsListResponse) };
-                break;
-
-                case McpMethod.PromptsGet: {
-                    var result = await HandleGetPromptAsync(request.Params, cancellationToken).ConfigureAwait(false);
-                    response = response with { Result = JsonSerializer.SerializeToElement(result, McpJsonContext.Default.McpPromptGetResponse) };
-                }
-                break;
-
-                case McpMethod.LoggingSetLevel:
-                response = response with { Result = JsonSerializer.SerializeToElement(HandleSetLogLevel(request.Params), McpJsonContext.Default.PingResult) };
-                break;
-
-                default:
-                response = response with { Error = new JsonRpcError {
-                    Code = McpProtocol.Contracts.ErrorCodes.MethodNotFound,
-                    Message = $"Method not found: {request.Method}"
-                } };
-                break;
-            }
-
-            return response;
+            return await DispatchRequestAsync(request, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) {
             return new JsonRpcResponse {
                 Id = request?.Id ?? JsonRpcId.Null,
@@ -197,6 +141,55 @@ public class McpServer {
                     Message = $"Internal error: {ex.Message}"
                 }
             };
+        }
+    }
+
+    private async Task<JsonRpcResponse> DispatchRequestAsync(JsonRpcRequest request, CancellationToken cancellationToken) {
+        var response = new JsonRpcResponse { Id = request.Id };
+        var method = McpMethodExtensions.FromValue(request.Method);
+        switch (method) {
+            case McpMethod.Initialize:
+                return response with { Result = JsonSerializer.SerializeToElement(HandleInitialize(), McpJsonContext.Default.InitializeResult) };
+
+            case McpMethod.Ping:
+                return response with { Result = JsonSerializer.SerializeToElement(HandlePing(), McpJsonContext.Default.PingResult) };
+
+            case McpMethod.ToolsList: {
+                var result = await HandleListToolsAsync().ConfigureAwait(false);
+                return response with { Result = JsonSerializer.SerializeToElement(result, McpJsonContext.Default.ListToolsResult) };
+            }
+
+            case McpMethod.ToolsCall: {
+                var result = await HandleCallToolAsync(request.Params, cancellationToken).ConfigureAwait(false);
+                return response with { Result = JsonSerializer.SerializeToElement(result, McpJsonContext.Default.CallToolResult) };
+            }
+
+            case McpMethod.ResourcesList:
+                return response with { Result = JsonSerializer.SerializeToElement(HandleListResources(), McpJsonContext.Default.McpResourcesListResponse) };
+
+            case McpMethod.ResourcesRead: {
+                var result = await HandleReadResourceAsync(request.Params, cancellationToken).ConfigureAwait(false);
+                return response with { Result = JsonSerializer.SerializeToElement(result, McpJsonContext.Default.McpResourceReadResponse) };
+            }
+
+            case McpMethod.PromptsList:
+                return response with { Result = JsonSerializer.SerializeToElement(HandleListPrompts(), McpJsonContext.Default.McpPromptsListResponse) };
+
+            case McpMethod.PromptsGet: {
+                var result = await HandleGetPromptAsync(request.Params, cancellationToken).ConfigureAwait(false);
+                return response with { Result = JsonSerializer.SerializeToElement(result, McpJsonContext.Default.McpPromptGetResponse) };
+            }
+
+            case McpMethod.LoggingSetLevel:
+                return response with { Result = JsonSerializer.SerializeToElement(HandleSetLogLevel(request.Params), McpJsonContext.Default.PingResult) };
+
+            default:
+                return response with {
+                    Error = new JsonRpcError {
+                        Code = McpProtocol.Contracts.ErrorCodes.MethodNotFound,
+                        Message = $"Method not found: {request.Method}"
+                    }
+                };
         }
     }
 

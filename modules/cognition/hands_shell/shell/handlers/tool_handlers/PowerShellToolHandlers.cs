@@ -186,49 +186,11 @@ public class PowerShellToolHandlers : ShellToolBase {
             var gateResult = CheckGate(SystemActuatorKind.PowerShell);
             if (gateResult is not null) return gateResult;
 
-            if (string.IsNullOrWhiteSpace(script_path)) {
-                var diag = BuildScriptPathEmptyDiagnostic();
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-
-            // 检查文件扩展名
-            if (!script_path.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase)) {
-                var extDiag = BuildInvalidScriptExtensionDiagnostic(script_path);
-                return ToolResultBuilder.Error().WithText(extDiag.FormattedMessage).WithDiagnostic(extDiag).Build();
-            }
-
-            var fileResult = await _fileOperationService.ReadFileAsync(script_path, cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!fileResult.Success) {
-                var nfDiag = BuildScriptNotFoundDiagnostic(script_path);
-                return ToolResultBuilder.Error().WithText(nfDiag.FormattedMessage).WithDiagnostic(nfDiag).Build();
-            }
-
-            var scriptRejection = PowerShellDeletionGuard.ScanScript(fileResult.Content, script_path);
-            if (scriptRejection is not null) {
-                var scriptDiag = ToolDiagnostic.Create("PowerShellScriptDeletionBlocked", scriptRejection,
-                    [new DiagnosticDetail("scriptPath", script_path)],
-                    ["改用 delete_path 工具；脚本中的删除范围无法静态核验。"]);
-                return ToolResultBuilder.Error().WithText(scriptRejection).WithDiagnostic(scriptDiag).Build();
-            }
+            if (await ValidateScriptForExecutionAsync(script_path, cancellationToken).ConfigureAwait(false) is { } scriptError)
+                return scriptError;
 
             // 构建PowerShell参数
-            var psArgs = new StringBuilder();
-
-            if (no_profile != false) {
-                psArgs.Append("-NoProfile ");
-            }
-
-            if (!string.IsNullOrEmpty(execution_policy)) {
-                psArgs.Append($"-ExecutionPolicy {execution_policy} ");
-            }
-
-            psArgs.Append($"-File \"{script_path}\"");
-
-            if (!string.IsNullOrEmpty(arguments)) {
-                psArgs.Append($" {arguments}");
-            }
-
-            var fullCommand = $"powershell.exe {psArgs}";
+            var fullCommand = BuildPowerShellScriptCommand(script_path, arguments, no_profile, execution_policy);
 
             var result = await _registry.Get(SystemActuatorKind.PowerShell).ExecuteAsync(
                 fullCommand,
@@ -261,6 +223,56 @@ public class PowerShellToolHandlers : ShellToolBase {
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return ToolExceptionDiagnosticHelper.BuildErrorResult("powershell_script", ex, _logger, "script_path", script_path ?? "(null)");
         }
+    }
+
+    private async Task<ToolResult?> ValidateScriptForExecutionAsync(string script_path, CancellationToken cancellationToken) {
+        if (string.IsNullOrWhiteSpace(script_path)) {
+            var diag = BuildScriptPathEmptyDiagnostic();
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+
+        // 检查文件扩展名
+        if (!script_path.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase)) {
+            var extDiag = BuildInvalidScriptExtensionDiagnostic(script_path);
+            return ToolResultBuilder.Error().WithText(extDiag.FormattedMessage).WithDiagnostic(extDiag).Build();
+        }
+
+        var fileResult = await _fileOperationService.ReadFileAsync(script_path, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!fileResult.Success) {
+            var nfDiag = BuildScriptNotFoundDiagnostic(script_path);
+            return ToolResultBuilder.Error().WithText(nfDiag.FormattedMessage).WithDiagnostic(nfDiag).Build();
+        }
+
+        var scriptRejection = PowerShellDeletionGuard.ScanScript(fileResult.Content, script_path);
+        if (scriptRejection is not null) {
+            var scriptDiag = ToolDiagnostic.Create("PowerShellScriptDeletionBlocked", scriptRejection,
+                [new DiagnosticDetail("scriptPath", script_path)],
+                ["改用 delete_path 工具；脚本中的删除范围无法静态核验。"]);
+            return ToolResultBuilder.Error().WithText(scriptRejection).WithDiagnostic(scriptDiag).Build();
+        }
+
+        return null;
+    }
+
+    private static string BuildPowerShellScriptCommand(
+        string script_path, string? arguments, bool? no_profile, string? execution_policy) {
+        var psArgs = new StringBuilder();
+
+        if (no_profile != false) {
+            psArgs.Append("-NoProfile ");
+        }
+
+        if (!string.IsNullOrEmpty(execution_policy)) {
+            psArgs.Append($"-ExecutionPolicy {execution_policy} ");
+        }
+
+        psArgs.Append($"-File \"{script_path}\"");
+
+        if (!string.IsNullOrEmpty(arguments)) {
+            psArgs.Append($" {arguments}");
+        }
+
+        return $"powershell.exe {psArgs}";
     }
 
     /// <summary>

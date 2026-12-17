@@ -156,30 +156,39 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
         }
 
         // 优先 git grep（C 实现，毫秒级）；不可用时才退回文件系统扫描，避免把一次查询拖成全仓读盘
-        var gitFiles = await TryGitGrepFilesAsync(keywords, "*.cs", ct).ConfigureAwait(false);
-        if (gitFiles is not null) {
-            var gitCodeHits = 0;
-            var gitTestHits = 0;
-            var gitRefs = new List<string>();
-            foreach (var file in gitFiles) {
-                ct.ThrowIfCancellationRequested();
-                if (IsTestPath(file)) {
-                    gitTestHits++;
-                } else {
-                    gitCodeHits++;
-                }
+        var gitResult = await VerifyCompletionViaGitAsync(keywords, ct).ConfigureAwait(false);
+        if (gitResult is not null) return gitResult;
 
-                if (gitRefs.Count < MaxRefs) {
-                    gitRefs.Add(file);
-                }
+        return VerifyCompletionViaScan(keywords, ct);
+    }
+
+    private async Task<DToTCompletionProbeResult?> VerifyCompletionViaGitAsync(string[] keywords, CancellationToken ct) {
+        var gitFiles = await TryGitGrepFilesAsync(keywords, "*.cs", ct).ConfigureAwait(false);
+        if (gitFiles is null) return null;
+
+        var gitCodeHits = 0;
+        var gitTestHits = 0;
+        var gitRefs = new List<string>();
+        foreach (var file in gitFiles) {
+            ct.ThrowIfCancellationRequested();
+            if (IsTestPath(file)) {
+                gitTestHits++;
+            } else {
+                gitCodeHits++;
             }
 
-            return new DToTCompletionProbeResult(
-                Classify(gitCodeHits, gitTestHits),
-                _texts.Render("probe_completion_git", ("keywords", string.Join("|", keywords)), ("code", gitCodeHits.ToString(CultureInfo.InvariantCulture)), ("test", gitTestHits.ToString(CultureInfo.InvariantCulture))),
-                gitRefs.ToArray());
+            if (gitRefs.Count < MaxRefs) {
+                gitRefs.Add(file);
+            }
         }
 
+        return new DToTCompletionProbeResult(
+            Classify(gitCodeHits, gitTestHits),
+            _texts.Render("probe_completion_git", ("keywords", string.Join("|", keywords)), ("code", gitCodeHits.ToString(CultureInfo.InvariantCulture)), ("test", gitTestHits.ToString(CultureInfo.InvariantCulture))),
+            gitRefs.ToArray());
+    }
+
+    private DToTCompletionProbeResult VerifyCompletionViaScan(string[] keywords, CancellationToken ct) {
         var roots = new[] { Path.Combine(_workspaceRoot, "modules"), Path.Combine(_workspaceRoot, "test") }
             .Where(_fileSystem.DirectoryExists)
             .ToArray();

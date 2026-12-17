@@ -103,8 +103,6 @@ public sealed class ReadOnlyCommandDetector : ServiceEntity, IReadOnlyCommandDet
             return false;
         }
 
-        var baseCommand = tokens[0];
-
         // 在白名单中查找匹配的命令配置（支持1/2/3-token键，如 "git config --get"）
         if (!_catalog.TryGetConfig(tokens, out var config)) {
             return false;
@@ -112,13 +110,7 @@ public sealed class ReadOnlyCommandDetector : ServiceEntity, IReadOnlyCommandDet
 
         var args = tokens.Skip(1).ToList();
 
-        // $ 变量扩展检测
-        if (args.Any(arg => arg.Contains('$'))) {
-            return false;
-        }
-
-        // 花括号扩展检测
-        if (args.Any(arg => arg.Contains('{') && (arg.Contains(',') || arg.Contains("..")))) {
+        if (HasUnsafeExpansion(args)) {
             return false;
         }
 
@@ -127,6 +119,26 @@ public sealed class ReadOnlyCommandDetector : ServiceEntity, IReadOnlyCommandDet
             return false;
         }
 
+        if (!IsAllowedByConfig(command, config, tokens[0])) {
+            return false;
+        }
+
+        // 额外危险回调
+        if (config.AdditionalDangerousCallback is not null
+            && config.AdditionalDangerousCallback(command, args)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>变量扩展与花括号扩展检测 — 含扩展即不能按白名单放行。</summary>
+    private static bool HasUnsafeExpansion(List<string> args)
+        => args.Any(arg => arg.Contains('$'))
+            || args.Any(arg => arg.Contains('{') && (arg.Contains(',') || arg.Contains("..")));
+
+    /// <summary>正则/反引号/换行符约束检查（配置无正则时额外拦截反引号与 grep/rg 换行）。</summary>
+    private static bool IsAllowedByConfig(string command, CommandConfig config, string baseCommand) {
         // 检查正则
         if (config.Regex is not null && !config.Regex.IsMatch(command)) {
             return false;
@@ -142,12 +154,6 @@ public sealed class ReadOnlyCommandDetector : ServiceEntity, IReadOnlyCommandDet
             && (baseCommand.Equals("grep", StringComparison.OrdinalIgnoreCase)
                 || baseCommand.Equals("rg", StringComparison.OrdinalIgnoreCase))
             && command.Contains('\n')) {
-            return false;
-        }
-
-        // 额外危险回调
-        if (config.AdditionalDangerousCallback is not null
-            && config.AdditionalDangerousCallback(command, args)) {
             return false;
         }
 

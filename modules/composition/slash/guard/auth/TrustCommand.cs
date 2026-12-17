@@ -37,47 +37,64 @@ public sealed class TrustCommand : ChatCommandBase {
                 ShowStatus(manager, workspacePath);
                 break;
             case "add":
-                // 已在信任清单时 Trust 是 no-op，回执不能说成刚完成一次添加
-                if (manager.IsTrusted(workspacePath)) {
-                    TerminalHelper.WriteLine($"当前工作区已信任: {workspacePath}");
-                } else {
-                    manager.Trust(workspacePath);
-                    TerminalHelper.WriteLine($"{TerminalColors.Success}已信任当前工作区: {workspacePath}{AnsiStyleEnumConstants.Reset}");
-                }
+                AddTrust(manager, workspacePath);
                 break;
             case "remove":
-                // Untrust 对未信任路径静默 no-op —— 不查就报「已移除」会让用户以为撤销了信任
-                if (!manager.IsTrusted(workspacePath)) {
-                    TerminalHelper.WriteLine($"当前工作区未信任: {workspacePath}");
-                } else {
-                    manager.Untrust(workspacePath);
-                    TerminalHelper.WriteLine($"已移除工作区信任: {workspacePath}");
-                }
+                RemoveTrust(manager, workspacePath);
                 break;
             case "list":
                 ListAll(manager, context.GetCommandServices().FileSystem);
                 break;
             case "clear":
-                var count = manager.GetAllTrustedFolders().Count;
-                if (count == 0) {
-                    TerminalHelper.WriteLine("当前没有信任目录");
-                    break;
-                }
-                manager.ClearAll();
-                TerminalHelper.WriteLine($"已清除所有信任目录 ({count} 个)");
+                ClearTrust(manager);
                 break;
             default:
-                TerminalHelper.WriteLine($"用法: {Usage}");
-                TerminalHelper.NewLine();
-                TerminalHelper.WriteLine("  /trust        显示当前工作区信任状态");
-                TerminalHelper.WriteLine("  /trust add    信任当前工作区");
-                TerminalHelper.WriteLine("  /trust remove 移除当前工作区信任");
-                TerminalHelper.WriteLine("  /trust list   列出所有信任目录");
-                TerminalHelper.WriteLine("  /trust clear  清除所有信任目录");
+                ShowTrustUsage();
                 break;
         }
 
         return Task.FromResult(ChatCommandResult.Continue());
+    }
+
+    private static void AddTrust(ITrustFolderManager manager, string workspacePath) {
+        // 已在信任清单时 Trust 是 no-op，回执不能说成刚完成一次添加
+        if (manager.IsTrusted(workspacePath)) {
+            TerminalHelper.WriteLine($"当前工作区已信任: {workspacePath}");
+        } else {
+            manager.Trust(workspacePath);
+            TerminalHelper.WriteLine($"{TerminalColors.Success}已信任当前工作区: {workspacePath}{AnsiStyleEnumConstants.Reset}");
+        }
+    }
+
+    private static void RemoveTrust(ITrustFolderManager manager, string workspacePath) {
+        // Untrust 对未信任路径静默 no-op —— 不查就报「已移除」会让用户以为撤销了信任
+        if (!manager.IsTrusted(workspacePath)) {
+            TerminalHelper.WriteLine($"当前工作区未信任: {workspacePath}");
+        } else {
+            manager.Untrust(workspacePath);
+            TerminalHelper.WriteLine($"已移除工作区信任: {workspacePath}");
+        }
+    }
+
+    private static void ClearTrust(ITrustFolderManager manager) {
+        var count = manager.GetAllTrustedFolders().Count;
+        if (count == 0) {
+            TerminalHelper.WriteLine("当前没有信任目录");
+            return;
+        }
+
+        manager.ClearAll();
+        TerminalHelper.WriteLine($"已清除所有信任目录 ({count} 个)");
+    }
+
+    private void ShowTrustUsage() {
+        TerminalHelper.WriteLine($"用法: {Usage}");
+        TerminalHelper.NewLine();
+        TerminalHelper.WriteLine("  /trust        显示当前工作区信任状态");
+        TerminalHelper.WriteLine("  /trust add    信任当前工作区");
+        TerminalHelper.WriteLine("  /trust remove 移除当前工作区信任");
+        TerminalHelper.WriteLine("  /trust list   列出所有信任目录");
+        TerminalHelper.WriteLine("  /trust clear  清除所有信任目录");
     }
 
     private static void ShowStatus(ITrustFolderManager manager, string workspacePath) {

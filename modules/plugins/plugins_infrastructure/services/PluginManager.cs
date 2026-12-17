@@ -106,6 +106,34 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
+    private void EnsureWorkflowLoadAllowed(string pluginName) {
+        CheckNotDuplicateLoad(pluginName);
+        CheckNotBlacklisted(pluginName);
+        // C4: 审批检查 — 未审批插件拒绝加载+引导
+        CheckPluginApproval(pluginName, "WF-LOAD");
+    }
+
+    private async Task<InvalidOperationException> CreateWorkflowLoadFailureAsync(
+        WorkflowPluginHost host, IWorkflowPlugin plugin, string errorMessage, bool unload) {
+        TransitionFiberTo(plugin, PluginFiberState.Failed);
+        if (unload) await host.UnloadAsync().ConfigureAwait(false);
+        await host.DisposeAsync().ConfigureAwait(false);
+        RecordPluginMetrics("workflow", "load", false);
+        return new InvalidOperationException(errorMessage);
+    }
+
+    private async Task<InvalidOperationException?> ValidateWorkflowContractAsync(WorkflowPluginHost host, IWorkflowPlugin plugin) {
+        if (plugin is not WorkflowPluginBase contractPlugin) return null;
+        var contract = contractPlugin.ValidateUnloadContract();
+        if (contract.IsValid) return null;
+
+        contractPlugin.Fiber.TransitionTo(PluginFiberState.Failed);
+        await host.UnloadAsync().ConfigureAwait(false);
+        await host.DisposeAsync().ConfigureAwait(false);
+        RecordPluginMetrics("workflow", "load", false);
+        return new InvalidOperationException(PluginErrors.ContractViolation(plugin.Name, contract.Reason ?? "未知"));
+    }
+
     /// <summary>
     /// 加载工作流插件核心逻辑 — 全流程:检查重复/黑名单 → 转换 Fiber → LoadAsync → InitializeAsync → 契约校验 → 注册
     /// <para>拆自 <see cref="LoadWorkflowPluginAsync{TPlugin}"/> Actor mailbox 处理,行为不变</para>
@@ -117,11 +145,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         await using var span = _deps.TelemetryService?.StartSpan("plugin.load.workflow", TelemetrySpanKind.Server);
         span?.SetTag("plugin", pluginName);
         try {
-            CheckNotDuplicateLoad(pluginName);
-            CheckNotBlacklisted(pluginName);
-
-            // C4: 审批检查 — 未审批插件拒绝加载+引导
-            CheckPluginApproval(pluginName, "WF-LOAD");
+            EnsureWorkflowLoadAllowed(pluginName);
 
             _deps.Logger?.LogInformation("正在加载内置工作流插件: {PluginName}", pluginName);
 
@@ -131,39 +155,22 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
 
             var loadResult = await host.LoadAsync(ct).ConfigureAwait(false);
             if (!loadResult.Success) {
-                TransitionFiberTo(plugin, PluginFiberState.Failed);
-                await host.DisposeAsync().ConfigureAwait(false);
-                RecordPluginMetrics("workflow", "load", false);
-                throw new InvalidOperationException(PluginErrors.LoadFailed(pluginName, loadResult.ErrorMessage ?? "未知"));
+                throw await CreateWorkflowLoadFailureAsync(host, plugin,
+                    PluginErrors.LoadFailed(pluginName, loadResult.ErrorMessage ?? "未知"), unload: false).ConfigureAwait(false);
             }
 
             var initResult = await host.InitializeAsync(ct).ConfigureAwait(false);
             if (!initResult.Success) {
-                TransitionFiberTo(plugin, PluginFiberState.Failed);
-                await host.UnloadAsync().ConfigureAwait(false);
-                await host.DisposeAsync().ConfigureAwait(false);
-                RecordPluginMetrics("workflow", "load", false);
-                throw new InvalidOperationException(PluginErrors.InitializeFailed(pluginName, initResult.ErrorMessage ?? "未知"));
+                throw await CreateWorkflowLoadFailureAsync(host, plugin,
+                    PluginErrors.InitializeFailed(pluginName, initResult.ErrorMessage ?? "未知"), unload: true).ConfigureAwait(false);
             }
 
-            if (plugin is WorkflowPluginBase contractPlugin) {
-                var contract = contractPlugin.ValidateUnloadContract();
-                if (!contract.IsValid) {
-                    contractPlugin.Fiber.TransitionTo(PluginFiberState.Failed);
-                    await host.UnloadAsync().ConfigureAwait(false);
-                    await host.DisposeAsync().ConfigureAwait(false);
-                    RecordPluginMetrics("workflow", "load", false);
-                    throw new InvalidOperationException(
-                        PluginErrors.ContractViolation(pluginName, contract.Reason ?? "未知"));
-                }
-            }
+            var contractError = await ValidateWorkflowContractAsync(host, plugin).ConfigureAwait(false);
+            if (contractError is not null) throw contractError;
 
             if (!_state.Plugins.TryAdd(pluginName, host)) {
-                TransitionFiberTo(plugin, PluginFiberState.Failed);
-                await host.UnloadAsync().ConfigureAwait(false);
-                await host.DisposeAsync().ConfigureAwait(false);
-                RecordPluginMetrics("workflow", "load", false);
-                throw new InvalidOperationException(PluginErrors.AlreadyLoaded(pluginName));
+                throw await CreateWorkflowLoadFailureAsync(host, plugin,
+                    PluginErrors.AlreadyLoaded(pluginName), unload: true).ConfigureAwait(false);
             }
 
             var undoChain = new List<Action>();
@@ -421,38 +428,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
                 throw new FileNotFoundException(PluginErrors.ExternalExeNotFound(exePath), exePath);
             }
 
-            _deps.Logger?.LogInformation("正在加载外部插件: {PluginName} 从 {ExePath}", pluginName, exePath);
-
-            var utf8NoBom = new UTF8Encoding(false);
-            var startInfo = new ProcessStartInfo {
-                FileName = exePath,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardInput = true,
-                RedirectStandardError = true,
-                StandardOutputEncoding = utf8NoBom,
-                StandardErrorEncoding = utf8NoBom,
-                StandardInputEncoding = utf8NoBom,
-            };
-
-            var process = new Process { StartInfo = startInfo };
-            process.ErrorDataReceived += (sender, e) => {
-                if (!string.IsNullOrEmpty(e.Data)) {
-                    _deps.Logger?.LogWarning("外部插件 {PluginName} stderr: {Data}", pluginName, e.Data);
-                }
-            };
-
-            bool started;
-            try { started = process.Start(); } catch (Exception) { process.Dispose(); throw; }
-
-            if (!started) {
-                process.Dispose();
-                RecordPluginMetrics("external", "load", false);
-                throw new InvalidOperationException(PluginErrors.ExternalProcessStartFailed(exePath));
-            }
-
-            process.BeginErrorReadLine();
+            var process = StartExternalProcess(exePath, pluginName);
 
             var host = new ExternalPluginHost(pluginName, process, exePath, _deps.Logger);
 
@@ -469,6 +445,42 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
             RecordPluginMetrics("external", "load", false);
             throw;
         }
+    }
+
+    private Process StartExternalProcess(string exePath, string pluginName) {
+        _deps.Logger?.LogInformation("正在加载外部插件: {PluginName} 从 {ExePath}", pluginName, exePath);
+
+        var utf8NoBom = new UTF8Encoding(false);
+        var startInfo = new ProcessStartInfo {
+            FileName = exePath,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardInput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = utf8NoBom,
+            StandardErrorEncoding = utf8NoBom,
+            StandardInputEncoding = utf8NoBom,
+        };
+
+        var process = new Process { StartInfo = startInfo };
+        process.ErrorDataReceived += (sender, e) => {
+            if (!string.IsNullOrEmpty(e.Data)) {
+                _deps.Logger?.LogWarning("外部插件 {PluginName} stderr: {Data}", pluginName, e.Data);
+            }
+        };
+
+        bool started;
+        try { started = process.Start(); } catch (Exception) { process.Dispose(); throw; }
+
+        if (!started) {
+            process.Dispose();
+            RecordPluginMetrics("external", "load", false);
+            throw new InvalidOperationException(PluginErrors.ExternalProcessStartFailed(exePath));
+        }
+
+        process.BeginErrorReadLine();
+        return process;
     }
 
     /// <summary>

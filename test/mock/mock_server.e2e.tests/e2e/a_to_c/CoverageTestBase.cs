@@ -235,6 +235,11 @@ public abstract class CoverageTestBase : IAsyncLifetime {
 
         var hasFailures = result.AssertResults.Any(a => !a.IsPassed);
 
+        LogTurns(result);
+        LogAssertionsAndDiagnostics(result, hasFailures);
+    }
+
+    private void LogTurns(ConversationResult result) {
         foreach (var turn in result.TurnRecords) {
             Output.WriteLine($"--- Turn: UserInput=\"{turn.UserInput}\"");
             Output.WriteLine($"    ToolCalls: {turn.ToolCalls.Count}");
@@ -258,7 +263,9 @@ public abstract class CoverageTestBase : IAsyncLifetime {
                 }
             }
         }
+    }
 
+    private void LogAssertionsAndDiagnostics(ConversationResult result, bool hasFailures) {
         foreach (var assert in result.AssertResults.Where(a => !a.IsPassed)) {
             var actual = string.IsNullOrWhiteSpace(assert.ActualValue) ? "" : $" Actual=\"{Truncate(assert.ActualValue, 200)}\"";
             Output.WriteLine($"FAIL: {assert.Type} Expected=\"{assert.Expected}\"{actual} Desc=\"{assert.Description}\"");
@@ -275,21 +282,23 @@ public abstract class CoverageTestBase : IAsyncLifetime {
             }
         }
 
-        if (hasFailures) {
-            Output.WriteLine("[Coverage] === 诊断: RawOutput 片段 ===");
-            foreach (var turn in result.TurnRecords) {
-                if (turn.RawOutput.Length > 0) {
-                    var rawPreview = turn.RawOutput.Length > 2000 ? turn.RawOutput[..2000] + "..." : turn.RawOutput;
-                    Output.WriteLine($"--- Turn RawOutput (len={turn.RawOutput.Length}):");
-                    Output.WriteLine(rawPreview);
-                }
-            }
+        if (!hasFailures) return;
+        LogFailureDiagnostics(result);
+    }
 
-            if (!string.IsNullOrWhiteSpace(result.StderrOutput)) {
-                var stderrPreview = result.StderrOutput.Length > 2000 ? result.StderrOutput[..2000] + "..." : result.StderrOutput;
-                Output.WriteLine($"--- StderrOutput (len={result.StderrOutput.Length}):");
-                Output.WriteLine(stderrPreview);
-            }
+    private void LogFailureDiagnostics(ConversationResult result) {
+        Output.WriteLine("[Coverage] === 诊断: RawOutput 片段 ===");
+        foreach (var turn in result.TurnRecords) {
+            if (turn.RawOutput.Length == 0) continue;
+            var rawPreview = turn.RawOutput.Length > 2000 ? turn.RawOutput[..2000] + "..." : turn.RawOutput;
+            Output.WriteLine($"--- Turn RawOutput (len={turn.RawOutput.Length}):");
+            Output.WriteLine(rawPreview);
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.StderrOutput)) {
+            var stderrPreview = result.StderrOutput.Length > 2000 ? result.StderrOutput[..2000] + "..." : result.StderrOutput;
+            Output.WriteLine($"--- StderrOutput (len={result.StderrOutput.Length}):");
+            Output.WriteLine(stderrPreview);
         }
     }
 

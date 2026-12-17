@@ -104,30 +104,12 @@ internal sealed partial class GitHubRunLogFilterRunner {
         });
         var writer = channel.Writer;
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var nextJobIndex2 = -1;
-
-        // 生产者: 工作者池限流并行下载+解析,完成即推 channel(流水线: 下载完一个就推,不等其他)
-        async Task ProducerWorkerAsync() {
-            while (true) {
-                var index = Interlocked.Increment(ref nextJobIndex2);
-                if (index >= jobIds.Count) return;
-                var jobId = jobIds[index];
-                try {
-                    var jobSw = System.Diagnostics.Stopwatch.StartNew();
-                    var failures = await ExtractFailuresForJobAsync(
-                        owner, repo, runId, jobId, wantRefresh, ct).ConfigureAwait(false);
-                    jobSw.Stop();
-                    await writer.WriteAsync((jobId, failures, jobSw.ElapsedMilliseconds), ct).ConfigureAwait(false);
-                } catch (OperationCanceledException) {
-                    // 取消: 静默退出
-                } catch (Exception) {
-                    await writer.WriteAsync((jobId, new List<TestFailureInfo>(), -1), CancellationToken.None).ConfigureAwait(false);
-                }
-            }
-        }
+        var nextJobIndex2 = new[] { -1 };
 
         var producerWorkerCount = Math.Clamp(maxConcurrency, 1, jobIds.Count);
-        var producerTasks = Enumerable.Range(0, producerWorkerCount).Select(_ => ProducerWorkerAsync()).ToArray();
+        var producerTasks = Enumerable.Range(0, producerWorkerCount)
+            .Select(_ => ProducerWorkerAsync(owner, repo, runId, jobIds, wantRefresh, writer, nextJobIndex2, ct))
+            .ToArray();
 
         // 后台等待所有生产者完成后关闭 channel
         _ = FireAndForgetTask<Unit>.Run(async ct => {
@@ -154,6 +136,29 @@ internal sealed partial class GitHubRunLogFilterRunner {
             timingSb.Append($", 慢 job(>5s): {string.Join(", ", slowJobs.Select(s => $"{s.jobId}={s.ms}ms"))}");
 
         return (results, timingSb.ToString());
+    }
+
+    // 生产者: 工作者池限流并行下载+解析,完成即推 channel(流水线: 下载完一个就推,不等其他)
+    private async Task ProducerWorkerAsync(
+        string owner, string repo, string runId, IReadOnlyList<long> jobIds, bool wantRefresh,
+        ChannelWriter<(long jobId, List<TestFailureInfo> failures, long elapsedMs)> writer,
+        int[] nextJobIndex, CancellationToken ct) {
+        while (true) {
+            var index = Interlocked.Increment(ref nextJobIndex[0]);
+            if (index >= jobIds.Count) return;
+            var jobId = jobIds[index];
+            try {
+                var jobSw = System.Diagnostics.Stopwatch.StartNew();
+                var failures = await ExtractFailuresForJobAsync(
+                    owner, repo, runId, jobId, wantRefresh, ct).ConfigureAwait(false);
+                jobSw.Stop();
+                await writer.WriteAsync((jobId, failures, jobSw.ElapsedMilliseconds), ct).ConfigureAwait(false);
+            } catch (OperationCanceledException) {
+                // 取消: 静默退出
+            } catch (Exception) {
+                await writer.WriteAsync((jobId, new List<TestFailureInfo>(), -1), CancellationToken.None).ConfigureAwait(false);
+            }
+        }
     }
 
     /// <summary>
@@ -228,10 +233,18 @@ internal sealed partial class GitHubRunLogFilterRunner {
                 : BuildZeroMatchHint(failedOnly, scope, filterLevel, markers);
             return GitHubToolHandlers.Ok(msg, prefix);
         }
-        var text = string.Join('\n', matched);
+        var text = AppendStreamFilterHints(
+            string.Join('\n', matched), matched.Count >= maxLines, skipLines, matched.Count, totalLines, maxLines,
+            hint, failedOnly, markers);
+        return GitHubToolHandlers.Ok(text, prefix);
+    }
+
+    private static string AppendStreamFilterHints(
+        string text, bool reachedMax, int skipLines, int matchedCount, int totalLines, int maxLines,
+        string? hint, bool failedOnly, FrozenSet<string>? markers) {
         // 达到 maxLines 说明可能还有更多行,追加续读提示
-        if (matched.Count >= maxLines)
-            text += $"\n... [显示第 {skipLines + 1}-{skipLines + matched.Count} 行/共 {totalLines} 行，用 start_line={skipLines + maxLines + 1} 续读]";
+        if (reachedMax)
+            text += $"\n... [显示第 {skipLines + 1}-{skipLines + matchedCount} 行/共 {totalLines} 行，用 start_line={skipLines + maxLines + 1} 续读]";
         if (hint is not null) text += hint;
         if (GitHubRunLogFilter.HasNoStackTrace(text))
             text += GitHubRunLogHints.NoStackTraceHint;
@@ -242,7 +255,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
         // 优化F: --log --filter error 使用时提示更高效的 --log_failed(防止 AI 重复犯错)
         if (!failedOnly && markers is not null && markers.Contains(CiLogAnalyzer.ErrorMarker))
             text += "\n\n💡 下次排障建议用 --log_failed 或 --expand failed 更高效(智能定位错误行,首屏即见根因)";
-        return GitHubToolHandlers.Ok(text, prefix);
+        return text;
     }
 
     /// <summary>

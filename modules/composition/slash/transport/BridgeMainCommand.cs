@@ -91,6 +91,10 @@ public sealed class BridgeMainCommand {
         }
 
         // 5. 运行 BridgeMain — 从统一配置取 giveUpThreshold 传入
+        return await RunBridgeWithDepsAsync(deps, parsed, ct).ConfigureAwait(false);
+    }
+
+    private async Task<int> RunBridgeWithDepsAsync(BridgeMainDeps deps, BridgeMainArgs parsed, CancellationToken ct) {
         var retryOptions = _services?.GetService<IOptions<NetworkRetryOptions>>()?.Value;
         await using var bridgeMain = new BridgeMain(deps,
             networkService: _services?.GetService<INetworkConnectivityService>(),

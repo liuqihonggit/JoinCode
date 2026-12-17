@@ -343,11 +343,7 @@ partial class Program {
     /// </summary>
     private static async Task<int> RunFixJcc9103Command(string[] args) {
         if (args.Length == 0 || args.Contains("--help", StringComparer.Ordinal)) {
-            Console.WriteLine("用法: jcc-audit fix-jcc9103 <slnx|audit-report.json> [--dry-run] [--analyzer-dir <dir>]");
-            Console.WriteLine();
-            Console.WriteLine("功能: 批量修复 JCC9103 违规 — 从同时实现 IDisposable+IAsyncDisposable 的类型中移除 IDisposable");
-            Console.WriteLine("输入: .slnx 文件（先审计再修复）或 audit-report.json（直接用已有报告）");
-            Console.WriteLine("改动: 仅移除基列表中的 IDisposable，保留 Dispose() 方法不变");
+            PrintFixJcc9103Help();
             return 0;
         }
 
@@ -360,38 +356,8 @@ partial class Program {
         Console.WriteLine($"模式: {(dryRun ? "预览 (DryRun)" : "实际写入")}");
 
         // 收集待修复文件列表
-        List<string> filesToFix;
-
-        var ext = Path.GetExtension(targetPath).ToLowerInvariant();
-        if (ext == ".json") {
-            // 从审计报告读取 JCC9103 违规文件列表
-            filesToFix = ExtractJcc9103FilesFromReport(targetPath);
-            Console.WriteLine($"从报告提取 JCC9103 违规文件: {filesToFix.Count}");
-        } else if (ext == ".slnx" || ext == ".sln") {
-            // 先审计再提取
-            var projectRoot = FindProjectRoot(targetPath);
-            if (string.IsNullOrEmpty(analyzerDir)) {
-                analyzerDir = AnalyzerLoader.FindAnalyzerDirectory(projectRoot);
-            }
-            if (string.IsNullOrEmpty(analyzerDir)) {
-                Console.Error.WriteLine("未找到分析器 DLL。请先用 build.ps1 构建项目，或用 --analyzer-dir 指定路径。");
-                return 1;
-            }
-            var analyzers = AnalyzerLoader.LoadAnalyzers(analyzerDir, "JCC9103");
-            if (analyzers.Count == 0) {
-                Console.Error.WriteLine("未加载到分析器。");
-                return 1;
-            }
-            Console.WriteLine($"已加载 {analyzers.Count} 个分析器，开始审计...");
-            var engine = new AuditEngine(analyzers);
-            using var auditCts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-            var report = await engine.AuditSolutionAsync(targetPath, false, auditCts.Token).ConfigureAwait(false);
-            filesToFix = ExtractFilesFromAuditReport(report);
-            Console.WriteLine($"审计完成，JCC9103 违规文件: {filesToFix.Count}");
-        } else {
-            Console.Error.WriteLine($"不支持的文件类型: {ext}。请提供 .slnx 或 .json 文件。");
-            return 1;
-        }
+        var filesToFix = await CollectJcc9103FilesAsync(targetPath, analyzerDir).ConfigureAwait(false);
+        if (filesToFix is null) return 1;
 
         if (filesToFix.Count == 0) {
             Console.WriteLine("无 JCC9103 违规，无需修复。");
@@ -404,6 +370,51 @@ partial class Program {
         fixReport.PrintSummary();
 
         return fixReport.TotalChanges > 0 ? (dryRun ? 3 : 0) : 0;
+    }
+
+    private static void PrintFixJcc9103Help() {
+        Console.WriteLine("用法: jcc-audit fix-jcc9103 <slnx|audit-report.json> [--dry-run] [--analyzer-dir <dir>]");
+        Console.WriteLine();
+        Console.WriteLine("功能: 批量修复 JCC9103 违规 — 从同时实现 IDisposable+IAsyncDisposable 的类型中移除 IDisposable");
+        Console.WriteLine("输入: .slnx 文件（先审计再修复）或 audit-report.json（直接用已有报告）");
+        Console.WriteLine("改动: 仅移除基列表中的 IDisposable，保留 Dispose() 方法不变");
+    }
+
+    private static async Task<List<string>?> CollectJcc9103FilesAsync(string targetPath, string analyzerDir) {
+        var ext = Path.GetExtension(targetPath).ToLowerInvariant();
+        if (ext == ".json") {
+            // 从审计报告读取 JCC9103 违规文件列表
+            var reportFiles = ExtractJcc9103FilesFromReport(targetPath);
+            Console.WriteLine($"从报告提取 JCC9103 违规文件: {reportFiles.Count}");
+            return reportFiles;
+        }
+
+        if (ext != ".slnx" && ext != ".sln") {
+            Console.Error.WriteLine($"不支持的文件类型: {ext}。请提供 .slnx 或 .json 文件。");
+            return null;
+        }
+
+        // 先审计再提取
+        var projectRoot = FindProjectRoot(targetPath);
+        var resolvedAnalyzerDir = string.IsNullOrEmpty(analyzerDir)
+            ? AnalyzerLoader.FindAnalyzerDirectory(projectRoot)
+            : analyzerDir;
+        if (string.IsNullOrEmpty(resolvedAnalyzerDir)) {
+            Console.Error.WriteLine("未找到分析器 DLL。请先用 build.ps1 构建项目，或用 --analyzer-dir 指定路径。");
+            return null;
+        }
+        var analyzers = AnalyzerLoader.LoadAnalyzers(resolvedAnalyzerDir, "JCC9103");
+        if (analyzers.Count == 0) {
+            Console.Error.WriteLine("未加载到分析器。");
+            return null;
+        }
+        Console.WriteLine($"已加载 {analyzers.Count} 个分析器，开始审计...");
+        var engine = new AuditEngine(analyzers);
+        using var auditCts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        var report = await engine.AuditSolutionAsync(targetPath, false, auditCts.Token).ConfigureAwait(false);
+        var filesToFix = ExtractFilesFromAuditReport(report);
+        Console.WriteLine($"审计完成，JCC9103 违规文件: {filesToFix.Count}");
+        return filesToFix;
     }
 
     /// <summary>
@@ -450,40 +461,64 @@ partial class Program {
     /// </summary>
     private static async Task<int> RunSyncAsyncCommand(string[] args) {
         if (args.Length == 0 || args.Contains("--help", StringComparer.Ordinal) || args.Contains("-h", StringComparer.Ordinal)) {
-            Console.WriteLine("用法: jcc-audit sync-async <slnx> [--dry-run] [--exclude <dir>]... [--include <dir>]...");
-            Console.WriteLine();
-            Console.WriteLine("同步化转换:");
-            Console.WriteLine("  1. async Task<T> Method() → T Method()（移除 async，改返回类型）");
-            Console.WriteLine("  2. async Task Method() → void Method()");
-            Console.WriteLine("  3. await expr → expr.GetAwaiter().GetResult()（外部库方法）");
-            Console.WriteLine("  4. await Method() → Method()（源码内 async 方法，签名已改）");
-            Console.WriteLine("  5. return Task.CompletedTask → 移除");
-            Console.WriteLine("  6. return Task.FromResult(x) → return x");
-            Console.WriteLine("  7. await using → using, await foreach → foreach");
-            Console.WriteLine();
-            Console.WriteLine("选项:");
-            Console.WriteLine("  --dry-run              仅预览，不实际写入文件");
-            Console.WriteLine("  --exclude <dir>        排除目录（可多次指定，如 --exclude app/gui）");
-            Console.WriteLine("  --include <dir>        只处理指定目录（可多次指定，如 --include lib/abstractions）");
+            WriteSyncAsyncHelp();
             return 0;
         }
 
         var targetPath = args[0];
         var dryRun = args.Contains("--dry-run", StringComparer.Ordinal);
-        var excludes = new List<string>();
-        var includes = new List<string>();
-        for (var i = 0; i < args.Length - 1; i++) {
-            if (args[i] == "--exclude" && i + 1 < args.Length)
-                excludes.Add(args[i + 1]);
-            if (args[i] == "--include" && i + 1 < args.Length)
-                includes.Add(args[i + 1]);
-        }
+        ParseSyncAsyncFilters(args, out var excludes, out var includes);
 
         if (string.IsNullOrEmpty(targetPath)) {
             Console.Error.WriteLine("必须指定解决方案路径。");
             return 1;
         }
 
+        WriteSyncAsyncBanner(targetPath, dryRun, excludes, includes);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+
+        try {
+            var (fixedFiles, fixedMethods, fixedAwaits, skipped) = await SyncAsyncFixer.SyncAllAsync(targetPath, dryRun, excludes.ToArray(), includes.ToArray(), cts.Token).ConfigureAwait(false);
+
+            WriteSyncAsyncReport(fixedFiles, fixedMethods, fixedAwaits, skipped);
+            return fixedMethods + fixedAwaits > 0 ? (dryRun ? 3 : 0) : 0;
+        } catch (OperationCanceledException) {
+            Console.Error.WriteLine("扫描超时（15 分钟限制）。");
+            return 2;
+        }
+    }
+
+    private static void WriteSyncAsyncHelp() {
+        Console.WriteLine("用法: jcc-audit sync-async <slnx> [--dry-run] [--exclude <dir>]... [--include <dir>]...");
+        Console.WriteLine();
+        Console.WriteLine("同步化转换:");
+        Console.WriteLine("  1. async Task<T> Method() → T Method()（移除 async，改返回类型）");
+        Console.WriteLine("  2. async Task Method() → void Method()");
+        Console.WriteLine("  3. await expr → expr.GetAwaiter().GetResult()（外部库方法）");
+        Console.WriteLine("  4. await Method() → Method()（源码内 async 方法，签名已改）");
+        Console.WriteLine("  5. return Task.CompletedTask → 移除");
+        Console.WriteLine("  6. return Task.FromResult(x) → return x");
+        Console.WriteLine("  7. await using → using, await foreach → foreach");
+        Console.WriteLine();
+        Console.WriteLine("选项:");
+        Console.WriteLine("  --dry-run              仅预览，不实际写入文件");
+        Console.WriteLine("  --exclude <dir>        排除目录（可多次指定，如 --exclude app/gui）");
+        Console.WriteLine("  --include <dir>        只处理指定目录（可多次指定，如 --include lib/abstractions）");
+    }
+
+    private static void ParseSyncAsyncFilters(string[] args, out List<string> excludes, out List<string> includes) {
+        excludes = new List<string>();
+        includes = new List<string>();
+        for (var i = 0; i < args.Length - 1; i++) {
+            if (args[i] == "--exclude" && i + 1 < args.Length)
+                excludes.Add(args[i + 1]);
+            if (args[i] == "--include" && i + 1 < args.Length)
+                includes.Add(args[i + 1]);
+        }
+    }
+
+    private static void WriteSyncAsyncBanner(string targetPath, bool dryRun, List<string> excludes, List<string> includes) {
         Console.WriteLine("=== JccAuditCli sync-async ===");
         Console.WriteLine($"解决方案: {Path.GetFullPath(targetPath)}");
         Console.WriteLine($"模式: {(dryRun ? "预览 (DryRun)" : "实际写入")}");
@@ -491,23 +526,14 @@ partial class Program {
             Console.WriteLine($"排除: {string.Join(", ", excludes)}");
         if (includes.Count > 0)
             Console.WriteLine($"只处理: {string.Join(", ", includes)}");
+    }
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(15));
-
-        try {
-            var (fixedFiles, fixedMethods, fixedAwaits, skipped) = await SyncAsyncFixer.SyncAllAsync(targetPath, dryRun, excludes.ToArray(), includes.ToArray(), cts.Token).ConfigureAwait(false);
-
-            Console.WriteLine();
-            Console.WriteLine("=== sync-async 报告 ===");
-            Console.WriteLine($"修复文件: {fixedFiles}");
-            Console.WriteLine($"修复方法: {fixedMethods}");
-            Console.WriteLine($"修复 await: {fixedAwaits}");
-            Console.WriteLine($"跳过文件: {skipped}");
-
-            return fixedMethods + fixedAwaits > 0 ? (dryRun ? 3 : 0) : 0;
-        } catch (OperationCanceledException) {
-            Console.Error.WriteLine("扫描超时（15 分钟限制）。");
-            return 2;
-        }
+    private static void WriteSyncAsyncReport(int fixedFiles, int fixedMethods, int fixedAwaits, int skipped) {
+        Console.WriteLine();
+        Console.WriteLine("=== sync-async 报告 ===");
+        Console.WriteLine($"修复文件: {fixedFiles}");
+        Console.WriteLine($"修复方法: {fixedMethods}");
+        Console.WriteLine($"修复 await: {fixedAwaits}");
+        Console.WriteLine($"跳过文件: {skipped}");
     }
 }

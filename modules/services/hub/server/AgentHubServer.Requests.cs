@@ -223,12 +223,7 @@ public sealed partial class AgentHubServer {
 
         // Anthropic 上游的 Key 拒绝与 OpenAI 兼容路径同一套用户体验：点明供应商、保留上游原句、按 Key 来源给下一步。
         if (upstreamResponse.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) {
-            var rejectedBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            MarkKeyRejected(entry.Name, resolvedKey.Key);
-            context.Response.StatusCode = (int)upstreamResponse.StatusCode;
-            await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
-                Error = BuildKeyRejectedMessage(entry.Name, rejectedBody, resolvedKey),
-            }).ConfigureAwait(false);
+            await WriteKeyRejectedResponseAsync(context, upstreamResponse, entry, resolvedKey, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -238,49 +233,78 @@ public sealed partial class AgentHubServer {
             context.Response.Headers[header.Key] = string.Join(", ", header.Value);
 
         if (!upstreamResponse.IsSuccessStatusCode) {
-            var errorBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            context.Response.ContentType = "application/json";
-            var errorBuffer = Encoding.UTF8.GetBytes(AnthropicProtocolTranslator.TranslateError(errorBody));
-            await context.Response.OutputStream.WriteAsync(errorBuffer, cancellationToken).ConfigureAwait(false);
-            context.Response.Close();
+            await WriteUpstreamErrorAsync(context, upstreamResponse, cancellationToken).ConfigureAwait(false);
             return;
         }
 
         _rejectedKeys.TryRemove(entry.Name, out _);
 
         if (isStream) {
-            context.Response.ContentType = "text/event-stream";
-            var upstreamStream = await upstreamResponse.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            using var upstreamReader = new StreamReader(upstreamStream);
-            using var responseStream = context.Response.OutputStream;
-            using var responseWriter = new StreamWriter(responseStream);
-
-            var translator = new AnthropicStreamEventTranslator();
-            string? line;
-            while (!translator.IsCompleted &&
-                   (line = await upstreamReader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null) {
-                if (!line.StartsWith("data: ", StringComparison.Ordinal)) continue;
-                var translated = translator.Translate(line[6..]);
-                if (translated is null) continue;
-                await responseWriter.WriteLineAsync($"data: {translated}").ConfigureAwait(false);
-                await responseWriter.WriteLineAsync().ConfigureAwait(false);
-                await responseWriter.FlushAsync().ConfigureAwait(false);
-            }
-
-            // 只有正常收到 message_stop 才封口 [DONE]；上游异常断流保留无 [DONE] 信号供客户端诊断截断
-            if (translator.IsCompleted) {
-                await responseWriter.WriteLineAsync("data: [DONE]").ConfigureAwait(false);
-                await responseWriter.WriteLineAsync().ConfigureAwait(false);
-                await responseWriter.FlushAsync().ConfigureAwait(false);
-            }
+            await ForwardAnthropicStreamAsync(context, upstreamResponse, cancellationToken).ConfigureAwait(false);
         } else {
-            context.Response.ContentType = "application/json";
-            var responseBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            var buffer = Encoding.UTF8.GetBytes(AnthropicProtocolTranslator.TranslateResponse(responseBody));
-            await context.Response.OutputStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
-            // HttpListener 必须显式 Close 才结束响应 — 否则客户端读 body 挂到超时
-            context.Response.Close();
+            await ForwardAnthropicJsonAsync(context, upstreamResponse, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private async Task WriteKeyRejectedResponseAsync(
+        HttpListenerContext context,
+        HttpResponseMessage upstreamResponse,
+        ProviderEntry entry,
+        ResolvedApiKey resolvedKey,
+        CancellationToken cancellationToken) {
+        var rejectedBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        MarkKeyRejected(entry.Name, resolvedKey.Key);
+        context.Response.StatusCode = (int)upstreamResponse.StatusCode;
+        await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
+            Error = BuildKeyRejectedMessage(entry.Name, rejectedBody, resolvedKey),
+        }).ConfigureAwait(false);
+    }
+
+    private async Task WriteUpstreamErrorAsync(
+        HttpListenerContext context, HttpResponseMessage upstreamResponse, CancellationToken cancellationToken) {
+        var errorBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        context.Response.ContentType = "application/json";
+        var errorBuffer = Encoding.UTF8.GetBytes(AnthropicProtocolTranslator.TranslateError(errorBody));
+        await context.Response.OutputStream.WriteAsync(errorBuffer, cancellationToken).ConfigureAwait(false);
+        context.Response.Close();
+    }
+
+    private async Task ForwardAnthropicStreamAsync(
+        HttpListenerContext context, HttpResponseMessage upstreamResponse, CancellationToken cancellationToken) {
+        context.Response.ContentType = "text/event-stream";
+        var upstreamStream = await upstreamResponse.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var upstreamReader = new StreamReader(upstreamStream);
+        using var responseStream = context.Response.OutputStream;
+        using var responseWriter = new StreamWriter(responseStream);
+
+        var translator = new AnthropicStreamEventTranslator();
+        string? line;
+        while (!translator.IsCompleted &&
+               (line = await upstreamReader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null) {
+            if (!line.StartsWith("data: ", StringComparison.Ordinal)) continue;
+            var translated = translator.Translate(line[6..]);
+            if (translated is null) continue;
+            await responseWriter.WriteLineAsync($"data: {translated}").ConfigureAwait(false);
+            await responseWriter.WriteLineAsync().ConfigureAwait(false);
+            await responseWriter.FlushAsync().ConfigureAwait(false);
+        }
+
+        // 只有正常收到 message_stop 才封口 [DONE]；上游异常断流保留无 [DONE] 信号供客户端诊断截断
+        if (translator.IsCompleted) {
+            await responseWriter.WriteLineAsync("data: [DONE]").ConfigureAwait(false);
+            await responseWriter.WriteLineAsync().ConfigureAwait(false);
+            await responseWriter.FlushAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task ForwardAnthropicJsonAsync(
+        HttpListenerContext context, HttpResponseMessage upstreamResponse, CancellationToken cancellationToken) {
+        context.Response.ContentType = "application/json";
+        var responseBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var buffer = Encoding.UTF8.GetBytes(AnthropicProtocolTranslator.TranslateResponse(responseBody));
+        await context.Response.OutputStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        // HttpListener 必须显式 Close 才结束响应 — 否则客户端读 body 挂到超时
+        context.Response.Close();
     }
 
     /// <summary>冷启动等首次模型拉取的预算 — 超出后照常返回「没拉到模型」，不把请求挂死。</summary>

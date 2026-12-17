@@ -21,51 +21,16 @@ public sealed class DiffCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            var splitArgs = string.IsNullOrWhiteSpace(context.Arguments)
-                ? Array.Empty<string>()
-                : ChatCommandBase.GetSplitArgs(context);
-            var subCommand = splitArgs.Length > 0 ? splitArgs[0].ToLowerInvariant() : "default";
-            if (splitArgs.Length > 1) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', splitArgs[1..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            if (!TryResolveSubCommand(context, out var subCommand)) {
                 return ChatCommandResult.Continue();
             }
             Diag.WriteLifecycle($"[DIAG-DIFF] subCommand={subCommand}");
 
-            // 拼错的范围不能静默落到交互式全量差异：用户以为只看 cached，实际看到全部工作区
-            if (subCommand is not (DiffModeEnumConstants.Files or DiffModeEnumConstants.Cached or DiffModeEnumConstants.Staged or "default")) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}未知差异范围: {subCommand}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            if (!await IsInsideGitRepoAsync(gitRunner, context).ConfigureAwait(false)) {
                 return ChatCommandResult.Continue();
             }
 
-            // 非 Git 目录里 `git status --porcelain` 失败后会被当成「没有变更」，
-            // /diff 报「工作区干净」是假象；先明确仓库边界，再决定要不要读差异。
-            var repoProbe = await gitRunner.ExecuteAsync(
-                "rev-parse --is-inside-work-tree",
-                context.GetCommandServices().FileSystem.GetCurrentDirectory(),
-                context.CancellationToken).ConfigureAwait(false);
-            if (!repoProbe.Success || !string.Equals(repoProbe.Output.Trim(), "true", StringComparison.OrdinalIgnoreCase)) {
-                TerminalHelper.WriteLine($"{TerminalColors.Warning}当前目录不是 Git 仓库或工作区，无法查看差异。请先运行 git init，或切换到仓库目录后重试。{AnsiStyleEnumConstants.Reset}");
-                return ChatCommandResult.Continue();
-            }
-
-            switch (subCommand) {
-                case DiffModeEnumConstants.Files:
-                Diag.WriteLifecycle("[DIAG-DIFF] ShowChangedFilesAsync start");
-                await ShowChangedFilesAsync(context.CancellationToken, context.GetCommandServices().FileSystem, gitRunner).ConfigureAwait(false);
-                Diag.WriteLifecycle("[DIAG-DIFF] ShowChangedFilesAsync end");
-                break;
-                case DiffModeEnumConstants.Cached:
-                case DiffModeEnumConstants.Staged:
-                Diag.WriteLifecycle("[DIAG-DIFF] ShowStagedDiffAsync start");
-                await ShowStagedDiffAsync(context.CancellationToken, context.GetCommandServices().FileSystem, gitRunner).ConfigureAwait(false);
-                Diag.WriteLifecycle("[DIAG-DIFF] ShowStagedDiffAsync end");
-                break;
-                default:
-                Diag.WriteLifecycle("[DIAG-DIFF] ShowInteractiveDiffAsync start");
-                await ShowInteractiveDiffAsync(context.GetCommandServices().TurnDiffProvider, context.CancellationToken, context.GetCommandServices().FileSystem, gitRunner).ConfigureAwait(false);
-                Diag.WriteLifecycle("[DIAG-DIFF] ShowInteractiveDiffAsync end");
-                break;
-            }
+            await DispatchSubCommandAsync(subCommand, gitRunner, context).ConfigureAwait(false);
         } catch (OperationCanceledException) {
             Diag.WriteLifecycle("[DIAG-DIFF] OperationCanceledException caught");
         } catch (Exception ex) {
@@ -75,6 +40,61 @@ public sealed class DiffCommand : ChatCommandBase {
 
         Diag.WriteLifecycle("[DIAG-DIFF] ExecuteAsync returning Continue");
         return ChatCommandResult.Continue();
+    }
+
+    private bool TryResolveSubCommand(ChatCommandContext context, out string subCommand) {
+        var splitArgs = string.IsNullOrWhiteSpace(context.Arguments)
+            ? Array.Empty<string>()
+            : ChatCommandBase.GetSplitArgs(context);
+        subCommand = splitArgs.Length > 0 ? splitArgs[0].ToLowerInvariant() : "default";
+        if (splitArgs.Length > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', splitArgs[1..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return false;
+        }
+
+        // 拼错的范围不能静默落到交互式全量差异：用户以为只看 cached，实际看到全部工作区
+        if (subCommand is not (DiffModeEnumConstants.Files or DiffModeEnumConstants.Cached or DiffModeEnumConstants.Staged or "default")) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知差异范围: {subCommand}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return false;
+        }
+
+        return true;
+    }
+
+    private static async Task<bool> IsInsideGitRepoAsync(IGitCommandRunner gitRunner, ChatCommandContext context) {
+        // 非 Git 目录里 `git status --porcelain` 失败后会被当成「没有变更」，
+        // /diff 报「工作区干净」是假象；先明确仓库边界，再决定要不要读差异。
+        var repoProbe = await gitRunner.ExecuteAsync(
+            "rev-parse --is-inside-work-tree",
+            context.GetCommandServices().FileSystem.GetCurrentDirectory(),
+            context.CancellationToken).ConfigureAwait(false);
+        if (!repoProbe.Success || !string.Equals(repoProbe.Output.Trim(), "true", StringComparison.OrdinalIgnoreCase)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}当前目录不是 Git 仓库或工作区，无法查看差异。请先运行 git init，或切换到仓库目录后重试。{AnsiStyleEnumConstants.Reset}");
+            return false;
+        }
+
+        return true;
+    }
+
+    private static async Task DispatchSubCommandAsync(string subCommand, IGitCommandRunner gitRunner, ChatCommandContext context) {
+        switch (subCommand) {
+            case DiffModeEnumConstants.Files:
+            Diag.WriteLifecycle("[DIAG-DIFF] ShowChangedFilesAsync start");
+            await ShowChangedFilesAsync(context.CancellationToken, context.GetCommandServices().FileSystem, gitRunner).ConfigureAwait(false);
+            Diag.WriteLifecycle("[DIAG-DIFF] ShowChangedFilesAsync end");
+            break;
+            case DiffModeEnumConstants.Cached:
+            case DiffModeEnumConstants.Staged:
+            Diag.WriteLifecycle("[DIAG-DIFF] ShowStagedDiffAsync start");
+            await ShowStagedDiffAsync(context.CancellationToken, context.GetCommandServices().FileSystem, gitRunner).ConfigureAwait(false);
+            Diag.WriteLifecycle("[DIAG-DIFF] ShowStagedDiffAsync end");
+            break;
+            default:
+            Diag.WriteLifecycle("[DIAG-DIFF] ShowInteractiveDiffAsync start");
+            await ShowInteractiveDiffAsync(context.GetCommandServices().TurnDiffProvider, context.CancellationToken, context.GetCommandServices().FileSystem, gitRunner).ConfigureAwait(false);
+            Diag.WriteLifecycle("[DIAG-DIFF] ShowInteractiveDiffAsync end");
+            break;
+        }
     }
 
     /// <summary>

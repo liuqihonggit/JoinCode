@@ -13,6 +13,22 @@ public sealed class StructuredTaskMarkdownWriter {
     public static async Task<string> ToMarkdownAsync(IAgentTaskContext context) {
         var sb = new StringBuilder();
 
+        AppendHeader(sb, context);
+
+        var tasks = await context.GetStructuredTasksAsync().ConfigureAwait(false);
+        if (tasks.Count > 0) {
+            sb.AppendLine(L.T(StringKey.StructuredTaskCount, tasks.Count));
+            sb.AppendLine();
+
+            foreach (var task in tasks.OrderBy(t => t.Order)) {
+                AppendTaskEntry(sb, task);
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    private static void AppendHeader(StringBuilder sb, IAgentTaskContext context) {
         sb.AppendLine(L.T(StringKey.TaskHeader, context.TaskName));
         sb.AppendLine();
         sb.AppendLine($"- **ID**: {context.TaskId}");
@@ -29,50 +45,42 @@ public sealed class StructuredTaskMarkdownWriter {
         sb.AppendLine();
         sb.AppendLine(context.Description);
         sb.AppendLine();
+    }
 
-        var tasks = await context.GetStructuredTasksAsync().ConfigureAwait(false);
-        if (tasks.Count > 0) {
-            sb.AppendLine(L.T(StringKey.StructuredTaskCount, tasks.Count));
+    private static void AppendTaskEntry(StringBuilder sb, StructuredTaskEntry task) {
+        var statusIcon = task.Status switch {
+            TaskExecutionStatusEnumConstants.Completed => "[x]",
+            TaskExecutionStatusEnumConstants.Running => "[>]",
+            TaskExecutionStatusEnumConstants.Failed => "[!]",
+            _ => "[ ]"
+        };
+
+        sb.AppendLine(L.T(StringKey.TaskOrderDescription, statusIcon, task.Order, task.Description));
+        sb.AppendLine();
+        sb.AppendLine(L.T(StringKey.LabelTaskStatus, task.Status));
+
+        if (!string.IsNullOrEmpty(task.Result)) {
+            sb.AppendLine(L.T(StringKey.LabelTaskResult, task.Result));
+        }
+
+        if (task.Possibilities.Count > 0) {
+            sb.AppendLine();
+            sb.AppendLine(L.T(StringKey.LabelPossibilities));
             sb.AppendLine();
 
-            foreach (var task in tasks.OrderBy(t => t.Order)) {
-                var statusIcon = task.Status switch {
-                    TaskExecutionStatusEnumConstants.Completed => "[x]",
-                    TaskExecutionStatusEnumConstants.Running => "[>]",
-                    TaskExecutionStatusEnumConstants.Failed => "[!]",
-                    _ => "[ ]"
-                };
+            for (var i = 0; i < task.Possibilities.Count; i++) {
+                var p = task.Possibilities[i];
+                var excludePrefix = p.Excluded ? "~~" : "";
+                var excludeSuffix = p.Excluded ? "~~" : "";
+                var reasonSuffix = p.Excluded && !string.IsNullOrEmpty(p.ExclusionReason)
+                    ? L.T(StringKey.ExclusionReasonSuffix, p.ExclusionReason)
+                    : "";
 
-                sb.AppendLine(L.T(StringKey.TaskOrderDescription, statusIcon, task.Order, task.Description));
-                sb.AppendLine();
-                sb.AppendLine(L.T(StringKey.LabelTaskStatus, task.Status));
-
-                if (!string.IsNullOrEmpty(task.Result)) {
-                    sb.AppendLine(L.T(StringKey.LabelTaskResult, task.Result));
-                }
-
-                if (task.Possibilities.Count > 0) {
-                    sb.AppendLine();
-                    sb.AppendLine(L.T(StringKey.LabelPossibilities));
-                    sb.AppendLine();
-
-                    for (var i = 0; i < task.Possibilities.Count; i++) {
-                        var p = task.Possibilities[i];
-                        var excludePrefix = p.Excluded ? "~~" : "";
-                        var excludeSuffix = p.Excluded ? "~~" : "";
-                        var reasonSuffix = p.Excluded && !string.IsNullOrEmpty(p.ExclusionReason)
-                            ? L.T(StringKey.ExclusionReasonSuffix, p.ExclusionReason)
-                            : "";
-
-                        sb.AppendLine($"  {i + 1}. {excludePrefix}{p.Description}{excludeSuffix}{reasonSuffix}");
-                    }
-                }
-
-                sb.AppendLine();
+                sb.AppendLine($"  {i + 1}. {excludePrefix}{p.Description}{excludeSuffix}{reasonSuffix}");
             }
         }
 
-        return sb.ToString();
+        sb.AppendLine();
     }
 }
 
@@ -101,66 +109,73 @@ public sealed class StructuredTaskMarkdownReader {
             var line = rawLine.TrimEnd();
 
             if (line.StartsWith("### ")) {
-                if (currentTask != null) {
-                    tasks.Add(currentTask with {
-                        Possibilities = currentPossibilities.ToList()
-                    });
-                }
+                FlushCurrentTask(tasks, currentTask, currentPossibilities);
 
                 var headerSpan = line.AsSpan(4);
-                var order = ExtractOrder(headerSpan);
-                var description = ExtractDescription(headerSpan);
-
                 currentTask = new StructuredTaskEntry {
-                    Order = order,
-                    Description = description
+                    Order = ExtractOrder(headerSpan),
+                    Description = ExtractDescription(headerSpan)
                 };
                 currentPossibilities = [];
             } else if (currentTask != null && line.StartsWith("- **")) {
-                var statusVal = TryExtractPrefixed(line, StatusPrefixes);
-                if (statusVal != null) {
-                    currentTask = currentTask with { Status = statusVal };
-                } else {
-                    var resultVal = TryExtractPrefixed(line, ResultPrefixes);
-                    currentTask = resultVal is not null ? currentTask with { Result = resultVal } : currentTask;
+                currentTask = ApplyPrefixedField(currentTask, line);
+            } else if (currentTask != null) {
+                var possibility = ParsePossibility(line);
+                if (possibility is not null) {
+                    currentPossibilities.Add(possibility);
                 }
-            } else if (currentTask != null && line.TrimStart().Length > 2
-                       && char.IsDigit(line.TrimStart()[0])
-                       && line.TrimStart().Contains('.')) {
-                var trimmed = line.AsSpan().TrimStart();
-                var dotIdx = trimmed.IndexOf('.');
-                if (dotIdx < 0) continue;
-
-                var contentSpan = trimmed[(dotIdx + 1)..].TrimStart();
-
-                var excluded = contentSpan.StartsWith("~~");
-                var exclusionReason = TryExtractExclusionReason(contentSpan, excluded);
-
-                string desc;
-                if (excluded) {
-                    var endIdx = contentSpan[2..].IndexOf("~~".AsSpan(), StringComparison.Ordinal);
-                    desc = endIdx >= 0
-                        ? contentSpan[2..(endIdx + 2)].Trim().ToString()
-                        : contentSpan.Trim().ToString();
-                } else {
-                    desc = contentSpan.Trim().ToString();
-                }
-
-                currentPossibilities.Add(new TaskPossibility {
-                    Description = desc,
-                    Excluded = excluded,
-                    ExclusionReason = exclusionReason
-                });
             }
         }
 
-        if (currentTask != null) {
-            tasks.Add(currentTask with {
-                Possibilities = currentPossibilities.ToList()
-            });
-        }
+        FlushCurrentTask(tasks, currentTask, currentPossibilities);
 
         return tasks;
+    }
+
+    private static void FlushCurrentTask(
+        List<StructuredTaskEntry> tasks, StructuredTaskEntry? currentTask, List<TaskPossibility> currentPossibilities) {
+        if (currentTask is null) return;
+        tasks.Add(currentTask with {
+            Possibilities = currentPossibilities.ToList()
+        });
+    }
+
+    private static StructuredTaskEntry ApplyPrefixedField(StructuredTaskEntry task, string line) {
+        var statusVal = TryExtractPrefixed(line, StatusPrefixes);
+        if (statusVal != null) {
+            return task with { Status = statusVal };
+        }
+
+        var resultVal = TryExtractPrefixed(line, ResultPrefixes);
+        return resultVal is not null ? task with { Result = resultVal } : task;
+    }
+
+    private static TaskPossibility? ParsePossibility(string line) {
+        var trimmed = line.AsSpan().TrimStart();
+        if (trimmed.Length <= 2 || !char.IsDigit(trimmed[0]) || !line.Contains('.')) return null;
+
+        var dotIdx = trimmed.IndexOf('.');
+        if (dotIdx < 0) return null;
+
+        var contentSpan = trimmed[(dotIdx + 1)..].TrimStart();
+        var excluded = contentSpan.StartsWith("~~");
+        var exclusionReason = TryExtractExclusionReason(contentSpan, excluded);
+
+        string desc;
+        if (excluded) {
+            var endIdx = contentSpan[2..].IndexOf("~~".AsSpan(), StringComparison.Ordinal);
+            desc = endIdx >= 0
+                ? contentSpan[2..(endIdx + 2)].Trim().ToString()
+                : contentSpan.Trim().ToString();
+        } else {
+            desc = contentSpan.Trim().ToString();
+        }
+
+        return new TaskPossibility {
+            Description = desc,
+            Excluded = excluded,
+            ExclusionReason = exclusionReason
+        };
     }
 
     private static string? TryExtractPrefixed(string line, string[] prefixes) {

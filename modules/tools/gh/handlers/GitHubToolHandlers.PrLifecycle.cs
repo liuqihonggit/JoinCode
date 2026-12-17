@@ -179,35 +179,14 @@ public partial class GitHubToolHandlers {
         [McpToolOptions] GitHubCommonOptions? common = null,
         CancellationToken cancellationToken = default)
     {
-        var actualHead = head;
-        if (string.IsNullOrWhiteSpace(actualHead)) {
-            if (_git is null)
-                return Fail("--head 未指定且 IGitCommandRunner 未注入，无法自动推断当前分支。请显式传入 --head <分支名>");
-            var branchResult = await _git.ExecuteAsync("rev-parse --abbrev-ref HEAD", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
-            if (!branchResult.Success || string.IsNullOrWhiteSpace(branchResult.Output))
-                return Fail($"--head 未指定且自动推断当前分支失败: {branchResult.Error.Trim()}\n提示: 请显式传入 --head <分支名>，或确保当前目录是 git 仓库");
-            actualHead = branchResult.Output.Trim();
-        }
+        var (resolvedHead, headError) = await ResolvePrHeadAsync(head, common, cancellationToken).ConfigureAwait(false);
+        if (headError is not null) return headError;
+        var actualHead = resolvedHead!;
         return await ExecuteGhAsync(common?.Repo, common?.WorkingDir, cancellationToken, async (client, owner, repoName) => {
             if (recover == true) return Fail("--recover 暂未支持: 需要状态文件持久化草稿功能,请手动重新输入 title/body");
             if (!string.IsNullOrWhiteSpace(attach)) return Fail("--attach 暂未支持: 需要文件上传 API,请先创建 PR 再手动上传 asset");
-            var actualBody = body;
-            if (!string.IsNullOrWhiteSpace(body_file)) actualBody = await _fs.ReadAllTextAsync(body_file, cancellationToken).ConfigureAwait(false);
-            var actualTitle = title;
-            var fillInfo = "";
-            if (fill == true && _git is not null) {
-                var (fillTitle, fillBody) = await GetGitFillAsync(_git, common?.WorkingDir, cancellationToken).ConfigureAwait(false);
-                if (string.IsNullOrWhiteSpace(actualTitle)) actualTitle = fillTitle;
-                if (string.IsNullOrWhiteSpace(actualBody)) actualBody = fillBody;
-                if (fill_verbose == true) fillInfo = $"\n[fill] 使用 HEAD commit: title={fillTitle}, body 长度={fillBody?.Length ?? 0}";
-            }
-            if (fill_first == true && _git is not null) {
-                var baseBranch = string.IsNullOrWhiteSpace(@base) ? "main" : @base;
-                var (fillTitle, fillBody) = await GetGitFillFirstAsync(_git, baseBranch, actualHead, common?.WorkingDir, cancellationToken).ConfigureAwait(false);
-                if (string.IsNullOrWhiteSpace(actualTitle)) actualTitle = fillTitle;
-                if (string.IsNullOrWhiteSpace(actualBody)) actualBody = fillBody;
-                if (fill_verbose == true) fillInfo = $"\n[fill-first] 使用 base..head 第一条 commit: title={fillTitle}, body 长度={fillBody?.Length ?? 0}";
-            }
+            var (actualTitle, actualBody, fillInfo) = await ResolvePrTitleAndBodyAsync(
+                title, body, body_file, @base, actualHead, fill, fill_first, fill_verbose, common, cancellationToken).ConfigureAwait(false);
             var maintainerCanModify = no_maintainer_edit == true ? false : (bool?)null;
             var jsonBody = BuildPrCreateJson(actualTitle ?? "", actualHead, @base, actualBody, draft, maintainerCanModify);
             var baseBranchForAudit = string.IsNullOrWhiteSpace(@base) ? "main" : @base;
@@ -251,6 +230,40 @@ public partial class GitHubToolHandlers {
             }
             return Ok(createMsg);
         }).ConfigureAwait(false);
+    }
+
+    private async Task<(string? Head, ToolResult? Error)> ResolvePrHeadAsync(
+        string? head, GitHubCommonOptions? common, CancellationToken cancellationToken) {
+        if (!string.IsNullOrWhiteSpace(head)) return (head, null);
+        if (_git is null)
+            return (null, Fail("--head 未指定且 IGitCommandRunner 未注入，无法自动推断当前分支。请显式传入 --head <分支名>"));
+        var branchResult = await _git.ExecuteAsync("rev-parse --abbrev-ref HEAD", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+        if (!branchResult.Success || string.IsNullOrWhiteSpace(branchResult.Output))
+            return (null, Fail($"--head 未指定且自动推断当前分支失败: {branchResult.Error.Trim()}\n提示: 请显式传入 --head <分支名>，或确保当前目录是 git 仓库"));
+        return (branchResult.Output.Trim(), null);
+    }
+
+    private async Task<(string? Title, string? Body, string FillInfo)> ResolvePrTitleAndBodyAsync(
+        string? title, string? body, string? bodyFile, string? @base, string autoHead,
+        bool? fill, bool? fillFirst, bool? fillVerbose, GitHubCommonOptions? common, CancellationToken cancellationToken) {
+        var actualBody = body;
+        if (!string.IsNullOrWhiteSpace(bodyFile)) actualBody = await _fs.ReadAllTextAsync(bodyFile, cancellationToken).ConfigureAwait(false);
+        var actualTitle = title;
+        var fillInfo = "";
+        if (fill == true && _git is not null) {
+            var (fillTitle, fillBody) = await GetGitFillAsync(_git, common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(actualTitle)) actualTitle = fillTitle;
+            if (string.IsNullOrWhiteSpace(actualBody)) actualBody = fillBody;
+            if (fillVerbose == true) fillInfo = $"\n[fill] 使用 HEAD commit: title={fillTitle}, body 长度={fillBody?.Length ?? 0}";
+        }
+        if (fillFirst == true && _git is not null) {
+            var baseBranch = string.IsNullOrWhiteSpace(@base) ? "main" : @base;
+            var (fillTitle, fillBody) = await GetGitFillFirstAsync(_git, baseBranch, autoHead, common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(actualTitle)) actualTitle = fillTitle;
+            if (string.IsNullOrWhiteSpace(actualBody)) actualBody = fillBody;
+            if (fillVerbose == true) fillInfo = $"\n[fill-first] 使用 base..head 第一条 commit: title={fillTitle}, body 长度={fillBody?.Length ?? 0}";
+        }
+        return (actualTitle, actualBody, fillInfo);
     }
 
     /// <summary>

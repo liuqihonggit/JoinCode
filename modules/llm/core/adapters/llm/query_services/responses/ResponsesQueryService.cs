@@ -293,7 +293,39 @@ public class ResponsesQueryService : QueryServiceBase {
         if (settings?.FastMode == true && !string.IsNullOrEmpty(settings.FastModelId))
             modelId = settings.FastModelId;
 
-        string? instructions = null;
+        var inputItems = BuildInputItems(chatHistory, out var instructions);
+
+        var request = new ResponsesRequest {
+            Model = modelId,
+            Stream = stream,
+            Temperature = settings?.Temperature,
+            TopP = settings?.TopP,
+            MaxOutputTokens = settings?.MaxTokens,
+            Instructions = instructions,
+            Input = JsonSerializer.SerializeToElement(inputItems, NativeJsonContext.Safe.ListResponsesInputItemDto)
+        };
+
+        if (settings?.EffortLevel is not null) {
+            request.Reasoning = new ResponsesReasoning { Effort = ChatOptions.EffortToReasoningEffort(settings.EffortLevel.Value) };
+        }
+
+        if (settings?.ThinkingEnabled == true) {
+            request.Reasoning ??= new ResponsesReasoning { Effort = "high" };
+        }
+
+        if (settings?.ToolChoice == ToolChoice.AutoInvoke && kernel != null) {
+            var tools = BuildBaseTools(kernel);
+            if (tools.Count > 0) {
+                request.Tools = ToolDiscoveryOrdering.PutToolSearchFirst(tools, t => t.Name);
+                request.ToolChoice = "auto";
+            }
+        }
+
+        return request;
+    }
+
+    private List<ResponsesInputItemDto> BuildInputItems(MessageList chatHistory, out string? instructions) {
+        instructions = null;
         var inputItems = new List<ResponsesInputItemDto>(chatHistory.Count);
 
         foreach (var msg in chatHistory) {
@@ -323,33 +355,7 @@ public class ResponsesQueryService : QueryServiceBase {
             });
         }
 
-        var request = new ResponsesRequest {
-            Model = modelId,
-            Stream = stream,
-            Temperature = settings?.Temperature,
-            TopP = settings?.TopP,
-            MaxOutputTokens = settings?.MaxTokens,
-            Instructions = instructions,
-            Input = JsonSerializer.SerializeToElement(inputItems, NativeJsonContext.Safe.ListResponsesInputItemDto)
-        };
-
-        if (settings?.EffortLevel is not null) {
-            request.Reasoning = new ResponsesReasoning { Effort = ChatOptions.EffortToReasoningEffort(settings.EffortLevel.Value) };
-        }
-
-        if (settings?.ThinkingEnabled == true) {
-            request.Reasoning ??= new ResponsesReasoning { Effort = "high" };
-        }
-
-        if (settings?.ToolChoice == ToolChoice.AutoInvoke && kernel != null) {
-            var tools = BuildBaseTools(kernel);
-            if (tools.Count > 0) {
-                request.Tools = ToolDiscoveryOrdering.PutToolSearchFirst(tools, t => t.Name);
-                request.ToolChoice = "auto";
-            }
-        }
-
-        return request;
+        return inputItems;
     }
 
     /// <summary>

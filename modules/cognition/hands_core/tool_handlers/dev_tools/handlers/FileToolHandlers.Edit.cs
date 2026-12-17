@@ -10,12 +10,9 @@ public partial class FileToolHandlers {
         [McpToolParameter("Replace all occurrences, default false", Required = false, DefaultValue = "false")] bool replace_all = false,
         CancellationToken cancellationToken = default) {
         // ── 参数校验 ──
-        var validationError = ValidationHelper.CombineErrors(
-            ValidationHelper.ValidateRequired(file_path, "file_path"),
-            ValidationHelper.ValidateStringLength(file_path, 4096, "file_path"));
+        var validationError = ValidateEditFilePath(file_path);
         if (validationError != null) {
-            var validationDiag = BuildValidationErrorDiagnostic(validationError);
-            return ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build();
+            return validationError;
         }
 
         // ── 统一写入防御链 — FileEdit 独有校验全部进链按需调用 ──
@@ -51,25 +48,52 @@ public partial class FileToolHandlers {
         } catch (Exception ex) {
             RecordFileMetrics(FileOperationType.Edit, FileOperationResult.Failed);
             _logger?.LogError(ex, "FileEdit 调用抛出异常: {FilePath}", file_path);
-            var exDiagnostic = ToolDiagnostic.Create("EditFailed",
-                $"编辑文件失败: {ex.Message}",
-                [new DiagnosticDetail("filePath", file_path), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
-                ["检查文件权限、是否被其他进程锁定。"]);
-            return ToolResultBuilder.Error().WithText(exDiagnostic.FormattedMessage).WithDiagnostic(exDiagnostic).Build();
+            return BuildEditExceptionResult(ex, file_path);
         }
 
         if (!result.Success) {
             RecordFileMetrics(FileOperationType.Edit, FileOperationResult.Failed);
-            var builder = ToolResultBuilder.Error().WithText(result.ErrorMessage ?? "Failed to edit file");
-            if (result.Diagnostic is not null)
-                builder = builder.WithDiagnostic(result.Diagnostic);
-            return builder.Build();
+            return BuildEditFailureResult(result);
         }
 
         // ── 构建成功响应 ──
+        var toolResult = BuildEditSuccessResult(result, replace_all);
+
+        // ── 统一写入后通知 — LSP 诊断清除 + LSP 文件变更 + 遥测 + 写入监听器 ──
+        _writeDefense.NotifyWriteComplete(result.FilePath, null, FileToolNameEnumConstants.FileEdit, FileOperationType.Edit);
+        return toolResult;
+    }
+
+    private static ToolResult BuildEditExceptionResult(Exception ex, string filePath) {
+        var exDiagnostic = ToolDiagnostic.Create("EditFailed",
+            $"编辑文件失败: {ex.Message}",
+            [new DiagnosticDetail("filePath", filePath), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
+            ["检查文件权限、是否被其他进程锁定。"]);
+        return ToolResultBuilder.Error().WithText(exDiagnostic.FormattedMessage).WithDiagnostic(exDiagnostic).Build();
+    }
+
+    private static ToolResult BuildEditFailureResult(FileEditResult result) {
+        var builder = ToolResultBuilder.Error().WithText(result.ErrorMessage ?? "Failed to edit file");
+        if (result.Diagnostic is not null)
+            builder = builder.WithDiagnostic(result.Diagnostic);
+        return builder.Build();
+    }
+
+    private static ToolResult? ValidateEditFilePath(string filePath) {
+        var validationError = ValidationHelper.CombineErrors(
+            ValidationHelper.ValidateRequired(filePath, "file_path"),
+            ValidationHelper.ValidateStringLength(filePath, 4096, "file_path"));
+        if (validationError is null) {
+            return null;
+        }
+        var validationDiag = BuildValidationErrorDiagnostic(validationError);
+        return ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build();
+    }
+
+    private static ToolResult BuildEditSuccessResult(FileEditResult result, bool replaceAll) {
         var fileSize = ContentReplacementConstants.FormatFileSize(result.UpdatedContent.Length);
         var lineCount = result.UpdatedContent.AsSpan().Count('\n') + 1;
-        var response = replace_all
+        var response = replaceAll
             ? $"The file {result.FilePath} has been updated. All {result.ReplaceCount} occurrences were successfully replaced. ({fileSize}, {lineCount} lines)"
             : $"The file {result.FilePath} has been updated successfully. ({fileSize}, {lineCount} lines)";
 
@@ -78,9 +102,6 @@ public partial class FileToolHandlers {
         if (result.StructuredPatch.Any()) {
             toolResult.StructuredPatch = result.StructuredPatch.ToArray();
         }
-
-        // ── 统一写入后通知 — LSP 诊断清除 + LSP 文件变更 + 遥测 + 写入监听器 ──
-        _writeDefense.NotifyWriteComplete(result.FilePath, null, FileToolNameEnumConstants.FileEdit, FileOperationType.Edit);
         return toolResult;
     }
 
@@ -107,19 +128,10 @@ public partial class FileToolHandlers {
         }
 
         // ── 统一写入防御链 — replacement 可能含密钥，必须检测 ──
-        var safety = await _writeDefense
-            .Begin(file_path, replacement, FileOperationType.EditRegex, "editing")
-            .Then(_writeDefense.RejectUncPath)           // UNC 路径拒绝
-            .Then(_writeDefense.RejectNotebookEdit)      // .ipynb 拒绝
-            .Then(_writeDefense.ResolveSandboxAsync)     // 沙箱路径解析
-            .Then(_writeDefense.CheckTeamMemSecrets)     // 团队密钥检测（replacement 可能含密钥）
-            .Then(_writeDefense.RequireReadBeforeWrite)  // 写前读校验
-            .Then(_writeDefense.GuardStaleWriteAsync)    // 脏写保护
-            .Then(_writeDefense.BackupBeforeWriteAsync)  // 写前备份
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-
-        if (safety.Rejection is not null) return safety.Rejection;
-        file_path = safety.Context.ResolvedPath;
+        var (regexRejection, regexResolvedPath) = await RunWriteDefenseAsync(
+            file_path, replacement, FileOperationType.EditRegex, "editing", rejectNotebook: true, checkSecrets: true, cancellationToken).ConfigureAwait(false);
+        if (regexRejection is not null) return regexRejection;
+        file_path = regexResolvedPath;
 
         // ── 执行正则编辑 ──
         FileEditResult result;
@@ -181,19 +193,10 @@ public partial class FileToolHandlers {
         }
 
         // ── 统一写入防御链 — new_content 可能含密钥，必须检测 ──
-        var safety = await _writeDefense
-            .Begin(file_path, new_content, FileOperationType.InsertLines, "inserting")
-            .Then(_writeDefense.RejectUncPath)           // UNC 路径拒绝
-            .Then(_writeDefense.RejectNotebookEdit)      // .ipynb 拒绝
-            .Then(_writeDefense.ResolveSandboxAsync)     // 沙箱路径解析
-            .Then(_writeDefense.CheckTeamMemSecrets)     // 团队密钥检测（new_content 可能含密钥）
-            .Then(_writeDefense.RequireReadBeforeWrite)  // 写前读校验
-            .Then(_writeDefense.GuardStaleWriteAsync)    // 脏写保护
-            .Then(_writeDefense.BackupBeforeWriteAsync)  // 写前备份
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-
-        if (safety.Rejection is not null) return safety.Rejection;
-        file_path = safety.Context.ResolvedPath;
+        var (insertRejection, insertResolvedPath) = await RunWriteDefenseAsync(
+            file_path, new_content, FileOperationType.InsertLines, "inserting", rejectNotebook: true, checkSecrets: true, cancellationToken).ConfigureAwait(false);
+        if (insertRejection is not null) return insertRejection;
+        file_path = insertResolvedPath;
 
         // ── 执行插入行 ──
         FileLineEditResult result;
@@ -255,18 +258,10 @@ public partial class FileToolHandlers {
         }
 
         // ── 统一写入防御链 — 删除行不引入新内容，跳过密钥检测（ContentToCheck=null） ──
-        var safety = await _writeDefense
-            .Begin(file_path, null, FileOperationType.DeleteLines, "deleting lines")
-            .Then(_writeDefense.RejectUncPath)           // UNC 路径拒绝
-            .Then(_writeDefense.RejectNotebookEdit)      // .ipynb 拒绝
-            .Then(_writeDefense.ResolveSandboxAsync)     // 沙箱路径解析
-            .Then(_writeDefense.RequireReadBeforeWrite)  // 写前读校验
-            .Then(_writeDefense.GuardStaleWriteAsync)    // 脏写保护
-            .Then(_writeDefense.BackupBeforeWriteAsync)  // 写前备份
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-
-        if (safety.Rejection is not null) return safety.Rejection;
-        file_path = safety.Context.ResolvedPath;
+        var (deleteRejection, deleteResolvedPath) = await RunWriteDefenseAsync(
+            file_path, null, FileOperationType.DeleteLines, "deleting lines", rejectNotebook: true, checkSecrets: false, cancellationToken).ConfigureAwait(false);
+        if (deleteRejection is not null) return deleteRejection;
+        file_path = deleteResolvedPath;
 
         // ── 执行删除行 ──
         FileLineEditResult result;

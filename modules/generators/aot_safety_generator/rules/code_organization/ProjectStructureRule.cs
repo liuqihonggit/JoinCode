@@ -47,13 +47,24 @@ public sealed class ProjectStructureRule : IAnalyzerRule {
         if (ctx.CancellationToken.IsCancellationRequested) return;
 
         var compilation = ctx.Compilation;
-        var syntaxTrees = compilation.SyntaxTrees;
+        var (directoryFiles, directorySubdirs) = CollectDirectoryStructure(compilation, ctx.CancellationToken);
+        if (ctx.CancellationToken.IsCancellationRequested) return;
 
+        var allDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in directoryFiles.Keys) allDirs.Add(d);
+        foreach (var d in directorySubdirs.Keys) allDirs.Add(d);
+
+        ReportOversizedDirectories(ctx, compilation, directoryFiles, allDirs);
+        ReportMixedDirectories(ctx, compilation, directoryFiles, directorySubdirs, allDirs);
+    }
+
+    private static (Dictionary<string, HashSet<string>> DirectoryFiles, Dictionary<string, HashSet<string>> DirectorySubdirs)
+        CollectDirectoryStructure(Compilation compilation, CancellationToken ct) {
         var directoryFiles = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var directorySubdirs = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var tree in syntaxTrees) {
-            if (ctx.CancellationToken.IsCancellationRequested) return;
+        foreach (var tree in compilation.SyntaxTrees) {
+            if (ct.IsCancellationRequested) return (directoryFiles, directorySubdirs);
 
             var filePath = tree.FilePath;
             if (string.IsNullOrEmpty(filePath)) continue;
@@ -80,10 +91,14 @@ public sealed class ProjectStructureRule : IAnalyzerRule {
             }
         }
 
-        var allDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var d in directoryFiles.Keys) allDirs.Add(d);
-        foreach (var d in directorySubdirs.Keys) allDirs.Add(d);
+        return (directoryFiles, directorySubdirs);
+    }
 
+    private static void ReportOversizedDirectories(
+        CompilationAnalysisContext ctx,
+        Compilation compilation,
+        Dictionary<string, HashSet<string>> directoryFiles,
+        HashSet<string> allDirs) {
         foreach (var dir in allDirs) {
             if (ctx.CancellationToken.IsCancellationRequested) return;
 
@@ -98,7 +113,14 @@ public sealed class ProjectStructureRule : IAnalyzerRule {
                     ctx.ReportDiagnostic(Diagnostic.Create(Map["JCC10001"], location, dirName, fileCount));
             }
         }
+    }
 
+    private static void ReportMixedDirectories(
+        CompilationAnalysisContext ctx,
+        Compilation compilation,
+        Dictionary<string, HashSet<string>> directoryFiles,
+        Dictionary<string, HashSet<string>> directorySubdirs,
+        HashSet<string> allDirs) {
         foreach (var dir in allDirs) {
             if (ctx.CancellationToken.IsCancellationRequested) return;
 

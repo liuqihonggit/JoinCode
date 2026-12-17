@@ -153,6 +153,38 @@ public sealed class ResumeCommand : ChatCommandBase {
     /// L3.3: 使用 Lite 日志快速加载
     /// </summary>
     internal static async Task ListSessionsAsync(ChatCommandContext context, bool showAllProjects) {
+        while (await ListSessionsOnceAsync(context, showAllProjects).ConfigureAwait(false)) {
+            showAllProjects = !showAllProjects;
+        }
+    }
+
+    /// <summary>展示一次会话列表并处理用户选择；返回 true 表示用户输入 a 请求切换全项目过滤。</summary>
+    private static async Task<bool> ListSessionsOnceAsync(ChatCommandContext context, bool showAllProjects) {
+        var entries = await LoadResumeEntriesAsync(context, showAllProjects).ConfigureAwait(false);
+        if (entries is null or { Count: 0 }) return false;
+
+        var projectLabel = showAllProjects ? "（所有项目）" : "（当前仓库）";
+        var title = string.Format(L.T(StringKey.HostResumeSelectorTitle), projectLabel);
+
+        // TUI 宿主注入 BeginSessionPicker 回调时走 TUI 原生选择器（SessionPickerDialog），
+        // 避免 Selector.WriteLineReal 直写 stdout 与 TUI 帧渲染冲突（渲染错位 bug 修复）
+        // 注意：TUI 模式下 TestEnvironmentDetector.ForceNonInteractive=true（禁止命令侧阻塞输入），
+        // 所以 TUI 分支必须在 IsNonInteractive 检查之前，否则被跳过走非交互纯文本列表
+        if (context.BeginSessionPicker is not null) {
+            await ResumeViaTuiPickerAsync(entries, title, context).ConfigureAwait(false);
+            return false;
+        }
+
+        // 交互模式：CLI 简化版 Selector（非 TUI 宿主 — WriteLineReal 直写 stdout）
+        if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
+            await ShowCliResumeSelectorAsync(entries, title, context).ConfigureAwait(false);
+            return false;
+        }
+
+        return await ListSessionsNonInteractiveAsync(entries, title, showAllProjects, context).ConfigureAwait(false);
+    }
+
+    private static async Task<List<SessionEntry>?> LoadResumeEntriesAsync(ChatCommandContext context, bool showAllProjects) {
         var currentSessionId = context.SessionId;
 
         // L3.3: Lite 日志加载 — 只读取会话 stat 信息，不读内容
@@ -169,7 +201,7 @@ public sealed class ResumeCommand : ChatCommandBase {
 
         if (resumableEntries.Count == 0) {
             TerminalHelper.WriteLine(L.T(StringKey.HostResumeNoSessions));
-            return;
+            return null;
         }
 
         // 构建会话条目（L3.3: Lite 模式 — 标题取 customTitle，元数据行由 BuildSessionMetadata 统一生成）
@@ -177,42 +209,32 @@ public sealed class ResumeCommand : ChatCommandBase {
         foreach (var lite in resumableEntries) {
             entries.Add(new SessionEntry(lite.Id, BuildSessionPreview(lite), BuildSessionMetadata(lite), lite));
         }
+        return entries;
+    }
 
-        var projectLabel = showAllProjects ? "（所有项目）" : "（当前仓库）";
-        var title = string.Format(L.T(StringKey.HostResumeSelectorTitle), projectLabel);
-
-        // TUI 宿主注入 BeginSessionPicker 回调时走 TUI 原生选择器（SessionPickerDialog），
-        // 避免 Selector.WriteLineReal 直写 stdout 与 TUI 帧渲染冲突（渲染错位 bug 修复）
-        // 注意：TUI 模式下 TestEnvironmentDetector.ForceNonInteractive=true（禁止命令侧阻塞输入），
-        // 所以 TUI 分支必须在 IsNonInteractive 检查之前，否则被跳过走非交互纯文本列表
-        if (context.BeginSessionPicker is not null) {
-            await ResumeViaTuiPickerAsync(entries, title, context).ConfigureAwait(false);
-            return;
-        }
-
-        // 交互模式：CLI 简化版 Selector（非 TUI 宿主 — WriteLineReal 直写 stdout）
+    private static async Task ShowCliResumeSelectorAsync(List<SessionEntry> entries, string title, ChatCommandContext context) {
         // 对齐 TS: LogSelector — 上下键+搜索+Enter选择+Esc取消
-        if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-            var selector = new Selector<SessionEntry>(
-                title,
-                [.. entries],
-                e => e.Preview,
-                e => $"{e.Preview} {e.Metadata}",
-                enableSearch: true,
-                detailSelector: BuildSessionDetail);
+        var selector = new Selector<SessionEntry>(
+            title,
+            [.. entries],
+            e => e.Preview,
+            e => $"{e.Preview} {e.Metadata}",
+            enableSearch: true,
+            detailSelector: BuildSessionDetail);
 
-            var result = await selector.ShowAsync(context.CancellationToken).ConfigureAwait(false);
+        var result = await selector.ShowAsync(context.CancellationToken).ConfigureAwait(false);
 
-            if (result.Cancelled || result.Selected is null) {
-                TerminalHelper.WriteLine(L.T(StringKey.HostResumeCancelled));
-                return;
-            }
-
-            // L3.5: 从选择器恢复 → SlashCommandPicker
-            await ResumeSessionAsync(result.Selected.SessionId, context, ResumeEntrypoint.SlashCommandPicker).ConfigureAwait(false);
+        if (result.Cancelled || result.Selected is null) {
+            TerminalHelper.WriteLine(L.T(StringKey.HostResumeCancelled));
             return;
         }
 
+        // L3.5: 从选择器恢复 → SlashCommandPicker
+        await ResumeSessionAsync(result.Selected.SessionId, context, ResumeEntrypoint.SlashCommandPicker).ConfigureAwait(false);
+    }
+
+    /// <summary>非交互模式回退：纯文本列表 + 编号/切换输入；返回 true 表示请求切换全项目过滤。</summary>
+    private static async Task<bool> ListSessionsNonInteractiveAsync(List<SessionEntry> entries, string title, bool showAllProjects, ChatCommandContext context) {
         // 非交互模式回退：纯文本列表（标题主行 + 元数据副行 — 与 TUI 选择器同源同信息量）
         var projectHint = showAllProjects ? " [所有项目]" : "";
         // 纯文本列表也要有标题：只给编号和“xx 分钟前”，首次使用不知道这是哪个项目的会话
@@ -230,7 +252,7 @@ public sealed class ResumeCommand : ChatCommandBase {
         // 测试环境注入 Prompt 回调模拟输入，保留编号选择流程。
         if (Core.Utils.TestEnvironmentDetector.IsNonInteractive && !Core.Utils.TestEnvironmentDetector.IsTestEnvironment) {
             TerminalHelper.WriteLine("使用 /session resume <id> 恢复指定会话");
-            return;
+            return false;
         }
 
         TerminalHelper.WriteLine(string.Format(L.T(StringKey.HostResumeNonInteractivePrompt), entries.Count));
@@ -240,26 +262,27 @@ public sealed class ResumeCommand : ChatCommandBase {
         if (input is null) {
             if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
                 TerminalHelper.WriteLine(L.T(StringKey.HostResumeNonInteractiveCancelled));
-                return;
-            } else {
-                input = TerminalHelper.ReadLine();
+                return false;
             }
+            input = TerminalHelper.ReadLine();
         }
 
+        return await HandleResumeInputAsync(input, entries, context).ConfigureAwait(false);
+    }
+
+    /// <summary>处理编号选择 / a 切换 / q 取消；返回 true 表示请求切换全项目过滤。</summary>
+    private static async Task<bool> HandleResumeInputAsync(string? input, List<SessionEntry> entries, ChatCommandContext context) {
         if (string.IsNullOrWhiteSpace(input)) {
             TerminalHelper.WriteLine(L.T(StringKey.HostResumeCancelled));
-            return;
+            return false;
         }
 
         // L3.4: 全项目切换
-        if (input.Trim().Equals("a", StringComparison.OrdinalIgnoreCase)) {
-            await ListSessionsAsync(context, !showAllProjects).ConfigureAwait(false);
-            return;
-        }
+        if (input.Trim().Equals("a", StringComparison.OrdinalIgnoreCase)) return true;
 
         if (input.Trim().Equals("q", StringComparison.OrdinalIgnoreCase)) {
             TerminalHelper.WriteLine(L.T(StringKey.HostResumeCancelled));
-            return;
+            return false;
         }
 
         if (int.TryParse(input, out var choice) && choice >= 1 && choice <= entries.Count) {
@@ -268,6 +291,7 @@ public sealed class ResumeCommand : ChatCommandBase {
         } else {
             TerminalHelper.WriteLine($"{TerminalColors.Error}{L.T(StringKey.HostResumeInvalidChoice)}{AnsiStyleEnumConstants.Reset}");
         }
+        return false;
     }
 
     /// <summary>

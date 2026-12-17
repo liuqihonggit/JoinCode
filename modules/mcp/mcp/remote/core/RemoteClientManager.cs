@@ -101,68 +101,84 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         var method = McpMethodExtensions.FromValue(args.Method);
         switch (method) {
             case McpMethod.NotificationToolsListChanged:
-            _logger.LogInformation("远程客户端 {ClientId} 发送工具列表变更通知，触发自动同步", clientId);
-            _fft.Register(async ct => {
-                try {
-                    var result = await SyncToolsAsync(clientId).ConfigureAwait(false);
-
-                    ToolsListChanged?.Invoke(this, new ToolsListChangedEventArgs {
-                        ClientId = clientId,
-                        SyncResult = result
-                    });
-                } catch (Exception ex) {
-                    _logger.LogError(ex, "处理远程客户端 {ClientId} 工具变更通知时同步失败", clientId);
-                }
-            }, $"sync-tools-{clientId}");
+            QueueToolsSync(clientId);
             break;
 
             case McpMethod.NotificationResourcesListChanged:
-            _logger.LogInformation("远程客户端 {ClientId} 发送资源列表变更通知，触发自动同步", clientId);
-            _fft.Register(async ct => {
-                try {
-                    var result = await SyncResourcesAsync(clientId).ConfigureAwait(false);
-
-                    ResourcesListChanged?.Invoke(this, new ResourcesListChangedEventArgs {
-                        ClientId = clientId,
-                        SyncResult = result
-                    });
-                } catch (Exception ex) {
-                    _logger.LogError(ex, "处理远程客户端 {ClientId} 资源变更通知时同步失败", clientId);
-                }
-            }, $"sync-resources-{clientId}");
+            QueueResourcesSync(clientId);
             break;
 
             case McpMethod.NotificationPromptsListChanged:
-            _logger.LogInformation("远程客户端 {ClientId} 发送提示模板列表变更通知，触发自动同步", clientId);
-            _fft.Register(async ct => {
-                try {
-                    var result = await SyncPromptsAsync(clientId).ConfigureAwait(false);
-
-                    PromptsListChanged?.Invoke(this, new PromptsListChangedEventArgs {
-                        ClientId = clientId,
-                        SyncResult = result
-                    });
-                } catch (Exception ex) {
-                    _logger.LogError(ex, "处理远程客户端 {ClientId} 提示模板变更通知时同步失败", clientId);
-                }
-            }, $"sync-prompts-{clientId}");
+            QueuePromptsSync(clientId);
             break;
 
             case McpMethod.NotificationElicitationComplete:
-            _logger.LogInformation("远程客户端 {ClientId} 发送引导完成通知", clientId);
+            NotifyElicitationComplete(clientId, args);
+            break;
+        }
+    }
+
+    private void QueueToolsSync(string clientId) {
+        _logger.LogInformation("远程客户端 {ClientId} 发送工具列表变更通知，触发自动同步", clientId);
+        _fft.Register(async ct => {
             try {
-                var elicParams = args.Params.HasValue
-                    ? args.Params.Value.Deserialize(McpJsonContext.Default.ElicitationCompleteNotificationParams)
-                    : null;
-                var elicitationId = elicParams?.ElicitationId ?? string.Empty;
-                ElicitationCompleteReceived?.Invoke(this, new ElicitationCompleteEventArgs {
+                var result = await SyncToolsAsync(clientId).ConfigureAwait(false);
+
+                ToolsListChanged?.Invoke(this, new ToolsListChangedEventArgs {
                     ClientId = clientId,
-                    ElicitationId = elicitationId
+                    SyncResult = result
                 });
             } catch (Exception ex) {
-                _logger.LogError(ex, "处理远程客户端 {ClientId} 引导完成通知失败", clientId);
+                _logger.LogError(ex, "处理远程客户端 {ClientId} 工具变更通知时同步失败", clientId);
             }
-            break;
+        }, $"sync-tools-{clientId}");
+    }
+
+    private void QueueResourcesSync(string clientId) {
+        _logger.LogInformation("远程客户端 {ClientId} 发送资源列表变更通知，触发自动同步", clientId);
+        _fft.Register(async ct => {
+            try {
+                var result = await SyncResourcesAsync(clientId).ConfigureAwait(false);
+
+                ResourcesListChanged?.Invoke(this, new ResourcesListChangedEventArgs {
+                    ClientId = clientId,
+                    SyncResult = result
+                });
+            } catch (Exception ex) {
+                _logger.LogError(ex, "处理远程客户端 {ClientId} 资源变更通知时同步失败", clientId);
+            }
+        }, $"sync-resources-{clientId}");
+    }
+
+    private void QueuePromptsSync(string clientId) {
+        _logger.LogInformation("远程客户端 {ClientId} 发送提示模板列表变更通知，触发自动同步", clientId);
+        _fft.Register(async ct => {
+            try {
+                var result = await SyncPromptsAsync(clientId).ConfigureAwait(false);
+
+                PromptsListChanged?.Invoke(this, new PromptsListChangedEventArgs {
+                    ClientId = clientId,
+                    SyncResult = result
+                });
+            } catch (Exception ex) {
+                _logger.LogError(ex, "处理远程客户端 {ClientId} 提示模板变更通知时同步失败", clientId);
+            }
+        }, $"sync-prompts-{clientId}");
+    }
+
+    private void NotifyElicitationComplete(string clientId, McpNotificationReceivedEventArgs args) {
+        _logger.LogInformation("远程客户端 {ClientId} 发送引导完成通知", clientId);
+        try {
+            var elicParams = args.Params.HasValue
+                ? args.Params.Value.Deserialize(McpJsonContext.Default.ElicitationCompleteNotificationParams)
+                : null;
+            var elicitationId = elicParams?.ElicitationId ?? string.Empty;
+            ElicitationCompleteReceived?.Invoke(this, new ElicitationCompleteEventArgs {
+                ClientId = clientId,
+                ElicitationId = elicitationId
+            });
+        } catch (Exception ex) {
+            _logger.LogError(ex, "处理远程客户端 {ClientId} 引导完成通知失败", clientId);
         }
     }
 
@@ -395,31 +411,8 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
                     t.InputSchema?.ToString()))
                 .ToList();
 
-            ToolDriftReport? driftReport = null;
-            McpReconnectResult? reconnectResult = null;
-            if (previousSpecs is { Count: > 0 }) {
-                driftReport = ToolListDriftClassifier.Classify(previousSpecs, newSpecs);
-                _logger.LogInformation(
-                    "远程客户端 {ClientId} 工具漂移检测: {DriftKind} - {Summary}",
-                    clientId, driftReport.Kind, driftReport.Summary);
-
-                if (!driftReport.IsCacheSafe) {
-                    _logger.LogWarning(
-                        "远程客户端 {ClientId} 检测到缓存不安全漂移: {DriftKind}，前缀缓存可能失效",
-                        clientId, driftReport.Kind);
-                }
-
-                reconnectResult = McpReconnectPolicy.Decide(driftReport, _acceptLevel);
-                if (!reconnectResult.Accepted) {
-                    _logger.LogWarning(
-                        "远程客户端 {ClientId} 重连策略拒绝同步: {Reason}",
-                        clientId, reconnectResult.Reason);
-
-                    return new RemoteToolsSyncResult(
-                        false, Array.Empty<string>(), reconnectResult.Reason,
-                        driftReport, reconnectResult);
-                }
-            }
+            var (driftReport, reconnectResult, rejectedResult) = GuardDrift(clientId, previousSpecs, newSpecs);
+            if (rejectedResult is not null) return rejectedResult;
 
             var toolItems = toolsResult.GetData()
                 .Select(tool => {
@@ -443,6 +436,33 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
             _logger.LogError(ex, "从远程客户端 {ClientId} 同步工具失败", clientId);
             return new RemoteToolsSyncResult(false, Array.Empty<string>(), ex.Message);
         }
+    }
+
+    private (ToolDriftReport? DriftReport, McpReconnectResult? ReconnectResult, RemoteToolsSyncResult? RejectedResult) GuardDrift(
+        string clientId, IReadOnlyList<ToolSpec>? previousSpecs, List<ToolSpec> newSpecs) {
+        if (previousSpecs is not { Count: > 0 }) return (null, null, null);
+
+        var driftReport = ToolListDriftClassifier.Classify(previousSpecs, newSpecs);
+        _logger.LogInformation(
+            "远程客户端 {ClientId} 工具漂移检测: {DriftKind} - {Summary}",
+            clientId, driftReport.Kind, driftReport.Summary);
+
+        if (!driftReport.IsCacheSafe) {
+            _logger.LogWarning(
+                "远程客户端 {ClientId} 检测到缓存不安全漂移: {DriftKind}，前缀缓存可能失效",
+                clientId, driftReport.Kind);
+        }
+
+        var reconnectResult = McpReconnectPolicy.Decide(driftReport, _acceptLevel);
+        if (!reconnectResult.Accepted) {
+            _logger.LogWarning(
+                "远程客户端 {ClientId} 重连策略拒绝同步: {Reason}",
+                clientId, reconnectResult.Reason);
+
+            return (driftReport, reconnectResult,
+                new RemoteToolsSyncResult(false, Array.Empty<string>(), reconnectResult.Reason, driftReport, reconnectResult));
+        }
+        return (driftReport, reconnectResult, null);
     }
 
     /// <summary>获取远程客户端和已知的工具规格</summary>

@@ -137,34 +137,11 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         // ADR 0152: 注册工具生命周期信息到 SessionToolMap
         // ADR 0171: 归因用会话 ID 取自当前子代理作用域（此处正处于工具执行 scope 内，AsyncLocal 有效），
         //           并生成实例键，使同一命令的并发实例在 map 中共存而不互相覆盖。
-        string? registeredInstanceKey = null;
-        if (toolMap is not null) {
-            var toolName = SessionToolMap.BuildToolName(command);
-            var attributionSessionId = SubAgentContext.Current?.SessionId;
-            var instanceKey = $"{toolName}#{process.Id}";
-            // DSG058：等待对象只在注册时提取一次 —— 摘要分组、闸门回执、完成通知共用同一份身份。
-            // 提取失败返回 null 键，该条目在摘要里单独成行（宁可多一行，也不把两个目标错误合并）。
-            var (waitSubject, waitKey) = WaitTarget.FromCommand(command, workingDirectory);
-            toolMap.Register(new ToolLifecycleInfo(
-                ToolName: toolName,
-                ProcessId: process.Id,
-                StartTime: DateTime.UtcNow,
-                TimeoutDuration: FeatureFlagCatalog.GetTimeSpan("SystemActuatorCommandContext.TimeoutDurationMs"),
-                WarningThreshold: FeatureFlagCatalog.GetTimeSpan("SystemActuatorCommandContext.WarningThresholdMs"),
-                KillThreshold: FeatureFlagCatalog.GetTimeSpan("SystemActuatorCommandContext.KillThresholdMs"),
-                AgentId: agentId) {
-                SessionId = attributionSessionId,
-                InstanceId = instanceKey,
-                CommandSignature = Tools.Shell.ToolDurationHistory.Signature(command, workingDirectory),
-                Subject = waitSubject,
-                WaitKey = waitKey,
-                Command = command,
-            });
-            registeredInstanceKey = instanceKey;
-
+        var registeredInstanceKey = RegisterToolLifecycle(process, command, workingDirectory, toolMap, agentId);
+        if (toolMap is not null && registeredInstanceKey is not null) {
             // 进程退出时按实例键注销（按名称注销会误删同命令的另一个实例）
             process.EnableRaisingEvents = true;
-            process.Exited += (_, _) => toolMap.Unregister(instanceKey);
+            process.Exited += (_, _) => toolMap.Unregister(registeredInstanceKey);
         }
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
@@ -173,6 +150,37 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             process, command, workingDirectory, timeoutMs,
             shouldAutoBackground, logger, fs, execResult.CwdFilePath, actuator.Detached,
             toolMap, registeredInstanceKey, clock);
+    }
+
+    private static string? RegisterToolLifecycle(
+        Process process, string command, string workingDirectory, SessionToolMap? toolMap, string? agentId) {
+        if (toolMap is null) {
+            return null;
+        }
+
+        var toolName = SessionToolMap.BuildToolName(command);
+        var attributionSessionId = SubAgentContext.Current?.SessionId;
+        var instanceKey = $"{toolName}#{process.Id}";
+        // DSG058：等待对象只在注册时提取一次 —— 摘要分组、闸门回执、完成通知共用同一份身份。
+        // 提取失败返回 null 键，该条目在摘要里单独成行（宁可多一行，也不把两个目标错误合并）。
+        var (waitSubject, waitKey) = WaitTarget.FromCommand(command, workingDirectory);
+        toolMap.Register(new ToolLifecycleInfo(
+            ToolName: toolName,
+            ProcessId: process.Id,
+            StartTime: DateTime.UtcNow,
+            TimeoutDuration: FeatureFlagCatalog.GetTimeSpan("SystemActuatorCommandContext.TimeoutDurationMs"),
+            WarningThreshold: FeatureFlagCatalog.GetTimeSpan("SystemActuatorCommandContext.WarningThresholdMs"),
+            KillThreshold: FeatureFlagCatalog.GetTimeSpan("SystemActuatorCommandContext.KillThresholdMs"),
+            AgentId: agentId) {
+            SessionId = attributionSessionId,
+            InstanceId = instanceKey,
+            CommandSignature = Tools.Shell.ToolDurationHistory.Signature(command, workingDirectory),
+            Subject = waitSubject,
+            WaitKey = waitKey,
+            Command = command,
+        });
+
+        return instanceKey;
     }
 
     /// <summary>

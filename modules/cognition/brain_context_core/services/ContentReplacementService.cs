@@ -281,14 +281,12 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         Dictionary<string, string> replacementMap,
         List<(string ToolCallId, string Content)> toPersistAll) {
         // 三分区: mustReapply / frozen / fresh — 对齐 TS partitionByPriorDecision
-        var mustReapply = new List<(string ToolCallId, string Replacement)>();
         var frozenSize = 0;
         var fresh = new List<(string ToolCallId, string Content, string ToolName, int Size)>();
 
         foreach (var c in candidates) {
             if (state.Replacements.TryGetValue(c.ToolCallId, out var replacement)) {
                 // mustReapply: 之前已被替换，必须重新应用相同字符串
-                mustReapply.Add((c.ToolCallId, replacement));
                 replacementMap[c.ToolCallId] = replacement;
                 frozenSize += replacement.Length;
             } else if (state.SeenIds.ContainsKey(c.ToolCallId)) {
@@ -301,13 +299,54 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         }
 
         if (fresh.Count == 0) {
-            // 对齐 TS: mustReapply/frozen 的 ID 已在 seenIds 中，重新添加是幂等操作
-            foreach (var c in candidates)
-                state.SeenIds.TryAdd(c.ToolCallId, 0);
+            MarkAllSeen(candidates, state);
             return;
         }
 
         // 过滤 neverPersistTools — 对齐 TS skipToolNames
+        var eligible = FilterEligibleCandidates(fresh, toolNameMap, neverPersistTools, state);
+
+        var freshSize = eligible.Sum(f => f.Size);
+
+        // 检查是否需要持久化 — 对齐 TS: frozenSize + freshSize > limit
+        if (frozenSize + freshSize <= budget) {
+            // 未超预算，所有 eligible 标记为 seen（frozen）
+            MarkAllSeen(eligible.Select(f => f.ToolCallId), state);
+            return;
+        }
+
+        // 选择要持久化的结果 — 对齐 TS selectFreshToReplace: 按大小降序贪心选择
+        var toPersist = SelectFreshToPersist(eligible, frozenSize + freshSize, budget);
+
+        // 对齐 TS 原子性: 先标记非选中的 candidate 为 seen
+        // 非选中 = 所有 candidates 中不在 toPersist 中的
+        var selectedIds = new HashSet<string>(
+            toPersist.Select(p => p.ToolCallId), StringComparer.Ordinal);
+        foreach (var c in candidates) {
+            if (!selectedIds.Contains(c.ToolCallId))
+                state.SeenIds.TryAdd(c.ToolCallId, 0);
+        }
+
+        // 收集需要持久化的候选 — 持久化由调用方并发执行
+        // 对齐 TS: toPersist.push(...selected)
+        toPersistAll.AddRange(toPersist);
+    }
+
+    private static void MarkAllSeen(IEnumerable<string> toolCallIds, ContentReplacementState state) {
+        foreach (var id in toolCallIds)
+            state.SeenIds.TryAdd(id, 0);
+    }
+
+    private static void MarkAllSeen(IEnumerable<(int Index, string ToolCallId, string Content, string ToolName)> candidates, ContentReplacementState state) {
+        foreach (var c in candidates)
+            state.SeenIds.TryAdd(c.ToolCallId, 0);
+    }
+
+    private static List<(string ToolCallId, string Content, string ToolName, int Size)> FilterEligibleCandidates(
+        List<(string ToolCallId, string Content, string ToolName, int Size)> fresh,
+        Dictionary<string, string>? toolNameMap,
+        HashSet<string> neverPersistTools,
+        ContentReplacementState state) {
         var eligible = new List<(string ToolCallId, string Content, string ToolName, int Size)>();
         foreach (var f in fresh) {
             var effectiveToolName = f.ToolName;
@@ -322,20 +361,14 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
 
             eligible.Add(f);
         }
+        return eligible;
+    }
 
-        var freshSize = eligible.Sum(f => f.Size);
-
-        // 检查是否需要持久化 — 对齐 TS: frozenSize + freshSize > limit
-        if (frozenSize + freshSize <= budget) {
-            // 未超预算，所有 eligible 标记为 seen（frozen）
-            foreach (var f in eligible)
-                state.SeenIds.TryAdd(f.ToolCallId, 0);
-            return;
-        }
-
-        // 选择要持久化的结果 — 对齐 TS selectFreshToReplace: 按大小降序贪心选择
+    private static List<(string ToolCallId, string Content)> SelectFreshToPersist(
+        List<(string ToolCallId, string Content, string ToolName, int Size)> eligible,
+        int remaining,
+        int budget) {
         var sorted = eligible.OrderByDescending(f => f.Size);
-        var remaining = frozenSize + freshSize;
         var toPersist = new List<(string ToolCallId, string Content)>();
 
         foreach (var f in sorted) {
@@ -346,19 +379,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
             // so subtracting the full size is a close approximation for selection purposes"
             remaining -= f.Size;
         }
-
-        // 对齐 TS 原子性: 先标记非选中的 candidate 为 seen
-        // 非选中 = 所有 candidates 中不在 toPersist 中的
-        var selectedIds = new HashSet<string>(
-            toPersist.Select(p => p.ToolCallId), StringComparer.Ordinal);
-        foreach (var c in candidates) {
-            if (!selectedIds.Contains(c.ToolCallId))
-                state.SeenIds.TryAdd(c.ToolCallId, 0);
-        }
-
-        // 收集需要持久化的候选 — 持久化由调用方并发执行
-        // 对齐 TS: toPersist.push(...selected)
-        toPersistAll.AddRange(toPersist);
+        return toPersist;
     }
 
     /// <summary>

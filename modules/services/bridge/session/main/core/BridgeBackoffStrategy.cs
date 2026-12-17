@@ -43,19 +43,7 @@ public sealed class BridgeBackoffStrategy {
     public async Task<bool> HandleErrorAsync(Exception ex, Action? onFatalExit = null, CancellationToken ct = default) {
         var now = _clock.GetUtcNow();
         var isConnError = IsConnectionError(ex);
-
-        // 互斥重置: 切换错误类型时重置另一个轨道
-        if (isConnError && _lastErrorWasConnError != true)
-            _generalErrors = 0;
-        else if (!isConnError && _lastErrorWasConnError)
-            _connErrors = 0;
-
-        _lastErrorWasConnError = isConnError;
-
-        if (isConnError)
-            _connErrors++;
-        else
-            _generalErrors++;
+        RecordError(isConnError);
 
         if (_firstErrorTime == default)
             _firstErrorTime = now;
@@ -76,10 +64,35 @@ public sealed class BridgeBackoffStrategy {
             return false;
         }
 
+        var backoffMs = ComputeBackoffMs(isConnError, out var errorCount);
+
+        _logger?.LogWarning(ex, "BridgeBackoff: error #{Count} ({Type}), backing off {BackoffMs}ms",
+            errorCount, isConnError ? "conn" : "general", backoffMs);
+
+        // P1-5: 改用 Task.Delay 异步等待，消除同步阻塞
+        await Task.Delay(backoffMs, ct).ConfigureAwait(false);
+        return true;
+    }
+
+    private void RecordError(bool isConnError) {
+        // 互斥重置: 切换错误类型时重置另一个轨道
+        if (isConnError && _lastErrorWasConnError != true)
+            _generalErrors = 0;
+        else if (!isConnError && _lastErrorWasConnError)
+            _connErrors = 0;
+
+        _lastErrorWasConnError = isConnError;
+
+        if (isConnError)
+            _connErrors++;
+        else
+            _generalErrors++;
+    }
+
+    private int ComputeBackoffMs(bool isConnError, out int errorCount) {
         // 双轨退避参数
         int baseBackoffMs;
         int maxBackoffMs;
-        int errorCount;
 
         if (isConnError) {
             baseBackoffMs = 2000;
@@ -93,14 +106,7 @@ public sealed class BridgeBackoffStrategy {
 
         var backoff = Math.Min(baseBackoffMs * (1 << Math.Min(errorCount - 1, 6)), maxBackoffMs);
         var jitterMs = (int)(backoff * 0.25 * (Random.Shared.NextDouble() * 2 - 1));
-        var backoffMs = Math.Max(500, backoff + jitterMs);
-
-        _logger?.LogWarning(ex, "BridgeBackoff: error #{Count} ({Type}), backing off {BackoffMs}ms",
-            errorCount, isConnError ? "conn" : "general", backoffMs);
-
-        // P1-5: 改用 Task.Delay 异步等待，消除同步阻塞
-        await Task.Delay(backoffMs, ct).ConfigureAwait(false);
-        return true;
+        return Math.Max(500, backoff + jitterMs);
     }
 
     /// <summary>
@@ -123,9 +129,12 @@ public sealed class BridgeBackoffStrategy {
     /// 判断是否为连接错误 — 对齐 TS 端 isConnectionError()
     /// </summary>
     private static bool IsConnectionError(Exception ex) {
-        return ex is HttpRequestException
-            || ex is System.Net.Sockets.SocketException
-            || ex is OperationCanceledException
-            || (ex.InnerException is not null && IsConnectionError(ex.InnerException));
+        var current = (Exception?)ex;
+        while (current is not null) {
+            if (current is HttpRequestException or System.Net.Sockets.SocketException or OperationCanceledException)
+                return true;
+            current = current.InnerException;
+        }
+        return false;
     }
 }

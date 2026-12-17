@@ -78,10 +78,8 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
 
         // 单团队限制：当前会话已存在团队时不允许再创建（对齐 TS TeamCreateTool）
         var sessionId = _subAgentContextAccessor.Current?.SessionId;
-        if (sessionId is not null) {
-            if (_registry.TryGetRoomBySessionId(sessionId, out _)) {
-                return OperationResult<TeamInfo?>.Fail("已在团队中，请先使用 TeamDelete 删除当前团队");
-            }
+        if (sessionId is not null && _registry.TryGetRoomBySessionId(sessionId, out _)) {
+            return OperationResult<TeamInfo?>.Fail("已在团队中，请先使用 TeamDelete 删除当前团队");
         }
 
         // 名称唯一性检查（对齐 TS generateUniqueTeamName）
@@ -90,6 +88,16 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         }
 
         var teamId = GenerateTeamId();
+        var room = BuildNewTeamRoom(teamId, teamName, description, initialMembers, sessionId);
+
+        _registry.AddRoom(teamId, room);
+        RegisterInitialMembers(teamId, initialMembers);
+
+        await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+        return OperationResult<TeamInfo?>.Ok(room.Info);
+    }
+
+    private ChatRoomState BuildNewTeamRoom(string teamId, string teamName, string? description, List<string>? initialMembers, string? sessionId) {
         // 加入时间必须按声明顺序单调递增：轮盘公平性以 JoinedAt 为稳定序（ADR 0203）。
         // 早先在无序集合上逐成员取时钟，微秒抖动会把顺序打乱（真机实测 alice→carol→bob），
         // 故这里先固定顺序快照，再用 +1 tick 保序（tick=100ns，显示精度不受影响）。
@@ -121,20 +129,15 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
             MemberDetails = memberDetails,
         };
 
-        if (sessionId is not null) {
-            room = room with { SessionId = sessionId };
+        return sessionId is not null ? room with { SessionId = sessionId } : room;
+    }
+
+    private void RegisterInitialMembers(string teamId, List<string>? initialMembers) {
+        if (initialMembers is null) return;
+
+        foreach (var member in initialMembers) {
+            _registry.RegisterAgentToTeam(member, teamId);
         }
-
-        _registry.AddRoom(teamId, room);
-
-        if (initialMembers != null) {
-            foreach (var member in initialMembers) {
-                _registry.RegisterAgentToTeam(member, teamId);
-            }
-        }
-
-        await SaveStateAsync(cancellationToken).ConfigureAwait(false);
-        return OperationResult<TeamInfo?>.Ok(team);
     }
 
     /// <summary>

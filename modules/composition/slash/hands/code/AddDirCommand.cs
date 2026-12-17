@@ -58,23 +58,26 @@ public sealed class AddDirCommand : ChatCommandBase {
 
         if (added) {
             TrustDirectory(context, fullPath);
-
-            if (remember) {
-                var saved = await PersistDirectoryAsync(context, fullPath).ConfigureAwait(false);
-                TerminalHelper.WriteLine(saved
-                    ? $"已添加工作目录: {fullPath} (已保存到本地设置)"
-                    : $"{TerminalColors.Error}已添加工作目录: {fullPath}（本次生效，但保存设置失败）{AnsiStyleEnumConstants.Reset}");
-            } else {
-                TerminalHelper.WriteLine($"已添加工作目录: {fullPath} (仅本次会话)");
-            }
-
-            TerminalHelper.WriteLine("使用 /permissions workspace 管理工作区目录");
+            await ReportAddedDirectoryAsync(context, fullPath, remember).ConfigureAwait(false);
         } else {
             TerminalHelper.WriteLine($"目录已存在: {fullPath}");
         }
 
         ShowCurrentDirectories(context);
         return ChatCommandResult.Continue();
+    }
+
+    private static async Task ReportAddedDirectoryAsync(ChatCommandContext context, string fullPath, bool remember) {
+        if (remember) {
+            var saved = await PersistDirectoryAsync(context, fullPath).ConfigureAwait(false);
+            TerminalHelper.WriteLine(saved
+                ? $"已添加工作目录: {fullPath} (已保存到本地设置)"
+                : $"{TerminalColors.Error}已添加工作目录: {fullPath}（本次生效，但保存设置失败）{AnsiStyleEnumConstants.Reset}");
+        } else {
+            TerminalHelper.WriteLine($"已添加工作目录: {fullPath} (仅本次会话)");
+        }
+
+        TerminalHelper.WriteLine("使用 /permissions workspace 管理工作区目录");
     }
 
     private static void TrustDirectory(ChatCommandContext context, string fullPath) {

@@ -147,39 +147,10 @@ public sealed partial class ServiceRegistrationGenerator {
 
         var declaringNameFq = declaring.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         var location = declaring.Locations.FirstOrDefault();
-        ITypeSymbol? memberType;
-        string expression;
-
-        if (isFactory) {
-            var methods = declaring.GetMembers(memberName).OfType<IMethodSymbol>()
-                .Where(static m => m.IsStatic && m.MethodKind == MethodKind.Ordinary)
-                .ToList();
-            var method = methods.FirstOrDefault(static m => m.Parameters.Length == 0)
-                ?? methods.FirstOrDefault(static m => m.Parameters.Length == 1 && IsServiceProvider(m.Parameters[0].Type));
-            if (method is null) {
-                // ADR 0183：其余签名只要参数全部能由 DI 解析就接受；多个候选则报错而不是猜。
-                var resolvable = methods.Where(static m => IsDiResolvableFactorySignature(m)).ToList();
-                if (resolvable.Count == 1) method = resolvable[0];
-            }
-            if (method is null || method.ReturnsVoid) {
-                diagnostics.Add(Diagnostic.Create(ManifestFactorySignatureRule, location ?? Location.None, part.Id, fileName, memberName));
-                return null;
-            }
-            memberType = method.ReturnType;
-            expression = BuildFactoryExpression(declaringNameFq, memberName, method);
-        } else {
-            var member = declaring.GetMembers(memberName).FirstOrDefault(static m =>
-                m is IFieldSymbol { IsStatic: true } || m is IPropertySymbol { IsStatic: true });
-            memberType = member switch {
-                IFieldSymbol field => field.Type,
-                IPropertySymbol property => property.Type,
-                _ => null
-            };
-            if (memberType is null) {
-                diagnostics.Add(Diagnostic.Create(ManifestMemberNotFoundRule, location ?? Location.None, part.Id, fileName, memberName, declaring.Name));
-                return null;
-            }
-            expression = $"{declaringNameFq}.{memberName}";
+        if (!TryResolveExpressionMember(
+                compilation, part, fileName, diagnostics, declaring, declaringNameFq, memberName, isFactory,
+                out var memberType, out var expression)) {
+            return null;
         }
 
         var shortName = part.Id.Substring(ServicePartPrefix.Length);
@@ -205,6 +176,57 @@ public sealed partial class ServiceRegistrationGenerator {
             part.Scenarios,
             declaring.ContainingAssembly?.Name ?? assemblyName,
             location);
+    }
+
+    private static bool TryResolveExpressionMember(
+        Compilation compilation,
+        ServiceManifestYaml.Part part,
+        string fileName,
+        List<Diagnostic> diagnostics,
+        INamedTypeSymbol declaring,
+        string declaringNameFq,
+        string memberName,
+        bool isFactory,
+        out ITypeSymbol memberType,
+        out string expression) {
+        var location = declaring.Locations.FirstOrDefault();
+        memberType = null!;
+        expression = "";
+
+        if (isFactory) {
+            var methods = declaring.GetMembers(memberName).OfType<IMethodSymbol>()
+                .Where(static m => m.IsStatic && m.MethodKind == MethodKind.Ordinary)
+                .ToList();
+            var method = methods.FirstOrDefault(static m => m.Parameters.Length == 0)
+                ?? methods.FirstOrDefault(static m => m.Parameters.Length == 1 && IsServiceProvider(m.Parameters[0].Type));
+            if (method is null) {
+                // ADR 0183：其余签名只要参数全部能由 DI 解析就接受；多个候选则报错而不是猜。
+                var resolvable = methods.Where(static m => IsDiResolvableFactorySignature(m)).ToList();
+                if (resolvable.Count == 1) method = resolvable[0];
+            }
+            if (method is null || method.ReturnsVoid) {
+                diagnostics.Add(Diagnostic.Create(ManifestFactorySignatureRule, location ?? Location.None, part.Id, fileName, memberName));
+                return false;
+            }
+            memberType = method.ReturnType;
+            expression = BuildFactoryExpression(declaringNameFq, memberName, method);
+        } else {
+            var member = declaring.GetMembers(memberName).FirstOrDefault(static m =>
+                m is IFieldSymbol { IsStatic: true } || m is IPropertySymbol { IsStatic: true });
+            var resolvedMemberType = member switch {
+                IFieldSymbol field => field.Type,
+                IPropertySymbol property => property.Type,
+                _ => null
+            };
+            if (resolvedMemberType is null) {
+                diagnostics.Add(Diagnostic.Create(ManifestMemberNotFoundRule, location ?? Location.None, part.Id, fileName, memberName, declaring.Name));
+                return false;
+            }
+            memberType = resolvedMemberType;
+            expression = $"{declaringNameFq}.{memberName}";
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -259,28 +281,9 @@ public sealed partial class ServiceRegistrationGenerator {
         }
 
         var shortName = part.Id.Substring(ServicePartPrefix.Length);
-        ITypeSymbol serviceType;
-        if (part.Service is not null) {
-            var explicitType = compilation.GetTypeByMetadataName(part.Service.Trim());
-            if (explicitType is null) {
-                diagnostics.Add(Diagnostic.Create(ManifestServiceNotFoundRule, Location.None, part.Id, fileName, part.Service));
-                return null;
-            }
-            serviceType = explicitType;
-        } else {
-            serviceType = matchMethod!.ReturnType;
-            if (!MatchesServiceTypeShortName(serviceType, shortName)) {
-                diagnostics.Add(Diagnostic.Create(
-                    ManifestIdMismatchRule, Location.None, part.Id, fileName,
-                    GetShortTypeName(serviceType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), shortName));
-                return null;
-            }
-        }
-
-        if (missMethod is not null && !MatchesServiceTypeShortName(missMethod.ReturnType, shortName)) {
-            diagnostics.Add(Diagnostic.Create(
-                ManifestEnvSwitchInvalidRule, Location.None, part.Id, fileName, envVarMember,
-                $"的 whenMiss 返回类型短名 '{GetShortTypeName(missMethod.ReturnType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))}' 与 id 短名 '{shortName}' 不一致"));
+        if (!TryResolveEnvSwitchServiceType(
+                compilation, part, fileName, envVarMember, shortName, matchMethod, missMethod, diagnostics,
+                out var serviceType)) {
             return null;
         }
 
@@ -295,6 +298,41 @@ public sealed partial class ServiceRegistrationGenerator {
             ParseLifetime(part.Lifetime),
             matchDeclaring!.ContainingAssembly?.Name ?? assemblyName,
             matchDeclaring.Locations.FirstOrDefault());
+    }
+
+    private static bool TryResolveEnvSwitchServiceType(
+        Compilation compilation,
+        ServiceManifestYaml.Part part,
+        string fileName,
+        string envVarMember,
+        string shortName,
+        IMethodSymbol? matchMethod,
+        IMethodSymbol? missMethod,
+        List<Diagnostic> diagnostics,
+        out ITypeSymbol serviceType) {
+        serviceType = matchMethod!.ReturnType;
+        if (part.Service is not null) {
+            var explicitType = compilation.GetTypeByMetadataName(part.Service.Trim());
+            if (explicitType is null) {
+                diagnostics.Add(Diagnostic.Create(ManifestServiceNotFoundRule, Location.None, part.Id, fileName, part.Service));
+                return false;
+            }
+            serviceType = explicitType;
+        } else if (!MatchesServiceTypeShortName(serviceType, shortName)) {
+            diagnostics.Add(Diagnostic.Create(
+                ManifestIdMismatchRule, Location.None, part.Id, fileName,
+                GetShortTypeName(serviceType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), shortName));
+            return false;
+        }
+
+        if (missMethod is not null && !MatchesServiceTypeShortName(missMethod.ReturnType, shortName)) {
+            diagnostics.Add(Diagnostic.Create(
+                ManifestEnvSwitchInvalidRule, Location.None, part.Id, fileName, envVarMember,
+                $"的 whenMiss 返回类型短名 '{GetShortTypeName(missMethod.ReturnType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))}' 与 id 短名 '{shortName}' 不一致"));
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>

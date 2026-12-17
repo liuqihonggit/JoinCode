@@ -84,59 +84,65 @@ public static class SettingsEditValidator {
 
             var errors = new List<string>();
             var root = doc.RootElement;
-
-            // 验证已知字段的类型
-            ValidateOptionalString(root, "model", errors);
-            ValidateOptionalString(root, "apiKeyHelper", errors);
-            ValidateOptionalString(root, "awsCredentialExport", errors);
-            ValidateOptionalString(root, "defaultShell", errors);
-            ValidateOptionalString(root, "effortLevel", errors);
-
-            ValidateOptionalObject(root, "env", errors);
-            ValidateOptionalObject(root, "permissions", errors);
-            ValidateOptionalObject(root, "hooks", errors);
-            ValidateOptionalObject(root, "mcpServers", errors);
-            ValidateOptionalObject(root, "sandbox", errors);
-            ValidateOptionalObject(root, "enabledPlugins", errors);
-
-            ValidateOptionalArray(root, "availableModels", errors);
-            ValidateOptionalArray(root, "allowedMcpServers", errors);
-            ValidateOptionalArray(root, "deniedMcpServers", errors);
-
-            ValidateOptionalNumber(root, "cleanupPeriodDays", errors);
-
-            ValidateOptionalBoolean(root, "strictPluginOnlyCustomization", errors);
-
-            // env 字段的值必须是字符串
-            if (root.TryGetProperty("env", out var env) && env.ValueKind == JsonValueKind.Object) {
-                foreach (var prop in env.EnumerateObject()) {
-                    if (prop.Value.ValueKind != JsonValueKind.String)
-                        errors.Add($"env.{prop.Name}: 值必须是字符串");
-                }
-            }
-
-            // permissions.defaultMode 必须是已知值
-            if (root.TryGetProperty("permissions", out var perms)
-                && perms.ValueKind == JsonValueKind.Object
-                && perms.TryGetProperty("defaultMode", out var mode)
-                && mode.ValueKind == JsonValueKind.String) {
-                var validModes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    PermissionMode.Plan.ToValue(),
-                    PermissionMode.Auto.ToValue(),
-                    PermissionMode.Ask.ToValue(),
-                    PermissionMode.Bypass.ToValue(),
-                    PermissionMode.Unattended.ToValue()
-                };
-                if (!validModes.Contains(mode.GetString() ?? string.Empty))
-                    errors.Add($"permissions.defaultMode: 无效的模式 '{mode.GetString()}'，有效值: plan, auto, ask, bypass, unattended");
-            }
+            ValidateKnownFields(root, errors);
+            ValidateEnvValues(root, errors);
+            ValidateDefaultMode(root, errors);
 
             if (errors.Count > 0)
                 return SettingsValidationResult.Invalid(string.Join("\n", errors));
         }
 
         return SettingsValidationResult.Valid();
+    }
+
+    private static void ValidateKnownFields(JsonElement root, List<string> errors) {
+        ValidateOptionalString(root, "model", errors);
+        ValidateOptionalString(root, "apiKeyHelper", errors);
+        ValidateOptionalString(root, "awsCredentialExport", errors);
+        ValidateOptionalString(root, "defaultShell", errors);
+        ValidateOptionalString(root, "effortLevel", errors);
+
+        ValidateOptionalObject(root, "env", errors);
+        ValidateOptionalObject(root, "permissions", errors);
+        ValidateOptionalObject(root, "hooks", errors);
+        ValidateOptionalObject(root, "mcpServers", errors);
+        ValidateOptionalObject(root, "sandbox", errors);
+        ValidateOptionalObject(root, "enabledPlugins", errors);
+
+        ValidateOptionalArray(root, "availableModels", errors);
+        ValidateOptionalArray(root, "allowedMcpServers", errors);
+        ValidateOptionalArray(root, "deniedMcpServers", errors);
+
+        ValidateOptionalNumber(root, "cleanupPeriodDays", errors);
+        ValidateOptionalBoolean(root, "strictPluginOnlyCustomization", errors);
+    }
+
+    private static void ValidateEnvValues(JsonElement root, List<string> errors) {
+        if (root.TryGetProperty("env", out var env) && env.ValueKind == JsonValueKind.Object) {
+            foreach (var prop in env.EnumerateObject()) {
+                if (prop.Value.ValueKind != JsonValueKind.String)
+                    errors.Add($"env.{prop.Name}: 值必须是字符串");
+            }
+        }
+    }
+
+    private static void ValidateDefaultMode(JsonElement root, List<string> errors) {
+        if (!(root.TryGetProperty("permissions", out var perms)
+            && perms.ValueKind == JsonValueKind.Object
+            && perms.TryGetProperty("defaultMode", out var mode)
+            && mode.ValueKind == JsonValueKind.String)) {
+            return;
+        }
+        var validModes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            PermissionMode.Plan.ToValue(),
+            PermissionMode.Auto.ToValue(),
+            PermissionMode.Ask.ToValue(),
+            PermissionMode.Bypass.ToValue(),
+            PermissionMode.Unattended.ToValue()
+        };
+        if (!validModes.Contains(mode.GetString() ?? string.Empty))
+            errors.Add($"permissions.defaultMode: 无效的模式 '{mode.GetString()}'，有效值: plan, auto, ask, bypass, unattended");
     }
 
     private static void ValidateOptionalString(JsonElement root, string key, List<string> errors) {

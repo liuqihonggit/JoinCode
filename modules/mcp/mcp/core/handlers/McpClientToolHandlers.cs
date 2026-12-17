@@ -243,6 +243,30 @@ public partial class McpClientToolHandlers : ServiceEntity {
             return ToolResultBuilder.Error().WithText($"禁用 MCP 服务器 '{connection_name}' 失败: {ex.Message}").Build();
         }
 
+        var disconnectError = await DisconnectDisabledServerAsync(connection_name, cancellationToken).ConfigureAwait(false);
+        if (disconnectError is not null) return disconnectError;
+
+        if (!_isRestoring) {
+            var persistWarning = await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+            if (persistWarning is not null) {
+                var baseMessage = disabled
+                    ? $"MCP 服务器 '{connection_name}' 已禁用并断开连接"
+                    : $"MCP 服务器 '{connection_name}' 已处于禁用状态";
+                return ToolResultBuilder.Success()
+                    .WithText($"{baseMessage}{Environment.NewLine}警告：连接配置持久化失败：{persistWarning}")
+                    .Build();
+            }
+        }
+
+        return disabled
+            ? ToolResultBuilder.Success().WithText($"MCP 服务器 '{connection_name}' 已禁用并断开连接").Build()
+            : ToolResultBuilder.Success().WithText($"MCP 服务器 '{connection_name}' 已处于禁用状态").Build();
+    }
+
+    /// <summary>
+    /// 断开已禁用服务器的当前活动连接并注销远程工具；失败时返回错误结果，成功返回 null
+    /// </summary>
+    private async Task<ToolResult?> DisconnectDisabledServerAsync(string connection_name, CancellationToken cancellationToken) {
         try {
             if (_clients.TryGetValue(connection_name, out var client)) {
                 await client.DisconnectAsync(cancellationToken).ConfigureAwait(false);
@@ -269,22 +293,7 @@ public partial class McpClientToolHandlers : ServiceEntity {
                 .WithText($"MCP 服务器 '{connection_name}' 已标记为禁用，但断开当前连接失败: {ex.Message}。当前会话可能仍保持连接，请重试 mcp_disable_server 或重启 jcc。")
                 .Build();
         }
-
-        if (!_isRestoring) {
-            var persistWarning = await SaveStateAsync(cancellationToken).ConfigureAwait(false);
-            if (persistWarning is not null) {
-                var baseMessage = disabled
-                    ? $"MCP 服务器 '{connection_name}' 已禁用并断开连接"
-                    : $"MCP 服务器 '{connection_name}' 已处于禁用状态";
-                return ToolResultBuilder.Success()
-                    .WithText($"{baseMessage}{Environment.NewLine}警告：连接配置持久化失败：{persistWarning}")
-                    .Build();
-            }
-        }
-
-        return disabled
-            ? ToolResultBuilder.Success().WithText($"MCP 服务器 '{connection_name}' 已禁用并断开连接").Build()
-            : ToolResultBuilder.Success().WithText($"MCP 服务器 '{connection_name}' 已处于禁用状态").Build();
+        return null;
     }
 
     /// <summary>
@@ -379,23 +388,8 @@ public partial class McpClientToolHandlers : ServiceEntity {
         }
 
         return await ToolResultBuilder.SafeExecuteAsync(async () => {
-            Dictionary<string, JsonElement>? arguments = null;
-            if (!string.IsNullOrEmpty(arguments_json)) {
-                arguments = LlmJsonHelper.Deserialize(arguments_json, McpToolDispatchJsonContext.Default.DictionaryStringJsonElement, out var repairHint, _logger);
-                if (arguments is null) {
-                    var detail = string.IsNullOrEmpty(repairHint) ? string.Empty : $"（{repairHint}）";
-                    var argumentError = $"tool 参数必须是合法 JSON 对象{detail}";
-                    _deps.TelemetryService.RecordError("mcp", argumentError, new Dictionary<string, string> {
-                        ["operation"] = "mcp_call_tool",
-                        ["connection"] = connection_name,
-                        ["tool"] = tool_name,
-                        ["phase"] = "parse_arguments",
-                    });
-                    return ToolResultBuilder.Error().WithText(argumentError).Build();
-                }
-                if (!string.IsNullOrEmpty(repairHint))
-                    _logger?.LogInformation("[McpClient] tool 参数 JSON 已修复: {RepairHint}", repairHint);
-            }
+            var (arguments, argumentError) = ParseToolArguments(arguments_json, connection_name, tool_name);
+            if (argumentError is not null) return argumentError;
 
             var result = await client.CallToolAsync(tool_name, arguments, cancellationToken).ConfigureAwait(false);
 
@@ -428,6 +422,28 @@ public partial class McpClientToolHandlers : ServiceEntity {
 
             return builder.Build();
         }, _logger, L.T(StringKey.CallToolFailedLog)).ConfigureAwait(false);
+    }
+
+    private (Dictionary<string, JsonElement>? Arguments, ToolResult? ErrorResult) ParseToolArguments(string? argumentsJson, string connectionName, string toolName) {
+        Dictionary<string, JsonElement>? arguments = null;
+        if (!string.IsNullOrEmpty(argumentsJson)) {
+            arguments = LlmJsonHelper.Deserialize(argumentsJson, McpToolDispatchJsonContext.Default.DictionaryStringJsonElement, out var repairHint, _logger);
+            if (arguments is null) {
+                var detail = string.IsNullOrEmpty(repairHint) ? string.Empty : $"（{repairHint}）";
+                var argumentError = $"tool 参数必须是合法 JSON 对象{detail}";
+                _deps.TelemetryService.RecordError("mcp", argumentError, new Dictionary<string, string> {
+                    ["operation"] = "mcp_call_tool",
+                    ["connection"] = connectionName,
+                    ["tool"] = toolName,
+                    ["phase"] = "parse_arguments",
+                });
+                return (null, ToolResultBuilder.Error().WithText(argumentError).Build());
+            }
+            if (!string.IsNullOrEmpty(repairHint))
+                _logger?.LogInformation("[McpClient] tool 参数 JSON 已修复: {RepairHint}", repairHint);
+        }
+
+        return (arguments, null);
     }
 
     /// <summary>

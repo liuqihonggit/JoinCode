@@ -63,49 +63,60 @@ public partial class ReplToolHandlers : LongRunningGroup {
                     .Build();
 
                 case ReplAction.Status:
-                var statusResponse = new System.Text.StringBuilder();
-                statusResponse.AppendLine(L.T(StringKey.ReplLabelMode, _replService.IsReplModeEnabled ? L.T(StringKey.ReplEnabled) : L.T(StringKey.ReplDisabled)));
-                if (_replService.IsReplModeEnabled) {
-                    statusResponse.AppendLine(L.T(StringKey.ReplLabelHiddenTools));
-                    foreach (var tool in _replService.GetHiddenTools()) {
-                        statusResponse.AppendLine($"  - {tool}");
-                    }
-                }
-                return ToolResultBuilder.Success().WithText(statusResponse.ToString()).Build();
+                return BuildReplStatusResult();
             }
 
             if (string.IsNullOrEmpty(code)) {
-                var infoResponse = new System.Text.StringBuilder();
-                infoResponse.AppendLine(L.T(StringKey.ReplLabelLanguage, replLanguage.ToValue()));
-                infoResponse.AppendLine(L.T(StringKey.ReplLabelMode, _replService.IsReplModeEnabled ? L.T(StringKey.ReplEnabled) : L.T(StringKey.ReplDisabled)));
-                infoResponse.AppendLine();
-                infoResponse.AppendLine(L.T(StringKey.ProvideCodeOrManageMode));
-                return ToolResultBuilder.Success().WithText(infoResponse.ToString()).Build();
+                return BuildReplInfoResult(replLanguage);
             }
 
             var result = await _replService.ExecuteAsync(code, replLanguage.ToValue(), timeout_seconds ?? 30, cancellationToken).ConfigureAwait(false);
-
-            var response = new System.Text.StringBuilder();
-            response.AppendLine(L.T(StringKey.ReplResultLabel, result.Language, result.Success ? L.T(StringKey.ReplSuccess) : L.T(StringKey.ReplFailed)));
-            response.AppendLine(L.T(StringKey.TerminalLabelExecutionTime, result.ExecutionTime.TotalMilliseconds.ToString("F0")));
-            response.AppendLine();
-
-            if (!string.IsNullOrEmpty(result.Output)) {
-                response.AppendLine(L.T(StringKey.TerminalLabelOutput));
-                response.AppendLine(result.Output);
-            }
-
-            if (!string.IsNullOrEmpty(result.Error)) {
-                response.AppendLine(L.T(StringKey.TerminalLabelError));
-                response.AppendLine(result.Error);
-            }
-
-            return result.Success
-                ? ToolResultBuilder.Success().WithText(response.ToString()).Build()
-                : ToolResultBuilder.Error().WithText(response.ToString()).Build();
+            return BuildReplExecutionResult(result);
         } catch (OperationCanceledException) { throw; } catch (Exception ex) {
             _logger?.LogError(ex, L.T(StringKey.ReplExecutionFailedLog));
             return ToolExceptionDiagnosticHelper.BuildErrorResult("repl", ex, _logger);
         }
+    }
+
+    private ToolResult BuildReplStatusResult() {
+        var statusResponse = new System.Text.StringBuilder();
+        statusResponse.AppendLine(L.T(StringKey.ReplLabelMode, _replService is not null && _replService.IsReplModeEnabled ? L.T(StringKey.ReplEnabled) : L.T(StringKey.ReplDisabled)));
+        if (_replService is not null && _replService.IsReplModeEnabled) {
+            statusResponse.AppendLine(L.T(StringKey.ReplLabelHiddenTools));
+            foreach (var tool in _replService.GetHiddenTools()) {
+                statusResponse.AppendLine($"  - {tool}");
+            }
+        }
+        return ToolResultBuilder.Success().WithText(statusResponse.ToString()).Build();
+    }
+
+    private ToolResult BuildReplInfoResult(ReplLanguage replLanguage) {
+        var infoResponse = new System.Text.StringBuilder();
+        infoResponse.AppendLine(L.T(StringKey.ReplLabelLanguage, replLanguage.ToValue()));
+        infoResponse.AppendLine(L.T(StringKey.ReplLabelMode, _replService is not null && _replService.IsReplModeEnabled ? L.T(StringKey.ReplEnabled) : L.T(StringKey.ReplDisabled)));
+        infoResponse.AppendLine();
+        infoResponse.AppendLine(L.T(StringKey.ProvideCodeOrManageMode));
+        return ToolResultBuilder.Success().WithText(infoResponse.ToString()).Build();
+    }
+
+    private static ToolResult BuildReplExecutionResult(ReplResult result) {
+        var response = new System.Text.StringBuilder();
+        response.AppendLine(L.T(StringKey.ReplResultLabel, result.Language, result.Success ? L.T(StringKey.ReplSuccess) : L.T(StringKey.ReplFailed)));
+        response.AppendLine(L.T(StringKey.TerminalLabelExecutionTime, result.ExecutionTime.TotalMilliseconds.ToString("F0")));
+        response.AppendLine();
+
+        if (!string.IsNullOrEmpty(result.Output)) {
+            response.AppendLine(L.T(StringKey.TerminalLabelOutput));
+            response.AppendLine(result.Output);
+        }
+
+        if (!string.IsNullOrEmpty(result.Error)) {
+            response.AppendLine(L.T(StringKey.TerminalLabelError));
+            response.AppendLine(result.Error);
+        }
+
+        return result.Success
+            ? ToolResultBuilder.Success().WithText(response.ToString()).Build()
+            : ToolResultBuilder.Error().WithText(response.ToString()).Build();
     }
 }

@@ -9,7 +9,17 @@ public class AgentToolHandlersTests {
 
     public AgentToolHandlersTests() {
         CleanupDryRunAgentFiles();
+        SetupAgentServiceMock();
+        SetupCoordinatorMock();
 
+        // 构建空管道 — 测试非 CreateAgent 方法不需要中间件
+        var pipeline = new MiddlewarePipeline<Tools.Handlers.AgentToolContext>([]);
+
+        _handler = new AgentToolHandlers(pipeline, _agentService.Object, _coordinator.Object,
+            NullLogger<AgentToolHandlers>.Instance, null);
+    }
+
+    private void SetupAgentServiceMock() {
         _agentService.Setup(x => x.SpawnAgentAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((AgentSpawnOptions opt, CancellationToken _) => new JoinCode.Abstractions.Interfaces.AgentInfo {
                 Id = Guid.NewGuid().ToString("N")[..8],
@@ -44,7 +54,9 @@ public class AgentToolHandlersTests {
                 new() { Name = "general", Description = "通用代理" },
                 new() { Name = "code-explorer", Description = "代码探索代理" }
             });
+    }
 
+    private void SetupCoordinatorMock() {
         _coordinator.Setup(x => x.GetRunningAgentsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<RunningAgentInfo>
             {
@@ -67,12 +79,6 @@ public class AgentToolHandlersTests {
                     State = AgentStatus.Running
                 }
             });
-
-        // 构建空管道 — 测试非 CreateAgent 方法不需要中间件
-        var pipeline = new MiddlewarePipeline<Tools.Handlers.AgentToolContext>([]);
-
-        _handler = new AgentToolHandlers(pipeline, _agentService.Object, _coordinator.Object,
-            NullLogger<AgentToolHandlers>.Instance, null);
     }
 
     [Fact]

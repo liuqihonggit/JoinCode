@@ -381,56 +381,12 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
             };
         }
 
-        if (action.Equals("stop", StringComparison.OrdinalIgnoreCase)) {            _logger?.LogInformation("[SandboxManager] LLM 决定强行停止执行 - ExecutionId: {Id}", executionId);
-            ForceStopExecution(executionId);
-
-            return new AbstractionsSandboxExecutionResult {
-                State = SandboxExecutionState.ForceStopped,
-                ExecutionId = executionId,
-                Stdout = execution.StdoutBuilder.ToString(),
-                Stderr = execution.StderrBuilder.ToString(),
-                Elapsed = execution.Stopwatch.Elapsed,
-                ConfiguredTimeout = execution.ConfiguredTimeout,
-                ErrorMessage = "LLM 决定强行停止执行"
-            };
+        if (action.Equals("stop", StringComparison.OrdinalIgnoreCase)) {
+            return StopActiveExecution(executionId, execution);
         }
 
         if (action.Equals("wait", StringComparison.OrdinalIgnoreCase)) {
-            _logger?.LogInformation("[SandboxManager] LLM 决定继续等待 - ExecutionId: {Id}", executionId);
-
-            var additionalTimeout = execution.ConfiguredTimeout;
-            using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            waitCts.CancelAfter(additionalTimeout);
-
-            try {
-                await Task.Run(() => execution.Process.WaitForExit(), waitCts.Token).ConfigureAwait(false);
-
-                execution.Stopwatch.Stop();
-                TryRemoveExecution(executionId);
-
-                return new AbstractionsSandboxExecutionResult {
-                    State = execution.Process.HasExited && execution.Process.ExitCode == 0
-                        ? SandboxExecutionState.Completed
-                        : SandboxExecutionState.Failed,
-                    ExecutionId = executionId,
-                    Stdout = execution.StdoutBuilder.ToString(),
-                    Stderr = execution.StderrBuilder.ToString(),
-                    ExitCode = execution.Process.HasExited ? execution.Process.ExitCode : null,
-                    Elapsed = execution.Stopwatch.Elapsed,
-                    ConfiguredTimeout = execution.ConfiguredTimeout
-                };
-            } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-                _logger?.LogWarning("[SandboxManager] 继续等待再次超时 - ExecutionId: {Id}", executionId);
-
-                return new AbstractionsSandboxExecutionResult {
-                    State = SandboxExecutionState.TimedOut,
-                    ExecutionId = executionId,
-                    Stdout = execution.StdoutBuilder.ToString(),
-                    Stderr = execution.StderrBuilder.ToString(),
-                    Elapsed = execution.Stopwatch.Elapsed,
-                    ConfiguredTimeout = execution.ConfiguredTimeout
-                };
-            }
+            return await WaitActiveExecutionAsync(executionId, execution, ct).ConfigureAwait(false);
         }
 
         return new AbstractionsSandboxExecutionResult {
@@ -439,6 +395,62 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
             Elapsed = TimeSpan.Zero,
             ErrorMessage = $"未知操作: '{action}'。可用操作: wait (继续等待), stop (强行停止)"
         };
+    }
+
+    private AbstractionsSandboxExecutionResult StopActiveExecution(string executionId, SandboxActiveExecution execution) {
+        _logger?.LogInformation("[SandboxManager] LLM 决定强行停止执行 - ExecutionId: {Id}", executionId);
+        ForceStopExecution(executionId);
+
+        return new AbstractionsSandboxExecutionResult {
+            State = SandboxExecutionState.ForceStopped,
+            ExecutionId = executionId,
+            Stdout = execution.StdoutBuilder.ToString(),
+            Stderr = execution.StderrBuilder.ToString(),
+            Elapsed = execution.Stopwatch.Elapsed,
+            ConfiguredTimeout = execution.ConfiguredTimeout,
+            ErrorMessage = "LLM 决定强行停止执行"
+        };
+    }
+
+    private async Task<AbstractionsSandboxExecutionResult> WaitActiveExecutionAsync(
+        string executionId,
+        SandboxActiveExecution execution,
+        CancellationToken ct) {
+        _logger?.LogInformation("[SandboxManager] LLM 决定继续等待 - ExecutionId: {Id}", executionId);
+
+        var additionalTimeout = execution.ConfiguredTimeout;
+        using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        waitCts.CancelAfter(additionalTimeout);
+
+        try {
+            await Task.Run(() => execution.Process.WaitForExit(), waitCts.Token).ConfigureAwait(false);
+
+            execution.Stopwatch.Stop();
+            TryRemoveExecution(executionId);
+
+            return new AbstractionsSandboxExecutionResult {
+                State = execution.Process.HasExited && execution.Process.ExitCode == 0
+                    ? SandboxExecutionState.Completed
+                    : SandboxExecutionState.Failed,
+                ExecutionId = executionId,
+                Stdout = execution.StdoutBuilder.ToString(),
+                Stderr = execution.StderrBuilder.ToString(),
+                ExitCode = execution.Process.HasExited ? execution.Process.ExitCode : null,
+                Elapsed = execution.Stopwatch.Elapsed,
+                ConfiguredTimeout = execution.ConfiguredTimeout
+            };
+        } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
+            _logger?.LogWarning("[SandboxManager] 继续等待再次超时 - ExecutionId: {Id}", executionId);
+
+            return new AbstractionsSandboxExecutionResult {
+                State = SandboxExecutionState.TimedOut,
+                ExecutionId = executionId,
+                Stdout = execution.StdoutBuilder.ToString(),
+                Stderr = execution.StderrBuilder.ToString(),
+                Elapsed = execution.Stopwatch.Elapsed,
+                ConfiguredTimeout = execution.ConfiguredTimeout
+            };
+        }
     }
 
     private void ForceStopExecution(string executionId) {

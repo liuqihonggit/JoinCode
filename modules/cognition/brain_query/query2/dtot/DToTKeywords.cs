@@ -89,6 +89,32 @@ internal sealed class DToTKeywordCatalog {
 
         var intentMap = SimpleYaml.TryGetMapping(root, "intent_keywords", source)
             ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'intent_keywords'");
+        var intentKeywords = ParseIntentKeywords(intentMap, source);
+        if (intentKeywords.Count == 0) {
+            throw SimpleYaml.Fail(source, intentMap, "intent_keywords 不能为空");
+        }
+
+        var prefixMap = SimpleYaml.TryGetMapping(root, "choice_prefixes", source)
+            ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'choice_prefixes'");
+        var choicePrefixes = ParseChoicePrefixes(prefixMap, intentKeywords, source);
+
+        var intentPriority = ParseIntentPriority(root, intentKeywords, source);
+
+        return new DToTKeywordCatalog(
+            SimpleYaml.GetScalarList(root, "task_verbs", source),
+            SimpleYaml.GetScalarList(root, "code_markers", source),
+            SimpleYaml.GetScalarList(root, "generic_words", source),
+            SimpleYaml.GetScalarList(root, "generic_file_names", source),
+            intentKeywords.ToFrozenDictionary(StringComparer.Ordinal),
+            choicePrefixes.ToFrozenDictionary(StringComparer.Ordinal),
+            intentPriority,
+            SimpleYaml.GetScalarList(root, "direction_choice_prefixes", source),
+            SimpleYaml.GetScalarList(root, "direction_choice_phrases", source),
+            SimpleYaml.TryGetInt(root, "max_keywords", source) ?? 8,
+            SimpleYaml.TryGetInt(root, "cjk_gram_length", source) ?? 4);
+    }
+
+    private static Dictionary<string, IReadOnlyList<string>> ParseIntentKeywords(YamlMappingNode intentMap, string source) {
         var intentKeywords = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         foreach (var pair in intentMap.Children) {
             if (pair.Key is not YamlScalarNode keyScalar || string.IsNullOrWhiteSpace(keyScalar.Value)) {
@@ -101,13 +127,10 @@ internal sealed class DToTKeywordCatalog {
             }
             intentKeywords[keyScalar.Value] = keywords;
         }
+        return intentKeywords;
+    }
 
-        if (intentKeywords.Count == 0) {
-            throw SimpleYaml.Fail(source, intentMap, "intent_keywords 不能为空");
-        }
-
-        var prefixMap = SimpleYaml.TryGetMapping(root, "choice_prefixes", source)
-            ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'choice_prefixes'");
+    private static Dictionary<string, char> ParseChoicePrefixes(YamlMappingNode prefixMap, Dictionary<string, IReadOnlyList<string>> intentKeywords, string source) {
         var choicePrefixes = new Dictionary<string, char>(StringComparer.Ordinal);
         foreach (var pair in SimpleYaml.GetScalarEntries(prefixMap, "choice_prefixes", source)) {
             if (pair.Value.Length != 1) {
@@ -118,7 +141,10 @@ internal sealed class DToTKeywordCatalog {
             }
             choicePrefixes[pair.Key] = pair.Value[0];
         }
+        return choicePrefixes;
+    }
 
+    private static IReadOnlyList<string> ParseIntentPriority(YamlMappingNode root, Dictionary<string, IReadOnlyList<string>> intentKeywords, string source) {
         var intentPriority = SimpleYaml.GetScalarList(root, "intent_priority", source);
         if (intentPriority.Count == 0) {
             throw SimpleYaml.Fail(source, root, "缺少必填字段 'intent_priority'");
@@ -133,19 +159,7 @@ internal sealed class DToTKeywordCatalog {
                 throw SimpleYaml.Fail(source, root, $"intent_keywords.{kind} 未出现在 intent_priority 中（无法决定匹配优先级）");
             }
         }
-
-        return new DToTKeywordCatalog(
-            SimpleYaml.GetScalarList(root, "task_verbs", source),
-            SimpleYaml.GetScalarList(root, "code_markers", source),
-            SimpleYaml.GetScalarList(root, "generic_words", source),
-            SimpleYaml.GetScalarList(root, "generic_file_names", source),
-            intentKeywords.ToFrozenDictionary(StringComparer.Ordinal),
-            choicePrefixes.ToFrozenDictionary(StringComparer.Ordinal),
-            intentPriority,
-            SimpleYaml.GetScalarList(root, "direction_choice_prefixes", source),
-            SimpleYaml.GetScalarList(root, "direction_choice_phrases", source),
-            SimpleYaml.TryGetInt(root, "max_keywords", source) ?? 8,
-            SimpleYaml.TryGetInt(root, "cjk_gram_length", source) ?? 4);
+        return intentPriority;
     }
 }
 

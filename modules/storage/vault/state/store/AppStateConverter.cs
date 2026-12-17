@@ -14,21 +14,7 @@ public static class AppStateConverter {
         ArgumentNullException.ThrowIfNull(state);
         return new AppStateDocument {
             Id = "current",
-            Session = new SessionStateDocument {
-                SessionId = state.Session.SessionId,
-                SystemPrompt = state.Session.SystemPrompt,
-                MessageList = state.Session.MessageList.Select(m => new ApiMessageDocument {
-                    Role = m.Role,
-                    Content = m.Content,
-                    Timestamp = m.Timestamp,
-                    Metadata = m.Metadata.ToDictionary(kvp => kvp.Key, kvp => kvp.Value)
-                }).ToList(),
-                StartedAt = state.Session.StartedAt,
-                LastActivityAt = state.Session.LastActivityAt,
-                CurrentModel = state.Session.CurrentModel,
-                IsPlanMode = state.Session.IsPlanMode,
-                CurrentPlan = state.Session.CurrentPlan
-            },
+            Session = ToSessionDocument(state.Session),
             Agents = state.Agents.ToDictionary(
                 kvp => kvp.Key,
                 kvp => new AgentStateDocument {
@@ -60,19 +46,37 @@ public static class AppStateConverter {
                     CompletedAt = kvp.Value.CompletedAt,
                     Metadata = kvp.Value.Metadata.ToDictionary(m => m.Key, m => m.Value)
                 }),
-            Config = new ConfigStateDocument {
-                DebugLog = state.Config.DebugLog,
-                IsBriefMode = state.Config.IsBriefMode,
-                Theme = state.Config.Theme,
-                AutoConfirm = state.Config.AutoConfirm,
-                MaxTokenBudget = state.Config.MaxTokenBudget,
-                UsedTokens = state.Config.UsedTokens,
-                Settings = state.Config.Settings.ToDictionary(kvp => kvp.Key, kvp => kvp.Value)
-            },
+            Config = ToConfigDocument(state.Config),
             SavedAt = savedAt ?? DateTime.UtcNow,
             Version = 1
         };
     }
+
+    private static SessionStateDocument ToSessionDocument(SessionState session) => new() {
+        SessionId = session.SessionId,
+        SystemPrompt = session.SystemPrompt,
+        MessageList = session.MessageList.Select(m => new ApiMessageDocument {
+            Role = m.Role,
+            Content = m.Content,
+            Timestamp = m.Timestamp,
+            Metadata = m.Metadata.ToDictionary(kvp => kvp.Key, kvp => kvp.Value)
+        }).ToList(),
+        StartedAt = session.StartedAt,
+        LastActivityAt = session.LastActivityAt,
+        CurrentModel = session.CurrentModel,
+        IsPlanMode = session.IsPlanMode,
+        CurrentPlan = session.CurrentPlan
+    };
+
+    private static ConfigStateDocument ToConfigDocument(ConfigState config) => new() {
+        DebugLog = config.DebugLog,
+        IsBriefMode = config.IsBriefMode,
+        Theme = config.Theme,
+        AutoConfirm = config.AutoConfirm,
+        MaxTokenBudget = config.MaxTokenBudget,
+        UsedTokens = config.UsedTokens,
+        Settings = config.Settings.ToDictionary(kvp => kvp.Key, kvp => kvp.Value)
+    };
 
     /// <summary>
     /// 将 AppStateDocument 还原为 AppState
@@ -82,23 +86,7 @@ public static class AppStateConverter {
     public static AppState FromDocument(AppStateDocument doc) {
         ArgumentNullException.ThrowIfNull(doc);
         return new AppState {
-            Session = new SessionState {
-                SessionId = doc.Session.SessionId,
-                SystemPrompt = doc.Session.SystemPrompt,
-                MessageList = doc.Session.MessageList
-                    .Select(m => new ApiMessageState {
-                        Role = m.Role,
-                        Content = m.Content,
-                        Timestamp = m.Timestamp,
-                        Metadata = m.Metadata?.ToImmutableHamT() ?? ImmutableHamT<string, string>.Empty
-                    })
-                    .ToImmutableList(),
-                StartedAt = doc.Session.StartedAt,
-                LastActivityAt = doc.Session.LastActivityAt,
-                CurrentModel = doc.Session.CurrentModel,
-                IsPlanMode = doc.Session.IsPlanMode,
-                CurrentPlan = doc.Session.CurrentPlan
-            },
+            Session = ToSessionState(doc.Session),
             Agents = doc.Agents?.ToImmutableHamT(
                 kvp => kvp.Key,
                 kvp => new AgentState {
@@ -130,19 +118,39 @@ public static class AppStateConverter {
                     CompletedAt = kvp.Value.CompletedAt,
                     Metadata = kvp.Value.Metadata?.ToImmutableHamT() ?? ImmutableHamT<string, string>.Empty
                 }) ?? ImmutableHamT<string, TaskState>.Empty,
-            Config = new ConfigState {
-                DebugLog = doc.Config.DebugLog,
-                IsBriefMode = doc.Config.IsBriefMode,
-                Theme = doc.Config.Theme,
-                AutoConfirm = doc.Config.AutoConfirm,
-                MaxTokenBudget = doc.Config.MaxTokenBudget,
-                UsedTokens = doc.Config.UsedTokens,
-                Settings = doc.Config.Settings?.ToImmutableHamT() ?? ImmutableHamT<string, string>.Empty
-            },
+            Config = ToConfigState(doc.Config),
             Ui = new UiState(),
             Mcp = new McpState(),
             Bridge = new BridgeState(),
             Permission = new PermissionState()
         };
     }
+
+    private static SessionState ToSessionState(SessionStateDocument session) => new() {
+        SessionId = session.SessionId,
+        SystemPrompt = session.SystemPrompt,
+        MessageList = session.MessageList
+            .Select(m => new ApiMessageState {
+                Role = m.Role,
+                Content = m.Content,
+                Timestamp = m.Timestamp,
+                Metadata = m.Metadata?.ToImmutableHamT() ?? ImmutableHamT<string, string>.Empty
+            })
+            .ToImmutableList(),
+        StartedAt = session.StartedAt,
+        LastActivityAt = session.LastActivityAt,
+        CurrentModel = session.CurrentModel,
+        IsPlanMode = session.IsPlanMode,
+        CurrentPlan = session.CurrentPlan
+    };
+
+    private static ConfigState ToConfigState(ConfigStateDocument config) => new() {
+        DebugLog = config.DebugLog,
+        IsBriefMode = config.IsBriefMode,
+        Theme = config.Theme,
+        AutoConfirm = config.AutoConfirm,
+        MaxTokenBudget = config.MaxTokenBudget,
+        UsedTokens = config.UsedTokens,
+        Settings = config.Settings?.ToImmutableHamT() ?? ImmutableHamT<string, string>.Empty
+    };
 }

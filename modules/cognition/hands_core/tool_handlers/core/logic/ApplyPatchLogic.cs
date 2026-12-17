@@ -50,37 +50,9 @@ public sealed partial class ApplyPatchLogic : ServiceEntity {
             }
 
             try {
-                var (hunkFailed, hunkCount) = await _fs.EditFileAsync<PatchHunkOutcome>(filePath, async (bytes, ct) => {
-                    var (originalContent, encoding) = FileEncodingDetector.DecodeBytes(bytes);
-                    var originalLines = SplitLines(originalContent);
-                    var modifiedLines = new List<string>(originalLines);
-                    var offset = 0;
-                    var failed = false;
-
-                    foreach (var hunk in group.OrderBy(h => h.StartLine)) {
-                        var adjustedStart = hunk.StartLine - 1 + offset;
-
-                        if (!VerifyContext(modifiedLines, adjustedStart, hunk)) {
-                            details.Add(BuildContextMismatchMessage(filePath, hunk, modifiedLines, adjustedStart));
-                            failed = true;
-                            break;
-                        }
-
-                        var (newLines, linesRemoved, linesAdded) = ApplyHunk(modifiedLines, adjustedStart, hunk);
-                        modifiedLines = newLines;
-                        offset += linesAdded - linesRemoved;
-                    }
-
-                    if (failed)
-                        return new EditFileTransformResult<PatchHunkOutcome>(null, new PatchHunkOutcome(true, group.Count()));
-
-                    if (dryRun)
-                        return new EditFileTransformResult<PatchHunkOutcome>(null, new PatchHunkOutcome(false, group.Count()));
-
-                    var newContent = string.Join("\n", modifiedLines);
-                    var newBytes = FileEncodingDetector.EncodeString(newContent, encoding);
-                    return new EditFileTransformResult<PatchHunkOutcome>(newBytes, new PatchHunkOutcome(false, group.Count()));
-                }, cancellationToken).ConfigureAwait(false);
+                var (hunkFailed, hunkCount) = await _fs.EditFileAsync<PatchHunkOutcome>(filePath,
+                    (bytes, _) => Task.FromResult(TransformFile(bytes, filePath, group, dryRun, details)),
+                    cancellationToken).ConfigureAwait(false);
 
                 if (hunkFailed) {
                     details.Add($"SKIP {filePath}: left unchanged (patch did not apply cleanly)");
@@ -100,11 +72,40 @@ public sealed partial class ApplyPatchLogic : ServiceEntity {
             }
         }
 
-        if (failures > 0)
-            return ApplyPatchResult.PartialResult(filesModified, failures, details, dryRun, modifiedPaths);
-
-        return ApplyPatchResult.SuccessResult(filesModified, details, dryRun, modifiedPaths);
+        return BuildResult(filesModified, failures, details, dryRun, modifiedPaths);
     }
+
+    private EditFileTransformResult<PatchHunkOutcome> TransformFile(
+        byte[] bytes, string filePath, IEnumerable<PatchHunk> hunks, bool dryRun, List<string> details) {
+        var (originalContent, encoding) = FileEncodingDetector.DecodeBytes(bytes);
+        var modifiedLines = new List<string>(SplitLines(originalContent));
+        var offset = 0;
+        var total = hunks.Count();
+
+        foreach (var hunk in hunks.OrderBy(h => h.StartLine)) {
+            var adjustedStart = hunk.StartLine - 1 + offset;
+            if (!VerifyContext(modifiedLines, adjustedStart, hunk)) {
+                details.Add(BuildContextMismatchMessage(filePath, hunk, modifiedLines, adjustedStart));
+                return new EditFileTransformResult<PatchHunkOutcome>(null, new PatchHunkOutcome(true, total));
+            }
+
+            var (newLines, linesRemoved, linesAdded) = ApplyHunk(modifiedLines, adjustedStart, hunk);
+            modifiedLines = newLines;
+            offset += linesAdded - linesRemoved;
+        }
+
+        if (dryRun)
+            return new EditFileTransformResult<PatchHunkOutcome>(null, new PatchHunkOutcome(false, total));
+
+        var newBytes = FileEncodingDetector.EncodeString(string.Join("\n", modifiedLines), encoding);
+        return new EditFileTransformResult<PatchHunkOutcome>(newBytes, new PatchHunkOutcome(false, total));
+    }
+
+    private static ApplyPatchResult BuildResult(
+        int filesModified, int failures, List<string> details, bool dryRun, List<string> modifiedPaths) =>
+        failures > 0
+            ? ApplyPatchResult.PartialResult(filesModified, failures, details, dryRun, modifiedPaths)
+            : ApplyPatchResult.SuccessResult(filesModified, details, dryRun, modifiedPaths);
 
     internal static List<PatchHunk> ParsePatch(string patch) {
         var hunks = new List<PatchHunk>();

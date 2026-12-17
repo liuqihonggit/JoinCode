@@ -392,20 +392,40 @@ public sealed class ImmutableDag<T> {
 
     private static void DfsFindCycles(DagState state, string nodeId, HashSet<string> visited, HashSet<string> stack, List<string> path, List<IReadOnlyList<string>> cycles) {
         if (stack.Contains(nodeId)) {
-            var cycleStart = path.IndexOf(nodeId);
-            if (cycleStart >= 0) cycles.Add(path.Skip(cycleStart).ToList());
+            RecordCycle(nodeId, path, cycles);
             return;
         }
         if (visited.Contains(nodeId)) return;
-        visited.Add(nodeId);
-        stack.Add(nodeId);
-        path.Add(nodeId);
-        if (state.Adjacency.TryGetValue(nodeId, out var neighbors)) {
-            foreach (var next in neighbors)
-                DfsFindCycles(state, next, visited, stack, path, cycles);
+
+        var frames = new Stack<(string Node, IEnumerator<string>? Next)>();
+        PushFrame(nodeId);
+
+        while (frames.Count > 0) {
+            var frame = frames.Peek();
+            if (frame.Next is not null && frame.Next.MoveNext()) {
+                var next = frame.Next.Current;
+                if (stack.Contains(next)) RecordCycle(next, path, cycles);
+                else if (!visited.Contains(next)) PushFrame(next);
+                continue;
+            }
+
+            frames.Pop();
+            frame.Next?.Dispose();
+            stack.Remove(frame.Node);
+            path.RemoveAt(path.Count - 1);
         }
-        stack.Remove(nodeId);
-        path.RemoveAt(path.Count - 1);
+
+        void PushFrame(string id) {
+            visited.Add(id);
+            stack.Add(id);
+            path.Add(id);
+            frames.Push((id, state.Adjacency.TryGetValue(id, out var neighbors) ? neighbors.GetEnumerator() : null));
+        }
+    }
+
+    private static void RecordCycle(string nodeId, List<string> path, List<IReadOnlyList<string>> cycles) {
+        var cycleStart = path.IndexOf(nodeId);
+        if (cycleStart >= 0) cycles.Add(path.Skip(cycleStart).ToList());
     }
 
     private static IEnumerable<ImmutableDagNode<T>> BfsCollect(DagState state, string startId, bool reverse) {

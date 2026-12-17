@@ -864,6 +864,13 @@
     "构建期 AOT 分析规则阈值（生成器无运行参数目录依赖）"
    ]
   },
+  "modules/generators/aot_safety_generator/rules/nasa_power_of_ten/FunctionLengthLimitRule.cs": {
+   "MaxBodyLines": [
+    "int",
+    "local",
+    "构建期 AOT 分析规则阈值（生成器无运行参数目录依赖）"
+   ]
+  },
   "modules/generators/aot_safety_generator/rules/nullable_container/NullForgivingOperatorRule.cs": {
    "MaxGuardLookback": [
     "int",

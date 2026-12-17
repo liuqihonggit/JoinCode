@@ -133,24 +133,9 @@ public static partial class PsPathValidation {
         string workingDirectory,
         IReadOnlyList<string> allowedDirectories,
         IReadOnlyList<string> denyDirectories) {
-        // 1. 反引号 — PS 转义字符，无法静态验证
-        if (path.Contains('`')) {
-            var stripped = StripBackticks(path);
-            if (!string.IsNullOrEmpty(stripped)
-                && CheckDenyRuleForGuessedPath(stripped, denyDirectories, workingDirectory) is { } denyResult) {
-                return denyResult;
-            }
-            return PsSecurityResult.Ask($"Path contains backtick escape characters that cannot be statically validated: {path}");
-        }
-
-        // 2. :: 提供程序路径 — FileSystem::/etc/passwd 等
-        if (path.Contains("::")) {
-            var afterProvider = ExtractAfterProvider(path);
-            if (!string.IsNullOrEmpty(afterProvider)
-                && CheckDenyRuleForGuessedPath(afterProvider, denyDirectories, workingDirectory) is { } providerDenyResult) {
-                return providerDenyResult;
-            }
-            return PsSecurityResult.Ask($"Path uses provider-qualified syntax which cannot be fully validated: {path}");
+        var unsafeSyntax = CheckBacktickAndProviderSyntax(path, denyDirectories, workingDirectory);
+        if (unsafeSyntax is not null) {
+            return unsafeSyntax;
         }
 
         // 3. UNC 路径 — 可触发网络请求泄露凭据
@@ -158,14 +143,9 @@ public static partial class PsPathValidation {
             return PsSecurityResult.Deny($"UNC path is not allowed as it may trigger network authentication: {path}", path);
         }
 
-        // 4. 变量扩展 — 运行时展开无法静态验证
-        if (path.Contains('$') || path.Contains('%')) {
-            return PsSecurityResult.Ask($"Path contains variable expansion that cannot be statically validated: {path}");
-        }
-
-        // 5. 非文件系统提供程序路径 — env:、HKLM:、alias: 等
-        if (IsNonFileSystemProviderPath(path)) {
-            return PsSecurityResult.Ask($"Path references a non-filesystem PowerShell provider: {path}");
+        var variableSyntax = CheckVariableOrProviderSyntax(path);
+        if (variableSyntax is not null) {
+            return variableSyntax;
         }
 
         // 6. Glob 模式（写操作）— 写操作中禁止通配符
@@ -198,6 +178,47 @@ public static partial class PsPathValidation {
         }
 
         return IsPathAllowed(fullResolvedPath, operationType, allowedDirectories, denyDirectories, workingDirectory);
+    }
+
+    private static PsSecurityResult? CheckBacktickAndProviderSyntax(
+        string path,
+        IReadOnlyList<string> denyDirectories,
+        string workingDirectory) {
+        // 1. 反引号 — PS 转义字符，无法静态验证
+        if (path.Contains('`')) {
+            var stripped = StripBackticks(path);
+            if (!string.IsNullOrEmpty(stripped)
+                && CheckDenyRuleForGuessedPath(stripped, denyDirectories, workingDirectory) is { } denyResult) {
+                return denyResult;
+            }
+            return PsSecurityResult.Ask($"Path contains backtick escape characters that cannot be statically validated: {path}");
+        }
+
+        // 2. :: 提供程序路径 — FileSystem::/etc/passwd 等
+        if (path.Contains("::")) {
+            var afterProvider = ExtractAfterProvider(path);
+            if (!string.IsNullOrEmpty(afterProvider)
+                && CheckDenyRuleForGuessedPath(afterProvider, denyDirectories, workingDirectory) is { } providerDenyResult) {
+                return providerDenyResult;
+            }
+            return PsSecurityResult.Ask($"Path uses provider-qualified syntax which cannot be fully validated: {path}");
+        }
+
+        return null;
+    }
+
+    private static PsSecurityResult? CheckVariableOrProviderSyntax(string path) {
+        // 4. 变量扩展 — 运行时展开无法静态验证
+        if (path.Contains('$') || path.Contains('%')) {
+            return PsSecurityResult.Ask($"Path contains variable expansion that cannot be statically validated: {path}");
+        }
+
+        // 5. 非文件系统提供程序路径 — env:、HKLM:、alias: 等
+        if (IsNonFileSystemProviderPath(path)) {
+            return PsSecurityResult.Ask($"Path references a non-filesystem PowerShell provider: {path}");
+        }
+
+        return null;
     }
 
     /// <summary>

@@ -90,10 +90,7 @@ public class PlanModeToolHandlers {
         }
 
         // 对齐 TS AllowedPrompt: 将 Dictionary[] 转换为结构化 AllowedPrompt[]
-        var typedPrompts = allowed_prompts?.Select(d => new AllowedPrompt {
-            Tool = d.TryGetValue("tool", out var toolEl) ? toolEl.GetString() ?? AllowedPromptToolEnumConstants.Bash : AllowedPromptToolEnumConstants.Bash,
-            Prompt = d.TryGetValue("prompt", out var promptEl) ? promptEl.GetString() ?? "" : ""
-        }).ToArray();
+        var typedPrompts = ConvertAllowedPrompts(allowed_prompts);
 
         var result = await _planModeManager.ExitPlanModeAsync(
             execute_remaining_steps ?? false,
@@ -110,18 +107,33 @@ public class PlanModeToolHandlers {
         // 对齐 TS: teammate 退出 PlanMode 时等待 leader 审批
         // TS 返回 { awaitingLeaderApproval: true, requestId, plan, filePath }
         if (result.AwaitingLeaderApproval) {
-            var approvalSb = new System.Text.StringBuilder();
-            approvalSb.AppendLine("Plan approval request sent to team lead. Waiting for approval...");
-            if (!string.IsNullOrEmpty(result.ApprovalRequestId))
-                approvalSb.AppendLine($"Approval Request ID: {result.ApprovalRequestId}");
-            if (!string.IsNullOrEmpty(result.PlanFileContent)) {
-                approvalSb.AppendLine();
-                approvalSb.AppendLine("Plan content:");
-                approvalSb.AppendLine(result.PlanFileContent);
-            }
-            return ToolResultBuilder.Success().WithText(approvalSb.ToString()).Build();
+            return BuildAwaitingLeaderApprovalResult(result);
         }
 
+        return BuildPlanApprovedResult(result);
+    }
+
+    private static AllowedPrompt[]? ConvertAllowedPrompts(Dictionary<string, JsonElement>[]? allowedPrompts) {
+        return allowedPrompts?.Select(d => new AllowedPrompt {
+            Tool = d.TryGetValue("tool", out var toolEl) ? toolEl.GetString() ?? AllowedPromptToolEnumConstants.Bash : AllowedPromptToolEnumConstants.Bash,
+            Prompt = d.TryGetValue("prompt", out var promptEl) ? promptEl.GetString() ?? "" : ""
+        }).ToArray();
+    }
+
+    private static ToolResult BuildAwaitingLeaderApprovalResult(PlanOperationResult result) {
+        var approvalSb = new System.Text.StringBuilder();
+        approvalSb.AppendLine("Plan approval request sent to team lead. Waiting for approval...");
+        if (!string.IsNullOrEmpty(result.ApprovalRequestId))
+            approvalSb.AppendLine($"Approval Request ID: {result.ApprovalRequestId}");
+        if (!string.IsNullOrEmpty(result.PlanFileContent)) {
+            approvalSb.AppendLine();
+            approvalSb.AppendLine("Plan content:");
+            approvalSb.AppendLine(result.PlanFileContent);
+        }
+        return ToolResultBuilder.Success().WithText(approvalSb.ToString()).Build();
+    }
+
+    private static ToolResult BuildPlanApprovedResult(PlanOperationResult result) {
         var sb = new System.Text.StringBuilder();
         // 对齐 TS mapToolResult: planWasEdited 标记
         var editedTag = result.PlanState?.WasEditedByUser == true ? " (edited by user)" : "";

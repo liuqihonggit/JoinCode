@@ -63,47 +63,7 @@ public sealed class RoomCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            switch (action) {
-                case "":
-                    await DefaultAsync(context, teamManager).ConfigureAwait(false);
-                    break;
-                case "new":
-                    await NewAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "ls":
-                case "list":
-                    await ListAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "in":
-                case "enter":
-                    await EnterAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "say":
-                case "next":
-                    await SayAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "log":
-                case "logs":
-                    await LogAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "who":
-                case "status":
-                    await WhoAsync(context, teamManager, rest).ConfigureAwait(false);
-                    break;
-                case "topup":
-                    await TopUpAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
-                    break;
-                case "rejoin":
-                    await RejoinAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
-                    break;
-                case "model":
-                    await ModelAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
-                    break;
-                default:
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}未知子命令: {action}。{AnsiStyleEnumConstants.Reset}");
-                    PrintHelp();
-                    break;
-            }
+            await DispatchTeamActionAsync(context, action, teamManager, rest).ConfigureAwait(false);
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("已取消");
         } catch (Exception ex) when (ex is not OutOfMemoryException) {
@@ -112,6 +72,50 @@ public sealed class RoomCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private static async Task DispatchTeamActionAsync(ChatCommandContext context, string action, ITeamManager teamManager, string[] rest) {
+        switch (action) {
+            case "":
+                await DefaultAsync(context, teamManager).ConfigureAwait(false);
+                break;
+            case "new":
+                await NewAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "ls":
+            case "list":
+                await ListAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "in":
+            case "enter":
+                await EnterAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "say":
+            case "next":
+                await SayAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "log":
+            case "logs":
+                await LogAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "who":
+            case "status":
+                await WhoAsync(context, teamManager, rest).ConfigureAwait(false);
+                break;
+            case "topup":
+                await TopUpAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
+                break;
+            case "rejoin":
+                await RejoinAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
+                break;
+            case "model":
+                await ModelAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
+                break;
+            default:
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知子命令: {action}。{AnsiStyleEnumConstants.Reset}");
+                PrintHelp();
+                break;
+        }
     }
 
     /// <summary>
@@ -486,46 +490,9 @@ public sealed class RoomCommand : ChatCommandBase {
             return;
         }
 
-        string? endpoint = null;
-        string? provider = null;
-        decimal? quota = null;
-
-        for (var i = 2; i < rest.Length; i++) {
-            var flag = rest[i];
-            var value = i + 1 < rest.Length ? rest[i + 1] : null;
-            switch (flag) {
-                case "--endpoint":
-                case "-e":
-                    if (string.IsNullOrWhiteSpace(value) || value.StartsWith("-", StringComparison.Ordinal)) {
-                        TerminalHelper.WriteLine($"{TerminalColors.Error}--endpoint 需要一个 URL{AnsiStyleEnumConstants.Reset}");
-                        return;
-                    }
-                    endpoint = value;
-                    i++;
-                    break;
-                case "--provider":
-                case "-p":
-                    if (string.IsNullOrWhiteSpace(value) || value.StartsWith("-", StringComparison.Ordinal)) {
-                        TerminalHelper.WriteLine($"{TerminalColors.Error}--provider 需要一个协议名或供应商标识（如 openai-compatible / deepseek）{AnsiStyleEnumConstants.Reset}");
-                        return;
-                    }
-                    provider = value;
-                    i++;
-                    break;
-                case "--quota":
-                case "-q":
-                    if (value is null || !decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) || parsed < 0m) {
-                        TerminalHelper.WriteLine($"{TerminalColors.Error}--quota 应为非负数字{AnsiStyleEnumConstants.Reset}");
-                        return;
-                    }
-                    quota = parsed;
-                    i++;
-                    break;
-                default:
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}不认识的参数: {flag}{AnsiStyleEnumConstants.Reset}");
-                    TerminalHelper.WriteLine("  可用: --endpoint URL / --provider 协议 / --quota 金额");
-                    return;
-            }
+        var (optionsOk, endpoint, provider, quota) = ParseModelOptions(rest);
+        if (!optionsOk) {
+            return;
         }
 
         var patch = new MemberModelPatch {
@@ -539,6 +506,51 @@ public sealed class RoomCommand : ChatCommandBase {
             .SetModelAsync(teamManager, team.TeamId, rest[0], patch, null, cancellationToken)
             .ConfigureAwait(false);
         PrintOutcome(outcome);
+    }
+
+    private static (bool Ok, string? Endpoint, string? Provider, decimal? Quota) ParseModelOptions(string[] rest) {
+        string? endpoint = null;
+        string? provider = null;
+        decimal? quota = null;
+
+        for (var i = 2; i < rest.Length; i++) {
+            var flag = rest[i];
+            var value = i + 1 < rest.Length ? rest[i + 1] : null;
+            switch (flag) {
+                case "--endpoint":
+                case "-e":
+                    if (string.IsNullOrWhiteSpace(value) || value.StartsWith("-", StringComparison.Ordinal)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}--endpoint 需要一个 URL{AnsiStyleEnumConstants.Reset}");
+                        return (false, null, null, null);
+                    }
+                    endpoint = value;
+                    i++;
+                    break;
+                case "--provider":
+                case "-p":
+                    if (string.IsNullOrWhiteSpace(value) || value.StartsWith("-", StringComparison.Ordinal)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}--provider 需要一个协议名或供应商标识（如 openai-compatible / deepseek）{AnsiStyleEnumConstants.Reset}");
+                        return (false, null, null, null);
+                    }
+                    provider = value;
+                    i++;
+                    break;
+                case "--quota":
+                case "-q":
+                    if (value is null || !decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) || parsed < 0m) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}--quota 应为非负数字{AnsiStyleEnumConstants.Reset}");
+                        return (false, null, null, null);
+                    }
+                    quota = parsed;
+                    i++;
+                    break;
+                default:
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}不认识的参数: {flag}{AnsiStyleEnumConstants.Reset}");
+                    TerminalHelper.WriteLine("  可用: --endpoint URL / --provider 协议 / --quota 金额");
+                    return (false, null, null, null);
+            }
+        }
+        return (true, endpoint, provider, quota);
     }
 
     /// <summary>

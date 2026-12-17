@@ -244,22 +244,10 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
             ct.ThrowIfCancellationRequested();
 
             if (!_processManager!.IsRunning) {
-                var exitOutput = await WaitForOutputAfterExitAsync(TimeSpan.FromSeconds(2), ct).ConfigureAwait(true);
-                if (exitOutput.Length > 0) {
-                    _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出（NonInteractive），输出长度={Len}", exitOutput.Length);
-                    return exitOutput;
-                }
-                var exitError = await CaptureStderrAsync().ConfigureAwait(true);
-                if (exitError.Contains("[AI对话结束]", StringComparison.Ordinal)) {
-                    _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出，stderr含[AI对话结束]，视为成功");
-                    return string.Empty;
-                }
-                if (!string.IsNullOrWhiteSpace(exitError)) {
-                    _logger.LogWarning("[DualRoleRunner] jcc.exe 进程已退出，stdout为空但stderr有内容，返回stderr作为输出");
-                    return exitError;
-                }
+                var (output, _) = await ResolveExitedProcessOutputAsync("NonInteractive", returnStderrAsOutput: true, ct).ConfigureAwait(true);
+                if (output is not null) return output;
                 _logger.LogError("[DualRoleRunner] jcc.exe 进程已退出且无输出，stderr为空");
-                throw new InvalidOperationException($"[GEN019] jcc.exe 进程已退出且无输出, stderr为空");
+                throw new InvalidOperationException("[GEN019] jcc.exe 进程已退出且无输出, stderr为空");
             }
 
             var incrementalStderr = await CaptureStderrIncrementalAsync().ConfigureAwait(true);
@@ -290,20 +278,31 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         }
 
         if (!_processManager!.IsRunning) {
-            var exitOutput = await WaitForOutputAfterExitAsync(TimeSpan.FromSeconds(2), ct).ConfigureAwait(true);
-            if (exitOutput.Length > 0) {
-                _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出（NonInteractive 超时后），输出长度={Len}", exitOutput.Length);
-                return exitOutput;
-            }
-            var exitError = await CaptureStderrAsync().ConfigureAwait(true);
-            if (exitError.Contains("[AI对话结束]", StringComparison.Ordinal)) {
-                _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出（超时后），stderr含[AI对话结束]，视为成功");
-                return string.Empty;
-            }
+            var (output, exitError) = await ResolveExitedProcessOutputAsync("NonInteractive 超时后", returnStderrAsOutput: false, ct).ConfigureAwait(true);
+            if (output is not null) return output;
             throw new InvalidOperationException($"[GEN020] jcc.exe 进程已退出且无输出, stderr={exitError}");
         }
 
         return await _processManager!.GetOutputAsync().ConfigureAwait(true);
+    }
+
+    private async Task<(string? Output, string Stderr)> ResolveExitedProcessOutputAsync(
+        string label, bool returnStderrAsOutput, CancellationToken ct) {
+        var exitOutput = await WaitForOutputAfterExitAsync(TimeSpan.FromSeconds(2), ct).ConfigureAwait(true);
+        if (exitOutput.Length > 0) {
+            _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出（{Label}），输出长度={Len}", label, exitOutput.Length);
+            return (exitOutput, string.Empty);
+        }
+        var exitError = await CaptureStderrAsync().ConfigureAwait(true);
+        if (exitError.Contains("[AI对话结束]", StringComparison.Ordinal)) {
+            _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出，stderr含[AI对话结束]，视为成功");
+            return (string.Empty, exitError);
+        }
+        if (returnStderrAsOutput && !string.IsNullOrWhiteSpace(exitError)) {
+            _logger.LogWarning("[DualRoleRunner] jcc.exe 进程已退出，stdout为空但stderr有内容，返回stderr作为输出");
+            return (exitError, exitError);
+        }
+        return (null, exitError);
     }
 
     /// <summary>
@@ -386,38 +385,58 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         await WaitForProcessReadyAsync(ct).ConfigureAwait(true);
 
         for (var i = 0; i < script.Turns.Count; i++) {
-            var turn = script.Turns[i];
-            _logger.LogInformation("[DualRoleRunner] Turn {Index}/{Total}: UserInput=\"{Input}\"",
-                i + 1, script.Turns.Count, turn.UserInput);
-
-            await _processManager!.ClearOutputAsync().ConfigureAwait(true);
-            var seq = (ulong)(i + 1);
-            var submitJson = JsonSerializer.Serialize(new BridgeRequest.Submit(turn.UserInput) { Seq = seq }, BridgeJsonContext.Safe.BridgeRequest);
-            await _processManager.SendAsync(submitJson, ct).ConfigureAwait(true);
-
-            var events = await WaitForTurnCompletedAsync(turn.ResponseTimeout, ct, i + 1, script.Turns.Count, seq).ConfigureAwait(true);
-            var output = RebuildTextFromEvents(events);
-
-            var record = ConversationOutputParser.Parse(output);
-            var turnRecord = record with { UserInput = turn.UserInput };
-            turnRecords.Add(turnRecord);
-
-            var turnAsserts = ConversationOutputParser.EvaluateAsserts(record, turn.Asserts);
-            assertResults.AddRange(turnAsserts);
-
-            foreach (var ar in turnAsserts.Where(a => !a.IsPassed)) {
-                _logger.LogWarning("[DualRoleRunner] 断言失败: {Type} Expected=\"{Expected}\" Actual=\"{Actual}\" Desc=\"{Desc}\"",
-                    ar.Type, ar.Expected, ar.ActualValue?[..Math.Min(100, ar.ActualValue.Length)], ar.Description);
-            }
-
-            if (script.DumpMessages) {
-                DumpTurnRecord(script.Name, i, turnRecord, turnRecords);
-            }
+            await RunInteractiveTurnAsync(script, i, script.Turns[i], turnRecords, assertResults, ct).ConfigureAwait(true);
         }
 
         var stderrOutput = await CaptureStderrAsync().ConfigureAwait(true);
         LogStepComponents(stderrOutput);
 
+        await SendQuitAsync(ct).ConfigureAwait(true);
+
+        return new ConversationResult {
+            ScriptName = script.Name,
+            TurnRecords = turnRecords,
+            AssertResults = assertResults,
+            StderrOutput = stderrOutput
+        };
+    }
+
+    private async Task RunInteractiveTurnAsync(
+        ConversationScript script,
+        int index,
+        ConversationTurn turn,
+        List<ConversationTurnRecord> turnRecords,
+        List<AssertResult> assertResults,
+        CancellationToken ct) {
+        _logger.LogInformation("[DualRoleRunner] Turn {Index}/{Total}: UserInput=\"{Input}\"",
+            index + 1, script.Turns.Count, turn.UserInput);
+
+        await _processManager!.ClearOutputAsync().ConfigureAwait(true);
+        var seq = (ulong)(index + 1);
+        var submitJson = JsonSerializer.Serialize(new BridgeRequest.Submit(turn.UserInput) { Seq = seq }, BridgeJsonContext.Safe.BridgeRequest);
+        await _processManager.SendAsync(submitJson, ct).ConfigureAwait(true);
+
+        var events = await WaitForTurnCompletedAsync(turn.ResponseTimeout, ct, index + 1, script.Turns.Count, seq).ConfigureAwait(true);
+        var output = RebuildTextFromEvents(events);
+
+        var record = ConversationOutputParser.Parse(output);
+        var turnRecord = record with { UserInput = turn.UserInput };
+        turnRecords.Add(turnRecord);
+
+        var turnAsserts = ConversationOutputParser.EvaluateAsserts(record, turn.Asserts);
+        assertResults.AddRange(turnAsserts);
+
+        foreach (var ar in turnAsserts.Where(a => !a.IsPassed)) {
+            _logger.LogWarning("[DualRoleRunner] 断言失败: {Type} Expected=\"{Expected}\" Actual=\"{Actual}\" Desc=\"{Desc}\"",
+                ar.Type, ar.Expected, ar.ActualValue?[..Math.Min(100, ar.ActualValue.Length)], ar.Description);
+        }
+
+        if (script.DumpMessages) {
+            DumpTurnRecord(script.Name, index, turnRecord, turnRecords);
+        }
+    }
+
+    private async Task SendQuitAsync(CancellationToken ct) {
         try {
             var quitJson = JsonSerializer.Serialize(new BridgeRequest.Quit(), BridgeJsonContext.Safe.BridgeRequest);
             await _processManager!.SendAsync(quitJson, ct).ConfigureAwait(true);
@@ -431,13 +450,6 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         } catch (Exception ex) {
             _logger.LogDebug(ex, "[DualRoleRunner] 退出时异常（可忽略）");
         }
-
-        return new ConversationResult {
-            ScriptName = script.Name,
-            TurnRecords = turnRecords,
-            AssertResults = assertResults,
-            StderrOutput = stderrOutput
-        };
     }
 
     /// <summary>等待 bridge_serve turn_completed 事件，收集回合内所有 BridgeEvent。ADR 0150 — 验证 ack_seq 关联请求 seq。</summary>
@@ -648,11 +660,36 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         sb.AppendLine("  \"default_response\": \"(script exhausted)\",");
         sb.AppendLine("  \"scripted_turns\": [");
 
+        AppendTurnEntries(sb, script);
+
+        sb.AppendLine();
+        // 追加额外脚本轮次 — 用于子进程（subagent）的 LLM 调用
+        if (script.MockServerExtraTurns is { Count: > 0 }) {
+            foreach (var extraTurn in script.MockServerExtraTurns) {
+                sb.AppendLine(",");
+                AppendMockTurn(sb,
+                    !string.IsNullOrEmpty(extraTurn.AiResponse.ThinkingContent) ? extraTurn.AiResponse.ThinkingContent : null,
+                    toolCalls: extraTurn.AiResponse.ToolCalls,
+                    textResponse: extraTurn.AiResponse.TextResponse,
+                    followUp: extraTurn.AiResponse.FollowUpText);
+            }
+        } else if (script.MockServerExtraTextResponses is { Count: > 0 }) {
+            foreach (var extraText in script.MockServerExtraTextResponses) {
+                sb.AppendLine(",");
+                AppendMockTurn(sb, thinkingContent: null, toolCalls: null, textResponse: extraText, followUp: null);
+            }
+        }
+
+        sb.AppendLine("  ]");
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    private void AppendTurnEntries(StringBuilder sb, ConversationScript script) {
         var isFirst = true;
         for (var i = 0; i < script.Turns.Count; i++) {
             var turn = script.Turns[i];
             var hasToolCalls = turn.AiResponse.ToolCalls is { Count: > 0 };
-            var hasText = !string.IsNullOrEmpty(turn.AiResponse.TextResponse);
             var hasFollowUp = !string.IsNullOrEmpty(turn.AiResponse.FollowUpText);
             var hasThinking = !string.IsNullOrEmpty(turn.AiResponse.ThinkingContent);
 
@@ -684,28 +721,6 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
                     httpStatusCode: turn.AiResponse.HttpStatusCode);
             }
         }
-
-        sb.AppendLine();
-        // 追加额外脚本轮次 — 用于子进程（subagent）的 LLM 调用
-        if (script.MockServerExtraTurns is { Count: > 0 }) {
-            foreach (var extraTurn in script.MockServerExtraTurns) {
-                sb.AppendLine(",");
-                AppendMockTurn(sb,
-                    !string.IsNullOrEmpty(extraTurn.AiResponse.ThinkingContent) ? extraTurn.AiResponse.ThinkingContent : null,
-                    toolCalls: extraTurn.AiResponse.ToolCalls,
-                    textResponse: extraTurn.AiResponse.TextResponse,
-                    followUp: extraTurn.AiResponse.FollowUpText);
-            }
-        } else if (script.MockServerExtraTextResponses is { Count: > 0 }) {
-            foreach (var extraText in script.MockServerExtraTextResponses) {
-                sb.AppendLine(",");
-                AppendMockTurn(sb, thinkingContent: null, toolCalls: null, textResponse: extraText, followUp: null);
-            }
-        }
-
-        sb.AppendLine("  ]");
-        sb.AppendLine("}");
-        return sb.ToString();
     }
 
     /// <summary>
@@ -766,52 +781,11 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         var mockServerExe = ResolveMockServerPath();
         _logger.LogInformation("[DualRoleRunner] MockServer.exe 路径: {Path}", mockServerExe);
 
-        var startInfo = new ProcessStartInfo {
-            FileName = mockServerExe,
-            Arguments = $"--config \"{configPath}\" --port 0 --no-open-browser",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            StandardOutputEncoding = System.Text.Encoding.UTF8,
-            StandardErrorEncoding = System.Text.Encoding.UTF8,
-            WorkingDirectory = Path.GetDirectoryName(mockServerExe) ?? _fs.GetCurrentDirectory()
-        };
-
-        _mockServerProcess = new Process { StartInfo = startInfo };
+        _mockServerProcess = new Process { StartInfo = BuildMockServerStartInfo(mockServerExe, configPath) };
 
         var readyTcs = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        // 根据供应商类型计算就绪标记
-        var serverName = _activeProvider switch {
-            VendorKind.OpenAi => "OpenAI",
-            VendorKind.Anthropic => "Anthropic",
-            VendorKind.DeepSeek => "DeepSeek",
-            _ => "OpenAI"
-        };
-        var readyMarker = $"[{serverName}]   URL:";
-
-        _onMockOutput = (_, e) => {
-            if (string.IsNullOrEmpty(e.Data)) return;
-            _logger.LogTrace("[MockServer] {Line}", e.Data);
-
-            var idx = e.Data.IndexOf(readyMarker, StringComparison.OrdinalIgnoreCase);
-            if (idx >= 0 && _mockServerProcess is not null) {
-                var urlPart = e.Data[(idx + readyMarker.Length)..].Trim();
-                // 解析 http://localhost:{port}/ 中的端口
-                var match = Regex.Match(urlPart, @":(\d+)/?");
-                if (match.Success && int.TryParse(match.Groups[1].Value, out var port)) {
-                    readyTcs.TrySetResult(port);
-                }
-            }
-        };
+        (_onMockOutput, _onMockError) = CreateMockServerOutputHandlers(readyTcs);
         _mockServerProcess.OutputDataReceived += _onMockOutput;
-
-        _onMockError = (_, e) => {
-            if (!string.IsNullOrEmpty(e.Data)) {
-                _logger.LogTrace("[MockServer:ERR] {Line}", e.Data);
-            }
-        };
         _mockServerProcess.ErrorDataReceived += _onMockError;
 
         if (!_mockServerProcess.Start()) {
@@ -835,6 +809,52 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
             var stderr = _mockServerProcess.HasExited ? "(进程已退出)" : "(进程仍在运行)";
             throw new InvalidOperationException($"[GEN028] 等待 MockServer 就绪超时（25s），供应商={_activeProvider}，{stderr}");
         }
+    }
+
+    private ProcessStartInfo BuildMockServerStartInfo(string mockServerExe, string configPath) =>
+        new() {
+            FileName = mockServerExe,
+            Arguments = $"--config \"{configPath}\" --port 0 --no-open-browser",
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
+            WorkingDirectory = Path.GetDirectoryName(mockServerExe) ?? _fs.GetCurrentDirectory()
+        };
+
+    private (DataReceivedEventHandler Output, DataReceivedEventHandler Error) CreateMockServerOutputHandlers(TaskCompletionSource<int> readyTcs) {
+        // 根据供应商类型计算就绪标记
+        var serverName = _activeProvider switch {
+            VendorKind.OpenAi => "OpenAI",
+            VendorKind.Anthropic => "Anthropic",
+            VendorKind.DeepSeek => "DeepSeek",
+            _ => "OpenAI"
+        };
+        var readyMarker = $"[{serverName}]   URL:";
+
+        DataReceivedEventHandler onOutput = (_, e) => {
+            if (string.IsNullOrEmpty(e.Data)) return;
+            _logger.LogTrace("[MockServer] {Line}", e.Data);
+
+            var idx = e.Data.IndexOf(readyMarker, StringComparison.OrdinalIgnoreCase);
+            if (idx >= 0 && _mockServerProcess is not null) {
+                var urlPart = e.Data[(idx + readyMarker.Length)..].Trim();
+                // 解析 http://localhost:{port}/ 中的端口
+                var match = Regex.Match(urlPart, @":(\d+)/?");
+                if (match.Success && int.TryParse(match.Groups[1].Value, out var port)) {
+                    readyTcs.TrySetResult(port);
+                }
+            }
+        };
+
+        DataReceivedEventHandler onError = (_, e) => {
+            if (!string.IsNullOrEmpty(e.Data)) {
+                _logger.LogTrace("[MockServer:ERR] {Line}", e.Data);
+            }
+        };
+        return (onOutput, onError);
     }
 
     /// <summary>

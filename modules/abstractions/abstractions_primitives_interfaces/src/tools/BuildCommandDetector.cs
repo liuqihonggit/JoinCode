@@ -75,51 +75,55 @@ public static class BuildCommandDetector {
                 continue;
             }
 
-            switch (ch) {
-                case '\'' or '"':
-                    quote = ch;
-                    builder.Append(ch);
-                    continue;
-                case '(':
-                    parens++;
-                    builder.Append(ch);
-                    continue;
-                case ')':
-                    if (parens > 0)
-                        parens--;
-                    builder.Append(ch);
-                    continue;
-                case ';' or '\n' or '\r' when parens == 0:
-                    Flush();
-                    continue;
-                case '&' when parens == 0:
-                    if (index + 1 < text.Length && text[index + 1] == '&') {
-                        Flush();
-                        index++;
-                        continue;
-                    }
-                    builder.Append(ch);
-                    continue;
-                case '|' when parens == 0:
-                    Flush();
-                    if (index + 1 < text.Length && text[index + 1] == '|')
-                        index++;
-                    continue;
-                default:
-                    builder.Append(ch);
-                    continue;
+            if (ch is '\'' or '"') { quote = ch; builder.Append(ch); continue; }
+            if (ch == '(') { parens++; builder.Append(ch); continue; }
+            if (ch == ')') {
+                if (parens > 0)
+                    parens--;
+                builder.Append(ch);
+                continue;
             }
+            if (TryConsumeSeparator(text, ref index, parens, builder, segments))
+                continue;
+
+            builder.Append(ch);
         }
 
-        Flush();
+        FlushSegment(builder, segments);
         return segments;
+    }
 
-        void Flush() {
-            var value = builder.ToString().Trim();
-            if (value.Length > 0)
-                segments.Add(value);
-            builder.Clear();
+    private static bool TryConsumeSeparator(
+        string text, ref int index, int parens, StringBuilder builder, List<string> segments) {
+        if (parens != 0)
+            return false;
+
+        switch (text[index]) {
+            case ';' or '\n' or '\r':
+                FlushSegment(builder, segments);
+                return true;
+            case '&':
+                if (index + 1 < text.Length && text[index + 1] == '&') {
+                    FlushSegment(builder, segments);
+                    index++;
+                    return true;
+                }
+                return false;
+            case '|':
+                FlushSegment(builder, segments);
+                if (index + 1 < text.Length && text[index + 1] == '|')
+                    index++;
+                return true;
+            default:
+                return false;
         }
+    }
+
+    private static void FlushSegment(StringBuilder builder, List<string> segments) {
+        var value = builder.ToString().Trim();
+        if (value.Length > 0)
+            segments.Add(value);
+        builder.Clear();
     }
 
     private static bool TryMatchSegment(string segment, int depth, out string coreCommand) {

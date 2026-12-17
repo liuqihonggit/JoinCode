@@ -52,38 +52,8 @@ public sealed partial class GdiScreenCaptureService : ServiceEntity, IScreenCapt
             if (Gdi32NativeMethods.BitBlt(hdcMem, 0, 0, width, height, hdcScreen, x, y, NativeConstants.SRCCOPY) == IntPtr.Zero)
                 return string.Empty;
 
-            var bmi = new BITMAPINFO {
-                bmiHeader = new BITMAPINFOHEADER {
-                    biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>(),
-                    biWidth = width,
-                    biHeight = -height,
-                    biPlanes = 1,
-                    biBitCount = 32,
-                    biCompression = 0,
-                    biSizeImage = (uint)(width * height * 4)
-                }
-            };
-
-            var bytes = new byte[width * height * 4];
-            var pinned = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-            try {
-                Gdi32NativeMethods.GetDIBits(hdcMem, hBitmap, 0, height, pinned.AddrOfPinnedObject(), ref bmi, NativeConstants.DIB_RGB_COLORS);
-            } finally {
-                pinned.Free();
-            }
-
-            for (var i = 3; i < bytes.Length; i += 4) bytes[i] = 255;
-
-            using var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
-            var pixelsHandle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-            try {
-                bitmap.SetPixels(pixelsHandle.AddrOfPinnedObject());
-            } finally {
-                pixelsHandle.Free();
-            }
-            using var image = SKImage.FromBitmap(bitmap);
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
-            return Convert.ToBase64String(data.ToArray());
+            var bytes = CapturePixels(hdcMem, hBitmap, width, height);
+            return EncodePngBase64(bytes, width, height);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "截图失败: ({X},{Y},{W},{H})", x, y, width, height);
             return string.Empty;
@@ -93,5 +63,43 @@ public sealed partial class GdiScreenCaptureService : ServiceEntity, IScreenCapt
             if (hdcMem != IntPtr.Zero) Gdi32NativeMethods.DeleteDC(hdcMem);
             User32NativeMethods.ReleaseDC(IntPtr.Zero, hdcScreen);
         }
+    }
+
+    private static byte[] CapturePixels(IntPtr hdcMem, IntPtr hBitmap, int width, int height) {
+        var bmi = new BITMAPINFO {
+            bmiHeader = new BITMAPINFOHEADER {
+                biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>(),
+                biWidth = width,
+                biHeight = -height,
+                biPlanes = 1,
+                biBitCount = 32,
+                biCompression = 0,
+                biSizeImage = (uint)(width * height * 4)
+            }
+        };
+
+        var bytes = new byte[width * height * 4];
+        var pinned = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+        try {
+            Gdi32NativeMethods.GetDIBits(hdcMem, hBitmap, 0, height, pinned.AddrOfPinnedObject(), ref bmi, NativeConstants.DIB_RGB_COLORS);
+        } finally {
+            pinned.Free();
+        }
+
+        for (var i = 3; i < bytes.Length; i += 4) bytes[i] = 255;
+        return bytes;
+    }
+
+    private static string EncodePngBase64(byte[] bytes, int width, int height) {
+        using var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var pixelsHandle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+        try {
+            bitmap.SetPixels(pixelsHandle.AddrOfPinnedObject());
+        } finally {
+            pixelsHandle.Free();
+        }
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return Convert.ToBase64String(data.ToArray());
     }
 }

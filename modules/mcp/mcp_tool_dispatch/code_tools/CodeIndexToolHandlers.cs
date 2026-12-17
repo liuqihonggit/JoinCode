@@ -379,6 +379,24 @@ public sealed partial class CodeIndexToolHandlers {
             .ToList();
         if (fqnsToExpand.Count == 0) return expanded;
 
+        var neighborFqns = await CollectNeighborFqnsAsync(fqnsToExpand, fqnToScore, existingFqns, ct).ConfigureAwait(false);
+
+        var distinctNeighbors = neighborFqns
+            .GroupBy(n => n.Fqn, StringComparer.Ordinal)
+            .Select(g => g.First())
+            .Take(topK)
+            .ToList();
+        if (distinctNeighbors.Count == 0) return expanded;
+
+        await AddNeighborResultsAsync(expanded, distinctNeighbors, existingFqns, expansionTarget, ct).ConfigureAwait(false);
+        return expanded;
+    }
+
+    private async Task<List<(string Fqn, float BaseScore)>> CollectNeighborFqnsAsync(
+        List<string> fqnsToExpand,
+        Dictionary<string, float> fqnToScore,
+        HashSet<string> existingFqns,
+        CancellationToken ct) {
         var graphTasks = fqnsToExpand.Select(async fqn => {
             var callees = await _indexer.CallGraph.GetCalleesAsync(fqn, ct).ConfigureAwait(false);
             var callers = await _indexer.CallGraph.GetCallersAsync(fqn, ct).ConfigureAwait(false);
@@ -399,14 +417,15 @@ public sealed partial class CodeIndexToolHandlers {
                     neighborFqns.Add((edge.CallerSymbol, baseScore));
             }
         }
+        return neighborFqns;
+    }
 
-        var distinctNeighbors = neighborFqns
-            .GroupBy(n => n.Fqn, StringComparer.Ordinal)
-            .Select(g => g.First())
-            .Take(topK)
-            .ToList();
-        if (distinctNeighbors.Count == 0) return expanded;
-
+    private async Task AddNeighborResultsAsync(
+        List<ChunkSearchResult> expanded,
+        List<(string Fqn, float BaseScore)> distinctNeighbors,
+        HashSet<string> existingFqns,
+        int expansionTarget,
+        CancellationToken ct) {
         var symTasks = distinctNeighbors.Select(async n => {
             var result = await _indexer.Searcher.SearchAsync(n.Fqn, ct).ConfigureAwait(false);
             return (n.BaseScore, result);
@@ -429,8 +448,6 @@ public sealed partial class CodeIndexToolHandlers {
                 ContainedSymbolFqns = [sym.FullyQualifiedName]
             });
         }
-
-        return expanded;
     }
 
     private async Task AppendGraphRelationsAsync(StringBuilder sb, string fqn, CancellationToken ct) {

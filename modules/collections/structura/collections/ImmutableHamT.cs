@@ -446,15 +446,23 @@ public sealed class ImmutableHamT<TKey, TValue> : IReadOnlyDictionary<TKey, TVal
     }
 
     private static Node MergeLeaves(int shift, uint hash1, Node node1, uint hash2, Node node2) {
+        // 先下钻到两个哈希首次分歧的层级，再自内向外重建 BitmapNode 链（迭代替代递归）
+        var commonDepth = 0;
+        while (((int)(hash1 >> shift) & Mask) == ((int)(hash2 >> shift) & Mask)) {
+            shift += Bits;
+            commonDepth++;
+        }
+
         var idx1 = (int)(hash1 >> shift) & Mask;
         var idx2 = (int)(hash2 >> shift) & Mask;
-        if (idx1 == idx2) {
-            var subNode = MergeLeaves(shift + Bits, hash1, node1, hash2, node2);
-            return new BitmapNode(1 << idx1, new[] { subNode });
-        }
         var bitmap = (1 << idx1) | (1 << idx2);
-        var children = idx1 < idx2 ? new[] { node1, node2 } : new[] { node2, node1 };
-        return new BitmapNode(bitmap, children);
+        Node node = new BitmapNode(bitmap, idx1 < idx2 ? new[] { node1, node2 } : new[] { node2, node1 });
+
+        for (var i = 0; i < commonDepth; i++) {
+            shift -= Bits;
+            node = new BitmapNode(1 << ((int)(hash1 >> shift) & Mask), new[] { node });
+        }
+        return node;
     }
 
     /// <summary>创建空实例,使用指定比较器。</summary>

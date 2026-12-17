@@ -22,16 +22,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         startHistory.AddSystemMessage("system prompt");
 
         // 回合结束快照：动态 System 插在对话前（模拟回合中注入的提醒），对话含完整工具轮次
-        var endHistory = new MessageList();
-        endHistory.AddSystemMessage("system prompt");
-        endHistory.AddSystemMessage("dynamic reminder 1");
-        endHistory.AddSystemMessage("dynamic reminder 2");
-        endHistory.AddUserMessage("读取 README");
-        endHistory.Add(new ApiMessage(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata([
-            new ToolCallEntry { Id = "call-1", Name = "read", Arguments = "{}" }
-        ])));
-        endHistory.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata("call-1", "read")));
-        endHistory.AddAssistantMessage("final answer");
+        var endHistory = CreateEndHistoryWithToolTurns();
 
         // 调用序列：1=回合开始 startSnapshot，2=PreProcess 读系统提示词，3=AgentBase 取初始历史，4=PostProcess 取差量快照
         contextManager.SetupSequence(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()))
@@ -62,6 +53,24 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         var result = await controller.StreamResponseAsync("读取 README", CancellationToken.None).ConfigureAwait(true);
 
         Assert.True(result.Succeeded, result.ErrorMessage);
+        VerifyPersistedToolTurns(contextManager, transcript);
+    }
+
+    private static MessageList CreateEndHistoryWithToolTurns() {
+        var endHistory = new MessageList();
+        endHistory.AddSystemMessage("system prompt");
+        endHistory.AddSystemMessage("dynamic reminder 1");
+        endHistory.AddSystemMessage("dynamic reminder 2");
+        endHistory.AddUserMessage("读取 README");
+        endHistory.Add(new ApiMessage(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata([
+            new ToolCallEntry { Id = "call-1", Name = "read", Arguments = "{}" }
+        ])));
+        endHistory.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata("call-1", "read")));
+        endHistory.AddAssistantMessage("final answer");
+        return endHistory;
+    }
+
+    private static void VerifyPersistedToolTurns(Mock<IChatContextManager> contextManager, Mock<ITranscriptService> transcript) {
         // P0：工具轮次必须回写上下文管理器
         contextManager.Verify(c => c.AddAssistantToolCallMessageAsync(
             null, It.IsAny<IReadOnlyDictionary<string, JsonElement>>(), It.IsAny<CancellationToken>()), Times.Once);

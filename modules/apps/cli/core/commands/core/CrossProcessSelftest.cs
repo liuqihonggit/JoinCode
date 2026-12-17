@@ -129,17 +129,7 @@ internal static class CrossProcessSelftest {
             Console.WriteLine($"[crossproc] killed owner pid={worker.Process.Id}, waiting TTL takeover...");
 
             var factory = new JoinCode.Persistence.KvStore.PithosKvStoreLeaseFactory(dataDir);
-            IKvStoreLease? lease = null;
-            while (killedAt.Elapsed < TakeoverWaitTimeout) {
-                var candidate = await factory.AcquireAsync().ConfigureAwait(false);
-                if (!candidate.IsInMemory) {
-                    lease = candidate;
-                    break;
-                }
-                candidate.Dispose();
-                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("CrossProcessSelftest.Delay2Ms")).ConfigureAwait(false);
-            }
-
+            var lease = await WaitForTakeoverLeaseAsync(factory, killedAt).ConfigureAwait(false);
             if (lease is null) {
                 Console.WriteLine("[crossproc] takeover FAIL TTL 内未接管");
                 return false;
@@ -161,33 +151,16 @@ internal static class CrossProcessSelftest {
                 await lease.PutAsync(K("crash:after"), K("after-value")).ConfigureAwait(false);
             }
 
-            using var verify = await factory.AcquireAsync().ConfigureAwait(false);
-            if (verify.IsInMemory) {
-                Console.WriteLine("[crossproc] takeover FAIL 释放后无法立即重新获取磁盘租约");
-                return false;
-            }
-            var after = await verify.GetAsync(K("crash:after")).ConfigureAwait(false);
-            var beforeAgain = await verify.GetAsync(K("crash:before")).ConfigureAwait(false);
-            var pass = beforeAgain is not null && after is not null && S(after) == "after-value";
-            Console.WriteLine(pass
-                ? "[crossproc] takeover data integrity OK (restart recovery + new write survived)"
-                : "[crossproc] takeover FAIL 数据完整性校验失败");
-            return pass;
+            return await VerifyRecoveredDataAsync(factory).ConfigureAwait(false);
         } finally {
             worker.Process.DisposeSafe();
         }
     }
 
-    private static async Task<bool> ValidateOwnershipLogAsync(IFileSystem fs, string ownershipLog, string dataDir) {
-        if (!fs.FileExists(ownershipLog)) {
-            Console.WriteLine("[crossproc] FAIL 所有权日志缺失");
-            return false;
-        }
-
-        var lines = await fs.ReadAllLinesAsync(ownershipLog).ConfigureAwait(false);
+    private static bool ValidateOwnershipEntries(IReadOnlyList<string> lines, out int enters) {
+        enters = 0;
         var inside = false;
         string? owner = null;
-        var enters = 0;
         foreach (var line in lines) {
             if (string.IsNullOrWhiteSpace(line)) continue;
             var parts = line.Split('|');
@@ -216,6 +189,50 @@ internal static class CrossProcessSelftest {
 
         if (inside) {
             Console.WriteLine($"[crossproc] FAIL 所有权日志悬空 enter: {owner}");
+            return false;
+        }
+        return true;
+    }
+
+    private static async Task<IKvStoreLease?> WaitForTakeoverLeaseAsync(
+        JoinCode.Persistence.KvStore.PithosKvStoreLeaseFactory factory,
+        System.Diagnostics.Stopwatch killedAt) {
+        IKvStoreLease? lease = null;
+        while (killedAt.Elapsed < TakeoverWaitTimeout) {
+            var candidate = await factory.AcquireAsync().ConfigureAwait(false);
+            if (!candidate.IsInMemory) {
+                lease = candidate;
+                break;
+            }
+            candidate.Dispose();
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("CrossProcessSelftest.Delay2Ms")).ConfigureAwait(false);
+        }
+        return lease;
+    }
+
+    private static async Task<bool> VerifyRecoveredDataAsync(JoinCode.Persistence.KvStore.PithosKvStoreLeaseFactory factory) {
+        using var verify = await factory.AcquireAsync().ConfigureAwait(false);
+        if (verify.IsInMemory) {
+            Console.WriteLine("[crossproc] takeover FAIL 释放后无法立即重新获取磁盘租约");
+            return false;
+        }
+        var after = await verify.GetAsync(K("crash:after")).ConfigureAwait(false);
+        var beforeAgain = await verify.GetAsync(K("crash:before")).ConfigureAwait(false);
+        var pass = beforeAgain is not null && after is not null && S(after) == "after-value";
+        Console.WriteLine(pass
+            ? "[crossproc] takeover data integrity OK (restart recovery + new write survived)"
+            : "[crossproc] takeover FAIL 数据完整性校验失败");
+        return pass;
+    }
+
+    private static async Task<bool> ValidateOwnershipLogAsync(IFileSystem fs, string ownershipLog, string dataDir) {
+        if (!fs.FileExists(ownershipLog)) {
+            Console.WriteLine("[crossproc] FAIL 所有权日志缺失");
+            return false;
+        }
+
+        var lines = await fs.ReadAllLinesAsync(ownershipLog).ConfigureAwait(false);
+        if (!ValidateOwnershipEntries(lines, out var enters)) {
             return false;
         }
 

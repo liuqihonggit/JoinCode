@@ -69,41 +69,53 @@ internal sealed class PolicyIndex {
 
             if (!inTools) continue;
 
-            if (indent == 2 && trimmed.EndsWith(":", StringComparison.Ordinal)) {
-                var toolId = Unquote(trimmed.Substring(0, trimmed.Length - 1).Trim());
-                if (toolId.Length == 0) continue;
-                currentTool = new PolicyToolEntry(toolId, CreateLineLocation(path, line));
-                if (!tools.ContainsKey(toolId)) tools.Add(toolId, currentTool);
-                inParameters = false;
-                currentParameter = null;
-                continue;
-            }
-
-            if (currentTool is null) continue;
-
-            if (indent == 4 && trimmed.StartsWith("parameters:", StringComparison.Ordinal)) {
-                inParameters = true;
-                currentParameter = null;
-                continue;
-            }
-
-            if (inParameters && indent == 6 && trimmed.EndsWith(":", StringComparison.Ordinal)) {
-                var parameterName = Unquote(trimmed.Substring(0, trimmed.Length - 1).Trim());
-                if (parameterName.Length > 0 && !currentTool.Parameters.ContainsKey(parameterName)) {
-                    currentParameter = new PolicyParameterEntry(parameterName, CreateLineLocation(path, line));
-                    currentTool.Parameters.Add(parameterName, currentParameter);
-                }
-                continue;
-            }
-
-            if (currentParameter is not null
-                && indent == 8
-                && trimmed.StartsWith("effect:", StringComparison.Ordinal)) {
-                currentParameter.Effect = ParseEffect(StripInlineComment(trimmed.Substring("effect:".Length)));
-            }
+            ProcessIndentedLine(path, line, trimmed, indent, ref inParameters, ref currentTool, ref currentParameter, tools);
         }
 
         return policyId is null ? null : new PolicyIndex(policyId, tools);
+    }
+
+    private static void ProcessIndentedLine(
+        string path,
+        TextLine line,
+        string trimmed,
+        int indent,
+        ref bool inParameters,
+        ref PolicyToolEntry? currentTool,
+        ref PolicyParameterEntry? currentParameter,
+        Dictionary<string, PolicyToolEntry> tools) {
+        if (indent == 2 && trimmed.EndsWith(":", StringComparison.Ordinal)) {
+            var toolId = Unquote(trimmed.Substring(0, trimmed.Length - 1).Trim());
+            if (toolId.Length == 0) return;
+            currentTool = new PolicyToolEntry(toolId, CreateLineLocation(path, line));
+            if (!tools.ContainsKey(toolId)) tools.Add(toolId, currentTool);
+            inParameters = false;
+            currentParameter = null;
+            return;
+        }
+
+        if (currentTool is null) return;
+
+        if (indent == 4 && trimmed.StartsWith("parameters:", StringComparison.Ordinal)) {
+            inParameters = true;
+            currentParameter = null;
+            return;
+        }
+
+        if (inParameters && indent == 6 && trimmed.EndsWith(":", StringComparison.Ordinal)) {
+            var parameterName = Unquote(trimmed.Substring(0, trimmed.Length - 1).Trim());
+            if (parameterName.Length > 0 && !currentTool.Parameters.ContainsKey(parameterName)) {
+                currentParameter = new PolicyParameterEntry(parameterName, CreateLineLocation(path, line));
+                currentTool.Parameters.Add(parameterName, currentParameter);
+            }
+            return;
+        }
+
+        if (currentParameter is not null
+            && indent == 8
+            && trimmed.StartsWith("effect:", StringComparison.Ordinal)) {
+            currentParameter.Effect = ParseEffect(StripInlineComment(trimmed.Substring("effect:".Length)));
+        }
     }
 
     private static Location CreateLineLocation(string path, TextLine line) =>

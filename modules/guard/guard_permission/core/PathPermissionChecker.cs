@@ -135,32 +135,11 @@ public sealed partial class PathPermissionChecker : ServiceEntity, IPathPermissi
         var fullPath = Path.GetFullPath(path);
         var normalizedPath = NormalizePath(fullPath);
 
-        // 步骤1: UNC 路径防御 — 对齐 TS: UNC path detected
-        if (IsUncPath(normalizedPath)) {
-            return PathPermissionCheckResult.Ask(
-                $"读取路径 {path} 是 UNC 路径，可能访问网络资源，需要手动批准。");
-        }
+        var safetyResult = CheckReadPathSafety(normalizedPath, path);
+        if (safetyResult is not null) return safetyResult;
 
-        // 步骤2: 可疑 Windows 路径模式 — 对齐 TS: suspicious Windows path pattern
-        if (SecurityPatterns.HasSuspiciousWindowsPathPattern(normalizedPath)) {
-            return PathPermissionCheckResult.Ask(
-                $"读取路径 {path} 包含可疑的 Windows 路径模式，需要手动验证。");
-        }
-
-        // 步骤3: Read deny 规则 — 必须在 allow 之前，防止显式 deny 被隐式 allow 绕过
-        var denyRule = MatchRule(normalizedPath, PathPermissionToolType.Read, PermissionBehavior.Deny);
-        if (denyRule is not null) {
-            _logger?.LogDebug("读取权限被 deny 规则拒绝: {Pattern}", denyRule.Pattern);
-            return PathPermissionCheckResult.Deny(
-                $"读取 {path} 的权限已被拒绝。", denyRule);
-        }
-
-        // 步骤4: Read ask 规则 — 必须在隐式 allow 之前
-        var askRule = MatchRule(normalizedPath, PathPermissionToolType.Read, PermissionBehavior.Ask);
-        if (askRule is not null) {
-            return PathPermissionCheckResult.Ask(
-                $"读取路径 {path} 需要用户确认。", askRule);
-        }
+        var ruleOverride = CheckReadRuleOverrides(normalizedPath, path);
+        if (ruleOverride is not null) return ruleOverride;
 
         // 步骤5: 编辑权限隐含读取权限 — 对齐 TS: edit access implies read access
         // 调用完整 CheckWritePermission 决策链，而非仅检查 Edit allow 规则
@@ -186,26 +165,65 @@ public sealed partial class PathPermissionChecker : ServiceEntity, IPathPermissi
             return PathPermissionCheckResult.Allow($"匹配允许规则: {allowRule.Pattern}", allowRule);
         }
 
-        // 步骤8.5: 路径存在性检查 — 工作目录外读取路径不存在时直接报错(Invalid),不拦截等候用户确认
-        // 防止 LLM 输出乱码/错误路径时触发 Ask 面板,应直接报错给 AI
-        // 工作目录内路径不检查(支持创建新文件);allow 规则已优先(允许尝试读取可能不存在的文件)
-        if (!IsInWorkingDirectory(normalizedPath)) {
-            if (IsLikelyGarbledPath(normalizedPath)) {
-                _logger?.LogDebug("路径含乱码字符,直接报错: {Path}", path);
-                return PathPermissionCheckResult.Invalid(
-                    $"路径含乱码字符,可能编码错误: {path}。请检查路径是否正确。");
-            }
-
-            if (!_fs.FileExists(normalizedPath) && !_fs.DirectoryExists(normalizedPath)) {
-                _logger?.LogDebug("工作目录外路径不存在,直接报错: {Path}", path);
-                return PathPermissionCheckResult.Invalid(
-                    $"路径不存在: {path}。请检查路径是否正确,或确认文件/目录是否已创建。");
-            }
-        }
+        var existenceResult = CheckExternalPathExistence(normalizedPath, path);
+        if (existenceResult is not null) return existenceResult;
 
         // 步骤9: 默认 — 工作目录外需要确认
         return PathPermissionCheckResult.Ask(
             $"读取路径 {path} 在允许的工作目录之外，需要用户确认。");
+    }
+
+    private static PathPermissionCheckResult? CheckReadPathSafety(string normalizedPath, string path) {
+        // 步骤1: UNC 路径防御 — 对齐 TS: UNC path detected
+        if (IsUncPath(normalizedPath)) {
+            return PathPermissionCheckResult.Ask(
+                $"读取路径 {path} 是 UNC 路径，可能访问网络资源，需要手动批准。");
+        }
+
+        // 步骤2: 可疑 Windows 路径模式 — 对齐 TS: suspicious Windows path pattern
+        if (SecurityPatterns.HasSuspiciousWindowsPathPattern(normalizedPath)) {
+            return PathPermissionCheckResult.Ask(
+                $"读取路径 {path} 包含可疑的 Windows 路径模式，需要手动验证。");
+        }
+        return null;
+    }
+
+    private PathPermissionCheckResult? CheckReadRuleOverrides(string normalizedPath, string path) {
+        // 步骤3: Read deny 规则 — 必须在 allow 之前，防止显式 deny 被隐式 allow 绕过
+        var denyRule = MatchRule(normalizedPath, PathPermissionToolType.Read, PermissionBehavior.Deny);
+        if (denyRule is not null) {
+            _logger?.LogDebug("读取权限被 deny 规则拒绝: {Pattern}", denyRule.Pattern);
+            return PathPermissionCheckResult.Deny(
+                $"读取 {path} 的权限已被拒绝。", denyRule);
+        }
+
+        // 步骤4: Read ask 规则 — 必须在隐式 allow 之前
+        var askRule = MatchRule(normalizedPath, PathPermissionToolType.Read, PermissionBehavior.Ask);
+        if (askRule is not null) {
+            return PathPermissionCheckResult.Ask(
+                $"读取路径 {path} 需要用户确认。", askRule);
+        }
+        return null;
+    }
+
+    private PathPermissionCheckResult? CheckExternalPathExistence(string normalizedPath, string path) {
+        // 步骤8.5: 路径存在性检查 — 工作目录外读取路径不存在时直接报错(Invalid),不拦截等候用户确认
+        // 防止 LLM 输出乱码/错误路径时触发 Ask 面板,应直接报错给 AI
+        // 工作目录内路径不检查(支持创建新文件);allow 规则已优先(允许尝试读取可能不存在的文件)
+        if (IsInWorkingDirectory(normalizedPath)) return null;
+
+        if (IsLikelyGarbledPath(normalizedPath)) {
+            _logger?.LogDebug("路径含乱码字符,直接报错: {Path}", path);
+            return PathPermissionCheckResult.Invalid(
+                $"路径含乱码字符,可能编码错误: {path}。请检查路径是否正确。");
+        }
+
+        if (!_fs.FileExists(normalizedPath) && !_fs.DirectoryExists(normalizedPath)) {
+            _logger?.LogDebug("工作目录外路径不存在,直接报错: {Path}", path);
+            return PathPermissionCheckResult.Invalid(
+                $"路径不存在: {path}。请检查路径是否正确,或确认文件/目录是否已创建。");
+        }
+        return null;
     }
 
     /// <summary>

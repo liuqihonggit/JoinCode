@@ -99,36 +99,7 @@ public sealed partial class DreamFeature : ServiceEntity, IDreamFeature {
                 return DreamResult.Skipped($"会话数量不足: {sessionIds.Count} < {_config.MinSessions}");
             }
 
-            // 3. 注册任务
-            var taskId = await _taskRegistry.RegisterDreamTaskAsync(
-                new DreamTaskRegistrationRequest(
-                    sessionIds.Count,
-                    DateTime.UtcNow.AddHours(-_config.MinHours).Ticks / TimeSpan.TicksPerMillisecond,
-                    new CancellationTokenSource()),
-                cancellationToken).ConfigureAwait(false);
-
-            // 4. 构建提示词
-            var systemPrompt = BuildSystemPrompt();
-            var userPrompt = BuildConsolidationPrompt(sessionIds);
-
-            // 5. 调用LLM进行整合
-            var chatHistory = new MessageList();
-            chatHistory.AddSystemMessage(systemPrompt);
-            chatHistory.AddUserMessage(userPrompt);
-
-            var consolidationResult = await _chatCompletionClient.GetCompletionAsync(
-                chatHistory,
-                cancellationToken).ConfigureAwait(false);
-
-            // 6. 记录回合
-            await _taskRegistry.AddDreamTurnAsync(
-                taskId,
-                new DreamTurn { Text = consolidationResult, ToolUseCount = 0 },
-                Array.Empty<string>(),
-                cancellationToken).ConfigureAwait(false);
-
-            // 7. 完成任务
-            await _taskRegistry.CompleteDreamTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
+            var (consolidationResult, taskId) = await RunConsolidationAsync(sessionIds, cancellationToken).ConfigureAwait(false);
 
             stopwatch.Stop();
 
@@ -150,6 +121,41 @@ public sealed partial class DreamFeature : ServiceEntity, IDreamFeature {
             _logger?.LogError(ex, "[DreamFeature] 梦境整合失败");
             return DreamResult.Failure($"梦境整合失败: {ex.Message}");
         }
+    }
+
+    private async Task<(string Text, string TaskId)> RunConsolidationAsync(
+        IReadOnlyList<string> sessionIds, CancellationToken cancellationToken) {
+        // 3. 注册任务
+        var taskId = await _taskRegistry.RegisterDreamTaskAsync(
+            new DreamTaskRegistrationRequest(
+                sessionIds.Count,
+                DateTime.UtcNow.AddHours(-_config.MinHours).Ticks / TimeSpan.TicksPerMillisecond,
+                new CancellationTokenSource()),
+            cancellationToken).ConfigureAwait(false);
+
+        // 4. 构建提示词
+        var systemPrompt = BuildSystemPrompt();
+        var userPrompt = BuildConsolidationPrompt(sessionIds);
+
+        // 5. 调用LLM进行整合
+        var chatHistory = new MessageList();
+        chatHistory.AddSystemMessage(systemPrompt);
+        chatHistory.AddUserMessage(userPrompt);
+
+        var consolidationResult = await _chatCompletionClient.GetCompletionAsync(
+            chatHistory,
+            cancellationToken).ConfigureAwait(false);
+
+        // 6. 记录回合
+        await _taskRegistry.AddDreamTurnAsync(
+            taskId,
+            new DreamTurn { Text = consolidationResult, ToolUseCount = 0 },
+            Array.Empty<string>(),
+            cancellationToken).ConfigureAwait(false);
+
+        // 7. 完成任务
+        await _taskRegistry.CompleteDreamTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
+        return (consolidationResult, taskId);
     }
 
     /// <summary>

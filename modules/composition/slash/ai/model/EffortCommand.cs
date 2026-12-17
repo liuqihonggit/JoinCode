@@ -19,7 +19,6 @@ public sealed class EffortCommand : ChatCommandBase {
         var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
         var statusBar = context.GetCommandServices().StatusBarData;
         var settingsProvider = context.GetCommandServices().ExecutionSettingsProvider;
-        var fastModeService = ChatCommandBase.GetService<IFastModeService>(context, typeof(IFastModeService));
 
         // 对齐 TS: help/-h/--help 显示详细帮助
         if (args is "help" or JccCliArgEnumConstants.HelpAlias__h or JccCliArgEnumConstants.Help) {
@@ -53,28 +52,9 @@ public sealed class EffortCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        if (effort == EffortLevel.Max) {
-            // max effort 仅限 Opus 级别模型 — 对齐 TS modelSupportsMaxEffort；
-            // 目录缺失（精简启动形态）保守降级 high 不抛（TASK065 代理 C 登记 bug：原 [APP002]
-            // 未捕获异常传播 REPL — "无法验证 max 支持性即不给 max"与不支持分支同一降级语义）
-            var currentModel = fastModeService?.PrimaryModelId
-                ?? Environment.GetEnvironmentVariable(JccEnvVar.ModelId.ToValue())
-                ?? "unknown";
-            // 全新配置里主模型可能是空串：提示「模型  不支持」会让人以为模型名丢失
-            if (string.IsNullOrWhiteSpace(currentModel)) currentModel = "未设置";
-            var provider = context.GetCommandServices().WorkflowConfig?.Provider?.Vendor
-                ?? Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue())
-                ?? VendorKind.OpenAi.ToValue();
-
-            var catalog = ChatCommandBase.GetService<IModelCatalog>(context, typeof(IModelCatalog));
-            var supportsMax = catalog is not null && catalog.SupportsMaxEffort(currentModel, provider);
-            if (!supportsMax) {
-                // 自动降级为 high — 对齐 TS effortAutoDowngrade
-                UpdateEffort(statusBar, settingsProvider, EffortLevel.High);
-                TerminalHelper.WriteLine($"{TerminalColors.Warning}模型 {currentModel} 不支持 max effort，已降级为 high{AnsiStyleEnumConstants.Reset}");
-                await PersistEffortWithWarningAsync(context, EffortLevel.High).ConfigureAwait(false);
-                return ChatCommandResult.Continue();
-            }
+        if (effort == EffortLevel.Max &&
+            await DowngradeMaxEffortIfUnsupportedAsync(context, statusBar, settingsProvider).ConfigureAwait(false)) {
+            return ChatCommandResult.Continue();
         }
 
         var description = GetEffortDescription(effort.Value);
@@ -89,6 +69,32 @@ public sealed class EffortCommand : ChatCommandBase {
 
         await PersistEffortWithWarningAsync(context, effort).ConfigureAwait(false);
         return ChatCommandResult.Continue();
+    }
+
+    private async Task<bool> DowngradeMaxEffortIfUnsupportedAsync(
+        ChatCommandContext context, StatusBarData? statusBar, IExecutionSettingsProvider? settingsProvider) {
+        // max effort 仅限 Opus 级别模型 — 对齐 TS modelSupportsMaxEffort；
+        // 目录缺失（精简启动形态）保守降级 high 不抛（TASK065 代理 C 登记 bug：原 [APP002]
+        // 未捕获异常传播 REPL — "无法验证 max 支持性即不给 max"与不支持分支同一降级语义）
+        var fastModeService = ChatCommandBase.GetService<IFastModeService>(context, typeof(IFastModeService));
+        var currentModel = fastModeService?.PrimaryModelId
+            ?? Environment.GetEnvironmentVariable(JccEnvVar.ModelId.ToValue())
+            ?? "unknown";
+        // 全新配置里主模型可能是空串：提示「模型  不支持」会让人以为模型名丢失
+        if (string.IsNullOrWhiteSpace(currentModel)) currentModel = "未设置";
+        var provider = context.GetCommandServices().WorkflowConfig?.Provider?.Vendor
+            ?? Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue())
+            ?? VendorKind.OpenAi.ToValue();
+
+        var catalog = ChatCommandBase.GetService<IModelCatalog>(context, typeof(IModelCatalog));
+        var supportsMax = catalog is not null && catalog.SupportsMaxEffort(currentModel, provider);
+        if (supportsMax) return false;
+
+        // 自动降级为 high — 对齐 TS effortAutoDowngrade
+        UpdateEffort(statusBar, settingsProvider, EffortLevel.High);
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}模型 {currentModel} 不支持 max effort，已降级为 high{AnsiStyleEnumConstants.Reset}");
+        await PersistEffortWithWarningAsync(context, EffortLevel.High).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>

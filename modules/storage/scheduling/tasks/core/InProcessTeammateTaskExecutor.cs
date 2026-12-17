@@ -399,7 +399,40 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
         /// 抛异常时 DisposeAsync 清理半成品
         /// </summary>
         public async Task InitAsync() {
-            var options = new SubAgentOptions {
+            var options = BuildSubAgentOptions();
+
+            var agent = await _owner._agentLifecycleManager.SpawnSubAgentAsync(_definition.Task, options, _externalCt).ConfigureAwait(false);
+            _agent = agent;
+
+            if (_definition.IsolationMode == AgentIsolationMode.Worktree) {
+                await SetupWorktreeAsync(agent).ConfigureAwait(false);
+            }
+
+            if (_definition.InitialContext is { Count: > 0 }) {
+                foreach (var ctx in _definition.InitialContext) {
+                    agent.AddContext(ctx);
+                }
+            }
+
+            var sessionId = _definition.ParentSessionId ?? _owner._subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+            _owner._messageBroker.RegisterAgent(_teammateId, sessionId);
+            _brokerRegistered = true;
+            _owner._cleanupHelper.StartMailboxPollingIfNeeded(_teammateId);
+
+            var lifecycleCts = CancellationTokenSource.CreateLinkedTokenSource(_externalCt);
+            _lifecycleCts = lifecycleCts;
+            _state = CreateTeammateState(agent, lifecycleCts, sessionId);
+
+            _pendingChannel = Channel.CreateBounded<CoordinatorMessage>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
+
+            var registerTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _owner.Tell(new RegisterTeammateCmd(_teammateId, _state, _pendingChannel, registerTcs));
+            await _owner.AskAwait(registerTcs, _externalCt).ConfigureAwait(false);
+            _registered = true;
+        }
+
+        private SubAgentOptions BuildSubAgentOptions() =>
+            new() {
                 Role = _definition.Role != default ? _definition.Role : AgentRole.Executor,
                 Variant = _definition.Variant,
                 AdditionalInstructions = _definition.AdditionalInstructions,
@@ -410,40 +443,26 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
                 SessionId = _definition.ParentSessionId ?? _owner._subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId,
             };
 
-            _agent = await _owner._agentLifecycleManager.SpawnSubAgentAsync(_definition.Task, options, _externalCt).ConfigureAwait(false);
-
-            if (_definition.IsolationMode == AgentIsolationMode.Worktree) {
-                try {
-                    AgentWorktreeSession? wtSession = null;
-                    if (_owner._worktreeManager is not null) {
-                        wtSession = await _owner._worktreeManager.CreateWorktreeForAgentAsync(_agent.ObjectId.UniqueId, cancellationToken: _externalCt).ConfigureAwait(false);
-                    } else if (_owner._worktreeService is not null) {
-                        var wtResult = await _owner._worktreeService.CreateAgentWorktreeAsync(_agent.ObjectId.UniqueId, cancellationToken: _externalCt).ConfigureAwait(false);
-                        wtSession = wtResult.Success ? wtResult.Session : null;
-                    }
-
-                    if (wtSession is not null)
-                        ApplyWorktreeSession(wtSession);
-                    else
-                        _owner._logger?.LogWarning("Teammate {TeammateId} worktree creation failed, degrading to normal mode", _teammateId);
-                } catch (Exception ex) {
-                    _owner._logger?.LogWarning(ex, "Teammate {TeammateId} worktree creation exception, degrading to normal mode", _teammateId);
+        private async Task SetupWorktreeAsync(IAgent agent) {
+            try {
+                AgentWorktreeSession? wtSession = null;
+                if (_owner._worktreeManager is not null) {
+                    wtSession = await _owner._worktreeManager.CreateWorktreeForAgentAsync(agent.ObjectId.UniqueId, cancellationToken: _externalCt).ConfigureAwait(false);
+                } else if (_owner._worktreeService is not null) {
+                    var wtResult = await _owner._worktreeService.CreateAgentWorktreeAsync(agent.ObjectId.UniqueId, cancellationToken: _externalCt).ConfigureAwait(false);
+                    wtSession = wtResult.Success ? wtResult.Session : null;
                 }
+
+                if (wtSession is not null)
+                    ApplyWorktreeSession(wtSession);
+                else
+                    _owner._logger?.LogWarning("Teammate {TeammateId} worktree creation failed, degrading to normal mode", _teammateId);
+            } catch (Exception ex) {
+                _owner._logger?.LogWarning(ex, "Teammate {TeammateId} worktree creation exception, degrading to normal mode", _teammateId);
             }
+        }
 
-            if (_definition.InitialContext is { Count: > 0 }) {
-                foreach (var ctx in _definition.InitialContext) {
-                    _agent.AddContext(ctx);
-                }
-            }
-
-            var sessionId = _definition.ParentSessionId ?? _owner._subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
-            _owner._messageBroker.RegisterAgent(_teammateId, sessionId);
-            _brokerRegistered = true;
-            _owner._cleanupHelper.StartMailboxPollingIfNeeded(_teammateId);
-
-            _lifecycleCts = CancellationTokenSource.CreateLinkedTokenSource(_externalCt);
-
+        private TeammateState CreateTeammateState(IAgent agent, CancellationTokenSource lifecycleCts, string sessionId) {
             var teammateMeta = new TeammateMeta {
                 AgentName = _teammateId,
                 TeamName = _definition.TeamName ?? "default",
@@ -453,20 +472,13 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
                 IsInProcess = true
             };
 
-            _state = new TeammateState {
-                Agent = _agent,
-                LifecycleCts = _lifecycleCts,
+            return new TeammateState {
+                Agent = agent,
+                LifecycleCts = lifecycleCts,
                 TeammateMeta = teammateMeta,
                 IsIdle = false,
                 Task = _definition.Task
             };
-
-            _pendingChannel = Channel.CreateBounded<CoordinatorMessage>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
-
-            var registerTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _owner.Tell(new RegisterTeammateCmd(_teammateId, _state, _pendingChannel, registerTcs));
-            await _owner.AskAwait(registerTcs, _externalCt).ConfigureAwait(false);
-            _registered = true;
         }
 
         /// <summary>

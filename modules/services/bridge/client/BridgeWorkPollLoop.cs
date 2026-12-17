@@ -169,6 +169,32 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
         _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 停止轮询循环...");
 
         // 1. 取消轮询循环
+        await CancelLoopAsync().ConfigureAwait(false);
+
+        // 2. 捕获序列号
+        var lastSeq = _run.CurrentTransport?.GetLastSequenceNum() ?? 0;
+
+        // 3. 停止工作
+        await StopCurrentWorkAsync(ct).ConfigureAwait(false);
+
+        // 4. 归档会话
+        await ArchiveCurrentSessionAsync(ct).ConfigureAwait(false);
+
+        // 5. 关闭传输
+        await CloseTransportAsync(ct).ConfigureAwait(false);
+
+        // 6. 注销环境
+        await DeregisterEnvironmentAsync(ct).ConfigureAwait(false);
+
+        _run.CurrentWorkId = null;
+        _run.CurrentSessionId = null;
+        _run.EnvironmentId = null;
+
+        StateChanged?.Invoke(this, new BridgePollStateEventArgs("stopped"));
+        _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 已停止");
+    }
+
+    private async Task CancelLoopAsync() {
         await (_run.LoopCts?.CancelAsync() ?? Task.CompletedTask).ConfigureAwait(false);
 
         if (_run.LoopTask is not null) {
@@ -178,57 +204,51 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
                 _deps.Logger?.LogDebug("[BridgeWorkPollLoop] 轮询循环已取消");
             }
         }
+    }
 
-        // 2. 捕获序列号
-        var lastSeq = _run.CurrentTransport?.GetLastSequenceNum() ?? 0;
+    private async Task StopCurrentWorkAsync(CancellationToken ct) {
+        if (_run.EnvironmentId is null || _run.CurrentWorkId is null) return;
 
-        // 3. 停止工作
-        if (_run.EnvironmentId is not null && _run.CurrentWorkId is not null) {
-            try {
-                await _deps.ApiClient.StopWorkAsync(_run.EnvironmentId, _run.CurrentWorkId, ct).ConfigureAwait(false);
-                _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 工作已停止");
-            } catch (Exception ex) {
-                _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 停止工作失败");
-            }
+        try {
+            await _deps.ApiClient.StopWorkAsync(_run.EnvironmentId, _run.CurrentWorkId, ct).ConfigureAwait(false);
+            _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 工作已停止");
+        } catch (Exception ex) {
+            _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 停止工作失败");
         }
+    }
 
-        // 4. 归档会话
-        if (_run.CurrentSessionId is not null) {
-            try {
-                await _deps.ApiClient.ArchiveSessionAsync(_run.CurrentSessionId, ct).ConfigureAwait(false);
-                _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 会话已归档");
-            } catch (Exception ex) {
-                _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 归档会话失败");
-            }
+    private async Task ArchiveCurrentSessionAsync(CancellationToken ct) {
+        if (_run.CurrentSessionId is null) return;
+
+        try {
+            await _deps.ApiClient.ArchiveSessionAsync(_run.CurrentSessionId, ct).ConfigureAwait(false);
+            _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 会话已归档");
+        } catch (Exception ex) {
+            _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 归档会话失败");
         }
+    }
 
-        // 5. 关闭传输
-        if (_run.CurrentTransport is not null) {
-            try {
-                await _run.CurrentTransport.FlushAsync(ct).ConfigureAwait(false);
-                await _run.CurrentTransport.DisposeAsync().ConfigureAwait(false);
-                _run.CurrentTransport = null;
-            } catch (Exception ex) {
-                _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 关闭传输失败");
-            }
+    private async Task CloseTransportAsync(CancellationToken ct) {
+        if (_run.CurrentTransport is null) return;
+
+        try {
+            await _run.CurrentTransport.FlushAsync(ct).ConfigureAwait(false);
+            await _run.CurrentTransport.DisposeAsync().ConfigureAwait(false);
+            _run.CurrentTransport = null;
+        } catch (Exception ex) {
+            _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 关闭传输失败");
         }
+    }
 
-        // 6. 注销环境
-        if (_run.EnvironmentId is not null) {
-            try {
-                await _deps.ApiClient.DeregisterEnvironmentAsync(_run.EnvironmentId, ct).ConfigureAwait(false);
-                _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 环境已注销");
-            } catch (Exception ex) {
-                _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 注销环境失败");
-            }
+    private async Task DeregisterEnvironmentAsync(CancellationToken ct) {
+        if (_run.EnvironmentId is null) return;
+
+        try {
+            await _deps.ApiClient.DeregisterEnvironmentAsync(_run.EnvironmentId, ct).ConfigureAwait(false);
+            _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 环境已注销");
+        } catch (Exception ex) {
+            _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 注销环境失败");
         }
-
-        _run.CurrentWorkId = null;
-        _run.CurrentSessionId = null;
-        _run.EnvironmentId = null;
-
-        StateChanged?.Invoke(this, new BridgePollStateEventArgs("stopped"));
-        _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 已停止");
     }
 
     /// <summary>

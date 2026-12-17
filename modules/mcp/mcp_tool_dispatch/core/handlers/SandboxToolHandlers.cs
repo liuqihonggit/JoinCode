@@ -300,14 +300,7 @@ public sealed class SandboxToolHandlers {
         switch (result.State) {
             case SandboxExecutionState.Completed:
             response.AppendLine($"Exit code: {result.ExitCode}");
-            if (!string.IsNullOrEmpty(result.Stdout)) {
-                response.AppendLine("--- stdout ---");
-                response.AppendLine(result.Stdout);
-            }
-            if (!string.IsNullOrEmpty(result.Stderr)) {
-                response.AppendLine("--- stderr ---");
-                response.AppendLine(result.Stderr);
-            }
+            AppendOutputSections(response, result.Stdout, result.Stderr, "--- stdout ---", "--- stderr ---");
             break;
 
             case SandboxExecutionState.TimedOut:
@@ -316,44 +309,34 @@ public sealed class SandboxToolHandlers {
             response.AppendLine(result.GetLlmPrompt());
             response.AppendLine();
             response.AppendLine("已收集的部分输出:");
-            if (!string.IsNullOrEmpty(result.Stdout)) {
-                response.AppendLine("--- stdout (partial) ---");
-                response.AppendLine(result.Stdout);
-            }
-            if (!string.IsNullOrEmpty(result.Stderr)) {
-                response.AppendLine("--- stderr (partial) ---");
-                response.AppendLine(result.Stderr);
-            }
+            AppendOutputSections(response, result.Stdout, result.Stderr, "--- stdout (partial) ---", "--- stderr (partial) ---");
             break;
 
             case SandboxExecutionState.ForceStopped:
             response.AppendLine("进程已被强行终止。");
-            if (!string.IsNullOrEmpty(result.Stdout)) {
-                response.AppendLine("--- stdout (before kill) ---");
-                response.AppendLine(result.Stdout);
-            }
-            if (!string.IsNullOrEmpty(result.Stderr)) {
-                response.AppendLine("--- stderr (before kill) ---");
-                response.AppendLine(result.Stderr);
-            }
+            AppendOutputSections(response, result.Stdout, result.Stderr, "--- stdout (before kill) ---", "--- stderr (before kill) ---");
             break;
 
             case SandboxExecutionState.Failed:
             response.AppendLine($"Error: {result.ErrorMessage}");
-            if (!string.IsNullOrEmpty(result.Stdout)) {
-                response.AppendLine("--- stdout ---");
-                response.AppendLine(result.Stdout);
-            }
-            if (!string.IsNullOrEmpty(result.Stderr)) {
-                response.AppendLine("--- stderr ---");
-                response.AppendLine(result.Stderr);
-            }
+            AppendOutputSections(response, result.Stdout, result.Stderr, "--- stdout ---", "--- stderr ---");
             break;
         }
 
         return ToolResultBuilder.Success()
             .WithText(response.ToString())
             .Build();
+    }
+
+    private static void AppendOutputSections(StringBuilder response, string? stdout, string? stderr, string stdoutHeader, string stderrHeader) {
+        if (!string.IsNullOrEmpty(stdout)) {
+            response.AppendLine(stdoutHeader);
+            response.AppendLine(stdout);
+        }
+        if (!string.IsNullOrEmpty(stderr)) {
+            response.AppendLine(stderrHeader);
+            response.AppendLine(stderr);
+        }
     }
 
     private async Task<ToolResult> EnterWithFallbackAsync(

@@ -17,33 +17,7 @@ public sealed class HardcodedEnumValueStringRule : AnalyzerRuleBase<HardcodedEnu
         var enumValueStrings = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
         var allEnumNames = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
 
-        foreach (var tree in context.Compilation.SyntaxTrees) {
-            if (context.CancellationToken.IsCancellationRequested) return;
-
-            var root = tree.GetRoot();
-
-            foreach (var attr in root.DescendantNodes().OfType<AttributeSyntax>()) {
-                var attrName = attr.Name.ToString().Replace(" ", "");
-                if (attrName != "EnumValue" && attrName != "EnumValueAttribute") continue;
-
-                var args = attr.ArgumentList?.Arguments;
-                if (args is null || args.Value.Count == 0) continue;
-
-                var firstArg = args.Value[0].Expression;
-                if (firstArg is not LiteralExpressionSyntax literal || !literal.IsKind(SyntaxKind.StringLiteralExpression))
-                    continue;
-
-                var stringValue = literal.Token.ValueText;
-
-                var parentEnum = attr.Parent?.Parent;
-                if (parentEnum is EnumMemberDeclarationSyntax enumMember) {
-                    var enumType = enumMember.Parent as EnumDeclarationSyntax;
-                    var enumName = enumType?.Identifier.ValueText ?? "Unknown";
-                    enumValueStrings.TryAdd(stringValue, enumName);
-                    allEnumNames.TryAdd(enumName, 0);
-                }
-            }
-        }
+        if (!TryCollectEnumValueMappings(context.Compilation, context.CancellationToken, enumValueStrings, allEnumNames)) return;
 
         if (enumValueStrings.IsEmpty) return;
 
@@ -73,6 +47,41 @@ public sealed class HardcodedEnumValueStringRule : AnalyzerRuleBase<HardcodedEnu
             var location = literal.GetLocation();
             nodeCtx.ReportDiagnostic(Diagnostic.Create(Descriptor, location, stringValue, enumName));
         }, SyntaxKind.StringLiteralExpression);
+    }
+
+    private static bool TryCollectEnumValueMappings(
+        Compilation compilation,
+        CancellationToken cancellationToken,
+        ConcurrentDictionary<string, string> enumValueStrings,
+        ConcurrentDictionary<string, byte> allEnumNames) {
+        foreach (var tree in compilation.SyntaxTrees) {
+            if (cancellationToken.IsCancellationRequested) return false;
+
+            var root = tree.GetRoot();
+
+            foreach (var attr in root.DescendantNodes().OfType<AttributeSyntax>()) {
+                var attrName = attr.Name.ToString().Replace(" ", "");
+                if (attrName != "EnumValue" && attrName != "EnumValueAttribute") continue;
+
+                var args = attr.ArgumentList?.Arguments;
+                if (args is null || args.Value.Count == 0) continue;
+
+                var firstArg = args.Value[0].Expression;
+                if (firstArg is not LiteralExpressionSyntax literal || !literal.IsKind(SyntaxKind.StringLiteralExpression))
+                    continue;
+
+                var stringValue = literal.Token.ValueText;
+
+                var parentEnum = attr.Parent?.Parent;
+                if (parentEnum is EnumMemberDeclarationSyntax enumMember) {
+                    var enumType = enumMember.Parent as EnumDeclarationSyntax;
+                    var enumName = enumType?.Identifier.ValueText ?? "Unknown";
+                    enumValueStrings.TryAdd(stringValue, enumName);
+                    allEnumNames.TryAdd(enumName, 0);
+                }
+            }
+        }
+        return true;
     }
 
     /// <summary>

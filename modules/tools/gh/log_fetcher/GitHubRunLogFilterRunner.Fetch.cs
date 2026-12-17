@@ -30,40 +30,12 @@ internal sealed partial class GitHubRunLogFilterRunner {
             SingleWriter = false,
         });
         var writer = channel.Writer;
-        var nextJobIndex = -1;
-
-        async Task JobWorkerAsync() {
-            while (true) {
-                var index = Interlocked.Increment(ref nextJobIndex);
-                if (index >= jobIds.Count) return;
-                var jobId = jobIds[index];
-                // 每 job 独立攒批: job 结束就 flush,不把短 job 的行压在最后才发(保持逐 job 的流式时延)
-                var batch = new List<string>(LineBatchSize);
-                var canceled = false;
-                try {
-                    await foreach (var line in GetOrFetchJobLogsAsync(owner, repo, runId, jobId, wantRefresh, ct).ConfigureAwait(false)) {
-                        batch.Add(line);
-                        if (batch.Count >= LineBatchSize) {
-                            await writer.WriteAsync(batch, ct).ConfigureAwait(false);
-                            batch = new List<string>(LineBatchSize);
-                        }
-                    }
-                } catch (OperationCanceledException) {
-                    canceled = true;   // 取消: 静默退出,channel 由外部完成
-                } catch (Exception ex) {
-                    batch.Add($"[ERROR] job {jobId}: {ex.Message}");
-                }
-
-                if (batch.Count > 0) {
-                    if (canceled) writer.TryWrite(batch);          // 读端可能已走,TryWrite 不阻塞不抛
-                    else await writer.WriteAsync(batch, ct).ConfigureAwait(false);
-                }
-                if (canceled) return;
-            }
-        }
+        var nextJobIndex = new[] { -1 };
 
         var jobWorkerCount = Math.Clamp(maxConcurrency, 1, jobIds.Count);
-        var tasks = Enumerable.Range(0, jobWorkerCount).Select(_ => JobWorkerAsync()).ToArray();
+        var tasks = Enumerable.Range(0, jobWorkerCount)
+            .Select(_ => RunJobWorkerAsync(owner, repo, runId, jobIds, wantRefresh, writer, nextJobIndex, LineBatchSize, ct))
+            .ToArray();
 
         // 后台等待所有完成后关闭 channel(不阻塞调用方 yield)
         _ = FireAndForgetTask<Unit>.Run(async ct => {
@@ -76,6 +48,38 @@ internal sealed partial class GitHubRunLogFilterRunner {
 
         await foreach (var batch in channel.Reader.ReadAllAsync(ct).ConfigureAwait(false)) {
             for (var i = 0; i < batch.Count; i++) yield return batch[i];
+        }
+    }
+
+    private async Task RunJobWorkerAsync(
+        string owner, string repo, string runId, IReadOnlyList<long> jobIds, bool wantRefresh,
+        ChannelWriter<List<string>> writer, int[] nextJobIndex, int lineBatchSize, CancellationToken ct) {
+        while (true) {
+            var index = Interlocked.Increment(ref nextJobIndex[0]);
+            if (index >= jobIds.Count) return;
+            var jobId = jobIds[index];
+            // 每 job 独立攒批: job 结束就 flush,不把短 job 的行压在最后才发(保持逐 job 的流式时延)
+            var batch = new List<string>(lineBatchSize);
+            var canceled = false;
+            try {
+                await foreach (var line in GetOrFetchJobLogsAsync(owner, repo, runId, jobId, wantRefresh, ct).ConfigureAwait(false)) {
+                    batch.Add(line);
+                    if (batch.Count >= lineBatchSize) {
+                        await writer.WriteAsync(batch, ct).ConfigureAwait(false);
+                        batch = new List<string>(lineBatchSize);
+                    }
+                }
+            } catch (OperationCanceledException) {
+                canceled = true;   // 取消: 静默退出,channel 由外部完成
+            } catch (Exception ex) {
+                batch.Add($"[ERROR] job {jobId}: {ex.Message}");
+            }
+
+            if (batch.Count > 0) {
+                if (canceled) writer.TryWrite(batch);          // 读端可能已走,TryWrite 不阻塞不抛
+                else await writer.WriteAsync(batch, ct).ConfigureAwait(false);
+            }
+            if (canceled) return;
         }
     }
 

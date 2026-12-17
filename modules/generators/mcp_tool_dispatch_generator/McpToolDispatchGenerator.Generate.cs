@@ -181,6 +181,26 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine("        var __list = new List<IToolHandler>(__root.GetArrayLength());");
         sb.AppendLine("        foreach (var __t in __root.EnumerateArray())");
         sb.AppendLine("        {");
+        AppendLazyHandlerParameterParsing(sb);
+        sb.AppendLine();
+        sb.AppendLine("            var __group = __t.GetProperty(\"g\");");
+        sb.AppendLine("            __list.Add(new LazyToolHandler(");
+        sb.AppendLine("                __t.GetProperty(\"n\").GetString()!,");
+        sb.AppendLine("                __t.GetProperty(\"d\").GetString() ?? \"\",");
+        sb.AppendLine("                new ToolSchema { Type = \"object\", Properties = __dict, Required = __required },");
+        sb.AppendLine("                ToolKindExtensions.FromValue(__t.GetProperty(\"k\").GetString() ?? \"mcp\") ?? ToolKind.System,");
+        sb.AppendLine("                __group.ValueKind == System.Text.Json.JsonValueKind.String ? __group.GetString() : null,");
+        sb.AppendLine("                __t.GetProperty(\"t\").GetString() == \"A\" ? ToolTimeoutPolicy.AbsoluteThreeMinutes : ToolTimeoutPolicy.None,");
+        sb.AppendLine("                __t.GetProperty(\"c\").GetString(),");
+        sb.AppendLine("                __t.GetProperty(\"b\").GetInt32(),");
+        sb.AppendLine("                __t.GetProperty(\"h\").GetString() ?? \"\",");
+        sb.AppendLine("                serviceProvider));");
+        sb.AppendLine("        }");
+        sb.AppendLine("        return __list;");
+        sb.AppendLine("    }");
+    }
+
+    private static void AppendLazyHandlerParameterParsing(StringBuilder sb) {
         sb.AppendLine("            var __params = __t.GetProperty(\"p\");");
         sb.AppendLine("            var __dict = new Dictionary<string, ToolSchemaProperty>(__params.GetArrayLength());");
         sb.AppendLine("            var __required = new List<string>();");
@@ -221,22 +241,6 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine("                }");
         sb.AppendLine("                if (__p[3].GetBoolean()) __required.Add(__name);");
         sb.AppendLine("            }");
-        sb.AppendLine();
-        sb.AppendLine("            var __group = __t.GetProperty(\"g\");");
-        sb.AppendLine("            __list.Add(new LazyToolHandler(");
-        sb.AppendLine("                __t.GetProperty(\"n\").GetString()!,");
-        sb.AppendLine("                __t.GetProperty(\"d\").GetString() ?? \"\",");
-        sb.AppendLine("                new ToolSchema { Type = \"object\", Properties = __dict, Required = __required },");
-        sb.AppendLine("                ToolKindExtensions.FromValue(__t.GetProperty(\"k\").GetString() ?? \"mcp\") ?? ToolKind.System,");
-        sb.AppendLine("                __group.ValueKind == System.Text.Json.JsonValueKind.String ? __group.GetString() : null,");
-        sb.AppendLine("                __t.GetProperty(\"t\").GetString() == \"A\" ? ToolTimeoutPolicy.AbsoluteThreeMinutes : ToolTimeoutPolicy.None,");
-        sb.AppendLine("                __t.GetProperty(\"c\").GetString(),");
-        sb.AppendLine("                __t.GetProperty(\"b\").GetInt32(),");
-        sb.AppendLine("                __t.GetProperty(\"h\").GetString() ?? \"\",");
-        sb.AppendLine("                serviceProvider));");
-        sb.AppendLine("        }");
-        sb.AppendLine("        return __list;");
-        sb.AppendLine("    }");
     }
 
     /// <summary>
@@ -405,44 +409,52 @@ public sealed partial class McpToolDispatchGenerator {
         //   注意：本方法体内仍有 handler 类型强转（typed lambda 调用需要），所以本方法被 JIT 时才会加载
         //   对应程序集 —— 而本方法只在「该组工具第一次被调用」时才 JIT，正是想要的效果。
         if (handler.Optional) {
-            sb.AppendLine("        // 可选 handler：依赖不满足时整组工具不作为可用工具暴露（调用期由 LazyToolHandler 报明确错误）");
-            sb.AppendLine("        object? handler;");
-            sb.AppendLine("        try");
-            sb.AppendLine("        {");
-            sb.AppendLine($"            handler = ActivatorUtilities.CreateInstance<{handler.FullyQualifiedName}>(serviceProvider);");
-            sb.AppendLine("        }");
-            sb.AppendLine("        catch (Exception __ex) when (__ex is InvalidOperationException or System.Reflection.TargetInvocationException)");
-            sb.AppendLine("        {");
-            sb.AppendLine("            // ObjectDisposedException : InvalidOperationException —— 退出竞态，不是缺依赖。");
-            sb.AppendLine("            // 把两者混在一起报「依赖服务未注册」，用户会拿着一堆假故障去查配置（真机实测 45 组噪音）。");
-            sb.AppendLine("            if (__ex is ObjectDisposedException || cancellationToken.IsCancellationRequested)");
-            sb.AppendLine("            {");
-            sb.AppendLine($"                logger?.LogDebug(\"  ⊙ {display}: 宿主已开始关闭，跳过注册\");");
-            sb.AppendLine("                return handlers;");
-            sb.AppendLine("            }");
-            sb.AppendLine();
-            sb.AppendLine($"            logger?.LogDebug(\"  ⊙ {display}: 依赖服务未注册，已跳过\");");
-            sb.AppendLine("            return handlers;");
-            sb.AppendLine("        }");
-            sb.AppendLine();
-
-            foreach (var tool in handler.Tools) {
-                GenerateToolRegistration(sb, handler, tool, "(((" + handler.FullyQualifiedName + ")handler!))");
-            }
+            AppendOptionalHandlerRegistration(sb, handler, display);
         } else {
-            sb.AppendLine("        // 懒解析：类型引用关在 Lazy 工厂里，首次调用工具时才 JIT 本方法所在的 lambda。");
-            sb.AppendLine("        // Lazy（ExecutionAndPublication）保证并发工具调用只解析一次，不会因竞态造出两个实例。");
-            sb.AppendLine($"        var __handler = new Lazy<object>(() => ActivatorUtilities.CreateInstance<{handler.FullyQualifiedName}>(serviceProvider));");
-            sb.AppendLine();
-
-            foreach (var tool in handler.Tools) {
-                GenerateToolRegistration(sb, handler, tool, $"(({handler.FullyQualifiedName})__handler.Value)");
-            }
+            AppendLazyHandlerRegistration(sb, handler);
         }
 
         sb.AppendLine($"        logger?.LogDebug(\"  \u2713 {display}: {handler.Tools.Count} 个\");");
         sb.AppendLine("        return handlers;");
         sb.AppendLine("    }");
+    }
+
+    private static void AppendOptionalHandlerRegistration(StringBuilder sb, HandlerInfo handler, string display) {
+        sb.AppendLine("        // 可选 handler：依赖不满足时整组工具不作为可用工具暴露（调用期由 LazyToolHandler 报明确错误）");
+        sb.AppendLine("        object? handler;");
+        sb.AppendLine("        try");
+        sb.AppendLine("        {");
+        sb.AppendLine($"            handler = ActivatorUtilities.CreateInstance<{handler.FullyQualifiedName}>(serviceProvider);");
+        sb.AppendLine("        }");
+        sb.AppendLine("        catch (Exception __ex) when (__ex is InvalidOperationException or System.Reflection.TargetInvocationException)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            // ObjectDisposedException : InvalidOperationException —— 退出竞态，不是缺依赖。");
+        sb.AppendLine("            // 把两者混在一起报「依赖服务未注册」，用户会拿着一堆假故障去查配置（真机实测 45 组噪音）。");
+        sb.AppendLine("            if (__ex is ObjectDisposedException || cancellationToken.IsCancellationRequested)");
+        sb.AppendLine("            {");
+        sb.AppendLine($"                logger?.LogDebug(\"  ⊙ {display}: 宿主已开始关闭，跳过注册\");");
+        sb.AppendLine("                return handlers;");
+        sb.AppendLine("            }");
+        sb.AppendLine();
+        sb.AppendLine($"            logger?.LogDebug(\"  ⊙ {display}: 依赖服务未注册，已跳过\");");
+        sb.AppendLine("            return handlers;");
+        sb.AppendLine("        }");
+        sb.AppendLine();
+
+        foreach (var tool in handler.Tools) {
+            GenerateToolRegistration(sb, handler, tool, "(((" + handler.FullyQualifiedName + ")handler!))");
+        }
+    }
+
+    private static void AppendLazyHandlerRegistration(StringBuilder sb, HandlerInfo handler) {
+        sb.AppendLine("        // 懒解析：类型引用关在 Lazy 工厂里，首次调用工具时才 JIT 本方法所在的 lambda。");
+        sb.AppendLine("        // Lazy（ExecutionAndPublication）保证并发工具调用只解析一次，不会因竞态造出两个实例。");
+        sb.AppendLine($"        var __handler = new Lazy<object>(() => ActivatorUtilities.CreateInstance<{handler.FullyQualifiedName}>(serviceProvider));");
+        sb.AppendLine();
+
+        foreach (var tool in handler.Tools) {
+            GenerateToolRegistration(sb, handler, tool, $"(({handler.FullyQualifiedName})__handler.Value)");
+        }
     }
 
     /// <param name="handlerExpr">调用 handler 方法的表达式 — 急切路径为 <c>handler</c>，懒解析路径为解析调用。</param>

@@ -28,33 +28,12 @@ public class TodoToolHandlers {
         CancellationToken cancellationToken = default) {
         var todoInputs = todos ?? [];
 
-        for (var i = 0; i < todoInputs.Count; i++) {
-            var item = todoInputs[i];
-            if (string.IsNullOrWhiteSpace(item.Content)) {
-                var diagnostic = BuildEmptyContentDiagnostic(i);
-                return ToolResultBuilder.Error().WithText(diagnostic.FormattedMessage).WithDiagnostic(diagnostic).Build();
-            }
-
-            if (!TodoIcons.ValidTodoStatuses.Contains(item.Status)) {
-                var diagnostic = BuildInvalidStatusDiagnostic(item.Status, i);
-                return ToolResultBuilder.Error().WithText(diagnostic.FormattedMessage).WithDiagnostic(diagnostic).Build();
-            }
-
-            if (!string.IsNullOrEmpty(item.Priority) && TodoPriorityExtensions.FromValue(item.Priority) is null) {
-                var diagnostic = BuildInvalidPriorityDiagnostic(item.Priority, i);
-                return ToolResultBuilder.Error().WithText(diagnostic.FormattedMessage).WithDiagnostic(diagnostic).Build();
-            }
+        var validationError = ValidateTodoInputs(todoInputs);
+        if (validationError is not null) {
+            return validationError;
         }
 
-        // 对齐 TS: id 和 priority 为可选字段，缺失时自动填充
-        for (var i = 0; i < todoInputs.Count; i++) {
-            if (string.IsNullOrEmpty(todoInputs[i].Id)) {
-                todoInputs[i] = todoInputs[i] with { Id = $"todo_{Guid.NewGuid():N}" };
-            }
-            if (string.IsNullOrEmpty(todoInputs[i].Priority)) {
-                todoInputs[i] = todoInputs[i] with { Priority = TodoPriorityEnumConstants.Medium };
-            }
-        }
+        FillTodoDefaults(todoInputs);
 
         var allDone = todoInputs.Count > 0 && todoInputs.All(t =>
             t.Status.Equals(TodoStatusEnumConstants.Completed, StringComparison.OrdinalIgnoreCase));
@@ -89,6 +68,40 @@ public class TodoToolHandlers {
         }
 
         return ToolResultBuilder.Success().WithText(response.ToString()).Build();
+    }
+
+    private static ToolResult? ValidateTodoInputs(List<TodoItemInput> todoInputs) {
+        for (var i = 0; i < todoInputs.Count; i++) {
+            var item = todoInputs[i];
+            if (string.IsNullOrWhiteSpace(item.Content)) {
+                var diagnostic = BuildEmptyContentDiagnostic(i);
+                return ToolResultBuilder.Error().WithText(diagnostic.FormattedMessage).WithDiagnostic(diagnostic).Build();
+            }
+
+            if (!TodoIcons.ValidTodoStatuses.Contains(item.Status)) {
+                var diagnostic = BuildInvalidStatusDiagnostic(item.Status, i);
+                return ToolResultBuilder.Error().WithText(diagnostic.FormattedMessage).WithDiagnostic(diagnostic).Build();
+            }
+
+            if (!string.IsNullOrEmpty(item.Priority) && TodoPriorityExtensions.FromValue(item.Priority) is null) {
+                var diagnostic = BuildInvalidPriorityDiagnostic(item.Priority, i);
+                return ToolResultBuilder.Error().WithText(diagnostic.FormattedMessage).WithDiagnostic(diagnostic).Build();
+            }
+        }
+
+        return null;
+    }
+
+    private static void FillTodoDefaults(List<TodoItemInput> todoInputs) {
+        // 对齐 TS: id 和 priority 为可选字段，缺失时自动填充
+        for (var i = 0; i < todoInputs.Count; i++) {
+            if (string.IsNullOrEmpty(todoInputs[i].Id)) {
+                todoInputs[i] = todoInputs[i] with { Id = $"todo_{Guid.NewGuid():N}" };
+            }
+            if (string.IsNullOrEmpty(todoInputs[i].Priority)) {
+                todoInputs[i] = todoInputs[i] with { Priority = TodoPriorityEnumConstants.Medium };
+            }
+        }
     }
 
     /// <summary>

@@ -36,7 +36,10 @@ public sealed class EvidenceUrlVerifier {
             };
         }
 
-        var url = evidence.SourceUrl;
+        return await VerifyUrlCoreAsync(evidence.SourceUrl, evidence.ExtractedText, ct).ConfigureAwait(false);
+    }
+
+    private async Task<UrlVerificationResult> VerifyUrlCoreAsync(string url, string? expectedText, CancellationToken ct) {
         var isValid = false;
         var isAccessible = false;
         var containsExpectedText = false;
@@ -60,8 +63,8 @@ public sealed class EvidenceUrlVerifier {
             var content = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             isAccessible = true;
 
-            if (!string.IsNullOrEmpty(evidence.ExtractedText)) {
-                var (contains, line, text) = FindExtractedText(content, evidence.ExtractedText);
+            if (!string.IsNullOrEmpty(expectedText)) {
+                var (contains, line, text) = FindExtractedText(content, expectedText);
                 containsExpectedText = contains;
                 foundAtLine = line;
                 extractedText = text;

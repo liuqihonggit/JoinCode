@@ -268,44 +268,54 @@ public sealed partial class SessionController {
         if (_deps.ServiceProvider is null) return;
 
         var contextManager = _deps.ServiceProvider.GetService<IChatContextManager>();
-        if (contextManager is not null) {
-            try {
-                // 工具轮次回写 — mainAgent 路径此前只回写最终文本，跨轮历史与 transcript 因此丢失
-                // assistant(tool_call)/tool(result)（P0/P1）。对齐 QueryLoopMiddleware 按角色回写完整增量。
-                var turn = _deps.MainAgent?.LastTurn;
-                if (turn is not null) {
-                    await PersistTurnDeltaAsync(contextManager, turn, ct).ConfigureAwait(false);
-                } else if (!string.IsNullOrWhiteSpace(assistantResponse)) {
-                    await contextManager.AddAssistantMessageAsync(assistantResponse, ct).ConfigureAwait(false);
-                }
-                await contextManager.SaveContextAsync(ct).ConfigureAwait(false);
-            } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-                throw;
-            } catch (Exception ex) {
-                _deps.ServiceProvider.GetService<ILogger<SessionController>>()?.LogError(ex, "[SessionController] 上下文保存失败");
-            }
-        }
+        if (contextManager is not null)
+            await PersistContextAsync(contextManager, assistantResponse, ct).ConfigureAwait(false);
 
-        if (preprocessResult is not null) {
-            var preprocessor = _deps.ServiceProvider.GetService<IChatPreprocessor>();
-            if (preprocessor is not null) {
-                try {
-                    await preprocessor.CleanupInjectionsAsync(
-                        preprocessResult.KeywordResult,
-                        preprocessResult.SynonymInjectionIds, ct).ConfigureAwait(false);
-                } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-                    throw;
-                } catch (Exception ex) {
-                    _deps.ServiceProvider.GetService<ILogger<SessionController>>()?.LogError(ex, "[SessionController] 清理注入失败");
-                }
-            }
-        }
+        if (preprocessResult is not null)
+            await CleanupInjectionsAsync(preprocessResult, ct).ConfigureAwait(false);
 
         // transcript 增量持久化 — 对齐 TranscriptPersistMiddleware（mainAgent 路径绕过 ChatService 管道，需手动补；
         // 取快照差量 → 过滤空 content → AppendEntriesAsync，含 Worker 进程守卫）
         if (contextManager is null)
             return;
-        var transcriptService = _deps.ServiceProvider.GetService<ITranscriptService>();
+        await AppendTranscriptAsync(contextManager, startCount, modelId, sessionId, ct).ConfigureAwait(false);
+    }
+
+    private async Task PersistContextAsync(IChatContextManager contextManager, string assistantResponse, CancellationToken ct) {
+        try {
+            // 工具轮次回写 — mainAgent 路径此前只回写最终文本，跨轮历史与 transcript 因此丢失
+            // assistant(tool_call)/tool(result)（P0/P1）。对齐 QueryLoopMiddleware 按角色回写完整增量。
+            var turn = _deps.MainAgent?.LastTurn;
+            if (turn is not null) {
+                await PersistTurnDeltaAsync(contextManager, turn, ct).ConfigureAwait(false);
+            } else if (!string.IsNullOrWhiteSpace(assistantResponse)) {
+                await contextManager.AddAssistantMessageAsync(assistantResponse, ct).ConfigureAwait(false);
+            }
+            await contextManager.SaveContextAsync(ct).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
+            throw;
+        } catch (Exception ex) {
+            _deps.ServiceProvider?.GetService<ILogger<SessionController>>()?.LogError(ex, "[SessionController] 上下文保存失败");
+        }
+    }
+
+    private async Task CleanupInjectionsAsync(PreprocessResult preprocessResult, CancellationToken ct) {
+        var preprocessor = _deps.ServiceProvider?.GetService<IChatPreprocessor>();
+        if (preprocessor is null)
+            return;
+        try {
+            await preprocessor.CleanupInjectionsAsync(
+                preprocessResult.KeywordResult,
+                preprocessResult.SynonymInjectionIds, ct).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
+            throw;
+        } catch (Exception ex) {
+            _deps.ServiceProvider?.GetService<ILogger<SessionController>>()?.LogError(ex, "[SessionController] 清理注入失败");
+        }
+    }
+
+    private async Task AppendTranscriptAsync(IChatContextManager contextManager, int startCount, string? modelId, string sessionId, CancellationToken ct) {
+        var transcriptService = _deps.ServiceProvider?.GetService<ITranscriptService>();
         if (transcriptService is null)
             return;
         var agentRole = Environment.GetEnvironmentVariable(JccEnvVar.AgentRole.ToValue());
@@ -323,7 +333,7 @@ public sealed partial class SessionController {
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             throw;
         } catch (Exception ex) {
-            _deps.ServiceProvider.GetService<ILogger<SessionController>>()?.LogError(ex, "[SessionController] transcript 写入失败（会话 {SessionId}）", contextManager.SessionId);
+            _deps.ServiceProvider?.GetService<ILogger<SessionController>>()?.LogError(ex, "[SessionController] transcript 写入失败（会话 {SessionId}）", contextManager.SessionId);
         }
     }
 

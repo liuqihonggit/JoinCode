@@ -53,50 +53,58 @@ public sealed class AppModuleGenerator : IIncrementalGenerator {
             var types = pair.Left.Right;
             var orderSource = pair.Right.Length > 0 ? pair.Right[0].GetText() : null;
             var orderText = orderSource is null ? "" : orderSource.ToString();
-            var profiles = OrderYaml.ParseProfiles(orderText);
-            if (profiles.Count == 0) {
-                ctx.ReportDiagnostic(Diagnostic.Create(ModuleMismatch, Location.None,
-                    "resources/app/modules.yaml 没有定义任何 profile"));
-                return;
-            }
-
-            var owned = profiles
-                .Where(entry => string.Equals(entry.Value.Assembly, assemblyName, StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            if (owned.Length == 0) {
-                ctx.ReportDiagnostic(Diagnostic.Create(ModuleMismatch, Location.None,
-                    $"resources/app/modules.yaml 里没有归属本程序集（{assemblyName}）的 profile。"
-                    + $"现有 profile 及其归属：{string.Join("、", profiles.Select(entry => $"{entry.Key}→{entry.Value.Assembly}"))}。"
-                    + "新增宿主时必须在 YAML 里补一条 assembly 与本程序集 AssemblyName 一致的 profile。"));
-                return;
-            }
-
-            var byName = types.ToDictionary(
-                type => type.ShortName,
-                type => type,
-                StringComparer.OrdinalIgnoreCase);
-
-            foreach (var entry in owned) {
-                foreach (var name in entry.Value.Modules) {
-                    if (!byName.ContainsKey(name)) {
-                        ctx.ReportDiagnostic(Diagnostic.Create(ModuleMismatch, Location.None,
-                            $"profile '{entry.Key}' 登记的 '{name}' 不是本程序集（{assemblyName}）能解析的模块类型。"
-                            + "模块名拼错时必须报错，不能当成「归另一个程序集管」而静默漏掉；"
-                            + "若是引用程序集里的模块，请确认它对本程序集可见（public）。"));
-                    }
-                }
-                foreach (var type in types.Where(type => type.IsLocal)) {
-                    if (!entry.Value.Modules.Contains(type.ShortName, StringComparer.OrdinalIgnoreCase)) {
-                        ctx.ReportDiagnostic(Diagnostic.Create(ModuleMismatch, Location.None,
-                            $"模块 '{type.ShortName}' 是本程序集（{assemblyName}）的模块，"
-                            + $"但没有登记到 profile '{entry.Key}'。"
-                            + "新增模块必须在这里登记，否则它在启动链里的位置无从确定。"));
-                    }
-                }
-            }
-
-            GenerateModuleCatalog(ctx, owned, byName, assemblyName);
+            EmitModuleCatalog(ctx, assemblyName, types, orderText);
         });
+    }
+
+    private static void EmitModuleCatalog(
+        SourceProductionContext ctx,
+        string assemblyName,
+        ImmutableArray<TypeInfo> types,
+        string orderText) {
+        var profiles = OrderYaml.ParseProfiles(orderText);
+        if (profiles.Count == 0) {
+            ctx.ReportDiagnostic(Diagnostic.Create(ModuleMismatch, Location.None,
+                "resources/app/modules.yaml 没有定义任何 profile"));
+            return;
+        }
+
+        var owned = profiles
+            .Where(entry => string.Equals(entry.Value.Assembly, assemblyName, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (owned.Length == 0) {
+            ctx.ReportDiagnostic(Diagnostic.Create(ModuleMismatch, Location.None,
+                $"resources/app/modules.yaml 里没有归属本程序集（{assemblyName}）的 profile。"
+                + $"现有 profile 及其归属：{string.Join("、", profiles.Select(entry => $"{entry.Key}→{entry.Value.Assembly}"))}。"
+                + "新增宿主时必须在 YAML 里补一条 assembly 与本程序集 AssemblyName 一致的 profile。"));
+            return;
+        }
+
+        var byName = types.ToDictionary(
+            type => type.ShortName,
+            type => type,
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var entry in owned) {
+            foreach (var name in entry.Value.Modules) {
+                if (!byName.ContainsKey(name)) {
+                    ctx.ReportDiagnostic(Diagnostic.Create(ModuleMismatch, Location.None,
+                        $"profile '{entry.Key}' 登记的 '{name}' 不是本程序集（{assemblyName}）能解析的模块类型。"
+                        + "模块名拼错时必须报错，不能当成「归另一个程序集管」而静默漏掉；"
+                        + "若是引用程序集里的模块，请确认它对本程序集可见（public）。"));
+                }
+            }
+            foreach (var type in types.Where(type => type.IsLocal)) {
+                if (!entry.Value.Modules.Contains(type.ShortName, StringComparer.OrdinalIgnoreCase)) {
+                    ctx.ReportDiagnostic(Diagnostic.Create(ModuleMismatch, Location.None,
+                        $"模块 '{type.ShortName}' 是本程序集（{assemblyName}）的模块，"
+                        + $"但没有登记到 profile '{entry.Key}'。"
+                        + "新增模块必须在这里登记，否则它在启动链里的位置无从确定。"));
+                }
+            }
+        }
+
+        GenerateModuleCatalog(ctx, owned, byName, assemblyName);
     }
 
     private static void VisitNamespaces(

@@ -278,16 +278,66 @@ public static class FrontmatterParser {
     }
 
     private static string? YamlNodeToJson(YamlNode node) {
-        return node switch {
-            YamlScalarNode scalar => ScalarToJson(scalar.Value),
-            YamlSequenceNode sequence => "[" + string.Join(",", sequence.Children.Select(YamlNodeToJson).Where(v => v != null)) + "]",
-            YamlMappingNode mapping => "{" + string.Join(",", mapping.Children.Select(kvp => {
-                var key = JsonSerializer.Serialize(kvp.Key.ToString() ?? string.Empty, FrontmatterJsonContext.Default.String);
-                var val = YamlNodeToJson(kvp.Value);
-                return val != null ? $"{key}:{val}" : null;
-            }).Where(v => v != null)) + "}",
-            _ => JsonSerializer.Serialize(node.ToString(), FrontmatterJsonContext.Default.String)
-        };
+        var frames = new Stack<(YamlNode Node, int Index, List<KeyValuePair<YamlNode, YamlNode>>? Entries)>();
+        var outputs = new Stack<string?>();
+        frames.Push((node, 0, null));
+        while (frames.Count > 0) {
+            var (current, index, entries) = frames.Pop();
+            switch (current) {
+                case YamlScalarNode scalar:
+                    outputs.Push(ScalarToJson(scalar.Value));
+                    break;
+
+                case YamlSequenceNode sequence: {
+                    var children = sequence.Children;
+                    if (index < children.Count) {
+                        frames.Push((current, index + 1, null));
+                        frames.Push((children[index], 0, null));
+                    } else {
+                        outputs.Push(JoinSequenceJson(children.Count, outputs));
+                    }
+                    break;
+                }
+
+                case YamlMappingNode mapping: {
+                    var list = entries ?? mapping.Children.ToList();
+                    if (index < list.Count) {
+                        frames.Push((current, index + 1, list));
+                        frames.Push((list[index].Value, 0, null));
+                    } else {
+                        outputs.Push(JoinMappingJson(list, outputs));
+                    }
+                    break;
+                }
+
+                default:
+                    outputs.Push(JsonSerializer.Serialize(current.ToString(), FrontmatterJsonContext.Default.String));
+                    break;
+            }
+        }
+        return outputs.Count > 0 ? outputs.Pop() : null;
+    }
+
+    private static string JoinSequenceJson(int count, Stack<string?> outputs) {
+        var values = new List<string>(count);
+        for (var i = 0; i < count; i++) {
+            var value = outputs.Pop();
+            if (value is not null) values.Add(value);
+        }
+        values.Reverse();
+        return "[" + string.Join(",", values) + "]";
+    }
+
+    private static string JoinMappingJson(List<KeyValuePair<YamlNode, YamlNode>> entries, Stack<string?> outputs) {
+        var parts = new List<string>(entries.Count);
+        for (var i = entries.Count - 1; i >= 0; i--) {
+            var val = outputs.Pop();
+            if (val is null) continue;
+            var key = JsonSerializer.Serialize(entries[i].Key.ToString() ?? string.Empty, FrontmatterJsonContext.Default.String);
+            parts.Add($"{key}:{val}");
+        }
+        parts.Reverse();
+        return "{" + string.Join(",", parts) + "}";
     }
 
     private static string ScalarToJson(string? value) {
@@ -302,20 +352,71 @@ public static class FrontmatterParser {
     }
 
     private static YamlNode ConvertToYamlNode(JsonElement element) {
-        return element.ValueKind switch {
-            JsonValueKind.String => new YamlScalarNode(element.GetString()),
-            JsonValueKind.Number => new YamlScalarNode(element.GetRawText()),
-            JsonValueKind.True => new YamlScalarNode("true"),
-            JsonValueKind.False => new YamlScalarNode("false"),
-            JsonValueKind.Null => new YamlScalarNode(null),
-            JsonValueKind.Array => new YamlSequenceNode(element.EnumerateArray().Select(ConvertToYamlNode)),
-            JsonValueKind.Object => new YamlMappingNode(
-                element.EnumerateObject().Select(p =>
-                    new KeyValuePair<YamlNode, YamlNode>(
-                        new YamlScalarNode(p.Name),
-                        ConvertToYamlNode(p.Value)))),
-            _ => new YamlScalarNode(element.GetRawText())
-        };
+        var frames = new Stack<YamlBuildFrame>();
+        var outputs = new Stack<YamlNode>();
+        frames.Push(new YamlBuildFrame { Element = element });
+        while (frames.Count > 0) {
+            var frame = frames.Pop();
+            switch (frame.Element.ValueKind) {
+                case JsonValueKind.String:
+                    outputs.Push(new YamlScalarNode(frame.Element.GetString()));
+                    break;
+                case JsonValueKind.Number:
+                case JsonValueKind.Null:
+                    outputs.Push(new YamlScalarNode(frame.Element.ValueKind == JsonValueKind.Null ? null : frame.Element.GetRawText()));
+                    break;
+                case JsonValueKind.True:
+                    outputs.Push(new YamlScalarNode("true"));
+                    break;
+                case JsonValueKind.False:
+                    outputs.Push(new YamlScalarNode("false"));
+                    break;
+                case JsonValueKind.Array:
+                    ExpandJsonArrayFrame(frames, outputs, frame);
+                    break;
+                case JsonValueKind.Object:
+                    ExpandJsonObjectFrame(frames, outputs, frame);
+                    break;
+                default:
+                    outputs.Push(new YamlScalarNode(frame.Element.GetRawText()));
+                    break;
+            }
+        }
+        return outputs.Pop();
+    }
+
+    private static void ExpandJsonArrayFrame(Stack<YamlBuildFrame> frames, Stack<YamlNode> outputs, YamlBuildFrame frame) {
+        var count = frame.Element.GetArrayLength();
+        if (frame.Index < count) {
+            frames.Push(new YamlBuildFrame { Element = frame.Element, Index = frame.Index + 1 });
+            frames.Push(new YamlBuildFrame { Element = frame.Element[frame.Index] });
+            return;
+        }
+        var children = new List<YamlNode>(count);
+        for (var i = 0; i < count; i++) children.Add(outputs.Pop());
+        children.Reverse();
+        outputs.Push(new YamlSequenceNode(children));
+    }
+
+    private static void ExpandJsonObjectFrame(Stack<YamlBuildFrame> frames, Stack<YamlNode> outputs, YamlBuildFrame frame) {
+        var properties = frame.Props.Count > 0 ? frame.Props : frame.Element.EnumerateObject().ToList();
+        if (frame.Index < properties.Count) {
+            frames.Push(new YamlBuildFrame { Element = frame.Element, Index = frame.Index + 1, Props = properties });
+            frames.Push(new YamlBuildFrame { Element = properties[frame.Index].Value });
+            return;
+        }
+        var children = new List<KeyValuePair<YamlNode, YamlNode>>(properties.Count);
+        for (var i = 0; i < properties.Count; i++) children.Add(default);
+        for (var i = properties.Count - 1; i >= 0; i--) {
+            children[i] = new KeyValuePair<YamlNode, YamlNode>(new YamlScalarNode(properties[i].Name), outputs.Pop());
+        }
+        outputs.Push(new YamlMappingNode(children));
+    }
+
+    private sealed class YamlBuildFrame {
+        internal JsonElement Element { get; init; }
+        internal int Index { get; init; }
+        internal List<JsonProperty> Props { get; init; } = [];
     }
 
     private static string? GetStringValue(Dictionary<string, JsonElement> data, params string[] keys) {

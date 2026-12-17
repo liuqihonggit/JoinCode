@@ -209,53 +209,26 @@ public sealed partial class GoalEngine {
     private async Task ProcessCommandAsync(GoalEngineCommand cmd) {
         switch (cmd) {
             case StartCmd c:
-                BuildDefaultGraphIfAbsent(c.Objective, c.TokenBudget);
-                GoalState startResult;
-                if (_deps.LifecyclePipeline is not null) {
-                    startResult = await StartViaPipelineAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.CancellationToken).ConfigureAwait(false);
-                } else {
-                    startResult = await StartDirectAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.CancellationToken).ConfigureAwait(false);
-                }
-                c.Reply.SetResult(startResult);
+                c.Reply.SetResult(await HandleStartCommandAsync(c).ConfigureAwait(false));
                 break;
 
             case PauseCmd c:
-                if (_deps.LifecyclePipeline is not null) {
-                    await PauseViaPipelineAsync(c.CancellationToken).ConfigureAwait(false);
-                } else {
-                    await PauseDirectAsync(c.CancellationToken).ConfigureAwait(false);
-                }
-                await PersistStateAsync(c.CancellationToken).ConfigureAwait(false);
+                await ExecuteLifecycleAsync(c.CancellationToken, PauseViaPipelineAsync, PauseDirectAsync).ConfigureAwait(false);
                 c.Reply.SetResult(null);
                 break;
 
             case ResumeCmd c:
-                if (_deps.LifecyclePipeline is not null) {
-                    await ResumeViaPipelineAsync(c.CancellationToken).ConfigureAwait(false);
-                } else {
-                    await ResumeDirectAsync(c.CancellationToken).ConfigureAwait(false);
-                }
-                await PersistStateAsync(c.CancellationToken).ConfigureAwait(false);
+                await ExecuteLifecycleAsync(c.CancellationToken, ResumeViaPipelineAsync, ResumeDirectAsync).ConfigureAwait(false);
                 c.Reply.SetResult(null);
                 break;
 
             case ClearCmd c:
-                if (_deps.LifecyclePipeline is not null) {
-                    await ClearViaPipelineAsync(c.CancellationToken).ConfigureAwait(false);
-                } else {
-                    await ClearDirectAsync(c.CancellationToken).ConfigureAwait(false);
-                }
-                await PersistStateAsync(c.CancellationToken).ConfigureAwait(false);
+                await ExecuteLifecycleAsync(c.CancellationToken, ClearViaPipelineAsync, ClearDirectAsync).ConfigureAwait(false);
                 c.Reply.SetResult(null);
                 break;
 
             case ResetCmd c:
-                if (_deps.LifecyclePipeline is not null) {
-                    await ResetViaPipelineAsync(c.CancellationToken).ConfigureAwait(false);
-                } else {
-                    await ResetDirectAsync(c.CancellationToken).ConfigureAwait(false);
-                }
-                await PersistStateAsync(c.CancellationToken).ConfigureAwait(false);
+                await ExecuteLifecycleAsync(c.CancellationToken, ResetViaPipelineAsync, ResetDirectAsync).ConfigureAwait(false);
                 c.Reply.SetResult(null);
                 break;
 
@@ -265,25 +238,47 @@ public sealed partial class GoalEngine {
                 break;
 
             case MarkCompletedCmd c:
-                if (_deps.LifecyclePipeline is not null) {
-                    await MarkCompletedViaPipelineAsync(c.Reason, c.CancellationToken).ConfigureAwait(false);
-                } else {
-                    await MarkCompletedDirectAsync(c.Reason, c.CancellationToken).ConfigureAwait(false);
-                }
-                await PersistStateAsync(c.CancellationToken).ConfigureAwait(false);
+                await ExecuteMarkLifecycleAsync(c.Reason, c.CancellationToken, MarkCompletedViaPipelineAsync, MarkCompletedDirectAsync).ConfigureAwait(false);
                 c.Reply.SetResult(null);
                 break;
 
             case MarkUnmetCmd c:
-                if (_deps.LifecyclePipeline is not null) {
-                    await MarkUnmetViaPipelineAsync(c.Reason, c.CancellationToken).ConfigureAwait(false);
-                } else {
-                    await MarkUnmetDirectAsync(c.Reason, c.CancellationToken).ConfigureAwait(false);
-                }
-                await PersistStateAsync(c.CancellationToken).ConfigureAwait(false);
+                await ExecuteMarkLifecycleAsync(c.Reason, c.CancellationToken, MarkUnmetViaPipelineAsync, MarkUnmetDirectAsync).ConfigureAwait(false);
                 c.Reply.SetResult(null);
                 break;
         }
+    }
+
+    private async Task<GoalState> HandleStartCommandAsync(StartCmd c) {
+        BuildDefaultGraphIfAbsent(c.Objective, c.TokenBudget);
+        return _deps.LifecyclePipeline is not null
+            ? await StartViaPipelineAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.CancellationToken).ConfigureAwait(false)
+            : await StartDirectAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.CancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task ExecuteLifecycleAsync(
+        CancellationToken cancellationToken,
+        Func<CancellationToken, Task> viaPipeline,
+        Func<CancellationToken, Task> direct) {
+        if (_deps.LifecyclePipeline is not null) {
+            await viaPipeline(cancellationToken).ConfigureAwait(false);
+        } else {
+            await direct(cancellationToken).ConfigureAwait(false);
+        }
+        await PersistStateAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task ExecuteMarkLifecycleAsync(
+        string reason,
+        CancellationToken cancellationToken,
+        Func<string, CancellationToken, Task> viaPipeline,
+        Func<string, CancellationToken, Task> direct) {
+        if (_deps.LifecyclePipeline is not null) {
+            await viaPipeline(reason, cancellationToken).ConfigureAwait(false);
+        } else {
+            await direct(reason, cancellationToken).ConfigureAwait(false);
+        }
+        await PersistStateAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private abstract class GoalEngineCommand {

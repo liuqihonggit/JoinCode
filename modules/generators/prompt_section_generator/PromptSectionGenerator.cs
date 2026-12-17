@@ -439,60 +439,49 @@ public sealed class PromptSectionGenerator : IIncrementalGenerator {
         sb.AppendLine("public static partial class PromptSectionRegistration");
         sb.AppendLine("{");
 
-        if (alwaysSections.Count > 0) {
-            sb.AppendLine("    /// <summary>");
-            sb.AppendLine("    /// 获取始终注入的 Section 集合（InjectOn=0 且无关键词）。");
-            sb.AppendLine("    /// </summary>");
-            sb.AppendLine("    /// <returns>始终注入的 Section 序列。</returns>");
-            sb.AppendLine("    public static IEnumerable<SystemPromptSection> GetAlwaysSections()");
-            sb.AppendLine("    {");
-            foreach (var s in alwaysSections) {
-                if (s.IsDynamic && s.HasGetContent)
-                    sb.AppendLine($"        yield return SystemPromptSection.Dynamic(\"{s.SectionName}\", () => global::Core.Prompts.Sections.{s.TypeName}.GetContent());");
-                else
-                    sb.AppendLine($"        yield return global::Core.Prompts.Sections.{s.TypeName}.Create();");
-            }
-            sb.AppendLine("    }");
-            sb.AppendLine();
-        }
+        if (alwaysSections.Count > 0)
+            AppendModeSectionBlock(sb, "GetAlwaysSections",
+                "    /// 获取始终注入的 Section 集合（InjectOn=0 且无关键词）。",
+                "    /// <returns>始终注入的 Section 序列。</returns>",
+                alwaysSections);
 
-        if (agentModeSections.Count > 0) {
-            sb.AppendLine("    /// <summary>");
-            sb.AppendLine("    /// 获取 Agent 模式下注入的 Section 集合（InjectOn 含位 2）。");
-            sb.AppendLine("    /// </summary>");
-            sb.AppendLine("    /// <returns>Agent 模式 Section 序列。</returns>");
-            sb.AppendLine("    public static IEnumerable<SystemPromptSection> GetAgentModeSections()");
-            sb.AppendLine("    {");
-            foreach (var s in agentModeSections) {
-                if (s.IsDynamic && s.HasGetContent)
-                    sb.AppendLine($"        yield return SystemPromptSection.Dynamic(\"{s.SectionName}\", () => global::Core.Prompts.Sections.{s.TypeName}.GetContent());");
-                else
-                    sb.AppendLine($"        yield return global::Core.Prompts.Sections.{s.TypeName}.Create();");
-            }
-            sb.AppendLine("    }");
-            sb.AppendLine();
-        }
+        if (agentModeSections.Count > 0)
+            AppendModeSectionBlock(sb, "GetAgentModeSections",
+                "    /// 获取 Agent 模式下注入的 Section 集合（InjectOn 含位 2）。",
+                "    /// <returns>Agent 模式 Section 序列。</returns>",
+                agentModeSections);
 
-        if (coordinatorModeSections.Count > 0) {
-            sb.AppendLine("    /// <summary>");
-            sb.AppendLine("    /// 获取 Coordinator 模式下注入的 Section 集合（InjectOn 含位 4）。");
-            sb.AppendLine("    /// </summary>");
-            sb.AppendLine("    /// <returns>Coordinator 模式 Section 序列。</returns>");
-            sb.AppendLine("    public static IEnumerable<SystemPromptSection> GetCoordinatorModeSections()");
-            sb.AppendLine("    {");
-            foreach (var s in coordinatorModeSections) {
-                if (s.IsDynamic && s.HasGetContent)
-                    sb.AppendLine($"        yield return SystemPromptSection.Dynamic(\"{s.SectionName}\", () => global::Core.Prompts.Sections.{s.TypeName}.GetContent());");
-                else
-                    sb.AppendLine($"        yield return global::Core.Prompts.Sections.{s.TypeName}.Create();");
-            }
-            sb.AppendLine("    }");
-            sb.AppendLine();
-        }
+        if (coordinatorModeSections.Count > 0)
+            AppendModeSectionBlock(sb, "GetCoordinatorModeSections",
+                "    /// 获取 Coordinator 模式下注入的 Section 集合（InjectOn 含位 4）。",
+                "    /// <returns>Coordinator 模式 Section 序列。</returns>",
+                coordinatorModeSections);
 
         sb.AppendLine("}");
 
         context.AddSource("PromptSectionRegistration.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
+    }
+
+    private static void AppendModeSectionBlock(
+        StringBuilder sb,
+        string methodName,
+        string summaryLine,
+        string returnsLine,
+        List<PromptSectionInfo> sections) {
+        sb.AppendLine("    /// <summary>");
+        sb.AppendLine(summaryLine);
+        sb.AppendLine("    /// </summary>");
+        sb.AppendLine(returnsLine);
+        sb.AppendLine($"    public static IEnumerable<SystemPromptSection> {methodName}()");
+        sb.AppendLine("    {");
+        foreach (var s in sections) {
+            if (s.IsDynamic && s.HasGetContent)
+                sb.AppendLine($"        yield return SystemPromptSection.Dynamic(\"{s.SectionName}\", () => global::Core.Prompts.Sections.{s.TypeName}.GetContent());");
+            else
+                sb.AppendLine($"        yield return global::Core.Prompts.Sections.{s.TypeName}.Create();");
+        }
+        sb.AppendLine("    }");
+        sb.AppendLine();
     }
 
     private static string EscapeRegex(string s) {

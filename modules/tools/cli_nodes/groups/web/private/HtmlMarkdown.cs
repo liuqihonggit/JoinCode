@@ -123,24 +123,13 @@ internal static class HtmlMarkdown {
         StringBuilder sb, string name, bool closing, string attrs, Stack<(int Marker, string Href)> anchors, ref int inPre) {
         switch (name) {
             case "h1" or "h2" or "h3" or "h4" or "h5" or "h6":
-                if (closing) {
-                    Blank(sb, 2);
-                } else {
-                    Blank(sb, 2);
-                    sb.Append('#', name[1] - '0').Append(' ');
-                }
+                HandleHeading(sb, name, closing);
                 return;
             case "ul" or "ol" or "table" or "thead" or "tbody" or "tfoot" or "tr" or "figcaption":
-                Blank(sb, name == "tr" && closing ? 1 : 2);
-                if (name == "tr" && closing) sb.Append('|');
+                HandleBlockContainer(sb, name, closing);
                 return;
             case "li":
-                if (closing) {
-                    Blank(sb, 1);
-                } else {
-                    Blank(sb, 1);
-                    sb.Append("- ");
-                }
+                HandleListItem(sb, closing);
                 return;
             case "blockquote":
                 Blank(sb, 2);
@@ -149,23 +138,10 @@ internal static class HtmlMarkdown {
                 if (!closing) sb.Append('\n');
                 return;
             case "hr":
-                if (!closing) {
-                    Blank(sb, 2);
-                    sb.Append("---");
-                    Blank(sb, 2);
-                }
+                HandleHorizontalRule(sb, closing);
                 return;
             case "pre":
-                if (!closing) {
-                    Blank(sb, 2);
-                    sb.Append("```").Append('\n');
-                    inPre++;
-                } else {
-                    if (inPre > 0) inPre--;
-                    if (sb.Length > 0 && sb[^1] != '\n') sb.Append('\n');
-                    sb.Append("```");
-                    Blank(sb, 2);
-                }
+                HandlePre(sb, closing, ref inPre);
                 return;
             case "code":
                 if (inPre == 0) sb.Append('`');
@@ -180,28 +156,13 @@ internal static class HtmlMarkdown {
                 sb.Append("~~");
                 return;
             case "a":
-                if (closing) {
-                    if (anchors.Count == 0) return;
-                    var (marker, href) = anchors.Pop();
-                    // 图标链接（只有 <a> 没有文字）不产出 []()，否则正文里全是空方括号噪音。
-                    if (sb.Length == marker + 1) { sb.Length = marker; return; }
-                    sb.Append("](").Append(href).Append(')');
-                } else {
-                    var href = Attribute(attrs, "href");
-                    if (string.IsNullOrWhiteSpace(href) || href.StartsWith('#')) return;
-                    sb.Append('[');
-                    anchors.Push((sb.Length - 1, href));
-                }
+                HandleAnchor(sb, closing, attrs, anchors);
                 return;
             case "img":
                 if (!closing) AppendImage(sb, attrs);
                 return;
             case "td" or "th":
-                if (closing) {
-                    sb.Append(' ');
-                } else {
-                    sb.Append("| ");
-                }
+                sb.Append(closing ? " " : "| ");
                 return;
             case "input" or "button" or "meta" or "link" or "base" or "col" or "colgroup"
                 or "source" or "track" or "param" or "wbr" or "area" or "map":
@@ -212,23 +173,54 @@ internal static class HtmlMarkdown {
         }
     }
 
-    private static void AppendImage(StringBuilder sb, string attrs) {
-        var src = Attribute(attrs, "src") ?? Attribute(attrs, "data-src");
-        if (string.IsNullOrWhiteSpace(src)) return;
-        var alt = Attribute(attrs, "alt") ?? string.Empty;
-        sb.Append("![").Append(alt).Append("](").Append(src).Append(')');
+    private static void HandleHeading(StringBuilder sb, string name, bool closing) {
+        Blank(sb, 2);
+        if (!closing) sb.Append('#', name[1] - '0').Append(' ');
     }
 
-    private static string? Attribute(string attrs, string name) {
-        var match = Regex.Match(
-            attrs,
-            "\\b" + Regex.Escape(name) + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        if (!match.Success) return null;
-        var value = match.Groups[1].Success ? match.Groups[1].Value
-            : match.Groups[2].Success ? match.Groups[2].Value
-            : match.Groups[3].Value;
-        return Decode(value).Trim();
+    private static void HandleBlockContainer(StringBuilder sb, string name, bool closing) {
+        Blank(sb, name == "tr" && closing ? 1 : 2);
+        if (name == "tr" && closing) sb.Append('|');
+    }
+
+    private static void HandleListItem(StringBuilder sb, bool closing) {
+        Blank(sb, 1);
+        if (!closing) sb.Append("- ");
+    }
+
+    private static void HandleHorizontalRule(StringBuilder sb, bool closing) {
+        if (closing) return;
+        Blank(sb, 2);
+        sb.Append("---");
+        Blank(sb, 2);
+    }
+
+    private static void HandlePre(StringBuilder sb, bool closing, ref int inPre) {
+        if (!closing) {
+            Blank(sb, 2);
+            sb.Append("```").Append('\n');
+            inPre++;
+            return;
+        }
+        if (inPre > 0) inPre--;
+        if (sb.Length > 0 && sb[^1] != '\n') sb.Append('\n');
+        sb.Append("```");
+        Blank(sb, 2);
+    }
+
+    private static void HandleAnchor(StringBuilder sb, bool closing, string attrs, Stack<(int Marker, string Href)> anchors) {
+        if (closing) {
+            if (anchors.Count == 0) return;
+            var (marker, href) = anchors.Pop();
+            // 图标链接（只有 <a> 没有文字）不产出 []()，否则正文里全是空方括号噪音。
+            if (sb.Length == marker + 1) { sb.Length = marker; return; }
+            sb.Append("](").Append(href).Append(')');
+            return;
+        }
+        var href = Attribute(attrs, "href");
+        if (string.IsNullOrWhiteSpace(href) || href.StartsWith('#')) return;
+        sb.Append('[');
+        anchors.Push((sb.Length - 1, href));
     }
 
     /// <summary>保证输出以 n 个换行结尾；sb 为空时不写前导空行。</summary>

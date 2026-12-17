@@ -183,28 +183,39 @@ public sealed class AgentsCommand : ChatCommandBase {
             return;
         }
 
-        var agentType = args[1];
         var provider = ChatCommandBase.GetService<IAgentDefinitionProvider>(context, typeof(IAgentDefinitionProvider));
         if (provider is null) {
             TerminalHelper.WriteLine(L.T(StringKey.HostAgentsProviderUnavailable));
             return;
         }
 
-        var agent = await provider.GetAgentDefinitionAsync(JoinCode.Abstractions.Models.Agent.AgentRole.Executor, ExecutorVariantExtensions.FromValue(agentType), cancellationToken: context.CancellationToken).ConfigureAwait(false);
+        var agent = await ResolveAgentForInfoAsync(provider, args[1], context.CancellationToken).ConfigureAwait(false);
+        if (agent is null) {
+            TerminalHelper.WriteLine(L.T(StringKey.HostAgentsNotFound, args[1]));
+            return;
+        }
+        PrintAgentCoreInfo(agent);
+        PrintAgentCapabilities(agent);
+    }
+
+    private static async Task<AgentDefinition?> ResolveAgentForInfoAsync(
+        IAgentDefinitionProvider provider, string agentType, CancellationToken cancellationToken) {
+        var agent = await provider.GetAgentDefinitionAsync(
+            JoinCode.Abstractions.Models.Agent.AgentRole.Executor,
+            ExecutorVariantExtensions.FromValue(agentType),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         // 列表按 DisplayId 展示（coordinator / executor:code …），info 必须接受同一个名字 —
         // 旧实现只按 Executor 变体解析，列表里点名的内置代理反而「未找到」
         if (agent is null) {
-            var allTask = provider.GetAgentDefinitionsAsync(cancellationToken: context.CancellationToken);
+            var allTask = provider.GetAgentDefinitionsAsync(cancellationToken: cancellationToken);
             var all = allTask is null ? null : await allTask.ConfigureAwait(false);
             agent = all?.FirstOrDefault(a => string.Equals(a.DisplayId, agentType, StringComparison.OrdinalIgnoreCase));
         }
+        return agent;
+    }
 
-        if (agent is null) {
-            TerminalHelper.WriteLine(L.T(StringKey.HostAgentsNotFound, agentType));
-            return;
-        }
-
+    private static void PrintAgentCoreInfo(AgentDefinition agent) {
         TerminalHelper.WriteLine(L.T(StringKey.HostAgentsDetailHeader, agent.DisplayId) + "\n");
 
         if (!string.IsNullOrEmpty(agent.Description)) {
@@ -217,44 +228,33 @@ public sealed class AgentsCommand : ChatCommandBase {
         if (!string.IsNullOrEmpty(agent.ModelName)) {
             TerminalHelper.WriteLine(L.T(StringKey.HostAgentsModelLabel, agent.ModelName));
         }
-
         if (agent.Temperature.HasValue) {
             TerminalHelper.WriteLine(L.T(StringKey.HostAgentsTemperatureLabel, agent.Temperature.Value));
         }
-
         if (agent.MaxTokens.HasValue) {
             TerminalHelper.WriteLine(L.T(StringKey.HostAgentsMaxTokensLabel, agent.MaxTokens.Value));
         }
-
         if (!string.IsNullOrEmpty(agent.PermissionMode)) {
             TerminalHelper.WriteLine(L.T(StringKey.HostAgentsPermissionModeLabel, agent.PermissionMode));
         }
-
         if (!string.IsNullOrEmpty(agent.SourcePath)) {
             TerminalHelper.WriteLine(L.T(StringKey.HostAgentsSourceLabel, agent.SourcePath));
         }
+    }
 
+    private static void PrintAgentCapabilities(AgentDefinition agent) {
         if (agent.Tools?.Count > 0) {
             TerminalHelper.WriteLine($"\n{L.T(StringKey.HostAgentsAllowedToolsLabel, agent.Tools.Count)}");
-            foreach (var tool in agent.Tools) {
-                TerminalHelper.WriteLine($"  + {tool}");
-            }
+            foreach (var tool in agent.Tools) TerminalHelper.WriteLine($"  + {tool}");
         }
-
         if (agent.DisallowedTools?.Count > 0) {
             TerminalHelper.WriteLine($"\n{L.T(StringKey.HostAgentsDisallowedToolsLabel, agent.DisallowedTools.Count)}");
-            foreach (var tool in agent.DisallowedTools) {
-                TerminalHelper.WriteLine($"  - {tool}");
-            }
+            foreach (var tool in agent.DisallowedTools) TerminalHelper.WriteLine($"  - {tool}");
         }
-
         if (agent.Skills?.Count > 0) {
             TerminalHelper.WriteLine($"\n{L.T(StringKey.HostAgentsSkillsLabel)}");
-            foreach (var skill in agent.Skills) {
-                TerminalHelper.WriteLine($"  /{skill}");
-            }
+            foreach (var skill in agent.Skills) TerminalHelper.WriteLine($"  /{skill}");
         }
-
         if (agent.McpServers?.Count > 0) {
             TerminalHelper.WriteLine($"\n{L.T(StringKey.HostAgentsMcServersLabel)}");
             foreach (var server in agent.McpServers) {

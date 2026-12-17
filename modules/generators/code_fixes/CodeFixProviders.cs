@@ -255,22 +255,29 @@ public sealed class Jcc6002CodeFixProvider : CodeFixProvider {
 
         var receiver = memberAccess.Expression;
         var receiverText = receiver.ToString();
-
         var semanticModel = await document.GetSemanticModelAsync(ct).ConfigureAwait(false);
         if (semanticModel is null) return document;
 
         var receiverSymbol = semanticModel.GetSymbolInfo(receiver, ct).Symbol;
         if (receiverSymbol is null) return document;
-
         var elementType = GetElementType(receiverSymbol);
         if (elementType is null) return document;
 
         var elementTypeText = elementType.ToDisplayString(
             SymbolDisplayFormat.FullyQualifiedFormat.WithGlobalNamespaceStyle(
                 SymbolDisplayGlobalNamespaceStyle.Omitted));
-
         var setName = $"{receiverText}Set";
+        var setDeclaration = BuildHashSetDeclaration(receiver, elementTypeText, setName);
+        var newRoot = ReplaceContainsInvocation(root, invocation, memberAccess, setName);
 
+        var loopNode = FindEnclosingLoop(invocation);
+        if (loopNode is null) return document.WithSyntaxRoot(newRoot);
+        var finalRoot = InsertHashSetDeclaration(newRoot, loopNode, setName, setDeclaration);
+        return document.WithSyntaxRoot(finalRoot);
+    }
+
+    private static LocalDeclarationStatementSyntax BuildHashSetDeclaration(
+        ExpressionSyntax receiver, string elementTypeText, string setName) {
         // 构造: var listSet = new HashSet<T>(list);
         var hashSetType = SyntaxFactory.GenericName(
             SyntaxFactory.Identifier("HashSet"))
@@ -278,49 +285,46 @@ public sealed class Jcc6002CodeFixProvider : CodeFixProvider {
                 SyntaxFactory.TypeArgumentList(
                     SyntaxFactory.SingletonSeparatedList<TypeSyntax>(
                         SyntaxFactory.IdentifierName(elementTypeText))));
-
         var hashSetCtorArgs = SyntaxFactory.ArgumentList(
             SyntaxFactory.SingletonSeparatedList(
                 SyntaxFactory.Argument(receiver.WithoutTrivia())));
-
         var hashSetCreation = SyntaxFactory.ObjectCreationExpression(hashSetType)
             .WithArgumentList(hashSetCtorArgs);
-
         var setInitializer = SyntaxFactory.EqualsValueClause(hashSetCreation);
-
         var setDeclarator = SyntaxFactory.VariableDeclarator(setName)
             .WithInitializer(setInitializer);
-
-        var setDeclaration = SyntaxFactory.LocalDeclarationStatement(
+        return SyntaxFactory.LocalDeclarationStatement(
             SyntaxFactory.VariableDeclaration(
                 SyntaxFactory.IdentifierName("var"),
                 SyntaxFactory.SingletonSeparatedList(setDeclarator)));
+    }
 
+    private static SyntaxNode ReplaceContainsInvocation(
+        SyntaxNode root, InvocationExpressionSyntax invocation,
+        MemberAccessExpressionSyntax memberAccess, string setName) {
         // 替换 list.Contains → set.Contains
         var newMemberAccess = memberAccess.WithExpression(SyntaxFactory.IdentifierName(setName));
         var newInvocation = invocation
             .WithExpression(newMemberAccess)
             .WithLeadingTrivia(invocation.GetLeadingTrivia())
             .WithTrailingTrivia(invocation.GetTrailingTrivia());
+        return root.ReplaceNode(invocation, newInvocation);
+    }
 
-        var newRoot = root.ReplaceNode(invocation, newInvocation);
-
-        var loopNode = FindEnclosingLoop(invocation);
-        if (loopNode is null) return document.WithSyntaxRoot(newRoot);
-
+    private static SyntaxNode InsertHashSetDeclaration(
+        SyntaxNode newRoot, SyntaxNode loopNode, string setName,
+        LocalDeclarationStatementSyntax setDeclaration) {
         var loopInNewRoot = newRoot.FindNode(loopNode.Span);
         var parentBlock = loopInNewRoot.Parent as BlockSyntax;
-        if (parentBlock is null) return document.WithSyntaxRoot(newRoot);
-
+        if (parentBlock is null) return newRoot;
         var existingDecl = parentBlock.Statements
             .OfType<LocalDeclarationStatementSyntax>()
             .Any(s => s.Declaration.Variables.Any(v => v.Identifier.ValueText == setName));
-        if (existingDecl) return document.WithSyntaxRoot(newRoot);
+        if (existingDecl) return newRoot;
 
         // 提取循环语句的缩进
         var loopStatement = loopInNewRoot as StatementSyntax;
         var indentation = CodeFixIndentationHelper.GetIndentation(loopStatement);
-
         // 在循环语句前插入 HashSet 声明，带正确缩进
         var newStatements = parentBlock.Statements.ToList();
         var loopIndex = newStatements.FindIndex(s => s.SpanStart >= loopInNewRoot.SpanStart);
@@ -330,10 +334,8 @@ public sealed class Jcc6002CodeFixProvider : CodeFixProvider {
                 .WithTrailingTrivia(SyntaxFactory.CarriageReturnLineFeed);
             newStatements.Insert(loopIndex, declWithTrivia);
         }
-
         var newBlock = parentBlock.WithStatements(SyntaxFactory.List(newStatements));
-        var finalRoot = newRoot.ReplaceNode(parentBlock, newBlock);
-        return document.WithSyntaxRoot(finalRoot);
+        return newRoot.ReplaceNode(parentBlock, newBlock);
     }
 
     private static ITypeSymbol? GetElementType(ISymbol symbol) {

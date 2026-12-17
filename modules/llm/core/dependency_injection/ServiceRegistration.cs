@@ -148,18 +148,24 @@ public static partial class ServiceRegistration {
 
         var logger = sp.GetService<ILogger<ResilientHttpExecutor>>();
         var networkService = sp.GetService<INetworkConnectivityService>();
-        var retryOptions = sp.GetService<IOptions<NetworkRetryOptions>>()?.Value;
+        var retryOptions = sp.GetService<IOptions<Infrastructure.Configuration.NetworkRetryOptions>>()?.Value;
         var isUnattended = IsUnattendedRetryEnabled();
 
         var retryConfig = retryOptions is not null
             ? retryOptions.ToRetryConfig(isUnattended)
             : new RetryConfig();
+        retryConfig = DisableRetryWhenConfigured(retryConfig);
+        retryConfig = ApplyLlmRetryOverrides(retryConfig, isUnattended, logger);
+        var policy = BuildLlmResiliencePolicy(retryConfig, retryOptions, isUnattended);
+        return new ResilientHttpExecutor(policy, logger, networkService);
+    }
 
+    private static RetryConfig DisableRetryWhenConfigured(RetryConfig retryConfig) {
         // JCC_DISABLE_RETRY=true 时禁用 ResilientHttpExecutor 层重试（QueryEngine.IsRetryable 已检查此开关，
         // 但 ResilientHttpExecutor 有独立重试循环，需在此设置 ShouldRetry 委托才能生效）
         if (Environment.GetEnvironmentVariable(JccEnvVar.DisableRetry.ToValue()) is { } disableRetryVal
             && (disableRetryVal.Equals("true", StringComparison.OrdinalIgnoreCase) || disableRetryVal == "1")) {
-            retryConfig = new RetryConfig {
+            return new RetryConfig {
                 MaxRetries = 0,
                 BaseDelay = retryConfig.BaseDelay,
                 MaxDelay = retryConfig.MaxDelay,
@@ -174,10 +180,14 @@ public static partial class ServiceRegistration {
                 TransientErrorPredicate = retryConfig.TransientErrorPredicate,
             };
         }
+        return retryConfig;
+    }
 
+    private static RetryConfig ApplyLlmRetryOverrides(
+        RetryConfig retryConfig, bool isUnattended, ILogger<ResilientHttpExecutor>? logger) {
         // 交互式模式：无 TotalBudget，走 MaxRetries 有限重试（避免用户长时间等待）
         // 无人值守模式：有 TotalBudget + TransientErrorPredicate，容量错误无限重试直到预算耗尽
-        retryConfig = new RetryConfig {
+        return new RetryConfig {
             MaxRetries = retryConfig.MaxRetries,
             BaseDelay = retryConfig.BaseDelay,
             MaxDelay = retryConfig.MaxDelay,
@@ -195,10 +205,13 @@ public static partial class ServiceRegistration {
                 : retryConfig.HeartbeatCallback,
             TransientErrorPredicate = isUnattended ? IsTransientCapacityError : null,
         };
+    }
 
+    private static ResiliencePolicy BuildLlmResiliencePolicy(
+        RetryConfig retryConfig, Infrastructure.Configuration.NetworkRetryOptions? retryOptions, bool isUnattended) {
         var defaultPolicy = ResiliencePolicy.LlmDefault("LLM");
         var defaultRetry = defaultPolicy.Retry ?? new RetryConfig { MaxRetries = 3, BaseDelay = FeatureFlagCatalog.GetTimeSpan("ServiceRegistration.BaseDelayMs"), MaxDelay = FeatureFlagCatalog.GetTimeSpan("ServiceRegistration.MaxDelayMs") };
-        var policy = retryOptions is not null
+        return retryOptions is not null
             ? new ResiliencePolicy {
                 Name = "LLM",
                 OperationTimeout = FeatureFlagCatalog.GetTimeSpan("ServiceRegistration.OperationTimeoutMs"),
@@ -225,8 +238,6 @@ public static partial class ServiceRegistration {
                 CircuitBreaker = defaultPolicy.CircuitBreaker,
                 HealthCheck = defaultPolicy.HealthCheck,
             };
-
-        return new ResilientHttpExecutor(policy, logger, networkService);
     }
 
     /// <summary>

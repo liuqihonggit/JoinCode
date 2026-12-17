@@ -269,19 +269,7 @@ internal sealed class FileSpecialFormatReader {
     /// </summary>
     public async Task<ToolResult> ExtractPdfPagesAsync(string filePath, PdfPageRange? range, CancellationToken cancellationToken) {
         if (!PdfPageRenderer.IsAvailable()) {
-            var fallbackResult = await PdfReader.ReadPdfAsync(filePath, _fs, cancellationToken).ConfigureAwait(false);
-            if (!fallbackResult.Success) {
-                _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.PdfFailed);
-                var fallbackDiag = FileToolHandlers.BuildPdfFallbackReadFailedDiagnostic(fallbackResult.ErrorMessage ?? "Failed to read PDF file");
-                return ToolResultBuilder.Error().WithText(fallbackDiag.FormattedMessage).WithDiagnostic(fallbackDiag).Build();
-            }
-
-            _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.Ok);
-            var fallbackInfo = fallbackResult.PageCount is not null ? $", {fallbackResult.PageCount} pages" : string.Empty;
-            return ToolResultBuilder.Success()
-                .WithPdf(fallbackResult.GetBase64(), fallbackResult.GetOriginalSize())
-                .WithText($"Read PDF (rendering unavailable, sent as document): {filePath} ({ContentReplacementConstants.FormatFileSize(fallbackResult.GetOriginalSize())}{fallbackInfo})")
-                .Build();
+            return await ReadPdfFallbackAsync(filePath, cancellationToken).ConfigureAwait(false);
         }
 
         var firstPage = range?.FirstPage;
@@ -306,44 +294,7 @@ internal sealed class FileSpecialFormatReader {
 
         var builder = ToolResultBuilder.Success();
         var pageDescriptions = new List<string>();
-
-        foreach (var page in extractResult.GetPages()) {
-            ImageResizeResult resizeResult;
-            try {
-                resizeResult = await ImageResizer.ResizeAsync(
-                    page.JpegBytes, page.JpegBytes.Length, "jpg").ConfigureAwait(false);
-            } catch (InvalidOperationException) {
-                resizeResult = new ImageResizeResult {
-                    Buffer = page.JpegBytes,
-                    MediaType = "image/jpeg",
-                    OriginalWidth = page.Width,
-                    OriginalHeight = page.Height,
-                    DisplayWidth = page.Width,
-                    DisplayHeight = page.Height,
-                };
-            }
-
-            var base64Data = Convert.ToBase64String(resizeResult.Buffer);
-
-            if (base64Data.Length > FileOperationConfig.ApiImageMaxBase64Size) {
-                pageDescriptions.Add($"Page {page.PageNumber}: too large to include ({ContentReplacementConstants.FormatFileSize(resizeResult.Buffer.Length)})");
-                continue;
-            }
-
-            builder.WithImage(base64Data, resizeResult.MediaType);
-
-            var dimensionInfo = resizeResult.OriginalWidth != resizeResult.DisplayWidth
-                ? $" (resized {resizeResult.OriginalWidth}x{resizeResult.OriginalHeight} → {resizeResult.DisplayWidth}x{resizeResult.DisplayHeight})"
-                : $" ({page.Width}x{page.Height})";
-            var pageDesc = $"Page {page.PageNumber}{dimensionInfo}";
-
-            var pageMetadata = ImageResizer.CreateImageMetadataText(resizeResult);
-            var fullPageDesc = pageMetadata is not null
-                ? string.Concat(pageDesc, "\n", pageMetadata)
-                : pageDesc;
-
-            pageDescriptions.Add(fullPageDesc);
-        }
+        await AppendExtractedPagesAsync(builder, extractResult.GetPages(), pageDescriptions).ConfigureAwait(false);
 
         var rangeText = range is not null ? $" pages {range.FirstPage}-{(range.LastPage == int.MaxValue ? "end" : range.LastPage.ToString())}" : string.Empty;
         var totalInfo = extractResult.TotalPageCount is not null ? $", {extractResult.TotalPageCount} total pages" : string.Empty;
@@ -353,6 +304,61 @@ internal sealed class FileSpecialFormatReader {
 
         _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.Ok);
         return builder.Build();
+    }
+
+    private async Task<ToolResult> ReadPdfFallbackAsync(string filePath, CancellationToken cancellationToken) {
+        var fallbackResult = await PdfReader.ReadPdfAsync(filePath, _fs, cancellationToken).ConfigureAwait(false);
+        if (!fallbackResult.Success) {
+            _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.PdfFailed);
+            var fallbackDiag = FileToolHandlers.BuildPdfFallbackReadFailedDiagnostic(fallbackResult.ErrorMessage ?? "Failed to read PDF file");
+            return ToolResultBuilder.Error().WithText(fallbackDiag.FormattedMessage).WithDiagnostic(fallbackDiag).Build();
+        }
+
+        _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.Ok);
+        var fallbackInfo = fallbackResult.PageCount is not null ? $", {fallbackResult.PageCount} pages" : string.Empty;
+        return ToolResultBuilder.Success()
+            .WithPdf(fallbackResult.GetBase64(), fallbackResult.GetOriginalSize())
+            .WithText($"Read PDF (rendering unavailable, sent as document): {filePath} ({ContentReplacementConstants.FormatFileSize(fallbackResult.GetOriginalSize())}{fallbackInfo})")
+            .Build();
+    }
+
+    private static async Task AppendExtractedPagesAsync(
+        ToolResultBuilder builder, IEnumerable<PdfPageImage> pages, List<string> pageDescriptions) {
+        foreach (var page in pages) {
+            var resizeResult = await ResizePageAsync(page).ConfigureAwait(false);
+            var base64Data = Convert.ToBase64String(resizeResult.Buffer);
+
+            if (base64Data.Length > FileOperationConfig.ApiImageMaxBase64Size) {
+                pageDescriptions.Add($"Page {page.PageNumber}: too large to include ({ContentReplacementConstants.FormatFileSize(resizeResult.Buffer.Length)})");
+                continue;
+            }
+
+            builder.WithImage(base64Data, resizeResult.MediaType);
+            var dimensionInfo = resizeResult.OriginalWidth != resizeResult.DisplayWidth
+                ? $" (resized {resizeResult.OriginalWidth}x{resizeResult.OriginalHeight} → {resizeResult.DisplayWidth}x{resizeResult.DisplayHeight})"
+                : $" ({page.Width}x{page.Height})";
+            var pageDesc = $"Page {page.PageNumber}{dimensionInfo}";
+            var pageMetadata = ImageResizer.CreateImageMetadataText(resizeResult);
+            var fullPageDesc = pageMetadata is not null
+                ? string.Concat(pageDesc, "\n", pageMetadata)
+                : pageDesc;
+            pageDescriptions.Add(fullPageDesc);
+        }
+    }
+
+    private static async Task<ImageResizeResult> ResizePageAsync(PdfPageImage page) {
+        try {
+            return await ImageResizer.ResizeAsync(page.JpegBytes, page.JpegBytes.Length, "jpg").ConfigureAwait(false);
+        } catch (InvalidOperationException) {
+            return new ImageResizeResult {
+                Buffer = page.JpegBytes,
+                MediaType = "image/jpeg",
+                OriginalWidth = page.Width,
+                OriginalHeight = page.Height,
+                DisplayWidth = page.Width,
+                DisplayHeight = page.Height,
+            };
+        }
     }
 
     /// <summary>

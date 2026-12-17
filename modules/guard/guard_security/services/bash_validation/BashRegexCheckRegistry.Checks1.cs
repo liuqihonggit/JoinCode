@@ -159,79 +159,69 @@ public static partial class BashRegexCheckRegistry {
             var nextChar = command[i + 1];
 
             if (escaped) { escaped = false; continue; }
-
             if (currentChar == '\\' && !inSingleQuote) { escaped = true; continue; }
-
             if (currentChar == '\'' && !inDoubleQuote) { inSingleQuote = !inSingleQuote; continue; }
             if (currentChar == '"' && !inSingleQuote) { inDoubleQuote = !inDoubleQuote; continue; }
-
             if (inSingleQuote || inDoubleQuote) continue;
 
             if (char.IsWhiteSpace(currentChar) && nextChar is '\'' or '"' or '`') {
-                var quoteChar = nextChar;
-                var j = i + 2;
-                var insideQuoteBuilder = new StringBuilder();
-
-                while (j < command.Length && command[j] != quoteChar) {
-                    insideQuoteBuilder.Append(command[j]);
-                    j++;
-                }
-
-                var insideQuote = insideQuoteBuilder.ToString();
-
-                var charAfterQuote = j + 1 < command.Length ? command[j + 1] : (char?)null;
-
-                var hasFlagCharsInside = Regex.IsMatch(insideQuote, @"^-+[a-zA-Z0-9$`]");
-
-                var hasFlagCharsContinuing = charAfterQuote.HasValue &&
-                    Regex.IsMatch(insideQuote, @"^-+$") &&
-                    Regex.IsMatch(charAfterQuote.GetValueOrDefault().ToString(), @"[a-zA-Z0-9\\${`-]");
-
-                var hasFlagCharsInNextQuote = (insideQuote == "" || Regex.IsMatch(insideQuote, @"^-+$")) &&
-                    charAfterQuote is not null &&
-                    (charAfterQuote is '\'' or '"' or '`') &&
-                    CheckChainedQuoteFlags(command, j + 1, insideQuote);
-
-                if (j < command.Length && command[j] == quoteChar &&
-                    (hasFlagCharsInside || hasFlagCharsContinuing || hasFlagCharsInNextQuote)) {
-                    return Fail(BashSecurityCheckId.ObfuscatedFlags, "命令包含引号内标志名", true);
-                }
+                var quotedResult = CheckQuotedFlagSegment(command, i, nextChar);
+                if (quotedResult is not null) return quotedResult;
             }
-
             if (char.IsWhiteSpace(currentChar) && nextChar == '-') {
-                var j = i + 1;
-                var flagContentBuilder = new StringBuilder();
-
-                while (j < command.Length) {
-                    var flagChar = command[j];
-
-                    if (char.IsWhiteSpace(flagChar) || flagChar == '=') break;
-
-                    if (flagChar is not '\'' and not '"' and not '`') {
-                        flagContentBuilder.Append(flagChar);
-                        j++;
-                        continue;
-                    }
-
-                    if (baseCmd.Equals("cut", StringComparison.OrdinalIgnoreCase) &&
-                        flagContentBuilder.ToString() == "-d")
-                        break;
-
-                    if (j + 1 < command.Length &&
-                        !Regex.IsMatch(command[j + 1].ToString(), @"[a-zA-Z0-9_'""-]"))
-                        break;
-
-                    flagContentBuilder.Append(flagChar);
-                    j++;
-                }
-
-                var flagContent = flagContentBuilder.ToString();
-                if (flagContent.Contains('\'') || flagContent.Contains('"'))
-                    return Fail(BashSecurityCheckId.ObfuscatedFlags, "命令包含引号内标志名", true);
+                var dashResult = CheckDashFlagSegment(command, i, baseCmd);
+                if (dashResult is not null) return dashResult;
             }
         }
-
         return Safe();
+    }
+
+    private static BashSecurityResult? CheckQuotedFlagSegment(string command, int i, char quoteChar) {
+        var j = i + 2;
+        var insideQuoteBuilder = new StringBuilder();
+        while (j < command.Length && command[j] != quoteChar) {
+            insideQuoteBuilder.Append(command[j]);
+            j++;
+        }
+        var insideQuote = insideQuoteBuilder.ToString();
+        var charAfterQuote = j + 1 < command.Length ? command[j + 1] : (char?)null;
+        var hasFlagCharsInside = Regex.IsMatch(insideQuote, @"^-+[a-zA-Z0-9$`]");
+        var hasFlagCharsContinuing = charAfterQuote.HasValue &&
+            Regex.IsMatch(insideQuote, @"^-+$") &&
+            Regex.IsMatch(charAfterQuote.GetValueOrDefault().ToString(), @"[a-zA-Z0-9\\${`-]");
+        var hasFlagCharsInNextQuote = (insideQuote == "" || Regex.IsMatch(insideQuote, @"^-+$")) &&
+            charAfterQuote is not null &&
+            (charAfterQuote is '\'' or '"' or '`') &&
+            CheckChainedQuoteFlags(command, j + 1, insideQuote);
+        if (j < command.Length && command[j] == quoteChar &&
+            (hasFlagCharsInside || hasFlagCharsContinuing || hasFlagCharsInNextQuote)) {
+            return Fail(BashSecurityCheckId.ObfuscatedFlags, "命令包含引号内标志名", true);
+        }
+        return null;
+    }
+
+    private static BashSecurityResult? CheckDashFlagSegment(string command, int i, string baseCmd) {
+        var j = i + 1;
+        var flagContentBuilder = new StringBuilder();
+        while (j < command.Length) {
+            var flagChar = command[j];
+            if (char.IsWhiteSpace(flagChar) || flagChar == '=') break;
+            if (flagChar is not '\'' and not '"' and not '`') {
+                flagContentBuilder.Append(flagChar);
+                j++;
+                continue;
+            }
+            if (baseCmd.Equals("cut", StringComparison.OrdinalIgnoreCase) &&
+                flagContentBuilder.ToString() == "-d") break;
+            if (j + 1 < command.Length &&
+                !Regex.IsMatch(command[j + 1].ToString(), @"[a-zA-Z0-9_'""-]")) break;
+            flagContentBuilder.Append(flagChar);
+            j++;
+        }
+        var flagContent = flagContentBuilder.ToString();
+        if (flagContent.Contains('\'') || flagContent.Contains('"'))
+            return Fail(BashSecurityCheckId.ObfuscatedFlags, "命令包含引号内标志名", true);
+        return null;
     }
 
     private static bool CheckChainedQuoteFlags(string command, int startPos, string initialContent) {

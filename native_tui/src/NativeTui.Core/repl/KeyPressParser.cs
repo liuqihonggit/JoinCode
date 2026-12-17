@@ -88,13 +88,23 @@ public static class KeyPressParser
             key = NamedUnknown();
             return false;
         }
-
         if (buffer.StartsWith(PasteStart))
         {
             return ParseBracketedPaste(ref buffer, ref pasteSearchOffset, out key);
         }
 
         var first = buffer[0];
+        if (TryParseControlCase(ref buffer, first, out key)) return true;
+        if (first < ' ')
+        {
+            key = ParseControlLetter(first);
+            buffer = buffer[1..];
+            return true;
+        }
+        return ParseRegularChar(ref buffer, first, out key);
+    }
+
+    private static bool TryParseControlCase(ref ReadOnlySpan<char> buffer, char first, out KeyPress key) {
         switch (first)
         {
             case '\r':
@@ -118,25 +128,23 @@ public static class KeyPressParser
                 return true;
             case '\u001b':
                 return ParseEscape(ref buffer, out key);
-        }
-
-        if (first < ' ')
-        {
-            // \x01-\x1a 中的控制字母 → Ctrl+字母（\b \t \n \r 已在上方捕获）
-            if (first is >= '\u0001' and <= '\u001a')
-            {
-                var letter = (char)('a' + first - 1);
-                key = new KeyPress(KeyKind.Char, letter.ToString(), Ctrl: true);
-            }
-            else
-            {
+            default:
                 key = NamedUnknown();
-            }
-
-            buffer = buffer[1..];
-            return true;
+                return false;
         }
+    }
 
+    private static KeyPress ParseControlLetter(char first) {
+        // \x01-\x1a 中的控制字母 → Ctrl+字母（\b \t \n \r 已在上方捕获）
+        if (first is >= '\u0001' and <= '\u001a')
+        {
+            var letter = (char)('a' + first - 1);
+            return new KeyPress(KeyKind.Char, letter.ToString(), Ctrl: true);
+        }
+        return NamedUnknown();
+    }
+
+    private static bool ParseRegularChar(ref ReadOnlySpan<char> buffer, char first, out KeyPress key) {
         if (char.IsHighSurrogate(first))
         {
             if (buffer.Length == 1)
@@ -144,26 +152,22 @@ public static class KeyPressParser
                 key = NamedUnknown();
                 return false;
             }
-
             if (!char.IsLowSurrogate(buffer[1]))
             {
                 key = NamedUnknown();
                 buffer = buffer[1..];
                 return true;
             }
-
             key = KeyPress.Char(buffer[..2].ToString());
             buffer = buffer[2..];
             return true;
         }
-
         if (char.IsLowSurrogate(first))
         {
             key = NamedUnknown();
             buffer = buffer[1..];
             return true;
         }
-
         key = KeyPress.Char(first.ToString());
         buffer = buffer[1..];
         return true;

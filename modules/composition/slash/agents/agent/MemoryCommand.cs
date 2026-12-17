@@ -415,7 +415,7 @@ public sealed class MemoryCommand : ChatCommandBase {
             TerminalHelper.NewLine();
         }
 
-        TerminalHelper.WriteLine($"{TerminalColors.Muted}{L.T(StringKey.HostMemoryFoundRelated, result.TotalMemories)}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}{L.T(StringKey.HostMemoryFoundRelated, result.RelevantMemories.Count)}{AnsiStyleEnumConstants.Reset}");
     }
 
     private static async Task ListMemoriesAsync(ChatCommandContext context, string[] args) {

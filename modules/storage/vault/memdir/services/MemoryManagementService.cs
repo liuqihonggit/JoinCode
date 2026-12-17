@@ -45,6 +45,7 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
             throw new ArgumentException(L.T(StringKey.VaultContentCannotBeEmptyThrow), nameof(content));
 
         ct.ThrowIfCancellationRequested();
+        await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
 
         var entry = _memoryStore.AddMemory(content, type, title, tags, source);
 
@@ -71,6 +72,7 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
 
     internal async Task<MemoryScanResult> ScanMemoriesCoreAsync(string query, string? category, int limit, CancellationToken ct) {
         _logger?.LogInformation(L.T(StringKey.VaultLogScanMemory), query, category ?? L.T(StringKey.VaultAllCategory));
+        await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
 
         // 将字符串 category 转换为 MemoryType
         var memoryType = MemoryTypeExtensions.FromValue(category);
@@ -161,6 +163,7 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
     }
 
     internal async Task<List<MemoryAgeInfo>> GetMemoryAgeInfoCoreAsync(CancellationToken ct) {
+        await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
         var stats = _memoryStore.GetStatistics();
 
         var memories = stats.RecentlyAdded
@@ -261,6 +264,7 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
     }
 
     internal async Task<MemoryScanResult> ScanTeamMemoriesCoreAsync(string teamId, string query, int limit, CancellationToken ct) {
+        await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
         var teamPaths = _teamPathStore.GetTeamMemoryPathsCore(teamId);
 
         if (teamPaths.Count == 0) {
@@ -384,68 +388,74 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
     }
 
     /// <inheritdoc />
-    public Task<bool> ArchiveMemoryAsync(string memoryId, CancellationToken ct = default) {
+    public async Task<bool> ArchiveMemoryAsync(string memoryId, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult(_memoryStore.ArchiveMemory(memoryId));
+        await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
+        return _memoryStore.ArchiveMemory(memoryId);
     }
 
     /// <inheritdoc />
-    public Task<bool> RestoreMemoryAsync(string memoryId, CancellationToken ct = default) {
+    public async Task<bool> RestoreMemoryAsync(string memoryId, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult(_memoryStore.RestoreMemory(memoryId));
+        await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
+        return _memoryStore.RestoreMemory(memoryId);
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<MemoryEntry>> SearchPastConversationsAsync(
+    public async Task<IReadOnlyList<MemoryEntry>> SearchPastConversationsAsync(
         string query, int maxResults = 10, CancellationToken ct = default) {
         if (_optional?.SearchHistoryService is null) {
             _logger?.LogWarning(L.T(StringKey.VaultLogSearchHistoryNotRegistered));
-            return Task.FromResult<IReadOnlyList<MemoryEntry>>(Array.Empty<MemoryEntry>());
+            return Array.Empty<MemoryEntry>();
         }
 
-        return _optional.SearchHistoryService.SearchPastConversationsAsync(query, maxResults, ct);
+        await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
+        return await _optional.SearchHistoryService.SearchPastConversationsAsync(query, maxResults, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public Task<PastContextSection> BuildSearchingPastContextSectionAsync(
+    public async Task<PastContextSection> BuildSearchingPastContextSectionAsync(
         string currentQuery, int maxMemories = 5, CancellationToken ct = default) {
         if (_optional?.SearchHistoryService is null) {
             _logger?.LogWarning(L.T(StringKey.VaultLogSearchHistoryNotRegisteredContext));
-            return Task.FromResult(new PastContextSection {
+            return new PastContextSection {
                 PromptText = string.Empty,
                 ReferencedMemoryCount = 0
-            });
+            };
         }
 
-        return _optional.SearchHistoryService.BuildSearchingPastContextSectionAsync(currentQuery, maxMemories, ct);
+        await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
+        return await _optional.SearchHistoryService.BuildSearchingPastContextSectionAsync(currentQuery, maxMemories, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public Task<DailyLogEntry> AppendDailyLogEntryAsync(
+    public async Task<DailyLogEntry> AppendDailyLogEntryAsync(
         string content,
         DailyLogCategory category = DailyLogCategory.Action,
         string? relatedMemoryId = null,
         CancellationToken ct = default) {
         if (_optional?.DailyLogService is null) {
             _logger?.LogWarning(L.T(StringKey.VaultLogDailyLogNotRegistered));
-            return Task.FromResult(new DailyLogEntry {
+            return new DailyLogEntry {
                 Content = content,
                 Category = category,
                 RelatedMemoryId = relatedMemoryId
-            });
+            };
         }
 
-        return _optional.DailyLogService.AppendEntryAsync(content, category, relatedMemoryId, ct);
+        await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
+        return await _optional.DailyLogService.AppendEntryAsync(content, category, relatedMemoryId, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public Task<string> BuildDailyLogPromptAsync(int maxEntries = 20, CancellationToken ct = default) {
+    public async Task<string> BuildDailyLogPromptAsync(int maxEntries = 20, CancellationToken ct = default) {
         if (_optional?.DailyLogService is null) {
             _logger?.LogWarning(L.T(StringKey.VaultLogDailyLogNotRegisteredPrompt));
-            return Task.FromResult(string.Empty);
+            return string.Empty;
         }
 
-        return _optional.DailyLogService.BuildDailyLogPromptAsync(maxEntries, ct);
+        await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
+        return await _optional.DailyLogService.BuildDailyLogPromptAsync(maxEntries, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

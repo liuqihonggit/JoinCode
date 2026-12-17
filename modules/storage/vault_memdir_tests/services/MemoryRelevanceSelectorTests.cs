@@ -78,8 +78,8 @@ public sealed class MemoryRelevanceSelectorTests {
         await using var sut = CreateSut();
         _ageCalculatorMock.Setup(a => a.CalculateAgedRelevance(It.IsAny<MemoryEntry>(), It.IsAny<DateTime?>()))
             .Returns(0.5);
-        var withoutTag = Make("some content");
-        var withTag = Make("some content", tags: new[] { "queryword" });
+        var withoutTag = Make("queryword content");
+        var withTag = Make("queryword content", tags: new[] { "queryword" });
 
         var result = await sut.SelectRelevantMemoriesAsync(new[] { withoutTag, withTag }, "queryword").ConfigureAwait(true);
 
@@ -93,8 +93,8 @@ public sealed class MemoryRelevanceSelectorTests {
         await using var sut = CreateSut();
         _ageCalculatorMock.Setup(a => a.CalculateAgedRelevance(It.IsAny<MemoryEntry>(), It.IsAny<DateTime?>()))
             .Returns(0.5);
-        var withoutTitle = Make("content");
-        var withTitle = Make("content", title: "queryword title");
+        var withoutTitle = Make("queryword content");
+        var withTitle = Make("queryword content", title: "queryword title");
 
         var result = await sut.SelectRelevantMemoriesAsync(new[] { withoutTitle, withTitle }, "queryword").ConfigureAwait(true);
 
@@ -328,6 +328,29 @@ public sealed class MemoryRelevanceSelectorTests {
         var scored = sut.ScoreMemory(memory, words, ac, now);
 
         scored.Memory.Should().BeSameAs(memory);
+    }
+
+    [Fact]
+    public async Task SelectRelevantMemoriesAsync_NoMatch_WithRealAgeCalculator_ReturnsEmpty() {
+        await using var sut = new MemoryRelevanceSelector(new MemoryAgeCalculator(), clock: _clock);
+        var memory = Make("unrelated content") with { RelevanceScore = 0.8 };
+
+        var result = await sut.SelectRelevantMemoriesAsync(new[] { memory }, "no-such-keyword-xyz").ConfigureAwait(true);
+
+        result.Should().BeEmpty("真实老化计算器有 0.1 下限，但无匹配查询不应把无关记忆带回结果");
+    }
+
+    [Fact]
+    public async Task SelectRelevantMemoriesAsync_ChineseSubstring_MatchesContent() {
+        await using var sut = CreateSut();
+        _ageCalculatorMock.Setup(a => a.CalculateAgedRelevance(It.IsAny<MemoryEntry>(), It.IsAny<DateTime?>()))
+            .Returns(0.5);
+        var memory = Make("批十三持久化验证");
+
+        var result = await sut.SelectRelevantMemoriesAsync(new[] { memory }, "持久化").ConfigureAwait(true);
+
+        result.Should().ContainSingle();
+        result[0].RelevanceScore.Should().BeGreaterThan(0);
     }
 
     [Fact]

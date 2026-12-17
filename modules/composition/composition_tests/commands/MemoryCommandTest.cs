@@ -319,6 +319,20 @@ public sealed class MemoryCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Search_ShowsRelevantCountNotCandidateCount() {
+        var memoryService = CreateMemoryService();
+        memoryService.Setup(s => s.ScanMemoriesAsync("query", null, 10, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MemoryScanResult { TotalMemories = 5, RelevantMemories = [Scored("mem-001", "唯一命中", 6.0)] });
+        var (cmd, context) = Arrange("search query", memoryService: memoryService);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("共找到 1 条相关记忆");
+        output.Should().NotContain("共找到 5 条相关记忆");
+    }
+
+    [Fact]
     public async Task Execute_Db_ListsMemories() {
         var memoryService = CreateMemoryService();
         memoryService.Setup(s => s.ScanMemoriesAsync("*", null, 20, It.IsAny<CancellationToken>()))

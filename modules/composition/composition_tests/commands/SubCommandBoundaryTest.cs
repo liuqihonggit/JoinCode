@@ -30,6 +30,7 @@ public sealed class SubCommandBoundaryTest {
     [Fact]
     public async Task TagCommand_AddressArgument_DoesNotAddTag() {
         var tags = new Mock<ISessionTagService>();
+        tags.Setup(t => t.InitializeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var services = new CommandServices {
             ChatService = Mock.Of<IChatService>(),
             CodeService = Mock.Of<ICodeService>(),
@@ -50,6 +51,7 @@ public sealed class SubCommandBoundaryTest {
     [Fact]
     public async Task TagCommand_AddWithName_AddsTag() {
         var tags = new Mock<ISessionTagService>();
+        tags.Setup(t => t.InitializeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         tags.Setup(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>())).Returns(true);
         var services = new CommandServices {
             ChatService = Mock.Of<IChatService>(),

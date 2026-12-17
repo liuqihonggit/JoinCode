@@ -14,6 +14,7 @@ public sealed class TagCommandTest {
         bool addResult = true,
         bool removeResult = true) {
         var tagService = new Mock<ISessionTagService>();
+        tagService.Setup(t => t.InitializeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         tagService.Setup(t => t.GetTags(It.IsAny<string>())).Returns(tags ?? []);
         tagService.Setup(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>())).Returns(addResult);
         tagService.Setup(t => t.RemoveTag(It.IsAny<string>(), It.IsAny<string>())).Returns(removeResult);

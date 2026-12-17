@@ -14,17 +14,21 @@ public sealed class TagCommand : ChatCommandBase {
     /// </summary>
     /// <param name="context">命令执行上下文，包含参数、会话 ID 等</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
-    public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+    public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context);
         var tagService = context.GetCommandServices().SessionTagService;
 
         if (ChatCommandBase.IsHelpFlag(args)) {
             PrintUsage();
-            return Task.FromResult(ChatCommandResult.Continue());
+            return ChatCommandResult.Continue();
+        }
+
+        if (tagService is not null) {
+            await tagService.InitializeAsync(context.CancellationToken).ConfigureAwait(false);
         }
 
         if (string.IsNullOrEmpty(args)) {
-            return ListTagsAsync(context, tagService);
+            return await ListTagsAsync(context, tagService).ConfigureAwait(false);
         }
 
         // /tag list 是只读子命令，必须先把 list 摘出来，避免 "list extra" 被当作
@@ -32,26 +36,26 @@ public sealed class TagCommand : ChatCommandBase {
         if (ChatCommandBase.TryTakeSubCommand(args, "list", out var listArgs)) {
             if (!string.IsNullOrEmpty(listArgs)) {
                 TerminalHelper.WriteLine("用法: /tag list");
-                return Task.FromResult(ChatCommandResult.Continue());
+                return ChatCommandResult.Continue();
             }
-            return ListTagsAsync(context, tagService);
+            return await ListTagsAsync(context, tagService).ConfigureAwait(false);
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "add", out var tagName)) {
-            return HandleTagMutationAsync(context, tagService, tagName, "add");
+            return await HandleTagMutationAsync(context, tagService, tagName, "add").ConfigureAwait(false);
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "remove", out var tagToRemove)) {
-            return HandleTagMutationAsync(context, tagService, tagToRemove, "remove");
+            return await HandleTagMutationAsync(context, tagService, tagToRemove, "remove").ConfigureAwait(false);
         }
 
         if (tagService is null) {
-            return HandleMissingService();
+            return await HandleMissingService().ConfigureAwait(false);
         }
 
         TerminalHelper.WriteLine($"未知操作: {args}");
         TerminalHelper.WriteLine("支持: add, remove, list");
-        return Task.FromResult(ChatCommandResult.Continue());
+        return ChatCommandResult.Continue();
     }
 
     private static Task<ChatCommandResult> HandleTagMutationAsync(ChatCommandContext context, ISessionTagService? tagService, string? tagName, string action) {

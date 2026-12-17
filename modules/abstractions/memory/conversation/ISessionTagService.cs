@@ -6,6 +6,11 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public interface ISessionTagService {
     /// <summary>
+    /// 初始化 — 首次访问时加载持久化标签快照（重复调用复用同一加载任务）
+    /// </summary>
+    Task InitializeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 为会话添加标签
     /// </summary>
     bool AddTag(string sessionId, string tag);

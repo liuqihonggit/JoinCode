@@ -10,6 +10,7 @@ public sealed partial class SessionTagService : ServiceEntity, ISessionTagServic
     private readonly IFileOperationService _fileOperationService;
     private readonly ILogger<SessionTagService>? _logger;
     private readonly SessionTagActor _actor;
+    private readonly Lazy<Task> _loadTask;
 
     /// <summary>
     /// 创建会话标签服务实例
@@ -23,6 +24,15 @@ public sealed partial class SessionTagService : ServiceEntity, ISessionTagServic
         _fileOperationService = fileOperationService;
         _logger = logger;
         _actor = new SessionTagActor(this, logger);
+        _loadTask = new Lazy<Task>(
+            () => LoadCoreAsync(CancellationToken.None),
+            LazyThreadSafetyMode.ExecutionAndPublication);
+    }
+
+    /// <inheritdoc />
+    public Task InitializeAsync(CancellationToken cancellationToken = default) {
+        cancellationToken.ThrowIfCancellationRequested();
+        return _loadTask.Value.WaitAsync(cancellationToken);
     }
 
     /// <inheritdoc />
@@ -85,8 +95,7 @@ public sealed partial class SessionTagService : ServiceEntity, ISessionTagServic
         return result;
     }
 
-    /// <inheritdoc />
-    public async Task LoadAsync(CancellationToken cancellationToken = default) {
+    private async Task LoadCoreAsync(CancellationToken cancellationToken) {
         try {
             var result = await _fileOperationService.ReadFileAsync(_storagePath, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (!result.Success || string.IsNullOrEmpty(result.Content)) return;

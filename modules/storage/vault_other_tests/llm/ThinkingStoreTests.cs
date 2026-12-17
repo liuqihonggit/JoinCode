@@ -14,6 +14,32 @@ public sealed class ThinkingStoreTests {
     }
 
     [Fact]
+    public async Task FreshStore_LoadsPersistedEntry_AndAppendKeepsOtherSessions() {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"thinking_test_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempPath);
+        var fileOp = new InMemoryFileOperationService();
+        var options = Options.Create(new MemdirOptions { StoragePath = tempPath });
+
+        await using (var first = new ThinkingStore(options, fileOp, new PhysicalFileSystem())) {
+            await first.StoreAsync("session1", "persisted thinking", "model-a", CancellationToken.None).ConfigureAwait(true);
+        }
+
+        await using (var second = new ThinkingStore(options, fileOp, new PhysicalFileSystem())) {
+            var loaded = await second.GetRecentAsync("session1", 10, CancellationToken.None).ConfigureAwait(true);
+            loaded.Should().ContainSingle("新进程首次访问应加载磁盘快照");
+            loaded[0].Content.Should().Be("persisted thinking");
+            await second.StoreAsync("session2", "new thinking", "model-b", CancellationToken.None).ConfigureAwait(true);
+        }
+
+        await using (var third = new ThinkingStore(options, fileOp, new PhysicalFileSystem())) {
+            var session1 = await third.GetRecentAsync("session1", 10, CancellationToken.None).ConfigureAwait(true);
+            var session2 = await third.GetRecentAsync("session2", 10, CancellationToken.None).ConfigureAwait(true);
+            session1.Should().ContainSingle("追加新思考不能覆盖其他会话记录");
+            session2.Should().ContainSingle();
+        }
+    }
+
+    [Fact]
     public async Task StoreAsync_ShouldAddEntry() {
         await using var store = CreateStore();
         await store.StoreAsync("session1", "thinking content", "model-a", CancellationToken.None).ConfigureAwait(true);

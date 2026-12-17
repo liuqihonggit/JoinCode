@@ -14,6 +14,31 @@ public sealed class SessionTagServiceTests {
     }
 
     [Fact]
+    public async Task FreshService_InitializeLoadsPersistedTags_AndDoesNotOverwriteOtherSessions() {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"tag_test_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempPath);
+        var fileOp = new InMemoryFileOperationService();
+        var options = Options.Create(new MemdirOptions { StoragePath = tempPath });
+
+        var first = new SessionTagService(options, fileOp);
+        await first.InitializeAsync();
+        first.AddTag("session1", "persisted");
+        await first.DisposeAsync();
+
+        var second = new SessionTagService(options, fileOp);
+        await second.InitializeAsync();
+        second.GetTags("session1").Should().Contain("persisted", "新进程首次访问应加载磁盘快照");
+        second.AddTag("session2", "new");
+        await second.DisposeAsync();
+
+        var third = new SessionTagService(options, fileOp);
+        await third.InitializeAsync();
+        third.GetTags("session1").Should().Contain("persisted", "新增标签不能覆盖其他会话的持久化标签");
+        third.GetTags("session2").Should().Contain("new");
+        await third.DisposeAsync();
+    }
+
+    [Fact]
     public async Task AddTag_ShouldAddTag() {
         await using var service = CreateService();
 

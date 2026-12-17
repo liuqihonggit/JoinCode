@@ -207,3 +207,11 @@ dotnet build modules/guard/guard_config_tests/Guard.Config.Tests.csproj --no-res
 pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1
 [build] 通过：239 个项目，用时 03:18.22
 ```
+### 6.5 最终收口（2026-12-18）
+
+- 生产事件订阅清仓：本解决方案源码声明的 `event += / -=` 已全部改为 `Set` / `Subscribe` token，或收敛到明确的装配适配层；
+- 逐行扫描剩余 13 条候选均为非事件误报：4 条 BCL `FileSystemWatcher` 事件 + 9 条数值/属性累加；
+- `Build-AllDomains` 最终通过：239 个项目，02:51.66；
+- `AotSafety.Tests` 全量 341/341 通过；
+- `native_gui` / `native_tui` 宿主文件使用文件级 `#pragma warning disable JCC9313`，属于 UI 装配适配层，待 UI 事件契约本身改造时移除；
+- 规则仍保持 `suggestion` 观察档，测试工程中的存量订阅点后续按 P4 迁移后升 warning。

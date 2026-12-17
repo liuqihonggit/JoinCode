@@ -373,9 +373,10 @@ public sealed class CliOutputEnvelopeTests {
     /// </summary>
     [Fact]
     public void ToStructuredError_SessionResumeFailed_ShouldMapToResourceNotFound() {
-        if (ExitCode.SessionResumeFailed.ToStructuredError() is { } error)
+        if (ExitCode.SessionResumeFailed.ToStructuredError() is { } error) {
             error.Code.Should().Be("RESOURCE_SESSION_NOT_FOUND");
-        else
+            error.Hint.Should().Contain("/session list").And.NotContain("/history", "/history 是当前对话历史，不是可恢复会话列表");
+        } else
             Assert.Fail("Expected non-null error for SessionResumeFailed");
     }
 

@@ -757,3 +757,43 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `/assistant on/off` 与 `/proactive on/off` 动作后仍会附带状态块：前者展示下一步开关命令、后者被既有测试显式约定为「执行尾部应回显状态」，本批未改动。
 - `/voice` 只验证隔离 appdata 下的状态/提示文案与录制启停回执，未接入真实麦克风验证音频采集。
 - 本批工作期间 w3 被自动 rebase 到 #1073（事件订阅 token 化与弱事件移除），提交哈希为 rebase 后版本，已在最新基线上全量重建与复测。
+
+## 16. 续批十二（2026-12-18 CLI 错误与帮助旗标走查，基于 #1076 后）
+
+### 16.1 问题清单（144–151）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 144 | CLI 非交互（`-p`/`-c`）异常把 `[Hub.StreamingChatCompletion]` 等内部阶段前缀直接印到终端与 `--json` 错误信封 | `NonInteractiveExecuteStep` 终端/结构化错误与超时路径统一走 `ChatCommandBase.FormatUserError`；错误日志仍保留原始堆栈 |
+| 145 | `jcc --resume <不存在>` 终端提示「使用 /history 查看可用会话列表」，与结构化错误里的 `/session list` 不一致（`ExitCodeExtensions` 同样残留 `/history`） | `SessionResumeStep` 与 `ExitCodeExtensions` 统一改为 `/session list` |
+| 146 | `/statusline format --help` 把 `--help` 当模板写进配置；`/statusline --help` 报未知参数 | 顶层与 `format` 子命令识别帮助旗标，输出用法与变量清单且不写配置 |
+| 147 | `/advisor --help` 在无模型清单时执行 `SetAdvisorModel("--help")` 落盘；有清单时也报「不支持的模型: --help」 | 帮助旗标先于服务/模型校验输出用法，不调用 `SetAdvisorModel` |
+| 148 | 空会话时 `/export --help`、`/export --clipbord` 被「暂无可导出的对话内容」早退吞掉，参数错误不可见 | 先校验帮助旗标与未知选项，再读取对话历史；`--help` 输出用法 |
+| 149 | `/commit --help` 进入渐进式披露/提交链路；`/commit --amend` 被当成提交消息；slash_call JSON 参数会把 JSON 原文当消息提交 | 顶部识别帮助旗标与伪选项；提交消息改用 `GetNormalizedArgs` 解包 |
+| 150 | `/logout --help` 输出「未登录 --help」 | 帮助旗标先回用法，不触碰凭据 |
+| 151 | `/profile --help` 输出「未知 Profile: --help」，且服务缺失时先报未初始化 | 参数校验先于服务解析，帮助旗标回用法 |
+
+### 16.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| CLI 错误清洗 | NonInteractiveExecuteStep | ✅ | 隔离 appdata `jcc.exe -c -p hi` → `错误: HTTP 400: 凭据已被上游拒绝：deepseek（环境变量 DEEPSEEK_API_KEY） —— 请更新对应环境变量后重启 jcchub（或结束 Hub 让 jcc 自动拉起）`（无 `[Hub.StreamingChatCompletion]`）；`--json` → `error.message` 同为 `HTTP 400: 凭据已被上游拒绝：…`，`hint` 仍指向详细日志 |
+| 会话恢复提示统一 | SessionResumeStep / ExitCodeExtensions | ✅ | `jcc.exe --resume no-such-session -p hi` → `错误: 未找到会话 'no-such-session'` + `使用 /session list 查看可用会话列表`；`--json --resume …` → `hint: 在 jcc 交互界面输入 /session list 查看可恢复会话`；`CliOutputEnvelopeTests` 34/34 通过（含 hint 断言） |
+| 状态栏帮助旗标 | StatuslineCommand | ✅ | 桥探针：`/statusline --help` → `用法: /statusline [on|off|format]` + 子命令/变量说明；`/statusline format --help` → `用法: /statusline format <template>` + 变量清单；单测断言 `SetAsync` 从未调用 |
+| 顾问帮助旗标 | AdvisorCommand | ✅ | 桥探针：`/advisor --help` → `用法: /advisor [model|off]` + 模型/关闭说明；单测断言 `SetAdvisorModel` 从未调用 |
+| 导出参数先校验 | ExportCommand | ✅ | 桥探针：空会话 `/export --help` → `用法: /export [filename|--clipboard]` + 示例；`/export --clipbord` → `未知选项: --clipbord` + 用法；单测断言历史读取不调用、未知选项不被空内容提示吞掉 |
+| 提交帮助与伪选项 | CommitCommand | ✅ | 桥探针：`/commit --help` → `用法: /commit [message]` + 示例；`/commit --amend` → `未知选项: --amend。用法: /commit [message]`；单测断言 git 命令从未执行；JSON 参数提交单测断言实际执行 `commit -m "fix: json message"` |
+| 登出/配置档帮助旗标 | LogoutCommand / ProfileCommand | ✅ | 桥探针：`/logout --help` → `用法: /logout [provider]` + 说明（不再出现 `未登录 --help`）；`/profile --help` → `用法: /profile [名称|list]` + 说明（不再出现 `未知 Profile: --help`）；单测断言凭据文件保持、服务缺失也能回用法 |
+| 回归测试 | 本批全部 | ✅ | Composition.Tests 1603/1603；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致`；JoinCode 全量重建 0 警告 0 错误 |
+
+### 16.3 提交记录（续批十二）
+
+- `43121ccd3` fix: CLI 非交互错误去除内部阶段前缀并修正会话恢复提示
+- `765b96524` fix: 帮助旗标不再被当成模板或模型落盘并拒绝伪选项
+
+### 16.4 未验证路径 / 残余风险
+
+- 真机 `-c -p hi` 探针曾自动拉起本机 jcchub（使用隔离 appdata，但 Hub 仍读到宿主环境变量里的 DEEPSEEK_API_KEY）；该探针进程随后枚举 PID 并终止，避免污染 `StatusCommandTest` 的 Hub 健康探测。首次全量 Composition.Tests 因该遗留 Hub 报 1 例失败，终止后 1603/1603 通过。
+- `/statusline format --help` 落盘防护以单测 `SetAsync` 未调用为准；桥探针仅验证输出，未比对隔离 appdata 中既有（此前探针写入的）settings 内容。
+- 其余命令（如 `/session --help`、`/debug-log` 等）对未知 `--help` 仍按「未知操作/未知参数 + 支持清单」处理；本批只修「会落盘、会触发业务链路或与错误语义冲突」的命令。
+- 探针均使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`，未触碰用户真实会话与配置。

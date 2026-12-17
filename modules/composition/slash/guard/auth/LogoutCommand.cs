@@ -20,6 +20,11 @@ public sealed class LogoutCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var services = context.GetCommandServices();
         var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("省略供应商或传 all 时登出全部；传供应商名只登出该供应商");
+            return ChatCommandResult.Continue();
+        }
         // /logout 只接受一个供应商名：多出来的 token（如 --force/--dry-run）若是拼错的旗标，
         // 静默忽略会真的删凭据，必须先拒绝
         if (args.Length > 1) {

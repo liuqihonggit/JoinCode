@@ -136,6 +136,71 @@ public sealed class CommitCommandTests {
             Times.AtLeastOnce,
             "60s 窗口内二次调用应执行 git");
     }
+
+    [Fact]
+    public async Task Execute_HelpFlag_ShowsUsageWithoutGitOrDisclosure() {
+        var gitRunner = CreateMockGitRunner();
+        var services = CommandTestHarness.CreateServices(
+            configureDi: di => di.AddSingleton(gitRunner.Object));
+        var context = CommandTestHarness.CreateContext(services, arguments: "--help");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new CommitCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /commit [message]");
+        gitRunner.Verify(
+            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Never,
+            "帮助旗标不能进入渐进式披露/提交流程");
+    }
+
+    [Fact]
+    public async Task Execute_UnsupportedFlag_RejectedWithoutGit() {
+        var gitRunner = CreateMockGitRunner();
+        var services = CommandTestHarness.CreateServices(
+            configureDi: di => di.AddSingleton(gitRunner.Object));
+        var context = CommandTestHarness.CreateContext(services, arguments: "--amend");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new CommitCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知选项: --amend");
+        output.Should().Contain("用法: /commit [message]");
+        gitRunner.Verify(
+            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Never,
+            "不支持的旗标不能当成提交消息被执行");
+    }
+
+    [Fact]
+    public async Task Execute_JsonMessage_UsesNormalizedMessageInCommitCommand() {
+        var commands = new List<string>();
+        var gitRunner = new Mock<IGitCommandRunner>();
+        gitRunner
+            .Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string command, string? _, CancellationToken _) => {
+                commands.Add(command);
+                return new GitCommandResult {
+                    Success = true,
+                    Output = command.StartsWith("status", StringComparison.Ordinal) ? "M  a.cs" : "done",
+                    ExitCode = 0,
+                };
+            });
+        var services = CommandTestHarness.CreateServices(
+            configureDi: di => di.AddSingleton(gitRunner.Object));
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "{\"message\":\"fix: json message\"}", sessionId: "", confirm: _ => true);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new CommitCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("提交成功");
+        commands.Should().Contain("commit -m \"fix: json message\"",
+            "slash_call 传入的 JSON 参数必须解包成提交消息，不能把 JSON 原文提交上去");
+    }
 }
 
 /// <summary>

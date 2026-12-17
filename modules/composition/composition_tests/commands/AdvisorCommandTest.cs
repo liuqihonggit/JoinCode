@@ -171,6 +171,19 @@ public sealed class AdvisorCommandTest {
     }
 
     [Fact]
+    public async Task Execute_HelpFlag_DoesNotSetModel() {
+        var service = new Mock<IAdvisorService>();
+        var (cmd, context, _) = Arrange(arguments: "--help", service: service, loader: null);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /advisor [model|off]");
+        service.Verify(s => s.SetAdvisorModel(It.IsAny<string>()), Times.Never,
+            "帮助旗标不能被当成顾问模型 id 保存");
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new AdvisorCommand();
         cmd.Name.Should().Be("advisor");

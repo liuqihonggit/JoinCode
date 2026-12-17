@@ -15,9 +15,22 @@ public sealed class ExportCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文，包含参数、会话 ID、取消令牌等</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
+
+        // 参数错误要先于历史读取：空会话时不能把 --help / 拼错旗标吞成「暂无可导出的对话内容」
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /export 导出记录.txt；/export --clipboard；不带参数交互选择导出方式");
+            return ChatCommandResult.Continue();
+        }
+        if (args.StartsWith("-", StringComparison.Ordinal) && !args.Equals("--clipboard", StringComparison.OrdinalIgnoreCase)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {args}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            return ChatCommandResult.Continue();
+        }
+
         var history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
         var dialogue = FilterDialogue(history);
-        var args = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
 
         // 没有对话时不要产出文件：旧实现会往当前工作目录落一个只含「(暂无对话记录)」的 txt，
         // 用户既没拿到内容，仓库里还多出一个垃圾文件
@@ -35,16 +48,8 @@ public sealed class ExportCommand : ChatCommandBase {
         }
 
         // 有文件名参数时直接写文件
-        if (!string.IsNullOrEmpty(args) && !args.StartsWith("-")) {
+        if (!string.IsNullOrEmpty(args)) {
             await WriteToFileAsync(args, content, context.CancellationToken, context.GetCommandServices().FileSystem).ConfigureAwait(false);
-            return ChatCommandResult.Continue();
-        }
-
-        // 其余 - 开头参数视为未知选项：旧实现会落入无参分支静默导出到默认文件，
-        // 用户把 --clipboard 拼错时拿不到剪贴板内容也看不到任何错误
-        if (args.StartsWith("-", StringComparison.Ordinal)) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {args}{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.WriteLine($"用法: {Usage}");
             return ChatCommandResult.Continue();
         }
 

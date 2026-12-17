@@ -217,10 +217,29 @@ internal static class HtmlMarkdown {
             sb.Append("](").Append(href).Append(')');
             return;
         }
-        var href = Attribute(attrs, "href");
-        if (string.IsNullOrWhiteSpace(href) || href.StartsWith('#')) return;
+        var attributeHref = Attribute(attrs, "href");
+        if (string.IsNullOrWhiteSpace(attributeHref) || attributeHref.StartsWith('#')) return;
         sb.Append('[');
-        anchors.Push((sb.Length - 1, href));
+        anchors.Push((sb.Length - 1, attributeHref));
+    }
+
+    private static void AppendImage(StringBuilder sb, string attrs) {
+        var src = Attribute(attrs, "src") ?? Attribute(attrs, "data-src");
+        if (string.IsNullOrWhiteSpace(src)) return;
+        var alt = Attribute(attrs, "alt") ?? string.Empty;
+        sb.Append("![").Append(alt).Append("](").Append(src).Append(')');
+    }
+
+    private static string? Attribute(string attrs, string name) {
+        var match = Regex.Match(
+            attrs,
+            "\\b" + Regex.Escape(name) + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (!match.Success) return null;
+        var value = match.Groups[1].Success ? match.Groups[1].Value
+            : match.Groups[2].Success ? match.Groups[2].Value
+            : match.Groups[3].Value;
+        return Decode(value).Trim();
     }
 
     /// <summary>保证输出以 n 个换行结尾；sb 为空时不写前导空行。</summary>

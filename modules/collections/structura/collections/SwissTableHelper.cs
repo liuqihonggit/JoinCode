@@ -182,7 +182,7 @@ namespace Structura.Collections
             var bucketMask = dictionary.rawTable._bucket_mask;
             var hashComparer = dictionary._comparer;
             Debug.Assert(controls != null);
-            Debug.Assert(entries != null);
+            if (entries is null) return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
             var targetGroup = TGroup.Create(h2(hash));
             var probeSeq = new ProbeSeq(hash, bucketMask);
 

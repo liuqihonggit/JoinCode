@@ -89,7 +89,7 @@ namespace Structura.Collections
             insertOldCtrl = default;
             var tracker = new InsertSlotTracker { Slot = insertSlot, OldCtrl = insertOldCtrl };
             Debug.Assert(controls != null);
-            Debug.Assert(entries != null);
+            var safeEntries = entries ?? Array.Empty<SwissTable<TKey, TValue>.Entry>();
             var h2_hash = h2(hash);
             var targetGroup = TGroup.Create(h2_hash);
             var probeSeq = new ProbeSeq(hash, bucketMask);
@@ -98,11 +98,11 @@ namespace Structura.Collections
             {
                 if (hashComparer == null) {
                     if (typeof(TKey).IsValueType)
-                        result = ref ProbeFindForInsertValueType<TGroup, TBitMask, TKey, TValue>(ptr, controls, entries, bucketMask, targetGroup, probeSeq, key, tracker);
+                        result = ref ProbeFindForInsertValueType<TGroup, TBitMask, TKey, TValue>(ptr, controls, safeEntries, bucketMask, targetGroup, probeSeq, key, tracker);
                     else
-                        result = ref ProbeFindForInsertReferenceType<TGroup, TBitMask, TKey, TValue>(ptr, controls, entries, bucketMask, targetGroup, probeSeq, key, tracker);
+                        result = ref ProbeFindForInsertReferenceType<TGroup, TBitMask, TKey, TValue>(ptr, controls, safeEntries, bucketMask, targetGroup, probeSeq, key, tracker);
                 } else {
-                    result = ref ProbeFindForInsertCustomComparer<TGroup, TBitMask, TKey, TValue>(ptr, controls, entries, bucketMask, targetGroup, probeSeq, key, hashComparer, tracker);
+                    result = ref ProbeFindForInsertCustomComparer<TGroup, TBitMask, TKey, TValue>(ptr, controls, safeEntries, bucketMask, targetGroup, probeSeq, key, hashComparer, tracker);
                 }
             }
             insertSlot = tracker.Slot;

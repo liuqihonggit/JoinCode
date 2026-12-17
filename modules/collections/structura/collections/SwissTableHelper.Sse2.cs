@@ -97,7 +97,7 @@ namespace Structura.Collections
             var bucketMask = dictionary.rawTable._bucket_mask;
             var hashComparer = dictionary._comparer;
             Debug.Assert(controls != null);
-            Debug.Assert(entries != null);
+            if (entries is null) return -1;
             var hash = hashComparer == null ? key.GetHashCode() : hashComparer.GetHashCode(key);
             var h2_hash = h2(hash);
             var targetGroup = Sse2Group.Create(h2_hash);

@@ -177,7 +177,7 @@ public static partial class SedValidation {
         var i = 1;
         while (i < tokens.Count) {
             var token = tokens[i];
-            if (TryConsumeSedValueFlag(tokens, ref i, expressions, ref hasInPlace, out var error)) {
+            if (TryConsumeSedValueFlag(tokens, ref i, expressions, fileArgs, ref hasInPlace, out var error)) {
                 if (error is not null) return error;
                 continue;
             }
@@ -192,12 +192,12 @@ public static partial class SedValidation {
         return new SedExtractionResult { Success = true, Expressions = expressions, FileArgs = fileArgs, HasInPlace = hasInPlace };
     }
 
-    private static bool TryConsumeSedValueFlag(List<string> tokens, ref int i, List<string> expressions, ref bool hasInPlace, out SedExtractionResult? error) {
+    private static bool TryConsumeSedValueFlag(List<string> tokens, ref int i, List<string> expressions, List<string> fileArgs, ref bool hasInPlace, out SedExtractionResult? error) {
         error = null;
         var token = tokens[i];
         if (token == "--") {
             i++;
-            while (i < tokens.Count) { expressions.Add(tokens[i]); i++; }
+            while (i < tokens.Count) { fileArgs.Add(tokens[i]); i++; }
             i = tokens.Count;
             return true;
         }

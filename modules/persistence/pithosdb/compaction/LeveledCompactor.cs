@@ -133,6 +133,12 @@ internal sealed class LeveledCompactor
         }
 
         // ── Reclaim (no reader can still reference the retired readers) ───────
+        ReclaimCompactedFiles(sources, removed);
+        return true;
+    }
+
+    private void ReclaimCompactedFiles(List<string> sources, List<SSTableReader> removed)
+    {
         foreach (var p in sources) _blockCache?.EvictFile(p);
 
         _db.WaitForReadersToDrain();
@@ -147,8 +153,6 @@ internal sealed class LeveledCompactor
                     $"[PithosDB.Compaction] source delete deferred to next open '{p}': {ex.Message}");
             }
         }
-
-        return true;
     }
 
     private void TryDeleteFile(string path)
@@ -174,23 +178,7 @@ internal sealed class LeveledCompactor
     {
         var comparer = ByteArrayComparer.Instance;
         var enumerators = readers.Select(r => r.ReadAllEntries().GetEnumerator()).ToList();
-
-        // Priority: key asc, then negated readerIndex asc (so higher index = newer = dequeued first on ties)
-        var pq = new PriorityQueue<(byte[] key, byte[]? value, int readerIdx), (byte[] key, int negIdx)>(
-            Comparer<(byte[] key, int negIdx)>.Create((a, b) =>
-            {
-                int c = comparer.Compare(a.key, b.key);
-                return c != 0 ? c : a.negIdx.CompareTo(b.negIdx);
-            }));
-
-        for (int i = 0; i < enumerators.Count; i++)
-        {
-            if (enumerators[i].MoveNext())
-            {
-                var kv = enumerators[i].Current;
-                pq.Enqueue((kv.Key, kv.Value, i), (kv.Key, -i));
-            }
-        }
+        var pq = CreateMergeQueue(enumerators, comparer);
 
         byte[]? lastKey = null;
         while (pq.Count > 0)
@@ -233,5 +221,27 @@ internal sealed class LeveledCompactor
         }
 
         foreach (var e in enumerators) e.Dispose();
+    }
+
+    private static PriorityQueue<(byte[] key, byte[]? value, int readerIdx), (byte[] key, int negIdx)> CreateMergeQueue(
+        List<IEnumerator<KeyValuePair<byte[], byte[]?>>> enumerators, ByteArrayComparer comparer)
+    {
+        // Priority: key asc, then negated readerIndex asc (so higher index = newer = dequeued first on ties)
+        var pq = new PriorityQueue<(byte[] key, byte[]? value, int readerIdx), (byte[] key, int negIdx)>(
+            Comparer<(byte[] key, int negIdx)>.Create((a, b) =>
+            {
+                int c = comparer.Compare(a.key, b.key);
+                return c != 0 ? c : a.negIdx.CompareTo(b.negIdx);
+            }));
+
+        for (int i = 0; i < enumerators.Count; i++)
+        {
+            if (enumerators[i].MoveNext())
+            {
+                var kv = enumerators[i].Current;
+                pq.Enqueue((kv.Key, kv.Value, i), (kv.Key, -i));
+            }
+        }
+        return pq;
     }
 }

@@ -95,15 +95,7 @@ public sealed partial class PithosDb {
     private void RecoverSSTables()
     {
         var log = _options.DiagnosticLog;
-        var sstFiles = Directory.GetFiles(_directory, "*.sst");
-        foreach (var path in sstFiles)
-        {
-            if (new FileInfo(path).Length == 0)
-            {
-                log?.Invoke($"[PithosDB.RecoverSSTables] deleting empty SST file: {path}");
-                try { File.Delete(path); } catch { }
-            }
-        }
+        DeleteEmptySstFiles(log);
 
         var levels = new List<List<string>>();
         var readers = new Dictionary<string, SSTableReader>(StringComparer.Ordinal);
@@ -155,6 +147,19 @@ public sealed partial class PithosDb {
 
         var activeMemTable = Volatile.Read(ref _view).ActiveMemTable;
         Volatile.Write(ref _view, new DbView(levels, readers, activeMemTable));
+    }
+
+    private void DeleteEmptySstFiles(Action<string>? log)
+    {
+        var sstFiles = Directory.GetFiles(_directory, "*.sst");
+        foreach (var path in sstFiles)
+        {
+            if (new FileInfo(path).Length == 0)
+            {
+                log?.Invoke($"[PithosDB.RecoverSSTables] deleting empty SST file: {path}");
+                try { File.Delete(path); } catch { }
+            }
+        }
     }
 
     // ── Stats ─────────────────────────────────────────────────────────────────

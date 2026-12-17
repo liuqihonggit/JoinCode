@@ -368,22 +368,8 @@ public sealed partial class PithosDb {
             foreach (var path in Enumerable.Reverse(level))
                 sources.Add(view.Readers[path].ReadAllEntries());
 
-        var pq = new PriorityQueue<(byte[] key, byte[]? value, int src), (byte[], int)>(
-            Comparer<(byte[], int)>.Create((a, b) =>
-            {
-                int c = comparer.Compare(a.Item1, b.Item1);
-                return c != 0 ? c : a.Item2.CompareTo(b.Item2);
-            }));
-
         var enumerators = sources.Select(s => s.GetEnumerator()).ToList();
-        for (int i = 0; i < enumerators.Count; i++)
-        {
-            if (enumerators[i].MoveNext())
-            {
-                var kv = enumerators[i].Current;
-                pq.Enqueue((kv.Key, kv.Value, i), (kv.Key, i));
-            }
-        }
+        var pq = CreateScanQueue(enumerators);
 
         var results = new List<(byte[] key, byte[] value)>();
         byte[]? lastKey = null;
@@ -404,20 +390,7 @@ public sealed partial class PithosDb {
             if (isDuplicate) continue;
             if (value is null) continue; // tombstone
 
-            // Decode TTL wrapper and check expiry.
-            byte[] userValue;
-            if (_options.EnableTtl)
-            {
-                var decoded = ValueCodec.Decode(value);
-                if (decoded is null) continue; // expired
-                userValue = decoded;
-            }
-            else
-            {
-                userValue = value;
-            }
-
-            if (_options.CompactionFilter?.ShouldKeep(key, userValue) == false) continue;
+            if (!TryDecodeScanEntry(key, value, out var userValue)) continue;
 
             if (from is not null && comparer.Compare(key, from) < 0) continue;
             if (to   is not null && comparer.Compare(key, to)   > 0) break;
@@ -427,6 +400,48 @@ public sealed partial class PithosDb {
 
         foreach (var e in enumerators) e.Dispose();
         return results;
+    }
+
+    private static PriorityQueue<(byte[] key, byte[]? value, int src), (byte[], int)> CreateScanQueue(
+        List<IEnumerator<KeyValuePair<byte[], byte[]?>>> enumerators)
+    {
+        var comparer = ByteArrayComparer.Instance;
+        var pq = new PriorityQueue<(byte[] key, byte[]? value, int src), (byte[], int)>(
+            Comparer<(byte[], int)>.Create((a, b) =>
+            {
+                int c = comparer.Compare(a.Item1, b.Item1);
+                return c != 0 ? c : a.Item2.CompareTo(b.Item2);
+            }));
+
+        for (int i = 0; i < enumerators.Count; i++)
+        {
+            if (enumerators[i].MoveNext())
+            {
+                var kv = enumerators[i].Current;
+                pq.Enqueue((kv.Key, kv.Value, i), (kv.Key, i));
+            }
+        }
+        return pq;
+    }
+
+    private bool TryDecodeScanEntry(byte[] key, byte[] value, out byte[] userValue)
+    {
+        if (_options.EnableTtl)
+        {
+            var decoded = ValueCodec.Decode(value);
+            if (decoded is null)
+            {
+                userValue = null!;
+                return false; // expired
+            }
+            userValue = decoded;
+        }
+        else
+        {
+            userValue = value;
+        }
+
+        return _options.CompactionFilter?.ShouldKeep(key, userValue) != false;
     }
 
     // ── Flush / compaction ────────────────────────────────────────────────────

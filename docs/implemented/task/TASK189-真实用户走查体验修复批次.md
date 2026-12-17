@@ -853,3 +853,30 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `/skills info --help`、`/agents info --help`、`/workflows run --help`、`/session --help`、`/tasks --help`、`/stats --help` 等只读或纯参数错误命令仍按「未知操作/未找到 + 支持清单」呈现，不产生副作用；本批优先修复会写入标签或触发业务搜索的路径，其余可后续统一收口。
 - 上游 #1079 新增 NASA Power of Ten 规则 4（单函数 ≤60 行），本批新增/改动的 `TagCommand` 与 `MemoryCommand` 同步拆分辅助函数后编译通过。
 - 探针使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`，未触碰用户真实会话与配置。
+
+## 19. 续批十五（2026-12-18 会调模型的帮助旗标补漏，基于 #1081 后）
+
+### 19.1 问题清单（157–158）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 157 | `/generate --help` / `/generate -h` 被当作代码描述进入 `CodeService.GenerateCodeAsync` 触发模型调用（无凭据时打印「正在生成代码...」再报未生成） | `GenerateCommand` 入口识别帮助旗标输出用法与示例，不进入生成链路 |
+| 158 | `/ask --help`（及别名 `/?? --help`）被当作需求描述，交互/非交互宿主输出「需求澄清模式 / AI 分析中」并向模型发起澄清请求 | `AskClarifyCommand` 在分流前识别帮助旗标输出用法、示例与宿主行为说明，不调用 ChatService |
+
+### 19.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 代码生成帮助旗标 | GenerateCommand | ✅ | 桥探针：`/generate --help`、`/generate -h` → `用法: /generate <描述>` + `示例: /generate 创建一个 Hello World 程序`，无「正在生成代码...」与模型兜底文案 |
+| 需求澄清帮助旗标 | AskClarifyCommand | ✅ | 桥探针：`/ask --help`、`/?? --help` → `用法: /ask [需求描述]` + 示例 + 宿主说明，无「需求澄清模式 / AI 分析中」，不发起模型请求 |
+| 回归测试 | 本批全部 | ✅ | `HelpFlagCommandTests` 将 generate/ask 纳入统一帮助旗标无副作用表；`Composition.Tests` 1614/1614；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致`；JoinCode Debug 编译 0 警告 0 错误 |
+
+### 19.3 提交记录（续批十五）
+
+- `9b7d55bcb` fix: /generate 与 /ask 帮助旗标不再触发模型调用
+
+### 19.4 未验证路径 / 残余风险
+
+- `/ultraplan --help` 返回 `未知选项: --help。用法: /ultraplan <goal> [--steps N] [--execute]`（未触发模型调用）；`/review --help` 返回 `无效 PR 编号` 用法提示；`/security-review --help` 返回 `未知参数` 用法提示，均未改动。
+- `/generate` 与 `/ask` 的正常业务路径沿用既有实现与单测覆盖；本批只拦截帮助旗标入口。
+- 探针使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`，未触碰用户真实会话与配置。

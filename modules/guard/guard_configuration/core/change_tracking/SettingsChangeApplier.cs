@@ -11,6 +11,7 @@ public sealed partial class SettingsChangeApplier : ActorBase<SettingsChangeAppl
     private readonly IFileSystem _fs;
     private readonly ILogger<SettingsChangeApplier>? _logger;
     private readonly ITelemetryService? _telemetryService;
+    private IDisposable? _configChangedSubscription;
 
     /// <summary>
     /// 构造函数 — 注入配置变更通知器、设置管道、文件系统和可选的日志/遥测服务
@@ -27,7 +28,7 @@ public sealed partial class SettingsChangeApplier : ActorBase<SettingsChangeAppl
         _fs = fs;
         _logger = logger;
         _telemetryService = telemetryService;
-        _configChangeNotifier.ConfigChanged += OnConfigChanged;
+        _configChangedSubscription = _configChangeNotifier.SubscribeConfigChanged(OnConfigChanged);
     }
 
     /// <summary>命令基类</summary>
@@ -106,7 +107,8 @@ public sealed partial class SettingsChangeApplier : ActorBase<SettingsChangeAppl
 
     /// <inheritdoc />
     public override ValueTask DisposeAsync() {
-        _configChangeNotifier.ConfigChanged -= OnConfigChanged;
+        _configChangedSubscription?.Dispose();
+        _configChangedSubscription = null;
         return base.DisposeAsync();
     }
 }

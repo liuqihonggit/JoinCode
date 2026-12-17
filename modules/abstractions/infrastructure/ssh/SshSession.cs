@@ -39,7 +39,7 @@ public sealed class SshSession : ISshSession {
         SessionId = Guid.NewGuid().ToString("N")[..16];
         _portForwardManager = new SshPortForwardManager(logger);
         _stateMachine = new StateMachine<SshConnectionState>(SshTransitions, SshConnectionState.Disconnected);
-        _stateMachine.StateChanged += OnStateChanged;
+        _stateMachine.SetStateChangedHandler(OnStateChanged);
     }
 
     /// <summary>
@@ -261,7 +261,7 @@ public sealed class SshSession : ISshSession {
         }
 
         StopKeepAlive();
-        _stateMachine.StateChanged -= OnStateChanged;
+        _stateMachine.SetStateChangedHandler(null);
         var portTask = _portForwardManager.DisposeAsync();
 
         if (_sshProcess != null && !_sshProcess.HasExited) {

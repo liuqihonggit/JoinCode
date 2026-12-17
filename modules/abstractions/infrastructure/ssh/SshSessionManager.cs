@@ -27,6 +27,7 @@ public sealed partial class SshSessionManager : ActorBase<ISshCommand, Unit>, IS
         _telemetryService = telemetryService;
     }
     private ImmutableHamT<string, SshSession> _sessions = ImmutableHamT<string, SshSession>.Empty;
+    private readonly ConcurrentDictionary<string, IDisposable> _sessionSubscriptions = new();
     private readonly ILogger<SshSessionManager>? _logger;
     private readonly IFileSystem _fs;
     private readonly ITelemetryService? _telemetryService;
@@ -112,7 +113,7 @@ public sealed partial class SshSessionManager : ActorBase<ISshCommand, Unit>, IS
                 try {
                     var session = new SshSession(cmd.Config, _fs, _logger);
                     ImmutableInterlocked.Update(ref _sessions, d => d.SetItem(session.SessionId, session));
-                    session.ConnectionStateChanged += OnSessionConnectionStateChanged;
+                    _sessionSubscriptions[session.SessionId] = session.SubscribeConnectionStateChanged(OnSessionConnectionStateChanged);
 
                     _logger?.LogInformation("SSH 会话已创建: {SessionId} -> {Username}@{Host}:{Port}",
                         session.SessionId, cmd.Config.Username, cmd.Config.Host, cmd.Config.Port);
@@ -127,7 +128,9 @@ public sealed partial class SshSessionManager : ActorBase<ISshCommand, Unit>, IS
                 var hadSession = Volatile.Read(ref _sessions).TryGetValue(cmd.SessionId, out var session);
                 ImmutableInterlocked.Update(ref _sessions, d => d.Remove(cmd.SessionId));
                 if (hadSession && session is not null) {
-                    session.ConnectionStateChanged -= OnSessionConnectionStateChanged;
+                    if (_sessionSubscriptions.TryRemove(cmd.SessionId, out var subscription)) {
+                        subscription.Dispose();
+                    }
                     await session.DisposeAsync().ConfigureAwait(false);
                     _logger?.LogInformation("SSH 会话已销毁: {SessionId}", cmd.SessionId);
                     RecordSessionMetrics("destroy", true);
@@ -139,7 +142,9 @@ public sealed partial class SshSessionManager : ActorBase<ISshCommand, Unit>, IS
             case CleanupSessionsCmd cmd: {
                 var sessions = Volatile.Read(ref _sessions).Values.ToList();
                 foreach (var session in sessions) {
-                    session.ConnectionStateChanged -= OnSessionConnectionStateChanged;
+                    if (_sessionSubscriptions.TryRemove(session.SessionId, out var subscription)) {
+                        subscription.Dispose();
+                    }
                 }
 
                 await Task.WhenAll(sessions.Select(s => s.DisposeAsync().AsTask())).ConfigureAwait(false);
@@ -169,6 +174,10 @@ public sealed partial class SshSessionManager : ActorBase<ISshCommand, Unit>, IS
         var tcs = TcsFactory.Create();
         Tell(new CleanupSessionsCmd(tcs));
         await tcs.Task.ConfigureAwait(false);
+        foreach (var subscription in _sessionSubscriptions.Values) {
+            subscription.Dispose();
+        }
+        _sessionSubscriptions.Clear();
         await base.DisposeAsync().ConfigureAwait(false);
     }
 }

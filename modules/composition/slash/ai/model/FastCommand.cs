@@ -31,6 +31,9 @@ public sealed class FastCommand : ToggleCommandBase {
     /// <summary>无参数时的默认动作 — 显示当前状态</summary>
     protected override ToggleNullAction NullAction => ToggleNullAction.Status;
 
+    /// <summary>on/off 分支已自行输出回执，不再叠加状态块（避免两行措辞冲突）。</summary>
+    protected override bool PrintStatusAfterAction => false;
+
     /// <summary>
     /// 未知参数（/fast bogus）不能静默当成「查看状态」——用户会以为快速模式已切换。
     /// </summary>

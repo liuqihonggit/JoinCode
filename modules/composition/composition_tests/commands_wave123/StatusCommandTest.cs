@@ -109,6 +109,18 @@ public sealed class StatusCommandTest {
     }
 
     [Fact]
+    public async Task Execute_WithoutModel_EmptyCatalog_DoesNotTellUserToRunStatusAgain() {
+        var catalog = new Mock<IModelCatalog>();
+        catalog.Setup(c => c.GetModelsForProvider(It.IsAny<string>())).Returns([]);
+        var (cmd, context) = Arrange(modelCatalog: catalog);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未设置（该供应商没有可用模型，运行 /login 配置凭据）");
+        output.Should().NotContain("运行 /status 查看密钥状态", "/status 面板里不能叫用户再运行 /status");
+    }
+
+    [Fact]
     public async Task Execute_WithoutUsageTracker_ShowsTrackerUnavailable() {
         var (cmd, context) = Arrange(usageTracker: null);
 

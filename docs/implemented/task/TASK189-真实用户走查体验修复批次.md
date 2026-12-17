@@ -636,3 +636,55 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `/plan` 探针使用隔离 appdata；`on/status/open` 成功路径沿用既有行为。
 - 探针备份：settings.yml、trusted_folders.json 已从 `.xxx/*.pre-adddir-remember.bak` 还原；隔离 appdata 位于 `.xxx/probe-appdata-resume`。
 - 其余无参只读命令（/cost、/usage、/stats 等）对多余参数仍按现状忽略，不视为缺陷。
+
+## 13. 续批九（2026-12-18 随机走查，基于 #1070 后）
+
+### 13.1 问题清单（126–134）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 126 | `/login --oauth` 把 `--oauth` 当成供应商名报不支持的提供商；`--oauth2` 等伪旗标也不报错 | 先拆旗标再校验未知旗标/多余位置参数；仅旗标无输入时给交互指引 |
+| 127 | `/export "my file.md"` 引号留在文件名里导致写出引号字面文件名 | 文件名参数统一剥离外层成对引号 |
+| 128 | `/share` 保存目录硬拼 `UserProfile` + `AppDataFolder`，忽略 `JCC_APP_DATA_FOLDER` 隔离 | 统一走 `AppDataConstants.Paths.JccDirectory` |
+| 129 | `/oauth-refresh OpenAI` 大小写未归一匹配不到小写存盘键；`openai extra` 静默忽略多余 token | 供应商名归一为小写；多余参数报错并给用法 |
+| 130 | `/memory add x --tags --type User` 把 `--type` 吞成标签值；`--tags ,,,` 接受空标签集 | 下一 token 以 `--` 开头按缺值报错；空标签报错并给格式 |
+| 131 | `/analyze` 声明 `ExposeToMcp` 但直接把 JSON 字符串当代码分析 | 改用 `GetNormalizedArgs` 解包 `code` 字段 |
+| 132 | `/compact` PTL 回滚后仍用旧历史快照算消息数/Token 并判断空 | 回滚后重取消息列表并重算指标 |
+| 133 | `/thinkback abc`/`0`/`2 extra` 静默按 1 条回放 | 非正整数或多 token 报无效参数并给用法，不读存储 |
+| 134 | `/plugin install "带空格路径"` 引号留在路径里必然报插件路径不存在 | 剥离外层成对引号后再查找加载；空引号回退用法 |
+
+### 13.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 旗标分离解析 | /login | ✅ | `/login --oauth2` → `未知参数: --oauth2。用法: /login [provider] [--oauth] | /login status`；`/login openai --oauth2` 同；`/login --oauth` 不再报不支持的提供商（进入 openai 登录流程） |
+| 引号剥离 | /export | ✅ | 隔离 appdata `/export "a b.md"`（空历史）→ `暂无可导出的对话内容`（不产出垃圾文件）；去引号写文件单测 `Execute_QuotedFilenameWithSpaces_StripsQuotesAndWritesFile` 通过 |
+| 保存路径统一 | /share | ✅ | 隔离 appdata `/share`（空历史）→ `暂无对话内容可分享`；路径构造经 `AppDataConstants.Paths.JccDirectory` 单测覆盖 |
+| 参数归一 + 拒绝多余参数 | /oauth-refresh | ✅ | `/oauth-refresh openai extra` → `未知参数: extra。用法: /oauth-refresh [provider]`；`/oauth-refresh OpenAI` → `供应商 'openai' 无已存储的 Token`（已归一为小写） |
+| 选项值守卫 | /memory add | ✅ | `--tags --type User` → `选项 --tags 缺少取值。用法: /memory add <内容> [--type <类型>] [--tags <标签1,标签2>]`；`--tags ,,,` → `选项 --tags 至少需要一个标签（格式: 标签1,标签2）`；`--type --tags a` → `选项 --type 缺少取值...` |
+| MCP 参数解包 | /analyze | ✅ | 单测 `AnalyzeCommandTest`：`{"code":"function test() {}"}` 解包为 `function test() {}`，纯文本原样透传 |
+| 回滚后重取历史 | /compact | ✅ | 单测 `Execute_PromptTooLongAfterRewind_RecomputesMetricsFromRefreshedHistory`：3 条回滚到 1 条后输出 `消息: 1 条已摘要`，`GetMessageListAsync` 调用 2 次 |
+| 参数守卫 | /thinkback | ✅ | `/thinkback abc` → `无效参数: abc。用法: /thinkback [count]（正整数条数，省略默认 1）`；`0`、`2 extra` 同；`/thinkback 2` → `当前会话暂无思考过程记录` |
+| 引号剥离 | /plugin install | ✅ | `/plugin install "C:\no such plugin\tool.exe"` → `插件路径不存在: C:\no such plugin\tool.exe`（引号已剥离）；`/plugin install ""` → `用法: /plugin install <exe-path>`；含空格路径加载单测通过 |
+| 生成物刷新 | slash CLI 节点 help.txt | ✅ | `scripts/generate_slash_cli_node.py` 刷新 help.txt（thinkback 参数说明）；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数，help/node/策略与源码一致` |
+| 回归测试 | 本批全部 | ✅ | Composition.Tests 1565/1565（含本批新增单测）；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致`（97 命令 / 35 CLI 参数 / 156 环境变量）；JoinCode 编译 0 警告 0 错误 |
+
+### 13.3 提交记录（续批九）
+
+- `0a2d63132` fix: /login 旗标与供应商参数分离解析
+- `2c2a01f99` fix: /export 带空格文件名剥离外层引号
+- `8d17a2482` fix: /share 保存目录统一走 AppDataPaths
+- `7b9cbfe83` fix: /oauth-refresh 供应商名归一为小写并拒绝多余参数
+- `ee3e8f0c0` fix: /memory add 选项缺值与空标签报错
+- `7809063e3` fix: /analyze 经 MCP slash_call 传入 JSON 时解包代码文本
+- `b97d9b3a2` fix: /compact PTL 回滚后重取历史重算指标
+- `2e5ad9e52` fix: /thinkback 非法条数报错不再静默按 1 条回放
+- `28f5be9d2` fix: /plugin install 剥离含空格路径外层引号
+- `4d0ecbaa7` chore: 刷新 slash 节点 help 生成物（thinkback 参数说明）
+
+### 13.4 未验证路径 / 残余风险
+
+- `/analyze` 真机桥探针在隔离 appdata 无模型/凭据下 30 秒内未返回（模型调用链路挂起），JSON 解包以单测 `AnalyzeCommandTest` 为准；`/compact` PTL 回滚指标重算依赖 mock `IChatContextManager` 单测，未在真机触发真实 prompt_too_long。
+- `/export` 引号剥离的真实写盘路径需要非空对话历史，桥探针隔离会话为空只能验证空历史早退；写盘去引号以单测为准。`/share` 保存路径同理受空历史限制，路径构造经单测与源码走查确认。
+- 探针全部使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`，未触碰用户真实会话与配置。
+- 其余无参只读命令（/cost、/usage、/stats 等）对多余参数仍按现状忽略，不视为缺陷。

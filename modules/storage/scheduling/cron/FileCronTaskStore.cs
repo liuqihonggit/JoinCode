@@ -151,108 +151,68 @@ public sealed partial class FileCronTaskStore : ActorBase<ICronStoreCommand, Uni
 
     private async ValueTask HandleAsyncImpl(ICronStoreCommand command, CancellationToken ct) {
         switch (command) {
-            case GetAllTasksCmd cmd: {
-                var fileTasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
-                var allTasks = new List<CronTask>(fileTasks);
-                allTasks.AddRange(_sessionTasks.Values);
-                cmd.Tcs.TrySetResult(allTasks);
-                break;
-            }
-
-            case AddTaskCmd cmd: {
-                var task = new CronTask {
-                    Id = GenerateTaskId(),
-                    CronExpression = cmd.Request.CronExpression,
-                    Prompt = cmd.Request.Prompt,
-                    CreatedAt = _clock.GetUtcNowOffset().ToUnixTimeMilliseconds(),
-                    IsRecurring = cmd.Request.IsRecurring,
-                    IsDurable = cmd.Request.IsDurable,
-                    AgentId = cmd.Request.AgentId
-                };
-
-                if (!cmd.Request.IsDurable) {
-                    _sessionTasks[task.Id] = task;
-                } else {
-                    var tasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
-                    var taskList = tasks.ToList();
-                    taskList.Add(task);
-                    var json = SerializeTasks(taskList);
-                    await WriteJsonAsync(json, cmd.Ct).ConfigureAwait(false);
-                }
-
-                cmd.Tcs.TrySetResult(task);
-                break;
-            }
-
-            case RemoveTasksCmd cmd: {
-                foreach (var id in cmd.Ids) {
-                    _sessionTasks.Remove(id);
-                }
-
-                var fileTasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
-                var originalCount = fileTasks.Count;
-                var filteredTasks = fileTasks.Where(t => !cmd.Ids.Contains(t.Id)).ToList();
-
-                if (filteredTasks.Count < originalCount) {
-                    var json = SerializeTasks(filteredTasks);
-                    await WriteJsonAsync(json, cmd.Ct).ConfigureAwait(false);
-                }
-
-                cmd.Tcs.TrySetResult();
-                break;
-            }
-
-            case MarkTasksFiredCmd cmd: {
-                foreach (var task in _sessionTasks.Values.Where(t => cmd.Ids.Contains(t.Id))) {
-                    task.LastFiredAt = cmd.FiredAt;
-                }
-
-                var fileTasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
-                var changed = false;
-
-                foreach (var task in fileTasks.Where(t => cmd.Ids.Contains(t.Id))) {
-                    task.LastFiredAt = cmd.FiredAt;
-                    changed = true;
-                }
-
-                if (changed) {
-                    var json = SerializeTasks(fileTasks);
-                    await WriteJsonAsync(json, cmd.Ct).ConfigureAwait(false);
-                }
-
-                cmd.Tcs.TrySetResult();
-                break;
-            }
-
-            case GetTaskByIdCmd cmd: {
-                if (_sessionTasks.TryGetValue(cmd.Id, out var sessionTask)) {
-                    cmd.Tcs.TrySetResult(sessionTask);
-                    break;
-                }
-
-                var fileTasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
-                cmd.Tcs.TrySetResult(fileTasks.FirstOrDefault(t => t.Id == cmd.Id));
-                break;
-            }
-
-            case GetTasksByAgentIdCmd cmd: {
-                var fileTasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
-                var result = new List<CronTask>();
-
-                foreach (var t in _sessionTasks.Values) {
-                    if (t.AgentId == cmd.AgentId)
-                        result.Add(t);
-                }
-
-                foreach (var t in fileTasks) {
-                    if (t.AgentId == cmd.AgentId && !_sessionTasks.ContainsKey(t.Id))
-                        result.Add(t);
-                }
-
-                cmd.Tcs.TrySetResult(result);
-                break;
-            }
+            case GetAllTasksCmd cmd: await HandleGetAllTasksAsync(cmd).ConfigureAwait(false); break;
+            case AddTaskCmd cmd: await HandleAddTaskAsync(cmd).ConfigureAwait(false); break;
+            case RemoveTasksCmd cmd: await HandleRemoveTasksAsync(cmd).ConfigureAwait(false); break;
+            case MarkTasksFiredCmd cmd: await HandleMarkTasksFiredAsync(cmd).ConfigureAwait(false); break;
+            case GetTaskByIdCmd cmd: await HandleGetTaskByIdAsync(cmd).ConfigureAwait(false); break;
+            case GetTasksByAgentIdCmd cmd: await HandleGetTasksByAgentIdAsync(cmd).ConfigureAwait(false); break;
         }
+    }
+
+    private async ValueTask HandleGetAllTasksAsync(GetAllTasksCmd cmd) {
+        var fileTasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
+        var allTasks = new List<CronTask>(fileTasks);
+        allTasks.AddRange(_sessionTasks.Values);
+        cmd.Tcs.TrySetResult(allTasks);
+    }
+
+    private async ValueTask HandleAddTaskAsync(AddTaskCmd cmd) {
+        var task = new CronTask {
+            Id = GenerateTaskId(), CronExpression = cmd.Request.CronExpression, Prompt = cmd.Request.Prompt,
+            CreatedAt = _clock.GetUtcNowOffset().ToUnixTimeMilliseconds(), IsRecurring = cmd.Request.IsRecurring,
+            IsDurable = cmd.Request.IsDurable, AgentId = cmd.Request.AgentId
+        };
+        if (!cmd.Request.IsDurable) _sessionTasks[task.Id] = task;
+        else {
+            var tasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
+            var taskList = tasks.ToList();
+            taskList.Add(task);
+            await WriteJsonAsync(SerializeTasks(taskList), cmd.Ct).ConfigureAwait(false);
+        }
+        cmd.Tcs.TrySetResult(task);
+    }
+
+    private async ValueTask HandleRemoveTasksAsync(RemoveTasksCmd cmd) {
+        foreach (var id in cmd.Ids) _sessionTasks.Remove(id);
+        var fileTasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
+        var originalCount = fileTasks.Count;
+        var filteredTasks = fileTasks.Where(t => !cmd.Ids.Contains(t.Id)).ToList();
+        if (filteredTasks.Count < originalCount) await WriteJsonAsync(SerializeTasks(filteredTasks), cmd.Ct).ConfigureAwait(false);
+        cmd.Tcs.TrySetResult();
+    }
+
+    private async ValueTask HandleMarkTasksFiredAsync(MarkTasksFiredCmd cmd) {
+        foreach (var task in _sessionTasks.Values.Where(t => cmd.Ids.Contains(t.Id))) task.LastFiredAt = cmd.FiredAt;
+        var fileTasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
+        var changed = false;
+        foreach (var task in fileTasks.Where(t => cmd.Ids.Contains(t.Id))) { task.LastFiredAt = cmd.FiredAt; changed = true; }
+        if (changed) await WriteJsonAsync(SerializeTasks(fileTasks), cmd.Ct).ConfigureAwait(false);
+        cmd.Tcs.TrySetResult();
+    }
+
+    private async ValueTask HandleGetTaskByIdAsync(GetTaskByIdCmd cmd) {
+        if (_sessionTasks.TryGetValue(cmd.Id, out var sessionTask)) { cmd.Tcs.TrySetResult(sessionTask); return; }
+        var fileTasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
+        cmd.Tcs.TrySetResult(fileTasks.FirstOrDefault(t => t.Id == cmd.Id));
+    }
+
+    private async ValueTask HandleGetTasksByAgentIdAsync(GetTasksByAgentIdCmd cmd) {
+        var fileTasks = await ReadFileTasksAsync(cmd.Ct).ConfigureAwait(false);
+        var result = new List<CronTask>();
+        foreach (var t in _sessionTasks.Values) if (t.AgentId == cmd.AgentId) result.Add(t);
+        foreach (var t in fileTasks) if (t.AgentId == cmd.AgentId && !_sessionTasks.ContainsKey(t.Id)) result.Add(t);
+        cmd.Tcs.TrySetResult(result);
     }
 
     /// <summary>命令消费者发生异常时的回调处理，输出诊断日志。</summary>

@@ -87,111 +87,62 @@ sealed class InjectMigrationRewriter(
     HashSet<string> knownDIConcreteTypes,
     HashSet<string> primitiveTypes) : CSharpSyntaxRewriter {
     public override SyntaxNode? VisitClassDeclaration(ClassDeclarationSyntax node) {
-        // 只处理有 [Register] 特性的类
-        var hasRegister = node.AttributeLists.Any(al => al.Attributes.Any(a => a.Name.ToString() == "Register"));
-        if (!hasRegister)
-            return base.VisitClassDeclaration(node);
-
-        // 跳过 abstract/static 类
-        if (node.Modifiers.Any(m => m.IsKind(SyntaxKind.AbstractKeyword) || m.IsKind(SyntaxKind.StaticKeyword)))
-            return base.VisitClassDeclaration(node);
-
-        // 找到唯一的构造函数
+        if (!IsEligibleClass(node)) return base.VisitClassDeclaration(node);
         var constructors = node.Members.OfType<ConstructorDeclarationSyntax>().ToList();
-        if (constructors.Count == 0)
-            return base.VisitClassDeclaration(node);
-
-        // 跳过多构造函数
-        if (constructors.Count > 1)
-            return base.VisitClassDeclaration(node);
-
+        if (constructors.Count != 1) return base.VisitClassDeclaration(node);
         var ctor = constructors[0];
-        if (ctor.ParameterList.Parameters.Count == 0)
-            return base.VisitClassDeclaration(node);
+        if (!IsSimpleDiConstructor(ctor)) return base.VisitClassDeclaration(node);
+        var newClass = RemoveCtorAndAddInjectAttributes(node, ctor);
+        if (!newClass.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword)))
+            newClass = newClass.AddModifiers(SyntaxFactory.Token(SyntaxKind.PartialKeyword));
+        return base.VisitClassDeclaration(newClass);
+    }
 
-        // 检查所有参数是否都是DI类型
-        var allDI = true;
+    private static bool IsEligibleClass(ClassDeclarationSyntax node) {
+        var hasRegister = node.AttributeLists.Any(al => al.Attributes.Any(a => a.Name.ToString() == "Register"));
+        if (!hasRegister) return false;
+        return !node.Modifiers.Any(m => m.IsKind(SyntaxKind.AbstractKeyword) || m.IsKind(SyntaxKind.StaticKeyword));
+    }
+
+    private bool IsSimpleDiConstructor(ConstructorDeclarationSyntax ctor) {
+        if (ctor.ParameterList.Parameters.Count == 0) return false;
         foreach (var param in ctor.ParameterList.Parameters) {
-            if (!IsDIType(param.Type)) {
-                allDI = false;
-                break;
-            }
+            if (!IsDIType(param.Type)) return false;
         }
-
-        if (!allDI)
-            return base.VisitClassDeclaration(node);
-
-        // 检查构造函数体是否只有简单赋值
         var body = ctor.Body;
-        if (body is null)
-            return base.VisitClassDeclaration(node);
-
+        if (body is null) return false;
         foreach (var stmt in body.Statements) {
-            if (stmt is ExpressionStatementSyntax ess && ess.Expression is AssignmentExpressionSyntax aes) {
-                // 允许: _field = param;
-                // 允许: _field = param ?? throw ...;
-                // 允许: ArgumentNullException.ThrowIfNull(param);
-                continue;
-            }
+            if (stmt is ExpressionStatementSyntax ess && ess.Expression is AssignmentExpressionSyntax) continue;
             if (stmt is ExpressionStatementSyntax ess2 && ess2.Expression is InvocationExpressionSyntax) {
-                // 允许: ArgumentNullException.ThrowIfNull(param);
                 var expr = ess2.Expression.ToString();
-                if (expr.StartsWith("ArgumentNullException.ThrowIfNull") || expr.StartsWith("ArgumentException.ThrowIfNullOrEmpty"))
-                    continue;
+                if (expr.StartsWith("ArgumentNullException.ThrowIfNull") || expr.StartsWith("ArgumentException.ThrowIfNullOrEmpty")) continue;
             }
-            // 不允许其他语句
-            allDI = false;
-            break;
+            return false;
         }
+        return true;
+    }
 
-        if (!allDI)
-            return base.VisitClassDeclaration(node);
-
-        // 可以删除构造函数！
-        // 1. 给所有构造函数参数对应的字段加 [Inject]
-        // 2. 类声明加 partial
-        // 3. 删除构造函数
-
+    private static ClassDeclarationSyntax RemoveCtorAndAddInjectAttributes(ClassDeclarationSyntax node, ConstructorDeclarationSyntax ctor) {
         var existingInjectFields = node.Members.OfType<FieldDeclarationSyntax>()
             .Where(f => f.AttributeLists.Any(al => al.Attributes.Any(a => a.Name.ToString() == "Inject")))
-            .Select(f => f.Declaration.Variables.First().Identifier.Text)
-            .ToHashSet();
-
-        var ctorParamNames = ctor.ParameterList.Parameters
-            .Select(p => p.Identifier.Text)
-            .ToHashSet();
-
+            .Select(f => f.Declaration.Variables.First().Identifier.Text).ToHashSet();
+        var ctorParamNames = ctor.ParameterList.Parameters.Select(p => p.Identifier.Text).ToHashSet();
         var newMembers = new List<MemberDeclarationSyntax>();
-
         foreach (var member in node.Members) {
-            if (member == ctor)
-                continue; // 删除构造函数
-
+            if (member == ctor) continue;
             if (member is FieldDeclarationSyntax field) {
                 var fieldName = field.Declaration.Variables.First().Identifier.Text;
-                // 检查字段名是否匹配构造函数参数名（_paramName 或 paramName）
                 var matchingParam = ctorParamNames.FirstOrDefault(pn => fieldName == "_" + pn || fieldName == pn);
                 if (matchingParam != null && !existingInjectFields.Contains(fieldName)) {
-                    // 给字段添加 特性
                     var injectAttr = SyntaxFactory.Attribute(SyntaxFactory.IdentifierName("Inject"));
                     var attrList = SyntaxFactory.AttributeList(SyntaxFactory.SingletonSeparatedList(injectAttr));
-                    var newField = field.AddAttributeLists(attrList);
-                    newMembers.Add(newField);
+                    newMembers.Add(field.AddAttributeLists(attrList));
                     continue;
                 }
             }
-
             newMembers.Add(member);
         }
-
-        // 类声明加 partial
-        var newClass = node.WithMembers(new SyntaxList<MemberDeclarationSyntax>(newMembers));
-
-        if (!newClass.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword))) {
-            newClass = newClass.AddModifiers(SyntaxFactory.Token(SyntaxKind.PartialKeyword));
-        }
-
-        return base.VisitClassDeclaration(newClass);
+        return node.WithMembers(new SyntaxList<MemberDeclarationSyntax>(newMembers));
     }
 
     private bool IsDIType(TypeSyntax? type) {

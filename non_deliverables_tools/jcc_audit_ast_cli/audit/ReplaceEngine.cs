@@ -139,109 +139,82 @@ public sealed class ReplaceEngine {
     /// </summary>
     private async Task<(Solution? ModifiedSolution, ProjectReplaceResult Result)> ReplaceProjectAsync(
         Project project, string ruleId, bool fixAll, bool dryRun, CancellationToken ct) {
-        var result = new ProjectReplaceResult {
-            ProjectName = project.Name,
-            ProjectPath = project.FilePath ?? string.Empty,
-        };
-
+        var result = new ProjectReplaceResult { ProjectName = project.Name, ProjectPath = project.FilePath ?? string.Empty };
         Console.WriteLine($"  编译项目: {project.Name}");
-
         var compilation = await project.GetCompilationAsync(ct);
         if (compilation is null) {
             Console.Error.WriteLine($"  编译失败: {project.Name}");
             return (null, result);
         }
-
-        // 获取诊断
         var compilationWithAnalyzers = compilation.WithAnalyzers(_analyzers.ToImmutableArray());
-        var allDiagnostics = await compilationWithAnalyzers.GetAnalyzerDiagnosticsAsync(ct);
-        var targetDiagnostics = allDiagnostics
-            .Where(d => d.Id == ruleId)
-            .ToList();
-
+        var targetDiagnostics = (await compilationWithAnalyzers.GetAnalyzerDiagnosticsAsync(ct)).Where(d => d.Id == ruleId).ToList();
         if (targetDiagnostics.Count == 0) {
             Console.WriteLine($"  项目 {project.Name}: 无 {ruleId} 诊断，跳过。");
             return (project.Solution, result);
         }
-
         Console.WriteLine($"  项目 {project.Name}: 发现 {targetDiagnostics.Count} 条 {ruleId} 诊断");
-
-        // 查找匹配的 CodeFixProvider
-        var matchingProviders = _codeFixProviders
-            .Where(p => p.FixableDiagnosticIds.Contains(ruleId))
-            .ToList();
-
+        var matchingProviders = _codeFixProviders.Where(p => p.FixableDiagnosticIds.Contains(ruleId)).ToList();
         if (matchingProviders.Count == 0) {
             Console.WriteLine($"  项目 {project.Name}: 无匹配的 CodeFixProvider (规则: {ruleId})");
             Console.WriteLine($"  可用的 CodeFixProvider 规则: {string.Join(", ", _codeFixProviders.SelectMany(p => p.FixableDiagnosticIds).Distinct())}");
             result.DiagnosticsFound = targetDiagnostics.Count;
             return (project.Solution, result);
         }
+        var (currentSolution, totalFixes) = await ApplyFixLoopAsync(
+            project, matchingProviders, ruleId, fixAll, dryRun, targetDiagnostics.Count, result, ct).ConfigureAwait(false);
+        result.DiagnosticsFound = targetDiagnostics.Count;
+        result.FixesApplied = totalFixes;
+        return (currentSolution, result);
+    }
 
-        // 应用 CodeFix（逐个修复模式，循环直到无更多诊断）
+    private async Task<(Solution Solution, int TotalFixes)> ApplyFixLoopAsync(
+        Project project, List<Microsoft.CodeAnalysis.CodeFixes.CodeFixProvider> matchingProviders,
+        string ruleId, bool fixAll, bool dryRun, int targetCount, ProjectReplaceResult result, CancellationToken ct) {
         var currentSolution = project.Solution;
         var totalFixes = 0;
-        var maxIterations = fixAll ? targetDiagnostics.Count * 2 : 1;
-
+        var maxIterations = fixAll ? targetCount * 2 : 1;
         for (var iteration = 0; iteration < maxIterations; iteration++) {
-            // 重新编译获取最新诊断
             var currentProject = currentSolution.GetProject(project.Id);
             if (currentProject is null) break;
-
             var currentCompilation = await currentProject.GetCompilationAsync(ct);
             if (currentCompilation is null) break;
-
-            var currentCompilationWithAnalyzers = currentCompilation.WithAnalyzers(_analyzers.ToImmutableArray());
-            var currentDiagnostics = await currentCompilationWithAnalyzers.GetAnalyzerDiagnosticsAsync(ct);
+            var currentDiagnostics = await currentCompilation.WithAnalyzers(_analyzers.ToImmutableArray()).GetAnalyzerDiagnosticsAsync(ct);
             var remainingDiagnostics = currentDiagnostics.Where(d => d.Id == ruleId).ToList();
-
             if (remainingDiagnostics.Count == 0) break;
-
-            // 只修复第一个诊断
             var diagnostic = remainingDiagnostics[0];
             var wasFixed = false;
-
             foreach (var provider in matchingProviders) {
-                var fixedSolution = await TryApplyCodeFix(
-                    currentProject, provider, diagnostic, dryRun, ct);
-
+                var fixedSolution = await TryApplyCodeFix(currentProject, provider, diagnostic, dryRun, ct);
                 if (fixedSolution is null) continue;
                 currentSolution = fixedSolution;
                 totalFixes++;
                 wasFixed = true;
-
-                if (dryRun) {
-                    // DryRun 模式下记录将修改的文件
-                    var changes = currentSolution.GetChanges(project.Solution);
-                    foreach (var projectChange in changes.GetProjectChanges()) {
-                        foreach (var docId in projectChange.GetChangedDocuments()) {
-                            var doc = currentSolution.GetDocument(docId);
-                            if (doc?.FilePath is null) continue;
-                            result.ModifiedFiles.Add(doc.FilePath);
-                            Console.WriteLine($"    [DryRun] 将修改: {doc.FilePath}");
-                        }
-                    }
-                } else {
+                if (dryRun) RecordDryRunChanges(currentSolution, project.Solution, result);
+                else {
                     var lineSpan = diagnostic.Location.GetLineSpan();
                     Console.WriteLine($"    已修复: {lineSpan.Path}:{lineSpan.StartLinePosition.Line + 1}");
                 }
-
                 break;
             }
-
             if (!wasFixed) {
                 Console.WriteLine($"    无法修复诊断: {diagnostic.Location.GetLineSpan().Path}:{diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1}");
                 break;
             }
-
-            // 非全部修复模式，只修复一个就退出
             if (!fixAll) break;
         }
+        return (currentSolution, totalFixes);
+    }
 
-        result.DiagnosticsFound = targetDiagnostics.Count;
-        result.FixesApplied = totalFixes;
-
-        return (currentSolution, result);
+    private static void RecordDryRunChanges(Solution currentSolution, Solution originalSolution, ProjectReplaceResult result) {
+        var changes = currentSolution.GetChanges(originalSolution);
+        foreach (var projectChange in changes.GetProjectChanges()) {
+            foreach (var docId in projectChange.GetChangedDocuments()) {
+                var doc = currentSolution.GetDocument(docId);
+                if (doc?.FilePath is null) continue;
+                result.ModifiedFiles.Add(doc.FilePath);
+                Console.WriteLine($"    [DryRun] 将修改: {doc.FilePath}");
+            }
+        }
     }
 
     /// <summary>

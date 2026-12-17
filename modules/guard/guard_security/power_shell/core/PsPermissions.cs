@@ -31,110 +31,54 @@ public static partial class PsPermissions {
         IReadOnlyList<string> denyDirectories,
         bool acceptEdits = false,
         ILogger? logger = null) {
-        if (string.IsNullOrWhiteSpace(command)) {
-            return PsSecurityResult.Passthrough;
-        }
-
-        var decisions = new List<PsSecurityResult>();
-
-        // ─── 阶段一：预解析规则检查 ───────────────────────────────
-
-        // 精确匹配 deny 规则
+        if (string.IsNullOrWhiteSpace(command)) return PsSecurityResult.Passthrough;
         var exactDeny = MatchExactRule(command, denyRules);
-        if (exactDeny is not null) {
-            return PsSecurityResult.Deny($"Command matches deny rule: {exactDeny}");
-        }
-
-        // 前缀/通配符匹配 deny 规则
+        if (exactDeny is not null) return PsSecurityResult.Deny($"Command matches deny rule: {exactDeny}");
         var prefixDeny = MatchPrefixRule(command, denyRules, logger);
-        if (prefixDeny is not null) {
-            return PsSecurityResult.Deny($"Command matches deny rule pattern: {prefixDeny}");
-        }
-
-        // 前缀/通配符匹配 ask 规则（延迟，不立即返回）
+        if (prefixDeny is not null) return PsSecurityResult.Deny($"Command matches deny rule pattern: {prefixDeny}");
         PsSecurityResult? preParseAsk = null;
         var prefixAsk = MatchPrefixRule(command, askRules, logger);
-        if (prefixAsk is not null) {
-            preParseAsk = PsSecurityResult.Ask($"Command matches ask rule pattern: {prefixAsk}");
-        }
-
-        // ─── 阶段二：AST 解析 + 安全检查 ─────────────────────────
-
+        if (prefixAsk is not null) preParseAsk = PsSecurityResult.Ask($"Command matches ask rule pattern: {prefixAsk}");
         var parsed = PsAstParser.Parse(command);
-
-        if (!parsed.Valid) {
-            // 解析失败降级路径
-            return HandleParseFailure(command, denyRules, preParseAsk, logger);
-        }
-
-        // 安全检查（子表达式/脚本块/编码命令/下载等）
-        var securityResult = PsSecurityChecker.CommandIsSafe(command);
-        if (securityResult.Behavior != PermissionBehavior.Passthrough) {
-            decisions.Add(securityResult);
-        }
-
-        // using 语句 / #Requires 指令
-        if (parsed.HasUsingStatements) {
-            decisions.Add(PsSecurityResult.Ask("Command contains 'using' statements which may load external code"));
-        }
-        if (parsed.HasScriptRequirements) {
-            decisions.Add(PsSecurityResult.Ask("Command contains '#requires' directives which may impose execution constraints"));
-        }
-
-        // Provider/UNC 路径扫描
-        var providerResult = ScanProviderAndUncPaths(parsed);
-        if (providerResult is not null) {
-            decisions.Add(providerResult);
-        }
-
-        // ─── 阶段三：子命令级别规则检查 ───────────────────────────
-
-        foreach (var statement in parsed.Statements) {
-            // 主命令
-            foreach (var cmd in statement.Commands) {
-                CheckSubCommandRules(cmd, denyRules, askRules, allowRules, decisions);
-            }
-
-            // 嵌套命令
-            foreach (var cmd in statement.NestedCommands) {
-                CheckSubCommandRules(cmd, denyRules, askRules, allowRules, decisions);
-            }
-        }
-
-        // ─── 阶段四：路径约束检查 ─────────────────────────────────
-
-        var pathResult = PsPathValidation.CheckPathConstraints(command, workingDirectory, allowedDirectories, denyDirectories);
-        if (pathResult.Behavior != PermissionBehavior.Passthrough) {
-            decisions.Add(pathResult);
-        }
-
-        // ─── 阶段五：精确 allow 规则 ──────────────────────────────
-
-        var exactAllow = MatchExactRule(command, allowRules);
-        if (exactAllow is not null) {
-            decisions.Add(new PsSecurityResult { Behavior = PermissionBehavior.Allow, DecisionReason = "exactAllowRule" });
-        }
-
-        // ─── 阶段六：只读命令白名单 ───────────────────────────────
-
-        if (PsReadOnlyValidation.IsReadOnlyCommand(command, parsed)) {
-            decisions.Add(new PsSecurityResult { Behavior = PermissionBehavior.Allow, DecisionReason = "readOnlyWhitelist" });
-        }
-
-        // ─── 阶段七：acceptEdits 模式 ─────────────────────────────
-
-        if (acceptEdits) {
-            decisions.Add(new PsSecurityResult { Behavior = PermissionBehavior.Allow, DecisionReason = PermissionMode.Auto.ToValue() });
-        }
-
-        // ─── 归约：deny > ask > allow > passthrough ───────────────
-
-        // 加入延迟的 preParseAsk
-        if (preParseAsk is not null) {
-            decisions.Add(preParseAsk);
-        }
-
+        if (!parsed.Valid) return HandleParseFailure(command, denyRules, preParseAsk, logger);
+        var decisions = new List<PsSecurityResult>();
+        AddParsedCommandDecisions(command, parsed, decisions);
+        AddSubCommandDecisions(parsed, denyRules, askRules, allowRules, decisions);
+        AddPathAndAllowDecisions(command, parsed, workingDirectory, allowedDirectories, denyDirectories,
+            allowRules, acceptEdits, decisions);
+        if (preParseAsk is not null) decisions.Add(preParseAsk);
         return ReduceDecisions(decisions);
+    }
+
+    private static void AddParsedCommandDecisions(string command, PsParsedCommand parsed, List<PsSecurityResult> decisions) {
+        var securityResult = PsSecurityChecker.CommandIsSafe(command);
+        if (securityResult.Behavior != PermissionBehavior.Passthrough) decisions.Add(securityResult);
+        if (parsed.HasUsingStatements) decisions.Add(PsSecurityResult.Ask("Command contains 'using' statements which may load external code"));
+        if (parsed.HasScriptRequirements) decisions.Add(PsSecurityResult.Ask("Command contains '#requires' directives which may impose execution constraints"));
+        var providerResult = ScanProviderAndUncPaths(parsed);
+        if (providerResult is not null) decisions.Add(providerResult);
+    }
+
+    private static void AddSubCommandDecisions(
+        PsParsedCommand parsed, IReadOnlyList<string> denyRules, IReadOnlyList<string> askRules,
+        IReadOnlyList<string> allowRules, List<PsSecurityResult> decisions) {
+        foreach (var statement in parsed.Statements) {
+            foreach (var cmd in statement.Commands) CheckSubCommandRules(cmd, denyRules, askRules, allowRules, decisions);
+            foreach (var cmd in statement.NestedCommands) CheckSubCommandRules(cmd, denyRules, askRules, allowRules, decisions);
+        }
+    }
+
+    private static void AddPathAndAllowDecisions(
+        string command, PsParsedCommand parsed, string workingDirectory,
+        IReadOnlyList<string> allowedDirectories, IReadOnlyList<string> denyDirectories,
+        IReadOnlyList<string> allowRules, bool acceptEdits, List<PsSecurityResult> decisions) {
+        var pathResult = PsPathValidation.CheckPathConstraints(command, workingDirectory, allowedDirectories, denyDirectories);
+        if (pathResult.Behavior != PermissionBehavior.Passthrough) decisions.Add(pathResult);
+        var exactAllow = MatchExactRule(command, allowRules);
+        if (exactAllow is not null) decisions.Add(new PsSecurityResult { Behavior = PermissionBehavior.Allow, DecisionReason = "exactAllowRule" });
+        if (PsReadOnlyValidation.IsReadOnlyCommand(command, parsed))
+            decisions.Add(new PsSecurityResult { Behavior = PermissionBehavior.Allow, DecisionReason = "readOnlyWhitelist" });
+        if (acceptEdits) decisions.Add(new PsSecurityResult { Behavior = PermissionBehavior.Allow, DecisionReason = PermissionMode.Auto.ToValue() });
     }
 
     /// <summary>

@@ -184,35 +184,9 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         ToolExecutionContext context,
         CancellationToken cancellationToken) {
         var prompt = context.PermissionConfirmationPrompt ?? "需要确认";
-
-        // 无人值守（含 autonomous 别名）没有宿主：只登记、立即 Defer，绝不等待前台。
-        // 不变量：后台任务不允许因权限确认而阻塞，也不允许弹模态框。
-        if (currentMode == PermissionMode.Unattended) {
-            var deferredTicket = _pendingConfirmations?.Enqueue(SubAgentContext.Current?.AgentId, toolName, prompt, arguments);
-            ResolvePendingTicket(deferredTicket, PendingConfirmationDecision.Defer);
-
-            _logger.LogWarning("无人值守模式登记待确认并拒绝本轮执行: {ToolName}", toolName);
-            var deferredError = ToolErrorJsonBuilder.ToToolResult(
-                ToolErrorType.PermissionRequired,
-                $"工具 '{toolName}' 需要确认，但当前是无人值守/后台执行：已登记待确认事项，本轮不执行。请在前台回合确认后在交互模式下重试。",
-                toolName,
-                ToolErrorCode.PermissionRequiredNoHandler);
-            CompleteExecutionEntity(context);
-            RaiseToolExecutionCompleted(toolName, deferredError, arguments);
-            return deferredError;
-        }
-
-        if (_confirmationHandler is null) {
-            _logger.LogWarning("无确认处理器,工具权限待确认作为拒绝返回: {ToolName}", toolName);
-            var noHandlerError = context.Result ?? ToolErrorJsonBuilder.ToToolResult(ToolErrorType.PermissionRequired, $"工具 '{toolName}' 需要确认但无确认处理器", toolName, ToolErrorCode.PermissionRequiredNoHandler);
-            CompleteExecutionEntity(context);
-            RaiseToolExecutionCompleted(toolName, noHandlerError, arguments);
-            return noHandlerError;
-        }
-
+        if (currentMode == PermissionMode.Unattended) return DenyUnattendedPending(toolName, prompt, arguments, context);
+        if (_confirmationHandler is null) return DenyWithoutConfirmationHandler(toolName, context, arguments);
         var pendingTicket = _pendingConfirmations?.Enqueue(SubAgentContext.Current?.AgentId, toolName, prompt, arguments);
-        // TASK069-P5 — 带上触发原因规则内容（当前仅 WebFetch 的 domain:hostname 有结构化来源），
-        // 供对话框渲染「触发原因 + /permissions 引导」；无来源时为 null，渲染层整区折叠
         PermissionConfirmResult confirmResult;
         try {
             confirmResult = await _confirmationHandler.ConfirmAsync(toolName, prompt, context.PermissionRuleContent, cancellationToken).ConfigureAwait(false);
@@ -220,61 +194,69 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
             ResolvePendingTicket(pendingTicket, PendingConfirmationDecision.Defer);
             throw;
         }
-
         var action = confirmResult.Action;
         ResolvePendingTicket(pendingTicket, action switch {
             PermissionConfirmAction.Allow or PermissionConfirmAction.AlwaysAllow => PendingConfirmationDecision.Approve,
             _ => PendingConfirmationDecision.Deny
         });
-
-        if (action != PermissionConfirmAction.Allow && action != PermissionConfirmAction.AlwaysAllow) {
-            RecordPermissionDenied(toolName);
-            // 预期结果（用户拒绝 / 无法询问）不是故障：降到 Debug，终端只留一条可行动的说明
-            _logger.LogDebug("工具执行未获批准: {ToolName} (automatic={Automatic})", toolName, confirmResult.AutomaticDenial);
-            // TASK069-P3 — 拒绝时带上用户按 Tab 填写的说明（对齐基准 REJECT_MESSAGE_WITH_REASON_PREFIX）：
-            // 只说「被拒绝」模型只能干等，带上原话它才知道该换哪种做法。无说明时保持原文案（现状零变化）。
-            var deniedReason = confirmResult.AutomaticDenial
-                ? $"当前是非交互环境（-p / 管道输入），无法弹出确认，已自动拒绝: {toolName}。"
-                  + Environment.NewLine
-                  + "请在交互界面重试（会弹确认），或改用不会破坏数据的等价操作。"
-                : confirmResult.Feedback is null
-                    ? $"用户拒绝工具执行: {toolName}"
-                    : $"用户拒绝工具执行: {toolName}" + Environment.NewLine + $"用户对后续做法的说明: {confirmResult.Feedback}";
-            var deniedError = ToolErrorJsonBuilder.ToToolResult(ToolErrorType.PermissionDenied, deniedReason, toolName, ToolErrorCode.PermissionDeniedByUser);
-            CompleteExecutionEntity(context);
-            RaiseToolExecutionCompleted(toolName, deniedError, arguments);
-            return deniedError;
-        }
-
-        // TASK070 P1/DSG046 + TASK158 — AlwaysAllow 持久化（对齐 TS persistPermissionUpdate）：
-        // 唯一副作用点（确认处理器不再本地批准）。规则来源优先级：
-        // 1) Shell 类 command 参数 → 前缀规则 "Bash(command:*)";
-        // 2) 非 Shell 的 context.PermissionRuleContent（WebFetch domain:host 等）→ 内容规则；
-        // 3) 两者都没有 → 工具级 "Tool"。
-        // 失败仅记日志（ApproveToolPermanentlyAsync 内吞）— 内存 SetItem 已先生效，重试不会二次确认。
+        if (action != PermissionConfirmAction.Allow && action != PermissionConfirmAction.AlwaysAllow)
+            return BuildPermissionDeniedResult(confirmResult, toolName, context, arguments);
         if (action == PermissionConfirmAction.AlwaysAllow) {
             var ruleContent = ResolveAlwaysAllowRuleContent(context, arguments);
             await _permissionManager.ApproveToolPermanentlyAsync(toolName, ruleContent, cancellationToken).ConfigureAwait(false);
         }
-
         _logger.LogInformation("用户确认允许工具执行: {ToolName}", toolName);
+        return await ExecuteApprovedRetryAsync(toolName, arguments, handler, onProgress, currentMode, span,
+            executionEntity, context, confirmResult, cancellationToken).ConfigureAwait(false);
+    }
 
+    private ToolResult DenyUnattendedPending(string toolName, string prompt, Dictionary<string, JsonElement> arguments, ToolExecutionContext context) {
+        var deferredTicket = _pendingConfirmations?.Enqueue(SubAgentContext.Current?.AgentId, toolName, prompt, arguments);
+        ResolvePendingTicket(deferredTicket, PendingConfirmationDecision.Defer);
+        _logger.LogWarning("无人值守模式登记待确认并拒绝本轮执行: {ToolName}", toolName);
+        var deferredError = ToolErrorJsonBuilder.ToToolResult(ToolErrorType.PermissionRequired,
+            $"工具 '{toolName}' 需要确认，但当前是无人值守/后台执行：已登记待确认事项，本轮不执行。请在前台回合确认后在交互模式下重试。",
+            toolName, ToolErrorCode.PermissionRequiredNoHandler);
+        CompleteExecutionEntity(context);
+        RaiseToolExecutionCompleted(toolName, deferredError, arguments);
+        return deferredError;
+    }
+
+    private ToolResult DenyWithoutConfirmationHandler(string toolName, ToolExecutionContext context, Dictionary<string, JsonElement> arguments) {
+        _logger.LogWarning("无确认处理器,工具权限待确认作为拒绝返回: {ToolName}", toolName);
+        var noHandlerError = context.Result ?? ToolErrorJsonBuilder.ToToolResult(ToolErrorType.PermissionRequired, $"工具 '{toolName}' 需要确认但无确认处理器", toolName, ToolErrorCode.PermissionRequiredNoHandler);
+        CompleteExecutionEntity(context);
+        RaiseToolExecutionCompleted(toolName, noHandlerError, arguments);
+        return noHandlerError;
+    }
+
+    private ToolResult BuildPermissionDeniedResult(
+        PermissionConfirmResult confirmResult, string toolName, ToolExecutionContext context, Dictionary<string, JsonElement> arguments) {
+        RecordPermissionDenied(toolName);
+        _logger.LogDebug("工具执行未获批准: {ToolName} (automatic={Automatic})", toolName, confirmResult.AutomaticDenial);
+        var deniedReason = confirmResult.AutomaticDenial
+            ? $"当前是非交互环境（-p / 管道输入），无法弹出确认，已自动拒绝: {toolName}。" + Environment.NewLine
+              + "请在交互界面重试（会弹确认），或改用不会破坏数据的等价操作。"
+            : confirmResult.Feedback is null
+                ? $"用户拒绝工具执行: {toolName}"
+                : $"用户拒绝工具执行: {toolName}" + Environment.NewLine + $"用户对后续做法的说明: {confirmResult.Feedback}";
+        var deniedError = ToolErrorJsonBuilder.ToToolResult(ToolErrorType.PermissionDenied, deniedReason, toolName, ToolErrorCode.PermissionDeniedByUser);
+        CompleteExecutionEntity(context);
+        RaiseToolExecutionCompleted(toolName, deniedError, arguments);
+        return deniedError;
+    }
+
+    private async Task<ToolResult> ExecuteApprovedRetryAsync(
+        string toolName, Dictionary<string, JsonElement> arguments, IToolHandler handler, ToolProgressCallback? onProgress,
+        PermissionMode currentMode, ITelemetrySpan? span, ToolExecutionEntity executionEntity,
+        ToolExecutionContext context, PermissionConfirmResult confirmResult, CancellationToken cancellationToken) {
         var retryContext = new ToolExecutionContext {
-            ToolName = toolName,
-            Arguments = arguments,
-            Handler = handler,
-            OnProgress = onProgress,
-            AgentMode = currentMode,
-            AllowedTools = context.AllowedTools,
-            DeniedTools = context.DeniedTools,
-            Span = span,
-            ExecutionEntity = executionEntity,
-            IsPermissionApprovedOnce = true,
+            ToolName = toolName, Arguments = arguments, Handler = handler, OnProgress = onProgress,
+            AgentMode = currentMode, AllowedTools = context.AllowedTools, DeniedTools = context.DeniedTools,
+            Span = span, ExecutionEntity = executionEntity, IsPermissionApprovedOnce = true,
         };
-
         using var approvalScope = JoinCode.Abstractions.Security.Permission.PermissionApprovalScope.EnterApprovedOnce();
         await _pipeline.ExecuteAsync(retryContext, cancellationToken).ConfigureAwait(false);
-
         if (retryContext.Result is not null) {
             AppendAcceptFeedback(retryContext.Result, confirmResult.Feedback);
             ApplyQuotaWarning(toolName, retryContext.Result);
@@ -282,7 +264,6 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
             RaiseToolExecutionCompleted(toolName, retryContext.Result, arguments);
             return retryContext.Result;
         }
-
         _logger.LogError("Tool {ToolName} retry pipeline completed without result", toolName);
         var retryNoResultError = ToolErrorJsonBuilder.ToToolResult(ToolErrorType.NoResult, $"Tool '{toolName}' execution produced no result.", toolName, ToolErrorCode.ExecutionFailedNoResult);
         CompleteExecutionEntity(retryContext);

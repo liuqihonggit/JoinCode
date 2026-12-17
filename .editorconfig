@@ -320,9 +320,29 @@ dotnet_diagnostic.JCC11003.severity = suggestion
 [*.cs]
 dotnet_diagnostic.JCC9501.severity = suggestion
 dotnet_diagnostic.JCC9504.severity = suggestion
-#### 事件订阅 token 化（ADR 0219）：新规则一律 suggestion 观察档上架（ADR 0205 §2.3） ####
+#### 事件订阅 token 化（ADR 0219）：生产代码已清零，升 error 闸门（ADR 0205 棘轮） ####
 #### JCC9313 禁止本解决方案源码 event += / -=；JCC9314 订阅凭证不得丢弃。 ####
-#### 存量按 TASK295 分域迁移，每域清零后升 warning / error；框架适配器层用 #pragma 豁免。 ####
+#### 测试工程仍处于 P4 观察期，路径级降为 suggestion；清零后再移除覆盖。 ####
 [*.cs]
+dotnet_diagnostic.JCC9313.severity = error
+dotnet_diagnostic.JCC9314.severity = error
+
+[**/test/**]
+dotnet_diagnostic.JCC9313.severity = suggestion
+dotnet_diagnostic.JCC9314.severity = suggestion
+
+[**/*_tests/**]
+dotnet_diagnostic.JCC9313.severity = suggestion
+dotnet_diagnostic.JCC9314.severity = suggestion
+
+[**/*.tests/**]
+dotnet_diagnostic.JCC9313.severity = suggestion
+dotnet_diagnostic.JCC9314.severity = suggestion
+
+[**/tests/**]
+dotnet_diagnostic.JCC9313.severity = suggestion
+dotnet_diagnostic.JCC9314.severity = suggestion
+
+[**/benchmarks/**]
 dotnet_diagnostic.JCC9313.severity = suggestion
 dotnet_diagnostic.JCC9314.severity = suggestion

@@ -282,10 +282,11 @@ public sealed class McpTransportFallbackChain : IMcpTransport {
     }
 
     private void WireEvents(IMcpTransport transport) {
-        _transportSubscriptions[transport] = [
-            transport.SubscribeMessageReceived(OnTransportMessageReceived),
-            transport.SubscribeErrorOccurred(OnTransportError),
-        ];
+#pragma warning disable JCC9305 // 凭证立即存入 _transportSubscriptions，由 UnwireEvents / DisposeAsync 统一释放
+        var messageSubscription = transport.SubscribeMessageReceived(OnTransportMessageReceived);
+        var errorSubscription = transport.SubscribeErrorOccurred(OnTransportError);
+        _transportSubscriptions[transport] = [messageSubscription, errorSubscription];
+#pragma warning restore JCC9305
     }
 
     private void UnwireEvents(IMcpTransport transport) {

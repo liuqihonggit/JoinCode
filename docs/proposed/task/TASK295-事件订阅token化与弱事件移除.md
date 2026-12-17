@@ -65,11 +65,11 @@
 
 ### P4 UI / 测试 / 全仓收口
 
-- [ ] `native_gui` / `native_tui`
-- [ ] 测试项目中的事件订阅（28 个声明 / 177 处 `+=`）
+- [x] `native_gui` / `native_tui`（应用装配适配层：文件级 `#pragma warning disable JCC9313`）
+- [ ] 测试项目中的事件订阅（最新扫描 131 处候选，P4 观察档）
 - [x] JCC9308 规则与测试归档（`EventSubscriptionLeakRule` → `.xxx/EventSubscriptionLeakRule.cs.20261218.del`）
 - [ ] `DSG031` 等历史文档中的 JCC9308 引用标注为历史
-- [ ] `.editorconfig` 将 JCC9313 / JCC9314 升 `error`
+- [x] `.editorconfig` 生产路径 JCC9313 / JCC9314 升 `error`；测试路径保留 `suggestion` 观察档
 - [ ] 全仓扫描 0 处 `event += / -=`（框架接口实现 / `FrameworkEventAdapter` 除外）
 
 ### P5 验证与文档
@@ -127,8 +127,8 @@ using var subscription = source.SubscribeDataReceived(OnDataReceived);
 |----------|--------|--------|---------------------|
 | ADR 0219 + `EventSubscription` 分析器组 | JCC9313 / JCC9314 | 是 | 是：AotSafety.Tests 341/341；JCC9313/9314 真机红绿见 §6 |
 | 公共 `Unsubscriber` | 各域事件声明迁移 | 是 | 是：Abstractions.Primitives.Utils 编译 0 警告 0 错误 |
-| 规则 A JCC9313 | `event += / -=` 全仓 | 是（suggestion 档） | 是：AsyncLock 红 4 处 → 迁移后 0/0 |
-| 规则 B JCC9314 | 所有 `Subscribe` 调用点 | 是（suggestion 档） | 是：12 条单测 + 探针红 1 处 → 归档后 0/0 |
+| 规则 A JCC9313 | `event += / -=` 全仓 | 是（生产 error / 测试 suggestion） | 是：生产档全仓 239 项目 0 错误 |
+| 规则 B JCC9314 | 所有 `Subscribe` 调用点 | 是（生产 error / 测试 suggestion） | 是：生产档全仓 239 项目 0 错误；12 条单测 |
 | 弱事件移除 | `WeakEventBroker<T>` / `PluginContext.WeakSubscribe` / 测试 | 是 | 是：全仓 0 引用；Guard.Config.Tests 编译 0/0 |
 | 插件边界 token 化 | `modules/plugins` | 否 | 否 |
 | 核心域 token 化 | abstractions / services / mcp / storage / cognition | 部分（AsyncLock 完成） | 部分：AsyncLock 0/0；其余域待迁移 |

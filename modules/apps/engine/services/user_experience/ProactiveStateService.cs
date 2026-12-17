@@ -8,7 +8,7 @@ public sealed partial class ProactiveStateService : ServiceEntity, IProactiveSta
     private bool _paused;
     private bool _contextBlocked;
     private readonly ILogger<ProactiveStateService>? _logger;
-    private event EventHandler? _stateChanged;
+    private EventHandler? _stateChanged;
 
     /// <summary>
     /// 构造函数 — 注入可选的日志记录器

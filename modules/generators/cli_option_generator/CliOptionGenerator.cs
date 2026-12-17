@@ -38,60 +38,67 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
                 VisitNamespaces(childNamespace, currentAssembly, cliOptionAttr, results);
             else if (member is INamedTypeSymbol { TypeKind: TypeKind.Enum } enumType
                      && SymbolEqualityComparer.Default.Equals(enumType.ContainingAssembly, currentAssembly)) {
-                var options = new List<CliOptionInfo>();
-                foreach (var field in enumType.GetMembers().OfType<IFieldSymbol>()) {
-                    var attr = field.GetAttributes()
-                        .FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, cliOptionAttr));
-                    if (attr is null) continue;
-
-                    var ctorArgs = attr.ConstructorArguments;
-                    var longName = ctorArgs.ElementAtOrDefault(0).Value as string ?? $"--{field.Name.ToLowerInvariant()}";
-                    var shortName = ctorArgs.ElementAtOrDefault(1).Value as string ?? "";
-                    var description = ctorArgs.ElementAtOrDefault(2).Value as string ?? field.Name;
-
-                    var acceptsValue = false;
-                    var isNegation = false;
-                    string? riskLevel = null;
-                    string? category = null;
-                    string? example = null;
-                    string? aliasOf = null;
-                    string? aliasValue = null;
-                    string? envVar = null;
-                    foreach (var named in attr.NamedArguments) {
-                        if (named.Key == "AcceptsValue") acceptsValue = (bool)(named.Value.Value ?? false);
-                        if (named.Key == "IsNegation") isNegation = (bool)(named.Value.Value ?? false);
-                        if (named.Key == "RiskLevel") riskLevel = named.Value.Value as string;
-                        if (named.Key == "Category") category = named.Value.Value as string;
-                        if (named.Key == "Example") example = named.Value.Value as string;
-                        if (named.Key == "AliasOf") aliasOf = named.Value.Value as string;
-                        if (named.Key == "AliasValue") aliasValue = named.Value.Value as string;
-                        if (named.Key == "EnvVar") envVar = named.Value.Value as string;
-                    }
-
-                    options.Add(new CliOptionInfo(
-                        field.Name,
-                        longName,
-                        shortName,
-                        description,
-                        acceptsValue,
-                        isNegation,
-                        riskLevel,
-                        category,
-                        example,
-                        aliasOf,
-                        aliasValue,
-                        envVar));
-                }
-
-                if (options.Count > 0) {
-                    results.Add(new CliEnumInfo(
-                        enumType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                        enumType.Name,
-                        enumType.ContainingNamespace.ToDisplayString(),
-                        options.ToImmutableArray()));
-                }
+                var enumInfo = CollectCliEnum(enumType, cliOptionAttr);
+                if (enumInfo is not null)
+                    results.Add(enumInfo);
             }
         }
+    }
+
+    private static CliEnumInfo? CollectCliEnum(INamedTypeSymbol enumType, INamedTypeSymbol cliOptionAttr) {
+        var options = new List<CliOptionInfo>();
+        foreach (var field in enumType.GetMembers().OfType<IFieldSymbol>()) {
+            var attr = field.GetAttributes()
+                .FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, cliOptionAttr));
+            if (attr is null) continue;
+
+            var ctorArgs = attr.ConstructorArguments;
+            var longName = ctorArgs.ElementAtOrDefault(0).Value as string ?? $"--{field.Name.ToLowerInvariant()}";
+            var shortName = ctorArgs.ElementAtOrDefault(1).Value as string ?? "";
+            var description = ctorArgs.ElementAtOrDefault(2).Value as string ?? field.Name;
+
+            var acceptsValue = false;
+            var isNegation = false;
+            string? riskLevel = null;
+            string? category = null;
+            string? example = null;
+            string? aliasOf = null;
+            string? aliasValue = null;
+            string? envVar = null;
+            foreach (var named in attr.NamedArguments) {
+                if (named.Key == "AcceptsValue") acceptsValue = (bool)(named.Value.Value ?? false);
+                if (named.Key == "IsNegation") isNegation = (bool)(named.Value.Value ?? false);
+                if (named.Key == "RiskLevel") riskLevel = named.Value.Value as string;
+                if (named.Key == "Category") category = named.Value.Value as string;
+                if (named.Key == "Example") example = named.Value.Value as string;
+                if (named.Key == "AliasOf") aliasOf = named.Value.Value as string;
+                if (named.Key == "AliasValue") aliasValue = named.Value.Value as string;
+                if (named.Key == "EnvVar") envVar = named.Value.Value as string;
+            }
+
+            options.Add(new CliOptionInfo(
+                field.Name,
+                longName,
+                shortName,
+                description,
+                acceptsValue,
+                isNegation,
+                riskLevel,
+                category,
+                example,
+                aliasOf,
+                aliasValue,
+                envVar));
+        }
+
+        if (options.Count == 0)
+            return null;
+
+        return new CliEnumInfo(
+            enumType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            enumType.Name,
+            enumType.ContainingNamespace.ToDisplayString(),
+            options.ToImmutableArray());
     }
 
     private static void GenerateParser(SourceProductionContext context, CliEnumInfo enumInfo) {

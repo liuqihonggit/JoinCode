@@ -165,7 +165,7 @@ public class RouterActor<TMessage> : ActorBase<IRouterCommand, RouterEvent<TMess
     /// <param name="deathPact">true=子终止后本 Actor 自动失败;false=仅通知不失败</param>
     protected void Watch(ChildActorHandle child, bool deathPact = false) {
         ArgumentNullException.ThrowIfNull(child);
-        child.Terminated += OnChildTerminated;
+        child.SetTerminatedHandler(OnChildTerminated);
         if (deathPact) {
             _deathPactChildren.TryAdd(child.Id, 0);
         }
@@ -174,7 +174,7 @@ public class RouterActor<TMessage> : ActorBase<IRouterCommand, RouterEvent<TMess
     /// <summary>取消监视子 Actor — 不再接收其 Terminated 事件</summary>
     protected void Unwatch(ChildActorHandle child) {
         ArgumentNullException.ThrowIfNull(child);
-        child.Terminated -= OnChildTerminated;
+        child.SetTerminatedHandler(null);
         _deathPactChildren.TryRemove(child.Id, out _);
     }
 

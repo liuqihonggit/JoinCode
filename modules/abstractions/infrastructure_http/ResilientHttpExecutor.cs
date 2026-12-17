@@ -214,7 +214,7 @@ public sealed class ResilientHttpExecutor {
         EventHandler<NetworkConnectivityChangedEventArgs> handler = (_, e) => {
             if (e.CurrentState != NetworkConnectivityState.Offline) tcs.TrySetResult(true);
         };
-        _networkService.StateChanged += handler;
+        using var subscription = _networkService.SubscribeStateChanged(handler);
         try {
             if (!_networkService.IsNetworkAvailable()) {
                 var waitTimeout = timeout ?? TimeSpan.MaxValue;
@@ -223,8 +223,6 @@ public sealed class ResilientHttpExecutor {
         } catch (TimeoutException) {
             _logger?.LogWarning("[{Policy}] 等待网络恢复超时({Timeout}),继续重试",
                 _policy.Name, timeout?.TotalSeconds.ToString("F0") + "s" ?? "∞");
-        } finally {
-            _networkService.StateChanged -= handler;
         }
 
         _logger?.LogInformation("[{Policy}] 网络已恢复", _policy.Name);

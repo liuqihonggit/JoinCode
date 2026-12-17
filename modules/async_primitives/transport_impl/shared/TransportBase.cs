@@ -13,18 +13,55 @@ public abstract class TransportBase : ITransport {
     private Task? _backgroundTask;
     private Task _sendTail = Task.CompletedTask;
     private int _disposed;
+    private readonly List<IDisposable> _trackedSubscriptions = [];
+    private EventHandler<TransportPayloadEventArgs>? _payloadReceived;
+    private EventHandler<TransportErrorEventArgs>? _errorOccurred;
+    private EventHandler? _connectionClosed;
 
     /// <inheritdoc/>
     public bool IsRunning { get; protected set; }
 
     /// <inheritdoc/>
-    public event EventHandler<TransportPayloadEventArgs>? PayloadReceived;
+    public event EventHandler<TransportPayloadEventArgs>? PayloadReceived {
+        add => _payloadReceived += value;
+        remove => _payloadReceived -= value;
+    }
 
     /// <inheritdoc/>
-    public event EventHandler<TransportErrorEventArgs>? ErrorOccurred;
+    public event EventHandler<TransportErrorEventArgs>? ErrorOccurred {
+        add => _errorOccurred += value;
+        remove => _errorOccurred -= value;
+    }
 
     /// <inheritdoc/>
-    public event EventHandler? ConnectionClosed;
+    public event EventHandler? ConnectionClosed {
+        add => _connectionClosed += value;
+        remove => _connectionClosed -= value;
+    }
+
+    /// <summary>订阅载荷接收事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribePayloadReceived(EventHandler<TransportPayloadEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+        _payloadReceived += handler;
+        return new Unsubscriber(() => _payloadReceived -= handler);
+    }
+
+    /// <summary>订阅传输错误事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeErrorOccurred(EventHandler<TransportErrorEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+        _errorOccurred += handler;
+        return new Unsubscriber(() => _errorOccurred -= handler);
+    }
+
+    /// <summary>订阅连接关闭事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeConnectionClosed(EventHandler handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+        _connectionClosed += handler;
+        return new Unsubscriber(() => _connectionClosed -= handler);
+    }
+
+    /// <summary>登记由本传输统一释放的内部订阅凭证（派生类基类事件桥接用）。</summary>
+    protected void TrackSubscription(IDisposable subscription) => _trackedSubscriptions.Add(subscription);
 
     /// <summary>子类实现：建立连接</summary>
     protected abstract Task ConnectCoreAsync(CancellationToken ct);
@@ -110,17 +147,17 @@ public abstract class TransportBase : ITransport {
 
     /// <summary>触发 PayloadReceived 事件</summary>
     protected void OnPayloadReceived(ReadOnlyMemory<byte> payload) {
-        PayloadReceived?.Invoke(this, new TransportPayloadEventArgs(payload));
+        _payloadReceived?.Invoke(this, new TransportPayloadEventArgs(payload));
     }
 
     /// <summary>触发 ErrorOccurred 事件</summary>
     protected void OnErrorOccurred(Exception exception) {
-        ErrorOccurred?.Invoke(this, new TransportErrorEventArgs(exception));
+        _errorOccurred?.Invoke(this, new TransportErrorEventArgs(exception));
     }
 
     /// <summary>触发 ConnectionClosed 事件</summary>
     protected void OnConnectionClosed() {
-        ConnectionClosed?.Invoke(this, EventArgs.Empty);
+        _connectionClosed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <inheritdoc/>
@@ -135,6 +172,10 @@ public abstract class TransportBase : ITransport {
                 Diag.WriteLine($"[transport] 释放时等待发送链失败: {ex.Message}");
             }
         } finally {
+            foreach (var subscription in _trackedSubscriptions) {
+                subscription.Dispose();
+            }
+            _trackedSubscriptions.Clear();
             GC.SuppressFinalize(this);
         }
     }

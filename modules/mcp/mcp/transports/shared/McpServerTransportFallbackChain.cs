@@ -11,6 +11,7 @@ public sealed class McpServerTransportFallbackChain : IMcpTransport {
     private int _activeIndex = -1;
     private TaskCompletionSource? _switchGate;
     private int _disposed;
+    private readonly Dictionary<IMcpTransport, List<IDisposable>> _transportSubscriptions = new();
 
     /// <summary>收到 JSON-RPC 消息事件</summary>
     public event EventHandler<McpMessageReceivedEventArgs>? MessageReceived;
@@ -156,13 +157,17 @@ public sealed class McpServerTransportFallbackChain : IMcpTransport {
     }
 
     private void WireEvents(IMcpTransport transport) {
-        transport.MessageReceived += OnTransportMessageReceived;
-        transport.ErrorOccurred += OnTransportError;
+        _transportSubscriptions[transport] = [
+            transport.SubscribeMessageReceived(OnTransportMessageReceived),
+            transport.SubscribeErrorOccurred(OnTransportError),
+        ];
     }
 
     private void UnwireEvents(IMcpTransport transport) {
-        transport.MessageReceived -= OnTransportMessageReceived;
-        transport.ErrorOccurred -= OnTransportError;
+        if (!_transportSubscriptions.Remove(transport, out var subscriptions)) return;
+        foreach (var subscription in subscriptions) {
+            subscription.Dispose();
+        }
     }
 
     private void OnTransportMessageReceived(object? sender, McpMessageReceivedEventArgs e) {
@@ -185,6 +190,13 @@ public sealed class McpServerTransportFallbackChain : IMcpTransport {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
 
         await StopAsync(CancellationToken.None).ConfigureAwait(false);
+
+        foreach (var subscriptions in _transportSubscriptions.Values) {
+            foreach (var subscription in subscriptions) {
+                subscription.Dispose();
+            }
+        }
+        _transportSubscriptions.Clear();
 
         foreach (var transport in _transports) {
             await transport.DisposeAsync().ConfigureAwait(false);

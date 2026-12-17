@@ -26,6 +26,15 @@ public sealed class SshSession : ISshSession {
     /// <summary>连接状态发生变更时触发，参数携带新旧状态信息</summary>
     public event EventHandler<SshConnectionStateChangedEventArgs>? ConnectionStateChanged;
 
+    /// <summary>订阅连接状态变更 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeConnectionStateChanged(EventHandler<SshConnectionStateChangedEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：SshSession 对外事件暂保留，内部统一以 token 订阅
+        ConnectionStateChanged += handler;
+        return new Unsubscriber(() => ConnectionStateChanged -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>
     /// 构造 SSH 会话
     /// </summary>
@@ -39,7 +48,7 @@ public sealed class SshSession : ISshSession {
         SessionId = Guid.NewGuid().ToString("N")[..16];
         _portForwardManager = new SshPortForwardManager(logger);
         _stateMachine = new StateMachine<SshConnectionState>(SshTransitions, SshConnectionState.Disconnected);
-        _stateMachine.StateChanged += OnStateChanged;
+        _stateMachine.SetStateChangedHandler(OnStateChanged);
     }
 
     /// <summary>
@@ -261,7 +270,7 @@ public sealed class SshSession : ISshSession {
         }
 
         StopKeepAlive();
-        _stateMachine.StateChanged -= OnStateChanged;
+        _stateMachine.SetStateChangedHandler(null);
         var portTask = _portForwardManager.DisposeAsync();
 
         if (_sshProcess != null && !_sshProcess.HasExited) {

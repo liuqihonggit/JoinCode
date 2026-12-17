@@ -1,5 +1,7 @@
 namespace JoinCode.Gui.WebHost;
 
+#pragma warning disable JCC9313 // 事件装配层：UI 宿主绑定与窗口同生命周期（ADR 0219）
+
 /// <summary>
 /// 侧栏终端管理器（TASK066 C3）：按会话持有 ConPTY 终端，维护输出环、屏幕恢复基线与
 /// 独占写权限 attachment；进程生命周期与前端连接解耦（follow 断开不杀进程，close 才终止）。

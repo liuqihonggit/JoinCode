@@ -30,6 +30,8 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
     private readonly WebSocketTransport _wsTransport;
     private readonly SerialBatchEventUploader _uploader;
     private readonly CancellationTokenSource _disposeCts;
+    private readonly IDisposable _wsMessageSubscription;
+    private readonly IDisposable _wsErrorSubscription;
 
     // 分组状态（stream_event 缓冲 / 重连 / 回调）
     private readonly StreamEventBuffer _streamBuffer = new();
@@ -93,8 +95,8 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
             },
             logger);
 
-        _wsTransport.MessageReceived += OnWsMessageReceived;
-        _wsTransport.ErrorOccurred += OnWsError;
+        _wsMessageSubscription = _wsTransport.SubscribeMessageReceived(OnWsMessageReceived);
+        _wsErrorSubscription = _wsTransport.SubscribeErrorOccurred(OnWsError);
     }
 
     /// <summary>
@@ -258,8 +260,8 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
     }
 
     private async Task StopWsAndCloseHttpClientAsync() {
-        _wsTransport.MessageReceived -= OnWsMessageReceived;
-        _wsTransport.ErrorOccurred -= OnWsError;
+        _wsMessageSubscription.Dispose();
+        _wsErrorSubscription.Dispose();
         try {
             await _wsTransport.StopAsync(_disposeCts.Token).ConfigureAwait(false);
         } catch (Exception ex) {

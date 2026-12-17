@@ -4,6 +4,7 @@ namespace JoinCode.Pipelines;
 /// 数据驱动管道组装 — 从 YAML Profile 配置组装管道
 /// </summary>
 public static partial class DataDrivenPipelineComposition {
+    private static readonly List<IDisposable> s_profileSubscriptions = [];
 
 
     /// <summary>
@@ -94,10 +95,10 @@ public static partial class DataDrivenPipelineComposition {
         // 保持旧 QueryEngine 的异常传播语义。通用 WithHooks 安装的 Continue 兜底会吞掉
         // 下游限流或核心异常（外层 CrashSnapshotMiddleware 会重新抛出该异常）。
         var pipeline = new MiddlewarePipeline<QueryMiddlewareContext>(ResolveChain(manager.Current));
-        manager.ProfileSwitching += (_, target) => {
+        s_profileSubscriptions.Add(manager.SubscribeProfileSwitching((_, target) => {
             pipeline.Rebuild(ResolveChain(target));
             return ValueTask.CompletedTask;
-        };
+        }));
         return pipeline;
 
         IEnumerable<IMiddleware<QueryMiddlewareContext>> ResolveChain(ResolvedProfile profile) =>
@@ -163,11 +164,11 @@ public static partial class DataDrivenPipelineComposition {
         var profileManager = sp.GetRequiredService<IProfileManager>();
         var resolver = sp.GetRequiredService<NodeServiceResolver>();
         var loggerFactory = sp.GetRequiredService<ILoggerFactory>();
-        profileManager.ProfileSwitching += (oldProfile, newProfile) => {
+        s_profileSubscriptions.Add(profileManager.SubscribeProfileSwitching((oldProfile, newProfile) => {
             var middlewares = ResolveMiddlewares<IMiddleware<TContext>>(sp, resolver, newProfile, consumerId, loggerFactory);
             pipeline.Rebuild(middlewares);
             return ValueTask.CompletedTask;
-        };
+        }));
         return pipeline;
     }
 
@@ -179,11 +180,11 @@ public static partial class DataDrivenPipelineComposition {
         var profileManager = sp.GetRequiredService<IProfileManager>();
         var resolver = sp.GetRequiredService<NodeServiceResolver>();
         var loggerFactory = sp.GetRequiredService<ILoggerFactory>();
-        profileManager.ProfileSwitching += (oldProfile, newProfile) => {
+        s_profileSubscriptions.Add(profileManager.SubscribeProfileSwitching((oldProfile, newProfile) => {
             var middlewares = ResolveMiddlewares<IStreamMiddleware<TContext, TEvent>>(sp, resolver, newProfile, consumerId, loggerFactory);
             pipeline.Rebuild(middlewares);
             return ValueTask.CompletedTask;
-        };
+        }));
         return pipeline;
     }
 

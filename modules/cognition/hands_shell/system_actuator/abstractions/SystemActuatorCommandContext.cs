@@ -38,6 +38,15 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <summary>命令被转后台时触发 — 参数为上下文与后台任务 ID</summary>
     public event Action<SystemActuatorCommandContext, string>? Backgrounded;
 
+    /// <summary>订阅后台化事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeBackgrounded(Action<SystemActuatorCommandContext, string> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：执行上下文对外事件暂保留，内部统一以 token 订阅
+        Backgrounded += handler;
+        return new Unsubscriber(() => Backgrounded -= handler);
+#pragma warning restore JCC9313
+    }
+
     private SystemActuatorCommandContext(
         Process process,
         string command,

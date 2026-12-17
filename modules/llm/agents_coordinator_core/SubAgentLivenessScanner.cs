@@ -62,6 +62,24 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
     /// <summary>链路卡死事件 — 整链卡死时触发，由集成层订阅处理 L4 压缩</summary>
     public event EventHandler<ChainStallResult>? ChainStalled;
 
+    /// <summary>订阅子代理卡死事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeAgentStalled(EventHandler<SubAgentStalledEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：扫描器对外事件暂保留，内部统一以 token 订阅
+        AgentStalled += handler;
+        return new Unsubscriber(() => AgentStalled -= handler);
+#pragma warning restore JCC9313
+    }
+
+    /// <summary>订阅链路卡死事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeChainStalled(EventHandler<ChainStallResult> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313
+        ChainStalled += handler;
+        return new Unsubscriber(() => ChainStalled -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>
     /// 构造子代理活性扫描器
     /// </summary>
@@ -86,7 +104,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
     /// 启动扫描器 — 订阅状态变更事件 + 启动定时扫描循环
     /// </summary>
     public void Start() {
-        _stateMachine.StateChanged += OnStateChanged;
+        _stateMachine.SetStateChangedHandler(OnStateChanged);
         _scanLoop = Task.Run(ScanLoopAsync);
         _logger?.LogInformation("[SubAgentLivenessScanner] 启动，扫描间隔: {Interval}s，空闲阈值: {Idle}s",
             _options.ScanIntervalSeconds, _options.IdleThresholdSeconds);
@@ -275,7 +293,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
         if (_disposed) return;
         _disposed = true;
         _logger?.LogInformation("[SubAgentLivenessScanner] 停止，清理 {Count} 个检测器", _detectors.Count);
-        _stateMachine.StateChanged -= OnStateChanged;
+        _stateMachine.SetStateChangedHandler(null);
         _stopping = true;
         _scanTimer?.Dispose();
         if (_scanLoop is not null) {

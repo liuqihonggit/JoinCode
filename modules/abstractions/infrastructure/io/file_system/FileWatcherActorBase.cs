@@ -10,6 +10,7 @@ namespace IO.FileSystem;
 /// </summary>
 public abstract class FileWatcherActorBase : ActorBase<FileWatcherCommand, Unit> {
     private IFileSystemWatcher? _watcher;
+    private readonly List<IDisposable> _watcherSubscriptions = [];
     private readonly Dictionary<string, DateTimeOffset> _internalWrites = new(StringComparer.Ordinal);
     private TimeSpan _internalWriteWindow = FeatureFlagCatalog.GetTimeSpan("FileWatcherActorBase._internalWriteWindowMs");
     private volatile bool _disposing;
@@ -105,24 +106,22 @@ public abstract class FileWatcherActorBase : ActorBase<FileWatcherCommand, Unit>
     }
 
     private async ValueTask StartWatcherCoreAsync(string path, string? filter, TimeSpan debounceInterval, bool includeSubdirectories, NotifyFilters notifyFilter) {
+        DisposeWatcherSubscriptions();
         if (_watcher is not null) await _watcher.DisposeAsync().ConfigureAwait(false);
         _watcher = FileSystem.Watch(path, filter ?? "*.*");
         _watcher.IncludeSubdirectories = includeSubdirectories;
         _watcher.NotifyFilter = notifyFilter;
         _watcher.DebounceInterval = debounceInterval;
         _watcher.EnableRaisingEvents = true;
-        _watcher.DebouncedChanged += OnWatcherChanged;
-        _watcher.DebouncedCreated += OnWatcherChanged;
-        _watcher.DebouncedDeleted += OnWatcherChanged;
-        _watcher.DebouncedRenamed += OnWatcherRenamed;
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedChanged(OnWatcherChanged));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedCreated(OnWatcherChanged));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedDeleted(OnWatcherChanged));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedRenamed(OnWatcherRenamed));
     }
 
     private async ValueTask StopWatcherCoreAsync() {
         if (_watcher is null) return;
-        _watcher.DebouncedChanged -= OnWatcherChanged;
-        _watcher.DebouncedCreated -= OnWatcherChanged;
-        _watcher.DebouncedDeleted -= OnWatcherChanged;
-        _watcher.DebouncedRenamed -= OnWatcherRenamed;
+        DisposeWatcherSubscriptions();
         await _watcher.DisposeAsync().ConfigureAwait(false);
         _watcher = null;
     }
@@ -159,13 +158,17 @@ public abstract class FileWatcherActorBase : ActorBase<FileWatcherCommand, Unit>
     /// </summary>
     protected override async ValueTask PostStopAsync() {
         if (_watcher is not null) {
-            _watcher.DebouncedChanged -= OnWatcherChanged;
-            _watcher.DebouncedCreated -= OnWatcherChanged;
-            _watcher.DebouncedDeleted -= OnWatcherChanged;
-            _watcher.DebouncedRenamed -= OnWatcherRenamed;
+            DisposeWatcherSubscriptions();
             await _watcher.DisposeAsync().ConfigureAwait(false);
         }
         _watcher = null;
         await base.PostStopAsync().ConfigureAwait(false);
+    }
+
+    private void DisposeWatcherSubscriptions() {
+        foreach (var subscription in _watcherSubscriptions) {
+            subscription.Dispose();
+        }
+        _watcherSubscriptions.Clear();
     }
 }

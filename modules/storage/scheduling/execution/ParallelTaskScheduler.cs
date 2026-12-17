@@ -17,6 +17,15 @@ public sealed class ParallelTaskScheduler : IDisposable {
     /// </summary>
     public event EventHandler<TaskStatusChangedEventArgs>? TaskStatusChanged;
 
+    /// <summary>订阅任务状态变更事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeTaskStatusChanged(EventHandler<TaskStatusChangedEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：调度器对外事件暂保留，内部统一以 token 订阅
+        TaskStatusChanged += handler;
+        return new Unsubscriber(() => TaskStatusChanged -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>
     /// 初始化并行任务调度器
     /// </summary>

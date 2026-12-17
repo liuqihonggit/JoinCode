@@ -49,16 +49,16 @@ public static partial class ServiceRegistration {
         var remoteClientManager = serviceProvider.GetRequiredService<RemoteClientManager>();
         var bridge = serviceProvider.GetRequiredService<McpToolSyncBridge>();
 
-        remoteClientManager.ToolsListChanged += async (_, _) => {
+        s_wiringSubscriptions.Add(remoteClientManager.SubscribeToolsListChanged(async (_, _) => {
             await bridge.OnToolsListChangedAsync().ConfigureAwait(false);
-        };
+        }));
 
-        remoteClientManager.ResourcesListChanged += async (_, args) => {
+        s_wiringSubscriptions.Add(remoteClientManager.SubscribeResourcesListChanged(async (_, args) => {
             await bridge.OnResourcesListChangedAsync(args.ClientId, args.SyncResult).ConfigureAwait(false);
-        };
+        }));
 
-        remoteClientManager.PromptsListChanged += async (_, args) => {
+        s_wiringSubscriptions.Add(remoteClientManager.SubscribePromptsListChanged(async (_, args) => {
             await bridge.OnPromptsListChangedAsync(args.ClientId, args.SyncResult).ConfigureAwait(false);
-        };
+        }));
     }
 }

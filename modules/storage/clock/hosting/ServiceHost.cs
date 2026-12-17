@@ -24,6 +24,15 @@ public sealed partial class ServiceHost : IAsyncDisposable {
     /// </summary>
     public event EventHandler<ServiceEventArgs>? ServiceStatusChanged;
 
+    /// <summary>订阅服务状态变更事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeServiceStatusChanged(EventHandler<ServiceEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：ServiceHost 对外事件暂保留，内部统一以 token 订阅
+        ServiceStatusChanged += handler;
+        return new Unsubscriber(() => ServiceStatusChanged -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>
     /// 注册服务
     /// </summary>

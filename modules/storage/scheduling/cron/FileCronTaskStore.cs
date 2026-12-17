@@ -12,6 +12,7 @@ public sealed partial class FileCronTaskStore : ActorBase<ICronStoreCommand, Uni
     private readonly IClockService _clock;
     private readonly Dictionary<string, CronTask> _sessionTasks = new();
     private IFileSystemWatcher? _watcher;
+    private readonly List<IDisposable> _watcherSubscriptions = [];
     private volatile int _disposed;
 
 
@@ -52,9 +53,7 @@ public sealed partial class FileCronTaskStore : ActorBase<ICronStoreCommand, Uni
     public void SetSessionId(string sessionId) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         if (_watcher is not null) {
-            _watcher.DebouncedChanged -= OnFileChanged;
-            _watcher.DebouncedCreated -= OnFileChanged;
-            _watcher.DebouncedDeleted -= OnFileDeleted;
+            DisposeWatcherSubscriptions();
             _ = _watcher.DisposeAsync();
         }
         _watcher = null;
@@ -73,9 +72,9 @@ public sealed partial class FileCronTaskStore : ActorBase<ICronStoreCommand, Uni
         _watcher.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime;
         _watcher.DebounceInterval = FeatureFlagCatalog.GetTimeSpan("FileCronTaskStore.DebounceIntervalMs");
 
-        _watcher.DebouncedChanged += OnFileChanged;
-        _watcher.DebouncedCreated += OnFileChanged;
-        _watcher.DebouncedDeleted += OnFileDeleted;
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedChanged(OnFileChanged));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedCreated(OnFileChanged));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedDeleted(OnFileDeleted));
         _watcher.EnableRaisingEvents = true;
     }
 
@@ -314,12 +313,17 @@ public sealed partial class FileCronTaskStore : ActorBase<ICronStoreCommand, Uni
     public override async ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         if (_watcher is not null) {
-            _watcher.DebouncedChanged -= OnFileChanged;
-            _watcher.DebouncedCreated -= OnFileChanged;
-            _watcher.DebouncedDeleted -= OnFileDeleted;
+            DisposeWatcherSubscriptions();
             await _watcher.DisposeAsync().ConfigureAwait(false);
         }
         _watcher = null;
         await base.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private void DisposeWatcherSubscriptions() {
+        foreach (var subscription in _watcherSubscriptions) {
+            subscription.Dispose();
+        }
+        _watcherSubscriptions.Clear();
     }
 }

@@ -6,6 +6,7 @@ namespace Core.Scheduling;
 public sealed partial class ToolPortingScheduler {
     private readonly ParallelTaskScheduler _scheduler;
     private readonly ILogger<ToolPortingScheduler>? _logger;
+    private readonly IDisposable _taskStatusSubscription;
 
     /// <summary>
     /// 初始化工具移植调度器实例
@@ -14,7 +15,7 @@ public sealed partial class ToolPortingScheduler {
     public ToolPortingScheduler(ILogger<ToolPortingScheduler>? logger = null) {
         _logger = logger;
         _scheduler = new ParallelTaskScheduler();
-        _scheduler.TaskStatusChanged += OnTaskStatusChanged;
+        _taskStatusSubscription = _scheduler.SubscribeTaskStatusChanged(OnTaskStatusChanged);
     }
 
     /// <summary>
@@ -188,12 +189,23 @@ public sealed partial class ToolPortingScheduler {
     /// </summary>
     public event EventHandler<DependencyMetEventArgs>? OnDependencyMet;
 
+    /// <summary>订阅依赖满足事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeOnDependencyMet(EventHandler<DependencyMetEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：调度器对外事件暂保留，内部统一以 token 订阅
+        OnDependencyMet += handler;
+        return new Unsubscriber(() => OnDependencyMet -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>
     /// 任务状态变更事件
     /// </summary>
     public event EventHandler<TaskStatusChangedEventArgs>? TaskStatusChanged {
+#pragma warning disable JCC9313 // 事件转发适配层：ToolPortingScheduler 仅是 ParallelTaskScheduler 的门面
         add => _scheduler.TaskStatusChanged += value;
         remove => _scheduler.TaskStatusChanged -= value;
+#pragma warning restore JCC9313
     }
 
     private void OnTaskStatusChanged(object? sender, TaskStatusChangedEventArgs e) {

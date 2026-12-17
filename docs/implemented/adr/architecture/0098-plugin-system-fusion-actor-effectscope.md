@@ -1,6 +1,8 @@
 # 0098. 插件系统融合:Actor 串行 + EffectScope + 弱引用事件
 
 > ⚠️ **AOT技术限制** (2026-09-15) — 动态插件运行时仅支持已编译程序集加载，不支持源码求值（Roslyn编译器不兼容NativeAOT）
+>
+> 🔁 **弱事件部分已被 [ADR 0219](../../../proposed/adr/architecture/0219-event-subscription-tokenization.md) 取代（2026-12-18）** — `WeakEventBroker` / `PluginContext.WeakSubscribe` 已归档，插件事件订阅改用 `IDisposable` 订阅凭证；本 ADR 其余决策（Actor / EffectScope / ALC 等）仍然有效。
 
 
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）

@@ -12,6 +12,15 @@ internal sealed class LspMessageRouter {
     /// <summary>收到通知时触发，参数为 (方法名, 参数)</summary>
     public event EventHandler<LspNotification>? NotificationReceived;
 
+    /// <summary>订阅通知事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeNotificationReceived(EventHandler<LspNotification> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：LspMessageRouter 对外事件暂保留，内部统一以 token 订阅
+        NotificationReceived += handler;
+        return new Unsubscriber(() => NotificationReceived -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>注册通知处理程序</summary>
     public void OnNotification(string method, Func<JsonNode?, CancellationToken, ValueTask> handler) {
         _handlers[method] = new LspMethodHandler(Notification: handler);

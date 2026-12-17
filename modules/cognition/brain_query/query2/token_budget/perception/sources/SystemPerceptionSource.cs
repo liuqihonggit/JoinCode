@@ -8,6 +8,7 @@ public sealed class SystemPerceptionSource : IPerceptionSource, IDisposable {
     private readonly IActiveRuntimeClock? _clock;
     private readonly ConcurrentQueue<PerceptionEvent> _events = new();
     private readonly Action<TimeSpan> _handler;
+    private readonly IDisposable? _clockSubscription;
     private int _disposed;
 
     /// <summary>
@@ -17,7 +18,7 @@ public sealed class SystemPerceptionSource : IPerceptionSource, IDisposable {
     public SystemPerceptionSource(IActiveRuntimeClock? clock = null) {
         _clock = clock;
         _handler = OnSuspended;
-        _clock?.SuspendedDetected += _handler;
+        _clockSubscription = _clock?.SubscribeSuspendedDetected(_handler);
     }
 
     /// <inheritdoc />
@@ -59,6 +60,6 @@ public sealed class SystemPerceptionSource : IPerceptionSource, IDisposable {
             return;
         }
 
-        _clock?.SuspendedDetected -= _handler;
+        _clockSubscription?.Dispose();
     }
 }

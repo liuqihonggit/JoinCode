@@ -19,6 +19,8 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
     private readonly Func<DateTimeOffset> _clock;
     private readonly FireAndForgetTracker _fft = new();
     private volatile ImmutableHamT<string, DateTimeOffset> _activationTimes = ImmutableHamT<string, DateTimeOffset>.Empty;
+    private IDisposable? _agentStalledSubscription;
+    private IDisposable? _chainStalledSubscription;
     private bool _disposed;
 
     /// <summary>
@@ -52,8 +54,8 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
     /// 启动卡死防护 — 订阅事件 + 启动扫描器
     /// </summary>
     public void Start() {
-        _scanner.AgentStalled += OnAgentStalled;
-        _scanner.ChainStalled += OnChainStalled;
+        _agentStalledSubscription = _scanner.SubscribeAgentStalled(OnAgentStalled);
+        _chainStalledSubscription = _scanner.SubscribeChainStalled(OnChainStalled);
         _scanner.Start();
         _logger?.LogInformation("[SubAgentStallDefense] 纵深防御体系已启动");
     }
@@ -176,8 +178,10 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
         if (_disposed) return;
         _disposed = true;
         _logger?.LogInformation("[SubAgentStallDefense] 纵深防御体系停止，清理 {Count} 个激活记录", _activationTimes.Count);
-        _scanner.AgentStalled -= OnAgentStalled;
-        _scanner.ChainStalled -= OnChainStalled;
+        _agentStalledSubscription?.Dispose();
+        _agentStalledSubscription = null;
+        _chainStalledSubscription?.Dispose();
+        _chainStalledSubscription = null;
         while (true) {
             var current = _activationTimes;
             if (Interlocked.CompareExchange(ref _activationTimes, ImmutableHamT<string, DateTimeOffset>.Empty, current) == current) break;

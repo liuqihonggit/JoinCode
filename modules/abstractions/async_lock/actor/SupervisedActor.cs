@@ -118,8 +118,12 @@ public sealed class ChildActorHandle : IAsyncDisposable {
     /// <summary>监督策略</summary>
     public SupervisorStrategy Strategy => _strategy;
 
-    /// <summary>子 Actor 终止事件 — Watch 后父 Actor 订阅,子终止时触发(DSG033 S3)</summary>
-    internal event Action<ChildActorHandle, TerminationReason>? Terminated;
+    /// <summary>子 Actor 终止回调 — Watch 后父 Actor 设置,子终止时触发(DSG033 S3)；单消费者覆盖语义</summary>
+    private Action<ChildActorHandle, TerminationReason>? _terminated;
+
+    /// <summary>设置子 Actor 终止回调 — 传 null 取消；覆盖语义,替代 event += / -=。</summary>
+    /// <param name="handler">终止回调；null 表示取消。</param>
+    internal void SetTerminatedHandler(Action<ChildActorHandle, TerminationReason>? handler) => _terminated = handler;
 
     internal ChildActorHandle(
         string id,
@@ -232,7 +236,7 @@ public sealed class ChildActorHandle : IAsyncDisposable {
             _instance = null;
         }
         State = ChildActorState.Stopped;
-        Terminated?.Invoke(this, TerminationReason.Stopped);
+        _terminated?.Invoke(this, TerminationReason.Stopped);
     }
 
     /// <summary>释放 — 等同于 StopAsync</summary>
@@ -345,7 +349,7 @@ public abstract class SupervisedActor<TCommand> : ActorBase<TCommand, Supervisor
     /// <exception cref="ArgumentNullException">child 为 null</exception>
     protected void Watch(ChildActorHandle child, bool deathPact = false) {
         ArgumentNullException.ThrowIfNull(child);
-        child.Terminated += OnChildTerminated;
+        child.SetTerminatedHandler(OnChildTerminated);
         if (deathPact) {
             _deathPactChildren.TryAdd(child.Id, 0);
         }
@@ -355,7 +359,7 @@ public abstract class SupervisedActor<TCommand> : ActorBase<TCommand, Supervisor
     /// <exception cref="ArgumentNullException">child 为 null</exception>
     protected void Unwatch(ChildActorHandle child) {
         ArgumentNullException.ThrowIfNull(child);
-        child.Terminated -= OnChildTerminated;
+        child.SetTerminatedHandler(null);
         _deathPactChildren.TryRemove(child.Id, out _);
     }
 

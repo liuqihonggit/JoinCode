@@ -193,7 +193,7 @@ public sealed class McpHttpServer : ServiceEntity {
             eventQueue.Enqueue(McpJsonSerializer.Serialize(notification));
         }
 
-        _server.NotificationReceived += OnNotification;
+        using var notificationSubscription = _server.SubscribeNotificationReceived(OnNotification);
         try {
             await using var writer = ctx.Response.OutputStream.AsUtf8Writer();
             writer.AutoFlush = true;
@@ -211,9 +211,7 @@ public sealed class McpHttpServer : ServiceEntity {
                     await Task.Delay(FeatureFlagCatalog.GetTimeSpan("McpHttpServer.DelayMs"), ct).ConfigureAwait(false);
                 }
             }
-        } catch (OperationCanceledException) { } finally {
-            _server.NotificationReceived -= OnNotification;
-        }
+        } catch (OperationCanceledException) { }
         ctx.Response.Close();
     }
 

@@ -8,6 +8,7 @@ public sealed partial class TransportManager : ITransportManager {
     private readonly IConnectionManager _connectionManager;
     private readonly IMessageRouter _messageRouter;
     private readonly ILogger<TransportManager>? _logger;
+    private IDisposable? _messageRouterSubscription;
     private int _disposed;
 
     /// <summary>当前连接状态</summary>
@@ -23,23 +24,31 @@ public sealed partial class TransportManager : ITransportManager {
     public event EventHandler<BridgeMessageReceivedEventArgs>? MessageReceived;
     /// <summary>连接状态变更时触发</summary>
     public event EventHandler<StateChangedEventArgs<TransportConnectionState>>? ConnectionStateChanged {
+#pragma warning disable JCC9313 // 事件转发适配层：TransportManager 仅是 IConnectionManager 的门面，事件必须保持转发语义
         add => _connectionManager.ConnectionStateChanged += value;
         remove => _connectionManager.ConnectionStateChanged -= value;
+#pragma warning restore JCC9313
     }
     /// <summary>传输错误发生时触发</summary>
     public event EventHandler<TransportErrorEventArgs>? ErrorOccurred {
+#pragma warning disable JCC9313
         add => _connectionManager.ErrorOccurred += value;
         remove => _connectionManager.ErrorOccurred -= value;
+#pragma warning restore JCC9313
     }
     /// <summary>开始重连时触发</summary>
     public event EventHandler? Reconnecting {
+#pragma warning disable JCC9313
         add => _connectionManager.Reconnecting += value;
         remove => _connectionManager.Reconnecting -= value;
+#pragma warning restore JCC9313
     }
     /// <summary>重连成功时触发</summary>
     public event EventHandler? Reconnected {
+#pragma warning disable JCC9313
         add => _connectionManager.Reconnected += value;
         remove => _connectionManager.Reconnected -= value;
+#pragma warning restore JCC9313
     }
 
     /// <summary>
@@ -58,7 +67,7 @@ public sealed partial class TransportManager : ITransportManager {
 
         // 连接消息流
         _connectionManager.OnMessageReceived(ProcessTransportMessageAsync);
-        _messageRouter.MessageReceived += OnStringMessageReceived;
+        _messageRouterSubscription = _messageRouter.SubscribeMessageReceived(OnStringMessageReceived);
     }
 
     /// <summary>
@@ -142,7 +151,8 @@ public sealed partial class TransportManager : ITransportManager {
     /// <returns>表示异步释放操作的任务</returns>
     public async ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        _messageRouter.MessageReceived -= OnStringMessageReceived;
+        _messageRouterSubscription?.Dispose();
+        _messageRouterSubscription = null;
         await _connectionManager.DisposeAsync().ConfigureAwait(false);
         await _messageRouter.DisposeAsync().ConfigureAwait(false);
     }

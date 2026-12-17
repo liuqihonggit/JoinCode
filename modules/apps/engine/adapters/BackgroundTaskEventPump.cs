@@ -75,10 +75,12 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
         if (Interlocked.Exchange(ref _subscribed, 1) != 0)
             return Task.CompletedTask;
 
+#pragma warning disable JCC9313 // 事件装配层：后台任务泵与进程同生命周期，事件源随宿主释放
         if (_forkManager is not null)
             _forkManager.ForkCompleted += OnForkCompleted;
         if (_teammateExecutor is not null)
             _teammateExecutor.TeammateCompleted += OnTeammateCompleted;
+#pragma warning restore JCC9313
         return Task.CompletedTask;
     }
 

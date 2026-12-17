@@ -64,6 +64,7 @@ public sealed class McpInitModule : IAppModule {
                     var remoteClientManager = services.GetRequiredService<RemoteClientManager>();
                     var syncBridge = services.GetRequiredService<McpToolSyncBridge>();
 
+#pragma warning disable JCC9313 // 事件装配层：MCP 后台初始化模块与进程同生命周期，事件源随宿主释放
                     remoteClientManager.ToolsListChanged += async (_, _) => {
                         try {
                             await syncBridge.OnToolsListChangedAsync().ConfigureAwait(false);
@@ -78,6 +79,7 @@ public sealed class McpInitModule : IAppModule {
                     remoteClientManager.PromptsListChanged += async (_, args) => {
                         try { await syncBridge.OnPromptsListChangedAsync(args.ClientId, args.SyncResult).ConfigureAwait(false); } catch (Exception ex) { logger?.LogError(ex, "[MCP] OnPromptsListChanged handler failed"); }
                     };
+#pragma warning restore JCC9313
 
                     services.WirePluginSkillBridge();
                 } catch (Exception ex) {

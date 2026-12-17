@@ -12,6 +12,7 @@ public sealed partial class WorkflowApplication : IAsyncDisposable {
     private readonly ILogger<CronSchedulerService>? _cronLogger;
     private readonly ILogger<WorkflowApplication>? _logger;
     private readonly IClockService _clock;
+    private readonly IDisposable _serviceStatusSubscription;
     private DateTime _startedAt;
     private int _disposed;
 
@@ -42,7 +43,7 @@ public sealed partial class WorkflowApplication : IAsyncDisposable {
 
         _messageBus = new ServiceMessageBus();
 
-        _serviceHost.ServiceStatusChanged += OnServiceStatusChanged;
+        _serviceStatusSubscription = _serviceHost.SubscribeServiceStatusChanged(OnServiceStatusChanged);
     }
 
     /// <summary>
@@ -171,7 +172,7 @@ public sealed partial class WorkflowApplication : IAsyncDisposable {
     public async ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         await StopAsync(CancellationToken.None).ConfigureAwait(false);
-        _serviceHost.ServiceStatusChanged -= OnServiceStatusChanged;
+        _serviceStatusSubscription.Dispose();
         await _serviceHost.DisposeAsync().ConfigureAwait(false);
         _messageBus.Dispose();
     }

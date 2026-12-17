@@ -65,20 +65,21 @@ internal static class Program {
 
         using var reloadCts = new CancellationTokenSource();
         var watchers = new List<IFileSystemWatcher>();
+        var watcherSubscriptions = new List<IDisposable>();
         try {
             if (!fs.DirectoryExists(settingsDir))
                 fs.CreateDirectory(settingsDir);
 
             foreach (var fileName in new[] { AppDataConstants.SettingsFileName, AppDataConstants.AuthFileName }) {
                 var watcher = fs.Watch(settingsDir, fileName);
-                watcher.DebouncedChanged += async (_, _) => {
+                watcherSubscriptions.Add(watcher.SubscribeDebouncedChanged(async (_, _) => {
                     try {
                         await server.ReloadProvidersAsync(reloadCts.Token).ConfigureAwait(false);
                     } catch (OperationCanceledException) {
                     } catch (Exception ex) {
                         logger.LogError(ex, "[jcchub] 热重载失败");
                     }
-                };
+                }));
                 watcher.EnableRaisingEvents = true;
                 watchers.Add(watcher);
             }
@@ -99,6 +100,8 @@ internal static class Program {
         }
 
         Console.WriteLine("[jcchub] 正在停止服务器...");
+        foreach (var subscription in watcherSubscriptions)
+            subscription.Dispose();
         foreach (var watcher in watchers)
             await watcher.DisposeAsync().ConfigureAwait(false);
         await server.StopAsync(CancellationToken.None).ConfigureAwait(false);

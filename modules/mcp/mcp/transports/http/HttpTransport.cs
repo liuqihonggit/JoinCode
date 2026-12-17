@@ -49,9 +49,9 @@ public sealed partial class HttpTransport : TransportBase, IMcpTransport {
         _httpClient.DefaultRequestHeaders.Add("User-Agent", "JoinCode-MCP/1.0");
         _httpClient.DefaultRequestHeaders.Add("Accept", StreamableHttpAccept);
 
-        // 订阅基类事件，桥接到 MCP 事件
-        base.ErrorOccurred += (_, e) =>
-            ErrorOccurred?.Invoke(this, new McpTransportErrorEventArgs { Exception = e.Exception });
+        // 订阅基类事件，桥接到 MCP 事件（token 由 TransportBase.DisposeAsync 统一释放）
+        TrackSubscription(base.SubscribeErrorOccurred((_, e) =>
+            ErrorOccurred?.Invoke(this, new McpTransportErrorEventArgs { Exception = e.Exception })));
     }
 
     /// <summary>

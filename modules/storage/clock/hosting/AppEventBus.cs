@@ -6,6 +6,7 @@ namespace Core.Hosting;
 /// </summary>
 public sealed class AppEventBus : IAppEventBus, IDisposable {
     private readonly ServiceMessageBus _messageBus;
+    private readonly IDisposable _messageSubscription;
     private readonly ConcurrentDictionary<ServiceMessageType, ImmutableList<Action<AppEvent>>> _subscribers = new();
     private readonly object _lock = new();
     private readonly ILogger<AppEventBus>? _logger;
@@ -18,7 +19,7 @@ public sealed class AppEventBus : IAppEventBus, IDisposable {
     public AppEventBus(ServiceMessageBus messageBus, ILogger<AppEventBus>? logger = null) {
         _messageBus = messageBus;
         _logger = logger;
-        _messageBus.MessageReceived += OnMessageReceivedAsync;
+        _messageSubscription = _messageBus.SubscribeMessageReceived(OnMessageReceivedAsync);
     }
 
     /// <summary>
@@ -101,7 +102,7 @@ public sealed class AppEventBus : IAppEventBus, IDisposable {
     /// <summary>释放 — 取消事件订阅（幂等）</summary>
     public void Dispose() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        _messageBus.MessageReceived -= OnMessageReceivedAsync;
+        _messageSubscription.Dispose();
     }
 
     private int _disposed;

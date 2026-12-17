@@ -10,6 +10,8 @@ public abstract class McpNetworkClient<TTransport> : McpClientBase
     where TTransport : Transports.IMcpTransport {
     private readonly McpServerConnectionConfig _config;
     private readonly TTransport _transport;
+    private readonly IDisposable _messageSubscription;
+    private readonly IDisposable _errorSubscription;
 
     /// <summary>传输类型名称,由派生类提供,用于日志与事件标识。</summary>
     protected abstract string TransportTypeName { get; }
@@ -30,8 +32,8 @@ public abstract class McpNetworkClient<TTransport> : McpClientBase
         _config = config ?? throw new ArgumentNullException(nameof(config));
         ServerName = _config.Name;
         _transport = transport;
-        _transport.MessageReceived += OnTransportMessageReceived;
-        _transport.ErrorOccurred += OnTransportError;
+        _messageSubscription = _transport.SubscribeMessageReceived(OnTransportMessageReceived);
+        _errorSubscription = _transport.SubscribeErrorOccurred(OnTransportError);
     }
 
     /// <summary>
@@ -145,8 +147,8 @@ public abstract class McpNetworkClient<TTransport> : McpClientBase
     /// <returns>表示异步释放操作的任务。</returns>
     public override async ValueTask DisposeAsync() {
         await DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
-        _transport.MessageReceived -= OnTransportMessageReceived;
-        _transport.ErrorOccurred -= OnTransportError;
+        _messageSubscription.Dispose();
+        _errorSubscription.Dispose();
         await _transport.DisposeAsync().ConfigureAwait(false);
         await _requestRegistry.DisposeAsync().ConfigureAwait(false);
     }

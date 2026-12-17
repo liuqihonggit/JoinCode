@@ -24,6 +24,7 @@ public sealed partial class ConfigChangeStartMiddleware : IChatInitMiddleware, I
     private readonly ISettingsChangeApplier? _settingsChangeApplier;
     private readonly ILogger<ConfigChangeStartMiddleware>? _logger;
     private readonly CancellationTokenSource _disposeCts = new();
+    private IDisposable? _configChangedSubscription;
     private int _disposed;
 
     /// <summary>配置监控在成本恢复之后</summary>
@@ -37,7 +38,8 @@ public sealed partial class ConfigChangeStartMiddleware : IChatInitMiddleware, I
     public async Task InvokeAsync(ChatInitContext context, MiddlewareDelegate<ChatInitContext> next, CancellationToken ct) {
         if (_configChangeNotifier is not null) {
             var workingDir = _fs.GetCurrentDirectory();
-            _configChangeNotifier.ConfigChanged += OnConfigChanged;
+            _configChangedSubscription?.Dispose();
+            _configChangedSubscription = _configChangeNotifier.SubscribeConfigChanged(OnConfigChanged);
             _configChangeNotifier.StartMonitoring(workingDir);
             _logger?.LogInformation("[ConfigChange] 已启动配置文件变更监控，工作目录: {Dir}", workingDir);
         }
@@ -65,7 +67,8 @@ public sealed partial class ConfigChangeStartMiddleware : IChatInitMiddleware, I
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return ValueTask.CompletedTask;
 
         if (_configChangeNotifier is not null) {
-            _configChangeNotifier.ConfigChanged -= OnConfigChanged;
+            _configChangedSubscription?.Dispose();
+            _configChangedSubscription = null;
             _configChangeNotifier.StopMonitoring();
         }
         _disposeCts.CancelAndDisposeSafe(_logger);

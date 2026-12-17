@@ -6,6 +6,7 @@ namespace Core.Scheduling;
 /// </summary>
 public sealed partial class ParallelExecutionEngine : IAsyncDisposable {
     private readonly ToolPortingScheduler _scheduler;
+    private readonly IDisposable _dependencyMetSubscription;
     private readonly ISubAgentCoordinator? _agentCoordinator;
     private readonly ILogger<ParallelExecutionEngine>? _logger;
     private readonly ISubAgentContextAccessor _subAgentContextAccessor;
@@ -24,7 +25,7 @@ public sealed partial class ParallelExecutionEngine : IAsyncDisposable {
         _subAgentContextAccessor = subAgentContextAccessor ?? new SubAgentContextAccessor();
         _cts = new CancellationTokenSource();
 
-        _scheduler.OnDependencyMet += OnDependencyMet;
+        _dependencyMetSubscription = _scheduler.SubscribeOnDependencyMet(OnDependencyMet);
     }
 
     /// <summary>
@@ -40,7 +41,7 @@ public sealed partial class ParallelExecutionEngine : IAsyncDisposable {
         _subAgentContextAccessor = subAgentContextAccessor ?? new SubAgentContextAccessor();
         _cts = new CancellationTokenSource();
 
-        _scheduler.OnDependencyMet += OnDependencyMet;
+        _dependencyMetSubscription = _scheduler.SubscribeOnDependencyMet(OnDependencyMet);
     }
 
     /// <summary>
@@ -216,7 +217,7 @@ public sealed partial class ParallelExecutionEngine : IAsyncDisposable {
 
         try {
             _cts.Cancel();
-            _scheduler.OnDependencyMet -= OnDependencyMet;
+            _dependencyMetSubscription.Dispose();
         } finally {
             _cts.Dispose();
             _agentExecutionRecords.Clear();

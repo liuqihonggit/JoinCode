@@ -54,6 +54,7 @@ public sealed partial class ApiClient : ServiceEntity, IApiClient, IDisposable {
     private readonly IHttpProxyService? _httpProxyService;
     private Services.Api.Vcr.IVcrService? _vcrService;
     private VcrHttpHandler? _vcrHandler;
+    private IDisposable? _networkStateSubscription;
     private bool _disposed;
 
     /// <summary>
@@ -81,7 +82,7 @@ public sealed partial class ApiClient : ServiceEntity, IApiClient, IDisposable {
             options.BaseUrl, options.Timeout.TotalSeconds);
 
         if (_networkService is not null) {
-            _networkService.StateChanged += OnNetworkStateChanged;
+            _networkStateSubscription = _networkService.SubscribeStateChanged(OnNetworkStateChanged);
         }
     }
 
@@ -222,15 +223,13 @@ public sealed partial class ApiClient : ServiceEntity, IApiClient, IDisposable {
         EventHandler<NetworkConnectivityChangedEventArgs> handler = (_, e) => {
             if (e.CurrentState != NetworkConnectivityState.Offline) tcs.TrySetResult(true);
         };
-        _networkService.StateChanged += handler;
+        using var subscription = _networkService.SubscribeStateChanged(handler);
         try {
             if (!_networkService.IsNetworkAvailable()) {
                 await tcs.Task.WaitAsync(FeatureFlagCatalog.GetTimeSpan("ApiClient.WaitTimeoutMs"), ct).ConfigureAwait(false);
             }
         } catch (TimeoutException) {
             throw ApiException.Connection(_options.BaseUrl, new TimeoutException("等待网络恢复超时(30s)"));
-        } finally {
-            _networkService.StateChanged -= handler;
         }
 
         _logger?.LogInformation("[ApiClient] 网络已恢复");
@@ -540,7 +539,8 @@ public sealed partial class ApiClient : ServiceEntity, IApiClient, IDisposable {
     public override void Dispose() {
         if (_disposed) return; _disposed = true;
         if (_networkService is not null) {
-            _networkService.StateChanged -= OnNetworkStateChanged;
+            _networkStateSubscription?.Dispose();
+            _networkStateSubscription = null;
         }
         _httpClient.Dispose();
         _vcrHandler?.Dispose();

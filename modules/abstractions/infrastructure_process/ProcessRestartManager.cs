@@ -23,6 +23,15 @@ public sealed class ProcessRestartManager {
     /// <summary>重启后事件 — 新进程启动后触发</summary>
     public event EventHandler<ProcessRestartedEventArgs>? AfterRestart;
 
+    /// <summary>订阅重启后事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeAfterRestart(EventHandler<ProcessRestartedEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：ProcessRestartManager 对外事件暂保留，内部统一以 token 订阅
+        AfterRestart += handler;
+        return new Unsubscriber(() => AfterRestart -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>
     /// 构造进程重启管理器
     /// </summary>

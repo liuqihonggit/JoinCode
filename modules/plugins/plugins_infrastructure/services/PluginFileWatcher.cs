@@ -11,6 +11,7 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
     private readonly IFileSystem _fs;
     private readonly ILogger<PluginFileWatcher>? _logger;
     private IFileSystemWatcher? _watcher;
+    private readonly List<IDisposable> _watcherSubscriptions = [];
     private volatile bool _isWatching;
     private readonly string _pluginsDir;
 
@@ -57,9 +58,9 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
         _watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
         _watcher.Filter = "plugin.yaml";
 
-        _watcher.DebouncedCreated += OnPluginYamlCreated;
-        _watcher.DebouncedChanged += OnPluginYamlChanged;
-        _watcher.DebouncedDeleted += OnPluginYamlDeleted;
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedCreated(OnPluginYamlCreated));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedChanged(OnPluginYamlChanged));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedDeleted(OnPluginYamlDeleted));
         _watcher.EnableRaisingEvents = true;
 
         ScanExistingPlugins();
@@ -77,9 +78,7 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
         }
 
         if (_watcher is not null) {
-            _watcher.DebouncedCreated -= OnPluginYamlCreated;
-            _watcher.DebouncedChanged -= OnPluginYamlChanged;
-            _watcher.DebouncedDeleted -= OnPluginYamlDeleted;
+            DisposeWatcherSubscriptions();
             _watcher.EnableRaisingEvents = false;
             await _watcher.DisposeAsync().ConfigureAwait(false);
             _watcher = null;
@@ -171,6 +170,13 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
         var pluginName = Path.GetFileName(Path.GetDirectoryName(e.FullPath)) ?? string.Empty;
         _logger?.LogInformation("[PluginFileWatcher] 检测到 plugin.yaml 删除: {Path}", e.FullPath);
         UnloadPlugin(pluginName);
+    }
+
+    private void DisposeWatcherSubscriptions() {
+        foreach (var subscription in _watcherSubscriptions) {
+            subscription.Dispose();
+        }
+        _watcherSubscriptions.Clear();
     }
 
     private static PluginYamlConfig ParseYaml(string yamlContent) {

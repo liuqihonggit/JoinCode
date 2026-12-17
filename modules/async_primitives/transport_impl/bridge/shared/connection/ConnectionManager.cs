@@ -12,6 +12,8 @@ public sealed partial class ConnectionManager : ServiceEntity, IConnectionManage
     private IBridgeTransport? _currentTransport;
     private TransportProtocol _currentProtocol;
     private volatile TransportConnectionState _connectionState;
+    private IDisposable? _transportMessageSubscription;
+    private IDisposable? _transportErrorSubscription;
 
     private CancellationTokenSource? _reconnectCts;
     private Task? _reconnectTask;
@@ -121,8 +123,10 @@ public sealed partial class ConnectionManager : ServiceEntity, IConnectionManage
 
         if (_currentTransport is not null) {
             await _currentTransport.StopAsync(cancellationToken).ConfigureAwait(false);
-            _currentTransport.ErrorOccurred -= OnTransportError;
-            _currentTransport.MessageReceived -= OnTransportMessageReceived;
+            _transportMessageSubscription?.Dispose();
+            _transportMessageSubscription = null;
+            _transportErrorSubscription?.Dispose();
+            _transportErrorSubscription = null;
             _currentTransport = null;
         }
 
@@ -163,7 +167,8 @@ public sealed partial class ConnectionManager : ServiceEntity, IConnectionManage
     public void OnMessageReceived(Func<string, Task> handler) {
         _messageHandler = handler;
         if (_currentTransport is not null) {
-            _currentTransport.MessageReceived += OnTransportMessageReceived;
+            _transportMessageSubscription?.Dispose();
+            _transportMessageSubscription = _currentTransport.SubscribeMessageReceived(OnTransportMessageReceived);
         }
     }
 
@@ -185,7 +190,8 @@ public sealed partial class ConnectionManager : ServiceEntity, IConnectionManage
             _ => throw new NotSupportedException($"[TRN011] 不支持的协议: {_currentProtocol}")
         };
 
-        _currentTransport.ErrorOccurred += OnTransportError;
+        _transportErrorSubscription?.Dispose();
+        _transportErrorSubscription = _currentTransport.SubscribeErrorOccurred(OnTransportError);
 
         await _currentTransport.StartAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -232,15 +238,13 @@ public sealed partial class ConnectionManager : ServiceEntity, IConnectionManage
         EventHandler<NetworkConnectivityChangedEventArgs> handler = (_, e) => {
             if (e.CurrentState != NetworkConnectivityState.Offline) tcs.TrySetResult(true);
         };
-        _networkService.StateChanged += handler;
+        using var subscription = _networkService.SubscribeStateChanged(handler);
         try {
             if (!_networkService.IsNetworkAvailable()) {
                 await tcs.Task.WaitAsync(FeatureFlagCatalog.GetTimeSpan("ConnectionManager.WaitTimeoutMs"), ct).ConfigureAwait(false);
             }
         } catch (TimeoutException) {
             _logger?.LogWarning("[ConnectionManager] 等待网络恢复超时(30s),继续重连");
-        } finally {
-            _networkService.StateChanged -= handler;
         }
 
         _logger?.LogInformation("[ConnectionManager] 网络已恢复");

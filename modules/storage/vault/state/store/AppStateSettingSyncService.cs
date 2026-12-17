@@ -8,6 +8,7 @@ public sealed partial class AppStateSettingSyncService : ServiceEntity, IDisposa
     private readonly IConfigurationService _configurationService;
     private readonly IStore<AppState> _store;
     private readonly ILogger<AppStateSettingSyncService>? _logger;
+    private IDisposable? _settingChangedSubscription;
     private bool _disposed;
 
     /// <summary>
@@ -35,7 +36,7 @@ public sealed partial class AppStateSettingSyncService : ServiceEntity, IDisposa
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _logger = logger;
 
-        _configurationService.SettingChanged += OnSettingChanged;
+        _settingChangedSubscription = _configurationService.SubscribeSettingChanged(OnSettingChanged);
     }
 
     private void OnSettingChanged(object? sender, SettingChangeEventArgs e) {
@@ -64,7 +65,8 @@ public sealed partial class AppStateSettingSyncService : ServiceEntity, IDisposa
         if (_disposed) return;
         _disposed = true;
 
-        _configurationService.SettingChanged -= OnSettingChanged;
+        _settingChangedSubscription?.Dispose();
+        _settingChangedSubscription = null;
         base.Dispose();
     }
 }

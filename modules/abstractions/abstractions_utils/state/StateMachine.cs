@@ -15,6 +15,8 @@ public sealed class StateMachine<TState> where TState : struct, Enum {
     private readonly FrozenSet<TState> _terminalStates = FrozenSet<TState>.Empty;
     private readonly IClockService? _clock;
     private StateCell<TState> _state;
+    private EventHandler<StateChangedEventArgs<TState>>? _stateChanged;
+    private EventHandler<TransitionFailedEventArgs<TState>>? _transitionFailed;
 
     /// <summary>构造状态机。</summary>
     /// <param name="transitions">状态转移表。</param>
@@ -81,7 +83,21 @@ public sealed class StateMachine<TState> where TState : struct, Enum {
     /// <summary>获取当前状态（无锁读取一次性快照）。</summary>
     public TState CurrentState => Volatile.Read(ref _state).Value;
 
-    public event EventHandler<StateChangedEventArgs<TState>>? StateChanged;
+    /// <summary>状态变更事件 — 兼容旧 event；新代码请使用 <see cref="SubscribeStateChanged"/>。</summary>
+    public event EventHandler<StateChangedEventArgs<TState>>? StateChanged {
+        add => _stateChanged += value;
+        remove => _stateChanged -= value;
+    }
+
+    /// <summary>订阅状态变更 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeStateChanged(EventHandler<StateChangedEventArgs<TState>> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+        _stateChanged += handler;
+        return new Unsubscriber(() => _stateChanged -= handler);
+    }
+
+    /// <summary>设置状态变更处理器 — 单消费者覆盖语义（ADR 0219）。</summary>
+    public void SetStateChangedHandler(EventHandler<StateChangedEventArgs<TState>>? handler) => _stateChanged = handler;
 
     /// <summary>判断从指定状态是否能转移到目标状态。</summary>
     /// <param name="from">源状态。</param>
@@ -175,12 +191,23 @@ public sealed class StateMachine<TState> where TState : struct, Enum {
         return _terminalStates.Contains(current);
     }
 
-    public event EventHandler<TransitionFailedEventArgs<TState>>? TransitionFailed;
+    /// <summary>转换失败事件 — 兼容旧 event；新代码请使用 <see cref="SubscribeTransitionFailed"/>。</summary>
+    public event EventHandler<TransitionFailedEventArgs<TState>>? TransitionFailed {
+        add => _transitionFailed += value;
+        remove => _transitionFailed -= value;
+    }
+
+    /// <summary>订阅转换失败 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeTransitionFailed(EventHandler<TransitionFailedEventArgs<TState>> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+        _transitionFailed += handler;
+        return new Unsubscriber(() => _transitionFailed -= handler);
+    }
 
     private void OnStateChanged(TState oldState, TState newState) {
         var timestamp = _clock?.GetUtcNow() ?? DateTime.UtcNow;
         var args = new StateChangedEventArgs<TState>(oldState, newState, timestamp);
-        StateChanged?.Invoke(this, args);
+        _stateChanged?.Invoke(this, args);
     }
 
     private void OnTransitionFailed(TState fromState, TState toState) {
@@ -189,6 +216,6 @@ public sealed class StateMachine<TState> where TState : struct, Enum {
             ToState = toState,
             Timestamp = _clock?.GetUtcNow() ?? DateTime.UtcNow
         };
-        TransitionFailed?.Invoke(this, args);
+        _transitionFailed?.Invoke(this, args);
     }
 }

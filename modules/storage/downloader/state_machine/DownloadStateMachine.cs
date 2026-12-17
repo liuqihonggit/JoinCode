@@ -26,7 +26,7 @@ internal sealed partial class DownloadStateMachine : IDisposable {
     /// <summary>构造下载状态机,初始状态为 Idle,绑定状态变更事件分发</summary>
     public DownloadStateMachine() {
         _fsm = new Fsm<DownloadState, DownloadOperation>(_fsmSortedKeys, _fsmRules, DownloadState.Idle);
-        _fsm.StateChanged += OnFsmStateChanged;
+        _fsm.SetStateChangedHandler(OnFsmStateChanged);
     }
 
     /// <summary>当前状态(线程安全读取)</summary>
@@ -85,7 +85,7 @@ internal sealed partial class DownloadStateMachine : IDisposable {
     /// </summary>
     public void Dispose() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        _fsm.StateChanged -= OnFsmStateChanged;
+        _fsm.SetStateChangedHandler(null);
     }
 
     private void OnFsmStateChanged(object? sender, TransitionResult<DownloadState, DownloadOperation> e) => FsmDispatchEvent(e);

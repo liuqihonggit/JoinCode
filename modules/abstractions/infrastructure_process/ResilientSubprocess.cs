@@ -13,6 +13,8 @@ public sealed class ResilientSubprocess : IAsyncDisposable {
     private readonly ResilientChannel _outputChannel;
     private ProcessHealthMonitor? _healthMonitor;
     private ProcessRestartManager? _restartManager;
+    private IDisposable? _healthSubscription;
+    private IDisposable? _restartSubscription;
     private readonly UnifiedCircuitBreaker? _circuitBreaker;
     private readonly CancellationTokenSource _disposeCts = new();
     private int _disposed;
@@ -64,12 +66,14 @@ public sealed class ResilientSubprocess : IAsyncDisposable {
     private void InitializeResilience() {
         if (_policy.HealthCheck.Interval > TimeSpan.Zero) {
             _healthMonitor = new ProcessHealthMonitor(_process, _policy.HealthCheck, _logger);
-            _healthMonitor.Unhealthy += OnProcessUnhealthy;
+            _healthSubscription?.Dispose();
+            _healthSubscription = _healthMonitor.SubscribeUnhealthy(OnProcessUnhealthy);
         }
 
         if (_policy.MaxRestarts > 0) {
             _restartManager = new ProcessRestartManager(_policy.MaxRestarts, _logger);
-            _restartManager.AfterRestart += OnProcessRestarted;
+            _restartSubscription?.Dispose();
+            _restartSubscription = _restartManager.SubscribeAfterRestart(OnProcessRestarted);
         }
     }
 
@@ -106,7 +110,8 @@ public sealed class ResilientSubprocess : IAsyncDisposable {
 
         var oldMonitor = _healthMonitor;
         if (oldMonitor is not null) {
-            oldMonitor.Unhealthy -= OnProcessUnhealthy;
+            _healthSubscription?.Dispose();
+            _healthSubscription = null;
             await oldMonitor.DisposeAsync().ConfigureAwait(false);
         }
 
@@ -116,7 +121,7 @@ public sealed class ResilientSubprocess : IAsyncDisposable {
 
         if (_policy.HealthCheck.Interval > TimeSpan.Zero) {
             _healthMonitor = new ProcessHealthMonitor(_process, _policy.HealthCheck, _logger);
-            _healthMonitor.Unhealthy += OnProcessUnhealthy;
+            _healthSubscription = _healthMonitor.SubscribeUnhealthy(OnProcessUnhealthy);
         }
 
         _circuitBreaker?.Reset();
@@ -156,11 +161,13 @@ public sealed class ResilientSubprocess : IAsyncDisposable {
 
         _disposeCts.Cancel();
         if (_healthMonitor is not null) {
-            _healthMonitor.Unhealthy -= OnProcessUnhealthy;
+            _healthSubscription?.Dispose();
+            _healthSubscription = null;
             await _healthMonitor.DisposeAsync().ConfigureAwait(false);
         }
         _healthMonitor = null;
-        if (_restartManager is not null) _restartManager.AfterRestart -= OnProcessRestarted;
+        _restartSubscription?.Dispose();
+        _restartSubscription = null;
         _inputChannel.Dispose();
         _outputChannel.Dispose();
         _circuitBreaker?.Dispose();

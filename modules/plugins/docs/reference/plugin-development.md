@@ -83,7 +83,7 @@ public class MyPlugin : WorkflowPluginBase, IPluginDependencies
 | `Effect(Func<IDisposable>)` | 自定义同步副作用 | IDisposable.Dispose |
 | `Effect(Func<IAsyncDisposable>)` | 自定义异步副作用 | IAsyncDisposable.DisposeAsync |
 | `RunBackgroundTask(Func<CancellationToken, Task>)` | 后台任务 | 等待任务退出（带超时） |
-| `WeakSubscribe(source, target, handler)` | 弱引用事件订阅 | GC 自动清理 |
+
 
 **关键**: 所有副作用通过 PluginContext 注册，框架自动收集撤销链，卸载时逆序执行。禁止绕过 ctx 直接操作 IServiceCollection。
 
@@ -98,7 +98,7 @@ public class MyPlugin : WorkflowPluginBase, IPluginDependencies
 | EffectScope.cs | 同上 | 副作用作用域 |
 | PluginDiagnostic.cs | 同上 | 诊断事件 |
 | PluginAlc.cs | 同上 | ALC 隔离 |
-| WeakEventBroker.cs | 同上 | 弱引用事件 |
+
 | ServiceLookup.cs | 同上 | 服务查询枚举 |
 | PluginDependencyGraph.cs | 同上 | 依赖图 |
 | IPluginManager.cs | `infrastructure/Infrastructure/Plugins/Interfaces/` | 管理器接口 |
@@ -113,5 +113,5 @@ public class MyPlugin : WorkflowPluginBase, IPluginDependencies
 ## AOT 兼容
 
 - 禁止反射 emit、dynamic、DispatchProxy
-- 事件订阅用 `WeakSubscribe`（AOT 兼容），禁止原生 `+=`（弱引用无法回收）
+- 事件订阅用 `IDisposable` 订阅凭证（`SubscribeXxx`），禁止原生 `+=` / `-=`（ADR 0219）
 - JSON 用 `RelaxedJsonSerializer`，禁止直接解析

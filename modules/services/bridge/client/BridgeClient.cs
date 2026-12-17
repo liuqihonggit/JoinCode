@@ -22,6 +22,11 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
     private Task? _pollingTask;
     private volatile int _isRunning;
     private int _isDisposed;
+    private readonly IDisposable _transportMessageSubscription;
+    private readonly IDisposable _transportConnectionSubscription;
+    private readonly IDisposable _transportErrorSubscription;
+    private readonly IDisposable _transportReconnectingSubscription;
+    private readonly IDisposable _transportReconnectedSubscription;
 
     // 统计信息(5 字段聚合为 BridgeClientStats,用 Interlocked 保持线程安全)
     private BridgeClientStats _stats;
@@ -54,6 +59,15 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
     /// <summary>客户端已停止事件</summary>
     public event EventHandler? Stopped;
 
+    /// <summary>订阅消息处理完成事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeMessageProcessed(EventHandler<BridgeMessageProcessedEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：BridgeClient 对外事件暂保留，内部统一以 token 订阅
+        MessageProcessed += handler;
+        return new Unsubscriber(() => MessageProcessed -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>
     /// 构造 BridgeClient — 订阅传输层事件，初始化去重集合与可选依赖
     /// </summary>
@@ -84,11 +98,11 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
         _apiClient = clientSession?.ApiClient;
 
         // 订阅传输层事件
-        _transportManager.MessageReceived += OnTransportMessageReceived;
-        _transportManager.ConnectionStateChanged += OnConnectionStateChanged;
-        _transportManager.ErrorOccurred += OnTransportError;
-        _transportManager.Reconnecting += OnReconnecting;
-        _transportManager.Reconnected += OnReconnected;
+        _transportMessageSubscription = _transportManager.SubscribeMessageReceived(OnTransportMessageReceived);
+        _transportConnectionSubscription = _transportManager.SubscribeConnectionStateChanged(OnConnectionStateChanged);
+        _transportErrorSubscription = _transportManager.SubscribeErrorOccurred(OnTransportError);
+        _transportReconnectingSubscription = _transportManager.SubscribeReconnecting(OnReconnecting);
+        _transportReconnectedSubscription = _transportManager.SubscribeReconnected(OnReconnected);
     }
 
     #region 公共方法
@@ -153,6 +167,7 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
         private readonly CancellationTokenSource _linkedCts;
         private readonly TaskCompletionSource<BridgeMessage?> _tcs;
         private readonly EventHandler<BridgeMessageProcessedEventArgs> _onMessageReceived;
+        private readonly IDisposable _messageSubscription;
         private int _disposed;
 
         /// <summary>链接取消令牌 — 传给 SendMessageAsync 和 WaitAsync</summary>
@@ -180,7 +195,8 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
                 else if (e.Response is ToolsCallResponse toolsResponse && toolsResponse.ToolCallId == requestId)
                     _tcs.TrySetResult(e.Response);
             };
-            _client.MessageProcessed += _onMessageReceived;
+
+            _messageSubscription = _client.SubscribeMessageProcessed(_onMessageReceived);
         }
 
         /// <summary>
@@ -188,7 +204,7 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
         /// </summary>
         public void Dispose() {
             if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-            _client.MessageProcessed -= _onMessageReceived;
+            _messageSubscription.Dispose();
             _cts.Dispose();
             _timeoutCts.Dispose();
             _linkedCts.Dispose();
@@ -531,11 +547,11 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
             return;
         }
 
-        _transportManager.MessageReceived -= OnTransportMessageReceived;
-        _transportManager.ConnectionStateChanged -= OnConnectionStateChanged;
-        _transportManager.ErrorOccurred -= OnTransportError;
-        _transportManager.Reconnecting -= OnReconnecting;
-        _transportManager.Reconnected -= OnReconnected;
+        _transportMessageSubscription.Dispose();
+        _transportConnectionSubscription.Dispose();
+        _transportErrorSubscription.Dispose();
+        _transportReconnectingSubscription.Dispose();
+        _transportReconnectedSubscription.Dispose();
 
         try {
             await StopAsync(CancellationToken.None).ConfigureAwait(false);

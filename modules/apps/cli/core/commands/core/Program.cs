@@ -160,6 +160,11 @@ partial class Program {
             // 非 SelfHelp 子命令的 --help 应展示该命令自己的用法，不能落到全局概览
             return App.Builder.ApplicationBuilder.ShowHelp(args[idx]) ? 0 : 3;
         }
+        // 3b. ADR 0069 承诺的 jcc doctor 入口：转成既有 slash_call 直调，
+        // 避免用户被"未识别的参数 + 必须进交互界面"的错误提示带偏。
+        // 只接首个位置参数；带前置全局选项的写法仍走原错误路径，由改进后的下一步文案承接。
+        if (RewriteDoctorAlias(args, hasHelp) is { } doctorArgs)
+            return await ExecuteSubCommandAsync(doctorArgs, 0).ConfigureAwait(false);
         // 4. 参数解析 → CommandLineOptions（后续全部使用 options，不再传递原始 args）
         // TASK100: --dump-nodes 是纯诊断命令，先于参数解析处理
         if (Array.IndexOf(args, "--dump-nodes") >= 0) return DumpNodesInfo(
@@ -188,7 +193,7 @@ partial class Program {
         // 4b. 解析成功后仍有裸位置参数 = 没有任何合法语义 —— 明确报错
         var unexpectedPositional = CliCommands.FlatSubCommandRouter.FindUnexpectedPositional(args);
         if (unexpectedPositional is not null) {
-            var message = $"未识别的参数: {unexpectedPositional}（子命令或提示词请放在对应位置，如 jcc -p \"问题\"；斜杠命令（如 /doctor）需在 jcc 交互界面内输入；用 jcc --help 查看用法）";
+            var message = $"未识别的参数: {unexpectedPositional}（子命令或提示词请放在对应位置，如 jcc -p \"问题\"；斜杠命令用 jcc slash_call <命令> 直调，如 jcc slash_call doctor；用 jcc --help 查看用法）";
             return ReportOptionError(options, message);
         }
         // 阶段 3 launcher：agent shell 里启动新的 jcc 会话会自建全量权限 broker，默认拒绝
@@ -291,6 +296,19 @@ partial class Program {
     }
 
     private static string? _hubAgentId;
+
+    /// <summary>
+    /// ADR 0069 的 jcc doctor 入口映射 — 仅在首个位置参数是 doctor 且不带帮助标志时生效。
+    /// <para>复用 slash_call 直调链，不新增第二套斜杠命令执行器。</para>
+    /// </summary>
+    internal static string[]? RewriteDoctorAlias(string[] args, bool hasHelp) {
+        if (hasHelp || args.Length == 0 || (args[0] != "doctor" && args[0] != "/doctor")) return null;
+        var rewritten = new string[args.Length + 1];
+        rewritten[0] = "slash_call";
+        rewritten[1] = "doctor";
+        Array.Copy(args, 1, rewritten, 2, args.Length - 1);
+        return rewritten;
+    }
 
     /// <summary>
     /// 执行子命令 — 先给「输出格式被忽略」的提示，再路由到节点。

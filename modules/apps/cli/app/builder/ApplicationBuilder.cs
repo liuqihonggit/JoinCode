@@ -420,7 +420,9 @@ public static class ApplicationBuilder {
         if (match is null) return false;
 
         Cli.TerminalHelper.WriteLine($"{match.Name} 是斜杠命令：{match.Description}");
-        Cli.TerminalHelper.WriteLine($"在 jcc 交互界面输入 {match.Name}；查看参数: jcc slash_schema {match.Name}");
+        var directEntry = string.Equals(name, "doctor", StringComparison.OrdinalIgnoreCase)
+            ? "非交互直接运行: jcc doctor；" : string.Empty;
+        Cli.TerminalHelper.WriteLine($"{directEntry}在 jcc 交互界面输入 {match.Name}；查看参数: jcc slash_schema {match.Name}");
         return true;
     }
 

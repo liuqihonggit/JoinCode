@@ -1,24 +1,76 @@
-﻿# Deploy-JccDev.ps1 — 全量编译 + 部署 jcc 到 jcc.d/dev
-# 用途: 全量编译所有域后，拷贝主项目 + gh 插件 + rg 插件 + 13 个工具节点 exe 的所有产物到 jcc.d/dev/
-#       三个主 exe 共享同一套依赖 dll，部署到同一目录确保引用一致；
+﻿# Deploy-JccDev.ps1 — 全量编译 + 无缝部署 jcc（版本目录 + junction 指针）
+# 用途: 全量编译所有域后，拷贝主项目 + gh 插件 + rg 插件 + 13 个工具节点 exe 的所有产物
+#       到 jcc.d/releases/<branch>-<指纹>/ 这个**全新版本目录**；完成后把 jcc.d/<branch>
+#       junction 原子切到新版本。三个主 exe 共享同一套依赖 dll，部署到同一目录确保引用一致；
 #       工具节点走 tools/<组>/ 独立目录（各自 deps.json，ADR 0157），委托执行器放 tools/ 根共享一份。
-#       部署完成后做行为验证：零环境变量发现工具树、委托链路命中部署目录、本地工具实跑退出 0。
+#
+# 为什么是版本目录而不是原地覆盖（TASK298）:
+#   jcc gh ... --watch 是常驻卫星进程，映射着当前目录里的 DLL；原地 Copy-Item -Force 覆盖
+#   被映射的 DLL 会报 "being used by another process"（真机实测，重试 3 次仍失败）。
+#   解法是逻辑分支名与物理目录解耦：升级只写新目录 + 切 junction，绝不碰老进程正在用的文件。
+#   老进程持有启动时的物理路径，AppContext.BaseDirectory 与按需加载的 DLL 都留在旧版本目录，
+#   故升级对运行中的 watch 完全无感；新调用经包装脚本读 junction 自动走新版本。
+#
 # 用法: pwsh non_deliverables_tools/scripts/Deploy-JccDev.ps1 [-SkipBuild] [-Configuration Debug]
+#                                       [-Branch dev] [-RetireOld]
+#   -RetireOld  切指针后清理未被任何进程占用的旧版本目录（保留当前版本）。
 # 退出码: 0=成功; 1=编译/装配/验证失败
 # ADR: 0132（部署流程与卫星项目遗漏），0157（工具节点布局）
+# TASK: 0298（无缝升级）
 param(
     [switch]$SkipBuild,
-    [string]$Configuration = "Debug"
+    [string]$Configuration = "Debug",
+    [string]$Branch = "dev",
+    [switch]$RetireOld
 )
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$deployDir = "C:/Users/54076/bin/jcc.d/dev"
+$jccRoot = "C:/Users/54076/bin/jcc.d"
 $mainOutDir = "$repoRoot/artifacts/bin/JoinCode/$Configuration/net10.0"
 $ghOutDir = "$repoRoot/artifacts/bin/gh/$Configuration/net10.0"
 $rgOutDir = "$repoRoot/artifacts/bin/rg/$Configuration/net10.0"
+
+if ($Branch -match '[/\\]|[.]{2}') {
+    Write-Host "分支名不合法（不能含路径分隔符或 ..）: $Branch" -ForegroundColor Red
+    exit 1
+}
+
+# ── 版本目录与 junction 指针 ──────────────────────────────────────────
+# 指纹取主项目产物里所有 .dll/.exe 的「数量 + 最大写入时间」，与 Hub 的
+# ComputeHubFingerprint 同构（HubLaunchCoordinator.ResolveHubLaunchPath）。
+# 内容不变 → 指纹不变 → 复用同一版本目录（不重复写入，也避免无谓切指针）。
+function Get-BuildFingerprint {
+    param([string]$Dir)
+    $maxTicks = 0L; $count = 0
+    foreach ($f in Get-ChildItem $Dir -File -ErrorAction SilentlyContinue) {
+        if ($f.Extension -in '.dll', '.exe') {
+            $count++
+            if ($f.LastWriteTimeUtc.Ticks -gt $maxTicks) { $maxTicks = $f.LastWriteTimeUtc.Ticks }
+        }
+    }
+    return ('{0:x}-{1:x}' -f $count, $maxTicks)
+}
+
+$releasesRoot = "$jccRoot/releases"
+if (-not (Test-Path $releasesRoot)) {
+    New-Item -ItemType Directory -Force -Path $releasesRoot | Out-Null
+}
+
+$fingerprint = Get-BuildFingerprint -Dir $mainOutDir
+$versionName = "$Branch-$fingerprint"
+$deployDir = "$releasesRoot/$versionName"
+$pointerPath = "$jccRoot/$Branch"
+
+Write-Host "==> 版本目录: $versionName" -ForegroundColor Cyan
+
+# 若该指纹目录已完整（上次部署成功过），直接复用，跳过装配与指针切换。
+$reuseVersion = (Test-Path "$deployDir/jcc.exe") -and (Test-Path "$deployDir/jcc.deps.json")
+if (-not (Test-Path $deployDir)) {
+    New-Item -ItemType Directory -Force -Path $deployDir | Out-Null
+}
 
 if (-not $SkipBuild) {
     Write-Host "==> 全量编译..." -ForegroundColor Cyan
@@ -109,6 +161,11 @@ function Invoke-Capture {
     [pscustomobject]@{ Code = $code; Output = $output }
 }
 
+# 版本目录已完整（同指纹重部署，可能正被 watch 占用）→ 跳过拷贝与装配，直接进入验证。
+# 这是无缝升级的必要短路：对已加载的版本目录再写一次也会撞 DLL 锁。
+if ($reuseVersion) {
+    Write-Host "==> 版本目录已完整，复用（跳过拷贝/装配，避免触碰运行中的 DLL）" -ForegroundColor DarkGray
+} else {
 # ⚠️ 顺序有讲究：先插件，后主项目。
 # gh/rg 是卫星项目，它们的输出目录里带着整套引擎 DLL（179 个文件，含 Abstractions.*）。
 # 三个 exe 装进同一目录，谁后拷谁的同名 DLL 生效。若主项目先拷、插件后拷，插件里那份
@@ -154,6 +211,7 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "  工具节点装配失败（见上方 [build-fail] / [missing]）" -ForegroundColor Red
     exit 1
 }
+} # end if (-not $reuseVersion)
 
 Write-Host "==> 验证部署..." -ForegroundColor Cyan
 $jccExe = "$deployDir/jcc.exe"
@@ -277,6 +335,134 @@ if ($ghProbe.Code -eq 0 -and $ghProbe.Output -match 'jcc gh \(jcc-gh\)') {
     exit 1
 }
 
+# 写版本标识文件：包装脚本 `jcc which` / `jcc versions` 读它显示实际版本，
+# 不必在 bash 里解析 Windows junction 目标。写新文件不覆盖已加载 DLL，安全。
+try {
+    [System.IO.File]::WriteAllText("$deployDir/version.txt", "$versionName`n", [System.Text.UTF8Encoding]::new($false))
+} catch {
+    Write-Host "  版本标识写入失败（不影响部署）: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+
 Write-Host "  验证通过" -ForegroundColor Green
+
+# ── 切 junction 指针（无缝升级的关键一步）──────────────────────────────
+# $pointerPath（如 jcc.d/dev）应是 junction 指向当前版本目录。
+# 三种现状分别处理：
+#   ① 已是 junction 且指向本版本 → 无需切换（幂等重部署）
+#   ② 已是 junction 指向旧版本 → 删旧 junction + 建新 junction（老版本目录保留给运行中进程）
+#   ③ 是首次升级的实体目录（老布局）→ 把实体内容归档为 legacy 版本目录，再建 junction 指回新版本
+# 用 .NET Directory.Delete 只删 junction 链接本身（不递归目标），即使目标 DLL 被 watch 锁定也能删。
+function Get-JunctionTarget {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return $null }
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($item -and $item.LinkType -eq 'Junction') { return ($item.Target -join ',') }
+    return $null
+}
+
+$needSwitch = $true
+$existingTarget = Get-JunctionTarget -Path $pointerPath
+if ($existingTarget) {
+    $existingFull = [System.IO.Path]::GetFullPath($existingTarget)
+    $deployFull = [System.IO.Path]::GetFullPath($deployDir)
+    if ([string]::Equals($existingFull, $deployFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $needSwitch = $false
+        Write-Host "==> 指针已指向 $versionName，无需切换" -ForegroundColor Green
+    }
+}
+
+if ($needSwitch) {
+    # 实体目录（老布局）→ 归档为 legacy 版本，腾出 junction 位置。
+    if ((Test-Path -LiteralPath $pointerPath) -and -not $existingTarget) {
+        $legacyName = "$Branch-legacy-$(Get-Date -Format 'yyyyMMddHHmmss')"
+        $legacyPath = "$releasesRoot/$legacyName"
+        Write-Host "==> 首次升级：归档实体目录 $Branch -> $legacyName" -ForegroundColor Cyan
+        [System.IO.Directory]::Move($pointerPath, $legacyPath)
+        Write-Host "  老布局已归档: $legacyPath（保留给运行中的 watch）" -ForegroundColor DarkGray
+    }
+
+    # 先建到临时 junction，再删旧 + rename，把「无指针」窗口压到一次原子 rename。
+    $tmpPointer = "$jccRoot/$Branch.pending"
+    if (Test-Path -LiteralPath $tmpPointer) { [System.IO.Directory]::Delete($tmpPointer) }
+    New-Item -ItemType Junction -Path $tmpPointer -Target $deployDir | Out-Null
+    if (Test-Path -LiteralPath $pointerPath) {
+        # junction 用 .NET 非递归删除；若是实体目录（上面已 Move 走，正常不会到这里）则拒绝。
+        $pi = Get-Item -LiteralPath $pointerPath -Force
+        if ($pi.LinkType -ne 'Junction') {
+            Write-Host "  指针路径仍是实体目录，拒绝覆盖: $pointerPath" -ForegroundColor Red
+            exit 1
+        }
+        [System.IO.Directory]::Delete($pointerPath)
+    }
+    [System.IO.Directory]::Move($tmpPointer, $pointerPath)
+    Write-Host "==> 指针已切换: $Branch -> $versionName" -ForegroundColor Green
+}
+
+# ── 可选：清理未占用的旧版本目录 ──────────────────────────────────────
+if ($RetireOld) {
+    Write-Host "==> 清理未占用的旧版本..." -ForegroundColor Cyan
+    $currentFull = [System.IO.Path]::GetFullPath($deployDir)
+    # 被占用判据：任何 jcc / jcc-gh / jcchub 进程的主模块落在版本目录内。
+    $inUsePrefixes = @()
+    foreach ($procName in @('jcc', 'jcc-gh', 'jcchub')) {
+        foreach ($proc in Get-Process -Name $procName -ErrorAction SilentlyContinue) {
+            try {
+                $mainModule = $proc.MainModule
+                $mod = if ($null -ne $mainModule) { $mainModule.FileName } else { $null }
+                if ($mod) {
+                    $dir = [System.IO.Path]::GetDirectoryName($mod)
+                    if ($dir) { $inUsePrefixes += ([System.IO.Path]::GetFullPath($dir).TrimEnd('\') + '\') }
+                }
+            } catch { <# 无权读取主模块： conservative 跳过，视为占用 #> }
+        }
+    }
+    # 预检：整目录所有文件都能独占打开才允许删。
+    # 不能只靠「进程主模块落在目录内」判占用：被映射的 DLL 可能由 ShellExecute 启动的
+    # 第三方进程、调试器或另一个用户会话持有，进程名不在白名单里。
+    # Directory.Delete(recursive) 遇到被占用文件会「删一半再抛异常」，把旧版本拆坏
+    # （Hub 的 CleanupStaleHubCopies 有同样的教训）。必须先整体预检，再一次性删。
+    function Test-DirectoryFullyFree {
+        param([string]$Dir)
+        foreach ($file in [System.IO.Directory]::GetFiles($Dir, '*', [System.IO.SearchOption]::AllDirectories)) {
+            $h = $null
+            try {
+                $h = [System.IO.File]::Open($file, 'Open', 'ReadWrite', 'None')
+            } catch {
+                return $false
+            } finally {
+                if ($null -ne $h) { $h.Dispose() }
+            }
+        }
+        return $true
+    }
+
+    $retired = 0
+    foreach ($rel in Get-ChildItem $releasesRoot -Directory) {
+        $relFull = [System.IO.Path]::GetFullPath($rel.FullName)
+        if ([string]::Equals($relFull, $currentFull, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+        $occupied = $false
+        foreach ($prefix in $inUsePrefixes) {
+            if ($relFull.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) { $occupied = $true; break }
+        }
+        if ($occupied) {
+            Write-Host "  跳过（进程主模块占用）: $($rel.Name)" -ForegroundColor DarkGray
+            continue
+        }
+        if (-not (Test-DirectoryFullyFree -Dir $rel.FullName)) {
+            Write-Host "  跳过（文件被独占锁定，跳过以免删坏）: $($rel.Name)" -ForegroundColor DarkGray
+            continue
+        }
+        try {
+            [System.IO.Directory]::Delete($rel.FullName, $true)
+            Write-Host "  已清理: $($rel.Name)" -ForegroundColor DarkGray
+            $retired++
+        } catch {
+            Write-Host "  清理失败（跳过）: $($rel.Name) - $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    }
+    Write-Host "  清理 $retired 个旧版本" -ForegroundColor Green
+}
+
 Write-Host "==> 部署完成: $deployDir" -ForegroundColor Green
+Write-Host "==> 当前指针: $pointerPath -> $((Get-Item -LiteralPath $pointerPath -Force).Target -join ',')" -ForegroundColor Green
 exit 0

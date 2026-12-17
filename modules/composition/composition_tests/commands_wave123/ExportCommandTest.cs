@@ -78,6 +78,17 @@ public sealed class ExportCommandTest {
     }
 
     [Fact]
+    public async Task Execute_QuotedFilenameWithSpaces_StripsQuotesAndWritesFile() {
+        var (cmd, _, fs, context) = Arrange(arguments: "\"export unit spaced.txt\"", chatService: CreateHistoryChat());
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        var expectedPath = Path.GetFullPath("export unit spaced.txt");
+        output.Should().Contain($"已导出到: {expectedPath}", "外层引号是手输分隔符，不能留在文件名里");
+        fs.FileExists(expectedPath).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Execute_WithDotMdFilename_ForcesTxtExtension() {
         var (cmd, _, fs, context) = Arrange(arguments: "export-ext-check.json", chatService: CreateHistoryChat());
 

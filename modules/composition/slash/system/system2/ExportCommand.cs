@@ -17,7 +17,7 @@ public sealed class ExportCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
         var dialogue = FilterDialogue(history);
-        var args = ChatCommandBase.GetNormalizedArgs(context);
+        var args = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
 
         // 没有对话时不要产出文件：旧实现会往当前工作目录落一个只含「(暂无对话记录)」的 txt，
         // 用户既没拿到内容，仓库里还多出一个垃圾文件

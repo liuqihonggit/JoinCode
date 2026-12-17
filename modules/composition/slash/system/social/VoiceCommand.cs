@@ -48,6 +48,9 @@ public sealed class VoiceCommand : ToggleCommandBase {
     /// </summary>
     protected override ToggleNullAction NullAction => ToggleNullAction.Status;
 
+    /// <summary>on/off 分支已输出录制回执，不再叠加「使用 /voice on 开始录制」这类相反指引。</summary>
+    protected override bool PrintStatusAfterAction => false;
+
     /// <summary>
     /// 未知参数（/voice bogus）不能静默当成「查看状态」——用户会以为已经开始或停止录音。
     /// 但 status 是 Usage 声明的合法值（真机 /voice status 先打「未知参数」再打状态）。
@@ -109,8 +112,11 @@ public sealed class VoiceCommand : ToggleCommandBase {
         TerminalHelper.WriteLine($"语音服务状态: {state}");
         TerminalHelper.WriteLine($"录制中: {(isRecording ? "是" : "否")}");
         TerminalHelper.NewLine();
-        TerminalHelper.WriteLine("使用 /voice on 开始录制");
-        TerminalHelper.WriteLine("使用 /voice off 停止录制并识别");
+        if (isRecording) {
+            TerminalHelper.WriteLine("使用 /voice off 停止录制并识别");
+        } else {
+            TerminalHelper.WriteLine("使用 /voice on 开始录制");
+        }
 
         return Task.CompletedTask;
     }

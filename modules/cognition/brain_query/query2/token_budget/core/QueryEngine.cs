@@ -210,312 +210,341 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         CancellationToken cancellationToken,
         QueryLoopStateMachine loopState,
         PerceptionSession? perception) {
-        var retryCount = 0;
-        var totalInputTokens = 0;
-        var totalOutputTokens = 0;
-        var totalCacheRead = 0;
-        var totalCacheCreation = 0;
-        var totalReasoning = 0;
-        var stopHookReplies = 0;
-        var perceptionMustDeliverRounds = 0;
-        var totalTurns = 0;
+        var acc = new CoreLoopAccumulator();
         // TASK102/TASK132 轮次闸门：状态机单源（计数器 + 推荐 + 熔断 + 完成终验）与已拦截收尾次数
         var roundGateSession = new RoundGateSession(RoundGatePolicy.ReadStrictMode());
-        var roundGateRejections = 0;
         var requireRoundGate = context.Options is { RequireRoundGate: true }
             && context.Options.IsToolAllowed(RoundGatePolicy.ToolName);
-
         // TASK103 循环检测归一 — 唯一循环实现内建检测，ChatService/mainAgent 路径同时生效
         var loopDetection = context.Options?.LoopDetectionStrategy;
-        var loopWarningCount = 0;
-        var lastToolSignature = string.Empty;
-        var repeatedToolCount = 0;
 
         while (context.TotalToolCalls < _config.MaxToolCallIterations) {
             cancellationToken.ThrowIfCancellationRequested();
-            totalTurns++;
+            acc.TotalTurns++;
+            if (await PrepareTurnAsync(context, cancellationToken, loopState, perception).ConfigureAwait(false)) break;
 
-
-            // 迭代开始回调（TASK103 — ChatService 查询后端步首注入 steer 输入）
-            if (context.Options?.OnIterationStart is { } onIterationStart) {
-                await onIterationStart(context.ChatHistory, cancellationToken).ConfigureAwait(false);
-            }
-
-            // 迭代前钩子（USD 预算检查等）
-            foreach (var hook in context.BeforeIterationHooks) {
-                await hook(context, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (context.ShouldStop) {
-                loopState.Transit(QueryLoopOperation.Fail);
-                break;
-            }
-
-            // 感知阶段 — 有界收集后台/远程/钩子/系统事件；失败降级，不阻塞循环。
-            await InjectPerceptionAsync(perception, context, cancellationToken).ConfigureAwait(false);
-            loopState.Transit(QueryLoopOperation.PerceptionCompleted);
-            QueryIterationResult? iterationResult = null;
-            var success = false;
-            context.HasEmittedStreamContent = false;
-
-            // 重试机制 — 已发出流式内容的部分输出不再整轮重试（否则重复文本上屏）
-            while (!success && retryCount <= _config.Retry.MaxRetries) {
-                try {
-                    iterationResult = await ExecuteIterationInternalAsync(
-                        context, cancellationToken).ConfigureAwait(false);
-                    success = true;
-                    retryCount = 0;
-                } catch (Exception ex) when (retryCount < _config.Retry.MaxRetries && IsRetryable(ex) && !context.HasEmittedStreamContent) {
-                    retryCount++;
-                    loopState.Transit(QueryLoopOperation.Retry);
-                    var delay = CalculateRetryDelay(retryCount);
-                    _logger?.LogWarning(ex, "[QueryEngine] 迭代执行失败，{RetryCount}/{MaxRetries} 次重试，等待 {DelayMs}ms",
-                        retryCount, _config.Retry.MaxRetries, delay);
-                    NotifyRetry(context, ex.Message, retryCount, _config.Retry.MaxRetries, delay);
-                    await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
-                }
-            }
-
-            if (!success || iterationResult == null) {
+            var iterationResult = await RunIterationWithRetryAsync(context, cancellationToken, loopState, acc).ConfigureAwait(false);
+            if (iterationResult is null) {
                 loopState.Transit(QueryLoopOperation.Fail);
                 context.PublishOutput(QueryChunkFactory.BuildRetryExhaustedErrorChunk(_config.Retry.MaxRetries));
                 return;
             }
-
-            // 更新上下文的 Token 使用信息（最后一轮值 — 钩子消费语义不变）+ 跨轮累计（P7 权威校正数据源）
-            context.InputTokens = iterationResult.InputTokens;
-            context.OutputTokens = iterationResult.OutputTokens;
-            totalInputTokens += iterationResult.InputTokens;
-            totalOutputTokens += iterationResult.OutputTokens;
-            if (iterationResult.Usage is { } iterUsage) {
-                totalCacheRead += iterUsage.CacheReadInputTokens;
-                totalCacheCreation += iterUsage.CacheCreationInputTokens;
-                totalReasoning += iterUsage.ReasoningTokens;
-            }
-            context.ToolName = iterationResult.ToolCall?.ToolName;
-            context.HasToolCall = iterationResult.ToolCall is not null;
-
-            // LLM 调用后钩子（Token 预算消耗、成本追踪等）
+            ApplyIterationUsage(context, iterationResult, acc);
             foreach (var hook in context.AfterLlmCallHooks) {
                 await hook(context, cancellationToken).ConfigureAwait(false);
             }
-
             // 异常输出已注入纠正提示词 — 不进入收尾判定，直接下一轮重试
             if (iterationResult.RequestsAnotherTurn) {
                 loopState.Transit(QueryLoopOperation.NextIteration);
                 continue;
             }
 
-            // 处理查询完成（无工具调用）
             if (iterationResult.ToolCalls.Count == 0) {
-                loopState.Transit(QueryLoopOperation.ResponseWithoutToolCalls);
-                // TASK102/TASK132 轮次闸门：未通过状态机终验 → 回灌阻断消息并继续一轮（独立于 Stop hook 计数）
-                switch (EvaluateRoundGateStop(requireRoundGate, roundGateSession, ref roundGateRejections, out var gateMaxRejections, out var gateVerdict)) {
-                    case RoundGateStopDecision.Blocked:
-                        context.ChatHistory.AddUserMessage(
-                            RoundGatePrompts.BuildStopBlockedMessage(
-                                roundGateRejections, gateMaxRejections,
-                                gateVerdict.Reason ?? "未通过闸门终验", roundGateSession.Recommend()));
-                        context.IsQueryComplete = false;
-                        loopState.Transit(QueryLoopOperation.StopBlocked);
-                        continue;
-
-                    case RoundGateStopDecision.Exhausted:
-                        context.PublishOutput(new QueryStreamChunk {
-                            Type = AgentStreamChunkType.Content,
-                            Content = $"⚠ 轮次闸门连续 {roundGateRejections} 次未通过（上限 {gateMaxRejections}），本轮已强制结束。"
-                        });
-                        break;
-                }
-
-                // 收尾前最后一次必达复查 — 感知事件（钩子失败/睡眠恢复/失联）不得静默丢失（ADR 0217）
-                var mustDeliverText = await CollectMustDeliverAsync(perception, cancellationToken).ConfigureAwait(false);
-                if (ShouldBlockStopForMustDeliver(context, mustDeliverText, ref perceptionMustDeliverRounds, loopState)) {
-                    continue;
-                }
-
-                // 轮内注入未消费完时不得收尾（TASK103 — 对齐 chat 循环 HasPendingSteerInput）
-                if (context.Options?.HasPendingIterationInput?.Invoke() == true) {
-                    context.IsQueryComplete = false;
-                    loopState.Transit(QueryLoopOperation.StopBlocked);
-                    continue;
-                }
-
-                // 纯文本循环检测 — 命中则警告并继续一轮；连续命中达上限强制结束，避免 mainAgent 路径无干预。
-                var textLoopHandling = HandleTextLoop(context, iterationResult.Content, loopDetection, ref loopWarningCount);
-                if (textLoopHandling == LoopHandling.Stop) {
-                    loopState.Transit(QueryLoopOperation.Fail);
-                    return;
-                }
-                if (textLoopHandling == LoopHandling.Continue) {
-                    loopState.Transit(QueryLoopOperation.StopBlocked);
-                    continue;
-                }
-
-                context.Stopwatch.Stop();
-                context.IsQueryComplete = true;
-
-                // 查询完成钩子（空闲提醒、停止 Hook 等）
-                foreach (var hook in context.OnCompleteHooks) {
-                    await hook(context, cancellationToken).ConfigureAwait(false);
-                }
-
-                // TASK071 query2-③ — 对齐 TS stopHooks.ts:257-263 + 296-309：Stop hook 阻断消息
-                // 以 user 消息回灌并继续一轮迭代（模型收到阻断说明后继续收尾），上限 5 轮防无限烧钱
-                if (context.StopHookBlockingMessages.Count > 0 && stopHookReplies < _config.MaxStopHookReplyRounds) {
-                    stopHookReplies++;
-                    foreach (var blockMessage in context.StopHookBlockingMessages) {
-                        _logger?.LogInformation("[QueryEngine] Stop hook 阻断回灌 ({Reply}/{Max}): {Message}",
-                            stopHookReplies, _config.MaxStopHookReplyRounds, blockMessage);
-                        context.ChatHistory.AddUserMessage(blockMessage);
-                    }
-
-                    context.StopHookBlockingMessages.Clear();
-                    context.IsQueryComplete = false;
-                    loopState.Transit(QueryLoopOperation.StopBlocked);
-                    continue;
-                }
-
-                _logger?.LogInformation("[QueryEngine] 查询完成，耗时 {ElapsedMs}ms", context.Stopwatch.ElapsedMilliseconds);
-
-                var content = iterationResult.Content ?? string.Empty;
-                // P7：累计 usage 随 Complete chunk 透传 — metadata 未提供 token 数时保持 null（禁伪 0）
-                var usage = (totalInputTokens > 0 || totalOutputTokens > 0)
-                    ? new JoinCode.Abstractions.LLM.Chat.TokenUsage {
-                        PromptTokens = totalInputTokens,
-                        CompletionTokens = totalOutputTokens,
-                        CacheReadInputTokens = totalCacheRead,
-                        CacheCreationInputTokens = totalCacheCreation,
-                        ReasoningTokens = totalReasoning,
-                    }
-                    : null;
-                // duration_api_ms 取 API 调用累计耗时（TASK103 #46）；墙上时间在日志里单独可见。
-                loopState.Transit(QueryLoopOperation.Complete);
-                context.PublishOutput(QueryChunkFactory.BuildCompletionChunk(content, context.ApiDurationMs, context.TotalToolCalls, totalTurns, context.TotalCostUsd, BuildCacheSafeParams(context), usage, QueryChunkFactory.MapFinishReasonToStopReason(iterationResult.FinishReason), iterationResult.ModelId, context.StructuredOutputFromTool));
+                var outcome = await ProcessNoToolCallsAsync(context, cancellationToken, loopState, perception,
+                    iterationResult, acc, roundGateSession, requireRoundGate, loopDetection).ConfigureAwait(false);
+                if (outcome == NoToolOutcome.Continue) continue;
+                if (outcome == NoToolOutcome.StopLoop) return;
                 return;
             }
 
-            loopState.Transit(QueryLoopOperation.ResponseWithToolCalls);
-            // 依次执行本轮所有工具调用 — 并发安全工具合批并行，非并发安全工具独占批次（ADR 0160）
-            var scheduledToolCalls = ScheduleToolCalls(iterationResult.ToolCalls, _config.MaxToolCallIterations - context.TotalToolCalls);
-            var concurrencyClassifier = _serviceProvider?.GetService<IToolConcurrencyClassifier>();
-            var batchStart = 0;
-            var stopProcessing = false;
-            while (batchStart < scheduledToolCalls.Count && !stopProcessing) {
-                var batchEnd = await DetermineBatchEndAsync(scheduledToolCalls, batchStart, concurrencyClassifier, cancellationToken).ConfigureAwait(false);
-                if (batchEnd - batchStart > 1) {
-                    Diag.WriteLine($"[TOOL-PARALLEL] batch={batchEnd - batchStart} tools={string.Join(',', scheduledToolCalls.Skip(batchStart).Take(batchEnd - batchStart).Select(x => x.Call.ToolName))}");
-                }
-                var firstCallNumber = context.TotalToolCalls + 1;
-
-                for (var i = batchStart; i < batchEnd; i++) {
-                    var toolCall = scheduledToolCalls[i].Call;
-                    var callNumber = firstCallNumber + (i - batchStart);
-                    context.ToolName = toolCall.ToolName;
-                    context.HasToolCall = true;
-
-                    context.PublishOutput(new QueryStreamChunk {
-                        Type = AgentStreamChunkType.ToolCallStart,
-                        ToolName = toolCall.ToolName,
-                        ToolCallId = toolCall.ToolCallId,
-                        ToolArguments = toolCall.RawArguments,
-                        ToolCallNumber = callNumber
-                    });
-                }
-
-                context.TotalToolCalls = firstCallNumber + (batchEnd - batchStart) - 1;
-
-                // 批次内先全部启动，再按原调用顺序逐条 await — 并行收益 + 历史/事件顺序与串行一致
-                var batchTasks = new Task<ToolResult?>[batchEnd - batchStart];
-                for (var i = 0; i < batchTasks.Length; i++) {
-                    batchTasks[i] = TryExecuteToolAsync(scheduledToolCalls[batchStart + i].Call, context.Options, cancellationToken);
-                }
-
-                for (var i = 0; i < batchTasks.Length; i++) {
-                    var scheduled = scheduledToolCalls[batchStart + i];
-                    var toolCall = scheduled.Call;
-                    var callNumber = firstCallNumber + i;
-                    var toolResult = await batchTasks[i].ConfigureAwait(false);
-                    if (toolResult is null) {
-                        // 取消时未完成的工具调用补写 (aborted) — assistant 工具调用消息后必须有对应结果，历史才对下一次请求合法
-                        WriteAbortedToolResults(context, iterationResult.ToolCalls, scheduled.OriginalIndex, iterationResult.Content);
-                        throw new OperationCanceledException(cancellationToken);
-                    }
-
-                    // TASK102/TASK132 轮次闸门：记录选择 → 更新状态机（计数/熔断/申诉）→ 把推荐与熔断提示并入工具结果
-                    // 报错的闸门调用（参数非法等）不算有效选择，不能推进状态机，否则会误记一次失败自验
-                    if (!toolResult.IsError && RoundGatePolicy.TryReadInvocation(toolCall.ToolName, toolCall.Arguments, toolCall.RawArguments, out var gateInvocation)) {
-                        var gateStep = roundGateSession.Record(gateInvocation);
-                        toolResult = AppendRoundGateAdvisory(toolResult, gateStep);
-                        _logger?.LogInformation("[RoundGate] choice={Choice} recommended={Recommended} appeal={IsAppeal} fuse={Fuse}",
-                            gateStep.Choice.ToValue(), gateStep.Recommendation.Choice.ToValue(),
-                            gateStep.IsAppeal, gateStep.Fuse?.ForcedChoice.ToValue() ?? "-");
-                    }
-
-                    context.PublishOutput(QueryChunkFactory.BuildToolCallEndChunk(toolCall.ToolName, toolCall.ToolCallId, toolResult, callNumber));
-
-                    // 将工具结果添加到对话历史（assistant 文本与工具调用同轮保留，对齐 chat 循环）
-                    await AddToolResultToHistory(context, toolCall, toolResult, iterationResult.Content).ConfigureAwait(false);
-
-                    // TASK071-C6 — 结构化输出捕获：对齐 TS QueryEngine structuredOutputFromTool
-                    // 合成工具验证通过时 ToolResult.StructuredOutput 携带验证数据，捕获到 context 供 result 消息填充
-                    if (toolResult.StructuredOutput is { } structuredOutput) {
-                        context.StructuredOutputFromTool = structuredOutput;
-                    }
-
-                    // TASK071-C6 — 合成工具调用计数 + 重试上限（对齐 TS MAX_STRUCTURED_OUTPUT_RETRIES）
-                    if (toolCall.ToolName == SystemToolNameEnumConstants.SyntheticOutput) {
-                        context.StructuredOutputCallCount++;
-                        if (context.StructuredOutputCallCount >= context.MaxStructuredOutputRetries) {
-                            _logger?.LogWarning("[QueryEngine] StructuredOutput 合成工具调用次数超限: {Count}/{Max}",
-                                context.StructuredOutputCallCount, context.MaxStructuredOutputRetries);
-                            loopState.Transit(QueryLoopOperation.Fail);
-                            context.PublishOutput(QueryChunkFactory.BuildStructuredOutputRetryExhaustedErrorChunk(context.MaxStructuredOutputRetries));
-                            return;
-                        }
-                    }
-
-                    // 子代理 usage 累计 — agent 工具的 ToolResult.Usage 携带子代理 token 用量（含缓存命中）
-                    if (toolResult.Usage is { } subagentUsage) {
-                        totalInputTokens += subagentUsage.PromptTokens;
-                        totalOutputTokens += subagentUsage.CompletionTokens;
-                        totalCacheRead += subagentUsage.CacheReadInputTokens;
-                        totalCacheCreation += subagentUsage.CacheCreationInputTokens;
-                        totalReasoning += subagentUsage.ReasoningTokens;
-                    }
-
-                    // 工具调用后钩子（内容替换预算检查、递减回报检测、历史裁剪、空闲提醒等）
-                    foreach (var hook in context.AfterToolCallHooks) {
-                        await hook(context, cancellationToken).ConfigureAwait(false);
-                    }
-
-                    if (context.ShouldBreak) {
-                        stopProcessing = true;
-                        break;
-                    }
-                }
-
-                // 工具调用序列循环检测 — 本批工具结果已写入历史，注入警告后进入下一轮。
-                if (HandleToolCallLoop(context, scheduledToolCalls.GetRange(batchStart, batchEnd - batchStart), loopDetection, ref loopWarningCount, ref lastToolSignature, ref repeatedToolCount)) {
-                    loopState.Transit(QueryLoopOperation.Fail);
-                    return;
-                }
-                batchStart = batchEnd;
-            }
-
-            loopState.Transit(QueryLoopOperation.ToolsCompleted);
-            if (context.ShouldBreak) {
-                loopState.Transit(QueryLoopOperation.Fail);
-                break;
-            }
-            loopState.Transit(QueryLoopOperation.ObservationCompleted);
+            var toolOutcome = await ExecuteToolCallsForIterationAsync(context, cancellationToken, loopState,
+                iterationResult, acc, loopDetection, roundGateSession).ConfigureAwait(false);
+            if (toolOutcome == ToolIterationOutcome.ReturnImmediately) return;
+            if (toolOutcome == ToolIterationOutcome.BreakLoop) break;
         }
 
-        if (!loopState.IsTerminal) {
-            loopState.Transit(QueryLoopOperation.Fail);
-        }
+        if (!loopState.IsTerminal) loopState.Transit(QueryLoopOperation.Fail);
         _logger?.LogWarning("[QueryEngine] 达到最大工具调用次数限制: {Max}", _config.MaxToolCallIterations);
         context.PublishOutput(QueryChunkFactory.BuildMaxIterationErrorChunk(_config.MaxToolCallIterations));
+    }
+
+    private sealed class CoreLoopAccumulator {
+        internal int RetryCount;
+        internal int TotalInputTokens;
+        internal int TotalOutputTokens;
+        internal int TotalCacheRead;
+        internal int TotalCacheCreation;
+        internal int TotalReasoning;
+        internal int StopHookReplies;
+        internal int PerceptionMustDeliverRounds;
+        internal int TotalTurns;
+        internal int RoundGateRejections;
+        internal int LoopWarningCount;
+        internal string LastToolSignature = string.Empty;
+        internal int RepeatedToolCount;
+
+        internal void AddUsage(TokenUsage usage) {
+            TotalInputTokens += usage.PromptTokens;
+            TotalOutputTokens += usage.CompletionTokens;
+            TotalCacheRead += usage.CacheReadInputTokens;
+            TotalCacheCreation += usage.CacheCreationInputTokens;
+            TotalReasoning += usage.ReasoningTokens;
+        }
+
+        internal TokenUsage? BuildUsage() => (TotalInputTokens > 0 || TotalOutputTokens > 0)
+            ? new JoinCode.Abstractions.LLM.Chat.TokenUsage {
+                PromptTokens = TotalInputTokens,
+                CompletionTokens = TotalOutputTokens,
+                CacheReadInputTokens = TotalCacheRead,
+                CacheCreationInputTokens = TotalCacheCreation,
+                ReasoningTokens = TotalReasoning,
+            }
+            : null;
+    }
+
+    private async Task<bool> PrepareTurnAsync(
+        QueryMiddlewareContext context, CancellationToken cancellationToken,
+        QueryLoopStateMachine loopState, PerceptionSession? perception) {
+        // 迭代开始回调（TASK103 — ChatService 查询后端步首注入 steer 输入）
+        if (context.Options?.OnIterationStart is { } onIterationStart) {
+            await onIterationStart(context.ChatHistory, cancellationToken).ConfigureAwait(false);
+        }
+        foreach (var hook in context.BeforeIterationHooks) {
+            await hook(context, cancellationToken).ConfigureAwait(false);
+        }
+        if (context.ShouldStop) {
+            loopState.Transit(QueryLoopOperation.Fail);
+            return true;
+        }
+        // 感知阶段 — 有界收集后台/远程/钩子/系统事件；失败降级，不阻塞循环。
+        await InjectPerceptionAsync(perception, context, cancellationToken).ConfigureAwait(false);
+        loopState.Transit(QueryLoopOperation.PerceptionCompleted);
+        context.HasEmittedStreamContent = false;
+        return false;
+    }
+
+    private async Task<QueryIterationResult?> RunIterationWithRetryAsync(
+        QueryMiddlewareContext context, CancellationToken cancellationToken,
+        QueryLoopStateMachine loopState, CoreLoopAccumulator acc) {
+        // 重试机制 — 已发出流式内容的部分输出不再整轮重试（否则重复文本上屏）
+        while (acc.RetryCount <= _config.Retry.MaxRetries) {
+            try {
+                var result = await ExecuteIterationInternalAsync(context, cancellationToken).ConfigureAwait(false);
+                acc.RetryCount = 0;
+                return result;
+            } catch (Exception ex) when (acc.RetryCount < _config.Retry.MaxRetries && IsRetryable(ex) && !context.HasEmittedStreamContent) {
+                acc.RetryCount++;
+                loopState.Transit(QueryLoopOperation.Retry);
+                var delay = CalculateRetryDelay(acc.RetryCount);
+                _logger?.LogWarning(ex, "[QueryEngine] 迭代执行失败，{RetryCount}/{MaxRetries} 次重试，等待 {DelayMs}ms",
+                    acc.RetryCount, _config.Retry.MaxRetries, delay);
+                NotifyRetry(context, ex.Message, acc.RetryCount, _config.Retry.MaxRetries, delay);
+                await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        return null;
+    }
+
+    private static void ApplyIterationUsage(
+        QueryMiddlewareContext context, QueryIterationResult iterationResult, CoreLoopAccumulator acc) {
+        // 更新上下文的 Token 使用信息（最后一轮值）+ 跨轮累计（P7 权威校正数据源）
+        context.InputTokens = iterationResult.InputTokens;
+        context.OutputTokens = iterationResult.OutputTokens;
+        acc.TotalInputTokens += iterationResult.InputTokens;
+        acc.TotalOutputTokens += iterationResult.OutputTokens;
+        if (iterationResult.Usage is { } iterUsage) acc.AddUsage(iterUsage);
+        context.ToolName = iterationResult.ToolCall?.ToolName;
+        context.HasToolCall = iterationResult.ToolCall is not null;
+    }
+
+    private enum NoToolOutcome { Continue, StopLoop, Completed }
+    private enum ToolIterationOutcome { ContinueLoop, ReturnImmediately, BreakLoop }
+    private enum ToolResultOutcome { Continue, StopBatch, Failed }
+
+    private async Task<NoToolOutcome> ProcessNoToolCallsAsync(
+        QueryMiddlewareContext context, CancellationToken cancellationToken, QueryLoopStateMachine loopState,
+        PerceptionSession? perception, QueryIterationResult iterationResult, CoreLoopAccumulator acc,
+        RoundGateSession roundGateSession, bool requireRoundGate, ILoopDetectionStrategy? loopDetection) {
+        loopState.Transit(QueryLoopOperation.ResponseWithoutToolCalls);
+        if (TryApplyRoundGateStop(context, loopState, roundGateSession, requireRoundGate, ref acc.RoundGateRejections))
+            return NoToolOutcome.Continue;
+        // 收尾前最后一次必达复查 — 感知事件不得静默丢失（ADR 0217）
+        var mustDeliverText = await CollectMustDeliverAsync(perception, cancellationToken).ConfigureAwait(false);
+        if (ShouldBlockStopForMustDeliver(context, mustDeliverText, ref acc.PerceptionMustDeliverRounds, loopState))
+            return NoToolOutcome.Continue;
+        if (context.Options?.HasPendingIterationInput?.Invoke() == true) {
+            context.IsQueryComplete = false;
+            loopState.Transit(QueryLoopOperation.StopBlocked);
+            return NoToolOutcome.Continue;
+        }
+        var textLoopHandling = HandleTextLoop(context, iterationResult.Content, loopDetection, ref acc.LoopWarningCount);
+        if (textLoopHandling == LoopHandling.Stop) {
+            loopState.Transit(QueryLoopOperation.Fail);
+            return NoToolOutcome.StopLoop;
+        }
+        if (textLoopHandling == LoopHandling.Continue) {
+            loopState.Transit(QueryLoopOperation.StopBlocked);
+            return NoToolOutcome.Continue;
+        }
+        context.Stopwatch.Stop();
+        context.IsQueryComplete = true;
+        foreach (var hook in context.OnCompleteHooks) {
+            await hook(context, cancellationToken).ConfigureAwait(false);
+        }
+        if (TryReplyStopHook(context, loopState, ref acc.StopHookReplies)) return NoToolOutcome.Continue;
+        _logger?.LogInformation("[QueryEngine] 查询完成，耗时 {ElapsedMs}ms", context.Stopwatch.ElapsedMilliseconds);
+        PublishCompletion(context, iterationResult, acc, loopState);
+        return NoToolOutcome.Completed;
+    }
+
+    private bool TryApplyRoundGateStop(
+        QueryMiddlewareContext context, QueryLoopStateMachine loopState, RoundGateSession roundGateSession,
+        bool requireRoundGate, ref int roundGateRejections) {
+        // TASK102/TASK132 轮次闸门：未通过状态机终验 → 回灌阻断消息并继续一轮
+        switch (EvaluateRoundGateStop(requireRoundGate, roundGateSession, ref roundGateRejections,
+            out var gateMaxRejections, out var gateVerdict)) {
+            case RoundGateStopDecision.Blocked:
+                context.ChatHistory.AddUserMessage(RoundGatePrompts.BuildStopBlockedMessage(
+                    roundGateRejections, gateMaxRejections,
+                    gateVerdict.Reason ?? "未通过闸门终验", roundGateSession.Recommend()));
+                context.IsQueryComplete = false;
+                loopState.Transit(QueryLoopOperation.StopBlocked);
+                return true;
+            case RoundGateStopDecision.Exhausted:
+                context.PublishOutput(new QueryStreamChunk {
+                    Type = AgentStreamChunkType.Content,
+                    Content = $"⚠ 轮次闸门连续 {roundGateRejections} 次未通过（上限 {gateMaxRejections}），本轮已强制结束。"
+                });
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    private bool TryReplyStopHook(
+        QueryMiddlewareContext context, QueryLoopStateMachine loopState, ref int stopHookReplies) {
+        // TASK071 query2-③ — Stop hook 阻断消息以 user 消息回灌并继续一轮迭代，上限 5 轮防无限烧钱
+        if (context.StopHookBlockingMessages.Count == 0 || stopHookReplies >= _config.MaxStopHookReplyRounds) return false;
+        stopHookReplies++;
+        foreach (var blockMessage in context.StopHookBlockingMessages) {
+            _logger?.LogInformation("[QueryEngine] Stop hook 阻断回灌 ({Reply}/{Max}): {Message}",
+                stopHookReplies, _config.MaxStopHookReplyRounds, blockMessage);
+            context.ChatHistory.AddUserMessage(blockMessage);
+        }
+        context.StopHookBlockingMessages.Clear();
+        context.IsQueryComplete = false;
+        loopState.Transit(QueryLoopOperation.StopBlocked);
+        return true;
+    }
+
+    private void PublishCompletion(
+        QueryMiddlewareContext context, QueryIterationResult iterationResult,
+        CoreLoopAccumulator acc, QueryLoopStateMachine loopState) {
+        var content = iterationResult.Content ?? string.Empty;
+        // P7：累计 usage 随 Complete chunk 透传 — metadata 未提供 token 数时保持 null（禁伪 0）
+        loopState.Transit(QueryLoopOperation.Complete);
+        context.PublishOutput(QueryChunkFactory.BuildCompletionChunk(content, context.ApiDurationMs, context.TotalToolCalls,
+            acc.TotalTurns, context.TotalCostUsd, BuildCacheSafeParams(context), acc.BuildUsage(),
+            QueryChunkFactory.MapFinishReasonToStopReason(iterationResult.FinishReason), iterationResult.ModelId,
+            context.StructuredOutputFromTool));
+    }
+
+    private async Task<ToolIterationOutcome> ExecuteToolCallsForIterationAsync(
+        QueryMiddlewareContext context, CancellationToken cancellationToken, QueryLoopStateMachine loopState,
+        QueryIterationResult iterationResult, CoreLoopAccumulator acc,
+        ILoopDetectionStrategy? loopDetection, RoundGateSession roundGateSession) {
+        loopState.Transit(QueryLoopOperation.ResponseWithToolCalls);
+        // 依次执行本轮所有工具调用 — 并发安全工具合批并行，非并发安全工具独占批次（ADR 0160）
+        var scheduledToolCalls = ScheduleToolCalls(iterationResult.ToolCalls, _config.MaxToolCallIterations - context.TotalToolCalls);
+        var concurrencyClassifier = _serviceProvider?.GetService<IToolConcurrencyClassifier>();
+        var batchStart = 0;
+        var stopProcessing = false;
+        while (batchStart < scheduledToolCalls.Count && !stopProcessing) {
+            var batchEnd = await DetermineBatchEndAsync(scheduledToolCalls, batchStart, concurrencyClassifier, cancellationToken).ConfigureAwait(false);
+            if (batchEnd - batchStart > 1) {
+                Diag.WriteLine($"[TOOL-PARALLEL] batch={batchEnd - batchStart} tools={string.Join(',', scheduledToolCalls.Skip(batchStart).Take(batchEnd - batchStart).Select(x => x.Call.ToolName))}");
+            }
+            var firstCallNumber = context.TotalToolCalls + 1;
+            PublishToolCallStarts(context, scheduledToolCalls, batchStart, batchEnd, firstCallNumber);
+            context.TotalToolCalls = firstCallNumber + (batchEnd - batchStart) - 1;
+            // 批次内先全部启动，再按原调用顺序逐条 await — 并行收益 + 历史/事件顺序与串行一致
+            var batchTasks = new Task<ToolResult?>[batchEnd - batchStart];
+            for (var i = 0; i < batchTasks.Length; i++) {
+                batchTasks[i] = TryExecuteToolAsync(scheduledToolCalls[batchStart + i].Call, context.Options, cancellationToken);
+            }
+            for (var i = 0; i < batchTasks.Length; i++) {
+                var scheduled = scheduledToolCalls[batchStart + i];
+                var toolResult = await batchTasks[i].ConfigureAwait(false);
+                if (toolResult is null) {
+                    // 取消时未完成的工具调用补写 (aborted) — assistant 工具调用消息后必须有对应结果
+                    WriteAbortedToolResults(context, iterationResult.ToolCalls, scheduled.OriginalIndex, iterationResult.Content);
+                    throw new OperationCanceledException(cancellationToken);
+                }
+                var outcome = await ProcessToolResultAsync(context, cancellationToken, loopState, scheduled.Call,
+                    toolResult, firstCallNumber + i, iterationResult.Content, acc, roundGateSession).ConfigureAwait(false);
+                if (outcome == ToolResultOutcome.Failed) return ToolIterationOutcome.ReturnImmediately;
+                if (outcome == ToolResultOutcome.StopBatch) {
+                    stopProcessing = true;
+                    break;
+                }
+            }
+            // 工具调用序列循环检测 — 本批工具结果已写入历史，注入警告后进入下一轮。
+            if (HandleToolCallLoop(context, scheduledToolCalls.GetRange(batchStart, batchEnd - batchStart), loopDetection,
+                ref acc.LoopWarningCount, ref acc.LastToolSignature, ref acc.RepeatedToolCount)) {
+                loopState.Transit(QueryLoopOperation.Fail);
+                return ToolIterationOutcome.ReturnImmediately;
+            }
+            batchStart = batchEnd;
+        }
+        loopState.Transit(QueryLoopOperation.ToolsCompleted);
+        if (context.ShouldBreak) {
+            loopState.Transit(QueryLoopOperation.Fail);
+            return ToolIterationOutcome.BreakLoop;
+        }
+        loopState.Transit(QueryLoopOperation.ObservationCompleted);
+        return ToolIterationOutcome.ContinueLoop;
+    }
+
+    private static void PublishToolCallStarts(
+        QueryMiddlewareContext context, List<ScheduledToolCall> scheduledToolCalls,
+        int batchStart, int batchEnd, int firstCallNumber) {
+        for (var i = batchStart; i < batchEnd; i++) {
+            var toolCall = scheduledToolCalls[i].Call;
+            var callNumber = firstCallNumber + (i - batchStart);
+            context.ToolName = toolCall.ToolName;
+            context.HasToolCall = true;
+            context.PublishOutput(new QueryStreamChunk {
+                Type = AgentStreamChunkType.ToolCallStart,
+                ToolName = toolCall.ToolName,
+                ToolCallId = toolCall.ToolCallId,
+                ToolArguments = toolCall.RawArguments,
+                ToolCallNumber = callNumber
+            });
+        }
+    }
+
+    private async Task<ToolResultOutcome> ProcessToolResultAsync(
+        QueryMiddlewareContext context, CancellationToken cancellationToken, QueryLoopStateMachine loopState,
+        ToolCallRequest toolCall, ToolResult toolResult, int callNumber, string? assistantContent,
+        CoreLoopAccumulator acc, RoundGateSession roundGateSession) {
+        // TASK102/TASK132 轮次闸门：记录选择 → 更新状态机 → 把推荐与熔断提示并入工具结果
+        if (!toolResult.IsError && RoundGatePolicy.TryReadInvocation(toolCall.ToolName, toolCall.Arguments, toolCall.RawArguments, out var gateInvocation)) {
+            var gateStep = roundGateSession.Record(gateInvocation);
+            toolResult = AppendRoundGateAdvisory(toolResult, gateStep);
+            _logger?.LogInformation("[RoundGate] choice={Choice} recommended={Recommended} appeal={IsAppeal} fuse={Fuse}",
+                gateStep.Choice.ToValue(), gateStep.Recommendation.Choice.ToValue(),
+                gateStep.IsAppeal, gateStep.Fuse?.ForcedChoice.ToValue() ?? "-");
+        }
+        context.PublishOutput(QueryChunkFactory.BuildToolCallEndChunk(toolCall.ToolName, toolCall.ToolCallId, toolResult, callNumber));
+        await AddToolResultToHistory(context, toolCall, toolResult, assistantContent).ConfigureAwait(false);
+        // TASK071-C6 — 结构化输出捕获 + 合成工具调用计数 + 重试上限
+        if (toolResult.StructuredOutput is { } structuredOutput) context.StructuredOutputFromTool = structuredOutput;
+        if (toolCall.ToolName == SystemToolNameEnumConstants.SyntheticOutput) {
+            context.StructuredOutputCallCount++;
+            if (context.StructuredOutputCallCount >= context.MaxStructuredOutputRetries) {
+                _logger?.LogWarning("[QueryEngine] StructuredOutput 合成工具调用次数超限: {Count}/{Max}",
+                    context.StructuredOutputCallCount, context.MaxStructuredOutputRetries);
+                loopState.Transit(QueryLoopOperation.Fail);
+                context.PublishOutput(QueryChunkFactory.BuildStructuredOutputRetryExhaustedErrorChunk(context.MaxStructuredOutputRetries));
+                return ToolResultOutcome.Failed;
+            }
+        }
+        // 子代理 usage 累计 — agent 工具的 ToolResult.Usage 携带子代理 token 用量（含缓存命中）
+        if (toolResult.Usage is { } subagentUsage) acc.AddUsage(subagentUsage);
+        foreach (var hook in context.AfterToolCallHooks) {
+            await hook(context, cancellationToken).ConfigureAwait(false);
+        }
+        return context.ShouldBreak ? ToolResultOutcome.StopBatch : ToolResultOutcome.Continue;
     }
 
     /// <summary>

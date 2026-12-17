@@ -79,341 +79,359 @@ internal sealed class InputController(ReplShell host) {
     /// 键位表查询：单键 MatchAction / 序列 MatchSequence / 首键 IsSequenceStart；模态内部键保持硬编码）。</summary>
     public void HandleKeyPress(KeyPress key)
     {
+        if (HandlePreDispatchKey(key)) return;
+        if (TryRouteModalKey(key)) return;
+        if (TryHandleModeKey(key)) return;
+        if (TryHandleEditingShortcut(key)) return;
+        if (TryHandleBasicEditingKey(key)) return;
+        HandleCharOrPageKey(key);
+    }
 
-        // A7 接线 — 焦点事件拦截（DEC 1004 CSI I/O）：吞掉不分派（不插入字符），
-        // 更新失焦态 + 转发协调器（标题动画暂停/恢复）
-        if (key.Kind is KeyKind.FocusIn or KeyKind.FocusOut)
-        {
-            host._hostState.FocusBlurred = key.Kind == KeyKind.FocusOut;
-            host._hostState.TerminalStatus?.SetFocused(!host._hostState.FocusBlurred);
-            return;
-        }
-
-        // TASK066 C5+C6 接线 — 鼠标事件拦截（对齐焦点拦截先例）：吞掉不进按键链
-        //（不插字符/不清序列前缀 — 鼠标不是按键），路由模态互斥 + 滚轮滚动 + 选区交互
-        if (key.Kind == KeyKind.Mouse && key.Mouse is { } mouseEvent)
-        {
-            host.HandleMouseEvent(mouseEvent);
-            return;
-        }
-
-        // M2 序列前缀清除 — 非 ctrl 键（打字/箭头/Esc 等）插断序列前缀（B4 数据源化后清首键记录）：
-        // 防陈旧前缀被后续第二键误触序列（HandleCtrlKey 入口只清 ctrl 键路径）
-        if (!key.Ctrl && host._hostState.SequenceFirstKey is not null)
-        {
-            host._hostState.SequenceFirstKey = null;
-        }
-
-        // TASK109 P19 — inline 浏览态遇任意按键即退出（用户在浏览历史时开始操作输入 → 回到实时视图）；
-        // 键位语义不因浏览态改变（本拍照常分派，退出只影响帧高/滚动位置）
-        host.ExitInlineBrowse();
-
-        if (host._hostState.Permission.IsPending)
-        {
-            host.HandlePermissionKey(key);
-            return;
-        }
-
-        if (host._dialogs.CommandDialog.IsPending)
-        {
-            host.HandleCommandDialogKey(key);
-            return;
-        }
-
-        if (host._dialogs.AskQuestions.IsPending)
-        {
-            host.HandleAskQuestionKey(key);
-            return;
-        }
-
-        if (host._dialogs.ModelPicker.IsPending)
-        {
-            host.HandleModelPickerKey(key);
-            return;
-        }
-
-        // S12 四域接线 — 三对话框模态统一插位（ModelPicker 之后 Search 之前 — 任务契约链序：
-        // Permission > ModelPicker > 三对话框 > Search > Cursor > Suggestion > Transcript > Help > 编辑；
-        // 对话框互斥天然由链序保证 — 模态激活期间其余对话框触发键被本分支吞掉）
-        if (host._dialogs.ExportDialog is not null)
-        {
-            host.HandleExportDialogKey(key);
-            return;
-        }
-
-        if (host._dialogs.QuickOpenDialog is not null)
-        {
-            host.HandleQuickOpenKey(key);
-            return;
-        }
-
-        if (host._dialogs.GlobalSearchDialog is not null)
-        {
-            host.HandleGlobalSearchKey(key);
-            return;
-        }
-
-        if (host._dialogs.SessionPickerDialog is not null)
-        {
-            host.HandleSessionPickerKey(key);
-            return;
-        }
-
-        // TASK066 板块 D D8 — 空闲返回对话框模态（对齐 host._dialogs.ExportDialog 插位模式 —
-        // 三对话框之后 Search 之前：拦截提交挂载后吞全部按键，确认/取消后恢复编辑链）
-        if (host._dialogs.IdleReturnDialog is not null)
-        {
-            host.HandleIdleReturnKey(key);
-            return;
-        }
-
-        if (host._hostState.Search is not null)
-        {
-            host.HandleSearchKey(key);
-            return;
-        }
-
-        if (host._inputState.CursorNav.IsCursorActive)
-        {
-            host.HandleCursorNavKey(key);
-            return;
-        }
-
-        // M8-8 登记遗留收口 — 后台任务详情对话框模态（选中态 Enter 挂载，Esc/left 关闭 —
-        // 对齐 permission/modelPicker 模态优先先例）：插入选中态之前（对话框激活期间全部按键
-        // 路由到对话框分支吞掉；选中态保持激活，关闭后无缝回选中导航继续操作 — Enter 挂载
-        // 不可重入：本分支拦截 Enter 不再触发 ShowSelectedBackgroundTask）
-        if (host._dialogs.BackgroundTaskDetailOpen)
-        {
-            host.HandleBackgroundTaskDetailKey(key);
-            return;
-        }
-
-        // M8-8 登记遗留 — 后台任务面板选中导航模态（对齐 host._inputState.CursorNav 轻量模态形态 — 纯状态机
-        // 不新增对话框项）：置于光标导航之后（两模态互斥，光标导航优先 — 任务选中态激活时
-        // Shift+Up 等键在本分支被吞，不会误入光标导航）、补全之前（选中态吞全部字符键 —
-        // 模态语义，字符不进输入框不触发补全）
-        if (host._collab.View.BackgroundTasks.IsSelectionActive)
-        {
-            host.HandleBackgroundTaskSelectionKey(key);
-            return;
-        }
-
-        if (host.HandleSuggestionKey(key))
-        {
-            return;
-        }
-
-        if (host._transcript.IsActive)
-        {
-            host.HandleTranscriptKey(key);
-            return;
-        }
-
-        if (host._hostState.HelpOpen)
-        {
-            host.HandleHelpKey(key);
-            return;
-        }
-
-        if (host.IsHelpTrigger(key))
-        {
-            host.OpenHelpPanel();
-            return;
-        }
-
-        // TASK066 板块 E 连线 E3 — vim 键路由（插位：帮助触发之后、x 停止任务/全局 esc 键之前 —
-        // 基准 vim 层是输入组件最外包装 useVimInput.ts:175-295，模态/overlay 优先于输入组件，
-        // 上述全部模态分支先行 return 保证挂起时 vim 不劫持；'?' 帮助触发在前保持可达（基准
-        // NORMAL 态 '?' 经 useVimInput.ts:288-294 onChange('?') 间接路径仍触发帮助）；'x' 停止
-        // 任务被 vim 吞（基准 NORMAL 态 x 进命令状态机 executeX 空文本 no-op — 空闲空输入
-        // 停止入口 vim 开启时不可达，对齐基准）；INSERT 透传原编辑链（引擎仅记账）、NORMAL
-        // 拦截驱动命令状态机、Esc 分流见 TryHandleVimKey；vim 关闭（null）零行为变化
-        if (host._inputState.VimEngine is not null && host.TryHandleVimKey(key))
-        {
-            return;
-        }
-
-        // M8-8 后续 — 空闲态 x 停止后台任务（置于帮助面板之后：面板有 running 条目时 x 优先停止，
-        // 无 running 时 x 落入下方字符插入 — 打字语义不受影响）
-        if (host.IsStopTaskTrigger(key))
-        {
-            host.StopRunningBackgroundTask();
-            return;
-        }
-
-        // M8-8 登记遗留 — Shift+Down 进入后台任务面板选中态（基准 useBackgroundTaskNavigation.ts:181-189：
-        // 有后台任务时进入导航；与下方 Shift+Up 进消息光标导航对称）。门槛 = 空闲空输入 + 面板有
-        // running 条目（忙时/打字中不进入 — 回合中面板仍渲染但不可交互；无 running 落入下方
-        // 历史导航；不需停止委托 — 导航与查看无外部依赖，x 停止在选中态内降级无操作）
-        if (key is { Kind: KeyKind.DownArrow, Shift: true, Ctrl: false, Meta: false }
-            && !host.IsBusy
-            && host._inputState.Input.Text.Length == 0
-            && host._collab.View.BackgroundTasks.HasRunning)
-        {
-            host.BeginBackgroundTaskSelection();
-            return;
-        }
-
-        if (key is { Kind: KeyKind.UpArrow, Shift: true, Ctrl: false, Meta: false })
-        {
-            host.BeginCursorNavigation();
-            return;
-        }
-
-        // TASK066 B4 — esc 键识别走表（chat:cancel 默认绑定 escape — 用户表改绑/解绑即生效）；
-        // 语义分支保持不动：忙时排队弹回/双击打断（时间窗逻辑在 HandleEscape）、闲时清输入
-        //（输入框空/有内容语义分流沿用 — 只换键识别不换语义）
-        if (host._keybindings.MatchAction(KeybindingContext.Chat, key) == KeybindingAction.ChatCancel)
-        {
-            host.HandleEscape();
-            return;
-        }
-
-        // S12 四域接线 — ctrl+shift+p 快速打开 / ctrl+shift+f 全局搜索触发键位
-        //（键位语义参考 ctrl+o/ctrl+g 先例；置于 Ctrl 字符分派之前 — HandleCtrlKey 的
-        // "p"/"f" case 是既有编辑/滚动语义，Shift 叠加位是触发判定的区分键；
-        // 忙时/输入中文本均可打开 — 对话框挂滚动区不打断回合、输入草稿保留）
-        if (ReplShell.IsQuickOpenTrigger(key))
-        {
-            host.BeginQuickOpen();
-            return;
-        }
-
-        if (ReplShell.IsGlobalSearchTrigger(key))
-        {
-            host.BeginGlobalSearch();
-            return;
-        }
-
-        if (key.Ctrl && key.Kind is KeyKind.LeftArrow or KeyKind.RightArrow)
-        {
-            MoveWord(key.Kind == KeyKind.LeftArrow ? -1 : 1);
-            return;
-        }
-
-        if (key.Kind == KeyKind.Backspace)
-        {
-            if (key.Meta || key.Ctrl)
+    private bool HandlePreDispatchKey(KeyPress key)
+    {
+            // A7 接线 — 焦点事件拦截（DEC 1004 CSI I/O）：吞掉不分派（不插入字符），
+            // 更新失焦态 + 转发协调器（标题动画暂停/恢复）
+            if (key.Kind is KeyKind.FocusIn or KeyKind.FocusOut)
             {
-                host._inputState.Input.KillWordBefore();
-            }
-            else
-            {
-                host._inputState.Input.Backspace();
+                host._hostState.FocusBlurred = key.Kind == KeyKind.FocusOut;
+                host._hostState.TerminalStatus?.SetFocused(!host._hostState.FocusBlurred);
+                return true;
             }
 
-            return;
-        }
-
-        if (key.Kind == KeyKind.Delete)
-        {
-            if (key.Meta)
+            // TASK066 C5+C6 接线 — 鼠标事件拦截（对齐焦点拦截先例）：吞掉不进按键链
+            //（不插字符/不清序列前缀 — 鼠标不是按键），路由模态互斥 + 滚轮滚动 + 选区交互
+            if (key.Kind == KeyKind.Mouse && key.Mouse is { } mouseEvent)
             {
-                host._inputState.Input.KillToLineEnd();
-            }
-            else
-            {
-                host._inputState.Input.Delete();
+                host.HandleMouseEvent(mouseEvent);
+                return true;
             }
 
-            return;
-        }
+            // M2 序列前缀清除 — 非 ctrl 键（打字/箭头/Esc 等）插断序列前缀（B4 数据源化后清首键记录）：
+            // 防陈旧前缀被后续第二键误触序列（HandleCtrlKey 入口只清 ctrl 键路径）
+            if (!key.Ctrl && host._hostState.SequenceFirstKey is not null)
+            {
+                host._hostState.SequenceFirstKey = null;
+            }
 
-        if (key.Ctrl && key.Kind == KeyKind.Char)
-        {
-            HandleCtrlKey(key);
-            return;
-        }
+            // TASK109 P19 — inline 浏览态遇任意按键即退出（用户在浏览历史时开始操作输入 → 回到实时视图）；
+            // 键位语义不因浏览态改变（本拍照常分派，退出只影响帧高/滚动位置）
+            host.ExitInlineBrowse();
+        return false;
+    }
 
-        if (key.Meta && key.Kind == KeyKind.Char)
-        {
-            HandleMetaKey(key);
-            return;
-        }
+    private bool TryRouteModalKey(KeyPress key)
+    {
+            if (host._hostState.Permission.IsPending)
+            {
+                host.HandlePermissionKey(key);
+                return true;
+            }
 
+            if (host._dialogs.CommandDialog.IsPending)
+            {
+                host.HandleCommandDialogKey(key);
+                return true;
+            }
+
+            if (host._dialogs.AskQuestions.IsPending)
+            {
+                host.HandleAskQuestionKey(key);
+                return true;
+            }
+
+            if (host._dialogs.ModelPicker.IsPending)
+            {
+                host.HandleModelPickerKey(key);
+                return true;
+            }
+
+            // S12 四域接线 — 三对话框模态统一插位（ModelPicker 之后 Search 之前 — 任务契约链序：
+            // Permission > ModelPicker > 三对话框 > Search > Cursor > Suggestion > Transcript > Help > 编辑；
+            // 对话框互斥天然由链序保证 — 模态激活期间其余对话框触发键被本分支吞掉）
+            if (host._dialogs.ExportDialog is not null)
+            {
+                host.HandleExportDialogKey(key);
+                return true;
+            }
+
+            if (host._dialogs.QuickOpenDialog is not null)
+            {
+                host.HandleQuickOpenKey(key);
+                return true;
+            }
+
+            if (host._dialogs.GlobalSearchDialog is not null)
+            {
+                host.HandleGlobalSearchKey(key);
+                return true;
+            }
+
+            if (host._dialogs.SessionPickerDialog is not null)
+            {
+                host.HandleSessionPickerKey(key);
+                return true;
+            }
+
+            // TASK066 板块 D D8 — 空闲返回对话框模态（对齐 host._dialogs.ExportDialog 插位模式 —
+            // 三对话框之后 Search 之前：拦截提交挂载后吞全部按键，确认/取消后恢复编辑链）
+            if (host._dialogs.IdleReturnDialog is not null)
+            {
+                host.HandleIdleReturnKey(key);
+                return true;
+            }
+
+            if (host._hostState.Search is not null)
+            {
+                host.HandleSearchKey(key);
+                return true;
+            }
+
+            if (host._inputState.CursorNav.IsCursorActive)
+            {
+                host.HandleCursorNavKey(key);
+                return true;
+            }
+
+            // M8-8 登记遗留收口 — 后台任务详情对话框模态（选中态 Enter 挂载，Esc/left 关闭 —
+            // 对齐 permission/modelPicker 模态优先先例）：插入选中态之前（对话框激活期间全部按键
+            // 路由到对话框分支吞掉；选中态保持激活，关闭后无缝回选中导航继续操作 — Enter 挂载
+            // 不可重入：本分支拦截 Enter 不再触发 ShowSelectedBackgroundTask）
+            if (host._dialogs.BackgroundTaskDetailOpen)
+            {
+                host.HandleBackgroundTaskDetailKey(key);
+                return true;
+            }
+
+            // M8-8 登记遗留 — 后台任务面板选中导航模态（对齐 host._inputState.CursorNav 轻量模态形态 — 纯状态机
+            // 不新增对话框项）：置于光标导航之后（两模态互斥，光标导航优先 — 任务选中态激活时
+            // Shift+Up 等键在本分支被吞，不会误入光标导航）、补全之前（选中态吞全部字符键 —
+            // 模态语义，字符不进输入框不触发补全）
+            if (host._collab.View.BackgroundTasks.IsSelectionActive)
+            {
+                host.HandleBackgroundTaskSelectionKey(key);
+                return true;
+            }
+
+            if (host.HandleSuggestionKey(key))
+            {
+                return true;
+            }
+
+            if (host._transcript.IsActive)
+            {
+                host.HandleTranscriptKey(key);
+                return true;
+            }
+
+            if (host._hostState.HelpOpen)
+            {
+                host.HandleHelpKey(key);
+                return true;
+            }
+
+            if (host.IsHelpTrigger(key))
+            {
+                host.OpenHelpPanel();
+                return true;
+            }
+        return false;
+    }
+
+    private bool TryHandleModeKey(KeyPress key)
+    {
+            // TASK066 板块 E 连线 E3 — vim 键路由（插位：帮助触发之后、x 停止任务/全局 esc 键之前 —
+            // 基准 vim 层是输入组件最外包装 useVimInput.ts:175-295，模态/overlay 优先于输入组件，
+            // 上述全部模态分支先行 return 保证挂起时 vim 不劫持；'?' 帮助触发在前保持可达（基准
+            // NORMAL 态 '?' 经 useVimInput.ts:288-294 onChange('?') 间接路径仍触发帮助）；'x' 停止
+            // 任务被 vim 吞（基准 NORMAL 态 x 进命令状态机 executeX 空文本 no-op — 空闲空输入
+            // 停止入口 vim 开启时不可达，对齐基准）；INSERT 透传原编辑链（引擎仅记账）、NORMAL
+            // 拦截驱动命令状态机、Esc 分流见 TryHandleVimKey；vim 关闭（null）零行为变化
+            if (host._inputState.VimEngine is not null && host.TryHandleVimKey(key))
+            {
+                return true;
+            }
+
+            // M8-8 后续 — 空闲态 x 停止后台任务（置于帮助面板之后：面板有 running 条目时 x 优先停止，
+            // 无 running 时 x 落入下方字符插入 — 打字语义不受影响）
+            if (host.IsStopTaskTrigger(key))
+            {
+                host.StopRunningBackgroundTask();
+                return true;
+            }
+
+            // M8-8 登记遗留 — Shift+Down 进入后台任务面板选中态（基准 useBackgroundTaskNavigation.ts:181-189：
+            // 有后台任务时进入导航；与下方 Shift+Up 进消息光标导航对称）。门槛 = 空闲空输入 + 面板有
+            // running 条目（忙时/打字中不进入 — 回合中面板仍渲染但不可交互；无 running 落入下方
+            // 历史导航；不需停止委托 — 导航与查看无外部依赖，x 停止在选中态内降级无操作）
+            if (key is { Kind: KeyKind.DownArrow, Shift: true, Ctrl: false, Meta: false }
+                && !host.IsBusy
+                && host._inputState.Input.Text.Length == 0
+                && host._collab.View.BackgroundTasks.HasRunning)
+            {
+                host.BeginBackgroundTaskSelection();
+                return true;
+            }
+
+            if (key is { Kind: KeyKind.UpArrow, Shift: true, Ctrl: false, Meta: false })
+            {
+                host.BeginCursorNavigation();
+                return true;
+            }
+
+            // TASK066 B4 — esc 键识别走表（chat:cancel 默认绑定 escape — 用户表改绑/解绑即生效）；
+            // 语义分支保持不动：忙时排队弹回/双击打断（时间窗逻辑在 HandleEscape）、闲时清输入
+            //（输入框空/有内容语义分流沿用 — 只换键识别不换语义）
+            if (host._keybindings.MatchAction(KeybindingContext.Chat, key) == KeybindingAction.ChatCancel)
+            {
+                host.HandleEscape();
+                return true;
+            }
+
+            // S12 四域接线 — ctrl+shift+p 快速打开 / ctrl+shift+f 全局搜索触发键位
+            //（键位语义参考 ctrl+o/ctrl+g 先例；置于 Ctrl 字符分派之前 — HandleCtrlKey 的
+            // "p"/"f" case 是既有编辑/滚动语义，Shift 叠加位是触发判定的区分键；
+            // 忙时/输入中文本均可打开 — 对话框挂滚动区不打断回合、输入草稿保留）
+            if (ReplShell.IsQuickOpenTrigger(key))
+            {
+                host.BeginQuickOpen();
+                return true;
+            }
+
+            if (ReplShell.IsGlobalSearchTrigger(key))
+            {
+                host.BeginGlobalSearch();
+                return true;
+            }
+        return false;
+    }
+
+    private bool TryHandleEditingShortcut(KeyPress key)
+    {
+            if (key.Ctrl && key.Kind is KeyKind.LeftArrow or KeyKind.RightArrow)
+            {
+                MoveWord(key.Kind == KeyKind.LeftArrow ? -1 : 1);
+                return true;
+            }
+
+            if (key.Kind == KeyKind.Backspace)
+            {
+                if (key.Meta || key.Ctrl)
+                {
+                    host._inputState.Input.KillWordBefore();
+                }
+                else
+                {
+                    host._inputState.Input.Backspace();
+                }
+
+                return true;
+            }
+
+            if (key.Kind == KeyKind.Delete)
+            {
+                if (key.Meta)
+                {
+                    host._inputState.Input.KillToLineEnd();
+                }
+                else
+                {
+                    host._inputState.Input.Delete();
+                }
+
+                return true;
+            }
+
+            if (key.Ctrl && key.Kind == KeyKind.Char)
+            {
+                HandleCtrlKey(key);
+                return true;
+            }
+
+            if (key.Meta && key.Kind == KeyKind.Char)
+            {
+                HandleMetaKey(key);
+                return true;
+            }
+        return false;
+    }
+
+    private bool TryHandleBasicEditingKey(KeyPress key)
+    {
         switch (key.Kind)
         {
             case KeyKind.Return when key.Shift || key.Meta:
-                // S7 接线 — 基准 multiline：shift+enter 插入换行不提交（enter 才发送）；
-                // meta+enter 同为换行（基准 useTextInput.ts:257-265 meta||shift → insert '\n'）
                 host._inputState.Input.InsertNewline();
-                return;
+                return true;
             case KeyKind.Return when IsBackslashContinue():
-                // 7.11 — 基准 useTextInput.ts:249-256 bash 风格续行：光标前为 \ 时 Enter 删 \ 插换行
                 host._inputState.Input.Backspace();
                 host._inputState.Input.InsertNewline();
-                return;
+                return true;
             case KeyKind.Return:
                 host.Submit();
-                break;
+                return true;
             case KeyKind.BackTab:
                 host.CyclePermissionMode();
-                break;
+                return true;
             case KeyKind.LeftArrow:
                 host._inputState.Input.Left();
-                break;
+                return true;
             case KeyKind.RightArrow:
                 host._inputState.Input.Right();
-                break;
+                return true;
             case KeyKind.UpArrow when TryMoveInputVisual(-1):
-                // DSG044 L4 — 基准 useTextInput.ts:269-316 三级回退第一级：视觉行间细移
-                //（软折行内/跨逻辑行统一 — 视觉行序列全局有序），成功即消化；
-                // 首视觉行返回 false 落到下方历史导航（第三级回退）
-                return;
+                return true;
             case KeyKind.DownArrow when TryMoveInputVisual(1):
-                return;
+                return true;
             case KeyKind.UpArrow:
                 host.NavigateHistory(-1);
-                break;
+                return true;
             case KeyKind.DownArrow:
                 host.NavigateHistory(1);
-                break;
+                return true;
             case KeyKind.Home:
-                // DSG044 L4 — 视觉行 Home（基准 Cursor.ts:426-442：视觉行首/连按上跳）
                 host._inputState.Input.HomeVisual(host._sizeSource.Current.Cols);
-                break;
+                return true;
             case KeyKind.End:
                 host._inputState.Input.EndVisual(host._sizeSource.Current.Cols);
-                break;
+                return true;
             case KeyKind.Paste:
-                // E4 接线 — 粘贴分桶分派（对齐基准 usePasteHandler 分桶决策序）：
-                // 图片路径行走附件登记 + [Image #N] 占位，非图片行/降级行拼接走 InputBuffer.Paste
-                // 纯文本链（清洗 + 超阈值折叠登记 [Pasted text #N]，提交取 ExpandedText 全文）
                 HandlePaste(key.Input);
-                break;
-            case KeyKind.Char:
-                // TASK074 D1b — 空输入+!+Prompt mode → 切 Bash mode（对齐基准 PromptInput.tsx:869-887
-                // 空输入+! → onModeChange('bash') + 剥前缀进入态；不插入 ! 字符）
-                if (host._hostState.InputMode == InputMode.Prompt && host._inputState.Input.Text.Length == 0 && key.Input == "!")
-                {
-                    host.SetInputMode(InputMode.Bash);
-                    return;
-                }
-                if (key.Input.Length == 1)
-                {
-                    // 孤立代理码元（半个 emoji）不入缓冲 — 渲染/序列化会退化成 U+FFFD
-                    if (!char.IsSurrogate(key.Input[0]))
-                    {
-                        host._inputState.Input.Insert(key.Input[0]);
-                    }
-                }
-                else if (key.Input.Length == 2 && char.IsHighSurrogate(key.Input[0]) && char.IsLowSurrogate(key.Input[1]))
-                {
-                    host._inputState.Input.InsertText(key.Input);
-                }
+                return true;
+            default:
+                return false;
+        }
+    }
 
+    private void HandleCharOrPageKey(KeyPress key)
+    {
+        switch (key.Kind)
+        {
+            case KeyKind.Char:
+                HandleCharKey(key);
                 break;
             case KeyKind.PageUp:
-                // 8.11 — PageUp=行首（基准 useTextInput.ts:348-359 非全屏映射）
                 host._inputState.Input.Home();
                 break;
             case KeyKind.PageDown:
                 host._inputState.Input.End();
                 break;
-            default:
-                // Tab/Unknown — 输入域 no-op（对齐基准）
-                break;
+        }
+    }
+
+    private void HandleCharKey(KeyPress key)
+    {
+        if (host._hostState.InputMode == InputMode.Prompt && host._inputState.Input.Text.Length == 0 && key.Input == "!")
+        {
+            host.SetInputMode(InputMode.Bash);
+            return;
+        }
+        if (key.Input.Length == 1)
+        {
+            if (!char.IsSurrogate(key.Input[0])) host._inputState.Input.Insert(key.Input[0]);
+        }
+        else if (key.Input.Length == 2 && char.IsHighSurrogate(key.Input[0]) && char.IsLowSurrogate(key.Input[1]))
+        {
+            host._inputState.Input.InsertText(key.Input);
         }
     }
 

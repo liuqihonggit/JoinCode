@@ -23,14 +23,17 @@ internal static class ModelAvailabilityHint {
 
     /// <summary>
     /// 面板里「当前模型: 未设置」后的括号提示。
-    /// <paramref name="modelCount"/> 为 <c>null</c> 表示目录不可用/未装配（无法判断），保守给出原来的选择提示；
-    /// 只有目录明确为空（0）才不再叫用户去选一个不存在的模型。
     /// </summary>
-    public static string UnsetModelSuffix(string provider, int? modelCount) {
+    /// <param name="provider">当前供应商（用于判断是否 Hub 托管）。</param>
+    /// <param name="modelCount">目录模型数；<c>null</c> 表示目录不可用/未装配（无法判断），保守给出原来的选择提示；
+    /// 只有目录明确为空（0）才不再叫用户去选一个不存在的模型。</param>
+    /// <param name="includeStatusHint">在 /status 面板自身渲染时传 false — 不能叫用户「运行 /status」。</param>
+    public static string UnsetModelSuffix(string provider, int? modelCount, bool includeStatusHint = true) {
         if (modelCount == 0) {
-            return IsHubManaged(provider)
-                ? "Hub 没有下发可用模型，运行 /doctor 查看"
-                : "该供应商没有可用模型，运行 /status 查看密钥状态";
+            if (IsHubManaged(provider)) return "Hub 没有下发可用模型，运行 /doctor 查看";
+            return includeStatusHint
+                ? "该供应商没有可用模型，运行 /status 查看密钥状态"
+                : "该供应商没有可用模型，运行 /login 配置凭据";
         }
 
         return "用 /model <model-id> 选择";

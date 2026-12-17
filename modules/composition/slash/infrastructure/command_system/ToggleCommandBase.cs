@@ -26,6 +26,12 @@ public abstract class ToggleCommandBase : ChatCommandBase {
     protected virtual ToggleNullAction NullAction => ToggleNullAction.Toggle;
 
     /// <summary>
+    /// 显式 on/off 动作完成后是否再打印一次状态块 — 默认打印（Brief/Simple 等只靠状态块反馈结果）；
+    /// 动作分支已自行输出回执的命令应关闭，避免同一状态出现两份不同措辞。
+    /// </summary>
+    protected virtual bool PrintStatusAfterAction => true;
+
+    /// <summary>
     /// 执行命令 — 根据 ResolveToggleAction 结果分发到 On/Off/Default 三条分支，最后打印状态
     /// </summary>
     /// <param name="context">命令执行上下文</param>
@@ -49,7 +55,7 @@ public abstract class ToggleCommandBase : ChatCommandBase {
 
         // 参数被拒绝时不能继续打印「已启用/已禁用」：状态行读起来像动作已执行
         // （TASK231 真机：/brief on extra 先报未知参数，紧接着打「简要消息模式已禁用」）
-        if (printStatus)
+        if (printStatus && (action is not (ToggleAction.On or ToggleAction.Off) || PrintStatusAfterAction))
             await PrintStatusAsync(context).ConfigureAwait(false);
 
         return ChatCommandResult.Continue();

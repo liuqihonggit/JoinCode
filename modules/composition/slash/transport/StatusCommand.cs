@@ -158,7 +158,7 @@ public sealed class StatusCommand : ChatCommandBase {
     /// <summary>未选模型时给出下一步 — 只印一个「-」用户不知道是自己没配还是坏了；空目录时不再指向选不到的模型。</summary>
     private static string DescribeModel(string? model, string provider, int? modelCount) =>
         string.IsNullOrWhiteSpace(model) || model is "-" or "unknown"
-            ? $"未设置（{ModelAvailabilityHint.UnsetModelSuffix(provider, modelCount)}）"
+            ? $"未设置（{ModelAvailabilityHint.UnsetModelSuffix(provider, modelCount, includeStatusHint: false)}）"
             : model;
 
     /// <summary>按顺序取第一个非空白值 — 空串配置项不能挡住环境变量与默认值。</summary>

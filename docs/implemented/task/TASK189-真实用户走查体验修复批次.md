@@ -726,3 +726,34 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `/analyze`、`/compact`、`/install` 的帮助旗标仅验证不进入模型/确认流程；其正常业务路径沿用既有单测与既有走查记录。
 - 其余读命令（如 `/diag recent extra`、`/hooks test ... extra`）对多余参数仍按现状容忍（matcher 允许空格），本批未改变其契约。
 - 探针均使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`；本地 mock HTTP 服务仅在探针进程内监听 127.0.0.1 随机端口并随探针退出关闭。
+
+## 15. 续批十一（2026-12-18 状态输出走查，rebase #1073 后）
+
+### 15.1 问题清单（141–143）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 141 | `/fast off` 先回执「使用 primary model」再叠一层「当前模型: 未设置」，同一输出两行措辞冲突 | `ToggleCommandBase` 新增 `PrintStatusAfterAction` 钩子；Fast 关闭动作后状态块，on/off 只出单行回执 |
+| 142 | `/voice on` 录制中仍提示「使用 /voice on 开始录制」；状态查询在录制中同时给开始与停止两条相反指引 | Voice 关闭动作后状态块；`PrintStatusAsync` 按 `IsRecording` 只提示下一步（录制中只给 `/voice off`） |
+| 143 | `/status` 空模型目录时提示「运行 /status 查看密钥状态」，在 /status 面板内自我指涉 | `ModelAvailabilityHint.UnsetModelSuffix` 增加 `includeStatusHint`；/status 面板内改为「运行 /login 配置凭据」 |
+
+### 15.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 动作后状态块钩子 | ToggleCommandBase / FastCommand | ✅ | 桥探针：`/fast on` → 仅 `快速模式需要先设置主模型：/model <model-id>`；`/fast` → 状态块（当前模型: 未设置 + 先设置主模型提示）；`/fast off` → 仅 `快速模式: 已禁用 (使用 primary model)`；`FastCommandTest` 新增单行断言 |
+| 语音指引按录制态收敛 | VoiceCommand | ✅ | 桥探针：`/voice on` → 仅 `语音录制已开始，请说话...`；`/voice`（Recording）→ `录制中: 是` + 仅 `使用 /voice off 停止录制并识别`；`/voice off` → 仅 `语音录制已停止`；`VoiceCommandTest` 12/12 |
+| 面板内提示去自我指涉 | ModelAvailabilityHint / StatusCommand | ✅ | 桥探针 `/status` → `当前模型:   未设置（该供应商没有可用模型，运行 /login 配置凭据）`，不再出现「运行 /status」；`StatusCommandTest`/`ContextCommandTest`/`ModelCommandTest` 51/51 |
+| 回归测试 | 本批全部 | ✅ | Composition.Tests 1593/1593；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致`；JoinCode 全量重建 0 警告 0 错误 |
+
+### 15.3 提交记录（续批十一，rebase #1073 后）
+
+- `f83499ba2` fix: /fast on/off 不再重复输出冲突的状态块
+- `356a8b4fd` fix: /voice 录制回执与状态查询不再给出相反指引
+- `c50a4a968` fix: /status 未设置模型提示不再叫用户重跑 /status
+
+### 15.4 未验证路径 / 残余风险
+
+- `/assistant on/off` 与 `/proactive on/off` 动作后仍会附带状态块：前者展示下一步开关命令、后者被既有测试显式约定为「执行尾部应回显状态」，本批未改动。
+- `/voice` 只验证隔离 appdata 下的状态/提示文案与录制启停回执，未接入真实麦克风验证音频采集。
+- 本批工作期间 w3 被自动 rebase 到 #1073（事件订阅 token 化与弱事件移除），提交哈希为 rebase 后版本，已在最新基线上全量重建与复测。

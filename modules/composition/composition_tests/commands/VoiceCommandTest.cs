@@ -48,6 +48,7 @@ public sealed class VoiceCommandTest {
         result.IsHandled.Should().BeTrue();
         voice.Verify(v => v.StartRecordingAsync(It.IsAny<CancellationToken>()), Times.Once, "on 应启动录音");
         output.Should().Contain("语音录制已开始，请说话...");
+        output.Should().NotContain("使用 /voice on 开始录制", "已开始录制后不应再提示去开始录制");
     }
 
     [Theory]
@@ -74,6 +75,7 @@ public sealed class VoiceCommandTest {
         voice.Verify(v => v.StopRecordingAsync(It.IsAny<CancellationToken>()), Times.Once, "off 应停止录音");
         output.Should().Contain("语音录制已停止");
         output.Should().Contain("识别结果: 你好世界");
+        output.Should().NotContain("使用 /voice off 停止录制", "已停止录制后不应再提示去停止录制");
     }
 
     [Fact]
@@ -110,8 +112,8 @@ public sealed class VoiceCommandTest {
             "无参 NullAction=Status,不应启动录音");
         output.Should().Contain("语音服务状态: Recording");
         output.Should().Contain("录制中: 是");
-        output.Should().Contain("使用 /voice on 开始录制");
-        output.Should().Contain("使用 /voice off 停止录制并识别");
+        output.Should().Contain("使用 /voice off 停止录制并识别", "录制中只给停止指引");
+        output.Should().NotContain("使用 /voice on 开始录制", "录制中不应再提示开始录制");
     }
 
     [Fact]

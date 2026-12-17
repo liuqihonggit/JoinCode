@@ -72,6 +72,20 @@ public sealed class FastCommandTest {
         output.Should().NotContain("使用 /fast on 启用");
     }
 
+    [Fact]
+    public async Task Execute_Off_WithoutPrimaryModel_PrintsSingleStatusLine() {
+        var fastMode = new Mock<IFastModeService>();
+        fastMode.Setup(f => f.IsFastModeActive).Returns(false);
+        fastMode.Setup(f => f.FastModelId).Returns(string.Empty);
+        fastMode.Setup(f => f.PrimaryModelId).Returns(string.Empty);
+        var (cmd, context) = Arrange("off", fastMode: fastMode);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Split("快速模式:").Length.Should().Be(2, "off 已输出动作回执，不能再叠加一层不同措辞的状态块");
+        output.Should().NotContain("当前模型: 未设置");
+    }
+
     [Theory]
     [InlineData("enable")]
     [InlineData("1")]

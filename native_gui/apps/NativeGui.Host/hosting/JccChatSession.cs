@@ -71,7 +71,7 @@ internal sealed partial class JccChatSession : IJccChatSession {
             configService.SettingChanged += OnSettingChanged;
 
         // ADR 0177 需求⑤：引擎的活跃时钟在睡眠恢复时会报缺口，宿主据此主动告知用户"AI 已感知"。
-        // 时钟是进程级单例，订阅一次即可；DisposeAsync 里必须退订（门禁 JCC9308：事件源比订阅方活得久）。
+        // 时钟是进程级单例，订阅一次即可；DisposeAsync 里必须退订（ADR 0219：订阅 token 生命周期必须覆盖事件源寿命）。
         var toolMap = services.GetService<Services.SystemActuator.SessionToolMap>();
         if (toolMap is not null) {
             _toolClock = toolMap.Clock;

@@ -20,7 +20,7 @@ public sealed class JccChatSessionSuspendedTests {
         gaps.Should().ContainSingle().Which.Should().Be(TimeSpan.FromHours(3));
     }
 
-    /// <summary>释放后退订 —— 进程级时钟不能一直握住已关闭的会话（门禁 JCC9308 的语义）</summary>
+    /// <summary>释放后退订 —— 进程级时钟不能一直握住已关闭的会话（ADR 0219 订阅 token 语义）</summary>
     [Fact]
     public async Task Dispose_UnsubscribesFromClock() {
         var clock = new StubActiveClock();

@@ -19,7 +19,7 @@ public static class PluginErrors {
         $"  常见原因:" + Environment.NewLine +
         $"    · 资源未释放 → 确保所有 ObjectId 资源在 OnUnload 中释放" + Environment.NewLine +
         $"    · 后台任务未退出 → 用 ctx.RunBackgroundTask 而非裸 Task.Run" + Environment.NewLine +
-        $"    · 事件未注销 → 用 ctx.WeakSubscribe 而非原生 +=";
+        $"    · 事件未注销 → 改用 IDisposable 订阅凭证（Subscribe token）并在 Shutdown 释放，禁止原生 +=";
 
     /// <summary>LoadAsync 失败 — 引导检查返回值</summary>
     public static string LoadFailed(string pluginName, string error) =>
@@ -55,7 +55,7 @@ public static class PluginErrors {
         $"[INF-PLUGIN-ALC-LEAK] 插件 '{pluginName}' 的 ALC 在 10 次 GC 后仍未被回收。" + Environment.NewLine +
         $"  排错: 检查是否有强引用阻止 ALC 回收:" + Environment.NewLine +
         $"    · 跨插件强引用 → 使用服务代理(ctx.RegisterService)而非原始对象" + Environment.NewLine +
-        $"    · 静态事件未注销 → 使用 ctx.WeakSubscribe 而非原生 +=" + Environment.NewLine +
+        $"    · 静态事件未注销 → 改用 IDisposable 订阅凭证（Subscribe token）并在 Shutdown 释放，禁止原生 +=" + Environment.NewLine +
         $"    · 裸 Thread/Timer/Task.Run → 改用 ctx.RunBackgroundTask" + Environment.NewLine +
         $"    · 闭包捕获 ALC 内类型 → 检查后台任务是否长期持有插件类型实例";
 

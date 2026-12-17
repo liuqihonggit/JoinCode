@@ -60,6 +60,9 @@ public sealed class CompactCommand : ChatCommandBase {
                     var rewindResult = await contextManager.RewindLastTurnAsync(context.CancellationToken).ConfigureAwait(false);
                     if (rewindResult.RemovedCount == 0) break;
                     TerminalHelper.WriteLine($"上下文过长，自动精简后重试... ({attempt + 1}/{maxPtRetries})");
+                    // 回滚后必须重取消息：沿用旧快照会让重试仍按原历史判断空/算指标，回执的压缩数也对不上
+                    history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
+                    (messageCount, originalTokens) = CalculateOriginalMetrics(history);
                 }
             }
 

@@ -208,6 +208,27 @@ public sealed class CompactCommandTest {
     }
 
     [Fact]
+    public async Task Execute_PromptTooLongAfterRewind_RecomputesMetricsFromRefreshedHistory() {
+        var contextManager = new Mock<IChatContextManager>();
+        contextManager.Setup(m => m.RewindLastTurnAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RewindResult.Ok(RewindKind.TrimLastTurn, 2, 1));
+        var (cmd, context, chat, _) = Arrange(history: CreateHistory(), contextManager: contextManager);
+        var reduced = new List<ApiMessageRecord> { new() { Role = "user", Content = new string('a', 40) } };
+        chat.SetupSequence(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateHistory())
+            .ReturnsAsync(reduced);
+        chat.SetupSequence(c => c.CompactHistoryAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("prompt_too_long"))
+            .Returns(Task.CompletedTask);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("消息: 1 条已摘要", "回滚后重试必须按回滚后的历史重算指标，而不是沿用旧快照");
+        chat.Verify(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()), Times.Exactly(2),
+            "回滚后应重取一次消息列表");
+    }
+
+    [Fact]
     public void CalculateOriginalMetrics_EmptyHistory_ReturnsZero() {
         var (count, tokens) = CompactCommand.CalculateOriginalMetrics([]);
 

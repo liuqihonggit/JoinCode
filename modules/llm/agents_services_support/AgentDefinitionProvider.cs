@@ -14,7 +14,9 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
         _pluginAgentLoader = pluginAgentLoader;
         _actor = new DefinitionLoaderActor(this, logger);
         if (pluginAgentLoader is not null) {
+#pragma warning disable JCC9313 // 事件装配层：定义提供者与插件加载器同生命周期，事件源随宿主释放
             pluginAgentLoader.Changed += OnPluginAgentLoaderChanged;
+#pragma warning restore JCC9313
         }
     }
     private readonly IFileSystem _fs;

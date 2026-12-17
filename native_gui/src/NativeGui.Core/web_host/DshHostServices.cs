@@ -1,5 +1,7 @@
 namespace JoinCode.Gui.WebHost;
 
+#pragma warning disable JCC9313 // 事件装配层：UI 宿主绑定与窗口同生命周期（ADR 0219）
+
 /// <summary>
 /// DSH 宿主服务容器（ADR 0143）：聚合前端宿主协议背后的状态与能力，由 <see cref="DshWebHost"/> 创建、
 /// 注入 <see cref="DshRpcDispatcher"/> 与流式基线。M2 起把数据来源逐个换成本项目自有引擎，

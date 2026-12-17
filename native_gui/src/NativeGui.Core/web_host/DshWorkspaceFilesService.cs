@@ -1,5 +1,7 @@
 namespace JoinCode.Gui.WebHost;
 
+#pragma warning disable JCC9313 // 事件装配层：UI 宿主绑定与窗口同生命周期（ADR 0219）
+
 /// <summary>
 /// 工作区文件树服务（TASK058 P2-B1）：DSH 前端 sidebar-files 的 list/read/readBytes/stat 四一元方法后端。
 /// 根目录 = 会话 cwd（SessionInfo.ProjectPath）；path 接受相对路径或根内绝对路径（前端文件树发绝对路径），

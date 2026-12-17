@@ -1,5 +1,7 @@
 namespace JoinCode.Gui.WebHost;
 
+#pragma warning disable JCC9313 // 事件装配层：UI 宿主绑定与窗口同生命周期（ADR 0219）
+
 internal sealed partial class DshWebHost {
     /// <summary>WebSocket 流：回发打开帧产生的项，并登记需要持续推送的端点（session/follow）</summary>
     private async Task HandleStreamAsync(HttpListenerContext context) {

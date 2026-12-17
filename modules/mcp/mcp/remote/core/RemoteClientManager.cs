@@ -20,28 +20,26 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     private readonly FireAndForgetTracker _fft = new();
     private int _disposed;
 
-    /// <summary>单个远程客户端的事件订阅封装 — 字段持有 client 与 handler,Dispose 中取消订阅</summary>
+    /// <summary>单个远程客户端的事件订阅封装 — 字段持有订阅凭证,Dispose 中取消订阅</summary>
     private sealed class ClientEventSubscription {
-        private readonly IMcpClient _client;
-        private readonly EventHandler<McpNotificationReceivedEventArgs> _notificationHandler;
-        private readonly EventHandler<McpConnectionLostEventArgs> _connectionHandler;
+        private readonly IDisposable _notificationSubscription;
+        private readonly IDisposable _connectionSubscription;
 
         /// <summary>构造订阅封装 — 订阅 client 的通知与连接丢失事件</summary>
         public ClientEventSubscription(
             IMcpClient client,
             string clientId,
             RemoteClientManager owner) {
-            _client = client;
-            _notificationHandler = (_, args) => owner.OnClientNotificationReceived(clientId, args);
-            _connectionHandler = (_, args) => owner.OnClientConnectionLost(clientId, args);
-            _client.NotificationReceived += _notificationHandler;
-            _client.ConnectionLost += _connectionHandler;
+            _notificationSubscription = JoinCode.Abstractions.Mcp.Client.McpClientSubscriptions.SubscribeNotificationReceived(
+                client, (_, args) => owner.OnClientNotificationReceived(clientId, args));
+            _connectionSubscription = JoinCode.Abstractions.Mcp.Client.McpClientSubscriptions.SubscribeConnectionLost(
+                client, (_, args) => owner.OnClientConnectionLost(clientId, args));
         }
 
         /// <summary>取消订阅 client 的事件</summary>
         public void Dispose() {
-            _client.NotificationReceived -= _notificationHandler;
-            _client.ConnectionLost -= _connectionHandler;
+            _notificationSubscription.Dispose();
+            _connectionSubscription.Dispose();
         }
     }
 
@@ -206,15 +204,13 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         EventHandler<NetworkConnectivityChangedEventArgs> handler = (_, e) => {
             if (e.CurrentState != NetworkConnectivityState.Offline) tcs.TrySetResult(true);
         };
-        _networkService.StateChanged += handler;
+        using var subscription = _networkService.SubscribeStateChanged(handler);
         try {
             if (!_networkService.IsNetworkAvailable()) {
                 await tcs.Task.WaitAsync(FeatureFlagCatalog.GetTimeSpan("RemoteClientManager.WaitTimeoutMs"), ct).ConfigureAwait(false);
             }
         } catch (TimeoutException) {
             _logger.LogWarning("远程客户端重连:等待网络恢复超时(30s),继续重连");
-        } finally {
-            _networkService.StateChanged -= handler;
         }
 
         _logger.LogInformation("远程客户端重连:网络已恢复");

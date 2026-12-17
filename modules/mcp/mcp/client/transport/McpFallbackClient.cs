@@ -6,6 +6,9 @@ namespace McpClient;
 public sealed class McpFallbackClient : McpClientBase {
     private readonly McpServerConnectionConfig _config;
     private readonly McpTransportFallbackChain _chain;
+    private readonly IDisposable _messageSubscription;
+    private readonly IDisposable _errorSubscription;
+    private readonly IDisposable _fallbackSubscription;
 
     /// <summary>
     /// 构造 McpFallbackClient 实例。
@@ -27,9 +30,9 @@ public sealed class McpFallbackClient : McpClientBase {
             chainSpec.Transports, chainSpec.HealthChecks,
             fallbackConfig ?? TransportFallbackConfig.FromEnvironment(), logger);
 
-        _chain.MessageReceived += OnChainMessageReceived;
-        _chain.ErrorOccurred += OnChainError;
-        _chain.FallbackOccurred += OnChainFallback;
+        _messageSubscription = _chain.SubscribeMessageReceived(OnChainMessageReceived);
+        _errorSubscription = _chain.SubscribeErrorOccurred(OnChainError);
+        _fallbackSubscription = _chain.SubscribeFallbackOccurred(OnChainFallback);
     }
 
     /// <summary>底层传输回退链实例 — 暴露用于诊断与事件订阅。</summary>
@@ -144,9 +147,9 @@ public sealed class McpFallbackClient : McpClientBase {
     /// <returns>表示异步释放操作的任务。</returns>
     public override async ValueTask DisposeAsync() {
         await DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
-        _chain.MessageReceived -= OnChainMessageReceived;
-        _chain.ErrorOccurred -= OnChainError;
-        _chain.FallbackOccurred -= OnChainFallback;
+        _messageSubscription.Dispose();
+        _errorSubscription.Dispose();
+        _fallbackSubscription.Dispose();
         await _chain.DisposeAsync().ConfigureAwait(false);
         await _requestRegistry.DisposeAsync().ConfigureAwait(false);
     }

@@ -35,9 +35,9 @@ public sealed partial class StdioTransport : TransportBase, IMcpTransport {
         _logger = logger;
         _logger?.LogDebug("StdioTransport initialized");
 
-        // 订阅基类事件，桥接到 MCP 事件
-        base.ErrorOccurred += (_, e) =>
-            ErrorOccurred?.Invoke(this, new McpTransportErrorEventArgs { Exception = e.Exception, ConnectionId = "stdio" });
+        // 订阅基类事件，桥接到 MCP 事件（token 由 TransportBase.DisposeAsync 统一释放）
+        TrackSubscription(base.SubscribeErrorOccurred((_, e) =>
+            ErrorOccurred?.Invoke(this, new McpTransportErrorEventArgs { Exception = e.Exception, ConnectionId = "stdio" })));
     }
 
     /// <inheritdoc/>

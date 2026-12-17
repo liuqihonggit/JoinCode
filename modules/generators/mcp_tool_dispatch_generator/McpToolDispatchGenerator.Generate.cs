@@ -181,6 +181,26 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine("        var __list = new List<IToolHandler>(__root.GetArrayLength());");
         sb.AppendLine("        foreach (var __t in __root.EnumerateArray())");
         sb.AppendLine("        {");
+        AppendLazyHandlerParameterParsing(sb);
+        sb.AppendLine();
+        sb.AppendLine("            var __group = __t.GetProperty(\"g\");");
+        sb.AppendLine("            __list.Add(new LazyToolHandler(");
+        sb.AppendLine("                __t.GetProperty(\"n\").GetString()!,");
+        sb.AppendLine("                __t.GetProperty(\"d\").GetString() ?? \"\",");
+        sb.AppendLine("                new ToolSchema { Type = \"object\", Properties = __dict, Required = __required },");
+        sb.AppendLine("                ToolKindExtensions.FromValue(__t.GetProperty(\"k\").GetString() ?? \"mcp\") ?? ToolKind.System,");
+        sb.AppendLine("                __group.ValueKind == System.Text.Json.JsonValueKind.String ? __group.GetString() : null,");
+        sb.AppendLine("                __t.GetProperty(\"t\").GetString() == \"A\" ? ToolTimeoutPolicy.AbsoluteThreeMinutes : ToolTimeoutPolicy.None,");
+        sb.AppendLine("                __t.GetProperty(\"c\").GetString(),");
+        sb.AppendLine("                __t.GetProperty(\"b\").GetInt32(),");
+        sb.AppendLine("                __t.GetProperty(\"h\").GetString() ?? \"\",");
+        sb.AppendLine("                serviceProvider));");
+        sb.AppendLine("        }");
+        sb.AppendLine("        return __list;");
+        sb.AppendLine("    }");
+    }
+
+    private static void AppendLazyHandlerParameterParsing(StringBuilder sb) {
         sb.AppendLine("            var __params = __t.GetProperty(\"p\");");
         sb.AppendLine("            var __dict = new Dictionary<string, ToolSchemaProperty>(__params.GetArrayLength());");
         sb.AppendLine("            var __required = new List<string>();");
@@ -221,22 +241,6 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine("                }");
         sb.AppendLine("                if (__p[3].GetBoolean()) __required.Add(__name);");
         sb.AppendLine("            }");
-        sb.AppendLine();
-        sb.AppendLine("            var __group = __t.GetProperty(\"g\");");
-        sb.AppendLine("            __list.Add(new LazyToolHandler(");
-        sb.AppendLine("                __t.GetProperty(\"n\").GetString()!,");
-        sb.AppendLine("                __t.GetProperty(\"d\").GetString() ?? \"\",");
-        sb.AppendLine("                new ToolSchema { Type = \"object\", Properties = __dict, Required = __required },");
-        sb.AppendLine("                ToolKindExtensions.FromValue(__t.GetProperty(\"k\").GetString() ?? \"mcp\") ?? ToolKind.System,");
-        sb.AppendLine("                __group.ValueKind == System.Text.Json.JsonValueKind.String ? __group.GetString() : null,");
-        sb.AppendLine("                __t.GetProperty(\"t\").GetString() == \"A\" ? ToolTimeoutPolicy.AbsoluteThreeMinutes : ToolTimeoutPolicy.None,");
-        sb.AppendLine("                __t.GetProperty(\"c\").GetString(),");
-        sb.AppendLine("                __t.GetProperty(\"b\").GetInt32(),");
-        sb.AppendLine("                __t.GetProperty(\"h\").GetString() ?? \"\",");
-        sb.AppendLine("                serviceProvider));");
-        sb.AppendLine("        }");
-        sb.AppendLine("        return __list;");
-        sb.AppendLine("    }");
     }
 
     /// <summary>

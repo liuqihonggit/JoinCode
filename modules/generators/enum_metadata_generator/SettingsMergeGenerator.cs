@@ -176,6 +176,17 @@ public sealed class SettingsMergeGenerator : IIncrementalGenerator {
         sb.AppendLine($"        return new {classInfo.FullyQualifiedName}");
         sb.AppendLine("        {");
 
+        AppendMergedProperties(sb, classInfo);
+
+        sb.AppendLine("        };");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        // 生成辅助方法
+        GenerateMergeHelpers(sb, classInfo);
+    }
+
+    private static void AppendMergedProperties(StringBuilder sb, SettingsClassInfo classInfo) {
         foreach (var prop in classInfo.Properties) {
             if (prop.SkipMerge) continue;
 
@@ -234,13 +245,6 @@ public sealed class SettingsMergeGenerator : IIncrementalGenerator {
                 break;
             }
         }
-
-        sb.AppendLine("        };");
-        sb.AppendLine("    }");
-        sb.AppendLine();
-
-        // 生成辅助方法
-        GenerateMergeHelpers(sb, classInfo);
     }
 
     private static void GenerateMergeHelpers(StringBuilder sb, SettingsClassInfo classInfo) {

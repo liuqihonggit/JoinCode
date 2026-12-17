@@ -43,70 +43,85 @@ public sealed class CommandRegistrationGenerator : IIncrementalGenerator {
 
                 var attr = typeSymbol.GetAttributes()
                     .FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, chatCommandAttr));
-                if (attr is not null) {
-                    var namedArgs = attr.NamedArguments.ToDictionary(n => n.Key, n => n.Value);
-                    var name = GetNamedArgString(namedArgs, "Name")
-                        ?? attr.ConstructorArguments.ElementAtOrDefault(0).Value as string
-                        ?? typeSymbol.Name;
-
-                    // 提取 Category — 特性解耦，每个命令自己声明分类
-                    var categoryValue = GetNamedArg(namedArgs, "Category");
-                    string? categoryEnumName = null;
-                    if (!categoryValue.IsNull) {
-                        // 从枚举值获取成员名（如 ChatCommandCategory.Session → "Session"）
-                        if (categoryValue.Value is int categoryInt && categoryInt >= 0) {
-                            // 遍历枚举成员找到匹配的名称
-                            var categoryType = categoryValue.Type;
-                            if (categoryType is INamedTypeSymbol enumType) {
-                                foreach (var field in enumType.GetMembers().OfType<IFieldSymbol>()) {
-                                    if (field.ConstantValue is int fieldValue && fieldValue == categoryInt) {
-                                        categoryEnumName = field.Name;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    var description = GetNamedArgString(namedArgs, "Description") ?? "";
-                    var usage = GetNamedArgString(namedArgs, "Usage") ?? "";
-                    var argumentHint = GetNamedArgString(namedArgs, "ArgumentHint") ?? "";
-                    var isHidden = GetNamedArg(namedArgs, "IsHidden").Value is bool hiddenVal && hiddenVal;
-                    var isEnabled = GetNamedArg(namedArgs, "IsEnabled").Value is bool enabledVal ? enabledVal : true;
-                    var isAvailableWithoutLogin = GetNamedArg(namedArgs, "IsAvailableWithoutLogin").Value is bool availableVal && availableVal;
-                    var aliases = new List<string>();
-                    var aliasesValue = GetNamedArg(namedArgs, "Aliases");
-                    if (!aliasesValue.IsNull && aliasesValue.Kind == TypedConstantKind.Array) {
-                        foreach (var element in aliasesValue.Values) {
-                            if (element.Value is string alias)
-                                aliases.Add(alias);
-                        }
-                    }
-
-                    var args = new List<ChatCommandArgInfo>();
-                    if (chatCommandArgAttr is not null) {
-                        foreach (var a in typeSymbol.GetAttributes()) {
-                            if (SymbolEqualityComparer.Default.Equals(a.AttributeClass, chatCommandArgAttr))
-                                args.Add(ExtractArgInfo(a));
-                        }
-                    }
-
-                    results.Add(new CommandInfo(
-                        typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                        name,
-                        CommandType.ChatCommand,
-                        categoryEnumName,
-                        description,
-                        usage,
-                        aliases.ToArray(),
-                        isHidden,
-                        isEnabled,
-                        isAvailableWithoutLogin,
-                        argumentHint,
-                        args.ToArray()));
-                }
+                if (attr is not null)
+                    AddCommandInfo(typeSymbol, attr, chatCommandArgAttr, results);
             }
         }
+    }
+
+    private static void AddCommandInfo(
+        INamedTypeSymbol typeSymbol,
+        AttributeData attr,
+        INamedTypeSymbol? chatCommandArgAttr,
+        List<CommandInfo> results) {
+        var namedArgs = attr.NamedArguments.ToDictionary(n => n.Key, n => n.Value);
+        var name = GetNamedArgString(namedArgs, "Name")
+            ?? attr.ConstructorArguments.ElementAtOrDefault(0).Value as string
+            ?? typeSymbol.Name;
+
+        // 提取 Category — 特性解耦，每个命令自己声明分类
+        var categoryEnumName = ResolveCategoryEnumName(GetNamedArg(namedArgs, "Category"));
+
+        var description = GetNamedArgString(namedArgs, "Description") ?? "";
+        var usage = GetNamedArgString(namedArgs, "Usage") ?? "";
+        var argumentHint = GetNamedArgString(namedArgs, "ArgumentHint") ?? "";
+        var isHidden = GetNamedArg(namedArgs, "IsHidden").Value is bool hiddenVal && hiddenVal;
+        var isEnabled = GetNamedArg(namedArgs, "IsEnabled").Value is bool enabledVal ? enabledVal : true;
+        var isAvailableWithoutLogin = GetNamedArg(namedArgs, "IsAvailableWithoutLogin").Value is bool availableVal && availableVal;
+        var aliases = ExtractAliases(GetNamedArg(namedArgs, "Aliases"));
+        var args = ExtractArgInfos(typeSymbol, chatCommandArgAttr);
+
+        results.Add(new CommandInfo(
+            typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            name,
+            CommandType.ChatCommand,
+            categoryEnumName,
+            description,
+            usage,
+            aliases.ToArray(),
+            isHidden,
+            isEnabled,
+            isAvailableWithoutLogin,
+            argumentHint,
+            args.ToArray()));
+    }
+
+    private static string? ResolveCategoryEnumName(TypedConstant categoryValue) {
+        if (categoryValue.IsNull || categoryValue.Value is not int categoryInt || categoryInt < 0)
+            return null;
+
+        // 从枚举值获取成员名（如 ChatCommandCategory.Session → "Session"）
+        if (categoryValue.Type is not INamedTypeSymbol enumType)
+            return null;
+        foreach (var field in enumType.GetMembers().OfType<IFieldSymbol>()) {
+            if (field.ConstantValue is int fieldValue && fieldValue == categoryInt)
+                return field.Name;
+        }
+        return null;
+    }
+
+    private static List<string> ExtractAliases(TypedConstant aliasesValue) {
+        var aliases = new List<string>();
+        if (!aliasesValue.IsNull && aliasesValue.Kind == TypedConstantKind.Array) {
+            foreach (var element in aliasesValue.Values) {
+                if (element.Value is string alias)
+                    aliases.Add(alias);
+            }
+        }
+        return aliases;
+    }
+
+    private static List<ChatCommandArgInfo> ExtractArgInfos(
+        INamedTypeSymbol typeSymbol,
+        INamedTypeSymbol? chatCommandArgAttr) {
+        var args = new List<ChatCommandArgInfo>();
+        if (chatCommandArgAttr is not null) {
+            foreach (var a in typeSymbol.GetAttributes()) {
+                if (SymbolEqualityComparer.Default.Equals(a.AttributeClass, chatCommandArgAttr))
+                    args.Add(ExtractArgInfo(a));
+            }
+        }
+        return args;
     }
 
     private static string? GetNamedArgString(IReadOnlyDictionary<string, TypedConstant> namedArgs, string key)

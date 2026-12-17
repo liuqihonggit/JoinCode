@@ -132,6 +132,18 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
             .ThenBy(static e => e.TypeName, StringComparer.Ordinal)
             .ToList();
 
+        var emitted = FilterEmittableEntries(context, compilation, ordered, contracts);
+
+        context.AddSource(
+            $"PartCatalog_{SanitizeAssemblyName(assemblyName)}.g.cs",
+            SourceText.From(RenderCatalog(SanitizeAssemblyName(assemblyName), emitted), Encoding.UTF8));
+    }
+
+    private static List<PartEntry> FilterEmittableEntries(
+        SourceProductionContext context,
+        Compilation compilation,
+        List<PartEntry> ordered,
+        Dictionary<string, string> contracts) {
         var emitted = new List<PartEntry>(ordered.Count);
         var emittedServicePairs = new HashSet<(string Id, string TypeName)>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -177,9 +189,7 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
             emitted.Add(entry);
         }
 
-        context.AddSource(
-            $"PartCatalog_{SanitizeAssemblyName(assemblyName)}.g.cs",
-            SourceText.From(RenderCatalog(SanitizeAssemblyName(assemblyName), emitted), Encoding.UTF8));
+        return emitted;
     }
 
     /// <summary>

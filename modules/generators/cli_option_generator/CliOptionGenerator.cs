@@ -578,6 +578,12 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine("    };");
         sb.AppendLine();
 
+        AppendSchemaToJsonMethod(sb);
+
+        sb.AppendLine("}");
+    }
+
+    private static void AppendSchemaToJsonMethod(StringBuilder sb) {
         // 生成 ToJson() 方法 — Utf8JsonWriter 直接写 JSON，AOT 兼容，无需 JsonContext
         sb.AppendLine("    /// <summary>");
         sb.AppendLine("    /// 将 Properties 序列化为 JSON 字符串 — Utf8JsonWriter 直接写，AOT 兼容");
@@ -607,8 +613,6 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine("        writer.Flush();");
         sb.AppendLine("        return System.Text.Encoding.UTF8.GetString(stream.ToArray());");
         sb.AppendLine("    }");
-
-        sb.AppendLine("}");
     }
 
     private static void GenerateConstantsClass(StringBuilder sb, CliEnumInfo enumInfo) {

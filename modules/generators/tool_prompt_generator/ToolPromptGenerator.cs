@@ -63,6 +63,15 @@ internal sealed class ToolPromptGenerator : AttributeRegistrationGeneratorBase<T
         sb.AppendLine("public static partial class ToolPromptRegistration");
         sb.AppendLine("{");
 
+        AppendDetailedDescriptionMethods(sb, orderedInfos);
+        AppendGetAllToolPromptsMethod(sb, orderedInfos);
+
+        sb.AppendLine("}");
+
+        context.AddSource("ToolPromptRegistration.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
+    }
+
+    private static void AppendDetailedDescriptionMethods(StringBuilder sb, List<ToolPromptInfo> orderedInfos) {
         sb.AppendLine("    /// <summary>");
         sb.AppendLine("    /// 根据工具名称获取详细描述，无则返回 null");
         sb.AppendLine("    /// </summary>");
@@ -107,7 +116,9 @@ internal sealed class ToolPromptGenerator : AttributeRegistrationGeneratorBase<T
             sb.AppendLine("    }");
             sb.AppendLine();
         }
+    }
 
+    private static void AppendGetAllToolPromptsMethod(StringBuilder sb, List<ToolPromptInfo> orderedInfos) {
         sb.AppendLine("    /// <summary>");
         sb.AppendLine("    /// 获取所有已注册的工具提示词信息");
         sb.AppendLine("    /// </summary>");
@@ -120,9 +131,6 @@ internal sealed class ToolPromptGenerator : AttributeRegistrationGeneratorBase<T
         }
 
         sb.AppendLine("    }");
-        sb.AppendLine("}");
-
-        context.AddSource("ToolPromptRegistration.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
     }
 
     private enum ToolPromptCategoryValue {

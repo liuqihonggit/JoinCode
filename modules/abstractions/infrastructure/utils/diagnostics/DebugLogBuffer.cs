@@ -1,5 +1,7 @@
 namespace Infrastructure.Utils.Diagnostics;
 
+#pragma warning disable JCC9313 // 事件装配层：诊断缓冲与进程同生命周期，事件源为静态诊断总线
+
 /// <summary>
 /// 调试日志缓冲区 — 订阅 Diag.DiagnosticLineWritten 事件，捕获诊断输出到环形缓冲区
 /// </summary>

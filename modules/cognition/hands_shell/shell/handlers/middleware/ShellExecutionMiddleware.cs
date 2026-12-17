@@ -54,9 +54,11 @@ public sealed partial class ShellExecutionMiddleware : ServiceEntity, IShellMidd
         context.ExecutingContext = cmdContext;
 
         if (cmdContext is SystemActuatorCommandContext actuatorCtx) {
+#pragma warning disable JCC9313 // 事件装配层：命令执行上下文与本次命令同生命周期，无需跨对象持有
             actuatorCtx.Backgrounded += (ctx, taskId) => {
                 _ = _registry.RegisterContextAsync(ctx, context.WorkingDirectory, cancellationToken: default);
             };
+#pragma warning restore JCC9313
         }
 
         _foregroundTaskRegistry?.Register(cmdContext);

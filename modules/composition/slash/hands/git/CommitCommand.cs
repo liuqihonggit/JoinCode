@@ -29,14 +29,7 @@ public sealed class CommitCommand : ChatCommandBase {
 
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var normalizedArgs = ChatCommandBase.GetNormalizedArgs(context);
-        if (ChatCommandBase.IsHelpFlag(normalizedArgs)) {
-            TerminalHelper.WriteLine($"用法: {Usage}");
-            TerminalHelper.WriteLine("示例: /commit fix: 修正登录超时；省略消息时自动生成建议提交信息");
-            return ChatCommandResult.Continue();
-        }
-        // --amend/--no-verify 等旗标不被支持：不能当成提交消息，更不能让人以为已生效
-        if (normalizedArgs.StartsWith('-')) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {normalizedArgs}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+        if (TryHandlePreflightArguments(normalizedArgs)) {
             return ChatCommandResult.Continue();
         }
 
@@ -81,19 +74,36 @@ public sealed class CommitCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        await CommitAndReportAsync(context, fs, gitRunner, message).ConfigureAwait(false);
+        return ChatCommandResult.Continue();
+    }
+
+    private bool TryHandlePreflightArguments(string normalizedArgs) {
+        if (ChatCommandBase.IsHelpFlag(normalizedArgs)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /commit fix: 修正登录超时；省略消息时自动生成建议提交信息");
+            return true;
+        }
+        // --amend/--no-verify 等旗标不被支持：不能当成提交消息，更不能让人以为已生效
+        if (normalizedArgs.StartsWith('-')) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {normalizedArgs}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return true;
+        }
+        return false;
+    }
+
+    private static async Task CommitAndReportAsync(
+        ChatCommandContext context, IFileSystem fs, IGitCommandRunner gitRunner, string message) {
         // 对齐 TS: Git Safety Protocol — 不使用 --no-verify、不使用 --amend
-        var addResult = await RunGitCommandAsync("add -A", context.CancellationToken, fs, gitRunner).ConfigureAwait(false);
+        _ = await RunGitCommandAsync("add -A", context.CancellationToken, fs, gitRunner).ConfigureAwait(false);
         var escapedMessage = message.Replace("\"", "\\\"");
         var commitResult = await RunGitCommandAsync($"commit -m \"{escapedMessage}\"", context.CancellationToken, fs, gitRunner).ConfigureAwait(false);
-
         if (commitResult.Contains("error") || commitResult.Contains("fatal")) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}提交失败: {commitResult}{AnsiStyleEnumConstants.Reset}");
-        } else {
-            TerminalHelper.WriteLine($"{TerminalColors.Success}提交成功！{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.WriteLine(commitResult);
+            return;
         }
-
-        return ChatCommandResult.Continue();
+        TerminalHelper.WriteLine($"{TerminalColors.Success}提交成功！{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine(commitResult);
     }
 
     private static bool TryBlockForReadDisclosure(ChatCommandContext context) {

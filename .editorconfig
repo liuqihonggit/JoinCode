@@ -314,12 +314,12 @@ dotnet_diagnostic.JCC11003.severity = suggestion
 [**/benchmarks/**]
 dotnet_diagnostic.JCC11003.severity = suggestion
 
-#### NASA Power of 10 规则组（ADR 0218）：新规则一律 suggestion 观察档上架（ADR 0205 §2.3） ####
+#### NASA Power of 10 规则组（ADR 0218）：存量已于 TASK296 清零，按 ADR 0205 §2.3 棘轮升 error 闸门 ####
 #### JCC9501 禁 goto 与直接递归（规则1）；JCC9504 函数体 ≤60 行（规则4）。 ####
-#### 存量（goto 3 处、超 60 行方法 359 个）先观察，清零后按任务文档逐条升档；禁止点豁免。 ####
+#### 禁止点豁免；任何新违规必须在提交前拆分为结构化控制流/私有 helper 或迭代实现。 ####
 [*.cs]
-dotnet_diagnostic.JCC9501.severity = suggestion
-dotnet_diagnostic.JCC9504.severity = suggestion
+dotnet_diagnostic.JCC9501.severity = error
+dotnet_diagnostic.JCC9504.severity = error
 #### 事件订阅 token 化（ADR 0219）：生产代码已清零，升 error 闸门（ADR 0205 棘轮） ####
 #### JCC9313 禁止本解决方案源码 event += / -=；JCC9314 订阅凭证不得丢弃。 ####
 #### 测试工程仍处于 P4 观察期，路径级降为 suggestion；清零后再移除覆盖。 ####

@@ -314,13 +314,20 @@ internal sealed class DshSettingsStore {
 
     /// <summary>把对象树摊平成段路径 → 值（叶子含数组/标量；空对象不产生条目）</summary>
     private static void Flatten(JsonElement value, string prefix, Dictionary<string, JsonElement> entries) {
-        if (value.ValueKind == JsonValueKind.Object) {
-            foreach (var field in value.EnumerateObject()) {
-                Flatten(field.Value, prefix.Length == 0 ? field.Name : prefix + "/" + field.Name, entries);
+        var stack = new Stack<(JsonElement Value, string Prefix)>();
+        stack.Push((value, prefix));
+        while (stack.Count > 0) {
+            var (current, path) = stack.Pop();
+            if (current.ValueKind == JsonValueKind.Object) {
+                var fields = current.EnumerateObject().ToArray();
+                for (var i = fields.Length - 1; i >= 0; i--) {
+                    var field = fields[i];
+                    stack.Push((field.Value, path.Length == 0 ? field.Name : path + "/" + field.Name));
+                }
+                continue;
             }
-            return;
+            entries[path] = current.Clone();
         }
-        entries[prefix] = value.Clone();
     }
 
     /// <summary>删除某字段及其全部子路径</summary>
@@ -530,19 +537,37 @@ internal sealed class DshSettingsStore {
         return document.RootElement.Clone();
     }
 
-    /// <summary>递归写一层对象；同键既有叶子又有子树时以子树为准</summary>
+    /// <summary>迭代写对象树；同键既有叶子又有子树时以子树为准</summary>
     private static void WriteLevel(Utf8JsonWriter writer, (string[] Segments, JsonElement Value)[] entries, int depth) {
         writer.WriteStartObject();
-        foreach (var group in entries.GroupBy(entry => entry.Segments[depth]).OrderBy(group => group.Key, StringComparer.Ordinal)) {
-            var branches = group.Where(entry => entry.Segments.Length > depth + 1).ToArray();
-            writer.WritePropertyName(group.Key);
-            if (branches.Length > 0) {
-                WriteLevel(writer, branches, depth + 1);
+        var stack = new Stack<((string[] Segments, JsonElement Value)[] Entries, int Depth,
+            List<(string Key, (string[] Segments, JsonElement Value)[] Items)> Groups, int NextIndex)>();
+        stack.Push((entries, depth, GroupEntriesAtDepth(entries, depth), 0));
+        while (stack.Count > 0) {
+            var (items, level, groups, nextIndex) = stack.Pop();
+            if (nextIndex >= groups.Count) {
+                writer.WriteEndObject();
                 continue;
             }
-            group.First().Value.WriteTo(writer);
+            var group = groups[nextIndex];
+            stack.Push((items, level, groups, nextIndex + 1));
+            writer.WritePropertyName(group.Key);
+            var branches = group.Items.Where(entry => entry.Segments.Length > level + 1).ToArray();
+            if (branches.Length > 0) {
+                writer.WriteStartObject();
+                stack.Push((branches, level + 1, GroupEntriesAtDepth(branches, level + 1), 0));
+                continue;
+            }
+            group.Items[0].Value.WriteTo(writer);
         }
-        writer.WriteEndObject();
+    }
+
+    private static List<(string Key, (string[] Segments, JsonElement Value)[] Items)> GroupEntriesAtDepth(
+        (string[] Segments, JsonElement Value)[] entries, int depth) {
+        return entries.GroupBy(entry => entry.Segments[depth])
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => (group.Key, group.ToArray()))
+            .ToList();
     }
 
     /// <summary>单命名空间状态</summary>

@@ -55,6 +55,7 @@ public sealed class TagCommand : ChatCommandBase {
     }
 
     private static Task<ChatCommandResult> HandleTagMutationAsync(ChatCommandContext context, ISessionTagService? tagService, string? tagName, string action) {
+        tagName = tagName is null ? null : ChatCommandBase.Unquote(tagName);
         if (ChatCommandBase.IsHelpFlag(tagName)) {
             PrintUsage();
             return Task.FromResult(ChatCommandResult.Continue());

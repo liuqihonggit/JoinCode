@@ -287,10 +287,11 @@ public sealed class MemoryCommand : ChatCommandBase {
                     error = "选项 --type 缺少取值。用法: /memory add <内容> [--type <User|Feedback|Project|Reference>] [--tags <标签1,标签2>]";
                     return false;
                 }
-                var parsedType = MemoryTypeExtensions.FromValue(args[++i]);
+                var typeValue = ChatCommandBase.Unquote(args[++i]);
+                var parsedType = MemoryTypeExtensions.FromValue(typeValue);
                 if (parsedType is null) {
                     content = string.Empty;
-                    error = $"不支持的类型: {args[i]}。支持: User, Feedback, Project, Reference";
+                    error = $"不支持的类型: {typeValue}。支持: User, Feedback, Project, Reference";
                     return false;
                 }
                 type = parsedType.Value;
@@ -301,7 +302,7 @@ public sealed class MemoryCommand : ChatCommandBase {
                     error = "选项 --tags 缺少取值。用法: /memory add <内容> [--type <类型>] [--tags <标签1,标签2>]";
                     return false;
                 }
-                tags = args[++i].Split(',').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+                tags = ChatCommandBase.Unquote(args[++i]).Split(',').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
                 if (tags.Count == 0) {
                     content = string.Empty;
                     error = "选项 --tags 至少需要一个标签（格式: 标签1,标签2）";
@@ -319,7 +320,7 @@ public sealed class MemoryCommand : ChatCommandBase {
             }
         }
 
-        content = string.Join(" ", contentParts).Trim();
+        content = ChatCommandBase.Unquote(string.Join(" ", contentParts).Trim());
         return true;
     }
 
@@ -371,7 +372,7 @@ public sealed class MemoryCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}{L.T(StringKey.HostMemorySearchUsage)}{AnsiStyleEnumConstants.Reset}");
             return;
         }
-        if (ChatCommandBase.IsHelpFlag(args[1])) {
+        if (ChatCommandBase.IsHelpFlag(ChatCommandBase.Unquote(args[1]))) {
             TerminalHelper.WriteLine("用法: /memory search <关键词> [--type <类型>]");
             TerminalHelper.WriteLine("示例: /memory search 项目规则；/memory search 偏好 --type Feedback");
             return;
@@ -383,7 +384,7 @@ public sealed class MemoryCommand : ChatCommandBase {
             return;
         }
 
-        var query = args[1];
+        var query = ChatCommandBase.Unquote(args[1]);
         if (!TryParseSearchOptions(args, out var category)) {
             return;
         }

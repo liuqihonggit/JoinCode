@@ -234,6 +234,20 @@ public sealed class TagCommandTest {
     }
 
     [Fact]
+    public async Task Execute_AddAndRemove_QuotedName_StripsOuterQuotes() {
+        var (cmd, tagService, context) = Arrange(arguments: "add \"quoted tag\"");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        tagService.Verify(t => t.AddTag("test-session", "quoted tag"), Times.Once, "shell 风格外层引号不应成为标签内容");
+        output.Should().Contain("已添加标签: quoted tag");
+
+        var (removeCmd, removeService, removeContext) = Arrange(arguments: "remove \"quoted tag\"");
+        await CommandTestHarness.CaptureOutputAsync(() => removeCmd.ExecuteAsync(removeContext));
+        removeService.Verify(t => t.RemoveTag("test-session", "quoted tag"), Times.Once);
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new TagCommand();
         cmd.Name.Should().Be("tag");

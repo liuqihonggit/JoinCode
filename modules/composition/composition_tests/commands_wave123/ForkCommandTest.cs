@@ -135,6 +135,22 @@ public sealed class ForkCommandTest {
     }
 
     [Fact]
+    public async Task Execute_QuotedCustomTitle_StripsOuterQuotes() {
+        var transcript = new Mock<ITranscriptService>();
+        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<TranscriptEntry> { Entry("user", "Hello World") });
+        transcript.Setup(t => t.AppendEntriesAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        var (cmd, context, _) = Arrange(arguments: "\"带 空格 分支\"", transcript: transcript);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("带 空格 分支 (Branch)");
+        output.Should().NotContain("\"带 空格 分支\"", "分支标题不留 shell 风格外层引号");
+    }
+
+    [Fact]
     public async Task Execute_LongFirstPrompt_TruncatesTitleWithEllipsis() {
         var longPrompt = new string('x', 150);
         var transcript = new Mock<ITranscriptService>();

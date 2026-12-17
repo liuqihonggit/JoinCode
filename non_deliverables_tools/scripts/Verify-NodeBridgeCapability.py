@@ -58,8 +58,10 @@ def main() -> int:
     if wire is None:
         problems.append(f"接线文件缺失: {WIRE}")
     else:
-        # 4. 挂真生命周期事件。
-        if "PluginLoaded +=" not in wire or "PluginUnloading +=" not in wire:
+        # 4. 挂真生命周期事件。ADR 0219 后允许 Set/Subscribe 凭证形态。
+        has_loaded = "PluginLoaded +=" in wire or ".SubscribePluginLoaded(" in wire
+        has_unloading = "PluginUnloading +=" in wire or ".SubscribePluginUnloading(" in wire
+        if not (has_loaded and has_unloading):
             problems.append("桥接未挂 PluginLoaded/PluginUnloading 事件 —— 不是真生命周期")
         if "nodeBridge.OnPluginLoaded" not in wire or "nodeBridge.OnPluginUnloading" not in wire:
             problems.append("桥接事件未调用 PluginNodeBridge 的装卸方法")

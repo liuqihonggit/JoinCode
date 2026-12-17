@@ -25,39 +25,9 @@ public sealed class LoginCommand : ChatCommandBase {
             PrintLoginStatus(context, args);
             return ChatCommandResult.Continue();
         }
-        // 先分离旗标再定供应商：provider 可省略，/login --oauth 应在交互终端走选择器，
-        // 而不是把 "--oauth" 当成供应商名报「不支持的提供商」。
-        var useOAuth = false;
-        var positional = new List<string>();
-        foreach (var arg in args) {
-            if (arg.Equals("--oauth", StringComparison.OrdinalIgnoreCase) || arg.Equals("-o", StringComparison.OrdinalIgnoreCase)) {
-                useOAuth = true;
-            } else {
-                positional.Add(arg);
-            }
-        }
-
-        // 登录会写入/覆盖凭据：拼错的旗标（如 --oauth2）不能被静默忽略后走 API Key 登录。
-        var unknownFlags = positional.Where(a => a.StartsWith('-')).ToArray();
-        if (unknownFlags.Length > 0) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', unknownFlags)}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+        if (!TryResolveLoginTarget(context, args, Usage, out var useOAuth, out var providerName)) {
             return ChatCommandResult.Continue();
         }
-
-        if (positional.Count > 1) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', positional[1..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
-            return ChatCommandResult.Continue();
-        }
-
-        var providerArg = positional.Count == 1 ? positional[0].ToLowerInvariant() : null;
-        if (providerArg is null && (context.Prompt is null || context.ReadPassword is null)) {
-            PrintProviderListHelp(context, prefix: "当前环境没有交互式输入通道，请显式指定供应商",
-                hint: "用法: /login <provider>；查看登录状态: /login status；在交互式终端直接运行 /login 可按列表选择。",
-                errorColor: TerminalColors.Warning);
-            return ChatCommandResult.Continue();
-        }
-
-        var providerName = providerArg ?? PickProviderName(context);
 
         var definition = ResolveProviderDefinition(context, providerName);
         if (definition is null) {
@@ -82,6 +52,46 @@ public sealed class LoginCommand : ChatCommandBase {
             eventConsumer?.OnAuthStatus(isAuthenticating: false, error: "登录失败");
         }
         return ChatCommandResult.Continue();
+    }
+
+    private static bool TryResolveLoginTarget(ChatCommandContext context, string[] args, string usage, out bool useOAuth, out string providerName) {
+        // 先分离旗标再定供应商：provider 可省略，/login --oauth 应在交互终端走选择器，
+        // 而不是把 "--oauth" 当成供应商名报「不支持的提供商」。
+        useOAuth = false;
+        var positional = new List<string>();
+        foreach (var arg in args) {
+            if (arg.Equals("--oauth", StringComparison.OrdinalIgnoreCase) || arg.Equals("-o", StringComparison.OrdinalIgnoreCase)) {
+                useOAuth = true;
+            } else {
+                positional.Add(arg);
+            }
+        }
+
+        // 登录会写入/覆盖凭据：拼错的旗标（如 --oauth2）不能被静默忽略后走 API Key 登录。
+        var unknownFlags = positional.Where(a => a.StartsWith('-')).ToArray();
+        if (unknownFlags.Length > 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', unknownFlags)}。用法: {usage}{AnsiStyleEnumConstants.Reset}");
+            providerName = string.Empty;
+            return false;
+        }
+
+        if (positional.Count > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', positional[1..])}。用法: {usage}{AnsiStyleEnumConstants.Reset}");
+            providerName = string.Empty;
+            return false;
+        }
+
+        var providerArg = positional.Count == 1 ? positional[0].ToLowerInvariant() : null;
+        if (providerArg is null && (context.Prompt is null || context.ReadPassword is null)) {
+            PrintProviderListHelp(context, prefix: "当前环境没有交互式输入通道，请显式指定供应商",
+                hint: "用法: /login <provider>；查看登录状态: /login status；在交互式终端直接运行 /login 可按列表选择。",
+                errorColor: TerminalColors.Warning);
+            providerName = string.Empty;
+            return false;
+        }
+
+        providerName = providerArg ?? PickProviderName(context);
+        return true;
     }
 
     private static void PrintLoginStatus(ChatCommandContext context, string[] args) {

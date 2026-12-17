@@ -61,16 +61,21 @@ public sealed class ForkCommand : ChatCommandBase {
             await transcriptService.AppendEntriesAsync(
                 forkSessionId, forkEntries, context.CancellationToken).ConfigureAwait(false);
 
-            var firstPrompt = DeriveFirstPrompt(mainEntries);
-            var baseName = !string.IsNullOrEmpty(customTitle) ? customTitle : firstPrompt;
-            var effectiveTitle = $"{baseName} (Branch)";
-
-            WriteForkSummary(forkSessionId, effectiveTitle, forkEntries.Count, currentSessionId);
+            WriteForkCompletion(forkSessionId, customTitle, mainEntries, forkEntries, currentSessionId);
         } catch (Exception ex) {
             ChatCommandBase.HandleError("创建分支", ex);
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private static void WriteForkCompletion(
+        string forkSessionId, string customTitle, List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> mainEntries,
+        List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> forkEntries, string currentSessionId) {
+        var firstPrompt = DeriveFirstPrompt(mainEntries);
+        var baseName = !string.IsNullOrEmpty(customTitle) ? customTitle : firstPrompt;
+        var effectiveTitle = $"{baseName} (Branch)";
+        WriteForkSummary(forkSessionId, effectiveTitle, forkEntries.Count, currentSessionId);
     }
 
     private static List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> BuildForkEntries(

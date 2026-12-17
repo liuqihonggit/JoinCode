@@ -72,17 +72,22 @@ public sealed class CompactCommand : ChatCommandBase {
             }
 
             // 最终失败
-            try {
-                var result = await TryCompactAndReportAsync(history, context, customInstructions, messageCount, originalTokens, renderSummary: false).ConfigureAwait(false);
-                return result ?? ChatCommandResult.Continue();
-            } catch (Exception ex) {
-                HandleError("生成摘要", ex);
-            }
-
-            return ChatCommandResult.Continue();
+            return await TryFinalCompactAsync(history, context, customInstructions, messageCount, originalTokens).ConfigureAwait(false);
         } finally {
             // 对齐基准侧 commands/compact/compact.ts:226 — 压缩结束时清除 status
             eventConsumer?.OnStatus(null);
+        }
+    }
+
+    private async Task<ChatCommandResult> TryFinalCompactAsync(
+        IReadOnlyList<ApiMessageRecord> history, ChatCommandContext context,
+        string customInstructions, int messageCount, int originalTokens) {
+        try {
+            var result = await TryCompactAndReportAsync(history, context, customInstructions, messageCount, originalTokens, renderSummary: false).ConfigureAwait(false);
+            return result ?? ChatCommandResult.Continue();
+        } catch (Exception ex) {
+            HandleError("生成摘要", ex);
+            return ChatCommandResult.Continue();
         }
     }
 

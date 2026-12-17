@@ -258,186 +258,222 @@ public sealed partial class SessionController {
 
         // TASK135 — 本回合 hook 旁白出口：一切 hook 事件（UserPromptSubmit 走既有两条链，通道内跳过）
         // 的 systemMessage 都在这里落到用户可见的 SystemNotice；只上屏、不进 fullResponse。
-        // 捕获覆盖本方法所有 return/catch 出口，回合结束后到达的后台 hook 因上下文无捕获而静默丢弃。
         using var hookNoticeCapture = HookSystemMessageChannel.BeginCapture(notice => {
             Diag.WriteLine($"[HOOK-NOTICE] {notice.Length} chars");
             _deps.Consumer.OnSystemNotice(notice);
         });
 
-        var fullResponse = new StringBuilder();
-        var thinkingContent = new StringBuilder();
-        var lastModelId = (string?)null;
+        var streamState = new TurnStreamState();
         var requestTimestamp = _deps.Clock.GetUtcNow();
-
         var apiTimeoutMs = ParseApiTimeoutMs();
         LogApiTimeoutOnce(apiTimeoutMs);
         using var timeoutCts = TimeoutHelper.CreateLinkedTimeout(cancellationToken, TimeSpan.FromMilliseconds(apiTimeoutMs));
         var timeoutToken = timeoutCts.Token;
-        var hasReceivedEvent = false;
+        ResetTurnRunState();
+
+        try {
+            SessionTurnResult? blockedResult = null;
+            if (_deps.MainAgent is { } mainAgent) {
+                blockedResult = await RunMainAgentTurnAsync(mainAgent, input, turnSessionId, timeoutToken, cancellationToken, streamState).ConfigureAwait(false);
+            } else {
+                await RunFallbackChatTurnAsync(input, timeoutToken, streamState).ConfigureAwait(false);
+            }
+            if (blockedResult is not null) return blockedResult;
+
+            return await CompleteTurnSuccessAsync(streamState, turnSessionId, cancellationToken, timeoutCts.IsCancellationRequested, apiTimeoutMs, requestTimestamp).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && !streamState.HasReceivedEvent) {
+            await StoreThinkingIfAnyAsync(streamState.ThinkingContent, streamState.LastModelId, turnSessionId, CancellationToken.None).ConfigureAwait(false);
+            return SessionTurnResult.Timeout(apiTimeoutMs);
+        } catch (OperationCanceledException) {
+            LastResponse = streamState.FullResponse.ToString();
+            await StoreThinkingIfAnyAsync(streamState.ThinkingContent, streamState.LastModelId, turnSessionId, CancellationToken.None).ConfigureAwait(false);
+            return SessionTurnResult.FromCancellation(LastResponse);
+        } catch (Exception ex) {
+            return await HandleStreamExceptionAsync(ex, turnSessionId, streamState).ConfigureAwait(false);
+        } finally {
+            // TASK073 Phase 2: 会话状态变更 — running → idle
+            _deps.Consumer.OnSessionStateChanged("idle");
+        }
+    }
+
+    private async Task<SessionTurnResult> CompleteTurnSuccessAsync(
+        TurnStreamState streamState, string turnSessionId, CancellationToken cancellationToken,
+        bool timedOut, int apiTimeoutMs, DateTime requestTimestamp) {
+        LastResponse = streamState.FullResponse.ToString();
+        // 等待思考内容持久化完成，避免 fire-and-forget 丢失
+        await StoreThinkingIfAnyAsync(streamState.ThinkingContent, streamState.LastModelId, turnSessionId, cancellationToken).ConfigureAwait(false);
+        // TASK070 C4/DSG046 — 回合终态自动压缩判定（对齐 TS autoCompact.ts:241-351 回合末触发）：
+        // Done 权威 usage + ICompactService.ShouldAutoCompact 阈值命中时，压缩异步执行不阻塞 idle 返回。
+        TryTriggerAutoCompact(_run.LastDoneUsage);
+        if (TryBuildEmptyTurnResult(timedOut, apiTimeoutMs, requestTimestamp, streamState) is { } emptyResult) {
+            return emptyResult;
+        }
+        // TASK073 Phase 4 — 文件持久化事件：回合结束后通知 SDK 消费方 transcript 已落盘
+        // 对齐基准侧 print.ts:2256-2272 — 回合结束后触发 system/files_persisted 事件
+        _deps.Consumer.OnFilesPersisted(
+            files: [new JoinCode.Abstractions.Interfaces.PersistedFileInfo($"{turnSessionId}/transcript.jsonl", "")],
+            failed: null
+        );
+        return SessionTurnResult.Success(LastResponse, requestTimestamp);
+    }
+
+    private sealed class TurnStreamState {
+        internal StringBuilder FullResponse { get; } = new();
+        internal StringBuilder ThinkingContent { get; } = new();
+        internal string? LastModelId { get; set; }
+        internal bool HasReceivedEvent { get; set; }
+    }
+
+    private void ResetTurnRunState() {
         _run.HasSubstantiveOutput = false;
         _run.LastDoneUsage = null;
         _run.LastStopReason = null;
         LastStructuredOutput = null;
         _run.TotalTurns = 0;
+    }
 
-        try {
-            if (_deps.MainAgent is not null) {
-                // TASK130-A6 — 主链会话初始化：chatinit-pipeline（context-load / cost-restore /
-                // config-change / session-start-hook）只在无主代理的 ChatService 回落链里被触发
-                // （ChatService.InitializeCoreAsync → admin Initialize），主链上从未执行过 ——
-                // 症状就是「SessionStart hook 配了也不跑」。这里按会话补一次，幂等由字段保证。
-                await EnsureSessionStartHookAsync(turnSessionId, timeoutToken).ConfigureAwait(false);
+    private async Task<SessionTurnResult?> RunMainAgentTurnAsync(
+        AgentBase mainAgent, string input, string turnSessionId, CancellationToken timeoutToken,
+        CancellationToken cancellationToken, TurnStreamState state) {
+        // TASK130-A6 — 主链会话初始化：chatinit-pipeline（context-load / cost-restore /
+        // config-change / session-start-hook）只在无主代理的 ChatService 回落链里被触发
+        // （ChatService.InitializeCoreAsync → admin Initialize），主链上从未执行过 ——
+        // 症状就是「SessionStart hook 配了也不跑」。这里按会话补一次，幂等由字段保证。
+        await EnsureSessionStartHookAsync(turnSessionId, timeoutToken).ConfigureAwait(false);
+        // Bug 19 根因 A 修复：startCount 基于含系统提示词的快照计数，与 GetMessageListAsync 索引空间一致
+        var startCount = await GetConversationStartCountAsync(timeoutToken).ConfigureAwait(false);
+        var preprocess = await PreProcessMainAgentAsync(input, turnSessionId, timeoutToken).ConfigureAwait(false);
+        if (preprocess.Blocked) {
+            // TASK130-A5 — UserPromptSubmit hook 阻断：与回落管道 return false 同语义（不进模型）
+            return SessionTurnResult.Error("请求被 UserPromptSubmit hook 阻止", string.Empty);
+        }
+        if (preprocess.PromptInjection is { Length: > 0 } injection) {
+            _deps.Consumer.OnText(injection + "\n\n");
+        }
+        if (preprocess.ModalityInjection is { Length: > 0 } modalityInjection) {
+            _deps.Consumer.OnText(modalityInjection + "\n");
+        }
 
-                // Bug 19 根因 A 修复：startCount 基于含系统提示词的快照计数，与 GetMessageListAsync 索引空间一致
-                var contextManagerForCount = _deps.ServiceProvider?.GetService<IChatContextManager>();
-                var startSnapshot = contextManagerForCount is not null
-                    ? await contextManagerForCount.GetMessageListAsync(timeoutToken).ConfigureAwait(false)
-                    : null;
-                // P2 修复：按「排除 System 后的对话消息数」记录基线 — 回合中会注入新的动态 System 消息
-                //（插在列表前部），用含 System 的总数做索引会让差量起点错位，上一轮 assistant 被重复落盘。
-                var startCount = startSnapshot is null ? 0 : TranscriptDeltaBuilder.ConversationCount(startSnapshot);
+        var auditLogger = _deps.ServiceProvider?.GetService<ILogger<SessionController>>();
+        auditLogger?.LogInformation("[Audit] User: {Message}", input.Length > 200 ? string.Concat(input.AsSpan(0, 200), "...") : input);
+        await ExecuteMainAgentStreamAsync(mainAgent, input, timeoutToken, state).ConfigureAwait(false);
+        auditLogger?.LogInformation("[Audit] Assistant: {Chars} chars, Model={Model}", state.FullResponse.Length, state.LastModelId);
+        await PostProcessMainAgentAsync(preprocess.PreprocessResult, state.FullResponse.ToString(), startCount, state.LastModelId, turnSessionId, cancellationToken).ConfigureAwait(false);
+        return null;
+    }
 
-                var preprocess = await PreProcessMainAgentAsync(input, turnSessionId, timeoutToken).ConfigureAwait(false);
-                if (preprocess.Blocked) {
-                    // TASK130-A5 — UserPromptSubmit hook 阻断：与回落管道 return false 同语义（不进模型）
-                    return SessionTurnResult.Error("请求被 UserPromptSubmit hook 阻止", string.Empty);
+    private async Task<int> GetConversationStartCountAsync(CancellationToken timeoutToken) {
+        var contextManagerForCount = _deps.ServiceProvider?.GetService<IChatContextManager>();
+        var startSnapshot = contextManagerForCount is not null
+            ? await contextManagerForCount.GetMessageListAsync(timeoutToken).ConfigureAwait(false)
+            : null;
+        // P2 修复：按「排除 System 后的对话消息数」记录基线 — 回合中会注入新的动态 System 消息
+        //（插在列表前部），用含 System 的总数做索引会让差量起点错位，上一轮 assistant 被重复落盘。
+        return startSnapshot is null ? 0 : TranscriptDeltaBuilder.ConversationCount(startSnapshot);
+    }
+
+    private async Task ExecuteMainAgentStreamAsync(AgentBase mainAgent, string input, CancellationToken timeoutToken, TurnStreamState state) {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        mainAgent.CurrentInput = input;
+        // DSG041 批2 — 子代理事件通道：主代理路径回合级作用域（对齐 QueryLoopMiddleware 先例 —
+        // 作用域覆盖 QueryEngine 工具执行段，Agent 工具中间件 Emit 的子代理事件进通道；
+        // chunk 循环逐拍排空直投 ProcessEvent[批1 分流已就绪]，不经 chunk 转换层）
+        var subAgentChannel = new SubAgentEventChannel();
+        using (var subAgentScope = subAgentChannel.EnterScope()) {
+            await foreach (var chunk in mainAgent.ExecuteStreamAsync(timeoutToken).ConfigureAwait(false)) {
+                state.HasReceivedEvent = true;
+                var evt = AgentStreamChunkAdapter.ToChatStreamEvent(chunk);
+                if (evt is null) {
+                    DrainSubAgentEvents(subAgentChannel, state.FullResponse, state.ThinkingContent);
+                    continue;
                 }
-
-                if (preprocess.PromptInjection is { Length: > 0 } injection) {
-                    _deps.Consumer.OnText(injection + "\n\n");
-                }
-                if (preprocess.ModalityInjection is { Length: > 0 } modalityInjection) {
-                    _deps.Consumer.OnText(modalityInjection + "\n");
-                }
-
-                var auditLogger = _deps.ServiceProvider?.GetService<ILogger<SessionController>>();
-                auditLogger?.LogInformation("[Audit] User: {Message}", input.Length > 200 ? string.Concat(input.AsSpan(0, 200), "...") : input);
-
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                _deps.MainAgent.CurrentInput = input;
-                // DSG041 批2 — 子代理事件通道：主代理路径回合级作用域（对齐 QueryLoopMiddleware 先例 —
-                // 作用域覆盖 QueryEngine 工具执行段，Agent 工具中间件 Emit 的子代理事件进通道；
-                // chunk 循环逐拍排空直投 ProcessEvent[批1 分流已就绪]，不经 chunk 转换层）
-                var subAgentChannel = new SubAgentEventChannel();
-                using (var subAgentScope = subAgentChannel.EnterScope()) {
-                    await foreach (var chunk in _deps.MainAgent.ExecuteStreamAsync(timeoutToken).ConfigureAwait(false)) {
-                        hasReceivedEvent = true;
-                        var evt = AgentStreamChunkAdapter.ToChatStreamEvent(chunk);
-                        if (evt is null) {
-                            DrainSubAgentEvents(subAgentChannel, fullResponse, thinkingContent);
-                            continue;
-                        }
-                        DrainSubAgentEvents(subAgentChannel, fullResponse, thinkingContent);
-                        // Complete chunk 自带本回合 API 耗时；Done 事件在同一 chunk 的 ProcessEvent 里
-                        // 记账，需先写入运行态，否则记账只能拿到上一回合/0（/cost API 总耗时恒 0 秒）
-                        if (chunk.Type == AgentStreamChunkType.Complete && chunk.ExecutionTimeMs is { } apiMs)
-                            _run.LastApiDurationMs = apiMs;
-                        var mid = ProcessEvent(evt, fullResponse, thinkingContent);
-                        if (mid is not null) lastModelId = mid;
-                        if (chunk.Type == AgentStreamChunkType.Complete)
-                            ApplyCompletionChunk(chunk);
-                    }
-                }
-
-                // 末批冲刷（循环结束后通道可能仍有缓冲事件）+ 完成标记（迟到 Emit 静默丢弃防泄漏）
-                DrainSubAgentEvents(subAgentChannel, fullResponse, thinkingContent);
-                subAgentChannel.Complete();
-                sw.Stop();
-
-                if (ShouldShowTurnDuration() || Diag.IsDebugLog) {
-                    _deps.Consumer.OnTimingSummary($"Total: {sw.ElapsedMilliseconds}ms");
-                }
-
-                auditLogger?.LogInformation("[Audit] Assistant: {Chars} chars, Model={Model}", fullResponse.Length, lastModelId);
-
-                await PostProcessMainAgentAsync(preprocess.PreprocessResult, fullResponse.ToString(), startCount, lastModelId, turnSessionId, cancellationToken).ConfigureAwait(false);
-            } else {
-                await foreach (var evt in _deps.ChatService.StreamWithEventsAsync(input, timeoutToken, _deps.Consumer).ConfigureAwait(false)) {
-                    hasReceivedEvent = true;
-                    var mid = ProcessEvent(evt, fullResponse, thinkingContent);
-                    if (mid is not null) lastModelId = mid;
-                }
+                DrainSubAgentEvents(subAgentChannel, state.FullResponse, state.ThinkingContent);
+                // Complete chunk 自带本回合 API 耗时；Done 事件在同一 chunk 的 ProcessEvent 里
+                // 记账，需先写入运行态，否则记账只能拿到上一回合/0（/cost API 总耗时恒 0 秒）
+                if (chunk.Type == AgentStreamChunkType.Complete && chunk.ExecutionTimeMs is { } apiMs)
+                    _run.LastApiDurationMs = apiMs;
+                var mid = ProcessEvent(evt, state.FullResponse, state.ThinkingContent);
+                if (mid is not null) state.LastModelId = mid;
+                if (chunk.Type == AgentStreamChunkType.Complete)
+                    ApplyCompletionChunk(chunk);
             }
+        }
+        // 末批冲刷（循环结束后通道可能仍有缓冲事件）+ 完成标记（迟到 Emit 静默丢弃防泄漏）
+        DrainSubAgentEvents(subAgentChannel, state.FullResponse, state.ThinkingContent);
+        subAgentChannel.Complete();
+        sw.Stop();
+        if (ShouldShowTurnDuration() || Diag.IsDebugLog) {
+            _deps.Consumer.OnTimingSummary($"Total: {sw.ElapsedMilliseconds}ms");
+        }
+    }
 
-            LastResponse = fullResponse.ToString();
+    private async Task RunFallbackChatTurnAsync(string input, CancellationToken timeoutToken, TurnStreamState state) {
+        await foreach (var evt in _deps.ChatService.StreamWithEventsAsync(input, timeoutToken, _deps.Consumer).ConfigureAwait(false)) {
+            state.HasReceivedEvent = true;
+            var mid = ProcessEvent(evt, state.FullResponse, state.ThinkingContent);
+            if (mid is not null) state.LastModelId = mid;
+        }
+    }
 
-            // 等待思考内容持久化完成，避免 fire-and-forget 丢失
-            await StoreThinkingIfAnyAsync(thinkingContent, lastModelId, turnSessionId, cancellationToken).ConfigureAwait(false);
-
-            // TASK070 C4/DSG046 — 回合终态自动压缩判定（对齐 TS autoCompact.ts:241-351 回合末触发）：
-            // Done 权威 usage + ICompactService.ShouldAutoCompact 阈值命中时，压缩异步执行不阻塞 idle 返回。
-            TryTriggerAutoCompact(_run.LastDoneUsage);
-
-            // 空回合防御（修复：流式超时重试后拿到空流被当成功静默返回 — TUI 傻等无消息无错误）：
-            // 无文本 + 无思考 + 无工具调用 = 全空产出，判 Error 带诱导（重试提示）；
-            // 工具回合/思考回合文本空属合法半产出（onToolEnd/onThinking 已独立消费），不误判。
-            // 例外：finish_reason=stop 表示流正常结束，空内容是合法 API 响应（模型可返回空），返回 Success。
-            if (LastResponse.Length == 0 && thinkingContent.Length == 0 && !_run.HasSubstantiveOutput) {
-                // Bug 29 修复：超时令牌已取消 + 空产出 = 超时（TaskCanceledException 在 LLM 层被吞没返回空流，
-                // 未传播到 catch(OperationCanceledException)，需在此兜底判定超时）
-                if (timeoutCts.IsCancellationRequested)
-                    return SessionTurnResult.Timeout(apiTimeoutMs);
-                // finish_reason=stop/end_turn 表示流正常结束，空内容是合法 API 响应（模型可返回空），返回 Success。
-                if (_run.LastStopReason is "stop" or "end_turn" or "stop_sequence")
-                    return SessionTurnResult.Success(LastResponse, requestTimestamp);
-                var emptyMsg = _run.LastStopReason switch {
-                    "content_filter" => "模型回复被安全过滤（content_filter）。请调整请求内容后重试，或切换模型/供应商。",
-                    "max_tokens" => "模型回复因达到最大 token 限制被截断（length）。请增大 max_tokens 或精简请求后重试。",
-                    _ => "模型返回空回复（无文本/思考/工具产出）。可能为请求过大超时或供应商响应异常，请重试或切换模型/供应商。"
-                };
-                return SessionTurnResult.Error(emptyMsg, partialResponse: string.Empty);
-            }
-
-            // TASK073 Phase 4 — 文件持久化事件：回合结束后通知 SDK 消费方 transcript 已落盘
-            // 对齐基准侧 print.ts:2256-2272 — 回合结束后触发 system/files_persisted 事件
-            _deps.Consumer.OnFilesPersisted(
-                files: [new JoinCode.Abstractions.Interfaces.PersistedFileInfo($"{turnSessionId}/transcript.jsonl", "")],
-                failed: null
-            );
-
-            return SessionTurnResult.Success(LastResponse, requestTimestamp);
-        } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && !hasReceivedEvent) {
-            await StoreThinkingIfAnyAsync(thinkingContent, lastModelId, turnSessionId, CancellationToken.None).ConfigureAwait(false);
+    private SessionTurnResult? TryBuildEmptyTurnResult(
+        bool timeoutRequested, int apiTimeoutMs, DateTime requestTimestamp, TurnStreamState state) {
+        // 空回合防御（修复：流式超时重试后拿到空流被当成功静默返回 — TUI 傻等无消息无错误）：
+        // 无文本 + 无思考 + 无工具调用 = 全空产出，判 Error 带诱导（重试提示）；
+        // 工具回合/思考回合文本空属合法半产出（onToolEnd/onThinking 已独立消费），不误判。
+        // 例外：finish_reason=stop 表示流正常结束，空内容是合法 API 响应（模型可返回空），返回 Success。
+        if (LastResponse.Length != 0 || state.ThinkingContent.Length != 0 || _run.HasSubstantiveOutput) {
+            return null;
+        }
+        // Bug 29 修复：超时令牌已取消 + 空产出 = 超时（TaskCanceledException 在 LLM 层被吞没返回空流，
+        // 未传播到 catch(OperationCanceledException)，需在此兜底判定超时）
+        if (timeoutRequested)
             return SessionTurnResult.Timeout(apiTimeoutMs);
-        } catch (OperationCanceledException) {
-            LastResponse = fullResponse.ToString();
-            await StoreThinkingIfAnyAsync(thinkingContent, lastModelId, turnSessionId, CancellationToken.None).ConfigureAwait(false);
-            return SessionTurnResult.FromCancellation(LastResponse);
-        } catch (Exception ex) {
-            LastResponse = fullResponse.ToString();
-            await StoreThinkingIfAnyAsync(thinkingContent, lastModelId, turnSessionId, CancellationToken.None).ConfigureAwait(false);
+        // finish_reason=stop/end_turn 表示流正常结束，空内容是合法 API 响应（模型可返回空），返回 Success。
+        if (_run.LastStopReason is "stop" or "end_turn" or "stop_sequence")
+            return SessionTurnResult.Success(LastResponse, requestTimestamp);
+        var emptyMsg = _run.LastStopReason switch {
+            "content_filter" => "模型回复被安全过滤（content_filter）。请调整请求内容后重试，或切换模型/供应商。",
+            "max_tokens" => "模型回复因达到最大 token 限制被截断（length）。请增大 max_tokens 或精简请求后重试。",
+            _ => "模型返回空回复（无文本/思考/工具产出）。可能为请求过大超时或供应商响应异常，请重试或切换模型/供应商。"
+        };
+        return SessionTurnResult.Error(emptyMsg, partialResponse: string.Empty);
+    }
 
-            var crashStore = _deps.ServiceProvider?.GetService<ICrashSnapshotStore>();
-            if (crashStore is not null
-                && ex is not OperationCanceledException
-                && !IsExpectedUpstreamFailure(ex)) {
-                try {
-                    crashStore.Add(new CrashSnapshot(
-                        fenceName: "MainAgent",
-                        severity: CrashSeverity.Error,
-                        exception: ex,
-                        executionContext: new CrashExecutionContext { SessionId = turnSessionId }));
-                } catch (Exception snapshotEx) {
-                    _deps.ServiceProvider?.GetService<ILogger<SessionController>>()?.LogWarning(snapshotEx, "[SessionController] 崩溃快照保存失败");
-                }
-            }
+    private async Task<SessionTurnResult> HandleStreamExceptionAsync(Exception ex, string turnSessionId, TurnStreamState state) {
+        LastResponse = state.FullResponse.ToString();
+        await StoreThinkingIfAnyAsync(state.ThinkingContent, state.LastModelId, turnSessionId, CancellationToken.None).ConfigureAwait(false);
+        TryRecordCrashSnapshot(ex, turnSessionId);
 
-            if (ex is AggregateException aggEx) {
-                var innerMessages = aggEx.InnerExceptions
-                    .Select(e => e?.Message)
-                    .Where(m => !string.IsNullOrEmpty(m))
-                    .Distinct();
-                var combined = string.Join("; ", innerMessages);
-                return SessionTurnResult.Error($"流式和非流式请求均失败：{combined}", LastResponse, originalException: ex);
-            }
-            if (ex is JoinCode.Abstractions.Exceptions.ApiException apiEx)
-                return SessionTurnResult.Error(apiEx.Message, LastResponse, apiEx.ErrorCode, apiEx.IsRetryable, ex);
-            if (ex is JoinCode.Abstractions.Exceptions.WorkflowException wfEx)
-                return SessionTurnResult.Error(wfEx.Message, LastResponse, wfEx.ErrorCode, originalException: ex);
-            return SessionTurnResult.Error(ex.Message, LastResponse, originalException: ex);
-        } finally {
-            // TASK073 Phase 2: 会话状态变更 — running → idle
-            _deps.Consumer.OnSessionStateChanged("idle");
+        if (ex is AggregateException aggEx) {
+            var innerMessages = aggEx.InnerExceptions
+                .Select(e => e?.Message)
+                .Where(m => !string.IsNullOrEmpty(m))
+                .Distinct();
+            var combined = string.Join("; ", innerMessages);
+            return SessionTurnResult.Error($"流式和非流式请求均失败：{combined}", LastResponse, originalException: ex);
+        }
+        if (ex is JoinCode.Abstractions.Exceptions.ApiException apiEx)
+            return SessionTurnResult.Error(apiEx.Message, LastResponse, apiEx.ErrorCode, apiEx.IsRetryable, ex);
+        if (ex is JoinCode.Abstractions.Exceptions.WorkflowException wfEx)
+            return SessionTurnResult.Error(wfEx.Message, LastResponse, wfEx.ErrorCode, originalException: ex);
+        return SessionTurnResult.Error(ex.Message, LastResponse, originalException: ex);
+    }
+
+    private void TryRecordCrashSnapshot(Exception ex, string turnSessionId) {
+        var crashStore = _deps.ServiceProvider?.GetService<ICrashSnapshotStore>();
+        if (crashStore is null
+            || ex is OperationCanceledException
+            || IsExpectedUpstreamFailure(ex)) {
+            return;
+        }
+        try {
+            crashStore.Add(new CrashSnapshot(
+                fenceName: "MainAgent",
+                severity: CrashSeverity.Error,
+                exception: ex,
+                executionContext: new CrashExecutionContext { SessionId = turnSessionId }));
+        } catch (Exception snapshotEx) {
+            _deps.ServiceProvider?.GetService<ILogger<SessionController>>()?.LogWarning(snapshotEx, "[SessionController] 崩溃快照保存失败");
         }
     }
 

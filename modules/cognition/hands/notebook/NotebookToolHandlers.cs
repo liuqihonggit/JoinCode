@@ -53,172 +53,221 @@ public class NotebookToolHandlers {
         [McpToolParameter("The type of edit: replace, insert, or delete (default: replace)", Required = false)] string? edit_mode = null,
         CancellationToken cancellationToken = default) {
         if (string.IsNullOrWhiteSpace(notebook_path)) {
-            var diag = NotebookDiagnostics.BuildNotebookPathEmptyDiagnostic();
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+            return BuildDiagnosticFailure(NotebookDiagnostics.BuildNotebookPathEmptyDiagnostic());
         }
 
-        // 对齐 TS: 相对路径自动转绝对路径
-        if (!Path.IsPathRooted(notebook_path))
-            notebook_path = Path.GetFullPath(notebook_path);
-
-        // 对齐 TS validateInput: UNC 路径安全检查，防止 NTLM 凭据泄露
-        if (notebook_path.StartsWith(@"\\", StringComparison.Ordinal) ||
-            (notebook_path.Length >= 2 && notebook_path[0] == '/' && notebook_path[1] == '/')) {
-            var diag = NotebookDiagnostics.BuildUncPathNotAllowedDiagnostic();
-            return ToolResultBuilder.Error()
-                .WithText(diag.FormattedMessage)
-                .WithDiagnostic(diag)
-                .Build();
+        notebook_path = NormalizeNotebookPath(notebook_path);
+        if (ValidateNotebookPath(notebook_path) is { } validationError) {
+            return validationError;
         }
 
-        if (!notebook_path.EndsWith(".ipynb", StringComparison.OrdinalIgnoreCase)) {
-            var diag = NotebookDiagnostics.BuildNotIpynbFileDiagnostic();
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        var (mode, modeError) = ResolveNotebookEditMode(edit_mode, cell_type, cell_id);
+        if (modeError is not null) {
+            return modeError;
         }
 
-        var modeStr = edit_mode ?? NotebookEditModeEnumConstants.Replace;
-        var mode = NotebookEditModeExtensions.FromValue(modeStr) ?? NotebookEditMode.Replace;
-        if (!NotebookEditModeExtensions.IsDefined(mode)) {
-            var diag = NotebookDiagnostics.BuildEditModeInvalidDiagnostic();
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        if (await CheckNotebookPlanModeAsync(cancellationToken).ConfigureAwait(false) is { } permissionError) {
+            return permissionError;
+        }
+        if (await EnsureNotebookReadableAsync(notebook_path, cancellationToken).ConfigureAwait(false) is { } readError) {
+            return readError;
         }
 
-        if (mode == NotebookEditMode.Insert && string.IsNullOrWhiteSpace(cell_type)) {
-            var diag = NotebookDiagnostics.BuildCellTypeRequiredForInsertDiagnostic();
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        var loadError = await LoadNotebookForEditAsync(notebook_path, cancellationToken).ConfigureAwait(false);
+        if (loadError.Error is { } loadFailure) {
+            return loadFailure;
         }
-
-        if (mode != NotebookEditMode.Insert && string.IsNullOrWhiteSpace(cell_id)) {
-            var diag = NotebookDiagnostics.BuildCellIdRequiredDiagnostic();
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        if (loadError.Notebook is null) {
+            return BuildDiagnosticFailure(NotebookDiagnostics.BuildNotebookInvalidJsonDiagnostic());
         }
+        var notebook = loadError.Notebook;
 
-        // 对齐 TS checkPermissions: 写入权限检查
-        // Plan 模式下写入操作需要确认，Ask 模式下每个操作都需要确认
-        if (_permissionManager != null) {
-            var currentMode = await _permissionManager.GetCurrentModeAsync(cancellationToken).ConfigureAwait(false);
-            if (currentMode == PermissionMode.Plan) {
-                var diag = NotebookDiagnostics.BuildPlanModeForbiddenDiagnostic();
-                return ToolResultBuilder.Error()
-                    .WithText(diag.FormattedMessage)
-                    .WithDiagnostic(diag)
-                    .Build();
-            }
+        var (cellIndex, cellError) = ResolveNotebookCellIndex(notebook, cell_id);
+        if (cellError is not null) {
+            return cellError;
         }
-
-        // Read-before-Edit 校验：跨进程时 FileStateCache 不共享，自动读取文件并记录
-        if (!_fileStateCache.HasBeenRead(notebook_path) && _fs.FileExists(notebook_path)) {
-            var autoReadResult = await _fileOperationService.ReadFileAsync(notebook_path, cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (autoReadResult.Success) {
-                var autoReadMs = new DateTimeOffset(_fs.GetLastWriteTimeUtc(notebook_path)).ToUnixTimeMilliseconds();
-                _fileStateCache.RecordRead(notebook_path, autoReadResult.Content, autoReadMs);
-            }
-        }
-
-        // 并发修改检测：检查文件是否在读取后被外部修改
-        var readTimestamp = _fileStateCache.GetReadTimestampMs(notebook_path);
-        if (readTimestamp.HasValue && _fs.FileExists(notebook_path)) {
-            var lastWriteMs = new DateTimeOffset(_fs.GetLastWriteTimeUtc(notebook_path)).ToUnixTimeMilliseconds();
-            if (lastWriteMs > readTimestamp.Value + 1000) // 1s tolerance
-            {
-                var diag = NotebookDiagnostics.BuildFileModifiedSinceReadDiagnostic(notebook_path, lastWriteMs, readTimestamp.Value);
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-        }
-
-        var fileResult = await _fileOperationService.ReadFileAsync(notebook_path, cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (!fileResult.Success)
-            return ToolResultBuilder.Error().WithText($"Notebook file does not exist: {notebook_path}")
-                .WithDiagnostic(ToolDiagnostic.Create("FileNotFound", $"Notebook file does not exist: {notebook_path}",
-                    [new DiagnosticDetail("filePath", notebook_path)],
-                    [$"检查路径拼写、大小写，或使用 {FileToolNameEnumConstants.FileRead} 工具确认文件是否存在。"])).Build();
-
-        var notebook = await _notebookService.LoadAsync(notebook_path, cancellationToken).ConfigureAwait(false);
-        if (notebook == null) {
-            var diag = NotebookDiagnostics.BuildNotebookInvalidJsonDiagnostic();
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        int cellIndex;
-        if (string.IsNullOrWhiteSpace(cell_id)) {
-            cellIndex = 0;
-        } else {
-            cellIndex = ResolveCellIndex(notebook, cell_id);
-            if (cellIndex < 0) {
-                var cellMsg = NotebookDiagnostics.BuildCellNotFoundMessage(notebook, cell_id);
-                return ToolResultBuilder.Error().WithText(cellMsg)
-                    .WithDiagnostic(ToolDiagnostic.Create("CellNotFound", cellMsg,
-                        [new DiagnosticDetail("cellId", cell_id), new DiagnosticDetail("cellCount", notebook.Cells.Count.ToString())],
-                        ["cell_id 支持三种格式 — 自定义 ID、\"cell-N\" 格式、数字索引。"])).Build();
-            }
-        }
-
         if (mode == NotebookEditMode.Insert)
             cellIndex += 1;
-
         if (mode == NotebookEditMode.Replace && cellIndex == notebook.Cells.Count) {
             mode = NotebookEditMode.Insert;
             cell_type ??= NotebookCellTypeEnumConstants.Code;
         }
 
-        if (mode == NotebookEditMode.Delete) {
-            var deleteResult = _notebookService.DeleteCell(notebook, cellIndex);
-            if (!deleteResult.Success) {
-                var diag = NotebookDiagnostics.BuildCellOperationFailedDiagnostic("DeleteCell", deleteResult.ErrorMessage, "Failed to delete cell");
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-            notebook = deleteResult.GetNotebook();
-        } else if (mode == NotebookEditMode.Insert) {
-            var ct = NotebookCellTypeExtensions.FromValue(cell_type) ?? NotebookCellType.Code;
-            var addResult = _notebookService.AddCell(notebook, ct, new_source, cellIndex);
-            if (!addResult.Success) {
-                var diag = NotebookDiagnostics.BuildCellOperationFailedDiagnostic("InsertCell", addResult.ErrorMessage, "Failed to insert cell");
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-            notebook = addResult.GetNotebook();
-        } else {
-            // 对齐 TS: replace 模式下支持修改 cell_type
-            var editResult = _notebookService.EditCell(notebook, cellIndex, new_source, cell_type);
-            if (!editResult.Success) {
-                var diag = NotebookDiagnostics.BuildCellOperationFailedDiagnostic("EditCell", editResult.ErrorMessage, "Failed to edit cell");
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-            notebook = editResult.GetNotebook();
+        if (ApplyNotebookCellOperation(notebook, mode, cellIndex, new_source, cell_type, out var updatedNotebook) is { } operationError) {
+            return operationError;
         }
+        notebook = updatedNotebook;
 
-        // ── 团队密钥检测 + 写前备份 — 对齐 FileWriteTool/FileEditTool 防御链 ──
-        if (_writeDefense is not null) {
-            var safety = await _writeDefense
-                .Begin(notebook_path, new_source, FileOperationType.Edit, "notebook-editing")
-                .Then(_writeDefense.CheckTeamMemSecrets)     // 团队密钥检测（new_source 可能含密钥）
-                .Then(_writeDefense.BackupBeforeWriteAsync)  // 写前备份
-                .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-            if (safety.Rejection is not null) return safety.Rejection;
+        if (await CheckNotebookWriteDefenseAsync(notebook_path, new_source, cancellationToken).ConfigureAwait(false) is { } defenseRejection) {
+            return defenseRejection;
         }
 
         var saved = await _notebookService.SaveAsync(notebook_path, notebook, cancellationToken).ConfigureAwait(false);
         if (!saved) {
-            var diag = NotebookDiagnostics.BuildSaveNotebookFailedDiagnostic();
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+            return BuildDiagnosticFailure(NotebookDiagnostics.BuildSaveNotebookFailedDiagnostic());
         }
 
-        // 写入后更新 FileStateCache，确保后续读取不会返回过时的缓存内容
-        if (_fs.FileExists(notebook_path)) {
-            var postWriteMs = new DateTimeOffset(_fs.GetLastWriteTimeUtc(notebook_path)).ToUnixTimeMilliseconds();
-            _fileStateCache.RecordRead(notebook_path, "", postWriteMs);
-        }
-
-        // ── LSP 通知 + 遥测 + 写入监听器 — 对齐 FileWriteTool/FileEditTool 通知链 ──
+        UpdateNotebookReadCache(notebook_path);
         _writeDefense?.NotifyWriteComplete(notebook_path, null, "notebook-edit", FileOperationType.Edit);
+        return ToolResultBuilder.Success().WithText(BuildNotebookEditOutput(mode, cell_id, cellIndex, new_source)).Build();
+    }
 
-        var outputMessage = mode switch {
-            NotebookEditMode.Replace => $"Updated cell {cell_id ?? cellIndex.ToString()} with {new_source}",
-            NotebookEditMode.Insert => $"Inserted cell {cell_id ?? cellIndex.ToString()} with {new_source}",
-            NotebookEditMode.Delete => $"Deleted cell {cell_id ?? cellIndex.ToString()}",
+    private static ToolResult BuildDiagnosticFailure(ToolDiagnostic diag) {
+        return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+    }
+
+    private static string NormalizeNotebookPath(string notebookPath) {
+        return Path.IsPathRooted(notebookPath) ? notebookPath : Path.GetFullPath(notebookPath);
+    }
+
+    private static ToolResult? ValidateNotebookPath(string notebookPath) {
+        // 对齐 TS validateInput: UNC 路径安全检查，防止 NTLM 凭据泄露
+        if (notebookPath.StartsWith(@"\\", StringComparison.Ordinal) ||
+            (notebookPath.Length >= 2 && notebookPath[0] == '/' && notebookPath[1] == '/')) {
+            return BuildDiagnosticFailure(NotebookDiagnostics.BuildUncPathNotAllowedDiagnostic());
+        }
+        if (!notebookPath.EndsWith(".ipynb", StringComparison.OrdinalIgnoreCase)) {
+            return BuildDiagnosticFailure(NotebookDiagnostics.BuildNotIpynbFileDiagnostic());
+        }
+        return null;
+    }
+
+    private static (NotebookEditMode Mode, ToolResult? Error) ResolveNotebookEditMode(string? editMode, string? cellType, string? cellId) {
+        var modeStr = editMode ?? NotebookEditModeEnumConstants.Replace;
+        var mode = NotebookEditModeExtensions.FromValue(modeStr) ?? NotebookEditMode.Replace;
+        if (!NotebookEditModeExtensions.IsDefined(mode)) {
+            return (mode, BuildDiagnosticFailure(NotebookDiagnostics.BuildEditModeInvalidDiagnostic()));
+        }
+        if (mode == NotebookEditMode.Insert && string.IsNullOrWhiteSpace(cellType)) {
+            return (mode, BuildDiagnosticFailure(NotebookDiagnostics.BuildCellTypeRequiredForInsertDiagnostic()));
+        }
+        if (mode != NotebookEditMode.Insert && string.IsNullOrWhiteSpace(cellId)) {
+            return (mode, BuildDiagnosticFailure(NotebookDiagnostics.BuildCellIdRequiredDiagnostic()));
+        }
+        return (mode, null);
+    }
+
+    private async Task<ToolResult?> CheckNotebookPlanModeAsync(CancellationToken cancellationToken) {
+        // 对齐 TS checkPermissions: Plan 模式下写入操作需要确认
+        if (_permissionManager == null) {
+            return null;
+        }
+        var currentMode = await _permissionManager.GetCurrentModeAsync(cancellationToken).ConfigureAwait(false);
+        return currentMode == PermissionMode.Plan
+            ? BuildDiagnosticFailure(NotebookDiagnostics.BuildPlanModeForbiddenDiagnostic())
+            : null;
+    }
+
+    private async Task<ToolResult?> EnsureNotebookReadableAsync(string notebookPath, CancellationToken cancellationToken) {
+        // Read-before-Edit 校验：跨进程时 FileStateCache 不共享，自动读取文件并记录
+        if (!_fileStateCache.HasBeenRead(notebookPath) && _fs.FileExists(notebookPath)) {
+            var autoReadResult = await _fileOperationService.ReadFileAsync(notebookPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (autoReadResult.Success) {
+                var autoReadMs = new DateTimeOffset(_fs.GetLastWriteTimeUtc(notebookPath)).ToUnixTimeMilliseconds();
+                _fileStateCache.RecordRead(notebookPath, autoReadResult.Content, autoReadMs);
+            }
+        }
+
+        // 并发修改检测：检查文件是否在读取后被外部修改
+        var readTimestamp = _fileStateCache.GetReadTimestampMs(notebookPath);
+        if (!readTimestamp.HasValue || !_fs.FileExists(notebookPath)) {
+            return null;
+        }
+        var lastWriteMs = new DateTimeOffset(_fs.GetLastWriteTimeUtc(notebookPath)).ToUnixTimeMilliseconds();
+        if (lastWriteMs <= readTimestamp.Value + 1000) {
+            return null;
+        }
+        var diag = NotebookDiagnostics.BuildFileModifiedSinceReadDiagnostic(notebookPath, lastWriteMs, readTimestamp.Value);
+        return BuildDiagnosticFailure(diag);
+    }
+
+    private async Task<(NotebookDocument? Notebook, ToolResult? Error)> LoadNotebookForEditAsync(string notebookPath, CancellationToken cancellationToken) {
+        var fileResult = await _fileOperationService.ReadFileAsync(notebookPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!fileResult.Success) {
+            return (null, ToolResultBuilder.Error().WithText($"Notebook file does not exist: {notebookPath}")
+                .WithDiagnostic(ToolDiagnostic.Create("FileNotFound", $"Notebook file does not exist: {notebookPath}",
+                    [new DiagnosticDetail("filePath", notebookPath)],
+                    [$"检查路径拼写、大小写，或使用 {FileToolNameEnumConstants.FileRead} 工具确认文件是否存在。"])).Build());
+        }
+        var notebook = await _notebookService.LoadAsync(notebookPath, cancellationToken).ConfigureAwait(false);
+        if (notebook == null) {
+            return (null, BuildDiagnosticFailure(NotebookDiagnostics.BuildNotebookInvalidJsonDiagnostic()));
+        }
+        return (notebook, null);
+    }
+
+    private static (int Index, ToolResult? Error) ResolveNotebookCellIndex(NotebookDocument notebook, string? cellId) {
+        if (string.IsNullOrWhiteSpace(cellId)) {
+            return (0, null);
+        }
+        var cellIndex = ResolveCellIndex(notebook, cellId);
+        if (cellIndex >= 0) {
+            return (cellIndex, null);
+        }
+        var cellMsg = NotebookDiagnostics.BuildCellNotFoundMessage(notebook, cellId);
+        var error = ToolResultBuilder.Error().WithText(cellMsg)
+            .WithDiagnostic(ToolDiagnostic.Create("CellNotFound", cellMsg,
+                [new DiagnosticDetail("cellId", cellId), new DiagnosticDetail("cellCount", notebook.Cells.Count.ToString())],
+                ["cell_id 支持三种格式 — 自定义 ID、\"cell-N\" 格式、数字索引。"])).Build();
+        return (-1, error);
+    }
+
+    private ToolResult? ApplyNotebookCellOperation(NotebookDocument notebook, NotebookEditMode mode, int cellIndex, string newSource, string? cellType, out NotebookDocument updatedNotebook) {
+        updatedNotebook = notebook;
+        if (mode == NotebookEditMode.Delete) {
+            var deleteResult = _notebookService.DeleteCell(notebook, cellIndex);
+            if (!deleteResult.Success) {
+                return BuildDiagnosticFailure(NotebookDiagnostics.BuildCellOperationFailedDiagnostic("DeleteCell", deleteResult.ErrorMessage, "Failed to delete cell"));
+            }
+            updatedNotebook = deleteResult.GetNotebook();
+            return null;
+        }
+        if (mode == NotebookEditMode.Insert) {
+            var ct = NotebookCellTypeExtensions.FromValue(cellType) ?? NotebookCellType.Code;
+            var addResult = _notebookService.AddCell(notebook, ct, newSource, cellIndex);
+            if (!addResult.Success) {
+                return BuildDiagnosticFailure(NotebookDiagnostics.BuildCellOperationFailedDiagnostic("InsertCell", addResult.ErrorMessage, "Failed to insert cell"));
+            }
+            updatedNotebook = addResult.GetNotebook();
+            return null;
+        }
+        // 对齐 TS: replace 模式下支持修改 cell_type
+        var editResult = _notebookService.EditCell(notebook, cellIndex, newSource, cellType);
+        if (!editResult.Success) {
+            return BuildDiagnosticFailure(NotebookDiagnostics.BuildCellOperationFailedDiagnostic("EditCell", editResult.ErrorMessage, "Failed to edit cell"));
+        }
+        updatedNotebook = editResult.GetNotebook();
+        return null;
+    }
+
+    private async Task<ToolResult?> CheckNotebookWriteDefenseAsync(string notebookPath, string newSource, CancellationToken cancellationToken) {
+        // 团队密钥检测 + 写前备份 — 对齐 FileWriteTool/FileEditTool 防御链
+        if (_writeDefense is null) {
+            return null;
+        }
+        var safety = await _writeDefense
+            .Begin(notebookPath, newSource, FileOperationType.Edit, "notebook-editing")
+            .Then(_writeDefense.CheckTeamMemSecrets)
+            .Then(_writeDefense.BackupBeforeWriteAsync)
+            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        return safety.Rejection;
+    }
+
+    private void UpdateNotebookReadCache(string notebookPath) {
+        if (!_fs.FileExists(notebookPath)) {
+            return;
+        }
+        var postWriteMs = new DateTimeOffset(_fs.GetLastWriteTimeUtc(notebookPath)).ToUnixTimeMilliseconds();
+        _fileStateCache.RecordRead(notebookPath, "", postWriteMs);
+    }
+
+    private static string BuildNotebookEditOutput(NotebookEditMode mode, string? cellId, int cellIndex, string newSource) {
+        return mode switch {
+            NotebookEditMode.Replace => $"Updated cell {cellId ?? cellIndex.ToString()} with {newSource}",
+            NotebookEditMode.Insert => $"Inserted cell {cellId ?? cellIndex.ToString()} with {newSource}",
+            NotebookEditMode.Delete => $"Deleted cell {cellId ?? cellIndex.ToString()}",
             _ => "Unknown edit mode"
         };
-
-        return ToolResultBuilder.Success().WithText(outputMessage).Build();
     }
 
     private static int ResolveCellIndex(NotebookDocument notebook, string cellId) {

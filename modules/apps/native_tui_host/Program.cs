@@ -259,84 +259,152 @@ public static class Program {
     /// <summary>交互模式 — TTY 检查 → UTF-8 → raw mode → 引擎组装（Console.Out 重定向 stderr 防引擎污染渲染）→ REPL 主循环。
     /// ADR 0149：改为 public 供 jcc 宿主默认调用（NativeTui.Host 已改为 Library）。</summary>
     public static async Task<int> RunInteractiveAsync(bool useRawStdinPump = false) {
-
-        if (Environment.GetEnvironmentVariable(JccEnvVar.ForceTty.ToValue()) != "1" && (Console.IsInputRedirected || Console.IsOutputRedirected)) {
-            Console.Error.WriteLine("交互模式需要真实终端（stdin/stdout 被重定向）。请直接在终端运行 jcc，或用 --selftest 跑非交互冒烟。");
+        if (!ValidateInteractiveEnvironment()) {
             return 1;
         }
-
-        Console.OutputEncoding = Encoding.UTF8;
-        // RawStdinPump 按 UTF-8 读取原始字节；Windows 控制台输入代码页未切到 UTF-8 时中文键盘输入会被系统按本地代码页编码，
-        // 解码后变成 U+FFFD（看似乱码且命令名丢失）。重定向 stdin 的探针场景设置可能抛 IOException，保持静默降级。
-        try {
-            Console.InputEncoding = Encoding.UTF8;
-        } catch (Exception ex) when (ex is IOException or PlatformNotSupportedException or UnauthorizedAccessException) {
-            Diag.WriteLine($"[NativeTui.Host] 设置 UTF-8 输入编码失败（可能为管道/重定向输入）: {ex.Message}");
-        }
+        ConfigureConsoleEncoding();
         using var raw = (Environment.GetEnvironmentVariable(JccEnvVar.ForceTty.ToValue()) == "1" ? (IDisposable?)null : new RawConsoleMode());
         // TASK077 — 启动诊断行保存（纫入 TUI 渲染 — 应用内选区覆盖，不写 Console.Error 避免 scrollback 重复）
         // TASK108 P12 — 携带语义：状态行 dim、诊断行 Warning（首帧「引擎启动中…」不再画成错误红）
-        var startupLines = new List<(string Text, StartupLineKind Kind)>();
-        void WriteStartupLine(string line, StartupLineKind kind = StartupLineKind.Status)
-        {
-            foreach (var part in line.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries))
-            {
-                startupLines.Add((part, kind));
-            }
-        }
-
-        WriteStartupLine(ReplShell.EngineStartingLine);
-        // 字形能力探测 —— legacy console（无 WT 托管、无 vscode/xterm-256color/CI 信号）缺 ❯ 等字形，
-        // 按基准 figures 库语义降级为 ASCII 等价字形（默认 Unicode；判定纯函数见 TerminalCapabilities）
-        Figures.AsciiFallback = !TerminalCapabilities.IsUnicodeSupported();
-        // S12 OSC8 最小集成 + 开关状态诊断 —— 默认静默（首屏对齐基准 Claude Code 干净启动页），
-        // JCC_DEBUGLOG=1 / -d 时输出：环境快照（TERM_PROGRAM/LC_TERMINAL/WT_SESSION/TERM/KITTY_WINDOW_ID）
-        // 与开关状态（AGENTS.md 开关优先 + 助记符），供用户贴报问题一眼看清终端环境
-        if (JccFeatureFlags.DebugLogEnabled)
-        {
-            WriteStartupLine(HyperlinkEmitter.FormatDiagnostic(), StartupLineKind.Diagnostic);
-            WriteStartupLine($"[diag] 字形: Unicode={!Figures.AsciiFallback} 提示符={Figures.Pointer}", StartupLineKind.Diagnostic);
-            WriteStartupLine($"[diag] 开关: MouseTracking={TuiDisplayFlags.MouseTrackingEnabled} Hover={TuiDisplayFlags.HoverHighlightEnabled} ClickExpand={TuiDisplayFlags.ClickExpandEnabled} (JCC_NO_MOUSE_TRACKING={Environment.GetEnvironmentVariable(JccEnvVar.NoMouseTracking.ToValue()) ?? "(未设置)"})", StartupLineKind.Diagnostic);
-        }
+        var startupLines = BuildStartupLines();
         using var logLevelScope = EnvVarScope.Set("JCC_LOG_LEVEL", "Error");
         TestEnvironmentDetector.ForceNonInteractive = true;
 
         // TUI 渲染独占 writer — 闸门换装前捕获（换装后 Console.Out 是环形缓冲 writer，不可用作渲染通道）
         var tuiOutput = Console.Out;
-        // TASK077 控制台抑制闸门 — 会话期 Console.Out/Error 全部导入环形缓冲（替换旧 SetOut(Console.Error)
-        // 拦截：stderr 在真实终端与 TUI 同一画布，[DIAG-ERR] 等诊断行照旧污染渲染流 — 底行溢出滚屏打垮
-        // InlineComposer 相对光标模型，整帧永久失同步）；引擎杂散输出/Diag/McpPluginBootstrap 一律不再
-        // 触碰终端，最外层退出时冲刷回原 stderr（CI/E2E 诊断捕获不受损）
+        // TASK077 控制台抑制闸门 — 会话期 Console.Out/Error 全部导入环形缓冲（替换旧 SetOut(Console.Error) 拦截）
         using var consoleSuppression = ConsoleSuppressionGate.Begin("TUI 会话");
-        // E1 崩溃兜底 — CursorLifecycle 注释契约兑现：raw mode 运行期内任何未处理异常/信号退出路径，
-        // 钩子统一补发硬件光标 Show + bracketed paste Disable（using RawConsoleMode 只恢复 console mode，
-        // 覆盖不了 DEC 25/2004 两个终端层状态 — 对齐基准 ink.tsx signal-exit 恢复链）
-        // TASK151 — WT 物理 ctrl+shift 快捷键（QuickOpen/GlobalSearch）需要 kitty 键盘协议消歧义；
-// 崩溃兜底恢复链同步携带 pop（正常退出由 ReplShell.WriteExit 对称关闭）。
+        // E1 崩溃兜底 — 运行期内异常/信号退出统一补发硬件光标 Show + bracketed paste Disable
         var kittyKeyboard = KittyKeyboardProtocol.ShouldEnable(Environment.GetEnvironmentVariable("WT_SESSION"));
         using var restoreGuard = new TerminalRestoreGuard(tuiOutput, kittyKeyboard ? KittyKeyboardProtocol.Disable : null);
-        // earlyInput — 引擎组装窗口期按键捕获（基准 earlyInput.ts:29-67 — 启动期输入不丢失，
-        // 就绪后回填输入框；非阻塞 KeyAvailable 轮询，无按键零耗时）
+        // earlyInput — 引擎组装窗口期按键捕获（基准 earlyInput.ts:29-67 — 启动期输入不丢失）
         var earlyKeys = Environment.GetEnvironmentVariable(JccEnvVar.ForceTty.ToValue()) == "1"
             ? new List<ConsoleKeyInfo>()
             : EarlyInputBuffer.CaptureAvailable(() => Console.KeyAvailable, Console.ReadKey);
-        // 终端查询路由器（TASK067 批4 — 探测链路地基：DA1/DECRPM/kitty flags/DSR/XTVERSION
-        // 查询-应答 promise；RawStdinPump 前置分流路由；主动探测接入 TerminalCapabilities 为后续增量）
+        // 终端查询路由器（TASK067 批4 — 探测链路地基）
         using var terminalQuerier = new TerminalQuerier(tuiOutput);
         // TASK078 — 首帧最小集：不依赖引擎的工作（~10ms），先构造 ReplShell 渲染首帧
-        // banner 占位值 — 后台引擎就绪后 session_info 种子事件覆盖为真实数据
         var banner = new BannerItem("0.0.0", "当前模型未设置", "API 按量计费", Environment.CurrentDirectory);
-        // TASK077 — 输入泵平台分流（首帧必需 — 接收用户输入）
-        IInputPump? inputPump;
-        if (useRawStdinPump || OperatingSystem.IsWindows())
-        {
-            inputPump = new RawStdinPump(terminalQuerier);
-        }
-        else
-        {
-            inputPump = null;
-        }
+        var inputPump = CreateInputPump(useRawStdinPump, terminalQuerier);
         // TASK066 板块A — 终端状态三路装配（首帧必需 — 标题/tab/进度）
+        var terminalStatus = CreateTerminalStatus(tuiOutput);
+        // TASK066 板块B — 用户键位装配（不依赖引擎，首帧加载）
+        var keybindingLoad = LoadKeybindingsAndReport();
+
+        // TASK078 — 闭包包装的 lazy 委托引用（引擎就绪后填充，ReplShell 构造时用闭包捕获）
+        var refs = new InteractiveHostRefs();
+
+        // TASK078 — LazyEngine 占位 IReplEngine（首帧用，后台引擎就绪后 AttachReal 注入）
+        var lazyEngine = new LazyEngine();
+
+        // TASK078 — 首帧：用 LazyEngine + null/no-op/闭包委托构造 ReplShell（~60ms）
+        var shell = await CreateConfiguredShellAsync(
+            banner, tuiOutput, keybindingLoad, inputPump, terminalStatus, kittyKeyboard,
+            lazyEngine, refs, startupLines, earlyKeys).ConfigureAwait(false);
+
+        // TASK078 — 后台预热引擎（fire-and-forget — 不阻塞首帧主循环）
+        var engineLoadTask = StartEngineLoadAsync(shell, lazyEngine, refs);
+
+        // TASK078 — 主循环（首帧已渲染，后台引擎预热中 — LazyEngine 占位 DrainEvents 返回空）
+        shell.Run();
+        shell.WriteExit();
+        await CleanupInteractiveHostAsync(engineLoadTask, refs, inputPump).ConfigureAwait(false);
+        return 0;
+    }
+
+    private sealed class InteractiveHostRefs {
+        public EngineSession? LoadedSession;
+        public Action<string>? Clipboard;
+        public Action<string>? CopySelection;
+        public Action<string, string>? OnStopTask;
+        public Func<string, Task>? SaveThemeAsync;
+        public Func<string?>? StatusLineModelProvider;
+        public Func<string, bool>? GitignorePredicate;
+
+        public void OnAuthSettled(bool success) {
+            if (!success) return;
+            if (LoadedSession is { } session)
+                _ = Task.Run(() => session.RefreshHubSessionAsync(waitForModels: true, announce: true));
+        }
+    }
+
+    private static KeybindingLoadResult LoadKeybindingsAndReport() {
+        var keybindingLoad = KeybindingLoader.Load();
+        foreach (var keybindingError in keybindingLoad.Errors) {
+            Console.Error.WriteLine(keybindingError.ToString());
+        }
+        return keybindingLoad;
+    }
+
+    private static async Task<ReplShell> CreateConfiguredShellAsync(
+        BannerItem banner, TextWriter tuiOutput, KeybindingLoadResult keybindingLoad, IInputPump? inputPump,
+        TerminalStatusCoordinator terminalStatus, bool kittyKeyboard, LazyEngine lazyEngine, InteractiveHostRefs refs,
+        List<(string Text, StartupLineKind Kind)> startupLines, List<ConsoleKeyInfo> earlyKeys) {
+        var issueOwnerRepo = await ResolveIssueOwnerRepoAsync().ConfigureAwait(false);
+        var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => refs.Clipboard?.Invoke(text), CopySelection = text => refs.CopySelection?.Invoke(text), OnStopTask = (kind, taskId) => refs.OnStopTask?.Invoke(kind, taskId), OnAuthSettled = refs.OnAuthSettled, SaveThemeAsync = name => refs.SaveThemeAsync?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => refs.StatusLineModelProvider?.Invoke(), GitignorePredicate = path => refs.GitignorePredicate?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
+                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard });
+        foreach (var (line, kind) in startupLines) {
+            shell.AddStartupLine(line, kind);
+        }
+        foreach (var earlyKey in earlyKeys) {
+            shell.HandleKey(earlyKey);
+        }
+        return shell;
+    }
+
+    private static async Task CleanupInteractiveHostAsync(Task engineLoadTask, InteractiveHostRefs refs, IInputPump? inputPump) {
+        await WaitEngineLoadAsync(engineLoadTask).ConfigureAwait(false);
+        if (refs.LoadedSession is not null) {
+            await refs.LoadedSession.DisposeAsync().ConfigureAwait(false);
+        }
+        if (inputPump is IDisposable d) {
+            d.Dispose();
+        }
+        Console.WriteLine("NativeTui.Host 已退出。");
+    }
+
+    private static bool ValidateInteractiveEnvironment() {
+        if (Environment.GetEnvironmentVariable(JccEnvVar.ForceTty.ToValue()) == "1" || (!Console.IsInputRedirected && !Console.IsOutputRedirected)) {
+            return true;
+        }
+        Console.Error.WriteLine("交互模式需要真实终端（stdin/stdout 被重定向）。请直接在终端运行 jcc，或用 --selftest 跑非交互冒烟。");
+        return false;
+    }
+
+    private static void ConfigureConsoleEncoding() {
+        Console.OutputEncoding = Encoding.UTF8;
+        // RawStdinPump 按 UTF-8 读取原始字节；重定向 stdin 的探针场景设置可能抛 IOException，保持静默降级。
+        try {
+            Console.InputEncoding = Encoding.UTF8;
+        } catch (Exception ex) when (ex is IOException or PlatformNotSupportedException or UnauthorizedAccessException) {
+            Diag.WriteLine($"[NativeTui.Host] 设置 UTF-8 输入编码失败（可能为管道/重定向输入）: {ex.Message}");
+        }
+    }
+
+    private static void AppendStartupLine(List<(string Text, StartupLineKind Kind)> startupLines, string line, StartupLineKind kind = StartupLineKind.Status) {
+        foreach (var part in line.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)) {
+            startupLines.Add((part, kind));
+        }
+    }
+
+    private static List<(string Text, StartupLineKind Kind)> BuildStartupLines() {
+        var startupLines = new List<(string Text, StartupLineKind Kind)>();
+        AppendStartupLine(startupLines, ReplShell.EngineStartingLine);
+        // 字形能力探测 —— legacy console 缺 ❯ 等字形时降级为 ASCII 等价字形
+        Figures.AsciiFallback = !TerminalCapabilities.IsUnicodeSupported();
+        if (JccFeatureFlags.DebugLogEnabled) {
+            AppendStartupLine(startupLines, HyperlinkEmitter.FormatDiagnostic(), StartupLineKind.Diagnostic);
+            AppendStartupLine(startupLines, $"[diag] 字形: Unicode={!Figures.AsciiFallback} 提示符={Figures.Pointer}", StartupLineKind.Diagnostic);
+            AppendStartupLine(startupLines, $"[diag] 开关: MouseTracking={TuiDisplayFlags.MouseTrackingEnabled} Hover={TuiDisplayFlags.HoverHighlightEnabled} ClickExpand={TuiDisplayFlags.ClickExpandEnabled} (JCC_NO_MOUSE_TRACKING={Environment.GetEnvironmentVariable(JccEnvVar.NoMouseTracking.ToValue()) ?? "(未设置)"})", StartupLineKind.Diagnostic);
+        }
+        return startupLines;
+    }
+
+    private static IInputPump? CreateInputPump(bool useRawStdinPump, TerminalQuerier terminalQuerier) {
+        return useRawStdinPump || OperatingSystem.IsWindows() ? new RawStdinPump(terminalQuerier) : null;
+    }
+
+    private static TerminalStatusCoordinator CreateTerminalStatus(TextWriter tuiOutput) {
         var titleTracker = new TerminalTitleTracker(
             "JoinCode",
             OperatingSystem.IsWindows()
@@ -345,153 +413,20 @@ public static class Program {
             disabled: Environment.GetEnvironmentVariable("CLAUDE_CODE_DISABLE_TERMINAL_TITLE") is not null
                 and not ("0" or "false"));
         var tabStatusEnabled = Environment.GetEnvironmentVariable(JccEnvVar.TuiTabStatus.ToValue()) != "0";
-        var terminalStatus = new TerminalStatusCoordinator(
+        return new TerminalStatusCoordinator(
             tuiOutput, titleTracker, tabStatusEnabled,
             progressEnabled: TerminalCapabilities.IsProgressReportingAvailable());
-        // TASK066 板块B — 用户键位装配（不依赖引擎，首帧加载）
-        var keybindingLoad = KeybindingLoader.Load();
-        foreach (var keybindingError in keybindingLoad.Errors)
-        {
-            Console.Error.WriteLine(keybindingError.ToString());
-        }
+    }
 
-        // TASK078 — 闭包包装的 lazy 委托引用（引擎就绪后填充，ReplShell 构造时用闭包捕获）
-        Action<string>? clipboardRef = null;
-        Action<string>? copySelectionRef = null;
-        Action<string, string>? onStopTaskRef = null;
-        Func<string, Task>? saveThemeAsyncRef = null;
-        Func<string?>? statusLineModelProviderRef = null;
-        Func<string, bool>? gitignorePredicateRef = null;
+    private static void ReportEngineStartupFailure(LazyEngine engine, string failure) {
+        engine.EnqueueError(failure);
+        Console.Error.WriteLine($"{failure}。请检查 jcc 引擎配置（settings.json / providers）后重试。");
+    }
 
-        // TASK078 — LazyEngine 占位 IReplEngine（首帧用，后台引擎就绪后 AttachReal 注入）
-        var lazyEngine = new LazyEngine();
-
-        // TASK188 — 认证命令结束后刷新 Hub 模型/会话信息（登录写 auth.yml 后 Hub 异步热重载，这里等待模型出现再刷新）
-        EngineSession? loadedSession = null;
-        void OnAuthSettled(bool success) {
-            if (!success) return;
-            if (loadedSession is { } session)
-                _ = Task.Run(() => session.RefreshHubSessionAsync(waitForModels: true, announce: true));
-        }
-
-        // TASK078 — 首帧：用 LazyEngine + null/no-op/闭包委托构造 ReplShell（~60ms）
-        var issueOwnerRepo = await ResolveIssueOwnerRepoAsync().ConfigureAwait(false);
-        var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => clipboardRef?.Invoke(text), CopySelection = text => copySelectionRef?.Invoke(text), OnStopTask = (kind, taskId) => onStopTaskRef?.Invoke(kind, taskId), OnAuthSettled = OnAuthSettled, SaveThemeAsync = name => saveThemeAsyncRef?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => statusLineModelProviderRef?.Invoke(), GitignorePredicate = path => gitignorePredicateRef?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
-                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard });
-
-        // TASK077 — 启动行注入（TASK108 P12 — 语义分色随行携带）
-        foreach (var (line, kind) in startupLines)
-        {
-            shell.AddStartupLine(line, kind);
-        }
-
-        // earlyInput 回灌 — 引擎组装窗口期捕获的按键回填输入框
-        foreach (var earlyKey in earlyKeys) {
-            shell.HandleKey(earlyKey);
-        }
-
-        // TASK078 — 后台预热引擎（fire-and-forget — 不阻塞首帧主循环）
-        // 失败必须经 TUI 自己的事件通道上屏（LazyEngine 错误事件 → DrainEngine → 错误消息项）：
-        // 会话期 Console.Error 被抑制闸门收进环形缓冲，只写 stderr 等于对用户完全不可见。
-        static void ReportEngineStartupFailure(LazyEngine engine, string failure) {
-            engine.EnqueueError(failure);
-            Console.Error.WriteLine($"{failure}。请检查 jcc 引擎配置（settings.json / providers）后重试。");
-        }
-        var engineLoadTask = Task.Run(async () => {
+    private static Task StartEngineLoadAsync(ReplShell shell, LazyEngine lazyEngine, InteractiveHostRefs refs) {
+        return Task.Run(async () => {
             try {
-                loadedSession = await EngineSession.CreateAsync().ConfigureAwait(false);
-                var session = loadedSession;
-                var commands = ApplyPickerHints(
-                    SlashCommandSource.Load(session.Services),
-                    ModelPickerAssembly.LoadModelArgumentValues(session.Services));
-                // TASK214 — /model 参数值域随供应商/模型切换刷新（否则补全停留在启动时清单）
-                void RefreshModelArguments() => shell.AttachEngineServices(
-                    ApplyPickerHints(SlashCommandSource.Load(session.Services), ModelPickerAssembly.LoadModelArgumentValues(session.Services)),
-                    themeName: null,
-                    commandUsage: null,
-                    statusLineTemplate: null);
-                // M7-6 模型选择器 + TASK058 供应商选择器
-                var pickerEngine = new CommandPickerEngine(
-                    new CommandPickerEngine(
-                        session.Client,
-                        "/model",
-                        "模型",
-                        () => ModelPickerAssembly.LoadItems(session.Services),
-                        id => {
-                            ModelPickerAssembly.ApplyModel(session.Services, id);
-                            session.RefreshSessionInfo();
-                            RefreshModelArguments();
-                        },
-                        () => ModelPickerAssembly.LoadEffortConfig(session.Services),
-                        level => ModelPickerAssembly.ApplyEffort(session.Services, level),
-                        emptyHint: "当前供应商没有可用模型清单 — 用 /vendor 切换供应商，或用 /model <模型ID> 直接指定"),
-                    "/vendor",
-                    "供应商",
-                    () => VendorPickerAssembly.LoadItems(session.Services),
-                    vendor => {
-                        VendorPickerAssembly.ApplyVendor(session.Services, vendor);
-                        session.RefreshSessionInfo();
-                        RefreshModelArguments();
-                    });
-                var clipboardService = session.Services.GetService<IClipboardService>();
-                var themeName = await LoadThemeNameAsync(session.Services).ConfigureAwait(false);
-                var commandUsage = await CommandUsageMemory.LoadAsync(CommandUsageMemory.DefaultFilePath).ConfigureAwait(false);
-                var vimMode = await LoadVimModeAsync(session.Services).ConfigureAwait(false);
-                var statusLineTemplate = await LoadStatusLineTemplateAsync(session.Services).ConfigureAwait(false);
-                var defaultShell = await LoadSettingAsync(session.Services, "defaultShell").ConfigureAwait(false);
-                var gitignorePredicate = await LoadGitignorePredicateAsync(session.Services, Environment.CurrentDirectory).ConfigureAwait(false);
-                // TASK078 — /?? //ask 拦截为正常回合
-                var clarifyEngine = new ClarifyModeEngine(pickerEngine, JoinCode.ChatCommands.AskClarifyPrompts.SystemPrompt);
-                var transparencyEngine = new PromptTransparencyEngine(clarifyEngine);
-
-                // TASK078 — 填充闭包委托引用（ReplShell 构造时传入的闭包现在生效）
-                clipboardRef = text => _ = clipboardService?.SetTextAsync(text);
-                copySelectionRef = text => _ = clipboardService?.SetTextAsync(text);
-                onStopTaskRef = (kind, taskId) => session.Client.StopBackgroundTask(kind, taskId);
-                saveThemeAsyncRef = name => SaveThemeAsync(session.Services, name);
-                statusLineModelProviderRef = () => session.Services.GetService<IFastModeService>()?.PrimaryModelId;
-                gitignorePredicateRef = gitignorePredicate;
-
-                // TASK078 — 注入真实引擎 + 引擎服务
-                lazyEngine.AttachReal(transparencyEngine);
-                shell.AttachEngineServices(commands, themeName, commandUsage, statusLineTemplate,
-                    defaultShell, vimMode);
-                transparencyEngine.Attach(shell);
-
-                // 绑定回调
-                session.PermissionBridge.Bind(shell);
-                session.AskBridge.Bind(shell);
-                shell.AskQuestionInterruptProbe = () => session.AskBridge.HasPendingNotification;
-
-                // TASK220 — 权限确认对话框真机诊断（默认关闭；走真实桥/渲染/按键链路，不调 LLM）
-                TuiPermissionProbe.Start(session);
-
-                // P4 — 权限解释接线（侧查询能力由引擎 DI 提供，映射在宿主侧做）
-                PermissionExplainerAssembly.Attach(shell, session.Services);
-                session.CommandCallbacks.Bind(
-                    clearScreen: shell.ClearMessagesExceptBannerAndSpinner,
-                    onExitRequested: () => shell.RequestExit("exit"));
-                session.CommandCallbacks.BindInteractions(
-                    confirm: shell.ConfirmCommand,
-                    prompt: shell.PromptCommand,
-                    readPassword: shell.ReadPasswordCommand,
-                    beginSessionPicker: (request, ct) => shell.BeginSessionPickerCoreAsync(
-                        request.Entries.Select(e => new SessionPickerItem(e.SessionId, e.Preview, e.Metadata)).ToList(),
-                        request.Title));
-                await HistorySeeder.SeedAsync(shell, session.Services, session.SessionId).ConfigureAwait(false);
-
-                // TASK188 — 首跑未登录给一条可照做的步骤说明（footer 的「未登录」只是状态）；
-                // Hub 已下发短状态时不再重复长提示：footer 已展示短状态，提交拦截也会显示同一短原因。
-                if (session.NeedsFirstRunHint && string.IsNullOrWhiteSpace(session.CredentialShortHint)) {
-                    session.Client.Enqueue(new BridgeEvent.SystemNotice(string.IsNullOrWhiteSpace(session.CredentialHint)
-                        ? "首次使用：输入 /login 选择供应商并粘贴 API Key（登录凭据保存在本机，仅当前用户可读）"
-                        : session.CredentialHint));
-                }
-
-                // TASK188 — Hub 已登录但启动时目录还没模型（Hub 拉取慢/网络抖动）：后台补拉，避免必须重启
-                if (session.ShouldRefreshModelsAtStartup) {
-                    _ = Task.Run(() => session.RefreshHubSessionAsync(waitForModels: true));
-                }
+                await LoadAndAttachEngineAsync(shell, lazyEngine, refs).ConfigureAwait(false);
             } catch (ConfigurationException ex) {
                 // 配置异常冒泡给 Main 之前必须先上屏：主循环不退出就没人 await 这个任务，
                 // 原先直接重抛等于异常彻底蒸发 —— 真机实测界面永远停在「引擎启动中…」。
@@ -501,11 +436,124 @@ public static class Program {
                 ReportEngineStartupFailure(lazyEngine, $"引擎启动失败: {ChatCommandBase.FormatUserError(ex)}");
             }
         });
+    }
 
-        // TASK078 — 主循环（首帧已渲染，后台引擎预热中 — LazyEngine 占位 DrainEvents 返回空）
-        shell.Run();
-        shell.WriteExit();
+    private static async Task LoadAndAttachEngineAsync(ReplShell shell, LazyEngine lazyEngine, InteractiveHostRefs refs) {
+        refs.LoadedSession = await EngineSession.CreateAsync().ConfigureAwait(false);
+        var session = refs.LoadedSession;
+        var commands = ApplyPickerHints(
+            SlashCommandSource.Load(session.Services),
+            ModelPickerAssembly.LoadModelArgumentValues(session.Services));
+        // TASK214 — /model 参数值域随供应商/模型切换刷新（否则补全停留在启动时清单）
+        var pickerEngine = BuildPickerEngine(session, shell);
+        var preferences = await LoadHostPreferencesAsync(session).ConfigureAwait(false);
+        await BindLoadedSessionUiAsync(shell, session, lazyEngine, refs, commands, pickerEngine, preferences).ConfigureAwait(false);
+        ApplyLoadedSessionStartupHints(session, shell);
+    }
 
+    private static void RefreshModelArguments(ReplShell shell, EngineSession session) {
+        shell.AttachEngineServices(
+            ApplyPickerHints(SlashCommandSource.Load(session.Services), ModelPickerAssembly.LoadModelArgumentValues(session.Services)),
+            themeName: null, commandUsage: null, statusLineTemplate: null);
+    }
+
+    private static CommandPickerEngine BuildPickerEngine(EngineSession session, ReplShell shell) {
+        // M7-6 模型选择器 + TASK058 供应商选择器
+        return new CommandPickerEngine(
+            new CommandPickerEngine(
+                session.Client,
+                "/model",
+                "模型",
+                () => ModelPickerAssembly.LoadItems(session.Services),
+                id => {
+                    ModelPickerAssembly.ApplyModel(session.Services, id);
+                    session.RefreshSessionInfo();
+                    RefreshModelArguments(shell, session);
+                },
+                () => ModelPickerAssembly.LoadEffortConfig(session.Services),
+                level => ModelPickerAssembly.ApplyEffort(session.Services, level),
+                emptyHint: "当前供应商没有可用模型清单 — 用 /vendor 切换供应商，或用 /model <模型ID> 直接指定"),
+            "/vendor",
+            "供应商",
+            () => VendorPickerAssembly.LoadItems(session.Services),
+            vendor => {
+                VendorPickerAssembly.ApplyVendor(session.Services, vendor);
+                session.RefreshSessionInfo();
+                RefreshModelArguments(shell, session);
+            });
+    }
+
+    private sealed record SessionUiPreferences(
+        string? ThemeName, CommandUsageMemory? CommandUsage, bool VimMode, string? StatusLineTemplate,
+        string? DefaultShell, Func<string, bool>? GitignorePredicate);
+
+    private static async Task<SessionUiPreferences> LoadHostPreferencesAsync(EngineSession session) {
+        var themeName = await LoadThemeNameAsync(session.Services).ConfigureAwait(false);
+        var commandUsage = await CommandUsageMemory.LoadAsync(CommandUsageMemory.DefaultFilePath).ConfigureAwait(false);
+        var vimMode = await LoadVimModeAsync(session.Services).ConfigureAwait(false);
+        var statusLineTemplate = await LoadStatusLineTemplateAsync(session.Services).ConfigureAwait(false);
+        var defaultShell = await LoadSettingAsync(session.Services, "defaultShell").ConfigureAwait(false);
+        var gitignorePredicate = await LoadGitignorePredicateAsync(session.Services, Environment.CurrentDirectory).ConfigureAwait(false);
+        return new SessionUiPreferences(themeName, commandUsage, vimMode, statusLineTemplate, defaultShell, gitignorePredicate);
+    }
+
+    private static async Task BindLoadedSessionUiAsync(
+        ReplShell shell, EngineSession session, LazyEngine lazyEngine, InteractiveHostRefs refs,
+        IReadOnlyList<CommandSuggestion> commands, CommandPickerEngine pickerEngine, SessionUiPreferences preferences) {
+        var clipboardService = session.Services.GetService<IClipboardService>();
+        // TASK078 — /?? //ask 拦截为正常回合
+        var clarifyEngine = new ClarifyModeEngine(pickerEngine, JoinCode.ChatCommands.AskClarifyPrompts.SystemPrompt);
+        var transparencyEngine = new PromptTransparencyEngine(clarifyEngine);
+
+        // TASK078 — 填充闭包委托引用（ReplShell 构造时传入的闭包现在生效）
+        refs.Clipboard = text => _ = clipboardService?.SetTextAsync(text);
+        refs.CopySelection = text => _ = clipboardService?.SetTextAsync(text);
+        refs.OnStopTask = (kind, taskId) => session.Client.StopBackgroundTask(kind, taskId);
+        refs.SaveThemeAsync = name => SaveThemeAsync(session.Services, name);
+        refs.StatusLineModelProvider = () => session.Services.GetService<IFastModeService>()?.PrimaryModelId;
+        refs.GitignorePredicate = preferences.GitignorePredicate;
+
+        // TASK078 — 注入真实引擎 + 引擎服务
+        lazyEngine.AttachReal(transparencyEngine);
+        shell.AttachEngineServices(commands, preferences.ThemeName, preferences.CommandUsage, preferences.StatusLineTemplate,
+            preferences.DefaultShell, preferences.VimMode);
+        transparencyEngine.Attach(shell);
+
+        // 绑定回调
+        session.PermissionBridge.Bind(shell);
+        session.AskBridge.Bind(shell);
+        shell.AskQuestionInterruptProbe = () => session.AskBridge.HasPendingNotification;
+        // TASK220 — 权限确认对话框真机诊断（默认关闭；走真实桥/渲染/按键链路，不调 LLM）
+        TuiPermissionProbe.Start(session);
+        // P4 — 权限解释接线（侧查询能力由引擎 DI 提供，映射在宿主侧做）
+        PermissionExplainerAssembly.Attach(shell, session.Services);
+        session.CommandCallbacks.Bind(
+            clearScreen: shell.ClearMessagesExceptBannerAndSpinner,
+            onExitRequested: () => shell.RequestExit("exit"));
+        session.CommandCallbacks.BindInteractions(
+            confirm: shell.ConfirmCommand,
+            prompt: shell.PromptCommand,
+            readPassword: shell.ReadPasswordCommand,
+            beginSessionPicker: (request, ct) => shell.BeginSessionPickerCoreAsync(
+                request.Entries.Select(e => new SessionPickerItem(e.SessionId, e.Preview, e.Metadata)).ToList(),
+                request.Title));
+        await HistorySeeder.SeedAsync(shell, session.Services, session.SessionId).ConfigureAwait(false);
+    }
+
+    private static void ApplyLoadedSessionStartupHints(EngineSession session, ReplShell shell) {
+        // TASK188 — 首跑未登录给一条可照做的步骤说明（footer 的「未登录」只是状态）
+        if (session.NeedsFirstRunHint && string.IsNullOrWhiteSpace(session.CredentialShortHint)) {
+            session.Client.Enqueue(new BridgeEvent.SystemNotice(string.IsNullOrWhiteSpace(session.CredentialHint)
+                ? "首次使用：输入 /login 选择供应商并粘贴 API Key（登录凭据保存在本机，仅当前用户可读）"
+                : session.CredentialHint));
+        }
+        // TASK188 — Hub 已登录但启动时目录还没模型（Hub 拉取慢/网络抖动）：后台补拉，避免必须重启
+        if (session.ShouldRefreshModelsAtStartup) {
+            _ = Task.Run(() => session.RefreshHubSessionAsync(waitForModels: true));
+        }
+    }
+
+    private static async Task WaitEngineLoadAsync(Task engineLoadTask) {
         // TASK078 — 等待后台引擎加载完成（5s 超时 — 引擎卡住时不阻塞退出）
         try {
             await Task.WhenAny(engineLoadTask, Task.Delay(FeatureFlagCatalog.GetTimeSpan("NativeTuiHostProgram.DelayMs"))).ConfigureAwait(false);
@@ -517,19 +565,6 @@ public static class Program {
         } catch {
             // 引擎加载失败已在 Task 内打印错误，此处吞掉
         }
-        if (loadedSession is not null) {
-            await loadedSession.DisposeAsync().ConfigureAwait(false);
-        }
-
-        // DSG042 P2 / TASK077 — 输入泵收尾
-        if (inputPump is IDisposable d)
-        {
-            d.Dispose();
-        }
-
-
-        Console.WriteLine("NativeTui.Host 已退出。");
-        return 0;
     }
 
     /// <summary>加载主题配置名（S9 接线 — 引擎 settings.json 的 theme 键经 IConfigurationService 读取）：

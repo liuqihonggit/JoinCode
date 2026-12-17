@@ -144,96 +144,31 @@ public sealed partial class SandboxManager {
         var timeoutSeconds = options.GetTimeoutSeconds();
         var configuredTimeout = TimeSpan.FromSeconds(timeoutSeconds);
         var stopwatch = Stopwatch.StartNew();
-
         var activeProvider = _lifecycleActor.ActiveProvider;
         var activeSandboxId = _lifecycleActor.ActiveSandboxId;
 
-        if (activeProvider is not null && activeSandboxId is not null) {
-            var sandboxInfo = activeProvider.GetSandboxInfo(activeSandboxId);
-            if (sandboxInfo is not null && sandboxInfo.RestrictNetwork
-                && !activeProvider.Capabilities.HasFlag(SandboxCapabilities.NetworkIsolation)) {
-                _logger?.LogWarning("[SandboxManager] 网络隔离已请求但当前沙箱类型 {Type} 不支持内核级网络隔离，仅通过环境变量建议性限制", activeProvider.SandboxType.ToValue());
-            }
-
-            var providerResult = await activeProvider.ExecuteAsync(
-                activeSandboxId, command, null, (int)configuredTimeout.TotalMilliseconds, ct).ConfigureAwait(false);
-
-            if (providerResult is not null) {
-                var r = providerResult;
-                stopwatch.Stop();
-                return new AbstractionsSandboxExecutionResult {
-                    State = r.Success ? SandboxExecutionState.Completed
-                        : r.TimedOut ? SandboxExecutionState.TimedOut
-                        : SandboxExecutionState.Failed,
-                    ExecutionId = executionId,
-                    Stdout = r.StandardOutput,
-                    Stderr = r.StandardError,
-                    ExitCode = r.ExitCode,
-                    Elapsed = stopwatch.Elapsed,
-                    ConfiguredTimeout = configuredTimeout
-                };
-            }
+        var activeResult = await TryExecuteInActiveSandboxAsync(
+            activeProvider, activeSandboxId, executionId, command, configuredTimeout, stopwatch, ct).ConfigureAwait(false);
+        if (activeResult is not null) {
+            return activeResult;
         }
 
         var workingDir = activeProvider is not null && activeSandboxId is not null
             ? activeProvider.ResolvePath(".", activeSandboxId)
             : _fs.GetCurrentDirectory();
-
-        var builder = new IO.ProcessService.ProcessStartInfoBuilder(new IO.ProcessService.ProcessEncodingProvider());
-        var processStartInfo = builder.Build(new ProcessOptions {
-            FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/sh",
-            ArgumentList = [OperatingSystem.IsWindows() ? "/c" : "-c", command],
-            WorkingDirectory = workingDir,
-            SkipArgumentValidation = true,
-        });
-
-        Process process;
-        try {
-            process = new Process { StartInfo = processStartInfo };
-            process.Start();
-        } catch (Exception ex) when (ex.Message.Contains("目录名称无效") || ex.Message.Contains("directory")) {
-            _logger?.LogWarning("[SandboxManager] 工作目录无效 '{Dir}'，回退到临时目录", workingDir);
-            processStartInfo.WorkingDirectory = Path.GetFullPath(Path.GetTempPath());
-            try {
-                process = new Process { StartInfo = processStartInfo };
-                process.Start();
-            } catch (Exception ex2) {
-                return new AbstractionsSandboxExecutionResult {
-                    State = SandboxExecutionState.Failed,
-                    ExecutionId = executionId,
-                    Elapsed = stopwatch.Elapsed,
-                    ConfiguredTimeout = configuredTimeout,
-                    ErrorMessage = $"启动进程失败: {ex2.Message}"
-                };
-            }
-        } catch (Exception ex) {
-            return new AbstractionsSandboxExecutionResult {
-                State = SandboxExecutionState.Failed,
-                ExecutionId = executionId,
-                Elapsed = stopwatch.Elapsed,
-                ConfiguredTimeout = configuredTimeout,
-                ErrorMessage = $"启动进程失败: {ex.Message}"
-            };
+        var processStartInfo = BuildDirectProcessStartInfo(command, workingDir);
+        var (process, launchError) = StartDirectProcess(processStartInfo, workingDir, executionId, stopwatch, configuredTimeout);
+        if (launchError is { } startError) {
+            return startError;
+        }
+        if (process is null) {
+            return BuildDirectLaunchError(executionId, stopwatch, configuredTimeout, "进程未能启动");
         }
 
         var stdoutBuilder = new StringBuilder();
         var stderrBuilder = new StringBuilder();
-
-        var stdoutTask = Task.Run(() => {
-            string? line;
-            while ((line = process.StandardOutput.ReadLine()) is not null) {
-                stdoutBuilder.AppendLine(line);
-            }
-        }, ct);
-
-        var stderrTask = Task.Run(() => {
-            string? line;
-            while ((line = process.StandardError.ReadLine()) is not null) {
-                stderrBuilder.AppendLine(line);
-            }
-        }, ct);
-
-        var execution = new SandboxActiveExecution {
+        var (stdoutTask, stderrTask) = StartOutputPumps(process, stdoutBuilder, stderrBuilder, ct);
+        SetExecution(executionId, new SandboxActiveExecution {
             ExecutionId = executionId,
             Process = process,
             StdoutBuilder = stdoutBuilder,
@@ -241,53 +176,127 @@ public sealed partial class SandboxManager {
             Stopwatch = stopwatch,
             ConfiguredTimeout = configuredTimeout,
             OriginalCommand = command
-        };
-        SetExecution(executionId, execution);
+        });
 
+        return await AwaitDirectProcessAsync(
+            process, stdoutBuilder, stderrBuilder, stdoutTask, stderrTask,
+            executionId, timeoutSeconds, configuredTimeout, stopwatch, ct).ConfigureAwait(false);
+    }
+
+    private async Task<AbstractionsSandboxExecutionResult?> TryExecuteInActiveSandboxAsync(
+        ISandboxProvider? activeProvider,
+        string? activeSandboxId,
+        string executionId,
+        string command,
+        TimeSpan configuredTimeout,
+        Stopwatch stopwatch,
+        CancellationToken ct) {
+        if (activeProvider is null || activeSandboxId is null) {
+            return null;
+        }
+        var sandboxInfo = activeProvider.GetSandboxInfo(activeSandboxId);
+        if (sandboxInfo is not null && sandboxInfo.RestrictNetwork
+            && !activeProvider.Capabilities.HasFlag(SandboxCapabilities.NetworkIsolation)) {
+            _logger?.LogWarning("[SandboxManager] 网络隔离已请求但当前沙箱类型 {Type} 不支持内核级网络隔离，仅通过环境变量建议性限制", activeProvider.SandboxType.ToValue());
+        }
+        var providerResult = await activeProvider.ExecuteAsync(
+            activeSandboxId, command, null, (int)configuredTimeout.TotalMilliseconds, ct).ConfigureAwait(false);
+        if (providerResult is null) {
+            return null;
+        }
+        stopwatch.Stop();
+        var r = providerResult;
+        return new AbstractionsSandboxExecutionResult {
+            State = r.Success ? SandboxExecutionState.Completed
+                : r.TimedOut ? SandboxExecutionState.TimedOut
+                : SandboxExecutionState.Failed,
+            ExecutionId = executionId,
+            Stdout = r.StandardOutput,
+            Stderr = r.StandardError,
+            ExitCode = r.ExitCode,
+            Elapsed = stopwatch.Elapsed,
+            ConfiguredTimeout = configuredTimeout
+        };
+    }
+
+    private static ProcessStartInfo BuildDirectProcessStartInfo(string command, string workingDir) {
+        var builder = new IO.ProcessService.ProcessStartInfoBuilder(new IO.ProcessService.ProcessEncodingProvider());
+        return builder.Build(new ProcessOptions {
+            FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/sh",
+            ArgumentList = [OperatingSystem.IsWindows() ? "/c" : "-c", command],
+            WorkingDirectory = workingDir,
+            SkipArgumentValidation = true,
+        });
+    }
+
+    private (Process? Process, AbstractionsSandboxExecutionResult? Error) StartDirectProcess(
+        ProcessStartInfo processStartInfo, string workingDir, string executionId, Stopwatch stopwatch, TimeSpan configuredTimeout) {
+        try {
+            var process = new Process { StartInfo = processStartInfo };
+            process.Start();
+            return (process, null);
+        } catch (Exception ex) when (ex.Message.Contains("目录名称无效") || ex.Message.Contains("directory")) {
+            _logger?.LogWarning("[SandboxManager] 工作目录无效 '{Dir}'，回退到临时目录", workingDir);
+            processStartInfo.WorkingDirectory = Path.GetFullPath(Path.GetTempPath());
+            try {
+                var process = new Process { StartInfo = processStartInfo };
+                process.Start();
+                return (process, null);
+            } catch (Exception ex2) {
+                return (null, BuildDirectLaunchError(executionId, stopwatch, configuredTimeout, ex2.Message));
+            }
+        } catch (Exception ex) {
+            return (null, BuildDirectLaunchError(executionId, stopwatch, configuredTimeout, ex.Message));
+        }
+    }
+
+    private static AbstractionsSandboxExecutionResult BuildDirectLaunchError(string executionId, Stopwatch stopwatch, TimeSpan configuredTimeout, string message) {
+        return new AbstractionsSandboxExecutionResult {
+            State = SandboxExecutionState.Failed,
+            ExecutionId = executionId,
+            Elapsed = stopwatch.Elapsed,
+            ConfiguredTimeout = configuredTimeout,
+            ErrorMessage = $"启动进程失败: {message}"
+        };
+    }
+
+    private static (Task StdoutTask, Task StderrTask) StartOutputPumps(Process process, StringBuilder stdoutBuilder, StringBuilder stderrBuilder, CancellationToken ct) {
+        var stdoutTask = Task.Run(() => {
+            string? line;
+            while ((line = process.StandardOutput.ReadLine()) is not null) {
+                stdoutBuilder.AppendLine(line);
+            }
+        }, ct);
+        var stderrTask = Task.Run(() => {
+            string? line;
+            while ((line = process.StandardError.ReadLine()) is not null) {
+                stderrBuilder.AppendLine(line);
+            }
+        }, ct);
+        return (stdoutTask, stderrTask);
+    }
+
+    private async Task<AbstractionsSandboxExecutionResult> AwaitDirectProcessAsync(
+        Process process, StringBuilder stdoutBuilder, StringBuilder stderrBuilder, Task stdoutTask, Task stderrTask,
+        string executionId, int timeoutSeconds, TimeSpan configuredTimeout, Stopwatch stopwatch, CancellationToken ct) {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(configuredTimeout);
-
         var processTask = Task.Run(() => process.WaitForExit(), CancellationToken.None);
 
         try {
             var completedTask = await Task.WhenAny(processTask, Task.Delay(configuredTimeout, ct)).ConfigureAwait(false);
-
             if (completedTask == processTask) {
                 await processTask.ConfigureAwait(false);
-
                 await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
-
                 stopwatch.Stop();
                 TryRemoveExecution(executionId);
-
-                return new AbstractionsSandboxExecutionResult {
-                    State = process.HasExited && process.ExitCode == 0
-                        ? SandboxExecutionState.Completed
-                        : SandboxExecutionState.Failed,
-                    ExecutionId = executionId,
-                    Stdout = stdoutBuilder.ToString(),
-                    Stderr = stderrBuilder.ToString(),
-                    ExitCode = process.HasExited ? process.ExitCode : null,
-                    Elapsed = stopwatch.Elapsed,
-                    ConfiguredTimeout = configuredTimeout
-                };
+                return BuildCompletedDirectResult(process, stdoutBuilder, stderrBuilder, executionId, stopwatch, configuredTimeout);
             }
-
             if (ct.IsCancellationRequested) {
                 ForceStopExecution(executionId);
-                return new AbstractionsSandboxExecutionResult {
-                    State = SandboxExecutionState.ForceStopped,
-                    ExecutionId = executionId,
-                    Stdout = stdoutBuilder.ToString(),
-                    Stderr = stderrBuilder.ToString(),
-                    Elapsed = stopwatch.Elapsed,
-                    ConfiguredTimeout = configuredTimeout,
-                    ErrorMessage = "外部取消请求，执行已终止"
-                };
+                return BuildForceStoppedDirectResult(stdoutBuilder, stderrBuilder, executionId, stopwatch, configuredTimeout);
             }
-
             _logger?.LogWarning("[SandboxManager] 执行超时 - ExecutionId: {Id}, 超时: {Timeout}s, 命令仍在运行, 不中断", executionId, timeoutSeconds);
-
             return new AbstractionsSandboxExecutionResult {
                 State = SandboxExecutionState.TimedOut,
                 ExecutionId = executionId,
@@ -298,15 +307,35 @@ public sealed partial class SandboxManager {
             };
         } catch (OperationCanceledException) {
             ForceStopExecution(executionId);
-            return new AbstractionsSandboxExecutionResult {
-                State = SandboxExecutionState.ForceStopped,
-                ExecutionId = executionId,
-                Stdout = stdoutBuilder.ToString(),
-                Stderr = stderrBuilder.ToString(),
-                Elapsed = stopwatch.Elapsed,
-                ConfiguredTimeout = configuredTimeout,
-                ErrorMessage = "外部取消请求，执行已终止"
-            };
+            return BuildForceStoppedDirectResult(stdoutBuilder, stderrBuilder, executionId, stopwatch, configuredTimeout);
         }
+    }
+
+    private static AbstractionsSandboxExecutionResult BuildCompletedDirectResult(
+        Process process, StringBuilder stdoutBuilder, StringBuilder stderrBuilder, string executionId, Stopwatch stopwatch, TimeSpan configuredTimeout) {
+        return new AbstractionsSandboxExecutionResult {
+            State = process.HasExited && process.ExitCode == 0
+                ? SandboxExecutionState.Completed
+                : SandboxExecutionState.Failed,
+            ExecutionId = executionId,
+            Stdout = stdoutBuilder.ToString(),
+            Stderr = stderrBuilder.ToString(),
+            ExitCode = process.HasExited ? process.ExitCode : null,
+            Elapsed = stopwatch.Elapsed,
+            ConfiguredTimeout = configuredTimeout
+        };
+    }
+
+    private static AbstractionsSandboxExecutionResult BuildForceStoppedDirectResult(
+        StringBuilder stdoutBuilder, StringBuilder stderrBuilder, string executionId, Stopwatch stopwatch, TimeSpan configuredTimeout) {
+        return new AbstractionsSandboxExecutionResult {
+            State = SandboxExecutionState.ForceStopped,
+            ExecutionId = executionId,
+            Stdout = stdoutBuilder.ToString(),
+            Stderr = stderrBuilder.ToString(),
+            Elapsed = stopwatch.Elapsed,
+            ConfiguredTimeout = configuredTimeout,
+            ErrorMessage = "外部取消请求，执行已终止"
+        };
     }
 }

@@ -37,107 +37,77 @@ public class ResponsesQueryService : QueryServiceBase {
 
         var json = JsonSerializer.Serialize(request, NativeJsonContext.Default.ResponsesRequest);
         var endpoint = GetChatEndpoint(Config);
-
         Diag.WriteLine($"[WIRE] Responses 流式请求体字节数={Encoding.UTF8.GetByteCount(json)} | reasoning={request.Reasoning?.Effort ?? "off"} | {endpoint}");
 
-        var response = await SendWithResilienceAsync(json, endpoint, "LLM.ResponsesStreaming", cancellationToken,
-            HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-
-        await response.EnsureSuccessWithBodyAsync(cancellationToken).ConfigureAwait(false);
-        ExtractRateLimitHeaders(response);
-
+        var response = await SendStreamingResponseAsync(json, endpoint, "LLM.ResponsesStreaming", cancellationToken).ConfigureAwait(false);
         var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var reader = stream.AsUtf8Reader();
 
-        var toolCallAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
-        var reasoningAccumulator = new StringBuilder();
-        var isFirstChunk = true;
-        string? currentEvent = null;
-        string? descRequestContent = null;
-        var descRequestAccumulator = new StringBuilder();
+        var state = new ResponsesStreamState();
+        await foreach (var evt in ReadPrimaryResponseEventsAsync(reader, modelId, kernel, state, cancellationToken).ConfigureAwait(false)) {
+            yield return evt;
+        }
 
+        // 两阶段工具加载: 检测到 tool_description_request → 构建第二次请求(含 tool_descriptions)
+        if (state.DescRequestContent is null || kernel is null) yield break;
+        Logger?.LogDebug("[WIRE] Responses 收到 tool_description_request, 发送第二次请求");
+        var secondRequest = CreateSecondResponsesRequestWithDescriptions(request, state.DescRequestContent, kernel);
+        var secondJson = JsonSerializer.Serialize(secondRequest, NativeJsonContext.Default.ResponsesRequest);
+        var secondEndpoint = GetChatEndpoint(Config);
+        var secondResponse = await SendStreamingResponseAsync(secondJson, secondEndpoint, "LLM.ResponsesStreaming2", cancellationToken).ConfigureAwait(false);
+        var secondStream = await secondResponse.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var secondReader = secondStream.AsUtf8Reader();
+        await foreach (var evt in ReadSecondResponseEventsAsync(secondReader, modelId, cancellationToken).ConfigureAwait(false)) {
+            yield return evt;
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendStreamingResponseAsync(string json, string endpoint, string operation, CancellationToken cancellationToken) {
+        var response = await SendWithResilienceAsync(json, endpoint, operation, cancellationToken,
+            HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+        await response.EnsureSuccessWithBodyAsync(cancellationToken).ConfigureAwait(false);
+        ExtractRateLimitHeaders(response);
+        return response;
+    }
+
+    private async IAsyncEnumerable<StreamEvent> ReadPrimaryResponseEventsAsync(
+        StreamReader reader, string modelId, IChatClient? kernel, ResponsesStreamState state,
+        [EnumeratorCancellation] CancellationToken cancellationToken) {
         string? line;
         while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null) {
             if (cancellationToken.IsCancellationRequested) yield break;
-
-            if (line.StartsWith("event: ")) {
-                currentEvent = line[7..].Trim();
-                continue;
-            }
-
-            if (!line.StartsWith("data: ")) continue;
-            var data = line[6..];
-
-            if (string.IsNullOrEmpty(data)) continue;
-
-            JsonElement eventJson;
-            try {
-                eventJson = JsonDocument.Parse(data).RootElement;
-            } catch (Exception ex) when (ex is JsonException or FormatException) {
-                Logger?.LogWarning(ex, "Responses API event 反序列化失败, 跳过");
-                continue;
-            }
-
-            // 事件类型解析: 优先 data 内 type 字段(无 event: 前缀的容错), 回退到 event: 前缀
-            if (eventJson.ValueKind != JsonValueKind.Object) {
-                continue;
-            }
-            if (eventJson.TryGetProperty("type", out var eventTypeProp) && eventTypeProp.ValueKind == JsonValueKind.String) {
-                currentEvent = eventTypeProp.GetString();
-            } else if (currentEvent is null) {
-                continue;
-            }
+            if (!TryParseSseLine(line, ref state.CurrentEvent, out var eventJson, logWarning: true)) continue;
 
             var metadata = new Dictionary<string, JsonElement>();
-
-            switch (currentEvent) {
+            switch (state.CurrentEvent) {
                 case "response.output_text.delta": {
                     var delta = eventJson.Deserialize(NativeJsonContext.Default.ResponsesDeltaEvent)?.Delta ?? string.Empty;
-                    descRequestAccumulator.Append(delta);
-                    var accumulated = descRequestAccumulator.ToString();
+                    state.DescRequestAccumulator.Append(delta);
+                    var accumulated = state.DescRequestAccumulator.ToString();
                     if (kernel != null && IsToolDescriptionRequestComplete(accumulated)) {
-                        descRequestContent = accumulated;
+                        state.DescRequestContent = accumulated;
                         break;
                     }
-                    if (isFirstChunk) {
-                        isFirstChunk = false;
-                        var rateLimitHeaders = GetLastRateLimitHeaders();
-                        if (rateLimitHeaders != null) {
-                            foreach (var kvp in rateLimitHeaders)
-                                metadata[$"ratelimit_{kvp.Key}"] = JsonElementHelper.FromString(kvp.Value);
-                        }
-                    }
+                    AttachFirstChunkRateLimitMetadata(metadata, state);
                     yield return new StreamEvent(MessageRole.Assistant, delta, modelId, metadata);
                     break;
                 }
                 case "response.reasoning_text.delta": {
                     var delta = eventJson.Deserialize(NativeJsonContext.Default.ResponsesDeltaEvent)?.Delta ?? string.Empty;
                     metadata["reasoning_content"] = JsonElementHelper.FromBoolean(true);
-                    if (delta.Length > 0) reasoningAccumulator.Append(delta);
+                    if (delta.Length > 0) state.ReasoningAccumulator.Append(delta);
                     yield return new StreamEvent(MessageRole.Assistant, delta, modelId, metadata);
                     break;
                 }
-                case "response.function_call_arguments.delta": {
-                    var argsDelta = eventJson.Deserialize(NativeJsonContext.Default.ResponsesFunctionCallArgsDeltaEvent);
-                    if (argsDelta?.ItemId is not null) {
-                        var idx = GetItemIdIndex(argsDelta.ItemId);
-                        if (toolCallAccumulator.TryGetValue(idx, out var existing))
-                            existing.Arguments.Append(argsDelta.Delta ?? string.Empty);
-                    }
+                case "response.function_call_arguments.delta":
+                    AccumulateFunctionCallArguments(eventJson, state.ToolCallAccumulator);
                     break;
-                }
-                case "response.output_item.added": {
-                    if (eventJson.TryGetProperty("item", out var itemProp) && itemProp.TryGetProperty("type", out var typeProp)) {
-                        if (typeProp.GetString() == "function_call") {
-                            var (callId, name, idx) = ParseFunctionCallItem(itemProp);
-                            toolCallAccumulator[idx] = (callId, name, new StringBuilder());
-                        }
-                    }
+                case "response.output_item.added":
+                    RegisterFunctionCallItem(eventJson, state.ToolCallAccumulator);
                     break;
-                }
                 case "response.completed":
                 case "response.incomplete": {
-                    PopulateCompletedMetadata(metadata, eventJson, toolCallAccumulator, reasoningAccumulator);
+                    PopulateCompletedMetadata(metadata, eventJson, state.ToolCallAccumulator, state.ReasoningAccumulator);
                     yield return new StreamEvent(MessageRole.Assistant, string.Empty, modelId, metadata);
                     yield break;
                 }
@@ -146,44 +116,18 @@ public class ResponsesQueryService : QueryServiceBase {
                     throw new InvalidOperationException($"Responses API failed: {error}");
                 }
             }
-
-            if (descRequestContent is not null) break;
+            if (state.DescRequestContent is not null) break;
         }
+    }
 
-        // 两阶段工具加载: 检测到 tool_description_request → 构建第二次请求(含 tool_descriptions)
-        if (descRequestContent is null || kernel is null) yield break;
-        Logger?.LogDebug("[WIRE] Responses 收到 tool_description_request, 发送第二次请求");
-        var secondRequest = CreateSecondResponsesRequestWithDescriptions(request, descRequestContent, kernel);
-        var secondJson = JsonSerializer.Serialize(secondRequest, NativeJsonContext.Default.ResponsesRequest);
-        var secondEndpoint = GetChatEndpoint(Config);
-        var secondResponse = await SendWithResilienceAsync(secondJson, secondEndpoint, "LLM.ResponsesStreaming2", cancellationToken,
-            HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-        await secondResponse.EnsureSuccessWithBodyAsync(cancellationToken).ConfigureAwait(false);
-        ExtractRateLimitHeaders(secondResponse);
-        var secondStream = await secondResponse.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var secondReader = secondStream.AsUtf8Reader();
+    private async IAsyncEnumerable<StreamEvent> ReadSecondResponseEventsAsync(
+        StreamReader reader, string modelId, [EnumeratorCancellation] CancellationToken cancellationToken) {
         var secondAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
         string? secondCurrentEvent = null;
         string? sLine;
-        while ((sLine = await secondReader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null) {
+        while ((sLine = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null) {
             if (cancellationToken.IsCancellationRequested) yield break;
-            if (sLine.StartsWith("event: ")) { secondCurrentEvent = sLine[7..].Trim(); continue; }
-            if (!sLine.StartsWith("data: ")) continue;
-            var sData = sLine[6..];
-            if (string.IsNullOrEmpty(sData)) continue;
-
-            JsonElement sEventJson;
-            try { sEventJson = JsonDocument.Parse(sData).RootElement; } catch (Exception ex) when (ex is JsonException or FormatException) { continue; }
-
-            // 事件类型解析: 优先 data 内 type 字段(无 event: 前缀的容错), 回退到 event: 前缀
-            if (sEventJson.ValueKind != JsonValueKind.Object) {
-                continue;
-            }
-            if (sEventJson.TryGetProperty("type", out var sEventTypeProp) && sEventTypeProp.ValueKind == JsonValueKind.String) {
-                secondCurrentEvent = sEventTypeProp.GetString();
-            } else if (secondCurrentEvent is null) {
-                continue;
-            }
+            if (!TryParseSseLine(sLine, ref secondCurrentEvent, out var sEventJson, logWarning: false)) continue;
 
             var sMeta = new Dictionary<string, JsonElement>();
             switch (secondCurrentEvent) {
@@ -198,23 +142,12 @@ public class ResponsesQueryService : QueryServiceBase {
                     yield return new StreamEvent(MessageRole.Assistant, sDelta, modelId, sMeta);
                     break;
                 }
-                case "response.function_call_arguments.delta": {
-                    var argsDelta = sEventJson.Deserialize(NativeJsonContext.Default.ResponsesFunctionCallArgsDeltaEvent);
-                    if (argsDelta?.ItemId is not null) {
-                        var idx = GetItemIdIndex(argsDelta.ItemId);
-                        if (secondAccumulator.TryGetValue(idx, out var ex)) ex.Arguments.Append(argsDelta.Delta ?? "");
-                    }
+                case "response.function_call_arguments.delta":
+                    AccumulateFunctionCallArguments(sEventJson, secondAccumulator);
                     break;
-                }
-                case "response.output_item.added": {
-                    if (sEventJson.TryGetProperty("item", out var itemProp) && itemProp.TryGetProperty("type", out var typeProp)) {
-                        if (typeProp.GetString() == "function_call") {
-                            var (callId, name, idx) = ParseFunctionCallItem(itemProp);
-                            secondAccumulator[idx] = (callId, name, new StringBuilder());
-                        }
-                    }
+                case "response.output_item.added":
+                    RegisterFunctionCallItem(sEventJson, secondAccumulator);
                     break;
-                }
                 case "response.completed":
                 case "response.incomplete": {
                     PopulateCompletedMetadata(sMeta, sEventJson, secondAccumulator, null);
@@ -223,6 +156,67 @@ public class ResponsesQueryService : QueryServiceBase {
                 }
             }
         }
+    }
+
+    private bool TryParseSseLine(string line, ref string? currentEvent, out JsonElement eventJson, bool logWarning) {
+        eventJson = default;
+        if (line.StartsWith("event: ")) {
+            currentEvent = line[7..].Trim();
+            return false;
+        }
+        if (!line.StartsWith("data: ")) return false;
+        var data = line[6..];
+        if (string.IsNullOrEmpty(data)) return false;
+        try {
+            eventJson = JsonDocument.Parse(data).RootElement;
+        } catch (Exception ex) when (ex is JsonException or FormatException) {
+            if (logWarning) Logger?.LogWarning(ex, "Responses API event 反序列化失败, 跳过");
+            return false;
+        }
+        // 事件类型解析: 优先 data 内 type 字段(无 event: 前缀的容错), 回退到 event: 前缀
+        if (eventJson.ValueKind != JsonValueKind.Object) return false;
+        if (eventJson.TryGetProperty("type", out var eventTypeProp) && eventTypeProp.ValueKind == JsonValueKind.String) {
+            currentEvent = eventTypeProp.GetString();
+        } else if (currentEvent is null) {
+            return false;
+        }
+        return true;
+    }
+
+    private void AttachFirstChunkRateLimitMetadata(Dictionary<string, JsonElement> metadata, ResponsesStreamState state) {
+        if (!state.IsFirstChunk) return;
+        state.IsFirstChunk = false;
+        var rateLimitHeaders = GetLastRateLimitHeaders();
+        if (rateLimitHeaders != null) {
+            foreach (var kvp in rateLimitHeaders)
+                metadata[$"ratelimit_{kvp.Key}"] = JsonElementHelper.FromString(kvp.Value);
+        }
+    }
+
+    private static void AccumulateFunctionCallArguments(
+        JsonElement eventJson, Dictionary<int, (string Id, string Name, StringBuilder Arguments)> accumulator) {
+        var argsDelta = eventJson.Deserialize(NativeJsonContext.Default.ResponsesFunctionCallArgsDeltaEvent);
+        if (argsDelta?.ItemId is null) return;
+        var idx = GetItemIdIndex(argsDelta.ItemId);
+        if (accumulator.TryGetValue(idx, out var existing))
+            existing.Arguments.Append(argsDelta.Delta ?? string.Empty);
+    }
+
+    private void RegisterFunctionCallItem(
+        JsonElement eventJson, Dictionary<int, (string Id, string Name, StringBuilder Arguments)> accumulator) {
+        if (!eventJson.TryGetProperty("item", out var itemProp) || !itemProp.TryGetProperty("type", out var typeProp)) return;
+        if (typeProp.GetString() != "function_call") return;
+        var (callId, name, idx) = ParseFunctionCallItem(itemProp);
+        accumulator[idx] = (callId, name, new StringBuilder());
+    }
+
+    private sealed class ResponsesStreamState {
+        internal Dictionary<int, (string Id, string Name, StringBuilder Arguments)> ToolCallAccumulator { get; } = new();
+        internal StringBuilder ReasoningAccumulator { get; } = new();
+        internal StringBuilder DescRequestAccumulator { get; } = new();
+        internal bool IsFirstChunk = true;
+        internal string? CurrentEvent;
+        internal string? DescRequestContent;
     }
 
     #region SSE 事件解析辅助 — 纯函数,供确定性测试

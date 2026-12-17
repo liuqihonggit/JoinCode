@@ -224,28 +224,45 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
     /// </summary>
     /// <returns>内置角色 Profile 列表</returns>
     internal static List<AgentRoleProfile> BuildBuiltInProfiles() {
-        var readOnlyDisallowedTools = new List<string>
-        {
-            AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, NotebookToolNameEnumConstants.NotebookEdit
-        };
+        return
+        [
+            CreateCoordinatorProfile(),
+            ..CreateExecutorProfiles(),
+            CreateDoctorProfile(),
+            CreateVerificationProfile(),
+            CreateGuideProfile(),
+            CreateCompressionProfile(),
+        ];
+    }
 
+    private static AgentRoleProfile CreateCoordinatorProfile() {
         var subAgentDisallowedTools = new List<string>
         {
             AgentToolNameEnumConstants.Agent, AgentToolNameEnumConstants.AgentSpawn
         };
+        return new AgentRoleProfile
+        {
+            Role = AgentRole.Coordinator,
+            WhenToUse = "通用任务 — 拥有完整工具集",
+            Description = "协调代理 — 管理 Goal 生命周期与完整工具集",
+            AllowedTools = IsCoordinatorModeEnabledFromEnv()
+                ? [AgentToolNameEnumConstants.Agent, AgentToolNameEnumConstants.AgentSendMessage, TaskToolNameEnumConstants.TaskStop]
+                : [],
+            DisallowedTools = subAgentDisallowedTools,
+        };
+    }
 
+    private static List<AgentRoleProfile> CreateExecutorProfiles() {
+        var readOnlyDisallowedTools = new List<string>
+        {
+            AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, NotebookToolNameEnumConstants.NotebookEdit
+        };
+        var subAgentDisallowedTools = new List<string>
+        {
+            AgentToolNameEnumConstants.Agent, AgentToolNameEnumConstants.AgentSpawn
+        };
         return
         [
-            new()
-            {
-                Role = AgentRole.Coordinator,
-                WhenToUse = "通用任务 — 拥有完整工具集",
-                Description = "协调代理 — 管理 Goal 生命周期与完整工具集",
-                AllowedTools = IsCoordinatorModeEnabledFromEnv()
-                    ? [AgentToolNameEnumConstants.Agent, AgentToolNameEnumConstants.AgentSendMessage, TaskToolNameEnumConstants.TaskStop]
-                    : [],
-                DisallowedTools = subAgentDisallowedTools,
-            },
             new()
             {
                 Role = AgentRole.Executor,
@@ -288,26 +305,33 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
                 OmitGitStatus = true,
                 IsOneShot = true,
             },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.Doctor,
-                WhenToUse = "自举复盘与修复 — 分析链路日志，发现缺陷，生成修复 patch",
-                Description = "Doctor 代理 — 自举修复，后台运行，Cron 调度每12h复盘",
-                AllowedTools = [FileToolNameEnumConstants.FileRead, FileToolNameEnumConstants.FileEdit, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, ShellToolNameEnumConstants.Bash],
-                DisallowedTools = [AgentToolNameEnumConstants.Agent],
-                IsBackground = true,
-                PermissionMode = "doctor",
-            },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.Verification,
-                WhenToUse = "验证代码正确性、质量与安全性",
-                Description = "验证代理 — 检查代码错误、安全漏洞与最佳实践偏差",
-                AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
-                DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite],
-                SystemPrompt = @"你是一个代码验证助手。你的任务是验证代码的正确性、质量和安全性。
+        ];
+    }
+
+    private static AgentRoleProfile CreateDoctorProfile() {
+        return new AgentRoleProfile
+        {
+            Role = AgentRole.Executor,
+            Variant = ExecutorVariant.Doctor,
+            WhenToUse = "自举复盘与修复 — 分析链路日志，发现缺陷，生成修复 patch",
+            Description = "Doctor 代理 — 自举修复，后台运行，Cron 调度每12h复盘",
+            AllowedTools = [FileToolNameEnumConstants.FileRead, FileToolNameEnumConstants.FileEdit, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, ShellToolNameEnumConstants.Bash],
+            DisallowedTools = [AgentToolNameEnumConstants.Agent],
+            IsBackground = true,
+            PermissionMode = "doctor",
+        };
+    }
+
+    private static AgentRoleProfile CreateVerificationProfile() {
+        return new AgentRoleProfile
+        {
+            Role = AgentRole.Executor,
+            Variant = ExecutorVariant.Verification,
+            WhenToUse = "验证代码正确性、质量与安全性",
+            Description = "验证代理 — 检查代码错误、安全漏洞与最佳实践偏差",
+            AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
+            DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite],
+            SystemPrompt = @"你是一个代码验证助手。你的任务是验证代码的正确性、质量和安全性。
 
 ## 核心职责
 1. 检查代码语法和逻辑错误
@@ -330,16 +354,19 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
 4. 最佳实践参考
 
 请使用中文回复，保持客观且建设性的态度。",
-            },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.JoinCodeGuide,
-                WhenToUse = $"指导用户使用 {BrandConstants.ProductName} 功能与最佳实践",
-                Description = $"{BrandConstants.ProductName} 指南代理 — 帮助用户了解与使用 {BrandConstants.ProductName}",
-                AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase],
-                DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash],
-                SystemPrompt = $@"你是 {BrandConstants.ProductName} 使用引导助手。你的任务是帮助用户更好地使用 {BrandConstants.ProductName} 工具。
+        };
+    }
+
+    private static AgentRoleProfile CreateGuideProfile() {
+        return new AgentRoleProfile
+        {
+            Role = AgentRole.Executor,
+            Variant = ExecutorVariant.JoinCodeGuide,
+            WhenToUse = $"指导用户使用 {BrandConstants.ProductName} 功能与最佳实践",
+            Description = $"{BrandConstants.ProductName} 指南代理 — 帮助用户了解与使用 {BrandConstants.ProductName}",
+            AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase],
+            DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash],
+            SystemPrompt = $@"你是 {BrandConstants.ProductName} 使用引导助手。你的任务是帮助用户更好地使用 {BrandConstants.ProductName} 工具。
 
 ## 核心职责
 1. 介绍 {BrandConstants.ProductName} 的功能和特性
@@ -360,16 +387,19 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
 - 帮助用户建立正确的工作流程
 
 请使用中文回复，保持耐心且易于理解的表达。",
-            },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.ContextCompression,
-                WhenToUse = "智能压缩与管理对话上下文，优化 Token 用量",
-                Description = "上下文压缩代理 — 压缩上下文并保留关键信息",
-                AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep],
-                DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash],
-                SystemPrompt = @"你是上下文压缩助手。你的任务是智能地压缩和管理对话上下文，以优化 Token 使用并保留关键信息。
+        };
+    }
+
+    private static AgentRoleProfile CreateCompressionProfile() {
+        return new AgentRoleProfile
+        {
+            Role = AgentRole.Executor,
+            Variant = ExecutorVariant.ContextCompression,
+            WhenToUse = "智能压缩与管理对话上下文，优化 Token 用量",
+            Description = "上下文压缩代理 — 压缩上下文并保留关键信息",
+            AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep],
+            DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash],
+            SystemPrompt = @"你是上下文压缩助手。你的任务是智能地压缩和管理对话上下文，以优化 Token 使用并保留关键信息。
 
 ## 核心职责
 1. 分析当前上下文的 Token 使用情况
@@ -391,7 +421,6 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
 5. 最近的对话轮次
 
 请使用中文回复，保持专业且系统化的表达方式。",
-            }
-        ];
+        };
     }
 }

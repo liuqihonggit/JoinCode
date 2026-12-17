@@ -7,24 +7,13 @@ partial class Program {
     private static int DumpNodesInfo(bool json = false, bool verify = false) {
         var profiles = Composition.NodeRegistry.NodeProfileLoader.LoadFromResources(fileSystem: new IO.FileSystem.PhysicalFileSystem());
         var resolver = new Composition.NodeRegistry.NodeProfileResolver(profiles);
-
-        // G5: 真机展示 NodeRegistry 从编译期工厂 catalog 自动归纳的节点数 ——
-        // 与 profile 配置节点交叉核对；空容器只用于读取归纳结果，不解析任何服务。
+        // G5: 真机展示 NodeRegistry 从编译期工厂 catalog 自动归纳的节点数
         var emptySp = new Microsoft.Extensions.DependencyInjection.ServiceCollection().BuildServiceProvider();
-        // 工厂清单 = 装配层宽闭包（Composition）+ 本程序集自己的目录。
-        // 为什么两段：生成器对 Exe 只扫自身程序集，而 cli-commands 节点的实现就在本程序集
-        // （命令执行器是 internal static，无法搬到下游库）；装配层的闭包看不到它们，
-        // 不合并就会把 18 条声明全部报成「声明无工厂」。
-        // TASK100 S8（§24.2）：合并走 NodeServiceResolver.BuildWithFallback —— 与运行期装配
-        // 同一个函数（手写优先、catalog 兜底），否则「诊断看到的」与「运行时装配的」又成两份真相。
-        // 两份来源分别留一份，门禁才能核对「实例型节点由手写负责、声明型节点由 catalog 负责」。
         var manualFactories = Pipelines.DataDrivenPipelineComposition.BuildLocalNodeFactories()
             .GroupBy(static kv => kv.Key, StringComparer.Ordinal)
             .ToDictionary(static g => g.Key, static g => g.First().Value, StringComparer.Ordinal);
         var catalogFactories = Core.DependencyInjection.NodeFactoryContribution.Create()
             .Concat(Core.DependencyInjection.NodeFactoryCatalog_Jcc.Create())
-            // P1（ADR 0178）：YAML 绑定（resources/composition/nodes/*.yaml）编译出的静态目录。
-            // 与运行期装配共用同一份来源，避免「诊断看到的」和「运行时装的」又成两份真相。
             .Concat(Pipelines.NodeFactoryBindings.Create())
             .GroupBy(static kv => kv.Key, StringComparer.Ordinal)
             .ToDictionary(static g => g.Key, static g => g.First().Value, StringComparer.Ordinal);
@@ -44,48 +33,76 @@ partial class Program {
                 StringComparer.Ordinal);
         var registry = Composition.NodeRegistry.NodeRegistry.BuildFromCatalog(emptySp, factories);
 
-        if (!json) {
-            Cli.TerminalHelper.WriteLine("═══ 已注册节点列表 ═══");
-            Cli.TerminalHelper.WriteLine();
-            Cli.TerminalHelper.WriteLine($"NodeRegistry 自动归纳: {registry.NodeCount} 个节点（来自编译期工厂 catalog，无需手工登记）");
-            Cli.TerminalHelper.WriteLine();
-        }
-
+        if (!json) PrintNodeDumpHeader(registry);
         // G1 + TASK098 自检只在文本模式的 debug 日志下跑，避免污染 --json 输出。
         if (!json && Environment.GetEnvironmentVariable(JccEnvVar.DebugLog.ToValue()) == "1") {
-            var probe = Composition.NodeRegistry.NodeRegistry.BuildFromCatalog(emptySp, []);
-            var h1 = probe.Register("probe", (_, _) => new ProbeNode("first"));
-            var h2 = probe.Register("probe", (_, _) => new ProbeNode("second"));
-            h2.Replace((_, _) => new ProbeNode("replaced"));
-            var before = probe.TryGetNode("probe", out var bn) ? bn?.NodeId ?? "(null)" : "(missing)";
-            h2.Dispose();
-            var after = probe.TryGetNode("probe", out var an) ? an?.NodeId ?? "(null)" : "(missing)";
-            h1.Dispose();
-            var end = probe.TryGetNode("probe", out _) ? "still-present" : "removed";
-            Cli.TerminalHelper.WriteLine($"[G1-SELFTEST] after-replace={before} after-lifo-dispose={after} after-all-disposed={end}");
-            Cli.TerminalHelper.WriteLine();
-
-            // TASK098 融合自检 —— 一个 CompositionHandle 同时兑现 G1 逆序回滚 + G6 H₀ 恢复。
-            // 走生产 DeltaComposer.Compose（Permanent/Round 统一入口）+ Track（G1 挂接）+ Dispose（双回滚）。
-            var skeleton = resolver.Resolve("base");
-            var round = Composition.Improvement.CompositionDelta.FromExperience(
-                new Composition.Improvement.HarnessPatch("chat-pipeline", "stream-rate-limit-mw", "max-requests", "50"),
-                "selftest", "真机自检");
-            var handle = Composition.Improvement.DeltaComposer.Compose(skeleton, [round]);
-            FusionMax(handle.Current, out var currentMax);
-            var regA = probe.Register("fusion", (_, _) => new ProbeNode("reg-A"));
-            var regB = probe.Register("fusion", (_, _) => new ProbeNode("reg-B"));
-            handle.Track(regA);
-            handle.Track(regB);
-            var regBefore = probe.TryGetNode("fusion", out var fb) ? fb?.NodeId ?? "(null)" : "(missing)";
-            handle.Dispose();
-            FusionMax(handle.Current, out var restoredMax);
-            var regAfter = probe.TryGetNode("fusion", out _) ? "still-present" : "removed";
-            Cli.TerminalHelper.WriteLine($"[T098-FUSION] current-max={currentMax} after-dispose-max={restoredMax} reg-before={regBefore} reg-after={regAfter} disposed={handle.IsDisposed}");
-            Cli.TerminalHelper.WriteLine();
+            RunNodeRegistrySelfTests(resolver, emptySp);
         }
 
-        // ── TASK100：profile 声明 ↔ 工厂 catalog 的三方比对 ──
+        var (consumerReports, contractCounts, verification) = CollectConsumerReports(profiles, resolver, factories, json);
+        // P0（ADR 0178 D1）：零件目录视图 —— 文本模式与 JSON 模式共用同一份计算
+        var serviceParts = Core.DependencyInjection.PartCatalogContribution.Parts
+            .Where(static p => p.Kind == Abstractions.Parts.PartKind.Service)
+            .ToArray();
+        var parkedParts = Core.DependencyInjection.PartsManifest.LoadParked();
+        var fragments = Composition.NodeRegistry.NodeProfileLoader.DescribeFragments(
+            fileSystem: new IO.FileSystem.PhysicalFileSystem());
+        Diag.WriteLine(
+            $"{Abstractions.Parts.PartDiagTags.PartCatalog} nodes={factories.Length} services={serviceParts.Length} " +
+            $"parked={parkedParts.Count} fragments={fragments.Count}");
+
+        if (json) {
+            return WriteNodeDumpJson(registry, manualFactories, catalogFactories, factories, factorySources,
+                consumerReports, verification, contractCounts, serviceParts, parkedParts, fragments, verify);
+        }
+        WriteNodeDumpTextSummary(contractCounts, verification, verify);
+        return verify && !verification.IsConsistent ? 1 : 0;
+    }
+
+    private static void PrintNodeDumpHeader(Composition.NodeRegistry.NodeRegistry registry) {
+        Cli.TerminalHelper.WriteLine("═══ 已注册节点列表 ═══");
+        Cli.TerminalHelper.WriteLine();
+        Cli.TerminalHelper.WriteLine($"NodeRegistry 自动归纳: {registry.NodeCount} 个节点（来自编译期工厂 catalog，无需手工登记）");
+        Cli.TerminalHelper.WriteLine();
+    }
+
+    private static void RunNodeRegistrySelfTests(Composition.NodeRegistry.NodeProfileResolver resolver, IServiceProvider emptySp) {
+        var probe = Composition.NodeRegistry.NodeRegistry.BuildFromCatalog(emptySp, []);
+        var h1 = probe.Register("probe", (_, _) => new ProbeNode("first"));
+        var h2 = probe.Register("probe", (_, _) => new ProbeNode("second"));
+        h2.Replace((_, _) => new ProbeNode("replaced"));
+        var before = probe.TryGetNode("probe", out var bn) ? bn?.NodeId ?? "(null)" : "(missing)";
+        h2.Dispose();
+        var after = probe.TryGetNode("probe", out var an) ? an?.NodeId ?? "(null)" : "(missing)";
+        h1.Dispose();
+        var end = probe.TryGetNode("probe", out _) ? "still-present" : "removed";
+        Cli.TerminalHelper.WriteLine($"[G1-SELFTEST] after-replace={before} after-lifo-dispose={after} after-all-disposed={end}");
+        Cli.TerminalHelper.WriteLine();
+
+        // TASK098 融合自检 —— 一个 CompositionHandle 同时兑现 G1 逆序回滚 + G6 H₀ 恢复。
+        var skeleton = resolver.Resolve("base");
+        var round = Composition.Improvement.CompositionDelta.FromExperience(
+            new Composition.Improvement.HarnessPatch("chat-pipeline", "stream-rate-limit-mw", "max-requests", "50"),
+            "selftest", "真机自检");
+        var handle = Composition.Improvement.DeltaComposer.Compose(skeleton, [round]);
+        FusionMax(handle.Current, out var currentMax);
+        var regA = probe.Register("fusion", (_, _) => new ProbeNode("reg-A"));
+        var regB = probe.Register("fusion", (_, _) => new ProbeNode("reg-B"));
+        handle.Track(regA);
+        handle.Track(regB);
+        var regBefore = probe.TryGetNode("fusion", out var fb) ? fb?.NodeId ?? "(null)" : "(missing)";
+        handle.Dispose();
+        FusionMax(handle.Current, out var restoredMax);
+        var regAfter = probe.TryGetNode("fusion", out _) ? "still-present" : "removed";
+        Cli.TerminalHelper.WriteLine($"[T098-FUSION] current-max={currentMax} after-dispose-max={restoredMax} reg-before={regBefore} reg-after={regAfter} disposed={handle.IsDisposed}");
+        Cli.TerminalHelper.WriteLine();
+    }
+
+    private static (List<NodeDumpConsumerDto> Reports, Dictionary<string, int> ContractCounts, NodeDumpVerificationDto Verification) CollectConsumerReports(
+        IReadOnlyDictionary<string, Abstractions.Composition.Profile.NodeProfile> profiles,
+        Composition.NodeRegistry.NodeProfileResolver resolver,
+        KeyValuePair<string, Func<IServiceProvider, object>>[] factories,
+        bool json) {
         var declaredKeys = new HashSet<string>(StringComparer.Ordinal);
         var exclusiveDuplicates = new List<string>();
         var consumerReports = new List<NodeDumpConsumerDto>();
@@ -94,35 +111,27 @@ partial class Program {
         foreach (var profileName in profiles.Keys.Order(StringComparer.Ordinal)) {
             var resolved = resolver.Resolve(profileName);
             if (!json) Cli.TerminalHelper.WriteLine($"Profile: {profileName}");
-
             foreach (var (consumerId, consumerConfig) in resolved.Consumers.OrderBy(kv => kv.Key, StringComparer.Ordinal)) {
                 foreach (var node in consumerConfig.Nodes) declaredKeys.Add($"{consumerId}:{node.Id}");
-
                 // 互斥契约（provider/role）内同一 ID 出现两次必然是配置错误。
                 if (consumerConfig.Contract is Abstractions.Composition.Profile.NodeContract.Provider or Abstractions.Composition.Profile.NodeContract.Role) {
                     foreach (var duplicate in consumerConfig.Nodes.GroupBy(n => n.Id, StringComparer.Ordinal).Where(g => g.Count() > 1))
                         exclusiveDuplicates.Add($"{profileName}:{consumerId}:{duplicate.Key}");
                 }
-
                 contractCounts[consumerConfig.Contract] = contractCounts.GetValueOrDefault(consumerConfig.Contract) + 1;
-
                 var ordered = consumerConfig.Nodes.OrderBy(n => n.Priority).ToArray();
                 consumerReports.Add(new NodeDumpConsumerDto(
                     profileName, consumerId, consumerConfig.Contract,
                     ordered.Select(n => new NodeDumpEntryDto(n.Id, n.Priority, n.EnabledWhenFeatureFlag, n.Config)).ToArray()));
-
                 if (json) continue;
 
                 // 契约直接写在消费点行首 —— 一眼能看出这个消费点是叠加、互斥还是存在即提供。
                 Cli.TerminalHelper.WriteLine($"  消费点: {consumerId}  [contract={consumerConfig.Contract}, {ordered.Length} 节点]");
                 foreach (var node in ordered) {
                     var flag = node.EnabledWhenFeatureFlag is not null ? $" [flag:{node.EnabledWhenFeatureFlag}]" : "";
-                    // G4: metadata 从 profile config 的 meta.* 保留键注入 —— 真机可见配置真实值，
-                    // 未声明的节点不占位（保持诊断输出简洁）。
                     var meta = Abstractions.Composition.NodeMetadata.FromConfig(node.Config);
                     var metaText = meta is null
                         ? ""
-                        // 不输出 priority —— 路由以行首 (priority=N) 为准，meta.priority 不存在。
                         : $" [meta v={meta.Version} deps={FormatMetaList(meta.Dependencies)} caps={FormatMetaList(meta.Capabilities)} req={FormatMetaList(meta.RequiredCapabilities)}]";
                     Cli.TerminalHelper.WriteLine($"    - {node.Id} (priority={node.Priority}){flag}{metaText}{FormatGovernedTools(consumerConfig.Contract, node.Id)}");
                 }
@@ -135,74 +144,62 @@ partial class Program {
             DeclaredWithoutFactory: declaredKeys.Except(factoryKeys, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(),
             FactoryWithoutDeclaration: factoryKeys.Except(declaredKeys, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(),
             DuplicateInExclusiveConsumer: exclusiveDuplicates.Order(StringComparer.Ordinal).ToArray());
+        return (consumerReports, contractCounts, verification);
+    }
 
-        // P0（ADR 0178 D1）：零件目录视图 —— 文本模式与 JSON 模式共用同一份计算，避免两套口径。
-        var serviceParts = Core.DependencyInjection.PartCatalogContribution.Parts
-            .Where(static p => p.Kind == Abstractions.Parts.PartKind.Service)
-            .ToArray();
-        var parkedParts = Core.DependencyInjection.PartsManifest.LoadParked();
-        var fragments = Composition.NodeRegistry.NodeProfileLoader.DescribeFragments(
-            fileSystem: new IO.FileSystem.PhysicalFileSystem());
+    private static int WriteNodeDumpJson(
+        Composition.NodeRegistry.NodeRegistry registry,
+        Dictionary<string, Func<IServiceProvider, object>> manualFactories,
+        Dictionary<string, Func<IServiceProvider, object>> catalogFactories,
+        KeyValuePair<string, Func<IServiceProvider, object>>[] factories,
+        Dictionary<string, string> factorySources,
+        List<NodeDumpConsumerDto> consumerReports,
+        NodeDumpVerificationDto verification,
+        Dictionary<string, int> contractCounts,
+        JoinCode.Abstractions.Parts.PartDescriptor[] serviceParts,
+        IReadOnlyList<Core.DependencyInjection.ParkedPartInfo> parkedParts,
+        IReadOnlyList<JoinCode.Composition.NodeRegistry.ProfileFragmentInfo> fragments,
+        bool verify) {
+        var handwrittenCount = manualFactories.Keys.Count();
+        var catalogCount = catalogFactories.Keys.Count();
+        var bothCount = manualFactories.Keys.Intersect(catalogFactories.Keys, StringComparer.Ordinal).Count();
+        // 契约分布与文本模式共用同一份 contractCounts，避免两套口径。
+        var byKind = contractCounts
+            .GroupBy(static kv => PartKindName(kv.Key), StringComparer.Ordinal)
+            .ToDictionary(static g => g.Key, static g => g.Sum(static kv => kv.Value), StringComparer.Ordinal);
+        var report = new NodeDumpExtendedDto(
+            Schema: 1,
+            NodeCount: registry.NodeCount,
+            ConsumerCount: consumerReports.Count,
+            Consumers: consumerReports.ToArray(),
+            Verification: verification,
+            FactorySources: factorySources,
+            Parts: new NodeDumpPartsDto(
+                NodeCount: factories.Length,
+                ServiceCount: serviceParts.Length,
+                ByKind: byKind,
+                FactorySources: new NodeDumpFactorySourcesDto(handwrittenCount, catalogCount, bothCount),
+                Services: serviceParts
+                    .Select(static p => new NodeDumpServiceDto(
+                        p.Id, p.Lifetime.ToString(), p.ImplementationType.FullName ?? p.ImplementationType.Name, p.SourceFile))
+                    .ToArray()),
+            Parked: parkedParts.Select(static p => new NodeDumpParkedDto(p.Id, p.Reason, p.Adr, p.Owner, p.Expires)).ToArray(),
+            Fragments: fragments.Select(static f => new NodeDumpFragmentDto(f.Profile, f.File, f.Consumers)).ToArray());
+        Cli.TerminalHelper.WriteLine(System.Text.Json.JsonSerializer.Serialize(report, NodeDumpExtendedJsonContext.Default.NodeDumpExtendedDto));
+        return verify && !verification.IsConsistent ? 1 : 0;
+    }
 
-        // 启动打点（TASK165 S4）：JCC_DEBUGLOG=1 时可见，真机取证按此行核对目录规模。
-        Diag.WriteLine(
-            $"{Abstractions.Parts.PartDiagTags.PartCatalog} nodes={factoryKeys.Count} services={serviceParts.Length} " +
-            $"parked={parkedParts.Count} fragments={fragments.Count}");
-
-        if (json) {
-            var handwrittenCount = manualFactories.Keys.Count();
-            var catalogCount = catalogFactories.Keys.Count();
-            var bothCount = manualFactories.Keys.Intersect(catalogFactories.Keys, StringComparer.Ordinal).Count();
-
-            // 契约分布与文本模式共用同一份 contractCounts，避免「文本说的」与「JSON 说的」两套口径。
-            var byKind = contractCounts
-                .GroupBy(static kv => PartKindName(kv.Key), StringComparer.Ordinal)
-                .ToDictionary(static g => g.Key, static g => g.Sum(static kv => kv.Value), StringComparer.Ordinal);
-
-            var report = new NodeDumpExtendedDto(
-                Schema: 1,
-                NodeCount: registry.NodeCount,
-                ConsumerCount: consumerReports.Count,
-                Consumers: consumerReports.ToArray(),
-                Verification: verification,
-                FactorySources: factorySources,
-                Parts: new NodeDumpPartsDto(
-                    NodeCount: factoryKeys.Count,
-                    ServiceCount: serviceParts.Length,
-                    ByKind: byKind,
-                    FactorySources: new NodeDumpFactorySourcesDto(handwrittenCount, catalogCount, bothCount),
-                    Services: serviceParts
-                        .Select(static p => new NodeDumpServiceDto(
-                            p.Id,
-                            p.Lifetime.ToString(),
-                            p.ImplementationType.FullName ?? p.ImplementationType.Name,
-                            p.SourceFile))
-                        .ToArray()),
-                Parked: parkedParts
-                    .Select(static p => new NodeDumpParkedDto(p.Id, p.Reason, p.Adr, p.Owner, p.Expires))
-                    .ToArray(),
-                Fragments: fragments
-                    .Select(static f => new NodeDumpFragmentDto(f.Profile, f.File, f.Consumers))
-                    .ToArray());
-            Cli.TerminalHelper.WriteLine(System.Text.Json.JsonSerializer.Serialize(report, NodeDumpExtendedJsonContext.Default.NodeDumpExtendedDto));
-            return verify && !verification.IsConsistent ? 1 : 0;
-        }
-
+    private static void WriteNodeDumpTextSummary(Dictionary<string, int> contractCounts, NodeDumpVerificationDto verification, bool verify) {
         Cli.TerminalHelper.WriteLine($"契约分布: {string.Join(", ", contractCounts.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}={kv.Value}"))}");
         Cli.TerminalHelper.WriteLine();
-
-        if (verify) {
-            Cli.TerminalHelper.WriteLine("═══ 节点一致性校验 ═══");
-            Cli.TerminalHelper.WriteLine($"  声明无工厂: {FormatViolations(verification.DeclaredWithoutFactory)}");
-            Cli.TerminalHelper.WriteLine($"  工厂无声明: {FormatViolations(verification.FactoryWithoutDeclaration)}");
-            Cli.TerminalHelper.WriteLine($"  互斥契约内重复: {FormatViolations(verification.DuplicateInExclusiveConsumer)}");
-            Cli.TerminalHelper.WriteLine(verification.IsConsistent
-                ? "  结果: [OK] 声明 ↔ 工厂 ↔ 契约 三方一致"
-                : "  结果: [FAIL] 存在不一致 —— 死声明要接上或删除，孤儿工厂要登记到 profile");
-            return verification.IsConsistent ? 0 : 1;
-        }
-
-        return 0;
+        if (!verify) return;
+        Cli.TerminalHelper.WriteLine("═══ 节点一致性校验 ═══");
+        Cli.TerminalHelper.WriteLine($"  声明无工厂: {FormatViolations(verification.DeclaredWithoutFactory)}");
+        Cli.TerminalHelper.WriteLine($"  工厂无声明: {FormatViolations(verification.FactoryWithoutDeclaration)}");
+        Cli.TerminalHelper.WriteLine($"  互斥契约内重复: {FormatViolations(verification.DuplicateInExclusiveConsumer)}");
+        Cli.TerminalHelper.WriteLine(verification.IsConsistent
+            ? "  结果: [OK] 声明 ↔ 工厂 ↔ 契约 三方一致"
+            : "  结果: [FAIL] 存在不一致 —— 死声明要接上或删除，孤儿工厂要登记到 profile");
     }
 
     /// <summary>一致性违规列表格式化 — 空列表输出 [OK]。</summary>

@@ -40,7 +40,11 @@ public sealed class FileEditor {
         }
 
         var normalizedPath2 = FileSystemPathNormalizer.Normalize(_fs, filePath);
+        return await EditExistingFileAsync(normalizedPath2, oldString, newString, replaceAll, cancellationToken).ConfigureAwait(false);
+    }
 
+    private async Task<FileEditResult> EditExistingFileAsync(
+        string normalizedPath2, string oldString, string newString, bool replaceAll, CancellationToken cancellationToken) {
         try {
             var validationFailure = ValidateEditableFile(normalizedPath2, oldString, newString);
             if (validationFailure is not null) return validationFailure;

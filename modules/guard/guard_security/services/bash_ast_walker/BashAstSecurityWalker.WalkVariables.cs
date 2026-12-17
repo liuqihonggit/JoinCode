@@ -54,6 +54,15 @@ public sealed partial class BashAstSecurityWalker {
                 "Variable assignment without name", "VAR_ASSIGN_NO_NAME"));
         }
 
+        var validationError = ValidateVariableAssignment(name, value, isAppend);
+        if (validationError is not null) {
+            return validationError;
+        }
+
+        return new VarAssignmentOrTooComplex(new VarAssignmentResult(name, value, isAppend));
+    }
+
+    private static VarAssignmentOrTooComplex? ValidateVariableAssignment(string name, string value, bool isAppend) {
         if (!IsValidVarName(name)) {
             return new VarAssignmentOrTooComplex(new BashAstSecurityResult.TooComplex(
                 $"Invalid variable name (bash treats as command): {name}", "INVALID_VAR_NAME"));
@@ -84,7 +93,7 @@ public sealed partial class BashAstSecurityWalker {
                 "Tilde in assignment value — bash may expand at assignment time", "TILDE_IN_ASSIGNMENT"));
         }
 
-        return new VarAssignmentOrTooComplex(new VarAssignmentResult(name, value, isAppend));
+        return null;
     }
 
     private static BashAstSecurityResult? WalkStandaloneVariableAssignment(

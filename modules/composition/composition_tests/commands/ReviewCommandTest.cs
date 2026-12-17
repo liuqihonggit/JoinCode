@@ -139,3 +139,43 @@ public sealed class ReviewCommandTest {
         cmd.ExposeToMcp.Should().BeTrue();
     }
 }
+
+/// <summary>
+/// /analyze 命令参数解包测试 — MCP slash_call 传入 JSON 时必须还原成原始代码文本。
+/// </summary>
+[Collection("command-output")]
+public sealed class AnalyzeCommandTest {
+    private static (AnalyzeCommand Command, Mock<ICodeService> Code, ChatCommandContext Context) Arrange(string arguments) {
+        var codeService = new Mock<ICodeService>();
+        codeService.Setup(c => c.AnalyzeCodeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("分析结论");
+        var commandServices = new CommandServices {
+            ChatService = Mock.Of<IChatService>(),
+            CodeService = codeService.Object,
+            PlanService = Mock.Of<IPlanService>(),
+            FileSystem = TestFileSystem.Current,
+            ServiceProvider = new ServiceCollection().BuildServiceProvider(),
+        };
+        return (new AnalyzeCommand(), codeService, CommandTestHarness.CreateContext(commandServices, arguments: arguments));
+    }
+
+    [Fact]
+    public async Task Execute_SlashCallJsonArguments_UnwrapsCodeText() {
+        var (cmd, codeService, context) = Arrange("{\"code\":\"function test() {}\"}");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("分析结论");
+        codeService.Verify(c => c.AnalyzeCodeAsync("function test() {}", It.IsAny<CancellationToken>()), Times.Once,
+            "slash_call 的 JSON 参数必须解包成原始代码文本");
+    }
+
+    [Fact]
+    public async Task Execute_PlainTextArguments_PassesCodeVerbatim() {
+        var (cmd, codeService, context) = Arrange("let x = 1;");
+
+        await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        codeService.Verify(c => c.AnalyzeCodeAsync("let x = 1;", It.IsAny<CancellationToken>()), Times.Once);
+    }
+}

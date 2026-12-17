@@ -22,14 +22,16 @@ public sealed partial class AnalyzeCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        if (string.IsNullOrWhiteSpace(context.Arguments)) {
+        // slash_call 经 MCP 调用时把参数规范化为 JSON 放进 Arguments，这里必须解包回原始文本
+        var code = ChatCommandBase.GetNormalizedArgs(context);
+        if (string.IsNullOrWhiteSpace(code)) {
             TerminalHelper.WriteLine("请提供要分析的代码，例如: /analyze function test()");
             return ChatCommandResult.Continue();
         }
 
         TerminalHelper.WriteLine("正在分析代码...");
         try {
-            var result = await context.GetCommandServices().CodeService.AnalyzeCodeAsync(context.Arguments, context.CancellationToken).ConfigureAwait(false);
+            var result = await context.GetCommandServices().CodeService.AnalyzeCodeAsync(code, context.CancellationToken).ConfigureAwait(false);
 
             // 上游没有返回内容时 CodeService 会回落到通用失败文案；直接原样打印会让用户
             // 只看到「分析代码失败」却不知道下一步做什么。

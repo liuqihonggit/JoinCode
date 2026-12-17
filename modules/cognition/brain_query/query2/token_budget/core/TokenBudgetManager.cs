@@ -55,6 +55,15 @@ public partial class TokenBudgetManager : ActorBase<ITokenBudgetCommand, Unit>, 
     /// </summary>
     public event EventHandler<EventArgs>? BudgetAlert;
 
+    /// <summary>订阅预算告警事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeBudgetAlert(EventHandler<EventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：TokenBudgetManager 对外事件暂保留，内部统一以 token 订阅
+        BudgetAlert += handler;
+        return new Unsubscriber(() => BudgetAlert -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>
     /// 构造函数 — 注入遥测服务（可选）
     /// </summary>

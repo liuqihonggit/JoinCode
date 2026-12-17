@@ -138,7 +138,7 @@ public sealed class BudgetGuardTests {
     public async Task SetAsync_ResetsTriggeredThresholds() {
         var guard = new BudgetGuard(budgetConfig: MakeConfig(daily: 10, monthly: 100, total: 1000));
         var triggered = 0;
-        guard.CostAlertTriggered += (_, _) => triggered++;
+        using var _ = guard.SubscribeCostAlertTriggered((_, _) => triggered++);
 
         // 触发 0.5 阈值
         await guard.CheckAlertsAsync(() => new CostSnapshot(5, 0, 0));
@@ -156,7 +156,7 @@ public sealed class BudgetGuardTests {
     public async Task CheckAlertsAsync_NullConfig_NoEvent() {
         var guard = new BudgetGuard();
         var triggered = 0;
-        guard.CostAlertTriggered += (_, _) => triggered++;
+        using var _ = guard.SubscribeCostAlertTriggered((_, _) => triggered++);
 
         await guard.CheckAlertsAsync(() => new CostSnapshot(5, 50, 500));
 
@@ -167,7 +167,7 @@ public sealed class BudgetGuardTests {
     public async Task CheckAlertsAsync_DisabledConfig_NoEvent() {
         var guard = new BudgetGuard(budgetConfig: MakeConfig(enabled: false));
         var triggered = 0;
-        guard.CostAlertTriggered += (_, _) => triggered++;
+        using var _ = guard.SubscribeCostAlertTriggered((_, _) => triggered++);
 
         await guard.CheckAlertsAsync(() => new CostSnapshot(5, 50, 500));
 
@@ -178,7 +178,7 @@ public sealed class BudgetGuardTests {
     public async Task CheckAlertsAsync_ReachesHalfThreshold_TriggersInfoAlert() {
         var guard = new BudgetGuard(budgetConfig: MakeConfig(daily: 10, monthly: 100, total: 1000));
         CostAlert? alert = null;
-        guard.CostAlertTriggered += (_, e) => alert = e.Alert;
+        using var _ = guard.SubscribeCostAlertTriggered((_, e) => alert = e.Alert);
 
         // 日 5/10=50% >= 0.5 → 触发 Info
         await guard.CheckAlertsAsync(() => new CostSnapshot(5, 0, 0));
@@ -191,7 +191,7 @@ public sealed class BudgetGuardTests {
     public async Task CheckAlertsAsync_ReachesEightyPercent_TriggersWarningAlert() {
         var guard = new BudgetGuard(budgetConfig: MakeConfig(daily: 10, monthly: 100, total: 1000));
         CostAlert? alert = null;
-        guard.CostAlertTriggered += (_, e) => alert = e.Alert;
+        using var _ = guard.SubscribeCostAlertTriggered((_, e) => alert = e.Alert);
 
         // 日 8/10=80% >= 0.8 → 触发 Warning(0.5 先触发但已 break?不,0.5 先检查,80%>=0.5 触发 0.5 Info)
         await guard.CheckAlertsAsync(() => new CostSnapshot(8, 0, 0));
@@ -205,7 +205,7 @@ public sealed class BudgetGuardTests {
     public async Task CheckAlertsAsync_AlreadyTriggeredThreshold_NotRetriggered() {
         var guard = new BudgetGuard(budgetConfig: MakeConfig(daily: 10, monthly: 100, total: 1000));
         var triggered = 0;
-        guard.CostAlertTriggered += (_, _) => triggered++;
+        using var _ = guard.SubscribeCostAlertTriggered((_, _) => triggered++);
 
         await guard.CheckAlertsAsync(() => new CostSnapshot(5, 0, 0));
         Assert.Equal(1, triggered);
@@ -219,7 +219,7 @@ public sealed class BudgetGuardTests {
     public async Task CheckAlertsAsync_MultipleBudgets_SharedThresholdTriggersOnce() {
         var guard = new BudgetGuard(budgetConfig: MakeConfig(daily: 10, monthly: 100, total: 1000));
         var triggered = 0;
-        guard.CostAlertTriggered += (_, _) => triggered++;
+        using var _ = guard.SubscribeCostAlertTriggered((_, _) => triggered++);
 
         // 日 5/10=50%, 月 50/100=50%, 总 500/1000=50% 都达 0.5 阈值
         // 但 _triggeredThresholds 是日/月/总共享的单 HashSet,同阈值只触发一次
@@ -232,7 +232,7 @@ public sealed class BudgetGuardTests {
     public async Task CheckAlertsAsync_DifferentThresholds_EachTriggersOnce() {
         var guard = new BudgetGuard(budgetConfig: MakeConfig(daily: 10, monthly: 100, total: 1000));
         var triggered = 0;
-        guard.CostAlertTriggered += (_, _) => triggered++;
+        using var _ = guard.SubscribeCostAlertTriggered((_, _) => triggered++);
 
         // 日 5/10=50% 触发 0.5,月 80/100=80% 触发 0.8,总 950/1000=95% 触发 0.5?不,0.5 已触发
         // 日 50% → 0.5(Info),月 80% → 0.5 已触发,跳过;0.8 未触发 → 0.8(Warning)
@@ -245,7 +245,7 @@ public sealed class BudgetGuardTests {
     public async Task CheckAlertsAsync_BelowAllThresholds_NoEvent() {
         var guard = new BudgetGuard(budgetConfig: MakeConfig(daily: 10, monthly: 100, total: 1000));
         var triggered = 0;
-        guard.CostAlertTriggered += (_, _) => triggered++;
+        using var _ = guard.SubscribeCostAlertTriggered((_, _) => triggered++);
 
         // 日 1/10=10% < 0.5
         await guard.CheckAlertsAsync(() => new CostSnapshot(1, 0, 0));
@@ -259,7 +259,7 @@ public sealed class BudgetGuardTests {
     public async Task Reset_ClearsTriggeredThresholds_AllowingRetrigger() {
         var guard = new BudgetGuard(budgetConfig: MakeConfig(daily: 10, monthly: 100, total: 1000));
         var triggered = 0;
-        guard.CostAlertTriggered += (_, _) => triggered++;
+        using var _ = guard.SubscribeCostAlertTriggered((_, _) => triggered++);
 
         await guard.CheckAlertsAsync(() => new CostSnapshot(5, 0, 0));
         Assert.Equal(1, triggered);
@@ -289,7 +289,7 @@ public sealed class BudgetGuardTests {
     public async Task CheckAlertsAsync_TotalReachesHalfThreshold_TriggersAlert() {
         var guard = new BudgetGuard(budgetConfig: MakeConfig(daily: 100, monthly: 1000, total: 1000));
         CostAlert? alert = null;
-        guard.CostAlertTriggered += (_, e) => alert = e.Alert;
+        using var _ = guard.SubscribeCostAlertTriggered((_, e) => alert = e.Alert);
 
         // 总 500/1000=50% >= 0.5 → 触发(日 0, 月 0 不触发)
         await guard.CheckAlertsAsync(() => new CostSnapshot(0, 0, 500));
@@ -302,7 +302,7 @@ public sealed class BudgetGuardTests {
     public async Task CheckAlertsAsync_MonthlyReachesHalfThreshold_TriggersAlert() {
         var guard = new BudgetGuard(budgetConfig: MakeConfig(daily: 100, monthly: 100, total: 1000));
         CostAlert? alert = null;
-        guard.CostAlertTriggered += (_, e) => alert = e.Alert;
+        using var _ = guard.SubscribeCostAlertTriggered((_, e) => alert = e.Alert);
 
         // 月 50/100=50% >= 0.5 → 触发(日 0, 总 0 不触发)
         await guard.CheckAlertsAsync(() => new CostSnapshot(0, 50, 0));
@@ -320,7 +320,7 @@ public sealed class BudgetGuardTests {
         };
         var guard = new BudgetGuard(budgetConfig: config);
         CostAlert? alert = null;
-        guard.CostAlertTriggered += (_, e) => alert = e.Alert;
+        using var _ = guard.SubscribeCostAlertTriggered((_, e) => alert = e.Alert);
 
         await guard.CheckAlertsAsync(() => new CostSnapshot(8, 0, 0));
 
@@ -337,7 +337,7 @@ public sealed class BudgetGuardTests {
         };
         var guard = new BudgetGuard(budgetConfig: config);
         CostAlert? alert = null;
-        guard.CostAlertTriggered += (_, e) => alert = e.Alert;
+        using var _ = guard.SubscribeCostAlertTriggered((_, e) => alert = e.Alert);
 
         await guard.CheckAlertsAsync(() => new CostSnapshot(10, 0, 0));
 
@@ -350,7 +350,7 @@ public sealed class BudgetGuardTests {
         // budgetLimit <= 0 时 CheckThresholdAlert 早返回(第 92 行)
         var guard = new BudgetGuard(budgetConfig: MakeConfig(daily: 0, monthly: 100, total: 1000));
         var triggered = 0;
-        guard.CostAlertTriggered += (_, _) => triggered++;
+        using var _ = guard.SubscribeCostAlertTriggered((_, _) => triggered++);
 
         await guard.CheckAlertsAsync(() => new CostSnapshot(5, 0, 0));
 
@@ -366,7 +366,7 @@ public sealed class BudgetGuardTests {
         };
         var guard = new BudgetGuard(budgetConfig: config);
         var triggered = 0;
-        guard.CostAlertTriggered += (_, _) => triggered++;
+        using var _ = guard.SubscribeCostAlertTriggered((_, _) => triggered++);
 
         await guard.CheckAlertsAsync(() => new CostSnapshot(100, 100, 100));
 

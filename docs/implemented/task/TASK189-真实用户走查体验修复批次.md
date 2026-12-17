@@ -688,3 +688,41 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `/export` 引号剥离的真实写盘路径需要非空对话历史，桥探针隔离会话为空只能验证空历史早退；写盘去引号以单测为准。`/share` 保存路径同理受空历史限制，路径构造经单测与源码走查确认。
 - 探针全部使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`，未触碰用户真实会话与配置。
 - 其余无参只读命令（/cost、/usage、/stats 等）对多余参数仍按现状忽略，不视为缺陷。
+
+## 14. 续批十（2026-12-18 随机走查，基于 #1071 后）
+
+### 14.1 问题清单（135–140）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 135 | 模型/网络异常把内部阶段前缀 `[Hub.StreamingChatCompletion]` / `[LLM.StreamingChatCompletion]` 暴露给用户 | 新增 `ChatCommandBase.FormatUserError` 剥离含点号的 ASCII 阶段标签，保留 `[BRN010]`/`[CMP123]` 等业务码；接入 HandleError、SlashCommandRunner、14 处命令直接输出、TUI 查询/启动错误与 Bridge 回合错误 |
+| 136 | `-h/--help` 被当成业务参数：`/rename --help` 真把会话改名成 `--help`、`/fork --help` 创建分支、`/btw --help` 调模型超时、`/compact --help` 当自定义指令 | 新增 `IsHelpFlag`，rename/fork/oauth-refresh/btw/analyze/execute/install/compact/model/resume/vendor/add-dir/sampling 先回用法不产生副作用 |
+| 137 | `--force`/`-x` 等伪选项被 /rename、/fork、/oauth-refresh 当成名称执行 | 前导 `-` 统一报 `未知选项: ...。用法: ...`，不落盘不调服务 |
+| 138 | `/goal --cron`、`/goal -c` 无表达式时报「未知选项: --cron」且提示自相矛盾 | 裸 `--cron`/`-c` 进入 cron 分支，输出 `错误: 定时模式需要指定 Cron 表达式` |
+| 139 | `/add-dir --help` 报 `目录不存在: --help` | 帮助旗标回显当前额外目录与 `用法: /add-dir <path> [--remember]` |
+| 140 | `/sampling --help` 报 `无效温度: --help` | 帮助旗标输出用法与示例，不再要求 ExecutionSettingsProvider |
+
+### 14.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 用户可见错误清洗 | ChatCommandBase.HandleError / SlashCommandRunner / 命令直接输出 / TUI / Bridge | ✅ | 本地 mock 返回 HTTP 400 后 `/btw 1+1` → `侧边提问失败: HTTP 400: mock invalid key`（无 `[LLM.StreamingChatCompletion]`/`[Hub.StreamingChatCompletion]` 前缀）；`FormatUserError` 单测覆盖去除多层前缀、保留 `[BRN010]`/`[CMP123]`/`[INF001]`/`[APP002]` |
+| 帮助旗标守卫 | /rename /fork /oauth-refresh /btw /analyze /execute /install /compact /model /resume /vendor /add-dir /sampling | ✅ | 桥探针：`/rename --help` → `用法: /rename <new-name>`；`/fork --help` → `用法: /fork [name]`；`/btw --help` → 用法三行（不再超时）；`/analyze --help`/`/execute --help`/`/install --help`/`/compact --help`/`/model --help`/`/resume --help`/`/vendor --help`/`/oauth-refresh --help` 均只回用法 |
+| 伪选项拒绝 | /rename /fork /oauth-refresh | ✅ | 桥探针：`/rename --force` → `未知选项: --force。用法: /rename <new-name>`；`/fork -x`、`/oauth-refresh --force` 同；单测断言未重命名/未建分支 |
+| 定时目标缺表达式 | /goal | ✅ | 桥探针：`/goal --cron` → `错误: 定时模式需要指定 Cron 表达式`；`/goal -c` 同；`ParseGoalArgs` 理论测试补充裸旗标用例 |
+| 帮助旗标收口 | /add-dir /sampling | ✅ | 桥探针：`/add-dir --help` → `当前没有额外工作目录` + `用法: /add-dir <path> [--remember]`；`/sampling --help` → `用法: /sampling [温度] [最大Token|unset]` + 示例 |
+| 回归测试 | 本批全部 | ✅ | Composition.Tests 1591/1591；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致`；JoinCode 与 NativeTui.Host 编译均 0 警告 0 错误 |
+
+### 14.3 提交记录（续批十）
+
+- `1a89302ef` fix: 命令错误展示剥离内部阶段前缀并保留业务码
+- `b847cfa22` fix: TUI 与 Bridge 查询错误同样剥离内部阶段前缀
+- `f924e593f` fix: 帮助旗标不再被当作业务参数送给模型或落盘
+- `494eb41c8` fix: 补全 cron 缺表达式提示与 add-dir/sampling 帮助旗标
+
+### 14.4 未验证路径 / 残余风险
+
+- 错误前缀清洗的真实桥验证用本地 mock 返回 HTTP 400 覆盖 `/btw` 的 HandleError 路径；`BridgeServeLoop` 回合错误与 TUI `EngineTurnClient` 事件清洗复用同一 `FormatUserError` 函数，经编译验证，未单独驱动 GUI 弹窗复验。
+- `/analyze`、`/compact`、`/install` 的帮助旗标仅验证不进入模型/确认流程；其正常业务路径沿用既有单测与既有走查记录。
+- 其余读命令（如 `/diag recent extra`、`/hooks test ... extra`）对多余参数仍按现状容忍（matcher 允许空格），本批未改变其契约。
+- 探针均使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`；本地 mock HTTP 服务仅在探针进程内监听 127.0.0.1 随机端口并随探针退出关闭。

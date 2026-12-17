@@ -297,8 +297,8 @@ public sealed class TasksCommand : ChatCommandBase {
                     title = string.Empty;
                     return false;
                 }
-                if (!TryNormalizePriority(args[++i], out priority)) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}无效优先级: {args[i]}（可选: {string.Join(", ", PriorityValues)}）{AnsiStyleEnumConstants.Reset}");
+                if (!TryNormalizePriority(ChatCommandBase.Unquote(args[++i]), out priority)) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}无效优先级: {ChatCommandBase.Unquote(args[i])}（可选: {string.Join(", ", PriorityValues)}）{AnsiStyleEnumConstants.Reset}");
                     title = string.Empty;
                     return false;
                 }
@@ -308,7 +308,7 @@ public sealed class TasksCommand : ChatCommandBase {
                     title = string.Empty;
                     return false;
                 }
-                assignee = args[++i];
+                assignee = ChatCommandBase.Unquote(args[++i]);
             } else if (token.StartsWith("--", StringComparison.Ordinal)) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {token}{AnsiStyleEnumConstants.Reset}");
                 title = string.Empty;
@@ -318,7 +318,7 @@ public sealed class TasksCommand : ChatCommandBase {
             }
         }
 
-        title = string.Join(" ", titleParts).Trim();
+        title = ChatCommandBase.Unquote(string.Join(" ", titleParts).Trim());
         if (string.IsNullOrWhiteSpace(title)) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}标题不能为空{AnsiStyleEnumConstants.Reset}");
             return false;
@@ -437,7 +437,11 @@ public sealed class TasksCommand : ChatCommandBase {
                         TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --title 缺少取值{AnsiStyleEnumConstants.Reset}");
                         return false;
                     }
-                    newTitle = args[++i].Trim();
+                    var titleParts = new List<string>();
+                    while (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal)) {
+                        titleParts.Add(args[++i]);
+                    }
+                    newTitle = ChatCommandBase.Unquote(string.Join(" ", titleParts).Trim());
                     if (newTitle.Length == 0) {
                         TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --title 缺少取值{AnsiStyleEnumConstants.Reset}");
                         return false;
@@ -449,8 +453,8 @@ public sealed class TasksCommand : ChatCommandBase {
                         TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --status 缺少取值（可选: {string.Join(", ", StatusValues)}）{AnsiStyleEnumConstants.Reset}");
                         return false;
                     }
-                    if (!TryNormalizeStatus(args[++i], out newStatus)) {
-                        TerminalHelper.WriteLine($"{TerminalColors.Error}无效状态: {args[i]}（可选: {string.Join(", ", StatusValues)}）{AnsiStyleEnumConstants.Reset}");
+                    if (!TryNormalizeStatus(ChatCommandBase.Unquote(args[++i]), out newStatus)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}无效状态: {ChatCommandBase.Unquote(args[i])}（可选: {string.Join(", ", StatusValues)}）{AnsiStyleEnumConstants.Reset}");
                         return false;
                     }
                     hasChange = true;
@@ -460,8 +464,8 @@ public sealed class TasksCommand : ChatCommandBase {
                         TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --priority 缺少取值（可选: {string.Join(", ", PriorityValues)}）{AnsiStyleEnumConstants.Reset}");
                         return false;
                     }
-                    if (!TryNormalizePriority(args[++i], out newPriority)) {
-                        TerminalHelper.WriteLine($"{TerminalColors.Error}无效优先级: {args[i]}（可选: {string.Join(", ", PriorityValues)}）{AnsiStyleEnumConstants.Reset}");
+                    if (!TryNormalizePriority(ChatCommandBase.Unquote(args[++i]), out newPriority)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}无效优先级: {ChatCommandBase.Unquote(args[i])}（可选: {string.Join(", ", PriorityValues)}）{AnsiStyleEnumConstants.Reset}");
                         return false;
                     }
                     hasChange = true;

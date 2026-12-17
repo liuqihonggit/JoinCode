@@ -84,8 +84,8 @@ public sealed class ConfigCommand : ChatCommandBase {
             return;
         }
 
-        var key = args[1];
-        var value = string.Join(" ", args[2..]);
+        var key = ChatCommandBase.Unquote(args[1]);
+        var value = ChatCommandBase.Unquote(string.Join(" ", args[2..]));
 
         // 说明文字取自唯一清单 —— 与 config_set/config_list 用的是同一份描述
         // 不在清单里的键在这里不拦：真正写不进去时由下方失败分支统一报「不在已知配置项清单」，

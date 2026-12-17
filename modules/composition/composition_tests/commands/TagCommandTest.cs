@@ -14,6 +14,7 @@ public sealed class TagCommandTest {
         bool addResult = true,
         bool removeResult = true) {
         var tagService = new Mock<ISessionTagService>();
+        tagService.Setup(t => t.InitializeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         tagService.Setup(t => t.GetTags(It.IsAny<string>())).Returns(tags ?? []);
         tagService.Setup(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>())).Returns(addResult);
         tagService.Setup(t => t.RemoveTag(It.IsAny<string>(), It.IsAny<string>())).Returns(removeResult);
@@ -231,6 +232,20 @@ public sealed class TagCommandTest {
         output.Should().Contain("未知选项: --bogus");
         tagService.Verify(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         tagService.Verify(t => t.RemoveTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Execute_AddAndRemove_QuotedName_StripsOuterQuotes() {
+        var (cmd, tagService, context) = Arrange(arguments: "add \"quoted tag\"");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        tagService.Verify(t => t.AddTag("test-session", "quoted tag"), Times.Once, "shell 风格外层引号不应成为标签内容");
+        output.Should().Contain("已添加标签: quoted tag");
+
+        var (removeCmd, removeService, removeContext) = Arrange(arguments: "remove \"quoted tag\"");
+        await CommandTestHarness.CaptureOutputAsync(() => removeCmd.ExecuteAsync(removeContext));
+        removeService.Verify(t => t.RemoveTag("test-session", "quoted tag"), Times.Once);
     }
 
     [Fact]

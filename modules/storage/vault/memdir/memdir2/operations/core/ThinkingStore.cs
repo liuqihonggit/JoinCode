@@ -11,6 +11,7 @@ public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisp
     private readonly ILogger<ThinkingStore>? _logger;
     private readonly IClockService _clock;
     private readonly ThinkingStoreActor _actor;
+    private readonly Lazy<Task> _loadTask;
     private readonly CancellationTokenSource _disposeCts = new();
     private bool _disposed;
 
@@ -24,17 +25,23 @@ public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisp
         _logger = logger;
         _clock = clock ?? SystemClockService.Instance;
         _actor = new ThinkingStoreActor(this, logger);
+        _loadTask = new Lazy<Task>(
+            () => LoadAsync(CancellationToken.None),
+            LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <inheritdoc />
-    public async Task InitializeAsync(CancellationToken cancellationToken = default) {
-        await LoadAsync(cancellationToken).ConfigureAwait(false);
+    public Task InitializeAsync(CancellationToken cancellationToken = default) {
+        cancellationToken.ThrowIfCancellationRequested();
+        return _loadTask.Value.WaitAsync(cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task StoreAsync(string sessionId, string content, string? modelId, CancellationToken cancellationToken = default) {
+    public async Task StoreAsync(string sessionId, string content, string? modelId, CancellationToken cancellationToken = default) {
         if (string.IsNullOrEmpty(sessionId)) throw new ArgumentNullException(nameof(sessionId));
-        if (string.IsNullOrEmpty(content)) return Task.CompletedTask;
+        if (string.IsNullOrEmpty(content)) return;
+
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
         var entry = new ThinkingEntry {
             SessionId = sessionId,
@@ -48,33 +55,33 @@ public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisp
         _logger?.LogDebug(L.T(StringKey.VaultLogThinkingStore), sessionId, content.Length);
 
         _ = SaveAsync(_disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("ThinkingStore.WaitTimeoutMs"), _disposeCts.Token).ConfigureAwait(false);
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ThinkingEntry>> GetRecentAsync(string sessionId, int count, CancellationToken cancellationToken = default) {
+    public async Task<IReadOnlyList<ThinkingEntry>> GetRecentAsync(string sessionId, int count, CancellationToken cancellationToken = default) {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
         if (!Volatile.Read(ref _entries).TryGetValue(sessionId, out var entries)) {
-            return Task.FromResult<IReadOnlyList<ThinkingEntry>>([]);
+            return [];
         }
 
-        var result = entries.Skip(Math.Max(0, entries.Count - count)).ToList();
-        return Task.FromResult<IReadOnlyList<ThinkingEntry>>(result);
+        return entries.Skip(Math.Max(0, entries.Count - count)).ToList();
     }
 
     /// <inheritdoc />
-    public Task<ThinkingEntry?> GetLatestAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public async Task<ThinkingEntry?> GetLatestAsync(string sessionId, CancellationToken cancellationToken = default) {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
         if (!Volatile.Read(ref _entries).TryGetValue(sessionId, out var entries)) {
-            return Task.FromResult<ThinkingEntry?>(null);
+            return null;
         }
 
-        return Task.FromResult(entries.Count > 0 ? entries[^1] : null);
+        return entries.Count > 0 ? entries[^1] : null;
     }
 
     /// <inheritdoc />
-    public Task ClearAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public async Task ClearAsync(string sessionId, CancellationToken cancellationToken = default) {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
         ImmutableInterlocked.Update(ref _entries, d => d.Remove(sessionId));
         _ = SaveAsync(_disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("ThinkingStore.WaitTimeout1Ms"), _disposeCts.Token).ConfigureAwait(false);
-        return Task.CompletedTask;
     }
 
     private async Task LoadAsync(CancellationToken cancellationToken) {

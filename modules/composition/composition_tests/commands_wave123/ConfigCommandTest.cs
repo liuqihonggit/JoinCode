@@ -193,6 +193,17 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
+    public async Task Execute_SetQuotedValue_StripsOuterQuotesBeforeValidation() {
+        var (cmd, config, context) = Arrange(arguments: "set theme \"dark\"");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        config.Verify(c => c.SetAsync("theme", "dark", It.IsAny<CancellationToken>()), Times.Once,
+            "引号是 shell 风格分隔符，不应导致合法候选值被拒");
+        output.Should().Contain("已设置: theme = dark");
+    }
+
+    [Fact]
     public async Task Execute_SetWithSpacesInValue_JoinsRemainingArgs() {
         var (cmd, config, context) = Arrange(arguments: "set custom.note dark mode");
 

@@ -291,6 +291,31 @@ public sealed class MemoryCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Search_QuotedKeyword_StripsQuotesBeforeScanning() {
+        var memoryService = CreateMemoryService();
+        var (cmd, context) = Arrange("search \"持久化\"", memoryService: memoryService);
+
+        var (_, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        memoryService.Verify(s => s.ScanMemoriesAsync("持久化", null, 10, It.IsAny<CancellationToken>()), Times.Once,
+            "搜索词外层引号不应进入查询");
+    }
+
+    [Fact]
+    public async Task Execute_Add_QuotedContent_StripsOuterQuotes() {
+        var memoryService = CreateMemoryService();
+        var (cmd, context) = Arrange("add \"带 空格 记忆\" --tags \"a,b\"", memoryService: memoryService);
+
+        var (_, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        memoryService.Verify(s => s.AddMemoryAsync(
+            "带 空格 记忆", MemoryType.User, null,
+            It.Is<List<string>?>(tags => tags != null && tags.SequenceEqual(new[] { "a", "b" })),
+            null, It.IsAny<CancellationToken>()), Times.Once,
+            "内容与标签的外层引号应剥离后落库");
+    }
+
+    [Fact]
     public async Task Execute_Search_WithType_FiltersByCanonicalName() {
         var memoryService = CreateMemoryService();
         var (cmd, context) = Arrange("search query --type feedback", memoryService: memoryService);

@@ -12,7 +12,7 @@ public sealed class ForkCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文。</param>
     /// <returns>命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var customTitle = ChatCommandBase.GetNormalizedArgs(context);
+        var customTitle = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
         if (ChatCommandBase.IsHelpFlag(customTitle)) {
             TerminalHelper.WriteLine($"用法: {Usage}");
             TerminalHelper.WriteLine("创建当前对话的分支；省略 name 时从首条用户消息推导分支标题");

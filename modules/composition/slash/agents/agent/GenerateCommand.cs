@@ -24,6 +24,11 @@ public sealed partial class GenerateCommand : ChatCommandBase {
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         Diag.WriteLine($"[GenerateCommand] ExecuteAsync entry, Arguments='{context.Arguments}'");
+        if (ChatCommandBase.IsHelpFlag(ChatCommandBase.GetNormalizedArgs(context))) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /generate 创建一个 Hello World 程序");
+            return ChatCommandResult.Continue();
+        }
         if (string.IsNullOrWhiteSpace(context.Arguments)) {
             _logger?.LogWarning("请提供代码描述，例如: /generate 创建一个Hello World程序");
             TerminalHelper.WriteLine("请提供代码描述，例如: /generate 创建一个Hello World程序");

@@ -98,6 +98,36 @@ public sealed class TasksCommandTest {
     }
 
     [Fact]
+    public async Task Create_QuotedMultiWordTitle_StripsOuterQuotes() {
+        var (cmd, context, taskService) = Arrange("create \"带 空格 标题\"");
+        taskService.Setup(s => s.CreateTaskAsync(
+                "带 空格 标题", null, null, null, TodoPriorityEnumConstants.Medium, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OperationResult<TaskItem?>.Ok(new TaskItem { Id = "task-1", Title = "带 空格 标题" }));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        taskService.Verify(s => s.CreateTaskAsync(
+            "带 空格 标题", null, null, null, TodoPriorityEnumConstants.Medium, null, It.IsAny<CancellationToken>()), Times.Once);
+        output.Should().Contain("标题: 带 空格 标题");
+    }
+
+    [Fact]
+    public async Task Update_QuotedMultiWordTitle_ConsumesAllWordsAndStripsQuotes() {
+        UpdateTaskRequest? captured = null;
+        var (cmd, context, taskService) = Arrange("update task-1 --title \"新的 标题\" --status in_progress");
+        taskService.Setup(s => s.UpdateTaskAsync(It.IsAny<UpdateTaskRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<UpdateTaskRequest, CancellationToken>((request, _) => captured = request)
+            .ReturnsAsync(OperationResult<TaskItem?>.Ok(new TaskItem { Id = "task-1", Title = "新的 标题" }));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        captured.Should().NotBeNull();
+        captured!.Title.Should().Be("新的 标题", "带引号多词标题应整段保留且不含外层引号");
+        captured.Status.Should().Be(TodoStatusEnumConstants.InProgress);
+        output.Should().Contain("标题: 新的 标题");
+    }
+
+    [Fact]
     public async Task Update_InvalidStatus_RejectsWithoutCallingService() {
         var (cmd, context, taskService) = Arrange("update task-1 --status bogus");
 

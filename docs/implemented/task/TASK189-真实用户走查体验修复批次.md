@@ -880,3 +880,35 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `/ultraplan --help` 返回 `未知选项: --help。用法: /ultraplan <goal> [--steps N] [--execute]`（未触发模型调用）；`/review --help` 返回 `无效 PR 编号` 用法提示；`/security-review --help` 返回 `未知参数` 用法提示，均未改动。
 - `/generate` 与 `/ask` 的正常业务路径沿用既有实现与单测覆盖；本批只拦截帮助旗标入口。
 - 探针使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`，未触碰用户真实会话与配置。
+
+## 20. 续批十六（2026-12-18 引号处理与持久化快照，基于 #1081 后）
+
+### 20.1 问题清单（159–161）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 159 | shell 风格外层引号被当成字面内容：`/tag add "quoted tag"` 标签名带引号、`/config set theme "dark"` 校验失败、`/memory search "持久化"` 查不到、`/fork "带 空格 分支"` 标题带引号 | Tag/Config/Tasks/Memory/Fork 在拼接/取值后统一 `ChatCommandBase.Unquote`；Memory 的 `--type`/`--tags` 与 Tasks 的优先级/状态选项同步剥离引号 |
+| 160 | `/tasks update 1 --title "新的 标题"` 只吃 `--title` 后第一个词，后续词被当未知参数（`--title` 本来就支持带空格标题的意图被破坏） | `TryParseUpdateOptions` 的 `--title` 消费到下一个 `--` 选项前的全部词，拼接并去外层引号；`create` 的 `--assignee` 同样去引号 |
+| 161 | 会话标签与思考记录跨进程丢失：新进程 `/tag list` 看不到上次标签（`SessionTagService.LoadAsync` 从未被调用），`/tag add` 用空内存表覆盖 `session_tags.json`；`ThinkingStore` 同理首次 `StoreAsync` 覆盖 `thinking_store.json` 旧会话 | `SessionTagService` 增加惰性单次 `InitializeAsync`（接口补齐），`TagCommand` 使用前 await；`ThinkingStore` 的 `StoreAsync`/`GetRecentAsync`/`GetLatestAsync`/`ClearAsync` 入口 await 惰性快照加载，补跨实例回归测试 |
+
+### 20.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 引号剥离 | Tag / Config / Tasks / Memory / Fork | ✅ | 桥探针：`/tag add "quoted tag"` → `已添加标签: quoted tag`，列表 `#quoted tag`，remove 后为空；`/config set theme "dark"` → `已设置: theme = dark`；`/tasks create "quoted task"` → `标题: quoted task`；`/memory search "持久化"` → 命中 1 条（`=== 搜索记忆：'持久化' ===`，相关度 0.7） |
+| 任务更新多词标题 | TasksCommand.TryParseUpdateOptions | ✅ | 单测 `Update_QuotedMultiWordTitle_ConsumesAllWordsAndStripsQuotes` 断言 `UpdateTaskRequest.Title == "新的 标题"` 且 `--status in_progress` 仍生效；`Create_QuotedMultiWordTitle_StripsOuterQuotes` 断言创建标题 `带 空格 标题` |
+| 标签/思考快照启动加载 | SessionTagService / TagCommand / ThinkingStore | ✅ | 两进程桥探针（隔离 appdata）：进程1 `/tag add persisted-tag` → `/tag list` 显示 `#persisted-tag`，磁盘 `session_tags.json` 有 `20261217-2204-w3-w3-parent-2: ["persisted-tag"]`；进程2 `/tag list` 仍显示 `#persisted-tag`，`/tag add second-tag` 后两条并存，remove `persisted-tag` 后仅剩 `#second-tag`；`Vault.Other.Tests` 新增 `FreshService_InitializeLoadsPersistedTags_AndDoesNotOverwriteOtherSessions` 与 `FreshStore_LoadsPersistedEntry_AndAppendKeepsOtherSessions` 通过 |
+| 回归测试 | 本批全部 | ✅ | `Composition.Tests` 1621/1621；`Vault.Other.Tests` 405/405；全仓编译 `Build-AllDomains.ps1` → `通过：239 个项目`；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致`；JoinCode Debug 编译 0 警告 0 错误 |
+
+### 20.3 提交记录（续批十五 + 十六，累积待发 PR）
+
+- `9b7d55bcb` fix: /generate 与 /ask 帮助旗标不再触发模型调用
+- `96a3ad2a0` docs: 记录续批十五帮助旗标阻止模型调用与验收
+- `0a4f4a26b` fix: 斜杠命令参数剥离 shell 风格外层引号
+- `27906e2` fix: 会话标签与思考存储首次访问加载持久化快照
+
+### 20.4 未验证路径 / 残余风险
+
+- `ThinkingStore` 的跨实例回归以 `Vault.Other.Tests` 共享 `InMemoryFileOperationService` 验证；真机未触发真实模型扩展思考写入，仅验证编译与桥探针构建可用。
+- `/tasks create` 写入 `ITaskService`（`~/.jcc/tasks/`），`/tasks todo` 读 `ITodoService`（`todos.json`），两者数据源不同导致新建任务不在 todo 列表出现；属存量双服务架构问题，未在本批合并。
+- `/statusline format` 模板引号未纳入本批；探针均使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-resume` / 新建 `probe-appdata-tags17`），未触碰用户真实配置。

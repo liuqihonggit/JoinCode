@@ -43,9 +43,15 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
     }
 
     private static async Task<string?> ResolveProviderAsync(ITokenStorage tokenStorage, ChatCommandContext context) {
-        var provider = ChatCommandBase.GetNormalizedArgs(context);
-        if (!string.IsNullOrEmpty(provider)) {
-            return provider;
+        var rawArgs = ChatCommandBase.GetNormalizedArgs(context);
+        if (!string.IsNullOrEmpty(rawArgs)) {
+            var parts = rawArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length > 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', parts[1..])}。用法: /oauth-refresh [provider]{AnsiStyleEnumConstants.Reset}");
+                return null;
+            }
+            // Token 按供应商名存盘；登录侧统一小写，这里不归一会让 /oauth-refresh OpenAI 找不到 Token
+            return parts[0].ToLowerInvariant();
         }
 
         var providers = await tokenStorage.GetStoredProvidersAsync(context.CancellationToken).ConfigureAwait(false);
@@ -54,7 +60,7 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
             return null;
         }
 
-        provider = providers[0];
+        var provider = providers[0];
         if (providers.Count > 1) {
             TerminalHelper.WriteLine($"发现 {providers.Count} 个供应商，默认刷新: {provider}");
             TerminalHelper.WriteLine($"使用 /oauth-refresh <provider> 指定供应商");

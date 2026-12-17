@@ -69,33 +69,9 @@ public sealed partial class ShellSedInterceptMiddleware : ServiceEntity, IShellM
         if (pending is null && Volatile.Read(ref _fallbackEdits).TryGetValue(filePath, out var fallbackPending))
             pending = fallbackPending;
 
-        if (pending is not null && !pending.IsExpired) {
-            // 验证 sed 信息匹配（防止模型伪造不同编辑）
-            if (pending.SedPattern == sedInfo.Pattern && pending.SedReplacement == sedInfo.Replacement) {
-                await ClearPendingAsync(cache, filePath).ConfigureAwait(false);
-
-                // 用 EditFileAsync 原子编辑：重新读→替换→写，基于最新内容应用 sed
-                try {
-                    await _fs.EditFileAsync<bool>(filePath, async (bytes, ct) => {
-                        var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
-                        var lineEnding = DetectLineEnding(content);
-                        var normalizedContent = NormalizeLineEndings(content);
-                        var newContent = SedEditParser.ApplySedSubstitution(normalizedContent, sedInfo);
-                        var finalContent = newContent.Replace("\n", lineEnding);
-                        var newBytes = FileEncodingDetector.EncodeString(finalContent, encoding);
-                        return new EditFileTransformResult<bool>(newBytes, true);
-                    }, cancellationToken).ConfigureAwait(false);
-                } catch (Exception ex) {
-                    var diag = BuildWriteFailedDiagnostic(filePath, ex.Message);
-                    return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-                }
-
-                return ToolResultBuilder.Success().WithText($"Applied sed substitution to {sedInfo.FilePath}").Build();
-            }
-
-            // sed 信息不匹配，清除旧的 pending 并重新预览
-            await ClearPendingAsync(cache, filePath).ConfigureAwait(false);
-        }
+        var applied = await TryApplyPendingEditAsync(pending, sedInfo, cache, filePath, _fs, cancellationToken).ConfigureAwait(false);
+        if (applied is not null)
+            return applied;
 
         // 首次调用：读取文件→模拟替换→返回预览
         if (!_fs.FileExists(filePath)) {
@@ -135,6 +111,39 @@ public sealed partial class ShellSedInterceptMiddleware : ServiceEntity, IShellM
 
         // 返回 diff 预览 — 对齐 TS SedEditPermissionRequest 展示 FileEditToolDiff
         return ToolResultBuilder.Success().WithText(BuildSedPreview(sedInfo, oldContent, newContent)).Build();
+    }
+
+    private async Task<ToolResult?> TryApplyPendingEditAsync(
+        PendingSedConfirmation? pending, SedEditInfo sedInfo, ISessionCache? cache,
+        string filePath, IFileSystem fs, CancellationToken cancellationToken) {
+        if (pending is null || pending.IsExpired) return null;
+
+        // 验证 sed 信息匹配（防止模型伪造不同编辑）
+        if (pending.SedPattern == sedInfo.Pattern && pending.SedReplacement == sedInfo.Replacement) {
+            await ClearPendingAsync(cache, filePath).ConfigureAwait(false);
+
+            // 用 EditFileAsync 原子编辑：重新读→替换→写，基于最新内容应用 sed
+            try {
+                await fs.EditFileAsync<bool>(filePath, async (bytes, ct) => {
+                    var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
+                    var lineEnding = DetectLineEnding(content);
+                    var normalizedContent = NormalizeLineEndings(content);
+                    var newContent = SedEditParser.ApplySedSubstitution(normalizedContent, sedInfo);
+                    var finalContent = newContent.Replace("\n", lineEnding);
+                    var newBytes = FileEncodingDetector.EncodeString(finalContent, encoding);
+                    return new EditFileTransformResult<bool>(newBytes, true);
+                }, cancellationToken).ConfigureAwait(false);
+            } catch (Exception ex) {
+                var diag = BuildWriteFailedDiagnostic(filePath, ex.Message);
+                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+            }
+
+            return ToolResultBuilder.Success().WithText($"Applied sed substitution to {sedInfo.FilePath}").Build();
+        }
+
+        // sed 信息不匹配，清除旧的 pending 并重新预览
+        await ClearPendingAsync(cache, filePath).ConfigureAwait(false);
+        return null;
     }
 
     internal static ToolDiagnostic BuildFileSystemUnavailableDiagnostic() =>

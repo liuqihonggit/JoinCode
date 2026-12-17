@@ -124,6 +124,14 @@ public static partial class SedValidator {
             }
         }
 
+        var invalid = ValidateSubstitution(expression, expressionCount, hasInPlaceFlag, allowFileWrites);
+        if (invalid is not null) return invalid;
+
+        return new(PermissionBehavior.Passthrough);
+    }
+
+    private static SedValidationResult? ValidateSubstitution(
+        string? expression, int expressionCount, bool hasInPlaceFlag, bool allowFileWrites) {
         // 必须恰好 1 个表达式
         if (expressionCount != 1 || expression is null) {
             return new(PermissionBehavior.Deny, "sed 替换命令必须恰好 1 个表达式");
@@ -161,7 +169,7 @@ public static partial class SedValidator {
             return new(PermissionBehavior.Ask, "sed -i 命令将修改文件，需要确认");
         }
 
-        return new(PermissionBehavior.Passthrough);
+        return null;
     }
 
     /// <summary>

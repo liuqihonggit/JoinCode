@@ -1,7 +1,7 @@
 namespace Composition.Tests.Commands;
 
 /// <summary>
-/// /thinkback 命令单元测试 — 覆盖 count 解析(空参默认1/数字/非数字/零负数钳位)/
+/// /thinkback 命令单元测试 — 覆盖 count 解析(空参默认1/数字/非法参数报错不查库)/
 /// 空记录提示/记录渲染(编号倒序/模型/时间/内容)/ModelId 省略/存储缺失降级/元数据
 /// <para>ThinkingStore 用 Moq 桩经 CommandServices.ThinkingStore 可选字段注入</para>
 /// </summary>
@@ -96,17 +96,20 @@ public sealed class ThinkbackCommandTest {
     [InlineData("abc")]
     [InlineData("0")]
     [InlineData("-5")]
-    public async Task Execute_InvalidArgs_FallBackToSingleEntry(string arguments) {
+    [InlineData("2 extra")]
+    public async Task Execute_InvalidArgs_ShowsUsageWithoutReadingStore(string arguments) {
         var store = new Mock<IThinkingStore>();
         store.Setup(s => s.GetRecentAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ThinkingEntry>());
         var (cmd, context, _) = Arrange(arguments: arguments, store: store);
 
-        var (result, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        store.Verify(s => s.GetRecentAsync("test-session", 1, It.IsAny<CancellationToken>()), Times.Once,
-            $"非法参数 '{arguments}' 应回退默认 1 条(非数字解析失败或零负数钳位到 1)");
+        output.Should().Contain("无效参数:");
+        output.Should().Contain("/thinkback [count]");
+        store.Verify(s => s.GetRecentAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never,
+            $"非法参数 '{arguments}' 不能静默按默认 1 条回放");
     }
 
     [Fact]

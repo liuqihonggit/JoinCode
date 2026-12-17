@@ -5,7 +5,7 @@ namespace JoinCode.ChatCommands;
 /// /thinkback 命令 — 回放 AI 的思考过程记录
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.Thinkback, Description = "回放 AI 的思考过程", Usage = "/thinkback [count]", Category = ChatCommandCategory.Model, ArgumentHint = "[count]", IsAvailableWithoutLogin = true)]
-[ChatCommandArg("count", Type = "number", Description = "回放最近 N 条思考记录,省略或非法时默认 1", Default = "1")]
+[ChatCommandArg("count", Type = "number", Description = "回放最近 N 条思考记录（正整数，省略默认 1）", Default = "1")]
 public sealed class ThinkbackCommand : ChatCommandBase {
     /// <summary>
     /// 执行回放命令,从思考存储中读取最近 N 条记录并输出到终端
@@ -20,8 +20,14 @@ public sealed class ThinkbackCommand : ChatCommandBase {
         }
 
         var count = 1;
-        if (!string.IsNullOrEmpty(ChatCommandBase.GetNormalizedArgs(context)) && int.TryParse(ChatCommandBase.GetNormalizedArgs(context), out var n)) {
-            count = Math.Max(1, n);
+        var rawArgs = ChatCommandBase.GetNormalizedArgs(context);
+        if (!string.IsNullOrEmpty(rawArgs)) {
+            // 拼错/0/负数/多打 token 都不能静默按 1 条回放：用户以为筛选生效，实际答非所问
+            if (!int.TryParse(rawArgs, out var parsed) || parsed < 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效参数: {rawArgs}。用法: {Usage}（正整数条数，省略默认 1）{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
+            count = parsed;
         }
 
         var entries = await services.ThinkingStore.GetRecentAsync(context.SessionId, count, context.CancellationToken).ConfigureAwait(false);

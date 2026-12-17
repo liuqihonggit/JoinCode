@@ -44,7 +44,7 @@ public sealed class PluginManagerUnloadAllTest {
         await manager.LoadWorkflowPluginCoreAsync(plugin2, CancellationToken.None);
         await manager.LoadWorkflowPluginCoreAsync(plugin3, CancellationToken.None);
         var unloadOrder = new List<string>();
-        manager.PluginUnloading += (_, name) => unloadOrder.Add(name);
+        using var subscription1 = manager.SubscribePluginUnloading((_, name) => unloadOrder.Add(name));
 
         var results = await manager.UnloadAllPluginsCoreAsync(CancellationToken.None);
 

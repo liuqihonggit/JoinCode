@@ -64,8 +64,8 @@ public sealed class PluginHotReloaderMockTest {
         await using var _ = reloader;
         PluginReloadEventArgs? reloadingArgs = null;
         PluginReloadEventArgs? reloadedArgs = null;
-        reloader.PluginReloading += (_, e) => reloadingArgs = e;
-        reloader.PluginReloaded += (_, e) => reloadedArgs = e;
+        using var subscription1 = reloader.SubscribePluginReloading((_, e) => reloadingArgs = e);
+        using var subscription2 = reloader.SubscribePluginReloaded((_, e) => reloadedArgs = e);
 
         var cmd = new ReloadPluginCmd("nonexistent", "/plugins/missing.dll", ReloadReason.FileChanged);
         await reloader.HandleReload(cmd);
@@ -104,8 +104,8 @@ public sealed class PluginHotReloaderMockTest {
         var (reloader, _, _) = CreateReloader();
         await using var _ = reloader;
         var order = new List<string>();
-        reloader.PluginReloading += (_, _) => order.Add("reloading");
-        reloader.PluginReloaded += (_, _) => order.Add("reloaded");
+        using var subscription3 = reloader.SubscribePluginReloading((_, _) => order.Add("reloading"));
+        using var subscription4 = reloader.SubscribePluginReloaded((_, _) => order.Add("reloaded"));
 
         await reloader.ReloadPluginCoreAsync("p", "/missing.dll", ReloadReason.FileChanged);
 
@@ -129,7 +129,7 @@ public sealed class PluginHotReloaderMockTest {
         var (reloader, _, _) = CreateReloader();
         await using var _ = reloader;
         PluginReloadEventArgs? reloadedArgs = null;
-        reloader.PluginReloaded += (_, e) => reloadedArgs = e;
+        using var subscription5 = reloader.SubscribePluginReloaded((_, e) => reloadedArgs = e);
 
         await reloader.ReloadPluginCoreAsync("manual-plugin", "/missing.dll", ReloadReason.Manual);
 
@@ -141,9 +141,9 @@ public sealed class PluginHotReloaderMockTest {
     public async Task PluginReloading_SubscriberThrows_DoesNotPropagate() {
         var (reloader, _, _) = CreateReloader();
         await using var _ = reloader;
-        reloader.PluginReloading += (_, _) => throw new InvalidOperationException("subscriber boom");
+        using var subscription6 = reloader.SubscribePluginReloading((_, _) => throw new InvalidOperationException("subscriber boom"));
         PluginReloadEventArgs? reloadedArgs = null;
-        reloader.PluginReloaded += (_, e) => reloadedArgs = e;
+        using var subscription7 = reloader.SubscribePluginReloaded((_, e) => reloadedArgs = e);
 
         Func<Task> act = () => reloader.ReloadPluginCoreAsync("p", "/missing.dll", ReloadReason.FileChanged);
 

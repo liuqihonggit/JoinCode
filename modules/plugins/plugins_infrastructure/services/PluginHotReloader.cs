@@ -41,6 +41,24 @@ public sealed partial class PluginHotReloader : ActorBase<IPluginReloadCommand, 
     /// <summary>插件重载完成事件</summary>
     public event EventHandler<PluginReloadEventArgs>? PluginReloaded;
 
+    /// <summary>订阅插件重载开始事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribePluginReloading(EventHandler<PluginReloadEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：PluginHotReloader 对外事件暂保留，内部统一以 token 订阅
+        PluginReloading += handler;
+        return new Unsubscriber(() => PluginReloading -= handler);
+#pragma warning restore JCC9313
+    }
+
+    /// <summary>订阅插件重载完成事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribePluginReloaded(EventHandler<PluginReloadEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313
+        PluginReloaded += handler;
+        return new Unsubscriber(() => PluginReloaded -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>
     /// 启动监控 — 发命令到 Consumer，由 Consumer 线程设置 _watcher 和 _isWatching。
     /// </summary>

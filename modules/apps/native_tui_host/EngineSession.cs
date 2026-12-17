@@ -21,6 +21,7 @@ public sealed class EngineSession : IAsyncDisposable {
     private volatile string? _credentialHint;
     private volatile string? _credentialShortHint;
 
+
     private EngineSession(EngineSessionFactory.Result engine, EngineTurnClient client, TuiPermissionBridge permissionBridge, TuiAskBridge askBridge, PermissionChecker? checker, IFastModeService? fastMode, TuiCommandCallbacks commandCallbacks, BackgroundTaskEventPump? backgroundPump, bool loggedIn, string? credentialHint, string? credentialShortHint) {
         _engine = engine;
         _client = client;
@@ -296,8 +297,10 @@ public sealed class EngineSession : IAsyncDisposable {
             // 否则用户看到"任务已运行 3 小时"会误以为卡死/超时，实际活跃预算只走了几分钟。
             var toolMap = engine.Services.GetService<Services.SystemActuator.SessionToolMap>();
             if (toolMap is not null && backgroundPump is not null) {
+#pragma warning disable JCC9313 // 事件装配层：TUI 宿主生命周期与进程一致，事件源随会话销毁
                 toolMap.Clock.SuspendedDetected += gap => backgroundPump.PublishSystemNotice(
                     BackgroundEventTexts.SuspendedNotice(gap));
+#pragma warning restore JCC9313
             }
 
             // TASK188 — Hub 模式下本地 Provider.ApiKey 恒为空（凭据由 Hub 持有），登录门判据取 /config/default 的
@@ -456,6 +459,7 @@ public sealed class EngineSession : IAsyncDisposable {
 
     /// <summary>释放 — 后台任务泵退订（先于引擎 Host — Actor 释放后事件源消失）+ 取消在途回合（client.Dispose 快速返回）+ 异步释放引擎 Host。</summary>
     public async ValueTask DisposeAsync() {
+
         if (_backgroundPump is not null) {
             await _backgroundPump.DisposeAsync().ConfigureAwait(false);
         }

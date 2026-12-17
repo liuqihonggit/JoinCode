@@ -3,6 +3,8 @@
 > 📍 **导航**: [docs/design/](README.md) › DSG031
 > 🔗 **相关**: JCC9305（局部变量泄露，已落地 P0）、`gen/aot_safety.generator/rules/memory_leak/`
 > 📌 **状态**: accepted（规划已确认；决策 7.1 = 方案 D「写法即语义」）
+>
+> ⚠️ **历史说明（2026-12-18）**: JCC9308 曾由 `EventSubscriptionLeakRule`（事件订阅配对检查）占用，该规则已按 ADR 0219 归档；本文中 JCC9308 / CrossMethodContractRule 的编号描述为历史残留，当前跨方法契约规则以实际 `AnalyzerRule` 声明为准。
 
 ## 0. 缘起与硬约束
 

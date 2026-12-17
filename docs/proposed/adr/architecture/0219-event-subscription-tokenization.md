@@ -1,6 +1,6 @@
 # 0219. 事件订阅 token 化 — 禁止 `event += / -=`，统一 Set / Subscribe 凭证
 
-> 状态：proposed（施工 + 真机验收后转 implemented，见 [TASK295](../../task/TASK295-事件订阅token化与弱事件移除.md)）
+> 状态：proposed（生产档 JCC9313/JCC9314 已升 error 并合并；P4 测试路径观察档与真机 jcc.exe 验收完成后转 implemented，见 [TASK295](../../task/TASK295-事件订阅token化与弱事件移除.md)）
 > 日期：2026-12-18
 > 决策者：项目负责人（用户指令 2026-12-18：提升项目严格程度，去掉之前的设计，弱事件全部不要，任何事件 `+=` / `-=` 都不要）
 > 相关：[ADR 0098](../../../implemented/adr/architecture/0098-plugin-system-fusion-actor-effectscope.md)（弱事件部分被本文取代）· [ADR 0205](../../../implemented/adr/engineering_ci_test/0205-analyzer-feature-switches-and-ratchet.md)（分析器开关与严格度棘轮）· [ADR 0207](../../../implemented/adr/engineering_ci_test/0207-ai-guided-diagnostics-contract.md)（AI 引导式诊断）· [ADR 0194](../../../implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md)（只守关键点）· [ADR 0080](../../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)（真机验收）

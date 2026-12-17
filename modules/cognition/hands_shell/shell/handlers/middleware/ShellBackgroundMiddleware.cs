@@ -46,41 +46,7 @@ public sealed partial class ShellBackgroundMiddleware : ServiceEntity, IShellMid
             return;
         }
 
-        // 后台编译必须进队列（DSG059）：本中间件在编译拦截中间件之前且不调 next，
-        // 放行就等于让 run_in_background 绕过编译队列与跨进程构建锁 —— 真机实测两个全量编译
-        // 并发会互相清 artifacts/obj，把对方依赖的引用程序集删掉（CS0006）。
-        var buildQueue = _buildQueueService;
-        var coreCommand = string.Empty;
-        var matchedBuild = JccFeatureFlags.BuildSingleEntryEnabled
-            && buildQueue is not null
-            && BuildCommandDetector.TryMatch(context.Command, out coreCommand);
-        if (matchedBuild && buildQueue is not null) {
-            var command = string.IsNullOrWhiteSpace(coreCommand) ? context.Command : coreCommand;
-            var agentId = _subAgentContextAccessor?.Current?.AgentId ?? "main";
-            var request = BuildRequest.Parse(command, context.WorkingDirectory) with { AgentId = agentId };
-            var buildId = await buildQueue.SubmitAsync(request, ct).ConfigureAwait(false);
-            var entry = buildQueue.GetBuild(buildId);
-
-            var status = entry?.Status switch {
-                BuildQueueEntryStatus.Completed => "已完成（源未变，命中结果缓存）",
-                BuildQueueEntryStatus.Failed => "上次同命令失败（结果缓存）",
-                BuildQueueEntryStatus.Building => "编译中",
-                BuildQueueEntryStatus.Cancelling => "取消中",
-                _ => "排队中",
-            };
-
-            var text = new StringBuilder();
-            text.AppendLine($"后台编译已提交：{buildId}（{status}）");
-            text.AppendLine($"Command: {command}");
-            text.AppendLine();
-            text.AppendLine("同一目标再提交会复用这个 build_id，不会重复编译。");
-            text.AppendLine("Use these commands to check build status:");
-            text.AppendLine("  - Get queue: build_queue_status");
-            text.AppendLine($"  - Get output: build_output build_id=\"{buildId}\"");
-            text.AppendLine($"  - Cancel build: build_cancel build_id=\"{buildId}\"");
-
-            context.BackgroundResult = ToolResultBuilder.Success().WithText(text.ToString()).Build();
-            context.Result = context.BackgroundResult;
+        if (await TryHandleBuildQueueAsync(context, ct).ConfigureAwait(false)) {
             return;
         }
 
@@ -125,6 +91,48 @@ public sealed partial class ShellBackgroundMiddleware : ServiceEntity, IShellMid
 
         context.BackgroundResult = ToolResultBuilder.Success().WithText(response.ToString()).Build();
         context.Result = context.BackgroundResult;
+    }
+
+    private async Task<bool> TryHandleBuildQueueAsync(ShellPipelineContext context, CancellationToken ct) {
+        // 后台编译必须进队列（DSG059）：本中间件在编译拦截中间件之前且不调 next，
+        // 放行就等于让 run_in_background 绕过编译队列与跨进程构建锁 —— 真机实测两个全量编译
+        // 并发会互相清 artifacts/obj，把对方依赖的引用程序集删掉（CS0006）。
+        var buildQueue = _buildQueueService;
+        var coreCommand = string.Empty;
+        var matchedBuild = JccFeatureFlags.BuildSingleEntryEnabled
+            && buildQueue is not null
+            && BuildCommandDetector.TryMatch(context.Command, out coreCommand);
+        if (!matchedBuild || buildQueue is null) {
+            return false;
+        }
+
+        var command = string.IsNullOrWhiteSpace(coreCommand) ? context.Command : coreCommand;
+        var agentId = _subAgentContextAccessor?.Current?.AgentId ?? "main";
+        var request = BuildRequest.Parse(command, context.WorkingDirectory) with { AgentId = agentId };
+        var buildId = await buildQueue.SubmitAsync(request, ct).ConfigureAwait(false);
+        var entry = buildQueue.GetBuild(buildId);
+
+        var status = entry?.Status switch {
+            BuildQueueEntryStatus.Completed => "已完成（源未变，命中结果缓存）",
+            BuildQueueEntryStatus.Failed => "上次同命令失败（结果缓存）",
+            BuildQueueEntryStatus.Building => "编译中",
+            BuildQueueEntryStatus.Cancelling => "取消中",
+            _ => "排队中",
+        };
+
+        var text = new StringBuilder();
+        text.AppendLine($"后台编译已提交：{buildId}（{status}）");
+        text.AppendLine($"Command: {command}");
+        text.AppendLine();
+        text.AppendLine("同一目标再提交会复用这个 build_id，不会重复编译。");
+        text.AppendLine("Use these commands to check build status:");
+        text.AppendLine("  - Get queue: build_queue_status");
+        text.AppendLine($"  - Get output: build_output build_id=\"{buildId}\"");
+        text.AppendLine($"  - Cancel build: build_cancel build_id=\"{buildId}\"");
+
+        context.BackgroundResult = ToolResultBuilder.Success().WithText(text.ToString()).Build();
+        context.Result = context.BackgroundResult;
+        return true;
     }
 
 }

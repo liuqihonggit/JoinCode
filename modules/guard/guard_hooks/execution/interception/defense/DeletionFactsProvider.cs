@@ -33,6 +33,35 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
             };
         }
 
+        var scan = ScanTarget(normalized, maxFiles, budgetMs);
+        return new DeletionFacts {
+            TargetPath = normalized,
+            TotalBytes = scan.TotalBytes,
+            FileCount = scan.FileCount,
+            DirectoryCount = scan.DirCount,
+            ReparsePointCount = scan.ReparsePointCount,
+            MaxFileBytes = scan.MaxFileBytes,
+            IsLowerBound = scan.IsLowerBound,
+            IsIncomplete = scan.IsIncomplete,
+            Status = scan.Status,
+            Truncation = truncation,
+            Fingerprint = scan.Fingerprint,
+            IsBuildArtifact = DeletionFacts.IsBuildArtifactPath(normalized, _fs.GetCurrentDirectory()),
+        };
+    }
+
+    private readonly record struct TargetScanResult(
+        long TotalBytes,
+        int FileCount,
+        int DirCount,
+        int ReparsePointCount,
+        long MaxFileBytes,
+        DeletionPathStatus Status,
+        bool IsLowerBound,
+        bool IsIncomplete,
+        string? Fingerprint);
+
+    private TargetScanResult ScanTarget(string normalized, int maxFiles, int budgetMs) {
         long totalBytes;
         int fileCount;
         int dirCount;
@@ -42,11 +71,9 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
         var isLowerBound = false;
         var isIncomplete = false;
         string? fingerprint = null;
-
         try {
             var isFile = _fs.FileExists(normalized);
             var isDir = !isFile && _fs.DirectoryExists(normalized);
-
             if (isFile) {
                 var (length, failed) = SafeFileLength(normalized);
                 totalBytes = length;
@@ -88,21 +115,7 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
             isLowerBound = true;
             isIncomplete = true;
         }
-
-        return new DeletionFacts {
-            TargetPath = normalized,
-            TotalBytes = totalBytes,
-            FileCount = fileCount,
-            DirectoryCount = dirCount,
-            ReparsePointCount = reparsePointCount,
-            MaxFileBytes = maxFileBytes,
-            IsLowerBound = isLowerBound,
-            IsIncomplete = isIncomplete,
-            Status = status,
-            Truncation = truncation,
-            Fingerprint = fingerprint,
-            IsBuildArtifact = DeletionFacts.IsBuildArtifactPath(normalized, _fs.GetCurrentDirectory()),
-        };
+        return new TargetScanResult(totalBytes, fileCount, dirCount, reparsePointCount, maxFileBytes, status, isLowerBound, isIncomplete, fingerprint);
     }
 
     /// <summary>目录容量统计结果。</summary>

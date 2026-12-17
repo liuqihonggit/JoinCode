@@ -29,16 +29,8 @@ public sealed class CommitCommand : ChatCommandBase {
 
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         // 渐进式披露:首次调用返回说明不执行,二次确认执行(SessionId 为空时跳过,兼容测试)
-        var sessionId = context.SessionId;
-        if (!string.IsNullOrEmpty(sessionId)) {
-            if (!IsReadConfirmed(sessionId)) {
-                ShowUsageDisclosure();
-                MarkReadConfirmed(sessionId);
-                TerminalHelper.WriteLine($"{TerminalColors.Muted}\n再次调用 /commit 确认执行(60s 内有效)。{AnsiStyleEnumConstants.Reset}");
-                return ChatCommandResult.Continue();
-            }
-            // 已读确认,清除状态,继续执行
-            ImmutableInterlocked.Update(ref ReadConfirmedSessions, d => d.Remove(sessionId));
+        if (TryBlockForReadDisclosure(context)) {
+            return ChatCommandResult.Continue();
         }
 
         TerminalHelper.WriteLine($"{TerminalColors.Muted}正在创建提交...{AnsiStyleEnumConstants.Reset}");
@@ -54,36 +46,16 @@ public sealed class CommitCommand : ChatCommandBase {
         }
 
         // 对齐 TS: Git Safety Protocol — 检查是否包含敏感文件
-        var files = status.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => line.Length > 3 ? line[3..].Trim() : line.Trim())
-            .ToList();
-
-        var secretFiles = files.Where(f =>
-            CommitGuardData.Default.SecretFilePatterns.Any(p => f.Contains(p, StringComparison.OrdinalIgnoreCase))).ToList();
-
-        if (secretFiles.Count > 0) {
-            TerminalHelper.WriteLine($"{TerminalColors.Warning}警告: 以下文件可能包含敏感信息:{AnsiStyleEnumConstants.Reset}");
-            foreach (var f in secretFiles)
-                TerminalHelper.WriteLine($"  {TerminalColors.Warning}{f}{AnsiStyleEnumConstants.Reset}");
-
-            if (!(context.Confirm?.Invoke("确认提交这些文件？") ?? false)) {
-                TerminalHelper.WriteLine("取消提交");
-                return ChatCommandResult.Continue();
-            }
+        if (!ConfirmSecretFiles(context, status)) {
+            return ChatCommandResult.Continue();
         }
 
         TerminalHelper.WriteLine("=== 要提交的文件 ===");
         TerminalHelper.WriteLine(status);
 
         var args = ChatCommandBase.GetSplitArgs(context);
-        string message;
-        if (args.Length > 0) {
-            message = context.Arguments;
-        } else {
-            var resolved = await ResolveGeneratedMessageAsync(context, fs, gitRunner).ConfigureAwait(false);
-            if (resolved is null) return ChatCommandResult.Continue();
-            message = resolved;
-        }
+        var message = await ResolveCommitMessageAsync(context, args, fs, gitRunner).ConfigureAwait(false);
+        if (message is null) return ChatCommandResult.Continue();
 
         // 约束回显检查 — 与 git_commit 工具共用同一个检查器（CommitConstraintEchoChecker）
         if (CommitConstraintEchoChecker.ContainsConstraintEcho(message)) {
@@ -110,6 +82,55 @@ public sealed class CommitCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private static bool TryBlockForReadDisclosure(ChatCommandContext context) {
+        var sessionId = context.SessionId;
+        if (string.IsNullOrEmpty(sessionId)) {
+            return false;
+        }
+
+        if (!IsReadConfirmed(sessionId)) {
+            ShowUsageDisclosure();
+            MarkReadConfirmed(sessionId);
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}\n再次调用 /commit 确认执行(60s 内有效)。{AnsiStyleEnumConstants.Reset}");
+            return true;
+        }
+
+        // 已读确认,清除状态,继续执行
+        ImmutableInterlocked.Update(ref ReadConfirmedSessions, d => d.Remove(sessionId));
+        return false;
+    }
+
+    private static bool ConfirmSecretFiles(ChatCommandContext context, string status) {
+        var files = status.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Length > 3 ? line[3..].Trim() : line.Trim())
+            .ToList();
+
+        var secretFiles = files.Where(f =>
+            CommitGuardData.Default.SecretFilePatterns.Any(p => f.Contains(p, StringComparison.OrdinalIgnoreCase))).ToList();
+
+        if (secretFiles.Count == 0) {
+            return true;
+        }
+
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}警告: 以下文件可能包含敏感信息:{AnsiStyleEnumConstants.Reset}");
+        foreach (var f in secretFiles)
+            TerminalHelper.WriteLine($"  {TerminalColors.Warning}{f}{AnsiStyleEnumConstants.Reset}");
+
+        if (!(context.Confirm?.Invoke("确认提交这些文件？") ?? false)) {
+            TerminalHelper.WriteLine("取消提交");
+            return false;
+        }
+        return true;
+    }
+
+    private async Task<string?> ResolveCommitMessageAsync(
+        ChatCommandContext context, string[] args, IFileSystem fs, IGitCommandRunner gitRunner) {
+        if (args.Length > 0) {
+            return context.Arguments;
+        }
+        return await ResolveGeneratedMessageAsync(context, fs, gitRunner).ConfigureAwait(false);
     }
 
     /// <summary>

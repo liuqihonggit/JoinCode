@@ -8,6 +8,7 @@ namespace Core.DependencyInjection;
 public sealed partial class SandboxPromptPolicySync : ServiceEntity, IDisposable {
     private readonly IConfigurationService _configurationService;
     private readonly ILogger<SandboxPromptPolicySync>? _logger;
+    private IDisposable? _settingChangedSubscription;
     private bool _enabled;
     private bool _allowUnsandboxedCommands;
     private bool _disposed;
@@ -30,7 +31,7 @@ public sealed partial class SandboxPromptPolicySync : ServiceEntity, IDisposable
         _allowUnsandboxedCommands = config.Sandbox.AllowUnsandboxedCommands;
         Apply();
 
-        _configurationService.SettingChanged += OnSettingChanged;
+        _settingChangedSubscription = _configurationService.SubscribeSettingChanged(OnSettingChanged);
     }
 
     /// <inheritdoc />
@@ -40,7 +41,8 @@ public sealed partial class SandboxPromptPolicySync : ServiceEntity, IDisposable
         }
         _disposed = true;
 
-        _configurationService.SettingChanged -= OnSettingChanged;
+        _settingChangedSubscription?.Dispose();
+        _settingChangedSubscription = null;
         base.Dispose();
     }
 

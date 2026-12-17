@@ -23,6 +23,8 @@ public sealed partial class LspServerInstance : ILspServerInstance {
     private readonly ILogger _logger;
     private readonly LspClient _client;
     private readonly Fsm<LspServerState, LspServerEvent> _stateMachine;
+    private readonly IDisposable _stateChangedSubscription;
+    private readonly IDisposable _fsmDispatchSubscription;
 
     private Exception? _lastError;
     private int _crashRecoveryCount;
@@ -59,8 +61,8 @@ public sealed partial class LspServerInstance : ILspServerInstance {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _client = new LspClient(fs, processService, logger);
         _stateMachine = new Fsm<LspServerState, LspServerEvent>(_fsmSortedKeys, _fsmRules, LspServerState.Stopped);
-        _stateMachine.StateChanged += OnStateChanged;
-        _stateMachine.StateChanged += OnStateChangedFsmDispatch;
+        _stateChangedSubscription = _stateMachine.SubscribeStateChanged(OnStateChanged);
+        _fsmDispatchSubscription = _stateMachine.SubscribeStateChanged(OnStateChangedFsmDispatch);
     }
 
     private void OnStateChanged(object? sender, TransitionResult<LspServerState, LspServerEvent> e) {
@@ -266,8 +268,8 @@ public sealed partial class LspServerInstance : ILspServerInstance {
     public async ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
 
-        _stateMachine.StateChanged -= OnStateChanged;
-        _stateMachine.StateChanged -= OnStateChangedFsmDispatch;
+        _stateChangedSubscription.Dispose();
+        _fsmDispatchSubscription.Dispose();
         await StopAsync().ConfigureAwait(false);
         await _client.DisposeAsync().ConfigureAwait(false);
     }

@@ -75,7 +75,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
         _spawnPermits = new PermitPool(spawnLimit);
 
         _stateMachine = core.StateMachine;
-        _stateMachine.StateChanged += OnStateChanged;
+        _stateMachine.SetStateChangedHandler(OnStateChanged);
     }
 
     private void OnStateChanged(object? sender, AgentStateChangedEventArgs e) {
@@ -91,7 +91,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// 释放 spawn 许可池资源
     /// </summary>
     public override void Dispose() {
-        _stateMachine.StateChanged -= OnStateChanged;
+        _stateMachine.SetStateChangedHandler(null);
         _spawnPermits.Dispose();
         base.Dispose();
     }

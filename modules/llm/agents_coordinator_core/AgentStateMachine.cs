@@ -13,7 +13,21 @@ public sealed partial class AgentStateMachine {
     private readonly IClockService _clock;
 
     /// <summary>Agent 状态变更事件，参数携带 Agent ID 与新旧状态</summary>
-    internal event EventHandler<AgentStateChangedEventArgs>? StateChanged;
+    internal event EventHandler<AgentStateChangedEventArgs>? StateChanged {
+        add => _stateChanged += value;
+        remove => _stateChanged -= value;
+    }
+    private EventHandler<AgentStateChangedEventArgs>? _stateChanged;
+
+    /// <summary>订阅 Agent 状态变更 — 返回取消凭证（ADR 0219）。</summary>
+    internal IDisposable SubscribeStateChanged(EventHandler<AgentStateChangedEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+        _stateChanged += handler;
+        return new Unsubscriber(() => _stateChanged -= handler);
+    }
+
+    /// <summary>设置 Agent 状态变更处理器 — 单消费者覆盖语义（ADR 0219）。</summary>
+    internal void SetStateChangedHandler(EventHandler<AgentStateChangedEventArgs>? handler) => _stateChanged = handler;
 
     /// <summary>
     /// 构造 Agent 状态机实例
@@ -71,7 +85,7 @@ public sealed partial class AgentStateMachine {
         _logger?.LogInformation("[AgentStateMachine] Agent {AgentId} 状态转换: {OldState} -> {NewState}",
             agentId, oldState, newState);
 
-        StateChanged?.Invoke(this, new AgentStateChangedEventArgs(agentId, oldState, newState));
+        _stateChanged?.Invoke(this, new AgentStateChangedEventArgs(agentId, oldState, newState));
 
         return true;
     }
@@ -264,7 +278,7 @@ public sealed class AgentStateContext : IAsyncDisposable {
         Gate = new AsyncGate();
         _stateMachine = new StateMachine<TaskExecutionStatus>(
             AgentStateMachine.GetTransitions(), TaskExecutionStatus.Pending, clock);
-        _stateMachine.StateChanged += OnStateChanged;
+        _stateMachine.SetStateChangedHandler(OnStateChanged);
     }
 
     private void OnStateChanged(object? sender, StateChangedEventArgs<TaskExecutionStatus> e) {
@@ -276,7 +290,7 @@ public sealed class AgentStateContext : IAsyncDisposable {
     /// </summary>
     public ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return ValueTask.CompletedTask;
-        _stateMachine.StateChanged -= OnStateChanged;
+        _stateMachine.SetStateChangedHandler(null);
         return ValueTask.CompletedTask;
     }
 }

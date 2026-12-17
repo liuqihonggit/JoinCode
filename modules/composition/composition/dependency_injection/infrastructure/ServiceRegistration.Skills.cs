@@ -2,6 +2,7 @@
 namespace Core.DependencyInjection;
 
 public static partial class ServiceRegistration {
+    private static readonly List<IDisposable> s_wiringSubscriptions = [];
     /// <summary>
     /// 连接插件-技能桥：订阅 <see cref="PluginManager"/> 的 PluginLoaded/PluginUnloading 事件，
     /// 在插件加载时注册其技能、卸载时取消注册。
@@ -34,7 +35,7 @@ public static partial class ServiceRegistration {
         Diag.WriteLine("[WIRE] IPluginSkillBridge OK");
 
         if (pluginManager is Core.Plugins.PluginManager pm) {
-            pm.PluginLoaded += async (_, pluginName) => {
+            s_wiringSubscriptions.Add(pm.SubscribePluginLoaded(async (_, pluginName) => {
                 try {
                     await skillBridge.RegisterPluginSkillsAsync(pluginName).ConfigureAwait(false);
                 } catch (ObjectDisposedException ex) {
@@ -43,9 +44,9 @@ public static partial class ServiceRegistration {
                 } catch (Exception ex) {
                     logger?.LogWarning(L.T(StringKey.RegisterPluginSkillFailedLog, pluginName, ex.Message));
                 }
-            };
+            }));
 
-            pm.PluginUnloading += async (_, pluginName) => {
+            s_wiringSubscriptions.Add(pm.SubscribePluginUnloading(async (_, pluginName) => {
                 try {
                     await skillBridge.UnregisterPluginSkillsAsync(pluginName).ConfigureAwait(false);
                 } catch (ObjectDisposedException ex) {
@@ -54,13 +55,13 @@ public static partial class ServiceRegistration {
                 } catch (Exception ex) {
                     logger?.LogWarning("[PluginSkillBridge] UnregisterPluginSkills failed for {PluginName}: {Error}", pluginName, ex.Message);
                 }
-            };
+            }));
 
             // G1（TASK097 §15）：插件加载/卸载时向 INodeRegistry 注册/回滚插件节点（DSH ctx.effect 语义）。
             // 与技能桥共用同一对事件、同一时序 —— 装什么撤什么由注册表的 RegistrationHandle 兑现。
             var nodeBridge = serviceProvider.GetRequiredService<PluginNodeBridge>();
-            pm.PluginLoaded += (_, pluginName) => nodeBridge.OnPluginLoaded(pluginName);
-            pm.PluginUnloading += (_, pluginName) => nodeBridge.OnPluginUnloading(pluginName);
+            s_wiringSubscriptions.Add(pm.SubscribePluginLoaded((_, pluginName) => nodeBridge.OnPluginLoaded(pluginName)));
+            s_wiringSubscriptions.Add(pm.SubscribePluginUnloading((_, pluginName) => nodeBridge.OnPluginUnloading(pluginName)));
         }
     }
 }

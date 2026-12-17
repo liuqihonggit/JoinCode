@@ -86,7 +86,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
     /// 启动扫描器 — 订阅状态变更事件 + 启动定时扫描循环
     /// </summary>
     public void Start() {
-        _stateMachine.StateChanged += OnStateChanged;
+        _stateMachine.SetStateChangedHandler(OnStateChanged);
         _scanLoop = Task.Run(ScanLoopAsync);
         _logger?.LogInformation("[SubAgentLivenessScanner] 启动，扫描间隔: {Interval}s，空闲阈值: {Idle}s",
             _options.ScanIntervalSeconds, _options.IdleThresholdSeconds);
@@ -275,7 +275,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
         if (_disposed) return;
         _disposed = true;
         _logger?.LogInformation("[SubAgentLivenessScanner] 停止，清理 {Count} 个检测器", _detectors.Count);
-        _stateMachine.StateChanged -= OnStateChanged;
+        _stateMachine.SetStateChangedHandler(null);
         _stopping = true;
         _scanTimer?.Dispose();
         if (_scanLoop is not null) {

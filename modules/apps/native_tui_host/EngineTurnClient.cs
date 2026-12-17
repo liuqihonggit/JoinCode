@@ -151,7 +151,7 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
         } catch (OperationCanceledException) {
             _events.Enqueue(new BridgeEvent.TurnInterrupted { QueryId = queryId });
         } catch (Exception ex) {
-            _events.Enqueue(new BridgeEvent.Error($"查询执行失败: {ex.Message}") { QueryId = queryId });
+            _events.Enqueue(new BridgeEvent.Error($"查询执行失败: {ChatCommandBase.FormatUserError(ex)}") { QueryId = queryId });
         } finally {
             if (_backgroundPump is not null)
                 await _backgroundPump.PublishSnapshotAsync(CancellationToken.None).ConfigureAwait(false);
@@ -168,7 +168,7 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
             await newConversationTask.ConfigureAwait(false);
         } catch (Exception ex) {
             _events.Enqueue(new BridgeEvent.Error(
-                $"新会话清理失败: {ex.Message} — 本查询按原会话继续，可稍后重试新会话。") { QueryId = queryId });
+                $"新会话清理失败: {ChatCommandBase.FormatUserError(ex)} — 本查询按原会话继续，可稍后重试新会话。") { QueryId = queryId });
         }
     }
 

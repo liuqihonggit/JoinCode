@@ -15,7 +15,14 @@ public sealed class VendorCommand : ChatCommandBase {
     /// <returns>表示命令执行结果的任务,始终返回 Continue 以继续会话</returns>
 
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
+        var rawArgs = ChatCommandBase.GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(rawArgs)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /vendor list；/vendor openai；/vendor set anthropic");
+            return ChatCommandResult.Continue();
+        }
+
+        var args = rawArgs.ToLowerInvariant();
         var config = context.GetCommandServices().WorkflowConfig;
         if (config is null) {
             ChatCommandBase.HandleError("供应商切换", new InvalidOperationException("引擎未就绪：缺少 WorkflowConfig"));

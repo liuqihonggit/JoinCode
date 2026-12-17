@@ -17,6 +17,12 @@ public sealed class InstallCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var target = ChatCommandBase.GetNormalizedArgs(context);
 
+        if (ChatCommandBase.IsHelpFlag(target)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /install nodejs");
+            return ChatCommandResult.Continue();
+        }
+
         if (string.IsNullOrEmpty(target)) {
             // 无参数时：StepFlow 引导选择安装目标
             var flow = new StepFlow(

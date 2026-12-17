@@ -17,13 +17,18 @@ public sealed class SamplingCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文,提供参数与执行设置提供者</param>
     /// <returns>表示命令执行结果的任务,始终返回 Continue 以继续会话</returns>
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /sampling；/sampling 0.7 2048；/sampling unset");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+
         var settingsProvider = context.GetCommandServices().ExecutionSettingsProvider;
         if (settingsProvider is null) {
             ChatCommandBase.HandleError("采样参数", new InvalidOperationException("引擎未就绪：缺少 ExecutionSettingsProvider"));
             return Task.FromResult(ChatCommandResult.Continue());
         }
-
-        var args = ChatCommandBase.GetSplitArgs(context);
 
         // 无参 → 查询模式：显示当前值（对齐 /effort current）
         if (args.Length == 0) {

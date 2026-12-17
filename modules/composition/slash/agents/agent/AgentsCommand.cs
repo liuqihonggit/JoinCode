@@ -168,7 +168,7 @@ public sealed class AgentsCommand : ChatCommandBase {
             foreach (var a in resumed)
                 TerminalHelper.WriteLine($"  ● {a.Id} — {a.Description}");
         } catch (Exception ex) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}批量恢复失败: {ex.Message}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Error}批量恢复失败: {ChatCommandBase.FormatUserError(ex)}{AnsiStyleEnumConstants.Reset}");
         }
     }
 

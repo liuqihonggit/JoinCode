@@ -496,10 +496,10 @@ public static class Program {
             } catch (ConfigurationException ex) {
                 // 配置异常冒泡给 Main 之前必须先上屏：主循环不退出就没人 await 这个任务，
                 // 原先直接重抛等于异常彻底蒸发 —— 真机实测界面永远停在「引擎启动中…」。
-                ReportEngineStartupFailure(lazyEngine, $"引擎启动失败: {ex.Message}");
+                ReportEngineStartupFailure(lazyEngine, $"引擎启动失败: {ChatCommandBase.FormatUserError(ex)}");
                 throw;
             } catch (Exception ex) {
-                ReportEngineStartupFailure(lazyEngine, $"引擎启动失败: {ex.Message}");
+                ReportEngineStartupFailure(lazyEngine, $"引擎启动失败: {ChatCommandBase.FormatUserError(ex)}");
             }
         });
 

@@ -22,6 +22,12 @@ public sealed partial class ExecuteCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        if (ChatCommandBase.IsHelpFlag(context.Arguments)) {
+            const string helpExample = "/execute System.Console.WriteLine(\"Hello World\");";
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine($"示例: {helpExample}");
+            return ChatCommandResult.Continue();
+        }
         if (string.IsNullOrWhiteSpace(context.Arguments)) {
             // 沙箱执行的是 C# 源码，示例必须是可编译的 C# —— 旧示例 print('Hello World') 是 Python 语法，
             // 用户照抄会先看到一屏编译错误和堆栈。

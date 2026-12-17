@@ -67,7 +67,7 @@ public sealed class RoomCommand : ChatCommandBase {
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("已取消");
         } catch (Exception ex) when (ex is not OutOfMemoryException) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}聊天室操作失败: {ex.Message}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Error}聊天室操作失败: {ChatCommandBase.FormatUserError(ex)}{AnsiStyleEnumConstants.Reset}");
             Diag.WriteLine($"[ROOM] {ex}");
         }
 

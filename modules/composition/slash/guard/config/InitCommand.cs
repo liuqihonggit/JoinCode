@@ -154,7 +154,7 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
             await Core.Configuration.SettingsLoader.BuildHubDrivenConfigTreeAsync(fs, userJccDir, hubConfig, ct).ConfigureAwait(false);
             TerminalHelper.WriteLine("  ✓ 从 Hub 获取供应商配置并写入 ~/.jcc/settings.json");
         } catch (Exception ex) {
-            TerminalHelper.WriteLine($"  ✗ 从 Hub 获取供应商配置失败: {ex.Message}");
+            TerminalHelper.WriteLine($"  ✗ 从 Hub 获取供应商配置失败: {ChatCommandBase.FormatUserError(ex)}");
             TerminalHelper.WriteLine("    请确认 jcchub.exe 已启动后重试 /init quick");
         }
     }

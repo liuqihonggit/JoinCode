@@ -268,7 +268,7 @@ internal static class BridgeServeLoop {
         } catch (OperationCanceledException) {
             WriteEvent(stdout, new Cli.Bridge.BridgeEvent.TurnInterrupted() { AckSeq = seq, QueryId = queryId });
         } catch (Exception ex) {
-            WriteEvent(stdout, new Cli.Bridge.BridgeEvent.Error($"回合执行失败：{ex.Message}") { AckSeq = seq, QueryId = queryId });
+            WriteEvent(stdout, new Cli.Bridge.BridgeEvent.Error($"回合执行失败：{ChatCommandBase.FormatUserError(ex)}") { AckSeq = seq, QueryId = queryId });
             WriteEvent(stdout, new Cli.Bridge.BridgeEvent.TurnCompleted() { AckSeq = seq, QueryId = queryId });
         } finally {
             // 先摘除再释放：读循环侧可能在 Cancel 与 Close 之间掠过（TurnRun.Cancel 吞该竞态）

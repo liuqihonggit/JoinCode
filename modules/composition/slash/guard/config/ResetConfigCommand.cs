@@ -105,7 +105,7 @@ public sealed class ResetConfigCommand : ChatCommandBase {
             await Core.Configuration.SettingsLoader.BuildHubDrivenConfigTreeAsync(fs, jccDir, hubConfig, ct).ConfigureAwait(false);
             TerminalHelper.WriteLine("  ✓ 配置已从 Hub 重置 (settings.yml + current/)");
         } catch (Exception ex) {
-            TerminalHelper.WriteLine($"  ✗ 配置重置失败: {ex.Message}");
+            TerminalHelper.WriteLine($"  ✗ 配置重置失败: {ChatCommandBase.FormatUserError(ex)}");
             TerminalHelper.WriteLine("    请确认 jcchub.exe 已启动后重试");
         }
     }

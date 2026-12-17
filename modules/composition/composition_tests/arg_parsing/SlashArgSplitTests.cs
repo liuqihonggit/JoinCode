@@ -38,4 +38,42 @@ public sealed class SlashArgSplitTests {
 
         ChatCommandBase.GetSplitArgs(context).Should().Equal(["two words"], "键值参数的值不能被拆词");
     }
+
+    [Fact]
+    public void FormatUserError_StripsInternalStagePrefix() {
+        var ex = new InvalidOperationException("[Hub.StreamingChatCompletion] HTTP 400: 凭据已被上游拒绝");
+
+        ChatCommandBase.FormatUserError(ex).Should().Be("HTTP 400: 凭据已被上游拒绝",
+            "用户报障时不应看到内部阶段标签");
+    }
+
+    [Fact]
+    public void FormatUserError_StripsRepeatedStagePrefixesButKeepsBusinessCode() {
+        var ex = new InvalidOperationException("[LLM.Anthropic.StreamingChatCompletion] [BRN010] 执行计划失败");
+
+        ChatCommandBase.FormatUserError(ex).Should().Be("[BRN010] 执行计划失败",
+            "业务错误码是用户可行动的定位信息，必须保留");
+    }
+
+    [Theory]
+    [InlineData("[BRN010] 执行计划失败")]
+    [InlineData("[CMP123] 编译失败")]
+    [InlineData("[INF001] 操作超时")]
+    [InlineData("[APP002] 状态异常")]
+    [InlineData("普通错误消息")]
+    public void FormatUserError_PreservesNonStageText(string message) {
+        ChatCommandBase.FormatUserError(new InvalidOperationException(message)).Should().Be(message);
+    }
+
+    [Fact]
+    public async Task HandleError_RendersSanitizedMessage() {
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => {
+            ChatCommandBase.HandleError("侧边提问",
+                new InvalidOperationException("[Hub.StreamingChatCompletion] HTTP 401: 凭据无效"));
+            return Task.FromResult(ChatCommandResult.Continue());
+        });
+
+        output.Should().Contain("侧边提问失败: HTTP 401: 凭据无效");
+        output.Should().NotContain("Hub.StreamingChatCompletion");
+    }
 }

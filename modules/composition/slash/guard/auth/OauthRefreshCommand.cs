@@ -15,6 +15,17 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var rawArgs = ChatCommandBase.GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(rawArgs)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("刷新已存储的 OAuth Token；省略 provider 时刷新第一个已存储 Token 的供应商");
+            return ChatCommandResult.Continue();
+        }
+        if (rawArgs.StartsWith('-')) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {rawArgs}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         var services = context.GetCommandServices();
         if (services.TokenStorage is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}OAuth Token 存储不可用{AnsiStyleEnumConstants.Reset}");
@@ -107,7 +118,7 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
             ChatCommandBase.HandleError("Token刷新", ex);
             TerminalHelper.WriteLine("请使用 /login --oauth 重新登录");
             // TASK073 Phase 3 — Token 刷新失败：触发 auth_status 事件（对齐基准侧 AwsAuthStatusManager.endAuthentication(success: false)）
-            eventConsumer?.OnAuthStatus(isAuthenticating: false, error: ex.Message);
+            eventConsumer?.OnAuthStatus(isAuthenticating: false, error: ChatCommandBase.FormatUserError(ex));
         }
     }
 }

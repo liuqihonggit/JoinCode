@@ -40,7 +40,7 @@ public sealed class CodeIndexCommand : ChatCommandBase {
                 TerminalHelper.WriteLine($"  文件数: {stats.FileCount}, 符号数: {stats.SymbolCount}, 调用边: {stats.CallEdgeCount}, 依赖边: {stats.DependencyEdgeCount}, 项目数: {stats.ProjectCount}");
             } catch (Exception ex) {
                 sw.Stop();
-                TerminalHelper.WriteLine($"代码索引构建失败 ({sw.ElapsedMilliseconds}ms): {ex.Message}");
+                TerminalHelper.WriteLine($"代码索引构建失败 ({sw.ElapsedMilliseconds}ms): {ChatCommandBase.FormatUserError(ex)}");
             }
             return ChatCommandResult.Continue();
         }
@@ -63,7 +63,7 @@ public sealed class CodeIndexCommand : ChatCommandBase {
                 TerminalHelper.WriteLine($"[后台任务 {taskId}] 代码索引构建完成 ({sw.ElapsedMilliseconds}ms)");
                 TerminalHelper.WriteLine($"  文件数: {stats.FileCount}, 符号数: {stats.SymbolCount}, 调用边: {stats.CallEdgeCount}, 依赖边: {stats.DependencyEdgeCount}, 项目数: {stats.ProjectCount}");
             } catch (Exception ex) {
-                TerminalHelper.WriteLine($"[后台任务 {taskId}] 代码索引构建失败: {ex.Message}");
+                TerminalHelper.WriteLine($"[后台任务 {taskId}] 代码索引构建失败: {ChatCommandBase.FormatUserError(ex)}");
             }
         }, $"code-index-{taskId}");
 

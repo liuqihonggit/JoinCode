@@ -408,14 +408,17 @@ public sealed partial class GoalCommand : ChatCommandBase {
     /// <param name="args">命令参数串。</param>
     /// <returns>cron 解析结果;非 cron 前缀形态返回 null。</returns>
     private static GoalParseResult? TryParseCronArgs(string args) {
-        if (!args.StartsWith("--cron ", StringComparison.OrdinalIgnoreCase) &&
-            !args.StartsWith("-c ", StringComparison.OrdinalIgnoreCase)) {
+        var trimmed = args.TrimEnd();
+        var isLong = trimmed.Equals("--cron", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("--cron ", StringComparison.OrdinalIgnoreCase);
+        var isShort = trimmed.Equals("-c", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("-c ", StringComparison.OrdinalIgnoreCase);
+        if (!isLong && !isShort) {
             return null;
         }
 
-        var rest = args.StartsWith("--cron ", StringComparison.OrdinalIgnoreCase)
-            ? args["--cron ".Length..].TrimStart()
-            : args["-c ".Length..].TrimStart();
+        var prefixLength = isLong ? "--cron".Length : "-c".Length;
+        var rest = trimmed.Length <= prefixLength ? string.Empty : trimmed[prefixLength..].TrimStart();
         if (rest.Length == 0) {
             return new GoalParseResult(string.Empty, [], null, null, true);
         }

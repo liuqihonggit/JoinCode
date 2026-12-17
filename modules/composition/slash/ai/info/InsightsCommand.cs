@@ -69,7 +69,7 @@ public sealed class InsightsCommand : ChatCommandBase {
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("扫描已取消。");
         } catch (Exception ex) {
-            TerminalHelper.WriteLine($"扫描会话失败: {ex.Message}");
+            TerminalHelper.WriteLine($"扫描会话失败: {ChatCommandBase.FormatUserError(ex)}");
             TerminalHelper.NewLine();
             // 回退到当前会话统计
             ShowCurrentSessionStats(context);
@@ -214,7 +214,7 @@ public sealed class InsightsCommand : ChatCommandBase {
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("深度洞察生成已取消。");
         } catch (Exception ex) {
-            TerminalHelper.WriteLine($"生成深度洞察失败: {ex.Message}");
+            TerminalHelper.WriteLine($"生成深度洞察失败: {ChatCommandBase.FormatUserError(ex)}");
             TerminalHelper.NewLine();
             TerminalHelper.WriteLine("使用 /insights (不带deep) 获取基础AI洞察分析");
         }
@@ -273,7 +273,7 @@ public sealed class InsightsCommand : ChatCommandBase {
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("报告生成已取消。");
         } catch (Exception ex) {
-            TerminalHelper.WriteLine($"生成报告失败: {ex.Message}");
+            TerminalHelper.WriteLine($"生成报告失败: {ChatCommandBase.FormatUserError(ex)}");
         }
     }
 

@@ -128,7 +128,7 @@ internal static class HonestyNotice {
             try {
                 return Parse(await fs.ReadAllText(candidate).ConfigureAwait(false), candidate);
             } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException) {
-                TerminalHelper.WriteError($"诚实清单读取失败（HonestyNotice 资源层拦截）：{ex.Message}");
+                TerminalHelper.WriteError($"诚实清单读取失败（HonestyNotice 资源层拦截）：{ChatCommandBase.FormatUserError(ex)}");
                 return null;
             }
         }

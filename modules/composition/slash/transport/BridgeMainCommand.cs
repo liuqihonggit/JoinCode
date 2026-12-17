@@ -122,7 +122,7 @@ public sealed class BridgeMainCommand {
             await bridgeMain.ShutdownAsync().ConfigureAwait(false);
             return 0;
         } catch (BridgeFatalError ex) {
-            TerminalHelper.WriteLine($"Bridge 致命错误: {ex.Message}");
+            TerminalHelper.WriteLine($"Bridge 致命错误: {ChatCommandBase.FormatUserError(ex)}");
             return 1;
         }
     }

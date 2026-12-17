@@ -149,7 +149,43 @@ public abstract class ChatCommandBase : IChatCommand {
     /// </summary>
     internal static void HandleError(string operation, Exception ex) {
         ChatCommandErrorTelemetry.RecordHandled(operation, ex);
-        TerminalHelper.WriteLine($"{TerminalColors.Error}{operation}失败: {ex.Message}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Error}{operation}失败: {FormatUserError(ex)}{AnsiStyleEnumConstants.Reset}");
+    }
+
+    /// <summary>
+    /// 用户可见错误文本 — 去掉异常消息开头由内部基础设施附加的阶段前缀
+    /// （如 <c>[Hub.StreamingChatCompletion] HTTP 400: ...</c>），保留 <c>[BRN010]</c>/<c>[CMP123]</c>
+    /// 等可行动业务码。用户报障时贴出的文案不应出现内部类型/阶段名。
+    /// </summary>
+    public static string FormatUserError(Exception ex) {
+        ArgumentNullException.ThrowIfNull(ex);
+        return SanitizeErrorDetail(ex.Message);
+    }
+
+    /// <summary>剥离开头的内部阶段标签（含点号且仅 ASCII 标识符字符），业务码不含点故原样保留。</summary>
+    internal static string SanitizeErrorDetail(string? message) {
+        if (string.IsNullOrWhiteSpace(message)) return message ?? string.Empty;
+
+        var text = message.AsSpan().TrimStart();
+        while (text.Length > 2 && text[0] == '[') {
+            var close = text.IndexOf(']');
+            if (close <= 1) break;
+            if (!IsInternalStageTag(text.Slice(1, close - 1))) break;
+            text = text.Slice(close + 1).TrimStart();
+        }
+        return text.ToString();
+    }
+
+    private static bool IsInternalStageTag(ReadOnlySpan<char> tag) {
+        var hasDot = false;
+        foreach (var ch in tag) {
+            if (ch == '.') {
+                hasDot = true;
+                continue;
+            }
+            if (!char.IsAsciiLetterOrDigit(ch) && ch != '_') return false;
+        }
+        return hasDot;
     }
 
     /// <summary>
@@ -181,6 +217,10 @@ public abstract class ChatCommandBase : IChatCommand {
         TerminalHelper.WriteLine($"{TerminalColors.Error}{message}{AnsiStyleEnumConstants.Reset}");
         return true;
     }
+
+    /// <summary>是否显式求帮助（-h/--help）— 不能被当成业务参数/自由正文送给模型或落盘。</summary>
+    internal static bool IsHelpFlag(string? args) =>
+        args is not null && args.Trim() is JccCliArgEnumConstants.HelpAlias__h or JccCliArgEnumConstants.Help;
 
     /// <summary>
     /// 剥离整串外层成对引号 — 用户按 shell 习惯给带空格路径/命令加引号时，引号不应进入实际取值

@@ -385,7 +385,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
 
   /thinkback — 回放 AI 的思考过程
     用法: /thinkback [count]
-    --count                    number    可选   回放最近 N 条思考记录,省略或非法时默认 1  默认=1
+    --count                    number    可选   回放最近 N 条思考记录（正整数，省略默认 1）  默认=1
 
   /vendor — 查看或切换 LLM 供应商
     用法: /vendor [list|provider|set provider]

@@ -26,6 +26,13 @@ public sealed class AskClarifyCommand : ChatCommandBase {
 
     /// <inheritdoc/>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        if (ChatCommandBase.IsHelpFlag(ChatCommandBase.GetNormalizedArgs(context))) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /ask 我想做一个登录页面");
+            TerminalHelper.WriteLine("交互式终端进入多轮澄清；无交互通道宿主带需求描述做单轮分析。");
+            return ChatCommandResult.Continue();
+        }
+
         var chatService = context.GetCommandServices().ChatService;
 
         // 无交互输入通道的宿主（TUI/bridge/sdk：stdin 是协议流）不能走多轮 ReadLine 循环 —

@@ -126,6 +126,15 @@ public sealed partial class AuditEngine {
         await loadTask.ConfigureAwait(false);
         await Task.WhenAll(consumerTasks).ConfigureAwait(false);
         analyzeSw.Stop();
+        return BuildFastAuditReport(slnxPath, projectResults, disposableIssues, analyzeSw, totalSw);
+    }
+
+    private AuditReport BuildFastAuditReport(
+        string slnxPath,
+        ConcurrentBag<ProjectAuditResult> projectResults,
+        ConcurrentBag<DisposableConsistencyInfo> disposableIssues,
+        System.Diagnostics.Stopwatch analyzeSw,
+        System.Diagnostics.Stopwatch totalSw) {
         Console.WriteLine($"  [统计] 分析+Disposable 检测完成，耗时: {analyzeSw.Elapsed.TotalSeconds:F1}s");
 
         var disposableIssueList = disposableIssues.ToList();
@@ -136,7 +145,6 @@ public sealed partial class AuditEngine {
         }
 
         var disposableResults = BuildDisposableAuditResults(disposableIssueList);
-
         var results = projectResults.ToList();
         results.AddRange(disposableResults);
         totalSw.Stop();

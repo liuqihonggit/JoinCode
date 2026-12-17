@@ -20,78 +20,31 @@ public static partial class Program {
             return 0;
         }
 
-        // 判断子命令
-        if (args[0] == "replace") {
-            return await RunReplaceCommand(args[1..]);
-        }
+        return await DispatchCommandAsync(args);
+    }
 
-        if (args[0] == "audit") {
-            // 支持 audit 子命令语法（与默认模式等价）
-            return await RunAuditCommand(args[1..]);
-        }
-
-        if (args[0] == "ctor-audit") {
-            return await RunCtorAuditCommand(args[1..]);
-        }
-
-        if (args[0] == "top-files") {
-            return await RunTopFilesCommand(args[1..]);
-        }
-
-        if (args[0] == "layer-audit") {
-            return await RunLayerAuditCommand(args[1..]);
-        }
-
-        if (args[0] == "strip-bom") {
-            return await RunStripBomCommand(args[1..]).ConfigureAwait(false);
-        }
-
-        if (args[0] == "fix-async") {
-            return await RunFixAsyncCommand(args[1..]).ConfigureAwait(false);
-        }
-
-        if (args[0] == "fix-async-issues") {
-            return await RunFixAsyncIssuesCommand(args[1..]).ConfigureAwait(false);
-        }
-
-        if (args[0] == "fix-from-build-errors") {
-            return await RunFixFromBuildErrorsCommand(args[1..]).ConfigureAwait(false);
-        }
-
-        if (args[0] == "fix-getawaiter-getresult") {
-            return await RunFixGetAwaiterGetResultCommand(args[1..]).ConfigureAwait(false);
-        }
-
-        if (args[0] == "fix-jcc3016") {
-            return await RunFixJcc3016Command(args[1..]).ConfigureAwait(false);
-        }
-
-        if (args[0] == "analyze-getawaiter") {
-            return await RunAnalyzeGetAwaiterCommand(args[1..]).ConfigureAwait(false);
-        }
-
-        if (args[0] == "fix-disposable-async") {
-            return await RunFixDisposableDirectionCommand(args[1..], FixDirection.Async).ConfigureAwait(false);
-        }
-
-        if (args[0] == "fix-disposable-sync") {
-            return await RunFixDisposableDirectionCommand(args[1..], FixDirection.Sync).ConfigureAwait(false);
-        }
-
-        if (args[0] == "fix-jcc9103") {
-            return await RunFixJcc9103Command(args[1..]).ConfigureAwait(false);
-        }
-
-        if (args[0] == "sync-async") {
-            return await RunSyncAsyncCommand(args[1..]).ConfigureAwait(false);
-        }
-
-        if (args[0] == "cascade-fix") {
-            return await RunCascadeFixCommand(args[1..]).ConfigureAwait(false);
-        }
-
-        // 默认: 审计模式（直接传 slnx/csproj 路径）
-        return await RunAuditCommand(args);
+    private static async Task<int> DispatchCommandAsync(string[] args) {
+        var rest = args[1..];
+        return args[0] switch {
+            "replace" => await RunReplaceCommand(rest).ConfigureAwait(false),
+            "audit" => await RunAuditCommand(rest).ConfigureAwait(false),
+            "ctor-audit" => await RunCtorAuditCommand(rest).ConfigureAwait(false),
+            "top-files" => await RunTopFilesCommand(rest).ConfigureAwait(false),
+            "layer-audit" => await RunLayerAuditCommand(rest).ConfigureAwait(false),
+            "strip-bom" => await RunStripBomCommand(rest).ConfigureAwait(false),
+            "fix-async" => await RunFixAsyncCommand(rest).ConfigureAwait(false),
+            "fix-async-issues" => await RunFixAsyncIssuesCommand(rest).ConfigureAwait(false),
+            "fix-from-build-errors" => await RunFixFromBuildErrorsCommand(rest).ConfigureAwait(false),
+            "fix-getawaiter-getresult" => await RunFixGetAwaiterGetResultCommand(rest).ConfigureAwait(false),
+            "fix-jcc3016" => await RunFixJcc3016Command(rest).ConfigureAwait(false),
+            "analyze-getawaiter" => await RunAnalyzeGetAwaiterCommand(rest).ConfigureAwait(false),
+            "fix-disposable-async" => await RunFixDisposableDirectionCommand(rest, FixDirection.Async).ConfigureAwait(false),
+            "fix-disposable-sync" => await RunFixDisposableDirectionCommand(rest, FixDirection.Sync).ConfigureAwait(false),
+            "fix-jcc9103" => await RunFixJcc9103Command(rest).ConfigureAwait(false),
+            "sync-async" => await RunSyncAsyncCommand(rest).ConfigureAwait(false),
+            "cascade-fix" => await RunCascadeFixCommand(rest).ConfigureAwait(false),
+            _ => await RunAuditCommand(args).ConfigureAwait(false),
+        };
     }
 
     /// <summary>

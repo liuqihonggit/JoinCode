@@ -32,7 +32,20 @@ public sealed class Program {
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls($"http://localhost:{port}/");
         await using var app = builder.Build();
+        MapHealthEndpoints(app);
+        MapMcpEndpoint(app, engine);
+        MapRootPostEndpoint(app, engine);
 
+        await app.StartAsync();
+        Console.WriteLine($"[Mcp.MockServer] Listening on http://localhost:{port}/");
+        Console.WriteLine($"[Mcp.MockServer] MCP endpoint: http://localhost:{port}/mcp");
+        // 等待关闭信号
+        ShutdownEvent.Wait(TimeSpan.FromMinutes(30));
+        await app.StopAsync();
+        Console.WriteLine($"[Mcp.MockServer] Stopped. RequestCount={engine.RequestCount}, ToolCallCount={engine.ToolCallCount}");
+    }
+
+    private static void MapHealthEndpoints(WebApplication app) {
         // GET / — 健康检查
         app.MapGet("/", async (HttpContext ctx) => {
             ctx.Response.ContentType = "application/json";
@@ -46,7 +59,9 @@ public sealed class Program {
             await ctx.Response.WriteAsync("{\"status\":\"shutting_down\"}");
             ShutdownEvent.Set();
         });
+    }
 
+    private static void MapMcpEndpoint(WebApplication app, McpMockServerEngine engine) {
         // POST /mcp — MCP JSON-RPC 端点（Streamable HTTP）
         // 客户端通过 HTTP POST 发送 JSON-RPC 请求，服务器返回 JSON-RPC 响应
         app.MapPost("/mcp", async (HttpContext ctx) => {
@@ -78,7 +93,9 @@ public sealed class Program {
             Console.Error.WriteLine($"[Mcp.MockServer] -> {responseJson}");
             await ctx.Response.WriteAsync(responseJson);
         });
+    }
 
+    private static void MapRootPostEndpoint(WebApplication app, McpMockServerEngine engine) {
         // POST / — 兼容不带 /mcp 路径的请求
         app.MapPost("/", async (HttpContext ctx) => {
             using var bodyReader = new StreamReader(ctx.Request.Body);
@@ -98,16 +115,6 @@ public sealed class Program {
             Console.Error.WriteLine($"[Mcp.MockServer] -> {responseJson}");
             await ctx.Response.WriteAsync(responseJson);
         });
-
-        await app.StartAsync();
-        Console.WriteLine($"[Mcp.MockServer] Listening on http://localhost:{port}/");
-        Console.WriteLine($"[Mcp.MockServer] MCP endpoint: http://localhost:{port}/mcp");
-
-        // 等待关闭信号
-        ShutdownEvent.Wait(TimeSpan.FromMinutes(30));
-
-        await app.StopAsync();
-        Console.WriteLine($"[Mcp.MockServer] Stopped. RequestCount={engine.RequestCount}, ToolCallCount={engine.ToolCallCount}");
     }
 
     private static int GetAvailablePort() {

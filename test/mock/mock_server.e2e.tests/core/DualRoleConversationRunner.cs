@@ -66,6 +66,38 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         _logger.LogInformation("[DualRoleRunner] 开始执行脚本: {Script}, 供应商: {Provider}, 轮次: {Turns}",
             script.Name, provider, script.Turns.Count);
 
+        await PrepareProcessAsync(script, ct).ConfigureAwait(true);
+
+        ConversationResult result;
+        if (script.Mode == ConversationMode.NonInteractive) {
+            result = await RunNonInteractiveAsync(script, ct).ConfigureAwait(true);
+        } else {
+            result = await RunInteractiveAsync(script, ct).ConfigureAwait(true);
+        }
+
+        if (script.DumpMessages) {
+            var dumpFiles = CollectDumpFiles();
+            var analyzer = new PrefixCacheAnalyzer(_fs);
+            var cacheAnalysis = await analyzer.AnalyzeAsync(dumpFiles);
+
+            result = result with {
+                DumpFiles = dumpFiles,
+                CacheAnalysis = cacheAnalysis
+            };
+
+            _logger.LogInformation("[DualRoleRunner] 收集到 {Count} 个 dump 文件, 前缀缓存稳定: {Stable}",
+                dumpFiles.Count, cacheAnalysis.AllPrefixesStable);
+
+            foreach (var brk in cacheAnalysis.Breaks) {
+                _logger.LogWarning("[DualRoleRunner] 前缀缓存失效: Turn {From} -> Turn {To}, 原因: {Reason}",
+                    brk.FromTurn, brk.ToTurn, brk.Reason);
+            }
+        }
+
+        return result;
+    }
+
+    private async Task PrepareProcessAsync(ConversationScript script, CancellationToken ct) {
         // 按需先启动 Mcp.MockServer（用于测试 jcc 连接外部 MCP 服务器并调用工具的正向链路）
         // 必须在 WriteMockServerConfig 之前启动,以便将实际端口注入到 LLM MockServer 的工具调用参数中
         if (script.RequiresMcpMockServer) {
@@ -104,49 +136,18 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         var args = script.Mode == ConversationMode.NonInteractive
             ? $"--trust -p \"{script.Turns[0].UserInput}\""
             : $"bridge_serve --vendor {providerValue} --model {modelId}";
-
         if (!string.IsNullOrWhiteSpace(script.AdditionalArgs)) {
             args += $" {script.AdditionalArgs}";
         }
 
         _processManager = new StdioProcessManager(_loggerFactory.CreateLogger<StdioProcessManager>());
-
         var config = new StdioProcessConfig {
             ExecutablePath = exePath,
             Arguments = args,
             EnvironmentVariables = envVarsBuilt,
             WorkingDirectory = script.WorkingDirectory
         };
-
         await _processManager.StartAsync(config, ct).ConfigureAwait(true);
-
-        ConversationResult result;
-        if (script.Mode == ConversationMode.NonInteractive) {
-            result = await RunNonInteractiveAsync(script, ct).ConfigureAwait(true);
-        } else {
-            result = await RunInteractiveAsync(script, ct).ConfigureAwait(true);
-        }
-
-        if (script.DumpMessages) {
-            var dumpFiles = CollectDumpFiles();
-            var analyzer = new PrefixCacheAnalyzer(_fs);
-            var cacheAnalysis = await analyzer.AnalyzeAsync(dumpFiles);
-
-            result = result with {
-                DumpFiles = dumpFiles,
-                CacheAnalysis = cacheAnalysis
-            };
-
-            _logger.LogInformation("[DualRoleRunner] 收集到 {Count} 个 dump 文件, 前缀缓存稳定: {Stable}",
-                dumpFiles.Count, cacheAnalysis.AllPrefixesStable);
-
-            foreach (var brk in cacheAnalysis.Breaks) {
-                _logger.LogWarning("[DualRoleRunner] 前缀缓存失效: Turn {From} -> Turn {To}, 原因: {Reason}",
-                    brk.FromTurn, brk.ToTurn, brk.Reason);
-            }
-        }
-
-        return result;
     }
 
     private async Task<ConversationResult> RunNonInteractiveAsync(ConversationScript script, CancellationToken ct) {
@@ -171,54 +172,9 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         // CI 环境间歇性失败重试: 如果 HasAssistantResponse 断言失败（jcc.exe 可能因资源竞争未收到响应），
         // 重新启动 jcc.exe 再试一次
         if (assertResults.Any(a => !a.IsPassed && a.Type == AssertType.HasAssistantResponse)) {
-            _logger.LogWarning("[DualRoleRunner] NonInteractive 首次运行未获得助手回复，重试一次");
-
-            await _processManager!.DisposeAsync().ConfigureAwait(true);
-            _processManager = null;
-
-            var exePath = ResolveExecutablePath();
-            ArgumentNullException.ThrowIfNull(_stateFilePath);
-            var appData = Path.GetDirectoryName(_stateFilePath) ?? Path.GetTempPath();
-            var retryEnvBuilder = JccEnvBuilder
-                .Create(_activeProvider, _mockServerPort, _stateFilePath, appData)
-                .Without("JCC_API_TIMEOUT_MS")
-                .WithExtraEnvVars(script.ExtraEnvVars);
-            ApplyE2ePluginManifest(retryEnvBuilder);
-            var envVars = retryEnvBuilder.Build();
-
-            var args = $"--trust -p \"{script.Turns[0].UserInput}\"";
-            if (!string.IsNullOrWhiteSpace(script.AdditionalArgs)) {
-                args += $" {script.AdditionalArgs}";
-            }
-
-            _processManager = new StdioProcessManager(_loggerFactory.CreateLogger<StdioProcessManager>());
-            var config = new StdioProcessConfig {
-                ExecutablePath = exePath,
-                Arguments = args,
-                EnvironmentVariables = envVars,
-                WorkingDirectory = script.WorkingDirectory
-            };
-
-            await _processManager.StartAsync(config, ct).ConfigureAwait(true);
-
-            var retryOutput = await WaitForNonInteractiveOutputAsync(turn.ResponseTimeout, ct).ConfigureAwait(true);
-
-            turnRecords.Clear();
-            assertResults.Clear();
-
-            var retryRecord = ConversationOutputParser.Parse(retryOutput);
-            turnRecords.Add(retryRecord with { UserInput = turn.UserInput });
-
-            var retryAsserts = ConversationOutputParser.EvaluateAsserts(retryRecord, turn.Asserts);
-            assertResults.AddRange(retryAsserts);
-
-            if (script.DumpMessages) {
-                DumpTurnRecord(script.Name, 0, retryRecord with { UserInput = turn.UserInput }, turnRecords);
-            }
-        } else {
-            if (script.DumpMessages) {
-                DumpTurnRecord(script.Name, 0, record with { UserInput = turn.UserInput }, turnRecords);
-            }
+            await RetryNonInteractiveAsync(script, turnRecords, assertResults, ct).ConfigureAwait(true);
+        } else if (script.DumpMessages) {
+            DumpTurnRecord(script.Name, 0, record with { UserInput = turn.UserInput }, turnRecords);
         }
 
         var stderrOutput = await CaptureStderrAsync().ConfigureAwait(true);
@@ -230,6 +186,53 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
             AssertResults = assertResults,
             StderrOutput = stderrOutput
         };
+    }
+
+    private async Task RetryNonInteractiveAsync(
+        ConversationScript script, List<ConversationTurnRecord> turnRecords,
+        List<AssertResult> assertResults, CancellationToken ct) {
+        var turn = script.Turns[0];
+        _logger.LogWarning("[DualRoleRunner] NonInteractive 首次运行未获得助手回复，重试一次");
+
+        await _processManager!.DisposeAsync().ConfigureAwait(true);
+        _processManager = null;
+
+        var exePath = ResolveExecutablePath();
+        ArgumentNullException.ThrowIfNull(_stateFilePath);
+        var appData = Path.GetDirectoryName(_stateFilePath) ?? Path.GetTempPath();
+        var retryEnvBuilder = JccEnvBuilder
+            .Create(_activeProvider, _mockServerPort, _stateFilePath, appData)
+            .Without("JCC_API_TIMEOUT_MS")
+            .WithExtraEnvVars(script.ExtraEnvVars);
+        ApplyE2ePluginManifest(retryEnvBuilder);
+        var envVars = retryEnvBuilder.Build();
+
+        var args = $"--trust -p \"{script.Turns[0].UserInput}\"";
+        if (!string.IsNullOrWhiteSpace(script.AdditionalArgs)) {
+            args += $" {script.AdditionalArgs}";
+        }
+
+        _processManager = new StdioProcessManager(_loggerFactory.CreateLogger<StdioProcessManager>());
+        var config = new StdioProcessConfig {
+            ExecutablePath = exePath,
+            Arguments = args,
+            EnvironmentVariables = envVars,
+            WorkingDirectory = script.WorkingDirectory
+        };
+        await _processManager.StartAsync(config, ct).ConfigureAwait(true);
+
+        var retryOutput = await WaitForNonInteractiveOutputAsync(turn.ResponseTimeout, ct).ConfigureAwait(true);
+        turnRecords.Clear();
+        assertResults.Clear();
+
+        var retryRecord = ConversationOutputParser.Parse(retryOutput);
+        turnRecords.Add(retryRecord with { UserInput = turn.UserInput });
+        var retryAsserts = ConversationOutputParser.EvaluateAsserts(retryRecord, turn.Asserts);
+        assertResults.AddRange(retryAsserts);
+
+        if (script.DumpMessages) {
+            DumpTurnRecord(script.Name, 0, retryRecord with { UserInput = turn.UserInput }, turnRecords);
+        }
     }
 
     /// <summary>

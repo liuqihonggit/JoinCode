@@ -97,12 +97,7 @@ public sealed partial class DecomposabilityAnalyzer : ServiceEntity, IDecomposab
         return DecompositionResult.NotDecomposable(formatError);
     }
 
-    internal static string BuildAnalyzerPrompt(string objective, IReadOnlyList<string> constraints) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(objective);
-        ArgumentNullException.ThrowIfNull(constraints);
-        var constraintsText = BuildAnalyzerConstraintsText(constraints);
-
-        return """
+    private const string AnalyzerPromptTemplate = """
             You are a task decomposition analyst for a parallel agent system. Your job is to determine whether a given objective can be split into independent or partially-dependent subtasks that can execute in parallel.
 
             OBJECTIVE:
@@ -175,8 +170,16 @@ public sealed partial class DecomposabilityAnalyzer : ServiceEntity, IDecomposab
             }
             ```
             If isDecomposable is false, subTasks should be an empty array.
-            """.Replace("@@OBJECTIVE@@", objective, StringComparison.Ordinal)
-               .Replace("@@CONSTRAINTS@@", constraintsText, StringComparison.Ordinal);
+            """;
+
+    internal static string BuildAnalyzerPrompt(string objective, IReadOnlyList<string> constraints) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(objective);
+        ArgumentNullException.ThrowIfNull(constraints);
+        var constraintsText = BuildAnalyzerConstraintsText(constraints);
+
+        return AnalyzerPromptTemplate
+            .Replace("@@OBJECTIVE@@", objective, StringComparison.Ordinal)
+            .Replace("@@CONSTRAINTS@@", constraintsText, StringComparison.Ordinal);
     }
 
     /// <summary>

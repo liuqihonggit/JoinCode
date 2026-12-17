@@ -513,6 +513,12 @@ public sealed class KestrelMockServer : IHttpMockServer {
     }
 
     private void RegisterControlEndpoints(WebApplication app) {
+        MapRequestControlEndpoints(app);
+        MapScriptControlEndpoints(app);
+        MapRecordingControlEndpoints(app);
+    }
+
+    private void MapRequestControlEndpoints(WebApplication app) {
         app.MapGet("/__control__/dashboard", (HttpContext ctx) => {
             ctx.Response.ContentType = "text/html; charset=utf-8";
             return ctx.Response.WriteAsync(BuildDashboardHtml());
@@ -549,7 +555,9 @@ public sealed class KestrelMockServer : IHttpMockServer {
             ctx.Response.ContentType = "application/json";
             await ctx.Response.WriteAsync("{\"status\":\"cleared\"}");
         });
+    }
 
+    private void MapScriptControlEndpoints(WebApplication app) {
         app.MapPost("/__control__/script", async (HttpContext ctx) => {
             var responses = await ReadJsonAsync<List<InjectedResponse>>(ctx, typeof(List<InjectedResponse>));
             _controller.ClearInjections();
@@ -574,7 +582,9 @@ public sealed class KestrelMockServer : IHttpMockServer {
             ctx.Response.ContentType = "application/json";
             await ctx.Response.WriteAsync("{\"status\":\"script_replaced\"}");
         });
+    }
 
+    private void MapRecordingControlEndpoints(WebApplication app) {
         app.MapPost("/__control__/record/start", async (HttpContext ctx) => {
             var request = await ReadJsonAsync<RecordStartRequest>(ctx, MockServerJsonContext.Default.RecordStartRequest);
             _recordingClient?.DisposeSafe();

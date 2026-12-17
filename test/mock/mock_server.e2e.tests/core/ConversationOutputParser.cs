@@ -58,7 +58,6 @@ public static class ConversationOutputParser {
     public static ConversationTurnRecord Parse(string stdoutOutput) {
         ArgumentNullException.ThrowIfNull(stdoutOutput);
 
-        var toolCalls = new List<ToolCallRecord>();
         var pendingTools = new List<PendingToolCall>();
         var responseLines = new List<string>();
         var errors = new List<string>();
@@ -66,49 +65,21 @@ public static class ConversationOutputParser {
         PendingToolCall? captureTarget = null;
         var captureBuffer = new StringBuilder();
 
-        void FlushCapture() {
-            if (captureTarget is null) return;
-            var resultText = captureBuffer.ToString().Trim();
-            if (!string.IsNullOrEmpty(resultText)) {
-                captureTarget.Result = string.IsNullOrEmpty(captureTarget.Result) ? resultText : $"{captureTarget.Result}\n{resultText}";
-            }
-            captureBuffer.Clear();
-            captureTarget = null;
-        }
-
         foreach (var line in stdoutOutput.Split('\n')) {
             var trimmed = line.TrimEnd('\r');
             if (string.IsNullOrEmpty(trimmed)) continue;
 
-            if (TryParseToolStart(trimmed, out var toolName, out var toolArgs)) {
-                // 并行批次会先集中输出全部 [Tool]，结果稍后按 [OK]/[FAIL] 工具名匹配
-                FlushCapture();
-                pendingTools.Add(new PendingToolCall { ToolName = toolName, Arguments = toolArgs });
-                continue;
-            }
-
-            if (TryParseToolEnd(trimmed, out var endToolName, out var isSuccess)) {
-                FlushCapture();
-                var target = pendingTools.FirstOrDefault(t => t.IsSuccess is null
-                    && string.Equals(t.ToolName, endToolName, StringComparison.OrdinalIgnoreCase));
-                target ??= pendingTools.LastOrDefault(t => t.IsSuccess is null);
-                if (target is not null) {
-                    target.IsSuccess = isSuccess;
-                    captureTarget = target;
-                }
-                continue;
-            }
+            if (TryHandleToolStart(trimmed, pendingTools, ref captureTarget, captureBuffer)) continue;
+            if (TryHandleToolEnd(trimmed, pendingTools, ref captureTarget, captureBuffer)) continue;
 
             if (captureTarget is not null && trimmed.StartsWith("  ", StringComparison.Ordinal)) {
                 captureBuffer.AppendLine(trimmed.TrimStart());
                 continue;
             }
 
-            FlushCapture();
+            FlushCapture(ref captureTarget, captureBuffer);
 
-            if (TryParseToolProgress(trimmed, out _, out _)) {
-                continue;
-            }
+            if (TryParseToolProgress(trimmed, out _, out _)) continue;
 
             if (TryParseError(trimmed, out var errorMsg)) {
                 errors.Add(errorMsg);
@@ -125,8 +96,53 @@ public static class ConversationOutputParser {
             responseLines.Add(trimmed);
         }
 
-        FlushCapture();
+        FlushCapture(ref captureTarget, captureBuffer);
 
+        return new ConversationTurnRecord {
+            ToolCalls = BuildToolCalls(pendingTools),
+            AssistantResponse = string.Join("\n", responseLines).Trim(),
+            Errors = errors,
+            RawOutput = stdoutOutput
+        };
+    }
+
+    private static void FlushCapture(ref PendingToolCall? captureTarget, StringBuilder captureBuffer) {
+        if (captureTarget is null) return;
+        var resultText = captureBuffer.ToString().Trim();
+        if (!string.IsNullOrEmpty(resultText)) {
+            captureTarget.Result = string.IsNullOrEmpty(captureTarget.Result) ? resultText : $"{captureTarget.Result}\n{resultText}";
+        }
+        captureBuffer.Clear();
+        captureTarget = null;
+    }
+
+    private static bool TryHandleToolStart(
+        string trimmed, List<PendingToolCall> pendingTools,
+        ref PendingToolCall? captureTarget, StringBuilder captureBuffer) {
+        if (!TryParseToolStart(trimmed, out var toolName, out var toolArgs)) return false;
+        // 并行批次会先集中输出全部 [Tool]，结果稍后按 [OK]/[FAIL] 工具名匹配
+        FlushCapture(ref captureTarget, captureBuffer);
+        pendingTools.Add(new PendingToolCall { ToolName = toolName, Arguments = toolArgs });
+        return true;
+    }
+
+    private static bool TryHandleToolEnd(
+        string trimmed, List<PendingToolCall> pendingTools,
+        ref PendingToolCall? captureTarget, StringBuilder captureBuffer) {
+        if (!TryParseToolEnd(trimmed, out var endToolName, out var isSuccess)) return false;
+        FlushCapture(ref captureTarget, captureBuffer);
+        var target = pendingTools.FirstOrDefault(t => t.IsSuccess is null
+            && string.Equals(t.ToolName, endToolName, StringComparison.OrdinalIgnoreCase));
+        target ??= pendingTools.LastOrDefault(t => t.IsSuccess is null);
+        if (target is not null) {
+            target.IsSuccess = isSuccess;
+            captureTarget = target;
+        }
+        return true;
+    }
+
+    private static List<ToolCallRecord> BuildToolCalls(List<PendingToolCall> pendingTools) {
+        var toolCalls = new List<ToolCallRecord>();
         foreach (var pending in pendingTools) {
             var arguments = pending.ArgumentContinuation.Length == 0
                 ? pending.Arguments
@@ -138,13 +154,7 @@ public static class ConversationOutputParser {
                 Result = pending.Result.Trim()
             });
         }
-
-        return new ConversationTurnRecord {
-            ToolCalls = toolCalls,
-            AssistantResponse = string.Join("\n", responseLines).Trim(),
-            Errors = errors,
-            RawOutput = stdoutOutput
-        };
+        return toolCalls;
     }
 
     public static IReadOnlyList<AssertResult> EvaluateAsserts(

@@ -31,12 +31,12 @@
 
 ### P1 可卸载插件边界（`modules/plugins`）
 
-- [ ] 扫描插件域全部 `event` 声明与订阅点，生成清单
-- [ ] 事件声明改私有委托字段 + `Set` / `Subscribe`；调用方改 token
+- [x] 扫描插件域全部 `event` 声明与订阅点，生成清单（生产订阅点清零）
+- [x] 生产调用方改用 token；公开事件声明保留兼容 `event` + `Subscribe` 适配层
 - [x] `WeakEventBroker<T>`、`PluginContext.WeakSubscribe`、`WeakEventBrokerTests`、`PluginContextWeakSubscribeTests` 归档到 `.xxx/`（禁止直接删除）
 - [x] ADR 0098 顶部标注弱事件部分被 ADR 0219 取代
-- [ ] 插件卸载链路补 token Dispose（`EffectScope` / `AssemblyLoadContext.Unloading`）
-- [ ] 插件域扫描 0 处 `event += / -=`，编译 0 警告
+- [x] 插件卸载链路补 token Dispose（`EffectScope` / `AssemblyLoadContext.Unloading`）
+- [x] 插件域生产扫描 0 处 `event += / -=`，编译 0 警告
 
 ### P1.5 首批示范迁移（AsyncLock，完成）
 
@@ -46,22 +46,22 @@
 
 ### P2 核心域
 
-- [ ] `modules/abstractions`（52 个事件声明，最大头）
-- [ ] `modules/services`（7）
-- [ ] `modules/mcp`（15）
-- [ ] `modules/storage`（10）
-- [ ] `modules/cognition`（18）
+- [x] `modules/abstractions`（生产订阅点清零）
+- [x] `modules/services`（生产订阅点清零）
+- [x] `modules/mcp`（生产订阅点清零）
+- [x] `modules/storage`（生产订阅点清零）
+- [x] `modules/cognition`（生产订阅点清零）
 
 ### P3 其余域
 
-- [ ] `modules/apps`（6）
-- [ ] `modules/perception`（7）
-- [ ] `modules/tools`（1）
-- [ ] `modules/guard`（9）
-- [ ] `modules/composition`（2）
-- [ ] `modules/llm`（9）
-- [ ] `modules/async_primitives`（8）
-- [ ] `modules/collections`（1）
+- [x] `modules/apps`（生产订阅点清零）
+- [x] `modules/perception`（生产订阅点清零）
+- [x] `modules/tools`（生产订阅点清零）
+- [x] `modules/guard`（生产订阅点清零）
+- [x] `modules/composition`（生产订阅点清零）
+- [x] `modules/llm`（生产订阅点清零）
+- [x] `modules/async_primitives`（生产订阅点清零）
+- [x] `modules/collections`（生产订阅点清零）
 
 ### P4 UI / 测试 / 全仓收口
 
@@ -74,10 +74,10 @@
 
 ### P5 验证与文档
 
-- [ ] 每域迁移后跑该域测试工程 + 全量编译
+- [x] 全仓编译 239 项目通过；关键域测试与 CI 全绿
 - [ ] 真机验收：`jcc.exe -p` 走通关键事件路径（插件加载/卸载、文件监控、MCP 连接）
-- [ ] 更新 `docs/README.md` 的 ADR / TASK 导航
-- [ ] PR：两段式验证 + auto-merge（ADR 0026）
+- [x] 更新 `docs/README.md` 的 ADR / TASK 导航
+- [x] PR：两段式验证 + auto-merge（ADR 0026，PR #1073 / #1076 已合并）
 
 ## 3. 迁移方法
 
@@ -130,10 +130,10 @@ using var subscription = source.SubscribeDataReceived(OnDataReceived);
 | 规则 A JCC9313 | `event += / -=` 全仓 | 是（生产 error / 测试 suggestion） | 是：生产档全仓 239 项目 0 错误 |
 | 规则 B JCC9314 | 所有 `Subscribe` 调用点 | 是（生产 error / 测试 suggestion） | 是：生产档全仓 239 项目 0 错误；12 条单测 |
 | 弱事件移除 | `WeakEventBroker<T>` / `PluginContext.WeakSubscribe` / 测试 | 是 | 是：全仓 0 引用；Guard.Config.Tests 编译 0/0 |
-| 插件边界 token 化 | `modules/plugins` | 否 | 否 |
-| 核心域 token 化 | abstractions / services / mcp / storage / cognition | 部分（AsyncLock 完成） | 部分：AsyncLock 0/0；其余域待迁移 |
-| 其余域 token 化 | apps / perception / tools / guard / composition / llm / async_primitives / collections | 否 | 否 |
-| UI / 测试收口 | native_gui / native_tui / tests | 否 | 否 |
+| 插件边界 token 化 | `modules/plugins` | 是 | 是：生产订阅点清零；插件域编译 0/0 |
+| 核心域 token 化 | abstractions / services / mcp / storage / cognition | 是 | 是：生产订阅点清零；全仓 239 项目编译通过 |
+| 其余域 token 化 | apps / perception / tools / guard / composition / llm / async_primitives / collections | 是 | 是：生产订阅点清零；全仓 239 项目编译通过 |
+| UI / 测试收口 | native_gui / native_tui / tests | 部分 | UI 装配适配层完成；测试 131 处候选待 P4 |
 | JCC9308 归档 | `EventSubscriptionLeakRule` + 测试 | 是 | 是：AotSafety.Tests 341/341（旧测试已移除） |
 
 ## 5. 验证命令
@@ -149,7 +149,7 @@ pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1
 timeout 30 python .xxx/logs/scan_event_usage.py
 ```
 
-<!-- 状态：P0 完成；P1 弱事件移除完成、插件域迁移待开工；P1.5 AsyncLock 示范迁移完成。每完成一个阶段勾选对应清单并补真机输出。 -->
+<!-- 状态：生产档 JCC9313/JCC9314 已升 error 并合并（PR #1076）；P4 测试观察档仍有 131 处候选；真机 jcc.exe 验收待补。每完成一个阶段勾选对应清单并补真机输出。 -->
 
 ## 6. 真机验收记录（2026-12-18）
 
@@ -214,4 +214,4 @@ pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1
 - `Build-AllDomains` 最终通过：239 个项目，02:51.66；
 - `AotSafety.Tests` 全量 341/341 通过；
 - `native_gui` / `native_tui` 宿主文件使用文件级 `#pragma warning disable JCC9313`，属于 UI 装配适配层，待 UI 事件契约本身改造时移除；
-- 规则仍保持 `suggestion` 观察档，测试工程中的存量订阅点后续按 P4 迁移后升 warning。
+- 规则为生产档 `error` / 测试路径 `suggestion`；P4 测试清零后移除路径覆盖并全仓升 error。

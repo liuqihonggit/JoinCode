@@ -67,7 +67,7 @@ public sealed class PluginManagerUnloadTest {
         var plugin = new StubWorkflowPlugin("event-unload");
         await manager.LoadWorkflowPluginCoreAsync(plugin, CancellationToken.None);
         string? unloadingName = null;
-        manager.PluginUnloading += (_, name) => unloadingName = name;
+        using var subscription1 = manager.SubscribePluginUnloading((_, name) => unloadingName = name);
 
         await manager.UnloadPluginCoreAsync("event-unload", CancellationToken.None);
 
@@ -97,7 +97,7 @@ public sealed class PluginManagerUnloadTest {
         await manager.LoadWorkflowPluginCoreAsync(basePlugin, CancellationToken.None);
         await manager.LoadWorkflowPluginCoreAsync(depPlugin, CancellationToken.None);
         var unloadOrder = new List<string>();
-        manager.PluginUnloading += (_, name) => unloadOrder.Add(name);
+        using var subscription2 = manager.SubscribePluginUnloading((_, name) => unloadOrder.Add(name));
 
         // 卸载 base-plugin → dep-plugin 应先被连带卸载
         await manager.UnloadPluginCoreAsync("base-plugin", CancellationToken.None);

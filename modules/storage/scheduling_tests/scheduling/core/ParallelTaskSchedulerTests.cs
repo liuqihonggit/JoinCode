@@ -11,7 +11,7 @@ public class ParallelTaskSchedulerTests {
     [Fact]
     public void RegisterTask_ShouldAssignIdAndRaiseEvent() {
         TaskStatusChangedEventArgs? captured = null;
-        _scheduler.TaskStatusChanged += (_, e) => captured = e;
+        using var subscription1 = _scheduler.SubscribeTaskStatusChanged((_, e) => captured = e);
 
         var task = _scheduler.RegisterTask("name", "desc", 2, TodoPriority.High);
 
@@ -88,7 +88,7 @@ public class ParallelTaskSchedulerTests {
         var task = _scheduler.RegisterTask("a", "desc", 1, TodoPriority.Low);
 
         TaskStatusChangedEventArgs? captured = null;
-        _scheduler.TaskStatusChanged += (_, e) => captured = e;
+        using var subscription2 = _scheduler.SubscribeTaskStatusChanged((_, e) => captured = e);
 
         var result = _scheduler.UpdateTaskStatus(task.Id, ScheduledTaskStatus.InProgress, "started");
 

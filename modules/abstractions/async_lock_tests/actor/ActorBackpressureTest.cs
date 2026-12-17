@@ -85,7 +85,7 @@ public class ActorBackpressureTest {
         actor.SetGate(gateTcs);
 
         var events = new List<BackpressureEventArgs>();
-        actor.InputWatermarkReached += (_, e) => events.Add(e);
+        using var subscription1 = actor.SubscribeInputWatermarkReached((_, e) => events.Add(e));
 
         for (var i = 0; i < 5; i++) {
             await actor.IncrementAsync(new TaskCompletionSource<int>());
@@ -107,7 +107,7 @@ public class ActorBackpressureTest {
         actor.Gate = gate;
 
         var events = new ConcurrentQueue<BackpressureEventArgs>();
-        actor.InputWatermarkReached += (_, e) => events.Enqueue(e);
+        using var subscription2 = actor.SubscribeInputWatermarkReached((_, e) => events.Enqueue(e));
 
         for (var i = 0; i < 15; i++) {
             actor.Tell($"msg-{i}");

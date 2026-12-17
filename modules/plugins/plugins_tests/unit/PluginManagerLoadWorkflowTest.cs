@@ -172,7 +172,7 @@ public sealed class PluginManagerLoadWorkflowTest {
         await using var _ = manager;
         var plugin = new StubWorkflowPlugin("event-plugin");
         string? firedName = null;
-        manager.PluginLoaded += (_, name) => firedName = name;
+        using var subscription1 = manager.SubscribePluginLoaded((_, name) => firedName = name);
 
         await manager.LoadWorkflowPluginCoreAsync(plugin, CancellationToken.None);
 

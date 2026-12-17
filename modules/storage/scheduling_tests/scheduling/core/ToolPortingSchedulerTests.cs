@@ -40,7 +40,7 @@ public class ToolPortingSchedulerTests {
         var dependents = _scheduler.GetAllTasks().Where(t => t.Dependencies.Contains(first.Id)).ToList();
 
         DependencyMetEventArgs? captured = null;
-        _scheduler.OnDependencyMet += (_, e) => captured = e;
+        using var subscription1 = _scheduler.SubscribeOnDependencyMet((_, e) => captured = e);
 
         _scheduler.StartTask(first.Id);
         var result = _scheduler.CompleteTask(first.Id, "done");
@@ -96,7 +96,7 @@ public class ToolPortingSchedulerTests {
     public void TaskStatusChanged_ShouldBeObservable() {
         _scheduler.InitializeTasks();
         var triggered = false;
-        _scheduler.TaskStatusChanged += (_, _) => triggered = true;
+        using var subscription2 = _scheduler.SubscribeTaskStatusChanged((_, _) => triggered = true);
 
         var first = _scheduler.GetFirstWaveTasks().First();
         _scheduler.StartTask(first.Id);

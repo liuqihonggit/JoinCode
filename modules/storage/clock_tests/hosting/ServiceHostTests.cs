@@ -191,7 +191,7 @@ public sealed class ServiceHostTests {
         host.RegisterService(service);
 
         var events = new List<ServiceEventArgs>();
-        host.ServiceStatusChanged += (_, e) => events.Add(e);
+        using var subscription1 = host.SubscribeServiceStatusChanged((_, e) => events.Add(e));
 
         await host.StartAsync().ConfigureAwait(true);
         await host.StopAsync().ConfigureAwait(true);
@@ -207,7 +207,7 @@ public sealed class ServiceHostTests {
         host.RegisterService(service);
 
         var eventArgs = (ServiceEventArgs?)null;
-        host.ServiceStatusChanged += (_, e) => eventArgs = e;
+        using var subscription2 = host.SubscribeServiceStatusChanged((_, e) => eventArgs = e);
 
         try {
             await host.StartAsync().ConfigureAwait(true);

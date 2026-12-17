@@ -130,6 +130,10 @@ public sealed partial class ToolPortingScheduler {
 #pragma warning restore JCC9313
     }
 
+    /// <summary>订阅任务状态变更 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeTaskStatusChanged(EventHandler<TaskStatusChangedEventArgs> handler)
+        => _scheduler.SubscribeTaskStatusChanged(handler);
+
     private void OnTaskStatusChanged(object? sender, TaskStatusChangedEventArgs e) {
         _logger?.LogInformation("TaskStatusChanged: {TaskId} -> {Status}", e.Task.Id, e.Task.Status);
     }

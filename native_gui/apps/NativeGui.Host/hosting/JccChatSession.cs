@@ -1,6 +1,5 @@
 namespace JoinCode.Gui.Hosting;
 
-#pragma warning disable JCC9313 // 事件装配层：UI 宿主绑定与窗口同生命周期（ADR 0219）
 
 /// <summary>
 /// 引擎会话实现 — 进程内组装真实 AI 工作流（AddAiWorkflowServices + 共享管道），
@@ -69,15 +68,18 @@ internal sealed partial class JccChatSession : IJccChatSession {
 
         // 订阅 settings.json 变更 — theme 键变更时触发 ThemeChanged 驱动 GUI 热重载（双向绑定）
         var configService = services.GetService<IConfigurationService>();
-        if (configService is not null)
-            configService.SettingChanged += OnSettingChanged;
+        if (configService is not null) {
+            _settingChangedSubscription = JoinCode.Abstractions.Interfaces.ConfigurationServiceSubscriptions
+                .SubscribeSettingChanged(configService, OnSettingChanged);
+        }
 
         // ADR 0177 需求⑤：引擎的活跃时钟在睡眠恢复时会报缺口，宿主据此主动告知用户"AI 已感知"。
-        // 时钟是进程级单例，订阅一次即可；DisposeAsync 里必须退订（ADR 0219：订阅 token 生命周期必须覆盖事件源寿命）。
+        // 时钟是进程级单例，订阅一次即可；DisposeAsync 里必须释放 token（ADR 0219：订阅 token 生命周期必须覆盖事件源寿命）。
         var toolMap = services.GetService<Services.SystemActuator.SessionToolMap>();
         if (toolMap is not null) {
             _toolClock = toolMap.Clock;
-            _toolClock.SuspendedDetected += OnSuspended;
+            _suspendedSubscription = JoinCode.Abstractions.Clock.ClockSubscriptions
+                .SubscribeSuspendedDetected(_toolClock, OnSuspended);
         }
 
         VendorModelMap = BuildVendorModelMap();
@@ -88,6 +90,8 @@ internal sealed partial class JccChatSession : IJccChatSession {
 
     /// <summary>订阅的活跃时钟 — DisposeAsync 时退订，避免进程级时钟一直握住本会话</summary>
     private JoinCode.Abstractions.Clock.IActiveRuntimeClock? _toolClock;
+    private IDisposable? _settingChangedSubscription;
+    private IDisposable? _suspendedSubscription;
 
     /// <summary>活跃时钟报告睡眠缺口 — 原样转发（订阅方负责呈现，本类不猜 UI）</summary>
     /// <param name="gap">被剔除的时间缺口</param>
@@ -315,10 +319,11 @@ internal sealed partial class JccChatSession : IJccChatSession {
 
     /// <summary>异步释放会话资源 — 先收尾本会话后台工具进程，再释放底层引擎 Host</summary>
     public async ValueTask DisposeAsync() {
-        if (_toolClock is not null) {
-            _toolClock.SuspendedDetected -= OnSuspended;
-            _toolClock = null;
-        }
+        _settingChangedSubscription?.Dispose();
+        _settingChangedSubscription = null;
+        _suspendedSubscription?.Dispose();
+        _suspendedSubscription = null;
+        _toolClock = null;
         await StopSessionBackgroundWorkAsync();
         if (_disposeAsync is not null) {
             await _disposeAsync();

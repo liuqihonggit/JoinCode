@@ -46,7 +46,7 @@ public class TokenBudgetManagerTests {
         await using var manager = new TokenBudgetManager();
         await manager.AllocateBudgetAsync(1000).ConfigureAwait(true);
         var alertFired = false;
-        manager.BudgetAlert += (s, e) => alertFired = true;
+        using var _ = manager.SubscribeBudgetAlert((s, e) => alertFired = true);
 
         // Act
         await manager.SetBudgetAlertThresholdAsync(0.5).ConfigureAwait(true);
@@ -87,7 +87,7 @@ public class TokenBudgetManagerTests {
         await manager.AllocateBudgetAsync(1000).ConfigureAwait(true);
         await manager.SetBudgetAlertThresholdAsync(0.8).ConfigureAwait(true);
         var alertFired = false;
-        manager.BudgetAlert += (s, e) => alertFired = true;
+        using var _ = manager.SubscribeBudgetAlert((s, e) => alertFired = true);
 
         // Act
         await manager.ConsumeTokensAsync(850, "Test consumption").ConfigureAwait(true); // 超过80%
@@ -103,7 +103,7 @@ public class TokenBudgetManagerTests {
         await manager.AllocateBudgetAsync(1000).ConfigureAwait(true);
         await manager.SetBudgetAlertThresholdAsync(0.8).ConfigureAwait(true);
         var alertFired = false;
-        manager.BudgetAlert += (s, e) => alertFired = true;
+        using var _ = manager.SubscribeBudgetAlert((s, e) => alertFired = true);
 
         // Act
         await manager.ConsumeTokensAsync(700, "Test consumption").ConfigureAwait(true); // 未超过80%
@@ -136,7 +136,7 @@ public class TokenBudgetManagerTests {
         await manager.AllocateBudgetAsync(1000).ConfigureAwait(true);
         await manager.SetBudgetAlertThresholdAsync(0.5).ConfigureAwait(true);
         var alertFired = false;
-        manager.BudgetAlert += (s, e) => alertFired = true;
+        using var _ = manager.SubscribeBudgetAlert((s, e) => alertFired = true);
 
         await manager.ConsumeTokensAsync(500, "Exactly half").ConfigureAwait(true);
 
@@ -148,7 +148,7 @@ public class TokenBudgetManagerTests {
         await using var manager = new TokenBudgetManager();
         await manager.SetBudgetAlertThresholdAsync(0.8).ConfigureAwait(true);
         var alertFired = false;
-        manager.BudgetAlert += (s, e) => alertFired = true;
+        using var _ = manager.SubscribeBudgetAlert((s, e) => alertFired = true);
 
         await manager.ConsumeTokensAsync(100, "No budget allocated").ConfigureAwait(true);
 
@@ -188,7 +188,7 @@ public class TokenBudgetManagerTests {
         await using var manager = new TokenBudgetManager();
         await manager.AllocateBudgetAsync(1000).ConfigureAwait(true);
         var alertFired = false;
-        manager.BudgetAlert += (s, e) => alertFired = true;
+        using var _ = manager.SubscribeBudgetAlert((s, e) => alertFired = true);
 
         // Act - 不设置阈值，默认为0
         await manager.ConsumeTokensAsync(999, "Test consumption").ConfigureAwait(true);

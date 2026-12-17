@@ -1,6 +1,5 @@
 namespace JoinCode.Gui.WebHost;
 
-#pragma warning disable JCC9313 // 事件装配层：UI 宿主绑定与窗口同生命周期（ADR 0219）
 
 /// <summary>
 /// 工作区文件树服务（TASK058 P2-B1）：DSH 前端 sidebar-files 的 list/read/readBytes/stat 四一元方法后端。
@@ -213,26 +212,31 @@ internal sealed class DshWorkspaceFilesService(DshSessionStore sessions, IFileSy
                 new DshFileChangeFrame { Change = new DshFileChange { AbsolutePath = e.FullPath, Version = version } },
                 DshJsonContext.Default.DshFileChangeFrame));
         }
-        watcher.Changed += OnChange;
-        watcher.Created += OnChange;
-        watcher.Deleted += OnChange;
-        var lease = new ChangeFeedLease(watcher, OnChange, frames);
+        var changedSubscription = watcher.SubscribeChanged(OnChange);
+        var createdSubscription = watcher.SubscribeCreated(OnChange);
+        var deletedSubscription = watcher.SubscribeDeleted(OnChange);
+        var lease = new ChangeFeedLease(watcher, changedSubscription, createdSubscription, deletedSubscription, frames);
         return new ChangeFeed(null, frames, lease);
     }
 
-    /// <summary>变更流租约 — 释放时解绑三事件 + 完成通道 + 异步释放 watcher（幂等）</summary>
-    private sealed class ChangeFeedLease(IFileSystemWatcher watcher, EventHandler<FileChangedEventArgs> onChange, Channel<JsonElement> frames) : IDisposable {
+    /// <summary>变更流租约 — 释放订阅凭证 + 完成通道 + 异步释放 watcher（幂等）</summary>
+    private sealed class ChangeFeedLease(
+        IFileSystemWatcher watcher,
+        IDisposable changedSubscription,
+        IDisposable createdSubscription,
+        IDisposable deletedSubscription,
+        Channel<JsonElement> frames) : IDisposable {
         private int _disposed;
 
-        /// <summary>解绑事件 + 完成通道 + 后台释放 watcher（幂等）</summary>
+        /// <summary>释放订阅 + 完成通道 + 后台释放 watcher（幂等）</summary>
         [SuppressMessage("AotSafety", "JCC9200", Justification = "AGENTS 资源规范允许的 fire-and-forget 后台释放：同步 Dispose 内不能 await 自己；异常经 ContinueWith 记日志不吞")]
         public void Dispose() {
             if (Interlocked.Exchange(ref _disposed, 1) != 0) {
                 return;
             }
-            watcher.Changed -= onChange;
-            watcher.Created -= onChange;
-            watcher.Deleted -= onChange;
+            changedSubscription.Dispose();
+            createdSubscription.Dispose();
+            deletedSubscription.Dispose();
             frames.Writer.TryComplete();
             _ = watcher.DisposeAsync().AsTask().ContinueWith(
                 static t => GuiDiag.Log($"[DSH-FILES] watcher dispose failed: {t.Exception?.Message}"),

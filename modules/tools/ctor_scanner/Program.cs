@@ -18,116 +18,105 @@ internal static class Program
          "File.ReadAll", "File.Append", "File.Write", "Directory.Create", "Directory.Open"];
 
     public static int Main(string[] args)
-    {
         var repoRoot = FindRepoRoot();
-        if (repoRoot == null)
-        {
+        if (repoRoot == null) {
             Console.Error.WriteLine("Cannot find repo root (no .git found)");
             return 1;
         }
-
         Console.WriteLine($"Repo root: {repoRoot}");
         Console.WriteLine("Scanning for constructors...");
-
-        foreach (var dir in ScanDirs)
-        {
+        foreach (var dir in ScanDirs) {
             var fullPath = Path.Combine(repoRoot, dir);
-            if (!Directory.Exists(fullPath))
-            {
+            if (!Directory.Exists(fullPath)) {
                 Console.Error.WriteLine($"扫描目录不存在: {fullPath}（请从仓库根目录运行）");
                 return 2;
             }
         }
-
         var csFiles = FindAllCsFiles(repoRoot);
         Console.WriteLine($"Found {csFiles.Count} .cs files");
-
-        var totalConstructors = 0;
-        var riskConstructors = new ConcurrentBag<ConstructorRisk>();
-        var alreadyRefactored = 0;
-        var riskTypeCounts = new ConcurrentDictionary<string, int>();
-
-        Parallel.ForEach(csFiles, file =>
-        {
-            try
-            {
-                var source = File.ReadAllText(file);
-                var tree = CSharpSyntaxTree.ParseText(SourceText.From(source, Encoding.UTF8), path: file);
-                var root = tree.GetCompilationUnitRoot();
-
-                var constructors = root.DescendantNodes().OfType<ConstructorDeclarationSyntax>();
-                foreach (var ctor in constructors)
-                {
-                    Interlocked.Increment(ref totalConstructors);
-
-                    var parent = ctor.Parent as TypeDeclarationSyntax;
-                    var className = parent?.Identifier.Text ?? "Unknown";
-                    var hasFactory = parent != null && HasStaticFactoryMethod(parent);
-                    var (risks, details) = AnalyzeConstructor(ctor);
-
-                    if (risks.Count > 0)
-                    {
-                        var relativePath = Path.GetRelativePath(repoRoot, file).Replace('\\', '/');
-                        var line = ctor.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-                        var accessibility = GetAccessibility(ctor);
-                        var bodyPreview = ctor.Body?.ToString() ?? "";
-                        if (bodyPreview.Length > 500)
-                            bodyPreview = bodyPreview[..500] + " ...";
-                        var paramList = ctor.ParameterList.ToString();
-
-                        riskConstructors.Add(new ConstructorRisk
-                        {
-                            File = relativePath,
-                            Line = line,
-                            ClassName = className,
-                            Accessibility = accessibility,
-                            HasStaticFactory = hasFactory,
-                            Risks = risks,
-                            Details = details,
-                            BodyPreview = bodyPreview,
-                            ParameterList = paramList
-                        });
-
-                        foreach (var r in risks)
-                            riskTypeCounts.AddOrUpdate(r, 1, (_, v) => v + 1);
-                    }
-
-                    if (hasFactory)
-                        Interlocked.Increment(ref alreadyRefactored);
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine($"Error parsing {file}: {ex.Message}");
-            }
-        });
-
-        var sortedResults = riskConstructors.OrderBy(r => r.File).ThenBy(r => r.Line).ToList();
-
-        var report = new ScanReport
-        {
-            Summary = new ScanSummary
-            {
+        var accumulator = new ScanAccumulator();
+        ScanAllFiles(repoRoot, csFiles, accumulator);
+        var sortedResults = accumulator.RiskConstructors.OrderBy(r => r.File).ThenBy(r => r.Line).ToList();
+        var report = new ScanReport {
+            Summary = new ScanSummary {
                 TotalFiles = csFiles.Count,
-                TotalConstructors = totalConstructors,
+                TotalConstructors = accumulator.TotalConstructors,
                 RiskConstructors = sortedResults.Count,
-                ByRiskType = new Dictionary<string, int>(riskTypeCounts),
-                AlreadyRefactored = alreadyRefactored
+                ByRiskType = new Dictionary<string, int>(accumulator.RiskTypeCounts),
+                AlreadyRefactored = accumulator.AlreadyRefactored
             },
             Results = sortedResults
         };
+        var outputPath = WriteReport(repoRoot, report);
+        PrintSummary(report, sortedResults, outputPath);
+        return 0;
+    }
 
-        var options = new JsonSerializerOptions
-        {
+    private sealed class ScanAccumulator {
+        internal int TotalConstructors;
+        internal int AlreadyRefactored;
+        internal readonly ConcurrentBag<ConstructorRisk> RiskConstructors = new();
+        internal readonly ConcurrentDictionary<string, int> RiskTypeCounts = new();
+    }
+
+    private static void ScanAllFiles(string repoRoot, List<string> csFiles, ScanAccumulator accumulator) {
+        Parallel.ForEach(csFiles, file => ScanSingleFile(file, repoRoot, accumulator));
+    }
+
+    private static void ScanSingleFile(string file, string repoRoot, ScanAccumulator accumulator) {
+        try {
+            var source = File.ReadAllText(file);
+            var tree = CSharpSyntaxTree.ParseText(SourceText.From(source, Encoding.UTF8), path: file);
+            var root = tree.GetCompilationUnitRoot();
+            var constructors = root.DescendantNodes().OfType<ConstructorDeclarationSyntax>();
+            foreach (var ctor in constructors) {
+                Interlocked.Increment(ref accumulator.TotalConstructors);
+                var parent = ctor.Parent as TypeDeclarationSyntax;
+                var className = parent?.Identifier.Text ?? "Unknown";
+                var hasFactory = parent != null && HasStaticFactoryMethod(parent);
+                var (risks, details) = AnalyzeConstructor(ctor);
+                if (risks.Count > 0) RecordRisk(ctor, file, repoRoot, className, hasFactory, risks, details, accumulator);
+                if (hasFactory) Interlocked.Increment(ref accumulator.AlreadyRefactored);
+            }
+        } catch (Exception ex) {
+            Console.Error.WriteLine($"Error parsing {file}: {ex.Message}");
+        }
+    }
+
+    private static void RecordRisk(ConstructorDeclarationSyntax ctor, string file, string repoRoot, string className, bool hasFactory, List<string> risks, List<string> details, ScanAccumulator accumulator) {
+        var relativePath = Path.GetRelativePath(repoRoot, file).Replace('\\', '/');
+        var line = ctor.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+        var accessibility = GetAccessibility(ctor);
+        var bodyPreview = ctor.Body?.ToString() ?? "";
+        if (bodyPreview.Length > 500) bodyPreview = bodyPreview[..500] + " ...";
+        var paramList = ctor.ParameterList.ToString();
+        accumulator.RiskConstructors.Add(new ConstructorRisk {
+            File = relativePath,
+            Line = line,
+            ClassName = className,
+            Accessibility = accessibility,
+            HasStaticFactory = hasFactory,
+            Risks = risks,
+            Details = details,
+            BodyPreview = bodyPreview,
+            ParameterList = paramList
+        });
+        foreach (var r in risks) accumulator.RiskTypeCounts.AddOrUpdate(r, 1, (_, v) => v + 1);
+    }
+
+    private static string WriteReport(string repoRoot, ScanReport report) {
+        var options = new JsonSerializerOptions {
             WriteIndented = true,
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         };
-
         var json = JsonSerializer.Serialize(report, options);
         var outputPath = Path.Combine(repoRoot, "modules", "tools", "ctor_scanner", "ctor_scan_report.json");
         File.WriteAllText(outputPath, json);
+        return outputPath;
+    }
 
+    private static void PrintSummary(ScanReport report, List<ConstructorRisk> sortedResults, string outputPath) {
         Console.WriteLine();
         Console.WriteLine("=== Scan Summary ===");
         Console.WriteLine($"Total files: {report.Summary.TotalFiles}");
@@ -138,20 +127,13 @@ internal static class Program
         Console.WriteLine("By risk type:");
         foreach (var (type, count) in report.Summary.ByRiskType.OrderByDescending(x => x.Value))
             Console.WriteLine($"  {type}: {count}");
-
         Console.WriteLine();
         Console.WriteLine($"Report saved to: {outputPath}");
-
         Console.WriteLine();
         Console.WriteLine("=== Top 30 Risk Constructors ===");
         foreach (var r in sortedResults.Take(30))
-        {
             Console.WriteLine($"  {r.File}:{r.Line} {r.Accessibility} {r.ClassName}({r.ParameterList}) [{string.Join(", ", r.Risks)}]");
-        }
-        if (sortedResults.Count > 30)
-            Console.WriteLine($"  ... and {sortedResults.Count - 30} more");
-
-        return 0;
+        if (sortedResults.Count > 30) Console.WriteLine($"  ... and {sortedResults.Count - 30} more");
     }
 
     private static string? FindRepoRoot()

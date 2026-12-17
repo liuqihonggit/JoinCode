@@ -239,7 +239,14 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("    /// </summary>");
         sb.AppendLine($"{accessibility} static class {enumInfo.Name}HelpText");
         sb.AppendLine("{");
+        EmitSubCommandEntries(sb, subCmdMembers);
+        EmitVisibilityAndCategories(sb);
+        EmitCategoryAndCommandMethods(sb);
+        EmitHelpEntry(sb);
+        sb.AppendLine("}");
+    }
 
+    private static void EmitSubCommandEntries(StringBuilder sb, List<EnumMemberInfo> subCmdMembers) {
         // 生成 SubCommandEntry 记录
         sb.AppendLine("    /// <summary>子命令条目 — 包含命令名、描述、分类、示例、别名、废弃状态</summary>");
         sb.AppendLine("    public sealed record SubCommandEntry(string Command, string Description, string Category, string? Example, bool IsAlias, string? AliasOf, bool IsDeprecated);");
@@ -264,7 +271,8 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("    /// <summary>自行处理 --help 的子命令名集合 — 标记了 [SubCommandInfo(SelfHelp = true)] 的子命令, --help 时由子命令自身渲染帮助</summary>");
         sb.AppendLine($"    public static readonly FrozenSet<string> SelfHelpCommands = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, new string[] {{ {string.Join(", ", selfHelpValues)} }});");
         sb.AppendLine();
-
+    }
+    private static void EmitVisibilityAndCategories(StringBuilder sb) {
         // __IsVisible — 节点可见性判定（别名跟随主命令，因为别名不是独立节点）
         sb.AppendLine("    /// <summary>");
         sb.AppendLine("    /// 节点可见性判定 — 别名跟随其主命令：别名不是独立节点，主命令被裁掉时别名也不该出现。");
@@ -293,7 +301,8 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("        return sb.ToString();");
         sb.AppendLine("    }");
         sb.AppendLine();
-
+    }
+    private static void EmitCategoryAndCommandMethods(StringBuilder sb) {
         // GetByCategory 方法 — 列出某分类下的所有命令
         sb.AppendLine("    /// <summary>列出指定分类下的所有命令 — jcc -h &lt;分类&gt; 的第二级展开</summary>");
         sb.AppendLine("    /// <param name=\"category\">分类名称。</param>");
@@ -342,7 +351,8 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("        return sb.ToString();");
         sb.AppendLine("    }");
         sb.AppendLine();
-
+    }
+    private static void EmitHelpEntry(StringBuilder sb) {
         // GetHelp 方法 — 统一入口, 按 topic 分发
         sb.AppendLine("    /// <summary>统一帮助入口 — 按 topic 分发到不同级别</summary>");
         sb.AppendLine("    /// <param name=\"topic\">null/empty → 分类概览; 分类名 → 该分类命令列表; 命令名 → 命令详情。</param>");
@@ -359,7 +369,6 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("        return GetByCommand(topicTrimmed, isEnabled);");
         sb.AppendLine("    }");
 
-        sb.AppendLine("}");
     }
 
     private static string NullableString(string? s) => s is null ? "null" : $"\"{GeneratorStringEscaper.EscapeString(s)}\"";

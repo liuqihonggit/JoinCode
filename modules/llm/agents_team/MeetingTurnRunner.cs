@@ -147,157 +147,142 @@ public sealed class MeetingTurnRunner {
     }
 
     private async Task<MeetingTurnResult> RunTurnCoreAsync(string teamId, CancellationToken cancellationToken) {
-        // ① 点名（通讯层职责，不改）
-        var advance = await _teamManager.AdvanceRoundAsync(
-            teamId, cancellationToken, JccFeatureFlags.TeamWaterline).ConfigureAwait(false);
-        if (!advance.Success) {
-            return Fail(string.Empty, advance.ErrorMessage ?? "推进轮盘失败");
-        }
+        var advance = await _teamManager.AdvanceRoundAsync(teamId, cancellationToken, JccFeatureFlags.TeamWaterline).ConfigureAwait(false);
+        if (!advance.Success) return Fail(string.Empty, advance.ErrorMessage ?? "推进轮盘失败");
         var turn = advance.Data;
         if (turn is null || string.IsNullOrWhiteSpace(turn.SpeakerId)) {
             return new MeetingTurnResult {
-                Success = false,
-                Status = "no_speaker",
+                Success = false, Status = "no_speaker",
                 Error = "没有可点名的在线成员。请检查成员是否都被标记掉线（team_get_budget 可看状态）。",
                 Turn = turn,
             };
         }
         var speakerId = turn.SpeakerId;
+        var setup = await ResolveSpeakerSetupAsync(teamId, speakerId, cancellationToken).ConfigureAwait(false);
+        if (setup.Error is not null) return setup.Error;
+        if (setup.Team is null || setup.Member is null || setup.Config is null) return Fail(speakerId, "成员模型画像解析失败");
+        var team = setup.Team;
+        var member = setup.Member;
+        var config = setup.Config;
+        var modelLabel = setup.ModelLabel;
+        var admission = await AdmitAndReserveBudgetAsync(teamId, team, member, turn, speakerId, modelLabel, cancellationToken).ConfigureAwait(false);
+        if (admission.Blocked is not null) return admission.Blocked;
+        var call = await CallAndSettleAsync(teamId, config, admission.Prompt, speakerId, turn, admission.Reserved, modelLabel, cancellationToken).ConfigureAwait(false);
+        if (call.Failure is not null) return call.Failure;
+        return await SubmitSpeechAndBuildResultAsync(teamId, speakerId, turn, call.ReplyText, call.Usage, call.Settled, modelLabel, cancellationToken).ConfigureAwait(false);
+    }
 
-        // ② 取该成员的连接画像（每成员不同模型/端点的关键）
+    private sealed class SpeakerSetup {
+        internal TeamInfo? Team;
+        internal TeamMemberInfo? Member;
+        internal ProviderConfig? Config;
+        internal string ModelLabel = string.Empty;
+        internal MeetingTurnResult? Error;
+    }
+
+    private sealed class BudgetAdmission {
+        internal string Prompt = string.Empty;
+        internal MeetingBudget Reserved = null!;
+        internal MeetingTurnResult? Blocked;
+    }
+
+    private sealed class TurnCallResult {
+        internal string? ReplyText;
+        internal TokenUsage Usage = null!;
+        internal MeetingBudget Settled = null!;
+        internal MeetingTurnResult? Failure;
+    }
+
+    private async Task<SpeakerSetup> ResolveSpeakerSetupAsync(string teamId, string speakerId, CancellationToken cancellationToken) {
         var team = await _teamManager.GetTeamAsync(teamId, cancellationToken).ConfigureAwait(false);
-        var member = team?.MemberDetails
-            .FirstOrDefault(m => string.Equals(m.AgentId, speakerId, StringComparison.Ordinal));
-        var modelRef = member?.Model;
+        var member = team?.MemberDetails.FirstOrDefault(m => string.Equals(m.AgentId, speakerId, StringComparison.Ordinal));
         if (member is null) {
-            return Fail(speakerId, $"被点名者 {speakerId} 不在团队 {teamId} 的成员表中。请核对 meeting.json 的成员 id。");
+            return new SpeakerSetup { Error = Fail(speakerId, $"被点名者 {speakerId} 不在团队 {teamId} 的成员表中。请核对 meeting.json 的成员 id。") };
         }
+        var modelRef = member.Model;
         var projection = ConnectionProfile.Project(modelRef, _apiKeyResolver);
         var config = projection.Config;
         if (!projection.Success || config is null) {
-            return Fail(speakerId, projection.Error ?? "成员模型画像投影失败（原因未知）");
+            return new SpeakerSetup { Error = Fail(speakerId, projection.Error ?? "成员模型画像投影失败（原因未知）") };
         }
         if (ProtocolKindExtensions.FromValue(config.Protocol) is null) {
-            return Fail(speakerId,
+            return new SpeakerSetup { Error = Fail(speakerId,
                 $"成员 {speakerId} 的 provider '{config.Protocol}' 不是已知协议。" +
-                "请改用 openai-compatible / anthropic / azure / agnes 之一（meeting.json 的 provider 字段）。");
+                "请改用 openai-compatible / anthropic / azure / agnes 之一（meeting.json 的 provider 字段）。") };
         }
         if (_isProtocolEnabled is not null && !_isProtocolEnabled(config.Protocol)) {
-            return Fail(speakerId,
+            return new SpeakerSetup { Error = Fail(speakerId,
                 $"成员 {speakerId} 的 provider '{config.Protocol}' 未命中已启用的 llm-providers 节点。" +
-                "请在 profile 的 llm-providers 里启用该协议，或把 meeting.json 的 provider 改成已启用的值。");
+                "请在 profile 的 llm-providers 里启用该协议，或把 meeting.json 的 provider 改成已启用的值。") };
         }
         var modelLabel = $"{config.Protocol}/{config.ModelId}" +
                          (string.IsNullOrWhiteSpace(config.Endpoint) ? "（全局端点）" : $" @ {config.Endpoint}");
+        return new SpeakerSetup { Team = team, Member = member, Config = config, ModelLabel = modelLabel };
+    }
 
-        // ③ 双层额度准入
+    private async Task<BudgetAdmission> AdmitAndReserveBudgetAsync(string teamId, TeamInfo? team, TeamMemberInfo member, RoundTurn turn, string speakerId, string modelLabel, CancellationToken cancellationToken) {
         var budget = await _teamManager.GetBudgetAsync(teamId, cancellationToken).ConfigureAwait(false);
         var prompt = BuildPrompt(teamId, team, member, turn, budget);
         var estimatedPromptTokens = EstimateTokens(prompt);
-        var estimatedCost = BudgetLedger.EstimateCostUsd(
-            estimatedPromptTokens, DefaultOptimisticOutputTokens, DefaultPromptCostPer1K, DefaultCompletionCostPer1K);
-        var decision = BudgetLedger.Check(budget, speakerId, modelRef?.QuotaUsd, estimatedCost);
+        var estimatedCost = BudgetLedger.EstimateCostUsd(estimatedPromptTokens, DefaultOptimisticOutputTokens, DefaultPromptCostPer1K, DefaultCompletionCostPer1K);
+        var decision = BudgetLedger.Check(budget, speakerId, member.Model?.QuotaUsd, estimatedCost);
         if (!decision.Allowed) {
             var verdict = PresencePolicy.Decide(decision, budget.ErrorsOf(speakerId));
             var marked = BudgetLedger.MarkOffline(budget, speakerId, verdict.Status, verdict.Reason, _clock.GetUtcNow());
             await _teamManager.UpdateBudgetAsync(teamId, marked, [speakerId], cancellationToken).ConfigureAwait(false);
-            return new MeetingTurnResult {
-                Success = false,
-                Status = "offline",
-                SpeakerId = speakerId,
-                Turn = turn,
-                Error = verdict.Reason,
-                MemberWentOffline = verdict.ShouldGoOffline,
-                OfflineReason = verdict.Reason,
-                RemainingUsd = marked.RemainingUsd,
-                SpentUsd = marked.SpentUsd,
-                ModelLabel = modelLabel,
-            };
+            return new BudgetAdmission { Blocked = new MeetingTurnResult {
+                Success = false, Status = "offline", SpeakerId = speakerId, Turn = turn, Error = verdict.Reason,
+                MemberWentOffline = verdict.ShouldGoOffline, OfflineReason = verdict.Reason,
+                RemainingUsd = marked.RemainingUsd, SpentUsd = marked.SpentUsd, ModelLabel = modelLabel,
+            } };
         }
-
-        // ④ 预占估值（硬上限在准入，预占只是锁住额度窗口）
         var reserved = BudgetLedger.Reserve(budget, speakerId, estimatedCost);
         await _teamManager.UpdateBudgetAsync(teamId, reserved, null, cancellationToken).ConfigureAwait(false);
+        return new BudgetAdmission { Prompt = prompt, Reserved = reserved };
+    }
 
-        // ⑤ 真实请求
+    private async Task<TurnCallResult> CallAndSettleAsync(string teamId, ProviderConfig config, string prompt, string speakerId, RoundTurn turn, MeetingBudget reserved, string modelLabel, CancellationToken cancellationToken) {
         string? replyText;
         TokenUsage usage;
         try {
             var service = _queryServiceFactory.Create(config, logger: _logger);
             var messages = new MessageList();
             messages.AddUserMessage(prompt);
-            var options = new ChatOptions {
-                Temperature = 0.7f,
-                MaxTokens = DefaultOptimisticOutputTokens * 2,
-            };
-            var replies = await service
-                .GetApiMessageContentsAsync(messages, options, null, cancellationToken)
-                .ConfigureAwait(false);
+            var options = new ChatOptions { Temperature = 0.7f, MaxTokens = DefaultOptimisticOutputTokens * 2 };
+            var replies = await service.GetApiMessageContentsAsync(messages, options, null, cancellationToken).ConfigureAwait(false);
             if (replies.Count == 0) {
-                return await FailWithoutReplyAsync(teamId, speakerId, turn, reserved, modelLabel, cancellationToken)
-                    .ConfigureAwait(false);
+                return new TurnCallResult { Failure = await FailWithoutReplyAsync(teamId, speakerId, turn, reserved, modelLabel, cancellationToken).ConfigureAwait(false) };
             }
             var last = replies[replies.Count - 1];
             replyText = last.Content;
             usage = ReadUsage(last);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
-            return await FailRequestAsync(teamId, speakerId, turn, reserved, modelLabel, ex, cancellationToken)
-                .ConfigureAwait(false);
+            return new TurnCallResult { Failure = await FailRequestAsync(teamId, speakerId, turn, reserved, modelLabel, ex, cancellationToken).ConfigureAwait(false) };
         }
-
-        // ⑥ 按实际 token 冲正（预占释放，花费落账）
-        var settled = BudgetLedger.Settle(
-            reserved, speakerId, usage.PromptTokens, usage.CompletionTokens,
-            DefaultPromptCostPer1K, DefaultCompletionCostPer1K);
+        var settled = BudgetLedger.Settle(reserved, speakerId, usage.PromptTokens, usage.CompletionTokens, DefaultPromptCostPer1K, DefaultCompletionCostPer1K);
         settled = BudgetLedger.ResetErrors(settled, speakerId);
         await _teamManager.UpdateBudgetAsync(teamId, settled, null, cancellationToken).ConfigureAwait(false);
+        return new TurnCallResult { ReplyText = replyText, Usage = usage, Settled = settled };
+    }
 
-        // ⑦ 解析并走既有广播管道发言
+    private async Task<MeetingTurnResult> SubmitSpeechAndBuildResultAsync(string teamId, string speakerId, RoundTurn turn, string? replyText, TokenUsage usage, MeetingBudget settled, string modelLabel, CancellationToken cancellationToken) {
         var draft = SpeechReplyParser.Parse(replyText);
-        var submitted = await _teamManager
-            .SubmitSpeechAsync(teamId, speakerId, draft.Choice, draft.Content, cancellationToken)
-            .ConfigureAwait(false);
+        var submitted = await _teamManager.SubmitSpeechAsync(teamId, speakerId, draft.Choice, draft.Content, cancellationToken).ConfigureAwait(false);
         if (!submitted.Success) {
             return new MeetingTurnResult {
-                Success = false,
-                Status = "failed",
-                SpeakerId = speakerId,
-                Choice = draft.Choice,
-                Content = draft.Content,
-                Turn = turn,
-                Note = draft.Note,
-                Error = submitted.ErrorMessage ?? "发言投递失败（费用已按实际 token 结算）",
-                PromptTokens = usage.PromptTokens,
-                CompletionTokens = usage.CompletionTokens,
-                ActualCostUsd = BudgetLedger.EstimateCostUsd(
-                    usage.PromptTokens, usage.CompletionTokens, DefaultPromptCostPer1K, DefaultCompletionCostPer1K),
-                RemainingUsd = settled.RemainingUsd,
-                SpentUsd = settled.SpentUsd,
-                ModelLabel = modelLabel,
+                Success = false, Status = "failed", SpeakerId = speakerId, Choice = draft.Choice, Content = draft.Content,
+                Turn = turn, Note = draft.Note, Error = submitted.ErrorMessage ?? "发言投递失败（费用已按实际 token 结算）",
+                PromptTokens = usage.PromptTokens, CompletionTokens = usage.CompletionTokens,
+                ActualCostUsd = BudgetLedger.EstimateCostUsd(usage.PromptTokens, usage.CompletionTokens, DefaultPromptCostPer1K, DefaultCompletionCostPer1K),
+                RemainingUsd = settled.RemainingUsd, SpentUsd = settled.SpentUsd, ModelLabel = modelLabel,
             };
         }
-
-        var status = draft.Choice switch {
-            SpeechChoice.Speak => "spoke",
-            SpeechChoice.Yield => "yield",
-            _ => "silent",
-        };
-
+        var status = draft.Choice switch { SpeechChoice.Speak => "spoke", SpeechChoice.Yield => "yield", _ => "silent" };
         return new MeetingTurnResult {
-            Success = true,
-            Status = status,
-            SpeakerId = speakerId,
-            Choice = draft.Choice,
-            Content = draft.Content,
-            Turn = turn,
-            Note = draft.Note,
-            PromptTokens = usage.PromptTokens,
-            CompletionTokens = usage.CompletionTokens,
-            ActualCostUsd = BudgetLedger.EstimateCostUsd(
-                usage.PromptTokens, usage.CompletionTokens, DefaultPromptCostPer1K, DefaultCompletionCostPer1K),
-            RemainingUsd = settled.RemainingUsd,
-            SpentUsd = settled.SpentUsd,
-            ModelLabel = modelLabel,
+            Success = true, Status = status, SpeakerId = speakerId, Choice = draft.Choice, Content = draft.Content,
+            Turn = turn, Note = draft.Note, PromptTokens = usage.PromptTokens, CompletionTokens = usage.CompletionTokens,
+            ActualCostUsd = BudgetLedger.EstimateCostUsd(usage.PromptTokens, usage.CompletionTokens, DefaultPromptCostPer1K, DefaultCompletionCostPer1K),
+            RemainingUsd = settled.RemainingUsd, SpentUsd = settled.SpentUsd, ModelLabel = modelLabel,
         };
     }
 

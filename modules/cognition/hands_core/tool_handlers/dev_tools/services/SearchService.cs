@@ -114,146 +114,25 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
         await using var span = _telemetryService?.StartSpan("search.grep", TelemetrySpanKind.Server);
         span?.SetTag("pattern", input.Pattern);
         try {
-            // 入口处检查取消，对齐 TS ripgrep 超时取消行为
             cancellationToken.ThrowIfCancellationRequested();
-
             var basePath = string.IsNullOrEmpty(input.Path)
                 ? _fileOperationService.GetCurrentDirectory()
                 : _fileOperationService.GetFullPath(input.Path);
-
             if (!_fileOperationService.DirectoryExists(basePath) && !_fileOperationService.FileExists(basePath)) {
                 RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, false);
                 return GrepSearchResult.FailureResult($"Path does not exist: {basePath}");
             }
-
-            // Compile regex — 使用 Compiled 提升匹配性能（对齐 ripgrep 的高性能正则引擎）
-            var (compiledRegex, regexError) = SearchRegexCompiler.Compile(
-                input.Pattern, input.CaseInsensitive, input.Multiline);
+            var (compiledRegex, regexError) = SearchRegexCompiler.Compile(input.Pattern, input.CaseInsensitive, input.Multiline);
             if (regexError is not null) {
                 RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, false);
                 return GrepSearchResult.FailureResult($"Invalid regular expression: {regexError}");
             }
-            if (compiledRegex is not { } regex)
-                return GrepSearchResult.FailureResult("Invalid regular expression: regex 编译失败");
-
-            var filenames = new List<string>();
-            var contentLines = new List<string>();
-            var totalMatches = 0;
+            if (compiledRegex is not { } regex) return GrepSearchResult.FailureResult("Invalid regular expression: regex 编译失败");
             var context = input.Context ?? 0;
-
-            // Collect files to search
             var filesToSearch = await CollectSearchFiles(basePath, input.Glob, input.FileType, input.DenyPatterns, cancellationToken).ConfigureAwait(false);
-
-            // Search files in parallel
-            var searchTasks = filesToSearch.Select(async filePath => {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                try {
-                    var readResult = await _fileOperationService.ReadFileAsync(filePath, cancellationToken: cancellationToken).ConfigureAwait(false);
-                    if (!readResult.Success) {
-                        return null;
-                    }
-                    var fileContent = readResult.Content ?? string.Empty;
-
-                    if (input.OutputMode == SearchOutputMode.Count) {
-                        var count = regex.Matches(fileContent).Count;
-                        if (count > 0) {
-                            return new FileSearchResult(filePath, count, null);
-                        }
-                        return null;
-                    }
-
-                    var contentSpan = fileContent.AsSpan();
-                    var lineRanges = LineSpanIndexer.BuildLineRanges(contentSpan);
-
-                    var matchedLines = new List<int>();
-                    for (var i = 0; i < lineRanges.Count; i++) {
-                        var (s, l) = lineRanges[i];
-                        if (regex.IsMatch(contentSpan.Slice(s, l))) {
-                            matchedLines.Add(i);
-                        }
-                    }
-
-                    if (matchedLines.Count == 0) {
-                        return null;
-                    }
-
-                    var fileContentLines = new List<string>();
-                    if (input.OutputMode == SearchOutputMode.Content) {
-                        foreach (var index in matchedLines) {
-                            var start = Math.Max(0, index - (input.Before ?? context));
-                            var end = Math.Min(lineRanges.Count, index + (input.After ?? context) + 1);
-
-                            for (var current = start; current < end; current++) {
-                                var (ls, ll) = lineRanges[current];
-                                var lineSpan = contentSpan.Slice(ls, ll);
-                                string lineContent;
-                                if (lineSpan.Length > MaxContentLineLength) {
-                                    lineContent = string.Concat(lineSpan.Slice(0, MaxContentLineLength), "...");
-                                } else {
-                                    lineContent = lineSpan.ToString();
-                                }
-                                var prefix = input.LineNumbers
-                                    ? $"{filePath}:{current + 1}:"
-                                    : $"{filePath}:";
-                                fileContentLines.Add($"{prefix}{lineContent}");
-                            }
-                        }
-                    }
-
-                    return new FileSearchResult(filePath, matchedLines.Count, fileContentLines);
-                } catch (Exception ex) {
-                    _logger?.LogWarning(ex, "Failed to read file: {FilePath}", filePath);
-                    return null;
-                }
-            });
-
+            var searchTasks = filesToSearch.Select(filePath => SearchSingleFileAsync(filePath, input, regex, context, cancellationToken));
             var searchResults = await Task.WhenAll(searchTasks).ConfigureAwait(false);
-
-            foreach (var result in searchResults.OfType<FileSearchResult>()) {
-                filenames.Add(result.FilePath);
-                totalMatches += result.MatchCount;
-                contentLines.AddRange(result.ContentLines ?? []);
-            }
-
-            // Sort files_with_matches by mtime (newest first, aligned with TS)
-            if (input.OutputMode == SearchOutputMode.Files) {
-                filenames = filenames
-                    .Select(f => new { Path = f, Time = _fileOperationService.GetFileLastWriteTime(f) })
-                    .OrderByDescending(x => x.Time)
-                    .ThenBy(x => x.Path, StringComparer.Ordinal)
-                    .Select(x => x.Path)
-                    .ToList();
-            }
-
-            // Apply limit and offset
-            var (filteredFilenames, appliedLimit, appliedOffset) = ApplyLimit(
-                filenames, input.HeadLimit, input.Offset);
-
-            if (input.OutputMode == SearchOutputMode.Content) {
-                var (filteredLines, lineLimit, lineOffset) = ApplyLimit(
-                    contentLines, input.HeadLimit, input.Offset);
-
-                RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, true, filenames.Count);
-                return GrepSearchResult.SuccessResult(
-                    input.OutputMode.ToValue(),
-                    filteredFilenames,
-                    string.Join("\n", filteredLines),
-                    filteredLines.Count,
-                    null,
-                    lineLimit,
-                    lineOffset);
-            }
-
-            RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, true, filenames.Count);
-            return GrepSearchResult.SuccessResult(
-                input.OutputMode.ToValue(),
-                filteredFilenames,
-                null,
-                null,
-                input.OutputMode == SearchOutputMode.Count ? totalMatches : null,
-                appliedLimit,
-                appliedOffset);
+            return BuildGrepSearchResult(input, searchResults);
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
@@ -261,6 +140,80 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
             RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, false);
             return GrepSearchResult.FailureResult(ex.Message);
         }
+    }
+
+    private async Task<FileSearchResult?> SearchSingleFileAsync(string filePath, GrepSearchInput input, Regex regex, int context, CancellationToken cancellationToken) {
+        cancellationToken.ThrowIfCancellationRequested();
+        try {
+            var readResult = await _fileOperationService.ReadFileAsync(filePath, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!readResult.Success) return null;
+            var fileContent = readResult.Content ?? string.Empty;
+            if (input.OutputMode == SearchOutputMode.Count) {
+                var count = regex.Matches(fileContent).Count;
+                return count > 0 ? new FileSearchResult(filePath, count, null) : null;
+            }
+            var contentSpan = fileContent.AsSpan();
+            var lineRanges = LineSpanIndexer.BuildLineRanges(contentSpan);
+            var matchedLines = new List<int>();
+            for (var i = 0; i < lineRanges.Count; i++) {
+                var (s, l) = lineRanges[i];
+                if (regex.IsMatch(contentSpan.Slice(s, l))) matchedLines.Add(i);
+            }
+            if (matchedLines.Count == 0) return null;
+            var fileContentLines = input.OutputMode == SearchOutputMode.Content
+                ? BuildContentLines(filePath, contentSpan, lineRanges, matchedLines, input, context)
+                : new List<string>();
+            return new FileSearchResult(filePath, matchedLines.Count, fileContentLines);
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "Failed to read file: {FilePath}", filePath);
+            return null;
+        }
+    }
+
+    private static List<string> BuildContentLines(string filePath, ReadOnlySpan<char> contentSpan, List<LineCharRange> lineRanges, List<int> matchedLines, GrepSearchInput input, int context) {
+        var fileContentLines = new List<string>();
+        foreach (var index in matchedLines) {
+            var start = Math.Max(0, index - (input.Before ?? context));
+            var end = Math.Min(lineRanges.Count, index + (input.After ?? context) + 1);
+            for (var current = start; current < end; current++) {
+                var (ls, ll) = lineRanges[current];
+                var lineSpan = contentSpan.Slice(ls, ll);
+                var lineContent = lineSpan.Length > MaxContentLineLength
+                    ? string.Concat(lineSpan.Slice(0, MaxContentLineLength), "...")
+                    : lineSpan.ToString();
+                var prefix = input.LineNumbers ? $"{filePath}:{current + 1}:" : $"{filePath}:";
+                fileContentLines.Add($"{prefix}{lineContent}");
+            }
+        }
+        return fileContentLines;
+    }
+
+    private GrepSearchResult BuildGrepSearchResult(GrepSearchInput input, FileSearchResult?[] searchResults) {
+        var filenames = new List<string>();
+        var contentLines = new List<string>();
+        var totalMatches = 0;
+        foreach (var result in searchResults.OfType<FileSearchResult>()) {
+            filenames.Add(result.FilePath);
+            totalMatches += result.MatchCount;
+            contentLines.AddRange(result.ContentLines ?? []);
+        }
+        if (input.OutputMode == SearchOutputMode.Files) {
+            filenames = filenames
+                .Select(f => new { Path = f, Time = _fileOperationService.GetFileLastWriteTime(f) })
+                .OrderByDescending(x => x.Time)
+                .ThenBy(x => x.Path, StringComparer.Ordinal)
+                .Select(x => x.Path)
+                .ToList();
+        }
+        var (filteredFilenames, appliedLimit, appliedOffset) = ApplyLimit(filenames, input.HeadLimit, input.Offset);
+        if (input.OutputMode == SearchOutputMode.Content) {
+            var (filteredLines, lineLimit, lineOffset) = ApplyLimit(contentLines, input.HeadLimit, input.Offset);
+            RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, true, filenames.Count);
+            return GrepSearchResult.SuccessResult(input.OutputMode.ToValue(), filteredFilenames, string.Join("\n", filteredLines), filteredLines.Count, null, lineLimit, lineOffset);
+        }
+        RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, true, filenames.Count);
+        return GrepSearchResult.SuccessResult(input.OutputMode.ToValue(), filteredFilenames, null, null,
+            input.OutputMode == SearchOutputMode.Count ? totalMatches : null, appliedLimit, appliedOffset);
     }
 
     private void RecordSearchMetrics(string kind, long elapsedMs, bool isSuccess, int resultCount = 0) {

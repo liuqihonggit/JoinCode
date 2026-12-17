@@ -20,22 +20,14 @@ public sealed class StatusCommand : ChatCommandBase {
     /// <returns>表示命令执行结果的 <see cref="ChatCommandResult"/>，始终为 Continue</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         if (RejectUnexpectedArguments(context)) return ChatCommandResult.Continue();
-
         var services = context.GetCommandServices();
-        // 预收集数据
         var version = GetType().Assembly.GetName().Version?.ToString() ?? "unknown";
         var cwd = services.FileSystem.GetCurrentDirectory();
         var duration = _clock.GetUtcNow() - context.SessionStartedAt;
-
         var fastModeService = ChatCommandBase.GetService<IFastModeService>(context, typeof(IFastModeService));
         var currentModel = fastModeService?.PrimaryModelId ?? "unknown";
         var isFastMode = fastModeService?.IsFastModeActive ?? false;
-        if (isFastMode && fastModeService?.FastModelId is not null) {
-            currentModel = fastModeService.FastModelId;
-        }
-
-        // 空串不是「已配置的供应商」：配置里 Vendor 为空时继续走环境变量与默认值，
-        // 否则 /status 会显示「供应商: -」而运行时其实跑在 openai 上
+        if (isFastMode && fastModeService?.FastModelId is not null) currentModel = fastModeService.FastModelId;
         var provider = FirstNonBlank(
             services.WorkflowConfig?.Provider?.Vendor,
             Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue()),
@@ -43,33 +35,35 @@ public sealed class StatusCommand : ChatCommandBase {
         var catalog = ResolveModelCatalog(context);
         var providerName = catalog.GetProviderDisplayName(provider);
         if (string.IsNullOrWhiteSpace(providerName)) providerName = provider;
-        // 只有目录明确为空（0）才改口径：null 是未装配/测试桩，保留原来的选择提示
         var modelCount = catalog.GetModelsForProvider(provider)?.Length;
-
-        // 多态：凭据真相由 CredentialStatus 判定（与 /doctor 共用 — Hub 托管时本地没有 Key 也不算「未配置」）
         var providerDefinition = ResolveProviderDefinition(context, provider);
         var credential = CredentialStatus.Resolve(services.WorkflowConfig?.Provider, providerDefinition);
-        // Hub 托管时本地看不到 Key，CredentialStatus 只能报「由 Hub 管理」— 再问一次 Hub：
-        // 唯一 Key 被上游 401 时，这里必须显示警告，而不是绿色正常。
         var hubIssue = credential.Source == CredentialSource.Hub
             ? await HubCredentialProbe.TryGetIssueAsync(context.CancellationToken).ConfigureAwait(false)
             : null;
+        var effortLevel = services.ExecutionSettingsProvider?.EffortLevel.ToValue() ?? "";
+        var mcpToolCount = await CountMcpToolsAsync(context).ConfigureAwait(false);
+        var messageInfo = await BuildMessageInfoAsync(context).ConfigureAwait(false);
+        var tokenInfo = BuildTokenInfo(context);
+        var apiStatus = FormatApiStatus(credential, hubIssue);
+        var mcpStatus = FormatMcpStatus(mcpToolCount);
+        await ShowStatusPanelAsync(context, version, cwd, duration, providerName, currentModel, provider, modelCount, isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo, tokenInfo).ConfigureAwait(false);
+        return ChatCommandResult.Continue();
+    }
 
-        var executionSettings = services.ExecutionSettingsProvider;
-        var effortLevel = executionSettings?.EffortLevel.ToValue() ?? "";
-
-        var mcpToolCount = services.ToolRegistry is null
+    private static async Task<int> CountMcpToolsAsync(ChatCommandContext context) {
+        var registry = context.GetCommandServices().ToolRegistry;
+        return registry is null
             ? -1
-            : (await services.ToolRegistry.GetAllToolsAsync(context.CancellationToken).ConfigureAwait(false)).Count;
+            : (await registry.GetAllToolsAsync(context.CancellationToken).ConfigureAwait(false)).Count;
+    }
 
-        // 获取消息历史
-        string messageInfo;
+    private static async Task<string> BuildMessageInfoAsync(ChatCommandContext context) {
+        var chatService = context.GetCommandServices().ChatService;
         try {
-            var history = await services.ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
-            var userCount = history.Count(m =>
-                string.Equals(m.Role, MessageRoleEnumConstants.User, StringComparison.OrdinalIgnoreCase));
-            var assistantCount = history.Count(m =>
-                string.Equals(m.Role, MessageRoleEnumConstants.Assistant, StringComparison.OrdinalIgnoreCase));
+            var history = await chatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
+            var userCount = history.Count(m => string.Equals(m.Role, MessageRoleEnumConstants.User, StringComparison.OrdinalIgnoreCase));
+            var assistantCount = history.Count(m => string.Equals(m.Role, MessageRoleEnumConstants.Assistant, StringComparison.OrdinalIgnoreCase));
             var lastRole = history.Count > 0
                 ? history[^1].Role.ToLowerInvariant() switch {
                     MessageRoleEnumConstants.User => "用户",
@@ -79,21 +73,18 @@ public sealed class StatusCommand : ChatCommandBase {
                     _ => history[^1].Role
                 }
                 : "";
-            var lastMsg = history.Count > 0
-                ? $"{history[^1].Timestamp:HH:mm:ss} ({lastRole})"
-                : "无";
-
-            messageInfo = $"  总消息数:   {history.Count}\n  用户输入:   {userCount}\n  AI回复:     {assistantCount}\n  最后活动:   {lastMsg}";
+            var lastMsg = history.Count > 0 ? $"{history[^1].Timestamp:HH:mm:ss} ({lastRole})" : "无";
+            return $"  总消息数:   {history.Count}\n  用户输入:   {userCount}\n  AI回复:     {assistantCount}\n  最后活动:   {lastMsg}";
         } catch {
-            messageInfo = $"  {TerminalColors.Muted}无法获取对话历史{AnsiStyleEnumConstants.Reset}";
+            return $"  {TerminalColors.Muted}无法获取对话历史{AnsiStyleEnumConstants.Reset}";
         }
+    }
 
-        // 获取 Token 用量 — 记账真相在 CostTracker（含会话标识落库）；UsageTracker 无生产者，
-        // 仅作 CostTracker 缺席时的兜底读取
+    private static string BuildTokenInfo(ChatCommandContext context) {
+        var services = context.GetCommandServices();
         var sessionCost = services.CostTracker is not null && !string.IsNullOrEmpty(context.SessionId)
             ? services.CostTracker.GetSessionStatistics(context.SessionId)
             : null;
-
         string tokenInfo;
         if (sessionCost is { TotalTokens: > 0 }) {
             tokenInfo = $"  输入: {sessionCost.PromptTokens:N0}\n  输出: {sessionCost.CompletionTokens:N0}\n  总计: {sessionCost.TotalTokens:N0}\n  会话费用: ${sessionCost.TotalCostUsd:F4} USD";
@@ -102,47 +93,41 @@ public sealed class StatusCommand : ChatCommandBase {
             }
         } else if (services.UsageTracker is not null) {
             var stats = services.UsageTracker.GetSessionStatistics(context.SessionId);
-            if (stats.TotalInputTokens > 0 || stats.TotalOutputTokens > 0) {
-                tokenInfo = $"  输入: {stats.TotalInputTokens:N0}\n  输出: {stats.TotalOutputTokens:N0}\n  总计: {stats.TotalInputTokens + stats.TotalOutputTokens:N0}";
-            } else {
-                tokenInfo = $"  {TerminalColors.Muted}暂无 Token 用量数据{AnsiStyleEnumConstants.Reset}";
-            }
+            tokenInfo = stats.TotalInputTokens > 0 || stats.TotalOutputTokens > 0
+                ? $"  输入: {stats.TotalInputTokens:N0}\n  输出: {stats.TotalOutputTokens:N0}\n  总计: {stats.TotalInputTokens + stats.TotalOutputTokens:N0}"
+                : $"  {TerminalColors.Muted}暂无 Token 用量数据{AnsiStyleEnumConstants.Reset}";
         } else {
             tokenInfo = $"  {TerminalColors.Muted}用量追踪器不可用{AnsiStyleEnumConstants.Reset}";
         }
-
-        // 会话无用量时回退展示累计费用（旧行为保留），有会话数据时不再混入累计值
         if (services.CostTracker is not null && sessionCost is not { TotalTokens: > 0 }) {
             var costStats = services.CostTracker.GetTotalStatistics();
-            if (costStats.TotalCostUsd > 0) {
-                tokenInfo += $"\n  累计费用: ${costStats.TotalCostUsd:F4} USD";
-            }
+            if (costStats.TotalCostUsd > 0) tokenInfo += $"\n  累计费用: ${costStats.TotalCostUsd:F4} USD";
         }
+        return tokenInfo;
+    }
 
-        var apiStatus = hubIssue is not null
+    private static string FormatApiStatus(CredentialStatus credential, string? hubIssue) =>
+        hubIssue is not null
             ? $"{TerminalColors.Warning}{ShortenHubIssue(hubIssue)}{AnsiStyleEnumConstants.Reset}"
             : credential.IsWarning
                 ? $"{TerminalColors.Warning}{credential.Display}{AnsiStyleEnumConstants.Reset}"
                 : $"{TerminalColors.Success}{credential.Display}{AnsiStyleEnumConstants.Reset}";
-        // 注册表存在 ≠ 有工具：只说「已注册」会和 /tools 的「没有注册的工具」互相打脸
-        var mcpStatus = mcpToolCount switch {
-            < 0 => $"{TerminalColors.Muted}未注册{AnsiStyleEnumConstants.Reset}",
-            0 => $"{TerminalColors.Muted}0 个{AnsiStyleEnumConstants.Reset}",
-            _ => $"{TerminalColors.Muted}{mcpToolCount} 个（内置 + MCP）{AnsiStyleEnumConstants.Reset}"
-        };
 
+    private static string FormatMcpStatus(int mcpToolCount) => mcpToolCount switch {
+        < 0 => $"{TerminalColors.Muted}未注册{AnsiStyleEnumConstants.Reset}",
+        0 => $"{TerminalColors.Muted}0 个{AnsiStyleEnumConstants.Reset}",
+        _ => $"{TerminalColors.Muted}{mcpToolCount} 个（内置 + MCP）{AnsiStyleEnumConstants.Reset}"
+    };
+
+    private async Task ShowStatusPanelAsync(ChatCommandContext context, string version, string cwd, TimeSpan duration, string providerName, string currentModel, string provider, int? modelCount, bool isFastMode, string effortLevel, string apiStatus, string mcpStatus, string messageInfo, string tokenInfo) {
         var panel = new TabPanel(
             ["概览", "Token 用量"],
             tabIndex => tabIndex switch {
-                // slash_call / MCP 等无会话上下文时这些字段是空串，直接渲染会变成「会话ID:     」这种断行
                 0 => RenderOverview(new RenderOverviewContext(version, cwd, OrDash(context.SessionId), context.SessionStartedAt, duration, OrDash(providerName), DescribeModel(currentModel, provider, modelCount), isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo)),
                 1 => RenderTokenUsage(tokenInfo),
                 _ => string.Empty
             });
-
         await panel.ShowAsync(context.CancellationToken).ConfigureAwait(false);
-
-        return ChatCommandResult.Continue();
     }
 
     private static string OrDash(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value;

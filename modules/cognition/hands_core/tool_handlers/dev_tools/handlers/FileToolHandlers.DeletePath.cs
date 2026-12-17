@@ -27,95 +27,99 @@ public partial class FileToolHandlers {
         [McpToolParameter("Preview deletion facts without deleting (default: false)", Required = false, DefaultValue = "false")] bool dry_run = false,
         [McpToolParameter("Bypass 自确认指纹：取上一次预览返回的指纹，一致才执行", Required = false)] string? expected_fingerprint = null,
         CancellationToken cancellationToken = default) {
+        var resolved = await ValidateAndResolveDeletePathAsync(path, cancellationToken).ConfigureAwait(false);
+        if (resolved.Error is not null) return resolved.Error;
+        var target = resolved.Target;
+        var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(target, _fs.GetCurrentDirectory());
+        var planResult = BuildPlanForDeletePath(target, recursive, isBuildArtifact);
+        if (planResult.Error is not null) return planResult.Error;
+        var plan = planResult.Plan;
+        var job = DeletionJob.Create(plan, dry_run, isBuildArtifact, DeletionChannel.DeletePath);
+        job.MarkEvaluated();
+        var early = await EvaluateAndAuthorizePathDeleteAsync(target, path, recursive, reason, plan, job, isBuildArtifact, dry_run, expected_fingerprint, cancellationToken).ConfigureAwait(false);
+        if (early is not null) return early;
+        return await ExecutePathDeletionAsync(target, path, recursive, reason, plan, job, isBuildArtifact, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<(string Target, ToolResult? Error)> ValidateAndResolveDeletePathAsync(string path, CancellationToken cancellationToken) {
         var validationError = ValidationHelper.CombineErrors(
             ValidationHelper.ValidateRequired(path, "path"),
             ValidationHelper.ValidateStringLength(path, 4096, "path"));
         if (validationError != null) {
             var validationDiag = BuildValidationErrorDiagnostic(validationError);
-            return ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build();
+            return (path, ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build());
         }
-
-        // UNC 拒绝 + 沙箱路径解析（不写备份：目录删除由结构化计划与审计兜底）
         var safety = await _writeDefense
             .Begin(path, null, FileOperationType.Delete, "deleting")
             .Then(_writeDefense.RejectUncPath)
             .Then(_writeDefense.ResolveSandboxAsync)
             .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-        if (safety.Rejection is not null) return safety.Rejection;
-
+        if (safety.Rejection is not null) return (path, safety.Rejection);
         var target = safety.Context.ResolvedPath;
         var policyRejection = DeletionPathPolicy.Evaluate(target, _fs.GetCurrentDirectory());
-        if (policyRejection is not null) return BuildDeletePathError(target, policyRejection);
-        var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(target, _fs.GetCurrentDirectory());
+        return policyRejection is not null ? (target, BuildDeletePathError(target, policyRejection)) : (target, null);
+    }
 
+    private (DeletionPlan Plan, ToolResult? Error) BuildPlanForDeletePath(string target, bool recursive, bool isBuildArtifact) {
         DeletionPlan plan;
         try {
             plan = BuildDeletionPlan(_fs, target, recursive,
                 isBuildArtifact ? int.MaxValue : FeatureFlagCatalog.GetInt("DeletionScanMaxFiles"),
                 isBuildArtifact ? 120_000 : FeatureFlagCatalog.GetInt("DeletionScanBudgetMs"));
         } catch (UnauthorizedAccessException) {
-            return BuildDeletePathError(target, "枚举不完整：访问被拒绝（权限不足），已阻断删除。");
+            return (null!, BuildDeletePathError(target, "枚举不完整：访问被拒绝（权限不足），已阻断删除。"));
         } catch (IOException ex) {
-            return BuildDeletePathError(target, $"枚举不完整：{ex.Message}，已阻断删除。");
+            return (null!, BuildDeletePathError(target, $"枚举不完整：{ex.Message}，已阻断删除。"));
         }
+        return plan.Error is not null ? (plan, BuildDeletePathError(target, plan.Error, plan)) : (plan, null);
+    }
 
-        if (plan.Error is not null) return BuildDeletePathError(target, plan.Error, plan);
-
-        var job = DeletionJob.Create(plan, dry_run, isBuildArtifact, DeletionChannel.DeletePath);
-        job.MarkEvaluated();
+    private async Task<ToolResult?> EvaluateAndAuthorizePathDeleteAsync(string target, string path, bool recursive, string? reason, DeletionPlan plan, DeletionJob job, bool isBuildArtifact, bool dry_run, string? expected_fingerprint, CancellationToken cancellationToken) {
         var facts = ToDeletionFacts(plan, isBuildArtifact);
-        var gate = DeletionHardGate.Evaluate(
-            facts,
+        var gate = DeletionHardGate.Evaluate(facts,
             FeatureFlagCatalog.GetLong("DeletionWarnBytes"),
             FeatureFlagCatalog.GetInt("DeletionMaxFiles"),
             FeatureFlagCatalog.GetLong("DeletionCautionBytes"));
         if (dry_run) {
             job.MarkPreview();
-            return ToolResultBuilder.Success()
-                .WithText(BuildDryRunText(plan, isBuildArtifact, gate.Verdict == DeletionGateVerdict.Allow ? null : gate.Reason))
-                .Build();
+            return ToolResultBuilder.Success().WithText(BuildDryRunText(plan, isBuildArtifact, gate.Verdict == DeletionGateVerdict.Allow ? null : gate.Reason)).Build();
         }
         if (gate.Verdict == DeletionGateVerdict.Block) {
             job.MarkRejected(gate.Reason, DeletionRejectionKind.HardGate);
-            await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:" + gate.Reason, cancellationToken)
-                .ConfigureAwait(false);
+            await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:" + gate.Reason, cancellationToken).ConfigureAwait(false);
             return BuildDeletePathError(target, gate.Reason, plan);
         }
-
-        // 指纹可选断言：提供但与当前事实不一致 → 回显新事实，不执行（防清单漂移）。
         if (!string.IsNullOrWhiteSpace(expected_fingerprint) && !MatchesExpectedFingerprint(expected_fingerprint, plan)) {
             job.MarkAwaitingSelfConfirm();
             job.MarkBackToPreview("指纹与当前事实不一致");
-            await WriteDeletionAuditAsync(target, recursive, reason, plan,
-                0, 0, 0, 0, "Blocked:self-confirm", cancellationToken).ConfigureAwait(false);
+            await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:self-confirm", cancellationToken).ConfigureAwait(false);
             return ToolResultBuilder.Success().WithText(BuildSelfConfirmText(plan, expected_fingerprint)).Build();
         }
+        return await AuthorizePathDeletionAsync(target, path, recursive, reason, plan, job, dry_run, cancellationToken).ConfigureAwait(false);
+    }
 
-        // 授权闸门：人类 Ask 批准直接执行；无人值守由主管审核；其余需人类授权。
+    private async Task<ToolResult?> AuthorizePathDeletionAsync(string target, string path, bool recursive, string? reason, DeletionPlan plan, DeletionJob job, bool dry_run, CancellationToken cancellationToken) {
         if (PermissionApprovalScope.Source == PermissionGrantSource.Human) {
             job.MarkAwaitingApproval("人类在权限确认中批准", DeletionApprovalKind.Human);
             job.MarkApproved();
-        } else if (PermissionModeScope.IsUnattended) {
-            var supervisorResult = await ReviewUnattendedDeletionAsync(job, "delete_path", reason,
-                BuildDeletePathArguments(path, recursive, dry_run), cancellationToken).ConfigureAwait(false);
-            if (supervisorResult is not null) return supervisorResult;
-
-        } else {
-            job.MarkAwaitingApproval("等待人类在权限确认中批准");
-            await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:approval", cancellationToken)
-                .ConfigureAwait(false);
-            return BuildApprovalRequiredMessage(job);
+            return null;
         }
+        if (PermissionModeScope.IsUnattended) {
+            return await ReviewUnattendedDeletionAsync(job, "delete_path", reason,
+                BuildDeletePathArguments(path, recursive, dry_run), cancellationToken).ConfigureAwait(false);
+        }
+        job.MarkAwaitingApproval("等待人类在权限确认中批准");
+        await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:approval", cancellationToken).ConfigureAwait(false);
+        return BuildApprovalRequiredMessage(job);
+    }
 
-        // 编译产物可再生，用户明确要求直接物理删除，不进入回收站。
+    private async Task<ToolResult> ExecutePathDeletionAsync(string target, string path, bool recursive, string? reason, DeletionPlan plan, DeletionJob job, bool isBuildArtifact, CancellationToken cancellationToken) {
         if (isBuildArtifact) {
             job.MarkExecuting(DeletionExecutionState.BuildArtifact);
             var buildResult = await DeleteBuildArtifactAsync(plan, reason, cancellationToken).ConfigureAwait(false);
             CompleteJob(job, buildResult);
             return buildResult;
         }
-
-        // 默认软删除：先移入隔离区，保留期后再物理清除；移动失败不回退为物理删除。
         if (FeatureFlagCatalog.GetBool("DeletionSoftDelete")) {
             job.MarkExecuting(DeletionExecutionState.SoftDelete);
             var softResult = await SoftDeletePathAsync(target, recursive, reason, plan, cancellationToken).ConfigureAwait(false);
@@ -123,54 +127,42 @@ public partial class FileToolHandlers {
             return softResult;
         }
         job.MarkExecuting(DeletionExecutionState.Physical);
+        return await ExecutePhysicalPathDeleteAsync(target, recursive, reason, plan, job, cancellationToken).ConfigureAwait(false);
+    }
 
+    private async Task<ToolResult> ExecutePhysicalPathDeleteAsync(string target, bool recursive, string? reason, DeletionPlan plan, DeletionJob job, CancellationToken cancellationToken) {
         var deletedFiles = 0;
         var deletedDirectories = 0;
         var failures = new List<string>();
         foreach (var file in plan.Files) {
-            try {
-                _fs.DeleteFile(file.Path);
-                deletedFiles++;
-            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-                failures.Add($"{file.Path}: {ex.Message}");
-            }
+            try { _fs.DeleteFile(file.Path); deletedFiles++; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failures.Add($"{file.Path}: {ex.Message}"); }
         }
-
-        // 目录按深度降序删除（先删最深层，最后删目标根）
-        var directories = plan.Directories.OrderByDescending(static dir => dir.Length).ToList();
-        foreach (var directory in directories) {
-            try {
-                _fs.DeleteDirectory(directory, recursive: false);
-                deletedDirectories++;
-            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-                failures.Add($"{directory}: {ex.Message}");
-            }
+        foreach (var directory in plan.Directories.OrderByDescending(static dir => dir.Length).ToList()) {
+            try { _fs.DeleteDirectory(directory, recursive: false); deletedDirectories++; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failures.Add($"{directory}: {ex.Message}"); }
         }
-
         var remaining = CountRemaining(_fs, target, plan.IsDirectory);
         var result = failures.Count == 0 && remaining == 0 ? "Success" : "Partial";
-        await WriteDeletionAuditAsync(target, recursive, reason, plan,
-            deletedFiles, deletedDirectories, failures.Count, remaining, result, cancellationToken).ConfigureAwait(false);
+        await WriteDeletionAuditAsync(target, recursive, reason, plan, deletedFiles, deletedDirectories, failures.Count, remaining, result, cancellationToken).ConfigureAwait(false);
+        return BuildPhysicalDeleteResult(target, job, plan, deletedFiles, deletedDirectories, remaining, failures);
+    }
 
+    private static ToolResult BuildPhysicalDeleteResult(string target, DeletionJob job, DeletionPlan plan, int deletedFiles, int deletedDirectories, int remaining, List<string> failures) {
         var summary = BuildPlanSummary(plan);
         if (failures.Count == 0 && remaining == 0) {
             job.MarkVerified();
             return ToolResultBuilder.Success()
-                .WithText($"删除完成：{summary}\n- 已删除文件：{deletedFiles}\n- 已删除目录：{deletedDirectories}\n- 残留：0")
-                .Build();
+                .WithText($"删除完成：{summary}\n- 已删除文件：{deletedFiles}\n- 已删除目录：{deletedDirectories}\n- 残留：0").Build();
         }
-
         job.MarkPartial($"失败 {failures.Count}，残留 {remaining}");
-
         var failureText = failures.Count == 0 ? "(无)" : string.Join("\n", failures.Select(static item => "  - " + item));
         var message = $"删除未完全成功：{summary}\n- 已删除文件：{deletedFiles}\n- 已删除目录：{deletedDirectories}"
             + $"\n- 失败：{failures.Count}\n{failureText}\n- 残留对象：{remaining}";
-        return ToolResultBuilder.Error()
-            .WithText(message)
+        return ToolResultBuilder.Error().WithText(message)
             .WithDiagnostic(ToolDiagnostic.Create("DeletePathPartial", message,
                 [new DiagnosticDetail("target", target), new DiagnosticDetail("remaining", remaining.ToString(CultureInfo.InvariantCulture))],
-                ["检查失败清单中的锁定/权限问题；残留对象需人工复核后再删除。"]))
-            .Build();
+                ["检查失败清单中的锁定/权限问题；残留对象需人工复核后再删除。"])).Build();
     }
 
 

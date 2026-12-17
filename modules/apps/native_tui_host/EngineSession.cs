@@ -180,152 +180,123 @@ public sealed class EngineSession : IAsyncDisposable {
             var checker = await ResolvePermissionCheckerAsync(engine.Services).ConfigureAwait(false);
             var fastMode = engine.Services.GetService<IFastModeService>();
             askBridge.AttachNotificationQueue(engine.Services.GetService<IAgentNotificationQueue>());
-            // ADR 0165 — 会话身份跨查询共享，主代理改为**每查询新建**（见回合执行器）：
-            // AgentBase 持有可变的 CurrentInput/_context/ChatHistory/Status/Output，
-            // 两条查询并发共用同一实例会互覆输入、交错写历史（事件归因正确但内容错误）。
             var sessionObjectId = new Session().ObjectId;
-
-            // M8-5 命令交互回调桥 — 回调管道随回合执行器闭包传递（Bind 前回调为 null 安全降级，
-            // Program 在 shell 构造后 Bind：/clear → 清滚动区、/exit → 主循环结束）
-            var commandCallbacks = new TuiCommandCallbacks();
-
-            // S8 confirm 闭环 — 命令确认回调走 TuiPermissionBridge TCS 桥（复用权限对话框模态，
-            // 两档映射 Allow/AlwaysAllow → true；shell 未绑定时 bridge 自动 Deny → false 安全降级）。
-            // prompt/readPassword 组装期 null（无 shell 可挂模态）— 交互模式 Program 在 shell 构造后
-            // BindInteractions 重绑为 ReplShell 命令对话框同步桥（prompt 明文 / readPassword 密文遮蔽，
-            // TASK065 F2b 已接；组装期 null = 命令侧默认空输入降级）。
-            commandCallbacks.BindInteractions(
-                confirm: message => MapConfirmResult(permissionBridge.Confirm(CommandConfirmToolName, message).Action),
-                prompt: null,
-                readPassword: null,
-                beginSessionPicker: null);
-
-            // M8-8 后台任务事件泵 — 订阅 ForkCompleted/TeammateCompleted 直推 consumer
-            // （绕开回合作用域 SubAgentEventChannel 的 idle 丢弃 gap）；两面任一可解析即建泵
-            var forkManager = engine.Services.GetService<IForkSubAgentManager>();
-            var teammateExecutor = engine.Services.GetService<IInProcessTeammateTaskExecutor>();
-            // ADR 0177: Shell 后台任务也进同一面板 —— 用户能在前台看见并掐死，不必等主代理决定
-            var shellRegistry = engine.Services.GetService<ISystemActuatorRegistry>();
-            // ADR 0173/0177：托管工具任务是"模型调了个长跑工具、结果还没回来"的那一类，
-            // 不进同一面板的话用户在 TUI 里既看不见也停不掉
-            var toolTaskHost = engine.Services.GetService<IToolTaskHost>();
-            BackgroundTaskEventPump? backgroundPump = null;
-            if (forkManager is not null || teammateExecutor is not null || shellRegistry is not null || toolTaskHost is not null) {
-                backgroundPump = new BackgroundTaskEventPump(
-                    forkManager, teammateExecutor, shellRegistry: shellRegistry, toolTaskHost: toolTaskHost);
-            }
-
-            // TUI 需要完整聊天服务 — ChatService 为 null 时无法运行
-            if (engine.ChatService is null)
-                throw new InvalidOperationException("TUI 模式需要聊天服务，但 ChatService 为 null");
+            var commandCallbacks = CreateCommandCallbacks(permissionBridge);
+            var backgroundPump = CreateBackgroundPump(engine.Services);
+            if (engine.ChatService is null) throw new InvalidOperationException("TUI 模式需要聊天服务，但 ChatService 为 null");
             var chatService = engine.ChatService;
-
-            // ADR 0165 — 每条查询新建 SessionController，消费器来自该查询自身的 per-query consumer；
-            // SessionStart hook 标记跨查询共享，保证会话级一次性语义。
-            // TASK135 B2 — 取容器单例（ClearCommand 显式跑完 clear 版 hook 后 MarkRan 同一实例，
-            // 新代首个查询才不会重复跑 startup 版）
             var sessionStartHookState = engine.Services.GetService<JoinCode.Abstractions.Interfaces.ISessionStartHookState>()
                 ?? new JoinCode.Adapters.SessionStartHookState();
-
-            // G3 D8 — 新会话启动器（ADR 0167：从「清当前桶」改为「会话翻页」）：
-            // 生成新 sessionId + SwitchSession + 写 meta，旧代的消息与 transcript 原样留在旧目录。
-            // 在途查询按 ChatQueryScope.SessionId 继续写旧代，新提交落新代。
-            // ReleaseOldBucket=false：这里拿不到可靠的在途查询数，误回收会让在途回合写进重建的空桶。
-            async Task StartNewConversationAsync() {
-                var contextManager = engine.Services.GetService<IChatContextManager>();
-                if (contextManager is null) {
-                    // 极简宿主降级为原语义（清内存）
-                    await chatService.ClearHistoryAsync(CancellationToken.None).ConfigureAwait(false);
-                    return;
-                }
-
-                await global::Core.Context.SessionEpochSwitcher.BeginNewAsync(
-                    contextManager,
-                    engine.Services.GetService<ITranscriptService>(),
-                    new global::Core.Context.SessionEpochOptions {
-                        ProjectPath = Environment.CurrentDirectory,
-                        ReleaseOldBucket = false,
-                    },
-                    logger: engine.Services.GetService<ILogger<EngineSession>>(),
-                    cancellationToken: CancellationToken.None).ConfigureAwait(false);
-            }
-
-            // ADR 0171 / 0177：TUI 必须登记唤醒目标，否则后台事件恒 NoTarget，主代理永远不会被叫醒决策。
-            // 会话 ID 在 /clear 后会换代，所以在每轮开始前按当前 ChatContextManager.SessionId 重新登记一次。
-            var wakeRegistry = engine.Services.GetService<IAgentWakeTargetRegistry>();
-            EngineTurnClient? turnClientRef = null;
-            TuiAgentWakeTarget? wakeTarget = null;
-            void EnsureWakeTarget() {
-                if (wakeRegistry is null || turnClientRef is null)
-                    return;
-                var wakeSessionId = engine.Services.GetService<IChatContextManager>()?.SessionId ?? engine.SessionId;
-                if (string.IsNullOrWhiteSpace(wakeSessionId))
-                    return;
-                wakeTarget ??= new TuiAgentWakeTarget(turnClientRef);
-                wakeRegistry.Register(wakeSessionId, wakeTarget);
-            }
-
-            var client = new EngineTurnClient(
-                (input, consumer, turnCt) => {
-                    EnsureWakeTarget();
-                    // TASK064 斜杠命令分流（对齐 CliSession.ProcessInputAsync：/ 开头或帮助别名 ? 走命令执行不进 LLM）
-                    if (JoinCode.ChatCommands.SlashCommandInput.IsCommandInput(input)) {
-                        return DispatchSlashCommandAsync(engine.Services, input, consumer, commandCallbacks, turnCt);
-                    }
-
-                    var controller = new SessionController(
-                        chatService, consumer, new TurnDiffService(),
-                        engine.Services.GetService<IChatContextManager>()?.SessionId ?? engine.SessionId,
-                        engine.Services,
-                        mainAgent: EngineAgentFactory.CreateMainAgent(engine.Services, sessionObjectId),
-                        sessionStartHookState: sessionStartHookState);
-                    return RunTurnAsync(controller, input, turnCt);
-                },
-                BuildPermissionModeApplier(checker),
-                backgroundPump,
-                StartNewConversationAsync);
-
-            turnClientRef = client;
-            EnsureWakeTarget();
-
+            var client = CreateTurnClient(engine, chatService, checker, backgroundPump, commandCallbacks, sessionStartHookState, sessionObjectId);
             if (backgroundPump is not null) {
                 backgroundPump.Bind(client.Consumer);
                 await backgroundPump.StartAsync().ConfigureAwait(false);
             }
-
-            // ADR 0177 需求⑤：睡眠恢复要主动告知用户"AI 已感知"——
-            // 否则用户看到"任务已运行 3 小时"会误以为卡死/超时，实际活跃预算只走了几分钟。
             var toolMap = engine.Services.GetService<Services.SystemActuator.SessionToolMap>();
             if (toolMap is not null && backgroundPump is not null) {
 #pragma warning disable JCC9313 // 事件装配层：TUI 宿主生命周期与进程一致，事件源随会话销毁
                 toolMap.Clock.SuspendedDetected += gap => backgroundPump.PublishSystemNotice(
                     BackgroundEventTexts.SuspendedNotice(gap));
 #pragma warning restore JCC9313
-            }
 
-            // TASK188 — Hub 模式下本地 Provider.ApiKey 恒为空（凭据由 Hub 持有），登录门判据取 /config/default 的
-            // loggedIn；探测失败（Hub 瞬时无响应）默认 true — 宁可让请求自己报 400 引导，也不能误拦已配置用户。
-            bool loggedIn;
-            string? credentialHint = null;
-            string? credentialShortHint = null;
-            if (IsHubConfig(engine.Config)) {
-                var credential = await HubSessionProbe.TryGetCredentialAsync(cancellationToken).ConfigureAwait(false);
-                loggedIn = credential.LoggedIn ?? true;
-                credentialHint = credential.CredentialHint;
-                credentialShortHint = credential.CredentialShortHint;
-            } else {
-                loggedIn = !string.IsNullOrWhiteSpace(engine.Config?.Provider?.ApiKey);
             }
-
+            var login = await ResolveLoginStatusAsync(engine, cancellationToken).ConfigureAwait(false);
             var session = new EngineSession(
                 engine, client, permissionBridge, askBridge, checker, fastMode, commandCallbacks, backgroundPump,
-                loggedIn, credentialHint, credentialShortHint);
-            client.Enqueue(BuildSessionInfoEvent(checker, fastMode, engine.Config, loggedIn, credentialHint, credentialShortHint));
+                login.LoggedIn, login.CredentialHint, login.CredentialShortHint);
+            client.Enqueue(BuildSessionInfoEvent(checker, fastMode, engine.Config, login.LoggedIn, login.CredentialHint, login.CredentialShortHint));
             return session;
         } catch {
             await engine.Host.DisposeAsync().ConfigureAwait(false);
             throw;
         }
+    }
+
+    private sealed class LoginStatus {
+        internal bool LoggedIn;
+        internal string? CredentialHint;
+        internal string? CredentialShortHint;
+    }
+
+    private static TuiCommandCallbacks CreateCommandCallbacks(TuiPermissionBridge permissionBridge) {
+        var commandCallbacks = new TuiCommandCallbacks();
+        commandCallbacks.BindInteractions(
+            confirm: message => MapConfirmResult(permissionBridge.Confirm(CommandConfirmToolName, message).Action),
+            prompt: null,
+            readPassword: null,
+            beginSessionPicker: null);
+        return commandCallbacks;
+    }
+
+    private static BackgroundTaskEventPump? CreateBackgroundPump(IServiceProvider services) {
+        var forkManager = services.GetService<IForkSubAgentManager>();
+        var teammateExecutor = services.GetService<IInProcessTeammateTaskExecutor>();
+        var shellRegistry = services.GetService<ISystemActuatorRegistry>();
+        var toolTaskHost = services.GetService<IToolTaskHost>();
+        if (forkManager is null && teammateExecutor is null && shellRegistry is null && toolTaskHost is null) return null;
+        return new BackgroundTaskEventPump(forkManager, teammateExecutor, shellRegistry: shellRegistry, toolTaskHost: toolTaskHost);
+    }
+
+    private static async Task StartNewConversationAsync(EngineSessionFactory.Result engine, IChatService chatService) {
+        var contextManager = engine.Services.GetService<IChatContextManager>();
+        if (contextManager is null) {
+            await chatService.ClearHistoryAsync(CancellationToken.None).ConfigureAwait(false);
+            return;
+        }
+        await global::Core.Context.SessionEpochSwitcher.BeginNewAsync(
+            contextManager,
+            engine.Services.GetService<ITranscriptService>(),
+            new global::Core.Context.SessionEpochOptions {
+                ProjectPath = Environment.CurrentDirectory,
+                ReleaseOldBucket = false,
+            },
+            logger: engine.Services.GetService<ILogger<EngineSession>>(),
+            cancellationToken: CancellationToken.None).ConfigureAwait(false);
+    }
+
+    private static EngineTurnClient CreateTurnClient(EngineSessionFactory.Result engine, IChatService chatService, PermissionChecker? checker, BackgroundTaskEventPump? backgroundPump, TuiCommandCallbacks commandCallbacks, JoinCode.Abstractions.Interfaces.ISessionStartHookState sessionStartHookState, ObjectId sessionObjectId) {
+        var wakeRegistry = engine.Services.GetService<IAgentWakeTargetRegistry>();
+        EngineTurnClient? turnClientRef = null;
+        TuiAgentWakeTarget? wakeTarget = null;
+        void EnsureWakeTarget() {
+            if (wakeRegistry is null || turnClientRef is null) return;
+            var wakeSessionId = engine.Services.GetService<IChatContextManager>()?.SessionId ?? engine.SessionId;
+            if (string.IsNullOrWhiteSpace(wakeSessionId)) return;
+            wakeTarget ??= new TuiAgentWakeTarget(turnClientRef);
+            wakeRegistry.Register(wakeSessionId, wakeTarget);
+        }
+        var client = new EngineTurnClient(
+            (input, consumer, turnCt) => {
+                EnsureWakeTarget();
+                if (JoinCode.ChatCommands.SlashCommandInput.IsCommandInput(input)) {
+                    return DispatchSlashCommandAsync(engine.Services, input, consumer, commandCallbacks, turnCt);
+                }
+                var controller = new SessionController(
+                    chatService, consumer, new TurnDiffService(),
+                    engine.Services.GetService<IChatContextManager>()?.SessionId ?? engine.SessionId,
+                    engine.Services,
+                    mainAgent: EngineAgentFactory.CreateMainAgent(engine.Services, sessionObjectId),
+                    sessionStartHookState: sessionStartHookState);
+                return RunTurnAsync(controller, input, turnCt);
+            },
+            BuildPermissionModeApplier(checker),
+            backgroundPump,
+            () => StartNewConversationAsync(engine, chatService));
+        turnClientRef = client;
+        EnsureWakeTarget();
+        return client;
+    }
+
+    private static async Task<LoginStatus> ResolveLoginStatusAsync(EngineSessionFactory.Result engine, CancellationToken cancellationToken) {
+        if (!IsHubConfig(engine.Config)) {
+            return new LoginStatus { LoggedIn = !string.IsNullOrWhiteSpace(engine.Config?.Provider?.ApiKey) };
+        }
+        var credential = await HubSessionProbe.TryGetCredentialAsync(cancellationToken).ConfigureAwait(false);
+        return new LoginStatus {
+            LoggedIn = credential.LoggedIn ?? true,
+            CredentialHint = credential.CredentialHint,
+            CredentialShortHint = credential.CredentialShortHint
+        };
     }
 
     /// <summary>解析引擎权限检查器（等模式/安全闸初始化完成；未注册返回 null — 降级为仅展示默认值）。</summary>

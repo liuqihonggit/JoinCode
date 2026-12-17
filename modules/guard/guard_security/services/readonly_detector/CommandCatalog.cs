@@ -86,10 +86,15 @@ internal sealed class CommandCatalog : ICommandCatalog {
     // === 以下方法从 ReadOnlyCommandDetector.GitFlags.cs 和 NonGitFlags.cs 迁移 ===
     // === BuildCommandAllowlist + 所有 Build*SafeFlags 工厂方法 + Check*Dangerous 回调方法 ===
 
-private static FrozenDictionary<string, CommandConfig> BuildCommandAllowlist() {
+    private static FrozenDictionary<string, CommandConfig> BuildCommandAllowlist() {
         var builder = new Dictionary<string, CommandConfig>(StringComparer.OrdinalIgnoreCase);
+        RegisterTextCommands(builder);
+        RegisterProcessAndSearchCommands(builder);
+        RegisterGitCommands(builder);
+        return builder.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
 
-        // file 命令
+    private static void RegisterTextCommands(Dictionary<string, CommandConfig> builder) {
         builder["file"] = new CommandConfig(NonGitFlagBuilders.BuildFileSafeFlags());
 
         // sort 命令
@@ -143,7 +148,9 @@ private static FrozenDictionary<string, CommandConfig> BuildCommandAllowlist() {
         builder["date"] = new CommandConfig(NonGitFlagBuilders.BuildDateSafeFlags(),
             AdditionalDangerousCallback: NonGitFlagBuilders.CheckDateDangerous);
 
-        // hostname 命令（阻止位置参数）
+    }
+
+    private static void RegisterProcessAndSearchCommands(Dictionary<string, CommandConfig> builder) {
         builder["hostname"] = new CommandConfig(NonGitFlagBuilders.BuildHostnameSafeFlags(),
             Regex: new Regex(@"^hostname(?:\s+(?:-[a-zA-Z]|--[a-zA-Z-]+))*\s*$", RegexOptions.Compiled));
 
@@ -188,7 +195,9 @@ private static FrozenDictionary<string, CommandConfig> BuildCommandAllowlist() {
         builder["pyright"] = new CommandConfig(NonGitFlagBuilders.BuildPyrightSafeFlags(),
             RespectsDoubleDash: false,
             AdditionalDangerousCallback: NonGitFlagBuilders.CheckPyrightDangerous);
+    }
 
+    private static void RegisterGitCommands(Dictionary<string, CommandConfig> builder) {
         // git 只读子命令 — 对齐 TS GIT_READ_ONLY_COMMANDS（24个独立注册，每个子命令有专属安全标志）
         builder["git diff"] = new CommandConfig(GitFlagBuilders.BuildGitDiffSafeFlags());
         builder["git log"] = new CommandConfig(GitFlagBuilders.BuildGitLogSafeFlags());
@@ -225,7 +234,5 @@ private static FrozenDictionary<string, CommandConfig> BuildCommandAllowlist() {
         builder["git verify-pack"] = new CommandConfig(GitFlagBuilders.BuildGitVerifyPackSafeFlags());
         builder["git annotate"] = new CommandConfig(GitFlagBuilders.BuildGitAnnotateSafeFlags());
         builder["git name-rev"] = new CommandConfig(GitFlagBuilders.BuildGitNameRevSafeFlags());
-
-        return builder.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
 }

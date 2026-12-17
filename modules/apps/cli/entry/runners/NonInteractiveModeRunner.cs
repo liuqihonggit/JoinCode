@@ -156,87 +156,72 @@ internal static class NonInteractiveModeRunner {
             .Use(sp.GetRequiredService<NonInteractiveExitCleanupStep>())
             .OnError(OnPipelineError)
             .Build();
-
         await initPipeline.ExecuteAsync(context, ct).ConfigureAwait(false);
         if (context.ExitCode != 0) {
-            // 初始化失败（缺 API Key / 会话建不起来）→ 与单发模式同样直接退出，不进回合循环
             Diag.WriteLine($"[RUN] stream-json init failed, exitCode={context.ExitCode}");
             WriteResultMessage(context);
             return context.ExitCode;
         }
-
         using var stdin = new StreamReader(Console.OpenStandardInput(), System.Text.Encoding.UTF8);
         using var turnCancellation = new TurnCancellation();
-        // TASK143：权限模式应用器 — 与 bridge_serve 共用同一份解析/应用/失败文案。
-        // 解析失败（引擎未注册 IPermissionChecker）时为 null，控制行会回 error 而不是静默成功。
+        var controlPlane = await CreateSdkControlPlaneAsync(sp, ct).ConfigureAwait(false);
+        var lines = System.Threading.Channels.Channel.CreateBounded<Cli.Output.SdkStreamInputLine>(
+            new System.Threading.Channels.BoundedChannelOptions(256) { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.Wait });
+        var readerTask = Task.Run(() => ReadStdinLoopAsync(stdin, lines.Writer, controlPlane, turnCancellation, ct), ct);
+        var (sawSuccess, lastExit) = await RunStreamTurnLoopAsync(context, sp, lines.Reader, turnCancellation, ct).ConfigureAwait(false);
+        await readerTask.ConfigureAwait(false);
+        await cleanupPipeline.ExecuteAsync(context, ct).ConfigureAwait(false);
+        Diag.WriteLine($"[RUN] stream-json loop done, sawSuccess={sawSuccess}, lastExit={lastExit}");
+        if (ct.IsCancellationRequested && !sawSuccess && lastExit == 0) return (int)ExitCode.Interrupted;
+        return sawSuccess ? 0 : lastExit;
+    }
+
+    private static async Task<Cli.Output.SdkControlPlane> CreateSdkControlPlaneAsync(IServiceProvider sp, CancellationToken ct) {
         var permissionModeApplier = PermissionModeApplierFactory.Create(
             await PermissionModeApplierFactory.ResolveAsync(sp).ConfigureAwait(false));
-        // TASK148 Phase 1：控制行统一走控制面 —— subtype 分派、缺字段判定、未实现拒绝、
-        // 「必须回包」兜底都在 SdkControlPlane 内，读循环只负责取消在途回合与写出。
-        // TASK150：set_model 与 /model 共用同一条写回通道（FastModeService.SetPrimaryModel
-        // 原地改内核持有的 ProviderConfig.ModelId），所以下一轮请求直接生效。
-        var controlPlane = Cli.Output.SdkControlPlane.CreateDefault(
+        ct.ThrowIfCancellationRequested();
+        return Cli.Output.SdkControlPlane.CreateDefault(
             permissionModeApplier is null ? null : mode => permissionModeApplier(mode)?.ToValue(),
             Cli.Output.SdkModelSwitchApplier.Create(sp));
-        // 有界邮箱：SDK 客户端连发多条时背压到 stdin 读取，避免无限堆积（S5 门禁亦禁止 unbounded）。
-        var lines = System.Threading.Channels.Channel.CreateBounded<Cli.Output.SdkStreamInputLine>(
-            new System.Threading.Channels.BoundedChannelOptions(256) {
-                SingleReader = true,
-                SingleWriter = true,
-                FullMode = System.Threading.Channels.BoundedChannelFullMode.Wait,
-            });
+    }
 
-        // TASK142-B：stdin 读取必须独立于回合执行 —— 否则 interrupt 要等当前回合跑完才被读到，
-        // "打断在途查询"就成了空话。控制行在生产端直接取消当前 CTS 并回 control_response；
-        // 用户行入 Channel，由消费端逐回合串行执行（SDK 的 batch 语义不在此引入并发）。
-        var readerTask = Task.Run(async () => {
-            try {
-                while (!ct.IsCancellationRequested) {
-                    var line = await stdin.ReadLineAsync(ct).ConfigureAwait(false);
-                    if (line is null)
-                        break;
-
-                    var parsed = Cli.Output.SdkStreamInputParser.Interpret(line);
-                    // 控制行：一次分发决定「取消 / 诊断 / 应答」三种副作用，应答必定写出
-                    // （outcome.Response 为 required，协议不变量由类型兜住）。
-                    if (parsed.Control is { } control) {
-                        var outcome = controlPlane.Dispatch(control);
-                        if (outcome.CancelActiveTurn)
-                            turnCancellation.CancelActive();
-                        if (outcome.Diagnostic is { } rejection)
-                            Console.Error.WriteLine($"[INPUT] {rejection}");
-                        WriteControlResponse(outcome.Response);
-                        Diag.WriteLine(
-                            $"[RUN] control {control.Subtype} -> {outcome.Response.Response.Subtype} ({control.RequestId})");
-                        continue;
-                    }
-                    if (parsed.Diagnostic is { } diagnostic) {
-                        // 诊断走 stderr：stdout 是纯协议流
-                        Console.Error.WriteLine(diagnostic);
-                        continue;
-                    }
-                    if (parsed.Text is null)
-                        continue;
-                    await lines.Writer.WriteAsync(parsed, ct).ConfigureAwait(false);
+    private static async Task ReadStdinLoopAsync(StreamReader stdin, System.Threading.Channels.ChannelWriter<Cli.Output.SdkStreamInputLine> writer, Cli.Output.SdkControlPlane controlPlane, TurnCancellation turnCancellation, CancellationToken ct) {
+        try {
+            while (!ct.IsCancellationRequested) {
+                var line = await stdin.ReadLineAsync(ct).ConfigureAwait(false);
+                if (line is null) break;
+                var parsed = Cli.Output.SdkStreamInputParser.Interpret(line);
+                if (parsed.Control is { } control) {
+                    var outcome = controlPlane.Dispatch(control);
+                    if (outcome.CancelActiveTurn) turnCancellation.CancelActive();
+                    if (outcome.Diagnostic is { } rejection) Console.Error.WriteLine($"[INPUT] {rejection}");
+                    WriteControlResponse(outcome.Response);
+                    Diag.WriteLine($"[RUN] control {control.Subtype} -> {outcome.Response.Response.Subtype} ({control.RequestId})");
+                    continue;
                 }
-            } catch (OperationCanceledException) {
-                // 正常收尾
-            } finally {
-                lines.Writer.TryComplete();
+                if (parsed.Diagnostic is { } diagnostic) {
+                    Console.Error.WriteLine(diagnostic);
+                    continue;
+                }
+                if (parsed.Text is null) continue;
+                await writer.WriteAsync(parsed, ct).ConfigureAwait(false);
             }
-        }, ct);
+        } catch (OperationCanceledException) {
+        } finally {
+            writer.TryComplete();
+        }
+    }
 
+    private static async Task<(bool SawSuccess, int LastExit)> RunStreamTurnLoopAsync(StartupContext context, IServiceProvider sp, System.Threading.Channels.ChannelReader<Cli.Output.SdkStreamInputLine> reader, TurnCancellation turnCancellation, CancellationToken ct) {
+        var turnPipeline = new PipelineBuilder<StartupContext>()
+            .Use(sp.GetRequiredService<NonInteractiveExecuteStep>())
+            .OnError(OnPipelineError)
+            .Build();
         var sawSuccess = false;
         var lastExit = 0;
-        await foreach (var parsed in lines.Reader.ReadAllAsync(ct).ConfigureAwait(false)) {
-            if (parsed.Text is not { } text)
-                continue;
-
-            // TASK142-A：bridge 父进程靠 stdout 的 type=user 行派生会话标题（OnFirstUserMessage）。
-            // 回显必须是「真人消息」形状 —— 不能带 isReplay（基准侧 extractUserMessageText 会跳过它）。
-            if (context.Options.ReplayUserMessages)
-                WriteReplayUserMessage(context, text);
-
+        await foreach (var parsed in reader.ReadAllAsync(ct).ConfigureAwait(false)) {
+            if (parsed.Text is not { } text) continue;
+            if (context.Options.ReplayUserMessages) WriteReplayUserMessage(context, text);
             ResetTurnState(context, text);
             using var turnCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             turnCancellation.SetActive(turnCts);
@@ -248,24 +233,12 @@ internal static class NonInteractiveModeRunner {
             } finally {
                 turnCancellation.ClearActive(turnCts);
             }
-            // 引擎把任务取消吞成「正常结束」（CliSession.StreamResponseAsync 的 WasCancelled 分支只记录不抛，
-            // 单发模式 Ctrl+C 不该算错误），所以只有 CTS 能证明本回合其实被打断。
-            // 不补这一步，SDK 客户端会把截断结果当成功 —— 真机实测：30 个 chunk 只发 2 个就断开，
-            // result 却是 success / is_error=false，客户端无法归因。
-            if (turnCts.IsCancellationRequested)
-                MarkInterrupted(context);
-
+            if (turnCts.IsCancellationRequested) MarkInterrupted(context);
             WriteResultMessage(context);
             lastExit = context.ExitCode;
             sawSuccess |= context.ExitCode == 0;
         }
-
-        await readerTask.ConfigureAwait(false);
-        await cleanupPipeline.ExecuteAsync(context, ct).ConfigureAwait(false);
-        Diag.WriteLine($"[RUN] stream-json loop done, sawSuccess={sawSuccess}, lastExit={lastExit}");
-        // 控制台取消打断的是整个进程：此时不再适用「至少一回合成功则 0」，以被打断回合的结果退出。
-        if (ct.IsCancellationRequested && !sawSuccess && lastExit == 0) return (int)ExitCode.Interrupted;
-        return sawSuccess ? 0 : lastExit;
+        return (sawSuccess, lastExit);
     }
 
     /// <summary>

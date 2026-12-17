@@ -122,160 +122,135 @@ public class SearchToolHandlers : OneShotCommandGroup {
         [McpToolOptions] GrepSearchOptions options,
         CancellationToken cancellationToken = default) {
         try {
-            var pattern = options.Pattern;
-            var path = options.Path;
-            var glob = options.Glob;
-            var output_mode = options.OutputMode;
-            var case_insensitive = options.CaseInsensitive;
-            var multiline = options.Multiline;
-            var file_type = options.FileType;
-            var before = options.Before;
-            var after = options.After;
-            var context = options.Context;
-            var line_numbers = options.LineNumbers;
-            var head_limit = options.HeadLimit;
-            var offset = options.Offset;
-
-            var validationError = ValidationHelper.CombineErrors(
-                ValidationHelper.ValidateRange(before, 0, 500, "before"),
-                ValidationHelper.ValidateRange(after, 0, 500, "after"),
-                ValidationHelper.ValidateRange(context, 0, 500, "context"),
-                ValidationHelper.ValidateRange(head_limit, 0, 10000, "head_limit"),
-                ValidationHelper.ValidateRange(offset, 0, 100000, "offset"));
-            if (validationError != null) {
-                var diag = BuildGrepValidationErrorDiagnostic(validationError);
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-
-            // 路径权限检查 — 对齐 TS checkReadPermissionForTool 9步决策链
-            var pathCheckResult = CheckSearchPathPermission(path);
-            if (pathCheckResult is not null)
-                return pathCheckResult;
-
-            // 输入验证: 路径存在性检查（对齐 TS GrepTool validateInput）
-            if (path is not null) {
-                var fullPath = _fileOperationService.GetFullPath(path);
-                if (!_fileOperationService.DirectoryExists(fullPath) && !_fileOperationService.FileExists(fullPath)) {
-                    var suggestion = _fileOperationService.SuggestPathUnderCwd(fullPath);
-                    var message = $"Path does not exist: {path}. Note: Current working directory is {_fileOperationService.GetCurrentDirectory()}.";
-                    message += suggestion is not null ? $" Did you mean {suggestion}?" : "";
-                    var diag = BuildGrepPathNotFoundDiagnostic(path, message, suggestion);
-                    return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-                }
-            }
-
-            // 获取 Read deny 排除模式 — 对齐 TS getFileReadIgnorePatterns
+            var validationResult = ValidateGrepOptions(options);
+            if (validationResult is not null) return validationResult;
             var denyPatterns = GetReadDenyPatterns();
-
-            var input = new GrepSearchInput {
-                Pattern = pattern,
-                Path = path,
-                Glob = glob,
-                OutputMode = SearchOutputModeExtensions.FromValue(output_mode) ?? SearchOutputMode.Files,
-                CaseInsensitive = case_insensitive,
-                FileType = file_type,
-                Multiline = multiline,
-                Before = before,
-                After = after,
-                Context = context,
-                LineNumbers = line_numbers,
-                HeadLimit = head_limit,
-                Offset = offset,
-                DenyPatterns = denyPatterns
-            };
-
-            using var timeoutCts = TimeoutHelper.CreateLinkedTimeout(cancellationToken, TimeSpan.FromSeconds(WorkflowConstants.Limits.SearchTimeoutSeconds));
-            var timeoutToken = timeoutCts.Token;
-
-            GrepSearchResult result;
-            try {
-                result = await _searchService.GrepSearchAsync(input, timeoutToken).ConfigureAwait(false);
-            } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
-                // 超时（非用户主动取消），对齐 TS RipgrepTimeoutError
-                RecordSearchMetrics(SearchToolNameEnumConstants.Grep, "timeout");
-                var diag = BuildGrepTimeoutDiagnostic();
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-
+            var input = BuildGrepSearchInput(options, denyPatterns);
+            var execution = await ExecuteGrepWithTimeoutAsync(input, cancellationToken).ConfigureAwait(false);
+            if (execution.ErrorResult is not null) return execution.ErrorResult;
+            var result = execution.Result ?? throw new InvalidOperationException("GrepSearch execution returned no result");
             if (!result.Success) {
                 RecordSearchMetrics(SearchToolNameEnumConstants.Grep, "failed");
                 var failDiag = BuildSearchFailedDiagnostic(SearchToolNameEnumConstants.Grep, result.ErrorMessage);
                 return ToolResultBuilder.Error().WithText(failDiag.FormattedMessage).WithDiagnostic(failDiag).Build();
             }
-
             if (result.NumFiles == 0) {
                 RecordSearchMetrics(SearchToolNameEnumConstants.Grep, "ok", 0);
-                var diagnostic = BuildGrepNoResultDiagnostic(pattern, path, case_insensitive);
+                var diagnostic = BuildGrepNoResultDiagnostic(options.Pattern, options.Path, options.CaseInsensitive);
                 return ToolResultBuilder.Success().WithText(diagnostic.FormattedMessage).WithDiagnostic(diagnostic).Build();
             }
-
-            var response = new StringBuilder(256);
-            var cwd = _fileOperationService.GetCurrentDirectory();
-
-            if (output_mode == "content" && !string.IsNullOrEmpty(result.Content)) {
-                response.Append(result.Content);
-
-                var paginationParts = new List<string>(2);
-                if (result.AppliedLimit.HasValue) {
-                    paginationParts.Add($"limit: {result.AppliedLimit.Value}");
-                }
-                if (result.AppliedOffset.HasValue && result.AppliedOffset.Value > 0) {
-                    paginationParts.Add($"offset: {result.AppliedOffset.Value}");
-                }
-
-                if (paginationParts.Count > 0) {
-                    response.AppendLine();
-                    response.AppendLine();
-                    response.Append($"[Showing results with pagination = {string.Join(", ", paginationParts)}]");
-                }
-            } else if (output_mode == "count") {
-                var occurrences = result.NumMatches ?? 0;
-                var files = result.NumFiles;
-                var occurrenceWord = occurrences == 1 ? "occurrence" : "occurrences";
-                var fileWord = files == 1 ? "file" : "files";
-
-                if (!string.IsNullOrEmpty(result.Content)) {
-                    response.AppendLine(result.Content);
-                    response.AppendLine();
-                }
-
-                response.Append($"Found {occurrences} total {occurrenceWord} across {files} {fileWord}.");
-
-                var countPaginationParts = new List<string>(2);
-                if (result.AppliedLimit.HasValue)
-                    countPaginationParts.Add($"limit: {result.AppliedLimit.Value}");
-                if (result.AppliedOffset.HasValue && result.AppliedOffset.Value > 0)
-                    countPaginationParts.Add($"offset: {result.AppliedOffset.Value}");
-                if (countPaginationParts.Count > 0)
-                    response.Append($" with pagination = {string.Join(", ", countPaginationParts)}");
-            } else {
-                var fileWord = result.NumFiles == 1 ? "file" : "files";
-                response.Append($"Found {result.NumFiles} {fileWord}");
-
-                var paginationParts = new List<string>(2);
-                if (result.AppliedLimit.HasValue) {
-                    paginationParts.Add($"limit: {result.AppliedLimit.Value}");
-                }
-                if (result.AppliedOffset.HasValue && result.AppliedOffset.Value > 0) {
-                    paginationParts.Add($"offset: {result.AppliedOffset.Value}");
-                }
-
-                if (paginationParts.Count > 0) {
-                    response.Append($" {string.Join(", ", paginationParts)}");
-                }
-
-                response.AppendLine();
-                foreach (var filename in result.Filenames) {
-                    var rel = DirectoryHelper.GetRelativePath(cwd, filename);
-                    response.AppendLine(rel.StartsWith("..", StringComparison.Ordinal) ? filename : rel);
-                }
-            }
-
+            var response = BuildGrepResponse(options.OutputMode, result);
             RecordSearchMetrics(SearchToolNameEnumConstants.Grep, "ok", result.NumFiles);
             return ToolResultTruncator.BuildWithSizeLimit(response, WorkflowConstants.Limits.GrepMaxResultSizeChars);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return ToolExceptionDiagnosticHelper.BuildErrorResult(SearchToolNameEnumConstants.Grep, ex, null, "pattern", options.Pattern, "path", options.Path ?? "(cwd)");
         }
+    }
+
+    private ToolResult? ValidateGrepOptions(GrepSearchOptions options) {
+        var validationError = ValidationHelper.CombineErrors(
+            ValidationHelper.ValidateRange(options.Before, 0, 500, "before"),
+            ValidationHelper.ValidateRange(options.After, 0, 500, "after"),
+            ValidationHelper.ValidateRange(options.Context, 0, 500, "context"),
+            ValidationHelper.ValidateRange(options.HeadLimit, 0, 10000, "head_limit"),
+            ValidationHelper.ValidateRange(options.Offset, 0, 100000, "offset"));
+        if (validationError != null) {
+            var diag = BuildGrepValidationErrorDiagnostic(validationError);
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        var pathCheckResult = CheckSearchPathPermission(options.Path);
+        if (pathCheckResult is not null) return pathCheckResult;
+        if (options.Path is null) return null;
+        var fullPath = _fileOperationService.GetFullPath(options.Path);
+        if (_fileOperationService.DirectoryExists(fullPath) || _fileOperationService.FileExists(fullPath)) return null;
+        var suggestion = _fileOperationService.SuggestPathUnderCwd(fullPath);
+        var message = $"Path does not exist: {options.Path}. Note: Current working directory is {_fileOperationService.GetCurrentDirectory()}.";
+        message += suggestion is not null ? $" Did you mean {suggestion}?" : "";
+        var pathDiag = BuildGrepPathNotFoundDiagnostic(options.Path, message, suggestion);
+        return ToolResultBuilder.Error().WithText(pathDiag.FormattedMessage).WithDiagnostic(pathDiag).Build();
+    }
+
+    private static GrepSearchInput BuildGrepSearchInput(GrepSearchOptions options, IReadOnlyList<string>? denyPatterns) => new() {
+        Pattern = options.Pattern,
+        Path = options.Path,
+        Glob = options.Glob,
+        OutputMode = SearchOutputModeExtensions.FromValue(options.OutputMode) ?? SearchOutputMode.Files,
+        CaseInsensitive = options.CaseInsensitive,
+        FileType = options.FileType,
+        Multiline = options.Multiline,
+        Before = options.Before,
+        After = options.After,
+        Context = options.Context,
+        LineNumbers = options.LineNumbers,
+        HeadLimit = options.HeadLimit,
+        Offset = options.Offset,
+        DenyPatterns = denyPatterns
+    };
+
+    private async Task<(GrepSearchResult? Result, ToolResult? ErrorResult)> ExecuteGrepWithTimeoutAsync(GrepSearchInput input, CancellationToken cancellationToken) {
+        using var timeoutCts = TimeoutHelper.CreateLinkedTimeout(cancellationToken, TimeSpan.FromSeconds(WorkflowConstants.Limits.SearchTimeoutSeconds));
+        try {
+            return (await _searchService.GrepSearchAsync(input, timeoutCts.Token).ConfigureAwait(false), null);
+        } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+            RecordSearchMetrics(SearchToolNameEnumConstants.Grep, "timeout");
+            var diag = BuildGrepTimeoutDiagnostic();
+            return (null, ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
+        }
+    }
+
+    private StringBuilder BuildGrepResponse(string outputMode, GrepSearchResult result) {
+        if (outputMode == "content" && !string.IsNullOrEmpty(result.Content)) return BuildGrepContentResponse(result);
+        if (outputMode == "count") return BuildGrepCountResponse(result);
+        return BuildGrepFilesResponse(result);
+    }
+
+    private static StringBuilder BuildGrepContentResponse(GrepSearchResult result) {
+        var response = new StringBuilder(256);
+        response.Append(result.Content);
+        var paginationParts = new List<string>(2);
+        if (result.AppliedLimit.HasValue) paginationParts.Add($"limit: {result.AppliedLimit.Value}");
+        if (result.AppliedOffset.HasValue && result.AppliedOffset.Value > 0) paginationParts.Add($"offset: {result.AppliedOffset.Value}");
+        if (paginationParts.Count > 0) {
+            response.AppendLine();
+            response.AppendLine();
+            response.Append($"[Showing results with pagination = {string.Join(", ", paginationParts)}]");
+        }
+        return response;
+    }
+
+    private static StringBuilder BuildGrepCountResponse(GrepSearchResult result) {
+        var response = new StringBuilder(256);
+        var occurrences = result.NumMatches ?? 0;
+        var files = result.NumFiles;
+        var occurrenceWord = occurrences == 1 ? "occurrence" : "occurrences";
+        var fileWord = files == 1 ? "file" : "files";
+        if (!string.IsNullOrEmpty(result.Content)) {
+            response.AppendLine(result.Content);
+            response.AppendLine();
+        }
+        response.Append($"Found {occurrences} total {occurrenceWord} across {files} {fileWord}.");
+        var countPaginationParts = new List<string>(2);
+        if (result.AppliedLimit.HasValue) countPaginationParts.Add($"limit: {result.AppliedLimit.Value}");
+        if (result.AppliedOffset.HasValue && result.AppliedOffset.Value > 0) countPaginationParts.Add($"offset: {result.AppliedOffset.Value}");
+        if (countPaginationParts.Count > 0) response.Append($" with pagination = {string.Join(", ", countPaginationParts)}");
+        return response;
+    }
+
+    private StringBuilder BuildGrepFilesResponse(GrepSearchResult result) {
+        var response = new StringBuilder(256);
+        var fileWord = result.NumFiles == 1 ? "file" : "files";
+        response.Append($"Found {result.NumFiles} {fileWord}");
+        var paginationParts = new List<string>(2);
+        if (result.AppliedLimit.HasValue) paginationParts.Add($"limit: {result.AppliedLimit.Value}");
+        if (result.AppliedOffset.HasValue && result.AppliedOffset.Value > 0) paginationParts.Add($"offset: {result.AppliedOffset.Value}");
+        if (paginationParts.Count > 0) response.Append($" {string.Join(", ", paginationParts)}");
+        response.AppendLine();
+        var cwd = _fileOperationService.GetCurrentDirectory();
+        foreach (var filename in result.Filenames) {
+            var rel = DirectoryHelper.GetRelativePath(cwd, filename);
+            response.AppendLine(rel.StartsWith("..", StringComparison.Ordinal) ? filename : rel);
+        }
+        return response;
     }
 
     /// <summary>

@@ -39,152 +39,83 @@ public static class ImageResizer {
     /// <returns>缩放/压缩后的结果</returns>
     public static async Task<ImageResizeResult> ResizeAsync(
         byte[] imageBuffer, long originalSize, string extension) {
-        if (imageBuffer.Length == 0)
-            throw new InvalidOperationException("[HND001] 图像文件为空（0 字节）");
-
+        if (imageBuffer.Length == 0) throw new InvalidOperationException("[HND001] 图像文件为空（0 字节）");
         try {
             using var bitmap = SKBitmap.Decode(imageBuffer);
-            if (bitmap is null)
-                throw new InvalidOperationException("无法解码图像");
-
+            if (bitmap is null) throw new InvalidOperationException("无法解码图像");
             var format = DetectImageFormat(imageBuffer);
             var mediaType = GetNormalizedMediaType(format, extension);
-
             var originalWidth = bitmap.Width;
             var originalHeight = bitmap.Height;
-
-            // 检查原始文件是否已满足约束
-            if (originalSize <= FileOperationConfig.ImageTargetRawSize &&
-                originalWidth <= FileOperationConfig.ImageMaxWidth &&
-                originalHeight <= FileOperationConfig.ImageMaxHeight) {
-                return new ImageResizeResult {
-                    Buffer = imageBuffer,
-                    MediaType = mediaType,
-                    OriginalWidth = originalWidth,
-                    OriginalHeight = originalHeight,
-                    DisplayWidth = originalWidth,
-                    DisplayHeight = originalHeight,
-                };
+            if (originalSize <= FileOperationConfig.ImageTargetRawSize && originalWidth <= FileOperationConfig.ImageMaxWidth && originalHeight <= FileOperationConfig.ImageMaxHeight) {
+                return BuildResult(imageBuffer, mediaType, originalWidth, originalHeight, originalWidth, originalHeight);
             }
-
-            var needsDimensionResize =
-                originalWidth > FileOperationConfig.ImageMaxWidth ||
-                originalHeight > FileOperationConfig.ImageMaxHeight;
+            var needsDimensionResize = originalWidth > FileOperationConfig.ImageMaxWidth || originalHeight > FileOperationConfig.ImageMaxHeight;
             var isPng = mediaType == "image/png";
-
-            // 尺寸在限制内但文件过大，先尝试压缩
             var needsCompressOnly = !needsDimensionResize && originalSize > FileOperationConfig.ImageTargetRawSize;
-
-            // PNG 先尝试 PNG 压缩（保留透明度）
-            if (needsCompressOnly && isPng) {
-                var pngCompressed = EncodeToPng(bitmap);
-                if (pngCompressed.Length <= FileOperationConfig.ImageTargetRawSize) {
-                    return new ImageResizeResult {
-                        Buffer = pngCompressed,
-                        MediaType = "image/png",
-                        OriginalWidth = originalWidth,
-                        OriginalHeight = originalHeight,
-                        DisplayWidth = originalWidth,
-                        DisplayHeight = originalHeight,
-                    };
-                }
-            }
-
-            // 渐进 JPEG 压缩
-            if (needsCompressOnly) {
-                foreach (var quality in new[] { 80, 60, 40, 20 }) {
-                    var compressed = EncodeToJpeg(bitmap, quality);
-                    if (compressed.Length <= FileOperationConfig.ImageTargetRawSize) {
-                        return new ImageResizeResult {
-                            Buffer = compressed,
-                            MediaType = "image/jpeg",
-                            OriginalWidth = originalWidth,
-                            OriginalHeight = originalHeight,
-                            DisplayWidth = originalWidth,
-                            DisplayHeight = originalHeight,
-                        };
-                    }
-                }
-                // 压缩不够，继续缩放
-            }
-
-            // 约束尺寸（保持宽高比）
-            var width = originalWidth;
-            var height = originalHeight;
-
-            if (width > FileOperationConfig.ImageMaxWidth) {
-                height = (int)Math.Round((double)height * FileOperationConfig.ImageMaxWidth / width);
-                width = FileOperationConfig.ImageMaxWidth;
-            }
-
-            if (height > FileOperationConfig.ImageMaxHeight) {
-                width = (int)Math.Round((double)width * FileOperationConfig.ImageMaxHeight / height);
-                height = FileOperationConfig.ImageMaxHeight;
-            }
-
-            // 缩放图像
+            var compressedOnly = TryCompressOnly(bitmap, needsCompressOnly, isPng, originalWidth, originalHeight);
+            if (compressedOnly is not null) return compressedOnly;
+            var (width, height) = ComputeTargetDimensions(originalWidth, originalHeight);
             using var resizedBitmap = ResizeBitmap(bitmap, width, height);
             var resizedBuffer = EncodeByFormat(resizedBitmap, format);
-
-            // 缩放后仍过大，尝试压缩
-            if (resizedBuffer.Length > FileOperationConfig.ImageTargetRawSize && isPng) {
-                var pngCompressed = EncodeToPng(resizedBitmap);
-                if (pngCompressed.Length <= FileOperationConfig.ImageTargetRawSize) {
-                    return new ImageResizeResult {
-                        Buffer = pngCompressed,
-                        MediaType = "image/png",
-                        OriginalWidth = originalWidth,
-                        OriginalHeight = originalHeight,
-                        DisplayWidth = width,
-                        DisplayHeight = height,
-                    };
-                }
-            }
-
-            // 渐进 JPEG 压缩
             if (resizedBuffer.Length > FileOperationConfig.ImageTargetRawSize) {
-                foreach (var quality in new[] { 80, 60, 40, 20 }) {
-                    var compressed = EncodeToJpeg(resizedBitmap, quality);
-                    if (compressed.Length <= FileOperationConfig.ImageTargetRawSize) {
-                        return new ImageResizeResult {
-                            Buffer = compressed,
-                            MediaType = "image/jpeg",
-                            OriginalWidth = originalWidth,
-                            OriginalHeight = originalHeight,
-                            DisplayWidth = width,
-                            DisplayHeight = height,
-                        };
-                    }
-                }
-
-                // 最终方案：更小尺寸 + 激进 JPEG 压缩
-                var smallerWidth = Math.Min(width, 1000);
-                var smallerHeight = (int)Math.Round((double)height * smallerWidth / Math.Max(width, 1));
-
-                using var finalBitmap = ResizeBitmap(bitmap, smallerWidth, smallerHeight);
-                var finalBuffer = EncodeToJpeg(finalBitmap, 20);
-                return new ImageResizeResult {
-                    Buffer = finalBuffer,
-                    MediaType = "image/jpeg",
-                    OriginalWidth = originalWidth,
-                    OriginalHeight = originalHeight,
-                    DisplayWidth = smallerWidth,
-                    DisplayHeight = smallerHeight,
-                };
+                return CompressResized(bitmap, resizedBitmap, resizedBuffer, isPng, originalWidth, originalHeight, width, height);
             }
-
-            return new ImageResizeResult {
-                Buffer = resizedBuffer,
-                MediaType = mediaType,
-                OriginalWidth = originalWidth,
-                OriginalHeight = originalHeight,
-                DisplayWidth = width,
-                DisplayHeight = height,
-            };
+            return BuildResult(resizedBuffer, mediaType, originalWidth, originalHeight, width, height);
         } catch (Exception) {
-            // 图像处理失败时的回退逻辑（对齐 TS catch 块）
             return await FallbackResizeAsync(imageBuffer, originalSize, extension).ConfigureAwait(false);
         }
+    }
+
+    private static ImageResizeResult BuildResult(byte[] buffer, string mediaType, int origWidth, int origHeight, int displayWidth, int displayHeight) => new() {
+        Buffer = buffer, MediaType = mediaType, OriginalWidth = origWidth, OriginalHeight = origHeight, DisplayWidth = displayWidth, DisplayHeight = displayHeight
+    };
+
+    private static ImageResizeResult? TryCompressOnly(SKBitmap bitmap, bool needsCompressOnly, bool isPng, int originalWidth, int originalHeight) {
+        if (needsCompressOnly && isPng) {
+            var pngCompressed = EncodeToPng(bitmap);
+            if (pngCompressed.Length <= FileOperationConfig.ImageTargetRawSize)
+                return BuildResult(pngCompressed, "image/png", originalWidth, originalHeight, originalWidth, originalHeight);
+        }
+        if (!needsCompressOnly) return null;
+        foreach (var quality in new[] { 80, 60, 40, 20 }) {
+            var compressed = EncodeToJpeg(bitmap, quality);
+            if (compressed.Length <= FileOperationConfig.ImageTargetRawSize)
+                return BuildResult(compressed, "image/jpeg", originalWidth, originalHeight, originalWidth, originalHeight);
+        }
+        return null;
+    }
+
+    private static (int Width, int Height) ComputeTargetDimensions(int originalWidth, int originalHeight) {
+        var width = originalWidth;
+        var height = originalHeight;
+        if (width > FileOperationConfig.ImageMaxWidth) {
+            height = (int)Math.Round((double)height * FileOperationConfig.ImageMaxWidth / width);
+            width = FileOperationConfig.ImageMaxWidth;
+        }
+        if (height > FileOperationConfig.ImageMaxHeight) {
+            width = (int)Math.Round((double)width * FileOperationConfig.ImageMaxHeight / height);
+            height = FileOperationConfig.ImageMaxHeight;
+        }
+        return (width, height);
+    }
+
+    private static ImageResizeResult CompressResized(SKBitmap bitmap, SKBitmap resizedBitmap, byte[] resizedBuffer, bool isPng, int originalWidth, int originalHeight, int width, int height) {
+        if (resizedBuffer.Length > FileOperationConfig.ImageTargetRawSize && isPng) {
+            var pngCompressed = EncodeToPng(resizedBitmap);
+            if (pngCompressed.Length <= FileOperationConfig.ImageTargetRawSize)
+                return BuildResult(pngCompressed, "image/png", originalWidth, originalHeight, width, height);
+        }
+        foreach (var quality in new[] { 80, 60, 40, 20 }) {
+            var compressed = EncodeToJpeg(resizedBitmap, quality);
+            if (compressed.Length <= FileOperationConfig.ImageTargetRawSize)
+                return BuildResult(compressed, "image/jpeg", originalWidth, originalHeight, width, height);
+        }
+        var smallerWidth = Math.Min(width, 1000);
+        var smallerHeight = (int)Math.Round((double)height * smallerWidth / Math.Max(width, 1));
+        using var finalBitmap = ResizeBitmap(bitmap, smallerWidth, smallerHeight);
+        var finalBuffer = EncodeToJpeg(finalBitmap, 20);
+        return BuildResult(finalBuffer, "image/jpeg", originalWidth, originalHeight, smallerWidth, smallerHeight);
     }
 
     /// <summary>

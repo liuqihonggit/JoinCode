@@ -38,83 +38,87 @@ public sealed class EngineApplicationBuilder {
         };
 
         return Host.CreateDefaultBuilder()
-            .ConfigureServices((_, services) => {
-                services.AddSingleton(config);
-                // 视角1 #3: 注册 CommandLineOptions 为单例，供 PermissionConfig 后配置读取
-                services.AddSingleton(options);
-
-                // 时钟测试接缝（TASK164 §5.3）：引擎容器与 CLI 桥接容器共用 ClockSeam 这一个解析点。
-                // 未设置 JCC_TEST_CLOCK_* 时注册的是 TimeProvider.System，与不注册等价；设置后
-                // 引擎侧任何构造参数为 TimeProvider 的服务都会拿到测试时钟，而不是各自回退系统时钟。
-                services.AddSingleton(Infrastructure.Time.ClockSeam.Current);
-
-                // SkipChatServices=true 且未 SkipToolFilter 时默认只注册 gh_* 工具 — jcc gh 等元命令不需要 file/shell/search 等工具；
-                // 但 mcp_call 要执行「任意一个」工具，由调用方经 ToolNameFilter 指定放行的工具名（只构造那一个 handler）。
-                // mcp serve 需要暴露所有工具给外部客户端，设 SkipToolFilter=true 跳过过滤
-                if (options.Skip.ChatServices && !options.Skip.ToolFilter) {
-                    if (options.ToolNameFilter is { } requested) {
-                        services.AddSingleton<Func<string, bool>>(name =>
-                            name.StartsWith("gh_", StringComparison.OrdinalIgnoreCase) || requested(name));
-                    } else {
-                        services.AddSingleton<Func<string, bool>>(static name => name.StartsWith("gh_", StringComparison.OrdinalIgnoreCase));
-                    }
-                }
-
-                foreach (var module in _modules) {
-                    var sw = PerfTimer.Start($"  ConfigureServices {module.GetType().Name}");
-                    module.ConfigureServices(services, context);
-                    sw?.Stop();
-                }
-
-                // 视角1 #3: 后配置 PermissionConfig，合并 --allowed-tools / --disallowed-tools CLI 参数
-                // 决策: 使用 IOptions 后配置模式，在 Guard 模块的默认配置之后追加，不破坏封装
-                // 替代方案已否决: 修改 Guard 模块接口（破坏组件边界）
-                services.AddOptions<NetworkRetryOptions>();
-                services.AddOptions<PermissionConfig>()
-                    .Configure<CommandLineOptions>((permConfig, cliOptions) => {
-                        if (cliOptions.Tools.Allowed is { Count: > 0 }) {
-                            foreach (var tool in cliOptions.Tools.Allowed) {
-                                if (!permConfig.AutoApprovedTools.ContainsKey(tool)) {
-                                    permConfig.AutoApprovedTools = permConfig.AutoApprovedTools.Upsert(new ToolPermissionRule { ToolName = tool, Description = "From CLI --allowed-tools" });
-                                }
-                            }
-                            Diag.WriteLine($"[MAIN] --allowed-tools 合并 {cliOptions.Tools.Allowed.Count} 个工具到 PermissionConfig.AutoApprovedTools");
-                        }
-
-                        if (cliOptions.Tools.Denied is { Count: > 0 }) {
-                            foreach (var tool in cliOptions.Tools.Denied) {
-                                if (!permConfig.AutoRejectedTools.ContainsKey(tool)) {
-                                    permConfig.AutoRejectedTools = permConfig.AutoRejectedTools.Upsert(new ToolPermissionRule { ToolName = tool, Description = "From CLI --disallowed-tools" });
-                                }
-                            }
-                            Diag.WriteLine($"[MAIN] --disallowed-tools 合并 {cliOptions.Tools.Denied.Count} 个工具到 PermissionConfig.AutoRejectedTools");
-                        }
-                    });
-            })
-            .ConfigureLogging(logging => {
-                // ADR 0100: 清除 Host.CreateDefaultBuilder() 的默认 AddConsole，避免绕过宿主表现层
-                logging.ClearProviders();
-                if (loggerProvider is not null)
-                    logging.AddProvider(loggerProvider);
-                else
-                    // Bug 13 修复：AddConsole 默认写 stdout，污染 JSON 输出。设 LogToStandardErrorThreshold=Trace 使全部日志走 stderr
-                    logging.AddConsole(consoleOptions => {
-                        consoleOptions.FormatterName = "simple";
-                        consoleOptions.LogToStandardErrorThreshold = LogLevel.Trace;
-                    });
-
-                var minLevelStr = Environment.GetEnvironmentVariable(JccEnvVar.LogLevel.ToValue());
-                var minLevel = minLevelStr switch {
-                    "Trace" => LogLevel.Trace,
-                    "Debug" => LogLevel.Debug,
-                    "Information" => LogLevel.Information,
-                    "Warning" => LogLevel.Warning,
-                    "Error" => LogLevel.Error,
-                    _ => LogLevel.Warning
-                };
-                logging.SetMinimumLevel(minLevel);
-            })
+            .ConfigureServices((_, services) => RegisterServices(services, config, options, context))
+            .ConfigureLogging(logging => ConfigureLoggingProviders(logging, loggerProvider))
             .Build();
+    }
+
+    private void RegisterServices(IServiceCollection services, WorkflowConfig config, CommandLineOptions options, AppModuleContext context) {
+        services.AddSingleton(config);
+        // 视角1 #3: 注册 CommandLineOptions 为单例，供 PermissionConfig 后配置读取
+        services.AddSingleton(options);
+
+        // 时钟测试接缝（TASK164 §5.3）：引擎容器与 CLI 桥接容器共用 ClockSeam 这一个解析点。
+        // 未设置 JCC_TEST_CLOCK_* 时注册的是 TimeProvider.System，与不注册等价；设置后
+        // 引擎侧任何构造参数为 TimeProvider 的服务都会拿到测试时钟，而不是各自回退系统时钟。
+        services.AddSingleton(Infrastructure.Time.ClockSeam.Current);
+
+        // SkipChatServices=true 且未 SkipToolFilter 时默认只注册 gh_* 工具 — jcc gh 等元命令不需要 file/shell/search 等工具；
+        // 但 mcp_call 要执行「任意一个」工具，由调用方经 ToolNameFilter 指定放行的工具名（只构造那一个 handler）。
+        // mcp serve 需要暴露所有工具给外部客户端，设 SkipToolFilter=true 跳过过滤
+        if (options.Skip.ChatServices && !options.Skip.ToolFilter) {
+            if (options.ToolNameFilter is { } requested) {
+                services.AddSingleton<Func<string, bool>>(name =>
+                    name.StartsWith("gh_", StringComparison.OrdinalIgnoreCase) || requested(name));
+            } else {
+                services.AddSingleton<Func<string, bool>>(static name => name.StartsWith("gh_", StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
+        foreach (var module in _modules) {
+            var sw = PerfTimer.Start($"  ConfigureServices {module.GetType().Name}");
+            module.ConfigureServices(services, context);
+            sw?.Stop();
+        }
+
+        // 视角1 #3: 后配置 PermissionConfig，合并 --allowed-tools / --disallowed-tools CLI 参数
+        // 决策: 使用 IOptions 后配置模式，在 Guard 模块的默认配置之后追加，不破坏封装
+        // 替代方案已否决: 修改 Guard 模块接口（破坏组件边界）
+        services.AddOptions<NetworkRetryOptions>();
+        services.AddOptions<PermissionConfig>()
+            .Configure<CommandLineOptions>((permConfig, cliOptions) => {
+                if (cliOptions.Tools.Allowed is { Count: > 0 }) {
+                    foreach (var tool in cliOptions.Tools.Allowed) {
+                        if (!permConfig.AutoApprovedTools.ContainsKey(tool)) {
+                            permConfig.AutoApprovedTools = permConfig.AutoApprovedTools.Upsert(new ToolPermissionRule { ToolName = tool, Description = "From CLI --allowed-tools" });
+                        }
+                    }
+                    Diag.WriteLine($"[MAIN] --allowed-tools 合并 {cliOptions.Tools.Allowed.Count} 个工具到 PermissionConfig.AutoApprovedTools");
+                }
+
+                if (cliOptions.Tools.Denied is { Count: > 0 }) {
+                    foreach (var tool in cliOptions.Tools.Denied) {
+                        if (!permConfig.AutoRejectedTools.ContainsKey(tool)) {
+                            permConfig.AutoRejectedTools = permConfig.AutoRejectedTools.Upsert(new ToolPermissionRule { ToolName = tool, Description = "From CLI --disallowed-tools" });
+                        }
+                    }
+                    Diag.WriteLine($"[MAIN] --disallowed-tools 合并 {cliOptions.Tools.Denied.Count} 个工具到 PermissionConfig.AutoRejectedTools");
+                }
+            });
+    }
+
+    private static void ConfigureLoggingProviders(ILoggingBuilder logging, ILoggerProvider? loggerProvider) {
+        // ADR 0100: 清除 Host.CreateDefaultBuilder() 的默认 AddConsole，避免绕过宿主表现层
+        logging.ClearProviders();
+        if (loggerProvider is not null)
+            logging.AddProvider(loggerProvider);
+        else
+            // Bug 13 修复：AddConsole 默认写 stdout，污染 JSON 输出。设 LogToStandardErrorThreshold=Trace 使全部日志走 stderr
+            logging.AddConsole(consoleOptions => {
+                consoleOptions.FormatterName = "simple";
+                consoleOptions.LogToStandardErrorThreshold = LogLevel.Trace;
+            });
+
+        var minLevelStr = Environment.GetEnvironmentVariable(JccEnvVar.LogLevel.ToValue());
+        var minLevel = minLevelStr switch {
+            "Trace" => LogLevel.Trace,
+            "Debug" => LogLevel.Debug,
+            "Information" => LogLevel.Information,
+            "Warning" => LogLevel.Warning,
+            "Error" => LogLevel.Error,
+            _ => LogLevel.Warning
+        };
+        logging.SetMinimumLevel(minLevel);
     }
 
     /// <summary>

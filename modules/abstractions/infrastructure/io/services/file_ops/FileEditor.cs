@@ -42,32 +42,17 @@ public sealed class FileEditor {
         var normalizedPath2 = FileSystemPathNormalizer.Normalize(_fs, filePath);
 
         try {
-            if (!_fs.FileExists(normalizedPath2)) {
-                return FileEditResult.FailureResult(normalizedPath2, oldString, newString,
-                    FileSuggestionHelper.BuildFileNotFoundDiagnostic(normalizedPath2, _fs));
-            }
-
-            var fileLength = _fs.GetFileLength(normalizedPath2);
-            const long maxEditFileSize = 1024L * 1024 * 1024;
-            if (fileLength > maxEditFileSize) {
-                return FileEditResult.FailureResult(normalizedPath2, oldString, newString,
-                    $"File too large ({fileLength} bytes) to edit. Maximum editable file size is 1 GB");
-            }
+            var validationFailure = ValidateEditableFile(normalizedPath2, oldString, newString);
+            if (validationFailure is not null) return validationFailure;
 
             var (originalContent, hasCrlf, fileEncoding) = await ReadFileWithLineEndingDetectionAsync(normalizedPath2, cancellationToken).ConfigureAwait(false);
 
             var (normalizedOld, normalizedNew, normalizedContent) = FileEditTextOps.NormalizeForMatch(oldString, newString, originalContent);
 
             // Step 1: Try exact match, then findActualString (quote normalization), then desanitize
-            var actualOldString = FileEditTextOps.FindActualString(normalizedContent, normalizedOld);
-
-            if (actualOldString is null) {
-                // Try desanitizing the old_string (reverse API sanitization of XML tags)
-                var (actual, old, newStr) = TryDesanitizeMatch(normalizedContent, normalizedOld, normalizedNew);
-                actualOldString = actual;
-                normalizedOld = old;
-                normalizedNew = newStr;
-            }
+            var (actualOldString, matchedOld, matchedNew) = ResolveActualOldString(normalizedContent, normalizedOld, normalizedNew);
+            normalizedOld = matchedOld;
+            normalizedNew = matchedNew;
 
             if (actualOldString is null) {
                 var diagnostic = EditDiagnosticBuilder.BuildDiagnostic(normalizedContent, normalizedOld);
@@ -99,22 +84,57 @@ public sealed class FileEditor {
                 normalizedPath2,
                 replaceCount);
 
-            return FileEditResult.SuccessResult(
-                normalizedPath2,
-                oldString,
-                newString,
-                originalContent,
-                updatedContent,
-                replaceCount,
-                StructuredPatchGenerator.Generate(normalizedPath2, originalContent, updatedContent, cancellationToken: cancellationToken));
+            return BuildEditSuccessResult(normalizedPath2, oldString, newString, originalContent, updatedContent, replaceCount, cancellationToken);
         } catch (Exception ex) {
             _logger?.LogError(ex, "Edit file failed: {FilePath}", normalizedPath2);
-            var diagnostic = ToolDiagnostic.Create("EditFailed",
-                $"编辑文件失败: {ex.Message}",
-                [new DiagnosticDetail("filePath", normalizedPath2), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
-                ["检查文件权限、是否被其他进程锁定。"]);
-            return FileEditResult.FailureResult(normalizedPath2, oldString, newString, diagnostic);
+            return BuildEditExceptionResult(normalizedPath2, oldString, newString, ex);
         }
+    }
+
+    private FileEditResult? ValidateEditableFile(string normalizedPath, string oldString, string newString) {
+        if (!_fs.FileExists(normalizedPath)) {
+            return FileEditResult.FailureResult(normalizedPath, oldString, newString,
+                FileSuggestionHelper.BuildFileNotFoundDiagnostic(normalizedPath, _fs));
+        }
+
+        var fileLength = _fs.GetFileLength(normalizedPath);
+        const long maxEditFileSize = 1024L * 1024 * 1024;
+        if (fileLength > maxEditFileSize) {
+            return FileEditResult.FailureResult(normalizedPath, oldString, newString,
+                $"File too large ({fileLength} bytes) to edit. Maximum editable file size is 1 GB");
+        }
+        return null;
+    }
+
+    private static (string? ActualOldString, string NormalizedOld, string NormalizedNew) ResolveActualOldString(
+        string normalizedContent, string normalizedOld, string normalizedNew) {
+        var actualOldString = FileEditTextOps.FindActualString(normalizedContent, normalizedOld);
+        if (actualOldString is null) {
+            // Try desanitizing the old_string (reverse API sanitization of XML tags)
+            var (actual, old, newStr) = TryDesanitizeMatch(normalizedContent, normalizedOld, normalizedNew);
+            return (actual, old, newStr);
+        }
+        return (actualOldString, normalizedOld, normalizedNew);
+    }
+
+    private static FileEditResult BuildEditSuccessResult(
+        string normalizedPath, string oldString, string newString, string originalContent,
+        string updatedContent, int replaceCount, CancellationToken cancellationToken) =>
+        FileEditResult.SuccessResult(
+            normalizedPath,
+            oldString,
+            newString,
+            originalContent,
+            updatedContent,
+            replaceCount,
+            StructuredPatchGenerator.Generate(normalizedPath, originalContent, updatedContent, cancellationToken: cancellationToken));
+
+    private static FileEditResult BuildEditExceptionResult(string normalizedPath, string oldString, string newString, Exception ex) {
+        var diagnostic = ToolDiagnostic.Create("EditFailed",
+            $"编辑文件失败: {ex.Message}",
+            [new DiagnosticDetail("filePath", normalizedPath), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
+            ["检查文件权限、是否被其他进程锁定。"]);
+        return FileEditResult.FailureResult(normalizedPath, oldString, newString, diagnostic);
     }
 
     /// <summary>

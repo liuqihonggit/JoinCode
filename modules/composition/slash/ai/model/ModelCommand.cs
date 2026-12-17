@@ -35,6 +35,12 @@ public sealed class ModelCommand : ChatCommandBase {
             return Task.FromResult(ChatCommandResult.Continue());
         }
 
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /model list；/model <model-id>；/model info；/model default");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+
         if (string.IsNullOrEmpty(args)) {
             return ShowModelPickerAsync(context);
         }

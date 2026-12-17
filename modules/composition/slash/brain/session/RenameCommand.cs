@@ -20,6 +20,18 @@ public sealed class RenameCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        // --help 不能被写成会话名（会真的把会话改名成 --help）
+        if (ChatCommandBase.IsHelpFlag(newName)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("为当前会话设置一个新的名称");
+            return ChatCommandResult.Continue();
+        }
+
+        if (newName.StartsWith('-')) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {newName}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         if (string.IsNullOrWhiteSpace(context.SessionId)) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}当前无活跃会话，无法重命名；请先开始对话或运行 /resume 恢复会话{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();

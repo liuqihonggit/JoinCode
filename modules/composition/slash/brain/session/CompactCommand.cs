@@ -27,6 +27,11 @@ public sealed class CompactCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         // 对齐 TS: customInstructions = args.trim()
         var customInstructions = GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(customInstructions)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("压缩对话上下文；可选自定义摘要指令，例如 /compact 聚焦代码变更要点");
+            return ChatCommandResult.Continue();
+        }
         var eventConsumer = context.GetCommandServices().EventConsumer;
 
         var history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);

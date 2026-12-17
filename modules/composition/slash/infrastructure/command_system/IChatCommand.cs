@@ -218,6 +218,10 @@ public abstract class ChatCommandBase : IChatCommand {
         return true;
     }
 
+    /// <summary>是否显式求帮助（-h/--help）— 不能被当成业务参数/自由正文送给模型或落盘。</summary>
+    internal static bool IsHelpFlag(string? args) =>
+        args is not null && args.Trim() is JccCliArgEnumConstants.HelpAlias__h or JccCliArgEnumConstants.Help;
+
     /// <summary>
     /// 剥离整串外层成对引号 — 用户按 shell 习惯给带空格路径/命令加引号时，引号不应进入实际取值
     /// （<c>/add-dir "C:\my dir"</c> 的引号只是手输分隔符）。

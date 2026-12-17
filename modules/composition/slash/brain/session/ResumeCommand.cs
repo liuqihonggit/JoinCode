@@ -30,12 +30,18 @@ public sealed class ResumeCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文。</param>
     /// <returns>命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("按会话 ID 或标题关键词恢复会话；省略参数进入会话选择器");
+            return ChatCommandResult.Continue();
+        }
+
         var fs = context.GetCommandServices().FileSystem;
         if (!fs.DirectoryExists(SessionsPath)) {
             DirectoryHelper.EnsureDirectoryExists(fs, SessionsPath);
         }
 
-        var args = GetNormalizedArgs(context);
         if (!string.IsNullOrWhiteSpace(args)) {
             // 标题搜索词可含空格：只取第一个词会让 /resume my project 搜 "my"，永远匹配不到真实标题
             var searchTerm = args.Trim();

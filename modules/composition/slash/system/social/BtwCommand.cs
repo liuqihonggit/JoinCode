@@ -39,7 +39,7 @@ public sealed class BtwCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var question = ChatCommandBase.GetNormalizedArgs(context);
 
-        if (string.IsNullOrEmpty(question)) {
+        if (string.IsNullOrEmpty(question) || ChatCommandBase.IsHelpFlag(question)) {
             TerminalHelper.WriteLine("用法: /btw <question>");
             TerminalHelper.WriteLine("快速向 AI 提一个侧边问题，不影响当前对话上下文");
             TerminalHelper.NewLine();

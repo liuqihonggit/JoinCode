@@ -12,6 +12,17 @@ public sealed class ForkCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文。</param>
     /// <returns>命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var customTitle = ChatCommandBase.GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(customTitle)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("创建当前对话的分支；省略 name 时从首条用户消息推导分支标题");
+            return ChatCommandResult.Continue();
+        }
+        if (customTitle.StartsWith('-')) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {customTitle}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         var transcriptService = ChatCommandBase.GetService<JoinCode.Abstractions.Interfaces.ITranscriptService>(context, typeof(JoinCode.Abstractions.Interfaces.ITranscriptService));
 
         if (transcriptService is null) {
@@ -24,8 +35,6 @@ public sealed class ForkCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}当前无活跃会话{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
-
-        var customTitle = ChatCommandBase.GetNormalizedArgs(context);
 
         try {
             var entries = await transcriptService.LoadTranscriptAsync(

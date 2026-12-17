@@ -797,3 +797,32 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `/statusline format --help` 落盘防护以单测 `SetAsync` 未调用为准；桥探针仅验证输出，未比对隔离 appdata 中既有（此前探针写入的）settings 内容。
 - 其余命令（如 `/session --help`、`/debug-log` 等）对未知 `--help` 仍按「未知操作/未知参数 + 支持清单」处理；本批只修「会落盘、会触发业务链路或与错误语义冲突」的命令。
 - 探针均使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`，未触碰用户真实会话与配置。
+
+## 17. 续批十三（2026-12-18 记忆子系统走查，基于 #1078 后）
+
+### 17.1 问题清单（152–154）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 152 | 新进程 `/memory list` 能看到磁盘记忆，但 `/memory stats`、`/memory health` 报“总记忆数 0”，且 `/memory add` 会用空内存表覆盖磁盘聚合快照导致旧记忆从快照消失 | `MemoryStore.InitializeAsync` 改为首次访问惰性加载一次（`Lazy<Task>` + 可取消等待）；`MemoryManagementService` 的统计、扫描、健康、增删改查、归档/恢复、历史检索与日志接口统一先 `await InitializeAsync` |
+| 153 | `/memory search no-such-keyword-xyz` 返回全部记忆（相关度 0.5/0.4）：无关键词/标签/标题命中时仍把老化分（默认下限 0.1）按 50% 混入总分，正分通过过滤 | `MemoryRelevanceSelector.ScoreMemory` 在语义分清零时直接返回 0，不再让老化分下限兜底；既有 boost 单测补齐命中基线，新增真实 `MemoryAgeCalculator` 无匹配返回空的回归测试 |
+| 154 | `/memory search 持久化` 搜不到内容含“批十三持久化验证”的记忆（仅按空白分词求交集）；结果尾部“共找到 2 条相关记忆”实际打印的是候选总数，展示只有 1 条 | 查询词含 CJK 时改用内容/标题子串包含判定；结果计数改用 `RelevantMemories.Count`；补充中文子串与计数断言单测 |
+
+### 17.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 记忆快照启动加载 | MemoryStore.InitializeAsync / MemoryManagementService | ✅ | 桥探针新进程：`/memory list` 2 条 → `/memory stats` `总记忆数：2` / `平均健康分：50.0` → `/memory health` `总记忆数：2` / `健康度：50.0/100`；新进程再次 `/memory list` 旧记忆 + 新记忆共 2 条（快照未覆盖），`memories.json` 条目 `['探索测试内容', '批十三持久化验证']` |
+| 无匹配不再返回记忆 | MemoryRelevanceSelector.ScoreMemory | ✅ | 桥探针：`/memory search no-such-keyword-xyz` → `未找到相关记忆`；`/memory search 持久化` → `[87ddf38a67ae48bd] [User]   相关度：0.7`、`匹配原因：内容匹配`、`共找到 1 条相关记忆`；`/memory search probe` → `匹配原因：标签匹配`、`共找到 1 条相关记忆` |
+| 回归测试 | 本批全部 | ✅ | `Vault.Memdir.Tests` 496/496；`Composition.Tests` 1604/1604；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致`；JoinCode 编译 0 警告 0 错误 |
+
+### 17.3 提交记录（续批十三）
+
+- `9c8a7869c` fix: 记忆统计与健康检查首次访问加载磁盘快照
+- `3539ab809` fix: 记忆搜索排除无关项并支持中文关键词
+
+### 17.4 未验证路径 / 残余风险
+
+- `/memory health` 平均健康分 50.0 与行内健康分 50 为四舍五入显示差异；健康分随记忆年龄变化，单测 fixture 通过 `accessCount` 提升到 50 阈值以上验证 `HealthyMemories == 1`。
+- `/stats`（默认 today）仍按 CostTracker 用量记录统计“会话数: 0”，`/stats --7d` 与 `/insights stats` 经会话文件扫描为 1；两者数据源口径不同（用量记录 vs 会话文件），本批未改动。
+- 探针使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`，未触碰用户真实会话与配置。

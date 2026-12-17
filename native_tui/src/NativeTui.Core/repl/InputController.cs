@@ -287,21 +287,22 @@ internal sealed class InputController(ReplShell host) {
                 return true;
             }
 
-            // S12 四域接线 — ctrl+shift+p 快速打开 / ctrl+shift+f 全局搜索触发键位
-            //（键位语义参考 ctrl+o/ctrl+g 先例；置于 Ctrl 字符分派之前 — HandleCtrlKey 的
-            // "p"/"f" case 是既有编辑/滚动语义，Shift 叠加位是触发判定的区分键；
-            // 忙时/输入中文本均可打开 — 对话框挂滚动区不打断回合、输入草稿保留）
-            if (ReplShell.IsQuickOpenTrigger(key))
-            {
-                host.BeginQuickOpen();
-                return true;
-            }
+            return TryHandleQuickPanelTriggers(key);
+    }
 
-            if (ReplShell.IsGlobalSearchTrigger(key))
-            {
-                host.BeginGlobalSearch();
-                return true;
-            }
+    private bool TryHandleQuickPanelTriggers(KeyPress key)
+    {
+        // S12 四域接线 — ctrl+shift+p 快速打开 / ctrl+shift+f 全局搜索触发键位
+        if (ReplShell.IsQuickOpenTrigger(key))
+        {
+            host.BeginQuickOpen();
+            return true;
+        }
+        if (ReplShell.IsGlobalSearchTrigger(key))
+        {
+            host.BeginGlobalSearch();
+            return true;
+        }
         return false;
     }
 

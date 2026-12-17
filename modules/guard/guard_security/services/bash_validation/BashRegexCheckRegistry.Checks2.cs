@@ -266,105 +266,89 @@ public static partial class BashRegexCheckRegistry {
     public static bool IsSafeHeredoc(string command) {
         if (!command.Contains("$(", StringComparison.Ordinal) || !command.Contains("<<", StringComparison.Ordinal))
             return false;
-
         var heredocPattern = new Regex(
             @"\$\(cat[ \t]*<<(-?)[ \t]*(?:'+([A-Za-z_]\w*)'+|\\([A-Za-z_]\w*))",
             RegexOptions.Compiled);
-
-        var safeHeredocs = new List<(int Start, int OperatorEnd, string Delimiter, bool IsDash)>();
-
-        foreach (Match match in heredocPattern.Matches(command)) {
-            var delimiter = match.Groups[2].Value;
-            if (string.IsNullOrEmpty(delimiter))
-                delimiter = match.Groups[3].Value;
-            if (string.IsNullOrEmpty(delimiter)) continue;
-
-            safeHeredocs.Add((match.Index, match.Index + match.Length, delimiter, match.Groups[1].Value == "-"));
-        }
-
+        var safeHeredocs = FindSafeHeredocMarkers(command, heredocPattern);
         if (safeHeredocs.Count == 0) return false;
-
         var verified = new List<(int Start, int End)>();
-
         foreach (var (start, operatorEnd, delimiter, isDash) in safeHeredocs) {
-            var afterOperator = command[operatorEnd..];
-            var openLineEnd = afterOperator.IndexOf('\n');
-            if (openLineEnd == -1) return false;
-
-            var openLineTail = afterOperator[..openLineEnd];
-            if (!Regex.IsMatch(openLineTail, @"^[ \t]*$")) return false;
-
-            var bodyStart = operatorEnd + openLineEnd + 1;
-            var body = command[bodyStart..];
-            var bodyLines = body.Split('\n');
-
-            var closingLineIdx = -1;
-            var closeParenLineIdx = -1;
-            var closeParenColIdx = -1;
-
-            for (var i = 0; i < bodyLines.Length; i++) {
-                var rawLine = bodyLines[i];
-                var line = isDash ? Regex.Replace(rawLine, @"^\t*", "") : rawLine;
-
-                if (line == delimiter) {
-                    closingLineIdx = i;
-                    if (i + 1 >= bodyLines.Length) return false;
-                    var parenMatch = Regex.Match(bodyLines[i + 1], @"^([ \t]*)\)");
-                    if (!parenMatch.Success) return false;
-                    closeParenLineIdx = i + 1;
-                    closeParenColIdx = parenMatch.Groups[1].Value.Length;
-                    break;
-                }
-
-                if (line.StartsWith(delimiter, StringComparison.Ordinal)) {
-                    var afterDelim = line[delimiter.Length..];
-                    var parenMatch2 = Regex.Match(afterDelim, @"^([ \t]*)\)");
-                    if (parenMatch2.Success) {
-                        closingLineIdx = i;
-                        closeParenLineIdx = i;
-                        var tabPrefix = isDash ? (Regex.Match(rawLine, @"^\t*").Value) : "";
-                        closeParenColIdx = tabPrefix.Length + delimiter.Length + parenMatch2.Groups[1].Value.Length;
-                        break;
-                    }
-                    if (Regex.IsMatch(afterDelim, @"^[)}`|&;(<>]"))
-                        return false;
-                }
-            }
-
-            if (closingLineIdx == -1) return false;
-
-            var endPos = bodyStart;
-            for (var i = 0; i < closeParenLineIdx; i++)
-                endPos += bodyLines[i].Length + 1;
-            endPos += closeParenColIdx + 1;
-
+            if (!TryVerifyHeredocRange(command, start, operatorEnd, delimiter, isDash, out var endPos)) return false;
             verified.Add((start, endPos));
         }
-
         for (var i = 0; i < verified.Count; i++) {
             for (var j = 0; j < verified.Count; j++) {
                 if (i == j) continue;
-                if (verified[j].Start > verified[i].Start && verified[j].Start < verified[i].End)
-                    return false;
+                if (verified[j].Start > verified[i].Start && verified[j].Start < verified[i].End) return false;
             }
         }
+        return IsSafeRemainingCommand(command, verified);
+    }
 
+    private static List<(int Start, int OperatorEnd, string Delimiter, bool IsDash)> FindSafeHeredocMarkers(string command, Regex heredocPattern) {
+        var safeHeredocs = new List<(int Start, int OperatorEnd, string Delimiter, bool IsDash)>();
+        foreach (Match match in heredocPattern.Matches(command)) {
+            var delimiter = match.Groups[2].Value;
+            if (string.IsNullOrEmpty(delimiter)) delimiter = match.Groups[3].Value;
+            if (string.IsNullOrEmpty(delimiter)) continue;
+            safeHeredocs.Add((match.Index, match.Index + match.Length, delimiter, match.Groups[1].Value == "-"));
+        }
+        return safeHeredocs;
+    }
+
+    private static bool TryVerifyHeredocRange(
+        string command, int start, int operatorEnd, string delimiter, bool isDash, out int endPos) {
+        endPos = 0;
+        var afterOperator = command[operatorEnd..];
+        var openLineEnd = afterOperator.IndexOf('\n');
+        if (openLineEnd == -1) return false;
+        if (!Regex.IsMatch(afterOperator[..openLineEnd], @"^[ \t]*$")) return false;
+        var bodyStart = operatorEnd + openLineEnd + 1;
+        var bodyLines = command[bodyStart..].Split('\n');
+        var closingLineIdx = -1;
+        var closeParenLineIdx = -1;
+        var closeParenColIdx = -1;
+        for (var i = 0; i < bodyLines.Length; i++) {
+            var rawLine = bodyLines[i];
+            var line = isDash ? Regex.Replace(rawLine, @"^\t*", "") : rawLine;
+            if (line == delimiter) {
+                closingLineIdx = i;
+                if (i + 1 >= bodyLines.Length) return false;
+                var parenMatch = Regex.Match(bodyLines[i + 1], @"^([ \t]*)\)");
+                if (!parenMatch.Success) return false;
+                closeParenLineIdx = i + 1;
+                closeParenColIdx = parenMatch.Groups[1].Value.Length;
+                break;
+            }
+            if (line.StartsWith(delimiter, StringComparison.Ordinal)) {
+                var afterDelim = line[delimiter.Length..];
+                var parenMatch2 = Regex.Match(afterDelim, @"^([ \t]*)\)");
+                if (parenMatch2.Success) {
+                    closingLineIdx = i;
+                    closeParenLineIdx = i;
+                    var tabPrefix = isDash ? Regex.Match(rawLine, @"^\t*").Value : "";
+                    closeParenColIdx = tabPrefix.Length + delimiter.Length + parenMatch2.Groups[1].Value.Length;
+                    break;
+                }
+                if (Regex.IsMatch(afterDelim, @"^[)}`|&;(<>]")) return false;
+            }
+        }
+        if (closingLineIdx == -1) return false;
+        endPos = bodyStart;
+        for (var i = 0; i < closeParenLineIdx; i++) endPos += bodyLines[i].Length + 1;
+        endPos += closeParenColIdx + 1;
+        return true;
+    }
+
+    private static bool IsSafeRemainingCommand(string command, List<(int Start, int End)> verified) {
         var remaining = command;
-        foreach (var (s, e) in verified.OrderByDescending(v => v.Start))
-            remaining = remaining[..s] + remaining[e..];
-
+        foreach (var (s, e) in verified.OrderByDescending(v => v.Start)) remaining = remaining[..s] + remaining[e..];
         var trimmedRemaining = remaining.Trim();
         if (trimmedRemaining.Length > 0) {
             var firstHeredocStart = verified.Min(v => v.Start);
-            var prefix = command[..firstHeredocStart];
-            if (prefix.Trim().Length == 0)
-                return false;
+            if (command[..firstHeredocStart].Trim().Length == 0) return false;
         }
-
-        if (!Regex.IsMatch(remaining, @"^[a-zA-Z0-9 \t""'.\-/_@=,:+~]*$"))
-            return false;
-
-        return true;
+        return Regex.IsMatch(remaining, @"^[a-zA-Z0-9 \t""'.\-/_@=,:+~]*$");
     }
 
     private static BashSecurityResult CheckMalformedTokenInjection(string command) {

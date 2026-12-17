@@ -14,100 +14,97 @@ internal static class SlashCallExecutor {
         }
         var cmdName = FlatSubCommandRouter.GetPositional(args, 0);
         if (string.IsNullOrEmpty(cmdName)) {
-            TerminalHelper.WriteError("用法: jcc slash_call <cmd> [key=value ... | <argsJson> | --args-file <path> | --args-stdin]");
-            TerminalHelper.WriteError("示例: jcc slash_call compact level=2");
-            TerminalHelper.WriteError("示例: jcc slash_call compact '{\"level\":2}'");
+            WriteSlashCallUsage();
             return 1;
         }
-
-        // 用户会连参数一起粘进来（jcc slash_call "/statusline off" / "/add-dir D:/other"）：
-        // 必须先按首个空格切出内联参数，再归一化命令名——否则 NormalizeNodeName 会把整串当路径取末段，
-        // "/add-dir D:/project/other" 会变成命令 /other。
-        string? inlineArgs = null;
-        var spaceIndex = cmdName.IndexOf(' ', StringComparison.Ordinal);
-        if (spaceIndex > 0) {
-            inlineArgs = cmdName[(spaceIndex + 1)..].Trim();
-            cmdName = cmdName[..spaceIndex];
-        }
-
-        cmdName = JoinCode.Abstractions.Tools.CliArgNormalizer.NormalizeNodeName(cmdName);
-
-        // --resume 会让斜杠命令跨会话执行；agent 会话内必须先过 base 策略（手工终端 Base.Manual 放行）。
-        if (FlatSubCommandRouter.GetOptionValue(args, "--resume") is not null
-            || FlatSubCommandRouter.GetOptionValue(args, "-r") is not null) {
-            var resumeDecision = CliBaseToolAuthorization.Authorize(
-                CliLauncherPolicyCatalog.SlashCall, CliLauncherPolicyCatalog.Resume);
-            if (!resumeDecision.Allowed) {
-                TerminalHelper.WriteError("[CLI-AUTH] denied");
-                TerminalHelper.WriteError($"launcher: jcc slash_call --resume");
-                TerminalHelper.WriteError($"layer: {resumeDecision.Layer}");
-                TerminalHelper.WriteError($"reason: {resumeDecision.Reason}");
-                return 1;
-            }
-        }
-
+        var (parsedName, inlineArgs) = SplitInlineArgs(cmdName);
+        cmdName = JoinCode.Abstractions.Tools.CliArgNormalizer.NormalizeNodeName(parsedName);
+        if (!AuthorizeResumeOption(args)) return 1;
         var argsJson = await ResolveArgsJsonAsync(args, inlineArgs, ct).ConfigureAwait(false);
-        if (argsJson is null)
+        if (argsJson is null) return 1;
+        return await McpCliCommand.WithHostAsync(
+            services => ExecuteWithServicesAsync(services, cmdName, argsJson, args, ct), ct: ct).ConfigureAwait(false);
+    }
+
+    private static void WriteSlashCallUsage() {
+        TerminalHelper.WriteError("用法: jcc slash_call <cmd> [key=value ... | <argsJson> | --args-file <path> | --args-stdin]");
+        TerminalHelper.WriteError("示例: jcc slash_call compact level=2");
+        TerminalHelper.WriteError("示例: jcc slash_call compact '{\"level\":2}'");
+    }
+
+    private static (string Name, string? InlineArgs) SplitInlineArgs(string raw) {
+        // 用户会连参数一起粘进来（jcc slash_call "/statusline off" / "/add-dir D:/other"）：
+        // 必须先按首个空格切出内联参数，再归一化命令名——否则 NormalizeNodeName 会把整串当路径取末段。
+        var spaceIndex = raw.IndexOf(' ', StringComparison.Ordinal);
+        return spaceIndex > 0 ? (raw[..spaceIndex], raw[(spaceIndex + 1)..].Trim()) : (raw, null);
+    }
+
+    private static bool AuthorizeResumeOption(string[] args) {
+        if (FlatSubCommandRouter.GetOptionValue(args, "--resume") is null && FlatSubCommandRouter.GetOptionValue(args, "-r") is null) return true;
+        var resumeDecision = CliBaseToolAuthorization.Authorize(CliLauncherPolicyCatalog.SlashCall, CliLauncherPolicyCatalog.Resume);
+        if (resumeDecision.Allowed) return true;
+        TerminalHelper.WriteError("[CLI-AUTH] denied");
+        TerminalHelper.WriteError($"launcher: jcc slash_call --resume");
+        TerminalHelper.WriteError($"layer: {resumeDecision.Layer}");
+        TerminalHelper.WriteError($"reason: {resumeDecision.Reason}");
+        return false;
+    }
+
+    private static async Task<int> ExecuteWithServicesAsync(
+        IServiceProvider services, string cmdName, string argsJson, string[] args, CancellationToken ct) {
+        var registry = services.GetService<ISlashCommandRegistry>();
+        if (registry is null) {
+            TerminalHelper.WriteError("斜杠命令注册表未注册");
             return 1;
+        }
+        var command = registry.GetCommand(cmdName);
+        if (command is null) {
+            WriteUnknownCommand(cmdName, registry);
+            return 1;
+        }
+        var canonicalName = command.Name.TrimStart('/');
+        var authorizationArguments = BuildAuthorizationArguments(argsJson);
+        if (authorizationArguments is null) {
+            TerminalHelper.WriteError("斜杠命令参数必须是 JSON 对象或 key=value 形式（由 jcc slash_call 的参数格式层拦截）。");
+            TerminalHelper.WriteError("正确写法: jcc slash_call compact level=2 或 jcc slash_call compact '{\"level\":2}'");
+            return 1;
+        }
+        if (!await AuthorizeSlashCallAsync(canonicalName, cmdName, authorizationArguments, ct).ConfigureAwait(false)) return 1;
+        var resumeSessionId = FlatSubCommandRouter.GetOptionValue(args, "--resume") ?? FlatSubCommandRouter.GetOptionValue(args, "-r");
+        if (!ValidateSlashCommandArgs(canonicalName, argsJson)) return 1;
+        var context = new ChatCommandContext {
+            Arguments = argsJson, CancellationToken = ct, Services = services, SessionId = resumeSessionId ?? string.Empty,
+        };
+        await command.ExecuteAsync(context).ConfigureAwait(false);
+        return 0;
+    }
 
-        return await McpCliCommand.WithHostAsync(async services => {
-            var registry = services.GetService<ISlashCommandRegistry>();
-            if (registry is null) {
-                TerminalHelper.WriteError("斜杠命令注册表未注册");
-                return 1;
-            }
+    private static void WriteUnknownCommand(string cmdName, ISlashCommandRegistry registry) {
+        var suggestions = LlmJsonHelper.SuggestToolNames(cmdName, registry.GetAllCommands().Keys);
+        var hint = suggestions.Count > 0
+            ? $"未找到斜杠命令: /{cmdName}。是否想用: {string.Join(", ", suggestions.Select(static s => "/" + s))}?（用 jcc slash_list 查看所有命令）"
+            : $"未找到斜杠命令: /{cmdName}（用 jcc slash_list 查看所有命令）";
+        TerminalHelper.WriteError(hint);
+    }
 
-            var command = registry.GetCommand(cmdName);
-            if (command is null) {
-                var suggestions = LlmJsonHelper.SuggestToolNames(cmdName, registry.GetAllCommands().Keys);
-                var hint = suggestions.Count > 0
-                    ? $"未找到斜杠命令: /{cmdName}。是否想用: {string.Join(", ", suggestions.Select(static s => "/" + s))}?（用 jcc slash_list 查看所有命令）"
-                    : $"未找到斜杠命令: /{cmdName}（用 jcc slash_list 查看所有命令）";
-                TerminalHelper.WriteError(hint);
-                return 1;
-            }
+    private static async Task<bool> AuthorizeSlashCallAsync(
+        string canonicalName, string cmdName, Dictionary<string, string> authorizationArguments, CancellationToken ct) {
+        var pipeName = Environment.GetEnvironmentVariable(CliAuthorizationEnvironment.PipeVariable);
+        var authorization = string.IsNullOrWhiteSpace(pipeName)
+            ? CliAuthorizationDecision.Allow("Host.Manual")
+            : await CliGroupToolAuthorization.AuthorizeAsync("slash", canonicalName, authorizationArguments, ct).ConfigureAwait(false);
+        if (authorization.Allowed) return true;
+        TerminalHelper.WriteError(
+            $"[CLI-AUTH] denied | command: /{cmdName} | layer: {authorization.Layer} | reason: {authorization.Reason}"
+            + " | 正确写法: 只调用当前职责范围内的斜杠命令与已声明参数，或改用 jcc tool call slash <命令>");
+        return false;
+    }
 
-            // agent shell 内可绕过分组 exe 直接调 jcc slash_call；宿主按同一 slash 策略
-            // 同时判定工具域与参数白名单，否则斜杠命令成为子代理扩大权限的后门。
-            var canonicalName = command.Name.TrimStart('/');
-            var authorizationArguments = BuildAuthorizationArguments(argsJson);
-            if (authorizationArguments is null) {
-                TerminalHelper.WriteError("斜杠命令参数必须是 JSON 对象或 key=value 形式（由 jcc slash_call 的参数格式层拦截）。");
-                TerminalHelper.WriteError("正确写法: jcc slash_call compact level=2 或 jcc slash_call compact '{\"level\":2}'");
-                return 1;
-            }
-
-            var pipeName = Environment.GetEnvironmentVariable(CliAuthorizationEnvironment.PipeVariable);
-            var authorization = string.IsNullOrWhiteSpace(pipeName)
-                ? CliAuthorizationDecision.Allow("Host.Manual")
-                : await CliGroupToolAuthorization.AuthorizeAsync("slash", canonicalName, authorizationArguments, ct).ConfigureAwait(false);
-            if (!authorization.Allowed) {
-                TerminalHelper.WriteError(
-                    $"[CLI-AUTH] denied | command: /{cmdName} | layer: {authorization.Layer} | reason: {authorization.Reason}"
-                    + " | 正确写法: 只调用当前职责范围内的斜杠命令与已声明参数，或改用 jcc tool call slash <命令>");
-                return 1;
-            }
-
-            var resumeSessionId = FlatSubCommandRouter.GetOptionValue(args, "--resume") ?? FlatSubCommandRouter.GetOptionValue(args, "-r");
-
-            // 结构化 schema 校验：授权层只管参数名白名单，required/enum/type 的真相在 [ChatCommandArg]。
-            var schemaError = SlashCommandArgValidator.Validate(
-                canonicalName, argsJson, new GeneratedSlashCommandSchemaCatalog().GetSchema(canonicalName));
-            if (schemaError is not null) {
-                TerminalHelper.WriteError(schemaError);
-                return 1;
-            }
-
-            var context = new ChatCommandContext {
-                Arguments = argsJson,
-                CancellationToken = ct,
-                Services = services,
-                SessionId = resumeSessionId ?? string.Empty,
-            };
-
-            await command.ExecuteAsync(context).ConfigureAwait(false);
-            return 0;
-        }, ct: ct).ConfigureAwait(false);
+    private static bool ValidateSlashCommandArgs(string canonicalName, string argsJson) {
+        var schemaError = SlashCommandArgValidator.Validate(canonicalName, argsJson, new GeneratedSlashCommandSchemaCatalog().GetSchema(canonicalName));
+        if (schemaError is null) return true;
+        TerminalHelper.WriteError(schemaError);
+        return false;
     }
 
     /// <summary>

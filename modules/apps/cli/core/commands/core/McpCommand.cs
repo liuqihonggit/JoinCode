@@ -357,97 +357,79 @@ public sealed class McpCliCommand {
             TerminalHelper.WriteError($"不支持的传输方式: {transport}（仅支持 stdio 或 http）");
             return 1;
         }
-
         await using var appHost = await BuildHostAsync(ct: ct, skipToolFilter: true).ConfigureAwait(false);
-
-        // mcp serve 需要 shell 执行器 — BuildHostAsync 跳过了 ShellCapabilityInit（SkipChatServices=true），此处补调
+        // mcp serve 需要 shell 执行器 — BuildHostAsync 跳过了 ShellCapabilityInit，此处补调
         Core.DependencyInjection.ShellCapabilityInitializer.Initialize(
             appHost.Services.GetRequiredService<IFileSystem>(),
             appHost.Services.GetService<ILogger<JccMcpServer>>());
-
-        // initialize 的 instructions/启动横幅会暴露工具总数，必须等插件后台链加载完再计数；
-        // 插件失败不阻断服务端（编译期注册表仍可用），仅延迟注册可见性。
-        var bootstrap = appHost.Services.GetService<JoinCode.App.Modules.McpPluginBootstrapHandle>();
-        if (bootstrap is not null) {
-            try {
-                await bootstrap.Completion.WaitAsync(ct).ConfigureAwait(false);
-            } catch (Exception ex) when (ex is not OperationCanceledException) {
-                System.Diagnostics.Debug.WriteLine($"[McpServe] 等待插件加载失败: {ex.GetType().Name}: {ex.Message}");
-            }
-        }
-
+        await WaitForPluginBootstrapAsync(appHost.Services, ct).ConfigureAwait(false);
         var registry = appHost.Services.GetRequiredService<IMcpToolRegistry>();
         var toolCount = await registry.GetCountAsync(ct).ConfigureAwait(false);
         // tools/call 统一走权限管道（13 层中间件），禁止直连注册表绕过权限层 — ADR 0138
         var gateway = appHost.Services.GetRequiredService<IToolExecutionGateway>();
-        var server = new JccMcpServer(registry, gateway, "jcc-mcp", "1.0.0",
-            $"jcc 内部 MCP 服务端 — 暴露 {toolCount} 个工具");
-
-        // --await N: 子命令级超时,优雅退出并输出结构化信息
+        var server = new JccMcpServer(registry, gateway, "jcc-mcp", "1.0.0", $"jcc 内部 MCP 服务端 — 暴露 {toolCount} 个工具");
         using var serveCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         if (awaitSeconds is { } secs && secs > 0) {
             serveCts.CancelAfter(TimeSpan.FromSeconds(secs));
             TerminalHelper.WriteLine($"{TerminalColors.Info}--await {secs}s{AnsiStyleEnumConstants.Reset} 超时计时器已启动");
         }
-
         if (string.Equals(transport, "stdio", StringComparison.OrdinalIgnoreCase)) {
-            TerminalHelper.WriteLine($"{TerminalColors.Info}jcc mcp serve{AnsiStyleEnumConstants.Reset} stdio 模式启动，暴露 {toolCount} 个工具");
-            try {
-                await server.RunAsync(serveCts.Token).ConfigureAwait(false);
-            } catch (OperationCanceledException) when (serveCts.Token.IsCancellationRequested) {
-                WriteServeExitReport("stdio", toolCount, 0, 0, TimeSpan.Zero);
-            }
-            return 0;
+            return await RunStdioServeAsync(server, toolCount, serveCts).ConfigureAwait(false);
         }
+        return await RunHttpServeAsync(server, hostName, port, toolCount, explicitToken, serveCts).ConfigureAwait(false);
+    }
 
-        // HTTP 模式: 先尝试 HttpListener,失败降级 TcpListener(纵深防御)
-        // token 鉴权: 显式指定用于脚本集成,否则自动生成 — token 是唯一凭证,启动时打印 (ADR 0138)
+    private static async Task WaitForPluginBootstrapAsync(IServiceProvider services, CancellationToken ct) {
+        var bootstrap = services.GetService<JoinCode.App.Modules.McpPluginBootstrapHandle>();
+        if (bootstrap is null) return;
+        try {
+            await bootstrap.Completion.WaitAsync(ct).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            System.Diagnostics.Debug.WriteLine($"[McpServe] 等待插件加载失败: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    private static async Task<int> RunStdioServeAsync(JccMcpServer server, int toolCount, CancellationTokenSource serveCts) {
+        TerminalHelper.WriteLine($"{TerminalColors.Info}jcc mcp serve{AnsiStyleEnumConstants.Reset} stdio 模式启动，暴露 {toolCount} 个工具");
+        try {
+            await server.RunAsync(serveCts.Token).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (serveCts.Token.IsCancellationRequested) {
+            WriteServeExitReport("stdio", toolCount, 0, 0, TimeSpan.Zero);
+        }
+        return 0;
+    }
+
+    private static async Task<int> RunHttpServeAsync(
+        JccMcpServer server, string hostName, int port, int toolCount, string? explicitToken, CancellationTokenSource serveCts) {
+        // HTTP 模式: 先尝试 HttpListener,失败降级 TcpListener；token 是唯一凭证,启动时打印 (ADR 0138)
         var authToken = explicitToken ?? McpAuthToken.Generate();
         var prefix = $"http://{hostName}:{port}/mcp/";
         var startTime = DateTime.UtcNow;
         McpTcpServer? tcpServer = null;
         McpHttpServer? httpServer = null;
         var usedTcp = false;
-
         try {
             httpServer = new McpHttpServer(server, prefix, statelessMode: true, authToken: authToken);
             httpServer.Start();
             TerminalHelper.WriteLine($"{TerminalColors.Info}jcc mcp serve{AnsiStyleEnumConstants.Reset} HTTP 模式启动(HttpListener): {prefix}，暴露 {toolCount} 个工具");
         } catch (HttpListenerException) {
-            // HttpListener 不可用(沙箱/无 HTTP.sys) → 降级 TcpListener
             httpServer?.Dispose();
             httpServer = null;
             tcpServer = new McpTcpServer(server, hostName, port, statelessMode: true, authToken: authToken);
             usedTcp = true;
             TerminalHelper.WriteLine($"{TerminalColors.Info}jcc mcp serve{AnsiStyleEnumConstants.Reset} HTTP 模式启动(TcpListener 降级): http://{hostName}:{port}/mcp/，暴露 {toolCount} 个工具");
         }
-
         PrintServeTokenUsage(authToken, hostName, prefix);
-
         TerminalHelper.WriteLine("按 Ctrl+C 停止");
-
         try {
-            if (usedTcp) {
-                var tcp = tcpServer ?? throw new InvalidOperationException("TCP 服务器未初始化");
-                await tcp.RunAsync(serveCts.Token).ConfigureAwait(false);
-            } else {
-                var http = httpServer ?? throw new InvalidOperationException("HTTP 服务器未初始化");
-                await http.RunAsync(serveCts.Token).ConfigureAwait(false);
-            }
+            if (usedTcp) await (tcpServer ?? throw new InvalidOperationException("TCP 服务器未初始化")).RunAsync(serveCts.Token).ConfigureAwait(false);
+            else await (httpServer ?? throw new InvalidOperationException("HTTP 服务器未初始化")).RunAsync(serveCts.Token).ConfigureAwait(false);
         } catch (OperationCanceledException) when (serveCts.Token.IsCancellationRequested) {
-            // 优雅退出
         } catch (System.Net.Sockets.SocketException ex) {
-            TerminalHelper.WriteError(
-                $"MCP 服务端无法监听 {prefix}: {ex.Message.TrimEnd('。')}。"
-                + "请更换 --port 指定其他端口，或停止占用该端口的进程后重试");
+            TerminalHelper.WriteError($"MCP 服务端无法监听 {prefix}: {ex.Message.TrimEnd('。')}。请更换 --port 指定其他端口，或停止占用该端口的进程后重试");
             return 1;
         }
-
-        var uptime = DateTime.UtcNow - startTime;
-        var totalReqs = tcpServer?.TotalRequests ?? 0;
-        var totalErrs = tcpServer?.TotalErrors ?? 0;
-        WriteServeExitReport(usedTcp ? "tcp" : "http", toolCount, totalReqs, totalErrs, uptime);
-
+        WriteServeExitReport(usedTcp ? "tcp" : "http", toolCount, tcpServer?.TotalRequests ?? 0, tcpServer?.TotalErrors ?? 0, DateTime.UtcNow - startTime);
         tcpServer?.Dispose();
         httpServer?.Dispose();
         return 0;

@@ -78,119 +78,118 @@ internal sealed class BridgeWorkHandler {
     private async Task HandleWorkDirectAsync(BridgeConfig config, BridgeWorkItem work, CancellationToken ct) {
         _owner.Services.Logger?.LogInformation("BridgeMain: received work, WorkId={WorkId}, SessionId={SessionId}, WorkType={WorkType}",
             work.WorkId, work.SessionId, work.WorkType);
+        if (await ShouldSkipWorkAsync(config, work, ct).ConfigureAwait(false)) return;
 
+        var (secret, secretFailed) = DecodeWorkSecret(work, ct);
+        if (secretFailed) return;
+        var sessionIngressToken = secret?.SessionIngressToken ?? work.SessionIngressToken;
+        if (await HandleHealthcheckOrExistingSessionAsync(work, sessionIngressToken, ct).ConfigureAwait(false)) return;
+        if (!await AcknowledgeWorkAsync(work, sessionIngressToken, ct).ConfigureAwait(false)) return;
+
+        // ===== P0-2: CCR v2 路径 / v1 路径 =====
+        await BridgeRuntimeGate.WaitForNetworkAsync(_owner.Services.NetworkService, _owner.Services.Logger, ct).ConfigureAwait(false);
+        var (sdkUrl, useCcrV2, workerEpoch, ccrFailed) = await ResolveSdkRouteAsync(config, work, secret, sessionIngressToken, ct).ConfigureAwait(false);
+        if (ccrFailed) return;
+
+        var (spawnDir, createdWorktreePath, worktreeFailed) = await PrepareWorktreeAsync(config, work, ct).ConfigureAwait(false);
+        if (worktreeFailed) return;
+
+        var spawnOptions = BuildSpawnOptions(config, work, sdkUrl, sessionIngressToken, spawnDir, useCcrV2, workerEpoch);
+        var (handle, spawnFailed) = await SpawnWithCleanupAsync(spawnOptions, work, createdWorktreePath, ct).ConfigureAwait(false);
+        if (spawnFailed || handle is null) return;
+        await RegisterStartedSessionAsync(config, work, handle, sessionIngressToken, createdWorktreePath, useCcrV2, ct).ConfigureAwait(false);
+    }
+
+    private async Task<bool> ShouldSkipWorkAsync(BridgeConfig config, BridgeWorkItem work, CancellationToken ct) {
         // 容量检查 — 对齐 TS 端: activeSessions.size >= config.maxSessions
         if (_owner.Services.Tracker.Sessions.Count >= config.MaxSessions) {
             _owner.Services.Logger?.LogWarning("BridgeMain: at capacity, skipping work {WorkId}", work.WorkId);
-            return;
+            return true;
         }
-
-        // 去重检查 — 对齐 TS 端: completedWorkIds
-        // 服务端可能在处理 stopWork 请求前重新投递过期工作项
-        if (_owner.Services.Tracker.WorkCompletion.IsCompleted(work.WorkId)) {
-            _owner.Services.Logger?.LogDebug("BridgeMain: skipping duplicate work {WorkId}", work.WorkId);
-            // 容量节流 — 对齐 TS 端: 持续的过期重投递会导致 tight-loop
-            // at-capacity 时 sleep 一段时间避免空转
-            if (_owner.Services.Tracker.Sessions.Count >= config.MaxSessions) {
-                var pollConfig = _owner._deps.PollConfig;
-                var delayMs = pollConfig?.NonExclusiveHeartbeatIntervalMs > 0
-                    ? pollConfig.NonExclusiveHeartbeatIntervalMs
-                    : pollConfig?.HeartbeatIntervalMs ?? FeatureFlagCatalog.GetInt("BridgeWorkHandler.HeartbeatIntervalFallbackMs");
-                try {
-                    await Task.Delay(delayMs, ct).ConfigureAwait(false);
-                } catch (OperationCanceledException) { }
-            }
-            return;
-        }
-
-        // ===== P0-1: 解码 WorkSecret — 对齐 TS 端 decodeWorkSecret =====
-        // TS 端: secret = decodeWorkSecret(work.secret)
-        // 解码后的 session_ingress_token 用于 ACK、spawn、tokenRefresh
-        BridgeWorkSecret? secret = null;
-        if (!string.IsNullOrEmpty(work.Secret)) {
+        // 去重检查 — 对齐 TS 端: completedWorkIds（服务端可能在处理 stopWork 前重新投递过期工作项）
+        if (!_owner.Services.Tracker.WorkCompletion.IsCompleted(work.WorkId)) return false;
+        _owner.Services.Logger?.LogDebug("BridgeMain: skipping duplicate work {WorkId}", work.WorkId);
+        // 容量节流 — at-capacity 时 sleep 一段时间避免 tight-loop 空转
+        if (_owner.Services.Tracker.Sessions.Count >= config.MaxSessions) {
+            var pollConfig = _owner._deps.PollConfig;
+            var delayMs = pollConfig?.NonExclusiveHeartbeatIntervalMs > 0
+                ? pollConfig.NonExclusiveHeartbeatIntervalMs
+                : pollConfig?.HeartbeatIntervalMs ?? FeatureFlagCatalog.GetInt("BridgeWorkHandler.HeartbeatIntervalFallbackMs");
             try {
-                secret = BridgeWorkSecretDecoder.DecodeWorkSecret(work.Secret);
-                _owner.Services.Logger?.LogDebug("BridgeMain: decoded work secret for WorkId={WorkId}, useCodeSessions={UseCcrV2}",
-                    work.WorkId, secret.UseCodeSessions);
-            } catch (Exception ex) {
-                _owner.Services.Logger?.LogError(ex, "BridgeMain: failed to decode work secret for WorkId={WorkId}", work.WorkId);
-                // 对齐 TS 端: logEvent("tengu_bridge_work_secret_failed")
-                _owner.TelemetryCount("tengu_bridge_work_secret_failed");
-                // 对齐 TS 端: 解码失败 → stopWork（用 OAuth token）+ 标记完成 + 跳过
-                _owner.Services.Tracker.WorkCompletion.Mark(work.WorkId);
-                _owner.TrackCleanup(_owner.Services.WorkApi.StopWorkWithRetryAsync(_owner.EnvironmentId, work.WorkId, ct));
-                _owner._deps.CapacityWake?.WakeUp();
-                return;
-            }
+                await Task.Delay(delayMs, ct).ConfigureAwait(false);
+            } catch (OperationCanceledException) { }
         }
+        return true;
+    }
 
-        // 提取解码后的关键值 — 对齐 TS 端 secret.session_ingress_token
-        var sessionIngressToken = secret?.SessionIngressToken ?? work.SessionIngressToken;
-        var secretApiBaseUrl = secret?.ApiBaseUrl ?? work.ApiBaseUrl;
+    private (BridgeWorkSecret? Secret, bool Failed) DecodeWorkSecret(BridgeWorkItem work, CancellationToken ct) {
+        // ===== P0-1: 解码 WorkSecret — 解码后的 session_ingress_token 用于 ACK、spawn、tokenRefresh =====
+        if (string.IsNullOrEmpty(work.Secret)) return (null, false);
+        try {
+            var secret = BridgeWorkSecretDecoder.DecodeWorkSecret(work.Secret);
+            _owner.Services.Logger?.LogDebug("BridgeMain: decoded work secret for WorkId={WorkId}, useCodeSessions={UseCcrV2}",
+                work.WorkId, secret.UseCodeSessions);
+            return (secret, false);
+        } catch (Exception ex) {
+            _owner.Services.Logger?.LogError(ex, "BridgeMain: failed to decode work secret for WorkId={WorkId}", work.WorkId);
+            _owner.TelemetryCount("tengu_bridge_work_secret_failed");
+            // 解码失败 → stopWork（用 OAuth token）+ 标记完成 + 跳过
+            _owner.Services.Tracker.WorkCompletion.Mark(work.WorkId);
+            _owner.TrackCleanup(_owner.Services.WorkApi.StopWorkWithRetryAsync(_owner.EnvironmentId, work.WorkId, ct));
+            return (null, true);
+        }
+    }
 
-        // ===== P0-4: Healthcheck 工作类型处理 — 对齐 TS 端 case 'healthcheck' =====
+    private async Task<bool> HandleHealthcheckOrExistingSessionAsync(
+        BridgeWorkItem work, string? sessionIngressToken, CancellationToken ct) {
+        // ===== P0-4: Healthcheck 工作类型处理 =====
         if (string.Equals(work.WorkType, "healthcheck", StringComparison.OrdinalIgnoreCase)) {
-            // 对齐 TS 端: await ackWork() → 仅记录日志
             if (sessionIngressToken is not null) {
                 await _owner.Services.WorkApi.AckWorkAsync(_owner.EnvironmentId, work.WorkId, sessionIngressToken, ct).ConfigureAwait(false);
             }
             _owner.Services.Logger?.LogDebug("BridgeMain: healthcheck received");
-            return;
+            return true;
         }
-
-        // 已有会话: 更新 token — 对齐 TS 端: existingHandle 路径
-        // TS 端使用 secret.session_ingress_token 更新（而非 OAuth token）
+        // 已有会话: 使用 secret.session_ingress_token 更新 token
         var existingHandle = _owner.Services.Tracker.Sessions.GetHandle(work.SessionId);
-        if (existingHandle is not null) {
-            if (sessionIngressToken is not null && sessionIngressToken != existingHandle.AccessToken) {
-                await existingHandle.UpdateAccessTokenAsync(sessionIngressToken, ct).ConfigureAwait(false);
-                _owner.Services.Logger?.LogDebug("BridgeMain: updated token for existing session {SessionId}", work.SessionId);
-            }
-            // 存储 ingress token — 对齐 TS 端: sessionIngressTokens.set(sessionId, secret.session_ingress_token)
-            if (sessionIngressToken is not null) {
-                _owner.Services.Tracker.Sessions.UpdateIngressToken(work.SessionId, sessionIngressToken);
-            }
-            return;
+        if (existingHandle is null) return false;
+        if (sessionIngressToken is not null && sessionIngressToken != existingHandle.AccessToken) {
+            await existingHandle.UpdateAccessTokenAsync(sessionIngressToken, ct).ConfigureAwait(false);
+            _owner.Services.Logger?.LogDebug("BridgeMain: updated token for existing session {SessionId}", work.SessionId);
         }
+        if (sessionIngressToken is not null) _owner.Services.Tracker.Sessions.UpdateIngressToken(work.SessionId, sessionIngressToken);
+        return true;
+    }
 
-        // ===== P0-5: ACK 使用解码后的 session_ingress_token — 对齐 TS 端 acknowledgeWork =====
-        // TS 端: api.acknowledgeWork(environmentId, work.id, secret.session_ingress_token)
-        // ACK 必须在确认要处理该工作项之后调用（at-capacity 守卫已通过）
+    private async Task<bool> AcknowledgeWorkAsync(BridgeWorkItem work, string? sessionIngressToken, CancellationToken ct) {
+        // ===== P0-5: ACK 使用解码后的 session_ingress_token =====
         if (sessionIngressToken is not null) {
             await _owner.Services.WorkApi.AckWorkAsync(_owner.EnvironmentId, work.WorkId, sessionIngressToken, ct).ConfigureAwait(false);
-        } else {
-            // 无 sessionToken 时仍尝试 ACK（兼容旧版服务端）
-            try {
-                await _owner._deps.ApiClient.AcknowledgeWorkAsync(
-                    _owner.GetEnvironmentId(), work.WorkId, ct: ct).ConfigureAwait(false);
-            } catch (Exception ex) {
-                _owner.Services.Logger?.LogWarning(ex, "BridgeMain: ACK failed for work {WorkId}", work.WorkId);
-                return;
-            }
+            return true;
         }
+        // 无 sessionToken 时仍尝试 ACK（兼容旧版服务端）
+        try {
+            await _owner._deps.ApiClient.AcknowledgeWorkAsync(_owner.GetEnvironmentId(), work.WorkId, ct: ct).ConfigureAwait(false);
+            return true;
+        } catch (Exception ex) {
+            _owner.Services.Logger?.LogWarning(ex, "BridgeMain: ACK failed for work {WorkId}", work.WorkId);
+            return false;
+        }
+    }
 
-        // ===== P0-2: CCR v2 路径 — 对齐 TS 端 use_code_sessions =====
-        // TS 端: if (secret.use_code_sessions === true || isEnvTruthy(CLAUDE_BRIDGE_USE_CCR_V2))
-        // V1/V2 切换前确保网络可用(统一入口)
-        await BridgeRuntimeGate.WaitForNetworkAsync(_owner.Services.NetworkService, _owner.Services.Logger, ct).ConfigureAwait(false);
-
-        var useCcrV2 = false;
-        int? workerEpoch = null;
-        string sdkUrl;
-
-        if (BridgeRuntimeGate.ShouldUseCcrV2(secret?.UseCodeSessions) && secretApiBaseUrl is not null && sessionIngressToken is not null) {
-            // CCR v2: buildCCRv2SdkUrl + registerWorker（最多2次重试）
-            sdkUrl = BridgeWorkSecretDecoder.BuildCCRv2SdkUrl(secretApiBaseUrl, work.SessionId);
-
+    private async Task<(string SdkUrl, bool UseCcrV2, int? WorkerEpoch, bool Failed)> ResolveSdkRouteAsync(
+        BridgeConfig config, BridgeWorkItem work, BridgeWorkSecret? secret, string? sessionIngressToken, CancellationToken ct) {
+        // ===== P0-2: CCR v2 路径 =====
+        if (BridgeRuntimeGate.ShouldUseCcrV2(secret?.UseCodeSessions) && secret?.ApiBaseUrl is not null && sessionIngressToken is not null) {
+            var sdkUrl = BridgeWorkSecretDecoder.BuildCCRv2SdkUrl(secret.ApiBaseUrl, work.SessionId);
             for (var attempt = 1; attempt <= 2; attempt++) {
                 try {
-                    workerEpoch = (int)await BridgeWorkSecretDecoder.RegisterWorkerAsync(
+                    var workerEpoch = (int)await BridgeWorkSecretDecoder.RegisterWorkerAsync(
                         sdkUrl, sessionIngressToken, _owner._deps.ApiClient.HttpClient, ct).ConfigureAwait(false);
-                    useCcrV2 = true;
                     _owner.Services.Logger?.LogInformation(
                         "BridgeMain: CCR v2 registered worker, SessionId={SessionId}, epoch={Epoch}, attempt={Attempt}",
                         work.SessionId, workerEpoch, attempt);
-                    break;
+                    return (sdkUrl, true, workerEpoch, false);
                 } catch (Exception ex) {
                     if (attempt < 2) {
                         _owner.Services.Logger?.LogDebug(ex,
@@ -198,88 +197,76 @@ internal sealed class BridgeWorkHandler {
                         await Task.Delay(FeatureFlagCatalog.GetTimeSpan("BridgeWorkHandler.DelayMs"), ct).ConfigureAwait(false);
                         continue;
                     }
-
                     _owner.Services.Logger?.LogError(ex,
                         "BridgeMain: CCR v2 worker registration failed for session {SessionId}", work.SessionId);
                     _owner.Services.Tracker.WorkCompletion.Mark(work.WorkId);
                     _owner.TrackCleanup(_owner.Services.WorkApi.StopWorkWithRetryAsync(_owner.EnvironmentId, work.WorkId, ct));
                     _owner._deps.CapacityWake?.WakeUp();
-                    return;
+                    return (sdkUrl, false, null, true);
                 }
             }
-        } else {
-            // v1 路径: buildSdkUrl — 对齐 TS 端: buildSdkUrl(config.sessionIngressUrl, sessionId)
-            var ingressUrl = secretApiBaseUrl ?? config.SessionIngressUrl;
-            sdkUrl = BridgeWorkSecretDecoder.BuildSdkUrl(ingressUrl, work.SessionId);
         }
+        // v1 路径: buildSdkUrl — 对齐 TS 端: buildSdkUrl(config.sessionIngressUrl, sessionId)
+        var ingressUrl = secret?.ApiBaseUrl ?? config.SessionIngressUrl;
+        return (BridgeWorkSecretDecoder.BuildSdkUrl(ingressUrl, work.SessionId), false, null, false);
+    }
 
-        // 生成子进程 — 对齐 TS 端: safeSpawn(spawner, opts, dir)
-        // Worktree 模式: 为非初始会话创建 git worktree — 对齐 TS 端 createWorktreeForSession
+    private async Task<(string SpawnDir, string? CreatedWorktreePath, bool Failed)> PrepareWorktreeAsync(
+        BridgeConfig config, BridgeWorkItem work, CancellationToken ct) {
         var spawnDir = _owner.DetermineSpawnDir(config, work);
-        string? createdWorktreePath = null; // 跟踪已创建的 worktree，spawn 失败时需要清理
-        if (config.SpawnMode == BridgeSpawnMode.Worktree && _owner._deps.WorktreeService is not null) {
-            try {
-                var worktreeResult = await _owner._deps.WorktreeService.CreateAgentWorktreeAsync(
-                    work.SessionId,
-                    config.Dir,
-                    cancellationToken: ct).ConfigureAwait(false);
-
-                if (worktreeResult.Success && worktreeResult.Session?.WorktreePath is not null) {
-                    spawnDir = worktreeResult.Session.WorktreePath;
-                    createdWorktreePath = worktreeResult.Session.WorktreePath;
-                    _owner.Services.Tracker.Sessions.UpdateWorktree(work.SessionId, worktreeResult.Session.WorktreePath);
-                    _owner.Services.Logger?.LogInformation("BridgeMain: created worktree for session {SessionId} at {Path}",
-                        work.SessionId, worktreeResult.Session.WorktreePath);
-                } else {
-                    // P3-4: 对齐 TS 端 — worktree 创建失败时 stopWork + completedWorkIds，而非 fallback
-                    _owner.Services.Logger?.LogError("BridgeMain: worktree creation failed for session {SessionId}, stopping work",
-                        work.SessionId);
-                    _owner.Services.Tracker.WorkCompletion.Mark(work.WorkId);
-                    await _owner.Services.WorkApi.SafeStopWorkAsync(_owner.EnvironmentId, work.WorkId, ct).ConfigureAwait(false);
-                    return;
-                }
-            } catch (Exception ex) {
-                // P3-4: 对齐 TS 端 — worktree 创建异常时 stopWork + completedWorkIds
-                _owner.Services.Logger?.LogError(ex, "BridgeMain: worktree creation error for session {SessionId}, stopping work",
-                    work.SessionId);
-                _owner.Services.Tracker.WorkCompletion.Mark(work.WorkId);
-                await _owner.Services.WorkApi.SafeStopWorkAsync(_owner.EnvironmentId, work.WorkId, ct).ConfigureAwait(false);
-                return;
-            }
-        }
-
-        // 对齐 TS 端: accessToken 使用 secret.session_ingress_token（而非 OAuth token）
-        var accessTokenForSpawn = sessionIngressToken ?? _owner._deps.GetAccessToken();
-
-        var spawnOptions = new BridgeSubprocessOptions {
-            SessionId = work.SessionId,
-            SdkUrl = sdkUrl,
-            AccessToken = accessTokenForSpawn,
-            Dir = spawnDir,
-            DebugLog = config.DebugLog,
-            Sandbox = config.Sandbox,
-            DebugFile = config.DebugFile,
-            PermissionMode = _owner._deps.PermissionMode,
-            UseCcrV2 = useCcrV2,
-            WorkerEpoch = workerEpoch,
-            // 对齐 TS 端 SessionSpawnOpts.onFirstUserMessage — 首条用户消息回调用于派生标题
-            OnFirstUserMessage = text => _owner.OnFirstUserMessage(work.SessionId, text, config),
-            // 对齐 TS 端 deps.onPermissionRequest — 权限请求回调
-            OnPermissionRequest = _owner._deps.OnPermissionRequest is not null
-                ? (req, token) => _owner._deps.OnPermissionRequest(work.SessionId, req, token)
-                : null,
-            // 对齐 TS 端 deps.onActivity — 活动回调
-            OnActivity = _owner._deps.OnActivity is not null
-                ? activity => _owner._deps.OnActivity(work.SessionId, activity)
-                : null,
-        };
-
-        BridgeSubprocessHandle handle;
+        if (config.SpawnMode != BridgeSpawnMode.Worktree || _owner._deps.WorktreeService is null) return (spawnDir, null, false);
         try {
-            handle = await _owner._deps.Spawner.SpawnAsync(spawnOptions).ConfigureAwait(false);
+            var worktreeResult = await _owner._deps.WorktreeService.CreateAgentWorktreeAsync(
+                work.SessionId, config.Dir, cancellationToken: ct).ConfigureAwait(false);
+            if (worktreeResult.Success && worktreeResult.Session?.WorktreePath is not null) {
+                spawnDir = worktreeResult.Session.WorktreePath;
+                _owner.Services.Tracker.Sessions.UpdateWorktree(work.SessionId, worktreeResult.Session.WorktreePath);
+                _owner.Services.Logger?.LogInformation("BridgeMain: created worktree for session {SessionId} at {Path}",
+                    work.SessionId, worktreeResult.Session.WorktreePath);
+                return (spawnDir, worktreeResult.Session.WorktreePath, false);
+            }
+            // P3-4: 对齐 TS 端 — worktree 创建失败时 stopWork + completedWorkIds，而非 fallback
+            _owner.Services.Logger?.LogError("BridgeMain: worktree creation failed for session {SessionId}, stopping work", work.SessionId);
+            _owner.Services.Tracker.WorkCompletion.Mark(work.WorkId);
+            await _owner.Services.WorkApi.SafeStopWorkAsync(_owner.EnvironmentId, work.WorkId, ct).ConfigureAwait(false);
+            return (spawnDir, null, true);
+        } catch (Exception ex) {
+            _owner.Services.Logger?.LogError(ex, "BridgeMain: worktree creation error for session {SessionId}, stopping work", work.SessionId);
+            _owner.Services.Tracker.WorkCompletion.Mark(work.WorkId);
+            await _owner.Services.WorkApi.SafeStopWorkAsync(_owner.EnvironmentId, work.WorkId, ct).ConfigureAwait(false);
+            return (spawnDir, null, true);
+        }
+    }
+
+    private BridgeSubprocessOptions BuildSpawnOptions(
+        BridgeConfig config, BridgeWorkItem work, string sdkUrl, string? sessionIngressToken,
+        string spawnDir, bool useCcrV2, int? workerEpoch) => new() {
+        SessionId = work.SessionId,
+        SdkUrl = sdkUrl,
+        AccessToken = sessionIngressToken ?? _owner._deps.GetAccessToken(),
+        Dir = spawnDir,
+        DebugLog = config.DebugLog,
+        Sandbox = config.Sandbox,
+        DebugFile = config.DebugFile,
+        PermissionMode = _owner._deps.PermissionMode,
+        UseCcrV2 = useCcrV2,
+        WorkerEpoch = workerEpoch,
+        // 对齐 TS 端 SessionSpawnOpts.onFirstUserMessage — 首条用户消息回调用于派生标题
+        OnFirstUserMessage = text => _owner.OnFirstUserMessage(work.SessionId, text, config),
+        // 对齐 TS 端 deps.onPermissionRequest / deps.onActivity
+        OnPermissionRequest = _owner._deps.OnPermissionRequest is not null
+            ? (req, token) => _owner._deps.OnPermissionRequest(work.SessionId, req, token) : null,
+        OnActivity = _owner._deps.OnActivity is not null
+            ? activity => _owner._deps.OnActivity(work.SessionId, activity) : null,
+    };
+
+    private async Task<(BridgeSubprocessHandle? Handle, bool Failed)> SpawnWithCleanupAsync(
+        BridgeSubprocessOptions spawnOptions, BridgeWorkItem work, string? createdWorktreePath, CancellationToken ct) {
+        try {
+            var handle = await _owner._deps.Spawner.SpawnAsync(spawnOptions).ConfigureAwait(false);
+            return (handle, false);
         } catch (Exception ex) {
             _owner.Services.Logger?.LogError(ex, "BridgeMain: spawn failed for session {SessionId}", work.SessionId);
-
             // P3-5: 对齐 TS 端 — spawn 失败时清理已创建的 worktree + completedWorkIds + stopWork
             if (createdWorktreePath is not null && _owner._deps.WorktreeService is not null) {
                 try {
@@ -290,61 +277,45 @@ internal sealed class BridgeWorkHandler {
                     _owner.Services.Logger?.LogDebug(cleanupEx, "BridgeMain: worktree cleanup after spawn failure for {SessionId} (non-fatal)", work.SessionId);
                 }
             }
-
             _owner.Services.Tracker.WorkCompletion.Mark(work.WorkId);
             await _owner.Services.WorkApi.SafeStopWorkAsync(_owner.EnvironmentId, work.WorkId, ct).ConfigureAwait(false);
-            return;
+            return (null, true);
         }
+    }
 
+    private async Task RegisterStartedSessionAsync(
+        BridgeConfig config, BridgeWorkItem work, BridgeSubprocessHandle handle, string? sessionIngressToken,
+        string? createdWorktreePath, bool useCcrV2, CancellationToken ct) {
         // 注册跟踪
         var compatId = SessionIdCompat.ToCompatSessionId(work.SessionId);
         _owner.Services.Tracker.Sessions.Register(work.SessionId, new BridgeSessionState {
-            Handle = handle,
-            StartTime = DateTime.UtcNow,
-            WorkId = work.WorkId,
-            IngressToken = sessionIngressToken,
-            WorktreePath = createdWorktreePath,
-            CompatId = compatId,
-            IsV2 = useCcrV2,
+            Handle = handle, StartTime = DateTime.UtcNow, WorkId = work.WorkId,
+            IngressToken = sessionIngressToken, WorktreePath = createdWorktreePath,
+            CompatId = compatId, IsV2 = useCcrV2,
         });
-
-        // 注册到 logger 会话列表 — 对齐 TS 端: logger.addSession(compatSessionId, url)
         _owner._deps.BridgeLogger?.AddSession(compatId, BridgeMain.BuildRemoteSessionUrl(compatId, config));
         _owner._deps.BridgeLogger?.SetAttached(compatId);
-
         // 单会话模式: 写入崩溃恢复指针
         if (config.SpawnMode == BridgeSpawnMode.SingleSession) {
             await _owner.Services.PointerManager.WritePointerAsync(config, work.SessionId, _owner.EnvironmentId).ConfigureAwait(false);
             _owner.Services.PointerManager.StartPointerRefreshTimer(config, work.SessionId, _owner.EnvironmentId);
         }
-
-        // 会话完成回调 — 对齐 TS 端: handle.done.then(onSessionDone)
+        // 会话完成回调 / 会话超时看门狗 / Token 刷新调度
         _ = _owner.MonitorSessionCompletionAsync(config, work, handle, ct);
-
-        // 会话超时看门狗 — 对齐 TS 端: setTimeout(onSessionTimeout, timeoutMs)
         var timeoutMs = config.SessionTimeoutMs > 0 ? config.SessionTimeoutMs : FeatureFlagCatalog.GetInt("BridgeWorkHandler.SessionTimeoutFallbackMs");
         _ = _owner.MonitorSessionTimeoutAsync(config, work, handle, timeoutMs, ct);
-
-        // Token 刷新调度 — 对齐 TS 端: tokenRefresh?.schedule(sessionId, secret.session_ingress_token)
         if (sessionIngressToken is not null && _owner.Run.TokenRefresh is not null) {
             _owner.Run.TokenRefresh.Schedule(work.SessionId, sessionIngressToken);
         }
-
         _owner.Services.Logger?.LogInformation("BridgeMain: session {SessionId} started, active={Active}/{Max}, ccrV2={CcrV2}",
             work.SessionId, _owner.Services.Tracker.Sessions.Count, config.MaxSessions, useCcrV2);
-
-        // 对齐 TS 端: logEvent("tengu_bridge_session_started", {...})
         _owner.TelemetryCount("tengu_bridge_session_started", new Dictionary<string, string> {
             ["active_sessions"] = _owner.Services.Tracker.Sessions.Count.ToString(),
             ["spawn_mode"] = config.SpawnMode.ToValue(),
             ["in_worktree"] = (_owner.Services.Tracker.Sessions.HasWorktree(work.SessionId)).ToString(),
         });
-
-        // 对齐 TS 端: fetchSessionTitle — spawn 后立即异步获取服务端标题
-        // 服务端标题（--name/web rename）优先于 onFirstUserMessage 派生的标题
         _ = _owner.FetchSessionTitleAsync(work.SessionId, config);
-
-        // 容量唤醒: 新会话启动后通知容量变化
         _owner._deps.CapacityWake?.WakeUp();
     }
+
 }

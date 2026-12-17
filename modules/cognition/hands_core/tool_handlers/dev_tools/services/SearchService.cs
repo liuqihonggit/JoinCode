@@ -37,91 +37,30 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
             var stopwatch = Stopwatch.StartNew();
             await using var span = _telemetryService?.StartSpan("search.glob", TelemetrySpanKind.Server);
             span?.SetTag("pattern", pattern);
-
             try {
-                var baseDir = string.IsNullOrEmpty(path)
-                    ? _fileOperationService.GetCurrentDirectory()
-                    : _fileOperationService.GetFullPath(path);
-
+                var baseDir = string.IsNullOrEmpty(path) ? _fileOperationService.GetCurrentDirectory() : _fileOperationService.GetFullPath(path);
                 if (!_fileOperationService.DirectoryExists(baseDir)) {
                     RecordSearchMetrics(SearchToolNameEnumConstants.Glob, stopwatch.ElapsedMilliseconds, false);
                     return GlobSearchResult.FailureResult($"Directory does not exist: {baseDir}");
                 }
-
                 // 对齐 TS extractGlobBaseDirectory: 从绝对路径模式中提取静态基目录
-                // ripgrep 的 --glob 只接受相对模式，Matcher 同理
                 var (effectiveBaseDir, relativePattern) = ExtractGlobBaseDirectory(pattern, baseDir);
-
                 if (!_fileOperationService.DirectoryExists(effectiveBaseDir)) {
                     RecordSearchMetrics(SearchToolNameEnumConstants.Glob, stopwatch.ElapsedMilliseconds, false);
                     return GlobSearchResult.FailureResult($"Directory does not exist: {effectiveBaseDir}");
                 }
-
-                // Expand brace patterns {a,b,c} — Matcher 不支持大括号，需手动展开
-                var expandedPatterns = ExpandBraces(relativePattern);
-                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var matches = new List<string>();
-
-                // 优化：多个展开模式共享一次文件枚举（对齐 ripgrep 单次扫描行为）
-                // 先构建所有 Matcher，再统一枚举一次
-                var matchers = new List<Matcher>(expandedPatterns.Count);
-                foreach (var pat in expandedPatterns) {
-                    var matcher = new Matcher(StringComparison.OrdinalIgnoreCase);
-                    matcher.AddInclude(pat);
-
-                    // 排除 VCS 目录（对齐 TS: .git/.svn/.hg/.bzr/.jj/.sl）
-                    foreach (var vcsDir in VcsDirectoryExclusions.Names) {
-                        matcher.AddExclude($"**/{vcsDir}/**");
-                    }
-
-                    matchers.Add(matcher);
-                }
-
-                // 一次枚举所有文件，多个 Matcher 共享遍历
-                var allFiles = _fileOperationService.EnumerateFiles(effectiveBaseDir, "*", SearchOption.AllDirectories);
-                var normalizedBase = effectiveBaseDir.Replace('\\', '/').TrimStart('/');
-                foreach (var filePath in allFiles) {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    var normalizedFile = filePath.Replace('\\', '/').TrimStart('/');
-                    var relativePath = normalizedFile.StartsWith(normalizedBase, StringComparison.OrdinalIgnoreCase)
-                        ? normalizedFile[normalizedBase.Length..].TrimStart('/')
-                        : normalizedFile;
-
-                    // 任意 Matcher 匹配即可（OR 语义，对齐 ripgrep 多 --glob 参数）
-                    foreach (var matcher in matchers) {
-                        if (matcher.Match(relativePath).HasMatches) {
-                            if (seen.Add(filePath)) {
-                                matches.Add(filePath);
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                // Sort by modification time (oldest first, matching TS --sort=modified)
+                var matchers = BuildGlobMatchers(ExpandBraces(relativePattern));
+                var matches = CollectGlobMatches(matchers, effectiveBaseDir, cancellationToken);
                 matches = matches
                     .Select(f => new { Path = f, Time = _fileOperationService.GetFileLastWriteTime(f) })
-                    .OrderBy(x => x.Time)
-                    .Select(x => x.Path)
-                    .ToList();
-
+                    .OrderBy(x => x.Time).Select(x => x.Path).ToList();
                 var truncated = matches.Count > WorkflowConstants.Limits.DefaultSearchResultLimit;
                 var resultFiles = matches.Take(WorkflowConstants.Limits.DefaultSearchResultLimit).ToList();
-
                 stopwatch.Stop();
-
-                _logger?.LogInformation(
-                    "Glob search completed: {Pattern}, found {Count} files, duration {Duration}ms",
-                    pattern,
-                    resultFiles.Count,
-                    stopwatch.ElapsedMilliseconds);
-
+                _logger?.LogInformation("Glob search completed: {Pattern}, found {Count} files, duration {Duration}ms",
+                    pattern, resultFiles.Count, stopwatch.ElapsedMilliseconds);
                 RecordSearchMetrics(SearchToolNameEnumConstants.Glob, stopwatch.ElapsedMilliseconds, true, resultFiles.Count);
-                return GlobSearchResult.SuccessResult(
-                    stopwatch.ElapsedMilliseconds,
-                    resultFiles,
-                    truncated);
+                return GlobSearchResult.SuccessResult(stopwatch.ElapsedMilliseconds, resultFiles, truncated);
             } catch (OperationCanceledException) {
                 throw;
             } catch (Exception ex) {
@@ -130,6 +69,41 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
                 return GlobSearchResult.FailureResult(ex.Message);
             }
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static List<Matcher> BuildGlobMatchers(IReadOnlyList<string> expandedPatterns) {
+        var matchers = new List<Matcher>(expandedPatterns.Count);
+        foreach (var pat in expandedPatterns) {
+            var matcher = new Matcher(StringComparison.OrdinalIgnoreCase);
+            matcher.AddInclude(pat);
+            // 排除 VCS 目录（对齐 TS: .git/.svn/.hg/.bzr/.jj/.sl）
+            foreach (var vcsDir in VcsDirectoryExclusions.Names) matcher.AddExclude($"**/{vcsDir}/**");
+            matchers.Add(matcher);
+        }
+        return matchers;
+    }
+
+    private List<string> CollectGlobMatches(List<Matcher> matchers, string effectiveBaseDir, CancellationToken cancellationToken) {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var matches = new List<string>();
+        // 优化：多个展开模式共享一次文件枚举（对齐 ripgrep 单次扫描行为）
+        var allFiles = _fileOperationService.EnumerateFiles(effectiveBaseDir, "*", SearchOption.AllDirectories);
+        var normalizedBase = effectiveBaseDir.Replace('\\', '/').TrimStart('/');
+        foreach (var filePath in allFiles) {
+            cancellationToken.ThrowIfCancellationRequested();
+            var normalizedFile = filePath.Replace('\\', '/').TrimStart('/');
+            var relativePath = normalizedFile.StartsWith(normalizedBase, StringComparison.OrdinalIgnoreCase)
+                ? normalizedFile[normalizedBase.Length..].TrimStart('/')
+                : normalizedFile;
+            // 任意 Matcher 匹配即可（OR 语义，对齐 ripgrep 多 --glob 参数）
+            foreach (var matcher in matchers) {
+                if (matcher.Match(relativePath).HasMatches) {
+                    if (seen.Add(filePath)) matches.Add(filePath);
+                    break;
+                }
+            }
+        }
+        return matches;
     }
 
     /// <inheritdoc />

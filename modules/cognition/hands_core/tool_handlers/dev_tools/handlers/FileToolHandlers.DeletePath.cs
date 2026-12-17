@@ -177,48 +177,38 @@ public partial class FileToolHandlers {
     /// <summary>构建删除计划 — 逐层枚举，显式跳过 ReparsePoint，禁止 recursive=false 删非空目录。</summary>
     private static DeletionPlan BuildDeletionPlan(IFileSystem fs, string target, bool recursive, int maxFiles, int budgetMs) {
         var isDirectory = fs.DirectoryExists(target);
-        if (!isDirectory && !fs.FileExists(target)) {
-            return EmptyPlan(target, isDirectory, "目标不存在（无可删之物）。");
-        }
-        var attributes = fs.GetFileAttributes(target);
-        if (attributes.HasFlag(FileAttributes.ReparsePoint)) {
+        if (!isDirectory && !fs.FileExists(target)) return EmptyPlan(target, isDirectory, "目标不存在（无可删之物）。");
+        if (fs.GetFileAttributes(target).HasFlag(FileAttributes.ReparsePoint)) {
             return EmptyPlan(target, isDirectory, "删除目标本身是符号链接/junction（ReparsePoint），拒绝删除。");
         }
+        if (!isDirectory) return BuildSingleFilePlan(fs, target);
+        if (!recursive) return BuildNonRecursiveDirectoryPlan(fs, target);
+        return BuildRecursiveDirectoryPlan(fs, target, maxFiles, budgetMs);
+    }
 
-        if (!isDirectory) {
-            var length = fs.GetFileLength(target);
-            return new DeletionPlan {
-                Target = target,
-                IsDirectory = false,
-                Files = [new PlannedFile(target, length)],
-                Directories = [],
-                TotalBytes = length,
-                MaxFileBytes = length,
-                ReparsePointCount = 0,
-                IsIncomplete = false,
-                Fingerprint = ComputePathFingerprint([target]),
-            };
+    private static DeletionPlan BuildSingleFilePlan(IFileSystem fs, string target) {
+        var length = fs.GetFileLength(target);
+        return new DeletionPlan {
+            Target = target, IsDirectory = false, Files = [new PlannedFile(target, length)], Directories = [],
+            TotalBytes = length, MaxFileBytes = length, ReparsePointCount = 0, IsIncomplete = false,
+            Fingerprint = ComputePathFingerprint([target]),
+        };
+    }
+
+    private static DeletionPlan BuildNonRecursiveDirectoryPlan(IFileSystem fs, string target) {
+        var hasEntries = fs.EnumerateFiles(target, "*", SearchOption.TopDirectoryOnly).Any()
+            || fs.EnumerateDirectories(target, "*", SearchOption.TopDirectoryOnly).Any();
+        if (hasEntries) {
+            return EmptyPlan(target, true, "目录非空；recursive=false 只允许删除空目录。请开启 recursive 或先人工确认内容。");
         }
+        return new DeletionPlan {
+            Target = target, IsDirectory = true, Files = [], Directories = [target],
+            TotalBytes = 0, MaxFileBytes = 0, ReparsePointCount = 0, IsIncomplete = false,
+            Fingerprint = ComputePathFingerprint([target]),
+        };
+    }
 
-        if (!recursive) {
-            var hasEntries = fs.EnumerateFiles(target, "*", SearchOption.TopDirectoryOnly).Any()
-                || fs.EnumerateDirectories(target, "*", SearchOption.TopDirectoryOnly).Any();
-            if (hasEntries) {
-                return EmptyPlan(target, true, "目录非空；recursive=false 只允许删除空目录。请开启 recursive 或先人工确认内容。");
-            }
-            return new DeletionPlan {
-                Target = target,
-                IsDirectory = true,
-                Files = [],
-                Directories = [target],
-                TotalBytes = 0,
-                MaxFileBytes = 0,
-                ReparsePointCount = 0,
-                IsIncomplete = false,
-                Fingerprint = ComputePathFingerprint([target]),
-            };
-        }
-
+    private static DeletionPlan BuildRecursiveDirectoryPlan(IFileSystem fs, string target, int maxFiles, int budgetMs) {
         var files = new List<PlannedFile>();
         var directories = new List<string>();
         var reparsePointCount = 0;
@@ -229,7 +219,6 @@ public partial class FileToolHandlers {
         var scanLimit = Math.Max(1, maxFiles);
         var deadline = DateTime.UtcNow.AddMilliseconds(Math.Max(1, budgetMs));
         var budgetExceeded = false;
-
         while (pending.Count > 0) {
             if (DateTime.UtcNow >= deadline || files.Count >= scanLimit) {
                 budgetExceeded = true;
@@ -259,18 +248,12 @@ public partial class FileToolHandlers {
                 }
             }
         }
-
         if (files.Count >= scanLimit || DateTime.UtcNow >= deadline) budgetExceeded = true;
-
         return new DeletionPlan {
-            Target = target,
-            IsDirectory = true,
-            Files = files,
-            Directories = directories,
+            Target = target, IsDirectory = true, Files = files, Directories = directories,
             TotalBytes = files.Sum(static file => file.Length),
             MaxFileBytes = files.Count == 0 ? 0 : files.Max(static file => file.Length),
-            ReparsePointCount = reparsePointCount,
-            IsIncomplete = incomplete || budgetExceeded,
+            ReparsePointCount = reparsePointCount, IsIncomplete = incomplete || budgetExceeded,
             Fingerprint = ComputePathFingerprint(allPaths),
         };
     }

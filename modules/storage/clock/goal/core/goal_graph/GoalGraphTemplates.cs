@@ -429,84 +429,69 @@ public static class GoalGraphTemplates {
 
     private static async Task<NodeResult> ClusterExpandFunction(NodeContext ctx) {
         var mutator = ctx.GraphMutator;
-        if (mutator is null) {
-            return NodeResult.Failed("GraphMutator not available — cannot expand cluster graph");
-        }
-
+        if (mutator is null) return NodeResult.Failed("GraphMutator not available — cannot expand cluster graph");
         var analyzer = ctx.Services.GetService<IDecomposabilityAnalyzer>();
         var validator = ctx.Services.GetService<IClusterPlanValidator>();
         var approvalHook = ctx.Services.GetService<IClusterPlanApprovalHookManager>();
-
-        if (analyzer is null) {
-            return NodeResult.Failed("IDecomposabilityAnalyzer not available");
-        }
+        if (analyzer is null) return NodeResult.Failed("IDecomposabilityAnalyzer not available");
 
         var objective = ctx.GlobalState.Objective;
         var constraints = ctx.GlobalState.Constraints;
-
         var decomposition = await analyzer.AnalyzeAsync(objective, constraints, ctx.CancellationToken).ConfigureAwait(false);
-
         if (!decomposition.IsDecomposable) {
             return NodeResult.Routed($"任务不可分解: {decomposition.Reason}，回退到单Agent模式", ["FALLBACK"]);
         }
+        var plan = new ClusterPlan { Objective = objective, Decomposition = decomposition, ExecutionOptions = new ClusterExecutionOptions() };
+        var planFailure = await ValidateClusterPlanAsync(ctx, plan, validator, approvalHook).ConfigureAwait(false);
+        if (planFailure is not null) return planFailure;
 
-        var plan = new ClusterPlan {
-            Objective = objective,
-            Decomposition = decomposition,
-            ExecutionOptions = new ClusterExecutionOptions()
-        };
+        var workerIds = new List<string>();
+        var edgeCounter = WireClusterWorkers(mutator, decomposition.SubTasks, workerIds);
+        WireClusterJoinAndMerge(mutator, workerIds, edgeCounter);
+        foreach (var workerId in workerIds) mutator.EnqueueNode(workerId);
+        return NodeResult.Succeeded($"集群图已展开: {workerIds.Count} 个并行Worker");
+    }
 
+    private static async Task<NodeResult?> ValidateClusterPlanAsync(
+        NodeContext ctx, ClusterPlan plan, IClusterPlanValidator? validator, IClusterPlanApprovalHookManager? approvalHook) {
         if (validator is not null) {
             var validationResult = validator.Validate(plan);
             plan.ValidationResult = validationResult;
-
             if (!validationResult.IsValid) {
                 return NodeResult.Routed($"计划验证失败: {string.Join(", ", validationResult.Errors)}", ["FALLBACK"]);
             }
         }
-
         if (approvalHook is not null) {
-            var approvalResult = await approvalHook.OnClusterPlanApprovalAsync(
-                new ClusterPlanApprovalHookContext {
-                    SessionId = ctx.GlobalState.GoalId,
-                    Objective = objective,
-                    Plan = plan,
-                }, ctx.CancellationToken).ConfigureAwait(false);
-
+            var approvalResult = await approvalHook.OnClusterPlanApprovalAsync(new ClusterPlanApprovalHookContext {
+                SessionId = ctx.GlobalState.GoalId, Objective = plan.Objective, Plan = plan,
+            }, ctx.CancellationToken).ConfigureAwait(false);
             if (!approvalResult.ShouldProceed) {
                 return NodeResult.Routed($"计划审批被阻止: {approvalResult.Message}", ["FALLBACK"]);
             }
         }
+        return null;
+    }
 
-        var subTasks = decomposition.SubTasks;
-        var workerIds = new List<string>();
+    private static int WireClusterWorkers(IGoalGraphMutator mutator, IReadOnlyList<SubTaskDefinition> subTasks, List<string> workerIds) {
         var edgeCounter = 0;
-
         foreach (var task in subTasks) {
             var workerId = BuildWorkerId(task.Id);
             workerIds.Add(workerId);
-
             mutator.AddPlannedNode(workerId, BuildWorkerNodePayload(task));
-
             if (task.DependsOn is { Count: > 0 }) {
                 foreach (var depId in task.DependsOn) {
-                    var depWorkerId = BuildWorkerId(depId);
-                    mutator.AddPlannedEdge($"e-w-{edgeCounter++}", depWorkerId, workerId, "depends-on");
+                    mutator.AddPlannedEdge($"e-w-{edgeCounter++}", BuildWorkerId(depId), workerId, "depends-on");
                 }
             } else {
                 mutator.AddPlannedEdge($"e-ce-{edgeCounter++}", "cluster_expand", workerId);
             }
         }
+        return edgeCounter;
+    }
 
-        mutator.AddPlannedNode("cluster_gather", new GoalNodePayload {
-            Kind = GoalNodeKind.Join,
-            Name = "cluster-gatherer",
-        });
-
-        foreach (var workerId in workerIds) {
-            mutator.AddPlannedEdge($"e-g-{edgeCounter++}", workerId, "cluster_gather");
-        }
-
+    private static void WireClusterJoinAndMerge(IGoalGraphMutator mutator, List<string> workerIds, int edgeCounter) {
+        mutator.AddPlannedNode("cluster_gather", new GoalNodePayload { Kind = GoalNodeKind.Join, Name = "cluster-gatherer" });
+        foreach (var workerId in workerIds) mutator.AddPlannedEdge($"e-g-{edgeCounter++}", workerId, "cluster_gather");
         mutator.AddPlannedNode("cluster_merge", new GoalNodePayload {
             Kind = GoalNodeKind.Agent,
             Name = "cluster-merger",
@@ -514,17 +499,9 @@ public static class GoalGraphTemplates {
             SystemPrompt = BuildClusterMergerSystemPrompt(),
             Instruction = "Evaluate each worker's output quality, then synthesize all results into a unified output. Output a JSON block with per-worker scores and the merged result.",
         });
-
         mutator.AddPlannedEdge($"e-gm-{edgeCounter++}", "cluster_gather", "cluster_merge");
         mutator.AddPlannedEdge($"e-mr-{edgeCounter++}", "cluster_merge", "cluster_review");
-
         mutator.AddPlannedEndNode("cluster_review");
-
-        foreach (var workerId in workerIds) {
-            mutator.EnqueueNode(workerId);
-        }
-
-        return NodeResult.Succeeded($"集群图已展开: {workerIds.Count} 个并行Worker");
     }
 
     /// <summary>

@@ -100,103 +100,105 @@ public static class VimTextObject
     /// <param name="bigWord">词分类：false=vim 词字符（w）；true=非空白（W — 大词）。</param>
     private static (int Start, int End)? FindWordObject(string text, int offset, bool isInner, bool bigWord)
     {
-        if (text.Length == 0)
-        {
-            return (0, 0); // 空文本空范围（基准 graphemeIdx=-1 → offsetAt(-1)=text.length=0）
+        if (text.Length == 0) return (0, 0);
+        var boundaries = BuildGraphemeBoundaries(text);
+        var graphemeCount = boundaries.Count - 1;
+        var graphemeIndex = ResolveGraphemeIndex(offset, boundaries);
+        var (startIndex, endIndex) = ExpandSegmentRange(text, boundaries, graphemeIndex, bigWord);
+        if (IsWhitespaceAt(text, boundaries, graphemeIndex)) {
+            return (OffsetAt(text, boundaries, startIndex), OffsetAt(text, boundaries, endIndex));
         }
+        if (!isInner) {
+            (startIndex, endIndex) = ExpandAroundWhitespace(text, boundaries, startIndex, endIndex);
+        }
+        return (OffsetAt(text, boundaries, startIndex), OffsetAt(text, boundaries, endIndex));
+    }
 
+    private static List<int> BuildGraphemeBoundaries(string text) {
         // grapheme 预切分（全局边界点：boundaries[i] = 第 i 个 grapheme 起点）
         var boundaries = new List<int> { 0 };
         var start = 0;
-        while (start < text.Length && GraphemeSegmenter.TryNext(text.AsSpan(), start, out var end))
-        {
+        while (start < text.Length && GraphemeSegmenter.TryNext(text.AsSpan(), start, out var end)) {
             boundaries.Add(end);
             start = end;
         }
+        return boundaries;
+    }
 
+    private static int ResolveGraphemeIndex(int offset, List<int> boundaries) {
         // 偏移归位到 grapheme 索引（末尾边界归最后一个 grapheme — 基准 graphemeIdx 默认 length-1）
         var graphemeCount = boundaries.Count - 1;
         var graphemeIndex = graphemeCount - 1;
-        for (var i = 0; i < graphemeCount; i++)
-        {
-            if (offset >= boundaries[i] && offset < boundaries[i + 1])
-            {
+        for (var i = 0; i < graphemeCount; i++) {
+            if (offset >= boundaries[i] && offset < boundaries[i + 1]) {
                 graphemeIndex = i;
                 break;
             }
         }
+        return graphemeIndex;
+    }
 
-        int OffsetAt(int idx) => idx < graphemeCount ? boundaries[idx] : text.Length;
-        ReadOnlySpan<char> GraphemeAt(int idx) => text.AsSpan(boundaries[idx], OffsetAt(idx + 1) - boundaries[idx]);
-        bool IsWhitespaceAt(int idx) => VimMotions.IsVimWhitespace(GraphemeAt(idx));
-        bool IsWordAt(int idx) => bigWord
-            ? !IsWhitespaceAt(idx)
-            : VimMotions.IsVimWordChar(GraphemeAt(idx));
-        bool IsPunctuationAt(int idx) => VimMotions.IsVimPunctuation(GraphemeAt(idx));
+    private static int OffsetAt(string text, List<int> boundaries, int idx)
+        => idx < boundaries.Count - 1 ? boundaries[idx] : text.Length;
 
+    private static ReadOnlySpan<char> GraphemeAt(string text, List<int> boundaries, int idx)
+        => text.AsSpan(boundaries[idx], OffsetAt(text, boundaries, idx + 1) - boundaries[idx]);
+
+    private static bool IsWhitespaceAt(string text, List<int> boundaries, int idx)
+        => VimMotions.IsVimWhitespace(GraphemeAt(text, boundaries, idx));
+
+    private static bool IsWordAt(string text, List<int> boundaries, int idx, bool bigWord)
+        => bigWord ? !IsWhitespaceAt(text, boundaries, idx) : VimMotions.IsVimWordChar(GraphemeAt(text, boundaries, idx));
+
+    private static bool IsPunctuationAt(string text, List<int> boundaries, int idx)
+        => VimMotions.IsVimPunctuation(GraphemeAt(text, boundaries, idx));
+
+    private static (int StartIndex, int EndIndex) ExpandSegmentRange(
+        string text, List<int> boundaries, int graphemeIndex, bool bigWord) {
+        var graphemeCount = boundaries.Count - 1;
         var startIndex = graphemeIndex;
         var endIndex = graphemeIndex;
-
-        if (IsWordAt(graphemeIndex))
-        {
-            while (startIndex > 0 && IsWordAt(startIndex - 1))
-            {
-                startIndex--;
-            }
-
-            while (endIndex < graphemeCount && IsWordAt(endIndex))
-            {
-                endIndex++;
-            }
-        }
-        else if (IsWhitespaceAt(graphemeIndex))
-        {
+        if (IsWordAt(text, boundaries, graphemeIndex, bigWord)) {
+            startIndex = ExpandBoundary(text, boundaries, startIndex, graphemeCount, -1,
+                idx => IsWordAt(text, boundaries, idx, bigWord));
+            endIndex = ExpandBoundary(text, boundaries, endIndex, graphemeCount, 1,
+                idx => IsWordAt(text, boundaries, idx, bigWord));
+        } else if (IsWhitespaceAt(text, boundaries, graphemeIndex)) {
             // 空白对象：直接返回空白段（inner/around 同 — 基准 97-100 提前 return）
-            while (startIndex > 0 && IsWhitespaceAt(startIndex - 1))
-            {
-                startIndex--;
-            }
-
-            while (endIndex < graphemeCount && IsWhitespaceAt(endIndex))
-            {
-                endIndex++;
-            }
-
-            return (OffsetAt(startIndex), OffsetAt(endIndex));
+            startIndex = ExpandBoundary(text, boundaries, startIndex, graphemeCount, -1,
+                idx => IsWhitespaceAt(text, boundaries, idx));
+            endIndex = ExpandBoundary(text, boundaries, endIndex, graphemeCount, 1,
+                idx => IsWhitespaceAt(text, boundaries, idx));
+        } else if (IsPunctuationAt(text, boundaries, graphemeIndex)) {
+            startIndex = ExpandBoundary(text, boundaries, startIndex, graphemeCount, -1,
+                idx => IsPunctuationAt(text, boundaries, idx));
+            endIndex = ExpandBoundary(text, boundaries, endIndex, graphemeCount, 1,
+                idx => IsPunctuationAt(text, boundaries, idx));
         }
-        else if (IsPunctuationAt(graphemeIndex))
-        {
-            while (startIndex > 0 && IsPunctuationAt(startIndex - 1))
-            {
-                startIndex--;
-            }
+        return (startIndex, endIndex);
+    }
 
-            while (endIndex < graphemeCount && IsPunctuationAt(endIndex))
-            {
-                endIndex++;
-            }
+    private static int ExpandBoundary(
+        string text, List<int> boundaries, int index, int graphemeCount, int direction, Func<int, bool> predicate) {
+        while (index > 0 && direction < 0 && predicate(index - 1)) index--;
+        while (index < graphemeCount && direction > 0 && predicate(index)) index++;
+        if (direction < 0) {
+            // 起点已向左扩展，保持结束位置由调用方另行计算
+            return index;
         }
+        return index;
+    }
 
-        if (!isInner)
-        {
-            // around：优先含尾随空白，无尾随则含前导（基准 106-113）
-            if (endIndex < graphemeCount && IsWhitespaceAt(endIndex))
-            {
-                while (endIndex < graphemeCount && IsWhitespaceAt(endIndex))
-                {
-                    endIndex++;
-                }
-            }
-            else if (startIndex > 0 && IsWhitespaceAt(startIndex - 1))
-            {
-                while (startIndex > 0 && IsWhitespaceAt(startIndex - 1))
-                {
-                    startIndex--;
-                }
-            }
+    private static (int StartIndex, int EndIndex) ExpandAroundWhitespace(
+        string text, List<int> boundaries, int startIndex, int endIndex) {
+        var graphemeCount = boundaries.Count - 1;
+        // around：优先含尾随空白，无尾随则含前导（基准 106-113）
+        if (endIndex < graphemeCount && IsWhitespaceAt(text, boundaries, endIndex)) {
+            while (endIndex < graphemeCount && IsWhitespaceAt(text, boundaries, endIndex)) endIndex++;
+        } else if (startIndex > 0 && IsWhitespaceAt(text, boundaries, startIndex - 1)) {
+            while (startIndex > 0 && IsWhitespaceAt(text, boundaries, startIndex - 1)) startIndex--;
         }
-
-        return (OffsetAt(startIndex), OffsetAt(endIndex));
+        return (startIndex, endIndex);
     }
 
     /// <summary>

@@ -66,102 +66,95 @@ internal sealed class FileSpecialFormatReader {
     /// </summary>
     public async Task<ToolResult> ReadImageFileAsync(string filePath, string extension, CancellationToken cancellationToken) {
         filePath = await _pathResolver.ResolveSandboxPathAsync(filePath, cancellationToken).ConfigureAwait(false);
-
         if (!_fs.FileExists(filePath)) {
             var diagnostic = FileSuggestionHelper.BuildFileNotFoundDiagnostic(filePath, _fs);
             return ToolResultBuilder.Error().WithText(diagnostic.FormattedMessage).WithDiagnostic(diagnostic).Build();
         }
-
         var originalSize = _fs.GetFileLength(filePath);
+        if (originalSize == 0) return BuildEmptyImageResult(filePath);
 
-        if (originalSize == 0) {
-            var emptyDiagnostic = ToolDiagnostic.Create(
-                "EmptyImageFile",
-                $"Image file is empty: {filePath}",
-                [new DiagnosticDetail("filePath", filePath), new DiagnosticDetail("size", "0")],
-                ["检查文件是否正确写入或下载。"]);
-            return ToolResultBuilder.Error().WithText(emptyDiagnostic.FormattedMessage).WithDiagnostic(emptyDiagnostic).Build();
-        }
+        var bytesResult = await ReadImageBytesAsync(filePath, cancellationToken).ConfigureAwait(false);
+        if (bytesResult.Error is not null) return bytesResult.Error;
+        var imageBytes = bytesResult.Bytes;
+        var effectiveExtension = ImageMediaTypeHelper.DetectFromMagicBytes(imageBytes)?.ToValue() ?? extension;
 
-        byte[] imageBytes;
+        var prepResult = await PrepareImageWithinBudgetAsync(filePath, imageBytes, originalSize, effectiveExtension).ConfigureAwait(false);
+        if (prepResult.Error is not null) return prepResult.Error;
+        var resizeResult = prepResult.ResizeResult;
+        var base64Data = prepResult.Base64Data;
+
+        var dimensionInfo = resizeResult.OriginalWidth is not null
+            ? $" [{resizeResult.OriginalWidth}x{resizeResult.OriginalHeight} → {resizeResult.DisplayWidth}x{resizeResult.DisplayHeight}]"
+            : string.Empty;
+        _stateCache?.RecordRead(filePath, $"[image:{resizeResult.MediaType}:{originalSize}{dimensionInfo}]", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.Ok);
+        var summaryText = BuildImageSummaryText(filePath, resizeResult);
+        var metadataText = ImageResizer.CreateImageMetadataText(resizeResult, filePath);
+        if (metadataText is not null) summaryText += $"\n{metadataText}";
+        return ToolResultBuilder.Success().WithImage(base64Data, resizeResult.MediaType).WithText(summaryText).Build();
+    }
+
+    private static ToolResult BuildEmptyImageResult(string filePath) {
+        var emptyDiagnostic = ToolDiagnostic.Create(
+            "EmptyImageFile",
+            $"Image file is empty: {filePath}",
+            [new DiagnosticDetail("filePath", filePath), new DiagnosticDetail("size", "0")],
+            ["检查文件是否正确写入或下载。"]);
+        return ToolResultBuilder.Error().WithText(emptyDiagnostic.FormattedMessage).WithDiagnostic(emptyDiagnostic).Build();
+    }
+
+    private async Task<(byte[] Bytes, ToolResult? Error)> ReadImageBytesAsync(string filePath, CancellationToken cancellationToken) {
         try {
-            imageBytes = await _fs.ReadAllBytesAsync(filePath, cancellationToken).ConfigureAwait(false);
+            return (await _fs.ReadAllBytesAsync(filePath, cancellationToken).ConfigureAwait(false), null);
         } catch (Exception ex) {
             var readDiagnostic = ToolDiagnostic.Create(
                 "ImageReadFailed",
                 $"Failed to read image file: {ex.Message}",
                 [new DiagnosticDetail("filePath", filePath), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
                 ["检查文件权限、是否被其他进程锁定。"]);
-            return ToolResultBuilder.Error().WithText(readDiagnostic.FormattedMessage).WithDiagnostic(readDiagnostic).Build();
+            return ([], ToolResultBuilder.Error().WithText(readDiagnostic.FormattedMessage).WithDiagnostic(readDiagnostic).Build());
         }
+    }
 
-        var detectedType = ImageMediaTypeHelper.DetectFromMagicBytes(imageBytes);
-        var effectiveExtension = detectedType is not null
-            ? detectedType.Value.ToValue()
-            : extension;
-
+    private async Task<(ImageResizeResult ResizeResult, string Base64Data, ToolResult? Error)> PrepareImageWithinBudgetAsync(
+        string filePath, byte[] imageBytes, long originalSize, string effectiveExtension) {
         ImageResizeResult resizeResult;
         try {
             resizeResult = await ImageResizer.ResizeAsync(imageBytes, originalSize, effectiveExtension).ConfigureAwait(false);
         } catch (InvalidOperationException ex) {
             _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.ResizeFailed);
             var resizeDiagnostic = ToolDiagnostic.Create(
-                "ImageResizeFailed",
-                ex.Message,
+                "ImageResizeFailed", ex.Message,
                 [new DiagnosticDetail("filePath", filePath), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
                 ["检查图像格式是否受支持，或使用更小的图像。"]);
-            return ToolResultBuilder.Error().WithText(resizeDiagnostic.FormattedMessage).WithDiagnostic(resizeDiagnostic).Build();
+            return (default!, string.Empty, ToolResultBuilder.Error().WithText(resizeDiagnostic.FormattedMessage).WithDiagnostic(resizeDiagnostic).Build());
         }
 
         var base64Data = Convert.ToBase64String(resizeResult.Buffer);
-
         if (base64Data.Length > FileOperationConfig.ApiImageMaxBase64Size) {
             _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.ApiLimitExceeded);
             var base64Diag = FileToolHandlers.BuildImageBase64TooLargeDiagnostic(base64Data.Length, FileOperationConfig.ApiImageMaxBase64Size);
-            return ToolResultBuilder.Error().WithText(base64Diag.FormattedMessage).WithDiagnostic(base64Diag).Build();
+            return (resizeResult, base64Data, ToolResultBuilder.Error().WithText(base64Diag.FormattedMessage).WithDiagnostic(base64Diag).Build());
         }
 
         var estimatedTokens = EstimateImageTokenCount(base64Data.Length);
-        var maxTokens = _config.MaxReadTokens > 0
-            ? _config.MaxReadTokens
-            : DefaultMaxReadTokens;
-        if (estimatedTokens > maxTokens) {
-            var compressedResult = await ImageResizer.CompressWithTokenBudgetAsync(
-                resizeResult.Buffer, maxTokens, effectiveExtension).ConfigureAwait(false);
-
-            if (compressedResult is not null) {
-                base64Data = Convert.ToBase64String(compressedResult.Buffer);
-                resizeResult = compressedResult;
-                estimatedTokens = EstimateImageTokenCount(base64Data.Length);
-            } else {
-                _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.TokenExceeded);
-                var imgTokenDiag = FileToolHandlers.BuildImageTokenExceededDiagnostic(estimatedTokens, resizeResult.Buffer.Length, maxTokens);
-                return ToolResultBuilder.Error().WithText(imgTokenDiag.FormattedMessage).WithDiagnostic(imgTokenDiag).Build();
-            }
+        var maxTokens = _config.MaxReadTokens > 0 ? _config.MaxReadTokens : DefaultMaxReadTokens;
+        if (estimatedTokens <= maxTokens) return (resizeResult, base64Data, null);
+        var compressedResult = await ImageResizer.CompressWithTokenBudgetAsync(
+            resizeResult.Buffer, maxTokens, effectiveExtension).ConfigureAwait(false);
+        if (compressedResult is not null) {
+            base64Data = Convert.ToBase64String(compressedResult.Buffer);
+            return (compressedResult, base64Data, null);
         }
+        _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.TokenExceeded);
+        var imgTokenDiag = FileToolHandlers.BuildImageTokenExceededDiagnostic(estimatedTokens, resizeResult.Buffer.Length, maxTokens);
+        return (resizeResult, base64Data, ToolResultBuilder.Error().WithText(imgTokenDiag.FormattedMessage).WithDiagnostic(imgTokenDiag).Build());
+    }
 
-        var dimensionInfo = resizeResult.OriginalWidth is not null
-            ? $" [{resizeResult.OriginalWidth}x{resizeResult.OriginalHeight} → {resizeResult.DisplayWidth}x{resizeResult.DisplayHeight}]"
-            : string.Empty;
-        _stateCache?.RecordRead(
-            filePath,
-            $"[image:{resizeResult.MediaType}:{originalSize}{dimensionInfo}]",
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-
-        _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.Ok);
-
-        var summaryText = resizeResult.OriginalWidth is not null && resizeResult.OriginalWidth != resizeResult.DisplayWidth
+    private static string BuildImageSummaryText(string filePath, ImageResizeResult resizeResult) {
+        return resizeResult.OriginalWidth is not null && resizeResult.OriginalWidth != resizeResult.DisplayWidth
             ? $"Read image: {filePath} (resized from {resizeResult.OriginalWidth}x{resizeResult.OriginalHeight} to {resizeResult.DisplayWidth}x{resizeResult.DisplayHeight}, {resizeResult.MediaType})"
             : $"Read image: {filePath} ({ContentReplacementConstants.FormatFileSize(resizeResult.Buffer.Length)}, {resizeResult.MediaType})";
-
-        var metadataText = ImageResizer.CreateImageMetadataText(resizeResult, filePath);
-        if (metadataText is not null)
-            summaryText += $"\n{metadataText}";
-
-        return ToolResultBuilder.Success()
-            .WithImage(base64Data, resizeResult.MediaType)
-            .WithText(summaryText)
-            .Build();
     }
 
     /// <summary>

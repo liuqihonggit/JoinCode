@@ -486,102 +486,127 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
         protected override void Handle(ChatContextCommand cmd, CancellationToken ct) { RegisterInFlight(HandleAsyncImpl(cmd, ct).AsTask()); }
         private async ValueTask HandleAsyncImpl(ChatContextCommand cmd, CancellationToken ct) {
             try {
-                switch (cmd) {
-                    case LoadContextCmd(var reply, var sessionId):
+                if (await TryHandleAppendAsync(cmd, ct).ConfigureAwait(false)) return;
+                if (await TryHandlePromptStateAsync(cmd, ct).ConfigureAwait(false)) return;
+                if (await TryHandlePersistenceAndFoldAsync(cmd, ct).ConfigureAwait(false)) return;
+                TryHandleRewind(cmd);
+            } catch (OperationCanceledException) { throw; } catch (Exception ex) { cmd.SetReplyException(ex); }
+        }
+
+        private async ValueTask<bool> TryHandleAppendAsync(ChatContextCommand cmd, CancellationToken ct) {
+            switch (cmd) {
+                case LoadContextCmd(var reply, var sessionId):
                     await _owner._persistenceService.LoadAsync(sessionId, ct).ConfigureAwait(false);
                     reply.SetResult();
-                    break;
-                    case AddUserMessageCmd(var content, var originKind, var reply, var sessionId):
+                    return true;
+                case AddUserMessageCmd(var content, var originKind, var reply, var sessionId):
                     _owner.AddUserMessageInternal(content, originKind, sessionId);
                     reply.SetResult();
-                    break;
-                    case AddCompactSummaryCmd(var content, var reply, var sessionId):
+                    return true;
+                case AddCompactSummaryCmd(var content, var reply, var sessionId):
                     _owner.AddCompactSummaryInternal(content, sessionId);
                     reply.SetResult();
-                    break;
-                    case AddAssistantMessageCmd(var content, var reply, var sessionId):
+                    return true;
+                case AddAssistantMessageCmd(var content, var reply, var sessionId):
                     _owner._sessionStore.Append(new ApiMessage(MessageRole.Assistant, content), sessionId);
                     _logger.LogDebug("已添加助手消息，当前对话数: {Count}", _owner._sessionStore.CountOf(sessionId));
                     reply.SetResult();
-                    break;
-                    case AddAssistantToolCallCmd(var content, var metadata, var reply, var sessionId):
+                    return true;
+                case AddAssistantToolCallCmd(var content, var metadata, var reply, var sessionId):
                     _owner._sessionStore.Append(new ApiMessage(MessageRole.Assistant, content, metadata), sessionId);
                     _logger.LogDebug("已添加助手工具调用消息，当前对话数: {Count}", _owner._sessionStore.CountOf(sessionId));
                     reply.SetResult();
-                    break;
-                    case AddToolResultCmd(var content, var metadata, var reply, var sessionId):
+                    return true;
+                case AddToolResultCmd(var content, var metadata, var reply, var sessionId):
                     _owner._sessionStore.Append(new ApiMessage(MessageRole.Tool, content, metadata), sessionId);
                     _logger.LogDebug("已添加工具结果消息，当前对话数: {Count}", _owner._sessionStore.CountOf(sessionId));
                     reply.SetResult();
-                    break;
-                    case AddToolResultWithBlocksCmd(var content, var metadata, var contentBlocks, var reply, var sessionId):
+                    return true;
+                case AddToolResultWithBlocksCmd(var content, var metadata, var contentBlocks, var reply, var sessionId):
                     _owner._sessionStore.Append(new ApiMessage(MessageRole.Tool, content, metadata) { ContentBlocks = contentBlocks ?? [] }, sessionId);
                     _logger.LogDebug("已添加工具结果消息(含多模态)，当前对话数: {Count}", _owner._sessionStore.CountOf(sessionId));
                     reply.SetResult();
-                    break;
-                    case AddSystemMessageCmd(var content, var reply, var sessionId):
+                    return true;
+                case AddSystemMessageCmd(var content, var reply, var sessionId):
                     _owner._sessionStore.Append(new ApiMessage(MessageRole.System, content), sessionId);
                     _logger.LogDebug("已添加系统消息，当前对话数: {Count}", _owner._sessionStore.CountOf(sessionId));
                     reply.SetResult();
-                    break;
-                    case AddDynamicSystemMessageCmd(var content, var reply):
+                    return true;
+                default: return false;
+            }
+        }
+
+        private async ValueTask<bool> TryHandlePromptStateAsync(ChatContextCommand cmd, CancellationToken ct) {
+            switch (cmd) {
+                case AddDynamicSystemMessageCmd(var content, var reply):
                     _owner._promptStore.AddDynamic(content);
                     _logger.LogDebug("已添加动态系统消息");
                     reply.SetResult();
-                    break;
-                    case ClearDynamicSystemMessagesCmd(var reply):
+                    return true;
+                case ClearDynamicSystemMessagesCmd(var reply):
                     _owner._promptStore.ClearDynamic();
                     _logger.LogDebug("已清空动态系统消息");
                     reply.SetResult();
-                    break;
-                    case ClearMessagesCmd(var reply, var sessionId):
+                    return true;
+                case ClearMessagesCmd(var reply, var sessionId):
                     _owner._sessionStore.CompactInPlace([], sessionId);
                     _owner._promptStore.ResetCache();
                     _logger.LogInformation("聊天消息已清空，保留静态系统提示词");
                     reply.SetResult();
-                    break;
-                    case UpdateSystemPromptCmd(var systemPrompt, var reply):
+                    return true;
+                case UpdateSystemPromptCmd(var systemPrompt, var reply):
                     _owner._promptStore.Update(systemPrompt);
                     _logger.LogInformation("静态系统提示词已更新，长度: {Len}", _owner._promptStore.StaticPrompt.Length);
                     reply.SetResult();
-                    break;
-                    case GetMessageListCmd(var reply, var sessionId):
+                    return true;
+                case GetMessageListCmd(var reply, var sessionId):
                     reply.SetResult(MessageList.FromList(_owner.AssembleMessages(sessionId)));
-                    break;
-                    case SaveContextCmd(var reply, var sessionId):
-                    await _owner._persistenceService.SaveAsync(sessionId, ct).ConfigureAwait(false);
-                    reply.SetResult();
-                    break;
-                    case FoldIfNeededCmd(var decision, var agentId, var reply, var sessionId):
-                    reply.SetResult(await _owner._foldService.FoldIfNeededAsync(decision, agentId, sessionId, ct).ConfigureAwait(false));
-                    break;
-                    case RewindLastTurnCmd(var reply, var sessionId):
-                    reply.SetResult(_owner._rewindService.RewindLastTurn(sessionId));
-                    break;
-                    case RewindToMessageIndexCmd(var messageIndex, var reply, var sessionId):
-                    reply.SetResult(_owner._rewindService.RewindToMessageIndex(messageIndex, sessionId));
-                    break;
-                    case RewindToStartCmd(var reply, var sessionId):
-                    reply.SetResult(_owner._rewindService.RewindToStart(sessionId));
-                    break;
-                    case UpdateToolSpecsCmd(var toolSpecs, var reply):
+                    return true;
+                case UpdateToolSpecsCmd(var toolSpecs, var reply):
                     _owner._toolSpecStore.UpdateSpecs(toolSpecs);
                     _logger.LogDebug("工具规格已更新，当前 {Count} 个工具，{DeferredCount} 个延迟工具",
                         _owner._toolSpecStore.CurrentSpecs.Count, _owner._toolSpecStore.DeferredTools.Count);
                     reply.SetResult();
-                    break;
-                    case RecordPromptStateCmd(var agentId, var reply, var sessionId):
+                    return true;
+                default: return false;
+            }
+        }
+
+        private async ValueTask<bool> TryHandlePersistenceAndFoldAsync(ChatContextCommand cmd, CancellationToken ct) {
+            switch (cmd) {
+                case SaveContextCmd(var reply, var sessionId):
+                    await _owner._persistenceService.SaveAsync(sessionId, ct).ConfigureAwait(false);
+                    reply.SetResult();
+                    return true;
+                case FoldIfNeededCmd(var decision, var agentId, var reply, var sessionId):
+                    reply.SetResult(await _owner._foldService.FoldIfNeededAsync(decision, agentId, sessionId, ct).ConfigureAwait(false));
+                    return true;
+                case RecordPromptStateCmd(var agentId, var reply, var sessionId):
                     reply.SetResult(await _owner.RecordPromptStateInternalAsync(agentId, sessionId, ct).ConfigureAwait(false));
-                    break;
-                    case CheckCacheBreakCmd(var snapshot, var usage, var agentId, var reply, var sessionId):
+                    return true;
+                case CheckCacheBreakCmd(var snapshot, var usage, var agentId, var reply, var sessionId):
                     reply.SetResult(await _owner.CheckCacheBreakInternalAsync(snapshot, usage, agentId, sessionId, ct).ConfigureAwait(false));
-                    break;
-                    case SyncDiscoveredToolsFromHistoryCmd(var reply):
+                    return true;
+                case SyncDiscoveredToolsFromHistoryCmd(var reply):
                     await _owner._toolSpecStore.SyncDiscoveredToolsFromHistoryAsync(_owner.AssembleMessages(null)).ConfigureAwait(false);
                     reply.SetResult();
+                    return true;
+                default: return false;
+            }
+        }
+
+        private void TryHandleRewind(ChatContextCommand cmd) {
+            switch (cmd) {
+                case RewindLastTurnCmd(var reply, var sessionId):
+                    reply.SetResult(_owner._rewindService.RewindLastTurn(sessionId));
                     break;
-                }
-            } catch (OperationCanceledException) { throw; } catch (Exception ex) { cmd.SetReplyException(ex); }
+                case RewindToMessageIndexCmd(var messageIndex, var reply, var sessionId):
+                    reply.SetResult(_owner._rewindService.RewindToMessageIndex(messageIndex, sessionId));
+                    break;
+                case RewindToStartCmd(var reply, var sessionId):
+                    reply.SetResult(_owner._rewindService.RewindToStart(sessionId));
+                    break;
+            }
         }
 
         protected override void OnConsumerError(Exception ex)

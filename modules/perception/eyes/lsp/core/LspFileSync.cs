@@ -30,6 +30,15 @@ public sealed partial class LspFileSync : ServiceEntity, ILspFileSync {
     /// <summary>文档变更事件 — 当文档打开/关闭/修改/保存时触发</summary>
     public event EventHandler<DocumentChangedEventArgs>? DocumentChanged;
 
+    /// <summary>订阅文档变更事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeDocumentChanged(EventHandler<DocumentChangedEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：LspFileSync 对外事件暂保留，内部统一以 token 订阅
+        DocumentChanged += handler;
+        return new Unsubscriber(() => DocumentChanged -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <inheritdoc />
     public async Task OpenDocumentAsync(string filePath, string languageId, string content, CancellationToken cancellationToken = default) {
         // 对齐 TS openFile: 如果文件已打开则跳过（幂等性）

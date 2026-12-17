@@ -6,6 +6,7 @@ namespace Services.Lsp;
 public sealed partial class LspClient : ILspClient {
     private readonly LspProcessChannel _channel;
     private readonly LspMessageRouter _router;
+    private readonly IDisposable _routerNotificationSubscription;
     private readonly ILogger? _logger;
     private int _isDisposed;
 
@@ -25,7 +26,7 @@ public sealed partial class LspClient : ILspClient {
         _logger = logger;
         _channel = new LspProcessChannel(fs, processService, logger);
         _router = new LspMessageRouter();
-        _router.NotificationReceived += OnRouterNotificationReceived;
+        _routerNotificationSubscription = _router.SubscribeNotificationReceived(OnRouterNotificationReceived);
     }
 
     private void OnRouterNotificationReceived(object? sender, LspNotification e) => NotificationReceived?.Invoke(this, e);
@@ -88,7 +89,7 @@ public sealed partial class LspClient : ILspClient {
             sendShutdownNotification: () => SendNotificationAsync(LspMethod.Shutdown.ToValue(), null, CancellationToken.None).WaitAsync(FeatureFlagCatalog.GetTimeSpan("LspClient.WaitTimeoutMs")),
             cancellationToken).ConfigureAwait(false);
 
-        _router.NotificationReceived -= OnRouterNotificationReceived;
+        _routerNotificationSubscription.Dispose();
         _router.Clear();
     }
 

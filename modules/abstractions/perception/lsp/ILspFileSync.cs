@@ -40,6 +40,11 @@ public interface ILspFileSync {
     /// 文档变更后触发（didChange / didSave / didOpen 后均触发）
     /// </summary>
     event EventHandler<DocumentChangedEventArgs>? DocumentChanged;
+
+    /// <summary>订阅文档变更事件 — 返回取消凭证（ADR 0219）。</summary>
+    /// <param name="handler">文档变更处理器。</param>
+    /// <returns>取消订阅凭证。</returns>
+    IDisposable SubscribeDocumentChanged(EventHandler<DocumentChangedEventArgs> handler);
 }
 
 /// <summary>

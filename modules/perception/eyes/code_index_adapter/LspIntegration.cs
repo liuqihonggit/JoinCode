@@ -7,6 +7,7 @@ public sealed partial class LspIntegration : ServiceEntity, IDisposable {
     private readonly ICodeIndexer _indexer;
     private readonly ILspService? _lspService;
     private readonly ILspFileSync? _lspFileSync;
+    private readonly IDisposable? _documentChangedSubscription;
     private readonly ILogger<LspIntegration>? _logger;
     private readonly CancellationTokenSource _updateCts = new();
     private int _disposed;
@@ -25,7 +26,7 @@ public sealed partial class LspIntegration : ServiceEntity, IDisposable {
         _logger = logger;
 
         if (_lspFileSync is not null) {
-            _lspFileSync.DocumentChanged += OnLspDocumentChanged;
+            _documentChangedSubscription = _lspFileSync.SubscribeDocumentChanged(OnLspDocumentChanged);
         }
     }
 
@@ -138,7 +139,7 @@ public sealed partial class LspIntegration : ServiceEntity, IDisposable {
         _updateCts.Dispose();
 
         if (_lspFileSync is not null) {
-            _lspFileSync.DocumentChanged -= OnLspDocumentChanged;
+            _documentChangedSubscription?.Dispose();
         }
         base.Dispose();
     }

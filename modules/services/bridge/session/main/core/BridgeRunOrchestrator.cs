@@ -45,6 +45,26 @@ internal sealed class BridgeRunOrchestrator {
             }
         }
 
+        ConfigureRuntimeHooks(config, initialSessionId);
+
+        await using var statusTimer = new Timer(_ => _owner.UpdateStatusDisplay(config), null,
+            FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.DurationMs"), FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.Duration1Ms"));
+
+        _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
+        try {
+            await _owner.Run.LoopTask.ConfigureAwait(false);
+        } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
+            _owner.Services.Logger?.LogInformation("BridgeMain: loop cancelled");
+        } catch (Exception ex) {
+            _owner.Services.Logger?.LogError(ex, "BridgeMain: loop failed");
+            return new BridgeMainResult { Error = $"Loop failed: {ex.Message}" };
+        }
+
+        return new BridgeMainResult { Completed = true };
+    }
+
+    private void ConfigureRuntimeHooks(BridgeConfig config, string? initialSessionId) {
         if (_owner._deps.RegisterKeyboardListener is not null) {
             _owner._deps.RegisterKeyboardListener(_owner.OnKeyboardInputAsync);
         }
@@ -78,22 +98,6 @@ internal sealed class BridgeRunOrchestrator {
             var repoName = BridgeMain.ExtractRepoName(config.GitRepoUrl, _owner._deps.WorkingDirectory);
             _owner._deps.BridgeLogger?.SetRepoInfo(repoName, config.Branch ?? "");
         }
-
-        await using var statusTimer = new Timer(_ => _owner.UpdateStatusDisplay(config), null,
-            FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.DurationMs"), FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.Duration1Ms"));
-
-        _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
-        try {
-            await _owner.Run.LoopTask.ConfigureAwait(false);
-        } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-            _owner.Services.Logger?.LogInformation("BridgeMain: loop cancelled");
-        } catch (Exception ex) {
-            _owner.Services.Logger?.LogError(ex, "BridgeMain: loop failed");
-            return new BridgeMainResult { Error = $"Loop failed: {ex.Message}" };
-        }
-
-        return new BridgeMainResult { Completed = true };
     }
 
     internal async Task<BridgeMainResult> RunDirectAsync(BridgeMainArgs args, CancellationToken ct) {

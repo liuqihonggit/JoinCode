@@ -95,37 +95,10 @@ public sealed partial class AnthropicQueryService : QueryServiceBase {
     internal static IReadOnlyList<ApiMessage> ConvertAnthropicResponseToApiMessages(AnthropicMessagesResponse response) {
         var textParts = new StringBuilder();
         var thinkingParts = new StringBuilder();
-        var redactedThinking = false;
         var toolUseBlocks = new List<(string Id, string Name, string Input)>();
         var webSearchResults = new List<string>();
-
-        foreach (var block in response.Content) {
-            switch (block.Type) {
-                case AnthropicContentBlockType.Thinking:
-                if (block.Thinking != null)
-                    thinkingParts.Append(block.Thinking);
-                break;
-                case AnthropicContentBlockType.RedactedThinking:
-                // TASK069 #18 — 服务端脱敏思考块（无文本），标记下游渲染存根
-                redactedThinking = true;
-                break;
-                case AnthropicContentBlockType.Text:
-                textParts.Append(block.Text);
-                break;
-                case AnthropicContentBlockType.ToolUse:
-                var inputJson = block.Input switch {
-                    JsonElement je => je.GetRawText(),
-                    _ => "{}"
-                };
-                toolUseBlocks.Add((block.Id ?? "", block.Name ?? "", inputJson));
-                break;
-                case AnthropicContentBlockType.ServerToolUse:
-                break;
-                case AnthropicContentBlockType.WebSearchToolResult:
-                ProcessWebSearchToolResult(block, textParts, webSearchResults);
-                break;
-            }
-        }
+        var redactedThinking = ProcessContentBlocks(
+            response, textParts, thinkingParts, toolUseBlocks, webSearchResults);
 
         var metadata = new Dictionary<string, JsonElement> {
             ["Id"] = JsonElementHelper.FromString(response.Id),
@@ -157,27 +130,70 @@ public sealed partial class AnthropicQueryService : QueryServiceBase {
         }
 
         if (toolUseBlocks.Count > 0) {
-            var openaiToolCalls = toolUseBlocks.Select((tc, i) => new OpenAIToolCall {
-                Index = i,
-                Id = tc.Id,
-                Type = "function",
-                Function = new OpenAIToolCallFunction {
-                    Name = tc.Name,
-                    Arguments = tc.Input
-                }
-            }).ToList();
-            metadata["ToolCalls"] = JsonElementHelper.FromObject(openaiToolCalls, NativeJsonContext.Default.ListOpenAIToolCall);
-
-            var entries = toolUseBlocks.Select(tc => new ToolCallEntry {
-                Id = tc.Id,
-                Name = tc.Name,
-                Arguments = tc.Input
-            }).ToList();
-            metadata["AllToolCalls"] = ToolCallEntry.ToToolCallsJson(entries);
+            AddToolCallMetadata(metadata, toolUseBlocks);
         }
 
         var chatContent = textParts.Length > 0 ? textParts.ToString() : null;
         return new List<ApiMessage> { new(MessageRole.Assistant, chatContent, metadata) };
+    }
+
+    private static bool ProcessContentBlocks(
+        AnthropicMessagesResponse response,
+        StringBuilder textParts,
+        StringBuilder thinkingParts,
+        List<(string Id, string Name, string Input)> toolUseBlocks,
+        List<string> webSearchResults) {
+        var redactedThinking = false;
+        foreach (var block in response.Content) {
+            switch (block.Type) {
+                case AnthropicContentBlockType.Thinking:
+                if (block.Thinking != null)
+                    thinkingParts.Append(block.Thinking);
+                break;
+                case AnthropicContentBlockType.RedactedThinking:
+                // TASK069 #18 — 服务端脱敏思考块（无文本），标记下游渲染存根
+                redactedThinking = true;
+                break;
+                case AnthropicContentBlockType.Text:
+                textParts.Append(block.Text);
+                break;
+                case AnthropicContentBlockType.ToolUse:
+                var inputJson = block.Input switch {
+                    JsonElement je => je.GetRawText(),
+                    _ => "{}"
+                };
+                toolUseBlocks.Add((block.Id ?? "", block.Name ?? "", inputJson));
+                break;
+                case AnthropicContentBlockType.ServerToolUse:
+                break;
+                case AnthropicContentBlockType.WebSearchToolResult:
+                ProcessWebSearchToolResult(block, textParts, webSearchResults);
+                break;
+            }
+        }
+        return redactedThinking;
+    }
+
+    private static void AddToolCallMetadata(
+        Dictionary<string, JsonElement> metadata,
+        List<(string Id, string Name, string Input)> toolUseBlocks) {
+        var openaiToolCalls = toolUseBlocks.Select((tc, i) => new OpenAIToolCall {
+            Index = i,
+            Id = tc.Id,
+            Type = "function",
+            Function = new OpenAIToolCallFunction {
+                Name = tc.Name,
+                Arguments = tc.Input
+            }
+        }).ToList();
+        metadata["ToolCalls"] = JsonElementHelper.FromObject(openaiToolCalls, NativeJsonContext.Default.ListOpenAIToolCall);
+
+        var entries = toolUseBlocks.Select(tc => new ToolCallEntry {
+            Id = tc.Id,
+            Name = tc.Name,
+            Arguments = tc.Input
+        }).ToList();
+        metadata["AllToolCalls"] = ToolCallEntry.ToToolCallsJson(entries);
     }
 
     private async IAsyncEnumerable<StreamEvent> SendAnthropicStreamingRequestAsync(

@@ -11,6 +11,7 @@ public sealed partial class PluginHotReloader : ActorBase<IPluginReloadCommand, 
     private readonly ITelemetryService? _telemetryService;
     private readonly IFileSystem _fs;
     private IFileSystemWatcher? _watcher;
+    private readonly List<IDisposable> _watcherSubscriptions = [];
     private volatile int _isWatchingInt;
 
     /// <summary>
@@ -135,9 +136,9 @@ public sealed partial class PluginHotReloader : ActorBase<IPluginReloadCommand, 
         _watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
         _watcher.Filter = "*.*";
 
-        _watcher.DebouncedChanged += OnFileChanged;
-        _watcher.DebouncedCreated += OnFileCreated;
-        _watcher.DebouncedDeleted += OnFileDeleted;
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedChanged(OnFileChanged));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedCreated(OnFileCreated));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedDeleted(OnFileDeleted));
         _watcher.EnableRaisingEvents = true;
 
         _isWatchingInt = 1;
@@ -214,9 +215,7 @@ public sealed partial class PluginHotReloader : ActorBase<IPluginReloadCommand, 
 
     private async ValueTask StopWatcherCoreAsync() {
         if (_watcher is not null) {
-            _watcher.DebouncedChanged -= OnFileChanged;
-            _watcher.DebouncedCreated -= OnFileCreated;
-            _watcher.DebouncedDeleted -= OnFileDeleted;
+            DisposeWatcherSubscriptions();
             _watcher.EnableRaisingEvents = false;
             await _watcher.DisposeAsync().ConfigureAwait(false);
             _watcher = null;
@@ -224,6 +223,13 @@ public sealed partial class PluginHotReloader : ActorBase<IPluginReloadCommand, 
 
         _isWatchingInt = 0;
         _logger?.LogInformation("[PluginHotReloader] 已停止监控");
+    }
+
+    private void DisposeWatcherSubscriptions() {
+        foreach (var subscription in _watcherSubscriptions) {
+            subscription.Dispose();
+        }
+        _watcherSubscriptions.Clear();
     }
 
     /// <summary>

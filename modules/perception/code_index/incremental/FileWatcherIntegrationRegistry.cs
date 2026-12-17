@@ -11,6 +11,8 @@ public sealed class FileWatcherIntegrationRegistry : ActorBase<FileWatcherRegist
     private readonly ICodeIndexerRegistry _registry;
     private readonly IFileSystem _fs;
     private readonly ILogger<FileWatcherIntegrationRegistry>? _logger;
+    private readonly IDisposable _repoRegisteredSubscription;
+    private readonly IDisposable _repoUnregisteredSubscription;
     private readonly Dictionary<string, FileWatcherIntegration> _watchers = new(StringComparer.Ordinal);
     private int _disposed;
 
@@ -27,8 +29,8 @@ public sealed class FileWatcherIntegrationRegistry : ActorBase<FileWatcherRegist
         _registry = registry;
         _fs = fs;
         _logger = logger;
-        _registry.RepoRegistered += OnRepoRegistered;
-        _registry.RepoUnregistered += OnRepoUnregistered;
+        _repoRegisteredSubscription = _registry.SubscribeRepoRegistered(OnRepoRegistered);
+        _repoUnregisteredSubscription = _registry.SubscribeRepoUnregistered(OnRepoUnregistered);
     }
 
     private void OnRepoRegistered(object? sender, RepoRegisteredEventArgs e) {
@@ -123,8 +125,8 @@ public sealed class FileWatcherIntegrationRegistry : ActorBase<FileWatcherRegist
     public override async ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
 
-        _registry.RepoRegistered -= OnRepoRegistered;
-        _registry.RepoUnregistered -= OnRepoUnregistered;
+        _repoRegisteredSubscription.Dispose();
+        _repoUnregisteredSubscription.Dispose();
 
         await base.DisposeAsync().ConfigureAwait(false);
     }

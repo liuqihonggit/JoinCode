@@ -121,7 +121,7 @@ public sealed class ResilientSubprocess : IAsyncDisposable {
 
         if (_policy.HealthCheck.Interval > TimeSpan.Zero) {
             _healthMonitor = new ProcessHealthMonitor(_process, _policy.HealthCheck, _logger);
-            _healthMonitor.Unhealthy += OnProcessUnhealthy;
+            _healthSubscription = _healthMonitor.SubscribeUnhealthy(OnProcessUnhealthy);
         }
 
         _circuitBreaker?.Reset();

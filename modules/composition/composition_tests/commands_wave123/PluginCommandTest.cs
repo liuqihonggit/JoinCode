@@ -141,6 +141,20 @@ public sealed class PluginCommandTest {
     }
 
     [Fact]
+    public async Task Execute_InstallQuotedPathWithSpaces_StripsQuotesAndLoads() {
+        var fs = TestFileSystem.Current;
+        await fs.WriteAllTextAsync("/plugins/my dir/tool-q.exe", "bin");
+        var (cmd, manager, _, _, context) = Arrange(
+            arguments: "install \"/plugins/my dir/tool-q.exe\"", fileSystem: fs);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("已安装并加载插件: tool-q");
+        manager.Verify(m => m.LoadExternalPluginAsync("/plugins/my dir/tool-q.exe", "tool-q", It.IsAny<CancellationToken>()), Times.Once,
+            "用户为含空格路径加引号时,应按去引号后的真实路径查找与加载");
+    }
+
+    [Fact]
     public async Task Execute_InstallExistingPath_AddsToAutoLoadList() {
         var fs = TestFileSystem.Current;
         await fs.WriteAllTextAsync("/plugins/tool-y.exe", "bin");

@@ -2,6 +2,11 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterUserEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterListPeersEntries(defaultEntries, zhEntries);
+        RegisterSubscribePrEntries(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterListPeersEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === ListPeersToolHandlers ===
         defaultEntries[StringKey.ListPeersDesc] = "List connected peer sessions";
         defaultEntries[StringKey.ListPeersFilterDesc] = "Filter type: all/connected (default: all)";
@@ -32,7 +37,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.DurationSeconds] = "{0}秒";
         zhEntries[StringKey.DurationMinutesSeconds] = "{0}分{1}秒";
         zhEntries[StringKey.DurationHoursMinutes] = "{0}时{1}分";
+    }
 
+    private static void RegisterSubscribePrEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === SubscribePRToolHandlers ===
         defaultEntries[StringKey.SubscribePRDesc] = "Subscribe to GitHub Pull Request change notifications";
         defaultEntries[StringKey.SubscribePRActionDesc] = "Action: subscribe/unsubscribe/list";

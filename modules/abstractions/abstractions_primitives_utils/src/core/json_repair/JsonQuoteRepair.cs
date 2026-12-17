@@ -127,62 +127,64 @@ internal static class JsonQuoteRepair {
                 i++;
                 continue;
             }
-
-            var start = i;
-            i++;
-            while (i < json.Length) {
-                if (json[i] == '\\' && i + 1 < json.Length) {
-                    var next = json[i + 1];
-                    if (next == '\'') {
-                        result.Append(json.AsSpan(start, i - start));
-                        result.Append('\'');
-                        changed = true;
-                        i += 2;
-                        start = i;
-                        continue;
-                    }
-
-                    if (next is not ('"' or '\\' or '/' or 'b' or 'f' or 'n' or 'r' or 't' or 'u')) {
-                        result.Append(json.AsSpan(start, i - start));
-                        result.Append("\\\\");
-                        changed = true;
-                        i++;
-                        start = i;
-                        continue;
-                    }
-
-                    i += 2;
-                    continue;
-                }
-
-                if (json[i] == '"') { i++; break; }
-
-                if (json[i] < 0x20) {
-                    result.Append(json.AsSpan(start, i - start));
-                    result.Append(json[i] switch {
-                        '\n' => "\\n",
-                        '\r' => "\\r",
-                        '\t' => "\\t",
-                        '\b' => "\\b",
-                        '\f' => "\\f",
-                        _ => $"\\u{((int)json[i]):x4}"
-                    });
-                    changed = true;
-                    i++;
-                    start = i;
-                    continue;
-                }
-
-                i++;
-            }
-
-            result.Append(json.AsSpan(start, i - start));
-            continue;
+            AppendRepairedString(json, ref i, result, ref changed);
         }
 
         if (changed)
             hints.Add("fixed escape sequence(s)/control character(s)");
 
         return result.ToString();
+    }
+
+    private static void AppendRepairedString(string json, ref int i, StringBuilder result, ref bool changed) {
+        var start = i;
+        i++;
+        while (i < json.Length) {
+            if (json[i] == '\\' && i + 1 < json.Length) {
+                var next = json[i + 1];
+                if (next == '\'') {
+                    result.Append(json.AsSpan(start, i - start));
+                    result.Append('\'');
+                    changed = true;
+                    i += 2;
+                    start = i;
+                    continue;
+                }
+
+                if (next is not ('"' or '\\' or '/' or 'b' or 'f' or 'n' or 'r' or 't' or 'u')) {
+                    result.Append(json.AsSpan(start, i - start));
+                    result.Append("\\\\");
+                    changed = true;
+                    i++;
+                    start = i;
+                    continue;
+                }
+
+                i += 2;
+                continue;
+            }
+
+            if (json[i] == '"') { i++; break; }
+
+            if (json[i] < 0x20) {
+                result.Append(json.AsSpan(start, i - start));
+                result.Append(json[i] switch {
+                    '\n' => "\\n",
+                    '\r' => "\\r",
+                    '\t' => "\\t",
+                    '\b' => "\\b",
+                    '\f' => "\\f",
+                    _ => $"\\u{((int)json[i]):x4}"
+                });
+                changed = true;
+                i++;
+                start = i;
+                continue;
+            }
+
+            i++;
+        }
+
+        result.Append(json.AsSpan(start, i - start));
     }
 }

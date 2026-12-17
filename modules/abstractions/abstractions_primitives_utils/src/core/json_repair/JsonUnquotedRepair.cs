@@ -99,26 +99,13 @@ internal static class JsonUnquotedRepair {
 
         while (i < json.Length) {
             if (json[i] == '"') {
-                var start = i;
-                i++;
-                while (i < json.Length) {
-                    if (json[i] == '\\' && i + 1 < json.Length) { i += 2; continue; }
-                    if (json[i] == '"') { i++; break; }
-                    i++;
-                }
-                result.Append(json.AsSpan(start, i - start));
+                AppendDoubleQuotedSegment(json, ref i, result);
                 continue;
             }
-
             if (json[i] == '\'') {
-                var start = i;
-                i++;
-                while (i < json.Length && json[i] != '\'') i++;
-                if (i < json.Length) i++;
-                result.Append(json.AsSpan(start, i - start));
+                AppendSingleQuotedSegment(json, ref i, result);
                 continue;
             }
-
             if (json[i] != ':') {
                 result.Append(json[i]);
                 i++;
@@ -127,57 +114,74 @@ internal static class JsonUnquotedRepair {
 
             result.Append(json[i]);
             i++;
-
             while (i < json.Length && char.IsWhiteSpace(json[i])) { result.Append(json[i]); i++; }
             if (i >= json.Length) continue;
-
-            var c = json[i];
-            if (!ShouldQuoteValueStart(c, json, i)) continue;
-
-            var valueStart = i;
-            // 保守收集: 到空格/逗号/}/] 停(值不含空格的快速路径)
-            while (i < json.Length && json[i] != ',' && json[i] != '}' && json[i] != ']' && !char.IsWhiteSpace(json[i]))
-                i++;
-
-            if (i > valueStart) {
-                var j = i;
-                while (j < json.Length && char.IsWhiteSpace(json[j])) j++;
-                if (j < json.Length && (json[j] == ',' || json[j] == '}' || json[j] == ']')) {
-                    AppendQuotedValue(result, json, valueStart, i);
-                    changed = true;
-                    continue;
-                }
-            }
-
-            // 保守收集失败(值含空格,如 PowerShell 套引号后的 {prompt:echo hello})
-            // → 激进收集: 允许空格,到 ,/}/]/{/[ 停,整体加引号
-            i = valueStart;
-            while (i < json.Length && json[i] != ',' && json[i] != '}' && json[i] != ']' && json[i] != '{' && json[i] != '[')
-                i++;
-
-            // 去掉尾部空白(避免 "echo hello " 带尾部空格在引号内)
-            var valueEnd = i;
-            while (valueEnd > valueStart && char.IsWhiteSpace(json[valueEnd - 1])) valueEnd--;
-
-            if (valueEnd > valueStart) {
-                AppendQuotedValue(result, json, valueStart, valueEnd);
-                // 尾部空白在引号外原样输出
-                for (var k = valueEnd; k < i; k++)
-                    result.Append(json[k]);
-                changed = true;
-                continue;
-            }
-
-            // 激进收集也失败(值为空或首字符即分隔符),原样输出
-            result.Append(json.AsSpan(valueStart, i - valueStart));
-            continue;
+            if (!ShouldQuoteValueStart(json[i], json, i)) continue;
+            if (TryAppendQuotedValue(json, ref i, result)) changed = true;
         }
 
         if (changed)
             hints.Add("added quotes to unquoted value(s)");
-
         return result.ToString();
     }
+
+    private static void AppendDoubleQuotedSegment(string json, ref int i, StringBuilder result) {
+        var start = i;
+        i++;
+        while (i < json.Length) {
+            if (json[i] == '\\' && i + 1 < json.Length) { i += 2; continue; }
+            if (json[i] == '"') { i++; break; }
+            i++;
+        }
+        result.Append(json.AsSpan(start, i - start));
+    }
+
+    private static void AppendSingleQuotedSegment(string json, ref int i, StringBuilder result) {
+        var start = i;
+        i++;
+        while (i < json.Length && json[i] != '\'') i++;
+        if (i < json.Length) i++;
+        result.Append(json.AsSpan(start, i - start));
+    }
+
+    private static bool TryAppendQuotedValue(string json, ref int i, StringBuilder result) {
+        var valueStart = i;
+        // 保守收集: 到空格/逗号/}/] 停(值不含空格的快速路径)
+        while (i < json.Length && json[i] != ',' && json[i] != '}' && json[i] != ']' && !char.IsWhiteSpace(json[i]))
+            i++;
+
+        if (i > valueStart) {
+            var j = i;
+            while (j < json.Length && char.IsWhiteSpace(json[j])) j++;
+            if (j < json.Length && (json[j] == ',' || json[j] == '}' || json[j] == ']')) {
+                AppendQuotedValue(result, json, valueStart, i);
+                return true;
+            }
+        }
+
+        // 保守收集失败(值含空格,如 PowerShell 套引号后的 {prompt:echo hello})
+        // → 激进收集: 允许空格,到 ,/}/]/{/[ 停,整体加引号
+        i = valueStart;
+        while (i < json.Length && json[i] != ',' && json[i] != '}' && json[i] != ']' && json[i] != '{' && json[i] != '[')
+            i++;
+
+        // 去掉尾部空白(避免 "echo hello " 带尾部空格在引号内)
+        var valueEnd = i;
+        while (valueEnd > valueStart && char.IsWhiteSpace(json[valueEnd - 1])) valueEnd--;
+
+        if (valueEnd > valueStart) {
+            AppendQuotedValue(result, json, valueStart, valueEnd);
+            // 尾部空白在引号外原样输出
+            for (var k = valueEnd; k < i; k++)
+                result.Append(json[k]);
+            return true;
+        }
+
+        // 激进收集也失败(值为空或首字符即分隔符),原样输出
+        result.Append(json.AsSpan(valueStart, i - valueStart));
+        return false;
+    }
+
     /// <summary>
     /// 检查字符串指定位置是否匹配某个字面量（true/false/null），且后面是单词边界
     /// </summary>

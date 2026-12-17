@@ -4,7 +4,10 @@ namespace MockAiResponder;
 internal static partial class IntentMatcher {
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeSDDIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeSDDIntentPart1(lower) ?? MatchEdgeSDDIntentPart2(lower) ?? MatchEdgeSDDIntentPart3(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSDDIntentPart1(string lower) {
         if (lower.Contains("sdd_1\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -53,7 +56,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo sdd7_multi_done"}""" }
             }], "SDD7: 流式多个 [DONE]");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSDDIntentPart2(string lower) {
         if (lower.Contains("sdd_8\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -102,7 +108,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo sdd14_finish_filter"}""" }
             }], "SDD14: finish_reason=content_filter");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSDDIntentPart3(string lower) {
         if (lower.Contains("sdd_15\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -144,7 +153,6 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo sdd20_interleaved"}""" }
             }], "SDD20: 流式 content+tool 交替");
         }
-
-        return (null, "");
+        return null;
     }
 }

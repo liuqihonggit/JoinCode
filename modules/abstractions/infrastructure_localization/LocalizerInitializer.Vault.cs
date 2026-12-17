@@ -2,6 +2,22 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterVaultEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterVaultEntriesPart1(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart2(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart3(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart4(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart5(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart6(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart7(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart8(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart9(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart10(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart11(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart12(defaultEntries, zhEntries);
+        RegisterVaultEntriesPart13(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterVaultEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === MemoryManagementToolHandlers ===
         defaultEntries[StringKey.VaultQueryCannotBeEmpty] = "query cannot be empty";
         defaultEntries[StringKey.VaultMemoryScanResult] = "Memory scan result";
@@ -50,13 +66,18 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.VaultNo] = "No";
         defaultEntries[StringKey.VaultLabelAllowedAgents] = "Allowed agents: {0}";
         defaultEntries[StringKey.VaultTeamMemoryPaths] = "Team memory paths";
+    }
+
+    private static void RegisterVaultEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         defaultEntries[StringKey.VaultPathCount] = "Total {0} paths";
         defaultEntries[StringKey.VaultNoTeamMemoryPaths] = "No team memory paths";
         defaultEntries[StringKey.VaultTeamNotFound] = "Specified team memory path not found";
         defaultEntries[StringKey.VaultTeamPathRemoved] = "{0} Removed team '{1}' memory path: {2}";
         defaultEntries[StringKey.VaultTeamSharedMemoryScan] = "{0} Team '{1}' shared memory scan";
         defaultEntries[StringKey.VaultLabelSource] = "   Source: {0}";
+    }
 
+    private static void RegisterVaultEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.VaultQueryCannotBeEmpty] = "query 不能为空";
         zhEntries[StringKey.VaultMemoryScanResult] = "内存扫描结果";
         zhEntries[StringKey.VaultLabelQuery] = "查询: {0}";
@@ -105,6 +126,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.VaultLabelAllowedAgents] = "允许代理: {0}";
         zhEntries[StringKey.VaultTeamMemoryPaths] = "团队内存路径";
         zhEntries[StringKey.VaultPathCount] = "共 {0} 条路径";
+    }
+
+    private static void RegisterVaultEntriesPart4(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.VaultNoTeamMemoryPaths] = "暂无团队内存路径";
         zhEntries[StringKey.VaultTeamNotFound] = "未找到指定的团队内存路径";
         zhEntries[StringKey.VaultTeamPathRemoved] = "{0} 已移除团队 '{1}' 的内存路径: {2}";
@@ -147,7 +171,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.VaultNeverSynced] = "Never synced";
         defaultEntries[StringKey.VaultLabelSyncedMemories] = "Synced memories: {0}";
         defaultEntries[StringKey.VaultLabelHasConflicts] = "Has conflicts: {0}";
+    }
 
+    private static void RegisterVaultEntriesPart5(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.VaultContentCannotBeEmpty] = "content 不能为空";
         zhEntries[StringKey.VaultLogEntryAppended] = "日志条目已追加";
         zhEntries[StringKey.VaultLabelCategory] = "分类: {0}";
@@ -183,7 +209,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.VaultNeverSynced] = "从未同步";
         zhEntries[StringKey.VaultLabelSyncedMemories] = "已同步记忆: {0}";
         zhEntries[StringKey.VaultLabelHasConflicts] = "存在冲突: {0}";
+    }
 
+    private static void RegisterVaultEntriesPart6(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === TaskToolHandlers ===
         defaultEntries[StringKey.VaultTitleCannotBeEmpty] = "title cannot be empty";
         defaultEntries[StringKey.VaultTaskIdCannotBeEmpty] = "task_id cannot be empty";
@@ -226,7 +254,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.VaultLabelCreatedAt] = "Created at: {0}";
         defaultEntries[StringKey.VaultSummaryAssignee] = " (Assignee: {0})";
         defaultEntries[StringKey.VaultSummaryDueDate] = " - Due: {0}";
+    }
 
+    private static void RegisterVaultEntriesPart7(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.VaultTitleCannotBeEmpty] = "title 不能为空";
         zhEntries[StringKey.VaultTaskIdCannotBeEmpty] = "task_id 不能为空";
         zhEntries[StringKey.VaultDependsOnTaskIdCannotBeEmpty] = "depends_on_task_id 不能为空";
@@ -272,7 +302,9 @@ public static partial class LocalizerInitializer {
         // === TodoService ===
         defaultEntries[StringKey.VaultTodoNotFound] = "Todo item not found";
         zhEntries[StringKey.VaultTodoNotFound] = "待办事项不存在";
+    }
 
+    private static void RegisterVaultEntriesPart8(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === NotificationService ===
         defaultEntries[StringKey.VaultTaskCompleted] = "Task completed";
         defaultEntries[StringKey.VaultTaskFailed] = "Task failed";
@@ -321,7 +353,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.VaultLogSubscriberError] = "状态订阅者处理变更时发生错误";
         zhEntries[StringKey.VaultLogStatePersistedStore] = "状态已持久化";
         zhEntries[StringKey.VaultLogStatePersistFailedStore] = "状态持久化失败";
+    }
 
+    private static void RegisterVaultEntriesPart9(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === TeamMemorySyncService ===
         defaultEntries[StringKey.VaultLogSyncAlreadyRunning] = "Team memory sync service is already running";
         defaultEntries[StringKey.VaultLogSyncStarted] = "Team memory sync service started, watching path: {0}";
@@ -352,7 +386,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.VaultLogPullFromRemote] = "已从远程拉取文件: {0}";
         zhEntries[StringKey.VaultLogPullFromRemoteFailed] = "从远程拉取文件失败: {0}";
         zhEntries[StringKey.VaultLogPersistRemoteIndexFailed] = "持久化远程索引失败";
+    }
 
+    private static void RegisterVaultEntriesPart10(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === MemoryManagementService ===
         defaultEntries[StringKey.VaultContentCannotBeEmptyThrow] = "Content cannot be empty";
         defaultEntries[StringKey.VaultLogMemoryAdded] = "[MemoryManagementService] Added memory: {0} [{1}]";
@@ -403,7 +439,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.VaultAgeMore90Days] = "> 90 天";
         zhEntries[StringKey.VaultLogAddTeamPath] = "添加团队内存路径: {0} -> {1}";
         zhEntries[StringKey.VaultLogRemoveTeamPath] = "移除团队内存路径: {0} -> {1}";
+    }
 
+    private static void RegisterVaultEntriesPart11(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === UserInteractionService ===
         defaultEntries[StringKey.VaultLogHeadlessAsk] = "[Headless] Ask: {0}";
         defaultEntries[StringKey.VaultLogOption] = "Option {0}: {1}";
@@ -454,7 +492,9 @@ public static partial class LocalizerInitializer {
 
         zhEntries[StringKey.VaultLogFileOperationRecord] = "文件操作记录: {0} {1}";
         zhEntries[StringKey.VaultLogFileOperationCleared] = "文件操作记录已清除";
+    }
 
+    private static void RegisterVaultEntriesPart12(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === MemorySearchHistory ===
         defaultEntries[StringKey.VaultLogRecordSearch] = "[SearchHistory] Record search: {0}, result count: {1}";
         defaultEntries[StringKey.VaultLogSearchPastConversations] = "[SearchHistory] Search past conversations: {0}, found {1}";
@@ -494,7 +534,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.VaultTruncatedMaxLines] = "\n\n... (内容已截断，超过最大行数限制)";
         zhEntries[StringKey.VaultTruncatedTotalLines] = "... (内容已截断，原内容共 {0} 行)";
         zhEntries[StringKey.VaultTruncatedMaxBytes] = "\n\n... (内容已截断，超过最大字节数限制)";
+    }
 
+    private static void RegisterVaultEntriesPart13(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === MemoryStore ===
         defaultEntries[StringKey.VaultLogStoreAddMemory] = "[MemoryStore] Added memory: {0} [{1}]";
         defaultEntries[StringKey.VaultLogStoreDeleteMemory] = "[MemoryStore] Deleted memory: {0}";

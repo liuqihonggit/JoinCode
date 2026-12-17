@@ -5,6 +5,41 @@ public sealed partial class QueryEngine {
     private async Task<QueryIterationResult> ExecuteIterationInternalAsync(
         QueryMiddlewareContext context,
         CancellationToken cancellationToken) {
+        var executionSettings = BuildIterationExecutionSettings(context);
+        var state = new IterationStreamState();
+
+        // TASK103 #46 — duration_api_ms 必须是 LLM API 调用累计耗时，不是整轮查询墙上时间。
+        // try/finally 保证提前 return（工具调用分支）与取消路径都计入本轮 API 耗时。
+        var apiStopwatch = Stopwatch.StartNew();
+        try {
+            await CollectIterationStreamAsync(context, executionSettings, state, cancellationToken).ConfigureAwait(false);
+        } finally {
+            apiStopwatch.Stop();
+            context.ApiDurationMs += apiStopwatch.ElapsedMilliseconds;
+        }
+
+        // 协议层未识别工具调用 → 文本 fallback 解析（DSML/antml 等）
+        if (state.PendingToolCalls.Count == 0) {
+            var fallback = ApplyTextToolCallFallback(state.ResponseBuilder, context);
+            if (fallback.RequestsAnotherTurn) {
+                return BuildTurnIterationResult(context, state, requestsAnotherTurn: true);
+            }
+            state.PendingToolCalls.AddRange(fallback.Calls);
+        }
+
+        if (state.PendingToolCalls.Count == 0) {
+            var finalContent = state.ResponseBuilder.ToString();
+            if (!string.IsNullOrEmpty(finalContent)) {
+                context.ChatHistory.AddAssistantMessage(finalContent);
+            }
+            return BuildContentIterationResult(context, state, finalContent);
+        }
+
+        LogPendingToolCalls(context, state.PendingToolCalls);
+        return BuildToolCallIterationResult(context, state);
+    }
+
+    private ChatOptions BuildIterationExecutionSettings(QueryMiddlewareContext context) {
         var parameters = new LlmParameters {
             Temperature = _config.Temperature,
             MaxTokens = _config.MaxTokens,
@@ -24,154 +59,157 @@ public sealed partial class QueryEngine {
         if (context.Options?.EffortLevel is { } effortLevel) {
             executionSettings = CloneExecutionSettings(executionSettings, effortLevel: effortLevel);
         }
-
         // 对齐 Reasonix Coordinator: 双模型分离 — 按请求指定模型
         if (!string.IsNullOrEmpty(context.Options?.ModelId)) {
             executionSettings = CloneExecutionSettings(executionSettings, modelId: context.Options.ModelId);
         }
+        return executionSettings;
+    }
 
+    private async Task CollectIterationStreamAsync(
+        QueryMiddlewareContext context,
+        ChatOptions executionSettings,
+        IterationStreamState state,
+        CancellationToken cancellationToken) {
         var chatCompletionService = _kernel.GetChatCompletionService();
-        var responseBuilder = new StringBuilder();
-        var pendingToolCalls = new List<ToolCallRequest>();
-        var inputTokens = 0;
-        var outputTokens = 0;
-        JoinCode.Abstractions.LLM.Chat.TokenUsage? streamUsage = null;
-        var lastFinishReason = (string?)null;
-        string? streamModelId = null;
-
-        // TASK103 #46 — duration_api_ms 必须是 LLM API 调用累计耗时，不是整轮查询墙上时间。
-        // try/finally 保证提前 return（工具调用分支）与取消路径都计入本轮 API 耗时。
-        var apiStopwatch = Stopwatch.StartNew();
-        try {
         await foreach (var streamChunk in chatCompletionService.GetStreamEventContentsAsync(
             context.ChatHistory, executionSettings, _kernel, cancellationToken)) {
             cancellationToken.ThrowIfCancellationRequested();
-            var content = streamChunk.Content ?? string.Empty;
-
-            streamModelId ??= streamChunk.ModelId;
-
-            if (streamChunk.Metadata?.TryGetValue("FinishReason", out var frEl) == true && frEl.ValueKind == JsonValueKind.String) {
-                var fr = frEl.GetString();
-                if (!string.IsNullOrEmpty(fr)) lastFinishReason = fr;
-            }
-
-            // 检查工具调用 — 统一读 AllToolCalls 数组（含0~N个工具调用）
-            if (streamChunk.Metadata?.TryGetValue("AllToolCalls", out var allEl) == true &&
-                allEl.ValueKind == JsonValueKind.Array &&
-                allEl.GetArrayLength() > 0) {
-                foreach (var item in allEl.EnumerateArray()) {
-                    string? id = null;
-                    string? name = null;
-                    var arguments = "{}";
-
-                    if (item.TryGetProperty("Id", out var idProp) && idProp.ValueKind == JsonValueKind.String)
-                        id = idProp.GetString();
-                    if (item.TryGetProperty("Name", out var nameProp) && nameProp.ValueKind == JsonValueKind.String)
-                        name = nameProp.GetString();
-                    if (item.TryGetProperty("Arguments", out var argsProp) && argsProp.ValueKind == JsonValueKind.String)
-                        arguments = argsProp.GetString() ?? "{}";
-                    if (string.IsNullOrWhiteSpace(arguments)) arguments = "{}";
-
-                    if (string.IsNullOrWhiteSpace(name)) continue;
-
-                    var repairedName = LlmJsonHelper.RepairToolName(name, _logger);
-                    if (string.IsNullOrEmpty(repairedName)) continue;
-
-                    pendingToolCalls.Add(new ToolCallRequest {
-                        ToolName = repairedName,
-                        ToolCallId = id,
-                        RawArguments = arguments,
-                        Arguments = ExtractArguments(streamChunk.Metadata, arguments)
-                    });
-                }
-            }
-
-            // 累积内容并立即上屏 — 区分 thinking/reasoning_content 与普通 text；
-            // TASK103 流式对齐：边收边发（旧实现整轮聚合后一次性入队，GUI 时间差≈0）
-            if (!string.IsNullOrEmpty(content)) {
-                var isThinking = streamChunk.Metadata?.ContainsKey("thinking_content") == true
-                    || streamChunk.Metadata?.ContainsKey("reasoning_content") == true;
-                context.HasEmittedStreamContent = true;
-                if (isThinking) {
-                    context.PublishOutput(new QueryStreamChunk {
-                        Type = AgentStreamChunkType.Thinking,
-                        Content = content
-                    });
-                } else {
-                    responseBuilder.Append(content);
-                    context.PublishOutput(new QueryStreamChunk {
-                        Type = AgentStreamChunkType.Content,
-                        Content = content
-                    });
-                }
-            }
-
-            // 追踪 Token 使用量 — 消费 provider 统一约定 metadata["Usage"]（TokenUsage JSON，OpenAI/Anthropic 双侧一致）；
-            // 旧 InputTokens/OutputTokens 平铺 key 为孤儿读法（全仓无生产者）已删除（TASK063 P7 根因修复）
-            if (streamChunk.Metadata?.TryGetValue("Usage", out var usageEl) == true &&
-                usageEl.ValueKind == JsonValueKind.Object) {
-                try {
-                    if (JsonSerializer.Deserialize<JoinCode.Abstractions.LLM.Chat.TokenUsage>(usageEl, Core.Query.QueryJsonContext.Default.TokenUsage) is { } tokenUsage) {
-                        inputTokens = tokenUsage.PromptTokens;
-                        outputTokens = tokenUsage.CompletionTokens;
-                        streamUsage = tokenUsage;
-                    }
-                } catch (JsonException ex) {
-                    _logger?.LogWarning(ex, "[QueryEngine] Usage metadata 反序列化失败，跳过");
-                }
-            }
+            state.ModelId ??= streamChunk.ModelId;
+            UpdateStreamFinishReason(streamChunk, state);
+            CollectStreamToolCalls(streamChunk, state);
+            HandleStreamContent(streamChunk, context, state);
+            UpdateStreamUsage(streamChunk, state);
         }
-        } finally {
-            apiStopwatch.Stop();
-            context.ApiDurationMs += apiStopwatch.ElapsedMilliseconds;
-        }
+    }
 
-        // 协议层未识别工具调用 → 文本 fallback 解析（DSML/antml 等）
-        if (pendingToolCalls.Count == 0) {
-            var fallback = ApplyTextToolCallFallback(responseBuilder, context);
-            if (fallback.RequestsAnotherTurn) {
-                return new QueryIterationResult {
-                    RequestsAnotherTurn = true,
-                    InputTokens = inputTokens,
-                    OutputTokens = outputTokens,
-                    Usage = streamUsage,
-                    FinishReason = lastFinishReason,
-                    ModelId = streamModelId ?? context.Options?.ModelId
-                };
+    private static void UpdateStreamFinishReason(JoinCode.Abstractions.LLM.Chat.StreamEvent streamChunk, IterationStreamState state) {
+        if (streamChunk.Metadata?.TryGetValue("FinishReason", out var frEl) == true && frEl.ValueKind == JsonValueKind.String) {
+            var fr = frEl.GetString();
+            if (!string.IsNullOrEmpty(fr)) state.FinishReason = fr;
+        }
+    }
+
+    private void CollectStreamToolCalls(JoinCode.Abstractions.LLM.Chat.StreamEvent streamChunk, IterationStreamState state) {
+        // 检查工具调用 — 统一读 AllToolCalls 数组（含0~N个工具调用）
+        if (streamChunk.Metadata?.TryGetValue("AllToolCalls", out var allEl) != true ||
+            allEl.ValueKind != JsonValueKind.Array ||
+            allEl.GetArrayLength() <= 0) {
+            return;
+        }
+        foreach (var item in allEl.EnumerateArray()) {
+            string? id = null;
+            string? name = null;
+            var arguments = "{}";
+            if (item.TryGetProperty("Id", out var idProp) && idProp.ValueKind == JsonValueKind.String)
+                id = idProp.GetString();
+            if (item.TryGetProperty("Name", out var nameProp) && nameProp.ValueKind == JsonValueKind.String)
+                name = nameProp.GetString();
+            if (item.TryGetProperty("Arguments", out var argsProp) && argsProp.ValueKind == JsonValueKind.String)
+                arguments = argsProp.GetString() ?? "{}";
+            if (string.IsNullOrWhiteSpace(arguments)) arguments = "{}";
+            if (string.IsNullOrWhiteSpace(name)) continue;
+
+            var repairedName = LlmJsonHelper.RepairToolName(name, _logger);
+            if (string.IsNullOrEmpty(repairedName)) continue;
+            state.PendingToolCalls.Add(new ToolCallRequest {
+                ToolName = repairedName,
+                ToolCallId = id,
+                RawArguments = arguments,
+                Arguments = ExtractArguments(streamChunk.Metadata, arguments)
+            });
+        }
+    }
+
+    private static void HandleStreamContent(JoinCode.Abstractions.LLM.Chat.StreamEvent streamChunk, QueryMiddlewareContext context, IterationStreamState state) {
+        var content = streamChunk.Content ?? string.Empty;
+        if (string.IsNullOrEmpty(content)) {
+            return;
+        }
+        // 累积内容并立即上屏 — 区分 thinking/reasoning_content 与普通 text；
+        // TASK103 流式对齐：边收边发（旧实现整轮聚合后一次性入队，GUI 时间差≈0）
+        var isThinking = streamChunk.Metadata?.ContainsKey("thinking_content") == true
+            || streamChunk.Metadata?.ContainsKey("reasoning_content") == true;
+        context.HasEmittedStreamContent = true;
+        if (isThinking) {
+            context.PublishOutput(new QueryStreamChunk {
+                Type = AgentStreamChunkType.Thinking,
+                Content = content
+            });
+        } else {
+            state.ResponseBuilder.Append(content);
+            context.PublishOutput(new QueryStreamChunk {
+                Type = AgentStreamChunkType.Content,
+                Content = content
+            });
+        }
+    }
+
+    private void UpdateStreamUsage(JoinCode.Abstractions.LLM.Chat.StreamEvent streamChunk, IterationStreamState state) {
+        // 追踪 Token 使用量 — 消费 provider 统一约定 metadata["Usage"]（TokenUsage JSON，OpenAI/Anthropic 双侧一致）
+        if (streamChunk.Metadata?.TryGetValue("Usage", out var usageEl) != true ||
+            usageEl.ValueKind != JsonValueKind.Object) {
+            return;
+        }
+        try {
+            if (JsonSerializer.Deserialize<JoinCode.Abstractions.LLM.Chat.TokenUsage>(usageEl, Core.Query.QueryJsonContext.Default.TokenUsage) is { } tokenUsage) {
+                state.InputTokens = tokenUsage.PromptTokens;
+                state.OutputTokens = tokenUsage.CompletionTokens;
+                state.Usage = tokenUsage;
             }
-            pendingToolCalls.AddRange(fallback.Calls);
+        } catch (JsonException ex) {
+            _logger?.LogWarning(ex, "[QueryEngine] Usage metadata 反序列化失败，跳过");
         }
+    }
 
-        if (pendingToolCalls.Count == 0) {
-            var finalContent = responseBuilder.ToString();
-            if (!string.IsNullOrEmpty(finalContent)) {
-                context.ChatHistory.AddAssistantMessage(finalContent);
-            }
-
-            return new QueryIterationResult {
-                Content = finalContent,
-                InputTokens = inputTokens,
-                OutputTokens = outputTokens,
-                Usage = streamUsage,
-                FinishReason = lastFinishReason,
-                ModelId = streamModelId ?? context.Options?.ModelId
-            };
-        }
-
-        // 执行工具调用
+    private void LogPendingToolCalls(QueryMiddlewareContext context, List<ToolCallRequest> pendingToolCalls) {
         foreach (var tc in pendingToolCalls) {
             _logger?.LogInformation("[QueryEngine] 执行工具调用 #{Num}: {ToolName}", context.TotalToolCalls + 1, tc.ToolName);
         }
+    }
 
+    private QueryIterationResult BuildTurnIterationResult(QueryMiddlewareContext context, IterationStreamState state, bool requestsAnotherTurn) {
         return new QueryIterationResult {
-            ToolCalls = pendingToolCalls,
-            Content = responseBuilder.ToString(),
-            InputTokens = inputTokens,
-            OutputTokens = outputTokens,
-            Usage = streamUsage,
-            FinishReason = lastFinishReason,
-            ModelId = streamModelId ?? context.Options?.ModelId
+            RequestsAnotherTurn = requestsAnotherTurn,
+            InputTokens = state.InputTokens,
+            OutputTokens = state.OutputTokens,
+            Usage = state.Usage,
+            FinishReason = state.FinishReason,
+            ModelId = state.ModelId ?? context.Options?.ModelId
         };
+    }
+
+    private QueryIterationResult BuildContentIterationResult(QueryMiddlewareContext context, IterationStreamState state, string finalContent) {
+        return new QueryIterationResult {
+            Content = finalContent,
+            InputTokens = state.InputTokens,
+            OutputTokens = state.OutputTokens,
+            Usage = state.Usage,
+            FinishReason = state.FinishReason,
+            ModelId = state.ModelId ?? context.Options?.ModelId
+        };
+    }
+
+    private QueryIterationResult BuildToolCallIterationResult(QueryMiddlewareContext context, IterationStreamState state) {
+        return new QueryIterationResult {
+            ToolCalls = state.PendingToolCalls,
+            Content = state.ResponseBuilder.ToString(),
+            InputTokens = state.InputTokens,
+            OutputTokens = state.OutputTokens,
+            Usage = state.Usage,
+            FinishReason = state.FinishReason,
+            ModelId = state.ModelId ?? context.Options?.ModelId
+        };
+    }
+
+    private sealed class IterationStreamState {
+        internal StringBuilder ResponseBuilder { get; } = new();
+        internal List<ToolCallRequest> PendingToolCalls { get; } = [];
+        internal int InputTokens;
+        internal int OutputTokens;
+        internal JoinCode.Abstractions.LLM.Chat.TokenUsage? Usage;
+        internal string? FinishReason;
+        internal string? ModelId;
     }
 
     /// <summary>文本 fallback 解析结果 — 解析出的调用或"已注入纠正提示、需要再来一轮"。</summary>

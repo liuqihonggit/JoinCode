@@ -12,112 +12,105 @@ internal static class RgSubCommand {
     /// <summary>执行 ripgrep 兼容搜索子命令：解析参数、修复转义、校验路径并调用 RgEngine 输出结果。</summary>
     public static async Task<int?> ExecuteAsync(string[] args, CancellationToken ct) {
         var parsed = ParseArgs(args);
-        if (parsed is null) {
-            // ParseArgs 返回 null 有两种含义：打印帮助（成功）与用法错误（失败）。
-            // 之前统一返回 1，脚本无法把「没有匹配」与「参数写错」区分开（rg 约定错误是 2）。
-            return args.Any(static arg => arg is "-h" or "--help") ? 0 : 2;
-        }
-
-        if (parsed.Output.ListFiles)
-            return await ExecuteListFilesAsync(parsed, ct).ConfigureAwait(false);
-
-        if (parsed.Output.TypeList)
-            return ExecuteTypeList();
-
+        if (parsed is null) return args.Any(static arg => arg is "-h" or "--help") ? 0 : 2;
+        if (parsed.Output.ListFiles) return await ExecuteListFilesAsync(parsed, ct).ConfigureAwait(false);
+        if (parsed.Output.TypeList) return ExecuteTypeList();
         var tempFiles = new List<string>();
-        string? stdinTempFile = null;
         try {
-            var pattern = parsed.Search.Pattern;
-            var paths = parsed.Search.Paths;
+            var prepared = await PrepareSearchAsync(parsed, tempFiles, ct).ConfigureAwait(false);
+            if (prepared.Query is null) return prepared.ErrorCode;
+            return await RunPreparedSearchAsync(prepared.Query, prepared.Pattern, prepared.StdinTempFile, ct).ConfigureAwait(false);
+        } finally {
+            CleanupTempFiles(tempFiles);
+        }
+    }
 
-            if (pattern == "-") {
-                if (paths.Any(p => p == "-")) {
-                    Console.Error.WriteLine("错误: pattern 和 path 不能同时为 '-'（stdin 只能读一次）。");
-                    return 2;
-                }
-                var stdinPattern = await Console.In.ReadToEndAsync(ct).ConfigureAwait(false);
-                pattern = stdinPattern.TrimEnd('\r', '\n');
-                if (string.IsNullOrEmpty(pattern)) {
-                    Console.Error.WriteLine("错误: 从 stdin 读取的 pattern 为空。");
-                    return 2;
-                }
-            }
-
+    private static async Task<(RgOptions? Query, string Pattern, string? StdinTempFile, int ErrorCode)> PrepareSearchAsync(
+        RgOptions parsed, List<string> tempFiles, CancellationToken ct) {
+        var pattern = parsed.Search.Pattern;
+        var paths = parsed.Search.Paths;
+        if (pattern == "-") {
             if (paths.Any(p => p == "-")) {
-                // 用户显式写 '-' 时无限等（`git diff | jcc rg x -` 可能是慢管道）；
-                // 「没给路径所以猜 stdin」时必须有上限，否则 stdin 是打开但永不 EOF 的管道就永久挂住。
-                var stdinContent = parsed.StdinPathInferred
-                    ? await RgStreamRunner.ReadInferredStdinAsync(ct).ConfigureAwait(false)
-                    : (string?)await Console.In.ReadToEndAsync(ct).ConfigureAwait(false);
-                if (stdinContent is null) {
-                    Console.Error.WriteLine($"错误: 没有指定搜索路径，且 {RgStreamRunner.InferredStdinTimeout.TotalSeconds:0} 秒内没有从 stdin 读到内容。");
-                    Console.Error.WriteLine("      请显式传路径（jcc rg <pattern> <path>），或用 '-' 明确表示从 stdin 读取。");
-                    return 2;
-                }
-                if (string.IsNullOrEmpty(stdinContent)) {
-                    Console.Error.WriteLine("错误: stdin 内容为空。请指定搜索路径，或通过管道提供搜索目标。");
-                    return 2;
-                }
-                var tempFile = Path.Combine(Path.GetTempPath(), $"jcc-rg-stdin-{Guid.NewGuid():N}.txt").Replace('\\', '/');
-                await File.WriteAllTextAsync(tempFile, stdinContent, ct).ConfigureAwait(false);
-                tempFiles.Add(tempFile);
-                stdinTempFile = tempFile;
-                paths = paths.Select(p => p == "-" ? tempFile : p).ToList();
-                parsed = parsed with { Search = parsed.Search with { Paths = paths } };
+                Console.Error.WriteLine("错误: pattern 和 path 不能同时为 '-'（stdin 只能读一次）。");
+                return (null, pattern, null, 2);
             }
-
-            var fixedPattern = FixPowerShellEscaping(pattern);
-            if (!ReferenceEquals(fixedPattern, pattern)) {
-                Console.Error.WriteLine($"提示: 已自动修复 PowerShell 双反斜杠转义: \"{pattern}\" → \"{fixedPattern}\"");
-            }
-            pattern = fixedPattern;
-
+            pattern = (await Console.In.ReadToEndAsync(ct).ConfigureAwait(false)).TrimEnd('\r', '\n');
             if (string.IsNullOrEmpty(pattern)) {
-                Console.Error.WriteLine("错误: pattern 为空");
-                return 2;
+                Console.Error.WriteLine("错误: 从 stdin 读取的 pattern 为空。");
+                return (null, pattern, null, 2);
             }
+        }
+        string? stdinTempFile = null;
+        if (paths.Any(p => p == "-")) {
+            var stdinContent = parsed.StdinPathInferred
+                ? await RgStreamRunner.ReadInferredStdinAsync(ct).ConfigureAwait(false)
+                : (string?)await Console.In.ReadToEndAsync(ct).ConfigureAwait(false);
+            if (stdinContent is null) {
+                Console.Error.WriteLine($"错误: 没有指定搜索路径，且 {RgStreamRunner.InferredStdinTimeout.TotalSeconds:0} 秒内没有从 stdin 读到内容。");
+                Console.Error.WriteLine("      请显式传路径（jcc rg <pattern> <path>），或用 '-' 明确表示从 stdin 读取。");
+                return (null, pattern, null, 2);
+            }
+            if (string.IsNullOrEmpty(stdinContent)) {
+                Console.Error.WriteLine("错误: stdin 内容为空。请指定搜索路径，或通过管道提供搜索目标。");
+                return (null, pattern, null, 2);
+            }
+            stdinTempFile = Path.Combine(Path.GetTempPath(), $"jcc-rg-stdin-{Guid.NewGuid():N}.txt").Replace('\\', '/');
+            await File.WriteAllTextAsync(stdinTempFile, stdinContent, ct).ConfigureAwait(false);
+            tempFiles.Add(stdinTempFile);
+            paths = paths.Select(p => p == "-" ? stdinTempFile : p).ToList();
+            parsed = parsed with { Search = parsed.Search with { Paths = paths } };
+        }
+        var fixedPattern = FixPowerShellEscaping(pattern);
+        if (!ReferenceEquals(fixedPattern, pattern)) {
+            Console.Error.WriteLine($"提示: 已自动修复 PowerShell 双反斜杠转义: \"{pattern}\" → \"{fixedPattern}\"");
+        }
+        pattern = fixedPattern;
+        if (string.IsNullOrEmpty(pattern)) {
+            Console.Error.WriteLine("错误: pattern 为空");
+            return (null, pattern, stdinTempFile, 2);
+        }
+        if (!ValidatePaths(paths)) return (null, pattern, stdinTempFile, 2);
+        return (parsed, pattern, stdinTempFile, 0);
+    }
 
-            if (!ValidatePaths(paths))
-                return 2;
-
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(parsed.Output.TimeoutSeconds));
-            var token = timeoutCts.Token;
-
+    private static async Task<int> RunPreparedSearchAsync(RgOptions parsed, string pattern, string? stdinTempFile, CancellationToken ct) {
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(parsed.Output.TimeoutSeconds));
+        var token = timeoutCts.Token;
+        try {
+            var query = BuildQuery(parsed, pattern, parsed.Search.Paths);
+            ReportStreamFallback(parsed);
+            if (RgStreamRunner.CanStream(parsed)) {
+                return await Task.Run(() => RgStreamRunner.StreamSearch(query, parsed, token), token).ConfigureAwait(false);
+            }
+            RgOutcome outcome;
             try {
-                var query = BuildQuery(parsed, pattern, paths);
-
-                if (parsed.Output.Stream && !RgStreamRunner.CanStream(parsed)) {
-                    var reasons = new List<string>();
-                    if (parsed.Output.Json) reasons.Add("--json");
-                    if (parsed.Output.ListFiles) reasons.Add("--files");
-                    if (!string.IsNullOrEmpty(parsed.Output.Sort) && parsed.Output.Sort != "none") reasons.Add($"--sort {parsed.Output.Sort}");
-                    if (parsed.Output.Offset.HasValue && parsed.Output.Offset.Value > 0) reasons.Add($"--offset {parsed.Output.Offset}");
-                    if (reasons.Count > 0)
-                        Console.Error.WriteLine($"提示: --stream 与 {string.Join(", ", reasons)} 不兼容，已回退全量模式。");
-                }
-
-                if (RgStreamRunner.CanStream(parsed)) {
-                    var streamed = await Task.Run(() => RgStreamRunner.StreamSearch(query, parsed, token), token).ConfigureAwait(false);
-                    return streamed;
-                }
-
-                RgOutcome outcome;
-                try {
-                    outcome = await Task.Run(() => RgEngine.Search(query, token), token).ConfigureAwait(false);
-                } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-                    Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）。请缩小搜索范围、用 --type/-g 过滤，或增加 --timeout。");
-                    return 124;
-                }
-                return RgOutputWriter.OutputOutcome(outcome, parsed, stdinTempFile);
+                outcome = await Task.Run(() => RgEngine.Search(query, token), token).ConfigureAwait(false);
             } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-                Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）— 已硬终止。");
+                Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）。请缩小搜索范围、用 --type/-g 过滤，或增加 --timeout。");
                 return 124;
             }
-        } finally {
-            foreach (var f in tempFiles) {
-                try { if (File.Exists(f)) File.Delete(f); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[RgSubCommand] 清理临时文件失败: {f} - {ex.Message}"); }
-            }
+            return RgOutputWriter.OutputOutcome(outcome, parsed, stdinTempFile);
+        } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
+            Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）— 已硬终止。");
+            return 124;
+        }
+    }
+
+    private static void ReportStreamFallback(RgOptions parsed) {
+        if (!parsed.Output.Stream || RgStreamRunner.CanStream(parsed)) return;
+        var reasons = new List<string>();
+        if (parsed.Output.Json) reasons.Add("--json");
+        if (parsed.Output.ListFiles) reasons.Add("--files");
+        if (!string.IsNullOrEmpty(parsed.Output.Sort) && parsed.Output.Sort != "none") reasons.Add($"--sort {parsed.Output.Sort}");
+        if (parsed.Output.Offset.HasValue && parsed.Output.Offset.Value > 0) reasons.Add($"--offset {parsed.Output.Offset}");
+        if (reasons.Count > 0) Console.Error.WriteLine($"提示: --stream 与 {string.Join(", ", reasons)} 不兼容，已回退全量模式。");
+    }
+
+    private static void CleanupTempFiles(List<string> tempFiles) {
+        foreach (var f in tempFiles) {
+            try { if (File.Exists(f)) File.Delete(f); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[RgSubCommand] 清理临时文件失败: {f} - {ex.Message}"); }
         }
     }
 
@@ -160,7 +153,7 @@ internal static class RgSubCommand {
         }
     }
 
-    /// <summary>从解析结果构造 RgQuery（搜索与列文件模式共用）。</summary>
+    /// <summary>从解析结果构造 RgOptions（搜索与列文件模式共用）。</summary>
     private static RgQuery BuildQuery(RgOptions parsed, string? pattern, IReadOnlyList<string>? paths = null) =>
         new(parsed.Search with { Pattern = pattern ?? "", Paths = paths ?? parsed.Search.Paths }, parsed.Output);
 
@@ -180,203 +173,234 @@ internal static class RgSubCommand {
     }
 
     internal static RgOptions? ParseArgs(string[] args) {
-        string? pattern = null;
-        var paths = new List<string>();
-        var state = new RgParseState();
-        long? maxFilesize = null;
-        var listFiles = false;
-        var typeList = false;
-        var formatExplicitlySet = false;
-        var stream = false;
+        var ctx = new RgParseContext();
+        if (!ParseArgTokens(args, ctx)) {
+            return null;
+        }
+        if (!ResolvePatternAndPaths(ctx)) {
+            return null;
+        }
+        return BuildRgOptions(ctx);
+    }
+
+    private sealed class RgParseContext {
+        public string? Pattern;
+        public List<string> Paths = [];
+        public RgParseState State = new();
+        public long? MaxFilesize;
+        public bool ListFiles;
+        public bool TypeList;
+        public bool FormatExplicitlySet;
+        public bool Stream;
         // 这个 "-" 不是用户写的，是下面「没有路径就猜 stdin」补上的。
         // 猜出来的就必须有上限：否则 stdin 是「打开但永不 EOF」的管道时会静默挂死。
-        var stdinPathInferred = false;
+        public bool StdinPathInferred;
+    }
 
+    private static bool ParseArgTokens(string[] args, RgParseContext ctx) {
         for (var i = 1; i < args.Length; i++) {
             var arg = args[i];
             if (arg.Length == 0)
                 continue;
-
             if (arg == "-") {
-                if (pattern is null && state.RegexpPatterns.Count == 0)
-                    pattern = "-";
-                else
-                    paths.Add("-");
+                HandleDashToken(ctx);
                 continue;
             }
-
             if (arg[0] != '-') {
-                if (pattern is not null && paths.Count > 0) {
-                    switch (arg) {
-                        case "content": state.OutputMode = SearchOutputMode.Content; continue;
-                        case "count": state.OutputMode = SearchOutputMode.Count; continue;
-                        case "files-with-matches": state.OutputMode = SearchOutputMode.Files; continue;
-                        case "json": state.Json = true; continue;
-                        case "hidden": state.Hidden = true; continue;
-                        case "no-ignore": state.NoIgnore = true; continue;
-                    }
-                }
-                if (pattern is null && state.RegexpPatterns.Count == 0)
-                    pattern = arg;
-                else
-                    paths.Add(arg);
+                HandlePositionalToken(ctx, arg);
                 continue;
             }
-
             if (arg == "--help" || arg == "-h") {
                 PrintUsage();
-                return null;
+                return false;
             }
-
             if (arg.StartsWith("--")) {
-                var eqIdx = arg.IndexOf('=');
-                var name = eqIdx > 0 ? arg[..eqIdx] : arg;
-                var inlineValue = eqIdx > 0 ? arg[(eqIdx + 1)..] : null;
-
-                switch (name) {
-                    case "--ignore-case": state.CaseInsensitive = true; break;
-                    case "--smart-case": state.SmartCase = true; break;
-                    case "--word-regexp": state.WordRegexp = true; break;
-                    case "--only-matching": state.OnlyMatching = true; break;
-                    case "--line-number": state.LineNumbers = true; break;
-                    case "--no-line-number": state.LineNumbers = false; break;
-                    case "--multiline":
-                    case "--multiline-dotall": state.Multiline = true; break;
-                    case "--fixed-strings": state.FixedStrings = true; break;
-                    case "--hidden": state.Hidden = true; break;
-                    case "--no-ignore": state.NoIgnore = true; break;
-                    case "--json": state.Json = true; break;
-                    case "--stream": stream = true; break;
-                    case "--format": {
-                        var v = inlineValue ?? ReadNextValue(args, ref i);
-                        if (string.Equals(v, "json", StringComparison.OrdinalIgnoreCase))
-                            state.Json = true;
-                        else if (string.Equals(v, "text", StringComparison.OrdinalIgnoreCase))
-                            state.Json = false;
-                        formatExplicitlySet = true;
-                    } break;
-                    case "--count": state.OutputMode = SearchOutputMode.Count; break;
-                    case "--files-with-matches": state.OutputMode = SearchOutputMode.Files; break;
-                    case "--content": state.OutputMode = SearchOutputMode.Content; break;
-                    case "--invert-match": state.InvertMatch = true; break;
-                    case "--line-regexp": state.LineRegexp = true; break;
-                    case "--files": listFiles = true; state.OutputMode = SearchOutputMode.Files; break;
-                    case "--type-list": typeList = true; break;
-                    case "--color": _ = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--heading": break;
-                    case "--no-heading": break;
-                    case "--null": break;
-                    case "--pretty": break;
-                    case "--with-filename": break;
-                    case "--no-filename": break;
-                    case "--type-add": _ = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--ignore-file": _ = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--text": break;
-                    case "--stats": break;
-                    case "--max-depth": _ = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--count-matches": state.OutputMode = SearchOutputMode.Count; break;
-                    case "--unrestricted": state.Hidden = true; state.NoIgnore = true; break;
-                    case "--column": break;
-                    case "--crlf": break;
-                    case "--max-columns": _ = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--path-separator": _ = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--debug": break;
-                    case "--trace": break;
-                    case "--follow": break;
-                    case "--search-zip": break;
-                    case "--pcre2": break;
-                    case "--encoding": _ = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--file": {
-                        var filePath = inlineValue ?? ReadNextValue(args, ref i);
-                        if (filePath is not null && File.Exists(filePath))
-                            pattern = File.ReadAllText(filePath).TrimEnd('\r', '\n');
-                    }
-                    break;
-                    case "--max-count": state.MaxCount = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--regexp": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) state.RegexpPatterns.Add(v); } break;
-                    case "--threads": state.Threads = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--max-filesize": maxFilesize = ParseFileSize(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--replace": state.Replace = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--regex-file": {
-                        var filePath = inlineValue ?? ReadNextValue(args, ref i);
-                        if (filePath is not null && File.Exists(filePath))
-                            pattern = File.ReadAllText(filePath).TrimEnd('\r', '\n');
-                    }
-                    break;
-                    case "--sort": state.Sort = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--sortr": state.Sort = "r" + (inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--type": state.FileType = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--type-not": state.TypeNot = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--glob": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) state.Globs.Add(v); } break;
-                    case "--include": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) state.Globs.Add(v); } break;
-                    case "--exclude": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) state.Globs.Add($"!{v}"); } break;
-                    case "--head-limit": state.HeadLimit = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--offset": state.Offset = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--timeout": state.TimeoutSeconds = ClampTimeout(ParseInt(inlineValue ?? ReadNextValue(args, ref i))); break;
-                    case "--before-context": state.Before = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--after-context": state.After = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--context": state.Context = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    default:
-                    Console.Error.WriteLine($"未知选项: {name}（用 jcc rg --help 查看可用选项）");
-                    return null;
-                }
-            } else {
-                if (!ParseShortOptionCluster(arg, args, ref i, state)) {
-                    return null;
-                }
+                if (!HandleLongOption(args, ref i, arg, ctx)) return false;
+            } else if (!ParseShortOptionCluster(arg, args, ref i, ctx.State)) {
+                return false;
             }
         }
+        return true;
+    }
 
-        if (listFiles) {
+    private static void HandleDashToken(RgParseContext ctx) {
+        if (ctx.Pattern is null && ctx.State.RegexpPatterns.Count == 0)
+            ctx.Pattern = "-";
+        else
+            ctx.Paths.Add("-");
+    }
+
+    private static void HandlePositionalToken(RgParseContext ctx, string arg) {
+        if (ctx.Pattern is not null && ctx.Paths.Count > 0) {
+            switch (arg) {
+                case "content": ctx.State.OutputMode = SearchOutputMode.Content; return;
+                case "count": ctx.State.OutputMode = SearchOutputMode.Count; return;
+                case "files-with-matches": ctx.State.OutputMode = SearchOutputMode.Files; return;
+                case "json": ctx.State.Json = true; return;
+                case "hidden": ctx.State.Hidden = true; return;
+                case "no-ignore": ctx.State.NoIgnore = true; return;
+            }
+        }
+        if (ctx.Pattern is null && ctx.State.RegexpPatterns.Count == 0)
+            ctx.Pattern = arg;
+        else
+            ctx.Paths.Add(arg);
+    }
+
+    private static bool HandleLongOption(string[] args, ref int i, string arg, RgParseContext ctx) {
+        var eqIdx = arg.IndexOf('=');
+        var name = eqIdx > 0 ? arg[..eqIdx] : arg;
+        var inlineValue = eqIdx > 0 ? arg[(eqIdx + 1)..] : null;
+        if (TryApplyLongBooleanOption(name, ctx)) return true;
+        if (TryApplyLongValueOption(args, ref i, name, inlineValue, ctx)) return true;
+        Console.Error.WriteLine($"未知选项: {name}（用 jcc rg --help 查看可用选项）");
+        return false;
+    }
+
+    private static bool TryApplyLongBooleanOption(string name, RgParseContext ctx) {
+        var state = ctx.State;
+        switch (name) {
+            case "--ignore-case": state.CaseInsensitive = true; return true;
+            case "--smart-case": state.SmartCase = true; return true;
+            case "--word-regexp": state.WordRegexp = true; return true;
+            case "--only-matching": state.OnlyMatching = true; return true;
+            case "--line-number": state.LineNumbers = true; return true;
+            case "--no-line-number": state.LineNumbers = false; return true;
+            case "--multiline":
+            case "--multiline-dotall": state.Multiline = true; return true;
+            case "--fixed-strings": state.FixedStrings = true; return true;
+            case "--hidden": state.Hidden = true; return true;
+            case "--no-ignore": state.NoIgnore = true; return true;
+            case "--json": state.Json = true; return true;
+            case "--stream": ctx.Stream = true; return true;
+            case "--files": ctx.ListFiles = true; state.OutputMode = SearchOutputMode.Files; return true;
+            case "--type-list": ctx.TypeList = true; return true;
+            case "--heading":
+            case "--no-heading":
+            case "--null":
+            case "--pretty":
+            case "--with-filename":
+            case "--no-filename":
+            case "--text":
+            case "--stats":
+            case "--column":
+            case "--crlf":
+            case "--debug":
+            case "--trace":
+            case "--follow":
+            case "--search-zip":
+            case "--pcre2": return true;
+            default: return false;
+        }
+    }
+
+    private static bool TryApplyLongValueOption(string[] args, ref int i, string name, string? inlineValue, RgParseContext ctx) {
+        var state = ctx.State;
+        switch (name) {
+            case "--format": {
+                var v = inlineValue ?? ReadNextValue(args, ref i);
+                if (string.Equals(v, "json", StringComparison.OrdinalIgnoreCase))
+                    state.Json = true;
+                else if (string.Equals(v, "text", StringComparison.OrdinalIgnoreCase))
+                    state.Json = false;
+                ctx.FormatExplicitlySet = true;
+                return true;
+            }
+            case "--count":
+            case "--count-matches": state.OutputMode = SearchOutputMode.Count; return true;
+            case "--files-with-matches": state.OutputMode = SearchOutputMode.Files; return true;
+            case "--content": state.OutputMode = SearchOutputMode.Content; return true;
+            case "--invert-match": state.InvertMatch = true; return true;
+            case "--line-regexp": state.LineRegexp = true; return true;
+            case "--unrestricted": state.Hidden = true; state.NoIgnore = true; return true;
+            case "--file":
+            case "--regex-file": {
+                var filePath = inlineValue ?? ReadNextValue(args, ref i);
+                if (filePath is not null && File.Exists(filePath))
+                    ctx.Pattern = File.ReadAllText(filePath).TrimEnd('\r', '\n');
+                return true;
+            }
+            case "--regexp": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) state.RegexpPatterns.Add(v); return true; }
+            case "--glob":
+            case "--include": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) state.Globs.Add(v); return true; }
+            case "--exclude": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) state.Globs.Add($"!{v}"); return true; }
+            case "--max-count": state.MaxCount = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); return true;
+            case "--threads": state.Threads = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); return true;
+            case "--max-filesize": ctx.MaxFilesize = ParseFileSize(inlineValue ?? ReadNextValue(args, ref i)); return true;
+            case "--replace": state.Replace = inlineValue ?? ReadNextValue(args, ref i); return true;
+            case "--sort": state.Sort = inlineValue ?? ReadNextValue(args, ref i); return true;
+            case "--sortr": state.Sort = "r" + (inlineValue ?? ReadNextValue(args, ref i)); return true;
+            case "--type": state.FileType = inlineValue ?? ReadNextValue(args, ref i); return true;
+            case "--type-not": state.TypeNot = inlineValue ?? ReadNextValue(args, ref i); return true;
+            case "--head-limit": state.HeadLimit = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); return true;
+            case "--offset": state.Offset = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); return true;
+            case "--timeout": state.TimeoutSeconds = ClampTimeout(ParseInt(inlineValue ?? ReadNextValue(args, ref i))); return true;
+            case "--before-context": state.Before = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); return true;
+            case "--after-context": state.After = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); return true;
+            case "--context": state.Context = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); return true;
+            case "--color":
+            case "--type-add":
+            case "--ignore-file":
+            case "--max-depth":
+            case "--max-columns":
+            case "--path-separator":
+            case "--encoding":
+                _ = inlineValue ?? ReadNextValue(args, ref i); return true;
+            default: return false;
+        }
+    }
+
+    private static bool ResolvePatternAndPaths(RgParseContext ctx) {
+        var state = ctx.State;
+        if (ctx.ListFiles) {
             // --files 无 pattern 概念:已收集的位置参数(含 --files 出现在位置参数之后的场景)统一归入 paths
-            if (pattern is not null && pattern != "-") {
-                paths = [pattern, .. paths];
-                pattern = null;
+            if (ctx.Pattern is not null && ctx.Pattern != "-") {
+                ctx.Paths = [ctx.Pattern, .. ctx.Paths];
+                ctx.Pattern = null;
             }
         } else if (state.RegexpPatterns.Count > 0) {
-            if (pattern is not null)
-                paths.Add(pattern);
-            pattern = string.Join("|", state.RegexpPatterns);
+            if (ctx.Pattern is not null)
+                ctx.Paths.Add(ctx.Pattern);
+            ctx.Pattern = string.Join("|", state.RegexpPatterns);
         }
-
-        if (state.LineRegexp && pattern is not null)
-            pattern = $"^(?:{pattern})$";
-
-        if (pattern is null && !listFiles && !typeList) {
+        if (state.LineRegexp && ctx.Pattern is not null)
+            ctx.Pattern = $"^(?:{ctx.Pattern})$";
+        if (ctx.Pattern is null && !ctx.ListFiles && !ctx.TypeList) {
             Console.Error.WriteLine("错误: 缺少 pattern 参数。用法: jcc rg <pattern> <path> [path...] 或 jcc rg --files <path>");
             PrintUsage();
-            return null;
+            return false;
         }
-
-        if (paths.Count == 0 && !typeList) {
+        if (ctx.Paths.Count == 0 && !ctx.TypeList) {
             // 宽容：stdin 被重定向/管道时，自动从 stdin 读取搜索目标
             // --files 模式不从 stdin 读取（列文件模式无 stdin 概念）
-            if (!listFiles && Console.IsInputRedirected) {
-                paths.Add("-");
-                stdinPathInferred = true;
+            if (!ctx.ListFiles && Console.IsInputRedirected) {
+                ctx.Paths.Add("-");
+                ctx.StdinPathInferred = true;
             } else {
                 Console.Error.WriteLine("错误: 必须指定搜索路径。禁止无路径搜索（会扫盘卡死）。");
                 Console.Error.WriteLine("用法: jcc rg <pattern> <path> [path...]");
                 Console.Error.WriteLine("示例: jcc rg \"WorktreeToolNameEnumConstants\" core/ --type cs -l");
                 Console.Error.WriteLine("      jcc rg \"class SearchService\" app/JoinCode -n --content");
-                return null;
+                return false;
             }
         }
+        return true;
+    }
 
-        if (!formatExplicitlySet) {
+    private static RgOptions BuildRgOptions(RgParseContext ctx) {
+        var state = ctx.State;
+        if (!ctx.FormatExplicitlySet) {
             var envFormat = Environment.GetEnvironmentVariable(JccEnvVar.OutputFormat.ToValue());
             if (string.Equals(envFormat, "json", StringComparison.OrdinalIgnoreCase))
                 state.Json = true;
             else if (string.Equals(envFormat, "text", StringComparison.OrdinalIgnoreCase))
                 state.Json = false;
         }
-
         var effectiveLineNumbers = state.LineNumbers || state.OutputMode == SearchOutputMode.Content;
-
         return new RgOptions(
             new RgSearchSpec(
-                Pattern: pattern ?? "",
-                Paths: paths,
+                Pattern: ctx.Pattern ?? "",
+                Paths: ctx.Paths,
                 Globs: state.Globs,
                 FileType: state.FileType,
                 TypeNot: state.TypeNot,
@@ -404,11 +428,11 @@ internal static class RgSubCommand {
                 Sort: state.Sort,
                 MaxCount: state.MaxCount,
                 Threads: state.Threads,
-                MaxFilesize: maxFilesize,
-                ListFiles: listFiles,
-                TypeList: typeList,
-                Stream: stream),
-            StdinPathInferred: stdinPathInferred);
+                MaxFilesize: ctx.MaxFilesize,
+                ListFiles: ctx.ListFiles,
+                TypeList: ctx.TypeList,
+                Stream: ctx.Stream),
+            StdinPathInferred: ctx.StdinPathInferred);
     }
 
     private static string? ReadNextValue(string[] args, ref int i) {

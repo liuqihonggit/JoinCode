@@ -45,7 +45,13 @@ public sealed class McpToolRegistrationValidationTests {
 
         var errors = new List<string>();
         var warnings = new List<string>();
+        ValidateAllTools(allTools, report, errors, warnings);
+        PrintValidationReport(allTools, report, errors, warnings, registrationErrors);
+        errors.Should().BeEmpty($"工具注册验证发现 {errors.Count} 个错误");
+    }
 
+    private static void ValidateAllTools(
+        IReadOnlyList<ToolInfo> allTools, StringBuilder report, List<string> errors, List<string> warnings) {
         foreach (var tool in allTools.OrderBy(t => t.Name)) {
             var toolErrors = new List<string>();
             var toolWarnings = new List<string>();
@@ -77,11 +83,13 @@ public sealed class McpToolRegistrationValidationTests {
 
             var status = toolErrors.Count > 0 ? "ERROR" : toolWarnings.Count > 0 ? "WARN" : "OK";
             report.AppendLine($"| {status} | {tool.Name} | {tool.Description?.Length ?? 0} chars | {tool.InputSchema?.Properties?.Count ?? 0} params | {tool.InputSchema?.Required?.Count ?? 0} required | {toolErrors.Count} err | {toolWarnings.Count} warn |");
-
             errors.AddRange(toolErrors);
             warnings.AddRange(toolWarnings);
         }
+    }
 
+    private static void PrintValidationReport(
+        IReadOnlyList<ToolInfo> allTools, StringBuilder report, List<string> errors, List<string> warnings, List<string> registrationErrors) {
         report.AppendLine();
         report.AppendLine("## 汇总");
         report.AppendLine($"- 工具总数: {allTools.Count}");
@@ -110,8 +118,6 @@ public sealed class McpToolRegistrationValidationTests {
             foreach (var e in registrationErrors)
                 Console.WriteLine($"- {e}");
         }
-
-        errors.Should().BeEmpty($"工具注册验证发现 {errors.Count} 个错误");
     }
 
     [Fact]

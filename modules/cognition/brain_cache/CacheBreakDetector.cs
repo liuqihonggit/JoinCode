@@ -115,10 +115,7 @@ public class CacheBreakDetector {
         ArgumentNullException.ThrowIfNull(currentPrefix);
         ArgumentNullException.ThrowIfNull(usage);
 
-        if (IsExcludedModel(snapshot.ModelId)) {
-            return CacheBreakResult.NoBreak();
-        }
-
+        if (IsExcludedModel(snapshot.ModelId)) return CacheBreakResult.NoBreak();
         if (_cacheDeletionsPending) {
             _cacheDeletionsPending = false;
             _prevCacheReadTokens = usage.CacheReadInputTokens;
@@ -129,35 +126,52 @@ public class CacheBreakDetector {
         var now = Now;
         var timeSinceLastCall = _lastCallTimestamp is not null ? now - _lastCallTimestamp.Value : (TimeSpan?)null;
         _lastCallTimestamp = now;
-
         var prevCacheRead = _prevCacheReadTokens;
         _prevCacheReadTokens = usage.CacheReadInputTokens;
-
-        if (usage.CacheReadInputTokens > 0) {
-            _hasPreviousCacheHit = true;
-        }
+        if (usage.CacheReadInputTokens > 0) _hasPreviousCacheHit = true;
 
         if (IsModelChanged(snapshot, currentModelId)) {
             return CacheBreakResult.Break(CacheBreakKind.ModelChanged,
                 $"Model changed: {snapshot.ModelId ?? "(null)"} → {currentModelId ?? "(null)"}");
         }
-
         if (IsFastModeChanged(snapshot, currentFastMode)) {
             return CacheBreakResult.Break(CacheBreakKind.FastModeChanged,
                 $"Fast mode changed: {snapshot.FastMode?.ToString() ?? "(null)"} → {currentFastMode?.ToString() ?? "(null)"}");
         }
+        var hashBreak = CheckPrefixContentBreak(snapshot, currentPrefix, currentDynamicContent, usage, out var toolDrift);
+        if (hashBreak is not null) return hashBreak;
+        var conversationBreak = CheckConversationPrefixBreak(snapshot, currentConversation);
+        if (conversationBreak is not null) return conversationBreak;
 
+        var allHashesMatch = snapshot.SystemPromptHash == ContentHash.Compute(currentPrefix.System)
+            && snapshot.ToolSpecsHash == ContentHash.ComputeToolSpecs(currentPrefix.ToolSpecs)
+            && snapshot.DynamicContentHash == ContentHash.Compute(currentDynamicContent);
+        // 主动压缩后的首次全量 miss：归因为 CompactionEntered（本项目发起的重建），与驱逐无关
+        if (_pendingCompaction && usage.CacheReadInputTokens == 0 && usage.CacheCreationInputTokens > 0) {
+            _pendingCompaction = false;
+            return CacheBreakResult.Break(CacheBreakKind.CompactionEntered,
+                "Cache miss after context compaction — prefix rebuilt by this session");
+        }
+        if (ShouldReportCacheEviction(usage, allHashesMatch, prevCacheRead)) {
+            var (kind, detail) = ClassifyCacheMiss(timeSinceLastCall);
+            return CacheBreakResult.Break(kind, detail);
+        }
+        _pendingCompaction = false;
+        return new CacheBreakResult { BreakDetected = false, Kind = CacheBreakKind.None, ToolDrift = toolDrift?.WithSanitizedNames() };
+    }
+
+    private CacheBreakResult? CheckPrefixContentBreak(
+        PromptStateSnapshot snapshot, ImmutablePrefix currentPrefix, string currentDynamicContent,
+        TokenUsage usage, out ToolDriftReport? toolDrift) {
+        toolDrift = null;
         var currentSystemHash = ContentHash.Compute(currentPrefix.System);
         if (snapshot.SystemPromptHash != currentSystemHash) {
             return CacheBreakResult.Break(CacheBreakKind.SystemPromptChanged,
                 $"System prompt changed: hash {snapshot.SystemPromptHash} → {currentSystemHash}");
         }
-
         var currentToolSpecsHash = ContentHash.ComputeToolSpecs(currentPrefix.ToolSpecs);
-        ToolDriftReport? toolDrift = null;
         if (snapshot.ToolSpecsHash != currentToolSpecsHash || snapshot.ToolCount != currentPrefix.ToolSpecs.Count()) {
             toolDrift = ToolListDriftClassifier.Classify(snapshot.ToolSpecs, currentPrefix.ToolSpecs.ToList());
-
             if (ShouldReportToolSpecsBreak(toolDrift, usage)) {
                 var sanitizedDrift = toolDrift.WithSanitizedNames();
                 return CacheBreakResult.Break(CacheBreakKind.ToolSpecsChanged,
@@ -165,49 +179,22 @@ public class CacheBreakDetector {
                     sanitizedDrift);
             }
         }
-
         var currentDynamicHash = ContentHash.Compute(currentDynamicContent);
         if (snapshot.DynamicContentHash != currentDynamicHash) {
-            return CacheBreakResult.Break(CacheBreakKind.DynamicContentChanged,
-                "Dynamic system content changed");
+            return CacheBreakResult.Break(CacheBreakKind.DynamicContentChanged, "Dynamic system content changed");
         }
+        return null;
+    }
 
-        // 消息序列前缀检测 — 对齐线上真实字节前缀。
-        // 只比对快照时已存在的前 N 条消息：尾部追加（多轮增长）不破坏前缀，前缀变短（撤回）仍是可命中前缀，
-        // 唯有既有前缀中的消息被篡改/插入会破坏真实线上前缀，必须上报。
-        if (snapshot.ConversationCount > 0
-            && !string.IsNullOrEmpty(snapshot.ConversationHash)
-            && currentConversation is { } conversation
-            && conversation.Count >= snapshot.ConversationCount) {
-            var preserved = conversation.Take(snapshot.ConversationCount).ToList();
-            var preservedHash = ContentHash.ComputeConversation(preserved);
-            if (preservedHash != snapshot.ConversationHash) {
-                return CacheBreakResult.Break(CacheBreakKind.ConversationHistoryChanged,
-                    $"Conversation history prefix changed: hash {snapshot.ConversationHash} → {preservedHash} (first {snapshot.ConversationCount} messages)");
-            }
-        }
-
-        var allHashesMatch = snapshot.SystemPromptHash == currentSystemHash
-            && snapshot.ToolSpecsHash == currentToolSpecsHash
-            && snapshot.DynamicContentHash == currentDynamicHash;
-
-        // 主动压缩后的首次全量 miss：归因为 CompactionEntered（本项目发起的重建），与驱逐无关
-        if (_pendingCompaction
-            && usage.CacheReadInputTokens == 0
-            && usage.CacheCreationInputTokens > 0) {
-            _pendingCompaction = false;
-            return CacheBreakResult.Break(CacheBreakKind.CompactionEntered,
-                "Cache miss after context compaction — prefix rebuilt by this session");
-        }
-
-        if (ShouldReportCacheEviction(usage, allHashesMatch, prevCacheRead)) {
-            var (kind, detail) = ClassifyCacheMiss(timeSinceLastCall);
-            return CacheBreakResult.Break(kind, detail);
-        }
-
-        // 未发现失效：若此前压缩事件未触发到上报（本轮有缓存命中），清除待上报标记
-        _pendingCompaction = false;
-        return new CacheBreakResult { BreakDetected = false, Kind = CacheBreakKind.None, ToolDrift = toolDrift?.WithSanitizedNames() };
+    private static CacheBreakResult? CheckConversationPrefixBreak(
+        PromptStateSnapshot snapshot, IReadOnlyList<ApiMessage>? currentConversation) {
+        // 消息序列前缀检测 — 对齐线上真实字节前缀：只比对快照时已存在的前 N 条消息，尾部追加以外视为可命中
+        if (snapshot.ConversationCount <= 0 || string.IsNullOrEmpty(snapshot.ConversationHash)
+            || currentConversation is not { } conversation || conversation.Count < snapshot.ConversationCount) return null;
+        var preservedHash = ContentHash.ComputeConversation(conversation.Take(snapshot.ConversationCount).ToList());
+        if (preservedHash == snapshot.ConversationHash) return null;
+        return CacheBreakResult.Break(CacheBreakKind.ConversationHistoryChanged,
+            $"Conversation history prefix changed: hash {snapshot.ConversationHash} → {preservedHash} (first {snapshot.ConversationCount} messages)");
     }
 
     /// <summary>

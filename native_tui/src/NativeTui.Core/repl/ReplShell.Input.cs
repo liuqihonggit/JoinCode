@@ -3,7 +3,7 @@ namespace NativeTui.Core.Repl;
 /// <summary>ReplShell — 输入事件与编辑（partial；行为已迁入 InputController）。</summary>
 public sealed partial class ReplShell
 {
-    private readonly InputController _inputCtrl;
+    private InputController _inputCtrl;
     internal bool TryMoveInputVisual(int dy) => _inputCtrl.TryMoveInputVisual(dy);
     internal bool DrainInput() => _inputCtrl.DrainInput();
     internal bool IsBackslashContinue() => _inputCtrl.IsBackslashContinue();

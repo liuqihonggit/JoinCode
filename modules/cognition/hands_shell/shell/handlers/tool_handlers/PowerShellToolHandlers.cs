@@ -77,98 +77,84 @@ public class PowerShellToolHandlers : ShellToolBase {
 
             var actuator = _registry.Get(SystemActuatorKind.PowerShell);
             var workDir = string.IsNullOrEmpty(working_directory) ? _fs.GetCurrentDirectory() : working_directory;
-            var deletionRejection = PowerShellDeletionGuard.Validate(command, actuator.ShellPath);
-            if (deletionRejection is not null) {
-                var deletionDiag = ToolDiagnostic.Create("PowerShellDeletionBlocked", deletionRejection,
-                    [new DiagnosticDetail("command", command)],
-                    ["改用 delete_path（结构化删除）；PowerShell 删除在任何版本下都不是删除主通道（ADR 0214）。"]);
-                return ToolResultBuilder.Error().WithText(deletionRejection).WithDiagnostic(deletionDiag).Build();
-            }
+            var rejection = await ValidatePowerShellExecutionAsync(command, workDir, actuator.ShellPath, cancellationToken).ConfigureAwait(false);
+            if (rejection is not null) return rejection;
 
-            var fileScriptRejection = await ScanPowerShellFileScriptAsync(command, workDir, cancellationToken)
-                .ConfigureAwait(false);
-            if (fileScriptRejection is not null) return fileScriptRejection;
-
-            if (string.IsNullOrWhiteSpace(command)) {
-                var diag = BuildCommandEmptyDiagnostic();
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-
-            if (_psPermissionChecker is not null) {
-                var permResult = _psPermissionChecker.CheckPermission(
-                    command, workDir, [], [], [], [], [], false);
-                if (permResult.Behavior == PermissionBehavior.Deny
-                    || permResult.Behavior == PermissionBehavior.Ask) {
-                    var permWarning = BuildPsPermissionWarning(permResult.Behavior, permResult.Message, permResult.Suggestions);
-
-                    RecordPsmetrics("ps_enhanced", permResult.Behavior == PermissionBehavior.Deny ? "denied" : "ask");
-                    var permDiag = BuildPermissionDeniedDiagnostic(permResult, permWarning);
-                    return ToolResultBuilder.Error().WithText(permDiag.FormattedMessage).WithDiagnostic(permDiag).Build();
-                }
-            }
-
-            if (_psDestructiveCommandChecker is not null) {
-                var psWarning = _psDestructiveCommandChecker.GetDestructiveCommandWarning(command);
-                if (psWarning != null) {
-                    var warning = new StringBuilder();
-                    warning.AppendLine($"{StatusSymbol.Warning.ToValue()} Potentially dangerous command detected");
-                    warning.AppendLine();
-                    warning.AppendLine(psWarning);
-                    warning.AppendLine();
-                    warning.AppendLine("If you are sure you want to execute this command, re-invoke and confirm you understand the risks.");
-
-                    RecordPsmetrics("ps_enhanced", "dangerous");
-                    var dangerDiag = BuildDestructiveCommandDiagnostic(command, psWarning, warning.ToString());
-                    return ToolResultBuilder.Error().WithText(dangerDiag.FormattedMessage).WithDiagnostic(dangerDiag).Build();
-                }
-            }
-
-
-            var context = new ShellPipelineContext {
-                Command = command,
-                Provider = actuator,
-                Description = description,
-                Timeout = timeout,
-                TimeoutPolicy = TimeoutPolicy,
-                WorkingDirectory = workDir,
-                Background = run_in_background,
-                AutoBackground = auto_background,
-                DangerouslyDisableSandbox = dangerously_disable_sandbox,
-                CancellationToken = cancellationToken,
-                OnProgress = onProgress,
-            };
-
+            var context = CreateShellContext(command, actuator, description, timeout, workDir,
+                run_in_background, auto_background, dangerously_disable_sandbox, cancellationToken, onProgress);
             await _pipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
-
             var result = context.Result ?? ToolResultBuilder.PipelineNoResult();
-
             if (!ShellPathRetryHelper.IsPathError(result)) return result;
 
             var normalizedCommand = ShellPathRetryHelper.TryNormalizeCommand(command, toForwardSlash: false);
             if (normalizedCommand is null) return result;
-
-            var retryContext = new ShellPipelineContext {
-                Command = normalizedCommand,
-                Provider = actuator,
-                Description = description,
-                Timeout = timeout,
-                TimeoutPolicy = TimeoutPolicy,
-                WorkingDirectory = workDir,
-                Background = run_in_background,
-                AutoBackground = auto_background,
-                DangerouslyDisableSandbox = dangerously_disable_sandbox,
-                CancellationToken = cancellationToken,
-                OnProgress = onProgress,
-            };
-
+            var retryContext = CreateShellContext(normalizedCommand, actuator, description, timeout, workDir,
+                run_in_background, auto_background, dangerously_disable_sandbox, cancellationToken, onProgress);
             await _pipeline.ExecuteAsync(retryContext, cancellationToken).ConfigureAwait(false);
-
             var retryResult = retryContext.Result;
             return retryResult is not null && !retryResult.IsError ? retryResult : result;
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return ToolExceptionDiagnosticHelper.BuildErrorResult(ShellToolNameEnumConstants.Powershell, ex, _logger, "command", command);
         }
     }
+
+    private async Task<ToolResult?> ValidatePowerShellExecutionAsync(
+        string command, string workDir, string shellPath, CancellationToken cancellationToken) {
+        var deletionRejection = PowerShellDeletionGuard.Validate(command, shellPath);
+        if (deletionRejection is not null) {
+            var deletionDiag = ToolDiagnostic.Create("PowerShellDeletionBlocked", deletionRejection,
+                [new DiagnosticDetail("command", command)],
+                ["改用 delete_path（结构化删除）；PowerShell 删除在任何版本下都不是删除主通道（ADR 0214）。"]);
+            return ToolResultBuilder.Error().WithText(deletionRejection).WithDiagnostic(deletionDiag).Build();
+        }
+        var fileScriptRejection = await ScanPowerShellFileScriptAsync(command, workDir, cancellationToken).ConfigureAwait(false);
+        if (fileScriptRejection is not null) return fileScriptRejection;
+        if (string.IsNullOrWhiteSpace(command)) {
+            var emptyDiag = BuildCommandEmptyDiagnostic();
+            return ToolResultBuilder.Error().WithText(emptyDiag.FormattedMessage).WithDiagnostic(emptyDiag).Build();
+        }
+        if (_psPermissionChecker is not null) {
+            var permResult = _psPermissionChecker.CheckPermission(command, workDir, [], [], [], [], [], false);
+            if (permResult.Behavior == PermissionBehavior.Deny || permResult.Behavior == PermissionBehavior.Ask) {
+                var permWarning = BuildPsPermissionWarning(permResult.Behavior, permResult.Message, permResult.Suggestions);
+                RecordPsmetrics("ps_enhanced", permResult.Behavior == PermissionBehavior.Deny ? "denied" : "ask");
+                var permDiag = BuildPermissionDeniedDiagnostic(permResult, permWarning);
+                return ToolResultBuilder.Error().WithText(permDiag.FormattedMessage).WithDiagnostic(permDiag).Build();
+            }
+        }
+        if (_psDestructiveCommandChecker is not null) {
+            var psWarning = _psDestructiveCommandChecker.GetDestructiveCommandWarning(command);
+            if (psWarning != null) {
+                var warning = new StringBuilder();
+                warning.AppendLine($"{StatusSymbol.Warning.ToValue()} Potentially dangerous command detected");
+                warning.AppendLine();
+                warning.AppendLine(psWarning);
+                warning.AppendLine();
+                warning.AppendLine("If you are sure you want to execute this command, re-invoke and confirm you understand the risks.");
+                RecordPsmetrics("ps_enhanced", "dangerous");
+                var dangerDiag = BuildDestructiveCommandDiagnostic(command, psWarning, warning.ToString());
+                return ToolResultBuilder.Error().WithText(dangerDiag.FormattedMessage).WithDiagnostic(dangerDiag).Build();
+            }
+        }
+        return null;
+    }
+
+    private ShellPipelineContext CreateShellContext(
+        string command, ISystemActuator actuator, string? description, int? timeout, string workDir,
+        bool? runInBackground, bool? autoBackground, bool? dangerouslyDisableSandbox,
+        CancellationToken cancellationToken, ToolProgressCallback? onProgress) => new() {
+        Command = command,
+        Provider = actuator,
+        Description = description,
+        Timeout = timeout,
+        TimeoutPolicy = TimeoutPolicy,
+        WorkingDirectory = workDir,
+        Background = runInBackground,
+        AutoBackground = autoBackground,
+        DangerouslyDisableSandbox = dangerouslyDisableSandbox,
+        CancellationToken = cancellationToken,
+        OnProgress = onProgress,
+    };
 
     /// <summary>
     /// 执行PowerShell脚本文件

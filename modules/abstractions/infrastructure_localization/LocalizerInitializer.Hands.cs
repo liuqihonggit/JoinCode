@@ -2,6 +2,20 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterHandsEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterHandsEntriesPart1(defaultEntries, zhEntries);
+        RegisterHandsEntriesPart2(defaultEntries, zhEntries);
+        RegisterHandsEntriesPart3(defaultEntries, zhEntries);
+        RegisterHandsEntriesPart4(defaultEntries, zhEntries);
+        RegisterHandsEntriesPart5(defaultEntries, zhEntries);
+        RegisterHandsEntriesPart6(defaultEntries, zhEntries);
+        RegisterHandsEntriesPart7(defaultEntries, zhEntries);
+        RegisterHandsEntriesPart8(defaultEntries, zhEntries);
+        RegisterHandsEntriesPart9(defaultEntries, zhEntries);
+        RegisterHandsEntriesPart10(defaultEntries, zhEntries);
+        RegisterHandsEntriesPart11(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterHandsEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === NotebookToolHandlers ===
         defaultEntries[StringKey.NotebookFilePathCannotBeEmpty] = "file_path cannot be empty";
         defaultEntries[StringKey.NotebookFileAlreadyExists] = "File already exists: {0}";
@@ -39,7 +53,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.NotebookExecutionCountLabel] = "Execution count: {0}";
         defaultEntries[StringKey.NotebookContentLabel] = "Content:";
         defaultEntries[StringKey.NotebookOutputLabel] = "Output:";
+    }
 
+    private static void RegisterHandsEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.NotebookFilePathCannotBeEmpty] = "file_path 不能为空";
         zhEntries[StringKey.NotebookFileAlreadyExists] = "文件已存在: {0}";
         zhEntries[StringKey.NotebookSaveFailed] = "保存Notebook失败";
@@ -87,7 +103,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.NotebookServiceInvalidSourceIndex] = "无效的源索引: {0}";
         zhEntries[StringKey.NotebookServiceInvalidTargetIndex] = "无效的目标索引: {0}";
         zhEntries[StringKey.NotebookServiceOnlyCodeCellCanExecute] = "只有代码单元格可以执行";
+    }
 
+    private static void RegisterHandsEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === VoiceService ===
         defaultEntries[StringKey.VoiceStartRecording] = "Recording started";
         defaultEntries[StringKey.VoiceRecordingDataEmpty] = "Recording data is empty";
@@ -133,7 +151,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.SchemaNumberTooLarge] = "数值 {0} 超过最大值 {1}";
         zhEntries[StringKey.SchemaArrayTooFewItems] = "数组包含 {0} 个元素，最少需要 {1} 个";
         zhEntries[StringKey.SchemaArrayTooManyItems] = "数组包含 {0} 个元素，最多允许 {1} 个";
+    }
 
+    private static void RegisterHandsEntriesPart4(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === FileEditLogic ===
         defaultEntries[StringKey.FileEditFileNotExist] = "File does not exist";
         defaultEntries[StringKey.FileEditRegexInvalid] = "Invalid regex: {0}";
@@ -177,7 +197,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.SkillServiceUnknownError] = "未知错误";
         zhEntries[StringKey.SkillServiceToolExecutionFailed] = "工具 '{0}' 执行失败: {1}";
         zhEntries[StringKey.SkillServiceMissingRequiredParam] = "缺少必需参数: {0}";
+    }
 
+    private static void RegisterHandsEntriesPart5(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === SkillExecutor ===
         defaultEntries[StringKey.SkillExecutorStartExecution] = "Starting skill execution: {0}";
         defaultEntries[StringKey.SkillExecutorExecutionComplete] = "Skill {0} execution completed";
@@ -225,7 +247,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.CodeServiceExecuteFailed] = "Code execution failed";
         defaultEntries[StringKey.CodeServiceExecuteException] = "Code execution failed";
         defaultEntries[StringKey.CodeServiceExecutionResult] = "Execution result:\n{0}";
+    }
 
+    private static void RegisterHandsEntriesPart6(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.CodeServiceGeneratingCode] = "正在为以下提示生成代码";
         zhEntries[StringKey.CodeServiceCachedCodeResult] = "返回缓存的代码生成结果";
         zhEntries[StringKey.CodeServiceGenerateCodePrompt] = "请为以下需求生成 C# 代码: {0}";
@@ -265,7 +289,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.SkillDiscoveryStepIdDuplicate] = "Duplicate step Id: {0}";
         defaultEntries[StringKey.SkillDiscoveryStepMissingType] = "Step {0} missing Type";
         defaultEntries[StringKey.SkillDiscoveryParamMissingType] = "Parameter {0} missing type definition";
+    }
 
+    private static void RegisterHandsEntriesPart7(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.SkillDiscoveryCreateDir] = "创建技能目录: {0}";
         zhEntries[StringKey.SkillDiscoveryFoundCount] = "发现 {0} 个技能";
         zhEntries[StringKey.SkillDiscoveryFileNotExist] = "文件不存在: {0}";
@@ -314,7 +340,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.AgentCoordinatorNotInitialized] = "Agent coordinator not initialized";
         defaultEntries[StringKey.AgentRunningCount] = "Running agents: {0}";
         defaultEntries[StringKey.AgentNoRunningAgents] = "No agents currently running.";
+    }
 
+    private static void RegisterHandsEntriesPart8(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.AgentCreateFailed] = "创建代理失败";
         zhEntries[StringKey.AgentListFailed] = "列出代理失败";
         zhEntries[StringKey.AgentSendMessageFailed] = "发送消息给代理失败";
@@ -365,7 +393,9 @@ public static partial class LocalizerInitializer {
 
         // === VariableResolver ===
         defaultEntries[StringKey.VariableNotExist] = "Variable '{0}' does not exist";
+    }
 
+    private static void RegisterHandsEntriesPart9(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.VariableNotExist] = "变量 '{0}' 不存在";
 
         // === CodeSandboxService ===
@@ -412,7 +442,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.McpAdapterToolExecutionFailed] = "MCP 工具 '{0}' 执行失败: {1}";
         zhEntries[StringKey.McpAdapterExecuteFailed] = "执行 MCP 工具 {0} 失败";
         zhEntries[StringKey.McpAdapterBuildToolPrompt] = "调用 MCP 工具 {0}，参数: {1}";
+    }
 
+    private static void RegisterHandsEntriesPart10(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === McpSkillProvider ===
         defaultEntries[StringKey.McpProviderSkillNotExist] = "MCP skill does not exist: {0}";
         defaultEntries[StringKey.McpProviderAdapterNotFound] = "MCP adapter not found: {0}";
@@ -462,7 +494,9 @@ public static partial class LocalizerInitializer {
         // === UsageTracker ===
         defaultEntries[StringKey.UsageTrackerRecord] = "Token usage record - model: {0}, input: {1}, output: {2}, cache creation: {3}, cache read: {4}, total: {5}, cost: ${6:F6}";
         defaultEntries[StringKey.UsageTrackerExtractFailed] = "Failed to extract token usage from response";
+    }
 
+    private static void RegisterHandsEntriesPart11(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.UsageTrackerRecord] = "Token 使用记录 - 模型: {0}, 输入: {1}, 输出: {2}, 缓存创建: {3}, 缓存读取: {4}, 总: {5}, 成本: ${6:F6}";
         zhEntries[StringKey.UsageTrackerExtractFailed] = "从响应中提取 Token 使用失败";
 

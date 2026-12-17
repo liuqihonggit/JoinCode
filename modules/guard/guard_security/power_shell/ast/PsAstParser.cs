@@ -57,100 +57,87 @@ public static partial class PsAstParser {
         var pwshPath = FindPwshPath();
         if (pwshPath is null) {
             return new PsParsedCommand {
-                Valid = false,
-                OriginalCommand = command,
+                Valid = false, OriginalCommand = command,
                 Errors = [new PsParseError { Message = "PowerShell not found", ErrorId = "NoPwsh" }],
             };
         }
-
         try {
             var encodedCommand = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(command));
             var scriptEncoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(ParseScriptBody));
-
-            if (processService is not null) {
-                var options = new ProcessOptions {
-                    FileName = pwshPath,
-                    ArgumentList = new[] { "-NoProfile", "-NonInteractive", "-NoLogo", "-EncodedCommand", scriptEncoded },
-                    TimeoutMs = 5000,
-                    EnvironmentVariables = new Dictionary<string, string> {
-                        ["EncodedCommand"] = encodedCommand
-                    }
-                };
-
-                var result = processService.ExecuteAsync(options).GetAwaiter().GetResult();  // style-allow: sync-block — 同步解析契约: PowerShell AST 解析 API 为同步
-
-                if (result.ExitCode == -1) {
-                    return new PsParsedCommand {
-                        Valid = false,
-                        OriginalCommand = command,
-                        Errors = [new PsParseError { Message = "pwsh parse process timed out", ErrorId = "ProcessTimeout" }],
-                    };
-                }
-
-                if (result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.StandardOutput)) {
-                    return new PsParsedCommand {
-                        Valid = false,
-                        OriginalCommand = command,
-                        Errors = [new PsParseError { Message = $"pwsh parse process failed: {result.StandardError}", ErrorId = "ProcessFailed" }],
-                    };
-                }
-
-                return DeserializeParsedCommand(result.StandardOutput, command);
-            }
-
-            var startInfo = new System.Diagnostics.ProcessStartInfo {
-                FileName = pwshPath,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            startInfo.ArgumentList.Add("-NoProfile");
-            startInfo.ArgumentList.Add("-NonInteractive");
-            startInfo.ArgumentList.Add("-NoLogo");
-            startInfo.ArgumentList.Add("-EncodedCommand");
-            startInfo.ArgumentList.Add(scriptEncoded);
-
-            startInfo.EnvironmentVariables["EncodedCommand"] = encodedCommand;
-
-            using var process = System.Diagnostics.Process.Start(startInfo);
-            if (process is null) {
-                return new PsParsedCommand {
-                    Valid = false,
-                    OriginalCommand = command,
-                    Errors = [new PsParseError { Message = "Failed to start pwsh process", ErrorId = "ProcessStartFailed" }],
-                };
-            }
-
-            var stdout = process.StandardOutput.ReadToEnd();
-            var stderr = process.StandardError.ReadToEnd();
-            process.WaitForExit(5000);
-
-            if (!process.HasExited) {
-                process.Kill();
-                return new PsParsedCommand {
-                    Valid = false,
-                    OriginalCommand = command,
-                    Errors = [new PsParseError { Message = "pwsh parse process timed out", ErrorId = "ProcessTimeout" }],
-                };
-            }
-
-            if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout)) {
-                return new PsParsedCommand {
-                    Valid = false,
-                    OriginalCommand = command,
-                    Errors = [new PsParseError { Message = $"pwsh parse process failed: {stderr}", ErrorId = "ProcessFailed" }],
-                };
-            }
-
-            return DeserializeParsedCommand(stdout, command);
+            return processService is not null
+                ? ParseViaProcessService(command, pwshPath, encodedCommand, scriptEncoded, processService)
+                : ParseViaDirectProcess(command, pwshPath, encodedCommand, scriptEncoded);
         } catch (Exception ex) {
             return new PsParsedCommand {
-                Valid = false,
-                OriginalCommand = command,
+                Valid = false, OriginalCommand = command,
                 Errors = [new PsParseError { Message = ex.Message, ErrorId = "ParseException" }],
             };
         }
+    }
+
+    private static PsParsedCommand ParseViaProcessService(
+        string command, string pwshPath, string encodedCommand, string scriptEncoded, IProcessService processService) {
+        var options = new ProcessOptions {
+            FileName = pwshPath,
+            ArgumentList = ["-NoProfile", "-NonInteractive", "-NoLogo", "-EncodedCommand", scriptEncoded],
+            TimeoutMs = 5000,
+            EnvironmentVariables = new Dictionary<string, string> { ["EncodedCommand"] = encodedCommand }
+        };
+        var result = processService.ExecuteAsync(options).GetAwaiter().GetResult();  // style-allow: sync-block — 同步解析契约: PowerShell AST 解析 API 为同步
+        if (result.ExitCode == -1) {
+            return new PsParsedCommand {
+                Valid = false, OriginalCommand = command,
+                Errors = [new PsParseError { Message = "pwsh parse process timed out", ErrorId = "ProcessTimeout" }],
+            };
+        }
+        if (result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.StandardOutput)) {
+            return new PsParsedCommand {
+                Valid = false, OriginalCommand = command,
+                Errors = [new PsParseError { Message = $"pwsh parse process failed: {result.StandardError}", ErrorId = "ProcessFailed" }],
+            };
+        }
+        return DeserializeParsedCommand(result.StandardOutput, command);
+    }
+
+    private static PsParsedCommand ParseViaDirectProcess(
+        string command, string pwshPath, string encodedCommand, string scriptEncoded) {
+        var startInfo = new System.Diagnostics.ProcessStartInfo {
+            FileName = pwshPath,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-NonInteractive");
+        startInfo.ArgumentList.Add("-NoLogo");
+        startInfo.ArgumentList.Add("-EncodedCommand");
+        startInfo.ArgumentList.Add(scriptEncoded);
+        startInfo.EnvironmentVariables["EncodedCommand"] = encodedCommand;
+        using var process = System.Diagnostics.Process.Start(startInfo);
+        if (process is null) {
+            return new PsParsedCommand {
+                Valid = false, OriginalCommand = command,
+                Errors = [new PsParseError { Message = "Failed to start pwsh process", ErrorId = "ProcessStartFailed" }],
+            };
+        }
+        var stdout = process.StandardOutput.ReadToEnd();
+        var stderr = process.StandardError.ReadToEnd();
+        process.WaitForExit(5000);
+        if (!process.HasExited) {
+            process.Kill();
+            return new PsParsedCommand {
+                Valid = false, OriginalCommand = command,
+                Errors = [new PsParseError { Message = "pwsh parse process timed out", ErrorId = "ProcessTimeout" }],
+            };
+        }
+        if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout)) {
+            return new PsParsedCommand {
+                Valid = false, OriginalCommand = command,
+                Errors = [new PsParseError { Message = $"pwsh parse process failed: {stderr}", ErrorId = "ProcessFailed" }],
+            };
+        }
+        return DeserializeParsedCommand(stdout, command);
     }
 
     /// <summary>

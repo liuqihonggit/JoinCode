@@ -374,116 +374,68 @@ public sealed class BridgeSubprocessSpawner {
     /// <returns>创建好的子进程句柄</returns>
     public async Task<BridgeSubprocessHandle> SpawnAsync(BridgeSubprocessOptions options, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(options);
-
-        // 对齐 TS 端: safeFilenameId 净化会话 ID
         var safeId = SafeFilenameId(options.SessionId);
-
-        // 对齐 TS 端: debugFile 解析 + transcript 路径
-        string? debugFile = null;
-        string? transcriptPath = null;
-
-        if (!string.IsNullOrEmpty(options.DebugFile)) {
-            var extIdx = options.DebugFile.LastIndexOf('.');
-            if (extIdx > 0) {
-                debugFile = $"{options.DebugFile[..extIdx]}-{safeId}{options.DebugFile[extIdx..]}";
-            } else {
-                debugFile = $"{options.DebugFile}-{safeId}";
-            }
-
-            // 对齐 TS 端: bridge-transcript-{safeId}.json
-            var debugDir = Path.GetDirectoryName(debugFile);
-            transcriptPath = string.IsNullOrEmpty(debugDir)
-                ? $"bridge-transcript-{safeId}.json"
-                : Path.Combine(debugDir, $"bridge-transcript-{safeId}.json");
-        } else if (options.DebugLog || IsAntBuild()) {
-            var tempDir = JoinCode.Abstractions.Configuration.AppData.AppDataConstants.UserRuntimeDirectory;
-            debugFile = Path.Combine(tempDir, $"bridge-session-{safeId}.log");
-        }
-
-        // 构建带 transcript 的路径
+        ResolveDebugPaths(options, safeId, out var debugFile, out var transcriptPath);
         var argList = BuildChildArguments(new BridgeSubprocessOptions {
-            SessionId = options.SessionId,
-            SdkUrl = options.SdkUrl,
-            AccessToken = options.AccessToken,
-            Dir = options.Dir,
-            UseCcrV2 = options.UseCcrV2,
-            WorkerEpoch = options.WorkerEpoch,
-            PermissionMode = options.PermissionMode,
-            DebugFile = debugFile,
-            DebugLog = options.DebugLog,
-            Sandbox = options.Sandbox,
-            ScriptArgs = options.ScriptArgs,
+            SessionId = options.SessionId, SdkUrl = options.SdkUrl, AccessToken = options.AccessToken,
+            Dir = options.Dir, UseCcrV2 = options.UseCcrV2, WorkerEpoch = options.WorkerEpoch,
+            PermissionMode = options.PermissionMode, DebugFile = debugFile, DebugLog = options.DebugLog,
+            Sandbox = options.Sandbox, ScriptArgs = options.ScriptArgs,
         });
-
         var envVars = BuildEnvironmentVariables(options);
-
         var workDir = options.Dir ?? WorkingDirectory ?? _fs.GetCurrentDirectory();
-
-        var argsDisplay = string.Join(' ', argList);
-        _logger?.LogInformation("[SubprocessSpawner] 生成子进程: {ExecPath} {Args}", ExecPath, argsDisplay);
-
-        if (!string.IsNullOrEmpty(debugFile)) {
-            _logger?.LogDebug("[SubprocessSpawner] Debug log: {DebugFile}", debugFile);
-        }
-
-        // BridgeSubprocessHandle 内部创建 ProcessStartInfo + Process 并消费 StandardError/StandardOutput
-        var handleOptions = new BridgeSubprocessOptions {
-            SessionId = options.SessionId,
-            ExecPath = ExecPath,
-            ArgumentList = argList,
-            EnvironmentVariables = envVars,
-            Dir = workDir,
-            SdkUrl = options.SdkUrl,
-            AccessToken = options.AccessToken,
-            UseCcrV2 = options.UseCcrV2,
-            WorkerEpoch = options.WorkerEpoch,
-            PermissionMode = options.PermissionMode,
-            DebugFile = debugFile,
-            DebugLog = options.DebugLog,
-            Sandbox = options.Sandbox,
-            ScriptArgs = options.ScriptArgs,
-            OnFirstUserMessage = options.OnFirstUserMessage,
-            OnPermissionRequest = options.OnPermissionRequest,
-            OnActivity = options.OnActivity,
-        };
-
+        _logger?.LogInformation("[SubprocessSpawner] 生成子进程: {ExecPath} {Args}", ExecPath, string.Join(' ', argList));
+        if (!string.IsNullOrEmpty(debugFile)) _logger?.LogDebug("[SubprocessSpawner] Debug log: {DebugFile}", debugFile);
+        var handleOptions = BuildHandleOptions(options, argList, envVars, workDir, debugFile);
         var handle = await BridgeSubprocessHandle.CreateAsync(handleOptions, _processService, _logger, cancellationToken).ConfigureAwait(false);
         handle.OnFirstUserMessage = options.OnFirstUserMessage;
         handle.OnPermissionRequest = options.OnPermissionRequest;
         handle.OnActivity = options.OnActivity;
-
-        // 对齐 TS 端: 初始化 transcript stream
-        if (!string.IsNullOrEmpty(transcriptPath)) {
-            try {
-                // 确保目录存在
-                var dir = Path.GetDirectoryName(transcriptPath);
-                if (!string.IsNullOrEmpty(dir) && !_fs.DirectoryExists(dir)) {
-                    _fs.CreateDirectory(dir);
-                }
-
-                // FileMode.Append 在 .NET 5+ 中文件不存在时抛 FileNotFoundException
-                // 需要先确保文件存在
-                if (!_fs.FileExists(transcriptPath)) {
-                    try {
-                        await _fs.Open(transcriptPath, FileMode.CreateNew).DisposeAsync().ConfigureAwait(false);
-                    } catch (IOException ex) when (_fs.FileExists(transcriptPath)) {
-                        // TOCTOU 竞态：其他进程在我们检查和创建之间已创建了文件 — 安全忽略
-                        _logger?.LogDebug(ex, "Transcript file already exists (created by another process): {Path}", transcriptPath);
-                    }
-                }
-
-                _logger?.LogDebug("[SubprocessSpawner] Transcript log: {Path}", transcriptPath);
-
-                // 将 transcript stream 注入 handle（handle 内部在 stdout 读取时写入）
-                handle.SetTranscriptStream(new StreamWriter(_fs.Open(transcriptPath, FileMode.Append)));
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "[SubprocessSpawner] Transcript 写入初始化失败（非致命）");
-            }
-        }
-
+        if (!string.IsNullOrEmpty(transcriptPath)) await InitializeTranscriptAsync(handle, transcriptPath).ConfigureAwait(false);
         _logger?.LogInformation("[SubprocessSpawner] 子进程已启动: SessionId={SessionId}", options.SessionId);
-
         return handle;
+    }
+
+    private static void ResolveDebugPaths(BridgeSubprocessOptions options, string safeId, out string? debugFile, out string? transcriptPath) {
+        debugFile = null;
+        transcriptPath = null;
+        if (!string.IsNullOrEmpty(options.DebugFile)) {
+            var extIdx = options.DebugFile.LastIndexOf('.');
+            debugFile = extIdx > 0
+                ? $"{options.DebugFile[..extIdx]}-{safeId}{options.DebugFile[extIdx..]}"
+                : $"{options.DebugFile}-{safeId}";
+            var debugDir = Path.GetDirectoryName(debugFile);
+            transcriptPath = string.IsNullOrEmpty(debugDir) ? $"bridge-transcript-{safeId}.json" : Path.Combine(debugDir, $"bridge-transcript-{safeId}.json");
+        } else if (options.DebugLog || IsAntBuild()) {
+            var tempDir = JoinCode.Abstractions.Configuration.AppData.AppDataConstants.UserRuntimeDirectory;
+            debugFile = Path.Combine(tempDir, $"bridge-session-{safeId}.log");
+        }
+    }
+
+    private BridgeSubprocessOptions BuildHandleOptions(BridgeSubprocessOptions options, IReadOnlyList<string> argList, Dictionary<string, string> envVars, string workDir, string? debugFile) => new() {
+        SessionId = options.SessionId, ExecPath = ExecPath, ArgumentList = argList, EnvironmentVariables = envVars,
+        Dir = workDir, SdkUrl = options.SdkUrl, AccessToken = options.AccessToken, UseCcrV2 = options.UseCcrV2,
+        WorkerEpoch = options.WorkerEpoch, PermissionMode = options.PermissionMode, DebugFile = debugFile,
+        DebugLog = options.DebugLog, Sandbox = options.Sandbox, ScriptArgs = options.ScriptArgs,
+        OnFirstUserMessage = options.OnFirstUserMessage, OnPermissionRequest = options.OnPermissionRequest, OnActivity = options.OnActivity,
+    };
+
+    private async Task InitializeTranscriptAsync(BridgeSubprocessHandle handle, string transcriptPath) {
+        try {
+            var dir = Path.GetDirectoryName(transcriptPath);
+            if (!string.IsNullOrEmpty(dir) && !_fs.DirectoryExists(dir)) _fs.CreateDirectory(dir);
+            if (!_fs.FileExists(transcriptPath)) {
+                try {
+                    await _fs.Open(transcriptPath, FileMode.CreateNew).DisposeAsync().ConfigureAwait(false);
+                } catch (IOException ex) when (_fs.FileExists(transcriptPath)) {
+                    _logger?.LogDebug(ex, "Transcript file already exists (created by another process): {Path}", transcriptPath);
+                }
+            }
+            _logger?.LogDebug("[SubprocessSpawner] Transcript log: {Path}", transcriptPath);
+            handle.SetTranscriptStream(new StreamWriter(_fs.Open(transcriptPath, FileMode.Append)));
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "[SubprocessSpawner] Transcript 写入初始化失败（非致命）");
+        }
     }
 
     /// <summary>对齐 TS 端: safeFilenameId — 去除非法文件名字符</summary>

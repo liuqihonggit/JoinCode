@@ -96,111 +96,86 @@ public sealed partial class ChatStreamChunkProcessor : ServiceEntity, IChatStrea
     /// <param name="state">迭代状态</param>
     /// <param name="streamingToolExecution">是否启用流式工具执行模式 — true 时检测到工具调用不 Break，继续流式</param>
     public StreamChunkResult ProcessChunk(StreamEvent chunk, IterationState state, bool streamingToolExecution = false) {
-        // 1. 工具调用检测 — 统一读 AllToolCalls 数组（含0~N个工具调用）
-        if (chunk.Metadata?.TryGetValue("AllToolCalls", out var allEl) == true &&
-            allEl.ValueKind == JsonValueKind.Array &&
-            allEl.GetArrayLength() > 0) {
-            ParseAllToolCalls(allEl, state, _logger);
-
-            // 设置 state 的单工具调用字段（兼容现有逻辑）— 取第一个
-            if (state.ToolCalls.Count == 0) {
-                _logger?.LogWarning("AllToolCalls 数组非空但全部 Name 为空，跳过");
-                return new StreamChunkResult { Action = ChunkAction.Continue, Events = [] };
-            }
-            var first = state.ToolCalls[0];
-            state.ToolCallName = first.Name;
-            state.ToolCallId = first.Id;
-            state.ToolCallArguments = JsonArgumentParser.Parse(first.Arguments);
-
-            return new StreamChunkResult { Action = streamingToolExecution ? ChunkAction.ToolUseDetected : ChunkAction.Break, Events = [] };
-        }
-
-        // 2. server_tool_use 进度事件
-        if (chunk.Metadata?.TryGetValue("server_tool_use", out var stuEl) == true && stuEl.ValueKind == JsonValueKind.True) {
-            var toolName = chunk.Metadata?.TryGetValue("tool_name", out var tnEl) == true && tnEl.ValueKind == JsonValueKind.String
-                ? tnEl.GetString() ?? "web_search" : "web_search";
-            var toolUseId = chunk.Metadata?.TryGetValue("tool_use_id", out var tuiEl) == true && tuiEl.ValueKind == JsonValueKind.String
-                ? tuiEl.GetString() : null;
-
-            if (chunk.Metadata?.TryGetValue("query_update", out var quEl) == true && quEl.ValueKind == JsonValueKind.String) {
-                var query = quEl.GetString() ?? "";
-                return new StreamChunkResult {
-                    Action = ChunkAction.Continue,
-                    Events = [ChatStreamEvent.ToolProgress(toolName, "query_update", query, toolUseId)]
-                };
-            }
-
-            return new StreamChunkResult {
-                Action = ChunkAction.Continue,
-                Events = [ChatStreamEvent.ToolProgress(toolName, "server_tool_use", "Searching…", toolUseId)]
-            };
-        }
-
-        // 3. web_search_result 进度事件
-        if (chunk.Metadata?.TryGetValue("web_search_result", out var wsrEl) == true && wsrEl.ValueKind == JsonValueKind.True) {
-            var toolName = "web_search";
-            var toolUseId = chunk.Metadata?.TryGetValue("tool_use_id", out var tuiEl2) == true && tuiEl2.ValueKind == JsonValueKind.String
-                ? tuiEl2.GetString() : null;
-
-            if (chunk.Metadata?.TryGetValue("search_links", out var slEl) == true && slEl.ValueKind == JsonValueKind.String) {
-                var links = slEl.GetString() ?? "";
-                var linkCount = links.Count(c => c == '\n');
-                return new StreamChunkResult {
-                    Action = ChunkAction.Continue,
-                    Events = [ChatStreamEvent.ToolProgress(toolName, "search_results_received",
-                        $"Found {linkCount} results", toolUseId)]
-                };
-            }
-
-            if (chunk.Metadata?.TryGetValue("search_error", out var seEl) == true && seEl.ValueKind == JsonValueKind.String) {
-                var errorCode = seEl.GetString() ?? "unknown";
-                return new StreamChunkResult {
-                    Action = ChunkAction.Continue,
-                    Events = [ChatStreamEvent.ToolProgress(toolName, "search_results_received",
-                        $"Search error: {errorCode}", toolUseId)]
-                };
-            }
-
-            return new StreamChunkResult { Action = ChunkAction.Continue, Events = [] };
-        }
-
-        // 4. 思考/内容分离
+        if (TryHandleToolCalls(chunk, state, streamingToolExecution, out var toolResult)) return toolResult;
+        if (TryHandleToolProgress(chunk, out var progressResult)) return progressResult;
         var isThinking = chunk.Metadata?.ContainsKey("thinking_content") == true
             || chunk.Metadata?.ContainsKey("reasoning_content") == true;
-
-        // TASK069 #18 — 服务端脱敏思考块（无 CoT 文本）：发 redacted 思考事件供 UI 渲染存根
         if (chunk.Metadata?.ContainsKey("thinking_redacted") == true) {
             return new StreamChunkResult {
                 Action = ChunkAction.Continue,
                 Events = [ChatStreamEvent.Thinking(string.Empty, redacted: true)]
             };
         }
+        var events = BuildContentEvents(chunk, state, isThinking);
+        return FinalizeChunkResult(chunk, state, events);
+    }
 
-        ChatStreamEvent[] events = [];
-        var shouldBreak = false;
-
-        if (chunk.Content is not null && isThinking) {
-            state.ThinkingResponse.Append(chunk.Content);
-            events = [ChatStreamEvent.Thinking(chunk.Content)];
+    private bool TryHandleToolCalls(StreamEvent chunk, IterationState state, bool streamingToolExecution, out StreamChunkResult result) {
+        result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [] };
+        if (chunk.Metadata?.TryGetValue("AllToolCalls", out var allEl) != true
+            || allEl.ValueKind != JsonValueKind.Array
+            || allEl.GetArrayLength() == 0) return false;
+        ParseAllToolCalls(allEl, state, _logger);
+        if (state.ToolCalls.Count == 0) {
+            _logger?.LogWarning("AllToolCalls 数组非空但全部 Name 为空，跳过");
+            return true;
         }
+        var first = state.ToolCalls[0];
+        state.ToolCallName = first.Name;
+        state.ToolCallId = first.Id;
+        state.ToolCallArguments = JsonArgumentParser.Parse(first.Arguments);
+        result = new StreamChunkResult { Action = streamingToolExecution ? ChunkAction.ToolUseDetected : ChunkAction.Break, Events = [] };
+        return true;
+    }
 
-        if (chunk.Content is not null && !isThinking) {
-            state.FullResponse.Append(chunk.Content);
-
-            var loopResult = _loopDetector.Detect(state.FullResponse);
-            if (loopResult.IsLoopDetected) {
-                _logger?.LogWarning("[ChatStreamChunkProcessor] 检测到LLM循环输出，第{N}次触发，重复模式长度: {Len}, 重复次数: {Count}",
-                    loopResult.LoopTriggerCount, loopResult.RepeatedPattern?.Length ?? 0, loopResult.RepeatCount);
-                events = [
-                    ChatStreamEvent.Text(chunk.Content),
-                    ChatStreamEvent.LoopDetected(loopResult.LoopTriggerCount, loopResult.LoopStartIndex, loopResult.RepeatedPattern)
-                ];
-            } else {
-                events = [ChatStreamEvent.Text(chunk.Content)];
+    private static bool TryHandleToolProgress(StreamEvent chunk, out StreamChunkResult result) {
+        result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [] };
+        if (chunk.Metadata?.TryGetValue("server_tool_use", out var stuEl) == true && stuEl.ValueKind == JsonValueKind.True) {
+            var toolName = chunk.Metadata?.TryGetValue("tool_name", out var tnEl) == true && tnEl.ValueKind == JsonValueKind.String
+                ? tnEl.GetString() ?? "web_search" : "web_search";
+            var toolUseId = chunk.Metadata?.TryGetValue("tool_use_id", out var tuiEl) == true && tuiEl.ValueKind == JsonValueKind.String
+                ? tuiEl.GetString() : null;
+            if (chunk.Metadata?.TryGetValue("query_update", out var quEl) == true && quEl.ValueKind == JsonValueKind.String) {
+                result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress(toolName, "query_update", quEl.GetString() ?? "", toolUseId)] };
+                return true;
             }
+            result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress(toolName, "server_tool_use", "Searching…", toolUseId)] };
+            return true;
         }
+        if (chunk.Metadata?.TryGetValue("web_search_result", out var wsrEl) != true || wsrEl.ValueKind != JsonValueKind.True) return false;
+        var toolUseId2 = chunk.Metadata?.TryGetValue("tool_use_id", out var tuiEl2) == true && tuiEl2.ValueKind == JsonValueKind.String
+            ? tuiEl2.GetString() : null;
+        if (chunk.Metadata?.TryGetValue("search_links", out var slEl) == true && slEl.ValueKind == JsonValueKind.String) {
+            var links = slEl.GetString() ?? "";
+            result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress("web_search", "search_results_received", $"Found {links.Count(c => c == '\n')} results", toolUseId2)] };
+            return true;
+        }
+        if (chunk.Metadata?.TryGetValue("search_error", out var seEl) == true && seEl.ValueKind == JsonValueKind.String) {
+            result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress("web_search", "search_results_received", $"Search error: {seEl.GetString() ?? "unknown"}", toolUseId2)] };
+            return true;
+        }
+        result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [] };
+        return true;
+    }
 
-        // 5. 用量提取
+    private ChatStreamEvent[] BuildContentEvents(StreamEvent chunk, IterationState state, bool isThinking) {
+        if (chunk.Content is null) return [];
+        if (isThinking) {
+            state.ThinkingResponse.Append(chunk.Content);
+            return [ChatStreamEvent.Thinking(chunk.Content)];
+        }
+        state.FullResponse.Append(chunk.Content);
+        var loopResult = _loopDetector.Detect(state.FullResponse);
+        if (!loopResult.IsLoopDetected) return [ChatStreamEvent.Text(chunk.Content)];
+        _logger?.LogWarning("[ChatStreamChunkProcessor] 检测到LLM循环输出，第{N}次触发，重复模式长度: {Len}, 重复次数: {Count}",
+            loopResult.LoopTriggerCount, loopResult.RepeatedPattern?.Length ?? 0, loopResult.RepeatCount);
+        return [
+            ChatStreamEvent.Text(chunk.Content),
+            ChatStreamEvent.LoopDetected(loopResult.LoopTriggerCount, loopResult.LoopStartIndex, loopResult.RepeatedPattern)
+        ];
+    }
+
+    private StreamChunkResult FinalizeChunkResult(StreamEvent chunk, IterationState state, ChatStreamEvent[] events) {
         if (chunk.Metadata?.TryGetValue("Usage", out var usageEl) == true && usageEl.ValueKind == JsonValueKind.Object) {
             try {
                 state.StreamUsage = JsonSerializer.Deserialize<TokenUsage>(usageEl, ChatServiceJsonContext.Default.TokenUsage);
@@ -208,19 +183,10 @@ public sealed partial class ChatStreamChunkProcessor : ServiceEntity, IChatStrea
                 _logger?.LogWarning(ex, "TokenUsage 反序列化失败，跳过 Usage 数据");
             }
         }
-
-        // 6. 限流数据提取
-        if (chunk.Metadata is not null) {
-            _usageProcessor.TryExtractRateLimitData(chunk.Metadata);
-        }
-
-        // 7. 模型 ID 追踪
-        if (chunk.ModelId is not null) {
-            state.StreamModelId = chunk.ModelId;
-        }
-
+        if (chunk.Metadata is not null) _usageProcessor.TryExtractRateLimitData(chunk.Metadata);
+        if (chunk.ModelId is not null) state.StreamModelId = chunk.ModelId;
         return new StreamChunkResult {
-            Action = shouldBreak ? ChunkAction.Break : (events.Length > 0 ? ChunkAction.Yield : ChunkAction.Continue),
+            Action = events.Length > 0 ? ChunkAction.Yield : ChunkAction.Continue,
             Events = events
         };
     }

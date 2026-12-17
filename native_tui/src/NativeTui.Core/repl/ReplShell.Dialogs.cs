@@ -6,7 +6,7 @@ public sealed partial class ReplShell
 
     internal static readonly int GlobalSearchDebounceMs = TuiParams.GetInt("ReplShell.GlobalSearchDebounceMs"); // yaml默认 300
 
-    private readonly DialogController _dialogCtrl;
+    private DialogController _dialogCtrl;
     internal void HandlePermissionKey(KeyPress key) => _dialogCtrl.HandlePermissionKey(key);
     internal void HandleCommandDialogKey(KeyPress key) => _dialogCtrl.HandleCommandDialogKey(key);
     internal void HandleAskQuestionKey(KeyPress key) => _dialogCtrl.HandleAskQuestionKey(key);

@@ -15,18 +15,7 @@ public static class MouseTestMode
         // TASK077 — 必须 RawConsoleMode 启用 ENABLE_VIRTUAL_TERMINAL_PROCESSING，
         // 否则 Windows Terminal 不识别 ?1000h 武装序列，鼠标事件不发到 stdin
         using var raw = new RawConsoleMode();
-        // TASK077 调试 — 进 alternate screen（DEC 1049）验证 WT 是否只在备用屏转发鼠标
-        output.Write("\x1b[?1049h");
-        output.Write(NativeTui.Core.Ansi.DecPrivateMode.Enable(NativeTui.Core.Ansi.DecPrivateModeKind.MouseClickTracking)
-            + NativeTui.Core.Ansi.DecPrivateMode.Enable(NativeTui.Core.Ansi.DecPrivateModeKind.MouseEventTracking)
-            + NativeTui.Core.Ansi.DecPrivateMode.Enable(NativeTui.Core.Ansi.DecPrivateModeKind.MouseSgrEncoding));
-        output.Write(NativeTui.Core.Ansi.Csi.EraseScreen() + NativeTui.Core.Ansi.Csi.CursorPosition(1, 1));
-        output.WriteLine("=== 鼠标链路测试 ===");
-        output.WriteLine("在这个窗口内点击/拖动/滚轮 — 每个鼠标事件会实时显示在下方。");
-        output.WriteLine("有坐标显示 = 终端→应用链路通；什么都没有 = 终端未发鼠标事件（终端不支持）。");
-        output.WriteLine("按 q 退出。");
-        output.WriteLine();
-        output.Flush();
+        WriteIntro(output);
 
         var pending = new List<char>();
         var count = 0;
@@ -61,26 +50,55 @@ public static class MouseTestMode
                 pending.Add(ch);
             }
 
-            // 增量解析（CA2014 — stackalloc 禁止入循环；字数上限用堆分配等价形态）
-            var bufferSpan = pending.ToArray();
-            var rest = (ReadOnlySpan<char>)bufferSpan;
-            while (NativeTui.Core.Repl.KeyPressParser.TryParseNext(ref rest, out var parsed))
-            {
-                if (parsed.Mouse is { } mouse)
-                {
-                    count++;
-                    output.WriteLine($"  [{count:D3}] {mouse.Kind,-10} {mouse.Button,-6} row={mouse.Row} col={mouse.Col}");
-                    output.Flush();
-                }
-            }
+            count = ConsumePendingKeys(pending, output, count);
+        }
 
-            pending.Clear();
-            foreach (var ch in rest)
+        WriteOutro(output, count);
+        return 0;
+    }
+
+    private static void WriteIntro(TextWriter output)
+    {
+        // TASK077 调试 — 进 alternate screen（DEC 1049）验证 WT 是否只在备用屏转发鼠标
+        output.Write("\x1b[?1049h");
+        output.Write(NativeTui.Core.Ansi.DecPrivateMode.Enable(NativeTui.Core.Ansi.DecPrivateModeKind.MouseClickTracking)
+            + NativeTui.Core.Ansi.DecPrivateMode.Enable(NativeTui.Core.Ansi.DecPrivateModeKind.MouseEventTracking)
+            + NativeTui.Core.Ansi.DecPrivateMode.Enable(NativeTui.Core.Ansi.DecPrivateModeKind.MouseSgrEncoding));
+        output.Write(NativeTui.Core.Ansi.Csi.EraseScreen() + NativeTui.Core.Ansi.Csi.CursorPosition(1, 1));
+        output.WriteLine("=== 鼠标链路测试 ===");
+        output.WriteLine("在这个窗口内点击/拖动/滚轮 — 每个鼠标事件会实时显示在下方。");
+        output.WriteLine("有坐标显示 = 终端→应用链路通；什么都没有 = 终端未发鼠标事件（终端不支持）。");
+        output.WriteLine("按 q 退出。");
+        output.WriteLine();
+        output.Flush();
+    }
+
+    private static int ConsumePendingKeys(List<char> pending, TextWriter output, int count)
+    {
+        // 增量解析（CA2014 — stackalloc 禁止入循环；字数上限用堆分配等价形态）
+        var bufferSpan = pending.ToArray();
+        var rest = (ReadOnlySpan<char>)bufferSpan;
+        while (NativeTui.Core.Repl.KeyPressParser.TryParseNext(ref rest, out var parsed))
+        {
+            if (parsed.Mouse is { } mouse)
             {
-                pending.Add(ch);
+                count++;
+                output.WriteLine($"  [{count:D3}] {mouse.Kind,-10} {mouse.Button,-6} row={mouse.Row} col={mouse.Col}");
+                output.Flush();
             }
         }
 
+        pending.Clear();
+        foreach (var ch in rest)
+        {
+            pending.Add(ch);
+        }
+
+        return count;
+    }
+
+    private static void WriteOutro(TextWriter output, int count)
+    {
         output.Write(NativeTui.Core.Ansi.DecPrivateMode.Disable(NativeTui.Core.Ansi.DecPrivateModeKind.MouseSgrEncoding)
             + NativeTui.Core.Ansi.DecPrivateMode.Disable(NativeTui.Core.Ansi.DecPrivateModeKind.MouseEventTracking)
             + NativeTui.Core.Ansi.DecPrivateMode.Disable(NativeTui.Core.Ansi.DecPrivateModeKind.MouseClickTracking));
@@ -89,6 +107,5 @@ public static class MouseTestMode
         output.WriteLine();
         output.WriteLine($"共捕获 {count} 个鼠标事件。");
         output.Flush();
-        return 0;
     }
 }

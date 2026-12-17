@@ -1,8 +1,9 @@
 namespace JoinCode.Guard.Security.PowerShell;
 
 public static partial class PsAstParser {
-    private static string BuildParseScript() {
-        return """
+    private static string BuildParseScript() => ParseScript;
+
+    private const string ParseScript = """
 if (-not $env:EncodedCommand) {
     Write-Output '{"valid":false,"errors":[{"message":"No command provided","errorId":"NoInput"}],"statements":[],"variables":[],"hasStopParsing":false,"originalCommand":""}'
     exit 0
@@ -256,5 +257,4 @@ $output = @{
 
 $output | ConvertTo-Json -Depth 10 -Compress
 """;
-}
 }

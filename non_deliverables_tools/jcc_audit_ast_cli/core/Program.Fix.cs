@@ -15,104 +15,39 @@ public static partial class Program {
             PrintReplaceUsage();
             return 0;
         }
-
         var targetPath = args[0];
         var rule = GetArgValue(args, "--rule") ?? string.Empty;
         var analyzerDir = GetArgValue(args, "--analyzer-dir") ?? string.Empty;
         var fixAll = args.Contains("--fix-all", StringComparer.Ordinal);
         var dryRun = args.Contains("--dry-run", StringComparer.Ordinal);
-
         if (string.IsNullOrEmpty(rule)) {
             Console.Error.WriteLine("必须指定 --rule <JCC规则ID>，如 --rule JCC1001");
             return 1;
         }
-
         if (string.IsNullOrEmpty(targetPath)) {
             Console.Error.WriteLine("必须指定目标项目或解决方案路径。");
             return 1;
         }
-
         var projectRoot = FindProjectRoot(targetPath);
-
         Console.WriteLine("=== JccAuditCli Replace ===");
         Console.WriteLine($"目标: {targetPath}");
         Console.WriteLine($"规则: {rule}");
         Console.WriteLine($"模式: {(fixAll ? "全部修复" : "逐个修复")}{(dryRun ? " (DryRun)" : "")}");
-
-        // 加载分析器
-        if (string.IsNullOrEmpty(analyzerDir)) {
-            analyzerDir = AnalyzerLoader.FindAnalyzerDirectory(projectRoot);
-            if (string.IsNullOrEmpty(analyzerDir)) {
-                Console.Error.WriteLine("未找到分析器 DLL。请先用 build.ps1 构建项目，或用 --analyzer-dir 指定路径。");
-                return 1;
-            }
-        }
-
-        var analyzers = AnalyzerLoader.LoadAnalyzers(analyzerDir);
-        if (analyzers.Count == 0) {
-            Console.Error.WriteLine("未加载到任何分析器。");
-            return 1;
-        }
-
-        // 加载 CodeFixProvider
-        var codeFixProviders = AnalyzerLoader.LoadCodeFixProviders(analyzerDir);
-        Console.WriteLine($"已加载 {codeFixProviders.Count} 个 CodeFixProvider");
-
-        if (codeFixProviders.Count == 0) {
-            Console.Error.WriteLine("未找到 CodeFixProvider。请确保 CodeFixes.dll 已构建。");
-            return 1;
-        }
-
-        // 检查是否有匹配规则的 CodeFixProvider
-        var matchingProviders = codeFixProviders.Where(p => p.FixableDiagnosticIds.Contains(rule)).ToList();
-        if (matchingProviders.Count == 0) {
-            Console.Error.WriteLine($"规则 {rule} 没有对应的 CodeFixProvider。");
-            Console.Error.WriteLine($"可用的 CodeFixProvider 规则: {string.Join(", ", codeFixProviders.SelectMany(p => p.FixableDiagnosticIds).Distinct())}");
-            return 1;
-        }
-
-        // 执行替换
+        var assets = LoadReplaceAssets(projectRoot, analyzerDir, rule);
+        if (assets is null) return 1;
+        var (analyzers, codeFixProviders) = assets.Value;
         var engine = new ReplaceEngine(analyzers, codeFixProviders);
-        var ext = Path.GetExtension(targetPath).ToLowerInvariant();
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-
         try {
-            ReplaceResult result;
-            if (ext == ".slnx" || ext == ".sln") {
-                result = await engine.ReplaceSolutionAsync(targetPath, rule, fixAll, dryRun, cts.Token);
-            } else if (ext == ".csproj") {
-                result = await engine.ReplaceProjectAsync(targetPath, rule, fixAll, dryRun, cts.Token);
-            } else {
-                Console.Error.WriteLine($"不支持的文件类型: {ext}。请提供 .csproj 或 .slnx 文件。");
-                return 1;
-            }
-
-            // 输出结果
-            Console.WriteLine();
-            Console.WriteLine("=== 替换结果 ===");
-            foreach (var pr in result.ProjectResults) {
-                if (pr.DiagnosticsFound == 0 && pr.FixesApplied == 0)
-                    continue;
-
-                Console.WriteLine($"[{pr.ProjectName}] 诊断: {pr.DiagnosticsFound}, 修复: {pr.FixesApplied}");
-                foreach (var file in pr.ModifiedFiles) {
-                    Console.WriteLine($"  修改: {file}");
-                }
-            }
-
-            if (dryRun) {
-                Console.WriteLine("(DryRun 模式，未实际写入文件)");
-            } else if (result.ApplySuccess == true) {
-                Console.WriteLine($"成功写入 {result.TotalFixesApplied} 处修复。");
-            } else if (result.ApplySuccess == false) {
-                Console.Error.WriteLine("应用更改失败。");
-                return 1;
-            }
-
-            return 0;
+            var (result, errorCode) = await ExecuteReplaceAsync(engine, targetPath, rule, fixAll, dryRun, cts.Token).ConfigureAwait(false);
+            if (result is null) return errorCode ?? 1;
+            return PrintReplaceResult(result, dryRun);
         } catch (OperationCanceledException) {
             Console.Error.WriteLine("替换超时（10 分钟限制）。");
             return 2;
+        } catch (Exception ex) {
+            Console.Error.WriteLine($"替换失败: {ex.Message}");
+            return 1;
         }
     }
 
@@ -393,4 +328,50 @@ public static partial class Program {
             return 1;
         }
     }
+
+    private static (List<Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer> Analyzers, List<Microsoft.CodeAnalysis.CodeFixes.CodeFixProvider> Providers)? LoadReplaceAssets(
+        string projectRoot, string analyzerDir, string rule) {
+        if (string.IsNullOrEmpty(analyzerDir)) {
+            analyzerDir = AnalyzerLoader.FindAnalyzerDirectory(projectRoot);
+            if (string.IsNullOrEmpty(analyzerDir)) {
+                Console.Error.WriteLine("未找到分析器 DLL。请先用 build.ps1 构建项目，或用 --analyzer-dir 指定路径。");
+                return null;
+            }
+        }
+        var analyzers = AnalyzerLoader.LoadAnalyzers(analyzerDir);
+        if (analyzers.Count == 0) { Console.Error.WriteLine("未加载到任何分析器。"); return null; }
+        var codeFixProviders = AnalyzerLoader.LoadCodeFixProviders(analyzerDir);
+        Console.WriteLine($"已加载 {codeFixProviders.Count} 个 CodeFixProvider");
+        if (codeFixProviders.Count == 0) { Console.Error.WriteLine("未找到 CodeFixProvider。请确保 CodeFixes.dll 已构建。"); return null; }
+        if (codeFixProviders.Any(p => p.FixableDiagnosticIds.Contains(rule))) return (analyzers, codeFixProviders);
+        Console.Error.WriteLine($"规则 {rule} 没有对应的 CodeFixProvider。");
+        Console.Error.WriteLine($"可用的 CodeFixProvider 规则: {string.Join(", ", codeFixProviders.SelectMany(p => p.FixableDiagnosticIds).Distinct())}");
+        return null;
+    }
+
+    private static async Task<(ReplaceResult? Result, int? ErrorCode)> ExecuteReplaceAsync(
+        ReplaceEngine engine, string targetPath, string rule, bool fixAll, bool dryRun, CancellationToken ct) {
+        var ext = Path.GetExtension(targetPath).ToLowerInvariant();
+        if (ext == ".slnx" || ext == ".sln") {
+            return (await engine.ReplaceSolutionAsync(targetPath, rule, fixAll, dryRun, ct), null);
+        }
+        if (ext == ".csproj") return (await engine.ReplaceProjectAsync(targetPath, rule, fixAll, dryRun, ct), null);
+        Console.Error.WriteLine($"不支持的文件类型: {ext}。请提供 .csproj 或 .slnx 文件。");
+        return (null, 1);
+    }
+
+    private static int PrintReplaceResult(ReplaceResult result, bool dryRun) {
+        Console.WriteLine();
+        Console.WriteLine("=== 替换结果 ===");
+        foreach (var pr in result.ProjectResults) {
+            if (pr.DiagnosticsFound == 0 && pr.FixesApplied == 0) continue;
+            Console.WriteLine($"[{pr.ProjectName}] 诊断: {pr.DiagnosticsFound}, 修复: {pr.FixesApplied}");
+            foreach (var file in pr.ModifiedFiles) Console.WriteLine($"  修改: {file}");
+        }
+        if (dryRun) Console.WriteLine("(DryRun 模式，未实际写入文件)");
+        else if (result.ApplySuccess == true) Console.WriteLine($"成功写入 {result.TotalFixesApplied} 处修复。");
+        else if (result.ApplySuccess == false) { Console.Error.WriteLine("应用更改失败。"); return 1; }
+        return 0;
+    }
+
 }

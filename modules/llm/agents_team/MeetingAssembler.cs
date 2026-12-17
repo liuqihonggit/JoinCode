@@ -86,19 +86,15 @@ public static class MeetingAssembler {
         CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(teamManager);
         ArgumentNullException.ThrowIfNull(config);
-
         var memberIds = config.Members
             .Select(m => m.Id?.Trim())
             .OfType<string>()
             .Where(id => id.Length > 0)
             .ToList();
-
         if (config.MeetingName is not { } rawName || rawName.Trim().Length == 0 || memberIds.Count == 0) {
             return Fail("缺少会议名称或成员（校验器未拦截，属内部缺陷）");
         }
-
         var meetingName = rawName.Trim();
-
         // 开关预检必须在建团队之前：先失败，不留半配置的孤儿团队（真机踩过）。
         var mode = TryParseSpeakingMode(config.SpeakingMode, out var parsedMode) ? parsedMode : SpeakingMode.FreeChat;
         if (mode == SpeakingMode.RoundRobin && !JccFeatureFlags.TeamRoundRobinEnabled) {
@@ -107,68 +103,33 @@ public static class MeetingAssembler {
                 "export JCC_TEAM_ROUND_ROBIN=1 后重开终端（Windows PowerShell: $env:JCC_TEAM_ROUND_ROBIN=\"1\"）");
         }
 
-        // 同名会议不能静默复用：复用会改写既有团队的历史与账本，重建又会丢历史，两条都不能替用户决定。
         var conflict = await teamManager.GetTeamByNameAsync(meetingName, cancellationToken).ConfigureAwait(false);
-        if (conflict is not null) {
-            return Fail(
-                $"会议名 '{meetingName}' 已被团队 {conflict.TeamId} 占用（团队名唯一）",
-                $"只改额度/复会: /room topup、/room rejoin（工具 team_top_up / team_rejoin_member），团队 {conflict.TeamId}",
-                $"改成员模型或端点: /room model（工具 team_set_member_model），团队 {conflict.TeamId}",
-                "要换一套成员/配置: 改 meeting.json 的 meeting_name 再装配（新团队，历史从零开始）",
-                $"要清空重来: 先删除团队 {conflict.TeamId} 再装配（历史与账本一并删除）");
-        }
+        if (conflict is not null) return BuildNameConflictFailure(meetingName, conflict.TeamId);
 
         var created = await teamManager.CreateTeamAsync(
             meetingName,
             string.IsNullOrWhiteSpace(sourceLabel) ? "meeting.json" : sourceLabel,
             memberIds,
             cancellationToken).ConfigureAwait(false);
-        // 逐层判空：容器/替身返回 null 时应报「创建团队失败」，而不是把 NRE 抛给用户。
-        if (created is not { Success: true, Data: { } team }) {
-            return Fail(created?.ErrorMessage ?? "创建团队失败");
-        }
+        if (created is not { Success: true, Data: { } team }) return Fail(created?.ErrorMessage ?? "创建团队失败");
 
-        foreach (var member in config.Members) {
-            if (member.Id is not { } memberId || member.Provider is not { } provider
-                || member.Model is not { } modelId || member.ApiKeyEnv is not { } apiKeyEnv) {
-                return Fail($"成员 {member.Id} 缺必填字段（校验器未拦截，属内部缺陷）");
-            }
-
-            var modelRef = new ModelRef {
-                Provider = provider.Trim(),
-                ModelId = modelId.Trim(),
-                Endpoint = member.Endpoint?.Trim(),
-                ApiKeyEnv = apiKeyEnv.Trim(),
-                QuotaUsd = member.QuotaUsd,
-            };
-            var attached = await teamManager.SetMemberModelAsync(team.TeamId, memberId.Trim(), modelRef, cancellationToken).ConfigureAwait(false);
-            if (!attached.Success) {
-                return Fail(
-                    $"成员 {memberId} 挂模型失败: {attached.ErrorMessage}",
-                    $"团队 {team.TeamId} 已创建但配置不完整，可用 team_delete 清掉后重试");
-            }
-        }
+        var attachFailure = await AttachMemberModelsAsync(teamManager, team.TeamId, config.Members, cancellationToken).ConfigureAwait(false);
+        if (attachFailure is not null) return attachFailure;
 
         var moderator = config.Members
             .FirstOrDefault(m => m.Role?.Contains("moderator", StringComparison.OrdinalIgnoreCase) == true)?.Id?.Trim()
             ?? memberIds[0];
-
         var modeResult = await teamManager.SetSpeakingModeAsync(team.TeamId, mode, moderator, cancellationToken).ConfigureAwait(false);
         if (!modeResult.Success) {
             return Fail(modeResult.ErrorMessage ?? "设置发言模式失败", $"团队 {team.TeamId} 已创建但模式未设置");
         }
 
         var budgetUsd = config.BudgetUsd ?? MeetingConfigValidator.DefaultBudgetUsd;
-        var budget = await teamManager.GetBudgetAsync(team.TeamId, cancellationToken).ConfigureAwait(false);
-        var budgetResult = await teamManager.UpdateBudgetAsync(
-            team.TeamId, budget with { TotalUsd = budgetUsd }, null, cancellationToken).ConfigureAwait(false);
-        if (!budgetResult.Success) {
-            return Fail(budgetResult.ErrorMessage ?? "设置会议预算失败", $"团队 {team.TeamId} 已创建但预算未设置");
-        }
+        var budgetFailure = await ApplyMeetingBudgetAsync(teamManager, team.TeamId, budgetUsd, cancellationToken).ConfigureAwait(false);
+        if (budgetFailure is not null) return budgetFailure;
 
         var waterline = config.Waterline ?? MeetingConfigValidator.DefaultWaterline;
         var lines = BuildLines(config, team.TeamId, mode, moderator, budgetUsd, waterline, memberIds);
-
         return new MeetingAssemblyResult {
             Success = true,
             TeamId = team.TeamId,
@@ -181,6 +142,52 @@ public static class MeetingAssembler {
             Lines = lines,
         };
     }
+
+    private static MeetingAssemblyResult BuildNameConflictFailure(string meetingName, string teamId) {
+        // 同名会议不能静默复用：复用会改写既有团队的历史与账本，重建又会丢历史，两条都不能替用户决定。
+        return Fail(
+            $"会议名 '{meetingName}' 已被团队 {teamId} 占用（团队名唯一）",
+            $"只改额度/复会: /room topup、/room rejoin（工具 team_top_up / team_rejoin_member），团队 {teamId}",
+            $"改成员模型或端点: /room model（工具 team_set_member_model），团队 {teamId}",
+            "要换一套成员/配置: 改 meeting.json 的 meeting_name 再装配（新团队，历史从零开始）",
+            $"要清空重来: 先删除团队 {teamId} 再装配（历史与账本一并删除）");
+    }
+
+    private static async Task<MeetingAssemblyResult?> AttachMemberModelsAsync(
+        ITeamManager teamManager, string teamId, List<MeetingMemberConfig> members, CancellationToken cancellationToken) {
+        foreach (var member in members) {
+            if (member.Id is not { } memberId || member.Provider is not { } provider
+                || member.Model is not { } modelId || member.ApiKeyEnv is not { } apiKeyEnv) {
+                return Fail($"成员 {member.Id} 缺必填字段（校验器未拦截，属内部缺陷）");
+            }
+            var modelRef = new ModelRef {
+                Provider = provider.Trim(),
+                ModelId = modelId.Trim(),
+                Endpoint = member.Endpoint?.Trim(),
+                ApiKeyEnv = apiKeyEnv.Trim(),
+                QuotaUsd = member.QuotaUsd,
+            };
+            var attached = await teamManager.SetMemberModelAsync(teamId, memberId.Trim(), modelRef, cancellationToken).ConfigureAwait(false);
+            if (!attached.Success) {
+                return Fail(
+                    $"成员 {memberId} 挂模型失败: {attached.ErrorMessage}",
+                    $"团队 {teamId} 已创建但配置不完整，可用 team_delete 清掉后重试");
+            }
+        }
+        return null;
+    }
+
+    private static async Task<MeetingAssemblyResult?> ApplyMeetingBudgetAsync(
+        ITeamManager teamManager, string teamId, decimal budgetUsd, CancellationToken cancellationToken) {
+        var budget = await teamManager.GetBudgetAsync(teamId, cancellationToken).ConfigureAwait(false);
+        var budgetResult = await teamManager.UpdateBudgetAsync(
+            teamId, budget with { TotalUsd = budgetUsd }, null, cancellationToken).ConfigureAwait(false);
+        if (!budgetResult.Success) {
+            return Fail(budgetResult.ErrorMessage ?? "设置会议预算失败", $"团队 {teamId} 已创建但预算未设置");
+        }
+        return null;
+    }
+
 
     /// <summary>
     /// 装配成功回执 — 面向用户的可读文本（命令层直接打印，工具层原样透出）。

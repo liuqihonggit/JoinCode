@@ -13,40 +13,9 @@ public static class FastRunnerHost {
     /// 执行 runner；退出码 0=通过，1=用例失败，2=参数错误。
     /// </summary>
     public static int Run(string[] args, FastCase[] cases) {
-        var selected = new List<string>();
-        var list = false;
-        var json = false;
-        var selfTestFail = false;
-        var repeat = 1;
-
-        for (var i = 0; i < args.Length; i++) {
-            switch (args[i]) {
-                case "--list":
-                    list = true;
-                    break;
-                case "--json":
-                    json = true;
-                    break;
-                case "--case":
-                    if (++i >= args.Length) {
-                        return Usage("--case 需要匹配串");
-                    }
-                    selected.Add(args[i]);
-                    break;
-                case "--repeat":
-                    if (++i >= args.Length || !int.TryParse(args[i], out repeat) || repeat < 1) {
-                        return Usage("--repeat 需要正整数");
-                    }
-                    break;
-                case "--self-test-fail":
-                    selfTestFail = true;
-                    break;
-                case "--help" or "-h":
-                    PrintUsage();
-                    return ExitPassed;
-                default:
-                    return Usage($"未知参数: {args[i]}");
-            }
+        var parseExit = ParseOptions(args, out var selected, out var list, out var json, out var selfTestFail, out var repeat);
+        if (parseExit is { } exit) {
+            return exit;
         }
 
         if (list) {
@@ -98,6 +67,45 @@ public static class FastRunnerHost {
 
         PrintRun(output, json);
         return allPassed ? ExitPassed : ExitFailed;
+    }
+
+    private static int? ParseOptions(
+        string[] args, out List<string> selected, out bool list, out bool json, out bool selfTestFail, out int repeat) {
+        selected = [];
+        list = false;
+        json = false;
+        selfTestFail = false;
+        repeat = 1;
+        for (var i = 0; i < args.Length; i++) {
+            switch (args[i]) {
+                case "--list":
+                    list = true;
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                case "--case":
+                    if (++i >= args.Length) {
+                        return Usage("--case 需要匹配串");
+                    }
+                    selected.Add(args[i]);
+                    break;
+                case "--repeat":
+                    if (++i >= args.Length || !int.TryParse(args[i], out repeat) || repeat < 1) {
+                        return Usage("--repeat 需要正整数");
+                    }
+                    break;
+                case "--self-test-fail":
+                    selfTestFail = true;
+                    break;
+                case "--help" or "-h":
+                    PrintUsage();
+                    return ExitPassed;
+                default:
+                    return Usage($"未知参数: {args[i]}");
+            }
+        }
+        return null;
     }
 
     private static FastCase[] Select(FastCase[] cases, List<string> patterns) {

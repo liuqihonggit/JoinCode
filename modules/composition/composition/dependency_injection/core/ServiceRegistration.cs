@@ -11,105 +11,46 @@ public static partial class ServiceRegistration {
     public static IServiceCollection AddWorkflowServices(this IServiceCollection services, WorkflowConfig config) {
         // ADR 0178 D5（TASK167）：服务零件清单必须在任何 Add*AutoRegisteredServices 之前加载 ——
         // 生成代码逐条问 ServicePartPolicy.IsEnabled，未加载时恒 true（默认全开）。
-        // 放在最前面而不是各 Add* 里：一份清单只读一次，且「禁用启动必需服务」要在建容器前 fail-closed。
         var swParts = PerfTimer.Start("    ServicePartsLoader.LoadAndApply");
         ServicePartsLoader.LoadAndApply();
         swParts?.Stop();
 
         services.AddSingleton(config);
-        // IOptions<WorkflowConfig> — 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
         services.AddSingleton(config.Provider);
-
-        // TASK104 P1-6：Bash 提示词的沙箱三段式措辞随配置生成（基准 prompt.ts:228-256）。
-        // 静态快照在启动期注入一次；配置热更新后需由 SettingsReload 链路重新调用。
+        // TASK104 P1-6：Bash 提示词的沙箱三段式措辞随配置生成；静态快照在启动期注入一次。
         BashToolPrompt.SetSandboxPolicy(config.Sandbox.Enabled, config.Sandbox.AllowUnsandboxedCommands);
-
-        // IOptions<QueryEngineConfig> — 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
-
         services.AddSingleton(McpToolDispatch.GeneratedToolHandlerRegistration_JoinCode_Composition.SafeToolNames);
-        // ADR 0160 — 只读命令探测委托：由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
 
         var sw = PerfTimer.Start("    AddJoinCodeCompositionAutoRegisteredServices");
         var countBefore = services.Count;
         services.AddJoinCodeCompositionAutoRegisteredServices();
         sw?.Stop();
         PerfTimer.Mark($"    AddJoinCodeCompositionAutoRegisteredServices: {services.Count - countBefore} services (before={countBefore}, after={services.Count})");
-        sw = PerfTimer.Start("    AddJoinCodeCompositionAutoRegisteredOptions");
-        services.AddJoinCodeCompositionAutoRegisteredOptions();
-        sw?.Stop();
-
-        sw = PerfTimer.Start("    AddGuardServices");
-        services.AddGuardServices();
-        sw?.Stop();
-        sw = PerfTimer.Start("    AddCoreServices");
-        services.AddCoreServices();
-        sw?.Stop();
-        sw = PerfTimer.Start("    AddFileOperationServices");
-        services.AddFileOperationServices();
-        sw?.Stop();
-        sw = PerfTimer.Start("    AddToolServices");
-        services.AddToolServices();
-        sw?.Stop();
-        sw = PerfTimer.Start("    AddInfrastructureServices");
-        services.AddInfrastructureServices();
-        sw?.Stop();
-        sw = PerfTimer.Start("    AddMcpServices");
-        services.AddMcpServices();
-        sw?.Stop();
-        // IMcpSkillProvider, ISkillDiscoveryService, SkillDiscoveryOptions, SkillOptions,
-        // ISkillService, ISkillMiddleware, ICodeService, IPermissionHookExecutor,
-        // IPermissionLogger, IPluginSkillBridge — 由清单声明驱动注册
-        // Code 中间件管道 — [RegisterMiddleware] + 生成器自动注册
-        // WebFetchCache, BinaryContentStorage, DomainBlocklistChecker, Web 中间件 — 清单声明 + [RegisterMiddleware] 自动注册
-        sw = PerfTimer.Start("    AddBridgeServices");
-        services.AddBridgeServices();
-        sw?.Stop();
-        // Lazy<IWorktreePipelineOperations> 别名 — 由 services/agents.yaml 声明（ADR 0182）
-        sw = PerfTimer.Start("    AddSchedulingServices");
-        services.AddSchedulingServices();
-        sw?.Stop();
-        sw = PerfTimer.Start("    AddContextCompressionServices");
-        services.AddContextCompressionServices();
-        sw?.Stop();
-        sw = PerfTimer.Start("    AddBrainPipelines");
-        services.AddBrainPipelines();
-        sw?.Stop();
-        // IInteractiveService, IPlanModeManager, IPlanService — 由清单声明驱动注册
-        // ICacheService, IUserInteractionService — 由清单声明驱动注册
-        sw = PerfTimer.Start("    AddVaultServices");
-        services.AddVaultServices();
-        sw?.Stop();
-        sw = PerfTimer.Start("    AddCodeIndexServices");
-        services.AddCodeIndexServices(Environment.CurrentDirectory);
-        sw?.Stop();
-        sw = PerfTimer.Start("    AddNewServices");
-        services.AddNewServices();
-        sw?.Stop();
-        sw = PerfTimer.Start("    AddReasoning");
-        services.AddReasoning();
-        sw?.Stop();
-
-        // Node Plugin Architecture (DSG048): NodeRegistry + NodeProfileResolver
-        // 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
-
-        // TASK100 S3：把 profile 的 llm-providers 声明注入 LLM 层（启用集合）。
-        // 装配层负责读 profile；LLM 层只认「启用集合」这一个纯数据契约，不需要认识 IProfileManager。
-        // 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
-
-        // TASK100 S3：角色启用集合同样由装配层读 profile 后注入（role 契约，同 role+variant 互斥）。
-        // 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
-
-        sw = PerfTimer.Start("    AddAotHandlerRegistry");
-        AotHandlerRegistrations_JoinCode_Composition.AddAotHandlerRegistry(services);
-        sw?.Stop();
-
-        sw = PerfTimer.Start("    AddDynamicPluginServices");
-        services.AddDynamicPluginServices();
-        sw?.Stop();
-
+        AddTimed(services, "AddJoinCodeCompositionAutoRegisteredOptions", static s => s.AddJoinCodeCompositionAutoRegisteredOptions());
+        AddTimed(services, "AddGuardServices", static s => s.AddGuardServices());
+        AddTimed(services, "AddCoreServices", static s => s.AddCoreServices());
+        AddTimed(services, "AddFileOperationServices", static s => s.AddFileOperationServices());
+        AddTimed(services, "AddToolServices", static s => s.AddToolServices());
+        AddTimed(services, "AddInfrastructureServices", static s => s.AddInfrastructureServices());
+        AddTimed(services, "AddMcpServices", static s => s.AddMcpServices());
+        AddTimed(services, "AddBridgeServices", static s => s.AddBridgeServices());
+        AddTimed(services, "AddSchedulingServices", static s => s.AddSchedulingServices());
+        AddTimed(services, "AddContextCompressionServices", static s => s.AddContextCompressionServices());
+        AddTimed(services, "AddBrainPipelines", static s => s.AddBrainPipelines());
+        AddTimed(services, "AddVaultServices", static s => s.AddVaultServices());
+        AddTimed(services, "AddCodeIndexServices", static s => s.AddCodeIndexServices(Environment.CurrentDirectory));
+        AddTimed(services, "AddNewServices", static s => s.AddNewServices());
+        AddTimed(services, "AddReasoning", static s => s.AddReasoning());
+        AddTimed(services, "AddAotHandlerRegistry", static s => AotHandlerRegistrations_JoinCode_Composition.AddAotHandlerRegistry(s));
+        AddTimed(services, "AddDynamicPluginServices", static s => s.AddDynamicPluginServices());
         services.AddLogging();
-
         return services;
+    }
+
+    private static void AddTimed(IServiceCollection services, string label, Action<IServiceCollection> addServices) {
+        var sw = PerfTimer.Start($"    {label}");
+        addServices(services);
+        sw?.Stop();
     }
 
     /// <summary>

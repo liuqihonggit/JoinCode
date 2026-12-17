@@ -93,7 +93,6 @@ public sealed class CliSession {
         if (optionalServices?.Core.ServiceProvider?.GetService<ChatCommandRegistry>() is null) {
             GeneratedCommandRegistration.RegisterAllChatCommands(resolvedCommandRegistry);
         }
-
         var sessionEntity = new Session();
         _deps = new CliSessionDependencies {
             CodeService = codeService,
@@ -110,97 +109,100 @@ public sealed class CliSession {
             SessionStartedAt = resolvedClock.GetUtcNow(),
             SessionEntity = sessionEntity,
             SessionObjectId = sessionEntity.ObjectId,
-            // T6：sessionId 唯一数据源=引擎（EngineSessionFactory 统一生成），外部传入保持同源；独立构造回退自生成
             SessionId = sessionId ?? SessionIdGenerator.Generate(),
         };
-
         _deps.OptionalServices?.Core.GoalEngine?.SetSessionId(_run.SessionId);
         _deps.OptionalServices?.Core.GoalRegistry?.SetSessionId(_run.SessionId);
         _deps.OptionalServices?.Core.CronTaskStore?.SetSessionId(_run.SessionId);
         _deps.OptionalServices?.DreamTaskRegistry?.SetSessionId(_run.SessionId);
-
         var mainAgent = EngineAgentFactory.CreateMainAgent(optionalServices?.Core.ServiceProvider, _run.SessionObjectId);
         var outputChannelManager = optionalServices?.Core.ServiceProvider?.GetService<JoinCode.Abstractions.Interfaces.IAgentOutputChannelManager>();
         var consumerOutputChannel = mainAgent is null ? outputChannelManager : null;
+        var initOptions = BuildAgentInitOptions(optionalServices, agentMode, _run.SessionId, includePartialMessages);
+        var eventConsumer = agentMode
+            ? new CliEventConsumer(agentMode: true, init: initOptions)
+            : new CliEventConsumer(consumerOutputChannel);
+        _eventConsumer = agentMode ? eventConsumer : null;
+        _controller = new SessionController(
+            chatService, eventConsumer, _deps.TurnDiffService, _run.SessionId,
+            optionalServices?.Core.ServiceProvider, mainAgent: mainAgent);
+        _commandServices = BuildCommandServices(chatService, codeService, planService, eventConsumer);
+        _cmdMap = new CmdMap(_deps.CommandRegistry, _deps.ToolRegistry);
+    }
 
-        // Bug 14: --format ndjson 启用 AX 模式（NDJSON 事件流），否则 DX 模式（彩色输出/通道管理器）
-        // Bug G: AX 模式传入工具列表/模型名/版本号，填充 system/init 消息字段
-        // TASK073: 补齐 system/init 缺失字段 — agents/apiKeySource/betas/slash_commands/output_style/plugins/fast_mode_state
+    private SdkSessionInitOptions BuildAgentInitOptions(EngineServiceContext? optionalServices, bool agentMode, string sessionId, bool includePartialMessages) {
         System.Collections.Generic.IReadOnlyList<string>? toolNames = null;
-        if (agentMode) {
-            try {
-                var toolInfos = _deps.ToolRegistry.GetAllToolInfosAsync().GetAwaiter().GetResult();  // style-allow: sync-block — 会话同步初始化契约: 启动期一次性拉取工具与代理清单
-                toolNames = toolInfos.Select(t => t.Name).OrderBy(n => n).ToList();
-            } catch (Exception ex) {
-                _deps.Logger?.LogWarning(ex, "[CliSession] 获取工具列表失败，system/init tools 将为空");
-            }
-        }
+        if (agentMode) toolNames = TryGetToolNames();
         var modelId = optionalServices?.Core.WorkflowConfig?.Provider.ModelId
             ?? System.Environment.GetEnvironmentVariable(JccEnvVar.ModelId.ToValue())
             ?? "unknown";
-
-        // TASK073: 提取 system/init 新增字段数据
         System.Collections.Generic.IReadOnlyList<string>? agents = null;
         System.Collections.Generic.IReadOnlyList<string>? slashCommands = null;
         System.Collections.Generic.IReadOnlyList<Cli.Output.SdkPlugin>? plugins = null;
         string? outputStyle = null;
         string? fastModeState = null;
         if (agentMode && optionalServices?.Core.ServiceProvider is not null) {
-            try {
-                var agentService = optionalServices.Core.ServiceProvider.GetService<IAgentService>();
-                if (agentService is not null) {
-                    var agentTypes = agentService.GetAvailableAgentTypesAsync().GetAwaiter().GetResult();  // style-allow: sync-block — 会话同步初始化契约: 启动期一次性拉取工具与代理清单
-                    agents = agentTypes.Select(a => a.Name).OrderBy(n => n).ToList();
-                }
-            } catch (Exception ex) {
-                _deps.Logger?.LogWarning(ex, "[CliSession] 获取子代理列表失败，system/init agents 将为空");
-            }
-            try {
-                var slashCatalog = optionalServices.Core.ServiceProvider.GetService<ISlashCommandCatalog>();
-                slashCatalog ??= new GeneratedSlashCommandCatalog();
-                slashCommands = slashCatalog.ByCategory
-                    .SelectMany(kv => kv.Value.Select(c => c.Name))
-                    .OrderBy(n => n)
-                    .ToList();
-            } catch (Exception ex) {
-                _deps.Logger?.LogWarning(ex, "[CliSession] 获取斜杠命令列表失败，system/init slash_commands 将为空");
-            }
-            try {
-                var pluginManager = optionalServices.Core.PluginManager;
-                if (pluginManager is not null) {
-                    plugins = pluginManager.LoadedPluginNames
-                        .Select(name => new Cli.Output.SdkPlugin { Name = name })
-                        .ToList();
-                }
-            } catch (Exception ex) {
-                _deps.Logger?.LogWarning(ex, "[CliSession] 获取插件列表失败，system/init plugins 将为空");
-            }
-            outputStyle = optionalServices?.Core.WorkflowConfig?.OutputStyle;
-            if (optionalServices?.FastModeService is { } fm) {
-                fastModeState = fm.IsFastModeActive ? "on" : "off";
-            }
+            agents = TryGetAgentNames(optionalServices);
+            slashCommands = TryGetSlashCommands(optionalServices);
+            plugins = TryGetPlugins(optionalServices);
+            outputStyle = optionalServices.Core.WorkflowConfig?.OutputStyle;
+            if (optionalServices.FastModeService is { } fm) fastModeState = fm.IsFastModeActive ? "on" : "off";
         }
+        return new SdkSessionInitOptions {
+            SessionId = sessionId, Tools = toolNames, Model = modelId, Agents = agents,
+            SlashCommands = slashCommands, OutputStyle = outputStyle,
+            Plugins = plugins, FastModeState = fastModeState, IncludePartialMessages = includePartialMessages
+        };
+    }
 
-        var eventConsumer = agentMode
-            ? new CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions {
-                SessionId = _run.SessionId, Tools = toolNames, Model = modelId, Agents = agents,
-                SlashCommands = slashCommands, OutputStyle = outputStyle,
-                Plugins = plugins, FastModeState = fastModeState, IncludePartialMessages = includePartialMessages })
-            : new CliEventConsumer(consumerOutputChannel);
-        _eventConsumer = agentMode ? eventConsumer : null;
+    private System.Collections.Generic.IReadOnlyList<string>? TryGetToolNames() {
+        try {
+            var toolInfos = _deps.ToolRegistry.GetAllToolInfosAsync().GetAwaiter().GetResult();
+            return toolInfos.Select(t => t.Name).OrderBy(n => n).ToList();
+        } catch (Exception ex) {
+            _deps.Logger?.LogWarning(ex, "[CliSession] 获取工具列表失败，system/init tools 将为空");
+            return null;
+        }
+    }
 
-        _controller = new SessionController(
-            chatService,
-            eventConsumer,
-            _deps.TurnDiffService,
-            _run.SessionId,
-            optionalServices?.Core.ServiceProvider,
-            mainAgent: mainAgent);
+    private System.Collections.Generic.IReadOnlyList<string>? TryGetAgentNames(EngineServiceContext optionalServices) {
+        try {
+            var agentService = optionalServices.Core.ServiceProvider?.GetService<IAgentService>();
+            if (agentService is null) return null;
+            var agentTypes = agentService.GetAvailableAgentTypesAsync().GetAwaiter().GetResult();
+            return agentTypes.Select(a => a.Name).OrderBy(n => n).ToList();
+        } catch (Exception ex) {
+            _deps.Logger?.LogWarning(ex, "[CliSession] 获取子代理列表失败，system/init agents 将为空");
+            return null;
+        }
+    }
 
-        _commandServices = new CommandServices {
+    private System.Collections.Generic.IReadOnlyList<string>? TryGetSlashCommands(EngineServiceContext optionalServices) {
+        try {
+            var slashCatalog = optionalServices.Core.ServiceProvider?.GetService<ISlashCommandCatalog>() ?? new GeneratedSlashCommandCatalog();
+            return slashCatalog.ByCategory.SelectMany(kv => kv.Value.Select(c => c.Name)).OrderBy(n => n).ToList();
+        } catch (Exception ex) {
+            _deps.Logger?.LogWarning(ex, "[CliSession] 获取斜杠命令列表失败，system/init slash_commands 将为空");
+            return null;
+        }
+    }
+
+    private System.Collections.Generic.IReadOnlyList<Cli.Output.SdkPlugin>? TryGetPlugins(EngineServiceContext optionalServices) {
+        try {
+            var pluginManager = optionalServices.Core.PluginManager;
+            return pluginManager?.LoadedPluginNames.Select(name => new Cli.Output.SdkPlugin { Name = name }).ToList();
+        } catch (Exception ex) {
+            _deps.Logger?.LogWarning(ex, "[CliSession] 获取插件列表失败，system/init plugins 将为空");
+            return null;
+        }
+    }
+
+    private CommandServices BuildCommandServices(IChatService chatService, ICodeService codeService, IPlanService planService, CliEventConsumer eventConsumer) {
+        var optionalServices = _deps.OptionalServices;
+        return new CommandServices {
             ChatService = chatService,
-            CodeService = _deps.CodeService,
-            PlanService = _deps.PlanService,
+            CodeService = codeService,
+            PlanService = planService,
             ServiceProvider = optionalServices?.Core.ServiceProvider,
             ToolRegistry = _deps.ToolRegistry,
             CommandRegistry = _deps.CommandRegistry,
@@ -235,8 +237,6 @@ public sealed class CliSession {
             EventConsumer = eventConsumer,
             FileSystem = _deps.Fs,
         };
-
-        _cmdMap = new CmdMap(_deps.CommandRegistry, _deps.ToolRegistry);
     }
 
     /// <summary>
@@ -370,35 +370,55 @@ public sealed class CliSession {
         var telemetry = _deps.OptionalServices?.Core.ServiceProvider?.GetService<ITelemetryService>();
         var parseResult = _deps.CommandRegistry.Parse(input);
         if (!parseResult.IsSuccess) {
-            Diag.WriteLifecycle($"[DIAG-CLI] Parse FAILED for: '{input}', error={parseResult.ErrorMessage}");
-            var parseError = $"解析失败: {parseResult.ErrorMessage}";
-            TerminalHelper.WriteLine(parseError);
-            _eventConsumer?.OnLocalCommandOutput(parseError);
-            telemetry.RecordError("command", parseError, new Dictionary<string, string> {
-                ["command"] = parseResult.CommandName ?? input.SafeTruncate(40),
-                ["phase"] = "parse",
-            });
+            HandleParseFailure(input, parseResult, telemetry);
             return;
         }
-
         Diag.WriteLifecycle($"[DIAG-CLI] Parse OK, commandName={parseResult.CommandName}, arguments={parseResult.Arguments}");
         var descriptor = await _cmdMap.ResolveAsync(parseResult.CommandName ?? throw new InvalidOperationException("CommandName should not be null after successful parse"), cancellationToken).ConfigureAwait(false);
         var command = descriptor?.SlashCommand;
         if (command == null) {
-            var allCommands = _deps.CommandRegistry.GetAllCommands().Keys.OrderBy(k => k).ToArray();
-            Diag.WriteLifecycle($"[DIAG-CLI] Command NOT FOUND: '{parseResult.CommandName}', registeredCount={allCommands.Length}, registered=[{string.Join(", ", allCommands)}]");
-            var unknownMessage = ShowUnknownCommandHelp(parseResult.CommandName ?? string.Empty);
-            telemetry.RecordError("command", unknownMessage, new Dictionary<string, string> {
-                ["command"] = parseResult.CommandName ?? "unknown",
-                ["phase"] = "unknown",
-            });
+            HandleUnknownCommand(parseResult.CommandName, telemetry);
             return;
         }
-
         Diag.WriteLifecycle($"[DIAG-CLI] Command resolved: name={command.Name}, type={command.GetType().FullName}");
+        var context = BuildCommandContext(parseResult.Arguments, cancellationToken);
+        Diag.WriteLifecycle($"[DIAG-CLI] executing command '{command.Name}', args='{parseResult.Arguments}'");
+        var (result, outputText) = await ExecuteCommandCapturedAsync(command.Name, () => command.ExecuteAsync(context), telemetry, cancellationToken).ConfigureAwait(false);
+        Diag.WriteLifecycle($"[DIAG-CLI] command '{command.Name}' outputLen={outputText.Length}, outputPreview='{(outputText.SafeTruncate(200))}'");
+        if (!string.IsNullOrWhiteSpace(outputText)) {
+            _eventConsumer?.OnLocalCommandOutput(outputText.TrimEnd());
+            TerminalHelper.WriteLine(outputText.TrimEnd());
+        }
+        if (!result.ShouldContinue) {
+            Diag.WriteLifecycle($"[DIAG-CLI] command '{command.Name}' ShouldContinue=false, calling Stop()");
+            Stop();
+        }
+    }
 
-        var context = new ChatCommandContext {
-            Arguments = parseResult.Arguments,
+    private void HandleParseFailure(string input, ChatCommandParseResult parseResult, ITelemetryService? telemetry) {
+        Diag.WriteLifecycle($"[DIAG-CLI] Parse FAILED for: '{input}', error={parseResult.ErrorMessage}");
+        var parseError = $"解析失败: {parseResult.ErrorMessage}";
+        TerminalHelper.WriteLine(parseError);
+        _eventConsumer?.OnLocalCommandOutput(parseError);
+        telemetry.RecordError("command", parseError, new Dictionary<string, string> {
+            ["command"] = parseResult.CommandName ?? input.SafeTruncate(40),
+            ["phase"] = "parse",
+        });
+    }
+
+    private void HandleUnknownCommand(string? commandName, ITelemetryService? telemetry) {
+        var allCommands = _deps.CommandRegistry.GetAllCommands().Keys.OrderBy(k => k).ToArray();
+        Diag.WriteLifecycle($"[DIAG-CLI] Command NOT FOUND: '{commandName}', registeredCount={allCommands.Length}, registered=[{string.Join(", ", allCommands)}]");
+        var unknownMessage = ShowUnknownCommandHelp(commandName ?? string.Empty);
+        telemetry.RecordError("command", unknownMessage, new Dictionary<string, string> {
+            ["command"] = commandName ?? "unknown",
+            ["phase"] = "unknown",
+        });
+    }
+
+    private ChatCommandContext BuildCommandContext(string arguments, CancellationToken cancellationToken) {
+        return new ChatCommandContext {
+            Arguments = arguments,
             CancellationToken = cancellationToken,
             SessionStartedAt = _run.SessionStartedAt,
             SessionId = _run.SessionId,
@@ -406,79 +426,70 @@ public sealed class CliSession {
             ClearScreen = () => {
                 try { System.Console.Clear(); } catch (IOException ex) { _deps.Logger?.LogWarning(ex, "清屏失败"); }
             },
-            Confirm = msg => {
-                // 非交互也打印提示（对齐 Dialog.ConfirmAsync 非交互行为 — TASK065 CI 913 修复：
-                // LogoutCommand 迁移消费 context.Confirm 后，E2E 断言"/logout 应输出登出确认"
-                // 非交互下没有可回答的输入通道：不使用 (y/N) 伪提示，明确告知自动拒绝
-                if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-                    TerminalHelper.WriteLine($"{msg}（非交互模式自动拒绝）");
-                    return false;
-                }
-
-                TerminalHelper.WriteRaw(msg + " (y/N) ");
-                var response = TerminalHelper.ReadLine();
-                return response?.ToLowerInvariant() == "y";
-            },
-            Prompt = Core.Utils.TestEnvironmentDetector.IsNonInteractive
-                ? null
-                : msg => {
-                    TerminalHelper.WriteRaw(msg);
-                    return TerminalHelper.ReadLine();
-                },
-            ReadPassword = Core.Utils.TestEnvironmentDetector.IsNonInteractive
-                ? null
-                : prompt => {
-                    TerminalHelper.WriteRaw(prompt);
-                    var password = new StringBuilder();
-                    while (true) {
-                        var key = TerminalHelper.ReadKey(true);
-                        if (key.Key == ConsoleKey.Enter) break;
-                        if (key.Key == ConsoleKey.Backspace) {
-                            if (password.Length > 0) password.Remove(password.Length - 1, 1);
-                        } else {
-                            password.Append(key.KeyChar);
-                        }
-                    }
-                    TerminalHelper.NewLine();
-                    return password.ToString();
-                }
+            Confirm = ConfirmInTerminal,
+            Prompt = Core.Utils.TestEnvironmentDetector.IsNonInteractive ? null : PromptInTerminal,
+            ReadPassword = Core.Utils.TestEnvironmentDetector.IsNonInteractive ? null : ReadPasswordInTerminal
         };
+    }
 
+    private static bool ConfirmInTerminal(string msg) {
+        if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
+            TerminalHelper.WriteLine($"{msg}（非交互模式自动拒绝）");
+            return false;
+        }
+        TerminalHelper.WriteRaw(msg + " (y/N) ");
+        return TerminalHelper.ReadLine()?.ToLowerInvariant() == "y";
+    }
+
+    private static string? PromptInTerminal(string msg) {
+        TerminalHelper.WriteRaw(msg);
+        return TerminalHelper.ReadLine();
+    }
+
+    private static string ReadPasswordInTerminal(string prompt) {
+        TerminalHelper.WriteRaw(prompt);
+        var password = new StringBuilder();
+        while (true) {
+            var key = TerminalHelper.ReadKey(true);
+            if (key.Key == ConsoleKey.Enter) break;
+            if (key.Key == ConsoleKey.Backspace) {
+                if (password.Length > 0) password.Remove(password.Length - 1, 1);
+            } else {
+                password.Append(key.KeyChar);
+            }
+        }
+        TerminalHelper.NewLine();
+        return password.ToString();
+    }
+
+    private async Task<(ChatCommandResult Result, string OutputText)> ExecuteCommandCapturedAsync(string commandName, Func<Task<ChatCommandResult>> execute, ITelemetryService? telemetry, CancellationToken cancellationToken) {
         var originalOut = TerminalHelper.Out;
         var commandOutput = new StringBuilder();
         await using var commandWriter = new System.IO.StringWriter(commandOutput);
         TerminalHelper.SetOut(commandWriter);
-
         ChatCommandResult result;
-        using var errorTelemetryScope = ChatCommandErrorTelemetry.Begin(telemetry, command.Name);
+        using var errorTelemetryScope = ChatCommandErrorTelemetry.Begin(telemetry, commandName);
         try {
-            Diag.WriteLifecycle($"[DIAG-CLI] executing command '{command.Name}', args='{parseResult.Arguments}'");
-
-            // ADR 0151: 命令执行超 5s 自动转后台（非交互模式不转 — 进程执行完即退出）
             if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-                result = await command.ExecuteAsync(context).ConfigureAwait(false);
+                result = await execute().ConfigureAwait(false);
             } else {
-                var execTask = command.ExecuteAsync(context);
-                var timeoutTask = Task.Delay(FeatureFlagCatalog.GetTimeSpan("CliSession.DelayMs"), context.CancellationToken);
-
+                var execTask = execute();
+                var timeoutTask = Task.Delay(FeatureFlagCatalog.GetTimeSpan("CliSession.DelayMs"), cancellationToken);
                 if (await Task.WhenAny(execTask, timeoutTask).ConfigureAwait(false) == timeoutTask) {
                     var taskId = Guid.NewGuid().ToString("N")[..8];
                     commandOutput.Append($"命令执行超过 5s，已转后台 (任务ID: {taskId})\n");
                     commandOutput.Append("使用 /tasks 查看任务状态\n");
-
-                    _ = ObserveBackgroundCommandAsync(execTask, originalOut, taskId, command.Name);
-
+                    _ = ObserveBackgroundCommandAsync(execTask, originalOut, taskId, commandName);
                     result = ChatCommandResult.Continue();
                 } else {
                     result = await execTask.ConfigureAwait(false);
                 }
             }
-
-            Diag.WriteLifecycle($"[DIAG-CLI] command '{command.Name}' returned: ShouldContinue={result.ShouldContinue}, resultType={result.GetType().FullName}");
+            Diag.WriteLifecycle($"[DIAG-CLI] command '{commandName}' returned: ShouldContinue={result.ShouldContinue}, resultType={result.GetType().FullName}");
         } catch (Exception ex) {
-            Diag.WriteLifecycle($"[DIAG-CLI] command '{command.Name}' THREW {ex.GetType().Name}: {ex.Message}");
+            Diag.WriteLifecycle($"[DIAG-CLI] command '{commandName}' THREW {ex.GetType().Name}: {ex.Message}");
             telemetry.RecordError("command", ex, new Dictionary<string, string> {
-                ["command"] = command.Name,
+                ["command"] = commandName,
                 ["phase"] = "execute",
             });
             throw;
@@ -486,19 +497,7 @@ public sealed class CliSession {
             TerminalHelper.SetOut(originalOut);
             commandWriter.Flush();
         }
-
-        var outputText = commandOutput.ToString();
-        Diag.WriteLifecycle($"[DIAG-CLI] command '{command.Name}' outputLen={outputText.Length}, outputPreview='{(outputText.SafeTruncate(200))}'");
-        if (!string.IsNullOrWhiteSpace(outputText)) {
-            // TASK073 Phase 4: trigger local command output event (NDJSON stream-json mode outputs system/local_command_output)
-            _eventConsumer?.OnLocalCommandOutput(outputText.TrimEnd());
-            TerminalHelper.WriteLine(outputText.TrimEnd());
-        }
-
-        if (!result.ShouldContinue) {
-            Diag.WriteLifecycle($"[DIAG-CLI] command '{command.Name}' ShouldContinue=false, calling Stop()");
-            Stop();
-        }
+        return (result, commandOutput.ToString());
     }
 
     private Task ObserveBackgroundCommandAsync(Task execTask, TextWriter originalOut, string taskId, string commandName) =>

@@ -4,7 +4,10 @@ namespace MockAiResponder;
 internal static partial class IntentMatcher {
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeSGGIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeSGGIntentPart1(lower) ?? MatchEdgeSGGIntentPart2(lower) ?? MatchEdgeSGGIntentPart3(lower) ?? MatchEdgeSGGIntentPart4(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSGGIntentPart1(string lower) {
         if (lower.Contains("sgg_1\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -52,7 +55,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo sgg6 && exit 1"}""" }
             }], "SGG6: 工具失败 exit 1");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSGGIntentPart2(string lower) {
         if (lower.Contains("sgg_7\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -101,7 +107,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "printf 'sgg13\\tcol1\\tcol2\\n'"}""" }
             }], "SGG13: 工具 TSV 输出");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSGGIntentPart3(string lower) {
         if (lower.Contains("sgg_14\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -143,7 +152,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo sgg19 > /tmp/sgg19 && cat /tmp/sgg19"}""" }
             }], "SGG19: 工具文件读写");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSGGIntentPart4(string lower) {
         if (lower.Contains("sgg_20\n")) {
             return ([
                 new ToolCallDto {
@@ -160,7 +172,6 @@ internal static partial class IntentMatcher {
                 }
             ], "SGG20: 三轮并发工具");
         }
-
-        return (null, "");
+        return null;
     }
 }

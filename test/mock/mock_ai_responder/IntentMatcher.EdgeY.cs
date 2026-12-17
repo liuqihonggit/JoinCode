@@ -5,7 +5,10 @@ internal static partial class IntentMatcher {
     /// <summary>SY1-SY20: 工具调用处理边缘场景匹配</summary>
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeSyIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeSyIntentPart1(lower) ?? MatchEdgeSyIntentPart2(lower) ?? MatchEdgeSyIntentPart3(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSyIntentPart1(string lower) {
         if (lower.Contains("sy_1\n") || lower.Contains("sy tool name with dot")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -54,7 +57,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = "null" }
             }], "SY7: 工具参数为 null 字面量");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSyIntentPart2(string lower) {
         if (lower.Contains("sy_8\n") || lower.Contains("sy array arguments")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -103,7 +109,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"str": "text", "num": 42, "float": 3.14, "bool": true, "null": null, "arr": [1,2], "obj": {"x":1}}""" }
             }], "SY14: 参数含所有 JSON 类型");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSyIntentPart3(string lower) {
         if (lower.Contains("sy_15\n") || lower.Contains("sy very long tool name")) {
             var longName = new string('a', 200);
             return ([new ToolCallDto {
@@ -147,7 +156,6 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "printf 'a\\tb\\nc\\rd\\e\\f\\a'"}""" }
             }], "SY20: 参数含控制字符");
         }
-
-        return (null, "");
+        return null;
     }
 }

@@ -75,83 +75,17 @@ public sealed partial class McpToolDispatchGenerator {
     /// </remarks>
     private static void GenerateToolCatalog(StringBuilder sb, List<HandlerInfo> handlers) {
         const string ParamJsonOrder = "参数 7 元组：[0]=snake_case 参数名、[1]=JSON 类型、[2]=描述、[3]=是否必填、[4]=默认值、[5]=枚举值、[6]=别名";
-
         var json = new StringBuilder(handlers.Count * 512);
         json.Append('[');
-
         for (var h = 0; h < handlers.Count; h++) {
             var handler = handlers[h];
-            if (h > 0)
-                json.Append(',');
-
+            if (h > 0) json.Append(',');
             for (var t = 0; t < handler.Tools.Count; t++) {
                 var tool = handler.Tools[t];
-                if (t > 0)
-                    json.Append(',');
-
-                var effectiveKind = tool.Kind ?? handler.Kind;
-                var effectiveGroupName = tool.GroupName ?? handler.GroupName;
-                var effectiveCategory = tool.Category ?? handler.DisplayName;
-
-                json.Append("{\"n\":\"").Append(EscapeJson(tool.Name)).Append('"');
-                json.Append(",\"d\":\"").Append(EscapeJson(tool.Description)).Append('"');
-                json.Append(",\"k\":\"").Append(EscapeJson(effectiveKind)).Append('"');
-                json.Append(",\"g\":");
-                if (effectiveGroupName is null)
-                    json.Append("null");
-                else
-                    json.Append('"').Append(EscapeJson(effectiveGroupName)).Append('"');
-                json.Append(",\"c\":\"").Append(EscapeJson(effectiveCategory)).Append('"');
-                json.Append(",\"t\":\"").Append(handler.TimeoutPolicy == "AbsoluteThreeMinutes" ? "A" : "N").Append('"');
-                json.Append(",\"b\":").Append(handler.BindingIndex);
-                json.Append(",\"h\":\"").Append(EscapeJson(handler.MetadataName)).Append('"');
-                json.Append(",\"p\":[");
-
-                for (var p = 0; p < tool.Parameters.Count; p++) {
-                    var param = tool.Parameters[p];
-                    if (p > 0)
-                        json.Append(',');
-
-                    json.Append("[\"").Append(EscapeJson(ToSnakeCase(param.Name))).Append('"');
-                    json.Append(",\"").Append(EscapeJson(param.JsonType)).Append('"');
-                    json.Append(",\"").Append(EscapeJson(param.Description)).Append('"');
-                    json.Append(',').Append(param.Required ? "true" : "false");
-                    json.Append(',');
-                    if (param.DefaultValue is null)
-                        json.Append("null");
-                    else
-                        json.Append('"').Append(EscapeJson(param.DefaultValue)).Append('"');
-                    json.Append(',');
-                    if (param.EnumValues is { Length: > 0 }) {
-                        json.Append('[');
-                        for (var e = 0; e < param.EnumValues.Length; e++) {
-                            if (e > 0)
-                                json.Append(',');
-                            json.Append('"').Append(EscapeJson(param.EnumValues[e])).Append('"');
-                        }
-                        json.Append(']');
-                    } else {
-                        json.Append("null");
-                    }
-                    json.Append(',');
-                    if (param.Aliases is { Length: > 0 }) {
-                        json.Append('[');
-                        for (var a = 0; a < param.Aliases.Length; a++) {
-                            if (a > 0)
-                                json.Append(',');
-                            json.Append('"').Append(EscapeJson(param.Aliases[a])).Append('"');
-                        }
-                        json.Append(']');
-                    } else {
-                        json.Append("null");
-                    }
-                    json.Append(']');
-                }
-
-                json.Append("]}");
+                if (t > 0) json.Append(',');
+                AppendToolCatalogEntry(json, handler, tool);
             }
         }
-
         json.Append(']');
 
         sb.AppendLine("    /// <summary>");
@@ -162,6 +96,48 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine("    internal const string ToolCatalogJson = \"\"\"\"");
         sb.AppendLine(json.ToString());
         sb.AppendLine("\"\"\"\";");
+    }
+
+    private static void AppendToolCatalogEntry(StringBuilder json, HandlerInfo handler, ToolMethodInfo tool) {
+        var effectiveKind = tool.Kind ?? handler.Kind;
+        var effectiveGroupName = tool.GroupName ?? handler.GroupName;
+        var effectiveCategory = tool.Category ?? handler.DisplayName;
+        json.Append("{\"n\":\"").Append(EscapeJson(tool.Name)).Append('"');
+        json.Append(",\"d\":\"").Append(EscapeJson(tool.Description)).Append('"');
+        json.Append(",\"k\":\"").Append(EscapeJson(effectiveKind)).Append('"');
+        json.Append(",\"g\":");
+        if (effectiveGroupName is null) json.Append("null");
+        else json.Append('"').Append(EscapeJson(effectiveGroupName)).Append('"');
+        json.Append(",\"c\":\"").Append(EscapeJson(effectiveCategory)).Append('"');
+        json.Append(",\"t\":\"").Append(handler.TimeoutPolicy == "AbsoluteThreeMinutes" ? "A" : "N").Append('"');
+        json.Append(",\"b\":").Append(handler.BindingIndex);
+        json.Append(",\"h\":\"").Append(EscapeJson(handler.MetadataName)).Append('"');
+        json.Append(",\"p\":[");
+        for (var p = 0; p < tool.Parameters.Count; p++) {
+            var param = tool.Parameters[p];
+            if (p > 0) json.Append(',');
+            AppendParamCatalogEntry(json, param);
+        }
+        json.Append("]}");
+    }
+
+    private static void AppendParamCatalogEntry(StringBuilder json, ParamInfo param) {
+        json.Append("[\"").Append(EscapeJson(ToSnakeCase(param.Name))).Append('"');
+        json.Append(",\"").Append(EscapeJson(param.JsonType)).Append('"');
+        json.Append(",\"").Append(EscapeJson(param.Description)).Append('"');
+        json.Append(',').Append(param.Required ? "true" : "false");
+        json.Append(',');
+        if (param.DefaultValue is null) json.Append("null");
+        else json.Append('"').Append(EscapeJson(param.DefaultValue)).Append('"');
+        json.Append(',');
+        json.Append(param.EnumValues is { Length: > 0 }
+            ? string.Concat("[", string.Join(",", param.EnumValues.Select(v => "\"" + EscapeJson(v) + "\"")), "]")
+            : "null");
+        json.Append(',');
+        json.Append(param.Aliases is { Length: > 0 }
+            ? string.Concat("[", string.Join(",", param.Aliases.Select(v => "\"" + EscapeJson(v) + "\"")), "]")
+            : "null");
+        json.Append(']');
     }
 
     /// <summary>
@@ -294,7 +270,31 @@ public sealed partial class McpToolDispatchGenerator {
     private static void GenerateRegisterAllMethod(StringBuilder sb, List<HandlerInfo> handlers) {
         const int BatchCount = 16;
         var batchSize = (handlers.Count + BatchCount - 1) / BatchCount;
+        EmitRegisterAllHeader(sb);
+        EmitRegisterAllBatches(sb, handlers, batchSize);
 
+        for (var i = 0; i < BatchCount && i * batchSize < handlers.Count; i++) {
+            var start = i * batchSize;
+            var end = Math.Min(start + batchSize, handlers.Count);
+            EmitBatchRegisterMethod(sb, i, start, end, handlers);
+        }
+        sb.AppendLine();
+        sb.AppendLine("    /// <summary>把某个 handler 构建出的工具按名称过滤后并入收集袋。</summary>");
+        sb.AppendLine("    private static void AddBuilt(ConcurrentBag<IToolHandler> handlers, List<IToolHandler> built, Func<string, bool>? toolFilter)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        if (toolFilter is null)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            foreach (var __h in built) handlers.Add(__h);");
+        sb.AppendLine("            return;");
+        sb.AppendLine("        }");
+        sb.AppendLine("        foreach (var __h in built)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            if (toolFilter(__h.Name)) handlers.Add(__h);");
+        sb.AppendLine("        }");
+        sb.AppendLine("    }");
+    }
+
+    private static void EmitRegisterAllHeader(StringBuilder sb) {
         sb.AppendLine($"    public static async Task<IMcpToolRegistry> RegisterAllMcpToolDispatchAsync(");
         sb.AppendLine("        this IMcpToolRegistry registry,");
         sb.AppendLine("        IServiceProvider serviceProvider,");
@@ -311,7 +311,10 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine("        var sw1 = PerfTimer.Start(\"  DI解析+WhenAll\");");
         sb.AppendLine("        var batchTasks = new Task[]");
         sb.AppendLine("        {");
+    }
 
+    private static void EmitRegisterAllBatches(StringBuilder sb, List<HandlerInfo> handlers, int batchSize) {
+        const int BatchCount = 16;
         for (var i = 0; i < BatchCount && i * batchSize < handlers.Count; i++) {
             sb.AppendLine($"            Task.Run(() => BatchRegister{i}(allHandlers, serviceProvider, cancellationToken, toolFilter), cancellationToken),");
         }
@@ -340,40 +343,21 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine();
         sb.AppendLine("        return registry;");
         sb.AppendLine("    }");
+    }
 
-        for (var i = 0; i < BatchCount && i * batchSize < handlers.Count; i++) {
-            var start = i * batchSize;
-            var end = Math.Min(start + batchSize, handlers.Count);
-
-            sb.AppendLine();
-            sb.AppendLine($"    private static void BatchRegister{i}(");
-            sb.AppendLine("        ConcurrentBag<IToolHandler> handlers,");
-            sb.AppendLine("        IServiceProvider serviceProvider,");
-            sb.AppendLine("        CancellationToken cancellationToken,");
-            sb.AppendLine("        Func<string, bool>? toolFilter)");
-            sb.AppendLine("    {");
-
-            for (var j = start; j < end; j++) {
-                var handler = handlers[j];
-                sb.AppendLine($"        AddBuilt(handlers, BuildHandler{handler.BindingIndex}(serviceProvider, cancellationToken), toolFilter);");
-            }
-
-            sb.AppendLine("    }");
-        }
-
+    private static void EmitBatchRegisterMethod(
+        StringBuilder sb, int index, int start, int end, List<HandlerInfo> handlers) {
         sb.AppendLine();
-        sb.AppendLine("    /// <summary>把某个 handler 构建出的工具按名称过滤后并入收集袋。</summary>");
-        sb.AppendLine("    private static void AddBuilt(ConcurrentBag<IToolHandler> handlers, List<IToolHandler> built, Func<string, bool>? toolFilter)");
+        sb.AppendLine($"    private static void BatchRegister{index}(");
+        sb.AppendLine("        ConcurrentBag<IToolHandler> handlers,");
+        sb.AppendLine("        IServiceProvider serviceProvider,");
+        sb.AppendLine("        CancellationToken cancellationToken,");
+        sb.AppendLine("        Func<string, bool>? toolFilter)");
         sb.AppendLine("    {");
-        sb.AppendLine("        if (toolFilter is null)");
-        sb.AppendLine("        {");
-        sb.AppendLine("            foreach (var __h in built) handlers.Add(__h);");
-        sb.AppendLine("            return;");
-        sb.AppendLine("        }");
-        sb.AppendLine("        foreach (var __h in built)");
-        sb.AppendLine("        {");
-        sb.AppendLine("            if (toolFilter(__h.Name)) handlers.Add(__h);");
-        sb.AppendLine("        }");
+        for (var j = start; j < end; j++) {
+            var handler = handlers[j];
+            sb.AppendLine($"        AddBuilt(handlers, BuildHandler{handler.BindingIndex}(serviceProvider, cancellationToken), toolFilter);");
+        }
         sb.AppendLine("    }");
     }
 
@@ -460,47 +444,12 @@ public sealed partial class McpToolDispatchGenerator {
     /// <param name="handlerExpr">调用 handler 方法的表达式 — 急切路径为 <c>handler</c>，懒解析路径为解析调用。</param>
     private static void GenerateToolRegistration(StringBuilder sb, HandlerInfo handler, ToolMethodInfo tool, string handlerExpr) {
         sb.AppendLine("        {");
-        sb.AppendLine($"            var __schema = new ToolSchema");
+        sb.AppendLine("            var __schema = new ToolSchema");
         sb.AppendLine("            {");
         sb.AppendLine("                Type = \"object\",");
         sb.AppendLine("                Properties = new Dictionary<string, ToolSchemaProperty>");
         sb.AppendLine("                {");
-
-        foreach (var param in tool.Parameters) {
-            var jsonType = param.JsonType;
-            var isArray = jsonType.StartsWith("array:");
-            var actualType = isArray ? jsonType.Substring(6) : jsonType;
-
-            sb.AppendLine($"                    [\"{ToSnakeCase(param.Name)}\"] = new ToolSchemaProperty");
-            sb.AppendLine("                    {");
-            sb.AppendLine($"                        Type = \"{(isArray ? "array" : actualType)}\",");
-            sb.AppendLine($"                        Description = \"{GeneratorStringEscaper.EscapeString(param.Description)}\",");
-            if (isArray) {
-                sb.AppendLine($"                        Items = new ToolSchemaProperty {{ Type = \"{actualType}\" }},");
-            }
-            if (param.EnumValues is not null && param.EnumValues.Length > 0) {
-                sb.AppendLine($"                        Enum = new List<string> {{ {string.Join(", ", param.EnumValues.Select(e => $"\"{GeneratorStringEscaper.EscapeString(e)}\""))} }},");
-            }
-            if (param.DefaultValue is not null) {
-                sb.AppendLine($"                        Default = \"{GeneratorStringEscaper.EscapeString(param.DefaultValue)}\",");
-            }
-            sb.AppendLine("                    },");
-
-            // TASK071 工具参数兼容 — 别名属性同 schema 呈现（optional；模型按 TS 习惯传别名可命中）
-            if (param.Aliases is { Length: > 0 } schemaAliases) {
-                foreach (var alias in schemaAliases) {
-                    sb.AppendLine($"                    [\"{GeneratorStringEscaper.EscapeString(alias)}\"] = new ToolSchemaProperty");
-                    sb.AppendLine("                    {");
-                    sb.AppendLine($"                        Type = \"{(isArray ? "array" : actualType)}\",");
-                    sb.AppendLine($"                        Description = \"alias of {ToSnakeCase(param.Name)} — {GeneratorStringEscaper.EscapeString(param.Description)}\",");
-                    if (isArray) {
-                        sb.AppendLine($"                        Items = new ToolSchemaProperty {{ Type = \"{actualType}\" }},");
-                    }
-                    sb.AppendLine("                    },");
-                }
-            }
-        }
-
+        AppendToolSchemaProperties(sb, tool);
         sb.AppendLine("                },");
         var requiredParams = tool.Parameters.Where(p => p.Required).ToList();
         if (requiredParams.Count > 0) {
@@ -508,45 +457,7 @@ public sealed partial class McpToolDispatchGenerator {
         }
         sb.AppendLine("            };");
         sb.AppendLine();
-
-        var argExtractors = tool.Parameters.Select(p => GenerateArgExtractor(p)).ToList();
-        var argsList = string.Join(", ", argExtractors);
-
-        // 处理 [McpToolOptions] 参数：将展开的属性参数合并为对象初始化器
-        if (tool.OptionsTypeNames.Count > 0) {
-            var invocationArgs = new List<string>();
-            var i = 0;
-            while (i < tool.Parameters.Count) {
-                var param = tool.Parameters[i];
-                if (param.OptionsParamName is not null) {
-                    // 收集同一 [McpToolOptions] 参数的所有展开属性
-                    var optionsName = param.OptionsParamName;
-                    var optionsParams = new List<(ParamInfo Param, string Extractor)>();
-                    while (i < tool.Parameters.Count && tool.Parameters[i].OptionsParamName == optionsName) {
-                        optionsParams.Add((tool.Parameters[i], argExtractors[i]));
-                        i++;
-                    }
-                    // 生成对象初始化器: new TypeName { Prop1 = extractor1, Prop2 = extractor2, ... }
-                    var typeName = tool.OptionsTypeNames[optionsName];
-                    var propertyInitializers = optionsParams.Select(p => $"{p.Param.Name} = {p.Extractor}");
-                    invocationArgs.Add($"new {typeName} {{ {string.Join(", ", propertyInitializers)} }}");
-                } else {
-                    invocationArgs.Add(argExtractors[i]);
-                    i++;
-                }
-            }
-            argsList = string.Join(", ", invocationArgs);
-        }
-
-        if (tool.Parameters.Any(p => p.Name == "cancellationToken") == false) {
-            argsList = string.IsNullOrEmpty(argsList) ? "ct" : argsList + ", ct";
-        }
-
-        // 对齐 TS onProgress: 仅当方法签名包含 ToolProgressCallback? 时才传递 onProgress
-        if (tool.HasProgressCallback) {
-            argsList = string.IsNullOrEmpty(argsList) ? "onProgress" : argsList + ", onProgress";
-        }
-
+        var argsList = BuildInvocationArgs(tool);
         sb.AppendLine($"            handlers.Add(new DelegateToolHandler(\"{tool.Name}\", \"{GeneratorStringEscaper.EscapeString(tool.Description)}\", __schema,");
         sb.AppendLine($"                async (__name, args, ct, onProgress) => await {handlerExpr}.{tool.MethodName}({argsList}),");
         var effectiveKind = tool.Kind ?? handler.Kind;
@@ -558,6 +469,74 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine("        }");
     }
 
+    private static void AppendToolSchemaProperties(StringBuilder sb, ToolMethodInfo tool) {
+        foreach (var param in tool.Parameters) {
+            var jsonType = param.JsonType;
+            var isArray = jsonType.StartsWith("array:");
+            var actualType = isArray ? jsonType.Substring(6) : jsonType;
+            sb.AppendLine($"                    [\"{ToSnakeCase(param.Name)}\"] = new ToolSchemaProperty");
+            sb.AppendLine("                    {");
+            sb.AppendLine($"                        Type = \"{(isArray ? "array" : actualType)}\",");
+            sb.AppendLine($"                        Description = \"{GeneratorStringEscaper.EscapeString(param.Description)}\",");
+            if (isArray) sb.AppendLine($"                        Items = new ToolSchemaProperty {{ Type = \"{actualType}\" }},");
+            if (param.EnumValues is not null && param.EnumValues.Length > 0) {
+                sb.AppendLine($"                        Enum = new List<string> {{ {string.Join(", ", param.EnumValues.Select(e => $"\"{GeneratorStringEscaper.EscapeString(e)}\""))} }},");
+            }
+            if (param.DefaultValue is not null) {
+                sb.AppendLine($"                        Default = \"{GeneratorStringEscaper.EscapeString(param.DefaultValue)}\",");
+            }
+            sb.AppendLine("                    },");
+            // TASK071 工具参数兼容 — 别名属性同 schema 呈现（optional；模型按 TS 习惯传别名可命中）
+            if (param.Aliases is { Length: > 0 } schemaAliases) {
+                foreach (var alias in schemaAliases) AppendAliasSchema(sb, param, alias, isArray, actualType);
+            }
+        }
+    }
+
+    private static void AppendAliasSchema(StringBuilder sb, ParamInfo param, string alias, bool isArray, string actualType) {
+        sb.AppendLine($"                    [\"{GeneratorStringEscaper.EscapeString(alias)}\"] = new ToolSchemaProperty");
+        sb.AppendLine("                    {");
+        sb.AppendLine($"                        Type = \"{(isArray ? "array" : actualType)}\",");
+        sb.AppendLine($"                        Description = \"alias of {ToSnakeCase(param.Name)} — {GeneratorStringEscaper.EscapeString(param.Description)}\",");
+        if (isArray) sb.AppendLine($"                        Items = new ToolSchemaProperty {{ Type = \"{actualType}\" }},");
+        sb.AppendLine("                    },");
+    }
+
+    private static string BuildInvocationArgs(ToolMethodInfo tool) {
+        var argExtractors = tool.Parameters.Select(p => GenerateArgExtractor(p)).ToList();
+        var argsList = string.Join(", ", argExtractors);
+        // 处理 [McpToolOptions] 参数：将展开的属性参数合并为对象初始化器
+        if (tool.OptionsTypeNames.Count > 0) {
+            var invocationArgs = new List<string>();
+            var i = 0;
+            while (i < tool.Parameters.Count) {
+                var param = tool.Parameters[i];
+                if (param.OptionsParamName is not null) {
+                    var optionsName = param.OptionsParamName;
+                    var optionsParams = new List<(ParamInfo Param, string Extractor)>();
+                    while (i < tool.Parameters.Count && tool.Parameters[i].OptionsParamName == optionsName) {
+                        optionsParams.Add((tool.Parameters[i], argExtractors[i]));
+                        i++;
+                    }
+                    var typeName = tool.OptionsTypeNames[optionsName];
+                    var propertyInitializers = optionsParams.Select(p => $"{p.Param.Name} = {p.Extractor}");
+                    invocationArgs.Add($"new {typeName} {{ {string.Join(", ", propertyInitializers)} }}");
+                } else {
+                    invocationArgs.Add(argExtractors[i]);
+                    i++;
+                }
+            }
+            argsList = string.Join(", ", invocationArgs);
+        }
+        if (tool.Parameters.Any(p => p.Name == "cancellationToken") == false) {
+            argsList = string.IsNullOrEmpty(argsList) ? "ct" : argsList + ", ct";
+        }
+        // 对齐 TS onProgress: 仅当方法签名包含 ToolProgressCallback? 时才传递 onProgress
+        if (tool.HasProgressCallback) {
+            argsList = string.IsNullOrEmpty(argsList) ? "onProgress" : argsList + ", onProgress";
+        }
+        return argsList;
+    }
 
     /// <summary>
     /// 转义为 JSON 字符串字面量内容（不含两侧引号）。

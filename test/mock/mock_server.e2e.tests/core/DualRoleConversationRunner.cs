@@ -66,6 +66,38 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         _logger.LogInformation("[DualRoleRunner] 开始执行脚本: {Script}, 供应商: {Provider}, 轮次: {Turns}",
             script.Name, provider, script.Turns.Count);
 
+        await PrepareProcessAsync(script, ct).ConfigureAwait(true);
+
+        ConversationResult result;
+        if (script.Mode == ConversationMode.NonInteractive) {
+            result = await RunNonInteractiveAsync(script, ct).ConfigureAwait(true);
+        } else {
+            result = await RunInteractiveAsync(script, ct).ConfigureAwait(true);
+        }
+
+        if (script.DumpMessages) {
+            var dumpFiles = CollectDumpFiles();
+            var analyzer = new PrefixCacheAnalyzer(_fs);
+            var cacheAnalysis = await analyzer.AnalyzeAsync(dumpFiles);
+
+            result = result with {
+                DumpFiles = dumpFiles,
+                CacheAnalysis = cacheAnalysis
+            };
+
+            _logger.LogInformation("[DualRoleRunner] 收集到 {Count} 个 dump 文件, 前缀缓存稳定: {Stable}",
+                dumpFiles.Count, cacheAnalysis.AllPrefixesStable);
+
+            foreach (var brk in cacheAnalysis.Breaks) {
+                _logger.LogWarning("[DualRoleRunner] 前缀缓存失效: Turn {From} -> Turn {To}, 原因: {Reason}",
+                    brk.FromTurn, brk.ToTurn, brk.Reason);
+            }
+        }
+
+        return result;
+    }
+
+    private async Task PrepareProcessAsync(ConversationScript script, CancellationToken ct) {
         // 按需先启动 Mcp.MockServer（用于测试 jcc 连接外部 MCP 服务器并调用工具的正向链路）
         // 必须在 WriteMockServerConfig 之前启动,以便将实际端口注入到 LLM MockServer 的工具调用参数中
         if (script.RequiresMcpMockServer) {
@@ -104,49 +136,18 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         var args = script.Mode == ConversationMode.NonInteractive
             ? $"--trust -p \"{script.Turns[0].UserInput}\""
             : $"bridge_serve --vendor {providerValue} --model {modelId}";
-
         if (!string.IsNullOrWhiteSpace(script.AdditionalArgs)) {
             args += $" {script.AdditionalArgs}";
         }
 
         _processManager = new StdioProcessManager(_loggerFactory.CreateLogger<StdioProcessManager>());
-
         var config = new StdioProcessConfig {
             ExecutablePath = exePath,
             Arguments = args,
             EnvironmentVariables = envVarsBuilt,
             WorkingDirectory = script.WorkingDirectory
         };
-
         await _processManager.StartAsync(config, ct).ConfigureAwait(true);
-
-        ConversationResult result;
-        if (script.Mode == ConversationMode.NonInteractive) {
-            result = await RunNonInteractiveAsync(script, ct).ConfigureAwait(true);
-        } else {
-            result = await RunInteractiveAsync(script, ct).ConfigureAwait(true);
-        }
-
-        if (script.DumpMessages) {
-            var dumpFiles = CollectDumpFiles();
-            var analyzer = new PrefixCacheAnalyzer(_fs);
-            var cacheAnalysis = await analyzer.AnalyzeAsync(dumpFiles);
-
-            result = result with {
-                DumpFiles = dumpFiles,
-                CacheAnalysis = cacheAnalysis
-            };
-
-            _logger.LogInformation("[DualRoleRunner] 收集到 {Count} 个 dump 文件, 前缀缓存稳定: {Stable}",
-                dumpFiles.Count, cacheAnalysis.AllPrefixesStable);
-
-            foreach (var brk in cacheAnalysis.Breaks) {
-                _logger.LogWarning("[DualRoleRunner] 前缀缓存失效: Turn {From} -> Turn {To}, 原因: {Reason}",
-                    brk.FromTurn, brk.ToTurn, brk.Reason);
-            }
-        }
-
-        return result;
     }
 
     private async Task<ConversationResult> RunNonInteractiveAsync(ConversationScript script, CancellationToken ct) {
@@ -171,54 +172,9 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         // CI 环境间歇性失败重试: 如果 HasAssistantResponse 断言失败（jcc.exe 可能因资源竞争未收到响应），
         // 重新启动 jcc.exe 再试一次
         if (assertResults.Any(a => !a.IsPassed && a.Type == AssertType.HasAssistantResponse)) {
-            _logger.LogWarning("[DualRoleRunner] NonInteractive 首次运行未获得助手回复，重试一次");
-
-            await _processManager!.DisposeAsync().ConfigureAwait(true);
-            _processManager = null;
-
-            var exePath = ResolveExecutablePath();
-            ArgumentNullException.ThrowIfNull(_stateFilePath);
-            var appData = Path.GetDirectoryName(_stateFilePath) ?? Path.GetTempPath();
-            var retryEnvBuilder = JccEnvBuilder
-                .Create(_activeProvider, _mockServerPort, _stateFilePath, appData)
-                .Without("JCC_API_TIMEOUT_MS")
-                .WithExtraEnvVars(script.ExtraEnvVars);
-            ApplyE2ePluginManifest(retryEnvBuilder);
-            var envVars = retryEnvBuilder.Build();
-
-            var args = $"--trust -p \"{script.Turns[0].UserInput}\"";
-            if (!string.IsNullOrWhiteSpace(script.AdditionalArgs)) {
-                args += $" {script.AdditionalArgs}";
-            }
-
-            _processManager = new StdioProcessManager(_loggerFactory.CreateLogger<StdioProcessManager>());
-            var config = new StdioProcessConfig {
-                ExecutablePath = exePath,
-                Arguments = args,
-                EnvironmentVariables = envVars,
-                WorkingDirectory = script.WorkingDirectory
-            };
-
-            await _processManager.StartAsync(config, ct).ConfigureAwait(true);
-
-            var retryOutput = await WaitForNonInteractiveOutputAsync(turn.ResponseTimeout, ct).ConfigureAwait(true);
-
-            turnRecords.Clear();
-            assertResults.Clear();
-
-            var retryRecord = ConversationOutputParser.Parse(retryOutput);
-            turnRecords.Add(retryRecord with { UserInput = turn.UserInput });
-
-            var retryAsserts = ConversationOutputParser.EvaluateAsserts(retryRecord, turn.Asserts);
-            assertResults.AddRange(retryAsserts);
-
-            if (script.DumpMessages) {
-                DumpTurnRecord(script.Name, 0, retryRecord with { UserInput = turn.UserInput }, turnRecords);
-            }
-        } else {
-            if (script.DumpMessages) {
-                DumpTurnRecord(script.Name, 0, record with { UserInput = turn.UserInput }, turnRecords);
-            }
+            await RetryNonInteractiveAsync(script, turnRecords, assertResults, ct).ConfigureAwait(true);
+        } else if (script.DumpMessages) {
+            DumpTurnRecord(script.Name, 0, record with { UserInput = turn.UserInput }, turnRecords);
         }
 
         var stderrOutput = await CaptureStderrAsync().ConfigureAwait(true);
@@ -230,6 +186,53 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
             AssertResults = assertResults,
             StderrOutput = stderrOutput
         };
+    }
+
+    private async Task RetryNonInteractiveAsync(
+        ConversationScript script, List<ConversationTurnRecord> turnRecords,
+        List<AssertResult> assertResults, CancellationToken ct) {
+        var turn = script.Turns[0];
+        _logger.LogWarning("[DualRoleRunner] NonInteractive 首次运行未获得助手回复，重试一次");
+
+        await _processManager!.DisposeAsync().ConfigureAwait(true);
+        _processManager = null;
+
+        var exePath = ResolveExecutablePath();
+        ArgumentNullException.ThrowIfNull(_stateFilePath);
+        var appData = Path.GetDirectoryName(_stateFilePath) ?? Path.GetTempPath();
+        var retryEnvBuilder = JccEnvBuilder
+            .Create(_activeProvider, _mockServerPort, _stateFilePath, appData)
+            .Without("JCC_API_TIMEOUT_MS")
+            .WithExtraEnvVars(script.ExtraEnvVars);
+        ApplyE2ePluginManifest(retryEnvBuilder);
+        var envVars = retryEnvBuilder.Build();
+
+        var args = $"--trust -p \"{script.Turns[0].UserInput}\"";
+        if (!string.IsNullOrWhiteSpace(script.AdditionalArgs)) {
+            args += $" {script.AdditionalArgs}";
+        }
+
+        _processManager = new StdioProcessManager(_loggerFactory.CreateLogger<StdioProcessManager>());
+        var config = new StdioProcessConfig {
+            ExecutablePath = exePath,
+            Arguments = args,
+            EnvironmentVariables = envVars,
+            WorkingDirectory = script.WorkingDirectory
+        };
+        await _processManager.StartAsync(config, ct).ConfigureAwait(true);
+
+        var retryOutput = await WaitForNonInteractiveOutputAsync(turn.ResponseTimeout, ct).ConfigureAwait(true);
+        turnRecords.Clear();
+        assertResults.Clear();
+
+        var retryRecord = ConversationOutputParser.Parse(retryOutput);
+        turnRecords.Add(retryRecord with { UserInput = turn.UserInput });
+        var retryAsserts = ConversationOutputParser.EvaluateAsserts(retryRecord, turn.Asserts);
+        assertResults.AddRange(retryAsserts);
+
+        if (script.DumpMessages) {
+            DumpTurnRecord(script.Name, 0, retryRecord with { UserInput = turn.UserInput }, turnRecords);
+        }
     }
 
     /// <summary>
@@ -1143,7 +1146,27 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
     public async ValueTask DisposeAsync() {
         if (_disposed) return;
         _disposed = true;
+        UnsubscribeProcessEvents();
+        if (_processManager is not null) {
+            await _processManager.DisposeSafeAsync(_logger);
+            _processManager = null;
+        }
+        await StopProcessAsync(_mockServerProcess, "MockServer");
+        _mockServerProcess = null;
+        await StopProcessAsync(_mcpMockServerProcess, "Mcp.MockServer");
+        _mcpMockServerProcess = null;
+        CleanupDirectory(_mockServerConfigDir, "MockServer 配置目录");
+        if (_mockServerConfigDir is not null) { _mockServerConfigDir = null; _configFilePath = null; }
+        if (_stateFilePath is not null) {
+            CleanupDirectory(_fs.GetDirectoryName(_stateFilePath), "状态文件");
+            _stateFilePath = null;
+        }
+        if (_dumpDir is not null) { CleanupDirectory(_dumpDir, "dump目录"); _dumpDir = null; }
+        CleanupAgentWorktrees();
+        _loggerFactory.Dispose();
+    }
 
+    private void UnsubscribeProcessEvents() {
         if (_mockServerProcess is not null) {
             if (_onMockOutput is not null) _mockServerProcess.OutputDataReceived -= _onMockOutput;
             if (_onMockError is not null) _mockServerProcess.ErrorDataReceived -= _onMockError;
@@ -1152,118 +1175,59 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
             if (_onMcpMockOutput is not null) _mcpMockServerProcess.OutputDataReceived -= _onMcpMockOutput;
             if (_onMcpMockError is not null) _mcpMockServerProcess.ErrorDataReceived -= _onMcpMockError;
         }
+    }
 
-        if (_processManager is not null) {
-            await _processManager.DisposeSafeAsync(_logger);
-            _processManager = null;
-        }
-
-        if (_mockServerProcess is not null) {
-            try {
-                if (!_mockServerProcess.HasExited) {
-                    _logger.LogInformation("[DualRoleRunner] 停止 MockServer 进程 (PID={Pid})", _mockServerProcess.Id);
-                    _mockServerProcess.Kill(entireProcessTree: true);
-                    await _mockServerProcess.WaitForExitAsync(CancellationToken.None);
-                }
-                _mockServerProcess.Dispose();
-            } catch (Exception ex) {
-                _logger.LogDebug(ex, "[DualRoleRunner] 停止 MockServer 进程时异常");
+    private async Task<Process?> StopProcessAsync(Process? process, string label) {
+        if (process is null) return null;
+        try {
+            if (!process.HasExited) {
+                _logger.LogInformation("[DualRoleRunner] 停止 {Label} 进程 (PID={Pid})", label, process.Id);
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(CancellationToken.None);
             }
-            _mockServerProcess = null;
+            process.Dispose();
+        } catch (Exception ex) {
+            _logger.LogDebug(ex, "[DualRoleRunner] 停止 {Label} 进程时异常", label);
         }
+        return null;
+    }
 
-        if (_mcpMockServerProcess is not null) {
-            try {
-                if (!_mcpMockServerProcess.HasExited) {
-                    _logger.LogInformation("[DualRoleRunner] 停止 Mcp.MockServer 进程 (PID={Pid})", _mcpMockServerProcess.Id);
-                    _mcpMockServerProcess.Kill(entireProcessTree: true);
-                    await _mcpMockServerProcess.WaitForExitAsync(CancellationToken.None);
-                }
-                _mcpMockServerProcess.Dispose();
-            } catch (Exception ex) {
-                _logger.LogDebug(ex, "[DualRoleRunner] 停止 Mcp.MockServer 进程时异常");
+    private void CleanupDirectory(string? directory, string label) {
+        if (directory is null) return;
+        try {
+            if (_fs.DirectoryExists(directory)) {
+                foreach (var f in _fs.GetFiles(directory, "*", SearchOption.TopDirectoryOnly)) _fs.DeleteFile(f);
+                _fs.DeleteDirectory(directory);
             }
-            _mcpMockServerProcess = null;
+        } catch (Exception ex) {
+            _logger.LogDebug(ex, "[DualRoleRunner] 清理 {Label} 时异常", label);
         }
+    }
 
-        if (_mockServerConfigDir is not null) {
-            try {
-                if (_fs.DirectoryExists(_mockServerConfigDir)) {
-                    foreach (var f in _fs.GetFiles(_mockServerConfigDir, "*", SearchOption.TopDirectoryOnly)) {
-                        _fs.DeleteFile(f);
-                    }
-                    _fs.DeleteDirectory(_mockServerConfigDir);
-                }
-            } catch (Exception ex) {
-                _logger.LogDebug(ex, "[DualRoleRunner] 清理 MockServer 配置目录时异常");
-            }
-            _mockServerConfigDir = null;
-            _configFilePath = null;
-        }
-
-        if (_stateFilePath is not null) {
-            try {
-                var dir = _fs.GetDirectoryName(_stateFilePath);
-                if (dir is not null && _fs.DirectoryExists(dir)) {
-                    foreach (var f in _fs.GetFiles(dir, "*", SearchOption.TopDirectoryOnly)) {
-                        _fs.DeleteFile(f);
-                    }
-                    _fs.DeleteDirectory(dir);
-                }
-            } catch (Exception ex) {
-                _logger.LogDebug(ex, "[DualRoleRunner] 清理状态文件时异常");
-            }
-            _stateFilePath = null;
-        }
-
-        if (_dumpDir is not null) {
-            try {
-                if (_fs.DirectoryExists(_dumpDir)) {
-                    foreach (var f in _fs.GetFiles(_dumpDir, "*", SearchOption.TopDirectoryOnly)) {
-                        _fs.DeleteFile(f);
-                    }
-                    _fs.DeleteDirectory(_dumpDir);
-                }
-            } catch (Exception ex) {
-                _logger.LogDebug(ex, "[DualRoleRunner] 清理dump目录时异常");
-            }
-            _dumpDir = null;
-        }
-
-        // 清理 jcc.exe 创建的 agent worktree（agent_stop 故意保留，E2E 测试结束后强制回收）
+    private void CleanupAgentWorktrees() {
         try {
             var listPsi = new ProcessStartInfo {
-                FileName = "git",
-                Arguments = "worktree list --porcelain",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
+                FileName = "git", Arguments = "worktree list --porcelain", RedirectStandardOutput = true,
+                UseShellExecute = false, CreateNoWindow = true
             };
             using var listProc = Process.Start(listPsi);
-            if (listProc is not null) {
-                var wtOutput = listProc.StandardOutput.ReadToEnd();
-                listProc.WaitForExit(5000);
-                foreach (var line in wtOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
-                    if (line.StartsWith("worktree ", StringComparison.Ordinal) && line.Contains("agent-", StringComparison.Ordinal)) {
-                        var wtPath = line["worktree ".Length..].Trim();
-                        _logger.LogInformation("[DualRoleRunner] 清理残留 agent worktree: {Path}", wtPath);
-                        var removePsi = new ProcessStartInfo {
-                            FileName = "git",
-                            Arguments = $"worktree remove --force \"{wtPath}\"",
-                            UseShellExecute = false,
-                            CreateNoWindow = true,
-                            RedirectStandardError = true
-                        };
-                        using var removeProc = Process.Start(removePsi);
-                        removeProc?.WaitForExit(5000);
-                    }
-                }
+            if (listProc is null) return;
+            var wtOutput = listProc.StandardOutput.ReadToEnd();
+            listProc.WaitForExit(5000);
+            foreach (var line in wtOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
+                if (!line.StartsWith("worktree ", StringComparison.Ordinal) || !line.Contains("agent-", StringComparison.Ordinal)) continue;
+                var wtPath = line["worktree ".Length..].Trim();
+                _logger.LogInformation("[DualRoleRunner] 清理残留 agent worktree: {Path}", wtPath);
+                var removePsi = new ProcessStartInfo {
+                    FileName = "git", Arguments = $"worktree remove --force \"{wtPath}\"",
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
+                };
+                using var removeProc = Process.Start(removePsi);
+                removeProc?.WaitForExit(5000);
             }
         } catch (Exception ex) {
             _logger.LogDebug(ex, "[DualRoleRunner] 清理 agent worktree 时异常");
         }
-
-        _loggerFactory.Dispose();
     }
 
 }

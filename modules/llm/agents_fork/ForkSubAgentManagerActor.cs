@@ -105,10 +105,8 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         var semaphoreTransferredToBackground = false;
         try {
             var forkDepth = await AskForkDepthAsync(options.ParentSessionId, ct).ConfigureAwait(false);
-
             var forkId = $"fork-{Guid.NewGuid():N}";
             var createdAt = _clock.GetUtcNow();
-
             var context = new ForkContext {
                 Options = options,
                 ForkId = forkId,
@@ -116,27 +114,14 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
                 ForkDepth = forkDepth,
                 CancellationToken = ct
             };
-
             Tell(new SetupForkEntryCmd(options, forkId, createdAt, context));
 
             try {
                 await _pipeline.ExecuteAsync(context, ct).ConfigureAwait(false);
             } catch (OperationCanceledException) {
-                Tell(new SetForkStateCmd(forkId, ForkState.Cancelled, null));
-                RecordForkMetrics("fork_cancelled", false);
-                _logger?.LogInformation("Fork {ForkId} was cancelled", forkId);
-
-                await FireForkCompletedAsync(forkId, options.TaskDescription, ct).ConfigureAwait(false);
-
-                return await AskBuildForkResultAsync(forkId, ct).ConfigureAwait(false);
+                return await HandleForkCancelledAsync(forkId, options.TaskDescription, ct).ConfigureAwait(false);
             } catch (Exception ex) {
-                Tell(new SetForkStateCmd(forkId, ForkState.Failed, ex.Message));
-                RecordForkMetrics("fork_error", false);
-                _logger?.LogError(ex, "Fork {ForkId} failed with exception", forkId);
-
-                await FireForkCompletedAsync(forkId, options.TaskDescription, ct).ConfigureAwait(false);
-
-                return await AskBuildForkResultAsync(forkId, ct).ConfigureAwait(false);
+                return await HandleForkFailedAsync(forkId, options.TaskDescription, ex, ct).ConfigureAwait(false);
             }
 
             if (!context.IsValidated) {
@@ -147,43 +132,62 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
                     Result = context.ValidationFailureReason
                 };
             }
-
             if (context.Agent is not null) {
                 Tell(new SetForkAgentIdCmd(forkId, context.Agent.ObjectId.UniqueId));
             }
-
             if (context.IsBackground && context.Agent is not null) {
-                var forkCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                Tell(new SetForkCtsCmd(forkId, forkCts));
-
-                var forkToken = forkCts.Token;
                 semaphoreTransferredToBackground = true;
-                var capturedReleaser = releaser;
-                Func<Task> runWithReleaser = async () => {
-                    using var r = capturedReleaser;
-                    await RunBackgroundForkAsync(forkId, context.Agent, options.TaskDescription, options.EventChannel, forkToken)
-                        .ConfigureAwait(false);
-                };
-                _ = runWithReleaser()
-                    .WaitAsync(FeatureFlagCatalog.GetTimeSpan("ForkSubAgentManagerActor.WaitTimeoutMs"), forkToken).ConfigureAwait(false);
-
-                return new ForkResult {
-                    ForkId = forkId,
-                    State = ForkState.Running,
-                    SharedCache = context.SharedCache
-                };
+                return StartBackgroundFork(forkId, context, options, releaser);
             }
-
-            Tell(new SetForkStateCmd(forkId, context.FinalState, context.FinalResult));
-
-            await FireForkCompletedAsync(forkId, options.TaskDescription, ct).ConfigureAwait(false);
-
-            return await AskBuildForkResultAsync(forkId, ct).ConfigureAwait(false);
+            return await CompleteForkAsync(forkId, context, options.TaskDescription, ct).ConfigureAwait(false);
         } finally {
             if (!semaphoreTransferredToBackground) {
                 releaser.DisposeSafe(_logger);
             }
         }
+    }
+
+    private async Task<ForkResult> HandleForkCancelledAsync(string forkId, string taskDescription, CancellationToken ct) {
+        Tell(new SetForkStateCmd(forkId, ForkState.Cancelled, null));
+        RecordForkMetrics("fork_cancelled", false);
+        _logger?.LogInformation("Fork {ForkId} was cancelled", forkId);
+        await FireForkCompletedAsync(forkId, taskDescription, ct).ConfigureAwait(false);
+        return await AskBuildForkResultAsync(forkId, ct).ConfigureAwait(false);
+    }
+
+    private async Task<ForkResult> HandleForkFailedAsync(string forkId, string taskDescription, Exception ex, CancellationToken ct) {
+        Tell(new SetForkStateCmd(forkId, ForkState.Failed, ex.Message));
+        RecordForkMetrics("fork_error", false);
+        _logger?.LogError(ex, "Fork {ForkId} failed with exception", forkId);
+        await FireForkCompletedAsync(forkId, taskDescription, ct).ConfigureAwait(false);
+        return await AskBuildForkResultAsync(forkId, ct).ConfigureAwait(false);
+    }
+
+    private ForkResult StartBackgroundFork(string forkId, ForkContext context, ForkOptions options, IDisposable? releaser) {
+        var forkCts = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
+        Tell(new SetForkCtsCmd(forkId, forkCts));
+        var forkToken = forkCts.Token;
+        var agent = context.Agent ?? throw new InvalidOperationException("Background fork requires an agent");
+        var capturedReleaser = releaser;
+        Func<Task> runWithReleaser = async () => {
+            using var r = capturedReleaser;
+            await RunBackgroundForkAsync(forkId, agent, options.TaskDescription, options.EventChannel, forkToken)
+                .ConfigureAwait(false);
+        };
+        _ = runWithReleaser()
+            .WaitAsync(FeatureFlagCatalog.GetTimeSpan("ForkSubAgentManagerActor.WaitTimeoutMs"), forkToken).ConfigureAwait(false);
+        return new ForkResult {
+            ForkId = forkId,
+            State = ForkState.Running,
+            SharedCache = context.SharedCache
+        };
+    }
+
+    private async Task<ForkResult> CompleteForkAsync(
+        string forkId, ForkContext context, string taskDescription, CancellationToken ct) {
+        Tell(new SetForkStateCmd(forkId, context.FinalState, context.FinalResult));
+        await FireForkCompletedAsync(forkId, taskDescription, ct).ConfigureAwait(false);
+        return await AskBuildForkResultAsync(forkId, ct).ConfigureAwait(false);
     }
 
     /// <summary>

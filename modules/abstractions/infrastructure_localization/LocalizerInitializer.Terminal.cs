@@ -2,6 +2,15 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterTerminalEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterTerminalEntriesPart1(defaultEntries, zhEntries);
+        RegisterTerminalEntriesPart2(defaultEntries, zhEntries);
+        RegisterTerminalEntriesPart3(defaultEntries, zhEntries);
+        RegisterTerminalEntriesPart4(defaultEntries, zhEntries);
+        RegisterTerminalEntriesPart5(defaultEntries, zhEntries);
+        RegisterTerminalEntriesPart6(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterTerminalEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === Status Bar / Footer (Host UI) ===
         defaultEntries[StringKey.FooterExitHint] = "Esc to exit";
         defaultEntries[StringKey.FooterInterruptHint] = "esc to interrupt";
@@ -28,7 +37,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.PermissionTellWhatToDoNext] = "tell JoinCode what to do next";
         defaultEntries[StringKey.PermissionTellWhatToDoDifferently] = "tell JoinCode what to do differently";
         defaultEntries[StringKey.PermissionDoYouWantToProceed] = "Do you want to proceed?";
+    }
 
+    private static void RegisterTerminalEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.FooterExitHint] = "Esc 退出";
         zhEntries[StringKey.FooterInterruptHint] = "esc 中断";
         zhEntries[StringKey.FooterBashModeHint] = "! bash 模式";
@@ -68,7 +79,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.CompactContextLabel] = "Context: {0}";
         defaultEntries[StringKey.CompactDirectionUpTo] = "up to";
         defaultEntries[StringKey.CompactDirectionFromThisPoint] = "from this point";
+    }
 
+    private static void RegisterTerminalEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.ThinkingExpandHint] = "ctrl+o 展开";
         zhEntries[StringKey.ThinkingLabel] = "思考中";
         zhEntries[StringKey.RedactedThinkingLabel] = "思考中";
@@ -103,7 +116,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.VcrPlaybackStartFailedLog] = "VCR回放启动失败: {CassetteName}";
         zhEntries[StringKey.VcrServiceStatus] = "VCR服务状态";
         zhEntries[StringKey.VcrLabelCurrentMode] = "当前模式: {0}";
+    }
 
+    private static void RegisterTerminalEntriesPart4(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === TerminalCaptureToolHandlers ===
         defaultEntries[StringKey.TerminalCaptureFailedLog] = "Terminal capture failed";
         defaultEntries[StringKey.TerminalCaptureFailed] = "Terminal capture failed: {0}";
@@ -153,7 +168,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.ValidationResultPassed] = "Validation result: passed";
         defaultEntries[StringKey.TerminalLabelFormattedOutput] = "[Formatted output]";
         defaultEntries[StringKey.TerminalLabelRawOutput] = "[Raw output]";
+    }
 
+    private static void RegisterTerminalEntriesPart5(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.OutputFormatCannotBeEmpty] = "output_format 不能为空";
         zhEntries[StringKey.JsonSchemaInvalid] = "JSON Schema 无效: {0}";
         zhEntries[StringKey.StructuredOutputInstruction] = "结构化输出指令";
@@ -188,7 +205,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.TerminalLabelError] = "[Error]";
         defaultEntries[StringKey.ReplExecutionFailedLog] = "REPL execution failed";
         defaultEntries[StringKey.ReplExecutionFailed] = "REPL execution failed: {0}";
+    }
 
+    private static void RegisterTerminalEntriesPart6(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.ReplServiceNotEnabled] = "REPL 服务未启用";
         zhEntries[StringKey.ReplModeEnabled] = "REPL 模式已启用。基础工具（file_read/write/edit, glob, grep, bash, notebook_edit, agent）将被隐藏，仅通过 REPL 访问。";
         zhEntries[StringKey.ReplModeDisabled] = "REPL 模式已禁用。所有工具恢复可用。";

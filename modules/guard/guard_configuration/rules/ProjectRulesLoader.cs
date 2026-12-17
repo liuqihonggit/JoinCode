@@ -69,52 +69,51 @@ public sealed partial class ProjectRulesLoader : ServiceEntity {
     private async Task<string?> LoadRulesFromDirectoryAsync(string startDirectory, CancellationToken cancellationToken) {
         var foundFiles = new Dictionary<string, (string Path, string Content)>(StringComparer.OrdinalIgnoreCase);
         var currentDirPath = _fs.GetFullPath(startDirectory);
-
         while (currentDirPath != null) {
-            // 并行读取所有规则文件
-            var readTasks = new List<Task<(string Path, string? Content)?>>();
-            foreach (var relativePath in GetRulesFilePaths()) {
-                var fullPath = Path.Combine(currentDirPath, relativePath);
-                if (_fs.FileExists(fullPath)) {
-                    readTasks.Add(TryReadFileAsync(fullPath, cancellationToken));
-                }
-            }
-            var readResults = await Task.WhenAll(readTasks).ConfigureAwait(false);
-            foreach (var result in readResults) {
-                if (result is not null && result.Value.Content != null && !foundFiles.ContainsKey(result.Value.Path)) {
-                    foundFiles[result.Value.Path] = (result.Value.Path, result.Value.Content);
-                }
-            }
-
-            // 并行扫描所有规则目录
-            var dirTasks = new List<Task<List<(string Path, string Content)>>>();
-            foreach (var rulesDir in GetRulesDirectoryPaths()) {
-                var fullDirPath = Path.Combine(currentDirPath, rulesDir);
-                if (_fs.DirectoryExists(fullDirPath)) {
-                    dirTasks.Add(LoadRulesFromDirectoryRecursiveAsync(fullDirPath, fullDirPath, cancellationToken));
-                }
-            }
-            var dirResults = await Task.WhenAll(dirTasks).ConfigureAwait(false);
-            foreach (var dirFiles in dirResults) {
-                foreach (var file in dirFiles) {
-                    if (!foundFiles.ContainsKey(file.Path)) {
-                        foundFiles[file.Path] = file;
-                    }
-                }
-            }
-
+            await CollectDirectoryRulesAsync(currentDirPath, foundFiles, cancellationToken).ConfigureAwait(false);
             currentDirPath = _fs.GetParentPath(currentDirPath);
         }
+        await CollectUserRulesAsync(foundFiles, cancellationToken).ConfigureAwait(false);
+        if (foundFiles.Count == 0) {
+            _logger?.LogDebug("未找到项目规则文件");
+            return null;
+        }
+        if (foundFiles.Count == 1) return foundFiles.Values.First().Content;
+        return MergeRuleFileContents(foundFiles);
+    }
 
+    private async Task CollectDirectoryRulesAsync(
+        string currentDirPath, Dictionary<string, (string Path, string Content)> foundFiles, CancellationToken cancellationToken) {
+        // 并行读取所有规则文件
+        var readTasks = new List<Task<(string Path, string? Content)?>>();
+        foreach (var relativePath in GetRulesFilePaths()) {
+            var fullPath = Path.Combine(currentDirPath, relativePath);
+            if (_fs.FileExists(fullPath)) readTasks.Add(TryReadFileAsync(fullPath, cancellationToken));
+        }
+        var readResults = await Task.WhenAll(readTasks).ConfigureAwait(false);
+        foreach (var result in readResults) {
+            if (result is not null && result.Value.Content != null && !foundFiles.ContainsKey(result.Value.Path)) {
+                foundFiles[result.Value.Path] = (result.Value.Path, result.Value.Content);
+            }
+        }
+
+        // 并行扫描所有规则目录
+        var dirTasks = new List<Task<List<(string Path, string Content)>>>();
+        foreach (var rulesDir in GetRulesDirectoryPaths()) {
+            var fullDirPath = Path.Combine(currentDirPath, rulesDir);
+            if (_fs.DirectoryExists(fullDirPath))
+                dirTasks.Add(LoadRulesFromDirectoryRecursiveAsync(fullDirPath, fullDirPath, cancellationToken));
+        }
+        await AddDirectoryResultsAsync(dirTasks, foundFiles).ConfigureAwait(false);
+    }
+
+    private async Task CollectUserRulesAsync(
+        Dictionary<string, (string Path, string Content)> foundFiles, CancellationToken cancellationToken) {
         var appDataRoot = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-
-        // 并行读取用户规则文件
         var userReadTasks = new List<Task<(string Path, string? Content)?>>();
         foreach (var relativePath in UserRulesFilePaths) {
             var fullPath = Path.Combine(appDataRoot, relativePath);
-            if (_fs.FileExists(fullPath)) {
-                userReadTasks.Add(TryReadFileAsync(fullPath, cancellationToken));
-            }
+            if (_fs.FileExists(fullPath)) userReadTasks.Add(TryReadFileAsync(fullPath, cancellationToken));
         }
         var userReadResults = await Task.WhenAll(userReadTasks).ConfigureAwait(false);
         foreach (var result in userReadResults) {
@@ -123,32 +122,26 @@ public sealed partial class ProjectRulesLoader : ServiceEntity {
                 _logger?.LogInformation("已加载用户规则文件: {Path}", result.Value.Path);
             }
         }
-
-        // 并行扫描用户规则目录（绝对路径）
         var userDirTasks = new List<Task<List<(string Path, string Content)>>>();
         foreach (var fullDirPath in GetUserRulesDirectoryPaths()) {
-            if (_fs.DirectoryExists(fullDirPath)) {
+            if (_fs.DirectoryExists(fullDirPath))
                 userDirTasks.Add(LoadRulesFromDirectoryRecursiveAsync(fullDirPath, fullDirPath, cancellationToken));
-            }
         }
-        var userDirResults = await Task.WhenAll(userDirTasks).ConfigureAwait(false);
-        foreach (var dirFiles in userDirResults) {
+        await AddDirectoryResultsAsync(userDirTasks, foundFiles).ConfigureAwait(false);
+    }
+
+    private static async Task AddDirectoryResultsAsync(
+        List<Task<List<(string Path, string Content)>>> dirTasks,
+        Dictionary<string, (string Path, string Content)> foundFiles) {
+        var dirResults = await Task.WhenAll(dirTasks).ConfigureAwait(false);
+        foreach (var dirFiles in dirResults) {
             foreach (var file in dirFiles) {
-                if (!foundFiles.ContainsKey(file.Path)) {
-                    foundFiles[file.Path] = file;
-                }
+                if (!foundFiles.ContainsKey(file.Path)) foundFiles[file.Path] = file;
             }
         }
+    }
 
-        if (foundFiles.Count == 0) {
-            _logger?.LogDebug("未找到项目规则文件");
-            return null;
-        }
-
-        if (foundFiles.Count == 1) {
-            return foundFiles.Values.First().Content;
-        }
-
+    private static string MergeRuleFileContents(Dictionary<string, (string Path, string Content)> foundFiles) {
         var sb = new System.Text.StringBuilder();
         foreach (var (path, content) in foundFiles.Values) {
             var fileName = Path.GetFileName(path);
@@ -156,7 +149,6 @@ public sealed partial class ProjectRulesLoader : ServiceEntity {
             sb.AppendLine(content);
             sb.AppendLine();
         }
-
         return sb.ToString().TrimEnd();
     }
 

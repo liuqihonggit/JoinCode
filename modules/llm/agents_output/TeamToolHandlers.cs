@@ -559,6 +559,59 @@ public class TeamToolHandlers {
         return ToolResultBuilder.Error().WithText(failDiag.FormattedMessage).WithDiagnostic(failDiag).Build();
     }
 
+    private ToolResult? ValidateSetModelRequest(
+        string memberId, ModelRef? current,
+        string? model, string? provider, string? endpoint, out string nextProvider) {
+        nextProvider = current?.Provider ?? string.Empty;
+        if (current is null && (string.IsNullOrWhiteSpace(model) || string.IsNullOrWhiteSpace(provider))) {
+            return MemberModelValidationError("team_set_member_model",
+                $"成员 {memberId} 尚未挂模型，本次必须同时给 model 与 provider（如 deepseek-chat / openai-compatible）");
+        }
+        var providerPatched = !string.IsNullOrWhiteSpace(provider);
+        if (providerPatched) nextProvider = provider?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(nextProvider)) {
+            return MemberModelValidationError("team_set_member_model",
+                "成员没有可沿用的 provider，请显式给 provider（如 openai-compatible）");
+        }
+        // 只校验显式切换的协议：已有 provider 是装配时认可的，换模型不该被旧 provider 挡死。
+        if (providerPatched
+            && VendorKindExtensions.FromValue(nextProvider) is null
+            && ProtocolKindExtensions.FromValue(nextProvider) is null) {
+            return MemberModelValidationError("team_set_member_model",
+                $"未知 provider: {nextProvider}（可用: deepseek/openai 等供应商，或 openai-compatible / anthropic / azure / agnes 协议）");
+        }
+        if (providerPatched
+            && ProtocolKindExtensions.FromValue(nextProvider) is not null
+            && _isProtocolEnabled is not null
+            && !_isProtocolEnabled(nextProvider)) {
+            return MemberModelValidationError("team_set_member_model",
+                $"provider '{nextProvider}' 未命中已启用的 llm-providers 节点。请改用已启用的协议，或在 profile 里启用它。");
+        }
+        if (!string.IsNullOrWhiteSpace(endpoint) && !Core.Agents.Coordinator.ConnectionProfile.IsValidEndpoint(endpoint)) {
+            return MemberModelValidationError("team_set_member_model",
+                $"endpoint 非法: {endpoint}。请填 http(s)://host[:port]/path 形式的完整 URL，端口可任意。");
+        }
+        return null;
+    }
+
+    private static ToolResult MemberModelValidationError(string operation, string message) {
+        var diag = BuildValidationDiagnostic(operation, message);
+        return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+    }
+
+    private static ToolResult? TryParseQuotaUpdate(
+        ModelRef? current, string? quotaUsd, out decimal? nextQuota, out bool patchQuota) {
+        nextQuota = current?.QuotaUsd;
+        patchQuota = false;
+        if (string.IsNullOrWhiteSpace(quotaUsd)) return null;
+        if (!decimal.TryParse(quotaUsd, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) || parsed < 0m) {
+            return MemberModelValidationError("team_set_member_model", $"quota_usd 非法: {quotaUsd}（应为非负数字）");
+        }
+        nextQuota = parsed;
+        patchQuota = true;
+        return null;
+    }
+
     /// <summary>
     /// 改成员模型画像：换模型 / 修端点 / 改密钥变量名 / 直接设额度，不需要重建团队 — DSG061 §6.6。
     /// <para>端点写错、模型下线时用它修，避免「重建团队丢历史」。</para>
@@ -586,57 +639,17 @@ public class TeamToolHandlers {
         }
 
         var current = member.Model;
-        if (current is null && (string.IsNullOrWhiteSpace(model) || string.IsNullOrWhiteSpace(provider))) {
-            var diag = BuildValidationDiagnostic("team_set_member_model",
-                $"成员 {member_id} 尚未挂模型，本次必须同时给 model 与 provider（如 deepseek-chat / openai-compatible）");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        var providerPatched = !string.IsNullOrWhiteSpace(provider);
-        var nextProvider = providerPatched ? provider?.Trim() : current?.Provider;
-        if (string.IsNullOrWhiteSpace(nextProvider)) {
-            var diag = BuildValidationDiagnostic("team_set_member_model",
-                "成员没有可沿用的 provider，请显式给 provider（如 openai-compatible）");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-        // 只校验显式切换的协议：已有 provider 是装配时认可的，换模型不该被旧 provider 挡死。
-        if (providerPatched
-            && VendorKindExtensions.FromValue(nextProvider) is null
-            && ProtocolKindExtensions.FromValue(nextProvider) is null) {
-            var diag = BuildValidationDiagnostic("team_set_member_model",
-                $"未知 provider: {nextProvider}（可用: deepseek/openai 等供应商，或 openai-compatible / anthropic / azure / agnes 协议）");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-        if (providerPatched
-            && ProtocolKindExtensions.FromValue(nextProvider) is not null
-            && _isProtocolEnabled is not null
-            && !_isProtocolEnabled(nextProvider)) {
-            var diag = BuildValidationDiagnostic("team_set_member_model",
-                $"provider '{nextProvider}' 未命中已启用的 llm-providers 节点。请改用已启用的协议，或在 profile 里启用它。");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-        if (!string.IsNullOrWhiteSpace(endpoint) && !Core.Agents.Coordinator.ConnectionProfile.IsValidEndpoint(endpoint)) {
-            var diag = BuildValidationDiagnostic("team_set_member_model",
-                $"endpoint 非法: {endpoint}。请填 http(s)://host[:port]/path 形式的完整 URL，端口可任意。");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
+        var validationError = ValidateSetModelRequest(
+            member_id, current, model, provider, endpoint, out _);
+        if (validationError is not null) return validationError;
 
         var nextModelId = string.IsNullOrWhiteSpace(model) ? current?.ModelId : model.Trim();
         if (string.IsNullOrWhiteSpace(nextModelId)) {
-            var diag = BuildValidationDiagnostic("team_set_member_model", "model 不能为空");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+            return MemberModelValidationError("team_set_member_model", "model 不能为空");
         }
 
-        var nextQuota = current?.QuotaUsd;
-        var patchQuota = false;
-        if (!string.IsNullOrWhiteSpace(quota_usd)) {
-            if (!decimal.TryParse(quota_usd, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) || parsed < 0m) {
-                var diag = BuildValidationDiagnostic("team_set_member_model", $"quota_usd 非法: {quota_usd}（应为非负数字）");
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-            nextQuota = parsed;
-            patchQuota = true;
-        }
+        var quotaError = TryParseQuotaUpdate(current, quota_usd, out var nextQuota, out var patchQuota);
+        if (quotaError is not null) return quotaError;
 
         var outcome = await MeetingControl.SetModelAsync(
             _teamManager,

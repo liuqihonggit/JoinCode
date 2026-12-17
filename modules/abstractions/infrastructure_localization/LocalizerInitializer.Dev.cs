@@ -2,6 +2,13 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterDevEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterDevEntriesPart1(defaultEntries, zhEntries);
+        RegisterDevEntriesPart2(defaultEntries, zhEntries);
+        RegisterDevEntriesPart3(defaultEntries, zhEntries);
+        RegisterDevEntriesPart4(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterDevEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === AnalyticsToolHandlers ===
         defaultEntries[StringKey.AnalyticsUsageReport] = "Usage statistics report";
         defaultEntries[StringKey.AnalyticsStatPeriod] = "Statistics period: last {0} days";
@@ -35,7 +42,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.AnalyticsConfirmClear] = "Please enter 'yes' to confirm clearing analytics data";
         defaultEntries[StringKey.AnalyticsClearedOlder] = "Cleared analytics data older than {0} days";
         defaultEntries[StringKey.AnalyticsClearedAll] = "Cleared all analytics data";
+    }
 
+    private static void RegisterDevEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.AnalyticsUsageReport] = "使用统计报告";
         zhEntries[StringKey.AnalyticsStatPeriod] = "统计周期: 最近 {0} 天";
         zhEntries[StringKey.AnalyticsTotalEvents] = "总事件数: {0}";
@@ -79,7 +88,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.CtxRecentMessages] = "Recent messages:";
         defaultEntries[StringKey.CtxInspectFailedLog] = "Context inspection failed";
         defaultEntries[StringKey.CtxInspectFailed] = "Context inspection failed: {0}";
+    }
 
+    private static void RegisterDevEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.CtxInspectTitle] = "上下文检查";
         zhEntries[StringKey.CtxMaxTokens] = "上下文最大 Token: {0}";
         zhEntries[StringKey.CtxMessageCount] = "消息数量: {0}";
@@ -122,7 +133,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.MonitorUnknownType] = "未知监控类型: {0}，支持: status/tools/clients/health";
         zhEntries[StringKey.MonitorFailedLog] = "MCP 监控失败";
         zhEntries[StringKey.MonitorFailed] = "MCP 监控失败: {0}";
+    }
 
+    private static void RegisterDevEntriesPart4(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === SnipToolHandlers ===
         defaultEntries[StringKey.SnipRewindSuccess] = "Rewound last conversation turn";
         defaultEntries[StringKey.SnipRemovedCount] = "Removed messages: {0}";

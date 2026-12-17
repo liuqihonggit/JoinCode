@@ -3,7 +3,7 @@ namespace NativeTui.Core.Repl;
 /// <summary>ReplShell — 权限/命令交互（partial；行为已迁入 CommandFlowController）。</summary>
 public sealed partial class ReplShell
 {
-    private readonly CommandFlowController _commandFlow;
+    private CommandFlowController _commandFlow;
     public void BeginPermissionRequest(string toolName, string description) => _commandFlow.BeginPermissionRequest(toolName, description);
     public void BeginPermissionRequest(string toolName, string description, string? ruleContent) => _commandFlow.BeginPermissionRequest(toolName, description, ruleContent);
     public void BindPermissionExplainer(bool enabled, Func<string, string, CancellationToken, Task<PermissionExplanationView?>>? loader) => _commandFlow.BindPermissionExplainer(enabled, loader);

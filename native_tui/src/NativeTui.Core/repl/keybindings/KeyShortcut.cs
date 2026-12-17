@@ -111,113 +111,72 @@ public readonly record struct KeyShortcut(KeyKind Kind, string Input, bool Ctrl,
         ref KeyShortcut shortcut,
         out string error)
     {
-        error = string.Empty;
-        KeyKind kind;
-        switch (keyName)
-        {
-            case "escape" or "esc":
-                kind = KeyKind.Escape;
-                break;
-            case "enter" or "return":
-                kind = KeyKind.Return;
-                break;
-            case "tab":
-                // shift+tab 特例归一：w2 解析器把 Shift+Tab 归一为 BackTab（ESC[Z 恒 Shift=true）
-                kind = shift ? KeyKind.BackTab : KeyKind.Tab;
-                break;
-            case "backtab":
-                kind = KeyKind.BackTab;
-                break;
-            case "backspace":
-                kind = KeyKind.Backspace;
-                break;
-            case "delete":
-                kind = KeyKind.Delete;
-                break;
-            case "up" or "↑":
-                kind = KeyKind.UpArrow;
-                break;
-            case "down" or "↓":
-                kind = KeyKind.DownArrow;
-                break;
-            case "left" or "←":
-                kind = KeyKind.LeftArrow;
-                break;
-            case "right" or "→":
-                kind = KeyKind.RightArrow;
-                break;
-            case "home":
-                kind = KeyKind.Home;
-                break;
-            case "end":
-                kind = KeyKind.End;
-                break;
-            case "pageup":
-                kind = KeyKind.PageUp;
-                break;
-            case "pagedown":
-                kind = KeyKind.PageDown;
-                break;
-            case "space":
-                kind = KeyKind.Char;
-                break;
-            case "f1":
-                kind = KeyKind.F1;
-                break;
-            case "f2":
-                kind = KeyKind.F2;
-                break;
-            case "f3":
-                kind = KeyKind.F3;
-                break;
-            case "f4":
-                kind = KeyKind.F4;
-                break;
-            case "f5":
-                kind = KeyKind.F5;
-                break;
-            case "f6":
-                kind = KeyKind.F6;
-                break;
-            case "f7":
-                kind = KeyKind.F7;
-                break;
-            case "f8":
-                kind = KeyKind.F8;
-                break;
-            case "f9":
-                kind = KeyKind.F9;
-                break;
-            case "f10":
-                kind = KeyKind.F10;
-                break;
-            case "f11":
-                kind = KeyKind.F11;
-                break;
-            case "f12":
-                kind = KeyKind.F12;
-                break;
-            case "paste" or "focusin" or "focusout" or "unknown":
-                error = $"键名 \"{keyName}\"（\"{text}\"，KeyShortcut 解析层拦截）：这是内部事件通道（粘贴块/终端焦点/无法识别序列），不是用户可绑定按键。正确写法：换有效键名，如 \"escape\"、\"enter\"";
-                return false;
-            case "wheelup" or "wheeldown":
-                error = $"键名 \"{keyName}\"（\"{text}\"，KeyShortcut 解析层拦截）：鼠标滚轮事件在 w2 键模型中无对应 KeyKind（基准走 ink wheel 通道）。正确写法：换键盘键名，如 \"up\"（翻页语义用 \"pageup\"）";
-                return false;
-            default:
-                if (keyName.Length == 1 && !char.IsControl(keyName[0]))
-                {
-                    kind = KeyKind.Char;
-                    break;
-                }
-
-                error = $"未知键名 \"{keyName}\"（\"{text}\"，KeyShortcut 解析层拦截）：不在有效键名表内。有效键名：escape/enter/tab/backtab/backspace/delete/up/down/left/right/home/end/pageup/pagedown/space/f1-f12 或单个字符。正确写法示例：\"ctrl+x\"、\"shift+tab\"、\"f1\"";
-                return false;
-        }
-
+        if (!TryResolveKeyKind(text, keyName, shift, out KeyKind kind, out error)) return false;
         var input = kind == KeyKind.Char ? (keyName == "space" ? " " : keyName) : string.Empty;
-        // BackTab 恒 Shift=true（w2 归一语义 — 匹配侧 KeyPress BackTab 产出恒带 Shift）
         var normalizedShift = kind == KeyKind.BackTab || shift;
         shortcut = new KeyShortcut(kind, input, ctrl, meta, normalizedShift);
+        return true;
+    }
+
+    private static bool TryResolveKeyKind(string text, string keyName, bool shift, out KeyKind kind, out string error)
+    {
+        error = string.Empty;
+        if (TryResolveCommonKeyName(keyName, shift, out kind)) return true;
+        if (TryResolveFunctionKeyName(keyName, out kind)) return true;
+        if (keyName.Length == 1 && !char.IsControl(keyName[0]))
+        {
+            kind = KeyKind.Char;
+            return true;
+        }
+        kind = default;
+        error = keyName switch
+        {
+            "paste" or "focusin" or "focusout" or "unknown" => $"键名 \"{keyName}\"（\"{text}\"，KeyShortcut 解析层拦截）：这是内部事件通道（粘贴块/终端焦点/无法识别序列），不是用户可绑定按键。正确写法：换有效键名，如 \"escape\"、\"enter\"",
+            "wheelup" or "wheeldown" => $"键名 \"{keyName}\"（\"{text}\"，KeyShortcut 解析层拦截）：鼠标滚轮事件在 w2 键模型中无对应 KeyKind（基准走 ink wheel 通道）。正确写法：换键盘键名，如 \"up\"（翻页语义用 \"pageup\"）",
+            _ => $"未知键名 \"{keyName}\"（\"{text}\"，KeyShortcut 解析层拦截）：不在有效键名表内。有效键名：escape/enter/tab/backtab/backspace/delete/up/down/left/right/home/end/pageup/pagedown/space/f1-f12 或单个字符。正确写法示例：\"ctrl+x\"、\"shift+tab\"、\"f1\""
+        };
+        return false;
+    }
+
+    private static bool TryResolveCommonKeyName(string keyName, bool shift, out KeyKind kind)
+    {
+        kind = default;
+        KeyKind? resolved = keyName switch
+        {
+            "escape" or "esc" => KeyKind.Escape,
+            "enter" or "return" => KeyKind.Return,
+            "tab" => shift ? KeyKind.BackTab : KeyKind.Tab,
+            "backtab" => KeyKind.BackTab,
+            "backspace" => KeyKind.Backspace,
+            "delete" => KeyKind.Delete,
+            "up" or "↑" => KeyKind.UpArrow,
+            "down" or "↓" => KeyKind.DownArrow,
+            "left" or "←" => KeyKind.LeftArrow,
+            "right" or "→" => KeyKind.RightArrow,
+            "home" => KeyKind.Home,
+            "end" => KeyKind.End,
+            "pageup" => KeyKind.PageUp,
+            "pagedown" => KeyKind.PageDown,
+            "space" => KeyKind.Char,
+            _ => null
+        };
+        if (resolved is null) return false;
+        kind = resolved.Value;
+        return true;
+    }
+
+    private static bool TryResolveFunctionKeyName(string keyName, out KeyKind kind)
+    {
+        kind = default;
+        KeyKind? resolved = keyName switch
+        {
+            "f1" => KeyKind.F1, "f2" => KeyKind.F2, "f3" => KeyKind.F3, "f4" => KeyKind.F4,
+            "f5" => KeyKind.F5, "f6" => KeyKind.F6, "f7" => KeyKind.F7, "f8" => KeyKind.F8,
+            "f9" => KeyKind.F9, "f10" => KeyKind.F10, "f11" => KeyKind.F11, "f12" => KeyKind.F12,
+            _ => null
+        };
+        if (resolved is null) return false;
+        kind = resolved.Value;
         return true;
     }
 

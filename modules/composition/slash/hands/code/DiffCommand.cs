@@ -105,135 +105,93 @@ public sealed class DiffCommand : ChatCommandBase {
         var dialogRenderer = new DiffDialogRenderer();
         var fileListRenderer = new DiffFileListRenderer();
         var turnDiffService = turnDiffProvider as TurnDiffService;
-
-        // 获取 git diff 数据
         var diffData = await gitDiffService.FetchDiffDataAsync(cancellationToken).ConfigureAwait(false);
-
-        // 非交互模式或测试环境回退到文本输出模式
         if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-            var output = dialogRenderer.Render(new DiffDialogState {
-                DiffData = diffData,
-                ViewMode = DiffViewMode.List,
-                SelectedIndex = 0,
-                SourceIndex = 0,
-                Sources = [new DiffSource.Current()],
-                ScrollOffset = 0
-            });
-            TerminalHelper.WriteLine(output);
+            ShowNonInteractiveDiff(dialogRenderer, diffData);
             return;
         }
+        var (sources, turnDiffLookup) = BuildDiffSources(turnDiffService);
+        var state = new DiffDialogState {
+            DiffData = diffData, ViewMode = DiffViewMode.List, SelectedIndex = 0, SourceIndex = 0,
+            Sources = sources, ScrollOffset = 0
+        };
+        var escCount = 0;
+        while (!cancellationToken.IsCancellationRequested) {
+            state = ResolveCurrentSourceDiff(state, turnDiffService, turnDiffLookup, diffData);
+            TerminalHelper.WriteRaw($"{AnsiControlEnumConstants.ClearScreen}{AnsiControlEnumConstants.CursorHome}");
+            TerminalHelper.WriteRaw(dialogRenderer.Render(state));
+            var key = TerminalHelper.ReadKey(true);
+            var (nextState, nextEsc, shouldExit) = HandleDiffKey(key.Key, state, fileListRenderer, escCount);
+            if (shouldExit) return;
+            state = nextState;
+            escCount = nextEsc;
+        }
+    }
 
-        // 构建数据源列表：Current + Turn Diffs — 对齐 TS DiffDialog
+    private static void ShowNonInteractiveDiff(DiffDialogRenderer dialogRenderer, DiffData diffData) {
+        var output = dialogRenderer.Render(new DiffDialogState {
+            DiffData = diffData, ViewMode = DiffViewMode.List, SelectedIndex = 0, SourceIndex = 0,
+            Sources = [new DiffSource.Current()], ScrollOffset = 0
+        });
+        TerminalHelper.WriteLine(output);
+    }
+
+    private static (List<DiffSource> Sources, Dictionary<int, TurnDiff> Lookup) BuildDiffSources(TurnDiffService? turnDiffService) {
         var sources = new List<DiffSource> { new DiffSource.Current() };
         var turnDiffLookup = new Dictionary<int, TurnDiff>();
-
         if (turnDiffService is not null) {
-            var turnDiffs = turnDiffService.GetFullTurnDiffs();
-            foreach (var turn in turnDiffs) {
+            foreach (var turn in turnDiffService.GetFullTurnDiffs()) {
                 sources.Add(new DiffSource.Turn(turn.TurnIndex, turn.UserPromptPreview));
                 turnDiffLookup[turn.TurnIndex] = turn;
             }
         }
+        return (sources, turnDiffLookup);
+    }
 
-        var state = new DiffDialogState {
-            DiffData = diffData,
-            ViewMode = DiffViewMode.List,
-            SelectedIndex = 0,
-            SourceIndex = 0,
-            Sources = sources,
-            ScrollOffset = 0
-        };
+    private static DiffDialogState ResolveCurrentSourceDiff(DiffDialogState state, TurnDiffService? turnDiffService, Dictionary<int, TurnDiff> turnDiffLookup, DiffData diffData) {
+        var currentSource = state.Sources.Count > 0 ? state.Sources[state.SourceIndex] : null;
+        var currentTurn = currentSource as DiffSource.Turn;
+        var currentDiffData = currentTurn is not null && turnDiffLookup.TryGetValue(currentTurn.TurnIndex, out var td)
+            ? (turnDiffService ?? throw new InvalidOperationException("TurnDiffService required for turn diff")).TurnDiffToDiffData(td)
+            : diffData;
+        return state with { DiffData = currentDiffData };
+    }
 
-        var escCount = 0;
-
-        while (!cancellationToken.IsCancellationRequested) {
-            // 根据当前源切换 DiffData
-            var currentSource = state.Sources.Count > 0 ? state.Sources[state.SourceIndex] : null;
-            var currentTurn = currentSource as DiffSource.Turn;
-            var currentDiffData = currentTurn is not null && turnDiffLookup.TryGetValue(currentTurn.TurnIndex, out var td)
-                ? (turnDiffService ?? throw new InvalidOperationException("TurnDiffService required for turn diff")).TurnDiffToDiffData(td)
-                : diffData;
-
-            state = state with { DiffData = currentDiffData };
-
-            // 渲染当前状态
-            var output = dialogRenderer.Render(state);
-            TerminalHelper.WriteRaw($"{AnsiControlEnumConstants.ClearScreen}{AnsiControlEnumConstants.CursorHome}");
-            TerminalHelper.WriteRaw(output);
-
-            // 读取按键（非交互模式检查在方法入口处，此处为 else 分支）
-            ConsoleKeyInfo key;
-            if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-                key = TerminalHelper.ReadKey(true);
-            } else {
-                break;
-            }
-
-            switch (key.Key) {
-                case ConsoleKey.Escape:
-                escCount++;
-                if (escCount >= 2 || state.ViewMode == DiffViewMode.List) {
-                    // 退出对话框
+    private static (DiffDialogState State, int EscCount, bool ShouldExit) HandleDiffKey(ConsoleKey key, DiffDialogState state, DiffFileListRenderer renderer, int escCount) {
+        switch (key) {
+            case ConsoleKey.Escape:
+                if (escCount + 1 >= 2 || state.ViewMode == DiffViewMode.List) {
                     TerminalHelper.WriteRaw($"{AnsiControlEnumConstants.ClearScreen}{AnsiControlEnumConstants.CursorHome}");
-                    return;
+                    return (state, 0, true);
                 }
-                // Detail 模式下 Esc 返回 List
-                state = state with { ViewMode = DiffViewMode.List };
-                escCount = 0;
-                break;
+                return (state with { ViewMode = DiffViewMode.List }, 0, false);
+            case ConsoleKey.Enter:
+                return (state.ViewMode == DiffViewMode.List && state.DiffData.Files.Count > 0 ? state with { ViewMode = DiffViewMode.Detail } : state, 0, false);
+            case ConsoleKey.Backspace:
+                return (state.ViewMode == DiffViewMode.Detail ? state with { ViewMode = DiffViewMode.List } : state, 0, false);
+            default:
+                return (ApplyNavigationKey(key, state, renderer), 0, false);
+        }
+    }
 
-                case ConsoleKey.Enter:
-                if (state.ViewMode == DiffViewMode.List && state.DiffData.Files.Count > 0) {
-                    state = state with { ViewMode = DiffViewMode.Detail };
-                }
-                escCount = 0;
-                break;
-
-                case ConsoleKey.Backspace:
-                if (state.ViewMode == DiffViewMode.Detail) {
-                    state = state with { ViewMode = DiffViewMode.List };
-                }
-                escCount = 0;
-                break;
-
-                case ConsoleKey.UpArrow:
-                if (state.ViewMode == DiffViewMode.List) {
-                    var newIdx = Math.Max(0, state.SelectedIndex - 1);
-                    var newOffset = fileListRenderer.ComputeScrollOffset(newIdx, state.DiffData.Files.Count, state.ScrollOffset);
-                    state = state with { SelectedIndex = newIdx, ScrollOffset = newOffset };
-                }
-                escCount = 0;
-                break;
-
-                case ConsoleKey.DownArrow:
-                if (state.ViewMode == DiffViewMode.List) {
-                    var newIdx = Math.Min(state.DiffData.Files.Count - 1, state.SelectedIndex + 1);
-                    var newOffset = fileListRenderer.ComputeScrollOffset(newIdx, state.DiffData.Files.Count, state.ScrollOffset);
-                    state = state with { SelectedIndex = newIdx, ScrollOffset = newOffset };
-                }
-                escCount = 0;
-                break;
-
-                case ConsoleKey.LeftArrow:
-                if (state.ViewMode == DiffViewMode.Detail) {
-                    state = state with { ViewMode = DiffViewMode.List };
-                } else if (state.Sources.Count > 1 && state.SourceIndex > 0) {
-                    state = state with { SourceIndex = state.SourceIndex - 1, SelectedIndex = 0, ScrollOffset = 0 };
-                }
-                escCount = 0;
-                break;
-
-                case ConsoleKey.RightArrow:
-                if (state.Sources.Count > 1 && state.SourceIndex < state.Sources.Count - 1) {
-                    state = state with { SourceIndex = state.SourceIndex + 1, SelectedIndex = 0, ScrollOffset = 0 };
-                }
-                escCount = 0;
-                break;
-
-                default:
-                escCount = 0;
-                break;
-            }
+    private static DiffDialogState ApplyNavigationKey(ConsoleKey key, DiffDialogState state, DiffFileListRenderer renderer) {
+        switch (key) {
+            case ConsoleKey.UpArrow when state.ViewMode == DiffViewMode.List:
+                var upIdx = Math.Max(0, state.SelectedIndex - 1);
+                return state with { SelectedIndex = upIdx, ScrollOffset = renderer.ComputeScrollOffset(upIdx, state.DiffData.Files.Count, state.ScrollOffset) };
+            case ConsoleKey.DownArrow when state.ViewMode == DiffViewMode.List:
+                var downIdx = Math.Min(state.DiffData.Files.Count - 1, state.SelectedIndex + 1);
+                return state with { SelectedIndex = downIdx, ScrollOffset = renderer.ComputeScrollOffset(downIdx, state.DiffData.Files.Count, state.ScrollOffset) };
+            case ConsoleKey.LeftArrow:
+                if (state.ViewMode == DiffViewMode.Detail) return state with { ViewMode = DiffViewMode.List };
+                return state.Sources.Count > 1 && state.SourceIndex > 0
+                    ? state with { SourceIndex = state.SourceIndex - 1, SelectedIndex = 0, ScrollOffset = 0 }
+                    : state;
+            case ConsoleKey.RightArrow:
+                return state.Sources.Count > 1 && state.SourceIndex < state.Sources.Count - 1
+                    ? state with { SourceIndex = state.SourceIndex + 1, SelectedIndex = 0, ScrollOffset = 0 }
+                    : state;
+            default: return state;
         }
     }
 

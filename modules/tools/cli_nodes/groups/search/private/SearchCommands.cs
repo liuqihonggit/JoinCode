@@ -274,6 +274,35 @@ internal static class SearchCommands {
     }
 
     private static async Task<GrepOutcome> ScanWithRipgrepAsync(string rg, GrepQuery query, CancellationToken ct) {
+        var psi = BuildRipgrepStartInfo(rg, query);
+        using var process = Process.Start(psi) ?? throw new IOException($"无法启动 ripgrep: {rg}");
+        var hits = new List<GrepHit>();
+        var files = new List<string>();
+        var seenFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var matches = 0;
+        string? currentFile = null;
+
+        var stderrTask = process.StandardError.ReadToEndAsync(ct);
+        while (true) {
+            var line = await process.StandardOutput.ReadLineAsync(ct).ConfigureAwait(false);
+            if (line is null) break;
+            if (line.Length == 0) continue;
+            try {
+                using var document = JsonDocument.Parse(line);
+                ParseRipgrepEvent(document.RootElement, hits, files, seenFiles, ref matches, ref currentFile);
+            } catch (JsonException) {
+                // 单行 JSON 异常不应中断整次搜索，跳过该行继续读。
+            }
+        }
+        await process.WaitForExitAsync(ct).ConfigureAwait(false);
+        var stderr = await stderrTask.ConfigureAwait(false);
+        // rg 退出码: 0 有匹配 / 1 无匹配 / 2 出错；2 才需要报错。
+        if (process.ExitCode >= 2 && !string.IsNullOrWhiteSpace(stderr))
+            throw new IOException($"ripgrep 执行失败（exit={process.ExitCode}）：{stderr.Trim()}");
+        return new GrepOutcome(hits, files, matches);
+    }
+
+    private static ProcessStartInfo BuildRipgrepStartInfo(string rg, GrepQuery query) {
         var psi = new ProcessStartInfo(rg) {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -313,58 +342,38 @@ internal static class SearchCommands {
         psi.ArgumentList.Add("--");
         psi.ArgumentList.Add(query.Pattern);
         psi.ArgumentList.Add(query.Root);
+        return psi;
+    }
 
-        using var process = Process.Start(psi) ?? throw new IOException($"无法启动 ripgrep: {rg}");
-        var hits = new List<GrepHit>();
-        var files = new List<string>();
-        var seenFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var matches = 0;
-        string? currentFile = null;
-
-        var stderrTask = process.StandardError.ReadToEndAsync(ct);
-        while (true) {
-            var line = await process.StandardOutput.ReadLineAsync(ct).ConfigureAwait(false);
-            if (line is null) break;
-            if (line.Length == 0) continue;
-            try {
-                using var document = JsonDocument.Parse(line);
-                var root = document.RootElement;
-                var kind = root.TryGetProperty("type", out var type) ? type.GetString() : null;
-                if (kind is "begin" or "end") {
-                    if (kind == "begin" && root.TryGetProperty("data", out var data)
-                        && data.TryGetProperty("path", out var pathElement)) {
-                        currentFile = DecodePath(pathElement);
-                        if (currentFile is not null && seenFiles.Add(currentFile)) files.Add(currentFile);
-                    }
-                    continue;
-                }
-                if (kind is not ("match" or "context")) continue;
-                var payload = root.GetProperty("data");
-                var file = DecodePath(payload.GetProperty("path")) ?? currentFile;
-                if (file is null) continue;
-                if (seenFiles.Add(file)) files.Add(file);
-                var text = payload.TryGetProperty("lines", out var lines) && lines.TryGetProperty("text", out var textNode)
-                    ? textNode.GetString() ?? string.Empty
-                    : string.Empty;
-                var number = payload.TryGetProperty("line_number", out var numberNode) && numberNode.ValueKind == JsonValueKind.Number
-                    ? numberNode.GetInt32()
-                    : 0;
-                if (kind == "match") {
-                    matches++;
-                    hits.Add(new GrepHit(file, number, Trim(text), false));
-                } else {
-                    hits.Add(new GrepHit(file, number, Trim(text), true));
-                }
-            } catch (JsonException) {
-                // 单行 JSON 异常不应中断整次搜索，跳过该行继续读。
+    private static void ParseRipgrepEvent(
+        JsonElement root, List<GrepHit> hits, List<string> files, HashSet<string> seenFiles,
+        ref int matches, ref string? currentFile) {
+        var kind = root.TryGetProperty("type", out var type) ? type.GetString() : null;
+        if (kind is "begin" or "end") {
+            if (kind == "begin" && root.TryGetProperty("data", out var data)
+                && data.TryGetProperty("path", out var pathElement)) {
+                currentFile = DecodePath(pathElement);
+                if (currentFile is not null && seenFiles.Add(currentFile)) files.Add(currentFile);
             }
+            return;
         }
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-        var stderr = await stderrTask.ConfigureAwait(false);
-        // rg 退出码: 0 有匹配 / 1 无匹配 / 2 出错；2 才需要报错。
-        if (process.ExitCode >= 2 && !string.IsNullOrWhiteSpace(stderr))
-            throw new IOException($"ripgrep 执行失败（exit={process.ExitCode}）：{stderr.Trim()}");
-        return new GrepOutcome(hits, files, matches);
+        if (kind is not ("match" or "context")) return;
+        var payload = root.GetProperty("data");
+        var file = DecodePath(payload.GetProperty("path")) ?? currentFile;
+        if (file is null) return;
+        if (seenFiles.Add(file)) files.Add(file);
+        var text = payload.TryGetProperty("lines", out var lines) && lines.TryGetProperty("text", out var textNode)
+            ? textNode.GetString() ?? string.Empty
+            : string.Empty;
+        var number = payload.TryGetProperty("line_number", out var numberNode) && numberNode.ValueKind == JsonValueKind.Number
+            ? numberNode.GetInt32()
+            : 0;
+        if (kind == "match") {
+            matches++;
+            hits.Add(new GrepHit(file, number, Trim(text), false));
+        } else {
+            hits.Add(new GrepHit(file, number, Trim(text), true));
+        }
     }
 
     private static string Trim(string text) => text.TrimEnd('\r', '\n');

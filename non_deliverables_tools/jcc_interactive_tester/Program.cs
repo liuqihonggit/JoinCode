@@ -8,48 +8,14 @@ internal static class Program {
         var jccExe = args.Length > 0 ? args[0]
             : @"D:\project\w1\artifacts\bin\JoinCode\Debug\net10.0\jcc.exe";
 
-        var psi = new ProcessStartInfo {
-            FileName = jccExe,
-            Arguments = "--trust --await 180 --permission-mode bypass --force-interactive",
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-            WorkingDirectory = @"D:\project\w1"
-        };
-
-        psi.EnvironmentVariables["JCC_ENDPOINT"] = "https://apihub.agnes-ai.com/v1";
-        psi.EnvironmentVariables["AGNES_API_KEY"] = "sk-EiRSNKFnB9wJihmwJdVIVejHEW6UYUwEbKlgK4nC3WPw7tUL";
-        psi.EnvironmentVariables["JCC_VENDOR"] = "agnes";
-        psi.EnvironmentVariables["JCC_MODEL_ID"] = "agnes-2.0-flash";
-
+        var psi = CreateStartInfo(jccExe);
         using var p = Process.Start(psi)
             ?? throw new InvalidOperationException($"无法启动交互进程: {psi.FileName}");
 
         var readyTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var doneTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-
-        // 异步读 stdout — 直接输出到控制台
-        var stdoutTask = Task.Run(async () => {
-            var buf = new char[4096];
-            while (!cts.Token.IsCancellationRequested) {
-                var read = await p.StandardOutput.ReadAsync(buf, cts.Token).ConfigureAwait(false);
-                if (read == 0) break;
-                Console.Write(buf, 0, read);
-            }
-        }, cts.Token);
-
-        // 异步读 stderr — 检测生命周期标记 [READY]/[DONE]
-        var stderrTask = Task.Run(async () => {
-            string? line;
-            while ((line = await p.StandardError.ReadLineAsync(cts.Token).ConfigureAwait(false)) is not null) {
-                Console.WriteLine(line);
-                if (line.Contains("[AI助手] 就绪")) readyTcs.TrySetResult();
-                if (line.Contains("[AI对话结束]")) doneTcs.TrySetResult();
-            }
-        }, cts.Token);
+        var (stdoutTask, stderrTask) = StartPumps(p, cts.Token, readyTcs, doneTcs);
 
         // 等待 [READY]
         Console.WriteLine("========== 等待 REPL 就绪 ==========");
@@ -86,5 +52,50 @@ internal static class Program {
         await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
         Console.WriteLine($"\nEXIT: {p.ExitCode}");
         return p.ExitCode;
+    }
+
+    private static ProcessStartInfo CreateStartInfo(string jccExe)
+    {
+        var psi = new ProcessStartInfo {
+            FileName = jccExe,
+            Arguments = "--trust --await 180 --permission-mode bypass --force-interactive",
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+            WorkingDirectory = @"D:\project\w1"
+        };
+        psi.EnvironmentVariables["JCC_ENDPOINT"] = "https://apihub.agnes-ai.com/v1";
+        psi.EnvironmentVariables["AGNES_API_KEY"] = "sk-EiRSNKFnB9wJihmwJdVIVejHEW6UYUwEbKlgK4nC3WPw7tUL";
+        psi.EnvironmentVariables["JCC_VENDOR"] = "agnes";
+        psi.EnvironmentVariables["JCC_MODEL_ID"] = "agnes-2.0-flash";
+        return psi;
+    }
+
+    private static (Task StdoutTask, Task StderrTask) StartPumps(
+        Process process, CancellationToken token,
+        TaskCompletionSource readyTcs, TaskCompletionSource doneTcs)
+    {
+        // 异步读 stdout — 直接输出到控制台
+        var stdoutTask = Task.Run(async () => {
+            var buf = new char[4096];
+            while (!token.IsCancellationRequested) {
+                var read = await process.StandardOutput.ReadAsync(buf, token).ConfigureAwait(false);
+                if (read == 0) break;
+                Console.Write(buf, 0, read);
+            }
+        }, token);
+
+        // 异步读 stderr — 检测生命周期标记 [READY]/[DONE]
+        var stderrTask = Task.Run(async () => {
+            string? line;
+            while ((line = await process.StandardError.ReadLineAsync(token).ConfigureAwait(false)) is not null) {
+                Console.WriteLine(line);
+                if (line.Contains("[AI助手] 就绪")) readyTcs.TrySetResult();
+                if (line.Contains("[AI对话结束]")) doneTcs.TrySetResult();
+            }
+        }, token);
+        return (stdoutTask, stderrTask);
     }
 }

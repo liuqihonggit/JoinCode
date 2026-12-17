@@ -75,36 +75,8 @@ internal sealed partial class DshWebHost {
         DshStreamOpen open, Func<DshStreamItem, Task> send, CancellationToken cancellationToken) {
         GuiDiag.Log($"[DSH-WEB] stream open endpoint={open.Endpoint} id={open.StreamId}");
         switch (open.Endpoint) {
-            case "$events": {
-                // ready 首帧 + 挂接权限确认桥（后续 waterfall 帧走同一条流；连接关闭时 fail-closed 清挂起请求）
-                var clientId = Guid.NewGuid().ToString();
-                Func<JsonElement, Task> sendFrame = frame => send(Item(open.StreamId, frame));
-                _services.Approvals.Attach(sendFrame, clientId);
-                _services.Questions.Attach(sendFrame, clientId);
-                // goal/activation-changed 事件桥（TASK058 P2-B5）：activation 翻转即推 waterfall 帧
-                void OnGoalChanged(string sessionId, DshGoalDocument goal) {
-                    _ = sendFrame(JsonSerializer.SerializeToElement(new DshWaterfallFrame {
-                        Event = "goal/activation-changed",
-                        EventId = Guid.NewGuid().ToString("N"),
-                        AgentId = sessionId,
-                        Request = JsonSerializer.SerializeToElement(new DshGoalActivationChanged {
-                            SessionId = sessionId,
-                            Goal = new DshGoalActivation { Id = goal.Id, Revision = goal.Revision, Activation = goal.Activation },
-                        }, DshJsonContext.Default.DshGoalActivationChanged),
-                    }, DshJsonContext.Default.DshWaterfallFrame)).ContinueWith(
-                        static t => GuiDiag.Log($"[DSH-GOALS] activation frame send failed: {t.Exception?.Message}"),
-                        CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-                }
-                _services.Goals.GoalChanged += OnGoalChanged;
-                return ([Item(open.StreamId, JsonSerializer.SerializeToElement(new DshEventsReady {
-                    ClientId = clientId,
-                    Host = new DshHostInfo { Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) },
-                }, DshJsonContext.Default.DshEventsReady))], new DetachLease(() => {
-                    _services.Goals.GoalChanged -= OnGoalChanged;
-                    _services.Approvals.Detach();
-                    _services.Questions.Detach();
-                }), null);
-            }
+            case "$events":
+                return OpenEventsEndpoint(open, send);
             case "workspace/follow": {
                 var baseline = await _services.Workspaces.ReadBaselineAsync(cancellationToken);
                 return ([Item(open.StreamId, JsonSerializer.SerializeToElement(
@@ -151,6 +123,38 @@ internal sealed partial class DshWebHost {
                 GuiDiag.Log($"[DSH-WEB] stream endpoint unimplemented: {open.Endpoint}");
                 return ([], null, null);
         }
+    }
+
+    private (IReadOnlyList<DshStreamItem> Opening, IDisposable? Lease, Func<Task>? Ready) OpenEventsEndpoint(
+        DshStreamOpen open, Func<DshStreamItem, Task> send) {
+        // ready 首帧 + 挂接权限确认桥（后续 waterfall 帧走同一条流；连接关闭时 fail-closed 清挂起请求）
+        var clientId = Guid.NewGuid().ToString();
+        Func<JsonElement, Task> sendFrame = frame => send(Item(open.StreamId, frame));
+        _services.Approvals.Attach(sendFrame, clientId);
+        _services.Questions.Attach(sendFrame, clientId);
+        // goal/activation-changed 事件桥（TASK058 P2-B5）：activation 翻转即推 waterfall 帧
+        void OnGoalChanged(string sessionId, DshGoalDocument goal) {
+            _ = sendFrame(JsonSerializer.SerializeToElement(new DshWaterfallFrame {
+                Event = "goal/activation-changed",
+                EventId = Guid.NewGuid().ToString("N"),
+                AgentId = sessionId,
+                Request = JsonSerializer.SerializeToElement(new DshGoalActivationChanged {
+                    SessionId = sessionId,
+                    Goal = new DshGoalActivation { Id = goal.Id, Revision = goal.Revision, Activation = goal.Activation },
+                }, DshJsonContext.Default.DshGoalActivationChanged),
+            }, DshJsonContext.Default.DshWaterfallFrame)).ContinueWith(
+                static t => GuiDiag.Log($"[DSH-GOALS] activation frame send failed: {t.Exception?.Message}"),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        }
+        _services.Goals.GoalChanged += OnGoalChanged;
+        return ([Item(open.StreamId, JsonSerializer.SerializeToElement(new DshEventsReady {
+            ClientId = clientId,
+            Host = new DshHostInfo { Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) },
+        }, DshJsonContext.Default.DshEventsReady))], new DetachLease(() => {
+            _services.Goals.GoalChanged -= OnGoalChanged;
+            _services.Approvals.Detach();
+            _services.Questions.Detach();
+        }), null);
     }
 
     /// <summary>

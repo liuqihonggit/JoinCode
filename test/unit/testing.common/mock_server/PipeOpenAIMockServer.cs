@@ -350,63 +350,40 @@ public sealed class PipeOpenAIMockServer : IAsyncDisposable {
         var callId = $"call_{Guid.NewGuid():N}";
 
         var sb = new StringBuilder();
+        AppendToolCallStartChunk(sb, requestId, callId);
+        AppendToolCallArgumentsChunk(sb, requestId);
+        AppendToolCallFinishChunk(sb, requestId);
+        sb.AppendLine("data: [DONE]");
+        _logger.LogInformation("[MockServer] 返回流式 tool_calls: Bash cd (callId={CallId})", callId);
+        return new HttpResponse(200, sb.ToString(), "text/event-stream");
+    }
 
+    private void AppendToolCallStartChunk(StringBuilder sb, string requestId, string callId)
+    {
         // chunk 1: tool_calls 开始（id + function.name）
-        var startChunk = new MockChatCompletionResponse {
-            Id = requestId,
-            Object = "chat.completion.chunk",
-            Created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            Model = _options.Model,
-            Choices =
-            [
-                new MockChatChoice
-                {
-                    Index = 0,
-                    Delta = new MockChatDelta
-                    {
-                        ToolCalls =
-                        [
-                            new MockToolCallDelta
-                            {
-                                Index = 0,
-                                Id = callId,
-                                Type = "function",
-                                Function = new MockToolCallFunctionDelta { Name = "Bash", Arguments = "" }
-                            }
-                        ]
-                    }
-                }
-            ]
-        };
-        sb.AppendLine($"data: {JsonSerializer.Serialize(startChunk, MockServerJsonContext.Default.MockChatCompletionResponse)}");
+        AppendStreamChunk(sb, requestId, new MockChatDelta {
+            ToolCalls = [new MockToolCallDelta {
+                Index = 0,
+                Id = callId,
+                Type = "function",
+                Function = new MockToolCallFunctionDelta { Name = "Bash", Arguments = "" }
+            }]
+        });
+    }
 
+    private void AppendToolCallArgumentsChunk(StringBuilder sb, string requestId)
+    {
         // chunk 2: function.arguments
-        var argsChunk = new MockChatCompletionResponse {
-            Id = requestId,
-            Object = "chat.completion.chunk",
-            Created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            Model = _options.Model,
-            Choices =
-            [
-                new MockChatChoice
-                {
-                    Index = 0,
-                    Delta = new MockChatDelta
-                    {
-                        ToolCalls =
-                        [
-                            new MockToolCallDelta
-                            {
-                                Index = 0,
-                                Function = new MockToolCallFunctionDelta { Arguments = "{\"command\":\"cd\"}" }
-                            }
-                        ]
-                    }
-                }
-            ]
-        };
-        sb.AppendLine($"data: {JsonSerializer.Serialize(argsChunk, MockServerJsonContext.Default.MockChatCompletionResponse)}");
+        AppendStreamChunk(sb, requestId, new MockChatDelta {
+            ToolCalls = [new MockToolCallDelta {
+                Index = 0,
+                Function = new MockToolCallFunctionDelta { Arguments = "{\"command\":\"cd\"}" }
+            }]
+        });
+    }
 
+    private void AppendToolCallFinishChunk(StringBuilder sb, string requestId)
+    {
         // chunk 3: finish_reason = tool_calls
         var finishChunk = new MockChatCompletionResponse {
             Id = requestId,
@@ -424,11 +401,18 @@ public sealed class PipeOpenAIMockServer : IAsyncDisposable {
             ]
         };
         sb.AppendLine($"data: {JsonSerializer.Serialize(finishChunk, MockServerJsonContext.Default.MockChatCompletionResponse)}");
+    }
 
-        sb.AppendLine("data: [DONE]");
-
-        _logger.LogInformation("[MockServer] 返回流式 tool_calls: Bash cd (callId={CallId})", callId);
-        return new HttpResponse(200, sb.ToString(), "text/event-stream");
+    private void AppendStreamChunk(StringBuilder sb, string requestId, MockChatDelta delta)
+    {
+        var chunk = new MockChatCompletionResponse {
+            Id = requestId,
+            Object = "chat.completion.chunk",
+            Created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            Model = _options.Model,
+            Choices = [new MockChatChoice { Index = 0, Delta = delta }]
+        };
+        sb.AppendLine($"data: {JsonSerializer.Serialize(chunk, MockServerJsonContext.Default.MockChatCompletionResponse)}");
     }
 
     private HttpResponse HandleNonStreamingFinalResponse(JsonElement root) {

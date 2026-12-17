@@ -287,97 +287,88 @@ public sealed class EngineApplicationBuilder {
     /// </summary>
     private static async Task<WorkflowConfig> LoadHubConfigAsync(IFileSystem fs, CommandLineOptions options, IModelConfigLoader? modelConfigLoader = null) {
         const string hubEndpoint = "http://localhost:3457";
-
-        // 只加载 settings.json 的 current 部分（UI 偏好等），不加载 vendor 部分
         var swSettings = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.Settings");
         var settings = await Core.Configuration.ConfigLoader.LoadSettingsJsonAsync(fs).ConfigureAwait(false);
         swSettings?.Stop();
-
-        // 生成 Agent ID 并向 Hub 服务端注册
         var agentId = $"agent-{Guid.NewGuid():N}"[..16];
         var swReg = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.RegisterAgent(HTTP)");
         await RegisterAgentAsync(hubEndpoint, agentId).ConfigureAwait(false);
         swReg?.Stop();
-
-        // 构造使用 Hub 协议的简化 WorkflowConfig
-        var config = new WorkflowConfig {
-            Provider = new ProviderConfig {
-                Vendor = "hub",
-                Protocol = ProtocolKind.Hub.ToValue(),
-                Endpoint = hubEndpoint,
-                ApiKey = string.Empty,
-                ModelId = string.Empty,
-                Definition = null,
-                AgentId = agentId,
-            }
-        };
-
-        // 应用非 Provider 相关的 settings.current 配置（UI 偏好、行为开关等）
-        if (settings is not null) {
-            config = config with { FastMode = settings.Current?.FastMode ?? false };
-            config = config with { Language = settings.Current?.Language };
-            config = config with { OutputStyle = settings.Current?.OutputStyle };
-            config = config with { AutoMemoryEnabled = settings.Current?.AutoMemoryEnabled ?? true };
-            config = config with { AutoDreamEnabled = settings.Current?.AutoDreamEnabled ?? true };
-            config = config with { CleanupPeriodDays = settings.Current?.CleanupPeriodDays ?? 30 };
-            config = config with { ShowTurnDuration = settings.Current?.ShowTurnDuration ?? true };
-            config = config with { PermissionExplainerEnabled = settings.Current?.PermissionExplainerEnabled ?? true };
-            config = config with { MemoryAutoRecallEnabled = settings.Current?.MemoryAutoRecallEnabled ?? true };
-            config = config with { AutoCompactEnabled = settings.Current?.AutoCompactEnabled ?? true };
-            config = config with { FileCheckpointingEnabled = settings.Current?.FileCheckpointingEnabled ?? true };
-
-            // 注入 settings.env 到环境变量
-            Core.Configuration.SettingsMapper.InjectEnvFromSettings(settings);
-
-            if (settings.Current?.DebugLog == true) {
-                Diag.EnableDebugLog();
-            }
-        }
-
-        // 沙箱配置与策略锁不从 Hub 协议走：Hub 只托管 Provider，sandbox 安全语义必须与本机 settings/flag/policy 同源
+        var config = BuildHubBaseConfig(hubEndpoint, agentId);
+        if (settings is not null) config = ApplyHubSettings(config, settings);
         var swSandbox = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.ApplySandboxConfig");
-        config = await Core.Configuration.ConfigLoader.ApplySandboxConfigAsync(
-            config, fs, options.Settings).ConfigureAwait(false);
+        config = await Core.Configuration.ConfigLoader.ApplySandboxConfigAsync(config, fs, options.Settings).ConfigureAwait(false);
         swSandbox?.Stop();
-
-        // 先从 /config/default 获取供应商配置与当前 profile：Hub 的 currentProfile 是用户选择，
-        // /v1/models 的第一个模型只是注册表顺序 —— 用后者会显示 openai/gpt-4o-mini，而 Hub 实际在 deepseek。
         var swCfgDefault = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.FetchConfigDefault(HTTP)");
-        HubConfigDefaultResponse? hubConfig = null;
+        var hubConfig = await TryFetchHubConfigDefaultAsync().ConfigureAwait(false);
+        swCfgDefault?.Stop();
+        var configuredModel = ResolveHubConfiguredModel(options, settings, hubConfig);
+        var swModels = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.FetchModels(HTTP)");
+        config = await FetchHubModelsWithErrorsAsync(config, configuredModel, modelConfigLoader, options.Vendor, !string.IsNullOrWhiteSpace(options.Model), string.IsNullOrWhiteSpace(options.Vendor) ? hubConfig?.CurrentProfile : null).ConfigureAwait(false);
+        swModels?.Stop();
+        if (hubConfig is not null) await WriteHubConfigDefaultAsync(fs, settings, hubConfig).ConfigureAwait(false);
+        return await FinalizeHubConfigAsync(fs, config, options).ConfigureAwait(false);
+    }
+
+    private static WorkflowConfig BuildHubBaseConfig(string hubEndpoint, string agentId) => new WorkflowConfig {
+        Provider = new ProviderConfig {
+            Vendor = "hub",
+            Protocol = ProtocolKind.Hub.ToValue(),
+            Endpoint = hubEndpoint,
+            ApiKey = string.Empty,
+            ModelId = string.Empty,
+            Definition = null,
+            AgentId = agentId,
+        }
+    };
+
+    private static WorkflowConfig ApplyHubSettings(WorkflowConfig config, SettingsJson settings) {
+        config = config with {
+            FastMode = settings.Current?.FastMode ?? false,
+            Language = settings.Current?.Language,
+            OutputStyle = settings.Current?.OutputStyle,
+            AutoMemoryEnabled = settings.Current?.AutoMemoryEnabled ?? true,
+            AutoDreamEnabled = settings.Current?.AutoDreamEnabled ?? true,
+            CleanupPeriodDays = settings.Current?.CleanupPeriodDays ?? 30,
+            ShowTurnDuration = settings.Current?.ShowTurnDuration ?? true,
+            PermissionExplainerEnabled = settings.Current?.PermissionExplainerEnabled ?? true,
+            MemoryAutoRecallEnabled = settings.Current?.MemoryAutoRecallEnabled ?? true,
+            AutoCompactEnabled = settings.Current?.AutoCompactEnabled ?? true,
+            FileCheckpointingEnabled = settings.Current?.FileCheckpointingEnabled ?? true,
+        };
+        Core.Configuration.SettingsMapper.InjectEnvFromSettings(settings);
+        if (settings.Current?.DebugLog == true) Diag.EnableDebugLog();
+        return config;
+    }
+
+    private static async Task<HubConfigDefaultResponse?> TryFetchHubConfigDefaultAsync() {
         try {
-            hubConfig = await FetchHubConfigDefaultAsync().ConfigureAwait(false);
+            return await FetchHubConfigDefaultAsync().ConfigureAwait(false);
         } catch (Exception ex) {
             Diag.WriteLine($"[HUB] 从服务端获取供应商配置失败: {ex.Message}");
+            return null;
         }
-        swCfgDefault?.Stop();
+    }
 
-        // 从服务端 /v1/models 获取可用模型列表：CLI 显式 --model 优先于 settings 里的历史模型，
-        // 且显式指定必须命中 —— 静默回退会让请求发往用户没选的模型
-        var explicitModel = !string.IsNullOrWhiteSpace(options.Model);
+    private static string? ResolveHubConfiguredModel(CommandLineOptions options, SettingsJson? settings, HubConfigDefaultResponse? hubConfig) {
+        if (!string.IsNullOrWhiteSpace(options.Model)) return options.Model;
         var preferredProvider = string.IsNullOrWhiteSpace(options.Vendor) ? hubConfig?.CurrentProfile : null;
-        var configuredModel = explicitModel
-            ? options.Model
-            : settings is not null && settings.TryGetActiveProfile(out var activeProfile) && !string.IsNullOrWhiteSpace(activeProfile.Model)
-                ? activeProfile.Model
-                : GetHubCurrentModel(hubConfig, preferredProvider);
-        var swModels = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.FetchModels(HTTP)");
+        if (settings is not null && settings.TryGetActiveProfile(out var activeProfile) && !string.IsNullOrWhiteSpace(activeProfile.Model))
+            return activeProfile.Model;
+        return GetHubCurrentModel(hubConfig, preferredProvider);
+    }
+
+    private static async Task<WorkflowConfig> FetchHubModelsWithErrorsAsync(WorkflowConfig config, string? configuredModel, IModelConfigLoader? modelConfigLoader, string? vendor, bool explicitModel, string? preferredProvider) {
         try {
-            config = await FetchHubModelsAsync(config, configuredModel, modelConfigLoader, options.Vendor, explicitModel, preferredProvider).ConfigureAwait(false);
+            return await FetchHubModelsAsync(config, configuredModel, modelConfigLoader, vendor, explicitModel, preferredProvider).ConfigureAwait(false);
         } catch (ArgumentException ex) {
-            // 参数问题（如 --vendor 不存在）不是端点故障，报原文即可
             throw new InvalidOperationException(ex.Message, ex);
         } catch (Exception ex) {
             throw new InvalidOperationException($"Hub /v1/models 端点不可达: {ex.Message}", ex);
         }
-        swModels?.Stop();
+    }
 
-        // 首次启动写本地 vendor 配置 — 必须在模型拉取之后：/config/default 的 vendor.models 来自 Hub 目录，
-        // 早于拉取会写进空模型列表。
-        if (hubConfig is not null) {
-            await WriteHubConfigDefaultAsync(fs, settings, hubConfig).ConfigureAwait(false);
-        }
-
-        // 加载规则文件
+    private static async Task<WorkflowConfig> FinalizeHubConfigAsync(IFileSystem fs, WorkflowConfig config, CommandLineOptions options) {
         var swRules = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.LoadRules");
         var projectDir = fs.GetCurrentDirectory();
         await using var rulesLoader = new Core.Configuration.ProjectRulesLoader(fs);
@@ -385,16 +376,9 @@ public sealed class EngineApplicationBuilder {
         var externalRulesLoader = new Core.Configuration.ExternalRulesLoader(fs);
         var externalRules = await externalRulesLoader.LoadProjectRulesAsync(projectDir).ConfigureAwait(false);
         swRules?.Stop();
-
-        config = config with {
-            ProjectRules = projectRules,
-            ExternalRules = externalRules
-        };
-
-        // Pipe 模式
+        config = config with { ProjectRules = projectRules, ExternalRules = externalRules };
         if (options.IsPipeMode)
             config = config with { PipeEndpoint = new PipeTransportConfig { PipeName = options.PipeName ?? throw new InvalidOperationException("PipeName required in pipe mode") } };
-
         return config;
     }
 

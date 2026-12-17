@@ -302,7 +302,6 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
     /// </summary>
     private async Task RunPollLoopAsync(CancellationToken ct) {
         _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 轮询循环已启动");
-
         while (!ct.IsCancellationRequested && _run.IsRunning != 0) {
             try {
                 if (_run.EnvironmentId is null) {
@@ -310,99 +309,70 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
                     await Task.Delay(_deps.Options.ErrorRetryBaseDelayMs, ct).ConfigureAwait(false);
                     continue;
                 }
-
-                // at-capacity 心跳模式 — 对齐 TS 端
                 if (_run.CurrentTransport is not null && _run.CurrentWorkId is not null) {
                     await RunAtCapacityHeartbeatAsync(ct).ConfigureAwait(false);
                     continue;
                 }
-
-                // 轮询工作 — 对齐 TS 端: pollForWork(envId, envSecret, signal, pollConfig.reclaim_older_than_ms)
                 var work = await _deps.ApiClient.PollForWorkAsync(_run.EnvironmentId, ct, _deps.Options.ReclaimOlderThanMs).ConfigureAwait(false);
-
-                // 重置错误计数
                 _run.ConsecutiveErrors = 0;
                 _run.FirstErrorTime = null;
-
                 if (work is null) {
-                    // 无可用工作，空闲等待
-                    var idleDelay = _deps.Options.IdlePollIntervalMs;
-                    await Task.Delay(idleDelay, ct).ConfigureAwait(false);
+                    await Task.Delay(_deps.Options.IdlePollIntervalMs, ct).ConfigureAwait(false);
                     continue;
                 }
-
-                // 处理工作项
                 await HandleWorkItemAsync(work, ct).ConfigureAwait(false);
             } catch (BridgeFatalError ex) {
                 _deps.Logger?.LogError(ex, "[BridgeWorkPollLoop] 致命错误: {Message}", ex.Message);
                 FatalError?.Invoke(this, new BridgePollErrorEventArgs(ex, "poll_fatal"));
-
-                // 404 = 环境丢失，尝试重注册
                 if (ex.StatusCode == 404) {
                     await HandleEnvironmentLostAsync(ct).ConfigureAwait(false);
                     continue;
                 }
-
-                // 其他致命错误，停止循环
                 break;
             } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
                 break;
             } catch (Exception ex) {
-                _run.ConsecutiveErrors++;
-                var now = _deps.Clock.GetUtcNow();
-
-                // 对齐 TS 端: 系统休眠检测 — 如果上次错误间隔远超最大退避延迟，重置预算
-                if (_run.LastErrorTime != DateTime.MinValue &&
-                    (now - _run.LastErrorTime) > TimeSpan.FromMilliseconds(_deps.Options.ErrorRetryMaxDelayMs * 2)) {
-                    _deps.Logger?.LogDebug("[BridgeWorkPollLoop] 检测到系统休眠，重置轮询错误预算");
-                    _run.ConsecutiveErrors = 0;
-                    _run.FirstErrorTime = null;
-                }
-
-                _run.LastErrorTime = now;
-
-                // 对齐 TS 端: 首次错误记录时间
-                if (_run.FirstErrorTime is null) {
-                    _run.FirstErrorTime = now;
-                }
-
-                // 对齐 TS 端: 连续失败超过 15 分钟则放弃
-                var elapsed = now - _run.FirstErrorTime;
-                if (elapsed >= PollErrorGiveUp) {
-                    _deps.Logger?.LogError("[BridgeWorkPollLoop] 轮询连续失败超过 {GiveUpMin} 分钟，放弃",
-                        PollErrorGiveUp.TotalMinutes);
-                    FatalError?.Invoke(this, new BridgePollErrorEventArgs(
-                        new BridgeFatalError("Poll failures exceeded give-up threshold"), "poll_give_up"));
-                    break;
-                }
-
-                var delay = CalculateErrorDelay(_run.ConsecutiveErrors);
-                _deps.Logger?.LogWarning(ex,
-                    "[BridgeWorkPollLoop] 轮询错误（第 {Count} 次，已持续 {Elapsed}s），{Delay}ms 后重试",
-                    _run.ConsecutiveErrors, (int)elapsed.Value.TotalSeconds, delay);
-
-                StateChanged?.Invoke(this, new BridgePollStateEventArgs("error"));
-
-                try {
-                    // 对齐 TS 端: 错误退避期间发送心跳，防止工作项租约过期
-                    if (_run.EnvironmentId is not null && _run.CurrentWorkId is not null) {
-                        try {
-                            await _deps.ApiClient.HeartbeatWorkAsync(
-                                _run.EnvironmentId, _run.CurrentWorkId, _run.CurrentIngressToken, ct).ConfigureAwait(false);
-                        } catch (Exception ex2) {
-                            // best-effort: 心跳失败不阻塞退避
-                            _deps.Logger?.LogDebug(ex2, "[BridgeWorkPollLoop] 退避期间心跳失败");
-                        }
-                    }
-
-                    await Task.Delay(delay, ct).ConfigureAwait(false);
-                } catch (OperationCanceledException) {
-                    break;
-                }
+                if (await HandlePollExceptionAsync(ex, ct).ConfigureAwait(false)) break;
             }
         }
-
         _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 轮询循环已停止");
+    }
+
+    private async Task<bool> HandlePollExceptionAsync(Exception ex, CancellationToken ct) {
+        _run.ConsecutiveErrors++;
+        var now = _deps.Clock.GetUtcNow();
+        // 对齐 TS 端: 系统休眠检测 — 如果上次错误间隔远超最大退避延迟，重置预算
+        if (_run.LastErrorTime != DateTime.MinValue &&
+            (now - _run.LastErrorTime) > TimeSpan.FromMilliseconds(_deps.Options.ErrorRetryMaxDelayMs * 2)) {
+            _deps.Logger?.LogDebug("[BridgeWorkPollLoop] 检测到系统休眠，重置轮询错误预算");
+            _run.ConsecutiveErrors = 0;
+            _run.FirstErrorTime = null;
+        }
+        _run.LastErrorTime = now;
+        _run.FirstErrorTime ??= now;
+        var elapsed = now - _run.FirstErrorTime;
+        if (elapsed >= PollErrorGiveUp) {
+            _deps.Logger?.LogError("[BridgeWorkPollLoop] 轮询连续失败超过 {GiveUpMin} 分钟，放弃", PollErrorGiveUp.TotalMinutes);
+            FatalError?.Invoke(this, new BridgePollErrorEventArgs(new BridgeFatalError("Poll failures exceeded give-up threshold"), "poll_give_up"));
+            return true;
+        }
+        var delay = CalculateErrorDelay(_run.ConsecutiveErrors);
+        _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 轮询错误（第 {Count} 次，已持续 {Elapsed}s），{Delay}ms 后重试",
+            _run.ConsecutiveErrors, (int)elapsed.Value.TotalSeconds, delay);
+        StateChanged?.Invoke(this, new BridgePollStateEventArgs("error"));
+        try {
+            if (_run.EnvironmentId is not null && _run.CurrentWorkId is not null) {
+                try {
+                    await _deps.ApiClient.HeartbeatWorkAsync(_run.EnvironmentId, _run.CurrentWorkId, _run.CurrentIngressToken, ct).ConfigureAwait(false);
+                } catch (Exception ex2) {
+                    _deps.Logger?.LogDebug(ex2, "[BridgeWorkPollLoop] 退避期间心跳失败");
+                }
+            }
+            await Task.Delay(delay, ct).ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            return true;
+        }
+        return false;
     }
 
     /// <summary>

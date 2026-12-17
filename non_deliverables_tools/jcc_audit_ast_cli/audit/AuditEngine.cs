@@ -126,6 +126,15 @@ public sealed partial class AuditEngine {
         await loadTask.ConfigureAwait(false);
         await Task.WhenAll(consumerTasks).ConfigureAwait(false);
         analyzeSw.Stop();
+        return BuildFastAuditReport(slnxPath, projectResults, disposableIssues, analyzeSw, totalSw);
+    }
+
+    private AuditReport BuildFastAuditReport(
+        string slnxPath,
+        ConcurrentBag<ProjectAuditResult> projectResults,
+        ConcurrentBag<DisposableConsistencyInfo> disposableIssues,
+        System.Diagnostics.Stopwatch analyzeSw,
+        System.Diagnostics.Stopwatch totalSw) {
         Console.WriteLine($"  [统计] 分析+Disposable 检测完成，耗时: {analyzeSw.Elapsed.TotalSeconds:F1}s");
 
         var disposableIssueList = disposableIssues.ToList();
@@ -136,7 +145,6 @@ public sealed partial class AuditEngine {
         }
 
         var disposableResults = BuildDisposableAuditResults(disposableIssueList);
-
         var results = projectResults.ToList();
         results.AddRange(disposableResults);
         totalSw.Stop();
@@ -216,105 +224,19 @@ public sealed partial class AuditEngine {
         var totalSw = System.Diagnostics.Stopwatch.StartNew();
         var projectPaths = await SlnxParser.ParseProjectPaths(slnxPath).ConfigureAwait(false);
         Console.WriteLine($"  .slnx 包含 {projectPaths.Count} 个项目");
-
-        // 过滤掉 Generator 项目和测试项目
         var filteredPaths = projectPaths
             .Where(p => !p.Contains("Generator", StringComparison.Ordinal))
             .Where(p => !skipTests || !IsTestProjectPath(p))
             .ToList();
-
-        // 创建单个 workspace，所有项目共享
         var msbuildProps = CreateMsBuildProps();
         using var workspace = MSBuildWorkspace.Create(msbuildProps);
         workspace.SkipUnrecognizedProjects = true;
         workspace.LoadMetadataForReferencedProjects = false;
-
-        // 阶段1：加载所有项目到 workspace（串行，MSBuildWorkspace 非线程安全）
-        // MSBuildWorkspace 会自动加载依赖项目，需跳过已加载的
-        var projects = new List<Project>();
-        var loadSw = System.Diagnostics.Stopwatch.StartNew();
-        var loadedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        // 先收集当前 workspace 已有的项目（理论上为空，但防御性编程）
-        foreach (var p in workspace.CurrentSolution.Projects) {
-            if (p.FilePath is not null)
-                loadedPaths.Add(p.FilePath);
-        }
-
-        foreach (var projectPath in filteredPaths) {
-            if (ct.IsCancellationRequested) break;
-
-            // 跳过已加载的项目（可能作为依赖被自动加载）
-            var fullPath = Path.GetFullPath(projectPath);
-            if (loadedPaths.Contains(fullPath)) {
-                // 从 workspace 中获取已加载的项目
-                var existing = workspace.CurrentSolution.Projects
-                    .FirstOrDefault(p => p.FilePath is not null &&
-                        string.Equals(Path.GetFullPath(p.FilePath), fullPath, StringComparison.OrdinalIgnoreCase));
-                if (existing is not null)
-                    projects.Add(existing);
-                continue;
-            }
-
-            try {
-                var project = await workspace.OpenProjectAsync(projectPath, cancellationToken: ct);
-                projects.Add(project);
-
-                // 记录此次加载引入的所有新项目（依赖项）
-                foreach (var p in workspace.CurrentSolution.Projects) {
-                    if (p.FilePath is not null)
-                        loadedPaths.Add(Path.GetFullPath(p.FilePath));
-                }
-            } catch (Exception ex) {
-                Console.Error.WriteLine($"  加载项目失败: {Path.GetFileName(projectPath)} - {ex.Message}");
-            }
-        }
-        loadSw.Stop();
-        Console.WriteLine($"  [统计] 项目加载完成 ({projects.Count}/{filteredPaths.Count})，耗时: {loadSw.Elapsed.TotalSeconds:F1}s");
-
-        // 阶段2：并行编译+分析
+        var projects = await LoadAuditProjectsAsync(filteredPaths, workspace, ct).ConfigureAwait(false);
         var projectResults = await ProcessProjectsParallelAsync(projects, ct);
-
-        // 阶段3：DI 循环依赖检测（跨项目）
-        var cycles = await DetectDiCyclesAsync(projects, ct);
-        if (cycles.Count > 0) {
-            Console.WriteLine($"  发现 {cycles.Count} 个 DI 循环依赖:");
-            foreach (var cycle in cycles) {
-                Console.WriteLine($"    循环: {string.Join(" → ", cycle.Path)}");
-            }
-        }
-
-        // 将循环结果作为虚拟 "DI Cycles" 项目结果前置
-        var cycleResults = BuildCycleAuditResults(cycles);
-        projectResults = [.. cycleResults, .. projectResults];
-
-        // 阶段4：胖构造函数检测（参数 > 阈值，建议中间件模式重构）
-        var fatCtors = await DetectFatConstructorsAsync(projects, ct);
-        if (fatCtors.Count > 0) {
-            Console.WriteLine($"  发现 {fatCtors.Count} 个胖构造函数（参数 > {ConstructorParamCounter.DefaultThreshold}）:");
-            foreach (var fc in fatCtors.OrderByDescending(c => c.ParameterCount).Take(10)) {
-                Console.WriteLine($"    [{fc.ParameterCount}] {fc.ClassName} - {fc.ConstructorSignature}");
-            }
-        }
-
-        var fatCtorResults = BuildFatCtorAuditResults(fatCtors);
-        projectResults = [.. fatCtorResults, .. projectResults];
-
-        // 阶段5：IDisposable/IAsyncDisposable 一致性检测
-        var disposableIssues = await DetectDisposableConsistencyAsync(projects, ct);
-        if (disposableIssues.Count > 0) {
-            Console.WriteLine($"  发现 {disposableIssues.Count} 个 IDisposable 一致性问题:");
-            foreach (var di in disposableIssues) {
-                Console.WriteLine($"    [{di.RuleId}] {di.TypeName}: {di.Message}");
-            }
-        }
-
-        var disposableResults = BuildDisposableAuditResults(disposableIssues);
-        projectResults = [.. disposableResults, .. projectResults];
-
+        projectResults = await RunAdditionalAuditsAsync(projects, projectResults, ct).ConfigureAwait(false);
         totalSw.Stop();
         Console.WriteLine($"审计完成，耗时: {totalSw.Elapsed.TotalSeconds:F1}s");
-
         return new AuditReport {
             TargetPath = slnxPath,
             Timestamp = DateTime.UtcNow,
@@ -322,5 +244,60 @@ public sealed partial class AuditEngine {
             TotalDiagnostics = projectResults.Sum(r => r.TotalDiagnostics),
             Projects = projectResults,
         };
+    }
+
+    private async Task<List<Project>> LoadAuditProjectsAsync(List<string> filteredPaths, MSBuildWorkspace workspace, CancellationToken ct) {
+        var projects = new List<Project>();
+        var loadSw = System.Diagnostics.Stopwatch.StartNew();
+        var loadedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in workspace.CurrentSolution.Projects) {
+            if (p.FilePath is not null) loadedPaths.Add(p.FilePath);
+        }
+        foreach (var projectPath in filteredPaths) {
+            if (ct.IsCancellationRequested) break;
+            var fullPath = Path.GetFullPath(projectPath);
+            if (loadedPaths.Contains(fullPath)) {
+                var existing = workspace.CurrentSolution.Projects.FirstOrDefault(p => p.FilePath is not null &&
+                    string.Equals(Path.GetFullPath(p.FilePath), fullPath, StringComparison.OrdinalIgnoreCase));
+                if (existing is not null) projects.Add(existing);
+                continue;
+            }
+            try {
+                var project = await workspace.OpenProjectAsync(projectPath, cancellationToken: ct).ConfigureAwait(false);
+                projects.Add(project);
+                foreach (var p in workspace.CurrentSolution.Projects) {
+                    if (p.FilePath is not null) loadedPaths.Add(Path.GetFullPath(p.FilePath));
+                }
+            } catch (Exception ex) {
+                Console.Error.WriteLine($"  加载项目失败: {Path.GetFileName(projectPath)} - {ex.Message}");
+            }
+        }
+        loadSw.Stop();
+        Console.WriteLine($"  [统计] 项目加载完成 ({projects.Count}/{filteredPaths.Count})，耗时: {loadSw.Elapsed.TotalSeconds:F1}s");
+        return projects;
+    }
+
+    private async Task<List<ProjectAuditResult>> RunAdditionalAuditsAsync(List<Project> projects, List<ProjectAuditResult> projectResults, CancellationToken ct) {
+        var cycles = await DetectDiCyclesAsync(projects, ct).ConfigureAwait(false);
+        if (cycles.Count > 0) {
+            Console.WriteLine($"  发现 {cycles.Count} 个 DI 循环依赖:");
+            foreach (var cycle in cycles) Console.WriteLine($"    循环: {string.Join(" → ", cycle.Path)}");
+        }
+        projectResults = [.. BuildCycleAuditResults(cycles), .. projectResults];
+        var fatCtors = await DetectFatConstructorsAsync(projects, ct).ConfigureAwait(false);
+        if (fatCtors.Count > 0) {
+            Console.WriteLine($"  发现 {fatCtors.Count} 个胖构造函数（参数 > {ConstructorParamCounter.DefaultThreshold}）:");
+            foreach (var fc in fatCtors.OrderByDescending(c => c.ParameterCount).Take(10)) {
+                Console.WriteLine($"    [{fc.ParameterCount}] {fc.ClassName} - {fc.ConstructorSignature}");
+            }
+        }
+        projectResults = [.. BuildFatCtorAuditResults(fatCtors), .. projectResults];
+        var disposableIssues = await DetectDisposableConsistencyAsync(projects, ct).ConfigureAwait(false);
+        if (disposableIssues.Count > 0) {
+            Console.WriteLine($"  发现 {disposableIssues.Count} 个 IDisposable 一致性问题:");
+            foreach (var di in disposableIssues) Console.WriteLine($"    [{di.RuleId}] {di.TypeName}: {di.Message}");
+        }
+        projectResults = [.. BuildDisposableAuditResults(disposableIssues), .. projectResults];
+        return projectResults;
     }
 }

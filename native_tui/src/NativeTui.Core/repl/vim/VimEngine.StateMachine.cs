@@ -306,147 +306,59 @@ public sealed partial class VimEngine {
     /// idle/count 共用的命令入口 — 基准 transitions.ts:98-200 handleNormalInput 全集：
     /// 算子/motion/find/g/r/indent 前缀进入子状态；~ x J p P D C Y G . ; , u i I a A o O 直接执行。
     /// </summary>
-    private (VimCommand? Next, bool Executed) HandleNormalInput(string input, int count, List<VimEffect> effects)
-    {
-        if (TryOperatorKey(input, out var op))
-        {
-            return (VimCommand.OfOperator(op, count), false);
-        }
-
-        if (input.Length == 1 && VimMotions.TryResolveSimpleKey(input[0], out var motion))
-        {
+    private (VimCommand? Next, bool Executed) HandleNormalInput(string input, int count, List<VimEffect> effects) {
+        var prefix = TryBuildPrefixCommand(input, count);
+        if (prefix.Handled) return (prefix.Next, false);
+        if (input.Length == 1 && VimMotions.TryResolveSimpleKey(input[0], out var motion)) {
             MoveCursorTo(VimMotions.Resolve(_text, _offset, motion, count, WrapWidth), effects);
             return (null, true);
         }
-
-        if (TryFindKey(input, out var findKind))
-        {
-            return (VimCommand.OfFind(findKind, count), false);
-        }
-
-        if (input == "g")
-        {
-            return (VimCommand.OfG(count), false);
-        }
-
-        if (input == "r")
-        {
-            return (VimCommand.OfReplace(count), false);
-        }
-
-        if (input == ">" || input == "<")
-        {
-            return (VimCommand.OfIndent(ParseIndentDirection(input), count), false);
-        }
-
-        if (input == "~")
-        {
-            ExecuteToggleCase(count, effects);
-            return (null, true);
-        }
-
-        if (input == "x")
-        {
-            ExecuteX(count, effects);
-            return (null, true);
-        }
-
-        if (input == "J")
-        {
-            ExecuteJoin(count, effects);
-            return (null, true);
-        }
-
-        if (input is "p" or "P")
-        {
-            ExecutePaste(after: input == "p", count, effects);
-            return (null, true);
-        }
-
-        if (input == "D")
-        {
-            ExecuteOperatorMotion(VimOperator.Delete, VimMotion.LineEnd, 1, effects); // 基准 138：count 固定 1
-            return (null, true);
-        }
-
-        if (input == "C")
-        {
-            ExecuteOperatorMotion(VimOperator.Change, VimMotion.LineEnd, 1, effects); // 基准 141：count 固定 1
-            return (null, true);
-        }
-
-        if (input == "Y")
-        {
-            ExecuteLineOp(VimOperator.Yank, count, effects); // 基准 144：Y = yy 语义（非 vim 原生 y$）
-            return (null, true);
-        }
-
-        if (input == "G")
-        {
-            // 基准 146-158：count=1 语义为无 count → 末行首；否则第 N 行首
-            MoveCursorTo(
-                count == 1 ? VimMotions.LastLineStart(_text) : VimMotions.GoToLine(_text, count),
-                effects);
-            return (null, true);
-        }
-
-        if (input == ".")
-        {
-            ReplayLastChange(effects);
-            return (null, true);
-        }
-
-        if (input is ";" or ",")
-        {
-            RepeatFind(reverse: input == ",", count, effects);
-            return (null, true);
-        }
-
-        if (input == "u")
-        {
-            effects.Add(VimEffect.Undo()); // 基准 165-167：undo 委托宿主（props.onUndo）
-            return (null, true);
-        }
-
-        if (input == "i")
-        {
-            EnterInsertAt(_offset, effects);
-            return (null, true);
-        }
-
-        if (input == "I")
-        {
-            EnterInsertAt(VimMotions.FirstNonBlank(_text, _offset), effects);
-            return (null, true);
-        }
-
-        if (input == "a")
-        {
-            // 基准 177-186：光标在末尾不动，否则右移一 grapheme 后进 INSERT
-            var target = _offset >= _text.Length ? _offset : VimMotions.NextGraphemeStart(_text, _offset);
-            EnterInsertAt(target, effects);
-            return (null, true);
-        }
-
-        if (input == "A")
-        {
-            EnterInsertAt(VimMotions.LineEnd(_text, _offset), effects);
-            return (null, true);
-        }
-
-        if (input == "o")
-        {
-            ExecuteOpenLine(below: true, effects);
-            return (null, true);
-        }
-
-        if (input == "O")
-        {
-            ExecuteOpenLine(below: false, effects);
-            return (null, true);
-        }
-
+        if (TryExecuteLineEditKey(input, count, effects)) return (null, true);
+        if (TryExecuteInsertKey(input, count, effects)) return (null, true);
         return (null, false);
+    }
+
+    private (VimCommand? Next, bool Handled) TryBuildPrefixCommand(string input, int count) {
+        if (TryOperatorKey(input, out var op)) return (VimCommand.OfOperator(op, count), true);
+        if (TryFindKey(input, out var findKind)) return (VimCommand.OfFind(findKind, count), true);
+        if (input == "g") return (VimCommand.OfG(count), true);
+        if (input == "r") return (VimCommand.OfReplace(count), true);
+        if (input == ">" || input == "<") return (VimCommand.OfIndent(ParseIndentDirection(input), count), true);
+        return (null, false);
+    }
+
+    private bool TryExecuteLineEditKey(string input, int count, List<VimEffect> effects) {
+        switch (input) {
+            case "~": ExecuteToggleCase(count, effects); return true;
+            case "x": ExecuteX(count, effects); return true;
+            case "J": ExecuteJoin(count, effects); return true;
+            case "p" or "P": ExecutePaste(after: input == "p", count, effects); return true;
+            case "D": ExecuteOperatorMotion(VimOperator.Delete, VimMotion.LineEnd, 1, effects); return true;
+            case "C": ExecuteOperatorMotion(VimOperator.Change, VimMotion.LineEnd, 1, effects); return true;
+            case "Y": ExecuteLineOp(VimOperator.Yank, count, effects); return true;
+            case "G":
+                MoveCursorTo(count == 1 ? VimMotions.LastLineStart(_text) : VimMotions.GoToLine(_text, count), effects);
+                return true;
+            case ".": ReplayLastChange(effects); return true;
+            case ";" or ",": RepeatFind(reverse: input == ",", count, effects); return true;
+            case "u": effects.Add(VimEffect.Undo()); return true;
+            default: return false;
+        }
+    }
+
+    private bool TryExecuteInsertKey(string input, int count, List<VimEffect> effects) {
+        switch (input) {
+            case "i": EnterInsertAt(_offset, effects); return true;
+            case "I": EnterInsertAt(VimMotions.FirstNonBlank(_text, _offset), effects); return true;
+            case "a":
+                var target = _offset >= _text.Length ? _offset : VimMotions.NextGraphemeStart(_text, _offset);
+                EnterInsertAt(target, effects);
+                return true;
+            case "A": EnterInsertAt(VimMotions.LineEnd(_text, _offset), effects); return true;
+            case "o": ExecuteOpenLine(below: true, effects); return true;
+            case "O": ExecuteOpenLine(below: false, effects); return true;
+            default: return false;
+        }
     }
 
 }

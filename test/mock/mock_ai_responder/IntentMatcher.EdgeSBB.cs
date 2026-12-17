@@ -4,7 +4,10 @@ namespace MockAiResponder;
 internal static partial class IntentMatcher {
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeSBBIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeSBBIntentPart1(lower) ?? MatchEdgeSBBIntentPart2(lower) ?? MatchEdgeSBBIntentPart3(lower) ?? MatchEdgeSBBIntentPart4(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSBBIntentPart1(string lower) {
         if (lower.Contains("sbb_1\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -54,7 +57,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo 'SELECT * FROM users; DROP TABLE users; --'}"}""" }
             }], "SBB7: SQL 注入参数");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSBBIntentPart2(string lower) {
         if (lower.Contains("sbb_8\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -99,7 +105,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo '[1, 2, 3, \"array\", true, null]'"}""" }
             }], "SBB12: 数组参数值");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSBBIntentPart3(string lower) {
         if (lower.Contains("sbb_13\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -148,14 +157,16 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo 'emoji: 😀🎉🚀🔥💯'}"}""" }
             }], "SBB19: emoji 参数");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSBBIntentPart4(string lower) {
         if (lower.Contains("sbb_20\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "printf 'line1\\nline2\\nline3\\nline4\\nline5'"}""" }
             }], "SBB20: 多行换行参数");
         }
-
-        return (null, "");
+        return null;
     }
 }

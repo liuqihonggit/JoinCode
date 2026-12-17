@@ -34,119 +34,80 @@ public sealed partial class ClearCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文。</param>
     /// <returns>表示异步操作的任务，承载命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        // /clear 会换会话代并清空上下文，任何额外参数都不能被静默忽略
         var args = GetSplitArgs(context);
         if (args.Length > 0) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args)}。用法: /clear{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
-
-        // 对齐 TS: clearConversation — 直接清除，无需确认
-        // TS 没有 --force 标志，直接执行清除
-
         var oldSessionId = context.SessionId;
+        await RunSessionEndHooksAsync(context, oldSessionId).ConfigureAwait(false);
+        var newSessionId = await SwitchSessionEpochAsync(context, oldSessionId).ConfigureAwait(false);
+        await RunSessionStartHooksAsync(context, newSessionId).ConfigureAwait(false);
+        GetOptionalService<ISessionStartHookState>(context)?.MarkRan(newSessionId);
+        context.ClearScreen?.Invoke();
+        await ClearSessionCachesAsync(context).ConfigureAwait(false);
+        await ClearAuxiliaryStoresAsync(context, oldSessionId).ConfigureAwait(false);
+        TerminalHelper.WriteLine($"{TerminalColors.Success}聊天历史已清空，上下文已释放{AnsiStyleEnumConstants.Reset}");
+        return ChatCommandResult.Continue();
+    }
 
-        // 1. 执行 SessionEnd hooks（清除前）— TASK071 命令技能-② 修复：
-        // 旧实现注释 SessionEnd 却调 ISessionStartHookManager.OnSessionStartAsync（SessionEnd:clear 永不执行）；
-        // 对齐 TS clearConversation:69 executeSessionEndHooks('clear') 走 HookOrchestrator 广播
+    private async Task RunSessionEndHooksAsync(ChatCommandContext context, string oldSessionId) {
         var orchestrator = GetOptionalService<IHookOrchestrator>(context);
-        if (orchestrator is not null) {
-            try {
-                var payload = new Dictionary<string, JsonElement> {
-                    ["source"] = JsonElementHelper.FromString("clear"),
-                    ["session_id"] = JsonElementHelper.FromString(oldSessionId),
-                };
-                await foreach (var _ in orchestrator.ExecuteHooksAsync(
-                    HookEvent.SessionEnd, payload, sessionId: oldSessionId, cancellationToken: context.CancellationToken)
-                    .ConfigureAwait(false)) {
-                    // 广播消费 — 结果由事件层记录（SessionEnd 无阻断语义）
-                }
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "SessionEnd hook 执行失败，继续清除");
-            }
+        if (orchestrator is null) return;
+        try {
+            var payload = new Dictionary<string, JsonElement> {
+                ["source"] = JsonElementHelper.FromString("clear"),
+                ["session_id"] = JsonElementHelper.FromString(oldSessionId),
+            };
+            await foreach (var _ in orchestrator.ExecuteHooksAsync(HookEvent.SessionEnd, payload, sessionId: oldSessionId, cancellationToken: context.CancellationToken).ConfigureAwait(false)) { }
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "SessionEnd hook 执行失败，继续清除");
         }
+    }
 
-        // 2. 会话翻页（ADR 0167）— 不再只清内存消息列表：生成新 sessionId，旧代完整留在磁盘，
-        // 在途回合按自己出生时的代次继续落旧目录。旧桶保守不回收（斜杠命令拿不到在途查询数，
-        // 误回收会让在途回合写进被重建的空桶）。
+    private async Task<string> SwitchSessionEpochAsync(ChatCommandContext context, string oldSessionId) {
         var contextManager = GetOptionalService<IChatContextManager>(context);
-        var newSessionId = oldSessionId;
-        if (contextManager is not null) {
-            newSessionId = await SessionEpochSwitcher.BeginNewAsync(
-                contextManager,
-                GetOptionalService<ITranscriptService>(context),
-                new SessionEpochOptions {
-                    ProjectPath = Environment.CurrentDirectory,
-                    ReleaseOldBucket = false,
-                },
-                _logger,
-                context.CancellationToken).ConfigureAwait(false);
-            _logger?.LogInformation("会话已翻页 {Old} → {New}", oldSessionId, newSessionId);
-        } else {
-            // 无上下文管理器（极简宿主/测试）降级为原语义
+        if (contextManager is null) {
             await context.GetCommandServices().ChatService.ClearHistoryAsync(context.CancellationToken).ConfigureAwait(false);
             _logger?.LogInformation("聊天历史已清空（无 IChatContextManager，降级为清内存）");
+            return oldSessionId;
         }
+        var newSessionId = await SessionEpochSwitcher.BeginNewAsync(
+            contextManager, GetOptionalService<ITranscriptService>(context),
+            new SessionEpochOptions { ProjectPath = Environment.CurrentDirectory, ReleaseOldBucket = false },
+            _logger, context.CancellationToken).ConfigureAwait(false);
+        _logger?.LogInformation("会话已翻页 {Old} → {New}", oldSessionId, newSessionId);
+        return newSessionId;
+    }
 
-        // 2.1 清除后 SessionStart hooks（TASK071 — 对齐 TS clearConversation:245 processSessionStartHooks('clear')；
-        // 旧实现把 SessionStart 放在清除前，时序错位。ADR 0167 — 换代后必须用新 sessionId，
-        // 否则 hook 读到的是上一代的会话）
+    private async Task RunSessionStartHooksAsync(ChatCommandContext context, string newSessionId) {
         var sessionStartManager = GetOptionalService<ISessionStartHookManager>(context);
-        if (sessionStartManager is not null) {
-            try {
-                await sessionStartManager.OnSessionStartAsync(new SessionStartHookContext {
-                    SessionId = newSessionId,
-                    Source = "clear",
-                }, context.CancellationToken).ConfigureAwait(false);
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "SessionStart hook 执行失败（清除后）");
-            }
+        if (sessionStartManager is null) return;
+        try {
+            await sessionStartManager.OnSessionStartAsync(new SessionStartHookContext {
+                SessionId = newSessionId, Source = "clear",
+            }, context.CancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "SessionStart hook 执行失败（清除后）");
         }
+    }
 
-        // 2.2 TASK135 B2 — 本代 SessionStart 已在此显式执行（source=clear），标记该代已跑：
-        // 否则新代首个查询会再跑一次 startup 版，hook 输出被重复注入上下文。
-        GetOptionalService<ISessionStartHookState>(context)?.MarkRan(newSessionId);
-
-        // 3. 清屏
-        context.ClearScreen?.Invoke();
-
-        // 4. 清除会话缓存
-        // 对齐 TS: clearSessionCaches
-        await ClearSessionCachesAsync(context).ConfigureAwait(false);
-
-        // 5. 异步清除思考存储（ADR 0167 — 清的是**旧**会话的思考内容，新会话还没有思考）
+    private async Task ClearAuxiliaryStoresAsync(ChatCommandContext context, string oldSessionId) {
         var thinkingStore = context.GetCommandServices().ThinkingStore;
         if (thinkingStore is not null) {
-            try {
-                await thinkingStore.ClearAsync(oldSessionId, context.CancellationToken).ConfigureAwait(false);
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "思考存储清除失败");
-            }
+            try { await thinkingStore.ClearAsync(oldSessionId, context.CancellationToken).ConfigureAwait(false); }
+            catch (Exception ex) { _logger?.LogWarning(ex, "思考存储清除失败"); }
         }
-
-        // 6. 清除 Hook 配置缓存
         var hookConfigManager = context.GetCommandServices().HookConfigurationManager;
         if (hookConfigManager is not null) {
-            try {
-                await hookConfigManager.InvalidateCacheAsync(context.CancellationToken).ConfigureAwait(false);
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "Hook 配置缓存清除失败");
-            }
+            try { await hookConfigManager.InvalidateCacheAsync(context.CancellationToken).ConfigureAwait(false); }
+            catch (Exception ex) { _logger?.LogWarning(ex, "Hook 配置缓存清除失败"); }
         }
-
-        // 7. 清除文件操作追踪
         var fileOpTracker = context.GetCommandServices().FileOperationTracker;
         if (fileOpTracker is not null) {
-            try {
-                fileOpTracker.Clear();
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "文件操作追踪清除失败");
-            }
+            try { fileOpTracker.Clear(); }
+            catch (Exception ex) { _logger?.LogWarning(ex, "文件操作追踪清除失败"); }
         }
-
-        TerminalHelper.WriteLine($"{TerminalColors.Success}聊天历史已清空，上下文已释放{AnsiStyleEnumConstants.Reset}");
-
-        return ChatCommandResult.Continue();
     }
 
     /// <summary>
@@ -154,6 +115,12 @@ public sealed partial class ClearCommand : ChatCommandBase {
     /// 对齐 TS: clearSessionCaches — 清除上下文缓存、技能缓存、命令缓存等
     /// </summary>
     private static async Task ClearSessionCachesAsync(ChatCommandContext context) {
+        ClearCoreCaches(context);
+        await ClearServiceCachesAsync(context).ConfigureAwait(false);
+        ClearPermissionAndGlobalCaches();
+    }
+
+    private static void ClearCoreCaches(ChatCommandContext context) {
         // 1. 通用缓存服务（含工具信息缓存等）
         var cacheService = GetOptionalService<ICacheService>(context);
         cacheService?.Clear();
@@ -187,7 +154,9 @@ public sealed partial class ClearCommand : ChatCommandBase {
         // 9. 工具信息缓存 — 对齐 TS: clearToolSearchDescriptionCache()
         var toolCacheManager = GetOptionalService<ToolCacheManager>(context);
         toolCacheManager?.InvalidateAllCache();
+    }
 
+    private static async Task ClearServiceCachesAsync(ChatCommandContext context) {
         // 10. 方法名缓存（静态）
         MethodNameCache.Clear();
 
@@ -229,7 +198,9 @@ public sealed partial class ClearCommand : ChatCommandBase {
         var toolPermManager = GetOptionalService<JoinCode.Abstractions.Security.Permission.IToolPermissionManager>(context);
         if (toolPermManager is not null)
             await toolPermManager.ClearCacheAsync().ConfigureAwait(false);
+    }
 
+    private static void ClearPermissionAndGlobalCaches() {
         // 21. 单工具频率配额 — /clear 重置全部工具调用记录
         ToolQuotaService.Reset();
 

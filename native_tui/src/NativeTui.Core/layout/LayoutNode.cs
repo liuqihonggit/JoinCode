@@ -102,11 +102,18 @@ public sealed record LayoutNode
         var crossSize = isColumn ? innerWidth : innerHeight;
         var totalGap = Children.Count > 1 ? Gap * (Children.Count - 1) : 0;
 
+        var basis = ComputeBasis(isColumn, out var totalBasis, out var totalGrow, out var shrinkCount);
+        var main = AllocateMainSizes(basis, totalBasis, totalGrow, shrinkCount, mainSize - totalGap);
+        PositionChildren(main, crossSize, isColumn);
+    }
+
+    private int[] ComputeBasis(bool isColumn, out int totalBasis, out double totalGrow, out int shrinkCount)
+    {
         // 第一遍：确定每个子项的主轴基准尺寸
         var basis = new int[Children.Count];
-        var totalBasis = 0;
-        var totalGrow = 0.0;
-        var shrinkCount = 0;
+        totalBasis = 0;
+        totalGrow = 0.0;
+        shrinkCount = 0;
         for (var i = 0; i < Children.Count; i++)
         {
             var child = Children[i];
@@ -116,15 +123,15 @@ public sealed record LayoutNode
             basis[i] = childBasis;
             totalBasis += childBasis;
             totalGrow += child.FlexGrow;
-            if (child.FlexShrink > 0)
-            {
-                shrinkCount++;
-            }
+            if (child.FlexShrink > 0) shrinkCount++;
         }
+        return basis;
+    }
 
+    private int[] AllocateMainSizes(int[] basis, int totalBasis, double totalGrow, int shrinkCount, int available)
+    {
         // 第二遍：分配主轴尺寸（grow 撑剩余 / shrink 收溢出）
         var main = new int[Children.Count];
-        var available = mainSize - totalGap;
         if (totalBasis <= available)
         {
             var free = available - totalBasis;
@@ -139,7 +146,6 @@ public sealed record LayoutNode
                     growAllocated += share;
                 }
             }
-
             DistributeRemainder(free - growAllocated, main);
         }
         else if (shrinkCount > 0)
@@ -169,15 +175,17 @@ public sealed record LayoutNode
                 offset += main[i];
             }
         }
+        return main;
+    }
 
+    private void PositionChildren(int[] main, int crossSize, bool isColumn)
+    {
         // 第三遍：定位 + 交叉轴 stretch + 递归
         var position = Padding;
         for (var i = 0; i < Children.Count; i++)
         {
             var child = Children[i];
-            var childCross = isColumn
-                ? child.Width ?? crossSize
-                : child.Height ?? crossSize;
+            var childCross = isColumn ? child.Width ?? crossSize : child.Height ?? crossSize;
             childCross = Math.Min(childCross, crossSize);
             var frame = isColumn
                 ? new Rect(Padding, position, childCross, main[i])

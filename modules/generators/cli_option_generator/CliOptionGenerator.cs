@@ -161,7 +161,16 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine($"/// <summary>{enumInfo.Name} 命令行参数解析器 — 由 CliOptionGenerator 自动生成</summary>");
         sb.AppendLine($"public static class {enumInfo.Name}Parser");
         sb.AppendLine("{");
+        GenerateArgMapDictionary(sb, enumInfo);
+        GenerateParseMethod(sb, enumInfo);
+        sb.AppendLine();
+        GenerateApplyEnvVarsMethod(sb, enumInfo);
+        sb.AppendLine();
+        GenerateHelpTextMethod(sb, enumInfo);
+        sb.AppendLine("}");
+    }
 
+    private static void GenerateArgMapDictionary(StringBuilder sb, CliEnumInfo enumInfo) {
         // 反向映射字典: string -> Enum
         sb.AppendLine($"    private static readonly FrozenDictionary<string, {enumInfo.FullyQualifiedName}> __argMap = new Dictionary<string, {enumInfo.FullyQualifiedName}>");
         sb.AppendLine("    {");
@@ -172,8 +181,36 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
             }
         }
         sb.AppendLine("    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);");
-        sb.AppendLine();
+    }
 
+    private static void GenerateParseSwitch(StringBuilder sb, CliEnumInfo enumInfo) {
+        var positiveByLongName = enumInfo.Options.Where(o => !o.IsNegation).ToLookup(o => o.LongName);
+        foreach (var opt in enumInfo.Options) {
+            var fieldName = ToFieldName(opt.Name);
+            var camelName = ToCamelCase(fieldName);
+
+            sb.AppendLine($"                case {enumInfo.FullyQualifiedName}.{opt.Name}:");
+
+            if (opt.IsNegation) {
+                var positiveOpt = positiveByLongName["--" + opt.LongName.Substring(5)].FirstOrDefault();
+                var positiveCamel = positiveOpt != null ? ToCamelCase(positiveOpt.Name) : ToCamelCase(ToPascalCaseFromKebab(opt.LongName.Substring(5)));
+                sb.AppendLine($"                    {positiveCamel} = false;");
+            } else if (opt.AcceptsValue) {
+                // 缺值判定：末尾、或下一个 token 本身是已注册选项。
+                // 后者防止 `-p --await 5` 把 `--await` 当成提示词，错误位置指向真正的缺值选项。
+                sb.AppendLine($"                    if (i + 1 >= args.Length) {{ error = $\"{{args[i]}} 需要一个值\"; break; }}");
+                sb.AppendLine($"                    if (__argMap.ContainsKey(args[i + 1])) {{ error = $\"{{args[i]}} 需要一个值（下一个参数 {{args[i + 1]}} 是选项）\"; break; }}");
+                sb.AppendLine($"                    {camelName} = args[++i];");
+            } else {
+                sb.AppendLine($"                    {camelName} = true;");
+            }
+
+            sb.AppendLine("                    break;");
+            sb.AppendLine();
+        }
+    }
+
+    private static void GenerateParseMethod(StringBuilder sb, CliEnumInfo enumInfo) {
         // Parse 方法
         sb.AppendLine("    /// <summary>");
         sb.AppendLine("    /// 解析命令行参数");
@@ -207,32 +244,7 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine();
         sb.AppendLine("            switch (cliArg)");
         sb.AppendLine("            {");
-
-        var positiveByLongName = enumInfo.Options.Where(o => !o.IsNegation).ToLookup(o => o.LongName);
-        foreach (var opt in enumInfo.Options) {
-            var fieldName = ToFieldName(opt.Name);
-            var camelName = ToCamelCase(fieldName);
-
-            sb.AppendLine($"                case {enumInfo.FullyQualifiedName}.{opt.Name}:");
-
-            if (opt.IsNegation) {
-                var positiveOpt = positiveByLongName["--" + opt.LongName.Substring(5)].FirstOrDefault();
-                var positiveCamel = positiveOpt != null ? ToCamelCase(positiveOpt.Name) : ToCamelCase(ToPascalCaseFromKebab(opt.LongName.Substring(5)));
-                sb.AppendLine($"                    {positiveCamel} = false;");
-            } else if (opt.AcceptsValue) {
-                // 缺值判定：末尾、或下一个 token 本身是已注册选项。
-                // 后者防止 `-p --await 5` 把 `--await` 当成提示词，错误位置指向真正的缺值选项。
-                sb.AppendLine($"                    if (i + 1 >= args.Length) {{ error = $\"{{args[i]}} 需要一个值\"; break; }}");
-                sb.AppendLine($"                    if (__argMap.ContainsKey(args[i + 1])) {{ error = $\"{{args[i]}} 需要一个值（下一个参数 {{args[i + 1]}} 是选项）\"; break; }}");
-                sb.AppendLine($"                    {camelName} = args[++i];");
-            } else {
-                sb.AppendLine($"                    {camelName} = true;");
-            }
-
-            sb.AppendLine("                    break;");
-            sb.AppendLine();
-        }
-
+        GenerateParseSwitch(sb, enumInfo);
         sb.AppendLine("            }");
         sb.AppendLine("        }");
         sb.AppendLine();
@@ -251,16 +263,6 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine("        };");
 
         sb.AppendLine("    }");
-
-        // ApplyEnvVars 方法
-        sb.AppendLine();
-        GenerateApplyEnvVarsMethod(sb, enumInfo);
-
-        // GetHelpText 方法
-        sb.AppendLine();
-        GenerateHelpTextMethod(sb, enumInfo);
-
-        sb.AppendLine("}");
     }
 
     private static void GenerateHelpTextMethod(StringBuilder sb, CliEnumInfo enumInfo) {
@@ -279,7 +281,12 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine("        };");
         sb.AppendLine("    }");
         sb.AppendLine();
+        EmitShortHelp(sb, enumInfo);
+        EmitCategorizedHelp(sb, enumInfo);
+        EmitExamplesHelp(sb, enumInfo);
+    }
 
+    private static void EmitShortHelp(StringBuilder sb, CliEnumInfo enumInfo) {
         // Short Help — 5-10词，动词开头
         sb.AppendLine("    private static string GetShortHelp()");
         sb.AppendLine("    {");
@@ -296,7 +303,9 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         WriteReturnString(sb, shortSb.ToString());
         sb.AppendLine("    }");
         sb.AppendLine();
+    }
 
+    private static void EmitCategorizedHelp(StringBuilder sb, CliEnumInfo enumInfo) {
         // Categorized Help — 按分类分组
         sb.AppendLine("    private static string GetCategorizedHelp()");
         sb.AppendLine("    {");
@@ -333,7 +342,9 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         WriteReturnString(sb, catSb.ToString());
         sb.AppendLine("    }");
         sb.AppendLine();
+    }
 
+    private static void EmitExamplesHelp(StringBuilder sb, CliEnumInfo enumInfo) {
         // Examples Help — 展示示例
         sb.AppendLine("    private static string GetExamplesHelp()");
         sb.AppendLine("    {");
@@ -441,90 +452,87 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         return IsCSharpKeyword(result) ? "@" + result : result;
     }
 
-    private static bool IsCSharpKeyword(string name) {
-        switch (name) {
-            case "abstract":
-            case "as":
-            case "base":
-            case "bool":
-            case "break":
-            case "byte":
-            case "case":
-            case "catch":
-            case "char":
-            case "checked":
-            case "class":
-            case "const":
-            case "continue":
-            case "decimal":
-            case "default":
-            case "delegate":
-            case "do":
-            case "double":
-            case "else":
-            case "enum":
-            case "event":
-            case "explicit":
-            case "extern":
-            case "false":
-            case "finally":
-            case "fixed":
-            case "float":
-            case "for":
-            case "foreach":
-            case "goto":
-            case "if":
-            case "implicit":
-            case "in":
-            case "int":
-            case "interface":
-            case "internal":
-            case "is":
-            case "lock":
-            case "long":
-            case "namespace":
-            case "new":
-            case "null":
-            case "object":
-            case "operator":
-            case "out":
-            case "override":
-            case "params":
-            case "private":
-            case "protected":
-            case "public":
-            case "readonly":
-            case "ref":
-            case "return":
-            case "sbyte":
-            case "sealed":
-            case "short":
-            case "sizeof":
-            case "stackalloc":
-            case "static":
-            case "string":
-            case "struct":
-            case "switch":
-            case "this":
-            case "throw":
-            case "true":
-            case "try":
-            case "typeof":
-            case "uint":
-            case "ulong":
-            case "unchecked":
-            case "unsafe":
-            case "ushort":
-            case "using":
-            case "virtual":
-            case "void":
-            case "volatile":
-            case "while":
-            return true;
-            default:
-            return false;
-        }
-    }
+    private static readonly HashSet<string> CSharpKeywords = new(System.StringComparer.Ordinal) {
+        "abstract",
+        "as",
+        "base",
+        "bool",
+        "break",
+        "byte",
+        "case",
+        "catch",
+        "char",
+        "checked",
+        "class",
+        "const",
+        "continue",
+        "decimal",
+        "default",
+        "delegate",
+        "do",
+        "double",
+        "else",
+        "enum",
+        "event",
+        "explicit",
+        "extern",
+        "false",
+        "finally",
+        "fixed",
+        "float",
+        "for",
+        "foreach",
+        "goto",
+        "if",
+        "implicit",
+        "in",
+        "int",
+        "interface",
+        "internal",
+        "is",
+        "lock",
+        "long",
+        "namespace",
+        "new",
+        "null",
+        "object",
+        "operator",
+        "out",
+        "override",
+        "params",
+        "private",
+        "protected",
+        "public",
+        "readonly",
+        "ref",
+        "return",
+        "sbyte",
+        "sealed",
+        "short",
+        "sizeof",
+        "stackalloc",
+        "static",
+        "string",
+        "struct",
+        "switch",
+        "this",
+        "throw",
+        "true",
+        "try",
+        "typeof",
+        "uint",
+        "ulong",
+        "unchecked",
+        "unsafe",
+        "ushort",
+        "using",
+        "virtual",
+        "void",
+        "volatile",
+        "while",
+    };
+
+    private static bool IsCSharpKeyword(string name) => CSharpKeywords.Contains(name);
 
     private static string ToPascalCaseFromKebab(string kebab) {
         var parts = kebab.Split('-');

@@ -81,118 +81,105 @@ public sealed partial class AgentHubServer {
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "Empty request body" }).ConfigureAwait(false);
             return;
         }
-
-        // TASK211 — 冷启动抢跑：Start() 里模型目录是异步拉的，Hub 刚起来时用户第一个请求会撞上
-        // 「有凭据但没拉到模型」，被诊断成网络/凭据问题（真机：每次重启 Hub 后第一条消息必报 400）。
-        // 真相是内部时序还没走完 —— 等它（有上限），而不是把内部时序说成用户的网络故障。
         await AwaitFirstModelFetchAsync().ConfigureAwait(false);
-
         var providerName = ResolveProvider(requestBody);
         if (string.IsNullOrEmpty(providerName) || !_catalog.TryGet(providerName, out var entry)) {
-            var known = string.Join(", ", _catalog.GetProviderNames());
-            var model = ExtractModel(requestBody);
-            context.Response.StatusCode = 400;
-            // 404 之前先分清三种情况：「没登录」「有凭据但没拉到模型」「没选模型」，
-            // 引导错了就是死胡同：全新安装指引 /model（模型目录为空）、通用网络故障指引 /model（选择器无内容）。
-            await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
-                Error = BuildCredentialHints().Full
-                    ?? (!HasAnyModel()
-                        ? "已检测到可用凭据，但 Hub 还没从上游拉到任何模型 —— 检查网络与凭据是否有效，或运行 /login 重新登录后再试"
-                        : string.IsNullOrEmpty(model)
-                            ? $"请求未指定模型，且 Hub 侧有多个供应商（{known}）无法判定 —— 请在 jcc 里运行 /model 选择模型"
-                            : $"模型 '{model}' 不属于任何已配置供应商（{known}）—— 请在 jcc 里运行 /model 重新选择"),
-            }).ConfigureAwait(false);
+            await WriteUnknownProviderErrorAsync(context, requestBody).ConfigureAwait(false);
             return;
         }
-
         var resolvedKey = ResolveApiKeyForEntry(entry);
         var apiKey = resolvedKey.Key;
         if (resolvedKey.IsEmpty) {
-            context.Response.StatusCode = 401;
-            // 客户端原样转发这句，所以可执行指引要写在这里。
-            // TASK211 — 只报「去 /login 这个供应商」是死胡同：真机上 5 个供应商里只有 deepseek 有凭据，
-            // 而默认供应商恰好是没凭据的 openai —— 用户被指去配一个他不需要的 key，手边可用的却没提。
-            var configured = UsableProviderNames();
-            await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
-                Error = configured.Length > 0
-                    ? $"供应商 '{providerName}' 的 API Key 未配置 —— 可直接切到有可用凭据的供应商：/model（{string.Join(", ", configured)}），或在 jcc 里运行 /login {providerName}（Hub 即时生效）"
-                    : BuildCredentialHints().Full ?? $"供应商 '{providerName}' 的 API Key 未配置 —— 在 jcc 里运行 /login {providerName}（Hub 即时生效）",
-            }).ConfigureAwait(false);
+            await WriteMissingKeyErrorAsync(context, providerName).ConfigureAwait(false);
             return;
         }
-
         var isAnthropic = string.Equals(entry.Protocol, ProtocolKindEnumConstants.Anthropic, StringComparison.OrdinalIgnoreCase);
         var isStream = requestBody.Contains("\"stream\":true") || requestBody.Contains("\"stream\": true");
-
         try {
-            using var handler = SocketsHttpHandlerFactory.CreateWithDnsRefresh();
-            using var client = new HttpClient(handler) {
-                Timeout = FeatureFlagCatalog.GetTimeSpan("AgentHubServer.Timeout2Ms"),
-                BaseAddress = new Uri(entry.Endpoint)
-            };
-
-            if (isAnthropic) {
-                client.DefaultRequestHeaders.Add("x-api-key", apiKey);
-                client.DefaultRequestHeaders.Add("anthropic-version", "2024-10-22");
-                await ForwardAnthropicAsync(context, client, entry, requestBody, resolvedKey, cancellationToken).ConfigureAwait(false);
-                return;
-            }
-
-            client.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey}");
-
-            using var content = new StringContent(requestBody, Encoding.UTF8, "application/json");
-            using var upstreamRequest = new HttpRequestMessage(HttpMethod.Post, "/v1/chat/completions") { Content = content };
-
-            var upstreamResponse = await client.SendAsync(
-                upstreamRequest,
-                isStream ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead,
-                cancellationToken).ConfigureAwait(false);
-
-            // 上游 401/403 = 这把 Key 被拒绝（失效/欠费/封禁）。以往原样透传：用户看到的是供应商原文
-            //（连 Key 末四位都带着），既不知道是哪个供应商、也不知道下一步 —— 那正是「换个姿势再撞一次」的死胡同。
-            if (upstreamResponse.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) {
-                var rejectedBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                MarkKeyRejected(providerName, apiKey);
-                context.Response.StatusCode = (int)upstreamResponse.StatusCode;
-                await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
-                    Error = BuildKeyRejectedMessage(providerName, rejectedBody, resolvedKey),
-                }).ConfigureAwait(false);
-                return;
-            }
-
-            // 打通过一次就洗掉拒绝记录（配额恢复/供应商侧解封不需要用户再动 key）
-            _rejectedKeys.TryRemove(providerName, out _);
-
-            context.Response.StatusCode = (int)upstreamResponse.StatusCode;
-
-            foreach (var header in upstreamResponse.Headers) {
-                context.Response.Headers[header.Key] = string.Join(", ", header.Value);
-            }
-
-            if (isStream) {
-                context.Response.ContentType = "text/event-stream";
-                var upstreamStream = await upstreamResponse.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-                using var upstreamReader = new StreamReader(upstreamStream);
-                using var responseStream = context.Response.OutputStream;
-                using var responseWriter = new StreamWriter(responseStream);
-
-                string? line;
-                while ((line = await upstreamReader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null) {
-                    await responseWriter.WriteLineAsync(line).ConfigureAwait(false);
-                    await responseWriter.FlushAsync().ConfigureAwait(false);
-                }
-            } else {
-                context.Response.ContentType = "application/json";
-                var responseBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                var buffer = Encoding.UTF8.GetBytes(responseBody);
-                await context.Response.OutputStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
-                // HttpListener 必须显式 Close 才结束响应 — 否则客户端读 body 挂到超时
-                context.Response.Close();
-            }
+            await ForwardChatRequestAsync(context, entry, providerName, requestBody, resolvedKey, apiKey, isAnthropic, isStream, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) {
             _logger?.LogError(ex, "[AgentHubServer] 转发请求到 Provider '{Provider}' 失败", providerName);
             context.Response.StatusCode = 502;
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = ex.Message }).ConfigureAwait(false);
+        }
+    }
+
+    private async Task WriteUnknownProviderErrorAsync(HttpListenerContext context, string requestBody) {
+        var known = string.Join(", ", _catalog.GetProviderNames());
+        var model = ExtractModel(requestBody);
+        context.Response.StatusCode = 400;
+        await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
+            Error = BuildCredentialHints().Full
+                ?? (!HasAnyModel()
+                    ? "已检测到可用凭据，但 Hub 还没从上游拉到任何模型 —— 检查网络与凭据是否有效，或运行 /login 重新登录后再试"
+                    : string.IsNullOrEmpty(model)
+                        ? $"请求未指定模型，且 Hub 侧有多个供应商（{known}）无法判定 —— 请在 jcc 里运行 /model 选择模型"
+                        : $"模型 '{model}' 不属于任何已配置供应商（{known}）—— 请在 jcc 里运行 /model 重新选择"),
+        }).ConfigureAwait(false);
+    }
+
+    private async Task WriteMissingKeyErrorAsync(HttpListenerContext context, string providerName) {
+        context.Response.StatusCode = 401;
+        var configured = UsableProviderNames();
+        await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
+            Error = configured.Length > 0
+                ? $"供应商 '{providerName}' 的 API Key 未配置 —— 可直接切到有可用凭据的供应商：/model（{string.Join(", ", configured)}），或在 jcc 里运行 /login {providerName}（Hub 即时生效）"
+                : BuildCredentialHints().Full ?? $"供应商 '{providerName}' 的 API Key 未配置 —— 在 jcc 里运行 /login {providerName}（Hub 即时生效）",
+        }).ConfigureAwait(false);
+    }
+
+    private async Task ForwardChatRequestAsync(HttpListenerContext context, ProviderEntry entry, string providerName, string requestBody, ResolvedApiKey resolvedKey, string apiKey, bool isAnthropic, bool isStream, CancellationToken cancellationToken) {
+        using var handler = SocketsHttpHandlerFactory.CreateWithDnsRefresh();
+        using var client = new HttpClient(handler) {
+            Timeout = FeatureFlagCatalog.GetTimeSpan("AgentHubServer.Timeout2Ms"),
+            BaseAddress = new Uri(entry.Endpoint)
+        };
+        if (isAnthropic) {
+            client.DefaultRequestHeaders.Add("x-api-key", apiKey);
+            client.DefaultRequestHeaders.Add("anthropic-version", "2024-10-22");
+            await ForwardAnthropicAsync(context, client, entry, requestBody, resolvedKey, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        client.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey}");
+        using var content = new StringContent(requestBody, Encoding.UTF8, "application/json");
+        using var upstreamRequest = new HttpRequestMessage(HttpMethod.Post, "/v1/chat/completions") { Content = content };
+        var upstreamResponse = await client.SendAsync(
+            upstreamRequest,
+            isStream ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead,
+            cancellationToken).ConfigureAwait(false);
+        if (upstreamResponse.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) {
+            var rejectedBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            MarkKeyRejected(providerName, apiKey);
+            context.Response.StatusCode = (int)upstreamResponse.StatusCode;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
+                Error = BuildKeyRejectedMessage(providerName, rejectedBody, resolvedKey),
+            }).ConfigureAwait(false);
+            return;
+        }
+        await RelayUpstreamResponseAsync(context, upstreamResponse, providerName, isStream, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task RelayUpstreamResponseAsync(HttpListenerContext context, HttpResponseMessage upstreamResponse, string providerName, bool isStream, CancellationToken cancellationToken) {
+        _rejectedKeys.TryRemove(providerName, out _);
+        context.Response.StatusCode = (int)upstreamResponse.StatusCode;
+        foreach (var header in upstreamResponse.Headers) context.Response.Headers[header.Key] = string.Join(", ", header.Value);
+        if (isStream) {
+            context.Response.ContentType = "text/event-stream";
+            var upstreamStream = await upstreamResponse.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var upstreamReader = new StreamReader(upstreamStream);
+            using var responseStream = context.Response.OutputStream;
+            using var responseWriter = new StreamWriter(responseStream);
+            string? line;
+            while ((line = await upstreamReader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null) {
+                await responseWriter.WriteLineAsync(line).ConfigureAwait(false);
+                await responseWriter.FlushAsync().ConfigureAwait(false);
+            }
+        } else {
+            context.Response.ContentType = "application/json";
+            var responseBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var buffer = Encoding.UTF8.GetBytes(responseBody);
+            await context.Response.OutputStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+            context.Response.Close();
         }
     }
 

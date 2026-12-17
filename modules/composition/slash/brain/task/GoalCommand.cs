@@ -27,246 +27,181 @@ public sealed partial class GoalCommand : ChatCommandBase {
     /// <returns>命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var registry = context.GetCommandServices().GoalRegistry;
-        if (registry is not null) {
-            return await ExecuteViaRegistryAsync(registry, context).ConfigureAwait(false);
-        }
-
+        if (registry is not null) return await ExecuteViaRegistryAsync(registry, context).ConfigureAwait(false);
         var goalEngine = context.GetCommandServices().GoalEngine;
         if (goalEngine is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}错误: 目标引擎未注册{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
-
         var args = ChatCommandBase.GetNormalizedArgs(context);
-
         if (string.IsNullOrEmpty(args)) {
             await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
-            if (goalEngine.CurrentState is not null) {
+            if (goalEngine.CurrentState is not null) ShowStatus(goalEngine);
+            else await StartGoalSpecCollectionAsync(goalEngine, context, null, null, null).ConfigureAwait(false);
+            return ChatCommandResult.Continue();
+        }
+        var parts = args.Split(' ', 2);
+        var subCommand = parts[0].ToLowerInvariant();
+        if (subCommand is "status" or "list" or "show") {
+            if (!HasExtraLifecycleArgs(parts, subCommand)) {
+                await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
                 ShowStatus(goalEngine);
-            } else {
-                await StartGoalSpecCollectionAsync(goalEngine, context, null, null, null).ConfigureAwait(false);
             }
             return ChatCommandResult.Continue();
         }
-
-        var parts = args.Split(' ', 2);
-        var subCommand = parts[0].ToLowerInvariant();
-
-        switch (subCommand) {
-            // status/list/show 都是只读查看：过去 status 会被当成初始提示直接启动新目标
-            case "status":
-            case "list":
-            case "show":
-            if (HasExtraLifecycleArgs(parts, subCommand)) break;
-            await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
-            ShowStatus(goalEngine);
-            break;
-
-            case ResumeLifecycleEnumConstants.Pause:
-            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Pause)) break;
-            if (goalEngine.CurrentState is null) {
-                await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
-            }
-            if (goalEngine.CurrentState is null) {
-                WriteNoGoalToControl("暂停");
-                break;
-            }
-            await goalEngine.PauseAsync(context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"{TerminalColors.Warning}◎ /goal 已暂停{AnsiStyleEnumConstants.Reset}");
-            break;
-
-            case ResumeLifecycleEnumConstants.Resume:
-            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Resume)) break;
-            if (goalEngine.CurrentState is null) {
-                await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
-            }
-            if (goalEngine.CurrentState is not { } resumeState) {
-                WriteNoGoalToControl("恢复");
-                break;
-            }
-            // ResumeAsync 只在 Paused 时生效；非暂停状态报「已恢复」是假回执
-            if (resumeState.Status != GoalStatus.Paused) {
-                TerminalHelper.WriteLine($"目标当前状态: {FormatStatus(resumeState.Status)}，无需恢复");
-                break;
-            }
-            await goalEngine.ResumeAsync(context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已恢复{AnsiStyleEnumConstants.Reset}");
-            break;
-
-            case ResumeLifecycleEnumConstants.Reset:
-            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Reset)) break;
-            if (goalEngine.CurrentState is null) {
-                await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
-            }
-            if (goalEngine.CurrentState is not { } resetState) {
-                WriteNoGoalToControl("重置");
-                break;
-            }
-            await goalEngine.ResetAsync(context.CancellationToken).ConfigureAwait(false);
-            ShowResetReceipt(resetState);
-            break;
-
-            case ResumeLifecycleEnumConstants.Clear:
-            case ResumeLifecycleEnumConstants.Stop:
-            case ResumeLifecycleEnumConstants.Off:
-            case ResumeLifecycleEnumConstants.Cancel:
-            if (HasExtraLifecycleArgs(parts, subCommand)) break;
-            if (goalEngine.CurrentState is null) {
-                await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
-            }
-            if (goalEngine.CurrentState is null) {
-                WriteNoGoalToControl("清除");
-                break;
-            }
-            await goalEngine.ClearAsync(context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine("目标已清除");
-            TerminalHelper.WriteLine("  若想保留目标从第一步重来，用 /goal reset（清除后目标不可恢复）");
-            break;
-
-            default:
-            if (TrySuggestLifecycleSubcommand(subCommand, out var engineSuggestion)) {
-                WriteUnknownSubcommand(subCommand, engineSuggestion);
-                break;
-            }
-            var parsed = ParseGoalArgs(args);
-            if (parsed.Error is { } parseError) {
-                WriteParseError(parseError);
-            } else if (parsed.IsCron) {
-                await ExecuteCronGoalAsync(goalEngine, context, parsed).ConfigureAwait(false);
-            } else {
-                await StartGoalSpecCollectionAsync(
-                    goalEngine, context,
-                    parsed.Objective,
-                    parsed.Constraints,
-                    parsed.TokenBudget).ConfigureAwait(false);
-            }
-            break;
-        }
-
+        if (await TryExecuteLifecycleCommandAsync(goalEngine, context, subCommand, parts).ConfigureAwait(false))
+            return ChatCommandResult.Continue();
+        await ExecuteGoalDefinitionAsync(goalEngine, context, args, subCommand).ConfigureAwait(false);
         return ChatCommandResult.Continue();
+    }
+
+    private async Task<bool> TryExecuteLifecycleCommandAsync(IGoalEngine goalEngine, ChatCommandContext context, string subCommand, string[] parts) {
+        if (subCommand == ResumeLifecycleEnumConstants.Pause) { await HandlePauseAsync(goalEngine, context, parts).ConfigureAwait(false); return true; }
+        if (subCommand == ResumeLifecycleEnumConstants.Resume) { await HandleResumeAsync(goalEngine, context, parts).ConfigureAwait(false); return true; }
+        if (subCommand == ResumeLifecycleEnumConstants.Reset) { await HandleResetAsync(goalEngine, context, parts).ConfigureAwait(false); return true; }
+        if (subCommand is ResumeLifecycleEnumConstants.Clear or ResumeLifecycleEnumConstants.Stop or ResumeLifecycleEnumConstants.Off or ResumeLifecycleEnumConstants.Cancel) {
+            await HandleClearAsync(goalEngine, context, subCommand, parts).ConfigureAwait(false);
+            return true;
+        }
+        return false;
+    }
+
+    private async Task HandlePauseAsync(IGoalEngine goalEngine, ChatCommandContext context, string[] parts) {
+        if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Pause)) return;
+        await RehydrateIfNeededAsync(goalEngine, context).ConfigureAwait(false);
+        if (goalEngine.CurrentState is null) { WriteNoGoalToControl("暂停"); return; }
+        await goalEngine.PauseAsync(context.CancellationToken).ConfigureAwait(false);
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}◎ /goal 已暂停{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private async Task HandleResumeAsync(IGoalEngine goalEngine, ChatCommandContext context, string[] parts) {
+        if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Resume)) return;
+        await RehydrateIfNeededAsync(goalEngine, context).ConfigureAwait(false);
+        if (goalEngine.CurrentState is not { } resumeState) { WriteNoGoalToControl("恢复"); return; }
+        if (resumeState.Status != GoalStatus.Paused) {
+            TerminalHelper.WriteLine($"目标当前状态: {FormatStatus(resumeState.Status)}，无需恢复");
+            return;
+        }
+        await goalEngine.ResumeAsync(context.CancellationToken).ConfigureAwait(false);
+        TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已恢复{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private async Task HandleResetAsync(IGoalEngine goalEngine, ChatCommandContext context, string[] parts) {
+        if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Reset)) return;
+        await RehydrateIfNeededAsync(goalEngine, context).ConfigureAwait(false);
+        if (goalEngine.CurrentState is not { } resetState) { WriteNoGoalToControl("重置"); return; }
+        await goalEngine.ResetAsync(context.CancellationToken).ConfigureAwait(false);
+        ShowResetReceipt(resetState);
+    }
+
+    private async Task HandleClearAsync(IGoalEngine goalEngine, ChatCommandContext context, string subCommand, string[] parts) {
+        if (HasExtraLifecycleArgs(parts, subCommand)) return;
+        await RehydrateIfNeededAsync(goalEngine, context).ConfigureAwait(false);
+        if (goalEngine.CurrentState is null) { WriteNoGoalToControl("清除"); return; }
+        await goalEngine.ClearAsync(context.CancellationToken).ConfigureAwait(false);
+        TerminalHelper.WriteLine("目标已清除");
+        TerminalHelper.WriteLine("  若想保留目标从第一步重来，用 /goal reset（清除后目标不可恢复）");
+    }
+
+    private static async Task RehydrateIfNeededAsync(IGoalEngine goalEngine, ChatCommandContext context) {
+        if (goalEngine.CurrentState is null) await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task ExecuteGoalDefinitionAsync(IGoalEngine goalEngine, ChatCommandContext context, string args, string subCommand) {
+        if (TrySuggestLifecycleSubcommand(subCommand, out var engineSuggestion)) { WriteUnknownSubcommand(subCommand, engineSuggestion); return; }
+        var parsed = ParseGoalArgs(args);
+        if (parsed.Error is { } parseError) { WriteParseError(parseError); return; }
+        if (parsed.IsCron) await ExecuteCronGoalAsync(goalEngine, context, parsed).ConfigureAwait(false);
+        else await StartGoalSpecCollectionAsync(goalEngine, context, parsed.Objective, parsed.Constraints, parsed.TokenBudget).ConfigureAwait(false);
     }
 
     private async Task<ChatCommandResult> ExecuteViaRegistryAsync(IGoalRegistry registry, ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context);
-
-        // 新进程里 registry 是空的：先绑定当前会话并恢复持久化目标，
-        // 否则 pause/resume/reset/clear 都会把「磁盘上有目标」误报成「当前没有进行中的目标」。
-        if (!string.IsNullOrWhiteSpace(context.SessionId)) {
-            registry.SetSessionId(context.SessionId);
-        }
+        if (!string.IsNullOrWhiteSpace(context.SessionId)) registry.SetSessionId(context.SessionId);
         await registry.RehydrateAllAsync(context.CancellationToken).ConfigureAwait(false);
-
         if (string.IsNullOrEmpty(args)) {
             var goals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
-            if (goals.Count > 0) {
-                ShowGoalsList(goals);
-            } else {
-                await StartGoalSpecCollectionViaRegistryAsync(registry, context, null, null, null).ConfigureAwait(false);
-            }
+            if (goals.Count > 0) ShowGoalsList(goals);
+            else await StartGoalSpecCollectionViaRegistryAsync(registry, context, null, null, null).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
-
         var parts = args.Split(' ', 2);
         var subCommand = parts[0].ToLowerInvariant();
-
-        switch (subCommand) {
-            // status/list/show 都是只读查看：过去 status 会被当成初始提示启动新目标
-            case "status":
-            case "list":
-            case "show":
-            if (HasExtraLifecycleArgs(parts, subCommand)) break;
-            var statusGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
-            if (statusGoals.Count == 1) {
-                // 单个目标时给出完整状态与下一步提示，避免 /goal status 只回一行列表
-                ShowGoalState(statusGoals[0]);
-            } else if (statusGoals.Count > 1) {
-                ShowGoalsList(statusGoals);
-            } else {
-                ShowNoActiveGoals();
-            }
-            break;
-
-            case ResumeLifecycleEnumConstants.Pause:
-            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Pause)) break;
-            var pauseGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
-            if (pauseGoals.Count == 0) {
-                WriteNoGoalToControl("暂停");
-                break;
-            }
-            if (pauseGoals.All(g => g.Status == GoalStatus.Paused)) {
-                TerminalHelper.WriteLine("目标已处于暂停状态，无需重复暂停");
-                break;
-            }
-            await registry.PauseAsync(context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"{TerminalColors.Warning}◎ /goal 已暂停{AnsiStyleEnumConstants.Reset}");
-            break;
-
-            case ResumeLifecycleEnumConstants.Resume:
-            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Resume)) break;
-            var resumeGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
-            if (resumeGoals.Count == 0) {
-                WriteNoGoalToControl("恢复");
-                break;
-            }
-            if (!resumeGoals.Any(g => g.Status == GoalStatus.Paused)) {
-                TerminalHelper.WriteLine("没有暂停中的目标，无需恢复");
-                ShowGoalsList(resumeGoals);
-                break;
-            }
-            await registry.ResumeAsync(context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已恢复{AnsiStyleEnumConstants.Reset}");
-            break;
-
-            case ResumeLifecycleEnumConstants.Reset:
-            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Reset)) break;
-            var resetGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
-            if (resetGoals.Count == 0) {
-                WriteNoGoalToControl("重置");
-                break;
-            }
-            await registry.ResetAsync(context.CancellationToken).ConfigureAwait(false);
-            var currentResetId = registry.CurrentEngine?.CurrentState?.GoalId;
-            ShowResetReceipt(resetGoals.FirstOrDefault(g => g.GoalId == currentResetId) ?? resetGoals[0]);
-            break;
-
-            case ResumeLifecycleEnumConstants.Clear:
-            case ResumeLifecycleEnumConstants.Stop:
-            case ResumeLifecycleEnumConstants.Off:
-            case ResumeLifecycleEnumConstants.Cancel:
-            if (HasExtraLifecycleArgs(parts, subCommand)) break;
-            var clearGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
-            if (clearGoals.Count == 0) {
-                WriteNoGoalToControl("清除");
-                break;
-            }
-            await registry.ClearAsync(context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine("目标已清除");
-            TerminalHelper.WriteLine("  若想保留目标从第一步重来，用 /goal reset（清除后目标不可恢复）");
-            break;
-
-            default:
-            if (TrySuggestLifecycleSubcommand(subCommand, out var registrySuggestion)) {
-                WriteUnknownSubcommand(subCommand, registrySuggestion);
-                break;
-            }
-            var parsed = ParseGoalArgs(args);
-            if (parsed.Error is { } registryParseError) {
-                WriteParseError(registryParseError);
-            } else if (parsed.IsCron) {
-                var goalEngine = context.GetCommandServices().GoalEngine;
-                if (goalEngine is not null)
-                    await ExecuteCronGoalAsync(goalEngine, context, parsed).ConfigureAwait(false);
-            } else {
-                await StartGoalSpecCollectionViaRegistryAsync(
-                    registry, context,
-                    parsed.Objective,
-                    parsed.Constraints,
-                    parsed.TokenBudget).ConfigureAwait(false);
-            }
-            break;
+        if (subCommand is "status" or "list" or "show") {
+            await HandleRegistryStatusAsync(registry, context, subCommand, parts).ConfigureAwait(false);
+            return ChatCommandResult.Continue();
         }
-
+        if (await TryExecuteRegistryLifecycleAsync(registry, context, subCommand, parts).ConfigureAwait(false))
+            return ChatCommandResult.Continue();
+        await ExecuteRegistryDefaultAsync(registry, context, args, subCommand).ConfigureAwait(false);
         return ChatCommandResult.Continue();
+    }
+
+    private async Task HandleRegistryStatusAsync(IGoalRegistry registry, ChatCommandContext context, string subCommand, string[] parts) {
+        if (HasExtraLifecycleArgs(parts, subCommand)) return;
+        var statusGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
+        if (statusGoals.Count == 1) ShowGoalState(statusGoals[0]);
+        else if (statusGoals.Count > 1) ShowGoalsList(statusGoals);
+        else ShowNoActiveGoals();
+    }
+
+    private async Task<bool> TryExecuteRegistryLifecycleAsync(IGoalRegistry registry, ChatCommandContext context, string subCommand, string[] parts) {
+        if (subCommand == ResumeLifecycleEnumConstants.Pause) { await HandleRegistryPauseAsync(registry, context, parts).ConfigureAwait(false); return true; }
+        if (subCommand == ResumeLifecycleEnumConstants.Resume) { await HandleRegistryResumeAsync(registry, context, parts).ConfigureAwait(false); return true; }
+        if (subCommand == ResumeLifecycleEnumConstants.Reset) { await HandleRegistryResetAsync(registry, context, parts).ConfigureAwait(false); return true; }
+        if (subCommand is ResumeLifecycleEnumConstants.Clear or ResumeLifecycleEnumConstants.Stop or ResumeLifecycleEnumConstants.Off or ResumeLifecycleEnumConstants.Cancel) {
+            await HandleRegistryClearAsync(registry, context, subCommand, parts).ConfigureAwait(false);
+            return true;
+        }
+        return false;
+    }
+
+    private async Task HandleRegistryPauseAsync(IGoalRegistry registry, ChatCommandContext context, string[] parts) {
+        if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Pause)) return;
+        var goals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
+        if (goals.Count == 0) { WriteNoGoalToControl("暂停"); return; }
+        if (goals.All(g => g.Status == GoalStatus.Paused)) { TerminalHelper.WriteLine("目标已处于暂停状态，无需重复暂停"); return; }
+        await registry.PauseAsync(context.CancellationToken).ConfigureAwait(false);
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}◎ /goal 已暂停{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private async Task HandleRegistryResumeAsync(IGoalRegistry registry, ChatCommandContext context, string[] parts) {
+        if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Resume)) return;
+        var goals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
+        if (goals.Count == 0) { WriteNoGoalToControl("恢复"); return; }
+        if (!goals.Any(g => g.Status == GoalStatus.Paused)) { TerminalHelper.WriteLine("没有暂停中的目标，无需恢复"); ShowGoalsList(goals); return; }
+        await registry.ResumeAsync(context.CancellationToken).ConfigureAwait(false);
+        TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已恢复{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private async Task HandleRegistryResetAsync(IGoalRegistry registry, ChatCommandContext context, string[] parts) {
+        if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Reset)) return;
+        var goals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
+        if (goals.Count == 0) { WriteNoGoalToControl("重置"); return; }
+        await registry.ResetAsync(context.CancellationToken).ConfigureAwait(false);
+        var currentResetId = registry.CurrentEngine?.CurrentState?.GoalId;
+        ShowResetReceipt(goals.FirstOrDefault(g => g.GoalId == currentResetId) ?? goals[0]);
+    }
+
+    private async Task HandleRegistryClearAsync(IGoalRegistry registry, ChatCommandContext context, string subCommand, string[] parts) {
+        if (HasExtraLifecycleArgs(parts, subCommand)) return;
+        var goals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
+        if (goals.Count == 0) { WriteNoGoalToControl("清除"); return; }
+        await registry.ClearAsync(context.CancellationToken).ConfigureAwait(false);
+        TerminalHelper.WriteLine("目标已清除");
+        TerminalHelper.WriteLine("  若想保留目标从第一步重来，用 /goal reset（清除后目标不可恢复）");
+    }
+
+    private async Task ExecuteRegistryDefaultAsync(IGoalRegistry registry, ChatCommandContext context, string args, string subCommand) {
+        if (TrySuggestLifecycleSubcommand(subCommand, out var suggestion)) { WriteUnknownSubcommand(subCommand, suggestion); return; }
+        var parsed = ParseGoalArgs(args);
+        if (parsed.Error is { } parseError) { WriteParseError(parseError); return; }
+        if (parsed.IsCron) {
+            var goalEngine = context.GetCommandServices().GoalEngine;
+            if (goalEngine is not null) await ExecuteCronGoalAsync(goalEngine, context, parsed).ConfigureAwait(false);
+            return;
+        }
+        await StartGoalSpecCollectionViaRegistryAsync(registry, context, parsed.Objective, parsed.Constraints, parsed.TokenBudget).ConfigureAwait(false);
     }
 
     private async Task StartGoalSpecCollectionViaRegistryAsync(

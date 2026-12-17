@@ -53,7 +53,7 @@ internal sealed class BridgeRunOrchestrator {
         _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
         try {
-            await _owner.Run.LoopTask.ConfigureAwait(false);
+            await (_owner.Run.LoopTask ?? Task.CompletedTask).ConfigureAwait(false);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             _owner.Services.Logger?.LogInformation("BridgeMain: loop cancelled");
         } catch (Exception ex) {
@@ -101,58 +101,100 @@ internal sealed class BridgeRunOrchestrator {
     }
 
     internal async Task<BridgeMainResult> RunDirectAsync(BridgeMainArgs args, CancellationToken ct) {
+        var validation = await ValidateDirectRunAsync(args, ct).ConfigureAwait(false);
+        if (validation.Error is { } preError) {
+            return preError;
+        }
+        if (validation.Context is not { } context) {
+            return new BridgeMainResult { Error = "Bridge 初始化校验失败" };
+        }
+
+        var resume = await ResolveResumeTargetAsync(args, ct).ConfigureAwait(false);
+        var (effectiveSpawnMode, spawnModeSource) = await ResolveSpawnModeAsync(args, resume.SessionId, ct).ConfigureAwait(false);
+        var isResuming = resume.SessionId is not null;
+        _owner.Run.IsResuming = isResuming; // 保存到实例字段 — 可恢复关闭时使用
+
+        var registration = await BuildAndRegisterConfigAsync(
+            args, context.BaseUrl, resume.ReuseEnvironmentId, effectiveSpawnMode, spawnModeSource, isResuming, ct).ConfigureAwait(false);
+        if (registration.Error is { } registrationError) {
+            return registrationError;
+        }
+        if (registration.Config is not { } config) {
+            return new BridgeMainResult { Error = "Bridge 配置构建失败" };
+        }
+
+        var initialSessionId = await CreateInitialSessionIfNeededAsync(resume.SessionId, args, config, ct).ConfigureAwait(false);
+        SetupRuntimeHelpers(config, initialSessionId);
+
+        await using var statusTimer = new Timer(_ => _owner.UpdateStatusDisplay(config), null,
+            FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.Duration2Ms"), FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.Duration3Ms"));
+
+        // 12. 启动主循环
+        _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
+        try {
+            await (_owner.Run.LoopTask ?? Task.CompletedTask).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
+            _owner.Services.Logger?.LogInformation("BridgeMain: loop cancelled");
+        } catch (Exception ex) {
+            _owner.Services.Logger?.LogError(ex, "BridgeMain: loop failed");
+            return new BridgeMainResult { Error = $"Loop failed: {ex.Message}" };
+        }
+
+        return new BridgeMainResult { Completed = true };
+    }
+
+    private sealed record DirectRunContext(string BaseUrl, string AccessToken);
+
+    private async Task<(DirectRunContext? Context, BridgeMainResult? Error)> ValidateDirectRunAsync(BridgeMainArgs args, CancellationToken ct) {
         // 1. 帮助检查
         if (args.Help) {
-            return new BridgeMainResult { HelpText = BridgeMainArgsParser.GetHelpText() };
+            return (null, new BridgeMainResult { HelpText = BridgeMainArgsParser.GetHelpText() });
         }
-
         // 2. 参数错误检查
         if (args.HasError) {
-            return new BridgeMainResult { Error = args.Error };
+            return (null, new BridgeMainResult { Error = args.Error });
         }
-
         // 2.5 permissionMode 早期验证 — 对齐 TS 端: PERMISSION_MODES 校验
         if (_owner._deps.PermissionMode is not null) {
             if (!BridgeMain.ValidPermissionModes.Contains(_owner._deps.PermissionMode)) {
-                return new BridgeMainResult { Error = $"Invalid permission mode '{_owner._deps.PermissionMode}'. Valid modes: default, plan, auto-accept, bubble" };
+                return (null, new BridgeMainResult { Error = $"Invalid permission mode '{_owner._deps.PermissionMode}'. Valid modes: default, plan, auto-accept, bubble" });
             }
         }
-
         // 3. OAuth 认证 — 对齐 TS 端: if (!getBridgeAccessToken())
         var accessToken = _owner.GetValidAccessToken();
         if (accessToken is null) {
             _owner.Services.Logger?.LogDebug("BridgeMain: no access token — skipping");
-            return new BridgeMainResult { Error = "No access token available. Please login first." };
+            return (null, new BridgeMainResult { Error = "No access token available. Please login first." });
         }
-
         // 4. 首次远程确认 — 对齐 TS 端: remoteDialogSeen 检查 + readline y/n 对话框
         var remoteDialogSeen = _owner._deps.CheckRemoteDialogAccepted?.Invoke() ?? true;
         if (!remoteDialogSeen) {
             // 无对话框回调（非交互模式）: 直接拒绝
             if (_owner._deps.RemoteControlDialog is null) {
                 _owner.Services.Logger?.LogDebug("BridgeMain: remote control not accepted — skipping");
-                return new BridgeMainResult { Error = "Remote control not accepted." };
+                return (null, new BridgeMainResult { Error = "Remote control not accepted." });
             }
-
             // 对齐 TS 端: if (!getGlobalConfig().remoteDialogSeen) → 弹出 readline 对话框
             var accepted = await _owner._deps.RemoteControlDialog(ct).ConfigureAwait(false);
             // 无论用户回答什么，都保存 remoteDialogSeen=true 防止下次再问
             _owner._deps.MarkRemoteDialogSeen?.Invoke();
             if (!accepted) {
                 _owner.Services.Logger?.LogDebug("BridgeMain: remote control declined by user");
-                return new BridgeMainResult { Error = "Remote control not accepted." };
+                return (null, new BridgeMainResult { Error = "Remote control not accepted." });
             }
         }
-
         // 5. HTTPS 检查 — 对齐 TS 端: 非localhost必须HTTPS
         var baseUrl = _owner._deps.GetBaseUrl();
         var httpsError = BridgeMain.ValidateHttpsUrl(baseUrl);
         if (httpsError is not null) {
             _owner.Services.Logger?.LogDebug("BridgeMain: non-HTTPS URL — skipping");
-            return new BridgeMainResult { Error = httpsError };
+            return (null, new BridgeMainResult { Error = httpsError });
         }
+        return (new DirectRunContext(baseUrl, accessToken), null);
+    }
 
-        // 6. --continue 恢复 — 对齐 TS 端: readBridgePointerAcrossWorktrees
+    private async Task<(string? SessionId, string? ReuseEnvironmentId)> ResolveResumeTargetAsync(BridgeMainArgs args, CancellationToken ct) {
         string? resumeSessionId = null;
         string? reuseEnvironmentId = null;
         if (args.ContinueSession) {
@@ -189,7 +231,11 @@ internal sealed class BridgeRunOrchestrator {
                 _owner.Services.Logger?.LogDebug(ex, "BridgeMain: getBridgeSession failed for {SessionId} (non-fatal)", resumeSessionId);
             }
         }
+        return (resumeSessionId, reuseEnvironmentId);
+    }
 
+    private async Task<(BridgeSpawnMode? Mode, BridgeSpawnModeSource Source)> ResolveSpawnModeAsync(
+        BridgeMainArgs args, string? resumeSessionId, CancellationToken ct) {
         // 7. Spawn 模式选择 — 对齐 TS 端: spawnMode + spawnModeSource 优先级链
         // 优先级: resume > flag > saved > gate_default
         // 对齐 TS 端: GrowthBook gate tengu_ccr_bridge_multi_session
@@ -227,21 +273,21 @@ internal sealed class BridgeRunOrchestrator {
             _owner._deps.SaveSpawnModePreference?.Invoke(chosenMode);
             _owner.Services.Logger?.LogInformation("BridgeMain: spawn mode chosen via dialog: {Mode}", chosenMode.ToValue());
         }
+        return (effectiveSpawnMode, spawnModeSource);
+    }
 
+    private async Task<(BridgeConfig? Config, BridgeMainResult? Error)> BuildAndRegisterConfigAsync(
+        BridgeMainArgs args, string baseUrl, string? reuseEnvironmentId,
+        BridgeSpawnMode? effectiveSpawnMode, BridgeSpawnModeSource spawnModeSource, bool isResuming, CancellationToken ct) {
         // 8. 构建 BridgeConfig — 对齐 TS 端 config 构建
-        var isResuming = resumeSessionId is not null;
-        _owner.Run.IsResuming = isResuming; // 保存到实例字段 — 可恢复关闭时使用
         var config = _owner.BuildConfig(args, baseUrl, reuseEnvironmentId, effectiveSpawnMode, isResuming, spawnModeSource);
-
         // 8. 环境注册 — 对齐 TS 端: api.registerBridgeEnvironment(config)
         try {
             await _owner.RegisterEnvironmentAsync(config, ct).ConfigureAwait(false);
         } catch (Exception ex) {
-            return _owner.HandleRegistrationError(ex);
+            return (null, _owner.HandleRegistrationError(ex));
         }
-
         _owner.Services.Logger?.LogInformation("BridgeMain: environment registered, ID={EnvId}", _owner.EnvironmentId);
-
         // 对齐 TS 端: logEvent("tengu_bridge_started", {...})
         _owner.TelemetryCount("tengu_bridge_started", new Dictionary<string, string> {
             ["max_sessions"] = (args.Capacity ?? (effectiveSpawnMode == BridgeSpawnMode.SingleSession ? 1 : 5)).ToString(),
@@ -253,28 +299,24 @@ internal sealed class BridgeRunOrchestrator {
             ["spawn_mode_source"] = spawnModeSource.ToValue(),
             ["worktree_available"] = (_owner._deps.IsWorktreeAvailable?.Invoke() ?? false).ToString(),
         });
+        return (config, null);
+    }
 
+    private async Task<string?> CreateInitialSessionIfNeededAsync(
+        string? resumeSessionId, BridgeMainArgs args, BridgeConfig config, CancellationToken ct) {
         // 9.5 创建初始会话 — 对齐 TS 端: createBridgeSession
         // preCreateSession 且非 KAIROS 恢复模式时，预创建一个会话
-        var initialSessionId = resumeSessionId;
-        if (initialSessionId is null) {
-            var createdSessionId = await _owner.TryCreateInitialSessionAsync(
-                args.Name, _owner._deps.PermissionMode, config, ct).ConfigureAwait(false);
-            if (createdSessionId is not null) {
-                initialSessionId = createdSessionId;
-            }
+        if (resumeSessionId is not null) {
+            return resumeSessionId;
         }
+        return await _owner.TryCreateInitialSessionAsync(args.Name, _owner._deps.PermissionMode, config, ct).ConfigureAwait(false);
+    }
 
-        // 9. 单会话模式下写入崩溃恢复指针
-        if (config.SpawnMode == BridgeSpawnMode.SingleSession && resumeSessionId is null) {
-            // 先不写指针，等会话创建后再写
-        }
-
+    private void SetupRuntimeHelpers(BridgeConfig config, string? initialSessionId) {
         // 10. 注册键盘监听 — 对齐 TS 端: process.stdin.setRawMode(true) + on('data', onStdinData)
         if (_owner._deps.RegisterKeyboardListener is not null) {
             _owner._deps.RegisterKeyboardListener(_owner.OnKeyboardInputAsync);
         }
-
         // 10.5 创建 Token 刷新调度器 — 对齐 TS 端 createTokenRefreshScheduler + v1/v2 分支
         // v2 会话: reconnectSession 触发服务端重新派发（CC-1263）
         // v1 会话: 直接 updateAccessToken 传递 OAuth token 给子进程
@@ -299,7 +341,6 @@ internal sealed class BridgeRunOrchestrator {
         } else {
             _owner.Run.TokenRefresh = _owner._deps.TokenRefreshScheduler; // 回退到外部注入的 scheduler
         }
-
         // 10.8 Logger 初始化调用 — 对齐 TS 端 printBanner/setRepoInfo/setAttached
         _owner._deps.BridgeLogger?.PrintBanner(config, _owner.GetEnvironmentId());
         _owner._deps.BridgeLogger?.UpdateSessionCount(0, config.MaxSessions, config.SpawnMode);
@@ -311,23 +352,6 @@ internal sealed class BridgeRunOrchestrator {
             var repoName = BridgeMain.ExtractRepoName(config.GitRepoUrl, _owner._deps.WorkingDirectory);
             _owner._deps.BridgeLogger?.SetRepoInfo(repoName, config.Branch ?? "");
         }
-
-        await using var statusTimer = new Timer(_ => _owner.UpdateStatusDisplay(config), null,
-            FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.Duration2Ms"), FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.Duration3Ms"));
-
-        // 12. 启动主循环
-        _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
-        try {
-            await _owner.Run.LoopTask.ConfigureAwait(false);
-        } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-            _owner.Services.Logger?.LogInformation("BridgeMain: loop cancelled");
-        } catch (Exception ex) {
-            _owner.Services.Logger?.LogError(ex, "BridgeMain: loop failed");
-            return new BridgeMainResult { Error = $"Loop failed: {ex.Message}" };
-        }
-
-        return new BridgeMainResult { Completed = true };
     }
 
     /// <summary>
@@ -338,29 +362,41 @@ internal sealed class BridgeRunOrchestrator {
     /// </summary>
     public async Task RunHeadlessAsync(BridgeHeadlessOpts opts, CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(opts);
+        var (accessToken, baseUrl, ingressUrl) = ValidateHeadlessPrerequisites(opts);
+        var config = BuildHeadlessConfig(opts, baseUrl, ingressUrl);
+        // ===== 环境注册 — 对齐 TS 端 api.registerBridgeEnvironment(config) =====
+        try {
+            await _owner.RegisterEnvironmentAsync(config, ct).ConfigureAwait(false);
+        } catch (InvalidOperationException) {
+            throw; // null response — 透传
+        } catch (Exception ex) {
+            throw new InvalidOperationException($"Registration failed: {ex.Message}", ex);
+        }
+        _owner.Services.Logger?.LogInformation("BridgeMain(headless): environment registered, ID={EnvId}", _owner.EnvironmentId);
+        string? initialSessionId = null;
+        if (opts.CreateSessionOnStart) {
+            initialSessionId = await _owner.TryCreateInitialSessionAsync(opts.Name, opts.PermissionMode, config, ct).ConfigureAwait(false);
+        }
+        _owner._deps.BridgeLogger?.PrintBanner(config, _owner.GetEnvironmentId());
+        _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
+        await RunHeadlessLoopAsync(opts, accessToken, ct).ConfigureAwait(false);
+    }
 
-        // ===== 永久性验证 1: 工作区信任检查 — 对齐 TS 端 checkHasTrustDialogAccepted =====
+    private static (string AccessToken, string BaseUrl, string IngressUrl) ValidateHeadlessPrerequisites(BridgeHeadlessOpts opts) {
         if (opts.CheckWorkspaceTrusted is not null && !opts.CheckWorkspaceTrusted()) {
             throw new BridgeHeadlessPermanentError(
                 $"Workspace not trusted: {opts.Dir}. Run '{BrandConstants.CliCommandName}' in that directory first to accept the trust dialog.");
         }
-
-        // ===== 瞬态验证: Token 检查 — 对齐 TS 端 getAccessToken =====
-        // Headless 模式使用 opts.GetAccessToken()，而非 _deps.GetAccessToken()
         var accessToken = opts.GetAccessToken();
         if (string.IsNullOrEmpty(accessToken)) {
             throw new InvalidOperationException("No access token available. AuthManager may provide one in the next cycle.");
         }
-
-        // ===== 永久性验证 2: HTTPS 检查 — 对齐 TS 端 HTTP URL 检查 =====
         var baseUrl = opts.GetBaseUrl();
         var httpsError = BridgeMain.ValidateHttpsUrl(baseUrl);
         if (httpsError is not null) {
-            throw new BridgeHeadlessPermanentError(
-                "Remote Control base URL uses HTTP. Only HTTPS or localhost HTTP is allowed.");
+            throw new BridgeHeadlessPermanentError("Remote Control base URL uses HTTP. Only HTTPS or localhost HTTP is allowed.");
         }
-
-        // ===== 永久性验证 3: Worktree 可用性检查 — 对齐 TS 端 worktree 检查 =====
         if (opts.SpawnMode == BridgeSpawnMode.Worktree) {
             var hasGitRepo = opts.CheckGitRepoExists?.Invoke(opts.Dir) ?? false;
             var hasWorktreeHooks = opts.CheckWorktreeCreateHooks?.Invoke() ?? false;
@@ -369,78 +405,48 @@ internal sealed class BridgeRunOrchestrator {
                     $"Worktree mode requires a git repository or WorktreeCreate hooks. Directory {opts.Dir} has neither.");
             }
         }
-
-        // ===== 构建 BridgeConfig — 对齐 TS 端 headless config 构建 =====
-        // 对齐 TS 端: sessionIngressUrl — ant 开发环境下可能与 baseUrl 不同
         var headlessSessionIngressUrl = baseUrl;
         var userType = Environment.GetEnvironmentVariable("USER_TYPE");
         var ingressOverride = Environment.GetEnvironmentVariable(JccEnvVar.BridgeSessionIngressUrl.ToValue());
-        if (!string.IsNullOrEmpty(ingressOverride) && string.Equals(userType, "ant", StringComparison.OrdinalIgnoreCase)) {
+        if (!string.IsNullOrEmpty(ingressOverride) && string.Equals(userType, "ant", StringComparison.OrdinalIgnoreCase))
             headlessSessionIngressUrl = ingressOverride;
-        }
+        return (accessToken, baseUrl, headlessSessionIngressUrl);
+    }
 
-        var config = new BridgeConfig {
-            Dir = opts.Dir,
-            MachineName = Environment.MachineName,
-            Branch = _owner._deps.GitBranch ?? "main",
-            GitRepoUrl = _owner._deps.GitRepoUrl,
-            MaxSessions = opts.Capacity,
-            SpawnMode = opts.SpawnMode,
-            DebugLog = false, // Headless 硬编码 false — 对齐 TS 端
-            Sandbox = opts.Sandbox,
-            BridgeId = Guid.NewGuid().ToString(),
-            WorkerType = "bridge",
-            ApiBaseUrl = baseUrl,
-            SessionIngressUrl = headlessSessionIngressUrl,
-            DebugFile = null, // Headless 不支持 debugFile
-            SessionTimeoutMs = opts.SessionTimeoutMs,
-        };
+    private BridgeConfig BuildHeadlessConfig(BridgeHeadlessOpts opts, string baseUrl, string ingressUrl) => new() {
+        Dir = opts.Dir,
+        MachineName = Environment.MachineName,
+        Branch = _owner._deps.GitBranch ?? "main",
+        GitRepoUrl = _owner._deps.GitRepoUrl,
+        MaxSessions = opts.Capacity,
+        SpawnMode = opts.SpawnMode,
+        DebugLog = false,
+        Sandbox = opts.Sandbox,
+        BridgeId = Guid.NewGuid().ToString(),
+        WorkerType = "bridge",
+        ApiBaseUrl = baseUrl,
+        SessionIngressUrl = ingressUrl,
+        DebugFile = null,
+        SessionTimeoutMs = opts.SessionTimeoutMs,
+    };
 
-        // ===== 环境注册 — 对齐 TS 端 api.registerBridgeEnvironment(config) =====
+    private async Task RunHeadlessLoopAsync(BridgeHeadlessOpts opts, string accessToken, CancellationToken ct) {
         try {
-            await _owner.RegisterEnvironmentAsync(config, ct).ConfigureAwait(false);
-        } catch (InvalidOperationException) {
-            throw; // null response — 透传
-        } catch (Exception ex) {
-            // 瞬态错误 — supervisor 会重试
-            throw new InvalidOperationException($"Registration failed: {ex.Message}", ex);
-        }
-
-        _owner.Services.Logger?.LogInformation("BridgeMain(headless): environment registered, ID={EnvId}", _owner.EnvironmentId);
-
-        // ===== 可选: 预创建初始会话 — 对齐 TS 端 createSessionOnStart =====
-        string? initialSessionId = null;
-        if (opts.CreateSessionOnStart) {
-            initialSessionId = await _owner.TryCreateInitialSessionAsync(
-                opts.Name, opts.PermissionMode, config, ct).ConfigureAwait(false);
-        }
-
-        // Headless logger 初始化 — 对齐 TS 端: logger.printBanner(config, environmentId)
-        _owner._deps.BridgeLogger?.PrintBanner(config, _owner.GetEnvironmentId());
-
-        // ===== 进入 runBridgeLoop — 共享同一个轮询循环 =====
-        _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
-        try {
-            await _owner.Run.LoopTask.ConfigureAwait(false);
+            await (_owner.Run.LoopTask ?? Task.CompletedTask).ConfigureAwait(false);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             _owner.Services.Logger?.LogInformation("BridgeMain(headless): loop cancelled");
         } catch (BridgeHeadlessPermanentError) {
-            throw; // 透传永久性错误
+            throw;
         } catch (BridgeFatalError ex) {
-            // 401: 尝试通过 OnAuth401 刷新
             if (ex.StatusCode == 401 && opts.OnAuth401 is not null) {
                 var refreshed = await opts.OnAuth401(accessToken).ConfigureAwait(false);
-                if (!refreshed) {
-                    throw new InvalidOperationException($"Auth refresh failed: {ex.Message}", ex);
-                }
-                // 刷新成功 — supervisor 会重新启动 headless
+                if (!refreshed) throw new InvalidOperationException($"Auth refresh failed: {ex.Message}", ex);
                 return;
             }
-
             throw new InvalidOperationException($"Bridge fatal error: {ex.Message}", ex);
         } catch (Exception ex) {
             throw new InvalidOperationException($"Loop failed: {ex.Message}", ex);
         }
     }
+
 }

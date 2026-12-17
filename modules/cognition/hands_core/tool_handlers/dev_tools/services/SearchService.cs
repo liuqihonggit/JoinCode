@@ -37,91 +37,30 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
             var stopwatch = Stopwatch.StartNew();
             await using var span = _telemetryService?.StartSpan("search.glob", TelemetrySpanKind.Server);
             span?.SetTag("pattern", pattern);
-
             try {
-                var baseDir = string.IsNullOrEmpty(path)
-                    ? _fileOperationService.GetCurrentDirectory()
-                    : _fileOperationService.GetFullPath(path);
-
+                var baseDir = string.IsNullOrEmpty(path) ? _fileOperationService.GetCurrentDirectory() : _fileOperationService.GetFullPath(path);
                 if (!_fileOperationService.DirectoryExists(baseDir)) {
                     RecordSearchMetrics(SearchToolNameEnumConstants.Glob, stopwatch.ElapsedMilliseconds, false);
                     return GlobSearchResult.FailureResult($"Directory does not exist: {baseDir}");
                 }
-
                 // 对齐 TS extractGlobBaseDirectory: 从绝对路径模式中提取静态基目录
-                // ripgrep 的 --glob 只接受相对模式，Matcher 同理
                 var (effectiveBaseDir, relativePattern) = ExtractGlobBaseDirectory(pattern, baseDir);
-
                 if (!_fileOperationService.DirectoryExists(effectiveBaseDir)) {
                     RecordSearchMetrics(SearchToolNameEnumConstants.Glob, stopwatch.ElapsedMilliseconds, false);
                     return GlobSearchResult.FailureResult($"Directory does not exist: {effectiveBaseDir}");
                 }
-
-                // Expand brace patterns {a,b,c} — Matcher 不支持大括号，需手动展开
-                var expandedPatterns = ExpandBraces(relativePattern);
-                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var matches = new List<string>();
-
-                // 优化：多个展开模式共享一次文件枚举（对齐 ripgrep 单次扫描行为）
-                // 先构建所有 Matcher，再统一枚举一次
-                var matchers = new List<Matcher>(expandedPatterns.Count);
-                foreach (var pat in expandedPatterns) {
-                    var matcher = new Matcher(StringComparison.OrdinalIgnoreCase);
-                    matcher.AddInclude(pat);
-
-                    // 排除 VCS 目录（对齐 TS: .git/.svn/.hg/.bzr/.jj/.sl）
-                    foreach (var vcsDir in VcsDirectoryExclusions.Names) {
-                        matcher.AddExclude($"**/{vcsDir}/**");
-                    }
-
-                    matchers.Add(matcher);
-                }
-
-                // 一次枚举所有文件，多个 Matcher 共享遍历
-                var allFiles = _fileOperationService.EnumerateFiles(effectiveBaseDir, "*", SearchOption.AllDirectories);
-                var normalizedBase = effectiveBaseDir.Replace('\\', '/').TrimStart('/');
-                foreach (var filePath in allFiles) {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    var normalizedFile = filePath.Replace('\\', '/').TrimStart('/');
-                    var relativePath = normalizedFile.StartsWith(normalizedBase, StringComparison.OrdinalIgnoreCase)
-                        ? normalizedFile[normalizedBase.Length..].TrimStart('/')
-                        : normalizedFile;
-
-                    // 任意 Matcher 匹配即可（OR 语义，对齐 ripgrep 多 --glob 参数）
-                    foreach (var matcher in matchers) {
-                        if (matcher.Match(relativePath).HasMatches) {
-                            if (seen.Add(filePath)) {
-                                matches.Add(filePath);
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                // Sort by modification time (oldest first, matching TS --sort=modified)
+                var matchers = BuildGlobMatchers(ExpandBraces(relativePattern));
+                var matches = CollectGlobMatches(matchers, effectiveBaseDir, cancellationToken);
                 matches = matches
                     .Select(f => new { Path = f, Time = _fileOperationService.GetFileLastWriteTime(f) })
-                    .OrderBy(x => x.Time)
-                    .Select(x => x.Path)
-                    .ToList();
-
+                    .OrderBy(x => x.Time).Select(x => x.Path).ToList();
                 var truncated = matches.Count > WorkflowConstants.Limits.DefaultSearchResultLimit;
                 var resultFiles = matches.Take(WorkflowConstants.Limits.DefaultSearchResultLimit).ToList();
-
                 stopwatch.Stop();
-
-                _logger?.LogInformation(
-                    "Glob search completed: {Pattern}, found {Count} files, duration {Duration}ms",
-                    pattern,
-                    resultFiles.Count,
-                    stopwatch.ElapsedMilliseconds);
-
+                _logger?.LogInformation("Glob search completed: {Pattern}, found {Count} files, duration {Duration}ms",
+                    pattern, resultFiles.Count, stopwatch.ElapsedMilliseconds);
                 RecordSearchMetrics(SearchToolNameEnumConstants.Glob, stopwatch.ElapsedMilliseconds, true, resultFiles.Count);
-                return GlobSearchResult.SuccessResult(
-                    stopwatch.ElapsedMilliseconds,
-                    resultFiles,
-                    truncated);
+                return GlobSearchResult.SuccessResult(stopwatch.ElapsedMilliseconds, resultFiles, truncated);
             } catch (OperationCanceledException) {
                 throw;
             } catch (Exception ex) {
@@ -132,6 +71,41 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
         }, cancellationToken).ConfigureAwait(false);
     }
 
+    private static List<Matcher> BuildGlobMatchers(IReadOnlyList<string> expandedPatterns) {
+        var matchers = new List<Matcher>(expandedPatterns.Count);
+        foreach (var pat in expandedPatterns) {
+            var matcher = new Matcher(StringComparison.OrdinalIgnoreCase);
+            matcher.AddInclude(pat);
+            // 排除 VCS 目录（对齐 TS: .git/.svn/.hg/.bzr/.jj/.sl）
+            foreach (var vcsDir in VcsDirectoryExclusions.Names) matcher.AddExclude($"**/{vcsDir}/**");
+            matchers.Add(matcher);
+        }
+        return matchers;
+    }
+
+    private List<string> CollectGlobMatches(List<Matcher> matchers, string effectiveBaseDir, CancellationToken cancellationToken) {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var matches = new List<string>();
+        // 优化：多个展开模式共享一次文件枚举（对齐 ripgrep 单次扫描行为）
+        var allFiles = _fileOperationService.EnumerateFiles(effectiveBaseDir, "*", SearchOption.AllDirectories);
+        var normalizedBase = effectiveBaseDir.Replace('\\', '/').TrimStart('/');
+        foreach (var filePath in allFiles) {
+            cancellationToken.ThrowIfCancellationRequested();
+            var normalizedFile = filePath.Replace('\\', '/').TrimStart('/');
+            var relativePath = normalizedFile.StartsWith(normalizedBase, StringComparison.OrdinalIgnoreCase)
+                ? normalizedFile[normalizedBase.Length..].TrimStart('/')
+                : normalizedFile;
+            // 任意 Matcher 匹配即可（OR 语义，对齐 ripgrep 多 --glob 参数）
+            foreach (var matcher in matchers) {
+                if (matcher.Match(relativePath).HasMatches) {
+                    if (seen.Add(filePath)) matches.Add(filePath);
+                    break;
+                }
+            }
+        }
+        return matches;
+    }
+
     /// <inheritdoc />
 
     public async Task<GrepSearchResult> GrepSearchAsync(
@@ -140,146 +114,25 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
         await using var span = _telemetryService?.StartSpan("search.grep", TelemetrySpanKind.Server);
         span?.SetTag("pattern", input.Pattern);
         try {
-            // 入口处检查取消，对齐 TS ripgrep 超时取消行为
             cancellationToken.ThrowIfCancellationRequested();
-
             var basePath = string.IsNullOrEmpty(input.Path)
                 ? _fileOperationService.GetCurrentDirectory()
                 : _fileOperationService.GetFullPath(input.Path);
-
             if (!_fileOperationService.DirectoryExists(basePath) && !_fileOperationService.FileExists(basePath)) {
                 RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, false);
                 return GrepSearchResult.FailureResult($"Path does not exist: {basePath}");
             }
-
-            // Compile regex — 使用 Compiled 提升匹配性能（对齐 ripgrep 的高性能正则引擎）
-            var (compiledRegex, regexError) = SearchRegexCompiler.Compile(
-                input.Pattern, input.CaseInsensitive, input.Multiline);
+            var (compiledRegex, regexError) = SearchRegexCompiler.Compile(input.Pattern, input.CaseInsensitive, input.Multiline);
             if (regexError is not null) {
                 RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, false);
                 return GrepSearchResult.FailureResult($"Invalid regular expression: {regexError}");
             }
-            if (compiledRegex is not { } regex)
-                return GrepSearchResult.FailureResult("Invalid regular expression: regex 编译失败");
-
-            var filenames = new List<string>();
-            var contentLines = new List<string>();
-            var totalMatches = 0;
+            if (compiledRegex is not { } regex) return GrepSearchResult.FailureResult("Invalid regular expression: regex 编译失败");
             var context = input.Context ?? 0;
-
-            // Collect files to search
             var filesToSearch = await CollectSearchFiles(basePath, input.Glob, input.FileType, input.DenyPatterns, cancellationToken).ConfigureAwait(false);
-
-            // Search files in parallel
-            var searchTasks = filesToSearch.Select(async filePath => {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                try {
-                    var readResult = await _fileOperationService.ReadFileAsync(filePath, cancellationToken: cancellationToken).ConfigureAwait(false);
-                    if (!readResult.Success) {
-                        return null;
-                    }
-                    var fileContent = readResult.Content ?? string.Empty;
-
-                    if (input.OutputMode == SearchOutputMode.Count) {
-                        var count = regex.Matches(fileContent).Count;
-                        if (count > 0) {
-                            return new FileSearchResult(filePath, count, null);
-                        }
-                        return null;
-                    }
-
-                    var contentSpan = fileContent.AsSpan();
-                    var lineRanges = LineSpanIndexer.BuildLineRanges(contentSpan);
-
-                    var matchedLines = new List<int>();
-                    for (var i = 0; i < lineRanges.Count; i++) {
-                        var (s, l) = lineRanges[i];
-                        if (regex.IsMatch(contentSpan.Slice(s, l))) {
-                            matchedLines.Add(i);
-                        }
-                    }
-
-                    if (matchedLines.Count == 0) {
-                        return null;
-                    }
-
-                    var fileContentLines = new List<string>();
-                    if (input.OutputMode == SearchOutputMode.Content) {
-                        foreach (var index in matchedLines) {
-                            var start = Math.Max(0, index - (input.Before ?? context));
-                            var end = Math.Min(lineRanges.Count, index + (input.After ?? context) + 1);
-
-                            for (var current = start; current < end; current++) {
-                                var (ls, ll) = lineRanges[current];
-                                var lineSpan = contentSpan.Slice(ls, ll);
-                                string lineContent;
-                                if (lineSpan.Length > MaxContentLineLength) {
-                                    lineContent = string.Concat(lineSpan.Slice(0, MaxContentLineLength), "...");
-                                } else {
-                                    lineContent = lineSpan.ToString();
-                                }
-                                var prefix = input.LineNumbers
-                                    ? $"{filePath}:{current + 1}:"
-                                    : $"{filePath}:";
-                                fileContentLines.Add($"{prefix}{lineContent}");
-                            }
-                        }
-                    }
-
-                    return new FileSearchResult(filePath, matchedLines.Count, fileContentLines);
-                } catch (Exception ex) {
-                    _logger?.LogWarning(ex, "Failed to read file: {FilePath}", filePath);
-                    return null;
-                }
-            });
-
+            var searchTasks = filesToSearch.Select(filePath => SearchSingleFileAsync(filePath, input, regex, context, cancellationToken));
             var searchResults = await Task.WhenAll(searchTasks).ConfigureAwait(false);
-
-            foreach (var result in searchResults.OfType<FileSearchResult>()) {
-                filenames.Add(result.FilePath);
-                totalMatches += result.MatchCount;
-                contentLines.AddRange(result.ContentLines ?? []);
-            }
-
-            // Sort files_with_matches by mtime (newest first, aligned with TS)
-            if (input.OutputMode == SearchOutputMode.Files) {
-                filenames = filenames
-                    .Select(f => new { Path = f, Time = _fileOperationService.GetFileLastWriteTime(f) })
-                    .OrderByDescending(x => x.Time)
-                    .ThenBy(x => x.Path, StringComparer.Ordinal)
-                    .Select(x => x.Path)
-                    .ToList();
-            }
-
-            // Apply limit and offset
-            var (filteredFilenames, appliedLimit, appliedOffset) = ApplyLimit(
-                filenames, input.HeadLimit, input.Offset);
-
-            if (input.OutputMode == SearchOutputMode.Content) {
-                var (filteredLines, lineLimit, lineOffset) = ApplyLimit(
-                    contentLines, input.HeadLimit, input.Offset);
-
-                RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, true, filenames.Count);
-                return GrepSearchResult.SuccessResult(
-                    input.OutputMode.ToValue(),
-                    filteredFilenames,
-                    string.Join("\n", filteredLines),
-                    filteredLines.Count,
-                    null,
-                    lineLimit,
-                    lineOffset);
-            }
-
-            RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, true, filenames.Count);
-            return GrepSearchResult.SuccessResult(
-                input.OutputMode.ToValue(),
-                filteredFilenames,
-                null,
-                null,
-                input.OutputMode == SearchOutputMode.Count ? totalMatches : null,
-                appliedLimit,
-                appliedOffset);
+            return BuildGrepSearchResult(input, searchResults);
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
@@ -287,6 +140,80 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
             RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, false);
             return GrepSearchResult.FailureResult(ex.Message);
         }
+    }
+
+    private async Task<FileSearchResult?> SearchSingleFileAsync(string filePath, GrepSearchInput input, Regex regex, int context, CancellationToken cancellationToken) {
+        cancellationToken.ThrowIfCancellationRequested();
+        try {
+            var readResult = await _fileOperationService.ReadFileAsync(filePath, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!readResult.Success) return null;
+            var fileContent = readResult.Content ?? string.Empty;
+            if (input.OutputMode == SearchOutputMode.Count) {
+                var count = regex.Matches(fileContent).Count;
+                return count > 0 ? new FileSearchResult(filePath, count, null) : null;
+            }
+            var contentSpan = fileContent.AsSpan();
+            var lineRanges = LineSpanIndexer.BuildLineRanges(contentSpan);
+            var matchedLines = new List<int>();
+            for (var i = 0; i < lineRanges.Count; i++) {
+                var (s, l) = lineRanges[i];
+                if (regex.IsMatch(contentSpan.Slice(s, l))) matchedLines.Add(i);
+            }
+            if (matchedLines.Count == 0) return null;
+            var fileContentLines = input.OutputMode == SearchOutputMode.Content
+                ? BuildContentLines(filePath, contentSpan, lineRanges, matchedLines, input, context)
+                : new List<string>();
+            return new FileSearchResult(filePath, matchedLines.Count, fileContentLines);
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "Failed to read file: {FilePath}", filePath);
+            return null;
+        }
+    }
+
+    private static List<string> BuildContentLines(string filePath, ReadOnlySpan<char> contentSpan, List<LineCharRange> lineRanges, List<int> matchedLines, GrepSearchInput input, int context) {
+        var fileContentLines = new List<string>();
+        foreach (var index in matchedLines) {
+            var start = Math.Max(0, index - (input.Before ?? context));
+            var end = Math.Min(lineRanges.Count, index + (input.After ?? context) + 1);
+            for (var current = start; current < end; current++) {
+                var (ls, ll) = lineRanges[current];
+                var lineSpan = contentSpan.Slice(ls, ll);
+                var lineContent = lineSpan.Length > MaxContentLineLength
+                    ? string.Concat(lineSpan.Slice(0, MaxContentLineLength), "...")
+                    : lineSpan.ToString();
+                var prefix = input.LineNumbers ? $"{filePath}:{current + 1}:" : $"{filePath}:";
+                fileContentLines.Add($"{prefix}{lineContent}");
+            }
+        }
+        return fileContentLines;
+    }
+
+    private GrepSearchResult BuildGrepSearchResult(GrepSearchInput input, FileSearchResult?[] searchResults) {
+        var filenames = new List<string>();
+        var contentLines = new List<string>();
+        var totalMatches = 0;
+        foreach (var result in searchResults.OfType<FileSearchResult>()) {
+            filenames.Add(result.FilePath);
+            totalMatches += result.MatchCount;
+            contentLines.AddRange(result.ContentLines ?? []);
+        }
+        if (input.OutputMode == SearchOutputMode.Files) {
+            filenames = filenames
+                .Select(f => new { Path = f, Time = _fileOperationService.GetFileLastWriteTime(f) })
+                .OrderByDescending(x => x.Time)
+                .ThenBy(x => x.Path, StringComparer.Ordinal)
+                .Select(x => x.Path)
+                .ToList();
+        }
+        var (filteredFilenames, appliedLimit, appliedOffset) = ApplyLimit(filenames, input.HeadLimit, input.Offset);
+        if (input.OutputMode == SearchOutputMode.Content) {
+            var (filteredLines, lineLimit, lineOffset) = ApplyLimit(contentLines, input.HeadLimit, input.Offset);
+            RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, true, filenames.Count);
+            return GrepSearchResult.SuccessResult(input.OutputMode.ToValue(), filteredFilenames, string.Join("\n", filteredLines), filteredLines.Count, null, lineLimit, lineOffset);
+        }
+        RecordSearchMetrics(SearchToolNameEnumConstants.Grep, 0, true, filenames.Count);
+        return GrepSearchResult.SuccessResult(input.OutputMode.ToValue(), filteredFilenames, null, null,
+            input.OutputMode == SearchOutputMode.Count ? totalMatches : null, appliedLimit, appliedOffset);
     }
 
     private void RecordSearchMetrics(string kind, long elapsedMs, bool isSuccess, int resultCount = 0) {
@@ -379,99 +306,71 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
     private const int BinaryDetectionBufferSize = 8192;
 
     private async Task<IReadOnlyList<string>> CollectSearchFiles(string basePath, string? globFilter, string? fileType, IReadOnlyList<string>? denyPatterns = null, CancellationToken cancellationToken = default) {
-        if (_fileOperationService.FileExists(basePath)) {
-            return [basePath];
-        }
-
-        if (!_fileOperationService.DirectoryExists(basePath)) {
-            return [];
-        }
+        if (_fileOperationService.FileExists(basePath)) return [basePath];
+        if (!_fileOperationService.DirectoryExists(basePath)) return [];
 
         // 加载 .gitignore 规则（对齐 ripgrep 默认遵守 .gitignore 行为）
-        // 注意：GlobTool 不遵守 .gitignore（对齐 TS CLAUDE_CODE_GLOB_NO_IGNORE=true）
-        // 但 GrepTool 需要遵守（对齐 TS ripgrep 默认行为）
         var gitignoreMatcher = await LoadGitignoreMatchers(basePath).ConfigureAwait(false);
-
-        // 使用 Matcher 收集文件，支持完整 glob 模式
-        var matcher = new Matcher(StringComparison.OrdinalIgnoreCase);
-
-        // 添加 include 模式
-        if (!string.IsNullOrEmpty(globFilter)) {
-            // 展开大括号后添加
-            foreach (var expanded in ExpandBraces(globFilter.Replace('\\', '/'))) {
-                matcher.AddInclude(expanded);
-            }
-        }
-
-        if (!string.IsNullOrEmpty(fileType)) {
-            // 对齐 ripgrep --type: 使用预定义的文件类型扩展名映射
-            // 当 glob 和 type 同时存在时，ripgrep 是 AND 逻辑
-            if (FileTypeExtensionMap.TryGetValue(fileType, out var extensions)) {
-                foreach (var ext in extensions)
-                    matcher.AddInclude(ext.StartsWith('.') ? $"**/*{ext}" : $"**/{ext}");
-            } else {
-                // 未知类型，回退到简单扩展名匹配
-                matcher.AddInclude($"**/*.{fileType}");
-            }
-        }
-
-        if (string.IsNullOrEmpty(globFilter) && string.IsNullOrEmpty(fileType)) {
-            matcher.AddInclude("**/*");
-        }
-
-        // 排除 VCS 目录
-        foreach (var vcsDir in VcsDirectoryExclusions.Names) {
-            matcher.AddExclude($"**/{vcsDir}/**");
-        }
-
-        // 使用 IFileOperationService 枚举文件（支持内存文件系统），然后用 Matcher.Match 过滤
+        var matcher = BuildSearchMatcher(globFilter, fileType);
         var allFiles = _fileOperationService.EnumerateFiles(basePath, "*", SearchOption.AllDirectories);
         var files = new List<string>();
-
-        // 如果有 file type 但也有 glob，需要交集过滤
         // Matcher 的多个 AddInclude 是 OR 逻辑，但 ripgrep 的 --glob + --type 是 AND 逻辑
         var needsAndFilter = !string.IsNullOrEmpty(fileType) && !string.IsNullOrEmpty(globFilter);
-        var typeExtensions = needsAndFilter
-            ? (FileTypeExtensionMap.TryGetValue(fileType ?? "", out var exts)
-                ? exts.Select(e => e.TrimStart('.').ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase)
-                : [fileType ?? ""])
-            : null;
-
-        // 预计算规范化基路径（循环外，避免重复计算）
+        var typeExtensions = needsAndFilter ? ResolveTypeExtensions(fileType) : null;
         var normalizedBase = basePath.Replace('\\', '/').TrimStart('/');
 
         foreach (var filePath in allFiles) {
             cancellationToken.ThrowIfCancellationRequested();
-
-            // 统一路径分隔符为 /，确保相对路径计算正确
             var normalizedFile = filePath.Replace('\\', '/').TrimStart('/');
             var relativePath = normalizedFile.StartsWith(normalizedBase, StringComparison.OrdinalIgnoreCase)
                 ? normalizedFile[normalizedBase.Length..].TrimStart('/')
                 : normalizedFile;
-
-            if (matcher.Match(relativePath).HasMatches) {
-                if (needsAndFilter && typeExtensions is not null
-                    && !typeExtensions.Contains(Path.GetExtension(filePath).TrimStart('.'))) {
-                    continue;
-                }
-
-                // 跳过二进制文件（对齐 ripgrep 自动跳过二进制文件行为）
-                if (await IsBinaryFileAsync(filePath).ConfigureAwait(false))
-                    continue;
-
-                // 跳过 .gitignore 忽略的文件（对齐 ripgrep 默认行为）
-                if (IsIgnoredByGitignore(gitignoreMatcher, filePath, basePath))
-                    continue;
-
-                // 跳过 Read deny 规则排除的文件（对齐 TS getFileReadIgnorePatterns → ripgrep --glob !pattern）
-                if (IsDeniedByPatterns(filePath, basePath, denyPatterns))
-                    continue;
-
+            if (await ShouldIncludeSearchFileAsync(
+                    filePath, relativePath, matcher, needsAndFilter, typeExtensions,
+                    gitignoreMatcher, basePath, denyPatterns).ConfigureAwait(false)) {
                 files.Add(filePath);
             }
         }
-
         return files;
+    }
+
+    private static Matcher BuildSearchMatcher(string? globFilter, string? fileType) {
+        var matcher = new Matcher(StringComparison.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(globFilter)) {
+            foreach (var expanded in ExpandBraces(globFilter.Replace('\\', '/'))) matcher.AddInclude(expanded);
+        }
+        if (!string.IsNullOrEmpty(fileType)) {
+            // 对齐 ripgrep --type: 使用预定义的文件类型扩展名映射
+            if (FileTypeExtensionMap.TryGetValue(fileType, out var extensions)) {
+                foreach (var ext in extensions)
+                    matcher.AddInclude(ext.StartsWith('.') ? $"**/*{ext}" : $"**/{ext}");
+            } else {
+                matcher.AddInclude($"**/*.{fileType}");
+            }
+        }
+        if (string.IsNullOrEmpty(globFilter) && string.IsNullOrEmpty(fileType)) matcher.AddInclude("**/*");
+        foreach (var vcsDir in VcsDirectoryExclusions.Names) matcher.AddExclude($"**/{vcsDir}/**");
+        return matcher;
+    }
+
+    private static HashSet<string> ResolveTypeExtensions(string? fileType) =>
+        FileTypeExtensionMap.TryGetValue(fileType ?? "", out var exts)
+            ? exts.Select(e => e.TrimStart('.')).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : [fileType ?? ""];
+
+    private async Task<bool> ShouldIncludeSearchFileAsync(
+        string filePath, string relativePath, Matcher matcher, bool needsAndFilter, HashSet<string>? typeExtensions,
+        List<GitignoreMatcher> gitignoreMatcher, string basePath, IReadOnlyList<string>? denyPatterns) {
+        if (!matcher.Match(relativePath).HasMatches) return false;
+        if (needsAndFilter && typeExtensions is not null
+            && !typeExtensions.Contains(Path.GetExtension(filePath).TrimStart('.'))) return false;
+        // 跳过二进制文件（对齐 ripgrep 自动跳过二进制文件行为）
+        if (await IsBinaryFileAsync(filePath).ConfigureAwait(false)) return false;
+        // 跳过 .gitignore 忽略的文件（对齐 ripgrep 默认行为）
+        if (IsIgnoredByGitignore(gitignoreMatcher, filePath, basePath)) return false;
+        // 跳过 Read deny 规则排除的文件（对齐 TS getFileReadIgnorePatterns → ripgrep --glob !pattern）
+        if (IsDeniedByPatterns(filePath, basePath, denyPatterns)) return false;
+        return true;
     }
 
     /// <summary>

@@ -321,85 +321,81 @@ public partial class FileToolHandlers {
             var notInitDiag = BuildFileEditServiceNotInitializedDiagnostic();
             return ToolResultBuilder.Error().WithText(notInitDiag.FormattedMessage).WithDiagnostic(notInitDiag).Build();
         }
-
-        // ── 参数校验 ──
-        var validationError = ValidationHelper.ValidateRequired(old_string, "old_string");
-        if (validationError != null) {
-            var validationDiag = BuildValidationErrorDiagnostic(validationError);
-            return ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build();
-        }
-
-        if (file_paths == null || file_paths.Length == 0) {
+        var validationError = ValidateBatchEditInputs(old_string);
+        if (validationError is not null) return validationError;
+        if (file_paths is not { Length: > 0 } paths) {
             var noPathsDiag = BuildFilePathRequiredDiagnostic();
             return ToolResultBuilder.Error().WithText(noPathsDiag.FormattedMessage).WithDiagnostic(noPathsDiag).Build();
         }
 
         // ── 统一写入防御链 — 对每个文件并行跑防御链，任一拒绝则该文件跳过编辑 ──
-        var defenses = await Task.WhenAll(
-            file_paths.Select(async path => {
-                var safety = await WriteDefense
-                    .Begin(path, new_string, FileOperationType.BatchEdit, "batch-editing", old_string, new_string, replace_all)
-                    .Then(_writeDefense.RejectUncPath)           // UNC 路径拒绝
-                    .Then(_writeDefense.RejectNotebookEdit)      // .ipynb 拒绝
-                    .Then(_writeDefense.ResolveSandboxAsync)     // 沙箱路径解析
-                    .Then(_writeDefense.CheckTeamMemSecrets)     // 团队密钥检测（new_string 可能含密钥）
-                    .Then(_writeDefense.RequireReadBeforeWrite)  // 写前读校验
-                    .Then(_writeDefense.GuardStaleWriteAsync)    // 脏写保护
-                    .Then(_writeDefense.BackupBeforeWriteAsync)  // 写前备份
-                    .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-                return (OriginalPath: path, Safety: safety);
-            })).ConfigureAwait(false);
+        var defenses = await Task.WhenAll(paths.Select(async path => {
+            var safety = await WriteDefense
+                .Begin(path, new_string, FileOperationType.BatchEdit, "batch-editing", old_string, new_string, replace_all)
+                .Then(_writeDefense.RejectUncPath).Then(_writeDefense.RejectNotebookEdit)
+                .Then(_writeDefense.ResolveSandboxAsync).Then(_writeDefense.CheckTeamMemSecrets)
+                .Then(_writeDefense.RequireReadBeforeWrite).Then(_writeDefense.GuardStaleWriteAsync)
+                .Then(_writeDefense.BackupBeforeWriteAsync).ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            return (OriginalPath: path, Safety: safety);
+        })).ConfigureAwait(false);
 
-        // 防御被拒绝的文件直接计入失败结果
-        var rejectedFiles = defenses
-            .Where(d => d.Safety.Rejection is not null)
+        var rejectedFiles = defenses.Where(d => d.Safety.Rejection is not null)
             .Select(d => (d.OriginalPath, Rejection: d.Safety.Rejection ?? throw new InvalidOperationException($"文件 {d.OriginalPath} 防御拒绝结果缺失")))
             .ToList();
+        var resolvedPaths = defenses.Where(d => d.Safety.Rejection is null).Select(d => d.Safety.Context.ResolvedPath).ToArray();
 
-        // 防御通过的文件执行批量编辑
-        var resolvedPaths = defenses
-            .Where(d => d.Safety.Rejection is null)
-            .Select(d => d.Safety.Context.ResolvedPath)
-            .ToArray();
+        var (results, editError) = await ExecuteBatchEditsAsync(resolvedPaths, old_string, new_string, replace_all, cancellationToken).ConfigureAwait(false);
+        if (editError is not null) return editError;
 
-        List<BatchEditResult> results;
-        if (resolvedPaths.Length > 0) {
-            try {
-                results = [.. await _ctx.Edit.FileEditLogic.BatchEditAsync(resolvedPaths, old_string, new_string, replace_all, cancellationToken).ConfigureAwait(false)];
-            } catch (OperationCanceledException) {
-                throw;
-            } catch (Exception ex) {
-                RecordFileMetrics(FileOperationType.BatchEdit, FileOperationResult.Failed);
-                _logger?.LogError(ex, "FileBatchEdit 调用抛出异常");
-                var exDiagnostic = ToolDiagnostic.Create("BatchEditFailed",
-                    $"批量编辑失败: {ex.Message}",
-                    [new DiagnosticDetail("exceptionType", ex.GetType().Name)],
-                    ["检查文件权限、是否被其他进程锁定。"]);
-                return ToolResultBuilder.Error().WithText(exDiagnostic.FormattedMessage).WithDiagnostic(exDiagnostic).Build();
-            }
-        } else {
-            results = [];
-        }
-
-        // ── 构建成功响应（含防御拒绝的文件） ──
         var response = new StringBuilder(512);
         response.AppendLine($"Batch edit completed: {results.Count + rejectedFiles.Count} file(s)");
         response.AppendLine();
+        var rejectedProjection = rejectedFiles.Select(d => (d.OriginalPath, Content: d.Rejection?.Content ?? throw new InvalidOperationException($"文件 {d.OriginalPath} 防御拒绝结果缺失")));
+        var (successCount, failureCount) = AppendBatchEditResponse(response, rejectedProjection, results);
+        response.AppendLine();
+        response.AppendLine($"Succeeded: {successCount}, Failed: {failureCount}");
+        RecordFileMetrics(FileOperationType.BatchEdit, failureCount == 0 ? FileOperationResult.Ok : FileOperationResult.Partial);
+        return ToolResultBuilder.Success().WithText(response.ToString()).Build();
+    }
 
+    private ToolResult? ValidateBatchEditInputs(string oldString) {
+        var validationError = ValidationHelper.ValidateRequired(oldString, "old_string");
+        if (validationError != null) {
+            var validationDiag = BuildValidationErrorDiagnostic(validationError);
+            return ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build();
+        }
+        return null;
+    }
+
+    private async Task<(List<BatchEditResult> Results, ToolResult? Error)> ExecuteBatchEditsAsync(
+        string[] resolvedPaths, string oldString, string newString, bool replaceAll, CancellationToken cancellationToken) {
+        if (resolvedPaths.Length == 0) return ([], null);
+        if (_ctx.Edit.FileEditLogic is not { } logic) throw new InvalidOperationException("FileEditLogic not initialized");
+        try {
+            var results = await logic.BatchEditAsync(resolvedPaths, oldString, newString, replaceAll, cancellationToken).ConfigureAwait(false);
+            return ([.. results], null);
+        } catch (OperationCanceledException) {
+            throw;
+        } catch (Exception ex) {
+            RecordFileMetrics(FileOperationType.BatchEdit, FileOperationResult.Failed);
+            _logger?.LogError(ex, "FileBatchEdit 调用抛出异常");
+            var exDiagnostic = ToolDiagnostic.Create("BatchEditFailed", $"批量编辑失败: {ex.Message}",
+                [new DiagnosticDetail("exceptionType", ex.GetType().Name)], ["检查文件权限、是否被其他进程锁定。"]);
+            return ([], ToolResultBuilder.Error().WithText(exDiagnostic.FormattedMessage).WithDiagnostic(exDiagnostic).Build());
+        }
+    }
+
+    private (int SuccessCount, int FailureCount) AppendBatchEditResponse(
+        StringBuilder response, IEnumerable<(string Path, List<ToolContent> Content)> rejectedFiles, List<BatchEditResult> results) {
         var successCount = 0;
         var failureCount = 0;
-
-        // 防御被拒绝的文件
-        foreach (var (rejectedPath, rejection) in rejectedFiles) {
+        foreach (var (rejectedPath, content) in rejectedFiles) {
             failureCount++;
-            response.AppendLine($"  {StatusSymbol.Cross.ToValue()} {rejectedPath}: {rejection.Content}");
+            response.AppendLine($"  {StatusSymbol.Cross.ToValue()} {rejectedPath}: {content}");
         }
-
-        // 编辑执行结果
         foreach (var item in results) {
             if (item.Result.Success) {
                 successCount++;
-                // ── 统一写入后通知（每个成功文件） ──
                 _writeDefense.NotifyWriteComplete(item.FilePath, null, "batch-edit", FileOperationType.BatchEdit);
                 var batchSize = ContentReplacementConstants.FormatFileSize(item.Result.UpdatedContent.Length);
                 response.AppendLine($"  {StatusSymbol.Tick.ToValue()} {item.FilePath} ({item.Result.ReplaceCount} replacement(s), {batchSize})");
@@ -408,11 +404,6 @@ public partial class FileToolHandlers {
                 response.AppendLine($"  {StatusSymbol.Cross.ToValue()} {item.FilePath}: {item.Result.ErrorMessage}");
             }
         }
-
-        response.AppendLine();
-        response.AppendLine($"Succeeded: {successCount}, Failed: {failureCount}");
-
-        RecordFileMetrics(FileOperationType.BatchEdit, failureCount == 0 ? FileOperationResult.Ok : FileOperationResult.Partial);
-        return ToolResultBuilder.Success().WithText(response.ToString()).Build();
+        return (successCount, failureCount);
     }
 }

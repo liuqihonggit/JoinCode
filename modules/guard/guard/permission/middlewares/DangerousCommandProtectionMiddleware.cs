@@ -48,50 +48,54 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
 
     public async Task InvokeAsync(PermissionCheckContext context, MiddlewareDelegate<PermissionCheckContext> next, CancellationToken ct) {
         using var modeScope = PermissionModeScope.Enter(context.CurrentMode);
+        if (await TryHandleModePrechecksAsync(context, next, ct).ConfigureAwait(false)) return;
+        if (await TryHandleNonShellOperationAsync(context).ConfigureAwait(false)) return;
+        if (!TryGetShellCommand(context, out var command)) {
+            await next(context, ct).ConfigureAwait(false);
+            return;
+        }
+        var (riskContext, dangerResult) = DetectRisks(context.ToolName, command);
+        dangerResult = DowngradeRobocopyCleanup(command, dangerResult);
+        if (riskContext is null || riskContext.Risks.Count == 0) {
+            await next(context, ct).ConfigureAwait(false);
+            return;
+        }
+        if (IsPathCaseBlocked(context, riskContext, command)) return;
+        await HandleRisks(context, riskContext, dangerResult).ConfigureAwait(false);
+    }
 
+    private async Task<bool> TryHandleModePrechecksAsync(PermissionCheckContext context, MiddlewareDelegate<PermissionCheckContext> next, CancellationToken ct) {
         // 预览只读：任何模式都放行，否则用户连「会删什么」都看不到。
         if (IsDeletePathPreview(context)) {
             if (_auditor is not null) {
                 await _auditor.Record(new CommandExecutionAuditEntry(
-                    DateTimeOffset.UtcNow,
-                    context.ToolName,
-                    CommandDangerLevel.LightValidation,
-                    context.CurrentMode,
-                    "DeletePreview",
-                    "delete_path 预览放行（未执行删除）")).ConfigureAwait(false);
+                    DateTimeOffset.UtcNow, context.ToolName, CommandDangerLevel.LightValidation,
+                    context.CurrentMode, "DeletePreview", "delete_path 预览放行（未执行删除）")).ConfigureAwait(false);
             }
             await next(context, ct).ConfigureAwait(false);
-            return;
+            return true;
         }
-
         // 无人值守（Bypass / Unattended）：删除不再由本中间件一刀切拒绝。
-        // 下层负责：工具层主管审核（delete_path / file_delete）、shell 删除硬闸、PowerShell 直拦。
         if (context.CurrentMode is PermissionMode.Unattended or PermissionMode.Bypass) {
-            if (context.CurrentMode == PermissionMode.Bypass && TryRejectDangerousInBypass(context))
-                return;
-
+            if (context.CurrentMode == PermissionMode.Bypass && TryRejectDangerousInBypass(context)) return true;
             if (_auditor is not null) {
                 await _auditor.Record(new CommandExecutionAuditEntry(
-                    DateTimeOffset.UtcNow,
-                    context.ToolName,
-                    CommandDangerLevel.LightValidation,
-                    context.CurrentMode,
-                    context.CurrentMode == PermissionMode.Bypass ? "Bypassed" : "UnattendedDelegated",
+                    DateTimeOffset.UtcNow, context.ToolName, CommandDangerLevel.LightValidation,
+                    context.CurrentMode, context.CurrentMode == PermissionMode.Bypass ? "Bypassed" : "UnattendedDelegated",
                     "删除交由下层主管审核/硬闸处理")).ConfigureAwait(false);
             }
             await next(context, ct).ConfigureAwait(false);
-            return;
+            return true;
         }
+        return false;
+    }
 
-        // 1. 检查非 Shell 工具的删除操作（如 file_delete）
-        // delete_path 的 dry_run 已在方法顶部统一放行，此处不再重复判定。
+    private async Task<bool> TryHandleNonShellOperationAsync(PermissionCheckContext context) {
         var deleteInfo = DetectDeleteOperation(context);
         if (deleteInfo is not null) {
             await HandleDeleteOperationAsync(context, deleteInfo).ConfigureAwait(false);
-            return;
+            return true;
         }
-
-        // 2. 检查敏感路径写入（Auto 模式下，对齐原 AutoSafetyMiddleware 逻辑）
         if (context.CurrentMode == PermissionMode.Auto &&
             context.IsWriteOperation(context.ToolName) &&
             context.Arguments != null &&
@@ -101,58 +105,39 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
             if (path is not null && PermissionCheckContext.IsSensitivePath(path, context.Config.SensitivePathPatterns)) {
                 context.Result = ToolPermissionCheckResult.PendingConfirmation(
                     $"工具 '{context.ToolName}' 尝试写入敏感路径 '{path}'，是否批准？");
-                return;
+                return true;
             }
         }
+        return false;
+    }
 
-        // 3. 检查 Shell 工具的危险命令
-        if (!context.IsShellOperation(context.ToolName)) {
-            await next(context, ct).ConfigureAwait(false);
-            return;
-        }
+    private static bool TryGetShellCommand(PermissionCheckContext context, out string command) {
+        command = string.Empty;
+        if (!context.IsShellOperation(context.ToolName)) return false;
+        if (context.Arguments is null || !context.Arguments.TryGetValue("command", out var cmdEl) || cmdEl.ValueKind != JsonValueKind.String) return false;
+        var value = cmdEl.GetString();
+        if (value is null) return false;
+        command = value;
+        return true;
+    }
 
-        if (context.Arguments is null ||
-            !context.Arguments.TryGetValue("command", out var cmdEl) ||
-            cmdEl.ValueKind != JsonValueKind.String) {
-            await next(context, ct).ConfigureAwait(false);
-            return;
-        }
-
-        var command = cmdEl.GetString();
-        if (command is null) {
-            await next(context, ct).ConfigureAwait(false);
-            return;
-        }
-
-        var (riskContext, dangerResult) = DetectRisks(context.ToolName, command);
-
-        // 保留名清理场景降级 — robocopy /MIR/PURGE + 目标含保留名文件 → Dangerous 降级为 Execution（ADR 0012）
-        // 保留名文件（nul/con/prn 等）只能用 robocopy /MIR 绕过 Win32 路径解析删除，属合法清理场景
+    private static DangerClassificationResult? DowngradeRobocopyCleanup(string command, DangerClassificationResult? dangerResult) {
         if (dangerResult is { Level: CommandDangerLevel.Dangerous } dr &&
             RobocopyMirrorGuard.IsRobocopyMirrorRetainedNameCleanup(command)) {
-            dangerResult = new DangerClassificationResult(
-                CommandDangerLevel.Execution,
-                dr.RiskType,
-                dr.Details);
+            return new DangerClassificationResult(CommandDangerLevel.Execution, dr.RiskType, dr.Details);
         }
+        return dangerResult;
+    }
 
-        if (riskContext is null || riskContext.Risks.Count == 0) {
-            await next(context, ct).ConfigureAwait(false);
-            return;
-        }
-
-        // 路径大小写守卫 — 删除命令的路径大小写与文件系统不一致时拦截(防御 Windows 大小写不敏感误删)
-        if (_realPathResolver is not null &&
-            (riskContext.Risks.Contains(CommandRisk.FileDeletion) || riskContext.Risks.Contains(CommandRisk.DirectoryDeletion))) {
-            var shellCmd = riskContext.ShellCommand ?? ShellCommand.Parse(command);
-            var guardResult = _caseGuard.Check(shellCmd, _realPathResolver);
-            if (guardResult.Blocked) {
-                context.Result = ToolPermissionCheckResult.Rejected(guardResult.Reason ?? "路径大小写与文件系统不一致");
-                return;
-            }
-        }
-
-        await HandleRisks(context, riskContext, dangerResult).ConfigureAwait(false);
+    private bool IsPathCaseBlocked(PermissionCheckContext context, CommandRiskContext riskContext, string command) {
+        if (_realPathResolver is null ||
+            (!riskContext.Risks.Contains(CommandRisk.FileDeletion) && !riskContext.Risks.Contains(CommandRisk.DirectoryDeletion)))
+            return false;
+        var shellCmd = riskContext.ShellCommand ?? ShellCommand.Parse(command);
+        var guardResult = _caseGuard.Check(shellCmd, _realPathResolver);
+        if (!guardResult.Blocked) return false;
+        context.Result = ToolPermissionCheckResult.Rejected(guardResult.Reason ?? "路径大小写与文件系统不一致");
+        return true;
     }
 
     /// <summary>

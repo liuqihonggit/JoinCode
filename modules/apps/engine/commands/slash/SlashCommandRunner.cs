@@ -82,86 +82,81 @@ public static class SlashCommandRunner {
         Action? onExitRequested,
         IEventConsumer? eventConsumer,
         CancellationToken cancellationToken) {
+        var commandRegistry = await LoadCommandRegistryAsync(services, cancellationToken).ConfigureAwait(false);
+        var toolRegistry = services.GetService<IToolRegistry>();
+        var cmdMap = toolRegistry is not null ? new CmdMap(commandRegistry, toolRegistry) : null;
+        var chatContext = services.GetService<IChatContextManager>();
+        var sessionId = chatContext?.SessionId ?? string.Empty;
+        var parseResult = commandRegistry.Parse(input);
+        if (!parseResult.IsSuccess) {
+            var parseError = $"解析失败: {parseResult.ErrorMessage}";
+            telemetry.RecordError("command", parseError, new Dictionary<string, string> { ["command"] = commandName, ["phase"] = "parse" });
+            return new SlashCommandResult(true, true, parseError);
+        }
+        var commandNameFromParse = parseResult.CommandName;
+        if (commandNameFromParse is null) return new SlashCommandResult(false, true, string.Empty);
+        commandName = commandNameFromParse;
+        var (descriptor, earlyResult) = await ResolveCommandDescriptorAsync(cmdMap, commandName, telemetry, cancellationToken).ConfigureAwait(false);
+        if (earlyResult is not null) return earlyResult;
+        var command = descriptor?.SlashCommand;
+        if (command is null) return BuildUnknownCommand(commandRegistry, commandName, telemetry);
+        var context = CreateCommandContext(parseResult, cancellationToken, sessionId, chatContext, services, commandRegistry, toolRegistry, eventConsumer, clearScreen, confirm, prompt, readPassword, beginSessionPicker);
+        return await ExecuteCapturedAsync(command, context, telemetry, commandName, onExitRequested).ConfigureAwait(false);
+    }
+
+    private static async Task<ChatCommandRegistry> LoadCommandRegistryAsync(IServiceProvider services, CancellationToken cancellationToken) {
         var nodeRegistry = services.GetRequiredService<INodeRegistry>();
         var profileManager = services.GetRequiredService<IProfileManager>();
         var categoryNodes = await nodeRegistry.GetServicesForConsumerAsync<CommandCategoryNode>(
-            "command-dispatch", profileManager.Current, cancellationToken,
-            // TASK100 S10（§25.7）：command-dispatch 是实例型消费点 —— 少解析一个节点 =
-            // 整类斜杠命令静默消失。宁可启动失败。
-            failFastOnMissing: true).ConfigureAwait(false);
-
+            "command-dispatch", profileManager.Current, cancellationToken, failFastOnMissing: true).ConfigureAwait(false);
         var commandRegistry = new ChatCommandRegistry();
         foreach (var node in categoryNodes) {
             foreach (var cmd in node.Commands) {
                 commandRegistry.Register(cmd);
-                // 节点自带分类；不回填会让 /help 把全部命令塞进"其他"（TUI/GUI 实测）
                 commandRegistry.SetCategory(cmd.Name, node.Category);
             }
         }
+        return commandRegistry;
+    }
 
-        var toolRegistry = services.GetService<IToolRegistry>();
-        var cmdMap = toolRegistry is not null ? new CmdMap(commandRegistry, toolRegistry) : null;
-        // TUI/GUI 共享链路没有 CLI 的会话运行态，会话标识唯一来源是引擎 IChatContextManager —
-        // 不填会让 /cost 会话费用恒 0、/status 会话ID为空、/rename /fork /resume /thinkback 拿空 ID 落盘
-        var chatContext = services.GetService<IChatContextManager>();
-        var sessionId = chatContext?.SessionId ?? string.Empty;
-
-        var parseResult = commandRegistry.Parse(input);
-        if (!parseResult.IsSuccess) {
-            var parseError = $"解析失败: {parseResult.ErrorMessage}";
-            telemetry.RecordError("command", parseError, new Dictionary<string, string> {
-                ["command"] = commandName,
-                ["phase"] = "parse",
-            });
-            return new SlashCommandResult(true, true, parseError);
+    private static async Task<(CmdDescriptor? Descriptor, SlashCommandResult? EarlyResult)> ResolveCommandDescriptorAsync(CmdMap? cmdMap, string commandName, ITelemetryService? telemetry, CancellationToken cancellationToken) {
+        if (cmdMap is null) return (null, null);
+        try {
+            return (await cmdMap.ResolveAsync(commandName, cancellationToken).ConfigureAwait(false), null);
+        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+            return (null, new SlashCommandResult(true, true, string.Empty));
+        } catch (Exception ex) {
+            telemetry.RecordError("command", ex, new Dictionary<string, string> { ["command"] = commandName, ["phase"] = "route" });
+            return (null, new SlashCommandResult(true, true, $"命令路由失败: {ChatCommandBase.FormatUserError(ex)}"));
         }
+    }
 
-        var commandNameFromParse = parseResult.CommandName;
-        if (commandNameFromParse is null)
-            return new SlashCommandResult(false, true, string.Empty);
-        commandName = commandNameFromParse;
+    private static SlashCommandResult BuildUnknownCommand(ChatCommandRegistry commandRegistry, string commandName, ITelemetryService? telemetry) {
+        var suggestion = commandRegistry.TrySuggestClosestCommandName(commandName, out var closest) ? closest : null;
+        var unknown = SlashCommandResult.Unknown(commandName, suggestion);
+        telemetry.RecordError("command", unknown.Output, new Dictionary<string, string> { ["command"] = commandName, ["phase"] = "unknown" });
+        return unknown;
+    }
 
-        // 路由 — 先查斜杠命令，再查 MCP 工具
-        CmdDescriptor? descriptor = null;
-        if (cmdMap is not null) {
-            try {
-                descriptor = await cmdMap.ResolveAsync(commandName, cancellationToken).ConfigureAwait(false);
-            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-                return new SlashCommandResult(true, true, string.Empty);
-            } catch (Exception ex) {
-                telemetry.RecordError("command", ex, new Dictionary<string, string> {
-                    ["command"] = commandName,
-                    ["phase"] = "route",
-                });
-                return new SlashCommandResult(true, true, $"命令路由失败: {ChatCommandBase.FormatUserError(ex)}");
-            }
-        }
+    private static ChatCommandContext CreateCommandContext(
+        ChatCommandParseResult parseResult, CancellationToken cancellationToken, string sessionId, IChatContextManager? chatContext,
+        IServiceProvider services, ChatCommandRegistry commandRegistry, IToolRegistry? toolRegistry, IEventConsumer? eventConsumer,
+        Action? clearScreen, Func<string, bool>? confirm, Func<string, string?>? prompt, Func<string, string?>? readPassword,
+        Func<SessionPickerRequest, CancellationToken, Task<string?>>? beginSessionPicker) => new() {
+        Arguments = parseResult.Arguments,
+        CancellationToken = cancellationToken,
+        SessionId = sessionId,
+        SessionStartedAt = chatContext?.SessionStartedAtUtc ?? DateTime.UtcNow,
+        Services = BuildCommandServiceProvider(services, commandRegistry, toolRegistry, eventConsumer),
+        ClearScreen = clearScreen,
+        Confirm = confirm,
+        Prompt = prompt,
+        ReadPassword = readPassword,
+        BeginSessionPicker = beginSessionPicker,
+    };
 
-        var command = descriptor?.SlashCommand;
-        if (command is null) {
-            var suggestion = commandRegistry.TrySuggestClosestCommandName(commandName, out var closest) ? closest : null;
-            var unknown = SlashCommandResult.Unknown(commandName, suggestion);
-            telemetry.RecordError("command", unknown.Output, new Dictionary<string, string> {
-                ["command"] = commandName,
-                ["phase"] = "unknown",
-            });
-            return unknown;
-        }
 
-        var context = new ChatCommandContext {
-            Arguments = parseResult.Arguments,
-            CancellationToken = cancellationToken,
-            SessionId = sessionId,
-            SessionStartedAt = chatContext?.SessionStartedAtUtc ?? DateTime.UtcNow,
-            Services = BuildCommandServiceProvider(services, commandRegistry, toolRegistry, eventConsumer),
-            ClearScreen = clearScreen,
-            Confirm = confirm,
-            Prompt = prompt,
-            ReadPassword = readPassword,
-            BeginSessionPicker = beginSessionPicker,
-        };
-
-        // 捕获命令输出 — 重定向 Console.Out 到 StringBuilder（对齐 CLI/TUI 既有行为）
+    private static async Task<SlashCommandResult> ExecuteCapturedAsync(IChatCommand command, ChatCommandContext context, ITelemetryService? telemetry, string commandName, Action? onExitRequested) {
         var commandOutput = new StringBuilder();
         var originalOut = System.Console.Out;
         await using var commandWriter = new System.IO.StringWriter(commandOutput);
@@ -174,27 +169,19 @@ public static class SlashCommandRunner {
             shouldContinue = result.ShouldContinue;
             commandData = result.Data;
         } catch (OperationCanceledException) {
-            // 用户主动打断（TUI Esc / Ctrl+C）不是失败：保留已产出的部分输出，不补英文异常文案
             return new SlashCommandResult(true, true, commandOutput.ToString().TrimEnd());
         } catch (Exception ex) {
-            telemetry.RecordError("command", ex, new Dictionary<string, string> {
-                ["command"] = commandName,
-                ["phase"] = "execute",
-            });
-            // 半截输出不能丢 —— 旧实现整段替换成「命令执行失败: {ex.Message}」，
-            // 已经打印的进度/表格全被抹掉，且 ex.Message 常是英文 .NET 文案（如 A task was canceled.）
+            telemetry.RecordError("command", ex, new Dictionary<string, string> { ["command"] = commandName, ["phase"] = "execute" });
             var partial = commandOutput.ToString().TrimEnd();
             var failure = $"命令执行失败: {ChatCommandBase.FormatUserError(ex)}";
             return new SlashCommandResult(true, true,
                 partial.Length == 0 ? failure : $"{partial}{Environment.NewLine}{failure}");
+
         } finally {
             System.Console.SetOut(originalOut);
             commandWriter.Flush();
         }
-
-        if (!shouldContinue)
-            onExitRequested?.Invoke();
-
+        if (!shouldContinue) onExitRequested?.Invoke();
         return new SlashCommandResult(true, shouldContinue, commandOutput.ToString().TrimEnd(), commandData);
     }
 

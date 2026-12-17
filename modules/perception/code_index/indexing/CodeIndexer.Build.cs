@@ -12,122 +12,113 @@ public sealed partial class CodeIndexer {
         ArgumentNullException.ThrowIfNull(options);
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         EnsureEmbeddingIndexLazy();
-
         var totalSw = Stopwatch.StartNew();
         var phaseSw = Stopwatch.StartNew();
-
-        // Phase A: 索引项目依赖(.slnx/.sln/.csproj)
         await IndexProjectsAsync(options.WorkspaceRoot, ct).ConfigureAwait(false);
-
-        // Phase B: 扫描 .cs 文件(跳过 bin/obj)
         var csFiles = _scanner.CollectCsFiles(options.WorkspaceRoot, options.ExcludePatterns);
         var trackedFiles = _scanner.GetTrackedFilesInWorkspace(options.WorkspaceRoot);
         LogPhase($"[code-index] 扫描: {csFiles.Count} 文件 ({phaseSw.ElapsedMilliseconds}ms)");
         phaseSw.Restart();
+        var (filesToIndex, existingFiles, skippedCount) = await ReadAndHashFilesAsync(csFiles, options, progress, ct).ConfigureAwait(false);
+        var (batch, updatedCount) = await ExtractAndWriteBatchAsync(filesToIndex, ct).ConfigureAwait(false);
+        await IndexEmbeddingsAsync(batch, ct).ConfigureAwait(false);
+        var deletedCount = await RemoveDeletedFilesAsync(trackedFiles, existingFiles, ct).ConfigureAwait(false);
+        await InvalidateAndPersistAsync(options, ct).ConfigureAwait(false);
+        LogPhase($"[code-index] 持久化: {phaseSw.ElapsedMilliseconds}ms");
+        totalSw.Stop();
+        LogPhase($"[code-index] 总计: {totalSw.ElapsedMilliseconds}ms");
+        return new BuildIndexResult {
+            UpdatedCount = updatedCount,
+            SkippedCount = skippedCount,
+            DeletedCount = deletedCount,
+            VectorChunkCount = _embedding.Index?.ChunkCount ?? 0
+        };
+    }
 
-        // Phase C: 并行读文件+哈希(Task.WhenAll,对齐 IncrementalUpdater 模式)
-        var phaseCSw = Stopwatch.StartNew();
+    private async Task<(List<(string FilePath, string SourceCode, string Hash)> FilesToIndex, HashSet<string> ExistingFiles, int SkippedCount)> ReadAndHashFilesAsync(IReadOnlyList<string> csFiles, CodeIndexOptions options, IProgress<IndexProgress>? progress, CancellationToken ct) {
+        var phaseSw = Stopwatch.StartNew();
         var storedHashes = _scanner.BatchGetStoredHashes(csFiles);
-
-        var updatedCount = 0;
         var skippedCount = 0;
-        var deletedCount = 0;
         var total = csFiles.Count;
-
         var existingFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var filesToIndex = new List<(string FilePath, string SourceCode, string Hash)>();
-
-        // 并行 IO: 一次性启动所有读+哈希任务,Task.WhenAll 等待全部完成
-        // (IncrementalUpdater.UpdateDirectoryAsync 已验证此模式,OS 处理 IO 并发)
-        // 大文件(>1MB)用 mmap 零拷贝读取，小文件用 ReadAllTextAsync
-        var MmapThreshold = FeatureFlagCatalog.GetLong("CodeIndexer.MmapThresholdBytes"); // yaml默认 1048576
+        var mmapThreshold = FeatureFlagCatalog.GetLong("CodeIndexer.MmapThresholdBytes");
         var readTasks = csFiles.Select(async filePath => {
             ct.ThrowIfCancellationRequested();
-            if (_fs.GetFileLength(filePath) > MmapThreshold) {
+            if (_fs.GetFileLength(filePath) > mmapThreshold) {
                 var mapped = await HashUtility.ReadFileAndComputeHashMappedAsync(filePath, ct).ConfigureAwait(false);
                 return (FilePath: filePath, SourceCode: mapped.Content, Hash: mapped.Hash);
             }
             var (sourceCode, currentHash) = await HashUtility.ReadFileAndComputeHashAsync(filePath, _fs, ct).ConfigureAwait(false);
             return (FilePath: filePath, SourceCode: sourceCode, Hash: currentHash);
         }).ToArray();
-
         var readResults = await Task.WhenAll(readTasks).ConfigureAwait(false);
-
         foreach (var r in readResults) {
-            if (!options.Force && storedHashes.TryGetValue(r.FilePath, out var storedHash) && storedHash == r.Hash) {
-                skippedCount++;
-            } else {
-                filesToIndex.Add((r.FilePath, r.SourceCode, r.Hash));
-            }
+            if (!options.Force && storedHashes.TryGetValue(r.FilePath, out var storedHash) && storedHash == r.Hash) skippedCount++;
+            else filesToIndex.Add((r.FilePath, r.SourceCode, r.Hash));
             existingFiles.Add(r.FilePath);
         }
-
         progress?.Report(new IndexProgress { Current = total, Total = total });
-        phaseCSw.Stop();
-        LogPhase($"[code-index] Phase C 读+哈希: {csFiles.Count} 文件 ({phaseCSw.ElapsedMilliseconds}ms)");
+        phaseSw.Stop();
+        LogPhase($"[code-index] Phase C 读+哈希: {csFiles.Count} 文件 ({phaseSw.ElapsedMilliseconds}ms)");
+        return (filesToIndex, existingFiles, skippedCount);
+    }
 
-        // Phase D: 并行提取符号
-        var phaseDSw = Stopwatch.StartNew();
+    private async Task<(List<CodeIndexBatchFile> Batch, int UpdatedCount)> ExtractAndWriteBatchAsync(List<(string FilePath, string SourceCode, string Hash)> filesToIndex, CancellationToken ct) {
+        var phaseSw = Stopwatch.StartNew();
         var extractionResults = await ParallelExtractAllAsync(filesToIndex, ct).ConfigureAwait(false);
-        phaseDSw.Stop();
-        LogPhase($"[code-index] Phase D 提取: {filesToIndex.Count} 文件 ({phaseDSw.ElapsedMilliseconds}ms)");
-
-        // Phase E: 批量索引写入
-        var phaseESw = Stopwatch.StartNew();
+        phaseSw.Stop();
+        LogPhase($"[code-index] Phase D 提取: {filesToIndex.Count} 文件 ({phaseSw.ElapsedMilliseconds}ms)");
+        phaseSw.Restart();
         var batch = new List<CodeIndexBatchFile>(filesToIndex.Count);
         for (var i = 0; i < filesToIndex.Count; i++) {
             var (filePath, sourceCode, hash) = filesToIndex[i];
             batch.Add(new CodeIndexBatchFile(filePath, sourceCode, hash, extractionResults[i]));
         }
         await _components.SymbolIndex.IndexFilesBatchAsync(batch, ct).ConfigureAwait(false);
-        phaseESw.Stop();
-        updatedCount = batch.Count;
-        LogPhase($"[code-index] Phase E 写入: {updatedCount} 文件 ({phaseESw.ElapsedMilliseconds}ms)");
-        phaseSw.Restart();
+        phaseSw.Stop();
+        LogPhase($"[code-index] Phase E 写入: {batch.Count} 文件 ({phaseSw.ElapsedMilliseconds}ms)");
+        return (batch, batch.Count);
+    }
 
-        // Phase E2: 向量嵌入
-        if (_embedding.Index is not null) {
-            foreach (var b in batch) {
-                await _embedding.Index.RemoveFileAsync(b.FilePath, ct).ConfigureAwait(false);
-            }
-            var allChunks = new List<ChunkInfo>();
-            foreach (var b in batch) {
-                var parentLocations = b.Extraction.Symbols
-                    .Where(s => IsParentDocumentKind(s.Kind))
-                    .Select(s => new LineBasedChunkExtractor.ParentLocation(b.FilePath, s.StartLine, s.EndLine, s.FullyQualifiedName))
-                    .ToList();
-                allChunks.AddRange(LineBasedChunkExtractor.Extract(
-                    b.FilePath, b.SourceCode, b.Extraction.Symbols, parentLocations,
-                    chunkSize: _hyperParams.ChunkSize, overlap: _hyperParams.Overlap));
-            }
-            if (allChunks.Count > 0) {
-                await _embedding.Index.IndexChunksAsync(allChunks, ct).ConfigureAwait(false);
-            }
-            LogPhase($"[code-index] Phase E2 嵌入: {allChunks.Count} 块 ({phaseSw.ElapsedMilliseconds}ms)");
+    private async Task IndexEmbeddingsAsync(List<CodeIndexBatchFile> batch, CancellationToken ct) {
+        if (_embedding.Index is null) return;
+        var phaseSw = Stopwatch.StartNew();
+        foreach (var b in batch) await _embedding.Index.RemoveFileAsync(b.FilePath, ct).ConfigureAwait(false);
+        var allChunks = new List<ChunkInfo>();
+        foreach (var b in batch) {
+            var parentLocations = b.Extraction.Symbols
+                .Where(s => IsParentDocumentKind(s.Kind))
+                .Select(s => new LineBasedChunkExtractor.ParentLocation(b.FilePath, s.StartLine, s.EndLine, s.FullyQualifiedName))
+                .ToList();
+            allChunks.AddRange(LineBasedChunkExtractor.Extract(
+                b.FilePath, b.SourceCode, b.Extraction.Symbols, parentLocations,
+                chunkSize: _hyperParams.ChunkSize, overlap: _hyperParams.Overlap));
         }
-        phaseSw.Restart();
+        if (allChunks.Count > 0) await _embedding.Index.IndexChunksAsync(allChunks, ct).ConfigureAwait(false);
+        phaseSw.Stop();
+        LogPhase($"[code-index] Phase E2 嵌入: {allChunks.Count} 块 ({phaseSw.ElapsedMilliseconds}ms)");
+    }
 
-        // Phase F: 删除已移除文件
-        var phaseFSw = Stopwatch.StartNew();
+    private async Task<int> RemoveDeletedFilesAsync(IReadOnlyList<string> trackedFiles, HashSet<string> existingFiles, CancellationToken ct) {
+        var phaseSw = Stopwatch.StartNew();
+        var deletedCount = 0;
         foreach (var trackedFile in trackedFiles) {
-            if (!existingFiles.Contains(trackedFile)) {
-                await _components.SymbolIndex.RemoveFileAsync(trackedFile, ct).ConfigureAwait(false);
-                if (_embedding.Index is not null) {
-                    await _embedding.Index.RemoveFileAsync(trackedFile, ct).ConfigureAwait(false);
-                }
-                deletedCount++;
-            }
+            if (existingFiles.Contains(trackedFile)) continue;
+            await _components.SymbolIndex.RemoveFileAsync(trackedFile, ct).ConfigureAwait(false);
+            if (_embedding.Index is not null) await _embedding.Index.RemoveFileAsync(trackedFile, ct).ConfigureAwait(false);
+            deletedCount++;
         }
-        phaseFSw.Stop();
-        LogPhase($"[code-index] Phase F 删除: {deletedCount} 文件 ({phaseFSw.ElapsedMilliseconds}ms)");
+        phaseSw.Stop();
+        LogPhase($"[code-index] Phase F 删除: {deletedCount} 文件 ({phaseSw.ElapsedMilliseconds}ms)");
+        return deletedCount;
+    }
 
-        // Phase G: 失效图缓存
-        var phaseGSw = Stopwatch.StartNew();
+    private async Task InvalidateAndPersistAsync(CodeIndexOptions options, CancellationToken ct) {
+        var phaseSw = Stopwatch.StartNew();
         InvalidateGraphCaches();
-        phaseGSw.Stop();
-        LogPhase($"[code-index] Phase G 失效缓存: ({phaseGSw.ElapsedMilliseconds}ms)");
-
-        // Phase H: 统一持久化所有 IIndexStore — 并行保存（CLI 单次调用模式跨进程恢复）
+        phaseSw.Stop();
+        LogPhase($"[code-index] Phase G 失效缓存: ({phaseSw.ElapsedMilliseconds}ms)");
         _embedding.LastVectorIndexDir = Path.Combine(options.WorkspaceRoot, ".jcc", "code-index");
         var saveTasks = _indexStores.Select(async store => {
             try {
@@ -137,18 +128,6 @@ public sealed partial class CodeIndexer {
             }
         }).ToArray();
         await Task.WhenAll(saveTasks).ConfigureAwait(false);
-        LogPhase($"[code-index] 持久化: {phaseSw.ElapsedMilliseconds}ms");
-        phaseSw.Restart();
-
-        totalSw.Stop();
-        LogPhase($"[code-index] 总计: {totalSw.ElapsedMilliseconds}ms");
-
-        return new BuildIndexResult {
-            UpdatedCount = updatedCount,
-            SkippedCount = skippedCount,
-            DeletedCount = deletedCount,
-            VectorChunkCount = _embedding.Index?.ChunkCount ?? 0
-        };
     }
 
     /// <summary>

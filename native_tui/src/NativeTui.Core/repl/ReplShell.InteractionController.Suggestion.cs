@@ -8,106 +8,91 @@ internal sealed partial class InteractionController {
     /// 其余键返回 false 走正常编辑路径（编辑后刷新建议）。</summary>
     public bool HandleSuggestionKey(KeyPress key)
     {
+        if (TryHandleShellSuggestionKey(key)) return true;
+        if (TryHandleAtSuggestionKey(key)) return true;
+        return TryHandleSuggestOrGhostKey(key);
+    }
+
+    private bool TryHandleShellSuggestionKey(KeyPress key)
+    {
         // TASK074 D3 — shell 命令补全激活态（bash mode 下；斜杠/@ 建议互斥为空不可达）
-        if (host._shellState.Items is { Count: > 0 } && host._inputState.Suggester is not { IsActive: true } && host._atState.Items is null)
-        {
-            switch (key.Kind)
-            {
-                case KeyKind.UpArrow when !key.Shift && !key.Ctrl && !key.Meta:
-                    host._shellState.Index = (host._shellState.Index - 1 + host._shellState.Items.Count) % host._shellState.Items.Count;
-                    return true;
-                case KeyKind.DownArrow when !key.Shift && !key.Ctrl && !key.Meta:
-                    host._shellState.Index = (host._shellState.Index + 1) % host._shellState.Items.Count;
-                    return true;
-                case KeyKind.Tab:
-                case KeyKind.RightArrow when host._inputState.Input.CursorCol == host._inputState.Input.Text.Length:
-                    AcceptShellSuggestion();
-                    return true;
-                case KeyKind.Escape:
-                    host._shellState.Items = null;
-                    host._shellState.Index = 0;
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        // S10 接线 — @ 文件补全激活态（斜杠建议优先 — 其激活时 @ 投影为空不可达）
-        if (host._atState.Items is { Count: > 0 } && host._inputState.Suggester is not { IsActive: true })
-        {
-            switch (key.Kind)
-            {
-                // 修饰组合不劫持（基准 match.ts:60-79 修饰符精确全等 — shift+up 落 Chat 上下文进光标导航）
-                case KeyKind.UpArrow when !key.Shift && !key.Ctrl && !key.Meta:
-                    host._atState.Index = (host._atState.Index - 1 + host._atState.Items.Count) % host._atState.Items.Count;
-                    return true;
-                case KeyKind.DownArrow when !key.Shift && !key.Ctrl && !key.Meta:
-                    host._atState.Index = (host._atState.Index + 1) % host._atState.Items.Count;
-                    return true;
-                case KeyKind.Tab:
-                case KeyKind.RightArrow when host._inputState.Input.CursorCol == host._inputState.Input.Text.Length:
-                case KeyKind.Return:
-                    // 基准 typeahead 语义：接受补全 = 插入选择（Enter 不顺带提交 — 用户继续编辑）
-                    AcceptAtSuggestion();
-                    return true;
-                case KeyKind.Escape:
-                    host._atState.SuppressedToken = CurrentAtToken(host._inputState.Input.Text, host._inputState.Input.CursorCol);
-                    host._atState.Items = null;
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        if (host._inputState.Suggester is not { } suggester)
-        {
+        if (host._shellState.Items is not { Count: > 0 } || host._inputState.Suggester is { IsActive: true } || host._atState.Items is not null)
             return false;
-        }
-
-        if (suggester.IsActive)
+        switch (key.Kind)
         {
-            switch (key.Kind)
-            {
-                // 修饰组合不劫持（基准 match.ts:60-79 修饰符精确全等 — shift+up 落 Chat 上下文进光标导航）
-                case KeyKind.UpArrow when !key.Shift && !key.Ctrl && !key.Meta:
-                    suggester.Move(-1);
-                    return true;
-                case KeyKind.DownArrow when !key.Shift && !key.Ctrl && !key.Meta:
-                    suggester.Move(1);
-                    return true;
-                case KeyKind.Tab:
-                    AcceptSuggestion(execute: false);
-                    return true;
-                case KeyKind.Return:
-                    AcceptSuggestion(execute: true);
-                    return true;
-                case KeyKind.Escape:
-                    suggester.Dismiss();
-                    return true;
-                default:
-                    return false;
-            }
+            case KeyKind.UpArrow when !key.Shift && !key.Ctrl && !key.Meta:
+                host._shellState.Index = (host._shellState.Index - 1 + host._shellState.Items.Count) % host._shellState.Items.Count;
+                return true;
+            case KeyKind.DownArrow when !key.Shift && !key.Ctrl && !key.Meta:
+                host._shellState.Index = (host._shellState.Index + 1) % host._shellState.Items.Count;
+                return true;
+            case KeyKind.Tab:
+            case KeyKind.RightArrow when host._inputState.Input.CursorCol == host._inputState.Input.Text.Length:
+                AcceptShellSuggestion();
+                return true;
+            case KeyKind.Escape:
+                host._shellState.Items = null;
+                host._shellState.Index = 0;
+                return true;
+            default:
+                return false;
         }
+    }
 
-        if (suggester.GhostSuffix.Length > 0)
+    private bool TryHandleAtSuggestionKey(KeyPress key)
+    {
+        // S10 接线 — @ 文件补全激活态（斜杠建议优先 — 其激活时 @ 投影为空不可达）
+        if (host._atState.Items is not { Count: > 0 } || host._inputState.Suggester is { IsActive: true })
+            return false;
+        switch (key.Kind)
         {
-            if (key.Kind == KeyKind.RightArrow && host._inputState.Input.CursorCol == host._inputState.Input.Text.Length)
-            {
-                FillInput(host._inputState.Input.Text + suggester.GhostSuffix, cursorToStart: false);
-                // 接受后建议状态必须失效（基准：输入变化→updateSuggestions 重算→ghost 清空）—
-                // FillInput 的 host._uiState.ProgrammaticFill 会跳过 HandleRawKeyPress 尾部刷新，需显式重算防旧后缀残留
-                UpdateSuggestions();
+            case KeyKind.UpArrow when !key.Shift && !key.Ctrl && !key.Meta:
+                host._atState.Index = (host._atState.Index - 1 + host._atState.Items.Count) % host._atState.Items.Count;
                 return true;
-            }
-
-            if (key.Kind == KeyKind.Escape)
-            {
-                suggester.Dismiss();
+            case KeyKind.DownArrow when !key.Shift && !key.Ctrl && !key.Meta:
+                host._atState.Index = (host._atState.Index + 1) % host._atState.Items.Count;
                 return true;
-            }
+            case KeyKind.Tab:
+            case KeyKind.RightArrow when host._inputState.Input.CursorCol == host._inputState.Input.Text.Length:
+            case KeyKind.Return:
+                AcceptAtSuggestion();
+                return true;
+            case KeyKind.Escape:
+                host._atState.SuppressedToken = CurrentAtToken(host._inputState.Input.Text, host._inputState.Input.CursorCol);
+                host._atState.Items = null;
+                return true;
+            default:
+                return false;
         }
+    }
 
+    private bool TryHandleSuggestOrGhostKey(KeyPress key)
+    {
+        if (host._inputState.Suggester is not { } suggester) return false;
+        if (suggester.IsActive) return HandleActiveSuggesterKey(suggester, key);
+        if (suggester.GhostSuffix.Length == 0) return false;
+        if (key.Kind == KeyKind.RightArrow && host._inputState.Input.CursorCol == host._inputState.Input.Text.Length) {
+            FillInput(host._inputState.Input.Text + suggester.GhostSuffix, cursorToStart: false);
+            UpdateSuggestions();
+            return true;
+        }
+        if (key.Kind == KeyKind.Escape) {
+            suggester.Dismiss();
+            return true;
+        }
         return false;
+    }
+
+    private bool HandleActiveSuggesterKey(SlashSuggester suggester, KeyPress key)
+    {
+        switch (key.Kind) {
+            case KeyKind.UpArrow when !key.Shift && !key.Ctrl && !key.Meta: suggester.Move(-1); return true;
+            case KeyKind.DownArrow when !key.Shift && !key.Ctrl && !key.Meta: suggester.Move(1); return true;
+            case KeyKind.Tab: AcceptSuggestion(execute: false); return true;
+            case KeyKind.Return: AcceptSuggestion(execute: true); return true;
+            case KeyKind.Escape: suggester.Dismiss(); return true;
+            default: return false;
+        }
     }
 
     /// <summary>接受选中建议（基准 applyCommandSuggestion）— 命令模式：Tab 补全 "/命令 "（尾随空格进参数态）/

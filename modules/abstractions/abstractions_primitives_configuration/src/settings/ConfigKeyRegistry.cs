@@ -107,94 +107,110 @@ public static class ConfigKeyRegistry {
     }
 
     private static FrozenDictionary<string, ConfigSetting> Build() {
-        var settings = new Dictionary<string, ConfigSetting>(StringComparer.Ordinal) {
+        var settings = new Dictionary<string, ConfigSetting>(StringComparer.Ordinal);
+        AddGlobalBasicSettings(settings);
+        AddGlobalExtendedSettings(settings);
+        AddUserBasicSettings(settings);
+        AddUserModelSettings(settings);
+        AddUserSandboxSettings(settings);
+        AddUserMiscSettings(settings);
+        return settings.ToFrozenDictionary(StringComparer.Ordinal);
+    }
+
+    private static void AddGlobalBasicSettings(Dictionary<string, ConfigSetting> settings) {
             // ── global.json：跨项目全局偏好（对齐 TS ~/.claude.json）──
-            [ConfigKeys.Theme] = new() {
+        settings[ConfigKeys.Theme] = new() {
                 Key = ConfigKeys.Theme,
                 Type = "string",
                 Description = "UI 颜色主题",
                 Options = ["dark", "light", "auto", "dark-daltonized", "light-daltonized", "dark-ansi", "light-ansi"],
                 Source = SettingSource.GlobalConfig,
-            },
-            [ConfigKeys.EditorMode] = new() {
+        };
+        settings[ConfigKeys.EditorMode] = new() {
                 Key = ConfigKeys.EditorMode,
                 Type = "string",
                 Description = "按键绑定模式",
                 Options = ["default", "vim"],
                 Source = SettingSource.GlobalConfig,
-            },
-            [ConfigKeys.DebugLog] = new() {
+        };
+        settings[ConfigKeys.DebugLog] = new() {
                 Key = ConfigKeys.DebugLog,
                 Type = "boolean",
                 Description = "显示详细调试输出",
                 Source = SettingSource.GlobalConfig,
                 AppStateKey = "debuglog",
-            },
-            [ConfigKeys.PreferredNotifChannel] = new() {
+        };
+        settings[ConfigKeys.PreferredNotifChannel] = new() {
                 Key = ConfigKeys.PreferredNotifChannel,
                 Type = "string",
                 Description = "首选通知渠道",
                 Options = ["terminal", "desktop", "disabled"],
                 Source = SettingSource.GlobalConfig,
-            },
-            [ConfigKeys.AutoCompactEnabled] = new() {
+        };
+        settings[ConfigKeys.AutoCompactEnabled] = new() {
                 Key = ConfigKeys.AutoCompactEnabled,
                 Type = "boolean",
                 Description = "上下文满时自动压缩",
                 Source = SettingSource.GlobalConfig,
-            },
-            [ConfigKeys.FileCheckpointingEnabled] = new() {
+        };
+        settings[ConfigKeys.FileCheckpointingEnabled] = new() {
                 Key = ConfigKeys.FileCheckpointingEnabled,
                 Type = "boolean",
                 Description = "启用文件检查点以便代码回退",
                 Source = SettingSource.GlobalConfig,
-            },
-            [ConfigKeys.ShowTurnDuration] = new() {
+        };
+        settings[ConfigKeys.ShowTurnDuration] = new() {
                 Key = ConfigKeys.ShowTurnDuration,
                 Type = "boolean",
                 Description = "响应后显示轮次耗时",
                 Source = SettingSource.GlobalConfig,
-            },
-            [ConfigKeys.PermissionExplainerEnabled] = new() {
+        };
+        settings[ConfigKeys.PermissionExplainerEnabled] = new() {
                 Key = ConfigKeys.PermissionExplainerEnabled,
                 Type = "boolean",
                 Description = "权限确认时按 ctrl+e 让模型解释命令与风险（关闭后不显示该入口）",
                 Source = SettingSource.GlobalConfig,
-            },
-            [ConfigKeys.MemoryAutoRecallEnabled] = new() {
+        };
+    }
+
+    private static void AddGlobalExtendedSettings(Dictionary<string, ConfigSetting> settings) {
+        settings[ConfigKeys.MemoryAutoRecallEnabled] = new() {
                 Key = ConfigKeys.MemoryAutoRecallEnabled,
                 Type = "boolean",
                 Description = "每回合按当前输入自动检索相关记忆并注入动态系统消息（确定性打分，不调用模型）",
                 Source = SettingSource.GlobalConfig,
-            },
-            [ConfigKeys.TerminalProgressBarEnabled] = new() {
+        };
+        settings[ConfigKeys.TerminalProgressBarEnabled] = new() {
                 Key = ConfigKeys.TerminalProgressBarEnabled,
                 Type = "boolean",
                 Description = "在支持的终端中显示 OSC 9;4 进度指示器",
                 Source = SettingSource.GlobalConfig,
-            },
-            [ConfigKeys.TodoFeatureEnabled] = new() {
+        };
+        settings[ConfigKeys.TodoFeatureEnabled] = new() {
                 Key = ConfigKeys.TodoFeatureEnabled,
                 Type = "boolean",
                 Description = "启用待办/任务跟踪",
                 Source = SettingSource.GlobalConfig,
-            },
-            [ConfigKeys.TeammateMode] = new() {
+        };
+        settings[ConfigKeys.TeammateMode] = new() {
                 Key = ConfigKeys.TeammateMode,
                 Type = "string",
                 Description = "如何生成队友: tmux 传统模式, in-process 同进程模式, auto 自动选择",
                 Options = ["tmux", "in-process", "auto"],
                 Source = SettingSource.GlobalConfig,
-            },
+        };
 
             // ── settings.json：项目相关的运行期偏好（对齐 TS）──
-            [ConfigKeys.Profile] = new() {
+    }
+
+    private static void AddUserBasicSettings(Dictionary<string, ConfigSetting> settings) {
+        settings[ConfigKeys.Profile] = new() {
                 Key = ConfigKeys.Profile,
                 Type = "string",
                 Description = "当前供应商预设名（指向 settings.json 的 vendor 字典，可用 /vendor 查看候选）",
                 Source = SettingSource.UserSettings,
-            },
-            [ConfigKeys.Model] = new() {
+        };
+        settings[ConfigKeys.Model] = new() {
                 Key = ConfigKeys.Model,
                 Type = "string",
                 // 语义统一为「当前生效模型」：读的是运行时真正用的 vendor.{当前供应商}.model，
@@ -207,83 +223,89 @@ public static class ConfigKeyRegistry {
                 AppStateKey = "mainLoopModel",
                 FormatOnRead = v => v ?? "default",
                 ValidateOnWrite = ValidateModelId,
-            },
-            ["advisor.model"] = new() {
+        };
+        settings["advisor.model"] = new() {
                 Key = "advisor.model",
                 Type = "string",
                 Description = "顾问模型 ID（空=关闭顾问审查）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "advisorModel"],
-            },
-            [ConfigKeys.EffortLevel] = new() {
+        };
+        settings[ConfigKeys.EffortLevel] = new() {
                 Key = ConfigKeys.EffortLevel,
                 Type = "string",
                 Description = "推理力度（思考预算分配）",
                 // 与 EffortLevel 规范值 + /effort 接受值的并集保持一致（max 为持久化规范值，xhigh/unset 为别名）
                 Options = ["low", "medium", "high", "max", "xhigh", "auto", "unset"],
                 Source = SettingSource.UserSettings,
-            },
-            [ConfigKeys.FastMode] = new() {
+        };
+        settings[ConfigKeys.FastMode] = new() {
                 Key = ConfigKeys.FastMode,
                 Type = "boolean",
                 Description = "快速模式（使用更小/更快的模型）",
                 Source = SettingSource.UserSettings,
-            },
-            [ConfigKeys.OutputStyle] = new() {
+        };
+        settings[ConfigKeys.OutputStyle] = new() {
                 Key = ConfigKeys.OutputStyle,
                 Type = "string",
                 Description = "输出风格",
                 Options = ["concise", "normal", "verbose"],
                 Source = SettingSource.UserSettings,
-            },
-            [ConfigKeys.AlwaysThinkingEnabled] = new() {
+        };
+    }
+
+    private static void AddUserModelSettings(Dictionary<string, ConfigSetting> settings) {
+        settings[ConfigKeys.AlwaysThinkingEnabled] = new() {
                 Key = ConfigKeys.AlwaysThinkingEnabled,
                 Type = "boolean",
                 Description = "启用扩展思考（false 禁用）",
                 Source = SettingSource.UserSettings,
                 AppStateKey = "thinkingEnabled",
-            },
-            [ConfigKeys.AutoMemoryEnabled] = new() {
+        };
+        settings[ConfigKeys.AutoMemoryEnabled] = new() {
                 Key = ConfigKeys.AutoMemoryEnabled,
                 Type = "boolean",
                 Description = "启用自动记忆",
                 Source = SettingSource.UserSettings,
-            },
-            [ConfigKeys.AutoDreamEnabled] = new() {
+        };
+        settings[ConfigKeys.AutoDreamEnabled] = new() {
                 Key = ConfigKeys.AutoDreamEnabled,
                 Type = "boolean",
                 Description = "启用后台记忆整合",
                 Source = SettingSource.UserSettings,
-            },
-            [ConfigKeys.SandboxEnabled] = new() {
+        };
+        settings[ConfigKeys.SandboxEnabled] = new() {
                 Key = ConfigKeys.SandboxEnabled,
                 Type = "boolean",
                 Description = "启用命令沙箱（Bash/PowerShell 在 OS 级隔离内执行）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "sandbox", "enabled"],
-            },
-            [ConfigKeys.SandboxAutoAllowBashIfSandboxed] = new() {
+        };
+        settings[ConfigKeys.SandboxAutoAllowBashIfSandboxed] = new() {
                 Key = ConfigKeys.SandboxAutoAllowBashIfSandboxed,
                 Type = "boolean",
                 Description = "沙箱内的 Bash/PowerShell 免确认（默认开）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "sandbox", "autoAllowBashIfSandboxed"],
-            },
-            [ConfigKeys.SandboxAllowUnsandboxedCommands] = new() {
+        };
+        settings[ConfigKeys.SandboxAllowUnsandboxedCommands] = new() {
                 Key = ConfigKeys.SandboxAllowUnsandboxedCommands,
                 Type = "boolean",
                 Description = "允许 dangerouslyDisableSandbox 跳出沙箱（默认开；关=强制全沙箱）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "sandbox", "allowUnsandboxedCommands"],
-            },
-            [ConfigKeys.SandboxFailIfUnavailable] = new() {
+        };
+        settings[ConfigKeys.SandboxFailIfUnavailable] = new() {
                 Key = ConfigKeys.SandboxFailIfUnavailable,
                 Type = "boolean",
                 Description = "启用沙箱但沙箱不可用时拒绝启动（默认关=警告后不沙箱）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "sandbox", "failIfUnavailable"],
-            },
-            [ConfigKeys.PermissionsDefaultMode] = new() {
+        };
+    }
+
+    private static void AddUserSandboxSettings(Dictionary<string, ConfigSetting> settings) {
+        settings[ConfigKeys.PermissionsDefaultMode] = new() {
                 Key = ConfigKeys.PermissionsDefaultMode,
                 Type = "string",
                 Description = "工具使用的默认权限模式",
@@ -296,77 +318,77 @@ public static class ConfigKeyRegistry {
                 Source = SettingSource.UserSettings,
                 // PermissionChecker 读的是 settings.Current.Permissions.DefaultMode —— 扁平键写了没人读
                 Path = ["current", "permissions", "defaultMode"],
-            },
+        };
             // 命令面直读的键：原先未登记，SetAsync 走强类型未知分支会“回 true 但没写盘”，
             // 状态栏/隐私/插件/模型历史重启后全部丢失。登记为 JSON 路径读写，落盘与回读同源。
-            ["statusline.enabled"] = new() {
+        settings["statusline.enabled"] = new() {
                 Key = "statusline.enabled",
                 Type = "boolean",
                 Description = "是否显示状态栏",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "statusline", "enabled"],
-            },
-            ["statusline.format"] = new() {
+        };
+        settings["statusline.format"] = new() {
                 Key = "statusline.format",
                 Type = "string",
                 Description = "状态栏模板（{model}/{tokens}/{cost}/{mode}/{time}）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "statusline", "format"],
-            },
-            ["privacy.telemetry"] = new() {
+        };
+        settings["privacy.telemetry"] = new() {
                 Key = "privacy.telemetry",
                 Type = "string",
                 Description = "遥测开关（on/off）",
                 Options = ["on", "off"],
                 Source = SettingSource.UserSettings,
                 Path = ["current", "privacy", "telemetry"],
-            },
-            ["privacy.analytics"] = new() {
+        };
+        settings["privacy.analytics"] = new() {
                 Key = "privacy.analytics",
                 Type = "string",
                 Description = "分析开关（on/off）",
                 Options = ["on", "off"],
                 Source = SettingSource.UserSettings,
                 Path = ["current", "privacy", "analytics"],
-            },
-            ["privacy.crashReports"] = new() {
+        };
+        settings["privacy.crashReports"] = new() {
                 Key = "privacy.crashReports",
                 Type = "string",
                 Description = "崩溃报告开关（on/off）",
                 Options = ["on", "off"],
                 Source = SettingSource.UserSettings,
                 Path = ["current", "privacy", "crashReports"],
-            },
-            ["modelHistory"] = new() {
+        };
+    }
+
+    private static void AddUserMiscSettings(Dictionary<string, ConfigSetting> settings) {
+        settings["modelHistory"] = new() {
                 Key = "modelHistory",
                 Type = "string",
                 Description = "模型选择历史（LRU 逗号串，最新在前）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "modelHistory"],
-            },
-            ["plugins.autoLoadExternalPlugins"] = new() {
+        };
+        settings["plugins.autoLoadExternalPlugins"] = new() {
                 Key = "plugins.autoLoadExternalPlugins",
                 Type = "string",
                 Description = "启动时自动加载的外部插件（JSON 数组字符串）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "plugins", "autoLoadExternalPlugins"],
-            },
-            ["plugins.disabledPlugins"] = new() {
+        };
+        settings["plugins.disabledPlugins"] = new() {
                 Key = "plugins.disabledPlugins",
                 Type = "string",
                 Description = "已禁用的插件（JSON 数组字符串）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "plugins", "disabledPlugins"],
-            },
-            [ConfigKeys.Language] = new() {
+        };
+        settings[ConfigKeys.Language] = new() {
                 Key = ConfigKeys.Language,
                 Type = "string",
                 Description = "JoinCode 响应和语音听写的首选语言（如 \"japanese\", \"spanish\"）",
                 Source = SettingSource.UserSettings,
-            },
         };
-
-        return settings.ToFrozenDictionary(StringComparer.Ordinal);
     }
 
     private static Task<(bool Valid, string? Error)> ValidateModelId(string value) {

@@ -188,71 +188,81 @@ public sealed class WriteAheadLog : IDisposable
                 // 负数长度必须单独挡：`剩余 < 负数` 恒为 false，会让 ReadBytes 抛
                 // ArgumentOutOfRangeException，把「尾记录写坏」升级成「进程起不来」。
                 if (payloadLen < 0 || stream.Length - stream.Position < payloadLen + 4L) yield break;
-
                 var payload = reader.ReadBytes(payloadLen);
                 uint storedCrc = reader.ReadUInt32();
                 if (Crc32.HashToUInt32(payload) != storedCrc) yield break;
-
-                using var ms = new MemoryStream(payload);
-                using var batchReader = new BinaryReader(ms);
-                while (ms.Position < ms.Length)
-                {
-                    // 批量段内部同样要挡负长度与越界：段内字节来自磁盘，不能当作可信输入。
-                    if (ms.Length - ms.Position < 5) yield break;
-                    var opType = (WalEntryType)batchReader.ReadByte();
-                    int bKeyLen = batchReader.ReadInt32();
-                    if (bKeyLen < 0 || ms.Length - ms.Position < bKeyLen) yield break;
-                    var bKey = batchReader.ReadBytes(bKeyLen);
-                    if (opType == WalEntryType.Put)
-                    {
-                        if (ms.Length - ms.Position < 4) yield break;
-                        int bValLen = batchReader.ReadInt32();
-                        if (bValLen < 0 || ms.Length - ms.Position < bValLen) yield break;
-                        yield return (opType, bKey, batchReader.ReadBytes(bValLen));
-                    }
-                    else
-                    {
-                        yield return (opType, bKey, null);
-                    }
-                }
+                var (batchEntries, batchValid) = DecodeBatchPayload(payload);
+                foreach (var entry in batchEntries) yield return entry;
+                if (!batchValid) yield break;
             }
             else
             {
-                // Put / Delete: CRC covers type byte through last data byte.
-                // Accumulate bytes incrementally as we read each field.
-                var crc = new Crc32();
-                Span<byte> typeBuf = stackalloc byte[1] { typeByte };
-                crc.Append(typeBuf);
-
-                if (stream.Length - stream.Position < 4) yield break;
-                var keyLenBytes = reader.ReadBytes(4);
-                int keyLen = BinaryPrimitives.ReadInt32LittleEndian(keyLenBytes);
-                crc.Append(keyLenBytes);
-
-                if (keyLen < 0 || stream.Length - stream.Position < keyLen) yield break;
-                var key = reader.ReadBytes(keyLen);
-                crc.Append(key);
-
-                byte[]? value = null;
-                if (type == WalEntryType.Put)
-                {
-                    if (stream.Length - stream.Position < 4) yield break;
-                    var valLenBytes = reader.ReadBytes(4);
-                    int valLen = BinaryPrimitives.ReadInt32LittleEndian(valLenBytes);
-                    crc.Append(valLenBytes);
-
-                    if (valLen < 0 || stream.Length - stream.Position < valLen) yield break;
-                    value = reader.ReadBytes(valLen);
-                    crc.Append(value);
-                }
-
-                if (stream.Length - stream.Position < 4) yield break;
-                uint storedCrc = reader.ReadUInt32();
-                if (crc.GetCurrentHashAsUInt32() != storedCrc) yield break;
-
+                if (!TryReadSingleRecord(stream, reader, typeByte, type, out var key, out var value)) yield break;
                 yield return (type, key, value);
             }
         }
+    }
+
+    private static (List<(WalEntryType type, byte[] key, byte[]? value)> Entries, bool Valid) DecodeBatchPayload(byte[] payload) {
+        var entries = new List<(WalEntryType type, byte[] key, byte[]? value)>();
+        using var ms = new MemoryStream(payload);
+        using var batchReader = new BinaryReader(ms);
+        while (ms.Position < ms.Length)
+        {
+            // 批量段内部同样要挡负长度与越界：段内字节来自磁盘，不能当作可信输入。
+            if (ms.Length - ms.Position < 5) return (entries, false);
+            var opType = (WalEntryType)batchReader.ReadByte();
+            int bKeyLen = batchReader.ReadInt32();
+            if (bKeyLen < 0 || ms.Length - ms.Position < bKeyLen) return (entries, false);
+            var bKey = batchReader.ReadBytes(bKeyLen);
+            if (opType == WalEntryType.Put)
+            {
+                if (ms.Length - ms.Position < 4) return (entries, false);
+                int bValLen = batchReader.ReadInt32();
+                if (bValLen < 0 || ms.Length - ms.Position < bValLen) return (entries, false);
+                entries.Add((opType, bKey, batchReader.ReadBytes(bValLen)));
+            }
+            else
+            {
+                entries.Add((opType, bKey, null));
+            }
+        }
+        return (entries, true);
+    }
+
+    private static bool TryReadSingleRecord(
+        FileStream stream, BinaryReader reader, byte typeByte, WalEntryType type,
+        out byte[] key, out byte[]? value) {
+        key = [];
+        value = null;
+        // Put / Delete: CRC covers type byte through last data byte.
+        // Accumulate bytes incrementally as we read each field.
+        var crc = new Crc32();
+        Span<byte> typeBuf = stackalloc byte[1] { typeByte };
+        crc.Append(typeBuf);
+
+        if (stream.Length - stream.Position < 4) return false;
+        var keyLenBytes = reader.ReadBytes(4);
+        int keyLen = BinaryPrimitives.ReadInt32LittleEndian(keyLenBytes);
+        crc.Append(keyLenBytes);
+        if (keyLen < 0 || stream.Length - stream.Position < keyLen) return false;
+        key = reader.ReadBytes(keyLen);
+        crc.Append(key);
+
+        if (type == WalEntryType.Put)
+        {
+            if (stream.Length - stream.Position < 4) return false;
+            var valLenBytes = reader.ReadBytes(4);
+            int valLen = BinaryPrimitives.ReadInt32LittleEndian(valLenBytes);
+            crc.Append(valLenBytes);
+            if (valLen < 0 || stream.Length - stream.Position < valLen) return false;
+            value = reader.ReadBytes(valLen);
+            crc.Append(value);
+        }
+
+        if (stream.Length - stream.Position < 4) return false;
+        uint storedCrc = reader.ReadUInt32();
+        return crc.GetCurrentHashAsUInt32() == storedCrc;
     }
 
     /// <inheritdoc/>

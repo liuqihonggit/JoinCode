@@ -28,94 +28,13 @@ internal sealed class MouseController(ReplShell host) {
     /// 鼠标照常路由选区交互。</summary>
     public void HandleMouseEvent(MouseEvent evt)
     {
-        // 模态互斥 — 挂起期间鼠标全吞（含滚轮；链序对齐 HandleKeyPress 的模态分派序）
-        // TASK109 P19 — help 面板例外：它只占 11 行却会压缩消息区，用户必须能滚轮翻看被挤掉的历史
         var isWheel = evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown;
-        if (host._hostState.Permission.IsPending
-            || host._dialogs.CommandDialog.IsPending
-            || host._dialogs.ModelPicker.IsPending
-            || host._dialogs.ExportDialog is not null
-            || host._dialogs.QuickOpenDialog is not null
-            || host._dialogs.GlobalSearchDialog is not null
-            || host._hostState.Search is not null
-            || host._collab.View.BackgroundTasks.IsSelectionActive
-            || host._dialogs.BackgroundTaskDetailOpen
-            || (host._hostState.HelpOpen && !isWheel))
-        {
-            return;
-        }
-
-        // transcript 特例 — 滚轮滚动 + 选区交互（Press/Drag/Release），其余鼠标吞掉
-        if (host._transcript.IsActive)
-        {
-            if (evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown)
-            {
-                host._inputState.Selection.Clear();
-                // C5 P3 — 加速度步长（基准 computeWheelStep :255-265 — 窗内连发 ramp/超窗回 base）；
-                // E 收尾 — 方向参数（翻转挂起/弹跳判定/真翻转重置 — 基准 computeWheelStep :177-217）
-                var down = evt.Kind == MouseKind.WheelDown;
-                var step = host._wheelSpeed.OnWheelEvent(down);
-                host._transcript.ScrollBy(down ? step : -step);
-            }
-            else if (evt.Kind is MouseKind.Press or MouseKind.Drag or MouseKind.Release)
-            {
-                // 第二屏选区交互 — transcript 全屏渲染坐标与 host._screenBuffers.Back 一致，无需 inline 转换
-                host._inputState.Selection.HandleMouse(evt, BuildSelectionScreen());
-                if (evt.Kind == MouseKind.Release)
-                {
-                    CopySelectionIfSettled();
-                }
-            }
-
-            return;
-        }
-
-        // TASK077 — hover 高亮：Move 事件经 HitTest 查询，命中注入提示词项时切换 hover 样式。
-        // DEC 1003 启用无按钮移动上报（Move 事件量经终端节流可控；状态变化由每拍渲染消费）
-        // 开关 JCC_NO_HOVER — 设置时禁用 hover 高亮；JCC_NO_MOUSE_TRACKING 隐式禁用（无 Move 事件）
-        if (TuiDisplayFlags.HoverHighlightEnabled
-            && evt.Kind == MouseKind.Move
-            && host._collab.View.Messages.Items.OfType<PromptContextItem>().Any())
-        {
-            var screenRow = evt.Row;
-            if (host._renderState.Inline && host._collab.ViewportProbe is { } probe)
-            {
-                var viewportOffset = probe.QueryViewportOffset(host._renderState.Cursor.Row);
-                screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
-            }
-
-            var hitId = host._collab.View.HitTests.HitTest(screenRow, evt.Col);
-            foreach (var promptItem in host._collab.View.Messages.Items.OfType<PromptContextItem>())
-            {
-                promptItem.IsHovered = PromptContextItem.IsPromptHit(hitId) && promptItem.HitTestId == hitId;
-            }
-
-            return;
-        }
-
-        // TASK066 C2 消费 — 单击命中分派（先于选区锚定；模态互斥/transcript 特例之后 —
-        // 挂起期间点击已吞不变）：无修饰左键 Press 经命中表查询，面板行命中 → 选中该行 +
-        // 单击直查（对齐基准 CoordinatorAgentStatus.tsx:73-75 onClick 单击即查看；一次点击等价
-        // 键位 Shift+Down 定位 + Enter 查看两步）；命中 null / 非面板域 id 回落既有 Press 链零破坏。
-        // 差异注明：基准组件 click 于 Release 无拖拽单击时经 dispatchClick 触发（App.tsx:650-654 —
-        // Press 无差别锚定选区、Release 固化无选区才分发组件），w2 于 Press 即触发（单击语义等价、
-        // 面板区域点击不残留选区 anchor）；基准 hover 高亮（AgentLine onMouseEnter/onMouseLeave
-        // CoordinatorAgentStatus.tsx:99-127）不在本接线范围（w2 无 hover 追踪通道）
-        if (evt.Kind == MouseKind.Press
-            && evt.Button == MouseButton.Left
-            && !evt.Shift && !evt.Meta && !evt.Ctrl
-            && TryDispatchHitTestClick(evt))
-        {
-            return;
-        }
-
-        switch (evt.Kind)
-        {
+        if (IsMouseBlocked(isWheel)) return;
+        if (host._transcript.IsActive) { HandleTranscriptMouse(evt); return; }
+        if (TryHandleHover(evt)) return;
+        if (evt.Kind == MouseKind.Press && evt.Button == MouseButton.Left && !evt.Shift && !evt.Meta && !evt.Ctrl && TryDispatchHitTestClick(evt)) return;
+        switch (evt.Kind) {
             case MouseKind.WheelUp:
-                // 基准 scroll:lineUp 先清选区（ScrollKeybindingHandler.tsx:468 — 滚动使屏幕
-                // 坐标选区错位）；inline 模式终端原生回看 no-op（ScrollIfViewport 先例）；
-                // 步长 = 加速度 ramp（C5 P3 — 基准 computeWheelStep :255-265）；
-                // E 收尾 — 方向参数 false（翻转挂起/弹跳判定 — 基准 computeWheelStep :177-217）
                 host._inputState.Selection.Clear();
                 host.ScrollMain(-host._wheelSpeed.OnWheelEvent(down: false));
                 return;
@@ -124,26 +43,70 @@ internal sealed class MouseController(ReplShell host) {
                 host.ScrollMain(host._wheelSpeed.OnWheelEvent(down: true));
                 return;
             case MouseKind.WheelLeft or MouseKind.WheelRight:
-                // 无横向滚动面 — no-op（w2 滚动区仅纵向；基准同样未消费横向滚轮）
                 return;
             default:
-                // 选区交互 — Press/Drag/Release 路由状态机（滚轮/Move 已在上方 return）
-                // TASK077 — inline 模式 SGR 鼠标坐标是终端视口坐标，选区高亮用 Screen 内容坐标，
-                // 用 TerminalViewportProbe 转换（与 TryDispatchHitTestClick 同一转换路径）
-                var selectionEvt = evt;
-                if (host._renderState.Inline && host._collab.ViewportProbe is { } probe)
-                {
-                    var viewportOffset = probe.QueryViewportOffset(host._renderState.Cursor.Row);
-                    selectionEvt = evt with { Row = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset) };
-                }
-                host._inputState.Selection.HandleMouse(selectionEvt, BuildSelectionScreen());
-                if (evt.Kind == MouseKind.Release)
-                {
-                    CopySelectionIfSettled();
-                }
-
+                HandleSelectionMouse(evt);
                 return;
         }
+    }
+
+    private bool IsMouseBlocked(bool isWheel)
+    {
+        return host._hostState.Permission.IsPending
+            || host._dialogs.CommandDialog.IsPending
+            || host._dialogs.ModelPicker.IsPending
+            || host._dialogs.ExportDialog is not null
+            || host._dialogs.QuickOpenDialog is not null
+            || host._dialogs.GlobalSearchDialog is not null
+            || host._hostState.Search is not null
+            || host._collab.View.BackgroundTasks.IsSelectionActive
+            || host._dialogs.BackgroundTaskDetailOpen
+            || (host._hostState.HelpOpen && !isWheel);
+    }
+
+    private void HandleTranscriptMouse(MouseEvent evt)
+    {
+        if (evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown)
+        {
+            host._inputState.Selection.Clear();
+            var down = evt.Kind == MouseKind.WheelDown;
+            var step = host._wheelSpeed.OnWheelEvent(down);
+            host._transcript.ScrollBy(down ? step : -step);
+        }
+        else if (evt.Kind is MouseKind.Press or MouseKind.Drag or MouseKind.Release)
+        {
+            host._inputState.Selection.HandleMouse(evt, BuildSelectionScreen());
+            if (evt.Kind == MouseKind.Release) CopySelectionIfSettled();
+        }
+    }
+
+    private bool TryHandleHover(MouseEvent evt)
+    {
+        if (!TuiDisplayFlags.HoverHighlightEnabled
+            || evt.Kind != MouseKind.Move
+            || !host._collab.View.Messages.Items.OfType<PromptContextItem>().Any()) return false;
+        var screenRow = evt.Row;
+        if (host._renderState.Inline && host._collab.ViewportProbe is { } probe)
+        {
+            var viewportOffset = probe.QueryViewportOffset(host._renderState.Cursor.Row);
+            screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
+        }
+        var hitId = host._collab.View.HitTests.HitTest(screenRow, evt.Col);
+        foreach (var promptItem in host._collab.View.Messages.Items.OfType<PromptContextItem>())
+            promptItem.IsHovered = PromptContextItem.IsPromptHit(hitId) && promptItem.HitTestId == hitId;
+        return true;
+    }
+
+    private void HandleSelectionMouse(MouseEvent evt)
+    {
+        var selectionEvt = evt;
+        if (host._renderState.Inline && host._collab.ViewportProbe is { } probe)
+        {
+            var viewportOffset = probe.QueryViewportOffset(host._renderState.Cursor.Row);
+            selectionEvt = evt with { Row = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset) };
+        }
+        host._inputState.Selection.HandleMouse(selectionEvt, BuildSelectionScreen());
+        if (evt.Kind == MouseKind.Release) CopySelectionIfSettled();
     }
 
     /// <summary>命中表单击分派（TASK066 C2 消费 — HandleMouseEvent Press 分支）：

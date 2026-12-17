@@ -12,11 +12,7 @@ public class SettingsJsonDeserializationTests {
     private static readonly string DefaultAnthropicModelId = Loader.GetDefaultModelId("anthropic");
     private static readonly string DefaultOpenAiModelId = Loader.GetDefaultModelId("openai");
 
-    #region 场景1: 完整 settings.json 反序列化
-
-    [Fact]
-    public void Given_完整SettingsJson_When_反序列化_Then_所有字段正确映射() {
-        var json = $$"""
+    private static readonly string FullSettingsJson = $$"""
             {
               "vendor": {
                 "anthropic": {
@@ -68,7 +64,12 @@ public class SettingsJsonDeserializationTests {
             }
             """;
 
-        var settings = JsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson);
+
+    #region 场景1: 完整 settings.json 反序列化
+
+    [Fact]
+    public void Given_完整SettingsJson_When_反序列化_Then_所有字段正确映射() {
+        var settings = JsonSerializer.Deserialize(FullSettingsJson, ConfigJsonContext.Default.SettingsJson);
 
         settings.Should().NotBeNull();
         // vendor

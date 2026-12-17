@@ -39,65 +39,66 @@ public sealed partial class ContextFoldExecutor {
         ContextFoldThresholds? thresholds = null,
         CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(log);
-
         var t = thresholds ?? ContextFoldThresholds.Default;
         var messages = log.ToMessages();
 
-        if (messages.Count == 0) {
-            return new ContextFoldResult {
-                Folded = false,
-                OriginalMessageCount = 0,
-                HeadMessageCount = 0,
-                TailMessageCount = 0,
-                Decision = aggressive ? ContextFoldDecision.FoldAggressive : ContextFoldDecision.FoldNormal
-            };
-        }
-
+        if (messages.Count == 0) return BuildSkippedResult(0, 0, 0, aggressive);
         var boundary = ContextFoldDecider.ComputeTailBoundary(messages, ctxMax, aggressive, t);
-
         if (boundary == 0) {
             _logger?.LogDebug("Fold boundary is 0, nothing to fold");
-            return new ContextFoldResult {
-                Folded = false,
-                OriginalMessageCount = messages.Count,
-                HeadMessageCount = 0,
-                TailMessageCount = messages.Count,
-                Decision = aggressive ? ContextFoldDecision.FoldAggressive : ContextFoldDecision.FoldNormal
-            };
+            return BuildSkippedResult(messages.Count, 0, messages.Count, aggressive);
         }
-
         if (!ContextFoldDecider.ShouldFold(messages, 0, boundary, ctxMax, t)) {
             _logger?.LogDebug("Head portion too small to fold (boundary={Boundary}, total={Total})", boundary, messages.Count);
-            return new ContextFoldResult {
-                Folded = false,
-                OriginalMessageCount = messages.Count,
-                HeadMessageCount = boundary,
-                TailMessageCount = messages.Count - boundary,
-                Decision = aggressive ? ContextFoldDecision.FoldAggressive : ContextFoldDecision.FoldNormal
-            };
+            return BuildSkippedResult(messages.Count, boundary, messages.Count - boundary, aggressive);
         }
 
         var head = messages.Take(boundary).ToList();
         var tail = messages.Skip(boundary).ToList();
-
         var (kept, foldable) = PartitionFold(head);
-
         _logger?.LogInformation("Folding context: head={HeadCount} (kept={KeptCount}, foldable={FoldableCount}), tail={TailCount}, aggressive={Aggressive}",
             head.Count, kept.Count, foldable.Count, tail.Count, aggressive);
-
         if (foldable.Count == 0) {
             _logger?.LogDebug("No foldable messages in head, skipping fold");
-            return new ContextFoldResult {
-                Folded = false,
-                OriginalMessageCount = messages.Count,
-                HeadMessageCount = head.Count,
-                TailMessageCount = tail.Count,
-                Decision = aggressive ? ContextFoldDecision.FoldAggressive : ContextFoldDecision.FoldNormal
-            };
+            return BuildSkippedResult(messages.Count, head.Count, tail.Count, aggressive);
         }
 
-        var summary = await _summarizer.SummarizeForFoldAsync(foldable, cancellationToken).ConfigureAwait(false);
+        var (summary, foldId) = await SummarizeAndArchiveAsync(foldable, cancellationToken).ConfigureAwait(false);
+        var summaryContent = HistoryFoldMarker + summary;
+        if (!string.IsNullOrEmpty(foldId)) {
+            summaryContent += $"\n\n[folded archive: {foldId} — use recall tool to read full content]";
+        }
+        var replacement = new List<ApiMessage>(kept.Count + 1 + tail.Count);
+        replacement.AddRange(kept);
+        replacement.Add(new ApiMessage(MessageRole.Assistant, summaryContent));
+        replacement.AddRange(tail);
+        log.CompactInPlace(replacement);
 
+        _logger?.LogInformation("Context folded: {OriginalCount} → {NewCount} messages (kept {KeptCount} user/summary messages)",
+            messages.Count, replacement.Count, kept.Count);
+        return new ContextFoldResult {
+            Folded = true,
+            OriginalMessageCount = messages.Count,
+            HeadMessageCount = head.Count,
+            TailMessageCount = tail.Count,
+            Summary = summary,
+            Decision = aggressive ? ContextFoldDecision.FoldAggressive : ContextFoldDecision.FoldNormal
+        };
+    }
+
+    private static ContextFoldResult BuildSkippedResult(int total, int headCount, int tailCount, bool aggressive) {
+        return new ContextFoldResult {
+            Folded = false,
+            OriginalMessageCount = total,
+            HeadMessageCount = headCount,
+            TailMessageCount = tailCount,
+            Decision = aggressive ? ContextFoldDecision.FoldAggressive : ContextFoldDecision.FoldNormal
+        };
+    }
+
+    private async Task<(string Summary, string FoldId)> SummarizeAndArchiveAsync(
+        List<ApiMessage> foldable, CancellationToken cancellationToken) {
+        var summary = await _summarizer.SummarizeForFoldAsync(foldable, cancellationToken).ConfigureAwait(false);
         var foldId = string.Empty;
         if (_notebookService is not null) {
             try {
@@ -107,32 +108,7 @@ public sealed partial class ContextFoldExecutor {
                 _logger?.LogWarning(ex, "Failed to save fold archive to notebook, continuing without archive");
             }
         }
-
-        var summaryContent = HistoryFoldMarker + summary;
-        if (!string.IsNullOrEmpty(foldId)) {
-            summaryContent += $"\n\n[folded archive: {foldId} — use recall tool to read full content]";
-        }
-
-        var summaryMsg = new ApiMessage(MessageRole.Assistant, summaryContent);
-
-        var replacement = new List<ApiMessage>(kept.Count + 1 + tail.Count);
-        replacement.AddRange(kept);
-        replacement.Add(summaryMsg);
-        replacement.AddRange(tail);
-
-        log.CompactInPlace(replacement);
-
-        _logger?.LogInformation("Context folded: {OriginalCount} → {NewCount} messages (kept {KeptCount} user/summary messages)",
-            messages.Count, replacement.Count, kept.Count);
-
-        return new ContextFoldResult {
-            Folded = true,
-            OriginalMessageCount = messages.Count,
-            HeadMessageCount = head.Count,
-            TailMessageCount = tail.Count,
-            Summary = summary,
-            Decision = aggressive ? ContextFoldDecision.FoldAggressive : ContextFoldDecision.FoldNormal
-        };
+        return (summary, foldId);
     }
 
     /// <summary>

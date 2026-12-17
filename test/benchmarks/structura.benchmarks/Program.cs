@@ -11,9 +11,17 @@ public static class Program {
     /// <summary>Stopwatch 粗对比 HAMT vs BCL — 保留供快速 sanity check。</summary>
     private static void RunLegacyCompare() {
         var sizes = new[] { 1000, 10000, 50000, 100000 };
+        RunDictionaryCompare(sizes);
+        Console.WriteLine();
+        Console.WriteLine("=== ImmutableHamTSet vs ImmutableHashSet ===");
         Console.WriteLine($"{"Size",-10} {"Op",-12} {"BCL(ms)",-12} {"HAMT(ms)",-12} {"Ratio",-8}");
         Console.WriteLine(new string('-', 58));
+        RunSetCompare(sizes);
+    }
 
+    private static void RunDictionaryCompare(int[] sizes) {
+        Console.WriteLine($"{"Size",-10} {"Op",-12} {"BCL(ms)",-12} {"HAMT(ms)",-12} {"Ratio",-8}");
+        Console.WriteLine(new string('-', 58));
         foreach (var size in sizes) {
             var data = new KeyValuePair<string, int>[size];
             for (var i = 0; i < size; i++) data[i] = new($"key_{i}", i);
@@ -46,12 +54,9 @@ public static class Program {
                 () => { var s = 0; foreach (var kv in bclDict) s += kv.Value; },
                 () => { var s = 0; foreach (var kv in hamtDict) s += kv.Value; });
         }
+    }
 
-        Console.WriteLine();
-        Console.WriteLine("=== ImmutableHamTSet vs ImmutableHashSet ===");
-        Console.WriteLine($"{"Size",-10} {"Op",-12} {"BCL(ms)",-12} {"HAMT(ms)",-12} {"Ratio",-8}");
-        Console.WriteLine(new string('-', 58));
-
+    private static void RunSetCompare(int[] sizes) {
         foreach (var size in sizes) {
             var keys = new string[size];
             for (var i = 0; i < size; i++) keys[i] = $"key_{i}";

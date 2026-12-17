@@ -50,49 +50,50 @@ public sealed class VisionIntegrationTests {
                     1920, 1080));
 
             var visionHandler = new VisionToolHandlers(detectorMock.Object, capture);
-
-            var detectResult = await visionHandler.DetectUiElementsAsync(null);
-            detectResult.IsError.Should().BeFalse();
-            detectResult.Content[0].Text.Should().Contain("1 个 UI 元素");
-
-            if (User32NativeMethods.GetForegroundWindow() != hwnd) {
-                await windows.FocusAsync(hwnd);
-                await Task.Delay(500);
-            }
-
-            var findResult = await visionHandler.FindElementAsync("文本编辑区");
-            findResult.IsError.Should().BeFalse();
-            findResult.Content[0].Text.Should().Contain("mouse_click");
-
-            if (User32NativeMethods.GetForegroundWindow() != hwnd) {
-                await windows.FocusAsync(hwnd);
-                await Task.Delay(500);
-            }
-
-            var clickOp = await input.ClickAsync(editorCenterX, editorCenterY, MouseAction.Click);
-            clickOp.Succeeded.Should().BeTrue("视觉引导点击应成功");
-            await Task.Delay(800);
-
-            if (User32NativeMethods.GetForegroundWindow() != hwnd) {
-                await windows.FocusAsync(hwnd);
-                await Task.Delay(500);
-            }
-            User32NativeMethods.GetForegroundWindow().Should().Be(hwnd, "点击后焦点应仍在记事本");
-
-            var typeOp = await input.TypeTextAsync("Hello from vision");
-            typeOp.Succeeded.Should().BeTrue("输入文本应成功");
-            await Task.Delay(800);
-            User32NativeMethods.GetForegroundWindow().Should().Be(hwnd, "输入后焦点应仍在记事本");
-
-            notepad.HasExited.Should().BeFalse("记事本应仍在运行");
-            var screenshot = await capture.CaptureWindowAsync(hwnd);
-            screenshot.Should().NotBeEmpty("最终截图应返回非空 base64");
-            screenshot.Should().StartWith("iVBORw0KGgo", "应为 PNG base64 格式");
+            await RunVisionGuidedFlowAsync(visionHandler, windows, input, capture, notepad, hwnd, editorCenterX, editorCenterY);
         } finally {
             if (notepad is { HasExited: false }) {
                 notepad.Kill();
                 notepad.WaitForExit(3000);
             }
+        }
+    }
+
+    private static async Task RunVisionGuidedFlowAsync(
+        VisionToolHandlers visionHandler, Win32WindowManagementService windows, Win32DesktopInputService input,
+        GdiScreenCaptureService capture, System.Diagnostics.Process notepad,
+        IntPtr hwnd, int editorCenterX, int editorCenterY) {
+        var detectResult = await visionHandler.DetectUiElementsAsync(null);
+        detectResult.IsError.Should().BeFalse();
+        detectResult.Content[0].Text.Should().Contain("1 个 UI 元素");
+
+        await EnsureForegroundAsync(windows, hwnd);
+        var findResult = await visionHandler.FindElementAsync("文本编辑区");
+        findResult.IsError.Should().BeFalse();
+        findResult.Content[0].Text.Should().Contain("mouse_click");
+
+        await EnsureForegroundAsync(windows, hwnd);
+        var clickOp = await input.ClickAsync(editorCenterX, editorCenterY, MouseAction.Click);
+        clickOp.Succeeded.Should().BeTrue("视觉引导点击应成功");
+        await Task.Delay(800);
+
+        await EnsureForegroundAsync(windows, hwnd);
+        User32NativeMethods.GetForegroundWindow().Should().Be(hwnd, "点击后焦点应仍在记事本");
+
+        var typeOp = await input.TypeTextAsync("Hello from vision");
+        typeOp.Succeeded.Should().BeTrue("输入文本应成功");
+        await Task.Delay(800);
+        User32NativeMethods.GetForegroundWindow().Should().Be(hwnd, "输入后焦点应仍在记事本");
+        notepad.HasExited.Should().BeFalse("记事本应仍在运行");
+        var screenshot = await capture.CaptureWindowAsync(hwnd);
+        screenshot.Should().NotBeEmpty("最终截图应返回非空 base64");
+        screenshot.Should().StartWith("iVBORw0KGgo", "应为 PNG base64 格式");
+    }
+
+    private static async Task EnsureForegroundAsync(Win32WindowManagementService windows, IntPtr hwnd) {
+        if (User32NativeMethods.GetForegroundWindow() != hwnd) {
+            await windows.FocusAsync(hwnd);
+            await Task.Delay(500);
         }
     }
 

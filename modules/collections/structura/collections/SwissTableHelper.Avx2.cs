@@ -237,111 +237,92 @@ namespace Structura.Collections
             var controls = dictionary.rawTable._controls;
             var entries = dictionary.rawTable._entries;
             var bucketMask = dictionary.rawTable._bucket_mask;
-
             var hashComparer = dictionary._comparer;
-
             Debug.Assert(controls != null);
-
+            if (entries is null) return -1;
             var hash = hashComparer == null ? key.GetHashCode() : hashComparer.GetHashCode(key);
             var h2_hash = h2(hash);
             var targetGroup = Avx2Group.Create(h2_hash);
             var probeSeq = new ProbeSeq(hash, bucketMask);
-
-            if (hashComparer == null)
+            fixed (byte* ptr = &controls[0])
             {
-                if (typeof(TKey).IsValueType)
+                if (hashComparer == null)
                 {
-                    fixed (byte* ptr = &controls[0])
-                    {
-                        while (true)
-                        {
-                            var group = Avx2Group.Load(ptr + probeSeq.pos);
-                            var bitmask = group.MatchGroup(targetGroup);
-                            // TODO: Iterator and performance, if not influence, iterator would be clearer.
-                            while (bitmask.AnyBitSet())
-                            {
-                                // there must be set bit
-                                Debug.Assert(entries != null);
-                                var bit = bitmask.LowestSetBitNonzero();
-                                bitmask = bitmask.RemoveLowestBit();
-                                var index = (probeSeq.pos + bit) & bucketMask;
-                                ref var entry = ref entries[index];
-                                if (EqualityComparer<TKey>.Default.Equals(key, entry.Key))
-                                {
-                                    return index;
-                                }
-                            }
-                            if (group.MatchEmpty().AnyBitSet())
-                            {
-                                return -1;
-                            }
-                            probeSeq.move_next();
-                        }
-                    }
+                    if (typeof(TKey).IsValueType)
+                        return ProbeAvx2ValueType<TKey, TValue>(ptr, entries, bucketMask, targetGroup, probeSeq, key);
+                    return ProbeAvx2ReferenceType<TKey, TValue>(ptr, entries, bucketMask, targetGroup, probeSeq, key);
                 }
-                else
-                {
-                    EqualityComparer<TKey> defaultComparer = EqualityComparer<TKey>.Default;
-                    fixed (byte* ptr = &controls[0])
-                    {
-                        while (true)
-                        {
-                            var group = Avx2Group.Load(ptr + probeSeq.pos);
-                            var bitmask = group.MatchGroup(targetGroup);
-                            // TODO: Iterator and performance, if not influence, iterator would be clearer.
-                            while (bitmask.AnyBitSet())
-                            {
-                                // there must be set bit
-                                Debug.Assert(entries != null);
-                                var bit = bitmask.LowestSetBitNonzero();
-                                bitmask = bitmask.RemoveLowestBit();
-                                var index = (probeSeq.pos + bit) & bucketMask;
-                                ref var entry = ref entries[index];
-                                if (defaultComparer.Equals(key, entry.Key))
-                                {
-                                    return index;
-                                }
-                            }
-                            if (group.MatchEmpty().AnyBitSet())
-                            {
-                                return -1;
-                            }
-                            probeSeq.move_next();
-                        }
-                    }
-                }
-            }
-            else
-            {
-                fixed (byte* ptr = &controls[0])
-                {
-                    while (true)
-                    {
-                        var group = Avx2Group.Load(ptr + probeSeq.pos);
-                        var bitmask = group.MatchGroup(targetGroup);
-                        // TODO: Iterator and performance, if not influence, iterator would be clearer.
-                        while (bitmask.AnyBitSet())
-                        {
-                            // there must be set bit
-                            Debug.Assert(entries != null);
-                            var bit = bitmask.LowestSetBitNonzero();
-                            bitmask = bitmask.RemoveLowestBit();
-                            var index = (probeSeq.pos + bit) & bucketMask;
-                            ref var entry = ref entries[index];
-                            if (hashComparer.Equals(key, entry.Key))
-                            {
-                                return index;
-                            }
-                        }
-                        if (group.MatchEmpty().AnyBitSet())
-                        {
-                            return -1;
-                        }
-                        probeSeq.move_next();
-                    }
-                }
+                return ProbeAvx2CustomComparer<TKey, TValue>(ptr, entries, bucketMask, targetGroup, probeSeq, key, hashComparer);
             }
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static unsafe int ProbeAvx2ValueType<TKey, TValue>(byte* ptr, SwissTable<TKey, TValue>.Entry[] entries, int bucketMask, Avx2Group targetGroup, ProbeSeq probeSeq, TKey key)
+           where TKey : notnull
+        {
+            while (true)
+            {
+                var group = Avx2Group.Load(ptr + probeSeq.pos);
+                var bitmask = group.MatchGroup(targetGroup);
+                while (bitmask.AnyBitSet())
+                {
+                    Debug.Assert(entries != null);
+                    var bit = bitmask.LowestSetBitNonzero();
+                    bitmask = bitmask.RemoveLowestBit();
+                    var index = (probeSeq.pos + bit) & bucketMask;
+                    ref var entry = ref entries[index];
+                    if (EqualityComparer<TKey>.Default.Equals(key, entry.Key)) return index;
+                }
+                if (group.MatchEmpty().AnyBitSet()) return -1;
+                probeSeq.move_next();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static unsafe int ProbeAvx2ReferenceType<TKey, TValue>(byte* ptr, SwissTable<TKey, TValue>.Entry[] entries, int bucketMask, Avx2Group targetGroup, ProbeSeq probeSeq, TKey key)
+           where TKey : notnull
+        {
+            EqualityComparer<TKey> defaultComparer = EqualityComparer<TKey>.Default;
+            while (true)
+            {
+                var group = Avx2Group.Load(ptr + probeSeq.pos);
+                var bitmask = group.MatchGroup(targetGroup);
+                while (bitmask.AnyBitSet())
+                {
+                    Debug.Assert(entries != null);
+                    var bit = bitmask.LowestSetBitNonzero();
+                    bitmask = bitmask.RemoveLowestBit();
+                    var index = (probeSeq.pos + bit) & bucketMask;
+                    ref var entry = ref entries[index];
+                    if (defaultComparer.Equals(key, entry.Key)) return index;
+                }
+                if (group.MatchEmpty().AnyBitSet()) return -1;
+                probeSeq.move_next();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static unsafe int ProbeAvx2CustomComparer<TKey, TValue>(byte* ptr, SwissTable<TKey, TValue>.Entry[] entries, int bucketMask, Avx2Group targetGroup, ProbeSeq probeSeq, TKey key, IEqualityComparer<TKey> hashComparer)
+           where TKey : notnull
+        {
+            while (true)
+            {
+                var group = Avx2Group.Load(ptr + probeSeq.pos);
+                var bitmask = group.MatchGroup(targetGroup);
+                while (bitmask.AnyBitSet())
+                {
+                    Debug.Assert(entries != null);
+                    var bit = bitmask.LowestSetBitNonzero();
+                    bitmask = bitmask.RemoveLowestBit();
+                    var index = (probeSeq.pos + bit) & bucketMask;
+                    ref var entry = ref entries[index];
+                    if (hashComparer.Equals(key, entry.Key)) return index;
+                }
+                if (group.MatchEmpty().AnyBitSet()) return -1;
+                probeSeq.move_next();
+            }
+        }
+
         /// <summary>
         /// 根据当前平台 SIMD 支持情况分派将字典中所有键值对拷贝到目标数组。
         /// </summary>

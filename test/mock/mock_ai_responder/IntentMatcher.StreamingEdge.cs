@@ -6,7 +6,10 @@ internal static partial class IntentMatcher {
     private static (InjectDto Response, string Description)? MatchStreamingEdgeIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
         var id = $"chatcmpl-{Guid.NewGuid():N}"[..30];
+        return MatchStreamingEdgeIntentPart1(lower, id) ?? MatchStreamingEdgeIntentPart2(lower, id) ?? MatchStreamingEdgeIntentPart3(lower, id) ?? MatchStreamingEdgeIntentPart4(lower, id) ?? MatchStreamingEdgeIntentPart5(lower, id);
+    }
 
+    private static (InjectDto Response, string Description)? MatchStreamingEdgeIntentPart1(string lower, string id) {
         if (lower.Contains("d1\n") || lower.Contains("role only")) {
             var chunks = new List<string> {
                 SseLine(new StreamChunk { Id = id, Choices = [new StreamChoice { Index = 0, Delta = new StreamDelta { Role = "assistant" } }] }),
@@ -48,7 +51,10 @@ internal static partial class IntentMatcher {
             };
             return (new InjectDto { IsStream = true, ContentType = "text/event-stream", StreamChunks = chunks }, "D4: 中间穿插空 choices 数组");
         }
+        return null;
+    }
 
+    private static (InjectDto Response, string Description)? MatchStreamingEdgeIntentPart2(string lower, string id) {
         if (lower.Contains("d5\n") || lower.Contains("null delta")) {
             var chunks = new List<string> {
                 SseLine(new StreamChunk { Id = id, Choices = [new StreamChoice { Index = 0, Delta = null }] }),
@@ -93,7 +99,10 @@ internal static partial class IntentMatcher {
             };
             return (new InjectDto { IsStream = true, ContentType = "text/event-stream", StreamChunks = chunks }, "D8: finish_reason=length 部分内容");
         }
+        return null;
+    }
 
+    private static (InjectDto Response, string Description)? MatchStreamingEdgeIntentPart3(string lower, string id) {
         if (lower.Contains("d9\n") || lower.Contains("content filter")) {
             var chunks = new List<string> {
                 SseLine(new StreamChunk { Id = id, Choices = [new StreamChoice { Index = 0, Delta = new StreamDelta { Role = "assistant" } }] }),
@@ -140,7 +149,10 @@ internal static partial class IntentMatcher {
             };
             return (new InjectDto { IsStream = true, ContentType = "text/event-stream", StreamChunks = chunks }, "D13: SSE 注释行混合数据");
         }
+        return null;
+    }
 
+    private static (InjectDto Response, string Description)? MatchStreamingEdgeIntentPart4(string lower, string id) {
         if (lower.Contains("d14\n") || lower.Contains("extra fields")) {
             var chunks = new List<string> {
                 $"data: {JsonSerializer.Serialize(new StreamChunk { Id = id, Choices = [new StreamChoice { Index = 0, Delta = new StreamDelta { Role = "assistant", Content = "d14 response" } }] }, JsonOpts).Insert(1, "\"extra_field\":\"should_ignore\",")}\n\n",
@@ -181,7 +193,10 @@ internal static partial class IntentMatcher {
             };
             return (new InjectDto { IsStream = true, ContentType = "text/event-stream", StreamChunks = chunks }, "D17: 纯空白 content chunk");
         }
+        return null;
+    }
 
+    private static (InjectDto Response, string Description)? MatchStreamingEdgeIntentPart5(string lower, string id) {
         if (lower.Contains("d18\n") || lower.Contains("reasoning content")) {
             var chunks = new List<string> {
                 SseLine(new StreamChunk { Id = id, Choices = [new StreamChoice { Index = 0, Delta = new StreamDelta { Role = "assistant" } }] }),
@@ -218,7 +233,6 @@ internal static partial class IntentMatcher {
             };
             return (new InjectDto { IsStream = true, ContentType = "text/event-stream", StreamChunks = chunks }, "D20: tool_call index 跳跃（0,2 缺 1）");
         }
-
         return null;
     }
 }

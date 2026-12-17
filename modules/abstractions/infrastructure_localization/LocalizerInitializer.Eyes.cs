@@ -2,6 +2,13 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterEyesEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterEyesEntriesPart1(defaultEntries, zhEntries);
+        RegisterEyesEntriesPart2(defaultEntries, zhEntries);
+        RegisterEyesEntriesPart3(defaultEntries, zhEntries);
+        RegisterEyesEntriesPart4(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterEyesEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === CodeIndexService ===
         defaultEntries[StringKey.CodeIndexServiceStarting] = "Starting CodeIndex service...";
         defaultEntries[StringKey.CodeIndexServiceStarted] = "CodeIndex service started";
@@ -46,7 +53,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.ProgressiveDisclosureDisabled] = "渐进式披露已禁用";
         zhEntries[StringKey.ProgressiveDisclosureUpdateStarted] = "正在更新渐进式披露...";
         zhEntries[StringKey.ProgressiveDisclosureUpdateCompleted] = "渐进式披露已更新";
+    }
 
+    private static void RegisterEyesEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === LspClient ===
         defaultEntries[StringKey.LspClientConnecting] = "Connecting to LSP server: {0}";
         defaultEntries[StringKey.LspClientConnected] = "Connected to LSP server: {0}";
@@ -88,7 +97,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.LspFileSyncFileDeleted] = "File deleted: {0}";
         defaultEntries[StringKey.LspFileSyncError] = "LSP file sync error: {0}";
         defaultEntries[StringKey.LspFileSyncIgnored] = "Ignored file: {0}";
+    }
 
+    private static void RegisterEyesEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.LspFileSyncStarting] = "正在启动 LSP 文件同步...";
         zhEntries[StringKey.LspFileSyncStarted] = "LSP 文件同步已启动";
         zhEntries[StringKey.LspFileSyncStopping] = "正在停止 LSP 文件同步...";
@@ -138,7 +149,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.LspIntegrationGotoDefinitionFailed] = "LSP GotoDefinition 失败";
         zhEntries[StringKey.LspIntegrationFindReferencesFailed] = "LSP FindReferences 失败";
         zhEntries[StringKey.LspIntegrationIncrementalUpdateFailed] = "LSP 集成增量更新失败: {0}";
+    }
 
+    private static void RegisterEyesEntriesPart4(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === ProgressiveDisclosureService ===
         defaultEntries[StringKey.ProgressiveDisclosureNoSymbolsFound] = "No symbols found matching \"{0}\"";
         defaultEntries[StringKey.ProgressiveDisclosureSymbolIndex] = "## Symbol Index: ";

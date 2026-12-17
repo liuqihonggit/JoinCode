@@ -226,111 +226,98 @@ internal static class ServicePartsLoader {
     /// 无需再查零件目录。未知字段仍然 fail-closed。
     /// </summary>
     private static JoinCode.Abstractions.Parts.ServicePartDocument Parse(string relative, string text) {
-        var source = $"services/{relative}";
-        int? schema = null;
-        bool? defaultEnabled = null;
-        var parts = new List<JoinCode.Abstractions.Parts.ServicePartEntry>();
-        string? id = null;
-        string? type = null;
-        var hasExpression = false;
-        bool? enabled = null;
-        string? lifetime = null;
-        string? reason = null;
-        var inParts = false;
-
-        void Flush() {
-            if (id is null) return;
-            parts.Add(new JoinCode.Abstractions.Parts.ServicePartEntry(id, enabled, lifetime, reason, type, hasExpression));
-            id = null;
-            type = null;
-            hasExpression = false;
-            enabled = null;
-            lifetime = null;
-            reason = null;
-        }
-
-        var lineNumber = 0;
-        foreach (var raw in text.Split('\n')) {
-            lineNumber++;
-            var line = raw.TrimEnd('\r');
-            var trimmed = line.Trim();
-            if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal)) continue;
-
-            if (!line.StartsWith(" ", StringComparison.Ordinal)) {
-                Flush();
-                var colon = line.IndexOf(':');
-                if (colon <= 0) {
-                    throw Fail(source, lineNumber, $"无法解析的行 '{trimmed}'");
-                }
-                var key = line.Substring(0, colon).Trim();
-                var value = line.Substring(colon + 1).Trim();
-                switch (key) {
-                    case "schema":
-                        schema = int.TryParse(value, out var parsedSchema)
-                            ? parsedSchema
-                            : throw Fail(source, lineNumber, $"schema 必须是整数，实际 '{value}'");
-                        break;
-                    case "default":
-                        defaultEnabled = value switch {
-                            "enabled" => true,
-                            "disabled" => false,
-                            _ => throw Fail(source, lineNumber, $"default 只能是 enabled|disabled，实际 '{value}'")
-                        };
-                        break;
-                    case "parts":
-                        inParts = true;
-                        break;
-                    default:
-                        throw Fail(source, lineNumber, $"未知字段 '{key}'（允许 schema / default / parts）");
-                }
-                continue;
-            }
-
-            if (!inParts) {
-                throw Fail(source, lineNumber, $"parts 段之外的缩进行 '{trimmed}'");
-            }
-
-            if (trimmed.StartsWith("- ", StringComparison.Ordinal)) {
-                Flush();
-                Assign(trimmed.Substring(2), source, lineNumber);
-                continue;
-            }
-
-            Assign(trimmed, source, lineNumber);
-        }
-        Flush();
-
-        if (schema != 1) {
+        var state = new PartsParseState($"services/{relative}");
+        state.ParseLines(text);
+        if (state.Schema != 1) {
             throw new InvalidOperationException(
-                $"{JoinCode.Abstractions.Parts.PartDiagTags.Compose} {source} 的 schema 必须是 1，实际 {(schema?.ToString() ?? "缺失")}。");
+                $"{JoinCode.Abstractions.Parts.PartDiagTags.Compose} {state.Source} 的 schema 必须是 1，实际 {(state.Schema?.ToString() ?? "缺失")}。");
+        }
+        return new JoinCode.Abstractions.Parts.ServicePartDocument(state.Source, state.DefaultEnabled, state.Parts);
+    }
+
+    private sealed class PartsParseState {
+        internal string Source { get; }
+        internal int? Schema;
+        internal bool? DefaultEnabled;
+        internal readonly List<JoinCode.Abstractions.Parts.ServicePartEntry> Parts = [];
+        private string? _id;
+        private string? _type;
+        private bool _hasExpression;
+        private bool? _enabled;
+        private string? _lifetime;
+        private string? _reason;
+        private bool _inParts;
+
+        internal PartsParseState(string source) => Source = source;
+
+        internal void ParseLines(string text) {
+            var lineNumber = 0;
+            foreach (var raw in text.Split('\n')) {
+                lineNumber++;
+                var line = raw.TrimEnd('\r');
+                var trimmed = line.Trim();
+                if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal)) continue;
+                if (!line.StartsWith(" ", StringComparison.Ordinal)) {
+                    Flush();
+                    ParseTopLevelLine(line, trimmed, lineNumber);
+                    continue;
+                }
+                if (!_inParts) throw Fail(Source, lineNumber, $"parts 段之外的缩进行 '{trimmed}'");
+                if (trimmed.StartsWith("- ", StringComparison.Ordinal)) {
+                    Flush();
+                    Assign(trimmed.Substring(2), Source, lineNumber);
+                    continue;
+                }
+                Assign(trimmed, Source, lineNumber);
+            }
+            Flush();
         }
 
-        return new JoinCode.Abstractions.Parts.ServicePartDocument(source, defaultEnabled, parts);
+        private void ParseTopLevelLine(string line, string trimmed, int lineNumber) {
+            var colon = line.IndexOf(':');
+            if (colon <= 0) throw Fail(Source, lineNumber, $"无法解析的行 '{trimmed}'");
+            var key = line.Substring(0, colon).Trim();
+            var value = line.Substring(colon + 1).Trim();
+            switch (key) {
+                case "schema":
+                    Schema = int.TryParse(value, out var parsedSchema)
+                        ? parsedSchema
+                        : throw Fail(Source, lineNumber, $"schema 必须是整数，实际 '{value}'");
+                    break;
+                case "default":
+                    DefaultEnabled = value switch {
+                        "enabled" => true,
+                        "disabled" => false,
+                        _ => throw Fail(Source, lineNumber, $"default 只能是 enabled|disabled，实际 '{value}'")
+                    };
+                    break;
+                case "parts":
+                    _inParts = true;
+                    break;
+                default:
+                    throw Fail(Source, lineNumber, $"未知字段 '{key}'（允许 schema / default / parts）");
+            }
+        }
 
-        void Assign(string text, string file, int number) {
+        private void Flush() {
+            if (_id is null) return;
+            Parts.Add(new JoinCode.Abstractions.Parts.ServicePartEntry(_id, _enabled, _lifetime, _reason, _type, _hasExpression));
+            _id = null; _type = null; _hasExpression = false; _enabled = null; _lifetime = null; _reason = null;
+        }
+
+        private void Assign(string text, string file, int number) {
             var colon = text.IndexOf(':');
             if (colon <= 0) throw Fail(file, number, $"无法解析的条目行 '{text}'");
             var key = text.Substring(0, colon).Trim();
             var value = text.Substring(colon + 1).Trim().Trim('"');
             switch (key) {
-                case "id": id = value; break;
-                // type 是编译期生成器的输入（ADR 0180）；运行期只记录它，用于跳过「已由编译器校验」的 ID 复查。
-                case "type": type = value; break;
-                // service 只是生成器的显式服务类型覆盖，运行期无意义。
-                case "service": break;
-                // 场景标签只由编译期生成器消费（最小容器按场景取子集），运行期仅承认字段存在。
-                case "scenarios": break;
-                // 工厂/实例零件（ADR 0182）由编译期生成器展开成注册表达式，运行期只记录「已声明」。
-                case "factory": hasExpression = true; break;
-                case "instance": hasExpression = true; break;
-                // 环境切换条目（ADR 0184）同样由编译期展开成运行期选择表达式。
-                case "envSwitch": hasExpression = true; break;
-                case "envValue": break;
-                case "whenMatch": break;
-                case "whenMiss": break;
-                case "enabled": enabled = ParseBool(value, file, number); break;
-                case "lifetime": lifetime = value; break;
-                case "reason": reason = value; break;
+                case "id": _id = value; break;
+                case "type": _type = value; break;
+                case "factory": case "instance": case "envSwitch": _hasExpression = true; break;
+                case "service": case "scenarios": case "envValue": case "whenMatch": case "whenMiss": break;
+                case "enabled": _enabled = ParseBool(value, file, number); break;
+                case "lifetime": _lifetime = value; break;
+                case "reason": _reason = value; break;
                 default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / factory / instance / envSwitch / envValue / whenMatch / whenMiss / service / scenarios / enabled / lifetime / reason）");
             }
         }

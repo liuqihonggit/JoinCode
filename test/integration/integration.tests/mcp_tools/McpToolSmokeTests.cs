@@ -147,18 +147,28 @@ public sealed class McpToolSmokeTests {
             }
         }
 
+        PrintSmokeReport(allTools.Count, results, crashed.Count, deadlocked.Count, timedOut.Count, skipped.Count);
+
+        // 强制失败：崩溃/死锁/超时必须为 0（工具可以返回错误，但不能崩溃/死锁/超时）
+        crashed.Should().BeEmpty($"以下工具崩溃: {string.Join(", ", crashed.Select(c => c.ToolName))}");
+        deadlocked.Should().BeEmpty($"以下工具死锁(ActorAskDeadlockException): {string.Join(", ", deadlocked.Select(c => c.ToolName))}");
+        timedOut.Should().BeEmpty($"以下工具 30s 超时: {string.Join(", ", timedOut.Select(c => c.ToolName))}");
+    }
+
+    private static void PrintSmokeReport(
+        int totalTools, List<(string ToolName, string Status, string? ErrorMessage)> results,
+        int crashedCount, int deadlockedCount, int timedOutCount, int skippedCount) {
         var report = new StringBuilder();
         report.AppendLine("# MCP 工具冒烟测试报告（走完整 16 层管道 + 30s 超时守卫）");
         report.AppendLine($"时间: {DateTimeOffset.UtcNow:O}");
-        report.AppendLine($"工具总数: {allTools.Count}");
+        report.AppendLine($"工具总数: {totalTools}");
         report.AppendLine($"成功: {results.Count(r => r.Status == "OK")}");
         report.AppendLine($"错误(非崩溃): {results.Count(r => r.Status == "ERROR")}");
-        report.AppendLine($"崩溃: {crashed.Count}");
-        report.AppendLine($"死锁(ActorAskDeadlock): {deadlocked.Count}");
-        report.AppendLine($"超时(30s): {timedOut.Count}");
-        report.AppendLine($"跳过(有真实副作用): {skipped.Count}");
+        report.AppendLine($"崩溃: {crashedCount}");
+        report.AppendLine($"死锁(ActorAskDeadlock): {deadlockedCount}");
+        report.AppendLine($"超时(30s): {timedOutCount}");
+        report.AppendLine($"跳过(有真实副作用): {skippedCount}");
         report.AppendLine();
-
         report.AppendLine("## 详细结果（助记符验收：[OK]成功 [ERR]错误 [CRASH]崩溃 [LOCK]死锁 [TMO]超时 [SKIP]跳过）");
         foreach (var (toolName, status, errorMessage) in results.OrderBy(r => r.ToolName)) {
             var mnemonic = status switch {
@@ -177,13 +187,7 @@ public sealed class McpToolSmokeTests {
             };
             report.AppendLine($"{mnemonic} {toolName} {truncatedError}");
         }
-
         Console.WriteLine(report.ToString());
-
-        // 强制失败：崩溃/死锁/超时必须为 0（工具可以返回错误，但不能崩溃/死锁/超时）
-        crashed.Should().BeEmpty($"以下工具崩溃: {string.Join(", ", crashed.Select(c => c.ToolName))}");
-        deadlocked.Should().BeEmpty($"以下工具死锁(ActorAskDeadlockException): {string.Join(", ", deadlocked.Select(c => c.ToolName))}");
-        timedOut.Should().BeEmpty($"以下工具 30s 超时: {string.Join(", ", timedOut.Select(c => c.ToolName))}");
     }
 
     [Fact]

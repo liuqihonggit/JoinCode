@@ -84,204 +84,13 @@ public sealed class KestrelMockServer : IHttpMockServer {
         }
 
         Log($"[{_serverName}] Building WebApplication...");
-        _app = builder.Build();
-        _appLifetime = _app.Services.GetRequiredService<IHostApplicationLifetime>();
+        var app = builder.Build();
+        _app = app;
+        _appLifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
         Log($"[{_serverName}] WebApplication built, mapping endpoints...");
 
-        _app.MapGet("/shutdown", async (HttpContext ctx) => {
-            Console.WriteLine($"[{_serverName}] Shutdown requested from {ctx.Connection.RemoteIpAddress}");
-            ctx.Response.ContentType = "application/json";
-            await ctx.Response.WriteAsync("{\"status\":\"shutting_down\"}");
-            ShutdownRequested?.Invoke();
-            _appLifetime?.StopApplication();
-        });
-
-        _app.MapGet("/", async (HttpContext ctx) => {
-            ctx.Response.ContentType = "application/json";
-            await ctx.Response.WriteAsync("{\"status\":\"ok\"}");
-        });
-
-        RegisterControlEndpoints(_app);
-
-        // 模型清单端点（客户端启动拉取 /models 用）— 未配置模型时不注册，保持既有 405 行为
-        if (Models.Count > 0) {
-            async Task ServeModelsAsync(HttpContext ctx) {
-                var payload = new MockModelsResponse { Data = [.. Models.Select(id => new MockModelItem { Id = id })] };
-                Console.WriteLine($"[{_serverName}]   GET {ctx.Request.Path} → {Models.Count} models (mock catalog)");
-                ctx.Response.ContentType = "application/json";
-                await ctx.Response.Body.WriteAsync(
-                    JsonSerializer.SerializeToUtf8Bytes(payload, MockServerJsonContext.Default.MockModelsResponse),
-                    ctx.RequestAborted);
-            }
-
-            _app.MapGet("/models", ServeModelsAsync);
-            _app.MapGet("/v1/models", ServeModelsAsync);
-        }
-
-        _app.MapPost("{**path}", async (HttpContext ctx) => {
-            using var reader = ctx.Request.Body.AsUtf8Reader();
-            var body = await reader.ReadToEndAsync(ctx.RequestAborted);
-
-            var path = ctx.Request.Path.Value ?? "";
-            var requestIndex = Interlocked.Increment(ref _requestIndex) - 1;
-            var captured = new CapturedRequest {
-                Method = ctx.Request.Method,
-                Path = path,
-                Body = body,
-                Headers = ctx.Request.Headers.ToDictionary(h => h.Key, h => h.Value.ToString()),
-                Index = requestIndex
-            };
-
-            Console.WriteLine($"[{_serverName}] === Request #{requestIndex} ===");
-            Console.WriteLine($"[{_serverName}]   Path: {path}");
-            Console.WriteLine($"[{_serverName}]   Client: {ctx.Connection.RemoteIpAddress}:{ctx.Connection.RemotePort}");
-            Console.WriteLine($"[{_serverName}]   Body Length: {body.Length} chars");
-
-            using var requestJson = JsonDocument.Parse(body);
-            var cacheStats = _cacheSimulator.ComputeCacheStats(requestJson.RootElement);
-
-            Console.WriteLine($"[{_serverName}]   Cache: {(cacheStats.CacheReadTokens > 0 ? "HIT" : "MISS")} (creation={cacheStats.CacheCreationTokens}, read={cacheStats.CacheReadTokens}, input={cacheStats.InputTokens})");
-
-            var prefixForLog = TokenEstimator.ExtractConversationPrefix(requestJson.RootElement);
-            var protocol = requestJson.RootElement.TryGetProperty("input", out _) ? "responses"
-                         : requestJson.RootElement.TryGetProperty("system", out _) ? "anthropic"
-                         : "openai";
-            Console.WriteLine($"[{_serverName}]   Protocol: {protocol}, Prefix length: {prefixForLog.Length} chars");
-            var prefixReadable = prefixForLog.Replace('\x00', '|').Replace('\x01', ':');
-            var prefixPreview = prefixReadable.Length > 500 ? prefixReadable[..500] + "..." : prefixReadable;
-            Console.WriteLine($"[{_serverName}]   Prefix content: {prefixPreview}");
-
-            var messagesPreview = ExtractMessagesPreview(requestJson.RootElement);
-            if (messagesPreview.Count > 0) {
-                Console.WriteLine($"[{_serverName}]   Messages:");
-                foreach (var line in messagesPreview) {
-                    Console.WriteLine($"[{_serverName}]     {line}");
-                }
-            }
-
-            await DumpConversationToFileAsync(requestIndex, body, cacheStats);
-
-            ImmutableInterlocked.Update(ref _capturedRequests, (list, item) => list.Add(item), captured);
-            Stats.TotalRequests++;
-            if (cacheStats.CacheReadTokens > 0) Stats.CacheHits++;
-            else Stats.CacheMisses++;
-
-            // 捕获响应状态码 — OnCompleted 回调在响应发送完成后执行
-            ctx.Response.OnCompleted(() => {
-                captured.ResponseStatusCode = ctx.Response.StatusCode;
-                return Task.CompletedTask;
-            });
-
-            var injection = _controller.ConsumeInjection();
-            if (injection is not null) {
-                await HandleInjectedResponseAsync(ctx, injection, requestIndex, captured);
-                return;
-            }
-
-            if (_controller.Mode == MockServerMode.Recording) {
-                await HandleRecordingPassthroughAsync(ctx, path, body, requestIndex);
-                return;
-            }
-
-            if (_controller.Mode == MockServerMode.Interactive) {
-                Console.WriteLine($"[{_serverName}]   Interactive: waiting for inject (30s timeout)...");
-                injection = await _controller.WaitForInjectionAsync(ctx.RequestAborted, TimeSpan.FromSeconds(30));
-                if (injection is not null) {
-                    await HandleInjectedResponseAsync(ctx, injection, requestIndex, captured);
-                    return;
-                }
-                Console.WriteLine($"[{_serverName}]   Interactive: inject timeout, falling back to script");
-            }
-
-            _responseStrategy.OnRequestStarted(requestJson.RootElement);
-
-            var responseDelayMs = _responseStrategy.GetResponseDelayMs(requestJson.RootElement);
-            if (responseDelayMs > 0) {
-                Console.WriteLine($"[{_serverName}]   Delay: {responseDelayMs}ms before response");
-                await Task.Delay(responseDelayMs, ctx.RequestAborted);
-            }
-
-            // 两阶段工具加载: 首次请求只有 tool_groups(分组),没有 tool_descriptions(完整描述)
-            // → 返回 tool_description_request,请求当前轮次需要的工具描述
-            // 流式请求: 包装成 SSE 格式(用 BuildStreamChunk),客户端在流式解析中检测 tool_description_request
-            // 非流式请求: 直接返回 JSON
-            if (requestJson.RootElement.TryGetProperty("tool_groups", out _) &&
-                !requestJson.RootElement.TryGetProperty("tool_descriptions", out _)) {
-                var descRequest = _responseStrategy.BuildToolDescriptionRequest(requestJson.RootElement);
-                if (descRequest is not null) {
-                    await HandleToolDescriptionRequestAsync(ctx, requestJson.RootElement, descRequest, requestIndex);
-                    return;
-                }
-            }
-
-            var statusCode = _responseStrategy.GetHttpStatusCode(requestJson.RootElement);
-            if (statusCode != 200) {
-                ctx.Response.StatusCode = statusCode;
-                ctx.Response.ContentType = "application/json";
-                var errorBody = _responseStrategy.BuildResponse(requestJson.RootElement, cacheStats);
-                await ctx.Response.WriteAsync(errorBody, ctx.RequestAborted);
-                return;
-            }
-
-            var isStream = requestJson.RootElement.TryGetProperty("stream", out var streamProp)
-                && streamProp.ValueKind == JsonValueKind.True;
-
-            if (isStream && _responseStrategy.SupportsStreaming) {
-                ctx.Response.StatusCode = 200;
-                ctx.Response.ContentType = "text/event-stream";
-
-                var id = $"chatcmpl-{Guid.NewGuid():N}";
-
-                var preamble = _responseStrategy.BuildStreamPreamble(id);
-                if (!string.IsNullOrEmpty(preamble)) {
-                    await ctx.Response.WriteAsync(preamble, ctx.RequestAborted);
-                    await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
-                }
-
-                if (_responseStrategy.HasThinkingContent()) {
-                    Console.WriteLine($"[{_serverName}]   Response: thinking content stream");
-                    var thinkingStream = _responseStrategy.BuildStreamThinkingResponse(id);
-                    await ctx.Response.WriteAsync(thinkingStream, ctx.RequestAborted);
-                    await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
-                }
-
-                if (_responseStrategy.HasToolCalls()) {
-                    Console.WriteLine($"[{_serverName}]   Response: tool call stream");
-                    var toolCallStream = _responseStrategy.BuildStreamToolCallResponse(id, cacheStats);
-                    await ctx.Response.WriteAsync(toolCallStream, ctx.RequestAborted);
-                    await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
-                } else {
-                    var words = _responseStrategy.GetContentChunks();
-                    Console.WriteLine($"[{_serverName}]   Response: text stream ({words.Length} chunks)");
-                    foreach (var word in words) {
-                        var chunk = _responseStrategy.BuildStreamChunk(id, word, false);
-                        await ctx.Response.WriteAsync(chunk, ctx.RequestAborted);
-                        await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
-                        await Task.Delay(20, ctx.RequestAborted);
-                    }
-
-                    var lastChunk = _responseStrategy.BuildStreamFinalChunk(id, cacheStats);
-                    await ctx.Response.WriteAsync(lastChunk, ctx.RequestAborted);
-                    await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
-                }
-            } else {
-                if (_responseStrategy.HasToolCalls()) {
-                    Console.WriteLine($"[{_serverName}]   Response: tool call (non-stream)");
-                    var toolCallBody = _responseStrategy.BuildToolCallResponse(requestJson.RootElement, cacheStats);
-                    ctx.Response.StatusCode = 200;
-                    ctx.Response.ContentType = "application/json";
-                    await ctx.Response.WriteAsync(toolCallBody, ctx.RequestAborted);
-                } else {
-                    Console.WriteLine($"[{_serverName}]   Response: text (non-stream)");
-                    var responseBody = _responseStrategy.BuildResponse(requestJson.RootElement, cacheStats);
-                    ctx.Response.StatusCode = 200;
-                    ctx.Response.ContentType = "application/json";
-                    await ctx.Response.WriteAsync(responseBody, ctx.RequestAborted);
-                }
-            }
-
-            Console.WriteLine($"[{_serverName}] === Request #{requestIndex} complete ===");
-        });
+        MapCoreAndModelEndpoints(app);
+        MapPostCatchAllEndpoint(app);
 
         Url = $"http://localhost:{_port}/";
 
@@ -302,15 +111,233 @@ public sealed class KestrelMockServer : IHttpMockServer {
             }
         });
 
-        Log($"[{_serverName}] ========================================");
-        Log($"[{_serverName}]   Server:    {_serverName}");
-        Log($"[{_serverName}]   URL:       {Url}");
-        Log($"[{_serverName}]   Port:      {_port}");
-        Log($"[{_serverName}]   Control:   {Url}__control__/dashboard|state|requests|inject|clear|script|record|replay");
-        Log($"[{_serverName}]   Dump Dir:  {_dumpDir}");
-        Log($"[{_serverName}] ========================================");
-
+        LogStartupBanner(Log);
         return tcs.Task;
+    }
+
+    private void LogStartupBanner(Action<string> log) {
+        log($"[{_serverName}] ========================================");
+        log($"[{_serverName}]   Server:    {_serverName}");
+        log($"[{_serverName}]   URL:       {Url}");
+        log($"[{_serverName}]   Port:      {_port}");
+        log($"[{_serverName}]   Control:   {Url}__control__/dashboard|state|requests|inject|clear|script|record|replay");
+        log($"[{_serverName}]   Dump Dir:  {_dumpDir}");
+        log($"[{_serverName}] ========================================");
+    }
+
+    private void MapCoreAndModelEndpoints(WebApplication app) {
+        app.MapGet("/shutdown", async (HttpContext ctx) => {
+            Console.WriteLine($"[{_serverName}] Shutdown requested from {ctx.Connection.RemoteIpAddress}");
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsync("{\"status\":\"shutting_down\"}");
+            ShutdownRequested?.Invoke();
+            _appLifetime?.StopApplication();
+        });
+
+        app.MapGet("/", async (HttpContext ctx) => {
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsync("{\"status\":\"ok\"}");
+        });
+
+        RegisterControlEndpoints(app);
+
+        // 模型清单端点（客户端启动拉取 /models 用）— 未配置模型时不注册，保持既有 405 行为
+        if (Models.Count > 0) {
+            async Task ServeModelsAsync(HttpContext ctx) {
+                var payload = new MockModelsResponse { Data = [.. Models.Select(id => new MockModelItem { Id = id })] };
+                Console.WriteLine($"[{_serverName}]   GET {ctx.Request.Path} → {Models.Count} models (mock catalog)");
+                ctx.Response.ContentType = "application/json";
+                await ctx.Response.Body.WriteAsync(
+                    JsonSerializer.SerializeToUtf8Bytes(payload, MockServerJsonContext.Default.MockModelsResponse),
+                    ctx.RequestAborted);
+            }
+
+            app.MapGet("/models", ServeModelsAsync);
+            app.MapGet("/v1/models", ServeModelsAsync);
+        }
+    }
+
+    private void MapPostCatchAllEndpoint(WebApplication app) {
+        app.MapPost("{**path}", HandlePostRequestAsync);
+    }
+
+    private async Task HandlePostRequestAsync(HttpContext ctx) {
+        using var reader = ctx.Request.Body.AsUtf8Reader();
+        var body = await reader.ReadToEndAsync(ctx.RequestAborted);
+
+        var path = ctx.Request.Path.Value ?? "";
+        var requestIndex = Interlocked.Increment(ref _requestIndex) - 1;
+        var captured = new CapturedRequest {
+            Method = ctx.Request.Method,
+            Path = path,
+            Body = body,
+            Headers = ctx.Request.Headers.ToDictionary(h => h.Key, h => h.Value.ToString()),
+            Index = requestIndex
+        };
+
+        using var requestJson = JsonDocument.Parse(body);
+        var root = requestJson.RootElement;
+        var cacheStats = _cacheSimulator.ComputeCacheStats(root);
+        LogRequestDetails(ctx, path, body, requestIndex, root, cacheStats);
+
+        await DumpConversationToFileAsync(requestIndex, body, cacheStats);
+        RecordCapturedRequest(captured, cacheStats);
+        ctx.Response.OnCompleted(() => {
+            captured.ResponseStatusCode = ctx.Response.StatusCode;
+            return Task.CompletedTask;
+        });
+
+        if (await HandleInjectionOrDirectModeAsync(ctx, path, body, root, requestIndex, captured)) {
+            return;
+        }
+
+        _responseStrategy.OnRequestStarted(root);
+        var responseDelayMs = _responseStrategy.GetResponseDelayMs(root);
+        if (responseDelayMs > 0) {
+            Console.WriteLine($"[{_serverName}]   Delay: {responseDelayMs}ms before response");
+            await Task.Delay(responseDelayMs, ctx.RequestAborted);
+        }
+
+        // 两阶段工具加载: 首次请求只有 tool_groups(分组),没有 tool_descriptions(完整描述)
+        if (await TryHandleToolDescriptionRequestAsync(ctx, root, requestIndex)) {
+            return;
+        }
+
+        var statusCode = _responseStrategy.GetHttpStatusCode(root);
+        if (statusCode != 200) {
+            ctx.Response.StatusCode = statusCode;
+            ctx.Response.ContentType = "application/json";
+            var errorBody = _responseStrategy.BuildResponse(root, cacheStats);
+            await ctx.Response.WriteAsync(errorBody, ctx.RequestAborted);
+            return;
+        }
+
+        var isStream = root.TryGetProperty("stream", out var streamProp) && streamProp.ValueKind == JsonValueKind.True;
+        if (isStream && _responseStrategy.SupportsStreaming) {
+            await WriteStreamingResponseAsync(ctx, cacheStats);
+        } else {
+            await WriteNonStreamingResponseAsync(ctx, root, cacheStats);
+        }
+        Console.WriteLine($"[{_serverName}] === Request #{requestIndex} complete ===");
+    }
+
+    private void LogRequestDetails(HttpContext ctx, string path, string body, int requestIndex, JsonElement root, CacheStats cacheStats) {
+        Console.WriteLine($"[{_serverName}] === Request #{requestIndex} ===");
+        Console.WriteLine($"[{_serverName}]   Path: {path}");
+        Console.WriteLine($"[{_serverName}]   Client: {ctx.Connection.RemoteIpAddress}:{ctx.Connection.RemotePort}");
+        Console.WriteLine($"[{_serverName}]   Body Length: {body.Length} chars");
+        Console.WriteLine($"[{_serverName}]   Cache: {(cacheStats.CacheReadTokens > 0 ? "HIT" : "MISS")} (creation={cacheStats.CacheCreationTokens}, read={cacheStats.CacheReadTokens}, input={cacheStats.InputTokens})");
+
+        var prefixForLog = TokenEstimator.ExtractConversationPrefix(root);
+        var protocol = root.TryGetProperty("input", out _) ? "responses"
+                     : root.TryGetProperty("system", out _) ? "anthropic"
+                     : "openai";
+        Console.WriteLine($"[{_serverName}]   Protocol: {protocol}, Prefix length: {prefixForLog.Length} chars");
+        var prefixReadable = prefixForLog.Replace('\x00', '|').Replace('\x01', ':');
+        var prefixPreview = prefixReadable.Length > 500 ? prefixReadable[..500] + "..." : prefixReadable;
+        Console.WriteLine($"[{_serverName}]   Prefix content: {prefixPreview}");
+
+        var messagesPreview = ExtractMessagesPreview(root);
+        if (messagesPreview.Count > 0) {
+            Console.WriteLine($"[{_serverName}]   Messages:");
+            foreach (var line in messagesPreview) {
+                Console.WriteLine($"[{_serverName}]     {line}");
+            }
+        }
+    }
+
+    private void RecordCapturedRequest(CapturedRequest captured, CacheStats cacheStats) {
+        ImmutableInterlocked.Update(ref _capturedRequests, (list, item) => list.Add(item), captured);
+        Stats.TotalRequests++;
+        if (cacheStats.CacheReadTokens > 0) Stats.CacheHits++;
+        else Stats.CacheMisses++;
+    }
+
+    private async Task<bool> HandleInjectionOrDirectModeAsync(
+        HttpContext ctx, string path, string body, JsonElement root, int requestIndex, CapturedRequest captured) {
+        var injection = _controller.ConsumeInjection();
+        if (injection is not null) {
+            await HandleInjectedResponseAsync(ctx, injection, requestIndex, captured);
+            return true;
+        }
+        if (_controller.Mode == MockServerMode.Recording) {
+            await HandleRecordingPassthroughAsync(ctx, path, body, requestIndex);
+            return true;
+        }
+        if (_controller.Mode == MockServerMode.Interactive) {
+            Console.WriteLine($"[{_serverName}]   Interactive: waiting for inject (30s timeout)...");
+            injection = await _controller.WaitForInjectionAsync(ctx.RequestAborted, TimeSpan.FromSeconds(30));
+            if (injection is not null) {
+                await HandleInjectedResponseAsync(ctx, injection, requestIndex, captured);
+                return true;
+            }
+            Console.WriteLine($"[{_serverName}]   Interactive: inject timeout, falling back to script");
+        }
+        return false;
+    }
+
+    private async Task<bool> TryHandleToolDescriptionRequestAsync(HttpContext ctx, JsonElement root, int requestIndex) {
+        // 两阶段工具加载: tool_groups 存在但没有 tool_descriptions → 请求工具描述
+        // 流式请求包装成 SSE，非流式直接返回 JSON
+        if (root.TryGetProperty("tool_groups", out _) && !root.TryGetProperty("tool_descriptions", out _)) {
+            var descRequest = _responseStrategy.BuildToolDescriptionRequest(root);
+            if (descRequest is not null) {
+                await HandleToolDescriptionRequestAsync(ctx, root, descRequest, requestIndex);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private async Task WriteStreamingResponseAsync(HttpContext ctx, CacheStats cacheStats) {
+        ctx.Response.StatusCode = 200;
+        ctx.Response.ContentType = "text/event-stream";
+        var id = $"chatcmpl-{Guid.NewGuid():N}";
+        var preamble = _responseStrategy.BuildStreamPreamble(id);
+        if (!string.IsNullOrEmpty(preamble)) {
+            await ctx.Response.WriteAsync(preamble, ctx.RequestAborted);
+            await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
+        }
+        if (_responseStrategy.HasThinkingContent()) {
+            Console.WriteLine($"[{_serverName}]   Response: thinking content stream");
+            var thinkingStream = _responseStrategy.BuildStreamThinkingResponse(id);
+            await ctx.Response.WriteAsync(thinkingStream, ctx.RequestAborted);
+            await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
+        }
+        if (_responseStrategy.HasToolCalls()) {
+            Console.WriteLine($"[{_serverName}]   Response: tool call stream");
+            var toolCallStream = _responseStrategy.BuildStreamToolCallResponse(id, cacheStats);
+            await ctx.Response.WriteAsync(toolCallStream, ctx.RequestAborted);
+            await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
+        } else {
+            var words = _responseStrategy.GetContentChunks();
+            Console.WriteLine($"[{_serverName}]   Response: text stream ({words.Length} chunks)");
+            foreach (var word in words) {
+                var chunk = _responseStrategy.BuildStreamChunk(id, word, false);
+                await ctx.Response.WriteAsync(chunk, ctx.RequestAborted);
+                await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
+                await Task.Delay(20, ctx.RequestAborted);
+            }
+            var lastChunk = _responseStrategy.BuildStreamFinalChunk(id, cacheStats);
+            await ctx.Response.WriteAsync(lastChunk, ctx.RequestAborted);
+            await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
+        }
+    }
+
+    private async Task WriteNonStreamingResponseAsync(HttpContext ctx, JsonElement root, CacheStats cacheStats) {
+        if (_responseStrategy.HasToolCalls()) {
+            Console.WriteLine($"[{_serverName}]   Response: tool call (non-stream)");
+            var toolCallBody = _responseStrategy.BuildToolCallResponse(root, cacheStats);
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsync(toolCallBody, ctx.RequestAborted);
+        } else {
+            Console.WriteLine($"[{_serverName}]   Response: text (non-stream)");
+            var responseBody = _responseStrategy.BuildResponse(root, cacheStats);
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsync(responseBody, ctx.RequestAborted);
+        }
     }
 
     /// <summary>异步停止服务器。</summary>
@@ -513,6 +540,12 @@ public sealed class KestrelMockServer : IHttpMockServer {
     }
 
     private void RegisterControlEndpoints(WebApplication app) {
+        MapRequestControlEndpoints(app);
+        MapScriptControlEndpoints(app);
+        MapRecordingControlEndpoints(app);
+    }
+
+    private void MapRequestControlEndpoints(WebApplication app) {
         app.MapGet("/__control__/dashboard", (HttpContext ctx) => {
             ctx.Response.ContentType = "text/html; charset=utf-8";
             return ctx.Response.WriteAsync(BuildDashboardHtml());
@@ -549,7 +582,9 @@ public sealed class KestrelMockServer : IHttpMockServer {
             ctx.Response.ContentType = "application/json";
             await ctx.Response.WriteAsync("{\"status\":\"cleared\"}");
         });
+    }
 
+    private void MapScriptControlEndpoints(WebApplication app) {
         app.MapPost("/__control__/script", async (HttpContext ctx) => {
             var responses = await ReadJsonAsync<List<InjectedResponse>>(ctx, typeof(List<InjectedResponse>));
             _controller.ClearInjections();
@@ -574,7 +609,9 @@ public sealed class KestrelMockServer : IHttpMockServer {
             ctx.Response.ContentType = "application/json";
             await ctx.Response.WriteAsync("{\"status\":\"script_replaced\"}");
         });
+    }
 
+    private void MapRecordingControlEndpoints(WebApplication app) {
         app.MapPost("/__control__/record/start", async (HttpContext ctx) => {
             var request = await ReadJsonAsync<RecordStartRequest>(ctx, MockServerJsonContext.Default.RecordStartRequest);
             _recordingClient?.DisposeSafe();

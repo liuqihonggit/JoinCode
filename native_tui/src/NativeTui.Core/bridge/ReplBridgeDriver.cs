@@ -136,33 +136,69 @@ public sealed class ReplBridgeDriver
     /// <summary>应用一条事件（全量分派 — switch 模式匹配穷尽由编译器保证）。</summary>
     public void Apply(BridgeEvent bridgeEvent)
     {
+        if (TryApplySessionEvent(bridgeEvent)
+            || TryApplyToolEvent(bridgeEvent)
+            || TryApplyTextEvent(bridgeEvent))
+        {
+            return;
+        }
+    }
+
+    private bool TryApplySessionEvent(BridgeEvent bridgeEvent)
+    {
         switch (bridgeEvent)
         {
             case BridgeEvent.SessionInfo(var version, var model, var permissionMode, var bypassAvailable, var cwd, var vendor, var loggedIn, var loginHint, var loginShortHint):
                 ApplySessionInfo(version, model, permissionMode, bypassAvailable, cwd, vendor, loggedIn, loginHint, loginShortHint);
-                break;
+                return true;
             case BridgeEvent.AuthStatusChanged(var success, _):
                 // TASK188 — 认证命令结束：宿主据此重拉 Hub 模型并刷新 session_info
                 _deps.OnAuthSettled?.Invoke(success);
-                break;
+                return true;
             case BridgeEvent.PermissionModeChanged(var mode):
                 if (PermissionModeInfo.TryFromValue(mode, out var parsed))
                 {
                     _deps.View.Footer = _deps.View.Footer with { Mode = parsed };
                 }
-
-                break;
+                return true;
             case BridgeEvent.TurnStarted:
                 BeginTurn();
-                break;
+                return true;
             case BridgeEvent.ThinkingStarted:
                 _deps.Spinner.Mode = SpinnerMode.Thinking;
                 _deps.Spinner.ResetVerb();
-                break;
+                return true;
             case BridgeEvent.ThinkingEnded:
                 // 思考时长由 ThinkingLifecycle 内部按墙钟计时（M6d）；
                 // durationMs 供引擎侧比对，视图侧模式切换由后续事件（tool_call/token_delta）驱动。
-                break;
+                return true;
+            case BridgeEvent.TurnCompleted:
+                EndTurn();
+                return true;
+            case BridgeEvent.TurnInterrupted:
+                // TASK066 F4 — 中断路径带标记：进行中工具（pending 未消费）追加"（已中断）"状态标记
+                EndTurn(interrupted: true);
+                return true;
+            case BridgeEvent.CompactCompleted(var messagesSummarized, var originalTokens, var compressedTokens, var isAuto):
+                ApplyCompactCompleted(messagesSummarized, originalTokens, compressedTokens, isAuto);
+                return true;
+            case BridgeEvent.Retry(_, var attempt, var maxRetries, var delayMs):
+                // TASK070 E2/E3/DSG046 — spinner 行重试提示（非 ErrorMessageItem — 重试非终态，
+                // 回合照常继续；EndTurn/BeginTurn 复位 Message，正常完成不残留）。
+                _deps.Spinner.Message = $"Retrying in {Math.Max(1, (int)Math.Ceiling(delayMs / 1000.0))}s ({attempt}/{maxRetries})";
+                return true;
+            case BridgeEvent.ContextUsage(_, _, var percentLeft):
+                ApplyContextUsage(percentLeft);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private bool TryApplyToolEvent(BridgeEvent bridgeEvent)
+    {
+        switch (bridgeEvent)
+        {
             case BridgeEvent.ToolCall(var name, var args):
                 // TASK069 B-4 — 工具调用开启即定格前段正文为 partial（对齐基准 messages.ts:3003
                 // 新 content_block_start 清空流式文本）：agent loop text→tool→text 序列中，
@@ -172,142 +208,129 @@ public sealed class ReplBridgeDriver
                 ApplyToolCall(name, args);
                 _deps.Spinner.Mode = SpinnerMode.ToolUse;
                 _deps.Spinner.HasActiveTools = true;
-                break;
+                return true;
             case BridgeEvent.ToolProgress(_, _, var progressMessage, var elapsedTimeMs):
-                // TASK065 P3 — Bash/PowerShell 执行中输出快照流式上屏（progressType/工具名不路由 —
-                // 流式项即输出尾巴，类型差异由终态 ToolResultItem 表达）；TASK069 #16 elapsed 一并投影
+                // TASK065 P3 — Bash/PowerShell 执行中输出快照流式上屏
                 ApplyToolProgress(progressMessage, elapsedTimeMs);
-                break;
+                return true;
             case BridgeEvent.ToolResult(var summary, var patch, var rawOutput, var hiddenLines, var isError):
-                // S2 契约统一结果项：ToolResultItem(Summary, Patch, RawOutput, HiddenLines) —
-                // patch/rawOutput/hiddenLines 全量透传（折叠/展开渲染归 item，Driver 只路由不解释）；
-                // TASK069-M2/M5 — isError 回填工具行圆点状态（结构化标记，此前只有摘要文本前缀）
+                // S2 契约统一结果项 + TASK069-M2/M5 错误标记回填
                 ApplyToolResult(summary, patch, rawOutput, hiddenLines, isError);
                 _deps.Spinner.HasActiveTools = false;
-                break;
+                return true;
             case BridgeEvent.PermissionRequest(var toolName, var description):
                 if (_deps.OnPermissionRequest is { } beginPermission)
                 {
                     beginPermission(toolName, description);
                 }
-
-                break;
-            case BridgeEvent.TokenDelta(var length, var text):
-                _deps.Spinner.Mode = SpinnerMode.Responding;
-                _deps.Spinner.HasActiveTools = false;
-                _deps.Spinner.ResponseLength += length;
-                if (text is { Length: > 0 } && _state.AllowStreamingText) {
-                    // M8-1 逐字流式 — 惰性建流式项（spinner 前）+ 原地追加（每帧全量重渲自然增长）；
-                    // 方案 B — 注入投影器则流式期 Markdown 实时渲染（块级增量），null 降级纯文本
-                    // TASK069 #13 — 宿主禁用流式预览时跳过建项（等AssistantMessage 整条落定）；ResponseLength 仍累加
-                    if (_state.StreamingItem is null) {
-                        CloseActiveToolGroup();
-                        _state.StreamingItem = new StreamingTextItem(_deps.StreamingProjector);
-                        AddMessage(_state.StreamingItem);
-                    }
-                    _state.StreamingItem.Append(text);
-                }
-                else if (text is { Length: > 0 }) {
-                    // 流式预览关闭（conhost）：不建项也不上屏，只攒着 —— 到工具边界/回合末再落项，
-                    // 这样多段正文仍按"说一句→工具→再说一句"的原顺序出现（见 _state.BufferedSegment）。
-                    _state.BufferedSegment.Append(text);
-                }
-                break;
-            case BridgeEvent.AssistantMessage(var text, var markdown, var messageId, var thinkingDurationMs, var thinkingContent, var thinkingRedacted):
-                CloseActiveToolGroup();
-                if (!_state.AllowStreamingText) {
-                    // 有工具边界 = 多段正文，尾段落还在缓冲里，先落项再丢聚合；
-                    // 无工具边界 = 单段回合，缓冲内容与聚合等价，丢掉走聚合的富文本（markdown）路径。
-                    // 段被滚动区裁掉时也不能再落尾段：否则聚合会补一份，正文重复。
-                    var bodyOnScreen = _state.TurnSegments.Count > 0 && _deps.View.Messages.IndexOf(_state.TurnSegments[0]) >= 0;
-                    if (bodyOnScreen) {
-                        FlushBufferedSegment();
-                    }
-                    else {
-                        _state.BufferedSegment.Clear();
-                        _state.TurnSegments.Clear();
-                    }
-                }
-
-                if (FoldAggregateIntoStreamedBody())
-                {
-                    break;
-                }
-
-                ReplaceStreamingWithFinal(markdown is not null
-                    ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted)
-                    : new AssistantMessageItem(text, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted));
-                break;
-            case BridgeEvent.TokenUsage(var inputTokens, var outputTokens, var contextTokens, var contextLimitTokens):
-                // S4 契约 — 用量记账归 tracker（footer 展示由 tracker 内部驱动）；未注入时静默容忍
-                _deps.TokenUsageTracker?.RecordUsage(inputTokens, outputTokens, contextTokens, contextLimitTokens);
-                // TASK079 用户指令 — 注入上下文折叠项回填真实 prompt tokens（InputTokens = 首轮请求实际 tokens，
-                // 摘要行 "约 N tokens" 由估算变为真实值；后续回合持续覆盖为最新请求规模）
-                if (PromptContextItemTarget is { } promptItem)
-                {
-                    promptItem.PromptTokens = (int)inputTokens;
-                }
-
-                break;
-            case BridgeEvent.TurnCompleted:
-                EndTurn();
-                break;
-            case BridgeEvent.TurnInterrupted:
-                // TASK066 F4 — 中断路径带标记：进行中工具（pending 未消费）追加"（已中断）"状态标记
-                EndTurn(interrupted: true);
-                break;
-            case BridgeEvent.CompactCompleted(var messagesSummarized, var originalTokens, var compressedTokens, var isAuto):
-                ApplyCompactCompleted(messagesSummarized, originalTokens, compressedTokens, isAuto);
-                break;
-            case BridgeEvent.Retry(_, var attempt, var maxRetries, var delayMs):
-                // TASK070 E2/E3/DSG046 — spinner 行重试提示（非 ErrorMessageItem — 重试非终态，
-                // 回合照常继续；EndTurn/BeginTurn 复位 Message，正常完成不残留）。
-                _deps.Spinner.Message = $"Retrying in {Math.Max(1, (int)Math.Ceiling(delayMs / 1000.0))}s ({attempt}/{maxRetries})";
-                break;
+                return true;
             case BridgeEvent.SubagentStarted(var subagentId, var agentType, var description):
                 ApplySubagentStarted(subagentId, agentType, description);
-                break;
+                return true;
             case BridgeEvent.SubagentToolUse(var subagentId, var toolName, var summary, var tokenGain):
                 _state.ActiveSubagentGroup?.RecordToolUse(subagentId, toolName, summary, tokenGain);
-                break;
+                return true;
             case BridgeEvent.SubagentFinished(var subagentId, var isError, var tokenTotal):
                 _state.ActiveSubagentGroup?.FinishAgent(subagentId, isError, tokenTotal);
                 if (_state.ActiveSubagentGroup is { AllComplete: true })
                 {
                     _deps.Spinner.HasActiveTools = false;
                 }
-
-                break;
-            case BridgeEvent.ContextUsage(_, _, var percentLeft):
-                ApplyContextUsage(percentLeft);
-                break;
+                return true;
             case BridgeEvent.BackgroundTask(var kind, var taskId, var description, var state, var detail):
-                // M8-8 常驻面板 upsert — (kind,taskId) 更新/插入条目，终态驻留不随回合清理
-                // ADR 0177：detail 是引擎格式化好的耗时说明（含睡眠标注），面板只负责拼到行尾
+                // M8-8 常驻面板 upsert — 终态驻留不随回合清理
                 _deps.View.BackgroundTasks.Upsert(kind, taskId, description, state, detail);
-                break;
+                return true;
             case BridgeEvent.SystemNotice(var notice):
                 // TASK130-A5 — 系统旁白（hook systemMessage）：独立 dim 行，不结束回合、不进对话正文
                 AddMessage(new SystemNoticeItem(notice));
-                break;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private bool TryApplyTextEvent(BridgeEvent bridgeEvent)
+    {
+        switch (bridgeEvent)
+        {
+            case BridgeEvent.TokenDelta(var length, var text):
+                ApplyTokenDelta(length, text);
+                return true;
+            case BridgeEvent.AssistantMessage(var text, var markdown, var messageId, var thinkingDurationMs, var thinkingContent, var thinkingRedacted):
+                ApplyAssistantMessage(text, markdown, messageId, thinkingDurationMs, thinkingContent, thinkingRedacted);
+                return true;
+            case BridgeEvent.TokenUsage(var inputTokens, var outputTokens, var contextTokens, var contextLimitTokens):
+                _deps.TokenUsageTracker?.RecordUsage(inputTokens, outputTokens, contextTokens, contextLimitTokens);
+                if (PromptContextItemTarget is { } promptItem)
+                {
+                    promptItem.PromptTokens = (int)inputTokens;
+                }
+                return true;
             case BridgeEvent.PromptInjected(var systemPrompt, var toolInventory, var toolCount):
-                // TASK145 — 每轮一条注入折叠项：内容 = 本轮预处理后真实注入的系统提示词全文；
-                // 序号按注入到达顺序递增（会话内注入序，非用户消息序号）
+                // TASK145 — 每轮一条注入折叠项：内容 = 本轮预处理后真实注入的系统提示词全文
                 _state.PromptRound++;
                 var injectionItem = new PromptContextItem(_state.PromptRound, systemPrompt.Length, systemPrompt, toolInventory, toolCount);
                 AddMessage(injectionItem);
                 PromptContextItemTarget = injectionItem;
-                break;
+                return true;
             case BridgeEvent.Error(var message):
-                // TASK069 B-1 — Error 自身承担回合终态（对齐基准 REPL.tsx:2951-2961 finally 兜底
-                // "Always reset loading state"）：回合异常只发 Error 无后续终态事件，不收尾则
-                // IsBusy 卡 true → 提交永久排队/Esc 无效/死亡检测被 !IsBusy 挡住（功能性死锁）。
-                // 顺序：EndTurn 先行（残留流式文本定格 partial — 已流文本不丢，基准 [user, partial, error] 顺序），
-                // 错误消息随后追加。
+                // TASK069 B-1 — Error 自身承担回合终态，避免 IsBusy 永久卡死
                 EndTurn();
                 AddMessage(new ErrorMessageItem(message));
-                break;
+                return true;
+            default:
+                return false;
         }
+    }
+
+    private void ApplyTokenDelta(int length, string? text)
+    {
+        _deps.Spinner.Mode = SpinnerMode.Responding;
+        _deps.Spinner.HasActiveTools = false;
+        _deps.Spinner.ResponseLength += length;
+        if (text is { Length: > 0 } && _state.AllowStreamingText)
+        {
+            // M8-1 逐字流式 — 惰性建流式项（spinner 前）+ 原地追加（每帧全量重渲自然增长）
+            if (_state.StreamingItem is null)
+            {
+                CloseActiveToolGroup();
+                _state.StreamingItem = new StreamingTextItem(_deps.StreamingProjector);
+                AddMessage(_state.StreamingItem);
+            }
+            _state.StreamingItem.Append(text);
+        }
+        else if (text is { Length: > 0 })
+        {
+            // 流式预览关闭（conhost）：不建项也不上屏，只攒着到工具边界/回合末再落项
+            _state.BufferedSegment.Append(text);
+        }
+    }
+
+    private void ApplyAssistantMessage(string text, MarkdownDocument? markdown, int messageId, int thinkingDurationMs, string? thinkingContent, bool thinkingRedacted)
+    {
+        CloseActiveToolGroup();
+        if (!_state.AllowStreamingText)
+        {
+            // 有工具边界 = 多段正文，尾段落还在缓冲里，先落项再丢聚合
+            var bodyOnScreen = _state.TurnSegments.Count > 0 && _deps.View.Messages.IndexOf(_state.TurnSegments[0]) >= 0;
+            if (bodyOnScreen)
+            {
+                FlushBufferedSegment();
+            }
+            else
+            {
+                _state.BufferedSegment.Clear();
+                _state.TurnSegments.Clear();
+            }
+        }
+        if (FoldAggregateIntoStreamedBody())
+        {
+            return;
+        }
+        ReplaceStreamingWithFinal(markdown is not null
+            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted)
+            : new AssistantMessageItem(text, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted));
     }
 
     /// <summary>工具调用路由（S6 任务 7 — 聚合/塌缩/逐条三分派）：

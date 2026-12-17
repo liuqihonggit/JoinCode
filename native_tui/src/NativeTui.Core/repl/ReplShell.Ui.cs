@@ -3,7 +3,7 @@ namespace NativeTui.Core.Repl;
 /// <summary>ReplShell — 状态/UI 编排（partial；行为已迁入 UiStateController）。</summary>
 public sealed partial class ReplShell
 {
-    private readonly UiStateController _uiStateCtrl;
+    private UiStateController _uiStateCtrl;
     internal void SetInputMode(InputMode mode) => _uiStateCtrl.SetInputMode(mode);
     internal void HandleExitCtrlD() => _uiStateCtrl.HandleExitCtrlD();
     internal void HandleExitCtrlC() => _uiStateCtrl.HandleExitCtrlC();

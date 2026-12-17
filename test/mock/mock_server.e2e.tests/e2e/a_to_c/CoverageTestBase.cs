@@ -69,87 +69,109 @@ public abstract class CoverageTestBase : IAsyncLifetime {
         //   闸2: 连续 DeterministicFailureStreak 次失败签名完全相同 → 判定确定性故障,立即失败
         var budget = ResolveRetryBudget();
         var startedAt = Stopwatch.StartNew();
-        var lastSignature = string.Empty;
-        var streak = 0;
+        var retryState = new RetryState();
 
         for (var attempt = 1; attempt <= maxAttempts; attempt++) {
             if (attempt > 1 && startedAt.Elapsed >= budget) {
                 throw new TimeoutException(
-                    $"[GEN035] 重试预算耗尽({budget.TotalSeconds:F0}s/{attempt - 1}次尝试): {script.Name} (provider={provider})，最后一次失败: {lastSignature}");
+                    $"[GEN035] 重试预算耗尽({budget.TotalSeconds:F0}s/{attempt - 1}次尝试): {script.Name} (provider={provider})，最后一次失败: {retryState.LastSignature}");
             }
 
-            var sw = Stopwatch.StartNew();
-            var runner = new DualRoleConversationRunner(
-                LoggerFactory.CreateLogger<DualRoleConversationRunner>(), sharedFixture: SharedFixture);
-
-            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            try {
-                var result = await runner.RunAsync(script, provider, timeoutCts.Token).ConfigureAwait(true);
-                sw.Stop();
-
-                LogResult(result, sw.Elapsed);
-                LogComponentCoverage(result);
-
-                if (result.AllPassed)
-                    return result;
-
-                var signature = BuildFailureSignature(result);
-                streak = signature == lastSignature ? streak + 1 : 1;
-                lastSignature = signature;
-
-                if (attempt < maxAttempts) {
-                    if (streak >= DeterministicFailureStreak) {
-                        throw new InvalidOperationException(
-                            $"[GEN045] 连续 {streak} 次失败完全一致,判定为确定性故障,不再重试: {script.Name} (provider={provider})。失败: {FormatFailures(result)}");
-                    }
-                    Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试失败，自动重试: {script.Name} (provider={provider})");
-                    await Task.Delay(RetryInterval).ConfigureAwait(true);
-                    continue;
-                }
-
-                result.AllPassed.Should().BeTrue(
-                    $"所有断言应通过。失败: {FormatFailures(result)}");
-            } catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested) {
-                sw.Stop();
-                if (attempt < maxAttempts) {
-                    streak = lastSignature == "timeout>60s" ? streak + 1 : 1;
-                    lastSignature = "timeout>60s";
-                    if (streak >= DeterministicFailureStreak) {
-                        throw new TimeoutException(
-                            $"[GEN035] 连续 {streak} 次超时(>60s),判定为确定性挂起,不再重试: {script.Name} (provider={provider})");
-                    }
-                    Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试超时(>60s)，自动重试: {script.Name} (provider={provider})");
-                    await Task.Delay(RetryInterval).ConfigureAwait(true);
-                    continue;
-                }
-                throw new TimeoutException($"[GEN035] 测试超时(>60s): {script.Name} (provider={provider})");
-            } catch (OperationCanceledException) when (!timeoutCts.IsCancellationRequested && attempt < maxAttempts) {
-                sw.Stop();
-                Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试被内层取消(如MockServer就绪超时)，自动重试: {script.Name} (provider={provider})");
-                await Task.Delay(RetryInterval).ConfigureAwait(true);
-                continue;
-            } catch (TimeoutException ex) when (attempt < maxAttempts) {
-                sw.Stop();
-                streak = lastSignature == "timeout" ? streak + 1 : 1;
-                lastSignature = "timeout";
-                if (streak >= DeterministicFailureStreak) {
-                    throw new TimeoutException(
-                        $"[GEN035] 连续 {streak} 次超时,判定为确定性故障,不再重试: {script.Name} (provider={provider})，原因: {ex.Message}");
-                }
-                Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试超时，自动重试: {script.Name} (provider={provider})，原因: {ex.Message}");
-                await Task.Delay(RetryInterval).ConfigureAwait(true);
-                continue;
-            } catch (InvalidOperationException ex) when (IsRetryableProcessFailure(ex) && attempt < maxAttempts) {
-                sw.Stop();
-                Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试进程暂时失败，自动重试: {script.Name} (provider={provider})，原因: {ex.Message}");
-                await Task.Delay(RetryInterval).ConfigureAwait(true);
-                continue;
-            } finally {
-                await runner.DisposeAsync().ConfigureAwait(true);
-            }
+            var result = await RunAttemptAsync(script, provider, attempt, maxAttempts, retryState).ConfigureAwait(true);
+            if (result is not null) return result;
         }
 
         throw new InvalidOperationException("[GEN038] [E2E010] 不应到达此处");
+    }
+
+    private sealed class RetryState {
+        public string LastSignature { get; set; } = string.Empty;
+        public int Streak { get; set; }
+    }
+
+    private async Task<ConversationResult?> RunAttemptAsync(
+        ConversationScript script, VendorKind provider, int attempt, int maxAttempts, RetryState retryState) {
+        var sw = Stopwatch.StartNew();
+        var runner = new DualRoleConversationRunner(
+            LoggerFactory.CreateLogger<DualRoleConversationRunner>(), sharedFixture: SharedFixture);
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        try {
+            var result = await runner.RunAsync(script, provider, timeoutCts.Token).ConfigureAwait(true);
+            sw.Stop();
+            LogResult(result, sw.Elapsed);
+            LogComponentCoverage(result);
+            return await HandleAttemptResultAsync(script, provider, result, attempt, maxAttempts, retryState).ConfigureAwait(true);
+        } catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested) {
+            sw.Stop();
+            if (attempt < maxAttempts) {
+                await HandleTimeoutCancelAsync(script, provider, attempt, retryState).ConfigureAwait(true);
+                return null;
+            }
+            throw new TimeoutException($"[GEN035] 测试超时(>60s): {script.Name} (provider={provider})");
+        } catch (OperationCanceledException) when (!timeoutCts.IsCancellationRequested && attempt < maxAttempts) {
+            sw.Stop();
+            Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试被内层取消(如MockServer就绪超时)，自动重试: {script.Name} (provider={provider})");
+            await Task.Delay(RetryInterval).ConfigureAwait(true);
+            return null;
+        } catch (TimeoutException ex) when (attempt < maxAttempts) {
+            sw.Stop();
+            await HandleAttemptTimeoutAsync(script, provider, attempt, retryState, ex).ConfigureAwait(true);
+            return null;
+        } catch (InvalidOperationException ex) when (IsRetryableProcessFailure(ex) && attempt < maxAttempts) {
+            sw.Stop();
+            Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试进程暂时失败，自动重试: {script.Name} (provider={provider})，原因: {ex.Message}");
+            await Task.Delay(RetryInterval).ConfigureAwait(true);
+            return null;
+        } finally {
+            await runner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private async Task<ConversationResult?> HandleAttemptResultAsync(
+        ConversationScript script, VendorKind provider, ConversationResult result,
+        int attempt, int maxAttempts, RetryState retryState) {
+        if (result.AllPassed) return result;
+
+        var signature = BuildFailureSignature(result);
+        retryState.Streak = signature == retryState.LastSignature ? retryState.Streak + 1 : 1;
+        retryState.LastSignature = signature;
+
+        if (attempt < maxAttempts) {
+            if (retryState.Streak >= DeterministicFailureStreak) {
+                throw new InvalidOperationException(
+                    $"[GEN045] 连续 {retryState.Streak} 次失败完全一致,判定为确定性故障,不再重试: {script.Name} (provider={provider})。失败: {FormatFailures(result)}");
+            }
+            Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试失败，自动重试: {script.Name} (provider={provider})");
+            await Task.Delay(RetryInterval).ConfigureAwait(true);
+            return null;
+        }
+
+        result.AllPassed.Should().BeTrue($"所有断言应通过。失败: {FormatFailures(result)}");
+        return result;
+    }
+
+    private async Task HandleTimeoutCancelAsync(
+        ConversationScript script, VendorKind provider, int attempt, RetryState retryState) {
+        retryState.Streak = retryState.LastSignature == "timeout>60s" ? retryState.Streak + 1 : 1;
+        retryState.LastSignature = "timeout>60s";
+        if (retryState.Streak >= DeterministicFailureStreak) {
+            throw new TimeoutException(
+                $"[GEN035] 连续 {retryState.Streak} 次超时(>60s),判定为确定性挂起,不再重试: {script.Name} (provider={provider})");
+        }
+        Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试超时(>60s)，自动重试: {script.Name} (provider={provider})");
+        await Task.Delay(RetryInterval).ConfigureAwait(true);
+    }
+
+    private async Task HandleAttemptTimeoutAsync(
+        ConversationScript script, VendorKind provider, int attempt, RetryState retryState, TimeoutException ex) {
+        retryState.Streak = retryState.LastSignature == "timeout" ? retryState.Streak + 1 : 1;
+        retryState.LastSignature = "timeout";
+        if (retryState.Streak >= DeterministicFailureStreak) {
+            throw new TimeoutException(
+                $"[GEN035] 连续 {retryState.Streak} 次超时,判定为确定性故障,不再重试: {script.Name} (provider={provider})，原因: {ex.Message}");
+        }
+        Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试超时，自动重试: {script.Name} (provider={provider})，原因: {ex.Message}");
+        await Task.Delay(RetryInterval).ConfigureAwait(true);
     }
 
     /// <summary>

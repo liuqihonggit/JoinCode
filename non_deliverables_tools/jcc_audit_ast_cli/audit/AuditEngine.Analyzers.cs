@@ -85,105 +85,81 @@ public sealed partial class AuditEngine {
         bool skipTests = false, CancellationToken ct = default) {
         var totalSw = System.Diagnostics.Stopwatch.StartNew();
         Console.WriteLine($"正在加载解决方案（构造函数审计）: {solutionPath}");
-
-        var ext = Path.GetExtension(solutionPath).ToLowerInvariant();
-        List<Project> projects;
-
-        var msbuildProps = CreateMsBuildProps();
-        using var workspace = MSBuildWorkspace.Create(msbuildProps);
+        using var workspace = MSBuildWorkspace.Create(CreateMsBuildProps());
         workspace.SkipUnrecognizedProjects = true;
         workspace.LoadMetadataForReferencedProjects = false;
-
-        if (ext == ".slnx" || ext == ".sln") {
-            var projectPaths = await SlnxParser.ParseProjectPaths(solutionPath).ConfigureAwait(false);
-            var filteredPaths = projectPaths
-                .Where(p => !p.Contains("Generator", StringComparison.Ordinal))
-                .Where(p => !skipTests || !IsTestProjectPath(p))
-                .ToList();
-
-            Console.WriteLine($"  包含 {filteredPaths.Count} 个项目");
-
-            projects = [];
-            var loadedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var p in workspace.CurrentSolution.Projects) {
-                if (p.FilePath is not null)
-                    loadedPaths.Add(p.FilePath);
-            }
-
-            foreach (var projectPath in filteredPaths) {
-                if (ct.IsCancellationRequested) break;
-
-                var fullPath = Path.GetFullPath(projectPath);
-                if (loadedPaths.Contains(fullPath)) {
-                    AddLoadedProjectIfExists(workspace, fullPath, projects);
-                    continue;
-                }
-
-                try {
-                    var project = await workspace.OpenProjectAsync(projectPath, cancellationToken: ct);
-                    projects.Add(project);
-                    foreach (var p in workspace.CurrentSolution.Projects) {
-                        if (p.FilePath is not null)
-                            loadedPaths.Add(Path.GetFullPath(p.FilePath));
-                    }
-                } catch (Exception ex) {
-                    Console.Error.WriteLine($"  加载项目失败: {Path.GetFileName(projectPath)} - {ex.Message}");
-                }
-            }
-        } else if (ext == ".csproj") {
-            var project = await workspace.OpenProjectAsync(solutionPath, cancellationToken: ct);
-            projects = [project];
-        } else {
-            throw new ArgumentException($"[GEN064] 不支持的文件类型: {ext}。请提供 .csproj 或 .slnx 文件。");
-        }
-
+        var projects = await LoadCtorAuditProjectsAsync(workspace, solutionPath, skipTests, ct).ConfigureAwait(false);
         Console.WriteLine($"  项目加载完成 ({projects.Count} 个)");
-
-        // 并行提取胖构造函数
-        var completed = 0;
-        var extractResults = new ConcurrentBag<IEnumerable<ConstructorParamInfo>>();
-
-        await BoundedWorkQueue.RunAsync(
-            projects,
-            MaxConcurrency,
-            async (project, token) => {
-                try {
-                    using var projectCts = CancellationTokenSource.CreateLinkedTokenSource(token);
-                    projectCts.CancelAfter(TimeSpan.FromSeconds(120));
-
-                    var compilation = await project.GetCompilationAsync(projectCts.Token).ConfigureAwait(false);
-                    if (compilation is null) {
-                        Console.Error.WriteLine($"  编译失败: {project.Name}");
-                        return;
-                    }
-
-                    var fatCtors = ConstructorParamCounter.Extract(compilation, threshold);
-                    var count = Interlocked.Increment(ref completed);
-                    Console.WriteLine($"  [{count}/{projects.Count}] {project.Name} - {fatCtors.Count} 个胖构造函数");
-
-                    extractResults.Add(fatCtors);
-                } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-                    var count = Interlocked.Increment(ref completed);
-                    Console.Error.WriteLine($"  [{count}/{projects.Count}] 项目超时: {project.Name}");
-                } catch (Exception ex) {
-                    var count = Interlocked.Increment(ref completed);
-                    Console.Error.WriteLine($"  [{count}/{projects.Count}] 项目失败: {project.Name} - {ex.Message}");
-                }
-            },
-            ct).ConfigureAwait(false);
-
-        var allFatCtors = extractResults.SelectMany(r => r).ToList();
-
+        var allFatCtors = await ExtractFatConstructorsAsync(projects, threshold, ct).ConfigureAwait(false);
         totalSw.Stop();
         Console.WriteLine($"构造函数审计完成，耗时: {totalSw.Elapsed.TotalSeconds:F1}s");
-
         return new ConstructorParamReport {
-            TargetPath = solutionPath,
-            Timestamp = DateTime.UtcNow,
-            Threshold = threshold,
+            TargetPath = solutionPath, Timestamp = DateTime.UtcNow, Threshold = threshold,
             TotalFatCtors = allFatCtors.Count,
             Constructors = allFatCtors.OrderByDescending(c => c.ParameterCount).ToList(),
         };
+    }
+
+    private async Task<List<Project>> LoadCtorAuditProjectsAsync(
+        MSBuildWorkspace workspace, string solutionPath, bool skipTests, CancellationToken ct) {
+        var ext = Path.GetExtension(solutionPath).ToLowerInvariant();
+        if (ext == ".csproj") return [await workspace.OpenProjectAsync(solutionPath, cancellationToken: ct).ConfigureAwait(false)];
+        if (ext != ".slnx" && ext != ".sln")
+            throw new ArgumentException($"[GEN064] 不支持的文件类型: {ext}。请提供 .csproj 或 .slnx 文件。");
+        var projectPaths = await SlnxParser.ParseProjectPaths(solutionPath).ConfigureAwait(false);
+        var filteredPaths = projectPaths
+            .Where(p => !p.Contains("Generator", StringComparison.Ordinal))
+            .Where(p => !skipTests || !IsTestProjectPath(p)).ToList();
+        Console.WriteLine($"  包含 {filteredPaths.Count} 个项目");
+        var projects = new List<Project>();
+        var loadedPaths = new HashSet<string>(workspace.CurrentSolution.Projects.Where(p => p.FilePath is not null)
+            .Select(p => Path.GetFullPath(p.FilePath ?? string.Empty)), StringComparer.OrdinalIgnoreCase);
+        foreach (var projectPath in filteredPaths) {
+            if (ct.IsCancellationRequested) break;
+            var fullPath = Path.GetFullPath(projectPath);
+            if (loadedPaths.Contains(fullPath)) {
+                AddLoadedProjectIfExists(workspace, fullPath, projects);
+                continue;
+            }
+            try {
+                var project = await workspace.OpenProjectAsync(projectPath, cancellationToken: ct).ConfigureAwait(false);
+                projects.Add(project);
+                foreach (var p in workspace.CurrentSolution.Projects) {
+                    if (p.FilePath is not null) loadedPaths.Add(Path.GetFullPath(p.FilePath));
+                }
+            } catch (Exception ex) {
+                Console.Error.WriteLine($"  加载项目失败: {Path.GetFileName(projectPath)} - {ex.Message}");
+            }
+        }
+        return projects;
+    }
+
+    private async Task<List<ConstructorParamInfo>> ExtractFatConstructorsAsync(
+        List<Project> projects, int threshold, CancellationToken ct) {
+        var completed = 0;
+        var extractResults = new ConcurrentBag<IEnumerable<ConstructorParamInfo>>();
+        await BoundedWorkQueue.RunAsync(projects, MaxConcurrency, async (project, token) => {
+            try {
+                using var projectCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                projectCts.CancelAfter(TimeSpan.FromSeconds(120));
+                var compilation = await project.GetCompilationAsync(projectCts.Token).ConfigureAwait(false);
+                if (compilation is null) {
+                    Console.Error.WriteLine($"  编译失败: {project.Name}");
+                    return;
+                }
+                var fatCtors = ConstructorParamCounter.Extract(compilation, threshold);
+                var count = Interlocked.Increment(ref completed);
+                Console.WriteLine($"  [{count}/{projects.Count}] {project.Name} - {fatCtors.Count} 个胖构造函数");
+                extractResults.Add(fatCtors);
+            } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
+                var count = Interlocked.Increment(ref completed);
+                Console.Error.WriteLine($"  [{count}/{projects.Count}] 项目超时: {project.Name}");
+            } catch (Exception ex) {
+                var count = Interlocked.Increment(ref completed);
+                Console.Error.WriteLine($"  [{count}/{projects.Count}] 项目失败: {project.Name} - {ex.Message}");
+            }
+        }, ct).ConfigureAwait(false);
+        return extractResults.SelectMany(r => r).ToList();
     }
 
     /// <summary>

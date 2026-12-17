@@ -68,127 +68,97 @@ public sealed partial class LoopInterventionMiddleware : ServiceEntity, IChatMid
         StreamMiddlewareDelegate<ChatMiddlewareContext, ChatStreamEvent> next,
         [EnumeratorCancellation] CancellationToken ct) {
         var awarenessPrompt = BuildContextAwarenessPrompts();
-        if (!string.IsNullOrEmpty(awarenessPrompt))
-            yield return ChatStreamEvent.SystemNotice(awarenessPrompt);
-
+        if (!string.IsNullOrEmpty(awarenessPrompt)) yield return ChatStreamEvent.SystemNotice(awarenessPrompt);
         var hasLoopDetected = false;
         var loopTriggerCount = 0;
         var hasProgressed = false;
         var effectiveTriggerCount = 0;
-
         await foreach (var evt in next(context, ct).ConfigureAwait(false)) {
             if (evt.Type == ChatStreamEventType.LoopDetected) {
                 hasLoopDetected = true;
                 loopTriggerCount = evt.LoopTriggerCount;
                 context.LoopTriggerCount = loopTriggerCount;
-
                 hasProgressed = await CheckTaskProgressAsync(context, ct).ConfigureAwait(false);
-                effectiveTriggerCount = hasProgressed
-                    ? AdjustTriggerCountForProgress(loopTriggerCount)
-                    : loopTriggerCount;
-
+                effectiveTriggerCount = hasProgressed ? AdjustTriggerCountForProgress(loopTriggerCount) : loopTriggerCount;
                 var (level, prompt, shouldBreak) = ClassifyIntervention(effectiveTriggerCount);
-
-                _logger?.LogWarning("[LoopInterventionMiddleware] {Level} 干预，第{N}次循环触发(有效{E})，任务推进={P}",
-                    level, loopTriggerCount, effectiveTriggerCount, hasProgressed);
-
+                _logger?.LogWarning("[LoopInterventionMiddleware] {Level} 干预，第{N}次循环触发(有效{E})，任务推进={P}", level, loopTriggerCount, effectiveTriggerCount, hasProgressed);
                 yield return ChatStreamEvent.Text(prompt);
-
-                if (shouldBreak)
-                    break;
-
+                if (shouldBreak) break;
                 continue;
             }
-
             yield return evt;
         }
+        if (!hasLoopDetected || effectiveTriggerCount < _options.HardTruncateThreshold) yield break;
+        await foreach (var evt in HandleHighFrequencyLoopAsync(context, effectiveTriggerCount, ct).ConfigureAwait(false)) yield return evt;
+    }
 
-        if (!hasLoopDetected || effectiveTriggerCount < _options.HardTruncateThreshold)
-            yield break;
-
+    private async IAsyncEnumerable<ChatStreamEvent> HandleHighFrequencyLoopAsync(ChatMiddlewareContext context, int effectiveTriggerCount, [EnumeratorCancellation] CancellationToken ct) {
         if (effectiveTriggerCount >= _options.CompactThreshold) {
-            var warningPrompt = BuildHighFrequencyWarningPrompt();
-            if (!string.IsNullOrEmpty(warningPrompt))
-                yield return ChatStreamEvent.Text(warningPrompt);
-            await foreach (var evt in CompactAsync(ct).ConfigureAwait(false))
-                yield return evt;
+            await foreach (var evt in YieldCompactionAsync(ct).ConfigureAwait(false)) yield return evt;
             yield break;
         }
-
         _logger?.LogWarning("[LoopInterventionMiddleware] 开始重连：撤回循环轮次 + 降温度 + 重新发起LLM调用");
-
         var retrySucceeded = false;
-
         for (var attempt = 0; attempt < _options.MaxRetryAttempts; attempt++) {
             var isLastAttempt = attempt == _options.MaxRetryAttempts - 1;
             var temperature = isLastAttempt ? _options.SecondChanceTemperature : _options.RetryTemperature;
-
-            var rewindResult = await _contextManager.RewindLastTurnAsync(ct).ConfigureAwait(false);
-            _logger?.LogInformation("[LoopInterventionMiddleware] 撤回完成：移除{Count}条消息", rewindResult.RemovedCount);
-
-            if (_options.InsertRewindAuditMark && rewindResult.Success) {
-                var auditMark = $"[系统撤回: 原因=循环检测, 移除消息数={rewindResult.RemovedCount}]";
-                await _contextManager.AddSystemMessageAsync(auditMark, ct).ConfigureAwait(false);
-                _logger?.LogInformation("[LoopInterventionMiddleware] 已插入撤回审计标记");
-            }
-
-            var retrySettings = CreateRetrySettings(context.ExecutionSettings, temperature);
-            var retryHasLoop = false;
-
-            var historySnapshot = await _contextManager.GetMessageListAsync(ct).ConfigureAwait(false);
-            var chatCompletionService = _kernel.GetChatCompletionService();
-            var iterState = _chunkProcessor.CreateIterationState();
-
-            await foreach (var chunk in chatCompletionService.GetStreamEventContentsAsync(
-                historySnapshot, retrySettings, _kernel, ct).ConfigureAwait(false)) {
-                var result = _chunkProcessor.ProcessChunk(chunk, iterState);
-
-                foreach (var evt in result.Events) {
-                    if (evt.Type == ChatStreamEventType.LoopDetected) {
-                        retryHasLoop = true;
-                        _logger?.LogWarning("[LoopInterventionMiddleware] 重连后仍然检测到循环，第{N}次重试失败(温度={T})", attempt + 1, temperature);
-                        yield return ChatStreamEvent.Text("\n\n⚠️ 重连后仍检测到循环输出。");
-                        break;
-                    }
-
-                    yield return evt;
-                }
-
-                if (retryHasLoop) break;
-                if (result.Action == ChunkAction.Break) break;
-                if (result.Action == ChunkAction.Continue) continue;
-            }
-
-            if (iterState.StreamUsage is not null)
-                context.FinalUsage = iterState.StreamUsage;
-            if (iterState.StreamModelId is not null)
-                context.FinalModelId = iterState.StreamModelId;
-
-            if (!retryHasLoop) {
-                _logger?.LogInformation("[LoopInterventionMiddleware] 重连成功，循环已打破(温度={T})", temperature);
-                retrySucceeded = true;
-
-                if (iterState.ToolCallName is not null) {
-                    yield break;
-                }
-                var aiResponse = iterState.FullResponse.ToString();
-                if (!string.IsNullOrEmpty(aiResponse)) {
-                    await _contextManager.AddAssistantMessageAsync(aiResponse, ct).ConfigureAwait(false);
-                }
-                yield break;
-            }
+            var outcome = new RetryAttemptOutcome();
+            await foreach (var evt in RunRetryAttemptAsync(context, attempt, temperature, outcome, ct).ConfigureAwait(false)) yield return evt;
+            if (!outcome.HasLoop) { retrySucceeded = true; yield break; }
         }
+        if (!retrySucceeded) await foreach (var evt in YieldCompactionAfterRetriesAsync(ct).ConfigureAwait(false)) yield return evt;
+    }
 
-        if (!retrySucceeded) {
-            _logger?.LogWarning("[LoopInterventionMiddleware] 重连{Max}次后仍然循环，进入Level 3上下文压缩", _options.MaxRetryAttempts);
-            yield return ChatStreamEvent.Text(_options.CompactPrompt);
+    private async IAsyncEnumerable<ChatStreamEvent> YieldCompactionAsync([EnumeratorCancellation] CancellationToken ct) {
+        var warningPrompt = BuildHighFrequencyWarningPrompt();
+        if (!string.IsNullOrEmpty(warningPrompt)) yield return ChatStreamEvent.Text(warningPrompt);
+        await foreach (var evt in CompactAsync(ct).ConfigureAwait(false)) yield return evt;
+    }
 
-            var warningPrompt = BuildHighFrequencyWarningPrompt();
-            if (!string.IsNullOrEmpty(warningPrompt))
-                yield return ChatStreamEvent.Text(warningPrompt);
+    private async IAsyncEnumerable<ChatStreamEvent> YieldCompactionAfterRetriesAsync([EnumeratorCancellation] CancellationToken ct) {
+        _logger?.LogWarning("[LoopInterventionMiddleware] 重连{Max}次后仍然循环，进入Level 3上下文压缩", _options.MaxRetryAttempts);
+        yield return ChatStreamEvent.Text(_options.CompactPrompt);
+        await foreach (var evt in YieldCompactionAsync(ct).ConfigureAwait(false)) yield return evt;
+    }
 
-            await foreach (var evt in CompactAsync(ct).ConfigureAwait(false))
+    private sealed class RetryAttemptOutcome {
+        internal bool HasLoop;
+    }
+
+    private async IAsyncEnumerable<ChatStreamEvent> RunRetryAttemptAsync(ChatMiddlewareContext context, int attempt, float temperature, RetryAttemptOutcome outcome, [EnumeratorCancellation] CancellationToken ct) {
+        var rewindResult = await _contextManager.RewindLastTurnAsync(ct).ConfigureAwait(false);
+        _logger?.LogInformation("[LoopInterventionMiddleware] 撤回完成：移除{Count}条消息", rewindResult.RemovedCount);
+        if (_options.InsertRewindAuditMark && rewindResult.Success) {
+            var auditMark = $"[系统撤回: 原因=循环检测, 移除消息数={rewindResult.RemovedCount}]";
+            await _contextManager.AddSystemMessageAsync(auditMark, ct).ConfigureAwait(false);
+            _logger?.LogInformation("[LoopInterventionMiddleware] 已插入撤回审计标记");
+        }
+        var retrySettings = CreateRetrySettings(context.ExecutionSettings, temperature);
+        var historySnapshot = await _contextManager.GetMessageListAsync(ct).ConfigureAwait(false);
+        var chatCompletionService = _kernel.GetChatCompletionService();
+        var iterState = _chunkProcessor.CreateIterationState();
+        await foreach (var chunk in chatCompletionService.GetStreamEventContentsAsync(historySnapshot, retrySettings, _kernel, ct).ConfigureAwait(false)) {
+            var result = _chunkProcessor.ProcessChunk(chunk, iterState);
+            foreach (var evt in result.Events) {
+                if (evt.Type == ChatStreamEventType.LoopDetected) {
+                    outcome.HasLoop = true;
+                    _logger?.LogWarning("[LoopInterventionMiddleware] 重连后仍然检测到循环，第{N}次重试失败(温度={T})", attempt + 1, temperature);
+                    yield return ChatStreamEvent.Text("\n\n⚠️ 重连后仍检测到循环输出。");
+                    break;
+                }
                 yield return evt;
+            }
+            if (outcome.HasLoop) break;
+            if (result.Action == ChunkAction.Break) break;
+            if (result.Action == ChunkAction.Continue) continue;
+        }
+        if (iterState.StreamUsage is not null) context.FinalUsage = iterState.StreamUsage;
+        if (iterState.StreamModelId is not null) context.FinalModelId = iterState.StreamModelId;
+        if (!outcome.HasLoop) {
+            _logger?.LogInformation("[LoopInterventionMiddleware] 重连成功，循环已打破(温度={T})", temperature);
+            if (iterState.ToolCallName is not null) yield break;
+            var aiResponse = iterState.FullResponse.ToString();
+            if (!string.IsNullOrEmpty(aiResponse)) await _contextManager.AddAssistantMessageAsync(aiResponse, ct).ConfigureAwait(false);
         }
     }
 

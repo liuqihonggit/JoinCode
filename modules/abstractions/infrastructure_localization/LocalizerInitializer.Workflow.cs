@@ -2,6 +2,12 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterWorkflowEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterWorkflowEntriesPart1(defaultEntries, zhEntries);
+        RegisterWorkflowEntriesPart2(defaultEntries, zhEntries);
+        RegisterWorkflowEntriesPart3(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterWorkflowEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === WorkflowToolHandlers ===
         defaultEntries[StringKey.WorkflowPromptModeReceivedMessage] = "[Prompt Mode] Received message: {0}";
         defaultEntries[StringKey.WorkflowPromptModeHistoryCleared] = "[Prompt Mode] Chat history cleared";
@@ -28,7 +34,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.WorkflowRequirementCannotBeEmpty] = "requirement 参数不能为空";
         zhEntries[StringKey.WorkflowCodeCannotBeEmpty] = "code 参数不能为空";
         zhEntries[StringKey.WorkflowMessageCannotBeEmpty] = "message 参数不能为空";
+    }
 
+    private static void RegisterWorkflowEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === WorktreeToolHandlers ===
         defaultEntries[StringKey.WorktreeAgentIdCannotBeEmpty] = "agent_id cannot be empty";
         defaultEntries[StringKey.WorktreeCreateFailed] = "Failed to create Worktree: {0}";
@@ -69,7 +77,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.WorktreeNoChanges] = "No";
         defaultEntries[StringKey.WorktreeHasUnpushed] = "Yes";
         defaultEntries[StringKey.WorktreeNoUnpushed] = "No";
+    }
 
+    private static void RegisterWorkflowEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.WorktreeAgentIdCannotBeEmpty] = "agent_id 不能为空";
         zhEntries[StringKey.WorktreeCreateFailed] = "创建Worktree失败: {0}";
         zhEntries[StringKey.WorktreeCreateSuccess] = "Worktree创建成功";

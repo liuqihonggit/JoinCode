@@ -45,13 +45,11 @@ public partial class WebBrowserToolHandlers {
             var diag = BuildEmptyTargetDiagnostic();
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
-
         var validationError = ValidationHelper.ValidateRange(wait_ms, 0, 60000, "wait_ms");
         if (validationError != null) {
             var diag = BuildInvalidWaitMsDiagnostic(validationError);
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
-
         var browserAction = BrowserActionExtensions.FromValue(action);
         if (browserAction == null) {
             var diag = BuildUnknownActionDiagnostic(action);
@@ -61,76 +59,78 @@ public partial class WebBrowserToolHandlers {
         try {
             var response = new System.Text.StringBuilder();
             var waitMs = wait_ms ?? 3000;
-
             switch (browserAction.Value) {
                 case BrowserAction.Open:
-                var fetchResult = await _webService.FetchAsync(target, cancellationToken).ConfigureAwait(false);
-                response.AppendLine(L.T(StringKey.BrowserFetched, target));
-                if (fetchResult.Success) {
-                    response.AppendLine(L.T(StringKey.BrowserContentSize, fetchResult.Bytes));
-                    if (fetchResult.Truncated)
-                        response.AppendLine(L.T(StringKey.BrowserContentTruncated));
-                    if (!string.IsNullOrEmpty(fetchResult.Content)) {
-                        response.AppendLine();
-                        response.AppendLine(fetchResult.Content);
-                    }
-                } else {
-                    response.AppendLine(L.T(StringKey.BrowserFetchFailed, fetchResult.ErrorMessage ?? L.T(StringKey.BrowserUnknownError)));
-                }
-                break;
-
+                    await AppendOpenResultAsync(response, target, cancellationToken).ConfigureAwait(false);
+                    break;
                 case BrowserAction.Screenshot:
-                if (!_browserService.IsAvailable) {
-                    response.AppendLine(L.T(StringKey.BrowserScreenshotNotSupported));
-                    response.AppendLine(L.T(StringKey.BrowserUseWebFetch));
+                    var screenshotResult = await CaptureScreenshotAsync(response, target, waitMs, cancellationToken).ConfigureAwait(false);
+                    if (screenshotResult is not null) return screenshotResult;
                     break;
-                }
-
-                var screenshotResult = await _browserService.ScreenshotAsync(target, waitMs, cancellationToken).ConfigureAwait(false);
-                if (screenshotResult.Success && screenshotResult.Data is { Length: > 0 }) {
-                    response.AppendLine(L.T(StringKey.BrowserFetched, target));
-                    response.AppendLine(L.T(StringKey.BrowserContentSize, screenshotResult.Data.Length));
-                    var base64Png = Convert.ToBase64String(screenshotResult.Data);
-                    return ToolResultBuilder.Success()
-                        .WithText(response.ToString())
-                        .WithImage(base64Png, "image/png")
-                        .Build();
-                } else {
-                    response.AppendLine(L.T(StringKey.BrowserFetchFailed, screenshotResult.ErrorMessage ?? L.T(StringKey.BrowserUnknownError)));
-                }
-                break;
-
                 case BrowserAction.Evaluate:
-                if (!_browserService.IsAvailable) {
-                    response.AppendLine(L.T(StringKey.BrowserJsNotSupported));
+                    await AppendEvaluateResultAsync(response, target, url, waitMs, cancellationToken).ConfigureAwait(false);
                     break;
-                }
-
-                // evaluate 时 target 是 JS 表达式，url 是页面上下文
-                var pageUrl = string.IsNullOrEmpty(url) ? "about:blank" : url;
-                var evaluateResult = await _browserService.EvaluateAsync(pageUrl, target, waitMs, cancellationToken).ConfigureAwait(false);
-                if (evaluateResult.Success) {
-                    response.AppendLine($"JavaScript evaluation result on {pageUrl}:");
-                    if (!string.IsNullOrEmpty(evaluateResult.Data)) {
-                        response.AppendLine();
-                        response.AppendLine(evaluateResult.Data);
-                    }
-                } else {
-                    response.AppendLine(L.T(StringKey.BrowserFetchFailed, evaluateResult.ErrorMessage ?? L.T(StringKey.BrowserUnknownError)));
-                }
-                break;
-
-                default: {
-                    var diag = BuildUnknownActionDiagnostic(action);
-                    return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-                }
+                default:
+                    var diag2 = BuildUnknownActionDiagnostic(action);
+                    return ToolResultBuilder.Error().WithText(diag2.FormattedMessage).WithDiagnostic(diag2).Build();
             }
-
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
         } catch (OperationCanceledException) { throw; } catch (Exception ex) {
             _logger?.LogError(ex, L.T(StringKey.BrowserFailedLog));
             var failedDiag = BuildOperationFailedDiagnostic(ex.Message);
             return ToolResultBuilder.Error().WithText(failedDiag.FormattedMessage).WithDiagnostic(failedDiag).Build();
+        }
+    }
+
+    private async Task AppendOpenResultAsync(System.Text.StringBuilder response, string target, CancellationToken cancellationToken) {
+        var fetchResult = await _webService.FetchAsync(target, cancellationToken).ConfigureAwait(false);
+        response.AppendLine(L.T(StringKey.BrowserFetched, target));
+        if (fetchResult.Success) {
+            response.AppendLine(L.T(StringKey.BrowserContentSize, fetchResult.Bytes));
+            if (fetchResult.Truncated) response.AppendLine(L.T(StringKey.BrowserContentTruncated));
+            if (!string.IsNullOrEmpty(fetchResult.Content)) {
+                response.AppendLine();
+                response.AppendLine(fetchResult.Content);
+            }
+        } else {
+            response.AppendLine(L.T(StringKey.BrowserFetchFailed, fetchResult.ErrorMessage ?? L.T(StringKey.BrowserUnknownError)));
+        }
+    }
+
+    private async Task<ToolResult?> CaptureScreenshotAsync(
+        System.Text.StringBuilder response, string target, int waitMs, CancellationToken cancellationToken) {
+        if (!_browserService.IsAvailable) {
+            response.AppendLine(L.T(StringKey.BrowserScreenshotNotSupported));
+            response.AppendLine(L.T(StringKey.BrowserUseWebFetch));
+            return null;
+        }
+        var screenshotResult = await _browserService.ScreenshotAsync(target, waitMs, cancellationToken).ConfigureAwait(false);
+        if (!screenshotResult.Success || screenshotResult.Data is not { Length: > 0 }) {
+            response.AppendLine(L.T(StringKey.BrowserFetchFailed, screenshotResult.ErrorMessage ?? L.T(StringKey.BrowserUnknownError)));
+            return null;
+        }
+        response.AppendLine(L.T(StringKey.BrowserFetched, target));
+        response.AppendLine(L.T(StringKey.BrowserContentSize, screenshotResult.Data.Length));
+        var base64Png = Convert.ToBase64String(screenshotResult.Data);
+        return ToolResultBuilder.Success().WithText(response.ToString()).WithImage(base64Png, "image/png").Build();
+    }
+
+    private async Task AppendEvaluateResultAsync(
+        System.Text.StringBuilder response, string target, string? url, int waitMs, CancellationToken cancellationToken) {
+        if (!_browserService.IsAvailable) {
+            response.AppendLine(L.T(StringKey.BrowserJsNotSupported));
+            return;
+        }
+        var pageUrl = string.IsNullOrEmpty(url) ? "about:blank" : url;
+        var evaluateResult = await _browserService.EvaluateAsync(pageUrl, target, waitMs, cancellationToken).ConfigureAwait(false);
+        if (evaluateResult.Success) {
+            response.AppendLine($"JavaScript evaluation result on {pageUrl}:");
+            if (!string.IsNullOrEmpty(evaluateResult.Data)) {
+                response.AppendLine();
+                response.AppendLine(evaluateResult.Data);
+            }
+        } else {
+            response.AppendLine(L.T(StringKey.BrowserFetchFailed, evaluateResult.ErrorMessage ?? L.T(StringKey.BrowserUnknownError)));
         }
     }
 

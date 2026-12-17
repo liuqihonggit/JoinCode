@@ -2,6 +2,14 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterCoreEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterCoreEntriesPart1(defaultEntries, zhEntries);
+        RegisterCoreEntriesPart2(defaultEntries, zhEntries);
+        RegisterCoreEntriesPart3(defaultEntries, zhEntries);
+        RegisterCoreEntriesPart4(defaultEntries, zhEntries);
+        RegisterCoreEntriesPart5(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterCoreEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === PolicyToolHandlers ===
         defaultEntries[StringKey.ActionCannotBeEmpty] = "Action name cannot be empty";
         defaultEntries[StringKey.PolicyCheckResult] = "Policy check result: {0}";
@@ -40,7 +48,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.LabelCostLimit] = "费用限制: {0}";
         zhEntries[StringKey.GetPolicyListFailedLog] = "获取策略列表失败";
         zhEntries[StringKey.GetPolicyListFailed] = "获取策略列表失败: {0}";
+    }
 
+    private static void RegisterCoreEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === McpClientToolHandlers ===
         defaultEntries[StringKey.ConnectionNameCannotBeEmpty] = "connection_name cannot be empty";
         defaultEntries[StringKey.EndpointCannotBeEmpty] = "endpoint cannot be empty";
@@ -88,7 +98,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.LabelArguments] = "Arguments: {0}";
         defaultEntries[StringKey.ListPromptsFailedLog] = "Failed to list prompts";
         defaultEntries[StringKey.ListPromptsFailedEx] = "Failed to list prompts: {0}";
+    }
 
+    private static void RegisterCoreEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.ConnectionNameCannotBeEmpty] = "connection_name 不能为空";
         zhEntries[StringKey.EndpointCannotBeEmpty] = "endpoint 不能为空";
         zhEntries[StringKey.ConnectionAlreadyExists] = "连接 '{0}' 已存在";
@@ -135,7 +147,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.LabelArguments] = "参数: {0}";
         zhEntries[StringKey.ListPromptsFailedLog] = "列出提示模板失败";
         zhEntries[StringKey.ListPromptsFailedEx] = "列出提示模板失败: {0}";
+    }
 
+    private static void RegisterCoreEntriesPart4(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === McpAuthToolHandlers ===
         defaultEntries[StringKey.AuthNameCannotBeEmpty] = "auth_name cannot be empty";
         defaultEntries[StringKey.ApiKeyCannotBeEmpty] = "api_key cannot be empty";
@@ -180,7 +194,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.RemovePersistedAuthConfigFailedLog] = "Failed to remove persisted authentication config: {0}";
         defaultEntries[StringKey.DisposeAuthProviderErrorLog] = "Error disposing authentication provider in McpAuthToolHandlers";
         defaultEntries[StringKey.DisposeTimeoutOrFailedLog] = "McpAuthToolHandlers.Dispose timed out or failed";
+    }
 
+    private static void RegisterCoreEntriesPart5(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.AuthNameCannotBeEmpty] = "auth_name 不能为空";
         zhEntries[StringKey.ApiKeyCannotBeEmpty] = "api_key 不能为空";
         zhEntries[StringKey.ApiKeyAuthConfigured] = "API 密钥认证已配置: {0}";
@@ -224,7 +240,5 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.RemovePersistedAuthConfigFailedLog] = "删除持久化认证配置失败: {0}";
         zhEntries[StringKey.DisposeAuthProviderErrorLog] = "McpAuthToolHandlers 释放认证提供者时出错";
         zhEntries[StringKey.DisposeTimeoutOrFailedLog] = "McpAuthToolHandlers.Dispose 超时或失败";
-
-
     }
 }

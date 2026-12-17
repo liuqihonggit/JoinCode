@@ -85,69 +85,69 @@ public sealed partial class CodeIndexToolHandlers {
             }
 
             var sb = new System.Text.StringBuilder();
-            // 头部摘要: 匹配 N 个符号，引用 M 个，调用方 P 个，被调用方 Q 个
-            sb.AppendLine($"综合检索完成: 匹配 {result.MatchedSymbols.Count} 个符号, 引用 {result.References.Count} 个, 调用方 {result.Callers.Count} 个, 被调用方 {result.Callees.Count} 个");
-            sb.AppendLine($"预估 token: {result.EstimatedTokens} / {max_token_budget} (预算), 耗时: {result.ElapsedMs}ms");
-
-            // 候选上限提示: 实际匹配数 > 显示数,说明被 100 候选上限截断
-            if (result.TotalMatchedCount > result.MatchedSymbols.Count) {
-                sb.AppendLine($"⚠ 匹配数超过候选上限,实际共 {result.TotalMatchedCount} 个,仅显示前 {result.MatchedSymbols.Count} 个,建议缩小 pattern 范围");
-            }
-
-            // 截断提示
-            if (result.Truncated) {
-                sb.AppendLine($"⚠ 结果已截断(达 token 预算上限,已截断 {result.TruncatedCount} 条,优先级: matched > references > callers > callees),建议缩小 pattern 或提高 max_token_budget");
-            }
-            sb.AppendLine();
-
-            // === 匹配符号 ===
-            sb.AppendLine("=== 匹配符号 ===");
-            for (var i = 0; i < result.MatchedSymbols.Count; i++) {
-                var symbol = result.MatchedSymbols[i];
-                sb.AppendLine($"{i + 1}. {FormatSymbolKind(symbol.Kind)} {symbol.Name}");
-                sb.AppendLine($"   {L.T(StringKey.LabelLocation, symbol.FilePath, symbol.StartLine)}");
-                if (!string.IsNullOrEmpty(symbol.ParentSymbol)) {
-                    sb.AppendLine($"   {L.T(StringKey.LabelParentSymbol, symbol.ParentSymbol)}");
-                }
-            }
-            sb.AppendLine();
-
-            // === 引用 ===
-            if (result.References.Count > 0) {
-                sb.AppendLine("=== 引用 ===");
-                for (var i = 0; i < result.References.Count; i++) {
-                    var symbol = result.References[i];
-                    sb.AppendLine($"{i + 1}. {FormatSymbolKind(symbol.Kind)} {symbol.Name}");
-                    sb.AppendLine($"   {L.T(StringKey.LabelLocation, symbol.FilePath, symbol.StartLine)}");
-                }
-                sb.AppendLine();
-            }
-
-            // === 调用方 ===
-            if (result.Callers.Count > 0) {
-                sb.AppendLine("=== 调用方 ===");
-                for (var i = 0; i < result.Callers.Count; i++) {
-                    var edge = result.Callers[i];
-                    sb.AppendLine($"{i + 1}. {edge.CallerSymbol} [{edge.CallKind}]");
-                    sb.AppendLine($"   {L.T(StringKey.LabelCallSite, edge.CallSiteFilePath, edge.CallSiteLine)}");
-                }
-                sb.AppendLine();
-            }
-
-            // === 被调用方 ===
-            if (result.Callees.Count > 0) {
-                sb.AppendLine("=== 被调用方 ===");
-                for (var i = 0; i < result.Callees.Count; i++) {
-                    var edge = result.Callees[i];
-                    sb.AppendLine($"{i + 1}. {edge.CalleeSymbol} [{edge.CallKind}]");
-                    sb.AppendLine($"   {L.T(StringKey.LabelCallSite, edge.CallSiteFilePath, edge.CallSiteLine)}");
-                }
-                sb.AppendLine();
-            }
-
+            AppendComprehensiveSummary(sb, max_token_budget, result);
+            AppendMatchedSymbols(sb, result);
+            AppendReferences(sb, result);
+            AppendCallEdges(sb, "=== 调用方 ===", result.Callers, caller: true);
+            AppendCallEdges(sb, "=== 被调用方 ===", result.Callees, caller: false);
             return ToolResultBuilder.Success().WithText(sb.ToString()).Build();
         } catch (Exception ex) {
             return ToolResultBuilder.Error().WithText($"综合检索失败: {ex.Message}").Build();
         }
     }
+
+    private static void AppendComprehensiveSummary(
+        System.Text.StringBuilder sb, int max_token_budget,
+        JoinCode.Abstractions.CodeIndex.ComprehensiveSearchResult result) {
+        sb.AppendLine($"综合检索完成: 匹配 {result.MatchedSymbols.Count} 个符号, 引用 {result.References.Count} 个, 调用方 {result.Callers.Count} 个, 被调用方 {result.Callees.Count} 个");
+        sb.AppendLine($"预估 token: {result.EstimatedTokens} / {max_token_budget} (预算), 耗时: {result.ElapsedMs}ms");
+        if (result.TotalMatchedCount > result.MatchedSymbols.Count) {
+            sb.AppendLine($"⚠ 匹配数超过候选上限,实际共 {result.TotalMatchedCount} 个,仅显示前 {result.MatchedSymbols.Count} 个,建议缩小 pattern 范围");
+        }
+        if (result.Truncated) {
+            sb.AppendLine($"⚠ 结果已截断(达 token 预算上限,已截断 {result.TruncatedCount} 条,优先级: matched > references > callers > callees),建议缩小 pattern 或提高 max_token_budget");
+        }
+        sb.AppendLine();
+    }
+
+    private static void AppendMatchedSymbols(
+        System.Text.StringBuilder sb, JoinCode.Abstractions.CodeIndex.ComprehensiveSearchResult result) {
+        sb.AppendLine("=== 匹配符号 ===");
+        for (var i = 0; i < result.MatchedSymbols.Count; i++) {
+            var symbol = result.MatchedSymbols[i];
+            sb.AppendLine($"{i + 1}. {FormatSymbolKind(symbol.Kind)} {symbol.Name}");
+            sb.AppendLine($"   {L.T(StringKey.LabelLocation, symbol.FilePath, symbol.StartLine)}");
+            if (!string.IsNullOrEmpty(symbol.ParentSymbol)) {
+                sb.AppendLine($"   {L.T(StringKey.LabelParentSymbol, symbol.ParentSymbol)}");
+            }
+        }
+        sb.AppendLine();
+    }
+
+    private static void AppendReferences(
+        System.Text.StringBuilder sb, JoinCode.Abstractions.CodeIndex.ComprehensiveSearchResult result) {
+        if (result.References.Count == 0) return;
+        sb.AppendLine("=== 引用 ===");
+        for (var i = 0; i < result.References.Count; i++) {
+            var symbol = result.References[i];
+            sb.AppendLine($"{i + 1}. {FormatSymbolKind(symbol.Kind)} {symbol.Name}");
+            sb.AppendLine($"   {L.T(StringKey.LabelLocation, symbol.FilePath, symbol.StartLine)}");
+        }
+        sb.AppendLine();
+    }
+
+    private static void AppendCallEdges(
+        System.Text.StringBuilder sb, string title,
+        IReadOnlyList<JoinCode.Abstractions.CodeIndex.CallEdge> edges, bool caller) {
+        if (edges.Count == 0) return;
+        sb.AppendLine(title);
+        for (var i = 0; i < edges.Count; i++) {
+            var edge = edges[i];
+            var symbol = caller ? edge.CallerSymbol : edge.CalleeSymbol;
+            sb.AppendLine($"{i + 1}. {symbol} [{edge.CallKind}]");
+            sb.AppendLine($"   {L.T(StringKey.LabelCallSite, edge.CallSiteFilePath, edge.CallSiteLine)}");
+        }
+        sb.AppendLine();
+    }
+
 }

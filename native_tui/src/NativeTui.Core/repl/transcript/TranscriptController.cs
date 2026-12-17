@@ -291,66 +291,73 @@ public sealed class TranscriptController
             return false;
         }
 
-        if (!key.Ctrl && !key.Shift)
+        if (!key.Ctrl && !key.Shift && TryScrollUnmodified(key))
         {
-            switch (key.Kind)
-            {
-                case KeyKind.UpArrow:
-                    ScrollBy(-1);
-                    return true;
-                case KeyKind.DownArrow:
-                    ScrollBy(1);
-                    return true;
-                case KeyKind.Home:
-                    ScrollTo(0);
-                    return true;
-                case KeyKind.End:
-                    ScrollTo(MaxScrollOffset);
-                    return true;
-                // TASK181 — PgUp/PgDn 整屏翻页：TASK180 实机对比发现参考实现两种翻页键都认，
-                // 而详情页此前只认 ↑/↓（连按 PgUp 画面逐像素不变，用户以为卡死）。
-                case KeyKind.PageUp:
-                    ScrollBy(-FullPage());
-                    return true;
-                case KeyKind.PageDown:
-                    ScrollBy(FullPage());
-                    return true;
-            }
+            return true;
         }
 
         if (key.Ctrl)
         {
-            if (key.Shift)
-            {
-                return false;
-            }
-
-            switch (key.Input)
-            {
-                case "u":
-                    ScrollBy(-HalfPage());
-                    return true;
-                case "d":
-                    ScrollBy(HalfPage());
-                    return true;
-                case "b":
-                    ScrollBy(-FullPage());
-                    return true;
-                case "f":
-                    ScrollBy(FullPage());
-                    return true;
-                case "n":
-                    ScrollBy(1);
-                    return true;
-                case "p":
-                    ScrollBy(-1);
-                    return true;
-                default:
-                    return false;
-            }
+            return !key.Shift && TryScrollCtrl(key);
         }
 
         return TryScrollBareLetter(key);
+    }
+
+    private bool TryScrollUnmodified(KeyPress key)
+    {
+        switch (key.Kind)
+        {
+            case KeyKind.UpArrow:
+                ScrollBy(-1);
+                return true;
+            case KeyKind.DownArrow:
+                ScrollBy(1);
+                return true;
+            case KeyKind.Home:
+                ScrollTo(0);
+                return true;
+            case KeyKind.End:
+                ScrollTo(MaxScrollOffset);
+                return true;
+            // TASK181 — PgUp/PgDn 整屏翻页：TASK180 实机对比发现参考实现两种翻页键都认，
+            // 而详情页此前只认 ↑/↓（连按 PgUp 画面逐像素不变，用户以为卡死）。
+            case KeyKind.PageUp:
+                ScrollBy(-FullPage());
+                return true;
+            case KeyKind.PageDown:
+                ScrollBy(FullPage());
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private bool TryScrollCtrl(KeyPress key)
+    {
+        switch (key.Input)
+        {
+            case "u":
+                ScrollBy(-HalfPage());
+                return true;
+            case "d":
+                ScrollBy(HalfPage());
+                return true;
+            case "b":
+                ScrollBy(-FullPage());
+                return true;
+            case "f":
+                ScrollBy(FullPage());
+                return true;
+            case "n":
+                ScrollBy(1);
+                return true;
+            case "p":
+                ScrollBy(-1);
+                return true;
+            default:
+                return false;
+        }
     }
 
     /// <summary>裸字母滚动 — uniform run 才处理（'ggg' 是键重复，混合 'gG' 不是 — 基准 936）：

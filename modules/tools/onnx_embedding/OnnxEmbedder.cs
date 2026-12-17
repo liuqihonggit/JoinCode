@@ -67,7 +67,6 @@ public sealed class OnnxEmbedder : IDisposable {
     /// <returns>扁平化向量数组 [batchSize × Dimensions]，第 i 个向量在 [i*Dimensions, (i+1)*Dimensions)。</returns>
     public float[] EmbedBatch(IReadOnlyList<string> texts, int maxSeqLen = 32) {
         var batchSize = texts.Count;
-
         var allTokens = batchSize >= 8
             ? texts.AsParallel().Select(t => _tokenizer.EncodeToIdsSafe(t)).ToArray()
             : texts.Select(t => _tokenizer.EncodeToIdsSafe(t)).ToArray();
@@ -78,7 +77,6 @@ public sealed class OnnxEmbedder : IDisposable {
         }
 
         var paddedLen = Math.Max((maxLen + 7) & ~7, 8);
-
         var pool = ArrayPool<long>.Shared;
         var bufSize = batchSize * paddedLen;
         var inputIds = pool.Rent(bufSize);
@@ -88,71 +86,74 @@ public sealed class OnnxEmbedder : IDisposable {
             Array.Clear(inputIds, 0, bufSize);
             Array.Clear(attentionMask, 0, bufSize);
             Array.Clear(tokenTypeIds, 0, bufSize);
-
-            for (var i = 0; i < batchSize; i++) {
-                var tokens = allTokens[i];
-                var seqLen = Math.Min(tokens.Count, maxSeqLen);
-                var rowOffset = i * paddedLen;
-                if (tokens is List<int> tokenList) {
-                    var tokenSpan = CollectionsMarshal.AsSpan(tokenList);
-                    for (var j = 0; j < seqLen; j++) {
-                        inputIds[rowOffset + j] = tokenSpan[j];
-                        attentionMask[rowOffset + j] = 1;
-                    }
-                } else {
-                    for (var j = 0; j < seqLen; j++) {
-                        inputIds[rowOffset + j] = tokens[j];
-                        attentionMask[rowOffset + j] = 1;
-                    }
-                }
-            }
-
-            var dims = new[] { batchSize, paddedLen };
-            var inputs = _hasTokenTypeIds
-                ? new NamedOnnxValue[3]
-                : new NamedOnnxValue[2];
-            inputs[0] = NamedOnnxValue.CreateFromTensor("input_ids",
-                new DenseTensor<long>(inputIds.AsMemory(0, bufSize), dims));
-            inputs[1] = NamedOnnxValue.CreateFromTensor("attention_mask",
-                new DenseTensor<long>(attentionMask.AsMemory(0, bufSize), dims));
-            if (_hasTokenTypeIds) {
-                inputs[2] = NamedOnnxValue.CreateFromTensor("token_type_ids",
-                    new DenseTensor<long>(tokenTypeIds.AsMemory(0, bufSize), dims));
-            }
-
-            using var results = _session.Run(inputs);
-            var output = results.First().AsTensor<float>();
-            var outputDims = output.Dimensions;
-            var dim = _dimensions;
-            var vectors = new float[batchSize * dim];
-
-            if (outputDims.Length == 3) {
-                var seqLenDim = outputDims[1];
-                Debug.Assert(seqLenDim == paddedLen,
-                    $"seqLenDim({seqLenDim}) != paddedLen({paddedLen})，attention mask 步长会错位");
-                if (output is DenseTensor<float> denseOutput && Vector.IsHardwareAccelerated) {
-                    var outputSpan = denseOutput.Buffer.Span;
-                    for (var i = 0; i < batchSize; i++) {
-                        MeanPoolSimd(outputSpan, attentionMask, i, seqLenDim, paddedLen, dim,
-                            vectors.AsSpan(i * dim, dim));
-                    }
-                } else {
-                    MeanPoolScalar(output, attentionMask, batchSize, seqLenDim, paddedLen, dim, vectors);
-                }
-            } else {
-                for (var i = 0; i < batchSize; i++) {
-                    var vecOffset = i * dim;
-                    for (var d = 0; d < dim; d++) {
-                        vectors[vecOffset + d] = output[i, d];
-                    }
-                }
-            }
-            return vectors;
+            FillPaddedInputs(allTokens, batchSize, paddedLen, maxSeqLen, inputIds, attentionMask);
+            return RunBatchAndPool(inputIds, attentionMask, tokenTypeIds, batchSize, paddedLen, bufSize);
         } finally {
             pool.Return(inputIds);
             pool.Return(attentionMask);
             pool.Return(tokenTypeIds);
         }
+    }
+
+    private static void FillPaddedInputs(
+        IReadOnlyList<int>[] allTokens, int batchSize, int paddedLen, int maxSeqLen,
+        long[] inputIds, long[] attentionMask) {
+        for (var i = 0; i < batchSize; i++) {
+            var tokens = allTokens[i];
+            var seqLen = Math.Min(tokens.Count, maxSeqLen);
+            var rowOffset = i * paddedLen;
+            if (tokens is List<int> tokenList) {
+                var tokenSpan = CollectionsMarshal.AsSpan(tokenList);
+                for (var j = 0; j < seqLen; j++) {
+                    inputIds[rowOffset + j] = tokenSpan[j];
+                    attentionMask[rowOffset + j] = 1;
+                }
+            } else {
+                for (var j = 0; j < seqLen; j++) {
+                    inputIds[rowOffset + j] = tokens[j];
+                    attentionMask[rowOffset + j] = 1;
+                }
+            }
+        }
+    }
+
+    private float[] RunBatchAndPool(
+        long[] inputIds, long[] attentionMask, long[] tokenTypeIds, int batchSize, int paddedLen, int bufSize) {
+        var dims = new[] { batchSize, paddedLen };
+        var inputs = _hasTokenTypeIds ? new NamedOnnxValue[3] : new NamedOnnxValue[2];
+        inputs[0] = NamedOnnxValue.CreateFromTensor("input_ids",
+            new DenseTensor<long>(inputIds.AsMemory(0, bufSize), dims));
+        inputs[1] = NamedOnnxValue.CreateFromTensor("attention_mask",
+            new DenseTensor<long>(attentionMask.AsMemory(0, bufSize), dims));
+        if (_hasTokenTypeIds) {
+            inputs[2] = NamedOnnxValue.CreateFromTensor("token_type_ids",
+                new DenseTensor<long>(tokenTypeIds.AsMemory(0, bufSize), dims));
+        }
+
+        using var results = _session.Run(inputs);
+        var output = results.First().AsTensor<float>();
+        var outputDims = output.Dimensions;
+        var dim = _dimensions;
+        var vectors = new float[batchSize * dim];
+        if (outputDims.Length == 3) {
+            var seqLenDim = outputDims[1];
+            Debug.Assert(seqLenDim == paddedLen,
+                $"seqLenDim({seqLenDim}) != paddedLen({paddedLen})，attention mask 步长会错位");
+            if (output is DenseTensor<float> denseOutput && Vector.IsHardwareAccelerated) {
+                var outputSpan = denseOutput.Buffer.Span;
+                for (var i = 0; i < batchSize; i++) {
+                    MeanPoolSimd(outputSpan, attentionMask, i, seqLenDim, paddedLen, dim, vectors.AsSpan(i * dim, dim));
+                }
+            } else {
+                MeanPoolScalar(output, attentionMask, batchSize, seqLenDim, paddedLen, dim, vectors);
+            }
+        } else {
+            for (var i = 0; i < batchSize; i++) {
+                var vecOffset = i * dim;
+                for (var d = 0; d < dim; d++) vectors[vecOffset + d] = output[i, d];
+            }
+        }
+        return vectors;
     }
 
     /// <summary>

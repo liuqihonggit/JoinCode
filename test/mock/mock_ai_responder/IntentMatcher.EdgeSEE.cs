@@ -4,7 +4,10 @@ namespace MockAiResponder;
 internal static partial class IntentMatcher {
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeSEEIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeSEEIntentPart1(lower) ?? MatchEdgeSEEIntentPart2(lower) ?? MatchEdgeSEEIntentPart3(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSEEIntentPart1(string lower) {
         if (lower.Contains("see_1\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -53,7 +56,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo see7 | fold -w 10"}""" }
             }], "SEE7: 折叠上下文");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSEEIntentPart2(string lower) {
         if (lower.Contains("see_8\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -102,7 +108,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo 'see14 emoji: 😀🎉🚀'"}""" }
             }], "SEE14: emoji 上下文");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSEEIntentPart3(string lower) {
         if (lower.Contains("see_15\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -144,7 +153,6 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "printf 'see20\\n\\n\\n\\n\\n'"}""" }
             }], "SEE20: 多空行上下文");
         }
-
-        return (null, "");
+        return null;
     }
 }

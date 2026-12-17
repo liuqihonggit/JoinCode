@@ -38,16 +38,13 @@ public sealed class DeadCodeRule : IAnalyzerRule {
     public IReadOnlyList<DiagnosticDescriptor> Descriptors { get; } = Map.Values.ToList();
 
     public void Register(CompilationStartAnalysisContext context, ProjectContext projectContext) {
-        var methodDeclarations = new ConcurrentDictionary<IMethodSymbol, MethodDeclarationSyntax>(SymbolEqualityComparer.Default);
-        var typeDeclarations = new ConcurrentDictionary<INamedTypeSymbol, BaseTypeDeclarationSyntax>(SymbolEqualityComparer.Default);
-        var enumDeclarations = new ConcurrentDictionary<INamedTypeSymbol, EnumDeclarationSyntax>(SymbolEqualityComparer.Default);
-        var referencedMethods = new ConcurrentDictionary<IMethodSymbol, byte>(SymbolEqualityComparer.Default);
-        var referencedTypes = new ConcurrentDictionary<INamedTypeSymbol, byte>(SymbolEqualityComparer.Default);
-        var referencedEnums = new ConcurrentDictionary<INamedTypeSymbol, byte>(SymbolEqualityComparer.Default);
-        var attributeMethodNames = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
-        var syntaxReferencedMethodNames = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
-        var eventSubscribedMethodNames = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
+        var state = new DeadCodeAnalysisState();
+        RegisterDeclarationActions(context, state);
+        RegisterReferenceActions(context, state);
+        RegisterCompilationEndAction(context, state);
+    }
 
+    private void RegisterDeclarationActions(CompilationStartAnalysisContext context, DeadCodeAnalysisState state) {
         context.RegisterSyntaxNodeAction(ctx => {
             if (ctx.CancellationToken.IsCancellationRequested) return;
             var method = (MethodDeclarationSyntax)ctx.Node;
@@ -57,7 +54,7 @@ public sealed class DeadCodeRule : IAnalyzerRule {
                 symbol.DeclaredAccessibility != Accessibility.Internal &&
                 symbol.DeclaredAccessibility != Accessibility.ProtectedAndInternal)
                 return;
-            methodDeclarations[symbol] = method;
+            state.MethodDeclarations[symbol] = method;
         }, SyntaxKind.MethodDeclaration);
 
         context.RegisterSyntaxNodeAction(ctx => {
@@ -72,7 +69,7 @@ public sealed class DeadCodeRule : IAnalyzerRule {
                 attr.AttributeClass.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
                     .Equals("global::System.CodeDom.Compiler.GeneratedCodeAttribute", StringComparison.Ordinal)))
                 return;
-            typeDeclarations[symbol] = typeNode;
+            state.TypeDeclarations[symbol] = typeNode;
         }, SyntaxKind.ClassDeclaration, SyntaxKind.StructDeclaration, SyntaxKind.RecordDeclaration);
 
         context.RegisterSyntaxNodeAction(ctx => {
@@ -94,9 +91,17 @@ public sealed class DeadCodeRule : IAnalyzerRule {
                 attr.AttributeClass.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
                     .Equals("global::System.CodeDom.Compiler.GeneratedCodeAttribute", StringComparison.Ordinal)))
                 return;
-            enumDeclarations[symbol] = enumNode;
+            state.EnumDeclarations[symbol] = enumNode;
         }, SyntaxKind.EnumDeclaration);
+    }
 
+    private void RegisterReferenceActions(CompilationStartAnalysisContext context, DeadCodeAnalysisState state) {
+        RegisterInvocationAndIdentifierActions(context, state);
+        RegisterAttributeAndEventActions(context, state);
+        RegisterTypeReferenceActions(context, state);
+    }
+
+    private void RegisterInvocationAndIdentifierActions(CompilationStartAnalysisContext context, DeadCodeAnalysisState state) {
         context.RegisterSyntaxNodeAction(ctx => {
             if (ctx.CancellationToken.IsCancellationRequested) return;
             var invocation = (InvocationExpressionSyntax)ctx.Node;
@@ -105,17 +110,17 @@ public sealed class DeadCodeRule : IAnalyzerRule {
             if (symbol is null && symbolInfo.CandidateSymbols.Length > 0)
                 symbol = symbolInfo.CandidateSymbols[0];
             if (symbol is IMethodSymbol methodSymbol) {
-                referencedMethods.TryAdd(methodSymbol, 0);
+                state.ReferencedMethods.TryAdd(methodSymbol, 0);
                 if (methodSymbol.IsGenericMethod && !methodSymbol.IsDefinition)
-                    referencedMethods.TryAdd(methodSymbol.ConstructedFrom, 0);
+                    state.ReferencedMethods.TryAdd(methodSymbol.ConstructedFrom, 0);
                 if (methodSymbol.OverriddenMethod is not null)
-                    referencedMethods.TryAdd(methodSymbol.OverriddenMethod, 0);
+                    state.ReferencedMethods.TryAdd(methodSymbol.OverriddenMethod, 0);
                 foreach (var ifaceMethod in methodSymbol.ExplicitInterfaceImplementations)
-                    referencedMethods.TryAdd(ifaceMethod, 0);
+                    state.ReferencedMethods.TryAdd(ifaceMethod, 0);
             }
             var syntaxName = GetInvocationMethodName(invocation);
             if (syntaxName is not null)
-                syntaxReferencedMethodNames.TryAdd(syntaxName, 0);
+                state.SyntaxReferencedMethodNames.TryAdd(syntaxName, 0);
         }, SyntaxKind.InvocationExpression);
 
         context.RegisterSyntaxNodeAction(ctx => {
@@ -128,9 +133,11 @@ public sealed class DeadCodeRule : IAnalyzerRule {
                 return;
             var symbol = ctx.SemanticModel.GetSymbolInfo(identifierName, ctx.CancellationToken).Symbol;
             if (symbol is IMethodSymbol methodGroupSymbol)
-                referencedMethods.TryAdd(methodGroupSymbol, 0);
+                state.ReferencedMethods.TryAdd(methodGroupSymbol, 0);
         }, SyntaxKind.IdentifierName);
+    }
 
+    private void RegisterAttributeAndEventActions(CompilationStartAnalysisContext context, DeadCodeAnalysisState state) {
         context.RegisterSyntaxNodeAction(ctx => {
             if (ctx.CancellationToken.IsCancellationRequested) return;
             var attr = (AttributeSyntax)ctx.Node;
@@ -140,7 +147,7 @@ public sealed class DeadCodeRule : IAnalyzerRule {
                 if (!literal.IsKind(SyntaxKind.StringLiteralExpression)) continue;
                 var value = literal.Token.ValueText;
                 if (!string.IsNullOrEmpty(value))
-                    attributeMethodNames.TryAdd(value, 0);
+                    state.AttributeMethodNames.TryAdd(value, 0);
             }
         }, SyntaxKind.Attribute);
 
@@ -155,23 +162,25 @@ public sealed class DeadCodeRule : IAnalyzerRule {
             else if (right is MemberAccessExpressionSyntax memberAccess)
                 methodName = memberAccess.Name.Identifier.ValueText;
             if (methodName is not null)
-                eventSubscribedMethodNames.TryAdd(methodName, 0);
+                state.EventSubscribedMethodNames.TryAdd(methodName, 0);
         }, SyntaxKind.AddAssignmentExpression);
+    }
 
+    private void RegisterTypeReferenceActions(CompilationStartAnalysisContext context, DeadCodeAnalysisState state) {
         context.RegisterSyntaxNodeAction(ctx => {
             if (ctx.CancellationToken.IsCancellationRequested) return;
             var objCreation = (ObjectCreationExpressionSyntax)ctx.Node;
             var typeInfo = ctx.SemanticModel.GetTypeInfo(objCreation, ctx.CancellationToken).Type;
-            AddReferencedType(referencedTypes, typeInfo);
-            AddReferencedEnum(referencedEnums, typeInfo);
+            AddReferencedType(state.ReferencedTypes, typeInfo);
+            AddReferencedEnum(state.ReferencedEnums, typeInfo);
         }, SyntaxKind.ObjectCreationExpression);
 
         context.RegisterSyntaxNodeAction(ctx => {
             if (ctx.CancellationToken.IsCancellationRequested) return;
             if (ctx.Node is VariableDeclarationSyntax varDecl) {
                 var typeInfo = ctx.SemanticModel.GetTypeInfo(varDecl.Type, ctx.CancellationToken).Type;
-                AddReferencedType(referencedTypes, typeInfo);
-                AddReferencedEnum(referencedEnums, typeInfo);
+                AddReferencedType(state.ReferencedTypes, typeInfo);
+                AddReferencedEnum(state.ReferencedEnums, typeInfo);
             }
         }, SyntaxKind.VariableDeclaration);
 
@@ -179,8 +188,8 @@ public sealed class DeadCodeRule : IAnalyzerRule {
             if (ctx.CancellationToken.IsCancellationRequested) return;
             if (ctx.Node is ParameterSyntax param && param.Type is not null) {
                 var typeInfo = ctx.SemanticModel.GetTypeInfo(param.Type, ctx.CancellationToken).Type;
-                AddReferencedType(referencedTypes, typeInfo);
-                AddReferencedEnum(referencedEnums, typeInfo);
+                AddReferencedType(state.ReferencedTypes, typeInfo);
+                AddReferencedEnum(state.ReferencedEnums, typeInfo);
             }
         }, SyntaxKind.Parameter);
 
@@ -191,7 +200,7 @@ public sealed class DeadCodeRule : IAnalyzerRule {
                 if (symbolInfo is IFieldSymbol fieldSymbol &&
                     fieldSymbol.ContainingType is not null &&
                     fieldSymbol.ContainingType.TypeKind == TypeKind.Enum)
-                    referencedEnums.TryAdd(fieldSymbol.ContainingType, 0);
+                    state.ReferencedEnums.TryAdd(fieldSymbol.ContainingType, 0);
             }
         }, SyntaxKind.SimpleMemberAccessExpression);
 
@@ -199,14 +208,16 @@ public sealed class DeadCodeRule : IAnalyzerRule {
             if (ctx.CancellationToken.IsCancellationRequested) return;
             if (ctx.Node is TypeOfExpressionSyntax typeOfExpr) {
                 var typeInfo = ctx.SemanticModel.GetTypeInfo(typeOfExpr.Type, ctx.CancellationToken).Type;
-                AddReferencedEnum(referencedEnums, typeInfo);
+                AddReferencedEnum(state.ReferencedEnums, typeInfo);
             }
         }, SyntaxKind.TypeOfExpression);
+    }
 
+#pragma warning disable RS1013 // 注册动作拆分到私有 helper，与 Register 中的语法动作共同组装
+    private void RegisterCompilationEndAction(CompilationStartAnalysisContext context, DeadCodeAnalysisState state) {
         context.RegisterCompilationEndAction(ctx => {
             if (ctx.CancellationToken.IsCancellationRequested) return;
-
-            foreach (var kvp in methodDeclarations) {
+            foreach (var kvp in state.MethodDeclarations) {
                 var symbol = kvp.Key;
                 var syntax = kvp.Value;
                 if (ctx.CancellationToken.IsCancellationRequested) return;
@@ -218,35 +229,48 @@ public sealed class DeadCodeRule : IAnalyzerRule {
                 if (symbol.IsOverride) continue;
                 if (symbol.MethodKind is MethodKind.UserDefinedOperator or MethodKind.PropertyGet or MethodKind.PropertySet or MethodKind.EventAdd or MethodKind.EventRemove or MethodKind.Constructor or MethodKind.StaticConstructor or MethodKind.Destructor) continue;
                 if ((symbol.DeclaredAccessibility == Accessibility.Internal || symbol.DeclaredAccessibility == Accessibility.ProtectedAndInternal) && HasInternalsVisibleTo(symbol.ContainingAssembly)) continue;
-                if (IsMethodReferenced(symbol, referencedMethods)) continue;
-                if (attributeMethodNames.ContainsKey(symbol.Name)) continue;
-                if (syntaxReferencedMethodNames.ContainsKey(symbol.Name)) continue;
-                if (eventSubscribedMethodNames.ContainsKey(symbol.Name)) continue;
+                if (IsMethodReferenced(symbol, state.ReferencedMethods)) continue;
+                if (state.AttributeMethodNames.ContainsKey(symbol.Name)) continue;
+                if (state.SyntaxReferencedMethodNames.ContainsKey(symbol.Name)) continue;
+                if (state.EventSubscribedMethodNames.ContainsKey(symbol.Name)) continue;
                 if (HasCustomAttribute(symbol)) continue;
                 var methodName = symbol.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
                 ctx.ReportDiagnostic(Diagnostic.Create(Map["JCC7001"], syntax.Identifier.GetLocation(), methodName));
             }
 
-            foreach (var kvp in typeDeclarations) {
+            foreach (var kvp in state.TypeDeclarations) {
                 var symbol = kvp.Key;
                 var syntax = kvp.Value;
                 if (ctx.CancellationToken.IsCancellationRequested) return;
                 if (HasPublicMembers(symbol)) continue;
                 if ((symbol.DeclaredAccessibility == Accessibility.Internal || symbol.DeclaredAccessibility == Accessibility.ProtectedAndInternal) && HasInternalsVisibleTo(symbol.ContainingAssembly)) continue;
-                if (referencedTypes.ContainsKey(symbol)) continue;
+                if (state.ReferencedTypes.ContainsKey(symbol)) continue;
                 var typeNameStr = symbol.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
                 ctx.ReportDiagnostic(Diagnostic.Create(Map["JCC7002"], syntax.Identifier.GetLocation(), typeNameStr));
             }
 
-            foreach (var kvp in enumDeclarations) {
+            foreach (var kvp in state.EnumDeclarations) {
                 var symbol = kvp.Key;
                 var syntax = kvp.Value;
                 if (ctx.CancellationToken.IsCancellationRequested) return;
-                if (referencedEnums.ContainsKey(symbol)) continue;
+                if (state.ReferencedEnums.ContainsKey(symbol)) continue;
                 var enumName = symbol.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
                 ctx.ReportDiagnostic(Diagnostic.Create(Map["JCC7003"], syntax.Identifier.GetLocation(), enumName));
             }
         });
+    }
+#pragma warning restore RS1013
+
+    private sealed class DeadCodeAnalysisState {
+        public ConcurrentDictionary<IMethodSymbol, MethodDeclarationSyntax> MethodDeclarations { get; } = new(SymbolEqualityComparer.Default);
+        public ConcurrentDictionary<INamedTypeSymbol, BaseTypeDeclarationSyntax> TypeDeclarations { get; } = new(SymbolEqualityComparer.Default);
+        public ConcurrentDictionary<INamedTypeSymbol, EnumDeclarationSyntax> EnumDeclarations { get; } = new(SymbolEqualityComparer.Default);
+        public ConcurrentDictionary<IMethodSymbol, byte> ReferencedMethods { get; } = new(SymbolEqualityComparer.Default);
+        public ConcurrentDictionary<INamedTypeSymbol, byte> ReferencedTypes { get; } = new(SymbolEqualityComparer.Default);
+        public ConcurrentDictionary<INamedTypeSymbol, byte> ReferencedEnums { get; } = new(SymbolEqualityComparer.Default);
+        public ConcurrentDictionary<string, byte> AttributeMethodNames { get; } = new(StringComparer.Ordinal);
+        public ConcurrentDictionary<string, byte> SyntaxReferencedMethodNames { get; } = new(StringComparer.Ordinal);
+        public ConcurrentDictionary<string, byte> EventSubscribedMethodNames { get; } = new(StringComparer.Ordinal);
     }
 
     private static string? GetInvocationMethodName(InvocationExpressionSyntax invocation) {

@@ -144,86 +144,53 @@ public sealed class GraphVisualization : ServiceEntity, IGraphVisualization {
 
     private static string BuildWiki(IndexSnapshot snap) {
         var sb = new System.Text.StringBuilder();
-
         var communities = GraphAnalytics.DetectCommunities(snap);
-        var symbolCount = snap.SymbolsByFqn.Count;
-        var edgeCount = snap.CallEdges.Count;
-
         sb.AppendLine("# Code Architecture Wiki");
         sb.AppendLine();
-        sb.AppendLine($"- **Symbols**: {symbolCount}");
-        sb.AppendLine($"- **Call edges**: {edgeCount}");
+        sb.AppendLine($"- **Symbols**: {snap.SymbolsByFqn.Count}");
+        sb.AppendLine($"- **Call edges**: {snap.CallEdges.Count}");
         sb.AppendLine($"- **Communities**: {communities.Count}");
         sb.AppendLine();
-
         if (communities.Count == 0) {
             sb.AppendLine("> No communities detected. Build the index first.");
             return sb.ToString();
         }
-
         sb.AppendLine("---");
         sb.AppendLine();
+        sb.Append(BuildCommunityTable(communities));
+        sb.AppendLine();
+        sb.AppendLine("---");
+        sb.AppendLine();
+        var communityOf = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var c in communities)
+            foreach (var m in c.Members) communityOf[m] = c.CommunityId;
+        AppendCommunitySections(sb, snap, communities, communityOf);
+        return sb.ToString();
+    }
 
+    private static string BuildCommunityTable(List<CommunityInfo> communities) {
         var communityTable = new MarkdownTableBuilder()
             .WithTitle("Community Overview")
             .AddHeader("#", "Members", "Internal Edges", "External Edges", "Cohesion");
-
         foreach (var c in communities) {
             var total = c.InternalEdges + c.ExternalEdges;
             var cohesion = total > 0 ? (double)c.InternalEdges / total : 0;
-            communityTable.AddRow(
-                c.CommunityId.ToString(),
-                c.MemberCount.ToString(),
-                c.InternalEdges.ToString(),
-                c.ExternalEdges.ToString(),
-                $"{cohesion:P0}");
+            communityTable.AddRow(c.CommunityId.ToString(), c.MemberCount.ToString(), c.InternalEdges.ToString(),
+                c.ExternalEdges.ToString(), $"{cohesion:P0}");
         }
+        return communityTable.Build();
+    }
 
-        sb.Append(communityTable.Build());
-
-        sb.AppendLine();
-        sb.AppendLine("---");
-        sb.AppendLine();
-
-        var communityOf = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var c in communities)
-            foreach (var m in c.Members)
-                communityOf[m] = c.CommunityId;
-
+    private static void AppendCommunitySections(
+        System.Text.StringBuilder sb, IndexSnapshot snap, List<CommunityInfo> communities,
+        Dictionary<string, int> communityOf) {
         for (var i = 0; i < communities.Count; i++) {
             var c = communities[i];
             sb.AppendLine($"## Community {c.CommunityId} ({c.MemberCount} members)");
             sb.AppendLine();
-
-            var typeGroups = new Dictionary<SymbolKind, List<SymbolInfo>>();
-            foreach (var fqn in c.Members) {
-                if (snap.SymbolsByFqn.TryGetValue(fqn, out var sym)) {
-                    if (!typeGroups.TryGetValue(sym.Kind, out var list)) {
-                        list = [];
-                        typeGroups[sym.Kind] = list;
-                    }
-                    list.Add(sym);
-                }
-            }
-
-            if (typeGroups.Count > 0) {
-                foreach (var (kind, syms) in typeGroups.OrderBy(k => k.Key.ToString())) {
-                    sb.AppendLine($"### {kind}s ({syms.Count})");
-                    sb.AppendLine();
-                    foreach (var sym in syms.OrderBy(s => s.FullyQualifiedName)) {
-                        var shortFile = ShortenPath(sym.FilePath);
-                        sb.AppendLine($"- `{sym.Name}` — {shortFile}:{sym.StartLine}");
-                    }
-                    sb.AppendLine();
-                }
-            } else {
-                sb.AppendLine("> No symbol details available for this community.");
-                sb.AppendLine();
-            }
-
+            AppendCommunitySymbols(sb, snap, c);
             if (c.ExternalEdges > 0) {
                 var deps = BuildExternalDeps(c, snap, communityOf);
-
                 if (deps.Count > 0) {
                     sb.AppendLine("**Dependencies on other communities:**");
                     sb.AppendLine();
@@ -233,14 +200,38 @@ public sealed class GraphVisualization : ServiceEntity, IGraphVisualization {
                     sb.AppendLine();
                 }
             }
-
             if (i < communities.Count - 1) {
                 sb.AppendLine("---");
                 sb.AppendLine();
             }
         }
+    }
 
-        return sb.ToString();
+    private static void AppendCommunitySymbols(System.Text.StringBuilder sb, IndexSnapshot snap, CommunityInfo c) {
+        var typeGroups = new Dictionary<SymbolKind, List<SymbolInfo>>();
+        foreach (var fqn in c.Members) {
+            if (snap.SymbolsByFqn.TryGetValue(fqn, out var sym)) {
+                if (!typeGroups.TryGetValue(sym.Kind, out var list)) {
+                    list = [];
+                    typeGroups[sym.Kind] = list;
+                }
+                list.Add(sym);
+            }
+        }
+        if (typeGroups.Count == 0) {
+            sb.AppendLine("> No symbol details available for this community.");
+            sb.AppendLine();
+            return;
+        }
+        foreach (var (kind, syms) in typeGroups.OrderBy(k => k.Key.ToString())) {
+            sb.AppendLine($"### {kind}s ({syms.Count})");
+            sb.AppendLine();
+            foreach (var sym in syms.OrderBy(s => s.FullyQualifiedName)) {
+                var shortFile = ShortenPath(sym.FilePath);
+                sb.AppendLine($"- `{sym.Name}` — {shortFile}:{sym.StartLine}");
+            }
+            sb.AppendLine();
+        }
     }
 
     private static string ShortenPath(string filePath) {

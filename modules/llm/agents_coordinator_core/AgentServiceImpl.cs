@@ -496,16 +496,9 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
         var sessionId = options.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
 
-        var metadata = await _deps.TranscriptService.LoadMetadataAsync(sessionId, options.AgentId, cancellationToken).ConfigureAwait(false);
-        if (metadata is null)
-            throw new InvalidOperationException($"[AGT015] 代理元数据不存在: {options.AgentId}");
-
-        var transcript = await _deps.TranscriptService.LoadTranscriptAsync(sessionId, options.AgentId, cancellationToken).ConfigureAwait(false);
-        if (!transcript.Any())
-            throw new InvalidOperationException($"[AGT016] 代理对话记录为空: {options.AgentId}");
+        var (metadata, transcript) = await LoadResumeContextAsync(sessionId, options.AgentId, cancellationToken).ConfigureAwait(false);
 
         var chatHistory = TranscriptConverter.ToMessageListWithNewPrompt(transcript.ToList(), options.NewPrompt);
-
         var profile = metadata.Variant.HasValue || metadata.Role != default
             ? _roleRegistry.GetProfile(metadata.Role, metadata.Variant)
             : null;
@@ -536,39 +529,59 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
         var description = $"Resume: {metadata.Description}";
         var subAgent = await _lifecycleManager.SpawnSubAgentAsync(description, subOptions, cancellationToken).ConfigureAwait(false);
-
-        if (subAgent.Context is not null) {
-            subAgent.Context.ParentAgentId = _subAgentContextAccessor.Current?.AgentId;
-            subAgent.Context.SessionId = sessionId;
-        }
-
-        await AppendTranscriptEntryAsync(subAgent.ObjectId.UniqueId, "system", $"[RESUME from {options.AgentId}]", cancellationToken).ConfigureAwait(false);
-        await AppendTranscriptEntryAsync(subAgent.ObjectId.UniqueId, "user", options.NewPrompt, cancellationToken).ConfigureAwait(false);
+        BindResumedAgentContext(subAgent, sessionId);
+        await AppendResumeEntriesAsync(subAgent, options, cancellationToken).ConfigureAwait(false);
 
         var tcs = TcsFactory.Create<JoinCode.Abstractions.Interfaces.AgentResult>();
         UpdateRuntimeState(subAgent.ObjectId.UniqueId, s => s with { CompletionSource = tcs });
         _runtime.StartTimer.Record(subAgent.ObjectId.UniqueId, _clock.GetUtcNow());
 
-        if (options.RunInBackground) {
-            var backgroundCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            UpdateRuntimeState(subAgent.ObjectId.UniqueId, s => s with { BackgroundCts = backgroundCts });
-
-            _backgroundTaskActor.Tell(new BackgroundTaskCommand($"ResumeBackgroundAgent-{subAgent.ObjectId.UniqueId}", ct => RunBackgroundAgentAsync(subAgent, tcs, ct)));
-            ScheduleSubAgentExpiryProbe(subAgent);
-
-            _logger?.LogInformation("[AgentServiceImpl] 恢复的代理 {NewAgentId} 已启动 (从 {OriginalAgentId} 恢复)", subAgent.ObjectId.UniqueId, options.AgentId);
-
-            return MapToAgentInfo(subAgent);
-        }
+        if (options.RunInBackground)
+            return StartResumedAgentBackground(subAgent, tcs, cancellationToken, options.AgentId);
 
         var result = await _lifecycleManager.ExecuteAsync(subAgent, cancellationToken).ConfigureAwait(false);
-
         var agentResult = MapToResult(result);
         tcs.SetResult(agentResult);
-
         FireAgentCompleted(subAgent, agentResult);
-
         return MapToAgentInfo(subAgent, result);
+    }
+
+    private async Task<(JoinCode.Abstractions.Interfaces.AgentMetadata Metadata, IEnumerable<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> Transcript)> LoadResumeContextAsync(
+        string sessionId, string agentId, CancellationToken cancellationToken) {
+        var transcriptService = _deps.TranscriptService
+            ?? throw new InvalidOperationException("[AGT009] IAgentTranscriptService 未注册，无法恢复代理");
+        var metadata = await transcriptService.LoadMetadataAsync(sessionId, agentId, cancellationToken).ConfigureAwait(false);
+        if (metadata is null)
+            throw new InvalidOperationException($"[AGT015] 代理元数据不存在: {agentId}");
+
+        var transcript = await transcriptService.LoadTranscriptAsync(sessionId, agentId, cancellationToken).ConfigureAwait(false);
+        if (!transcript.Any())
+            throw new InvalidOperationException($"[AGT016] 代理对话记录为空: {agentId}");
+        return (metadata, transcript);
+    }
+
+    private void BindResumedAgentContext(IAgent subAgent, string sessionId) {
+        if (subAgent.Context is not null) {
+            subAgent.Context.ParentAgentId = _subAgentContextAccessor.Current?.AgentId;
+            subAgent.Context.SessionId = sessionId;
+        }
+    }
+
+    private JoinCode.Abstractions.Interfaces.AgentInfo StartResumedAgentBackground(
+        IAgent subAgent, TaskCompletionSource<JoinCode.Abstractions.Interfaces.AgentResult> tcs,
+        CancellationToken cancellationToken, string originalAgentId) {
+        var backgroundCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        UpdateRuntimeState(subAgent.ObjectId.UniqueId, s => s with { BackgroundCts = backgroundCts });
+        _backgroundTaskActor.Tell(new BackgroundTaskCommand($"ResumeBackgroundAgent-{subAgent.ObjectId.UniqueId}", ct => RunBackgroundAgentAsync(subAgent, tcs, ct)));
+        ScheduleSubAgentExpiryProbe(subAgent);
+        _logger?.LogInformation("[AgentServiceImpl] 恢复的代理 {NewAgentId} 已启动 (从 {OriginalAgentId} 恢复)", subAgent.ObjectId.UniqueId, originalAgentId);
+        return MapToAgentInfo(subAgent);
+    }
+
+    private async Task AppendResumeEntriesAsync(
+        IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResumeOptions options, CancellationToken cancellationToken) {
+        await AppendTranscriptEntryAsync(subAgent.ObjectId.UniqueId, "system", $"[RESUME from {options.AgentId}]", cancellationToken).ConfigureAwait(false);
+        await AppendTranscriptEntryAsync(subAgent.ObjectId.UniqueId, "user", options.NewPrompt, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

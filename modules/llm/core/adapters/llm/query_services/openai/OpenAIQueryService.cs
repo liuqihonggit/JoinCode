@@ -73,28 +73,13 @@ public class OpenAIQueryService : QueryServiceBase {
         Logger?.LogDebug("[WIRE {CallId}] 流式请求入口 | 消息数={MsgCount}", CallTrace.CurrentId, chatHistory.Count);
         var request = CreateRequest(chatHistory, executionSettings, stream: true, kernel);
         var responseStream = SendStreamingRequestAsync(request, cancellationToken);
-
-        var toolCallAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
-        var isFirstChunk = true;
-        var descRequestAccumulator = new StringBuilder();
-        var lastFinishReason = OpenAIFinishReasonEnumConstants.Stop;
+        var state = new OpenAIStreamState();
 
         await foreach (var chunk in responseStream) {
-            // 最终 usage chunk: choices 为空但包含 usage 字段 —
-            // stream_options.include_usage=true 时, OpenAI API 在最后发送一个仅含 usage 的 chunk
-            // 必须将其转换为 TokenUsage 并通过 metadata["Usage"] 传递给消费者(用于缓存命中分析)
+            // 最终 usage chunk: choices 为空但包含 usage 字段
             if (chunk.Choices.Count == 0) {
                 if (chunk.Usage is null) continue;
-
-                var tokenUsage = BuildTokenUsage(chunk.Usage);
-
-                var usageMetadata = new Dictionary<string, JsonElement> {
-                    ["Id"] = JsonElementHelper.FromString(chunk.Id),
-                    ["FinishReason"] = JsonElementHelper.FromString(lastFinishReason),
-                    ["Created"] = JsonElementHelper.FromInt64(chunk.Created),
-                    ["Usage"] = JsonElementHelper.FromObject(tokenUsage, NativeJsonContext.Default.TokenUsage)
-                };
-                yield return new StreamEvent(MessageRole.Assistant, string.Empty, chunk.Model, usageMetadata, chunk.RawJson);
+                yield return BuildUsageOnlyStreamEvent(chunk, state.LastFinishReason);
                 continue;
             }
 
@@ -103,167 +88,109 @@ public class OpenAIQueryService : QueryServiceBase {
             var role = ConvertRole(choice.Delta?.Role);
 
             // 两阶段工具加载: 检测 tool_description_request → 构建工具描述 → 发送第二次请求
-            // 支持分多 delta 发送: 累积 content,检测累积内容是否包含完整 tool_description_request JSON
             if (!string.IsNullOrEmpty(content))
-                descRequestAccumulator.Append(content);
-            var accumulatedContent = descRequestAccumulator.ToString();
+                state.DescRequestAccumulator.Append(content);
+            var accumulatedContent = state.DescRequestAccumulator.ToString();
             if (kernel != null && accumulatedContent.Contains("tool_description_request") && accumulatedContent.TrimEnd().EndsWith('}')) {
                 Logger?.LogDebug("[WIRE {CallId}] 收到 tool_description_request, 发送第二次请求", CallTrace.CurrentId);
                 var secondRequest = CreateSecondRequestWithDescriptions(request, accumulatedContent, kernel);
                 var secondStream = SendStreamingRequestAsync(secondRequest, cancellationToken);
-                var secondAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
-                var secondFirstChunk = true;
-                var secondLastFinishReason = OpenAIFinishReasonEnumConstants.Stop;
-
-                await foreach (var sc in secondStream) {
-                    if (sc.Choices.Count == 0 && sc.Usage is null) continue;
-                    if (sc.Choices.Count == 0) {
-                        var tu = sc.Usage is { } u ? BuildTokenUsage(u) : new TokenUsage();
-                        var um = new Dictionary<string, JsonElement> {
-                            ["Id"] = JsonElementHelper.FromString(sc.Id),
-                            ["FinishReason"] = JsonElementHelper.FromString(secondLastFinishReason),
-                            ["Created"] = JsonElementHelper.FromInt64(sc.Created),
-                            ["Usage"] = JsonElementHelper.FromObject(tu, NativeJsonContext.Default.TokenUsage)
-                        };
-                        yield return new StreamEvent(MessageRole.Assistant, string.Empty, sc.Model, um, sc.RawJson);
-                        continue;
-                    }
-
-                    var sc2 = sc.Choices[0];
-                    var scContent = sc2.Delta?.Content?.Text ?? string.Empty;
-                    var scRole = ConvertRole(sc2.Delta?.Role);
-
-                    if (sc2.Delta?.ToolCalls != null) {
-                        foreach (var tc in sc2.Delta.ToolCalls)
-                            ProcessToolCallDelta(tc, secondAccumulator);
-                    }
-
-                    if (!string.IsNullOrEmpty(sc2.FinishReason))
-                        secondLastFinishReason = sc2.FinishReason;
-
-                    var scMeta = new Dictionary<string, JsonElement> {
-                        ["Id"] = JsonElementHelper.FromString(sc.Id),
-                        ["FinishReason"] = JsonElementHelper.FromString(sc2.FinishReason),
-                        ["Created"] = JsonElementHelper.FromInt64(sc.Created)
-                    };
-
-                    if (sc.Usage is not null) {
-                        var tu = BuildTokenUsage(sc.Usage);
-                        scMeta["Usage"] = JsonElementHelper.FromObject(tu, NativeJsonContext.Default.TokenUsage);
-                    }
-
-                    if (sc2.Delta?.ReasoningContent != null)
-                        scMeta["reasoning_content"] = JsonElementHelper.FromBoolean(true);
-
-                    var scIsToolCallFinish = sc2.FinishReason is OpenAIFinishReasonEnumConstants.ToolCalls
-                        or OpenAIFinishReasonEnumConstants.Length
-                        or OpenAIFinishReasonEnumConstants.ContentFilter;
-
-                    if (scIsToolCallFinish && secondAccumulator.Count > 0) {
-                        var entries = secondAccumulator
-                            .OrderBy(kv => kv.Key)
-                            .Select(kv => new ToolCallEntry { Id = kv.Value.Id, Name = kv.Value.Name, Arguments = kv.Value.Arguments.ToString() })
-                            .ToList();
-                        scMeta["AllToolCalls"] = ToolCallEntry.ToToolCallsJson(entries);
-                        secondAccumulator.Clear();
-                    }
-
-                    var scStreamContent = sc2.Delta?.ReasoningContent ?? scContent;
-                    if (secondFirstChunk) {
-                        secondFirstChunk = false;
-                        AppendRateLimitHeaders(scMeta);
-                    }
-                    yield return new StreamEvent(scRole, scStreamContent, sc.Model, scMeta, sc.RawJson);
-                }
-
-                if (secondAccumulator.Count > 0) {
-                    var entries = secondAccumulator
-                        .OrderBy(kv => kv.Key)
-                        .Select(kv => new ToolCallEntry { Id = kv.Value.Id, Name = kv.Value.Name, Arguments = kv.Value.Arguments.ToString() })
-                        .ToList();
-                    var flushMeta = new Dictionary<string, JsonElement> {
-                        ["Id"] = JsonElementHelper.FromString("flush2"),
-                        ["FinishReason"] = JsonElementHelper.FromString(secondLastFinishReason),
-                        ["Created"] = JsonElementHelper.FromInt64(0),
-                        ["AllToolCalls"] = ToolCallEntry.ToToolCallsJson(entries)
-                    };
-            yield return new StreamEvent(MessageRole.Assistant, null, null, flushMeta, null);
+                await foreach (var evt in StreamSecondResponseAsync(secondStream).ConfigureAwait(false)) {
+                    yield return evt;
                 }
                 yield break;
             }
 
-            if (choice.Delta?.ToolCalls != null) {
-                foreach (var tc in choice.Delta.ToolCalls)
-                    ProcessToolCallDelta(tc, toolCallAccumulator);
+            yield return BuildChoiceStreamEvent(chunk, choice, content, role, state);
+        }
+    }
+
+    private StreamEvent BuildUsageOnlyStreamEvent(OpenAIChatChunk chunk, string lastFinishReason) {
+        var tokenUsage = chunk.Usage is { } usage ? BuildTokenUsage(usage) : new TokenUsage();
+        var usageMetadata = new Dictionary<string, JsonElement> {
+            ["Id"] = JsonElementHelper.FromString(chunk.Id),
+            ["FinishReason"] = JsonElementHelper.FromString(lastFinishReason),
+            ["Created"] = JsonElementHelper.FromInt64(chunk.Created),
+            ["Usage"] = JsonElementHelper.FromObject(tokenUsage, NativeJsonContext.Default.TokenUsage)
+        };
+        return new StreamEvent(MessageRole.Assistant, string.Empty, chunk.Model, usageMetadata, chunk.RawJson);
+    }
+
+    private StreamEvent BuildChoiceStreamEvent(
+        OpenAIChatChunk chunk, OpenAIChoice choice, string content, MessageRole role, OpenAIStreamState state) {
+        if (choice.Delta?.ToolCalls != null) {
+            foreach (var tc in choice.Delta.ToolCalls)
+                ProcessToolCallDelta(tc, state.ToolCallAccumulator);
+        }
+        var metadata = new Dictionary<string, JsonElement> {
+            ["Id"] = JsonElementHelper.FromString(chunk.Id),
+            ["FinishReason"] = JsonElementHelper.FromString(choice.FinishReason),
+            ["Created"] = JsonElementHelper.FromInt64(chunk.Created)
+        };
+        // 部分供应商(如 DeepSeek)可能在中间 chunk 也带 usage — 合并到 metadata
+        if (chunk.Usage is not null) {
+            var tokenUsage = BuildTokenUsage(chunk.Usage);
+            metadata["Usage"] = JsonElementHelper.FromObject(tokenUsage, NativeJsonContext.Default.TokenUsage);
+        }
+        if (choice.Delta?.ReasoningContent != null) {
+            metadata["reasoning_content"] = JsonElementHelper.FromBoolean(true);
+        }
+        if (!string.IsNullOrEmpty(choice.FinishReason))
+            state.LastFinishReason = choice.FinishReason;
+
+        var isToolCallFinish = choice.FinishReason is OpenAIFinishReasonEnumConstants.ToolCalls
+            or OpenAIFinishReasonEnumConstants.Length
+            or OpenAIFinishReasonEnumConstants.ContentFilter;
+        if (isToolCallFinish && state.ToolCallAccumulator.Count > 0) {
+            metadata["AllToolCalls"] = BuildAllToolCallsElement(state.ToolCallAccumulator);
+            state.ToolCallAccumulator.Clear();
+        }
+        var streamContent = choice.Delta?.ReasoningContent ?? content;
+        if (state.IsFirstChunk) {
+            state.IsFirstChunk = false;
+            AppendRateLimitHeaders(metadata);
+        }
+        return new StreamEvent(role, streamContent, chunk.Model, metadata, chunk.RawJson);
+    }
+
+    private async IAsyncEnumerable<StreamEvent> StreamSecondResponseAsync(IAsyncEnumerable<OpenAIChatChunk> secondStream) {
+        var secondState = new OpenAIStreamState();
+        await foreach (var sc in secondStream) {
+            if (sc.Choices.Count == 0 && sc.Usage is null) continue;
+            if (sc.Choices.Count == 0) {
+                yield return BuildUsageOnlyStreamEvent(sc, secondState.LastFinishReason);
+                continue;
             }
-
-            var metadata = new Dictionary<string, JsonElement> {
-                ["Id"] = JsonElementHelper.FromString(chunk.Id),
-                ["FinishReason"] = JsonElementHelper.FromString(choice.FinishReason),
-                ["Created"] = JsonElementHelper.FromInt64(chunk.Created)
-            };
-
-            // 部分供应商(如 DeepSeek)可能在中间 chunk 也带 usage — 合并到 metadata
-            if (chunk.Usage is not null) {
-                var tokenUsage = BuildTokenUsage(chunk.Usage);
-
-                metadata["Usage"] = JsonElementHelper.FromObject(tokenUsage, NativeJsonContext.Default.TokenUsage);
-            }
-
-            if (choice.Delta?.ReasoningContent != null) {
-                metadata["reasoning_content"] = JsonElementHelper.FromBoolean(true);
-            }
-
-            if (!string.IsNullOrEmpty(choice.FinishReason))
-                lastFinishReason = choice.FinishReason;
-
-            var isToolCallFinish = choice.FinishReason is OpenAIFinishReasonEnumConstants.ToolCalls
-                or OpenAIFinishReasonEnumConstants.Length
-                or OpenAIFinishReasonEnumConstants.ContentFilter;
-
-            if (isToolCallFinish && toolCallAccumulator.Count > 0) {
-                var entries = toolCallAccumulator
-                    .OrderBy(kv => kv.Key)
-                    .Select(kv => new ToolCallEntry {
-                        Id = kv.Value.Id,
-                        Name = kv.Value.Name,
-                        Arguments = kv.Value.Arguments.ToString()
-                    })
-                    .ToList();
-                metadata["AllToolCalls"] = ToolCallEntry.ToToolCallsJson(entries);
-                toolCallAccumulator.Clear();
-            }
-
-            var streamContent = choice.Delta?.ReasoningContent ?? content;
-            if (isFirstChunk) {
-                isFirstChunk = false;
-                var rateLimitHeaders = GetLastRateLimitHeaders();
-                if (rateLimitHeaders != null) {
-                    foreach (var kvp in rateLimitHeaders) {
-                        metadata[$"ratelimit_{kvp.Key}"] = JsonElementHelper.FromString(kvp.Value);
-                    }
-                }
-            }
-            yield return new StreamEvent(role, streamContent, chunk.Model, metadata, chunk.RawJson);
+            var sc2 = sc.Choices[0];
+            var scContent = sc2.Delta?.Content?.Text ?? string.Empty;
+            var scRole = ConvertRole(sc2.Delta?.Role);
+            yield return BuildChoiceStreamEvent(sc, sc2, scContent, scRole, secondState);
         }
 
-        if (toolCallAccumulator.Count > 0) {
-            var entries = toolCallAccumulator
-                .OrderBy(kv => kv.Key)
-                .Select(kv => new ToolCallEntry {
-                    Id = kv.Value.Id,
-                    Name = kv.Value.Name,
-                    Arguments = kv.Value.Arguments.ToString()
-                })
-                .ToList();
+        if (secondState.ToolCallAccumulator.Count > 0) {
             var flushMeta = new Dictionary<string, JsonElement> {
-                ["Id"] = JsonElementHelper.FromString("flush"),
-                ["FinishReason"] = JsonElementHelper.FromString(lastFinishReason),
+                ["Id"] = JsonElementHelper.FromString("flush2"),
+                ["FinishReason"] = JsonElementHelper.FromString(secondState.LastFinishReason),
                 ["Created"] = JsonElementHelper.FromInt64(0),
-                ["AllToolCalls"] = ToolCallEntry.ToToolCallsJson(entries)
+                ["AllToolCalls"] = BuildAllToolCallsElement(secondState.ToolCallAccumulator)
             };
             yield return new StreamEvent(MessageRole.Assistant, null, null, flushMeta, null);
         }
+    }
+
+    private static JsonElement BuildAllToolCallsElement(Dictionary<int, (string Id, string Name, StringBuilder Arguments)> accumulator) {
+        var entries = accumulator
+            .OrderBy(kv => kv.Key)
+            .Select(kv => new ToolCallEntry { Id = kv.Value.Id, Name = kv.Value.Name, Arguments = kv.Value.Arguments.ToString() })
+            .ToList();
+        return ToolCallEntry.ToToolCallsJson(entries);
+    }
+
+    private sealed class OpenAIStreamState {
+        internal Dictionary<int, (string Id, string Name, StringBuilder Arguments)> ToolCallAccumulator { get; } = new();
+        internal StringBuilder DescRequestAccumulator { get; } = new();
+        internal string LastFinishReason { get; set; } = OpenAIFinishReasonEnumConstants.Stop;
+        internal bool IsFirstChunk { get; set; } = true;
     }
 
     #region 请求构建

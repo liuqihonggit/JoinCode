@@ -51,121 +51,90 @@ public partial class McpClientToolHandlers : ServiceEntity {
         [McpToolParameter("Whether to use OAuth authentication", Required = false, DefaultValue = "false")] bool use_oauth = false,
         [McpToolParameter("Authentication config name (from mcp_auth_*)", Required = false)] string? auth_name = null,
         CancellationToken cancellationToken = default) {
-        if (string.IsNullOrWhiteSpace(connection_name)) {
-            return ToolResultBuilder.Error().WithText(L.T(StringKey.ConnectionNameCannotBeEmpty)).Build();
-        }
-
-        if (string.IsNullOrWhiteSpace(endpoint)) {
-            return ToolResultBuilder.Error().WithText(L.T(StringKey.EndpointCannotBeEmpty)).Build();
-        }
-
-        if (_deps.ServerStateManager?.IsDisabled(connection_name) == true) {
-            return ToolResultBuilder.Error().WithText($"MCP 服务器 '{connection_name}' 已被禁用，请先启用后再连接").Build();
-        }
-
-        if (_clients.ContainsKey(connection_name)) {
-            return ToolResultBuilder.Error().WithText(L.T(StringKey.ConnectionAlreadyExists, connection_name)).Build();
-        }
-
+        if (ValidateConnectInputs(connection_name, endpoint) is { } inputError) return inputError;
         try {
-            var config = BuildBaseConnectionConfig(connection_name, endpoint, transport_type);
-
-            // 优先使用 auth_name 查询已配置的认证
-            if (!string.IsNullOrWhiteSpace(auth_name) && _deps.AuthToolHandlers != null) {
-                if (!_deps.AuthToolHandlers.TryGetAuthConfig(auth_name, out var authConfig)) {
-                    return ToolResultBuilder.Error().WithText(L.T(StringKey.AuthConfigNotFound, auth_name)).Build();
-                }
-                config = new McpServerConnectionConfig {
-                    Name = config.Name,
-                    Endpoint = config.Endpoint,
-                    TransportType = config.TransportType,
-                    Auth = authConfig
-                };
-            } else if (use_oauth && _deps.OAuthService != null) {
-                if (!_deps.OAuthService.IsAuthenticated && !await _deps.OAuthService.StartAuthorizationFlowAsync(cancellationToken).ConfigureAwait(false)) {
-                    return ToolResultBuilder.Error().WithText(L.T(StringKey.OAuthAuthenticationFailed)).Build();
-                }
-
-                var accessToken = await _deps.OAuthService.GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
-                if (string.IsNullOrEmpty(accessToken)) {
-                    return ToolResultBuilder.Error().WithText(L.T(StringKey.CannotGetOAuthAccessToken)).Build();
-                }
-
-                config = new McpServerConnectionConfig {
-                    Name = config.Name,
-                    Endpoint = config.Endpoint,
-                    TransportType = config.TransportType,
-                    Auth = new McpAuthConfig {
-                        Type = McpAuthType.Bearer,
-                        BearerToken = accessToken
-                    }
-                };
-            }
-
+            var (config, authError) = await BuildConnectConfigAsync(connection_name, endpoint, transport_type, use_oauth, auth_name, cancellationToken).ConfigureAwait(false);
+            if (authError is not null) return authError;
             var client = CreateClientByTransport(config, transport_type);
-
             await client.ConnectAsync(cancellationToken).ConfigureAwait(false);
-
             if (!_clients.TryAdd(connection_name, client)) {
                 await client.DisconnectAsync(cancellationToken).ConfigureAwait(false);
                 return ToolResultBuilder.Error().WithText(L.T(StringKey.ConnectionAlreadyExists, connection_name)).Build();
             }
-            var newEntry = new McpConnectionEntry {
-                Name = connection_name,
-                Endpoint = endpoint,
-                TransportType = transport_type,
-                UseOAuth = use_oauth,
-                AuthName = auth_name
-            };
-            while (true) {
-                var current = _connectionConfigs;
-                var updated = current.SetItem(connection_name, newEntry);
-                if (Interlocked.CompareExchange(ref _connectionConfigs, updated, current) == current) break;
-            }
-
-            if (_deps.ElicitationHandler is not null) {
-                client.SetElicitationHandler(_deps.ElicitationHandler);
-            }
-
-            string? syncWarning = null;
-            if (_deps.ToolRegistry is not null) {
-                _deps.ToolRegistry.RegisterRemoteClient(connection_name, client);
-                var syncResult = await _deps.ToolRegistry.SyncRemoteToolsAsync(connection_name, cancellationToken).ConfigureAwait(false);
-                if (!syncResult.Success) {
-                    _logger?.LogWarning("MCP 服务器 '{ConnectionName}' 连接成功但同步工具失败: {Error}", connection_name, syncResult.ErrorMessage);
-                    syncWarning = $"警告：连接已建立，但同步工具失败：{syncResult.ErrorMessage}。可重试 mcp_connect 重新同步，或用 mcp_list_tools 检查。";
-                    _deps.TelemetryService.RecordError("mcp", $"MCP 服务器 '{connection_name}' 连接成功但同步工具失败: {syncResult.ErrorMessage}", new Dictionary<string, string> {
-                        ["operation"] = "mcp_connect",
-                        ["connection"] = connection_name,
-                        ["phase"] = "sync_tools",
-                    });
-                }
-            }
-
+            SaveConnectionEntry(connection_name, endpoint, transport_type, use_oauth, auth_name);
+            if (_deps.ElicitationHandler is not null) client.SetElicitationHandler(_deps.ElicitationHandler);
+            var syncWarning = await SyncRemoteToolsAsync(connection_name, client, cancellationToken).ConfigureAwait(false);
             var responseText = BuildConnectResponse(connection_name, client);
-            if (syncWarning is not null) {
-                responseText = $"{responseText}{Environment.NewLine}{syncWarning}";
-            }
-
+            if (syncWarning is not null) responseText = $"{responseText}{Environment.NewLine}{syncWarning}";
             if (!_isRestoring) {
                 var persistWarning = await SaveStateAsync(cancellationToken).ConfigureAwait(false);
-                if (persistWarning is not null) {
-                    responseText = $"{responseText}{Environment.NewLine}警告：连接配置持久化失败：{persistWarning}";
-                }
+                if (persistWarning is not null) responseText = $"{responseText}{Environment.NewLine}警告：连接配置持久化失败：{persistWarning}";
             }
-
             return ToolResultBuilder.Success().WithText(responseText).Build();
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogError(ex, L.T(StringKey.ConnectMcpServerFailedLog), connection_name);
             _deps.TelemetryService.RecordError("mcp", ex, new Dictionary<string, string> {
                 ["operation"] = "mcp_connect",
                 ["connection"] = connection_name,
-                ["phase"] = "connect",
+                ["transport"] = transport_type,
+                ["endpoint"] = endpoint,
             });
-            var errorResult = ToolExceptionDiagnosticHelper.BuildErrorResult("mcp_connect", ex, _logger, "connection_name", connection_name, "endpoint", endpoint);
-            RecordToolResultErrorTelemetry("mcp_connect", errorResult, connection_name);
-            return errorResult;
+            return ToolResultBuilder.Error().WithText($"Failed to connect to MCP server '{connection_name}': {ex.Message}").Build();
         }
+    }
+
+    private ToolResult? ValidateConnectInputs(string connectionName, string endpoint) {
+        if (string.IsNullOrWhiteSpace(connectionName)) return ToolResultBuilder.Error().WithText(L.T(StringKey.ConnectionNameCannotBeEmpty)).Build();
+        if (string.IsNullOrWhiteSpace(endpoint)) return ToolResultBuilder.Error().WithText(L.T(StringKey.EndpointCannotBeEmpty)).Build();
+        if (_deps.ServerStateManager?.IsDisabled(connectionName) == true)
+            return ToolResultBuilder.Error().WithText($"MCP 服务器 '{connectionName}' 已被禁用，请先启用后再连接").Build();
+        if (_clients.ContainsKey(connectionName)) return ToolResultBuilder.Error().WithText(L.T(StringKey.ConnectionAlreadyExists, connectionName)).Build();
+        return null;
+    }
+
+    private async Task<(McpServerConnectionConfig Config, ToolResult? Error)> BuildConnectConfigAsync(string connectionName, string endpoint, string transportType, bool useOAuth, string? authName, CancellationToken cancellationToken) {
+        var config = BuildBaseConnectionConfig(connectionName, endpoint, transportType);
+        if (!string.IsNullOrWhiteSpace(authName) && _deps.AuthToolHandlers != null) {
+            if (!_deps.AuthToolHandlers.TryGetAuthConfig(authName, out var authConfig))
+                return (config, ToolResultBuilder.Error().WithText(L.T(StringKey.AuthConfigNotFound, authName)).Build());
+            return (WithAuth(config, authConfig), null);
+        }
+        if (useOAuth && _deps.OAuthService != null) {
+            if (!_deps.OAuthService.IsAuthenticated && !await _deps.OAuthService.StartAuthorizationFlowAsync(cancellationToken).ConfigureAwait(false))
+                return (config, ToolResultBuilder.Error().WithText(L.T(StringKey.OAuthAuthenticationFailed)).Build());
+            var accessToken = await _deps.OAuthService.GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(accessToken))
+                return (config, ToolResultBuilder.Error().WithText(L.T(StringKey.CannotGetOAuthAccessToken)).Build());
+            return (WithAuth(config, new McpAuthConfig { Type = McpAuthType.Bearer, BearerToken = accessToken }), null);
+        }
+        return (config, null);
+    }
+
+    private static McpServerConnectionConfig WithAuth(McpServerConnectionConfig config, McpAuthConfig auth) => new() {
+        Name = config.Name, Endpoint = config.Endpoint, TransportType = config.TransportType, Auth = auth
+    };
+
+    private void SaveConnectionEntry(string connectionName, string endpoint, string transportType, bool useOAuth, string? authName) {
+        var newEntry = new McpConnectionEntry {
+            Name = connectionName, Endpoint = endpoint, TransportType = transportType, UseOAuth = useOAuth, AuthName = authName
+        };
+        while (true) {
+            var current = _connectionConfigs;
+            var updated = current.SetItem(connectionName, newEntry);
+            if (Interlocked.CompareExchange(ref _connectionConfigs, updated, current) == current) break;
+        }
+    }
+
+    private async Task<string?> SyncRemoteToolsAsync(string connectionName, IMcpClient client, CancellationToken cancellationToken) {
+        if (_deps.ToolRegistry is null) return null;
+        _deps.ToolRegistry.RegisterRemoteClient(connectionName, client);
+        var syncResult = await _deps.ToolRegistry.SyncRemoteToolsAsync(connectionName, cancellationToken).ConfigureAwait(false);
+        if (syncResult.Success) return null;
+        _logger?.LogWarning("MCP 服务器 '{ConnectionName}' 连接成功但同步工具失败: {Error}", connectionName, syncResult.ErrorMessage);
+        _deps.TelemetryService.RecordError("mcp", $"MCP 服务器 '{connectionName}' 连接成功但同步工具失败: {syncResult.ErrorMessage}", new Dictionary<string, string> {
+            ["operation"] = "mcp_connect", ["connection"] = connectionName, ["phase"] = "sync_tools",
+        });
+        return $"警告：连接已建立，但同步工具失败：{syncResult.ErrorMessage}。可重试 mcp_connect 重新同步，或用 mcp_list_tools 检查。";
     }
 
     /// <summary>

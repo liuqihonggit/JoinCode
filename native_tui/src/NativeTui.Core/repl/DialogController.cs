@@ -35,46 +35,8 @@ internal sealed class DialogController(ReplShell host) {
             return;
         }
 
-        // S8 + P3 — Tab 双重语义（对齐基准 CustomSelect onInputModeToggle）：焦点档带输入框时
-        // 进/出反馈输入态；don't-ask-again 档无输入框 → 退回遍历语义
-        if (key is { Kind: KeyKind.Tab, Shift: false })
+        if (TryHandlePermissionEditKey(key))
         {
-            host._hostState.Permission.OnTab();
-            return;
-        }
-
-        // P3 — 反馈输入态下 Backspace 退格（空串静默，不关闭对话框）
-        if (key.Kind == KeyKind.Backspace)
-        {
-            host._hostState.Permission.TrimFeedbackTail();
-            return;
-        }
-
-        // P3 — 反馈输入态吞掉所有可打印输入（数字 1/2/3 与 y/n 快捷选档此时属于正文，不能误触）
-        if (host._hostState.Permission.FeedbackInputActive && !key.Ctrl && key.Kind is KeyKind.Char or KeyKind.Paste)
-        {
-            host._hostState.Permission.AppendFeedback(key.Input);
-            return;
-        }
-
-        // S8 接线 — Space 切换选中态
-        if (key is { Kind: KeyKind.Char, Input: " ", Ctrl: false, Meta: false })
-        {
-            host._hostState.Permission.ToggleSelection();
-            return;
-        }
-
-        // P4 接线 — Ctrl+E 请求/收起模型解释（懒加载，对齐基准 confirm:toggleExplanation）
-        if (key is { Kind: KeyKind.Char, Input: "e", Ctrl: true, Meta: false })
-        {
-            host.ToggleExplanationRequest();
-            return;
-        }
-
-        // S8 接线 — BackTab 权限模式循环请求（事件转发 CyclePermissionMode 引擎回执通道）
-        if (key.Kind == KeyKind.BackTab)
-        {
-            host._hostState.Permission.RequestModeCycle();
             return;
         }
 
@@ -89,6 +51,54 @@ internal sealed class DialogController(ReplShell host) {
         {
             host.CompletePermission(key.Input == "y" ? PermissionChoice.Allow : PermissionChoice.Deny);
         }
+    }
+
+    private bool TryHandlePermissionEditKey(KeyPress key)
+    {
+        // S8 + P3 — Tab 双重语义（对齐基准 CustomSelect onInputModeToggle）：焦点档带输入框时
+        // 进/出反馈输入态；don't-ask-again 档无输入框 → 退回遍历语义
+        if (key is { Kind: KeyKind.Tab, Shift: false })
+        {
+            host._hostState.Permission.OnTab();
+            return true;
+        }
+
+        // P3 — 反馈输入态下 Backspace 退格（空串静默，不关闭对话框）
+        if (key.Kind == KeyKind.Backspace)
+        {
+            host._hostState.Permission.TrimFeedbackTail();
+            return true;
+        }
+
+        // P3 — 反馈输入态吞掉所有可打印输入（数字 1/2/3 与 y/n 快捷选档此时属于正文，不能误触）
+        if (host._hostState.Permission.FeedbackInputActive && !key.Ctrl && key.Kind is KeyKind.Char or KeyKind.Paste)
+        {
+            host._hostState.Permission.AppendFeedback(key.Input);
+            return true;
+        }
+
+        // S8 接线 — Space 切换选中态
+        if (key is { Kind: KeyKind.Char, Input: " ", Ctrl: false, Meta: false })
+        {
+            host._hostState.Permission.ToggleSelection();
+            return true;
+        }
+
+        // P4 接线 — Ctrl+E 请求/收起模型解释（懒加载，对齐基准 confirm:toggleExplanation）
+        if (key is { Kind: KeyKind.Char, Input: "e", Ctrl: true, Meta: false })
+        {
+            host.ToggleExplanationRequest();
+            return true;
+        }
+
+        // S8 接线 — BackTab 权限模式循环请求（事件转发 CyclePermissionMode 引擎回执通道）
+        if (key.Kind == KeyKind.BackTab)
+        {
+            host._hostState.Permission.RequestModeCycle();
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>

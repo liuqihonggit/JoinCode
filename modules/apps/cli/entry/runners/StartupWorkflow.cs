@@ -92,80 +92,77 @@ internal static class StartupWorkflow {
     internal static async Task<(bool Success, string? ErrorMessage, WorkflowConfig? NewConfig)> PromptAndSaveProviderConfigAsync(WorkflowConfig? config, IFileSystem fs, IProviderDefinitionRegistry registry, CommandLineOptions options) {
         var hint = $"首次使用需要配置 API Key，输入后将保存到 ~/{AppDataConstants.AppDataFolder}/{AppDataConstants.AuthFileName}";
         var provider = ProviderPicker.Show(VendorKind.OpenAi.ToValue(), "未检测到 API Key。", hint, registry); // P1-⑤ 委托枚举
-        if (string.IsNullOrEmpty(provider)) {
-            return (false, null, config);
-        }
+        if (string.IsNullOrEmpty(provider)) return (false, null, config);
 
         var definition = registry.TryGet(provider);
         var displayName = definition?.DisplayName ?? provider;
         var envVarHint = definition?.ApiKeyEnvironmentVariable is not null
             ? $"（也可通过环境变量 {definition.ApiKeyEnvironmentVariable} 设置）"
             : "";
-
         Cli.TerminalHelper.WriteLine();
         Cli.TerminalHelper.WriteLine($"请粘贴 {displayName} 的 API Key{envVarHint}（直接回车退出）: ");
-
-        if (!CanPromptForTrust(options)) {
-            return (false, null, config);
-        }
+        if (!CanPromptForTrust(options)) return (false, null, config);
 
         var apiKey = Cli.TerminalHelper.ReadLine();
-        if (string.IsNullOrWhiteSpace(apiKey)) {
-            return (false, null, config);
-        }
-
+        if (string.IsNullOrWhiteSpace(apiKey)) return (false, null, config);
         apiKey = apiKey.Trim();
 
-        // 多态：通过 IProviderDefinition.RequiresInteractiveEndpoint 消除 `if (provider == "azure")` 硬编码
-        // Azure 覆写为 true + EndpointPromptText + EndpointRequiredMessage；其余 Provider 默认 false
-        string? endpoint = null;
-        if (definition?.RequiresInteractiveEndpoint == true) {
-            Cli.TerminalHelper.WriteLine();
-            Cli.TerminalHelper.WriteLine(definition.EndpointPromptText ?? "请输入 Endpoint:");
-            Cli.TerminalHelper.WriteLine(definition.EndpointRequiredMessage ?? "Endpoint 必填。");
-            endpoint = Cli.TerminalHelper.ReadLine();
-
-            if (string.IsNullOrWhiteSpace(endpoint)) {
-                return (false, definition.EndpointRequiredMessage ?? "Endpoint 必填，配置已取消。", config);
-            }
-
-            if (!Uri.TryCreate(endpoint, UriKind.Absolute, out _)) {
-                return (false, $"Endpoint '{endpoint}' 不是有效的 URI 格式，请输入有效的 URI 地址。", config);
-            }
-
-            endpoint = endpoint.Trim();
-        }
+        if (!TryPromptEndpoint(definition, out var endpoint, out var endpointError))
+            return (false, endpointError, config);
 
         // 多态：通过 IProviderDefinition.SerializeAuthCredentials 序列化凭证
-        // Azure 覆写为 JSON 对象（含 endpoint + apiKey）；其余 Provider 默认直接返回 apiKey
         var credentials = definition?.SerializeAuthCredentials(apiKey, endpoint) ?? apiKey;
+        var newConfig = BuildUpdatedConfig(config, provider, credentials, endpoint, definition);
+        await SaveProviderCredentialsAsync(provider, definition, credentials, endpoint, fs).ConfigureAwait(false);
+        return (true, null, newConfig);
+    }
 
-        // 保存配置到内存 — 一次性构造新 WorkflowConfig，无锁替换引用
-        var newConfig = config;
-        if (config is not null) {
-            var p = config.Provider;
-            var newApiKey = credentials;
-            // 多态：通过 IProviderDefinition.IsCompoundAuthFormat + TryExtractApiKeyFromCompound 解析复合格式
-            if (definition is not null && definition.IsCompoundAuthFormat(credentials)) {
-                newApiKey = definition.TryExtractApiKeyFromCompound(credentials, out var extractedKey) ? extractedKey : credentials;
-            }
-
-            var newEndpoint = endpoint ?? p.Endpoint;
-            if (definition is not null && newEndpoint is null)
-                newEndpoint = definition.DefaultEndpoint;
-
-            newConfig = config with {
-                Provider = p with {
-                    Vendor = provider,
-                    ApiKey = newApiKey,
-                    Endpoint = newEndpoint,
-                    Definition = definition ?? p.Definition,
-                    Protocol = definition is not null ? definition.Protocol.ToValue() : p.Protocol,
-                    ModelId = definition?.DefaultModelId ?? p.ModelId,
-                },
-            };
+    private static bool TryPromptEndpoint(IProviderDefinition? definition, out string? endpoint, out string? errorMessage) {
+        endpoint = null;
+        errorMessage = null;
+        if (definition?.RequiresInteractiveEndpoint != true) return true;
+        // 多态：通过 IProviderDefinition.RequiresInteractiveEndpoint 消除硬编码
+        // Azure 覆写为 true + EndpointPromptText + EndpointRequiredMessage；其余 Provider 默认 false
+        Cli.TerminalHelper.WriteLine();
+        Cli.TerminalHelper.WriteLine(definition.EndpointPromptText ?? "请输入 Endpoint:");
+        Cli.TerminalHelper.WriteLine(definition.EndpointRequiredMessage ?? "Endpoint 必填。");
+        var input = Cli.TerminalHelper.ReadLine();
+        if (string.IsNullOrWhiteSpace(input)) {
+            errorMessage = definition.EndpointRequiredMessage ?? "Endpoint 必填，配置已取消。";
+            return false;
         }
+        if (!Uri.TryCreate(input, UriKind.Absolute, out _)) {
+            errorMessage = $"Endpoint '{input}' 不是有效的 URI 格式，请输入有效的 URI 地址。";
+            return false;
+        }
+        endpoint = input.Trim();
+        return true;
+    }
 
+    private static WorkflowConfig? BuildUpdatedConfig(
+        WorkflowConfig? config, string provider, string credentials, string? endpoint, IProviderDefinition? definition) {
+        if (config is null) return null;
+        var p = config.Provider;
+        var newApiKey = credentials;
+        if (definition is not null && definition.IsCompoundAuthFormat(credentials)) {
+            newApiKey = definition.TryExtractApiKeyFromCompound(credentials, out var extractedKey) ? extractedKey : credentials;
+        }
+        var newEndpoint = endpoint ?? p.Endpoint;
+        if (definition is not null && newEndpoint is null) newEndpoint = definition.DefaultEndpoint;
+        return config with {
+            Provider = p with {
+                Vendor = provider,
+                ApiKey = newApiKey,
+                Endpoint = newEndpoint,
+                Definition = definition ?? p.Definition,
+                Protocol = definition is not null ? definition.Protocol.ToValue() : p.Protocol,
+                ModelId = definition?.DefaultModelId ?? p.ModelId,
+            },
+        };
+    }
+
+    private static async Task SaveProviderCredentialsAsync(
+        string provider, IProviderDefinition? definition, string credentials, string? endpoint, IFileSystem fs) {
         // 多态：通过 IProviderDefinition.IsCompoundAuthFormat + TryExtractApiKeyFromCompound 保存到文件
         if (definition is not null && definition.IsCompoundAuthFormat(credentials)) {
             await ConfigLoader.SaveApiKeyToJccAsync(
@@ -178,10 +175,7 @@ internal static class StartupWorkflow {
         } else {
             await ConfigLoader.SaveApiKeyToJccAsync(provider, credentials, fs).ConfigureAwait(false);
         }
-
         await ConfigLoader.SaveSettingToSettingsJsonAsync("provider", provider, fs).ConfigureAwait(false);
-
-        return (true, null, newConfig);
     }
 
     internal static async Task<bool> CheckWorkspaceTrustAsync(CommandLineOptions options, IFileSystem fs) {

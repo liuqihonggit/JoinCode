@@ -2,6 +2,37 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterSyncEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterSyncEntriesPart1(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart2(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart3(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart4(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart5(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart6(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart7(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart8(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart9(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart10(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart11(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart12(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart13(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart14(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart15(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart16(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart17(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart18(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart19(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart20(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart21(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart22(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart23(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart24(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart25(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart26(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart27(defaultEntries, zhEntries);
+        RegisterSyncEntriesPart28(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterSyncEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === CodeIndexToolHandlers ===
         defaultEntries[StringKey.QueryCannotBeEmpty] = "query cannot be empty";
         defaultEntries[StringKey.NoMatchingSymbols] = "No matching symbols found for '{0}'";
@@ -50,6 +81,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.IndexRebuildComplete] = "Index rebuild complete:";
         defaultEntries[StringKey.UpdatedFiles] = "Updated: {0} files";
         defaultEntries[StringKey.SkippedFiles] = "Skipped: {0} files (unchanged)";
+    }
+
+    private static void RegisterSyncEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         defaultEntries[StringKey.DeletedFiles] = "Deleted: {0} files";
         defaultEntries[StringKey.IndexRebuildFailed] = "Index rebuild failed: {0}";
         defaultEntries[StringKey.CodeIndexStats] = "Code index statistics:";
@@ -87,7 +121,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.LabelTargetFramework] = "Target framework: {0}";
         defaultEntries[StringKey.LabelOutputType] = "Output type: {0}";
         defaultEntries[StringKey.ListProjectsFailed] = "List projects failed: {0}";
+    }
 
+    private static void RegisterSyncEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.QueryCannotBeEmpty] = "query 不能为空";
         zhEntries[StringKey.NoMatchingSymbols] = "未找到匹配 '{0}' 的符号";
         zhEntries[StringKey.FoundSymbolsCount] = "找到 {0} 个符号 ({1}ms):";
@@ -136,6 +172,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.UpdatedFiles] = "更新: {0} 个文件";
         zhEntries[StringKey.SkippedFiles] = "跳过: {0} 个文件（未修改）";
         zhEntries[StringKey.DeletedFiles] = "删除: {0} 个文件";
+    }
+
+    private static void RegisterSyncEntriesPart4(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.IndexRebuildFailed] = "索引重建失败: {0}";
         zhEntries[StringKey.CodeIndexStats] = "代码索引统计:";
         zhEntries[StringKey.StatsFileCount] = "文件数: {0}";
@@ -172,7 +211,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.LabelTargetFramework] = "目标框架: {0}";
         zhEntries[StringKey.LabelOutputType] = "输出类型: {0}";
         zhEntries[StringKey.ListProjectsFailed] = "列出项目失败: {0}";
+    }
 
+    private static void RegisterSyncEntriesPart5(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === LspToolHandlers ===
         defaultEntries[StringKey.LspGotoDefinitionDesc] = "Go to symbol definition location";
         defaultEntries[StringKey.ParamFilePath] = "File path";
@@ -218,7 +259,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.LspOutgoingCallsDesc] = "Find outgoing calls (symbols called by this symbol)";
         defaultEntries[StringKey.NoOutgoingCalls] = "{0} has no outgoing calls";
         defaultEntries[StringKey.OutgoingCallsOf] = "Outgoing calls: {0} ({1} total):";
+    }
 
+    private static void RegisterSyncEntriesPart6(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.LspGotoDefinitionDesc] = "跳转到符号定义位置";
         zhEntries[StringKey.ParamFilePath] = "文件路径";
         zhEntries[StringKey.ParamLine1Based] = "行号（从1开始，与编辑器一致）";
@@ -263,7 +306,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.LspOutgoingCallsDesc] = "查找传出调用（此符号调用了哪些符号）";
         zhEntries[StringKey.NoOutgoingCalls] = "{0} 没有传出调用";
         zhEntries[StringKey.OutgoingCallsOf] = "传出调用: {0} ({1} 个):";
+    }
 
+    private static void RegisterSyncEntriesPart7(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === CodeGenerationToolHandlers ===
         defaultEntries[StringKey.GenerateCsharpCodeDesc] = "Generate C# code from description";
         defaultEntries[StringKey.ParamCodeDescription] = "Code requirement description";
@@ -302,7 +347,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.ParamIncludeCrud] = "是否需要包含 CRUD 操作";
         zhEntries[StringKey.ParamIncludeAuth] = "是否需要包含身份验证";
         zhEntries[StringKey.ApiControllerGenerationFailed] = "API 控制器生成失败: {0}";
+    }
 
+    private static void RegisterSyncEntriesPart8(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === CodeAnalysisToolHandlers ===
         defaultEntries[StringKey.AnalyzeCsharpCodeDesc] = "Analyze C# code quality and provide improvement suggestions";
         defaultEntries[StringKey.ParamCodeToAnalyze] = "C# code to analyze";
@@ -337,7 +384,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.ParamCodeToAudit] = "要审计的 C# 代码";
         zhEntries[StringKey.ParamAuditType] = "审计类型：web, api, desktop, general";
         zhEntries[StringKey.SecurityAuditFailed] = "安全审计失败: {0}";
+    }
 
+    private static void RegisterSyncEntriesPart9(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === AgentSummaryToolHandlers ===
         defaultEntries[StringKey.AgentSummaryHandlerDesc] = "Agent summary tool handler - provides agent execution statistics and analysis";
         defaultEntries[StringKey.GetSystemStatsDesc] = "Get system overall statistics";
@@ -386,6 +435,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.ExecutionDetail] = "{0} Execution detail [{1}]";
         defaultEntries[StringKey.LabelAgent] = "Agent: {0}";
         defaultEntries[StringKey.LabelCreatedTime] = "Created: {0}";
+    }
+
+    private static void RegisterSyncEntriesPart10(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         defaultEntries[StringKey.LabelTaskDescription] = "Task description: {0}";
         defaultEntries[StringKey.ExecutionMetrics] = "{0} Execution metrics:";
         defaultEntries[StringKey.LabelEndTime] = "End time: {0}";
@@ -401,7 +453,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.ConfirmClearHistory] = "Type 'yes' to confirm clearing history records";
         defaultEntries[StringKey.HistoryClearedDays] = "{0} Cleared history older than {1} days";
         defaultEntries[StringKey.HistoryClearedAll] = "{0} Cleared all history (kept running ones)";
+    }
 
+    private static void RegisterSyncEntriesPart11(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.AgentSummaryHandlerDesc] = "代理摘要工具处理器 - 提供代理执行统计和分析功能";
         zhEntries[StringKey.GetSystemStatsDesc] = "获取系统整体统计";
         zhEntries[StringKey.SystemAgentStats] = "{0} 系统代理统计";
@@ -450,6 +504,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.LabelAgent] = "代理: {0}";
         zhEntries[StringKey.LabelCreatedTime] = "创建时间: {0}";
         zhEntries[StringKey.LabelTaskDescription] = "任务描述: {0}";
+    }
+
+    private static void RegisterSyncEntriesPart12(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.ExecutionMetrics] = "{0} 执行指标:";
         zhEntries[StringKey.LabelEndTime] = "结束时间: {0}";
         zhEntries[StringKey.LabelDurationTime] = "持续时间: {0}";
@@ -488,7 +545,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.NoDefaultValue] = " [no default, must provide]";
         defaultEntries[StringKey.UnknownPropertyMustProvide] = "- {0} [unknown property, must provide]";
         defaultEntries[StringKey.MissingRequiredParams] = "Missing required parameters when calling tool '{0}'. Please check and provide the following parameters:\n{1}\n\nIf default values are not satisfied, please pass specific parameters.";
+    }
 
+    private static void RegisterSyncEntriesPart13(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.ToolNotFoundLog] = "工具未找到: {0}";
         zhEntries[StringKey.ToolParamsMissingLog] = "工具参数缺失: {0} - {1}";
         zhEntries[StringKey.ToolExecStartLog] = "开始执行工具: {0}";
@@ -511,7 +570,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.NoDefaultValue] = " [无默认值，必须提供]";
         zhEntries[StringKey.UnknownPropertyMustProvide] = "- {0} [未知属性，必须提供]";
         zhEntries[StringKey.MissingRequiredParams] = "调用工具 '{0}' 时缺少必需参数。请检查并补充以下参数：\n{1}\n\n如果不满足默认值，请传递具体参数。";
+    }
 
+    private static void RegisterSyncEntriesPart14(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === TeamToolHandlers ===
         defaultEntries[StringKey.TeamCreateDesc] = "Create a new team";
         defaultEntries[StringKey.ParamTeamName] = "Team name";
@@ -560,6 +621,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.SenderIdCannotBeEmpty] = "sender_id cannot be empty";
         defaultEntries[StringKey.ContentCannotBeEmpty] = "content cannot be empty";
         defaultEntries[StringKey.TargetAgentIdCannotBeEmpty] = "target_agent_id cannot be empty";
+    }
+
+    private static void RegisterSyncEntriesPart15(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         defaultEntries[StringKey.LabelTeamName] = "Name: {0}";
         defaultEntries[StringKey.LabelTeamDescription] = "Description: {0}";
         defaultEntries[StringKey.LabelMemberCount] = "Member count: {0}";
@@ -567,7 +631,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.TeamLabelCreatedTime] = "Created: {0}";
         defaultEntries[StringKey.LabelLastActivity] = "Last activity: {0}";
         defaultEntries[StringKey.TeamSummaryFormat] = "[{0}] {1} ({2} members) - Last activity: {3}";
+    }
 
+    private static void RegisterSyncEntriesPart16(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.TeamCreateDesc] = "创建新团队";
         zhEntries[StringKey.ParamTeamName] = "团队名称";
         zhEntries[StringKey.ParamTeamDescription] = "团队描述（可选）";
@@ -616,6 +682,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.ContentCannotBeEmpty] = "content 不能为空";
         zhEntries[StringKey.TargetAgentIdCannotBeEmpty] = "target_agent_id 不能为空";
         zhEntries[StringKey.LabelTeamName] = "名称: {0}";
+    }
+
+    private static void RegisterSyncEntriesPart17(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.LabelTeamDescription] = "描述: {0}";
         zhEntries[StringKey.LabelMemberCount] = "成员数: {0}";
         zhEntries[StringKey.LabelMembers] = "成员: {0}";
@@ -647,7 +716,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.VerificationAspectFailed] = "Verification failed: {0}";
         defaultEntries[StringKey.VerificationFailed] = "Verification failed: {0}";
         defaultEntries[StringKey.VerificationAgentErrorLog] = "Error calling VerificationAgent";
+    }
 
+    private static void RegisterSyncEntriesPart18(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.PlanAgentDesc] = "使用计划 Agent 制定任务执行计划";
         zhEntries[StringKey.ParamGoal] = "任务目标或需求描述";
         zhEntries[StringKey.ParamContext] = "上下文信息，可选";
@@ -694,7 +765,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.RegisterPluginSkillFailedLog] = "Failed to register plugin {0} skill: {1}";
 
         zhEntries[StringKey.RegisterPluginSkillFailedLog] = "注册插件 {0} 技能失败: {1}";
+    }
 
+    private static void RegisterSyncEntriesPart19(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === TeamMemorySyncHostedService ===
         defaultEntries[StringKey.TeamMemorySyncStartedLog] = "TeamMemorySyncHostedService started";
         defaultEntries[StringKey.TeamMemorySyncStartFailedLog] = "TeamMemorySyncHostedService start failed, will retry in background";
@@ -744,7 +817,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.InProcessTeammateFailedLog] = "进程内 Teammate {0} 执行失败";
         zhEntries[StringKey.CleanupTeammateAgentFailedLog] = "清理 Teammate {0} 的 Agent 资源失败";
         zhEntries[StringKey.CleanupTeammateAttemptFailedLog] = "尝试清理 Teammate {0} 失败";
+    }
 
+    private static void RegisterSyncEntriesPart20(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === LocalShellTask ===
         defaultEntries[StringKey.LocalShellTaskStartLog] = "Executing local shell task: {0}, command: {1}";
         defaultEntries[StringKey.CommandTimeout] = "Command execution timeout";
@@ -794,7 +869,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.LabelTaskResult] = "- **结果**: {0}";
         zhEntries[StringKey.LabelPossibilities] = "**可能性**:";
         zhEntries[StringKey.ExclusionReasonSuffix] = " ← 排除原因: {0}";
+    }
 
+    private static void RegisterSyncEntriesPart21(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === ToolPortingPlanRunner ===
         defaultEntries[StringKey.PortingPlanStartLog] = "Tool porting parallel plan execution started";
         defaultEntries[StringKey.StartTimeLog] = "Start time: {0} UTC";
@@ -845,7 +922,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.FirstWaveLabel] = "- **第一波任务**: {0} (无依赖，可立即并行启动)";
         zhEntries[StringKey.SecondWaveLabel] = "- **第二波任务**: {0} (条件触发)";
         zhEntries[StringKey.SuggestedAgentsLabel] = "- **建议智能体总数**: {0}";
+    }
 
+    private static void RegisterSyncEntriesPart22(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         defaultEntries[StringKey.FirstWaveImmediateStart] = "## First wave tasks (start immediately)";
         defaultEntries[StringKey.FirstWaveTableHeader] = "| Task | Agents | Priority | Work scope |";
         defaultEntries[StringKey.AgentScopeLabel] = "Agent{0}: {1}";
@@ -889,7 +968,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.Task12Desc] = "Skills and messaging system: SkillTool, SendMessageTool, multi-Agent generation, sub-Agent management";
         defaultEntries[StringKey.TaskStarted] = "Task started";
         defaultEntries[StringKey.TaskCompletedMsg] = "Task completed";
+    }
 
+    private static void RegisterSyncEntriesPart23(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.Task01Desc] = "Agent 调度核心框架：调度器接口、状态管理、生命周期管理、内存快照";
         zhEntries[StringKey.Task03Desc] = "MCP 工具互操作体系：MCP客户端、认证、资源管理、折叠分类";
         zhEntries[StringKey.Task04Desc] = "任务生命周期管理：创建、获取、列出、更新、停止、输出";
@@ -929,7 +1010,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.RemoveTaskDepFailedLog] = "移除任务依赖失败: {0}";
         zhEntries[StringKey.DeleteTaskFileFailedLog] = "删除任务文件失败: {0}";
         zhEntries[StringKey.TaskListResetLog] = "任务列表已重置，最高ID: {0}";
+    }
 
+    private static void RegisterSyncEntriesPart24(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === TaskExecutor ===
         defaultEntries[StringKey.StartTaskLog] = "Starting task: {0} (requires {1} agents)";
         defaultEntries[StringKey.TaskCancelledMsg] = "Task cancelled";
@@ -964,7 +1047,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.MergedOutputTitle] = "=== Merged output ===";
         defaultEntries[StringKey.MultiAgentResultTitle] = "Collaboration results from multiple agents:";
         defaultEntries[StringKey.AgentContributionHeader] = "--- Agent {0}'s contribution ---";
+    }
 
+    private static void RegisterSyncEntriesPart25(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.StartTaskLog] = "启动任务: {0} (需要 {1} 个智能体)";
         zhEntries[StringKey.TaskCancelledMsg] = "任务被取消";
         zhEntries[StringKey.TaskCancelledLog] = "任务被取消: {0}";
@@ -1013,7 +1098,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.ExecCancelledLog] = "执行被取消";
         zhEntries[StringKey.ParallelPlanCompleteLog] = "并行计划执行完成。完成率: {0:F1}%";
         zhEntries[StringKey.DepsMetTaskReadyLog] = "依赖满足，任务 {0} 现在可以启动";
+    }
 
+    private static void RegisterSyncEntriesPart26(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === AgentTaskResult ===
         defaultEntries[StringKey.AgentTaskResultFormat] = "[{0}] Task {1} (Agent: {2}, Duration: {3}ms)";
 
@@ -1049,7 +1136,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.MonitorMcpTaskExecutorNotRegistered] = "MonitorMcpTaskExecutor 未注册";
         zhEntries[StringKey.LocalShellTaskExecutorNotRegistered] = "LocalShellTaskExecutor 未注册";
         zhEntries[StringKey.InProcessTeammateTaskExecutorNotRegistered] = "InProcessTeammateTaskExecutor 未注册";
+    }
 
+    private static void RegisterSyncEntriesPart27(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === BuiltInAgentToolHandlers (additional) ===
         defaultEntries[StringKey.GeneralAgentDesc] = "Use General Agent to handle various tasks";
         defaultEntries[StringKey.ParamTask] = "Task description";
@@ -1079,7 +1168,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HelpInfo] = "[Help info] ID: {0}";
         defaultEntries[StringKey.LabelDurationMs] = "Duration: {0}ms";
         defaultEntries[StringKey.LabelTokenUsage] = "Token: {0}/{1}";
+    }
 
+    private static void RegisterSyncEntriesPart28(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.GeneralAgentDesc] = "使用通用 Agent 处理各种任务";
         zhEntries[StringKey.ParamTask] = "任务描述";
         zhEntries[StringKey.ParamInput] = "输入内容，可选";

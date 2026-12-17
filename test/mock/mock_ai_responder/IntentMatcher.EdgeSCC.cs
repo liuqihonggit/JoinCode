@@ -4,7 +4,10 @@ namespace MockAiResponder;
 internal static partial class IntentMatcher {
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeSCCIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeSCCIntentPart1(lower) ?? MatchEdgeSCCIntentPart2(lower) ?? MatchEdgeSCCIntentPart3(lower) ?? MatchEdgeSCCIntentPart4(lower) ?? MatchEdgeSCCIntentPart5(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSCCIntentPart1(string lower) {
         if (lower.Contains("scc_1\n")) {
             return ([
                 new ToolCallDto {
@@ -43,7 +46,10 @@ internal static partial class IntentMatcher {
             }
             return (calls, "SCC3: 10 并发工具调用");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSCCIntentPart2(string lower) {
         if (lower.Contains("scc_4\n")) {
             return ([
                 new ToolCallDto {
@@ -94,7 +100,10 @@ internal static partial class IntentMatcher {
                 }
             ], "SCC6: 并发+一个失败");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSCCIntentPart3(string lower) {
         if (lower.Contains("scc_7\n")) {
             return ([
                 new ToolCallDto {
@@ -144,7 +153,10 @@ internal static partial class IntentMatcher {
                 }
             ], "SCC10: 并发写同一文件");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSCCIntentPart4(string lower) {
         if (lower.Contains("scc_11\n")) {
             return ([
                 new ToolCallDto {
@@ -192,7 +204,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo scc16 | head -c 100"}""" }
             }], "SCC16: 内存限制");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSCCIntentPart5(string lower) {
         if (lower.Contains("scc_17\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -230,7 +245,6 @@ internal static partial class IntentMatcher {
                 }
             ], "SCC20: CPU+内存+磁盘混合");
         }
-
-        return (null, "");
+        return null;
     }
 }

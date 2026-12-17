@@ -59,16 +59,7 @@ internal sealed partial class InteractionController {
                 search.Next();
                 return;
             case KeyKind.Backspace:
-                // 8.10 — 空查询退格=取消搜索（基准 useHistorySearch.ts:262-268）
-                if (host._inputState.Input.Text.Length == 0)
-                {
-                    host._hostState.Search = null;
-                    return;
-                }
-
-                host._inputState.Input.Backspace();
-                search.UpdateQuery(host._inputState.Input.Text);
-                host._uiState.ProgrammaticFill = true;
+                HandleSearchBackspace(search);
                 return;
             case KeyKind.Tab:
                 // 8.6 — Tab=接受当前匹配填入不提交（基准 defaultBindings.ts:176 tab → historySearch:accept）
@@ -85,6 +76,20 @@ internal sealed partial class InteractionController {
                 // 模态：其余键吞掉（Home/End/Delete 等编辑能力后续按需开放）
                 return;
         }
+    }
+
+    private void HandleSearchBackspace(HistorySearch search)
+    {
+        // 8.10 — 空查询退格=取消搜索（基准 useHistorySearch.ts:262-268）
+        if (host._inputState.Input.Text.Length == 0)
+        {
+            host._hostState.Search = null;
+            return;
+        }
+
+        host._inputState.Input.Backspace();
+        search.UpdateQuery(host._inputState.Input.Text);
+        host._uiState.ProgrammaticFill = true;
     }
 
     /// <summary>底部操作条渲染项（M8-6 消息操作复制 — 导航态激活挂载于 spinner 之前 / 退出卸载）。</summary>
@@ -111,31 +116,12 @@ internal sealed partial class InteractionController {
             return;
         }
 
+        if (TryHandleCursorNavModifiedArrow(key))
+        {
+            return;
+        }
+
         var items = host._collab.View.Messages.Items;
-        if (key is { Kind: KeyKind.UpArrow, Shift: true, Ctrl: false, Meta: false })
-        {
-            host._inputState.CursorNav.MoveToUserMessage(items, -1);
-            return;
-        }
-
-        if (key is { Kind: KeyKind.DownArrow, Shift: true, Ctrl: false, Meta: false })
-        {
-            host._inputState.CursorNav.MoveToUserMessage(items, 1);
-            return;
-        }
-
-        if (key is { Kind: KeyKind.UpArrow, Ctrl: true, Shift: false, Meta: false })
-        {
-            host._inputState.CursorNav.MoveToEdge(items, first: true);
-            return;
-        }
-
-        if (key is { Kind: KeyKind.DownArrow, Ctrl: true, Shift: false, Meta: false })
-        {
-            host._inputState.CursorNav.MoveToEdge(items, first: false);
-            return;
-        }
-
         switch (key.Kind)
         {
             case KeyKind.UpArrow:
@@ -160,6 +146,36 @@ internal sealed partial class InteractionController {
                 // 模态：其余键吞掉（不进输入缓冲 — 基准光标态 PromptInput 卸载）
                 return;
         }
+    }
+
+    private bool TryHandleCursorNavModifiedArrow(KeyPress key)
+    {
+        var items = host._collab.View.Messages.Items;
+        if (key is { Kind: KeyKind.UpArrow, Shift: true, Ctrl: false, Meta: false })
+        {
+            host._inputState.CursorNav.MoveToUserMessage(items, -1);
+            return true;
+        }
+
+        if (key is { Kind: KeyKind.DownArrow, Shift: true, Ctrl: false, Meta: false })
+        {
+            host._inputState.CursorNav.MoveToUserMessage(items, 1);
+            return true;
+        }
+
+        if (key is { Kind: KeyKind.UpArrow, Ctrl: true, Shift: false, Meta: false })
+        {
+            host._inputState.CursorNav.MoveToEdge(items, first: true);
+            return true;
+        }
+
+        if (key is { Kind: KeyKind.DownArrow, Ctrl: true, Shift: false, Meta: false })
+        {
+            host._inputState.CursorNav.MoveToEdge(items, first: false);
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>光标态 c — 选中项全文复制（MessageCursor.ExtractFullText → 剪贴板委托 +

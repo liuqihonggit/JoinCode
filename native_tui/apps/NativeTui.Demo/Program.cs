@@ -186,25 +186,9 @@ public static class Program
     /// </summary>
     private static int RunBridgeSelftest()
     {
-        var exePath = Environment.ProcessPath;
-        if (exePath is null)
-        {
-            Console.Error.WriteLine("FAIL: 无法定位自身 exe 路径");
-            return 1;
-        }
-
-        var psi = new ProcessStartInfo(exePath, "--bridge-echo-child")
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            StandardOutputEncoding = Encoding.UTF8,
-        };
-        using var process = Process.Start(psi);
+        using var process = StartBridgeEchoChild();
         if (process is null)
         {
-            Console.Error.WriteLine("FAIL: 子进程启动失败");
             return 1;
         }
 
@@ -233,15 +217,7 @@ public static class Program
             failures.Add($"echo-child 退出码 {process.ExitCode}");
         }
 
-        AssertEvent(received, e => e is BridgeEvent.SessionInfo { Version.Length: > 0, PermissionMode.Length: > 0, Cwd.Length: > 0 }, "session_info 握手（版本/权限模式/cwd）", failures);
-        AssertEvent(received, e => e is BridgeEvent.PermissionModeChanged { Mode: "plan" }, "permission_mode_changed 回执 plan", failures);
-        ExpectEvent<BridgeEvent.TurnStarted>(received, failures);
-        ExpectEvent<BridgeEvent.ThinkingStarted>(received, failures);
-        AssertEvent(received, e => e is BridgeEvent.ThinkingEnded { DurationMs: > 0 }, "thinking_ended durationMs>0", failures);
-        ExpectEvent<BridgeEvent.ToolCall>(received, failures);
-        ExpectEvent<BridgeEvent.ToolResult>(received, failures);
-        AssertEvent(received, e => e is BridgeEvent.AssistantMessage { Text.Length: > 0 } am && am.Text.Contains("bridge roundtrip"), "assistant_message 回显提交文本", failures);
-        ExpectEvent<BridgeEvent.TurnCompleted>(received, failures);
+        AssertBridgeEvents(received, failures);
 
         if (failures.Count > 0)
         {
@@ -255,6 +231,45 @@ public static class Program
 
         Console.WriteLine("BRIDGE SELFTEST OK — 跨进程 stdin/stdout 管道 + 行分格 JSON 协议 roundtrip 全部通过");
         return 0;
+    }
+
+    private static Process? StartBridgeEchoChild()
+    {
+        var exePath = Environment.ProcessPath;
+        if (exePath is null)
+        {
+            Console.Error.WriteLine("FAIL: 无法定位自身 exe 路径");
+            return null;
+        }
+
+        var psi = new ProcessStartInfo(exePath, "--bridge-echo-child")
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            StandardOutputEncoding = Encoding.UTF8,
+        };
+        var process = Process.Start(psi);
+        if (process is null)
+        {
+            Console.Error.WriteLine("FAIL: 子进程启动失败");
+        }
+
+        return process;
+    }
+
+    private static void AssertBridgeEvents(List<BridgeEvent> received, List<string> failures)
+    {
+        AssertEvent(received, e => e is BridgeEvent.SessionInfo { Version.Length: > 0, PermissionMode.Length: > 0, Cwd.Length: > 0 }, "session_info 握手（版本/权限模式/cwd）", failures);
+        AssertEvent(received, e => e is BridgeEvent.PermissionModeChanged { Mode: "plan" }, "permission_mode_changed 回执 plan", failures);
+        ExpectEvent<BridgeEvent.TurnStarted>(received, failures);
+        ExpectEvent<BridgeEvent.ThinkingStarted>(received, failures);
+        AssertEvent(received, e => e is BridgeEvent.ThinkingEnded { DurationMs: > 0 }, "thinking_ended durationMs>0", failures);
+        ExpectEvent<BridgeEvent.ToolCall>(received, failures);
+        ExpectEvent<BridgeEvent.ToolResult>(received, failures);
+        AssertEvent(received, e => e is BridgeEvent.AssistantMessage { Text.Length: > 0 } am && am.Text.Contains("bridge roundtrip"), "assistant_message 回显提交文本", failures);
+        ExpectEvent<BridgeEvent.TurnCompleted>(received, failures);
     }
 
     /// <summary>断言事件序列包含指定类型。</summary>
@@ -395,62 +410,8 @@ public static class Program
             };
             var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { Commands = commands, ShellCompleter = completer });
             shell.SeedContent();
-
-            // 进 bash mode：空输入 + !
-            shell.HandleKey(new ConsoleKeyInfo('!', ConsoleKey.None, false, false, false));
-            if (shell.InputMode != InputMode.Bash)
-            {
-                failures.Add("进 bash mode: 期望 Bash 实际 " + shell.InputMode);
-            }
-
-            // 输入 g 触发补全
-            shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
-            if (shell.ShellSuggestions is null || shell.ShellSuggestions.Count == 0)
-            {
-                failures.Add("输入 g: 期望 shell 建议激活");
-            }
-            else if (!shell.ShellSuggestions.Any(s => s.Name == "git") || !shell.ShellSuggestions.Any(s => s.Name == "grep"))
-            {
-                failures.Add("输入 g: 期望建议含 git+grep");
-            }
-
-            // Esc 关闭建议
-            shell.HandleKey(new ConsoleKeyInfo('\x1b', ConsoleKey.Escape, false, false, false));
-            if (shell.ShellSuggestions is not null)
-            {
-                failures.Add("Esc: 期望建议关闭");
-            }
-
-            if (shell.InputMode != InputMode.Bash)
-            {
-                failures.Add("Esc 后: 期望仍 Bash mode（非空输入 Esc 只关建议不退 mode）");
-            }
-
-            // Backspace 清输入后重新输入 g + Tab 接受
-            shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('\t', ConsoleKey.Tab, false, false, false));
-            if (shell.Input.Text != "git ")
-            {
-                failures.Add("Tab 接受: 期望输入 'git ' 实际 '" + shell.Input.Text + "'");
-            }
-
-            // 清输入退 prompt mode（Backspace 删 "git " → 空输入 Esc 退 mode）
-            shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('\x1b', ConsoleKey.Escape, false, false, false));
-            if (shell.InputMode != InputMode.Prompt)
-            {
-                failures.Add("退 prompt mode: 期望 Prompt 实际 " + shell.InputMode);
-            }
-
-            shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
-            if (shell.ShellSuggestions is not null)
-            {
-                failures.Add("prompt mode: 期望 shell 建议不激活");
-            }
+            CheckBashModeAndSuggestions(shell, failures);
+            CheckTabAcceptAndReturnPrompt(shell, failures);
         }
         finally
         {
@@ -459,16 +420,61 @@ public static class Program
 
         if (failures.Count > 0)
         {
-            foreach (var f in failures)
-            {
-                Console.Error.WriteLine("FAIL: " + f);
-            }
-
+            foreach (var f in failures) Console.Error.WriteLine("FAIL: " + f);
             return 1;
         }
 
         Console.WriteLine("SELFTEST-BASH OK — bash mode shell 补全链路通过（进 mode + 建议激活 + Esc 关闭 + Tab 接受 + prompt 不激活）");
         return 0;
+    }
+
+    private static void CheckBashModeAndSuggestions(ReplShell shell, List<string> failures)
+    {
+        // 进 bash mode：空输入 + !
+        shell.HandleKey(new ConsoleKeyInfo('!', ConsoleKey.None, false, false, false));
+        if (shell.InputMode != InputMode.Bash)
+        {
+            failures.Add("进 bash mode: 期望 Bash 实际 " + shell.InputMode);
+        }
+
+        // 输入 g 触发补全
+        shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
+        if (shell.ShellSuggestions is null || shell.ShellSuggestions.Count == 0)
+        {
+            failures.Add("输入 g: 期望 shell 建议激活");
+        }
+        else if (!shell.ShellSuggestions.Any(s => s.Name == "git") || !shell.ShellSuggestions.Any(s => s.Name == "grep"))
+        {
+            failures.Add("输入 g: 期望建议含 git+grep");
+        }
+
+        // Esc 关闭建议
+        shell.HandleKey(new ConsoleKeyInfo('\x1b', ConsoleKey.Escape, false, false, false));
+        if (shell.ShellSuggestions is not null) failures.Add("Esc: 期望建议关闭");
+        if (shell.InputMode != InputMode.Bash) failures.Add("Esc 后: 期望仍 Bash mode（非空输入 Esc 只关建议不退 mode）");
+    }
+
+    private static void CheckTabAcceptAndReturnPrompt(ReplShell shell, List<string> failures)
+    {
+        // Backspace 清输入后重新输入 g + Tab 接受
+        shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('\t', ConsoleKey.Tab, false, false, false));
+        if (shell.Input.Text != "git ") failures.Add("Tab 接受: 期望输入 'git ' 实际 '" + shell.Input.Text + "'");
+
+        // 清输入退 prompt mode（Backspace 删 "git " → 空输入 Esc 退 mode）
+        shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('\x1b', ConsoleKey.Escape, false, false, false));
+        if (shell.InputMode != InputMode.Prompt)
+        {
+            failures.Add("退 prompt mode: 期望 Prompt 实际 " + shell.InputMode);
+        }
+
+        shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
+        if (shell.ShellSuggestions is not null) failures.Add("prompt mode: 期望 shell 建议不激活");
     }
 
     /// <summary>inline 渲染链路：首帧逐行写（不清屏）+ 增长 append + 零变化零输出。</summary>

@@ -147,16 +147,8 @@ public class AgentBase : Entity, IAgent {
         Status = TaskExecutionStatus.Running;
         _executionCount++;
 
-        if (_executionCount > Options.MaxIterations) {
-            _logger?.LogWarning("[Agent {AgentId}] 已达最大迭代次数 {MaxIterations},停止执行", UniqueId, Options.MaxIterations);
-            CompletedAt = _clock.GetUtcNow();
-            Status = TaskExecutionStatus.Completed;
-            return new SubAgentResult {
-                AgentId = UniqueId,
-                IsSuccess = true,
-                Output = $"已达最大迭代次数 {Options.MaxIterations}",
-                ExecutionTimeMs = 0,
-            };
+        if (TryBuildMaxIterationsResult() is { } maxResult) {
+            return maxResult;
         }
 
         if (Context is not null) {
@@ -168,115 +160,130 @@ public class AgentBase : Entity, IAgent {
 
         try {
             _logger?.LogInformation(AgentCoordinatorConstants.LogMessages.SubAgentStartExecute, AgentCoordinatorConstants.LogMessages.SubAgentPrefix, UniqueId, _executionCount);
-
             var prompt = BuildPrompt();
-
-            MessageList chatHistory;
-            if (Options.InitialMessageList is not null && Options.InitialMessageList.Count > 0) {
-                chatHistory = Options.InitialMessageList;
-            } else {
-                chatHistory = new MessageList();
-                var systemPrompt = Descriptor.SystemPrompt ?? Options.SystemPrompt;
-                var systemMessage = string.IsNullOrWhiteSpace(systemPrompt)
-                    ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Descriptor.Task)
-                    : systemPrompt;
-                chatHistory.AddSystemMessage(systemMessage);
-            }
-
+            var chatHistory = BuildExecuteChatHistory();
             ChatHistory = chatHistory;
-            DrainPendingUserInputs(chatHistory);
-
-            if (!string.IsNullOrWhiteSpace(Options.InitialPrompt)) {
-                chatHistory.AddUserMessage(Options.InitialPrompt);
-            }
-
-            // 每轮重注入 criticalSystemReminder — 对齐 TS 原版 re-injected at every user turn
-            // 作为 user message 注入到消息流,保持紧迫感(如 verification agent 的 "CRITICAL: VERIFICATION-ONLY")
-            if (!string.IsNullOrWhiteSpace(Options.CriticalSystemReminder)) {
-                chatHistory.AddUserMessage(Options.CriticalSystemReminder);
-            }
 
             var responseBuilder = new StringBuilder();
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-
             var queryOptions = BuildChatOptions();
 
             await foreach (var chunk in _queryEngine.QueryAsync(prompt, chatHistory, queryOptions, linkedToken)) {
-                if (Status == TaskExecutionStatus.Paused) {
-                    _logger?.LogInformation("[{AgentType} {AgentId}] 进入暂停等待状态", GetType().Name, UniqueId);
-                    var pauseStart = _clock.GetUtcNow();
-
-                    try {
-                        await WaitWhilePausedAsync(linkedToken).ConfigureAwait(false);
-
-                        var pauseDuration = _clock.GetUtcNow() - pauseStart;
-                        _logger?.LogInformation("[{AgentType} {AgentId}] 暂停结束，等待时长 {PauseDurationMs}ms", GetType().Name, UniqueId, pauseDuration.TotalMilliseconds);
-                    } catch (TimeoutException) {
-                        _logger?.LogWarning("[{AgentType} {AgentId}] 暂停等待超时（5秒），自动恢复执行", GetType().Name, UniqueId);
-                        ForceResumeAfterPauseTimeout();
-                    }
-                }
-
-                if (chunk.Type == AgentStreamChunkType.Content) {
-                    responseBuilder.Append(chunk.Content);
-                } else if (chunk.Type == AgentStreamChunkType.Complete && chunk.CacheSafeParams is not null) {
-                    _lastCacheSafeParams = chunk.CacheSafeParams;
-                    if (Context is not null) {
-                        Context.CacheSafeParams = chunk.CacheSafeParams;
-                    }
-                }
+                await ProcessExecuteChunkAsync(chunk, responseBuilder, linkedToken).ConfigureAwait(false);
             }
 
-            stopwatch.Stop();
-            CompletedAt = _clock.GetUtcNow();
-            Status = TaskExecutionStatus.Completed;
-
-            if (Context is not null) {
-                Context.CompletedAt = CompletedAt;
-                Context.Status = AgentStatus.Completed;
-            }
-
-            var output = responseBuilder.ToString();
-
-
-            _logger?.LogInformation("[Agent {AgentId}] 任务执行完成，耗时{ElapsedMs}ms", UniqueId, stopwatch.ElapsedMilliseconds);
-
-            return new SubAgentResult {
-                AgentId = UniqueId,
-                IsSuccess = true,
-                Output = output,
-                ExecutionTimeMs = stopwatch.ElapsedMilliseconds,
-                CacheSafeParams = _lastCacheSafeParams
-            };
+            return CompleteExecute(responseBuilder, stopwatch);
         } catch (OperationCanceledException) {
-            CompletedAt = _clock.GetUtcNow();
-            Status = TaskExecutionStatus.Cancelled;
-
-            if (Context is not null) {
-                Context.CompletedAt = CompletedAt;
-                Context.Status = AgentStatus.Stopped;
-            }
-
+            MarkExecutionTerminal(TaskExecutionStatus.Cancelled, AgentStatus.Stopped);
             throw;
         } catch (Exception ex) {
-            CompletedAt = _clock.GetUtcNow();
-            Status = TaskExecutionStatus.Failed;
-
-
-            if (Context is not null) {
-                Context.CompletedAt = CompletedAt;
-                Context.Status = AgentStatus.Failed;
-            }
-
-            _logger?.LogError(ex, "[Agent {AgentId}] 任务执行失败", UniqueId);
-
-            return new SubAgentResult {
-                AgentId = UniqueId,
-                IsSuccess = false,
-                Output = string.Empty,
-                Error = ex.Message
-            };
+            return FailExecute(ex);
         }
+    }
+
+    private SubAgentResult? TryBuildMaxIterationsResult() {
+        if (_executionCount <= Options.MaxIterations) {
+            return null;
+        }
+        _logger?.LogWarning("[Agent {AgentId}] 已达最大迭代次数 {MaxIterations},停止执行", UniqueId, Options.MaxIterations);
+        CompletedAt = _clock.GetUtcNow();
+        Status = TaskExecutionStatus.Completed;
+        return new SubAgentResult {
+            AgentId = UniqueId,
+            IsSuccess = true,
+            Output = $"已达最大迭代次数 {Options.MaxIterations}",
+            ExecutionTimeMs = 0,
+        };
+    }
+
+    private MessageList BuildExecuteChatHistory() {
+        MessageList chatHistory;
+        if (Options.InitialMessageList is not null && Options.InitialMessageList.Count > 0) {
+            chatHistory = Options.InitialMessageList;
+        } else {
+            chatHistory = new MessageList();
+            var systemPrompt = Descriptor.SystemPrompt ?? Options.SystemPrompt;
+            var systemMessage = string.IsNullOrWhiteSpace(systemPrompt)
+                ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Descriptor.Task)
+                : systemPrompt;
+            chatHistory.AddSystemMessage(systemMessage);
+        }
+
+        DrainPendingUserInputs(chatHistory);
+
+        if (!string.IsNullOrWhiteSpace(Options.InitialPrompt)) {
+            chatHistory.AddUserMessage(Options.InitialPrompt);
+        }
+        // 每轮重注入 criticalSystemReminder — 对齐 TS 原版 re-injected at every user turn
+        // 作为 user message 注入到消息流,保持紧迫感(如 verification agent 的 "CRITICAL: VERIFICATION-ONLY")
+        if (!string.IsNullOrWhiteSpace(Options.CriticalSystemReminder)) {
+            chatHistory.AddUserMessage(Options.CriticalSystemReminder);
+        }
+        return chatHistory;
+    }
+
+    private async Task ProcessExecuteChunkAsync(JoinCode.Abstractions.LLM.Execution.QueryStreamChunk chunk, StringBuilder responseBuilder, CancellationToken linkedToken) {
+        if (Status == TaskExecutionStatus.Paused) {
+            _logger?.LogInformation("[{AgentType} {AgentId}] 进入暂停等待状态", GetType().Name, UniqueId);
+            var pauseStart = _clock.GetUtcNow();
+            try {
+                await WaitWhilePausedAsync(linkedToken).ConfigureAwait(false);
+                var pauseDuration = _clock.GetUtcNow() - pauseStart;
+                _logger?.LogInformation("[{AgentType} {AgentId}] 暂停结束，等待时长 {PauseDurationMs}ms", GetType().Name, UniqueId, pauseDuration.TotalMilliseconds);
+            } catch (TimeoutException) {
+                _logger?.LogWarning("[{AgentType} {AgentId}] 暂停等待超时（5秒），自动恢复执行", GetType().Name, UniqueId);
+                ForceResumeAfterPauseTimeout();
+            }
+        }
+
+        if (chunk.Type == AgentStreamChunkType.Content) {
+            responseBuilder.Append(chunk.Content);
+        } else if (chunk.Type == AgentStreamChunkType.Complete && chunk.CacheSafeParams is not null) {
+            _lastCacheSafeParams = chunk.CacheSafeParams;
+            if (Context is not null) {
+                Context.CacheSafeParams = chunk.CacheSafeParams;
+            }
+        }
+    }
+
+    private SubAgentResult CompleteExecute(StringBuilder responseBuilder, System.Diagnostics.Stopwatch stopwatch) {
+        stopwatch.Stop();
+        CompletedAt = _clock.GetUtcNow();
+        Status = TaskExecutionStatus.Completed;
+        if (Context is not null) {
+            Context.CompletedAt = CompletedAt;
+            Context.Status = AgentStatus.Completed;
+        }
+
+        var output = responseBuilder.ToString();
+        _logger?.LogInformation("[Agent {AgentId}] 任务执行完成，耗时{ElapsedMs}ms", UniqueId, stopwatch.ElapsedMilliseconds);
+        return new SubAgentResult {
+            AgentId = UniqueId,
+            IsSuccess = true,
+            Output = output,
+            ExecutionTimeMs = stopwatch.ElapsedMilliseconds,
+            CacheSafeParams = _lastCacheSafeParams
+        };
+    }
+
+    private void MarkExecutionTerminal(TaskExecutionStatus status, AgentStatus agentStatus) {
+        CompletedAt = _clock.GetUtcNow();
+        Status = status;
+        if (Context is not null) {
+            Context.CompletedAt = CompletedAt;
+            Context.Status = agentStatus;
+        }
+    }
+
+    private SubAgentResult FailExecute(Exception ex) {
+        MarkExecutionTerminal(TaskExecutionStatus.Failed, AgentStatus.Failed);
+        _logger?.LogError(ex, "[Agent {AgentId}] 任务执行失败", UniqueId);
+        return new SubAgentResult {
+            AgentId = UniqueId,
+            IsSuccess = false,
+            Output = string.Empty,
+            Error = ex.Message
+        };
     }
 
     /// <summary>
@@ -294,9 +301,7 @@ public class AgentBase : Entity, IAgent {
 
         if (_executionCount > Options.MaxIterations) {
             _logger?.LogWarning("[Agent {AgentId}] 已达最大迭代次数 {MaxIterations},停止执行", UniqueId, Options.MaxIterations);
-            CompletedAt = _clock.GetUtcNow();
-            Status = TaskExecutionStatus.Completed;
-            yield return new AgentStreamChunk { Type = AgentStreamChunkType.Complete, Content = $"已达最大迭代次数 {Options.MaxIterations}", AgentId = UniqueId };
+            yield return BuildMaxIterationsChunk();
             yield break;
         }
 
@@ -306,36 +311,10 @@ public class AgentBase : Entity, IAgent {
         }
 
         using var scope = Context?.EnterScopeWithCwd(Options.WorktreePath);
-
         var prompt = BuildPrompt();
-
-        MessageList chatHistory;
-        if (ContextManager is not null) {
-            chatHistory = await ContextManager.GetMessageListAsync(linkedToken).ConfigureAwait(false);
-            if (chatHistory.Count > 0 && chatHistory[chatHistory.Count - 1].Role == MessageRole.User) {
-                chatHistory.RemoveAt(chatHistory.Count - 1);
-            }
-        } else if (Options.InitialMessageList is not null && Options.InitialMessageList.Count > 0) {
-            chatHistory = Options.InitialMessageList;
-        } else {
-            chatHistory = new MessageList();
-            var systemPrompt = Descriptor.SystemPrompt ?? Options.SystemPrompt;
-            var systemMessage = string.IsNullOrWhiteSpace(systemPrompt)
-                ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Descriptor.Task)
-                : systemPrompt;
-            chatHistory.AddSystemMessage(systemMessage);
-        }
-
+        var chatHistory = await BuildStreamChatHistoryAsync(linkedToken).ConfigureAwait(false);
         DrainPendingUserInputs(chatHistory);
-
-        if (!string.IsNullOrWhiteSpace(Options.InitialPrompt)) {
-            chatHistory.AddUserMessage(Options.InitialPrompt);
-        }
-
-        // 每轮重注入 criticalSystemReminder — 对齐 TS 原版 re-injected at every user turn
-        if (!string.IsNullOrWhiteSpace(Options.CriticalSystemReminder)) {
-            chatHistory.AddUserMessage(Options.CriticalSystemReminder);
-        }
+        AppendStreamPromptMessages(chatHistory);
 
         var responseBuilder = new StringBuilder();
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
@@ -350,90 +329,137 @@ public class AgentBase : Entity, IAgent {
             : _queryEngine.QueryAsync(prompt, chatHistory, linkedToken);
 
         await foreach (var chunk in queryStream.ConfigureAwait(false)) {
-            // TASK063 steer 检查点 — 打断信号置位即跳出当前流（已产出的 chunk 透传收尾，Complete 兜底补发）
             if (_steerRequested) {
                 break;
             }
-
-            if (Status == TaskExecutionStatus.Paused) {
-                try {
-                    await WaitWhilePausedAsync(linkedToken).ConfigureAwait(false);
-                } catch (TimeoutException) {
-                    ForceResumeAfterPauseTimeout();
-                }
-            }
-
-            if (chunk.Type == AgentStreamChunkType.Complete)
-                sawComplete = true;
-
-            if (chunk.Type == AgentStreamChunkType.Content) {
-                responseBuilder.Append(chunk.Content);
-            } else if (chunk.Type == AgentStreamChunkType.Complete && chunk.CacheSafeParams is not null) {
-                _lastCacheSafeParams = chunk.CacheSafeParams;
-                if (Context is not null) {
-                    Context.CacheSafeParams = chunk.CacheSafeParams;
-                }
-            } else if (chunk.Type == AgentStreamChunkType.Error) {
-                succeeded = false;
-                errorMessage = chunk.Content;
-            }
-
+            await HandleStreamPauseAsync(linkedToken).ConfigureAwait(false);
+            UpdateStreamProgress(chunk, responseBuilder, ref succeeded, ref errorMessage, ref sawComplete);
             if (Ports.OutputChannelManager is not null && chunk.Type == AgentStreamChunkType.Content && !string.IsNullOrEmpty(chunk.Content)) {
                 Ports.OutputChannelManager.Write(UniqueId, Options.DisplayName ?? Descriptor.Name, chunk.Content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType.Text);
             }
-
-            yield return new AgentStreamChunk {
-                Type = chunk.Type,
-                Content = chunk.Content,
-                ThinkingContent = chunk.ThinkingContent,
-                ToolName = chunk.ToolName,
-                ToolCallId = chunk.ToolCallId,
-                ToolArguments = chunk.ToolArguments,
-                ToolCallNumber = chunk.ToolCallNumber,
-                ToolResult = chunk.ToolResult,
-                ToolResultText = chunk.ToolResultText,
-                IsToolError = chunk.IsToolError,
-                StructuredPatch = chunk.StructuredPatch,
-                ProgressMessage = chunk.ProgressMessage,
-                ProgressType = chunk.ProgressType,
-                LoopTriggerCount = chunk.LoopTriggerCount,
-                LoopStartIndex = chunk.LoopStartIndex,
-                ExecutionTimeMs = chunk.ExecutionTimeMs,
-                Usage = chunk.Usage,
-                ModelId = chunk.ModelId,
-                StopReason = chunk.StopReason,
-                TotalTurns = chunk.TotalTurns,
-                CostUsd = chunk.CostUsd,
-                StructuredOutput = chunk.StructuredOutput,
-                AgentId = UniqueId
-            };
+            yield return BuildForwardedChunk(chunk);
         }
 
-        LastTurn = new AgentTurnSnapshot(chatHistory, baseCount);
-
-        stopwatch.Stop();
-        CompletedAt = _clock.GetUtcNow();
-        Status = succeeded ? TaskExecutionStatus.Completed : TaskExecutionStatus.Failed;
-
-        if (Context is not null) {
-            Context.CompletedAt = CompletedAt;
-            Context.Status = succeeded ? AgentStatus.Completed : AgentStatus.Failed;
-        }
-
-        var finalOutput = succeeded ? responseBuilder.ToString() : errorMessage;
-
-
+        FinalizeStreamExecution(chatHistory, baseCount, stopwatch, succeeded, responseBuilder.ToString(), errorMessage, out var finalOutput);
         // 完成信号只发一次（修复双发：QueryEngine 已发 Complete chunk 时不再补发 —
         // 双发致 SessionController onDone 两次 → bridge/TUI 累积式消费者 assistant_message 双上屏；
         // CLI 流式直写无感掩盖此缺陷。sawComplete 覆盖正常路径；异常/提前退出未发时仍兜底补发）
         if (!sawComplete) {
-            yield return new AgentStreamChunk {
-                Type = AgentStreamChunkType.Complete,
-                Content = finalOutput,
-                ExecutionTimeMs = stopwatch.ElapsedMilliseconds,
-                AgentId = UniqueId
-            };
+            yield return BuildCompleteChunk(finalOutput, stopwatch);
         }
+    }
+
+    private AgentStreamChunk BuildMaxIterationsChunk() {
+        CompletedAt = _clock.GetUtcNow();
+        Status = TaskExecutionStatus.Completed;
+        return new AgentStreamChunk { Type = AgentStreamChunkType.Complete, Content = $"已达最大迭代次数 {Options.MaxIterations}", AgentId = UniqueId };
+    }
+
+    private AgentStreamChunk BuildCompleteChunk(string? finalOutput, System.Diagnostics.Stopwatch stopwatch) {
+        return new AgentStreamChunk {
+            Type = AgentStreamChunkType.Complete,
+            Content = finalOutput,
+            ExecutionTimeMs = stopwatch.ElapsedMilliseconds,
+            AgentId = UniqueId
+        };
+    }
+
+    private async Task<MessageList> BuildStreamChatHistoryAsync(CancellationToken linkedToken) {
+        if (ContextManager is not null) {
+            var chatHistory = await ContextManager.GetMessageListAsync(linkedToken).ConfigureAwait(false);
+            if (chatHistory.Count > 0 && chatHistory[chatHistory.Count - 1].Role == MessageRole.User) {
+                chatHistory.RemoveAt(chatHistory.Count - 1);
+            }
+            return chatHistory;
+        }
+        if (Options.InitialMessageList is not null && Options.InitialMessageList.Count > 0) {
+            return Options.InitialMessageList;
+        }
+        var newHistory = new MessageList();
+        var systemPrompt = Descriptor.SystemPrompt ?? Options.SystemPrompt;
+        var systemMessage = string.IsNullOrWhiteSpace(systemPrompt)
+            ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Descriptor.Task)
+            : systemPrompt;
+        newHistory.AddSystemMessage(systemMessage);
+        return newHistory;
+    }
+
+    private void AppendStreamPromptMessages(MessageList chatHistory) {
+        if (!string.IsNullOrWhiteSpace(Options.InitialPrompt)) {
+            chatHistory.AddUserMessage(Options.InitialPrompt);
+        }
+        // 每轮重注入 criticalSystemReminder — 对齐 TS 原版 re-injected at every user turn
+        if (!string.IsNullOrWhiteSpace(Options.CriticalSystemReminder)) {
+            chatHistory.AddUserMessage(Options.CriticalSystemReminder);
+        }
+    }
+
+    private async Task HandleStreamPauseAsync(CancellationToken linkedToken) {
+        if (Status != TaskExecutionStatus.Paused) {
+            return;
+        }
+        try {
+            await WaitWhilePausedAsync(linkedToken).ConfigureAwait(false);
+        } catch (TimeoutException) {
+            ForceResumeAfterPauseTimeout();
+        }
+    }
+
+    private void UpdateStreamProgress(JoinCode.Abstractions.LLM.Execution.QueryStreamChunk chunk, StringBuilder responseBuilder, ref bool succeeded, ref string? errorMessage, ref bool sawComplete) {
+        if (chunk.Type == AgentStreamChunkType.Complete)
+            sawComplete = true;
+
+        if (chunk.Type == AgentStreamChunkType.Content) {
+            responseBuilder.Append(chunk.Content);
+        } else if (chunk.Type == AgentStreamChunkType.Complete && chunk.CacheSafeParams is not null) {
+            _lastCacheSafeParams = chunk.CacheSafeParams;
+            if (Context is not null) {
+                Context.CacheSafeParams = chunk.CacheSafeParams;
+            }
+        } else if (chunk.Type == AgentStreamChunkType.Error) {
+            succeeded = false;
+            errorMessage = chunk.Content;
+        }
+    }
+
+    private AgentStreamChunk BuildForwardedChunk(JoinCode.Abstractions.LLM.Execution.QueryStreamChunk chunk) {
+        return new AgentStreamChunk {
+            Type = chunk.Type,
+            Content = chunk.Content,
+            ThinkingContent = chunk.ThinkingContent,
+            ToolName = chunk.ToolName,
+            ToolCallId = chunk.ToolCallId,
+            ToolArguments = chunk.ToolArguments,
+            ToolCallNumber = chunk.ToolCallNumber,
+            ToolResult = chunk.ToolResult,
+            ToolResultText = chunk.ToolResultText,
+            IsToolError = chunk.IsToolError,
+            StructuredPatch = chunk.StructuredPatch,
+            ProgressMessage = chunk.ProgressMessage,
+            ProgressType = chunk.ProgressType,
+            LoopTriggerCount = chunk.LoopTriggerCount,
+            LoopStartIndex = chunk.LoopStartIndex,
+            ExecutionTimeMs = chunk.ExecutionTimeMs,
+            Usage = chunk.Usage,
+            ModelId = chunk.ModelId,
+            StopReason = chunk.StopReason,
+            TotalTurns = chunk.TotalTurns,
+            CostUsd = chunk.CostUsd,
+            StructuredOutput = chunk.StructuredOutput,
+            AgentId = UniqueId
+        };
+    }
+
+    private void FinalizeStreamExecution(MessageList chatHistory, int baseCount, System.Diagnostics.Stopwatch stopwatch, bool succeeded, string successOutput, string? errorMessage, out string? finalOutput) {
+        LastTurn = new AgentTurnSnapshot(chatHistory, baseCount);
+        stopwatch.Stop();
+        CompletedAt = _clock.GetUtcNow();
+        Status = succeeded ? TaskExecutionStatus.Completed : TaskExecutionStatus.Failed;
+        if (Context is not null) {
+            Context.CompletedAt = CompletedAt;
+            Context.Status = succeeded ? AgentStatus.Completed : AgentStatus.Failed;
+        }
+        finalOutput = succeeded ? successOutput : errorMessage;
     }
 
     /// <summary>

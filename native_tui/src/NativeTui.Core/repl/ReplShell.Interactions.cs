@@ -3,7 +3,7 @@ namespace NativeTui.Core.Repl;
 /// <summary>ReplShell — 交互（transcript/帮助/搜索/光标/建议）（partial；行为已迁入 InteractionController）。</summary>
 public sealed partial class ReplShell
 {
-    private readonly InteractionController _interactionCtrl;
+    private InteractionController _interactionCtrl;
     internal TranscriptSnapshot BuildTranscriptSnapshot() => _interactionCtrl.BuildTranscriptSnapshot();
     internal static bool IsBashHistoryEntry(string text) => InteractionController.IsBashHistoryEntry(text);
     internal void HandleTranscriptKey(KeyPress key) => _interactionCtrl.HandleTranscriptKey(key);

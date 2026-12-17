@@ -387,100 +387,84 @@ public sealed class ResumeCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}ITranscriptService 不可用，无法恢复会话{AnsiStyleEnumConstants.Reset}");
             return;
         }
-
         if (!await transcriptService.TranscriptExistsAsync(sessionId, context.CancellationToken).ConfigureAwait(false)) {
-            // 对齐 TS: ResumeResult.sessionNotFound
-            TerminalHelper.WriteLine($"{TerminalColors.Error}{string.Format(L.T(StringKey.HostResumeSessionNotFound), sessionId)}{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.WriteLine($"{TerminalColors.Muted}{L.T(StringKey.HostResumeHintList)}{AnsiStyleEnumConstants.Reset}");
+            WriteSessionNotFound(sessionId);
             return;
         }
-
         // L3.5: 记录恢复入口（内部诊断，不进入用户输出）
         Diag.WriteLifecycle($"[resume] entrypoint={entrypoint.ToValue()}");
-
         try {
             var entries = await transcriptService.LoadTranscriptAsync(sessionId, context.CancellationToken).ConfigureAwait(false);
-            var messages = entries
-                .Where(e => string.IsNullOrEmpty(e.Type) && (e.Role == "user" || e.Role == "assistant"))
-                .Select(e => new ApiMessageRecord { Role = e.Role, Content = e.Content })
-                .ToList();
-
+            var messages = BuildResumeMessages(entries);
             if (messages.Count == 0) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}{L.T(StringKey.HostResumeNoMessages)}{AnsiStyleEnumConstants.Reset}");
                 return;
             }
-
-            // 跨项目恢复检查 — 从 SessionInfo 获取 ProjectPath
-            // 对齐 TS: checkCrossProjectResume
             var info = await transcriptService.GetSessionInfoAsync(sessionId, context.CancellationToken).ConfigureAwait(false);
             var projectPath = info?.ProjectPath ?? string.Empty;
             var crossProjectResult = await CheckCrossProjectResumeAsync(projectPath, context, context.Services?.GetService<ILogger<ResumeCommand>>()).ConfigureAwait(false);
             if (crossProjectResult.IsCrossProject && !crossProjectResult.IsSameRepoWorktree) {
-                // 不同项目 — 生成命令并复制到剪贴板
-                var command = $"cd {crossProjectResult.ProjectPath} && jcc --resume {sessionId}";
-                var clipboardService = context.GetCommandServices().ClipboardService;
-                if (clipboardService is not null) {
-                    await clipboardService.SetTextAsync(command, context.CancellationToken).ConfigureAwait(false);
-                }
-
-                TerminalHelper.NewLine();
-                TerminalHelper.WriteLine(L.T(StringKey.HostResumeCrossProjectNotice));
-                TerminalHelper.NewLine();
-                TerminalHelper.WriteLine(L.T(StringKey.HostResumeCrossProjectCommandPrompt));
-                TerminalHelper.WriteLine(string.Format(L.T(StringKey.HostResumeCrossProjectCommand), command));
-                TerminalHelper.NewLine();
-                if (clipboardService is not null) {
-                    TerminalHelper.WriteLine(L.T(StringKey.HostResumeClipboardCopied));
-                }
+                await ShowCrossProjectResumeCommandAsync(sessionId, crossProjectResult.ProjectPath, context).ConfigureAwait(false);
                 return;
             }
-
-            // 同项目 — 直接恢复
-            // TASK069-C5 bug 修复 — /resume 命令路径未 SwitchSession（续写落盘到错误会话文件）
-            // 对齐 SessionResumeStep:64 — transcript 落盘下沉引擎管道后必须 SwitchSession 才能续写到恢复的会话文件
             context.Services?.GetService<IChatContextManager>()?.SwitchSession(sessionId);
-
-            // TASK069-C5 bug 修复 — /resume 命令路径未恢复目标会话成本（对齐基准 REPL.tsx:1867-1942 save+reset+restore）
-            var sessionCostPersistence = context.Services?.GetService<ISessionCostPersistence>();
-            var sessionStats = context.Services?.GetService<ISessionStats>();
-            if (sessionCostPersistence is not null && sessionStats is not null) {
-                var restoredStats = await sessionCostPersistence.RestoreCostStateForSessionAsync(sessionId, context.CancellationToken).ConfigureAwait(false);
-                if (restoredStats is not null) {
-                    sessionStats.SeedCarryover(
-                        restoredStats.CacheReadTokens,
-                        restoredStats.CacheCreationTokens,
-                        restoredStats.TotalCostUsd);
-                }
-            }
-
+            await RestoreSessionCostAsync(sessionId, context).ConfigureAwait(false);
             await context.GetCommandServices().ChatService.LoadSessionMessagesAsync(messages, context.CancellationToken).ConfigureAwait(false);
-
             var customTitle = await transcriptService.GetCustomTitleAsync(sessionId, context.CancellationToken).ConfigureAwait(false);
             var title = string.IsNullOrEmpty(customTitle) ? sessionId : customTitle;
             TerminalHelper.WriteLine($"{TerminalColors.Success}{string.Format(L.T(StringKey.HostResumeRestored), title)}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine(string.Format(L.T(StringKey.HostResumeMessageCount), messages.Count));
-
-            var recentEntries = entries
-                .Where(e => string.IsNullOrEmpty(e.Type) && (e.Role == "user" || e.Role == "assistant"))
-                .TakeLast(3);
-            foreach (var msg in recentEntries) {
-                var role = msg.Role switch {
-                    MessageRoleEnumConstants.User => "你",
-                    MessageRoleEnumConstants.Assistant => "AI",
-                    _ => msg.Role
-                };
-
-                var content = msg.Content;
-                if (content.Length > 80) {
-                    content = string.Concat(content.AsSpan(0, 77), "...");
-                }
-
-                TerminalHelper.WriteLine(string.Format(L.T(StringKey.HostResumeRecentMessage), role, content));
-            }
+            PrintRecentResumeMessages(entries);
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine(L.T(StringKey.HostResumeOperationCancelled));
         } catch (Exception ex) {
             ChatCommandBase.HandleError("恢复会话", ex);
+        }
+    }
+
+    private static void WriteSessionNotFound(string sessionId) {
+        TerminalHelper.WriteLine($"{TerminalColors.Error}{string.Format(L.T(StringKey.HostResumeSessionNotFound), sessionId)}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}{L.T(StringKey.HostResumeHintList)}{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static List<ApiMessageRecord> BuildResumeMessages(IEnumerable<TranscriptEntry> entries) =>
+        entries.Where(e => string.IsNullOrEmpty(e.Type) && (e.Role == "user" || e.Role == "assistant"))
+            .Select(e => new ApiMessageRecord { Role = e.Role, Content = e.Content }).ToList();
+
+    private static async Task ShowCrossProjectResumeCommandAsync(string sessionId, string projectPath, ChatCommandContext context) {
+        // 不同项目 — 生成命令并复制到剪贴板
+        var command = $"cd {projectPath} && jcc --resume {sessionId}";
+        var clipboardService = context.GetCommandServices().ClipboardService;
+        if (clipboardService is not null) await clipboardService.SetTextAsync(command, context.CancellationToken).ConfigureAwait(false);
+        TerminalHelper.NewLine();
+        TerminalHelper.WriteLine(L.T(StringKey.HostResumeCrossProjectNotice));
+        TerminalHelper.NewLine();
+        TerminalHelper.WriteLine(L.T(StringKey.HostResumeCrossProjectCommandPrompt));
+        TerminalHelper.WriteLine(string.Format(L.T(StringKey.HostResumeCrossProjectCommand), command));
+        TerminalHelper.NewLine();
+        if (clipboardService is not null) TerminalHelper.WriteLine(L.T(StringKey.HostResumeClipboardCopied));
+    }
+
+    private static async Task RestoreSessionCostAsync(string sessionId, ChatCommandContext context) {
+        // /resume 命令路径未恢复目标会话成本（对齐基准 save+reset+restore）
+        var sessionCostPersistence = context.Services?.GetService<ISessionCostPersistence>();
+        var sessionStats = context.Services?.GetService<ISessionStats>();
+        if (sessionCostPersistence is null || sessionStats is null) return;
+        var restoredStats = await sessionCostPersistence.RestoreCostStateForSessionAsync(sessionId, context.CancellationToken).ConfigureAwait(false);
+        if (restoredStats is not null) sessionStats.SeedCarryover(restoredStats.CacheReadTokens, restoredStats.CacheCreationTokens, restoredStats.TotalCostUsd);
+    }
+
+    private static void PrintRecentResumeMessages(IEnumerable<TranscriptEntry> entries) {
+        var recentEntries = entries.Where(e => string.IsNullOrEmpty(e.Type) && (e.Role == "user" || e.Role == "assistant")).TakeLast(3);
+        foreach (var msg in recentEntries) {
+            var role = msg.Role switch {
+                MessageRoleEnumConstants.User => "你",
+                MessageRoleEnumConstants.Assistant => "AI",
+                _ => msg.Role
+            };
+            var content = msg.Content;
+            if (content.Length > 80) content = string.Concat(content.AsSpan(0, 77), "...");
+            TerminalHelper.WriteLine(string.Format(L.T(StringKey.HostResumeRecentMessage), role, content));
         }
     }
 

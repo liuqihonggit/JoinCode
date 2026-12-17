@@ -2,6 +2,12 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterCommunicationEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterCommunicationEntriesPart1(defaultEntries, zhEntries);
+        RegisterCommunicationEntriesPart2(defaultEntries, zhEntries);
+        RegisterCommunicationEntriesPart3(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterCommunicationEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === VoiceToolHandlers ===
         defaultEntries[StringKey.VoiceAlreadyRecording] = "Already recording, please stop the current recording first";
         defaultEntries[StringKey.VoiceRecordingStarted] = "Voice recording started";
@@ -48,7 +54,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.VoiceServiceStatus] = "语音服务状态";
         zhEntries[StringKey.VoiceLabelState] = "状态: {0}";
         zhEntries[StringKey.VoiceLabelIsRecording] = "正在录制: {0}";
+    }
 
+    private static void RegisterCommunicationEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === SendUserFileToolHandlers ===
         defaultEntries[StringKey.SendUserFilePathCannotBeEmpty] = "file_path cannot be empty";
         defaultEntries[StringKey.SendUserFileNotFound] = "File not found: {0}";
@@ -98,7 +106,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.RemoteTriggerErrorResponse] = "错误响应: {0}";
         zhEntries[StringKey.RemoteTriggerFailedLog] = "远程触发器操作失败";
         zhEntries[StringKey.RemoteTriggerFailed] = "远程触发器操作失败: {0}";
+    }
 
+    private static void RegisterCommunicationEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === PushNotificationToolHandlers ===
         defaultEntries[StringKey.PushNotificationTitleCannotBeEmpty] = "title cannot be empty";
         defaultEntries[StringKey.PushNotificationMessageCannotBeEmpty] = "message cannot be empty";

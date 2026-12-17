@@ -3,7 +3,7 @@ namespace NativeTui.Core.Repl;
 /// <summary>ReplShell — Vim 模式（partial；行为已迁入 VimController）。</summary>
 public sealed partial class ReplShell
 {
-    private readonly VimController _vimCtrl;
+    private VimController _vimCtrl;
     internal bool TryHandleVimKey(KeyPress key) => _vimCtrl.TryHandleVimKey(key);
     internal bool HandleVimEscape(KeyPress key) => _vimCtrl.HandleVimEscape(key);
     internal bool HandleVimPlainKey(KeyPress key) => _vimCtrl.HandleVimPlainKey(key);

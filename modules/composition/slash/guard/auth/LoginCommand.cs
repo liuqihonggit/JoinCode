@@ -22,31 +22,42 @@ public sealed class LoginCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
         if (args.Length > 0 && args[0].Equals("status", StringComparison.OrdinalIgnoreCase)) {
-            if (args.Length > 1) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}{AnsiStyleEnumConstants.Reset}");
-                TerminalHelper.WriteLine("用法: /login status");
-                return ChatCommandResult.Continue();
-            }
-
-            var providerConfig = context.GetCommandServices().WorkflowConfig?.Provider;
-            if (providerConfig is null || string.IsNullOrWhiteSpace(providerConfig.Vendor)) {
-                TerminalHelper.WriteLine("当前没有已加载的供应商配置；使用 /login <provider> 登录");
-                return ChatCommandResult.Continue();
-            }
-
-            var credential = CredentialStatus.Resolve(providerConfig, providerConfig.Definition);
-            TerminalHelper.WriteLine("登录状态:");
-            TerminalHelper.WriteLine($"  供应商: {providerConfig.Vendor}");
-            TerminalHelper.WriteLine($"  凭据: {credential.Display}");
-            if (!string.IsNullOrWhiteSpace(providerConfig.ModelId)) {
-                TerminalHelper.WriteLine($"  模型: {providerConfig.ModelId}");
-            }
+            PrintLoginStatus(context, args);
+            return ChatCommandResult.Continue();
+        }
+        if (!TryResolveLoginTarget(context, args, Usage, out var useOAuth, out var providerName)) {
             return ChatCommandResult.Continue();
         }
 
+        var definition = ResolveProviderDefinition(context, providerName);
+        if (definition is null) {
+            PrintProviderListHelp(context, prefix: $"不支持的提供商: {providerName}",
+                hint: "在交互式终端不带参数运行 /login 可按列表选择，例如直接输入供应商名称或序号。",
+                errorColor: TerminalColors.Error);
+            return ChatCommandResult.Continue();
+        }
+
+        TerminalHelper.WriteLine($"=== 登录到 {definition.DisplayName} ===\n");
+        var eventConsumer = context.GetCommandServices().EventConsumer;
+        eventConsumer?.OnAuthStatus(isAuthenticating: true);
+        var loginSuccess = useOAuth && definition.SupportsOAuth
+            ? await LoginWithOAuthAsync(context, definition).ConfigureAwait(false)
+            : await LoginWithApiKeyAsync(context, definition).ConfigureAwait(false);
+
+        if (loginSuccess) {
+            eventConsumer?.OnAuthStatus(isAuthenticating: false);
+            await PostLoginRefreshAsync(context).ConfigureAwait(false);
+            WarnWhenEnvironmentVariableOverridesLogin(definition);
+        } else {
+            eventConsumer?.OnAuthStatus(isAuthenticating: false, error: "登录失败");
+        }
+        return ChatCommandResult.Continue();
+    }
+
+    private static bool TryResolveLoginTarget(ChatCommandContext context, string[] args, string usage, out bool useOAuth, out string providerName) {
         // 先分离旗标再定供应商：provider 可省略，/login --oauth 应在交互终端走选择器，
         // 而不是把 "--oauth" 当成供应商名报「不支持的提供商」。
-        var useOAuth = false;
+        useOAuth = false;
         var positional = new List<string>();
         foreach (var arg in args) {
             if (arg.Equals("--oauth", StringComparison.OrdinalIgnoreCase) || arg.Equals("-o", StringComparison.OrdinalIgnoreCase)) {
@@ -59,74 +70,59 @@ public sealed class LoginCommand : ChatCommandBase {
         // 登录会写入/覆盖凭据：拼错的旗标（如 --oauth2）不能被静默忽略后走 API Key 登录。
         var unknownFlags = positional.Where(a => a.StartsWith('-')).ToArray();
         if (unknownFlags.Length > 0) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', unknownFlags)}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
-            return ChatCommandResult.Continue();
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', unknownFlags)}。用法: {usage}{AnsiStyleEnumConstants.Reset}");
+            providerName = string.Empty;
+            return false;
         }
 
         if (positional.Count > 1) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', positional[1..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
-            return ChatCommandResult.Continue();
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', positional[1..])}。用法: {usage}{AnsiStyleEnumConstants.Reset}");
+            providerName = string.Empty;
+            return false;
         }
 
         var providerArg = positional.Count == 1 ? positional[0].ToLowerInvariant() : null;
         if (providerArg is null && (context.Prompt is null || context.ReadPassword is null)) {
-            var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));
-            var providers = registry?.GetRegisteredProviders() ?? [];
-            if (providers.Length == 0) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}未配置任何 AI 服务供应商{AnsiStyleEnumConstants.Reset}");
-                TerminalHelper.WriteLine($"请在 {AppDataConstants.Paths.SettingsFilePath} 的 vendor 节点添加配置后重试");
-                return ChatCommandResult.Continue();
-            }
-
-            TerminalHelper.WriteLine($"{TerminalColors.Warning}当前环境没有交互式输入通道，请显式指定供应商{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.WriteLine($"支持的提供商: {string.Join(", ", providers)}");
-            TerminalHelper.WriteLine("用法: /login <provider>；查看登录状态: /login status；在交互式终端直接运行 /login 可按列表选择。");
-            return ChatCommandResult.Continue();
+            PrintProviderListHelp(context, prefix: "当前环境没有交互式输入通道，请显式指定供应商",
+                hint: "用法: /login <provider>；查看登录状态: /login status；在交互式终端直接运行 /login 可按列表选择。",
+                errorColor: TerminalColors.Warning);
+            providerName = string.Empty;
+            return false;
         }
 
-        var providerName = providerArg ?? PickProviderName(context);
+        providerName = providerArg ?? PickProviderName(context);
+        return true;
+    }
 
-        var definition = ResolveProviderDefinition(context, providerName);
-        if (definition is null) {
-            var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));
-
-            var providers = registry?.GetRegisteredProviders() ?? [];
-            if (providers.Length == 0) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}未配置任何 AI 服务供应商{AnsiStyleEnumConstants.Reset}");
-                TerminalHelper.WriteLine($"请在 {AppDataConstants.Paths.SettingsFilePath} 的 vendor 节点添加配置后重试");
-                return ChatCommandResult.Continue();
-            }
-
-            TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的提供商: {providerName}{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.WriteLine($"支持的提供商: {string.Join(", ", providers)}");
-            TerminalHelper.WriteLine("在交互式终端不带参数运行 /login 可按列表选择，例如直接输入供应商名称或序号。");
-            return ChatCommandResult.Continue();
+    private static void PrintLoginStatus(ChatCommandContext context, string[] args) {
+        if (args.Length > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("用法: /login status");
+            return;
         }
-
-        TerminalHelper.WriteLine($"=== 登录到 {definition.DisplayName} ===\n");
-
-        var loginSuccess = false;
-
-        // TASK073 Phase 3 — 登录开始：触发 auth_status 事件（对齐基准侧 AwsAuthStatusManager.startAuthentication）
-        var eventConsumer = context.GetCommandServices().EventConsumer;
-        eventConsumer?.OnAuthStatus(isAuthenticating: true);
-
-        if (useOAuth && definition.SupportsOAuth) {
-            loginSuccess = await LoginWithOAuthAsync(context, definition).ConfigureAwait(false);
-        } else {
-            loginSuccess = await LoginWithApiKeyAsync(context, definition).ConfigureAwait(false);
+        var providerConfig = context.GetCommandServices().WorkflowConfig?.Provider;
+        if (providerConfig is null || string.IsNullOrWhiteSpace(providerConfig.Vendor)) {
+            TerminalHelper.WriteLine("当前没有已加载的供应商配置；使用 /login <provider> 登录");
+            return;
         }
+        var credential = CredentialStatus.Resolve(providerConfig, providerConfig.Definition);
+        TerminalHelper.WriteLine("登录状态:");
+        TerminalHelper.WriteLine($"  供应商: {providerConfig.Vendor}");
+        TerminalHelper.WriteLine($"  凭据: {credential.Display}");
+        if (!string.IsNullOrWhiteSpace(providerConfig.ModelId)) TerminalHelper.WriteLine($"  模型: {providerConfig.ModelId}");
+    }
 
-        // TASK073 Phase 3 — 登录结束：触发 auth_status 事件（对齐基准侧 AwsAuthStatusManager.endAuthentication）
-        if (loginSuccess) {
-            eventConsumer?.OnAuthStatus(isAuthenticating: false);
-            await PostLoginRefreshAsync(context).ConfigureAwait(false);
-            WarnWhenEnvironmentVariableOverridesLogin(definition);
-        } else {
-            eventConsumer?.OnAuthStatus(isAuthenticating: false, error: "登录失败");
+    private static void PrintProviderListHelp(ChatCommandContext context, string prefix, string hint, string errorColor) {
+        var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));
+        var providers = registry?.GetRegisteredProviders() ?? [];
+        if (providers.Length == 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未配置任何 AI 服务供应商{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"请在 {AppDataConstants.Paths.SettingsFilePath} 的 vendor 节点添加配置后重试");
+            return;
         }
-
-        return ChatCommandResult.Continue();
+        TerminalHelper.WriteLine($"{errorColor}{prefix}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"支持的提供商: {string.Join(", ", providers)}");
+        TerminalHelper.WriteLine(hint);
     }
 
     /// <summary>

@@ -448,91 +448,66 @@ public sealed class GraphToolHandlers {
         try {
             var indexer = await ResolveIndexerAsync(repo_id, cancellationToken).ConfigureAwait(false);
             var result = await indexer.Analytics.ExplainAsync(symbol_name, cancellationToken).ConfigureAwait(false);
-
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine($"Symbol: {result.SymbolName}");
-            sb.AppendLine($"Kind:   {result.Kind}");
-            sb.AppendLine($"File:   {result.FilePath}");
-            if (result.Namespace is not null)
-                sb.AppendLine($"NS:     {result.Namespace}");
-            sb.AppendLine($"Degree: in={result.InDegree}, out={result.OutDegree}");
-            sb.AppendLine();
-
+            AppendSymbolHeader(sb, result);
             var triples = new List<(string Subject, string Predicate, string Object)>();
-
-            if (result.Callers.Count > 0) {
-                sb.AppendLine($"Callers ({result.Callers.Count}):");
-                var (callerSlice, callerHasMore, _) = LineRangeReader.Slice(result.Callers, 0, limit);
-                foreach (var c in callerSlice) {
-                    sb.AppendLine($"  ← {c}");
-                    triples.Add((c, "calls", result.SymbolName));
-                }
-                if (callerHasMore)
-                    sb.AppendLine($"  ... and {result.Callers.Count - limit} more (pass limit={result.Callers.Count} to see all)");
-                sb.AppendLine();
-            }
-
-            if (result.Callees.Count > 0) {
-                sb.AppendLine($"Callees ({result.Callees.Count}):");
-                var (calleeSlice, calleeHasMore, _) = LineRangeReader.Slice(result.Callees, 0, limit);
-                foreach (var c in calleeSlice) {
-                    sb.AppendLine($"  → {c}");
-                    triples.Add((result.SymbolName, "calls", c));
-                }
-                if (calleeHasMore)
-                    sb.AppendLine($"  ... and {result.Callees.Count - limit} more (pass limit={result.Callees.Count} to see all)");
-                sb.AppendLine();
-            }
-
-            if (result.SameCommunity.Count > 0) {
-                sb.AppendLine($"Same community ({result.SameCommunity.Count}):");
-                var (communitySlice, communityHasMore, _) = LineRangeReader.Slice(result.SameCommunity, 0, limit);
-                foreach (var c in communitySlice) {
-                    sb.AppendLine($"  ~ {c}");
-                    triples.Add((result.SymbolName, "sameCommunity", c));
-                }
-                if (communityHasMore)
-                    sb.AppendLine($"  ... and {result.SameCommunity.Count - limit} more (pass limit={result.SameCommunity.Count} to see all)");
-                sb.AppendLine();
-            }
-
-            if (result.SameFile.Count > 0) {
-                sb.AppendLine($"Same file ({result.SameFile.Count}):");
-                var (fileSlice, fileHasMore, _) = LineRangeReader.Slice(result.SameFile, 0, limit);
-                foreach (var c in fileSlice) {
-                    sb.AppendLine($"  # {c}");
-                    triples.Add((result.SymbolName, "sameFile", c));
-                }
-                if (fileHasMore)
-                    sb.AppendLine($"  ... and {result.SameFile.Count - limit} more (pass limit={result.SameFile.Count} to see all)");
-            }
-
+            AppendRelationSection(sb, "Callers", "←", result.Callers, limit, result.SymbolName, "calls", true, triples, true);
+            AppendRelationSection(sb, "Callees", "→", result.Callees, limit, result.SymbolName, "calls", false, triples, true);
+            AppendRelationSection(sb, "Same community", "~", result.SameCommunity, limit, result.SymbolName, "sameCommunity", false, triples, true);
+            AppendRelationSection(sb, "Same file", "#", result.SameFile, limit, result.SymbolName, "sameFile", false, triples, false);
             if (triples.Count > 0) {
                 sb.AppendLine();
                 sb.AppendLine("Triples:");
-                foreach (var (s, p, o) in triples)
-                    sb.AppendLine($"  ({s}, {p}, {o})");
+                foreach (var (s, p, o) in triples) sb.AppendLine($"  ({s}, {p}, {o})");
             }
-
             if (result.Callers.Count == 0 && result.Callees.Count == 0
                 && result.SameCommunity.Count == 0 && result.SameFile.Count == 0) {
-                var stats = await indexer.GetStatsAsync(cancellationToken).ConfigureAwait(false);
-                if (stats.SymbolCount == 0)
-                    sb.AppendLine("\n💡 代码索引未构建（0 个符号）。用 code-index 工具构建索引后再试。");
-                else {
-                    var age = DateTimeOffset.Now - stats.LastUpdated;
-                    var staleHint = age > FeatureFlagCatalog.GetTimeSpan("GraphToolHandlers.AgeThresholdMs")
-                        ? $"\n   ⚠️ 索引可能陈旧（{age.TotalHours:F0} 小时前更新），用 code_index_rebuild 更新后再试。"
-                        : "\n   如最近修改了代码，用 code_index_rebuild 更新索引。";
-                    sb.AppendLine($"\n💡 已索引 {stats.SymbolCount} 个符号（{stats.LastUpdated:yyyy-MM-dd HH:mm} 更新），但 '{symbol_name}' 无任何关系。" +
-                                  $"\n   尝试用全限定名或用 code-index search 搜索。{staleHint}");
-                }
+                await AppendNoRelationsHintAsync(sb, indexer, symbol_name, cancellationToken).ConfigureAwait(false);
             }
-
             return ToolResultBuilder.Success().WithText(sb.ToString()).Build();
         } catch (Exception ex) {
             return ToolResultBuilder.Error().WithText($"Explain failed: {ex.Message}").Build();
         }
+    }
+
+    private static void AppendSymbolHeader(System.Text.StringBuilder sb, GraphExplainResult result) {
+        sb.AppendLine($"Symbol: {result.SymbolName}");
+        sb.AppendLine($"Kind:   {result.Kind}");
+        sb.AppendLine($"File:   {result.FilePath}");
+        if (result.Namespace is not null) sb.AppendLine($"NS:     {result.Namespace}");
+        sb.AppendLine($"Degree: in={result.InDegree}, out={result.OutDegree}");
+        sb.AppendLine();
+    }
+
+    private static void AppendRelationSection(
+        System.Text.StringBuilder sb, string label, string prefix, IReadOnlyList<string> items, int limit,
+        string symbolName, string predicate, bool itemAsSubject,
+        List<(string Subject, string Predicate, string Object)> triples, bool trailingBlank) {
+        if (items.Count == 0) return;
+        sb.AppendLine($"{label} ({items.Count}):");
+        var (slice, hasMore, _) = LineRangeReader.Slice(items, 0, limit);
+        foreach (var item in slice) {
+            sb.AppendLine($"  {prefix} {item}");
+            triples.Add(itemAsSubject ? (item, predicate, symbolName) : (symbolName, predicate, item));
+        }
+        if (hasMore)
+            sb.AppendLine($"  ... and {items.Count - limit} more (pass limit={items.Count} to see all)");
+        if (trailingBlank) sb.AppendLine();
+    }
+
+    private static async Task AppendNoRelationsHintAsync(
+        System.Text.StringBuilder sb, ICodeIndexer indexer, string symbolName, CancellationToken cancellationToken) {
+        var stats = await indexer.GetStatsAsync(cancellationToken).ConfigureAwait(false);
+        if (stats.SymbolCount == 0) {
+            sb.AppendLine("\n💡 代码索引未构建（0 个符号）。用 code-index 工具构建索引后再试。");
+            return;
+        }
+        var age = DateTimeOffset.Now - stats.LastUpdated;
+        var staleHint = age > FeatureFlagCatalog.GetTimeSpan("GraphToolHandlers.AgeThresholdMs")
+            ? $"\n   ⚠️ 索引可能陈旧（{age.TotalHours:F0} 小时前更新），用 code_index_rebuild 更新后再试。"
+            : "\n   如最近修改了代码，用 code_index_rebuild 更新索引。";
+        sb.AppendLine($"\n💡 已索引 {stats.SymbolCount} 个符号（{stats.LastUpdated:yyyy-MM-dd HH:mm} 更新），但 '{symbolName}' 无任何关系。" +
+                      $"\n   尝试用全限定名或用 code-index search 搜索。{staleHint}");
     }
 
     /// <summary>

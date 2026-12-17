@@ -73,38 +73,15 @@ public sealed class ModelCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
             return ChatCommandResult.Continue();
         }
-
         var models = catalog.GetModelsForProvider(provider);
-        // 未配置模型时不要把占位文字塞进列表（会变成「1. 未设置 *」这种假模型）
-        if (hasCurrentModel) {
-            models = catalog.EnsureCurrentModelInList(models, currentModelId);
-        }
+        if (hasCurrentModel) models = catalog.EnsureCurrentModelInList(models, currentModelId);
         var providerName = catalog.GetProviderDisplayName(provider);
         var effortLevel = context.GetCommandServices().ExecutionSettingsProvider?.EffortLevel ?? EffortLevel.Auto;
         var isFastModeActive = fastModeService?.IsFastModeActive ?? false;
-
-        // 非交互模式或测试环境回退到文本列表模式
         if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-            TerminalHelper.WriteLine($"=== 模型列表 ({providerName}) ===");
-            if (models.Length == 0) {
-                TerminalHelper.WriteLine("  （该供应商没有可用模型）");
-                WriteMissingCredentialHint(context);
-                WriteEmptyModelsHint(provider);
-            }
-            for (var i = 0; i < models.Length; i++) {
-                var marker = models[i].Id.Equals(currentModelId, StringComparison.OrdinalIgnoreCase) ? " *" : "";
-                var description = string.IsNullOrWhiteSpace(models[i].Description) ? string.Empty : $" — {models[i].Description}";
-                TerminalHelper.WriteLine($"  {i + 1}. {models[i].DisplayName}{description}{marker}");
-            }
-            TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
-            if (!hasCurrentModel && models.Length > 0) {
-                // 空目录时上面已经给出排查入口，再叫用户「用 /model <model-id> 选择」是死路
-                TerminalHelper.WriteLine("提示: 用 /model <model-id> 选择模型，或 /model default 恢复默认");
-            }
-            TerminalHelper.WriteLine($"推理力度: {effortLevel.ToValue()} | 快速模式: {(isFastModeActive ? "开启" : "关闭")}");
+            ShowNonInteractiveModelList(context, models, provider, providerName, currentModelId, hasCurrentModel, effortLevel, isFastModeActive);
             return ChatCommandResult.Continue();
         }
-
         if (models.Length == 0) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}该供应商没有可用模型，无法打开选择器。{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
@@ -112,80 +89,81 @@ public sealed class ModelCommand : ChatCommandBase {
             WriteEmptyModelsHint(provider);
             return ChatCommandResult.Continue();
         }
-
         var picker = new ModelPicker();
-        var selectedIndex = 0;
-
+        var state = new ModelPickerState { EffortLevel = effortLevel, FastModeActive = isFastModeActive };
         for (var i = 0; i < models.Length; i++) {
-            if (models[i].Id.Equals(currentModelId, StringComparison.OrdinalIgnoreCase)) {
-                selectedIndex = i;
-                break;
-            }
+            if (models[i].Id.Equals(currentModelId, StringComparison.OrdinalIgnoreCase)) { state.SelectedIndex = i; break; }
         }
-
-        // 计算渲染行数（模型行 + effort行 + fast mode行 + 快捷键行 + 标题行）
-        int GetRenderLineCount() {
-            var count = models.Length + 2; // 标题 + 快捷键
-            if (effortLevel != EffortLevel.Auto) count++;
-            if (isFastModeActive) count++;
-            return count;
-        }
-
         var cmdServices = context.GetCommandServices();
-
         while (!context.CancellationToken.IsCancellationRequested) {
-            var output = picker.Render(models, selectedIndex, currentModelId, providerName, effortLevel, isFastModeActive);
+            var output = picker.Render(models, state.SelectedIndex, currentModelId, providerName, state.EffortLevel, state.FastModeActive);
             TerminalHelper.WriteRaw(output);
-
-            // 非交互模式或测试环境回退：保持当前模型
-            if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-                TerminalHelper.NewLine();
-                return ChatCommandResult.Continue();
-            } else {
-                var key = TerminalHelper.ReadKey(intercept: true);
-
-                TerminalHelper.WriteRaw(AnsiEscape.CursorUp(GetRenderLineCount()));
-                TerminalHelper.WriteRaw("\r");
-                TerminalHelper.WriteRaw(AnsiControlEnumConstants.ClearScreenFromCursor);
-
-                switch (key.Key) {
-                    case ConsoleKey.UpArrow:
-                    if (selectedIndex > 0) selectedIndex--;
-                    break;
-                    case ConsoleKey.DownArrow:
-                    if (selectedIndex < models.Length - 1) selectedIndex++;
-                    break;
-                    case ConsoleKey.LeftArrow:
-                    // ← 切换 effort 等级 — 对齐 TS effort cycling
-                    effortLevel = ModelPicker.CycleEffort(effortLevel == EffortLevel.Auto ? EffortLevel.Medium : effortLevel, forward: false);
-                    if (cmdServices.ExecutionSettingsProvider is not null)
-                        cmdServices.ExecutionSettingsProvider.EffortLevel = effortLevel;
-                    break;
-                    case ConsoleKey.RightArrow:
-                    // → 切换 effort 等级 — 对齐 TS effort cycling
-                    effortLevel = ModelPicker.CycleEffort(effortLevel == EffortLevel.Auto ? EffortLevel.Medium : effortLevel, forward: true);
-                    if (cmdServices.ExecutionSettingsProvider is not null)
-                        cmdServices.ExecutionSettingsProvider.EffortLevel = effortLevel;
-                    break;
-                    case ConsoleKey.Enter:
-                    var pickerSaved = await ApplyModelSwitchAsync(context, models[selectedIndex].Id).ConfigureAwait(false);
-                    TerminalHelper.WriteLine($"{TerminalColors.Primary}已切换模型: {models[selectedIndex].DisplayName}{AnsiStyleEnumConstants.Reset}");
-                    if (!pickerSaved)
-                        TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
-                    if (effortLevel != EffortLevel.Auto) {
-                        TerminalHelper.WriteLine($"  推理力度: {effortLevel.ToValue()}");
-                        // 持久化 Picker 中调节的 effort — 对齐 TS resolvePickerEffortPersistence
-                        await PersistPickerEffortAsync(context, effortLevel).ConfigureAwait(false);
-                    }
-                    return ChatCommandResult.Continue();
-                    case ConsoleKey.Escape:
-                    TerminalHelper.WriteLine($"{TerminalColors.Muted}已取消{AnsiStyleEnumConstants.Reset}");
-                    return ChatCommandResult.Continue();
-                }
-            }
+            if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) { TerminalHelper.NewLine(); return ChatCommandResult.Continue(); }
+            var key = TerminalHelper.ReadKey(intercept: true);
+            TerminalHelper.WriteRaw(AnsiEscape.CursorUp(GetPickerRenderLineCount(models.Length, state.EffortLevel, state.FastModeActive)));
+            TerminalHelper.WriteRaw("\r");
+            TerminalHelper.WriteRaw(AnsiControlEnumConstants.ClearScreenFromCursor);
+            if (await HandlePickerKeyAsync(key.Key, state, models, context, cmdServices).ConfigureAwait(false)) return ChatCommandResult.Continue();
         }
-
         return ChatCommandResult.Continue();
+    }
+
+    private sealed class ModelPickerState {
+        internal int SelectedIndex;
+        internal EffortLevel EffortLevel;
+        internal bool FastModeActive;
+    }
+
+    private static int GetPickerRenderLineCount(int modelCount, EffortLevel effortLevel, bool isFastModeActive) {
+        var count = modelCount + 2;
+        if (effortLevel != EffortLevel.Auto) count++;
+        if (isFastModeActive) count++;
+        return count;
+    }
+
+    private void ShowNonInteractiveModelList(ChatCommandContext context, ModelEntry[] models, string provider, string providerName, string currentModelId, bool hasCurrentModel, EffortLevel effortLevel, bool isFastModeActive) {
+        TerminalHelper.WriteLine($"=== 模型列表 ({providerName}) ===");
+        if (models.Length == 0) {
+            TerminalHelper.WriteLine("  （该供应商没有可用模型）");
+            WriteMissingCredentialHint(context);
+            WriteEmptyModelsHint(provider);
+        }
+        for (var i = 0; i < models.Length; i++) {
+            var marker = models[i].Id.Equals(currentModelId, StringComparison.OrdinalIgnoreCase) ? " *" : "";
+            var description = string.IsNullOrWhiteSpace(models[i].Description) ? string.Empty : $" — {models[i].Description}";
+            TerminalHelper.WriteLine($"  {i + 1}. {models[i].DisplayName}{description}{marker}");
+        }
+        TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
+        if (!hasCurrentModel && models.Length > 0) TerminalHelper.WriteLine("提示: 用 /model <model-id> 选择模型，或 /model default 恢复默认");
+        TerminalHelper.WriteLine($"推理力度: {effortLevel.ToValue()} | 快速模式: {(isFastModeActive ? "开启" : "关闭")}");
+    }
+
+    private async Task<bool> HandlePickerKeyAsync(ConsoleKey key, ModelPickerState state, ModelEntry[] models, ChatCommandContext context, CommandServices cmdServices) {
+        switch (key) {
+            case ConsoleKey.UpArrow: if (state.SelectedIndex > 0) state.SelectedIndex--; return false;
+            case ConsoleKey.DownArrow: if (state.SelectedIndex < models.Length - 1) state.SelectedIndex++; return false;
+            case ConsoleKey.LeftArrow:
+                state.EffortLevel = ModelPicker.CycleEffort(state.EffortLevel == EffortLevel.Auto ? EffortLevel.Medium : state.EffortLevel, forward: false);
+                if (cmdServices.ExecutionSettingsProvider is not null) cmdServices.ExecutionSettingsProvider.EffortLevel = state.EffortLevel;
+                return false;
+            case ConsoleKey.RightArrow:
+                state.EffortLevel = ModelPicker.CycleEffort(state.EffortLevel == EffortLevel.Auto ? EffortLevel.Medium : state.EffortLevel, forward: true);
+                if (cmdServices.ExecutionSettingsProvider is not null) cmdServices.ExecutionSettingsProvider.EffortLevel = state.EffortLevel;
+                return false;
+            case ConsoleKey.Enter:
+                var pickerSaved = await ApplyModelSwitchAsync(context, models[state.SelectedIndex].Id).ConfigureAwait(false);
+                TerminalHelper.WriteLine($"{TerminalColors.Primary}已切换模型: {models[state.SelectedIndex].DisplayName}{AnsiStyleEnumConstants.Reset}");
+                if (!pickerSaved) TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
+                if (state.EffortLevel != EffortLevel.Auto) {
+                    TerminalHelper.WriteLine($"  推理力度: {state.EffortLevel.ToValue()}");
+                    await PersistPickerEffortAsync(context, state.EffortLevel).ConfigureAwait(false);
+                }
+                return true;
+            case ConsoleKey.Escape:
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}已取消{AnsiStyleEnumConstants.Reset}");
+                return true;
+            default: return false;
+        }
     }
 
     /// <summary>

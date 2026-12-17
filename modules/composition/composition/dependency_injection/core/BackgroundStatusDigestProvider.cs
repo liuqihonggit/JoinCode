@@ -220,107 +220,76 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         var entries = new List<DigestEntry>();
         var shellTaskIds = new HashSet<string>(StringComparer.Ordinal);
         var seq = 0;
-
-        if (_shellRegistry is not null) {
-            var tasks = await _shellRegistry.ListTasksAsync(cancellationToken).ConfigureAwait(false);
-            foreach (var task in tasks
-                .Where(t => t.Status is TaskExecutionStatus.Pending or TaskExecutionStatus.Running)
-                .OrderBy(t => t.CreatedAt)) {
-                shellTaskIds.Add(task.TaskId);
-                var (subject, waitKey) = WaitTarget.FromCommand(task.Command);
-                entries.Add(new DigestEntry(
-                    KeyOrFallback(waitKey, $"shell:{task.TaskId}"),
-                    subject,
-                    task.TaskId,
-                    task.Command,
-                    task.TaskId,
-                    "活跃",
-                    task.ActiveElapsed,
-                    ToOffset(task.CreatedAt),
-                    seq++));
-            }
-        }
-
-        if (_toolMap is not null) {
-            foreach (var info in _toolMap.GetAll().Values.OrderBy(i => i.StartTime)) {
-                // 已转后台的进程由 registry 那条覆盖，避免同一进程出现两行
-                if (info.BackgroundTaskId is { Length: > 0 } taskId && shellTaskIds.Contains(taskId))
-                    continue;
-                // 编译进程的身份由编译队列那条承载（DSG059）：同一进程既报"队列 b-0001"又报"PID 1234"是重复
-                if (JccFeatureFlags.BuildSingleEntryEnabled && BuildCommandDetector.IsBuildCommand(info.Command))
-                    continue;
-                entries.Add(new DigestEntry(
-                    KeyOrFallback(info.WaitKey, $"process:{info.ProcessId}"),
-                    string.IsNullOrWhiteSpace(info.Subject) ? WaitTarget.TruncateTail(info.ToolName) : info.Subject,
-                    $"PID {info.ProcessId}",
-                    info.ToolName,
-                    info.ProcessId.ToString(),
-                    "活跃",
-                    _toolMap.ActiveElapsed(info),
-                    ToOffset(info.StartTime),
-                    seq++));
-            }
-        }
-
-        if (_buildQueue is not null) {
-            foreach (var build in _buildQueue.GetStatus().RecentBuilds
-                .Where(b => b.Status is BuildQueueEntryStatus.Building or BuildQueueEntryStatus.Queued)
-                .OrderBy(b => b.Request.SubmittedAt)) {
-                var building = build.Status == BuildQueueEntryStatus.Building;
-                var elapsed = building && build.StartedAt is { } started
-                    ? TimeSpan.FromSeconds(Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds))
-                    : TimeSpan.Zero;
-                entries.Add(new DigestEntry(
-                    $"{BuildGroupKeyPrefix}{build.Request.WorkingDirectory}|{build.Request.Command}",
-                    BuildSubject(build.Request.Command),
-                    build.BuildId,
-                    build.Request.Command,
-                    build.BuildId,
-                    building ? "活跃" : "排队",
-                    elapsed,
-                    ToOffset(build.StartedAt),
-                    seq++));
-            }
-        }
-
-        if (_toolTaskHost is not null) {
-            foreach (var task in _toolTaskHost.List()
-                .Where(t => t.Status == ToolTaskStatus.Running)
-                .OrderBy(t => t.StartedAt)) {
-                entries.Add(new DigestEntry(
-                    KeyOrFallback(task.WaitKey, $"task:{task.TaskId}"),
-                    string.IsNullOrWhiteSpace(task.Subject) ? task.ToolName : task.Subject,
-                    task.TaskId,
-                    task.ToolName,
-                    task.TaskId,
-                    "活跃",
-                    task.Elapsed,
-                    ToOffset(task.StartedAt),
-                    seq++));
-            }
-        }
-
-        if (_agents is not null) {
-            var running = await _agents.GetRunningAgentsAsync(cancellationToken).ConfigureAwait(false);
-            foreach (var agent in running.OrderBy(a => a.StartedAt ?? DateTime.MinValue)) {
-                // 子代理没有活跃时钟，墙钟如实标成"已跑"（ADR 0177 展示口径）
-                var elapsed = agent.StartedAt is { } started
-                    ? TimeSpan.FromSeconds(Math.Max(0, (DateTime.UtcNow - started).TotalSeconds))
-                    : TimeSpan.Zero;
-                entries.Add(new DigestEntry(
-                    $"agent:{agent.Id}",
-                    WaitTarget.TruncateTail(agent.Description),
-                    agent.Id,
-                    agent.Description ?? string.Empty,
-                    agent.Id,
-                    "子代理，已跑",
-                    elapsed,
-                    ToOffset(agent.StartedAt),
-                    seq++));
-            }
-        }
-
+        seq = await CollectShellTaskEntriesAsync(entries, shellTaskIds, seq, cancellationToken).ConfigureAwait(false);
+        seq = CollectToolProcessEntries(entries, shellTaskIds, seq);
+        seq = CollectBuildQueueEntries(entries, seq);
+        seq = CollectToolTaskEntries(entries, seq);
+        seq = await CollectAgentEntriesAsync(entries, seq, cancellationToken).ConfigureAwait(false);
         return entries;
+    }
+
+    private async Task<int> CollectShellTaskEntriesAsync(
+        List<DigestEntry> entries, HashSet<string> shellTaskIds, int seq, CancellationToken cancellationToken) {
+        if (_shellRegistry is null) return seq;
+        var tasks = await _shellRegistry.ListTasksAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var task in tasks.Where(t => t.Status is TaskExecutionStatus.Pending or TaskExecutionStatus.Running).OrderBy(t => t.CreatedAt)) {
+            shellTaskIds.Add(task.TaskId);
+            var (subject, waitKey) = WaitTarget.FromCommand(task.Command);
+            entries.Add(new DigestEntry(KeyOrFallback(waitKey, $"shell:{task.TaskId}"), subject, task.TaskId,
+                task.Command, task.TaskId, "活跃", task.ActiveElapsed, ToOffset(task.CreatedAt), seq++));
+        }
+        return seq;
+    }
+
+    private int CollectToolProcessEntries(List<DigestEntry> entries, HashSet<string> shellTaskIds, int seq) {
+        if (_toolMap is null) return seq;
+        foreach (var info in _toolMap.GetAll().Values.OrderBy(i => i.StartTime)) {
+            if (info.BackgroundTaskId is { Length: > 0 } taskId && shellTaskIds.Contains(taskId)) continue;
+            if (JccFeatureFlags.BuildSingleEntryEnabled && BuildCommandDetector.IsBuildCommand(info.Command)) continue;
+            entries.Add(new DigestEntry(KeyOrFallback(info.WaitKey, $"process:{info.ProcessId}"),
+                string.IsNullOrWhiteSpace(info.Subject) ? WaitTarget.TruncateTail(info.ToolName) : info.Subject,
+                $"PID {info.ProcessId}", info.ToolName, info.ProcessId.ToString(), "活跃",
+                _toolMap.ActiveElapsed(info), ToOffset(info.StartTime), seq++));
+        }
+        return seq;
+    }
+
+    private int CollectBuildQueueEntries(List<DigestEntry> entries, int seq) {
+        if (_buildQueue is null) return seq;
+        foreach (var build in _buildQueue.GetStatus().RecentBuilds
+            .Where(b => b.Status is BuildQueueEntryStatus.Building or BuildQueueEntryStatus.Queued)
+            .OrderBy(b => b.Request.SubmittedAt)) {
+            var building = build.Status == BuildQueueEntryStatus.Building;
+            var elapsed = building && build.StartedAt is { } started
+                ? TimeSpan.FromSeconds(Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds)) : TimeSpan.Zero;
+            entries.Add(new DigestEntry($"{BuildGroupKeyPrefix}{build.Request.WorkingDirectory}|{build.Request.Command}",
+                BuildSubject(build.Request.Command), build.BuildId, build.Request.Command, build.BuildId,
+                building ? "活跃" : "排队", elapsed, ToOffset(build.StartedAt), seq++));
+        }
+        return seq;
+    }
+
+    private int CollectToolTaskEntries(List<DigestEntry> entries, int seq) {
+        if (_toolTaskHost is null) return seq;
+        foreach (var task in _toolTaskHost.List().Where(t => t.Status == ToolTaskStatus.Running).OrderBy(t => t.StartedAt)) {
+            entries.Add(new DigestEntry(KeyOrFallback(task.WaitKey, $"task:{task.TaskId}"),
+                string.IsNullOrWhiteSpace(task.Subject) ? task.ToolName : task.Subject,
+                task.TaskId, task.ToolName, task.TaskId, "活跃", task.Elapsed, ToOffset(task.StartedAt), seq++));
+        }
+        return seq;
+    }
+
+    private async Task<int> CollectAgentEntriesAsync(List<DigestEntry> entries, int seq, CancellationToken cancellationToken) {
+        if (_agents is null) return seq;
+        var running = await _agents.GetRunningAgentsAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var agent in running.OrderBy(a => a.StartedAt ?? DateTime.MinValue)) {
+            var elapsed = agent.StartedAt is { } started
+                ? TimeSpan.FromSeconds(Math.Max(0, (DateTime.UtcNow - started).TotalSeconds)) : TimeSpan.Zero;
+            entries.Add(new DigestEntry($"agent:{agent.Id}", WaitTarget.TruncateTail(agent.Description),
+                agent.Id, agent.Description ?? string.Empty, agent.Id, "子代理，已跑",
+                elapsed, ToOffset(agent.StartedAt), seq++));
+        }
+        return seq;
     }
 
     /// <summary>按目标键分组 — 组内按发起顺序，组间按最早发起时间；无时间戳的排最后。</summary>

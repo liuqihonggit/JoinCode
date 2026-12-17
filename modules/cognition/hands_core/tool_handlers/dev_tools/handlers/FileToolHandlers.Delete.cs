@@ -15,35 +15,10 @@ public partial class FileToolHandlers {
         [McpToolParameter("Preview deletion facts without deleting (default: false)", Required = false, DefaultValue = "false")] bool dry_run = false,
         [McpToolParameter("Bypass 自确认指纹：取上一次预览返回的指纹，一致才执行", Required = false)] string? expected_fingerprint = null,
         CancellationToken cancellationToken = default) {
-        var validationError = ValidationHelper.CombineErrors(
-            ValidationHelper.ValidateRequired(file_path, "file_path"),
-            ValidationHelper.ValidateStringLength(file_path, 4096, "file_path"));
-        if (validationError != null) {
-            var validationDiag = BuildValidationErrorDiagnostic(validationError);
-            return ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build();
-        }
-
-        // 只读防御链：UNC 拒绝 + 沙箱解析。备份属于副作用，必须等到 Approved 之后。
-        var safety = await _writeDefense
-            .Begin(file_path, null, FileOperationType.Delete, "deleting")
-            .Then(_writeDefense.RejectUncPath)
-            .Then(_writeDefense.ResolveSandboxAsync)
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-        if (safety.Rejection is not null) return safety.Rejection;
-        file_path = safety.Context.ResolvedPath;
-
+        var resolved = await ValidateAndResolveDeleteAsync(file_path, cancellationToken).ConfigureAwait(false);
+        if (resolved.Error is not null) return resolved.Error;
+        file_path = resolved.ResolvedPath;
         var projectRoot = _fs.GetCurrentDirectory();
-        var policyRejection = DeletionPathPolicy.Evaluate(file_path, projectRoot);
-        if (policyRejection is not null) {
-            return ToolResultBuilder.Error().WithText(policyRejection).Build();
-        }
-
-        if (!_fs.FileExists(file_path)) {
-            RecordFileMetrics(FileOperationType.Delete, FileOperationResult.Failed);
-            var diagnostic = FileSuggestionHelper.BuildFileNotFoundDiagnostic(file_path, _fs);
-            return ToolResultBuilder.Error().WithText(diagnostic.FormattedMessage).WithDiagnostic(diagnostic).Build();
-        }
-
         var fileLength = _fs.GetFileLength(file_path);
         var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(file_path, projectRoot);
         var facts = new DeletionFactsProvider(_fs).Compute(
@@ -53,7 +28,35 @@ public partial class FileToolHandlers {
         var plan = BuildFilePlan(file_path, fileLength);
         var job = DeletionJob.Create(plan, dry_run, isBuildArtifact, DeletionChannel.FileDelete);
         job.MarkEvaluated();
+        var gateResult = await EvaluateDeleteGateAsync(file_path, reason, plan, job, facts, dry_run, expected_fingerprint, cancellationToken).ConfigureAwait(false);
+        if (gateResult is not null) return gateResult;
+        return await ExecuteFileDeleteAsync(file_path, fileLength, reason, plan, job, isBuildArtifact, cancellationToken).ConfigureAwait(false);
+    }
 
+    private async Task<(string ResolvedPath, ToolResult? Error)> ValidateAndResolveDeleteAsync(string file_path, CancellationToken cancellationToken) {
+        var validationError = ValidationHelper.CombineErrors(
+            ValidationHelper.ValidateRequired(file_path, "file_path"),
+            ValidationHelper.ValidateStringLength(file_path, 4096, "file_path"));
+        if (validationError != null) {
+            var validationDiag = BuildValidationErrorDiagnostic(validationError);
+            return (file_path, ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build());
+        }
+        var safety = await _writeDefense
+            .Begin(file_path, null, FileOperationType.Delete, "deleting")
+            .Then(_writeDefense.RejectUncPath)
+            .Then(_writeDefense.ResolveSandboxAsync)
+            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        if (safety.Rejection is not null) return (file_path, safety.Rejection);
+        file_path = safety.Context.ResolvedPath;
+        var policyRejection = DeletionPathPolicy.Evaluate(file_path, _fs.GetCurrentDirectory());
+        if (policyRejection is not null) return (file_path, ToolResultBuilder.Error().WithText(policyRejection).Build());
+        if (_fs.FileExists(file_path)) return (file_path, null);
+        RecordFileMetrics(FileOperationType.Delete, FileOperationResult.Failed);
+        var diagnostic = FileSuggestionHelper.BuildFileNotFoundDiagnostic(file_path, _fs);
+        return (file_path, ToolResultBuilder.Error().WithText(diagnostic.FormattedMessage).WithDiagnostic(diagnostic).Build());
+    }
+
+    private async Task<ToolResult?> EvaluateDeleteGateAsync(string file_path, string? reason, DeletionPlan plan, DeletionJob job, DeletionFacts facts, bool dry_run, string? expected_fingerprint, CancellationToken cancellationToken) {
         var gate = DeletionHardGate.Evaluate(
             facts,
             FeatureFlagCatalog.GetLong("DeletionWarnBytes"),
@@ -61,46 +64,42 @@ public partial class FileToolHandlers {
             FeatureFlagCatalog.GetLong("DeletionCautionBytes"));
         if (gate.Verdict == DeletionGateVerdict.Block) {
             job.MarkRejected(gate.Reason, DeletionRejectionKind.HardGate);
-            await WriteDeletionAuditAsync(file_path, recursive: false, reason, plan,
-                0, 0, 0, 1, "Blocked:" + gate.Reason, cancellationToken, toolName: "file_delete").ConfigureAwait(false);
+            await WriteDeletionAuditAsync(file_path, recursive: false, reason, plan, 0, 0, 0, 1, "Blocked:" + gate.Reason, cancellationToken, toolName: "file_delete").ConfigureAwait(false);
             return BuildFileDeleteRejected(file_path, gate.Reason, plan);
         }
-
         if (dry_run) {
             job.MarkPreview();
             return ToolResultBuilder.Success()
-                .WithText(BuildDryRunText(plan, isBuildArtifact, gate.Verdict == DeletionGateVerdict.Allow ? null : gate.Reason))
+                .WithText(BuildDryRunText(plan, DeletionFacts.IsBuildArtifactPath(file_path, _fs.GetCurrentDirectory()), gate.Verdict == DeletionGateVerdict.Allow ? null : gate.Reason))
                 .Build();
         }
-
-        // 指纹可选断言：提供但与当前事实不一致 → 回显新事实，不执行（防清单漂移）。
         if (!string.IsNullOrWhiteSpace(expected_fingerprint) && !MatchesExpectedFingerprint(expected_fingerprint, plan)) {
             job.MarkAwaitingSelfConfirm();
             job.MarkBackToPreview("指纹与当前事实不一致");
-            await WriteDeletionAuditAsync(file_path, recursive: false, reason, plan,
-                0, 0, 0, 0, "Blocked:self-confirm", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
+            await WriteDeletionAuditAsync(file_path, recursive: false, reason, plan, 0, 0, 0, 0, "Blocked:self-confirm", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
             return ToolResultBuilder.Success().WithText(BuildSelfConfirmText(plan, expected_fingerprint)).Build();
         }
+        return await AuthorizeDeletionAsync(file_path, reason, plan, job, dry_run, cancellationToken).ConfigureAwait(false);
+    }
 
-        // 授权闸门：人类 Ask 批准直接执行；无人值守由主管审核；其余需人类授权。
+    private async Task<ToolResult?> AuthorizeDeletionAsync(string file_path, string? reason, DeletionPlan plan, DeletionJob job, bool dry_run, CancellationToken cancellationToken) {
         if (PermissionApprovalScope.Source == PermissionGrantSource.Human) {
             job.MarkAwaitingApproval("人类在权限确认中批准", DeletionApprovalKind.Human);
             job.MarkApproved();
-        } else if (PermissionModeScope.IsUnattended) {
-            var supervisorResult = await ReviewUnattendedDeletionAsync(job, "file_delete", reason,
-                BuildFileDeleteArguments(file_path, dry_run), cancellationToken).ConfigureAwait(false);
-            if (supervisorResult is not null) return supervisorResult;
-
-        } else {
-            job.MarkAwaitingApproval("等待人类在权限确认中批准");
-            await WriteDeletionAuditAsync(file_path, recursive: false, reason, plan,
-                0, 0, 0, 0, "Blocked:approval", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
-            return BuildApprovalRequiredMessage(job);
+            return null;
         }
+        if (PermissionModeScope.IsUnattended) {
+            return await ReviewUnattendedDeletionAsync(job, "file_delete", reason,
+                BuildFileDeleteArguments(file_path, dry_run), cancellationToken).ConfigureAwait(false);
+        }
+        job.MarkAwaitingApproval("等待人类在权限确认中批准");
+        await WriteDeletionAuditAsync(file_path, recursive: false, reason, plan, 0, 0, 0, 0, "Blocked:approval", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
+        return BuildApprovalRequiredMessage(job);
+    }
 
+    private async Task<ToolResult> ExecuteFileDeleteAsync(string file_path, long fileLength, string? reason, DeletionPlan plan, DeletionJob job, bool isBuildArtifact, CancellationToken cancellationToken) {
         var execution = ResolveFileExecution(isBuildArtifact);
         job.MarkExecuting(execution);
-
         if (!isBuildArtifact) {
             var backupResult = await BackupResolvedFileAsync(file_path, cancellationToken).ConfigureAwait(false);
             if (backupResult is not null) {
@@ -108,43 +107,30 @@ public partial class FileToolHandlers {
                 return backupResult;
             }
         }
-
         if (execution == DeletionExecutionState.SoftDelete) {
             var softResult = await SoftDeleteFileAsync(file_path, fileLength, reason, cancellationToken).ConfigureAwait(false);
             CompleteJob(job, softResult);
             return softResult;
         }
-
         var success = await _fileOperationService.DeleteFileAsync(file_path, cancellationToken).ConfigureAwait(false);
-        if (!success) {
-            RecordFileMetrics(FileOperationType.Delete, FileOperationResult.Failed);
-            var deleteMsg = $"文件删除失败：{file_path}\n[诊断] 文件存在但删除失败，可能被其他进程锁定或无删除权限。";
-            job.MarkFailed("DeleteFileAsync 返回失败");
-            return ToolResultBuilder.Error().WithText(deleteMsg)
-                .WithDiagnostic(ToolDiagnostic.Create("DeleteFailed", deleteMsg,
-                    [new DiagnosticDetail("filePath", file_path)],
-                    ["文件可能被其他进程锁定或无删除权限。"])).Build();
-        }
-
-        // ── 执行后校验：文件必须真的不存在（ADR 0213）──
-        if (_fs.FileExists(file_path)) {
-            RecordFileMetrics(FileOperationType.Delete, FileOperationResult.Failed);
-            const string stillExistsMessage = "删除命令返回成功，但文件仍然存在（执行后校验失败）。";
-            job.MarkPartial("执行后文件仍存在");
-            return ToolResultBuilder.Error().WithText(stillExistsMessage)
-                .WithDiagnostic(ToolDiagnostic.Create("DeleteVerifyFailed", stillExistsMessage,
-                    [new DiagnosticDetail("filePath", file_path)],
-                    ["检查文件是否被其他进程锁定或路径大小写不一致。"])).Build();
-        }
-
+        if (!success) return FailDeleteExecution(file_path, job, "DeleteFileAsync 返回失败", "DeleteFailed",
+            $"文件删除失败：{file_path}\n[诊断] 文件存在但删除失败，可能被其他进程锁定或无删除权限。", "文件可能被其他进程锁定或无删除权限。");
+        if (_fs.FileExists(file_path)) return FailDeleteExecution(file_path, job, "执行后文件仍存在", "DeleteVerifyFailed",
+            "删除命令返回成功，但文件仍然存在（执行后校验失败）。", "检查文件是否被其他进程锁定或路径大小写不一致。");
         job.MarkVerified();
-        await WriteDeletionAuditAsync(file_path, recursive: false, reason, plan,
-            1, 0, 0, 0, isBuildArtifact ? "DeletedBuildArtifact" : "Success", cancellationToken,
-            toolName: "file_delete").ConfigureAwait(false);
-
+        await WriteDeletionAuditAsync(file_path, recursive: false, reason, plan, 1, 0, 0, 0,
+            isBuildArtifact ? "DeletedBuildArtifact" : "Success", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
         _writeDefense.NotifyWriteComplete(file_path, null, "delete", FileOperationType.Delete);
         return ToolResultBuilder.Success().WithText(
             isBuildArtifact ? $"编译产物已直接删除（不进入项目隔离区）：{file_path}" : $"文件已删除：{file_path}").Build();
+    }
+
+    private ToolResult FailDeleteExecution(string file_path, DeletionJob job, string failedReason, string code, string message, string hint) {
+        RecordFileMetrics(FileOperationType.Delete, FileOperationResult.Failed);
+        job.MarkFailed(failedReason);
+        return ToolResultBuilder.Error().WithText(message)
+            .WithDiagnostic(ToolDiagnostic.Create(code, message,
+                [new DiagnosticDetail("filePath", file_path)], [hint])).Build();
     }
 
     /// <summary>选择单文件执行策略 — 编译产物直删，普通数据按软删开关分流。</summary>

@@ -4,7 +4,10 @@ namespace MockAiResponder;
 internal static partial class IntentMatcher {
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeSAAIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeSAAIntentPart1(lower) ?? MatchEdgeSAAIntentPart2(lower) ?? MatchEdgeSAAIntentPart3(lower) ?? MatchEdgeSAAIntentPart4(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSAAIntentPart1(string lower) {
         if (lower.Contains("saa_1\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -46,7 +49,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo saa6"}""" }
             }], "SAA6: 固定 tool_call_id");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSAAIntentPart2(string lower) {
         if (lower.Contains("saa_7\n")) {
             return ([
                 new ToolCallDto {
@@ -94,7 +100,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "printf '\\x01\\x02\\x03 saa12 control chars'}""" }
             }], "SAA12: 工具返回控制字符");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSAAIntentPart3(string lower) {
         if (lower.Contains("saa_13\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -143,14 +152,16 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo 'saa19 tab\there newline\nhere'"}""" }
             }], "SAA19: 工具返回 tab+newline");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSAAIntentPart4(string lower) {
         if (lower.Contains("saa_20\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo saa20 && echo saa20_again"}""" }
             }], "SAA20: 工具返回重复内容");
         }
-
-        return (null, "");
+        return null;
     }
 }

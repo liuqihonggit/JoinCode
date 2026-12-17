@@ -459,6 +459,13 @@ public partial class GitHubToolHandlers {
         // 无异常 job 时不需要附加(全部成功但 run 还在 in_progress 的情况已由 isInProgress 拦截)
         if (anomalyJobs.Count == 0 && pendingJobs.Count == 0) return baseSummary;
 
+        return AppendJobAnomalySummary(baseSummary, jobs, anomalyJobs);
+    }
+
+    private static string AppendJobAnomalySummary(
+        string baseSummary,
+        List<(long id, string name, string status, string conclusion, bool isTimeout)> jobs,
+        List<(long id, string name, string status, string conclusion, bool isTimeout)> anomalyJobs) {
         var sb = new StringBuilder(baseSummary);
         sb.Append('\n').Append('\n');
 

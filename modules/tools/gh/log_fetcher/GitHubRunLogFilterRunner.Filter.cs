@@ -228,10 +228,18 @@ internal sealed partial class GitHubRunLogFilterRunner {
                 : BuildZeroMatchHint(failedOnly, scope, filterLevel, markers);
             return GitHubToolHandlers.Ok(msg, prefix);
         }
-        var text = string.Join('\n', matched);
+        var text = AppendStreamFilterHints(
+            string.Join('\n', matched), matched.Count >= maxLines, skipLines, matched.Count, totalLines, maxLines,
+            hint, failedOnly, markers);
+        return GitHubToolHandlers.Ok(text, prefix);
+    }
+
+    private static string AppendStreamFilterHints(
+        string text, bool reachedMax, int skipLines, int matchedCount, int totalLines, int maxLines,
+        string? hint, bool failedOnly, FrozenSet<string>? markers) {
         // 达到 maxLines 说明可能还有更多行,追加续读提示
-        if (matched.Count >= maxLines)
-            text += $"\n... [显示第 {skipLines + 1}-{skipLines + matched.Count} 行/共 {totalLines} 行，用 start_line={skipLines + maxLines + 1} 续读]";
+        if (reachedMax)
+            text += $"\n... [显示第 {skipLines + 1}-{skipLines + matchedCount} 行/共 {totalLines} 行，用 start_line={skipLines + maxLines + 1} 续读]";
         if (hint is not null) text += hint;
         if (GitHubRunLogFilter.HasNoStackTrace(text))
             text += GitHubRunLogHints.NoStackTraceHint;
@@ -242,7 +250,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
         // 优化F: --log --filter error 使用时提示更高效的 --log_failed(防止 AI 重复犯错)
         if (!failedOnly && markers is not null && markers.Contains(CiLogAnalyzer.ErrorMarker))
             text += "\n\n💡 下次排障建议用 --log_failed 或 --expand failed 更高效(智能定位错误行,首屏即见根因)";
-        return GitHubToolHandlers.Ok(text, prefix);
+        return text;
     }
 
     /// <summary>

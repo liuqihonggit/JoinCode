@@ -96,34 +96,10 @@ public partial class GitHubToolHandlers {
         var isPrivate = vis.Equals("private", StringComparison.OrdinalIgnoreCase);
         var isInternal = vis.Equals("internal", StringComparison.OrdinalIgnoreCase);
 
-        string jsonBody;
-        string createPath;
-        if (!string.IsNullOrWhiteSpace(template)) {
-            var parsed = ParseGitHubRepoRef(template);
-            if (parsed is null) return Fail("模板仓库格式错误，应为 owner/repo");
-            createPath = $"repos/{parsed.Value.owner}/{parsed.Value.repo}/generate";
-            jsonBody = JsonSerializer.Serialize(new RepoTemplateGenerateRequest {
-                Name = name,
-                Description = description,
-                Private = isPrivate || isInternal,
-                Visibility = isInternal ? "internal" : (isPrivate ? "private" : "public"),
-                IncludeAllBranches = include_all_branches
-            }, GitHubApiJsonContext.Safe.RepoTemplateGenerateRequest);
-        } else {
-            createPath = !string.IsNullOrWhiteSpace(org) ? $"orgs/{org}/repos" : "user/repos";
-            jsonBody = JsonSerializer.Serialize(new RepoCreateRequest {
-                Name = name,
-                Private = isPrivate || isInternal,
-                Visibility = isInternal ? "internal" : null,
-                Description = description,
-                AutoInit = add_readme,
-                Homepage = homepage,
-                GitignoreTemplate = gitignore,
-                LicenseTemplate = license,
-                HasIssues = disable_issues == true ? false : null,
-                HasWiki = disable_wiki == true ? false : null
-            }, GitHubApiJsonContext.Safe.RepoCreateRequest);
-        }
+        var (jsonBody, createPath, payloadError) = BuildRepoCreatePayload(
+            name, description, add_readme, homepage, gitignore, license, template, include_all_branches,
+            org, disable_issues, disable_wiki, isPrivate, isInternal);
+        if (payloadError is not null) return Fail(payloadError);
 
         var result = await _apiClient.SendAsync(HttpMethod.Post, createPath, jsonBody, ct: cancellationToken).ConfigureAwait(false);
         if (!result.Success) return Fail(result.Error);
@@ -152,6 +128,39 @@ public partial class GitHubToolHandlers {
         }
 
         return OkBrief(result.Body, $"已创建仓库 {repoFullName}");
+    }
+
+    private static (string JsonBody, string CreatePath, string? Error) BuildRepoCreatePayload(
+        string name, string? description, bool? add_readme, string? homepage, string? gitignore, string? license,
+        string? template, bool? include_all_branches, string? org, bool? disable_issues, bool? disable_wiki,
+        bool isPrivate, bool isInternal) {
+        if (!string.IsNullOrWhiteSpace(template)) {
+            var parsed = ParseGitHubRepoRef(template);
+            if (parsed is null) return ("", "", "模板仓库格式错误，应为 owner/repo");
+            var createPath = $"repos/{parsed.Value.owner}/{parsed.Value.repo}/generate";
+            var templateBody = JsonSerializer.Serialize(new RepoTemplateGenerateRequest {
+                Name = name,
+                Description = description,
+                Private = isPrivate || isInternal,
+                Visibility = isInternal ? "internal" : (isPrivate ? "private" : "public"),
+                IncludeAllBranches = include_all_branches
+            }, GitHubApiJsonContext.Safe.RepoTemplateGenerateRequest);
+            return (templateBody, createPath, null);
+        }
+        var path = !string.IsNullOrWhiteSpace(org) ? $"orgs/{org}/repos" : "user/repos";
+        var body = JsonSerializer.Serialize(new RepoCreateRequest {
+            Name = name,
+            Private = isPrivate || isInternal,
+            Visibility = isInternal ? "internal" : null,
+            Description = description,
+            AutoInit = add_readme,
+            Homepage = homepage,
+            GitignoreTemplate = gitignore,
+            LicenseTemplate = license,
+            HasIssues = disable_issues == true ? false : null,
+            HasWiki = disable_wiki == true ? false : null
+        }, GitHubApiJsonContext.Safe.RepoCreateRequest);
+        return (body, path, null);
     }
 
     /// <summary>

@@ -244,22 +244,10 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
             ct.ThrowIfCancellationRequested();
 
             if (!_processManager!.IsRunning) {
-                var exitOutput = await WaitForOutputAfterExitAsync(TimeSpan.FromSeconds(2), ct).ConfigureAwait(true);
-                if (exitOutput.Length > 0) {
-                    _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出（NonInteractive），输出长度={Len}", exitOutput.Length);
-                    return exitOutput;
-                }
-                var exitError = await CaptureStderrAsync().ConfigureAwait(true);
-                if (exitError.Contains("[AI对话结束]", StringComparison.Ordinal)) {
-                    _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出，stderr含[AI对话结束]，视为成功");
-                    return string.Empty;
-                }
-                if (!string.IsNullOrWhiteSpace(exitError)) {
-                    _logger.LogWarning("[DualRoleRunner] jcc.exe 进程已退出，stdout为空但stderr有内容，返回stderr作为输出");
-                    return exitError;
-                }
+                var (output, _) = await ResolveExitedProcessOutputAsync("NonInteractive", returnStderrAsOutput: true, ct).ConfigureAwait(true);
+                if (output is not null) return output;
                 _logger.LogError("[DualRoleRunner] jcc.exe 进程已退出且无输出，stderr为空");
-                throw new InvalidOperationException($"[GEN019] jcc.exe 进程已退出且无输出, stderr为空");
+                throw new InvalidOperationException("[GEN019] jcc.exe 进程已退出且无输出, stderr为空");
             }
 
             var incrementalStderr = await CaptureStderrIncrementalAsync().ConfigureAwait(true);
@@ -290,20 +278,31 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         }
 
         if (!_processManager!.IsRunning) {
-            var exitOutput = await WaitForOutputAfterExitAsync(TimeSpan.FromSeconds(2), ct).ConfigureAwait(true);
-            if (exitOutput.Length > 0) {
-                _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出（NonInteractive 超时后），输出长度={Len}", exitOutput.Length);
-                return exitOutput;
-            }
-            var exitError = await CaptureStderrAsync().ConfigureAwait(true);
-            if (exitError.Contains("[AI对话结束]", StringComparison.Ordinal)) {
-                _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出（超时后），stderr含[AI对话结束]，视为成功");
-                return string.Empty;
-            }
+            var (output, exitError) = await ResolveExitedProcessOutputAsync("NonInteractive 超时后", returnStderrAsOutput: false, ct).ConfigureAwait(true);
+            if (output is not null) return output;
             throw new InvalidOperationException($"[GEN020] jcc.exe 进程已退出且无输出, stderr={exitError}");
         }
 
         return await _processManager!.GetOutputAsync().ConfigureAwait(true);
+    }
+
+    private async Task<(string? Output, string Stderr)> ResolveExitedProcessOutputAsync(
+        string label, bool returnStderrAsOutput, CancellationToken ct) {
+        var exitOutput = await WaitForOutputAfterExitAsync(TimeSpan.FromSeconds(2), ct).ConfigureAwait(true);
+        if (exitOutput.Length > 0) {
+            _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出（{Label}），输出长度={Len}", label, exitOutput.Length);
+            return (exitOutput, string.Empty);
+        }
+        var exitError = await CaptureStderrAsync().ConfigureAwait(true);
+        if (exitError.Contains("[AI对话结束]", StringComparison.Ordinal)) {
+            _logger.LogInformation("[DualRoleRunner] jcc.exe 进程已退出，stderr含[AI对话结束]，视为成功");
+            return (string.Empty, exitError);
+        }
+        if (returnStderrAsOutput && !string.IsNullOrWhiteSpace(exitError)) {
+            _logger.LogWarning("[DualRoleRunner] jcc.exe 进程已退出，stdout为空但stderr有内容，返回stderr作为输出");
+            return (exitError, exitError);
+        }
+        return (null, exitError);
     }
 
     /// <summary>
@@ -782,52 +781,11 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         var mockServerExe = ResolveMockServerPath();
         _logger.LogInformation("[DualRoleRunner] MockServer.exe 路径: {Path}", mockServerExe);
 
-        var startInfo = new ProcessStartInfo {
-            FileName = mockServerExe,
-            Arguments = $"--config \"{configPath}\" --port 0 --no-open-browser",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            StandardOutputEncoding = System.Text.Encoding.UTF8,
-            StandardErrorEncoding = System.Text.Encoding.UTF8,
-            WorkingDirectory = Path.GetDirectoryName(mockServerExe) ?? _fs.GetCurrentDirectory()
-        };
-
-        _mockServerProcess = new Process { StartInfo = startInfo };
+        _mockServerProcess = new Process { StartInfo = BuildMockServerStartInfo(mockServerExe, configPath) };
 
         var readyTcs = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        // 根据供应商类型计算就绪标记
-        var serverName = _activeProvider switch {
-            VendorKind.OpenAi => "OpenAI",
-            VendorKind.Anthropic => "Anthropic",
-            VendorKind.DeepSeek => "DeepSeek",
-            _ => "OpenAI"
-        };
-        var readyMarker = $"[{serverName}]   URL:";
-
-        _onMockOutput = (_, e) => {
-            if (string.IsNullOrEmpty(e.Data)) return;
-            _logger.LogTrace("[MockServer] {Line}", e.Data);
-
-            var idx = e.Data.IndexOf(readyMarker, StringComparison.OrdinalIgnoreCase);
-            if (idx >= 0 && _mockServerProcess is not null) {
-                var urlPart = e.Data[(idx + readyMarker.Length)..].Trim();
-                // 解析 http://localhost:{port}/ 中的端口
-                var match = Regex.Match(urlPart, @":(\d+)/?");
-                if (match.Success && int.TryParse(match.Groups[1].Value, out var port)) {
-                    readyTcs.TrySetResult(port);
-                }
-            }
-        };
+        (_onMockOutput, _onMockError) = CreateMockServerOutputHandlers(readyTcs);
         _mockServerProcess.OutputDataReceived += _onMockOutput;
-
-        _onMockError = (_, e) => {
-            if (!string.IsNullOrEmpty(e.Data)) {
-                _logger.LogTrace("[MockServer:ERR] {Line}", e.Data);
-            }
-        };
         _mockServerProcess.ErrorDataReceived += _onMockError;
 
         if (!_mockServerProcess.Start()) {
@@ -851,6 +809,52 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
             var stderr = _mockServerProcess.HasExited ? "(进程已退出)" : "(进程仍在运行)";
             throw new InvalidOperationException($"[GEN028] 等待 MockServer 就绪超时（25s），供应商={_activeProvider}，{stderr}");
         }
+    }
+
+    private ProcessStartInfo BuildMockServerStartInfo(string mockServerExe, string configPath) =>
+        new() {
+            FileName = mockServerExe,
+            Arguments = $"--config \"{configPath}\" --port 0 --no-open-browser",
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
+            WorkingDirectory = Path.GetDirectoryName(mockServerExe) ?? _fs.GetCurrentDirectory()
+        };
+
+    private (DataReceivedEventHandler Output, DataReceivedEventHandler Error) CreateMockServerOutputHandlers(TaskCompletionSource<int> readyTcs) {
+        // 根据供应商类型计算就绪标记
+        var serverName = _activeProvider switch {
+            VendorKind.OpenAi => "OpenAI",
+            VendorKind.Anthropic => "Anthropic",
+            VendorKind.DeepSeek => "DeepSeek",
+            _ => "OpenAI"
+        };
+        var readyMarker = $"[{serverName}]   URL:";
+
+        DataReceivedEventHandler onOutput = (_, e) => {
+            if (string.IsNullOrEmpty(e.Data)) return;
+            _logger.LogTrace("[MockServer] {Line}", e.Data);
+
+            var idx = e.Data.IndexOf(readyMarker, StringComparison.OrdinalIgnoreCase);
+            if (idx >= 0 && _mockServerProcess is not null) {
+                var urlPart = e.Data[(idx + readyMarker.Length)..].Trim();
+                // 解析 http://localhost:{port}/ 中的端口
+                var match = Regex.Match(urlPart, @":(\d+)/?");
+                if (match.Success && int.TryParse(match.Groups[1].Value, out var port)) {
+                    readyTcs.TrySetResult(port);
+                }
+            }
+        };
+
+        DataReceivedEventHandler onError = (_, e) => {
+            if (!string.IsNullOrEmpty(e.Data)) {
+                _logger.LogTrace("[MockServer:ERR] {Line}", e.Data);
+            }
+        };
+        return (onOutput, onError);
     }
 
     /// <summary>

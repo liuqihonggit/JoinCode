@@ -3,13 +3,25 @@ namespace OpenAI.MockServer;
 public sealed class Program {
     private static readonly ManualResetEventSlim ShutdownEvent = new(false);
 
+    private static void LogMain(string msg) {
+        Console.WriteLine(msg);
+        System.Diagnostics.Trace.WriteLine(msg);
+    }
+
+    private static void OpenBrowserDashboard(string dashboardUrl) {
+        LogMain($"[OpenAI.MockServer] Opening browser: {dashboardUrl}");
+        try {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo {
+                FileName = dashboardUrl,
+                UseShellExecute = true,
+            });
+        } catch (Exception ex) {
+            LogMain($"[OpenAI.MockServer] Failed to open browser: {ex.Message}");
+        }
+    }
+
     public static async Task Main(string[] args) {
         try {
-            void LogMain(string msg) {
-                Console.WriteLine(msg);
-                System.Diagnostics.Trace.WriteLine(msg);
-            }
-
             LogMain($"[OpenAI.MockServer] Args.Length={args.Length}, Args=[{string.Join("|", args)}]");
             var configPath = ParseArgument(args, "--config") ?? "mockserver.json";
             var portArg = ParseArgument(args, "--port");
@@ -51,16 +63,7 @@ public sealed class Program {
 
             // 自动打开浏览器 Dashboard — 仅交互式终端；测试/管道宿主（stdout 重定向）不打开
             if (openBrowser) {
-                var dashboardUrl = $"{server.Url}__control__/dashboard";
-                LogMain($"[OpenAI.MockServer] Opening browser: {dashboardUrl}");
-                try {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo {
-                        FileName = dashboardUrl,
-                        UseShellExecute = true,
-                    });
-                } catch (Exception ex) {
-                    LogMain($"[OpenAI.MockServer] Failed to open browser: {ex.Message}");
-                }
+                OpenBrowserDashboard($"{server.Url}__control__/dashboard");
             }
 
             ShutdownEvent.Wait(TimeSpan.FromMinutes(30));

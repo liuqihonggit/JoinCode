@@ -48,11 +48,44 @@ public static class Program {
         await using var session = await EngineSession.CreateAsync().ConfigureAwait(false);
         _ = session.Client.DrainEvents();
         var exitRequests = new List<string>();
-        session.CommandCallbacks.Bind(
-            clearScreen: null,
-            onExitRequested: () => exitRequests.Add("exit"));
+        session.CommandCallbacks.Bind(clearScreen: null, onExitRequested: () => exitRequests.Add("exit"));
 
-        var probes = new (string Cmd, string Note)[] {
+        var results = new List<(string Cmd, string Note, string Verdict, string Detail)>();
+        foreach (var (cmd, note) in SelftestProbes) {
+            var (verdict, detail) = await ProbeOneCommandAsync(session, cmd).ConfigureAwait(false);
+            if (cmd is "/exit" or "/x") {
+                (verdict, detail) = NormalizeExitProbeResult(exitRequests, verdict, detail);
+                exitRequests.Clear();
+            }
+            results.Add((cmd, note, verdict, detail));
+            Console.WriteLine($"[cmd] {verdict,-7} {cmd,-24} {note,-14} {detail}");
+        }
+        return ReportSelftestResults(results);
+    }
+
+    private static (string Verdict, string Detail) NormalizeExitProbeResult(
+        List<string> exitRequests, string verdict, string detail) {
+        // 退出类命令（/exit /x — 期望 ExitRequested 钩子触发；
+        // 探针未 Bind 权限 UI 时 bridge 自动 Deny → 不退出是预期降级（确认拒绝语义），两种结果都算链路通）
+        if (exitRequests.Count > 0) return ("EXIT-OK", $"ExitRequested={string.Join(",", exitRequests)}");
+        return ("OK", "confirm Deny 降级（无 UI 宿主预期行为 — 确认拒绝不退出）");
+    }
+
+    private static int ReportSelftestResults(List<(string Cmd, string Note, string Verdict, string Detail)> results) {
+        Console.WriteLine();
+        Console.WriteLine($"[cmd] 汇总: 总数={results.Count} OK={results.Count(r => r.Verdict == "OK")} EMPTY={results.Count(r => r.Verdict == "EMPTY")} ERROR={results.Count(r => r.Verdict == "ERROR")} TIMEOUT={results.Count(r => r.Verdict == "TIMEOUT")}");
+        var failures = results.Where(r => r.Verdict is "EMPTY" or "ERROR" or "TIMEOUT").ToList();
+        if (failures.Count > 0) {
+            Console.WriteLine("[cmd] 非全 OK 清单（供修复登记）:");
+            foreach (var f in failures)
+                Console.WriteLine($"[cmd]   {f.Verdict,-7} {f.Cmd,-24} {f.Detail}");
+            return 1;
+        }
+        Console.WriteLine("[cmd] COMMANDS SELFTEST OK — 全部命令有输出且无异常");
+        return 0;
+    }
+
+    private static readonly (string Cmd, string Note)[] SelftestProbes = {
             ("/tools", "工具-首条时间锚点"),
             ("/mcp list", "MCP-首条时间锚点"),
             ("/mcp status", "MCP-连接状态查询"),
@@ -105,41 +138,7 @@ public static class Program {
             ("/nosuchcmd", "未知命令"),
             ("/?", "别名-help"),
             ("/x", "别名-exit"),
-        };
-
-        var results = new List<(string Cmd, string Note, string Verdict, string Detail)>();
-        foreach (var (cmd, note) in probes) {
-            var (verdict, detail) = await ProbeOneCommandAsync(session, cmd).ConfigureAwait(false);
-            // 退出类命令（/exit /x — 期望 ExitRequested 钩子触发；
-            // 探针未 Bind 权限 UI 时 bridge 自动 Deny → 不退出是预期降级（确认拒绝语义），两种结果都算链路通）
-            if (cmd is "/exit" or "/x") {
-                if (exitRequests.Count > 0) {
-                    verdict = "EXIT-OK";
-                    detail = $"ExitRequested={string.Join(",", exitRequests)}";
-                } else {
-                    verdict = "OK";
-                    detail = "confirm Deny 降级（无 UI 宿主预期行为 — 确认拒绝不退出）";
-                }
-
-                exitRequests.Clear();
-            }
-            results.Add((cmd, note, verdict, detail));
-            Console.WriteLine($"[cmd] {verdict,-7} {cmd,-24} {note,-14} {detail}");
-        }
-
-        Console.WriteLine();
-        Console.WriteLine($"[cmd] 汇总: 总数={results.Count} OK={results.Count(r => r.Verdict == "OK")} EMPTY={results.Count(r => r.Verdict == "EMPTY")} ERROR={results.Count(r => r.Verdict == "ERROR")} TIMEOUT={results.Count(r => r.Verdict == "TIMEOUT")}");
-        var failures = results.Where(r => r.Verdict is "EMPTY" or "ERROR" or "TIMEOUT").ToList();
-        if (failures.Count > 0) {
-            Console.WriteLine("[cmd] 非全 OK 清单（供修复登记）:");
-            foreach (var f in failures)
-                Console.WriteLine($"[cmd]   {f.Verdict,-7} {f.Cmd,-24} {f.Detail}");
-            return 1;
-        }
-
-        Console.WriteLine("[cmd] COMMANDS SELFTEST OK — 全部命令有输出且无异常");
-        return 0;
-    }
+    };
 
     /// <summary>探单命令 — 提交 → 等终态 → 分类（OK=有 assistant 输出 / EMPTY=空回合 /
     /// ERROR=Error 事件 / TIMEOUT=超时未终态）；detail 附输出长度与首部预览。</summary>

@@ -31,94 +31,84 @@ internal sealed class BridgeSessionMonitor {
         }
 
         // wasTimedOut 检测 — 对齐 TS 端: timedOutSessions.delete(sessionId)
-        // 如果会话被超时看门狗杀掉，interrupted 状态修正为 failed
         var wasTimedOut = _owner.Services.Tracker.Sessions.RemoveTimedOut(work.SessionId);
         var status = wasTimedOut && rawStatus == BridgeSubprocessStatus.Interrupted
             ? BridgeSubprocessStatus.Failed
             : rawStatus;
-
         var compatId = _owner.GetCompatId(work.SessionId);
         var durationMs = _owner.Services.Tracker.Sessions.GetDurationMs(work.SessionId, _owner.Services.Clock);
-
         _owner.Services.Logger?.LogInformation("BridgeMain: session {SessionId} done, status={Status}, duration={Duration}ms",
             work.SessionId, status, durationMs);
-
-        // 对齐 TS 端: logEvent("tengu_bridge_session_done", {status, duration_ms})
         _owner.TelemetryCount("tengu_bridge_session_done", new Dictionary<string, string> {
             ["status"] = status.ToString().ToLowerInvariant(),
             ["duration_ms"] = durationMs.ToString(),
         });
-
-        // 清除状态显示 — 对齐 TS 端: logger.clearStatus()
         _owner._deps.BridgeLogger?.ClearStatus();
+        LogCompletionStatus(status, wasTimedOut, handle, compatId, durationMs);
 
-        // 按状态调用 logger — 对齐 TS 端: switch(status)
-        switch (status) {
-            case BridgeSubprocessStatus.Completed:
-            _owner.Services.Logger?.LogInformation("BridgeMain: session {SessionId} completed ({DurationMs}ms)", compatId, durationMs);
-            break;
-            case BridgeSubprocessStatus.Failed:
-            // 超时杀掉的会话已由 onSessionTimeout 记录过日志，关机中断也跳过
-            if (!wasTimedOut && !_owner.Run.LoopCts?.IsCancellationRequested != true) {
-                var stderrSummary = handle.StderrLines.Any()
-                    ? string.Join("\n", handle.StderrLines)
-                    : null;
-                var failureMessage = stderrSummary ?? "Process exited with error";
-                _owner.Services.Logger?.LogError("BridgeMain: session {SessionId} failed: {Error}", compatId, failureMessage);
-            }
-            break;
-            case BridgeSubprocessStatus.Interrupted:
-            _owner.Services.Logger?.LogDebug("BridgeMain: session {SessionId} interrupted", compatId);
-            break;
-        }
-
-        // 清理跟踪
         _owner.CleanupSessionTracking(work.SessionId);
-
-        // 清理 worktree — 对齐 TS 端: cleanupWorktree
-        if (_owner.Services.Tracker.Sessions.RemoveWorktree(work.SessionId, out var worktreePath) &&
-            _owner._deps.WorktreeService is not null) {
-            try {
-                await _owner._deps.WorktreeService.RemoveAgentWorktreeAsync(
-                    work.SessionId, force: false, cancellationToken: ct).ConfigureAwait(false);
-                _owner.Services.Logger?.LogInformation("BridgeMain: cleaned up worktree for session {SessionId}", work.SessionId);
-            } catch (Exception ex) {
-                _owner.Services.Logger?.LogDebug(ex, "BridgeMain: worktree cleanup failed for {SessionId} (non-fatal)", work.SessionId);
-            }
-        }
-
-        // 停止工作项 — 对齐 TS 端: interrupted 状态跳过 stopWork（服务端已知道或 shutdown 会单独调用）
-        // 非 interrupted 状态才 stopWork + completedWorkIds
+        await CleanupWorktreeAsync(work, ct).ConfigureAwait(false);
         if (status != BridgeSubprocessStatus.Interrupted) {
             await _owner.Services.WorkApi.StopWorkWithRetryAsync(_owner.EnvironmentId, work.WorkId, ct).ConfigureAwait(false);
             _owner.Services.Tracker.WorkCompletion.Mark(work.WorkId);
         }
-
-        // 归档会话 — 对齐 TS 端: archiveSession(compatId)
-        // 对齐 TS 端: resumable shutdown — resume 模式下跳过归档，保留指针文件
-        // 对齐 TS 端: interrupted 状态跳过归档
         if (status != BridgeSubprocessStatus.Interrupted && !_owner.Run.IsResuming && _owner._deps.ArchiveSession is not null) {
-            try {
-                var archiveId = _owner.GetCompatId(work.SessionId);
-                await _owner._deps.ArchiveSession(archiveId, ct).ConfigureAwait(false);
-            } catch (Exception ex) {
-                _owner.Services.Logger?.LogDebug(ex, "BridgeMain: archive failed for {SessionId} (non-fatal)", work.SessionId);
-            }
+            await ArchiveSessionAsync(work, ct).ConfigureAwait(false);
         }
-
-        // 取消 token 刷新
         _owner.Run.TokenRefresh?.Cancel(work.SessionId);
-
-        // 容量唤醒: 会话完成后通知容量变化
         _owner._deps.CapacityWake?.WakeUp();
-
-        // 单会话模式: 非 interrupted 状态且非关机时退出循环 — 对齐 TS 端
         if (status != BridgeSubprocessStatus.Interrupted && _owner.Run.LoopCts is { IsCancellationRequested: false }
             && config.SpawnMode == BridgeSpawnMode.SingleSession) {
             _owner.Services.Logger?.LogInformation("BridgeMain: single-session mode, session done — exiting loop");
             await _owner.Run.LoopCts.CancelAsync().ConfigureAwait(false);
         }
     }
+
+    private void LogCompletionStatus(
+        BridgeSubprocessStatus status, bool wasTimedOut, BridgeSubprocessHandle handle, string compatId, long durationMs) {
+        // 按状态调用 logger — 对齐 TS 端: switch(status)
+        switch (status) {
+            case BridgeSubprocessStatus.Completed:
+                _owner.Services.Logger?.LogInformation("BridgeMain: session {SessionId} completed ({DurationMs}ms)", compatId, durationMs);
+                break;
+            case BridgeSubprocessStatus.Failed:
+                // 超时杀掉的会话已由 onSessionTimeout 记录过日志，关机中断也跳过
+                if (!wasTimedOut && !_owner.Run.LoopCts?.IsCancellationRequested != true) {
+                    var stderrSummary = handle.StderrLines.Any() ? string.Join("\n", handle.StderrLines) : null;
+                    var failureMessage = stderrSummary ?? "Process exited with error";
+                    _owner.Services.Logger?.LogError("BridgeMain: session {SessionId} failed: {Error}", compatId, failureMessage);
+                }
+                break;
+            case BridgeSubprocessStatus.Interrupted:
+                _owner.Services.Logger?.LogDebug("BridgeMain: session {SessionId} interrupted", compatId);
+                break;
+        }
+    }
+
+    private async Task CleanupWorktreeAsync(BridgeWorkItem work, CancellationToken ct) {
+        // 清理 worktree — 对齐 TS 端: cleanupWorktree
+        if (!_owner.Services.Tracker.Sessions.RemoveWorktree(work.SessionId, out var worktreePath)
+            || _owner._deps.WorktreeService is null) return;
+        try {
+            await _owner._deps.WorktreeService.RemoveAgentWorktreeAsync(
+                work.SessionId, force: false, cancellationToken: ct).ConfigureAwait(false);
+            _owner.Services.Logger?.LogInformation("BridgeMain: cleaned up worktree for session {SessionId}", work.SessionId);
+        } catch (Exception ex) {
+            _owner.Services.Logger?.LogDebug(ex, "BridgeMain: worktree cleanup failed for {SessionId} (non-fatal)", work.SessionId);
+        }
+    }
+
+    private async Task ArchiveSessionAsync(BridgeWorkItem work, CancellationToken ct) {
+        // 归档会话 — 对齐 TS 端: archiveSession(compatId)
+        try {
+            var archiveId = _owner.GetCompatId(work.SessionId);
+            if (_owner._deps.ArchiveSession is not { } archive) return;
+            await archive(archiveId, ct).ConfigureAwait(false);
+        } catch (Exception ex) {
+            _owner.Services.Logger?.LogDebug(ex, "BridgeMain: archive failed for {SessionId} (non-fatal)", work.SessionId);
+        }
+    }
+
 
     /// <summary>
     /// 监控会话超时 — 对齐 TS 端: onSessionTimeout

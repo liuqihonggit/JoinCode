@@ -180,97 +180,91 @@ namespace Structura.Collections
             var controls = dictionary.rawTable._controls;
             var entries = dictionary.rawTable._entries;
             var bucketMask = dictionary.rawTable._bucket_mask;
-
             var hashComparer = dictionary._comparer;
-
             Debug.Assert(controls != null);
-
-            var h2_hash = h2(hash);
-            var targetGroup = TGroup.Create(h2_hash);
+            Debug.Assert(entries != null);
+            var targetGroup = TGroup.Create(h2(hash));
             var probeSeq = new ProbeSeq(hash, bucketMask);
 
-            fixed (byte* ptr = &controls[0])
-            {
-                if (hashComparer == null)
-                {
-                    if (typeof(TKey).IsValueType)
-                    {
-                        while (true)
-                        {
-                            var group = TGroup.Load(ptr + probeSeq.pos);
-                            var bitmask = group.MatchGroup(targetGroup);
-                            while (bitmask.AnyBitSet())
-                            {
-                                Debug.Assert(entries != null);
-                                var bit = bitmask.LowestSetBitNonzero();
-                                bitmask = bitmask.RemoveLowestBit();
-                                var index = (probeSeq.pos + bit) & bucketMask;
-                                ref var entry = ref entries[index];
-                                if (EqualityComparer<TKey>.Default.Equals(key, entry.Key))
-                                {
-                                    return ref entry;
-                                }
-                            }
-                            if (group.MatchEmpty().AnyBitSet())
-                            {
-                                return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
-                            }
-                            probeSeq.move_next();
-                        }
-                    }
-                    else
-                    {
-                        EqualityComparer<TKey> defaultComparer = EqualityComparer<TKey>.Default;
-                        while (true)
-                        {
-                            var group = TGroup.Load(ptr + probeSeq.pos);
-                            var bitmask = group.MatchGroup(targetGroup);
-                            while (bitmask.AnyBitSet())
-                            {
-                                Debug.Assert(entries != null);
-                                var bit = bitmask.LowestSetBitNonzero();
-                                bitmask = bitmask.RemoveLowestBit();
-                                var index = (probeSeq.pos + bit) & bucketMask;
-                                ref var entry = ref entries[index];
-                                if (defaultComparer.Equals(key, entry.Key))
-                                {
-                                    return ref entry;
-                                }
-                            }
-                            if (group.MatchEmpty().AnyBitSet())
-                            {
-                                return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
-                            }
-                            probeSeq.move_next();
-                        }
-                    }
+            fixed (byte* ptr = &controls[0]) {
+                if (hashComparer == null && typeof(TKey).IsValueType) {
+                    return ref ProbeValueTypeLoop<TGroup, TBitMask, TKey, TValue>(
+                        ptr, entries, probeSeq, targetGroup, key, bucketMask);
                 }
-                else
-                {
-                    while (true)
-                    {
-                        var group = TGroup.Load(ptr + probeSeq.pos);
-                        var bitmask = group.MatchGroup(targetGroup);
-                        while (bitmask.AnyBitSet())
-                        {
-                            Debug.Assert(entries != null);
-                            var bit = bitmask.LowestSetBitNonzero();
-                            bitmask = bitmask.RemoveLowestBit();
-                            var index = (probeSeq.pos + bit) & bucketMask;
-                            ref var entry = ref entries[index];
-                            if (hashComparer.Equals(key, entry.Key))
-                            {
-                                return ref entry;
-                            }
-                        }
-                        if (group.MatchEmpty().AnyBitSet())
-                        {
-                            return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
-                        }
-                        probeSeq.move_next();
-                    }
+                if (hashComparer == null) {
+                    return ref ProbeReferenceTypeLoop<TGroup, TBitMask, TKey, TValue>(
+                        ptr, entries, probeSeq, targetGroup, key, bucketMask);
                 }
+                return ref ProbeComparerLoop<TGroup, TBitMask, TKey, TValue>(
+                    ptr, entries, probeSeq, targetGroup, key, bucketMask, hashComparer);
             }
         }
-    }
+
+        private static unsafe ref SwissTable<TKey, TValue>.Entry ProbeValueTypeLoop<TGroup, TBitMask, TKey, TValue>(
+            byte* ptr, SwissTable<TKey, TValue>.Entry[] entries, ProbeSeq probeSeq,
+            TGroup targetGroup, TKey key, int bucketMask)
+            where TGroup : unmanaged, IGroup<TBitMask, TGroup>
+            where TBitMask : unmanaged, IBitMask<TBitMask>
+            where TKey : notnull
+        {
+            while (true) {
+                var group = TGroup.Load(ptr + probeSeq.pos);
+                var bitmask = group.MatchGroup(targetGroup);
+                while (bitmask.AnyBitSet()) {
+                    var bit = bitmask.LowestSetBitNonzero();
+                    bitmask = bitmask.RemoveLowestBit();
+                    var index = (probeSeq.pos + bit) & bucketMask;
+                    ref var entry = ref entries[index];
+                    if (EqualityComparer<TKey>.Default.Equals(key, entry.Key)) return ref entry;
+                }
+                if (group.MatchEmpty().AnyBitSet()) return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
+                probeSeq.move_next();
+            }
+        }
+
+        private static unsafe ref SwissTable<TKey, TValue>.Entry ProbeReferenceTypeLoop<TGroup, TBitMask, TKey, TValue>(
+            byte* ptr, SwissTable<TKey, TValue>.Entry[] entries, ProbeSeq probeSeq,
+            TGroup targetGroup, TKey key, int bucketMask)
+            where TGroup : unmanaged, IGroup<TBitMask, TGroup>
+            where TBitMask : unmanaged, IBitMask<TBitMask>
+            where TKey : notnull
+        {
+            EqualityComparer<TKey> defaultComparer = EqualityComparer<TKey>.Default;
+            while (true) {
+                var group = TGroup.Load(ptr + probeSeq.pos);
+                var bitmask = group.MatchGroup(targetGroup);
+                while (bitmask.AnyBitSet()) {
+                    var bit = bitmask.LowestSetBitNonzero();
+                    bitmask = bitmask.RemoveLowestBit();
+                    var index = (probeSeq.pos + bit) & bucketMask;
+                    ref var entry = ref entries[index];
+                    if (defaultComparer.Equals(key, entry.Key)) return ref entry;
+                }
+                if (group.MatchEmpty().AnyBitSet()) return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
+                probeSeq.move_next();
+            }
+        }
+
+        private static unsafe ref SwissTable<TKey, TValue>.Entry ProbeComparerLoop<TGroup, TBitMask, TKey, TValue>(
+            byte* ptr, SwissTable<TKey, TValue>.Entry[] entries, ProbeSeq probeSeq,
+            TGroup targetGroup, TKey key, int bucketMask, IEqualityComparer<TKey> hashComparer)
+            where TGroup : unmanaged, IGroup<TBitMask, TGroup>
+            where TBitMask : unmanaged, IBitMask<TBitMask>
+            where TKey : notnull
+        {
+            while (true) {
+                var group = TGroup.Load(ptr + probeSeq.pos);
+                var bitmask = group.MatchGroup(targetGroup);
+                while (bitmask.AnyBitSet()) {
+                    var bit = bitmask.LowestSetBitNonzero();
+                    bitmask = bitmask.RemoveLowestBit();
+                    var index = (probeSeq.pos + bit) & bucketMask;
+                    ref var entry = ref entries[index];
+                    if (hashComparer.Equals(key, entry.Key)) return ref entry;
+                }
+                if (group.MatchEmpty().AnyBitSet()) return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
+                probeSeq.move_next();
+            }
+        }
+}
 }

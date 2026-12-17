@@ -12,28 +12,13 @@ internal static class Program {
     private static async Task<int> Main(string[] args) {
         var port = DefaultPort;
         var host = DefaultHost;
-
-        for (var i = 0; i < args.Length; i++) {
-            if (args[i] == "--port" && i + 1 < args.Length && int.TryParse(args[i + 1], out var p)) {
-                port = p;
-                i++;
-            } else if (args[i] == "--host" && i + 1 < args.Length) {
-                host = args[i + 1];
-                i++;
-            }
-        }
+        ParseHostAndPort(args, ref port, ref host);
 
         var fs = FileSystemFactory.Create();
-        // ADR 0176 树状布局：vendor/模型配置在 providers_llm/{profile}/ 子文件里，
-        // ConfigLoader.LoadSettingsJsonAsync 只读 settings.yml 本体，会让 Hub 目录永远为空。
-        // 供应商目录的唯一来源是 AgentHubServer.BuildCatalog（ADR 0197 内置预设 ∪ settings.yml vendor 节点）。
-        // 旧的 default_vendors.json 兜底已删：它替换整个 SettingsJson，连 current.profile=sensenova 一起生效。
+        // ADR 0176 树状布局：vendor/模型配置在 providers_llm/{profile}/ 子文件里；唯一来源是 AgentHubServer.BuildCatalog
         var settings = await SettingsLoader.LoadUserSettingsFromDirAsync(
             fs, AppDataConstants.Paths.JccDirectory).ConfigureAwait(false) ?? new SettingsJson();
-
-        var providerRegistry = ProviderDefinitionRegistry.Create(
-            new ModelConfigLoader(),
-            fs);
+        var providerRegistry = ProviderDefinitionRegistry.Create(new ModelConfigLoader(), fs);
 
         using var loggerFactory = LoggerFactory.Create(builder => {
             builder.AddSimpleConsole(options => {
@@ -43,33 +28,57 @@ internal static class Program {
         });
         var logger = loggerFactory.CreateLogger<AgentHubServer>();
 
-        await using var server = new AgentHubServer(
-            settings,
-            providerRegistry,
-            port,
-            host,
-            logger);
-
+        await using var server = new AgentHubServer(settings, providerRegistry, port, host, logger);
         server.Start();
-
         Console.WriteLine($"[jcchub] AgentHubServer 已启动 — http://{host}:{port}");
         Console.WriteLine($"[jcchub] Providers: {server.Catalog.GetProviderNames().Count}, Agents: 0");
         Console.WriteLine("[jcchub] 按 Ctrl+C 停止服务器");
 
-        // 配置热重载 — IFileSystemWatcher 监听 settings.yml 与 auth.yml 变更。
-        // auth.yml 必须在列：/login 只写凭据文件，不监听它就得重启 jcchub 才能看到模型目录。
-        var settingsPath = Path.Combine(
-            AppDataConstants.Paths.JccDirectory,
-            AppDataConstants.SettingsFileName);
-        var settingsDir = Path.GetDirectoryName(settingsPath) ?? AppDataConstants.Paths.JccDirectory;
-
         using var reloadCts = new CancellationTokenSource();
+        var (watchers, subscriptions) = CreateReloadWatchers(fs, server, reloadCts, logger);
+        using var cts = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, e) => {
+            e.Cancel = true;
+            cts.Cancel();
+            reloadCts.Cancel();
+        };
+        try {
+            await Task.Delay(Timeout.Infinite, cts.Token).ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+        }
+
+        Console.WriteLine("[jcchub] 正在停止服务器...");
+        foreach (var subscription in subscriptions) {
+            subscription.Dispose();
+        }
+        foreach (var watcher in watchers) {
+            await watcher.DisposeAsync().ConfigureAwait(false);
+        }
+        await server.StopAsync(CancellationToken.None).ConfigureAwait(false);
+        Console.WriteLine("[jcchub] 服务器已停止");
+        return 0;
+    }
+
+    private static void ParseHostAndPort(string[] args, ref int port, ref string host) {
+        for (var i = 0; i < args.Length; i++) {
+            if (args[i] == "--port" && i + 1 < args.Length && int.TryParse(args[i + 1], out var p)) {
+                port = p;
+                i++;
+            } else if (args[i] == "--host" && i + 1 < args.Length) {
+                host = args[i + 1];
+                i++;
+            }
+        }
+    }
+
+    private static (List<IFileSystemWatcher> Watchers, List<IDisposable> Subscriptions) CreateReloadWatchers(
+        IFileSystem fs, AgentHubServer server, CancellationTokenSource reloadCts, ILogger<AgentHubServer> logger) {
+        var settingsPath = Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.SettingsFileName);
+        var settingsDir = Path.GetDirectoryName(settingsPath) ?? AppDataConstants.Paths.JccDirectory;
         var watchers = new List<IFileSystemWatcher>();
         var watcherSubscriptions = new List<IDisposable>();
         try {
-            if (!fs.DirectoryExists(settingsDir))
-                fs.CreateDirectory(settingsDir);
-
+            if (!fs.DirectoryExists(settingsDir)) fs.CreateDirectory(settingsDir);
             foreach (var fileName in new[] { AppDataConstants.SettingsFileName, AppDataConstants.AuthFileName }) {
                 var watcher = fs.Watch(settingsDir, fileName);
                 watcherSubscriptions.Add(watcher.SubscribeDebouncedChanged(async (_, _) => {
@@ -86,27 +95,6 @@ internal static class Program {
         } catch (Exception ex) {
             logger.LogWarning(ex, "[jcchub] 热重载监听初始化失败，跳过热重载");
         }
-
-        using var cts = new CancellationTokenSource();
-        Console.CancelKeyPress += (_, e) => {
-            e.Cancel = true;
-            cts.Cancel();
-            reloadCts.Cancel();
-        };
-
-        try {
-            await Task.Delay(Timeout.Infinite, cts.Token).ConfigureAwait(false);
-        } catch (OperationCanceledException) {
-        }
-
-        Console.WriteLine("[jcchub] 正在停止服务器...");
-        foreach (var subscription in watcherSubscriptions)
-            subscription.Dispose();
-        foreach (var watcher in watchers)
-            await watcher.DisposeAsync().ConfigureAwait(false);
-        await server.StopAsync(CancellationToken.None).ConfigureAwait(false);
-        Console.WriteLine("[jcchub] 服务器已停止");
-
-        return 0;
+        return (watchers, watcherSubscriptions);
     }
 }

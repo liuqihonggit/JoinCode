@@ -242,9 +242,21 @@ public class SkillToolHandlers {
         CancellationToken cancellationToken) {
         // 构建技能完整 prompt — 对齐 TS prepareForkedCommandContext
         var skillContent = BuildSkillPromptContent(skillDef, args);
+        var spawnOptions = BuildForkSpawnOptions(skillName, skillDef, skillContent);
+        try {
+            var (responseBuilder, progressMessages, agentId, hasError, errorMessage) =
+                await ConsumeForkedSkillStreamAsync(spawnOptions, cancellationToken).ConfigureAwait(false);
+            return BuildForkedSkillResult(skillName, responseBuilder, progressMessages, agentId, hasError, errorMessage);
+        } catch (OperationCanceledException) {
+            throw;
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            return ToolExceptionDiagnosticHelper.BuildErrorResult("skill_fork", ex, null, "skillName", skillName);
+        }
+    }
 
+    private static AgentSpawnOptions BuildForkSpawnOptions(string skillName, SkillDefinition skillDef, string skillContent) {
         // 创建子智能体 — 对齐 TS runAgent
-        var spawnOptions = new AgentSpawnOptions {
+        return new AgentSpawnOptions {
             Description = $"Skill: {skillName}",
             Prompt = skillContent,
             RunInBackground = false,
@@ -256,32 +268,30 @@ public class SkillToolHandlers {
             AllowedTools = skillDef.AllowedTools.Count > 0 ? skillDef.AllowedTools : null,
             Effort = skillDef.Effort,
         };
+    }
 
-        try {
-            // 对齐 TS: for await (const message of runAgent(...))
-            // 使用 RunAgentStreamAsync 流式消费子智能体输出
-            // TS 仅在消息包含 tool_use/tool_result 时调用 onProgress
-            // C# 对应在 ToolCallStart/ToolCallEnd chunk 时记录进度
-            var responseBuilder = new StringBuilder(256);
-            var progressMessages = new List<SkillProgressMessage>();
-            string? agentId = null;
-            var hasError = false;
-            string? errorMessage = null;
+    private async Task<(StringBuilder ResponseBuilder, List<SkillProgressMessage> ProgressMessages, string? AgentId, bool HasError, string? ErrorMessage)> ConsumeForkedSkillStreamAsync(
+        AgentSpawnOptions spawnOptions, CancellationToken cancellationToken) {
+        // 对齐 TS: for await (const message of runAgent(...))
+        // 使用 RunAgentStreamAsync 流式消费子智能体输出
+        // TS 仅在消息包含 tool_use/tool_result 时调用 onProgress
+        var responseBuilder = new StringBuilder(256);
+        var progressMessages = new List<SkillProgressMessage>();
+        string? agentId = null;
+        var hasError = false;
+        string? errorMessage = null;
 
-            await foreach (var chunk in (_agentService ?? throw new InvalidOperationException("AgentService is not available")).RunAgentStreamAsync(spawnOptions, cancellationToken).ConfigureAwait(false)) {
-                agentId ??= chunk.AgentId;
-
-                switch (chunk.Type) {
-                    // 对齐 TS: onProgress 仅在 tool_use/tool_result 时触发
-                    case JoinCode.Abstractions.Models.Agent.AgentStreamChunkType.ToolCallStart:
+        await foreach (var chunk in (_agentService ?? throw new InvalidOperationException("AgentService is not available")).RunAgentStreamAsync(spawnOptions, cancellationToken).ConfigureAwait(false)) {
+            agentId ??= chunk.AgentId;
+            switch (chunk.Type) {
+                case JoinCode.Abstractions.Models.Agent.AgentStreamChunkType.ToolCallStart:
                     progressMessages.Add(new SkillProgressMessage {
                         Type = SkillProgressType.ToolCallStart,
                         ToolName = chunk.ToolName,
                         ToolCallNumber = chunk.ToolCallNumber,
                     });
                     break;
-
-                    case JoinCode.Abstractions.Models.Agent.AgentStreamChunkType.ToolCallEnd:
+                case JoinCode.Abstractions.Models.Agent.AgentStreamChunkType.ToolCallEnd:
                     progressMessages.Add(new SkillProgressMessage {
                         Type = SkillProgressType.ToolCallEnd,
                         ToolName = chunk.ToolName,
@@ -289,51 +299,39 @@ public class SkillToolHandlers {
                         ToolSucceeded = chunk.ToolResult is null || !chunk.ToolResult.IsError,
                     });
                     break;
-
-                    case JoinCode.Abstractions.Models.Agent.AgentStreamChunkType.Content when chunk.Content is not null:
+                case JoinCode.Abstractions.Models.Agent.AgentStreamChunkType.Content when chunk.Content is not null:
                     responseBuilder.Append(chunk.Content);
                     break;
-
-                    case JoinCode.Abstractions.Models.Agent.AgentStreamChunkType.Error:
+                case JoinCode.Abstractions.Models.Agent.AgentStreamChunkType.Error:
                     hasError = true;
                     errorMessage = chunk.Content;
                     break;
-                }
             }
-
-            // 构建最终结果
-            var resultBuilder = new StringBuilder(256);
-            resultBuilder.AppendLine($"Skill \"{skillName}\" completed (forked execution).");
-            if (agentId is not null)
-                resultBuilder.AppendLine($"Agent ID: {agentId}");
-
-            if (hasError) {
-                resultBuilder.AppendLine();
-                resultBuilder.AppendLine($"Error: {errorMessage ?? "Unknown error"}");
-                return ToolResultBuilder.Error().WithText(resultBuilder.ToString()).Build();
-            }
-
-            var output = responseBuilder.ToString();
-            if (!string.IsNullOrEmpty(output)) {
-                resultBuilder.AppendLine();
-                resultBuilder.AppendLine("Result:");
-                resultBuilder.AppendLine(output);
-            }
-
-            var toolResult = ToolResultBuilder.Success().WithText(resultBuilder.ToString()).Build();
-
-            // 对齐 TS: onProgress 进度消息传递给 UI
-            // TS 通过 renderToolUseProgressMessage 渲染子智能体的工具调用进度
-            if (progressMessages.Count > 0) {
-                toolResult.SkillProgressMessages = progressMessages;
-            }
-
-            return toolResult;
-        } catch (OperationCanceledException) {
-            throw;
-        } catch (Exception ex) when (ex is not OperationCanceledException) {
-            return ToolExceptionDiagnosticHelper.BuildErrorResult("skill_fork", ex, null, "skillName", skillName);
         }
+        return (responseBuilder, progressMessages, agentId, hasError, errorMessage);
+    }
+
+    private static ToolResult BuildForkedSkillResult(
+        string skillName, StringBuilder responseBuilder, List<SkillProgressMessage> progressMessages,
+        string? agentId, bool hasError, string? errorMessage) {
+        var resultBuilder = new StringBuilder(256);
+        resultBuilder.AppendLine($"Skill \"{skillName}\" completed (forked execution).");
+        if (agentId is not null) resultBuilder.AppendLine($"Agent ID: {agentId}");
+        if (hasError) {
+            resultBuilder.AppendLine();
+            resultBuilder.AppendLine($"Error: {errorMessage ?? "Unknown error"}");
+            return ToolResultBuilder.Error().WithText(resultBuilder.ToString()).Build();
+        }
+        var output = responseBuilder.ToString();
+        if (!string.IsNullOrEmpty(output)) {
+            resultBuilder.AppendLine();
+            resultBuilder.AppendLine("Result:");
+            resultBuilder.AppendLine(output);
+        }
+        var toolResult = ToolResultBuilder.Success().WithText(resultBuilder.ToString()).Build();
+        // 对齐 TS: onProgress 进度消息传递给 UI
+        if (progressMessages.Count > 0) toolResult.SkillProgressMessages = progressMessages;
+        return toolResult;
     }
 
     /// <summary>

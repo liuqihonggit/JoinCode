@@ -34,7 +34,6 @@ public sealed class GraphPersistence : ServiceEntity, IIndexStore {
     /// </summary>
     public async Task SaveAsync(string directory, CancellationToken ct) {
         ArgumentNullException.ThrowIfNull(directory);
-
         var snap = _store.GetSnapshot();
         var symbols = snap.SymbolsByFqn.Values.ToList();
         var callEdges = snap.CallEdges.ToList();
@@ -51,11 +50,22 @@ public sealed class GraphPersistence : ServiceEntity, IIndexStore {
 
         await using var ms = new MemoryStream(estimateCapacity(symbols.Count, callEdges.Count, depEdges.Count));
         await using var bw = new BinaryWriter(ms, System.Text.Encoding.UTF8);
-
         bw.Write(Magic);
         bw.Write(CurrentVersion);
         WriteDateTimeOffset(bw, DateTimeOffset.UtcNow);
+        WriteSymbols(bw, symbols, ct);
+        WriteCallEdges(bw, callEdges, ct);
+        WriteDependencyEdges(bw, depEdges, ct);
+        WriteProjects(bw, projects, ct);
+        WriteProjectRefs(bw, projectRefs, ct);
+        WriteNuGetRefs(bw, nugetRefs, ct);
+        WriteFileTracking(bw, fileTracking, ct);
+        bw.Flush();
+        using var lease = await _factory.AcquireAsync().ConfigureAwait(false);
+        await lease.PutAsync(KeyCodeIndex, ms.ToArray(), ct).ConfigureAwait(false);
+    }
 
+    private static void WriteSymbols(BinaryWriter bw, List<SymbolInfo> symbols, CancellationToken ct) {
         bw.Write(symbols.Count);
         foreach (var s in symbols) {
             ct.ThrowIfCancellationRequested();
@@ -71,7 +81,9 @@ public sealed class GraphPersistence : ServiceEntity, IIndexStore {
             WriteNullableString(bw, s.Namespace);
             WriteNullableString(bw, s.Accessibility);
         }
+    }
 
+    private static void WriteCallEdges(BinaryWriter bw, List<CallEdge> callEdges, CancellationToken ct) {
         bw.Write(callEdges.Count);
         foreach (var e in callEdges) {
             ct.ThrowIfCancellationRequested();
@@ -81,7 +93,9 @@ public sealed class GraphPersistence : ServiceEntity, IIndexStore {
             bw.Write(e.CallSiteLine);
             bw.Write((byte)e.CallKind);
         }
+    }
 
+    private static void WriteDependencyEdges(BinaryWriter bw, List<DependencyEdge> depEdges, CancellationToken ct) {
         bw.Write(depEdges.Count);
         foreach (var e in depEdges) {
             ct.ThrowIfCancellationRequested();
@@ -90,7 +104,9 @@ public sealed class GraphPersistence : ServiceEntity, IIndexStore {
             bw.Write((byte)e.DependencyKind);
             WriteNullableString(bw, e.SourceFilePath);
         }
+    }
 
+    private static void WriteProjects(BinaryWriter bw, List<ProjectInfo> projects, CancellationToken ct) {
         bw.Write(projects.Count);
         foreach (var p in projects) {
             ct.ThrowIfCancellationRequested();
@@ -100,14 +116,18 @@ public sealed class GraphPersistence : ServiceEntity, IIndexStore {
             WriteNullableString(bw, p.OutputType);
             WriteNullableString(bw, p.ProjectGuid);
         }
+    }
 
+    private static void WriteProjectRefs(BinaryWriter bw, List<ProjectReferenceEdge> projectRefs, CancellationToken ct) {
         bw.Write(projectRefs.Count);
         foreach (var r in projectRefs) {
             ct.ThrowIfCancellationRequested();
             bw.Write(r.SourceProjectPath);
             bw.Write(r.TargetProjectPath);
         }
+    }
 
+    private static void WriteNuGetRefs(BinaryWriter bw, List<NuGetPackageReference> nugetRefs, CancellationToken ct) {
         bw.Write(nugetRefs.Count);
         foreach (var r in nugetRefs) {
             ct.ThrowIfCancellationRequested();
@@ -115,7 +135,9 @@ public sealed class GraphPersistence : ServiceEntity, IIndexStore {
             bw.Write(r.PackageName);
             WriteNullableString(bw, r.Version);
         }
+    }
 
+    private static void WriteFileTracking(BinaryWriter bw, List<FileTrackingInfo> fileTracking, CancellationToken ct) {
         bw.Write(fileTracking.Count);
         foreach (var ft in fileTracking) {
             ct.ThrowIfCancellationRequested();
@@ -124,10 +146,6 @@ public sealed class GraphPersistence : ServiceEntity, IIndexStore {
             bw.Write(ft.SymbolCount);
             WriteDateTimeOffset(bw, ft.LastModified);
         }
-
-        bw.Flush();
-        using var lease = await _factory.AcquireAsync().ConfigureAwait(false);
-        await lease.PutAsync(KeyCodeIndex, ms.ToArray(), ct).ConfigureAwait(false);
     }
 
     /// <summary>

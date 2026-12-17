@@ -46,6 +46,16 @@ internal static class QueryWordHelper {
         return words;
     }
 
+    internal static bool ContainsCjk(ReadOnlySpan<char> value) {
+        foreach (var c in value) {
+            if (c is >= '\u4e00' and <= '\u9fff' or >= '\u3400' and <= '\u4dbf') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     internal static bool ContainsOrdinalIgnoreCase(ReadOnlySpan<char> source, ReadOnlySpan<char> value) {
         if (value.IsEmpty) {
             return true;

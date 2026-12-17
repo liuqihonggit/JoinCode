@@ -84,9 +84,11 @@ public sealed partial class MemoryRelevanceSelector : ServiceEntity, IMemoryRele
     internal ScoredMemory ScoreMemory(MemoryEntry memory, HashSet<string> queryWords, AhoCorasick<bool> queryWordAc, DateTime now) {
         var score = 0.0;
 
-        // 1. 关键词匹配分数
+        // 1. 关键词匹配分数 — 中文分词按连续汉字整体切分，改用子串包含判定
         var memoryWords = QueryWordHelper.ExtractWords(memory.Content);
-        var matchingWords = queryWords.Intersect(memoryWords, StringComparer.OrdinalIgnoreCase).Count();
+        var matchingWords = queryWords.Count(word =>
+            memoryWords.Contains(word) ||
+            (QueryWordHelper.ContainsCjk(word) && QueryWordHelper.ContainsOrdinalIgnoreCase(memory.Content.AsSpan(), word.AsSpan())));
         var keywordScore = matchingWords > 0
             ? (double)matchingWords / queryWords.Count * 0.4
             : 0;
@@ -100,12 +102,18 @@ public sealed partial class MemoryRelevanceSelector : ServiceEntity, IMemoryRele
         // 3. 标题匹配分数
         if (!string.IsNullOrEmpty(memory.Title)) {
             var titleWords = QueryWordHelper.ExtractWords(memory.Title);
-            var titleMatches = queryWords.Intersect(titleWords, StringComparer.OrdinalIgnoreCase).Count();
+            var titleMatches = queryWords.Count(word =>
+                titleWords.Contains(word) ||
+                (QueryWordHelper.ContainsCjk(word) && QueryWordHelper.ContainsOrdinalIgnoreCase(memory.Title.AsSpan(), word.AsSpan())));
             score += (double)titleMatches / queryWords.Count * 0.2;
         }
 
         // 4. 类型权重
         score *= memory.Type.GetBaseRelevanceWeight();
+
+        // 关键词/标签/标题全未命中时直接判定无关，避免老化分下限把全部记忆带进搜索结果
+        if (score <= 0)
+            return new ScoredMemory(memory, 0);
 
         // 5. 应用老化计算
         var agedScore = _ageCalculator.CalculateAgedRelevance(memory, now);

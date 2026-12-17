@@ -301,17 +301,10 @@ public sealed class RawStdinPump : IInputPump, IDisposable
         while (true)
         {
             // 终端查询响应前置分流 — 探测回复（DECRPM/DA1/DA2/kitty flags/DSR/OSC）路由给
-            // 等待方 promise，非键事件不入键流（对齐基准 parse-keypress.ts:484-487）；
-            // querier 未注入时保持键解析路径（纯泵场景回复序列走 Unknown 吞噬防泄漏）
-            if (_querier is not null)
+            // 等待方 promise，非键事件不入键流（对齐基准 parse-keypress.ts:484-487）
+            if (TryConsumeTerminalResponse(ref rest))
             {
-                var response = TerminalResponseParser.TryParse(rest, out var consumedByResponse);
-                if (response is not null)
-                {
-                    _querier.Route(response);
-                    rest = rest[consumedByResponse..];
-                    continue;
-                }
+                continue;
             }
 
             var before = rest;
@@ -352,6 +345,24 @@ public sealed class RawStdinPump : IInputPump, IDisposable
         // 滞留计时维护：仍有残留且 ESC 开头 = 不完整前缀滞留（首次打点；新数据到达由
         // Feed/ReadLoop append 前置重置）；无残留或已消耗 = 解析推进，滞留清零
         _prefixStuckSince = rest.Length > 0 && rest[0] == '\u001b' ? _prefixStuckSince ?? _clock() : null;
+    }
+
+    private bool TryConsumeTerminalResponse(ref ReadOnlySpan<char> rest)
+    {
+        if (_querier is null)
+        {
+            return false;
+        }
+
+        var response = TerminalResponseParser.TryParse(rest, out var consumedByResponse);
+        if (response is null)
+        {
+            return false;
+        }
+
+        _querier.Route(response);
+        rest = rest[consumedByResponse..];
+        return true;
     }
 
     /// <summary>测试注入面 — 绕过 stdin Read，经生产 UTF-8 解码路径喂原始字节并同步冲刷。</summary>

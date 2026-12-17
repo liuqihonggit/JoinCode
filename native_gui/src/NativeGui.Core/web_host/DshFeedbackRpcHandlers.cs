@@ -64,20 +64,8 @@ internal sealed class DshFeedbackRpcHandlers {
                 });
             }
         }
-        if (!await _services.Sessions.ExistsAsync(request.SessionId, cancellationToken)) {
-            return Ok(new DshMessageFeedbackPutResult {
-                Ok = false,
-                Error = SerializeFeedbackError(new DshMessageFeedbackSessionNotFoundError { SessionId = request.SessionId }),
-            });
-        }
-        if (!await _services.Sessions.IsAssistantMessageAsync(request.SessionId, request.MessageId, cancellationToken)) {
-            return Ok(new DshMessageFeedbackPutResult {
-                Ok = false,
-                Error = SerializeFeedbackError(new DshMessageFeedbackTargetNotFoundError {
-                    SessionId = request.SessionId,
-                    MessageId = request.MessageId,
-                }),
-            });
+        if (await ValidateFeedbackTargetAsync(request.SessionId, request.MessageId, cancellationToken) is { } missing) {
+            return missing;
         }
         await _services.Feedback.InitializeAsync(cancellationToken);
         var outcome = _services.Feedback.Put(
@@ -93,6 +81,27 @@ internal sealed class DshFeedbackRpcHandlers {
                 Error = SerializeFeedbackError(new DshMessageFeedbackVersionConflictError { Current = outcome.Current }),
             })
             : Ok(new DshMessageFeedbackPutResult { Value = outcome.Saved });
+    }
+
+    private async Task<DshRpcResult?> ValidateFeedbackTargetAsync(
+        string sessionId, string messageId, CancellationToken cancellationToken)
+    {
+        if (!await _services.Sessions.ExistsAsync(sessionId, cancellationToken)) {
+            return Ok(new DshMessageFeedbackPutResult {
+                Ok = false,
+                Error = SerializeFeedbackError(new DshMessageFeedbackSessionNotFoundError { SessionId = sessionId }),
+            });
+        }
+        if (!await _services.Sessions.IsAssistantMessageAsync(sessionId, messageId, cancellationToken)) {
+            return Ok(new DshMessageFeedbackPutResult {
+                Ok = false,
+                Error = SerializeFeedbackError(new DshMessageFeedbackTargetNotFoundError {
+                    SessionId = sessionId,
+                    MessageId = messageId,
+                }),
+            });
+        }
+        return null;
     }
 
     /// <summary>messageFeedback/delete：按版本删除反馈（目标已不存在返回 absent=true）</summary>

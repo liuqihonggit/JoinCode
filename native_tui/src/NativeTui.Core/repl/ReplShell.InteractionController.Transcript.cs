@@ -20,32 +20,10 @@ internal sealed partial class InteractionController {
             AppendGroup(lines, TranscriptLines.ProjectLines(item));
         }
 
-        // TASK177 诊断探针 — 只在 JCC_TUI_TRANSCRIPT_TRACE=1 时落盘：把消息项序列（类型 + 投影行数 +
-        // 首行摘要）写成 trace，用于定位「详情页内容缺失/顺序颠倒」这类**只能看实际序列**才判得准的缺陷
-        // （本轮靠它证明"正文其实在，但被追加到了轮末"）。落盘失败一律吞掉 — 探针不得影响主流程。
+        // TASK177 诊断探针 — 只在 JCC_TUI_TRANSCRIPT_TRACE=1 时落盘
         if (Environment.GetEnvironmentVariable("JCC_TUI_TRANSCRIPT_TRACE") == "1")
         {
-            try
-            {
-                var trace = new System.Text.StringBuilder();
-                foreach (var item in host._collab.View.Messages.Items)
-                {
-                    var projected = TranscriptLines.ProjectLines(item).ToList();
-                    var head = projected.Count > 0 ? projected[0].Text : string.Empty;
-                    trace.AppendLine($"{item.GetType().Name}\t{projected.Count}\t{head[..Math.Min(40, head.Length)]}");
-                }
-
-                trace.AppendLine($"TOTAL\tlines={lines.Count}");
-                File.WriteAllText(
-                    Path.Combine(AppContext.BaseDirectory, "transcript-items.trace"), trace.ToString());
-            }
-            catch (IOException)
-            {
-                // 只读安装目录/被占用 → 探针静默停摆（诊断手段不是功能）
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            WriteTranscriptItemTrace(lines);
         }
 
         AppendGroup(lines, ProjectBackgroundQueries());
@@ -63,26 +41,54 @@ internal sealed partial class InteractionController {
             }
         }
 
-        // TASK181 — 探针再落一份**最终上屏文本**（折行 + 制表符展开之后）：正文是否重复、
-        // 行号与内容之间是否有分隔，这类断言要看真实文本。读文件是可靠的
-        //（TASK179 §7 的结论是"往终端写中文不可测"，读侧不受限）。
+        // TASK181 — 探针再落一份最终上屏文本
         if (Environment.GetEnvironmentVariable("JCC_TUI_TRANSCRIPT_TRACE") == "1")
         {
-            try
-            {
-                File.WriteAllText(
-                    Path.Combine(AppContext.BaseDirectory, "transcript-lines.txt"),
-                    string.Join("\n", wrapped.Select(static line => line.Text)));
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            WriteWrappedTranscriptTrace(wrapped);
         }
 
         return TranscriptSnapshot.FromLines(wrapped, streamingLength);
+    }
+
+    private void WriteTranscriptItemTrace(List<TranscriptLine> lines)
+    {
+        try
+        {
+            var trace = new System.Text.StringBuilder();
+            foreach (var item in host._collab.View.Messages.Items)
+            {
+                var projected = TranscriptLines.ProjectLines(item).ToList();
+                var head = projected.Count > 0 ? projected[0].Text : string.Empty;
+                trace.AppendLine($"{item.GetType().Name}\t{projected.Count}\t{head[..Math.Min(40, head.Length)]}");
+            }
+
+            trace.AppendLine($"TOTAL\tlines={lines.Count}");
+            File.WriteAllText(
+                Path.Combine(AppContext.BaseDirectory, "transcript-items.trace"), trace.ToString());
+        }
+        catch (IOException)
+        {
+            // 只读安装目录/被占用 → 探针静默停摆（诊断手段不是功能）
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static void WriteWrappedTranscriptTrace(List<TranscriptLine> wrapped)
+    {
+        try
+        {
+            File.WriteAllText(
+                Path.Combine(AppContext.BaseDirectory, "transcript-lines.txt"),
+                string.Join("\n", wrapped.Select(static line => line.Text)));
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
     }
 
     /// <summary>追加一组消息行 — 空组（装饰项）不产生任何行。

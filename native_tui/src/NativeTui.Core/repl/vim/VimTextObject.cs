@@ -211,26 +211,7 @@ public static class VimTextObject
             return null;
         }
 
-        var lineStart = 0;
-        for (var i = Math.Clamp(offset - 1, 0, text.Length - 1); i >= 0; i--)
-        {
-            if (text[i] == '\n')
-            {
-                lineStart = i + 1;
-                break;
-            }
-        }
-
-        var lineEnd = text.Length;
-        for (var i = offset; i < text.Length; i++)
-        {
-            if (text[i] == '\n')
-            {
-                lineEnd = i;
-                break;
-            }
-        }
-
+        var (lineStart, lineEnd) = FindQuoteLineBounds(text, offset);
         var posInLine = Math.Clamp(offset, lineStart, lineEnd) - lineStart;
 
         // 行内引号位置收集 + 顺序配对（0-1、2-3… — 基准 130-136）
@@ -273,6 +254,31 @@ public static class VimTextObject
         return null;
     }
 
+    private static (int Start, int End) FindQuoteLineBounds(string text, int offset)
+    {
+        var lineStart = 0;
+        for (var i = Math.Clamp(offset - 1, 0, text.Length - 1); i >= 0; i--)
+        {
+            if (text[i] == '\n')
+            {
+                lineStart = i + 1;
+                break;
+            }
+        }
+
+        var lineEnd = text.Length;
+        for (var i = offset; i < text.Length; i++)
+        {
+            if (text[i] == '\n')
+            {
+                lineEnd = i;
+                break;
+            }
+        }
+
+        return (lineStart, lineEnd);
+    }
+
     /// <summary>
     /// 括号对象范围 — 基准 textObjects.ts:149-186 findBracketObject：
     /// 向后扫未闭合 open（深度计数；光标所在 close 不计深度 — 站在 ')' 上也能选中整对），
@@ -292,35 +298,14 @@ public static class VimTextObject
         }
 
         var clamped = Math.Clamp(offset, 0, text.Length - 1);
-
-        // 向后找未闭合 open（基准 158-168）
-        var depth = 0;
-        var start = -1;
-        for (var i = clamped; i >= 0; i--)
-        {
-            if (text[i] == close && i != clamped)
-            {
-                depth++;
-            }
-            else if (text[i] == open)
-            {
-                if (depth == 0)
-                {
-                    start = i;
-                    break;
-                }
-
-                depth--;
-            }
-        }
-
+        var start = FindOpeningBracket(text, clamped, open, close);
         if (start == -1)
         {
             return null;
         }
 
         // 向前找匹配 close（基准 171-182）
-        depth = 0;
+        var depth = 0;
         var end = -1;
         for (var i = start + 1; i < text.Length; i++)
         {
@@ -346,5 +331,29 @@ public static class VimTextObject
         }
 
         return isInner ? (start + 1, end) : (start, end + 1);
+    }
+
+    private static int FindOpeningBracket(string text, int clamped, char open, char close)
+    {
+        // 向后找未闭合 open（基准 158-168）
+        var depth = 0;
+        for (var i = clamped; i >= 0; i--)
+        {
+            if (text[i] == close && i != clamped)
+            {
+                depth++;
+            }
+            else if (text[i] == open)
+            {
+                if (depth == 0)
+                {
+                    return i;
+                }
+
+                depth--;
+            }
+        }
+
+        return -1;
     }
 }

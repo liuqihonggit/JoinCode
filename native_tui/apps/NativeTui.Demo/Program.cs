@@ -186,25 +186,9 @@ public static class Program
     /// </summary>
     private static int RunBridgeSelftest()
     {
-        var exePath = Environment.ProcessPath;
-        if (exePath is null)
-        {
-            Console.Error.WriteLine("FAIL: 无法定位自身 exe 路径");
-            return 1;
-        }
-
-        var psi = new ProcessStartInfo(exePath, "--bridge-echo-child")
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            StandardOutputEncoding = Encoding.UTF8,
-        };
-        using var process = Process.Start(psi);
+        using var process = StartBridgeEchoChild();
         if (process is null)
         {
-            Console.Error.WriteLine("FAIL: 子进程启动失败");
             return 1;
         }
 
@@ -233,15 +217,7 @@ public static class Program
             failures.Add($"echo-child 退出码 {process.ExitCode}");
         }
 
-        AssertEvent(received, e => e is BridgeEvent.SessionInfo { Version.Length: > 0, PermissionMode.Length: > 0, Cwd.Length: > 0 }, "session_info 握手（版本/权限模式/cwd）", failures);
-        AssertEvent(received, e => e is BridgeEvent.PermissionModeChanged { Mode: "plan" }, "permission_mode_changed 回执 plan", failures);
-        ExpectEvent<BridgeEvent.TurnStarted>(received, failures);
-        ExpectEvent<BridgeEvent.ThinkingStarted>(received, failures);
-        AssertEvent(received, e => e is BridgeEvent.ThinkingEnded { DurationMs: > 0 }, "thinking_ended durationMs>0", failures);
-        ExpectEvent<BridgeEvent.ToolCall>(received, failures);
-        ExpectEvent<BridgeEvent.ToolResult>(received, failures);
-        AssertEvent(received, e => e is BridgeEvent.AssistantMessage { Text.Length: > 0 } am && am.Text.Contains("bridge roundtrip"), "assistant_message 回显提交文本", failures);
-        ExpectEvent<BridgeEvent.TurnCompleted>(received, failures);
+        AssertBridgeEvents(received, failures);
 
         if (failures.Count > 0)
         {
@@ -255,6 +231,45 @@ public static class Program
 
         Console.WriteLine("BRIDGE SELFTEST OK — 跨进程 stdin/stdout 管道 + 行分格 JSON 协议 roundtrip 全部通过");
         return 0;
+    }
+
+    private static Process? StartBridgeEchoChild()
+    {
+        var exePath = Environment.ProcessPath;
+        if (exePath is null)
+        {
+            Console.Error.WriteLine("FAIL: 无法定位自身 exe 路径");
+            return null;
+        }
+
+        var psi = new ProcessStartInfo(exePath, "--bridge-echo-child")
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            StandardOutputEncoding = Encoding.UTF8,
+        };
+        var process = Process.Start(psi);
+        if (process is null)
+        {
+            Console.Error.WriteLine("FAIL: 子进程启动失败");
+        }
+
+        return process;
+    }
+
+    private static void AssertBridgeEvents(List<BridgeEvent> received, List<string> failures)
+    {
+        AssertEvent(received, e => e is BridgeEvent.SessionInfo { Version.Length: > 0, PermissionMode.Length: > 0, Cwd.Length: > 0 }, "session_info 握手（版本/权限模式/cwd）", failures);
+        AssertEvent(received, e => e is BridgeEvent.PermissionModeChanged { Mode: "plan" }, "permission_mode_changed 回执 plan", failures);
+        ExpectEvent<BridgeEvent.TurnStarted>(received, failures);
+        ExpectEvent<BridgeEvent.ThinkingStarted>(received, failures);
+        AssertEvent(received, e => e is BridgeEvent.ThinkingEnded { DurationMs: > 0 }, "thinking_ended durationMs>0", failures);
+        ExpectEvent<BridgeEvent.ToolCall>(received, failures);
+        ExpectEvent<BridgeEvent.ToolResult>(received, failures);
+        AssertEvent(received, e => e is BridgeEvent.AssistantMessage { Text.Length: > 0 } am && am.Text.Contains("bridge roundtrip"), "assistant_message 回显提交文本", failures);
+        ExpectEvent<BridgeEvent.TurnCompleted>(received, failures);
     }
 
     /// <summary>断言事件序列包含指定类型。</summary>

@@ -399,7 +399,7 @@ public static class MarkdownLayout
             // 缺此分支时 \n 作为零宽字符并入同一 token，布局层从不换行 → 写屏被跳过 → 两行粘连。
             if (token.Text is "\n")
             {
-                FlushLine();
+                FlushLine(lines, current, ref currentWidth, ref pendingSpace);
                 continue;
             }
 
@@ -412,7 +412,7 @@ public static class MarkdownLayout
             var tokenWidth = StringWidth.Of(token.Text);
             if (currentWidth > 0 && currentWidth + pendingSpace + tokenWidth > width)
             {
-                FlushLine();
+                FlushLine(lines, current, ref currentWidth, ref pendingSpace);
             }
 
             if (pendingSpace > 0 && current.Count > 0)
@@ -428,33 +428,48 @@ public static class MarkdownLayout
                 continue;
             }
 
-            // 超宽 token（无空格长串）：逐 rune 硬断
-            foreach (var hard in HardSplit(token, width))
-            {
-                var hardWidth = StringWidth.Of(hard.Text);
-                if (currentWidth > 0 && currentWidth + hardWidth > width)
-                {
-                    FlushLine();
-                }
-
-                current.Add((hard.Text, hard.Style, hard.Url));
-                currentWidth += hardWidth;
-            }
+            AppendHardSplit(lines, current, ref currentWidth, ref pendingSpace, token, width);
         }
 
-        FlushLine();
+        FlushLine(lines, current, ref currentWidth, ref pendingSpace);
         return lines;
+    }
 
-        void FlushLine()
+    private static void FlushLine(
+        List<List<MarkdownSegment>> lines,
+        List<(string Text, MarkdownStyle Style, string? Url)> current,
+        ref int currentWidth,
+        ref int pendingSpace)
+    {
+        if (current.Count > 0)
         {
-            if (current.Count > 0)
+            lines.Add(MergeSegments(current));
+        }
+
+        current.Clear();
+        currentWidth = 0;
+        pendingSpace = 0;
+    }
+
+    private static void AppendHardSplit(
+        List<List<MarkdownSegment>> lines,
+        List<(string Text, MarkdownStyle Style, string? Url)> current,
+        ref int currentWidth,
+        ref int pendingSpace,
+        (string Text, MarkdownStyle Style, string? Url) token,
+        int width)
+    {
+        // 超宽 token（无空格长串）：逐 rune 硬断
+        foreach (var hard in HardSplit(token, width))
+        {
+            var hardWidth = StringWidth.Of(hard.Text);
+            if (currentWidth > 0 && currentWidth + hardWidth > width)
             {
-                lines.Add(MergeSegments(current));
+                FlushLine(lines, current, ref currentWidth, ref pendingSpace);
             }
 
-            current = [];
-            currentWidth = 0;
-            pendingSpace = 0;
+            current.Add((hard.Text, hard.Style, hard.Url));
+            currentWidth += hardWidth;
         }
     }
 
@@ -464,64 +479,72 @@ public static class MarkdownLayout
     {
         foreach (var segment in segments)
         {
-            var run = new System.Text.StringBuilder();
-            foreach (var rune in segment.Text.EnumerateRunes())
+            foreach (var token in TokenizeSegment(segment))
             {
-                // 段内换行（软换行）— \r 丢弃、\n 产出硬换行标记（WrapSegments 消费）
-                if (rune.Value == '\r')
-                {
-                    continue;
-                }
+                yield return token;
+            }
+        }
+    }
 
-                if (rune.Value == '\n')
-                {
-                    if (run.Length > 0)
-                    {
-                        yield return (run.ToString(), segment.Style, segment.Url);
-                        run.Clear();
-                    }
+    private static IEnumerable<(string Text, MarkdownStyle Style, string? Url)> TokenizeSegment(MarkdownSegment segment)
+    {
+        var run = new System.Text.StringBuilder();
+        foreach (var rune in segment.Text.EnumerateRunes())
+        {
+            // 段内换行（软换行）— \r 丢弃、\n 产出硬换行标记（WrapSegments 消费）
+            if (rune.Value == '\r')
+            {
+                continue;
+            }
 
-                    yield return ("\n", segment.Style, segment.Url);
-                    continue;
-                }
-
-                if (rune.Value == ' ')
-                {
-                    if (run.Length > 0)
-                    {
-                        yield return (run.ToString(), segment.Style, segment.Url);
-                        run.Clear();
-                    }
-
-                    run.Append(' ');
-                    continue;
-                }
-
-                if (run.Length > 0 && run[0] == ' ')
+            if (rune.Value == '\n')
+            {
+                if (run.Length > 0)
                 {
                     yield return (run.ToString(), segment.Style, segment.Url);
                     run.Clear();
                 }
 
-                if (RuneWidth.Of(rune) >= 2)
-                {
-                    if (run.Length > 0)
-                    {
-                        yield return (run.ToString(), segment.Style, segment.Url);
-                        run.Clear();
-                    }
+                yield return ("\n", segment.Style, segment.Url);
+                continue;
+            }
 
-                    yield return (rune.ToString(), segment.Style, segment.Url);
-                    continue;
+            if (rune.Value == ' ')
+            {
+                if (run.Length > 0)
+                {
+                    yield return (run.ToString(), segment.Style, segment.Url);
+                    run.Clear();
                 }
 
-                run.Append(rune);
+                run.Append(' ');
+                continue;
             }
 
-            if (run.Length > 0)
+            if (run.Length > 0 && run[0] == ' ')
             {
                 yield return (run.ToString(), segment.Style, segment.Url);
+                run.Clear();
             }
+
+            if (RuneWidth.Of(rune) >= 2)
+            {
+                if (run.Length > 0)
+                {
+                    yield return (run.ToString(), segment.Style, segment.Url);
+                    run.Clear();
+                }
+
+                yield return (rune.ToString(), segment.Style, segment.Url);
+                continue;
+            }
+
+            run.Append(rune);
+        }
+
+        if (run.Length > 0)
+        {
+            yield return (run.ToString(), segment.Style, segment.Url);
         }
     }
 

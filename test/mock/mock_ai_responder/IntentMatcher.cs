@@ -29,28 +29,8 @@ internal static partial class IntentMatcher {
         }
 
         if (toolResultCount > 0) {
-            var m4Check = CheckM4ToolCallId(root, userMessage, toolResultCount, protocol, isStream);
-            if (m4Check is not null) return m4Check.Value;
-
-            var (nextToolCall, nextDesc) = MatchNextToolCallIntent(userMessage, toolResultCount);
-            if (nextToolCall is not null && protocol == "openai" && isStream) {
-                return (new InjectDto { IsStream = true, ContentType = "text/event-stream", StreamChunks = BuildOpenAiToolCallStreamChunks([nextToolCall]) }, $"{nextDesc} [stream]");
-            }
-            if (nextToolCall is not null) {
-                return (new InjectDto { Body = BuildOpenAiToolCallResponse([nextToolCall]) }, nextDesc);
-            }
-
-            var lowerFinal = userMessage.ToLowerInvariant();
-            var isC20 = lowerFinal.Contains("c20\n") || lowerFinal.Contains("tool then empty");
-            var finalReply = isC20 ? "" : "工具执行完毕。这是模拟 AI 的最终回应。";
-            var finalDesc = isC20 ? "C20: 工具结果→空 content" : "工具结果→最终回应";
-            if (protocol == "anthropic") {
-                return (new InjectDto { Body = BuildAnthropicResponse(finalReply) }, $"{finalDesc} [anthropic]");
-            }
-            if (isStream) {
-                return (new InjectDto { IsStream = true, ContentType = "text/event-stream", StreamChunks = BuildOpenAiStreamChunks(finalReply) }, $"{finalDesc} [stream]");
-            }
-            return (new InjectDto { Body = BuildOpenAiResponse(finalReply) }, finalDesc);
+            var toolResponse = BuildToolResultResponse(root, userMessage, toolResultCount, protocol, isStream);
+            return toolResponse;
         }
 
         var (replyText, desc) = MatchIntent(userMessage);
@@ -71,6 +51,32 @@ internal static partial class IntentMatcher {
         }
         var nonStreamBody = BuildOpenAiResponse(replyText);
         return (new InjectDto { Body = nonStreamBody }, desc);
+    }
+
+    private static (InjectDto Response, string Description) BuildToolResultResponse(
+        JsonElement root, string userMessage, int toolResultCount, string protocol, bool isStream) {
+        var m4Check = CheckM4ToolCallId(root, userMessage, toolResultCount, protocol, isStream);
+        if (m4Check is not null) return m4Check.Value;
+
+        var (nextToolCall, nextDesc) = MatchNextToolCallIntent(userMessage, toolResultCount);
+        if (nextToolCall is not null && protocol == "openai" && isStream) {
+            return (new InjectDto { IsStream = true, ContentType = "text/event-stream", StreamChunks = BuildOpenAiToolCallStreamChunks([nextToolCall]) }, $"{nextDesc} [stream]");
+        }
+        if (nextToolCall is not null) {
+            return (new InjectDto { Body = BuildOpenAiToolCallResponse([nextToolCall]) }, nextDesc);
+        }
+
+        var lowerFinal = userMessage.ToLowerInvariant();
+        var isC20 = lowerFinal.Contains("c20\n") || lowerFinal.Contains("tool then empty");
+        var finalReply = isC20 ? "" : "工具执行完毕。这是模拟 AI 的最终回应。";
+        var finalDesc = isC20 ? "C20: 工具结果→空 content" : "工具结果→最终回应";
+        if (protocol == "anthropic") {
+            return (new InjectDto { Body = BuildAnthropicResponse(finalReply) }, $"{finalDesc} [anthropic]");
+        }
+        if (isStream) {
+            return (new InjectDto { IsStream = true, ContentType = "text/event-stream", StreamChunks = BuildOpenAiStreamChunks(finalReply) }, $"{finalDesc} [stream]");
+        }
+        return (new InjectDto { Body = BuildOpenAiResponse(finalReply) }, finalDesc);
     }
 
     /// <summary>提取最后一条 user 消息（供日志显示）</summary>
@@ -328,68 +334,44 @@ internal static partial class IntentMatcher {
             return chunks;
         }
 
-        chunks.Add(SseLine(new StreamChunk {
-            Id = id,
-            Choices = [new StreamChoice {
-                Index = 0,
-                Delta = new StreamDelta {
-                    Role = "assistant",
-                    ToolCalls = [new StreamToolCallDelta {
-                        Index = 0,
-                        Id = toolCalls[0].Id,
-                        Type = "function",
-                        Function = new StreamToolCallFunctionDelta { Name = toolCalls[0].Function.Name, Arguments = "" }
-                    }]
-                }
-            }]
-        }));
-
-        chunks.Add(SseLine(new StreamChunk {
-            Id = id,
-            Choices = [new StreamChoice {
-                Index = 0,
-                Delta = new StreamDelta {
-                    ToolCalls = [new StreamToolCallDelta {
-                        Index = 0,
-                        Function = new StreamToolCallFunctionDelta { Arguments = toolCalls[0].Function.Arguments }
-                    }]
-                }
-            }]
-        }));
-
-        for (var i = 1; i < toolCalls.Count; i++) {
-            chunks.Add(SseLine(new StreamChunk {
-                Id = id,
-                Choices = [new StreamChoice {
-                    Index = 0,
-                    Delta = new StreamDelta {
-                        ToolCalls = [new StreamToolCallDelta {
-                            Index = i,
-                            Id = toolCalls[i].Id,
-                            Type = "function",
-                            Function = new StreamToolCallFunctionDelta { Name = toolCalls[i].Function.Name, Arguments = "" }
-                        }]
-                    }
-                }]
-            }));
-            chunks.Add(SseLine(new StreamChunk {
-                Id = id,
-                Choices = [new StreamChoice {
-                    Index = 0,
-                    Delta = new StreamDelta {
-                        ToolCalls = [new StreamToolCallDelta {
-                            Index = i,
-                            Function = new StreamToolCallFunctionDelta { Arguments = toolCalls[i].Function.Arguments }
-                        }]
-                    }
-                }]
-            }));
+        for (var i = 0; i < toolCalls.Count; i++) {
+            AppendToolCallChunks(chunks, id, i, toolCalls[i]);
         }
 
         chunks.Add(SseLine(new StreamChunk { Id = id, Choices = [new StreamChoice { Index = 0, Delta = new StreamDelta(), FinishReason = "tool_calls" }] }));
         chunks.Add("data: [DONE]\n\n");
 
         return chunks;
+    }
+
+    private static void AppendToolCallChunks(List<string> chunks, string id, int index, ToolCallDto toolCall) {
+        chunks.Add(SseLine(new StreamChunk {
+            Id = id,
+            Choices = [new StreamChoice {
+                Index = 0,
+                Delta = new StreamDelta {
+                    Role = index == 0 ? "assistant" : null,
+                    ToolCalls = [new StreamToolCallDelta {
+                        Index = index,
+                        Id = toolCall.Id,
+                        Type = "function",
+                        Function = new StreamToolCallFunctionDelta { Name = toolCall.Function.Name, Arguments = "" }
+                    }]
+                }
+            }]
+        }));
+        chunks.Add(SseLine(new StreamChunk {
+            Id = id,
+            Choices = [new StreamChoice {
+                Index = 0,
+                Delta = new StreamDelta {
+                    ToolCalls = [new StreamToolCallDelta {
+                        Index = index,
+                        Function = new StreamToolCallFunctionDelta { Arguments = toolCall.Function.Arguments }
+                    }]
+                }
+            }]
+        }));
     }
 
     private static List<string> BuildOpenAiToolCallStreamChunks(ToolCallDto toolCall) {

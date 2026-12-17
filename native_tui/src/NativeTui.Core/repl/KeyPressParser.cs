@@ -288,17 +288,8 @@ public static class KeyPressParser
             return false;
         }
 
-        if (rest[0] == '[' && rest.Length >= 2 && rest[1] is >= 'A' and <= 'E')
+        if (TryParseLinuxFunctionKey(ref buffer, out key))
         {
-            key = KeyPress.Named(rest[1] switch
-            {
-                'A' => KeyKind.F1,
-                'B' => KeyKind.F2,
-                'C' => KeyKind.F3,
-                'D' => KeyKind.F4,
-                _ => KeyKind.F5,
-            });
-            buffer = buffer[4..];
             return true;
         }
 
@@ -334,6 +325,27 @@ public static class KeyPressParser
         // 非法 final（控制字节等）不属于 CSI；保留它，使后续 ESC 能从正确边界恢复。
         var consumed = 2 + scan + (final is >= '\u0040' and <= '\u007e' ? 1 : 0);
         buffer = buffer[consumed..];
+        return true;
+    }
+
+    private static bool TryParseLinuxFunctionKey(ref ReadOnlySpan<char> buffer, out KeyPress key)
+    {
+        var rest = buffer[2..];
+        if (rest[0] != '[' || rest.Length < 2 || rest[1] is < 'A' or > 'E')
+        {
+            key = NamedUnknown();
+            return false;
+        }
+
+        key = KeyPress.Named(rest[1] switch
+        {
+            'A' => KeyKind.F1,
+            'B' => KeyKind.F2,
+            'C' => KeyKind.F3,
+            'D' => KeyKind.F4,
+            _ => KeyKind.F5,
+        });
+        buffer = buffer[4..];
         return true;
     }
 

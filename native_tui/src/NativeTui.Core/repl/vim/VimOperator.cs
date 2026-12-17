@@ -207,36 +207,11 @@ internal static class VimOperators
         }
         else if (op == VimOperator.Delete)
         {
-            var deleteStart = lineStart;
-            var deleteEnd = lineEnd;
-
-            // 删到文件末尾且有前置换行 → 连前置换行一起删（末行删除不留尾随空行，基准 133-141）
-            if (deleteEnd == text.Length && deleteStart > 0 && text[deleteStart - 1] == '\n')
-            {
-                deleteStart--;
-            }
-
-            var newText = text[..deleteStart] + text[deleteEnd..];
-            session.SetText(newText);
-            var maxOff = Math.Max(0, newText.Length - VimMotions.LastGraphemeLength(newText));
-            session.SetOffset(Math.Min(deleteStart, maxOff));
+            ApplyLineDelete(session, text, lineStart, lineEnd);
         }
         else
         {
-            // change：单行清空；多行折叠为单空行后进 INSERT（基准 150-163）
-            if (lines.Count == 1)
-            {
-                session.SetText(string.Empty);
-                session.EnterInsertAt(0);
-            }
-            else
-            {
-                var beforeLines = lines.Take(currentLine);
-                var afterLines = lines.Skip(currentLine + linesToAffect);
-                var newText = string.Join("\n", beforeLines.Append(string.Empty).Concat(afterLines));
-                session.SetText(newText);
-                session.EnterInsertAt(lineStart);
-            }
+            ApplyLineChange(session, lines, currentLine, linesToAffect, lineStart);
         }
 
         // 基准记 motion: op[0]（'d'/'c'/'y'）→ 重放 resolveMotion 不识别 → noop；C# 用 None 占位对齐
@@ -247,6 +222,41 @@ internal static class VimOperators
             Motion = VimMotion.None,
             Count = count,
         });
+    }
+
+    private static void ApplyLineDelete(VimEditSession session, string text, int lineStart, int lineEnd)
+    {
+        var deleteStart = lineStart;
+        var deleteEnd = lineEnd;
+
+        // 删到文件末尾且有前置换行 → 连前置换行一起删（末行删除不留尾随空行，基准 133-141）
+        if (deleteEnd == text.Length && deleteStart > 0 && text[deleteStart - 1] == '\n')
+        {
+            deleteStart--;
+        }
+
+        var newText = text[..deleteStart] + text[deleteEnd..];
+        session.SetText(newText);
+        var maxOff = Math.Max(0, newText.Length - VimMotions.LastGraphemeLength(newText));
+        session.SetOffset(Math.Min(deleteStart, maxOff));
+    }
+
+    private static void ApplyLineChange(
+        VimEditSession session, List<string> lines, int currentLine, int linesToAffect, int lineStart)
+    {
+        // change：单行清空；多行折叠为单空行后进 INSERT（基准 150-163）
+        if (lines.Count == 1)
+        {
+            session.SetText(string.Empty);
+            session.EnterInsertAt(0);
+            return;
+        }
+
+        var beforeLines = lines.Take(currentLine);
+        var afterLines = lines.Skip(currentLine + linesToAffect);
+        var newText = string.Join("\n", beforeLines.Append(string.Empty).Concat(afterLines));
+        session.SetText(newText);
+        session.EnterInsertAt(lineStart);
     }
 
     /// <summary>

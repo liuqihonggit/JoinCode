@@ -110,9 +110,7 @@ public sealed class HandlerSummaryTests {
         Assert.Equal(["file_path", "line"], summary.Parameters.Keys.Order(StringComparer.Ordinal));
     }
 
-    [Fact]
-    public void Build_FollowsExpressionBodiedForwarderAcrossPartialFiles() {
-        const string forwarder = """
+    private const string ForwarderFixture = """
             using System.Collections.Generic;
             using System.Threading;
             using System.Threading.Tasks;
@@ -125,7 +123,7 @@ public sealed class HandlerSummaryTests {
                 }
             }
             """;
-        const string implementation = """
+    private const string ImplementationFixture = """
             using System.Collections.Generic;
             using System.Threading;
             using System.Threading.Tasks;
@@ -158,10 +156,13 @@ public sealed class HandlerSummaryTests {
                 }
             }
             """;
+
+    [Fact]
+    public void Build_FollowsExpressionBodiedForwarderAcrossPartialFiles() {
         var parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
         var trees = new[] {
-            CSharpSyntaxTree.ParseText(forwarder, parseOptions),
-            CSharpSyntaxTree.ParseText(implementation, parseOptions)
+            CSharpSyntaxTree.ParseText(ForwarderFixture, parseOptions),
+            CSharpSyntaxTree.ParseText(ImplementationFixture, parseOptions)
         };
         var compilation = CSharpCompilation.Create(
             "SummaryForwarder",

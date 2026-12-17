@@ -254,6 +254,16 @@ public sealed class ReplView
         EnforceVisibleLimit();
         SyncUnreadDivider();
 
+        var chromeHeight = RenderChrome(screen, theme, compact);
+        var messagesHeight = Math.Max(0, screen.Rows - chromeHeight);
+        var messagesFrame = new Rect(0, 0, screen.Cols, messagesHeight);
+        Messages.Render(screen, messagesFrame, theme);
+        // TASK066 C2 接线 — 消息区命中标注（渲染结算后 — HitTestId 非 null 项注册平移后 rect）
+        RegisterMessageHitRects();
+    }
+
+    private int RenderChrome(Screen screen, Theme theme, bool compact)
+    {
         var actionsHeight = ActionsHeight;
         var footerHeight = compact ? 1 : _footer.MeasureHeight(Footer, screen.Cols);
         var suggestionHeight = SuggestionHeight;
@@ -299,11 +309,7 @@ public sealed class ReplView
             _helpPanel.Render(screen, new Rect(0, inputFrame.Y - queueHeight - backgroundHeight - HelpHeight, screen.Cols, HelpHeight), theme);
         }
 
-        var messagesHeight = Math.Max(0, screen.Rows - footerHeight - actionsHeight - suggestionHeight - queueHeight - backgroundHeight - HelpHeight - 1 - inputHeight);
-        var messagesFrame = new Rect(0, 0, screen.Cols, messagesHeight);
-        Messages.Render(screen, messagesFrame, theme);
-        // TASK066 C2 接线 — 消息区命中标注（渲染结算后 — HitTestId 非 null 项注册平移后 rect）
-        RegisterMessageHitRects();
+        return footerHeight + actionsHeight + suggestionHeight + queueHeight + backgroundHeight + HelpHeight + 1 + inputHeight;
     }
 
     /// <summary>消息区命中标注（TASK066 C2 接线 — 渲染循环消费 IScrollItem.HitTestId）：

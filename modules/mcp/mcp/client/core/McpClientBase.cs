@@ -41,6 +41,15 @@ public abstract class McpClientBase : IMcpClient {
     /// <summary>通知接收事件 — 收到服务器推送的 JSON-RPC 通知时触发。</summary>
     public event EventHandler<McpNotificationReceivedEventArgs>? NotificationReceived;
 
+    /// <summary>订阅通知接收事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeNotificationReceived(EventHandler<McpNotificationReceivedEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：McpClientBase 对外事件暂保留，内部统一以 token 订阅
+        NotificationReceived += handler;
+        return new Unsubscriber(() => NotificationReceived -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>连接丢失事件 — 传输层断开或服务器进程退出时触发。</summary>
     public event EventHandler<McpConnectionLostEventArgs>? ConnectionLost;
 
@@ -308,12 +317,13 @@ public abstract class McpClientBase : IMcpClient {
         };
 
         EventHandler<McpNotificationReceivedEventArgs>? progressHandler = null;
+        IDisposable? progressSubscription = null;
         try {
             if (progressToken.HasValue && onProgress is not null) {
                 var token = progressToken.Value;
                 progressHandler = (_, args) => TryDispatchProgressNotification(args, token, onProgress);
 
-                NotificationReceived += progressHandler;
+                progressSubscription = SubscribeNotificationReceived(progressHandler);
             }
 
             try {
@@ -334,9 +344,7 @@ public abstract class McpClientBase : IMcpClient {
                 return CreateErrorToolResult($"Error: {ex.Message}");
             }
         } finally {
-            if (progressHandler is not null) {
-                NotificationReceived -= progressHandler;
-            }
+            progressSubscription?.Dispose();
         }
     }
 

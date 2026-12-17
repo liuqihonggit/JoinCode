@@ -210,6 +210,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
 #pragma warning restore JCC9313
 
         // 订阅心跳致命错误
+#pragma warning disable JCC9313 // Bridge V1 轮询装配层：事件回调由 BridgeSession 统一管理生命周期
         pollLoop.HeartbeatFatal += (_, e) => {
             if (state.TornDown) return;
 

@@ -169,14 +169,50 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <summary>输入背压水位事件</summary>
     public event EventHandler<BackpressureEventArgs>? InputWatermarkReached;
 
+    /// <summary>订阅输入背压水位事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeInputWatermarkReached(EventHandler<BackpressureEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：ActorBase 对外事件暂保留，内部统一以 token 订阅
+        InputWatermarkReached += handler;
+        return new ActorSubscriptionDisposable(() => InputWatermarkReached -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>背压重试失败事件 — 16次重试后消息仍未能入队时触发(不丢弃,外部可计入死信队列)</summary>
     public event EventHandler<BackpressureSendFailedEventArgs<TCommand>>? SendFailed;
+
+    /// <summary>订阅背压重试失败事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeSendFailed(EventHandler<BackpressureSendFailedEventArgs<TCommand>> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313
+        SendFailed += handler;
+        return new ActorSubscriptionDisposable(() => SendFailed -= handler);
+#pragma warning restore JCC9313
+    }
 
     /// <summary>输出通道满丢弃消息事件 — TryPublish 写入失败时触发(FullMode=DropWrite 且通道满,或通道已完成)</summary>
     public event EventHandler<OutputDroppedEventArgs<TOut>>? OutputMessageDropped;
 
+    /// <summary>订阅输出丢弃事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeOutputMessageDropped(EventHandler<OutputDroppedEventArgs<TOut>> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313
+        OutputMessageDropped += handler;
+        return new ActorSubscriptionDisposable(() => OutputMessageDropped -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>未处理消息事件 — Handle 中调 Unhandled(msg) 时触发(Akka 对齐)</summary>
     public event EventHandler<UnhandledMessage>? UnhandledMessage;
+
+    /// <summary>订阅未处理消息事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeUnhandledMessage(EventHandler<UnhandledMessage> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313
+        UnhandledMessage += handler;
+        return new ActorSubscriptionDisposable(() => UnhandledMessage -= handler);
+#pragma warning restore JCC9313
+    }
 
     /// <summary>
     /// 向 Actor 同步发送命令 — Tell 模式(射后不理,不阻塞调用方)。

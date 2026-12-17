@@ -128,7 +128,7 @@ public class ActorBaseTest {
         await using var actor = new TestActor(bp);
 
         var events = new List<BackpressureEventArgs>();
-        actor.InputWatermarkReached += (_, e) => events.Add(e);
+        using var subscription1 = actor.SubscribeInputWatermarkReached((_, e) => events.Add(e));
 
         actor.Tell("a");
         actor.Tell("b");
@@ -199,7 +199,7 @@ public class ActorBaseTest {
         await using var actor = new TestActor(bp);
 
         var sendFailedEvents = new List<BackpressureSendFailedEventArgs<string>>();
-        actor.SendFailed += (_, e) => sendFailedEvents.Add(e);
+        using var subscription2 = actor.SubscribeSendFailed((_, e) => sendFailedEvents.Add(e));
 
         var result = actor.TryRequeueRetryEntry(new RetryEntry<string>("X", 3));
 
@@ -219,8 +219,8 @@ public class ActorBaseTest {
         await using var actor = new TestActor(bp);
 
         var handler2Called = false;
-        actor.SendFailed += (_, _) => throw new InvalidOperationException("handler1 crash");
-        actor.SendFailed += (_, _) => handler2Called = true;
+        using var subscription3 = actor.SubscribeSendFailed((_, _) => throw new InvalidOperationException("handler1 crash"));
+        using var subscription4 = actor.SubscribeSendFailed((_, _) => handler2Called = true);
 
         actor.RaiseSendFailedForTest("D", 1);
 
@@ -236,8 +236,8 @@ public class ActorBaseTest {
         await using var actor = new TestActor(bp);
 
         var handler2Called = false;
-        actor.InputWatermarkReached += (_, _) => throw new InvalidOperationException("handler1 crash");
-        actor.InputWatermarkReached += (_, _) => handler2Called = true;
+        using var subscription5 = actor.SubscribeInputWatermarkReached((_, _) => throw new InvalidOperationException("handler1 crash"));
+        using var subscription6 = actor.SubscribeInputWatermarkReached((_, _) => handler2Called = true);
 
         var gate = new TaskCompletionSource();
         actor.Gate = gate;
@@ -321,7 +321,7 @@ public class ActorBaseTest {
     public async Task TryPublish_WaitMode_ChannelFull_TriggersOutputDroppedEvent() {
         var dropped = new List<string>();
         await using var actor = new TestActor(null, 1, BoundedChannelFullMode.Wait);
-        actor.OutputMessageDropped += (_, e) => dropped.Add(e.Message);
+        using var subscription7 = actor.SubscribeOutputMessageDropped((_, e) => dropped.Add(e.Message));
 
         actor.TryPublishInternal("first").Should().BeTrue();
         actor.TryPublishInternal("second").Should().BeFalse();
@@ -334,7 +334,7 @@ public class ActorBaseTest {
     public async Task TryPublish_DropOldest_ChannelFull_NoEventTriggered() {
         var dropped = new List<string>();
         await using var actor = new TestActor(null, 1, BoundedChannelFullMode.DropOldest);
-        actor.OutputMessageDropped += (_, e) => dropped.Add(e.Message);
+        using var subscription8 = actor.SubscribeOutputMessageDropped((_, e) => dropped.Add(e.Message));
 
         actor.TryPublishInternal("first").Should().BeTrue();
         actor.TryPublishInternal("second").Should().BeTrue();
@@ -347,7 +347,7 @@ public class ActorBaseTest {
     public async Task TryPublish_DropWrite_ChannelFull_SilentDrop_NoEventTriggered() {
         var dropped = new List<string>();
         await using var actor = new TestActor(null, 1, BoundedChannelFullMode.DropWrite);
-        actor.OutputMessageDropped += (_, e) => dropped.Add(e.Message);
+        using var subscription9 = actor.SubscribeOutputMessageDropped((_, e) => dropped.Add(e.Message));
 
         actor.TryPublishInternal("first").Should().BeTrue();
         actor.TryPublishInternal("second").Should().BeTrue();
@@ -866,7 +866,7 @@ public class ActorBaseTest {
     public async Task Unhandled_PublishesEvent() {
         await using var actor = new UnhandledActor();
         UnhandledMessage? captured = null;
-        actor.UnhandledMessage += (_, msg) => captured = msg;
+        using var subscription10 = actor.SubscribeUnhandledMessage((_, msg) => captured = msg);
 
         actor.Tell("unknown");
 

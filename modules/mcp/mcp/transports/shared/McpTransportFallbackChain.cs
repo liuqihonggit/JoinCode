@@ -99,60 +99,71 @@ public sealed class McpTransportFallbackChain : IMcpTransport {
                 continue;
             }
 
-            if (_config.HealthCheckEnabled && i < _healthChecks.Length) {
-                using var hcCts = CancellationTokenSource.CreateLinkedTokenSource(chainCts.Token);
-                hcCts.CancelAfter(_config.HealthCheckTimeoutMs);
+            if (!await IsTransportHealthyAsync(i, chainCts.Token).ConfigureAwait(false)) continue;
 
-                TransportHealthResult health;
-                try {
-                    health = await _healthChecks[i].CheckAsync(hcCts.Token).ConfigureAwait(false);
-                } catch (OperationCanceledException) {
-                    health = TransportHealthResult.Unavailable(
-                        _healthChecks[i].TransportType,
-                        TransportUnavailabilityCategory.NetworkUnreachable,
-                        "Health check timed out", TimeSpan.FromMilliseconds(_config.HealthCheckTimeoutMs));
-                }
-
-                if (!health.IsAvailable) {
-                    _logger?.LogWarning("[TransportFallback] Transport {Type} health check failed: {Reason} (category={Category}, duration={Duration}ms)",
-                        _transports[i].GetType().Name, health.UnavailableReason, health.Category, health.CheckDuration.TotalMilliseconds);
-                    _circuitBreakers[i].RecordFailure();
-                    _metrics.RecordFailure(i);
-                    continue;
-                }
-            }
-
-            using var transportCts = CancellationTokenSource.CreateLinkedTokenSource(chainCts.Token);
-            transportCts.CancelAfter(_config.ConnectTimeoutMs);
-
-            try {
-                await _transports[i].StartAsync(transportCts.Token).ConfigureAwait(false);
-                _activeTransport = _transports[i];
-                Volatile.Write(ref _activeIndex, i);
-                _circuitBreakers[i].RecordSuccess();
-                _metrics.RecordConnection(i);
-                WireEvents(_activeTransport);
-
-                var elapsed = (DateTimeOffset.UtcNow - chainStart).TotalMilliseconds;
-                _logger?.LogInformation("[TransportFallback] Connected via {Type} (priority={Priority}, elapsed={Elapsed}ms)",
-                    _transports[i].GetType().Name, i + 1, elapsed);
+            if (await TryStartTransportAsync(i, chainCts.Token, ct, chainStart).ConfigureAwait(false))
                 return;
-            } catch (OperationCanceledException) when (transportCts.Token.IsCancellationRequested && !ct.IsCancellationRequested) {
-                _logger?.LogWarning("[TransportFallback] Transport {Type} connect timeout ({TimeoutMs}ms), trying next",
-                    _transports[i].GetType().Name, _config.ConnectTimeoutMs);
-                _circuitBreakers[i].RecordFailure();
-                _metrics.RecordFailure(i);
-            } catch (Exception ex) when (i < _transports.Length - 1 && !ct.IsCancellationRequested) {
-                _logger?.LogWarning(ex, "[TransportFallback] Transport {Type} connect failed, trying next",
-                    _transports[i].GetType().Name);
-                _circuitBreakers[i].RecordFailure();
-                _metrics.RecordFailure(i);
-            }
         }
 
         var openCount = CountCircuitOpen();
         throw new InvalidOperationException(
             $"All transports failed (attempted={_transports.Length}, circuitOpen={openCount}, chainTimeout={_config.ChainTimeoutMs}ms)");
+    }
+
+    private async Task<bool> IsTransportHealthyAsync(int i, CancellationToken chainToken) {
+        if (!_config.HealthCheckEnabled || i >= _healthChecks.Length)
+            return true;
+
+        using var hcCts = CancellationTokenSource.CreateLinkedTokenSource(chainToken);
+        hcCts.CancelAfter(_config.HealthCheckTimeoutMs);
+
+        TransportHealthResult health;
+        try {
+            health = await _healthChecks[i].CheckAsync(hcCts.Token).ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            health = TransportHealthResult.Unavailable(
+                _healthChecks[i].TransportType,
+                TransportUnavailabilityCategory.NetworkUnreachable,
+                "Health check timed out", TimeSpan.FromMilliseconds(_config.HealthCheckTimeoutMs));
+        }
+
+        if (health.IsAvailable) return true;
+
+        _logger?.LogWarning("[TransportFallback] Transport {Type} health check failed: {Reason} (category={Category}, duration={Duration}ms)",
+            _transports[i].GetType().Name, health.UnavailableReason, health.Category, health.CheckDuration.TotalMilliseconds);
+        _circuitBreakers[i].RecordFailure();
+        _metrics.RecordFailure(i);
+        return false;
+    }
+
+    private async Task<bool> TryStartTransportAsync(int i, CancellationToken chainToken, CancellationToken ct, DateTimeOffset chainStart) {
+        using var transportCts = CancellationTokenSource.CreateLinkedTokenSource(chainToken);
+        transportCts.CancelAfter(_config.ConnectTimeoutMs);
+
+        try {
+            await _transports[i].StartAsync(transportCts.Token).ConfigureAwait(false);
+            _activeTransport = _transports[i];
+            Volatile.Write(ref _activeIndex, i);
+            _circuitBreakers[i].RecordSuccess();
+            _metrics.RecordConnection(i);
+            WireEvents(_activeTransport);
+
+            var elapsed = (DateTimeOffset.UtcNow - chainStart).TotalMilliseconds;
+            _logger?.LogInformation("[TransportFallback] Connected via {Type} (priority={Priority}, elapsed={Elapsed}ms)",
+                _transports[i].GetType().Name, i + 1, elapsed);
+            return true;
+        } catch (OperationCanceledException) when (transportCts.Token.IsCancellationRequested && !ct.IsCancellationRequested) {
+            _logger?.LogWarning("[TransportFallback] Transport {Type} connect timeout ({TimeoutMs}ms), trying next",
+                _transports[i].GetType().Name, _config.ConnectTimeoutMs);
+            _circuitBreakers[i].RecordFailure();
+            _metrics.RecordFailure(i);
+        } catch (Exception ex) when (i < _transports.Length - 1 && !ct.IsCancellationRequested) {
+            _logger?.LogWarning(ex, "[TransportFallback] Transport {Type} connect failed, trying next",
+                _transports[i].GetType().Name);
+            _circuitBreakers[i].RecordFailure();
+            _metrics.RecordFailure(i);
+        }
+        return false;
     }
 
     /// <summary>

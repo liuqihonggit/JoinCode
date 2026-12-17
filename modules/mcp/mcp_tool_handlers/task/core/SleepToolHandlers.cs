@@ -26,30 +26,8 @@ public partial class SleepToolHandlers {
         [McpToolParameter("Reason for sleep (optional)", Required = false)] string? reason = null,
         [McpToolParameter("Periodic wake interval (seconds, optional, 0 means no wake, default 0)", Required = false)] int tick_interval_seconds = 0,
         CancellationToken cancellationToken = default) {
-        if (duration_seconds <= 0) {
-            return ToolResultBuilder.Error()
-                .WithText(L.T(StringKey.SleepDurationMustBePositive))
-                .Build();
-        }
-
-        var maxDuration = FeatureFlagCatalog.GetInt("SleepToolHandlers.MaxDurationSeconds"); // yaml默认 1800
-        if (duration_seconds > maxDuration) {
-            return ToolResultBuilder.Error()
-                .WithText(L.T(StringKey.SleepDurationTooLarge, maxDuration))
-                .Build();
-        }
-
-        if (tick_interval_seconds < 0) {
-            return ToolResultBuilder.Error()
-                .WithText(L.T(StringKey.SleepTickIntervalCannotBeNegative))
-                .Build();
-        }
-
-        if (tick_interval_seconds > 0 && tick_interval_seconds > duration_seconds) {
-            return ToolResultBuilder.Error()
-                .WithText(L.T(StringKey.SleepTickIntervalTooLarge))
-                .Build();
-        }
+        if (ValidateSleepArguments(duration_seconds, tick_interval_seconds) is { } validationError)
+            return validationError;
 
         try {
             var tickIntervalDisplay = tick_interval_seconds > 0
@@ -61,24 +39,7 @@ public partial class SleepToolHandlers {
                 reason ?? L.T(StringKey.SleepReasonUnspecified),
                 tickIntervalDisplay);
 
-            var startTime = DateTime.UtcNow;
-            var remainingSeconds = duration_seconds;
-            var tickCount = 0;
-
-            if (tick_interval_seconds > 0) {
-                while (remainingSeconds > 0) {
-                    var waitSeconds = Math.Min(tick_interval_seconds, remainingSeconds);
-                    await Task.Delay(TimeSpan.FromSeconds(waitSeconds), cancellationToken).ConfigureAwait(false);
-                    remainingSeconds -= waitSeconds;
-                    tickCount++;
-
-                    if (remainingSeconds > 0) {
-                        _logger?.LogInformation(L.T(StringKey.SleepTickLog, tickCount, remainingSeconds));
-                    }
-                }
-            } else {
-                await Task.Delay(TimeSpan.FromSeconds(duration_seconds), cancellationToken).ConfigureAwait(false);
-            }
+            var (startTime, tickCount) = await WaitForSleepAsync(duration_seconds, tick_interval_seconds, cancellationToken).ConfigureAwait(false);
 
             var actualDuration = DateTime.UtcNow - startTime;
 
@@ -108,6 +69,59 @@ public partial class SleepToolHandlers {
                 .WithText(L.T(StringKey.SleepFailed, ex.Message))
                 .Build();
         }
+    }
+
+    private static ToolResult? ValidateSleepArguments(int duration_seconds, int tick_interval_seconds) {
+        var maxDuration = FeatureFlagCatalog.GetInt("SleepToolHandlers.MaxDurationSeconds"); // yaml默认 1800
+        if (duration_seconds <= 0) {
+            return ToolResultBuilder.Error()
+                .WithText(L.T(StringKey.SleepDurationMustBePositive))
+                .Build();
+        }
+
+        if (duration_seconds > maxDuration) {
+            return ToolResultBuilder.Error()
+                .WithText(L.T(StringKey.SleepDurationTooLarge, maxDuration))
+                .Build();
+        }
+
+        if (tick_interval_seconds < 0) {
+            return ToolResultBuilder.Error()
+                .WithText(L.T(StringKey.SleepTickIntervalCannotBeNegative))
+                .Build();
+        }
+
+        if (tick_interval_seconds > 0 && tick_interval_seconds > duration_seconds) {
+            return ToolResultBuilder.Error()
+                .WithText(L.T(StringKey.SleepTickIntervalTooLarge))
+                .Build();
+        }
+
+        return null;
+    }
+
+    private async Task<(DateTime startTime, int tickCount)> WaitForSleepAsync(
+        int duration_seconds, int tick_interval_seconds, CancellationToken cancellationToken) {
+        var startTime = DateTime.UtcNow;
+        var remainingSeconds = duration_seconds;
+        var tickCount = 0;
+
+        if (tick_interval_seconds > 0) {
+            while (remainingSeconds > 0) {
+                var waitSeconds = Math.Min(tick_interval_seconds, remainingSeconds);
+                await Task.Delay(TimeSpan.FromSeconds(waitSeconds), cancellationToken).ConfigureAwait(false);
+                remainingSeconds -= waitSeconds;
+                tickCount++;
+
+                if (remainingSeconds > 0) {
+                    _logger?.LogInformation(L.T(StringKey.SleepTickLog, tickCount, remainingSeconds));
+                }
+            }
+        } else {
+            await Task.Delay(TimeSpan.FromSeconds(duration_seconds), cancellationToken).ConfigureAwait(false);
+        }
+
+        return (startTime, tickCount);
     }
 
     /// <summary>

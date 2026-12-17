@@ -36,6 +36,8 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
     private readonly IIdeIntegrationService? _ideService;
     private readonly FlushGate<BridgeServerMessage>? _outgoingFlushGate;
     private volatile int _gateActive;
+    private IDisposable? _flushGateSubscription;
+    private IDisposable? _peerMessageSubscription;
 
     /// <summary>
     /// 构造桥接服务器
@@ -79,11 +81,12 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
                 FlushIntervalMs = 100
             },
             logger);
-        _outgoingFlushGate.BatchFlushed += OnOutgoingBatchFlushed;
+
+        _flushGateSubscription = _outgoingFlushGate.SubscribeBatchFlushed(OnOutgoingBatchFlushed);
 
         // 订阅对等会话消息事件
         if (_peerSessionManager != null) {
-            _peerSessionManager.PeerMessageSent += OnPeerMessageSent;
+            _peerMessageSubscription = _peerSessionManager.SubscribePeerMessageSent(OnPeerMessageSent);
         }
     }
 
@@ -149,8 +152,10 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
 
         _logger?.LogInformation("[BridgeServer] 服务器已停止");
 
-        if (_outgoingFlushGate is not null) _outgoingFlushGate.BatchFlushed -= OnOutgoingBatchFlushed;
-        if (_peerSessionManager is not null) _peerSessionManager.PeerMessageSent -= OnPeerMessageSent;
+        _flushGateSubscription?.Dispose();
+        _flushGateSubscription = null;
+        _peerMessageSubscription?.Dispose();
+        _peerMessageSubscription = null;
     }
 
     /// <summary>

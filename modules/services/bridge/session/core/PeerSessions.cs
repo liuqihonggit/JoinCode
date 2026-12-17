@@ -54,6 +54,15 @@ public sealed partial class PeerSessionManager : ServiceEntity {
     /// <summary>对等消息已发送事件</summary>
     public event EventHandler<PeerMessageEventArgs>? PeerMessageSent;
 
+    /// <summary>订阅对等消息发送事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribePeerMessageSent(EventHandler<PeerMessageEventArgs> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：PeerSessionManager 对外事件暂保留，内部统一以 token 订阅
+        PeerMessageSent += handler;
+        return new Unsubscriber(() => PeerMessageSent -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>
     /// 构造对等会话管理器
     /// </summary>

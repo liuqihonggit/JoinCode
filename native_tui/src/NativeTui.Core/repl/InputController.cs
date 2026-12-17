@@ -121,119 +121,40 @@ internal sealed class InputController(ReplShell host) {
 
     private bool TryRouteModalKey(KeyPress key)
     {
-            if (host._hostState.Permission.IsPending)
-            {
-                host.HandlePermissionKey(key);
-                return true;
-            }
+        if (TryRoutePrimaryModalKey(key)) return true;
+        if (TryRouteDialogModalKey(key)) return true;
+        return TryRouteSecondaryModalKey(key);
+    }
 
-            if (host._dialogs.CommandDialog.IsPending)
-            {
-                host.HandleCommandDialogKey(key);
-                return true;
-            }
+    private bool TryRoutePrimaryModalKey(KeyPress key)
+    {
+        if (host._hostState.Permission.IsPending) { host.HandlePermissionKey(key); return true; }
+        if (host._dialogs.CommandDialog.IsPending) { host.HandleCommandDialogKey(key); return true; }
+        if (host._dialogs.AskQuestions.IsPending) { host.HandleAskQuestionKey(key); return true; }
+        if (host._dialogs.ModelPicker.IsPending) { host.HandleModelPickerKey(key); return true; }
+        return false;
+    }
 
-            if (host._dialogs.AskQuestions.IsPending)
-            {
-                host.HandleAskQuestionKey(key);
-                return true;
-            }
+    private bool TryRouteDialogModalKey(KeyPress key)
+    {
+        if (host._dialogs.ExportDialog is not null) { host.HandleExportDialogKey(key); return true; }
+        if (host._dialogs.QuickOpenDialog is not null) { host.HandleQuickOpenKey(key); return true; }
+        if (host._dialogs.GlobalSearchDialog is not null) { host.HandleGlobalSearchKey(key); return true; }
+        if (host._dialogs.SessionPickerDialog is not null) { host.HandleSessionPickerKey(key); return true; }
+        if (host._dialogs.IdleReturnDialog is not null) { host.HandleIdleReturnKey(key); return true; }
+        if (host._hostState.Search is not null) { host.HandleSearchKey(key); return true; }
+        if (host._inputState.CursorNav.IsCursorActive) { host.HandleCursorNavKey(key); return true; }
+        return false;
+    }
 
-            if (host._dialogs.ModelPicker.IsPending)
-            {
-                host.HandleModelPickerKey(key);
-                return true;
-            }
-
-            // S12 四域接线 — 三对话框模态统一插位（ModelPicker 之后 Search 之前 — 任务契约链序：
-            // Permission > ModelPicker > 三对话框 > Search > Cursor > Suggestion > Transcript > Help > 编辑；
-            // 对话框互斥天然由链序保证 — 模态激活期间其余对话框触发键被本分支吞掉）
-            if (host._dialogs.ExportDialog is not null)
-            {
-                host.HandleExportDialogKey(key);
-                return true;
-            }
-
-            if (host._dialogs.QuickOpenDialog is not null)
-            {
-                host.HandleQuickOpenKey(key);
-                return true;
-            }
-
-            if (host._dialogs.GlobalSearchDialog is not null)
-            {
-                host.HandleGlobalSearchKey(key);
-                return true;
-            }
-
-            if (host._dialogs.SessionPickerDialog is not null)
-            {
-                host.HandleSessionPickerKey(key);
-                return true;
-            }
-
-            // TASK066 板块 D D8 — 空闲返回对话框模态（对齐 host._dialogs.ExportDialog 插位模式 —
-            // 三对话框之后 Search 之前：拦截提交挂载后吞全部按键，确认/取消后恢复编辑链）
-            if (host._dialogs.IdleReturnDialog is not null)
-            {
-                host.HandleIdleReturnKey(key);
-                return true;
-            }
-
-            if (host._hostState.Search is not null)
-            {
-                host.HandleSearchKey(key);
-                return true;
-            }
-
-            if (host._inputState.CursorNav.IsCursorActive)
-            {
-                host.HandleCursorNavKey(key);
-                return true;
-            }
-
-            // M8-8 登记遗留收口 — 后台任务详情对话框模态（选中态 Enter 挂载，Esc/left 关闭 —
-            // 对齐 permission/modelPicker 模态优先先例）：插入选中态之前（对话框激活期间全部按键
-            // 路由到对话框分支吞掉；选中态保持激活，关闭后无缝回选中导航继续操作 — Enter 挂载
-            // 不可重入：本分支拦截 Enter 不再触发 ShowSelectedBackgroundTask）
-            if (host._dialogs.BackgroundTaskDetailOpen)
-            {
-                host.HandleBackgroundTaskDetailKey(key);
-                return true;
-            }
-
-            // M8-8 登记遗留 — 后台任务面板选中导航模态（对齐 host._inputState.CursorNav 轻量模态形态 — 纯状态机
-            // 不新增对话框项）：置于光标导航之后（两模态互斥，光标导航优先 — 任务选中态激活时
-            // Shift+Up 等键在本分支被吞，不会误入光标导航）、补全之前（选中态吞全部字符键 —
-            // 模态语义，字符不进输入框不触发补全）
-            if (host._collab.View.BackgroundTasks.IsSelectionActive)
-            {
-                host.HandleBackgroundTaskSelectionKey(key);
-                return true;
-            }
-
-            if (host.HandleSuggestionKey(key))
-            {
-                return true;
-            }
-
-            if (host._transcript.IsActive)
-            {
-                host.HandleTranscriptKey(key);
-                return true;
-            }
-
-            if (host._hostState.HelpOpen)
-            {
-                host.HandleHelpKey(key);
-                return true;
-            }
-
-            if (host.IsHelpTrigger(key))
-            {
-                host.OpenHelpPanel();
-                return true;
-            }
+    private bool TryRouteSecondaryModalKey(KeyPress key)
+    {
+        if (host._dialogs.BackgroundTaskDetailOpen) { host.HandleBackgroundTaskDetailKey(key); return true; }
+        if (host._collab.View.BackgroundTasks.IsSelectionActive) { host.HandleBackgroundTaskSelectionKey(key); return true; }
+        if (host.HandleSuggestionKey(key)) return true;
+        if (host._transcript.IsActive) { host.HandleTranscriptKey(key); return true; }
+        if (host._hostState.HelpOpen) { host.HandleHelpKey(key); return true; }
+        if (host.IsHelpTrigger(key)) { host.OpenHelpPanel(); return true; }
         return false;
     }
 
@@ -498,110 +419,64 @@ internal sealed class InputController(ReplShell host) {
     /// 前缀态优先于 End() 编辑语义 — 单独 ctrl+e 仍是行尾，语义不破坏。</summary>
     public void HandleCtrlKey(KeyPress key)
     {
-        // B4 — 序列前缀捕获复位（进入即复位：完整序列分支消费触发；
-        // 序列首键分支重新置位延续等待，其余 ctrl 键到达即作废前缀态）
         var prefixKey = host._hostState.SequenceFirstKey;
         host._hostState.SequenceFirstKey = null;
-
-        // B4 — 完整序列触发（chat:externalEditor 默认 ctrl+x ctrl+e — 用户表改绑序列即生效；
-        // 序列命中但未接管（如 app:exit 有文本）时继续落下方单键/编辑路径）
-        if (prefixKey is { } first && host._keybindings.MatchSequence(KeybindingContext.Chat, [first, key]) is { } sequenceAction
-            && DispatchCtrlAction(sequenceAction))
-        {
-            return;
-        }
-
-        // ADR 0165 阶段 1 — Task 上下文（基准 schema.ts:48「前台任务/代理运行时」）：有前台查询运行
-        // 或存在后台查询时 ctrl+b 命中 task:background（转后台 / 切回）；闲且无后台任务时该上下文不活跃，
-        // ctrl+b 仍落下方编辑 switch（光标左移）——与基准 Task/Chat 上下文分层一致。
-        if ((host._driver.IsBusy || host._backgroundQueries.Count > 0)
-            && host._keybindings.MatchAction(KeybindingContext.Task, key) == KeybindingAction.TaskBackground)
-        {
-            host.ToggleQueryBackground();
-            return;
-        }
-
-        // B4 — 单键全局键分派（chat:externalEditor=ctrl+g / app:toggleTranscript=ctrl+o /
-        // app:redraw=ctrl+l / history:search=ctrl+r / chat:stash=ctrl+s / app:exit=ctrl+d 空输入 —
-        // 序列键不参与单键匹配，MatchAction 跳过多键 chord 对齐基准 resolver Phase 1）
-        if (host._keybindings.MatchAction(KeybindingContext.Chat, key) is { } action && DispatchCtrlAction(action))
-        {
-            return;
-        }
-
-        // B4 — 序列首键挂起（IsSequenceStart — ctrl+x 为 Chat 桶序列首键时置前缀等待后续；
-        // 基准 killAgents ctrl+x ctrl+k 未做不预埋，表驱动后用户表可自行扩展序列）
+        if (TryDispatchCtrlCommand(key, prefixKey)) return;
         if (host._keybindings.IsSequenceStart(KeybindingContext.Chat, key))
         {
             host._hostState.SequenceFirstKey = key;
             return;
         }
+        if (TryHandleCtrlNavigationKey(key.Input)) return;
+        TryHandleCtrlEditKey(key.Input);
+    }
 
-        switch (key.Input)
+    private bool TryDispatchCtrlCommand(KeyPress key, KeyPress? prefixKey)
+    {
+        if (prefixKey is { } first && host._keybindings.MatchSequence(KeybindingContext.Chat, [first, key]) is { } sequenceAction
+            && DispatchCtrlAction(sequenceAction))
         {
-            case "a":
-                host._inputState.Input.Home();
-                break;
-            case "b":
-                host._inputState.Input.Left();
-                break;
-            case "c":
-                // 对齐基准（用户决策"全部对齐基准"2026-10-23 — 原 TASK059 复制语义移除，
-                // 复制走消息光标态 c 键既有通道）：忙时打断（defaultBindings.ts:40 app:interrupt）；
-                // 闲时双击退出（800ms 窗口 — useTextInput.ts:108-120 双击退出形态，首击提示）
-                if (host.IsBusy)
-                {
-                    host._engine.Interrupt();
-                }
-                else
-                {
-                    host.HandleExitCtrlC();
-                }
+            return true;
+        }
+        if ((host._driver.IsBusy || host._backgroundQueries.Count > 0)
+            && host._keybindings.MatchAction(KeybindingContext.Task, key) == KeybindingAction.TaskBackground)
+        {
+            host.ToggleQueryBackground();
+            return true;
+        }
+        return host._keybindings.MatchAction(KeybindingContext.Chat, key) is { } action && DispatchCtrlAction(action);
+    }
 
+    private bool TryHandleCtrlNavigationKey(string input)
+    {
+        switch (input)
+        {
+            case "a": host._inputState.Input.Home(); return true;
+            case "b": host._inputState.Input.Left(); return true;
+            case "e": host._inputState.Input.End(); return true;
+            case "f": host._inputState.Input.Right(); return true;
+            case "h": host._inputState.Input.Backspace(); return true;
+            case "k": host._inputState.Input.KillToLineEnd(); return true;
+            case "n": host.ScrollMain(3); return true;
+            case "p": host.ScrollMain(-3); return true;
+            case "u": host._inputState.Input.KillToLineStart(); return true;
+            case "w": host._inputState.Input.KillWordBefore(); return true;
+            case "y": host._inputState.Input.Yank(); return true;
+            case "_": host._inputState.Input.Undo(); return true;
+            default: return false;
+        }
+    }
+
+    private void TryHandleCtrlEditKey(string input)
+    {
+        switch (input)
+        {
+            case "c":
+                if (host.IsBusy) host._engine.Interrupt();
+                else host.HandleExitCtrlC();
                 break;
             case "d":
-                // B4 — 空输入双击退出路径已上移 DispatchCtrlAction(AppExit)；
-                // 此处仅有文本时的删除字符（编辑语义 — 键位表不管辖；表解绑 app:exit 时空输入 no-op）
-                if (host._inputState.Input.Text.Length > 0)
-                {
-                    host._inputState.Input.Delete();
-                }
-
-                break;
-            case "e":
-                // B4 — 前缀态消费已上移 MatchSequence 分支（序列第二键不再到达此处）；
-                // 非前缀保持 End() 编辑语义（单独 ctrl+e 仍是行尾）
-                host._inputState.Input.End();
-                break;
-            case "f":
-                host._inputState.Input.Right();
-                break;
-            case "h":
-                host._inputState.Input.Backspace();
-                break;
-            case "k":
-                host._inputState.Input.KillToLineEnd();
-                break;
-            case "n":
-                host.ScrollMain(3);
-                break;
-            case "p":
-                host.ScrollMain(-3);
-                break;
-            case "u":
-                host._inputState.Input.KillToLineStart();
-                break;
-            case "w":
-                host._inputState.Input.KillWordBefore();
-                break;
-            case "y":
-                host._inputState.Input.Yank();
-                break;
-            case "_":
-                // S7 接线 — 基准 chat:undo 键位（ctrl+_/ctrl+shift+- 同码 \x1f，KeyPressParser 归一为 Ctrl+"_"）
-                host._inputState.Input.Undo();
-                break;
-            default:
+                if (host._inputState.Input.Text.Length > 0) host._inputState.Input.Delete();
                 break;
         }
     }

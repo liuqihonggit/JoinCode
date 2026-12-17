@@ -17,114 +17,78 @@ public static partial class BridgeRemoteCore {
         BridgeWorkPollLoop pollLoop,
         ILogger? logger,
         CancellationToken ct) {
-        transport.SetOnConnect(() => {
-            if (state.TornDown) return;
+        transport.SetOnConnect(() => HandleV2Connected(transport, sessionId, parameters, state, pollLoop, logger));
+        transport.SetOnData(data => HandleV2Data(data, transport, sessionId, parameters, state, ct));
+        transport.SetOnClose(code => HandleV2Closed(code, transport, sessionId, parameters, state, pollLoop, logger));
+    }
 
-            // 陈旧传输守卫
-            if (pollLoop.CurrentTransport != transport) return;
-
-            logger?.LogInformation("Bridge v2: 传输已连接");
-
-            // v2 跳过 OAuth token 更新 — 对齐 TS 端: if (!useCcrV2) { updateSessionIngressAuthToken(freshToken) }
-            // JWT 已在 V2ReplBridgeTransport 构造时存储，覆盖会破坏 /worker/* 请求的 session_id 校验
-
-            // 重置 TeardownStarted — 对齐 TS 端: teardownStarted = false
-            state.TeardownStarted = false;
-
-            // 初始消息刷新
-            if (!state.InitialFlushDone && parameters.InitialMessages is { Length: > 0 }) {
-                state.InitialFlushDone = true;
-                _ = FlushHistoryAsync(
-                    parameters.InitialMessages,
-                    parameters.InitialHistoryCap,
-                    parameters.ToSDKMessages,
-                    transport,
-                    sessionId,
-                    state.InitCts.Token,
-                    parameters.PreviouslyFlushedUUIDs)
+    private static void HandleV2Connected(IReplBridgeTransport transport, string sessionId, BridgeCoreParams parameters, BridgeInitState state, BridgeWorkPollLoop pollLoop, ILogger? logger) {
+        if (state.TornDown) return;
+        if (pollLoop.CurrentTransport != transport) return;
+        logger?.LogInformation("Bridge v2: 传输已连接");
+        state.TeardownStarted = false;
+        if (!state.InitialFlushDone && parameters.InitialMessages is { Length: > 0 }) {
+            state.InitialFlushDone = true;
+            _ = FlushHistoryAsync(parameters.InitialMessages, parameters.InitialHistoryCap, parameters.ToSDKMessages,
+                transport, sessionId, state.InitCts.Token, parameters.PreviouslyFlushedUUIDs)
                 .ContinueWith(task => {
-                    if (task.IsFaulted) {
-                        logger?.LogError("Bridge v2: flushHistory 失败: {Message}",
-                            task.Exception?.InnerException?.Message);
-                    }
-
+                    if (task.IsFaulted) logger?.LogError("Bridge v2: flushHistory 失败: {Message}", task.Exception?.InnerException?.Message);
                     if (state.TornDown) return;
-                    DrainFlushGate(state.FlushGate, state.RecentPostedUUIDs,
-                        parameters.ToSDKMessages, transport, sessionId, state.InitCts.Token);
+                    DrainFlushGate(state.FlushGate, state.RecentPostedUUIDs, parameters.ToSDKMessages, transport, sessionId, state.InitCts.Token);
                     parameters.OnStateChange?.Invoke(BridgeState.Connected, null);
                 }, state.InitCts.Token);
-            } else if (!state.FlushGate.Active) {
-                parameters.OnStateChange?.Invoke(BridgeState.Connected, null);
-            }
-        });
+        } else if (!state.FlushGate.Active) {
+            parameters.OnStateChange?.Invoke(BridgeState.Connected, null);
+        }
+    }
 
-        transport.SetOnData(data => {
-            BridgeMessaging.HandleIngressMessage(
-                data,
-                state.RecentPostedUUIDs,
-                state.RecentInboundUUIDs,
-                onInboundMessage: parameters.OnInboundMessage,
-                onPermissionResponse: parameters.OnPermissionResponse,
-                onControlRequest: async request => {
-                    var handlers = new ServerControlRequestHandlers {
-                        Transport = transport,
-                        SessionId = sessionId,
-                        OutboundOnly = parameters.OutboundOnly,
-                        OnInterrupt = parameters.OnInterrupt,
-                        OnSetModel = parameters.OnSetModel,
-                        OnSetMaxThinkingTokens = parameters.OnSetMaxThinkingTokens,
-                        OnSetPermissionMode = parameters.OnSetPermissionMode,
-                    };
-                    await BridgeMessaging.HandleServerControlRequestAsync(request, handlers, ct).ConfigureAwait(false);
-                });
-        });
+    private static void HandleV2Data(string data, IReplBridgeTransport transport, string sessionId, BridgeCoreParams parameters, BridgeInitState state, CancellationToken ct) {
+        BridgeMessaging.HandleIngressMessage(data, state.RecentPostedUUIDs, state.RecentInboundUUIDs,
+            onInboundMessage: parameters.OnInboundMessage,
+            onPermissionResponse: parameters.OnPermissionResponse,
+            onControlRequest: async request => {
+                var handlers = new ServerControlRequestHandlers {
+                    Transport = transport,
+                    SessionId = sessionId,
+                    OutboundOnly = parameters.OutboundOnly,
+                    OnInterrupt = parameters.OnInterrupt,
+                    OnSetModel = parameters.OnSetModel,
+                    OnSetMaxThinkingTokens = parameters.OnSetMaxThinkingTokens,
+                    OnSetPermissionMode = parameters.OnSetPermissionMode,
+                };
+                await BridgeMessaging.HandleServerControlRequestAsync(request, handlers, ct).ConfigureAwait(false);
+            });
+    }
 
-        transport.SetOnClose(code => {
-            // 陈旧传输守卫
-            if (pollLoop.CurrentTransport != transport) return;
-
-            logger?.LogWarning("Bridge v2: 传输永久关闭 (code={Code})", code);
-
-            var closedSeq = transport.GetLastSequenceNum();
-            if (closedSeq > state.LastTransportSequenceNum) {
-                state.LastTransportSequenceNum = closedSeq;
-            }
-
-            pollLoop.ClearTransport();
-            pollLoop.Wake();
-
-            var dropped = state.FlushGate.Drop();
-            if (dropped > 0) {
-                logger?.LogDebug("Bridge v2: 传输关闭时丢弃 {Count} 条排队消息 (code={Code})",
-                    dropped, code);
-            }
-
-            if (code == 1000) {
-                parameters.OnStateChange?.Invoke(BridgeState.Failed, "session ended");
-                return;
-            }
-
-            parameters.OnStateChange?.Invoke(BridgeState.Reconnecting,
-                $"Transport closed (code {code}), reconnecting...");
-
-            _ = FireAndForgetTask<Unit>.Run(async ct => {
-                try {
-                    var handle = BridgeHandle.GetHandle() as V1BridgeHandle;
-                    if (handle is not null) {
-                        var reconnected = await handle.ReconnectAsync(state.InitCts.Token).ConfigureAwait(false);
-                        if (!reconnected && !state.TornDown) {
-                            logger?.LogError("Bridge v2: 环境重连失败");
-                            parameters.OnStateChange?.Invoke(BridgeState.Failed, "Reconnect failed");
-                        }
-                    }
-                } catch (Exception ex) {
-                    logger?.LogError(ex, "Bridge v2: 重连异常");
-                    if (!state.TornDown) {
-                        parameters.OnStateChange?.Invoke(BridgeState.Failed, $"Reconnect error: {ex.Message}");
+    private static void HandleV2Closed(int? code, IReplBridgeTransport transport, string sessionId, BridgeCoreParams parameters, BridgeInitState state, BridgeWorkPollLoop pollLoop, ILogger? logger) {
+        if (pollLoop.CurrentTransport != transport) return;
+        logger?.LogWarning("Bridge v2: 传输永久关闭 (code={Code})", code);
+        var closedSeq = transport.GetLastSequenceNum();
+        if (closedSeq > state.LastTransportSequenceNum) state.LastTransportSequenceNum = closedSeq;
+        pollLoop.ClearTransport();
+        pollLoop.Wake();
+        var dropped = state.FlushGate.Drop();
+        if (dropped > 0) logger?.LogDebug("Bridge v2: 传输关闭时丢弃 {Count} 条排队消息 (code={Code})", dropped, code);
+        if (code == 1000) {
+            parameters.OnStateChange?.Invoke(BridgeState.Failed, "session ended");
+            return;
+        }
+        parameters.OnStateChange?.Invoke(BridgeState.Reconnecting, $"Transport closed (code {code}), reconnecting...");
+        _ = FireAndForgetTask<Unit>.Run(async ct => {
+            try {
+                var handle = BridgeHandle.GetHandle() as V1BridgeHandle;
+                if (handle is not null) {
+                    var reconnected = await handle.ReconnectAsync(state.InitCts.Token).ConfigureAwait(false);
+                    if (!reconnected && !state.TornDown) {
+                        logger?.LogError("Bridge v2: 环境重连失败");
+                        parameters.OnStateChange?.Invoke(BridgeState.Failed, "Reconnect failed");
                     }
                 }
-            }, "bridge-v2-reconnect");
-        });
+            } catch (Exception ex) {
+                logger?.LogError(ex, "Bridge v2: 重连异常");
+                if (!state.TornDown) parameters.OnStateChange?.Invoke(BridgeState.Failed, $"Reconnect error: {ex.Message}");
+            }
+        }, "bridge-v2-reconnect");
     }
 
     /// <summary>

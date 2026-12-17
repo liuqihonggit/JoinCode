@@ -217,118 +217,109 @@ internal sealed class DshTurnRunner {
 
     /// <summary>后台跑一轮生成：成功落助手消息，停止/失败各自落对应收尾（异常只记日志，不让进程崩）</summary>
     private async Task RunTurnAsync(Hosting.IJccChatSession engine, string sessionId, string text, int turn, CancellationToken cancellationToken) {
-        // 权限确认 waterfall 的目标会话（前端按 agentId 路由到对应会话 scope 的审批面板，TASK058 B1）
         _services.Approvals.SetAgent(sessionId);
-        // 提问卡片的 waterfall 同样按会话路由（前端按 agentId 找到对应会话的卡片槽位）
         _services.Questions.SetAgent(sessionId);
-        // 子代理轮内运行追踪（tool-workflow 事件族，TASK058 B6）— try 外声明，取消/异常分支也要收尾
         var agents = new DshAgentRunTracker($"{sessionId}:{turn}:agents");
-        // 助手流尝试是否已开启（取消/失败分支也要据此补 abandoned 结算）
-        var streaming = false;
-        // 本轮文件改动收集（TASK066 C7）；取消/失败路径同样收尾，已落盘的改动不丢
+        var state = new TurnStreamState();
         DshTurnChangeCollector? changes = null;
         try {
             engine.SwitchSession(sessionId);
-            changes = await CreateChangeCollectorAsync(sessionId, cancellationToken);
-            if (await _services.Sessions.HistoryAsync(sessionId, cancellationToken) is { Count: > 0 } history) {
-                await engine.LoadHistoryAsync(history, cancellationToken);
+            changes = await CreateChangeCollectorAsync(sessionId, cancellationToken).ConfigureAwait(false);
+            if (await _services.Sessions.HistoryAsync(sessionId, cancellationToken).ConfigureAwait(false) is { Count: > 0 } history) {
+                await engine.LoadHistoryAsync(history, cancellationToken).ConfigureAwait(false);
             }
             GuiDiag.Log($"[DSH-WEB] turn streaming session={sessionId} turn={turn}");
-            var content = new StringBuilder();
-            var thinking = new StringBuilder();
-            // 内容块下标按首次出现的块顺序分配（reasoning 先到则 0、正文 1；纯正文轮正文 0）。
-            // 固定槽位会留下 0 号空洞，前端块数组首元素缺失 → 流式正文渲染不出来（DSH 语义：下标即内容块序号）
-            var blockIndexes = new Dictionary<string, int>(StringComparer.Ordinal);
-            int BlockIndex(string family) {
-                if (!blockIndexes.TryGetValue(family, out var index)) {
-                    index = blockIndexes.Count;
-                    blockIndexes[family] = index;
-                }
-                return index;
+            await foreach (var evt in engine.StreamAsync(text, cancellationToken).ConfigureAwait(false)) {
+                state.Events += 1;
+                if (state.Events == 1) GuiDiag.Log($"[DSH-WEB] turn first event type={evt.Type} session={sessionId}");
+                await HandleStreamEventAsync(evt, sessionId, turn, state, agents, changes, cancellationToken).ConfigureAwait(false);
             }
-            TokenUsage? usage = null;
-            var events = 0;
-            var steers = 0;
-            var calls = new List<(string CallId, string Name, string Arguments)>();
-            await foreach (var evt in engine.StreamAsync(text, cancellationToken)) {
-                events += 1;
-                if (events == 1) {
-                    GuiDiag.Log($"[DSH-WEB] turn first event type={evt.Type} session={sessionId}");
-                }
-                if (evt.Type == ChatStreamEventType.Content && !string.IsNullOrEmpty(evt.Content)) {
-                    content.Append(evt.Content);
-                    // 逐字流（ADR 0147）：首条 delta 开尝试，之后每字符一帧；结算在落盘后发 end
-                    streaming = await StartAssistantStreamAsync(sessionId, turn, streaming);
-                    await _services.Streams.AppendAssistantChunkAsync(sessionId, "text-delta", BlockIndex("text"), evt.Content);
-                } else if (evt.Type == ChatStreamEventType.Thinking && !string.IsNullOrEmpty(evt.ThinkingContent)) {
-                    // 思考内容 → assistant/message 前置 reasoning 块（TASK058 B4，前端折叠渲染）
-                    thinking.Append(evt.ThinkingContent);
-                    streaming = await StartAssistantStreamAsync(sessionId, turn, streaming);
-                    await _services.Streams.AppendAssistantChunkAsync(sessionId, "reasoning-delta", BlockIndex("reasoning"), evt.ThinkingContent);
-                } else if (evt.Type == ChatStreamEventType.Complete && evt.Usage is { } turnUsage) {
-                    // 用量 → data.usage 四桶（前端"本轮用量"弹窗，TASK058 B4）
-                    usage = turnUsage;
-                } else if (evt.Type == ChatStreamEventType.AgentStarted || evt.Type == ChatStreamEventType.AgentFinished) {
-                    await PublishAgentEventsAsync(sessionId, agents, evt);
-                } else if (evt.Type == ChatStreamEventType.SystemNotice) {
-                    // 引擎的轮内系统提示（睡眠旁白、工具运行时告警等）原先只写日志 = 用户看不到。
-                    // 投影成 session/notice 投给前端；不进模型上下文，也不占轮次（ADR 0177 需求⑤）。
-                    GuiDiag.Log($"[DSH-WEB] turn system notice session={sessionId}: {evt.Content}");
-                    if (!string.IsNullOrWhiteSpace(evt.Content)) {
-                        await _services.Streams.PublishAsync(sessionId, "session/notice", new DshSessionNoticeData {
-                            Level = "info",
-                            Source = "engine",
-                            Text = evt.Content,
-                        });
-                    }
-                } else if (evt.Type == ChatStreamEventType.ToolCallEnd || evt.Type == ChatStreamEventType.ToolCallStart) {
-                    if (evt.Type == ChatStreamEventType.ToolCallStart) {
-                        await ObserveChangeAsync(changes, evt, cancellationToken);
-                    }
-                    await PublishToolCallAsync(sessionId, turn, evt, calls);
-                } else if (evt.Type == ChatStreamEventType.SteerInput && !string.IsNullOrEmpty(evt.Content)) {
-                    // 轮内注入在步首已进入上下文 → 这里补投影为轮内 user/message（DSH :1061 语义）
-                    steers += 1;
-                    await PublishSteerMessageAsync(sessionId, turn, evt.Content, steers);
-                }
-            }
-            GuiDiag.Log($"[DSH-WEB] turn stream done session={sessionId} events={events} chars={content.Length} thinking={thinking.Length}");
-            var replySeq = await PublishReplyAsync(sessionId, turn, thinking.Length > 0 ? thinking.ToString() : null, content.ToString(), usage, engine);
-            if (streaming) {
-                // end 必须在 assistant/message 落盘之后：outcome.seq 指向它，前端据此把流式文本换成持久消息
-                await _services.Streams.EndAssistantAttemptAsync(sessionId, replySeq is { } committedSeq
-                    ? new DshAssistantStreamOutcome { Kind = "committed", EventType = "assistant/message", Seq = committedSeq }
-                    : new DshAssistantStreamOutcome { Kind = "abandoned" });
-            }
-            await PublishChangesAsync(sessionId, turn, changes);
-            await PublishWorkflowRunEndAsync(sessionId, agents, "completed");
-            await FinishTurnAsync(sessionId, turn, new DshTurnEndReason { Kind = "completed" });
+            await CompleteTurnAsync(engine, sessionId, turn, state, agents, changes).ConfigureAwait(false);
         } catch (OperationCanceledException) {
             GuiDiag.Log($"[DSH-WEB] turn cancelled session={sessionId} turn={turn}");
-            await AbandonAssistantStreamAsync(sessionId, streaming);
-            await PublishChangesAsync(sessionId, turn, changes);
-            await PublishWorkflowRunEndAsync(sessionId, agents, "cancelled");
-            await FinishTurnAsync(sessionId, turn, new DshTurnEndReason {
-                Kind = "aborted",
-                Reason = new DshTurnEndCancelCause { Kind = "user" },
-            });
+            await AbandonTurnAsync(sessionId, turn, state, agents, changes, new DshTurnEndReason {
+                Kind = "aborted", Reason = new DshTurnEndCancelCause { Kind = "user" },
+            }).ConfigureAwait(false);
         } catch (Exception ex) {
             GuiDiag.Log($"[DSH-WEB] turn failed session={sessionId} turn={turn}: {ex.Message}");
-            await AbandonAssistantStreamAsync(sessionId, streaming);
-            await PublishChangesAsync(sessionId, turn, changes);
-            await PublishWorkflowRunEndAsync(sessionId, agents, "error");
-            await FinishTurnAsync(sessionId, turn, new DshTurnEndReason {
-                Kind = "error",
-                Error = new DshTurnEndError { Code = "UNKNOWN", Message = ex.Message },
-            });
+            await AbandonTurnAsync(sessionId, turn, state, agents, changes, new DshTurnEndReason {
+                Kind = "error", Error = new DshTurnEndError { Code = "UNKNOWN", Message = ex.Message },
+            }).ConfigureAwait(false);
         } finally {
-            // turn/end 已在 PublishTurnEndAsync 内释放占用；这里只兜底释放仍属于本轮的情况，
-            // 避免迟到的 finally 把已经开始的新轮占用清掉。
             _services.Streams.EndTurnIfCurrent(sessionId, turn);
-            if (_services.Engine is { } ready) {
-                StartQueued(ready, sessionId);
-            }
+            if (_services.Engine is { } ready) StartQueued(ready, sessionId);
         }
+    }
+
+    private sealed class TurnStreamState {
+        internal readonly StringBuilder Content = new();
+        internal readonly StringBuilder Thinking = new();
+        private readonly Dictionary<string, int> _blockIndexes = new(StringComparer.Ordinal);
+        internal TokenUsage? Usage;
+        internal int Events;
+        internal int Steers;
+        internal readonly List<(string CallId, string Name, string Arguments)> Calls = [];
+        internal bool Streaming;
+
+        internal int BlockIndex(string family) {
+            if (!_blockIndexes.TryGetValue(family, out var index)) {
+                index = _blockIndexes.Count;
+                _blockIndexes[family] = index;
+            }
+            return index;
+        }
+    }
+
+    private async Task HandleStreamEventAsync(ChatStreamEvent evt, string sessionId, int turn, TurnStreamState state, DshAgentRunTracker agents, DshTurnChangeCollector? changes, CancellationToken cancellationToken) {
+        if (evt.Type == ChatStreamEventType.Content && !string.IsNullOrEmpty(evt.Content)) {
+            state.Content.Append(evt.Content);
+            state.Streaming = await StartAssistantStreamAsync(sessionId, turn, state.Streaming).ConfigureAwait(false);
+            await _services.Streams.AppendAssistantChunkAsync(sessionId, "text-delta", state.BlockIndex("text"), evt.Content).ConfigureAwait(false);
+        } else if (evt.Type == ChatStreamEventType.Thinking && !string.IsNullOrEmpty(evt.ThinkingContent)) {
+            state.Thinking.Append(evt.ThinkingContent);
+            state.Streaming = await StartAssistantStreamAsync(sessionId, turn, state.Streaming).ConfigureAwait(false);
+            await _services.Streams.AppendAssistantChunkAsync(sessionId, "reasoning-delta", state.BlockIndex("reasoning"), evt.ThinkingContent).ConfigureAwait(false);
+        } else if (evt.Type == ChatStreamEventType.Complete && evt.Usage is { } turnUsage) {
+            state.Usage = turnUsage;
+        } else if (evt.Type == ChatStreamEventType.AgentStarted || evt.Type == ChatStreamEventType.AgentFinished) {
+            await PublishAgentEventsAsync(sessionId, agents, evt).ConfigureAwait(false);
+        } else if (evt.Type == ChatStreamEventType.SystemNotice) {
+            await PublishSystemNoticeAsync(sessionId, evt).ConfigureAwait(false);
+        } else if (evt.Type == ChatStreamEventType.ToolCallEnd || evt.Type == ChatStreamEventType.ToolCallStart) {
+            if (evt.Type == ChatStreamEventType.ToolCallStart) await ObserveChangeAsync(changes, evt, cancellationToken).ConfigureAwait(false);
+            await PublishToolCallAsync(sessionId, turn, evt, state.Calls).ConfigureAwait(false);
+        } else if (evt.Type == ChatStreamEventType.SteerInput && !string.IsNullOrEmpty(evt.Content)) {
+            state.Steers += 1;
+            await PublishSteerMessageAsync(sessionId, turn, evt.Content, state.Steers).ConfigureAwait(false);
+        }
+    }
+
+    private async Task PublishSystemNoticeAsync(string sessionId, ChatStreamEvent evt) {
+        GuiDiag.Log($"[DSH-WEB] turn system notice session={sessionId}: {evt.Content}");
+        if (string.IsNullOrWhiteSpace(evt.Content)) return;
+        await _services.Streams.PublishAsync(sessionId, "session/notice", new DshSessionNoticeData {
+            Level = "info", Source = "engine", Text = evt.Content,
+        }).ConfigureAwait(false);
+    }
+
+    private async Task CompleteTurnAsync(Hosting.IJccChatSession engine, string sessionId, int turn, TurnStreamState state, DshAgentRunTracker agents, DshTurnChangeCollector? changes) {
+        GuiDiag.Log($"[DSH-WEB] turn stream done session={sessionId} events={state.Events} chars={state.Content.Length} thinking={state.Thinking.Length}");
+        var replySeq = await PublishReplyAsync(sessionId, turn, state.Thinking.Length > 0 ? state.Thinking.ToString() : null, state.Content.ToString(), state.Usage, engine).ConfigureAwait(false);
+        if (state.Streaming) {
+            await _services.Streams.EndAssistantAttemptAsync(sessionId, replySeq is { } committedSeq
+                ? new DshAssistantStreamOutcome { Kind = "committed", EventType = "assistant/message", Seq = committedSeq }
+                : new DshAssistantStreamOutcome { Kind = "abandoned" }).ConfigureAwait(false);
+        }
+        await PublishChangesAsync(sessionId, turn, changes).ConfigureAwait(false);
+        await PublishWorkflowRunEndAsync(sessionId, agents, "completed").ConfigureAwait(false);
+        await FinishTurnAsync(sessionId, turn, new DshTurnEndReason { Kind = "completed" }).ConfigureAwait(false);
+    }
+
+    private async Task AbandonTurnAsync(string sessionId, int turn, TurnStreamState state, DshAgentRunTracker agents, DshTurnChangeCollector? changes, DshTurnEndReason reason) {
+        await AbandonAssistantStreamAsync(sessionId, state.Streaming).ConfigureAwait(false);
+        await PublishChangesAsync(sessionId, turn, changes).ConfigureAwait(false);
+        await PublishWorkflowRunEndAsync(sessionId, agents, reason.Kind).ConfigureAwait(false);
+        await FinishTurnAsync(sessionId, turn, reason).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -188,114 +188,68 @@ internal static class Program
     {
         var body = ctor.Body;
         if (body == null) return ([], []);
-
         var risks = new HashSet<string>();
         var details = new List<string>();
-
         foreach (var node in body.DescendantNodes())
         {
             var line = node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-
-            if (node is ObjectCreationExpressionSyntax oc)
-            {
-                var typeName = oc.Type.ToString();
-                if (IsDisposableAllocation(typeName))
-                {
-                    risks.Add("IDisposableAllocation");
-                    details.Add($"new {typeName} at line {line}");
-                }
-                if (typeName.Contains("CancellationTokenSource"))
-                {
-                    risks.Add("CancellationTokenSourceCreation");
-                    details.Add($"new {typeName} at line {line}");
-                }
-                if (typeName == "Thread")
-                {
-                    risks.Add("ThreadCreation");
-                    details.Add($"new Thread at line {line}");
-                }
-            }
-
-            if (node is AssignmentExpressionSyntax ae)
-            {
-                if (ae.Left is IdentifierNameSyntax ins && ins.Identifier.Text == "_")
-                {
-                    risks.Add("FireAndForget");
-                    details.Add($"_ = {ae.Right} at line {line}");
-                }
-                if (ae.Kind() == SyntaxKind.AddAssignmentExpression)
-                {
-                    risks.Add("EventSubscription");
-                    details.Add($"+= at line {line}");
-                }
-            }
-
-            if (node is InvocationExpressionSyntax inv)
-            {
-                var exprText = inv.Expression.ToString();
-                if (exprText.Contains("Task.Run") || exprText.Contains("Task.Factory.StartNew"))
-                {
-                    risks.Add("TaskRun");
-                    details.Add($"{exprText} at line {line}");
-                }
-                if (exprText.Contains("GCHandle.Alloc"))
-                {
-                    risks.Add("GCHandleAlloc");
-                    details.Add($"GCHandle.Alloc at line {line}");
-                }
-                if (exprText.Contains("Process.Start"))
-                {
-                    risks.Add("ProcessStart");
-                    details.Add($"Process.Start at line {line}");
-                }
-                foreach (var prefix in IoMethodPrefixes)
-                {
-                    if (exprText.StartsWith(prefix))
-                    {
-                        risks.Add("IOOperation");
-                        details.Add($"{exprText} at line {line}");
-                        break;
-                    }
-                }
-                if (inv.Expression is MemberAccessExpressionSyntax ma)
-                {
-                    if (ma.Name.Identifier.Text == "Wait")
-                    {
-                        risks.Add("BlockingAsync_Wait");
-                        details.Add($".Wait() at line {line}");
-                    }
-                    if (ma.Name.Identifier.Text == "GetResult")
-                    {
-                        risks.Add("BlockingAsync_GetResult");
-                        details.Add($".GetResult() at line {line}");
-                    }
-                    if (ma.Name.Identifier.Text == "Start")
-                    {
-                        var receiver = ma.Expression.ToString();
-                        if (receiver.Contains("Thread", StringComparison.Ordinal) ||
-                            receiver.Contains("thread", StringComparison.OrdinalIgnoreCase))
-                        {
-                            risks.Add("ThreadStart");
-                            details.Add($".Start() at line {line}");
-                        }
-                    }
-                }
-            }
-
-            if (node is MemberAccessExpressionSyntax memberAccess && memberAccess.Name.Identifier.Text == "Result")
-            {
+            if (node is ObjectCreationExpressionSyntax oc) AnalyzeObjectCreation(oc, line, risks, details);
+            else if (node is AssignmentExpressionSyntax ae) AnalyzeAssignment(ae, line, risks, details);
+            else if (node is InvocationExpressionSyntax inv) AnalyzeInvocation(inv, line, risks, details);
+            else if (node is MemberAccessExpressionSyntax memberAccess && memberAccess.Name.Identifier.Text == "Result") {
                 risks.Add("BlockingAsync_Result");
                 details.Add($".Result at line {line}");
-            }
-
-            if (node is LockStatementSyntax)
-            {
+            } else if (node is LockStatementSyntax) {
                 risks.Add("LockStatement");
                 details.Add($"lock at line {line}");
             }
         }
-
         return (risks.ToList(), details);
+    }
+
+    private static void AnalyzeObjectCreation(ObjectCreationExpressionSyntax oc, int line, HashSet<string> risks, List<string> details)
+    {
+        var typeName = oc.Type.ToString();
+        if (IsDisposableAllocation(typeName)) { risks.Add("IDisposableAllocation"); details.Add($"new {typeName} at line {line}"); }
+        if (typeName.Contains("CancellationTokenSource")) { risks.Add("CancellationTokenSourceCreation"); details.Add($"new {typeName} at line {line}"); }
+        if (typeName == "Thread") { risks.Add("ThreadCreation"); details.Add($"new Thread at line {line}"); }
+    }
+
+    private static void AnalyzeAssignment(AssignmentExpressionSyntax ae, int line, HashSet<string> risks, List<string> details)
+    {
+        if (ae.Left is IdentifierNameSyntax ins && ins.Identifier.Text == "_") {
+            risks.Add("FireAndForget");
+            details.Add($"_ = {ae.Right} at line {line}");
+        }
+        if (ae.Kind() == SyntaxKind.AddAssignmentExpression) {
+            risks.Add("EventSubscription");
+            details.Add($"+= at line {line}");
+        }
+    }
+
+    private void AnalyzeInvocation(InvocationExpressionSyntax inv, int line, HashSet<string> risks, List<string> details)
+    {
+        var exprText = inv.Expression.ToString();
+        if (exprText.Contains("Task.Run") || exprText.Contains("Task.Factory.StartNew")) { risks.Add("TaskRun"); details.Add($"{exprText} at line {line}"); }
+        if (exprText.Contains("GCHandle.Alloc")) { risks.Add("GCHandleAlloc"); details.Add($"GCHandle.Alloc at line {line}"); }
+        if (exprText.Contains("Process.Start")) { risks.Add("ProcessStart"); details.Add($"Process.Start at line {line}"); }
+        foreach (var prefix in IoMethodPrefixes) {
+            if (exprText.StartsWith(prefix)) { risks.Add("IOOperation"); details.Add($"{exprText} at line {line}"); break; }
+        }
+        if (inv.Expression is MemberAccessExpressionSyntax ma) AnalyzeInvocationMember(ma, line, risks, details);
+    }
+
+    private static void AnalyzeInvocationMember(MemberAccessExpressionSyntax ma, int line, HashSet<string> risks, List<string> details)
+    {
+        if (ma.Name.Identifier.Text == "Wait") { risks.Add("BlockingAsync_Wait"); details.Add($".Wait() at line {line}"); }
+        if (ma.Name.Identifier.Text == "GetResult") { risks.Add("BlockingAsync_GetResult"); details.Add($".GetResult() at line {line}"); }
+        if (ma.Name.Identifier.Text == "Start") {
+            var receiver = ma.Expression.ToString();
+            if (receiver.Contains("Thread", StringComparison.Ordinal) || receiver.Contains("thread", StringComparison.OrdinalIgnoreCase)) {
+                risks.Add("ThreadStart");
+                details.Add($".Start() at line {line}");
+            }
+        }
     }
 
     private static bool IsDisposableAllocation(string typeName)

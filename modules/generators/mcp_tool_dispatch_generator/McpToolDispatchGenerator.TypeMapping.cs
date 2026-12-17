@@ -230,110 +230,77 @@ public sealed partial class McpToolDispatchGenerator {
         var typeName = param.TypeName;
         var snakeName = ToSnakeCase(name);
         var simplified = GetSimpleTypeName(typeName);
-
-        // 处理数组/集合类型
-        if (IsArrayType(typeName, out var elementType)) {
-            var simplifiedElement = GetSimpleTypeName(elementType);
-            var isDictElement = IsDictionaryOfJsonElement(elementType);
-            var isListType = typeName.Contains("List<") || typeName.Contains("IList<") || typeName.Contains("IEnumerable<") || typeName.Contains("IReadOnlyList<") || typeName.Contains("ICollection<") || typeName.Contains("IReadOnlyCollection<");
-            var isSimpleElement = simplifiedElement is "string" or "string?" or "int" or "int?" or "long" or "long?" or "double" or "double?" or "float" or "float?" or "bool" or "bool?";
-            var elementExtractor = simplifiedElement switch {
-                "string" or "string?" => $"{JsonElementToStringExpr("e")} ?? \"\"",
-                "int" or "int?" => "e.GetInt32()",
-                "long" or "long?" => "e.GetInt64()",
-                "double" or "double?" => "e.GetDouble()",
-                "float" or "float?" => "e.GetSingle()",
-                "bool" or "bool?" => "e.GetBoolean()",
-                _ => isDictElement
-                    ? "e.EnumerateObject().ToDictionary(p => p.Name, p => p.Value)"
-                    : isSimpleElement
-                        ? $"{JsonElementToStringExpr("e")} ?? \"\""
-                        : $"({elementType.TrimEnd('?')})System.Text.Json.JsonSerializer.Deserialize(e.GetRawText(), typeof({elementType.TrimEnd('?')}), JoinCode.Abstractions.Models.McpToolJsonContext.Default)!"
-            };
-            var collectionMethod = isListType ? "ToList()" : "ToArray()";
-            var emptyDefault = isListType
-                ? $"new System.Collections.Generic.List<{GetSimpleTypeName(elementType).TrimEnd('?')}>()"
-                : $"Array.Empty<{GetSimpleTypeName(elementType).TrimEnd('?')}>()";
-            var nullableSuffix = param.IsNullable ? "null" : emptyDefault;
-            return $"{BuildLookupExpr(param, "__" + name + "El")} && __{name}El.ValueKind == System.Text.Json.JsonValueKind.Array ? __{name}El.EnumerateArray().Select(e => {elementExtractor}).{collectionMethod} : {nullableSuffix}";
-        }
-
-        // 处理 Dictionary<string, JsonElement> 类型（非数组元素）
-        if (IsDictionaryOfJsonElement(typeName)) {
-            if (param.IsNullable || !param.Required)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} && __{name}El.ValueKind == System.Text.Json.JsonValueKind.Object ? __{name}El.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()) : null";
-            return $"{BuildLookupExpr(param, "__" + name + "El")} && __{name}El.ValueKind == System.Text.Json.JsonValueKind.Object ? __{name}El.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()) : throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";
-        }
-
-        // 使用简化类型名匹配，结合 IsNullable 判断
+        if (IsArrayType(typeName, out var elementType)) return GenerateArrayExtractor(param, name, typeName, elementType);
+        if (IsDictionaryOfJsonElement(typeName)) return GenerateDictionaryExtractor(param, name, snakeName);
         var isNullableType = simplified.EndsWith("?") || param.IsNullable;
         var baseType = simplified.EndsWith("?") ? simplified.Substring(0, simplified.Length - 1) : simplified;
-
-        if (baseType == "string") {
-            var elExpr = JsonElementToStringExpr($"__{name}El");
-            if (isNullableType)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} : null";
-            if (param.HasDefaultValue && param.DefaultValue is not null)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} ?? \"{GeneratorStringEscaper.EscapeString(param.DefaultValue)}\" : \"{GeneratorStringEscaper.EscapeString(param.DefaultValue)}\"";
-            if (!param.Required)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} ?? \"\" : \"\"";
-            return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} ?? \"\" : throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";
-        }
-        if (baseType == "int") {
-            if (isNullableType)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? (int?)__{name}El.GetInt32() : null";
-            if (param.HasDefaultValue && param.DefaultValue is not null)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetInt32() : {param.DefaultValue}";
-            if (!param.Required)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetInt32() : 0";
-            return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetInt32() : throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";
-        }
-        if (baseType == "long") {
-            if (isNullableType)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? (long?)__{name}El.GetInt64() : null";
-            if (param.HasDefaultValue && param.DefaultValue is not null)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetInt64() : {param.DefaultValue}L";
-            if (!param.Required)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetInt64() : 0L";
-            return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetInt64() : throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";
-        }
-        if (baseType == "double") {
-            if (isNullableType)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? (double?)__{name}El.GetDouble() : null";
-            if (param.HasDefaultValue && param.DefaultValue is not null)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetDouble() : {param.DefaultValue}";
-            if (!param.Required)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetDouble() : 0.0";
-            return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetDouble() : throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";
-        }
-        if (baseType == "float") {
-            if (isNullableType)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? (float?)__{name}El.GetSingle() : null";
-            if (param.HasDefaultValue && param.DefaultValue is not null)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetSingle() : {param.DefaultValue}f";
-            if (!param.Required)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetSingle() : 0.0f";
-            return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetSingle() : throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";
-        }
-        if (baseType == "bool") {
-            if (isNullableType)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? (bool?)__{name}El.GetBoolean() : null";
-            if (param.HasDefaultValue && param.DefaultValue is not null)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetBoolean() : {param.DefaultValue.ToLowerInvariant()}";
-            if (!param.Required)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetBoolean() : false";
-            return $"{BuildLookupExpr(param, "__" + name + "El")} ? __{name}El.GetBoolean() : throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";
-        }
-
-        // 可选参数有默认值时，不传则用默认值
-        if (param.HasDefaultValue)
-            return $"default({typeName})";
-
-        // 非必需参数不传时返回默认值而非抛异常
-        if (!param.Required)
-            return $"default({typeName})";
-
+        if (baseType == "string") return GenerateStringExtractor(param, name, snakeName, isNullableType);
+        if (baseType == "int") return GenerateNumericExtractor(param, name, snakeName, isNullableType, "GetInt32", "(int?)", "", "0");
+        if (baseType == "long") return GenerateNumericExtractor(param, name, snakeName, isNullableType, "GetInt64", "(long?)", "L", "0L");
+        if (baseType == "double") return GenerateNumericExtractor(param, name, snakeName, isNullableType, "GetDouble", "(double?)", "", "0.0");
+        if (baseType == "float") return GenerateNumericExtractor(param, name, snakeName, isNullableType, "GetSingle", "(float?)", "f", "0.0f");
+        if (baseType == "bool") return GenerateBoolExtractor(param, name, snakeName, isNullableType);
+        if (param.HasDefaultValue || !param.Required) return $"default({typeName})";
         return $"{BuildLookupExpr(param, "__" + name + "El")} ? {JsonElementToStringExpr($"__{name}El")} ?? \"\" : \"\"";
+    }
+
+    private static string GenerateArrayExtractor(ParamInfo param, string name, string typeName, string elementType) {
+        var simplifiedElement = GetSimpleTypeName(elementType);
+        var isDictElement = IsDictionaryOfJsonElement(elementType);
+        var isListType = typeName.Contains("List<") || typeName.Contains("IList<") || typeName.Contains("IEnumerable<") || typeName.Contains("IReadOnlyList<") || typeName.Contains("ICollection<") || typeName.Contains("IReadOnlyCollection<");
+        var isSimpleElement = simplifiedElement is "string" or "string?" or "int" or "int?" or "long" or "long?" or "double" or "double?" or "float" or "float?" or "bool" or "bool?";
+        var elementExtractor = simplifiedElement switch {
+            "string" or "string?" => $"{JsonElementToStringExpr("e")} ?? \"\"",
+            "int" or "int?" => "e.GetInt32()",
+            "long" or "long?" => "e.GetInt64()",
+            "double" or "double?" => "e.GetDouble()",
+            "float" or "float?" => "e.GetSingle()",
+            "bool" or "bool?" => "e.GetBoolean()",
+            _ => isDictElement
+                ? "e.EnumerateObject().ToDictionary(p => p.Name, p => p.Value)"
+                : isSimpleElement
+                    ? $"{JsonElementToStringExpr("e")} ?? \"\""
+                    : $"({elementType.TrimEnd('?')})System.Text.Json.JsonSerializer.Deserialize(e.GetRawText(), typeof({elementType.TrimEnd('?')}), JoinCode.Abstractions.Models.McpToolJsonContext.Default)!"
+        };
+        var collectionMethod = isListType ? "ToList()" : "ToArray()";
+        var emptyDefault = isListType
+            ? $"new System.Collections.Generic.List<{GetSimpleTypeName(elementType).TrimEnd('?')}>()"
+            : $"Array.Empty<{GetSimpleTypeName(elementType).TrimEnd('?')}>()";
+        var nullableSuffix = param.IsNullable ? "null" : emptyDefault;
+        return $"{BuildLookupExpr(param, "__" + name + "El")} && __{name}El.ValueKind == System.Text.Json.JsonValueKind.Array ? __{name}El.EnumerateArray().Select(e => {elementExtractor}).{collectionMethod} : {nullableSuffix}";
+    }
+
+    private static string GenerateDictionaryExtractor(ParamInfo param, string name, string snakeName) {
+        var prefix = $"{BuildLookupExpr(param, "__" + name + "El")} && __{name}El.ValueKind == System.Text.Json.JsonValueKind.Object ? __{name}El.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()) : ";
+        if (param.IsNullable || !param.Required) return prefix + "null";
+        return prefix + $"throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";
+    }
+
+    private static string GenerateStringExtractor(ParamInfo param, string name, string snakeName, bool isNullableType) {
+        var elExpr = JsonElementToStringExpr($"__{name}El");
+        if (isNullableType) return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} : null";
+        if (param.HasDefaultValue && param.DefaultValue is not null) {
+            var dv = GeneratorStringEscaper.EscapeString(param.DefaultValue);
+            return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} ?? \"{dv}\" : \"{dv}\"";
+        }
+        if (!param.Required) return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} ?? \"\" : \"\"";
+        return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} ?? \"\" : throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";
+    }
+
+    private static string GenerateNumericExtractor(ParamInfo param, string name, string snakeName, bool isNullableType, string getter, string nullableCast, string defaultSuffix, string nonRequiredDefault) {
+        var lookup = BuildLookupExpr(param, "__" + name + "El");
+        if (isNullableType) return $"{lookup} ? {nullableCast}__{name}El.{getter}() : null";
+        if (param.HasDefaultValue && param.DefaultValue is not null) return $"{lookup} ? __{name}El.{getter}() : {param.DefaultValue}{defaultSuffix}";
+        if (!param.Required) return $"{lookup} ? __{name}El.{getter}() : {nonRequiredDefault}";
+        return $"{lookup} ? __{name}El.{getter}() : throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";
+    }
+
+    private static string GenerateBoolExtractor(ParamInfo param, string name, string snakeName, bool isNullableType) {
+        var lookup = BuildLookupExpr(param, "__" + name + "El");
+        if (isNullableType) return $"{lookup} ? (bool?)__{name}El.GetBoolean() : null";
+        if (param.HasDefaultValue && param.DefaultValue is not null) return $"{lookup} ? __{name}El.GetBoolean() : {param.DefaultValue.ToLowerInvariant()}";
+        if (!param.Required) return $"{lookup} ? __{name}El.GetBoolean() : false";
+        return $"{lookup} ? __{name}El.GetBoolean() : throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";
     }
 
     /// <summary>

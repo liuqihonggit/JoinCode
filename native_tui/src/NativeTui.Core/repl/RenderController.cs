@@ -6,24 +6,40 @@ internal sealed class RenderController(ReplShell host) {
     /// internal = resize/渲染测试的单帧驱动面。transcript 模态：视口投影 + 帧拍 Tick（S6 接线）+ 帧尾光标走搜索栏位。</summary>
     internal void RenderAndFlush()
     {
-        if (host._renderState.ScreenClearPending)
+        HandleScreenClearIfPending();
+        if (host._renderState.InlineBrowse && host._driver.IsBusy) host.ExitInlineBrowse();
+        PrepareRenderState();
+        if (host._screenBuffers.Back is not { } back || host._screenBuffers.Front is not { } front) return;
+        back.Clear();
+        UpdateRenderAnimations();
+        host._collab.View.Render(back, host._collab.Theme);
+        if (host._renderState.InlineBrowsePendingWheel != 0)
         {
-            host._renderState.ScreenClearPending = false;
-            // 终端层清屏 + 清 scrollback（对话历史滚入区）+ 光标回原点；渲染基线重置 — 下一帧按首帧语义重绘 banner+spinner+输入区
-            host._output.Write(Sgr.Reset + Csi.EraseScreen() + Csi.EraseSavedLines() + Csi.CursorPosition(1, 1));
-            host._output.Flush();
-            host._renderState.FrontValid = false;
-            host._screenBuffers.PrevOverride = null;
-            host._renderState.Cursor = new CursorPos(Col: 0, Row: 0);
+            host._collab.View.Messages.ScrollBy(host._renderState.InlineBrowsePendingWheel);
+            host._renderState.InlineBrowsePendingWheel = 0;
         }
+        host.ApplySelectionHighlight(back, host._inputState.Selection);
+        if (host._renderState.Inline) RenderInlineFrame(back, front);
+        else RenderFullscreenFrame(back, front);
+        host._output.Flush();
+        host._screenBuffers.Front = back;
+        host._screenBuffers.Back = front;
+        host._renderState.FrontValid = true;
+    }
 
-        // TASK109 P19 — 回合开始即退出 inline 浏览态：流式输出会不断增长内容，
-        // 浏览窗口（固定视口帧）会把新内容顶走/错位，先回到实时视图再渲染
-        if (host._renderState.InlineBrowse && host._driver.IsBusy)
-        {
-            host.ExitInlineBrowse();
-        }
+    private void HandleScreenClearIfPending()
+    {
+        if (!host._renderState.ScreenClearPending) return;
+        host._renderState.ScreenClearPending = false;
+        host._output.Write(Sgr.Reset + Csi.EraseScreen() + Csi.EraseSavedLines() + Csi.CursorPosition(1, 1));
+        host._output.Flush();
+        host._renderState.FrontValid = false;
+        host._screenBuffers.PrevOverride = null;
+        host._renderState.Cursor = new CursorPos(Col: 0, Row: 0);
+    }
 
+    private void PrepareRenderState()
+    {
         SyncSuggestionState();
         SyncCursorHighlight();
         host.SyncTranscriptView();
@@ -31,14 +47,10 @@ internal sealed class RenderController(ReplShell host) {
         host._collab.View.HelpOpen = host._hostState.HelpOpen;
         ReassertTerminalModesIfIdle();
         EnsureScreens();
-        if (host._screenBuffers.Back is not { } back || host._screenBuffers.Front is not { } front)
-        {
-            return;
-        }
+    }
 
-        back.Clear();
-        // A5 接线 — 会话三态归并驱动（waiting(权限/命令对话框挂起) > busy(回合中) > idle）+
-        // 标题动画时钟每拍推进（失焦冻结在 AdvanceAnimClock 内截停）
+    private void UpdateRenderAnimations()
+    {
         host._hostState.TerminalStatus?.SetStatus(ComputeSessionStatus());
         host._hostState.TerminalStatus?.Tick(ReplShell.TickMs);
         AdvanceAnimClock();
@@ -52,71 +64,44 @@ internal sealed class RenderController(ReplShell host) {
                 || host._dialogs.AskQuestions.IsPending
                 || host._dialogs.ModelPicker.IsPending,
         };
-        // TASK066 F3 — 塌缩门控投影（视口模式屏高=终端 rows 才判 rows < 24；inline 不塌 —
-        // 基准 isFullscreen 条件，见 ReplView.ViewportRender）
-        // TASK109 P19 — inline 浏览态帧高也等于视口，投影同步打开（否则塌缩/视口语义不一致）
         host._collab.View.ViewportRender = !host._renderState.Inline || host._renderState.InlineBrowse;
-        host._collab.View.Render(back, host._collab.Theme);
-        // TASK109 P19 — 进入浏览首帧的滚轮位移：帧高切换当帧 ScrollBox 才把 maxScroll 结算到新值，
-        // 故在 Render 之后再施加（本帧输出仍是底部视图，下一帧呈现滚动结果）
-        if (host._renderState.InlineBrowsePendingWheel != 0)
-        {
-            host._collab.View.Messages.ScrollBy(host._renderState.InlineBrowsePendingWheel);
-            host._renderState.InlineBrowsePendingWheel = 0;
-        }
-        host.ApplySelectionHighlight(back, host._inputState.Selection);
-        if (host._renderState.Inline)
-        {
-            var viewportRows = host._sizeSource.Current.Rows;
-            // TASK066 C3 — 备用屏激活时 transcript 走视口渲染分支天然兼容（无冲突已核实）：
-            // 屏高 = 终端行数（EnsureScreens transcript 分支 = 基准 AlternateScreen Box height=rows
-            // 高度约束）+ frameEnd 走 TranscriptRenderer 视口光标；备用屏无 scrollback，
-            // 整屏差分重绘语义与视口独占渲染一致（inline 历史留 scrollback 语义不适用于模态帧）
-            var frameEnd = host._collab.View.Transcript is { } transcript
-                ? TranscriptRenderer.CursorPos(transcript, back.Rows)
-                : host._collab.View.InputCursorPos(back.Rows, back.Cols, host._inputState.Input.CursorCol);
-            var prev = host._renderState.FrontValid ? front : host._screenBuffers.PrevOverride;
-            if (host._renderState.ForceFullReset)
-            {
-                host._renderState.ForceFullReset = false;
-                host._screenBuffers.BlankPrev ??= new Screen(0, 0, sharedStyles: host._collab.Pool);
-                prev = host._screenBuffers.BlankPrev;
-            }
+    }
 
-            var output = host._collab.InlineComposer.Compose(prev, back, viewportRows, host._renderState.Cursor, frameEnd, out var cursorAfter);
-            host._renderState.Cursor = cursorAfter;
-            host._screenBuffers.PrevOverride = null;
-            if (output.Length > 0)
-            {
-                // S9 接线 — DEC 2026 探测结果条件包裹（不支持终端裸差分直出，对齐 FrameComposer 同一条件）
-                host._output.Write(host._renderState.SyncOutputSupported
-                    ? Csi.SynchronizedOutputBegin() + output + Csi.SynchronizedOutputEnd()
-                    : output);
-            }
-        }
-        else
+    private void RenderInlineFrame(Screen back, Screen front)
+    {
+        var viewportRows = host._sizeSource.Current.Rows;
+        var frameEnd = host._collab.View.Transcript is { } transcript
+            ? TranscriptRenderer.CursorPos(transcript, back.Rows)
+            : host._collab.View.InputCursorPos(back.Rows, back.Cols, host._inputState.Input.CursorCol);
+        var prev = host._renderState.FrontValid ? front : host._screenBuffers.PrevOverride;
+        if (host._renderState.ForceFullReset)
         {
-            var output = host._collab.Composer.Compose(host._renderState.FrontValid ? front : null, back);
-            if (output.Length > 0)
-            {
-                host._output.Write(output);
-            }
-
-            // 6.13 空帧零输出（基准 diff.length===0 直接 return）— 帧间零变化且
-            // 光标位未变时跳过光标定位序列（旧行为恒发 ~8 字节/帧背景流量）
-            var cursorRow = back.Rows - 1;
-            var cursorCol = Math.Min(back.Cols, PromptInputBox.PromptWidth + host._inputState.Input.CursorCol + 1);
-            if (output.Length > 0 || host._renderState.LastViewportCursor != (cursorRow, cursorCol))
-            {
-                host._output.Write(Csi.CursorPosition(cursorRow, cursorCol));
-                host._renderState.LastViewportCursor = (cursorRow, cursorCol);
-            }
+            host._renderState.ForceFullReset = false;
+            host._screenBuffers.BlankPrev ??= new Screen(0, 0, sharedStyles: host._collab.Pool);
+            prev = host._screenBuffers.BlankPrev;
         }
+        var output = host._collab.InlineComposer.Compose(prev, back, viewportRows, host._renderState.Cursor, frameEnd, out var cursorAfter);
+        host._renderState.Cursor = cursorAfter;
+        host._screenBuffers.PrevOverride = null;
+        if (output.Length > 0)
+        {
+            host._output.Write(host._renderState.SyncOutputSupported
+                ? Csi.SynchronizedOutputBegin() + output + Csi.SynchronizedOutputEnd()
+                : output);
+        }
+    }
 
-        host._output.Flush();
-        host._screenBuffers.Front = back;
-        host._screenBuffers.Back = front;
-        host._renderState.FrontValid = true;
+    private void RenderFullscreenFrame(Screen back, Screen front)
+    {
+        var output = host._collab.Composer.Compose(host._renderState.FrontValid ? front : null, back);
+        if (output.Length > 0) host._output.Write(output);
+        var cursorRow = back.Rows - 1;
+        var cursorCol = Math.Min(back.Cols, PromptInputBox.PromptWidth + host._inputState.Input.CursorCol + 1);
+        if (output.Length > 0 || host._renderState.LastViewportCursor != (cursorRow, cursorCol))
+        {
+            host._output.Write(Csi.CursorPosition(cursorRow, cursorCol));
+            host._renderState.LastViewportCursor = (cursorRow, cursorCol);
+        }
     }
 
     /// <summary>动画时钟推进 + 广播：每拍 +50ms，喂给滚动区全部 IAnimatable（基准 useBlink 共享时钟 — 全实例同步闪烁）；

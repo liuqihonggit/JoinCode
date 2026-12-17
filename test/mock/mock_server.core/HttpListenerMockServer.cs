@@ -79,116 +79,100 @@ public sealed class HttpListenerMockServer : IHttpMockServer {
             try {
                 var ctx = await _listener.GetContextAsync().ConfigureAwait(true);
                 if (ct.IsCancellationRequested) break;
-
                 var path = ctx.Request.Url?.AbsolutePath ?? "";
-
-                if (ctx.Request.HttpMethod == "GET" && path == "/shutdown") {
-                    ctx.Response.StatusCode = 200;
-                    ctx.Response.ContentType = "application/json";
-                    var shutdownBytes = Encoding.UTF8.GetBytes("{\"status\":\"shutting_down\"}");
-                    await ctx.Response.OutputStream.WriteAsync(shutdownBytes, ct).ConfigureAwait(true);
-                    ctx.Response.Close();
-                    ShutdownRequested?.Invoke();
-                    break;
-                }
-
-                if (ctx.Request.HttpMethod == "GET") {
-                    ctx.Response.StatusCode = 200;
-                    ctx.Response.ContentType = "application/json";
-                    var healthBytes = Encoding.UTF8.GetBytes("{\"status\":\"ok\"}");
-                    await ctx.Response.OutputStream.WriteAsync(healthBytes, ct).ConfigureAwait(true);
-                    ctx.Response.Close();
-                    continue;
-                }
-
-                using var reader = ctx.Request.InputStream.AsUtf8Reader();
-                var body = await reader.ReadToEndAsync(ct).ConfigureAwait(true);
-
-                var capturedHeaders = new Dictionary<string, string>();
-                foreach (var key in ctx.Request.Headers.AllKeys) {
-                    if (key is null) continue;
-                    capturedHeaders[key] = ctx.Request.Headers[key] ?? "";
-                }
-
-                var captured = new CapturedRequest {
-                    Method = ctx.Request.HttpMethod,
-                    Path = path,
-                    Body = body,
-                    Headers = capturedHeaders,
-                    Index = Interlocked.Increment(ref _requestIndex) - 1
-                };
-
-                using var requestJson = JsonDocument.Parse(body);
-                var cacheStats = _cacheSimulator.ComputeCacheStats(requestJson.RootElement);
-
-                await _lock.WaitAsync(ct).ConfigureAwait(true);
-                try {
-                    _capturedRequests.Add(captured);
-                    Stats.TotalRequests++;
-
-                    // 合并到同一把锁内，避免双重锁死锁
-                    if (cacheStats.CacheReadTokens > 0) Stats.CacheHits++;
-                    else Stats.CacheMisses++;
-                } finally {
-                    _lock.Release();
-                }
-
-                // 检查策略是否要求返回错误状态码
-                var statusCode = _responseStrategy.GetHttpStatusCode(requestJson.RootElement);
-                if (statusCode != 200) {
-                    ctx.Response.StatusCode = statusCode;
-                    ctx.Response.ContentType = "application/json";
-                    var errorBody = _responseStrategy.BuildResponse(requestJson.RootElement, cacheStats);
-                    var errorBytes = Encoding.UTF8.GetBytes(errorBody);
-                    await ctx.Response.OutputStream.WriteAsync(errorBytes, ct).ConfigureAwait(true);
-                    ctx.Response.Close();
-                    continue;
-                }
-
-                // 检查是否为流式请求
-                var isStream = requestJson.RootElement.TryGetProperty("stream", out var streamProp)
-                    && streamProp.ValueKind == JsonValueKind.True;
-
-                if (isStream && _responseStrategy.SupportsStreaming) {
-                    ctx.Response.StatusCode = 200;
-                    ctx.Response.ContentType = "text/event-stream";
-                    ctx.Response.SendChunked = true;
-
-                    var id = $"chatcmpl-{Guid.NewGuid():N}";
-
-                    // 发送前导事件（Anthropic 需要 message_start + content_block_start）
-                    var preamble = _responseStrategy.BuildStreamPreamble(id);
-                    if (!string.IsNullOrEmpty(preamble)) {
-                        var preambleBytes = Encoding.UTF8.GetBytes(preamble);
-                        await ctx.Response.OutputStream.WriteAsync(preambleBytes, ct).ConfigureAwait(true);
-                        await ctx.Response.OutputStream.FlushAsync(ct).ConfigureAwait(true);
-                    }
-
-                    var words = _responseStrategy.GetContentChunks();
-                    foreach (var word in words) {
-                        var chunk = _responseStrategy.BuildStreamChunk(id, word, false);
-                        var chunkBytes = Encoding.UTF8.GetBytes(chunk);
-                        await ctx.Response.OutputStream.WriteAsync(chunkBytes, ct).ConfigureAwait(true);
-                        await ctx.Response.OutputStream.FlushAsync(ct).ConfigureAwait(true);
-                        await Task.Delay(20, ct).ConfigureAwait(true);
-                    }
-
-                    // 发送结束 chunk
-                    var lastChunk = _responseStrategy.BuildStreamChunk(id, "", true);
-                    var lastBytes = Encoding.UTF8.GetBytes(lastChunk);
-                    await ctx.Response.OutputStream.WriteAsync(lastBytes, ct).ConfigureAwait(true);
-                    ctx.Response.Close();
-                } else {
-                    var responseBody = _responseStrategy.BuildResponse(requestJson.RootElement, cacheStats);
-
-                    ctx.Response.StatusCode = 200;
-                    ctx.Response.ContentType = "application/json";
-                    var responseBytes = Encoding.UTF8.GetBytes(responseBody);
-                    await ctx.Response.OutputStream.WriteAsync(responseBytes, ct).ConfigureAwait(true);
-                    ctx.Response.Close();
-                }
+                if (await HandleGetRequestAsync(ctx, path, ct).ConfigureAwait(true)) break;
+                await HandlePostRequestAsync(ctx, path, ct).ConfigureAwait(true);
             } catch (HttpListenerException) when (ct.IsCancellationRequested) { break; } catch (ObjectDisposedException) { break; }
         }
+    }
+
+    private async Task<bool> HandleGetRequestAsync(HttpListenerContext ctx, string path, CancellationToken ct) {
+        if (ctx.Request.HttpMethod == "GET" && path == "/shutdown") {
+            await WriteJsonResponseAsync(ctx, 200, "{\"status\":\"shutting_down\"}", ct).ConfigureAwait(true);
+            ShutdownRequested?.Invoke();
+            return true;
+        }
+        if (ctx.Request.HttpMethod == "GET") {
+            await WriteJsonResponseAsync(ctx, 200, "{\"status\":\"ok\"}", ct).ConfigureAwait(true);
+            return false;
+        }
+        return false;
+    }
+
+    private async Task HandlePostRequestAsync(HttpListenerContext ctx, string path, CancellationToken ct) {
+        using var reader = ctx.Request.InputStream.AsUtf8Reader();
+        var body = await reader.ReadToEndAsync(ct).ConfigureAwait(true);
+        var captured = CaptureRequest(ctx, path, body);
+        using var requestJson = JsonDocument.Parse(body);
+        var cacheStats = _cacheSimulator.ComputeCacheStats(requestJson.RootElement);
+        await RecordCapturedRequestAsync(captured, cacheStats, ct).ConfigureAwait(true);
+        var statusCode = _responseStrategy.GetHttpStatusCode(requestJson.RootElement);
+        if (statusCode != 200) {
+            var errorBody = _responseStrategy.BuildResponse(requestJson.RootElement, cacheStats);
+            await WriteJsonResponseAsync(ctx, statusCode, errorBody, ct).ConfigureAwait(true);
+            return;
+        }
+        var isStream = requestJson.RootElement.TryGetProperty("stream", out var streamProp) && streamProp.ValueKind == JsonValueKind.True;
+        if (isStream && _responseStrategy.SupportsStreaming) {
+            await SendStreamResponseAsync(ctx, ct).ConfigureAwait(true);
+        } else {
+            var responseBody = _responseStrategy.BuildResponse(requestJson.RootElement, cacheStats);
+            await WriteJsonResponseAsync(ctx, 200, responseBody, ct).ConfigureAwait(true);
+        }
+    }
+
+    private CapturedRequest CaptureRequest(HttpListenerContext ctx, string path, string body) {
+        var capturedHeaders = new Dictionary<string, string>();
+        foreach (var key in ctx.Request.Headers.AllKeys) {
+            if (key is null) continue;
+            capturedHeaders[key] = ctx.Request.Headers[key] ?? "";
+        }
+        return new CapturedRequest {
+            Method = ctx.Request.HttpMethod, Path = path, Body = body, Headers = capturedHeaders,
+            Index = Interlocked.Increment(ref _requestIndex) - 1
+        };
+    }
+
+    private async Task RecordCapturedRequestAsync(CapturedRequest captured, CacheStats cacheStats, CancellationToken ct) {
+        await _lock.WaitAsync(ct).ConfigureAwait(true);
+        try {
+            _capturedRequests.Add(captured);
+            Stats.TotalRequests++;
+            if (cacheStats.CacheReadTokens > 0) Stats.CacheHits++;
+            else Stats.CacheMisses++;
+        } finally {
+            _lock.Release();
+        }
+    }
+
+    private async Task WriteJsonResponseAsync(HttpListenerContext ctx, int statusCode, string body, CancellationToken ct) {
+        ctx.Response.StatusCode = statusCode;
+        ctx.Response.ContentType = "application/json";
+        var bytes = Encoding.UTF8.GetBytes(body);
+        await ctx.Response.OutputStream.WriteAsync(bytes, ct).ConfigureAwait(true);
+        ctx.Response.Close();
+    }
+
+    private async Task SendStreamResponseAsync(HttpListenerContext ctx, CancellationToken ct) {
+        ctx.Response.StatusCode = 200;
+        ctx.Response.ContentType = "text/event-stream";
+        ctx.Response.SendChunked = true;
+        var id = $"chatcmpl-{Guid.NewGuid():N}";
+        var preamble = _responseStrategy.BuildStreamPreamble(id);
+        if (!string.IsNullOrEmpty(preamble)) {
+            var preambleBytes = Encoding.UTF8.GetBytes(preamble);
+            await ctx.Response.OutputStream.WriteAsync(preambleBytes, ct).ConfigureAwait(true);
+            await ctx.Response.OutputStream.FlushAsync(ct).ConfigureAwait(true);
+        }
+        foreach (var word in _responseStrategy.GetContentChunks()) {
+            var chunkBytes = Encoding.UTF8.GetBytes(_responseStrategy.BuildStreamChunk(id, word, false));
+            await ctx.Response.OutputStream.WriteAsync(chunkBytes, ct).ConfigureAwait(true);
+            await ctx.Response.OutputStream.FlushAsync(ct).ConfigureAwait(true);
+            await Task.Delay(20, ct).ConfigureAwait(true);
+        }
+        var lastBytes = Encoding.UTF8.GetBytes(_responseStrategy.BuildStreamChunk(id, "", true));
+        await ctx.Response.OutputStream.WriteAsync(lastBytes, ct).ConfigureAwait(true);
+        ctx.Response.Close();
     }
 
     /// <summary>按索引获取捕获的请求。</summary>

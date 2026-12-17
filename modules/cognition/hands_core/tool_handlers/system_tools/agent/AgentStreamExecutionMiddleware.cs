@@ -31,117 +31,104 @@ public sealed partial class AgentStreamExecutionMiddleware : ServiceEntity, IAge
     /// <inheritdoc />
 
     public async Task InvokeAsync(AgentToolContext context, MiddlewareDelegate<AgentToolContext> next, CancellationToken ct) {
-        var spawnOptions = context.SpawnOptions ?? new AgentSpawnOptions {
-            Description = context.Description,
-            Prompt = context.Prompt,
-            Role = context.SubagentRole,
-            Variant = context.SubagentVariant,
-            RunInBackground = false,
-            IsolationMode = AgentIsolationModeExtensions.FromValue(context.Isolation) ?? AgentIsolationMode.None,
-            MemoryScope = AgentMemoryScopeExtensions.FromValue(context.Memory),
-            Model = context.Model,
-            Name = context.Name,
-            Cwd = context.Cwd
-        };
-
-        // 前台模式: 使用流式执行 — 对齐 TS runAgent AsyncGenerator
+        var spawnOptions = context.SpawnOptions ?? BuildSpawnOptions(context);
         string? agentId = null;
         var succeeded = true;
         string? errorMessage = null;
         string? finalOutput = null;
         JoinCode.Abstractions.LLM.Chat.TokenUsage? finalUsage = null;
-
-        // GUI 多 subAgent 运行期显示的数据源：向主对话管道的子代理通道发射带身份事件。
-        // 无通道时（CLI 纯文本等场景）SubAgentEventChannel.Current 为 null，发射自然跳过。
         var channel = JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel.Current;
         var roleValue = spawnOptions.Role.ToValue();
-
-        void EmitStarted(string id) {
-            channel?.Emit(JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentStarted(
-                id,
-                name: spawnOptions.Name ?? context.ResolvedPrimaryType ?? context.SubagentType,
-                description: spawnOptions.Description,
-                role: roleValue));
-        }
-
         try {
             await foreach (var chunk in _agentService.RunAgentStreamAsync(spawnOptions, ct).ConfigureAwait(false)) {
                 var isFirstChunk = agentId is null;
                 agentId ??= chunk.AgentId;
-                if (isFirstChunk && agentId is not null)
-                    EmitStarted(agentId);
-
-                switch (chunk.Type) {
-                    case AgentStreamChunkType.Content:
-                    context.ContentBuilder.Append(chunk.Content);
-                    if (BuildChunkEvent(chunk, agentId) is { } chunkEvent)
-                        channel?.Emit(chunkEvent);
-                    break;
-                    case AgentStreamChunkType.ThinkingStart:
-                    case AgentStreamChunkType.Thinking:
-                    {
-                        var evt = BuildChunkEvent(chunk, agentId);
-                        if (evt is not null)
-                            channel?.Emit(evt);
-                        break;
-                    }
-                    case AgentStreamChunkType.ToolCallStart:
-                    // 工具调用开始 — 对齐 TS onProgress({type:'agent_progress'})
-                    _logger?.LogDebug("[AgentStreamExecution] Agent {AgentId} calling tool: {ToolName}", chunk.AgentId, chunk.ToolName);
-                    if (BuildChunkEvent(chunk, agentId) is { } toolCallEvent)
-                        channel?.Emit(toolCallEvent);
-                    break;
-                    case AgentStreamChunkType.ToolCallEnd:
-                    case AgentStreamChunkType.ToolProgress:
-                    if (BuildChunkEvent(chunk, agentId) is { } toolProgressEvent)
-                        channel?.Emit(toolProgressEvent);
-                    break;
-                    case AgentStreamChunkType.Complete:
-                    context.ExecutionTimeMs = chunk.ExecutionTimeMs;
-                    // Complete 块的 Content 是最终输出，追加到响应
-                    if (chunk.Content is not null && succeeded) {
-                        context.ContentBuilder.Append(chunk.Content);
-                        finalOutput = chunk.Content;
-                    }
-                    finalUsage = chunk.Usage;
-                    break;
-                    case AgentStreamChunkType.Error:
-                    succeeded = false;
-                    errorMessage = chunk.Content;
-                    break;
-                }
+                if (isFirstChunk && agentId is not null) EmitStarted(channel, spawnOptions, context, roleValue, agentId);
+                ProcessChunk(chunk, context, agentId, channel, ref succeeded, ref errorMessage, ref finalOutput, ref finalUsage);
             }
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
-            // RunAgentStreamAsync 抛异常时（如 LLM 500 错误），仍需发射配对的 agent_started/agent_finished 事件
-            // 否则下游（GUI 多 subAgent 运行期）收不到子代理生命周期边界事件
             succeeded = false;
             errorMessage = ex.Message;
             _logger?.LogError(ex, "[AgentStreamExecution] Agent stream failed for {AgentType}", context.ResolvedPrimaryType);
-            // 异常发生在首个 chunk 之前时 agentId 仍为 null — 生成临时 ID 并补发 AgentStarted
-            if (agentId is null) {
-                agentId = $"agent-error-{Guid.NewGuid():N}"[..^16];
-                EmitStarted(agentId);
-            }
+            agentId = HandleStreamExceptionAgentId(agentId, channel, spawnOptions, context, roleValue);
         }
+        FinalizeContext(context, agentId, succeeded, errorMessage, finalUsage, finalOutput, channel);
+        await next(context, ct).ConfigureAwait(false);
+    }
 
+    private static AgentSpawnOptions BuildSpawnOptions(AgentToolContext context) => new() {
+        Description = context.Description,
+        Prompt = context.Prompt,
+        Role = context.SubagentRole,
+        Variant = context.SubagentVariant,
+        RunInBackground = false,
+        IsolationMode = AgentIsolationModeExtensions.FromValue(context.Isolation) ?? AgentIsolationMode.None,
+        MemoryScope = AgentMemoryScopeExtensions.FromValue(context.Memory),
+        Model = context.Model,
+        Name = context.Name,
+        Cwd = context.Cwd
+    };
+
+    private static void EmitStarted(JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel, AgentSpawnOptions spawnOptions, AgentToolContext context, string roleValue, string id) {
+        channel?.Emit(JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentStarted(
+            id,
+            name: spawnOptions.Name ?? context.ResolvedPrimaryType ?? context.SubagentType,
+            description: spawnOptions.Description,
+            role: roleValue));
+    }
+
+    private void ProcessChunk(AgentStreamChunk chunk, AgentToolContext context, string? agentId, JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel, ref bool succeeded, ref string? errorMessage, ref string? finalOutput, ref JoinCode.Abstractions.LLM.Chat.TokenUsage? finalUsage) {
+        switch (chunk.Type) {
+            case AgentStreamChunkType.Content:
+                context.ContentBuilder.Append(chunk.Content);
+                if (BuildChunkEvent(chunk, agentId) is { } chunkEvent) channel?.Emit(chunkEvent);
+                break;
+            case AgentStreamChunkType.ThinkingStart:
+            case AgentStreamChunkType.Thinking:
+                if (BuildChunkEvent(chunk, agentId) is { } evt) channel?.Emit(evt);
+                break;
+            case AgentStreamChunkType.ToolCallStart:
+                _logger?.LogDebug("[AgentStreamExecution] Agent {AgentId} calling tool: {ToolName}", chunk.AgentId, chunk.ToolName);
+                if (BuildChunkEvent(chunk, agentId) is { } toolCallEvent) channel?.Emit(toolCallEvent);
+                break;
+            case AgentStreamChunkType.ToolCallEnd:
+            case AgentStreamChunkType.ToolProgress:
+                if (BuildChunkEvent(chunk, agentId) is { } toolProgressEvent) channel?.Emit(toolProgressEvent);
+                break;
+            case AgentStreamChunkType.Complete:
+                context.ExecutionTimeMs = chunk.ExecutionTimeMs;
+                if (chunk.Content is not null && succeeded) {
+                    context.ContentBuilder.Append(chunk.Content);
+                    finalOutput = chunk.Content;
+                }
+                finalUsage = chunk.Usage;
+                break;
+            case AgentStreamChunkType.Error:
+                succeeded = false;
+                errorMessage = chunk.Content;
+                break;
+        }
+    }
+
+    private static string HandleStreamExceptionAgentId(string? agentId, JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel, AgentSpawnOptions spawnOptions, AgentToolContext context, string roleValue) {
+        if (agentId is not null) return agentId;
+        var newId = $"agent-error-{Guid.NewGuid():N}"[..^16];
+        EmitStarted(channel, spawnOptions, context, roleValue, newId);
+        return newId;
+    }
+
+    private static void FinalizeContext(AgentToolContext context, string? agentId, bool succeeded, string? errorMessage, JoinCode.Abstractions.LLM.Chat.TokenUsage? finalUsage, string? finalOutput, JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel) {
         context.AgentId = agentId;
         context.Succeeded = succeeded;
         context.ErrorMessage = errorMessage;
         context.SubagentUsage = finalUsage;
-
         if (agentId is not null) {
-            // 统计收尾：成功携带最终输出（Complete 块），失败携带错误消息
             channel?.Emit(JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentFinished(
-                agentId,
-                success: succeeded,
-                executionTimeMs: context.ExecutionTimeMs,
-                usage: finalUsage,
+                agentId, success: succeeded, executionTimeMs: context.ExecutionTimeMs, usage: finalUsage,
                 finalOutput: succeeded ? finalOutput : errorMessage));
         }
-
-        await next(context, ct).ConfigureAwait(false);
     }
 
     /// <summary>

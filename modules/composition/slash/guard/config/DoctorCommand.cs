@@ -23,46 +23,52 @@ public sealed class DoctorCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
         if (parameterOnly) {
-            // 只查看参数目录时不再打印环境/工具/网络各节：用户的意图是"翻参数"，掺进无关诊断反而更难找。
             var sbParameters = new StringBuilder();
             AppendParameterCatalog(sbParameters, parameterGroup, parameterPage);
             TerminalHelper.WriteLine(sbParameters.ToString());
             return ChatCommandResult.Continue();
         }
-
         var sb = new StringBuilder();
-        // 结论先在顶部收口：本机面板一百多行，用户真正要处理的问题（目录未信任、凭据缺失、防护被关）
-        // 原本埋在中段，读到第三屏才知道自己有事要做。各节顺手登记问题，最后统一前置。
         var issues = new List<string>();
+        await AppendRuntimeSectionAsync(sb, context, issues).ConfigureAwait(false);
+        await AppendToolsAndEnvSectionAsync(sb, context).ConfigureAwait(false);
+        AppendDiskSpaceSection(sb, issues);
+        sb.AppendLine("\n[网络状态]");
+        AppendNetworkStatus(sb, context);
+        sb.AppendLine("\n[API 连接]");
+        await AppendApiConnectionAsync(sb, context, issues).ConfigureAwait(false);
+        sb.AppendLine("\n[权限配置]");
+        AppendPermissionConfig(sb, context, issues);
+        sb.AppendLine("\n[MCP 服务]");
+        await AppendMcpServicesAsync(sb, context).ConfigureAwait(false);
+        sb.AppendLine("\n[ONNX 嵌入模型]");
+        AppendOnnxEmbeddingStatus(sb, context);
+        sb.Insert(0, BuildConclusion(issues));
+        return await PresentDiagnosisAsync(sb, context).ConfigureAwait(false);
+    }
 
-        // 版本信息 — 对齐 TS DiagnosticInfo.version
+    private async Task AppendRuntimeSectionAsync(StringBuilder sb, ChatCommandContext context, List<string> issues) {
         sb.AppendLine("[应用版本]");
         var version = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "unknown";
-        var installPath = System.AppContext.BaseDirectory;
         sb.AppendLine($"  版本: {version}");
-        sb.AppendLine($"  安装路径: {installPath}");
-
+        sb.AppendLine($"  安装路径: {System.AppContext.BaseDirectory}");
         sb.AppendLine("\n[.NET 运行时]");
         var snapshot = JoinCode.Abstractions.Utils.EnvironmentSnapshot.CaptureQuick();
-        // 「版本: 10.0.9」+「框架: .NET 10.0.9」是同一件事说两遍：能合并就只留框架描述
         if (!snapshot.FrameworkDescription.Contains(snapshot.RuntimeVersion, StringComparison.OrdinalIgnoreCase))
             sb.AppendLine($"  版本: {snapshot.RuntimeVersion}");
         sb.AppendLine($"  框架: {snapshot.FrameworkDescription}");
         sb.AppendLine($"  OS: {snapshot.OsDescription}");
         sb.AppendLine($"  架构: {snapshot.ProcessArchitecture}");
-
         sb.AppendLine("\n[Git]");
         var gitCheck = await RunCommandAsync("git", ["--version"], context.CancellationToken).ConfigureAwait(false);
-        if (gitCheck.success) {
-            sb.AppendLine($"{TerminalColors.Success}  {FirstLine(gitCheck.output)}{AnsiStyleEnumConstants.Reset}");
-        } else {
-            sb.AppendLine($"{TerminalColors.Error}  Git 未安装或不在 PATH 中{AnsiStyleEnumConstants.Reset}");
-        }
-
+        if (gitCheck.success) sb.AppendLine($"{TerminalColors.Success}  {FirstLine(gitCheck.output)}{AnsiStyleEnumConstants.Reset}");
+        else sb.AppendLine($"{TerminalColors.Error}  Git 未安装或不在 PATH 中{AnsiStyleEnumConstants.Reset}");
         await AppendRepoCaseStatusAsync(sb, context).ConfigureAwait(false);
         AppendExecutionToolStatus(sb, issues);
         AppendSafetyFlagStatus(sb, issues);
+    }
 
+    private async Task AppendToolsAndEnvSectionAsync(StringBuilder sb, ChatCommandContext context) {
         sb.AppendLine("\n[常用工具]");
         var toolResults = new StringBuilder();
         await AppendToolCheckAsync(toolResults, "dotnet", ["--version"], "dotnet CLI", context.CancellationToken).ConfigureAwait(false);
@@ -70,13 +76,10 @@ public sealed class DoctorCommand : ChatCommandBase {
         await AppendToolCheckAsync(toolResults, "npm", ["--version"], "npm", context.CancellationToken).ConfigureAwait(false);
         await AppendToolCheckAsync(toolResults, "python", ["--version"], "Python", context.CancellationToken).ConfigureAwait(false);
         sb.Append(toolResults);
-
-        // 搜索工具状态 — 对齐 TS DiagnosticInfo.ripgrepStatus
         sb.AppendLine("\n[搜索工具]");
         var searchResults = new StringBuilder();
         await AppendToolCheckAsync(searchResults, "rg", ["--version"], "ripgrep", context.CancellationToken).ConfigureAwait(false);
         sb.Append(searchResults);
-
         sb.AppendLine("\n[环境变量]");
         AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.OpenAiApiKey, "OpenAI API Key");
         AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.AzureOpenAiApiKey, "Azure OpenAI API Key");
@@ -85,47 +88,28 @@ public sealed class DoctorCommand : ChatCommandBase {
         AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.SenseNovaApiKey, "SenseNova API Key");
         AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.ZhipuApiKey, "Zhipu API Key");
         AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.AgnesApiKey, "Agnes API Key");
+    }
 
+    private static void AppendDiskSpaceSection(StringBuilder sb, List<string> issues) {
         sb.AppendLine("\n[磁盘空间]");
-        var drives = DriveInfo.GetDrives().Where(d => d.IsReady);
-        foreach (var drive in drives) {
+        foreach (var drive in DriveInfo.GetDrives().Where(d => d.IsReady)) {
             var freeSpaceGB = drive.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
             var totalSpaceGB = drive.TotalSize / (1024.0 * 1024.0 * 1024.0);
             var usedPercent = (1 - (double)drive.AvailableFreeSpace / drive.TotalSize) * 100;
-
             var status = usedPercent > 90 ? "[警告]" : "[正常]";
-            if (usedPercent > 90)
-                issues.Add($"{drive.Name} 已用 {usedPercent:F0}%，可用仅 {freeSpaceGB:F1} GB：清理磁盘后再跑构建");
+            if (usedPercent > 90) issues.Add($"{drive.Name} 已用 {usedPercent:F0}%，可用仅 {freeSpaceGB:F1} GB：清理磁盘后再跑构建");
             sb.AppendLine($"  {drive.Name} {status} - 可用: {freeSpaceGB:F1} GB / 总计: {totalSpaceGB:F1} GB ({usedPercent:F1}% 已用)");
         }
+    }
 
-        sb.AppendLine("\n[网络状态]");
-        AppendNetworkStatus(sb, context);
-
-        sb.AppendLine("\n[API 连接]");
-        await AppendApiConnectionAsync(sb, context, issues).ConfigureAwait(false);
-
-        sb.AppendLine("\n[权限配置]");
-        AppendPermissionConfig(sb, context, issues);
-
-        sb.AppendLine("\n[MCP 服务]");
-        await AppendMcpServicesAsync(sb, context).ConfigureAwait(false);
-
-        sb.AppendLine("\n[ONNX 嵌入模型]");
-        AppendOnnxEmbeddingStatus(sb, context);
-
-        sb.Insert(0, BuildConclusion(issues));
-
-        // 非交互（管道 / slash_call / CI）场景没有按键可用，Dialog 只会往输出里留下一行「1. 关闭」
+    private static async Task<ChatCommandResult> PresentDiagnosisAsync(StringBuilder sb, ChatCommandContext context) {
         if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
             TerminalHelper.WriteLine($"{TerminalColors.Primary}环境诊断{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine(sb.ToString().TrimEnd());
             return ChatCommandResult.Continue();
         }
-
         var dialog = new Dialog("环境诊断", sb.ToString(), ["关闭"]);
         await dialog.ShowAsync(context.CancellationToken).ConfigureAwait(false);
-
         return ChatCommandResult.Continue();
     }
 

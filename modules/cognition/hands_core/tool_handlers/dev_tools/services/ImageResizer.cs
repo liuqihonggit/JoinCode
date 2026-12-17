@@ -332,124 +332,57 @@ public static class ImageResizer {
     /// <param name="maxTokens">最大 token 预算</param>
     /// <param name="extension">文件扩展名</param>
     /// <returns>压缩后的结果；若无法满足预算则返回 null</returns>
-    public static async Task<ImageResizeResult?> CompressWithTokenBudgetAsync(
+    public static Task<ImageResizeResult?> CompressWithTokenBudgetAsync(
         byte[] imageBuffer, int maxTokens, string extension) {
-        if (imageBuffer.Length == 0) {
-            return null;
-        }
-
-        // Token → 字节转换: 1 token ≈ 8 base64 字符 ≈ 6 原始字节
+        if (imageBuffer.Length == 0) return Task.FromResult<ImageResizeResult?>(null);
         var maxBase64Chars = (int)Math.Floor(maxTokens / 0.125);
         var maxBytes = (int)Math.Floor(maxBase64Chars * 0.75);
-
         try {
             using var bitmap = SKBitmap.Decode(imageBuffer);
-            if (bitmap is null)
-                return null;
-
+            if (bitmap is null) return Task.FromResult<ImageResizeResult?>(null);
             var originalWidth = bitmap.Width;
             var originalHeight = bitmap.Height;
-
-            // 渐进缩放链 — 对齐 TS tryProgressiveResizing
-            var scaleFactors = new[] { 1.0, 0.75, 0.5, 0.25 };
-            foreach (var scale in scaleFactors) {
-                var targetWidth = (int)Math.Round(originalWidth * scale);
-                var targetHeight = (int)Math.Round(originalHeight * scale);
-                if (targetWidth < 50 || targetHeight < 50) break;
-
-                using var scaled = ResizeBitmap(bitmap, targetWidth, targetHeight);
-
-                // 尝试 PNG 压缩
-                var pngBuffer = EncodeToPng(scaled);
-                if (pngBuffer.Length <= maxBytes) {
-                    return new ImageResizeResult {
-                        Buffer = pngBuffer,
-                        MediaType = "image/png",
-                        OriginalWidth = originalWidth,
-                        OriginalHeight = originalHeight,
-                        DisplayWidth = targetWidth,
-                        DisplayHeight = targetHeight,
-                    };
-                }
-
-                // 尝试 JPEG quality=80
-                var jpegBuffer = EncodeToJpeg(scaled, 80);
-                if (jpegBuffer.Length <= maxBytes) {
-                    return new ImageResizeResult {
-                        Buffer = jpegBuffer,
-                        MediaType = "image/jpeg",
-                        OriginalWidth = originalWidth,
-                        OriginalHeight = originalHeight,
-                        DisplayWidth = targetWidth,
-                        DisplayHeight = targetHeight,
-                    };
-                }
-            }
-
-            // PNG 极限压缩 — 对齐 TS tryPalettePNG (800px, 64色)
-            // SkiaSharp 无调色板量化，用标准 PNG 编码
-            {
-                var paletteWidth = Math.Min(originalWidth, 800);
-                var paletteHeight = (int)Math.Round((double)originalHeight * paletteWidth / Math.Max(originalWidth, 1));
-                using var paletteBitmap = ResizeBitmap(bitmap, paletteWidth, paletteHeight);
-                var paletteBuffer = EncodeToPng(paletteBitmap);
-
-                if (paletteBuffer.Length <= maxBytes) {
-                    return new ImageResizeResult {
-                        Buffer = paletteBuffer,
-                        MediaType = "image/png",
-                        OriginalWidth = originalWidth,
-                        OriginalHeight = originalHeight,
-                        DisplayWidth = paletteWidth,
-                        DisplayHeight = paletteHeight,
-                    };
-                }
-            }
-
-            // JPEG 转换 — 对齐 TS tryJPEGConversion (600px, q=50)
-            {
-                var jpegWidth = Math.Min(originalWidth, 600);
-                var jpegHeight = (int)Math.Round((double)originalHeight * jpegWidth / Math.Max(originalWidth, 1));
-                using var jpegBitmap = ResizeBitmap(bitmap, jpegWidth, jpegHeight);
-
-                var jpegBuffer = EncodeToJpeg(jpegBitmap, 50);
-                if (jpegBuffer.Length <= maxBytes) {
-                    return new ImageResizeResult {
-                        Buffer = jpegBuffer,
-                        MediaType = "image/jpeg",
-                        OriginalWidth = originalWidth,
-                        OriginalHeight = originalHeight,
-                        DisplayWidth = jpegWidth,
-                        DisplayHeight = jpegHeight,
-                    };
-                }
-            }
-
-            // 超极限 JPEG — 对齐 TS createUltraCompressedJPEG (400px, q=20)
-            {
-                var ultraWidth = Math.Min(originalWidth, 400);
-                var ultraHeight = (int)Math.Round((double)originalHeight * ultraWidth / Math.Max(originalWidth, 1));
-                using var ultraBitmap = ResizeBitmap(bitmap, ultraWidth, ultraHeight);
-
-                var ultraBuffer = EncodeToJpeg(ultraBitmap, 20);
-                if (ultraBuffer.Length <= maxBytes) {
-                    return new ImageResizeResult {
-                        Buffer = ultraBuffer,
-                        MediaType = "image/jpeg",
-                        OriginalWidth = originalWidth,
-                        OriginalHeight = originalHeight,
-                        DisplayWidth = ultraWidth,
-                        DisplayHeight = ultraHeight,
-                    };
-                }
-            }
-
-            // 所有压缩策略都无法满足预算
-            return null;
+            var result = TryProgressiveResize(bitmap, originalWidth, originalHeight, maxBytes)
+                ?? TryFixedResize(bitmap, originalWidth, originalHeight, 800, "image/png", 0, maxBytes)
+                ?? TryFixedResize(bitmap, originalWidth, originalHeight, 600, "image/jpeg", 50, maxBytes)
+                ?? TryFixedResize(bitmap, originalWidth, originalHeight, 400, "image/jpeg", 20, maxBytes);
+            return Task.FromResult(result);
         } catch {
-            return null;
+            return Task.FromResult<ImageResizeResult?>(null);
         }
     }
+
+    private static ImageResizeResult? TryProgressiveResize(SKBitmap bitmap, int originalWidth, int originalHeight, int maxBytes) {
+        var scaleFactors = new[] { 1.0, 0.75, 0.5, 0.25 };
+        foreach (var scale in scaleFactors) {
+            var targetWidth = (int)Math.Round(originalWidth * scale);
+            var targetHeight = (int)Math.Round(originalHeight * scale);
+            if (targetWidth < 50 || targetHeight < 50) break;
+            using var scaled = ResizeBitmap(bitmap, targetWidth, targetHeight);
+            var pngBuffer = EncodeToPng(scaled);
+            if (pngBuffer.Length <= maxBytes) return BuildResizeResult(pngBuffer, "image/png", originalWidth, originalHeight, targetWidth, targetHeight);
+            var jpegBuffer = EncodeToJpeg(scaled, 80);
+            if (jpegBuffer.Length <= maxBytes) return BuildResizeResult(jpegBuffer, "image/jpeg", originalWidth, originalHeight, targetWidth, targetHeight);
+        }
+        return null;
+    }
+
+    private static ImageResizeResult? TryFixedResize(SKBitmap bitmap, int originalWidth, int originalHeight, int maxWidth, string mediaType, int jpegQuality, int maxBytes) {
+        var targetWidth = Math.Min(originalWidth, maxWidth);
+        var targetHeight = (int)Math.Round((double)originalHeight * targetWidth / Math.Max(originalWidth, 1));
+        using var resized = ResizeBitmap(bitmap, targetWidth, targetHeight);
+        var buffer = jpegQuality > 0 ? EncodeToJpeg(resized, jpegQuality) : EncodeToPng(resized);
+        return buffer.Length <= maxBytes ? BuildResizeResult(buffer, mediaType, originalWidth, originalHeight, targetWidth, targetHeight) : null;
+    }
+
+    private static ImageResizeResult BuildResizeResult(byte[] buffer, string mediaType, int originalWidth, int originalHeight, int displayWidth, int displayHeight) => new() {
+        Buffer = buffer,
+        MediaType = mediaType,
+        OriginalWidth = originalWidth,
+        OriginalHeight = originalHeight,
+        DisplayWidth = displayWidth,
+        DisplayHeight = displayHeight,
+    };
 
     /// <summary>
     /// 创建图像元数据文本，包含缩放比例和坐标映射信息。

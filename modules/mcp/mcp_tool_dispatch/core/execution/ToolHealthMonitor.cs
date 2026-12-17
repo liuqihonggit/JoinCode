@@ -329,117 +329,103 @@ public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, ITo
     /// <param name="ct">取消令牌。</param>
     protected override void Handle(IToolHealthCommand command, CancellationToken ct) {
         switch (command) {
-            case RecordSuccessCmd success: {
-                var record = GetOrCreate(success.ToolName);
-                var updated = record with {
-                    Score = Math.Clamp(record.Score + _config.SuccessDelta, _config.ScoreMin, _config.ScoreMax),
-                    SuccessCount = record.SuccessCount + 1,
-                    ConsecutiveFailures = 0,
-                    LastAdjusted = DateTime.UtcNow,
-                    LastErrorMessage = null,
-                };
-                _records = _records.SetItem(success.ToolName, updated);
-                RegisterInFlight(SaveToDiskAsync());
-                success.Tcs.TrySetResult(updated);
-            }
-            break;
-
-            case RecordFailureCmd failure: {
-                var record = GetOrCreate(failure.ToolName);
-                var updated = record with {
-                    Score = Math.Clamp(record.Score + _config.FailDelta, _config.ScoreMin, _config.ScoreMax),
-                    FailCount = record.FailCount + 1,
-                    ConsecutiveFailures = record.ConsecutiveFailures + 1,
-                    LastAdjusted = DateTime.UtcNow,
-                    LastErrorMessage = failure.ErrorMessage,
-                };
-                _records = _records.SetItem(failure.ToolName, updated);
-
-                if (updated.ConsecutiveFailures >= _config.WarningThreshold) {
-                    _logger?.LogWarning("工具 {ToolName} 连续失败 {Count} 次，评分 {Score}，将在下次调用时注入提示词",
-                        failure.ToolName, updated.ConsecutiveFailures, updated.Score);
-                }
-
-                RegisterInFlight(SaveToDiskAsync());
-                failure.Tcs.TrySetResult(updated);
-            }
-            break;
-
-            case ResetToolCmd reset: {
-                if (_records.TryGetValue(reset.ToolName, out var record)) {
-                    _records = _records.SetItem(reset.ToolName, record with {
-                        Score = 0,
-                        ConsecutiveFailures = 0,
-                        IsEnabled = true,
-                        LastAdjusted = DateTime.UtcNow,
-                    });
-                    RegisterInFlight(SaveToDiskAsync());
-                }
-                reset.Tcs.TrySetResult();
-            }
-            break;
-
-            case DecayTickCmd:
-            ApplyTimeDecay();
-            break;
-
-            case BoostToolCmd boost: {
-                var record = GetOrCreate(boost.ToolName);
-                var updated = record with {
-                    BoostScore = boost.BoostScore,
-                    BoostExpiry = boost.Expiry,
-                };
-                _records = _records.SetItem(boost.ToolName, updated);
-                _logger?.LogInformation("工具 {ToolName} 已主动加热 +{Boost}，过期时间 {Expiry:O}",
-                    boost.ToolName, boost.BoostScore, boost.Expiry);
-                RegisterInFlight(SaveToDiskAsync());
-                boost.Tcs.TrySetResult(updated);
-            }
-            break;
-
-            case HeatColdToolsCmd heat: {
-                var records = _records;
-                var heatedCount = 0;
-                foreach (var (toolName, record) in records) {
-                    if (record.Score >= heat.ColdThreshold) continue;
-                    if (record.IsBoostActive) continue;
-                    records = records.SetItem(toolName, record with {
-                        BoostScore = heat.BoostScore,
-                        BoostExpiry = heat.Expiry,
-                    });
-                    heatedCount++;
-                }
-                _records = records;
-                if (heatedCount > 0) {
-                    _logger?.LogInformation("已主动加热 {Count} 个冷工具（评分 < {Threshold}），加热 +{Boost}，过期 {Expiry:O}",
-                        heatedCount, heat.ColdThreshold, heat.BoostScore, heat.Expiry);
-                    RegisterInFlight(SaveToDiskAsync());
-                }
-                heat.Tcs.TrySetResult(heatedCount);
-            }
-            break;
-
-            case RecordTransitionCmd transition: {
-                if (string.Equals(transition.FromTool, transition.ToTool, StringComparison.OrdinalIgnoreCase)) {
-                    transition.Tcs.TrySetResult();
-                    break;
-                }
-                var record = GetOrCreate(transition.FromTool);
-                var freq = record.NextToolFrequency;
-                var newCount = freq.TryGetValue(transition.ToTool, out var existingCount) ? existingCount + 1 : 1;
-                var newFreq = freq.ToDictionary();
-                newFreq[transition.ToTool] = newCount;
-                var updated = record with { NextToolFrequency = newFreq };
-                _records = _records.SetItem(transition.FromTool, updated);
-                RegisterInFlight(SaveToDiskAsync());
-                transition.Tcs.TrySetResult();
-            }
-            break;
-
-            case FlushSentinelCmd sentinel:
-                sentinel.Tcs.TrySetResult();
-                break;
+            case RecordSuccessCmd success: HandleRecordSuccess(success); break;
+            case RecordFailureCmd failure: HandleRecordFailure(failure); break;
+            case ResetToolCmd reset: HandleReset(reset); break;
+            case DecayTickCmd: ApplyTimeDecay(); break;
+            case BoostToolCmd boost: HandleBoost(boost); break;
+            case HeatColdToolsCmd heat: HandleHeatCold(heat); break;
+            case RecordTransitionCmd transition: HandleTransition(transition); break;
+            case FlushSentinelCmd sentinel: sentinel.Tcs.TrySetResult(); break;
         }
+    }
+
+    private void HandleRecordSuccess(RecordSuccessCmd success) {
+        var record = GetOrCreate(success.ToolName);
+        var updated = record with {
+            Score = Math.Clamp(record.Score + _config.SuccessDelta, _config.ScoreMin, _config.ScoreMax),
+            SuccessCount = record.SuccessCount + 1,
+            ConsecutiveFailures = 0,
+            LastAdjusted = DateTime.UtcNow,
+            LastErrorMessage = null,
+        };
+        _records = _records.SetItem(success.ToolName, updated);
+        RegisterInFlight(SaveToDiskAsync());
+        success.Tcs.TrySetResult(updated);
+    }
+
+    private void HandleRecordFailure(RecordFailureCmd failure) {
+        var record = GetOrCreate(failure.ToolName);
+        var updated = record with {
+            Score = Math.Clamp(record.Score + _config.FailDelta, _config.ScoreMin, _config.ScoreMax),
+            FailCount = record.FailCount + 1,
+            ConsecutiveFailures = record.ConsecutiveFailures + 1,
+            LastAdjusted = DateTime.UtcNow,
+            LastErrorMessage = failure.ErrorMessage,
+        };
+        _records = _records.SetItem(failure.ToolName, updated);
+        if (updated.ConsecutiveFailures >= _config.WarningThreshold) {
+            _logger?.LogWarning("工具 {ToolName} 连续失败 {Count} 次，评分 {Score}，将在下次调用时注入提示词",
+                failure.ToolName, updated.ConsecutiveFailures, updated.Score);
+        }
+        RegisterInFlight(SaveToDiskAsync());
+        failure.Tcs.TrySetResult(updated);
+    }
+
+    private void HandleReset(ResetToolCmd reset) {
+        if (_records.TryGetValue(reset.ToolName, out var record)) {
+            _records = _records.SetItem(reset.ToolName, record with {
+                Score = 0,
+                ConsecutiveFailures = 0,
+                IsEnabled = true,
+                LastAdjusted = DateTime.UtcNow,
+            });
+            RegisterInFlight(SaveToDiskAsync());
+        }
+        reset.Tcs.TrySetResult();
+    }
+
+    private void HandleBoost(BoostToolCmd boost) {
+        var record = GetOrCreate(boost.ToolName);
+        var updated = record with { BoostScore = boost.BoostScore, BoostExpiry = boost.Expiry };
+        _records = _records.SetItem(boost.ToolName, updated);
+        _logger?.LogInformation("工具 {ToolName} 已主动加热 +{Boost}，过期时间 {Expiry:O}",
+            boost.ToolName, boost.BoostScore, boost.Expiry);
+        RegisterInFlight(SaveToDiskAsync());
+        boost.Tcs.TrySetResult(updated);
+    }
+
+    private void HandleHeatCold(HeatColdToolsCmd heat) {
+        var records = _records;
+        var heatedCount = 0;
+        foreach (var (toolName, record) in records) {
+            if (record.Score >= heat.ColdThreshold) continue;
+            if (record.IsBoostActive) continue;
+            records = records.SetItem(toolName, record with { BoostScore = heat.BoostScore, BoostExpiry = heat.Expiry });
+            heatedCount++;
+        }
+        _records = records;
+        if (heatedCount > 0) {
+            _logger?.LogInformation("已主动加热 {Count} 个冷工具（评分 < {Threshold}），加热 +{Boost}，过期 {Expiry:O}",
+                heatedCount, heat.ColdThreshold, heat.BoostScore, heat.Expiry);
+            RegisterInFlight(SaveToDiskAsync());
+        }
+        heat.Tcs.TrySetResult(heatedCount);
+    }
+
+    private void HandleTransition(RecordTransitionCmd transition) {
+        if (string.Equals(transition.FromTool, transition.ToTool, StringComparison.OrdinalIgnoreCase)) {
+            transition.Tcs.TrySetResult();
+            return;
+        }
+        var record = GetOrCreate(transition.FromTool);
+        var freq = record.NextToolFrequency;
+        var newCount = freq.TryGetValue(transition.ToTool, out var existingCount) ? existingCount + 1 : 1;
+        var newFreq = freq.ToDictionary();
+        newFreq[transition.ToTool] = newCount;
+        _records = _records.SetItem(transition.FromTool, record with { NextToolFrequency = newFreq });
+        RegisterInFlight(SaveToDiskAsync());
+        transition.Tcs.TrySetResult();
     }
 
     /// <summary>

@@ -12,112 +12,105 @@ internal static class RgSubCommand {
     /// <summary>执行 ripgrep 兼容搜索子命令：解析参数、修复转义、校验路径并调用 RgEngine 输出结果。</summary>
     public static async Task<int?> ExecuteAsync(string[] args, CancellationToken ct) {
         var parsed = ParseArgs(args);
-        if (parsed is null) {
-            // ParseArgs 返回 null 有两种含义：打印帮助（成功）与用法错误（失败）。
-            // 之前统一返回 1，脚本无法把「没有匹配」与「参数写错」区分开（rg 约定错误是 2）。
-            return args.Any(static arg => arg is "-h" or "--help") ? 0 : 2;
-        }
-
-        if (parsed.Output.ListFiles)
-            return await ExecuteListFilesAsync(parsed, ct).ConfigureAwait(false);
-
-        if (parsed.Output.TypeList)
-            return ExecuteTypeList();
-
+        if (parsed is null) return args.Any(static arg => arg is "-h" or "--help") ? 0 : 2;
+        if (parsed.Output.ListFiles) return await ExecuteListFilesAsync(parsed, ct).ConfigureAwait(false);
+        if (parsed.Output.TypeList) return ExecuteTypeList();
         var tempFiles = new List<string>();
-        string? stdinTempFile = null;
         try {
-            var pattern = parsed.Search.Pattern;
-            var paths = parsed.Search.Paths;
+            var prepared = await PrepareSearchAsync(parsed, tempFiles, ct).ConfigureAwait(false);
+            if (prepared.Query is null) return prepared.ErrorCode;
+            return await RunPreparedSearchAsync(prepared.Query, prepared.Pattern, prepared.StdinTempFile, ct).ConfigureAwait(false);
+        } finally {
+            CleanupTempFiles(tempFiles);
+        }
+    }
 
-            if (pattern == "-") {
-                if (paths.Any(p => p == "-")) {
-                    Console.Error.WriteLine("错误: pattern 和 path 不能同时为 '-'（stdin 只能读一次）。");
-                    return 2;
-                }
-                var stdinPattern = await Console.In.ReadToEndAsync(ct).ConfigureAwait(false);
-                pattern = stdinPattern.TrimEnd('\r', '\n');
-                if (string.IsNullOrEmpty(pattern)) {
-                    Console.Error.WriteLine("错误: 从 stdin 读取的 pattern 为空。");
-                    return 2;
-                }
-            }
-
+    private static async Task<(RgOptions? Query, string Pattern, string? StdinTempFile, int ErrorCode)> PrepareSearchAsync(
+        RgOptions parsed, List<string> tempFiles, CancellationToken ct) {
+        var pattern = parsed.Search.Pattern;
+        var paths = parsed.Search.Paths;
+        if (pattern == "-") {
             if (paths.Any(p => p == "-")) {
-                // 用户显式写 '-' 时无限等（`git diff | jcc rg x -` 可能是慢管道）；
-                // 「没给路径所以猜 stdin」时必须有上限，否则 stdin 是打开但永不 EOF 的管道就永久挂住。
-                var stdinContent = parsed.StdinPathInferred
-                    ? await RgStreamRunner.ReadInferredStdinAsync(ct).ConfigureAwait(false)
-                    : (string?)await Console.In.ReadToEndAsync(ct).ConfigureAwait(false);
-                if (stdinContent is null) {
-                    Console.Error.WriteLine($"错误: 没有指定搜索路径，且 {RgStreamRunner.InferredStdinTimeout.TotalSeconds:0} 秒内没有从 stdin 读到内容。");
-                    Console.Error.WriteLine("      请显式传路径（jcc rg <pattern> <path>），或用 '-' 明确表示从 stdin 读取。");
-                    return 2;
-                }
-                if (string.IsNullOrEmpty(stdinContent)) {
-                    Console.Error.WriteLine("错误: stdin 内容为空。请指定搜索路径，或通过管道提供搜索目标。");
-                    return 2;
-                }
-                var tempFile = Path.Combine(Path.GetTempPath(), $"jcc-rg-stdin-{Guid.NewGuid():N}.txt").Replace('\\', '/');
-                await File.WriteAllTextAsync(tempFile, stdinContent, ct).ConfigureAwait(false);
-                tempFiles.Add(tempFile);
-                stdinTempFile = tempFile;
-                paths = paths.Select(p => p == "-" ? tempFile : p).ToList();
-                parsed = parsed with { Search = parsed.Search with { Paths = paths } };
+                Console.Error.WriteLine("错误: pattern 和 path 不能同时为 '-'（stdin 只能读一次）。");
+                return (null, pattern, null, 2);
             }
-
-            var fixedPattern = FixPowerShellEscaping(pattern);
-            if (!ReferenceEquals(fixedPattern, pattern)) {
-                Console.Error.WriteLine($"提示: 已自动修复 PowerShell 双反斜杠转义: \"{pattern}\" → \"{fixedPattern}\"");
-            }
-            pattern = fixedPattern;
-
+            pattern = (await Console.In.ReadToEndAsync(ct).ConfigureAwait(false)).TrimEnd('\r', '\n');
             if (string.IsNullOrEmpty(pattern)) {
-                Console.Error.WriteLine("错误: pattern 为空");
-                return 2;
+                Console.Error.WriteLine("错误: 从 stdin 读取的 pattern 为空。");
+                return (null, pattern, null, 2);
             }
+        }
+        string? stdinTempFile = null;
+        if (paths.Any(p => p == "-")) {
+            var stdinContent = parsed.StdinPathInferred
+                ? await RgStreamRunner.ReadInferredStdinAsync(ct).ConfigureAwait(false)
+                : (string?)await Console.In.ReadToEndAsync(ct).ConfigureAwait(false);
+            if (stdinContent is null) {
+                Console.Error.WriteLine($"错误: 没有指定搜索路径，且 {RgStreamRunner.InferredStdinTimeout.TotalSeconds:0} 秒内没有从 stdin 读到内容。");
+                Console.Error.WriteLine("      请显式传路径（jcc rg <pattern> <path>），或用 '-' 明确表示从 stdin 读取。");
+                return (null, pattern, null, 2);
+            }
+            if (string.IsNullOrEmpty(stdinContent)) {
+                Console.Error.WriteLine("错误: stdin 内容为空。请指定搜索路径，或通过管道提供搜索目标。");
+                return (null, pattern, null, 2);
+            }
+            stdinTempFile = Path.Combine(Path.GetTempPath(), $"jcc-rg-stdin-{Guid.NewGuid():N}.txt").Replace('\\', '/');
+            await File.WriteAllTextAsync(stdinTempFile, stdinContent, ct).ConfigureAwait(false);
+            tempFiles.Add(stdinTempFile);
+            paths = paths.Select(p => p == "-" ? stdinTempFile : p).ToList();
+            parsed = parsed with { Search = parsed.Search with { Paths = paths } };
+        }
+        var fixedPattern = FixPowerShellEscaping(pattern);
+        if (!ReferenceEquals(fixedPattern, pattern)) {
+            Console.Error.WriteLine($"提示: 已自动修复 PowerShell 双反斜杠转义: \"{pattern}\" → \"{fixedPattern}\"");
+        }
+        pattern = fixedPattern;
+        if (string.IsNullOrEmpty(pattern)) {
+            Console.Error.WriteLine("错误: pattern 为空");
+            return (null, pattern, stdinTempFile, 2);
+        }
+        if (!ValidatePaths(paths)) return (null, pattern, stdinTempFile, 2);
+        return (parsed, pattern, stdinTempFile, 0);
+    }
 
-            if (!ValidatePaths(paths))
-                return 2;
-
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(parsed.Output.TimeoutSeconds));
-            var token = timeoutCts.Token;
-
+    private static async Task<int> RunPreparedSearchAsync(RgOptions parsed, string pattern, string? stdinTempFile, CancellationToken ct) {
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(parsed.Output.TimeoutSeconds));
+        var token = timeoutCts.Token;
+        try {
+            var query = BuildQuery(parsed, pattern, parsed.Search.Paths);
+            ReportStreamFallback(parsed);
+            if (RgStreamRunner.CanStream(parsed)) {
+                return await Task.Run(() => RgStreamRunner.StreamSearch(query, parsed, token), token).ConfigureAwait(false);
+            }
+            RgOutcome outcome;
             try {
-                var query = BuildQuery(parsed, pattern, paths);
-
-                if (parsed.Output.Stream && !RgStreamRunner.CanStream(parsed)) {
-                    var reasons = new List<string>();
-                    if (parsed.Output.Json) reasons.Add("--json");
-                    if (parsed.Output.ListFiles) reasons.Add("--files");
-                    if (!string.IsNullOrEmpty(parsed.Output.Sort) && parsed.Output.Sort != "none") reasons.Add($"--sort {parsed.Output.Sort}");
-                    if (parsed.Output.Offset.HasValue && parsed.Output.Offset.Value > 0) reasons.Add($"--offset {parsed.Output.Offset}");
-                    if (reasons.Count > 0)
-                        Console.Error.WriteLine($"提示: --stream 与 {string.Join(", ", reasons)} 不兼容，已回退全量模式。");
-                }
-
-                if (RgStreamRunner.CanStream(parsed)) {
-                    var streamed = await Task.Run(() => RgStreamRunner.StreamSearch(query, parsed, token), token).ConfigureAwait(false);
-                    return streamed;
-                }
-
-                RgOutcome outcome;
-                try {
-                    outcome = await Task.Run(() => RgEngine.Search(query, token), token).ConfigureAwait(false);
-                } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-                    Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）。请缩小搜索范围、用 --type/-g 过滤，或增加 --timeout。");
-                    return 124;
-                }
-                return RgOutputWriter.OutputOutcome(outcome, parsed, stdinTempFile);
+                outcome = await Task.Run(() => RgEngine.Search(query, token), token).ConfigureAwait(false);
             } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-                Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）— 已硬终止。");
+                Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）。请缩小搜索范围、用 --type/-g 过滤，或增加 --timeout。");
                 return 124;
             }
-        } finally {
-            foreach (var f in tempFiles) {
-                try { if (File.Exists(f)) File.Delete(f); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[RgSubCommand] 清理临时文件失败: {f} - {ex.Message}"); }
-            }
+            return RgOutputWriter.OutputOutcome(outcome, parsed, stdinTempFile);
+        } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
+            Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）— 已硬终止。");
+            return 124;
+        }
+    }
+
+    private static void ReportStreamFallback(RgOptions parsed) {
+        if (!parsed.Output.Stream || RgStreamRunner.CanStream(parsed)) return;
+        var reasons = new List<string>();
+        if (parsed.Output.Json) reasons.Add("--json");
+        if (parsed.Output.ListFiles) reasons.Add("--files");
+        if (!string.IsNullOrEmpty(parsed.Output.Sort) && parsed.Output.Sort != "none") reasons.Add($"--sort {parsed.Output.Sort}");
+        if (parsed.Output.Offset.HasValue && parsed.Output.Offset.Value > 0) reasons.Add($"--offset {parsed.Output.Offset}");
+        if (reasons.Count > 0) Console.Error.WriteLine($"提示: --stream 与 {string.Join(", ", reasons)} 不兼容，已回退全量模式。");
+    }
+
+    private static void CleanupTempFiles(List<string> tempFiles) {
+        foreach (var f in tempFiles) {
+            try { if (File.Exists(f)) File.Delete(f); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[RgSubCommand] 清理临时文件失败: {f} - {ex.Message}"); }
         }
     }
 
@@ -160,7 +153,7 @@ internal static class RgSubCommand {
         }
     }
 
-    /// <summary>从解析结果构造 RgQuery（搜索与列文件模式共用）。</summary>
+    /// <summary>从解析结果构造 RgOptions（搜索与列文件模式共用）。</summary>
     private static RgQuery BuildQuery(RgOptions parsed, string? pattern, IReadOnlyList<string>? paths = null) =>
         new(parsed.Search with { Pattern = pattern ?? "", Paths = paths ?? parsed.Search.Paths }, parsed.Output);
 

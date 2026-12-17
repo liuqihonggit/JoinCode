@@ -77,7 +77,6 @@ public sealed partial class CodeIndexToolHandlers {
         if (string.IsNullOrWhiteSpace(query)) {
             return ToolResultBuilder.Error().WithText(L.T(StringKey.QueryCannotBeEmpty)).Build();
         }
-
         try {
             await EnsureLoadedAsync(cancellationToken, persist_dir).ConfigureAwait(false);
             var options = new SearchOptions {
@@ -93,94 +92,77 @@ public sealed partial class CodeIndexToolHandlers {
             var expanded = include_graph
                 ? await ExpandByGraphAsync(withSymbols, top_k, cancellationToken).ConfigureAwait(false)
                 : withSymbols;
-            var results = await SemanticSearchReranker.RerankAsync(
-                query, expanded, top_k, _indexer.CallGraph, cancellationToken).ConfigureAwait(false);
-
-            if (results.Count == 0) {
-                var stats = await _indexer.GetStatsAsync(cancellationToken).ConfigureAwait(false);
-                if (stats.SymbolCount == 0) {
-                    return ToolResultBuilder.Success().WithText(
-                        $"当前为无索引状态 — 未找到任何已构建的代码索引。\n" +
-                        $"查询: \"{query}\"\n\n" +
-                        "要构建索引，请调用 code_index_rebuild 工具：\n" +
-                        "  code_index_rebuild(workspace_root=\"<你的工作区根目录路径>\")\n" +
-                        "构建完成后再次调用 code_index_search_semantic 即可进行语义搜索。"
-                    ).Build();
-                }
-                return ToolResultBuilder.Success().WithText(
-                    $"已索引 {stats.SymbolCount} 个符号，但未找到与 \"{query}\" 语义相似的代码块。\n" +
-                    "建议：换用不同关键词，或调用 code_index_search 进行精确符号搜索。"
-                ).Build();
-            }
-
+            var results = await SemanticSearchReranker.RerankAsync(query, expanded, top_k, _indexer.CallGraph, cancellationToken).ConfigureAwait(false);
+            if (results.Count == 0) return await BuildNoSemanticResultsAsync(query, cancellationToken).ConfigureAwait(false);
             var sb = new StringBuilder();
             var seenFqns = new HashSet<string>(StringComparer.Ordinal);
             sb.AppendLine($"Found {results.Count} semantically similar code block(s) for: \"{query}\"");
             sb.AppendLine();
-
             for (var i = 0; i < results.Count; i++) {
-                var r = results[i];
-                sb.AppendLine($"{i + 1}. [{r.Score:F4}] {r.SymbolFqn}");
-                sb.AppendLine($"   {r.FilePath.Replace('\\', '/')}:{r.StartLine}-{r.EndLine}");
-
-                if (include_source_text && !string.IsNullOrEmpty(r.SourceText)) {
-                    sb.AppendLine($"   --- Source ---");
-                    var sourceLines = r.SourceText.Split('\n');
-                    foreach (var line in sourceLines) {
-                        sb.AppendLine($"   {line}");
-                    }
-                    sb.AppendLine($"   --- End Source ---");
-                }
-
-                if (include_parent_document && !string.IsNullOrEmpty(r.ParentDocumentText)) {
-                    sb.AppendLine($"   --- Parent: {r.ParentSymbolFqn} ({r.ParentStartLine}-{r.ParentEndLine}) ---");
-                    var parentLines = r.ParentDocumentText.Split('\n');
-                    var previewLines = parentLines.Length > 50
-                        ? parentLines.Take(50).Concat(new[] { $"... ({parentLines.Length} lines total)" })
-                        : parentLines;
-                    foreach (var line in previewLines) {
-                        sb.AppendLine($"   {line}");
-                    }
-                    sb.AppendLine($"   --- End Parent ---");
-                }
-
-                if (include_graph && r.ContainedSymbolFqns.Count > 0) {
-                    var graphWritten = false;
-                    var FqnLimit = FeatureFlagCatalog.GetInt("CodeIndexToolHandlers.FqnLimit"); // yaml默认 5
-                    var EdgeLimit = FeatureFlagCatalog.GetInt("CodeIndexToolHandlers.EdgeLimit"); // yaml默认 2
-                    var fqnProcessed = 0;
-                    foreach (var fqn in r.ContainedSymbolFqns) {
-                        if (fqnProcessed >= FqnLimit) break;
-                        if (!seenFqns.Add(fqn)) continue;
-                        fqnProcessed++;
-
-                        var callers = await _indexer.CallGraph.GetCallersAsync(fqn, cancellationToken).ConfigureAwait(false);
-                        var callees = await _indexer.CallGraph.GetCalleesAsync(fqn, cancellationToken).ConfigureAwait(false);
-
-                        if (callers.Count == 0 && callees.Count == 0) continue;
-                        if (!graphWritten) {
-                            sb.AppendLine("   --- Triples ---");
-                            graphWritten = true;
-                        }
-
-                        foreach (var c in callers.Take(EdgeLimit)) {
-                            sb.AppendLine($"   ({c.CallerSymbol}, calls, {fqn})");
-                        }
-                        foreach (var c in callees.Take(EdgeLimit)) {
-                            sb.AppendLine($"   ({fqn}, calls, {c.CalleeSymbol})");
-                        }
-                    }
-                    if (graphWritten) {
-                        sb.AppendLine("   --- End Triples ---");
-                    }
-                }
-
-                sb.AppendLine();
+                await AppendSemanticResultAsync(sb, results[i], i, include_source_text, include_parent_document, include_graph, seenFqns, cancellationToken).ConfigureAwait(false);
             }
-
             return ToolResultBuilder.Success().WithText(sb.ToString()).Build();
         } catch (Exception ex) {
             return ToolResultBuilder.Error().WithText($"Semantic search failed: {ex.Message}").Build();
         }
+    }
+
+    private async Task<ToolResult> BuildNoSemanticResultsAsync(string query, CancellationToken cancellationToken) {
+        var stats = await _indexer.GetStatsAsync(cancellationToken).ConfigureAwait(false);
+        if (stats.SymbolCount == 0) {
+            return ToolResultBuilder.Success().WithText(
+                $"当前为无索引状态 — 未找到任何已构建的代码索引。\n" +
+                $"查询: \"{query}\"\n\n" +
+                "要构建索引，请调用 code_index_rebuild 工具：\n" +
+                "  code_index_rebuild(workspace_root=\"<你的工作区根目录路径>\")\n" +
+                "构建完成后再次调用 code_index_search_semantic 即可进行语义搜索。"
+            ).Build();
+        }
+        return ToolResultBuilder.Success().WithText(
+            $"已索引 {stats.SymbolCount} 个符号，但未找到与 \"{query}\" 语义相似的代码块。\n" +
+            "建议：换用不同关键词，或调用 code_index_search 进行精确符号搜索。"
+        ).Build();
+    }
+
+    private async Task AppendSemanticResultAsync(StringBuilder sb, ChunkSearchResult r, int i, bool includeSource, bool includeParent, bool includeGraph, HashSet<string> seenFqns, CancellationToken cancellationToken) {
+        sb.AppendLine($"{i + 1}. [{r.Score:F4}] {r.SymbolFqn}");
+        sb.AppendLine($"   {r.FilePath.Replace('\\', '/')}:{r.StartLine}-{r.EndLine}");
+        if (includeSource && !string.IsNullOrEmpty(r.SourceText)) {
+            sb.AppendLine("   --- Source ---");
+            foreach (var line in r.SourceText.Split('\n')) sb.AppendLine($"   {line}");
+            sb.AppendLine("   --- End Source ---");
+        }
+        if (includeParent && !string.IsNullOrEmpty(r.ParentDocumentText)) {
+            sb.AppendLine($"   --- Parent: {r.ParentSymbolFqn} ({r.ParentStartLine}-{r.ParentEndLine}) ---");
+            var parentLines = r.ParentDocumentText.Split('\n');
+            var previewLines = parentLines.Length > 50
+                ? parentLines.Take(50).Concat(new[] { $"... ({parentLines.Length} lines total)" })
+                : parentLines;
+            foreach (var line in previewLines) sb.AppendLine($"   {line}");
+            sb.AppendLine("   --- End Parent ---");
+        }
+        if (includeGraph && r.ContainedSymbolFqns.Count > 0) {
+            await AppendSemanticGraphAsync(sb, r, seenFqns, cancellationToken).ConfigureAwait(false);
+        }
+        sb.AppendLine();
+    }
+
+    private async Task AppendSemanticGraphAsync(StringBuilder sb, ChunkSearchResult r, HashSet<string> seenFqns, CancellationToken cancellationToken) {
+        var graphWritten = false;
+        var FqnLimit = FeatureFlagCatalog.GetInt("CodeIndexToolHandlers.FqnLimit");
+        var EdgeLimit = FeatureFlagCatalog.GetInt("CodeIndexToolHandlers.EdgeLimit");
+        var fqnProcessed = 0;
+        foreach (var fqn in r.ContainedSymbolFqns) {
+            if (fqnProcessed >= FqnLimit) break;
+            if (!seenFqns.Add(fqn)) continue;
+            fqnProcessed++;
+            var callers = await _indexer.CallGraph.GetCallersAsync(fqn, cancellationToken).ConfigureAwait(false);
+            var callees = await _indexer.CallGraph.GetCalleesAsync(fqn, cancellationToken).ConfigureAwait(false);
+            if (callers.Count == 0 && callees.Count == 0) continue;
+            if (!graphWritten) { sb.AppendLine("   --- Triples ---"); graphWritten = true; }
+            foreach (var c in callers.Take(EdgeLimit)) sb.AppendLine($"   ({c.CallerSymbol}, calls, {fqn})");
+            foreach (var c in callees.Take(EdgeLimit)) sb.AppendLine($"   ({fqn}, calls, {c.CalleeSymbol})");
+        }
+        if (graphWritten) sb.AppendLine("   --- End Triples ---");
     }
 }

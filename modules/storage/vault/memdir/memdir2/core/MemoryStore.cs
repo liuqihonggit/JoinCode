@@ -10,6 +10,7 @@ public sealed partial class MemoryStore : ServiceEntity, IDisposable {
     private readonly ILogger<MemoryStore>? _logger;
     private readonly IClockService _clock;
     private readonly IFileOperationService _fileOperationService;
+    private readonly Lazy<Task> _loadTask;
     private readonly CancellationTokenSource _disposeCts = new();
     private bool _disposed;
 
@@ -26,13 +27,17 @@ public sealed partial class MemoryStore : ServiceEntity, IDisposable {
         _logger = logger;
         _clock = clock ?? SystemClockService.Instance;
         _memories = ImmutableHamT<string, MemoryEntry>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
+        _loadTask = new Lazy<Task>(
+            () => LoadMemoriesAsync(CancellationToken.None),
+            LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>
-    /// 异步初始化 - 必须在构造函数后调用
+    /// 异步初始化 — 首次访问时加载磁盘快照，重复调用复用同一加载任务；等待本身可被调用方取消。
     /// </summary>
-    public async Task InitializeAsync(CancellationToken cancellationToken = default) {
-        await LoadMemoriesAsync(cancellationToken).ConfigureAwait(false);
+    public Task InitializeAsync(CancellationToken cancellationToken = default) {
+        cancellationToken.ThrowIfCancellationRequested();
+        return _loadTask.Value.WaitAsync(cancellationToken);
     }
 
     /// <summary>

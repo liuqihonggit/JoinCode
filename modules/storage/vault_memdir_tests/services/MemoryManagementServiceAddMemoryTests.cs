@@ -128,6 +128,26 @@ public class MemoryManagementServiceAddMemoryTests : IDisposable {
     }
 
     [Fact]
+    public async Task GetHealthReportAsync_FreshService_LoadsPersistedSnapshot() {
+        // 真机：/memory list 能读到磁盘记忆，但新进程 /memory stats、/memory health 却报「总记忆数 0」——
+        // MemoryStore 的磁盘快照从未在启动时加载，健康统计读到的是空内存表。
+        const string snapshot = """[{"id":"persisted-1","type":0,"content":"persisted memory","tags":[],"createdAt":"2026-12-17T00:00:00Z","lastAccessedAt":"2026-12-17T00:00:00Z","accessCount":10,"relevanceScore":0.8,"ttl":"90.00:00:00","isArchived":false,"metadata":{},"relatedMemoryIds":[]}]""";
+        var fileOp = new Mock<IFileOperationService>();
+        fileOp.Setup(f => f.ReadFileAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(FileReadResult.SuccessResult("/test/memdir/memories.json", snapshot, 1, 1, 1));
+        using var store = new MemoryStore(
+            Options.Create(new MemdirOptions { StoragePath = _tempStoragePath }),
+            fileOp.Object,
+            NullLogger<MemoryStore>.Instance);
+        await using var sut = new MemoryManagementService(store, logger: NullLogger<MemoryManagementService>.Instance);
+
+        var report = await sut.GetHealthReportAsync().ConfigureAwait(true);
+
+        report.TotalMemories.Should().Be(1, "首次健康检查应先加载磁盘快照，与 /memory list 的口径一致");
+        report.HealthyMemories.Should().Be(1);
+    }
+
+    [Fact]
     public async Task ArchiveMemoryAsync_NonExistent_ShouldReturnFalse() {
         var result = await _sut.ArchiveMemoryAsync("nonexistent_id").ConfigureAwait(true);
         result.Should().BeFalse();

@@ -333,6 +333,29 @@ public sealed class MemoryCommandTest {
     }
 
     [Fact]
+    public async Task Execute_HelpFlag_ShowsUsage() {
+        var (cmd, context) = Arrange("--help");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /memory [list|search|add|edit|open|db|stats|health|cleanup]");
+        output.Should().Contain("子命令");
+    }
+
+    [Fact]
+    public async Task Execute_Search_HelpFlag_ShowsUsageWithoutSearching() {
+        var memoryService = CreateMemoryService();
+        var (cmd, context) = Arrange("search --help", memoryService: memoryService);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /memory search <关键词> [--type <类型>]");
+        memoryService.Verify(s => s.ScanMemoriesAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Execute_Db_ListsMemories() {
         var memoryService = CreateMemoryService();
         memoryService.Setup(s => s.ScanMemoriesAsync("*", null, 20, It.IsAny<CancellationToken>()))

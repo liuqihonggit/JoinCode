@@ -189,6 +189,50 @@ public sealed class TagCommandTest {
         output.Should().NotContain("已添加标签");
     }
 
+    [Theory]
+    [InlineData("--help")]
+    [InlineData("-h")]
+    public async Task Execute_HelpFlag_ShowsUsageWithoutMutation(string flag) {
+        var (cmd, tagService, context) = Arrange(arguments: flag, tags: ["alpha"]);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("/tag [add|remove|list] [tag_name]");
+        output.Should().Contain("子命令");
+        tagService.Verify(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.RemoveTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.GetTags(It.IsAny<string>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("add --help")]
+    [InlineData("remove --help")]
+    public async Task Execute_SubcommandHelpFlag_ShowsUsageWithoutMutation(string arguments) {
+        var (cmd, tagService, context) = Arrange(arguments: arguments);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("/tag [add|remove|list] [tag_name]");
+        tagService.Verify(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.RemoveTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("add --bogus")]
+    [InlineData("remove --bogus")]
+    public async Task Execute_SubcommandUnknownOption_RejectsWithoutMutation(string arguments) {
+        var (cmd, tagService, context) = Arrange(arguments: arguments);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知选项: --bogus");
+        tagService.Verify(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.RemoveTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
     [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new TagCommand();

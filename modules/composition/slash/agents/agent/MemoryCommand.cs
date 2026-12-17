@@ -16,6 +16,12 @@ public sealed class MemoryCommand : ChatCommandBase {
         var args = ChatCommandBase.GetSplitArgs(context);
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : null;
 
+        if (action is not null && ChatCommandBase.IsHelpFlag(action)) {
+            TerminalHelper.WriteLine("用法: /memory [list|search|add|edit|open|db|stats|health|cleanup]");
+            TerminalHelper.WriteLine("子命令: list/db 查看列表 · search <关键词> [--type 类型] 搜索 · add <内容> 添加 · stats/health 统计与健康 · cleanup 清理");
+            return ChatCommandResult.Continue();
+        }
+
         if (action is null) {
             await ListMemoryFilesAsync(context).ConfigureAwait(false);
             return ChatCommandResult.Continue();
@@ -365,6 +371,11 @@ public sealed class MemoryCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}{L.T(StringKey.HostMemorySearchUsage)}{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /memory search <关键词> [--type <类型>]");
+            TerminalHelper.WriteLine("示例: /memory search 项目规则；/memory search 偏好 --type Feedback");
+            return;
+        }
 
         var memService = context.GetCommandServices().MemoryManagementService;
         if (memService is null) {
@@ -373,26 +384,8 @@ public sealed class MemoryCommand : ChatCommandBase {
         }
 
         var query = args[1];
-        string? category = null;
-
-        for (var i = 2; i < args.Length; i++) {
-            switch (args[i]) {
-                case "--type":
-                if (i + 1 >= args.Length) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --type 缺少取值。用法: /memory search <关键词> [--type <类型>]{AnsiStyleEnumConstants.Reset}");
-                    return;
-                }
-                var parsedType = MemoryTypeExtensions.FromValue(args[++i]);
-                if (parsedType is null) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的类型: {args[i]}。支持: User, Feedback, Project, Reference{AnsiStyleEnumConstants.Reset}");
-                    return;
-                }
-                category = parsedType.Value.GetName();
-                break;
-                default:
-                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[i]}。用法: /memory search <关键词> [--type <类型>]{AnsiStyleEnumConstants.Reset}");
-                return;
-            }
+        if (!TryParseSearchOptions(args, out var category)) {
+            return;
         }
 
         TerminalHelper.WriteLine(L.T(StringKey.HostMemorySearchHeader, query));
@@ -416,6 +409,30 @@ public sealed class MemoryCommand : ChatCommandBase {
         }
 
         TerminalHelper.WriteLine($"{TerminalColors.Muted}{L.T(StringKey.HostMemoryFoundRelated, result.RelevantMemories.Count)}{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static bool TryParseSearchOptions(string[] args, out string? category) {
+        category = null;
+        for (var i = 2; i < args.Length; i++) {
+            switch (args[i]) {
+                case "--type":
+                if (i + 1 >= args.Length) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --type 缺少取值。用法: /memory search <关键词> [--type <类型>]{AnsiStyleEnumConstants.Reset}");
+                    return false;
+                }
+                var parsedType = MemoryTypeExtensions.FromValue(args[++i]);
+                if (parsedType is null) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的类型: {args[i]}。支持: User, Feedback, Project, Reference{AnsiStyleEnumConstants.Reset}");
+                    return false;
+                }
+                category = parsedType.Value.GetName();
+                break;
+                default:
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[i]}。用法: /memory search <关键词> [--type <类型>]{AnsiStyleEnumConstants.Reset}");
+                return false;
+            }
+        }
+        return true;
     }
 
     private static async Task ListMemoriesAsync(ChatCommandContext context, string[] args) {

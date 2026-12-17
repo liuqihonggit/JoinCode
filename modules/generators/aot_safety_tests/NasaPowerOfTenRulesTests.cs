@@ -2,7 +2,7 @@ namespace AotSafety.Tests;
 
 /// <summary>
 /// JCC9501 / JCC9504 — NASA Power of 10 规则 1（禁 goto 与递归）与规则 4（函数体 ≤60 行）。
-/// 适配判定见 ADR 0217；正/反例只守关键点：违例必报、合法惯用写法（goto case/default、非递归调用、恰好 60 行）不报。
+/// 适配判定见 ADR 0218；正/反例只守关键点：违例必报、合法惯用写法（goto case/default、非递归调用、恰好 60 行）不报。
 /// </summary>
 public sealed class NasaPowerOfTenRulesTests {
     private static CSharpAnalyzerTest<NasaPowerOfTenRules, DefaultVerifier> CreateTest(string code) =>

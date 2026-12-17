@@ -16,7 +16,7 @@ namespace AotSafety.Generator.Rules;
     Category = "NasaPowerOfTen",
     Severity = DiagnosticSeverity.Warning,
     IsEnabledByDefault = true,
-    HelpLinkUri = "成本等级: 纯语法。按函数体花括号起止行跨度计数（含起止行），表达式体成员不报。来源：ADR 0217。")]
+    HelpLinkUri = "成本等级: 纯语法。按函数体花括号起止行跨度计数（含起止行），表达式体成员不报。来源：ADR 0218。")]
 public sealed class FunctionLengthLimitRule : AnalyzerRuleBase<FunctionLengthLimitRule> {
     private const int MaxBodyLines = 60;
 

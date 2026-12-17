@@ -2,7 +2,7 @@ namespace AotSafety.Generator;
 
 /// <summary>
 /// NASA Power of 10 规则分析器主入口 — 从 RuleRegistry 获取 AnalyzerId="NasaPowerOfTen" 的规则。
-/// 规则映射与适用性判定见 ADR 0217；开关走 ADR 0205 L1（JccAnalyzerFeatures 可整组关闭）。
+/// 规则映射与适用性判定见 ADR 0218；开关走 ADR 0205 L1（JccAnalyzerFeatures 可整组关闭）。
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class NasaPowerOfTenRules : DiagnosticAnalyzer {

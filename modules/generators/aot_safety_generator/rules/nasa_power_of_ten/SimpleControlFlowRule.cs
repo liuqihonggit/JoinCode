@@ -18,7 +18,7 @@ namespace AotSafety.Generator.Rules;
     Category = "NasaPowerOfTen",
     Severity = DiagnosticSeverity.Warning,
     IsEnabledByDefault = true,
-    HelpLinkUri = "成本等级: goto 纯语法；递归 语法+符号（仅直接自递归，互递归不在 v1 范围）。来源：ADR 0217。")]
+    HelpLinkUri = "成本等级: goto 纯语法；递归 语法+符号（仅直接自递归，互递归不在 v1 范围）。来源：ADR 0218。")]
 public sealed class SimpleControlFlowRule : AnalyzerRuleBase<SimpleControlFlowRule> {
     public override void Register(CompilationStartAnalysisContext context, ProjectContext projectContext) {
         context.RegisterSyntaxNodeAction(AnalyzeGoto, SyntaxKind.GotoStatement);

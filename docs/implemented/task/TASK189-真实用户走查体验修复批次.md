@@ -826,3 +826,30 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `/memory health` 平均健康分 50.0 与行内健康分 50 为四舍五入显示差异；健康分随记忆年龄变化，单测 fixture 通过 `accessCount` 提升到 50 阈值以上验证 `HealthyMemories == 1`。
 - `/stats`（默认 today）仍按 CostTracker 用量记录统计“会话数: 0”，`/stats --7d` 与 `/insights stats` 经会话文件扫描为 1；两者数据源口径不同（用量记录 vs 会话文件），本批未改动。
 - 探针使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`，未触碰用户真实会话与配置。
+
+## 18. 续批十四（2026-12-18 帮助旗标补漏，基于 #1080 后）
+
+### 18.1 问题清单（155–156）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 155 | `/tag add --help` 真的把 `--help` 当标签写入当前会话，`/tag remove --help` 也按标签名处理；`/tag --help` 报「未知操作: --help」；`/tag add --bogus` 同样按标签名落库 | `TagCommand` 顶级与 add/remove 识别帮助旗标输出用法与子命令，add/remove 拒绝前导 `-` 选项且不触碰服务；增删分支抽为 `HandleTagMutationAsync` 以满足新 NASA 60 行上限 |
+| 156 | `/memory --help` 报「未知操作: --help」，`/memory search --help` 把 `--help` 当真关键词执行搜索 | `MemoryCommand` 顶级帮助旗标输出用法与子命令；`SearchMemoryAsync` 识别 `--help`/`-h` 输出 search 用法且不调用扫描服务；选项解析抽为 `TryParseSearchOptions` 保持单函数行数上限 |
+
+### 18.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 标签帮助旗标与伪选项拒绝 | TagCommand | ✅ | 桥探针：`/tag --help`、`/tag add --help`、`/tag remove --help` → `用法: /tag [add|remove|list] [tag_name]` + 子命令行；`/tag add --bogus` → `未知选项: --bogus。用法: /tag add <tag_name>`；`/tag list` 保持 `(暂无标签)`（未把 `--help` 写入），随后 `/tag add batch14-ok` → `已添加标签: batch14-ok`，`/tag list` 显示 `#batch14-ok`，`/tag remove batch14-ok` → `已移除标签: batch14-ok`，再 `/tag list` 回到 `(暂无标签)` |
+| 记忆帮助旗标 | MemoryCommand | ✅ | 桥探针：`/memory --help` → `用法: /memory [list|search|add|edit|open|db|stats|health|cleanup]` + 子命令行；`/memory search --help` → `用法: /memory search <关键词> [--type <类型>]` + 示例；原有 `/memory search 持久化` 仍命中 1 条（相关度 0.7，内容匹配），`no-such-keyword-xyz` 仍为未找到 |
+| 回归测试 | 本批全部 | ✅ | `Composition.Tests` 1612/1612；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致`；JoinCode Debug 编译 0 警告 0 错误 |
+
+### 18.3 提交记录（续批十四）
+
+- `36a0f0830` fix: /tag 与 /memory 帮助旗标不再落盘或触发搜索
+
+### 18.4 未验证路径 / 残余风险
+
+- `/skills info --help`、`/agents info --help`、`/workflows run --help`、`/session --help`、`/tasks --help`、`/stats --help` 等只读或纯参数错误命令仍按「未知操作/未找到 + 支持清单」呈现，不产生副作用；本批优先修复会写入标签或触发业务搜索的路径，其余可后续统一收口。
+- 上游 #1079 新增 NASA Power of Ten 规则 4（单函数 ≤60 行），本批新增/改动的 `TagCommand` 与 `MemoryCommand` 同步拆分辅助函数后编译通过。
+- 探针使用隔离 `JCC_APP_DATA_FOLDER=D:\project\w3\.xxx\probe-appdata-resume`，未触碰用户真实会话与配置。

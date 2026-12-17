@@ -18,6 +18,11 @@ public sealed class TagCommand : ChatCommandBase {
         var args = ChatCommandBase.GetNormalizedArgs(context);
         var tagService = context.GetCommandServices().SessionTagService;
 
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            PrintUsage();
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+
         if (string.IsNullOrEmpty(args)) {
             return ListTagsAsync(context, tagService);
         }
@@ -32,43 +37,61 @@ public sealed class TagCommand : ChatCommandBase {
             return ListTagsAsync(context, tagService);
         }
 
-        if (tagService is null) {
-            if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-                TerminalHelper.WriteLine("会话标签服务未初始化");
-            }
-            return Task.FromResult(ChatCommandResult.Continue());
+        if (ChatCommandBase.TryTakeSubCommand(args, "add", out var tagName)) {
+            return HandleTagMutationAsync(context, tagService, tagName, "add");
         }
 
-        if (ChatCommandBase.TryTakeSubCommand(args, "add", out var tagName)) {
-            if (string.IsNullOrEmpty(tagName)) {
-                TerminalHelper.WriteLine("用法: /tag add <tag_name>");
-                return Task.FromResult(ChatCommandResult.Continue());
-            }
+        if (ChatCommandBase.TryTakeSubCommand(args, "remove", out var tagToRemove)) {
+            return HandleTagMutationAsync(context, tagService, tagToRemove, "remove");
+        }
 
+        if (tagService is null) {
+            return HandleMissingService();
+        }
+
+        TerminalHelper.WriteLine($"未知操作: {args}");
+        TerminalHelper.WriteLine("支持: add, remove, list");
+        return Task.FromResult(ChatCommandResult.Continue());
+    }
+
+    private static Task<ChatCommandResult> HandleTagMutationAsync(ChatCommandContext context, ISessionTagService? tagService, string? tagName, string action) {
+        if (ChatCommandBase.IsHelpFlag(tagName)) {
+            PrintUsage();
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+        if (!string.IsNullOrEmpty(tagName) && tagName.StartsWith("-", StringComparison.Ordinal)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {tagName}。用法: /tag {action} <tag_name>{AnsiStyleEnumConstants.Reset}");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+        if (string.IsNullOrEmpty(tagName)) {
+            TerminalHelper.WriteLine($"用法: /tag {action} <tag_name>");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+        if (tagService is null) {
+            return HandleMissingService();
+        }
+
+        if (action == "add") {
             var added = tagService.AddTag(context.SessionId, tagName);
-            if (added) {
-                TerminalHelper.WriteLine($"已添加标签: {tagName}");
-            } else {
-                TerminalHelper.WriteLine($"标签已存在: {tagName}");
-            }
-        } else if (ChatCommandBase.TryTakeSubCommand(args, "remove", out var tagToRemove)) {
-            if (string.IsNullOrEmpty(tagToRemove)) {
-                TerminalHelper.WriteLine("用法: /tag remove <tag_name>");
-                return Task.FromResult(ChatCommandResult.Continue());
-            }
-
-            var removed = tagService.RemoveTag(context.SessionId, tagToRemove);
-            if (removed) {
-                TerminalHelper.WriteLine($"已移除标签: {tagToRemove}");
-            } else {
-                TerminalHelper.WriteLine($"标签不存在: {tagToRemove}");
-            }
+            TerminalHelper.WriteLine(added ? $"已添加标签: {tagName}" : $"标签已存在: {tagName}");
         } else {
-            TerminalHelper.WriteLine($"未知操作: {args}");
-            TerminalHelper.WriteLine("支持: add, remove, list");
+            var removed = tagService.RemoveTag(context.SessionId, tagName);
+            TerminalHelper.WriteLine(removed ? $"已移除标签: {tagName}" : $"标签不存在: {tagName}");
         }
 
         return Task.FromResult(ChatCommandResult.Continue());
+    }
+
+    private static Task<ChatCommandResult> HandleMissingService() {
+        if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
+            TerminalHelper.WriteLine("会话标签服务未初始化");
+        }
+        return Task.FromResult(ChatCommandResult.Continue());
+    }
+
+    private static void PrintUsage() {
+        TerminalHelper.WriteLine("用法: /tag [add|remove|list] [tag_name]");
+        TerminalHelper.WriteLine("子命令: add <tag_name> 添加标签 · remove <tag_name> 移除标签 · list 列出标签");
     }
 
     private static Task<ChatCommandResult> ListTagsAsync(ChatCommandContext context, ISessionTagService? tagService) {

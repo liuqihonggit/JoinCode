@@ -111,7 +111,7 @@ public readonly record struct KeyShortcut(KeyKind Kind, string Input, bool Ctrl,
         ref KeyShortcut shortcut,
         out string error)
     {
-        if (!TryResolveKeyKind(text, keyName, shift, out KeyKind kind, out error)) return false;
+        if (!TryResolveKeyKind(text, keyName, shift, out var kind, out error)) return false;
         var input = kind == KeyKind.Char ? (keyName == "space" ? " " : keyName) : string.Empty;
         var normalizedShift = kind == KeyKind.BackTab || shift;
         shortcut = new KeyShortcut(kind, input, ctrl, meta, normalizedShift);

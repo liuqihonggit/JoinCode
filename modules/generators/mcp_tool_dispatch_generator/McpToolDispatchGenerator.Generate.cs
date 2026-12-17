@@ -409,44 +409,52 @@ public sealed partial class McpToolDispatchGenerator {
         //   注意：本方法体内仍有 handler 类型强转（typed lambda 调用需要），所以本方法被 JIT 时才会加载
         //   对应程序集 —— 而本方法只在「该组工具第一次被调用」时才 JIT，正是想要的效果。
         if (handler.Optional) {
-            sb.AppendLine("        // 可选 handler：依赖不满足时整组工具不作为可用工具暴露（调用期由 LazyToolHandler 报明确错误）");
-            sb.AppendLine("        object? handler;");
-            sb.AppendLine("        try");
-            sb.AppendLine("        {");
-            sb.AppendLine($"            handler = ActivatorUtilities.CreateInstance<{handler.FullyQualifiedName}>(serviceProvider);");
-            sb.AppendLine("        }");
-            sb.AppendLine("        catch (Exception __ex) when (__ex is InvalidOperationException or System.Reflection.TargetInvocationException)");
-            sb.AppendLine("        {");
-            sb.AppendLine("            // ObjectDisposedException : InvalidOperationException —— 退出竞态，不是缺依赖。");
-            sb.AppendLine("            // 把两者混在一起报「依赖服务未注册」，用户会拿着一堆假故障去查配置（真机实测 45 组噪音）。");
-            sb.AppendLine("            if (__ex is ObjectDisposedException || cancellationToken.IsCancellationRequested)");
-            sb.AppendLine("            {");
-            sb.AppendLine($"                logger?.LogDebug(\"  ⊙ {display}: 宿主已开始关闭，跳过注册\");");
-            sb.AppendLine("                return handlers;");
-            sb.AppendLine("            }");
-            sb.AppendLine();
-            sb.AppendLine($"            logger?.LogDebug(\"  ⊙ {display}: 依赖服务未注册，已跳过\");");
-            sb.AppendLine("            return handlers;");
-            sb.AppendLine("        }");
-            sb.AppendLine();
-
-            foreach (var tool in handler.Tools) {
-                GenerateToolRegistration(sb, handler, tool, "(((" + handler.FullyQualifiedName + ")handler!))");
-            }
+            AppendOptionalHandlerRegistration(sb, handler, display);
         } else {
-            sb.AppendLine("        // 懒解析：类型引用关在 Lazy 工厂里，首次调用工具时才 JIT 本方法所在的 lambda。");
-            sb.AppendLine("        // Lazy（ExecutionAndPublication）保证并发工具调用只解析一次，不会因竞态造出两个实例。");
-            sb.AppendLine($"        var __handler = new Lazy<object>(() => ActivatorUtilities.CreateInstance<{handler.FullyQualifiedName}>(serviceProvider));");
-            sb.AppendLine();
-
-            foreach (var tool in handler.Tools) {
-                GenerateToolRegistration(sb, handler, tool, $"(({handler.FullyQualifiedName})__handler.Value)");
-            }
+            AppendLazyHandlerRegistration(sb, handler);
         }
 
         sb.AppendLine($"        logger?.LogDebug(\"  \u2713 {display}: {handler.Tools.Count} 个\");");
         sb.AppendLine("        return handlers;");
         sb.AppendLine("    }");
+    }
+
+    private static void AppendOptionalHandlerRegistration(StringBuilder sb, HandlerInfo handler, string display) {
+        sb.AppendLine("        // 可选 handler：依赖不满足时整组工具不作为可用工具暴露（调用期由 LazyToolHandler 报明确错误）");
+        sb.AppendLine("        object? handler;");
+        sb.AppendLine("        try");
+        sb.AppendLine("        {");
+        sb.AppendLine($"            handler = ActivatorUtilities.CreateInstance<{handler.FullyQualifiedName}>(serviceProvider);");
+        sb.AppendLine("        }");
+        sb.AppendLine("        catch (Exception __ex) when (__ex is InvalidOperationException or System.Reflection.TargetInvocationException)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            // ObjectDisposedException : InvalidOperationException —— 退出竞态，不是缺依赖。");
+        sb.AppendLine("            // 把两者混在一起报「依赖服务未注册」，用户会拿着一堆假故障去查配置（真机实测 45 组噪音）。");
+        sb.AppendLine("            if (__ex is ObjectDisposedException || cancellationToken.IsCancellationRequested)");
+        sb.AppendLine("            {");
+        sb.AppendLine($"                logger?.LogDebug(\"  ⊙ {display}: 宿主已开始关闭，跳过注册\");");
+        sb.AppendLine("                return handlers;");
+        sb.AppendLine("            }");
+        sb.AppendLine();
+        sb.AppendLine($"            logger?.LogDebug(\"  ⊙ {display}: 依赖服务未注册，已跳过\");");
+        sb.AppendLine("            return handlers;");
+        sb.AppendLine("        }");
+        sb.AppendLine();
+
+        foreach (var tool in handler.Tools) {
+            GenerateToolRegistration(sb, handler, tool, "(((" + handler.FullyQualifiedName + ")handler!))");
+        }
+    }
+
+    private static void AppendLazyHandlerRegistration(StringBuilder sb, HandlerInfo handler) {
+        sb.AppendLine("        // 懒解析：类型引用关在 Lazy 工厂里，首次调用工具时才 JIT 本方法所在的 lambda。");
+        sb.AppendLine("        // Lazy（ExecutionAndPublication）保证并发工具调用只解析一次，不会因竞态造出两个实例。");
+        sb.AppendLine($"        var __handler = new Lazy<object>(() => ActivatorUtilities.CreateInstance<{handler.FullyQualifiedName}>(serviceProvider));");
+        sb.AppendLine();
+
+        foreach (var tool in handler.Tools) {
+            GenerateToolRegistration(sb, handler, tool, $"(({handler.FullyQualifiedName})__handler.Value)");
+        }
     }
 
     /// <param name="handlerExpr">调用 handler 方法的表达式 — 急切路径为 <c>handler</c>，懒解析路径为解析调用。</param>

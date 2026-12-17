@@ -466,16 +466,7 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
         sb.AppendLine("/// </summary>");
         sb.AppendLine($"internal static class PartCatalog_{sanitizedAssembly} {{");
 
-        // 只含 Service 零件的 Id 常量表 —— 装配期校验清单 ID 时只需要「名字在不在」，
-        // 不需要 PartDescriptor（含 typeof 与十几个字段）。
-        // 直接构造 PartDescriptor 会解析 2000+ 个类型令牌 → 触发大批程序集加载，
-        // 实测占启动 63ms；而这份 string[] 是纯字面量，取用不足 1ms。
-        sb.AppendLine("    /// <summary>Service 零件的 Id 清单（纯字面量，供装配期清单校验）。</summary>");
-        sb.AppendLine("    private static readonly string[] s_serviceIds = new string[] {");
-        foreach (var entry in entries.Where(static e => e.Consumer is null)) {
-            sb.AppendLine($"        \"{Escape(entry.Id)}\",");
-        }
-        sb.AppendLine("    };");
+        AppendServiceIds(sb, entries);
         sb.AppendLine();
         sb.AppendLine("    /// <summary>取 Service 零件 Id 清单 — 无类型引用，不触发程序集加载。</summary>");
         sb.AppendLine("    /// <returns>Service 零件 Id 只读集合。</returns>");
@@ -491,6 +482,28 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
         sb.AppendLine("    private static global::System.Collections.Generic.IReadOnlyList<global::JoinCode.Abstractions.Parts.PartDescriptor> Build() {");
         sb.AppendLine("        return new global::JoinCode.Abstractions.Parts.PartDescriptor[] {");
 
+        AppendDescriptorEntries(sb, entries);
+
+        sb.AppendLine("        };");
+        sb.AppendLine("    }");
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    private static void AppendServiceIds(StringBuilder sb, List<PartEntry> entries) {
+        // 只含 Service 零件的 Id 常量表 —— 装配期校验清单 ID 时只需要「名字在不在」，
+        // 不需要 PartDescriptor（含 typeof 与十几个字段）。
+        // 直接构造 PartDescriptor 会解析 2000+ 个类型令牌 → 触发大批程序集加载，
+        // 实测占启动 63ms；而这份 string[] 是纯字面量，取用不足 1ms。
+        sb.AppendLine("    /// <summary>Service 零件的 Id 清单（纯字面量，供装配期清单校验）。</summary>");
+        sb.AppendLine("    private static readonly string[] s_serviceIds = new string[] {");
+        foreach (var entry in entries.Where(static e => e.Consumer is null)) {
+            sb.AppendLine($"        \"{Escape(entry.Id)}\",");
+        }
+        sb.AppendLine("    };");
+    }
+
+    private static void AppendDescriptorEntries(StringBuilder sb, List<PartEntry> entries) {
         foreach (var entry in entries) {
             var kind = entry.Consumer is null ? "Service" : KindOf(entry.Contract);
             var contract = entry.Consumer is null
@@ -511,11 +524,6 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
             sb.Append($"{nodeId}),");
             sb.AppendLine();
         }
-
-        sb.AppendLine("        };");
-        sb.AppendLine("    }");
-        sb.AppendLine("}");
-        return sb.ToString();
     }
 
     private static string KindOf(string? contract) => contract switch {

@@ -161,10 +161,14 @@ public sealed class Jcc6005CodeFixProvider : CodeFixProvider {
 
         var newRoot = root.ReplaceNode(invocation, newInvocation);
 
-        // 在包含循环的 Block 末尾添加 receiver.Reverse() 语句
         var loopNode = FindEnclosingLoop(invocation);
         if (loopNode is null) return document.WithSyntaxRoot(newRoot);
 
+        return InsertReverseAfterLoop(document, newRoot, loopNode, receiver);
+    }
+
+    private static Document InsertReverseAfterLoop(
+        Document document, SyntaxNode newRoot, SyntaxNode loopNode, ExpressionSyntax receiver) {
         var currentRoot = newRoot;
         var loopInNewRoot = currentRoot.FindNode(loopNode.Span);
         var parentBlock = loopInNewRoot.Parent as BlockSyntax;

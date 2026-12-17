@@ -41,7 +41,7 @@ C:/Users/54076/bin/jcc.d/
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |----------|--------|--------|--------|
 | 部署脚本写到 `releases/<branch>-<指纹>/` 并切 junction 指针 | `non_deliverables_tools/scripts/Deploy-JccDev.ps1` | 是 | 是：首次迁移 `dev` 实体目录→归档 `dev-legacy-20261218060643`+建 junction；`deploy_exit=0`，206 个主项目文件与产物逐项一致、13 组工具/637 工具、`jcc gh --version` 路由正常 |
-| 包装脚本 `which`/`branches`/`versions` 诊断 | `C:/Users/54076/bin/jcc`（备份见 §4） | 是 | 是：`jcc which` 显示 `版本：dev-c6-8df5c8a21a46ccd`；`jcc versions` 列出全部版本目录；`bash -n` 通过 |
+| 包装脚本 `which`/`branches`/`versions` 诊断 | `C:/Users/54076/bin/jcc`（备份见 §4） | 是 | 是：`jcc which` 显示 `版本：dev-c6-8df5c8aa495b545`；`jcc versions` 列出全部版本目录；`bash -n` 通过 |
 | cmd / gh 入口经 junction 透明 | `jcc.cmd` / `gh` / `gh.cmd`（零改动） | 是 | 是：`gh --version`、`jcc gh --version` 均 exit 0；junction 对 `%JCC_DIR%\%BRANCH%\jcc.exe` 透明，无需改入口 |
 | gh 卫星随 `AppContext.BaseDirectory` 跟随版本目录 | `GhSubCommand.cs`（未改） | 是 | 是：升级后 `jcc gh --version` 输出 `jcc gh (jcc-gh) 1.0.0` exit 0；委托链路落在当前 `releases/.../tools/jcc-gh.exe` |
 | 旧版本目录显式清理（跳过被占用 + 预检防删坏） | 部署脚本 `-RetireOld` + `Test-DirectoryFullyFree` | 是 | 是：-RetireOld 清理未占用的 legacy 版本；被占用的旧版本输出「跳过（文件被独占锁定，跳过以免删坏）」且目录完好。修复前有删一半的坑，已加整目录独占预检 |
@@ -49,17 +49,23 @@ C:/Users/54076/bin/jcc.d/
 
 ### 3.1 无缝升级真机验收（核心）
 
-用后台进程 `[System.IO.File]::Open(dll, Open, Read, None)` 独占持有当前版本的 `Abstractions.Configuration.dll`，精确模拟 `--watch` 的 DLL 映射锁：
+**锁的正确语义**：真实 `--watch` 映射 DLL 时，Windows 允许其他进程**读/加载**（否则同一 exe 的多个进程无法共存），只拒绝写/删。故用 `[System.IO.File]::Open(dll, Open, Read, Read)`（`FileShare.Read`）持有当前版本 `Abstractions.Configuration.dll` 的句柄——读可、写拒，与真实映射一致。
+
+**第一轮假绿（如实记录，避免复验时重蹈）**：最初用 `FileShare.None` 且锁脚本未设 `$ErrorActionPreference='Stop'`。后台输出显示 `Open(...) with 4 arguments` 抛 `being used by another process`（启动即因残留进程占用而失败），但非终止错误使脚本继续写 `held` 哨兵、`$h.Close()` 对 null 又抛错仍写 `released` —— 哨兵「全绿」而锁从未建立。教训：**哨兵必须区分「锁建立成功」与「流程走完」，失败哨兵要先于成功哨兵检查**。已废弃该轮证据。
+
+**第二轮干净重验**（先确认无残留 jcc 进程，锁脚本加 `ErrorActionPreference=Stop` + 独立 error 哨兵；锁句柄指向物理版本目录 `.../dev-c6-8df5c8a21a46ccd/`，不随 junction 变化）：
 
 | 判据 | 真实输出 | 结论 |
 |------|---------|------|
-| 锁确实生效 | 同 DLL 再取写句柄被拒：`The process cannot access the file ... Abstrac...` | ✓ |
-| 锁定时升级部署成功 | 新版本 `dev-c6-8df5c8a21a46ccd` 装配+验证全过，`deploy_exit=0` | ✓ 旧脚本在此场景必失败 |
-| 老进程不受影响 | 锁哨兵全程 `held`；旧版本目录 DLL 保持 size=104448、内容完好 | ✓ |
-| 新调用走新版本 | `jcc which` → `版本：dev-c6-8df5c8a21a46ccd`；`jcc --version` exit 0 | ✓ |
-| gh 入口同样无缝 | `jcc gh --version` → `jcc gh (jcc-gh) 1.0.0` exit 0 | ✓ |
-| junction 原子切换 | `dev -> ...\releases\dev-c6-8df5c8a21a46ccd`；先建临时 junction→删旧→rename | ✓ |
+| 锁真实建立 | `lock2-held.flag = held-file-share-read`，无 error 哨兵；后台 exit 0 / stderr 空 | ✓ |
+| 锁语义精确 | 共享读句柄 `OK — matches real DLL mapping`；写句柄 `blocked as expected` | ✓ |
+| 锁定时升级部署成功 | 新版本 `dev-c6-8df5c8aa495b545` 装配（182 gh + 168 rg + 463 主 + 13 组工具）与验证全过，`deploy_exit=0` | ✓ 旧脚本在此场景必失败 |
+| 老进程不受影响 | 锁哨兵全程 `held`；被锁旧 DLL 仍可读 `4D-5A-90-00`（MZ 头）、`version.txt` 完好；`-RetireOld` 输出「跳过（文件被独占锁定，跳过以免删坏）」，旧目录 694 文件一个不少 | ✓ |
+| 新调用走新版本 | `jcc which` → `版本：dev-c6-8df5c8aa495b545`；`jcc --version` = `JoinCode v1.0.0.0` exit 0 | ✓ |
+| gh 入口同样无缝 | `jcc gh --version` = `jcc gh (jcc-gh) 1.0.0` exit 0 | ✓ |
+| junction 原子切换 | `dev -> ...\releases\dev-c6-8df5c8aa495b545`；先建临时 junction→删旧→rename | ✓ |
 | 幂等重部署 | 指纹不变时「指针已指向…无需切换」，复用版本目录跳过拷贝避免碰运行中 DLL | ✓ |
+| 锁释放干净 | `lock2-released.flag = released`，后台进程 exit 0 / stderr 空 | ✓ |
 
 ## 4. 备份与回退
 
@@ -68,7 +74,8 @@ C:/Users/54076/bin/jcc.d/
 
 ## 5. 未验证路径（如实披露）
 
-- **未用真实 `jcc gh pr checks <n> --watch` 做升级验收**：改用独占文件句柄模拟 DLL 映射锁。两者对文件锁的语义一致（都是持有已映射 DLL 的独占句柄），但未覆盖 watch 自身的状态机/网络轮询。理由：watch 依赖 GitHub token 与实时 CI 状态，不可控。
+- **未用真实 `jcc gh pr checks <n> --watch` 做升级验收**：改用 `[File]::Open(dll, Open, Read, Read)`（FileShare.Read）模拟 DLL 映射锁 —— 与 Windows 加载 DLL 的语义一致（允许其他进程读/加载，拒绝写/删），这正是原地 `Copy-Item -Force` 失败的根因。但未覆盖 watch 自身的状态机/网络轮询。理由：watch 依赖 GitHub token 与实时 CI 状态，不可控。
+- **第一轮验收作废**：误用 `FileShare.None` + 锁脚本无 `ErrorActionPreference='Stop'`，锁启动失败却写出全绿哨兵（假绿）。已按 §3.1 记录并重做；结论以第二轮为准。
 - **`-RetireOld` 的进程占用白名单只含 jcc/jcc-gh/jcchub**：已用 `Test-DirectoryFullyFree` 独占预检兜底非白名单占用（本次即发现验证残留进程锁旧目录），但极端情况（跨会话/跨用户独占）只保证「跳过不删坏」，不保证及时回收。
 - **GUI（NativeGui.Host）入口未走查**；本批只覆盖 CLI 与 PATH 包装。
 - 产物 `jcc.dll` 的 mtime 在验收中被 `touch` 以制造指纹变化；artifacts 不进版本库，当前部署版本与产物内容一致。

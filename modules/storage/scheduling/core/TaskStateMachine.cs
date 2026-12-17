@@ -15,7 +15,7 @@ public sealed class TaskStateMachine : IDisposable {
     /// <param name="initialState">初始状态,默认为 Pending</param>
     public TaskStateMachine(TaskState initialState = TaskState.Pending) {
         _stateMachine = new StateMachine<TaskState>(Transitions, initialState);
-        _stateMachine.StateChanged += OnStateChanged;
+        _stateMachine.SetStateChangedHandler(OnStateChanged);
     }
 
     /// <summary>
@@ -82,7 +82,7 @@ public sealed class TaskStateMachine : IDisposable {
     /// </summary>
     public void Dispose() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        _stateMachine.StateChanged -= OnStateChanged;
+        _stateMachine.SetStateChangedHandler(null);
     }
 
     private static FrozenDictionary<TaskState, FrozenSet<TaskState>> CreateTransitionTable() {

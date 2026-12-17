@@ -18,6 +18,7 @@ public sealed partial class TeamMemorySyncService : ActorBase<ITeamMemorySyncCom
     private readonly SyncFileTransfer _transfer;
     private readonly SyncConflictResolver _conflictResolver;
     private IFileSystemWatcher? _watcher;
+    private readonly List<IDisposable> _watcherSubscriptions = [];
     private volatile bool _isRunning;
     private int _disposed;
     private readonly CancellationTokenSource _disposeCts = new();
@@ -108,10 +109,10 @@ public sealed partial class TeamMemorySyncService : ActorBase<ITeamMemorySyncCom
             _watcher.Filters.Add(pattern);
         }
 
-        _watcher.DebouncedChanged += OnFileChanged;
-        _watcher.DebouncedCreated += OnFileChanged;
-        _watcher.DebouncedDeleted += OnFileDeleted;
-        _watcher.DebouncedRenamed += OnFileRenamed;
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedChanged(OnFileChanged));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedCreated(OnFileChanged));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedDeleted(OnFileDeleted));
+        _watcherSubscriptions.Add(_watcher.SubscribeDebouncedRenamed(OnFileRenamed));
         _watcher.EnableRaisingEvents = true;
     }
 
@@ -163,10 +164,10 @@ public sealed partial class TeamMemorySyncService : ActorBase<ITeamMemorySyncCom
         if (ctx.Watcher is not null) {
             _watcher = ctx.Watcher;
             _watcher.DebounceInterval = FeatureFlagCatalog.GetTimeSpan("TeamMemorySyncService.DebounceInterval1Ms");
-            _watcher.DebouncedChanged += OnFileChanged;
-            _watcher.DebouncedCreated += OnFileChanged;
-            _watcher.DebouncedDeleted += OnFileDeleted;
-            _watcher.DebouncedRenamed += OnFileRenamed;
+            _watcherSubscriptions.Add(_watcher.SubscribeDebouncedChanged(OnFileChanged));
+            _watcherSubscriptions.Add(_watcher.SubscribeDebouncedCreated(OnFileChanged));
+            _watcherSubscriptions.Add(_watcher.SubscribeDebouncedDeleted(OnFileDeleted));
+            _watcherSubscriptions.Add(_watcher.SubscribeDebouncedRenamed(OnFileRenamed));
         }
     }
 
@@ -175,6 +176,7 @@ public sealed partial class TeamMemorySyncService : ActorBase<ITeamMemorySyncCom
         if (!_isRunning) return;
 
         Timers.Cancel("sync");
+        DisposeWatcherSubscriptions();
         _ = _watcher?.DisposeAsync();
         _watcher = null;
         _isRunning = false;
@@ -358,16 +360,20 @@ public sealed partial class TeamMemorySyncService : ActorBase<ITeamMemorySyncCom
         if (Interlocked.CompareExchange(ref _disposed, 1, 0) != 0) return;
         _disposeCts.Cancel();
         if (_watcher is not null) {
-            _watcher.DebouncedChanged -= OnFileChanged;
-            _watcher.DebouncedCreated -= OnFileChanged;
-            _watcher.DebouncedDeleted -= OnFileDeleted;
-            _watcher.DebouncedRenamed -= OnFileRenamed;
+            DisposeWatcherSubscriptions();
             await _watcher.DisposeAsync().ConfigureAwait(false);
         }
         _watcher = null;
         await _transfer.DisposeAsync().ConfigureAwait(false);
         await DisposeBaseAsync().ConfigureAwait(false);
         _disposeCts.Dispose();
+    }
+
+    private void DisposeWatcherSubscriptions() {
+        foreach (var subscription in _watcherSubscriptions) {
+            subscription.Dispose();
+        }
+        _watcherSubscriptions.Clear();
     }
 
     private ValueTask DisposeBaseAsync() => base.DisposeAsync();

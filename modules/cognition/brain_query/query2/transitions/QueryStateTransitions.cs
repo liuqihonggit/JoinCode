@@ -106,7 +106,7 @@ public sealed partial class QueryStateTransitions : ServiceEntity, IQueryStateTr
     public QueryStateTransitions(ITelemetryService? telemetryService = null, IClockService? clock = null) {
         _telemetryService = telemetryService;
         _stateMachine = new StateMachine<QueryState>(TransitionTable, QueryState.Idle, clock);
-        _stateMachine.StateChanged += OnStateChanged;
+        _stateMachine.SetStateChangedHandler(OnStateChanged);
     }
 
     /// <summary>

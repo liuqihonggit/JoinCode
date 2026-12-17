@@ -114,15 +114,13 @@ public static class BridgeRuntimeGate {
         EventHandler<NetworkConnectivityChangedEventArgs> handler = (_, e) => {
             if (e.CurrentState != NetworkConnectivityState.Offline) tcs.TrySetResult(true);
         };
-        networkService.StateChanged += handler;
+        using var subscription = networkService.SubscribeStateChanged(handler);
         try {
             if (!networkService.IsNetworkAvailable()) {
                 await tcs.Task.WaitAsync(FeatureFlagCatalog.GetTimeSpan("BridgeRuntimeGate.WaitTimeoutMs"), ct).ConfigureAwait(false);
             }
         } catch (TimeoutException) {
             logger?.LogWarning("Bridge V1/V2 切换:等待网络恢复超时(30s),继续切换");
-        } finally {
-            networkService.StateChanged -= handler;
         }
 
         logger?.LogInformation("Bridge V1/V2 切换:网络已恢复");

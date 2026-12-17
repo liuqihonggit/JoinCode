@@ -10,6 +10,7 @@ public sealed partial class DynamicKeywordConfigService : ServiceEntity, IDynami
     private readonly ReloadActor _actor;
     private volatile DynamicKeywordConfig _config = new();
     private IFileSystemWatcher? _watcher;
+    private IDisposable? _watcherSubscription;
     private readonly FireAndForgetTask<Unit> _loadTask;
     private int _disposed;
 
@@ -87,7 +88,8 @@ public sealed partial class DynamicKeywordConfigService : ServiceEntity, IDynami
             _watcher = _fs.Watch(dir, ConfigFileName);
             _watcher.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size;
             _watcher.DebounceInterval = FeatureFlagCatalog.GetTimeSpan("DynamicKeywordConfigService.DebounceIntervalMs");
-            _watcher.DebouncedChanged += OnWatcherDebouncedChanged;
+            _watcherSubscription?.Dispose();
+            _watcherSubscription = _watcher.SubscribeDebouncedChanged(OnWatcherDebouncedChanged);
             _watcher.EnableRaisingEvents = true;
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "启动动态关键词配置文件监控失败");
@@ -123,7 +125,8 @@ public sealed partial class DynamicKeywordConfigService : ServiceEntity, IDynami
             return;
 
         if (_watcher is not null) {
-            _watcher.DebouncedChanged -= OnWatcherDebouncedChanged;
+            _watcherSubscription?.Dispose();
+            _watcherSubscription = null;
             await _watcher.DisposeAsync().ConfigureAwait(false);
         }
         _watcher = null;

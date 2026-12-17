@@ -105,8 +105,10 @@ public sealed partial class ShannonEntropyDetector {
         _entropyHistory = new RingBuffer<double>(RingBuffer<double>.RoundUpToPowerOfTwo(windowSize * 2));
         _ctx = new EntropyFsmContext();
         _fsm = new Fsm<EntropyDetectionState, EntropyEvent>(_fsmSortedKeys, _fsmRules, EntropyDetectionState.Monitoring);
-        _fsm.StateChanged += (_, e) => FsmDispatchEvent(e);
+        _fsm.SetStateChangedHandler(OnFsmStateChanged);
     }
+
+    private void OnFsmStateChanged(object? sender, TransitionResult<EntropyDetectionState, EntropyEvent> e) => FsmDispatchEvent(e);
 
     /// <summary>
     /// 记录一轮文本，计算 Shannon 熵并驱动状态机转换

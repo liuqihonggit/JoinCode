@@ -32,6 +32,7 @@ public sealed class WindowShakeCoordinator : ServiceEntity, IWindowShakeCoordina
     /// </summary>
     private volatile bool _cachedEnabled = true;
     private readonly FireAndForgetTask<Unit>? _loadTask;
+    private IDisposable? _settingChangedSubscription;
 
     /// <summary>
     /// 构造窗口震动去抖协调器。
@@ -48,7 +49,7 @@ public sealed class WindowShakeCoordinator : ServiceEntity, IWindowShakeCoordina
 
         if (configService is not null) {
             _loadTask = FireAndForgetTask<Unit>.FromExistingTask(ReadConfigAsync(configService, logger), "WindowShakeCoordinator init");
-            configService.SettingChanged += OnSettingChanged;
+            _settingChangedSubscription = configService.SubscribeSettingChanged(OnSettingChanged);
         }
     }
 
@@ -95,8 +96,8 @@ public sealed class WindowShakeCoordinator : ServiceEntity, IWindowShakeCoordina
     /// </summary>
     public override void Dispose() {
         if (LifecycleState == EntityLifecycle.Disposed) return;
-        if (_configService is not null)
-            _configService.SettingChanged -= OnSettingChanged;
+        _settingChangedSubscription?.Dispose();
+        _settingChangedSubscription = null;
         base.Dispose();
     }
 

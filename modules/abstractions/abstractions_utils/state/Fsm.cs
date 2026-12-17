@@ -82,12 +82,26 @@ public sealed class Fsm<TState, TEvent>
     private readonly TransitionKey<TState, TEvent>[] _sortedKeys;
     private readonly TransitionRule<TState>[] _rules;
     private StateCell<TState> _state;
+    private EventHandler<TransitionResult<TState, TEvent>>? _stateChanged;
 
     /// <summary>当前状态（无锁读取一次性快照）</summary>
     public TState CurrentState => Volatile.Read(ref _state).Value;
 
-    /// <summary>状态变更事件（转换成功后触发）</summary>
-    public event EventHandler<TransitionResult<TState, TEvent>>? StateChanged;
+    /// <summary>状态变更事件（转换成功后触发）— 兼容旧 event；新代码请使用 <see cref="SubscribeStateChanged"/>。</summary>
+    public event EventHandler<TransitionResult<TState, TEvent>>? StateChanged {
+        add => _stateChanged += value;
+        remove => _stateChanged -= value;
+    }
+
+    /// <summary>订阅状态变更 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeStateChanged(EventHandler<TransitionResult<TState, TEvent>> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+        _stateChanged += handler;
+        return new Unsubscriber(() => _stateChanged -= handler);
+    }
+
+    /// <summary>设置状态变更处理器 — 单消费者覆盖语义（ADR 0219）。</summary>
+    public void SetStateChangedHandler(EventHandler<TransitionResult<TState, TEvent>>? handler) => _stateChanged = handler;
 
     /// <summary>
     /// 构造状态机（排序并行数组 — 生成器首选，零构造开销）
@@ -150,7 +164,7 @@ public sealed class Fsm<TState, TEvent>
 
             rule.Action?.Invoke(ctx);
             var result = new TransitionResult<TState, TEvent>(true, oldState, rule.Target, evt, TransitionOutcome.Transitioned);
-            StateChanged?.Invoke(this, result);
+            _stateChanged?.Invoke(this, result);
             return result;
         }
     }
@@ -195,7 +209,7 @@ public sealed class Fsm<TState, TEvent>
     public void ForceSet(TState state) {
         var oldState = Interlocked.Exchange(ref _state, new StateCell<TState>(state)).Value;
         if (!oldState.Equals(state))
-            StateChanged?.Invoke(this, new TransitionResult<TState, TEvent>(true, oldState, state, default, TransitionOutcome.Transitioned));
+            _stateChanged?.Invoke(this, new TransitionResult<TState, TEvent>(true, oldState, state, default, TransitionOutcome.Transitioned));
     }
 
     /// <summary>

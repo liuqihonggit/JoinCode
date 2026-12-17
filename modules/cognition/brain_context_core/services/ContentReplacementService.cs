@@ -100,57 +100,23 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         neverPersistTools ??= [];
 
         // 对齐 TS skipToolNames — 自动添加 Infinity 工具（如 Read）
-        // TS: query.ts L391 过滤 maxResultSizeChars: Infinity 的工具
-        // 注意: 不修改调用者传入的集合，创建新集合
         var effectiveNeverPersist = new HashSet<string>(neverPersistTools, StringComparer.Ordinal);
-        foreach (var name in ContentReplacementConstants.GetNeverPersistToolNames()) {
-            effectiveNeverPersist.Add(name);
-        }
+        foreach (var name in ContentReplacementConstants.GetNeverPersistToolNames()) effectiveNeverPersist.Add(name);
 
-        // 1. 按 user message 分组 — 对齐 TS collectCandidatesByMessage
         var groups = CollectCandidatesByMessage(messages);
-
-        // 2. 构建 toolCallId → toolName 映射 — 对齐 TS: 仅在 skipToolNames 非空时构建
-        // TS: const nameByToolUseId = skipToolNames.size > 0 ? buildToolNameMap(messages) : undefined
-        var toolNameMap = effectiveNeverPersist.Count > 0
-            ? BuildToolNameMap(messages)
-            : null;
-
-        // 3. 对每组执行预算检查，收集需要持久化的候选
+        var toolNameMap = effectiveNeverPersist.Count > 0 ? BuildToolNameMap(messages) : null;
         var replacementMap = new Dictionary<string, string>(StringComparer.Ordinal);
         var newlyReplaced = new List<ContentReplacementRecord>();
         var budget = _maxToolResultsPerMessageChars;
         var toPersistAll = new List<(string ToolCallId, string Content)>();
-
         foreach (var group in groups) {
             ProcessGroup(group, state, effectiveNeverPersist, toolNameMap, budget, replacementMap, toPersistAll);
         }
 
-        // 4. 并发持久化 — 对齐 TS: await Promise.all(toPersist.map(async c => ...))
         if (toPersistAll.Count > 0) {
             var persistResults = await Task.WhenAll(
-                toPersistAll.Select(async c => {
-                    try {
-                        var persisted = await _fileService.PersistToolResultAsync(sessionId, c.ToolCallId, c.Content, cancellationToken).ConfigureAwait(false);
-                        var replacement = ContentReplacementConstants.BuildPersistedOutputMessage(persisted);
-
-                        // 对齐 TS: 标记 seen 与 replacements 同步，保证并发读者不会看到 X∈seenIds 但 X∉replacements
-                        state.Replacements[c.ToolCallId] = replacement;
-                        state.SeenIds.TryAdd(c.ToolCallId, 0);
-                        replacementMap[c.ToolCallId] = replacement;
-
-                        _logger?.LogDebug("Budget-persisted tool result: Id={ToolUseId}, Size={Size}, File={Filepath}",
-                            c.ToolCallId, c.Content.Length, persisted.Filepath);
-
-                        return (Success: true, ToolCallId: c.ToolCallId, Replacement: replacement);
-                    } catch (Exception ex) {
-                        // 对齐 TS: 持久化失败时跳过，保留原始内容
-                        _logger?.LogWarning(ex, "Failed to budget-persist tool result: Id={ToolUseId}", c.ToolCallId);
-                        state.SeenIds.TryAdd(c.ToolCallId, 0); // 标记为 seen 但不替换
-                        return (Success: false, ToolCallId: c.ToolCallId, Replacement: (string?)null);
-                    }
-                })).ConfigureAwait(false);
-
+                toPersistAll.Select(c => PersistCandidateAsync(c, sessionId, state, replacementMap, cancellationToken)))
+                .ConfigureAwait(false);
             foreach (var r in persistResults) {
                 if (r.Success && r.Replacement is not null) {
                     newlyReplaced.Add(new ContentReplacementRecord {
@@ -162,19 +128,42 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
             }
         }
 
-        // 4. 无替换时返回原始消息
         if (replacementMap.Count == 0) {
-            // 仍需 re-apply 已有的 replacements
             var needsReapply = messages.Any(m =>
                 m.Role == MessageRole.Tool &&
                 m.ExtractToolCallId() is { } id &&
                 state.Replacements.ContainsKey(id));
-
             if (!needsReapply)
                 return new JoinCode.Abstractions.Brain.Context.ContentReplacementOutcome(messages, newlyReplaced);
         }
 
-        // 5. 替换消息内容
+        var result = ReplaceMessageContents(messages, state, replacementMap);
+        return new JoinCode.Abstractions.Brain.Context.ContentReplacementOutcome(result, newlyReplaced);
+    }
+
+    private async Task<(bool Success, string ToolCallId, string? Replacement)> PersistCandidateAsync(
+        (string ToolCallId, string Content) c, string sessionId,
+        ContentReplacementState state, Dictionary<string, string> replacementMap, CancellationToken cancellationToken) {
+        try {
+            var persisted = await _fileService.PersistToolResultAsync(sessionId, c.ToolCallId, c.Content, cancellationToken).ConfigureAwait(false);
+            var replacement = ContentReplacementConstants.BuildPersistedOutputMessage(persisted);
+            // 对齐 TS: 标记 seen 与 replacements 同步，保证并发读者不会看到 X∈seenIds 但 X∉replacements
+            state.Replacements[c.ToolCallId] = replacement;
+            state.SeenIds.TryAdd(c.ToolCallId, 0);
+            replacementMap[c.ToolCallId] = replacement;
+            _logger?.LogDebug("Budget-persisted tool result: Id={ToolUseId}, Size={Size}, File={Filepath}",
+                c.ToolCallId, c.Content.Length, persisted.Filepath);
+            return (Success: true, ToolCallId: c.ToolCallId, Replacement: replacement);
+        } catch (Exception ex) {
+            // 对齐 TS: 持久化失败时跳过，保留原始内容
+            _logger?.LogWarning(ex, "Failed to budget-persist tool result: Id={ToolUseId}", c.ToolCallId);
+            state.SeenIds.TryAdd(c.ToolCallId, 0);
+            return (Success: false, ToolCallId: c.ToolCallId, Replacement: null);
+        }
+    }
+
+    private static List<ApiMessage> ReplaceMessageContents(
+        IReadOnlyList<ApiMessage> messages, ContentReplacementState state, Dictionary<string, string> replacementMap) {
         var result = new List<ApiMessage>(messages.Count);
         foreach (var msg in messages) {
             var toolCallId = msg.ExtractToolCallId();
@@ -186,8 +175,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
                 result.Add(msg);
             }
         }
-
-        return new JoinCode.Abstractions.Brain.Context.ContentReplacementOutcome(result, newlyReplaced);
+        return result;
     }
 
     /// <summary>

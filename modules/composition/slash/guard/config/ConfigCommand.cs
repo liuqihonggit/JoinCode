@@ -97,53 +97,7 @@ public sealed class ConfigCommand : ChatCommandBase {
             unknownKeyHint = string.Join(", ", ConfigKeyRegistry.Suggest(key));
         }
 
-        // profile 指向 vendor 预设名；写进未知名后 /vendor 无法切换、运行态也没有对应端点。
-        // 与 /vendor 共用 VendorKind 唯一真相，避免 config 入口绕过校验。
-        if (string.Equals(key, ConfigKeys.Profile, StringComparison.OrdinalIgnoreCase)) {
-            var target = VendorKindExtensions.FromValue(value.ToLowerInvariant());
-            if (target is null) {
-                var available = string.Join("/", Enum.GetValues<VendorKind>().Select(static kind => kind.ToValue()));
-                TerminalHelper.WriteLine($"{TerminalColors.Error}未知供应商: {value}（可选: {available}；用 /vendor 查看当前供应商）{AnsiStyleEnumConstants.Reset}");
-                return;
-            }
-
-            value = target.Value.ToValue();
-        }
-
-        // 插件清单是 JSON 字符串数组：写进 not-json 后 /plugin 读取会抛错，
-        // 用户却只看到「已设置」。这里先按同一份源码生成上下文验一遍。
-        if (key is "plugins.disabledPlugins" or "plugins.autoLoadExternalPlugins") {
-            try {
-                if (RelaxedJsonSerializer.Deserialize(value, CliJsonContext.Default.ListString) is null) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（需要 JSON 字符串数组，如 [\"plugin-name\"]）{AnsiStyleEnumConstants.Reset}");
-                    return;
-                }
-            } catch (System.Text.Json.JsonException) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（需要 JSON 字符串数组，如 [\"plugin-name\"]）{AnsiStyleEnumConstants.Reset}");
-                return;
-            }
-        }
-
-        // 已知布尔键：非 true/false 写入后运行时解析失败只能静默回落（与 config_set 工具同口径）
-        if (ConfigKeyRegistry.Get(key) is { Type: "boolean" }) {
-            var lower = value.ToLowerInvariant();
-            if (lower is not ("true" or "false")) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（可选: true/false）{AnsiStyleEnumConstants.Reset}");
-                return;
-            }
-            value = lower;
-        }
-
-        // 已知键且声明了可选值：非法值写进配置后运行时只能静默回落，用户以为改成功了。
-        // 大小写不敏感，写入规范值。
-        if (ConfigKeyRegistry.OptionsOf(key) is { Length: > 0 } options) {
-            var canonical = options.FirstOrDefault(o => string.Equals(o, value, StringComparison.OrdinalIgnoreCase));
-            if (canonical is null) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（可选: {string.Join("/", options)}）{AnsiStyleEnumConstants.Reset}");
-                return;
-            }
-            value = canonical;
-        }
+        if (!TryValidateConfigValue(key, value, out value)) return;
 
         var configService = ResolveConfigService(context);
 
@@ -169,6 +123,58 @@ public sealed class ConfigCommand : ChatCommandBase {
         }
 
         TerminalHelper.WriteLine($"{TerminalColors.Success}已设置: {key} = {value}{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static bool TryValidateConfigValue(string key, string rawValue, out string value) {
+        value = rawValue;
+        // profile 指向 vendor 预设名；写进未知名后 /vendor 无法切换、运行态也没有对应端点。
+        // 与 /vendor 共用 VendorKind 唯一真相，避免 config 入口绕过校验。
+        if (string.Equals(key, ConfigKeys.Profile, StringComparison.OrdinalIgnoreCase)) {
+            var target = VendorKindExtensions.FromValue(value.ToLowerInvariant());
+            if (target is null) {
+                var available = string.Join("/", Enum.GetValues<VendorKind>().Select(static kind => kind.ToValue()));
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知供应商: {value}（可选: {available}；用 /vendor 查看当前供应商）{AnsiStyleEnumConstants.Reset}");
+                return false;
+            }
+            value = target.Value.ToValue();
+        }
+
+        // 插件清单是 JSON 字符串数组：写进 not-json 后 /plugin 读取会抛错，
+        // 用户却只看到「已设置」。这里先按同一份源码生成上下文验一遍。
+        if (key is "plugins.disabledPlugins" or "plugins.autoLoadExternalPlugins") {
+            try {
+                if (RelaxedJsonSerializer.Deserialize(value, CliJsonContext.Default.ListString) is null) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（需要 JSON 字符串数组，如 [\"plugin-name\"]）{AnsiStyleEnumConstants.Reset}");
+                    return false;
+                }
+            } catch (System.Text.Json.JsonException) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（需要 JSON 字符串数组，如 [\"plugin-name\"]）{AnsiStyleEnumConstants.Reset}");
+                return false;
+            }
+        }
+
+        // 已知布尔键：非 true/false 写入后运行时解析失败只能静默回落（与 config_set 工具同口径）
+        if (ConfigKeyRegistry.Get(key) is { Type: "boolean" }) {
+            var lower = value.ToLowerInvariant();
+            if (lower is not ("true" or "false")) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（可选: true/false）{AnsiStyleEnumConstants.Reset}");
+                return false;
+            }
+            value = lower;
+        }
+
+        // 已知键且声明了可选值：非法值写进配置后运行时只能静默回落，用户以为改成功了。
+        // 大小写不敏感，写入规范值。
+        if (ConfigKeyRegistry.OptionsOf(key) is { Length: > 0 } options) {
+            var candidate = value;
+            var canonical = options.FirstOrDefault(o => string.Equals(o, candidate, StringComparison.OrdinalIgnoreCase));
+            if (canonical is null) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（可选: {string.Join("/", options)}）{AnsiStyleEnumConstants.Reset}");
+                return false;
+            }
+            value = canonical;
+        }
+        return true;
     }
 
     private static async Task RemoveConfigAsync(ChatCommandContext context, string[] args) {

@@ -294,7 +294,31 @@ public sealed partial class McpToolDispatchGenerator {
     private static void GenerateRegisterAllMethod(StringBuilder sb, List<HandlerInfo> handlers) {
         const int BatchCount = 16;
         var batchSize = (handlers.Count + BatchCount - 1) / BatchCount;
+        EmitRegisterAllHeader(sb);
+        EmitRegisterAllBatches(sb, handlers, batchSize);
 
+        for (var i = 0; i < BatchCount && i * batchSize < handlers.Count; i++) {
+            var start = i * batchSize;
+            var end = Math.Min(start + batchSize, handlers.Count);
+            EmitBatchRegisterMethod(sb, i, start, end, handlers);
+        }
+        sb.AppendLine();
+        sb.AppendLine("    /// <summary>把某个 handler 构建出的工具按名称过滤后并入收集袋。</summary>");
+        sb.AppendLine("    private static void AddBuilt(ConcurrentBag<IToolHandler> handlers, List<IToolHandler> built, Func<string, bool>? toolFilter)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        if (toolFilter is null)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            foreach (var __h in built) handlers.Add(__h);");
+        sb.AppendLine("            return;");
+        sb.AppendLine("        }");
+        sb.AppendLine("        foreach (var __h in built)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            if (toolFilter(__h.Name)) handlers.Add(__h);");
+        sb.AppendLine("        }");
+        sb.AppendLine("    }");
+    }
+
+    private static void EmitRegisterAllHeader(StringBuilder sb) {
         sb.AppendLine($"    public static async Task<IMcpToolRegistry> RegisterAllMcpToolDispatchAsync(");
         sb.AppendLine("        this IMcpToolRegistry registry,");
         sb.AppendLine("        IServiceProvider serviceProvider,");
@@ -311,7 +335,10 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine("        var sw1 = PerfTimer.Start(\"  DI解析+WhenAll\");");
         sb.AppendLine("        var batchTasks = new Task[]");
         sb.AppendLine("        {");
+    }
 
+    private static void EmitRegisterAllBatches(StringBuilder sb, List<HandlerInfo> handlers, int batchSize) {
+        const int BatchCount = 16;
         for (var i = 0; i < BatchCount && i * batchSize < handlers.Count; i++) {
             sb.AppendLine($"            Task.Run(() => BatchRegister{i}(allHandlers, serviceProvider, cancellationToken, toolFilter), cancellationToken),");
         }
@@ -340,40 +367,21 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine();
         sb.AppendLine("        return registry;");
         sb.AppendLine("    }");
+    }
 
-        for (var i = 0; i < BatchCount && i * batchSize < handlers.Count; i++) {
-            var start = i * batchSize;
-            var end = Math.Min(start + batchSize, handlers.Count);
-
-            sb.AppendLine();
-            sb.AppendLine($"    private static void BatchRegister{i}(");
-            sb.AppendLine("        ConcurrentBag<IToolHandler> handlers,");
-            sb.AppendLine("        IServiceProvider serviceProvider,");
-            sb.AppendLine("        CancellationToken cancellationToken,");
-            sb.AppendLine("        Func<string, bool>? toolFilter)");
-            sb.AppendLine("    {");
-
-            for (var j = start; j < end; j++) {
-                var handler = handlers[j];
-                sb.AppendLine($"        AddBuilt(handlers, BuildHandler{handler.BindingIndex}(serviceProvider, cancellationToken), toolFilter);");
-            }
-
-            sb.AppendLine("    }");
-        }
-
+    private static void EmitBatchRegisterMethod(
+        StringBuilder sb, int index, int start, int end, List<HandlerInfo> handlers) {
         sb.AppendLine();
-        sb.AppendLine("    /// <summary>把某个 handler 构建出的工具按名称过滤后并入收集袋。</summary>");
-        sb.AppendLine("    private static void AddBuilt(ConcurrentBag<IToolHandler> handlers, List<IToolHandler> built, Func<string, bool>? toolFilter)");
+        sb.AppendLine($"    private static void BatchRegister{index}(");
+        sb.AppendLine("        ConcurrentBag<IToolHandler> handlers,");
+        sb.AppendLine("        IServiceProvider serviceProvider,");
+        sb.AppendLine("        CancellationToken cancellationToken,");
+        sb.AppendLine("        Func<string, bool>? toolFilter)");
         sb.AppendLine("    {");
-        sb.AppendLine("        if (toolFilter is null)");
-        sb.AppendLine("        {");
-        sb.AppendLine("            foreach (var __h in built) handlers.Add(__h);");
-        sb.AppendLine("            return;");
-        sb.AppendLine("        }");
-        sb.AppendLine("        foreach (var __h in built)");
-        sb.AppendLine("        {");
-        sb.AppendLine("            if (toolFilter(__h.Name)) handlers.Add(__h);");
-        sb.AppendLine("        }");
+        for (var j = start; j < end; j++) {
+            var handler = handlers[j];
+            sb.AppendLine($"        AddBuilt(handlers, BuildHandler{handler.BindingIndex}(serviceProvider, cancellationToken), toolFilter);");
+        }
         sb.AppendLine("    }");
     }
 

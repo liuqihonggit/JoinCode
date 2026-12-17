@@ -70,17 +70,12 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
         if (chunks.Count == 0) return;
 
         var toEmbed = new List<ChunkInfo>();
-        var unchanged = new List<ChunkInfo>();
-
         var hashesSnapshot = Volatile.Read(ref _chunkHashes);
         foreach (var chunk in chunks) {
             ct.ThrowIfCancellationRequested();
             if (hashesSnapshot.TryGetValue(chunk.ChunkId, out var existingHash)
-                && existingHash == chunk.ContentHash) {
-                unchanged.Add(chunk);
-            } else {
-                toEmbed.Add(chunk);
-            }
+                && existingHash == chunk.ContentHash) continue;
+            toEmbed.Add(chunk);
         }
 
         if (toEmbed.Count == 0) {
@@ -89,6 +84,18 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
         }
 
         var dim = _embedModel.Dimensions;
+        var flatVectors = await EmbedChunksFlatAsync(toEmbed, dim, ct).ConfigureAwait(false);
+        var successCount = PersistChunkEmbeddings(toEmbed, flatVectors, dim);
+
+        var newStatus = successCount == toEmbed.Count
+            ? IndexStatus.Ready
+            : successCount > 0
+                ? IndexStatus.Partial
+                : IndexStatus.Error;
+        Interlocked.Exchange(ref _status, (int)newStatus);
+    }
+
+    private async Task<float[]> EmbedChunksFlatAsync(List<ChunkInfo> toEmbed, int dim, CancellationToken ct) {
         var flatVectors = new float[toEmbed.Count * dim];
         try {
             for (var batchStart = 0; batchStart < toEmbed.Count; batchStart += _embedBatchSize) {
@@ -107,16 +114,17 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
             Interlocked.Exchange(ref _status, (int)IndexStatus.Error);
             throw;
         }
+        return flatVectors;
+    }
 
+    private int PersistChunkEmbeddings(List<ChunkInfo> toEmbed, float[] flatVectors, int dim) {
         var successCount = 0;
         var metadataToAdd = new List<(string ChunkId, ChunkMetadata Meta)>(toEmbed.Count);
         var hashesToAdd = new List<(string ChunkId, string Hash)>(toEmbed.Count);
         var fileChunksToAdd = new List<(string FilePath, string ChunkId)>(toEmbed.Count);
 
         for (var i = 0; i < toEmbed.Count; i++) {
-            ct.ThrowIfCancellationRequested();
             var chunk = toEmbed[i];
-
             _ann.Add(chunk.ChunkId, flatVectors.AsSpan(i * dim, dim));
             metadataToAdd.Add((chunk.ChunkId, new ChunkMetadata {
                 ChunkId = chunk.ChunkId,
@@ -146,13 +154,7 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
             vectorsToAdd.Add((toEmbed[i].ChunkId, flatVectors.AsSpan(i * dim, dim).ToArray()));
         }
         CasBulkUpdateVectors(vectorsToAdd);
-
-        var newStatus = successCount == toEmbed.Count
-            ? IndexStatus.Ready
-            : successCount > 0
-                ? IndexStatus.Partial
-                : IndexStatus.Error;
-        Interlocked.Exchange(ref _status, (int)newStatus);
+        return successCount;
     }
 
     /// <summary>

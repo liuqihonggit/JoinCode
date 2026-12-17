@@ -93,6 +93,23 @@ public sealed class ToolExecutionPolicy {
         if (string.IsNullOrWhiteSpace(yaml))
             throw new InvalidOperationException($"执行语义注册表 '{source}' 为空");
 
+        var root = LoadRootMapping(yaml, source);
+        ValidateSchemaVersion(root, source);
+
+        var defaultExecution = ToolExecutionClass.Sync;
+        var defaultBudget = TimeSpan.Zero;
+        ReadDefaults(root, source, ref defaultExecution, ref defaultBudget);
+
+        var groupExecution = new Dictionary<string, ToolExecutionClass>(StringComparer.Ordinal);
+        var groupBudget = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
+        var toolExecution = new Dictionary<string, ToolExecutionClass>(StringComparer.Ordinal);
+        var toolBudget = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
+        ReadGroups(root, source, defaultExecution, defaultBudget, groupExecution, groupBudget, toolExecution, toolBudget);
+        ValidateBudgets(source, groupExecution, groupBudget, toolExecution, toolBudget);
+        return new ToolExecutionPolicy(defaultExecution, defaultBudget, groupExecution, groupBudget, toolExecution, toolBudget);
+    }
+
+    private static YamlMappingNode LoadRootMapping(string yaml, string source) {
         var stream = new YamlStream();
         try {
             stream.Load(new StringReader(yaml));
@@ -101,30 +118,32 @@ public sealed class ToolExecutionPolicy {
         }
         if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root)
             throw new InvalidOperationException($"执行语义注册表 '{source}' 根节点必须是 mapping");
+        return root;
+    }
 
+    private static void ValidateSchemaVersion(YamlMappingNode root, string source) {
         // schema_version 必填：没有版本号的注册表一旦被旧版解析器读到，会静默退化成本 ADR 之前的行为。
         var schemaVersion = ReadScalar(root, "schema_version");
         if (string.IsNullOrWhiteSpace(schemaVersion))
             throw new InvalidOperationException($"执行语义注册表 '{source}' 缺少 schema_version");
         if (!int.TryParse(schemaVersion, out var parsedVersion) || parsedVersion != 1)
             throw new InvalidOperationException($"执行语义注册表 '{source}' schema_version 只支持 1，实际为 '{schemaVersion}'");
+    }
 
-        var defaultExecution = ToolExecutionClass.Sync;
-        var defaultBudget = TimeSpan.Zero;
-        if (ReadMapping(root, "defaults") is { } defaults) {
-            var rawDefaultExecution = ReadScalar(defaults, "execution");
-            if (!string.IsNullOrWhiteSpace(rawDefaultExecution))
-                defaultExecution = ParseClass(rawDefaultExecution, source, "defaults");
-            var rawDefaultBudget = ReadScalar(defaults, "sync_budget_seconds");
-            if (!string.IsNullOrWhiteSpace(rawDefaultBudget))
-                defaultBudget = ParseSeconds(rawDefaultBudget, source, "defaults");
-        }
+    private static void ReadDefaults(YamlMappingNode root, string source, ref ToolExecutionClass defaultExecution, ref TimeSpan defaultBudget) {
+        if (ReadMapping(root, "defaults") is not { } defaults) return;
+        var rawDefaultExecution = ReadScalar(defaults, "execution");
+        if (!string.IsNullOrWhiteSpace(rawDefaultExecution))
+            defaultExecution = ParseClass(rawDefaultExecution, source, "defaults");
+        var rawDefaultBudget = ReadScalar(defaults, "sync_budget_seconds");
+        if (!string.IsNullOrWhiteSpace(rawDefaultBudget))
+            defaultBudget = ParseSeconds(rawDefaultBudget, source, "defaults");
+    }
 
-        var groupExecution = new Dictionary<string, ToolExecutionClass>(StringComparer.Ordinal);
-        var groupBudget = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
-        var toolExecution = new Dictionary<string, ToolExecutionClass>(StringComparer.Ordinal);
-        var toolBudget = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
-
+    private static void ReadGroups(
+        YamlMappingNode root, string source, ToolExecutionClass defaultExecution, TimeSpan defaultBudget,
+        Dictionary<string, ToolExecutionClass> groupExecution, Dictionary<string, TimeSpan> groupBudget,
+        Dictionary<string, ToolExecutionClass> toolExecution, Dictionary<string, TimeSpan> toolBudget) {
         foreach (var groupNode in ReadSequence(root, "groups").OfType<YamlMappingNode>()) {
             var groupId = ReadScalar(groupNode, "id");
             if (string.IsNullOrWhiteSpace(groupId))
@@ -141,30 +160,39 @@ public sealed class ToolExecutionPolicy {
             if (!string.IsNullOrWhiteSpace(rawGroupBudget))
                 groupLevelBudget = ParseSeconds(rawGroupBudget, source, $"组 '{groupId}'");
             groupBudget[groupId] = groupLevelBudget;
-
-            foreach (var toolNode in ReadSequence(groupNode, "tools").OfType<YamlMappingNode>()) {
-                var toolId = ReadScalar(toolNode, "id");
-                if (string.IsNullOrWhiteSpace(toolId))
-                    throw new InvalidOperationException($"执行语义注册表 '{source}' 组 '{groupId}' 存在缺少 id 的工具");
-                var key = BuildKey(groupId, toolId);
-                if (toolExecution.ContainsKey(key))
-                    throw new InvalidOperationException($"执行语义注册表 '{source}' 组 '{groupId}' 工具 '{toolId}' 重复登记");
-
-                var toolClass = groupClass;
-                var rawToolExecution = ReadScalar(toolNode, "execution");
-                if (!string.IsNullOrWhiteSpace(rawToolExecution))
-                    toolClass = ParseClass(rawToolExecution, source, $"工具 '{groupId}/{toolId}'");
-                toolExecution[key] = toolClass;
-
-                // 工具级预算缺省继承组级：只写 execution 覆盖也能拿到合理的等待上界。
-                var toolLevelBudget = groupLevelBudget;
-                var rawToolBudget = ReadScalar(toolNode, "sync_budget_seconds");
-                if (!string.IsNullOrWhiteSpace(rawToolBudget))
-                    toolLevelBudget = ParseSeconds(rawToolBudget, source, $"工具 '{groupId}/{toolId}'");
-                toolBudget[key] = toolLevelBudget;
-            }
+            ReadTools(source, groupId, groupClass, groupLevelBudget, groupNode, toolExecution, toolBudget);
         }
+    }
 
+    private static void ReadTools(
+        string source, string groupId, ToolExecutionClass groupClass, TimeSpan groupLevelBudget, YamlMappingNode groupNode,
+        Dictionary<string, ToolExecutionClass> toolExecution, Dictionary<string, TimeSpan> toolBudget) {
+        foreach (var toolNode in ReadSequence(groupNode, "tools").OfType<YamlMappingNode>()) {
+            var toolId = ReadScalar(toolNode, "id");
+            if (string.IsNullOrWhiteSpace(toolId))
+                throw new InvalidOperationException($"执行语义注册表 '{source}' 组 '{groupId}' 存在缺少 id 的工具");
+            var key = BuildKey(groupId, toolId);
+            if (toolExecution.ContainsKey(key))
+                throw new InvalidOperationException($"执行语义注册表 '{source}' 组 '{groupId}' 工具 '{toolId}' 重复登记");
+
+            var toolClass = groupClass;
+            var rawToolExecution = ReadScalar(toolNode, "execution");
+            if (!string.IsNullOrWhiteSpace(rawToolExecution))
+                toolClass = ParseClass(rawToolExecution, source, $"工具 '{groupId}/{toolId}'");
+            toolExecution[key] = toolClass;
+
+            // 工具级预算缺省继承组级：只写 execution 覆盖也能拿到合理的等待上界。
+            var toolLevelBudget = groupLevelBudget;
+            var rawToolBudget = ReadScalar(toolNode, "sync_budget_seconds");
+            if (!string.IsNullOrWhiteSpace(rawToolBudget))
+                toolLevelBudget = ParseSeconds(rawToolBudget, source, $"工具 '{groupId}/{toolId}'");
+            toolBudget[key] = toolLevelBudget;
+        }
+    }
+
+    private static void ValidateBudgets(
+        string source, Dictionary<string, ToolExecutionClass> groupExecution, Dictionary<string, TimeSpan> groupBudget,
+        Dictionary<string, ToolExecutionClass> toolExecution, Dictionary<string, TimeSpan> toolBudget) {
         // 预算存在性校验：bounded/backend 没有上界等于"永远在前台等"，与登记意图相反，必须报错。
         // 这里刻意不提供全局默认预算 —— 有默认值就永远查不出"忘了写"，而忘了写恰恰是最常见的错。
         foreach (var pair in groupExecution) {
@@ -179,8 +207,6 @@ public sealed class ToolExecutionPolicy {
                 throw new InvalidOperationException(
                     $"执行语义注册表 '{source}' 工具 '{pair.Key}' 登记为 {Format(pair.Value)} 但未显式声明 sync_budget_seconds");
         }
-
-        return new ToolExecutionPolicy(defaultExecution, defaultBudget, groupExecution, groupBudget, toolExecution, toolBudget);
     }
 
     /// <summary>

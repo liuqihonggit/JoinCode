@@ -28,22 +28,12 @@ public sealed partial class ServiceRegistrationGenerator {
         if (manifestFiles.IsDefaultOrEmpty) return ImmutableArray<ServiceRegistrationInfo>.Empty;
 
         var results = new List<ServiceRegistrationInfo>();
-
         foreach (var file in manifestFiles.OrderBy(static f => f.FileName, StringComparer.Ordinal)) {
             foreach (var part in file.Parts) {
                 if (!part.Id.StartsWith(ServicePartPrefix, StringComparison.Ordinal)) continue;
-                if (part.EnvSwitch is not null) {
-                    var envSwitch = BuildEnvSwitchRegistration(
-                        compilation, part, file.FileName, assemblyName, filterByCurrentAssembly, diagnostics);
-                    if (envSwitch is not null) envSwitches.Add(envSwitch);
-                    continue;
-                }
-                if (part.Factory is not null || part.Instance is not null) {
-                    var factoryRegistration = BuildExpressionRegistration(
-                        compilation, part, file.FileName, assemblyName, filterByCurrentAssembly, diagnostics);
-                    if (factoryRegistration is not null) factories.Add(factoryRegistration);
-                    continue;
-                }
+                if (TryHandleSpecialPart(
+                        compilation, part, file.FileName, assemblyName, filterByCurrentAssembly,
+                        diagnostics, factories, envSwitches)) continue;
                 if (part.Type is null) continue;
                 var shortName = part.Id.Substring(ServicePartPrefix.Length);
                 if (shortName.Length == 0) continue;
@@ -51,59 +41,18 @@ public sealed partial class ServiceRegistrationGenerator {
                 var typeSymbol = compilation.GetTypeByMetadataName(part.Type.Trim());
                 // 解析不到 = 该类型在别的程序集，由能看见它的编译单元负责（ADR 0180 §2.6）。
                 if (typeSymbol is null) continue;
-                // 带场景标签的条目由最小容器显式索取，类型常属于别的程序集，豁免宿主程序集过滤。
-                if (filterByCurrentAssembly && part.Scenarios.Count == 0 && !IsFromCurrentAssembly(typeSymbol, assemblyName)) continue;
-                // 场景条目要能被本编译单元引用：别人的 internal 类型只由它自己的程序集生成，否则生成代码 CS0122。
-                if (part.Scenarios.Count > 0
-                    && !IsFromCurrentAssembly(typeSymbol, assemblyName)
-                    && !IsPubliclyAccessible(typeSymbol)) continue;
+                if (!PassesAssemblyFilter(part, typeSymbol, assemblyName, filterByCurrentAssembly)) continue;
 
                 var implementationName = typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 var location = typeSymbol.Locations.FirstOrDefault();
                 var hasAllowCycle = allowCycleAttr is not null
                     && typeSymbol.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, allowCycleAttr));
-
-                // 后台服务：只有「id 就是实现短名」的条目代表后台服务本体（ADR 0179），
-                // 走 AddHostedService；同一实现若有其它接口条目（如 service/IToolPatrolService），
-                // 仍按普通接口映射注册，不能被 hosted 判定吞掉。
-                var isHostedPart = string.Equals(part.Id, ServicePartPrefix + typeSymbol.Name, StringComparison.Ordinal)
-                    && typeSymbol.AllInterfaces.Any(i =>
-                        string.Equals(i.ToDisplayString(), HostedServiceMetadataName, StringComparison.Ordinal));
-                if (isHostedPart) {
-                    results.Add(new ServiceRegistrationInfo(
-                        implementationName,
-                        typeSymbol.ContainingAssembly?.Name ?? assemblyName,
-                        new List<ServiceRegistration> {
-                            new(IHostedServiceFullName, ParseLifetime(part.Lifetime), part.Id, part.Scenarios)
-                        },
-                        ExtractConstructorDependencies(typeSymbol),
-                        location,
-                        hasAllowCycle));
+                if (IsHostedServicePart(part, typeSymbol)) {
+                    results.Add(BuildHostedRegistration(implementationName, typeSymbol, assemblyName, part, location, hasAllowCycle));
                     continue;
                 }
-
-                string serviceTypeName;
-                if (part.Service is not null) {
-                    var explicitType = compilation.GetTypeByMetadataName(part.Service.Trim());
-                    if (explicitType is null) {
-                        diagnostics.Add(Diagnostic.Create(ManifestServiceNotFoundRule, location ?? Location.None, part.Id, file.FileName, part.Service));
-                        continue;
-                    }
-                    serviceTypeName = explicitType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                } else {
-                    var matches = FindServiceTypeCandidates(typeSymbol, shortName);
-                    if (matches.Count == 0) {
-                        diagnostics.Add(Diagnostic.Create(ManifestInterfaceNotFoundRule, location ?? Location.None, part.Id, file.FileName, typeSymbol.Name));
-                        continue;
-                    }
-                    var picked = PickUniqueServiceType(typeSymbol, matches);
-                    if (picked is null) {
-                        diagnostics.Add(Diagnostic.Create(ManifestAmbiguousInterfaceRule, location ?? Location.None, part.Id, file.FileName, typeSymbol.Name));
-                        continue;
-                    }
-                    serviceTypeName = picked.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                }
-
+                if (!TryResolveServiceTypeName(
+                        compilation, part, file.FileName, typeSymbol, shortName, location, diagnostics, out var serviceTypeName)) continue;
                 results.Add(new ServiceRegistrationInfo(
                     implementationName,
                     typeSymbol.ContainingAssembly?.Name ?? assemblyName,
@@ -113,8 +62,88 @@ public sealed partial class ServiceRegistrationGenerator {
                     hasAllowCycle));
             }
         }
-
         return results.ToImmutableArray();
+    }
+
+    private static bool TryHandleSpecialPart(
+        Compilation compilation, ServiceManifestYaml.Part part, string fileName, string assemblyName,
+        bool filterByCurrentAssembly, List<Diagnostic> diagnostics,
+        List<FactoryRegistrationInfo> factories, List<EnvSwitchRegistrationInfo> envSwitches) {
+        if (part.EnvSwitch is not null) {
+            var envSwitch = BuildEnvSwitchRegistration(
+                compilation, part, fileName, assemblyName, filterByCurrentAssembly, diagnostics);
+            if (envSwitch is not null) envSwitches.Add(envSwitch);
+            return true;
+        }
+        if (part.Factory is not null || part.Instance is not null) {
+            var factoryRegistration = BuildExpressionRegistration(
+                compilation, part, fileName, assemblyName, filterByCurrentAssembly, diagnostics);
+            if (factoryRegistration is not null) factories.Add(factoryRegistration);
+            return true;
+        }
+        return false;
+    }
+
+    private static bool PassesAssemblyFilter(
+        ServiceManifestYaml.Part part, INamedTypeSymbol typeSymbol, string assemblyName, bool filterByCurrentAssembly) {
+        if (filterByCurrentAssembly && part.Scenarios.Count == 0 && !IsFromCurrentAssembly(typeSymbol, assemblyName)) return false;
+        // 场景条目要能被本编译单元引用：别人的 internal 类型只由它自己的程序集生成，否则生成代码 CS0122。
+        if (part.Scenarios.Count > 0
+            && !IsFromCurrentAssembly(typeSymbol, assemblyName)
+            && !IsPubliclyAccessible(typeSymbol)) return false;
+        return true;
+    }
+
+    private static bool IsHostedServicePart(ServiceManifestYaml.Part part, INamedTypeSymbol typeSymbol) {
+        // 后台服务：只有「id 就是实现短名」的条目代表后台服务本体（ADR 0179），
+        // 走 AddHostedService；同一实现若有其它接口条目（如 service/IToolPatrolService），
+        // 仍按普通接口映射注册，不能被 hosted 判定吞掉。
+        return string.Equals(part.Id, ServicePartPrefix + typeSymbol.Name, StringComparison.Ordinal)
+            && typeSymbol.AllInterfaces.Any(i =>
+                string.Equals(i.ToDisplayString(), HostedServiceMetadataName, StringComparison.Ordinal));
+    }
+
+    private static ServiceRegistrationInfo BuildHostedRegistration(
+        string implementationName, INamedTypeSymbol typeSymbol, string assemblyName,
+        ServiceManifestYaml.Part part, Location? location, bool hasAllowCycle) {
+        return new ServiceRegistrationInfo(
+            implementationName,
+            typeSymbol.ContainingAssembly?.Name ?? assemblyName,
+            new List<ServiceRegistration> {
+                new(IHostedServiceFullName, ParseLifetime(part.Lifetime), part.Id, part.Scenarios)
+            },
+            ExtractConstructorDependencies(typeSymbol),
+            location,
+            hasAllowCycle);
+    }
+
+    private static bool TryResolveServiceTypeName(
+        Compilation compilation, ServiceManifestYaml.Part part, string fileName, INamedTypeSymbol typeSymbol,
+        string shortName, Location? location, List<Diagnostic> diagnostics, out string serviceTypeName) {
+        if (part.Service is not null) {
+            var explicitType = compilation.GetTypeByMetadataName(part.Service.Trim());
+            if (explicitType is null) {
+                diagnostics.Add(Diagnostic.Create(ManifestServiceNotFoundRule, location ?? Location.None, part.Id, fileName, part.Service));
+                serviceTypeName = string.Empty;
+                return false;
+            }
+            serviceTypeName = explicitType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            return true;
+        }
+        var matches = FindServiceTypeCandidates(typeSymbol, shortName);
+        if (matches.Count == 0) {
+            diagnostics.Add(Diagnostic.Create(ManifestInterfaceNotFoundRule, location ?? Location.None, part.Id, fileName, typeSymbol.Name));
+            serviceTypeName = string.Empty;
+            return false;
+        }
+        var picked = PickUniqueServiceType(typeSymbol, matches);
+        if (picked is null) {
+            diagnostics.Add(Diagnostic.Create(ManifestAmbiguousInterfaceRule, location ?? Location.None, part.Id, fileName, typeSymbol.Name));
+            serviceTypeName = string.Empty;
+            return false;
+        }
+        serviceTypeName = picked.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        return true;
     }
 
     /// <summary>

@@ -142,7 +142,23 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine();
 
         var accessibility = enumInfo.IsInternal ? "internal" : "public";
+        EmitEnumConstantsClass(sb, enumInfo, accessibility);
+        sb.AppendLine("    /// <summary>");
+        sb.AppendLine($"    /// {enumInfo.Name} 枚举的扩展方法（由源码生成器 EnumMetadataGenerator 生成）");
+        sb.AppendLine("    /// </summary>");
+        sb.AppendLine($"{accessibility} static class {enumInfo.Name}Extensions");
+        sb.AppendLine("{");
+        EmitValueMap(sb, enumInfo);
+        EmitReverseMap(sb, enumInfo);
+        EmitExtensionMethods(sb, enumInfo, accessibility);
+        sb.AppendLine("}");
 
+        var subCmdMembers = enumInfo.Members.Where(m => m.SubCommandInfo is not null).ToList();
+        if (subCmdMembers.Count > 0) GenerateSubCommandHelpText(sb, enumInfo, subCmdMembers);
+        context.AddSource($"{enumInfo.Name}Extensions.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
+    }
+
+    private static void EmitEnumConstantsClass(StringBuilder sb, EnumInfo enumInfo, string accessibility) {
         // 生成 const string 常量类 — 替代手写的 XxxConstants 类
         sb.AppendLine("    /// <summary>");
         sb.AppendLine($"    /// {enumInfo.Name} 枚举成员的字符串值常量（由源码生成器 EnumMetadataGenerator 生成）");
@@ -159,14 +175,9 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         }
         sb.AppendLine("}");
         sb.AppendLine();
+    }
 
-        // 生成扩展方法类
-        sb.AppendLine("    /// <summary>");
-        sb.AppendLine($"    /// {enumInfo.Name} 枚举的扩展方法（由源码生成器 EnumMetadataGenerator 生成）");
-        sb.AppendLine("    /// </summary>");
-        sb.AppendLine($"{accessibility} static class {enumInfo.Name}Extensions");
-        sb.AppendLine("{");
-
+    private static void EmitValueMap(StringBuilder sb, EnumInfo enumInfo) {
         // 正向映射: Enum -> string
         sb.AppendLine($"    private static readonly FrozenDictionary<{enumInfo.FullyQualifiedName}, string> __valueMap = new Dictionary<{enumInfo.FullyQualifiedName}, string>");
         sb.AppendLine("    {");
@@ -175,7 +186,9 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         }
         sb.AppendLine("    }.ToFrozenDictionary();");
         sb.AppendLine();
+    }
 
+    private static void EmitReverseMap(StringBuilder sb, EnumInfo enumInfo) {
         // 反向映射: string -> Enum（含别名）
         sb.AppendLine($"    private static readonly FrozenDictionary<string, {enumInfo.FullyQualifiedName}> __reverseMap = new Dictionary<string, {enumInfo.FullyQualifiedName}>");
         sb.AppendLine("    {");
@@ -187,7 +200,9 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         }
         sb.AppendLine("    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);");
         sb.AppendLine();
+    }
 
+    private static void EmitExtensionMethods(StringBuilder sb, EnumInfo enumInfo, string accessibility) {
         // ToValue 扩展方法
         sb.AppendLine("    /// <summary>");
         sb.AppendLine("    /// 获取枚举成员的字符串值");
@@ -210,16 +225,7 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("    /// </summary>");
         sb.AppendLine($"    {accessibility} static bool IsDefined({enumInfo.FullyQualifiedName} value)");
         sb.AppendLine("        => __valueMap.ContainsKey(value);");
-
-        sb.AppendLine("}");
-
-        // 如果枚举有 [SubCommandInfo] 标注, 生成多级渐进式展开帮助文本类
-        var subCmdMembers = enumInfo.Members.Where(m => m.SubCommandInfo is not null).ToList();
-        if (subCmdMembers.Count > 0) {
-            GenerateSubCommandHelpText(sb, enumInfo, subCmdMembers);
-        }
-
-        context.AddSource($"{enumInfo.Name}Extensions.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
+        sb.AppendLine();
     }
 
     /// <summary>

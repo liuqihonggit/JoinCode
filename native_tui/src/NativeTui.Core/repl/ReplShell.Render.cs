@@ -3,7 +3,7 @@ namespace NativeTui.Core.Repl;
 /// <summary>ReplShell — 渲染与上屏（partial；行为已迁入 RenderController）。</summary>
 public sealed partial class ReplShell
 {
-    private readonly RenderController _render;
+    private RenderController _render;
 
     internal void RenderAndFlush() => _render.RenderAndFlush();
     internal void AdvanceAnimClock() => _render.AdvanceAnimClock();

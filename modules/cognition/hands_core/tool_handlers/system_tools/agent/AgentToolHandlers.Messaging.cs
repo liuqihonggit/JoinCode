@@ -16,124 +16,76 @@ public sealed partial class AgentToolHandlers {
         [McpToolParameter("Message content (plain text or structured JSON)")] string message,
         [McpToolParameter("5-10 word summary preview (required for plain text messages)", Required = false)] string? summary = null,
         CancellationToken cancellationToken = default) {
-        if (string.IsNullOrWhiteSpace(to)) {
-            var recipientDiag = AgentDiagnostics.BuildRecipientEmptyDiagnostic();
-            return ToolResultBuilder.Error()
-                .WithText(recipientDiag.FormattedMessage)
-                .WithDiagnostic(recipientDiag)
-                .Build();
-        }
-
-        if (string.IsNullOrWhiteSpace(message)) {
-            var msgDiag = AgentDiagnostics.BuildMessageEmptyDiagnostic();
-            return ToolResultBuilder.Error()
-                .WithText(msgDiag.FormattedMessage)
-                .WithDiagnostic(msgDiag)
-                .Build();
-        }
-
+        if (ValidateSendInputs(to, message) is { } inputError) return inputError;
         try {
-            // 解析结构化消息 — 对齐 TS SendMessageTool validateInput
             var isStructured = StructuredMessageParser.TryParse(message, out var structuredData);
-
-            // 结构化消息验证 — 对齐 TS validateInput 规则
-            if (isStructured && structuredData is not null) {
-                // 结构化消息不能广播
-                if (to == "*") {
-                    var broadcastDiag = AgentDiagnostics.BuildBroadcastStructuredMessageDiagnostic(structuredData.Type.ToValue());
-                    return ToolResultBuilder.Error()
-                        .WithText(broadcastDiag.FormattedMessage)
-                        .WithDiagnostic(broadcastDiag)
-                        .Build();
-                }
-
-                // shutdown_response 必须发给 team-lead
-                if (structuredData.Type == TeammateMessageType.ShutdownApproved ||
-                    structuredData.Type == TeammateMessageType.ShutdownRejected) {
-                    // 对齐 TS: shutdown_response 必须发给 TEAM_LEAD_NAME
-                    // 此处仅记录日志，不强制阻止（C# 端 team-lead 名称可能不同）
-                    _logger?.LogDebug("Shutdown response sent to {Recipient}", to);
-                }
-            } else {
-                // 纯文本消息验证 — 对齐 TS: summary 推荐但不强制
-                // TS 中 summary 是 "required for plain text messages"，C# 端作为可选参数
-                if (string.IsNullOrEmpty(summary)) {
-                    _logger?.LogWarning("Agent message sent without summary");
-                }
-            }
-
-            // 广播模式: to="*"（仅纯文本消息可到达此处）
-            if (to == "*") {
-                var broadcastResult = await HandleBroadcastAsync(message, summary, cancellationToken).ConfigureAwait(false);
-                return broadcastResult;
-            }
-
-            // 点对点消息 — 传入结构化消息数据
+            if (ValidateMessagePayload(to, message, summary, isStructured, structuredData) is { } payloadError) return payloadError;
+            if (to == "*") return await HandleBroadcastAsync(message, summary, cancellationToken).ConfigureAwait(false);
             var sent = isStructured && structuredData is not null
                 ? await _agentService.SendStructuredMessageAsync(to, structuredData, message, cancellationToken).ConfigureAwait(false)
                 : await _agentService.SendMessageToAgentAsync(to, message, cancellationToken).ConfigureAwait(false);
-
-            if (!sent) {
-                var dryState = await TryLoadDryRunStateAsync(to).ConfigureAwait(false);
-                if (dryState is not null) {
-                    await AppendDryRunMessageAsync(to, message, summary).ConfigureAwait(false);
-                    var dryMsg = summary is not null
-                        ? $"Message sent to {to}: {summary}"
-                        : $"Message sent to {to}";
-                    return ToolResultBuilder.Success().WithText(dryMsg).Build();
-                }
-
-                ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "send_message", false);
-                var sendDiag = AgentDiagnostics.BuildSendMessageFailedDiagnostic(to);
-                return ToolResultBuilder.Error()
-                    .WithText(sendDiag.FormattedMessage)
-                    .WithDiagnostic(sendDiag)
-                    .Build();
-            }
-
+            if (!sent) return await HandleSendFailureAsync(to, message, summary).ConfigureAwait(false);
             ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "send_message", true);
-
-            // 结构化消息的响应格式 — 对齐 TS RequestOutput/ResponseOutput
-            if (isStructured && structuredData is not null) {
-                var typeStr = structuredData.Type.ToValue();
-                return structuredData.Type switch {
-                    TeammateMessageType.ShutdownRequest => ToolResultBuilder.Success()
-                        .WithText($"Shutdown request sent to {to} (request_id: {structuredData.RequestId})")
-                        .Build(),
-                    TeammateMessageType.ShutdownApproved => ToolResultBuilder.Success()
-                        .WithText($"Shutdown approval sent to {to} (request_id: {structuredData.RequestId})")
-                        .Build(),
-                    TeammateMessageType.ShutdownRejected => ToolResultBuilder.Success()
-                        .WithText($"Shutdown rejection sent to {to} (request_id: {structuredData.RequestId})")
-                        .Build(),
-                    TeammateMessageType.PlanApprovalRequest => ToolResultBuilder.Success()
-                        .WithText($"Plan approval request sent to {to}")
-                        .Build(),
-                    TeammateMessageType.PlanApprovalResponse when structuredData.Approve == true => ToolResultBuilder.Success()
-                        .WithText($"Plan approved for {to} (request_id: {structuredData.RequestId})")
-                        .Build(),
-                    TeammateMessageType.PlanApprovalResponse => ToolResultBuilder.Success()
-                        .WithText($"Plan rejected for {to} (request_id: {structuredData.RequestId}){(!string.IsNullOrEmpty(structuredData.Feedback) ? $": {structuredData.Feedback}" : "")}")
-                        .Build(),
-                    _ => ToolResultBuilder.Success()
-                        .WithText($"Structured message ({typeStr}) sent to {to}")
-                        .Build()
-                };
-            }
-
-            var responseText = summary is not null
-                ? $"Message sent to {to}: {summary}"
-                : $"Message sent to {to}";
-            return ToolResultBuilder.Success()
-                .WithText(responseText)
-                .Build();
+            if (isStructured && structuredData is not null) return BuildStructuredSendResponse(to, structuredData);
+            return ToolResultBuilder.Success().WithText(BuildSentText(to, summary)).Build();
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
-            _logger?.LogError(ex, L.T(StringKey.AgentSendMessageFailed));
-            ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "send_message", false);
-            return ToolExceptionDiagnosticHelper.BuildErrorResult("agent_send_message", ex, _logger, "to", to);
+            _logger?.LogError(ex, "Failed to send message to {Recipient}", to);
+            return ToolResultBuilder.Error().WithText($"Failed to send message: {ex.Message}").Build();
         }
+    }
+
+    private static ToolResult? ValidateSendInputs(string to, string message) {
+        if (string.IsNullOrWhiteSpace(to)) {
+            var recipientDiag = AgentDiagnostics.BuildRecipientEmptyDiagnostic();
+            return ToolResultBuilder.Error().WithText(recipientDiag.FormattedMessage).WithDiagnostic(recipientDiag).Build();
+        }
+        if (string.IsNullOrWhiteSpace(message)) {
+            var msgDiag = AgentDiagnostics.BuildMessageEmptyDiagnostic();
+            return ToolResultBuilder.Error().WithText(msgDiag.FormattedMessage).WithDiagnostic(msgDiag).Build();
+        }
+        return null;
+    }
+
+    private ToolResult? ValidateMessagePayload(string to, string message, string? summary, bool isStructured, StructuredMessageData? structuredData) {
+        if (isStructured && structuredData is not null) {
+            if (to == "*") {
+                var broadcastDiag = AgentDiagnostics.BuildBroadcastStructuredMessageDiagnostic(structuredData.Type.ToValue());
+                return ToolResultBuilder.Error().WithText(broadcastDiag.FormattedMessage).WithDiagnostic(broadcastDiag).Build();
+            }
+            if (structuredData.Type is TeammateMessageType.ShutdownApproved or TeammateMessageType.ShutdownRejected)
+                _logger?.LogDebug("Shutdown response sent to {Recipient}", to);
+        } else if (string.IsNullOrEmpty(summary)) {
+            _logger?.LogWarning("Agent message sent without summary");
+        }
+        return null;
+    }
+
+    private async Task<ToolResult> HandleSendFailureAsync(string to, string message, string? summary) {
+        var dryState = await TryLoadDryRunStateAsync(to).ConfigureAwait(false);
+        if (dryState is not null) {
+            await AppendDryRunMessageAsync(to, message, summary).ConfigureAwait(false);
+            return ToolResultBuilder.Success().WithText(BuildSentText(to, summary)).Build();
+        }
+        ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "send_message", false);
+        var sendDiag = AgentDiagnostics.BuildSendMessageFailedDiagnostic(to);
+        return ToolResultBuilder.Error().WithText(sendDiag.FormattedMessage).WithDiagnostic(sendDiag).Build();
+    }
+
+    private static string BuildSentText(string to, string? summary) => summary is not null ? $"Message sent to {to}: {summary}" : $"Message sent to {to}";
+
+    private static ToolResult BuildStructuredSendResponse(string to, StructuredMessageData structuredData) {
+        var typeStr = structuredData.Type.ToValue();
+        return structuredData.Type switch {
+            TeammateMessageType.ShutdownRequest => ToolResultBuilder.Success().WithText($"Shutdown request sent to {to} (request_id: {structuredData.RequestId})").Build(),
+            TeammateMessageType.ShutdownApproved => ToolResultBuilder.Success().WithText($"Shutdown approval sent to {to} (request_id: {structuredData.RequestId})").Build(),
+            TeammateMessageType.ShutdownRejected => ToolResultBuilder.Success().WithText($"Shutdown rejection sent to {to} (request_id: {structuredData.RequestId})").Build(),
+            TeammateMessageType.PlanApprovalRequest => ToolResultBuilder.Success().WithText($"Plan approval request sent to {to}").Build(),
+            TeammateMessageType.PlanApprovalResponse when structuredData.Approve == true => ToolResultBuilder.Success().WithText($"Plan approved for {to} (request_id: {structuredData.RequestId})").Build(),
+            TeammateMessageType.PlanApprovalResponse => ToolResultBuilder.Success().WithText($"Plan rejected for {to} (request_id: {structuredData.RequestId}){(!string.IsNullOrEmpty(structuredData.Feedback) ? $": {structuredData.Feedback}" : "")}").Build(),
+            _ => ToolResultBuilder.Success().WithText($"Structured message ({typeStr}) sent to {to}").Build()
+        };
     }
 
     /// <summary>

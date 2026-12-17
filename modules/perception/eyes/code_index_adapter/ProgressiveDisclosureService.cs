@@ -96,122 +96,81 @@ public sealed partial class ProgressiveDisclosureService : ServiceEntity, IProgr
         sb.AppendLine();
         sb.AppendLine(L.T(StringKey.ProgressiveDisclosureCallGraph));
         sb.AppendLine();
-
         var callers = new List<CallEdge>();
         var callees = new List<CallEdge>();
         var inheritors = new List<DependencyEdge>();
         var dependencies = new List<DependencyEdge>();
-
-        // 并行查询每个符号的4种关系图，收集结果后串行格式化
-        var symbolResults = new (CallEdge[] Callers, CallEdge[] Callees, DependencyEdge[] Inheritors, DependencyEdge[] Dependencies)[symbols.Take(5).Count()];
         var symbolList = symbols.Take(5).ToArray();
+        var symbolResults = await CollectSymbolRelationshipsAsync(symbolList, ct).ConfigureAwait(false);
+        for (var i = 0; i < symbolList.Length; i++) {
+            var s = symbolList[i];
+            var (symCallers, symCallees, symInheritors, symDeps) = symbolResults[i];
+            AppendCallersSection(sb, s.Name, symCallers, callers);
+            AppendCalleesSection(sb, s.Name, symCallees, callees);
+            AppendInheritorsSection(sb, s.Name, symInheritors, inheritors);
+            AppendDependenciesSection(sb, s.Name, symDeps, dependencies);
+        }
+        var content = sb.ToString();
+        return new DisclosureResult {
+            Query = query, Level = DisclosureLevel.Relationships, FormattedContent = content,
+            Symbols = indexResult.Symbols, Callers = callers, Callees = callees,
+            Inheritors = inheritors, Dependencies = dependencies, EstimatedTokens = EstimateTokens(content)
+        };
+    }
 
-        var symbolTasks = symbolList.Select(async (s, idx) => {
+    private async Task<(CallEdge[] Callers, CallEdge[] Callees, DependencyEdge[] Inheritors, DependencyEdge[] Dependencies)[]> CollectSymbolRelationshipsAsync(SymbolInfo[] symbolList, CancellationToken ct) {
+        var results = new (CallEdge[] Callers, CallEdge[] Callees, DependencyEdge[] Inheritors, DependencyEdge[] Dependencies)[symbolList.Length];
+        var tasks = symbolList.Select(async (s, idx) => {
             try {
                 var callersTask = _indexer.CallGraph.GetCallersAsync(s.Name, ct);
                 var calleesTask = _indexer.CallGraph.GetCalleesAsync(s.Name, ct);
                 var inheritorsTask = _indexer.DependencyGraph.GetInheritorsAsync(s.Name, ct);
                 var depsTask = _indexer.DependencyGraph.GetDependenciesAsync(s.Name, ct);
-
                 await Task.WhenAll(callersTask, calleesTask, inheritorsTask, depsTask).ConfigureAwait(false);
-
-                symbolResults[idx] = (
+                results[idx] = (
                     (await callersTask.ConfigureAwait(false)).ToArray(),
                     (await calleesTask.ConfigureAwait(false)).ToArray(),
                     (await inheritorsTask.ConfigureAwait(false)).ToArray(),
-                    (await depsTask.ConfigureAwait(false)).ToArray()
-                );
+                    (await depsTask.ConfigureAwait(false)).ToArray());
             } catch (Exception ex) {
                 _logger?.LogWarning(ex, L.T(StringKey.ProgressiveDisclosureRelationshipFailed), s.Name);
-                symbolResults[idx] = ([], [], [], []);
+                results[idx] = ([], [], [], []);
             }
         }).ToArray();
+        await Task.WhenAll(tasks).ConfigureAwait(false);
+        return results;
+    }
 
-        await Task.WhenAll(symbolTasks).ConfigureAwait(false);
+    private static void AppendCallersSection(StringBuilder sb, string symbolName, CallEdge[] symCallers, List<CallEdge> callers) {
+        if (symCallers.Length == 0) return;
+        sb.Append("### ").Append(symbolName).Append(L.T(StringKey.ProgressiveDisclosureCallers));
+        foreach (var caller in symCallers.Take(10))
+            sb.Append("- `").Append(caller.CallerSymbol).Append("` (").Append(caller.CallSiteFilePath).Append(':').Append(caller.CallSiteLine).AppendLine(")");
+        callers.AddRange(symCallers);
+    }
 
-        // 串行格式化输出（StringBuilder 非线程安全）
-        for (var i = 0; i < symbolList.Length; i++) {
-            var s = symbolList[i];
-            var (symCallers, symCallees, symInheritors, symDeps) = symbolResults[i];
+    private static void AppendCalleesSection(StringBuilder sb, string symbolName, CallEdge[] symCallees, List<CallEdge> callees) {
+        if (symCallees.Length == 0) return;
+        sb.Append("### ").Append(symbolName).Append(L.T(StringKey.ProgressiveDisclosureCallees));
+        foreach (var callee in symCallees.Take(10))
+            sb.Append("- `").Append(callee.CalleeSymbol).Append("` (").Append(callee.CallSiteFilePath).Append(':').Append(callee.CallSiteLine).AppendLine(")");
+        callees.AddRange(symCallees);
+    }
 
-            if (symCallers.Length > 0) {
-                sb.Append("### ");
-                sb.Append(s.Name);
-                sb.Append(L.T(StringKey.ProgressiveDisclosureCallers));
-                foreach (var caller in symCallers.Take(10)) {
-                    sb.Append("- `");
-                    sb.Append(caller.CallerSymbol);
-                    sb.Append("` (");
-                    sb.Append(caller.CallSiteFilePath);
-                    sb.Append(':');
-                    sb.Append(caller.CallSiteLine);
-                    sb.AppendLine(")");
-                }
+    private static void AppendInheritorsSection(StringBuilder sb, string symbolName, DependencyEdge[] symInheritors, List<DependencyEdge> inheritors) {
+        if (symInheritors.Length == 0) return;
+        sb.Append("### ").Append(symbolName).Append(L.T(StringKey.ProgressiveDisclosureInheritors));
+        foreach (var inh in symInheritors.Take(10))
+            sb.Append("- `").Append(inh.TargetSymbol).Append("` (").Append(inh.DependencyKind).AppendLine(")");
+        inheritors.AddRange(symInheritors);
+    }
 
-                callers.AddRange(symCallers);
-            }
-
-            if (symCallees.Length > 0) {
-                sb.Append("### ");
-                sb.Append(s.Name);
-                sb.Append(L.T(StringKey.ProgressiveDisclosureCallees));
-                foreach (var callee in symCallees.Take(10)) {
-                    sb.Append("- `");
-                    sb.Append(callee.CalleeSymbol);
-                    sb.Append("` (");
-                    sb.Append(callee.CallSiteFilePath);
-                    sb.Append(':');
-                    sb.Append(callee.CallSiteLine);
-                    sb.AppendLine(")");
-                }
-
-                callees.AddRange(symCallees);
-            }
-
-            if (symInheritors.Length > 0) {
-                sb.Append("### ");
-                sb.Append(s.Name);
-                sb.Append(L.T(StringKey.ProgressiveDisclosureInheritors));
-                foreach (var inh in symInheritors.Take(10)) {
-                    sb.Append("- `");
-                    sb.Append(inh.TargetSymbol);
-                    sb.Append("` (");
-                    sb.Append(inh.DependencyKind);
-                    sb.AppendLine(")");
-                }
-
-                inheritors.AddRange(symInheritors);
-            }
-
-            if (symDeps.Length > 0) {
-                sb.Append("### ");
-                sb.Append(s.Name);
-                sb.Append(L.T(StringKey.ProgressiveDisclosureDependencies));
-                foreach (var dep in symDeps.Take(10)) {
-                    sb.Append("- `");
-                    sb.Append(dep.TargetSymbol);
-                    sb.Append("` (");
-                    sb.Append(dep.DependencyKind);
-                    sb.AppendLine(")");
-                }
-
-                dependencies.AddRange(symDeps);
-            }
-        }
-
-        var content = sb.ToString();
-
-        return new DisclosureResult {
-            Query = query,
-            Level = DisclosureLevel.Relationships,
-            FormattedContent = content,
-            Symbols = indexResult.Symbols,
-            Callers = callers,
-            Callees = callees,
-            Inheritors = inheritors,
-            Dependencies = dependencies,
-            EstimatedTokens = EstimateTokens(content)
-        };
+    private static void AppendDependenciesSection(StringBuilder sb, string symbolName, DependencyEdge[] symDeps, List<DependencyEdge> dependencies) {
+        if (symDeps.Length == 0) return;
+        sb.Append("### ").Append(symbolName).Append(L.T(StringKey.ProgressiveDisclosureDependencies));
+        foreach (var dep in symDeps.Take(10))
+            sb.Append("- `").Append(dep.TargetSymbol).Append("` (").Append(dep.DependencyKind).AppendLine(")");
+        dependencies.AddRange(symDeps);
     }
 
     private async Task<DisclosureResult> BuildSourceLevelAsync(string query, IReadOnlyList<SymbolInfo> symbols, CancellationToken ct) {

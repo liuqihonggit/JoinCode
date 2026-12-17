@@ -1146,7 +1146,27 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
     public async ValueTask DisposeAsync() {
         if (_disposed) return;
         _disposed = true;
+        UnsubscribeProcessEvents();
+        if (_processManager is not null) {
+            await _processManager.DisposeSafeAsync(_logger);
+            _processManager = null;
+        }
+        await StopProcessAsync(_mockServerProcess, "MockServer");
+        _mockServerProcess = null;
+        await StopProcessAsync(_mcpMockServerProcess, "Mcp.MockServer");
+        _mcpMockServerProcess = null;
+        CleanupDirectory(_mockServerConfigDir, "MockServer 配置目录");
+        if (_mockServerConfigDir is not null) { _mockServerConfigDir = null; _configFilePath = null; }
+        if (_stateFilePath is not null) {
+            CleanupDirectory(_fs.GetDirectoryName(_stateFilePath), "状态文件");
+            _stateFilePath = null;
+        }
+        if (_dumpDir is not null) { CleanupDirectory(_dumpDir, "dump目录"); _dumpDir = null; }
+        CleanupAgentWorktrees();
+        _loggerFactory.Dispose();
+    }
 
+    private void UnsubscribeProcessEvents() {
         if (_mockServerProcess is not null) {
             if (_onMockOutput is not null) _mockServerProcess.OutputDataReceived -= _onMockOutput;
             if (_onMockError is not null) _mockServerProcess.ErrorDataReceived -= _onMockError;
@@ -1155,118 +1175,59 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
             if (_onMcpMockOutput is not null) _mcpMockServerProcess.OutputDataReceived -= _onMcpMockOutput;
             if (_onMcpMockError is not null) _mcpMockServerProcess.ErrorDataReceived -= _onMcpMockError;
         }
+    }
 
-        if (_processManager is not null) {
-            await _processManager.DisposeSafeAsync(_logger);
-            _processManager = null;
-        }
-
-        if (_mockServerProcess is not null) {
-            try {
-                if (!_mockServerProcess.HasExited) {
-                    _logger.LogInformation("[DualRoleRunner] 停止 MockServer 进程 (PID={Pid})", _mockServerProcess.Id);
-                    _mockServerProcess.Kill(entireProcessTree: true);
-                    await _mockServerProcess.WaitForExitAsync(CancellationToken.None);
-                }
-                _mockServerProcess.Dispose();
-            } catch (Exception ex) {
-                _logger.LogDebug(ex, "[DualRoleRunner] 停止 MockServer 进程时异常");
+    private async Task<Process?> StopProcessAsync(Process? process, string label) {
+        if (process is null) return null;
+        try {
+            if (!process.HasExited) {
+                _logger.LogInformation("[DualRoleRunner] 停止 {Label} 进程 (PID={Pid})", label, process.Id);
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(CancellationToken.None);
             }
-            _mockServerProcess = null;
+            process.Dispose();
+        } catch (Exception ex) {
+            _logger.LogDebug(ex, "[DualRoleRunner] 停止 {Label} 进程时异常", label);
         }
+        return null;
+    }
 
-        if (_mcpMockServerProcess is not null) {
-            try {
-                if (!_mcpMockServerProcess.HasExited) {
-                    _logger.LogInformation("[DualRoleRunner] 停止 Mcp.MockServer 进程 (PID={Pid})", _mcpMockServerProcess.Id);
-                    _mcpMockServerProcess.Kill(entireProcessTree: true);
-                    await _mcpMockServerProcess.WaitForExitAsync(CancellationToken.None);
-                }
-                _mcpMockServerProcess.Dispose();
-            } catch (Exception ex) {
-                _logger.LogDebug(ex, "[DualRoleRunner] 停止 Mcp.MockServer 进程时异常");
+    private void CleanupDirectory(string? directory, string label) {
+        if (directory is null) return;
+        try {
+            if (_fs.DirectoryExists(directory)) {
+                foreach (var f in _fs.GetFiles(directory, "*", SearchOption.TopDirectoryOnly)) _fs.DeleteFile(f);
+                _fs.DeleteDirectory(directory);
             }
-            _mcpMockServerProcess = null;
+        } catch (Exception ex) {
+            _logger.LogDebug(ex, "[DualRoleRunner] 清理 {Label} 时异常", label);
         }
+    }
 
-        if (_mockServerConfigDir is not null) {
-            try {
-                if (_fs.DirectoryExists(_mockServerConfigDir)) {
-                    foreach (var f in _fs.GetFiles(_mockServerConfigDir, "*", SearchOption.TopDirectoryOnly)) {
-                        _fs.DeleteFile(f);
-                    }
-                    _fs.DeleteDirectory(_mockServerConfigDir);
-                }
-            } catch (Exception ex) {
-                _logger.LogDebug(ex, "[DualRoleRunner] 清理 MockServer 配置目录时异常");
-            }
-            _mockServerConfigDir = null;
-            _configFilePath = null;
-        }
-
-        if (_stateFilePath is not null) {
-            try {
-                var dir = _fs.GetDirectoryName(_stateFilePath);
-                if (dir is not null && _fs.DirectoryExists(dir)) {
-                    foreach (var f in _fs.GetFiles(dir, "*", SearchOption.TopDirectoryOnly)) {
-                        _fs.DeleteFile(f);
-                    }
-                    _fs.DeleteDirectory(dir);
-                }
-            } catch (Exception ex) {
-                _logger.LogDebug(ex, "[DualRoleRunner] 清理状态文件时异常");
-            }
-            _stateFilePath = null;
-        }
-
-        if (_dumpDir is not null) {
-            try {
-                if (_fs.DirectoryExists(_dumpDir)) {
-                    foreach (var f in _fs.GetFiles(_dumpDir, "*", SearchOption.TopDirectoryOnly)) {
-                        _fs.DeleteFile(f);
-                    }
-                    _fs.DeleteDirectory(_dumpDir);
-                }
-            } catch (Exception ex) {
-                _logger.LogDebug(ex, "[DualRoleRunner] 清理dump目录时异常");
-            }
-            _dumpDir = null;
-        }
-
-        // 清理 jcc.exe 创建的 agent worktree（agent_stop 故意保留，E2E 测试结束后强制回收）
+    private void CleanupAgentWorktrees() {
         try {
             var listPsi = new ProcessStartInfo {
-                FileName = "git",
-                Arguments = "worktree list --porcelain",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
+                FileName = "git", Arguments = "worktree list --porcelain", RedirectStandardOutput = true,
+                UseShellExecute = false, CreateNoWindow = true
             };
             using var listProc = Process.Start(listPsi);
-            if (listProc is not null) {
-                var wtOutput = listProc.StandardOutput.ReadToEnd();
-                listProc.WaitForExit(5000);
-                foreach (var line in wtOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
-                    if (line.StartsWith("worktree ", StringComparison.Ordinal) && line.Contains("agent-", StringComparison.Ordinal)) {
-                        var wtPath = line["worktree ".Length..].Trim();
-                        _logger.LogInformation("[DualRoleRunner] 清理残留 agent worktree: {Path}", wtPath);
-                        var removePsi = new ProcessStartInfo {
-                            FileName = "git",
-                            Arguments = $"worktree remove --force \"{wtPath}\"",
-                            UseShellExecute = false,
-                            CreateNoWindow = true,
-                            RedirectStandardError = true
-                        };
-                        using var removeProc = Process.Start(removePsi);
-                        removeProc?.WaitForExit(5000);
-                    }
-                }
+            if (listProc is null) return;
+            var wtOutput = listProc.StandardOutput.ReadToEnd();
+            listProc.WaitForExit(5000);
+            foreach (var line in wtOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
+                if (!line.StartsWith("worktree ", StringComparison.Ordinal) || !line.Contains("agent-", StringComparison.Ordinal)) continue;
+                var wtPath = line["worktree ".Length..].Trim();
+                _logger.LogInformation("[DualRoleRunner] 清理残留 agent worktree: {Path}", wtPath);
+                var removePsi = new ProcessStartInfo {
+                    FileName = "git", Arguments = $"worktree remove --force \"{wtPath}\"",
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
+                };
+                using var removeProc = Process.Start(removePsi);
+                removeProc?.WaitForExit(5000);
             }
         } catch (Exception ex) {
             _logger.LogDebug(ex, "[DualRoleRunner] 清理 agent worktree 时异常");
         }
-
-        _loggerFactory.Dispose();
     }
 
 }

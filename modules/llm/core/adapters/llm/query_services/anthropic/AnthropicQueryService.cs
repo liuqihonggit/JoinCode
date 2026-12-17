@@ -222,127 +222,112 @@ public sealed partial class AnthropicQueryService : QueryServiceBase {
         [EnumeratorCancellation] CancellationToken cancellationToken) {
         var json = JsonSerializer.Serialize(request, AnthropicJsonContext.Default.AnthropicMessagesRequest);
         var endpoint = GetChatEndpoint(Config);
-
         Logger?.LogDebug("[WIRE] Anthropic 流式请求体字节数={Bytes} | tools={ToolCount} | tool_groups={GroupCount}",
             Encoding.UTF8.GetByteCount(json), request.Tools?.Count ?? 0, request.ToolGroups?.Count ?? 0);
-
-        var response = await SendWithResilienceAsync(json, endpoint, "LLM.Anthropic.StreamingChatCompletion", cancellationToken,
-            HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-
+        var response = await SendWithResilienceAsync(json, endpoint, "LLM.Anthropic.StreamingChatCompletion", cancellationToken, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
         await response.EnsureSuccessWithBodyAsync(cancellationToken).ConfigureAwait(false);
-
         ExtractRateLimitHeaders(response);
-
         var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var reader = stream.AsUtf8Reader();
-
-        var messageId = string.Empty;
-        var modelName = string.Empty;
-        var toolCallAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
-        var serverToolUseTracker = new Dictionary<int, (string ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)>();
-
-        FrozenDictionary<string, JsonElement>? textDeltaMetadata = null;
-        FrozenDictionary<string, JsonElement>? thinkingDeltaMetadata = null;
-
-        string? descRequestContent = null;
-        var descRequestAccumulator = new StringBuilder();
+        var state = new AnthropicStreamState();
         string? line;
         while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null) {
             if (cancellationToken.IsCancellationRequested) yield break;
             if (string.IsNullOrWhiteSpace(line)) continue;
-
-            if (line.StartsWith("event: ")) {
-                continue;
-            }
-
+            if (line.StartsWith("event: ")) continue;
             if (!line.StartsWith("data: ")) continue;
-
             var data = line[6..];
             AnthropicStreamingEvent? evt;
-            try {
-                evt = RelaxedJsonSerializer.Deserialize(data, AnthropicJsonContext.Default.AnthropicStreamingEvent);
-            } catch (JsonException) {
-                continue;
-            }
-
+            try { evt = RelaxedJsonSerializer.Deserialize(data, AnthropicJsonContext.Default.AnthropicStreamingEvent); }
+            catch (JsonException) { continue; }
             if (evt == null) continue;
-
-            switch (evt.Type) {
-                case AnthropicStreamingEventType.MessageStart:
-                if (evt.Message != null) {
-                    messageId = evt.Message.Id;
-                    modelName = evt.Message.Model;
-                    (textDeltaMetadata, thinkingDeltaMetadata) = BuildMessageStartMetadata(messageId, modelName);
-                }
-                break;
-
-                case AnthropicStreamingEventType.ContentBlockStart:
-                if (evt.ContentBlock != null && evt.Index.HasValue) {
-                    var idx = evt.Index.Value;
-                    if (evt.ContentBlock.Type == AnthropicContentBlockType.ToolUse) {
-                        toolCallAccumulator[idx] = (
-                            evt.ContentBlock.Id ?? "",
-                            evt.ContentBlock.Name ?? "",
-                            new StringBuilder()
-                        );
-                    } else if (evt.ContentBlock.Type == AnthropicContentBlockType.ServerToolUse) {
-                        var serverToolUseId = evt.ContentBlock.Id ?? "";
-                        serverToolUseTracker[idx] = (serverToolUseId, null, new StringBuilder(), 0);
-
-                        var metadata = BuildServerToolUseStartMetadata(messageId, modelName, serverToolUseId, evt.ContentBlock.Name ?? "");
-                        yield return new StreamEvent(MessageRole.Assistant, string.Empty, modelName, metadata, data);
-                    } else if (evt.ContentBlock.Type == AnthropicContentBlockType.WebSearchToolResult) {
-                        var searchMetadata = BuildWebSearchResultMetadata(evt.ContentBlock, messageId, modelName);
-                        yield return new StreamEvent(MessageRole.Assistant, string.Empty, modelName, searchMetadata, data);
-                    } else if (evt.ContentBlock.Type == AnthropicContentBlockType.RedactedThinking) {
-                        // TASK069 #18 — 服务端脱敏思考块：无 thinking 文本，发标记事件供 UI 渲染
-                        // "✻ Thinking…" 存根（对齐基准 AssistantRedactedThinkingMessage）
-                        var redactedMetadata = BuildRedactedThinkingMetadata(messageId, modelName);
-                        yield return new StreamEvent(MessageRole.Assistant, string.Empty, modelName, redactedMetadata, data);
-                    }
-                }
-                break;
-
-                case AnthropicStreamingEventType.ContentBlockDelta:
-                if (evt.Delta == null || !evt.Index.HasValue) break; {
-                    var idx = evt.Index.Value;
-                    var delta = evt.Delta;
-
-                    if (delta.Type == AnthropicDeltaType.ThinkingDelta && delta.Thinking != null) {
-                        yield return new StreamEvent(MessageRole.Assistant, delta.Thinking, modelName, thinkingDeltaMetadata, data);
-                    } else if (delta.Type == AnthropicDeltaType.TextDelta && delta.Text != null) {
-                        descRequestAccumulator.Append(delta.Text);
-                        var accumulated = descRequestAccumulator.ToString();
-                        if (kernel != null && IsToolDescriptionRequestComplete(accumulated)) {
-                            descRequestContent = accumulated;
-                            break;
-                        }
-                        yield return new StreamEvent(MessageRole.Assistant, delta.Text, modelName, textDeltaMetadata, data);
-                    } else if (delta.Type == AnthropicDeltaType.InputJsonDelta && delta.PartialJson != null) {
-                        var queryUpdateEvent = TryBuildQueryUpdateStreamEvent(
-                            idx, delta, toolCallAccumulator, serverToolUseTracker, messageId, modelName);
-                        if (queryUpdateEvent is not null) {
-                            yield return queryUpdateEvent;
-                        }
-                    }
-                }
-                break;
-
-                case AnthropicStreamingEventType.MessageDelta:
-                if (evt.Delta?.StopReason != null || evt.Usage != null) {
-                    var metadata = BuildMessageDeltaMetadata(messageId, modelName, evt.Delta, evt.Usage, toolCallAccumulator);
-                    yield return new StreamEvent(MessageRole.Assistant, string.Empty, modelName, metadata, data);
-                }
-                break;
-
-                case AnthropicStreamingEventType.MessageStop:
-                yield break;
-            }
-
-            if (descRequestContent is not null) break;
+            foreach (var streamEvent in ProcessAnthropicEvent(evt, data, state, kernel)) yield return streamEvent;
+            if (state.MessageStopped) yield break;
+            if (state.DescRequestContent is not null) break;
         }
+        descRequest.Content = state.DescRequestContent;
+    }
 
-        descRequest.Content = descRequestContent;
+    private sealed class AnthropicStreamState {
+        internal string MessageId = string.Empty;
+        internal string ModelName = string.Empty;
+        internal readonly Dictionary<int, (string Id, string Name, StringBuilder Arguments)> ToolCallAccumulator = new();
+        internal readonly Dictionary<int, (string ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> ServerToolUseTracker = new();
+        internal FrozenDictionary<string, JsonElement> TextDeltaMetadata = FrozenDictionary<string, JsonElement>.Empty;
+        internal FrozenDictionary<string, JsonElement> ThinkingDeltaMetadata = FrozenDictionary<string, JsonElement>.Empty;
+        internal string? DescRequestContent;
+        internal readonly StringBuilder DescRequestAccumulator = new();
+        internal bool MessageStopped;
+    }
+
+    private List<StreamEvent> ProcessAnthropicEvent(AnthropicStreamingEvent evt, string data, AnthropicStreamState state, IChatClient? kernel) {
+        switch (evt.Type) {
+            case AnthropicStreamingEventType.MessageStart:
+                if (evt.Message != null) {
+                    state.MessageId = evt.Message.Id;
+                    state.ModelName = evt.Message.Model;
+                    (state.TextDeltaMetadata, state.ThinkingDeltaMetadata) = BuildMessageStartMetadata(state.MessageId, state.ModelName);
+                }
+                return [];
+            case AnthropicStreamingEventType.ContentBlockStart:
+                return BuildContentBlockStartEvents(evt, data, state);
+            case AnthropicStreamingEventType.ContentBlockDelta:
+                return BuildContentBlockDeltaEvents(evt, data, state, kernel);
+            case AnthropicStreamingEventType.MessageDelta:
+                if (evt.Delta?.StopReason != null || evt.Usage != null) {
+                    var metadata = BuildMessageDeltaMetadata(state.MessageId, state.ModelName, evt.Delta, evt.Usage, state.ToolCallAccumulator);
+                    return [new StreamEvent(MessageRole.Assistant, string.Empty, state.ModelName, metadata, data)];
+                }
+                return [];
+            case AnthropicStreamingEventType.MessageStop:
+                state.MessageStopped = true;
+                return [];
+            default:
+                return [];
+        }
+    }
+
+    private List<StreamEvent> BuildContentBlockStartEvents(AnthropicStreamingEvent evt, string data, AnthropicStreamState state) {
+        var events = new List<StreamEvent>();
+        if (evt.ContentBlock == null || !evt.Index.HasValue) return events;
+        var idx = evt.Index.Value;
+        if (evt.ContentBlock.Type == AnthropicContentBlockType.ToolUse) {
+            state.ToolCallAccumulator[idx] = (evt.ContentBlock.Id ?? "", evt.ContentBlock.Name ?? "", new StringBuilder());
+        } else if (evt.ContentBlock.Type == AnthropicContentBlockType.ServerToolUse) {
+            var serverToolUseId = evt.ContentBlock.Id ?? "";
+            state.ServerToolUseTracker[idx] = (serverToolUseId, null, new StringBuilder(), 0);
+            var metadata = BuildServerToolUseStartMetadata(state.MessageId, state.ModelName, serverToolUseId, evt.ContentBlock.Name ?? "");
+            events.Add(new StreamEvent(MessageRole.Assistant, string.Empty, state.ModelName, metadata, data));
+        } else if (evt.ContentBlock.Type == AnthropicContentBlockType.WebSearchToolResult) {
+            var searchMetadata = BuildWebSearchResultMetadata(evt.ContentBlock, state.MessageId, state.ModelName);
+            events.Add(new StreamEvent(MessageRole.Assistant, string.Empty, state.ModelName, searchMetadata, data));
+        } else if (evt.ContentBlock.Type == AnthropicContentBlockType.RedactedThinking) {
+            var redactedMetadata = BuildRedactedThinkingMetadata(state.MessageId, state.ModelName);
+            events.Add(new StreamEvent(MessageRole.Assistant, string.Empty, state.ModelName, redactedMetadata, data));
+        }
+        return events;
+    }
+
+    private List<StreamEvent> BuildContentBlockDeltaEvents(AnthropicStreamingEvent evt, string data, AnthropicStreamState state, IChatClient? kernel) {
+        var events = new List<StreamEvent>();
+        if (evt.Delta == null || !evt.Index.HasValue) return events;
+        var idx = evt.Index.Value;
+        var delta = evt.Delta;
+        if (delta.Type == AnthropicDeltaType.ThinkingDelta && delta.Thinking != null) {
+            events.Add(new StreamEvent(MessageRole.Assistant, delta.Thinking, state.ModelName, state.ThinkingDeltaMetadata, data));
+        } else if (delta.Type == AnthropicDeltaType.TextDelta && delta.Text != null) {
+            state.DescRequestAccumulator.Append(delta.Text);
+            var accumulated = state.DescRequestAccumulator.ToString();
+            if (kernel != null && IsToolDescriptionRequestComplete(accumulated)) {
+                state.DescRequestContent = accumulated;
+                return events;
+            }
+            events.Add(new StreamEvent(MessageRole.Assistant, delta.Text, state.ModelName, state.TextDeltaMetadata, data));
+        } else if (delta.Type == AnthropicDeltaType.InputJsonDelta && delta.PartialJson != null) {
+            var queryUpdateEvent = TryBuildQueryUpdateStreamEvent(idx, delta, state.ToolCallAccumulator, state.ServerToolUseTracker, state.MessageId, state.ModelName);
+            if (queryUpdateEvent is not null) events.Add(queryUpdateEvent);
+        }
+        return events;
     }
 
     private sealed class ToolDescriptionRequestState {

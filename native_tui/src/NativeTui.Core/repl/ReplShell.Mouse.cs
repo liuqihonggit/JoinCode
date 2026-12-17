@@ -3,7 +3,7 @@ namespace NativeTui.Core.Repl;
 /// <summary>ReplShell — 鼠标事件与选区渲染（partial；行为已迁入 MouseController）。</summary>
 public sealed partial class ReplShell
 {
-    private readonly MouseController _mouse;
+    private MouseController _mouse;
 
     public void HandleMouseEvent(MouseEvent evt) => _mouse.HandleMouseEvent(evt);
 

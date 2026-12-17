@@ -156,117 +156,102 @@ public sealed class GraphPersistence : ServiceEntity, IIndexStore {
         using var lease = await _factory.AcquireAsync().ConfigureAwait(false);
         var bytes = await lease.GetAsync(KeyCodeIndex, ct).ConfigureAwait(false);
         if (bytes is null) return false;
-
         await using var ms = new MemoryStream(bytes, writable: false);
         using var br = new BinaryReader(ms, System.Text.Encoding.UTF8);
-
         var magic = br.ReadBytes(Magic.Length);
-        if (!magic.SequenceEqual(Magic))
-            return false;
-
+        if (!magic.SequenceEqual(Magic)) return false;
         var version = br.ReadInt32();
-        if (version != CurrentVersion)
-            return false;
-
-        var savedAt = ReadDateTimeOffset(br);
-
-        var symbolCount = br.ReadInt32();
-        var symbols = new List<SymbolInfo>(symbolCount);
-        for (var i = 0; i < symbolCount; i++) {
-            symbols.Add(new SymbolInfo {
-                Name = br.ReadString(),
-                FullyQualifiedName = br.ReadString(),
-                Kind = (SymbolKind)br.ReadByte(),
-                FilePath = br.ReadString(),
-                StartLine = br.ReadInt32(),
-                EndLine = br.ReadInt32(),
-                StartColumn = br.ReadInt32(),
-                EndColumn = br.ReadInt32(),
-                ParentSymbol = ReadNullableString(br),
-                Namespace = ReadNullableString(br),
-                Accessibility = ReadNullableString(br),
-            });
-        }
-
-        var callEdgeCount = br.ReadInt32();
-        var callEdges = new List<CallEdge>(callEdgeCount);
-        for (var i = 0; i < callEdgeCount; i++) {
-            callEdges.Add(new CallEdge {
-                CallerSymbol = br.ReadString(),
-                CalleeSymbol = br.ReadString(),
-                CallSiteFilePath = br.ReadString(),
-                CallSiteLine = br.ReadInt32(),
-                CallKind = (CallKind)br.ReadByte(),
-            });
-        }
-
-        var depEdgeCount = br.ReadInt32();
-        var depEdges = new List<DependencyEdge>(depEdgeCount);
-        for (var i = 0; i < depEdgeCount; i++) {
-            depEdges.Add(new DependencyEdge {
-                SourceSymbol = br.ReadString(),
-                TargetSymbol = br.ReadString(),
-                DependencyKind = (DependencyKind)br.ReadByte(),
-                SourceFilePath = ReadNullableString(br),
-            });
-        }
-
-        var projectCount = br.ReadInt32();
-        var projects = new List<ProjectInfo>(projectCount);
-        for (var i = 0; i < projectCount; i++) {
-            projects.Add(new ProjectInfo {
-                Name = br.ReadString(),
-                FilePath = br.ReadString(),
-                TargetFramework = ReadNullableString(br),
-                OutputType = ReadNullableString(br),
-                ProjectGuid = ReadNullableString(br),
-            });
-        }
-
-        var projRefCount = br.ReadInt32();
-        var projRefs = new List<ProjectReferenceEdge>(projRefCount);
-        for (var i = 0; i < projRefCount; i++) {
-            projRefs.Add(new ProjectReferenceEdge {
-                SourceProjectPath = br.ReadString(),
-                TargetProjectPath = br.ReadString(),
-            });
-        }
-
-        var nugetRefCount = br.ReadInt32();
-        var nugetRefs = new List<NuGetPackageReference>(nugetRefCount);
-        for (var i = 0; i < nugetRefCount; i++) {
-            nugetRefs.Add(new NuGetPackageReference {
-                ProjectPath = br.ReadString(),
-                PackageName = br.ReadString(),
-                Version = ReadNullableString(br),
-            });
-        }
-
-        var ftCount = br.ReadInt32();
-        var fileTracking = new List<FileTrackingInfo>(ftCount);
-        for (var i = 0; i < ftCount; i++) {
-            fileTracking.Add(new FileTrackingInfo {
-                FilePath = br.ReadString(),
-                Hash = br.ReadString(),
-                SymbolCount = br.ReadInt32(),
-                LastModified = ReadDateTimeOffset(br),
-            });
-        }
-
+        if (version != CurrentVersion) return false;
         var data = new GraphPersistenceData {
             Version = version,
-            SavedAt = savedAt,
-            Symbols = symbols,
-            CallEdges = callEdges,
-            DependencyEdges = depEdges,
-            Projects = projects,
-            ProjectReferences = projRefs,
-            NuGetReferences = nugetRefs,
-            FileTracking = fileTracking,
+            SavedAt = ReadDateTimeOffset(br),
+            Symbols = ReadSymbols(br),
+            CallEdges = ReadCallEdges(br),
+            DependencyEdges = ReadDependencyEdges(br),
+            Projects = ReadProjects(br),
+            ProjectReferences = ReadProjectReferences(br),
+            NuGetReferences = ReadNuGetReferences(br),
+            FileTracking = ReadFileTracking(br),
         };
-
         _store.Update(_ => IndexSnapshot.Load(data));
         return true;
+    }
+
+    private static List<SymbolInfo> ReadSymbols(BinaryReader br) {
+        var count = br.ReadInt32();
+        var list = new List<SymbolInfo>(count);
+        for (var i = 0; i < count; i++) {
+            list.Add(new SymbolInfo {
+                Name = br.ReadString(), FullyQualifiedName = br.ReadString(), Kind = (SymbolKind)br.ReadByte(),
+                FilePath = br.ReadString(), StartLine = br.ReadInt32(), EndLine = br.ReadInt32(),
+                StartColumn = br.ReadInt32(), EndColumn = br.ReadInt32(), ParentSymbol = ReadNullableString(br),
+                Namespace = ReadNullableString(br), Accessibility = ReadNullableString(br),
+            });
+        }
+        return list;
+    }
+
+    private static List<CallEdge> ReadCallEdges(BinaryReader br) {
+        var count = br.ReadInt32();
+        var list = new List<CallEdge>(count);
+        for (var i = 0; i < count; i++) {
+            list.Add(new CallEdge {
+                CallerSymbol = br.ReadString(), CalleeSymbol = br.ReadString(), CallSiteFilePath = br.ReadString(),
+                CallSiteLine = br.ReadInt32(), CallKind = (CallKind)br.ReadByte(),
+            });
+        }
+        return list;
+    }
+
+    private static List<DependencyEdge> ReadDependencyEdges(BinaryReader br) {
+        var count = br.ReadInt32();
+        var list = new List<DependencyEdge>(count);
+        for (var i = 0; i < count; i++) {
+            list.Add(new DependencyEdge {
+                SourceSymbol = br.ReadString(), TargetSymbol = br.ReadString(),
+                DependencyKind = (DependencyKind)br.ReadByte(), SourceFilePath = ReadNullableString(br),
+            });
+        }
+        return list;
+    }
+
+    private static List<ProjectInfo> ReadProjects(BinaryReader br) {
+        var count = br.ReadInt32();
+        var list = new List<ProjectInfo>(count);
+        for (var i = 0; i < count; i++) {
+            list.Add(new ProjectInfo {
+                Name = br.ReadString(), FilePath = br.ReadString(), TargetFramework = ReadNullableString(br),
+                OutputType = ReadNullableString(br), ProjectGuid = ReadNullableString(br),
+            });
+        }
+        return list;
+    }
+
+    private static List<ProjectReferenceEdge> ReadProjectReferences(BinaryReader br) {
+        var count = br.ReadInt32();
+        var list = new List<ProjectReferenceEdge>(count);
+        for (var i = 0; i < count; i++) {
+            list.Add(new ProjectReferenceEdge { SourceProjectPath = br.ReadString(), TargetProjectPath = br.ReadString() });
+        }
+        return list;
+    }
+
+    private static List<NuGetPackageReference> ReadNuGetReferences(BinaryReader br) {
+        var count = br.ReadInt32();
+        var list = new List<NuGetPackageReference>(count);
+        for (var i = 0; i < count; i++) {
+            list.Add(new NuGetPackageReference { ProjectPath = br.ReadString(), PackageName = br.ReadString(), Version = ReadNullableString(br) });
+        }
+        return list;
+    }
+
+    private static List<FileTrackingInfo> ReadFileTracking(BinaryReader br) {
+        var count = br.ReadInt32();
+        var list = new List<FileTrackingInfo>(count);
+        for (var i = 0; i < count; i++) {
+            list.Add(new FileTrackingInfo { FilePath = br.ReadString(), Hash = br.ReadString(), SymbolCount = br.ReadInt32(), LastModified = ReadDateTimeOffset(br) });
+        }
+        return list;
     }
 
     /// <summary>

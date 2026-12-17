@@ -101,54 +101,13 @@ internal sealed class DToTStateMachine {
         ArgumentException.ThrowIfNullOrEmpty(stateId);
         ArgumentNullException.ThrowIfNull(userInput);
         ct.ThrowIfCancellationRequested();
-
-        // 诚实模块选项回复（如「① 继续上述目标」）：不是任务，也不是上一轮任务的补充要求。
-        // 保留上一轮事实与证据直接放行；若上一轮停在 S3 挂起，清掉追问挂起避免下一轮继续按答案解析。
         var trimmedInput = userInput.Trim();
-        if (resumeSnapshot is not null
-            && !DToTTaskSignalDetector.IsTask(trimmedInput, _keywords)
-            && DToTDirectionChoice.IsDirectionChoice(trimmedInput, _keywords)) {
-            Diag.WriteLine("[DTOT-DIRECTION] 方向确认输入（非任务补充）→ 保留上下文直接放行");
-            return new DToTRunResult(
-                DToTTerminal.Pass,
-                null,
-                null,
-                new DToTStateSnapshot(
-                    sessionId,
-                    stateId,
-                    _graph.Entry,
-                    new Dictionary<string, FactValue>(resumeSnapshot.Facts, StringComparer.Ordinal),
-                    new List<EvidenceRecord>(resumeSnapshot.Evidence),
-                    new List<DirectionChange>(resumeSnapshot.DirectionChanges),
-                    0,
-                    _clock()));
-        }
-
+        if (TryBuildDirectionChoiceResult(sessionId, stateId, trimmedInput, resumeSnapshot) is { } directionResult)
+            return directionResult;
         var clarifyResume = resumeSnapshot is not null && IsUserInteractionNode(resumeSnapshot.CurrentNodeId);
         var supplement = resumeSnapshot is not null && !clarifyResume && IsSupplement(resumeSnapshot, userInput);
         var carryFacts = clarifyResume || supplement;
-        var facts = carryFacts && resumeSnapshot is not null
-            ? new Dictionary<string, FactValue>(resumeSnapshot.Facts, StringComparer.Ordinal)
-            : new Dictionary<string, FactValue>(StringComparer.Ordinal);
-        if (supplement && resumeSnapshot is not null) {
-            // 中途插入要求：承接上一轮任务描述与证据，把本轮输入作为补充要求追加，而不是从头按新句判定
-            var previous = DToTFactValues.GetString(resumeSnapshot.Facts, DToTFacts.TaskDescription);
-            facts[DToTFacts.TaskDescription] = FactValue.FromString(
-                $"{previous}\n{_texts.Render("supplement_prefix")}{userInput}");
-            foreach (var stale in new[] {
-                DToTFacts.TaskSignal, DToTFacts.CompletionVerdict, DToTFacts.CompletionEvidence,
-                DToTFacts.IntentKind, DToTFacts.IntentAnswer, DToTFacts.IntentReason, DToTFacts.ParseOk,
-                DToTFacts.EchoChecklist, DToTFacts.InfoSufficient, DToTFacts.DefectHits, DToTFacts.DefectEvidence,
-            }) {
-                facts.Remove(stale);
-            }
-            Diag.WriteLine("[DTOT-SUPPLEMENT] 承接上一轮快照并追加补充要求");
-            // 承接句往往不含动词/代码标记（如「把刚才那个加上吧」），强制按任务处理，不进退化为 non_task
-            facts[DToTFacts.TaskSignal] = FactValue.FromString("task");
-        } else if (!facts.ContainsKey(DToTFacts.TaskDescription)) {
-            facts[DToTFacts.TaskDescription] = FactValue.FromString(userInput);
-        }
-
+        var facts = BuildInitialFacts(resumeSnapshot, userInput, carryFacts, supplement);
         var evidence = carryFacts && resumeSnapshot is not null
             ? new List<EvidenceRecord>(resumeSnapshot.Evidence)
             : new List<EvidenceRecord>();
@@ -156,67 +115,73 @@ internal sealed class DToTStateMachine {
         var state = new DToTRunState(facts, evidence, s3Turns, clarifyResume ? userInput : null);
         var currentNodeId = clarifyResume && resumeSnapshot is not null ? resumeSnapshot.CurrentNodeId : _graph.Entry;
         var lastNodeId = currentNodeId;
-
         for (var step = 0; step < MaxSteps; step++) {
             ct.ThrowIfCancellationRequested();
-            if (!_graph.Nodes.TryGetValue(currentNodeId, out var node)) {
-                return FailOpen(lastNodeId);
-            }
-
+            if (!_graph.Nodes.TryGetValue(currentNodeId, out var node)) return CreateFailOpenResult(sessionId, stateId, lastNodeId, state);
             lastNodeId = node.Id;
             if (!DToTNodeHandlers.TryGet(node.Handler, out var handler)) {
                 Diag.WriteLine($"[DTOT-HANDLER] 节点 '{node.Id}' 的 handler '{node.Handler}' 未注册 → 放行");
-                return FailOpen(node.Id);
+                return CreateFailOpenResult(sessionId, stateId, node.Id, state);
             }
-
             state.RecordVisit(node.Id);
-            var outcome = await handler.ExecuteAsync(new DToTNodeExecutionContext {
-                Node = node,
-                State = state,
-                Probes = _probes,
-                Texts = _texts,
-                Keywords = _keywords,
-                MaxTurnsAtS3 = _graph.Budget.MaxTurnsAtS3,
-                ClarifyQuestions = _clarifyQuestions,
-            }, ct).ConfigureAwait(false);
-
-            if (outcome.Suspended) {
-                return new DToTRunResult(DToTTerminal.Suspended, node.Id, outcome.SuspendText, BuildSnapshot(node.Id));
-            }
-
+            var outcome = await ExecuteNodeAsync(handler, node, state, ct).ConfigureAwait(false);
+            if (outcome.Suspended) return new DToTRunResult(DToTTerminal.Suspended, node.Id, outcome.SuspendText, CreateSnapshot(sessionId, stateId, node.Id, state));
             var transition = node.Transitions.FirstOrDefault(candidate => DToTPredicateEvaluator.Evaluate(candidate.When, state.Facts));
-            if (transition is null) {
-                return FailOpen(node.Id);
-            }
-
-            switch (transition.To) {
-                case DToTReservedTargets.Pass:
-                    return new DToTRunResult(DToTTerminal.Pass, null, null, BuildSnapshot(node.Id));
-                case DToTReservedTargets.ShortCircuitEcho:
-                    return new DToTRunResult(DToTTerminal.ShortCircuitEcho, null, BuildEchoText(state.Facts), BuildSnapshot(node.Id));
-                case DToTReservedTargets.FailOpen:
-                    return FailOpen(node.Id);
-                default:
-                    currentNodeId = transition.To;
-                    break;
-            }
+            if (transition is null) return CreateFailOpenResult(sessionId, stateId, node.Id, state);
+            if (transition.To == DToTReservedTargets.Pass) return new DToTRunResult(DToTTerminal.Pass, null, null, CreateSnapshot(sessionId, stateId, node.Id, state));
+            if (transition.To == DToTReservedTargets.ShortCircuitEcho) return new DToTRunResult(DToTTerminal.ShortCircuitEcho, null, BuildEchoText(state.Facts), CreateSnapshot(sessionId, stateId, node.Id, state));
+            if (transition.To == DToTReservedTargets.FailOpen) return CreateFailOpenResult(sessionId, stateId, node.Id, state);
+            currentNodeId = transition.To;
         }
-
-        return FailOpen(lastNodeId);
-
-        DToTRunResult FailOpen(string nodeId) =>
-            new(DToTTerminal.FailOpen, null, null, BuildSnapshot(nodeId));
-
-        DToTStateSnapshot BuildSnapshot(string nodeId) => new(
-            sessionId,
-            stateId,
-            nodeId,
-            new Dictionary<string, FactValue>(state.Facts, StringComparer.Ordinal),
-            new List<EvidenceRecord>(state.Evidence),
-            [],
-            state.S3Turns,
-            _clock());
+        return CreateFailOpenResult(sessionId, stateId, lastNodeId, state);
     }
+
+    private DToTRunResult? TryBuildDirectionChoiceResult(string sessionId, string stateId, string trimmedInput, DToTStateSnapshot? resumeSnapshot) {
+        if (resumeSnapshot is null || DToTTaskSignalDetector.IsTask(trimmedInput, _keywords) || !DToTDirectionChoice.IsDirectionChoice(trimmedInput, _keywords)) return null;
+        Diag.WriteLine("[DTOT-DIRECTION] 方向确认输入（非任务补充）→ 保留上下文直接放行");
+        return new DToTRunResult(DToTTerminal.Pass, null, null, new DToTStateSnapshot(
+            sessionId, stateId, _graph.Entry,
+            new Dictionary<string, FactValue>(resumeSnapshot.Facts, StringComparer.Ordinal),
+            new List<EvidenceRecord>(resumeSnapshot.Evidence),
+            new List<DirectionChange>(resumeSnapshot.DirectionChanges), 0, _clock()));
+    }
+
+    private Dictionary<string, FactValue> BuildInitialFacts(DToTStateSnapshot? resumeSnapshot, string userInput, bool carryFacts, bool supplement) {
+        var facts = carryFacts && resumeSnapshot is not null
+            ? new Dictionary<string, FactValue>(resumeSnapshot.Facts, StringComparer.Ordinal)
+            : new Dictionary<string, FactValue>(StringComparer.Ordinal);
+        if (supplement && resumeSnapshot is not null) {
+            var previous = DToTFactValues.GetString(resumeSnapshot.Facts, DToTFacts.TaskDescription);
+            facts[DToTFacts.TaskDescription] = FactValue.FromString($"{previous}\n{_texts.Render("supplement_prefix")}{userInput}");
+            foreach (var stale in new[] {
+                DToTFacts.TaskSignal, DToTFacts.CompletionVerdict, DToTFacts.CompletionEvidence,
+                DToTFacts.IntentKind, DToTFacts.IntentAnswer, DToTFacts.IntentReason, DToTFacts.ParseOk,
+                DToTFacts.EchoChecklist, DToTFacts.InfoSufficient, DToTFacts.DefectHits, DToTFacts.DefectEvidence,
+            }) facts.Remove(stale);
+            Diag.WriteLine("[DTOT-SUPPLEMENT] 承接上一轮快照并追加补充要求");
+            facts[DToTFacts.TaskSignal] = FactValue.FromString("task");
+        } else if (!facts.ContainsKey(DToTFacts.TaskDescription)) {
+            facts[DToTFacts.TaskDescription] = FactValue.FromString(userInput);
+        }
+        return facts;
+    }
+
+    private async Task<DToTNodeOutcome> ExecuteNodeAsync(IDToTNodeHandler handler, DToTNode node, DToTRunState state, CancellationToken ct) =>
+        await handler.ExecuteAsync(new DToTNodeExecutionContext {
+            Node = node, State = state, Probes = _probes, Texts = _texts, Keywords = _keywords,
+            MaxTurnsAtS3 = _graph.Budget.MaxTurnsAtS3, ClarifyQuestions = _clarifyQuestions,
+        }, ct).ConfigureAwait(false);
+
+    private DToTRunResult CreateFailOpenResult(string sessionId, string stateId, string nodeId, DToTRunState state) =>
+        new(DToTTerminal.FailOpen, null, null, CreateSnapshot(sessionId, stateId, nodeId, state));
+
+    private DToTStateSnapshot CreateSnapshot(string sessionId, string stateId, string nodeId, DToTRunState state) => new(
+        sessionId, stateId, nodeId,
+        new Dictionary<string, FactValue>(state.Facts, StringComparer.Ordinal),
+        new List<EvidenceRecord>(state.Evidence),
+        [],
+        state.S3Turns,
+        _clock());
 
     private string BuildEchoText(IReadOnlyDictionary<string, FactValue> facts) =>
         DToTTextComposer.Echo(

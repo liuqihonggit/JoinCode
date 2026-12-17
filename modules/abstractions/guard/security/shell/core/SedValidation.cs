@@ -169,124 +169,70 @@ public static partial class SedValidation {
     /// </summary>
     internal static SedExtractionResult ExtractSedExpressions(string command) {
         var tokens = SplitSedTokens(command);
-        if (tokens.Count == 0) {
-            return new SedExtractionResult();
-        }
-
-        // 第一个 token 应该是 "sed"
-        if (!tokens[0].Equals(PathCommand.Sed.ToValue(), StringComparison.OrdinalIgnoreCase)) {
-            return new SedExtractionResult();
-        }
-
+        if (tokens.Count == 0) return new SedExtractionResult();
+        if (!tokens[0].Equals(PathCommand.Sed.ToValue(), StringComparison.OrdinalIgnoreCase)) return new SedExtractionResult();
         var expressions = new List<string>();
         var fileArgs = new List<string>();
         var hasInPlace = false;
-        var i = 1; // 跳过 "sed"
-
+        var i = 1;
         while (i < tokens.Count) {
             var token = tokens[i];
-
-            // -- 定界符
-            if (token == "--") {
-                i++;
-                // 剩余全是文件参数
-                while (i < tokens.Count) {
-                    fileArgs.Add(tokens[i]);
-                    i++;
-                }
-                break;
-            }
-
-            // -e/--expression 标志
-            if (token is "-e" or "--expression") {
-                i++;
-                if (i < tokens.Count) {
-                    expressions.Add(tokens[i]);
-                } else {
-                    return new SedExtractionResult(); // 缺少参数
-                }
-                i++;
+            if (TryConsumeSedValueFlag(tokens, ref i, expressions, ref hasInPlace, out var error)) {
+                if (error is not null) return error;
                 continue;
             }
-
-            // --expression=value 格式
-            if (token.StartsWith("--expression=", StringComparison.Ordinal)) {
-                expressions.Add(token["--expression=".Length..]);
-                i++;
+            if (TryConsumeSedInlineOrShortFlag(tokens, ref i, expressions, ref hasInPlace, out error)) {
+                if (error is not null) return error;
                 continue;
             }
-
-            // -e=value 格式 (非标准但某些实现支持)
-            if (token.StartsWith("-e=", StringComparison.Ordinal)) {
-                expressions.Add(token["-e=".Length..]);
-                i++;
-                continue;
-            }
-
-            // -f/--file 标志
-            if (token is "-f" or "--file") {
-                i += 2; // 跳过标志和文件路径
-                continue;
-            }
-
-            // --file=value 格式
-            if (token.StartsWith("--file=", StringComparison.Ordinal)) {
-                i++;
-                continue;
-            }
-
-            // -i/--in-place 标志
-            if (token is "-i" or "--in-place") {
-                hasInPlace = true;
-                // -i 可选参数 (如 -i.bak): 检查后缀
-                if (i + 1 < tokens.Count && !tokens[i + 1].StartsWith('-') &&
-                    (tokens[i + 1].StartsWith('.') || char.IsLetter(tokens[i + 1][0]))) {
-                    i++; // 跳过后缀
-                }
-                i++;
-                continue;
-            }
-
-            // --in-place=value 格式
-            if (token.StartsWith("--in-place=", StringComparison.Ordinal)) {
-                hasInPlace = true;
-                i++;
-                continue;
-            }
-
-            // 其他短标志组合 (如 -nE, -nz)
-            if (token.Length > 1 && token.StartsWith('-') && !token.StartsWith("--")) {
-                // 检查危险标志组合: -ew, -eW, -ee, -we, -wE
-                if (ContainsDangerousFlagCombo(token)) {
-                    return new SedExtractionResult(); // 危险组合
-                }
-
-                // 检查 -e 融合 (如 -e's/old/new/g')
-                var eIdx = token.IndexOf('e');
-                if (eIdx > 0 && token.Length > eIdx + 1) {
-                    // -e 后面直接跟表达式
-                    expressions.Add(token[(eIdx + 1)..]);
-                }
-
-                i++;
-                continue;
-            }
-
-            // 非标志参数 — 第一个是表达式，后续是文件参数
-            if (expressions.Count == 0) {
-                expressions.Add(token);
-            } else {
-                fileArgs.Add(token);
-            }
-
+            if (expressions.Count == 0) expressions.Add(token);
+            else fileArgs.Add(token);
             i++;
         }
+        return new SedExtractionResult { Success = true, Expressions = expressions, FileArgs = fileArgs, HasInPlace = hasInPlace };
+    }
 
-        return new SedExtractionResult {
-            Success = true,
-            Expressions = expressions,
-            FileArgs = fileArgs,
-            HasInPlace = hasInPlace,
-        };
+    private static bool TryConsumeSedValueFlag(List<string> tokens, ref int i, List<string> expressions, ref bool hasInPlace, out SedExtractionResult? error) {
+        error = null;
+        var token = tokens[i];
+        if (token == "--") {
+            i++;
+            while (i < tokens.Count) { expressions.Add(tokens[i]); i++; }
+            i = tokens.Count;
+            return true;
+        }
+        if (token is "-e" or "--expression") {
+            i++;
+            if (i >= tokens.Count) { error = new SedExtractionResult(); return true; }
+            expressions.Add(tokens[i]);
+            i++;
+            return true;
+        }
+        if (token.StartsWith("--expression=", StringComparison.Ordinal)) { expressions.Add(token["--expression=".Length..]); i++; return true; }
+        if (token.StartsWith("-e=", StringComparison.Ordinal)) { expressions.Add(token["-e=".Length..]); i++; return true; }
+        if (token is "-f" or "--file") { i += 2; return true; }
+        if (token.StartsWith("--file=", StringComparison.Ordinal)) { i++; return true; }
+        return false;
+    }
+
+    private static bool TryConsumeSedInlineOrShortFlag(List<string> tokens, ref int i, List<string> expressions, ref bool hasInPlace, out SedExtractionResult? error) {
+        error = null;
+        var token = tokens[i];
+        if (token is "-i" or "--in-place") {
+            hasInPlace = true;
+            if (i + 1 < tokens.Count && !tokens[i + 1].StartsWith('-') &&
+                (tokens[i + 1].StartsWith('.') || char.IsLetter(tokens[i + 1][0]))) i++;
+            i++;
+            return true;
+        }
+        if (token.StartsWith("--in-place=", StringComparison.Ordinal)) { hasInPlace = true; i++; return true; }
+        if (token.Length > 1 && token.StartsWith('-') && !token.StartsWith("--")) {
+            if (ContainsDangerousFlagCombo(token)) { error = new SedExtractionResult(); return true; }
+            var eIdx = token.IndexOf('e');
+            if (eIdx > 0 && token.Length > eIdx + 1) expressions.Add(token[(eIdx + 1)..]);
+            i++;
+            return true;
+        }
+        return false;
     }
 }

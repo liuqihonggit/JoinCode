@@ -3,7 +3,7 @@ namespace NativeTui.Core.Repl;
 /// <summary>ReplShell — 生命周期/引擎服务（partial；行为已迁入 LifecycleController）。</summary>
 public sealed partial class ReplShell
 {
-    private readonly LifecycleController _lifecycle;
+    private LifecycleController _lifecycle;
     internal void AttachEngineServices(
         IReadOnlyList<CommandSuggestion>? commands,
         string? themeName,

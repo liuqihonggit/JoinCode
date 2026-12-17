@@ -84,126 +84,118 @@ namespace Structura.Collections
             var controls = dictionary.rawTable._controls;
             var entries = dictionary.rawTable._entries;
             var bucketMask = dictionary.rawTable._bucket_mask;
-
             var hashComparer = dictionary._comparer;
-
             insertSlot = -1;
             insertOldCtrl = default;
+            var tracker = new InsertSlotTracker { Slot = insertSlot, OldCtrl = insertOldCtrl };
             Debug.Assert(controls != null);
-
+            Debug.Assert(entries != null);
             var h2_hash = h2(hash);
             var targetGroup = TGroup.Create(h2_hash);
             var probeSeq = new ProbeSeq(hash, bucketMask);
-
+            ref var result = ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
             fixed (byte* ptr = &controls[0])
             {
-                if (hashComparer == null)
-                {
+                if (hashComparer == null) {
                     if (typeof(TKey).IsValueType)
-                    {
-                        while (true)
-                        {
-                            var group = TGroup.Load(ptr + probeSeq.pos);
-                            var bitmask = group.MatchGroup(targetGroup);
-                            while (bitmask.AnyBitSet())
-                            {
-                                Debug.Assert(entries != null);
-                                var bit = bitmask.LowestSetBitNonzero();
-                                bitmask = bitmask.RemoveLowestBit();
-                                var index = (probeSeq.pos + bit) & bucketMask;
-                                ref var entry = ref entries[index];
-                                if (EqualityComparer<TKey>.Default.Equals(key, entry.Key))
-                                {
-                                    return ref entry;
-                                }
-                            }
-                            if (insertSlot < 0)
-                            {
-                                var emptyBit = group.MatchEmptyOrDeleted().LowestSetBit();
-                                if (emptyBit >= 0)
-                                {
-                                    insertSlot = (probeSeq.pos + emptyBit) & bucketMask;
-                                    insertOldCtrl = controls[insertSlot];
-                                }
-                            }
-                            if (group.MatchEmpty().AnyBitSet())
-                            {
-                                return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
-                            }
-                            probeSeq.move_next();
-                        }
-                    }
+                        result = ref ProbeFindForInsertValueType<TGroup, TBitMask, TKey, TValue>(ptr, controls, entries, bucketMask, targetGroup, probeSeq, key, tracker);
                     else
-                    {
-                        EqualityComparer<TKey> defaultComparer = EqualityComparer<TKey>.Default;
-                        while (true)
-                        {
-                            var group = TGroup.Load(ptr + probeSeq.pos);
-                            var bitmask = group.MatchGroup(targetGroup);
-                            while (bitmask.AnyBitSet())
-                            {
-                                Debug.Assert(entries != null);
-                                var bit = bitmask.LowestSetBitNonzero();
-                                bitmask = bitmask.RemoveLowestBit();
-                                var index = (probeSeq.pos + bit) & bucketMask;
-                                ref var entry = ref entries[index];
-                                if (defaultComparer.Equals(key, entry.Key))
-                                {
-                                    return ref entry;
-                                }
-                            }
-                            if (insertSlot < 0)
-                            {
-                                var emptyBit = group.MatchEmptyOrDeleted().LowestSetBit();
-                                if (emptyBit >= 0)
-                                {
-                                    insertSlot = (probeSeq.pos + emptyBit) & bucketMask;
-                                    insertOldCtrl = controls[insertSlot];
-                                }
-                            }
-                            if (group.MatchEmpty().AnyBitSet())
-                            {
-                                return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
-                            }
-                            probeSeq.move_next();
-                        }
-                    }
-                }
-                else
-                {
-                    while (true)
-                    {
-                        var group = TGroup.Load(ptr + probeSeq.pos);
-                        var bitmask = group.MatchGroup(targetGroup);
-                        while (bitmask.AnyBitSet())
-                        {
-                            Debug.Assert(entries != null);
-                            var bit = bitmask.LowestSetBitNonzero();
-                            bitmask = bitmask.RemoveLowestBit();
-                            var index = (probeSeq.pos + bit) & bucketMask;
-                            ref var entry = ref entries[index];
-                            if (hashComparer.Equals(key, entry.Key))
-                            {
-                                return ref entry;
-                            }
-                        }
-                        if (insertSlot < 0)
-                        {
-                            var emptyBit = group.MatchEmptyOrDeleted().LowestSetBit();
-                            if (emptyBit >= 0)
-                            {
-                                insertSlot = (probeSeq.pos + emptyBit) & bucketMask;
-                                insertOldCtrl = controls[insertSlot];
-                            }
-                        }
-                        if (group.MatchEmpty().AnyBitSet())
-                        {
-                            return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
-                        }
-                        probeSeq.move_next();
-                    }
+                        result = ref ProbeFindForInsertReferenceType<TGroup, TBitMask, TKey, TValue>(ptr, controls, entries, bucketMask, targetGroup, probeSeq, key, tracker);
+                } else {
+                    result = ref ProbeFindForInsertCustomComparer<TGroup, TBitMask, TKey, TValue>(ptr, controls, entries, bucketMask, targetGroup, probeSeq, key, hashComparer, tracker);
                 }
             }
+            insertSlot = tracker.Slot;
+            insertOldCtrl = tracker.OldCtrl;
+            return ref result;
+        }
+
+        private sealed class InsertSlotTracker {
+            internal int Slot;
+            internal byte OldCtrl;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static unsafe ref SwissTable<TKey, TValue>.Entry ProbeFindForInsertValueType<TGroup, TBitMask, TKey, TValue>(
+            byte* ptr, byte[] controls, SwissTable<TKey, TValue>.Entry[] entries, int bucketMask, TGroup targetGroup, ProbeSeq probeSeq, TKey key, InsertSlotTracker tracker)
+            where TGroup : unmanaged, IGroup<TBitMask, TGroup>
+            where TBitMask : unmanaged, IBitMask<TBitMask>
+            where TKey : notnull
+        {
+            while (true) {
+                var group = TGroup.Load(ptr + probeSeq.pos);
+                var bitmask = group.MatchGroup(targetGroup);
+                while (bitmask.AnyBitSet()) {
+                    var bit = bitmask.LowestSetBitNonzero();
+                    bitmask = bitmask.RemoveLowestBit();
+                    var index = (probeSeq.pos + bit) & bucketMask;
+                    ref var entry = ref entries[index];
+                    if (EqualityComparer<TKey>.Default.Equals(key, entry.Key)) return ref entry;
+                }
+                if (TryRecordInsertSlot<TGroup, TBitMask>(group, controls, probeSeq.pos, bucketMask, tracker)) { }
+                if (group.MatchEmpty().AnyBitSet()) return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
+                probeSeq.move_next();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static unsafe ref SwissTable<TKey, TValue>.Entry ProbeFindForInsertReferenceType<TGroup, TBitMask, TKey, TValue>(
+            byte* ptr, byte[] controls, SwissTable<TKey, TValue>.Entry[] entries, int bucketMask, TGroup targetGroup, ProbeSeq probeSeq, TKey key, InsertSlotTracker tracker)
+            where TGroup : unmanaged, IGroup<TBitMask, TGroup>
+            where TBitMask : unmanaged, IBitMask<TBitMask>
+            where TKey : notnull
+        {
+            EqualityComparer<TKey> defaultComparer = EqualityComparer<TKey>.Default;
+            while (true) {
+                var group = TGroup.Load(ptr + probeSeq.pos);
+                var bitmask = group.MatchGroup(targetGroup);
+                while (bitmask.AnyBitSet()) {
+                    var bit = bitmask.LowestSetBitNonzero();
+                    bitmask = bitmask.RemoveLowestBit();
+                    var index = (probeSeq.pos + bit) & bucketMask;
+                    ref var entry = ref entries[index];
+                    if (defaultComparer.Equals(key, entry.Key)) return ref entry;
+                }
+                if (TryRecordInsertSlot<TGroup, TBitMask>(group, controls, probeSeq.pos, bucketMask, tracker)) { }
+                if (group.MatchEmpty().AnyBitSet()) return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
+                probeSeq.move_next();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static unsafe ref SwissTable<TKey, TValue>.Entry ProbeFindForInsertCustomComparer<TGroup, TBitMask, TKey, TValue>(
+            byte* ptr, byte[] controls, SwissTable<TKey, TValue>.Entry[] entries, int bucketMask, TGroup targetGroup, ProbeSeq probeSeq, TKey key, IEqualityComparer<TKey> hashComparer, InsertSlotTracker tracker)
+            where TGroup : unmanaged, IGroup<TBitMask, TGroup>
+            where TBitMask : unmanaged, IBitMask<TBitMask>
+            where TKey : notnull
+        {
+            while (true) {
+                var group = TGroup.Load(ptr + probeSeq.pos);
+                var bitmask = group.MatchGroup(targetGroup);
+                while (bitmask.AnyBitSet()) {
+                    var bit = bitmask.LowestSetBitNonzero();
+                    bitmask = bitmask.RemoveLowestBit();
+                    var index = (probeSeq.pos + bit) & bucketMask;
+                    ref var entry = ref entries[index];
+                    if (hashComparer.Equals(key, entry.Key)) return ref entry;
+                }
+                if (TryRecordInsertSlot<TGroup, TBitMask>(group, controls, probeSeq.pos, bucketMask, tracker)) { }
+                if (group.MatchEmpty().AnyBitSet()) return ref Unsafe.NullRef<SwissTable<TKey, TValue>.Entry>();
+                probeSeq.move_next();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool TryRecordInsertSlot<TGroup, TBitMask>(TGroup group, byte[] controls, int probePos, int bucketMask, InsertSlotTracker tracker)
+            where TGroup : unmanaged, IGroup<TBitMask, TGroup>
+            where TBitMask : unmanaged, IBitMask<TBitMask>
+        {
+            if (tracker.Slot >= 0) return false;
+            var emptyBit = group.MatchEmptyOrDeleted().LowestSetBit();
+            if (emptyBit < 0) return false;
+            tracker.Slot = (probePos + emptyBit) & bucketMask;
+            tracker.OldCtrl = controls[tracker.Slot];
+            return true;
         }
     }
 }

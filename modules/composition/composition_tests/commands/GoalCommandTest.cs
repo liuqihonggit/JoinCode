@@ -679,6 +679,8 @@ public sealed class GoalCommandTest {
     [InlineData("--cron '*/5 * * * *' 每五分钟检查", true, "*/5 * * * *", "每五分钟检查")]
     [InlineData("--cron \"0 9 * * 1\" 每周一早九点", true, "0 9 * * 1", "每周一早九点")]
     [InlineData("-c 0 9 * * 1 每周一早九点", true, "0 9 * * 1", "每周一早九点")]
+    [InlineData("--cron", true, null, "")]
+    [InlineData("-c", true, null, "")]
     [InlineData("--cron */5 * *", true, null, "")]
     [InlineData("--constraint '不许改配置' --constraint 必须有测试 优化性能", false, null, "优化性能")]
     [InlineData("--budget 5000 优化性能", false, null, "优化性能")]

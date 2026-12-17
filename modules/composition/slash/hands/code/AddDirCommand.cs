@@ -16,7 +16,7 @@ public sealed class AddDirCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context);
 
-        if (string.IsNullOrEmpty(args)) {
+        if (string.IsNullOrEmpty(args) || ChatCommandBase.IsHelpFlag(args)) {
             ShowCurrentDirectories(context);
             return ChatCommandResult.Continue();
         }

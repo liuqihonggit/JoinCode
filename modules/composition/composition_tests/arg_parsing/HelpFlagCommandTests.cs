@@ -18,6 +18,8 @@ public sealed class HelpFlagCommandTests {
         "model" => new ModelCommand(),
         "resume" => new ResumeCommand(),
         "vendor" => new VendorCommand(),
+        "sampling" => new SamplingCommand(),
+        "add-dir" => new AddDirCommand(),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -33,6 +35,8 @@ public sealed class HelpFlagCommandTests {
     [InlineData("model", "用法: /model [list|model-id|default|info]")]
     [InlineData("resume", "用法: /resume [session-id]")]
     [InlineData("vendor", "用法: /vendor [list|provider|set provider]")]
+    [InlineData("sampling", "用法: /sampling [温度] [最大Token|unset]")]
+    [InlineData("add-dir", "用法: /add-dir <path> [--remember]")]
     public async Task Execute_HelpFlag_ShowsUsageWithoutSideEffect(string commandName, string expectedUsage) {
         var context = CommandTestHarness.CreateContext(CommandTestHarness.CreateServices(), arguments: "--help");
 

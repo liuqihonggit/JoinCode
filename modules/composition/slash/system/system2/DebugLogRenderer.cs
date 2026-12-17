@@ -292,7 +292,7 @@ public static class DebugLogRenderer {
                     sb.AppendLine($"    {TerminalColors.Muted}(空){AnsiStyleEnumConstants.Reset}");
                 }
             } catch (Exception ex) {
-                sb.AppendLine($"    {TerminalColors.Error}计算失败: {ex.Message}{AnsiStyleEnumConstants.Reset}");
+                sb.AppendLine($"    {TerminalColors.Error}计算失败: {ChatCommandBase.FormatUserError(ex)}{AnsiStyleEnumConstants.Reset}");
             }
 
             sb.AppendLine();

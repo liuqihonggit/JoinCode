@@ -166,7 +166,7 @@ public sealed class DoctorCommand : ChatCommandBase {
                 sb.AppendLine($"    - {string.Join(" ↔ ", conflict.Paths)}");
             }
         } catch (Exception ex) when (ex is not OperationCanceledException) {
-            sb.AppendLine($"  检测失败: {ex.Message}");
+            sb.AppendLine($"  检测失败: {ChatCommandBase.FormatUserError(ex)}");
         }
     }
 
@@ -598,7 +598,7 @@ public sealed class DoctorCommand : ChatCommandBase {
         } catch (OperationCanceledException) {
             sb.AppendLine($"  端点: {TerminalColors.Error}连接超时{AnsiStyleEnumConstants.Reset}");
         } catch (Exception ex) {
-            sb.AppendLine($"  端点: {TerminalColors.Error}{ex.Message}{AnsiStyleEnumConstants.Reset}");
+            sb.AppendLine($"  端点: {TerminalColors.Error}{ChatCommandBase.FormatUserError(ex)}{AnsiStyleEnumConstants.Reset}");
         }
     }
 
@@ -681,7 +681,7 @@ public sealed class DoctorCommand : ChatCommandBase {
                 }
             }
         } catch (Exception ex) {
-            sb.AppendLine($"  {TerminalColors.Error}MCP状态检查失败: {ex.Message}{AnsiStyleEnumConstants.Reset}");
+            sb.AppendLine($"  {TerminalColors.Error}MCP状态检查失败: {ChatCommandBase.FormatUserError(ex)}{AnsiStyleEnumConstants.Reset}");
         }
     }
 

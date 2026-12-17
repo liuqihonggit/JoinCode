@@ -65,7 +65,7 @@ public static class SlashCommandRunner {
                 ["command"] = commandName,
                 ["phase"] = "unexpected",
             });
-            return new SlashCommandResult(true, true, $"命令执行失败: {ex.Message}");
+            return new SlashCommandResult(true, true, $"命令执行失败: {ChatCommandBase.FormatUserError(ex)}");
         }
     }
 
@@ -133,7 +133,7 @@ public static class SlashCommandRunner {
                     ["command"] = commandName,
                     ["phase"] = "route",
                 });
-                return new SlashCommandResult(true, true, $"命令路由失败: {ex.Message}");
+                return new SlashCommandResult(true, true, $"命令路由失败: {ChatCommandBase.FormatUserError(ex)}");
             }
         }
 
@@ -184,7 +184,7 @@ public static class SlashCommandRunner {
             // 半截输出不能丢 —— 旧实现整段替换成「命令执行失败: {ex.Message}」，
             // 已经打印的进度/表格全被抹掉，且 ex.Message 常是英文 .NET 文案（如 A task was canceled.）
             var partial = commandOutput.ToString().TrimEnd();
-            var failure = $"命令执行失败: {ex.Message}";
+            var failure = $"命令执行失败: {ChatCommandBase.FormatUserError(ex)}";
             return new SlashCommandResult(true, true,
                 partial.Length == 0 ? failure : $"{partial}{Environment.NewLine}{failure}");
         } finally {

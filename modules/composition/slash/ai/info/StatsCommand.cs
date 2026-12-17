@@ -116,7 +116,7 @@ public sealed class StatsCommand : ChatCommandBase {
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("扫描已取消。");
         } catch (Exception ex) {
-            TerminalHelper.WriteLine($"扫描会话失败: {ex.Message}");
+            TerminalHelper.WriteLine($"扫描会话失败: {ChatCommandBase.FormatUserError(ex)}");
             TerminalHelper.WriteLine("使用 /stats --today 查看今日统计。");
         }
     }

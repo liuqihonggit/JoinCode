@@ -107,7 +107,7 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
             ChatCommandBase.HandleError("Token刷新", ex);
             TerminalHelper.WriteLine("请使用 /login --oauth 重新登录");
             // TASK073 Phase 3 — Token 刷新失败：触发 auth_status 事件（对齐基准侧 AwsAuthStatusManager.endAuthentication(success: false)）
-            eventConsumer?.OnAuthStatus(isAuthenticating: false, error: ex.Message);
+            eventConsumer?.OnAuthStatus(isAuthenticating: false, error: ChatCommandBase.FormatUserError(ex));
         }
     }
 }

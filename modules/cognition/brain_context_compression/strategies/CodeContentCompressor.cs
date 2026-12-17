@@ -100,78 +100,88 @@ public sealed partial class CodeContentCompressor : CompressionStrategyBase {
 
         for (var i = 0; i < lines.Length; i++) {
             cancellationToken.ThrowIfCancellationRequested();
-
-            var line = lines[i];
-            var trimmedLine = line.Trim();
-            var kind = ClassifyCodeLine(trimmedLine, options, inMethodBody);
-
-            switch (kind) {
-                case CodeLineKind.Skip:
-                    continue;
-
-                case CodeLineKind.Import:
-                    if (options.PreserveImports) {
-                        result.AppendLine(line);
-                    }
-                    continue;
-
-                case CodeLineKind.DocComment:
-                    result.AppendLine(line);
-                    continue;
-
-                case CodeLineKind.Comment:
-                    if (IsKeyComment(trimmedLine)) {
-                        result.AppendLine(line);
-                    }
-                    continue;
-
-                case CodeLineKind.TypeDefinition:
-                    result.AppendLine(line);
-                    inMethodBody = false;
-                    continue;
-
-                case CodeLineKind.EnumDefinition:
-                    result.AppendLine(line);
-                    inMethodBody = false;
-                    continue;
-
-                case CodeLineKind.ConstantDefinition:
-                    result.AppendLine(line);
-                    continue;
-
-                case CodeLineKind.MethodSignature:
-                    if (options.PreserveSignatures) {
-                        result.AppendLine(line);
-                    }
-                    if (IsExpressionBodiedMember(trimmedLine)) {
-                        continue;
-                    }
-                    inMethodBody = true;
-                    methodBodyStartLine = i;
-                    braceDepth = CountBraces(line);
-                    continue;
-
-                case CodeLineKind.NormalLine:
-                    if (!string.IsNullOrWhiteSpace(line)) {
-                        result.AppendLine(line);
-                    }
-                    continue;
-
-                case CodeLineKind.MethodBodyLine:
-                    braceDepth += CountBraces(line);
-                    if (braceDepth <= 0) {
-                        inMethodBody = false;
-                        result.Append(BuildMethodBodyContent(methodBodyStartLine, i, options.MaxMethodBodyLines, lines));
-                    }
-                    continue;
-
-                default:
-                    continue;
-            }
+            AppendLineByKind(result, lines[i], i, options, ref inMethodBody, ref braceDepth, ref methodBodyStartLine, lines);
         }
 
         var compressed = result.ToString().TrimEnd();
         return Task.FromResult(compressed);
+    }
+
+    private void AppendLineByKind(
+        StringBuilder result,
+        string line,
+        int lineIndex,
+        CompressionOptions options,
+        ref bool inMethodBody,
+        ref int braceDepth,
+        ref int methodBodyStartLine,
+        string[] lines) {
+        var trimmedLine = line.Trim();
+        var kind = ClassifyCodeLine(trimmedLine, options, inMethodBody);
+        if (TryAppendSimpleLine(result, line, trimmedLine, kind, options)) return;
+
+        switch (kind) {
+            case CodeLineKind.TypeDefinition:
+            case CodeLineKind.EnumDefinition:
+                result.AppendLine(line);
+                inMethodBody = false;
+                break;
+
+            case CodeLineKind.MethodSignature:
+                if (options.PreserveSignatures) {
+                    result.AppendLine(line);
+                }
+                if (IsExpressionBodiedMember(trimmedLine)) return;
+                inMethodBody = true;
+                methodBodyStartLine = lineIndex;
+                braceDepth = CountBraces(line);
+                break;
+
+            case CodeLineKind.MethodBodyLine:
+                braceDepth += CountBraces(line);
+                if (braceDepth <= 0) {
+                    inMethodBody = false;
+                    result.Append(BuildMethodBodyContent(methodBodyStartLine, lineIndex, options.MaxMethodBodyLines, lines));
+                }
+                break;
+        }
+    }
+
+    private static bool TryAppendSimpleLine(
+        StringBuilder result, string line, string trimmedLine, CodeLineKind kind, CompressionOptions options) {
+        switch (kind) {
+            case CodeLineKind.Skip:
+                return true;
+
+            case CodeLineKind.Import:
+                if (options.PreserveImports) {
+                    result.AppendLine(line);
+                }
+                return true;
+
+            case CodeLineKind.DocComment:
+                result.AppendLine(line);
+                return true;
+
+            case CodeLineKind.Comment:
+                if (IsKeyComment(trimmedLine)) {
+                    result.AppendLine(line);
+                }
+                return true;
+
+            case CodeLineKind.ConstantDefinition:
+                result.AppendLine(line);
+                return true;
+
+            case CodeLineKind.NormalLine:
+                if (!string.IsNullOrWhiteSpace(line)) {
+                    result.AppendLine(line);
+                }
+                return true;
+
+            default:
+                return false;
+        }
     }
 
     /// <summary>

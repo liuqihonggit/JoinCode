@@ -76,60 +76,7 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 
         var passThrough = true;
         try {
-            var catalog = CatalogOverride ?? _catalog.Value;
-            var store = StateStoreOverride ?? _stateStore;
-            var stateId = DToTStateStore.BuildStateId(sessionId);
-            var snapshot = store.TryLoad(sessionId);
-            if (snapshot is not null) {
-                Diag.WriteLine($"[DTOT-RESUME] 命中快照: {snapshot.CurrentNodeId}, turns={snapshot.S3Turns}");
-            }
-
-            var probes = ProbeExecutorOverride
-                ?? new DToTProbeExecutor(Environment.CurrentDirectory, _gitCommandRunner, _fileSystem, catalog.Keywords, catalog.Texts);
-            var machine = new DToTStateMachine(
-                catalog.Graph, probes, ResolveQuestions(), catalog.Texts, catalog.Keywords);
-
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(catalog.Graph.Budget.TotalMs);
-
-            DToTRunResult? result = null;
-            try {
-                result = await machine.RunAsync(sessionId, stateId, userInput, snapshot, timeout.Token).ConfigureAwait(false);
-            } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-                Diag.WriteLine($"[DTOT-TIMEOUT] 预算 {catalog.Graph.Budget.TotalMs}ms 用尽 → 放行");
-            }
-
-            if (result is null) {
-                // 超预算/无结果必须放行旧链路：此前直接 return 会让本回合零事件产出，
-                // SessionController 判定「模型返回空回复」，多轮 bridge 还会导致后续轮次错位。
-                Diag.WriteLine("[DTOT-TIMEOUT] 前置检查未产出结果 → 放行旧链路");
-            } else switch (result.Terminal) {
-                case DToTTerminal.Suspended:
-                    store.Save(result.Snapshot);
-                    Diag.WriteLine($"[DTOT-S3] 追问已输出，本轮结束（停在 {result.SuspendNodeId}）");
-                    context.PublishOutput(new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = result.OutputText ?? string.Empty });
-                    passThrough = false;
-                    break;
-
-                case DToTTerminal.ShortCircuitEcho:
-                    store.Save(result.Snapshot);
-                    Diag.WriteLine("[DTOT-SHORT-CIRCUIT] 确定性回显，未调用模型");
-                    context.PublishOutput(new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = result.OutputText ?? string.Empty });
-                    passThrough = false;
-                    break;
-
-                case DToTTerminal.Pass: {
-                    // 每轮都持久化：中途插入要求/第二句才给任务时靠它承接上一轮事实与证据
-                    store.Save(result.Snapshot);
-                    PublishChecklistIfAny(context, result.Snapshot);
-                    Diag.WriteLine("[DTOT-PASS] 放行旧链路");
-                    break;
-                }
-
-                default:
-                    Diag.WriteLine("[DTOT-FAIL-OPEN] 状态机未得出可判定路径 → 放行");
-                    break;
-            }
+            passThrough = await RunPreCheckAsync(context, sessionId, userInput, ct).ConfigureAwait(false);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             Diag.WriteLine($"[DTOT-FAIL-OPEN] 前置检查异常 → 放行: {ex.Message}");
             _logger?.LogDebug(ex, "[DToT] 前置检查异常，已放行");
@@ -138,6 +85,63 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
         // next 必须在 try/catch 之外调用：D-ToT 只保护自己的前置检查，不得吞掉/重放下游异常
         if (passThrough) {
             await next(context, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<bool> RunPreCheckAsync(QueryMiddlewareContext context, string sessionId, string userInput, CancellationToken ct) {
+        var catalog = CatalogOverride ?? _catalog.Value;
+        var store = StateStoreOverride ?? _stateStore;
+        var stateId = DToTStateStore.BuildStateId(sessionId);
+        var snapshot = store.TryLoad(sessionId);
+        if (snapshot is not null) {
+            Diag.WriteLine($"[DTOT-RESUME] 命中快照: {snapshot.CurrentNodeId}, turns={snapshot.S3Turns}");
+        }
+
+        var probes = ProbeExecutorOverride
+            ?? new DToTProbeExecutor(Environment.CurrentDirectory, _gitCommandRunner, _fileSystem, catalog.Keywords, catalog.Texts);
+        var machine = new DToTStateMachine(
+            catalog.Graph, probes, ResolveQuestions(), catalog.Texts, catalog.Keywords);
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(catalog.Graph.Budget.TotalMs);
+
+        DToTRunResult? result = null;
+        try {
+            result = await machine.RunAsync(sessionId, stateId, userInput, snapshot, timeout.Token).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
+            Diag.WriteLine($"[DTOT-TIMEOUT] 预算 {catalog.Graph.Budget.TotalMs}ms 用尽 → 放行");
+        }
+
+        if (result is null) {
+            // 超预算/无结果必须放行旧链路：此前直接 return 会让本回合零事件产出，
+            // SessionController 判定「模型返回空回复」，多轮 bridge 还会导致后续轮次错位。
+            Diag.WriteLine("[DTOT-TIMEOUT] 前置检查未产出结果 → 放行旧链路");
+            return true;
+        }
+
+        switch (result.Terminal) {
+            case DToTTerminal.Suspended:
+                store.Save(result.Snapshot);
+                Diag.WriteLine($"[DTOT-S3] 追问已输出，本轮结束（停在 {result.SuspendNodeId}）");
+                context.PublishOutput(new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = result.OutputText ?? string.Empty });
+                return false;
+
+            case DToTTerminal.ShortCircuitEcho:
+                store.Save(result.Snapshot);
+                Diag.WriteLine("[DTOT-SHORT-CIRCUIT] 确定性回显，未调用模型");
+                context.PublishOutput(new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = result.OutputText ?? string.Empty });
+                return false;
+
+            case DToTTerminal.Pass:
+                // 每轮都持久化：中途插入要求/第二句才给任务时靠它承接上一轮事实与证据
+                store.Save(result.Snapshot);
+                PublishChecklistIfAny(context, result.Snapshot);
+                Diag.WriteLine("[DTOT-PASS] 放行旧链路");
+                return true;
+
+            default:
+                Diag.WriteLine("[DTOT-FAIL-OPEN] 状态机未得出可判定路径 → 放行");
+                return true;
         }
     }
 

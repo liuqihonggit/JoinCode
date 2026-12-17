@@ -221,7 +221,7 @@ internal static class GhCommandResolver {
         说明:
           位置参数按工具 schema 的 required 顺序绑定（如 pr_number / run_id / tag）
           --json  结构化 JSON 输出
-          用 jcc mcp_schema <tool> 查看该工具的完整参数
+          用 jcc gh <分组> <action> --help 查看该工具参数（如 jcc gh pr checks --help）
         """;
 }
 

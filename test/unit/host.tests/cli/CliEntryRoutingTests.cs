@@ -62,4 +62,20 @@ public sealed class CliEntryRoutingTests {
             throw new InvalidOperationException($"应识别子命令: {input}");
         Program.ReorderSubCommandToFront(args, commandIndex).Should().Equal(reordered.Split(' '));
     }
+
+    [Theory]
+    [InlineData("doctor", "slash_call doctor")]
+    [InlineData("/doctor", "slash_call doctor")]
+    [InlineData("doctor params 1", "slash_call doctor params 1")]
+    public void DoctorAlias_ReusesSlashCallRoute(string input, string expected) {
+        Program.RewriteDoctorAlias(input.Split(' '), false)!.Should().Equal(expected.Split(' '));
+    }
+
+    [Theory]
+    [InlineData("-h doctor", true)]
+    [InlineData("--help doctor", true)]
+    [InlineData("doctor", true)]
+    public void DoctorAlias_DoesNotOverrideHelp(string input, bool hasHelp) {
+        Program.RewriteDoctorAlias(input.Split(' '), hasHelp).Should().BeNull();
+    }
 }

@@ -135,8 +135,7 @@ public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
                 if (readFailure is not null) return readFailure;
 
                 if (IsRateLimited(response)) {
-                    var rateLimitFailure = await HandleRateLimitedAsync(response, responseBody, ct).ConfigureAwait(false);
-                    if (rateLimitFailure is not null) return rateLimitFailure;
+                    if (await HandleRateLimitedAsync(response, responseBody, ct).ConfigureAwait(false) is { } limited) return limited;
                     continue;
                 }
 

@@ -106,6 +106,13 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
+    private void EnsureWorkflowLoadAllowed(string pluginName) {
+        CheckNotDuplicateLoad(pluginName);
+        CheckNotBlacklisted(pluginName);
+        // C4: 审批检查 — 未审批插件拒绝加载+引导
+        CheckPluginApproval(pluginName, "WF-LOAD");
+    }
+
     private async Task<InvalidOperationException> CreateWorkflowLoadFailureAsync(
         WorkflowPluginHost host, IWorkflowPlugin plugin, string errorMessage, bool unload) {
         TransitionFiberTo(plugin, PluginFiberState.Failed);
@@ -138,11 +145,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         await using var span = _deps.TelemetryService?.StartSpan("plugin.load.workflow", TelemetrySpanKind.Server);
         span?.SetTag("plugin", pluginName);
         try {
-            CheckNotDuplicateLoad(pluginName);
-            CheckNotBlacklisted(pluginName);
-
-            // C4: 审批检查 — 未审批插件拒绝加载+引导
-            CheckPluginApproval(pluginName, "WF-LOAD");
+            EnsureWorkflowLoadAllowed(pluginName);
 
             _deps.Logger?.LogInformation("正在加载内置工作流插件: {PluginName}", pluginName);
 

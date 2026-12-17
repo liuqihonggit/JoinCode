@@ -57,6 +57,15 @@ public sealed class ServiceMessageBus : IDisposable {
     /// <summary>消息接收事件 — 每条消息发布时触发</summary>
     public event Func<ServiceMessage, Task>? MessageReceived;
 
+    /// <summary>订阅消息接收事件 — 返回取消凭证（ADR 0219）。</summary>
+    public IDisposable SubscribeMessageReceived(Func<ServiceMessage, Task> handler) {
+        ArgumentNullException.ThrowIfNull(handler);
+#pragma warning disable JCC9313 // 事件契约适配层：ServiceMessageBus 对外事件暂保留，内部统一以 token 订阅
+        MessageReceived += handler;
+        return new Unsubscriber(() => MessageReceived -= handler);
+#pragma warning restore JCC9313
+    }
+
     /// <summary>
     /// 异步发布消息 — 记录历史并通知订阅者与 MessageReceived 事件
     /// </summary>

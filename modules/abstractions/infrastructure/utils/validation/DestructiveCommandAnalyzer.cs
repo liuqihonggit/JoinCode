@@ -120,91 +120,8 @@ public static class DestructiveCommandAnalyzer {
     private static readonly List<CompiledCommandDefinition> DangerousCommands;
 
     static DestructiveCommandAnalyzer() {
-        // 定义原始命令模式
-        var definitions = new[]
-        {
-            // Critical 级别 - 数据破坏
-            (Pattern: @"rm\s+-rf\s+/", Level: DangerLevel.Critical, Description: "Delete root directory",
-             WarningMessage: $"{"WARNING:"} CRITICAL: This command will delete all files under the system root directory!",
-             Suggestion: "Please confirm you really want to delete the entire system. This is usually a mistake."),
-            (Pattern: @"rm\s+-rf\s+~", Level: DangerLevel.Critical, Description: "Delete user home directory",
-             WarningMessage: $"{"WARNING:"} CRITICAL: This command will delete your entire user directory!",
-             Suggestion: "This will delete all personal files, configurations, and documents."),
-            (Pattern: @"rm\s+-rf\s+\*", Level: DangerLevel.Critical, Description: "Delete all contents in current directory",
-             WarningMessage: $"{"WARNING:"} CRITICAL: This command will delete all files and folders in the current directory!",
-             Suggestion: "Please confirm the current directory location and ensure no important files exist."),
-            (Pattern: @"dd\s+if=.*\s+of=/dev/", Level: DangerLevel.Critical, Description: "Direct write to device",
-             WarningMessage: $"{"WARNING:"} CRITICAL: This command writes directly to a disk device, potentially destroying the entire filesystem!",
-             Suggestion: "Please confirm the target device is correct. Wrong device name will cause data loss."),
-            (Pattern: @"mkfs\.", Level: DangerLevel.Critical, Description: "Format filesystem",
-             WarningMessage: $"{"WARNING:"} CRITICAL: This command will format a disk partition, all data will be lost!",
-             Suggestion: "Please confirm the target partition is correct."),
-            (Pattern: @">\s*/dev/", Level: DangerLevel.Critical, Description: "Truncate device",
-             WarningMessage: $"{"WARNING:"} CRITICAL: This command will truncate device contents!",
-             Suggestion: "Please confirm the target device is correct."),
-
-            // High 级别 - Git/GitHub 危险操作
-            (Pattern: @"git\s+commit", Level: DangerLevel.High, Description: "Git commit via Shell (bypasses security scan)",
-             WarningMessage: $"{"WARNING:"} HIGH RISK: Running git commit via Shell bypasses security scanning!",
-             Suggestion: "Please use the git_commit tool instead, which automatically scans staged files for sensitive data and secrets."),
-            (Pattern: @"git\s+reset\s+--hard", Level: DangerLevel.High, Description: "Force reset Git working tree",
-             WarningMessage: $"{"WARNING:"} HIGH RISK: This command will discard all uncommitted changes!",
-             Suggestion: "Please use 'git stash' to save changes first, or 'git status' to review current state."),
-            (Pattern: @"git\s+clean\s+-f", Level: DangerLevel.High, Description: "Force delete untracked files",
-             WarningMessage: $"{"WARNING:"} HIGH RISK: This command will permanently delete untracked files!",
-             Suggestion: "Please use 'git clean -n' first to preview which files will be deleted."),
-            (Pattern: @"git\s+push\s+.*--force", Level: DangerLevel.High, Description: "Force push",
-             WarningMessage: $"{"WARNING:"} HIGH RISK: Force push may overwrite remote repository history!",
-             Suggestion: "Consider using 'git push --force-with-lease' as a safer alternative."),
-            (Pattern: @"git\s+branch\s+-D", Level: DangerLevel.High, Description: "Force delete branch",
-             WarningMessage: $"{"WARNING:"} HIGH RISK: This command will force-delete a branch, potentially losing unmerged changes!",
-             Suggestion: "Please confirm changes on the branch have been merged or backed up."),
-            (Pattern: @"git\s+rebase", Level: DangerLevel.High, Description: "Rebase operation",
-             WarningMessage: $"{"WARNING:"} HIGH RISK: Rebase rewrites commit history!",
-             Suggestion: "If the branch has been pushed to remote, proceed with caution."),
-
-            // High 级别 - 文件系统危险操作
-            (Pattern: @"rm\s+-r", Level: DangerLevel.High, Description: "Recursive delete",
-             WarningMessage: $"{"WARNING:"} HIGH RISK: This command will recursively delete a directory and its contents!",
-             Suggestion: "Please confirm the target path is correct."),
-            (Pattern: @"rmdir\s+/s", Level: DangerLevel.High, Description: "Recursive delete directory (Windows)",
-             WarningMessage: $"{"WARNING:"} HIGH RISK: This command will recursively delete a directory and all its contents!",
-             Suggestion: "Please confirm the target path is correct."),
-            (Pattern: @"del\s+/[fq]", Level: DangerLevel.High, Description: "Force delete files (Windows)",
-             WarningMessage: $"{"WARNING:"} HIGH RISK: This command will force-delete files without confirmation!",
-             Suggestion: "Please confirm the target files are correct."),
-            (Pattern: @"move\s+/y", Level: DangerLevel.High, Description: "Force move overwrite (Windows)",
-             WarningMessage: $"{"WARNING:"} HIGH RISK: This command will overwrite existing files without prompting!",
-             Suggestion: "Please confirm no important files will be overwritten."),
-
-            // Medium 级别 - 需要注意的操作
-            (Pattern: @"chmod\s+-R\s+777", Level: DangerLevel.Medium, Description: "Recursive full permissions",
-             WarningMessage: $"{"WARNING:"} WARNING: Recursively setting 777 permissions may pose security risks!",
-             Suggestion: "Consider using more restrictive permissions, such as 755."),
-            (Pattern: @"chown\s+-R", Level: DangerLevel.Medium, Description: "Recursive change owner",
-             WarningMessage: $"{"WARNING:"} WARNING: Recursively changing file ownership may affect system operation!",
-             Suggestion: "Please confirm the target path is correct."),
-            (Pattern: @"sudo", Level: DangerLevel.Medium, Description: "Run with admin privileges",
-             WarningMessage: $"{"WARNING:"} WARNING: This command will run with administrator privileges!",
-             Suggestion: "Please ensure the command source is trusted."),
-            (Pattern: @"reg\s+delete", Level: DangerLevel.Medium, Description: "Delete registry key (Windows)",
-             WarningMessage: $"{"WARNING:"} WARNING: Deleting registry keys may affect system stability!",
-             Suggestion: "Please confirm the registry path is correct, and consider backing up first."),
-
-            // Low 级别 - 一般性警告
-            (Pattern: @"curl\s+.*\s*\|\s*sh", Level: DangerLevel.Low, Description: "Pipe remote script to shell",
-             WarningMessage: $"{"WARNING:"} CAUTION: Executing scripts from the internet poses security risks!",
-             Suggestion: "Please review the script content first and ensure the source is trusted."),
-            (Pattern: @"wget\s+.*\s*\|\s*sh", Level: DangerLevel.Low, Description: "Pipe remote script to shell",
-             WarningMessage: $"{"WARNING:"} CAUTION: Executing scripts from the internet poses security risks!",
-             Suggestion: "Please review the script content first and ensure the source is trusted."),
-            (Pattern: @"Invoke-Expression", Level: DangerLevel.Low, Description: "PowerShell dynamic execution",
-             WarningMessage: $"{"WARNING:"} CAUTION: Invoke-Expression may execute malicious code!",
-             Suggestion: "Please ensure the input content is trusted.")
-        };
-
         // 预编译所有正则表达式
-        DangerousCommands = definitions.Select(d => new CompiledCommandDefinition {
+        DangerousCommands = BuildDefinitions().Select(d => new CompiledCommandDefinition {
             Pattern = d.Pattern,
             Level = d.Level,
             Description = d.Description,
@@ -213,6 +130,98 @@ public static class DestructiveCommandAnalyzer {
             CompiledRegex = new Regex(d.Pattern, RegexOptions.Compiled | RegexOptions.IgnoreCase)
         }).ToList();
     }
+
+    private static (string Pattern, DangerLevel Level, string Description, string WarningMessage, string Suggestion)[] BuildDefinitions() =>
+        [.. CriticalDefinitions(), .. HighRiskDefinitions(), .. MediumRiskDefinitions(), .. LowRiskDefinitions()];
+
+    private static (string Pattern, DangerLevel Level, string Description, string WarningMessage, string Suggestion)[] CriticalDefinitions() => [
+        (Pattern: @"rm\s+-rf\s+/", Level: DangerLevel.Critical, Description: "Delete root directory",
+         WarningMessage: $"{"WARNING:"} CRITICAL: This command will delete all files under the system root directory!",
+         Suggestion: "Please confirm you really want to delete the entire system. This is usually a mistake."),
+        (Pattern: @"rm\s+-rf\s+~", Level: DangerLevel.Critical, Description: "Delete user home directory",
+         WarningMessage: $"{"WARNING:"} CRITICAL: This command will delete your entire user directory!",
+         Suggestion: "This will delete all personal files, configurations, and documents."),
+        (Pattern: @"rm\s+-rf\s+\*", Level: DangerLevel.Critical, Description: "Delete all contents in current directory",
+         WarningMessage: $"{"WARNING:"} CRITICAL: This command will delete all files and folders in the current directory!",
+         Suggestion: "Please confirm the current directory location and ensure no important files exist."),
+        (Pattern: @"dd\s+if=.*\s+of=/dev/", Level: DangerLevel.Critical, Description: "Direct write to device",
+         WarningMessage: $"{"WARNING:"} CRITICAL: This command writes directly to a disk device, potentially destroying the entire filesystem!",
+         Suggestion: "Please confirm the target device is correct. Wrong device name will cause data loss."),
+        (Pattern: @"mkfs\.", Level: DangerLevel.Critical, Description: "Format filesystem",
+         WarningMessage: $"{"WARNING:"} CRITICAL: This command will format a disk partition, all data will be lost!",
+         Suggestion: "Please confirm the target partition is correct."),
+        (Pattern: @">\s*/dev/", Level: DangerLevel.Critical, Description: "Truncate device",
+         WarningMessage: $"{"WARNING:"} CRITICAL: This command will truncate device contents!",
+         Suggestion: "Please confirm the target device is correct."),
+    ];
+
+    private static (string Pattern, DangerLevel Level, string Description, string WarningMessage, string Suggestion)[] HighRiskDefinitions() => [
+        .. HighGitDefinitions(),
+        .. HighFileSystemDefinitions(),
+    ];
+
+    private static (string Pattern, DangerLevel Level, string Description, string WarningMessage, string Suggestion)[] HighGitDefinitions() => [
+        (Pattern: @"git\s+commit", Level: DangerLevel.High, Description: "Git commit via Shell (bypasses security scan)",
+         WarningMessage: $"{"WARNING:"} HIGH RISK: Running git commit via Shell bypasses security scanning!",
+         Suggestion: "Please use the git_commit tool instead, which automatically scans staged files for sensitive data and secrets."),
+        (Pattern: @"git\s+reset\s+--hard", Level: DangerLevel.High, Description: "Force reset Git working tree",
+         WarningMessage: $"{"WARNING:"} HIGH RISK: This command will discard all uncommitted changes!",
+         Suggestion: "Please use 'git stash' to save changes first, or 'git status' to review current state."),
+        (Pattern: @"git\s+clean\s+-f", Level: DangerLevel.High, Description: "Force delete untracked files",
+         WarningMessage: $"{"WARNING:"} HIGH RISK: This command will permanently delete untracked files!",
+         Suggestion: "Please use 'git clean -n' first to preview which files will be deleted."),
+        (Pattern: @"git\s+push\s+.*--force", Level: DangerLevel.High, Description: "Force push",
+         WarningMessage: $"{"WARNING:"} HIGH RISK: Force push may overwrite remote repository history!",
+         Suggestion: "Consider using 'git push --force-with-lease' as a safer alternative."),
+        (Pattern: @"git\s+branch\s+-D", Level: DangerLevel.High, Description: "Force delete branch",
+         WarningMessage: $"{"WARNING:"} HIGH RISK: This command will force-delete a branch, potentially losing unmerged changes!",
+         Suggestion: "Please confirm changes on the branch have been merged or backed up."),
+        (Pattern: @"git\s+rebase", Level: DangerLevel.High, Description: "Rebase operation",
+         WarningMessage: $"{"WARNING:"} HIGH RISK: Rebase rewrites commit history!",
+         Suggestion: "If the branch has been pushed to remote, proceed with caution."),
+    ];
+
+    private static (string Pattern, DangerLevel Level, string Description, string WarningMessage, string Suggestion)[] HighFileSystemDefinitions() => [
+        (Pattern: @"rm\s+-r", Level: DangerLevel.High, Description: "Recursive delete",
+         WarningMessage: $"{"WARNING:"} HIGH RISK: This command will recursively delete a directory and its contents!",
+         Suggestion: "Please confirm the target path is correct."),
+        (Pattern: @"rmdir\s+/s", Level: DangerLevel.High, Description: "Recursive delete directory (Windows)",
+         WarningMessage: $"{"WARNING:"} HIGH RISK: This command will recursively delete a directory and all its contents!",
+         Suggestion: "Please confirm the target path is correct."),
+        (Pattern: @"del\s+/[fq]", Level: DangerLevel.High, Description: "Force delete files (Windows)",
+         WarningMessage: $"{"WARNING:"} HIGH RISK: This command will force-delete files without confirmation!",
+         Suggestion: "Please confirm the target files are correct."),
+        (Pattern: @"move\s+/y", Level: DangerLevel.High, Description: "Force move overwrite (Windows)",
+         WarningMessage: $"{"WARNING:"} HIGH RISK: This command will overwrite existing files without prompting!",
+         Suggestion: "Please confirm no important files will be overwritten."),
+    ];
+
+    private static (string Pattern, DangerLevel Level, string Description, string WarningMessage, string Suggestion)[] MediumRiskDefinitions() => [
+        (Pattern: @"chmod\s+-R\s+777", Level: DangerLevel.Medium, Description: "Recursive full permissions",
+         WarningMessage: $"{"WARNING:"} WARNING: Recursively setting 777 permissions may pose security risks!",
+         Suggestion: "Consider using more restrictive permissions, such as 755."),
+        (Pattern: @"chown\s+-R", Level: DangerLevel.Medium, Description: "Recursive change owner",
+         WarningMessage: $"{"WARNING:"} WARNING: Recursively changing file ownership may affect system operation!",
+         Suggestion: "Please confirm the target path is correct."),
+        (Pattern: @"sudo", Level: DangerLevel.Medium, Description: "Run with admin privileges",
+         WarningMessage: $"{"WARNING:"} WARNING: This command will run with administrator privileges!",
+         Suggestion: "Please ensure the command source is trusted."),
+        (Pattern: @"reg\s+delete", Level: DangerLevel.Medium, Description: "Delete registry key (Windows)",
+         WarningMessage: $"{"WARNING:"} WARNING: Deleting registry keys may affect system stability!",
+         Suggestion: "Please confirm the registry path is correct, and consider backing up first."),
+    ];
+
+    private static (string Pattern, DangerLevel Level, string Description, string WarningMessage, string Suggestion)[] LowRiskDefinitions() => [
+        (Pattern: @"curl\s+.*\s*\|\s*sh", Level: DangerLevel.Low, Description: "Pipe remote script to shell",
+         WarningMessage: $"{"WARNING:"} CAUTION: Executing scripts from the internet poses security risks!",
+         Suggestion: "Please review the script content first and ensure the source is trusted."),
+        (Pattern: @"wget\s+.*\s*\|\s*sh", Level: DangerLevel.Low, Description: "Pipe remote script to shell",
+         WarningMessage: $"{"WARNING:"} CAUTION: Executing scripts from the internet poses security risks!",
+         Suggestion: "Please review the script content first and ensure the source is trusted."),
+        (Pattern: @"Invoke-Expression", Level: DangerLevel.Low, Description: "PowerShell dynamic execution",
+         WarningMessage: $"{"WARNING:"} CAUTION: Invoke-Expression may execute malicious code!",
+         Suggestion: "Please ensure the input content is trusted."),
+    ];
 
     /// <summary>
     /// 分析命令是否包含破坏性操作

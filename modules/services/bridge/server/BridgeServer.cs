@@ -193,98 +193,105 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
 
     private async Task HandleWebSocketAsync(HttpListenerContext context, CancellationToken cancellationToken) {
         var clientId = Guid.NewGuid().ToString("N")[..8];
-
         try {
             var wsContext = await context.AcceptWebSocketAsync(null).ConfigureAwait(false);
             var webSocket = wsContext.WebSocket;
-
             _clientRegistry.Add(clientId, webSocket);
             _logger?.LogInformation("[BridgeServer] 客户端 {ClientId} 已连接", clientId);
 
-            // Verify JWT token if available
-            var token = context.Request.Headers["Authorization"]?.Replace("Bearer ", "");
-            if (_jwtService is { } jwtService && !string.IsNullOrEmpty(token)) {
-                var validationResult = jwtService.ValidateToken(token);
-                if (!validationResult.IsValid) {
-                    _logger?.LogWarning("[BridgeServer] 客户端 JWT 验证失败: {Error}", validationResult.Error);
-                    await webSocket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Authentication failed", cancellationToken).ConfigureAwait(false);
-                    return;
-                }
-                clientId = validationResult.Payload?.Sub ?? clientId;
-                _logger?.LogInformation("[BridgeServer] 客户端 JWT 验证通过: {ClientId}", clientId);
-            }
+            var validatedClientId = await ValidateConnectionAsync(context, webSocket, clientId, cancellationToken).ConfigureAwait(false);
+            if (validatedClientId is null) return;
+            clientId = validatedClientId;
 
-            // Check device trust if available
-            if (_trustedDeviceStore != null) {
-                var deviceId = context.Request.Headers["X-Device-Id"];
-                if (!string.IsNullOrEmpty(deviceId) && !await _trustedDeviceStore.IsTrustedAsync(deviceId).ConfigureAwait(false)) {
-                    _logger?.LogWarning("[BridgeServer] 设备未受信任: {DeviceId}", deviceId);
-                    await webSocket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Device not trusted", cancellationToken).ConfigureAwait(false);
-                    return;
-                }
-            }
-
-            // Register session if runner is available
             if (_sessionRunner != null) {
                 await _sessionRunner.StartSessionAsync(clientId, new Dictionary<string, string> { ["transport"] = "websocket" }).ConfigureAwait(false);
             }
-
-            // 发送欢迎消息
-            await SendMessageAsync(clientId, new BridgeServerMessage {
-                Type = "connected",
-                Data = JsonSerializer.SerializeToElement(new BridgeConnectedData { ClientId = clientId, Version = "1.0" }, BridgeJsonContext.Default.BridgeConnectedData)
-            }, cancellationToken).ConfigureAwait(false);
-
-            // 通知 UI 服务
+            await SendWelcomeAsync(clientId, cancellationToken).ConfigureAwait(false);
             _bridgeUIService?.RegisterSession(new BridgeSessionDisplay {
                 SessionId = clientId,
                 ClientName = clientId,
                 Status = "connected",
                 ConnectedAt = _clock.GetUtcNowOffset().ToUnixTimeMilliseconds()
             });
-
-            // 接收消息循环（带读超时保护，防对端挂死）
-            var wsReadTimeout = FeatureFlagCatalog.GetTimeSpan("BridgeServer.WsReadTimeoutMs");
-            var wsReadTimeoutMs = Environment.GetEnvironmentVariable(JccEnvVar.ResilienceWsReadTimeoutMs.ToValue());
-            if (wsReadTimeoutMs is not null && int.TryParse(wsReadTimeoutMs, out var ms) && ms > 0)
-                wsReadTimeout = TimeSpan.FromMilliseconds(ms);
-
-            var buffer = new byte[WorkflowConstants.Limits.BufferSizeBytes];
-            while (webSocket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested) {
-                using var readCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                readCts.CancelAfter(wsReadTimeout);
-                WebSocketReceiveResult result;
-                try {
-                    result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), readCts.Token).ConfigureAwait(false);
-                } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
-                    _logger?.LogWarning("[BridgeServer] WebSocket 读超时: {ClientId} ({Timeout}s)，断开连接", clientId, wsReadTimeout.TotalSeconds);
-                    break;
-                }
-
-                if (result.MessageType == WebSocketMessageType.Close) {
-                    break;
-                }
-
-                if (result.MessageType == WebSocketMessageType.Text) {
-                    var message = Encoding.UTF8.GetString(buffer, 0, result.Count);
-                    await HandleMessageAsync(clientId, message, cancellationToken).ConfigureAwait(false);
-                }
-            }
+            await ReceiveMessagesAsync(webSocket, clientId, cancellationToken).ConfigureAwait(false);
         } catch (WebSocketException ex) {
             _logger?.LogError(ex, "[BridgeServer] WebSocket 错误");
         } finally {
-            // Close session if runner is available
-            if (_sessionRunner != null) {
-                var session = _sessionRunner.GetByClientId(clientId);
-                if (session != null) {
-                    await _sessionRunner.StopSessionAsync(session.SessionId).ConfigureAwait(false);
-                }
-            }
-
-            _bridgeUIService?.UnregisterSession(clientId);
-            _clientRegistry.TryRemove(clientId);
-            _logger?.LogInformation("[BridgeServer] 客户端 {ClientId} 已断开", clientId);
+            await CleanupConnectionAsync(clientId).ConfigureAwait(false);
         }
+    }
+
+    private async Task<string?> ValidateConnectionAsync(
+        HttpListenerContext context, WebSocket webSocket, string clientId, CancellationToken cancellationToken) {
+        // Verify JWT token if available
+        var token = context.Request.Headers["Authorization"]?.Replace("Bearer ", "");
+        if (_jwtService is { } jwtService && !string.IsNullOrEmpty(token)) {
+            var validationResult = jwtService.ValidateToken(token);
+            if (!validationResult.IsValid) {
+                _logger?.LogWarning("[BridgeServer] 客户端 JWT 验证失败: {Error}", validationResult.Error);
+                await webSocket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Authentication failed", cancellationToken).ConfigureAwait(false);
+                return null;
+            }
+            clientId = validationResult.Payload?.Sub ?? clientId;
+            _logger?.LogInformation("[BridgeServer] 客户端 JWT 验证通过: {ClientId}", clientId);
+        }
+        // Check device trust if available
+        if (_trustedDeviceStore != null) {
+            var deviceId = context.Request.Headers["X-Device-Id"];
+            if (!string.IsNullOrEmpty(deviceId) && !await _trustedDeviceStore.IsTrustedAsync(deviceId).ConfigureAwait(false)) {
+                _logger?.LogWarning("[BridgeServer] 设备未受信任: {DeviceId}", deviceId);
+                await webSocket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Device not trusted", cancellationToken).ConfigureAwait(false);
+                return null;
+            }
+        }
+        return clientId;
+    }
+
+    private async Task SendWelcomeAsync(string clientId, CancellationToken cancellationToken) {
+        await SendMessageAsync(clientId, new BridgeServerMessage {
+            Type = "connected",
+            Data = JsonSerializer.SerializeToElement(new BridgeConnectedData { ClientId = clientId, Version = "1.0" }, BridgeJsonContext.Default.BridgeConnectedData)
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task ReceiveMessagesAsync(WebSocket webSocket, string clientId, CancellationToken cancellationToken) {
+        // 接收消息循环（带读超时保护，防对端挂死）
+        var wsReadTimeout = GetWsReadTimeout();
+        var buffer = new byte[WorkflowConstants.Limits.BufferSizeBytes];
+        while (webSocket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested) {
+            using var readCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            readCts.CancelAfter(wsReadTimeout);
+            WebSocketReceiveResult result;
+            try {
+                result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), readCts.Token).ConfigureAwait(false);
+            } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+                _logger?.LogWarning("[BridgeServer] WebSocket 读超时: {ClientId} ({Timeout}s)，断开连接", clientId, wsReadTimeout.TotalSeconds);
+                break;
+            }
+            if (result.MessageType == WebSocketMessageType.Close) break;
+            if (result.MessageType == WebSocketMessageType.Text) {
+                var message = Encoding.UTF8.GetString(buffer, 0, result.Count);
+                await HandleMessageAsync(clientId, message, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static TimeSpan GetWsReadTimeout() {
+        var wsReadTimeout = FeatureFlagCatalog.GetTimeSpan("BridgeServer.WsReadTimeoutMs");
+        var wsReadTimeoutMs = Environment.GetEnvironmentVariable(JccEnvVar.ResilienceWsReadTimeoutMs.ToValue());
+        if (wsReadTimeoutMs is not null && int.TryParse(wsReadTimeoutMs, out var ms) && ms > 0)
+            wsReadTimeout = TimeSpan.FromMilliseconds(ms);
+        return wsReadTimeout;
+    }
+
+    private async Task CleanupConnectionAsync(string clientId) {
+        if (_sessionRunner != null) {
+            var session = _sessionRunner.GetByClientId(clientId);
+            if (session != null) await _sessionRunner.StopSessionAsync(session.SessionId).ConfigureAwait(false);
+        }
+        _bridgeUIService?.UnregisterSession(clientId);
+        _clientRegistry.TryRemove(clientId);
+        _logger?.LogInformation("[BridgeServer] 客户端 {ClientId} 已断开", clientId);
     }
 
     /// <summary>

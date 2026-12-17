@@ -42,98 +42,86 @@ public sealed class DiffParser {
     /// </summary>
     public static Dictionary<string, StructuredHunk[]> ParseStructured(string diffOutput) {
         if (string.IsNullOrWhiteSpace(diffOutput)) return [];
+        var state = new DiffParseState();
+        foreach (var rawLine in diffOutput.Split('\n')) {
+            state.Accept(rawLine.TrimEnd('\r'));
+        }
+        state.Finish();
+        return state.Result.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.ToArray());
+    }
 
-        var result = new Dictionary<string, List<StructuredHunk>>();
-        var lines = diffOutput.Split('\n');
+    private sealed class DiffParseState {
+        internal Dictionary<string, List<StructuredHunk>> Result { get; } = new();
+        private string? _currentFile;
+        private List<StructuredHunk> _currentHunks = [];
+        private List<DiffLine> _hunkLines = [];
+        private bool _inHunk;
+        private int _hunkOldStart;
+        private int _hunkOldLines;
+        private int _hunkNewStart;
+        private int _hunkNewLines;
+        private string _hunkHeader = string.Empty;
+        private int _oldLine;
+        private int _newLine;
 
-        string? currentFile = null;
-        var currentHunks = new List<StructuredHunk>();
-        var hunkLines = new List<DiffLine>();
-        var inHunk = false;
-        var hunkOldStart = 0;
-        var hunkOldLines = 0;
-        var hunkNewStart = 0;
-        var hunkNewLines = 0;
-        var hunkHeader = string.Empty;
-        var oldLine = 0;
-        var newLine = 0;
+        internal void Accept(string line) {
+            if (line.StartsWith("--- a/") || line.StartsWith("--- /dev/null")) return;
+            if (line.StartsWith("+++ b/")) { SetFile(line[6..]); return; }
+            if (line.StartsWith("+++ /dev/null")) { SetFile(null); return; }
+            if (line.StartsWith("@@")) { StartHunk(line); return; }
+            if (_inHunk) AppendHunkLine(line);
+        }
 
-        foreach (var rawLine in lines) {
-            var line = rawLine.TrimEnd('\r');
-
-            if (line.StartsWith("--- a/") || line.StartsWith("--- /dev/null")) {
-                continue;
+        private void SetFile(string? file) {
+            if (_currentFile is not null) {
+                FlushHunk(_currentHunks, _hunkLines, _hunkOldStart, _hunkOldLines, _hunkNewStart, _hunkNewLines, _hunkHeader);
+                Result[_currentFile] = _currentHunks;
+                _currentHunks = [];
             }
+            _currentFile = file;
+            _inHunk = false;
+            _hunkLines = [];
+        }
 
-            if (line.StartsWith("+++ b/")) {
-                if (currentFile is not null) {
-                    FlushHunk(currentHunks, hunkLines, hunkOldStart, hunkOldLines, hunkNewStart, hunkNewLines, hunkHeader);
-                    result[currentFile] = currentHunks;
-                    currentHunks = [];
-                }
-
-                currentFile = line[6..];
-                inHunk = false;
-                hunkLines = [];
-                continue;
+        private void StartHunk(string line) {
+            if (_inHunk) {
+                FlushHunk(_currentHunks, _hunkLines, _hunkOldStart, _hunkOldLines, _hunkNewStart, _hunkNewLines, _hunkHeader);
+                _hunkLines = [];
             }
+            _inHunk = true;
+            var header = ParseFullHunkHeader(line);
+            _hunkOldStart = header.OldStart;
+            _hunkOldLines = header.OldLines;
+            _hunkNewStart = header.NewStart;
+            _hunkNewLines = header.NewLines;
+            _hunkHeader = line;
+            _oldLine = _hunkOldStart;
+            _newLine = _hunkNewStart;
+        }
 
-            if (line.StartsWith("+++ /dev/null")) {
-                if (currentFile is not null) {
-                    FlushHunk(currentHunks, hunkLines, hunkOldStart, hunkOldLines, hunkNewStart, hunkNewLines, hunkHeader);
-                    result[currentFile] = currentHunks;
-                    currentHunks = [];
-                }
-
-                currentFile = null;
-                inHunk = false;
-                hunkLines = [];
-                continue;
-            }
-
-            if (line.StartsWith("@@")) {
-                if (inHunk) {
-                    FlushHunk(currentHunks, hunkLines, hunkOldStart, hunkOldLines, hunkNewStart, hunkNewLines, hunkHeader);
-                    hunkLines = [];
-                }
-
-                inHunk = true;
-                var header = ParseFullHunkHeader(line);
-                hunkOldStart = header.OldStart;
-                hunkOldLines = header.OldLines;
-                hunkNewStart = header.NewStart;
-                hunkNewLines = header.NewLines;
-                hunkHeader = line;
-                oldLine = hunkOldStart;
-                newLine = hunkNewStart;
-                continue;
-            }
-
-            if (!inHunk) continue;
-
+        private void AppendHunkLine(string line) {
             if (line.StartsWith('+')) {
-                hunkLines.Add(new DiffLine(PatchLineType.Added, line[1..], null, newLine));
-                newLine++;
-                hunkNewLines = Math.Max(hunkNewLines, newLine - hunkNewStart);
+                _hunkLines.Add(new DiffLine(PatchLineType.Added, line[1..], null, _newLine));
+                _newLine++;
+                _hunkNewLines = Math.Max(_hunkNewLines, _newLine - _hunkNewStart);
             } else if (line.StartsWith('-')) {
-                hunkLines.Add(new DiffLine(PatchLineType.Removed, line[1..], oldLine, null));
-                oldLine++;
-                hunkOldLines = Math.Max(hunkOldLines, oldLine - hunkOldStart);
+                _hunkLines.Add(new DiffLine(PatchLineType.Removed, line[1..], _oldLine, null));
+                _oldLine++;
+                _hunkOldLines = Math.Max(_hunkOldLines, _oldLine - _hunkOldStart);
             } else if (line.StartsWith(' ')) {
-                hunkLines.Add(new DiffLine(PatchLineType.Context, line[1..], oldLine, newLine));
-                oldLine++;
-                newLine++;
+                _hunkLines.Add(new DiffLine(PatchLineType.Context, line[1..], _oldLine, _newLine));
+                _oldLine++;
+                _newLine++;
             } else {
-                hunkLines.Add(new DiffLine(PatchLineType.Context, line, null, null));
+                _hunkLines.Add(new DiffLine(PatchLineType.Context, line, null, null));
             }
         }
 
-        if (inHunk && currentFile is not null) {
-            FlushHunk(currentHunks, hunkLines, hunkOldStart, hunkOldLines, hunkNewStart, hunkNewLines, hunkHeader);
-            result[currentFile] = currentHunks;
+        internal void Finish() {
+            if (!_inHunk || _currentFile is null) return;
+            FlushHunk(_currentHunks, _hunkLines, _hunkOldStart, _hunkOldLines, _hunkNewStart, _hunkNewLines, _hunkHeader);
+            Result[_currentFile] = _currentHunks;
         }
-
-        return result.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.ToArray());
     }
 
     private static void FlushHunk(List<StructuredHunk> hunks, List<DiffLine> lines,

@@ -32,18 +32,9 @@ public sealed partial class ContextCollapseService : ServiceEntity, IContextColl
         try {
             var segments = await IdentifyCollapsibleSegmentsAsync(content, options, cancellationToken).ConfigureAwait(false);
             var originalTokenCount = EstimateTokenCount(content);
-
             if (segments.Count == 0) {
                 _logger?.LogDebug("未发现可折叠段");
-                return new ContextCollapseResult {
-                    Collapsed = false,
-                    CollapsedContent = content,
-                    OriginalTokenCount = originalTokenCount,
-                    CollapsedTokenCount = originalTokenCount,
-                    SegmentsCollapsed = 0,
-                    SegmentsPreserved = 0,
-                    Strategy = options.Strategy
-                };
+                return BuildUncollapsedResult(content, originalTokenCount, 0, options);
             }
 
             var eligibleSegments = segments
@@ -51,50 +42,18 @@ public sealed partial class ContextCollapseService : ServiceEntity, IContextColl
                 .OrderByDescending(s => s.CollapsePriority)
                 .Take(options.MaxSegmentsToCollapse)
                 .ToList();
-
             if (eligibleSegments.Count == 0) {
                 _logger?.LogDebug("没有满足折叠条件的段");
-                return new ContextCollapseResult {
-                    Collapsed = false,
-                    CollapsedContent = content,
-                    OriginalTokenCount = originalTokenCount,
-                    CollapsedTokenCount = originalTokenCount,
-                    SegmentsCollapsed = 0,
-                    SegmentsPreserved = segments.Count,
-                    Strategy = options.Strategy
-                };
+                return BuildUncollapsedResult(content, originalTokenCount, segments.Count, options);
             }
 
-            var collapsedContent = content;
-            var collapsedSegmentInfos = new List<CollapsedSegmentInfo>();
-
-            foreach (var segment in eligibleSegments) {
-                var summary = await GenerateSummaryAsync(segment, options, cancellationToken).ConfigureAwait(false);
-                var summaryTokenCount = EstimateTokenCount(summary);
-
-                collapsedContent = ReplaceSegment(collapsedContent, segment.Content, summary);
-
-                var preservedRefs = options.PreserveKeyReferences
-                    ? segment.KeyReferences
-                    : Array.Empty<string>();
-
-                collapsedSegmentInfos.Add(new CollapsedSegmentInfo {
-                    SegmentId = segment.Id,
-                    Type = segment.Type,
-                    OriginalTokenCount = segment.TokenCount,
-                    SummaryTokenCount = summaryTokenCount,
-                    Summary = summary,
-                    PreservedReferences = preservedRefs
-                });
-            }
-
+            var (collapsedContent, collapsedSegmentInfos) =
+                await CollapseEligibleSegmentsAsync(content, eligibleSegments, options, cancellationToken).ConfigureAwait(false);
             var collapsedTokenCount = EstimateTokenCount(collapsedContent);
-
             _logger?.LogInformation(
                 "上下文折叠完成: 策略={Strategy}, 折叠段数={Collapsed}, 保留段数={Preserved}, 压缩比={Ratio:P}",
                 options.Strategy, eligibleSegments.Count, segments.Count - eligibleSegments.Count,
                 (double)collapsedTokenCount / originalTokenCount);
-
             return new ContextCollapseResult {
                 Collapsed = true,
                 CollapsedContent = collapsedContent,
@@ -107,18 +66,56 @@ public sealed partial class ContextCollapseService : ServiceEntity, IContextColl
             };
         } catch (Exception ex) {
             _logger?.LogError(ex, "上下文折叠失败");
-            return new ContextCollapseResult {
-                Collapsed = false,
-                CollapsedContent = content,
-                OriginalTokenCount = EstimateTokenCount(content),
-                CollapsedTokenCount = EstimateTokenCount(content),
-                SegmentsCollapsed = 0,
-                SegmentsPreserved = 0,
-                Strategy = options.Strategy,
-                ErrorMessage = ex.Message
-            };
+            return BuildFailedResult(content, options, ex);
         }
+    }
 
+    private static ContextCollapseResult BuildUncollapsedResult(
+        string content, int originalTokenCount, int preservedCount, ContextCollapseOptions options) {
+        return new ContextCollapseResult {
+            Collapsed = false,
+            CollapsedContent = content,
+            OriginalTokenCount = originalTokenCount,
+            CollapsedTokenCount = originalTokenCount,
+            SegmentsCollapsed = 0,
+            SegmentsPreserved = preservedCount,
+            Strategy = options.Strategy
+        };
+    }
+
+    private static ContextCollapseResult BuildFailedResult(string content, ContextCollapseOptions options, Exception ex) {
+        var tokenCount = EstimateTokenCount(content);
+        return new ContextCollapseResult {
+            Collapsed = false,
+            CollapsedContent = content,
+            OriginalTokenCount = tokenCount,
+            CollapsedTokenCount = tokenCount,
+            SegmentsCollapsed = 0,
+            SegmentsPreserved = 0,
+            Strategy = options.Strategy,
+            ErrorMessage = ex.Message
+        };
+    }
+
+    private async Task<(string Content, List<CollapsedSegmentInfo> Infos)> CollapseEligibleSegmentsAsync(
+        string content, List<CollapsibleSegment> eligibleSegments, ContextCollapseOptions options, CancellationToken cancellationToken) {
+        var collapsedContent = content;
+        var collapsedSegmentInfos = new List<CollapsedSegmentInfo>();
+        foreach (var segment in eligibleSegments) {
+            var summary = await GenerateSummaryAsync(segment, options, cancellationToken).ConfigureAwait(false);
+            var summaryTokenCount = EstimateTokenCount(summary);
+            collapsedContent = ReplaceSegment(collapsedContent, segment.Content, summary);
+            var preservedRefs = options.PreserveKeyReferences ? segment.KeyReferences : Array.Empty<string>();
+            collapsedSegmentInfos.Add(new CollapsedSegmentInfo {
+                SegmentId = segment.Id,
+                Type = segment.Type,
+                OriginalTokenCount = segment.TokenCount,
+                SummaryTokenCount = summaryTokenCount,
+                Summary = summary,
+                PreservedReferences = preservedRefs
+            });
+        }
+        return (collapsedContent, collapsedSegmentInfos);
     }
 
     /// <summary>

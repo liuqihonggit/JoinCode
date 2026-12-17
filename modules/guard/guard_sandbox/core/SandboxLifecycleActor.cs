@@ -87,97 +87,81 @@ internal sealed class SandboxLifecycleActor : ActorBase<ISandboxCommand, Unit> {
 
     private async ValueTask HandleAsyncImpl(ISandboxCommand command, CancellationToken ct) {
         switch (command) {
-            case EnterSandboxCmd cmd: {
-                if (IsInSandbox) {
-                    cmd.Tcs.TrySetException(new InvalidOperationException($"[GRD008] 已在 {_activeProvider?.SandboxType} 沙箱中，请先退出再进入新沙箱"));
-                    break;
-                }
+            case EnterSandboxCmd cmd: await HandleEnterAsync(cmd, ct).ConfigureAwait(false); break;
+            case ExitSandboxCmd cmd: await HandleExitAsync(cmd, ct).ConfigureAwait(false); break;
+            case SwitchProviderCmd cmd: await HandleSwitchAsync(cmd, ct).ConfigureAwait(false); break;
+        }
+    }
 
-                var (provider, fallbackUsed) = ResolveProviderWithFallback(cmd.Options.Type);
+    private async ValueTask HandleEnterAsync(EnterSandboxCmd cmd, CancellationToken ct) {
+        if (IsInSandbox) {
+            cmd.Tcs.TrySetException(new InvalidOperationException($"[GRD008] 已在 {_activeProvider?.SandboxType} 沙箱中，请先退出再进入新沙箱"));
+            return;
+        }
+        var (provider, fallbackUsed) = ResolveProviderWithFallback(cmd.Options.Type);
+        try {
+            var info = await provider.CreateSandboxAsync(cmd.Options, cmd.Ct).ConfigureAwait(false);
+            _activeProvider = provider;
+            _activeSandboxId = info.SandboxId;
+            _healthState = SandboxHealthState.Healthy;
+            _logger?.LogInformation("[SandboxManager] 沙箱已激活 - 类型: {Type}, Id: {Id}, 降级: {Fallback}", info.Type, info.SandboxId, fallbackUsed);
+            cmd.Tcs.TrySetResult(info);
+        } catch (Exception ex) when (fallbackUsed) {
+            _healthState = SandboxHealthState.Fallback;
+            cmd.Tcs.TrySetException(ex);
+        } catch (Exception ex) {
+            cmd.Tcs.TrySetException(ex);
+        }
+    }
 
-                try {
-                    var info = await provider.CreateSandboxAsync(cmd.Options, cmd.Ct).ConfigureAwait(false);
+    private async ValueTask HandleExitAsync(ExitSandboxCmd cmd, CancellationToken ct) {
+        if (_activeProvider is null || _activeSandboxId is null) {
+            _logger?.LogDebug("[SandboxManager] 不在沙箱中，无需退出");
+            cmd.Tcs.TrySetResult();
+            return;
+        }
+        var provider = _activeProvider;
+        var sandboxId = _activeSandboxId;
+        try {
+            await provider.DestroySandboxAsync(sandboxId, cmd.Ct).ConfigureAwait(false);
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "[SandboxManager] 销毁沙箱异常，强制清理 - Id: {Id}", sandboxId);
+            _healthState = SandboxHealthState.Degraded;
+        }
+        _activeProvider = null;
+        _activeSandboxId = null;
+        _logger?.LogInformation("[SandboxManager] 沙箱已退出 - 类型: {Type}", provider.SandboxType);
+        cmd.Tcs.TrySetResult();
+    }
 
-                    _activeProvider = provider;
-                    _activeSandboxId = info.SandboxId;
-                    _healthState = SandboxHealthState.Healthy;
-
-                    _logger?.LogInformation("[SandboxManager] 沙箱已激活 - 类型: {Type}, Id: {Id}, 降级: {Fallback}", info.Type, info.SandboxId, fallbackUsed);
-
-                    cmd.Tcs.TrySetResult(info);
-                } catch (Exception ex) when (fallbackUsed) {
-                    _healthState = SandboxHealthState.Fallback;
-                    cmd.Tcs.TrySetException(ex);
-                } catch (Exception ex) {
-                    cmd.Tcs.TrySetException(ex);
-                }
-
-                break;
-            }
-
-            case ExitSandboxCmd cmd: {
-                if (_activeProvider is null || _activeSandboxId is null) {
-                    _logger?.LogDebug("[SandboxManager] 不在沙箱中，无需退出");
-                    cmd.Tcs.TrySetResult();
-                    break;
-                }
-
-                var provider = _activeProvider;
-                var sandboxId = _activeSandboxId;
-
-                try {
-                    await provider.DestroySandboxAsync(sandboxId, cmd.Ct).ConfigureAwait(false);
-                } catch (Exception ex) {
-                    _logger?.LogWarning(ex, "[SandboxManager] 销毁沙箱异常，强制清理 - Id: {Id}", sandboxId);
-                    _healthState = SandboxHealthState.Degraded;
-                }
-
-                _activeProvider = null;
-                _activeSandboxId = null;
-
-                _logger?.LogInformation("[SandboxManager] 沙箱已退出 - 类型: {Type}", provider.SandboxType);
-                cmd.Tcs.TrySetResult();
-                break;
-            }
-
-            case SwitchProviderCmd cmd: {
-                var previousType = _activeProvider?.SandboxType ?? SandboxType.None;
-                var previousInfo = CurrentSandbox;
-
-                if (_activeProvider is not null && _activeSandboxId is not null) {
-                    try {
-                        await _activeProvider.DestroySandboxAsync(_activeSandboxId, cmd.Ct).ConfigureAwait(false);
-                    } catch (Exception ex) {
-                        _logger?.LogWarning(ex, "[SandboxManager] 切换时销毁旧沙箱异常 - Id: {Id}", _activeSandboxId);
-                    }
-                }
-
-                var (newProvider, fallbackUsed) = ResolveProviderWithFallback(cmd.Type);
-
-                var newOptions = new SandboxOptions {
-                    Type = newProvider.SandboxType,
-                    RestrictNetwork = previousInfo?.RestrictNetwork ?? true,
-                    RestrictFileSystem = previousInfo?.RestrictFileSystem ?? true,
-                    AllowedPaths = previousInfo?.AllowedPaths ?? [],
-                    SandboxRoot = previousInfo?.RootPath,
-                    MemoryLimitMb = 0,
-                    CpuLimitPercent = 0,
-                    TimeLimitSeconds = 0
-                };
-
-                var newInfo = await newProvider.CreateSandboxAsync(newOptions, cmd.Ct).ConfigureAwait(false);
-
-                _activeProvider = newProvider;
-                _activeSandboxId = newInfo.SandboxId;
-                _healthState = fallbackUsed ? SandboxHealthState.Fallback : SandboxHealthState.Healthy;
-
-                _logger?.LogInformation("[SandboxManager] 沙箱切换: {From} → {To}, 新 Id: {Id}, 降级: {Fallback}",
-                    previousType.ToValue(), newProvider.SandboxType.ToValue(), newInfo.SandboxId, fallbackUsed);
-
-                cmd.Tcs.TrySetResult();
-                break;
+    private async ValueTask HandleSwitchAsync(SwitchProviderCmd cmd, CancellationToken ct) {
+        var previousType = _activeProvider?.SandboxType ?? SandboxType.None;
+        var previousInfo = CurrentSandbox;
+        if (_activeProvider is not null && _activeSandboxId is not null) {
+            try {
+                await _activeProvider.DestroySandboxAsync(_activeSandboxId, cmd.Ct).ConfigureAwait(false);
+            } catch (Exception ex) {
+                _logger?.LogWarning(ex, "[SandboxManager] 切换时销毁旧沙箱异常 - Id: {Id}", _activeSandboxId);
             }
         }
+        var (newProvider, fallbackUsed) = ResolveProviderWithFallback(cmd.Type);
+        var newOptions = new SandboxOptions {
+            Type = newProvider.SandboxType,
+            RestrictNetwork = previousInfo?.RestrictNetwork ?? true,
+            RestrictFileSystem = previousInfo?.RestrictFileSystem ?? true,
+            AllowedPaths = previousInfo?.AllowedPaths ?? [],
+            SandboxRoot = previousInfo?.RootPath,
+            MemoryLimitMb = 0,
+            CpuLimitPercent = 0,
+            TimeLimitSeconds = 0
+        };
+        var newInfo = await newProvider.CreateSandboxAsync(newOptions, cmd.Ct).ConfigureAwait(false);
+        _activeProvider = newProvider;
+        _activeSandboxId = newInfo.SandboxId;
+        _healthState = fallbackUsed ? SandboxHealthState.Fallback : SandboxHealthState.Healthy;
+        _logger?.LogInformation("[SandboxManager] 沙箱切换: {From} → {To}, 新 Id: {Id}, 降级: {Fallback}",
+            previousType.ToValue(), newProvider.SandboxType.ToValue(), newInfo.SandboxId, fallbackUsed);
+        cmd.Tcs.TrySetResult();
     }
 
     private (ISandboxProvider Provider, bool FallbackUsed) ResolveProviderWithFallback(SandboxType type) {

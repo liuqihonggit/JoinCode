@@ -75,83 +75,17 @@ public sealed partial class McpToolDispatchGenerator {
     /// </remarks>
     private static void GenerateToolCatalog(StringBuilder sb, List<HandlerInfo> handlers) {
         const string ParamJsonOrder = "参数 7 元组：[0]=snake_case 参数名、[1]=JSON 类型、[2]=描述、[3]=是否必填、[4]=默认值、[5]=枚举值、[6]=别名";
-
         var json = new StringBuilder(handlers.Count * 512);
         json.Append('[');
-
         for (var h = 0; h < handlers.Count; h++) {
             var handler = handlers[h];
-            if (h > 0)
-                json.Append(',');
-
+            if (h > 0) json.Append(',');
             for (var t = 0; t < handler.Tools.Count; t++) {
                 var tool = handler.Tools[t];
-                if (t > 0)
-                    json.Append(',');
-
-                var effectiveKind = tool.Kind ?? handler.Kind;
-                var effectiveGroupName = tool.GroupName ?? handler.GroupName;
-                var effectiveCategory = tool.Category ?? handler.DisplayName;
-
-                json.Append("{\"n\":\"").Append(EscapeJson(tool.Name)).Append('"');
-                json.Append(",\"d\":\"").Append(EscapeJson(tool.Description)).Append('"');
-                json.Append(",\"k\":\"").Append(EscapeJson(effectiveKind)).Append('"');
-                json.Append(",\"g\":");
-                if (effectiveGroupName is null)
-                    json.Append("null");
-                else
-                    json.Append('"').Append(EscapeJson(effectiveGroupName)).Append('"');
-                json.Append(",\"c\":\"").Append(EscapeJson(effectiveCategory)).Append('"');
-                json.Append(",\"t\":\"").Append(handler.TimeoutPolicy == "AbsoluteThreeMinutes" ? "A" : "N").Append('"');
-                json.Append(",\"b\":").Append(handler.BindingIndex);
-                json.Append(",\"h\":\"").Append(EscapeJson(handler.MetadataName)).Append('"');
-                json.Append(",\"p\":[");
-
-                for (var p = 0; p < tool.Parameters.Count; p++) {
-                    var param = tool.Parameters[p];
-                    if (p > 0)
-                        json.Append(',');
-
-                    json.Append("[\"").Append(EscapeJson(ToSnakeCase(param.Name))).Append('"');
-                    json.Append(",\"").Append(EscapeJson(param.JsonType)).Append('"');
-                    json.Append(",\"").Append(EscapeJson(param.Description)).Append('"');
-                    json.Append(',').Append(param.Required ? "true" : "false");
-                    json.Append(',');
-                    if (param.DefaultValue is null)
-                        json.Append("null");
-                    else
-                        json.Append('"').Append(EscapeJson(param.DefaultValue)).Append('"');
-                    json.Append(',');
-                    if (param.EnumValues is { Length: > 0 }) {
-                        json.Append('[');
-                        for (var e = 0; e < param.EnumValues.Length; e++) {
-                            if (e > 0)
-                                json.Append(',');
-                            json.Append('"').Append(EscapeJson(param.EnumValues[e])).Append('"');
-                        }
-                        json.Append(']');
-                    } else {
-                        json.Append("null");
-                    }
-                    json.Append(',');
-                    if (param.Aliases is { Length: > 0 }) {
-                        json.Append('[');
-                        for (var a = 0; a < param.Aliases.Length; a++) {
-                            if (a > 0)
-                                json.Append(',');
-                            json.Append('"').Append(EscapeJson(param.Aliases[a])).Append('"');
-                        }
-                        json.Append(']');
-                    } else {
-                        json.Append("null");
-                    }
-                    json.Append(']');
-                }
-
-                json.Append("]}");
+                if (t > 0) json.Append(',');
+                AppendToolCatalogEntry(json, handler, tool);
             }
         }
-
         json.Append(']');
 
         sb.AppendLine("    /// <summary>");
@@ -162,6 +96,48 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine("    internal const string ToolCatalogJson = \"\"\"\"");
         sb.AppendLine(json.ToString());
         sb.AppendLine("\"\"\"\";");
+    }
+
+    private static void AppendToolCatalogEntry(StringBuilder json, HandlerInfo handler, ToolMethodInfo tool) {
+        var effectiveKind = tool.Kind ?? handler.Kind;
+        var effectiveGroupName = tool.GroupName ?? handler.GroupName;
+        var effectiveCategory = tool.Category ?? handler.DisplayName;
+        json.Append("{\"n\":\"").Append(EscapeJson(tool.Name)).Append('"');
+        json.Append(",\"d\":\"").Append(EscapeJson(tool.Description)).Append('"');
+        json.Append(",\"k\":\"").Append(EscapeJson(effectiveKind)).Append('"');
+        json.Append(",\"g\":");
+        if (effectiveGroupName is null) json.Append("null");
+        else json.Append('"').Append(EscapeJson(effectiveGroupName)).Append('"');
+        json.Append(",\"c\":\"").Append(EscapeJson(effectiveCategory)).Append('"');
+        json.Append(",\"t\":\"").Append(handler.TimeoutPolicy == "AbsoluteThreeMinutes" ? "A" : "N").Append('"');
+        json.Append(",\"b\":").Append(handler.BindingIndex);
+        json.Append(",\"h\":\"").Append(EscapeJson(handler.MetadataName)).Append('"');
+        json.Append(",\"p\":[");
+        for (var p = 0; p < tool.Parameters.Count; p++) {
+            var param = tool.Parameters[p];
+            if (p > 0) json.Append(',');
+            AppendParamCatalogEntry(json, param);
+        }
+        json.Append("]}");
+    }
+
+    private static void AppendParamCatalogEntry(StringBuilder json, ParamInfo param) {
+        json.Append("[\"").Append(EscapeJson(ToSnakeCase(param.Name))).Append('"');
+        json.Append(",\"").Append(EscapeJson(param.JsonType)).Append('"');
+        json.Append(",\"").Append(EscapeJson(param.Description)).Append('"');
+        json.Append(',').Append(param.Required ? "true" : "false");
+        json.Append(',');
+        if (param.DefaultValue is null) json.Append("null");
+        else json.Append('"').Append(EscapeJson(param.DefaultValue)).Append('"');
+        json.Append(',');
+        json.Append(param.EnumValues is { Length: > 0 }
+            ? string.Concat("[", string.Join(",", param.EnumValues.Select(v => "\"" + EscapeJson(v) + "\"")), "]")
+            : "null");
+        json.Append(',');
+        json.Append(param.Aliases is { Length: > 0 }
+            ? string.Concat("[", string.Join(",", param.Aliases.Select(v => "\"" + EscapeJson(v) + "\"")), "]")
+            : "null");
+        json.Append(']');
     }
 
     /// <summary>

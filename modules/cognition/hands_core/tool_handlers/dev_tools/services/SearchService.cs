@@ -379,99 +379,71 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
     private const int BinaryDetectionBufferSize = 8192;
 
     private async Task<IReadOnlyList<string>> CollectSearchFiles(string basePath, string? globFilter, string? fileType, IReadOnlyList<string>? denyPatterns = null, CancellationToken cancellationToken = default) {
-        if (_fileOperationService.FileExists(basePath)) {
-            return [basePath];
-        }
-
-        if (!_fileOperationService.DirectoryExists(basePath)) {
-            return [];
-        }
+        if (_fileOperationService.FileExists(basePath)) return [basePath];
+        if (!_fileOperationService.DirectoryExists(basePath)) return [];
 
         // 加载 .gitignore 规则（对齐 ripgrep 默认遵守 .gitignore 行为）
-        // 注意：GlobTool 不遵守 .gitignore（对齐 TS CLAUDE_CODE_GLOB_NO_IGNORE=true）
-        // 但 GrepTool 需要遵守（对齐 TS ripgrep 默认行为）
         var gitignoreMatcher = await LoadGitignoreMatchers(basePath).ConfigureAwait(false);
-
-        // 使用 Matcher 收集文件，支持完整 glob 模式
-        var matcher = new Matcher(StringComparison.OrdinalIgnoreCase);
-
-        // 添加 include 模式
-        if (!string.IsNullOrEmpty(globFilter)) {
-            // 展开大括号后添加
-            foreach (var expanded in ExpandBraces(globFilter.Replace('\\', '/'))) {
-                matcher.AddInclude(expanded);
-            }
-        }
-
-        if (!string.IsNullOrEmpty(fileType)) {
-            // 对齐 ripgrep --type: 使用预定义的文件类型扩展名映射
-            // 当 glob 和 type 同时存在时，ripgrep 是 AND 逻辑
-            if (FileTypeExtensionMap.TryGetValue(fileType, out var extensions)) {
-                foreach (var ext in extensions)
-                    matcher.AddInclude(ext.StartsWith('.') ? $"**/*{ext}" : $"**/{ext}");
-            } else {
-                // 未知类型，回退到简单扩展名匹配
-                matcher.AddInclude($"**/*.{fileType}");
-            }
-        }
-
-        if (string.IsNullOrEmpty(globFilter) && string.IsNullOrEmpty(fileType)) {
-            matcher.AddInclude("**/*");
-        }
-
-        // 排除 VCS 目录
-        foreach (var vcsDir in VcsDirectoryExclusions.Names) {
-            matcher.AddExclude($"**/{vcsDir}/**");
-        }
-
-        // 使用 IFileOperationService 枚举文件（支持内存文件系统），然后用 Matcher.Match 过滤
+        var matcher = BuildSearchMatcher(globFilter, fileType);
         var allFiles = _fileOperationService.EnumerateFiles(basePath, "*", SearchOption.AllDirectories);
         var files = new List<string>();
-
-        // 如果有 file type 但也有 glob，需要交集过滤
         // Matcher 的多个 AddInclude 是 OR 逻辑，但 ripgrep 的 --glob + --type 是 AND 逻辑
         var needsAndFilter = !string.IsNullOrEmpty(fileType) && !string.IsNullOrEmpty(globFilter);
-        var typeExtensions = needsAndFilter
-            ? (FileTypeExtensionMap.TryGetValue(fileType ?? "", out var exts)
-                ? exts.Select(e => e.TrimStart('.').ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase)
-                : [fileType ?? ""])
-            : null;
-
-        // 预计算规范化基路径（循环外，避免重复计算）
+        var typeExtensions = needsAndFilter ? ResolveTypeExtensions(fileType) : null;
         var normalizedBase = basePath.Replace('\\', '/').TrimStart('/');
 
         foreach (var filePath in allFiles) {
             cancellationToken.ThrowIfCancellationRequested();
-
-            // 统一路径分隔符为 /，确保相对路径计算正确
             var normalizedFile = filePath.Replace('\\', '/').TrimStart('/');
             var relativePath = normalizedFile.StartsWith(normalizedBase, StringComparison.OrdinalIgnoreCase)
                 ? normalizedFile[normalizedBase.Length..].TrimStart('/')
                 : normalizedFile;
-
-            if (matcher.Match(relativePath).HasMatches) {
-                if (needsAndFilter && typeExtensions is not null
-                    && !typeExtensions.Contains(Path.GetExtension(filePath).TrimStart('.'))) {
-                    continue;
-                }
-
-                // 跳过二进制文件（对齐 ripgrep 自动跳过二进制文件行为）
-                if (await IsBinaryFileAsync(filePath).ConfigureAwait(false))
-                    continue;
-
-                // 跳过 .gitignore 忽略的文件（对齐 ripgrep 默认行为）
-                if (IsIgnoredByGitignore(gitignoreMatcher, filePath, basePath))
-                    continue;
-
-                // 跳过 Read deny 规则排除的文件（对齐 TS getFileReadIgnorePatterns → ripgrep --glob !pattern）
-                if (IsDeniedByPatterns(filePath, basePath, denyPatterns))
-                    continue;
-
+            if (await ShouldIncludeSearchFileAsync(
+                    filePath, relativePath, matcher, needsAndFilter, typeExtensions,
+                    gitignoreMatcher, basePath, denyPatterns).ConfigureAwait(false)) {
                 files.Add(filePath);
             }
         }
-
         return files;
+    }
+
+    private static Matcher BuildSearchMatcher(string? globFilter, string? fileType) {
+        var matcher = new Matcher(StringComparison.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(globFilter)) {
+            foreach (var expanded in ExpandBraces(globFilter.Replace('\\', '/'))) matcher.AddInclude(expanded);
+        }
+        if (!string.IsNullOrEmpty(fileType)) {
+            // 对齐 ripgrep --type: 使用预定义的文件类型扩展名映射
+            if (FileTypeExtensionMap.TryGetValue(fileType, out var extensions)) {
+                foreach (var ext in extensions)
+                    matcher.AddInclude(ext.StartsWith('.') ? $"**/*{ext}" : $"**/{ext}");
+            } else {
+                matcher.AddInclude($"**/*.{fileType}");
+            }
+        }
+        if (string.IsNullOrEmpty(globFilter) && string.IsNullOrEmpty(fileType)) matcher.AddInclude("**/*");
+        foreach (var vcsDir in VcsDirectoryExclusions.Names) matcher.AddExclude($"**/{vcsDir}/**");
+        return matcher;
+    }
+
+    private static HashSet<string> ResolveTypeExtensions(string? fileType) =>
+        FileTypeExtensionMap.TryGetValue(fileType ?? "", out var exts)
+            ? exts.Select(e => e.TrimStart('.')).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : [fileType ?? ""];
+
+    private async Task<bool> ShouldIncludeSearchFileAsync(
+        string filePath, string relativePath, Matcher matcher, bool needsAndFilter, HashSet<string>? typeExtensions,
+        List<GitignoreMatcher> gitignoreMatcher, string basePath, IReadOnlyList<string>? denyPatterns) {
+        if (!matcher.Match(relativePath).HasMatches) return false;
+        if (needsAndFilter && typeExtensions is not null
+            && !typeExtensions.Contains(Path.GetExtension(filePath).TrimStart('.'))) return false;
+        // 跳过二进制文件（对齐 ripgrep 自动跳过二进制文件行为）
+        if (await IsBinaryFileAsync(filePath).ConfigureAwait(false)) return false;
+        // 跳过 .gitignore 忽略的文件（对齐 ripgrep 默认行为）
+        if (IsIgnoredByGitignore(gitignoreMatcher, filePath, basePath)) return false;
+        // 跳过 Read deny 规则排除的文件（对齐 TS getFileReadIgnorePatterns → ripgrep --glob !pattern）
+        if (IsDeniedByPatterns(filePath, basePath, denyPatterns)) return false;
+        return true;
     }
 
     /// <summary>

@@ -410,62 +410,8 @@ public static class Program
             };
             var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { Commands = commands, ShellCompleter = completer });
             shell.SeedContent();
-
-            // 进 bash mode：空输入 + !
-            shell.HandleKey(new ConsoleKeyInfo('!', ConsoleKey.None, false, false, false));
-            if (shell.InputMode != InputMode.Bash)
-            {
-                failures.Add("进 bash mode: 期望 Bash 实际 " + shell.InputMode);
-            }
-
-            // 输入 g 触发补全
-            shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
-            if (shell.ShellSuggestions is null || shell.ShellSuggestions.Count == 0)
-            {
-                failures.Add("输入 g: 期望 shell 建议激活");
-            }
-            else if (!shell.ShellSuggestions.Any(s => s.Name == "git") || !shell.ShellSuggestions.Any(s => s.Name == "grep"))
-            {
-                failures.Add("输入 g: 期望建议含 git+grep");
-            }
-
-            // Esc 关闭建议
-            shell.HandleKey(new ConsoleKeyInfo('\x1b', ConsoleKey.Escape, false, false, false));
-            if (shell.ShellSuggestions is not null)
-            {
-                failures.Add("Esc: 期望建议关闭");
-            }
-
-            if (shell.InputMode != InputMode.Bash)
-            {
-                failures.Add("Esc 后: 期望仍 Bash mode（非空输入 Esc 只关建议不退 mode）");
-            }
-
-            // Backspace 清输入后重新输入 g + Tab 接受
-            shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('\t', ConsoleKey.Tab, false, false, false));
-            if (shell.Input.Text != "git ")
-            {
-                failures.Add("Tab 接受: 期望输入 'git ' 实际 '" + shell.Input.Text + "'");
-            }
-
-            // 清输入退 prompt mode（Backspace 删 "git " → 空输入 Esc 退 mode）
-            shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
-            shell.HandleKey(new ConsoleKeyInfo('\x1b', ConsoleKey.Escape, false, false, false));
-            if (shell.InputMode != InputMode.Prompt)
-            {
-                failures.Add("退 prompt mode: 期望 Prompt 实际 " + shell.InputMode);
-            }
-
-            shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
-            if (shell.ShellSuggestions is not null)
-            {
-                failures.Add("prompt mode: 期望 shell 建议不激活");
-            }
+            CheckBashModeAndSuggestions(shell, failures);
+            CheckTabAcceptAndReturnPrompt(shell, failures);
         }
         finally
         {
@@ -474,16 +420,61 @@ public static class Program
 
         if (failures.Count > 0)
         {
-            foreach (var f in failures)
-            {
-                Console.Error.WriteLine("FAIL: " + f);
-            }
-
+            foreach (var f in failures) Console.Error.WriteLine("FAIL: " + f);
             return 1;
         }
 
         Console.WriteLine("SELFTEST-BASH OK — bash mode shell 补全链路通过（进 mode + 建议激活 + Esc 关闭 + Tab 接受 + prompt 不激活）");
         return 0;
+    }
+
+    private static void CheckBashModeAndSuggestions(ReplShell shell, List<string> failures)
+    {
+        // 进 bash mode：空输入 + !
+        shell.HandleKey(new ConsoleKeyInfo('!', ConsoleKey.None, false, false, false));
+        if (shell.InputMode != InputMode.Bash)
+        {
+            failures.Add("进 bash mode: 期望 Bash 实际 " + shell.InputMode);
+        }
+
+        // 输入 g 触发补全
+        shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
+        if (shell.ShellSuggestions is null || shell.ShellSuggestions.Count == 0)
+        {
+            failures.Add("输入 g: 期望 shell 建议激活");
+        }
+        else if (!shell.ShellSuggestions.Any(s => s.Name == "git") || !shell.ShellSuggestions.Any(s => s.Name == "grep"))
+        {
+            failures.Add("输入 g: 期望建议含 git+grep");
+        }
+
+        // Esc 关闭建议
+        shell.HandleKey(new ConsoleKeyInfo('\x1b', ConsoleKey.Escape, false, false, false));
+        if (shell.ShellSuggestions is not null) failures.Add("Esc: 期望建议关闭");
+        if (shell.InputMode != InputMode.Bash) failures.Add("Esc 后: 期望仍 Bash mode（非空输入 Esc 只关建议不退 mode）");
+    }
+
+    private static void CheckTabAcceptAndReturnPrompt(ReplShell shell, List<string> failures)
+    {
+        // Backspace 清输入后重新输入 g + Tab 接受
+        shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('\t', ConsoleKey.Tab, false, false, false));
+        if (shell.Input.Text != "git ") failures.Add("Tab 接受: 期望输入 'git ' 实际 '" + shell.Input.Text + "'");
+
+        // 清输入退 prompt mode（Backspace 删 "git " → 空输入 Esc 退 mode）
+        shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('\x1b', ConsoleKey.Escape, false, false, false));
+        if (shell.InputMode != InputMode.Prompt)
+        {
+            failures.Add("退 prompt mode: 期望 Prompt 实际 " + shell.InputMode);
+        }
+
+        shell.HandleKey(new ConsoleKeyInfo('g', ConsoleKey.None, false, false, false));
+        if (shell.ShellSuggestions is not null) failures.Add("prompt mode: 期望 shell 建议不激活");
     }
 
     /// <summary>inline 渲染链路：首帧逐行写（不清屏）+ 增长 append + 零变化零输出。</summary>

@@ -5,7 +5,10 @@ internal static partial class IntentMatcher {
     /// <summary>E1-E20: 工具调用边缘场景匹配</summary>
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeEIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeEIntentPart1(lower) ?? MatchEdgeEIntentPart2(lower) ?? MatchEdgeEIntentPart3(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeEIntentPart1(string lower) {
         if (lower.Contains("e1\n") || lower.Contains("parallel fail success")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -50,7 +53,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo e6",}""" }
             }], "E6: 工具参数 JSON 多余逗号");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeEIntentPart2(string lower) {
         if (lower.Contains("e7\n") || lower.Contains("single quote")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -100,7 +106,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo e13_first_message"}""" }
             }], "E13: 空对话历史首次消息");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeEIntentPart3(string lower) {
         if (lower.Contains("e14\n") || lower.Contains("long system prompt")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -149,7 +158,6 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "printf 'e20_\\x01\\x02\\x03ctrl'"}""" }
             }], "E20: 工具输出包含控制字符");
         }
-
-        return (null, "");
+        return null;
     }
 }

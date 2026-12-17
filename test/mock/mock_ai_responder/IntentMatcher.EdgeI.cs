@@ -5,7 +5,10 @@ internal static partial class IntentMatcher {
     /// <summary>I1-I20: 错误恢复与安全边缘场景匹配</summary>
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeIIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeIIntentPart1(lower) ?? MatchEdgeIIntentPart2(lower) ?? MatchEdgeIIntentPart3(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeIIntentPart1(string lower) {
         if (lower.Contains("i1\n") || lower.Contains("fail then retry")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -54,7 +57,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo 'i7 large stderr output' >&2; exit 1"}""" }
             }], "I7: 工具返回大量 stderr");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeIIntentPart2(string lower) {
         if (lower.Contains("i8\n") || lower.Contains("stdout stderr mix")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -103,7 +109,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo i14_safe_output"}""" }
             }], "I14: 工具参数值含注入（安全处理）");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeIIntentPart3(string lower) {
         if (lower.Contains("i15\n") || lower.Contains("pipe command")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -145,7 +154,6 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo i20_wildcard_*"}""" }
             }], "I20: 工具参数值含通配符");
         }
-
-        return (null, "");
+        return null;
     }
 }

@@ -2,6 +2,11 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterSkillEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterSkillEntriesPart1(defaultEntries, zhEntries);
+        RegisterSkillEntriesPart2(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterSkillEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === SkillSearchToolHandlers ===
         defaultEntries[StringKey.SkillSearchResult] = "Skill search results: {0} matches";
         defaultEntries[StringKey.NoMatchingSkillFound] = "No matching skills found";
@@ -43,7 +48,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.ToolSearchFailed] = "工具搜索失败: {0}";
         zhEntries[StringKey.ToolSearchFailedLog] = "工具搜索失败";
         zhEntries[StringKey.ToolSearchResultTitle] = "工具搜索结果 (查询: {0})";
+    }
 
+    private static void RegisterSkillEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === ModelSearchToolHandlers ===
         defaultEntries[StringKey.ModelSearchQueryCannotBeEmpty] = "model search query cannot be empty";
         defaultEntries[StringKey.ModelSearchNoMatch] = "No matching models found.";

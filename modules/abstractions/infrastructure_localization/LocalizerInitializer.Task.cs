@@ -2,6 +2,12 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterTaskEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterTaskEntriesPart1(defaultEntries, zhEntries);
+        RegisterTaskEntriesPart2(defaultEntries, zhEntries);
+        RegisterTaskEntriesPart3(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterTaskEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === VerifyPlanExecutionToolHandlers ===
         defaultEntries[StringKey.VerifyPlanDefaultPrompt] = "Verify current plan execution status";
         defaultEntries[StringKey.VerifyPlanTitle] = "Plan Verification";
@@ -43,7 +49,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.TaskNoOutput] = "暂无输出";
         zhEntries[StringKey.TaskOutputFailedLog] = "获取任务 {0} 输出失败";
         zhEntries[StringKey.TaskOutputFailed] = "获取任务输出失败: {0}";
+    }
 
+    private static void RegisterTaskEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === SleepToolHandlers ===
         defaultEntries[StringKey.SleepDurationMustBePositive] = "duration_seconds must be greater than 0";
         defaultEntries[StringKey.SleepDurationTooLarge] = "duration_seconds cannot exceed {0} seconds (30 minutes)";
@@ -70,7 +78,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.SleepUntilStartLog] = "Waiting until {0} (approx. {1:F1} seconds)";
         defaultEntries[StringKey.SleepUntilReached] = "Reached target time: {0}";
         defaultEntries[StringKey.SleepUntilCancelledLog] = "Wait cancelled";
+    }
 
+    private static void RegisterTaskEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.SleepDurationMustBePositive] = "duration_seconds 必须大于 0";
         zhEntries[StringKey.SleepDurationTooLarge] = "duration_seconds 不能超过 {0} 秒（30分钟）";
         zhEntries[StringKey.SleepTickIntervalCannotBeNegative] = "tick_interval_seconds 不能为负数";

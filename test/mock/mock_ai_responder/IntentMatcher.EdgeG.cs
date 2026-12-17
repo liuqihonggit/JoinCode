@@ -5,7 +5,10 @@ internal static partial class IntentMatcher {
     /// <summary>G1-G20: 工具调用参数边缘场景匹配</summary>
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeGIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeGIntentPart1(lower) ?? MatchEdgeGIntentPart2(lower) ?? MatchEdgeGIntentPart3(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeGIntentPart1(string lower) {
         if (lower.Contains("g1\n") || lower.Contains("empty arguments")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -51,7 +54,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo g6_no_model"}""" }
             }], "G6: 响应缺 model 字段");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeGIntentPart2(string lower) {
         if (lower.Contains("g7\n") || lower.Contains("extra metadata")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -100,7 +106,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo 'g13 &amp; &lt; &gt; &quot; entities'"}""" }
             }], "G13: 工具结果含 HTML 实体");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeGIntentPart3(string lower) {
         if (lower.Contains("g14\n") || lower.Contains("unicode escape")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -151,7 +160,6 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo g20", "null_val": null, "empty_arr": [], "empty_obj": {}}""" }
             }], "G20: 工具参数含 null 值");
         }
-
-        return (null, "");
+        return null;
     }
 }

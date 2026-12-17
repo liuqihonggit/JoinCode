@@ -4,7 +4,10 @@ namespace MockAiResponder;
 internal static partial class IntentMatcher {
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeSFFIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeSFFIntentPart1(lower) ?? MatchEdgeSFFIntentPart2(lower) ?? MatchEdgeSFFIntentPart3(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSFFIntentPart1(string lower) {
         if (lower.Contains("sff_1\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -53,7 +56,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo 'sff7 😀 emoji 测试'"}""" }
             }], "SFF7: emoji 字符");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSFFIntentPart2(string lower) {
         if (lower.Contains("sff_8\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -102,7 +108,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "printf 'sff14 \\x01\\x02\\x03 control'"}""" }
             }], "SFF14: 控制字符");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSFFIntentPart3(string lower) {
         if (lower.Contains("sff_15\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -144,7 +153,6 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo 'sff20 ♠♥♦♣ suits'"}""" }
             }], "SFF20: 扑克花色");
         }
-
-        return (null, "");
+        return null;
     }
 }

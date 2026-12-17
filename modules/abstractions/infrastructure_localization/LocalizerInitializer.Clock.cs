@@ -2,6 +2,12 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterClockEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterClockEntriesPart1(defaultEntries, zhEntries);
+        RegisterClockEntriesPart2(defaultEntries, zhEntries);
+        RegisterClockEntriesPart3(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterClockEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === GoalEngine ===
         defaultEntries[StringKey.GoalEngineAlreadyRunning] = "There is already a goal running, please pause or clear it first";
         defaultEntries[StringKey.GoalEngineBudgetUnlimited] = "Unlimited";
@@ -41,7 +47,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.GoalEvaluatorEmptyResult] = "评估器返回空结果";
         zhEntries[StringKey.GoalEvaluatorFormatError] = "评估器返回格式异常: {0}";
         zhEntries[StringKey.GoalEvaluatorNoConstraints] = "无";
+    }
 
+    private static void RegisterClockEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === ServiceHost ===
         defaultEntries[StringKey.ServiceHostAlreadyRegistered] = "Service '{0}' is already registered";
         defaultEntries[StringKey.ServiceHostAlreadyRunning] = "Service host is already running";
@@ -84,7 +92,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.WorkflowAppStopping] = "Stopping Workflow application...";
         defaultEntries[StringKey.WorkflowAppStopped] = "Workflow application stopped";
         defaultEntries[StringKey.WorkflowAppStatusChanged] = "Service {0} status changed: {1} -> {2}";
+    }
 
+    private static void RegisterClockEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.WorkflowAppInitializing] = "正在初始化 Workflow 应用程序...";
         zhEntries[StringKey.WorkflowAppCronRegistered] = "已注册 CronScheduler 服务";
         zhEntries[StringKey.WorkflowAppInitialized] = "Workflow 应用程序初始化完成，共注册 {0} 个服务";

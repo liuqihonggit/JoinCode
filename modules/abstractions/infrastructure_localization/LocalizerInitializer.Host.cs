@@ -2,6 +2,27 @@ namespace Infrastructure.Localization;
 
 public static partial class LocalizerInitializer {
     private static void RegisterHostEntries(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
+        RegisterHostEntriesPart1(defaultEntries, zhEntries);
+        RegisterHostEntriesPart2(defaultEntries, zhEntries);
+        RegisterHostEntriesPart3(defaultEntries, zhEntries);
+        RegisterHostEntriesPart4(defaultEntries, zhEntries);
+        RegisterHostEntriesPart5(defaultEntries, zhEntries);
+        RegisterHostEntriesPart6(defaultEntries, zhEntries);
+        RegisterHostEntriesPart7(defaultEntries, zhEntries);
+        RegisterHostEntriesPart8(defaultEntries, zhEntries);
+        RegisterHostEntriesPart9(defaultEntries, zhEntries);
+        RegisterHostEntriesPart10(defaultEntries, zhEntries);
+        RegisterHostEntriesPart11(defaultEntries, zhEntries);
+        RegisterHostEntriesPart12(defaultEntries, zhEntries);
+        RegisterHostEntriesPart13(defaultEntries, zhEntries);
+        RegisterHostEntriesPart14(defaultEntries, zhEntries);
+        RegisterHostEntriesPart15(defaultEntries, zhEntries);
+        RegisterHostEntriesPart16(defaultEntries, zhEntries);
+        RegisterHostEntriesPart17(defaultEntries, zhEntries);
+        RegisterHostEntriesPart18(defaultEntries, zhEntries);
+    }
+
+    private static void RegisterHostEntriesPart1(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === AdvisorCommand ===
         defaultEntries[StringKey.HostAdvisorModelLabel] = "Advisor model: {0}";
         defaultEntries[StringKey.HostAdvisorReviewMsg] = "Advisor will review the main model's work";
@@ -46,7 +67,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostAgentsNotFound] = "Agent not found: {0}";
         defaultEntries[StringKey.HostAgentsSkillsLabel] = "Skills:";
         defaultEntries[StringKey.HostAgentsMcServersLabel] = "MCP servers:";
+    }
 
+    private static void RegisterHostEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.HostAgentsUnknownAction] = "未知操作：{0}";
         zhEntries[StringKey.HostAgentsAvailableActions] = "可用操作：list, info, resume-all";
         zhEntries[StringKey.HostAgentsProviderUnavailable] = "代理定义提供者不可用";
@@ -92,7 +115,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.HostAssistantStatusEnabled] = "  状态：已启用";
         zhEntries[StringKey.HostAssistantStatusDisabled] = "  状态：已停用";
         zhEntries[StringKey.HostAssistantEnvStatusLabel] = "  环境变量：{0}={1}";
+    }
 
+    private static void RegisterHostEntriesPart3(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === MemoryCommand ===
         defaultEntries[StringKey.HostMemoryUnknownAction] = "Unknown action: {0}";
         defaultEntries[StringKey.HostMemoryAvailableActions] = "Available actions: {0}";
@@ -141,13 +166,17 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostMemoryMostActiveHeader] = "Most active memories:";
         defaultEntries[StringKey.HostMemoryCleaning] = "Cleaning memories...";
         defaultEntries[StringKey.HostMemoryActiveInfo] = "  [{0}] Accessed {1} times, health score {2:F0}";
+    }
 
+    private static void RegisterHostEntriesPart4(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         defaultEntries[StringKey.HostMemoryCleanupDone] = "Cleanup complete";
         defaultEntries[StringKey.HostMemoryChecked] = "  Checked: {0}";
         defaultEntries[StringKey.HostMemoryArchived] = "  Archived: {0}";
         defaultEntries[StringKey.HostMemoryDeleted] = "  Deleted: {0}";
         defaultEntries[StringKey.HostMemoryRetained] = "  Retained: {0}";
+    }
 
+    private static void RegisterHostEntriesPart5(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.HostMemoryUnknownAction] = "未知操作：{0}";
         zhEntries[StringKey.HostMemoryAvailableActions] = "可用操作：{0}";
         zhEntries[StringKey.HostMemoryCancelled] = "已取消";
@@ -195,7 +224,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.HostMemoryMostActiveHeader] = "最活跃记忆：";
         zhEntries[StringKey.HostMemoryCleaning] = "正在清理记忆...";
         zhEntries[StringKey.HostMemoryActiveInfo] = "  [{0}] 访问 {1} 次, 健康分 {2:F0}";
+    }
 
+    private static void RegisterHostEntriesPart6(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.HostMemoryCleanupDone] = "清理完成";
         zhEntries[StringKey.HostMemoryChecked] = "  检查：{0}";
         zhEntries[StringKey.HostMemoryArchived] = "  归档：{0}";
@@ -234,7 +265,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostWorkflowsStepDetails] = "  Step details:";
         defaultEntries[StringKey.HostWorkflowsStepStatusDetail] = "    {0}: {1}{2}{3}";
         defaultEntries[StringKey.HostWorkflowsStatusNotFound] = "No workflow execution record: {0}";
+    }
 
+    private static void RegisterHostEntriesPart7(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.HostWorkflowsRunUsage] = "用法：/workflows run <name>";
         zhEntries[StringKey.HostWorkflowsStatusUsage] = "用法：/workflows status <workflow_id>";
         zhEntries[StringKey.HostWorkflowsUnknownAction] = "未知操作：{0}";
@@ -285,7 +318,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostKeybindingsOpenedInEditor] = "Opened in editor: {0}";
         defaultEntries[StringKey.HostKeybindingsConfigPath] = "Config file path: {0}";
         defaultEntries[StringKey.HostKeybindingsResetDone] = "Keybindings reset to defaults";
+    }
 
+    private static void RegisterHostEntriesPart8(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.HostKeybindingsUnknownAction] = "未知操作：{0}";
         zhEntries[StringKey.HostKeybindingsSupported] = "支持：list, edit, reset";
         zhEntries[StringKey.HostKeybindingsLabel] = "快捷键绑定：";
@@ -333,7 +368,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.IdeInstalledList] = "Installed IDEs:";
         defaultEntries[StringKey.IdeInstalledItem] = "  {0} (extension: {1})";
         defaultEntries[StringKey.IdeNoInstalledIdes] = "No installed IDEs detected";
+    }
 
+    private static void RegisterHostEntriesPart9(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.IdeUnknownArg] = "未知参数：{0}";
         zhEntries[StringKey.IdeUsage] = "用法：/ide [detect|connect|disconnect|status|open]";
         zhEntries[StringKey.IdeDetecting] = "正在检测已安装的 IDE...";
@@ -362,7 +399,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.IdeInstalledList] = "已安装的 IDE：";
         zhEntries[StringKey.IdeInstalledItem] = "  {0}（扩展：{1}）";
         zhEntries[StringKey.IdeNoInstalledIdes] = "未检测到已安装的 IDE";
+    }
 
+    private static void RegisterHostEntriesPart10(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === ResumeCommand ===
         defaultEntries[StringKey.HostResumeNotFound] = "No matching session found: '{0}'";
         defaultEntries[StringKey.HostResumeHintList] = "Hint: use /resume to view available sessions";
@@ -411,7 +450,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.HostResumeMessageCount] = "消息数: {0}";
         zhEntries[StringKey.HostResumeRecentMessage] = "  {0}: {1}";
         zhEntries[StringKey.HostResumeOperationCancelled] = "恢复会话已取消";
+    }
 
+    private static void RegisterHostEntriesPart11(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === PermissionsCommand ===
         defaultEntries[StringKey.PermissionsUnknownAction] = "Unknown action: {0}";
         defaultEntries[StringKey.PermissionsAvailableActions] = "Available actions: list, add, remove, clear, workspace";
@@ -437,7 +478,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.PermissionsWorkspaceDirRemoved] = "Workspace directory removed: {0}";
         defaultEntries[StringKey.PermissionsWorkspaceDirNotInWorkspace] = "Directory not in workspace: {0}";
         defaultEntries[StringKey.PermissionsWorkspaceCleared] = "All extra workspace directories cleared";
+    }
 
+    private static void RegisterHostEntriesPart12(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.PermissionsUnknownAction] = "未知操作：{0}";
         zhEntries[StringKey.PermissionsAvailableActions] = "可用操作：list, add, remove, clear, workspace";
         zhEntries[StringKey.PermissionsManagerUnavailable] = "权限管理器不可用";
@@ -475,7 +518,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.PermissionsRuleDeniedToolsLabel] = "Denied tools: {0}";
         defaultEntries[StringKey.PermissionsRuleAllowedPathsLabel] = "Allowed paths: {0}";
         defaultEntries[StringKey.PermissionsRuleDeniedPathsLabel] = "Denied paths: {0}";
+    }
 
+    private static void RegisterHostEntriesPart13(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.PermissionsNoRules] = "当前无权限规则（默认允许所有操作）";
         zhEntries[StringKey.PermissionsAddRuleHint] = "使用 /permissions add <pattern> <mode> 添加规则";
         zhEntries[StringKey.PermissionsWorkspaceCurrentDir] = " (当前工作目录)";
@@ -513,7 +558,9 @@ public static partial class LocalizerInitializer {
         // === Non-interactive mode messages ===
         defaultEntries[StringKey.NonInteractivePermissionDenied] = "Non-interactive mode: permission denied by default.";
         zhEntries[StringKey.NonInteractivePermissionDenied] = "非交互模式：默认拒绝权限。";
+    }
 
+    private static void RegisterHostEntriesPart14(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === SandboxToggleCommand ===
         defaultEntries[StringKey.HostSandboxServiceNotInitialized] = "Sandbox service not initialized";
         defaultEntries[StringKey.HostSandboxCancelled] = "Cancelled";
@@ -558,8 +605,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.HostSandboxConfigUnavailable] = "配置服务不可用";
         zhEntries[StringKey.HostSandboxPathExcluded] = "已排除路径：{0}";
         zhEntries[StringKey.HostSandboxPathAlreadyExcluded] = "路径已在排除列表中：{0}";
+    }
 
-
+    private static void RegisterHostEntriesPart15(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === ThemeCommand ===
         defaultEntries[StringKey.ThemeSetTo] = "Theme set to {0}";
         defaultEntries[StringKey.ThemeSetUnknown] = "Unknown theme: {0}";
@@ -590,7 +638,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.ThemeLabelDarkAnsi] = "深色模式（仅 ANSI 颜色）";
         zhEntries[StringKey.ThemeLabelLightAnsi] = "浅色模式（仅 ANSI 颜色）";
         zhEntries[StringKey.ThemeSelectorTitle] = "选择主题";
+    }
 
+    private static void RegisterHostEntriesPart16(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         // === BridgeCommand ===
         defaultEntries[StringKey.HostBridgeUnknownAction] = "Unknown action: {0}";
         defaultEntries[StringKey.HostBridgeAvailableActions] = "Available actions: qr, sessions, status, connect, disconnect";
@@ -617,7 +667,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostBridgeClientStarted] = "Bridge client started";
         defaultEntries[StringKey.HostBridgeNotConnected] = "Bridge not connected";
         defaultEntries[StringKey.HostBridgeDisconnected] = "Bridge connection disconnected";
+    }
 
+    private static void RegisterHostEntriesPart17(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.HostBridgeUnknownAction] = "未知操作：{0}";
         zhEntries[StringKey.HostBridgeAvailableActions] = "可用操作：qr, sessions, status, connect, disconnect";
         zhEntries[StringKey.HostBridgeServiceProviderUnavailable] = "服务提供者不可用，无法生成 QR 码";
@@ -664,7 +716,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.OnboardingCompleteMessage] = "Setup complete. Type your message to start.";
         defaultEntries[StringKey.OnboardingCompleteHint] = "Press Enter to begin";
         defaultEntries[StringKey.OnboardingStepFormat] = "Step {0}/{1}";
+    }
 
+    private static void RegisterHostEntriesPart18(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {
         zhEntries[StringKey.OnboardingWelcomeTitle] = "欢迎使用 JoinCode";
         zhEntries[StringKey.OnboardingWelcomeSubtitle] = "您的 AI 终端助手";
         zhEntries[StringKey.OnboardingWelcomeHint] = "按 Enter 继续";

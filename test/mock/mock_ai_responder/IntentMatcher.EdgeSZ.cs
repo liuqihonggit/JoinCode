@@ -5,7 +5,10 @@ internal static partial class IntentMatcher {
     /// <summary>SZ1-SZ20: 工具执行边缘场景匹配</summary>
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeSZIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeSZIntentPart1(lower) ?? MatchEdgeSZIntentPart2(lower) ?? MatchEdgeSZIntentPart3(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSZIntentPart1(string lower) {
         if (lower.Contains("sz_1\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -54,7 +57,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "yes | head -c 5000"}""" }
             }], "SZ7: 工具输出超长单行 5000 字符");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSZIntentPart2(string lower) {
         if (lower.Contains("sz_8\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -103,7 +109,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "ls -la /nonexistent_dir_sz14 2>&1 || true"}""" }
             }], "SZ14: 工具输出错误信息但 exit 0");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSZIntentPart3(string lower) {
         if (lower.Contains("sz_15\n")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -145,7 +154,6 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo 'before sleep'; sleep 1; echo 'after sleep'"}""" }
             }], "SZ20: 命令中间 sleep");
         }
-
-        return (null, "");
+        return null;
     }
 }

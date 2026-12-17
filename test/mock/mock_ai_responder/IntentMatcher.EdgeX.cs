@@ -5,7 +5,10 @@ internal static partial class IntentMatcher {
     /// <summary>SX1-SX20: 流式协议边缘场景匹配</summary>
     private static (List<ToolCallDto>? ToolCalls, string Description) MatchEdgeSxIntent(string userMessage) {
         var lower = userMessage.ToLowerInvariant();
+        return MatchEdgeSxIntentPart1(lower) ?? MatchEdgeSxIntentPart2(lower) ?? MatchEdgeSxIntentPart3(lower) ?? (null, "");
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSxIntentPart1(string lower) {
         if (lower.Contains("sx_1\n") || lower.Contains("usage in first chunk")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -54,7 +57,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo sx7_role_only"}""" }
             }], "SX7: 只有 role 无 content 的 chunk");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSxIntentPart2(string lower) {
         if (lower.Contains("sx_8\n") || lower.Contains("tool call split mid argument")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -103,7 +109,10 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo sx14_fingerprint"}""" }
             }], "SX14: system_fingerprint 字段存在");
         }
+        return null;
+    }
 
+    private static (List<ToolCallDto>? ToolCalls, string Description)? MatchEdgeSxIntentPart3(string lower) {
         if (lower.Contains("sx_15\n") || lower.Contains("logprobs field")) {
             return ([new ToolCallDto {
                 Id = $"call_{Guid.NewGuid():N}"[..20],
@@ -145,7 +154,6 @@ internal static partial class IntentMatcher {
                 Function = new ToolCallFunctionDto { Name = "bash", Arguments = """{"command": "echo sx20_zero_tokens"}""" }
             }], "SX20: usage 全零 token 计数");
         }
-
-        return (null, "");
+        return null;
     }
 }

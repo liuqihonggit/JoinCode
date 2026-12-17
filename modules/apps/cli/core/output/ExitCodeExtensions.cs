@@ -52,7 +52,7 @@ public static class ExitCodeExtensions {
         ExitCode.ConfigurationError => CliErrorCatalog.ConfigInvalidValue("configuration", "无效", "请检查配置文件或环境变量"),
         ExitCode.ArgumentParseError => CliErrorCatalog.ArgParseError("参数解析失败"),
         ExitCode.ApiKeyMissing => CliErrorCatalog.AuthApiKeyMissing(),
-        ExitCode.SessionResumeFailed => new("RESOURCE_SESSION_NOT_FOUND", "会话恢复失败", "请使用 /history 查看可用会话列表", retryable: false),
+        ExitCode.SessionResumeFailed => new("RESOURCE_SESSION_NOT_FOUND", "会话恢复失败", "请使用 /session list 查看可用会话列表", retryable: false),
         ExitCode.LlmCallFailed => new("LLM_CALL_FAILED", "LLM 调用失败", "请检查模型配置和网络连接", retryable: true),
         ExitCode.ToolExecutionFailed => CliErrorCatalog.ToolExecutionFailed("(unknown)"),
         ExitCode.McpConnectionFailed => CliErrorCatalog.ToolMcpConnectionFailed("(unknown)"),

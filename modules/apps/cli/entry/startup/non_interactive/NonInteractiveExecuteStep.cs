@@ -118,21 +118,23 @@ internal sealed partial class NonInteractiveExecuteStep : ServiceEntity, IMiddle
 
     private static void HandleTimeoutException(StartupContext context, TimeoutException ex) {
         Diag.WriteLine($"[STEP] ExecuteStep timeout: {ex.Message}");
-        context.StructuredError = new Cli.Output.CliStructuredError("LLM_TIMEOUT", ex.Message, null, true);
-        if (context.OutputContract is null) Cli.TerminalHelper.WriteLine($"错误: 请求超时 — {ex.Message}");
+        var message = ChatCommandBase.FormatUserError(ex);
+        context.StructuredError = new Cli.Output.CliStructuredError("LLM_TIMEOUT", message, null, true);
+        if (context.OutputContract is null) Cli.TerminalHelper.WriteLine($"错误: 请求超时 — {message}");
         context.ExitCode = (int)ExitCode.LlmCallTimeout;
     }
 
     private static async Task HandleGeneralExceptionAsync(StartupContext context, Exception ex) {
         Diag.WriteLine($"[STEP] ExecuteStep exception: {ex.GetType().Name}: {ex.Message}");
+        var message = ChatCommandBase.FormatUserError(ex);
         var errorLog = await WriteErrorLogAsync(ex).ConfigureAwait(false);
         var retryable = ex is JoinCode.Abstractions.Exceptions.ApiException apiEx && apiEx.IsRetryable;
         var (exitCode, errorCode) = ClassifyException(ex);
-        context.StructuredError = new Cli.Output.CliStructuredError(errorCode, ex.Message, $"详细日志: {Cli.Output.XdgPathResolver.ShortenPath(errorLog)}", retryable);
+        context.StructuredError = new Cli.Output.CliStructuredError(errorCode, message, $"详细日志: {Cli.Output.XdgPathResolver.ShortenPath(errorLog)}", retryable);
         if (context.OutputContract is null) {
-            Cli.TerminalHelper.WriteLine($"错误: {ex.Message}");
+            Cli.TerminalHelper.WriteLine($"错误: {message}");
             if (retryable) Cli.TerminalHelper.WriteLine("  此错误通常可重试，请稍后重试。");
-            if (NeedsGenericChecklist(ex.Message)) Cli.TerminalHelper.WriteLine("  请检查：1. API Key 配置  2. 网络连接  3. API 服务状态（也可运行 /doctor 看完整诊断）");
+            if (NeedsGenericChecklist(message)) Cli.TerminalHelper.WriteLine("  请检查：1. API Key 配置  2. 网络连接  3. API 服务状态（也可运行 /doctor 看完整诊断）");
             Cli.TerminalHelper.WriteLine($"  详细日志: {Cli.Output.XdgPathResolver.ShortenPath(errorLog)}");
         }
         context.ExitCode = (int)exitCode;

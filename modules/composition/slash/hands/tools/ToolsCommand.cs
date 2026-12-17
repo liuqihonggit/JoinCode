@@ -34,27 +34,13 @@ public sealed class ToolsCommand : ChatCommandBase {
         }
 
         var tools = await services.ToolRegistry.GetAllToolInfosAsync(context.CancellationToken).ConfigureAwait(false);
-
         if (tools.Count == 0) {
             TerminalHelper.WriteLine("没有注册的工具。");
             return ChatCommandResult.Continue();
         }
 
-        // 关键词过滤 — 385 条全量列表（约 65K 字符）在终端里无法检索，
-        // 名称/描述任一命中即保留（大小写不敏感），并按命中数给下一步指引
         var filter = GetNormalizedArgs(context).Trim();
-        var nameMatched = filter.Length == 0
-            ? tools
-            : tools.Where(t => Contains(t.Name, filter)).ToList();
-
-        // 名称没命中时才退回描述命中 — 否则「/tools search」里会混进 edit/glob 这类只是描述提到搜索的工具
-        var matched = filter.Length == 0 || nameMatched.Count > 0
-            ? nameMatched
-            : tools.Where(t => Contains(t.Description, filter)).ToList();
-        var descriptionOnly = filter.Length == 0 || nameMatched.Count == 0
-            ? 0
-            : tools.Count(t => !Contains(t.Name, filter) && Contains(t.Description, filter));
-
+        var matched = FilterTools(tools, filter, out var descriptionOnly);
         if (matched.Count == 0) {
             TerminalHelper.WriteLine($"没有名称或描述匹配「{filter}」的工具。");
             TerminalHelper.WriteLine($"共 {tools.Count} 个工具，输入 /tools 查看全部。");
@@ -86,6 +72,32 @@ public sealed class ToolsCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        WriteToolDetails(matched);
+        WriteDescriptionOnlyNote(descriptionOnly, filter);
+        if (filter.Length == 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}提示: /tools <关键词> 可按名称或描述过滤（如 /tools git）{AnsiStyleEnumConstants.Reset}");
+        }
+        return ChatCommandResult.Continue();
+    }
+
+    private static IReadOnlyList<ToolInfo> FilterTools(IReadOnlyList<ToolInfo> tools, string filter, out int descriptionOnly) {
+        // 关键词过滤 — 385 条全量列表（约 65K 字符）在终端里无法检索，
+        // 名称/描述任一命中即保留（大小写不敏感），并按命中数给下一步指引
+        var nameMatched = filter.Length == 0
+            ? tools
+            : tools.Where(t => Contains(t.Name, filter)).ToList();
+
+        // 名称没命中时才退回描述命中 — 否则「/tools search」里会混进 edit/glob 这类只是描述提到搜索的工具
+        var matched = filter.Length == 0 || nameMatched.Count > 0
+            ? nameMatched
+            : tools.Where(t => Contains(t.Description, filter)).ToList();
+        descriptionOnly = filter.Length == 0 || nameMatched.Count == 0
+            ? 0
+            : tools.Count(t => !Contains(t.Name, filter) && Contains(t.Description, filter));
+        return matched;
+    }
+
+    private static void WriteToolDetails(IEnumerable<ToolInfo> matched) {
         foreach (var tool in matched.OrderBy(static tool => tool.Name, StringComparer.Ordinal)) {
             TerminalHelper.WriteLine($"  {ObjectSymbol.Gear.ToValue()} {tool.Name}");
             TerminalHelper.WriteLine($"     描述: {tool.Description}");
@@ -100,17 +112,8 @@ public sealed class ToolsCommand : ChatCommandBase {
                     TerminalHelper.WriteLine($"       - {param.Key}: {param.Value.Type} {requiredTag}");
                 }
             }
-
             TerminalHelper.NewLine();
         }
-
-        WriteDescriptionOnlyNote(descriptionOnly, filter);
-
-        if (filter.Length == 0) {
-            TerminalHelper.WriteLine($"{TerminalColors.Muted}提示: /tools <关键词> 可按名称或描述过滤（如 /tools git）{AnsiStyleEnumConstants.Reset}");
-        }
-
-        return ChatCommandResult.Continue();
     }
 
     /// <summary>

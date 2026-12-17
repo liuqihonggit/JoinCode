@@ -154,6 +154,12 @@ public sealed partial class ClearCommand : ChatCommandBase {
     /// 对齐 TS: clearSessionCaches — 清除上下文缓存、技能缓存、命令缓存等
     /// </summary>
     private static async Task ClearSessionCachesAsync(ChatCommandContext context) {
+        ClearCoreCaches(context);
+        await ClearServiceCachesAsync(context).ConfigureAwait(false);
+        ClearPermissionAndGlobalCaches();
+    }
+
+    private static void ClearCoreCaches(ChatCommandContext context) {
         // 1. 通用缓存服务（含工具信息缓存等）
         var cacheService = GetOptionalService<ICacheService>(context);
         cacheService?.Clear();
@@ -187,7 +193,9 @@ public sealed partial class ClearCommand : ChatCommandBase {
         // 9. 工具信息缓存 — 对齐 TS: clearToolSearchDescriptionCache()
         var toolCacheManager = GetOptionalService<ToolCacheManager>(context);
         toolCacheManager?.InvalidateAllCache();
+    }
 
+    private static async Task ClearServiceCachesAsync(ChatCommandContext context) {
         // 10. 方法名缓存（静态）
         MethodNameCache.Clear();
 
@@ -229,7 +237,9 @@ public sealed partial class ClearCommand : ChatCommandBase {
         var toolPermManager = GetOptionalService<JoinCode.Abstractions.Security.Permission.IToolPermissionManager>(context);
         if (toolPermManager is not null)
             await toolPermManager.ClearCacheAsync().ConfigureAwait(false);
+    }
 
+    private static void ClearPermissionAndGlobalCaches() {
         // 21. 单工具频率配额 — /clear 重置全部工具调用记录
         ToolQuotaService.Reset();
 

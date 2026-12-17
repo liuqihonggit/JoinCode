@@ -288,85 +288,100 @@ public sealed partial class AgentServiceImpl {
 
     private void FireAgentCompleted(IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result) {
         try {
-            _runtime.ExpiryNotified.TryRemove(subAgent.ObjectId.UniqueId, out _);
-            _deps.InputForwardQueue?.Unregister(subAgent.ObjectId.UniqueId);
-            UnregisterAgentNameIndex(subAgent);
             var status = result.Success ? AgentStatus.Completed : AgentStatus.Failed;
-
-            var runtimeState = GetRuntimeState(subAgent.ObjectId.UniqueId);
-            if (runtimeState?.ProgressTracker is { } tracker && subAgent.Context is not null)
-                tracker.RecordTokenUsage(subAgent.Context.TokenUsage.TotalTokens);
-
-            var durationMs = _runtime.StartTimer.TryRemoveDurationMs(subAgent.ObjectId.UniqueId, _clock.GetUtcNow());
-
-            UpdateRuntimeState(subAgent.ObjectId.UniqueId, s => s with {
-                FinalOutput = result.Output,
-                IsSuccess = result.Success,
-                ExecutionTimeMs = durationMs,
-            });
-            runtimeState?.ActivityHistory?.Append(AgentActivityType.Finished, result.Success ? "✓ 完成" : $"✗ {result.Error}", result.Success ? "✓" : "✗", isError: !result.Success);
-
-            var toolUseCount = runtimeState?.ProgressTracker?.ToolUseCount;
-            var tokenCount = subAgent.Context?.TokenUsage.TotalTokens;
-
-            AgentCompleted?.Invoke(this, new JoinCode.Abstractions.Interfaces.AgentCompletedEventArgs {
-                AgentId = subAgent.ObjectId.UniqueId,
-                Status = status,
-                Description = subAgent.Descriptor.Task,
-                Output = result.Output,
-                Error = result.Error,
-                ExecutionTimeMs = durationMs,
-                Role = subAgent.Options.Role,
-                Variant = subAgent.Options.Variant,
-                ToolUseId = null,
-                WorktreePath = subAgent.Options.WorktreePath,
-                WorktreeBranch = subAgent.Options.WorktreeBranch,
-                ToolUseCount = toolUseCount,
-                TokenCount = tokenCount
-            });
-
-            var notification = new JoinCode.Abstractions.Interfaces.AgentTaskNotification {
-                TaskId = subAgent.ObjectId.UniqueId,
-                Status = status.ToValue(),
-                Description = subAgent.Descriptor.Task,
-                ToolUseId = null,
-                Output = result.Success ? result.Output : null,
-                Error = result.Success ? null : result.Error,
-                ExecutionTimeMs = durationMs,
-                Role = subAgent.Options.Role,
-                Variant = subAgent.Options.Variant,
-                ToolUseCount = toolUseCount,
-                TokenCount = tokenCount,
-                WorktreePath = subAgent.Options.WorktreePath,
-                WorktreeBranch = subAgent.Options.WorktreeBranch
-            };
-
-            _notificationQueue?.Enqueue(subAgent.Context?.ParentAgentId, notification.ToXml());
-
-            // ADR 0171: 后台完成事件在会话空闲时开一轮唤醒宿主；轮次在跑时由步首排空消费，
-            // AgentWaker 会返回 RunningNoop 而不重复投递。投递走后台 actor，不阻塞完成路径。
-            var wakeSessionId = subAgent.Context?.SessionId;
-            var waker = _deps.AgentWaker;
-            if (waker is not null && !string.IsNullOrEmpty(wakeSessionId)) {
-                var wakeReason = result.Success
-                    ? JoinCode.Abstractions.Interfaces.WakeReason.AgentCompleted
-                    : JoinCode.Abstractions.Interfaces.WakeReason.AgentFailed;
-                var wakeText = notification.ToXml();
-                _backgroundTaskActor.Tell(new BackgroundTaskCommand(
-                    $"WakeHost-{subAgent.ObjectId.UniqueId}",
-                    ct => waker.WakeAsync(wakeSessionId, wakeReason, wakeText, ct)));
-            }
-
-            CancellationToken persistToken;
-            try {
-                persistToken = _runtime.DisposeCts.IsCancellationRequested ? CancellationToken.None : _runtime.DisposeCts.Token;
-            } catch (ObjectDisposedException) {
-                persistToken = CancellationToken.None;
-            }
-            _backgroundTaskActor.Tell(new BackgroundTaskCommand($"PersistCompletion-{subAgent.ObjectId.UniqueId}", ct => PersistCompletionAsync(subAgent, result, status, ct)));
+            var completion = FinalizeAgentCompletionState(subAgent, result);
+            PublishAgentCompletedEvent(subAgent, result, status, completion);
+            PublishAgentTaskNotification(subAgent, result, status, completion);
+            ScheduleCompletionPersistence(subAgent, result, status);
         } catch (Exception ex) {
             _logger?.LogError(ex, "[AgentServiceImpl] 触发AgentCompleted事件失败: {AgentId}", subAgent.ObjectId.UniqueId);
         }
+    }
+
+    private (long? DurationMs, int? ToolUseCount, int? TokenCount) FinalizeAgentCompletionState(
+        IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result) {
+        _runtime.ExpiryNotified.TryRemove(subAgent.ObjectId.UniqueId, out _);
+        _deps.InputForwardQueue?.Unregister(subAgent.ObjectId.UniqueId);
+        UnregisterAgentNameIndex(subAgent);
+
+        var runtimeState = GetRuntimeState(subAgent.ObjectId.UniqueId);
+        if (runtimeState?.ProgressTracker is { } tracker && subAgent.Context is not null)
+            tracker.RecordTokenUsage(subAgent.Context.TokenUsage.TotalTokens);
+
+        var durationMs = _runtime.StartTimer.TryRemoveDurationMs(subAgent.ObjectId.UniqueId, _clock.GetUtcNow());
+        UpdateRuntimeState(subAgent.ObjectId.UniqueId, s => s with {
+            FinalOutput = result.Output,
+            IsSuccess = result.Success,
+            ExecutionTimeMs = durationMs,
+        });
+        runtimeState?.ActivityHistory?.Append(AgentActivityType.Finished, result.Success ? "✓ 完成" : $"✗ {result.Error}", result.Success ? "✓" : "✗", isError: !result.Success);
+        return (durationMs, runtimeState?.ProgressTracker?.ToolUseCount, subAgent.Context?.TokenUsage.TotalTokens);
+    }
+
+    private void PublishAgentCompletedEvent(
+        IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result, AgentStatus status,
+        (long? DurationMs, int? ToolUseCount, int? TokenCount) completion) {
+        AgentCompleted?.Invoke(this, new JoinCode.Abstractions.Interfaces.AgentCompletedEventArgs {
+            AgentId = subAgent.ObjectId.UniqueId,
+            Status = status,
+            Description = subAgent.Descriptor.Task,
+            Output = result.Output,
+            Error = result.Error,
+            ExecutionTimeMs = completion.DurationMs,
+            Role = subAgent.Options.Role,
+            Variant = subAgent.Options.Variant,
+            ToolUseId = null,
+            WorktreePath = subAgent.Options.WorktreePath,
+            WorktreeBranch = subAgent.Options.WorktreeBranch,
+            ToolUseCount = completion.ToolUseCount,
+            TokenCount = completion.TokenCount
+        });
+    }
+
+    private void PublishAgentTaskNotification(
+        IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result, AgentStatus status,
+        (long? DurationMs, int? ToolUseCount, int? TokenCount) completion) {
+        var notification = new JoinCode.Abstractions.Interfaces.AgentTaskNotification {
+            TaskId = subAgent.ObjectId.UniqueId,
+            Status = status.ToValue(),
+            Description = subAgent.Descriptor.Task,
+            ToolUseId = null,
+            Output = result.Success ? result.Output : null,
+            Error = result.Success ? null : result.Error,
+            ExecutionTimeMs = completion.DurationMs,
+            Role = subAgent.Options.Role,
+            Variant = subAgent.Options.Variant,
+            ToolUseCount = completion.ToolUseCount,
+            TokenCount = completion.TokenCount,
+            WorktreePath = subAgent.Options.WorktreePath,
+            WorktreeBranch = subAgent.Options.WorktreeBranch
+        };
+        _notificationQueue?.Enqueue(subAgent.Context?.ParentAgentId, notification.ToXml());
+
+        // ADR 0171: 后台完成事件在会话空闲时开一轮唤醒宿主；轮次在跑时由步首排空消费，
+        // AgentWaker 会返回 RunningNoop 而不重复投递。投递走后台 actor，不阻塞完成路径。
+        var wakeSessionId = subAgent.Context?.SessionId;
+        var waker = _deps.AgentWaker;
+        if (waker is not null && !string.IsNullOrEmpty(wakeSessionId)) {
+            var wakeReason = result.Success
+                ? JoinCode.Abstractions.Interfaces.WakeReason.AgentCompleted
+                : JoinCode.Abstractions.Interfaces.WakeReason.AgentFailed;
+            var wakeText = notification.ToXml();
+            _backgroundTaskActor.Tell(new BackgroundTaskCommand(
+                $"WakeHost-{subAgent.ObjectId.UniqueId}",
+                ct => waker.WakeAsync(wakeSessionId, wakeReason, wakeText, ct)));
+        }
+    }
+
+    private void ScheduleCompletionPersistence(
+        IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result, AgentStatus status) {
+        CancellationToken persistToken;
+        try {
+            persistToken = _runtime.DisposeCts.IsCancellationRequested ? CancellationToken.None : _runtime.DisposeCts.Token;
+        } catch (ObjectDisposedException) {
+            persistToken = CancellationToken.None;
+        }
+        _backgroundTaskActor.Tell(new BackgroundTaskCommand($"PersistCompletion-{subAgent.ObjectId.UniqueId}", ct => PersistCompletionAsync(subAgent, result, status, ct)));
     }
 
     private async Task PersistCompletionAsync(IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result, AgentStatus status, CancellationToken cancellationToken) {

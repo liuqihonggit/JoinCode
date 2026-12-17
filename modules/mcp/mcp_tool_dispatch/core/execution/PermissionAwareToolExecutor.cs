@@ -58,23 +58,10 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         ArgumentNullException.ThrowIfNull(arguments);
 
         var handler = await _toolRegistry.GetToolAsync(toolName, cancellationToken).ConfigureAwait(false);
-
-        if (handler is null) {
-            _logger.LogWarning(L.T(StringKey.ToolNotFoundLog, toolName));
-            var notFoundResult = ToolErrorJsonBuilder.ToToolResult(ToolErrorType.ToolNotFound, $"Tool '{toolName}' not found.", toolName, ToolErrorCode.ToolNotFoundInRegistry);
-            _telemetryService.RecordError("tool", $"Tool '{toolName}' not found.", new Dictionary<string, string> {
-                ["tool"] = toolName,
-                ["error_code"] = notFoundResult.ErrorCode ?? "unknown",
-                ["phase"] = "resolve",
-            });
-            return notFoundResult;
-        }
+        if (handler is null) return HandleToolNotFound(toolName);
 
         await using var span = _telemetryService?.StartSpan($"tool.{toolName}", TelemetrySpanKind.Client);
-        if (span is not null) {
-            span.SetTag("tool.name", toolName);
-        }
-
+        if (span is not null) span.SetTag("tool.name", toolName);
         var executionEntity = ToolExecutionEntityFactory.Create(
             toolName, toolUseId: null, spanId: span?.SpanId, arguments: arguments);
         ToolExecutionEntity.Registry.TransitionLifecycle(executionEntity.ObjectId, EntityLifecycle.Active);
@@ -83,7 +70,6 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
 
         var currentMode = ResolvePermissionMode(await _permissionManager.GetCurrentModeAsync(cancellationToken).ConfigureAwait(false));
         var agentContext = SubAgentContext.Current;
-
         var context = new ToolExecutionContext {
             ToolName = toolName,
             Arguments = arguments,
@@ -98,43 +84,67 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
 
         try {
             await _pipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
-
             if (context.PermissionDecision == PermissionDecision.PendingConfirmation) {
                 return await HandlePendingConfirmationAsync(toolName, arguments, handler, onProgress, currentMode, span, executionEntity, context, cancellationToken).ConfigureAwait(false);
             }
-
             if (context.Result is not null) {
                 ApplyQuotaWarning(toolName, context.Result);
                 CompleteExecutionEntity(context);
                 RaiseToolExecutionCompleted(toolName, context.Result, arguments);
                 return context.Result;
             }
-
-            _logger.LogError("Tool {ToolName} pipeline completed without result", toolName);
-            var noResultError = ToolErrorJsonBuilder.ToToolResult(ToolErrorType.NoResult, $"Tool '{toolName}' execution produced no result.", toolName, ToolErrorCode.ExecutionFailedNoResult);
-            CompleteExecutionEntity(context);
-            RaiseToolExecutionCompleted(toolName, noResultError, arguments);
-            return noResultError;
+            return HandleNoResult(toolName, arguments, executionEntity);
         } catch (OperationCanceledException) {
-            _logger.LogInformation(L.T(StringKey.ToolExecCancelledLog, toolName));
-            span?.SetStatus(TelemetryStatusCode.Error, "Cancelled");
-            ToolExecutionEntity.Registry.TransitionLifecycle(executionEntity.ObjectId, EntityLifecycle.Completed);
-            executionEntity.CompletedAt = DateTime.UtcNow;
-            executionEntity.IsError = true;
-            var cancelledResult = ToolErrorJsonBuilder.FromCancellation(toolName);
-            RaiseToolExecutionCompleted(toolName, cancelledResult, arguments, "Cancelled");
-            return cancelledResult;
+            return HandleCancelledExecution(toolName, arguments, span, executionEntity);
         } catch (Exception ex) {
-            _logger.LogError(ex, L.T(StringKey.ToolExecFailedLog, toolName));
-            span?.RecordException(ex);
-            Diag.WriteError($"[ToolExec] Tool={toolName}", ex);
-            var exceptionError = ToolErrorJsonBuilder.FromException(ex, toolName);
-            ToolExecutionEntity.Registry.TransitionLifecycle(executionEntity.ObjectId, EntityLifecycle.Completed);
-            executionEntity.CompletedAt = DateTime.UtcNow;
-            executionEntity.IsError = true;
-            RaiseToolExecutionCompleted(toolName, exceptionError, arguments, ex.Message);
-            return exceptionError;
+            return HandleFailedExecution(toolName, arguments, span, executionEntity, ex);
         }
+    }
+
+    private ToolResult HandleToolNotFound(string toolName) {
+        _logger.LogWarning(L.T(StringKey.ToolNotFoundLog, toolName));
+        var notFoundResult = ToolErrorJsonBuilder.ToToolResult(ToolErrorType.ToolNotFound, $"Tool '{toolName}' not found.", toolName, ToolErrorCode.ToolNotFoundInRegistry);
+        _telemetryService.RecordError("tool", $"Tool '{toolName}' not found.", new Dictionary<string, string> {
+            ["tool"] = toolName,
+            ["error_code"] = notFoundResult.ErrorCode ?? "unknown",
+            ["phase"] = "resolve",
+        });
+        return notFoundResult;
+    }
+
+    private ToolResult HandleNoResult(string toolName, Dictionary<string, JsonElement> arguments, ToolExecutionEntity executionEntity) {
+        _logger.LogError("Tool {ToolName} pipeline completed without result", toolName);
+        var noResultError = ToolErrorJsonBuilder.ToToolResult(ToolErrorType.NoResult, $"Tool '{toolName}' execution produced no result.", toolName, ToolErrorCode.ExecutionFailedNoResult);
+        ToolExecutionEntity.Registry.TransitionLifecycle(executionEntity.ObjectId, EntityLifecycle.Completed);
+        executionEntity.CompletedAt = DateTime.UtcNow;
+        RaiseToolExecutionCompleted(toolName, noResultError, arguments);
+        return noResultError;
+    }
+
+    private ToolResult HandleCancelledExecution(
+        string toolName, Dictionary<string, JsonElement> arguments, ITelemetrySpan? span, ToolExecutionEntity executionEntity) {
+        _logger.LogInformation(L.T(StringKey.ToolExecCancelledLog, toolName));
+        span?.SetStatus(TelemetryStatusCode.Error, "Cancelled");
+        ToolExecutionEntity.Registry.TransitionLifecycle(executionEntity.ObjectId, EntityLifecycle.Completed);
+        executionEntity.CompletedAt = DateTime.UtcNow;
+        executionEntity.IsError = true;
+        var cancelledResult = ToolErrorJsonBuilder.FromCancellation(toolName);
+        RaiseToolExecutionCompleted(toolName, cancelledResult, arguments, "Cancelled");
+        return cancelledResult;
+    }
+
+    private ToolResult HandleFailedExecution(
+        string toolName, Dictionary<string, JsonElement> arguments, ITelemetrySpan? span,
+        ToolExecutionEntity executionEntity, Exception ex) {
+        _logger.LogError(ex, L.T(StringKey.ToolExecFailedLog, toolName));
+        span?.RecordException(ex);
+        Diag.WriteError($"[ToolExec] Tool={toolName}", ex);
+        var exceptionError = ToolErrorJsonBuilder.FromException(ex, toolName);
+        ToolExecutionEntity.Registry.TransitionLifecycle(executionEntity.ObjectId, EntityLifecycle.Completed);
+        executionEntity.CompletedAt = DateTime.UtcNow;
+        executionEntity.IsError = true;
+        RaiseToolExecutionCompleted(toolName, exceptionError, arguments, ex.Message);
+        return exceptionError;
     }
 
     /// <summary>

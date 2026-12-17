@@ -158,75 +158,16 @@ public sealed class McpCommand : ChatCommandBase {
 
     private static async Task AddServerAsync(ChatCommandContext context, string[] args) {
         if (args.Length < 3) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /mcp add <name> <command|url> [args...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE]{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.NewLine();
-            TerminalHelper.WriteLine("示例:");
-            TerminalHelper.WriteLine("  /mcp add myserver npx my-mcp-server");
-            TerminalHelper.WriteLine("  /mcp add myserver npx my-mcp-server -t stdio -s user");
-            TerminalHelper.WriteLine("  /mcp add sentry https://mcp.sentry.dev/mcp -t http -s project");
-            TerminalHelper.WriteLine("  /mcp add myserver npx my-server -e API_KEY=xxx");
+            WriteAddServerUsage();
             return;
         }
 
         var name = args[1];
         var commandOrUrl = args[2];
-        var remainingArgs = new List<string>();
-        var transport = McpTransportType.Stdio.ToValue();
-        var scope = AgentMemoryScope.Project.ToValue();
-        var envVars = new Dictionary<string, string>();
+        if (!TryParseAddServerOptions(args, out var transport, out var scope, out var envVars, out var remainingArgs)) return;
+        if (!ValidateAddServerScopeAndTransport(transport, scope)) return;
 
-        for (var i = 3; i < args.Length; i++) {
-            if (args[i] is "-t" or "--transport") {
-                if (i + 1 >= args.Length) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: stdio, sse, http, websocket）{AnsiStyleEnumConstants.Reset}");
-                    return;
-                }
-                transport = args[++i].ToLowerInvariant();
-            } else if (args[i] is "-s" or "--scope") {
-                if (i + 1 >= args.Length) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: user, project）{AnsiStyleEnumConstants.Reset}");
-                    return;
-                }
-                scope = args[++i].ToLowerInvariant();
-            } else if (args[i] is "-e" or "--env") {
-                if (i + 1 >= args.Length) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（格式: KEY=VALUE）{AnsiStyleEnumConstants.Reset}");
-                    return;
-                }
-                var envPair = args[++i];
-                var eqIdx = envPair.IndexOf('=');
-                // 没有 '=' 的环境变量写进去也没人读，用户会以为服务端拿到了配置
-                if (eqIdx <= 0) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}环境变量需 KEY=VALUE 形式: {envPair}{AnsiStyleEnumConstants.Reset}");
-                    return;
-                }
-                envVars[envPair[..eqIdx]] = envPair[(eqIdx + 1)..];
-            } else {
-                remainingArgs.Add(args[i]);
-            }
-        }
-
-        if (McpTransportTypeExtensions.FromValue(transport) is null) {
-            string[] validTransports = [McpTransportTypeEnumConstants.Stdio, McpTransportTypeEnumConstants.Sse, McpTransportTypeEnumConstants.Http, McpTransportTypeEnumConstants.WebSocket];
-            TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的传输类型: {transport}，支持: {string.Join(", ", validTransports)}{AnsiStyleEnumConstants.Reset}");
-            return;
-        }
-
-        if (!IsSupportedScope(scope)) {
-            string[] validScopes = [AgentMemoryScopeEnumConstants.User, AgentMemoryScopeEnumConstants.Project];
-            TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的作用域: {scope}，支持: {string.Join(", ", validScopes)}{AnsiStyleEnumConstants.Reset}");
-            return;
-        }
-
-        var isStdio = transport == McpTransportType.Stdio.ToValue();
-        var entry = new McpServerConfigEntry {
-            Type = transport,
-            Env = envVars.Count > 0 ? envVars : [],
-            Command = isStdio ? commandOrUrl : null,
-            Args = isStdio && remainingArgs.Count > 0 ? remainingArgs : [],
-            Url = isStdio ? null : commandOrUrl,
-        };
-
+        var entry = BuildServerConfigEntry(transport, commandOrUrl, envVars, remainingArgs);
         try {
             var configStore = ResolveConfigStore(context);
             await configStore.AddServerAsync(name, entry, scope, context.CancellationToken).ConfigureAwait(false);
@@ -237,6 +178,83 @@ public sealed class McpCommand : ChatCommandBase {
         } catch (Exception ex) {
             ChatCommandBase.HandleError("添加MCP服务器", ex);
         }
+    }
+
+    private static void WriteAddServerUsage() {
+        TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /mcp add <name> <command|url> [args...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE]{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.NewLine();
+        TerminalHelper.WriteLine("示例:");
+        TerminalHelper.WriteLine("  /mcp add myserver npx my-mcp-server");
+        TerminalHelper.WriteLine("  /mcp add myserver npx my-mcp-server -t stdio -s user");
+        TerminalHelper.WriteLine("  /mcp add sentry https://mcp.sentry.dev/mcp -t http -s project");
+        TerminalHelper.WriteLine("  /mcp add myserver npx my-server -e API_KEY=xxx");
+    }
+
+    private static bool TryParseAddServerOptions(
+        string[] args, out string transport, out string scope,
+        out Dictionary<string, string> envVars, out List<string> remainingArgs) {
+        remainingArgs = new List<string>();
+        transport = McpTransportType.Stdio.ToValue();
+        scope = AgentMemoryScope.Project.ToValue();
+        envVars = new Dictionary<string, string>();
+
+        for (var i = 3; i < args.Length; i++) {
+            if (args[i] is "-t" or "--transport") {
+                if (i + 1 >= args.Length) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: stdio, sse, http, websocket）{AnsiStyleEnumConstants.Reset}");
+                    return false;
+                }
+                transport = args[++i].ToLowerInvariant();
+            } else if (args[i] is "-s" or "--scope") {
+                if (i + 1 >= args.Length) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: user, project）{AnsiStyleEnumConstants.Reset}");
+                    return false;
+                }
+                scope = args[++i].ToLowerInvariant();
+            } else if (args[i] is "-e" or "--env") {
+                if (i + 1 >= args.Length) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（格式: KEY=VALUE）{AnsiStyleEnumConstants.Reset}");
+                    return false;
+                }
+                var envPair = args[++i];
+                var eqIdx = envPair.IndexOf('=');
+                // 没有 '=' 的环境变量写进去也没人读，用户会以为服务端拿到了配置
+                if (eqIdx <= 0) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}环境变量需 KEY=VALUE 形式: {envPair}{AnsiStyleEnumConstants.Reset}");
+                    return false;
+                }
+                envVars[envPair[..eqIdx]] = envPair[(eqIdx + 1)..];
+            } else {
+                remainingArgs.Add(args[i]);
+            }
+        }
+        return true;
+    }
+
+    private static bool ValidateAddServerScopeAndTransport(string transport, string scope) {
+        if (McpTransportTypeExtensions.FromValue(transport) is null) {
+            string[] validTransports = [McpTransportTypeEnumConstants.Stdio, McpTransportTypeEnumConstants.Sse, McpTransportTypeEnumConstants.Http, McpTransportTypeEnumConstants.WebSocket];
+            TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的传输类型: {transport}，支持: {string.Join(", ", validTransports)}{AnsiStyleEnumConstants.Reset}");
+            return false;
+        }
+        if (!IsSupportedScope(scope)) {
+            string[] validScopes = [AgentMemoryScopeEnumConstants.User, AgentMemoryScopeEnumConstants.Project];
+            TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的作用域: {scope}，支持: {string.Join(", ", validScopes)}{AnsiStyleEnumConstants.Reset}");
+            return false;
+        }
+        return true;
+    }
+
+    private static McpServerConfigEntry BuildServerConfigEntry(
+        string transport, string commandOrUrl, Dictionary<string, string> envVars, List<string> remainingArgs) {
+        var isStdio = transport == McpTransportType.Stdio.ToValue();
+        return new McpServerConfigEntry {
+            Type = transport,
+            Env = envVars.Count > 0 ? envVars : [],
+            Command = isStdio ? commandOrUrl : null,
+            Args = isStdio && remainingArgs.Count > 0 ? remainingArgs : [],
+            Url = isStdio ? null : commandOrUrl,
+        };
     }
 
     private static async Task RemoveServerAsync(ChatCommandContext context, string[] args) {

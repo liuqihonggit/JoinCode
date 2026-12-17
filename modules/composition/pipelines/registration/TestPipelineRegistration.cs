@@ -11,6 +11,18 @@ public static class TestPipelineRegistration {
     /// 注册测试用全部管道 — 与生产 AddDataDrivenPipelines 等价但排除状态性修饰中间件
     /// </summary>
     public static IServiceCollection AddTestPipelines(this IServiceCollection services) {
+        RegisterCoreServices(services);
+        RegisterStreamPipelines(services);
+        RegisterTaskPreprocessPipelines(services);
+        RegisterTaskCompactQueryPipelines(services);
+        RegisterTaskPermissionSettingsPipelines(services);
+        RegisterTaskSpawnPipelines(services);
+        RegisterWebAndShellPipelines(services);
+        RegisterRemainingPipelines(services);
+        return services;
+    }
+
+    private static void RegisterCoreServices(IServiceCollection services) {
         services.AddSingleton<NodeProfileResolver>(sp => {
             var profiles = Composition.NodeRegistry.NodeProfileLoader.LoadFromResources();
             return new Composition.NodeRegistry.NodeProfileResolver(profiles);
@@ -29,7 +41,9 @@ public static class TestPipelineRegistration {
         services.AddSingleton(sp => new MetricsMiddleware<WebContext>(sp.GetService<ITelemetryService>()));
         services.AddSingleton(sp => new MetricsMiddleware<SkillContext>(sp.GetService<ITelemetryService>()));
         services.AddSingleton(sp => new MetricsMiddleware<CodeContext>(sp.GetService<ITelemetryService>()));
+    }
 
+    private static void RegisterStreamPipelines(IServiceCollection services) {
         // ═══════════════════════════════════════════════════════════
         // Stream 管道
         // ═══════════════════════════════════════════════════════════
@@ -46,7 +60,9 @@ public static class TestPipelineRegistration {
                 .Use(sp.GetRequiredService<SaveContextMiddleware>())
                 .WithHooks(sp)
                 .Build());
+    }
 
+    private static void RegisterTaskPreprocessPipelines(IServiceCollection services) {
         // ═══════════════════════════════════════════════════════════
         // Task 管道
         // ═══════════════════════════════════════════════════════════
@@ -81,7 +97,9 @@ public static class TestPipelineRegistration {
                 .Use(sp.GetRequiredService<SessionSaveMiddleware>())
                 .WithHooks(sp)
                 .Build());
+    }
 
+    private static void RegisterTaskCompactQueryPipelines(IServiceCollection services) {
         // Compact 压缩管道
         services.AddSingleton<MiddlewarePipeline<CompactContext>>(sp =>
             new PipelineBuilder<CompactContext>()
@@ -110,7 +128,9 @@ public static class TestPipelineRegistration {
                 .Use(sp.GetRequiredService<MessageDumpMiddleware>())
                 .Use(QueryEngine.QueryCoreMiddleware.Instance)
                 .Build());
+    }
 
+    private static void RegisterTaskPermissionSettingsPipelines(IServiceCollection services) {
         // Permission 权限管道
         services.AddSingleton<MiddlewarePipeline<PermissionCheckContext>>(sp =>
             new PipelineBuilder<PermissionCheckContext>()
@@ -141,7 +161,9 @@ public static class TestPipelineRegistration {
                 .Use(sp.GetRequiredService<SubAgentConcurrencyMiddleware>())
                 .WithHooks(sp)
                 .Build());
+    }
 
+    private static void RegisterTaskSpawnPipelines(IServiceCollection services) {
         // UnifiedSpawn 统一管道 — 合并 AgentSpawn + AgentSpawnCoord
         services.AddSingleton<MiddlewarePipeline<UnifiedSpawnContext>>(sp =>
             new PipelineBuilder<UnifiedSpawnContext>()
@@ -181,7 +203,9 @@ public static class TestPipelineRegistration {
                 .Use(sp.GetRequiredService<ForkExecutionMiddleware>())
                 .WithHooks(sp)
                 .Build());
+    }
 
+    private static void RegisterWebAndShellPipelines(IServiceCollection services) {
         // Web 网页管道
         services.AddSingleton<MiddlewarePipeline<WebContext>>(sp =>
             new PipelineBuilder<WebContext>()
@@ -235,7 +259,9 @@ public static class TestPipelineRegistration {
                 .Use(sp.GetRequiredService<MetricsMiddleware<CodeContext>>())
                 .WithHooks(sp)
                 .Build());
+    }
 
+    private static void RegisterRemainingPipelines(IServiceCollection services) {
         // Dream 记忆整合管道
         services.AddSingleton<MiddlewarePipeline<JoinCode.Dream.Pipeline.DreamContext>>(sp =>
             new PipelineBuilder<JoinCode.Dream.Pipeline.DreamContext>()
@@ -281,7 +307,7 @@ public static class TestPipelineRegistration {
                 .Use(sp.GetRequiredService<AgentHandoffMiddleware>())
                 .WithHooks(sp)
                 .Build());
-
-        return services;
     }
+
+
 }

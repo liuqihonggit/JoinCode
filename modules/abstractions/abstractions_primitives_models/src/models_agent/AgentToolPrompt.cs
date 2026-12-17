@@ -23,8 +23,26 @@ public static class AgentToolPrompt {
             effectiveAgents = agentDefinitions;
         }
 
+        var whenToForkSection = BuildWhenToForkSection(forkEnabled);
+        var writingThePromptSection = BuildWritingThePromptSection(forkEnabled);
+        var forkExamples = BuildForkExamples();
+        var currentExamples = BuildCurrentExamples();
+
+        // 代理列表部分
+        var agentListSection = $"可用代理类型及其可访问的工具：\n{string.Join("\n", effectiveAgents.Select(FormatAgentLine))}";
+        var shared = BuildSharedPrompt(agentListSection, forkEnabled);
+
+        // 协调器模式获得精简提示词
+        if (isCoordinator) {
+            return shared;
+        }
+
+        return BuildFullPrompt(shared, forkEnabled, whenToForkSection, writingThePromptSection, forkExamples, currentExamples);
+    }
+
+    private static string BuildWhenToForkSection(bool forkEnabled) {
         // Fork 子代理部分
-        var whenToForkSection = forkEnabled
+        return forkEnabled
             ? $@"
 
 
@@ -44,7 +62,10 @@ public static class AgentToolPrompt {
 "
             : "";
 
-        var writingThePromptSection = $@"
+    }
+
+    private static string BuildWritingThePromptSection(bool forkEnabled) {
+        return $@"
 
 
 ## 编写提示词
@@ -63,7 +84,10 @@ public static class AgentToolPrompt {
 **不要把整个问题原样塞给子代理。** 如果用户请求包含多个独立子任务（例如先做 A 再做 B，还要验证 C），先在父级把它分解为子问题，再为每个子问题启动一个子代理 —— 而不是把整段用户消息原样作为 prompt 传给单个子代理。把整段问题传给孩子会让孩子重复你的综合工作、丢失上下文、且无法并行。判断标准：prompt 里出现并且 / 同时 / 以及 / 然后 等连接词串联多个不相关目标，就该拆分。
 ";
 
-        var forkExamples = $@"示例用法：
+    }
+
+    private static string BuildForkExamples() {
+        return $@"示例用法：
 
 <example>
 user: ""这个分支在我们可以发货之前还有什么？""
@@ -104,7 +128,10 @@ Agent({{
 </example>
 ";
 
-        var currentExamples = $@"示例用法：
+    }
+
+    private static string BuildCurrentExamples() {
+        return $@"示例用法：
 
 <example_agent_descriptions>
 ""test-runner"": 在你完成编写代码后使用此代理运行测试
@@ -138,11 +165,11 @@ assistant: ""我将使用 {AgentToolNameEnumConstants.Agent} 工具启动 greeti
 </example>
 ";
 
-        // 代理列表部分
-        var agentListSection = $"可用代理类型及其可访问的工具：\n{string.Join("\n", effectiveAgents.Select(FormatAgentLine))}";
+    }
 
+    private static string BuildSharedPrompt(string agentListSection, bool forkEnabled) {
         // 共享核心提示词
-        var shared = $@"启动新代理自主处理复杂的多步骤任务。
+        return $@"启动新代理自主处理复杂的多步骤任务。
 
 {AgentToolNameEnumConstants.Agent} 工具启动专门处理复杂任务的代理（子进程）。每种代理类型都有特定的能力和可用工具。
 
@@ -152,11 +179,11 @@ assistant: ""我将使用 {AgentToolNameEnumConstants.Agent} 工具启动 greeti
     ? $@"使用 {AgentToolNameEnumConstants.Agent} 工具时，指定 subagent_type 以使用专门代理，或省略它以分叉自己 —— 分叉继承你的完整对话上下文。"
     : $@"使用 {AgentToolNameEnumConstants.Agent} 工具时，指定 subagent_type 参数以选择要使用的代理类型。如果省略，则使用通用代理。");
 
-        // 协调器模式获得精简提示词
-        if (isCoordinator) {
-            return shared;
-        }
+    }
 
+    private static string BuildFullPrompt(
+        string shared, bool forkEnabled, string whenToForkSection,
+        string writingThePromptSection, string forkExamples, string currentExamples) {
         // 非协调器获得完整提示词
         return $@"{shared}
 

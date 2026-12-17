@@ -127,108 +127,87 @@ public sealed record ShellCommand {
         => Scan(command, splitPipes: true);
 
     private static IReadOnlyList<string> Scan(string command, bool splitPipes) {
-        if (string.IsNullOrWhiteSpace(command)) {
-            return Array.Empty<string>();
-        }
-
+        if (string.IsNullOrWhiteSpace(command)) return Array.Empty<string>();
         var allowsNewlineSplit = command.IndexOf("<<", StringComparison.Ordinal) < 0;
-        // heredoc 正文总在换行之后开始：正文里的 `rm -rf` / `| sh` 都是被写入文件的内容，
-        // 不是被执行的命令。所以含 heredoc 时，起始行之后不再按管道拆。
+        // heredoc 正文总在换行之后开始：正文里的 `rm -rf` / `| sh` 都是被写入文件的内容。
         var heredocBodyStart = allowsNewlineSplit ? -1 : command.IndexOf('\n');
         var segments = new List<string>();
         var current = new System.Text.StringBuilder();
         var quoteChar = '\0';
         var parenDepth = 0;
         var inBacktick = false;
-
         for (var i = 0; i < command.Length; i++) {
             var c = command[i];
-
-            if (quoteChar != '\0') {
-                current.Append(c);
-                // 双引号内的反斜杠转义不结束字符串
-                if (c == '\\' && quoteChar == '"' && i + 1 < command.Length) {
-                    current.Append(command[++i]);
-                    continue;
-                }
-                if (c == quoteChar) {
-                    quoteChar = '\0';
-                }
-                continue;
-            }
-
+            if (ConsumeQuotedChar(command, ref i, ref quoteChar, current)) continue;
             if (inBacktick) {
                 current.Append(c);
-                if (c == '`') {
-                    inBacktick = false;
-                }
+                if (c == '`') inBacktick = false;
                 continue;
             }
-
             if (c is '\'' or '"') {
                 quoteChar = c;
                 current.Append(c);
                 continue;
             }
-
             if (c == '`') {
                 inBacktick = true;
                 current.Append(c);
                 continue;
             }
-
-            if (c == '$' && i + 1 < command.Length && command[i + 1] == '(') {
-                parenDepth++;
-                current.Append(c).Append(command[++i]);
-                continue;
-            }
-
-            if (parenDepth > 0) {
-                if (c == '(') {
-                    parenDepth++;
-                } else if (c == ')') {
-                    parenDepth--;
-                }
-                current.Append(c);
-                continue;
-            }
-
-            if (c == ';') {
-                FlushSegment(segments, current);
-                continue;
-            }
-
-            if (c == '&' && i + 1 < command.Length && command[i + 1] == '&') {
-                FlushSegment(segments, current);
-                i++;
-                continue;
-            }
-
-            if (c == '|') {
-                if (i + 1 < command.Length && command[i + 1] == '|') {
-                    FlushSegment(segments, current);
-                    i++;
-                    continue;
-                }
-                if (splitPipes && (heredocBodyStart < 0 || i < heredocBodyStart)) {
-                    FlushSegment(segments, current);
-                    continue;
-                }
-                // 单管道不拆：两侧是同一条命令的数据流
-                current.Append(c);
-                continue;
-            }
-
-            if (c == '\n' && allowsNewlineSplit) {
-                FlushSegment(segments, current);
-                continue;
-            }
-
+            if (ConsumeSubshellChar(command, ref i, c, ref parenDepth, current)) continue;
+            if (ConsumeSeparatorChar(command, ref i, c, splitPipes, heredocBodyStart, allowsNewlineSplit, segments, current)) continue;
             current.Append(c);
         }
-
         FlushSegment(segments, current);
         return segments;
+    }
+
+    private static bool ConsumeQuotedChar(string command, ref int index, ref char quoteChar, System.Text.StringBuilder current) {
+        var c = command[index];
+        if (quoteChar != '\0') {
+            current.Append(c);
+            if (c == '\\' && quoteChar == '"' && index + 1 < command.Length) {
+                current.Append(command[++index]);
+                return true;
+            }
+            if (c == quoteChar) quoteChar = '\0';
+            return true;
+        }
+        return false;
+    }
+
+    private static bool ConsumeSubshellChar(
+        string command, ref int index, char c, ref int parenDepth, System.Text.StringBuilder current) {
+        if (c == '$' && index + 1 < command.Length && command[index + 1] == '(') {
+            parenDepth++;
+            current.Append(c).Append(command[++index]);
+            return true;
+        }
+        if (parenDepth <= 0) return false;
+        if (c == '(') parenDepth++;
+        else if (c == ')') parenDepth--;
+        current.Append(c);
+        return true;
+    }
+
+    private static bool ConsumeSeparatorChar(
+        string command, ref int index, char c, bool splitPipes, int heredocBodyStart,
+        bool allowsNewlineSplit, List<string> segments, System.Text.StringBuilder current) {
+        if (c == ';') { FlushSegment(segments, current); return true; }
+        if (c == '&' && index + 1 < command.Length && command[index + 1] == '&') {
+            FlushSegment(segments, current); index++; return true;
+        }
+        if (c == '|') {
+            if (index + 1 < command.Length && command[index + 1] == '|') {
+                FlushSegment(segments, current); index++; return true;
+            }
+            if (splitPipes && (heredocBodyStart < 0 || index < heredocBodyStart)) {
+                FlushSegment(segments, current); return true;
+            }
+            current.Append(c); return true;
+        }
+        if (c == '\n' && allowsNewlineSplit) { FlushSegment(segments, current); return true; }
+        return false;
     }
 
     private static void FlushSegment(List<string> segments, System.Text.StringBuilder current) {

@@ -31,107 +31,60 @@ public sealed partial class SkillExecutor {
         CancellationToken cancellationToken = default) {
         var stopwatch = Stopwatch.StartNew();
         var stepResults = new List<StepResult>();
-
         _logger?.LogInformation(L.T(StringKey.SkillExecutorStartExecution), skill.Name);
-
         var validationError = ValidateParameters(skill, parameters);
-        if (validationError != null) {
-            return new SkillExecutionResult {
-                SkillName = skill.Name,
-                IsSuccess = false,
-                Output = string.Empty,
-                Error = validationError,
-                StepResults = stepResults,
-                ExecutionTime = stopwatch.Elapsed
-            };
-        }
-
+        if (validationError != null) return CreateSkillResult(skill, false, string.Empty, validationError, stepResults, stopwatch);
         foreach (var param in parameters) {
             _variables[param.Key] = param.Value;
             _variables[$"{{{{{param.Key}}}}}"] = param.Value;
         }
-
         try {
-            var currentStepId = skill.Steps.FirstOrDefault()?.Id;
-            var executedSteps = new HashSet<string>();
             var stepIndex = skill.BuildStepIndex();
-
-            while (currentStepId != null && !cancellationToken.IsCancellationRequested) {
-                if (executedSteps.Contains(currentStepId)) {
-                    break;
-                }
-
-                executedSteps.Add(currentStepId);
-                var step = stepIndex.TryGetValue(currentStepId, out var s) ? s : null;
-
-                if (step == null) {
-                    break;
-                }
-
-                var stepResult = await ExecuteStepAsync(step, cancellationToken).ConfigureAwait(false);
-                stepResults.Add(stepResult);
-
-                if (!stepResult.IsSuccess) {
-                    if (step.OnError != null) {
-                        currentStepId = step.OnError;
-                        continue;
-                    }
-
-                    stopwatch.Stop();
-                    return new SkillExecutionResult {
-                        SkillName = skill.Name,
-                        IsSuccess = false,
-                        Output = string.Join("\n", stepResults.Where(r => r.Output != null).Select(r => r.Output)),
-                        Error = stepResult.Error,
-                        StepResults = stepResults,
-                        ExecutionTime = stopwatch.Elapsed
-                    };
-                }
-
-                currentStepId = step.Next;
-            }
-
+            var failedStep = await RunSkillStepLoopAsync(skill, stepIndex, stepResults, cancellationToken).ConfigureAwait(false);
             stopwatch.Stop();
-
-            var finalOutput = string.Join("\n", stepResults
-                .Where(r => r.Output != null)
-                .Select(r => r.Output));
-
+            if (failedStep is not null) {
+                var failedOutput = string.Join("\n", stepResults.Where(r => r.Output != null).Select(r => r.Output));
+                return CreateSkillResult(skill, false, failedOutput, failedStep.Error, stepResults, stopwatch);
+            }
+            var finalOutput = string.Join("\n", stepResults.Where(r => r.Output != null).Select(r => r.Output));
             _logger?.LogInformation(L.T(StringKey.SkillExecutorExecutionComplete), skill.Name);
-
-            return new SkillExecutionResult {
-                SkillName = skill.Name,
-                IsSuccess = true,
-                Output = finalOutput,
-                StepResults = stepResults,
-                ExecutionTime = stopwatch.Elapsed
-            };
+            return CreateSkillResult(skill, true, finalOutput, null, stepResults, stopwatch);
         } catch (OperationCanceledException) {
             stopwatch.Stop();
             _logger?.LogWarning(L.T(StringKey.SkillExecutorExecutionCancelled), skill.Name);
-
-            return new SkillExecutionResult {
-                SkillName = skill.Name,
-                IsSuccess = false,
-                Output = string.Empty,
-                Error = L.T(StringKey.SkillExecutorExecutionCancelledResult),
-                StepResults = stepResults,
-                ExecutionTime = stopwatch.Elapsed
-            };
+            return CreateSkillResult(skill, false, string.Empty, L.T(StringKey.SkillExecutorExecutionCancelledResult), stepResults, stopwatch);
         } catch (Exception ex) {
             stopwatch.Stop();
             _logger?.LogError(ex, L.T(StringKey.SkillExecutorExecutionFailed), skill.Name);
-
-            return new SkillExecutionResult {
-                SkillName = skill.Name,
-                IsSuccess = false,
-                Output = string.Empty,
-                Error = ex.Message,
-                StepResults = stepResults,
-                ExecutionTime = stopwatch.Elapsed
-            };
+            return CreateSkillResult(skill, false, string.Empty, ex.Message, stepResults, stopwatch);
         }
     }
+
+    private async Task<StepResult?> RunSkillStepLoopAsync(
+        SkillDefinition skill, Dictionary<string, SkillStep> stepIndex, List<StepResult> stepResults, CancellationToken cancellationToken) {
+        var currentStepId = skill.Steps.FirstOrDefault()?.Id;
+        var executedSteps = new HashSet<string>();
+        while (currentStepId != null && !cancellationToken.IsCancellationRequested) {
+            if (executedSteps.Contains(currentStepId)) break;
+            executedSteps.Add(currentStepId);
+            var step = stepIndex.TryGetValue(currentStepId, out var s) ? s : null;
+            if (step == null) break;
+            var stepResult = await ExecuteStepAsync(step, cancellationToken).ConfigureAwait(false);
+            stepResults.Add(stepResult);
+            if (!stepResult.IsSuccess) {
+                if (step.OnError != null) { currentStepId = step.OnError; continue; }
+                return stepResult;
+            }
+            currentStepId = step.Next;
+        }
+        return null;
+    }
+
+    private static SkillExecutionResult CreateSkillResult(
+        SkillDefinition skill, bool isSuccess, string output, string? error, List<StepResult> stepResults, Stopwatch stopwatch) => new() {
+        SkillName = skill.Name, IsSuccess = isSuccess, Output = output, Error = error,
+        StepResults = stepResults, ExecutionTime = stopwatch.Elapsed,
+    };
 
     /// <summary>
     /// 执行单个步骤

@@ -123,109 +123,78 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
     /// <returns>内置代理定义列表</returns>
     internal static List<JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition> GetBuiltInDefinitions() {
         // 对齐 TS builtInAgents.ts — Explore/Plan 禁止 Agent/FileEdit/FileWrite/NotebookEdit
-        var readOnlyDisallowedTools = new List<string>
-        {
+        var readOnlyDisallowedTools = new List<string> {
             AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, NotebookToolNameEnumConstants.NotebookEdit
         };
-
         // 子代理禁止嵌套创建子代理 — 只能通过 SendMessage 向主代理请求创建平行子代理
-        var subAgentDisallowedTools = new List<string>
-        {
-            AgentToolNameEnumConstants.Agent, AgentToolNameEnumConstants.AgentSpawn
-        };
-
-        return
-        [
-            new()
-            {
-                Role = AgentRole.Coordinator,
-                WhenToUse = "通用任务 — 拥有完整工具集",
-                Description = "协调代理 — 管理 Goal 生命周期与完整工具集",
-                Tools = [],
-                DisallowedTools = subAgentDisallowedTools
-            },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.Code,
-                WhenToUse = "代码阅读、编写、编辑与重构",
-                Description = "代码代理 — 专注代码阅读、编写与编辑",
-                Tools = [FileToolNameEnumConstants.FileRead, FileToolNameEnumConstants.FileWrite, FileToolNameEnumConstants.FileEdit, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, ShellToolNameEnumConstants.Bash, SearchToolNameEnumConstants.SearchCodebase],
-                DisallowedTools = subAgentDisallowedTools
-            },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.Search,
-                WhenToUse = "代码搜索、导航与探索",
-                Description = "搜索代理 — 专注代码搜索与导航",
-                Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase],
-                DisallowedTools = [FileToolNameEnumConstants.FileWrite, FileToolNameEnumConstants.FileEdit, ShellToolNameEnumConstants.Bash]
-            },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.Explore,
-                WhenToUse = "快速代码库探索代理 — 文件模式搜索、关键词搜索与代码库问答；彻底程度支持: quick/medium/very thorough",
-                Description = "探索代理 — 严格只读，用于搜索与理解代码",
-                Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
-                DisallowedTools = readOnlyDisallowedTools,
-                IsBackground = false,
-                OmitProjectRules = true,
-                OmitGitStatus = true
-            },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.Plan,
-                WhenToUse = "软件架构代理 — 设计实现方案，产出分步计划、关键文件与架构取舍",
-                Description = "计划代理 — 严格只读，用于设计实现方案",
-                Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
-                DisallowedTools = readOnlyDisallowedTools,
-                IsBackground = false,
-                OmitProjectRules = true,
-                OmitGitStatus = true
-            },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.Doctor,
-                WhenToUse = "自举复盘与修复 — 分析链路日志，发现缺陷，生成修复 patch",
-                Description = "Doctor 代理 — 自举修复，后台运行，Cron 调度每12h复盘",
-                Tools = [FileToolNameEnumConstants.FileRead, FileToolNameEnumConstants.FileEdit, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, ShellToolNameEnumConstants.Bash],
-                DisallowedTools = [AgentToolNameEnumConstants.Agent],
-                IsBackground = true,
-                PermissionMode = "doctor"
-            },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.Verification,
-                WhenToUse = "验证代码正确性、质量与安全性",
-                Description = "验证代理 — 检查代码错误、安全漏洞与最佳实践偏差",
-                Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
-                DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite]
-            },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.JoinCodeGuide,
-                WhenToUse = $"指导用户使用 {BrandConstants.ProductName} 功能与最佳实践",
-                Description = $"{BrandConstants.ProductName} 指南代理 — 帮助用户了解与使用 {BrandConstants.ProductName}",
-                Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase],
-                DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash]
-            },
-            new()
-            {
-                Role = AgentRole.Executor,
-                Variant = ExecutorVariant.ContextCompression,
-                WhenToUse = "智能压缩与管理对话上下文，优化 Token 用量",
-                Description = "上下文压缩代理 — 压缩上下文并保留关键信息",
-                Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep],
-                DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash]
-            }
-        ];
+        var subAgentDisallowedTools = new List<string> { AgentToolNameEnumConstants.Agent, AgentToolNameEnumConstants.AgentSpawn };
+        var definitions = BuildCoreBuiltInDefinitions(readOnlyDisallowedTools, subAgentDisallowedTools);
+        definitions.AddRange(BuildExtendedBuiltInDefinitions());
+        return definitions;
     }
+
+    private static List<JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition> BuildCoreBuiltInDefinitions(
+        List<string> readOnlyDisallowedTools, List<string> subAgentDisallowedTools) => [
+        new() {
+            Role = AgentRole.Coordinator, WhenToUse = "通用任务 — 拥有完整工具集",
+            Description = "协调代理 — 管理 Goal 生命周期与完整工具集", Tools = [], DisallowedTools = subAgentDisallowedTools
+        },
+        new() {
+            Role = AgentRole.Executor, Variant = ExecutorVariant.Code,
+            WhenToUse = "代码阅读、编写、编辑与重构", Description = "代码代理 — 专注代码阅读、编写与编辑",
+            Tools = [FileToolNameEnumConstants.FileRead, FileToolNameEnumConstants.FileWrite, FileToolNameEnumConstants.FileEdit, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, ShellToolNameEnumConstants.Bash, SearchToolNameEnumConstants.SearchCodebase],
+            DisallowedTools = subAgentDisallowedTools
+        },
+        new() {
+            Role = AgentRole.Executor, Variant = ExecutorVariant.Search,
+            WhenToUse = "代码搜索、导航与探索", Description = "搜索代理 — 专注代码搜索与导航",
+            Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase],
+            DisallowedTools = [FileToolNameEnumConstants.FileWrite, FileToolNameEnumConstants.FileEdit, ShellToolNameEnumConstants.Bash]
+        },
+        new() {
+            Role = AgentRole.Executor, Variant = ExecutorVariant.Explore,
+            WhenToUse = "快速代码库探索代理 — 文件模式搜索、关键词搜索与代码库问答；彻底程度支持: quick/medium/very thorough",
+            Description = "探索代理 — 严格只读，用于搜索与理解代码",
+            Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
+            DisallowedTools = readOnlyDisallowedTools, IsBackground = false, OmitProjectRules = true, OmitGitStatus = true
+        },
+        new() {
+            Role = AgentRole.Executor, Variant = ExecutorVariant.Plan,
+            WhenToUse = "软件架构代理 — 设计实现方案，产出分步计划、关键文件与架构取舍",
+            Description = "计划代理 — 严格只读，用于设计实现方案",
+            Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
+            DisallowedTools = readOnlyDisallowedTools, IsBackground = false, OmitProjectRules = true, OmitGitStatus = true
+        },
+    ];
+
+    private static List<JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition> BuildExtendedBuiltInDefinitions() => [
+        new() {
+            Role = AgentRole.Executor, Variant = ExecutorVariant.Doctor,
+            WhenToUse = "自举复盘与修复 — 分析链路日志，发现缺陷，生成修复 patch",
+            Description = "Doctor 代理 — 自举修复，后台运行，Cron 调度每12h复盘",
+            Tools = [FileToolNameEnumConstants.FileRead, FileToolNameEnumConstants.FileEdit, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, ShellToolNameEnumConstants.Bash],
+            DisallowedTools = [AgentToolNameEnumConstants.Agent], IsBackground = true, PermissionMode = "doctor"
+        },
+        new() {
+            Role = AgentRole.Executor, Variant = ExecutorVariant.Verification,
+            WhenToUse = "验证代码正确性、质量与安全性", Description = "验证代理 — 检查代码错误、安全漏洞与最佳实践偏差",
+            Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
+            DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite]
+        },
+        new() {
+            Role = AgentRole.Executor, Variant = ExecutorVariant.JoinCodeGuide,
+            WhenToUse = $"指导用户使用 {BrandConstants.ProductName} 功能与最佳实践",
+            Description = $"{BrandConstants.ProductName} 指南代理 — 帮助用户了解与使用 {BrandConstants.ProductName}",
+            Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase],
+            DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash]
+        },
+        new() {
+            Role = AgentRole.Executor, Variant = ExecutorVariant.ContextCompression,
+            WhenToUse = "智能压缩与管理对话上下文，优化 Token 用量", Description = "上下文压缩代理 — 压缩上下文并保留关键信息",
+            Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep],
+            DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash]
+        }
+    ];
 
     private async Task<List<JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition>> LoadUserDefinitionsAsync(
         CancellationToken cancellationToken) {

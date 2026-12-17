@@ -98,106 +98,75 @@ public sealed partial class PlanModeManager {
         CancellationToken cancellationToken = default) {
         // 跨进程持久化: 从文件恢复活跃 plan 状态
         await LoadActivePlanStateFromFileAsync(cancellationToken).ConfigureAwait(false);
-
-        // 对齐 TS validateInput: 非plan模式拒绝调用 ExitPlanMode
         if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId, out var plan)) {
-            // 对齐 TS 遥测: 记录在非plan模式下调用ExitPlanMode
             _telemetryService?.RecordCount("plan.exit_called_outside_plan", description: $"{PlanToolNameEnumConstants.ExitPlanMode} called outside plan mode");
             return new PlanOperationResult(false, null, "Not currently in plan mode. Enter plan mode first before exiting.");
         }
-
-        // 对齐 TS validateInput: 检查当前权限模式必须是 Plan
         // 跨进程持久化场景: MCP 工具调用是独立进程，权限模式不保持，跳过检查
         if (_permissionManager != null && !TestEnvironmentDetector.IsNonInteractive) {
             var currentMode = await _permissionManager.GetCurrentModeAsync(cancellationToken).ConfigureAwait(false);
-            if (currentMode != PermissionMode.Plan) {
+            if (currentMode != PermissionMode.Plan)
                 return new PlanOperationResult(false, null, "Current permission mode is not plan. Cannot exit plan mode.");
-            }
         }
+        var approvalResult = await TryRequestTeammatePlanApprovalAsync(plan, cancellationToken).ConfigureAwait(false);
+        if (approvalResult is not null) return approvalResult;
+        if (executeRemainingSteps) await ExecuteApprovedStepsAsync(cancellationToken).ConfigureAwait(false);
+        var diskPlanContent = await FinalizePlanExitAsync(plan, allowedPrompts, cancellationToken).ConfigureAwait(false);
+        return new PlanOperationResult(true, plan, planFileContent: diskPlanContent);
+    }
 
-        // 对齐 TS ExitPlanModeV2Tool: teammate 审批流程
-        // TS 条件: isTeammate() && isPlanModeRequired()
-        // 只有 planModeRequired 的 teammate 才走审批，自愿进入 PlanMode 的 teammate 直接本地退出
+    private async Task<PlanOperationResult?> TryRequestTeammatePlanApprovalAsync(PlanState plan, CancellationToken cancellationToken) {
+        // 对齐 TS ExitPlanModeV2Tool: 仅 planModeRequired 的 teammate 走审批
         var agentContext = _subAgentContextAccessor.Current;
-        if (ShouldEnterApprovalFlow(agentContext, _mailboxService) && agentContext is not null && _mailboxService is not null) {
-            var planContent = PlanFileStore.FormatPlanAsMarkdown(plan);
-            var now = _clock.GetUtcNow();
-            var requestId = BuildPlanApprovalRequestId(agentContext.AgentId, now);
-
-            // 构建审批请求消息 — 对齐 TS PlanApprovalRequestMessageSchema
-            var requestMessage = BuildPlanApprovalRequestMessage(agentContext.AgentId, now, plan.PlanFilePath, planContent, requestId);
-
-            // 注册等待 — 对齐 TS setAwaitingPlanApproval
-            var tcs = new TaskCompletionSource<PlanApprovalResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!ShouldEnterApprovalFlow(agentContext, _mailboxService) || agentContext is null || _mailboxService is null) return null;
+        var planContent = PlanFileStore.FormatPlanAsMarkdown(plan);
+        var now = _clock.GetUtcNow();
+        var requestId = BuildPlanApprovalRequestId(agentContext.AgentId, now);
+        var requestMessage = BuildPlanApprovalRequestMessage(agentContext.AgentId, now, plan.PlanFilePath, planContent, requestId);
+        var tcs = new TaskCompletionSource<PlanApprovalResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        while (true) {
+            var current = _pendingApprovals;
+            var updated = current.SetItem(requestId, tcs);
+            if (Interlocked.CompareExchange(ref _pendingApprovals, updated, current) == current) break;
+        }
+        try {
+            await _mailboxService.SendAsync(new MailboxSendRequest {
+                FromAgentId = agentContext.AgentId, ToAgentId = "team-lead",
+                MessageType = TeammateMessageTypeEnumConstants.PlanApprovalRequest,
+                Content = JsonSerializer.Serialize(requestMessage, PlanJsonContext.Default.PlanApprovalRequestMessage),
+                SessionId = agentContext.SessionId ?? ""
+            }, cancellationToken).ConfigureAwait(false);
+            RecordPlanMetrics("exit_approval_requested", true);
+            return BuildApprovalAwaitingResult(plan, requestId);
+        } catch {
             while (true) {
                 var current = _pendingApprovals;
-                var updated = current.SetItem(requestId, tcs);
+                var updated = current.Remove(requestId);
                 if (Interlocked.CompareExchange(ref _pendingApprovals, updated, current) == current) break;
             }
-
-            try {
-                // 发送审批请求
-                await _mailboxService.SendAsync(new MailboxSendRequest {
-                    FromAgentId = agentContext.AgentId,
-                    ToAgentId = "team-lead",
-                    MessageType = TeammateMessageTypeEnumConstants.PlanApprovalRequest,
-                    Content = JsonSerializer.Serialize(requestMessage, PlanJsonContext.Default.PlanApprovalRequestMessage),
-                    SessionId = agentContext.SessionId ?? ""
-                }, cancellationToken).ConfigureAwait(false);
-
-                RecordPlanMetrics("exit_approval_requested", true);
-
-                // 对齐 TS: 返回 awaitingLeaderApproval 状态，告知 teammate 等待审批
-                return BuildApprovalAwaitingResult(plan, requestId);
-            } catch {
-                while (true) {
-                    var current = _pendingApprovals;
-                    var updated = current.Remove(requestId);
-                    if (Interlocked.CompareExchange(ref _pendingApprovals, updated, current) == current) break;
-                }
-                throw;
-            }
+            throw;
         }
+    }
 
-        // 如果需要，执行剩余步骤
-        if (executeRemainingSteps) {
-            await ExecuteApprovedStepsAsync(cancellationToken).ConfigureAwait(false);
-        }
-
+    private async Task<string?> FinalizePlanExitAsync(
+        PlanState plan, AllowedPrompt[]? allowedPrompts, CancellationToken cancellationToken) {
         plan.IsInPlanMode = false;
         plan.Status = plan.Status == PlanStatus.Executing ? PlanStatus.Cancelled : plan.Status;
         plan.LastUpdatedAt = _clock.GetUtcNow();
-
         // 添加到历史记录 — 通过 Actor 串行化，消除显式锁 — TASK001
         var exitReply = TcsFactory.Create();
         _actor.Tell(new ExitPlanModeCmd(plan, exitReply));
         await _actor.AskReplyAsync(exitReply, cancellationToken).ConfigureAwait(false);
-
-
-        // 对齐 TS: 退出时不自动写文件 — plan 文件由模型通过 FileWriteTool 写入
-        // TS ExitPlanModeV2Tool.call() 仅在用户通过 CCR 编辑了 plan 时才同步写入磁盘
-
         // 对齐 TS getPlan(): 从磁盘读取 plan 文件内容（LLM 可能通过 FileWriteTool 修改了 plan 文件）
         var diskPlanContent = await ReadPlanFileContentAsync(plan.PlanFilePath, cancellationToken).ConfigureAwait(false);
-
         CurrentPlanId = null;
-
-        // 跨进程持久化: 退出 plan 模式后清除状态文件
         ClearActivePlanStateFile();
-
-        // 对齐 TS: 恢复进入 Plan 模式前的权限模式
         await RestorePermissionModeAsync(cancellationToken).ConfigureAwait(false);
-
-        // 对齐 TS allowedPrompts: 退出plan后注册语义级Bash权限
-        // 允许LLM在退出plan时请求特定Bash命令的自动批准（如"run tests"、"install dependencies"）
         await RegisterAllowedPromptsAsync(allowedPrompts, cancellationToken).ConfigureAwait(false);
-
-        // 对齐 TS: 设置全局状态标志
         CurrentSessionState().HasExitedPlanMode = true;
         CurrentSessionState().NeedsPlanModeExitAttachment = true;
-
         RecordPlanMetrics("exit", true);
-        return new PlanOperationResult(true, plan, planFileContent: diskPlanContent);
+        return diskPlanContent;
     }
 
     /// <summary>

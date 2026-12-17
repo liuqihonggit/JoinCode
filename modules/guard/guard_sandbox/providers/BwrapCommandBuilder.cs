@@ -26,105 +26,67 @@ internal static class BwrapCommandBuilder {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrEmpty(request.Command);
         ArgumentException.ThrowIfNullOrEmpty(request.WorkingDirectory);
-
         var exists = pathExists ?? (_ => true);
         var isDirectory = pathIsDirectory ?? (_ => true);
         var warnings = new List<string>();
-
         var args = new List<string> { "--unshare-all", "--die-with-parent" };
-
-        if (!request.RestrictNetwork) {
-            args.Add("--share-net");
-        } else if (request.AllowedDomains.Count > 0) {
-            warnings.Add("bwrap 不支持域名级过滤：allowedDomains 已 fail-closed（网络仍被阻断）");
-        }
-
-        if (request.RestrictNetwork && request.AllowLocalBinding) {
-            warnings.Add("bwrap 不支持 network.allowLocalBinding：已忽略");
-        }
-
-        if (request.AllowUnixSockets.Count > 0) {
-            warnings.Add("bwrap 不支持 network.allowUnixSockets：已忽略");
-        }
-
-        if (request.AllowAllUnixSockets) {
-            warnings.Add("bwrap 不支持 network.allowAllUnixSockets：已忽略");
-        }
-
-        if (request.HttpProxyPort is not null || request.SocksProxyPort is not null) {
-            warnings.Add("bwrap 无内置代理端口能力：network.httpProxyPort/socksProxyPort 已忽略");
-        }
-
-        if (request.EnableWeakerNestedSandbox) {
-            warnings.Add("bwrap 不支持 enableWeakerNestedSandbox：已忽略");
-        }
-
-        if (request.EnableWeakerNetworkIsolation) {
-            warnings.Add("bwrap 不支持 enableWeakerNetworkIsolation（macOS trustd 语义）：已忽略");
-        }
-
-        if (request.IgnoreViolations.Count > 0) {
-            warnings.Add("bwrap 无违规上报通道：ignoreViolations 已忽略");
-        }
-
-        if (request.RipgrepCommand is { Length: > 0 }) {
-            warnings.Add("bwrap 包装不消费 sandbox.ripgrep：自定义 ripgrep 已忽略");
-        }
-
+        if (!request.RestrictNetwork) args.Add("--share-net");
+        else CollectNetworkAndFeatureWarnings(request, warnings);
         foreach (var path in BaseSystemPaths) {
-            if (exists(path)) {
-                AddBind(args, "--ro-bind", path, path);
-            }
+            if (exists(path)) AddBind(args, "--ro-bind", path, path);
         }
-
-        // 不挂载 /proc：容器化宿主的 seccomp 常拒绝 proc mount，会导致整个 bwrap 启动失败；
-        // 沙箱内命令因此读不到 /proc（安全上更保守），需要 proc 的工具应在后续按能力探测再开放。
+        // 不挂载 /proc：容器化宿主的 seccomp 常拒绝 proc mount，会导致整个 bwrap 启动失败。
         args.AddRange(["--dev", "/dev", "--tmpfs", "/tmp"]);
-
         var workingDirectory = NormalizePath(request.WorkingDirectory);
         AddBind(args, "--bind", workingDirectory, workingDirectory);
+        AddConfiguredPathMounts(args, request, exists, isDirectory, warnings);
+        args.AddRange(["--chdir", workingDirectory, "--", "/bin/sh", "-c"]);
+        var commandLine = string.Join(' ', args.Select(ShellCommandEscape.EscapeForSingleQuotedShell));
+        var wrapped = $"{ShellCommandEscape.EscapeForSingleQuotedShell(BwrapExecutable)} {commandLine} {ShellCommandEscape.EscapeForSingleQuotedShell(request.Command)}";
+        return new SandboxWrappedCommand {
+            Command = wrapped, ProviderType = SandboxType.Bubblewrap,
+            Warning = warnings.Count > 0 ? string.Join("；", warnings) : null,
+        };
+    }
 
+    private static void CollectNetworkAndFeatureWarnings(SandboxWrapRequest request, List<string> warnings) {
+        if (request.AllowedDomains.Count > 0)
+            warnings.Add("bwrap 不支持域名级过滤：allowedDomains 已 fail-closed（网络仍被阻断）");
+        if (request.AllowLocalBinding) warnings.Add("bwrap 不支持 network.allowLocalBinding：已忽略");
+        if (request.AllowUnixSockets.Count > 0) warnings.Add("bwrap 不支持 network.allowUnixSockets：已忽略");
+        if (request.AllowAllUnixSockets) warnings.Add("bwrap 不支持 network.allowAllUnixSockets：已忽略");
+        if (request.HttpProxyPort is not null || request.SocksProxyPort is not null)
+            warnings.Add("bwrap 无内置代理端口能力：network.httpProxyPort/socksProxyPort 已忽略");
+        if (request.EnableWeakerNestedSandbox) warnings.Add("bwrap 不支持 enableWeakerNestedSandbox：已忽略");
+        if (request.EnableWeakerNetworkIsolation) warnings.Add("bwrap 不支持 enableWeakerNetworkIsolation（macOS trustd 语义）：已忽略");
+        if (request.IgnoreViolations.Count > 0) warnings.Add("bwrap 无违规上报通道：ignoreViolations 已忽略");
+        if (request.RipgrepCommand is { Length: > 0 }) warnings.Add("bwrap 包装不消费 sandbox.ripgrep：自定义 ripgrep 已忽略");
+    }
+
+    private static void AddConfiguredPathMounts(
+        List<string> args, SandboxWrapRequest request, Func<string, bool> exists,
+        Func<string, bool> isDirectory, List<string> warnings) {
         var allowReadOverrides = new List<string>();
         foreach (var path in request.AllowWritePaths) {
-            if (TryPreparePath(path, request.WorkingDirectory, exists, warnings, "allowWrite", out var fullPath)) {
+            if (TryPreparePath(path, request.WorkingDirectory, exists, warnings, "allowWrite", out var fullPath))
                 AddBind(args, "--bind", fullPath, fullPath);
-            }
         }
-
         foreach (var path in request.AllowReadPaths) {
             if (TryPreparePath(path, request.WorkingDirectory, exists, warnings, "allowRead", out var fullPath)) {
                 AddBind(args, "--ro-bind", fullPath, fullPath);
                 allowReadOverrides.Add(fullPath);
             }
         }
-
         foreach (var path in request.DenyWritePaths) {
-            if (TryPreparePath(path, request.WorkingDirectory, exists, warnings, "denyWrite", out var fullPath)) {
+            if (TryPreparePath(path, request.WorkingDirectory, exists, warnings, "denyWrite", out var fullPath))
                 AddDenyMask(args, fullPath, isDirectory);
-            }
         }
-
         foreach (var path in request.DenyReadPaths) {
-            if (TryPreparePath(path, request.WorkingDirectory, exists, warnings, "denyRead", out var fullPath)) {
+            if (TryPreparePath(path, request.WorkingDirectory, exists, warnings, "denyRead", out var fullPath))
                 AddDenyMask(args, fullPath, isDirectory);
-            }
         }
-
         // allowRead 显式优先于 denyRead（基准 schema 语义），在 deny 之后重新覆盖。
-        foreach (var path in allowReadOverrides) {
-            AddBind(args, "--ro-bind", path, path);
-        }
-
-        args.AddRange(["--chdir", workingDirectory, "--", "/bin/sh", "-c"]);
-
-        var commandLine = string.Join(' ', args.Select(ShellCommandEscape.EscapeForSingleQuotedShell));
-        var wrapped = $"{ShellCommandEscape.EscapeForSingleQuotedShell(BwrapExecutable)} {commandLine} {ShellCommandEscape.EscapeForSingleQuotedShell(request.Command)}";
-
-        return new SandboxWrappedCommand {
-            Command = wrapped,
-            ProviderType = SandboxType.Bubblewrap,
-            Warning = warnings.Count > 0 ? string.Join("；", warnings) : null,
-        };
+        foreach (var path in allowReadOverrides) AddBind(args, "--ro-bind", path, path);
     }
 
     private static void AddBind(List<string> args, string mode, string source, string destination) {

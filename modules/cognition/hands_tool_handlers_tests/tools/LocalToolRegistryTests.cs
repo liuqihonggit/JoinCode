@@ -50,6 +50,19 @@ public sealed class LocalToolRegistryTests : IAsyncDisposable {
     }
 
     [Fact]
+    public async Task GetToolInfo_ExposesExecutionClass() {
+        // 宿主 / GUI / 审计按工具名直接读执行位（ADR 0220）；未登记工具走 unregistered 段。
+        await _registry.RegisterToolAsync(CreateHandler("bash", "Run shell"));
+        await _registry.RegisterToolAsync(CreateHandler("vendor_dynamic_mcp_tool", "MCP"));
+
+        var bashExecution = (await _registry.GetToolInfoAsync("bash"))?.Execution;
+        Assert.Equal("bounded", bashExecution);
+
+        var dynamicExecution = (await _registry.GetToolInfoAsync("vendor_dynamic_mcp_tool"))?.Execution;
+        Assert.Equal("bounded", dynamicExecution);
+    }
+
+    [Fact]
     public async Task RegisterTool_ShouldFireToolRegisteredEvent() {
         string? registeredName = null;
         _onToolRegistered = (_, e) => registeredName = e.ToolName;

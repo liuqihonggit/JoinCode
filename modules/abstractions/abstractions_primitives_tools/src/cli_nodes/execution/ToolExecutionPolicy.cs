@@ -31,6 +31,66 @@ public sealed record ToolExecutionResolution(ToolExecutionClass Execution, TimeS
 }
 
 /// <summary>
+/// 执行位的唯一文本渲染 —— 提示词、基础工具描述、宿主展示共用同一份措辞（ADR 0220）。
+/// <para>存在理由：模型看到的"会不会卡住"与宿主展示的"这是后台工具"必须是同一句话；
+/// 各处自己拼字符串，迟早出现"提示词说 sync、面板说后台"的自相矛盾。</para>
+/// </summary>
+public static class ToolExecutionClassText {
+    /// <summary>注册表里使用的档位记号（control / sync / bounded / backend）。</summary>
+    /// <param name="execution">执行位。</param>
+    /// <returns>小写记号。</returns>
+    public static string Token(ToolExecutionClass execution) => execution switch {
+        ToolExecutionClass.Control => "control",
+        ToolExecutionClass.Sync => "sync",
+        ToolExecutionClass.Bounded => "bounded",
+        _ => "backend"
+    };
+
+    /// <summary>
+    /// 面向模型的一句话说明 —— 直接回答"这次调用会不会让我卡住"。
+    /// </summary>
+    /// <param name="resolution">解析结果（含预算）。</param>
+    /// <returns>形如 <c>sync｜前台等待，结果立即可用</c> 的短句。</returns>
+    public static string ModelLabel(ToolExecutionResolution resolution) {
+        ArgumentNullException.ThrowIfNull(resolution);
+        return resolution.Execution switch {
+            ToolExecutionClass.Control => "control｜毫秒级控制面，可连续调用",
+            ToolExecutionClass.Sync => "sync｜前台等待，结果立即可用",
+            ToolExecutionClass.Bounded => $"bounded {Seconds(resolution.SyncBudget)}｜前台最多等这么久，超时转后台并返回 task_id",
+            _ => "backend｜立即返回 task_id，结果稍后自动送回"
+        };
+    }
+
+    /// <summary>渲染预算秒数（整分钟用 m 表达，减少提示词体积）。</summary>
+    /// <param name="budget">预算。</param>
+    /// <returns>形如 <c>60s</c> / <c>2m</c> / <c>1m30s</c>。</returns>
+    public static string Seconds(TimeSpan budget) {
+        var total = (int)Math.Round(budget.TotalSeconds, MidpointRounding.AwayFromZero);
+        if (total <= 0) {
+            return "0s";
+        }
+        if (total % 60 == 0) {
+            return $"{total / 60}m";
+        }
+        return total < 60 ? $"{total}s" : $"{total / 60}m{total % 60}s";
+    }
+}
+
+/// <summary>
+/// 进程级缓存的执行语义注册表 —— 内嵌资源只解析一次（ADR 0220）。
+/// <para>提示词构建、基础工具描述、工具注册表三处都要按工具名解析执行位，
+/// 每处各自 <c>LoadExecutionPolicyWithToolIndexFromResources()</c> 会把 YAML 反复读进内存。</para>
+/// </summary>
+public static class ToolExecutionPolicyDefaults {
+    private static readonly Lazy<ToolExecutionPolicy> Instance = new(
+        () => NodeManifestLoader.LoadExecutionPolicyWithToolIndexFromResources(),
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>唯一共享实例。</summary>
+    public static ToolExecutionPolicy Current => Instance.Value;
+}
+
+/// <summary>
 /// 执行语义注册表（<c>resources/tools/tool_execution.yaml</c>）的解析与查询。
 /// <para>存在理由：工具的"在哪跑"（node.yaml 的 mode）、"能做什么"（policies 的 effect）都已登记，
 /// 唯独"前台要不要等"没有任何登记面 —— 结果是每个工具在代码里各写各的同步/后台默认，
@@ -51,6 +111,8 @@ public sealed class ToolExecutionPolicy {
     private readonly Dictionary<string, ToolExecutionClass> _toolExecution;
     private readonly Dictionary<string, TimeSpan> _toolBudget;
     private readonly Dictionary<string, string> _toolToGroup;
+    private readonly ToolExecutionClass _unregisteredExecution;
+    private readonly TimeSpan _unregisteredBudget;
 
     private ToolExecutionPolicy(
         ToolExecutionClass defaultExecution,
@@ -59,6 +121,8 @@ public sealed class ToolExecutionPolicy {
         Dictionary<string, TimeSpan> groupBudget,
         Dictionary<string, ToolExecutionClass> toolExecution,
         Dictionary<string, TimeSpan> toolBudget,
+        ToolExecutionClass unregisteredExecution,
+        TimeSpan unregisteredBudget,
         Dictionary<string, string>? toolToGroup = null) {
         _defaultExecution = defaultExecution;
         _defaultBudget = defaultBudget;
@@ -66,6 +130,8 @@ public sealed class ToolExecutionPolicy {
         _groupBudget = groupBudget;
         _toolExecution = toolExecution;
         _toolBudget = toolBudget;
+        _unregisteredExecution = unregisteredExecution;
+        _unregisteredBudget = unregisteredBudget;
         _toolToGroup = toolToGroup ?? new Dictionary<string, string>(StringComparer.Ordinal);
     }
 
@@ -84,6 +150,16 @@ public sealed class ToolExecutionPolicy {
     /// <summary>工具级覆盖条数（组级默认之外的显式登记）。</summary>
     public int ToolOverrideCount => _toolExecution.Count;
 
+    /// <summary>未登记工具的执行位（MCP / 插件 / 外部动态工具）。</summary>
+    public ToolExecutionClass UnregisteredExecution => _unregisteredExecution;
+
+    /// <summary>未登记工具的前台上界；非 bounded/backend 时为零。</summary>
+    public TimeSpan UnregisteredBudget => _unregisteredBudget;
+
+    /// <summary>未登记工具的执行语义 —— 与 <see cref="ResolveByToolId"/> 的回退结果同源。</summary>
+    public ToolExecutionResolution UnregisteredResolution =>
+        new(_unregisteredExecution, BudgetOrZero(_unregisteredExecution, _unregisteredBudget));
+
     /// <summary>
     /// 解析 YAML 文本 —— 缺 schema_version / 取值非法 / 缺预算都直接抛。
     /// </summary>
@@ -100,13 +176,19 @@ public sealed class ToolExecutionPolicy {
         var defaultBudget = TimeSpan.Zero;
         ReadDefaults(root, source, ref defaultExecution, ref defaultBudget);
 
+        var unregisteredExecution = defaultExecution;
+        var unregisteredBudget = defaultBudget;
+        ReadUnregistered(root, source, ref unregisteredExecution, ref unregisteredBudget);
+
         var groupExecution = new Dictionary<string, ToolExecutionClass>(StringComparer.Ordinal);
         var groupBudget = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
         var toolExecution = new Dictionary<string, ToolExecutionClass>(StringComparer.Ordinal);
         var toolBudget = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
         ReadGroups(root, source, defaultExecution, defaultBudget, groupExecution, groupBudget, toolExecution, toolBudget);
-        ValidateBudgets(source, groupExecution, groupBudget, toolExecution, toolBudget);
-        return new ToolExecutionPolicy(defaultExecution, defaultBudget, groupExecution, groupBudget, toolExecution, toolBudget);
+        ValidateBudgets(source, groupExecution, groupBudget, toolExecution, toolBudget, unregisteredExecution, unregisteredBudget);
+        return new ToolExecutionPolicy(
+            defaultExecution, defaultBudget, groupExecution, groupBudget, toolExecution, toolBudget,
+            unregisteredExecution, unregisteredBudget);
     }
 
     private static YamlMappingNode LoadRootMapping(string yaml, string source) {
@@ -138,6 +220,23 @@ public sealed class ToolExecutionPolicy {
         var rawDefaultBudget = ReadScalar(defaults, "sync_budget_seconds");
         if (!string.IsNullOrWhiteSpace(rawDefaultBudget))
             defaultBudget = ParseSeconds(rawDefaultBudget, source, "defaults");
+    }
+
+    /// <summary>
+    /// 读取"未登记工具"策略 —— 只对 <c>cli_groups.yaml</c> 索引里查不到的工具生效。
+    /// <para>缺省沿用 <c>defaults</c>（兼容旧注册表）；真实注册表必须显式声明，
+    /// 由门禁脚本校验，避免"漏写"看起来和"没登记"一样。</para>
+    /// </summary>
+    private static void ReadUnregistered(
+        YamlMappingNode root, string source,
+        ref ToolExecutionClass unregisteredExecution, ref TimeSpan unregisteredBudget) {
+        if (ReadMapping(root, "unregistered") is not { } unregistered) return;
+        var rawExecution = ReadScalar(unregistered, "execution");
+        if (!string.IsNullOrWhiteSpace(rawExecution))
+            unregisteredExecution = ParseClass(rawExecution, source, "unregistered");
+        var rawBudget = ReadScalar(unregistered, "sync_budget_seconds");
+        if (!string.IsNullOrWhiteSpace(rawBudget))
+            unregisteredBudget = ParseSeconds(rawBudget, source, "unregistered");
     }
 
     private static void ReadGroups(
@@ -192,9 +291,13 @@ public sealed class ToolExecutionPolicy {
 
     private static void ValidateBudgets(
         string source, Dictionary<string, ToolExecutionClass> groupExecution, Dictionary<string, TimeSpan> groupBudget,
-        Dictionary<string, ToolExecutionClass> toolExecution, Dictionary<string, TimeSpan> toolBudget) {
+        Dictionary<string, ToolExecutionClass> toolExecution, Dictionary<string, TimeSpan> toolBudget,
+        ToolExecutionClass unregisteredExecution, TimeSpan unregisteredBudget) {
         // 预算存在性校验：bounded/backend 没有上界等于"永远在前台等"，与登记意图相反，必须报错。
         // 这里刻意不提供全局默认预算 —— 有默认值就永远查不出"忘了写"，而忘了写恰恰是最常见的错。
+        if (unregisteredExecution is ToolExecutionClass.Bounded or ToolExecutionClass.Backend && unregisteredBudget == TimeSpan.Zero)
+            throw new InvalidOperationException(
+                $"执行语义注册表 '{source}' 的 unregistered 段登记为 {Format(unregisteredExecution)} 但未显式声明 sync_budget_seconds");
         foreach (var pair in groupExecution) {
             var needsBudget = pair.Value is ToolExecutionClass.Bounded or ToolExecutionClass.Backend;
             if (needsBudget && groupBudget[pair.Key] == TimeSpan.Zero)
@@ -288,18 +391,20 @@ public sealed class ToolExecutionPolicy {
             _defaultExecution, _defaultBudget,
             _groupExecution, _groupBudget,
             _toolExecution, _toolBudget,
+            _unregisteredExecution, _unregisteredBudget,
             copy);
     }
 
     /// <summary>
     /// 只按工具 id 解析执行语义 —— 组归属来自 <see cref="ParseToolGroupIndex"/> 建立的索引。
-    /// <para>未在索引里出现的工具（MCP 外部工具等）退回全局默认，与未接入 P5 之前的行为一致。</para>
+    /// <para>未在索引里出现的工具（MCP 外部工具、插件工具）走 <c>unregistered</c> 段：
+    /// 旧行为是退回 <c>defaults</c>（= sync 无预算 = 无限前台等待），而动态工具恰恰是最不可控的一类。</para>
     /// </summary>
     /// <param name="toolId">工具 id。</param>
     public ToolExecutionResolution ResolveByToolId(string toolId) {
         if (!string.IsNullOrWhiteSpace(toolId) && _toolToGroup.TryGetValue(toolId, out var groupId))
             return Resolve(groupId, toolId);
-        return new ToolExecutionResolution(_defaultExecution, BudgetOrZero(_defaultExecution, _defaultBudget));
+        return UnregisteredResolution;
     }
 
     /// <summary>查工具所属组（仅供托管侧记录与 GUI 分组，缺失时返回 null）。</summary>

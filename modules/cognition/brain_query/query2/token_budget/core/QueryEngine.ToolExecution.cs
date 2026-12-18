@@ -2,6 +2,9 @@ namespace Core.Query;
 
 public sealed partial class QueryEngine {
 
+    /// <summary>无托管容器的告警是否已打过 —— 进程级只打一条（ADR 0220）。</summary>
+    private static int _missingToolTaskHostWarned;
+
     /// <summary>
     /// 取消时为未完成的工具调用补写 assistant + "(aborted)" 结果 — 保持历史合法
     /// （对齐 chat 循环 WriteAbortedToolResultsAsync；startIndex 起含当前调用）。
@@ -108,29 +111,51 @@ public sealed partial class QueryEngine {
         // 会把没托管容器的调用、被用户取消的调用也算进分母 —— 它们没有等待时长，avg 于是被系统性拉低，
         // 而 avg 正是判断"预算偏紧还是偏松"的唯一依据。
         var groupId = policy.TryGetGroup(request.ToolName);
+        // 每次调用一个生命周期实例（ADR 0220）：前台等 / 已托管 / 终态三件事从此只有一个真相源。
+        var lifecycle = new ToolCallLifecycle();
 
         if (resolution.Execution is ToolExecutionClass.Control or ToolExecutionClass.Sync)
-            return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
+            return await InvokeForegroundAsync(request, lifecycle, cancellationToken).ConfigureAwait(false);
 
         var host = _serviceProvider?.GetService<IToolTaskHost>();
-        if (host is null)
-            return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
+        if (host is null) {
+            // 没有托管容器（单测 / 独立宿主）时前台等待是唯一可执行的解释，但不能再静默 —— 
+            // "登记了 bounded 却没人托管"必须能从日志里看出来，否则这条退化路径永远没人发现。
+            WarnMissingToolTaskHostOnce(request.ToolName, resolution);
+            return await InvokeForegroundAsync(request, lifecycle, cancellationToken).ConfigureAwait(false);
+        }
 
         // DSG058：启动时一次性提取等待对象，后续摘要/列表/完成回执共用同一个身份；
         // 提取失败返回 null 键，展示回退工具名，绝不跨来源错误合并。
         var (subject, waitKey) = WaitTarget.FromToolCall(request.ToolName, request.Arguments);
+        lifecycle.Admit(resolution.Execution is ToolExecutionClass.Backend
+            ? ToolCallOperation.AdmitOffloaded
+            : ToolCallOperation.AdmitForeground);
         var handle = host.Start(
-            new ToolTaskStartOptions(request.ToolName, groupId ?? string.Empty, options?.SessionId, subject, waitKey),
+            new ToolTaskStartOptions(request.ToolName, groupId ?? string.Empty, options?.SessionId, subject, waitKey, lifecycle),
             innerToken => InvokeToolAsync(request, innerToken));
 
         if (resolution.Execution is ToolExecutionClass.Backend) {
             // backend 是"起即后台"，与预算无关：只记全局托管数，不进按组超预算率（否则那组会是 1/0）
             BackgroundEventMetrics.RecordToolTaskOffloaded();
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
-            return BuildPendingResult(handle.TaskId, request.ToolName, "该工具登记为长跑工具");
+            return BuildPendingResult(lifecycle, handle.TaskId, request.ToolName, "该工具登记为长跑工具");
         }
 
         var waitStarted = Stopwatch.GetTimestamp();
+        return await AwaitBoundedResultAsync(request, options, handle, host, resolution, groupId, lifecycle, waitStarted, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// bounded 的前台等待段 —— 等到预算为止，到点转托管并返回 Pending（ADR 0173 P5b / ADR 0220）。
+    /// <para>单独成方法有两个理由：一页纸以内（NASA 规则 4），以及"等待与超时"这一组语义
+    /// 与"挑哪条执行路径"分开读更清楚。</para>
+    /// </summary>
+    private async Task<ToolResult> AwaitBoundedResultAsync(
+        ToolCallRequest request, QueryOptions? options, ToolTaskHandle handle, IToolTaskHost host,
+        ToolExecutionResolution resolution, string? groupId, ToolCallLifecycle lifecycle,
+        long waitStarted, CancellationToken cancellationToken) {
         try {
             var completed = await handle.Completion.WaitAsync(resolution.SyncBudget, cancellationToken).ConfigureAwait(false);
             // 预算内返回：这段等待就是"预算够不够"的直接证据，光有超预算率读不出这条信息。
@@ -148,8 +173,16 @@ public sealed partial class QueryEngine {
             _logger?.LogInformation(
                 "[QueryEngine] 工具超预算转托管: {ToolName} 组={GroupId} 预算={BudgetSeconds:F0}s 实等={WaitedSeconds:F1}s 句柄={TaskId}",
                 request.ToolName, groupId ?? "ungrouped", resolution.SyncBudget.TotalSeconds, waited.TotalSeconds, handle.TaskId);
+            // 竞态：超时与完成可能同时发生。终态优先 —— 已有结果就返回真实结果，
+            // 不能拿一个假的 Pending 换掉已经拿到手的答案（改造前这里会多发一次 Pending）。
+            if (!lifecycle.TryExceedBudget()) {
+                _logger?.LogInformation(
+                    "[TOOL-STATE] 预算到期时任务已终态 {ToolName} {TaskId} phase={Phase}，返回真实结果",
+                    request.ToolName, handle.TaskId, lifecycle.Phase);
+                return lifecycle.Terminal?.Result ?? await handle.Completion.ConfigureAwait(false);
+            }
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
-            return BuildPendingResult(handle.TaskId, request.ToolName,
+            return BuildPendingResult(lifecycle, handle.TaskId, request.ToolName,
                 $"前台已等待 {resolution.SyncBudget.TotalSeconds:F0} 秒");
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             // 回合被取消时才取消托管任务 —— 这是"用户不再需要这个结果"，与预算到期性质不同。
@@ -157,6 +190,35 @@ public sealed partial class QueryEngine {
             host.TryCancel(handle.TaskId);
             throw;
         }
+    }
+
+    /// <summary>
+    /// 前台路径（control / sync，以及无托管容器时的 bounded/backend 退化）—— 统一走生命周期，
+    /// 让"前台等"也留下 <c>[TOOL-STATE]</c> 轨迹（ADR 0220）。
+    /// </summary>
+    private async Task<ToolResult> InvokeForegroundAsync(
+        ToolCallRequest request, ToolCallLifecycle lifecycle, CancellationToken cancellationToken) {
+        lifecycle.Admit(ToolCallOperation.AdmitForeground);
+        try {
+            var result = await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
+            lifecycle.TryComplete(result, DateTimeOffset.UtcNow);
+            return result;
+        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+            lifecycle.TryCancel(null, DateTimeOffset.UtcNow);
+            throw;
+        } catch (Exception ex) {
+            lifecycle.TryFail(null, ex.Message, DateTimeOffset.UtcNow);
+            throw;
+        }
+    }
+
+    /// <summary>无托管容器的告警只打一次 —— 每次调用都打会把日志刷没，而这条信息只需要被看见一次。</summary>
+    private void WarnMissingToolTaskHostOnce(string toolName, ToolExecutionResolution resolution) {
+        if (Interlocked.Exchange(ref _missingToolTaskHostWarned, 1) != 0)
+            return;
+        _logger?.LogWarning(
+            "[TOOL-STATE] 无 IToolTaskHost：{ToolName} 登记为 {Execution} 但只能前台等待，本次不会转后台（后续同类不再告警）",
+            toolName, ToolExecutionClassText.Token(resolution.Execution));
     }
 
     /// <summary>
@@ -236,23 +298,31 @@ public sealed partial class QueryEngine {
     /// <para>措辞存在的理由：模型看到没有输出的工具结果，最自然的推断是"它失败了，我再试一次"。
     /// 对已托管的任务来说，重发等于把同一件事跑两遍。</para>
     /// </summary>
-    private static ToolResult BuildPendingResult(string taskId, string toolName, string reason) => new() {
-        Content = new List<ToolContent> {
-            new() {
-                Type = ToolContentType.Text,
-                Text = $"""
-                    [{toolName}] 已转入后台执行（task_id: {taskId}，{reason}）。
-                    这次调用尚未产生结果，**不是失败**，不要重复发起同一调用。
-                    它会继续跑，完成后最终结果会自动送回给你 —— 不必主动轮询，可以先去处理别的事。
-                    确实要现在就等它：tool_task_output task_id="{taskId}"（默认阻塞等待）。
-                    不想等了：tool_task_cancel task_id="{taskId}"。到期不会自动终止它。
-                    """
-            }
-        },
-        State = ToolResultState.Pending,
-        BackgroundTaskId = taskId,
-        IsError = false
-    };
+    private static ToolResult BuildPendingResult(ToolCallLifecycle lifecycle, string taskId, string toolName, string reason) {
+        // Pending 只允许从 Offloaded 出（ADR 0220）：违反即说明有人绕过了状态机，
+        // 改造前这件事只能靠 review 分支位置来保证。
+        if (lifecycle.ToResultState() != ToolResultState.Pending) {
+            Diag.WriteLine($"[TOOL-STATE] Pending 只允许从 Offloaded 出，实际 {lifecycle.Phase}（{toolName}）");
+        }
+
+        return new ToolResult {
+            Content = new List<ToolContent> {
+                new() {
+                    Type = ToolContentType.Text,
+                    Text = $"""
+                        [{toolName}] 已转入后台执行（task_id: {taskId}，{reason}）。
+                        这次调用尚未产生结果，**不是失败**，不要重复发起同一调用。
+                        它会继续跑，完成后最终结果会自动送回给你 —— 不必主动轮询，可以先去处理别的事。
+                        确实要现在就等它：tool_task_output task_id="{taskId}"（默认阻塞等待）。
+                        不想等了：tool_task_cancel task_id="{taskId}"。到期不会自动终止它。
+                        """
+                }
+            },
+            State = lifecycle.ToResultState(),
+            BackgroundTaskId = taskId,
+            IsError = false
+        };
+    }
 
 
     private async ValueTask AddToolResultToHistory(QueryMiddlewareContext context, ToolCallRequest toolCall, ToolResult result, string? assistantContent) {

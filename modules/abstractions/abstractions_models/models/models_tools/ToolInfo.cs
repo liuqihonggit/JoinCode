@@ -31,4 +31,13 @@ public class ToolInfo {
     [JsonPropertyName("groupName")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? GroupName { get; init; }
+
+    /// <summary>
+    /// 执行位记号（control / sync / bounded / backend）—— "前台要不要等"这一维度的取值（ADR 0220）。
+    /// <para>与 <c>ToolExecutionClass</c> 同源，但以字符串暴露：该字段会出现在宿主/GUI/审计的 JSON 里，
+    /// 枚举值跨进程改名会破坏读方。空值表示调用方未接执行语义注册表（旧构造点）。</para>
+    /// </summary>
+    [JsonPropertyName("execution")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Execution { get; init; }
 }

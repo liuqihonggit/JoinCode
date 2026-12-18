@@ -237,7 +237,8 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
             Description = handler.Description,
             InputSchema = handler.InputSchema,
             Category = handler.Category,
-            GroupName = handler.GroupName
+            GroupName = handler.GroupName,
+            Execution = ResolveExecution(handler.Name)
         });
     }
 
@@ -253,10 +254,20 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
                 Description = kvp.Value.Description,
                 InputSchema = kvp.Value.InputSchema,
                 Category = kvp.Value.Category,
-                GroupName = kvp.Value.GroupName
+                GroupName = kvp.Value.GroupName,
+                Execution = ResolveExecution(kvp.Value.Name)
             }).ToList()
         );
     }
+
+    /// <summary>
+    /// 工具的执行位记号 —— 宿主 / GUI / 审计按工具名直接读（ADR 0220）。
+    /// <para>未登记工具走注册表的 <c>unregistered</c> 段，而不是"查不到就当同步"。</para>
+    /// </summary>
+    /// <param name="toolName">工具名。</param>
+    /// <returns>control / sync / bounded / backend。</returns>
+    private static string ResolveExecution(string toolName) =>
+        ToolExecutionClassText.Token(ToolExecutionPolicyDefaults.Current.ResolveByToolId(toolName).Execution);
 
     /// <summary>
     /// 异步判断指定名称的工具是否已注册。

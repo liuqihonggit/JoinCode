@@ -9,7 +9,8 @@
   1. node.yaml 里出现的每个组都必须在注册表里有显式声明（缺组 → 该组全部工具静默退回 sync）
   2. 注册表里引用的组 / 工具 id 必须真实存在于对应 node.yaml（死登记 = 描述了一个不存在的工具）
   3. execution 取值合法；bounded / backend 必须显式声明 sync_budget_seconds（组级或工具级）
-  4. 报告每个组"仅靠组默认解析"的工具数量 —— 不是失败项，但要在评审里看得见
+  4. unregistered 段必须存在且预算合法（MCP / 插件等动态工具的兜底，ADR 0220）
+  5. 报告每个组"仅靠组默认解析"的工具数量 —— 不是失败项，但要在评审里看得见
 
 用法: python non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py [--json]
 退出码: 0 全部一致 / 1 有漂移。
@@ -86,19 +87,23 @@ class PolicyGroup:
         self.tools: dict[str, dict[str, object]] = {}
 
 
-def load_policy() -> tuple[dict[str, object], dict[str, PolicyGroup]]:
+def load_policy() -> tuple[dict[str, object], dict[str, object], dict[str, PolicyGroup]]:
     """独立解析注册表 —— 不依赖 .NET 构建，字段少且结构固定，重复实现可接受。
 
     结构固定为两级缩进：组条目在 indent=2（`- id:`），工具条目在 indent=6（`- id:`）。
     必须按缩进判定：组级与工具级都是 `- id:`，只看行内容会把每个工具当成一个组。
+    顶层段（indent=0）有三类：`schema_version` / `defaults` / `unregistered` / `groups` ——
+    `unregistered` 的子键同样是 indent=2，不按段区分会把它误并入 defaults（ADR 0220）。
     """
     if not POLICY_FILE.exists():
         fail(f"找不到执行语义注册表: {POLICY_FILE}")
 
     defaults: dict[str, object] = {}
+    unregistered: dict[str, object] = {}
     groups: dict[str, PolicyGroup] = {}
     current_group: PolicyGroup | None = None
     current_tool: dict[str, object] | None = None
+    section: str | None = None
 
     for raw in POLICY_FILE.read_text(encoding="utf-8").splitlines():
         line = raw.split("#", 1)[0].rstrip()
@@ -112,12 +117,22 @@ def load_policy() -> tuple[dict[str, object], dict[str, PolicyGroup]]:
             current_tool = None
             if key.startswith("schema_version:"):
                 defaults["schema_version"] = strip_quotes(key.split(":", 1)[1])
+                section = None
+            elif key.startswith("unregistered:"):
+                section = "unregistered"
+            elif key.startswith("groups:"):
+                section = "groups"
+            else:
+                section = None
             continue
 
-        # defaults 段（indent=2，非列表）
+        # defaults / unregistered 段（indent=2，非列表）
         if indent == 2 and not key.startswith("-"):
             name, _, value = key.partition(":")
-            defaults[name.strip()] = strip_quotes(value)
+            if section == "unregistered":
+                unregistered[name.strip()] = strip_quotes(value)
+            else:
+                defaults[name.strip()] = strip_quotes(value)
             continue
 
         if indent == 2 and key.startswith("- id:"):
@@ -151,11 +166,16 @@ def load_policy() -> tuple[dict[str, object], dict[str, PolicyGroup]]:
 
     if "schema_version" not in defaults:
         fail("注册表缺少 schema_version")
-    return defaults, groups
+    return defaults, unregistered, groups
 
 
-def validate(defaults: dict[str, object], groups: dict[str, PolicyGroup], node_tools: dict[str, list[str]]) -> list[str]:
-    """执行四项检查，返回问题列表（空 = 通过）。"""
+def validate(
+    defaults: dict[str, object],
+    unregistered: dict[str, object],
+    groups: dict[str, PolicyGroup],
+    node_tools: dict[str, list[str]],
+) -> list[str]:
+    """执行五项检查，返回问题列表（空 = 通过）。"""
     problems: list[str] = []
     if str(defaults.get("schema_version")) != "1":
         problems.append(f"schema_version 必须为 1，实际为 {defaults.get('schema_version')!r}")
@@ -163,6 +183,17 @@ def validate(defaults: dict[str, object], groups: dict[str, PolicyGroup], node_t
     default_execution = str(defaults.get("execution") or "sync")
     if default_execution not in EXECUTION_VALUES:
         problems.append(f"defaults.execution 非法: {default_execution}")
+
+    # 未登记工具策略（ADR 0220）：缺失时运行时会退回 defaults（sync 无预算 = 无限前台等待），
+    # 而 MCP / 插件工具永远进不了 node.yaml，正是最需要兜底的一类 —— 必须显式声明。
+    if not unregistered:
+        problems.append("缺少 unregistered 段 → MCP / 插件等未登记工具会退回 defaults（sync 无预算）")
+    else:
+        unregistered_execution = str(unregistered.get("execution") or default_execution)
+        if unregistered_execution not in EXECUTION_VALUES:
+            problems.append(f"unregistered.execution 非法: {unregistered_execution}")
+        elif unregistered_execution in {"bounded", "backend"} and unregistered.get("sync_budget_seconds") is None:
+            problems.append(f"unregistered 为 {unregistered_execution} 但未显式声明 sync_budget_seconds")
 
     for group_id, tools in node_tools.items():
         if group_id not in groups:
@@ -193,10 +224,19 @@ def validate(defaults: dict[str, object], groups: dict[str, PolicyGroup], node_t
     return problems
 
 
-def report(defaults: dict[str, object], groups: dict[str, PolicyGroup], node_tools: dict[str, list[str]]) -> dict[str, object]:
+def report(
+    defaults: dict[str, object],
+    unregistered: dict[str, object],
+    groups: dict[str, PolicyGroup],
+    node_tools: dict[str, list[str]],
+) -> dict[str, object]:
     """计算分布：每组的执行位构成、覆盖条数、仅靠默认解析的工具数。"""
     default_execution = str(defaults.get("execution") or "sync")
-    summary: dict[str, object] = {"groups": {}, "totals": {}, "total_tools": 0}
+    summary: dict[str, object] = {"groups": {}, "totals": {}, "total_tools": 0, "unregistered": {}}
+    summary["unregistered"] = {
+        "execution": str(unregistered.get("execution") or default_execution),
+        "sync_budget_seconds": unregistered.get("sync_budget_seconds"),
+    }
 
     totals = {"control": 0, "sync": 0, "bounded": 0, "backend": 0}
     for group_id, tools in node_tools.items():
@@ -227,16 +267,20 @@ def report(defaults: dict[str, object], groups: dict[str, PolicyGroup], node_too
 def main() -> int:
     as_json = "--json" in sys.argv
     node_tools = load_node_tools()
-    defaults, groups = load_policy()
+    defaults, unregistered, groups = load_policy()
 
-    problems = validate(defaults, groups, node_tools)
-    summary = report(defaults, groups, node_tools)
+    problems = validate(defaults, unregistered, groups, node_tools)
+    summary = report(defaults, unregistered, groups, node_tools)
 
     if as_json:
         print(json.dumps({"ok": not problems, "problems": problems, "summary": summary}, ensure_ascii=False, indent=2))
     else:
         print(f"执行语义注册表: {POLICY_FILE.relative_to(REPO)}")
         print(f"分组数: {len(node_tools)}  工具总数: {summary['total_tools']}")
+        unregistered_info = summary["unregistered"]
+        budget = unregistered_info.get("sync_budget_seconds")
+        budget_text = f" {budget}s" if budget is not None else ""
+        print(f"未登记工具(MCP/插件/外部): {unregistered_info['execution']}{budget_text}")
         print()
         print(f"{'组':<8}{'工具':>6}{'覆盖':>6}{'默认解析':>8}  control/sync/bounded/backend")
         for group_id, info in summary["groups"].items():

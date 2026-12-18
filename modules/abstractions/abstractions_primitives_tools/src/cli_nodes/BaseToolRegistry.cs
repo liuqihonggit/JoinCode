@@ -35,8 +35,21 @@ public sealed class BaseToolRegistry {
     public CliToolDescriptor? Get(string id) => _byId.TryGetValue(id, out var descriptor) ? descriptor : null;
 
     /// <summary>转换为可直送供应商 tools 字段的定义列表。</summary>
-    public IReadOnlyList<BaseToolDefinition> ToToolDefinitions() =>
-        All.Select(tool => new BaseToolDefinition(tool.Name, tool.Summary, ToSchema(tool))).ToArray();
+    /// <param name="policy">执行语义注册表；null 时用进程级共享实例（ADR 0220）。</param>
+    /// <returns>基础工具定义 —— 描述尾部带执行位标签，模型据此判断"这次调用会不会把我卡住"。</returns>
+    public IReadOnlyList<BaseToolDefinition> ToToolDefinitions(ToolExecutionPolicy? policy = null) {
+        var resolved = policy ?? ToolExecutionPolicyDefaults.Current;
+        return All.Select(tool => new BaseToolDefinition(
+            tool.Name,
+            Annotate(tool.Summary, resolved.ResolveByToolId(tool.Id)),
+            ToSchema(tool))).ToArray();
+    }
+
+    /// <summary>
+    /// 在执行位标签前保留原始摘要 —— 标签是后缀而不是替换：摘要讲"做什么"，标签讲"会不会等"。
+    /// </summary>
+    private static string Annotate(string summary, ToolExecutionResolution resolution) =>
+        summary + "\n执行位：" + ToolExecutionClassText.ModelLabel(resolution);
 
     private static ToolSchema ToSchema(CliToolDescriptor descriptor) =>
         new() {

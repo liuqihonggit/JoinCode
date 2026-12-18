@@ -62,7 +62,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         _executionPolicy = new Lazy<ToolExecutionPolicy>(
             () => NodeManifestLoader.LoadExecutionPolicyWithToolIndexFromResources(),
             LazyThreadSafetyMode.ExecutionAndPublication);
-        _allBackground = _config.AllBackground && JccFeatureFlags.AllBackgroundEnabled;
+        _allBackground = JccFeatureFlags.AllBackgroundEnabled;
         _allBackgroundEagerWait = TimeSpan.FromMilliseconds(Math.Max(0, _config.AllBackgroundEagerWaitMs));
         _controlToolBudget = TimeSpan.FromMilliseconds(Math.Max(100, _config.ControlToolBudgetMs));
         Diag.WriteLine($"[TOOL-STATE] allBackground={_allBackground} eagerWaitMs={_config.AllBackgroundEagerWaitMs} controlBudgetMs={_config.ControlToolBudgetMs}");

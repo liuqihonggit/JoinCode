@@ -1,6 +1,6 @@
 # TASK304 — 万物皆后台与有界等待钩子
 
-- 状态：implemented（2026-12-18）
+- 状态：implemented（2026-12-18；权限预检与单泵等待语义修订见 [TASK306](TASK306-权限预检与等待语义收口.md)）
 - 上游：[ADR 0221](../adr/architecture/0221-all-background-admission-and-bounded-wait-hook.md)、[ADR 0220](../adr/component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)
 
 ## 1. 范围
@@ -17,11 +17,11 @@
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| `JCC_ALL_BACKGROUND` / `QueryEngineConfig.AllBackground` | `QueryEngine` 分流 | ✅ | ✅ 全后台慢工具用例 |
+| `JCC_ALL_BACKGROUND` | `QueryEngine` 分流 | ✅ | ✅ 全后台慢工具用例 |
 | `ToolTaskHost.Start` `Task.Run` | 所有业务工具 | ✅ | ✅ `ToolTaskHostTests` |
 | `tool_task_wait` 控制面工具 | `ToolTaskToolHandlers` / system 组 | ✅ | ✅ `Wait_RunningTask_ReturnsProgressAfterOnePumpWithoutError` |
 | `tool_task_output` 默认非阻塞 | 旧调用方 | ✅ | ✅ 既有输出用例 |
-| `ControlToolBudgetMs` 控制面硬超时 | `QueryEngine.InvokeForegroundAsync` | ✅ | ✅ `QueryEngineExecutionClassTests` 13 通过 |
+| `ControlToolBudgetMs` 控制面硬超时 | `QueryEngine.InvokeForegroundAsync` | ✅ | ✅ `QueryEngineExecutionClassTests` 16 通过 |
 | 提示词全后台图例 | `ToolsSection` | ✅ | ✅ `Brain.Prompts.Tests` |
 | 工具描述启动方式 | 基础工具 / MCP 描述 | ✅ | ✅ Provider 测试 + 全仓编译 |
 

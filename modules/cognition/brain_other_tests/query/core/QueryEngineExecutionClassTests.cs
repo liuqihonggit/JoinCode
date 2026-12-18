@@ -134,17 +134,20 @@ public sealed class QueryEngineExecutionClassTests {
     }
 
     private static QueryEngine CreateEngine(
-        IQueryService queryService, Mock<IToolRegistry> registry, IServiceProvider provider, bool allBackground = false) {
+        IQueryService queryService, Mock<IToolRegistry> registry, IServiceProvider provider, bool allBackground = false,
+        IToolPermissionManager? permissionManager = null) {
         var kernel = new Mock<IChatClient>();
         kernel.Setup(k => k.GetChatCompletionService()).Returns(queryService);
+        var flagEnv = JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog.Default
+            .Flags[nameof(JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlag.AllBackground)].Env;
+        using var env = EnvVarScope.Set(flagEnv, allBackground ? "1" : "0");
         return new QueryEngine(
             kernel.Object,
             registry.Object,
-            Microsoft.Extensions.Options.Options.Create(new QueryEngineConfig {
-                AllBackground = allBackground
-            }),
+            Microsoft.Extensions.Options.Options.Create(new QueryEngineConfig()),
             serviceProvider: provider,
-            logger: NullLogger<QueryEngine>.Instance);
+            logger: NullLogger<QueryEngine>.Instance,
+            permissionManager: permissionManager);
     }
 
     private static async Task<ToolResult> RunSingleToolAsync(QueryEngine engine, string toolName, QueryOptions? options = null) {
@@ -219,6 +222,70 @@ public sealed class QueryEngineExecutionClassTests {
 
         Assert.Equal(ToolResultState.Pending, result.State);
         Assert.NotNull(result.BackgroundTaskId);
+        Assert.Equal(1, fakeHost.StartCount);
+        fakeHost.CancelAll();
+    }
+
+    [Fact]
+    public async Task AllBackground_PermissionDenied_ReturnsErrorWithoutStartingHost() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "should-not-run" }] });
+        var permissions = new Mock<IToolPermissionManager>();
+        permissions.Setup(p => p.CheckPermissionAsync(It.IsAny<PermissionRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PermissionResult.Denied("deny 模式"));
+
+        await using var engine = CreateEngine(
+            new ToolThenDoneQueryService(SingleToolCall("slow_bounded")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost), allBackground: true, permissionManager: permissions.Object);
+        var result = await RunSingleToolAsync(engine, "slow_bounded");
+
+        Assert.True(result.IsError);
+        Assert.Contains("deny 模式", result.GetFirstText(), StringComparison.Ordinal);
+        Assert.Equal(0, fakeHost.StartCount);
+    }
+
+    [Fact]
+    public async Task AllBackground_PermissionConfirmationRequired_RunsForeground() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "ask-ok" }] });
+        var permissions = new Mock<IToolPermissionManager>();
+        permissions.Setup(p => p.CheckPermissionAsync(It.IsAny<PermissionRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PermissionResult.PendingConfirmation("需要确认"));
+
+        await using var engine = CreateEngine(
+            new ToolThenDoneQueryService(SingleToolCall("slow_bounded")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost), allBackground: true, permissionManager: permissions.Object);
+        var result = await RunSingleToolAsync(engine, "slow_bounded");
+
+        Assert.Equal(ToolResultState.Completed, result.State);
+        Assert.Equal("ask-ok", result.GetFirstText());
+        Assert.Equal(0, fakeHost.StartCount);
+    }
+
+    [Fact]
+    public async Task AllBackground_PermissionGranted_StillBackgrounds() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                FakeToolTaskHost.BlockingExecution(ct));
+        var permissions = new Mock<IToolPermissionManager>();
+        permissions.Setup(p => p.CheckPermissionAsync(It.IsAny<PermissionRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PermissionResult.Granted());
+
+        await using var engine = CreateEngine(
+            new ToolThenDoneQueryService(SingleToolCall("slow_bounded")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost), allBackground: true, permissionManager: permissions.Object);
+        var result = await RunSingleToolAsync(engine, "slow_bounded");
+
+        Assert.Equal(ToolResultState.Pending, result.State);
         Assert.Equal(1, fakeHost.StartCount);
         fakeHost.CancelAll();
     }

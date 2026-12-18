@@ -369,12 +369,12 @@ jcc-tool-system — system 工具分组（76 个工具）
 
   tool_task_output — Read the current result of a background tool task; does not wait by default
     --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
-    --block                      boolean   可选   Wait for the task to finish before returning (optional, default false)
-    --timeout_ms                 integer   可选   Max wait in milliseconds when block=true (optional, default 30000)
+    --block                      boolean   可选   Wait for the task to finish before returning (optional, default false; still capped by control-plane hard timeout)
+    --timeout_ms                 integer   可选   Max wait in milliseconds when block=true (optional, default 30000; actual wait is capped by control-plane hard timeout)
 
   tool_task_wait — Wait briefly for a background tool task and return progress; bounded, never hangs
     --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
-    --timeout_ms                 integer   可选   Total wait upper bound in milliseconds (optional, default 30000)
+
     --pump_ms                    integer   可选   Pump window in milliseconds; one window then returns progress (optional, default 1000)
 
   tool_task_cancel — Cancel a running background tool task

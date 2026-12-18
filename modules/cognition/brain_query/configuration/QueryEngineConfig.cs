@@ -36,11 +36,6 @@ public record QueryEngineConfig {
     public int MaxStopHookReplyRounds { get; init; } = LoopLimits.MaxStopHookReplyRounds;
 
     /// <summary>
-    /// 所有业务工具后台启动（控制面除外）；显式 false 可在测试/兼容场景回退旧版执行位分流。
-    /// </summary>
-    public bool AllBackground { get; init; } = true;
-
-    /// <summary>
     /// 后台启动后的短结果捕获窗口（毫秒）—— 只用于把已经完成的快工具结果直接带回；
     /// 超时立即返回 task_id，不会让前台无限等待。
     /// </summary>

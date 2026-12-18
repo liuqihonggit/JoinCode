@@ -102,7 +102,7 @@
 | `JCC_OUTPUT_FORMAT` | 运行时与会话 | 用户 | CLI 输出格式（如 text/json）。 | `modules/apps/cli/core/commands/core/FlatSubCommandRouter.cs`, `modules/tools/gh/GhHelpers.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` 等 4 处 |
 | `JCC_PAGE_SIZE` | 工具与外围 | 用户 | gh 分页抓取每页数量。 | `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
 | `JCC_PERMISSION_AUDIT_PATH` | 路径与文件 | 用户 | 权限审计日志输出路径。 | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
-| `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/cognition/brain_query/query2/token_budget/core/QueryEngine.ToolExecution.cs` 等 4 处 |
+| `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs` |
 | `JCC_PLUGINS_FILE` | 路径与文件 | 用户 | 插件清单文件路径覆盖。 | `modules/apps/engine/app/modules/PluginManifest.cs` |
 | `JCC_POWERSHELL_PATH` | 工具与外围 | 用户 | PowerShell 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/PowerShellSystemActuator.cs` |
 | `JCC_PROBE` | 运行时与会话 | 诊断 | 启动期行为门禁探针（JCC_PROBE=1 时启用）。 | `modules/composition/pipelines/registration/DataDrivenPipelineComposition.Registration.cs` |

@@ -23,7 +23,9 @@ public sealed class McpToolBridge {
     public async Task<IReadOnlyList<IToolGroup>> CreatePluginAsync(CancellationToken cancellationToken = default) {
         var allTools = await _toolRegistry.GetAllToolsAsync(cancellationToken).ConfigureAwait(false);
         var allToolInfos = await _toolRegistry.GetAllToolInfosAsync(cancellationToken).ConfigureAwait(false);
-        var toolInfos = allToolInfos.ToDictionary(info => info.Name, StringComparer.Ordinal);
+        var toolInfos = allToolInfos
+            .GroupBy(info => info.Name, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
         var visibleHandlers = allTools.Values;
 

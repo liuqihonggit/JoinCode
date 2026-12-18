@@ -1,6 +1,6 @@
 # 0221. 万物皆后台：非阻塞准入与有界等待钩子
 
-- 状态：accepted（2026-12-18 实现，TASK304）
+- 状态：accepted（2026-12-18 实现，TASK304；2026-12-18 修订：权限预检与单泵等待，TASK306）
 - 日期：2026-12-18
 - 上游：[ADR 0220](../../component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)（执行位可见化与调用状态机）、[ADR 0173](../../component_strategy/0173-tool-execution-semantics-registry.md)、[ADR 0177](0177-sleep-resume-active-runtime.md)
 - 影响面：`QueryEngine`、`QueryEngineConfig`、`ToolTaskHost`、`ToolTaskToolHandlers`、`ToolExecutionClassText`、系统提示词、系统工具注册表
@@ -12,13 +12,16 @@ flowchart TD
     U["AI / 子代理调用工具"] --> Q["QueryEngine.ExecuteByExecutionClassAsync"]
     Q --> C{"执行位 = control ?"}
     C -->|是| F["控制面前台执行：tool_task_output / wait / cancel / list"]
-    C -->|否| H{"有 IToolTaskHost ?"}
+    C -->|否| P{"权限预检"}
+    P -->|拒绝| D["直接返回权限错误，不启动后台"]
+    P -->|需要确认| F
+    P -->|放行| H{"有 IToolTaskHost ?"}
     H -->|否| F2["降级：前台执行 + WARN（无容器）"]
     H -->|是| S["ToolTaskHost.Start：Task.Run 启动，立即返回 task_id"]
     S --> E["短捕获窗口（默认 50ms）"]
     E -->|已完成| R["直接返回真实结果"]
-    E -->|未完成| P["返回 Pending + task_id"]
-    P --> W{"AI 选择"}
+    E -->|未完成| P2["返回 Pending + task_id"]
+    P2 --> W{"AI 选择"}
     W -->|等待| T["tool_task_wait：单次泵送窗口，返回进度或结果"]
     W -->|取消| X["tool_task_cancel"]
     W -->|先做别的| Y["继续 ReAct；完成时 PerceptionSession 泵送"]
@@ -58,8 +61,7 @@ stateDiagram-v2
     WaitWindow --> Running: 窗口到期 → 返回进度与 elapsed
     Running --> Armed: AI 再次等待
     Running --> Cancelled: AI 调 tool_task_cancel
-    Armed --> TimedOut: 超过 timeout_ms
-    TimedOut --> [*]
+
     Completed --> [*]
     Cancelled --> [*]
 ```
@@ -72,11 +74,10 @@ stateDiagram-v2
 |---|---|---|
 | `JCC_ALL_BACKGROUND`（`JccFeatureFlag.AllBackground`） | `true` | 非 `control` 业务工具一律后台启动；关闭回退四档执行位分流 |
 | `JCC_TOOL_LIFECYCLE_FSM` | `true` | 单次调用生命周期状态机；关闭回退旧版分支 |
-| `QueryEngineConfig.AllBackground` | `true` | 宿主级覆盖；测试/兼容场景可显式 false |
 | `QueryEngineConfig.AllBackgroundEagerWaitMs` | `50` | 后台启动后的短捕获窗口；超时立即返回 `task_id` |
 | `QueryEngineConfig.ControlToolBudgetMs` | `2000` | 控制面硬超时；超时立即结束前台等待，不再挂住循环 |
 | `ToolTaskToolHandlers.DefaultPumpMilliseconds` | `1000` | `tool_task_wait` 单次泵送窗口 |
-| `ToolTaskToolHandlers.DefaultWaitMilliseconds` | `30000` | `tool_task_wait` 总等待上界（不是前台无界等待） |
+| `ToolTaskToolHandlers.DefaultWaitMilliseconds` | `30000` | `tool_task_output block=true` 的等待上界（仍受控制面硬超时约束） |
 
 ## 4. 为什么不会卡前台
 
@@ -87,13 +88,21 @@ stateDiagram-v2
 5. `tool_task_output` 默认 `block=false`，需要等待时由 AI 显式选择 `tool_task_wait`。
 6. 睡眠/挂起：`ToolTaskSnapshot.Elapsed` 使用活跃时钟，`Suspended` 单列；恢复后 pump 继续，不会把睡眠时长当成工具运行时长。
 
-## 5. 控制面例外
+## 5. 控制面与权限预检
 
 `tool_task_output`、`tool_task_wait`、`tool_task_cancel`、`tool_task_list` 必须保持 `control`/前台：
 
 - 它们是查询、等待、取消后台任务的唯一入口；
 - 如果把它们也后台化，AI 永远无法取回或停止业务工具；
 - 它们自身只做内存查询与有界等待，不执行任意外部长任务。
+
+非控制面工具在全后台准入前先做权限预检：
+
+- 拒绝 → 直接返回权限错误，不启动后台任务；
+- 需要确认 → 回前台走既有确认管道；
+- 放行 → 继续后台启动。
+
+这样 `ask / plan / unattended` 不会把所有工具都强行拉回前台，只有真正需要确认或被拒绝的调用才占用前台。
 
 ## 6. 评估与替代方案
 
@@ -113,6 +122,6 @@ stateDiagram-v2
 
 ## 8. 验收
 
-- 单测：全后台慢工具在捕获窗口后返回 Pending；`ToolTaskHost.Start` 不阻塞；`tool_task_wait` 单泵返回 Running；`tool_task_output` 默认不阻塞；控制面仍 control。
+- 单测：全后台慢工具在捕获窗口后返回 Pending；`ToolTaskHost.Start` 不阻塞；`tool_task_wait` 单泵返回 Running；`tool_task_output` 默认不阻塞；控制面仍 control；权限拒绝不启动后台、需要确认回前台、放行继续后台。
 - 真机：`jcc prompt --section tools` 显示全后台图例；`jcc tool help system` 列出 `tool_task_wait`。
 - 真实 LLM 多轮工具调用：本轮无有效供应商凭据（DeepSeek 401），未完成；不把单测当真实 LLM 验收。

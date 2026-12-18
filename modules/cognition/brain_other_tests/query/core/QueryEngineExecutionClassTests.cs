@@ -26,6 +26,8 @@ public sealed class QueryEngineExecutionClassTests {
               - id: long_backend
                 execution: backend
                 sync_budget_seconds: 1
+              - id: control_slow
+                execution: control
           - id: ledger
             execution: sync
             tools:
@@ -42,7 +44,7 @@ public sealed class QueryEngineExecutionClassTests {
           - id: shell
             tool_ids: ["slow_bounded", "quick_sync"]
           - id: system
-            tool_ids: ["long_backend"]
+            tool_ids: ["long_backend", "control_slow"]
           - id: ledger
             tool_ids: ["ledger_sync", "ledger_backend"]
         """;
@@ -137,7 +139,7 @@ public sealed class QueryEngineExecutionClassTests {
 
     private static QueryEngine CreateEngine(
         IQueryService queryService, Mock<IToolRegistry> registry, IServiceProvider provider, bool allBackground = false,
-        IToolPermissionManager? permissionManager = null) {
+        IToolPermissionManager? permissionManager = null, QueryEngineConfig? config = null) {
         var kernel = new Mock<IChatClient>();
         kernel.Setup(k => k.GetChatCompletionService()).Returns(queryService);
         var flagEnv = JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog.Default
@@ -146,7 +148,7 @@ public sealed class QueryEngineExecutionClassTests {
         return new QueryEngine(
             kernel.Object,
             registry.Object,
-            Microsoft.Extensions.Options.Options.Create(new QueryEngineConfig()),
+            Microsoft.Extensions.Options.Options.Create(config ?? new QueryEngineConfig()),
             serviceProvider: provider,
             logger: NullLogger<QueryEngine>.Instance,
             permissionManager: permissionManager);
@@ -568,6 +570,39 @@ public sealed class QueryEngineExecutionClassTests {
         BackgroundEventMetrics.GroupsSnapshot().Should().NotContain(g => g.GroupId == "ledger",
             "backend 不等预算，按组超预算率里不该有它");
         fakeHost.CancelAll();
+    }
+
+    [Fact]
+    public async Task ControlTool_HardTimeout_CancelsUnderlyingInvocation() {
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => {
+                started.TrySetResult(true);
+                return WaitForCancellationAsync(ct, cancelled);
+            });
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("control_slow")), registry,
+            new PolicyProvider(CustomPolicy(), null), config: new QueryEngineConfig { ControlToolBudgetMs = 100 });
+        var result = await RunSingleToolAsync(engine, "control_slow");
+
+        Assert.True(result.IsError);
+        Assert.Contains("超过硬超时", result.GetFirstText(), StringComparison.Ordinal);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    }
+
+    private static async Task<ToolResult> WaitForCancellationAsync(
+        CancellationToken cancellationToken, TaskCompletionSource<bool> cancelled) {
+        try {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return new ToolResult();
+        } catch (OperationCanceledException) {
+            cancelled.TrySetResult(true);
+            throw;
+        }
     }
 
     /// <summary>同步完成宿主 — 复现真实 ToolTaskHost 在 Start 返回前完成 lifecycle 的路径。</summary>

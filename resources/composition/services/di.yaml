@@ -41,6 +41,9 @@ parts:
     type: Core.DependencyInjection.SubAgentStallDefenseHostedService
   - id: service/SessionToolMapMonitoringHostedService
     type: Core.DependencyInjection.SessionToolMapMonitoringHostedService
+  # 会话级常驻看门狗托管（ADR 0227）— 启动独立扫描循环并在宿主收尾按会话 CancelSession。
+  - id: service/ToolTaskWatchdogMonitorHostedService
+    type: Core.DependencyInjection.ToolTaskWatchdogMonitorHostedService
   # ADR 0181/0182：同一实例三个身份（台账迁入，ADR 0171）
   - id: service/AgentWaker
     type: Core.DependencyInjection.AgentWaker

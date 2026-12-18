@@ -7,6 +7,8 @@ namespace Core.Context;
 public partial class ChatService : IChatService {
     private readonly IChatContextManager _contextManager;
     private readonly ITranscriptService? _transcriptService;
+    private readonly IToolTaskHost? _toolTaskHost;
+    private readonly IToolTaskWatchdogMonitor? _watchdogMonitor;
     private readonly ILogger<ChatService>? _logger;
     private readonly IAsyncLazy<int> _initLazy;
 
@@ -43,15 +45,21 @@ public partial class ChatService : IChatService {
     /// <param name="fileReadListenerRegistry">文件读取监听器注册表（可选）</param>
     /// <param name="logger">可选日志记录器</param>
     /// <param name="transcriptService">transcript 服务（可选）— 会话翻页要落新代 meta；null 时翻页降级为清内存</param>
+    /// <param name="toolTaskHost">后台工具任务宿主（可选）— 会话翻页/清空时取消旧会话在跑任务（ADR 0227）</param>
+    /// <param name="watchdogMonitor">看门狗监控（可选）— 同步清理旧会话健康态/票据（ADR 0227）</param>
     public ChatService(
         IChatContextManager contextManager,
         StreamMiddlewarePipeline<ChatMiddlewareContext, ChatStreamEvent> middlewarePipeline,
         MiddlewarePipeline<ChatAdminContext> adminPipeline,
         IFileReadListenerRegistry? fileReadListenerRegistry = null,
         ILogger<ChatService>? logger = null,
-        ITranscriptService? transcriptService = null) {
+        ITranscriptService? transcriptService = null,
+        IToolTaskHost? toolTaskHost = null,
+        IToolTaskWatchdogMonitor? watchdogMonitor = null) {
         _contextManager = contextManager;
         _transcriptService = transcriptService;
+        _toolTaskHost = toolTaskHost;
+        _watchdogMonitor = watchdogMonitor;
         _middlewarePipeline = middlewarePipeline;
         _adminPipeline = adminPipeline;
         _logger = logger;
@@ -151,6 +159,16 @@ public partial class ChatService : IChatService {
     /// <summary>分配下一个会话轮次序号（0 起）— 并发安全，每个查询拿唯一序号。</summary>
     private int NextConversationTurn() => Interlocked.Increment(ref _conversationTurn) - 1;
 
+    /// <summary>会话翻页/清空时取消旧会话后台任务并清看门狗状态（ADR 0227）。</summary>
+    private void CancelSessionBackgroundTasks(string? sessionId) {
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return;
+        var cancelled = _toolTaskHost?.CancelSession(sessionId) ?? 0;
+        _watchdogMonitor?.ClearSession(sessionId);
+        if (cancelled > 0)
+            _logger?.LogInformation("[WATCHDOG] 会话结束取消后台任务 {SessionId} count={Count}", sessionId, cancelled);
+    }
+
     // === 管理操作 — 通过 admin 管道执行 ===
 
     /// <summary>
@@ -162,6 +180,7 @@ public partial class ChatService : IChatService {
     /// <returns>新会话标识。</returns>
     public async Task<string> StartNewConversationAsync(string? projectPath = null, CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+        CancelSessionBackgroundTasks(_contextManager.SessionId);
 
         if (_transcriptService is null) {
             // 无 transcript 服务（极简宿主/测试）：没有磁盘代次可翻，退回清内存
@@ -186,6 +205,7 @@ public partial class ChatService : IChatService {
     /// </summary>
     public async Task ClearHistoryAsync(CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+        CancelSessionBackgroundTasks(_contextManager.SessionId);
         var context = new ChatAdminContext {
             Operation = ChatAdminOperation.ClearHistory,
             ContextManager = _contextManager,

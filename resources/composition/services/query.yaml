@@ -54,3 +54,8 @@ parts:
     type: Core.Query.Perception.SystemPerceptionSource
   - id: service/IPerceptionSource
     type: Core.Query.Perception.PendingConfirmationPerceptionSource
+  # 会话级常驻看门狗监控（ADR 0227）— 同一实例两个身份：具体类型给托管服务/适配源，接口给工具面。
+  - id: service/ToolTaskWatchdogMonitor
+    type: Core.Query.Perception.ToolTaskWatchdogMonitor
+  - id: service/IToolTaskWatchdogMonitor
+    type: Core.Query.Perception.ToolTaskWatchdogMonitor

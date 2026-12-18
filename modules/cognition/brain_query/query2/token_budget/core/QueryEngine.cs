@@ -590,23 +590,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                 () => Stopwatch.GetElapsedTime(startedAt),
                 FeatureFlagCatalog.GetTimeSpan("PerceptionSession.LongTaskPumpIntervalMs")));
         }
-        if (JccFeatureFlags.ToolWatchdogEnabled) {
-            var suspectAfter = FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogSuspectMs");
-            var escalateAfter = FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogEscalateMs");
-            var taskHost = _serviceProvider.GetService<IToolTaskHost>();
-            var lockProbe = _serviceProvider.GetService<ILockWaitProbe>();
-            var networkProbe = _serviceProvider.GetService<INetworkReconnectProbe>();
-            var recovery = BuildWatchdogRecovery(taskHost);
-            sourceList.Add(new ToolTaskWatchdogSource(
-                taskHost, suspectAfter, escalateAfter,
-                systemActuator: _serviceProvider.GetService<ISystemActuatorRegistry>(),
-                mailbox: _serviceProvider.GetService<IAgentNotificationQueue>(),
-                lockProbe: lockProbe,
-                networkProbe: networkProbe,
-                recovery: recovery));
-            Diag.WriteLine($"[PERCEPTION] tool-task-watchdog wired suspect={suspectAfter.TotalSeconds:F0}s escalate={escalateAfter.TotalSeconds:F0}s " +
-                $"lockProbe={lockProbe is not null} networkProbe={networkProbe is not null} recovery={recovery is not null}");
-        }
+        AddToolTaskWatchdogSource(sourceList);
         if (sourceList.Count == 0) {
             Diag.WriteLine("[PERCEPTION] skipped: no sources registered");
             return null;
@@ -621,6 +605,35 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         bool MarkerPresent(string marker) => context.ChatHistory.Any(message =>
             message.Content?.Contains(marker, StringComparison.Ordinal) == true);
         return new PerceptionSession(sourceList, hasBackgroundDigest, MarkerPresent);
+    }
+
+    /// <summary>装配看门狗投影源：优先复用宿主级常驻监控（ADR 0227），未注册时回退本地实例（独立宿主/测试）。</summary>
+    private void AddToolTaskWatchdogSource(List<IPerceptionSource> sourceList) {
+        if (!JccFeatureFlags.ToolWatchdogEnabled || _serviceProvider is null)
+            return;
+        var suspectAfter = FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogSuspectMs");
+        var escalateAfter = FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogEscalateMs");
+        var taskHost = _serviceProvider.GetService<IToolTaskHost>();
+        var lockProbe = _serviceProvider.GetService<ILockWaitProbe>();
+        var networkProbe = _serviceProvider.GetService<INetworkReconnectProbe>();
+        var monitor = _serviceProvider.GetService<ToolTaskWatchdogMonitor>();
+        var recovery = BuildWatchdogRecovery(taskHost);
+        if (monitor is not null) {
+            sourceList.Add(new ToolTaskWatchdogSource(monitor));
+        } else {
+            sourceList.Add(new ToolTaskWatchdogSource(
+                taskHost, suspectAfter, escalateAfter,
+                systemActuator: _serviceProvider.GetService<ISystemActuatorRegistry>(),
+                mailbox: _serviceProvider.GetService<IAgentNotificationQueue>(),
+                lockProbe: lockProbe,
+                networkProbe: networkProbe,
+                recovery: recovery));
+        }
+        var recoveryWired = recovery is not null
+            || (monitor is not null && taskHost is not null && JccFeatureFlags.ToolWatchdogAutoRecoveryEnabled);
+        Diag.WriteLine($"[PERCEPTION] tool-task-watchdog wired suspect={suspectAfter.TotalSeconds:F0}s escalate={escalateAfter.TotalSeconds:F0}s " +
+            $"lockProbe={lockProbe is not null} networkProbe={networkProbe is not null} recovery={recoveryWired} " +
+            $"mode={(monitor is not null ? "resident" : "local")}");
     }
 
     /// <summary>

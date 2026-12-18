@@ -46,6 +46,7 @@ public sealed partial class ClearCommand : ChatCommandBase {
         }
         var oldSessionId = context.SessionId;
         await RunSessionEndHooksAsync(context, oldSessionId).ConfigureAwait(false);
+        CancelOldSessionBackgroundTasks(context, oldSessionId);
         var newSessionId = await SwitchSessionEpochAsync(context, oldSessionId).ConfigureAwait(false);
         await RunSessionStartHooksAsync(context, newSessionId).ConfigureAwait(false);
         GetOptionalService<ISessionStartHookState>(context)?.MarkRan(newSessionId);
@@ -68,6 +69,18 @@ public sealed partial class ClearCommand : ChatCommandBase {
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "SessionEnd hook 执行失败，继续清除");
         }
+    }
+
+    /// <summary>会话翻页前清理旧会话的后台任务与看门狗状态（ADR 0227）— 旧会话结束后不再需要托管结果。</summary>
+    private void CancelOldSessionBackgroundTasks(ChatCommandContext context, string oldSessionId) {
+        if (string.IsNullOrWhiteSpace(oldSessionId))
+            return;
+        var host = GetOptionalService<IToolTaskHost>(context);
+        if (host is null)
+            return;
+        var cancelled = host.CancelSession(oldSessionId);
+        GetOptionalService<IToolTaskWatchdogMonitor>(context)?.ClearSession(oldSessionId);
+        _logger?.LogInformation("[WATCHDOG] 会话翻页清理旧会话后台任务 {SessionId} cancelled={Count}", oldSessionId, cancelled);
     }
 
     private async Task<string> SwitchSessionEpochAsync(ChatCommandContext context, string oldSessionId) {

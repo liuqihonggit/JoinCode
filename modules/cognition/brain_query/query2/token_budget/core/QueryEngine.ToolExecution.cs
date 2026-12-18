@@ -283,23 +283,46 @@ public sealed partial class QueryEngine {
     private async Task<ToolResult> InvokeForegroundAsync(
         ToolCallRequest request, ToolCallLifecycle lifecycle, TimeSpan? budget, CancellationToken cancellationToken) {
         lifecycle.Admit(ToolCallOperation.AdmitForeground);
+        var invocationCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var invocation = InvokeToolAsync(request, invocationCts.Token);
         try {
-            var invocation = InvokeToolAsync(request, cancellationToken);
             var result = budget is { } hardBudget
                 ? await invocation.WaitAsync(hardBudget, cancellationToken).ConfigureAwait(false)
                 : await invocation.ConfigureAwait(false);
+            invocationCts.Dispose();
             lifecycle.TryComplete(result, DateTimeOffset.UtcNow);
             return result;
         } catch (TimeoutException) {
+            // 硬超时只结束前台等待不够：必须联动取消底层调用，否则控制面工具会在后台继续空转（ADR 0227）。
+            invocationCts.Cancel();
+            Diag.WriteLine($"[TOOL-STATE] control hard timeout cancelling invocation tool={request.ToolName} " +
+                           $"budget={budget?.TotalMilliseconds:F0}ms");
+            _ = ObserveAbortedInvocationAsync(invocation, invocationCts, request.ToolName);
             lifecycle.TryFail(null, "控制面工具超过硬超时", DateTimeOffset.UtcNow);
             throw new TimeoutException(
-                $"控制面工具 {request.ToolName} 超过硬超时 {budget?.TotalMilliseconds:F0}ms，已结束前台等待");
+                $"控制面工具 {request.ToolName} 超过硬超时 {budget?.TotalMilliseconds:F0}ms，已结束前台等待并取消底层调用");
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+            _ = ObserveAbortedInvocationAsync(invocation, invocationCts, request.ToolName);
             lifecycle.TryCancel(null, DateTimeOffset.UtcNow);
             throw;
         } catch (Exception ex) {
+            _ = ObserveAbortedInvocationAsync(invocation, invocationCts, request.ToolName);
             lifecycle.TryFail(null, ex.Message, DateTimeOffset.UtcNow);
             throw;
+        }
+    }
+
+    /// <summary>等待被放弃的前台调用收尾并释放 linked CTS，同时记录迟到异常（避免未观察任务异常与对象泄漏）。</summary>
+    private static async Task ObserveAbortedInvocationAsync(
+        Task<ToolResult> invocation, CancellationTokenSource invocationCts, string toolName) {
+        try {
+            await invocation.ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            Diag.WriteLine($"[TOOL-STATE] control invocation cancelled after wait ended tool={toolName}");
+        } catch (Exception ex) {
+            Diag.WriteLine($"[TOOL-STATE] control invocation faulted after wait ended tool={toolName}: {ex.Message}");
+        } finally {
+            invocationCts.Dispose();
         }
     }
 

@@ -27,6 +27,7 @@ global using Core.Prompts;
 global using Core.Prompts.Sections;
 global using Core.Prompts.Utils;
 global using Core.Query;
+global using Core.Query.Perception;
 global using Core.Scheduling;
 global using Core.Scheduling.Cron;
 global using Core.Scheduling.Runtime;

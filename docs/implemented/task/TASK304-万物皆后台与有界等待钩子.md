@@ -48,13 +48,13 @@ modules/tools/cli_nodes/groups/system/help.txt
 
 ## 4. 验收记录
 
-**编译**：`Build-AllDomains.ps1 -Changed` 全仓契约面通过 239 个项目（首次 01:46.37）；控制面超时增量编译 1 个项目通过。
+**编译**：`Build-AllDomains.ps1 -Changed` 升级全仓，239 个项目通过，用时 02:03.91（首次 01:46.37）。
 
 **测试**（全量）：
 
 | 项目 | 结果 |
 |---|---|
-| `Brain.Other.Tests` | 707 通过（含全后台慢工具） |
+| `Brain.Other.Tests` | 709 通过（含全后台慢工具与闹钟标记） |
 | `Hands.ToolHandlers.Tests` | 781 通过（含 `tool_task_wait`） |
 | `Brain.Prompts.Tests` | 232 通过 |
 | `Abstractions.Primitives.Tools.Tests` | 189 通过 |

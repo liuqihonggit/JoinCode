@@ -589,7 +589,10 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             && (message.Content?.StartsWith(IBackgroundStatusDigest.MessageOpenTag, StringComparison.Ordinal) == true
                 || message.Content?.StartsWith(PerceptionSession.MessageOpenTag, StringComparison.Ordinal) == true));
         Diag.WriteLine($"[PERCEPTION] session sources={sourceList.Count} backgroundAlreadyInjected={hasBackgroundDigest}");
-        return new PerceptionSession(sourceList, hasBackgroundDigest);
+        // 闹钟标记探针：压缩摘要的“其他”字段保留 jcc-alarm:<id> 时，事件不再重复泵送。
+        bool MarkerPresent(string marker) => context.ChatHistory.Any(message =>
+            message.Content?.Contains(marker, StringComparison.Ordinal) == true);
+        return new PerceptionSession(sourceList, hasBackgroundDigest, MarkerPresent);
     }
 
     /// <summary>

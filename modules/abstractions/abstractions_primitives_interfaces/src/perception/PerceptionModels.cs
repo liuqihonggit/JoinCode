@@ -85,6 +85,12 @@ public sealed record PerceptionEvent {
     /// <summary>注入文本（已压缩为单条事实）。</summary>
     public required string Text { get; init; }
 
+    /// <summary>
+    /// 可选的稳定记忆标记 — 压缩摘要若保留它，下一轮不再重复泵送；
+    /// 标记被压缩掉则按间隔重新泵入（闹钟模型）。
+    /// </summary>
+    public string? Marker { get; init; }
+
     /// <summary>采集时刻（展示与排障用）。</summary>
     public DateTimeOffset CapturedAt { get; init; } = DateTimeOffset.UtcNow;
 }

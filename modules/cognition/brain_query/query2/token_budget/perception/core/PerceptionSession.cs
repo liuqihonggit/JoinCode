@@ -25,15 +25,20 @@ public sealed class PerceptionSession {
     private readonly HashSet<string> _unavailableRendered = new(StringComparer.Ordinal);
     private readonly List<PerceptionEvent> _pendingMustDeliver = [];
     private readonly bool _backgroundAlreadyInjected;
+    private readonly Func<string, bool>? _markerPresent;
 
     /// <summary>
     /// 创建一次查询的感知会话。
     /// </summary>
     /// <param name="sources">感知源（可为空集合）。</param>
     /// <param name="backgroundAlreadyInjected">查询历史中是否已有轮首后台摘要 — 有则首轮不重复注入后台句柄。</param>
-    public PerceptionSession(IEnumerable<IPerceptionSource> sources, bool backgroundAlreadyInjected) {
+    /// <param name="markerPresent">压缩上下文标记探针；返回 true 表示该闹钟条件已被保留，不再泵送。</param>
+    public PerceptionSession(
+        IEnumerable<IPerceptionSource> sources, bool backgroundAlreadyInjected,
+        Func<string, bool>? markerPresent = null) {
         _sources = sources.ToList();
         _backgroundAlreadyInjected = backgroundAlreadyInjected;
+        _markerPresent = markerPresent;
     }
 
     /// <summary>是否存在尚未送达的必达事件 — 收尾前必须复查。</summary>
@@ -125,10 +130,10 @@ public sealed class PerceptionSession {
         var builder = new StringBuilder();
         builder.AppendLine(MessageOpenTag);
         foreach (var evt in pendingMustDeliver) {
-            builder.AppendLine($"[必达] {Truncate(evt.Text)}");
+            builder.AppendLine($"[必达] {Truncate(evt.Text)} <!-- {MarkerToken(evt)} -->");
         }
         foreach (var evt in events.Where(evt => evt.Severity != PerceptionEventSeverity.MustDeliver)) {
-            builder.AppendLine($"[{EventLabel(evt.Severity)}] {Truncate(evt.Text)}");
+            builder.AppendLine($"[{EventLabel(evt.Severity)}] {Truncate(evt.Text)} <!-- {MarkerToken(evt)} -->");
         }
         foreach (var handle in handles) {
             builder.AppendLine(FormatHandle(handle));
@@ -175,12 +180,21 @@ public sealed class PerceptionSession {
             return true;
         }
 
+        // 压缩摘要中仍有标记 = 条件已被保住，不再消耗 token 重复泵送。
+        if (_markerPresent?.Invoke(MarkerToken(evt)) == true) {
+            return false;
+        }
+
         if (!_eventRenderedAt.TryGetValue(evt.EventId, out var lastRendered)) {
             return true;
         }
 
         return evt.Severity == PerceptionEventSeverity.MustNotify && now - lastRendered >= ReNotifyInterval;
     }
+
+    /// <summary>渲染事件时写入的稳定标记 — 压缩提示词应把它抄进“其他”字段。</summary>
+    private static string MarkerToken(PerceptionEvent evt) =>
+        $"jcc-alarm:{evt.Marker ?? evt.EventId}";
 
     /// <summary>句柄是否属于后台来源。</summary>
     private static bool IsBackground(PerceptionHandle handle) =>

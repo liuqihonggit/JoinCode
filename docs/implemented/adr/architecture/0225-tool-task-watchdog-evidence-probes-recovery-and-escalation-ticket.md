@@ -67,6 +67,6 @@ flowchart TD
 | `INetworkReconnectProbe` + `McpReconnectProbe`（真实重连计数） | 同上 | ✅ | ✅ `Mcp.csproj` 编译 + `Collect_LockAndNetworkProbes_IncludeEvidence`（探针值注入）；真实重连路径未在单元测试触发（如实记录） |
 | `IAgentNotificationQueue.PendingCount` | `ToolTaskWatchdogSource.DescribeMailbox` | ✅ | ✅ `Collect_ShellAndMailboxEvidence_IsIncludedInAlert` 断言 `depth=3` |
 | 幂等分类三档 `Classify` | `ToolTaskRecoveryExecutor` / 看门狗 | ✅ | ✅ `ToolTaskRecoveryAdvisorTests`（只读/写入/shell/mcp） |
-| `ToolTaskRecoveryExecutor` + `IToolTaskHost.TryRestart` | `QueryEngine.BuildWatchdogRecovery` → 看门狗 `OnEscalated` | ✅ | ✅ `ToolTaskWatchdogSourceTests.Collect_EscalatedReadOnlyTask_AutoRestartsWithExecutor` / `Collect_EscalatedWriteTask_NeverAutoRestarts`；`ToolTaskHostTests.TryRestart_*` |
-| 升级票据状态机 + 通知 XML（task_id/ticket/action/allowed） | `ToolTaskWatchdogSource.OnEscalated` / `CloseEscalation` | ✅ | ✅ `Collect_EscalatedTask_RaisesTicketWithConfirmAndClose`、`EscalationStateMachine_FollowsRaiseConfirmClose` |
-| 真实长任务（1 小时 / 并行取消 / 写入中途取消） | — | ❌ | ❌ 无有效 LLM 凭据，未验证；不拿单测冒充 |
+| `ToolTaskRecoveryExecutor` + `IToolTaskHost.TryRestart` | `QueryEngine.BuildWatchdogRecovery` → 看门狗 `OnEscalated` | ✅ | ✅ `ToolTaskWatchdogSourceTests.Collect_EscalatedReadOnlyTask_AutoRestartsWithExecutor` / `Collect_EscalatedWriteTask_NeverAutoRestarts`；`ToolTaskHostTests.TryRestart_*`；真机接线 `recovery=True`；真实只读卡死自动重启 ❌（命名管道被 read UNC 防护拒绝，未构造出真实只读阻塞样本） |
+| 升级票据状态机 + 通知 XML（task_id/ticket/action/allowed） | `ToolTaskWatchdogSource.OnEscalated` / `CloseEscalation` | ✅ | ✅ 单测 `Collect_EscalatedTask_RaisesTicketWithConfirmAndClose`、`EscalationStateMachine_FollowsRaiseConfirmClose`；真机 5 秒模拟实际触发 `ticket=escalation:tooltask-...` → 邮箱 `kind=HardLimit` → `state=Closed`（TASK309 §10） |
+| 真实长任务（1 小时 / 并行取消 / 写入中途取消） | — | ❌ | ❌ 未跑满 1 小时；5 秒模拟（阈值参数化）已真机覆盖看门狗主链路，见 TASK309 §10；写入中途取消仅有原子写入回归单测 |

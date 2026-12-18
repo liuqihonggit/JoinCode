@@ -191,3 +191,78 @@ Verify-StyleGate / Verify-NullForgivingBudget / Verify-LineEndings → 全部 ex
 - 外部组（非读非写但有副作用）恢复决策：按分类默认 `NonRetryable` 只升级不自动重试，有单测兜底（`Collect_EscalatedWriteTask_NeverAutoRestarts` 覆盖写入档），外部组无专门样本。
 
 关联决策：[ADR 0225](../adr/architecture/0225-tool-task-watchdog-evidence-probes-recovery-and-escalation-ticket.md)（并修订 [ADR 0224](../adr/architecture/0224-tool-task-watchdog-and-health-fsm.md)「不自动杀任务」一句）。
+
+## 10. 2026-12-19 真机 5 秒看门狗模拟与逐项打勾
+
+### 10.1 用户三点验收清单（逐个打勾）
+
+- [x] **1. 真机实际跑一遍看门狗**：`artifacts/bin/JoinCode/Debug/net10.0/jcc.exe` 连接本机 `OpenAI.MockServer`，真实执行 `bash sleep 4`，完整触发 Suspect → Escalated → 升级票据 → 异步邮箱 HardLimit → 轮次结束关单；探针 13 项断言全部通过（exit=0，run 耗时 7.31s，其中模拟对话约 5s）。
+- [x] **2. 约 5 秒模拟测试 + 可调参数**：复用既有参数 `JCC_PARAM_SESSION_TOOL_MAP_DURATION_MS=200`、`JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_SUSPECT_MS=1500`、`JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_ESCALATE_MS=3000`（`params-cognition.yaml` 已有 `WatchdogSuspectMs` / `WatchdogEscalateMs` / `WatchdogRecoveryMaxAttempts`），未新增参数；模拟脚本已固化为 `non_deliverables_tools/scripts/task309_watchdog_sim_probe.py`，一条命令可重复跑。
+- [x] **3. 逐项打勾后才 PR**：本节四列验收表 / 清单已逐项核对；未验证项如实标 ❌，随后再提交并创建 PR。
+
+### 10.2 可重复的 5 秒模拟探针
+
+```powershell
+python non_deliverables_tools\scripts\task309_watchdog_sim_probe.py
+```
+
+- 探针自建临时 MockServer 配置（随机端口、5 个 scripted turn：turn0 `bash sleep 4`，turn1~3 各 `delay_ms=1500` 调 `read README.md`，turn4 收尾），写 `.xxx/watchdog-sim-probe/appdata/`，运行真实 `jcc.exe --trust --no-confirm -p "看门狗 5 秒模拟测试"`。
+- 关键环境变量：`JCC_PARAM_SESSION_TOOL_MAP_DURATION_MS=200`（`IActiveRuntimeClock` 由 `SessionToolMap.StartMonitoring` 的 tick 推进，周期必须同步缩短）、`JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_SUSPECT_MS=1500`、`JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_ESCALATE_MS=3000`、`JCC_DEBUGLOG=1`、`JCC_DTOT=0`。
+- 断言覆盖：monitoring started、wired 探针/恢复接线、Suspect+Escalated 两次注入、`escalated action=Cancel`、票据 id 匹配、邮箱 `HardLimit` 入队、轮次结束 `status=Completed confirmed=completed state=Closed`，以及 MockServer dump 中真实注入文本含 `健康态 Diagnosing` / `Escalated`、三段探针证据与升级票据通知。
+
+真机原始关键输出（`.xxx/watchdog-sim-probe/run.log`）：
+
+```text
+[SESSION-TOOLMAP] monitoring started (active runtime clock advancing)
+[PERCEPTION] tool-task-watchdog wired suspect=2s escalate=3s lockProbe=True networkProbe=True recovery=True
+[PERCEPTION] inject len=66 handles=1 events=0
+[PERCEPTION] inject len=359 handles=3 events=1
+[WATCHDOG] escalated task=tooltask-ccb20043fcda ticket=escalation:tooltask-ccb20043fcda action=Cancel elapsed=3s recovery=-
+[PERCEPTION] inject len=334 handles=2 events=1
+[WATCHDOG] escalation closed task=tooltask-ccb20043fcda status=Completed confirmed=completed state=Closed
+```
+
+探针自身输出：
+
+```text
+[PASS] jcc exit code 0
+[PASS] SessionToolMap monitoring started
+[PASS] watchdog wired flags
+[PASS] suspect + escalated injected (>=2 events)
+[PASS] watchdog escalated action=Cancel
+[PASS] escalation ticket id matches task
+[PASS] HardLimit notification enqueued
+[PASS] escalation ticket closed on turn end
+[PASS] mock dump contains Diagnosing observation
+[PASS] mock dump contains Escalated prompt
+[PASS] mock dump contains probe evidence
+[PASS] mock dump contains escalation ticket notice
+[INFO] elapsed=7.31s new_dumps=5
+[DONE] watchdog 5s simulation passed (13 checks)
+```
+
+### 10.3 真机模拟拦到的三个缺陷与修复
+
+| 缺陷（真机现象） | 根因 | 修复 |
+|---|---|---|
+| 看门狗完全不动，`Elapsed` 恒 0s | 全仓无人调用 `IHost.StartAsync()`，`SessionToolMapMonitoringHostedService` 从未启动，`ActiveRuntimeClock.Active` 不推进 | `EngineSessionFactory.InitializeRuntimeServicesAsync`（`!options.Skip.ChatServices`）新增 `StartSessionToolMapMonitoringAsync`：启动托管服务并打 `[SESSION-TOOLMAP] monitoring started` 诊断 |
+| Suspect 后永远不升级 Escalated | Suspect 与 Escalated 复用同一 `EventId/Marker=watchdog:{taskId}`，`PerceptionSession.ShouldRenderEvent` 对已渲染 MustNotify 要等 `ReNotifyInterval`，升级事件被当重复压制 | `ToolTaskWatchdogSource` 升级态改用独立 `watchdog-escalated:{taskId}`（EventId/Marker 一致），并补 `[WATCHDOG] escalated ...` 诊断 |
+| shell 任务永不升级 | 策略链用墙钟 `LastProgressAt` 判停滞，`ShellExecutionMiddleware` 每秒发 `bash_progress` 心跳把停滞时长刷成 0 | `ToolTaskWatchdogPolicyChain` 改为纯活跃时长 `snapshot.Elapsed >= 阈值`（与墙钟和进度心跳解耦）；新增/更新单测 `Collect_RecentProgress_DoesNotResetActiveElapsedThreshold`、`Collect_SuspectThenEscalate_UsesDistinctEventIds` |
+
+### 10.4 四列验收表（本轮更新）
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `EngineSessionFactory.StartSessionToolMapMonitoringAsync`（托管监控启动） | `SessionToolMapMonitoringHostedService` → `SessionToolMap.StartMonitoring` → `ActiveRuntimeClock.Advance` | ✅ | ✅ 真机 `[SESSION-TOOLMAP] monitoring started`，5 秒模拟 `ToolTaskHost` Elapsed 推进至 3s |
+| `ToolTaskWatchdogPolicyChain` 活跃时长口径 | `ToolTaskWatchdogSource.CollectAsync` | ✅ | ✅ 单测 21 通过；真机 `elapsed=3s` 触发升级 |
+| 升级态独立 EventId | `PerceptionSession.ShouldRenderEvent` / 注入 | ✅ | ✅ 真机两次 `[PERCEPTION] inject ... events=1`；单测 `Collect_SuspectThenEscalate_UsesDistinctEventIds` |
+| 看门狗升级 → 票据 → 邮箱 → 终态关单 | `ToolTaskEscalationStateMachine` / `IAgentNotificationQueue` | ✅ | ✅ 真机 `escalated`、`enqueue ... kind=HardLimit`、`escalation closed ... state=Closed` |
+| 可重复 5 秒模拟探针 | `non_deliverables_tools/scripts/task309_watchdog_sim_probe.py` | ✅ | ✅ 本次实跑 13 项断言全过（7.31s） |
+| L4 只读自动恢复 | `ToolTaskRecoveryExecutor` + `IToolTaskHost.TryRestart` | ✅ | ⚠️ 单测 `Collect_EscalatedReadOnlyTask_AutoRestartsWithExecutor` + 真机接线 `recovery=True`；真机只读卡死样本 ❌（命名管道 `\\.\pipe\...` 被读工具 UNC 防护拒绝，Windows 文件系统 symlink 需管理员权限，未构造出真实只读阻塞路径） |
+| 真实 1 小时长任务 | — | — | ❌ 未跑满 1 小时；用可调阈值 5 秒模拟覆盖同一条看门狗链路 |
+| 全仓编译 / 门禁 / 单测 | — | — | ✅ `Build-AllDomains.ps1 -Changed` 通过 3 项目 0 警告；`ToolTaskWatchdogSourceTests|ToolTaskRecoveryAdvisorTests` 21 通过 0 失败；9 项门禁全 exit 0 |
+
+### 10.5 本轮未验证路径及原因
+
+- **L4 只读自动恢复真机触发**：`read` 工具拒绝 UNC 命名管道路径；Windows 符号链接需管理员权限；未找到无需提权即可造成只读工具真实阻塞的本地路径，故仅单测 + 真机 DI 接线（`recovery=True`）验证。
+- **真实 1 小时任务**：阈值参数（`WatchdogSuspectMs` / `WatchdogEscalateMs`）已可经 `JCC_PARAM_*` 调小，5 秒模拟验证了同一状态机与策略链；未做真实 1 小时挂机。

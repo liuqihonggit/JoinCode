@@ -39,7 +39,7 @@ public sealed class ToolTaskWatchdogSource : IPerceptionSource {
         INetworkReconnectProbe? networkProbe = null,
         ToolTaskRecoveryExecutor? recovery = null) {
         _host = host;
-        _policies = new ToolTaskWatchdogPolicyChain(suspectAfter, escalateAfter, now);
+        _policies = new ToolTaskWatchdogPolicyChain(suspectAfter, escalateAfter);
         _now = now ?? (static () => DateTimeOffset.UtcNow);
         _systemActuator = systemActuator;
         _mailbox = mailbox;
@@ -82,11 +82,14 @@ public sealed class ToolTaskWatchdogSource : IPerceptionSource {
                 ? OnEscalated(snapshot)
                 : CurrentNotes(snapshot, machine.Phase);
             var text = await BuildTextAsync(snapshot, machine.Phase, notes, cancellationToken).ConfigureAwait(false);
+            var escalated = machine.Phase is ToolTaskHealthState.Escalated;
+            // 升级态使用独立事件键：否则 Suspect 的 Advisory 渲染记账会按 ReNotify 间隔压掉首次升级必达提示。
+            var eventKey = escalated ? $"watchdog-escalated:{snapshot.TaskId}" : $"watchdog:{snapshot.TaskId}";
             events.Add(new PerceptionEvent {
-                EventId = $"watchdog:{snapshot.TaskId}",
-                Marker = $"watchdog:{snapshot.TaskId}",
+                EventId = eventKey,
+                Marker = eventKey,
                 Kind = PerceptionSourceKind.Background,
-                Severity = machine.Phase is ToolTaskHealthState.Escalated
+                Severity = escalated
                     ? PerceptionEventSeverity.MustNotify
                     : PerceptionEventSeverity.Advisory,
                 Text = text,
@@ -128,6 +131,8 @@ public sealed class ToolTaskWatchdogSource : IPerceptionSource {
         escalation.Machine.TryTransit(ToolTaskEscalationOperation.Raise);
         var action = ToolTaskRecoveryAdvisor.Recommend(snapshot, ToolTaskHealthState.Escalated);
         var recoveryNote = TryAutoRecover(snapshot, action);
+        Diag.WriteLine($"[WATCHDOG] escalated task={snapshot.TaskId} ticket={TicketId(snapshot.TaskId)} " +
+                       $"action={action} elapsed={Format(snapshot.Elapsed)} recovery={recoveryNote ?? "-"}");
         return new EscalationNotes(TicketId(snapshot.TaskId), escalation.Machine.Phase, escalation.Machine.ConfirmedAction, action, recoveryNote);
     }
 

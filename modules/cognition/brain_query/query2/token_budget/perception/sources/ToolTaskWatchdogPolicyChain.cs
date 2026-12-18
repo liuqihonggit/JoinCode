@@ -16,24 +16,22 @@ public interface IToolTaskWatchdogPolicy {
     ToolTaskWatchdogDecision Evaluate(ToolTaskSnapshot snapshot);
 }
 
-/// <summary>超过升级阈值 — 优先于 Suspect。</summary>
-internal sealed class EscalateWatchdogPolicy(TimeSpan escalateAfter, Func<DateTimeOffset> now) : IToolTaskWatchdogPolicy {
+/// <summary>超过升级阈值 — 优先于 Suspect。口径 = 活跃时长（ADR 0177/0224）。</summary>
+internal sealed class EscalateWatchdogPolicy(TimeSpan escalateAfter) : IToolTaskWatchdogPolicy {
     /// <inheritdoc />
     public ToolTaskWatchdogDecision Evaluate(ToolTaskSnapshot snapshot) =>
-        StallAge(snapshot, now()) >= escalateAfter ? ToolTaskWatchdogDecision.Escalate : ToolTaskWatchdogDecision.Healthy;
-
-    private static TimeSpan StallAge(ToolTaskSnapshot snapshot, DateTimeOffset current) =>
-        snapshot.LastProgressAt is { } last ? current - last : snapshot.Elapsed;
+        snapshot.Elapsed >= escalateAfter ? ToolTaskWatchdogDecision.Escalate : ToolTaskWatchdogDecision.Healthy;
 }
 
-/// <summary>超过怀疑阈值 — 证据不足，先提示 AI 查进度。</summary>
-internal sealed class SuspectWatchdogPolicy(TimeSpan suspectAfter, Func<DateTimeOffset> now) : IToolTaskWatchdogPolicy {
+/// <summary>
+/// 超过怀疑阈值 — 证据不足，先提示 AI 查进度。
+/// <para>口径 = 活跃时长（<see cref="ToolTaskSnapshot.Elapsed"/>）。进度只作证据，不重置阈值：
+/// shell 进度定时器每秒上报心跳（无新输出时文本不变），若按 LastProgressAt 判停滞会被心跳刷成永不命中。</para>
+/// </summary>
+internal sealed class SuspectWatchdogPolicy(TimeSpan suspectAfter) : IToolTaskWatchdogPolicy {
     /// <inheritdoc />
     public ToolTaskWatchdogDecision Evaluate(ToolTaskSnapshot snapshot) =>
-        StallAge(snapshot, now()) >= suspectAfter ? ToolTaskWatchdogDecision.Suspect : ToolTaskWatchdogDecision.Healthy;
-
-    private static TimeSpan StallAge(ToolTaskSnapshot snapshot, DateTimeOffset current) =>
-        snapshot.LastProgressAt is { } last ? current - last : snapshot.Elapsed;
+        snapshot.Elapsed >= suspectAfter ? ToolTaskWatchdogDecision.Suspect : ToolTaskWatchdogDecision.Healthy;
 }
 
 /// <summary>看门狗策略链 — 顺序固定：升级优先，其次怀疑，最后健康。</summary>
@@ -41,14 +39,12 @@ public sealed class ToolTaskWatchdogPolicyChain {
     private readonly IReadOnlyList<IToolTaskWatchdogPolicy> _policies;
 
     /// <summary>按阈值组装策略链。</summary>
-    /// <param name="suspectAfter">距最后进度的怀疑阈值。</param>
-    /// <param name="escalateAfter">距最后进度的升级阈值。</param>
-    /// <param name="now">当前时间提供器（测试可注假时钟；null=UtcNow）。</param>
-    public ToolTaskWatchdogPolicyChain(TimeSpan suspectAfter, TimeSpan escalateAfter, Func<DateTimeOffset>? now = null) {
-        var clock = now ?? (static () => DateTimeOffset.UtcNow);
+    /// <param name="suspectAfter">活跃时长怀疑阈值。</param>
+    /// <param name="escalateAfter">活跃时长升级阈值。</param>
+    public ToolTaskWatchdogPolicyChain(TimeSpan suspectAfter, TimeSpan escalateAfter) {
         _policies = [
-            new EscalateWatchdogPolicy(escalateAfter, clock),
-            new SuspectWatchdogPolicy(suspectAfter, clock),
+            new EscalateWatchdogPolicy(escalateAfter),
+            new SuspectWatchdogPolicy(suspectAfter),
         ];
     }
 

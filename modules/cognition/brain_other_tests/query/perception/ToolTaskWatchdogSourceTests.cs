@@ -204,10 +204,16 @@ public sealed class ToolTaskWatchdogSourceTests {
     }
 
     [Fact]
-    public async Task Collect_RecentProgress_ResetsStallTimer() {
+    public async Task Collect_RecentProgress_DoesNotResetActiveElapsedThreshold() {
         var now = DateTimeOffset.UtcNow;
-        var snapshot = Snapshot(TimeSpan.FromMinutes(10)) with {
-            LastProgressAt = now - TimeSpan.FromMinutes(1),
+        var snapshot = Snapshot(Escalate + TimeSpan.FromMinutes(1)) with {
+            LastProgressAt = now - TimeSpan.FromSeconds(5),
+            ProgressMessage = "still building",
+            LastProgress = new ToolProgressData {
+                ProgressType = "bash_progress",
+                ToolUseId = "call-shell",
+                Message = "still building",
+            },
         };
         var host = new Mock<IToolTaskHost>();
         host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);
@@ -215,7 +221,26 @@ public sealed class ToolTaskWatchdogSourceTests {
 
         var result = await source.CollectAsync();
 
-        result.Events.Should().BeEmpty();
+        // 阈值口径 = 活跃时长；进度只进证据，不让 shell 每秒心跳把任务刷成永不升级。
+        var evt = result.Events.Should().ContainSingle().Subject;
+        evt.Severity.Should().Be(PerceptionEventSeverity.MustNotify);
+        evt.Text.Should().Contain("progress=bash_progress still building");
+    }
+
+    [Fact]
+    public async Task Collect_SuspectThenEscalate_UsesDistinctEventIds() {
+        var host = new Mock<IToolTaskHost>();
+        host.SetupSequence(h => h.List(It.IsAny<string?>()))
+            .Returns([Snapshot(TimeSpan.FromMinutes(6))])
+            .Returns([Snapshot(TimeSpan.FromHours(1.2))]);
+        var source = new ToolTaskWatchdogSource(host.Object, Suspect, Escalate);
+
+        var first = (await source.CollectAsync()).Events.Should().ContainSingle().Subject;
+        var second = (await source.CollectAsync()).Events.Should().ContainSingle().Subject;
+
+        first.EventId.Should().Be("watchdog:tooltask-slow");
+        second.EventId.Should().Be("watchdog-escalated:tooltask-slow");
+        second.EventId.Should().NotBe(first.EventId);
     }
 
     [Fact]

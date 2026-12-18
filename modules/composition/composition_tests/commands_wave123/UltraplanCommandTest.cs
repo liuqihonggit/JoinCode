@@ -81,6 +81,8 @@ public sealed class PlanCommandTest {
     [Theory]
     [InlineData("--force")]
     [InlineData("-x")]
+    [InlineData("on --bogus")]
+    [InlineData("on -x")]
     public async Task Execute_FlagLikeToggle_ShowsUnknownOptionWithoutEnteringPlanMode(string arguments) {
         var (context, planMode) = Arrange(arguments);
 

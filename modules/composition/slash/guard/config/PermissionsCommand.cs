@@ -22,6 +22,10 @@ public sealed class PermissionsCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : CrudActionEnumConstants.List;
+        if (args.Length > 1 && ChatCommandBase.IsHelpFlag(args[1]) && action is not ("add" or PermissionsActionEnumConstants.Add)) {
+            WriteSubCommandHelp(action);
+            return ChatCommandResult.Continue();
+        }
         var crudAction = CrudActionExtensions.FromValue(action);
         var permAction = PermissionsActionExtensions.FromValue(action);
 
@@ -419,8 +423,36 @@ public sealed class PermissionsCommand : ChatCommandBase {
         return await Confirmation.ConfirmAsync(message, context.CancellationToken).ConfigureAwait(false);
     }
 
+    private void WriteSubCommandHelp(string action) {
+        if (action is "remove" or "rm" or "delete") {
+            TerminalHelper.WriteLine("用法: /permissions remove <agent-pattern>");
+        } else if (action is "clear") {
+            TerminalHelper.WriteLine("用法: /permissions clear");
+        } else if (action is "workspace" or "dirs" or "directories") {
+            TerminalHelper.WriteLine("用法: /permissions workspace [list|add|remove|clear] [path]");
+            TerminalHelper.WriteLine("示例: /permissions workspace add ../shared  |  /permissions workspace remove ../shared");
+        } else {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("可用操作: list, add, remove, clear, workspace, pending");
+        }
+    }
+
+    private static void WriteWorkspaceSubCommandHelp(string subAction) {
+        var usage = subAction switch {
+            "add" or "new" or "create" => "用法: /permissions workspace add <path>",
+            "remove" or "rm" or "delete" => "用法: /permissions workspace remove <path>",
+            "clear" => "用法: /permissions workspace clear",
+            _ => "用法: /permissions workspace list"
+        };
+        TerminalHelper.WriteLine(usage);
+    }
+
     private static async Task ManageWorkspaceAsync(ChatCommandContext context, string[] args) {
         var subAction = args.Length > 1 ? args[1].ToLowerInvariant() : CrudActionEnumConstants.List;
+        if (args.Length > 2 && ChatCommandBase.IsHelpFlag(args[2])) {
+            WriteWorkspaceSubCommandHelp(subAction);
+            return;
+        }
         var subCrudAction = CrudActionExtensions.FromValue(subAction);
         var subPermAction = PermissionsActionExtensions.FromValue(subAction);
 

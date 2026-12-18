@@ -26,11 +26,7 @@ public sealed class WorkflowsCommand : ChatCommandBase {
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "list", out var listArgs)) {
-            if (!string.IsNullOrEmpty(listArgs)) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {listArgs}。用法: /workflows list{AnsiStyleEnumConstants.Reset}");
-                return ChatCommandResult.Continue();
-            }
-            return ListWorkflows(context.GetCommandServices().PluginManager);
+            return HandleListSubCommand(listArgs, context);
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "run", out var name)) {
@@ -56,6 +52,18 @@ public sealed class WorkflowsCommand : ChatCommandBase {
         TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsUnknownAction, args));
         TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsSupportedActions));
         return ChatCommandResult.Continue();
+    }
+
+    private ChatCommandResult HandleListSubCommand(string listArgs, ChatCommandContext context) {
+        if (ChatCommandBase.IsHelpFlag(listArgs)) {
+            TerminalHelper.WriteLine("用法: /workflows list");
+            return ChatCommandResult.Continue();
+        }
+        if (!string.IsNullOrEmpty(listArgs)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {listArgs}。用法: /workflows list{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+        return ListWorkflows(context.GetCommandServices().PluginManager);
     }
 
     private static ChatCommandResult ListWorkflows(IPluginManager? pluginManager) {

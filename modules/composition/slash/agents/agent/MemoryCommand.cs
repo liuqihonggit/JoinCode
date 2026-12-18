@@ -21,6 +21,10 @@ public sealed class MemoryCommand : ChatCommandBase {
             TerminalHelper.WriteLine("子命令: list/db 查看列表 · search <关键词> [--type 类型] 搜索 · add <内容> 添加 · stats/health 统计与健康 · cleanup 清理");
             return ChatCommandResult.Continue();
         }
+        if (action is not null && args.Length > 1 && ChatCommandBase.IsHelpFlag(args[1])) {
+            WriteSubCommandHelp(action);
+            return ChatCommandResult.Continue();
+        }
 
         if (action is null) {
             await ListMemoryFilesAsync(context).ConfigureAwait(false);
@@ -67,6 +71,20 @@ public sealed class MemoryCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private static void WriteSubCommandHelp(string action) {
+        var usage = action switch {
+            MemorySubCommandEnumConstants.Search => "用法: /memory search <关键词> [--type <类型>]",
+            MemorySubCommandEnumConstants.Add => "用法: /memory add <内容> [--type <User|Feedback|Project|Reference>] [--tags <标签1,标签2>]",
+            MemorySubCommandEnumConstants.Edit => "用法: /memory edit <编号>",
+            MemorySubCommandEnumConstants.Open => "用法: /memory open",
+            MemorySubCommandEnumConstants.Stats => "用法: /memory stats",
+            MemorySubCommandEnumConstants.Health => "用法: /memory health",
+            MemorySubCommandEnumConstants.Cleanup => "用法: /memory cleanup [--archive-days N] [--delete-days N]",
+            _ => $"用法: /memory {action} [类型]"
+        };
+        TerminalHelper.WriteLine(usage);
     }
 
     /// <summary>

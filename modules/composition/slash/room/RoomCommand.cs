@@ -49,6 +49,11 @@ public sealed class RoomCommand : ChatCommandBase {
                 PrintHelp();
                 return ChatCommandResult.Continue();
             }
+            if (rest.Length == 1 && ChatCommandBase.IsHelpFlag(rest[0])) {
+                TerminalHelper.WriteLine($"用法: {Usage}");
+                PrintHelp();
+                return ChatCommandResult.Continue();
+            }
             if (action is "init") {
                 await InitAsync(context, rest).ConfigureAwait(false);
                 return ChatCommandResult.Continue();

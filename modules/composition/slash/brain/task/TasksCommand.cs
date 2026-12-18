@@ -19,6 +19,10 @@ public sealed class TasksCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : null;
+        if (action is not null && args.Length > 1 && ChatCommandBase.IsHelpFlag(args[1])) {
+            WriteSubCommandHelp(action);
+            return ChatCommandResult.Continue();
+        }
 
         if (action is null || action == "list") {
             if (args.Length > 1) {
@@ -56,6 +60,20 @@ public sealed class TasksCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private void WriteSubCommandHelp(string action) {
+        var usage = action switch {
+            "list" or "ls" => "用法: /tasks list",
+            TasksActionEnumConstants.Kill => "用法: /tasks kill <id>",
+            TasksActionEnumConstants.Detail => "用法: /tasks detail <id>",
+            CrudActionEnumConstants.Create or CrudActionEnumConstants.New => "用法: /tasks create <标题> [--priority <low|medium|high|critical>] [--assignee <负责人>]",
+            CrudActionEnumConstants.Update => "用法: /tasks update <id> [--title <新标题>] [--status <pending|in_progress|completed|cancelled>] [--priority <low|medium|high|critical>]",
+            TasksActionEnumConstants.Complete => "用法: /tasks complete <id>",
+            TasksActionEnumConstants.Todo => "用法: /tasks todo",
+            _ => $"用法: {Usage}"
+        };
+        TerminalHelper.WriteLine(usage);
     }
 
     private static async Task ListBackgroundTasksAsync(ChatCommandContext context) {

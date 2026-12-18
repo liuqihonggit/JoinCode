@@ -22,8 +22,16 @@ public sealed class AgentsCommand : ChatCommandBase {
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
 
         if ((action is CrudActionEnumConstants.List or CrudActionEnumConstants.Ls) && args.Length > 1) {
+            if (args.Length == 2 && ChatCommandBase.IsHelpFlag(args[1])) {
+                TerminalHelper.WriteLine("用法: /agents list");
+                return ChatCommandResult.Continue();
+            }
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine("用法: /agents list");
+            return ChatCommandResult.Continue();
+        }
+        if (action == "resume-all" && args.Length > 1 && ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /agents resume-all");
             return ChatCommandResult.Continue();
         }
 

@@ -48,6 +48,10 @@ public sealed class SkillsCommand : IChatCommand {
 
         // 无参默认就是列表；显式 list 是用户最自然的写法，不能报未知操作
         if (args.Length > 0 && args[0].Equals("list", StringComparison.OrdinalIgnoreCase)) {
+            if (args.Length == 2 && ChatCommandBase.IsHelpFlag(args[1])) {
+                TerminalHelper.WriteLine("用法: /skills list");
+                return ChatCommandResult.Continue();
+            }
             if (args.Length > 1) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[1]}。用法: /skills list{AnsiStyleEnumConstants.Reset}");
                 return ChatCommandResult.Continue();

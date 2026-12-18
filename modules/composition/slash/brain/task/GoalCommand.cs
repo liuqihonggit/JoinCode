@@ -26,6 +26,13 @@ public sealed partial class GoalCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文。</param>
     /// <returns>命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /goal 优化启动性能 --constraint '不许改公共 API' --budget 100000");
+            TerminalHelper.WriteLine("生命周期: status | pause | resume | reset | clear；定时目标用 --cron 前缀");
+            return ChatCommandResult.Continue();
+        }
         var registry = context.GetCommandServices().GoalRegistry;
         if (registry is not null) return await ExecuteViaRegistryAsync(registry, context).ConfigureAwait(false);
         var goalEngine = context.GetCommandServices().GoalEngine;
@@ -33,7 +40,6 @@ public sealed partial class GoalCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}错误: 目标引擎未注册{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
-        var args = ChatCommandBase.GetNormalizedArgs(context);
         if (string.IsNullOrEmpty(args)) {
             await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
             if (goalEngine.CurrentState is not null) ShowStatus(goalEngine);

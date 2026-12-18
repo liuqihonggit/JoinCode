@@ -14,6 +14,11 @@ public sealed class PlanCommand : ChatCommandBase {
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /plan on 重构登录模块  |  /plan status  |  /plan off");
+            return ChatCommandResult.Continue();
+        }
         var parts = ChatCommandBase.GetSplitArgs(context);
         var subCommand = parts.Length > 0 ? parts[0].ToLowerInvariant() : string.Empty;
 
@@ -87,7 +92,12 @@ public sealed class PlanCommand : ChatCommandBase {
     }
 
     private static async Task EnterPlanModeAsync(ChatCommandContext context, string[] parts) {
-        var description = parts.Length > 1 ? string.Join(" ", parts[1..]) : null;
+        var description = parts.Length > 1 ? ChatCommandBase.Unquote(string.Join(" ", parts[1..])) : null;
+        if (description is not null && ChatCommandBase.IsHelpFlag(description)) {
+            TerminalHelper.WriteLine("用法: /plan on [目标描述]");
+            TerminalHelper.WriteLine("示例: /plan on 重构登录模块");
+            return;
+        }
         await EnterPlanModeAsync(context, description).ConfigureAwait(false);
     }
 

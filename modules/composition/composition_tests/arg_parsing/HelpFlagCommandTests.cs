@@ -31,6 +31,15 @@ public sealed class HelpFlagCommandTests {
         "help" => new HelpCommand(),
         "workflows" => new WorkflowsCommand(),
         "plugin" => new PluginCommand(),
+        "plan" => new PlanCommand(),
+        "review" => new ReviewCommand(),
+        "security-review" => new SecurityReviewCommand(),
+        "goal" => new GoalCommand(),
+        "ultraplan" => new UltraplanCommand(),
+        "login" => new LoginCommand(),
+        "permissions" => new PermissionsCommand(),
+        "exit" => new ExitCommand(),
+        "env" => new EnvCommand(),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -59,6 +68,15 @@ public sealed class HelpFlagCommandTests {
     [InlineData("help", "用法: /help [命令|关键词|all [页码]]")]
     [InlineData("workflows", "用法: /workflows [list|run|status] [name]")]
     [InlineData("plugin", "用法: /plugin [list|install|enable|disable|uninstall] [name]")]
+    [InlineData("plan", "用法: /plan [on|off|status|open] [描述]")]
+    [InlineData("review", "用法: /review [pr-number]")]
+    [InlineData("security-review", "用法: /security-review")]
+    [InlineData("goal", "用法: /goal [初始提示]")]
+    [InlineData("ultraplan", "用法: /ultraplan <goal>")]
+    [InlineData("login", "用法: /login [provider] [--oauth] | /login status")]
+    [InlineData("permissions", "用法: /permissions [list|add|remove|clear|workspace|pending] [args]")]
+    [InlineData("exit", "用法: /exit")]
+    [InlineData("env", "用法: /env [filter]")]
     public async Task Execute_HelpFlag_ShowsUsageWithoutSideEffect(string commandName, string expectedUsage) {
         var context = CommandTestHarness.CreateContext(CommandTestHarness.CreateServices(), arguments: "--help");
 

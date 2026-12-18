@@ -11,7 +11,12 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var args = ChatCommandBase.GetNormalizedArgs(context);
+        var args = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("对当前分支未提交与已暂存变更执行安全审查");
+            return ChatCommandResult.Continue();
+        }
         if (!string.IsNullOrEmpty(args)) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();

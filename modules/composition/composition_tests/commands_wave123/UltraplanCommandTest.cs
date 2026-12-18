@@ -93,6 +93,17 @@ public sealed class PlanCommandTest {
     }
 
     [Fact]
+    public async Task Execute_OnHelpFlag_ShowsUsageWithoutEnteringPlanMode() {
+        var (context, planMode) = Arrange("on --help");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => new PlanCommand().ExecuteAsync(context));
+
+        output.Should().Contain("用法: /plan on [目标描述]");
+        planMode.Verify(m => m.EnterPlanModeAsync(It.IsAny<string?>(), It.IsAny<List<JoinCode.Abstractions.Models.Plan.PlanStepInput>?>(), It.IsAny<CancellationToken>()),
+            Times.Never, "/plan on --help 不能把 --help 当目标进入计划模式");
+    }
+
+    [Fact]
     public async Task Execute_OffWhenNotInPlanMode_ShowsFriendlyStateWithoutEngineError() {
         var (context, planMode) = Arrange("off");
 

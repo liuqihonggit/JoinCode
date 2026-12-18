@@ -12,6 +12,16 @@ public sealed class ExitCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文。</param>
     /// <returns>表示异步操作的任务，承载命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("退出当前会话；/exit 不接受其他参数");
+            return ChatCommandResult.Continue();
+        }
+        if (!string.IsNullOrWhiteSpace(args)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
         // T9：UI 注入确认回调优先（GUI 弹窗/TUI 对话框），回退 CLI 终端 y/N。
         // 非交互环境且无注入回调时直接退出（测试/PTY 场景，无法确认）
         if (context.Confirm is { } confirm) {

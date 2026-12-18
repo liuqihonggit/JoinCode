@@ -3,7 +3,7 @@
 - 状态：accepted（2026-12-19 实现，TASK309）
 - 日期：2026-12-19
 - 上游：[ADR 0064](0064-pluggable-update-source-auto-update.md)（可插拔更新源）、[ADR 0063](0063-unified-external-endpoints.md)（统一端点）、[ADR 0186](../engineering_ci_test/0186-dev-loop-startup-budget.md)（启动预算）
-- 影响面：`.github/workflows/release.yml`、`UpdateStartupCheck`、`UpgradeService`、`UpdateSourceConfigResolver`、`JccFeatureFlags.UpdateCheck`、`JccEndpointsResolver.UpdateManifestUrl`
+- 影响面：`.github/workflows/aot-publish.yml`（reusable）、`daily-aot-publish.yml`、`release.yml`、`UpdateStartupCheck`、`UpgradeService`、`UpdateSourceConfigResolver`、`JccFeatureFlags.UpdateCheck`、`JccEndpointsResolver.UpdateManifestUrl`
 
 ## 1. 背景
 
@@ -17,9 +17,11 @@
 
 ## 2. 决策
 
-### D1. GitHub Release workflow（`.github/workflows/release.yml`）
+### D1. GitHub Release workflow（`.github/workflows/release.yml` + 共用 `aot-publish.yml`）
 
 - 触发：push tag `v*`，或 `workflow_dispatch`（输入 tag）。
+- 三段 job：**preflight**（解析/校验 `vX.Y.Z` → version；`git merge-base --is-ancestor <tag> origin/main` 要求 tag 提交在 main 祖先链上）→ **build**（调用 reusable workflow `.github/workflows/aot-publish.yml`，`with_hub=true`、`verify=release`、`version=<tag 去 v>`）→ **publish**（`needs: [preflight, build]`；下载 artifact、生成 manifest、`gh release create/upload`）。build 失败不会进入 publish，不产生半成品 Release。
+- 共用：`aot-publish.yml`（`workflow_call`）是 AOT 构建 + 验证的唯一实现——`daily-aot-publish.yml` 的 `jcc-aot` / `jccgui-aot` / `jcc-rtr` 矩阵与 `release.yml` 都调它（`mode=aot|rtr`、`verify=full|release|none`、`measure_startup`、`retention_days` 参数化），不再维护两份 `dotnet publish` 参数。
 - 构建：NativeAOT `win-x64` 的 `jcc.exe` 与 `jcchub.exe`（`-p:Version=<tag 去 v>`，全部程序集版本随之更新），去掉 pdb/xml。
 - 生成 `manifest.json`（`UpdateManifest` 格式：`latestVersion` / `channel` / `releases[{version, downloadUrl, sha256, sizeBytes, releaseNotes, publishedAt}]`），`downloadUrl` 用相对名 `jcc.exe`（相对清单所在 Release 资产路径解析）。
 - 同一 Release 上传 `jcc.exe`、`jcchub.exe`、`manifest.json`；已存在则 `gh release upload --clobber`（幂等重跑）。

@@ -7,7 +7,7 @@
 
 | 做 | 不做 | 理由 |
 |---|---|---|
-| `.github/workflows/release.yml`：tag `v*` → NativeAOT `jcc.exe` + `jcchub.exe` + `manifest.json` → GitHub Release | 扩展 UpdateServer 为公网服务 | GitHub Release 资产已能承载静态清单 + 下载 |
+| `.github/workflows/aot-publish.yml`（reusable，AOT 构建+验证唯一实现）+ `daily-aot-publish.yml` / `release.yml` 共用：release = preflight → build（needs）→ publish，tag 提交须为 main 祖先 | 扩展 UpdateServer 为公网服务；复用旧 run 的 artifact | GitHub Release 资产已能承载静态清单 + 下载；tag 重编自包含可重跑；daily artifact 只留 7 天且跨 run 查找脆弱 |
 | 默认清单地址 → GitHub latest release 的 `manifest.json` | 保留 `update.jcc.dev` 默认值 | 该域名无服务，404 |
 | `UpdateSourceConfigResolver`：env > settings.update > 默认 | 重写 0064 更新源实现 | 复用既有 `IUpdateSource` 六种源 |
 | `UpdateStartupCheck`：启动后台检查，24h 间隔（0=每次打开），状态落盘 | 启动路径同步等待网络 | ADR 0186 启动预算 |
@@ -20,7 +20,8 @@
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| `.github/workflows/release.yml`（tag/手动 → AOT 发布 + manifest + release） | GitHub Actions | 是 | 是：YAML 解析通过（8 step）；manifest 生成脚本本地实测 JSON 合法且 releases 为数组；未在 GitHub 真实触发（本地无法） |
+| `.github/workflows/aot-publish.yml`（workflow_call：publish + verify + artifact）被 `daily-aot-publish.yml`（矩阵 jcc-aot/jccgui-aot/jcc-rtr）与 `release.yml` 共用 | GitHub Actions | 是 | 是：YAML 解析通过（reusable inputs 9 项；两调用方 `with` 键全部命中且 required 齐全；矩阵+reusable 与调用 job 允许关键字名称均核对）；未在 GitHub 真实触发（本地无法） |
+| `release.yml` 三段 job：preflight（version + tag 必须 main 祖先）→ build（needs preflight，调 reusable）→ publish（needs 两者，下载 artifact → manifest → gh release） | GitHub Actions | 是 | 是：YAML 解析 3 jobs；preflight 的版本正则本地对 5 组样例验证（v1.2.3/1.2.3/v1.2.3-rc.1 通过，main/v1.2 拒绝）；`git merge-base --is-ancestor` 语义用本仓 HEAD~1 vs origin/main 实测 exit=0（当前 w2 HEAD 未合入 main → 预期拒绝）；manifest 生成脚本本地实测 JSON 合法且 releases 为数组 |
 | `JccEndpointsResolver.UpdateManifestUrl` → latest release manifest | 默认 `UpdateSourceConfig` / `/upgrade` / 启动检查 | 是 | 是：`JccEndpointsTest.UpdateManifestUrl_Default_...` 通过 |
 | `UpdateSourceConfigResolver`（env > settings > 默认） | `UpgradeService` / `UpdateStartupCheck` | 是 | 是：`UpdateSourceConfigTests` 新增 3 条（settings 生效/环境变量覆盖/默认值）通过 |
 | `UpgradeService` 懒加载更新源（settings 接线） | DI `/upgrade`、手动更新 | 是 | 是：真机 `slash_call /upgrade check`（settings 配 local 源）输出 `最新版本: 99.0.0` / `有新版本可用!`；`download` 下载完成 + SHA256 校验通过；`apply` 安装成功且副本 exe sha 与清单一致 |
@@ -34,6 +35,8 @@
 ## 3. 改动文件
 
 ```
+.github/workflows/aot-publish.yml（新增, reusable）
+.github/workflows/daily-aot-publish.yml
 .github/workflows/release.yml
 README.md
 resources/config/feature_flags/flags.yaml
@@ -85,7 +88,7 @@ docs/reference/params.md / env-vars.md / modules.md（重新生成）
 
 **未验证路径（如实披露）**：
 
-- `.github/workflows/release.yml` 未在 GitHub 真实触发（需 push tag `v*`）；仅本地校验 YAML 结构与 manifest 生成脚本。
+- `.github/workflows/release.yml` / `aot-publish.yml` / `daily-aot-publish.yml` 未在 GitHub 真实触发（需 push tag `v*` / 等定时）；仅本地校验 YAML 结构（输入键、required、表达式配对）、版本正则、`git merge-base --is-ancestor` 语义、reusable 调用约束与 manifest 生成脚本。
 - 默认 GitHub 清单地址的真实网络拉取未在本机打通（本机无公网 Release 资产）；以 `UpdateManifestUrl_Default_...` 单测 + local 源真机覆盖。
 - TUI 真机通过重定向 + `JCC_FORCE_TTY=1` 驱动，末态 exit=210 为 stdin EOF 退出（非提示路径失败）。
 

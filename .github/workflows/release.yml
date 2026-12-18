@@ -1,6 +1,8 @@
 name: Release (GitHub Release + Update Manifest)
 
-# ADR 0225 — 打 tag v* 即发布：NativeAOT win-x64 jcc.exe + jcchub.exe + manifest.json。
+# ADR 0225 — tag v* 触发：preflight（版本解析 + tag 必须是 main 祖先）
+#   → build（调用 reusable aot-publish.yml，与 daily-aot-publish 共用同一套 AOT 构建+验证）
+#   → publish（build 成功才下载产物、生成 manifest.json、gh release create/upload）。
 # 客户端默认从 https://github.com/<owner>/<repo>/releases/latest/download/manifest.json 读取清单做自更新。
 on:
   push:
@@ -23,29 +25,21 @@ env:
   NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
 
 jobs:
-  release:
-    name: Publish GitHub Release
-    runs-on: windows-latest
-    timeout-minutes: 60
+  preflight:
+    name: Preflight (version + tag on main)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
-      - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v5
         with:
-          global-json-file: 'global.json'
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          fetch-depth: 0
 
-      - name: Cache NuGet Packages
-        uses: actions/cache@v5
-        with:
-          path: ${{ github.workspace }}/.nuget/packages
-          key: nuget-release-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'Directory.Build.targets', 'global.json', 'nuget.config') }}
-          restore-keys: |
-            nuget-release-${{ runner.os }}-
-            nuget-v2-${{ runner.os }}-
-
-      - name: Resolve version
+      - name: Resolve and validate version
         id: version
         shell: pwsh
         env:
@@ -65,60 +59,62 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           Write-Host "tag=v$version version=$version"
 
-      - name: Publish jcc + jcchub (win-x64 NativeAOT)
+      - name: Require tag commit on main
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = '${{ steps.version.outputs.version }}'
-          $out = 'publish/win-x64'
-          $props = @(
-            '-c', 'Release',
-            '-r', 'win-x64',
-            '-o', $out,
-            '--nologo',
-            '/p:SkipLocalPack=true',
-            '/p:SelfContained=true',
-            '/p:TrimMode=full',
-            '/p:InvariantGlobalization=true',
-            '/p:DebugType=none',
-            '/p:DebugSymbols=false',
-            '/p:GenerateDocumentationFile=false',
-            "/p:Version=$version",
-            "/p:VersionPrefix=$version"
-          )
-          dotnet publish modules/apps/cli/JoinCode.csproj @props
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          dotnet publish modules/services/hub/Hub.csproj @props
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Get-ChildItem $out -Include '*.pdb', '*.xml' -Recurse | Remove-Item -Force
-
-      - name: Verify published exe
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $version = '${{ steps.version.outputs.version }}'
-          $exe = 'publish/win-x64/jcc.exe'
-          $hub = 'publish/win-x64/jcchub.exe'
-          if (-not (Test-Path $exe)) { Write-Error "缺少 $exe"; exit 1 }
-          if (-not (Test-Path $hub)) { Write-Error "缺少 $hub"; exit 1 }
-          $verOut = & $exe --version 2>&1 | Out-String
-          Write-Host $verOut
-          if ($LASTEXITCODE -ne 0) { Write-Error "jcc --version 退出码 $LASTEXITCODE"; exit 1 }
-          if ($verOut -notmatch "JoinCode v$([regex]::Escape($version))") {
-            Write-Error "jcc --version 未体现目标版本 $version"
+          git fetch --no-tags origin main
+          if ($LASTEXITCODE -ne 0) { Write-Error "git fetch origin main 失败"; exit 1 }
+          git merge-base --is-ancestor HEAD FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "tag commit 不在 main 祖先链上 — 发布必须打自 main 已合入的提交"
             exit 1
           }
-          Write-Host "[OK] jcc.exe --version = $version"
+          Write-Host "[OK] tag commit $(git rev-parse --short HEAD) 是 main 的祖先"
+
+  build:
+    name: Build jcc + jcchub (reusable AOT)
+    needs: preflight
+    uses: ./.github/workflows/aot-publish.yml
+    with:
+      project_path: modules/apps/cli/JoinCode.csproj
+      project_name: jcc-aot
+      artifact_name: jcc-aot-release
+      mode: aot
+      version: ${{ needs.preflight.outputs.version }}
+      with_hub: true
+      verify: release
+      measure_startup: false
+      retention_days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: [preflight, build]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download built payload
+        uses: actions/download-artifact@v7
+        with:
+          name: jcc-aot-release
+          path: publish/win-x64
 
       - name: Generate manifest.json
         shell: pwsh
         env:
           REPO: ${{ github.repository }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+          TAG: ${{ needs.preflight.outputs.tag }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = '${{ steps.version.outputs.version }}'
-          $tag = '${{ steps.version.outputs.tag }}'
+          $version = $env:VERSION
+          $tag = $env:TAG
           $exe = 'publish/win-x64/jcc.exe'
+          if (-not (Test-Path $exe)) { Write-Error "缺少 $exe"; exit 1 }
+          if (-not (Test-Path 'publish/win-x64/jcchub.exe')) { Write-Error '缺少 jcchub.exe'; exit 1 }
           $sha256 = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           $sizeBytes = (Get-Item $exe).Length
           $repo = $env:REPO
@@ -147,10 +143,12 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+          TAG: ${{ needs.preflight.outputs.tag }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = '${{ steps.version.outputs.tag }}'
-          $version = '${{ steps.version.outputs.version }}'
+          $tag = $env:TAG
+          $version = $env:VERSION
           $assets = @('publish/win-x64/jcc.exe', 'publish/win-x64/jcchub.exe', 'publish/manifest.json')
           $null = gh release view $tag --json tagName 2>$null
           if ($LASTEXITCODE -eq 0) {

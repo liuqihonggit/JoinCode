@@ -1,0 +1,256 @@
+name: AOT Publish (reusable)
+
+# ADR 0225 — AOT 构建 + 验证的唯一实现。
+# 调用方：daily-aot-publish.yml（jcc-aot / jccgui-aot / jcc-rtr）与 release.yml（jcc-aot 发布构建）。
+# 输入决定：发布项目、产物目录名、artifact 名、aot|rtr、版本戳、是否同时发布 jcchub、验证档位。
+on:
+  workflow_call:
+    inputs:
+      project_path:
+        description: 'csproj 路径（相对仓库根）'
+        required: true
+        type: string
+      project_name:
+        description: '显示名 + 输出目录 publish/<project_name>'
+        required: true
+        type: string
+      artifact_name:
+        description: 'upload-artifact 名称'
+        required: true
+        type: string
+      mode:
+        description: 'aot（NativeAOT）或 rtr（ReadyToRun）'
+        required: false
+        type: string
+        default: 'aot'
+      version:
+        description: '写入程序集的版本号（空=仓库默认）'
+        required: false
+        type: string
+        default: ''
+      with_hub:
+        description: '是否同时把 Hub.csproj（jcchub.exe）发到同一输出目录'
+        required: false
+        type: boolean
+        default: false
+      verify:
+        description: '验证档位：none | release（exe+版本）| full（AOT 行为冒烟）'
+        required: false
+        type: string
+        default: 'full'
+      measure_startup:
+        description: '是否跑 Measure-TestStartup.py 启动耗时测量'
+        required: false
+        type: boolean
+        default: false
+      retention_days:
+        description: 'artifact 保留天数'
+        required: false
+        type: number
+        default: 7
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: true
+  NUGET_XMLDOC_MODE: skip
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  build:
+    name: Publish (${{ inputs.project_name }})
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: 'global.json'
+
+      - name: Cache NuGet Packages
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}/.nuget/packages
+          key: nuget-v2-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'Directory.Build.targets', 'global.json', 'nuget.config') }}
+          restore-keys: |
+            nuget-v2-${{ runner.os }}-
+            nuget-${{ runner.os }}-
+
+      - name: Publish (${{ inputs.project_name }}) - ${{ inputs.mode == 'rtr' && 'ReadyToRun' || 'NativeAOT' }}
+        shell: pwsh
+        env:
+          PROJECT_PATH: ${{ inputs.project_path }}
+          PROJECT_NAME: ${{ inputs.project_name }}
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ inputs.version }}
+          WITH_HUB: ${{ inputs.with_hub }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = "publish/$env:PROJECT_NAME"
+          $props = @(
+            '-c', 'Release',
+            '-r', 'win-x64',
+            '-o', $out,
+            '--nologo',
+            '/p:SkipLocalPack=true',
+            '/p:SelfContained=true',
+            '/p:DebugType=none',
+            '/p:DebugSymbols=false',
+            '/p:GenerateDocumentationFile=false'
+          )
+          if ($env:MODE -eq 'rtr') {
+            $props += @('/p:PublishReadyToRun=true', '/p:PublishReadyToRunComposite=true')
+          } else {
+            $props += @('/p:TrimMode=full', '/p:InvariantGlobalization=true')
+          }
+          if ($env:VERSION) {
+            $props += @("/p:Version=$($env:VERSION)", "/p:VersionPrefix=$($env:VERSION)")
+          }
+          dotnet publish $env:PROJECT_PATH @props
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($env:WITH_HUB -eq 'true') {
+            dotnet publish 'modules/services/hub/Hub.csproj' @props
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          Get-ChildItem $out -Include '*.pdb', '*.xml' -Recurse | Remove-Item -Force
+
+      - name: Show output info
+        shell: pwsh
+        env:
+          PROJECT_NAME: ${{ inputs.project_name }}
+        run: |
+          $dir = "publish/$env:PROJECT_NAME"
+          if (Test-Path $dir) {
+            $totalSizeMB = [math]::Round((Get-ChildItem $dir -Recurse | Measure-Object -Property Length -Sum).Sum / 1MB, 2)
+            $fileCount = (Get-ChildItem $dir -File -Recurse).Count
+            Write-Host "$($env:PROJECT_NAME): $totalSizeMB MB ($fileCount files)"
+            Get-ChildItem $dir -Filter "*.exe" | ForEach-Object {
+              $sizeMB = [math]::Round($_.Length / 1MB, 2)
+              Write-Host "  $($_.Name): $sizeMB MB"
+            }
+          }
+
+      - name: Verify release payload (exe + version)
+        if: inputs.verify == 'release'
+        shell: pwsh
+        env:
+          PROJECT_NAME: ${{ inputs.project_name }}
+          EXPECTED_VERSION: ${{ inputs.version }}
+          WITH_HUB: ${{ inputs.with_hub }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = "publish/$env:PROJECT_NAME"
+          $exe = Join-Path $dir "jcc.exe"
+          if (-not (Test-Path $exe)) { Write-Error "缺少 $exe"; exit 1 }
+          if ($env:WITH_HUB -eq 'true' -and -not (Test-Path (Join-Path $dir 'jcchub.exe'))) {
+            Write-Error "缺少 jcchub.exe"; exit 1
+          }
+          $verOut = & $exe --version 2>&1 | Out-String
+          Write-Host $verOut
+          if ($LASTEXITCODE -ne 0) { Write-Error "jcc --version 退出码 $LASTEXITCODE"; exit 1 }
+          if ($env:EXPECTED_VERSION -and $verOut -notmatch "JoinCode v$([regex]::Escape($env:EXPECTED_VERSION))") {
+            Write-Error "jcc --version 未体现目标版本 $($env:EXPECTED_VERSION)"; exit 1
+          }
+          Write-Host "[OK] release payload verified: version=$($env:EXPECTED_VERSION)"
+
+      # G7 (TASK097): AOT/RTR 产物启动验证 — 证明 NativeAOT 下节点继承链、G4 metadata、
+      # G6 经验命令都真实可用（本机无 Windows SDK 链接库 advapi32.lib，真机 AOT 验证只能在此完成）。
+      - name: Verify published exe (--dump-nodes / experience / probe / tool tree / jcc-gh)
+        if: inputs.verify == 'full'
+        shell: pwsh
+        env:
+          PROJECT_NAME: ${{ inputs.project_name }}
+        run: |
+          $dir = "publish/$env:PROJECT_NAME"
+          # 必须验证主程序 jcc.exe：jcc*.exe 通配会按字母序选中 jcc-gh.exe，验证对象错误
+          $exe = Join-Path $dir "jcc.exe"
+          if (-not (Test-Path $exe)) { Write-Error "AOT 产物目录 $dir 缺少 jcc.exe"; exit 1 }
+          Write-Host "=== AOT/RTR 产物启动验证: $exe ==="
+
+          # 1. 节点自动归纳（G5）+ G4 metadata：base profile 应带注入的 meta 值
+          $dump = & $exe --dump-nodes 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) { Write-Error "--dump-nodes 退出码 $LASTEXITCODE"; exit 1 }
+          if ($dump -notmatch 'stream-rate-limit-mw') { Write-Error "--dump-nodes 未输出限流节点"; exit 1 }
+          if ($dump -notmatch 'v=2\.1\.0') { Write-Error "--dump-nodes 未显示 G4 配置注入的 metadata v=2.1.0"; exit 1 }
+          Write-Host "  [OK] --dump-nodes: 节点归纳 + G4 metadata 注入正常"
+
+          # 2. G6 经验命令在 AOT 下可用（H₀ 基线 = 30）
+          $round = & $exe experience round 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) { Write-Error "experience round 退出码 $LASTEXITCODE"; exit 1 }
+          if ($round -notmatch 'H₀' -or $round -notmatch 'max-requests=30') {
+            Write-Error "experience round 未回到 H₀ 基线: $round"; exit 1
+          }
+          Write-Host "  [OK] experience round: G6 H₀ 重置红线在 AOT 下成立"
+
+          # 3. TASK098 融合：Probe 行为门禁在 AOT 下可用（真实限流器 → H₀ allow=30/60）
+          $probe = & $exe probe 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) { Write-Error "probe 退出码 $LASTEXITCODE"; exit 1 }
+          if ($probe -notmatch 'allow=30' -or $probe -notmatch 'deny=30') {
+            Write-Error "probe 未产出 H₀ 真实行为指纹: $probe"; exit 1
+          }
+          Write-Host "  [OK] probe: TASK098 行为门禁在 AOT 下产出真实限流指纹"
+
+          # 4. 工具面与仓库清单一致：期望值从 cli_groups.yaml 现算，工具增删不再改 CI
+          $tree = & $exe tool tree 2>&1 | Out-String
+          $groupsYaml = Get-Content "resources/tools/cli_groups.yaml" -Raw
+          $expectedGroups = ([regex]::Matches($groupsYaml, '(?m)^  - id:\s*\S+')).Count
+          $expectedTools = 0
+          foreach ($match in [regex]::Matches($groupsYaml, '(?m)^    tools:\s*(\d+)')) {
+            $expectedTools += [int]$match.Groups[1].Value
+          }
+          if ($expectedGroups -eq 0 -or $expectedTools -eq 0) {
+            Write-Error "cli_groups.yaml 解析失败（组数=$expectedGroups 工具数=$expectedTools）"; exit 1
+          }
+          if ($tree -notmatch "共\s*$($expectedGroups)\s*组\s*/\s*$($expectedTools)\s*个工具") {
+            Write-Error "tool tree 未与 cli_groups.yaml 对齐（期望 $($expectedGroups) 组 / $($expectedTools) 工具）: $tree"; exit 1
+          }
+          Write-Host "  [OK] tool tree: $expectedGroups 组 / $expectedTools 工具，与 cli_groups.yaml 一致"
+
+          # 5. jcc-gh 独立运行时：RTR 发布目录含 jcc-gh.exe 时必须能启动并初始化分组
+          $ghExe = Join-Path $dir "jcc-gh.exe"
+          if (Test-Path $ghExe) {
+            $ghVersion = & $ghExe --version 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) { Write-Error "jcc-gh --version 退出码 $LASTEXITCODE"; exit 1 }
+            if ($ghVersion -notmatch 'jcc gh \(jcc-gh\)') { Write-Error "jcc-gh --version 输出异常: $ghVersion"; exit 1 }
+            $ghHelp = & $ghExe pr --help 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) { Write-Error "jcc-gh pr --help 退出码 $LASTEXITCODE"; exit 1 }
+            if ($ghHelp -notmatch '分组: pr') { Write-Error "jcc-gh pr --help 输出异常: $ghHelp"; exit 1 }
+            Write-Host "  [OK] jcc-gh: 发布包内独立运行时可用"
+          }
+
+      # ADR0132「AOT 体积/启动收益待 CI 补测」：本机无 advapi32.lib 无法链接 AOT，
+      # 启动耗时只能在此（windows-latest + Release publish 产物）实测。
+      # 只测量记录、不设性能硬门禁 —— 首次补测无基线，贸然设阈值会让 daily 变红；
+      # --budget-ms 10000 仅作卡死保护。GUI 宿主产物无 jcc.exe，跳过。
+      - name: Measure startup (AOT vs RTR)
+        if: inputs.measure_startup
+        shell: pwsh
+        env:
+          PROJECT_NAME: ${{ inputs.project_name }}
+        run: |
+          $exe = Join-Path "publish/$env:PROJECT_NAME" "jcc.exe"
+          if (-not (Test-Path $exe)) { Write-Error "找不到 $exe"; exit 1 }
+          # 预热一轮：排除首次 DLL/页缓存冷启动的极端值，与 ADR0186 的 p95 口径一致。
+          & $exe --version | Out-Null
+          Write-Host "=== 启动耗时实测: $($env:PROJECT_NAME) (jcc.exe --version, 20 轮冷启动) ==="
+          python non_deliverables_tools/scripts/Measure-TestStartup.py `
+            --exe "$exe" `
+            --suite "$($env:PROJECT_NAME)" `
+            --case=--version `
+            --runs 20 `
+            --budget-ms 10000 `
+            --raw-args --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: publish/${{ inputs.project_name }}/
+          retention-days: ${{ inputs.retention_days }}
+          if-no-files-found: error

@@ -13,15 +13,17 @@
 #
 # 用法: pwsh non_deliverables_tools/scripts/Deploy-JccDev.ps1 [-SkipBuild] [-Configuration Debug]
 #                                       [-Branch dev] [-RetireOld]
-#   -RetireOld  切指针后清理未被任何进程占用的旧版本目录（保留当前版本）。
+#   -RetireOld  切指针后清理旧版本目录（保留当前 + 最近 N 个，跳过仍被占用者）。
+#   -KeepVersions 保留的最近版本数（默认 2：当前 + 1 个前版本，护住长驻 watch）。
 # 退出码: 0=成功; 1=编译/装配/验证失败
 # ADR: 0132（部署流程与卫星项目遗漏），0157（工具节点布局）
-# TASK: 0298（无缝升级）
+# TASK: 0298（无缝升级），0299 后续批次（RetireOld 误删被占用版本修复）
 param(
     [switch]$SkipBuild,
     [string]$Configuration = "Debug",
     [string]$Branch = "dev",
-    [switch]$RetireOld
+    [switch]$RetireOld,
+    [int]$KeepVersions = 2
 )
 
 $ErrorActionPreference = "Stop"
@@ -401,21 +403,20 @@ if ($needSwitch) {
 # ── 可选：清理未占用的旧版本目录 ──────────────────────────────────────
 if ($RetireOld) {
     Write-Host "==> 清理未占用的旧版本..." -ForegroundColor Cyan
-    $currentFull = [System.IO.Path]::GetFullPath($deployDir)
-    # 被占用判据：任何 jcc / jcc-gh / jcchub 进程的主模块落在版本目录内。
-    $inUsePrefixes = @()
-    foreach ($procName in @('jcc', 'jcc-gh', 'jcchub')) {
-        foreach ($proc in Get-Process -Name $procName -ErrorAction SilentlyContinue) {
-            try {
-                $mainModule = $proc.MainModule
-                $mod = if ($null -ne $mainModule) { $mainModule.FileName } else { $null }
-                if ($mod) {
-                    $dir = [System.IO.Path]::GetDirectoryName($mod)
-                    if ($dir) { $inUsePrefixes += ([System.IO.Path]::GetFullPath($dir).TrimEnd('\') + '\') }
-                }
-            } catch { <# 无权读取主模块： conservative 跳过，视为占用 #> }
-        }
+    # 占用判据（两条防线，缺一不可）：
+    # 1) 时间保护：长驻 watch 加载的是「切指针那一刻的当前版本」。进程经 junction 启动，
+    #    升级后 MainModule/Modules 的路径字符串已是 dev\（指向新版本），无法反推启动时
+    #    究竟绑定哪个物理版本——路径信息在切 junction 时丢失。因此按「最近 N 个版本」
+    #    保护，覆盖所有可能仍在运行的长任务，这是主防线。
+    # 2) 独占预检：挡第三方进程/调试器持有的文件句柄（见 Test-DirectoryFullyFree）。
+    #    注意 DLL 映射后 Windows 关闭文件句柄，独占探测对映射本身无效——这正是 (1) 存在的理由。
+    $allVersions = @(Get-ChildItem $releasesRoot -Directory | Sort-Object LastWriteTime -Descending)
+    $protectedFull = @()
+    $keep = [Math]::Max(1, $KeepVersions)
+    for ($i = 0; $i -lt [Math]::Min($keep, $allVersions.Count); $i++) {
+        $protectedFull += [System.IO.Path]::GetFullPath($allVersions[$i].FullName)
     }
+    Write-Host "  保护最近 $($protectedFull.Count) 个版本（含当前，护住长驻任务）" -ForegroundColor DarkGray
     # 预检：整目录所有文件都能独占打开才允许删。
     # 不能只靠「进程主模块落在目录内」判占用：被映射的 DLL 可能由 ShellExecute 启动的
     # 第三方进程、调试器或另一个用户会话持有，进程名不在白名单里。
@@ -437,15 +438,10 @@ if ($RetireOld) {
     }
 
     $retired = 0
-    foreach ($rel in Get-ChildItem $releasesRoot -Directory) {
+    foreach ($rel in $allVersions) {
         $relFull = [System.IO.Path]::GetFullPath($rel.FullName)
-        if ([string]::Equals($relFull, $currentFull, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
-        $occupied = $false
-        foreach ($prefix in $inUsePrefixes) {
-            if ($relFull.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) { $occupied = $true; break }
-        }
-        if ($occupied) {
-            Write-Host "  跳过（进程主模块占用）: $($rel.Name)" -ForegroundColor DarkGray
+        if ($protectedFull -contains $relFull) {
+            Write-Host "  跳过（最近版本，护住可能的长驻任务）: $($rel.Name)" -ForegroundColor DarkGray
             continue
         }
         if (-not (Test-DirectoryFullyFree -Dir $rel.FullName)) {

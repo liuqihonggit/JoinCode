@@ -50,4 +50,16 @@ public class JccEndpointsTest {
     public void AnthropicApiBase_TrimEnd_ShouldBeNoSlash() {
         JccEndpoints.AnthropicApiBase.TrimEnd('/').Should().Be("https://api.anthropic.com");
     }
+
+    [Fact]
+    public void UpdateManifestUrl_Default_PointsToGitHubLatestReleaseManifestAsset() {
+        var previous = Environment.GetEnvironmentVariable("JCC_UPDATE_MANIFEST_URL");
+        try {
+            Environment.SetEnvironmentVariable("JCC_UPDATE_MANIFEST_URL", null);
+            JccEndpointsResolver.UpdateManifestUrl
+                .Should().Be($"{JccEndpointsResolver.ReleasesPageUrl}/latest/download/manifest.json");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_UPDATE_MANIFEST_URL", previous);
+        }
+    }
 }

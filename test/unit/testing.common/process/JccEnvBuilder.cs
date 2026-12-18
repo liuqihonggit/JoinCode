@@ -51,6 +51,8 @@ public sealed class JccEnvBuilder {
         // D-ToT 前置检查在 E2E 的 fixture 目录下每轮最多耗 6s 预算且无业务断言覆盖；
         // 由单元测试覆盖该中间件，E2E 默认关闭以消除多轮用例的固定空转。
         _env["JCC_DTOT"] = "0";
+        // 启动更新检查会访问公网 GitHub Release（默认清单地址）；E2E 默认关闭，避免引入公网依赖与启动噪音。
+        _env["JCC_UPDATE_CHECK"] = "0";
     }
 
     private static (string ProviderValue, string ModelId, string ApiKeyEnvVar) ResolveVendor(VendorKind vendor) {

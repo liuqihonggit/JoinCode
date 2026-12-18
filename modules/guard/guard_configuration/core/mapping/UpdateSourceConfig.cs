@@ -20,19 +20,19 @@ public sealed class UpdateSourceConfig {
     public string? ManifestUrl { get; init; }
 
     /// <summary>
-    /// 是否自动下载安装 — false=仅通知有更新，true=自动下载+替换+提示重启
+    /// 是否自动下载安装 — false=仅通知有更新，true=启动检查发现更新后自动下载+替换（下次启动生效，ADR 0226）
     /// </summary>
     [JsonPropertyName("autoUpdate")]
     public bool AutoUpdate { get; init; }
 
     /// <summary>
-    /// 启动时是否检查更新
+    /// 启动时是否后台检查更新（功能总闸 JCC_UPDATE_CHECK 之外的用户级开关）
     /// </summary>
     [JsonPropertyName("checkOnStartup")]
     public bool CheckOnStartup { get; init; } = true;
 
     /// <summary>
-    /// 检查间隔（小时）— 24 表示每 24 小时最多检查一次
+    /// 检查间隔（小时）— 24 表示每 24 小时最多检查一次；0 或负数表示每次打开都检查
     /// </summary>
     [JsonPropertyName("checkIntervalHours")]
     public int CheckIntervalHours { get; init; } = 24;

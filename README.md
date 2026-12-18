@@ -82,6 +82,32 @@ dotnet build build/sln/JoinCode.slnx -c Release --no-incremental
 
 Output: `artifacts/bin/JoinCode/Release/net10.0/jcc.exe`
 
+### Release
+
+The single source of truth for the release version is `version.props` (`VersionPrefix`), imported
+by both the root `Directory.Build.props` and `native_tui/Directory.Build.props`. Bump that one
+value, merge to `main`, then run the **Release** workflow (`workflow_dispatch`; leave `tag` empty
+to auto-generate `vX.Y.Z` from `VersionPrefix`). Alternatively push a matching `vX.Y.Z` tag on a
+`main` commit yourself — the preflight gate fails the release if the tag does not equal
+`version.props`' `VersionPrefix`.
+
+The workflow (`release.yml`) runs preflight (version gate + tag must be a `main` ancestor) →
+build (calls `.github/workflows/aot-publish.yml`, the same AOT build + verification used by
+`daily-aot-publish`, and `jcc --version` must equal the tag) → publish. NativeAOT `jcc.exe` +
+`jcchub.exe` and an update `manifest.json` are attached to a GitHub Release; build failures never
+produce a release.
+
+```powershell
+# after editing version.props:
+git tag v1.2.3 && git push origin v1.2.3   # optional manual path; must equal VersionPrefix
+```
+
+On startup, `jcc` checks `releases/latest/download/manifest.json` in the background once per
+24h by default (`update.checkIntervalHours: 0` = every start). `update.autoUpdate: true`
+downloads and replaces `jcc.exe` automatically (takes effect on next start); otherwise it only
+notices you to run `/upgrade`. `JCC_UPDATE_CHECK=0` or `update.checkOnStartup: false` turns
+the startup check off.
+
 ### Configure — 3 steps, no file editing
 
 `jcc` starts a local multi-agent Hub (`jcchub.exe`, `http://localhost:3457`) on first run and

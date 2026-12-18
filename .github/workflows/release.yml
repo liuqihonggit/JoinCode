@@ -1,0 +1,204 @@
+name: Release (GitHub Release + Update Manifest)
+
+# ADR 0226 — 单一版本源：仓库根 version.props 的 VersionPrefix（经 MSBuild 求值即 jcc 版本）。
+#   push tag v*（必须等于 VersionPrefix）或 workflow_dispatch（tag 留空 = 按 VersionPrefix 自动生成 vX.Y.Z）
+#   → preflight（读 version.props + 校验/派生 tag + tag 必须是 main 祖先）
+#   → build（调用 reusable aot-publish.yml，与 daily-aot-publish 共用同一套 AOT 构建+验证）
+#   → publish（build 成功才下载产物、生成 manifest.json、gh release create/upload）。
+# 客户端默认从 https://github.com/<owner>/<repo>/releases/latest/download/manifest.json 读取清单做自更新。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '可选：vX.Y.Z。留空=按 version.props 的 VersionPrefix 自动生成 tag；填写则必须等于 VersionPrefix'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: true
+  NUGET_XMLDOC_MODE: skip
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  preflight:
+    name: Preflight (version + tag on main)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          fetch-depth: 0
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: 'global.json'
+
+      - name: Read jcc version (version.props single source)
+        id: repo
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $raw = dotnet msbuild modules/apps/cli/JoinCode.csproj -nologo -getProperty:Version -getProperty:VersionPrefix -getProperty:VersionSuffix
+          if ($LASTEXITCODE -ne 0) { Write-Error 'dotnet msbuild 读取 jcc 版本失败'; exit 1 }
+          $ms = $raw | ConvertFrom-Json
+          $version = "$($ms.Properties.Version)".Trim()
+          $prefix = "$($ms.Properties.VersionPrefix)".Trim()
+          $suffix = "$($ms.Properties.VersionSuffix)".Trim()
+          if ($suffix) {
+            Write-Error "jcc 版本带 VersionSuffix（$version）— 发布只接受纯 X.Y.Z，请去掉 VersionSuffix"
+            exit 1
+          }
+          if ($version -ne $prefix -or $version -notmatch '^\d+\.\d+\.\d+$') {
+            Write-Error "version.props 求值异常：Version=$version VersionPrefix=$prefix（期望 X.Y.Z）"
+            exit 1
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "[OK] jcc 版本（version.props）= $version"
+
+      - name: Resolve tag and require tag version == jcc version
+        id: version
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REPO_VERSION: ${{ steps.repo.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:EVENT_NAME -eq 'workflow_dispatch') {
+            $tag = if ("$($env:INPUT_TAG)".Trim()) { "$($env:INPUT_TAG)".Trim() } else { "v$($env:REPO_VERSION)" }
+          } else {
+            $tag = $env:REF_NAME
+          }
+          $tag = "$tag".Trim()
+          if ($tag -notmatch '^v?(\d+\.\d+\.\d+)$') {
+            Write-Error "非法 tag '$tag' — 期望 vX.Y.Z（纯数字三段版本，不带后缀）"
+            exit 1
+          }
+          $version = $Matches[1]
+          if ($version -ne $env:REPO_VERSION) {
+            Write-Error "版本错位：tag=$version ≠ jcc 版本（version.props VersionPrefix）=$($env:REPO_VERSION) — 请改 version.props 后重试，不要单独改 tag"
+            exit 1
+          }
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "[OK] tag 版本与 jcc 版本吻合: tag=v$version jcc=$($env:REPO_VERSION)"
+
+      - name: Require tag commit on main
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git fetch --no-tags origin main
+          if ($LASTEXITCODE -ne 0) { Write-Error "git fetch origin main 失败"; exit 1 }
+          git merge-base --is-ancestor HEAD FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "tag commit 不在 main 祖先链上 — 发布必须打自 main 已合入的提交"
+            exit 1
+          }
+          Write-Host "[OK] tag commit $(git rev-parse --short HEAD) 是 main 的祖先"
+
+  build:
+    name: Build jcc + jcchub (reusable AOT)
+    needs: preflight
+    uses: ./.github/workflows/aot-publish.yml
+    with:
+      project_path: modules/apps/cli/JoinCode.csproj
+      project_name: jcc-aot
+      artifact_name: jcc-aot-release
+      mode: aot
+      version: ${{ needs.preflight.outputs.version }}
+      with_hub: true
+      verify: release
+      measure_startup: false
+      retention_days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: [preflight, build]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download built payload
+        uses: actions/download-artifact@v7
+        with:
+          name: jcc-aot-release
+          path: publish/win-x64
+
+      - name: Generate manifest.json
+        shell: pwsh
+        env:
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:VERSION
+          $tag = $env:TAG
+          $exe = 'publish/win-x64/jcc.exe'
+          if (-not (Test-Path $exe)) { Write-Error "缺少 $exe"; exit 1 }
+          if (-not (Test-Path 'publish/win-x64/jcchub.exe')) { Write-Error '缺少 jcchub.exe'; exit 1 }
+          $sha256 = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sizeBytes = (Get-Item $exe).Length
+          $repo = $env:REPO
+          $release = [ordered]@{
+            version      = $version
+            downloadUrl  = 'jcc.exe'
+            sha256       = $sha256
+            sizeBytes    = $sizeBytes
+            releaseNotes = "JoinCode $version — https://github.com/$repo/releases/tag/$tag"
+            publishedAt  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+          }
+          $manifest = [ordered]@{
+            latestVersion = $version
+            channel       = 'stable'
+            releases      = @($release)
+          }
+          $json = $manifest | ConvertTo-Json -Depth 6
+          Set-Content -Path 'publish/manifest.json' -Value $json -Encoding utf8
+          $parsed = Get-Content 'publish/manifest.json' -Raw | ConvertFrom-Json
+          if ($parsed.latestVersion -ne $version) { Write-Error 'manifest latestVersion 校验失败'; exit 1 }
+          if (@($parsed.releases).Count -ne 1) { Write-Error 'manifest releases 必须是数组且含 1 项'; exit 1 }
+          if ($parsed.releases[0].sha256 -ne $sha256) { Write-Error 'manifest sha256 校验失败'; exit 1 }
+          Write-Host "sha256=$sha256 sizeBytes=$sizeBytes"
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:TAG
+          $version = $env:VERSION
+          $assets = @('publish/win-x64/jcc.exe', 'publish/win-x64/jcchub.exe', 'publish/manifest.json')
+          $null = gh release view $tag --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag 已存在 — 覆盖上传资产"
+            gh release upload $tag @assets --clobber
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          } else {
+            gh release create $tag @assets `
+              --title "JoinCode $version" `
+              --notes "JoinCode $version — NativeAOT win-x64 (jcc.exe + jcchub.exe) 与自更新清单 manifest.json。" `
+              --target "$env:GITHUB_SHA" `
+              --latest
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          Write-Host "[OK] GitHub Release $tag 已发布"

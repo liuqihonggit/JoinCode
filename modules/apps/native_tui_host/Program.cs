@@ -551,6 +551,21 @@ public static class Program {
         if (session.ShouldRefreshModelsAtStartup) {
             _ = Task.Run(() => session.RefreshHubSessionAsync(waitForModels: true));
         }
+        // ADR 0226 — 启动后台更新检查（CLI 主入口已启动）：完成后以系统旁白提示
+        if (IO.Services.Update.UpdateStartupCheck.CurrentBackgroundTask is { } updateTask) {
+            _ = NotifyUpdateCheckAsync(session, updateTask);
+        }
+    }
+
+    private static async Task NotifyUpdateCheckAsync(EngineSession session, Task<IO.Services.Update.UpdateCheckOutcome> task) {
+        try {
+            var outcome = await task.ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(outcome.Message)) {
+                session.Client.Enqueue(new BridgeEvent.SystemNotice(outcome.Message));
+            }
+        } catch (Exception ex) {
+            Diag.WriteLine($"[UPDATE] 提示展示失败: {ex.Message}");
+        }
     }
 
     private static async Task WaitEngineLoadAsync(Task engineLoadTask) {

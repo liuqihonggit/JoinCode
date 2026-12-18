@@ -75,4 +75,68 @@ public sealed class UpdateSourceConfigTests {
         config.CheckIntervalHours.Should().Be(24);
         config.Channel.Should().Be("stable");
     }
+
+    [Fact]
+    public void Resolve_SettingsValues_UsedWhenNoEnv() {
+        using var env = ClearUpdateEnv();
+        var settings = new SettingsJson {
+            Update = new UpdateSourceConfig {
+                SourceType = "local",
+                ManifestUrl = "https://updates.example/manifest.json",
+                Channel = "beta",
+                AutoUpdate = true,
+                CheckOnStartup = false,
+                CheckIntervalHours = 0,
+            },
+        };
+
+        var resolved = UpdateSourceConfigResolver.Resolve(settings);
+
+        resolved.SourceType.Should().Be("local");
+        resolved.ManifestUrl.Should().Be("https://updates.example/manifest.json");
+        resolved.Channel.Should().Be("beta");
+        resolved.AutoUpdate.Should().BeTrue();
+        resolved.CheckOnStartup.Should().BeFalse();
+        resolved.CheckIntervalHours.Should().Be(0);
+    }
+
+    [Fact]
+    public void Resolve_EnvOverridesSettings() {
+        using var env = ClearUpdateEnv();
+        env.Add("JCC_UPDATE_SOURCE_TYPE", "api");
+        env.Add("JCC_UPDATE_MANIFEST_URL", "https://env.example/manifest.json");
+        env.Add("JCC_UPDATE_CHANNEL", "canary");
+        var settings = new SettingsJson {
+            Update = new UpdateSourceConfig {
+                SourceType = "local",
+                ManifestUrl = "https://updates.example/manifest.json",
+                Channel = "beta",
+            },
+        };
+
+        var resolved = UpdateSourceConfigResolver.Resolve(settings);
+
+        resolved.SourceType.Should().Be("api");
+        resolved.ManifestUrl.Should().Be("https://env.example/manifest.json");
+        resolved.Channel.Should().Be("canary");
+    }
+
+    [Fact]
+    public void Resolve_NoSettingsOrEnv_ReturnsDefaults() {
+        using var env = ClearUpdateEnv();
+
+        var resolved = UpdateSourceConfigResolver.Resolve(null);
+
+        resolved.SourceType.Should().Be("static");
+        resolved.ManifestUrl.Should().BeNull();
+        resolved.Channel.Should().Be("stable");
+        resolved.AutoUpdate.Should().BeFalse();
+        resolved.CheckOnStartup.Should().BeTrue();
+        resolved.CheckIntervalHours.Should().Be(24);
+    }
+
+    private static EnvVarScope ClearUpdateEnv() =>
+        EnvVarScope.Set("JCC_UPDATE_SOURCE_TYPE", null)
+            .Add("JCC_UPDATE_MANIFEST_URL", null)
+            .Add("JCC_UPDATE_CHANNEL", null);
 }

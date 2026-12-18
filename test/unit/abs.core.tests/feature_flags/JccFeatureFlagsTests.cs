@@ -69,4 +69,14 @@ public sealed class JccFeatureFlagsTests {
         var act = () => JccFeatureFlags.IsEnabled((JccFeatureFlag)999);
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
+
+    [Fact]
+    public void UpdateCheck_Unset_DefaultEnabled() {
+        WithEnv("JCC_UPDATE_CHECK", null, () => JccFeatureFlags.UpdateCheckEnabled.Should().BeTrue());
+    }
+
+    [Fact]
+    public void UpdateCheck_Zero_Disables() {
+        WithEnv("JCC_UPDATE_CHECK", "0", () => JccFeatureFlags.UpdateCheckEnabled.Should().BeFalse());
+    }
 }

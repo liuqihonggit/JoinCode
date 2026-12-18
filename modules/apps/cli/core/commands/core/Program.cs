@@ -124,6 +124,9 @@ partial class Program {
         await using var hubAgent = await HubLaunchCoordinator.RegisterHubAgentAsync(options, fs).ConfigureAwait(false);
         swHubReg?.Stop();
 
+        // ADR 0226: 启动后台更新检查（不阻塞启动；总闸 JCC_UPDATE_CHECK + settings.update，默认 24h 一次）
+        StartBackgroundUpdateCheck(fs);
+
         // ADR 0149: 默认(非非交互)→ TUI, 非交互(-p)→ NonInteractiveModeRunner
         if (!options.IsNonInteractiveMode) return await NativeTui.Host.Program.RunInteractiveAsync().ConfigureAwait(false);
         var swSession = PerfTimer.Start("CreateCliSessionAsync");
@@ -140,6 +143,7 @@ partial class Program {
         var swDrain = PerfTimer.Start("DrainBackgroundWorkAsync");
         await Entry.NonInteractiveModeRunner.DrainBackgroundWorkAsync(host.Services).ConfigureAwait(false);
         swDrain?.Stop();
+        await ReportBackgroundUpdateCheckAsync().ConfigureAwait(false);
         swTotal?.Stop();
         return exitCode;
     }

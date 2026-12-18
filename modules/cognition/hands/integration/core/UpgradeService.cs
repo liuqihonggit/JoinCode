@@ -2,7 +2,7 @@ namespace IO.Services;
 
 /// <summary>
 /// 升级服务 — 版本检查 + 下载更新 + 应用更新（原子替换）
-/// 当注入 IUpdateSource 时走更新源路径；否则回退到 GitHub API 仅做版本检查
+/// 未显式注入 IUpdateSource 时，按 settings.yml 的 update 节点（环境变量覆盖）懒加载更新源（ADR 0226）
 /// > ADR: 0064
 /// </summary>
 public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
@@ -10,9 +10,12 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
     private readonly string _repoOwner;
     private readonly string _repoName;
     private readonly IUpdateSource? _updateSource;
+    private readonly UpdateSourceConfig? _updateSourceConfig;
     private readonly IFileSystem _fs;
     private readonly IDownloader? _downloader;
     private readonly ILogger<UpgradeService>? _logger;
+    private IUpdateSource? _resolvedUpdateSource;
+    private bool _updateSourceResolved;
     private Version? _cachedLatest;
 
     /// <summary>
@@ -22,8 +25,8 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
     /// <param name="fs">文件系统抽象</param>
     /// <param name="repoOwner">GitHub 仓库所有者，缺省回退到默认仓库</param>
     /// <param name="repoName">GitHub 仓库名称，缺省回退到默认仓库</param>
-    /// <param name="updateSource">更新源，缺省时从配置或环境变量创建</param>
-    /// <param name="updateSourceConfig">更新源配置，缺省时从环境变量读取</param>
+    /// <param name="updateSource">更新源（显式注入，测试/特殊场景用）</param>
+    /// <param name="updateSourceConfig">更新源配置（显式注入；缺省按 settings.yml + 环境变量解析）</param>
     /// <param name="downloader">多线程分片下载器(可选,DI 注入;未注入时回退单线程流式)</param>
     /// <param name="logger">日志记录器</param>
     public UpgradeService(
@@ -39,42 +42,30 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
         _fs = fs ?? throw new ArgumentNullException(nameof(fs));
         _repoOwner = repoOwner ?? JccEndpointsResolver.RepoOwner;
         _repoName = repoName ?? JccEndpointsResolver.RepoName;
-        _updateSource = updateSource ?? CreateUpdateSourceFromConfig(updateSourceConfig, httpClient, fs, logger);
+        _updateSource = updateSource;
+        _updateSourceConfig = updateSourceConfig;
         _downloader = downloader;
         _logger = logger;
     }
 
     /// <summary>
-    /// 从配置创建 IUpdateSource — 优先用传入的 config，回退到环境变量
+    /// 解析更新源 — 显式注入优先；否则按 settings.yml 的 update 节点（环境变量覆盖）懒创建并缓存
     /// </summary>
-    private static IUpdateSource? CreateUpdateSourceFromConfig(
-        UpdateSourceConfig? config,
-        HttpClient httpClient,
-        IFileSystem fs,
-        ILogger? logger) {
-        var effectiveConfig = config ?? CreateConfigFromEnv();
-        if (effectiveConfig is null) return null;
+    private async Task<IUpdateSource?> GetUpdateSourceAsync(CancellationToken ct) {
+        if (_updateSource is not null) return _updateSource;
+        if (_updateSourceResolved) return _resolvedUpdateSource;
 
+        IUpdateSource? created = null;
         try {
-            return UpdateSourceFactory.Create(effectiveConfig, httpClient, fs, logger);
-        } catch {
-            return null;
+            var config = _updateSourceConfig
+                ?? await UpdateSourceConfigResolver.ResolveAsync(_fs, ct).ConfigureAwait(false);
+            created = UpdateSourceFactory.Create(config, _httpClient, _fs, _logger);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            _logger?.LogWarning(ex, "UpgradeService: 创建更新源失败，视为未配置更新源");
         }
-    }
-
-    /// <summary>
-    /// 从环境变量创建 UpdateSourceConfig — JCC_UPDATE_SOURCE_TYPE + JCC_UPDATE_MANIFEST_URL
-    /// </summary>
-
-    private static UpdateSourceConfig? CreateConfigFromEnv() {
-        var sourceTypeEnv = Environment.GetEnvironmentVariable(JccEnvVar.UpdateSourceType.ToValue());
-        if (string.IsNullOrEmpty(sourceTypeEnv)) return null;
-
-        return new UpdateSourceConfig {
-            SourceType = sourceTypeEnv,
-            ManifestUrl = Environment.GetEnvironmentVariable(JccEnvVar.UpdateManifestUrl.ToValue()),
-            Channel = Environment.GetEnvironmentVariable(JccEnvVar.UpdateChannel.ToValue()) ?? "stable",
-        };
+        _resolvedUpdateSource = created;
+        _updateSourceResolved = true;
+        return created;
     }
 
     /// <summary>
@@ -93,8 +84,9 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
     public async Task<Version?> GetLatestVersionAsync(CancellationToken ct = default) {
         if (_cachedLatest != null) return _cachedLatest;
 
-        if (_updateSource is not null) {
-            var manifest = await _updateSource.GetManifestAsync(ct).ConfigureAwait(false);
+        var updateSource = await GetUpdateSourceAsync(ct).ConfigureAwait(false);
+        if (updateSource is not null) {
+            var manifest = await updateSource.GetManifestAsync(ct).ConfigureAwait(false);
             if (manifest is not null && Version.TryParse(manifest.LatestVersion, out var version)) {
                 _cachedLatest = version;
                 return version;
@@ -139,13 +131,14 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
 
     /// <inheritdoc/>
     public async Task<UpdateManifestEntry?> GetUpdateEntryAsync(CancellationToken ct = default) {
-        if (_updateSource is null) {
-            _logger?.LogDebug("UpgradeService: 未注入 IUpdateSource，无法获取更新条目");
+        var updateSource = await GetUpdateSourceAsync(ct).ConfigureAwait(false);
+        if (updateSource is null) {
+            _logger?.LogDebug("UpgradeService: 无可用更新源，无法获取更新条目");
             return null;
         }
 
         try {
-            var manifest = await _updateSource.GetManifestAsync(ct).ConfigureAwait(false);
+            var manifest = await updateSource.GetManifestAsync(ct).ConfigureAwait(false);
             if (manifest is null || manifest.Releases.Count == 0)
                 return null;
 
@@ -171,7 +164,8 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
         UpdateManifestEntry entry,
         IProgress<UpdateDownloadProgress>? progress = null,
         CancellationToken ct = default) {
-        if (_updateSource is null)
+        var updateSource = await GetUpdateSourceAsync(ct).ConfigureAwait(false);
+        if (updateSource is null)
             return UpdateResult.Failed("未注入 IUpdateSource，无法下载更新");
 
         try {
@@ -179,13 +173,13 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
             _fs.CreateDirectory(tempDir);
             var downloadedPath = _fs.CombinePath(tempDir, $"{BrandConstants.CliCommandName}.exe.new");
 
-            var downloadUrl = await _updateSource.GetDownloadUrlAsync(entry, ct).ConfigureAwait(false);
+            var downloadUrl = await updateSource.GetDownloadUrlAsync(entry, ct).ConfigureAwait(false);
             long totalRead;
 
             if (_downloader is not null && !string.IsNullOrEmpty(downloadUrl))
                 totalRead = await DownloadWithDownloaderAsync(downloadUrl, downloadedPath, entry, progress, ct).ConfigureAwait(false);
             else
-                totalRead = await DownloadFromStreamAsync(entry, downloadedPath, progress, ct).ConfigureAwait(false);
+                totalRead = await DownloadFromStreamAsync(updateSource, entry, downloadedPath, progress, ct).ConfigureAwait(false);
 
             var actualHash = await ComputeSha256Async(downloadedPath, ct).ConfigureAwait(false);
             if (!string.Equals(actualHash, entry.Sha256, StringComparison.OrdinalIgnoreCase)) {
@@ -224,10 +218,9 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
     /// </summary>
 
     private async Task<long> DownloadFromStreamAsync(
-        UpdateManifestEntry entry, string downloadedPath,
+        IUpdateSource updateSource, UpdateManifestEntry entry, string downloadedPath,
         IProgress<UpdateDownloadProgress>? progress, CancellationToken ct) {
         long totalRead = 0;
-        var updateSource = _updateSource ?? throw new InvalidOperationException("更新源未配置");
         await using var sourceStream = await updateSource.DownloadAsync(entry, progress, ct).ConfigureAwait(false);
         await using var fileStream = _fs.Open(downloadedPath, FileMode.Create);
 

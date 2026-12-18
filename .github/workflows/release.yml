@@ -39,6 +39,11 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && format('refs/tags/{0}', inputs.tag) || github.ref }}
           fetch-depth: 0
 
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: 'global.json'
+
       - name: Resolve and validate version
         id: version
         shell: pwsh
@@ -50,14 +55,35 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = if ($env:EVENT_NAME -eq 'workflow_dispatch') { $env:INPUT_TAG } else { $env:REF_NAME }
           $tag = "$tag".Trim()
-          if ($tag -notmatch '^v?(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') {
-            Write-Error "非法 tag '$tag' — 期望 vX.Y.Z 或 vX.Y.Z-suffix"
+          if ($tag -notmatch '^v?(\d+\.\d+\.\d+)$') {
+            Write-Error "非法 tag '$tag' — 期望 vX.Y.Z（纯数字三段版本，不带后缀）"
             exit 1
           }
           $version = $Matches[1]
           "tag=v$version" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
           Write-Host "tag=v$version version=$version"
+
+      - name: Require tag version == jcc version (Directory.Build.props)
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $raw = dotnet msbuild modules/apps/cli/JoinCode.csproj -nologo -getProperty:Version -getProperty:VersionPrefix -getProperty:VersionSuffix
+          if ($LASTEXITCODE -ne 0) { Write-Error 'dotnet msbuild 读取 jcc 版本失败'; exit 1 }
+          $ms = $raw | ConvertFrom-Json
+          $repoVersion = "$($ms.Properties.Version)".Trim()
+          $suffix = "$($ms.Properties.VersionSuffix)".Trim()
+          if ($suffix) {
+            Write-Error "jcc 版本带 VersionSuffix（$repoVersion）— 发布 tag 只接受纯 X.Y.Z，请去掉 VersionSuffix"
+            exit 1
+          }
+          if ($repoVersion -ne $env:EXPECTED_VERSION) {
+            Write-Error "版本错位：tag=$($env:EXPECTED_VERSION) ≠ jcc 版本（Directory.Build.props VersionPrefix）=$repoVersion — 请先同步版本号再打 tag"
+            exit 1
+          }
+          Write-Host "[OK] tag 版本与 jcc 版本吻合: $repoVersion"
 
       - name: Require tag commit on main
         shell: pwsh

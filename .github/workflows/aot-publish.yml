@@ -87,7 +87,7 @@ jobs:
           PROJECT_PATH: ${{ inputs.project_path }}
           PROJECT_NAME: ${{ inputs.project_name }}
           MODE: ${{ inputs.mode }}
-          VERSION: ${{ inputs.version }}
+          TARGET_VERSION: ${{ inputs.version }}
           WITH_HUB: ${{ inputs.with_hub }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -108,8 +108,8 @@ jobs:
           } else {
             $props += @('/p:TrimMode=full', '/p:InvariantGlobalization=true')
           }
-          if ($env:VERSION) {
-            $props += @("/p:Version=$($env:VERSION)", "/p:VersionPrefix=$($env:VERSION)")
+          if ($env:TARGET_VERSION) {
+            $props += @("/p:Version=$($env:TARGET_VERSION)", "/p:VersionPrefix=$($env:TARGET_VERSION)")
           }
           dotnet publish $env:PROJECT_PATH @props
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -153,10 +153,18 @@ jobs:
           $verOut = & $exe --version 2>&1 | Out-String
           Write-Host $verOut
           if ($LASTEXITCODE -ne 0) { Write-Error "jcc --version 退出码 $LASTEXITCODE"; exit 1 }
-          if ($env:EXPECTED_VERSION -and $verOut -notmatch "JoinCode v$([regex]::Escape($env:EXPECTED_VERSION))") {
-            Write-Error "jcc --version 未体现目标版本 $($env:EXPECTED_VERSION)"; exit 1
+          if ($env:EXPECTED_VERSION) {
+            $m = [regex]::Match($verOut, 'JoinCode v(\d+\.\d+\.\d+(?:\.\d+)?)')
+            if (-not $m.Success) { Write-Error "无法从 jcc --version 解析版本号: $verOut"; exit 1 }
+            $actual = $m.Groups[1].Value
+            $expected = $env:EXPECTED_VERSION
+            if ($actual -ne $expected -and $actual -ne "$expected.0") {
+              Write-Error "版本错位：jcc --version=$actual ≠ tag=$expected"; exit 1
+            }
+            Write-Host "[OK] jcc --version 与 tag 吻合: jcc=$actual tag=$expected"
+          } else {
+            Write-Host "[OK] release payload verified (no expected version)"
           }
-          Write-Host "[OK] release payload verified: version=$($env:EXPECTED_VERSION)"
 
       # G7 (TASK097): AOT/RTR 产物启动验证 — 证明 NativeAOT 下节点继承链、G4 metadata、
       # G6 经验命令都真实可用（本机无 Windows SDK 链接库 advapi32.lib，真机 AOT 验证只能在此完成）。

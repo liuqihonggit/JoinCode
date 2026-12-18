@@ -85,10 +85,11 @@ Output: `artifacts/bin/JoinCode/Release/net10.0/jcc.exe`
 ### Release
 
 Pushing a `v*` tag (on a commit that is already on `main`) runs `.github/workflows/release.yml`:
-preflight (version + tag must be a `main` ancestor) → build (calls `.github/workflows/aot-publish.yml`,
-the same AOT build + verification used by `daily-aot-publish`) → publish. NativeAOT `jcc.exe` +
-`jcchub.exe` and an update `manifest.json` are attached to a GitHub Release; build failures never
-produce a release.
+preflight (version must be `vX.Y.Z` and **match the jcc version declared by `Directory.Build.props`
+`VersionPrefix`** — a mismatch fails the release; tag must be a `main` ancestor) → build (calls
+`.github/workflows/aot-publish.yml`, the same AOT build + verification used by `daily-aot-publish`,
+and `jcc --version` must equal the tag) → publish. NativeAOT `jcc.exe` + `jcchub.exe` and an
+update `manifest.json` are attached to a GitHub Release; build failures never produce a release.
 
 ```powershell
 git tag v1.2.3

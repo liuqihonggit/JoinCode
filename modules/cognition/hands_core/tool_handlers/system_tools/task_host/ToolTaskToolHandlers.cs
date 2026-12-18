@@ -11,11 +11,14 @@ public sealed class ToolTaskToolHandlers {
     private static readonly int DefaultPumpMilliseconds = FeatureFlagCatalog.GetInt("ToolTaskToolHandlers.DefaultPumpMilliseconds"); // yaml默认 1_000
 
     private readonly IToolTaskHost _host;
+    private readonly IToolTaskWatchdogMonitor? _watchdog;
 
     /// <summary>构造函数。</summary>
     /// <param name="host">工具任务宿主。</param>
-    public ToolTaskToolHandlers(IToolTaskHost host) {
+    /// <param name="watchdog">看门狗监控（可选；提供健康态/票据展示与确认，ADR 0227）。</param>
+    public ToolTaskToolHandlers(IToolTaskHost host, IToolTaskWatchdogMonitor? watchdog = null) {
         _host = host ?? throw new ArgumentNullException(nameof(host));
+        _watchdog = watchdog;
     }
 
     /// <summary>
@@ -81,6 +84,10 @@ public sealed class ToolTaskToolHandlers {
         if (completion is null)
             return Error($"task_id {task_id} 的完成信号不可用");
 
+        // AI 明确选择等待：若该任务正处于升级票据待确认态，确认动作 wait（ADR 0227）。
+        if (_watchdog?.TryGetTicket(task_id) is { State: ToolTaskEscalationState.AwaitingConfirmation })
+            _watchdog.TryConfirmTicket(task_id, "wait");
+
         var pump = pump_ms is > 0 ? pump_ms.Value : DefaultPumpMilliseconds;
         var slice = Math.Max(1, pump);
         var delay = Task.Delay(TimeSpan.FromMilliseconds(slice), cancellationToken);
@@ -112,7 +119,10 @@ public sealed class ToolTaskToolHandlers {
         if (snapshot.Status != ToolTaskStatus.Running)
             return Task.FromResult(Success($"任务 {task_id} 已是终态（{ToolTaskStatusWords.Panel(snapshot.Status)}），无需取消"));
 
-        return Task.FromResult(_host.TryCancel(task_id)
+        var cancelled = _host.TryCancel(task_id);
+        if (cancelled)
+            _watchdog?.TryConfirmTicket(task_id, "cancel");
+        return Task.FromResult(cancelled
             ? Success($"已取消 {task_id}（{snapshot.ToolName}，已运行 {FormatElapsed(snapshot)}）")
             : Error($"取消 {task_id} 失败：任务可能在取消瞬间已结束，请用 tool_task_wait 确认"));
     }
@@ -140,6 +150,7 @@ public sealed class ToolTaskToolHandlers {
                 .Append("  ").Append(ToolTaskStatusWords.Elapsed(task.Elapsed));
             if (task.Status == ToolTaskStatus.Failed && task.Error is not null)
                 text.Append("  ").Append(task.Error);
+            AppendWatchdogBrief(text, task.TaskId);
         }
         return Task.FromResult(Success(text.ToString()));
     }
@@ -173,8 +184,51 @@ public sealed class ToolTaskToolHandlers {
             : string.Empty;
         return Success(
             $"任务 {snapshot.TaskId}（{Label(snapshot)}）仍在运行（已运行 {FormatElapsed(snapshot)}{waited}）。\n" +
+            WatchdogLine(snapshot.TaskId) +
             $"需要结果用 tool_task_wait task_id=\"{snapshot.TaskId}\"（有界泵送）；或 tool_task_cancel 取消。");
     }
+
+    private void AppendWatchdogBrief(StringBuilder text, string taskId) {
+        if (_watchdog?.TryGetStatus(taskId) is not { } status)
+            return;
+        text.Append("  health=").Append(HealthWord(status.Health));
+        if (status.Ticket is { } ticket) {
+            text.Append("  ticket=").Append(ticket.TicketId)
+                .Append("（").Append(TicketStateWord(ticket.State));
+            if (!string.IsNullOrWhiteSpace(ticket.ConfirmedAction))
+                text.Append("，已确认=").Append(ticket.ConfirmedAction);
+            text.Append("）");
+        }
+        text.Append("  action=").Append(status.RecommendedAction);
+        if (!string.IsNullOrWhiteSpace(status.RecoveryNote))
+            text.Append("  ").Append(status.RecoveryNote);
+    }
+
+    private string WatchdogLine(string taskId) {
+        if (_watchdog?.TryGetStatus(taskId) is not { } status)
+            return string.Empty;
+        var ticket = status.Ticket is { } t
+            ? $"，升级票据 {t.TicketId} 状态 {TicketStateWord(t.State)}" +
+              (string.IsNullOrWhiteSpace(t.ConfirmedAction) ? string.Empty : $"（已确认 {t.ConfirmedAction}）")
+            : string.Empty;
+        var recovery = string.IsNullOrWhiteSpace(status.RecoveryNote) ? string.Empty : $"，{status.RecoveryNote}";
+        return $"看门狗：健康态={HealthWord(status.Health)}{ticket}，恢复建议={status.RecommendedAction}{recovery}。\n";
+    }
+
+    private static string HealthWord(ToolTaskHealthState state) => state switch {
+        ToolTaskHealthState.Suspect => "suspect",
+        ToolTaskHealthState.Diagnosing => "diagnosing",
+        ToolTaskHealthState.Escalated => "escalated",
+        _ => "running",
+    };
+
+    private static string TicketStateWord(ToolTaskEscalationState state) => state switch {
+        ToolTaskEscalationState.None => "none",
+        ToolTaskEscalationState.AwaitingConfirmation => "awaiting_confirmation",
+        ToolTaskEscalationState.Confirmed => "confirmed",
+        ToolTaskEscalationState.Closed => "closed",
+        _ => "unknown",
+    };
 
     /// <summary>
     /// 展示用时 — 有睡眠/挂起时写成双口径（ADR 0177），避免用户看到"已运行 3 小时"误以为任务真的跑了这么久

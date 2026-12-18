@@ -169,6 +169,68 @@ public sealed class ToolTaskToolHandlersTests {
         Assert.DoesNotContain("仍在运行", result.GetFirstText(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ListAndRunning_ExposeWatchdogHealthTicketAndRecovery() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var handle = host.Start(new ToolTaskStartOptions("code_build", "code", "session-a"), Never);
+        var monitor = new FakeWatchdogMonitor(handle.TaskId);
+        var handlers = new ToolTaskToolHandlers(host, monitor);
+
+        var list = await handlers.ToolTaskListAsync("session-a");
+        var output = await handlers.ToolTaskOutputAsync(handle.TaskId);
+
+        var listText = list.GetFirstText();
+        Assert.Contains("health=escalated", listText, StringComparison.Ordinal);
+        Assert.Contains("ticket=escalation:", listText, StringComparison.Ordinal);
+        Assert.Contains("awaiting_confirmation", listText, StringComparison.Ordinal);
+        Assert.Contains("auto-recovery=skipped", listText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Escalated", listText, StringComparison.Ordinal);
+        var outputText = output.GetFirstText();
+        Assert.Contains("看门狗：健康态=escalated", outputText, StringComparison.Ordinal);
+        Assert.Contains("恢复建议=Cancel", outputText, StringComparison.Ordinal);
+        host.TryCancel(handle.TaskId);
+    }
+
+    [Fact]
+    public async Task WaitAndCancel_ConfirmEscalationTicketActions() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var handle = host.Start(new ToolTaskStartOptions("code_build", "code", "session-a"), Never);
+        var monitor = new FakeWatchdogMonitor(handle.TaskId);
+        var handlers = new ToolTaskToolHandlers(host, monitor);
+
+        await handlers.ToolTaskWaitAsync(handle.TaskId, pump_ms: 10);
+        await handlers.ToolTaskCancelAsync(handle.TaskId);
+
+        Assert.Equal(["wait", "cancel"], monitor.ConfirmedActions);
+    }
+
+    /// <summary>看门狗监控替身 — 固定返回升级票据并记录工具面确认动作。</summary>
+    private sealed class FakeWatchdogMonitor(string taskId) : IToolTaskWatchdogMonitor {
+        public List<string> ConfirmedActions { get; } = [];
+
+        public ToolTaskWatchdogStatus? TryGetStatus(string id) =>
+            string.Equals(id, taskId, StringComparison.Ordinal)
+                ? new ToolTaskWatchdogStatus(taskId, ToolTaskHealthState.Escalated, "Cancel",
+                    new ToolTaskEscalationTicket($"escalation:{taskId}", taskId,
+                        ToolTaskEscalationState.AwaitingConfirmation, null, DateTimeOffset.UnixEpoch),
+                    "auto-recovery=skipped")
+                : null;
+
+        public IReadOnlyList<ToolTaskWatchdogStatus> ListStatuses(string? sessionId = null) =>
+            TryGetStatus(taskId) is { } status ? [status] : [];
+
+        public ToolTaskEscalationTicket? TryGetTicket(string id) => TryGetStatus(id)?.Ticket;
+
+        public bool TryConfirmTicket(string id, string action) {
+            if (!string.Equals(id, taskId, StringComparison.Ordinal))
+                return false;
+            ConfirmedActions.Add(action);
+            return true;
+        }
+
+        public void ClearSession(string sessionId) { }
+    }
+
     /// <summary>只回放一份固定快照的宿主替身 — 用于构造真实宿主不会产生的终态（如 Abandoned）。</summary>
     private sealed class StubHost(ToolTaskSnapshot snapshot) : IToolTaskHost {
         public ToolTaskHandle Start(ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute) =>

@@ -244,6 +244,7 @@ public sealed class EngineSession : IAsyncDisposable {
             await chatService.ClearHistoryAsync(CancellationToken.None).ConfigureAwait(false);
             return;
         }
+        CancelOldSessionBackgroundTasks(engine.Services, contextManager.SessionId);
         await global::Core.Context.SessionEpochSwitcher.BeginNewAsync(
             contextManager,
             engine.Services.GetService<ITranscriptService>(),
@@ -253,6 +254,15 @@ public sealed class EngineSession : IAsyncDisposable {
             },
             logger: engine.Services.GetService<ILogger<EngineSession>>(),
             cancellationToken: CancellationToken.None).ConfigureAwait(false);
+    }
+
+    /// <summary>会话翻页前取消旧会话在跑后台任务并清看门狗状态（ADR 0227）。</summary>
+    private static void CancelOldSessionBackgroundTasks(IServiceProvider services, string? sessionId) {
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return;
+        var cancelled = services.GetService<IToolTaskHost>()?.CancelSession(sessionId) ?? 0;
+        services.GetService<IToolTaskWatchdogMonitor>()?.ClearSession(sessionId);
+        Diag.WriteLine($"[WATCHDOG] session end cancelled tasks session={sessionId} count={cancelled}");
     }
 
     private static EngineTurnClient CreateTurnClient(EngineSessionFactory.Result engine, IChatService chatService, PermissionChecker? checker, BackgroundTaskEventPump? backgroundPump, TuiCommandCallbacks commandCallbacks, JoinCode.Abstractions.Interfaces.ISessionStartHookState sessionStartHookState, ObjectId sessionObjectId) {

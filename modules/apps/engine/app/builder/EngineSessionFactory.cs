@@ -183,6 +183,18 @@ public sealed class EngineSessionFactory {
     }
 
     /// <summary>
+    /// 启动会话级常驻看门狗监控（ADR 0227）— 独立后台循环跨查询扫描并主动唤醒空闲会话。
+    /// <para>宿主不调用 IHost.StartAsync，必须在这里显式启动托管服务；容器释放时 Dispose 会幂等收尾。</para>
+    /// </summary>
+    private static async Task StartToolTaskWatchdogMonitorAsync(IServiceProvider services, CancellationToken cancellationToken) {
+        var hosted = services.GetService<Core.DependencyInjection.ToolTaskWatchdogMonitorHostedService>();
+        if (hosted is null)
+            return;
+        await hosted.StartAsync(cancellationToken).ConfigureAwait(false);
+        Diag.WriteLine("[WATCHDOG] monitor hosted service started (session-level resident)");
+    }
+
+    /// <summary>
     /// 初始化运行期服务 — 同步模型配置、灌入持久化工作目录、启动模型拉取与配置热重载
     /// </summary>
     private static async Task InitializeRuntimeServicesAsync(
@@ -198,6 +210,7 @@ public sealed class EngineSessionFactory {
             Core.DependencyInjection.ShellCapabilityInitializer.Initialize(
                 fs, services.GetService<ILogger<EngineSessionFactory>>());
             await StartSessionToolMapMonitoringAsync(services, cancellationToken).ConfigureAwait(false);
+            await StartToolTaskWatchdogMonitorAsync(services, cancellationToken).ConfigureAwait(false);
         }
 
         if (!options.Skip.ModelFetch && !IsEnvSkipModelFetch())

@@ -225,6 +225,7 @@ def main() -> int:
                 "JCC_PARAM_SESSION_TOOL_MAP_DURATION_MS": "200",
                 "JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_SUSPECT_MS": "1500",
                 "JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_ESCALATE_MS": "3000",
+                "JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_MONITOR_INTERVAL_MS": "200",
             }
         )
 
@@ -274,6 +275,17 @@ def main() -> int:
                 stdout,
             )
             is not None,
+        )
+        check(
+            "resident watchdog monitor loop started",
+            "[WATCHDOG] monitor hosted service started" in stdout
+            and re.search(r"\[WATCHDOG\] monitor loop started interval=\S+ms", stdout) is not None
+            and "mode=resident" in stdout,
+        )
+        check(
+            "watchdog proactive suspect and escalate paths evaluated",
+            re.search(r"\[WATCHDOG\] wake suspect (task=\S+ session=\S+ outcome=\S+|skipped task=\S+ reason=\S+)", stdout) is not None
+            and re.search(r"\[WATCHDOG\] wake escalated (task=\S+ session=\S+ outcome=\S+|skipped task=\S+ reason=\S+)", stdout) is not None,
         )
         inject_count = len(re.findall(r"\[PERCEPTION\] inject .*events=1", stdout))
         check("suspect + escalated injected (>=2 events)", inject_count >= 2, f"count={inject_count}")

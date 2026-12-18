@@ -88,6 +88,13 @@ parameters:
     fail_safe: true
     group: cognition
     description: "看门狗只读任务自动恢复的最大尝试次数（含首次，默认 2）— 超过后只升级不重启"
+  - key: PerceptionSession.WatchdogMonitorIntervalMs
+    env: JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_MONITOR_INTERVAL_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "会话级常驻看门狗后台扫描间隔（毫秒，默认 5 秒）— 跨查询独立定时采样并主动唤醒空闲会话（ADR 0227）"
   - key: CacheBreakDetector.CacheEvictionRelativeThreshold
     env: JCC_PARAM_CACHE_BREAK_DETECTOR_CACHE_EVICTION_RELATIVE_THRESHOLD
     type: double

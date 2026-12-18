@@ -107,4 +107,4 @@ file 分组 / read — 参数说明（复用现有 [McpToolParameter] 特性）
 执行位: sync｜前台等待，结果立即可用
 ```
 
-**未验证路径**：真实 MCP 动态工具描述（需要可复现的外部 MCP 服务）；`JCC_TOOL_LIFECYCLE_FSM=false` 的旧路径在真机会话中的 A/B（代码路径已保留，单测/编译已过）；独立 `slash_call /tools` 没有工具注册表（返回“没有注册的工具”），交互式 `/tools` 需宿主会话，代码与 `ToolsCommandTest` 已覆盖。
+**未验证路径**：真实 MCP 动态工具描述（需要可复现的外部 MCP 服务）；`JCC_TOOL_LIFECYCLE_FSM=false` 的旧路径在真机会话中的 A/B（代码路径已保留，单测/编译已过）；独立 `slash_call /tools` 没有工具注册表（返回“没有注册的工具”），交互式 `/tools` 需宿主会话，代码与 `ToolsCommandTest` 已覆盖。真实 LLM 多轮工具调用已用 `--input-format stream-json` 尝试两轮：D-ToT 前置检查先拦截，关闭 D-ToT 后 DeepSeek 环境 Key 返回 401，未取得 tool_use 事件，不能作为验收证据。

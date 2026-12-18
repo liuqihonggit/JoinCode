@@ -72,9 +72,10 @@ public sealed class ToolTaskWatchdogSource : IPerceptionSource {
             });
 
             if (escalatedNow && _mailbox is not null) {
+                var action = ToolTaskRecoveryAdvisor.Recommend(snapshot, machine.Phase);
                 _mailbox.EnqueueNotice(
                     SubAgentContext.Current?.AgentId,
-                    $"<watchdog>{text}</watchdog>",
+                    $"<watchdog task_id=\"{snapshot.TaskId}\" action=\"{action}\">{System.Security.SecurityElement.Escape(text)}</watchdog>",
                     $"watchdog:{snapshot.TaskId}",
                     NoticeKind.HardLimit,
                     snapshot.TaskId);
@@ -93,8 +94,9 @@ public sealed class ToolTaskWatchdogSource : IPerceptionSource {
             ? "建议立即检查进程/锁/邮箱/网络证据；确认死锁或进程异常后 tool_task_cancel，或改用其他工具；不要静默重试写入。"
             : "先用 tool_task_wait/output 看进度；若长时间无进展，检查进程/锁/通信是否异常。";
         var evidence = await CollectEvidenceAsync(snapshot, cancellationToken).ConfigureAwait(false);
+        var recommendation = ToolTaskRecoveryAdvisor.Recommend(snapshot, state);
         return $"后台任务 {snapshot.TaskId}（{snapshot.ToolName}）已运行 {Format(snapshot.Elapsed)}{suspended}，" +
-               $"健康态 {state}。{evidence}。{action}";
+               $"健康态 {state}。{evidence}。恢复建议={recommendation}（仅建议，不自动执行）。{action}";
     }
 
     private async Task<string> CollectEvidenceAsync(ToolTaskSnapshot snapshot, CancellationToken cancellationToken) {

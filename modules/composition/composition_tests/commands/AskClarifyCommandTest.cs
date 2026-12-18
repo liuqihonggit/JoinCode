@@ -61,6 +61,19 @@ public sealed class AskClarifyCommandTest {
     }
 
     [Fact]
+    public async Task Execute_JsonArguments_UnwrapsRequirementBeforeStreaming() {
+        var (cmd, context, chat) = Arrange("{\"description\":\"做一个待办应用\"}");
+
+        var (result, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        chat.Verify(c => c.StreamWithEventsAsync(
+            It.Is<string>(msg => msg.Contains("用户需求: 做一个待办应用") && !msg.Contains("\"description\"")),
+            It.IsAny<CancellationToken>(), It.IsAny<IEventConsumer?>()), Times.Once,
+            "slash_call JSON 参数应解包成需求文本，而不是把 JSON 原文送给模型");
+    }
+
+    [Fact]
     public async Task Execute_ResponseContainsDoneMarker_ExitsLoopAfterSingleRound() {
         var (cmd, context, chat) = Arrange();
 

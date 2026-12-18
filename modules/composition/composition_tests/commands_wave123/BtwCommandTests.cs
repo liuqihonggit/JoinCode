@@ -82,6 +82,19 @@ public sealed class BtwCommandTests {
         last.Content.Should().Contain("没有任何可用工具");
     }
 
+    [Fact]
+    public async Task Execute_QuotedQuestion_StripsOuterQuotesBeforeForkCall() {
+        var engine = new CaptureQueryEngine();
+        var context = CreateContext(engine, arguments: "\"什么是 SOLID?\"");
+
+        await CommandTestHarness.CaptureOutputAsync(() => new BtwCommand().ExecuteAsync(context));
+
+        Assert.NotNull(engine.CapturedHistory);
+        engine.CapturedHistory[engine.CapturedHistory.Count - 1].Content.Should()
+            .Contain("什么是 SOLID?")
+            .And.NotContain("\"什么是 SOLID?\"");
+    }
+
     /// <summary>空参 — 用法提示不调引擎（捕获统一走 CommandTestHarness.CaptureOutputAsync —
     /// 全局互斥锁串行 SetOut 段，修复 CI 类间并行输出互串：裸 SetOut 曾与 LoginCommandTest
     /// 的 harness 捕获并发踩恢复链，本用例捕到空串/Login 捕到 /btw 输出）。</summary>

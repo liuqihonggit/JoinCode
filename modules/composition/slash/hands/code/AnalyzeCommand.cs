@@ -23,7 +23,7 @@ public sealed partial class AnalyzeCommand : ChatCommandBase {
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         // slash_call 经 MCP 调用时把参数规范化为 JSON 放进 Arguments，这里必须解包回原始文本
-        var code = ChatCommandBase.GetNormalizedArgs(context);
+        var code = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
         if (ChatCommandBase.IsHelpFlag(code)) {
             TerminalHelper.WriteLine($"用法: {Usage}");
             TerminalHelper.WriteLine("示例: /analyze function test() { return 1; }");

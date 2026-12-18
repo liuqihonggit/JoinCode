@@ -1019,3 +1019,28 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - 交互式 TUI 真实按键输入未在本次 headless 会话中走查，验证入口为 `jcc slash_call` 与单元测试。
 - `slash_call` 传 `{"args":""}` 时实际参数串是 JSON 原文（正常空参调用应为 `{}` 或不传），本批未改动该调用形态。
 - 探针使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-batch25` / `probe-appdata-batch26`），未触碰用户真实配置；探针间接拉起的 `jcchub.exe`（PID 53640）已结束。
+
+## 24. 续批二十三（2026-12-18 选项边界与首跑引导补齐）
+
+### 24.1 问题清单（181–183）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 181 | `/plan on --bogus`、`/plan on -x` 把伪选项当作计划目标进入计划模式，与 `bogus` 拼错子命令拒绝的行为不一致 | `PlanCommand.EnterPlanModeAsync` 在描述以 `-` 开头时输出 `未知选项: ...` 与 `用法: /plan on [目标描述]`，不进入计划模式 |
+| 182 | `/rewind -1` 被当成消息索引送入服务层，空会话时误报「当前没有可撤回的对话」，非空会话才报越界 | `RewindCommand` 对负数索引在命令层直接拒绝，输出 `无效消息索引: -1（必须为非负整数）` 与用法，不调用服务 |
+| 183 | 非交互空输入（`jcc` 且 stdin 为空 / `echo | jcc` 空内容）只输出「错误: 未提供提示词。」，没有下一步用法提示；同场景 `-p ""` 有完整错误与提示 | `NonInteractivePromptStep` 在文本错误下补一行 `提示: 用法: jcc -p "你的问题" 或 echo "问题" | jcc`，结构化 `--json` 路径保持原错误信封 |
+
+### 24.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 计划模式描述拒绝伪选项 | `PlanCommand` + `UltraplanCommandTest` | ✅ | 隔离 `probe-appdata-batch31` 桥探针：`/plan on --bogus` → `未知选项: --bogus` + `用法: /plan on [目标描述]`；`/plan on -x` → `未知选项: -x`；`/plan on 重构登录模块` → `已进入计划模式 / 目标: 重构登录模块` 且 `/plan status` 正常显示目标 |
+| 撤回负数索引前置校验 | `RewindCommand` + `RewindCommandTest` | ✅ | 桥探针：`/rewind -1` → `无效消息索引: -1（必须为非负整数）` + 用法；`/rewind 0` `/rewind last` 仍正常回 `当前没有可撤回的对话` |
+| 非交互空输入补用法提示 | `NonInteractivePromptStep` | ✅ | 真机探针：空 stdin 运行 `jcc` → rc=3，输出 `错误: 未提供提示词。` + `提示: 用法: jcc -p "你的问题" 或 echo "问题" | jcc`；`jcc --json` 空 stdin 输出结构化 `ARG_PROMPT_EMPTY`（含 hint，schema_version=1）不变 |
+| 回归测试 | 本批全部 | ✅ | `Composition.Tests` 1716/1716；`Host.Tests` 1591/1591；JoinCode Debug 编译 0 警告 0 错误；`Verify-SlashCommandPolicies.py` → `[OK] 97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致` |
+
+### 24.3 未验证路径 / 残余风险
+
+- 交互式 TUI 真实按键路径未在本次 headless 会话中走查，验证入口为 `jcc slash_call`、CLI 空 stdin 探针与单元测试。
+- `/theme dark extra` 仍按既有契约提示「多余参数已忽略」并应用有效参数，未在本批改为拒绝。
+- 探针使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-batch31`），未触碰用户真实配置；探针间接拉起的 `jcchub.exe`（PID 47020）已结束。

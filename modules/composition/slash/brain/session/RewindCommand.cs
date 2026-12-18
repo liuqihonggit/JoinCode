@@ -43,6 +43,11 @@ public sealed class RewindCommand : ChatCommandBase {
             result = await context.GetCommandServices().ChatService.RewindToStartAsync(context.CancellationToken).ConfigureAwait(false);
             PrintResult("会话初始状态", result);
         } else if (int.TryParse(arg, out var index)) {
+            if (index < 0) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效消息索引: {index}（必须为非负整数）{AnsiStyleEnumConstants.Reset}");
+                TerminalHelper.WriteLine("用法: /rewind [last|<n>|all]");
+                return ChatCommandResult.Continue();
+            }
             result = await context.GetCommandServices().ChatService.RewindToMessageIndexAsync(index, context.CancellationToken).ConfigureAwait(false);
             PrintResult($"消息索引 {index}", result);
         } else {

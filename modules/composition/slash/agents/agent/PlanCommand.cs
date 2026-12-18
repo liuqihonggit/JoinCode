@@ -98,6 +98,11 @@ public sealed class PlanCommand : ChatCommandBase {
             TerminalHelper.WriteLine("示例: /plan on 重构登录模块");
             return;
         }
+        if (description is not null && description.StartsWith('-')) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {description}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("用法: /plan on [目标描述]");
+            return;
+        }
         await EnterPlanModeAsync(context, description).ConfigureAwait(false);
     }
 

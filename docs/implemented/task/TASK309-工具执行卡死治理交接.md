@@ -8,9 +8,9 @@
 
 - 工作区：`D:/project/w1`，分支 `w1`。
 - 最新主干：`f9a8f1c50`（PR #1096 清理存量门禁已合并）。
-- 本地 `w1`：`a7920e2d8`（L2 进度心跳 + L3 证据链/交接文档已提交）。
+- 本地 `w1`：`8704a0e55`（L2 进度心跳 + L3 证据链 + 原子取消回归 + L4 恢复建议已提交）。
 - 已合并 PR：#1095 看门狗、#1096 存量门禁清理。
-- 当前没有打开的 PR；`w1` 比 `origin/main` 多 L2/L3 两个提交，尚未开新 PR。
+- 当前没有打开的 PR；`w1` 比 `origin/main` 多 L2/L3/原子/L4 提交，尚未开新 PR。
 
 ## 2. 已完成并验证
 
@@ -59,8 +59,8 @@
 | L3 锁等待证据 | ❌ | 没有全局锁等待图/AtomicFile 租约等待统计 |
 | L3 网络重连证据 | ❌ | MCP status 有，但没有 reconnect/重试计数 |
 | L3 邮箱深度 | ⚠️ | 只有 `HasPendingNotifications` 布尔，没有队列深度 |
-| L4 恢复 | ❌ | 没有幂等分类、自动重试/重启/杀死/换工具执行；当前只给 AI 建议 |
-| L5 结构化升级 | ⚠️ | 有感知事件 + 首次 mailbox 尝试；没有用户确认票据/升级状态机 |
+| L4 恢复 | ⚠️ | 已有 `ToolTaskRecoveryAdvisor`：写入升级、只读重试、shell 取消、MCP 换工具；**没有自动执行**，执行权仍归 AI/用户 |
+| L5 结构化升级 | ⚠️ | mailbox `HardLimit` 通知已带 `task_id/action`；没有用户确认票据/升级状态机 |
 | 看门狗异步邮箱 | ✅ | Escalated 首次事件已接 `IAgentNotificationQueue`，并通过测试 |
 | L2 进度心跳 | ✅ | `ToolTaskProgressSink` + Snapshot 最后进度 + 策略链按停滞时长判断 |
 | 写入原子取消回归 | ✅ | `AtomicFile` 既有实现 + 新增 `Write_CancelledBeforeCommit_KeepsOriginalAndNoTempFile`：取消后目标不变、临时文件清理通过 |
@@ -86,6 +86,8 @@ modules/abstractions/infrastructure/io/services/file_ops/FileWriter.cs
 - 全仓 `Build-AllDomains -Changed`：239 项目通过，用时 01:51.04。
 - `Verify-StyleGate` 0；`Verify-NullForgivingBudget` 生产 0、基线一致。
 - `AtomicFileAcceptanceTests.Write_CancelledBeforeCommit_KeepsOriginalAndNoTempFile`：通过。
+- `ToolTaskRecoveryAdvisorTests`：5 通过（写入升级/只读重试/shell 取消/MCP 换工具/非升级态检查）。
+- `ToolTaskWatchdogSourceTests` / 健康状态机：12 通过（含 mailbox Escalated 通知）。
 - 真实 `jcc.exe` 已证明看门狗接线（`[PERCEPTION] tool-task-watchdog wired suspect=300s escalate=3600s`），但真实长任务未触发。
 
 ## 6. 下一步顺序

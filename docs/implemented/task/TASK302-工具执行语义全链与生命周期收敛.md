@@ -103,7 +103,7 @@ resources/prompts/sections/tools/tools.yml
 
 ```
 file 分组 / read — 参数说明（复用现有 [McpToolParameter] 特性）
-执行方式: local（本 exe 内零实现）
+执行方式: local（本 exe 内零依赖实现）
 执行位: sync｜前台等待，结果立即可用
 ```
 

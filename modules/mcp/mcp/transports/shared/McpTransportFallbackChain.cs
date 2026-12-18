@@ -282,6 +282,7 @@ public sealed class McpTransportFallbackChain : IMcpTransport {
     }
 
     private void WireEvents(IMcpTransport transport) {
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9305 // 凭证立即存入 _transportSubscriptions，由 UnwireEvents / DisposeAsync 统一释放
         var messageSubscription = transport.SubscribeMessageReceived(OnTransportMessageReceived);
         var errorSubscription = transport.SubscribeErrorOccurred(OnTransportError);

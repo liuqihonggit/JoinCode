@@ -192,7 +192,8 @@ public partial class GitHubToolHandlers {
 
     /// <summary>推送首次提交并返回结果描述</summary>
     private async Task<string> PushInitialCommitAsync(string sourceDir, CancellationToken cancellationToken) {
-        var pushResult = await _git!.ExecuteAsync("push -u origin HEAD", sourceDir, cancellationToken).ConfigureAwait(false);
+        if (_git is null) return "（但推送失败: git 未配置）";
+        var pushResult = await _git.ExecuteAsync("push -u origin HEAD", sourceDir, cancellationToken).ConfigureAwait(false);
         return pushResult.Success ? "（已推送本地提交）" : $"（但推送失败: {pushResult.Error}）";
     }
 

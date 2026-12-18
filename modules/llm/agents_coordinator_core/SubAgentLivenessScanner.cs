@@ -65,6 +65,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
     /// <summary>订阅子代理卡死事件 — 返回取消凭证（ADR 0219）。</summary>
     public IDisposable SubscribeAgentStalled(EventHandler<SubAgentStalledEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件契约适配层：扫描器对外事件暂保留，内部统一以 token 订阅
         AgentStalled += handler;
         return new Unsubscriber(() => AgentStalled -= handler);
@@ -74,6 +75,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
     /// <summary>订阅链路卡死事件 — 返回取消凭证（ADR 0219）。</summary>
     public IDisposable SubscribeChainStalled(EventHandler<ChainStallResult> handler) {
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         ChainStalled += handler;
         return new Unsubscriber(() => ChainStalled -= handler);

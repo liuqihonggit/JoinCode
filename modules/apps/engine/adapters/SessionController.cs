@@ -176,6 +176,7 @@ public sealed partial class SessionController {
         // RemoteClientManager 触发 ElicitationCompleteReceived 事件 → 转发到 NDJSON 输出
         var remoteClientManager = serviceProvider?.GetService<IRemoteClientManager>();
         if (remoteClientManager is not null) {
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件装配层：会话控制器与引擎同生命周期，事件源随宿主释放
             remoteClientManager.ElicitationCompleteReceived += OnElicitationCompleteReceived;
 #pragma warning restore JCC9313

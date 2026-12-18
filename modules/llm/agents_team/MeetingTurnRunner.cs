@@ -182,14 +182,14 @@ public sealed class MeetingTurnRunner {
 
     private sealed class BudgetAdmission {
         internal string Prompt = string.Empty;
-        internal MeetingBudget Reserved = null!;
+        internal MeetingBudget Reserved = new();
         internal MeetingTurnResult? Blocked;
     }
 
     private sealed class TurnCallResult {
         internal string? ReplyText;
-        internal TokenUsage Usage = null!;
-        internal MeetingBudget Settled = null!;
+        internal TokenUsage Usage = new();
+        internal MeetingBudget Settled = new();
         internal MeetingTurnResult? Failure;
     }
 

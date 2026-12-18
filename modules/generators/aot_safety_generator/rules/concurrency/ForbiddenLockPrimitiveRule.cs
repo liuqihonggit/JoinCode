@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace AotSafety.Generator.Rules;
 
 /// <summary>

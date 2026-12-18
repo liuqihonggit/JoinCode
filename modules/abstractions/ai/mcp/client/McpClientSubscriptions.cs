@@ -10,6 +10,7 @@ public static class McpClientSubscriptions {
     public static IDisposable SubscribeNotificationReceived(this IMcpClient client, EventHandler<McpNotificationReceivedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件契约适配层：旧 IMcpClient 事件无法立即删除，由本类统一桥接 token
         client.NotificationReceived += handler;
         return new Unsubscriber(() => client.NotificationReceived -= handler);
@@ -20,6 +21,7 @@ public static class McpClientSubscriptions {
     public static IDisposable SubscribeConnectionLost(this IMcpClient client, EventHandler<McpConnectionLostEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         client.ConnectionLost += handler;
         return new Unsubscriber(() => client.ConnectionLost -= handler);

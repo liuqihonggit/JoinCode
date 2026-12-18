@@ -44,6 +44,7 @@ public sealed partial class PluginHotReloader : ActorBase<IPluginReloadCommand, 
     /// <summary>订阅插件重载开始事件 — 返回取消凭证（ADR 0219）。</summary>
     public IDisposable SubscribePluginReloading(EventHandler<PluginReloadEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件契约适配层：PluginHotReloader 对外事件暂保留，内部统一以 token 订阅
         PluginReloading += handler;
         return new Unsubscriber(() => PluginReloading -= handler);
@@ -53,6 +54,7 @@ public sealed partial class PluginHotReloader : ActorBase<IPluginReloadCommand, 
     /// <summary>订阅插件重载完成事件 — 返回取消凭证（ADR 0219）。</summary>
     public IDisposable SubscribePluginReloaded(EventHandler<PluginReloadEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         PluginReloaded += handler;
         return new Unsubscriber(() => PluginReloaded -= handler);

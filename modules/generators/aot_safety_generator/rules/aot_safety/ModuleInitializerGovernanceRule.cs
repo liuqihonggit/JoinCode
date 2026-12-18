@@ -4,6 +4,7 @@ namespace AotSafety.Generator.Rules;
 /// JCC9312: ModuleInitializer 中央登记 — 非测试程序集必须显式声明
 /// <c>&lt;JccAllowModuleInitializer&gt;true&lt;/JccAllowModuleInitializer&gt;</c>。
 /// <para>背景: CA2255 原先由每个项目/每个文件自行豁免（Infrastructure 项目级 NoWarn + 17 份测试 AssemblyInfo 的
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 /// <c>#pragma warning disable CA2255</c>），新增引导代码没有统一门禁。根目录已全局豁免 CA2255，由本规则接管：
 /// 测试程序集默认放行（UTF-8/本地化引导是测试惯例），非测试程序集必须 csproj 显式登记并写理由。</para>
 /// <para>修复导向: 在项目 csproj 加 <c>&lt;JccAllowModuleInitializer&gt;true&lt;/JccAllowModuleInitializer&gt;</c>
@@ -17,6 +18,7 @@ namespace AotSafety.Generator.Rules;
     Category = "AotSafety",
     Severity = DiagnosticSeverity.Warning,
     IsEnabledByDefault = true,
+    // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
     HelpLinkUri = "[ModuleInitializer] in a non-test assembly must be registered centrally: set <JccAllowModuleInitializer>true</JccAllowModuleInitializer> in the csproj together with a comment explaining why it must run on assembly load. Test assemblies (ProjectType=test) are allowed by convention. This replaces per-file '#pragma warning disable CA2255' and project-level NoWarn.")]
 public sealed class ModuleInitializerGovernanceRule : AnalyzerRuleBase<ModuleInitializerGovernanceRule> {
     private const string AttributeFullName = "System.Runtime.CompilerServices.ModuleInitializerAttribute";

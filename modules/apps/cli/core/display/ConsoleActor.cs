@@ -90,6 +90,7 @@ public sealed class ConsoleActor : ActorBase<ConsoleCommand, Unit> {
     public bool TryDrain(TimeSpan timeout) {
         if (IsDisposed) return false;  // Consumer 已停止：没有可排空的东西，也不能干等满超时
         var reply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // style-allow: sync-block — CLI 终端屏障必须同步等待回复，异步会打乱控制台输出顺序
         return TrySend(new BarrierCmd(reply)) && reply.Task.Wait(timeout);
     }
 

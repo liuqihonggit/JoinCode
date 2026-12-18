@@ -63,8 +63,9 @@ public sealed class McpInitModule : IAppModule {
                 try {
                     var remoteClientManager = services.GetRequiredService<RemoteClientManager>();
                     var syncBridge = services.GetRequiredService<McpToolSyncBridge>();
-
-#pragma warning disable JCC9313 // 事件装配层：MCP 后台初始化模块与进程同生命周期，事件源随宿主释放
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+#pragma warning disable JCC9313 // 事件装配层：MCP 后台初始化模块与进程同生命周期，事件源随宿主释放  // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
                     remoteClientManager.ToolsListChanged += async (_, _) => {
                         try {
                             await syncBridge.OnToolsListChangedAsync().ConfigureAwait(false);

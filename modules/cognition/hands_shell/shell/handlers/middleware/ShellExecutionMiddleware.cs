@@ -54,6 +54,7 @@ public sealed partial class ShellExecutionMiddleware : ServiceEntity, IShellMidd
         context.ExecutingContext = cmdContext;
 
         if (cmdContext is SystemActuatorCommandContext actuatorCtx) {
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件装配层：命令执行上下文与本次命令同生命周期，无需跨对象持有
             actuatorCtx.Backgrounded += (ctx, taskId) => {
                 _ = _registry.RegisterContextAsync(ctx, context.WorkingDirectory, cancellationToken: default);

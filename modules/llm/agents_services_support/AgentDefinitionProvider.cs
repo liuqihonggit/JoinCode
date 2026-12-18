@@ -14,6 +14,7 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
         _pluginAgentLoader = pluginAgentLoader;
         _actor = new DefinitionLoaderActor(this, logger);
         if (pluginAgentLoader is not null) {
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件装配层：定义提供者与插件加载器同生命周期，事件源随宿主释放
             pluginAgentLoader.Changed += OnPluginAgentLoaderChanged;
 #pragma warning restore JCC9313

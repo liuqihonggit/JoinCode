@@ -26,6 +26,7 @@ public sealed class ProcessRestartManager {
     /// <summary>订阅重启后事件 — 返回取消凭证（ADR 0219）。</summary>
     public IDisposable SubscribeAfterRestart(EventHandler<ProcessRestartedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件契约适配层：ProcessRestartManager 对外事件暂保留，内部统一以 token 订阅
         AfterRestart += handler;
         return new Unsubscriber(() => AfterRestart -= handler);

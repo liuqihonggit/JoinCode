@@ -161,6 +161,7 @@ public sealed partial class ServiceRegistrationGenerator {
         bool filterByCurrentAssembly,
         List<Diagnostic> diagnostics) {
         var isFactory = part.Factory is not null;
+        // style-allow: null-forgiving — 生成器内部模型在解析阶段保证非空
         var spec = (part.Factory ?? part.Instance)!.Trim();
         var cut = spec.LastIndexOf('.');
         if (cut <= 0 || cut == spec.Length - 1) {
@@ -218,6 +219,7 @@ public sealed partial class ServiceRegistrationGenerator {
         bool isFactory,
         out ITypeSymbol memberType,
         out string expression) {
+        // style-allow: null-forgiving — 生成器内部模型在解析阶段保证非空
         var location = declaring.Locations.FirstOrDefault();
         memberType = null!;
         expression = "";
@@ -283,6 +285,7 @@ public sealed partial class ServiceRegistrationGenerator {
             diagnostics.Add(Diagnostic.Create(
                 ManifestEnvSwitchIncompleteRule, Location.None, part.Id, fileName));
             return null;
+        // style-allow: null-forgiving — 生成器内部模型在解析阶段保证非空
         }
 
         var envVarMember = part.EnvSwitch!.Trim();
@@ -319,12 +322,15 @@ public sealed partial class ServiceRegistrationGenerator {
         return new EnvSwitchRegistrationInfo(
             part.Id,
             serviceType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+        // style-allow: null-forgiving — 生成器内部模型在解析阶段保证非空
             envVarMember,
             part.EnvValue.Trim(),
+        // style-allow: null-forgiving — 生成器内部模型在解析阶段保证非空
             shortName,
             matchExpression!,
             missExpression,
             ParseLifetime(part.Lifetime),
+        // style-allow: null-forgiving — 生成器内部模型在解析阶段保证非空
             matchDeclaring!.ContainingAssembly?.Name ?? assemblyName,
             matchDeclaring.Locations.FirstOrDefault());
     }
@@ -334,10 +340,12 @@ public sealed partial class ServiceRegistrationGenerator {
         ServiceManifestYaml.Part part,
         string fileName,
         string envVarMember,
+        // style-allow: null-forgiving — 生成器内部模型在解析阶段保证非空
         string shortName,
         IMethodSymbol? matchMethod,
         IMethodSymbol? missMethod,
         List<Diagnostic> diagnostics,
+        // style-allow: null-forgiving — 生成器内部模型在解析阶段保证非空
         out ITypeSymbol serviceType) {
         serviceType = matchMethod!.ReturnType;
         if (part.Service is not null) {

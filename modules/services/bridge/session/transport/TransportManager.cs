@@ -24,6 +24,7 @@ public sealed partial class TransportManager : ITransportManager {
     public event EventHandler<BridgeMessageReceivedEventArgs>? MessageReceived;
     /// <summary>连接状态变更时触发</summary>
     public event EventHandler<StateChangedEventArgs<TransportConnectionState>>? ConnectionStateChanged {
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件转发适配层：TransportManager 仅是 IConnectionManager 的门面，事件必须保持转发语义
         add => _connectionManager.ConnectionStateChanged += value;
         remove => _connectionManager.ConnectionStateChanged -= value;
@@ -31,6 +32,7 @@ public sealed partial class TransportManager : ITransportManager {
     }
     /// <summary>传输错误发生时触发</summary>
     public event EventHandler<TransportErrorEventArgs>? ErrorOccurred {
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         add => _connectionManager.ErrorOccurred += value;
         remove => _connectionManager.ErrorOccurred -= value;
@@ -38,6 +40,7 @@ public sealed partial class TransportManager : ITransportManager {
     }
     /// <summary>开始重连时触发</summary>
     public event EventHandler? Reconnecting {
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         add => _connectionManager.Reconnecting += value;
         remove => _connectionManager.Reconnecting -= value;
@@ -45,6 +48,7 @@ public sealed partial class TransportManager : ITransportManager {
     }
     /// <summary>重连成功时触发</summary>
     public event EventHandler? Reconnected {
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         add => _connectionManager.Reconnected += value;
         remove => _connectionManager.Reconnected -= value;

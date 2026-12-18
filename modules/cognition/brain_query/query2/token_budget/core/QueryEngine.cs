@@ -583,6 +583,13 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         }
 
         var sourceList = sources.ToList();
+        // 长任务漂移自检：每小时泵一次，要求诚实汇报、检查主任务偏差、写记忆并回溯历史。
+        if (JccFeatureFlags.LongTaskPumpEnabled) {
+            var startedAt = Stopwatch.GetTimestamp();
+            sourceList.Add(new LongTaskPumpSource(
+                () => Stopwatch.GetElapsedTime(startedAt),
+                FeatureFlagCatalog.GetTimeSpan("PerceptionSession.LongTaskPumpIntervalMs")));
+        }
         if (sourceList.Count == 0) {
             Diag.WriteLine("[PERCEPTION] skipped: no sources registered");
             return null;

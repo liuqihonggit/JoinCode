@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（14 项）
+# flags：布尔安全开关（15 项）
 schema_version: 1
 
 flags:
@@ -102,3 +102,10 @@ flags:
     fail_safe: true
     group: behavior
     description: 所有业务工具后台启动；控制面 tool_task_* 仍前台；等待用 tool_task_wait
+  - key: LongTaskPump
+    env: JCC_LONG_TASK_PUMP
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 长任务每小时自检泵送；要求诚实汇报、检查主任务偏差、写记忆并回溯历史

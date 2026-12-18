@@ -129,6 +129,7 @@ internal sealed class ToolTaskEntry {
     private readonly ToolCallLifecycle _lifecycle;
     private long _lastProgressTicks;
     private string? _lastProgressMessage;
+    private ToolProgressData? _lastProgress;
 
     /// <summary>创建一个任务条目。</summary>
     /// <param name="taskId">句柄。</param>
@@ -159,6 +160,7 @@ internal sealed class ToolTaskEntry {
     private void ReportProgress(ToolProgressData progress) {
         Interlocked.Exchange(ref _lastProgressTicks, DateTimeOffset.UtcNow.UtcTicks);
         Volatile.Write(ref _lastProgressMessage, progress.Message);
+        Volatile.Write(ref _lastProgress, progress);
     }
 
     /// <summary>句柄。</summary>
@@ -271,6 +273,7 @@ internal sealed class ToolTaskEntry {
                 ? new DateTimeOffset(ticks, TimeSpan.Zero)
                 : null,
             ProgressMessage = Volatile.Read(ref _lastProgressMessage),
+            LastProgress = Volatile.Read(ref _lastProgress),
         };
     }
 }

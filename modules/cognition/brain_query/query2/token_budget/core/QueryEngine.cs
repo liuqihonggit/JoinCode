@@ -594,7 +594,9 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             var suspectAfter = FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogSuspectMs");
             var escalateAfter = FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogEscalateMs");
             sourceList.Add(new ToolTaskWatchdogSource(
-                _serviceProvider.GetService<IToolTaskHost>(), suspectAfter, escalateAfter));
+                _serviceProvider.GetService<IToolTaskHost>(), suspectAfter, escalateAfter,
+                systemActuator: _serviceProvider.GetService<ISystemActuatorRegistry>(),
+                mailbox: _serviceProvider.GetService<IAgentNotificationQueue>()));
             Diag.WriteLine($"[PERCEPTION] tool-task-watchdog wired suspect={suspectAfter.TotalSeconds:F0}s escalate={escalateAfter.TotalSeconds:F0}s");
         }
         if (sourceList.Count == 0) {

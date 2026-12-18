@@ -93,6 +93,9 @@ public sealed record ToolTaskSnapshot(
 
     /// <summary>最后一次工具进度文本；用于看门狗展示“卡在哪一步”。</summary>
     public string? ProgressMessage { get; init; }
+
+    /// <summary>最后一次完整进度；看门狗据此读取 shell taskId / MCP status 等证据。</summary>
+    public ToolProgressData? LastProgress { get; init; }
 }
 
 /// <summary>

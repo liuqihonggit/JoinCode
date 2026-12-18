@@ -49,6 +49,62 @@ public sealed class ToolTaskWatchdogSourceTests {
     }
 
     [Fact]
+    public async Task Collect_ShellAndMailboxEvidence_IsIncludedInAlert() {
+        var now = DateTimeOffset.UtcNow;
+        var snapshot = Snapshot(TimeSpan.FromMinutes(10)) with {
+            LastProgressAt = now - TimeSpan.FromMinutes(10),
+            LastProgress = new ToolProgressData {
+                ProgressType = "bash_progress",
+                ToolUseId = "call-shell",
+                Message = "build output",
+                Extra = new Dictionary<string, System.Text.Json.JsonElement> {
+                    ["taskId"] = System.Text.Json.JsonSerializer.SerializeToElement("shell-1"),
+                },
+            },
+        };
+        var host = new Mock<IToolTaskHost>();
+        host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);
+        var actuator = new Mock<ISystemActuatorRegistry>();
+        actuator.Setup(a => a.GetTaskAsync("shell-1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SystemActuatorBackgroundTaskInfo {
+                TaskId = "shell-1",
+                Command = "npm run build",
+                Status = JoinCode.Abstractions.State.TaskExecutionStatus.Running,
+                ActiveElapsed = TimeSpan.FromMinutes(9),
+                ExitCode = null,
+                Stderr = null,
+            });
+        var mailbox = new Mock<IAgentNotificationQueue>();
+        mailbox.Setup(m => m.HasPendingNotifications).Returns(true);
+        var source = new ToolTaskWatchdogSource(
+            host.Object, Suspect, Escalate, () => now, actuator.Object, mailbox.Object);
+
+        var result = await source.CollectAsync();
+
+        var evt = result.Events.Should().ContainSingle().Subject;
+        evt.Text.Should().Contain("shell=Running");
+        evt.Text.Should().Contain("agent-mailbox=pending");
+    }
+
+    [Fact]
+    public async Task Collect_EscalatedTask_EnqueuesAsyncMailboxNoticeOnce() {
+        var now = DateTimeOffset.UtcNow;
+        var snapshot = Snapshot(TimeSpan.FromHours(2));
+        var host = new Mock<IToolTaskHost>();
+        host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);
+        var mailbox = new Mock<IAgentNotificationQueue>();
+        var source = new ToolTaskWatchdogSource(
+            host.Object, Suspect, Escalate, () => now, mailbox: mailbox.Object);
+
+        await source.CollectAsync();
+        await source.CollectAsync();
+
+        mailbox.Verify(m => m.EnqueueNotice(
+            It.IsAny<string?>(), It.IsAny<string>(), "watchdog:tooltask-slow",
+            NoticeKind.HardLimit, "tooltask-slow"), Times.Once);
+    }
+
+    [Fact]
     public async Task Collect_RecentProgress_ResetsStallTimer() {
         var now = DateTimeOffset.UtcNow;
         var snapshot = Snapshot(TimeSpan.FromMinutes(10)) with {

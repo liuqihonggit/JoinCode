@@ -34,7 +34,7 @@ resources/prompts/templates/memory/compact.yml
 
 ## 4. 验收记录
 
-- `dotnet build Brain.Query.csproj`：通过，0 警告 0 错误。
+- `Build-AllDomains.ps1 -Changed -LastCommit`：239 个项目通过，用时 02:02.91。
 - `PerceptionSessionTests`：7 通过；新增“标记存在不泵送”“标记缺失带标记渲染”两条。
 - `Verify-PromptYamlConsistency.py`：88 个 yml 通过。
 - 真实 LLM 多轮压缩：本轮无有效供应商凭据，仅模拟/单测；不拿模拟冒充真实压缩验收。

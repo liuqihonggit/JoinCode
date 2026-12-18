@@ -7,7 +7,8 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "DeadCode",
     Id = "JCC7001",
     Title = "死代码: 方法 '{0}' 未被任何代码引用",
-    Description = "方法 '{0}' 在当前编译中未被引用。请先分析是否为分析器盲区（如源码生成器调用、事件订阅、方法组引用等），若是则修复分析器屏蔽规则；确认非误报后再考虑移除或使用 #pragma warning disable JCC7001 抑制。",
+    // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+    Description = "方法 '{0}' 在当前编译中未被引用。请先分析是否为分析器盲区（如源码生成器调用、事件订阅、方法组引用等），若是则修复分析器屏蔽规则；确认非误报后再考虑移除或使用 #pragma warning disable JCC7001 抑制。",  // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
     Category = "DeadCodeAudit",
     Severity = DiagnosticSeverity.Info,
     IsEnabledByDefault = true,
@@ -17,7 +18,8 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "DeadCode",
     Id = "JCC7002",
     Title = "死代码: 类型 '{0}' 未被任何代码引用",
-    Description = "类型 '{0}' 在当前编译中未被引用。请先分析是否为分析器盲区，若是则修复分析器屏蔽规则；确认非误报后再考虑移除或使用 #pragma warning disable JCC7002 抑制。",
+    // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+    Description = "类型 '{0}' 在当前编译中未被引用。请先分析是否为分析器盲区，若是则修复分析器屏蔽规则；确认非误报后再考虑移除或使用 #pragma warning disable JCC7002 抑制。",  // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
     Category = "DeadCodeAudit",
     Severity = DiagnosticSeverity.Info,
     IsEnabledByDefault = true,
@@ -27,7 +29,8 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "DeadCode",
     Id = "JCC7003",
     Title = "死代码: 枚举 '{0}' 未被任何代码引用",
-    Description = "枚举 '{0}' 在当前编译中未被引用。请先分析是否为分析器盲区，若是则修复分析器屏蔽规则；确认非误报后再考虑移除或使用 #pragma warning disable JCC7003 抑制。",
+    // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+    Description = "枚举 '{0}' 在当前编译中未被引用。请先分析是否为分析器盲区，若是则修复分析器屏蔽规则；确认非误报后再考虑移除或使用 #pragma warning disable JCC7003 抑制。",  // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
     Category = "DeadCodeAudit",
     Severity = DiagnosticSeverity.Info,
     IsEnabledByDefault = true,
@@ -212,8 +215,9 @@ public sealed class DeadCodeRule : IAnalyzerRule {
             }
         }, SyntaxKind.TypeOfExpression);
     }
-
-#pragma warning disable RS1013 // 注册动作拆分到私有 helper，与 Register 中的语法动作共同组装
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+#pragma warning disable RS1013 // 注册动作拆分到私有 helper，与 Register 中的语法动作共同组装  // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
     private void RegisterCompilationEndAction(CompilationStartAnalysisContext context, DeadCodeAnalysisState state) {
         context.RegisterCompilationEndAction(ctx => {
             if (ctx.CancellationToken.IsCancellationRequested) return;

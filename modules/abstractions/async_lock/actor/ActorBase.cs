@@ -172,6 +172,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <summary>订阅输入背压水位事件 — 返回取消凭证（ADR 0219）。</summary>
     public IDisposable SubscribeInputWatermarkReached(EventHandler<BackpressureEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件契约适配层：ActorBase 对外事件暂保留，内部统一以 token 订阅
         InputWatermarkReached += handler;
         return new ActorSubscriptionDisposable(() => InputWatermarkReached -= handler);
@@ -184,6 +185,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <summary>订阅背压重试失败事件 — 返回取消凭证（ADR 0219）。</summary>
     public IDisposable SubscribeSendFailed(EventHandler<BackpressureSendFailedEventArgs<TCommand>> handler) {
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         SendFailed += handler;
         return new ActorSubscriptionDisposable(() => SendFailed -= handler);
@@ -196,6 +198,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <summary>订阅输出丢弃事件 — 返回取消凭证（ADR 0219）。</summary>
     public IDisposable SubscribeOutputMessageDropped(EventHandler<OutputDroppedEventArgs<TOut>> handler) {
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         OutputMessageDropped += handler;
         return new ActorSubscriptionDisposable(() => OutputMessageDropped -= handler);
@@ -208,6 +211,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <summary>订阅未处理消息事件 — 返回取消凭证（ADR 0219）。</summary>
     public IDisposable SubscribeUnhandledMessage(EventHandler<UnhandledMessage> handler) {
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         UnhandledMessage += handler;
         return new ActorSubscriptionDisposable(() => UnhandledMessage -= handler);

@@ -160,7 +160,7 @@ public sealed class Snapshot : IDisposable
             var decoded = ValueCodec.Decode(value);
             if (decoded is null)
             {
-                userValue = null!;
+                userValue = Array.Empty<byte>();
                 return false;
             }
             userValue = decoded;

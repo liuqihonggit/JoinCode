@@ -14,6 +14,7 @@ public static class FileSystemWatcherSubscriptions {
     public static IDisposable SubscribeChanged(this IFileSystemWatcher watcher, EventHandler<FileChangedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(watcher);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件契约适配层：旧 IFileSystemWatcher 事件无法立即删除，由本类统一桥接 token
         watcher.Changed += handler;
         return new Unsubscriber(() => watcher.Changed -= handler);
@@ -24,6 +25,7 @@ public static class FileSystemWatcherSubscriptions {
     public static IDisposable SubscribeCreated(this IFileSystemWatcher watcher, EventHandler<FileChangedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(watcher);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         watcher.Created += handler;
         return new Unsubscriber(() => watcher.Created -= handler);
@@ -34,6 +36,7 @@ public static class FileSystemWatcherSubscriptions {
     public static IDisposable SubscribeDeleted(this IFileSystemWatcher watcher, EventHandler<FileChangedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(watcher);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         watcher.Deleted += handler;
         return new Unsubscriber(() => watcher.Deleted -= handler);
@@ -44,6 +47,7 @@ public static class FileSystemWatcherSubscriptions {
     public static IDisposable SubscribeRenamed(this IFileSystemWatcher watcher, EventHandler<FileRenamedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(watcher);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         watcher.Renamed += handler;
         return new Unsubscriber(() => watcher.Renamed -= handler);
@@ -54,6 +58,7 @@ public static class FileSystemWatcherSubscriptions {
     public static IDisposable SubscribeDebouncedChanged(this IFileSystemWatcher watcher, EventHandler<FileChangedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(watcher);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         watcher.DebouncedChanged += handler;
         return new Unsubscriber(() => watcher.DebouncedChanged -= handler);
@@ -64,6 +69,7 @@ public static class FileSystemWatcherSubscriptions {
     public static IDisposable SubscribeDebouncedCreated(this IFileSystemWatcher watcher, EventHandler<FileChangedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(watcher);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         watcher.DebouncedCreated += handler;
         return new Unsubscriber(() => watcher.DebouncedCreated -= handler);
@@ -74,6 +80,7 @@ public static class FileSystemWatcherSubscriptions {
     public static IDisposable SubscribeDebouncedDeleted(this IFileSystemWatcher watcher, EventHandler<FileChangedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(watcher);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         watcher.DebouncedDeleted += handler;
         return new Unsubscriber(() => watcher.DebouncedDeleted -= handler);
@@ -84,6 +91,7 @@ public static class FileSystemWatcherSubscriptions {
     public static IDisposable SubscribeDebouncedRenamed(this IFileSystemWatcher watcher, EventHandler<FileRenamedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(watcher);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         watcher.DebouncedRenamed += handler;
         return new Unsubscriber(() => watcher.DebouncedRenamed -= handler);

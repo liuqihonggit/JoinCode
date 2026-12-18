@@ -33,7 +33,7 @@ public partial class FileToolHandlers {
         var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(target, _fs.GetCurrentDirectory());
         var planResult = BuildPlanForDeletePath(target, recursive, isBuildArtifact);
         if (planResult.Error is not null) return planResult.Error;
-        var plan = planResult.Plan;
+        var plan = planResult.Plan ?? throw new InvalidOperationException("删除计划为空但未返回错误");
         var job = DeletionJob.Create(plan, dry_run, isBuildArtifact, DeletionChannel.DeletePath);
         job.MarkEvaluated();
         var early = await EvaluateAndAuthorizePathDeleteAsync(target, path, recursive, reason, plan, job, isBuildArtifact, dry_run, expected_fingerprint, cancellationToken).ConfigureAwait(false);
@@ -60,16 +60,16 @@ public partial class FileToolHandlers {
         return policyRejection is not null ? (target, BuildDeletePathError(target, policyRejection)) : (target, null);
     }
 
-    private (DeletionPlan Plan, ToolResult? Error) BuildPlanForDeletePath(string target, bool recursive, bool isBuildArtifact) {
+    private (DeletionPlan? Plan, ToolResult? Error) BuildPlanForDeletePath(string target, bool recursive, bool isBuildArtifact) {
         DeletionPlan plan;
         try {
             plan = BuildDeletionPlan(_fs, target, recursive,
                 isBuildArtifact ? int.MaxValue : FeatureFlagCatalog.GetInt("DeletionScanMaxFiles"),
                 isBuildArtifact ? 120_000 : FeatureFlagCatalog.GetInt("DeletionScanBudgetMs"));
         } catch (UnauthorizedAccessException) {
-            return (null!, BuildDeletePathError(target, "枚举不完整：访问被拒绝（权限不足），已阻断删除。"));
+            return (null, BuildDeletePathError(target, "枚举不完整：访问被拒绝（权限不足），已阻断删除。"));
         } catch (IOException ex) {
-            return (null!, BuildDeletePathError(target, $"枚举不完整：{ex.Message}，已阻断删除。"));
+            return (null, BuildDeletePathError(target, $"枚举不完整：{ex.Message}，已阻断删除。"));
         }
         return plan.Error is not null ? (plan, BuildDeletePathError(target, plan.Error, plan)) : (plan, null);
     }

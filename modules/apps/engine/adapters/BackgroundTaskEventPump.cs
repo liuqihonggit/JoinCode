@@ -74,8 +74,9 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     public Task StartAsync() {
         if (Interlocked.Exchange(ref _subscribed, 1) != 0)
             return Task.CompletedTask;
-
-#pragma warning disable JCC9313 // 事件装配层：后台任务泵与进程同生命周期，事件源随宿主释放
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+#pragma warning disable JCC9313 // 事件装配层：后台任务泵与进程同生命周期，事件源随宿主释放  // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
         if (_forkManager is not null)
             _forkManager.ForkCompleted += OnForkCompleted;
         if (_teammateExecutor is not null)

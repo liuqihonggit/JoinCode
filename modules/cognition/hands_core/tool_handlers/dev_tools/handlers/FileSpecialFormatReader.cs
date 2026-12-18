@@ -80,7 +80,7 @@ internal sealed class FileSpecialFormatReader {
 
         var prepResult = await PrepareImageWithinBudgetAsync(filePath, imageBytes, originalSize, effectiveExtension).ConfigureAwait(false);
         if (prepResult.Error is not null) return prepResult.Error;
-        var resizeResult = prepResult.ResizeResult;
+        var resizeResult = prepResult.ResizeResult ?? throw new InvalidOperationException("图像准备失败但未返回错误");
         var base64Data = prepResult.Base64Data;
 
         var dimensionInfo = resizeResult.OriginalWidth is not null
@@ -116,7 +116,7 @@ internal sealed class FileSpecialFormatReader {
         }
     }
 
-    private async Task<(ImageResizeResult ResizeResult, string Base64Data, ToolResult? Error)> PrepareImageWithinBudgetAsync(
+    private async Task<(ImageResizeResult? ResizeResult, string Base64Data, ToolResult? Error)> PrepareImageWithinBudgetAsync(
         string filePath, byte[] imageBytes, long originalSize, string effectiveExtension) {
         ImageResizeResult resizeResult;
         try {
@@ -127,7 +127,7 @@ internal sealed class FileSpecialFormatReader {
                 "ImageResizeFailed", ex.Message,
                 [new DiagnosticDetail("filePath", filePath), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
                 ["检查图像格式是否受支持，或使用更小的图像。"]);
-            return (default!, string.Empty, ToolResultBuilder.Error().WithText(resizeDiagnostic.FormattedMessage).WithDiagnostic(resizeDiagnostic).Build());
+            return (null, string.Empty, ToolResultBuilder.Error().WithText(resizeDiagnostic.FormattedMessage).WithDiagnostic(resizeDiagnostic).Build());
         }
 
         var base64Data = Convert.ToBase64String(resizeResult.Buffer);

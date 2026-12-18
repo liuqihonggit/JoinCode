@@ -257,6 +257,7 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
         string fileName,
         string currentAssemblyName,
         bool filterByCurrentAssembly) {
+        // style-allow: null-forgiving — 生成器内部模型在解析阶段保证非空
         var spec = (part.Factory ?? part.Instance)!.Trim();
         var cut = spec.LastIndexOf('.');
         if (cut <= 0 || cut == spec.Length - 1) return null;

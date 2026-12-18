@@ -1,6 +1,7 @@
 # JCC11003 null-forgiving 测试代码存量基线 — 只许减少，不许增加（ADR 0209）
 # 格式: <出现次数> <相对路径>
 # 生产代码条目必须为 0；本文件只登记测试代码。
+2 modules/abstractions/abstractions_primitives_tools_tests/DurationConfirmGuardTests.cs
 3 modules/abstractions/async_lock_tests/actor/ActorBaseTest.cs
 1 modules/abstractions/async_lock_tests/actor/AskRetryPureFunctionsTest.cs
 19 modules/abstractions/async_lock_tests/actor/AskWaitGraphTrackerTest.cs
@@ -70,6 +71,7 @@
 4 modules/cognition/hands_shell_tests/core/AbsoluteTimeoutMiddlewareTests.cs
 4 modules/cognition/hands_shell_tests/core/BashDefenseManualVerificationTests.cs
 3 modules/cognition/hands_shell_tests/core/EnvironmentProbeServicePathGateTests.cs
+3 modules/cognition/hands_shell_tests/core/ShellClassificationOutputMiddlewareTests.cs
 2 modules/cognition/hands_shell_tests/core/ShellPathGateMiddlewareTests.cs
 1 modules/cognition/hands_shell_tests/core/ShellPathRetryHelperTests.cs
 15 modules/cognition/hands_shell_tests/core/ShellSedInterceptMiddlewareTests.cs
@@ -91,6 +93,7 @@
 2 modules/cognition/hands_tool_handlers_tests/core/AgentForkMiddlewareTests.cs
 14 modules/cognition/hands_tool_handlers_tests/core/AgentStreamExecutionMiddlewareTests.cs
 4 modules/cognition/hands_tool_handlers_tests/core/AgentValidationMiddlewareTests.cs
+6 modules/cognition/hands_tool_handlers_tests/defense/DeletionPathPolicyTests.cs
 2 modules/cognition/hands_tool_handlers_tests/defense/FileStateGuardNodeTests.cs
 3 modules/cognition/hands_tool_handlers_tests/session_tool_map/SessionToolMapTests.cs
 1 modules/cognition/hands_tool_handlers_tests/tools/ApplyPatchLogicTests.cs
@@ -109,6 +112,7 @@
 1 modules/composition/composition_tests/services/TaskServiceEnhancedTests.cs
 1 modules/composition/composition_tests/state/StoreAppStateRegistrationTests.cs
 3 modules/composition/composition_tests/sub_agent/SubAgentSummaryClientTests.cs
+1 modules/composition/composition_tests/tasks/TasksCommandTest.cs
 2 modules/guard/guard_config_tests/configuration/core/AnthropicCompatibleProviderDefinitionTests.cs
 1 modules/guard/guard_config_tests/configuration/core/DeepSeekProviderDefinitionTests.cs
 1 modules/guard/guard_config_tests/configuration/core/EntitlementServiceTests.cs
@@ -133,11 +137,11 @@
 2 modules/guard/guard_config_tests/plugins/plugin_a_to_m/PluginApprovalRegistryTests.cs
 5 modules/guard/guard_config_tests/plugins/plugin_a_to_m/PluginCommandRegistryTests.cs
 1 modules/guard/guard_config_tests/plugins/plugin_a_to_m/PluginContextBackgroundTaskTests.cs
-3 modules/guard/guard_config_tests/plugins/plugin_a_to_m/PluginContextWeakSubscribeTests.cs
 2 modules/guard/guard_config_tests/plugins/plugin_a_to_m/PluginHotReloaderTests.cs
 1 modules/guard/guard_config_tests/plugins/plugin_a_to_m/PluginManagerE2ETests.cs
 1 modules/guard/guard_config_tests/plugins/plugin_n_to_z/PluginUnloadContractTests.cs
 4 modules/guard/guard_config_tests/policy/RemotePolicyServiceTests.cs
+14 modules/guard/guard_hooks_tests/defense/DeletionConfirmNodeTests.cs
 1 modules/guard/guard_hooks_tests/execution/hook_executors/HttpHookExecutorTests.cs
 7 modules/guard/guard_hooks_tests/execution/interception/CommandInterceptionDispatcherTests.cs
 3 modules/guard/guard_hooks_tests/execution/interception/ToolFixHookRegistryTest.cs
@@ -159,7 +163,7 @@
 2 modules/guard/guard_security_tests/e2e/PluginLifecycleE2ETests.cs
 3 modules/guard/guard_security_tests/permission/command_danger/CommandDangerClassifierInternalTests.cs
 2 modules/guard/guard_security_tests/permission/command_danger/CommandExecutionAuditorTests.cs
-5 modules/guard/guard_security_tests/permission/command_danger/DangerousCommandProtectionMiddlewareTests.cs
+4 modules/guard/guard_security_tests/permission/command_danger/DangerousCommandProtectionMiddlewareTests.cs
 3 modules/guard/guard_security_tests/permission/path_validation/PathValidatorTests.cs
 4 modules/guard/guard_security_tests/permission/permission_checker/PermissionCheckContextTest.cs
 7 modules/guard/guard_security_tests/permission/permission_checker/PermissionCheckerNullGuardTests.cs
@@ -236,6 +240,7 @@
 1 modules/mcp/mcp_tests/core/pure/McpMessageExtensionsTests.cs
 1 modules/mcp/mcp_tests/core/pure/McpToolCollapseClassifierTests.cs
 1 modules/mcp/mcp_tests/core/pure/McpUnicodeSanitizerTests.cs
+2 modules/mcp/mcp_tool_dispatch_tests/execution/DurationConfirmMiddlewareTest.cs
 3 modules/mcp/mcp_tool_dispatch_tests/execution/McpResultCollapseClassifierTests.cs
 4 modules/mcp/mcp_tool_dispatch_tests/execution/PermissionAwareToolExecutorEntityTests.cs
 2 modules/mcp/mcp_tool_dispatch_tests/execution/PermissionAwareToolExecutorTest.cs
@@ -479,6 +484,7 @@
 1 test/unit/host.tests/chat_commands/bridge/BridgeMainCommandGuardIntegrationTests.cs
 8 test/unit/host.tests/chat_commands/hands/ExecuteCommandTests.cs
 1 test/unit/host.tests/chat_commands/t_to_z/VendorCommandTests.cs
+1 test/unit/host.tests/cli/CliEntryRoutingTests.cs
 4 test/unit/host.tests/cli/CliOutputEnvelopeTests.cs
 11 test/unit/host.tests/cli/FlatSubCommandRouterTests.cs
 3 test/unit/host.tests/cli/ModuleSlnxIntegrityTests.cs

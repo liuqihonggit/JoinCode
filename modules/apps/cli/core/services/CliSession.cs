@@ -157,6 +157,7 @@ public sealed class CliSession {
 
     private System.Collections.Generic.IReadOnlyList<string>? TryGetToolNames() {
         try {
+        // style-allow: sync-block — CLI 会话构造边界，进入异步流程前必须取得工具清单
             var toolInfos = _deps.ToolRegistry.GetAllToolInfosAsync().GetAwaiter().GetResult();
             return toolInfos.Select(t => t.Name).OrderBy(n => n).ToList();
         } catch (Exception ex) {
@@ -168,6 +169,7 @@ public sealed class CliSession {
     private System.Collections.Generic.IReadOnlyList<string>? TryGetAgentNames(EngineServiceContext optionalServices) {
         try {
             var agentService = optionalServices.Core.ServiceProvider?.GetService<IAgentService>();
+        // style-allow: sync-block — CLI 会话构造边界，进入异步流程前必须取得 agent 类型
             if (agentService is null) return null;
             var agentTypes = agentService.GetAvailableAgentTypesAsync().GetAwaiter().GetResult();
             return agentTypes.Select(a => a.Name).OrderBy(n => n).ToList();

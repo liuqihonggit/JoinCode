@@ -13,6 +13,7 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "EventSubscription",
     Id = "JCC9314",
     Title = "事件订阅: 订阅凭证不得丢弃",
+    // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
     Description = "`{0}` 返回的 IDisposable 订阅凭证被丢弃后，没有任何代码能取消订阅，发布者会永久强引用订阅者。修复：`using var subscription = publisher.{0}(Handler);` 或 `private IDisposable? _subscription = publisher.{0}(Handler);` 并在 Dispose/DisposeAsync 中释放；需要返回给上层持有时直接 `return publisher.{0}(Handler);`。外部 BCL/框架事件只在 FrameworkEventAdapter 适配器层订阅并 `#pragma warning disable JCC9314` 注释说明。",
     Category = "ResourceSafety",
     Severity = DiagnosticSeverity.Info,

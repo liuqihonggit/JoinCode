@@ -92,6 +92,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
         string sessionId, string environmentId, string sessionIngressUrl, BridgeCoreParams parameters,
         IFileSystem fs, BridgeApiClient apiClient, IReplBridgeTransportFactory transportFactory, ILogger? logger, CancellationToken ct) {
         var getOAuthToken = parameters.GetAccessToken;
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // Bridge V1 轮询装配层：事件回调由 BridgeSession 统一管理生命周期，装配阶段一次性注册
         pollLoop.WorkReceived += (_, e) => {
             if (state.TornDown) return;
@@ -245,6 +246,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
 
     private static void SubscribeHeartbeatFatal(
         BridgeWorkPollLoop pollLoop, V1WorkPollEventState eventState, BridgeInitState state, BridgeCoreParams parameters, ILogger? logger) {
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // Bridge V1 轮询装配层：事件回调由 BridgeSession 统一管理生命周期，装配阶段一次性注册
         pollLoop.HeartbeatFatal += (_, e) => {
             if (state.TornDown) return;

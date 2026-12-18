@@ -14,6 +14,7 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "EventSubscription",
     Id = "JCC9313",
     Title = "事件订阅: 禁止 event += / -=",
+    // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
     Description = "`{0}` 订阅事件 '{1}' 会把订阅者委托强引用在发布者上，匿名 lambda 每次生成新委托导致 `-=` 匹配不到；插件卸载后程序集无法回收。修复：多播改用 `using var token = publisher.SubscribeXxx(Handler);`，单消费者改用 `publisher.SetXxxHandler(Handler);`；事件声明改为私有委托字段并在触发处 `_xxx?.Invoke(...)`。外部 BCL/框架事件只能在 FrameworkEventAdapter 适配器层订阅并 `#pragma warning disable JCC9313` 注释说明。",
     Category = "ResourceSafety",
     Severity = DiagnosticSeverity.Info,
@@ -24,6 +25,7 @@ namespace AotSafety.Generator.Rules;
         "1) 多播: public IDisposable SubscribeXxx(EventHandler handler) 返回 new Unsubscriber(() => _xxx -= handler)，调用方 using var token = publisher.SubscribeXxx(Handler); " +
         "2) 单消费者覆盖: public void SetXxxHandler(EventHandler? handler) => _xxx = handler; " +
         "3) 事件声明改为私有委托字段 + 触发处 _xxx?.Invoke(...); " +
+        // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
         "4) 外部 BCL/框架事件在 FrameworkEventAdapter 内订阅并 #pragma warning disable JCC9313 注释原因。",
     IsCompilationEnd = false)]
 public sealed class EventSubscriptionSyntaxRule : AnalyzerRuleBase<EventSubscriptionSyntaxRule> {

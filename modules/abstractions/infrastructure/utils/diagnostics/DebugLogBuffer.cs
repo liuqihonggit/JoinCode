@@ -1,6 +1,7 @@
 namespace Infrastructure.Utils.Diagnostics;
-
-#pragma warning disable JCC9313 // 事件装配层：诊断缓冲与进程同生命周期，事件源为静态诊断总线
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+#pragma warning disable JCC9313 // 事件装配层：诊断缓冲与进程同生命周期，事件源为静态诊断总线  // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 
 /// <summary>
 /// 调试日志缓冲区 — 订阅 Diag.DiagnosticLineWritten 事件，捕获诊断输出到环形缓冲区

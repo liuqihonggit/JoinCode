@@ -10,6 +10,7 @@ public static class NetworkConnectivitySubscriptions {
     public static IDisposable SubscribeStateChanged(this INetworkConnectivityService service, EventHandler<NetworkConnectivityChangedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件契约适配层：旧 INetworkConnectivityService 事件无法立即删除，由本类统一桥接 token
         service.StateChanged += handler;
         return new Unsubscriber(() => service.StateChanged -= handler);

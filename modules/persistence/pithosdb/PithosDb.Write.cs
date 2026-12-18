@@ -431,7 +431,7 @@ public sealed partial class PithosDb {
             var decoded = ValueCodec.Decode(value);
             if (decoded is null)
             {
-                userValue = null!;
+                userValue = Array.Empty<byte>();
                 return false; // expired
             }
             userValue = decoded;

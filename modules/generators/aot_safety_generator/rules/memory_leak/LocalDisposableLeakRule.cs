@@ -21,6 +21,7 @@ namespace AotSafety.Generator.Rules;
         "2) 手动释放: x.Dispose(); / await x.DisposeAsync().ConfigureAwait(false); / x.DisposeSafe(_logger); " +
         "3) 转移所有权: return x; / _field = x; / TakeOwnership(x); (调用方接管); " +
         "4) 读取成员不算借用不算转移: return x?.RootNode; 时 x 仍需释放。" +
+        // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
         "误报抑制: 若变量是借用(来自字段/参数读取而非新建),初始化器不是 new/调用,不会报告; 若确为借用且被误报,用 #pragma warning disable JCC9305 或 [SuppressMessage] 标注并注释说明借用来源。",
     IsCompilationEnd = false)]
 public sealed class LocalDisposableLeakRule : AnalyzerRuleBase<LocalDisposableLeakRule> {

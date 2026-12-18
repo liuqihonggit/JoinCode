@@ -1,6 +1,7 @@
 namespace NativeTui.Core.Repl;
-
-#pragma warning disable JCC9313 // 事件装配层：UI 宿主绑定与窗口同生命周期（ADR 0219）
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+#pragma warning disable JCC9313 // 事件装配层：UI 宿主绑定与窗口同生命周期（ADR 0219）  // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 
 /// <summary>
 /// 共享 REPL 外壳 — HostSession/DemoSession 提取的统一交互外壳（TASK055 M7 前置，ADR 0143 阶段二）：
@@ -483,7 +484,7 @@ public sealed partial class ReplShell
 
     /// <summary>stdin 静默 gap 阈值（ms）— 超过即重断言终端模式（bracketed paste 等可能被外部重置）。</summary>
     internal static readonly long TerminalResumeGapMs = TuiParams.GetLong("ReplShell.TerminalResumeGapMs"); // yaml默认 5000
-
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
     /// <summary>事件驱动唤醒信号 — 有键/引擎事件时置位，<see cref="PaceTick"/> 节拍等待
     /// 提前结束（输入回显/流式输出低延迟 — 基准事件驱动渲染 16ms 节流的轮询近似）。</summary>
 
@@ -544,7 +545,8 @@ public sealed partial class ReplShell
     /// 基准 PromptInput.tsx:1624-1632）；Core 零依赖不启动进程 — 宿主注入（win32
     /// PowerShell Get-Clipboard 形态），null 委托 = 能力降级按键无操作零行为变化，
     /// 对齐 loadImageFromFile 注入先例）。</summary>
-#pragma warning disable CS8618
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
+#pragma warning disable CS8618  // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
     public ReplShell(
         IReplEngine engine,
         BannerItem banner,

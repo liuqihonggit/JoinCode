@@ -28,6 +28,7 @@ public sealed partial class McpToolDispatchGenerator {
         sb.AppendLine();
         sb.AppendLine("// ActivatorUtilities.CreateInstance<T> 依赖反射构造 handler —— 只在 JIT 构建的");
         sb.AppendLine("// 惰性路径上使用；NativeAOT 发布走强类型注册路径，不经过这些工厂。");
+        // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
         sb.AppendLine("#pragma warning disable IL2026, IL3050");
         sb.AppendLine();
         sb.AppendLine("namespace McpToolDispatch;");

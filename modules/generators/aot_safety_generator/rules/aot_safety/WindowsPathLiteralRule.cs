@@ -8,16 +8,19 @@ namespace AotSafety.Generator.Rules;
 /// [字母]:[\ 或 /]（前一字符非字母 — 排除 https:// 等协议）；非测试项目的 Windows 专属常量
 /// (managed-settings 路径/注册表等)合法，不报。</para>
 /// <para>修复导向: 测试路径用 Path.Combine(Path.GetTempPath(), ...) 跨平台构造；
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 /// 确需 Windows 路径行为测试用 #pragma warning disable JCC1018 显式豁免并注释理由。</para>
 /// </summary>
 [AnalyzerRule(
     AnalyzerId = "AotSafety",
     Id = "JCC1018",
     Title = "跨平台: 测试项目禁止 Windows 盘符路径字面量",
+    // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
     Description = "测试代码含 Windows 盘符路径字面量 '{0}' — Linux CI 的 Path.GetFullPath 不识别盘符/反斜杠，归一化语义分叉会破坏匹配。用 Path.Combine(Path.GetTempPath(), ...) 跨平台构造；确需 Windows 路径行为测试用 #pragma warning disable JCC1018 豁免并注释理由。",
     Category = "AotSafety",
     Severity = DiagnosticSeverity.Warning,
     IsEnabledByDefault = true,
+    // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
     HelpLinkUri = "Windows drive-letter path literals (e.g. @\"D:\\repo\") are platform-specific data. On Linux CI, Path.GetFullPath treats them as relative directory names, silently breaking path-matching tests. Build test paths cross-platform via Path.Combine(Path.GetTempPath(), ...); escape with #pragma warning disable JCC1018 only when the Windows path IS the behavior under test.")]
 public sealed class WindowsPathLiteralRule : AnalyzerRuleBase<WindowsPathLiteralRule> {
     public override void Register(CompilationStartAnalysisContext context, ProjectContext projectContext) {

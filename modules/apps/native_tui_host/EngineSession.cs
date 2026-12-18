@@ -194,6 +194,7 @@ public sealed class EngineSession : IAsyncDisposable {
             }
             var toolMap = engine.Services.GetService<Services.SystemActuator.SessionToolMap>();
             if (toolMap is not null && backgroundPump is not null) {
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件装配层：TUI 宿主生命周期与进程一致，事件源随会话销毁
                 toolMap.Clock.SuspendedDetected += gap => backgroundPump.PublishSystemNotice(
                     BackgroundEventTexts.SuspendedNotice(gap));

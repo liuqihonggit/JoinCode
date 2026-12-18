@@ -181,7 +181,7 @@ public partial class GitHubToolHandlers {
     {
         var (resolvedHead, headError) = await ResolvePrHeadAsync(head, common, cancellationToken).ConfigureAwait(false);
         if (headError is not null) return headError;
-        var actualHead = resolvedHead!;
+        var actualHead = resolvedHead ?? throw new InvalidOperationException("--head 未指定且自动推断失败");
         return await ExecuteGhAsync(common?.Repo, common?.WorkingDir, cancellationToken, async (client, owner, repoName) => {
             if (recover == true) return Fail("--recover 暂未支持: 需要状态文件持久化草稿功能,请手动重新输入 title/body");
             if (!string.IsNullOrWhiteSpace(attach)) return Fail("--attach 暂未支持: 需要文件上传 API,请先创建 PR 再手动上传 asset");

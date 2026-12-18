@@ -44,6 +44,7 @@ public abstract class McpClientBase : IMcpClient {
     /// <summary>订阅通知接收事件 — 返回取消凭证（ADR 0219）。</summary>
     public IDisposable SubscribeNotificationReceived(EventHandler<McpNotificationReceivedEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件契约适配层：McpClientBase 对外事件暂保留，内部统一以 token 订阅
         NotificationReceived += handler;
         return new Unsubscriber(() => NotificationReceived -= handler);

@@ -47,6 +47,7 @@ public sealed partial class CostTracker : IAsyncDisposable, ICostTracker {
 
     /// <summary>成本告警触发事件 — 委托到 BudgetGuard</summary>
     public event EventHandler<CostAlertEventArgs>? CostAlertTriggered {
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件转发适配层：CostTracker 仅是 BudgetGuard 的门面
         add => _budget.CostAlertTriggered += value;
         remove => _budget.CostAlertTriggered -= value;

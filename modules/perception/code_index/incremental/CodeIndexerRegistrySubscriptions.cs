@@ -9,6 +9,7 @@ public static class CodeIndexerRegistrySubscriptions {
     public static IDisposable SubscribeRepoRegistered(this ICodeIndexerRegistry registry, EventHandler<RepoRegisteredEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件契约适配层：ICodeIndexerRegistry 对外事件暂保留，内部统一以 token 订阅
         registry.RepoRegistered += handler;
         return new Unsubscriber(() => registry.RepoRegistered -= handler);
@@ -19,6 +20,7 @@ public static class CodeIndexerRegistrySubscriptions {
     public static IDisposable SubscribeRepoUnregistered(this ICodeIndexerRegistry registry, EventHandler<RepoUnregisteredEventArgs> handler) {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(handler);
+// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313
         registry.RepoUnregistered += handler;
         return new Unsubscriber(() => registry.RepoUnregistered -= handler);

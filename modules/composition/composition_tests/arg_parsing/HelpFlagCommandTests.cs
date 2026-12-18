@@ -26,6 +26,7 @@ public sealed class HelpFlagCommandTests {
         "agents" => new AgentsCommand(),
         "skills" => new SkillsCommand(),
         "tasks" => new TasksCommand(),
+        "memory" => new MemoryCommand(),
         "stats" => new StatsCommand(),
         "session" => new SessionCommand(),
         "help" => new HelpCommand(),
@@ -188,6 +189,48 @@ public sealed class HelpFlagCommandTests {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain(expectedUsage);
         output.Should().NotContain("失败:", "求帮助不应进入业务执行并报错");
+    }
+
+    [Theory]
+    [InlineData("tasks", "list --help", "用法: /tasks list")]
+    [InlineData("tasks", "kill --help", "用法: /tasks kill <id>")]
+    [InlineData("tasks", "detail --help", "用法: /tasks detail <id>")]
+    [InlineData("tasks", "complete --help", "用法: /tasks complete <id>")]
+    [InlineData("tasks", "todo --help", "用法: /tasks todo")]
+    [InlineData("agents", "list --help", "用法: /agents list")]
+    [InlineData("agents", "resume-all --help", "用法: /agents resume-all")]
+    [InlineData("permissions", "remove --help", "用法: /permissions remove <agent-pattern>")]
+    [InlineData("permissions", "clear --help", "用法: /permissions clear")]
+    [InlineData("permissions", "workspace --help", "用法: /permissions workspace [list|add|remove|clear] [path]")]
+    [InlineData("permissions", "workspace add --help", "用法: /permissions workspace add <path>")]
+    [InlineData("permissions", "workspace remove --help", "用法: /permissions workspace remove <path>")]
+    [InlineData("permissions", "workspace clear --help", "用法: /permissions workspace clear")]
+    [InlineData("trust", "add --help", "用法: /trust [list|add|remove|clear]")]
+    [InlineData("session", "list --help", "用法: /session list")]
+    [InlineData("skills", "list --help", "用法: /skills list")]
+    [InlineData("plugin", "list --help", "用法: /plugin list")]
+    [InlineData("workflows", "list --help", "用法: /workflows list")]
+    [InlineData("mcp", "list --help", "用法: /mcp list")]
+    [InlineData("mcp", "status --help", "用法: /mcp status")]
+    [InlineData("memory", "list --help", "用法: /memory list [类型]")]
+    [InlineData("memory", "db --help", "用法: /memory db [类型]")]
+    [InlineData("memory", "edit --help", "用法: /memory edit <编号>")]
+    [InlineData("memory", "open --help", "用法: /memory open")]
+    [InlineData("memory", "stats --help", "用法: /memory stats")]
+    [InlineData("memory", "health --help", "用法: /memory health")]
+    [InlineData("memory", "cleanup --help", "用法: /memory cleanup [--archive-days N] [--delete-days N]")]
+    [InlineData("memory", "search --help", "用法: /memory search <关键词> [--type <类型>]")]
+    [InlineData("memory", "add --help", "用法: /memory add <内容>")]
+    [InlineData("room", "new --help", "用法: /room [init|new|ls|in|out|say|log|who|topup|rejoin|model|help]")]
+    public async Task Execute_SubCommandHelpFlag_ShowsUsageWithoutSideEffect(string commandName, string args, string expectedUsage) {
+        var context = CommandTestHarness.CreateContext(CommandTestHarness.CreateServices(), arguments: args);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => CreateCommand(commandName).ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain(expectedUsage);
+        output.Should().NotContain("失败:", "子命令求帮助不应进入业务执行并报错");
     }
 
     [Theory]

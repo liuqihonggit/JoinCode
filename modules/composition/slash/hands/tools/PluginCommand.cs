@@ -27,11 +27,7 @@ public sealed class PluginCommand : ChatCommandBase {
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "list", out var listArgs)) {
-            if (!string.IsNullOrEmpty(listArgs)) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {listArgs}。用法: /plugin list{AnsiStyleEnumConstants.Reset}");
-                return ChatCommandResult.Continue();
-            }
-            return await ListPluginsAsync(pluginManager, context).ConfigureAwait(false);
+            return await HandleListSubCommandAsync(pluginManager, listArgs, context).ConfigureAwait(false);
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "install", out var rawPath)) {
@@ -74,6 +70,19 @@ public sealed class PluginCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"未知操作: {args}");
         TerminalHelper.WriteLine("支持: list, install, enable, disable, uninstall");
         return ChatCommandResult.Continue();
+    }
+
+    private static async Task<ChatCommandResult> HandleListSubCommandAsync(
+        IPluginManager? pluginManager, string listArgs, ChatCommandContext context) {
+        if (!string.IsNullOrEmpty(listArgs)) {
+            if (ChatCommandBase.IsHelpFlag(listArgs)) {
+                TerminalHelper.WriteLine("用法: /plugin list");
+                return ChatCommandResult.Continue();
+            }
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {listArgs}。用法: /plugin list{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+        return await ListPluginsAsync(pluginManager, context).ConfigureAwait(false);
     }
 
     private ChatCommandResult ShowUsage() {

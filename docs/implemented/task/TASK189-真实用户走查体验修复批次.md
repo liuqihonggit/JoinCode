@@ -1044,3 +1044,31 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - 交互式 TUI 真实按键路径未在本次 headless 会话中走查，验证入口为 `jcc slash_call`、CLI 空 stdin 探针与单元测试。
 - `/theme dark extra` 仍按既有契约提示「多余参数已忽略」并应用有效参数，未在本批改为拒绝。
 - 探针使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-batch31`），未触碰用户真实配置；探针间接拉起的 `jcchub.exe`（PID 47020）已结束。
+
+## 25. 续批二十四（2026-12-18 子命令帮助旗标全覆盖）
+
+### 25.1 问题清单（184–187）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 184 | `/tasks kill --help` `/tasks detail --help` `/tasks complete --help` 把 `--help` 当任务 ID 查询；`/tasks todo --help` 报多余参数；`/agents resume-all --help` 实际执行 transcript 恢复流程而非显示帮助，`/agents list --help` 报未知参数 | `TasksCommand` 新增 `WriteSubCommandHelp` 按 action 输出对应用法；`AgentsCommand` 在 list/resume-all 分支前置识别帮助旗标并回用法，不进入任务查询与恢复流程 |
+| 185 | `/permissions remove --help` 把 `--help` 当规则模式查询；`clear --help` 报未知参数；`workspace --help` 报未知工作区操作；`workspace add/remove/list --help` 把 `--help` 当路径拼进工作目录；`/trust add|remove|clear --help` 报「不接受参数」 | `PermissionsCommand` 顶层 `--help` 按操作输出子命令用法，`ManageWorkspaceAsync` 在路径处理前拦截 `workspace <action> --help`；`TrustCommand` 对第二段帮助旗标输出完整信任用法 |
+| 186 | `/session list --help`、`/skills list --help`、`/plugin list --help`、`/workflows list --help`、`/mcp list --help`、`/mcp status --help` 均报未知参数 | 各命令 list/status 分支在多余参数报错前识别单独 `--help`，输出 `用法: /<cmd> list|status` |
+| 187 | `/memory list|db --help` 把 `--help` 当记忆类别查询；`edit --help` 报无效编号；`open/stats/health/cleanup --help` 报未知参数；`add --help` 报未知选项；`/room new|ls --help` 把 `--help` 当会议配置路径或多余参数 | `MemoryCommand` 新增 `WriteSubCommandHelp` 在子命令分发前统一短路；`RoomCommand` 在 help 分支后识别子命令后的单独帮助旗标，输出用法与房间帮助，不解析 `--help` 为路径 |
+
+### 25.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 任务/代理子命令帮助 | TasksCommand / AgentsCommand | ✅ | 隔离 `probe-appdata-batch37` 桥探针：`/tasks list --help` → `用法: /tasks list`；`kill/detail/complete/todo --help` 分别输出对应 `用法: /tasks ...`；`/agents list --help` → `用法: /agents list`；`/agents resume-all --help` → 仅输出 `用法: /agents resume-all`，无「正在从 transcript 恢复」副作用 |
+| 权限/信任子命令帮助 | PermissionsCommand / TrustCommand | ✅ | 桥探针：`/permissions remove --help` → `用法: /permissions remove <agent-pattern>`；`clear --help` → `用法: /permissions clear`；`workspace --help` → 工作区用法与示例；`workspace add|remove|clear|list --help` 分别输出对应子用法；`/trust add --help` `/trust list --help` 输出完整信任用法 |
+| 列表/状态子命令帮助 | Session / Skills / Plugin / Workflows / Mcp | ✅ | 桥探针：`/session list --help`、`/skills list --help`、`/plugin list --help`、`/workflows list --help`、`/mcp list --help`、`/mcp status --help` 均输出对应 `用法:`；正常 `/tasks list` `/permissions list` `/trust list` `/session list` `/skills list` `/plugin list` `/workflows list` `/mcp status` 行为不变 |
+| 记忆/聊天室子命令帮助 | MemoryCommand / RoomCommand | ✅ | 桥探针：`/memory list|db --help` → `用法: /memory list|db [类型]`；`edit --help` → `用法: /memory edit <编号>`；`open/stats/health/cleanup --help` 与 `search/add --help` 均输出对应用法；`/room new --help` `/room ls --help` → `用法: /room [init|new|ls|in|out|say|log|who|topup|rejoin|model|help]` + 聊天室帮助；正常 `/memory list` `/room help` 行为不变 |
+| 回归测试 | 本批全部 | ✅ | `HelpFlagCommandTests` 新增 30 条子命令帮助理论用例全部通过；`Composition.Tests` 1746/1746；`Host.Tests` 1591/1591；JoinCode Debug 编译 0 警告 0 错误；`Verify-SlashCommandPolicies.py` → `[OK] 97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致` |
+
+### 25.3 未验证路径 / 残余风险
+
+- `/goal status --help` 等目标生命周期子命令仍返回 `未知参数: --help。用法: /goal status`（含用法、无副作用），本批未改其解析路径。
+- `/permissions add --help` 仍沿用既有缺参用法（含模式清单），未进入新增的帮助短路。
+- 交互式 TUI 真实按键路径未在本次 headless 会话中走查，验证入口为 `jcc slash_call` 与单元测试。
+- 探针使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-batch37`），未触碰用户真实配置；最终探针未残留 `jcchub.exe`。

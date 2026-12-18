@@ -28,6 +28,10 @@ public sealed class SessionCommand : ChatCommandBase {
         switch (action) {
             case CrudActionEnumConstants.List:
             case CrudActionEnumConstants.Ls:
+            if (args.Length == 2 && ChatCommandBase.IsHelpFlag(args[1])) {
+                TerminalHelper.WriteLine("用法: /session list");
+                break;
+            }
             if (RejectExtraArguments(args, 1, "用法: /session list")) break;
             await ShowSessionList(context).ConfigureAwait(false);
             break;

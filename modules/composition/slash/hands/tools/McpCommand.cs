@@ -21,6 +21,11 @@ public sealed class McpCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
         var actionStr = args.Length > 0 ? ChatCommandBase.Unquote(args[0]).ToLowerInvariant() : "list";
+        if (args.Length == 2 && ChatCommandBase.IsHelpFlag(args[1])
+            && actionStr is CrudActionEnumConstants.List or CrudActionEnumConstants.Ls or McpActionEnumConstants.Status) {
+            TerminalHelper.WriteLine(actionStr == McpActionEnumConstants.Status ? "用法: /mcp status" : "用法: /mcp list");
+            return ChatCommandResult.Continue();
+        }
 
         switch (actionStr) {
             case CrudActionEnumConstants.List:

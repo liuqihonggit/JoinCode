@@ -16,7 +16,8 @@ public sealed class TrustCommand : ChatCommandBase {
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context);
         var parts = args.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 1 && ChatCommandBase.IsHelpFlag(parts[0])) {
+        if ((parts.Length == 1 && ChatCommandBase.IsHelpFlag(parts[0]))
+            || (parts.Length == 2 && ChatCommandBase.IsHelpFlag(parts[1]))) {
             ShowTrustUsage();
             return Task.FromResult(ChatCommandResult.Continue());
         }

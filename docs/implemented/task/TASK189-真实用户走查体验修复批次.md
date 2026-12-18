@@ -912,3 +912,44 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `ThinkingStore` 的跨实例回归以 `Vault.Other.Tests` 共享 `InMemoryFileOperationService` 验证；真机未触发真实模型扩展思考写入，仅验证编译与桥探针构建可用。
 - `/tasks create` 写入 `ITaskService`（`~/.jcc/tasks/`），`/tasks todo` 读 `ITodoService`（`todos.json`），两者数据源不同导致新建任务不在 todo 列表出现；属存量双服务架构问题，未在本批合并。
 - `/statusline format` 模板引号未纳入本批；探针均使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-resume` / 新建 `probe-appdata-tags17`），未触碰用户真实配置。
+
+## 21. 续批十八至二十（2026-12-18 结构化错误、参数解包与帮助旗标收口，基于 #1083 后）
+
+### 21.1 问题清单（162–169）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 162 | `--json` / `--format json` / `--format ndjson` 下参数解析失败（未知选项、缺值）仍写人类文本到 stderr，与结构化输出契约冲突 | `Program.ReportArgParseError(args, message)` 提升为 internal 并按原始参数识别输出模式：JSON 输出 `CliOutputEnvelope.Fail(ArgParseError)` 到 stdout，NDJSON 输出 `SdkResultMessage` 错误事件，退出码 3；`ApplicationBuilder.ParseArgs` 失败分支与密钥告警分支统一走该入口 |
+| 163 | `/statusline format "{model} | {tokens}"` 把 shell 外层引号写进配置，`/statusline` 显示带引号模板 | `StatuslineCommand` 的 format 取值经 `ChatCommandBase.Unquote` 剥离外层引号后保存 |
+| 164 | `/generate` 经 slash_call/MCP 传入 JSON 参数时把整段 JSON 当代码描述送模型；带引号描述保留字面引号 | `GenerateCommand` 以 `Unquote(GetNormalizedArgs(context))` 作为唯一描述来源，帮助/空参/生成链路共用 |
+| 165 | `/ask` 经 slash_call 传入 JSON 参数时把 JSON 原文作为需求摘要/澄清要求；带引号需求保留引号 | `AskClarifyCommand` 先解包并去外层引号再分流帮助、无交互 headless 与交互多轮澄清 |
+| 166 | `/execute` 直接使用 `context.Arguments` 原文（JSON 参数被交给 C# 编译器、外层引号成为编译错误）；`/analyze`、`/compact`、`/btw` 解包 JSON 但未剥离引号 | 四命令统一 `ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context))` 并在帮助、空参、执行入口共用 |
+| 167 | `/switch --help` 报服务未初始化或按代理名查找；`/agents --help` 报未知操作、`/agents info --help` 报未找到代理；`/skills --help` 报未知操作、`/skills info --help` 报未知技能；`/tasks --help` 报未知操作、`create --help` 报未知选项、`update --help` 只打印红字用法 | 四命令入口补齐帮助旗标与子命令用法提示；`/switch` 参数解包去引号并在服务检查前处理帮助；`/skills info` 与 `/tasks create/update` 帮助分支不触碰提供者或任务服务 |
+| 168 | `/stats --help` 报未知统计范围；`/session --help` 报未知操作、`resume/delete --help` 报未知选项；`/help --help` 走命令名查找或关键词搜索 | 三命令帮助旗标在业务分发或注册表查询前返回用法与范围/子命令说明；`/help --help` 不再依赖命令注册表 |
+| 169 | `/workflows --help` 报未知操作、`run/status --help` 走执行器或插件查找；`/plugin --help` 报未知操作，`install/enable/disable/uninstall --help` 被当作路径或插件名校验 | Workflows 与 Plugin 顶层及子命令帮助旗标统一输出用法，Plugin 子命令目标同步去外层引号，且不访问插件管理器、执行器或文件系统 |
+
+### 21.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 结构化参数解析错误 | Program / ApplicationBuilder | ✅ | CLI 探针：`--does-not-exist --json` rc=3 stdout `{"ok":false,"error":{"code":"ARG_PARSE_ERROR","message":"未知选项: --does-not-exist","hint":"使用 --help 查看可用选项","retryable":false},"schema_version":"1"}`；`--json --model` rc=3 stdout `{"ok":false,"error":{"code":"ARG_PARSE_ERROR","message":"--model 需要一个值","hint":"使用 --help 查看可用选项","retryable":false},"schema_version":"1"}`；`--quiet --does-not-exist` 保持 stderr 人类文本；`CliArgParseErrorOutputTests` 3 用例通过，`Host.Tests` 1590/1590 |
+| 状态栏与模型命令参数解包 | Statusline / Generate / AskClarify / Execute / Analyze / Compact / Btw | ✅ | 桥探针：`/statusline format "{model} | {tokens}"` → `状态栏格式: {model} | {tokens}`，`/statusline` 显示 `格式: {model} | {tokens}`；`/generate --help` → 用法与示例；`/execute "System.Console.WriteLine(1+1);"` → `执行结果: [输出] 2`；`/execute {"code":"System.Console.WriteLine(3);"}` → `执行结果: [输出] 3`；`/execute --help`、`/analyze --help`、`/compact --help`、`/btw --help` 均返回用法；对应单测通过 |
+| 帮助旗标收口第一批 | Switch / Agents / Skills / Tasks | ✅ | 桥探针：`/switch --help` → `用法: /switch [agentName|all]`；`/agents --help` → `用法: /agents [list|info <name>|resume-all]` + `可用操作：list, info, resume-all`；`/agents info --help` → `用法: /agents info <name>`；`/skills --help` / `/skills info --help` → 各自用法；`/tasks --help` / `create --help` / `update --help` → 用法与示例，无未知操作/未知选项 |
+| 帮助旗标收口第二批 | Stats / Session / Help / Workflows / Plugin | ✅ | 桥探针：`/stats --help` → 用法与范围清单；`/session --help` / `resume --help` / `delete --help` → 各自用法；`/help --help` → 用法与示例；`/workflows --help` / `run --help` / `status --help` → 用法；`/plugin --help` / `install --help` / `enable --help` → 用法；`HelpFlagCommandTests` 表驱动覆盖新增命令 |
+| 回归测试 | 本批全部 | ✅ | `Composition.Tests` 1644/1644；`Host.Tests` 1590/1590；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数，help/node/策略与源码一致`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致`；JoinCode Debug 编译 0 警告 0 错误 |
+
+### 21.3 提交记录（续批十八至二十，累积待发 PR）
+
+- `6952ba0dc` fix: --json 下参数解析错误输出结构化错误信封
+- `c9a3ac7a6` fix: /statusline format 与 /generate 剥离引号并解包 JSON 参数
+- `5184376cd` fix: /ask 解包 JSON 参数并剥离外层引号
+- `6051f3b6a` fix: /execute 等模型命令解包 JSON 与外层引号
+- `0b00ddcab` fix: /switch /agents /skills /tasks 帮助旗标输出用法而非业务错误
+- `ca1b8cf3f` fix: /stats /session /help /workflows /plugin 帮助旗标统一输出用法
+
+### 21.4 未验证路径 / 残余风险
+
+- `/tasks create` 写入 `ITaskService`（`~/.jcc/tasks/`），`/tasks todo` 读 `ITodoService`（`todos.json`），新建任务不在 todo 列表出现；属存量双服务架构问题，未在本批合并。
+- `/stats` 默认 today 与 `--7d` / `/insights stats` 数据源不一致（CostTracker 用量与 InsightSessionScanner 会话扫描），今日会话数可能显示 0；属存量数据源问题，未在本批修改。
+- `/ultraplan --help` 仍返回 `未知选项: --help` 附带用法（不触发模型调用），其余未列入本批的只读命令仍按既有错误提示呈现。
+- 探针均使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-codecmds` / `probe-appdata-batch19` / `probe-appdata-batch20` 等），未触碰用户真实配置；探针间接拉起的 `jcchub.exe`（PID 4160）已结束。

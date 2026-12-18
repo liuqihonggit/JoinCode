@@ -18,6 +18,11 @@ public sealed class SessionCommand : ChatCommandBase {
     /// <returns>命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("支持: list, resume <id>, delete <id>");
+            return ChatCommandResult.Continue();
+        }
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
 
         switch (action) {
@@ -28,6 +33,10 @@ public sealed class SessionCommand : ChatCommandBase {
             break;
             case "resume" or "open":
             var resumeId = args.Length > 1 ? args[1] : null;
+            if (resumeId is not null && ChatCommandBase.IsHelpFlag(resumeId)) {
+                TerminalHelper.WriteLine("用法: /session resume <id>");
+                break;
+            }
             if (resumeId is not null && resumeId.StartsWith('-')) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {resumeId}{AnsiStyleEnumConstants.Reset}");
                 TerminalHelper.WriteLine("用法: /session resume <id>");
@@ -39,6 +48,10 @@ public sealed class SessionCommand : ChatCommandBase {
             case CrudActionEnumConstants.Delete:
             case CrudActionEnumConstants.Rm:
             var deleteId = args.Length > 1 ? args[1] : null;
+            if (deleteId is not null && ChatCommandBase.IsHelpFlag(deleteId)) {
+                TerminalHelper.WriteLine("用法: /session delete <id>");
+                break;
+            }
             // 删除不可恢复：多写的 token 不能被静默忽略，否则用户以为删的是整段描述
             if (deleteId is not null && deleteId.StartsWith('-')) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {deleteId}{AnsiStyleEnumConstants.Reset}");

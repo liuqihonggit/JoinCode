@@ -16,6 +16,11 @@ public sealed class StatsCommand : ChatCommandBase {
     /// <returns>表示命令执行结果的任务,始终返回 Continue 以继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length == 1 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("范围: today=今日, total=累计, session=当前会话, 7d=近7天, 30d=近30天, all=全部");
+            return ChatCommandResult.Continue();
+        }
         if (args.Length > 1) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}。用法: {Usage}（一次只能指定一个范围）{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();

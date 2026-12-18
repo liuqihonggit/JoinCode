@@ -37,6 +37,26 @@ public sealed class SkillsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_HelpFlag_ShowsUsageInsteadOfListing() {
+        var (cmd, context) = Arrange(arguments: "--help");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("用法: /skills [list|info <skill-name>]");
+        output.Should().NotContain("当前无自定义技能");
+    }
+
+    [Fact]
+    public async Task Execute_InfoHelpFlag_ShowsSubcommandUsageWithoutLookup() {
+        var (cmd, context) = Arrange(arguments: "info --help");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("用法: /skills info <skill-name>");
+        output.Should().NotContain("未知技能");
+    }
+
+    [Fact]
     public async Task Execute_EmptyArgs_NoSkills_ShowsCreationGuide() {
         var (cmd, context) = Arrange(arguments: "");
 

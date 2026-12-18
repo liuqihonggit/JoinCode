@@ -182,8 +182,8 @@ public static class ApplicationBuilder {
         var result = CliArgParser.Parse(args);
         if (result.HasError) {
             // HasError 为真时 Error 必有值，但 CliArgParser 的返回值没有 [NotNullWhen] 保证，
-            // 因此显式给兜底文案而非用 ! 压制。
-            ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(result.Error ?? "命令行参数解析失败"));
+            // 因此显式给兜底文案而非用 ! 压制；走统一出口保证 --json/--format json 也返回结构化错误。
+            global::JoinCode.Program.ReportArgParseError(args, result.Error ?? "命令行参数解析失败");
             Environment.Exit((int)ExitCode.ArgumentParseError);
         }
 

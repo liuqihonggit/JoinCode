@@ -36,6 +36,29 @@ public sealed class AgentsCommandTest {
     };
 
     [Fact]
+    public async Task Execute_HelpFlag_ShowsUsageWithoutReadingDefinitions() {
+        var provider = new Mock<IAgentDefinitionProvider>();
+        var (cmd, _, context) = Arrange(arguments: "--help", providerOverride: provider);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /agents [list|info <name>|resume-all]");
+        provider.Verify(p => p.GetAgentDefinitionsAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Execute_InfoHelpFlag_ShowsUsageWithoutProviderLookup() {
+        var provider = new Mock<IAgentDefinitionProvider>();
+        var (cmd, _, context) = Arrange(arguments: "info --help", providerOverride: provider);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("/agents info <name>");
+        output.Should().NotContain("代理定义提供者不可用");
+    }
+
+    [Fact]
     public async Task Execute_ListWithoutProvider_ShowsProviderUnavailable() {
         var services = CommandTestHarness.CreateServices();
         var context = CommandTestHarness.CreateContext(services, arguments: "list");

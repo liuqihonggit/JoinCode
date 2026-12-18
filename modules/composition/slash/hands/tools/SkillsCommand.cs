@@ -27,8 +27,17 @@ public sealed class SkillsCommand : IChatCommand {
     /// <returns>命令执行结果</returns>
     public async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("可用操作: list, info <skill-name>");
+            return ChatCommandResult.Continue();
+        }
 
         if (args.Length > 0 && args[0].Equals("info", StringComparison.OrdinalIgnoreCase)) {
+            if (args.Length == 2 && ChatCommandBase.IsHelpFlag(args[1])) {
+                TerminalHelper.WriteLine("用法: /skills info <skill-name>");
+                return ChatCommandResult.Continue();
+            }
             if (args.Length > 2) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[2]}。用法: /skills info <skill-name>{AnsiStyleEnumConstants.Reset}");
                 return ChatCommandResult.Continue();
@@ -134,7 +143,7 @@ public sealed class SkillsCommand : IChatCommand {
             return;
         }
 
-        var skillName = args[1];
+        var skillName = ChatCommandBase.Unquote(args[1]);
         var customCommands = GetCustomCommands(context);
         var match = customCommands.Find(c =>
             c.FullName.Equals(skillName, StringComparison.OrdinalIgnoreCase) ||

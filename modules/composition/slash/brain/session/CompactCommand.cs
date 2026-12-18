@@ -26,7 +26,7 @@ public sealed class CompactCommand : ChatCommandBase {
     /// <returns>表示异步操作的任务，承载命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         // 对齐 TS: customInstructions = args.trim()
-        var customInstructions = GetNormalizedArgs(context);
+        var customInstructions = ChatCommandBase.Unquote(GetNormalizedArgs(context));
         if (ChatCommandBase.IsHelpFlag(customInstructions)) {
             TerminalHelper.WriteLine($"用法: {Usage}");
             TerminalHelper.WriteLine("压缩对话上下文；可选自定义摘要指令，例如 /compact 聚焦代码变更要点");

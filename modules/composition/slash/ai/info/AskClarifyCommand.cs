@@ -26,7 +26,8 @@ public sealed class AskClarifyCommand : ChatCommandBase {
 
     /// <inheritdoc/>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        if (ChatCommandBase.IsHelpFlag(ChatCommandBase.GetNormalizedArgs(context))) {
+        var requirement = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
+        if (ChatCommandBase.IsHelpFlag(requirement)) {
             TerminalHelper.WriteLine($"用法: {Usage}");
             TerminalHelper.WriteLine("示例: /ask 我想做一个登录页面");
             TerminalHelper.WriteLine("交互式终端进入多轮澄清；无交互通道宿主带需求描述做单轮分析。");
@@ -39,7 +40,7 @@ public sealed class AskClarifyCommand : ChatCommandBase {
         // 读不到输入会立刻空退出，且物理 stdout 可能是 NDJSON 协议管道，直写裸文本会污染协议。
         if (TerminalHelper.IsInputRedirected && !TerminalHelper.ForceInteractive) {
             try {
-                await RunClarifyHeadlessAsync(chatService, context).ConfigureAwait(false);
+                await RunClarifyHeadlessAsync(chatService, requirement, context).ConfigureAwait(false);
             } catch (OperationCanceledException) {
             } catch (Exception ex) {
                 HandleError("需求澄清", ex);
@@ -56,7 +57,7 @@ public sealed class AskClarifyCommand : ChatCommandBase {
         }
 
         try {
-            await RunClarifyLoopAsync(chatService, context.Arguments, context.CancellationToken).ConfigureAwait(false);
+            await RunClarifyLoopAsync(chatService, requirement, context.CancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) {
         } catch (Exception ex) {
             HandleError("需求澄清", ex);
@@ -71,12 +72,11 @@ public sealed class AskClarifyCommand : ChatCommandBase {
     /// 无交互通道宿主的单轮澄清 — 无参数时给出用法引导；带需求时把「澄清提示词 + 需求」
     /// 作为唯一一轮请求发出去，回答经捕获写入器回到宿主消息流（后续问答走正常对话）。
     /// </summary>
-    private static async Task RunClarifyHeadlessAsync(IChatService chatService, ChatCommandContext context) {
+    private static async Task RunClarifyHeadlessAsync(IChatService chatService, string requirement, ChatCommandContext context) {
         TerminalHelper.WriteLine();
         TerminalHelper.WriteLine($"{TerminalColors.Accent}{AnsiStyleEnumConstants.Bold}╔══ 需求澄清模式 ══╗{AnsiStyleEnumConstants.Reset}");
 
-        var requirement = context.Arguments.Trim();
-        if (string.IsNullOrEmpty(requirement)) {
+        if (string.IsNullOrEmpty(requirement.Trim())) {
             TerminalHelper.WriteLine("当前终端无法进行多轮交互输入，请带上需求描述使用，例如：");
             TerminalHelper.WriteLine("  /ask 我想做一个登录页面");
             TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}（交互式 CLI/TUI 中可直接输入 /ask 进入多轮澄清；/?? 为兼容别名）{AnsiStyleEnumConstants.Reset}");

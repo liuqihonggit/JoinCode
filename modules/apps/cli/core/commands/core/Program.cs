@@ -75,9 +75,7 @@ partial class Program {
         // 密钥红线检查 — 禁止在命令行参数中传递 API Key
         var secretWarning = Cli.Output.ApiKeyRedLine.CheckArgsForSecrets(args);
         if (secretWarning is null) return null;
-        Cli.TerminalHelper.Init();
-        App.ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(secretWarning));
-        return (int)ExitCode.ArgumentParseError;
+        return ReportArgParseError(args, secretWarning);
     }
 
     private static int? ValidatePreflightArgs(string[] args) {
@@ -94,7 +92,7 @@ partial class Program {
         return null;
     }
 
-    private static int ReportArgParseError(string[] args, string message) {
+    internal static int ReportArgParseError(string[] args, string message) {
         Cli.TerminalHelper.Init();
         if (IsStructuredOutputFromArgs(args))
             WriteStructuredErrorToStdout(Cli.Output.CliErrorCatalog.ArgParseError(message), IsNdjsonFromArgs(args));

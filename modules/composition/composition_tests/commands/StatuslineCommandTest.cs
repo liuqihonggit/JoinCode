@@ -141,6 +141,18 @@ public sealed class StatuslineCommandTest {
     }
 
     [Fact]
+    public async Task Execute_FormatQuotedTemplate_StripsOuterQuotesBeforeSaving() {
+        var (cmd, config, context) = Arrange(arguments: "format \"{model} | {tokens}\"");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        config.Verify(c => c.SetAsync("statusline.format", "{model} | {tokens}", It.IsAny<CancellationToken>()), Times.Once,
+            "模板外层引号是 shell 分隔符，不应写进配置");
+        output.Should().Contain("状态栏格式: {model} | {tokens}");
+    }
+
+    [Fact]
     public async Task Execute_Format_UnknownPlaceholder_RejectedWithoutWrite() {
         var (cmd, config, context) = Arrange(arguments: "format {bogus}");
 

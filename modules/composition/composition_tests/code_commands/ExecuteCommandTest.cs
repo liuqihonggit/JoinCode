@@ -43,6 +43,20 @@ public sealed class ExecuteCommandTest {
     }
 
     [Fact]
+    public async Task Execute_JsonOrQuotedArguments_UnwrapsCodeBeforeExecuting() {
+        var (cmd, code, context) = Arrange(arguments: "{\"code\":\"System.Console.WriteLine(1);\"}");
+
+        await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+        code.Verify(c => c.ExecuteCodeAsync("System.Console.WriteLine(1);", It.IsAny<CancellationToken>()), Times.Once,
+            "slash_call JSON 参数应解包成 C# 代码，而不是把 JSON 原文交给沙箱");
+
+        var (quotedCmd, quotedCode, quotedContext) = Arrange(arguments: "\"System.Console.WriteLine(2);\"");
+        await CommandTestHarness.CaptureOutputAsync(() => quotedCmd.ExecuteAsync(quotedContext));
+        quotedCode.Verify(c => c.ExecuteCodeAsync("System.Console.WriteLine(2);", It.IsAny<CancellationToken>()), Times.Once,
+            "外层引号是 shell 分隔符，不应进入编译器");
+    }
+
+    [Fact]
     public async Task Execute_Success_RendersResultToTerminal() {
         var (cmd, _, context) = Arrange(result: "2");
 

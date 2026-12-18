@@ -16,13 +16,19 @@ public sealed class HelpCommand : ChatCommandBase {
 
     /// <summary>执行 /help 命令 — 无参展示常用命令总览，all 展示完整分类列表，其他参数展示单命令详情或按关键词搜索。</summary>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var query = GetNormalizedArgs(context).TrimStart('/').Trim();
+        if (ChatCommandBase.IsHelpFlag(query)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /help  |  /help model  |  /help 登录  |  /help all 2");
+            return ChatCommandResult.Continue();
+        }
+
         var services = context.GetCommandServices();
         if (services.CommandRegistry is null) {
             TerminalHelper.WriteLine("命令注册表不可用。");
             return ChatCommandResult.Continue();
         }
 
-        var query = GetNormalizedArgs(context).TrimStart('/').Trim();
         var parts = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length > 0 && parts[0].Equals("all", StringComparison.OrdinalIgnoreCase)) {
             var page = 1;

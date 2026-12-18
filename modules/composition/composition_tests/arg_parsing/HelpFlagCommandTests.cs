@@ -22,6 +22,15 @@ public sealed class HelpFlagCommandTests {
         "add-dir" => new AddDirCommand(),
         "generate" => new GenerateCommand(),
         "ask" => new AskClarifyCommand(),
+        "switch" => new SwitchCommand(),
+        "agents" => new AgentsCommand(),
+        "skills" => new SkillsCommand(),
+        "tasks" => new TasksCommand(),
+        "stats" => new StatsCommand(),
+        "session" => new SessionCommand(),
+        "help" => new HelpCommand(),
+        "workflows" => new WorkflowsCommand(),
+        "plugin" => new PluginCommand(),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -41,6 +50,15 @@ public sealed class HelpFlagCommandTests {
     [InlineData("add-dir", "用法: /add-dir <path> [--remember]")]
     [InlineData("generate", "用法: /generate <描述>")]
     [InlineData("ask", "用法: /ask [需求描述]")]
+    [InlineData("switch", "用法: /switch [agentName|all]")]
+    [InlineData("agents", "用法: /agents [list|info <name>|resume-all]")]
+    [InlineData("skills", "用法: /skills [list|info <skill-name>]")]
+    [InlineData("tasks", "用法: /tasks [list|kill|detail|create|update|complete|todo]")]
+    [InlineData("stats", "用法: /stats [--today|--total|--7d|--30d|--all|--session]")]
+    [InlineData("session", "用法: /session [list|resume|delete] [id]")]
+    [InlineData("help", "用法: /help [命令|关键词|all [页码]]")]
+    [InlineData("workflows", "用法: /workflows [list|run|status] [name]")]
+    [InlineData("plugin", "用法: /plugin [list|install|enable|disable|uninstall] [name]")]
     public async Task Execute_HelpFlag_ShowsUsageWithoutSideEffect(string commandName, string expectedUsage) {
         var context = CommandTestHarness.CreateContext(CommandTestHarness.CreateServices(), arguments: "--help");
 

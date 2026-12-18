@@ -62,6 +62,30 @@ public sealed class ToolTaskHostTests {
     }
 
     [Fact]
+    public async Task Start_ProgressSink_UpdatesSnapshotHeartbeat() {
+        var sink = new ToolTaskProgressSink();
+        var completion = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var handle = host.Start(
+            new ToolTaskStartOptions("write", "file", "session-a", ProgressSink: sink),
+            _ => completion.Task);
+
+        sink.Report(new ToolProgressData {
+            ProgressType = "write_progress",
+            ToolUseId = "call-1",
+            Message = "已写入 50%",
+        });
+        var snapshot = host.TryGet(handle.TaskId);
+
+        Assert.NotNull(snapshot);
+        Assert.NotNull(snapshot.LastProgressAt);
+        Assert.Equal("已写入 50%", snapshot.ProgressMessage);
+
+        completion.SetResult(Text("done"));
+        await handle.Completion;
+    }
+
+    [Fact]
     public async Task Start_WithExternalLifecycle_CompletesSameInstance() {
         var lifecycle = new ToolCallLifecycle();
         lifecycle.Admit(ToolCallOperation.AdmitOffloaded);

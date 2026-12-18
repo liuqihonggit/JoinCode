@@ -48,6 +48,21 @@ public sealed class ToolTaskWatchdogSourceTests {
         result.Events.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task Collect_RecentProgress_ResetsStallTimer() {
+        var now = DateTimeOffset.UtcNow;
+        var snapshot = Snapshot(TimeSpan.FromMinutes(10)) with {
+            LastProgressAt = now - TimeSpan.FromMinutes(1),
+        };
+        var host = new Mock<IToolTaskHost>();
+        host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);
+        var source = new ToolTaskWatchdogSource(host.Object, Suspect, Escalate, () => now);
+
+        var result = await source.CollectAsync();
+
+        result.Events.Should().BeEmpty();
+    }
+
     private static ToolTaskWatchdogSource CreateSource(ToolTaskSnapshot snapshot) {
         var host = new Mock<IToolTaskHost>();
         host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);

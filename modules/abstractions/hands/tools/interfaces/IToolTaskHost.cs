@@ -30,9 +30,26 @@ public enum ToolTaskStatus {
 /// <param name="Subject">等待对象的人读主题（如 <c>等 CI PR#738</c>）；null 表示未提取，展示回退工具名。</param>
 /// <param name="WaitKey">等待对象的机读键；同一目标的多路等待共享同一键，null 表示不参与分组。</param>
 /// <param name="Lifecycle">调用生命周期状态机；null 时由宿主新建并直接进入 <c>Offloaded</c>（ADR 0220）。</param>
+/// <param name="ProgressSink">工具进度汇点；宿主把执行体进度写入任务快照，看门狗按最后进度判断是否停滞。</param>
 public sealed record ToolTaskStartOptions(
     string ToolName, string GroupId, string? SessionId, string? Subject = null, string? WaitKey = null,
-    ToolCallLifecycle? Lifecycle = null);
+    ToolCallLifecycle? Lifecycle = null, ToolTaskProgressSink? ProgressSink = null);
+
+/// <summary>
+/// 工具进度汇点 — 执行体通过网关回调写入，宿主把它投影到任务快照；
+/// 用 Volatile 读写，避免进度上报与看门狗读取互相等待。
+/// </summary>
+public sealed class ToolTaskProgressSink {
+    private Action<ToolProgressData>? _handler;
+
+    /// <summary>绑定宿主条目；重复绑定以后写者为准。</summary>
+    /// <param name="handler">进度处理函数。</param>
+    public void Attach(Action<ToolProgressData> handler) => Volatile.Write(ref _handler, handler);
+
+    /// <summary>上报一条进度；未绑定宿主时静默丢弃。</summary>
+    /// <param name="progress">工具进度。</param>
+    public void Report(ToolProgressData progress) => Volatile.Read(ref _handler)?.Invoke(progress);
+}
 
 /// <summary>
 /// 托管调用的句柄：<see cref="TaskId"/> 给模型/用户看，<see cref="Completion"/> 给调用方决定"等不等"。
@@ -70,6 +87,12 @@ public sealed record ToolTaskSnapshot(
     /// 等待对象的机读键（DSG058）— 同一目标的多路等待共享同一键；空值表示不参与跨来源分组。
     /// </summary>
     public string? WaitKey { get; init; }
+
+    /// <summary>最后一次工具进度上报时间；null 表示工具没有上报进度。</summary>
+    public DateTimeOffset? LastProgressAt { get; init; }
+
+    /// <summary>最后一次工具进度文本；用于看门狗展示“卡在哪一步”。</summary>
+    public string? ProgressMessage { get; init; }
 }
 
 /// <summary>

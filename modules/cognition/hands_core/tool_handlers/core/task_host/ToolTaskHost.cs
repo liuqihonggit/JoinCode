@@ -127,6 +127,8 @@ internal sealed class ToolTaskEntry {
     private readonly long _activeAnchorMs;
     private readonly long _suspendedAnchorMs;
     private readonly ToolCallLifecycle _lifecycle;
+    private long _lastProgressTicks;
+    private string? _lastProgressMessage;
 
     /// <summary>创建一个任务条目。</summary>
     /// <param name="taskId">句柄。</param>
@@ -150,6 +152,13 @@ internal sealed class ToolTaskEntry {
         if (_lifecycle.Phase == ToolCallPhase.Declared) {
             _lifecycle.Admit(ToolCallOperation.AdmitOffloaded);
         }
+        options.ProgressSink?.Attach(ReportProgress);
+    }
+
+    /// <summary>接收工具进度 — 只记录时间与文本，不改变执行终态。</summary>
+    private void ReportProgress(ToolProgressData progress) {
+        Interlocked.Exchange(ref _lastProgressTicks, DateTimeOffset.UtcNow.UtcTicks);
+        Volatile.Write(ref _lastProgressMessage, progress.Message);
     }
 
     /// <summary>句柄。</summary>
@@ -258,6 +267,10 @@ internal sealed class ToolTaskEntry {
             Suspended = suspended,
             Subject = Subject,
             WaitKey = WaitKey,
+            LastProgressAt = Interlocked.Read(ref _lastProgressTicks) is var ticks && ticks > 0
+                ? new DateTimeOffset(ticks, TimeSpan.Zero)
+                : null,
+            ProgressMessage = Volatile.Read(ref _lastProgressMessage),
         };
     }
 }

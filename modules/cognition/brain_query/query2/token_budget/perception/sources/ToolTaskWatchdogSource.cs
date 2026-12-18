@@ -15,9 +15,11 @@ public sealed class ToolTaskWatchdogSource : IPerceptionSource {
     /// <param name="host">任务宿主（可选；未装配时源不可用）。</param>
     /// <param name="suspectAfter">超过该活跃时长进入 Suspect。</param>
     /// <param name="escalateAfter">超过该活跃时长进入 Escalated。</param>
-    public ToolTaskWatchdogSource(IToolTaskHost? host, TimeSpan suspectAfter, TimeSpan escalateAfter) {
+    /// <param name="now">当前时间提供器（测试可注假时钟；null=UtcNow）。</param>
+    public ToolTaskWatchdogSource(
+        IToolTaskHost? host, TimeSpan suspectAfter, TimeSpan escalateAfter, Func<DateTimeOffset>? now = null) {
         _host = host;
-        _policies = new ToolTaskWatchdogPolicyChain(suspectAfter, escalateAfter);
+        _policies = new ToolTaskWatchdogPolicyChain(suspectAfter, escalateAfter, now);
     }
 
     /// <inheritdoc />

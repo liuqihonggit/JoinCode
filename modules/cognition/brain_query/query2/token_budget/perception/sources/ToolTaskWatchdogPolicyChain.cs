@@ -17,17 +17,23 @@ public interface IToolTaskWatchdogPolicy {
 }
 
 /// <summary>超过升级阈值 — 优先于 Suspect。</summary>
-internal sealed class EscalateWatchdogPolicy(TimeSpan escalateAfter) : IToolTaskWatchdogPolicy {
+internal sealed class EscalateWatchdogPolicy(TimeSpan escalateAfter, Func<DateTimeOffset> now) : IToolTaskWatchdogPolicy {
     /// <inheritdoc />
     public ToolTaskWatchdogDecision Evaluate(ToolTaskSnapshot snapshot) =>
-        snapshot.Elapsed >= escalateAfter ? ToolTaskWatchdogDecision.Escalate : ToolTaskWatchdogDecision.Healthy;
+        StallAge(snapshot, now()) >= escalateAfter ? ToolTaskWatchdogDecision.Escalate : ToolTaskWatchdogDecision.Healthy;
+
+    private static TimeSpan StallAge(ToolTaskSnapshot snapshot, DateTimeOffset current) =>
+        snapshot.LastProgressAt is { } last ? current - last : snapshot.Elapsed;
 }
 
 /// <summary>超过怀疑阈值 — 证据不足，先提示 AI 查进度。</summary>
-internal sealed class SuspectWatchdogPolicy(TimeSpan suspectAfter) : IToolTaskWatchdogPolicy {
+internal sealed class SuspectWatchdogPolicy(TimeSpan suspectAfter, Func<DateTimeOffset> now) : IToolTaskWatchdogPolicy {
     /// <inheritdoc />
     public ToolTaskWatchdogDecision Evaluate(ToolTaskSnapshot snapshot) =>
-        snapshot.Elapsed >= suspectAfter ? ToolTaskWatchdogDecision.Suspect : ToolTaskWatchdogDecision.Healthy;
+        StallAge(snapshot, now()) >= suspectAfter ? ToolTaskWatchdogDecision.Suspect : ToolTaskWatchdogDecision.Healthy;
+
+    private static TimeSpan StallAge(ToolTaskSnapshot snapshot, DateTimeOffset current) =>
+        snapshot.LastProgressAt is { } last ? current - last : snapshot.Elapsed;
 }
 
 /// <summary>看门狗策略链 — 顺序固定：升级优先，其次怀疑，最后健康。</summary>
@@ -35,10 +41,14 @@ public sealed class ToolTaskWatchdogPolicyChain {
     private readonly IReadOnlyList<IToolTaskWatchdogPolicy> _policies;
 
     /// <summary>按阈值组装策略链。</summary>
-    public ToolTaskWatchdogPolicyChain(TimeSpan suspectAfter, TimeSpan escalateAfter) {
+    /// <param name="suspectAfter">距最后进度的怀疑阈值。</param>
+    /// <param name="escalateAfter">距最后进度的升级阈值。</param>
+    /// <param name="now">当前时间提供器（测试可注假时钟；null=UtcNow）。</param>
+    public ToolTaskWatchdogPolicyChain(TimeSpan suspectAfter, TimeSpan escalateAfter, Func<DateTimeOffset>? now = null) {
+        var clock = now ?? (static () => DateTimeOffset.UtcNow);
         _policies = [
-            new EscalateWatchdogPolicy(escalateAfter),
-            new SuspectWatchdogPolicy(suspectAfter),
+            new EscalateWatchdogPolicy(escalateAfter, clock),
+            new SuspectWatchdogPolicy(suspectAfter, clock),
         ];
     }
 

@@ -590,6 +590,12 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                 () => Stopwatch.GetElapsedTime(startedAt),
                 FeatureFlagCatalog.GetTimeSpan("PerceptionSession.LongTaskPumpIntervalMs")));
         }
+        if (JccFeatureFlags.ToolWatchdogEnabled) {
+            sourceList.Add(new ToolTaskWatchdogSource(
+                _serviceProvider.GetService<IToolTaskHost>(),
+                FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogSuspectMs"),
+                FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogEscalateMs")));
+        }
         if (sourceList.Count == 0) {
             Diag.WriteLine("[PERCEPTION] skipped: no sources registered");
             return null;

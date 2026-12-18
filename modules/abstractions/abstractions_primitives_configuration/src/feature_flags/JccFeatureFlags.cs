@@ -53,6 +53,9 @@ public enum JccFeatureFlag {
     /// <summary>长任务每小时自检泵送（<c>JCC_LONG_TASK_PUMP</c>，未设置=启用）。</summary>
     LongTaskPump,
 
+    /// <summary>后台任务健康看门狗（<c>JCC_TOOL_WATCHDOG</c>，未设置=启用）。</summary>
+    ToolWatchdog,
+
 }
 
 /// <summary>
@@ -109,6 +112,9 @@ public static class JccFeatureFlags {
 
     /// <summary>长任务每小时自检泵送启用（默认启用，显式假值才关闭；ADR 0223）。</summary>
     public static bool LongTaskPumpEnabled => IsEnabled(JccFeatureFlag.LongTaskPump);
+
+    /// <summary>后台任务健康看门狗启用（默认启用，显式假值才关闭；ADR 0224）。</summary>
+    public static bool ToolWatchdogEnabled => IsEnabled(JccFeatureFlag.ToolWatchdog);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

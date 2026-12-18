@@ -16,8 +16,14 @@ public sealed class PrivacySettingsCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var rawArgs = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
+        if (ChatCommandBase.IsHelpFlag(rawArgs)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /privacy-settings  |  /privacy-settings telemetry on");
+            return ChatCommandResult.Continue();
+        }
         var configService = ChatCommandBase.GetService<IConfigurationService>(context);
-        var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
+        var args = rawArgs.ToLowerInvariant();
 
         if (string.IsNullOrEmpty(args) || args is "show") {
             var telemetry = await GetSettingAsync(configService, "privacy.telemetry", "off", context.CancellationToken).ConfigureAwait(false);

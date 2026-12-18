@@ -17,6 +17,11 @@ public sealed class EnvCommand : ChatCommandBase {
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var filter = ChatCommandBase.GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(filter)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /env JCC（按变量名过滤，敏感值自动脱敏）");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
         var allVars = Environment.GetEnvironmentVariables();
 
         IEnumerable<System.Collections.DictionaryEntry> filtered;

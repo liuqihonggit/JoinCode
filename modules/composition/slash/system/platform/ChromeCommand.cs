@@ -16,12 +16,17 @@ public sealed class ChromeCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文，包含参数、会话 ID、取消令牌等</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var arg = ChatCommandBase.Unquote(GetNormalizedArgs(context)).Trim().ToLowerInvariant();
+        if (ChatCommandBase.IsHelpFlag(arg)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("可用操作: connect, disconnect, install, toggle, status");
+            return ChatCommandResult.Continue();
+        }
+
         var chromeService = ChatCommandBase.GetService<IChromeIntegrationService>(context);
 
         if (chromeService is null)
             return ChatCommandResult.Continue();
-
-        var arg = GetNormalizedArgs(context).Trim().ToLowerInvariant();
 
         switch (arg) {
             case PlatformActionEnumConstants.Connect:

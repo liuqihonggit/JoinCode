@@ -13,6 +13,13 @@ public sealed class ThinkbackCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文,提供会话 ID、取消令牌与命令服务</param>
     /// <returns>表示命令执行结果的任务,始终返回 Continue 以继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var rawArgs = ChatCommandBase.GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(rawArgs)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("回放最近 N 条思考记录，N 为正整数，省略默认 1 条");
+            return ChatCommandResult.Continue();
+        }
+
         var services = context.GetCommandServices();
         if (services.ThinkingStore is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}思考存储不可用{AnsiStyleEnumConstants.Reset}");
@@ -20,7 +27,6 @@ public sealed class ThinkbackCommand : ChatCommandBase {
         }
 
         var count = 1;
-        var rawArgs = ChatCommandBase.GetNormalizedArgs(context);
         if (!string.IsNullOrEmpty(rawArgs)) {
             // 拼错/0/负数/多打 token 都不能静默按 1 条回放：用户以为筛选生效，实际答非所问
             if (!int.TryParse(rawArgs, out var parsed) || parsed < 1) {

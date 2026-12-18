@@ -71,6 +71,11 @@ public sealed class DebugLogCommand : ChatCommandBase {
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = GetSplitArgs(context);
+        if (args.Length == 1 && IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /debuglog  |  /debuglog -e  |  /debuglog --prompt");
+            return ChatCommandResult.Continue();
+        }
         var (sectionFlags, clear, unknown) = ParseFlags(args);
 
         // 拼错标志不能静默回退成「全部显示」：用户以为只看错误，实际刷出全部诊断

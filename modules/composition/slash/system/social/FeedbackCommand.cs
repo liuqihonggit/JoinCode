@@ -14,7 +14,7 @@ public sealed class FeedbackCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文，包含反馈文本与取消令牌</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var feedbackText = ChatCommandBase.GetNormalizedArgs(context);
+        var feedbackText = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
 
         // --help/-h 不能被当成反馈正文存盘（会写出 feedback_*_*.md 垃圾文件）
         if (feedbackText is "--help" or "-h" or "help") {

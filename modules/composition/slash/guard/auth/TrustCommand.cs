@@ -14,15 +14,20 @@ public sealed class TrustCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.GetNormalizedArgs(context);
+        var parts = args.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 1 && ChatCommandBase.IsHelpFlag(parts[0])) {
+            ShowTrustUsage();
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+
         var manager = ChatCommandBase.GetService<ITrustFolderManager>(context, typeof(ITrustFolderManager));
         if (manager is null)
             return Task.FromResult(ChatCommandResult.Continue());
 
         var workspacePath = context.GetCommandServices().FileSystem.GetCurrentDirectory();
-        var args = ChatCommandBase.GetNormalizedArgs(context);
 
         // 每个子命令只作用于当前工作区；/trust remove /path 里的路径不能被静默忽略。
-        var parts = args.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length > 1) {
             // 「未知参数: nope」读起来像拼错子命令，真正的原因是这些子命令不接受参数
             TerminalHelper.WriteLine(

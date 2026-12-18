@@ -16,6 +16,11 @@ public sealed class PermissionsCommand : ChatCommandBase {
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("可用操作: list, add, remove, clear, workspace, pending");
+            return ChatCommandResult.Continue();
+        }
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : CrudActionEnumConstants.List;
         var crudAction = CrudActionExtensions.FromValue(action);
         var permAction = PermissionsActionExtensions.FromValue(action);

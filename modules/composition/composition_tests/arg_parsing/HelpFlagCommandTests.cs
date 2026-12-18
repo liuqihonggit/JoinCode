@@ -31,6 +31,66 @@ public sealed class HelpFlagCommandTests {
         "help" => new HelpCommand(),
         "workflows" => new WorkflowsCommand(),
         "plugin" => new PluginCommand(),
+        "plan" => new PlanCommand(),
+        "review" => new ReviewCommand(),
+        "security-review" => new SecurityReviewCommand(),
+        "goal" => new GoalCommand(),
+        "ultraplan" => new UltraplanCommand(),
+        "login" => new LoginCommand(),
+        "permissions" => new PermissionsCommand(),
+        "exit" => new ExitCommand(),
+        "env" => new EnvCommand(),
+        "version" => new VersionCommand(),
+        "context" => new ContextCommand(),
+        "usage" => new UsageCommand(),
+        "history" => new HistoryCommand(),
+        "files" => new FilesCommand(),
+        "summary" => new SummaryCommand(),
+        "status" => new StatusCommand(),
+        "clear" => new ClearCommand(),
+        "trust" => new TrustCommand(),
+        "upgrade" => new UpgradeCommand(),
+        "reset-config" => new ResetConfigCommand(),
+        "init" => new InitCommand(),
+        "doctor" => new DoctorCommand(),
+        "insights" => new InsightsCommand(),
+        "thinkback" => new ThinkbackCommand(),
+        "assistant" => new AssistantCommand(),
+        "buddy" => new BuddyCommand(),
+        "extra-usage" => new ExtraUsageCommand(),
+        "rate-limit-options" => new RateLimitCommand(),
+        "release-notes" => new ReleaseNotesCommand(),
+        "fast" => new FastCommand(),
+        "brief" => new BriefCommand(),
+        "rewind" => new RewindCommand(),
+        "proactive" => new ProactiveCommand(),
+        "privacy-settings" => new PrivacySettingsCommand(),
+        "config" => new ConfigCommand(),
+        "theme" => new ThemeCommand(),
+        "vim" => new VimCommand(),
+        "code-index" => new CodeIndexCommand(),
+        "diff" => new DiffCommand(),
+        "worktree" => new WorktreeCommand(),
+        "hooks" => new HooksCommand(),
+        "install-github-app" => new InstallGitHubAppCommand(),
+        "mcp" => new McpCommand(),
+        "tools" => new ToolsCommand(),
+        "simple" => new SimpleCommand(),
+        "room" => new RoomCommand(),
+        "chrome" => new ChromeCommand(),
+        "desktop" => new DesktopCommand(),
+        "ide" => new IdeCommand(),
+        "mobile" => new MobileCommand(),
+        "share" => new ShareCommand(),
+        "stickers" => new StickersCommand(),
+        "voice" => new VoiceCommand(),
+        "copy" => new CopyCommand(),
+        "debuglog" => new DebugLogCommand(),
+        "diag" => new DiagCommand(),
+        "heapdump" => new HeapdumpCommand(),
+        "bridge" => new BridgeCommand(),
+        "bridge-kick" => new BridgeKickCommand(),
+        "peers" => new PeersCommand(),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -59,6 +119,66 @@ public sealed class HelpFlagCommandTests {
     [InlineData("help", "用法: /help [命令|关键词|all [页码]]")]
     [InlineData("workflows", "用法: /workflows [list|run|status] [name]")]
     [InlineData("plugin", "用法: /plugin [list|install|enable|disable|uninstall] [name]")]
+    [InlineData("plan", "用法: /plan [on|off|status|open] [描述]")]
+    [InlineData("review", "用法: /review [pr-number]")]
+    [InlineData("security-review", "用法: /security-review")]
+    [InlineData("goal", "用法: /goal [初始提示]")]
+    [InlineData("ultraplan", "用法: /ultraplan <goal>")]
+    [InlineData("login", "用法: /login [provider] [--oauth] | /login status")]
+    [InlineData("permissions", "用法: /permissions [list|add|remove|clear|workspace|pending] [args]")]
+    [InlineData("exit", "用法: /exit")]
+    [InlineData("env", "用法: /env [filter]")]
+    [InlineData("version", "用法: /version")]
+    [InlineData("context", "用法: /context")]
+    [InlineData("usage", "用法: /usage")]
+    [InlineData("history", "用法: /history")]
+    [InlineData("files", "用法: /files")]
+    [InlineData("summary", "用法: /summary")]
+    [InlineData("status", "用法: /status")]
+    [InlineData("clear", "用法: /clear")]
+    [InlineData("trust", "用法: /trust [list|add|remove|clear]")]
+    [InlineData("upgrade", "用法: /upgrade [check|force|download|apply|auto]")]
+    [InlineData("reset-config", "用法: /reset-config [all|auth|settings|trust|onboarding] [--yes]")]
+    [InlineData("init", "用法: /init [quick]")]
+    [InlineData("doctor", "用法: /doctor [params [域] [页码]]")]
+    [InlineData("insights", "用法: /insights [stats|deep|report]")]
+    [InlineData("thinkback", "用法: /thinkback [count]")]
+    [InlineData("assistant", "用法: /assistant [on|off|status]")]
+    [InlineData("buddy", "用法: /buddy")]
+    [InlineData("extra-usage", "用法: /extra-usage")]
+    [InlineData("rate-limit-options", "用法: /rate-limit-options [show]")]
+    [InlineData("release-notes", "用法: /release-notes [version]")]
+    [InlineData("fast", "用法: /fast [on|off]")]
+    [InlineData("brief", "用法: /brief [on|off]")]
+    [InlineData("rewind", "用法: /rewind [last|<n>|all]")]
+    [InlineData("proactive", "用法: /proactive [on|off|pause|resume|status]")]
+    [InlineData("privacy-settings", "用法: /privacy-settings [show|telemetry on|off|analytics on|off|crash-reports on|off]")]
+    [InlineData("config", "用法: /config [list|get|set|remove] [key] [value]")]
+    [InlineData("theme", "用法: /theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi]")]
+    [InlineData("vim", "用法: /vim [on|off]")]
+    [InlineData("code-index", "用法: /code-index")]
+    [InlineData("diff", "用法: /diff [files|cached]")]
+    [InlineData("worktree", "用法: /worktree [list|create|status|remove|cleanup] [options]")]
+    [InlineData("hooks", "用法: /hooks [list|add|remove|test] [args]")]
+    [InlineData("install-github-app", "用法: /install-github-app")]
+    [InlineData("mcp", "用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]")]
+    [InlineData("tools", "用法: /tools [关键词]")]
+    [InlineData("simple", "用法: /simple")]
+    [InlineData("room", "用法: /room [init|new|ls|in|out|say|log|who|topup|rejoin|model|help]")]
+    [InlineData("chrome", "用法: /chrome [connect|disconnect|install|toggle|status]")]
+    [InlineData("desktop", "用法: /desktop")]
+    [InlineData("ide", "用法: /ide [detect|connect|disconnect|status|open]")]
+    [InlineData("mobile", "用法: /mobile [start|stop|url]")]
+    [InlineData("share", "用法: /share")]
+    [InlineData("stickers", "用法: /stickers")]
+    [InlineData("voice", "用法: /voice [on|off|status]")]
+    [InlineData("copy", "用法: /copy [N|code]")]
+    [InlineData("debuglog", "用法: /debuglog [-a|-e|-w|-i|-p|-l|-c]")]
+    [InlineData("diag", "用法: /diag [recent|fence <name>|ack <id>|detail <id>]")]
+    [InlineData("heapdump", "用法: /heapdump")]
+    [InlineData("bridge", "用法: /bridge [qr|sessions|status|connect|disconnect]")]
+    [InlineData("bridge-kick", "用法: /bridge-kick [session-id]")]
+    [InlineData("peers", "用法: /peers")]
     public async Task Execute_HelpFlag_ShowsUsageWithoutSideEffect(string commandName, string expectedUsage) {
         var context = CommandTestHarness.CreateContext(CommandTestHarness.CreateServices(), arguments: "--help");
 

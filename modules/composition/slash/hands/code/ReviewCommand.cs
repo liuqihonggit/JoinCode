@@ -12,7 +12,12 @@ public sealed class ReviewCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var args = ChatCommandBase.GetNormalizedArgs(context);
+        var args = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /review 123  |  /review（当前分支）");
+            return ChatCommandResult.Continue();
+        }
 
         // 非数字参数不能退化成「无 PR 号」模板 —— 否则拼错会直接发起一轮 LLM 审查
         if (!string.IsNullOrEmpty(args) && (!int.TryParse(args, out var prNumber) || prNumber <= 0)) {

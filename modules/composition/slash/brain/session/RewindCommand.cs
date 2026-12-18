@@ -24,7 +24,15 @@ public sealed class RewindCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文。</param>
     /// <returns>命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var arg = GetNormalizedArgs(context).ToLowerInvariant();
+        var rawArg = ChatCommandBase.Unquote(GetNormalizedArgs(context));
+        if (ChatCommandBase.IsHelpFlag(rawArg)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("  last — 撤回最后一轮对话（默认）");
+            TerminalHelper.WriteLine("  <n>  — 撤回到第 n 条消息");
+            TerminalHelper.WriteLine("  all  — 撤回全部对话历史");
+            return ChatCommandResult.Continue();
+        }
+        var arg = rawArg.ToLowerInvariant();
 
         RewindResult result;
 

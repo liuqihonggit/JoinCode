@@ -13,8 +13,13 @@ public sealed class ReleaseNotesCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文,提供参数与取消令牌</param>
     /// <returns>表示命令执行结果的任务,始终返回 Continue 以继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var version = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
+        if (ChatCommandBase.IsHelpFlag(version)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("省略版本号时显示最近 5 个版本的发布说明");
+            return ChatCommandResult.Continue();
+        }
         var releaseNotesService = ChatCommandBase.GetService<IReleaseNotesService>(context);
-        var version = ChatCommandBase.GetNormalizedArgs(context);
         var currentVersion = typeof(ReleaseNotesCommand).Assembly.GetName().Version?.ToString() ?? "unknown";
 
         TerminalHelper.WriteLine($"发布说明 (当前版本: {currentVersion})");

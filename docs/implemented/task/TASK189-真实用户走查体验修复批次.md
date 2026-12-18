@@ -953,3 +953,43 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `/stats` 默认 today 与 `--7d` / `/insights stats` 数据源不一致（CostTracker 用量与 InsightSessionScanner 会话扫描），今日会话数可能显示 0；属存量数据源问题，未在本批修改。
 - `/ultraplan --help` 仍返回 `未知选项: --help` 附带用法（不触发模型调用），其余未列入本批的只读命令仍按既有错误提示呈现。
 - 探针均使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-codecmds` / `probe-appdata-batch19` / `probe-appdata-batch20` 等），未触碰用户真实配置；探针间接拉起的 `jcchub.exe`（PID 4160）已结束。
+
+## 22. 续批二十一（2026-12-18 帮助旗标全覆盖与开关/配置引号收口，待发 PR）
+
+### 22.1 问题清单（170–177）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 170 | `/plan` `/review` `/security-review` `/goal` `/ultraplan` `/login` `/permissions` `/exit` `/env` `/review` `/trust` `/upgrade` `/reset-config` `/init` `/doctor` 等帮助旗标会被当作业务参数，`/clear` `/version` `/context` `/usage` `/history` `/files` `/summary` `/status` 等零参数命令报未知参数；`/feedback "含空格 反馈"` 把引号写入正文 | 前批三提交补齐帮助旗标与自由文本去引号；`RejectUnexpectedArguments` 对 `--help`/`-h` 输出用法；`/insights` `/thinkback` 同步收口 |
+| 171 | `/vim` `/fast` `/brief` `/simple` `/voice` `/assistant` `/proactive` 由 `ToggleCommandBase` 处理参数，`--help` 被当未知动作（虽不切换但先报未知参数），带引号 `"on"` 不生效 | `ToggleCommandBase.ExecuteAsync` 统一先识别帮助旗标输出 `用法: {Usage}` 并返回；参数统一 `Unquote` 后再解析开关 |
+| 172 | `/config --help` 报「未知操作: --help」，`/config list --help` 报未知参数；`/config get "theme"` 与 `remove "theme"` 保留引号导致查不到键 | `ConfigCommand` 顶层与 list/get/set/remove 子命令识别帮助旗标并回用法，不读取/写入配置；get/remove 键名同步 `Unquote` |
+| 173 | `/theme --help` 被当作未知主题进入交互式主题选择器；`/rewind --help` `/release-notes --help` `/privacy-settings --help` `/copy --help` `/tools --help` 报未知参数或把 `--help` 当关键词过滤；`/bridge-kick --help` 可能触发断开 Bridge 连接；`/install-github-app --help` 进入 gh 检查与安装向导 | 各命令入口先识别帮助旗标输出用法；`/theme` `/rewind` `/privacy-settings` `/release-notes` `/copy` `/tools` 同步去外层引号；`/install-github-app` 走 `RejectUnexpectedArguments` |
+| 174 | `/heapdump` `/buddy` `/share` `/stickers` `/desktop` `/peers` `/code-index` `/extra-usage` 的帮助旗标报未知参数或直接执行业务 | 无参命令改用 `RejectUnexpectedArguments`（`/heapdump` 保留既有「忽略其他参数」契约，仅识别帮助旗标）输出统一用法 |
+| 175 | `/mcp` `/hooks` `/worktree` `/diff` `/bridge` `/chrome` `/mobile` `/ide` `/room` `/diag` `/debuglog` `/rate-limit-options` 的帮助旗标报未知操作/未知参数/进入服务检查或交互流程；多个子命令入口（如 `/mcp remove --help`）会访问配置存储或连接服务 | 各命令在服务/存储/IO 访问前识别顶层帮助旗标输出用法；`/mcp` add/remove/reconnect/enable/disable 与 `/hooks list` 子命令帮助同样短路；子命令词与 `/bridge` `/chrome` `/mobile` `/ide` `/room` 参数去外层引号 |
+| 176 | 帮助旗标覆盖不完整，无法保证后续新增命令延续同一体验 | `HelpFlagCommandTests` 表驱动扩展至 84 个命令，统一断言 `--help` 返回用法且不出现「失败:」；`Verify-SlashCommandPolicies.py` 97 命令对账通过 |
+| 177 | `/mcp add --help` 走红色缺参错误样式，`/hooks add/remove/test --help` 走缺参提示或直接进入测试输出，`/worktree list/status/create/remove/cleanup --help` 报红色未知参数/未知选项 | `/mcp` 与 `/hooks` 子命令在缺参检查前识别帮助旗标并输出普通用法与示例；`/worktree` 新增 `WriteSubCommandHelp` 按子命令回用法，全部无配置/服务访问 |
+
+### 22.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 开关命令统一帮助与去引号 | ToggleCommandBase / Assistant / Fast / Brief / Proactive / Vim / Simple / Voice | ✅ | 桥探针（隔离 `probe-appdata-batch23`）：`/vim --help` → `用法: /vim [on|off]`；`/fast --help` → `用法: /fast [on|off]`；`/brief --help` → `用法: /brief [on|off]`；`/assistant --help` → `用法: /assistant [on|off|status]`；`/proactive --help` → `用法: /proactive [on|off|pause|resume|status]`；`/voice --help` → `用法: /voice [on|off|status]`；`/simple --help` → `用法: /simple`；正常 `/fast` 仍输出 `快速模式: 已禁用 (当前模型: 未设置)`，`/vim status` 仍输出 `编辑模式: Normal (标准 readline 键绑定)` |
+| 配置与主题帮助/引号 | ConfigCommand / ThemeCommand | ✅ | 桥探针：`/config --help` → `用法: /config [list|get|set|remove] [key] [value]` + 子命令/示例；`/config list --help` → `用法: /config list`；`/config get --help` → `用法: /config get <key>`；`/config set theme "light"` → `已设置: theme = light`；`/config get "theme"` → `theme = light`；`/theme "light"` → `主题已设置为：浅色模式`；`/theme --help` → 用法 + 可选主题列表，不进入选择器 |
+| 自由文本/查询命令帮助与引号 | Rewind / PrivacySettings / ReleaseNotes / Copy / Tools / BridgeKick / InstallGitHubApp | ✅ | 桥探针：`/rewind --help` → `用法: /rewind [last|<n>|all]` + 三行目标说明；`/privacy-settings --help` `/release-notes --help` `/copy --help` `/tools --help` `/bridge-kick --help` `/install-github-app --help` 均首行输出各自 `用法:`；`/copy "code"` 正常进入复制流程并输出 `没有可复制的 AI 消息` |
+| 无参命令统一帮助 | Heapdump / Buddy / Share / Stickers / Desktop / Peers / CodeIndex / ExtraUsage | ✅ | 桥探针：`/heapdump --help` `/buddy --help` `/share --help` `/stickers --help` `/desktop --help` `/peers --help` `/code-index --help` `/extra-usage --help` 均输出 `用法: /<name>`；`/extra-usage` 正常输出 `额外用量:` 与今日/累计统计；`HeapdumpCommandTest.Execute_IgnoresArguments_AlwaysRendersDiagnostics` 保持通过 |
+| 子命令/服务命令帮助 | Mcp / Hooks / Worktree / Diff / Bridge / Chrome / Mobile / Ide / Room / Diag / DebugLog / RateLimit | ✅ | 桥探针：`/mcp --help` `/hooks --help` `/worktree --help` `/diff --help` `/bridge --help` `/chrome --help` `/mobile --help` `/ide --help` `/room --help`（输出用法 + 聊天室帮助）`/diag --help` `/debuglog --help` `/rate-limit-options --help` 均首行输出 `用法:`；`/mcp remove --help` → `用法: /mcp ...` + `示例: /mcp remove myserver -s project`；`/mcp add --help` `/mcp reconnect --help` `/mcp enable --help` `/hooks list --help` 均回用法不触达配置/服务；`/diff files` 仍正常输出 `=== 变更文件 ===` |
+| 子命令帮助收口 | Mcp / Hooks / Worktree 子命令 | ✅ | 桥探针：`/mcp add --help` → 普通 `用法:` + 示例；`/hooks add --help` `/hooks remove --help` `/hooks test --help` 均输出 `用法: /hooks ...` 与支持事件；`/worktree list/status/create/remove/cleanup --help` 分别输出对应子命令 `用法:`，无红色报错、无服务访问 |
+| 回归测试 | 本批全部 | ✅ | `Composition.Tests` 1706/1706；`Host.Tests` 1591/1591；JoinCode Debug 编译 0 警告 0 错误；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数，help/node/策略与源码一致`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致` |
+
+### 22.3 提交记录（续批二十一，累积待发 PR）
+
+- `1ae146028` fix: 斜杠命令帮助旗标与自由文本引号处理补漏
+- `52d9c8216` fix: 零参数与配置命令帮助旗标统一输出用法
+- `04bc5ed66` fix: /insights 与 /thinkback 帮助旗标输出用法
+- 本批收口提交：开关命令帮助/引号、配置主题帮助/引号、37 个命令帮助旗标全覆盖与回归测试
+
+### 22.4 未验证路径 / 残余风险
+
+- `/heapdump` 仍按既有单元测试契约忽略非帮助参数（仅 `--help`/`-h` 输出用法）。
+- 出现在第三段及之后的帮助旗标（如 `/mcp add name --help`）按该命令的业务参数处理，不属于顶层/子命令帮助范围。
+- 探针使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-batch23`），未触碰用户真实配置。

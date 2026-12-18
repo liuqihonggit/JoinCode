@@ -13,6 +13,10 @@ public sealed class HeapdumpCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        if (IsHelpFlag(GetNormalizedArgs(context))) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
         TerminalHelper.WriteLine("堆转储 / 运行时诊断:");
         TerminalHelper.NewLine();
 

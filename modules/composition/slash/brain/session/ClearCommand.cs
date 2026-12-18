@@ -35,6 +35,11 @@ public sealed partial class ClearCommand : ChatCommandBase {
     /// <returns>表示异步操作的任务，承载命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = GetSplitArgs(context);
+        if (args.Length == 1 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("清空当前会话聊天历史并释放上下文");
+            return ChatCommandResult.Continue();
+        }
         if (args.Length > 0) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args)}。用法: /clear{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();

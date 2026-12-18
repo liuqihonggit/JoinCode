@@ -73,6 +73,18 @@ public sealed class FeedbackCommandTest {
     }
 
     [Fact]
+    public async Task Execute_QuotedFeedback_StripsOuterQuotesBeforeSaving() {
+        var (cmd, context, _) = Arrange(arguments: "\"含空格 反馈\"");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("反馈已提交");
+        output.Should().Contain("含空格 反馈");
+        output.Should().NotContain("\"含空格 反馈\"", "外层引号是 shell 分隔符，不应写入反馈正文");
+    }
+
+    [Fact]
     public async Task Execute_TrimsSurroundingWhitespace() {
         var (cmd, context, fs) = Arrange(arguments: "   带空格的反馈   ");
 

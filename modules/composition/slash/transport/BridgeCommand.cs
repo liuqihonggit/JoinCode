@@ -17,7 +17,12 @@ public sealed class BridgeCommand : ChatCommandBase {
     /// <returns>表示命令执行结果的 <see cref="ChatCommandResult"/>，始终为 Continue</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
-        var action = args.Length > 0 ? args[0].ToLowerInvariant() : "status";
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("可用操作: qr, sessions, status, connect, disconnect");
+            return ChatCommandResult.Continue();
+        }
+        var action = args.Length > 0 ? ChatCommandBase.Unquote(args[0]).ToLowerInvariant() : "status";
 
         // 所有子命令都是无参视图/开关，额外参数被忽略会让用户以为过滤条件生效
         if (args.Length > 1) {

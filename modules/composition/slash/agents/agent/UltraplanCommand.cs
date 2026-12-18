@@ -20,7 +20,7 @@ public sealed class UltraplanCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
 
-        if (args.Length == 0) {
+        if (args.Length == 0 || ChatCommandBase.IsHelpFlag(args[0])) {
             ShowHelp();
             return ChatCommandResult.Continue();
         }
@@ -97,7 +97,7 @@ public sealed class UltraplanCommand : ChatCommandBase {
             }
         }
 
-        return (true, goal, steps, autoExecute);
+        return (true, ChatCommandBase.Unquote(goal), steps, autoExecute);
     }
 
     private static async Task ExecutePlanViaPlanServiceAsync(ChatCommandContext context, string goal, int steps) {

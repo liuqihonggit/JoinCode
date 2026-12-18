@@ -14,6 +14,12 @@ public sealed class WorktreeCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("子命令: list（默认）, status, create, remove, cleanup");
+            return ChatCommandResult.Continue();
+        }
         if (context.GetCommandServices().WorktreeService is not { } worktreeService) {
             if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}Worktree 服务未初始化{AnsiStyleEnumConstants.Reset}");
@@ -21,8 +27,11 @@ public sealed class WorktreeCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        var args = ChatCommandBase.GetSplitArgs(context);
-        var subCommand = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
+        var subCommand = args.Length > 0 ? ChatCommandBase.Unquote(args[0]).ToLowerInvariant() : "list";
+        if (args.Length == 2 && ChatCommandBase.IsHelpFlag(args[1])) {
+            WriteSubCommandHelp(subCommand);
+            return ChatCommandResult.Continue();
+        }
 
         switch (subCommand) {
             case CrudActionEnumConstants.List:
@@ -52,6 +61,26 @@ public sealed class WorktreeCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    private static void WriteSubCommandHelp(string subCommand) {
+        if (subCommand == "status") {
+            TerminalHelper.WriteLine("用法: /worktree status [agent-id]");
+            return;
+        }
+        if (subCommand == "create") {
+            TerminalHelper.WriteLine("用法: /worktree create <agent-id>");
+            return;
+        }
+        if (subCommand is CrudActionEnumConstants.Delete or CrudActionEnumConstants.Rm or CrudActionEnumConstants.Remove) {
+            TerminalHelper.WriteLine("用法: /worktree remove <agent-id> [--force]");
+            return;
+        }
+        if (subCommand is "cleanup" or "clean") {
+            TerminalHelper.WriteLine("用法: /worktree cleanup");
+            return;
+        }
+        TerminalHelper.WriteLine("用法: /worktree list");
     }
 
     private async Task ListWorktreesAsync(ChatCommandContext context, IAgentWorktreeService worktreeService, string[] args) {

@@ -21,6 +21,11 @@ public sealed class LoginCommand : ChatCommandBase {
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length == 1 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /login status  |  /login openai  |  /login openai --oauth");
+            return ChatCommandResult.Continue();
+        }
         if (args.Length > 0 && args[0].Equals("status", StringComparison.OrdinalIgnoreCase)) {
             PrintLoginStatus(context, args);
             return ChatCommandResult.Continue();

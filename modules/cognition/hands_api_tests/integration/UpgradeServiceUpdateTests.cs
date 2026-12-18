@@ -29,12 +29,23 @@ public sealed class UpgradeServiceUpdateTests {
     }
 
     [Fact]
-    public async Task GetUpdateEntryAsync_NoUpdateSource_ReturnsNull() {
-        await using var service = new UpgradeService(_httpClient, _fs);
+    public async Task GetUpdateEntryAsync_SettingsLocalSource_ResolvesWithoutExplicitSource() {
+        using var env = EnvVarScope.Set("JCC_UPDATE_SOURCE_TYPE", null)
+            .Add("JCC_UPDATE_MANIFEST_URL", null)
+            .Add("JCC_UPDATE_CHANNEL", null);
+        var fs = TestFileSystem.Current;
+        var manifestPath = "/test/update-manifest.json";
+        await fs.WriteAllTextAsync(manifestPath,
+            """{"latestVersion":"999.0.0","channel":"stable","releases":[{"version":"999.0.0","downloadUrl":"jcc.exe","sha256":"abc","sizeBytes":10}]}""");
+        await ConfigLoader.SaveSettingsJsonAsync(new SettingsJson {
+            Update = new UpdateSourceConfig { SourceType = "local", ManifestUrl = manifestPath },
+        }, fs);
+        await using var service = new UpgradeService(_httpClient, fs);
 
         var entry = await service.GetUpdateEntryAsync();
 
-        entry.Should().BeNull();
+        entry.Should().NotBeNull();
+        entry!.Version.Should().Be("999.0.0");
     }
 
     [Fact]
@@ -102,19 +113,32 @@ public sealed class UpgradeServiceUpdateTests {
     }
 
     [Fact]
-    public async Task DownloadUpdateAsync_NoUpdateSource_ReturnsFailed() {
-        await using var service = new UpgradeService(_httpClient, _fs);
+    public async Task DownloadUpdateAsync_SettingsLocalSource_DownloadsAndVerifiesSha() {
+        using var env = EnvVarScope.Set("JCC_UPDATE_SOURCE_TYPE", null)
+            .Add("JCC_UPDATE_MANIFEST_URL", null);
+        var fs = TestFileSystem.Current;
+        var content = "Local update payload"u8.ToArray();
+        var manifestPath = "/test/update-manifest-dl.json";
+        await fs.WriteAllBytesAsync("/test/jcc.exe", content);
+        await fs.WriteAllTextAsync(manifestPath,
+            """{"latestVersion":"999.0.0","channel":"stable","releases":[{"version":"999.0.0","downloadUrl":"jcc.exe","sha256":"926312b6f77c3b5747b6ead63018e4ab12c167cef1f39a6d2638dab186ca648b","sizeBytes":20}]}""");
+        await ConfigLoader.SaveSettingsJsonAsync(new SettingsJson {
+            Update = new UpdateSourceConfig { SourceType = "local", ManifestUrl = manifestPath },
+        }, fs);
+        await using var service = new UpgradeService(_httpClient, fs);
         var entry = new UpdateManifestEntry {
-            Version = "1.0.0",
-            DownloadUrl = "http://test/jcc.exe",
-            Sha256 = "abc",
-            SizeBytes = 100
+            Version = "999.0.0",
+            DownloadUrl = "jcc.exe",
+            Sha256 = "926312b6f77c3b5747b6ead63018e4ab12c167cef1f39a6d2638dab186ca648b",
+            SizeBytes = 20
         };
 
         var result = await service.DownloadUpdateAsync(entry);
 
-        result.Success.Should().BeFalse();
-        result.ErrorMessage.Should().Contain("IUpdateSource");
+        result.Success.Should().BeTrue(result.ErrorMessage ?? "no error");
+        result.DownloadedPath.Should().NotBeNull();
+        if (result.DownloadedPath is not null && fs.FileExists(result.DownloadedPath))
+            fs.DeleteFile(result.DownloadedPath);
     }
 
     [Fact]

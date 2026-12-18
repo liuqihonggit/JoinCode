@@ -64,11 +64,13 @@ public sealed class UpgradeServiceTests {
     [Fact]
     public async Task GetLatestVersionAsync_CachesResult() {
         var callCount = 0;
-        _handler.SetResponse(_ => {
+        _handler.SetResponse(request => {
             callCount++;
-            return new HttpResponseMessage(HttpStatusCode.OK) {
-                Content = new StringContent("""{"tag_name":"v1.0.0"}""")
-            };
+            // 默认更新源为 GitHub latest release 的 manifest.json（ADR 0225）— 返回合法清单使首次检查只需 1 次请求
+            var body = request.RequestUri?.AbsoluteUri.Contains("manifest.json", StringComparison.OrdinalIgnoreCase) == true
+                ? """{"latestVersion":"1.0.0","channel":"stable","releases":[]}"""
+                : """{"tag_name":"v1.0.0"}""";
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) };
         });
 
         var first = await _service.GetLatestVersionAsync().ConfigureAwait(true);

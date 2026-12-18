@@ -45,7 +45,7 @@ public static class JccEndpointsResolver {
     /// <summary>
     /// GitHub Releases 页面地址（由仓库 owner/name 拼出）— 供「请手动访问」类提示直接给出可点链接
     /// </summary>
-    public static string ReleasesPageUrl => $"https://github.com/{RepoOwner}/{RepoName}/releases";
+    public static string ReleasesPageUrl => $"{JccEndpoints.GitHubWebBase}/{RepoOwner}/{RepoName}/releases";
 
     /// <summary>
     /// MCP 官方注册表地址（JCC_MCP_REGISTRY_URL 覆盖）
@@ -55,11 +55,11 @@ public static class JccEndpointsResolver {
         ?? JccEndpoints.McpOfficialRegistry;
 
     /// <summary>
-    /// 更新清单地址（JCC_UPDATE_MANIFEST_URL 覆盖）
+    /// 更新清单地址（JCC_UPDATE_MANIFEST_URL 覆盖）— 默认指向当前仓库 GitHub 最新 Release 的 manifest.json 资产
     /// </summary>
     public static string UpdateManifestUrl =>
         Environment.GetEnvironmentVariable(JccEnvVar.UpdateManifestUrl.ToValue())
-        ?? JccEndpoints.DefaultUpdateManifestUrl;
+        ?? $"{ReleasesPageUrl}/latest/download/{JccEndpoints.UpdateManifestAssetName}";
 
     /// <summary>
     /// 更新通道（JCC_UPDATE_CHANNEL 覆盖）

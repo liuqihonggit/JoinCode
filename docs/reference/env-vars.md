@@ -157,9 +157,9 @@
 | `JCC_TRUSTED_DEVICE_TOKEN` | 测试与故障注入 | 测试 | 可信设备令牌测试用值。 | `modules/services/bridge_tests/bridge/core/bridge/BridgeDeviceTokenServiceTests.cs` |
 | `JCC_TUI_PERMISSION_PROBE` | 界面与终端 | 诊断 | 权限确认对话框真机诊断探针（仅交互 TUI，不调 LLM）。 | `modules/apps/native_tui_host/TuiPermissionProbe.cs` |
 | `JCC_TUI_TAB_STATUS` | 界面与终端 | 用户 | TUI 标签页状态显示开关。 | `modules/apps/native_tui_host/Program.cs` |
-| `JCC_UPDATE_CHANNEL` | 更新与分发 | 用户 | 更新通道（如 stable/beta）。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/cognition/hands/integration/core/UpgradeService.cs` |
-| `JCC_UPDATE_MANIFEST_URL` | 更新与分发 | 用户 | 更新清单地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/cognition/hands/integration/core/UpgradeService.cs` |
-| `JCC_UPDATE_SOURCE_TYPE` | 更新与分发 | 用户 | 更新来源类型选择。 | `modules/cognition/hands/integration/core/UpgradeService.cs` |
+| `JCC_UPDATE_CHANNEL` | 更新与分发 | 用户 | 更新通道（如 stable/beta）。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
+| `JCC_UPDATE_MANIFEST_URL` | 更新与分发 | 用户 | 更新清单地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
+| `JCC_UPDATE_SOURCE_TYPE` | 更新与分发 | 用户 | 更新来源类型选择。 | `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
 | `JCC_USER_TYPE` | 安全与权限 | 用户 | 用户类型（影响 Shell 工具授权策略）。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
 | `JCC_USE_POWERSHELL_TOOL` | 工具与外围 | 用户 | 在 Windows 上优先使用 PowerShell 工具执行 Shell。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
 | `JCC_VENDOR` | 模型与供应商 | 用户 | LLM 供应商名称。 | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 10 处 |

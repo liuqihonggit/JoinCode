@@ -27,6 +27,11 @@ public static class JccEndpoints {
     // ── GitHub API（更新/Release Notes）──
 
     /// <summary>
+    /// GitHub 网页基址（Releases 页面与更新清单 latest 资产地址共用）
+    /// </summary>
+    public const string GitHubWebBase = "https://github.com";
+
+    /// <summary>
     /// GitHub API 基址（可通过 JCC_GITHUB_API_BASE 环境变量覆盖，用于企业版/代理）
     /// </summary>
     public const string GitHubApiBase = "https://api.github.com";
@@ -89,12 +94,12 @@ public static class JccEndpoints {
     /// </summary>
     public const string DefaultBridgeRemote = "https://claude.ai";
 
-    // ── 更新服务器（见 ADR 0064）──
+    // ── 更新清单（见 ADR 0064 / 0225）──
 
     /// <summary>
-    /// 默认更新清单地址（可通过 JCC_UPDATE_MANIFEST_URL 环境变量覆盖）
+    /// 更新清单资产名 — 由 GitHub Release workflow 生成并随 Release 上传的 manifest.json
     /// </summary>
-    public const string DefaultUpdateManifestUrl = "https://update.jcc.dev/manifest.json";
+    public const string UpdateManifestAssetName = "manifest.json";
 
     /// <summary>
     /// 默认更新通道

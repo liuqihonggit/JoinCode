@@ -82,6 +82,22 @@ dotnet build build/sln/JoinCode.slnx -c Release --no-incremental
 
 Output: `artifacts/bin/JoinCode/Release/net10.0/jcc.exe`
 
+### Release
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`: it publishes NativeAOT `jcc.exe` +
+`jcchub.exe` and an update `manifest.json` to a GitHub Release.
+
+```powershell
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+On startup, `jcc` checks `releases/latest/download/manifest.json` in the background once per
+24h by default (`update.checkIntervalHours: 0` = every start). `update.autoUpdate: true`
+downloads and replaces `jcc.exe` automatically (takes effect on next start); otherwise it only
+notices you to run `/upgrade`. `JCC_UPDATE_CHECK=0` or `update.checkOnStartup: false` turns
+the startup check off.
+
 ### Configure — 3 steps, no file editing
 
 `jcc` starts a local multi-agent Hub (`jcchub.exe`, `http://localhost:3457`) on first run and

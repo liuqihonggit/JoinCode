@@ -1,0 +1,167 @@
+name: Release (GitHub Release + Update Manifest)
+
+# ADR 0225 — 打 tag v* 即发布：NativeAOT win-x64 jcc.exe + jcchub.exe + manifest.json。
+# 客户端默认从 https://github.com/<owner>/<repo>/releases/latest/download/manifest.json 读取清单做自更新。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.2.3) — 已存在则覆盖上传资产'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: true
+  NUGET_XMLDOC_MODE: skip
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  release:
+    name: Publish GitHub Release
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: 'global.json'
+
+      - name: Cache NuGet Packages
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}/.nuget/packages
+          key: nuget-release-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'Directory.Build.targets', 'global.json', 'nuget.config') }}
+          restore-keys: |
+            nuget-release-${{ runner.os }}-
+            nuget-v2-${{ runner.os }}-
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = if ($env:EVENT_NAME -eq 'workflow_dispatch') { $env:INPUT_TAG } else { $env:REF_NAME }
+          $tag = "$tag".Trim()
+          if ($tag -notmatch '^v?(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') {
+            Write-Error "非法 tag '$tag' — 期望 vX.Y.Z 或 vX.Y.Z-suffix"
+            exit 1
+          }
+          $version = $Matches[1]
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "tag=v$version version=$version"
+
+      - name: Publish jcc + jcchub (win-x64 NativeAOT)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.version.outputs.version }}'
+          $out = 'publish/win-x64'
+          $props = @(
+            '-c', 'Release',
+            '-r', 'win-x64',
+            '-o', $out,
+            '--nologo',
+            '/p:SkipLocalPack=true',
+            '/p:SelfContained=true',
+            '/p:TrimMode=full',
+            '/p:InvariantGlobalization=true',
+            '/p:DebugType=none',
+            '/p:DebugSymbols=false',
+            '/p:GenerateDocumentationFile=false',
+            "/p:Version=$version",
+            "/p:VersionPrefix=$version"
+          )
+          dotnet publish modules/apps/cli/JoinCode.csproj @props
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet publish modules/services/hub/Hub.csproj @props
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem $out -Include '*.pdb', '*.xml' -Recurse | Remove-Item -Force
+
+      - name: Verify published exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.version.outputs.version }}'
+          $exe = 'publish/win-x64/jcc.exe'
+          $hub = 'publish/win-x64/jcchub.exe'
+          if (-not (Test-Path $exe)) { Write-Error "缺少 $exe"; exit 1 }
+          if (-not (Test-Path $hub)) { Write-Error "缺少 $hub"; exit 1 }
+          $verOut = & $exe --version 2>&1 | Out-String
+          Write-Host $verOut
+          if ($LASTEXITCODE -ne 0) { Write-Error "jcc --version 退出码 $LASTEXITCODE"; exit 1 }
+          if ($verOut -notmatch "JoinCode v$([regex]::Escape($version))") {
+            Write-Error "jcc --version 未体现目标版本 $version"
+            exit 1
+          }
+          Write-Host "[OK] jcc.exe --version = $version"
+
+      - name: Generate manifest.json
+        shell: pwsh
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.version.outputs.version }}'
+          $tag = '${{ steps.version.outputs.tag }}'
+          $exe = 'publish/win-x64/jcc.exe'
+          $sha256 = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sizeBytes = (Get-Item $exe).Length
+          $repo = $env:REPO
+          $release = [ordered]@{
+            version      = $version
+            downloadUrl  = 'jcc.exe'
+            sha256       = $sha256
+            sizeBytes    = $sizeBytes
+            releaseNotes = "JoinCode $version — https://github.com/$repo/releases/tag/$tag"
+            publishedAt  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+          }
+          $manifest = [ordered]@{
+            latestVersion = $version
+            channel       = 'stable'
+            releases      = @($release)
+          }
+          $json = $manifest | ConvertTo-Json -Depth 6
+          Set-Content -Path 'publish/manifest.json' -Value $json -Encoding utf8
+          $parsed = Get-Content 'publish/manifest.json' -Raw | ConvertFrom-Json
+          if ($parsed.latestVersion -ne $version) { Write-Error 'manifest latestVersion 校验失败'; exit 1 }
+          if (@($parsed.releases).Count -ne 1) { Write-Error 'manifest releases 必须是数组且含 1 项'; exit 1 }
+          if ($parsed.releases[0].sha256 -ne $sha256) { Write-Error 'manifest sha256 校验失败'; exit 1 }
+          Write-Host "sha256=$sha256 sizeBytes=$sizeBytes"
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = '${{ steps.version.outputs.tag }}'
+          $version = '${{ steps.version.outputs.version }}'
+          $assets = @('publish/win-x64/jcc.exe', 'publish/win-x64/jcchub.exe', 'publish/manifest.json')
+          $null = gh release view $tag --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag 已存在 — 覆盖上传资产"
+            gh release upload $tag @assets --clobber
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          } else {
+            gh release create $tag @assets `
+              --title "JoinCode $version" `
+              --notes "JoinCode $version — NativeAOT win-x64 (jcc.exe + jcchub.exe) 与自更新清单 manifest.json。" `
+              --latest
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          Write-Host "[OK] GitHub Release $tag 已发布"

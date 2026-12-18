@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（17 项）
+# flags：布尔安全开关（18 项）
 schema_version: 1
 
 flags:
@@ -123,3 +123,10 @@ flags:
     fail_safe: true
     group: behavior
     description: 看门狗只读任务受限自动恢复（升级态且幂等分类为只读时取消并重启一次；写入/未知类只升级不自动重试）
+  - key: UpdateCheck
+    env: JCC_UPDATE_CHECK
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 启动时后台检查更新（间隔由 settings 的 update.checkIntervalHours 控制，0=每次打开；autoUpdate=true 自动下载替换，否则只提示；/upgrade 手动入口不受此开关影响）

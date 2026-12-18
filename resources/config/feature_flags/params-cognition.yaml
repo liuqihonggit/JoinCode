@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/cognition：195 项
+# parameters/cognition：198 项
 schema_version: 1
 
 parameters:
@@ -1376,3 +1376,24 @@ parameters:
     fail_safe: true
     group: cognition
     description: "输出循环检测器默认冷却期字符数"
+  - key: UpdateStartupCheck.CheckTimeoutMs
+    env: JCC_PARAM_UPDATE_STARTUP_CHECK_CHECK_TIMEOUT_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: cognition
+    description: "启动更新检查拉取清单的网络预算（毫秒）"
+  - key: UpdateStartupCheck.DownloadTimeoutMs
+    env: JCC_PARAM_UPDATE_STARTUP_CHECK_DOWNLOAD_TIMEOUT_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: cognition
+    description: "启动自动更新下载安装的网络预算（毫秒）"
+  - key: UpdateStartupCheck.NoticeWaitMs
+    env: JCC_PARAM_UPDATE_STARTUP_CHECK_NOTICE_WAIT_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "非交互 -p 退出前等待启动更新检查完成以显示提示的上限（毫秒）"

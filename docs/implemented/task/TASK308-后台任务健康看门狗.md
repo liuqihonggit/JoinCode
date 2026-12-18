@@ -41,4 +41,8 @@ resources/config/feature_flags/params-cognition.yaml
 - `ToolTaskHealthStateMachineTests` / `ToolTaskWatchdogSourceTests`：6 通过。
 - `Brain.Other.Tests`：721 通过（含看门狗与长任务自检）。
 - `FeatureFlagCatalogParametersTests`：16 开关通过。
-- 真实 LLM 长任务证据链：当前无有效供应商凭据，未验证；不拿单测冒充真实长期运行。
+- **真机启动接线**：`JCC_DEBUGLOG=1 JCC_DTOT=0 jcc.exe --trust --no-confirm -p "startup wiring check"` 真实进程输出：
+  - `[PERCEPTION] tool-task-watchdog wired suspect=300s escalate=3600s`
+  - `[PERCEPTION] session sources=6 backgroundAlreadyInjected=False`
+  - `[LOOP-STATE] None->Perceiving op=BeginQuery`
+  随后 LLM 因 DeepSeek 401 失败；这不影响“看门狗源已接入真实进程”的结论，但真实长任务证据链仍未验证。

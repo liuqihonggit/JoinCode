@@ -53,6 +53,8 @@ public sealed class HelpFlagCommandTests {
         "reset-config" => new ResetConfigCommand(),
         "init" => new InitCommand(),
         "doctor" => new DoctorCommand(),
+        "insights" => new InsightsCommand(),
+        "thinkback" => new ThinkbackCommand(),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -103,6 +105,8 @@ public sealed class HelpFlagCommandTests {
     [InlineData("reset-config", "用法: /reset-config [all|auth|settings|trust|onboarding] [--yes]")]
     [InlineData("init", "用法: /init [quick]")]
     [InlineData("doctor", "用法: /doctor [params [域] [页码]]")]
+    [InlineData("insights", "用法: /insights [stats|deep|report]")]
+    [InlineData("thinkback", "用法: /thinkback [count]")]
     public async Task Execute_HelpFlag_ShowsUsageWithoutSideEffect(string commandName, string expectedUsage) {
         var context = CommandTestHarness.CreateContext(CommandTestHarness.CreateServices(), arguments: "--help");
 

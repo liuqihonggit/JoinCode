@@ -15,6 +15,11 @@ public sealed class InsightsCommand : ChatCommandBase {
     /// <returns>表示命令执行完成的任务,结果为继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("模式: stats=本地统计, deep=深度洞察, report=HTML报告；省略=AI基础洞察");
+            return ChatCommandResult.Continue();
+        }
 
         var needsModel = string.IsNullOrEmpty(args) || args is "deep" or "d" or "report" or "r";
         if (needsModel && !ModelCredentialGuard.HasUsableCredential(context, out var credential)) {

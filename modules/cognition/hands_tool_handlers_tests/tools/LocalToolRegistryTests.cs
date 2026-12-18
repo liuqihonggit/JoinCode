@@ -55,11 +55,13 @@ public sealed class LocalToolRegistryTests : IAsyncDisposable {
         await _registry.RegisterToolAsync(CreateHandler("bash", "Run shell"));
         await _registry.RegisterToolAsync(CreateHandler("vendor_dynamic_mcp_tool", "MCP"));
 
-        var bashExecution = (await _registry.GetToolInfoAsync("bash"))?.Execution;
-        Assert.Equal("bounded", bashExecution);
+        var bash = await _registry.GetToolInfoAsync("bash");
+        Assert.Equal("bounded", bash?.Execution);
+        Assert.Contains("bounded", bash?.ExecutionLabel, StringComparison.Ordinal);
 
-        var dynamicExecution = (await _registry.GetToolInfoAsync("vendor_dynamic_mcp_tool"))?.Execution;
-        Assert.Equal("bounded", dynamicExecution);
+        var dynamicTool = await _registry.GetToolInfoAsync("vendor_dynamic_mcp_tool");
+        Assert.Equal("bounded", dynamicTool?.Execution);
+        Assert.Contains("bounded 2m", dynamicTool?.ExecutionLabel, StringComparison.Ordinal);
     }
 
     [Fact]

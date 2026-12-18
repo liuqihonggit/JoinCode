@@ -40,4 +40,12 @@ public class ToolInfo {
     [JsonPropertyName("execution")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Execution { get; init; }
+
+    /// <summary>
+    /// 面向模型/用户的完整执行位说明（含预算），与 <see cref="Execution"/> 同源。
+    /// <para><see cref="Execution"/> 是稳定的机器记号；本字段是可读文案，供 GUI、/tools 与 MCP 描述直接使用。</para>
+    /// </summary>
+    [JsonPropertyName("executionLabel")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExecutionLabel { get; init; }
 }

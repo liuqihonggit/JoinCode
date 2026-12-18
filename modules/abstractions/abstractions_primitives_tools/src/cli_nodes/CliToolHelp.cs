@@ -46,7 +46,9 @@ public static class CliToolHelp {
         var shown = ordered.Length <= ToolListPreviewLimit ? ordered : ordered[..ToolListPreviewLimit];
         foreach (var entry in shown) {
             var aliases = entry.Aliases.Length == 0 ? string.Empty : $"  别名: {string.Join(", ", entry.Aliases)}";
-            sb.AppendLine($"  {entry.Id,-32} {entry.ModeLabel}{aliases}");
+            var execution = ToolExecutionClassText.InlineTag(
+                ToolExecutionPolicyDefaults.Current.ResolveByToolId(entry.Id));
+            sb.AppendLine($"  {entry.Id,-32} {entry.ModeLabel}{execution}{aliases}");
         }
         if (ordered.Length > shown.Length) {
             sb.AppendLine($"  ...（共 {ordered.Length} 个，其余 {ordered.Length - shown.Length} 个用 `{descriptor.Exe ?? descriptor.Id} -h` 看分组索引）");

@@ -318,7 +318,7 @@ public class OpenAIQueryService : QueryServiceBase {
             tools.Add(new OpenAITool {
                 Function = new OpenAIFunctionDefinition {
                     Name = function.Name,
-                    Description = descriptor.Summary,
+                    Description = BaseToolRegistry.Describe(descriptor),
                     Parameters = BuildParameters(function.Parameters)
                 }
             });

@@ -22,6 +22,8 @@ public sealed class McpToolBridge {
     /// </summary>
     public async Task<IReadOnlyList<IToolGroup>> CreatePluginAsync(CancellationToken cancellationToken = default) {
         var allTools = await _toolRegistry.GetAllToolsAsync(cancellationToken).ConfigureAwait(false);
+        var allToolInfos = await _toolRegistry.GetAllToolInfosAsync(cancellationToken).ConfigureAwait(false);
+        var toolInfos = allToolInfos.ToDictionary(info => info.Name, StringComparer.Ordinal);
 
         var visibleHandlers = allTools.Values;
 
@@ -34,9 +36,12 @@ public sealed class McpToolBridge {
                 Description = h.Description,
                 InputSchema = h.InputSchema
             };
+            var executionLabel = toolInfos.TryGetValue(h.Name, out var info) ? info.ExecutionLabel : null;
+            executionLabel ??= ToolExecutionClassText.ModelLabel(
+                ToolExecutionPolicyDefaults.Current.ResolveByToolId(h.Name));
             var toolDef = new ToolDef(
                 h.Name,
-                h.Description ?? string.Empty,
+                ToolExecutionClassText.AppendLabelToDescription(h.Description, executionLabel),
                 BuildParameters(toolInfo));
 
             if (h.Kind == ToolKind.System)

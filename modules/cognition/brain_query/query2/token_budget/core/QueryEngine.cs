@@ -49,6 +49,8 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         _logger = logger;
         _loggerFactory = loggerFactory;
         _pipeline = new Lazy<MiddlewarePipeline<QueryMiddlewareContext>>(BuildPipeline, LazyThreadSafetyMode.ExecutionAndPublication);
+        // 启动诊断：生命周期状态机开关必须有据可查（AGENTS.md §3.2-10）。
+        Diag.WriteLine($"[TOOL-STATE] lifecycleFsm={JccFeatureFlags.ToolLifecycleEnabled}");
         // 执行位注册表以内嵌资源为唯一事实源：解析一次、全局复用（组级默认 + 工具级覆盖 + 工具→组索引）。
         _executionPolicy = new Lazy<ToolExecutionPolicy>(
             () => NodeManifestLoader.LoadExecutionPolicyWithToolIndexFromResources(),

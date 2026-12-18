@@ -232,14 +232,7 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <returns>若找到则返回工具元信息，否则返回 null。</returns>
     public Task<ToolInfo?> GetToolInfoAsync(string toolName, CancellationToken cancellationToken = default) {
         if (!_tools.TryGetValue(toolName, out var handler)) return Task.FromResult<ToolInfo?>(null);
-        return Task.FromResult<ToolInfo?>(new ToolInfo {
-            Name = handler.Name,
-            Description = handler.Description,
-            InputSchema = handler.InputSchema,
-            Category = handler.Category,
-            GroupName = handler.GroupName,
-            Execution = ResolveExecution(handler.Name)
-        });
+        return Task.FromResult<ToolInfo?>(ToToolInfo(handler));
     }
 
     /// <summary>
@@ -248,26 +241,26 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <param name="cancellationToken">用于取消异步操作的取消令牌。</param>
     /// <returns>所有工具的元信息只读列表。</returns>
     public Task<IReadOnlyList<ToolInfo>> GetAllToolInfosAsync(CancellationToken cancellationToken = default) {
-        return Task.FromResult<IReadOnlyList<ToolInfo>>(
-            _tools.Select(kvp => new ToolInfo {
-                Name = kvp.Value.Name,
-                Description = kvp.Value.Description,
-                InputSchema = kvp.Value.InputSchema,
-                Category = kvp.Value.Category,
-                GroupName = kvp.Value.GroupName,
-                Execution = ResolveExecution(kvp.Value.Name)
-            }).ToList()
-        );
+        return Task.FromResult<IReadOnlyList<ToolInfo>>(_tools.Values.Select(ToToolInfo).ToList());
     }
 
     /// <summary>
-    /// 工具的执行位记号 —— 宿主 / GUI / 审计按工具名直接读（ADR 0220）。
-    /// <para>未登记工具走注册表的 <c>unregistered</c> 段，而不是"查不到就当同步"。</para>
+    /// 工具信息统一构造 —— 执行位记号与可读标签一次解析，避免两个字段漂移（ADR 0220）。
     /// </summary>
-    /// <param name="toolName">工具名。</param>
-    /// <returns>control / sync / bounded / backend。</returns>
-    private static string ResolveExecution(string toolName) =>
-        ToolExecutionClassText.Token(ToolExecutionPolicyDefaults.Current.ResolveByToolId(toolName).Execution);
+    /// <param name="handler">已注册处理器。</param>
+    /// <returns>宿主 / GUI / 审计可读的工具信息。</returns>
+    private static ToolInfo ToToolInfo(IToolHandler handler) {
+        var resolution = ToolExecutionPolicyDefaults.Current.ResolveByToolId(handler.Name);
+        return new ToolInfo {
+            Name = handler.Name,
+            Description = handler.Description,
+            InputSchema = handler.InputSchema,
+            Category = handler.Category,
+            GroupName = handler.GroupName,
+            Execution = ToolExecutionClassText.Token(resolution.Execution),
+            ExecutionLabel = ToolExecutionClassText.ModelLabel(resolution)
+        };
+    }
 
     /// <summary>
     /// 异步判断指定名称的工具是否已注册。

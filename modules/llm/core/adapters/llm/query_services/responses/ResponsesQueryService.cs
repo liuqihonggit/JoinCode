@@ -375,7 +375,7 @@ public class ResponsesQueryService : QueryServiceBase {
             tools.Add(new ResponsesTool {
                 Type = "function",
                 Name = function.Name,
-                Description = descriptor.Summary,
+                Description = BaseToolRegistry.Describe(descriptor),
                 Parameters = BuildParameters(function.Parameters)
             });
         }

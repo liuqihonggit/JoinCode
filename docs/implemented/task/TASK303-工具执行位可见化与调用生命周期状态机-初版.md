@@ -1,8 +1,10 @@
-# TASK300 — 工具执行位可见化与调用生命周期状态机
+# TASK303 — 工具执行位可见化与调用生命周期状态机（初版）
 
-- 状态：implemented（2026-12-18）
+- 状态：implemented（2026-12-18 初版；全链补齐与验收口径修正见 [TASK302](TASK302-工具执行语义全链与生命周期收敛.md)）
 - 上游：[ADR 0220](../adr/component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)、[ADR 0173](../adr/component_strategy/0173-tool-execution-semantics-registry.md)
 - 背景：执行位注册表已落地，但只被 `QueryEngine` 消费；模型可见面零暴露，未登记工具隐式无预算前台等待，托管容器缺失静默退化。
+
+> 修订：初版的 `BaseToolDefinition.Description` 只改了测试路径，真实 Provider 仍发裸 `Summary`；`ToolInfo.Execution` 当时也没有读方。TASK302 已补齐三个 Provider、动态 MCP、CLI `-h`、`/tools`、`McpToolSyncBridge`，并修复 backend 同步完成与开关缺失。以 TASK302 为准。
 
 ## 1. 范围与不做的事
 
@@ -20,11 +22,11 @@
 |---|---|---|---|
 | `ToolExecutionClassText`（`ToolExecutionPolicy.cs`）：单一档位文本与预算渲染 | `BaseToolRegistry`、`ToolsSection`、`LocalToolRegistry` | ✅ | ✅ 单测 `ExecutionClassText_RendersBudgetAndHint` |
 | `ToolExecutionPolicy.Unregistered*` + YAML `unregistered` 段 | `ResolveByToolId`（MCP / 插件工具） | ✅ | ✅ 门禁输出 `未登记工具(MCP/插件/外部): bounded 120s`；单测 `RealRegistry_DeclaresUnregisteredPolicy`、`Parse_RequiresBudgetForUnregisteredBounded` |
-| `BaseToolDefinition.Description` 追加执行位 | 供应商原生 `tools` 数组 | ✅ | ✅ 单测 `ToToolDefinitions_EveryBaseToolCarriesExecutionLabel`；真机 `jcc prompt --section tools` 可见 |
+| `BaseToolRegistry.Describe` 追加执行位 | OpenAI / Anthropic / Responses 原生 `tools` 数组 | ✅（TASK302 补齐） | ✅ `Llm.Tests` 3 个 `BuildBaseTools_MixedTools...` 用例 |
 | `ToolsSection` 组目录执行位分布 | 系统提示词 `tools` 段 | ✅ | ✅ 真机输出 `〔control 50 / bounded 2 / backend 2〕`（见 §4） |
 | `ToolsSection` 基础工具逐条执行位 | 同上 | ✅ | ✅ 真机输出 `read（FileRead）…〔sync〕`（见 §4） |
 | `tools.yml` 新增 `execution_legend` 文案块 | 同上 | ✅ | ✅ 真机输出首段图例（见 §4） |
-| `ToolInfo.Execution` 字段 | 宿主 / GUI / 审计按工具名读取 | ✅ | ✅ 单测 `GetToolInfo_ExposesExecutionClass` |
+| `ToolInfo.Execution` + `ExecutionLabel` | `/tools`、GUI、`McpToolSyncBridge` | ✅（TASK302 补齐） | ✅ `LocalToolRegistryTests`、`McpToolSyncBridgeTests` |
 | `host is null` 进程级 WARN（仅一条） | `QueryEngine.ExecuteByExecutionClassAsync` | ✅ | ✅ 既有单测 `BackendTool_WithoutHost_FallsBackToForegroundWait` 保活退化行为；告警文本见 ADR 0220 §5 |
 | `ToolCallLifecycle` 七相状态机 + 迁移表 | `QueryEngine`（前台）、`ToolTaskHost`（托管） | ✅ | ✅ 单测 13 条（合法/非法/终态唯一/并发取消/Pending 来源） |
 | `ToolTaskStatus` 由 `ToolCallPhase` 投影 | GUI / `tool_task_list` / 状态词 | ✅ | ✅ `ToolTaskHostTests` 7 条全绿（未改断言） |

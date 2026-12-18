@@ -82,7 +82,8 @@ public sealed record ToolCallTerminal(
 /// 工具调用生命周期状态机（ADR 0220）—— "这次调用会不会卡住前台"的可断言载体。
 /// <para>存在理由：改造前这件事散在三处（<c>QueryEngine</c> 的 if 分支、<c>ToolTaskEntry</c> 的 CAS、
 /// <c>ToolResultState.Pending</c> 的文本约定），既无法审计也无法阻止"已取消又完成""前台结果与回灌双投"。
-/// 现在所有迁移只走 <see cref="TryTransit"/>，非法边直接落空并留 <c>[TOOL-STATE]</c> 诊断。</para>
+/// 所有迁移都查同一张语义操作表：非终态走 <see cref="TryTransit"/>，终态走 <see cref="TryCommit"/>；
+/// 非法边直接落空并留 <c>[TOOL-STATE]</c> 诊断。</para>
 /// <para>线程模型：终态以"先写者胜"提交（终态载荷 CAS），非终态迁移以相位 CAS 提交。
 /// 因此 <c>Cancel</c> 与 <c>Complete</c> 并发时只有一个赢家，另一方拿到 false —— 调用方据此决定是否回灌。</para>
 /// </summary>
@@ -177,6 +178,10 @@ public sealed class ToolCallLifecycle {
 
     /// <summary>非终态迁移 —— 相位 CAS，失败说明已被别的线程推进。</summary>
     private bool TryTransit(ToolCallOperation operation) {
+        // 终态一旦提交就不能再被任何非终态迁移改写；先检查可关闭终态写入与相位写入之间的窄窗口。
+        if (Volatile.Read(ref _terminal) is not null) {
+            return false;
+        }
         var from = (ToolCallPhase)Volatile.Read(ref _phase);
         if (!Transitions.TryGetValue(new ToolCallTransitionKey(from, operation), out var to)) {
             Diag.WriteLine($"[TOOL-STATE] 非法迁移 {from} -{operation}->（状态机单源：ToolCallLifecycle）");

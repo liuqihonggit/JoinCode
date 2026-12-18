@@ -72,16 +72,16 @@ public static class ToolsSection {
     private static void AddAlwaysRegisteredTools(
         List<string> items, IReadOnlyList<CliToolDescriptor> tools, ToolExecutionPolicy policy) {
         var lines = tools.Select(tool =>
-            $"   - {tool.Id}（{tool.Name}）— {tool.Summary}〔{ExecutionToken(policy, tool.Id)}〕");
+            $"   - {tool.Id}（{tool.Name}）— {tool.Summary}{ExecutionToken(policy, tool.Id)}");
         items.Add(SectionResources.RenderBlock("tools", "always_registered_intro",
             ("count", tools.Count.ToString(CultureInfo.InvariantCulture)))
             + Environment.NewLine
             + string.Join(Environment.NewLine, lines));
     }
 
-    /// <summary>单个工具的执行位记号 —— 只出档位名，含义由 <c>execution_legend</c> 解释（避免每行重复长文案）。</summary>
+    /// <summary>单个工具的执行位标签 —— bounded 直接带预算，避免模型只知道“有界”却不知道等多久。</summary>
     private static string ExecutionToken(ToolExecutionPolicy policy, string toolId) =>
-        ToolExecutionClassText.Token(policy.ResolveByToolId(toolId).Execution);
+        ToolExecutionClassText.InlineTag(policy.ResolveByToolId(toolId));
 
     /// <summary>
     /// 追加「有哪些 exe」的目录段落 —— 一条 item 内含多行，避免逐行加前缀把缩进撑成五层。
@@ -121,7 +121,7 @@ public static class ToolsSection {
                 ("group_count", groups.Length.ToString(CultureInfo.InvariantCulture)),
                 ("visible_count", visibleCount.ToString(CultureInfo.InvariantCulture)));
             var restrictedLines = groups
-                .Select(group => $"   - {group.Id}（{group.Exe}，可见 {VisibleCount(group)} 个）{ExecutionSummary(group, policy)}{group.Blurb}");
+                .Select(group => $"   - {group.Id}（{group.Exe}，可见 {VisibleCount(group)} 个）{ExecutionSummary(group, policy, matcher)}{group.Blurb}");
             items.Add(restrictedHeader + Environment.NewLine + string.Join(Environment.NewLine, restrictedLines));
             return;
         }
@@ -144,15 +144,16 @@ public static class ToolsSection {
     /// <summary>
     /// 一组的执行位分布 —— 单一档位只写档位名，混合档位写各档计数。
     /// <para>逐工具罗列会让组目录膨胀十倍；分布足以回答"这一组里有多少会把回合卡住"，
-    /// 具体某个工具仍需 <c>&lt;exe&gt; -h</c> 下钻。</para>
+    /// 具体某个工具用 <c>&lt;exe&gt; &lt;工具名&gt; -h</c> 精确查看（帮助里已带执行位与预算）。</para>
     /// </summary>
-    private static string ExecutionSummary(CliGroupEntry group, ToolExecutionPolicy policy) {
+    private static string ExecutionSummary(
+        CliGroupEntry group, ToolExecutionPolicy policy, CliToolScopeMatcher? matcher = null) {
         if (group.ToolIds.Count == 0) {
             return string.Empty;
         }
 
         var counts = new int[4];
-        foreach (var toolId in group.ToolIds) {
+        foreach (var toolId in group.ToolIds.Where(id => matcher is null || !matcher.HasRestriction || matcher.IsVisible(id))) {
             counts[(int)policy.Resolve(group.Id, toolId).Execution]++;
         }
 

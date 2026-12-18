@@ -294,7 +294,8 @@ public sealed class AnthropicQueryServiceTests {
 
         tools.Should().ContainSingle();
         tools[0].Name.Should().Be("read");
-        tools[0].Description.Should().Be("读取指定路径的文件内容，可按行偏移与行数限制截取");
+        tools[0].Description.Should().StartWith("读取指定路径的文件内容，可按行偏移与行数限制截取");
+        tools[0].Description.Should().Contain("执行位：");
     }
 
     #endregion

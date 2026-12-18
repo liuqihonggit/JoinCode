@@ -112,25 +112,33 @@ public sealed partial class QueryEngine {
         // 而 avg 正是判断"预算偏紧还是偏松"的唯一依据。
         var groupId = policy.TryGetGroup(request.ToolName);
         // 每次调用一个生命周期实例（ADR 0220）：前台等 / 已托管 / 终态三件事从此只有一个真相源。
-        var lifecycle = new ToolCallLifecycle();
+        // 开关关闭时显式走旧路径，保证行为可回退；开关只控制 QueryEngine 的接线，不影响 ToolTaskHost 的托管。
+        var lifecycle = JccFeatureFlags.ToolLifecycleEnabled ? new ToolCallLifecycle() : null;
 
-        if (resolution.Execution is ToolExecutionClass.Control or ToolExecutionClass.Sync)
+        if (resolution.Execution is ToolExecutionClass.Control or ToolExecutionClass.Sync) {
+            if (lifecycle is null)
+                return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
             return await InvokeForegroundAsync(request, lifecycle, cancellationToken).ConfigureAwait(false);
+        }
 
         var host = _serviceProvider?.GetService<IToolTaskHost>();
         if (host is null) {
             // 没有托管容器（单测 / 独立宿主）时前台等待是唯一可执行的解释，但不能再静默 —— 
             // "登记了 bounded 却没人托管"必须能从日志里看出来，否则这条退化路径永远没人发现。
             WarnMissingToolTaskHostOnce(request.ToolName, resolution);
+            if (lifecycle is null)
+                return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
             return await InvokeForegroundAsync(request, lifecycle, cancellationToken).ConfigureAwait(false);
         }
 
         // DSG058：启动时一次性提取等待对象，后续摘要/列表/完成回执共用同一个身份；
         // 提取失败返回 null 键，展示回退工具名，绝不跨来源错误合并。
         var (subject, waitKey) = WaitTarget.FromToolCall(request.ToolName, request.Arguments);
-        lifecycle.Admit(resolution.Execution is ToolExecutionClass.Backend
-            ? ToolCallOperation.AdmitOffloaded
-            : ToolCallOperation.AdmitForeground);
+        if (lifecycle is not null) {
+            lifecycle.Admit(resolution.Execution is ToolExecutionClass.Backend
+                ? ToolCallOperation.AdmitOffloaded
+                : ToolCallOperation.AdmitForeground);
+        }
         var handle = host.Start(
             new ToolTaskStartOptions(request.ToolName, groupId ?? string.Empty, options?.SessionId, subject, waitKey, lifecycle),
             innerToken => InvokeToolAsync(request, innerToken));
@@ -138,6 +146,10 @@ public sealed partial class QueryEngine {
         if (resolution.Execution is ToolExecutionClass.Backend) {
             // backend 是"起即后台"，与预算无关：只记全局托管数，不进按组超预算率（否则那组会是 1/0）
             BackgroundEventMetrics.RecordToolTaskOffloaded();
+            // host.Start 会启动 RunAsync：工具同步完成时 lifecycle 可能已经是 Completed。
+            // 这时不能再发 Pending 文本，否则模型会看到“后台 task_id”却拿到 Completed 状态。
+            if (lifecycle is { IsTerminal: true })
+                return await ResolveTerminalResultAsync(handle, lifecycle).ConfigureAwait(false);
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(lifecycle, handle.TaskId, request.ToolName, "该工具登记为长跑工具");
         }
@@ -154,7 +166,7 @@ public sealed partial class QueryEngine {
     /// </summary>
     private async Task<ToolResult> AwaitBoundedResultAsync(
         ToolCallRequest request, QueryOptions? options, ToolTaskHandle handle, IToolTaskHost host,
-        ToolExecutionResolution resolution, string? groupId, ToolCallLifecycle lifecycle,
+        ToolExecutionResolution resolution, string? groupId, ToolCallLifecycle? lifecycle,
         long waitStarted, CancellationToken cancellationToken) {
         try {
             var completed = await handle.Completion.WaitAsync(resolution.SyncBudget, cancellationToken).ConfigureAwait(false);
@@ -175,11 +187,12 @@ public sealed partial class QueryEngine {
                 request.ToolName, groupId ?? "ungrouped", resolution.SyncBudget.TotalSeconds, waited.TotalSeconds, handle.TaskId);
             // 竞态：超时与完成可能同时发生。终态优先 —— 已有结果就返回真实结果，
             // 不能拿一个假的 Pending 换掉已经拿到手的答案（改造前这里会多发一次 Pending）。
-            if (!lifecycle.TryExceedBudget()) {
+            // 开关关闭时 lifecycle 为 null，保持旧的“超时即 Pending”行为。
+            if (lifecycle is not null && !lifecycle.TryExceedBudget()) {
                 _logger?.LogInformation(
                     "[TOOL-STATE] 预算到期时任务已终态 {ToolName} {TaskId} phase={Phase}，返回真实结果",
                     request.ToolName, handle.TaskId, lifecycle.Phase);
-                return lifecycle.Terminal?.Result ?? await handle.Completion.ConfigureAwait(false);
+                return await ResolveTerminalResultAsync(handle, lifecycle).ConfigureAwait(false);
             }
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(lifecycle, handle.TaskId, request.ToolName,
@@ -298,10 +311,10 @@ public sealed partial class QueryEngine {
     /// <para>措辞存在的理由：模型看到没有输出的工具结果，最自然的推断是"它失败了，我再试一次"。
     /// 对已托管的任务来说，重发等于把同一件事跑两遍。</para>
     /// </summary>
-    private static ToolResult BuildPendingResult(ToolCallLifecycle lifecycle, string taskId, string toolName, string reason) {
+    private static ToolResult BuildPendingResult(ToolCallLifecycle? lifecycle, string taskId, string toolName, string reason) {
         // Pending 只允许从 Offloaded 出（ADR 0220）：违反即说明有人绕过了状态机，
-        // 改造前这件事只能靠 review 分支位置来保证。
-        if (lifecycle.ToResultState() != ToolResultState.Pending) {
+        // 改造前这件事只能靠 review 分支位置来保证。开关关闭时 lifecycle 为空，旧路径明确按 Pending 处理。
+        if (lifecycle is not null && lifecycle.ToResultState() != ToolResultState.Pending) {
             Diag.WriteLine($"[TOOL-STATE] Pending 只允许从 Offloaded 出，实际 {lifecycle.Phase}（{toolName}）");
         }
 
@@ -318,11 +331,20 @@ public sealed partial class QueryEngine {
                         """
                 }
             },
-            State = lifecycle.ToResultState(),
+            State = lifecycle?.ToResultState() ?? ToolResultState.Pending,
             BackgroundTaskId = taskId,
             IsError = false
         };
     }
+
+    /// <summary>
+    /// 取终态真实结果 —— 终态已经写进 lifecycle 时，优先返回该结果；否则等托管句柄。
+    /// </summary>
+    /// <param name="handle">托管句柄。</param>
+    /// <param name="lifecycle">已到终态的生命周期。</param>
+    /// <returns>真实结果。</returns>
+    private static async Task<ToolResult> ResolveTerminalResultAsync(ToolTaskHandle handle, ToolCallLifecycle lifecycle) =>
+        lifecycle.Terminal?.Result ?? await handle.Completion.ConfigureAwait(false);
 
 
     private async ValueTask AddToolResultToHistory(QueryMiddlewareContext context, ToolCallRequest toolCall, ToolResult result, string? assistantContent) {

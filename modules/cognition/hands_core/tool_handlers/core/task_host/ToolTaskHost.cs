@@ -77,10 +77,10 @@ public sealed class ToolTaskHost : IToolTaskHost {
         var cancelled = 0;
         foreach (var pair in _tasks) {
             if (!string.Equals(pair.Value.SessionId, sessionId, StringComparison.Ordinal)) continue;
-            if (pair.Value.Status == ToolTaskStatus.Running && pair.Value.CancelSource.IsCancellationRequested is false) {
-                pair.Value.CancelSource.Cancel();
+            // 会话收尾必须走 lifecycle 的取消迁移，保证快照/审计与执行体令牌看到同一个终态；
+            // 只 Cancel 令牌会让忽略取消的执行体把条目留在 Running，状态机不再收敛。
+            if (pair.Value.TryCancel(_clock.GetUtcNow()))
                 cancelled++;
-            }
             _tasks.TryRemove(pair.Key, out _);
         }
         if (cancelled > 0)

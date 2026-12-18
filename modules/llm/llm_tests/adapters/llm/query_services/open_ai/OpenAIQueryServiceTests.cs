@@ -343,8 +343,9 @@ public class OpenAIQueryServiceTests {
 
         tools.Should().ContainSingle();
         tools[0].Function.Name.Should().Be("read");
-        // 描述以 base.yaml 为准，不是内核特性里的那句
-        tools[0].Function.Description.Should().Be("读取指定路径的文件内容，可按行偏移与行数限制截取");
+        // 描述以 base.yaml 为准，不是内核特性里的那句；执行位后缀由统一 Describe 追加。
+        tools[0].Function.Description.Should().StartWith("读取指定路径的文件内容，可按行偏移与行数限制截取");
+        tools[0].Function.Description.Should().Contain("执行位：");
     }
 
     #endregion

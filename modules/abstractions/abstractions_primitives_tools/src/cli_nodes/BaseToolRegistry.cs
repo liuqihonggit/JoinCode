@@ -41,15 +41,22 @@ public sealed class BaseToolRegistry {
         var resolved = policy ?? ToolExecutionPolicyDefaults.Current;
         return All.Select(tool => new BaseToolDefinition(
             tool.Name,
-            Annotate(tool.Summary, resolved.ResolveByToolId(tool.Id)),
+            Describe(tool, resolved),
             ToSchema(tool))).ToArray();
     }
 
     /// <summary>
-    /// 在执行位标签前保留原始摘要 —— 标签是后缀而不是替换：摘要讲"做什么"，标签讲"会不会等"。
+    /// 基础工具描述的统一定语 —— 三个供应商的 CollectBaseTools 都走这里，
+    /// 避免只有测试路径带执行位、真实请求仍然只发裸 Summary（ADR 0220）。
     /// </summary>
-    private static string Annotate(string summary, ToolExecutionResolution resolution) =>
-        summary + "\n执行位：" + ToolExecutionClassText.ModelLabel(resolution);
+    /// <param name="descriptor">基础工具描述。</param>
+    /// <param name="policy">执行语义注册表；null 时用进程级共享实例。</param>
+    /// <returns>摘要 + 执行位后缀。</returns>
+    public static string Describe(CliToolDescriptor descriptor, ToolExecutionPolicy? policy = null) {
+        ArgumentNullException.ThrowIfNull(descriptor);
+        var resolved = policy ?? ToolExecutionPolicyDefaults.Current;
+        return ToolExecutionClassText.AppendToDescription(descriptor.Summary, resolved.ResolveByToolId(descriptor.Id));
+    }
 
     private static ToolSchema ToSchema(CliToolDescriptor descriptor) =>
         new() {

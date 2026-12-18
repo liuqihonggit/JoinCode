@@ -62,6 +62,21 @@ public sealed class ToolTaskHostTests {
     }
 
     [Fact]
+    public async Task Start_WithExternalLifecycle_CompletesSameInstance() {
+        var lifecycle = new ToolCallLifecycle();
+        lifecycle.Admit(ToolCallOperation.AdmitOffloaded);
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+
+        var handle = host.Start(
+            new ToolTaskStartOptions("web_fetch", "web", "session-a", Lifecycle: lifecycle),
+            _ => Task.FromResult(Text("ok")));
+        await handle.Completion;
+
+        Assert.Equal(ToolCallPhase.Completed, lifecycle.Phase);
+        Assert.True(lifecycle.IsTerminal);
+    }
+
+    [Fact]
     public async Task Start_ThrowingTask_ReturnsErrorResultAndFailedSnapshot() {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
 

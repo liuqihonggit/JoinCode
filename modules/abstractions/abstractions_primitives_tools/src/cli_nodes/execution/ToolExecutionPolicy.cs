@@ -74,6 +74,39 @@ public static class ToolExecutionClassText {
         }
         return total < 60 ? $"{total}s" : $"{total / 60}m{total % 60}s";
     }
+
+    /// <summary>提示词/帮助里的紧凑标签 —— 只讲档位，bounded 额外带预算，避免每行重复长文案。</summary>
+    /// <param name="resolution">执行语义解析结果。</param>
+    /// <returns>形如 <c>〔bounded 2m〕</c> / <c>〔sync〕</c>。</returns>
+    public static string InlineTag(ToolExecutionResolution resolution) {
+        ArgumentNullException.ThrowIfNull(resolution);
+        var value = resolution.Execution is ToolExecutionClass.Bounded
+            ? $"bounded {Seconds(resolution.SyncBudget)}"
+            : Token(resolution.Execution);
+        return $"〔{value}〕";
+    }
+
+    /// <summary>模型可见描述的统一定语 —— 摘要讲“做什么”，后缀讲“会不会等”。</summary>
+    /// <param name="resolution">执行语义解析结果。</param>
+    /// <returns>形如 <c>\n执行位：bounded 2m｜…</c>。</returns>
+    public static string DescriptionSuffix(ToolExecutionResolution resolution) =>
+        "\n执行位：" + ModelLabel(resolution);
+
+    /// <summary>把执行语义后缀追加到已有描述，供基础工具和动态 MCP 工具共用。</summary>
+    /// <param name="description">原描述，可空。</param>
+    /// <param name="resolution">执行语义解析结果。</param>
+    /// <returns>带执行位后缀的描述。</returns>
+    public static string AppendToDescription(string? description, ToolExecutionResolution resolution) =>
+        (description ?? string.Empty) + DescriptionSuffix(resolution);
+
+    /// <summary>把已渲染的执行位标签追加到已有描述，供宿主/GUI/ToolInfo 消费。</summary>
+    /// <param name="description">原描述，可空。</param>
+    /// <param name="executionLabel">完整执行位标签；空值时原样返回。</param>
+    /// <returns>带执行位后缀的描述。</returns>
+    public static string AppendLabelToDescription(string? description, string? executionLabel) =>
+        string.IsNullOrWhiteSpace(executionLabel)
+            ? description ?? string.Empty
+            : (description ?? string.Empty) + "\n执行位：" + executionLabel;
 }
 
 /// <summary>

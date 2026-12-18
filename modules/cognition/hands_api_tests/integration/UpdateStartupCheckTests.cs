@@ -1,7 +1,7 @@
 namespace Hands.Tests.Integration;
 
 /// <summary>
-/// UpdateStartupCheck 单元测试 — 间隔门控、开关、自动更新分流（ADR 0225）
+/// UpdateStartupCheck 单元测试 — 间隔门控、开关、自动更新分流（ADR 0226）
 /// </summary>
 public sealed class UpdateStartupCheckTests {
     private static readonly UpdateManifestEntry NewerEntry = new() {

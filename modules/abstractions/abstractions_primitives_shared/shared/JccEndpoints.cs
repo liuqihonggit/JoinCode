@@ -94,7 +94,7 @@ public static class JccEndpoints {
     /// </summary>
     public const string DefaultBridgeRemote = "https://claude.ai";
 
-    // ── 更新清单（见 ADR 0064 / 0225）──
+    // ── 更新清单（见 ADR 0064 / 0226）──
 
     /// <summary>
     /// 更新清单资产名 — 由 GitHub Release workflow 生成并随 Release 上传的 manifest.json

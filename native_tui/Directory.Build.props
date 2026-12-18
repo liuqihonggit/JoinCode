@@ -3,7 +3,7 @@
   <!-- native_tui 独立构建配置：完全遮蔽仓库根部 Directory.Build.props（MSBuild 就近优先）。
        刻意不引用 Structura / JCC 生成器 analyzer（切断全部 modules 依赖，ADR 0140）。
        本目录可整体搬离仓库独立编译（SDK 用机器默认，nuget 用默认 nuget.org 源）。
-       ADR 0225 — 版本号单一源：唯一外部引用是仓库根 version.props（搬离时一并携带即可）。 -->
+       ADR 0226 — 版本号单一源：唯一外部引用是仓库根 version.props（搬离时一并携带即可）。 -->
 
   <Import Project="$(MSBuildThisFileDirectory)../version.props" />
 

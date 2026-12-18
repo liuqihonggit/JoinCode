@@ -124,7 +124,7 @@ partial class Program {
         await using var hubAgent = await HubLaunchCoordinator.RegisterHubAgentAsync(options, fs).ConfigureAwait(false);
         swHubReg?.Stop();
 
-        // ADR 0225: 启动后台更新检查（不阻塞启动；总闸 JCC_UPDATE_CHECK + settings.update，默认 24h 一次）
+        // ADR 0226: 启动后台更新检查（不阻塞启动；总闸 JCC_UPDATE_CHECK + settings.update，默认 24h 一次）
         StartBackgroundUpdateCheck(fs);
 
         // ADR 0149: 默认(非非交互)→ TUI, 非交互(-p)→ NonInteractiveModeRunner

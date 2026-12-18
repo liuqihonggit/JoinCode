@@ -1,6 +1,6 @@
 name: Release (GitHub Release + Update Manifest)
 
-# ADR 0225 — 单一版本源：仓库根 version.props 的 VersionPrefix（经 MSBuild 求值即 jcc 版本）。
+# ADR 0226 — 单一版本源：仓库根 version.props 的 VersionPrefix（经 MSBuild 求值即 jcc 版本）。
 #   push tag v*（必须等于 VersionPrefix）或 workflow_dispatch（tag 留空 = 按 VersionPrefix 自动生成 vX.Y.Z）
 #   → preflight（读 version.props + 校验/派生 tag + tag 必须是 main 祖先）
 #   → build（调用 reusable aot-publish.yml，与 daily-aot-publish 共用同一套 AOT 构建+验证）

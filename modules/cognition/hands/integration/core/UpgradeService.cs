@@ -2,7 +2,7 @@ namespace IO.Services;
 
 /// <summary>
 /// 升级服务 — 版本检查 + 下载更新 + 应用更新（原子替换）
-/// 未显式注入 IUpdateSource 时，按 settings.yml 的 update 节点（环境变量覆盖）懒加载更新源（ADR 0225）
+/// 未显式注入 IUpdateSource 时，按 settings.yml 的 update 节点（环境变量覆盖）懒加载更新源（ADR 0226）
 /// > ADR: 0064
 /// </summary>
 public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {

@@ -1,7 +1,7 @@
-# TASK309 — GitHub Release 发布与启动后台更新检查
+# TASK310 — GitHub Release 发布与启动后台更新检查
 
 - 状态：implemented（2026-12-19）
-- 上游：[ADR 0225](../adr/endpoint_update/0225-github-release-and-startup-update-check.md)、[ADR 0064](../adr/endpoint_update/0064-pluggable-update-source-auto-update.md)、[ADR 0063](../adr/endpoint_update/0063-unified-external-endpoints.md)
+- 上游：[ADR 0226](../adr/endpoint_update/0226-github-release-and-startup-update-check.md)、[ADR 0064](../adr/endpoint_update/0064-pluggable-update-source-auto-update.md)、[ADR 0063](../adr/endpoint_update/0063-unified-external-endpoints.md)
 
 ## 1. 范围
 

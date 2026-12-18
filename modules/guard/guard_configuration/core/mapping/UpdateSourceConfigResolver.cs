@@ -1,7 +1,7 @@
 namespace Core.Configuration;
 
 /// <summary>
-/// 更新配置解析 — 优先级：环境变量 &gt; <c>settings.yml</c> 的 <c>update</c> 节点 &gt; 内置默认值（ADR 0063 / 0064 / 0225）
+/// 更新配置解析 — 优先级：环境变量 &gt; <c>settings.yml</c> 的 <c>update</c> 节点 &gt; 内置默认值（ADR 0063 / 0064 / 0226）
 /// </summary>
 public static class UpdateSourceConfigResolver {
     /// <summary>

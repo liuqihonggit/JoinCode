@@ -1,7 +1,7 @@
 namespace JoinCode;
 
 partial class Program {
-    /// <summary>ADR 0225 — 启动后台更新检查（不阻塞启动；总闸 JCC_UPDATE_CHECK + settings.update）</summary>
+    /// <summary>ADR 0226 — 启动后台更新检查（不阻塞启动；总闸 JCC_UPDATE_CHECK + settings.update）</summary>
     /// <param name="fs">文件系统</param>
     private static void StartBackgroundUpdateCheck(IFileSystem fs) {
         IO.Services.Update.UpdateStartupCheck.TryCleanupStaleBackup(fs);

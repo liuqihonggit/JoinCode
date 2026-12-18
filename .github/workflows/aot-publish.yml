@@ -1,6 +1,6 @@
 name: AOT Publish (reusable)
 
-# ADR 0225 — AOT 构建 + 验证的唯一实现。
+# ADR 0226 — AOT 构建 + 验证的唯一实现。
 # 调用方：daily-aot-publish.yml（jcc-aot / jccgui-aot / jcc-rtr）与 release.yml（jcc-aot 发布构建）。
 # 输入决定：发布项目、产物目录名、artifact 名、aot|rtr、版本戳、是否同时发布 jcchub、验证档位。
 on:

@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- 单一版本源（ADR 0225 / TASK309）：改这里一行即同时改所有程序集版本、jcc 版本输出与发布 tag（vX.Y.Z）。 -->
+  <!-- 单一版本源（ADR 0226 / TASK310）：改这里一行即同时改所有程序集版本、jcc 版本输出与发布 tag（vX.Y.Z）。 -->
   <PropertyGroup>
     <VersionPrefix>1.0.0</VersionPrefix>
     <VersionSuffix Condition="'$(CI_BUILD)' == 'true'">ci-$(BUILD_NUMBER)</VersionSuffix>

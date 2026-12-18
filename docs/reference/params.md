@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **17** / 阈值 **6** / 参数 **1132** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **18** / 阈值 **6** / 参数 **1135** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -13,7 +13,7 @@
 | `abstractions` | 306 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 71 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
-| `cognition` | 196 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
+| `cognition` | 199 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 63 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 63 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
@@ -46,6 +46,7 @@
 | `LongTaskPump` | true | `JCC_LONG_TASK_PUMP` | 长任务每小时自检泵送；要求诚实汇报、检查主任务偏差、写记忆并回溯历史 |
 | `ToolWatchdog` | true | `JCC_TOOL_WATCHDOG` | 后台任务健康看门狗；超怀疑阈值提示诊断，超升级阈值要求 AI 检查进程/锁/通信/邮箱并决定取消或换工具 |
 | `ToolWatchdogAutoRecovery` | true | `JCC_WATCHDOG_AUTO_RECOVERY` | 看门狗只读任务受限自动恢复（升级态且幂等分类为只读时取消并重启一次；写入/未知类只升级不自动重试） |
+| `UpdateCheck` | true | `JCC_UPDATE_CHECK` | 启动时后台检查更新（间隔由 settings 的 update.checkIntervalHours 控制，0=每次打开；autoUpdate=true 自动下载替换，否则只提示；/upgrade 手动入口不受此开关影响） |
 
 ## 安全阈值（thresholds）
 
@@ -523,7 +524,7 @@
 | `V2ReplBridgeTransport.EventJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS` | 桥 v2 事件上传抖动范围（毫秒） |
 | `V2ReplBridgeTransport.EventMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE` | 桥 v2 事件上传最大队列深度 |
 
-### cognition（196）
+### cognition（199）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -697,6 +698,9 @@
 | `ToolDurationHistory.MinSampleMs` | 500 | `JCC_PARAM_TOOL_DURATION_HISTORY_MIN_SAMPLE_MS` | 样本下限（毫秒）— 低于此值多半是缓存命中或命令不存在，不进推荐 |
 | `ToolTaskToolHandlers.DefaultWaitMilliseconds` | 30000 | `JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_WAIT_MILLISECONDS` | DefaultWaitMilliseconds（cognition） |
 | `TranscriptPersistMiddleware.StreamingFlushChars` | 512 | `JCC_PARAM_TRANSCRIPT_PERSIST_MIDDLEWARE_STREAMING_FLUSH_CHARS` | 流式旁路落盘节流：累积字符阈值（ADR 0166 — 与 200ms 时间阈值先到者触发）。 |
+| `UpdateStartupCheck.CheckTimeoutMs` | 15000 | `JCC_PARAM_UPDATE_STARTUP_CHECK_CHECK_TIMEOUT_MS` | 启动更新检查拉取清单的网络预算（毫秒） |
+| `UpdateStartupCheck.DownloadTimeoutMs` | 600000 | `JCC_PARAM_UPDATE_STARTUP_CHECK_DOWNLOAD_TIMEOUT_MS` | 启动自动更新下载安装的网络预算（毫秒） |
+| `UpdateStartupCheck.NoticeWaitMs` | 500 | `JCC_PARAM_UPDATE_STARTUP_CHECK_NOTICE_WAIT_MS` | 非交互 -p 退出前等待启动更新检查完成以显示提示的上限（毫秒） |
 | `VcrOptions.RequestTimeoutMs` | 30000 | `JCC_PARAM_VCR_OPTIONS_REQUEST_TIMEOUT_MS` | VcrOptions RequestTimeout（时长；默认 30 秒） |
 | `VisionToolHandlers.CancelAfter1Ms` | 30000 | `JCC_PARAM_VISION_TOOL_HANDLERS_CANCEL_AFTER1_MS` | VisionToolHandlers CancelAfter（时长；默认 30 秒） |
 | `VisionToolHandlers.CancelAfterMs` | 30000 | `JCC_PARAM_VISION_TOOL_HANDLERS_CANCEL_AFTER_MS` | VisionToolHandlers CancelAfter（时长；默认 30 秒） |

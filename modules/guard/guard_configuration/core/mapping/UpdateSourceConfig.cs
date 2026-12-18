@@ -20,7 +20,7 @@ public sealed class UpdateSourceConfig {
     public string? ManifestUrl { get; init; }
 
     /// <summary>
-    /// 是否自动下载安装 — false=仅通知有更新，true=启动检查发现更新后自动下载+替换（下次启动生效，ADR 0225）
+    /// 是否自动下载安装 — false=仅通知有更新，true=启动检查发现更新后自动下载+替换（下次启动生效，ADR 0226）
     /// </summary>
     [JsonPropertyName("autoUpdate")]
     public bool AutoUpdate { get; init; }

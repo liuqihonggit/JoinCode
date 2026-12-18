@@ -551,7 +551,7 @@ public static class Program {
         if (session.ShouldRefreshModelsAtStartup) {
             _ = Task.Run(() => session.RefreshHubSessionAsync(waitForModels: true));
         }
-        // ADR 0225 — 启动后台更新检查（CLI 主入口已启动）：完成后以系统旁白提示
+        // ADR 0226 — 启动后台更新检查（CLI 主入口已启动）：完成后以系统旁白提示
         if (IO.Services.Update.UpdateStartupCheck.CurrentBackgroundTask is { } updateTask) {
             _ = NotifyUpdateCheckAsync(session, updateTask);
         }

@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- 单一版本源：VersionPrefix / VersionSuffix 只在仓库根 version.props 定义（ADR 0225） -->
+  <!-- 单一版本源：VersionPrefix / VersionSuffix 只在仓库根 version.props 定义（ADR 0226） -->
   <Import Project="$(MSBuildThisFileDirectory)version.props" />
 
   <PropertyGroup>

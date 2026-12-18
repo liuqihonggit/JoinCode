@@ -26,7 +26,7 @@ public sealed record UpdateCheckOutcome {
 }
 
 /// <summary>
-/// 启动更新检查状态 — 持久化在 ~/.jcc/update-check.json（ADR 0225）
+/// 启动更新检查状态 — 持久化在 ~/.jcc/update-check.json（ADR 0226）
 /// </summary>
 public sealed record UpdateCheckState {
     /// <summary>最近一次完成检查的 UTC 时间</summary>
@@ -35,7 +35,7 @@ public sealed record UpdateCheckState {
 
 /// <summary>
 /// 启动时后台更新检查 — 间隔由 settings.yml 的 update 节点控制（默认 24h；0=每次打开），
-/// 总开关 JCC_UPDATE_CHECK；autoUpdate=true 时后台下载并替换 exe，否则只给提示（ADR 0225）
+/// 总开关 JCC_UPDATE_CHECK；autoUpdate=true 时后台下载并替换 exe，否则只给提示（ADR 0226）
 /// </summary>
 public static class UpdateStartupCheck {
     /// <summary>状态文件名（位于 ~/.jcc/ 下）</summary>

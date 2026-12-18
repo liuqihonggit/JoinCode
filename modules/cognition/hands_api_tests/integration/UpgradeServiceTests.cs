@@ -66,7 +66,7 @@ public sealed class UpgradeServiceTests {
         var callCount = 0;
         _handler.SetResponse(request => {
             callCount++;
-            // 默认更新源为 GitHub latest release 的 manifest.json（ADR 0225）— 返回合法清单使首次检查只需 1 次请求
+            // 默认更新源为 GitHub latest release 的 manifest.json（ADR 0226）— 返回合法清单使首次检查只需 1 次请求
             var body = request.RequestUri?.AbsoluteUri.Contains("manifest.json", StringComparison.OrdinalIgnoreCase) == true
                 ? """{"latestVersion":"1.0.0","channel":"stable","releases":[]}"""
                 : """{"tag_name":"v1.0.0"}""";

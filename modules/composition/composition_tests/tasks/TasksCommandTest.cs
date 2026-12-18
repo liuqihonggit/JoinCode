@@ -21,6 +21,41 @@ public sealed class TasksCommandTest {
     }
 
     [Fact]
+    public async Task HelpFlag_ShowsUsageAndOperationsWithoutUnknownActionError() {
+        var (cmd, context, _) = Arrange("--help");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("用法: /tasks");
+        output.Should().Contain("可用操作: list, kill <id>, detail <id>, create, update <id>, complete <id>, todo");
+        output.Should().NotContain("未知操作: --help");
+    }
+
+    [Fact]
+    public async Task Create_HelpFlag_ShowsUsageInsteadOfUnknownOption() {
+        var (cmd, context, taskService) = Arrange("create --help");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("用法: /tasks create <标题>");
+        output.Should().NotContain("未知选项: --help");
+        taskService.Verify(s => s.CreateTaskAsync(
+            It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTime?>(),
+            It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Update_HelpFlag_ShowsUsageWithoutCallingService() {
+        var (cmd, context, taskService) = Arrange("update --help");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("用法: /tasks update");
+        taskService.Verify(s => s.UpdateTaskAsync(
+            It.IsAny<UpdateTaskRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task List_ExplicitAlias_ShowsNoRunningTasks() {
         var (cmd, context, _) = Arrange("list");
 

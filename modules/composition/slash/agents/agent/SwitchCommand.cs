@@ -20,13 +20,18 @@ public sealed class SwitchCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.Unquote(GetNormalizedArgs(context));
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /switch all  |  /switch <agentName>");
+            return ChatCommandResult.Continue();
+        }
+
         var outputManager = GetService<JoinCode.Abstractions.Interfaces.IAgentOutputChannelManager>(context);
         if (outputManager is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}IAgentOutputChannelManager 服务未初始化{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
-
-        var args = GetNormalizedArgs(context);
 
         if (string.IsNullOrEmpty(args)) {
             ShowCurrentMode(outputManager);

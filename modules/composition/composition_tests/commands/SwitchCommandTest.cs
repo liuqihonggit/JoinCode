@@ -31,6 +31,19 @@ public sealed class SwitchCommandTest {
     }
 
     [Fact]
+    public async Task Execute_HelpFlag_ShowsUsageWithoutRequiringService() {
+        var services = CommandTestHarness.CreateServices();
+        var context = CommandTestHarness.CreateContext(services, arguments: "--help");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new SwitchCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /switch [agentName|all]");
+        output.Should().NotContain("服务未初始化");
+    }
+
+    [Fact]
     public async Task Execute_WithoutOutputManager_ShowsError() {
         var services = CommandTestHarness.CreateServices();
         var context = CommandTestHarness.CreateContext(services);

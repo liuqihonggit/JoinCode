@@ -14,6 +14,11 @@ public sealed class AgentsCommand : ChatCommandBase {
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine(L.T(StringKey.HostAgentsAvailableActions));
+            return ChatCommandResult.Continue();
+        }
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
 
         if ((action is CrudActionEnumConstants.List or CrudActionEnumConstants.Ls) && args.Length > 1) {
@@ -180,6 +185,11 @@ public sealed class AgentsCommand : ChatCommandBase {
         if (args.Length > 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine("用法: /agents info <name>");
+            return;
+        }
+        if (ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /agents info <name>");
+            TerminalHelper.WriteLine("查看指定代理的模型、工具与技能配置");
             return;
         }
 

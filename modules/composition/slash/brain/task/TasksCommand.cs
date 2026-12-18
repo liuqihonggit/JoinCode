@@ -13,6 +13,11 @@ public sealed class TasksCommand : ChatCommandBase {
     /// <returns>命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("可用操作: list, kill <id>, detail <id>, create, update <id>, complete <id>, todo");
+            return ChatCommandResult.Continue();
+        }
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : null;
 
         if (action is null || action == "list") {
@@ -255,6 +260,11 @@ public sealed class TasksCommand : ChatCommandBase {
     ];
 
     private static async Task CreateTaskAsync(ChatCommandContext context, string[] args) {
+        if (args.Length == 2 && ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine($"用法: /tasks create <标题> [--priority <{string.Join("|", PriorityValues)}>] [--assignee <负责人>]");
+            TerminalHelper.WriteLine("示例: /tasks create 修复登录问题 --priority high --assignee 小王");
+            return;
+        }
         var taskService = context.GetCommandServices().TaskService;
         if (taskService is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}任务服务不可用{AnsiStyleEnumConstants.Reset}");
@@ -382,6 +392,11 @@ public sealed class TasksCommand : ChatCommandBase {
     }
 
     private static async Task UpdateTaskAsync(ChatCommandContext context, string[] args) {
+        if (args.Length == 2 && ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /tasks update <id> [--title <标题>] [--status <状态>] [--priority <优先级>]");
+            TerminalHelper.WriteLine("示例: /tasks update task-1 --status in_progress");
+            return;
+        }
         var taskService = context.GetCommandServices().TaskService;
         if (taskService is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}任务服务不可用{AnsiStyleEnumConstants.Reset}");

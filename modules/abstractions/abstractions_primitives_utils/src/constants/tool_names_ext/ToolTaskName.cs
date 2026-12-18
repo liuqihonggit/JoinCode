@@ -10,6 +10,10 @@ public enum ToolTaskName {
     [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
     Output,
 
+    [EnumValue("tool_task_wait")]
+    [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
+    Wait,
+
     [EnumValue("tool_task_cancel")]
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     Cancel,

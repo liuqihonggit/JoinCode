@@ -14,6 +14,8 @@
 #   3. bounded / backend 必须**显式**声明 sync_budget_seconds（组级或工具级）——
 #      不提供全局默认值：默认值会把"没想清楚等多久"掩盖成一个看起来合理的数字
 #   4. 解析顺序：defaults.execution → 组默认 → 工具覆盖（工具级预算缺省继承组级）
+#   5. unregistered 段只对「cli_groups.yaml 索引里查不到的工具」生效（MCP/插件动态工具），
+#      登记为 bounded/backend 时同样必须显式写 sync_budget_seconds（ADR 0220）
 #
 # 改动本文件后必须跑：python non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py
 # 它会把 13 个组的全部工具 id 与这里对齐，出现未登记/取值非法的工具即失败。
@@ -22,6 +24,14 @@ schema_version: 1
 
 defaults:
   execution: sync              # 未登记的工具一律视为基础工具：前台等
+
+# 未登记工具策略（ADR 0220）—— cli_groups.yaml 索引里查不到的工具 = MCP / 插件 / 外部动态工具。
+# 旧行为是退回 defaults（sync 且无预算 = 无限前台等待），而动态工具恰恰是最不可控的一类：
+# 它们永远进不了 13 个 node.yaml，也就永远轮不到逐条登记。
+# 现在单独兜底：前台等 120 秒，到点转后台交句柄（不杀、不重跑）。要回到旧行为，把 execution 改回 sync。
+unregistered:
+  execution: bounded
+  sync_budget_seconds: 120
 
 groups:
   # ── agent：计划/团队/worktree/task 的控制面。起停查询必须立即返回 ──────────
@@ -359,6 +369,8 @@ groups:
         sync_budget_seconds: 300
       # 句柄面自身必须是控制面：查询后台任务不能再被后台化（ADR 0173 P5b-B3）。
       - id: tool_task_output
+        execution: control
+      - id: tool_task_wait
         execution: control
       - id: tool_task_cancel
         execution: control

@@ -301,7 +301,7 @@ public sealed partial class AnthropicQueryService {
             if (descriptor is null) continue;   // 非基础工具：不进 tools 字段，留给 CLI 目录树
             tools.Add(new AnthropicToolDefinition {
                 Name = function.Name,
-                Description = descriptor.Summary,
+                Description = BaseToolRegistry.Describe(descriptor),
                 InputSchema = BuildAnthropicInputSchema(function.Parameters)
             });
         }

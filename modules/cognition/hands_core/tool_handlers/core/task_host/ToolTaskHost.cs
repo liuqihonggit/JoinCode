@@ -33,7 +33,8 @@ public sealed class ToolTaskHost : IToolTaskHost {
         _tasks[taskId] = entry;
 
         // 任务引用存进条目：既保证异常可观察，又不需要丢弃赋值（JCC 禁止 fire-and-forget 的裸调用）。
-        entry.Completion = RunAsync(entry, execute);
+        // Task.Run 保证 Start 立即返回：工具实现即使在第一个 await 前做 CPU 工作，也不会卡住调用线程。
+        entry.Completion = Task.Run(() => RunAsync(entry, execute));
         _logger?.LogDebug("[ToolTaskHost] 委托执行 {TaskId} {Tool}", taskId, options.ToolName);
         return new ToolTaskHandle(taskId, entry.Completion);
     }
@@ -77,10 +78,10 @@ public sealed class ToolTaskHost : IToolTaskHost {
         var cancelled = 0;
         foreach (var pair in _tasks) {
             if (!string.Equals(pair.Value.SessionId, sessionId, StringComparison.Ordinal)) continue;
-            if (pair.Value.Status == ToolTaskStatus.Running && pair.Value.CancelSource.IsCancellationRequested is false) {
-                pair.Value.CancelSource.Cancel();
+            // 会话收尾必须走 lifecycle 的取消迁移，保证快照/审计与执行体令牌看到同一个终态；
+            // 只 Cancel 令牌会让忽略取消的执行体把条目留在 Running，状态机不再收敛。
+            if (pair.Value.TryCancel(_clock.GetUtcNow()))
                 cancelled++;
-            }
             _tasks.TryRemove(pair.Key, out _);
         }
         if (cancelled > 0)
@@ -125,7 +126,7 @@ internal sealed class ToolTaskEntry {
     private readonly IActiveRuntimeClock? _runtimeClock;
     private readonly long _activeAnchorMs;
     private readonly long _suspendedAnchorMs;
-    private ToolTaskTerminal? _terminal;
+    private readonly ToolCallLifecycle _lifecycle;
 
     /// <summary>创建一个任务条目。</summary>
     /// <param name="taskId">句柄。</param>
@@ -143,6 +144,12 @@ internal sealed class ToolTaskEntry {
         _runtimeClock = runtimeClock;
         _activeAnchorMs = runtimeClock is null ? 0 : (long)runtimeClock.Active.TotalMilliseconds;
         _suspendedAnchorMs = runtimeClock is null ? 0 : (long)runtimeClock.Suspended.TotalMilliseconds;
+        // 调用方（QueryEngine）通常已经 Admit 过：backend 直接 Offloaded，bounded 从 ForegroundWaiting 转过来。
+        // 独立宿主/直调没有外部实例，这里补一个并直接进入 Offloaded —— 能进这个宿主的调用本来就是后台调用。
+        _lifecycle = options.Lifecycle ?? new ToolCallLifecycle();
+        if (_lifecycle.Phase == ToolCallPhase.Declared) {
+            _lifecycle.Admit(ToolCallOperation.AdmitOffloaded);
+        }
     }
 
     /// <summary>句柄。</summary>
@@ -172,27 +179,27 @@ internal sealed class ToolTaskEntry {
     /// <summary>完成信号；<see cref="ToolTaskHost.Start"/> 之后被赋值。</summary>
     public Task<ToolResult> Completion { get; set; } = Task.FromResult(new ToolResult());
 
-    /// <summary>当前状态；终态写入后不再变化。</summary>
-    public ToolTaskStatus Status => Volatile.Read(ref _terminal) is { } terminal ? terminal.Status : ToolTaskStatus.Running;
+    /// <summary>当前状态；终态写入后不再变化 —— 由 <see cref="ToolCallLifecycle"/> 投影（ADR 0220）。</summary>
+    public ToolTaskStatus Status => _lifecycle.ToTaskStatus();
 
     /// <summary>记录正常完成；返回 false 表示终态已被取消抢先写入。</summary>
     /// <param name="result">工具结果。</param>
     /// <param name="finishedAt">结束时间。</param>
     public bool Complete(ToolResult result, DateTimeOffset finishedAt) =>
-        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Completed, result, null, finishedAt, ActiveNowMs, SuspendedNowMs));
+        _lifecycle.TryComplete(result, finishedAt, ActiveNowMs, SuspendedNowMs);
 
     /// <summary>记录取消；返回 false 表示已是终态。</summary>
     /// <param name="result">取消时返回的结果对象。</param>
     /// <param name="finishedAt">结束时间。</param>
     public bool Cancel(ToolResult? result, DateTimeOffset finishedAt) =>
-        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Cancelled, result, null, finishedAt, ActiveNowMs, SuspendedNowMs));
+        _lifecycle.TryCancel(result, finishedAt, ActiveNowMs, SuspendedNowMs);
 
     /// <summary>记录失败；返回 false 表示终态已被取消抢先写入。</summary>
     /// <param name="result">失败结果对象。</param>
     /// <param name="error">异常摘要。</param>
     /// <param name="finishedAt">结束时间。</param>
     public bool Fail(ToolResult result, string error, DateTimeOffset finishedAt) =>
-        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Failed, result, error, finishedAt, ActiveNowMs, SuspendedNowMs));
+        _lifecycle.TryFail(result, error, finishedAt, ActiveNowMs, SuspendedNowMs);
 
     /// <summary>
     /// 接受取消：立即把状态写成 Cancelled 并触发执行体令牌。
@@ -201,14 +208,11 @@ internal sealed class ToolTaskEntry {
     /// </summary>
     /// <param name="finishedAt">取消被接受的时间。</param>
     public bool TryCancel(DateTimeOffset finishedAt) {
-        if (!TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Cancelled, null, null, finishedAt, ActiveNowMs, SuspendedNowMs)))
+        if (!_lifecycle.TryCancel(null, finishedAt, ActiveNowMs, SuspendedNowMs))
             return false;
         CancelSource.Cancel();
         return true;
     }
-
-    private bool TrySetTerminal(ToolTaskTerminal terminal) =>
-        Interlocked.CompareExchange(ref _terminal, terminal, null) is null;
 
     /// <summary>当前活跃累计（毫秒）— 未接入活跃时钟时为零。</summary>
     private long ActiveNowMs => _runtimeClock is null ? 0 : (long)_runtimeClock.Active.TotalMilliseconds;
@@ -220,7 +224,7 @@ internal sealed class ToolTaskEntry {
     /// <param name="now">当前时间（墙钟口径的兜底基准）。</param>
     /// <param name="runtimeClock">活跃时钟（可空 — 空时退回墙钟口径）。</param>
     public ToolTaskSnapshot ToSnapshot(DateTimeOffset now, IActiveRuntimeClock? runtimeClock = null) {
-        var terminal = Volatile.Read(ref _terminal);
+        var terminal = _lifecycle.Terminal;
         var clock = runtimeClock ?? _runtimeClock;
         TimeSpan elapsed;
         TimeSpan suspended;
@@ -247,7 +251,7 @@ internal sealed class ToolTaskEntry {
             GroupId,
             SessionId,
             StartedAt,
-            terminal?.Status ?? ToolTaskStatus.Running,
+            _lifecycle.ToTaskStatus(),
             elapsed,
             terminal?.Result,
             terminal?.Error) {
@@ -256,12 +260,4 @@ internal sealed class ToolTaskEntry {
             WaitKey = WaitKey,
         };
     }
-
-    private sealed record ToolTaskTerminal(
-        ToolTaskStatus Status,
-        ToolResult? Result,
-        string? Error,
-        DateTimeOffset FinishedAt,
-        long ActiveAtFinishMs = 0,
-        long SuspendedAtFinishMs = 0);
 }

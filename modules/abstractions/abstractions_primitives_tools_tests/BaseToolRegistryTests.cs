@@ -41,11 +41,29 @@ public sealed class BaseToolRegistryTests {
 
         Assert.Equal(10, definitions.Count);
         var read = Assert.Single(definitions, d => d.Name == "FileRead");
-        Assert.Equal("读取指定路径的文件内容，可按行偏移与行数限制截取", read.Description);
+        // 描述 = 摘要 + 执行位标签（ADR 0220）：摘要讲"做什么"，标签讲"会不会等"。
+        Assert.StartsWith("读取指定路径的文件内容，可按行偏移与行数限制截取", read.Description, StringComparison.Ordinal);
+        Assert.Contains("执行位：sync", read.Description, StringComparison.Ordinal);
         Assert.Contains("file_path", read.Schema.Required);
         Assert.DoesNotContain("offset", read.Schema.Required);
         Assert.Equal("string", read.Schema.Properties["file_path"].Type);
         Assert.Equal("0", read.Schema.Properties["offset"].Default);
+    }
+
+    [Fact]
+    public void ToToolDefinitions_EveryBaseToolCarriesExecutionLabel() {
+        var registry = BaseToolRegistry.LoadDefault();
+        var policy = ToolExecutionPolicyDefaults.Current;
+
+        var definitions = registry.ToToolDefinitions();
+
+        // 模型可见面必须逐个带执行位（ADR 0220）—— 少一个，那个工具的"会不会卡住"就只能靠撞。
+        Assert.All(definitions, definition => {
+            Assert.Contains("执行位：", definition.Description, StringComparison.Ordinal);
+            var descriptor = Assert.Single(registry.All, tool => tool.Name == definition.Name);
+            var expected = ToolExecutionClassText.Token(policy.ResolveByToolId(descriptor.Id).Execution);
+            Assert.Contains($"执行位：{expected}", definition.Description, StringComparison.Ordinal);
+        });
     }
 
     [Fact]

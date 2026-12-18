@@ -23,6 +23,7 @@ public sealed class ToolTaskToolHandlersTests {
         var handle = host.Start(
             new ToolTaskStartOptions("github_pr_view", "github", "session-a"),
             _ => Task.FromResult(Text("pr body")));
+        await handle.Completion;
 
         var result = await handlers.ToolTaskOutputAsync(handle.TaskId);
 
@@ -54,6 +55,21 @@ public sealed class ToolTaskToolHandlersTests {
 
         Assert.True(result.IsError);
         Assert.Contains("未知 task_id", result.GetFirstText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Wait_RunningTask_ReturnsProgressAfterOnePumpWithoutError() {
+        var handlers = NewHandlers(out var host);
+        var handle = host.Start(
+            new ToolTaskStartOptions("code_build", "code", "session-a"),
+            Never);
+
+        var result = await handlers.ToolTaskWaitAsync(handle.TaskId, pump_ms: 20);
+
+        Assert.False(result.IsError);
+        Assert.Contains("仍在运行", result.GetFirstText(), StringComparison.Ordinal);
+        Assert.Contains(handle.TaskId, result.GetFirstText(), StringComparison.Ordinal);
+        host.TryCancel(handle.TaskId);
     }
 
     [Fact]

@@ -16,6 +16,10 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private readonly ILoggerFactory? _loggerFactory;
     private readonly Lazy<MiddlewarePipeline<QueryMiddlewareContext>> _pipeline;
     private readonly Lazy<ToolExecutionPolicy> _executionPolicy;
+    private readonly bool _allBackground;
+    private readonly TimeSpan _allBackgroundEagerWait;
+    private readonly TimeSpan _controlToolBudget;
+    private readonly IToolPermissionManager? _permissionManager;
 
     /// <summary>收尾前必达事件回灌上限 — 防止感知事件把循环永久卡在收尾前。</summary>
     private static readonly int MaxPerceptionMustDeliverRounds = FeatureFlagCatalog.GetInt("PerceptionSession.MaxMustDeliverRounds");
@@ -33,6 +37,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     /// <param name="logger">日志记录器</param>
     /// <param name="loggerFactory">日志工厂</param>
     /// <param name="toolExecutionGateway">工具执行网关（可选）</param>
+    /// <param name="permissionManager">权限管理器（可选；用于权限敏感模式的前台预检）</param>
     public QueryEngine(
         IChatClient kernel,
         IToolRegistry toolRegistry,
@@ -40,19 +45,27 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         IServiceProvider? serviceProvider = null,
         ILogger<QueryEngine>? logger = null,
         ILoggerFactory? loggerFactory = null,
-        IToolExecutionGateway? toolExecutionGateway = null) {
+        IToolExecutionGateway? toolExecutionGateway = null,
+        IToolPermissionManager? permissionManager = null) {
         _kernel = kernel ?? throw new ArgumentNullException(nameof(kernel));
         _toolRegistry = toolRegistry ?? throw new ArgumentNullException(nameof(toolRegistry));
         _toolExecutionGateway = toolExecutionGateway;
+        _permissionManager = permissionManager ?? serviceProvider?.GetService<IToolPermissionManager>();
         _config = configOptions?.Value ?? new QueryEngineConfig();
         _serviceProvider = serviceProvider;
         _logger = logger;
         _loggerFactory = loggerFactory;
         _pipeline = new Lazy<MiddlewarePipeline<QueryMiddlewareContext>>(BuildPipeline, LazyThreadSafetyMode.ExecutionAndPublication);
+        // 启动诊断：生命周期状态机开关必须有据可查（AGENTS.md §3.2-10）。
+        Diag.WriteLine($"[TOOL-STATE] lifecycleFsm={JccFeatureFlags.ToolLifecycleEnabled}");
         // 执行位注册表以内嵌资源为唯一事实源：解析一次、全局复用（组级默认 + 工具级覆盖 + 工具→组索引）。
         _executionPolicy = new Lazy<ToolExecutionPolicy>(
             () => NodeManifestLoader.LoadExecutionPolicyWithToolIndexFromResources(),
             LazyThreadSafetyMode.ExecutionAndPublication);
+        _allBackground = _config.AllBackground && JccFeatureFlags.AllBackgroundEnabled;
+        _allBackgroundEagerWait = TimeSpan.FromMilliseconds(Math.Max(0, _config.AllBackgroundEagerWaitMs));
+        _controlToolBudget = TimeSpan.FromMilliseconds(Math.Max(100, _config.ControlToolBudgetMs));
+        Diag.WriteLine($"[TOOL-STATE] allBackground={_allBackground} eagerWaitMs={_config.AllBackgroundEagerWaitMs} controlBudgetMs={_config.ControlToolBudgetMs}");
     }
 
     /// <summary>
@@ -580,7 +593,10 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             && (message.Content?.StartsWith(IBackgroundStatusDigest.MessageOpenTag, StringComparison.Ordinal) == true
                 || message.Content?.StartsWith(PerceptionSession.MessageOpenTag, StringComparison.Ordinal) == true));
         Diag.WriteLine($"[PERCEPTION] session sources={sourceList.Count} backgroundAlreadyInjected={hasBackgroundDigest}");
-        return new PerceptionSession(sourceList, hasBackgroundDigest);
+        // 闹钟标记探针：压缩摘要的“其他”字段保留 jcc-alarm:<id> 时，事件不再重复泵送。
+        bool MarkerPresent(string marker) => context.ChatHistory.Any(message =>
+            message.Content?.Contains(marker, StringComparison.Ordinal) == true);
+        return new PerceptionSession(sourceList, hasBackgroundDigest, MarkerPresent);
     }
 
     /// <summary>

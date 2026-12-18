@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **12** / 阈值 **6** / 参数 **1127** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **14** / 阈值 **6** / 参数 **1128** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -23,7 +23,7 @@
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
 | `storage` | 57 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
-| `tools` | 68 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
+| `tools` | 69 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
 
@@ -41,6 +41,8 @@
 | `DeletionProtectSystemPaths` | true | `JCC_DELETION_PROTECT_SYSTEM_PATHS` | 删除路径黑名单（系统盘/Windows/Program Files/用户敏感目录/.git/数据库文件） |
 | `DeletionSoftDelete` | true | `JCC_DELETION_SOFT_DELETE` | 删除优先移入隔离区（.jcc/trash），保留期后再物理清除 |
 | `DurationConfirm` | true | `JCC_DURATION_CONFIRM` | 时长参数单位防错门卫（ADR 0216，超阈值秒/毫秒二阶段确认；显式 false 才关闭） |
+| `ToolLifecycle` | true | `JCC_TOOL_LIFECYCLE_FSM` | 工具调用生命周期状态机（Declared/前台/托管/终态；关闭回退旧版执行分流） |
+| `AllBackground` | true | `JCC_ALL_BACKGROUND` | 所有业务工具后台启动；控制面 tool_task_* 仍前台；等待用 tool_task_wait |
 
 ## 安全阈值（thresholds）
 
@@ -1179,7 +1181,7 @@
 | `TranscriptFileWriter.MaxPastedContentLength` | 1024 | `JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH` | 转录文件中粘贴内容内联的最大长度 |
 | `WorkflowTaskExecutor.BackoffBaseMs` | 200 | `JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS` | 任务重试退避基础间隔（毫秒，按尝试次数线性放大） |
 
-### tools（68）
+### tools（69）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1244,6 +1246,7 @@
 | `SystemConfigCommands.HttpTimeoutMs` | 30000 | `JCC_PARAM_SYSTEM_CONFIG_COMMANDS_HTTP_TIMEOUT_MS` | system 工具触发请求 HTTP 超时（毫秒，默认 30 秒） |
 | `SystemConfigCommands.ProcessTimeoutMs` | 120000 | `JCC_PARAM_SYSTEM_CONFIG_COMMANDS_PROCESS_TIMEOUT_MS` | system 工具子进程执行超时（毫秒，默认 2 分钟） |
 | `ToolSkillCommands.ProcessTimeoutMs` | 120000 | `JCC_PARAM_TOOL_SKILL_COMMANDS_PROCESS_TIMEOUT_MS` | 工具/技能子进程执行超时（毫秒，默认 2 分钟） |
+| `ToolTaskToolHandlers.DefaultPumpMilliseconds` | 1000 | `JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_PUMP_MILLISECONDS` | tool_task_wait 单次泵送窗口（毫秒）；超时只返回进度，不阻塞前台 |
 | `WebCommands.FallbackExcerptChars` | 5000 | `JCC_PARAM_WEB_COMMANDS_FALLBACK_EXCERPT_CHARS` | Web 抓取回退摘要截断字符数 |
 | `WebCommands.HttpConnectTimeoutMs` | 20000 | `JCC_PARAM_WEB_COMMANDS_HTTP_CONNECT_TIMEOUT_MS` | web 工具 HTTP 连接超时（毫秒） |
 | `WebCommands.HttpPooledConnectionLifetimeMs` | 300000 | `JCC_PARAM_WEB_COMMANDS_HTTP_POOLED_CONNECTION_LIFETIME_MS` | web 工具 HTTP 连接池存活时长（毫秒） |

@@ -2,12 +2,13 @@ namespace Tools.Handlers;
 
 /// <summary>
 /// 后台工具任务句柄面（ADR 0173 P5b-B3）—— 查看/取消/列举被托管到后台的工具调用。
-/// <para>三个工具只做一件事：把 <see cref="IToolTaskHost"/> 的状态翻译成模型能读的文本。
+/// <para>四个控制面工具只做一件事：把 <see cref="IToolTaskHost"/> 的状态翻译成模型能读的文本。
 /// 它们自己也是工具，因此必须登记为 <c>control</c> 执行位（见 tool_execution.yaml），否则查询后台任务会再被后台化。</para>
 /// </summary>
 [McpToolDispatch(ToolCategory.Task)]
 public sealed class ToolTaskToolHandlers {
     private static readonly int DefaultWaitMilliseconds = FeatureFlagCatalog.GetInt("ToolTaskToolHandlers.DefaultWaitMilliseconds"); // yaml默认 30_000
+    private static readonly int DefaultPumpMilliseconds = FeatureFlagCatalog.GetInt("ToolTaskToolHandlers.DefaultPumpMilliseconds"); // yaml默认 1_000
 
     private readonly IToolTaskHost _host;
 
@@ -18,16 +19,16 @@ public sealed class ToolTaskToolHandlers {
     }
 
     /// <summary>
-    /// 读取一次后台工具调用的结果；默认等到结束，可按 timeout_ms 提前返回。
+    /// 读取一次后台工具调用的当前结果；默认不阻塞，需要等待请用 <c>tool_task_wait</c>。
     /// </summary>
     /// <param name="task_id">托管时返回的句柄（<c>tooltask-*</c>）。</param>
-    /// <param name="block">是否等到任务结束（默认 true）。</param>
+    /// <param name="block">是否等到任务结束（默认 false；等待优先用 tool_task_wait）。</param>
     /// <param name="timeout_ms">等待上界（毫秒，默认 30000）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    [McpTool(ToolTaskNameEnumConstants.Output, "Read the result of a background tool task; waits by default", "system")]
+    [McpTool(ToolTaskNameEnumConstants.Output, "Read the current result of a background tool task; does not wait by default", "system")]
     public async Task<ToolResult> ToolTaskOutputAsync(
         [McpToolParameter("Task id returned when a tool was moved to background (tooltask-*)")] string task_id,
-        [McpToolParameter("Wait for the task to finish before returning (optional, default true)", Required = false, DefaultValue = "true")] bool? block = null,
+        [McpToolParameter("Wait for the task to finish before returning (optional, default false)", Required = false, DefaultValue = "false")] bool? block = null,
         [McpToolParameter("Max wait in milliseconds when block=true (optional, default 30000)", Required = false)] int? timeout_ms = null,
         CancellationToken cancellationToken = default) {
         if (string.IsNullOrWhiteSpace(task_id))
@@ -40,7 +41,7 @@ public sealed class ToolTaskToolHandlers {
         if (snapshot.Status != ToolTaskStatus.Running)
             return Describe(snapshot);
 
-        if (block ?? true) {
+        if (block ?? false) {
             var completion = _host.TryGetCompletion(task_id);
             if (completion is null)
                 return Error($"task_id {task_id} 的完成信号不可用");
@@ -54,6 +55,46 @@ public sealed class ToolTaskToolHandlers {
         }
 
         return Describe(_host.TryGet(task_id) ?? snapshot);
+    }
+
+    /// <summary>
+    /// 前台专用等待钩子 —— 只等一个泵送窗口，未完成立即返回进度；不会无限阻塞前台。
+    /// </summary>
+    /// <param name="task_id">托管时返回的句柄。</param>
+    /// <param name="timeout_ms">本次等待总上界（毫秒，默认 30000）。</param>
+    /// <param name="pump_ms">单次泵送窗口（毫秒，默认 1000）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    [McpTool(ToolTaskNameEnumConstants.Wait, "Wait briefly for a background tool task and return progress; bounded, never hangs", "system")]
+    public async Task<ToolResult> ToolTaskWaitAsync(
+        [McpToolParameter("Task id returned when a tool was moved to background (tooltask-*)")] string task_id,
+        [McpToolParameter("Total wait upper bound in milliseconds (optional, default 30000)", Required = false)] int? timeout_ms = null,
+        [McpToolParameter("Pump window in milliseconds; one window then returns progress (optional, default 1000)", Required = false)] int? pump_ms = null,
+        CancellationToken cancellationToken = default) {
+        if (string.IsNullOrWhiteSpace(task_id))
+            return Error("task_id 不能为空");
+
+        var snapshot = _host.TryGet(task_id);
+        if (snapshot is null)
+            return Error($"未知 task_id: {task_id}（可能已被会话收尾清理）");
+        if (snapshot.Status != ToolTaskStatus.Running)
+            return Describe(snapshot);
+
+        var completion = _host.TryGetCompletion(task_id);
+        if (completion is null)
+            return Error($"task_id {task_id} 的完成信号不可用");
+
+        var budget = timeout_ms is > 0 ? timeout_ms.Value : DefaultWaitMilliseconds;
+        var pump = pump_ms is > 0 ? pump_ms.Value : DefaultPumpMilliseconds;
+        var slice = Math.Max(1, Math.Min(budget, pump));
+        var delay = Task.Delay(TimeSpan.FromMilliseconds(slice), cancellationToken);
+        var winner = await Task.WhenAny(completion, delay).ConfigureAwait(false);
+        if (winner == completion) {
+            await completion.ConfigureAwait(false);
+            return Describe(_host.TryGet(task_id) ?? snapshot);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return Running(_host.TryGet(task_id) ?? snapshot, slice);
     }
 
     /// <summary>
@@ -135,7 +176,7 @@ public sealed class ToolTaskToolHandlers {
             : string.Empty;
         return Success(
             $"任务 {snapshot.TaskId}（{Label(snapshot)}）仍在运行（已运行 {FormatElapsed(snapshot)}{waited}）。\n" +
-            $"稍后用 tool_task_output task_id=\"{snapshot.TaskId}\" 取结果，或 tool_task_cancel 取消。");
+            $"需要结果用 tool_task_wait task_id=\"{snapshot.TaskId}\"（有界泵送）；或 tool_task_cancel 取消。");
     }
 
     /// <summary>

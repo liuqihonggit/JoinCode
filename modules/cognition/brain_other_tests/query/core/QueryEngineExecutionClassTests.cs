@@ -133,13 +133,16 @@ public sealed class QueryEngineExecutionClassTests {
         }
     }
 
-    private static QueryEngine CreateEngine(IQueryService queryService, Mock<IToolRegistry> registry, IServiceProvider provider) {
+    private static QueryEngine CreateEngine(
+        IQueryService queryService, Mock<IToolRegistry> registry, IServiceProvider provider, bool allBackground = false) {
         var kernel = new Mock<IChatClient>();
         kernel.Setup(k => k.GetChatCompletionService()).Returns(queryService);
         return new QueryEngine(
             kernel.Object,
             registry.Object,
-            Microsoft.Extensions.Options.Options.Create(new QueryEngineConfig()),
+            Microsoft.Extensions.Options.Options.Create(new QueryEngineConfig {
+                AllBackground = allBackground
+            }),
             serviceProvider: provider,
             logger: NullLogger<QueryEngine>.Instance);
     }
@@ -177,6 +180,46 @@ public sealed class QueryEngineExecutionClassTests {
         var taskId = Assert.IsType<string>(fakeHost.LastTaskId);
         Assert.Contains(taskId, result.GetFirstText(), StringComparison.Ordinal);
         Assert.False(fakeHost.LastCancelled, "backend 分流不能顺手取消执行体");
+        fakeHost.CancelAll();
+    }
+
+    [Fact]
+    public async Task BackendTool_CompletesSynchronously_ReturnsRealResultNotPending() {
+        // 模拟真实 ToolTaskHost 的同步完成路径：host.Start 返回前 lifecycle 已经 Completed。
+        // 若 QueryEngine 仍无条件发 Pending，就会出现“task_id + Completed 状态”的自相矛盾。
+        var host = new SynchronousToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .ReturnsAsync(new ToolResult {
+                Content = [new ToolContent { Type = ToolContentType.Text, Text = "already-done" }]
+            });
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
+            new PolicyProvider(CustomPolicy(), host));
+        var result = await RunSingleToolAsync(engine, "long_backend");
+
+        Assert.Equal(ToolResultState.Completed, result.State);
+        Assert.Equal("already-done", result.GetFirstText());
+        Assert.Null(result.BackgroundTaskId);
+    }
+
+    [Fact]
+    public async Task AllBackground_SlowToolReturnsPendingWithinBoundedEagerWindow() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                FakeToolTaskHost.BlockingExecution(ct));
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("slow_bounded")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost), allBackground: true);
+        var result = await RunSingleToolAsync(engine, "slow_bounded");
+
+        Assert.Equal(ToolResultState.Pending, result.State);
+        Assert.NotNull(result.BackgroundTaskId);
+        Assert.Equal(1, fakeHost.StartCount);
         fakeHost.CancelAll();
     }
 
@@ -456,6 +499,29 @@ public sealed class QueryEngineExecutionClassTests {
         BackgroundEventMetrics.GroupsSnapshot().Should().NotContain(g => g.GroupId == "ledger",
             "backend 不等预算，按组超预算率里不该有它");
         fakeHost.CancelAll();
+    }
+
+    /// <summary>同步完成宿主 — 复现真实 ToolTaskHost 在 Start 返回前完成 lifecycle 的路径。</summary>
+    private sealed class SynchronousToolTaskHost : IToolTaskHost {
+        private Task<ToolResult> _completion = Task.FromResult(new ToolResult());
+
+        public ToolTaskHandle Start(ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute) {
+            var result = execute(CancellationToken.None).GetAwaiter().GetResult();
+            if (options.Lifecycle is not null)
+                options.Lifecycle.TryComplete(result, DateTimeOffset.UtcNow);
+            _completion = Task.FromResult(result);
+            return new ToolTaskHandle("tooltask-sync", _completion);
+        }
+
+        public ToolTaskSnapshot? TryGet(string taskId) => null;
+
+        public Task<ToolResult>? TryGetCompletion(string taskId) => _completion;
+
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null) => [];
+
+        public bool TryCancel(string taskId) => false;
+
+        public int CancelSession(string sessionId) => 0;
     }
 
     /// <summary>最小托管容器 — 只为分流语义提供句柄与完成信号，真宿主行为由 ToolTaskHostTests 覆盖。</summary>

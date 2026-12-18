@@ -194,8 +194,44 @@ public sealed class ToolExecutionPolicyTests {
         Assert.Equal(ToolExecutionClass.Bounded, indexed.ResolveByToolId("gh_pr_create").Execution);
         Assert.Equal(ToolExecutionClass.Backend, indexed.ResolveByToolId("gh_pr_wait").Execution);
 
-        // 索引外的工具退回全局默认 sync —— 与未接入 P5 前行为一致，不静默变成后台。
-        Assert.Equal(ToolExecutionClass.Sync, indexed.ResolveByToolId("some_mcp_tool").Execution);
+        // 索引外的工具（MCP / 插件 / 外部动态工具）走 unregistered 段：bounded 120s（ADR 0220）。
+        // 旧行为是退回 defaults（sync 无预算 = 无限前台等待），而这类工具恰恰永远进不了 node.yaml。
+        var unregistered = indexed.ResolveByToolId("some_mcp_tool");
+        Assert.Equal(ToolExecutionClass.Bounded, unregistered.Execution);
+        Assert.Equal(TimeSpan.FromSeconds(120), unregistered.SyncBudget);
+    }
+
+    [Fact]
+    public void Parse_RequiresBudgetForUnregisteredBounded() {
+        var missingBudget =
+            """
+            schema_version: 1
+            unregistered:
+              execution: bounded
+            """;
+
+        var error = Assert.Throws<InvalidOperationException>(() => ToolExecutionPolicy.Parse(missingBudget, "test.yaml"));
+        Assert.Contains("unregistered", error.Message, StringComparison.Ordinal);
+        Assert.Contains("sync_budget_seconds", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RealRegistry_DeclaresUnregisteredPolicy() {
+        var policy = NodeManifestLoader.LoadExecutionPolicyFromResources();
+
+        Assert.Equal(ToolExecutionClass.Bounded, policy.UnregisteredExecution);
+        Assert.Equal(TimeSpan.FromSeconds(120), policy.UnregisteredBudget);
+        Assert.Equal(TimeSpan.FromSeconds(120), policy.UnregisteredResolution.SyncBudget);
+    }
+
+    [Fact]
+    public void ExecutionClassText_RendersBudgetAndHint() {
+        Assert.Equal("control", ToolExecutionClassText.Token(ToolExecutionClass.Control));
+        Assert.Equal("bounded 2m", ToolExecutionClassText.Token(ToolExecutionClass.Bounded) + " " + ToolExecutionClassText.Seconds(TimeSpan.FromMinutes(2)));
+        Assert.Contains("task_id", ToolExecutionClassText.ModelLabel(
+            new ToolExecutionResolution(ToolExecutionClass.Bounded, TimeSpan.FromSeconds(60))), StringComparison.Ordinal);
+        Assert.Contains("立即可用", ToolExecutionClassText.ModelLabel(
+            new ToolExecutionResolution(ToolExecutionClass.Sync, TimeSpan.Zero)), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -29,8 +29,10 @@ public enum ToolTaskStatus {
 /// <param name="SessionId">目标会话；null 表示无会话归属（独立宿主/CLI 直调），完成后不回灌。</param>
 /// <param name="Subject">等待对象的人读主题（如 <c>等 CI PR#738</c>）；null 表示未提取，展示回退工具名。</param>
 /// <param name="WaitKey">等待对象的机读键；同一目标的多路等待共享同一键，null 表示不参与分组。</param>
+/// <param name="Lifecycle">调用生命周期状态机；null 时由宿主新建并直接进入 <c>Offloaded</c>（ADR 0220）。</param>
 public sealed record ToolTaskStartOptions(
-    string ToolName, string GroupId, string? SessionId, string? Subject = null, string? WaitKey = null);
+    string ToolName, string GroupId, string? SessionId, string? Subject = null, string? WaitKey = null,
+    ToolCallLifecycle? Lifecycle = null);
 
 /// <summary>
 /// 托管调用的句柄：<see cref="TaskId"/> 给模型/用户看，<see cref="Completion"/> 给调用方决定"等不等"。

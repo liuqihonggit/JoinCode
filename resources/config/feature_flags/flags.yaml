@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（11 项）
+# flags：布尔安全开关（14 项）
 schema_version: 1
 
 flags:
@@ -88,3 +88,17 @@ flags:
     fail_safe: true
     group: safety
     description: 时长参数单位防错门卫（ADR 0216，超阈值秒/毫秒二阶段确认；显式 false 才关闭）
+  - key: ToolLifecycle
+    env: JCC_TOOL_LIFECYCLE_FSM
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 工具调用生命周期状态机（Declared/前台/托管/终态；关闭回退旧版执行分流）
+  - key: AllBackground
+    env: JCC_ALL_BACKGROUND
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 所有业务工具后台启动；控制面 tool_task_* 仍前台；等待用 tool_task_wait

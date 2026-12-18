@@ -16,6 +16,7 @@ public static class ToolsSection {
     /// <returns>工具使用指导文本。</returns>
     public static string? GetContent() {
         var registry = BaseToolRegistry.LoadDefault();
+        var policy = ToolExecutionPolicyDefaults.Current;
         var declared = registry.All
             .Select(tool => tool.Id)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -38,13 +39,15 @@ public static class ToolsSection {
                 + string.Join(Environment.NewLine, direct.Select(line => "   - " + line)));
         }
 
-        AddAlwaysRegisteredTools(items, registry.All);
+        items.Add(SectionResources.Block("tools",
+            JccFeatureFlags.AllBackgroundEnabled ? "execution_legend_all_background" : "execution_legend"));
+        AddAlwaysRegisteredTools(items, registry.All, policy);
 
         if (declared.Contains("bash")) {
             items.Add(SectionResources.Block("tools", "bash_directive"));
         }
 
-        AddGroupCatalog(items);
+        AddGroupCatalog(items, policy);
         items.Add(SectionResources.Block("tools", "usage_rules"));
         items.Add(SectionResources.Block("tools", "find_hint"));
         items.Add(SectionResources.Block("tools", "explore_once"));
@@ -67,13 +70,19 @@ public static class ToolsSection {
     /// <para>Agent 内部基础工具（规划模式、目标读写等）依赖活会话，既不能放进独立 exe，
     /// 也不能只在别处提到一句；它们必须每轮注册并出现在首轮提示词，否则模型不会调用。</para>
     /// </summary>
-    private static void AddAlwaysRegisteredTools(List<string> items, IReadOnlyList<CliToolDescriptor> tools) {
-        var lines = tools.Select(tool => $"   - {tool.Id}（{tool.Name}）— {tool.Summary}");
+    private static void AddAlwaysRegisteredTools(
+        List<string> items, IReadOnlyList<CliToolDescriptor> tools, ToolExecutionPolicy policy) {
+        var lines = tools.Select(tool =>
+            $"   - {tool.Id}（{tool.Name}）— {tool.Summary}{ExecutionToken(policy, tool.Id)}");
         items.Add(SectionResources.RenderBlock("tools", "always_registered_intro",
             ("count", tools.Count.ToString(CultureInfo.InvariantCulture)))
             + Environment.NewLine
             + string.Join(Environment.NewLine, lines));
     }
+
+    /// <summary>单个工具的执行位标签 —— bounded 直接带预算，避免模型只知道“有界”却不知道等多久。</summary>
+    private static string ExecutionToken(ToolExecutionPolicy policy, string toolId) =>
+        ToolExecutionClassText.InlineTag(policy.ResolveByToolId(toolId));
 
     /// <summary>
     /// 追加「有哪些 exe」的目录段落 —— 一条 item 内含多行，避免逐行加前缀把缩进撑成五层。
@@ -83,7 +92,7 @@ public static class ToolsSection {
     /// 于是「profile 关掉 github 组」只关了 CLI 侧，模型仍被告知有它 —— 提示词是这些 exe 的唯一入口，
     /// 不裁就等于没关。数字（组数/工具数/隔离数）按裁剪后的集合重算：留着全量数字会与行数自相矛盾。</para>
     /// </summary>
-    private static void AddGroupCatalog(List<string> items) {
+    private static void AddGroupCatalog(List<string> items, ToolExecutionPolicy policy) {
         var index = CliGroupIndex.LoadDefault();
         if (index.GroupCount == 0) {
             items.Add(SectionResources.Block("tools", "index_missing"));
@@ -113,7 +122,7 @@ public static class ToolsSection {
                 ("group_count", groups.Length.ToString(CultureInfo.InvariantCulture)),
                 ("visible_count", visibleCount.ToString(CultureInfo.InvariantCulture)));
             var restrictedLines = groups
-                .Select(group => $"   - {group.Id}（{group.Exe}，可见 {VisibleCount(group)} 个）{group.Blurb}");
+                .Select(group => $"   - {group.Id}（{group.Exe}，可见 {VisibleCount(group)} 个）{ExecutionSummary(group, policy, matcher)}{group.Blurb}");
             items.Add(restrictedHeader + Environment.NewLine + string.Join(Environment.NewLine, restrictedLines));
             return;
         }
@@ -125,12 +134,44 @@ public static class ToolsSection {
             ("tool_count", toolCount.ToString(CultureInfo.InvariantCulture)),
             ("isolated_count", isolatedCount.ToString(CultureInfo.InvariantCulture)));
         var lines = groups
-            .Select(group => $"   - {group.Id}（{group.Exe}，{group.ToolCount} 个）{group.Blurb}");
+            .Select(group => $"   - {group.Id}（{group.Exe}，{group.ToolCount} 个）{ExecutionSummary(group, policy)}{group.Blurb}");
 
         items.Add(header + Environment.NewLine + string.Join(Environment.NewLine, lines));
 
         int VisibleCount(CliGroupEntry group) =>
             group.ToolIds.Count == 0 ? group.ToolCount : matcher.CountVisible(group.ToolIds);
+    }
+
+    /// <summary>
+    /// 一组的执行位分布 —— 单一档位只写档位名，混合档位写各档计数。
+    /// <para>逐工具罗列会让组目录膨胀十倍；分布足以回答"这一组里有多少会把回合卡住"，
+    /// 具体某个工具用 <c>&lt;exe&gt; &lt;工具名&gt; -h</c> 精确查看（帮助里已带执行位与预算）。</para>
+    /// </summary>
+    private static string ExecutionSummary(
+        CliGroupEntry group, ToolExecutionPolicy policy, CliToolScopeMatcher? matcher = null) {
+        if (group.ToolIds.Count == 0) {
+            return string.Empty;
+        }
+
+        var counts = new int[4];
+        foreach (var toolId in group.ToolIds.Where(id => matcher is null || !matcher.HasRestriction || matcher.IsVisible(id))) {
+            counts[(int)policy.Resolve(group.Id, toolId).Execution]++;
+        }
+
+        var present = new List<(ToolExecutionClass Class, int Count)>(4);
+        for (var i = 0; i < counts.Length; i++) {
+            if (counts[i] > 0) {
+                present.Add(((ToolExecutionClass)i, counts[i]));
+            }
+        }
+
+        if (present.Count == 0) {
+            return string.Empty;
+        }
+
+        return present.Count == 1
+            ? $"〔{ToolExecutionClassText.Token(present[0].Class)}〕"
+            : "〔" + string.Join(" / ", present.Select(item => $"{ToolExecutionClassText.Token(item.Class)} {item.Count}")) + "〕";
     }
 
     /// <summary>

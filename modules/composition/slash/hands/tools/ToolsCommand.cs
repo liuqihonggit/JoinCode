@@ -106,6 +106,9 @@ public sealed class ToolsCommand : ChatCommandBase {
         foreach (var tool in matched.OrderBy(static tool => tool.Name, StringComparer.Ordinal)) {
             TerminalHelper.WriteLine($"  {ObjectSymbol.Gear.ToValue()} {tool.Name}");
             TerminalHelper.WriteLine($"     描述: {tool.Description}");
+            if (!string.IsNullOrWhiteSpace(tool.ExecutionLabel)) {
+                TerminalHelper.WriteLine($"     执行位: {tool.ExecutionLabel}");
+            }
 
             if (tool.InputSchema.Properties.Count > 0) {
                 TerminalHelper.WriteLine("     参数:");

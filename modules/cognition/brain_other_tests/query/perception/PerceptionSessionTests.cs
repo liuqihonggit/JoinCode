@@ -89,6 +89,48 @@ public sealed class PerceptionSessionTests {
         second.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task Consume_EventMarkerPreservedInCompressedContext_SuppressesRepump() {
+        var source = new StubPerceptionSource {
+            Result = new PerceptionSourceResult {
+                Events = [new PerceptionEvent {
+                    EventId = "alarm:ci-pr738",
+                    Marker = "alarm:ci-pr738",
+                    Kind = PerceptionSourceKind.Notification,
+                    Severity = PerceptionEventSeverity.MustNotify,
+                    Text = "PR#738 仍需关注",
+                }],
+            },
+        };
+        var session = new PerceptionSession([source], false,
+            marker => marker == "jcc-alarm:alarm:ci-pr738");
+
+        var result = session.Consume(await session.CollectAsync());
+
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Consume_EventMarkerAbsent_RendersMarkerForCompression() {
+        var source = new StubPerceptionSource {
+            Result = new PerceptionSourceResult {
+                Events = [new PerceptionEvent {
+                    EventId = "alarm:ci-pr738",
+                    Marker = "alarm:ci-pr738",
+                    Kind = PerceptionSourceKind.Notification,
+                    Severity = PerceptionEventSeverity.MustNotify,
+                    Text = "PR#738 仍需关注",
+                }],
+            },
+        };
+        var session = new PerceptionSession([source], false, _ => false);
+
+        var result = session.Consume(await session.CollectAsync());
+
+        result.Should().Contain("PR#738 仍需关注");
+        result.Should().Contain("jcc-alarm:alarm:ci-pr738");
+    }
+
     /// <summary>可控感知源 — 用于超时、句柄与事件场景。</summary>
     private sealed class StubPerceptionSource : IPerceptionSource {
         public string Name => "stub";

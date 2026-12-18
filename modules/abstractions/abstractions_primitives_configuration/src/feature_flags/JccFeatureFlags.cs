@@ -44,6 +44,12 @@ public enum JccFeatureFlag {
     /// <summary>时长参数单位防错门卫（<c>JCC_DURATION_CONFIRM</c>，未设置=启用；秒/毫秒混淆超阈值时二阶段确认，ADR 0216）。</summary>
     DurationConfirm,
 
+    /// <summary>工具调用生命周期状态机（<c>JCC_TOOL_LIFECYCLE_FSM</c>，未设置=启用；关闭回退旧版分支）。</summary>
+    ToolLifecycle,
+
+    /// <summary>所有业务工具后台启动（<c>JCC_ALL_BACKGROUND</c>，未设置=启用；控制面工具仍保持前台）。</summary>
+    AllBackground,
+
 }
 
 /// <summary>
@@ -91,6 +97,12 @@ public static class JccFeatureFlags {
 
     /// <summary>时长参数单位防错门卫启用（默认启用，显式假值才关闭；ADR 0216）。</summary>
     public static bool DurationConfirmEnabled => IsEnabled(JccFeatureFlag.DurationConfirm);
+
+    /// <summary>工具调用生命周期状态机启用（默认启用，显式假值才关闭；ADR 0220）。</summary>
+    public static bool ToolLifecycleEnabled => IsEnabled(JccFeatureFlag.ToolLifecycle);
+
+    /// <summary>所有业务工具后台启动启用（默认启用，显式假值才关闭；控制面除外，ADR 0221）。</summary>
+    public static bool AllBackgroundEnabled => IsEnabled(JccFeatureFlag.AllBackground);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

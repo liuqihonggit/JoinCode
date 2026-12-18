@@ -104,6 +104,32 @@ public sealed partial class McpToolSyncBridgeTests {
     }
 
     [Fact]
+    public async Task OnToolsListChangedAsync_AppendsExecutionLabelToDescription() {
+        var toolInfos = new List<ToolInfo>
+        {
+            new() {
+                Name = "search",
+                Description = "Search code",
+                ExecutionLabel = "bounded 2m｜前台最多等这么久，超时转后台并返回 task_id"
+            }
+        };
+
+        _toolRegistry.Setup(r => r.GetAllToolInfosAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(toolInfos.AsReadOnly());
+
+        IReadOnlyList<ToolSpec>? capturedSpecs = null;
+        _contextManager.Setup(m => m.UpdateToolSpecsAsync(It.IsAny<IReadOnlyList<ToolSpec>>(), It.IsAny<CancellationToken>()))
+            .Callback<IReadOnlyList<ToolSpec>, CancellationToken>((specs, _) => capturedSpecs = specs)
+            .Returns(Task.CompletedTask);
+
+        await using var sut = CreateSut();
+        await sut.OnToolsListChangedAsync().ConfigureAwait(true);
+
+        capturedSpecs.Should().NotBeNull();
+        capturedSpecs![0].Description.Should().Contain("执行位：bounded 2m");
+    }
+
+    [Fact]
     public async Task OnResourcesListChangedAsync_Success_AddsSystemMessage() {
         var syncResult = OperationResult<IReadOnlyList<string>>.Ok(
             new List<string> { "resource1", "resource2" }.AsReadOnly());

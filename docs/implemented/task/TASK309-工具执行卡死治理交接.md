@@ -63,7 +63,7 @@
 | L5 结构化升级 | ⚠️ | 有感知事件 + 首次 mailbox 尝试；没有用户确认票据/升级状态机 |
 | 看门狗异步邮箱 | ✅ | Escalated 首次事件已接 `IAgentNotificationQueue`，并通过测试 |
 | L2 进度心跳 | ✅ | `ToolTaskProgressSink` + Snapshot 最后进度 + 策略链按停滞时长判断 |
-| 写入原子取消回归 | ⚠️ | `AtomicFile` 已有实现；缺取消时目标不变/临时文件清理测试 |
+| 写入原子取消回归 | ✅ | `AtomicFile` 既有实现 + 新增 `Write_CancelledBeforeCommit_KeepsOriginalAndNoTempFile`：取消后目标不变、临时文件清理通过 |
 | 真实长任务 | ❌ | 无有效 LLM 凭据；未跑 1 小时/并行取消/写入取消 |
 
 ## 4. 关键代码落点
@@ -85,6 +85,7 @@ modules/abstractions/infrastructure/io/services/file_ops/FileWriter.cs
 - L3 最新 `EnqueueNotice` / evidence 改动：Brain.Query/Hands.Core 编译通过；ToolTaskWatchdog 相关测试 9 通过；L2 心跳测试 1 通过。
 - 全仓 `Build-AllDomains -Changed`：239 项目通过，用时 01:51.04。
 - `Verify-StyleGate` 0；`Verify-NullForgivingBudget` 生产 0、基线一致。
+- `AtomicFileAcceptanceTests.Write_CancelledBeforeCommit_KeepsOriginalAndNoTempFile`：通过。
 - 真实 `jcc.exe` 已证明看门狗接线（`[PERCEPTION] tool-task-watchdog wired suspect=300s escalate=3600s`），但真实长任务未触发。
 
 ## 6. 下一步顺序

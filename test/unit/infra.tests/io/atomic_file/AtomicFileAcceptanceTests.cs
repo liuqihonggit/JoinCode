@@ -120,6 +120,31 @@ public sealed class AtomicFileAcceptanceTests {
         }
     }
 
+    [Fact]
+    public async Task Write_CancelledBeforeCommit_KeepsOriginalAndNoTempFile() {
+        var dir = CreateSandboxDir();
+        var path = Path.Combine(dir, "cancel.txt");
+        await using var fs = new PhysicalFileSystem();
+
+        try {
+            await fs.WriteAllTextAsync(path, "original", AtomicFile.Utf8NoBom, CancellationToken.None)
+                .ConfigureAwait(true);
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            Func<Task> act = async () => await AtomicFile
+                .WriteAsync(fs, path, "replacement", AtomicFile.Utf8NoBom, cts.Token)
+                .ConfigureAwait(true);
+
+            await act.Should().ThrowAsync<OperationCanceledException>().ConfigureAwait(true);
+            var snapshot = await AtomicFile.ReadSnapshotAsync(fs, path, CancellationToken.None).ConfigureAwait(true);
+            snapshot.Text.Should().Be("original", "取消后目标文件必须保持旧内容");
+            Directory.GetFiles(dir, "*.tmp").Should().BeEmpty("失败/取消路径必须清理临时文件");
+        } finally {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     /// <summary>
     /// Linux 上大小写不同的路径是不同文件；MultiLease 不得按 OrdinalIgnoreCase 把目标路径折叠掉。
     /// 红场在 Linux CI：旧实现只锁源路径，目标路径已被外部租约占用仍会复制成功。

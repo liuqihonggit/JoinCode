@@ -17,8 +17,10 @@ public sealed class PluginCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var pluginManager = context.GetCommandServices().PluginManager;
         var args = ChatCommandBase.GetNormalizedArgs(context);
+        if (ChatCommandBase.IsHelpFlag(args)) return ShowUsage();
+
+        var pluginManager = context.GetCommandServices().PluginManager;
 
         if (string.IsNullOrEmpty(args)) {
             return await ListPluginsAsync(pluginManager, context).ConfigureAwait(false);
@@ -35,7 +37,7 @@ public sealed class PluginCommand : ChatCommandBase {
         if (ChatCommandBase.TryTakeSubCommand(args, "install", out var rawPath)) {
             // 含空格路径用户会加引号，不剥掉引号会按带引号的字面路径报“不存在”
             var path = ChatCommandBase.Unquote(rawPath);
-            if (string.IsNullOrEmpty(path)) {
+            if (string.IsNullOrEmpty(path) || ChatCommandBase.IsHelpFlag(path)) {
                 TerminalHelper.WriteLine("用法: /plugin install <exe-path>");
                 return ChatCommandResult.Continue();
             }
@@ -43,7 +45,8 @@ public sealed class PluginCommand : ChatCommandBase {
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "uninstall", out var uninstallTarget)) {
-            if (string.IsNullOrEmpty(uninstallTarget)) {
+            uninstallTarget = ChatCommandBase.Unquote(uninstallTarget);
+            if (string.IsNullOrEmpty(uninstallTarget) || ChatCommandBase.IsHelpFlag(uninstallTarget)) {
                 TerminalHelper.WriteLine("用法: /plugin uninstall <name>");
                 return ChatCommandResult.Continue();
             }
@@ -51,7 +54,8 @@ public sealed class PluginCommand : ChatCommandBase {
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "enable", out var enableTarget)) {
-            if (string.IsNullOrEmpty(enableTarget)) {
+            enableTarget = ChatCommandBase.Unquote(enableTarget);
+            if (string.IsNullOrEmpty(enableTarget) || ChatCommandBase.IsHelpFlag(enableTarget)) {
                 TerminalHelper.WriteLine("用法: /plugin enable <name>");
                 return ChatCommandResult.Continue();
             }
@@ -59,7 +63,8 @@ public sealed class PluginCommand : ChatCommandBase {
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "disable", out var disableTarget)) {
-            if (string.IsNullOrEmpty(disableTarget)) {
+            disableTarget = ChatCommandBase.Unquote(disableTarget);
+            if (string.IsNullOrEmpty(disableTarget) || ChatCommandBase.IsHelpFlag(disableTarget)) {
                 TerminalHelper.WriteLine("用法: /plugin disable <name>");
                 return ChatCommandResult.Continue();
             }
@@ -68,6 +73,12 @@ public sealed class PluginCommand : ChatCommandBase {
 
         TerminalHelper.WriteLine($"未知操作: {args}");
         TerminalHelper.WriteLine("支持: list, install, enable, disable, uninstall");
+        return ChatCommandResult.Continue();
+    }
+
+    private ChatCommandResult ShowUsage() {
+        TerminalHelper.WriteLine($"用法: {Usage}");
+        TerminalHelper.WriteLine("支持: list, install <exe-path>, enable <name>, disable <name>, uninstall <name>");
         return ChatCommandResult.Continue();
     }
 

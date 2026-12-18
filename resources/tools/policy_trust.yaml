@@ -47,7 +47,7 @@ policies:
       - jcc-tool-slash.exe
       - jcc.exe
   - id: cli.system
-    hash: 8529ae56632b9a9e77e9ef7cfa6fe6c61542a7467ca97d71ed807a930c82b276
+    hash: 360ec08f783173ea15fd4327ae7c989f754dfe343c8546e1e3befd4b774521b7
     executables:
       - jcc-tool-system.exe
   - id: cli.tools

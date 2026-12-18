@@ -22,8 +22,8 @@ public sealed class ToolTaskToolHandlers {
     /// 读取一次后台工具调用的当前结果；默认不阻塞，需要等待请用 <c>tool_task_wait</c>。
     /// </summary>
     /// <param name="task_id">托管时返回的句柄（<c>tooltask-*</c>）。</param>
-    /// <param name="block">是否等到任务结束（默认 false；等待优先用 tool_task_wait）。</param>
-    /// <param name="timeout_ms">等待上界（毫秒，默认 30000）。</param>
+    /// <param name="block">是否等到任务结束（默认 false；等待优先用 tool_task_wait；block=true 仍受控制面硬超时约束）。</param>
+    /// <param name="timeout_ms">等待上界（毫秒，默认 30000；实际不超过控制面硬超时）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     [McpTool(ToolTaskNameEnumConstants.Output, "Read the current result of a background tool task; does not wait by default", "system")]
     public async Task<ToolResult> ToolTaskOutputAsync(
@@ -61,13 +61,11 @@ public sealed class ToolTaskToolHandlers {
     /// 前台专用等待钩子 —— 只等一个泵送窗口，未完成立即返回进度；不会无限阻塞前台。
     /// </summary>
     /// <param name="task_id">托管时返回的句柄。</param>
-    /// <param name="timeout_ms">本次等待总上界（毫秒，默认 30000）。</param>
     /// <param name="pump_ms">单次泵送窗口（毫秒，默认 1000）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     [McpTool(ToolTaskNameEnumConstants.Wait, "Wait briefly for a background tool task and return progress; bounded, never hangs", "system")]
     public async Task<ToolResult> ToolTaskWaitAsync(
         [McpToolParameter("Task id returned when a tool was moved to background (tooltask-*)")] string task_id,
-        [McpToolParameter("Total wait upper bound in milliseconds (optional, default 30000)", Required = false)] int? timeout_ms = null,
         [McpToolParameter("Pump window in milliseconds; one window then returns progress (optional, default 1000)", Required = false)] int? pump_ms = null,
         CancellationToken cancellationToken = default) {
         if (string.IsNullOrWhiteSpace(task_id))
@@ -83,9 +81,8 @@ public sealed class ToolTaskToolHandlers {
         if (completion is null)
             return Error($"task_id {task_id} 的完成信号不可用");
 
-        var budget = timeout_ms is > 0 ? timeout_ms.Value : DefaultWaitMilliseconds;
         var pump = pump_ms is > 0 ? pump_ms.Value : DefaultPumpMilliseconds;
-        var slice = Math.Max(1, Math.Min(budget, pump));
+        var slice = Math.Max(1, pump);
         var delay = Task.Delay(TimeSpan.FromMilliseconds(slice), cancellationToken);
         var winner = await Task.WhenAny(completion, delay).ConfigureAwait(false);
         if (winner == completion) {
@@ -117,7 +114,7 @@ public sealed class ToolTaskToolHandlers {
 
         return Task.FromResult(_host.TryCancel(task_id)
             ? Success($"已取消 {task_id}（{snapshot.ToolName}，已运行 {FormatElapsed(snapshot)}）")
-            : Error($"取消 {task_id} 失败：任务可能在取消瞬间已结束，请用 tool_task_output 确认"));
+            : Error($"取消 {task_id} 失败：任务可能在取消瞬间已结束，请用 tool_task_wait 确认"));
     }
 
     /// <summary>

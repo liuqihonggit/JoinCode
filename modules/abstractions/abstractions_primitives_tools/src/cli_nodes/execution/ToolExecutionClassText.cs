@@ -66,7 +66,7 @@ public static class ToolExecutionClassText {
     /// <returns>全后台时返回提示；关闭时为空串。</returns>
     public static string AllBackgroundHint() =>
         FeatureFlagCatalog.GetBool("AllBackground")
-            ? "\n启动方式：后台（立即返回 task_id；需要结果用 tool_task_wait，不会无限阻塞）"
+            ? "\n启动方式：后台（先启动；短窗口内完成则直接返回结果，否则返回 task_id；需要结果用 tool_task_wait，不会无限阻塞）"
             : string.Empty;
 
     /// <summary>把执行语义后缀追加到已有描述，供基础工具和动态 MCP 工具共用。</summary>

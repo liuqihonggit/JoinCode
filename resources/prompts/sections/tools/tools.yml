@@ -28,7 +28,7 @@ blocks:
   execution_legend: |-
     工具后面的〔…〕是执行位，直接决定这次调用会不会把回合卡住：〔control〕毫秒级控制面，可连续调用；〔sync〕前台等待，结果立即可用；〔bounded 预算〕前台最多等这么久，超时转后台并返回 task_id；〔backend〕立即返回 task_id，结果稍后自动送回。收到 task_id 说明任务仍在跑 —— 不是失败，不要重发同一调用。要查某个具体工具的执行位与预算，用 `<exe> <工具名> -h`，帮助里会明确写出。
   execution_legend_all_background: |-
-    本次运行采用“万物皆后台”：所有业务工具都会先启动后台并立即返回 task_id；〔control〕是控制面例外（tool_task_* 等），仍立即执行，不能自己再被后台化。工具后面的〔sync / bounded 预算 / backend〕只表示预期耗时与建议等待预算，不改变后台启动。收到 task_id 后：需要结果用 `tool_task_wait`（每次只泵送一个短窗口，不会无限阻塞）；不想等用 `tool_task_cancel`；不要重复发起同一调用。
+    本次运行采用“万物皆后台”：所有业务工具都会先启动后台；若在短窗口内完成则直接返回结果，否则返回 task_id。〔control〕是控制面例外（tool_task_* 等），仍立即执行，不能自己再被后台化。工具后面的〔sync / bounded 预算 / backend〕只表示预期耗时与建议等待预算，不改变后台启动。收到 task_id 后：需要结果用 `tool_task_wait`（每次只泵送一个短窗口，不会无限阻塞）；不想等用 `tool_task_cancel`；不要重复发起同一调用。
   bash_directive: |-
     bash 是本轮唯一的通用执行入口：既用于系统命令，也用于探索和调用其余全部 CLI 工具节点。这不是退而求其次，而是设计上的唯一通道 —— 该用就用。
   index_missing: |-

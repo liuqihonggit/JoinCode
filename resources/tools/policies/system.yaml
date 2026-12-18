@@ -480,8 +480,7 @@ tools:
     parameters:
       task_id:
         effect: allow
-      timeout_ms:
-        effect: allow
+
       pump_ms:
         effect: allow
   tool_task_cancel:

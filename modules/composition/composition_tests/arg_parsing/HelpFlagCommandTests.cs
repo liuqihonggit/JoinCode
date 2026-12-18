@@ -55,6 +55,42 @@ public sealed class HelpFlagCommandTests {
         "doctor" => new DoctorCommand(),
         "insights" => new InsightsCommand(),
         "thinkback" => new ThinkbackCommand(),
+        "assistant" => new AssistantCommand(),
+        "buddy" => new BuddyCommand(),
+        "extra-usage" => new ExtraUsageCommand(),
+        "rate-limit-options" => new RateLimitCommand(),
+        "release-notes" => new ReleaseNotesCommand(),
+        "fast" => new FastCommand(),
+        "brief" => new BriefCommand(),
+        "rewind" => new RewindCommand(),
+        "proactive" => new ProactiveCommand(),
+        "privacy-settings" => new PrivacySettingsCommand(),
+        "config" => new ConfigCommand(),
+        "theme" => new ThemeCommand(),
+        "vim" => new VimCommand(),
+        "code-index" => new CodeIndexCommand(),
+        "diff" => new DiffCommand(),
+        "worktree" => new WorktreeCommand(),
+        "hooks" => new HooksCommand(),
+        "install-github-app" => new InstallGitHubAppCommand(),
+        "mcp" => new McpCommand(),
+        "tools" => new ToolsCommand(),
+        "simple" => new SimpleCommand(),
+        "room" => new RoomCommand(),
+        "chrome" => new ChromeCommand(),
+        "desktop" => new DesktopCommand(),
+        "ide" => new IdeCommand(),
+        "mobile" => new MobileCommand(),
+        "share" => new ShareCommand(),
+        "stickers" => new StickersCommand(),
+        "voice" => new VoiceCommand(),
+        "copy" => new CopyCommand(),
+        "debuglog" => new DebugLogCommand(),
+        "diag" => new DiagCommand(),
+        "heapdump" => new HeapdumpCommand(),
+        "bridge" => new BridgeCommand(),
+        "bridge-kick" => new BridgeKickCommand(),
+        "peers" => new PeersCommand(),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -107,6 +143,42 @@ public sealed class HelpFlagCommandTests {
     [InlineData("doctor", "用法: /doctor [params [域] [页码]]")]
     [InlineData("insights", "用法: /insights [stats|deep|report]")]
     [InlineData("thinkback", "用法: /thinkback [count]")]
+    [InlineData("assistant", "用法: /assistant [on|off|status]")]
+    [InlineData("buddy", "用法: /buddy")]
+    [InlineData("extra-usage", "用法: /extra-usage")]
+    [InlineData("rate-limit-options", "用法: /rate-limit-options [show]")]
+    [InlineData("release-notes", "用法: /release-notes [version]")]
+    [InlineData("fast", "用法: /fast [on|off]")]
+    [InlineData("brief", "用法: /brief [on|off]")]
+    [InlineData("rewind", "用法: /rewind [last|<n>|all]")]
+    [InlineData("proactive", "用法: /proactive [on|off|pause|resume|status]")]
+    [InlineData("privacy-settings", "用法: /privacy-settings [show|telemetry on|off|analytics on|off|crash-reports on|off]")]
+    [InlineData("config", "用法: /config [list|get|set|remove] [key] [value]")]
+    [InlineData("theme", "用法: /theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi]")]
+    [InlineData("vim", "用法: /vim [on|off]")]
+    [InlineData("code-index", "用法: /code-index")]
+    [InlineData("diff", "用法: /diff [files|cached]")]
+    [InlineData("worktree", "用法: /worktree [list|create|status|remove|cleanup] [options]")]
+    [InlineData("hooks", "用法: /hooks [list|add|remove|test] [args]")]
+    [InlineData("install-github-app", "用法: /install-github-app")]
+    [InlineData("mcp", "用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]")]
+    [InlineData("tools", "用法: /tools [关键词]")]
+    [InlineData("simple", "用法: /simple")]
+    [InlineData("room", "用法: /room [init|new|ls|in|out|say|log|who|topup|rejoin|model|help]")]
+    [InlineData("chrome", "用法: /chrome [connect|disconnect|install|toggle|status]")]
+    [InlineData("desktop", "用法: /desktop")]
+    [InlineData("ide", "用法: /ide [detect|connect|disconnect|status|open]")]
+    [InlineData("mobile", "用法: /mobile [start|stop|url]")]
+    [InlineData("share", "用法: /share")]
+    [InlineData("stickers", "用法: /stickers")]
+    [InlineData("voice", "用法: /voice [on|off|status]")]
+    [InlineData("copy", "用法: /copy [N|code]")]
+    [InlineData("debuglog", "用法: /debuglog [-a|-e|-w|-i|-p|-l|-c]")]
+    [InlineData("diag", "用法: /diag [recent|fence <name>|ack <id>|detail <id>]")]
+    [InlineData("heapdump", "用法: /heapdump")]
+    [InlineData("bridge", "用法: /bridge [qr|sessions|status|connect|disconnect]")]
+    [InlineData("bridge-kick", "用法: /bridge-kick [session-id]")]
+    [InlineData("peers", "用法: /peers")]
     public async Task Execute_HelpFlag_ShowsUsageWithoutSideEffect(string commandName, string expectedUsage) {
         var context = CommandTestHarness.CreateContext(CommandTestHarness.CreateServices(), arguments: "--help");
 

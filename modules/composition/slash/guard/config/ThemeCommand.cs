@@ -48,7 +48,12 @@ public sealed class ThemeCommand : ChatCommandBase {
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
-        var theme = args.Length > 0 ? args[0].ToLowerInvariant() : "show";
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("可选主题: " + string.Join(", ", ThemeOptions.Select(static o => o.Value)));
+            return ChatCommandResult.Continue();
+        }
+        var theme = args.Length > 0 ? ChatCommandBase.Unquote(args[0]).ToLowerInvariant() : "show";
 
         // `/theme auto extra` 旧实现静默忽略多余参数：用户以为设成了 auto extra
         if (args.Length > 1) {

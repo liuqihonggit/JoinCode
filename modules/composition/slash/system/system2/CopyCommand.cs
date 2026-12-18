@@ -9,13 +9,21 @@ namespace JoinCode.ChatCommands;
 [ChatCommand(Name = ChatCommandNameEnumConstants.Copy, Description = "复制最近的 AI 回复到剪贴板（/copy N 复制第N条）", Usage = "/copy [N|code]", Category = ChatCommandCategory.System, ArgumentHint = "[N|code]", IsAvailableWithoutLogin = true)]
 [ChatCommandArg("target", Type = "string", Description = "复制目标：N=第N条助手消息(1=最新)，code=最近代码块", Enum = new[] { "code", "c", "1", "2", "3" })]
 public sealed class CopyCommand : ChatCommandBase {
+    private bool TryHandleHelpFlag(string args) {
+        if (!ChatCommandBase.IsHelpFlag(args)) return false;
+        TerminalHelper.WriteLine($"用法: {Usage}");
+        TerminalHelper.WriteLine("示例: /copy（复制最新回复） | /copy 2（复制第 2 条） | /copy code（复制最近代码块）");
+        return true;
+    }
+
     /// <summary>
     /// 执行 /copy 命令 — 根据参数复制指定助手消息或最近代码块到剪贴板
     /// </summary>
     /// <param name="context">命令执行上下文，包含参数、会话 ID、取消令牌等</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var args = ChatCommandBase.GetNormalizedArgs(context);
+        var args = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
+        if (TryHandleHelpFlag(args)) return ChatCommandResult.Continue();
 
         // 未知参数不能退化为「复制最新回复」—— /copy cdoe 会静默复制整段响应而不是代码块
         if (!string.IsNullOrEmpty(args)

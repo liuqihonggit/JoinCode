@@ -43,8 +43,9 @@ public sealed class RoomCommand : ChatCommandBase {
 
         try {
             // help / init / out 不依赖团队服务：容器没起来时用户也得能看到用法、能生成模板。
-            if (action is "help") {
+            if (action is "help" || (rest.Length == 0 && ChatCommandBase.IsHelpFlag(rawAction))) {
                 if (RejectExtraArgs(rest, 0, "/room help")) return ChatCommandResult.Continue();
+                TerminalHelper.WriteLine($"用法: {Usage}");
                 PrintHelp();
                 return ChatCommandResult.Continue();
             }

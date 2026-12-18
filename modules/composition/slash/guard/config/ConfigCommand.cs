@@ -17,6 +17,12 @@ public sealed class ConfigCommand : ChatCommandBase {
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("子命令: list（默认）, get <key>, set <key> <value>, remove <key>");
+            TerminalHelper.WriteLine("示例: /config get profile  |  /config set fastMode true");
+            return ChatCommandResult.Continue();
+        }
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
 
         switch (action) {
@@ -34,6 +40,10 @@ public sealed class ConfigCommand : ChatCommandBase {
             break;
             case CrudActionEnumConstants.List:
             case CrudActionEnumConstants.Ls:
+            if (args.Length > 1 && ChatCommandBase.IsHelpFlag(args[1])) {
+                TerminalHelper.WriteLine("用法: /config list");
+                return ChatCommandResult.Continue();
+            }
             if (args.Length > 1) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}。用法: /config list{AnsiStyleEnumConstants.Reset}");
                 return ChatCommandResult.Continue();
@@ -50,6 +60,10 @@ public sealed class ConfigCommand : ChatCommandBase {
     }
 
     private static async Task GetConfigAsync(ChatCommandContext context, string[] args) {
+        if (args.Length > 1 && ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /config get <key>");
+            return;
+        }
         if (args.Length < 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /config get <key>{AnsiStyleEnumConstants.Reset}");
             return;
@@ -59,7 +73,7 @@ public sealed class ConfigCommand : ChatCommandBase {
             return;
         }
 
-        var key = args[1];
+        var key = ChatCommandBase.Unquote(args[1]);
         var configService = ResolveConfigService(context);
         // 存储源由配置服务按 ConfigKeyRegistry 决定 —— 与 config_get 工具读同一个文件（TASK089）
         var value = await configService.GetAsync(key, context.CancellationToken).ConfigureAwait(false);
@@ -79,6 +93,10 @@ public sealed class ConfigCommand : ChatCommandBase {
     }
 
     private static async Task SetConfigAsync(ChatCommandContext context, string[] args) {
+        if (args.Length > 1 && ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /config set <key> <value>");
+            return;
+        }
         if (args.Length < 3) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /config set <key> <value>{AnsiStyleEnumConstants.Reset}");
             return;
@@ -178,6 +196,10 @@ public sealed class ConfigCommand : ChatCommandBase {
     }
 
     private static async Task RemoveConfigAsync(ChatCommandContext context, string[] args) {
+        if (args.Length > 1 && ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /config remove <key>");
+            return;
+        }
         if (args.Length < 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /config remove <key>{AnsiStyleEnumConstants.Reset}");
             return;
@@ -187,7 +209,7 @@ public sealed class ConfigCommand : ChatCommandBase {
             return;
         }
 
-        var key = args[1];
+        var key = ChatCommandBase.Unquote(args[1]);
         var configService = ResolveConfigService(context);
         var removed = await configService.RemoveAsync(key, context.CancellationToken).ConfigureAwait(false);
         if (!removed) {

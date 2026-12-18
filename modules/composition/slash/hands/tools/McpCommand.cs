@@ -14,7 +14,13 @@ public sealed class McpCommand : ChatCommandBase {
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
-        var actionStr = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine("用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]");
+            TerminalHelper.WriteLine("可用操作: list, status, add, enable, disable, reconnect, remove");
+            TerminalHelper.WriteLine("示例: /mcp add myserver npx my-mcp-server -t stdio -s user");
+            return ChatCommandResult.Continue();
+        }
+        var actionStr = args.Length > 0 ? ChatCommandBase.Unquote(args[0]).ToLowerInvariant() : "list";
 
         switch (actionStr) {
             case CrudActionEnumConstants.List:
@@ -161,6 +167,11 @@ public sealed class McpCommand : ChatCommandBase {
             WriteAddServerUsage();
             return;
         }
+        if (ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]");
+            TerminalHelper.WriteLine("示例: /mcp add myserver npx my-mcp-server -t stdio -s user");
+            return;
+        }
 
         var name = args[1];
         var commandOrUrl = args[2];
@@ -262,6 +273,11 @@ public sealed class McpCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /mcp remove <name> [-s user|project]{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]");
+            TerminalHelper.WriteLine("示例: /mcp remove myserver -s project");
+            return;
+        }
 
         var name = args[1];
         var scope = AgentMemoryScope.Project.ToValue();
@@ -309,6 +325,11 @@ public sealed class McpCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /mcp reconnect <server-name>{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]");
+            TerminalHelper.WriteLine("示例: /mcp reconnect myserver");
+            return;
+        }
         if (args.Length > 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}。用法: /mcp reconnect <server-name>{AnsiStyleEnumConstants.Reset}");
             return;
@@ -348,6 +369,11 @@ public sealed class McpCommand : ChatCommandBase {
         var actionName = action == ToggleAction.On ? "enable" : "disable";
         if (args.Length < 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /mcp {actionName} <server-name|all>{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        if (ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]");
+            TerminalHelper.WriteLine($"示例: /mcp {actionName} myserver 或 /mcp {actionName} all");
             return;
         }
         if (args.Length > 2) {

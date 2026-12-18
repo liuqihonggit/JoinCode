@@ -20,11 +20,22 @@ public sealed class HooksCommand : ChatCommandBase {
         var hookManager = context.GetCommandServices().HookConfigurationManager;
         var args = ChatCommandBase.GetNormalizedArgs(context);
 
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /hooks list  |  /hooks add PreToolUse 'echo 检查权限'  |  /hooks test PreToolUse");
+            TerminalHelper.WriteLine($"支持的事件: {SupportedEvents}");
+            return ChatCommandResult.Continue();
+        }
+
         if (string.IsNullOrEmpty(args)) {
             return await ListHooksAsync(hookManager).ConfigureAwait(false);
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "list", out var listArgs)) {
+            if (ChatCommandBase.IsHelpFlag(listArgs)) {
+                TerminalHelper.WriteLine("用法: /hooks list");
+                return ChatCommandResult.Continue();
+            }
             if (!string.IsNullOrEmpty(listArgs)) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {listArgs}。用法: /hooks list{AnsiStyleEnumConstants.Reset}");
                 return ChatCommandResult.Continue();

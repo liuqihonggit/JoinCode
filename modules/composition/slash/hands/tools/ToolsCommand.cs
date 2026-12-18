@@ -27,6 +27,12 @@ public sealed class ToolsCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var filter = ChatCommandBase.Unquote(GetNormalizedArgs(context)).Trim();
+        if (ChatCommandBase.IsHelpFlag(filter)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /tools  |  /tools git  |  /tools read_file");
+            return ChatCommandResult.Continue();
+        }
         var services = context.GetCommandServices();
         if (services.ToolRegistry is null) {
             TerminalHelper.WriteLine("工具注册表不可用。");
@@ -39,7 +45,6 @@ public sealed class ToolsCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        var filter = GetNormalizedArgs(context).Trim();
         var matched = FilterTools(tools, filter, out var descriptionOnly);
         if (matched.Count == 0) {
             TerminalHelper.WriteLine($"没有名称或描述匹配「{filter}」的工具。");

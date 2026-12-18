@@ -13,11 +13,7 @@ public sealed class PeersCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文，提供服务提供者与取消令牌</param>
     /// <returns>表示命令执行结果的 <see cref="ChatCommandResult"/>，始终为 Continue</returns>
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var args = ChatCommandBase.GetSplitArgs(context);
-        if (args.Length > 0) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args)}。用法: /peers{AnsiStyleEnumConstants.Reset}");
-            return Task.FromResult(ChatCommandResult.Continue());
-        }
+        if (RejectUnexpectedArguments(context)) return Task.FromResult(ChatCommandResult.Continue());
 
         var sp = context.Services;
         var peerService = sp?.GetService<JoinCode.Abstractions.Interfaces.IPeerDiscoveryService>();

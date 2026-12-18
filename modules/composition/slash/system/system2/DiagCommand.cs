@@ -15,13 +15,18 @@ public sealed class DiagCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文，包含参数与服务容器</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = GetNormalizedArgs(context);
+        if (IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("子命令: recent（默认）, fence <name>, ack <id>, detail <id>");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
         var store = context.Services.GetService<ICrashSnapshotStore>();
         if (store is null) {
             TerminalHelper.WriteLine("CrashSnapshotStore 未初始化 — 诊断功能不可用");
             return Task.FromResult(ChatCommandResult.Continue());
         }
 
-        var args = GetNormalizedArgs(context);
         var parts = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
         if (parts.Length == 0 || parts[0] is "recent" or "") {

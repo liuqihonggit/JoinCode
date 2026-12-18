@@ -14,6 +14,12 @@ public sealed class WorktreeCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("子命令: list（默认）, status, create, remove, cleanup");
+            return ChatCommandResult.Continue();
+        }
         if (context.GetCommandServices().WorktreeService is not { } worktreeService) {
             if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}Worktree 服务未初始化{AnsiStyleEnumConstants.Reset}");
@@ -21,8 +27,7 @@ public sealed class WorktreeCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        var args = ChatCommandBase.GetSplitArgs(context);
-        var subCommand = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
+        var subCommand = args.Length > 0 ? ChatCommandBase.Unquote(args[0]).ToLowerInvariant() : "list";
 
         switch (subCommand) {
             case CrudActionEnumConstants.List:

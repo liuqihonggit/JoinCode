@@ -37,7 +37,12 @@ public abstract class ToggleCommandBase : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var args = GetNormalizedArgs(context);
+        var args = Unquote(GetNormalizedArgs(context));
+        // 帮助旗标不能被当作未知动作或触发切换（/vim --help、/voice --help 等统一只回用法）
+        if (IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            return ChatCommandResult.Continue();
+        }
         var action = ResolveToggleAction(args);
         var printStatus = true;
 

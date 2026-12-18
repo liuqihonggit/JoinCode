@@ -17,12 +17,18 @@ public sealed class IdeCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文，包含参数、会话 ID、取消令牌等</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var arg = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context)).ToLowerInvariant();
+        if (ChatCommandBase.IsHelpFlag(arg)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("可用操作: detect, connect, disconnect, status, open <文件>");
+            return ChatCommandResult.Continue();
+        }
+
         var ideService = ChatCommandBase.GetService<IIdeIntegrationService>(context);
 
         if (ideService is null)
             return ChatCommandResult.Continue();
 
-        var arg = context.Arguments?.Trim().ToLowerInvariant() ?? "";
         var parts = arg.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         var subCommand = parts.Length > 0 ? parts[0] : "";
 

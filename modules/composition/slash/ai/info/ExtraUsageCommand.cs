@@ -12,6 +12,7 @@ public sealed class ExtraUsageCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>表示命令执行完成的任务,结果为继续会话</returns>
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        if (RejectUnexpectedArguments(context)) return Task.FromResult(ChatCommandResult.Continue());
         var services = context.GetCommandServices();
         var costTracker = services.CostTracker;
         var usageTracker = services.UsageTracker;

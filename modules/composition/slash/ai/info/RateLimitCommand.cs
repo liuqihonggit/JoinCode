@@ -13,7 +13,12 @@ public sealed class RateLimitCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文,提供参数与速率限制追踪器</param>
     /// <returns>表示命令执行结果的任务,始终返回 Continue 以继续会话</returns>
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var args = ChatCommandBase.GetNormalizedArgs(context);
+        var args = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("显示当前速率限制快照（请求/Token 限制、剩余与重置时间）");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
         var tracker = context.GetCommandServices().RateLimitTracker;
 
         if (!string.IsNullOrEmpty(args) && !args.Equals("show", StringComparison.OrdinalIgnoreCase)) {

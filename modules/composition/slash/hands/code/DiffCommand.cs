@@ -14,14 +14,13 @@ public sealed class DiffCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         Diag.WriteLifecycle("[DIAG-DIFF] ExecuteAsync entry");
         try {
+            if (!TryResolveSubCommand(context, out var subCommand)) {
+                return ChatCommandResult.Continue();
+            }
             var gitRunner = ChatCommandBase.GetService<IGitCommandRunner>(context);
             if (gitRunner is null) {
                 TerminalHelper.WriteLine("Git 命令执行器未注册，无法执行 /diff");
                 Diag.WriteLifecycle("[DIAG-DIFF] gitRunner is null, returning early");
-                return ChatCommandResult.Continue();
-            }
-
-            if (!TryResolveSubCommand(context, out var subCommand)) {
                 return ChatCommandResult.Continue();
             }
             Diag.WriteLifecycle($"[DIAG-DIFF] subCommand={subCommand}");
@@ -46,7 +45,15 @@ public sealed class DiffCommand : ChatCommandBase {
         var splitArgs = string.IsNullOrWhiteSpace(context.Arguments)
             ? Array.Empty<string>()
             : ChatCommandBase.GetSplitArgs(context);
-        subCommand = splitArgs.Length > 0 ? splitArgs[0].ToLowerInvariant() : "default";
+        if (splitArgs.Length == 1 && ChatCommandBase.IsHelpFlag(splitArgs[0])) {
+            subCommand = string.Empty;
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("  files  — 列出未提交变更文件");
+            TerminalHelper.WriteLine("  cached — 查看已暂存差异");
+            TerminalHelper.WriteLine("  省略   — 打开交互式差异浏览");
+            return false;
+        }
+        subCommand = splitArgs.Length > 0 ? ChatCommandBase.Unquote(splitArgs[0]).ToLowerInvariant() : "default";
         if (splitArgs.Length > 1) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', splitArgs[1..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
             return false;

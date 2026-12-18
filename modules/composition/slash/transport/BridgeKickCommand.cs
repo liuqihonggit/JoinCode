@@ -13,7 +13,12 @@ public sealed class BridgeKickCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文，提供会话 ID 参数与 Bridge 客户端</param>
     /// <returns>表示命令执行结果的 <see cref="ChatCommandResult"/>，始终为 Continue</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var sessionId = ChatCommandBase.GetNormalizedArgs(context);
+        var sessionId = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
+        if (ChatCommandBase.IsHelpFlag(sessionId)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("断开指定会话的Bridge连接");
+            return ChatCommandResult.Continue();
+        }
 
         if (string.IsNullOrEmpty(sessionId)) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}用法: /bridge-kick <session-id>{AnsiStyleEnumConstants.Reset}");

@@ -12,6 +12,7 @@ public sealed class BuddyCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        if (RejectUnexpectedArguments(context)) return Task.FromResult(ChatCommandResult.Continue());
         var buddyService = ChatCommandBase.GetService<IBuddyService>(context);
 
         if (buddyService is null)

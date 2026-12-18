@@ -96,6 +96,9 @@ public sealed record ToolTaskSnapshot(
 
     /// <summary>最后一次完整进度；看门狗据此读取 shell taskId / MCP status 等证据。</summary>
     public ToolProgressData? LastProgress { get; init; }
+
+    /// <summary>第几次尝试（首次=1，看门狗只读任务自动重启后递增；ADR 0225）。</summary>
+    public int Attempt { get; init; } = 1;
 }
 
 /// <summary>
@@ -126,6 +129,14 @@ public interface IToolTaskHost {
 
     /// <summary>取消一个仍在执行的任务；已终态返回 false。</summary>
     bool TryCancel(string taskId);
+
+    /// <summary>
+    /// 重启一个仍在执行的任务：先按取消终态收尾旧任务，再用同一启动上下文与执行体启动新条目（ADR 0225）。
+    /// <para>只供看门狗对只读类卡住任务做受限自动恢复；未知句柄、已终态或宿主未保留执行体时返回 null。</para>
+    /// </summary>
+    /// <param name="taskId">要重启的任务句柄。</param>
+    /// <returns>新任务句柄；不可重启时返回 null。</returns>
+    ToolTaskHandle? TryRestart(string taskId);
 
     /// <summary>会话收尾：取消该会话全部在跑任务并清表，返回取消数量。</summary>
     int CancelSession(string sessionId);

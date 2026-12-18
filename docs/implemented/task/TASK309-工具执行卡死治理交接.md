@@ -1,7 +1,7 @@
 # TASK309 — 工具执行卡死治理交接
 
-- 状态：handover（2026-12-19，未完成）
-- 上游：ADR 0221（全后台）、ADR 0224（健康看门狗）、ADR 0220（调用生命周期）
+- 状态：landed（2026-12-19 续作落地；仅「真实长任务」受限于无 LLM 凭据未验证）
+- 上游：ADR 0221（全后台）、ADR 0224（健康看门狗）、ADR 0220（调用生命周期）、ADR 0225（证据探针 / 只读受限自动恢复 / 升级票据）
 - 目标：指定停止、卡死治理、状态机 + 策略链，全部可验证，不用单测冒充真实长任务。
 
 ## 1. 当前分支与 PR 状态
@@ -56,15 +56,15 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| L3 锁等待证据 | ❌ | 没有全局锁等待图/AtomicFile 租约等待统计 |
-| L3 网络重连证据 | ❌ | MCP status 有，但没有 reconnect/重试计数 |
-| L3 邮箱深度 | ⚠️ | 只有 `HasPendingNotifications` 布尔，没有队列深度 |
-| L4 恢复 | ⚠️ | 已有 `ToolTaskRecoveryAdvisor`：写入升级、只读重试、shell 取消、MCP 换工具；**没有自动执行**，执行权仍归 AI/用户 |
-| L5 结构化升级 | ⚠️ | mailbox `HardLimit` 通知已带 `task_id/action`；没有用户确认票据/升级状态机 |
+| L3 锁等待证据 | ✅ | `ILockWaitProbe` + `FileLockWaitProbe`：`InProcessLeaseRegistry.ClaimAsync` 首次占位失败、`CrossProcessLock.AcquireAsync` 首次租约创建失败都计入 waits/timeouts/max/active；未装配写 `lock=unknown` |
+| L3 网络重连证据 | ✅ | `INetworkReconnectProbe` + `McpReconnectProbe`：`RemoteClientManager.ReconnectWithBackoffAsync` 记录 attempts/success/failures/giveups/active；未装配写 `network=unknown` |
+| L3 邮箱深度 | ✅ | `IAgentNotificationQueue.PendingCount`（跨桶总条数）；证据写 `agent-mailbox=pending depth=N` / `empty depth=0` / `unknown` |
+| L4 恢复 | ✅ | `ToolTaskRecoveryAdvisor.Classify` 三档（ReadOnly/Retryable/NonRetryable）+ `ToolTaskRecoveryExecutor` + `IToolTaskHost.TryRestart`：只读且升级态且尝试未满（默认 2 次，含首次）才取消并重启一次；写入/未知/外部组只升级不自动重试；开关 `JCC_WATCHDOG_AUTO_RECOVERY` |
+| L5 结构化升级 | ✅ | `ToolTaskEscalationStateMachine`（None→AwaitingConfirmation→Confirmed→Closed）；Escalated 首次开票据 `escalation:{taskId}`，邮箱通知带 `task_id`/`ticket`/`action`/`allowed`+完整证据；任务终态自动确认关单，`TryConfirmTicket` 供显式确认 |
 | 看门狗异步邮箱 | ✅ | Escalated 首次事件已接 `IAgentNotificationQueue`，并通过测试 |
 | L2 进度心跳 | ✅ | `ToolTaskProgressSink` + Snapshot 最后进度 + 策略链按停滞时长判断 |
 | 写入原子取消回归 | ✅ | `AtomicFile` 既有实现 + 新增 `Write_CancelledBeforeCommit_KeepsOriginalAndNoTempFile`：取消后目标不变、临时文件清理通过 |
-| 真实长任务 | ❌ | 无有效 LLM 凭据；未跑 1 小时/并行取消/写入取消 |
+| 真实长任务 | ❌ | 无有效 LLM 凭据；未跑 1 小时/并行取消/写入取消（如实保留未验证） |
 
 ## 4. 关键代码落点
 
@@ -132,3 +132,62 @@ JCC_DEBUGLOG=1 JCC_DTOT=0 artifacts/bin/JoinCode/Debug/net10.0/jcc.exe --trust -
 - **不要用单测代替真实长任务**；当前没有凭据，必须如实标注。
 - **不要 reset 掉未合并的 L3**；先确认 `w1` / `origin/w1` / `origin/main` 三者关系。
 - **写入取消只能算协作式**，除非原子写入回归测试通过。
+
+## 9. 2026-12-19 续作落地与验收
+
+### 9.1 四列验收表
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `ToolTaskEvidenceProbes`（`ILockWaitProbe` / `INetworkReconnectProbe` + 证据记录） | `ToolTaskWatchdogSource.Collect` 三段证据（mailbox / lock / network） | ✅ | ✅ 单测 `Collect_LockAndNetworkProbes_IncludeEvidence`；真机启动 `lockProbe=True networkProbe=True recovery=True` |
+| `FileLockWaitProbe` + `InProcessLeaseRegistry.ClaimAsync` / `CrossProcessLock.AcquireAsync` 等待统计 | `misc_infrastructure.yaml` 注册 `service/ILockWaitProbe` | ✅ | ✅ `FileLockWaitProbeTests` 1 通过；真实跨进程争用未单独压测 |
+| `McpReconnectProbe` + `RemoteClientManager.ReconnectWithBackoffAsync` 重连计数 | `mcp.yaml` 注册 `service/INetworkReconnectProbe` | ✅ | ⚠️ DI 接线已验（`networkProbe=True`）；真实断线重连计数路径未触发（无网络故障场景） |
+| `IAgentNotificationQueue.PendingCount`（跨桶深度） | `ToolTaskWatchdogSource.DescribeMailbox`（`pending depth=N` / `empty depth=0` / `unknown`） | ✅ | ✅ `Collect_ShellAndMailboxEvidence_IncludesAgentMailboxPending` 断言 `depth=3` |
+| `ToolTaskRecoveryAdvisor.Classify` 三档 + `ToolTaskRecoveryExecutor` + `IToolTaskHost.TryRestart` | `QueryEngine.BuildWatchdogRecovery`（开关 `JCC_WATCHDOG_AUTO_RECOVERY`，上限 `WatchdogRecoveryMaxAttempts=2`） | ✅ | ✅ 单测：只读升级自动重启、写入升级永不重启、终态/未知返回 null；真机 `recovery=True`；真实长任务 ❌ |
+| `ToolTaskEscalationStateMachine`（None→AwaitingConfirmation→Confirmed→Closed）+ 通知 XML `ticket/action/allowed` | `ToolTaskWatchdogSource.OnEscalated` / `TryConfirmTicket` / `TryGetTicket` / 终态 `CloseEscalation` | ✅ | ✅ `Collect_EscalatedTask_RaisesTicketWithConfirmAndClose`、`EscalationStateMachine_FollowsRaiseConfirmClose`；真实运行未触发 Escalated ❌ |
+| 开关 `ToolWatchdogAutoRecovery` + 参数 `PerceptionSession.WatchdogRecoveryMaxAttempts` | `flags.yaml` / `params-cognition.yaml` | ✅ | ✅ `Verify-FeatureFlagCatalog.py`（17 开关 / 6 阈值 / 1132 参数） |
+| 真实长任务（1 小时、并行取消、写入中途取消、外部组） | — | — | ❌ 未验证：环境 `DEEPSEEK_API_KEY` 被上游 401 拒绝，仅能验证启动接线 |
+
+### 9.2 本次真实命令与输出（原样摘要）
+
+```text
+pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed
+[全仓] 改动命中契约面/资源生成输入 5 个文件 — 自动升级全仓编译。
+[build] 通过：239 个项目，用时 00:19.32
+（日志末尾：0 个警告 / 0 个错误 / 已用时间 00:00:19.04）
+
+dotnet test Brain.Other.Tests --filter ToolTaskWatchdogSourceTests|ToolTaskRecoveryAdvisorTests → 通过 20，失败 0
+dotnet test Hands.ToolHandlers.Tests --filter ToolTaskHostTests|ToolTaskToolHandlersTests → 通过 21，失败 0
+dotnet test Infra.Utils.Tests --filter FileLockWaitProbeTests → 通过 1，失败 0
+
+python non_deliverables_tools/scripts/Verify-ServiceClassification.py --write
+[OK] typed=1062 entries=1062 serviceCount=911 baseline=1062（已写入基线）
+python non_deliverables_tools/scripts/Verify-PartCatalog.py
+[OK] 零件目录一致: nodes=260 services=911 consumers=120 ...
+python non_deliverables_tools/scripts/Verify-AdrNumbering.py
+[OK] ADR 编号门禁通过：220 个 ADR，历史重号 12 组（冻结基线 12 组）
+python non_deliverables_tools/scripts/Verify-TaskNumbering.py
+[OK] 任务编号门禁通过：302 份任务文档，TASK152+ 编号唯一且标题一致
+python non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py
+[OK] 开关目录通过：17 开关 / 6 阈值 / 1132 参数 / 97 TUI 参数（分域 16 文件）
+Verify-StyleGate / Verify-NullForgivingBudget / Verify-LineEndings → 全部 exit 0
+```
+
+真机启动接线（`JCC_DEBUGLOG=1 JCC_DTOT=0 jcc.exe --trust --no-confirm -p "startup wiring check"`）：
+
+```text
+[LOOP-STATE] None->Perceiving op=BeginQuery
+[PERCEPTION] tool-task-watchdog wired suspect=300s escalate=3600s lockProbe=True networkProbe=True recovery=True
+[PERCEPTION] session sources=6 backgroundAlreadyInjected=False
+[LOOP-STATE] Perceiving->Reasoning op=PerceptionCompleted
+错误: HTTP 401: 供应商 'deepseek' 的 API Key 被上游拒绝 ... （该 Key 来自环境变量 DEEPSEEK_API_KEY）
+[LOOP-STATE] Reasoning->Failed op=Fail
+```
+
+### 9.3 未验证路径及原因
+
+- 真实长任务 / 真实 Escalated 事件 / 自动重启后的续跑观察：环境无有效 LLM 凭据（401），未进入工具执行。
+- MCP 真实断线重连计数：无网络故障注入场景，仅证明探针已装配。
+- 外部组（非读非写但有副作用）恢复决策：按分类默认 `NonRetryable` 只升级不自动重试，有单测兜底（`Collect_EscalatedWriteTask_NeverAutoRestarts` 覆盖写入档），外部组无专门样本。
+
+关联决策：[ADR 0225](../adr/architecture/0225-tool-task-watchdog-evidence-probes-recovery-and-escalation-ticket.md)（并修订 [ADR 0224](../adr/architecture/0224-tool-task-watchdog-and-health-fsm.md)「不自动杀任务」一句）。

@@ -73,6 +73,8 @@ public sealed class DshUserQuestionsTests {
 
         public bool HasPendingNotifications => !_items.IsEmpty;
 
+        public int PendingCount => _items.Count;
+
         public void Enqueue(string? parentAgentId, string notificationXml) =>
             _items.Enqueue(new QueuedNotification { Xml = notificationXml, TargetAgentId = parentAgentId });
 

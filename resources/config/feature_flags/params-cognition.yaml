@@ -81,6 +81,13 @@ parameters:
     fail_safe: true
     group: cognition
     description: "后台任务健康看门狗升级阈值（活跃毫秒，默认 1 小时）— 要求 AI 查进程/锁/通信/邮箱并决定取消或换工具"
+  - key: PerceptionSession.WatchdogRecoveryMaxAttempts
+    env: JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_RECOVERY_MAX_ATTEMPTS
+    type: int
+    default: 2
+    fail_safe: true
+    group: cognition
+    description: "看门狗只读任务自动恢复的最大尝试次数（含首次，默认 2）— 超过后只升级不重启"
   - key: CacheBreakDetector.CacheEvictionRelativeThreshold
     env: JCC_PARAM_CACHE_BREAK_DETECTOR_CACHE_EVICTION_RELATIVE_THRESHOLD
     type: double

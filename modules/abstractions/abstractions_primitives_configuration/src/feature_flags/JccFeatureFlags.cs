@@ -56,6 +56,9 @@ public enum JccFeatureFlag {
     /// <summary>后台任务健康看门狗（<c>JCC_TOOL_WATCHDOG</c>，未设置=启用）。</summary>
     ToolWatchdog,
 
+    /// <summary>看门狗只读任务受限自动恢复（<c>JCC_WATCHDOG_AUTO_RECOVERY</c>，未设置=启用；ADR 0225）。</summary>
+    ToolWatchdogAutoRecovery,
+
 }
 
 /// <summary>
@@ -115,6 +118,9 @@ public static class JccFeatureFlags {
 
     /// <summary>后台任务健康看门狗启用（默认启用，显式假值才关闭；ADR 0224）。</summary>
     public static bool ToolWatchdogEnabled => IsEnabled(JccFeatureFlag.ToolWatchdog);
+
+    /// <summary>看门狗只读任务受限自动恢复启用（默认启用，显式假值才关闭；ADR 0225）。</summary>
+    public static bool ToolWatchdogAutoRecoveryEnabled => IsEnabled(JccFeatureFlag.ToolWatchdogAutoRecovery);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

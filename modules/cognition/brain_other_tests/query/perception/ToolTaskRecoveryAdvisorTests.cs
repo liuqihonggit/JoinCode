@@ -37,6 +37,26 @@ public sealed class ToolTaskRecoveryAdvisorTests {
         action.Should().Be(ToolTaskRecoveryAction.SwitchTool);
     }
 
+    [Fact]
+    public void Classify_ReadTool_IsReadOnly() {
+        ToolTaskRecoveryAdvisor.Classify(Snapshot("read_file", "file"))
+            .Should().Be(ToolTaskIdempotencyClass.ReadOnly);
+    }
+
+    [Fact]
+    public void Classify_WriteTool_IsNonRetryable() {
+        ToolTaskRecoveryAdvisor.Classify(Snapshot("write_file", "file"))
+            .Should().Be(ToolTaskIdempotencyClass.NonRetryable);
+    }
+
+    [Fact]
+    public void Classify_ShellAndMcp_AreRetryableButNotAutoRestarted() {
+        ToolTaskRecoveryAdvisor.Classify(Snapshot("bash", "shell"))
+            .Should().Be(ToolTaskIdempotencyClass.Retryable);
+        ToolTaskRecoveryAdvisor.Classify(Snapshot("remote_search", "mcp"))
+            .Should().Be(ToolTaskIdempotencyClass.Retryable);
+    }
+
     private static ToolTaskSnapshot Snapshot(string tool, string group) =>
         new("tooltask-slow", tool, group, "session",
             DateTimeOffset.UtcNow - TimeSpan.FromMinutes(10), ToolTaskStatus.Running,

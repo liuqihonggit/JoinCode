@@ -27,15 +27,36 @@ public sealed class ToolTaskHost : IToolTaskHost {
     public ToolTaskHandle Start(ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute) {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(execute);
+        return Launch(options, execute, attempt: 1, retriedFrom: null);
+    }
 
+    /// <inheritdoc />
+    public ToolTaskHandle? TryRestart(string taskId) {
+        if (string.IsNullOrWhiteSpace(taskId)) return null;
+        if (!_tasks.TryGetValue(taskId, out var entry)) return null;
+        if (entry.Execute is null || entry.Status is not ToolTaskStatus.Running) return null;
+        if (!entry.TryCancel(_clock.GetUtcNow())) return null;
+
+        // 新条目必须用全新的生命周期状态机（旧实例已 Cancelled 终态）；进度汇点沿用同一实例，
+        // 新条目构造时重新 Attach，使执行体闭包继续把进度写进新条目（ADR 0225）。
+        var restartOptions = entry.Options with { Lifecycle = null };
+        _logger?.LogWarning("[ToolTaskHost] 重启任务 {OldTaskId} -> 第 {Attempt} 次尝试 {Tool}",
+            taskId, entry.Attempt + 1, entry.ToolName);
+        return Launch(restartOptions, entry.Execute, entry.Attempt + 1, retriedFrom: taskId);
+    }
+
+    private ToolTaskHandle Launch(
+        ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute, int attempt, string? retriedFrom) {
         var taskId = "tooltask-" + Guid.NewGuid().ToString("N")[..12];
-        var entry = new ToolTaskEntry(taskId, options, _clock.GetUtcNow(), _runtimeClock);
+        var entry = new ToolTaskEntry(taskId, options, _clock.GetUtcNow(), _runtimeClock, attempt, retriedFrom) {
+            Execute = execute,
+        };
         _tasks[taskId] = entry;
 
         // 任务引用存进条目：既保证异常可观察，又不需要丢弃赋值（JCC 禁止 fire-and-forget 的裸调用）。
         // Task.Run 保证 Start 立即返回：工具实现即使在第一个 await 前做 CPU 工作，也不会卡住调用线程。
         entry.Completion = Task.Run(() => RunAsync(entry, execute));
-        _logger?.LogDebug("[ToolTaskHost] 委托执行 {TaskId} {Tool}", taskId, options.ToolName);
+        _logger?.LogDebug("[ToolTaskHost] 委托执行 {TaskId} {Tool} attempt={Attempt}", taskId, options.ToolName, attempt);
         return new ToolTaskHandle(taskId, entry.Completion);
     }
 
@@ -136,7 +157,11 @@ internal sealed class ToolTaskEntry {
     /// <param name="options">启动上下文。</param>
     /// <param name="startedAt">开始时间。</param>
     /// <param name="runtimeClock">活跃时钟（可空 — 空时退回墙钟口径）。</param>
-    public ToolTaskEntry(string taskId, ToolTaskStartOptions options, DateTimeOffset startedAt, IActiveRuntimeClock? runtimeClock = null) {
+    /// <param name="attempt">第几次尝试（首次=1）。</param>
+    /// <param name="retriedFrom">由哪个任务句柄重启而来；首次为 null。</param>
+    public ToolTaskEntry(
+        string taskId, ToolTaskStartOptions options, DateTimeOffset startedAt,
+        IActiveRuntimeClock? runtimeClock = null, int attempt = 1, string? retriedFrom = null) {
         TaskId = taskId;
         ToolName = options.ToolName;
         GroupId = options.GroupId;
@@ -144,6 +169,9 @@ internal sealed class ToolTaskEntry {
         Subject = options.Subject;
         WaitKey = options.WaitKey;
         StartedAt = startedAt;
+        Options = options;
+        Attempt = attempt;
+        RetriedFrom = retriedFrom;
         _runtimeClock = runtimeClock;
         _activeAnchorMs = runtimeClock is null ? 0 : (long)runtimeClock.Active.TotalMilliseconds;
         _suspendedAnchorMs = runtimeClock is null ? 0 : (long)runtimeClock.Suspended.TotalMilliseconds;
@@ -155,6 +183,18 @@ internal sealed class ToolTaskEntry {
         }
         options.ProgressSink?.Attach(ReportProgress);
     }
+
+    /// <summary>原始启动上下文 — 重启时复用（生命周期实例会被替换为新建）。</summary>
+    public ToolTaskStartOptions Options { get; }
+
+    /// <summary>第几次尝试（首次=1，看门狗重启后递增）。</summary>
+    public int Attempt { get; }
+
+    /// <summary>由哪个任务句柄重启而来；首次为 null。</summary>
+    public string? RetriedFrom { get; }
+
+    /// <summary>执行体 — 供 <see cref="ToolTaskHost.TryRestart"/> 用同一闭包重启；未设置时不可重启。</summary>
+    public Func<CancellationToken, Task<ToolResult>>? Execute { get; init; }
 
     /// <summary>接收工具进度 — 只记录时间与文本，不改变执行终态。</summary>
     private void ReportProgress(ToolProgressData progress) {
@@ -274,6 +314,7 @@ internal sealed class ToolTaskEntry {
                 : null,
             ProgressMessage = Volatile.Read(ref _lastProgressMessage),
             LastProgress = Volatile.Read(ref _lastProgress),
+            Attempt = Attempt,
         };
     }
 }

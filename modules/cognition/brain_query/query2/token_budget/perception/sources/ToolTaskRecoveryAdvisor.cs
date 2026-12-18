@@ -14,6 +14,16 @@ public enum ToolTaskRecoveryAction {
     Escalate,
 }
 
+/// <summary>幂等分类 — 决定卡住任务是否允许看门狗自动恢复（ADR 0225）。</summary>
+public enum ToolTaskIdempotencyClass {
+    /// <summary>只读工具 — 看门狗在升级态可自动取消并重启一次。</summary>
+    ReadOnly,
+    /// <summary>可重试但非只读（shell/mcp）— 取消或换工具后由 AI/用户重新发起，不自动执行。</summary>
+    Retryable,
+    /// <summary>写入/未知副作用 — 只升级给 AI/用户，禁止自动重试。</summary>
+    NonRetryable,
+}
+
 /// <summary>恢复建议分类器 — 保守优先：写入默认不自动重试。</summary>
 public static class ToolTaskRecoveryAdvisor {
     private static readonly string[] WriteMarkers = [
@@ -43,6 +53,21 @@ public static class ToolTaskRecoveryAdvisor {
             return ToolTaskRecoveryAction.Retry;
 
         return ToolTaskRecoveryAction.Escalate;
+    }
+
+    /// <summary>按工具语义给出幂等分类 —— 只有 <see cref="ToolTaskIdempotencyClass.ReadOnly"/> 允许看门狗自动重启。</summary>
+    public static ToolTaskIdempotencyClass Classify(ToolTaskSnapshot snapshot) {
+        if (string.Equals(snapshot.GroupId, "mcp", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(snapshot.GroupId, "shell", StringComparison.OrdinalIgnoreCase))
+            return ToolTaskIdempotencyClass.Retryable;
+
+        var name = snapshot.ToolName.ToLowerInvariant();
+        if (ContainsAny(name, WriteMarkers))
+            return ToolTaskIdempotencyClass.NonRetryable;
+        if (ContainsAny(name, ReadMarkers))
+            return ToolTaskIdempotencyClass.ReadOnly;
+
+        return ToolTaskIdempotencyClass.NonRetryable;
     }
 
     private static bool ContainsAny(string value, string[] markers) =>

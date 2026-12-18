@@ -49,6 +49,8 @@ stateDiagram-v2
 
 **本实现只做看门狗提示和证据框架；不自动杀任务。** 写入类是否安全重试必须由工具幂等/原子提交能力决定。
 
+> 2026-12-19 修订（[ADR 0225](0225-tool-task-watchdog-evidence-probes-recovery-and-escalation-ticket.md)）：证据补充锁等待/网络重连探针与邮箱深度；只读幂等类在升级态且尝试未满时允许看门狗受限自动取消并重启一次（`JCC_WATCHDOG_AUTO_RECOVERY`）；写入/未知/外部组仍只提示不自动执行；升级事件配票据状态机走异步邮箱。
+
 ## 4. 链式设计
 
 看门狗由具名零件组成：

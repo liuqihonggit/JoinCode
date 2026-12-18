@@ -75,39 +75,55 @@ internal sealed class CrossProcessLock : IDisposable {
         var deadline = timeout == Timeout.InfiniteTimeSpan ? DateTime.MaxValue : DateTime.UtcNow + timeout;
         var pollMs = 20;
         var missingRetries = 0;
+        var wait = Stopwatch.StartNew();
+        var waiting = false;
+        var timedOut = false;
 
-        while (true) {
-            ct.ThrowIfCancellationRequested();
+        try {
+            while (true) {
+                ct.ThrowIfCancellationRequested();
 
-            var created = TryCreate(fileSystem, leasePath, logger);
-            if (created is not null) {
-                created.StartHeartbeat();
-                return created;
-            }
-
-            var snapshot = LeaseSnapshot.Inspect(fileSystem, leasePath);
-            if (!snapshot.Exists) {
-                // TryCreate 与 Inspect 之间租约被释放/接管 — 重试创建；连续失败说明创建本身有问题，避免忙等
-                if (++missingRetries > 3) {
-                    throw new TimeoutException($"未能获取跨进程租约 '{key}'：租约文件 {leasePath} 无法创建（目录权限/路径无效），已重试 {missingRetries} 次");
+                var created = TryCreate(fileSystem, leasePath, logger);
+                if (created is not null) {
+                    created.StartHeartbeat();
+                    return created;
                 }
-                continue;
-            }
-            missingRetries = 0;
 
-            if (snapshot.IsExpired(DateTime.UtcNow)) {
-                TryTakeOver(fileSystem, leasePath, snapshot, logger);
-                continue;
-            }
+                if (!waiting) {
+                    // 首次创建失败 = 跨进程租约被占用或存在竞争：从这一轮开始记等待（ADR 0225）。
+                    waiting = true;
+                    FileLockWaitMetrics.WaitStarted();
+                }
 
-            if (timeout <= TimeSpan.Zero || DateTime.UtcNow >= deadline) {
-                throw new TimeoutException(
-                    $"未能获取跨进程租约 '{key}'（{timeout.TotalSeconds}s）：租约文件 {leasePath} 由 pid={snapshot.OwnerProcessId} token={snapshot.Token} 持有，" +
-                    $"最后续期 {snapshot.LastRenewedUtc:O}；如需接管请等待 TTL {DefaultTtl.TotalSeconds}s");
-            }
+                var snapshot = LeaseSnapshot.Inspect(fileSystem, leasePath);
+                if (!snapshot.Exists) {
+                    // TryCreate 与 Inspect 之间租约被释放/接管 — 重试创建；连续失败说明创建本身有问题，避免忙等
+                    if (++missingRetries > 3) {
+                        timedOut = true;
+                        throw new TimeoutException($"未能获取跨进程租约 '{key}'：租约文件 {leasePath} 无法创建（目录权限/路径无效），已重试 {missingRetries} 次");
+                    }
+                    continue;
+                }
+                missingRetries = 0;
 
-            await Task.Delay(pollMs, ct).ConfigureAwait(false);
-            pollMs = Math.Min(pollMs * 2, 200);
+                if (snapshot.IsExpired(DateTime.UtcNow)) {
+                    TryTakeOver(fileSystem, leasePath, snapshot, logger);
+                    continue;
+                }
+
+                if (timeout <= TimeSpan.Zero || DateTime.UtcNow >= deadline) {
+                    timedOut = true;
+                    throw new TimeoutException(
+                        $"未能获取跨进程租约 '{key}'（{timeout.TotalSeconds}s）：租约文件 {leasePath} 由 pid={snapshot.OwnerProcessId} token={snapshot.Token} 持有，" +
+                        $"最后续期 {snapshot.LastRenewedUtc:O}；如需接管请等待 TTL {DefaultTtl.TotalSeconds}s");
+                }
+
+                await Task.Delay(pollMs, ct).ConfigureAwait(false);
+                pollMs = Math.Min(pollMs * 2, 200);
+            }
+        } finally {
+            if (waiting)
+                FileLockWaitMetrics.WaitEnded(wait.Elapsed, timedOut);
         }
     }
 

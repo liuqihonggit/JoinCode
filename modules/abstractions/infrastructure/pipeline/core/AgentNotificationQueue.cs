@@ -70,6 +70,9 @@ public sealed partial class AgentNotificationQueue : ServiceEntity, JoinCode.Abs
     /// <inheritdoc/>
     public bool HasPendingNotifications => _buckets.Values.Any(static bucket => !bucket.IsEmpty);
 
+    /// <inheritdoc/>
+    public int PendingCount => _buckets.Values.Sum(static bucket => bucket.Count);
+
     /// <summary>
     /// 出队压实 — 事实作废同键断言；无事实时同键断言只留优先级最高（同级留最早一条，保住已等时长）。
     /// </summary>

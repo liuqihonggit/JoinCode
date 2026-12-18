@@ -38,17 +38,26 @@ internal static class InProcessLeaseRegistry {
 
         ThrowIfReentrant(key, chain);
 
-        var deadline = timeout == Timeout.InfiniteTimeSpan ? DateTime.MaxValue : DateTime.UtcNow + timeout;
-        var pollMs = 10;
-        while (true) {
-            ct.ThrowIfCancellationRequested();
-            ThrowIfReentrant(key, chain);
-            if (timeout <= TimeSpan.Zero || DateTime.UtcNow >= deadline) {
-                throw new TimeoutException($"进程内租约被占用 '{key}'（{timeout.TotalSeconds}s 内未释放）");
+        // 首次占位失败才算真实等待：记录等待时长/超时，看门狗据此判断锁是否卡住（ADR 0225）。
+        var wait = Stopwatch.StartNew();
+        FileLockWaitMetrics.WaitStarted();
+        var timedOut = false;
+        try {
+            var deadline = timeout == Timeout.InfiniteTimeSpan ? DateTime.MaxValue : DateTime.UtcNow + timeout;
+            var pollMs = 10;
+            while (true) {
+                ct.ThrowIfCancellationRequested();
+                ThrowIfReentrant(key, chain);
+                if (timeout <= TimeSpan.Zero || DateTime.UtcNow >= deadline) {
+                    timedOut = true;
+                    throw new TimeoutException($"进程内租约被占用 '{key}'（{timeout.TotalSeconds}s 内未释放）");
+                }
+                await Task.Delay(pollMs, ct).ConfigureAwait(false);
+                pollMs = Math.Min(pollMs * 2, 50);
+                if (Claims.TryAdd(key, new Claim(chain))) return;
             }
-            await Task.Delay(pollMs, ct).ConfigureAwait(false);
-            pollMs = Math.Min(pollMs * 2, 50);
-            if (Claims.TryAdd(key, new Claim(chain))) return;
+        } finally {
+            FileLockWaitMetrics.WaitEnded(wait.Elapsed, timedOut);
         }
     }
 

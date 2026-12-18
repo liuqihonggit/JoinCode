@@ -35,9 +35,12 @@ public sealed class AdvisorCommand(IModelConfigLoader? modelConfigLoader = null)
                 TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorDisabled));
                 TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorEnableHint));
             }
-        } else if (args.Any(char.IsWhiteSpace)) {
-            // off/on 都是无参开关，模型 id 也不会包含空格：整串保存会把「off extra」变成顾问模型名。
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
+        } else if (args.Any(char.IsWhiteSpace) || args.StartsWith('-')) {
+            // off/on 都是无参开关，模型 id 也不会包含空格或以 - 开头：
+            // 整串保存会把「off extra」「--bogus」变成顾问模型名。
+            TerminalHelper.WriteLine(args.StartsWith('-')
+                ? $"{TerminalColors.Error}未知选项: {args}{AnsiStyleEnumConstants.Reset}"
+                : $"{TerminalColors.Error}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine("用法: /advisor <model-id>（/advisor off 关闭）");
             return ChatCommandResult.Continue();
         } else if (args.Equals("off", StringComparison.OrdinalIgnoreCase) || args.Equals("unset", StringComparison.OrdinalIgnoreCase)) {

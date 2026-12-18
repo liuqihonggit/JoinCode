@@ -137,6 +137,18 @@ public sealed class SamplingCommandTest {
     }
 
     [Fact]
+    public async Task Execute_QuotedTokens_StripsQuotesAndUpdates() {
+        var (cmd, provider, context) = Arrange(arguments: "\"0.7\" \"2048\"");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        provider.Object.Temperature.Should().Be(0.7f);
+        provider.Object.MaxTokens.Should().Be(2048);
+        output.Should().Contain("采样参数已更新: 温度 0.70, 最大 Token 2048");
+    }
+
+    [Fact]
     public async Task Execute_ExtraThirdToken_ShowsErrorWithoutWriting() {
         var (cmd, provider, context) = Arrange(arguments: "0.5 100 extra", temperature: 0.4f, maxTokens: 256);
 

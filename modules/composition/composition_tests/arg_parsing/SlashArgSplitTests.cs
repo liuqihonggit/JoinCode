@@ -33,6 +33,37 @@ public sealed class SlashArgSplitTests {
     }
 
     [Fact]
+    public void GetNormalizedArgs_QuotedWholeText_ShouldStripShellQuotes() {
+        var context = CreateContext("""{"args":"\"quoted value\""}""");
+
+        ChatCommandBase.GetNormalizedArgs(context).Should().Be("quoted value",
+            "外层引号是 shell 风格分隔符，不应留在参数值里导致 /effort、/resume 等误判");
+    }
+
+    [Fact]
+    public void GetNormalizedArgs_SingleQuotedWholeText_ShouldStripShellQuotes() {
+        var context = CreateContext("""{"args":"'high'"}""");
+
+        ChatCommandBase.GetNormalizedArgs(context).Should().Be("high");
+    }
+
+    [Fact]
+    public void GetNormalizedArgs_TwoSeparatelyQuotedTokens_ShouldNotMangleBoundary() {
+        var context = CreateContext("\"set\" \"openai\"");
+
+        ChatCommandBase.GetNormalizedArgs(context).Should().Be("\"set\" \"openai\"",
+            "两个独立带引号参数的首尾引号不是同一对外层引号，不能被合并剥离");
+    }
+
+    [Fact]
+    public void GetSplitArgs_QuotedTokens_ShouldStripShellQuotes() {
+        var context = CreateContext("""{"args":"\"list\" \"0.7\""}""");
+
+        ChatCommandBase.GetSplitArgs(context).Should().Equal(["list", "0.7"],
+            "分段参数命令（/model、/session、/sampling 等）也应把引号当分隔符而非取值内容");
+    }
+
+    [Fact]
     public void GetSplitArgs_KeyValueJson_ShouldNotSplitFieldValues() {
         var context = CreateContext("""{"name":"two words"}""");
 

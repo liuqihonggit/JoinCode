@@ -193,15 +193,16 @@ public abstract class ChatCommandBase : IChatCommand {
     /// <para><c>slash_call</c> 把 key=value / JSON 规范化成 JSON 对象串放进 <see cref="ChatCommandContext.Arguments"/>，
     /// 若直接 Trim 会把整串 <c>{"vendor":"openai"}</c> 当成参数值（如 /vendor 报「未知供应商」）。
     /// 这里对 JSON 对象复用 <see cref="GetSplitArgs"/> 抽值后拼回「还原后的原始文本」，与 TUI 手输形态一致；
-    /// 非 JSON 仍走原来的 Trim，避免影响位置参数命令。多段命令据此可自行 Split，不必逐命令改。</para>
+    /// 非 JSON 仍走原来的 Trim，避免影响位置参数命令。多段命令据此可自行 Split，不必逐命令改。
+    /// 整串参数为 shell 风格外层引号时统一剥离，避免 /effort "high"、/resume "id" 等命令各自漏处理。</para>
     /// </summary>
     internal static string GetNormalizedArgs(ChatCommandContext context) {
         var raw = context.Arguments.Trim();
         if (raw.StartsWith('{') && raw.EndsWith('}')) {
             var values = GetSplitArgs(context);
-            if (values.Length > 0) return string.Join(" ", values);
+            if (values.Length > 0) return Unquote(string.Join(" ", values));
         }
-        return raw;
+        return Unquote(raw);
     }
 
     /// <summary>
@@ -231,10 +232,12 @@ public abstract class ChatCommandBase : IChatCommand {
     /// （<c>/add-dir "C:\my dir"</c> 的引号只是手输分隔符）。
     /// </summary>
     internal static string Unquote(string value) {
-        if (value.Length >= 2 && ((value[0] == '\'' && value[^1] == '\'') || (value[0] == '"' && value[^1] == '"'))) {
-            return value[1..^1];
-        }
-        return value;
+        if (value.Length < 2) return value;
+        var quote = value[0];
+        if (quote is not ('\'' or '"') || value[^1] != quote) return value;
+        // 只有整串是一对闭合引号时才剥离：`"set" "openai"` 的首尾也是引号，
+        // 直接去首尾会把两个独立参数拼成 `set" "openai`。
+        return value.IndexOf(quote, 1, value.Length - 2) >= 0 ? value : value[1..^1];
     }
 
     /// <summary>
@@ -287,14 +290,14 @@ public abstract class ChatCommandBase : IChatCommand {
                 // slash_call 的裸文本参数只有一个 args 字段；不给它拆词的话，
                 // /tasks detail 9999 之类的多段命令会把整串当子命令，报「未知操作: detail 9999」
                 if (values.Count == 1 && fieldCount == 1 && rawArgsText is not null) {
-                    return rawArgsText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    return rawArgsText.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Unquote).ToArray();
                 }
-                if (values.Count > 0) return values.ToArray();
+                if (values.Count > 0) return values.Select(Unquote).ToArray();
             } catch (JsonException ex) {
                 // 非标准 JSON 交给原来的拆分路径，由命令自己报错并给出正确写法。
                 Diag.WriteLine($"[SLASH-ARGS] 参数不是合法 JSON，回退空格拆分: {ex.Message}");
             }
         }
-        return raw.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return raw.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Unquote).ToArray();
     }
 }

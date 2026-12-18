@@ -67,6 +67,30 @@ public sealed class AdvisorCommandTest {
         output.Should().Contain("顾问模式：已禁用");
     }
 
+    [Fact]
+    public async Task Execute_QuotedOff_ClearsAdvisorModel() {
+        var service = new Mock<IAdvisorService>();
+        var (cmd, context, _) = Arrange(arguments: "\"off\"", service: service);
+
+        await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        service.Verify(s => s.ClearAdvisorModel(), Times.Once, "shell 风格引号包围的 off 也应关闭顾问模式");
+        service.Verify(s => s.SetAdvisorModel(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Execute_DashOption_RejectedInsteadOfSavedAsModel() {
+        var service = new Mock<IAdvisorService>();
+        var (cmd, context, _) = Arrange(arguments: "--bogus", service: service);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        service.Verify(s => s.SetAdvisorModel(It.IsAny<string>()), Times.Never,
+            "未知选项不能被当成顾问模型落盘");
+        output.Should().Contain("未知选项: --bogus");
+        output.Should().Contain("用法: /advisor <model-id>");
+    }
+
     [Theory]
     [InlineData("on")]
     [InlineData("enable")]

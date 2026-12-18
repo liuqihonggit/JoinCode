@@ -993,3 +993,29 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `/heapdump` 仍按既有单元测试契约忽略非帮助参数（仅 `--help`/`-h` 输出用法）。
 - 出现在第三段及之后的帮助旗标（如 `/mcp add name --help`）按该命令的业务参数处理，不属于顶层/子命令帮助范围。
 - 探针使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-batch23`），未触碰用户真实配置。
+
+## 23. 续批二十二（2026-12-18 随机深入走查：斜杠参数引号统一与 advisor 防误存）
+
+### 23.1 问题清单（178–180）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 178 | shell 风格外层引号只在少数命令里被剥离：`/env "PATH"` 过滤不到、`/effort "high"` `/vendor "list"` `/profile "list"` `/upgrade "check"` `/doctor "params"` 报无效参数、`/model "--help"` 不显示帮助反报未知模型、`/sampling "0.7" "2048"` 与 `/thinkback "2"` 解析失败、`/plan "status"` `/session "list"` `/tasks "list"` `/skills "list"` `/agents "list"` `/permissions "list"` 报未知操作、`/resume "id"` `/install "nodejs"` 把引号带进提示文本 | `ChatCommandBase.GetNormalizedArgs` 统一对整串/还原文本执行 `Unquote`；`GetSplitArgs` 对每个拆出的 token 执行 `Unquote`，由共享参数入口一次收口，不再逐命令补丁 |
+| 179 | `Unquote` 只检查首尾字符：`"set" "openai"` 这类两个独立带引号参数会被误当成一对引号剥成 `set" "openai` | 收紧 `Unquote`：仅当首尾引号之间不存在同种引号时才剥离；新增边界回归用例 |
+| 180 | 模型目录为空时 `/advisor --bogus` 把未知选项 `--bogus` 当作顾问模型保存并启用；`/advisor "off"` 此前也会把 `"off"` 当模型名写入 | 问题 178 修复引号后 `"off"` 正常关闭；`AdvisorCommand` 增加前导 `-` 选项拒绝，输出未知选项与用法，不调用 `SetAdvisorModel` |
+
+### 23.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 共享参数入口统一去外层引号 | `GetNormalizedArgs` / `GetSplitArgs` 及全部斜杠命令 | ✅ | 隔离 `probe-appdata-batch26` 桥探针：`/effort "high"` → `推理力度: high (全面，广泛测试)`；`/vendor "list"` → `=== 可用供应商 ===`；`/profile "list"` → `=== 可用 Profile ===`；`/install "nodejs"` → `即将安装: nodejs` 且后续提示无引号；`/env "PATH"` 命中 PATH；`/sampling "0.7" "2048"` → `采样参数已更新: 温度 0.70, 最大 Token 2048`；`/resume "nonexistent-xyz"` → `未找到匹配的会话：'nonexistent-xyz'`；`/doctor "params"` → `[可调参数] 全部域 1127 项`；`/upgrade "check"` 正常进入检查更新 |
+| 分段参数命令去引号 | Plan / Session / Tasks / Skills / Agents / Permissions / Model 等 | ✅ | 桥探针：`/plan "status"` → `=== 计划模式状态 ===`；`/session "list"` `/tasks "list"` `/skills "list"` `/agents "list"` `/permissions "list"` 均进入对应列表/选择流程；`/model "--help"` → `用法: /model [list|model-id|default|info]`；`/model "gpt-4"` 报 `未知模型: gpt-4`（不再带引号）；`/config get "theme"` `/theme "light"` 保持正常 |
+| 引号边界收紧 | `Unquote` + `SlashArgSplitTests` | ✅ | `GetNormalizedArgs_QuotedWholeText_ShouldStripShellQuotes`、`GetNormalizedArgs_SingleQuotedWholeText_ShouldStripShellQuotes`、`GetNormalizedArgs_TwoSeparatelyQuotedTokens_ShouldNotMangleBoundary`、`GetSplitArgs_QuotedTokens_ShouldStripShellQuotes`、`SamplingCommandTest.Execute_QuotedTokens_StripsQuotesAndUpdates` 全部通过 |
+| `/advisor` 防误存 | `AdvisorCommand` + `AdvisorCommandTest` | ✅ | 桥探针：`/advisor "--bogus"` → `未知选项: --bogus` + `用法: /advisor <model-id>（/advisor off 关闭）`；`/advisor "off"` → `顾问模式：已禁用`；`Execute_QuotedOff_ClearsAdvisorModel`、`Execute_DashOption_RejectedInsteadOfSavedAsModel` 通过 |
+| 回归测试 | 本批全部 | ✅ | `Composition.Tests` 1713/1713；`Host.Tests` 1591/1591；JoinCode Debug 编译 0 警告 0 错误；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致` |
+
+### 23.3 未验证路径 / 残余风险
+
+- 交互式 TUI 真实按键输入未在本次 headless 会话中走查，验证入口为 `jcc slash_call` 与单元测试。
+- `slash_call` 传 `{"args":""}` 时实际参数串是 JSON 原文（正常空参调用应为 `{}` 或不传），本批未改动该调用形态。
+- 探针使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-batch25` / `probe-appdata-batch26`），未触碰用户真实配置；探针间接拉起的 `jcchub.exe`（PID 53640）已结束。

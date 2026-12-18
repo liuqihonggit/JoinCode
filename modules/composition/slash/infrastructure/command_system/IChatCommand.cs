@@ -211,6 +211,10 @@ public abstract class ChatCommandBase : IChatCommand {
     protected bool RejectUnexpectedArguments(ChatCommandContext context) {
         var args = GetNormalizedArgs(context);
         if (string.IsNullOrWhiteSpace(args)) return false;
+        if (IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            return true;
+        }
 
         var message = $"未知参数: {args}。用法: {Usage}（不接受参数）";
         ChatCommandErrorTelemetry.RecordMessage("RejectUnexpectedArguments", message);

@@ -29,6 +29,11 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
+        if (ChatCommandBase.IsHelpFlag(args)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("默认 AI 分析代码库生成规则；/init quick 生成骨架配置");
+            return ChatCommandResult.Continue();
+        }
         var isQuick = args is "quick" or "q" || IsQuickModeFromJson(args);
 
         // 只有 quick/q（或 JSON mode=quick）与空参是合法入口；`/init --bad` 这类拼错参数

@@ -16,6 +16,11 @@ public sealed class ResetConfigCommand : ChatCommandBase {
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var rawArgs = ChatCommandBase.GetNormalizedArgs(context).Trim();
+        if (ChatCommandBase.IsHelpFlag(rawArgs)) {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("重置范围: all, auth, settings, trust, onboarding；非交互场景需加 --yes");
+            return ChatCommandResult.Continue();
+        }
         // TASK214 — 破坏性操作先确认：TUI/交互 CLI 走 context.Confirm；非交互（管道/MCP）无回答通道时
         // 明确拒绝并给 --yes 逃逸口，不再"一条命令静默清空 auth.yml + 删 onboarding 标记"。
         var force = rawArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries)

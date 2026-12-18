@@ -40,6 +40,19 @@ public sealed class HelpFlagCommandTests {
         "permissions" => new PermissionsCommand(),
         "exit" => new ExitCommand(),
         "env" => new EnvCommand(),
+        "version" => new VersionCommand(),
+        "context" => new ContextCommand(),
+        "usage" => new UsageCommand(),
+        "history" => new HistoryCommand(),
+        "files" => new FilesCommand(),
+        "summary" => new SummaryCommand(),
+        "status" => new StatusCommand(),
+        "clear" => new ClearCommand(),
+        "trust" => new TrustCommand(),
+        "upgrade" => new UpgradeCommand(),
+        "reset-config" => new ResetConfigCommand(),
+        "init" => new InitCommand(),
+        "doctor" => new DoctorCommand(),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -77,6 +90,19 @@ public sealed class HelpFlagCommandTests {
     [InlineData("permissions", "用法: /permissions [list|add|remove|clear|workspace|pending] [args]")]
     [InlineData("exit", "用法: /exit")]
     [InlineData("env", "用法: /env [filter]")]
+    [InlineData("version", "用法: /version")]
+    [InlineData("context", "用法: /context")]
+    [InlineData("usage", "用法: /usage")]
+    [InlineData("history", "用法: /history")]
+    [InlineData("files", "用法: /files")]
+    [InlineData("summary", "用法: /summary")]
+    [InlineData("status", "用法: /status")]
+    [InlineData("clear", "用法: /clear")]
+    [InlineData("trust", "用法: /trust [list|add|remove|clear]")]
+    [InlineData("upgrade", "用法: /upgrade [check|force|download|apply|auto]")]
+    [InlineData("reset-config", "用法: /reset-config [all|auth|settings|trust|onboarding] [--yes]")]
+    [InlineData("init", "用法: /init [quick]")]
+    [InlineData("doctor", "用法: /doctor [params [域] [页码]]")]
     public async Task Execute_HelpFlag_ShowsUsageWithoutSideEffect(string commandName, string expectedUsage) {
         var context = CommandTestHarness.CreateContext(CommandTestHarness.CreateServices(), arguments: "--help");
 

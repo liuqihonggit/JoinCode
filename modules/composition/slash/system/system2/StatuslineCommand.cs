@@ -37,7 +37,8 @@ public sealed class StatuslineCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             TerminalHelper.WriteLine("状态栏: 已禁用");
         } else if (args == "format" || args.StartsWith("format ", StringComparison.Ordinal)) {
-            await HandleFormatAsync(configService, rawArgs["format".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
+            var formatValue = ChatCommandBase.Unquote(rawArgs["format".Length..].Trim());
+            await HandleFormatAsync(configService, formatValue, context.CancellationToken).ConfigureAwait(false);
         } else if (!string.IsNullOrEmpty(args)) {
             // 拼错的子命令不能静默显示状态（例如 formatting 曾被当成 format + 模板）
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");

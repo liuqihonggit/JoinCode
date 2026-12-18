@@ -24,12 +24,13 @@ public sealed partial class GenerateCommand : ChatCommandBase {
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         Diag.WriteLine($"[GenerateCommand] ExecuteAsync entry, Arguments='{context.Arguments}'");
-        if (ChatCommandBase.IsHelpFlag(ChatCommandBase.GetNormalizedArgs(context))) {
+        var description = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
+        if (ChatCommandBase.IsHelpFlag(description)) {
             TerminalHelper.WriteLine($"用法: {Usage}");
             TerminalHelper.WriteLine("示例: /generate 创建一个 Hello World 程序");
             return ChatCommandResult.Continue();
         }
-        if (string.IsNullOrWhiteSpace(context.Arguments)) {
+        if (string.IsNullOrWhiteSpace(description)) {
             _logger?.LogWarning("请提供代码描述，例如: /generate 创建一个Hello World程序");
             TerminalHelper.WriteLine("请提供代码描述，例如: /generate 创建一个Hello World程序");
             Diag.WriteLine("[GenerateCommand] returning Continue (no args)");
@@ -40,7 +41,7 @@ public sealed partial class GenerateCommand : ChatCommandBase {
         TerminalHelper.WriteLine("正在生成代码...");
 
         try {
-            var result = await context.GetCommandServices().CodeService.GenerateCodeAsync(context.Arguments, context.CancellationToken).ConfigureAwait(false);
+            var result = await context.GetCommandServices().CodeService.GenerateCodeAsync(description, context.CancellationToken).ConfigureAwait(false);
 
             // 与 /analyze 同一类空响应：不要只让用户看到「生成代码失败」而无从排查。
             if (string.IsNullOrWhiteSpace(result)

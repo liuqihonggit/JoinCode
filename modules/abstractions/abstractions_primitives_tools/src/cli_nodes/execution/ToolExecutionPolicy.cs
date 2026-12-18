@@ -90,7 +90,14 @@ public static class ToolExecutionClassText {
     /// <param name="resolution">执行语义解析结果。</param>
     /// <returns>形如 <c>\n执行位：bounded 2m｜…</c>。</returns>
     public static string DescriptionSuffix(ToolExecutionResolution resolution) =>
-        "\n执行位：" + ModelLabel(resolution);
+        "\n执行位：" + ModelLabel(resolution) + AllBackgroundHint();
+
+    /// <summary>全后台模式的启动方式提示 —— 静态执行位只作为等待建议，不改变后台启动事实。</summary>
+    /// <returns>全后台时返回提示；关闭时为空串。</returns>
+    public static string AllBackgroundHint() =>
+        FeatureFlagCatalog.GetBool("AllBackground")
+            ? "\n启动方式：后台（立即返回 task_id；需要结果用 tool_task_wait，不会无限阻塞）"
+            : string.Empty;
 
     /// <summary>把执行语义后缀追加到已有描述，供基础工具和动态 MCP 工具共用。</summary>
     /// <param name="description">原描述，可空。</param>
@@ -106,7 +113,7 @@ public static class ToolExecutionClassText {
     public static string AppendLabelToDescription(string? description, string? executionLabel) =>
         string.IsNullOrWhiteSpace(executionLabel)
             ? description ?? string.Empty
-            : (description ?? string.Empty) + "\n执行位：" + executionLabel;
+            : (description ?? string.Empty) + "\n执行位：" + executionLabel + AllBackgroundHint();
 }
 
 /// <summary>

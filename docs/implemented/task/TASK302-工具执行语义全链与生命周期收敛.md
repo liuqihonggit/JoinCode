@@ -1,14 +1,14 @@
 # TASK302 — 工具执行语义全链可见与生命周期收敛
 
 - 状态：implemented（2026-12-18）
-- 上游：[ADR 0220](../adr/component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)、[ADR 0173](../adr/component_strategy/0173-tool-execution-semantics-registry.md)
+- 上游：[ADR 0220](../adr/component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)、[ADR 0221](../adr/architecture/0221-all-background-admission-and-bounded-wait-hook.md)、[ADR 0173](../adr/component_strategy/0173-tool-execution-semantics-registry.md)、[TASK304](TASK304-万物皆后台与有界等待钩子.md)
 - 背景：TASK303（初版）只覆盖了配置、组目录和部分测试路径，模型真实请求链路的三个 Provider、动态 MCP、CLI `-h`、`/tools` 与 GUI 字段没有全部接通；backend 同步完成还存在“Pending 文本 + Completed 状态”的竞态。
 
 ## 1. 范围
 
 | 做 | 不做 | 理由 |
 |---|---|---|
-| 打开三个 Provider 的原生 `tools` 描述链路 | 重写 637 条执行位配置 | 本轮补“可见面”，配置事实源不变 |
+| 打开三个 Provider 的原生 `tools` 描述链路 | 重写 638 条执行位配置 | 本轮补“可见面”，配置事实源不变 |
 | 补齐动态 MCP / CLI `-h` / `/tools` / `McpToolSyncBridge` | 为每个 MCP 服务单独登记 | 动态集合走 `unregistered` 兜底 |
 | 增加 `ToolInfo.ExecutionLabel` 可读文案 | 改 `ToolInfo.Execution` 机器记号契约 | 一个机器字段 + 一个展示字段 |
 | 修复 backend 同步完成竞态 | 改 bounded 的“到期不杀”语义 | 竞态只在返回值/状态，不改变执行所有权 |
@@ -59,7 +59,7 @@ resources/prompts/sections/tools/tools.yml
 **门禁**：
 
 - `Verify-FeatureFlagCatalog.py`：`13 开关 / 6 阈值 / 1127 参数 / 97 TUI 参数`，exit 0。
-- `Verify-ToolExecutionPolicy.py`：13 组 637 工具，`unregistered = bounded 120s`，exit 0。
+- `Verify-ToolExecutionPolicy.py`：13 组 638 工具，`unregistered = bounded 120s`，exit 0。
 - `Verify-PromptYamlConsistency.py`：88 个 yml 通过，exit 0。
 - `Verify-LineEndings.py`：索引文本全部 LF，exit 0。
 

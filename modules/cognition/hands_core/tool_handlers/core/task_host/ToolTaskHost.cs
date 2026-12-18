@@ -33,7 +33,8 @@ public sealed class ToolTaskHost : IToolTaskHost {
         _tasks[taskId] = entry;
 
         // 任务引用存进条目：既保证异常可观察，又不需要丢弃赋值（JCC 禁止 fire-and-forget 的裸调用）。
-        entry.Completion = RunAsync(entry, execute);
+        // Task.Run 保证 Start 立即返回：工具实现即使在第一个 await 前做 CPU 工作，也不会卡住调用线程。
+        entry.Completion = Task.Run(() => RunAsync(entry, execute));
         _logger?.LogDebug("[ToolTaskHost] 委托执行 {TaskId} {Tool}", taskId, options.ToolName);
         return new ToolTaskHandle(taskId, entry.Completion);
     }

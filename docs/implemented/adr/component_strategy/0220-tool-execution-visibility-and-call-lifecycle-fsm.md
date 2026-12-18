@@ -1,6 +1,6 @@
 # 0220. 工具执行位可见化与调用生命周期状态机
 
-- 状态：accepted（2026-12-18 更新：模型可见面全通道补齐、生命周期状态机收敛；TASK302 验收）
+- 状态：accepted（2026-12-18 更新：模型可见面全通道补齐、生命周期状态机收敛；TASK302 验收。全后台默认准入见 [ADR 0221](../architecture/0221-all-background-admission-and-bounded-wait-hook.md) / TASK304）
 - 日期：2026-12-18
 - 决策者：用户（口径：AI 必须能事前知道每个工具是前台还是后台，前台有卡住的风险、后台没有；并同意把工具执行改造为状态机）
 - 关联：[ADR 0173](0173-tool-execution-semantics-registry.md)（执行位注册表，本文的上游）、[ADR 0217](../architecture/0217-react-loop-perception-state.md)（ReAct 感知状态，同款轻量状态机写法）、[ADR 0198](../architecture/0198-background-status-digest-and-await-gate-validation.md)（后台投影）、[ADR 0165](../architecture/0165-everything-is-background-query-identity.md)（万物皆后台）
@@ -9,6 +9,8 @@
 ## 1. 行为流程图（先看用户遇到什么）
 
 ### 1.1 一次工具调用怎么走
+
+> `JCC_ALL_BACKGROUND` 默认开启时，业务工具一律走 `Offloaded`；下图描述的是 control 控制面与开关关闭时的静态执行位路径。全后台准入和 `tool_task_wait` 见 ADR 0221。
 
 ```mermaid
 flowchart TD

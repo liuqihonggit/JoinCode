@@ -115,7 +115,9 @@ public sealed partial class QueryEngine {
         // 开关关闭时显式走旧路径，保证行为可回退；开关只控制 QueryEngine 的接线，不影响 ToolTaskHost 的托管。
         var lifecycle = JccFeatureFlags.ToolLifecycleEnabled ? new ToolCallLifecycle() : null;
 
-        if (resolution.Execution is ToolExecutionClass.Control or ToolExecutionClass.Sync) {
+        // 控制面必须保持前台：tool_task_* 是查询/取消后台任务的唯一入口，不能自己再被后台化。
+        if (resolution.Execution is ToolExecutionClass.Control
+            || (!_allBackground && resolution.Execution is ToolExecutionClass.Sync)) {
             if (lifecycle is null)
                 return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
             return await InvokeForegroundAsync(request, lifecycle, cancellationToken).ConfigureAwait(false);
@@ -131,17 +133,12 @@ public sealed partial class QueryEngine {
             return await InvokeForegroundAsync(request, lifecycle, cancellationToken).ConfigureAwait(false);
         }
 
-        // DSG058：启动时一次性提取等待对象，后续摘要/列表/完成回执共用同一个身份；
-        // 提取失败返回 null 键，展示回退工具名，绝不跨来源错误合并。
-        var (subject, waitKey) = WaitTarget.FromToolCall(request.ToolName, request.Arguments);
-        if (lifecycle is not null) {
-            lifecycle.Admit(resolution.Execution is ToolExecutionClass.Backend
-                ? ToolCallOperation.AdmitOffloaded
-                : ToolCallOperation.AdmitForeground);
-        }
-        var handle = host.Start(
-            new ToolTaskStartOptions(request.ToolName, groupId ?? string.Empty, options?.SessionId, subject, waitKey, lifecycle),
-            innerToken => InvokeToolAsync(request, innerToken));
+        var handle = StartHostedExecution(request, options, groupId, lifecycle, resolution, host);
+
+        // 万物皆后台：非控制面工具的默认路径都是“启动即返回”，只给一个很短的完成捕获窗口。
+        if (_allBackground)
+            return await AwaitEagerBackgroundResultAsync(handle, host, request, options, lifecycle, cancellationToken)
+                .ConfigureAwait(false);
 
         if (resolution.Execution is ToolExecutionClass.Backend) {
             // backend 是"起即后台"，与预算无关：只记全局托管数，不进按组超预算率（否则那组会是 1/0）
@@ -157,6 +154,42 @@ public sealed partial class QueryEngine {
         var waitStarted = Stopwatch.GetTimestamp();
         return await AwaitBoundedResultAsync(request, options, handle, host, resolution, groupId, lifecycle, waitStarted, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 启动托管执行 —— DSG058 的等待目标只在这里提取一次，前台/后台共用同一个身份。
+    /// </summary>
+    private ToolTaskHandle StartHostedExecution(
+        ToolCallRequest request, QueryOptions? options, string? groupId,
+        ToolCallLifecycle? lifecycle, ToolExecutionResolution resolution, IToolTaskHost host) {
+        var (subject, waitKey) = WaitTarget.FromToolCall(request.ToolName, request.Arguments);
+        if (lifecycle is not null) {
+            lifecycle.Admit(_allBackground || resolution.Execution is ToolExecutionClass.Backend
+                ? ToolCallOperation.AdmitOffloaded
+                : ToolCallOperation.AdmitForeground);
+        }
+        return host.Start(
+            new ToolTaskStartOptions(request.ToolName, groupId ?? string.Empty, options?.SessionId, subject, waitKey, lifecycle),
+            innerToken => InvokeToolAsync(request, innerToken));
+    }
+
+    /// <summary>
+    /// 全后台模式的短结果捕获窗口 —— 只等一个很小预算；超时立即返回 task_id，不再无限等待。
+    /// </summary>
+    private async Task<ToolResult> AwaitEagerBackgroundResultAsync(
+        ToolTaskHandle handle, IToolTaskHost host, ToolCallRequest request, QueryOptions? options,
+        ToolCallLifecycle? lifecycle, CancellationToken cancellationToken) {
+        try {
+            return await handle.Completion.WaitAsync(_allBackgroundEagerWait, cancellationToken).ConfigureAwait(false);
+        } catch (TimeoutException) {
+            BackgroundEventMetrics.RecordToolTaskOffloaded();
+            ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
+            return BuildPendingResult(lifecycle, handle.TaskId, request.ToolName,
+                $"后台已启动，前台仅捕获 {_allBackgroundEagerWait.TotalMilliseconds:F0}ms");
+        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+            host.TryCancel(handle.TaskId);
+            throw;
+        }
     }
 
     /// <summary>
@@ -326,7 +359,7 @@ public sealed partial class QueryEngine {
                         [{toolName}] 已转入后台执行（task_id: {taskId}，{reason}）。
                         这次调用尚未产生结果，**不是失败**，不要重复发起同一调用。
                         它会继续跑，完成后最终结果会自动送回给你 —— 不必主动轮询，可以先去处理别的事。
-                        确实要现在就等它：tool_task_output task_id="{taskId}"（默认阻塞等待）。
+                        确实要现在就等它：tool_task_wait task_id="{taskId}"（有界泵送，不会无限阻塞）。
                         不想等了：tool_task_cancel task_id="{taskId}"。到期不会自动终止它。
                         """
                 }

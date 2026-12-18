@@ -133,13 +133,16 @@ public sealed class QueryEngineExecutionClassTests {
         }
     }
 
-    private static QueryEngine CreateEngine(IQueryService queryService, Mock<IToolRegistry> registry, IServiceProvider provider) {
+    private static QueryEngine CreateEngine(
+        IQueryService queryService, Mock<IToolRegistry> registry, IServiceProvider provider, bool allBackground = false) {
         var kernel = new Mock<IChatClient>();
         kernel.Setup(k => k.GetChatCompletionService()).Returns(queryService);
         return new QueryEngine(
             kernel.Object,
             registry.Object,
-            Microsoft.Extensions.Options.Options.Create(new QueryEngineConfig()),
+            Microsoft.Extensions.Options.Options.Create(new QueryEngineConfig {
+                AllBackground = allBackground
+            }),
             serviceProvider: provider,
             logger: NullLogger<QueryEngine>.Instance);
     }
@@ -199,6 +202,25 @@ public sealed class QueryEngineExecutionClassTests {
         Assert.Equal(ToolResultState.Completed, result.State);
         Assert.Equal("already-done", result.GetFirstText());
         Assert.Null(result.BackgroundTaskId);
+    }
+
+    [Fact]
+    public async Task AllBackground_SlowToolReturnsPendingWithinBoundedEagerWindow() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                FakeToolTaskHost.BlockingExecution(ct));
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("slow_bounded")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost), allBackground: true);
+        var result = await RunSingleToolAsync(engine, "slow_bounded");
+
+        Assert.Equal(ToolResultState.Pending, result.State);
+        Assert.NotNull(result.BackgroundTaskId);
+        Assert.Equal(1, fakeHost.StartCount);
+        fakeHost.CancelAll();
     }
 
     [Fact]

@@ -39,7 +39,8 @@ public static class ToolsSection {
                 + string.Join(Environment.NewLine, direct.Select(line => "   - " + line)));
         }
 
-        items.Add(SectionResources.Block("tools", "execution_legend"));
+        items.Add(SectionResources.Block("tools",
+            JccFeatureFlags.AllBackgroundEnabled ? "execution_legend_all_background" : "execution_legend"));
         AddAlwaysRegisteredTools(items, registry.All, policy);
 
         if (declared.Contains("bash")) {

@@ -1,9 +1,16 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/tools：68 项
+# parameters/tools：69 项
 schema_version: 1
 
 parameters:
+  - key: ToolTaskToolHandlers.DefaultPumpMilliseconds
+    env: JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_PUMP_MILLISECONDS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: tools
+    description: "tool_task_wait 单次泵送窗口（毫秒）；超时只返回进度，不阻塞前台"
   - key: GitHubApiClient.MaxRateLimitRetries
     env: JCC_PARAM_GIT_HUB_API_CLIENT_MAX_RATE_LIMIT_RETRIES
     type: int

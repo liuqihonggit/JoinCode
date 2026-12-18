@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/cognition：192 项
+# parameters/cognition：193 项
 schema_version: 1
 
 parameters:
@@ -60,6 +60,13 @@ parameters:
     fail_safe: true
     group: cognition
     description: "死进程对账宽限（活跃毫秒）— 避免与正常注销收尾竞态"
+  - key: PerceptionSession.LongTaskPumpIntervalMs
+    env: JCC_PARAM_PERCEPTION_SESSION_LONG_TASK_PUMP_INTERVAL_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: cognition
+    description: "长任务自检泵送间隔（毫秒，默认 1 小时）— 要求诚实汇报、检查主任务偏差、写记忆并回溯历史"
   - key: CacheBreakDetector.CacheEvictionRelativeThreshold
     env: JCC_PARAM_CACHE_BREAK_DETECTOR_CACHE_EVICTION_RELATIVE_THRESHOLD
     type: double

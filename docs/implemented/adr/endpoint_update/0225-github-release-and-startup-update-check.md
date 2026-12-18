@@ -19,10 +19,11 @@
 
 ### D1. GitHub Release workflow（`.github/workflows/release.yml` + 共用 `aot-publish.yml`）
 
-- 触发：push tag `v*`，或 `workflow_dispatch`（输入 tag）；tag 只接受 `vX.Y.Z`（纯数字三段，不接受后缀）。
-- 三段 job：**preflight**（解析/校验 `vX.Y.Z` → version；`git merge-base --is-ancestor <tag> origin/main` 要求 tag 提交在 main 祖先链上；**版本吻合闸门**：`dotnet msbuild modules/apps/cli/JoinCode.csproj -getProperty:Version -getProperty:VersionPrefix -getProperty:VersionSuffix` 求值 jcc 版本，要求 `VersionSuffix` 为空且 `Version == tag 去 v 的 X.Y.Z`，否则 preflight 失败、build/publish 不运行）→ **build**（调用 reusable workflow `.github/workflows/aot-publish.yml`，`with_hub=true`、`verify=release`、`version=<tag 去 v>`；verify=release 精确比对 `jcc --version` 输出与 tag，允许 4 段 `.0`）→ **publish**（`needs: [preflight, build]`；下载 artifact、生成 manifest、`gh release create/upload`）。build 失败不会进入 publish，不产生半成品 Release。
+- **单一版本源**：仓库根 `version.props` 的 `VersionPrefix`（`Directory.Build.props` 与 `native_tui/Directory.Build.props` 都 `<Import>` 它）是唯一版本变量；MSBuild 求值即 jcc 版本（`Version` / `VersionPrefix`），`jcc --version`、manifest、tag 全部从它派生。改版本只改这一处。
+- 触发：push tag `v*`（必须等于 `VersionPrefix`），或 `workflow_dispatch`（`tag` 可选：留空 = 按 `VersionPrefix` 自动生成 `vX.Y.Z`；填写则必须等于它）；tag 只接受 `vX.Y.Z`（纯数字三段，不接受后缀）。
+- 三段 job：**preflight**（`dotnet msbuild modules/apps/cli/JoinCode.csproj -getProperty:Version -getProperty:VersionPrefix -getProperty:VersionSuffix` 读 `version.props` 求值 → 要求 `VersionSuffix` 为空且 `Version == VersionPrefix` → 解析/派生 tag（dispatch 留空自动 `v$VersionPrefix`）→ 版本吻合闸门 `tag 去 v == VersionPrefix`，不吻合 preflight 失败、build/publish 不运行；`git merge-base --is-ancestor <tag> origin/main` 要求 tag 提交在 main 祖先链上）→ **build**（调用 reusable workflow `.github/workflows/aot-publish.yml`，`with_hub=true`、`verify=release`、`version=<VersionPrefix>`；verify=release 精确比对 `jcc --version` 输出与 tag，允许 4 段 `.0`）→ **publish**（`needs: [preflight, build]`；下载 artifact、生成 manifest、`gh release create/upload`，`--target $GITHUB_SHA` 把自动生成的 tag 钉在被测提交）。build 失败不会进入 publish，不产生半成品 Release。
 - 共用：`aot-publish.yml`（`workflow_call`）是 AOT 构建 + 验证的唯一实现——`daily-aot-publish.yml` 的 `jcc-aot` / `jccgui-aot` / `jcc-rtr` 矩阵与 `release.yml` 都调它（`mode=aot|rtr`、`verify=full|release|none`、`measure_startup`、`retention_days` 参数化），不再维护两份 `dotnet publish` 参数。
-- 构建：NativeAOT `win-x64` 的 `jcc.exe` 与 `jcchub.exe`（`-p:Version=<tag 去 v>`，全部程序集版本随之更新），去掉 pdb/xml。
+- 构建：NativeAOT `win-x64` 的 `jcc.exe` 与 `jcchub.exe`（`-p:Version=<version.props 的 VersionPrefix>`，全部程序集版本随之更新），去掉 pdb/xml。
 - 生成 `manifest.json`（`UpdateManifest` 格式：`latestVersion` / `channel` / `releases[{version, downloadUrl, sha256, sizeBytes, releaseNotes, publishedAt}]`），`downloadUrl` 用相对名 `jcc.exe`（相对清单所在 Release 资产路径解析）。
 - 同一 Release 上传 `jcc.exe`、`jcchub.exe`、`manifest.json`；已存在则 `gh release upload --clobber`（幂等重跑）。
 

@@ -84,16 +84,22 @@ Output: `artifacts/bin/JoinCode/Release/net10.0/jcc.exe`
 
 ### Release
 
-Pushing a `v*` tag (on a commit that is already on `main`) runs `.github/workflows/release.yml`:
-preflight (version must be `vX.Y.Z` and **match the jcc version declared by `Directory.Build.props`
-`VersionPrefix`** — a mismatch fails the release; tag must be a `main` ancestor) → build (calls
-`.github/workflows/aot-publish.yml`, the same AOT build + verification used by `daily-aot-publish`,
-and `jcc --version` must equal the tag) → publish. NativeAOT `jcc.exe` + `jcchub.exe` and an
-update `manifest.json` are attached to a GitHub Release; build failures never produce a release.
+The single source of truth for the release version is `version.props` (`VersionPrefix`), imported
+by both the root `Directory.Build.props` and `native_tui/Directory.Build.props`. Bump that one
+value, merge to `main`, then run the **Release** workflow (`workflow_dispatch`; leave `tag` empty
+to auto-generate `vX.Y.Z` from `VersionPrefix`). Alternatively push a matching `vX.Y.Z` tag on a
+`main` commit yourself — the preflight gate fails the release if the tag does not equal
+`version.props`' `VersionPrefix`.
+
+The workflow (`release.yml`) runs preflight (version gate + tag must be a `main` ancestor) →
+build (calls `.github/workflows/aot-publish.yml`, the same AOT build + verification used by
+`daily-aot-publish`, and `jcc --version` must equal the tag) → publish. NativeAOT `jcc.exe` +
+`jcchub.exe` and an update `manifest.json` are attached to a GitHub Release; build failures never
+produce a release.
 
 ```powershell
-git tag v1.2.3
-git push origin v1.2.3
+# after editing version.props:
+git tag v1.2.3 && git push origin v1.2.3   # optional manual path; must equal VersionPrefix
 ```
 
 On startup, `jcc` checks `releases/latest/download/manifest.json` in the background once per

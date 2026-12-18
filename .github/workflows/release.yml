@@ -1,6 +1,8 @@
 name: Release (GitHub Release + Update Manifest)
 
-# ADR 0225 — tag v* 触发：preflight（版本解析 + tag 必须是 main 祖先）
+# ADR 0225 — 单一版本源：仓库根 version.props 的 VersionPrefix（经 MSBuild 求值即 jcc 版本）。
+#   push tag v*（必须等于 VersionPrefix）或 workflow_dispatch（tag 留空 = 按 VersionPrefix 自动生成 vX.Y.Z）
+#   → preflight（读 version.props + 校验/派生 tag + tag 必须是 main 祖先）
 #   → build（调用 reusable aot-publish.yml，与 daily-aot-publish 共用同一套 AOT 构建+验证）
 #   → publish（build 成功才下载产物、生成 manifest.json、gh release create/upload）。
 # 客户端默认从 https://github.com/<owner>/<repo>/releases/latest/download/manifest.json 读取清单做自更新。
@@ -11,8 +13,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.2.3) — 已存在则覆盖上传资产'
-        required: true
+        description: '可选：vX.Y.Z。留空=按 version.props 的 VersionPrefix 自动生成 tag；填写则必须等于 VersionPrefix'
+        required: false
         type: string
 
 permissions:
@@ -44,46 +46,56 @@ jobs:
         with:
           global-json-file: 'global.json'
 
-      - name: Resolve and validate version
+      - name: Read jcc version (version.props single source)
+        id: repo
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $raw = dotnet msbuild modules/apps/cli/JoinCode.csproj -nologo -getProperty:Version -getProperty:VersionPrefix -getProperty:VersionSuffix
+          if ($LASTEXITCODE -ne 0) { Write-Error 'dotnet msbuild 读取 jcc 版本失败'; exit 1 }
+          $ms = $raw | ConvertFrom-Json
+          $version = "$($ms.Properties.Version)".Trim()
+          $prefix = "$($ms.Properties.VersionPrefix)".Trim()
+          $suffix = "$($ms.Properties.VersionSuffix)".Trim()
+          if ($suffix) {
+            Write-Error "jcc 版本带 VersionSuffix（$version）— 发布只接受纯 X.Y.Z，请去掉 VersionSuffix"
+            exit 1
+          }
+          if ($version -ne $prefix -or $version -notmatch '^\d+\.\d+\.\d+$') {
+            Write-Error "version.props 求值异常：Version=$version VersionPrefix=$prefix（期望 X.Y.Z）"
+            exit 1
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "[OK] jcc 版本（version.props）= $version"
+
+      - name: Resolve tag and require tag version == jcc version
         id: version
         shell: pwsh
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_TAG: ${{ inputs.tag }}
+          REPO_VERSION: ${{ steps.repo.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = if ($env:EVENT_NAME -eq 'workflow_dispatch') { $env:INPUT_TAG } else { $env:REF_NAME }
+          if ($env:EVENT_NAME -eq 'workflow_dispatch') {
+            $tag = if ("$($env:INPUT_TAG)".Trim()) { "$($env:INPUT_TAG)".Trim() } else { "v$($env:REPO_VERSION)" }
+          } else {
+            $tag = $env:REF_NAME
+          }
           $tag = "$tag".Trim()
           if ($tag -notmatch '^v?(\d+\.\d+\.\d+)$') {
             Write-Error "非法 tag '$tag' — 期望 vX.Y.Z（纯数字三段版本，不带后缀）"
             exit 1
           }
           $version = $Matches[1]
+          if ($version -ne $env:REPO_VERSION) {
+            Write-Error "版本错位：tag=$version ≠ jcc 版本（version.props VersionPrefix）=$($env:REPO_VERSION) — 请改 version.props 后重试，不要单独改 tag"
+            exit 1
+          }
           "tag=v$version" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
-          Write-Host "tag=v$version version=$version"
-
-      - name: Require tag version == jcc version (Directory.Build.props)
-        shell: pwsh
-        env:
-          EXPECTED_VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $raw = dotnet msbuild modules/apps/cli/JoinCode.csproj -nologo -getProperty:Version -getProperty:VersionPrefix -getProperty:VersionSuffix
-          if ($LASTEXITCODE -ne 0) { Write-Error 'dotnet msbuild 读取 jcc 版本失败'; exit 1 }
-          $ms = $raw | ConvertFrom-Json
-          $repoVersion = "$($ms.Properties.Version)".Trim()
-          $suffix = "$($ms.Properties.VersionSuffix)".Trim()
-          if ($suffix) {
-            Write-Error "jcc 版本带 VersionSuffix（$repoVersion）— 发布 tag 只接受纯 X.Y.Z，请去掉 VersionSuffix"
-            exit 1
-          }
-          if ($repoVersion -ne $env:EXPECTED_VERSION) {
-            Write-Error "版本错位：tag=$($env:EXPECTED_VERSION) ≠ jcc 版本（Directory.Build.props VersionPrefix）=$repoVersion — 请先同步版本号再打 tag"
-            exit 1
-          }
-          Write-Host "[OK] tag 版本与 jcc 版本吻合: $repoVersion"
+          Write-Host "[OK] tag 版本与 jcc 版本吻合: tag=v$version jcc=$($env:REPO_VERSION)"
 
       - name: Require tag commit on main
         shell: pwsh
@@ -185,6 +197,7 @@ jobs:
             gh release create $tag @assets `
               --title "JoinCode $version" `
               --notes "JoinCode $version — NativeAOT win-x64 (jcc.exe + jcchub.exe) 与自更新清单 manifest.json。" `
+              --target "$env:GITHUB_SHA" `
               --latest
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }

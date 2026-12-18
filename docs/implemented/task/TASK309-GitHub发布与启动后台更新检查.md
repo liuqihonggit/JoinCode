@@ -22,7 +22,8 @@
 |---|---|---|---|
 | `.github/workflows/aot-publish.yml`（workflow_call：publish + verify + artifact）被 `daily-aot-publish.yml`（矩阵 jcc-aot/jccgui-aot/jcc-rtr）与 `release.yml` 共用 | GitHub Actions | 是 | 是：YAML 解析通过（reusable inputs 9 项；两调用方 `with` 键全部命中且 required 齐全；矩阵+reusable 与调用 job 允许关键字名称均核对）；未在 GitHub 真实触发（本地无法） |
 | `release.yml` 三段 job：preflight（version + tag 必须 main 祖先）→ build（needs preflight，调 reusable）→ publish（needs 两者，下载 artifact → manifest → gh release） | GitHub Actions | 是 | 是：YAML 解析 3 jobs；preflight 的版本正则本地验证（仅 `vX.Y.Z` 纯数字通过，main/v1.2/带后缀拒绝）；`git merge-base --is-ancestor` 语义用本仓 HEAD~1 vs origin/main 实测 exit=0（当前 w2 HEAD 未合入 main → 预期拒绝）；manifest 生成脚本本地实测 JSON 合法且 releases 为数组 |
-| **版本吻合闸门**：preflight 用 `dotnet msbuild JoinCode.csproj -getProperty:Version/VersionPrefix/VersionSuffix` 求值 jcc 版本（`Directory.Build.props` VersionPrefix），要求无 VersionSuffix 且 == tag；aot-publish `verify=release` 再精确比对 `jcc --version`（允许 4 段 `.0`） | release preflight / aot-publish verify | 是 | 是：本地跑闸门脚本——`EXPECTED_VERSION=1.0.0` → exit 0「tag 版本与 jcc 版本吻合: 1.0.0」；`EXPECTED_VERSION=9.9.9` → exit 1「版本错位：tag=9.9.9 ≠ jcc 版本（Directory.Build.props VersionPrefix）=1.0.0」；`EXPECTED_VERSION=1.0` → exit 1；顺带修正 MSBuild 会把环境变量 `VERSION` 当同名属性覆盖的问题（改名 EXPECTED_VERSION/TARGET_VERSION） |
+| **单一版本源 `version.props`**：根 `Directory.Build.props` 与 `native_tui/Directory.Build.props` 都 `<Import>` 仓库根 `version.props` 的 `VersionPrefix`（+ `VersionSuffix` 条件） | 全仓所有工程（jcc / NativeTui.Host / native_tui / native_gui） | 是 | 是：`dotnet msbuild <4 个工程> -getProperty:Version/VersionPrefix/VersionSuffix` 全部求值 `1.0.0 / 1.0.0 / ""`；`-p:Version=9.9.9` 覆盖生效；`CI_BUILD=true BUILD_NUMBER=42` 时 `Version=1.0.0-ci-42`、`VersionSuffix=ci-42` 仍生效；`Build-AllDomains` 239 项目通过；`jcc.exe --version` = `JoinCode v1.0.0.0` |
+| **版本吻合闸门 + 自动 tag**：preflight 读 `version.props` 求值；`workflow_dispatch` 的 tag 可选（留空=由 VersionPrefix 自动生成 `vX.Y.Z`），push tag/显式输入必须等于 VersionPrefix；aot-publish `verify=release` 再精确比对 `jcc --version`（允许 4 段 `.0`）；`gh release create --target $GITHUB_SHA` | release preflight / aot-publish verify / publish | 是 | 是：本地原样抽 preflight 两段脚本跑 6 例——read-version `1.0.0` OK；dispatch 空 tag → 输出 `tag=v1.0.0 version=1.0.0` OK；dispatch `v1.0.0` OK；dispatch `v2.0.0` → exit 1「版本错位：tag=2.0.0 ≠ jcc 版本（version.props VersionPrefix）=1.0.0」；push tag `v1.0.0` OK；push tag `v1.0.1` → exit 1「版本错位」 |
 | `JccEndpointsResolver.UpdateManifestUrl` → latest release manifest | 默认 `UpdateSourceConfig` / `/upgrade` / 启动检查 | 是 | 是：`JccEndpointsTest.UpdateManifestUrl_Default_...` 通过 |
 | `UpdateSourceConfigResolver`（env > settings > 默认） | `UpgradeService` / `UpdateStartupCheck` | 是 | 是：`UpdateSourceConfigTests` 新增 3 条（settings 生效/环境变量覆盖/默认值）通过 |
 | `UpgradeService` 懒加载更新源（settings 接线） | DI `/upgrade`、手动更新 | 是 | 是：真机 `slash_call /upgrade check`（settings 配 local 源）输出 `最新版本: 99.0.0` / `有新版本可用!`；`download` 下载完成 + SHA256 校验通过；`apply` 安装成功且副本 exe sha 与清单一致 |
@@ -36,6 +37,9 @@
 ## 3. 改动文件
 
 ```
+version.props（新增, 单一版本源）
+Directory.Build.props
+native_tui/Directory.Build.props
 .github/workflows/aot-publish.yml（新增, reusable）
 .github/workflows/daily-aot-publish.yml
 .github/workflows/release.yml
@@ -78,6 +82,13 @@ docs/reference/params.md / env-vars.md / modules.md（重新生成）
 
 **门禁**：`Verify-FeatureFlagCatalog.py` OK（17 开关 / 6 阈值 / 1134 参数）；`Verify-EnvCatalog.py` OK（156 项）；`Verify-AdrNumbering.py` OK（220 个 ADR）；`Sync-OrgReferenceDocs.py --check` OK；`Gen-UserReferenceDocs.py --check` OK（重新生成 env-vars.md 后）；`Verify-NoLockPrimitives.py` OK；`Verify-NoBareTaskCompletionSource.py` OK；`Verify-ExplicitOrder.py` OK；`Verify-PartCatalog.py` / `Verify-Capabilities.py` / `Verify-NodeConsistency.py` / `Verify-BuildCoverage.py` / `Verify-ConstClassification.py` OK（`Verify-ServiceClassification.py` 提示 typed=1060 高于基线 1059 — 非本次改动引入，退出码 0）。
 
+**单一版本源与发布闸门（本地复查）**：
+
+- `dotnet msbuild <JoinCode / NativeTui.Host / NativeTui.Core / NativeGui.Host> -getProperty:Version -getProperty:VersionPrefix -getProperty:VersionSuffix` → 四个工程均 `1.0.0 / 1.0.0 / ""`（证明 native_tui 已共用根 `version.props`）。
+- `-p:Version=9.9.9 -p:VersionPrefix=9.9.9` 覆盖仍生效；`CI_BUILD=true BUILD_NUMBER=42` → `Version=1.0.0-ci-42, VersionSuffix=ci-42`。
+- preflight 两段脚本原样抽出实跑：read-version → `[OK] jcc 版本（version.props）= 1.0.0`；dispatch 空 tag → `tag=v1.0.0 version=1.0.0`；dispatch `v1.0.0` OK；dispatch `v2.0.0` → exit 1「版本错位：tag=2.0.0 ≠ jcc 版本（version.props VersionPrefix）=1.0.0」；push tag `v1.0.0` OK；push tag `v1.0.1` → exit 1「版本错位」。
+- `Build-AllDomains.ps1` 全仓（含 native_tui / native_gui）239 项目通过；`jcc.exe --version` 输出 `JoinCode v1.0.0.0`（exit 0）。
+
 **真机**（Debug 构建 `artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`；隔离 `JCC_APP_DATA_FOLDER=.xxx/update-acceptance/app*`）：
 
 1. 首次启动提示（local 源、manifest 99.0.0，默认 autoUpdate=false）：`jcc -p hi` → exit=10，stderr 末行 `ℹ 发现新版本 99.0.0 — 运行 /upgrade 更新`；`.xxx/update-acceptance/appA/update-check.json` = `{"lastCheckedAt":"2026-12-18T17:34:04.8297166+00:00"}`。
@@ -89,7 +100,8 @@ docs/reference/params.md / env-vars.md / modules.md（重新生成）
 
 **未验证路径（如实披露）**：
 
-- `.github/workflows/release.yml` / `aot-publish.yml` / `daily-aot-publish.yml` 未在 GitHub 真实触发（需 push tag `v*` / 等定时）；仅本地校验 YAML 结构（输入键、required、表达式配对）、版本正则、`git merge-base --is-ancestor` 语义、reusable 调用约束与 manifest 生成脚本。
+- `.github/workflows/release.yml` / `aot-publish.yml` / `daily-aot-publish.yml` 未在 GitHub 真实触发（需 push tag `v*` 或 workflow_dispatch / 等定时）；仅本地校验 YAML 结构（输入键、required、表达式配对）、版本正则、`version.props` 求值、preflight 脚本模拟（6 例）、`git merge-base --is-ancestor` 语义、reusable 调用约束与 manifest 生成脚本。
+- “workflow_dispatch 留空 tag 自动生成 vX.Y.Z + `gh release create --target $GITHUB_SHA`” 未在 GitHub 实跑（逻辑已在 preflight 脚本模拟验证；gh 的 target 参数沿用 gh CLI 既有能力）。
 - 默认 GitHub 清单地址的真实网络拉取未在本机打通（本机无公网 Release 资产）；以 `UpdateManifestUrl_Default_...` 单测 + local 源真机覆盖。
 - TUI 真机通过重定向 + `JCC_FORCE_TTY=1` 驱动，末态 exit=210 为 stdin EOF 退出（非提示路径失败）。
 

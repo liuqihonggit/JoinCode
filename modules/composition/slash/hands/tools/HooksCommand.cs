@@ -148,12 +148,18 @@ public sealed class HooksCommand : ChatCommandBase {
         IHookConfigurationManager? hookManager,
         string args,
         CancellationToken ct) {
+        var parts = args.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 2 && ChatCommandBase.IsHelpFlag(parts[1])) {
+            TerminalHelper.WriteLine("用法: /hooks add <event> <command>");
+            TerminalHelper.WriteLine("示例: /hooks add PreToolUse 'echo 检查权限'");
+            TerminalHelper.WriteLine($"支持的事件: {SupportedEvents}");
+            return ChatCommandResult.Continue();
+        }
         if (hookManager is null) {
             TerminalHelper.WriteLine("Hook 配置管理器未初始化");
             return ChatCommandResult.Continue();
         }
 
-        var parts = args.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 3) {
             TerminalHelper.WriteLine("用法: /hooks add <event> <command>");
             TerminalHelper.WriteLine("示例: /hooks add PreToolUse 'echo 检查权限'");
@@ -195,12 +201,18 @@ public sealed class HooksCommand : ChatCommandBase {
         IHookConfigurationManager? hookManager,
         string args,
         CancellationToken ct) {
+        var parts = args.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 2 && ChatCommandBase.IsHelpFlag(parts[1])) {
+            TerminalHelper.WriteLine("用法: /hooks remove <event> <command>");
+            TerminalHelper.WriteLine("示例: /hooks remove PreToolUse 'echo 检查权限'");
+            TerminalHelper.WriteLine($"支持的事件: {SupportedEvents}");
+            return ChatCommandResult.Continue();
+        }
         if (hookManager is null) {
             TerminalHelper.WriteLine("Hook 配置管理器未初始化");
             return ChatCommandResult.Continue();
         }
 
-        var parts = args.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2) {
             TerminalHelper.WriteLine("用法: /hooks remove <event> <command>");
             TerminalHelper.WriteLine("示例: /hooks remove PreToolUse 'echo 检查权限'");
@@ -248,6 +260,11 @@ public sealed class HooksCommand : ChatCommandBase {
         // 这里拿到的是完整参数串（含 test），按 3 段拆才能把 event 与可选 matcher 分开；
         // 旧写法 split 2 会把 "PreToolUse x" 整串当事件，Usage 声明的 matcher 永远无法使用
         var parts = args.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 2 && ChatCommandBase.IsHelpFlag(parts[1])) {
+            TerminalHelper.WriteLine("用法: /hooks test <event> [matcher]");
+            TerminalHelper.WriteLine($"支持的事件: {SupportedEvents}");
+            return ChatCommandResult.Continue();
+        }
         if (parts.Length < 2) {
             TerminalHelper.WriteLine("用法: /hooks test <event> [matcher]");
             return ChatCommandResult.Continue();

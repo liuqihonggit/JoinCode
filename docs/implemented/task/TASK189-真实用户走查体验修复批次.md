@@ -956,7 +956,7 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 
 ## 22. 续批二十一（2026-12-18 帮助旗标全覆盖与开关/配置引号收口，待发 PR）
 
-### 22.1 问题清单（170–176）
+### 22.1 问题清单（170–177）
 
 | # | 问题 | 处理 |
 |---|------|------|
@@ -967,6 +967,7 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 | 174 | `/heapdump` `/buddy` `/share` `/stickers` `/desktop` `/peers` `/code-index` `/extra-usage` 的帮助旗标报未知参数或直接执行业务 | 无参命令改用 `RejectUnexpectedArguments`（`/heapdump` 保留既有「忽略其他参数」契约，仅识别帮助旗标）输出统一用法 |
 | 175 | `/mcp` `/hooks` `/worktree` `/diff` `/bridge` `/chrome` `/mobile` `/ide` `/room` `/diag` `/debuglog` `/rate-limit-options` 的帮助旗标报未知操作/未知参数/进入服务检查或交互流程；多个子命令入口（如 `/mcp remove --help`）会访问配置存储或连接服务 | 各命令在服务/存储/IO 访问前识别顶层帮助旗标输出用法；`/mcp` add/remove/reconnect/enable/disable 与 `/hooks list` 子命令帮助同样短路；子命令词与 `/bridge` `/chrome` `/mobile` `/ide` `/room` 参数去外层引号 |
 | 176 | 帮助旗标覆盖不完整，无法保证后续新增命令延续同一体验 | `HelpFlagCommandTests` 表驱动扩展至 84 个命令，统一断言 `--help` 返回用法且不出现「失败:」；`Verify-SlashCommandPolicies.py` 97 命令对账通过 |
+| 177 | `/mcp add --help` 走红色缺参错误样式，`/hooks add/remove/test --help` 走缺参提示或直接进入测试输出，`/worktree list/status/create/remove/cleanup --help` 报红色未知参数/未知选项 | `/mcp` 与 `/hooks` 子命令在缺参检查前识别帮助旗标并输出普通用法与示例；`/worktree` 新增 `WriteSubCommandHelp` 按子命令回用法，全部无配置/服务访问 |
 
 ### 22.2 验收（真实输出）
 
@@ -977,6 +978,7 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 | 自由文本/查询命令帮助与引号 | Rewind / PrivacySettings / ReleaseNotes / Copy / Tools / BridgeKick / InstallGitHubApp | ✅ | 桥探针：`/rewind --help` → `用法: /rewind [last|<n>|all]` + 三行目标说明；`/privacy-settings --help` `/release-notes --help` `/copy --help` `/tools --help` `/bridge-kick --help` `/install-github-app --help` 均首行输出各自 `用法:`；`/copy "code"` 正常进入复制流程并输出 `没有可复制的 AI 消息` |
 | 无参命令统一帮助 | Heapdump / Buddy / Share / Stickers / Desktop / Peers / CodeIndex / ExtraUsage | ✅ | 桥探针：`/heapdump --help` `/buddy --help` `/share --help` `/stickers --help` `/desktop --help` `/peers --help` `/code-index --help` `/extra-usage --help` 均输出 `用法: /<name>`；`/extra-usage` 正常输出 `额外用量:` 与今日/累计统计；`HeapdumpCommandTest.Execute_IgnoresArguments_AlwaysRendersDiagnostics` 保持通过 |
 | 子命令/服务命令帮助 | Mcp / Hooks / Worktree / Diff / Bridge / Chrome / Mobile / Ide / Room / Diag / DebugLog / RateLimit | ✅ | 桥探针：`/mcp --help` `/hooks --help` `/worktree --help` `/diff --help` `/bridge --help` `/chrome --help` `/mobile --help` `/ide --help` `/room --help`（输出用法 + 聊天室帮助）`/diag --help` `/debuglog --help` `/rate-limit-options --help` 均首行输出 `用法:`；`/mcp remove --help` → `用法: /mcp ...` + `示例: /mcp remove myserver -s project`；`/mcp add --help` `/mcp reconnect --help` `/mcp enable --help` `/hooks list --help` 均回用法不触达配置/服务；`/diff files` 仍正常输出 `=== 变更文件 ===` |
+| 子命令帮助收口 | Mcp / Hooks / Worktree 子命令 | ✅ | 桥探针：`/mcp add --help` → 普通 `用法:` + 示例；`/hooks add --help` `/hooks remove --help` `/hooks test --help` 均输出 `用法: /hooks ...` 与支持事件；`/worktree list/status/create/remove/cleanup --help` 分别输出对应子命令 `用法:`，无红色报错、无服务访问 |
 | 回归测试 | 本批全部 | ✅ | `Composition.Tests` 1706/1706；`Host.Tests` 1591/1591；JoinCode Debug 编译 0 警告 0 错误；`Verify-SlashCommandPolicies.py` → `[OK] 斜杠命令对账通过: 97 个命令 / 100 个参数，help/node/策略与源码一致`；`Gen-UserReferenceDocs.py --check` → `[OK] 参考页与源码一致` |
 
 ### 22.3 提交记录（续批二十一，累积待发 PR）
@@ -988,7 +990,6 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 
 ### 22.4 未验证路径 / 残余风险
 
-- `/worktree list --help` 与 `/hooks add --help` 仍走子命令缺参提示（输出含 `用法:`，无副作用），未单独为子命令加精细帮助。
-- `/mcp add --help` 走既有 `WriteAddServerUsage()`（红色用法文本），信息完整但样式与普通帮助略有差异。
 - `/heapdump` 仍按既有单元测试契约忽略非帮助参数（仅 `--help`/`-h` 输出用法）。
+- 出现在第三段及之后的帮助旗标（如 `/mcp add name --help`）按该命令的业务参数处理，不属于顶层/子命令帮助范围。
 - 探针使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-batch23`），未触碰用户真实配置。

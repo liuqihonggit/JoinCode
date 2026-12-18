@@ -163,13 +163,13 @@ public sealed class McpCommand : ChatCommandBase {
     }
 
     private static async Task AddServerAsync(ChatCommandContext context, string[] args) {
-        if (args.Length < 3) {
-            WriteAddServerUsage();
-            return;
-        }
-        if (ChatCommandBase.IsHelpFlag(args[1])) {
+        if (args.Length >= 2 && ChatCommandBase.IsHelpFlag(args[1])) {
             TerminalHelper.WriteLine("用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]");
             TerminalHelper.WriteLine("示例: /mcp add myserver npx my-mcp-server -t stdio -s user");
+            return;
+        }
+        if (args.Length < 3) {
+            WriteAddServerUsage();
             return;
         }
 

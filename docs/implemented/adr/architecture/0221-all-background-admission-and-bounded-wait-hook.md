@@ -74,6 +74,7 @@ stateDiagram-v2
 | `JCC_TOOL_LIFECYCLE_FSM` | `true` | 单次调用生命周期状态机；关闭回退旧版分支 |
 | `QueryEngineConfig.AllBackground` | `true` | 宿主级覆盖；测试/兼容场景可显式 false |
 | `QueryEngineConfig.AllBackgroundEagerWaitMs` | `50` | 后台启动后的短捕获窗口；超时立即返回 `task_id` |
+| `QueryEngineConfig.ControlToolBudgetMs` | `2000` | 控制面硬超时；超时立即结束前台等待，不再挂住循环 |
 | `ToolTaskToolHandlers.DefaultPumpMilliseconds` | `1000` | `tool_task_wait` 单次泵送窗口 |
 | `ToolTaskToolHandlers.DefaultWaitMilliseconds` | `30000` | `tool_task_wait` 总等待上界（不是前台无界等待） |
 

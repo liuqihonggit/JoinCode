@@ -48,6 +48,12 @@ public record QueryEngineConfig {
     public int AllBackgroundEagerWaitMs { get; init; } = 50;
 
     /// <summary>
+    /// 控制面工具的硬超时（毫秒）—— 控制面允许前台执行，但不允许无限挂住。
+    /// </summary>
+    [Range(100, 60000)]
+    public int ControlToolBudgetMs { get; init; } = 2000;
+
+    /// <summary>
     /// 是否启用思考模式
     /// </summary>
     public bool EnableThinkingMode { get; init; } = false;

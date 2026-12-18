@@ -120,7 +120,8 @@ public sealed partial class QueryEngine {
             || (!_allBackground && resolution.Execution is ToolExecutionClass.Sync)) {
             if (lifecycle is null)
                 return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
-            return await InvokeForegroundAsync(request, lifecycle, cancellationToken).ConfigureAwait(false);
+            var controlBudget = resolution.Execution is ToolExecutionClass.Control ? _controlToolBudget : (TimeSpan?)null;
+            return await InvokeForegroundAsync(request, lifecycle, controlBudget, cancellationToken).ConfigureAwait(false);
         }
 
         var host = _serviceProvider?.GetService<IToolTaskHost>();
@@ -130,7 +131,8 @@ public sealed partial class QueryEngine {
             WarnMissingToolTaskHostOnce(request.ToolName, resolution);
             if (lifecycle is null)
                 return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
-            return await InvokeForegroundAsync(request, lifecycle, cancellationToken).ConfigureAwait(false);
+            var fallbackBudget = resolution.Execution is ToolExecutionClass.Control ? _controlToolBudget : (TimeSpan?)null;
+            return await InvokeForegroundAsync(request, lifecycle, fallbackBudget, cancellationToken).ConfigureAwait(false);
         }
 
         var handle = StartHostedExecution(request, options, groupId, lifecycle, resolution, host);
@@ -243,12 +245,19 @@ public sealed partial class QueryEngine {
     /// 让"前台等"也留下 <c>[TOOL-STATE]</c> 轨迹（ADR 0220）。
     /// </summary>
     private async Task<ToolResult> InvokeForegroundAsync(
-        ToolCallRequest request, ToolCallLifecycle lifecycle, CancellationToken cancellationToken) {
+        ToolCallRequest request, ToolCallLifecycle lifecycle, TimeSpan? budget, CancellationToken cancellationToken) {
         lifecycle.Admit(ToolCallOperation.AdmitForeground);
         try {
-            var result = await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
+            var invocation = InvokeToolAsync(request, cancellationToken);
+            var result = budget is { } hardBudget
+                ? await invocation.WaitAsync(hardBudget, cancellationToken).ConfigureAwait(false)
+                : await invocation.ConfigureAwait(false);
             lifecycle.TryComplete(result, DateTimeOffset.UtcNow);
             return result;
+        } catch (TimeoutException) {
+            lifecycle.TryFail(null, "控制面工具超过硬超时", DateTimeOffset.UtcNow);
+            throw new TimeoutException(
+                $"控制面工具 {request.ToolName} 超过硬超时 {budget?.TotalMilliseconds:F0}ms，已结束前台等待");
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             lifecycle.TryCancel(null, DateTimeOffset.UtcNow);
             throw;

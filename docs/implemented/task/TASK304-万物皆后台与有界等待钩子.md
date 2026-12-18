@@ -21,6 +21,7 @@
 | `ToolTaskHost.Start` `Task.Run` | 所有业务工具 | ✅ | ✅ `ToolTaskHostTests` |
 | `tool_task_wait` 控制面工具 | `ToolTaskToolHandlers` / system 组 | ✅ | ✅ `Wait_RunningTask_ReturnsProgressAfterOnePumpWithoutError` |
 | `tool_task_output` 默认非阻塞 | 旧调用方 | ✅ | ✅ 既有输出用例 |
+| `ControlToolBudgetMs` 控制面硬超时 | `QueryEngine.InvokeForegroundAsync` | ✅ | ✅ `QueryEngineExecutionClassTests` 13 通过 |
 | 提示词全后台图例 | `ToolsSection` | ✅ | ✅ `Brain.Prompts.Tests` |
 | 工具描述启动方式 | 基础工具 / MCP 描述 | ✅ | ✅ Provider 测试 + 全仓编译 |
 
@@ -47,7 +48,7 @@ modules/tools/cli_nodes/groups/system/help.txt
 
 ## 4. 验收记录
 
-**编译**：`Build-AllDomains.ps1 -Changed` 升级全仓，239 个项目通过，用时 00:12.99（首次 01:46.37）。
+**编译**：`Build-AllDomains.ps1 -Changed` 全仓契约面通过 239 个项目（首次 01:46.37）；控制面超时增量编译 1 个项目通过。
 
 **测试**（全量）：
 

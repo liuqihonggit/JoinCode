@@ -18,6 +18,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private readonly Lazy<ToolExecutionPolicy> _executionPolicy;
     private readonly bool _allBackground;
     private readonly TimeSpan _allBackgroundEagerWait;
+    private readonly TimeSpan _controlToolBudget;
 
     /// <summary>收尾前必达事件回灌上限 — 防止感知事件把循环永久卡在收尾前。</summary>
     private static readonly int MaxPerceptionMustDeliverRounds = FeatureFlagCatalog.GetInt("PerceptionSession.MaxMustDeliverRounds");
@@ -59,7 +60,8 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             LazyThreadSafetyMode.ExecutionAndPublication);
         _allBackground = _config.AllBackground && JccFeatureFlags.AllBackgroundEnabled;
         _allBackgroundEagerWait = TimeSpan.FromMilliseconds(Math.Max(0, _config.AllBackgroundEagerWaitMs));
-        Diag.WriteLine($"[TOOL-STATE] allBackground={_allBackground} eagerWaitMs={_config.AllBackgroundEagerWaitMs}");
+        _controlToolBudget = TimeSpan.FromMilliseconds(Math.Max(100, _config.ControlToolBudgetMs));
+        Diag.WriteLine($"[TOOL-STATE] allBackground={_allBackground} eagerWaitMs={_config.AllBackgroundEagerWaitMs} controlBudgetMs={_config.ControlToolBudgetMs}");
     }
 
     /// <summary>

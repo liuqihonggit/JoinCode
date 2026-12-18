@@ -67,6 +67,8 @@ public sealed class QueryEngineExecutionClassTests {
 
         public bool HasPendingNotifications => !_items.IsEmpty;
 
+        public int PendingCount => _items.Count;
+
         public void Enqueue(string? parentAgentId, string notificationXml) => _items.Enqueue((parentAgentId, notificationXml));
 
         public void EnqueueNotice(
@@ -588,6 +590,8 @@ public sealed class QueryEngineExecutionClassTests {
 
         public bool TryCancel(string taskId) => false;
 
+        public ToolTaskHandle? TryRestart(string taskId) => null;
+
         public int CancelSession(string sessionId) => 0;
     }
 
@@ -641,6 +645,8 @@ public sealed class QueryEngineExecutionClassTests {
             _cancelled.Add(taskId);
             return true;
         }
+
+        public ToolTaskHandle? TryRestart(string taskId) => null;
 
         public int CancelSession(string sessionId) => 0;
 

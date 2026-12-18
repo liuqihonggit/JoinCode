@@ -218,11 +218,13 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
 
     private async Task ReconnectWithBackoffAsync(string clientId, string transportType) {
         var reconnectCts = _reconnectCts.Setup(clientId);
+        NetworkReconnectMetrics.LoopStarted();
 
         try {
             for (var attempt = 1; attempt <= MaxReconnectAttempts; attempt++) {
                 if (reconnectCts.IsCancellationRequested) return;
 
+                NetworkReconnectMetrics.AttemptStarted();
                 _logger.LogInformation(
                     "远程客户端 {ClientId} 重连尝试 {Attempt}/{Max} (Transport={TransportType})",
                     clientId, attempt, MaxReconnectAttempts, transportType);
@@ -230,16 +232,19 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
                 try {
                     await ReconnectClientAsync(clientId, reconnectCts.Token).ConfigureAwait(false);
 
+                    NetworkReconnectMetrics.Succeeded();
                     _logger.LogInformation("远程客户端 {ClientId} 重连成功", clientId);
                     return;
                 } catch (OperationCanceledException) {
                     return;
                 } catch (Exception ex) {
+                    NetworkReconnectMetrics.AttemptFailed();
                     _logger.LogWarning(ex,
                         "远程客户端 {ClientId} 重连尝试 {Attempt} 失败",
                         clientId, attempt);
 
                     if (attempt == MaxReconnectAttempts) {
+                        NetworkReconnectMetrics.GaveUp();
                         _logger.LogError("远程客户端 {ClientId} 在 {Max} 次重连后仍然失败，放弃重连",
                             clientId, MaxReconnectAttempts);
                         return;
@@ -253,6 +258,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
                 }
             }
         } finally {
+            NetworkReconnectMetrics.LoopEnded();
             _reconnectCts.Cleanup(clientId, reconnectCts);
         }
     }

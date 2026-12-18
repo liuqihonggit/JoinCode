@@ -40,6 +40,11 @@ public interface IAgentNotificationQueue {
     /// 是否有待处理通知
     /// </summary>
     bool HasPendingNotifications { get; }
+
+    /// <summary>
+    /// 待处理通知总条数（跨全部目标桶）— 看门狗据邮箱深度判断积压程度。
+    /// </summary>
+    int PendingCount { get; }
 }
 
 /// <summary>

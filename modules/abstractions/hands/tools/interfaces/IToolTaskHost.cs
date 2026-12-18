@@ -30,9 +30,26 @@ public enum ToolTaskStatus {
 /// <param name="Subject">等待对象的人读主题（如 <c>等 CI PR#738</c>）；null 表示未提取，展示回退工具名。</param>
 /// <param name="WaitKey">等待对象的机读键；同一目标的多路等待共享同一键，null 表示不参与分组。</param>
 /// <param name="Lifecycle">调用生命周期状态机；null 时由宿主新建并直接进入 <c>Offloaded</c>（ADR 0220）。</param>
+/// <param name="ProgressSink">工具进度汇点；宿主把执行体进度写入任务快照，看门狗按最后进度判断是否停滞。</param>
 public sealed record ToolTaskStartOptions(
     string ToolName, string GroupId, string? SessionId, string? Subject = null, string? WaitKey = null,
-    ToolCallLifecycle? Lifecycle = null);
+    ToolCallLifecycle? Lifecycle = null, ToolTaskProgressSink? ProgressSink = null);
+
+/// <summary>
+/// 工具进度汇点 — 执行体通过网关回调写入，宿主把它投影到任务快照；
+/// 用 Volatile 读写，避免进度上报与看门狗读取互相等待。
+/// </summary>
+public sealed class ToolTaskProgressSink {
+    private Action<ToolProgressData>? _handler;
+
+    /// <summary>绑定宿主条目；重复绑定以后写者为准。</summary>
+    /// <param name="handler">进度处理函数。</param>
+    public void Attach(Action<ToolProgressData> handler) => Volatile.Write(ref _handler, handler);
+
+    /// <summary>上报一条进度；未绑定宿主时静默丢弃。</summary>
+    /// <param name="progress">工具进度。</param>
+    public void Report(ToolProgressData progress) => Volatile.Read(ref _handler)?.Invoke(progress);
+}
 
 /// <summary>
 /// 托管调用的句柄：<see cref="TaskId"/> 给模型/用户看，<see cref="Completion"/> 给调用方决定"等不等"。
@@ -70,6 +87,18 @@ public sealed record ToolTaskSnapshot(
     /// 等待对象的机读键（DSG058）— 同一目标的多路等待共享同一键；空值表示不参与跨来源分组。
     /// </summary>
     public string? WaitKey { get; init; }
+
+    /// <summary>最后一次工具进度上报时间；null 表示工具没有上报进度。</summary>
+    public DateTimeOffset? LastProgressAt { get; init; }
+
+    /// <summary>最后一次工具进度文本；用于看门狗展示“卡在哪一步”。</summary>
+    public string? ProgressMessage { get; init; }
+
+    /// <summary>最后一次完整进度；看门狗据此读取 shell taskId / MCP status 等证据。</summary>
+    public ToolProgressData? LastProgress { get; init; }
+
+    /// <summary>第几次尝试（首次=1，看门狗只读任务自动重启后递增；ADR 0225）。</summary>
+    public int Attempt { get; init; } = 1;
 }
 
 /// <summary>
@@ -100,6 +129,14 @@ public interface IToolTaskHost {
 
     /// <summary>取消一个仍在执行的任务；已终态返回 false。</summary>
     bool TryCancel(string taskId);
+
+    /// <summary>
+    /// 重启一个仍在执行的任务：先按取消终态收尾旧任务，再用同一启动上下文与执行体启动新条目（ADR 0225）。
+    /// <para>只供看门狗对只读类卡住任务做受限自动恢复；未知句柄、已终态或宿主未保留执行体时返回 null。</para>
+    /// </summary>
+    /// <param name="taskId">要重启的任务句柄。</param>
+    /// <returns>新任务句柄；不可重启时返回 null。</returns>
+    ToolTaskHandle? TryRestart(string taskId);
 
     /// <summary>会话收尾：取消该会话全部在跑任务并清表，返回取消数量。</summary>
     int CancelSession(string sessionId);

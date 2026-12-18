@@ -62,6 +62,30 @@ public sealed class ToolTaskHostTests {
     }
 
     [Fact]
+    public async Task Start_ProgressSink_UpdatesSnapshotHeartbeat() {
+        var sink = new ToolTaskProgressSink();
+        var completion = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var handle = host.Start(
+            new ToolTaskStartOptions("write", "file", "session-a", ProgressSink: sink),
+            _ => completion.Task);
+
+        sink.Report(new ToolProgressData {
+            ProgressType = "write_progress",
+            ToolUseId = "call-1",
+            Message = "已写入 50%",
+        });
+        var snapshot = host.TryGet(handle.TaskId);
+
+        Assert.NotNull(snapshot);
+        Assert.NotNull(snapshot.LastProgressAt);
+        Assert.Equal("已写入 50%", snapshot.ProgressMessage);
+
+        completion.SetResult(Text("done"));
+        await handle.Completion;
+    }
+
+    [Fact]
     public async Task Start_WithExternalLifecycle_CompletesSameInstance() {
         var lifecycle = new ToolCallLifecycle();
         lifecycle.Admit(ToolCallOperation.AdmitOffloaded);
@@ -171,6 +195,48 @@ public sealed class ToolTaskHostTests {
         Assert.Single(host.List("s2"));
         Assert.True(host.TryCancel(survivor.TaskId));
         _ = await survivor.Completion;
+    }
+
+    [Fact]
+    public async Task TryRestart_RunningTask_CancelsOldAndStartsNewAttempt() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var attempts = 0;
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handle = host.Start(
+            new ToolTaskStartOptions("read_file", "file", "session-a"),
+            async cancellationToken => {
+                if (Interlocked.Increment(ref attempts) == 1) {
+                    started.TrySetResult(true);
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                    return Text("不应到达");
+                }
+                return Text("restarted-ok");
+            });
+        await started.Task;
+
+        var restarted = host.TryRestart(handle.TaskId);
+
+        Assert.NotNull(restarted);
+        Assert.NotEqual(handle.TaskId, restarted.TaskId);
+        var result = await restarted.Completion;
+        Assert.Equal("restarted-ok", result.GetFirstText());
+        var oldSnapshot = Assert.IsType<ToolTaskSnapshot>(host.TryGet(handle.TaskId));
+        Assert.Equal(ToolTaskStatus.Cancelled, oldSnapshot.Status);
+        Assert.Equal(1, oldSnapshot.Attempt);
+        var newSnapshot = Assert.IsType<ToolTaskSnapshot>(host.TryGet(restarted.TaskId));
+        Assert.Equal(ToolTaskStatus.Completed, newSnapshot.Status);
+        Assert.Equal(2, newSnapshot.Attempt);
+    }
+
+    [Fact]
+    public async Task TryRestart_TerminalOrUnknown_ReturnsNull() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var handle = host.Start(new ToolTaskStartOptions("read_file", "file", "session-a"), _ => Task.FromResult(Text("ok")));
+        await handle.Completion;
+
+        Assert.Null(host.TryRestart(handle.TaskId));
+        Assert.Null(host.TryRestart("tooltask-unknown"));
+        Assert.Null(host.TryRestart(" "));
     }
 
     [Fact]

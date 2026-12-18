@@ -54,6 +54,8 @@ parts:
     type: McpToolRegistry.PendingConfirmationResolver
   - id: service/IRemoteClientManager
     type: McpToolRegistry.RemoteClientManager
+  - id: service/INetworkReconnectProbe
+    type: McpToolRegistry.McpReconnectProbe
   - id: service/IRemoteSyncMiddleware
     type: McpToolRegistry.RemoteClientLookupMiddleware
   - id: service/IRemoteSyncMiddleware

@@ -34,6 +34,9 @@ public sealed class TuiAskInteractionTests {
 
         /// <summary>固定待处理标记。</summary>
         public bool HasPendingNotifications => pending;
+
+        /// <summary>固定深度（本测试只关心是否有待处理）。</summary>
+        public int PendingCount => pending ? 1 : 0;
     }
 
     // ---- TuiAskBridge ----

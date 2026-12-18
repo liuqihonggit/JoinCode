@@ -593,9 +593,19 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         if (JccFeatureFlags.ToolWatchdogEnabled) {
             var suspectAfter = FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogSuspectMs");
             var escalateAfter = FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogEscalateMs");
+            var taskHost = _serviceProvider.GetService<IToolTaskHost>();
+            var lockProbe = _serviceProvider.GetService<ILockWaitProbe>();
+            var networkProbe = _serviceProvider.GetService<INetworkReconnectProbe>();
+            var recovery = BuildWatchdogRecovery(taskHost);
             sourceList.Add(new ToolTaskWatchdogSource(
-                _serviceProvider.GetService<IToolTaskHost>(), suspectAfter, escalateAfter));
-            Diag.WriteLine($"[PERCEPTION] tool-task-watchdog wired suspect={suspectAfter.TotalSeconds:F0}s escalate={escalateAfter.TotalSeconds:F0}s");
+                taskHost, suspectAfter, escalateAfter,
+                systemActuator: _serviceProvider.GetService<ISystemActuatorRegistry>(),
+                mailbox: _serviceProvider.GetService<IAgentNotificationQueue>(),
+                lockProbe: lockProbe,
+                networkProbe: networkProbe,
+                recovery: recovery));
+            Diag.WriteLine($"[PERCEPTION] tool-task-watchdog wired suspect={suspectAfter.TotalSeconds:F0}s escalate={escalateAfter.TotalSeconds:F0}s " +
+                $"lockProbe={lockProbe is not null} networkProbe={networkProbe is not null} recovery={recovery is not null}");
         }
         if (sourceList.Count == 0) {
             Diag.WriteLine("[PERCEPTION] skipped: no sources registered");
@@ -611,6 +621,20 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         bool MarkerPresent(string marker) => context.ChatHistory.Any(message =>
             message.Content?.Contains(marker, StringComparison.Ordinal) == true);
         return new PerceptionSession(sourceList, hasBackgroundDigest, MarkerPresent);
+    }
+
+    /// <summary>
+    /// 看门狗自动恢复装配 — 关闭开关或缺少任务宿主时返回 null（只给建议）；
+    /// 开启时只读类升级态可由恢复执行器取消并重启一次，并重新登记完成回灌（ADR 0225）。
+    /// </summary>
+    /// <param name="host">工具任务宿主。</param>
+    private ToolTaskRecoveryExecutor? BuildWatchdogRecovery(IToolTaskHost? host) {
+        if (host is null || !JccFeatureFlags.ToolWatchdogAutoRecoveryEnabled)
+            return null;
+
+        var maxAttempts = FeatureFlagCatalog.GetInt("PerceptionSession.WatchdogRecoveryMaxAttempts");
+        return new ToolTaskRecoveryExecutor(host, maxAttempts,
+            (restarted, toolName, sessionId) => ScheduleCompletionWake(restarted, host, toolName, sessionId));
     }
 
     /// <summary>

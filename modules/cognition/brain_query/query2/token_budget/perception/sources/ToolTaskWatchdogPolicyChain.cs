@@ -16,14 +16,18 @@ public interface IToolTaskWatchdogPolicy {
     ToolTaskWatchdogDecision Evaluate(ToolTaskSnapshot snapshot);
 }
 
-/// <summary>超过升级阈值 — 优先于 Suspect。</summary>
+/// <summary>超过升级阈值 — 优先于 Suspect。口径 = 活跃时长（ADR 0177/0224）。</summary>
 internal sealed class EscalateWatchdogPolicy(TimeSpan escalateAfter) : IToolTaskWatchdogPolicy {
     /// <inheritdoc />
     public ToolTaskWatchdogDecision Evaluate(ToolTaskSnapshot snapshot) =>
         snapshot.Elapsed >= escalateAfter ? ToolTaskWatchdogDecision.Escalate : ToolTaskWatchdogDecision.Healthy;
 }
 
-/// <summary>超过怀疑阈值 — 证据不足，先提示 AI 查进度。</summary>
+/// <summary>
+/// 超过怀疑阈值 — 证据不足，先提示 AI 查进度。
+/// <para>口径 = 活跃时长（<see cref="ToolTaskSnapshot.Elapsed"/>）。进度只作证据，不重置阈值：
+/// shell 进度定时器每秒上报心跳（无新输出时文本不变），若按 LastProgressAt 判停滞会被心跳刷成永不命中。</para>
+/// </summary>
 internal sealed class SuspectWatchdogPolicy(TimeSpan suspectAfter) : IToolTaskWatchdogPolicy {
     /// <inheritdoc />
     public ToolTaskWatchdogDecision Evaluate(ToolTaskSnapshot snapshot) =>
@@ -35,6 +39,8 @@ public sealed class ToolTaskWatchdogPolicyChain {
     private readonly IReadOnlyList<IToolTaskWatchdogPolicy> _policies;
 
     /// <summary>按阈值组装策略链。</summary>
+    /// <param name="suspectAfter">活跃时长怀疑阈值。</param>
+    /// <param name="escalateAfter">活跃时长升级阈值。</param>
     public ToolTaskWatchdogPolicyChain(TimeSpan suspectAfter, TimeSpan escalateAfter) {
         _policies = [
             new EscalateWatchdogPolicy(escalateAfter),

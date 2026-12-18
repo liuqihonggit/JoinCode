@@ -5,6 +5,8 @@ default: enabled
 parts:
   - id: service/IAgentNotificationQueue
     type: Infrastructure.Pipeline.AgentNotificationQueue
+  - id: service/ILockWaitProbe
+    type: AsyncFileLock.FileLockWaitProbe
   - id: service/IBatchDownloader
     type: Infrastructure.Network.Downloader.Coordinator.BatchDownloader
   - id: service/IClockService

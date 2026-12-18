@@ -169,6 +169,20 @@ public sealed class EngineSessionFactory {
     }
 
     /// <summary>
+    /// 启动 SessionToolMap 监控 — 它同时推进 IActiveRuntimeClock（ADR 0177）。
+    /// <para>宿主从未调用 IHost.StartAsync，托管服务不会自动启动；这里显式激活监控循环，
+    /// 否则活跃时钟恒为 0、ToolTaskHost 的后台任务 Elapsed 永远是 0s，看门狗阈值永不命中
+    /// （2026-12-19 真机 5 秒模拟暴露）。</para>
+    /// </summary>
+    private static async Task StartSessionToolMapMonitoringAsync(IServiceProvider services, CancellationToken cancellationToken) {
+        var monitor = services.GetService<Core.DependencyInjection.SessionToolMapMonitoringHostedService>();
+        if (monitor is null)
+            return;
+        await monitor.StartAsync(cancellationToken).ConfigureAwait(false);
+        Diag.WriteLine("[SESSION-TOOLMAP] monitoring started (active runtime clock advancing)");
+    }
+
+    /// <summary>
     /// 初始化运行期服务 — 同步模型配置、灌入持久化工作目录、启动模型拉取与配置热重载
     /// </summary>
     private static async Task InitializeRuntimeServicesAsync(
@@ -183,6 +197,7 @@ public sealed class EngineSessionFactory {
             await SeedWorkspaceDirectoriesAsync(services, fs, cancellationToken).ConfigureAwait(false);
             Core.DependencyInjection.ShellCapabilityInitializer.Initialize(
                 fs, services.GetService<ILogger<EngineSessionFactory>>());
+            await StartSessionToolMapMonitoringAsync(services, cancellationToken).ConfigureAwait(false);
         }
 
         if (!options.Skip.ModelFetch && !IsEnvSkipModelFetch())

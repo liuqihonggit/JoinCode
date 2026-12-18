@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **16** / 阈值 **6** / 参数 **1131** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **17** / 阈值 **6** / 参数 **1132** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -13,7 +13,7 @@
 | `abstractions` | 306 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 71 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
-| `cognition` | 195 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
+| `cognition` | 196 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 63 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 63 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
@@ -45,6 +45,7 @@
 | `AllBackground` | true | `JCC_ALL_BACKGROUND` | 所有业务工具后台启动；控制面 tool_task_* 仍前台；等待用 tool_task_wait |
 | `LongTaskPump` | true | `JCC_LONG_TASK_PUMP` | 长任务每小时自检泵送；要求诚实汇报、检查主任务偏差、写记忆并回溯历史 |
 | `ToolWatchdog` | true | `JCC_TOOL_WATCHDOG` | 后台任务健康看门狗；超怀疑阈值提示诊断，超升级阈值要求 AI 检查进程/锁/通信/邮箱并决定取消或换工具 |
+| `ToolWatchdogAutoRecovery` | true | `JCC_WATCHDOG_AUTO_RECOVERY` | 看门狗只读任务受限自动恢复（升级态且幂等分类为只读时取消并重启一次；写入/未知类只升级不自动重试） |
 
 ## 安全阈值（thresholds）
 
@@ -522,7 +523,7 @@
 | `V2ReplBridgeTransport.EventJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS` | 桥 v2 事件上传抖动范围（毫秒） |
 | `V2ReplBridgeTransport.EventMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE` | 桥 v2 事件上传最大队列深度 |
 
-### cognition（195）
+### cognition（196）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -621,6 +622,7 @@
 | `PerceptionSession.TotalBudgetMs` | 800 | `JCC_PARAM_PERCEPTION_SESSION_TOTAL_BUDGET_MS` | 单次感知总预算（毫秒）— 全部源并行收集的上限 |
 | `PerceptionSession.WarningActiveMs` | 30000 | `JCC_PARAM_PERCEPTION_SESSION_WARNING_ACTIVE_MS` | 运行中句柄首次告警阈值（活跃毫秒） |
 | `PerceptionSession.WatchdogEscalateMs` | 3600000 | `JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_ESCALATE_MS` | 后台任务健康看门狗升级阈值（活跃毫秒，默认 1 小时）— 要求 AI 查进程/锁/通信/邮箱并决定取消或换工具 |
+| `PerceptionSession.WatchdogRecoveryMaxAttempts` | 2 | `JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_RECOVERY_MAX_ATTEMPTS` | 看门狗只读任务自动恢复的最大尝试次数（含首次，默认 2）— 超过后只升级不重启 |
 | `PerceptionSession.WatchdogSuspectMs` | 300000 | `JCC_PARAM_PERCEPTION_SESSION_WATCHDOG_SUSPECT_MS` | 后台任务健康看门狗怀疑阈值（活跃毫秒，默认 5 分钟）— 进入 Suspect/Diagnosing 并提示 AI 查进度 |
 | `PlanSlugGenerator.MaxSlugRetries` | 10 | `JCC_PARAM_PLAN_SLUG_GENERATOR_MAX_SLUG_RETRIES` | MaxSlugRetries（cognition） |
 | `PreRequestBudgetGuardMiddleware.CjkCharsPerToken` | 1.5 | `JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_CJK_CHARS_PER_TOKEN` | CjkCharsPerToken（cognition） |

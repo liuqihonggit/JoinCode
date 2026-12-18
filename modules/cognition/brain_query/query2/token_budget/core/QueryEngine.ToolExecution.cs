@@ -205,9 +205,10 @@ public sealed partial class QueryEngine {
                 ? ToolCallOperation.AdmitOffloaded
                 : ToolCallOperation.AdmitForeground);
         }
+        var progressSink = new ToolTaskProgressSink();
         return host.Start(
-            new ToolTaskStartOptions(request.ToolName, groupId ?? string.Empty, options?.SessionId, subject, waitKey, lifecycle),
-            innerToken => InvokeToolAsync(request, innerToken));
+            new ToolTaskStartOptions(request.ToolName, groupId ?? string.Empty, options?.SessionId, subject, waitKey, lifecycle, progressSink),
+            innerToken => InvokeToolAsync(request, innerToken, progressSink.Report));
     }
 
     /// <summary>
@@ -376,12 +377,15 @@ public sealed partial class QueryEngine {
     }
 
     /// <summary>真正的工具调用 —— 网关优先（权限管道在网关里），否则退回注册表。</summary>
-    private async Task<ToolResult> InvokeToolAsync(ToolCallRequest request, CancellationToken cancellationToken) =>
-        _toolExecutionGateway is not null
+    private async Task<ToolResult> InvokeToolAsync(
+        ToolCallRequest request, CancellationToken cancellationToken, ToolProgressCallback? onProgress = null) {
+        var progress = onProgress ?? JoinCode.Abstractions.LLM.Chat.ToolProgressRelay.Build(request.ToolName);
+        return _toolExecutionGateway is not null
             ? await _toolExecutionGateway.ExecuteAsync(
-                request.ToolName, request.Arguments, cancellationToken,
-                JoinCode.Abstractions.LLM.Chat.ToolProgressRelay.Build(request.ToolName)).ConfigureAwait(false)
-            : await _toolRegistry.ExecuteToolAsync(request.ToolName, request.Arguments, cancellationToken).ConfigureAwait(false);
+                request.ToolName, request.Arguments, cancellationToken, progress).ConfigureAwait(false)
+            : await _toolRegistry.ExecuteToolAsync(
+                request.ToolName, request.Arguments, cancellationToken, progress).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// 「未完成」结果 —— 结构化标注 Pending + 句柄，文本里明确写"不是失败、不要重发"。

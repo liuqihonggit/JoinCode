@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（16 项）
+# flags：布尔安全开关（17 项）
 schema_version: 1
 
 flags:
@@ -116,3 +116,10 @@ flags:
     fail_safe: true
     group: behavior
     description: 后台任务健康看门狗；超怀疑阈值提示诊断，超升级阈值要求 AI 检查进程/锁/通信/邮箱并决定取消或换工具
+  - key: ToolWatchdogAutoRecovery
+    env: JCC_WATCHDOG_AUTO_RECOVERY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 看门狗只读任务受限自动恢复（升级态且幂等分类为只读时取消并重启一次；写入/未知类只升级不自动重试）

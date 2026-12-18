@@ -183,6 +183,8 @@ public sealed class ToolTaskToolHandlersTests {
 
         public bool TryCancel(string taskId) => false;
 
+        public ToolTaskHandle? TryRestart(string taskId) => null;
+
         public int CancelSession(string sessionId) => 0;
     }
 }

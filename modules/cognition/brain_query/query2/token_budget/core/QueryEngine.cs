@@ -19,6 +19,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private readonly bool _allBackground;
     private readonly TimeSpan _allBackgroundEagerWait;
     private readonly TimeSpan _controlToolBudget;
+    private readonly IToolPermissionManager? _permissionManager;
 
     /// <summary>收尾前必达事件回灌上限 — 防止感知事件把循环永久卡在收尾前。</summary>
     private static readonly int MaxPerceptionMustDeliverRounds = FeatureFlagCatalog.GetInt("PerceptionSession.MaxMustDeliverRounds");
@@ -36,6 +37,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     /// <param name="logger">日志记录器</param>
     /// <param name="loggerFactory">日志工厂</param>
     /// <param name="toolExecutionGateway">工具执行网关（可选）</param>
+    /// <param name="permissionManager">权限管理器（可选；用于权限敏感模式的前台预检）</param>
     public QueryEngine(
         IChatClient kernel,
         IToolRegistry toolRegistry,
@@ -43,10 +45,12 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         IServiceProvider? serviceProvider = null,
         ILogger<QueryEngine>? logger = null,
         ILoggerFactory? loggerFactory = null,
-        IToolExecutionGateway? toolExecutionGateway = null) {
+        IToolExecutionGateway? toolExecutionGateway = null,
+        IToolPermissionManager? permissionManager = null) {
         _kernel = kernel ?? throw new ArgumentNullException(nameof(kernel));
         _toolRegistry = toolRegistry ?? throw new ArgumentNullException(nameof(toolRegistry));
         _toolExecutionGateway = toolExecutionGateway;
+        _permissionManager = permissionManager ?? serviceProvider?.GetService<IToolPermissionManager>();
         _config = configOptions?.Value ?? new QueryEngineConfig();
         _serviceProvider = serviceProvider;
         _logger = logger;

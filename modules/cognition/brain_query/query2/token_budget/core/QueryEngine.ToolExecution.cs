@@ -114,10 +114,14 @@ public sealed partial class QueryEngine {
         // 每次调用一个生命周期实例（ADR 0220）：前台等 / 已托管 / 终态三件事从此只有一个真相源。
         // 开关关闭时显式走旧路径，保证行为可回退；开关只控制 QueryEngine 的接线，不影响 ToolTaskHost 的托管。
         var lifecycle = JccFeatureFlags.ToolLifecycleEnabled ? new ToolCallLifecycle() : null;
+        var allBackground = _allBackground && !await ShouldForceForegroundForPermissionAsync(cancellationToken).ConfigureAwait(false);
+        var forceForeground = _allBackground && !allBackground;
 
         // 控制面必须保持前台：tool_task_* 是查询/取消后台任务的唯一入口，不能自己再被后台化。
+        // 权限模式为 ask/plan/unattended 时也走前台，先完成权限拒绝/确认，再决定是否执行。
         if (resolution.Execution is ToolExecutionClass.Control
-            || (!_allBackground && resolution.Execution is ToolExecutionClass.Sync)) {
+            || forceForeground
+            || (!allBackground && resolution.Execution is ToolExecutionClass.Sync)) {
             if (lifecycle is null)
                 return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
             var controlBudget = resolution.Execution is ToolExecutionClass.Control ? _controlToolBudget : (TimeSpan?)null;
@@ -138,7 +142,7 @@ public sealed partial class QueryEngine {
         var handle = StartHostedExecution(request, options, groupId, lifecycle, resolution, host);
 
         // 万物皆后台：非控制面工具的默认路径都是“启动即返回”，只给一个很短的完成捕获窗口。
-        if (_allBackground)
+        if (allBackground)
             return await AwaitEagerBackgroundResultAsync(handle, host, request, options, lifecycle, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -157,6 +161,33 @@ public sealed partial class QueryEngine {
         return await AwaitBoundedResultAsync(request, options, handle, host, resolution, groupId, lifecycle, waitStarted, cancellationToken)
             .ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// 权限敏感模式必须在前台完成权限拒绝/确认，不能先启动后台任务再把拒绝结果异步送回。
+    /// <para>否则 deny 模式会先看到 Pending task_id、再看到拒绝，模型还会以为任务仍在跑。</para>
+    /// </summary>
+    private async Task<bool> ShouldForceForegroundForPermissionAsync(CancellationToken cancellationToken) {
+        // 环境变量是进程级最终覆盖（E2E 与 CLI --permission-mode 都走这里），必须先判。
+        var environmentMode = Environment.GetEnvironmentVariable("JCC_PERMISSION_MODE");
+        if (IsPermissionSensitiveValue(environmentMode))
+            return true;
+
+        var manager = _permissionManager;
+        if (manager is null)
+            return false;
+
+        var scoped = SubAgentContext.Current?.PermissionMode;
+        var mode = scoped is { } value
+            ? PermissionModeExtensions.FromValue(value) ?? await manager.GetCurrentModeAsync(cancellationToken).ConfigureAwait(false)
+            : await manager.GetCurrentModeAsync(cancellationToken).ConfigureAwait(false);
+        return mode is PermissionMode.Ask or PermissionMode.Plan or PermissionMode.Unattended;
+    }
+
+    private static bool IsPermissionSensitiveValue(string? value) =>
+        string.Equals(value, "ask", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(value, "deny", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(value, "plan", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(value, "unattended", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// 启动托管执行 —— DSG058 的等待目标只在这里提取一次，前台/后台共用同一个身份。

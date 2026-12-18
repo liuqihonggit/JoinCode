@@ -461,7 +461,8 @@ public static class ApplicationBuilder {
     private static void ShowExitCodes() {
         Cli.TerminalHelper.WriteLine(JccExitCodeHelpText.GetByCategory(
             "退出码",
-            hint: "退出码用于脚本判断：0=成功，非 0 按上方含义处理"));
+            hint: "退出码用于脚本判断：0=成功，非 0 按上方含义处理；"
+                + "上表为 Windows/.NET 完整值，bash/sh 等 POSIX shell 只保留低 8 位（如 1234→210、1240→216）"));
     }
 
     /// <summary>

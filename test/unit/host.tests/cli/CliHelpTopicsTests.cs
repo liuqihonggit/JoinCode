@@ -28,4 +28,12 @@ public sealed class CliHelpTopicsTests {
         output.Should().Contain("1234", "--await 超时退出码应可见");
         output.Should().NotContain("用 jcc -h <分类> 查看该分类下的命令");
     }
+
+    [Fact]
+    public void ShowHelp_ExitTopic_ExplainsPosixExitCodeTruncation() {
+        var output = CaptureShowHelp("exit");
+
+        output.Should().Contain("POSIX", "应说明 bash/sh 的退出码截断语义");
+        output.Should().Contain("1234→210", "应给出脚本作者可判断的具体截断值");
+    }
 }

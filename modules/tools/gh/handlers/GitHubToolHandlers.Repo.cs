@@ -601,7 +601,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine("ID\t键前缀\tURL 模板");
             foreach (var al in autolinks) sb.AppendLine($"{al.Id}\t{al.KeyPrefix}\t{al.UrlTemplate}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_autolink_list", json, ex); }
     }
 
     // === Deploy Key 管理 ===
@@ -659,7 +659,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine("ID\t标题\t只读\t创建时间");
             foreach (var k in keys) sb.AppendLine($"{k.Id}\t{k.Title}\t{k.ReadOnly}\t{k.CreatedAt}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_deploy_key_list", json, ex); }
     }
 
     // === Gitignore 模板 ===
@@ -689,7 +689,7 @@ public partial class GitHubToolHandlers {
             var sb = new StringBuilder(256);
             foreach (var n in names.Take(effectiveLimit)) sb.AppendLine(n);
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_gitignore_list", json, ex); }
     }
 
     /// <summary>
@@ -712,7 +712,7 @@ public partial class GitHubToolHandlers {
         try {
             var resp = JsonSerializer.Deserialize(json, GitHubApiJsonContext.Safe.GitignoreTemplateResponse);
             return resp?.Source ?? json;
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_gitignore_template", json, ex); }
     }
 
     // === License 模板 ===
@@ -743,7 +743,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine("KEY\t名称\tSPDX ID");
             foreach (var lic in licenses.Take(effectiveLimit)) sb.AppendLine($"{lic.Key}\t{lic.Name}\t{lic.SpdxId}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_license_list", json, ex); }
     }
 
     /// <summary>
@@ -773,6 +773,6 @@ public partial class GitHubToolHandlers {
                 sb.Append(lic.Body);
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_license", json, ex); }
     }
 }

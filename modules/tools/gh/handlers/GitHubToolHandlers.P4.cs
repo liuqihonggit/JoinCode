@@ -232,7 +232,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine($"Ruleset: {r.Name} (ID: {r.Id})");
             sb.AppendLine($"Target: {r.Target ?? ""}  Enforcement: {r.Enforcement ?? ""}");
             return sb.ToString().TrimEnd();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_ruleset_view", json, ex); }
     }
 
     /// <summary>
@@ -292,7 +292,7 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{repoName}#{item.Number}\t{item.State}\t{item.Title}");
             }
             return sb.ToString();
-        } catch { return ""; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_search_results", json, ex); }
     }
 
     // === Codespace ===

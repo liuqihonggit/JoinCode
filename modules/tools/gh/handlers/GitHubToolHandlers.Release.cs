@@ -89,9 +89,7 @@ public partial class GitHubToolHandlers {
                 foreach (var asset in release.Assets) sb.AppendLine($"  {asset.Name}  ({FormatSize(asset.Size)})");
             }
             return sb.ToString().TrimEnd();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_release_view", json, ex); }
     }
 
     private static string FormatSize(long bytes) {

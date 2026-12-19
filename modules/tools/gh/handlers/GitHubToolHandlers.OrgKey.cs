@@ -30,7 +30,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine("组织\t描述");
             foreach (var org in orgs) sb.AppendLine($"{org.Login}\t{org.Description}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_org_list", json, ex); }
     }
 
     /// <summary>
@@ -68,7 +68,7 @@ public partial class GitHubToolHandlers {
             if (!string.IsNullOrEmpty(org.CreatedAt)) sb.AppendLine($"创建于: {org.CreatedAt}");
             if (!string.IsNullOrEmpty(org.HtmlUrl)) sb.AppendLine($"主页: {org.HtmlUrl}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_org_view", json, ex); }
     }
 
     // === SSH Key ===
@@ -123,7 +123,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine("ID\t标题");
             foreach (var key in keys) sb.AppendLine($"{key.Id}\t{key.Title}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_ssh_key_list", json, ex); }
     }
 
     /// <summary>
@@ -155,7 +155,7 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"Key: {keyPreview}");
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_ssh_key_view", json, ex); }
     }
 
     // === GPG Key ===
@@ -209,7 +209,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine("ID\tKey ID\t可签名");
             foreach (var key in keys) sb.AppendLine($"{key.Id}\t{key.KeyId}\t{key.CanSign}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_gpg_key_list", json, ex); }
     }
 
     /// <summary>
@@ -242,6 +242,6 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"PublicKey: {keyPreview}");
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_gpg_key_view", json, ex); }
     }
 }

@@ -62,7 +62,7 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{unread}\t{type}\t{title}\t{repo}\t{reason}");
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_notification_list", json, ex); }
     }
 
     private static string SummarizeTeamList(string json) {
@@ -75,7 +75,7 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{t.Name}\t{t.Slug}\t{t.Privacy}\t{t.Permission}\t{t.MembersCount}\t{t.ReposCount}");
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_team_list", json, ex); }
     }
 
     private static string SummarizeCollaboratorList(string json) {
@@ -89,6 +89,6 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{c.Login}\t{(p?.Admin == true ? "✓" : "")}\t{(p?.Push == true ? "✓" : "")}\t{(p?.Pull == true ? "✓" : "")}");
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_collaborator_list", json, ex); }
     }
 }

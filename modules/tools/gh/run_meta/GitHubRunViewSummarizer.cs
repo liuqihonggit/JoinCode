@@ -52,9 +52,7 @@ internal static class GitHubRunViewSummarizer {
                 sb.AppendLine($"⚠ 此 run 为第 {resp.RunAttempt} 次尝试,首次尝试可能失败/超时。用 gh api repos/o/r/actions/runs/{resp.Id}/attempts/1 查看首次尝试详情");
 
             return sb.ToString().TrimEnd();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_run_view", json, ex); }
     }
 }
 

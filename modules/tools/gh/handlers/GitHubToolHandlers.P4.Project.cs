@@ -88,7 +88,7 @@ public partial class GitHubToolHandlers {
                 }
             }
             return sb.ToString().TrimEnd();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_project_view", json, ex); }
     }
 
     /// <summary>
@@ -399,6 +399,6 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{license.Key} | {license.SpdxId} | {license.Name}");
             }
             return sb.ToString().TrimEnd();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_licenses", json, ex); }
     }
 }

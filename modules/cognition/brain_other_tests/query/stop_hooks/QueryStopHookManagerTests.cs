@@ -118,6 +118,52 @@ public class QueryStopHookManagerTests {
     }
 
     [Fact]
+    public async Task ExecuteStopHooksAsync_Stopped_TraceRecordsContinuedThenBlockedWithReason() {
+        var first = CreateMockHook("first", 1, StopHookResult.Continue("not yet"));
+        var second = CreateMockHook("second", 5, StopHookResult.Block("need tidy-up"));
+        var third = CreateMockHook("third", 10, StopHookResult.Continue());
+        _manager.RegisterStopHook(first.Object);
+        _manager.RegisterStopHook(second.Object);
+        _manager.RegisterStopHook(third.Object);
+
+        var result = await _manager.ExecuteStopHooksAsync("session-1", "query-complete").ConfigureAwait(true);
+
+        result.BlockingError.Should().Be("need tidy-up");
+        result.Trace.Select(t => $"{t.Hook}:{t.Outcome}").Should().Equal("first:continued", "second:stopped");
+        result.Trace[0].Reason.Should().Be("not yet");
+        result.Trace[1].Reason.Should().Be("need tidy-up");
+        third.Verify(h => h.OnStopAsync(It.IsAny<StopHookContext>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteStopHooksAsync_ErrorTrace_RecordsExceptionReasonAndContinues() {
+        var failing = CreateMockHook("failing", 1, StopHookResult.Continue());
+        failing.Setup(h => h.OnStopAsync(It.IsAny<StopHookContext>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("boom"));
+        var next = CreateMockHook("next", 5, StopHookResult.Stop("done"));
+        _manager.RegisterStopHook(failing.Object);
+        _manager.RegisterStopHook(next.Object);
+
+        var result = await _manager.ExecuteStopHooksAsync("session-1", "timeout").ConfigureAwait(true);
+
+        result.Trace.Select(t => $"{t.Hook}:{t.Outcome}").Should().Equal("failing:error", "next:stopped");
+        result.Trace[0].Reason.Should().Contain("InvalidOperationException: boom");
+    }
+
+    [Fact]
+    public async Task ExecuteStopHooksAsync_AllContinue_DefaultStopCarriesFullTrace() {
+        var first = CreateMockHook("first", 1, StopHookResult.Continue("a"));
+        var second = CreateMockHook("second", 2, StopHookResult.Continue());
+        await using var manager = new QueryStopHookManager(hooks: [second.Object, first.Object]);
+
+        var result = await manager.ExecuteStopHooksAsync("session-1", "timeout").ConfigureAwait(true);
+
+        result.ShouldStop.Should().BeTrue();
+        result.Message.Should().BeNull();
+        result.Trace.Select(t => $"{t.Hook}:{t.Priority}:{t.Outcome}").Should().Equal("first:1:continued", "second:2:continued");
+    }
+
+    [Fact]
     public void RegisterStopHook_DuplicateName_ShouldOverwrite() {
         var hook1 = CreateMockHook("same-name", 1, StopHookResult.Stop("first"));
         var hook2 = CreateMockHook("same-name", 5, StopHookResult.Continue("second"));

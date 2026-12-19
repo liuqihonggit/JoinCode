@@ -257,7 +257,7 @@ public partial class GitHubToolHandlers {
             }
             sb.AppendLine("提示: 若为权限不足,请到 https://github.com/settings/tokens 更新 token scope 后重新设置 JCC_GITHUB_TOKEN");
             return sb.ToString();
-        } catch { return null; }
+        } catch (Exception ex) { GitHubToolFallback.Record("try_extract_graph_q_l_error", "null", ex); return null; }
     }
 
     /// <summary>
@@ -308,9 +308,7 @@ public partial class GitHubToolHandlers {
             return Encoding.UTF8.GetString(buffer.WrittenSpan);
         } catch (UnknownJsonFieldException) {
             throw;  // 参数错误要透到 CLI 层转退出码 2，不能被下面的宽容回退吞掉
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("filter_json_fields", json, ex); }
     }
 
     /// <summary>
@@ -506,9 +504,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine($"变更: +{pr.Additions} -{pr.Deletions} ({pr.ChangedFiles} files)");
             sb.Append($"URL: {pr.HtmlUrl ?? ""}");
             return sb.ToString();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_pr", json, ex); }
     }
 
     /// <summary>
@@ -527,9 +523,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine($"创建: {issue.CreatedAt ?? ""}");
             sb.Append($"URL: {issue.HtmlUrl ?? ""}");
             return sb.ToString();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_issue", json, ex); }
     }
 
     /// <summary>
@@ -546,9 +540,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine($"Stars: {repo.StargazersCount}, Forks: {repo.ForksCount}");
             sb.Append($"URL: {repo.HtmlUrl ?? ""}");
             return sb.ToString();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_repo", json, ex); }
     }
 
     /// <summary>
@@ -573,9 +565,7 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{pr.Number}\t{stateText}\t{pr.Title}\t{pr.User?.Login ?? ""}\t{branch}");
             }
             return sb.ToString();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_pr_list", json, ex); }
     }
 
     /// <summary>PR 分支列文案 — head→base（同分支省箭头；引用缺失回退空串——search API 精简响应无 head/base）。</summary>
@@ -606,9 +596,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine("Issue#\t状态\t标题\t作者");
             foreach (var issue in issues) sb.AppendLine($"{issue.Number}\t{issue.State}\t{issue.Title}\t{issue.User?.Login ?? ""}");
             return sb.ToString();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_issue_list", json, ex); }
     }
 
 

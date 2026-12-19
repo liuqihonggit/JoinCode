@@ -470,9 +470,7 @@ public partial class GitHubToolHandlers {
                 foreach (var (number, title) in authorIssues) sb.AppendLine($"  #{number}: {title}");
             }
             return sb.ToString();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_issue_status", json, ex); }
     }
 
     /// <summary>

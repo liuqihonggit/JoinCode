@@ -92,6 +92,13 @@ public sealed partial class StopHookContext {
     public Dictionary<string, JsonElement> Metadata { get; init; } = new();
 }
 
+/// <summary>停止 Hook 单次执行轨迹。</summary>
+/// <param name="Hook">Hook 名称。</param>
+/// <param name="Priority">执行位次。</param>
+/// <param name="Outcome">结果：continued/stopped/error。</param>
+/// <param name="Reason">停止说明/消息/异常类型与消息。</param>
+public sealed record StopHookTraceEntry(string Hook, int Priority, string Outcome, string? Reason);
+
 /// <summary>
 /// 停止 Hook 执行结果
 /// </summary>
@@ -100,6 +107,9 @@ public sealed partial class StopHookResult {
     /// 是否应停止
     /// </summary>
     public bool ShouldStop { get; init; } = true;
+
+    /// <summary>本次执行的逐 Hook 轨迹（默认 Stop 或首个停止 Hook 之前的全部尝试）。</summary>
+    public IReadOnlyList<StopHookTraceEntry> Trace { get; init; } = [];
 
     /// <summary>
     /// 消息（可选）
@@ -192,6 +202,7 @@ public sealed partial class QueryStopHookManager : ServiceEntity, IQueryStopHook
         };
 
         var sortedHooks = _hooks.Values.OrderBy(h => h.Priority);
+        var trace = new List<StopHookTraceEntry>();
 
         foreach (var hook in sortedHooks) {
             ct.ThrowIfCancellationRequested();
@@ -199,18 +210,33 @@ public sealed partial class QueryStopHookManager : ServiceEntity, IQueryStopHook
             try {
                 var result = await hook.OnStopAsync(context, ct).ConfigureAwait(false);
                 if (result.ShouldStop) {
+                    trace.Add(new StopHookTraceEntry(hook.Name, hook.Priority, "stopped", result.BlockingError ?? result.Message));
                     _logger?.LogInformation("[QueryStopHookManager] Hook '{HookName}' requested stop: {Message}", hook.Name, result.Message);
                     RecordStopHookMetrics(hook.Name, true);
-                    return result;
+                    Diag.WriteLine($"[STOP-HOOK] chain complete hooks={trace.Count} outcome=stopped hook={hook.Name}");
+                    return WithTrace(result, trace);
                 }
-            } catch (Exception ex) {
+                trace.Add(new StopHookTraceEntry(hook.Name, hook.Priority, "continued", result.Message));
+                _logger?.LogDebug("[QueryStopHookManager] Hook '{HookName}' continued: {Message}", hook.Name, result.Message);
+            } catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) {
+                trace.Add(new StopHookTraceEntry(hook.Name, hook.Priority, "error", $"{ex.GetType().Name}: {ex.Message}"));
                 _logger?.LogError(ex, "[QueryStopHookManager] Hook '{HookName}' threw exception", hook.Name);
                 RecordStopHookMetrics(hook.Name, false);
             }
         }
 
-        return StopHookResult.Stop();
+        Diag.WriteLine($"[STOP-HOOK] chain complete hooks={trace.Count} outcome=default-stop");
+        _logger?.LogDebug("[QueryStopHookManager] Chain finished hooks={HookCount} outcome=default-stop", trace.Count);
+        return WithTrace(StopHookResult.Stop(), trace);
     }
+
+    private static StopHookResult WithTrace(StopHookResult result, IReadOnlyList<StopHookTraceEntry> trace) => new() {
+        ShouldStop = result.ShouldStop,
+        Message = result.Message,
+        BlockingError = result.BlockingError,
+        AdditionalData = result.AdditionalData,
+        Trace = trace.ToArray(),
+    };
 
     /// <summary>
     /// 注册停止 Hook — 同名 Hook 会被覆盖

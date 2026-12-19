@@ -636,9 +636,7 @@ public partial class GitHubToolHandlers {
                 }
             }
             return sb.ToString();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_pr_status", json, ex); }
     }
 
     /// <summary>

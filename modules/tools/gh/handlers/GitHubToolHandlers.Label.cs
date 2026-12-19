@@ -44,7 +44,7 @@ public partial class GitHubToolHandlers {
             var label = JsonSerializer.Deserialize(json, GitHubApiJsonContext.Safe.LabelResponse);
             if (label is null) return json;
             return $"名称: {label.Name}\n颜色: #{label.Color}\n描述: {label.Description}";
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_label_view", json, ex); }
     }
 
     /// <summary>
@@ -61,7 +61,7 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{label.Name}\t#{label.Color}\t{label.Description}");
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_label_list", json, ex); }
     }
 
     /// <summary>

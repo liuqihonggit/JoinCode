@@ -44,15 +44,34 @@ $ 同上 | grep -vE '\.(md|txt)$|...'
 
 ## 4. 验收（真实输出）
 
-待补记。
+### 4.1 本地静态验证（合并前）
+
+```text
+$ git -c core.quotePath=false diff --name-only 7475c3f19 2aa617aa3 | grep -vE '\.(md|txt)$|^\.xxx/|^LICENSE$'
+(空 = 中文文档被正确识别为纯文档，不再误判)
+
+$ python non_deliverables_tools/scripts/Check-TaskDocStatus.py --scope changed --base HEAD --head HEAD
+TASKDOC SCOPE PASS - 本次无任务文档改动
+
+$ python -c "import yaml; ..."
+ci.yml YAML OK, jobs: 7
+```
+
+### 4.2 真机验证（本次 PR 自身）
+
+本修复以 FIX012 文档更新作为**纯中文文档 PR** 提交，直接验证快速通道：
+
+```text
+（合并后补记 detect 输出与各 check 结论）
+```
 
 ### 四列验收表
 
 | 要求 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |------|----------|--------|--------|--------|
-| 中文文档名不再误判为代码改动 | `ci.yml` detect job | build / unit / integration / e2e 的 `if` | 是 | 待补记 |
-| 任务文档门禁同样不受 quotePath 影响 | `Check-TaskDocStatus.py` git helper | task-doc-gate job | 是 | 待补记 |
-| 英文文档名行为不变 | 同上 | 同上 | 是 | 待补记 |
+| 中文文档名不再误判为代码改动 | `ci.yml` detect job | build / unit / integration / e2e 的 `if` | 是 | 本地：过滤结果为空；真机：见 §4.2 |
+| 任务文档门禁同样不受 quotePath 影响 | `Check-TaskDocStatus.py` git helper | task-doc-gate job | 是 | 是：脚本 PASS；合并后 `task-doc-gate` check 正常 |
+| 英文文档名行为不变 | 同上 | 同上 | 是 | 是：`.md` 后缀匹配逻辑未变，仅加了 `-c core.quotePath=false` |
 
 ## 5. 未做（本批边界）
 

@@ -1,6 +1,6 @@
 # DSG063 — gh 日志经路模式化深挖：策略 YAML、自适应下载链与纵深防御
 
-> 状态：**已落地（2026-12-19）** · 仓库：`D:\project\w2` · 上游方法论：DSG062（全仓模式化深挖审计）、TASK317（全仓模式化治理落地）、ADR 0228（规则链）、ADR 0202（声明式组织推广）、ADR 0036（纵深防御）、ADR 0196（安全 fail-closed）
+> 状态：**已落地（2026-12-19；P2-1/P2-2 于 2026-12-20 由 TASK319 收尾）** · 仓库：`D:\project\w2` · 上游方法论：DSG062（全仓模式化深挖审计）、TASK317（全仓模式化治理落地）、ADR 0228（规则链）、ADR 0202（声明式组织推广）、ADR 0036（纵深防御）、ADR 0196（安全 fail-closed）
 >
 > 触发：PR #1114 动态路由合并后用户体感 `gh run view --log_failed` 变慢。实测根因不是路由，而是日志下载链路每次多付 RTT：resolve 对 11 位 run id 也预发一次 GET 校验；日志分片先 HEAD 探测（再跟 302 到 blob），随后每个分片再各走一次 API 302。
 >
@@ -16,8 +16,8 @@
 | P0-2 | `GitHubToolHandlers.RunView.Resolve` | 所有 run id 先 GET 校验；下游 jobs 404 被吞成「无失败 job」 | 显式三步链（具体 id 直通 → 预检 → 短数字 404 回退 run number 搜索）+ 404 错误透传 | ✅ 本轮落地 |
 | P1-1 | 并行默认值（`GetMaxConcurrency` / `FetchFailedJobLogsParallel` / `DownloadJobsParallelAsync` / `GhRunDownloadAsync`） | 并发默认 16、artifact 固定 4、3 个用户环境变量旋钮 | 统一由策略 `parallel.max_concurrency=0` / `artifact_workers=0` 推导（0=压满），删除用户旋钮 | ✅ 本轮落地 |
 | P1-2 | `GitHubRunLogFilterRunner.CreateLogFetcher` | `JCC_RUN_LOG_FETCHER` 环境变量选 `parallel_jobs` / `zip` | fetcher 策略链迁入同一份 YAML `run_log_fetcher.strategy_chain` | ✅ 本轮落地 |
-| P2-1 | `GhRunViewAsync` 模式分派 | 已是 `??` 链（8 个 mode），但 mode 名与优先级散在各方法字符串比较里 | 可再抽 `run_view_modes.yml` 有序清单 + 双向对账（类似 `AutoModeRuleManifest`） | ⏳ 后续 |
-| P2-2 | 日志缓存记录布局 | `gh:log:{jobId}` 的 16 字节头（runId+expiry）以 `cached.Length > 16` / `ParseCachedLines(cached, 16)` 魔数分散在读写两端 | 抽 `JobLogCacheRecord` 编解码器，单一真相 | ⏳ 后续 |
+| P2-1 | `GhRunViewAsync` 模式分派 | 已是 `??` 链（8 个 mode），但 mode 名与优先级散在各方法字符串比较里 | `run_view_modes.yml` 有序清单 + `RunViewModeManifest` 严格加载与双向对账，分派按 YAML 顺序执行（TASK319） | ✅ 后续已落地 |
+| P2-2 | 日志缓存记录布局 | `gh:log:{jobId}` 的 16 字节头（runId+expiry）以 `cached.Length > 16` / `ParseCachedLines(cached, 16)` 魔数分散在读写两端 | 抽 `JobLogCacheRecord` 编解码器，单一真相（TASK319） | ✅ 后续已落地 |
 | P2-3 | `GitHubRunLogFilter` 失败提取 | 已有显式 `ErrorContextState` 状态机 | 保持现状，不重置 | — |
 
 **判断**：gh 日志链是「单次请求内、无跨请求生命周期」的步骤组合，适合**策略链 + 纵深防御**，不适合新建状态机；`DownloadSession` 已有显式状态机（`DownloadStateMachine`），本轮自适应直取只是其内部一条新路径，复用既有 `Downloading → Merging → Completed/Failed` 迁移，未另起炉灶。

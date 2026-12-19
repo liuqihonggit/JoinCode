@@ -97,19 +97,28 @@ public partial class GitHubToolHandlers {
         return (maxLines, skip, wantRefresh);
     }
 
-    /// <summary>调度 run view 模式 — 按优先级链式匹配，首个命中返回</summary>
+    /// <summary>调度 run view 模式 — 按内嵌 run_view_modes.yml 声明顺序匹配，首个命中返回</summary>
     private async Task<ToolResult> DispatchRunViewMode(
         GhRepoCtx repo, GhRunTarget target, GhLogOpts opts, string? job_id,
         int maxLines, int skip, bool wantRefresh, bool hasFilter,
-        GitHubLogFilter filterLevel, FrozenSet<string>? markers)
-        => await FilterByRegexModeAsync(repo, target, opts, job_id, maxLines, skip, wantRefresh, hasFilter).ConfigureAwait(false)
-           ?? await ExpandJobsModeAsync(repo, target, opts, wantRefresh).ConfigureAwait(false)
-           ?? await FilterFailedModeAsync(repo, target, opts, job_id, maxLines, skip, wantRefresh).ConfigureAwait(false)
-           ?? await ExpandFailedModeAsync(repo, target, opts, job_id, maxLines, skip, wantRefresh, hasFilter, filterLevel, markers).ConfigureAwait(false)
-           ?? await ExpandFailuresModeAsync(repo, target, opts, maxLines, skip, wantRefresh).ConfigureAwait(false)
-           ?? await ExpandStepsModeAsync(repo, target, opts, job_id, maxLines, skip, wantRefresh, filterLevel, markers).ConfigureAwait(false)
-           ?? await LogModeAsync(repo, target, opts, job_id, maxLines, skip, wantRefresh, filterLevel, markers).ConfigureAwait(false)
-           ?? await DetailModeAsync(repo, target, opts, wantRefresh).ConfigureAwait(false);
+        GitHubLogFilter filterLevel, FrozenSet<string>? markers,
+        RunViewModeManifest? manifest = null) {
+        foreach (var mode in (manifest ?? RunViewModeManifest.Default).Modes) {
+            var result = mode switch {
+                RunViewMode.FilterByRegex => await FilterByRegexModeAsync(repo, target, opts, job_id, maxLines, skip, wantRefresh, hasFilter).ConfigureAwait(false),
+                RunViewMode.ExpandJobs => await ExpandJobsModeAsync(repo, target, opts, wantRefresh).ConfigureAwait(false),
+                RunViewMode.FilterFailed => await FilterFailedModeAsync(repo, target, opts, job_id, maxLines, skip, wantRefresh).ConfigureAwait(false),
+                RunViewMode.ExpandFailed => await ExpandFailedModeAsync(repo, target, opts, job_id, maxLines, skip, wantRefresh, hasFilter, filterLevel, markers).ConfigureAwait(false),
+                RunViewMode.ExpandFailures => await ExpandFailuresModeAsync(repo, target, opts, maxLines, skip, wantRefresh).ConfigureAwait(false),
+                RunViewMode.ExpandSteps => await ExpandStepsModeAsync(repo, target, opts, job_id, maxLines, skip, wantRefresh, filterLevel, markers).ConfigureAwait(false),
+                RunViewMode.Log => await LogModeAsync(repo, target, opts, job_id, maxLines, skip, wantRefresh, filterLevel, markers).ConfigureAwait(false),
+                RunViewMode.Detail => await DetailModeAsync(repo, target, opts, wantRefresh).ConfigureAwait(false),
+                _ => throw new InvalidOperationException($"[GH-RUN-VIEW-MODE] 未知模式值 {mode}"),
+            };
+            if (result is not null) return result;
+        }
+        throw new InvalidOperationException("[GH-RUN-VIEW-MODE] 模式清单未命中任何处理器（YAML 必须包含可兜底的 detail 模式）");
+    }
 
     /// <summary>filter=正则表达式模式 — 非预定义级别时宽容当作正则过滤日志行</summary>
     private async Task<ToolResult?> FilterByRegexModeAsync(GhRepoCtx repo, GhRunTarget target, GhLogOpts opts, string? job_id, int maxLines, int skip, bool wantRefresh, bool hasFilter) {

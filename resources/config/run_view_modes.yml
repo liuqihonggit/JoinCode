@@ -1,0 +1,12 @@
+# gh run view 模式分派顺序 — 唯一来源：声明顺序即优先级，首个命中即返回。
+# 严格加载：八个模式必须全量登记且不重复，未知模式/缺项/非法结构一律抛错（fail-closed）。
+version: 1
+modes:
+  - filter_regex
+  - expand_jobs
+  - filter_failed
+  - expand_failed
+  - expand_failures
+  - expand_steps
+  - log
+  - detail

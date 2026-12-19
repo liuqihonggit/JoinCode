@@ -1317,6 +1317,23 @@
     "触摸叠加层准星臂长（像素，显示几何契约）"
    ]
   },
+  "modules/tools/gh/log_fetcher/RunLogCacheStore.cs": {
+   "HeaderSize": [
+    "int",
+    "internal",
+    "内部实现常量（job 日志缓存记录二进制头布局：固定头部长度与字段偏移，随缓存格式固化，不运行期可调）"
+   ],
+   "RunIdOffset": [
+    "int",
+    "internal",
+    "内部实现常量（job 日志缓存记录二进制头布局：固定头部长度与字段偏移，随缓存格式固化，不运行期可调）"
+   ],
+   "ExpiryOffset": [
+    "int",
+    "internal",
+    "内部实现常量（job 日志缓存记录二进制头布局：固定头部长度与字段偏移，随缓存格式固化，不运行期可调）"
+   ]
+  },
   "modules/tools/simd_vector_verify/Program.cs": {
    "count": [
     "int",

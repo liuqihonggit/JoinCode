@@ -1,36 +1,70 @@
 namespace McpToolDispatch;
 
 /// <summary>
-/// job 日志缓存条目 — 只读记录类型封装 job-id + run-id + 淘汰时间,避免裸字符串拼接导致定位不清晰
-/// <para>cache key: gh:log:{jobId}(纯 jobId 不拼接 runId)</para>
-/// <para>value: [runId(8字节反查字段)][expiryTicks(8字节淘汰时间)][日志内容(UTF-8)]</para>
+/// job 日志缓存 key — 封装 jobId 构造 <c>gh:log:{jobId}</c>，避免裸字符串拼接导致定位不清晰
+/// <para>value 布局由 <see cref="JobLogCacheRecord"/> 编解码器统一负责</para>
 /// </summary>
-internal readonly record struct JobLogCacheKey(long JobId, long RunId) {
-    /// <summary>构造 LSM 缓存 key 字节(gh:log:{jobId}) — 静态,反查时无需 RunId</summary>
+internal readonly record struct JobLogCacheKey(long JobId) {
+    /// <summary>构造 LSM 缓存 key 字节(gh:log:{jobId}) — 静态,反查时无需实例</summary>
     public static byte[] BuildCacheKey(long jobId) => Encoding.UTF8.GetBytes($"gh:log:{jobId}");
 
     /// <summary>构造 LSM 缓存 key 字节(gh:log:{jobId}) — 实例,写入时用</summary>
     public byte[] ToCacheKeyBytes() => BuildCacheKey(JobId);
+}
 
-    /// <summary>构造 LSM 缓存 value 字节([runId(8)][expiryTicks(8)][日志内容])</summary>
-    public byte[] ToValueBytes(ReadOnlySpan<byte> logContent, DateTime expiry) {
-        var bytes = new byte[16 + logContent.Length];
-        BitConverter.TryWriteBytes(bytes.AsSpan(0, 8), RunId);
-        BitConverter.TryWriteBytes(bytes.AsSpan(8, 8), expiry.ToUniversalTime().Ticks);
-        logContent.CopyTo(bytes.AsSpan(16));
+/// <summary>
+/// job 日志缓存记录编解码器 — 单一真相：<c>[runId(8)][expiryTicks(8)][日志内容(UTF-8)]</c>。
+/// <para>头部固定 <see cref="HeaderSize"/> 字节（小端 long），读写两端禁止再手写偏移或魔数。</para>
+/// </summary>
+internal readonly record struct JobLogCacheRecord(long RunId, DateTime Expiry, ReadOnlyMemory<byte> LogContent) {
+    /// <summary>头部长度：runId(8 字节) + expiryTicks(8 字节)。</summary>
+    internal const int HeaderSize = 16;
+    private const int RunIdOffset = 0;
+    private const int ExpiryOffset = 8;
+
+    /// <summary>编码缓存 value：runId + expiry(UTC) + 日志内容。</summary>
+    /// <param name="runId">Job 所属 Run ID。</param>
+    /// <param name="expiry">淘汰时间（编码前转 UTC）。</param>
+    /// <param name="logContent">UTF-8 日志正文。</param>
+    /// <returns>可直接写入 LSM 的 value 字节。</returns>
+    public static byte[] Encode(long runId, DateTime expiry, ReadOnlySpan<byte> logContent) {
+        var bytes = new byte[HeaderSize + logContent.Length];
+        BitConverter.TryWriteBytes(bytes.AsSpan(RunIdOffset, sizeof(long)), runId);
+        BitConverter.TryWriteBytes(bytes.AsSpan(ExpiryOffset, sizeof(long)), expiry.ToUniversalTime().Ticks);
+        logContent.CopyTo(bytes.AsSpan(HeaderSize));
         return bytes;
     }
 
-    /// <summary>从缓存 value 反查 runId(value 头 8 字节)</summary>
-    public static long? TryExtractRunId(byte[]? cached) {
-        if (cached is null || cached.Length < 16) return null;
-        return BitConverter.ToInt64(cached, 0);
+    /// <summary>解码完整记录；缺少头部或只有头部无日志正文时返回 false。</summary>
+    /// <param name="cached">缓存原始 value 字节。</param>
+    /// <param name="record">解码成功时输出记录。</param>
+    /// <returns>是否成功解码出带日志正文的记录。</returns>
+    public static bool TryDecode(byte[]? cached, out JobLogCacheRecord record) {
+        if (cached is null || cached.Length <= HeaderSize) {
+            record = default;
+            return false;
+        }
+        record = new JobLogCacheRecord(
+            BitConverter.ToInt64(cached, RunIdOffset),
+            new DateTime(BitConverter.ToInt64(cached, ExpiryOffset), DateTimeKind.Utc),
+            cached.AsMemory(HeaderSize));
+        return true;
     }
 
-    /// <summary>从缓存 value 反查淘汰时间(value 第 9-16 字节)</summary>
-    public static DateTime? TryExtractExpiry(byte[]? cached) {
-        if (cached is null || cached.Length < 16) return null;
-        return new DateTime(BitConverter.ToInt64(cached, 8), DateTimeKind.Utc);
+    /// <summary>从缓存 value 头 8 字节读取 runId（只要求头部完整，不要求日志正文）。</summary>
+    /// <param name="cached">缓存原始 value 字节。</param>
+    /// <returns>runId；头部不完整或输入为空时返回 null。</returns>
+    public static long? TryReadRunId(byte[]? cached) {
+        if (cached is null || cached.Length < HeaderSize) return null;
+        return BitConverter.ToInt64(cached, RunIdOffset);
+    }
+
+    /// <summary>从缓存 value 第 9-16 字节读取淘汰时间（UTC）。</summary>
+    /// <param name="cached">缓存原始 value 字节。</param>
+    /// <returns>淘汰时间；头部不完整或输入为空时返回 null。</returns>
+    public static DateTime? TryReadExpiry(byte[]? cached) {
+        if (cached is null || cached.Length < HeaderSize) return null;
+        return new DateTime(BitConverter.ToInt64(cached, ExpiryOffset), DateTimeKind.Utc);
     }
 }
 
@@ -145,7 +179,7 @@ internal sealed class RunLogCacheStore {
         await _cache.WriteRunIdByShaAsync(headSha, runId, ct).ConfigureAwait(false);
     }
 
-    /// <summary>读取 job 日志缓存原始字节（含 runId/expiry 头）。</summary>
+    /// <summary>读取 job 日志缓存原始字节（runId/expiry 头 + 日志正文，经 JobLogCacheRecord 解码）。</summary>
     public async Task<byte[]?> TryGetJobLogAsync(long jobId, CancellationToken ct) {
         if (_cache is null) return null;
         return await _cache.TryGetJobLogAsync(jobId, ct).ConfigureAwait(false);

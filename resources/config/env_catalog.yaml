@@ -259,14 +259,6 @@ env_vars:
     category: "工具与外围"
     audience: diagnostic
     description: "GitHub CLI 桥接调试输出。"
-  - name: JCC_GH_LOG_SHARDS
-    category: "工具与外围"
-    audience: user
-    description: "gh 日志并行抓取分片数。"
-  - name: JCC_GH_MAX_CONCURRENCY
-    category: "工具与外围"
-    audience: user
-    description: "gh 请求/日志抓取最大并发数。"
   - name: JCC_GH_NO_RANGE
     category: "工具与外围"
     audience: diagnostic
@@ -471,10 +463,6 @@ env_vars:
     category: "运行时与会话"
     audience: user
     description: "轮次闸门严格模式开关。"
-  - name: JCC_RUN_LOG_FETCHER
-    category: "工具与外围"
-    audience: diagnostic
-    description: "gh 运行日志抓取器选择（诊断/测试）。"
   - name: JCC_SANDBOX_ENABLED
     category: "沙箱与安全"
     audience: user

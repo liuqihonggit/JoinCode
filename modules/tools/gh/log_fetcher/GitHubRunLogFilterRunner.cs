@@ -12,15 +12,10 @@ internal sealed partial class GitHubRunLogFilterRunner {
     internal static readonly TimeSpan CacheTtl = GhCacheService.LogTtl;
 
     /// <summary>
-    /// 并行下载并发限制 — 从环境变量 JCC_GH_MAX_CONCURRENCY 读取,默认 Math.Max(16, ProcessorCount*4)
-    /// <para>IO 密集型下载: 线程大部分时间等网络,并发应远高于 CPU 核数(典型 8 核 = 32 并发)</para>
-    /// <para>用户可通过环境变量调整并发度,如 JCC_GH_MAX_CONCURRENCY=64</para>
+    /// 并行下载并发上限 — 来自 gh 流水线策略（默认压满 max(32, CPU*8)，不提供用户并行度旋钮）
+    /// <para>IO 密集型下载: 线程大部分时间等网络,并发应远高于 CPU 核数(典型 8 核 = 32+ 并发)。</para>
     /// </summary>
-    internal static int GetMaxConcurrency() {
-        var env = Environment.GetEnvironmentVariable(JccEnvVar.GhMaxConcurrency.ToValue());
-        if (int.TryParse(env, out var n) && n > 0) return n;
-        return Math.Max(16, Environment.ProcessorCount * 4);
-    }
+    internal static int GetMaxConcurrency() => GhLogPipelinePolicy.Default.ResolveEffectiveMaxConcurrency();
 
     /// <summary>
     /// 构造日志过滤运行器,注入 GitHub API 客户端(非 null)+可选 gh 缓存服务
@@ -37,13 +32,13 @@ internal sealed partial class GitHubRunLogFilterRunner {
         _runLogFetcher = CreateLogFetcher();
     }
 
-    /// <summary>Run 日志下载策略 — 默认 ParallelJobLogFetcher(并行最快),JCC_RUN_LOG_FETCHER=zip 用 ZipRunLogFetcher</summary>
+    /// <summary>Run 日志下载策略 — 默认并行逐 job(最快)；fetcher 策略链顺序由 gh 流水线策略 YAML 声明</summary>
     private readonly IRunLogFetcher _runLogFetcher;
 
-    /// <summary>根据 JCC_RUN_LOG_FETCHER 环境变量创建日志下载策略 — 默认并行,zip=备选</summary>
+    /// <summary>按策略链首选创建日志下载器 — parallel_jobs(默认并行) / zip(整 run zip 备选)</summary>
     private IRunLogFetcher CreateLogFetcher() {
-        var env = Environment.GetEnvironmentVariable(JccEnvVar.RunLogFetcher.ToValue());
-        return string.Equals(env, "zip", StringComparison.OrdinalIgnoreCase)
+        var chain = GhLogPipelinePolicy.Default.RunLogFetcherChain;
+        return chain.Count > 0 && string.Equals(chain[0], "zip", StringComparison.OrdinalIgnoreCase)
             ? new ZipRunLogFetcher(this)
             : new ParallelJobLogFetcher(this);
     }
@@ -115,6 +110,16 @@ internal sealed partial class GitHubRunLogFilterRunner {
     /// <para>消除 BuildFailedJobsSummaryAsync/ExtractAllFailuresAsync/EnhanceDefaultViewWithJobsAsync 重复 API 调用</para>
     /// </summary>
     public async Task<List<RunJobItemResponse>> GetOrFetchJobsAsync(string owner, string repo, string runId, bool wantRefresh, CancellationToken ct) {
+        var (jobs, _) = await TryGetOrFetchJobsAsync(owner, repo, runId, wantRefresh, ct).ConfigureAwait(false);
+        return jobs;
+    }
+
+    /// <summary>
+    /// 获取完整 job 列表并透传 API 错误 — 真实 run id 跳过 resolve 预检后,
+    /// 不存在/无权限由本端点 404 发现并上抛(避免把 404 吞成"无失败 job")。
+    /// </summary>
+    public async Task<(List<RunJobItemResponse> Jobs, string? Error)> TryGetOrFetchJobsAsync(
+        string owner, string repo, string runId, bool wantRefresh, CancellationToken ct) {
         var cacheKeyStr = $"gh:jobs:full:{runId}";
         var cacheKey = Encoding.UTF8.GetBytes(cacheKeyStr);
         var timer = GhTimingTracker.CurrentTimer.Value;
@@ -122,7 +127,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
 
         if (!wantRefresh && _cache.IsAvailable) {
             if (await _cache.TryGetJobsAsync(runId, cacheKeyStr, timer, ct).ConfigureAwait(false) is { } cachedJobs) {
-                return cachedJobs;
+                return (cachedJobs, null);
             }
         }
         _logger?.LogInformation("[KvDebug] cache MISS: key={Key}", cacheKeyStr);
@@ -131,11 +136,11 @@ internal sealed partial class GitHubRunLogFilterRunner {
         var tNet = Stopwatch.GetTimestamp();
         var jobsResult = await _apiClient.SendAsync(HttpMethod.Get, $"repos/{owner}/{repo}/actions/runs/{runId}/jobs", paginate: true, ct: ct).ConfigureAwait(false);
         timer?.AddNetwork(Stopwatch.GetTimestamp() - tNet);
-        if (!jobsResult.Success) return [];
+        if (!jobsResult.Success) return ([], FormatJobsFetchError(runId, jobsResult));
 
         try {
             var jobsResp = JsonSerializer.Deserialize(jobsResult.Body, GitHubApiJsonContext.Safe.RunJobListResponse);
-            if (jobsResp?.Jobs is null) return [];
+            if (jobsResp?.Jobs is null) return ([], null);
             var jobs = jobsResp.Jobs;
             if (_cache.IsAvailable) {
                 var json = JsonSerializer.Serialize(jobsResp, GitHubApiJsonContext.Safe.RunJobListResponse);
@@ -144,11 +149,18 @@ internal sealed partial class GitHubRunLogFilterRunner {
                 await _cache.WriteJobsAsync(runId, jsonBytes, ct).ConfigureAwait(false);
                 timer?.AddLsmWrite(Stopwatch.GetTimestamp() - tWrite);
             }
-            return jobs;
+            return (jobs, null);
         } catch (JsonException ex) {
             _logger?.LogWarning(ex, "解析 jobs 列表 JSON 失败");
-            return [];
+            return ([], null);
         }
+    }
+
+    /// <summary>jobs 端点失败文案 — 404 给出缺失原因与排查提示，其余透传原始错误</summary>
+    private static string FormatJobsFetchError(string runId, GitHubApiResponse response) {
+        if (response.StatusCode == 404)
+            return $"Run '{runId}' 不存在或无权访问(GitHub 返回 404)。可能原因: ① run id 错误 ② run 属于其他仓库 ③ 仓库不存在或无权限。提示: 用 gh run list 查看 ID 列(11位数字)";
+        return response.Error ?? $"HTTP {response.StatusCode}";
     }
 
     /// <summary>

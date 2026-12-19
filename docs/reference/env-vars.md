@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **156** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **153** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -72,8 +72,6 @@
 | `JCC_FORCE_TERMINAL` | 界面与终端 | 诊断 | 强制按终端环境处理（测试/诊断）。 | `modules/abstractions/infrastructure/utils/services/TestEnvironmentDetector.cs` |
 | `JCC_FORCE_TTY` | 界面与终端 | 诊断 | 强制启用 TTY 交互路径。 | `modules/apps/native_tui_host/Program.cs` |
 | `JCC_GH_DEBUG` | 工具与外围 | 诊断 | GitHub CLI 桥接调试输出。 | `modules/tools/gh/GhHost.cs` |
-| `JCC_GH_LOG_SHARDS` | 工具与外围 | 用户 | gh 日志并行抓取分片数。 | `modules/tools/github_client/GitHubApiClient.LogStreams.cs` |
-| `JCC_GH_MAX_CONCURRENCY` | 工具与外围 | 用户 | gh 请求/日志抓取最大并发数。 | `modules/tools/gh/log_fetcher/GitHubRunLogFilterRunner.cs` |
 | `JCC_GH_NO_RANGE` | 工具与外围 | 诊断 | 禁用 gh 日志 Range 分段请求。 | `modules/tools/gh/GhHost.cs` |
 | `JCC_GH_PROGRESS` | 工具与外围 | 用户 | gh 长任务进度输出开关。 | `modules/tools/gh/GhSubCommand.cs` |
 | `JCC_GITEA_API_BASE` | 工具与外围 | 用户 | Gitea API 基础地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
@@ -125,7 +123,6 @@
 | `JCC_ROUND_GATE` | 运行时与会话 | 用户 | 轮次闸门模式（on/off/auto）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
 | `JCC_ROUND_GATE_MAX_REJECT` | 运行时与会话 | 用户 | 轮次闸门最大拒绝次数。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
 | `JCC_ROUND_GATE_STRICT` | 运行时与会话 | 用户 | 轮次闸门严格模式开关。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
-| `JCC_RUN_LOG_FETCHER` | 工具与外围 | 诊断 | gh 运行日志抓取器选择（诊断/测试）。 | `modules/tools/gh/log_fetcher/GitHubRunLogFilterRunner.cs` |
 | `JCC_SANDBOX_ENABLED` | 沙箱与安全 | 用户 | 启用 Shell 工具沙箱。 | `modules/cognition/hands_shell/shell/handlers/tool_handlers/ShellToolBase.cs` |
 | `JCC_SANDBOX_MODE` | 沙箱与安全 | 用户 | 沙箱实现模式选择。 | `modules/guard/guard_sandbox/core/SandboxLifecycleActor.cs`, `modules/guard/guard_sandbox/core/SandboxManager.cs`, `modules/guard/guard_sandbox/core/SandboxProviderBase.cs` |
 | `JCC_SERVICES_DIR` | 路径与文件 | 用户 | 外部服务零件清单目录 — 同名 YAML 覆盖内嵌版本。 | `modules/composition/composition/dependency_injection/core/ServicePartsLoader.cs` |

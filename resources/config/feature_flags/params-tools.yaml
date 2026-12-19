@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/tools：69 项
+# parameters/tools：75 项
 schema_version: 1
 
 parameters:
@@ -529,10 +529,3 @@ parameters:
     fail_safe: true
     group: tools
     description: "Web 抓取 Markdown 最大字符数"
-  - key: GitHubApiClient.LogShardMinChunkSize
-    env: JCC_PARAM_GIT_HUB_API_CLIENT_LOG_SHARD_MIN_CHUNK_SIZE
-    type: long
-    default: 32768
-    fail_safe: true
-    group: tools
-    description: "GitHub 运行日志分片最小分块大小（字节）"

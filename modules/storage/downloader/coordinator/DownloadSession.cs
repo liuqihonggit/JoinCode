@@ -131,6 +131,9 @@ internal sealed class DownloadSession : IDownloadSession {
         var ct = _cts?.Token ?? CancellationToken.None;
         try {
             var effectiveHeaders = _options.Headers.Count > 0 ? _options.Headers : null;
+            if (_options.AdaptiveDirect && !_options.Resume)
+                return await DownloadAdaptiveDirectAsync(effectiveHeaders, ct).ConfigureAwait(false);
+
             var probeResult = await _probe.ProbeAsync(_url, effectiveHeaders, ct).ConfigureAwait(false);
             _probeResult = probeResult;
             _totalLength = probeResult.ContentLength ?? 0;
@@ -138,22 +141,7 @@ internal sealed class DownloadSession : IDownloadSession {
             if (!probeResult.SupportsRange || probeResult.ContentLength is null or 0)
                 return await DownloadWithoutRangeAsync(effectiveHeaders, ct).ConfigureAwait(false);
 
-            if (!await LoadOrPlanChunks(probeResult).ConfigureAwait(false))
-                return FailureResult("[DOWN009] 无法确定文件长度或分片规划失败");
-
-            var pendingChunks = _chunks.Where(c => !c.Completed).ToList();
-            if (pendingChunks.Count == 0)
-                return await MergeAndCompleteAsync(ct).ConfigureAwait(false);
-
-            var results = await DownloadChunksParallelAsync(pendingChunks, effectiveHeaders, ct).ConfigureAwait(false);
-
-            var failed = results.FirstOrDefault(r => !r.Success);
-            if (failed is not null) {
-                _stateMachine.TryFail();
-                return FailureResult(failed.ErrorMessage);
-            }
-
-            return await MergeAndCompleteAsync(ct).ConfigureAwait(false);
+            return await CompleteWithChunksAsync(probeResult, effectiveHeaders, ct).ConfigureAwait(false);
         } catch (OperationCanceledException) {
             if (_stateMachine.State == DownloadState.Paused)
                 return new DownloadResult(false, _filePath, _totalLength, GetDownloadedBytes(),
@@ -166,27 +154,75 @@ internal sealed class DownloadSession : IDownloadSession {
     }
 
     /// <summary>
+    /// 自适应直取 — 一次 GET(跟随 302)同时完成"探测 + 取数": 小文件直接流式落盘,
+    /// 大文件且支持 Range 时关闭本次响应体并改用并行分片直连最终地址。
+    /// <para>相比 HEAD 探测再分片: 小文件少 1 轮 RTT(省掉 HEAD),大文件分片不再每片重复 302。</para>
+    /// </summary>
+    private async Task<DownloadResult> DownloadAdaptiveDirectAsync(
+        IReadOnlyDictionary<string, string>? headers, CancellationToken ct) {
+        using var request = new HttpRequestMessage(HttpMethod.Get, _url);
+        ApplyHeaders(request, headers);
+        using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) {
+            _stateMachine.TryFail();
+            return FailureResult($"[DOWN010] HTTP {(int)response.StatusCode}");
+        }
+
+        var length = response.Content.Headers.ContentLength;
+        if (length is > 0) _totalLength = length.Value;
+        var supportsRange = response.Headers.AcceptRanges.Contains("bytes", StringComparer.OrdinalIgnoreCase);
+        var shouldShard = supportsRange && _options.MaxThreads != 1
+            && length is { } total && total >= _options.AdaptiveShardThreshold;
+        if (!shouldShard)
+            return await StreamResponseToFileAsync(response, ct).ConfigureAwait(false);
+
+        var probe = new RangeSupportResult(true, length, response.Headers.ETag?.Tag,
+            response.Content.Headers.LastModified, response.RequestMessage?.RequestUri);
+        response.Dispose();
+        return await CompleteWithChunksAsync(probe, headers, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>探测成功(HEAD 或自适应直取)后统一收口 — 规划分片、工作池并行下载、合并落盘</summary>
+    private async Task<DownloadResult> CompleteWithChunksAsync(
+        RangeSupportResult probe, IReadOnlyDictionary<string, string>? headers, CancellationToken ct) {
+        _probeResult = probe;
+        _totalLength = probe.ContentLength ?? 0;
+        if (!await LoadOrPlanChunks(probe).ConfigureAwait(false))
+            return FailureResult("[DOWN009] 无法确定文件长度或分片规划失败");
+
+        var pendingChunks = _chunks.Where(c => !c.Completed).ToList();
+        if (pendingChunks.Count == 0)
+            return await MergeAndCompleteAsync(ct).ConfigureAwait(false);
+
+        var results = await DownloadChunksParallelAsync(pendingChunks, headers, probe.FinalUri, ct).ConfigureAwait(false);
+        var failed = results.FirstOrDefault(r => !r.Success);
+        if (failed is not null) {
+            _stateMachine.TryFail();
+            return FailureResult(failed.ErrorMessage);
+        }
+
+        return await MergeAndCompleteAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// 单线程整体下载回退 — 服务器不支持 Range 或未知 ContentLength 时使用
     /// <para>仍复用 IDownloader 会话管理(状态机/进度/取消),统一 API</para>
-    /// <para>流式写入 64KB 缓冲,避免大内存占用</para>
     /// </summary>
     private async Task<DownloadResult> DownloadWithoutRangeAsync(
         IReadOnlyDictionary<string, string>? headers, CancellationToken ct) {
         using var request = new HttpRequestMessage(HttpMethod.Get, _url);
-        if (headers is not null) {
-            foreach (var (key, value) in headers)
-                request.Headers.TryAddWithoutValidation(key, value);
-        }
-
+        ApplyHeaders(request, headers);
         using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) {
             _stateMachine.TryFail();
             return FailureResult($"[DOWN010] HTTP {response.StatusCode}");
         }
+        return await StreamResponseToFileAsync(response, ct).ConfigureAwait(false);
+    }
 
-        if (response.Content.Headers.ContentLength is { } len)
-            _totalLength = len;
-
+    /// <summary>把已打开的成功响应体流式写入目标文件(64KB 缓冲)并完成状态迁移</summary>
+    private async Task<DownloadResult> StreamResponseToFileAsync(HttpResponseMessage response, CancellationToken ct) {
+        if (response.Content.Headers.ContentLength is { } len) _totalLength = len;
         await using var responseStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await using var fileStream = _fs.CreateStream(_filePath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
 
@@ -196,11 +232,12 @@ internal sealed class DownloadSession : IDownloadSession {
         while ((read = await responseStream.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0) {
             await fileStream.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
             totalRead += read;
-            if (_progress is not null) {
-                _progress.Report(new DownloadProgress(_totalLength, totalRead, 0, 0, DownloadState.Downloading, false));
-            }
+            _progress?.Report(new DownloadProgress(_totalLength, totalRead, 0, 0, DownloadState.Downloading, false));
         }
+        return CompleteSingleStream(totalRead);
+    }
 
+    private DownloadResult CompleteSingleStream(long totalRead) {
         var mergeResult = _stateMachine.TryEnterMerging();
         if (!mergeResult.Success)
             return FailureResult(mergeResult.Error);
@@ -213,13 +250,20 @@ internal sealed class DownloadSession : IDownloadSession {
         return new DownloadResult(true, _filePath, _totalLength, totalRead, elapsed, DownloadState.Completed, null);
     }
 
+    private static void ApplyHeaders(HttpRequestMessage request, IReadOnlyDictionary<string, string>? headers) {
+        if (headers is null) return;
+        foreach (var (key, value) in headers)
+            request.Headers.TryAddWithoutValidation(key, value);
+    }
+
     /// <summary>
     /// AIO 并发下载分片 — 工作池按 MaxThreads 领取分片,0 线程阻塞
     /// <para>替代 PLINQ + .GetAwaiter().GetResult()(BIO),用真异步并发避免线程池浪费</para>
     /// <para>工作池并发度=MaxThreads,无信号量</para>
     /// </summary>
     private async Task<ChunkDownloadResult[]> DownloadChunksParallelAsync(
-        List<DownloadChunk> chunks, IReadOnlyDictionary<string, string>? headers, CancellationToken ct) {
+        List<DownloadChunk> chunks, IReadOnlyDictionary<string, string>? headers, Uri? finalUri, CancellationToken ct) {
+        var (chunkUrl, chunkHeaders) = ResolveChunkTarget(headers, finalUri);
         var results = new ChunkDownloadResult[chunks.Count];
         var nextIndex = -1;
 
@@ -229,7 +273,7 @@ internal sealed class DownloadSession : IDownloadSession {
                 if (index >= chunks.Count) return;
                 var chunk = chunks[index];
                 results[index] = await _chunkDownloader
-                    .DownloadAsync(_url, chunk, GetPartPath(chunk.Index), headers, ct)
+                    .DownloadAsync(chunkUrl, chunk, GetPartPath(chunk.Index), chunkHeaders, ct)
                     .ConfigureAwait(false);
             }
         }
@@ -237,6 +281,31 @@ internal sealed class DownloadSession : IDownloadSession {
         var workerCount = Math.Min(Math.Max(1, _effectiveThreads), chunks.Count);
         await Task.WhenAll(Enumerable.Range(0, workerCount).Select(_ => WorkerAsync())).ConfigureAwait(false);
         return results;
+    }
+
+    /// <summary>
+    /// 分片目标地址 — 有重定向最终地址时直连它(省去每片一次 302);
+    /// 跨源时剥离 Authorization/Cookie 等敏感头(对齐 HttpClient 跟随重定向时自动 strip 的行为,避免令牌泄露给第三方存储)
+    /// </summary>
+    private (string Url, IReadOnlyDictionary<string, string>? Headers) ResolveChunkTarget(
+        IReadOnlyDictionary<string, string>? headers, Uri? finalUri) {
+        if (finalUri is null || !Uri.TryCreate(_url, UriKind.Absolute, out var origin))
+            return (finalUri?.ToString() ?? _url, headers);
+        var sameOrigin = Uri.Compare(origin, finalUri, UriComponents.SchemeAndServer, UriFormat.Unescaped,
+            StringComparison.OrdinalIgnoreCase) == 0;
+        return sameOrigin ? (finalUri.ToString(), headers) : (finalUri.ToString(), StripSensitiveHeaders(headers));
+    }
+
+    private static IReadOnlyDictionary<string, string>? StripSensitiveHeaders(IReadOnlyDictionary<string, string>? headers) {
+        if (headers is null || headers.Count == 0) return headers;
+        var filtered = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, value) in headers) {
+            if (key.Equals("Authorization", StringComparison.OrdinalIgnoreCase)
+                || key.Equals("Proxy-Authorization", StringComparison.OrdinalIgnoreCase)
+                || key.Equals("Cookie", StringComparison.OrdinalIgnoreCase)) continue;
+            filtered[key] = value;
+        }
+        return filtered.Count == 0 ? null : filtered;
     }
 
     private async Task<bool> LoadOrPlanChunks(RangeSupportResult probe) {

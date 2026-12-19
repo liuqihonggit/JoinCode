@@ -60,7 +60,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine($"By: @{node.Author?.Login ?? ""}");
             if (!string.IsNullOrEmpty(node.Body)) sb.AppendLine(node.Body);
             return sb.ToString().TrimEnd();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_discussion_view", json, ex); }
     }
 
     /// <summary>

@@ -30,7 +30,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine("名称\t创建时间");
             foreach (var s in resp.Secrets) sb.AppendLine($"{s.Name}\t{s.CreatedAt}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_secret_list", json, ex); }
     }
 
     /// <summary>
@@ -114,7 +114,7 @@ public partial class GitHubToolHandlers {
             try {
                 var variable = JsonSerializer.Deserialize(result.Body, GitHubApiJsonContext.Safe.VariableItemResponse);
                 return Ok(variable?.Value ?? "");
-            } catch { return Ok(result.Body); }
+            } catch (Exception ex) { GitHubToolFallback.Record("variable_get_parse", "raw-body", ex); return Ok(result.Body); }
         }).ConfigureAwait(false);
 
     /// <summary>
@@ -159,6 +159,6 @@ public partial class GitHubToolHandlers {
             sb.AppendLine("名称\t值\t更新时间");
             foreach (var v in resp.Variables) sb.AppendLine($"{v.Name}\t{v.Value}\t{v.UpdatedAt}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_variable_list", json, ex); }
     }
 }

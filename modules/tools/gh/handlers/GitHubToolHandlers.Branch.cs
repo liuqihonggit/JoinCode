@@ -265,7 +265,7 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{b.Name}\t{(b.Protected ? "🔒" : "")}\t{sha}");
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_branch_list", json, ex); }
     }
 
     /// <summary>查看分支详情 — 调 GET /repos/{o}/{r}/branches/{branch}</summary>
@@ -286,7 +286,7 @@ public partial class GitHubToolHandlers {
             var b = JsonSerializer.Deserialize(json, GitHubApiJsonContext.Safe.BranchListItemResponse);
             if (b is null) return json;
             return $"分支: {b.Name}\n保护: {(b.Protected ? "是 🔒" : "否")}\nSHA: {b.Commit?.Sha}";
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_branch_view", json, ex); }
     }
 
     /// <summary>创建分支 — 调 POST /repos/{o}/{r}/git/refs(从指定 SHA 或分支创建)</summary>

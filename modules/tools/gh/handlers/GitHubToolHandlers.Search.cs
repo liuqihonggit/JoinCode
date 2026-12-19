@@ -178,7 +178,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine("仓库\tStars\t描述");
             foreach (var repo in resp.Items) sb.AppendLine($"{repo.FullName}\t{repo.StargazersCount}\t{repo.Description}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_search_repos", json, ex); }
     }
 
     /// <summary>精简搜索 Issue/PR 结果 — 表格格式(number, state, title, repository)</summary>
@@ -197,7 +197,7 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{item.Number}\t{item.State}\t{item.Title}\t{repoName}");
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_search_issues", json, ex); }
     }
 
     /// <summary>精简搜索代码结果 — 表格格式(path, repository)</summary>
@@ -211,7 +211,7 @@ public partial class GitHubToolHandlers {
             foreach (var item in resp.Items)
                 sb.AppendLine($"{item.Path}\t{item.Repository?.FullName ?? ""}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_search_code", json, ex); }
     }
 
     /// <summary>精简搜索提交结果 — 表格格式(sha, message, repository)</summary>
@@ -229,7 +229,7 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{sha}\t{msg}\t{item.Repository?.FullName ?? ""}");
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_search_commits", json, ex); }
     }
 
     /// <summary>精简搜索用户结果 — 表格格式(login, type)</summary>
@@ -243,6 +243,6 @@ public partial class GitHubToolHandlers {
             foreach (var item in resp.Items)
                 sb.AppendLine($"{item.Login}\t{item.Type ?? ""}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_search_users", json, ex); }
     }
 }

@@ -36,8 +36,8 @@ internal static class GitHubRunListSummarizer {
                 writer.WriteEndObject();
             }
             return Encoding.UTF8.GetString(buffer.WrittenSpan);
-        } catch (Exception) {
-            return json;
+        } catch (Exception ex) {
+            return GitHubToolFallback.RawJson("summarize_run_list", json, ex);
         }
     }
 
@@ -81,9 +81,7 @@ internal static class GitHubRunListSummarizer {
                 sb.Append('\n').Append("💡 列宽截断：用 json_fields=id,name,head_branch,event 查看完整字段");
 
             return sb.ToString().TrimEnd();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_run_list_brief", json, ex); }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

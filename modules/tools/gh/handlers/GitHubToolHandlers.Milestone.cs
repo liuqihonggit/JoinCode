@@ -41,7 +41,7 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{m.Number.Value}\t{m.State}\t{m.Title}\t{m.OpenIssues}\t{m.ClosedIssues}");
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_milestone_list", json, ex); }
     }
 
     /// <summary>精简 Milestone 详情 — 人类可读输出</summary>
@@ -58,6 +58,6 @@ public partial class GitHubToolHandlers {
             if (!string.IsNullOrEmpty(m.CreatedAt)) sb.AppendLine($"创建: {m.CreatedAt}");
             if (!string.IsNullOrEmpty(m.DueOn)) sb.AppendLine($"截止: {m.DueOn}");
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_milestone", json, ex); }
     }
 }

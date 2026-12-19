@@ -220,7 +220,10 @@ public sealed partial class GitHubApiClient {
                     sb.Append(prop.Value.GetRawText());
                 }
             }
-        } catch (Exception) { return mergedArray; }
+        } catch (Exception ex) {
+            Diag.WriteLine($"[GH-API] pagination rebuild degraded op=rebuild_paginated_object error={ex.GetType().Name} reason={ex.Message}");
+            return mergedArray;
+        }
         sb.Append('}');
         return sb.ToString();
     }

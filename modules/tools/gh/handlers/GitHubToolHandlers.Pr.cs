@@ -49,9 +49,7 @@ public partial class GitHubToolHandlers {
         try {
             var pr = JsonSerializer.Deserialize(json, GitHubApiJsonContext.Safe.PrDetailResponse);
             return pr?.HtmlUrl;
-        } catch {
-            return null;
-        }
+        } catch (Exception ex) { GitHubToolFallback.Record("extract_html_url", "null", ex); return null; }
     }
 
     /// <summary>
@@ -64,9 +62,7 @@ public partial class GitHubToolHandlers {
             var sb = new StringBuilder(256);
             foreach (var item in comments) sb.AppendLine($"- @{item.User?.Login ?? ""}: {item.Body}");
             return sb.ToString();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_comments", json, ex); }
     }
 
     /// <summary>
@@ -133,9 +129,7 @@ public partial class GitHubToolHandlers {
                 writer.WriteEndArray();
             }
             return Encoding.UTF8.GetString(buffer.WrittenSpan);
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("filter_merged_prs_only", json, ex); }
     }
 
     /// <summary>

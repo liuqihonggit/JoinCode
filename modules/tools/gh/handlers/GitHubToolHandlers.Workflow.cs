@@ -34,7 +34,7 @@ public partial class GitHubToolHandlers {
                 sb.AppendLine($"{wf.Id}\t{wf.Name}\t{wf.State}\t{wf.Path}");
             }
             return sb.ToString();
-        } catch { return json; }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_workflow_list", json, ex); }
     }
 
     /// <summary>
@@ -76,9 +76,7 @@ public partial class GitHubToolHandlers {
             sb.AppendLine($"Workflow: {wf.Name}");
             sb.AppendLine($"ID: {wf.Id}  State: {wf.State}  Path: {wf.Path}");
             return sb.ToString().TrimEnd();
-        } catch {
-            return json;
-        }
+        } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_workflow_view", json, ex); }
     }
 
     /// <summary>
@@ -88,7 +86,7 @@ public partial class GitHubToolHandlers {
         try {
             var wf = JsonSerializer.Deserialize(json, GitHubApiJsonContext.Safe.WorkflowResponse);
             return wf?.Definition;
-        } catch { return null; }
+        } catch (Exception ex) { GitHubToolFallback.Record("try_extract_workflow_yaml", "null", ex); return null; }
     }
 
     /// <summary>
@@ -106,7 +104,7 @@ public partial class GitHubToolHandlers {
             if (string.IsNullOrWhiteSpace(refVal)) {
                 var repoResult = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}", ct: cancellationToken).ConfigureAwait(false);
                 if (repoResult.Success) {
-                    try { refVal = JsonSerializer.Deserialize(repoResult.Body, GitHubApiJsonContext.Safe.RepoDetailResponse)?.DefaultBranch; } catch { }
+                    try { refVal = JsonSerializer.Deserialize(repoResult.Body, GitHubApiJsonContext.Safe.RepoDetailResponse)?.DefaultBranch; } catch (Exception ex) { GitHubToolFallback.Record("workflow_default_branch_parse", "ignore", ex); }
                 }
                 refVal = string.IsNullOrWhiteSpace(refVal) ? "main" : refVal;
             }

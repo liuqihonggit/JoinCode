@@ -40,6 +40,9 @@ public sealed record CompactionResult {
     /// <summary>折叠结果（Light/Aggressive 级别有值）</summary>
     public ContextFoldResult? FoldResult { get; init; }
 
+    /// <summary>升级链执行轨迹（每档 id 与结果）。</summary>
+    public IReadOnlyList<string> Trace { get; init; } = [];
+
     /// <summary>压缩成功（Light 级别）</summary>
     public static CompactionResult LightSucceeded(string agentId, ContextFoldResult result) => new() {
         AgentId = agentId,
@@ -78,46 +81,56 @@ public sealed record CompactionResult {
 public sealed class ProgressiveCompactor {
     private readonly IChatContextManager _contextManager;
     private readonly ILogger? _logger;
+    private readonly SubAgentRecoveryData _data;
 
     /// <summary>
     /// 构造渐进式压缩编排器
     /// </summary>
-    public ProgressiveCompactor(IChatContextManager contextManager, ILogger? logger = null) {
+    public ProgressiveCompactor(IChatContextManager contextManager, ILogger? logger = null)
+        : this(contextManager, logger, SubAgentRecoveryData.Default) { }
+
+    internal ProgressiveCompactor(IChatContextManager contextManager, ILogger? logger, SubAgentRecoveryData data) {
         _contextManager = contextManager ?? throw new ArgumentNullException(nameof(contextManager));
         _logger = logger;
+        _data = data ?? throw new ArgumentNullException(nameof(data));
     }
 
     /// <summary>
-    /// 渐进式压缩：Light → Aggressive → ExitWithSummary
+    /// 渐进式压缩：按 <c>subagent_recovery.yml</c> 声明的升级链逐档尝试，首个成功即短路。
     /// </summary>
     /// <param name="agentId">卡死的子代理 ID</param>
     /// <param name="ct">取消令牌</param>
     public async Task<CompactionResult> CompactProgressiveAsync(string agentId, CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(agentId);
-        _logger?.LogDebug("[ProgressiveCompactor] 开始渐进式压缩 Agent {AgentId}", agentId);
+        _logger?.LogDebug("[ProgressiveCompactor] 开始渐进式压缩 Agent {AgentId}，链: {Chain}",
+            agentId, string.Join(" > ", _data.CompactionChain.Select(s => s.Id)));
 
-        // Level 1: Light 压缩
-        var lightResult = await TryCompactAsync(agentId, ContextFoldDecision.FoldNormal, ct).ConfigureAwait(false);
-        if (lightResult.Folded) {
-            _logger?.LogInformation("[ProgressiveCompactor] Agent {AgentId} Light 压缩成功", agentId);
-            return CompactionResult.LightSucceeded(agentId, lightResult);
+        var trace = new List<string>(_data.CompactionChain.Count);
+        foreach (var step in _data.CompactionChain) {
+            if (step.Kind == SubAgentRecoveryStepKind.Fold) {
+                var decision = step.Decision
+                    ?? throw new InvalidOperationException($"[RECOVERY-CHAIN] 档位 '{step.Id}' 缺少折叠决策");
+                var foldResult = await TryCompactAsync(agentId, decision, ct).ConfigureAwait(false);
+                if (foldResult.Folded) {
+                    trace.Add($"{step.Id}:folded");
+                    _logger?.LogInformation("[ProgressiveCompactor] Agent {AgentId} {Step} 压缩成功", agentId, step.Id);
+                    var result = step.ResultLevel == CompactionLevel.Aggressive
+                        ? CompactionResult.AggressiveSucceeded(agentId, foldResult)
+                        : CompactionResult.LightSucceeded(agentId, foldResult);
+                    return result with { Trace = trace };
+                }
+                trace.Add($"{step.Id}:not-folded");
+                _logger?.LogWarning("[ProgressiveCompactor] Agent {AgentId} {Step} 压缩未执行，继续升级", agentId, step.Id);
+                continue;
+            }
+
+            var summary = await GenerateSummaryAsync(agentId, ct).ConfigureAwait(false);
+            trace.Add($"{step.Id}:summary");
+            _logger?.LogWarning("[ProgressiveCompactor] Agent {AgentId} ExitWithSummary，摘要长度: {Length}", agentId, summary.Length);
+            return CompactionResult.ExitedWithSummary(agentId, summary) with { Trace = trace };
         }
 
-        _logger?.LogWarning("[ProgressiveCompactor] Agent {AgentId} Light 压缩未执行，升级到 Aggressive", agentId);
-
-        // Level 2: Aggressive 压缩
-        var aggressiveResult = await TryCompactAsync(agentId, ContextFoldDecision.FoldAggressive, ct).ConfigureAwait(false);
-        if (aggressiveResult.Folded) {
-            _logger?.LogInformation("[ProgressiveCompactor] Agent {AgentId} Aggressive 压缩成功", agentId);
-            return CompactionResult.AggressiveSucceeded(agentId, aggressiveResult);
-        }
-
-        _logger?.LogWarning("[ProgressiveCompactor] Agent {AgentId} Aggressive 压缩未执行，升级到 ExitWithSummary", agentId);
-
-        // Level 3: ExitWithSummary — 生成摘要并退出
-        var summary = await GenerateSummaryAsync(agentId, ct).ConfigureAwait(false);
-        _logger?.LogWarning("[ProgressiveCompactor] Agent {AgentId} ExitWithSummary，摘要长度: {Length}", agentId, summary.Length);
-        return CompactionResult.ExitedWithSummary(agentId, summary);
+        throw new InvalidOperationException("[RECOVERY-CHAIN] 配置链走完仍未产出终局，拒绝静默返回");
     }
 
     /// <summary>
@@ -132,7 +145,7 @@ public sealed class ProgressiveCompactor {
     /// </summary>
     private async Task<string> GenerateSummaryAsync(string agentId, CancellationToken ct) {
         var messages = await _contextManager.GetMessageListAsync(ct).ConfigureAwait(false);
-        var recentMessages = messages.TakeLast(10).ToList();
+        var recentMessages = messages.TakeLast(_data.SummaryRecentMessages).ToList();
         var summary = string.Join("\n", recentMessages.Select(m => $"[{m.Role}] {m.Content}"));
         _logger?.LogDebug("[ProgressiveCompactor] Agent {AgentId} 生成摘要，取最近 {Count} 条消息，摘要长度: {Length}",
             agentId, recentMessages.Count, summary.Length);

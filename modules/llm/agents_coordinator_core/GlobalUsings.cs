@@ -65,3 +65,4 @@ global using System.Threading;
 global using System.Threading.Channels;
 global using System.Threading.Tasks;
 global using TaskStatus = JoinCode.Abstractions.State.TaskExecutionStatus;
+global using YamlDotNet.RepresentationModel;

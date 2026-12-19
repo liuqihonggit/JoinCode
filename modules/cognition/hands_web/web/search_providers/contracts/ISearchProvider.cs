@@ -2,7 +2,7 @@ namespace Services.Web;
 
 /// <summary>
 /// 搜索引擎供应商统一抽象 — 所有搜索引擎供应商（DeepSeek/Tavily/Serper/Brave/SearXNG/Anthropic/SubAgent）实现此接口。
-/// 由 <see cref="SearchProviderCoordinator"/> 按 <see cref="Priority"/> 升序调度。
+/// 由 <see cref="SearchProviderCoordinator"/> 按 <c>search_providers.yml</c> 声明的顺序调度；未声明的按 <see cref="Priority"/> 追加。
 /// </summary>
 public interface ISearchProvider {
     /// <summary>
@@ -11,7 +11,7 @@ public interface ISearchProvider {
     string Name { get; }
 
     /// <summary>
-    /// 获取调度优先级，数值越小越优先。<see cref="SearchProviderCoordinator"/> 按升序遍历。
+    /// 获取调度优先级，数值越小越优先；仅在未出现在 <c>search_providers.yml</c> 顺序链时作为追加排序依据。
     /// </summary>
     int Priority { get; }
 

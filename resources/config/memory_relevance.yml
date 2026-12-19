@@ -1,0 +1,20 @@
+schema_version: 1
+min_word_length: 2
+default_max_results: 10
+max_score: 1.0
+scoring_chain:
+  - keyword
+  - tags
+  - title
+  - type-weight
+  - aging-blend
+  - access-frequency
+weights:
+  keyword: 0.4
+  tag: 0.15
+  title: 0.2
+  type_weight: 1.0
+  aging_current: 0.5
+  aging_calculated: 0.5
+  access_frequency: 0.1
+  log_base: 2.718281828459045

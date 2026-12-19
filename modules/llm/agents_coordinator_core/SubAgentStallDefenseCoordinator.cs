@@ -18,7 +18,7 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
     private readonly ILogger? _logger;
     private readonly Func<DateTimeOffset> _clock;
     private readonly FireAndForgetTracker _fft = new();
-    private volatile ImmutableHamT<string, DateTimeOffset> _activationTimes = ImmutableHamT<string, DateTimeOffset>.Empty;
+    private readonly SubAgentRecoveryStateMachine _states = new();
     private IDisposable? _agentStalledSubscription;
     private IDisposable? _chainStalledSubscription;
     private bool _disposed;
@@ -64,9 +64,27 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
     /// 标记子代理已恢复 — 干预后调用
     /// </summary>
     public void MarkRecovered(string agentId) {
-        _logger?.LogInformation("[SubAgentStallDefense] Agent {AgentId} 已恢复，清除激活记录", agentId);
         _scanner.MarkRecovered(agentId);
-        TryRemoveActivationTime(agentId, out _);
+        if (TryTransition(agentId, SubAgentStallDefenseEvent.RecoveryObserved, out var previous, out _)) {
+            _logger?.LogInformation("[SubAgentStallDefense] Agent {AgentId} 已恢复：{From} → Idle，清除激活记录", agentId, previous);
+        } else {
+            _logger?.LogDebug("[SubAgentStallDefense] Agent {AgentId} 无进行中恢复状态，已同步扫描器恢复", agentId);
+        }
+    }
+
+    private bool TryTransition(
+        string agentId,
+        SubAgentStallDefenseEvent evt,
+        out SubAgentStallDefensePhase previous,
+        out SubAgentStallDefensePhase next) {
+        if (_states.TryTransit(agentId, evt, out previous, out next)) {
+            _logger?.LogDebug("[SubAgentStallDefense] FSM {AgentId}: {From} --{Event}--> {To} @ {Time}",
+                agentId, previous, evt, next, _clock());
+            return true;
+        }
+        _logger?.LogDebug("[SubAgentStallDefense] FSM {AgentId}: 拒绝非法/并发重复迁移 {Event}（当前 {Phase}）",
+            agentId, evt, _states.GetPhase(agentId));
+        return false;
     }
 
     /// <summary>
@@ -82,35 +100,41 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
     /// 单点卡死处理逻辑
     /// </summary>
     private async Task HandleAgentStalledAsync(SubAgentStalledEventArgs e) {
+        var agentId = e.AgentId;
         try {
-            var agentId = e.AgentId;
-
-            // 检查是否已在激活等待中（避免重复激活）
-            if (_activationTimes.ContainsKey(agentId)) {
-                _logger?.LogDebug("[SubAgentStallDefense] Agent {AgentId} 已在激活等待中，跳过", agentId);
+            // 显式状态机：Idle --Stalled--> Activating；重复事件（Activating/AwaitingRecovery/Compacting）按表拒绝
+            if (!TryTransition(agentId, SubAgentStallDefenseEvent.Stalled, out _, out _)) {
+                _logger?.LogDebug("[SubAgentStallDefense] Agent {AgentId} 已有进行中恢复流程，跳过重复激活", agentId);
                 return;
             }
 
             // L3 激活
-            SetActivationTime(agentId, _clock());
             _logger?.LogInformation("[SubAgentStallDefense] Agent {AgentId} 触发 L3 激活", agentId);
             var activationResult = await _activator.ActivateAsync(agentId, _options.IdleThresholdSeconds).ConfigureAwait(false);
 
             if (!activationResult.Success) {
                 _logger?.LogWarning("[SubAgentStallDefense] Agent {AgentId} 激活失败: {Reason}",
                     agentId, activationResult.Reason);
-                // 激活失败，放弃子代理 — 先杀死其所有工具子进程（ADR 0152 防孤儿），再走 L4 压缩
-                var killed = _toolLifecycleKiller?.KillByAgent(agentId) ?? 0;
-                if (killed > 0)
-                    _logger?.LogWarning("[SubAgentStallDefense] Agent {AgentId} 激活失败，杀死 {Count} 个工具子进程", agentId, killed);
-                await _compactor.CompactProgressiveAsync(agentId).ConfigureAwait(false);
+                // Activating --ActivationFailed--> Compacting：先杀死工具子进程（ADR 0152 防孤儿），再走 L4 压缩，完成后回 Idle
+                if (TryTransition(agentId, SubAgentStallDefenseEvent.ActivationFailed, out _, out _)) {
+                    await EscalateCompactionAsync(agentId, "激活失败").ConfigureAwait(false);
+                }
                 return;
             }
 
-            // 等待恢复（由 Scanner 在下次扫描时检测到活动后调用 MarkRecovered）
+            // Activating --ActivationSucceeded--> AwaitingRecovery；若期间已恢复/链路压缩则拒绝，不重复排等待
+            if (!TryTransition(agentId, SubAgentStallDefenseEvent.ActivationSucceeded, out _, out _)) {
+                _logger?.LogDebug("[SubAgentStallDefense] Agent {AgentId} 激活返回时状态已变化，跳过等待恢复", agentId);
+                return;
+            }
+
+            // 等待恢复（由 Scanner 在下次扫描时检测到活动后调用 MarkRecovered；或超时走 RecoveryTimeout）
             _fft.Register(async ct => await WaitForRecoveryAsync(agentId).ConfigureAwait(false), "wait-recovery");
-        } catch (Exception ex) when (ex is not OperationCanceledException) {
-            _logger?.LogError(ex, "[SubAgentStallDefense] HandleAgentStalledAsync 异常: {AgentId}", e.AgentId);
+        } catch (OperationCanceledException) {
+            TryTransition(agentId, SubAgentStallDefenseEvent.Aborted, out _, out _);
+        } catch (Exception ex) {
+            TryTransition(agentId, SubAgentStallDefenseEvent.Aborted, out _, out _);
+            _logger?.LogError(ex, "[SubAgentStallDefense] HandleAgentStalledAsync 异常: {AgentId}", agentId);
         }
     }
 
@@ -121,24 +145,37 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
         try {
             await Task.Delay(TimeSpan.FromSeconds(_options.ActivationRecoverySeconds)).ConfigureAwait(false);
 
-            // 检查是否已恢复
-            if (!_activationTimes.ContainsKey(agentId)) {
-                _logger?.LogDebug("[SubAgentStallDefense] Agent {AgentId} 已恢复，跳过 L4 压缩", agentId);
+            // AwaitingRecovery --RecoveryTimeout--> Compacting；已恢复/状态被链路压缩接管时按表拒绝
+            if (!TryTransition(agentId, SubAgentStallDefenseEvent.RecoveryTimeout, out _, out _)) {
+                _logger?.LogDebug("[SubAgentStallDefense] Agent {AgentId} 已恢复或状态已变化，跳过 L4 压缩", agentId);
                 return;
             }
 
-            // 仍未恢复，放弃子代理 — 先杀死其所有工具子进程（ADR 0152 防孤儿），再触发 L4 渐进式压缩
             _logger?.LogWarning("[SubAgentStallDefense] Agent {AgentId} 激活后 {Seconds}s 仍未恢复，触发 L4 压缩",
                 agentId, _options.ActivationRecoverySeconds);
-
-            var killed = _toolLifecycleKiller?.KillByAgent(agentId) ?? 0;
-            if (killed > 0)
-                _logger?.LogWarning("[SubAgentStallDefense] Agent {AgentId} 恢复超时，杀死 {Count} 个工具子进程", agentId, killed);
-
-            var result = await _compactor.CompactProgressiveAsync(agentId).ConfigureAwait(false);
-            TryRemoveActivationTime(agentId, out _);
-        } catch (OperationCanceledException) { } catch (Exception ex) {
+            await EscalateCompactionAsync(agentId, "恢复超时").ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            TryTransition(agentId, SubAgentStallDefenseEvent.Aborted, out _, out _);
+        } catch (Exception ex) {
+            TryTransition(agentId, SubAgentStallDefenseEvent.Aborted, out _, out _);
             _logger?.LogError(ex, "[SubAgentStallDefense] WaitForRecoveryAsync 异常: {AgentId}", agentId);
+        }
+    }
+
+    /// <summary>统一 L4 升级动作：杀子进程 + 渐进压缩 + CompactionCompleted/Aborted 收尾，保证状态不残留。</summary>
+    private async Task EscalateCompactionAsync(string agentId, string reason) {
+        try {
+            var killed = _toolLifecycleKiller?.KillByAgent(agentId) ?? 0;
+            if (killed > 0) {
+                _logger?.LogWarning("[SubAgentStallDefense] Agent {AgentId} {Reason}，杀死 {Count} 个工具子进程", agentId, reason, killed);
+            }
+            await _compactor.CompactProgressiveAsync(agentId).ConfigureAwait(false);
+            TryTransition(agentId, SubAgentStallDefenseEvent.CompactionCompleted, out _, out _);
+        } catch (OperationCanceledException) {
+            TryTransition(agentId, SubAgentStallDefenseEvent.Aborted, out _, out _);
+        } catch (Exception ex) {
+            TryTransition(agentId, SubAgentStallDefenseEvent.Aborted, out _, out _);
+            _logger?.LogError(ex, "[SubAgentStallDefense] EscalateCompactionAsync 异常: {AgentId}（{Reason}）", agentId, reason);
         }
     }
 
@@ -159,12 +196,13 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
             _logger?.LogWarning("[SubAgentStallDefense] 链路卡死: {Chain}，开始压缩所有节点",
                 string.Join("→", e.Chain));
 
-            // 从叶子到根依次杀死工具子进程（ADR 0152 防孤儿）+ 压缩
+            // 从叶子到根依次杀死工具子进程（ADR 0152 防孤儿）+ 压缩；状态机避免与单点恢复重复压缩
             foreach (var agentId in e.Chain) {
-                var killed = _toolLifecycleKiller?.KillByAgent(agentId) ?? 0;
-                if (killed > 0)
-                    _logger?.LogWarning("[SubAgentStallDefense] 链路卡死，杀死 Agent {AgentId} 的 {Count} 个工具子进程", agentId, killed);
-                await _compactor.CompactProgressiveAsync(agentId).ConfigureAwait(false);
+                if (!TryTransition(agentId, SubAgentStallDefenseEvent.ChainStalled, out _, out _)) {
+                    _logger?.LogDebug("[SubAgentStallDefense] 链路卡死：Agent {AgentId} 已在压缩中，跳过重复压缩", agentId);
+                    continue;
+                }
+                await EscalateCompactionAsync(agentId, "链路卡死").ConfigureAwait(false);
             }
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogError(ex, "[SubAgentStallDefense] HandleChainStalledAsync 异常");
@@ -177,37 +215,13 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
     public async ValueTask DisposeAsync() {
         if (_disposed) return;
         _disposed = true;
-        _logger?.LogInformation("[SubAgentStallDefense] 纵深防御体系停止，清理 {Count} 个激活记录", _activationTimes.Count);
+        _logger?.LogInformation("[SubAgentStallDefense] 纵深防御体系停止，清理 {Count} 个进行中恢复状态", _states.Count);
         _agentStalledSubscription?.Dispose();
         _agentStalledSubscription = null;
         _chainStalledSubscription?.Dispose();
         _chainStalledSubscription = null;
-        while (true) {
-            var current = _activationTimes;
-            if (Interlocked.CompareExchange(ref _activationTimes, ImmutableHamT<string, DateTimeOffset>.Empty, current) == current) break;
-        }
+        _states.Clear();
         await _fft.DisposeAsync(TimeSpan.Zero).ConfigureAwait(false);
         await _scanner.DisposeAsync().ConfigureAwait(false);
-    }
-
-    private void SetActivationTime(string key, DateTimeOffset value) {
-        var current = _activationTimes;
-        while (true) {
-            var updated = current.SetItem(key, value);
-            if (Interlocked.CompareExchange(ref _activationTimes, updated, current) == current) return;
-            current = _activationTimes;
-        }
-    }
-
-    private bool TryRemoveActivationTime(string key, out DateTimeOffset value) {
-        value = default;
-        var current = _activationTimes;
-        while (current.ContainsKey(key)) {
-            value = current[key];
-            var updated = current.Remove(key);
-            if (Interlocked.CompareExchange(ref _activationTimes, updated, current) == current) return true;
-            current = _activationTimes;
-        }
-        return false;
     }
 }

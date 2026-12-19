@@ -33,4 +33,8 @@
     <InternalsVisibleTo Include="JoinCode.Brain.Context.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/config/compression_strategy.yml" LogicalName="JoinCode.Brain.ContextCompression.compression_strategy.yml" />
+  </ItemGroup>
+
 </Project>

@@ -1,15 +1,18 @@
 namespace JoinCode.CodeIndex.Query;
 
 /// <summary>
-/// 混合查询路由 — 查询分类 + 双路并行 + 降级链。
-/// <para>降级链：向量搜索 → 符号搜索 → 空结果（兜底）。</para>
-/// <para>向量未就绪时自动降级到符号搜索。</para>
+/// 混合查询路由 — 查询分类 + 具名路由处理器 + 配置化降级链。
+/// <para>路由映射与语义降级引擎顺序来自内嵌 <c>query_routing.yml</c>，由 <see cref="QueryRoutingData"/> 严格解析。</para>
+/// <para>向量不可用、为空或异常时按配置链降级到符号搜索，并把每次引擎尝试写入轨迹与日志。</para>
 /// </summary>
 public sealed class HybridQueryRouter {
 
     private readonly EmbeddingIndex? _embeddingIndex;
     private readonly ISymbolSearcher _symbolSearcher;
     private readonly QueryClassifier _classifier;
+    private readonly ILogger<HybridQueryRouter>? _logger;
+    private readonly QueryRoutingData _data;
+    private readonly FrozenDictionary<QueryKind, IQueryRouteHandler> _routes;
 
     /// <summary>
     /// 构造混合查询路由。
@@ -17,14 +20,27 @@ public sealed class HybridQueryRouter {
     /// <param name="embeddingIndex">向量嵌入索引（可选，null 时降级到符号搜索）。</param>
     /// <param name="symbolSearcher">符号搜索器（必需，降级兜底）。</param>
     /// <param name="classifier">查询分类器（可选，默认创建）。</param>
+    /// <param name="logger">可选日志器。</param>
     public HybridQueryRouter(
         EmbeddingIndex? embeddingIndex,
         ISymbolSearcher symbolSearcher,
-        QueryClassifier? classifier = null) {
+        QueryClassifier? classifier = null,
+        ILogger<HybridQueryRouter>? logger = null)
+        : this(embeddingIndex, symbolSearcher, classifier, logger, QueryRoutingData.Default) { }
+
+    internal HybridQueryRouter(
+        EmbeddingIndex? embeddingIndex,
+        ISymbolSearcher symbolSearcher,
+        QueryClassifier? classifier,
+        ILogger<HybridQueryRouter>? logger,
+        QueryRoutingData data) {
         ArgumentNullException.ThrowIfNull(symbolSearcher);
         _embeddingIndex = embeddingIndex;
         _symbolSearcher = symbolSearcher;
         _classifier = classifier ?? new QueryClassifier();
+        _logger = logger;
+        _data = data;
+        _routes = QueryRouteChain.Build(data, embeddingIndex, symbolSearcher);
     }
 
     /// <summary>
@@ -35,96 +51,37 @@ public sealed class HybridQueryRouter {
     /// <param name="ct">取消令牌。</param>
     /// <returns>混合查询结果，含语义和符号两路结果。</returns>
     public async Task<HybridQueryResult> SearchAsync(string query, int topK, CancellationToken ct) {
+        var execution = await SearchWithTraceAsync(query, topK, ct).ConfigureAwait(false);
+        return execution.Result;
+    }
+
+    internal async Task<QueryRouteExecution> SearchWithTraceAsync(string query, int topK, CancellationToken ct) {
         ArgumentNullException.ThrowIfNull(query);
+        var kind = _classifier.Classify(query);
         if (topK <= 0) {
-            return new HybridQueryResult {
+            var empty = new HybridQueryResult {
                 SemanticResults = [],
                 SymbolResults = [],
-                ClassifiedKind = _classifier.Classify(query),
-                UsedStrategy = "empty"
-            };
-        }
-
-        var kind = _classifier.Classify(query);
-        return kind switch {
-            QueryKind.Symbol => await SearchSymbolOnlyAsync(query, topK, kind, ct).ConfigureAwait(false),
-            QueryKind.Semantic => await SearchSemanticOnlyAsync(query, topK, kind, ct).ConfigureAwait(false),
-            QueryKind.Hybrid => await SearchHybridAsync(query, topK, kind, ct).ConfigureAwait(false),
-            _ => await SearchSemanticOnlyAsync(query, topK, kind, ct).ConfigureAwait(false)
-        };
-    }
-
-    private async Task<HybridQueryResult> SearchSymbolOnlyAsync(
-        string query, int topK, QueryKind kind, CancellationToken ct) {
-        var symbolResults = await SearchSymbolsAsync(query, ct).ConfigureAwait(false);
-        return new HybridQueryResult {
-            SemanticResults = [],
-            SymbolResults = symbolResults,
-            ClassifiedKind = kind,
-            UsedStrategy = "symbol"
-        };
-    }
-
-    private async Task<HybridQueryResult> SearchSemanticOnlyAsync(
-        string query, int topK, QueryKind kind, CancellationToken ct) {
-        var semanticResults = await SearchSemanticAsync(query, topK, ct).ConfigureAwait(false);
-        var strategy = semanticResults.Count > 0 ? "vector" : "fallback";
-        if (semanticResults.Count == 0) {
-            var symbolResults = await SearchSymbolsAsync(query, ct).ConfigureAwait(false);
-            return new HybridQueryResult {
-                SemanticResults = [],
-                SymbolResults = symbolResults,
                 ClassifiedKind = kind,
-                UsedStrategy = strategy
+                UsedStrategy = "empty",
             };
+            return new QueryRouteExecution(empty, [new QueryRouteTrace("empty", "none", "empty", "topK<=0")]);
         }
-        return new HybridQueryResult {
-            SemanticResults = semanticResults,
-            SymbolResults = [],
-            ClassifiedKind = kind,
-            UsedStrategy = strategy
-        };
-    }
 
-    private async Task<HybridQueryResult> SearchHybridAsync(
-        string query, int topK, QueryKind kind, CancellationToken ct) {
-        var semanticTask = SearchSemanticAsync(query, topK, ct);
-        var symbolTask = SearchSymbolsAsync(query, ct);
-        await Task.WhenAll(semanticTask, symbolTask).ConfigureAwait(false);
-
-        var semanticResults = await semanticTask.ConfigureAwait(false);
-        var symbolResults = await symbolTask.ConfigureAwait(false);
-        return new HybridQueryResult {
-            SemanticResults = semanticResults,
-            SymbolResults = symbolResults,
-            ClassifiedKind = kind,
-            UsedStrategy = "hybrid"
-        };
-    }
-
-    private async Task<IReadOnlyList<ChunkSearchResult>> SearchSemanticAsync(
-        string query, int topK, CancellationToken ct) {
-        if (_embeddingIndex is null) return [];
-        if (_embeddingIndex.Status != IndexStatus.Ready
-            && _embeddingIndex.Status != IndexStatus.Partial) return [];
-        try {
-            return await _embeddingIndex.SearchAsync(query, topK, ct).ConfigureAwait(false);
-        } catch (OperationCanceledException) {
-            throw;
-        } catch {
-            return [];
+        if (!_routes.TryGetValue(kind, out var route)) {
+            throw new InvalidOperationException($"[QUERY-ROUTING] 未配置查询类型 '{kind}' 的路由处理器");
         }
+
+        var execution = await route.ExecuteAsync(query, topK, kind, ct).ConfigureAwait(false);
+        LogFailedAttempts(execution.Trace);
+        return execution;
     }
 
-    private async Task<IReadOnlyList<SymbolInfo>> SearchSymbolsAsync(
-        string query, CancellationToken ct) {
-        try {
-            var result = await _symbolSearcher.SearchAsync(query, ct).ConfigureAwait(false);
-            return result.Items;
-        } catch (OperationCanceledException) {
-            throw;
-        } catch {
-            return [];
+    private void LogFailedAttempts(IReadOnlyList<QueryRouteTrace> trace) {
+        foreach (var item in trace) {
+            if (item.Outcome == "failed") {
+                _logger?.LogWarning("[QUERY-ROUTING] 路由 {Route} 的引擎 {Engine} 查询失败已记录并继续链路: {Reason}", item.Route, item.Engine, item.Reason);
+            }
         }
     }
 }

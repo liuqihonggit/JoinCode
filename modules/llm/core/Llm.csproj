@@ -46,4 +46,8 @@
     <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/config/streaming_fallback.yml" LogicalName="JoinCode.Llm.streaming_fallback.yml" />
+  </ItemGroup>
+
 </Project>

@@ -181,11 +181,79 @@ method AnotherMethod";
         _factory.HasStrategy("CODECONTENTCOMPRESSOR").Should().BeTrue();
     }
 
+    [Fact]
+    public void StrategyData_Default_LoadsYamlOrderWeightsAndChain() {
+        var data = CompressionStrategyData.Default;
+
+        data.PriorityWeight.Should().Be(10);
+        data.RatioWeight.Should().Be(100);
+        data.StrategyOrder.Should().Equal("CodeContentCompressor", "DialogueCompressor", "ReferenceIndexCompressor");
+        data.ScoringChain.Should().Equal("priority", "ratio");
+    }
+
+    [Fact]
+    public void StrategyData_Parse_InvalidConfigs_FailFast() {
+        var valid = "schema_version: 1\npriority_weight: 10\nratio_weight: 100\nstrategy_order:\n  - CodeContentCompressor\n  - DialogueCompressor\n  - ReferenceIndexCompressor\nscoring_chain:\n  - priority\n  - ratio\n";
+        var cases = new[] {
+            valid.Replace("schema_version: 1", "schema_version: 2"),
+            valid.Replace("priority_weight: 10", "priority_weight: -1"),
+            valid.Replace("ratio_weight: 100", "ratio_weight: NaN"),
+            valid.Replace("  - DialogueCompressor\n", "  - DialogueCompressor\n  - DialogueCompressor\n"),
+            valid.Replace("  - DialogueCompressor\n", "  - UnknownStrategy\n"),
+            valid.Replace("  - ratio\n", ""),
+            valid.Replace("  - ratio\n", "  - ratio\n  - ratio\n"),
+            valid.Replace("  - ratio\n", "  - magic\n"),
+        };
+        foreach (var yaml in cases) {
+            Action act = () => CompressionStrategyData.Parse(yaml, "test");
+            act.Should().Throw<InvalidOperationException>();
+        }
+    }
+
+    [Fact]
+    public async Task StrategyData_OrderSubset_ControlsDefaultRegistration() {
+        var yaml = "schema_version: 1\npriority_weight: 10\nratio_weight: 100\nstrategy_order:\n  - DialogueCompressor\nscoring_chain:\n  - priority\n  - ratio\n";
+        var data = CompressionStrategyData.Parse(yaml, "test");
+        await using var factory = new CompressionStrategyFactory(null, null, data);
+
+        factory.GetAllStrategies().Select(s => s.Name).Should().Equal("DialogueCompressor");
+    }
+
+    [Fact]
+    public async Task TryGetStrategy_EmitsScoringTraceInChainOrder() {
+        await using var factory = new CompressionStrategyFactory();
+        factory.RegisterStrategy(new TestCompressionStrategy("High", ratio: 0.9));
+        factory.RegisterStrategy(new TestCompressionStrategy("Low", ratio: 0.1));
+        var content = "plain text";
+
+        Assert.True(factory.TryGetStrategy(content, ContentType.Text, out var strategy, out var trace));
+        var selected = strategy ?? throw new InvalidOperationException("应选出策略");
+        selected.Name.Should().Be("Low");
+        trace.Where(t => t.Strategy == "Low").Select(t => t.Layer).Should().Equal("priority", "ratio");
+        trace.Where(t => t.Strategy == "High").Should().OnlyContain(t => !t.Failed);
+    }
+
+    [Fact]
+    public async Task TryGetStrategy_EstimateThrows_RecordsFailedTraceInsteadOfSilentSkip() {
+        await using var factory = new CompressionStrategyFactory();
+        factory.RegisterStrategy(new TestCompressionStrategy("Broken", ratio: double.NaN));
+        factory.RegisterStrategy(new TestCompressionStrategy("Healthy", ratio: 0.5));
+        var content = "plain text";
+
+        Assert.True(factory.TryGetStrategy(content, ContentType.Text, out var strategy, out var trace));
+        (strategy ?? throw new InvalidOperationException("应选出策略")).Name.Should().Be("Healthy");
+        var failed = trace.Single(t => t.Strategy == "Broken" && t.Layer == "ratio");
+        failed.Failed.Should().BeTrue();
+        failed.Reason.Should().NotBeNullOrWhiteSpace();
+    }
+
     private class TestCompressionStrategy : ICompressionStrategy {
         private readonly string _name;
+        private readonly double _ratio;
 
-        public TestCompressionStrategy(string name = "TestStrategy") {
+        public TestCompressionStrategy(string name = "TestStrategy", double ratio = 0.5) {
             _name = name;
+            _ratio = ratio;
         }
 
         public string Name => _name;
@@ -202,7 +270,8 @@ method AnotherMethod";
         }
 
         public double EstimateCompressionRatio(string content, CompressionOptions options) {
-            return 0.5;
+            if (double.IsNaN(_ratio)) throw new InvalidOperationException("ratio unavailable");
+            return _ratio;
         }
     }
 }

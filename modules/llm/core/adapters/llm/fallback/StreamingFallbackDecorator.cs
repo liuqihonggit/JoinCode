@@ -17,6 +17,7 @@ public sealed class StreamingFallbackDecorator : IQueryService {
     private readonly IQueryService _inner;
     private readonly StreamingFallbackConfig _config;
     private readonly ILogger? _logger;
+    private readonly FallbackTriggerChain _fallbackChain;
 
     /// <summary>
     /// fallback 触发回调 — 对齐 TS Options.onStreamingFallback
@@ -39,6 +40,7 @@ public sealed class StreamingFallbackDecorator : IQueryService {
         ILogger? logger = null) {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _config = config ?? new StreamingFallbackConfig();
+        _fallbackChain = new FallbackTriggerChain(_config.TriggerChain, _config.FallbackStatusCodes);
         _logger = logger;
     }
 
@@ -137,16 +139,20 @@ public sealed class StreamingFallbackDecorator : IQueryService {
             await DisposeSessionAsync(enumerator, watchdog).ConfigureAwait(false);
             return await ExecuteFallbackAsync(
                 chatHistory, executionSettings, kernel, cancellationToken,
-                new StreamingFallbackTriggeredException("Stream idle timeout", FallbackCause.Watchdog, ex)).ConfigureAwait(false);
+                new StreamingFallbackTriggeredException("Stream idle timeout", FallbackCause.Watchdog, ex),
+                "watchdog-idle", FallbackCause.Watchdog).ConfigureAwait(false);
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             await DisposeSessionAsync(enumerator, watchdog).ConfigureAwait(false);
             return PrimeOutcome.Cancelled();
         } catch (StreamingFallbackTriggeredException ex) {
             await DisposeSessionAsync(enumerator, watchdog).ConfigureAwait(false);
-            return await ExecuteFallbackAsync(chatHistory, executionSettings, kernel, cancellationToken, ex).ConfigureAwait(false);
+            return await ExecuteFallbackAsync(chatHistory, executionSettings, kernel, cancellationToken,
+                ex, $"triggered:{ex.Cause}", ex.Cause).ConfigureAwait(false);
         } catch (Exception ex) when (ShouldFallback(ex, cancellationToken)) {
+            var decision = DecideFallback(ex, cancellationToken);
             await DisposeSessionAsync(enumerator, watchdog).ConfigureAwait(false);
-            return await ExecuteFallbackAsync(chatHistory, executionSettings, kernel, cancellationToken, ex).ConfigureAwait(false);
+            return await ExecuteFallbackAsync(chatHistory, executionSettings, kernel, cancellationToken,
+                ex, decision.RuleId ?? "unknown", decision.Cause).ConfigureAwait(false);
         }
 
         return PrimeOutcome.Primed(enumerator.Current, enumerator, watchdog);
@@ -167,8 +173,11 @@ public sealed class StreamingFallbackDecorator : IQueryService {
         ChatOptions? executionSettings,
         IChatClient? kernel,
         CancellationToken cancellationToken,
-        Exception originalError) {
-        _logger?.LogWarning("[FALLBACK {CallId}:161] 流式失败, 降级为非流式 | {ExType}: {Message}", CallTrace.CurrentId, originalError.GetType().Name, originalError.Message);
+        Exception originalError,
+        string ruleId,
+        FallbackCause? cause) {
+        _logger?.LogWarning("[FALLBACK {CallId}:161] 流式失败, 降级为非流式 | Rule={Rule} Cause={Cause} | {ExType}: {Message}",
+            CallTrace.CurrentId, ruleId, cause, originalError.GetType().Name, originalError.Message);
 
         LastRequestFellBack = true;
         OnStreamingFallback?.Invoke();
@@ -194,40 +203,15 @@ public sealed class StreamingFallbackDecorator : IQueryService {
     /// <summary>
     /// 判断异常是否应触发 fallback — 对齐 TS catch 块中的条件
     /// </summary>
-    internal bool ShouldFallback(Exception ex, CancellationToken originalToken) {
-        if (originalToken.IsCancellationRequested)
-            return false;
+    internal FallbackDecision DecideFallback(Exception ex, CancellationToken originalToken)
+        => _fallbackChain.Evaluate(ex, originalToken);
 
-        // 只有当 originalToken 可取消且异常确实携带该 token 时,才视为用户主动取消(不 fallback)
-        // 修复:无 CancellationToken 的 OperationCanceledException/TaskCanceledException(CancellationToken=default=None)
-        //      在 originalToken 为 None 时会被误判为用户取消而漏 fallback;要求 originalToken.CanBeCanceled 才排除
-        if (ex is OperationCanceledException oce
-            && originalToken.CanBeCanceled
-            && oce.CancellationToken == originalToken)
-            return false;
-
-        // 连接级错误（HttpRequestException 无 StatusCode = 连接拒绝/DNS失败等）不 fallback —
-        // 服务器都没连上，非流式也会同样失败，fallback 只会翻倍重试时间卡死用户
-        if (ex is HttpRequestException { StatusCode: null })
-            return false;
-
-        if (ex is HttpRequestException httpEx && httpEx.StatusCode.HasValue) {
-            var statusCode = (int)httpEx.StatusCode.Value;
-            if (_config.FallbackStatusCodes.Contains(statusCode))
-                return true;
-        }
-
-        if (ex is ApiException apiEx && apiEx.StatusCode.HasValue) {
-            if (_config.FallbackStatusCodes.Contains(apiEx.StatusCode.Value))
-                return true;
-        }
-
-        return ex is TimeoutException
-            || ex is IOException;
-        // TaskCanceledException 不 fallback —
-        // 超时令牌触发后令牌已取消，非流式也会被立即取消，fallback 只会翻倍等待时间（Bug 29）。
-        // 上游 IsUserCancellation 已过滤用户取消，到此处必为超时令牌触发。
-    }
+    /// <summary>
+    /// 判断异常是否应触发 fallback — 委托 <see cref="FallbackTriggerChain"/> 具名规则链：
+    /// 用户取消/连接级错误为显式不降级终局，http-status/timeout/io-error 命中即降级。
+    /// </summary>
+    internal bool ShouldFallback(Exception ex, CancellationToken originalToken)
+        => DecideFallback(ex, originalToken).ShouldFallback;
 
     /// <summary>
     /// 调整非流式请求参数 — 对齐 TS adjustParamsForNonStreaming

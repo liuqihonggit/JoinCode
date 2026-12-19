@@ -28,43 +28,21 @@ public static partial class PsSecurityChecker {
             PsAstParser.GetAllCommands(parsed),
             PsAstParser.DeriveSecurityFlags(parsed));
 
-        // 按顺序执行所有检查器
-        var validators = new Func<PsCheckContext, PsSecurityResult>[]
-        {
-            CheckInvokeExpression,
-            CheckDynamicCommandName,
-            CheckEncodedCommand,
-            CheckPwshCommandOrFile,
-            CheckDownloadCradles,
-            CheckDownloadUtilities,
-            CheckAddType,
-            CheckComObject,
-            CheckDangerousFilePathExecution,
-            CheckInvokeItem,
-            CheckScheduledTask,
-            CheckForEachMemberName,
-            CheckStartProcess,
-            CheckScriptBlockInjection,
-            CheckSubExpressions,
-            CheckExpandableStrings,
-            CheckSplatting,
-            CheckStopParsing,
-            CheckMemberInvocations,
-            CheckTypeLiterals,
-            CheckEnvVarManipulation,
-            CheckModuleLoading,
-            CheckRuntimeStateManipulation,
-            CheckWmiProcessSpawn,
-        };
-
-        foreach (var validator in validators) {
-            var result = validator(ctx);
+        var trace = new List<string>(SharedRules.Value.Length);
+        foreach (var rule in SharedRules.Value) {
+            trace.Add(rule.Id);
+            PsSecurityResult result;
+            try {
+                result = rule.Check(ctx);
+            } catch (Exception ex) {
+                result = PsSecurityResult.Ask($"Security rule '{rule.Id}' failed: {ex.Message}");
+            }
             if (result.Behavior == PermissionBehavior.Ask) {
-                return result;
+                return result with { MatchedRuleId = rule.Id, RuleTrace = trace };
             }
         }
 
-        return PsSecurityResult.Passthrough;
+        return PsSecurityResult.Passthrough with { RuleTrace = trace };
     }
 
     // ─── 检查器 1: Invoke-Expression ────────────────────────────────

@@ -49,6 +49,13 @@ public partial class GitHubToolHandlers {
         var cleanPath = UndoMsysPathConversion(path);
         var result = await _apiClient.SendAsync(httpMethod, cleanPath, resolvedBody, query, paginate == true, cancellationToken).ConfigureAwait(false);
         if (!result.Success) {
+            // 纵深防御：GitHub REST 没有 DELETE .../auto-merge 端点（只有 PUT 启用），禁用只能走 GraphQL。
+            // 用户/AI 习惯用 gh api -X DELETE（ADR 0073 直调），命中 404 时自动降级 GraphQL mutation，
+            // 无需人肉切换端点 —— 一个做不好就自动轮下一个。
+            if (httpMethod == HttpMethod.Delete && result.StatusCode == 404
+                && cleanPath.Contains("auto-merge", StringComparison.OrdinalIgnoreCase)
+                && await TryDisableAutoMergeFallbackAsync(_apiClient, cleanPath, cancellationToken).ConfigureAwait(false) is { } fallback)
+                return fallback;
             // 写方法 404 的成对判据（TASK134 C1）：body 在本机被 wrapper 改写，documentation_url 不可见；
             // 改用「同路径 GET 是否成功」区分「资源不存在」与「写方法被网络层拦截」。
             // 两个状态码都是工具层直接拿到，不经过 wrapper 改写 —— 避免上次单测绿真机无效的坑。
@@ -184,7 +191,7 @@ public partial class GitHubToolHandlers {
     private static string BuildApiErrorHint(string path, int statusCode, string originalError, bool writeProbeSucceeded = false) {
         var hint = (statusCode, path) switch {
             (404, var p) when p.Contains("auto-merge", StringComparison.OrdinalIgnoreCase)
-                => "404 Not Found — 可能原因: ① 仓库 Settings → General → Pull Requests 未勾选 Allow auto-merge ② PR 不存在 ③ 端点路径错误。建议: 改用 gh_pr_merge --auto_merge 启用(走 GraphQL enablePullRequestAutoMerge)",
+                => "404 Not Found — 可能原因: ① 仓库 Settings → General → Pull Requests 未勾选 Allow auto-merge ② PR 不存在 ③ 端点路径错误。建议: 启用用 gh_pr_merge <n> --auto_merge（GraphQL enablePullRequestAutoMerge）；禁用用 gh_pr_merge <n> --disable_auto（REST 无 DELETE 端点，gh api -X DELETE 命中 404 时本工具已自动降级 GraphQL）",
             (404, var p) when writeProbeSucceeded
                 => $"404 Not Found — 同路径 GET 成功（资源存在），但写方法被拒。可能原因: 本机网络层拦截 REST 写方法（GET 正常、写方法被伪装 404）。建议: 改走 GraphQL POST（端点 graphql，mutation），或换用专用 gh 命令（如 gh_branch_sync_protection）。路径: {p}",
             (404, var p) when p.StartsWith("repos/", StringComparison.OrdinalIgnoreCase) && p.Count(c => c == '/') >= 2
@@ -200,6 +207,36 @@ public partial class GitHubToolHandlers {
             _ => $"{statusCode} — {originalError}"
         };
         return hint;
+    }
+
+    /// <summary>
+    /// auto-merge 禁用自动降级 — REST DELETE .../auto-merge 命中 404 后，改走 GraphQL disablePullRequestAutoMerge。
+    /// <para>为何不在主路径直接用 GraphQL: gh api 是通用端点代理，先忠实转发用户给定方法；仅当 DELETE+auto-merge+404
+    /// 这一确定语义时降级，避免改变其他端点行为（纵深防御 L1，ADR 0036）。</para>
+    /// <para>返回 null 表示路径不是 pulls/{n}/auto-merge，交回原错误提示处理。</para>
+    /// </summary>
+    private async Task<ToolResult?> TryDisableAutoMergeFallbackAsync(IGitHubApiClient client, string path, CancellationToken ct) {
+        // 期望形如 repos/{owner}/{repo}/pulls/{number}/auto-merge
+        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 6
+            || !parts[0].Equals("repos", StringComparison.OrdinalIgnoreCase)
+            || !parts[3].Equals("pulls", StringComparison.OrdinalIgnoreCase)
+            || !parts[5].Contains("auto-merge", StringComparison.OrdinalIgnoreCase)
+            || !int.TryParse(parts[4], out _)) return null;
+
+        var owner = parts[1];
+        var repo = parts[2];
+        var number = parts[4];
+        _logger?.LogInformation("[gh] auto-merge REST DELETE 返回 404，自动降级 GraphQL disablePullRequestAutoMerge: {Path}", path);
+
+        var (nodeId, nodeErr) = await GetPrNodeIdAsync(client, owner, repo, number, ct).ConfigureAwait(false);
+        if (nodeErr is not null) return Fail($"自动降级 GraphQL 失败（获取 PR node_id）: {nodeErr}");
+
+        var graphqlBody = $$"""{"query":"mutation { disablePullRequestAutoMerge(input: {pullRequestId: \"{{nodeId}}\"}) { pullRequest { number } } }"}""";
+        var gql = await client.SendAsync(HttpMethod.Post, "graphql", graphqlBody, ct: ct).ConfigureAwait(false);
+        if (CheckGraphQLError(gql.Body) is { } gqlErr) return gqlErr;
+        if (!gql.Success) return Fail($"自动降级 GraphQL 失败: {gql.Error}");
+        return Ok($"已为 PR {number} 禁用 auto-merge（REST DELETE 端点不存在，已自动降级 GraphQL disablePullRequestAutoMerge）");
     }
 
     // API 顶层路径段来自 resources/tools/gh_cli.yml，由 GhAliasData 解析并冻结。

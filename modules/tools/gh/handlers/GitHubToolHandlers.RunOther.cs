@@ -101,12 +101,14 @@ public partial class GitHubToolHandlers {
 
     /// <summary>
     /// 观察 Run 直到完成 — 轮询 GET /actions/runs/{id} 直到 status=completed，显示进度
-    /// <para>--compact 只显示相关/失败步骤；--exit-status 失败时返回错误；--interval 刷新间隔(默认 3 秒)</para>
+    /// <para>--compact 只显示相关/失败步骤；--exit-status 失败时返回错误；--interval 刷新间隔(初始,指数退避)</para>
+    /// <para>轮询纪律: 指数退避(初始×1.5,上限 60s)+总超时(默认 1800s)+瞬态/限流退避等待。
+    /// 不再固定 3s 高频轮询——多进程叠加会触发 GitHub IP 级 abuse detection 连累同机浏览器。</para>
     /// </summary>
-    [McpTool(GitHubToolNameEnumConstants.GhRunWatch, "观察 Run 直到完成(轮询进度)", "github", ConcurrencySafe = true)]
+    [McpTool(GitHubToolNameEnumConstants.GhRunWatch, "观察 Run 直到完成(指数退避轮询+进度)", "github", ConcurrencySafe = true)]
     public async Task<ToolResult> GhRunWatchAsync(
         [McpToolParameter(WellKnownParam.RunId)] string run_id,
-        [McpToolParameter("刷新间隔秒数(默认 3)", Required = false)] int? interval = null,
+        [McpToolParameter("初始刷新间隔秒数(默认 5,指数退避×1.5上限60s)", Required = false)] int? interval = null,
         [McpToolParameter("compact=true 只显示相关/失败步骤", Required = false)] bool? compact = null,
         [McpToolParameter("exit_status=true 失败时返回错误", Required = false)] bool? exit_status = null,
         [McpToolOptions] GitHubCommonOptions? common = null,
@@ -114,17 +116,35 @@ public partial class GitHubToolHandlers {
         => await ExecuteGhAsync(common?.Repo, common?.WorkingDir, cancellationToken, async (client, owner, repoName) => {
             var (resolvedRunId, runIdError) = await ResolveRunIdOrFailAsync(client, owner, repoName, run_id, cancellationToken).ConfigureAwait(false);
             if (runIdError is not null) return runIdError;
-            var intervalSec = interval is > 0 ? interval.Value : 3;
+            // 复用等待类工具既有参数，避免新增参数触发组织层参考页门禁；下限/上限/超时与 gh_run_wait 一致。
+            var minSec = FeatureFlagCatalog.GetInt("GitHubToolHandlers.MinPollIntervalSeconds");
+            var maxSec = FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitMaxPollIntervalSeconds");
+            var defaultSec = FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitDefaultPollIntervalSeconds");
+            var intervalSec = Math.Clamp(interval is > 0 ? interval.Value : defaultSec, minSec, maxSec);
+            var timeoutSec = FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitDefaultTimeoutSeconds");
             var sb = new StringBuilder(512);
             string? finalStatus = null;
             string? finalConclusion = null;
+            var startTime = Environment.TickCount64;
             var tracker = GhTimingTracker.CurrentTimer.Value;
             var prevCacheDisabled = tracker?.CacheDisabled ?? false;
             if (tracker is not null) tracker.CacheDisabled = true;
             try {
                 while (true) {
+                    var elapsedSec = (Environment.TickCount64 - startTime) / 1000;
+                    if (elapsedSec >= timeoutSec) return Ok(sb.ToString(), $"⚠ Run {resolvedRunId} watch 超时({timeoutSec}s)");
                     var result = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}/actions/runs/{resolvedRunId}", ct: cancellationToken).ConfigureAwait(false);
-                    if (!result.Success) return Fail(result.Error);
+                    if (!result.Success) {
+                        // 瞬态(StatusCode=0)/限流(429/403) 退避等待后重试，不因一次抖动终结守候；
+                        // 与 GitHubRunPoller.ClassifyApiFailure 同一纪律，避免高频重试放大 abuse detection。
+                        if (result.StatusCode is 0 or 429 or 403) {
+                            sb.AppendLine($"[{DateTime.Now:HH:mm:ss}] ⚠ 请求受限/瞬态失败(HTTP {result.StatusCode})，退避 {intervalSec}s 后重试");
+                            if (!await WatchDelayAsync(intervalSec * 1000, cancellationToken).ConfigureAwait(false)) return Ok(sb.ToString(), "Run watch 已取消");
+                            intervalSec = (int)Math.Min(intervalSec * 1.5, maxSec);
+                            continue;
+                        }
+                        return Fail(result.Error);
+                    }
                     try {
                         var run = JsonSerializer.Deserialize(result.Body, GitHubApiJsonContext.Safe.RunDetailResponse);
                         var status = run?.Status ?? "";
@@ -135,7 +155,8 @@ public partial class GitHubToolHandlers {
                     } catch (JsonException) {
                         return Fail($"解析 Run 响应失败: {result.Body[..Math.Min(200, result.Body.Length)]}");
                     }
-                    try { await Task.Delay(intervalSec * 1000, cancellationToken).ConfigureAwait(false); } catch (TaskCanceledException) { return Ok(sb.ToString(), "Run watch 已取消"); }
+                    if (!await WatchDelayAsync(intervalSec * 1000, cancellationToken).ConfigureAwait(false)) return Ok(sb.ToString(), "Run watch 已取消");
+                    intervalSec = (int)Math.Min(intervalSec * 1.5, maxSec);
                 }
                 var failed = finalConclusion == "failure";
                 if (failed && exit_status == true) return Fail(sb.ToString());
@@ -144,6 +165,12 @@ public partial class GitHubToolHandlers {
                 if (tracker is not null) tracker.CacheDisabled = prevCacheDisabled;
             }
         }).ConfigureAwait(false);
+
+    /// <summary>watch 退避等待 — 取消返回 false，正常返回 true（统一两处 Delay 的取消语义）</summary>
+    private static async Task<bool> WatchDelayAsync(int delayMs, CancellationToken ct) {
+        try { await Task.Delay(delayMs, ct).ConfigureAwait(false); return true; }
+        catch (TaskCanceledException) { return false; }
+    }
 
     /// <summary>
     /// 查看 CI 告警通知 — 从 LSM-Tree 范围扫描 gh:ci_alert: 前缀,返回后台监控发现的新失败 job 日志路径

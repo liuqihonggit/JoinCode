@@ -6,6 +6,7 @@ namespace IO.ProcessService;
 /// </summary>
 [JsonSerializable(typeof(GitHubErrorMessageDto))]
 [JsonSerializable(typeof(GitHubErrorDetailDto))]
+[JsonSerializable(typeof(RouteLatencyCacheDto))]
 [JsonSourceGenerationOptions(AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip, PropertyNameCaseInsensitive = true)]
 internal sealed partial class GitHubApiJsonContext : JsonSerializerContext;
 
@@ -37,4 +38,19 @@ public sealed class GitHubErrorDetailDto {
     /// <summary>错误代码</summary>
     [JsonPropertyName("code")]
     public string? Code { get; set; }
+}
+
+/// <summary>路由实测延迟缓存（gh_cache/route_latency.json）— 跨进程复用，ADR 0230</summary>
+public sealed class RouteLatencyCacheDto {
+    /// <summary>参与探测的路由基地址（与当前路由池逐项一致才算命中）</summary>
+    [JsonPropertyName("routes")]
+    public string[] Routes { get; set; } = [];
+
+    /// <summary>各路由实测往返毫秒，-1 表示未知/探测失败</summary>
+    [JsonPropertyName("latencies_ms")]
+    public long[] LatenciesMs { get; set; } = [];
+
+    /// <summary>探测完成时刻（UTC）</summary>
+    [JsonPropertyName("measured_at")]
+    public DateTimeOffset MeasuredAt { get; set; }
 }

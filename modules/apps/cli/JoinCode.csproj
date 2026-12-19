@@ -155,8 +155,15 @@
       <JccGhRuntimeFiles Include="$(JccGhOutputDir)jcc-gh.*" />
       <JccGhSupportFiles Include="$(JccGhOutputDir)*.dll;$(JccGhOutputDir)*.pdb;$(JccGhOutputDir)*.xml"
                          Exclude="$(JccGhOutputDir)jcc-gh.*" />
+      <!-- gh 自有依赖（GitHubClient 等非主项目共享程序集）必须无条件跟进最新版本：
+           旧规则只拷缺失文件，主输出目录里一旦存在旧版就永不刷新，导致部署后 jcc-gh 与
+           新版依赖签名不匹配（MissingMethodException）仍沿用旧 DLL。共享程序集仍维持 !Exists 保护。 -->
+      <JccGhOwnedFiles Include="$(JccGhOutputDir)JoinCode.GitHub.Client.*" />
     </ItemGroup>
     <Copy SourceFiles="@(JccGhRuntimeFiles)"
+          DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(JccGhOwnedFiles)"
           DestinationFolder="$(TargetDir)"
           SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(JccGhSupportFiles)"

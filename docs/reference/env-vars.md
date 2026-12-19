@@ -78,7 +78,7 @@
 | `JCC_GH_PROGRESS` | 工具与外围 | 用户 | gh 长任务进度输出开关。 | `modules/tools/gh/GhSubCommand.cs` |
 | `JCC_GITEA_API_BASE` | 工具与外围 | 用户 | Gitea API 基础地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
 | `JCC_GITHUB_API_BASE` | 工具与外围 | 用户 | GitHub API 基础地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
-| `JCC_GITHUB_API_FALLBACK_URLS` | 工具与外围 | 用户 | GitHub API 备用地址列表（逗号分隔）。 | `modules/tools/github_client/GitHubApiClient.PortCheck.cs` |
+| `JCC_GITHUB_API_FALLBACK_URLS` | 工具与外围 | 用户 | GitHub API 备用地址列表（逗号分隔）。 | `modules/tools/github_client/GitHubApiClient.Routing.cs` |
 | `JCC_GITHUB_API_URL` | 工具与外围 | 用户 | GitHub API 请求地址覆盖。 | `modules/tools/github_client/GitHubApiClient.cs` |
 | `JCC_GITHUB_HOST` | 工具与外围 | 用户 | GitHub 主机名覆盖（企业实例）。 | `modules/tools/github_client/GitHubApiClient.Transfers.cs` |
 | `JCC_GITHUB_TOKEN` | 工具与外围 | 用户 | GitHub 访问令牌（敏感，勿记录）。 | `modules/cognition/hands_core/tool_handlers/dev_tools/handlers/GitToolHandlers.cs`, `modules/tools/github_client/GitHubApiClient.Auth.cs` |

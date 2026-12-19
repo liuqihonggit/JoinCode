@@ -38,7 +38,11 @@ internal static class GhHost {
             ? new Infrastructure.Network.Downloader.Coordinator.RangeDownloader(HttpClientProviderFactory.Create(), fs)
             : new SimpleDownloader(httpClient);
 
-        var apiClient = new IO.ProcessService.GitHubApiClient(httpClient, fs, downloader: downloader);
+        var apiClient = new IO.ProcessService.GitHubApiClient(
+            httpClient,
+            fs,
+            logger: GhDebugLogger.IsEnabled ? new GhDebugLogger<IO.ProcessService.GitHubApiClient>() : null,
+            downloader: downloader);
         var processService = IO.ProcessService.ProcessServiceFactory.Create();
         var git = new IO.ProcessService.GitCommandRunner(processService);
         var kvDir = System.IO.Path.Combine(JoinCode.Abstractions.Configuration.AppData.AppDataConstants.Paths.GhCacheDirectory, "kvstore");

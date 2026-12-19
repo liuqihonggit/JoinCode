@@ -3,6 +3,7 @@ namespace GitHubClient.Tests.Process;
 /// <summary>
 /// GitHubApiClient 单元测试 — 验证 Token 解析 / 请求构造 / 响应解析 / 错误处理 / 分页
 /// </summary>
+[Collection("GitHubApiClientEnv")]
 public sealed class GitHubApiClientTest : IDisposable {
     private readonly FakeHandler _handler = new();
     private readonly GitHubApiClient _client;

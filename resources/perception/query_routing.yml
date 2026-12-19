@@ -1,0 +1,9 @@
+# 混合查询路由 — 查询类型到路由处理器映射及语义降级引擎顺序
+schema_version: 1
+route_by_kind:
+  symbol: symbol-only
+  semantic: semantic-with-fallback
+  hybrid: hybrid
+fallback_order:
+  - vector
+  - symbol

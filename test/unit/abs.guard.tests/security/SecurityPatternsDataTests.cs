@@ -19,6 +19,10 @@ public sealed class SecurityPatternsDataTests {
           github: "GitHub"
         legacy_secret_regexes:
           - "ghp_[a-zA-Z0-9]{36}"
+        windows_path_rules:
+          - id: short-name
+            kind: regex
+            pattern: '~\d'
         """;
 
     [Fact]
@@ -32,6 +36,8 @@ public sealed class SecurityPatternsDataTests {
         data.RuleIdLabels.Should().HaveCount(27);
         data.LegacySecretRegexPatterns.Should().HaveCount(9);
         data.GitleaksRules.Should().Contain(r => r.Id == "slack-app-token" && r.Flags == "i");
+        data.WindowsPathRules.Select(r => r.Id).Should().Equal(
+            "ntfs-ads", "short-name", "long-path-prefix", "trailing-dot-space", "dos-device-name", "three-dots");
     }
 
     [Fact]
@@ -43,6 +49,7 @@ public sealed class SecurityPatternsDataTests {
         data.SecretPrefixes.Should().Equal("ghp_");
         data.RuleIdLabels["GITHUB"].Should().Be("GitHub");
         data.LegacySecretRegexPatterns.Should().Equal("ghp_[a-zA-Z0-9]{36}");
+        data.WindowsPathRules.Should().ContainSingle().Which.Id.Should().Be("short-name");
     }
 
     [Fact]
@@ -95,6 +102,48 @@ public sealed class SecurityPatternsDataTests {
         SecurityPatterns.GetCompiledGitleaksRules().Should().HaveCount(35);
         SecurityPatterns.GetPatternsForCategory(SensitiveFilePattern.VcsInternal)
             .Should().Equal(VcsDirectoryExclusions.GlobPatterns);
+    }
+
+    [Theory]
+    [InlineData("file.txt::$DATA", "ntfs-ads")]
+    [InlineData("GIT~1", "short-name")]
+    [InlineData(@"\\?\unc\server\share", "long-path-prefix")]
+    [InlineData(".git.", "trailing-dot-space")]
+    [InlineData("settings.json.CON", "dos-device-name")]
+    [InlineData(".../file.txt", "three-dots")]
+    public void TryMatchSuspiciousWindowsPath_ReturnsRuleId(string path, string expectedRuleId) {
+        SecurityPatterns.TryMatchSuspiciousWindowsPath(path, out var ruleId).Should().BeTrue();
+        ruleId.Should().Be(expectedRuleId);
+        SecurityPatterns.HasSuspiciousWindowsPathPattern(path).Should().BeTrue();
+    }
+
+    [Fact]
+    public void TryMatchSuspiciousWindowsPath_NoMatch_ReturnsFalse() {
+        SecurityPatterns.TryMatchSuspiciousWindowsPath("normal.txt", out var ruleId).Should().BeFalse();
+        ruleId.Should().BeNull();
+        SecurityPatterns.TryMatchSuspiciousWindowsPath(".", out ruleId).Should().BeFalse();
+        ruleId.Should().BeNull();
+    }
+
+    [Fact]
+    public void Parse_Should_Fail_On_Unknown_WindowsPathRuleKind() {
+        var yaml = MinimalYaml.Replace("kind: regex", "kind: magic-kind", StringComparison.Ordinal);
+        var act = () => SecurityPatternsData.Parse(yaml, "test");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*magic-kind*");
+    }
+
+    [Fact]
+    public void Parse_Should_Fail_On_Missing_WindowsPathRules() {
+        var yaml = MinimalYaml[..MinimalYaml.IndexOf("windows_path_rules:", StringComparison.Ordinal)];
+        var act = () => SecurityPatternsData.Parse(yaml, "test");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*windows_path_rules*");
+    }
+
+    [Fact]
+    public void Parse_Should_Fail_On_Invalid_WindowsPathRuleRegex() {
+        var yaml = MinimalYaml.Replace("pattern: '~\\d'", "pattern: '(['", StringComparison.Ordinal);
+        var act = () => SecurityPatternsData.Parse(yaml, "test");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*windows_path_rules.short-name.pattern*");
     }
 
     [Fact]

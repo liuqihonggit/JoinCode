@@ -124,7 +124,7 @@
 | `JCC_ROUND_GATE_MAX_REJECT` | 运行时与会话 | 用户 | 轮次闸门最大拒绝次数。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
 | `JCC_ROUND_GATE_STRICT` | 运行时与会话 | 用户 | 轮次闸门严格模式开关。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
 | `JCC_SANDBOX_ENABLED` | 沙箱与安全 | 用户 | 启用 Shell 工具沙箱。 | `modules/cognition/hands_shell/shell/handlers/tool_handlers/ShellToolBase.cs` |
-| `JCC_SANDBOX_MODE` | 沙箱与安全 | 用户 | 沙箱实现模式选择。 | `modules/guard/guard_sandbox/core/SandboxLifecycleActor.cs`, `modules/guard/guard_sandbox/core/SandboxManager.cs`, `modules/guard/guard_sandbox/core/SandboxProviderBase.cs` |
+| `JCC_SANDBOX_MODE` | 沙箱与安全 | 用户 | 沙箱实现模式选择。 | `modules/guard/guard_sandbox/core/SandboxProviderBase.cs`, `modules/guard/guard_sandbox/core/SandboxProviderFallback.cs` |
 | `JCC_SERVICES_DIR` | 路径与文件 | 用户 | 外部服务零件清单目录 — 同名 YAML 覆盖内嵌版本。 | `modules/composition/composition/dependency_injection/core/ServicePartsLoader.cs` |
 | `JCC_SESSION_KIND` | 桥接与传输 | 内部 | 并发会话类型标识。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
 | `JCC_SETTINGS_FILE_NAME` | 路径与文件 | 用户 | 设置文件名覆盖。 | `modules/tools/cli_nodes/groups/web/private/WebLlm.cs` |

@@ -1,0 +1,36 @@
+# 重试策略配置 — 重试参数、状态码与异常白名单只改这里。
+schema_version: 1
+profiles:
+  default:
+    max_retry_count: 3
+    initial_delay_ms: 1000
+    max_delay_ms: 30000
+    backoff_multiplier: 2.0
+    enable_jitter: true
+    jitter_factor: 0.1
+  aggressive:
+    max_retry_count: 5
+    initial_delay_ms: 500
+    max_delay_ms: 60000
+    backoff_multiplier: 2.0
+    enable_jitter: true
+    jitter_factor: 0.2
+  conservative:
+    max_retry_count: 2
+    initial_delay_ms: 2000
+    max_delay_ms: 10000
+    backoff_multiplier: 2.0
+    enable_jitter: true
+    jitter_factor: 0.05
+retryable_status_codes:
+  - 408
+  - 429
+  - 500
+  - 502
+  - 503
+  - 504
+retryable_exceptions:
+  - HttpRequestException
+  - TaskCanceledException
+  - TimeoutException
+  - IOException

@@ -61,6 +61,8 @@ global using Microsoft.Extensions.Options;
 global using Microsoft.Extensions.Time.Testing;
 global using Moq;
 global using System.Collections.Frozen;
+global using JoinCode.Abstractions.Composition;
+global using JoinCode.Abstractions.Composition.Profile;
 global using System.Collections.Immutable;
 global using System.ComponentModel.DataAnnotations;
 global using System.Runtime.CompilerServices;

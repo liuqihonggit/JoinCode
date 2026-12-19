@@ -4,8 +4,10 @@ namespace Core.Hooks.Execution.Interception;
 /// 命令拦截器 — 有状态异步处理器,处理需交互/状态的命令拦截
 /// <para>
 /// 特征:可有状态、可异步、可短路。适合两阶段确认、队列等待、交互对话等场景。
-/// 由 <see cref="CommandInterceptionDispatcher"/> 在守卫链之后按注册顺序表统一调度
-/// (顺序来自 resources/orders.yaml 的 command_interceptors 列表)。
+/// 由 <see cref="CommandInterceptionDispatcher"/> 在守卫链之后统一调度；
+/// 执行顺序唯一来源是 <c>profiles/*.yaml</c> 的 <c>command-interceptor-chain</c> 消费点声明
+/// （priority 降序；profile 缺失时退回 <see cref="Priority"/> 降序）。
+/// <c>resources/orders.yaml</c> 的 <c>command_interceptors</c> 仅作生成期校验表。
 /// </para>
 /// <para>
 /// 实现示例:
@@ -21,8 +23,8 @@ namespace Core.Hooks.Execution.Interception;
 /// </summary>
 public interface ICommandInterceptor {
     /// <summary>
-    /// 执行位次 — 数值越大越先评估。值由注册顺序表派生
-    /// (<c>OrderIndex.Default.PriorityOf("command_interceptors", ...)</c>),实现类不得写死数字。
+    /// 执行位次 — profile 缺失时用于降级排序（降序）。
+    /// 顺序声明以 profile 的 <c>command-interceptor-chain</c> 为准，实现类不得写死依赖数字。
     /// </summary>
     int Priority { get; }
 

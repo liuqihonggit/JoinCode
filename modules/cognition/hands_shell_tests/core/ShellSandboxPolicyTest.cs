@@ -106,6 +106,29 @@ public class ShellSandboxPolicyTest {
     }
 
     [Fact]
+    public async Task Given_禁止非沙箱且无包装器_When_Resolve_Then_fail_closed阻断() {
+        await using var manager = new FakeSandboxManager { SupportsWrap = false };
+
+        var decision = ShellSandboxPolicy.Resolve("ls", false, Config(enabled: true, allowUnsandboxed: false), manager, null, platform: "linux");
+
+        decision.BlockedReason.Should().Contain("allowUnsandboxedCommands=false");
+        decision.DisableSandbox.Should().BeFalse("阻断决议不得被当作绕过沙箱放行");
+        decision.WrapWarning.Should().BeNull();
+        manager.WrapCallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Given_禁止非沙箱且无包装器_When_允许逃生阀_Then_保持显式降级告警() {
+        await using var manager = new FakeSandboxManager { SupportsWrap = false };
+
+        var decision = ShellSandboxPolicy.Resolve("ls", false, Config(enabled: true, allowUnsandboxed: true), manager, null, platform: "linux");
+
+        decision.BlockedReason.Should().BeNull();
+        decision.DisableSandbox.Should().BeTrue();
+        decision.WrapWarning.Should().Contain("不沙箱执行");
+    }
+
+    [Fact]
     public async Task Given_filesystem配置_When_Resolve_Then_清单进入包装请求() {
         await using var manager = new FakeSandboxManager();
         var config = new WorkflowConfig {

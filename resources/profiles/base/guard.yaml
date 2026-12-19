@@ -25,6 +25,9 @@ consumers:
       - id: vpn-route-guard
         priority: 100
 
+  # 命令拦截器链消费点预留 ID: command-interceptor-chain（ICommandInterceptor 当前无实现，
+  # 不声明空 consumer；NodeChainOrder 在无声明时按实现自带 Priority 降序降级）。
+
   # TASK100 S2b：工具修正器链 — 顺序唯一来源同守卫链（priority 降序 = 先尝试）。
   tool-fix-chain:
     contract: guard

@@ -197,3 +197,27 @@ legacy_secret_regexes:
 - xox[bpas]-[a-zA-Z0-9\-]{10,}
 - hooks\.slack\.com/services/T
 - eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}
+# windows_path_rules: 可疑 Windows 路径规则（声明顺序 = 匹配优先级，id 通过 TryMatchSuspiciousWindowsPath 返回）
+# kind: colon-after-drive / regex / prefixes / dos-device-name
+windows_path_rules:
+- id: ntfs-ads
+  kind: colon-after-drive
+  min_prefix: 2
+- id: short-name
+  kind: regex
+  pattern: '~\d'
+- id: long-path-prefix
+  kind: prefixes
+  prefixes:
+  - '\\?\'
+  - '\\.\'
+  - '//?/'
+  - '//./'
+- id: trailing-dot-space
+  kind: regex
+  pattern: '[.\s]+$'
+- id: dos-device-name
+  kind: dos-device-name
+- id: three-dots
+  kind: regex
+  pattern: '(^|/|\\)\.{3,}(/|\\|$)'

@@ -7,85 +7,66 @@ public sealed record RetryPolicyOptions {
     /// <summary>
     /// 最大重试次数
     /// </summary>
-    public int MaxRetryCount { get; init; } = 3;
+    public int MaxRetryCount { get; init; } = RetryPolicyData.Default.DefaultProfile.MaxRetryCount;
 
     /// <summary>
     /// 初始退避延迟
     /// </summary>
-    public TimeSpan InitialDelay { get; init; } = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.InitialDelayMs");
+    public TimeSpan InitialDelay { get; init; } = TimeSpan.FromMilliseconds(RetryPolicyData.Default.DefaultProfile.InitialDelayMs);
 
     /// <summary>
     /// 最大退避延迟
     /// </summary>
-    public TimeSpan MaxDelay { get; init; } = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.MaxDelayMs");
+    public TimeSpan MaxDelay { get; init; } = TimeSpan.FromMilliseconds(RetryPolicyData.Default.DefaultProfile.MaxDelayMs);
 
     /// <summary>
     /// 退避乘数（指数退避）
     /// </summary>
-    public double BackoffMultiplier { get; init; } = 2.0;
+    public double BackoffMultiplier { get; init; } = RetryPolicyData.Default.DefaultProfile.BackoffMultiplier;
 
     /// <summary>
     /// 是否启用抖动
     /// </summary>
-    public bool EnableJitter { get; init; } = true;
+    public bool EnableJitter { get; init; } = RetryPolicyData.Default.DefaultProfile.EnableJitter;
 
     /// <summary>
     /// 抖动因子 (0-1)
     /// </summary>
-    public double JitterFactor { get; init; } = 0.1;
+    public double JitterFactor { get; init; } = RetryPolicyData.Default.DefaultProfile.JitterFactor;
 
     /// <summary>
     /// 可重试的 HTTP 状态码
     /// </summary>
-    public IReadOnlySet<int> RetryableStatusCodes { get; init; } = new HashSet<int>
-    {
-        408, // Request Timeout
-        429, // Too Many Requests
-        500, // Internal Server Error
-        502, // Bad Gateway
-        503, // Service Unavailable
-        504  // Gateway Timeout
-    };
+    public IReadOnlySet<int> RetryableStatusCodes { get; init; } = RetryPolicyData.Default.RetryableStatusCodes;
 
     /// <summary>
     /// 可重试的异常类型
     /// </summary>
-    public IReadOnlySet<Type> RetryableExceptions { get; init; } = new HashSet<Type>
-    {
-        typeof(HttpRequestException),
-        typeof(TaskCanceledException),
-        typeof(TimeoutException),
-        typeof(IOException)
-    };
+    public IReadOnlySet<Type> RetryableExceptions { get; init; } = RetryPolicyData.Default.RetryableExceptionTypes;
 
     /// <summary>
     /// 创建默认配置
     /// </summary>
     public static RetryPolicyOptions Default => new();
 
+    private static RetryPolicyOptions FromProfile(RetryProfileData profile) => new() {
+        MaxRetryCount = profile.MaxRetryCount,
+        InitialDelay = TimeSpan.FromMilliseconds(profile.InitialDelayMs),
+        MaxDelay = TimeSpan.FromMilliseconds(profile.MaxDelayMs),
+        BackoffMultiplier = profile.BackoffMultiplier,
+        EnableJitter = profile.EnableJitter,
+        JitterFactor = profile.JitterFactor
+    };
+
     /// <summary>
     /// 创建激进重试配置（更多重试次数）
     /// </summary>
-    public static RetryPolicyOptions Aggressive => new() {
-        MaxRetryCount = 5,
-        InitialDelay = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.InitialDelay1Ms"),
-        MaxDelay = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.MaxDelay1Ms"),
-        BackoffMultiplier = 2.0,
-        EnableJitter = true,
-        JitterFactor = 0.2
-    };
+    public static RetryPolicyOptions Aggressive => FromProfile(RetryPolicyData.Default.AggressiveProfile);
 
     /// <summary>
     /// 创建保守重试配置（较少重试次数）
     /// </summary>
-    public static RetryPolicyOptions Conservative => new() {
-        MaxRetryCount = 2,
-        InitialDelay = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.InitialDelay2Ms"),
-        MaxDelay = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.MaxDelay2Ms"),
-        BackoffMultiplier = 2.0,
-        EnableJitter = true,
-        JitterFactor = 0.05
-    };
+    public static RetryPolicyOptions Conservative => FromProfile(RetryPolicyData.Default.ConservativeProfile);
 
     /// <summary>
     /// DI 构造函数 — 从 ApiSettings 映射
@@ -107,16 +88,27 @@ public sealed record RetryPolicyOptions {
 /// 重试策略执行器
 /// </summary>
 public sealed partial class RetryPolicy : ServiceEntity {
+    private static readonly IRetryPredicate[] DefaultPredicates = [
+        new CustomPredicateRetryPredicate(),
+        new ExceptionTypeRetryPredicate(),
+        new ApiExceptionRetryPredicate()
+    ];
+
     private readonly RetryPolicyOptions _options;
     private readonly Random _random;
+    private readonly IRetryPredicate[] _predicates;
 
     /// <summary>
     /// 构造 RetryPolicy
     /// </summary>
     /// <param name="options">重试策略配置；为 null 时使用默认配置</param>
-    public RetryPolicy(RetryPolicyOptions? options = null) {
+    public RetryPolicy(RetryPolicyOptions? options = null) : this(options, DefaultPredicates) {
+    }
+
+    internal RetryPolicy(RetryPolicyOptions? options, IRetryPredicate[] predicates) {
         _options = options ?? RetryPolicyOptions.Default;
         _random = new Random();
+        _predicates = predicates;
     }
 
     /// <summary>
@@ -203,41 +195,15 @@ public sealed partial class RetryPolicy : ServiceEntity {
     }
 
     /// <summary>
-    /// 判断异常是否可重试
+    /// 按有序判定链判断异常是否可重试：custom-predicate → exception-type → api-exception。
     /// </summary>
     private bool ShouldRetry(Exception ex, Func<Exception, bool>? customPredicate) {
-        if (customPredicate?.Invoke(ex) == true) {
-            return true;
+        var context = new RetryPredicateContext(ex, _options, customPredicate);
+        foreach (var predicate in _predicates) {
+            if (predicate.IsRetryable(context)) {
+                return true;
+            }
         }
-
-        if (IsRetryableException(ex)) {
-            return true;
-        }
-
-        if (ex is ApiException apiEx && apiEx.IsRetryable) {
-            return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// 判断异常是否属于可重试类型（AOT安全：使用 is 模式匹配替代 IsAssignableFrom）
-    /// </summary>
-    private bool IsRetryableException(Exception ex) {
-        // 默认可重试异常类型：HttpRequestException, TaskCanceledException, TimeoutException, IOException
-        // 使用 is 模式匹配，AOT 编译器可完全静态分析
-        if (ex is HttpRequestException or TaskCanceledException or TimeoutException or IOException)
-            return true;
-
-        // 检查用户自定义的可重试异常类型
-        foreach (var retryableType in _options.RetryableExceptions) {
-            if (retryableType == typeof(HttpRequestException) && ex is HttpRequestException) return true;
-            if (retryableType == typeof(TaskCanceledException) && ex is TaskCanceledException) return true;
-            if (retryableType == typeof(TimeoutException) && ex is TimeoutException) return true;
-            if (retryableType == typeof(IOException) && ex is IOException) return true;
-        }
-
         return false;
     }
 }

@@ -128,4 +128,63 @@ public sealed class RemotePolicyServiceTests : IAsyncDisposable {
         var secondResult = await _service.EvaluateAsync("some-action").ConfigureAwait(true);
         secondResult.Allowed.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task EvaluateAsync_UnknownPolicyType_FailsClosed() {
+        var rules = GetRules(_service);
+        rules["unknown-type"] = new PolicyRule {
+            RuleId = "unknown-type",
+            Name = "Unknown Type",
+            Type = (PolicyType)999,
+            Action = PolicyAction.Deny,
+            Enabled = true,
+            Priority = 100
+        };
+
+        var result = await _service.EvaluateAsync("any-action").ConfigureAwait(true);
+
+        result.Allowed.Should().BeFalse();
+        result.Action.Should().Be(PolicyAction.Deny);
+        result.Metadata["reason_code"].Should().Be("unknown-policy-type");
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_DeniedRuleWithAllowAction_StillBlocks() {
+        var rules = GetRules(_service);
+        rules["restriction-with-allow-action"] = new PolicyRule {
+            RuleId = "restriction-with-allow-action",
+            Name = "Restriction With Allow Action",
+            Type = PolicyType.ToolRestriction,
+            Action = PolicyAction.Allow,
+            RestrictedTools = new List<string> { "dangerous-tool" },
+            Enabled = true,
+            Priority = 100
+        };
+
+        var result = await _service.EvaluateAsync("dangerous-tool").ConfigureAwait(true);
+
+        result.Allowed.Should().BeFalse();
+        result.Action.Should().Be(PolicyAction.Deny);
+        result.Metadata["policy_action_normalized"].Should().Be("true");
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_ThrottleAction_BlocksWithRetryAfter() {
+        var rules = GetRules(_service);
+        rules["throttle-rule"] = new PolicyRule {
+            RuleId = "throttle-rule",
+            Name = "Throttle Rule",
+            Type = PolicyType.ToolRestriction,
+            Action = PolicyAction.Throttle,
+            RestrictedTools = new List<string> { "dangerous-tool" },
+            Enabled = true,
+            Priority = 100
+        };
+
+        var result = await _service.EvaluateAsync("dangerous-tool").ConfigureAwait(true);
+
+        result.Allowed.Should().BeFalse();
+        result.Action.Should().Be(PolicyAction.Throttle);
+        result.RetryAfter.Should().Be(TimeSpan.FromMinutes(1));
+    }
 }

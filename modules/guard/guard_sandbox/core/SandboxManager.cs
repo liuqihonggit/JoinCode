@@ -31,7 +31,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
             .ToImmutableHamT(p => p.SandboxType, p => p);
 
         _fallbackOrder = BuildFallbackOrder(providers, profiles);
-        _lifecycleActor = new SandboxLifecycleActor(_providers, _logger);
+        _lifecycleActor = new SandboxLifecycleActor(_providers, _fallbackOrder, _logger);
 
         _logger?.LogInformation("[SandboxManager] 可用沙箱类型: {Types}", string.Join(", ", _providers.Keys.Select(k => k.ToValue())));
     }
@@ -126,7 +126,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
     public SandboxHealthState HealthState => _lifecycleActor.HealthState;
 
     /// <inheritdoc/>
-    public bool CanWrapCommand => SelectWrappingProvider() is { SupportsCommandWrapping: true };
+    public bool CanWrapCommand => EnumerateWrappingProviders().Any();
 
     /// <inheritdoc/>
     public bool IsTypeAvailable(SandboxType type) => _providers.ContainsKey(type);
@@ -220,43 +220,60 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
     public bool TryWrapCommandForSandbox(SandboxWrapRequest request, [NotNullWhen(true)] out SandboxWrappedCommand? wrapped) {
         ArgumentNullException.ThrowIfNull(request);
         wrapped = null;
+        var attempted = new List<string>();
 
-        if (SelectWrappingProvider() is { } provider
-            && provider.TryWrapCommand(request, out wrapped)
-            && wrapped is not null) {
-            _logger?.LogDebug("[SandboxManager] 逐命令包装: provider={Provider} cmd={Command}", provider.SandboxType.ToValue(), request.Command);
-            return true;
+        foreach (var provider in EnumerateWrappingProviders()) {
+            attempted.Add(provider.SandboxType.ToValue());
+            try {
+                if (provider.TryWrapCommand(request, out var candidate) && candidate is not null) {
+                    wrapped = candidate;
+                    _logger?.LogDebug("[SandboxManager] 逐命令包装: provider={Provider} cmd={Command}", provider.SandboxType.ToValue(), request.Command);
+                    return true;
+                }
+                _logger?.LogWarning("[SANDBOX-CHAIN] 包装提供器 {Provider} 返回失败，尝试下一个", provider.SandboxType.ToValue());
+            } catch (Exception ex) {
+                _logger?.LogWarning(ex, "[SANDBOX-CHAIN] 包装提供器 {Provider} 抛出异常，尝试下一个", provider.SandboxType.ToValue());
+            }
         }
 
         wrapped = null;
-        _logger?.LogWarning("[SandboxManager] 无具备真隔离且支持逐命令包装的 provider，命令将不沙箱执行");
+        _logger?.LogWarning(
+            "[SANDBOX-CHAIN] 无可用逐命令包装 provider; 尝试: {Attempts}; 可用类型: {Available}",
+            attempted.Count == 0 ? "(无满足真隔离且支持包装的 provider)" : string.Join(" > ", attempted),
+            string.Join(", ", GetAvailableTypes().Select(static t => t.ToValue())));
         return false;
     }
 
     /// <summary>
-    /// 选择逐命令包装 provider — 活跃提供器优先，其次按真隔离能力与固定优先序（bubblewrap → docker）挑选。
+    /// 枚举逐命令包装 provider — 活跃提供器优先，其余严格按 profile 降级顺序过滤
+    /// 「真隔离 + 支持逐命令包装」；profile 未声明的额外 provider 按类型名追加到链尾并打点。
     /// </summary>
-    private ISandboxProvider? SelectWrappingProvider() {
+    private IEnumerable<ISandboxProvider> EnumerateWrappingProviders() {
+        var seen = new HashSet<SandboxType>();
         var active = _lifecycleActor.ActiveProvider;
-        if (active is not null && active.Capabilities.HasRealIsolation() && active.SupportsCommandWrapping) {
-            return active;
-        }
-
-        if (_providers.TryGetValue(SandboxType.Bubblewrap, out var bubblewrap)) {
-            return bubblewrap;
-        }
-
-        if (_providers.TryGetValue(SandboxType.Docker, out var docker) && docker.SupportsCommandWrapping) {
-            return docker;
-        }
-
-        foreach (var provider in _providers.Values) {
-            if (provider.Capabilities.HasRealIsolation() && provider.SupportsCommandWrapping) {
-                return provider;
+        if (active is not null) {
+            seen.Add(active.SandboxType);
+            if (active.Capabilities.HasRealIsolation() && active.SupportsCommandWrapping) {
+                yield return active;
             }
         }
 
-        return null;
+        foreach (var type in _fallbackOrder) {
+            if (!seen.Add(type)) continue;
+            if (_providers.TryGetValue(type, out var provider)
+                && provider.Capabilities.HasRealIsolation()
+                && provider.SupportsCommandWrapping) {
+                yield return provider;
+            }
+        }
+
+        foreach (var pair in _providers.OrderBy(static p => p.Key.ToValue(), StringComparer.Ordinal)) {
+            if (!seen.Add(pair.Key)) continue;
+            if (pair.Value.Capabilities.HasRealIsolation() && pair.Value.SupportsCommandWrapping) {
+                Diag.WriteLine($"[SANDBOX-CHAIN] wrapping provider '{pair.Key.ToValue()}' 未在 profile 降级顺序中，追加到链尾");
+                yield return pair.Value;
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -336,34 +353,8 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         return null;
     }
     private (SandboxProviderRef Provider, bool FallbackUsed) ResolveProviderWithFallback(SandboxType type) {
-        if (type == SandboxType.None) {
-            var envType = Environment.GetEnvironmentVariable(JccEnvVar.SandboxMode.ToValue());
-            if (!string.IsNullOrEmpty(envType)
-                && SandboxTypeExtensions.FromValue(envType) is { } parsed
-                && parsed != SandboxType.None) {
-                type = parsed;
-            }
-
-            if (type == SandboxType.None) {
-                type = SandboxType.Soft;
-            }
-        }
-
-        if (_providers.TryGetValue(type, out var provider)) {
-            return (new SandboxProviderRef(provider), false);
-        }
-
-        _logger?.LogWarning("[SandboxManager] 请求的沙箱类型 '{Type}' 不可用，降级到 Soft", type.ToValue());
-
-        if (_providers.TryGetValue(SandboxType.Soft, out var softProvider)) {
-            return (new SandboxProviderRef(softProvider), true);
-        }
-
-        if (_providers.TryGetValue(SandboxType.Process, out var processProvider)) {
-            return (new SandboxProviderRef(processProvider), true);
-        }
-
-        throw new InvalidOperationException($"[GRD009] 沙箱类型 '{type.ToValue()}' 不可用且无降级选项。可用类型: {string.Join(", ", _providers.Keys.Select(k => k.ToValue()))}");
+        var resolved = SandboxProviderFallback.Resolve(_providers, type, _fallbackOrder, _logger, "SandboxManager");
+        return (new SandboxProviderRef(resolved.Provider), resolved.FallbackUsed);
     }
 
 

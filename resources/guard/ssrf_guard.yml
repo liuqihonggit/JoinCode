@@ -1,4 +1,4 @@
-# SSRF 私有/保留地址规则 — PrivateNetworkGuard 唯一数据源（DSG062 P0-1 / TASK315）
+# SSRF 私有/保留地址规则 — PrivateNetworkGuard 唯一数据源（DSG062 P0-1 / TASK317）
 # 缺文件、空表、非法 CIDR、未知键一律按 fail-closed 抛错，不允许回落到空表放行。
 version: 1
 dns_fail_closed: true

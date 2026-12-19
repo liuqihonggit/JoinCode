@@ -1,7 +1,7 @@
 namespace Services.Web;
 
 /// <summary>
-/// SSRF 规则数据 — <c>resources/guard/ssrf_guard.yml</c> 的唯一加载入口（DSG062 P0-1 / TASK315）。
+/// SSRF 规则数据 — <c>resources/guard/ssrf_guard.yml</c> 的唯一加载入口（DSG062 P0-1 / TASK317）。
 /// <para>
 /// 缺文件、空表、非法 CIDR、未知键、版本不符一律抛错（fail-closed），不允许回落到空表放行。
 /// </para>

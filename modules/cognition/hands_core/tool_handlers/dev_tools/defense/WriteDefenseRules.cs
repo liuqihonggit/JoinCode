@@ -1,7 +1,7 @@
 namespace Tools.Handlers;
 
 /// <summary>
-/// 写入防御操作类型 — 与 <c>resources/guard/write_defense.yml</c> 中的操作键一一对应（DSG062 P1-1 / TASK315）。
+/// 写入防御操作类型 — 与 <c>resources/guard/write_defense.yml</c> 中的操作键一一对应（DSG062 P1-1 / TASK317）。
 /// </summary>
 public enum WriteDefenseOperation {
     /// <summary>file_write 工具</summary>
@@ -29,7 +29,7 @@ public enum WriteDefenseOperation {
 }
 
 /// <summary>
-/// 写入防御规则数据 — <c>resources/guard/write_defense.yml</c> 唯一加载入口（DSG062 P1-1 / TASK315）。
+/// 写入防御规则数据 — <c>resources/guard/write_defense.yml</c> 唯一加载入口（DSG062 P1-1 / TASK317）。
 /// </summary>
 internal sealed class WriteDefenseRules {
     /// <summary>内嵌资源逻辑名。</summary>

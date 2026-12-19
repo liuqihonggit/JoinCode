@@ -1,6 +1,6 @@
-# TASK315 — 全仓模式化治理落地：规则 YAML、显式策略链与纵深防御
+# TASK317 — 全仓模式化治理落地：规则 YAML、显式策略链与纵深防御
 
-- 状态：in_progress（2026-12-19，9/11 项已落地并本地提交；P2-1/P2-2 待继续）
+- 状态：done（2026-12-19，11/11 项已落地并本地提交；全量编译/测试/门禁/真机探针均已验收；本地编号由 TASK315 调整为 TASK317 以避免与上游 GitHub 路由 TASK315 重号）
 - 上游：DSG062（全仓模式化深挖审计：规则 YAML + 显式链 + 纵深防御）、ADR 0228（删除保护规则链/状态机白名单）、ADR 0202（声明式组织推广）、ADR 0036（纵深防御 L1-L10）、ADR 0196（安全 fail-closed）、ADR 0047（统一危险分级）、ADR 0040（状态机过渡键）、ADR 0215（状态机回退/取消/恢复评审）
 - 目标：按 DSG062 审计结论，逐项落地全部 P0/P1/P2 候选：规则数据迁入严格加载的 YAML、策略顺序声明化并产出命中规则轨迹、未知/缺件/异常按 fail-closed 处理；仅对 `ToolHealthMonitor` 建显式状态机，不把无状态请求链强改状态机。全程分项编译、测试、真机验收并本地提交（不创建 PR）。
 
@@ -17,20 +17,20 @@
 
 ## 2. 任务清单
 
-- [x] TASK315 文档与基线落盘
+- [x] TASK317 文档与基线落盘
 - [x] P0-1 `PrivateNetworkGuard`：`ssrf_guard.yml` + 严格加载器 + 保留网段补全 + 命名判定链 + 测试 + 真机验收（commit 05942779d）
 - [x] P1-1 `WriteDefense`：`write-defense-chain` profile 消费点 + mandatory 校验 + 6 个文件写类操作接入 + 测试 + 真机验收（commit 5e2eefe06）
 - [x] P1-3 `DangerousCommandProtectionMiddleware`：`permission_decision_matrix.yml` + 命名 precheck 链 + 未知分支 fail-closed + 测试（commit a8e3b1058）
 - [x] P1-2 `PsSecurityChecker`：`ps_security_rules.yml` + 规则链 + `MatchedRuleId`/轨迹 + 异常 fail-closed + 测试（6 passed）；真机 `jcc mcp_call powershell` 确认 Ask 拦截（commit 后）
 - [x] P1-4 `PathPermissionChecker`：`path_permission.yml`（内建内部目录）+ 命名策略链 + 轨迹 + 黄金用例（31 passed）；真机 `jcc mcp_call read` 加载运行
 - [x] P1-5 Bash 规则注册表：`bash_security_rules.yml` 统一预检/正则元数据与顺序 + 保留分层 + 规则 id/层；测试 92 passed；真机 `jcc mcp_call bash` 加载运行
-- [ ] P2-1 `SedValidation`：`sed_validation.yml` + 命名步骤 + 测试 + 真机验收（未开始，待续）
-- [ ] P2-2 `CommandDangerClassifier`：剩余规则表迁 YAML + 命名分类规则链 + 轨迹 + 测试 + 真机验收（未开始，待续）
+- [x] P2-1 `SedValidation`：`sed_validation.yml` 严格加载 + 命名步骤 `ValidateDetailed`（Stage/ReasonCode/RuleTrace）+ 缺表 fail-closed + 5 新增测试与 32 项 sed 测试通过；真机 `jcc mcp_call bash` 执行 sed 只读命令成功（commit 3a159e108）
+- [x] P2-2 `CommandDangerClassifier`：Git/删除/长路径启发式迁入 `danger_rules.yml` + 有序 `IDangerSignalRule` 规则链（5 条规则）+ `RuleId/RuleTrace` + 5 新增规则链测试与 406 相关测试通过；真机确认内嵌资源含新表（commit 7715f0dc9）
 - [x] P2-3 `AutoModeClassifier`：命名有序规则链 + 规则 id 轨迹 + 测试 54 passed
 - [x] P2-4 `CompactOutputGuard`：`compact_guard.yml` + 有序校验规则 + 关键词单源 + 测试 10 passed
 - [x] P2-5 `ToolHealthMonitor`：显式状态机 + `tool_health_policy.yml` 阈值 + 迁移矩阵测试 85+3 passed
-- [ ] 全仓编译、受影响测试组、门禁脚本、真机探针总验收
-- [x] 文档回写（TASK315）、四列验收表逐项回写、本地提交（P2-1/P2-2 待续）
+- [x] 全仓编译、受影响测试组、门禁脚本、真机探针总验收
+- [x] 文档回写（TASK317）、四列验收表逐项回写、本地提交（P2-1/P2-2 待续）
 
 ## 3. 四列验收表
 
@@ -42,8 +42,8 @@
 | `resources/guard/ps_security_rules.yml` + `PsSecurityChecker.Rules.cs` + `MatchedRuleId/RuleTrace` | `PsSecurityChecker` / `PsPermissions` | ✅ | ✅ 6 tests + `jcc mcp_call powershell` Ask 拦截 |
 | `resources/guard/path_permission.yml` + `PathPermissionPolicyData` + `PathPermissionChecker.Policies.cs` | `PathPermissionChecker` | ✅ | ✅ 31 tests + `jcc mcp_call read` 真机加载 |
 | `resources/guard/bash_security_rules.yml` + `BashSecurityRuleManifest` + 双向对账 | `BashPreCheckRegistry` / `BashRegexCheckRegistry` | ✅ | ✅ 92 tests + `jcc mcp_call bash` 加载运行 |
-| SedValidation YAML 化 | `SedValidation` / `SedValidator` | ⏳ 未开始 | ⏳ |
-| CommandDangerClassifier 规则链 | `CommandDangerClassifier` | ⏳ 未开始 | ⏳ |
+| `resources/guard/sed_validation.yml` + `SedValidationRules` + `SedValidationDecision` | `SedValidation` / `SedValidator` | ✅ 3a159e108 | ✅ 32 项 sed 测试（含 5 新增规则测试）+ `jcc mcp_call bash` sed 只读命令 `ok:true` exit_code=0 |
+| `resources/guard/danger_rules.yml` 扩展（git_rules/deletion_heuristic/win32_long_path_prefixes）+ `IDangerSignalRule` 有序链 | `CommandDangerClassifier` / `DangerousCommandProtectionMiddleware` | ✅ 7715f0dc9 | ✅ 406 项危险分类相关测试（含 5 新增规则链测试）+ jcc 输出目录程序集内嵌资源核验 |
 | `resources/guard/auto_mode_rules.yml` + `AutoModeRuleManifest` + 规则链 | `AutoModeClassifier` | ✅ | ✅ 54 tests |
 | `resources/config/compact_guard.yml` + `CompactGuardConfig` + 规则链 | `CompactOutputGuard` / `SummaryFormatValidator` | ✅ | ✅ 10 tests |
 | `resources/config/tool_health_policy.yml` + `ToolHealthPolicy` + `ToolHealthState` | `ToolHealthMonitor` / `ToolHealthModels` | ✅ | ✅ 85+3 tests |
@@ -56,9 +56,13 @@
 - P2-3：`dotnet test ... --filter AutoModeRuleManifestTests|LlmAutoModeClassifierTests` → 54 passed。
 - P2-4：`dotnet test Brain.Context.Tests --filter CompactGuardConfigTests|CompactOutputGuardTests` → 10 passed。
 - P2-5：`dotnet test McpToolDispatch.UniqueTests --filter ToolHealth...` → 85 passed；新增状态机 3 passed。
+- P2-1：`dotnet test test\unit\abs.guard.tests\Abs.Guard.Tests.csproj --filter SedValidation` → 32 passed；`jcc mcp_call bash {"command":"sed -n 1p resources/guard/sed_validation.yml"}` → `ok:true`、exit_code=0、输出首行 `# sed 安全验证允许表/危险表…`；`Abstractions.Guard.dll` 内嵌资源 `JoinCode.Guard.sed_validation.yml` 含 `safe_substitution_flags=True`。
+- P2-2：`dotnet test Guard.Security.Tests --filter "...CommandDangerClassifier|DangerRuleData|DangerousCommandCatalog|GitCommandCatalog|DangerCommandData"` → 406 passed；新增 `CommandDangerRuleChainTests` 5 passed；`JoinCode.Guard.DangerClassification.dll` 内嵌资源 `JoinCode.Guard.danger_rules.yml` 含 `git_rules=True`、`deletion_heuristic=True`。
+- 全量验收：`dotnet build modules\apps\cli\JoinCode.csproj -c Debug` → 0 警告 0 错误（2:05）；`Abs.Guard.Tests` 131 passed；`Guard.Security.Tests` 受影响组 476 passed；`Brain.Context.Tests --filter Compact` 127 passed；`McpToolDispatch.UniqueTests --filter ToolHealth` 98 passed；`jcc mcp_call tool_score '{}'` → `ok:true`。
+- 门禁：`Verify-StyleGate.py` → 总计 0（EXIT=0）；`Verify-LineEndings.py` → 全部 LF；`Verify-TaskNumbering.py` → 310 份任务文档编号唯一标题一致；`Verify-ExplicitOrder.py` → 通过；`Verify-HonestyChecklist.py` → 17/17 done；`Verify-NullForgivingBudget.py` → 生产 0 处、测试基线一致。
 
 ## 5. 后续（不在本任务范围）
 
-- P2-1 `SedValidation` 与 P2-2 `CommandDangerClassifier` 仍需按 DSG062 建议完成 YAML 化、规则链与轨迹测试（本轮未实施，标记 ⚠️ 待继续）。
+- 11/11 项已全部完成并验收；无本任务遗留项。
 - 次级观察项（CommandInterceptionDispatcher 拦截器顺序、SandboxManager 包装 provider profile 顺序、SecurityPatterns 残留字面量、RetryPolicy 默认可重试集合）如后续有实际改动需求再单独立项。
 - 不创建 PR（遵循用户历史约束）。

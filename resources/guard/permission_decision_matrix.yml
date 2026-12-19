@@ -1,4 +1,4 @@
-# 权限模式 × 危险等级决策矩阵（DSG062 P1-3 / TASK315）
+# 权限模式 × 危险等级决策矩阵（DSG062 P1-3 / TASK317）
 # 唯一来源：HandleRisks 与删除流程的常规分派都读这里；Bypass 黑灯红线保持独立硬规则。
 # action: allow（放行并审计）| ask（待确认）| deny（拒绝）| audit_only（自动执行并审计）
 # audit_result: 写入 CommandExecutionAuditEntry.Result 的结果标签

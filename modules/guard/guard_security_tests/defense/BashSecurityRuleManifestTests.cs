@@ -1,6 +1,6 @@
 namespace Guard.Security.Tests;
 
-/// <summary>DSG062 P1-5 / TASK315：Bash 安全规则统一清单严格加载、分层顺序与双向对账测试。</summary>
+/// <summary>DSG062 P1-5 / TASK317：Bash 安全规则统一清单严格加载、分层顺序与双向对账测试。</summary>
 public class BashSecurityRuleManifestTests {
     private static string LoadDefaultYaml() {
         using var stream = typeof(BashSecurityRuleManifest).Assembly.GetManifestResourceStream(BashSecurityRuleManifest.ResourceName)

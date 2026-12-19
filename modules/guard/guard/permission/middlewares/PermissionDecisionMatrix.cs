@@ -26,7 +26,7 @@ public sealed record PermissionMatrixDecision(PermissionDecisionAction Action, s
 }
 
 /// <summary>
-/// 权限决策矩阵 — <c>resources/guard/permission_decision_matrix.yml</c> 的唯一加载入口（DSG062 P1-3 / TASK315）。
+/// 权限决策矩阵 — <c>resources/guard/permission_decision_matrix.yml</c> 的唯一加载入口（DSG062 P1-3 / TASK317）。
 /// <para>
 /// 把「权限模式 × 危险等级 → 动作」与「删除流程 → 动作」集中为严格加载的数据表；
 /// 缺模式/缺等级/未知键/非法动作一律在加载期抛错，运行期查不到行时调用方走 <see cref="PermissionMatrixDecision.FailClosed"/>。

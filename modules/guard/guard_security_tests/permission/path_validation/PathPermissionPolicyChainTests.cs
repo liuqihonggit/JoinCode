@@ -1,6 +1,6 @@
 namespace Core.Tests.Permission;
 
-/// <summary>DSG062 P1-4 / TASK315：路径权限策略链轨迹与 YAML 严格校验测试。</summary>
+/// <summary>DSG062 P1-4 / TASK317：路径权限策略链轨迹与 YAML 严格校验测试。</summary>
 public sealed class PathPermissionPolicyChainTests {
     private static PathPermissionChecker CreateSut(string workingDir) {
         var fs = new Mock<IFileSystem>();

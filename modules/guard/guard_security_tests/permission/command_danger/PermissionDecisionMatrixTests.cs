@@ -1,7 +1,7 @@
 namespace Guard.Security.Tests;
 
 /// <summary>
-/// DSG062 P1-3 / TASK315：权限模式 × 危险等级矩阵严格加载、完整覆盖、未知模式/等级 fail-closed 与轨迹测试。
+/// DSG062 P1-3 / TASK317：权限模式 × 危险等级矩阵严格加载、完整覆盖、未知模式/等级 fail-closed 与轨迹测试。
 /// </summary>
 public class PermissionDecisionMatrixTests {
     private static string LoadDefaultYaml() {
@@ -110,7 +110,7 @@ public class PermissionDecisionMatrixTests {
 
         nextCalled.Should().BeFalse("未知模式必须 fail-closed，不得穿透到后续管道");
         context.Result.Should().NotBeNull();
-        context.Result!.IsApproved.Should().BeFalse();
+        context.Result?.IsApproved.Should().BeFalse();
         context.PermissionDecisionTrace.Should().Contain("mode-precheck:unknown-mode:unknown(999):deny");
     }
 
@@ -125,7 +125,7 @@ public class PermissionDecisionMatrixTests {
 
         nextCalled.Should().BeFalse("未知危险等级必须 fail-closed 拒绝");
         context.Result.Should().NotBeNull();
-        context.Result!.IsApproved.Should().BeFalse();
+        context.Result?.IsApproved.Should().BeFalse();
         context.PermissionDecisionTrace.Should().Contain("risk-dispatch:auto:unknown(999):fail-closed-deny");
     }
 
@@ -141,7 +141,7 @@ public class PermissionDecisionMatrixTests {
         await middleware.InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
         context.Result.Should().NotBeNull();
-        context.Result!.IsApproved.Should().BeFalse();
+        context.Result?.IsApproved.Should().BeFalse();
         var levelKey = PermissionDecisionMatrix.LevelKey(level);
         context.PermissionDecisionTrace.Should().Contain($"risk-dispatch:auto:{levelKey}:deny");
     }
@@ -157,7 +157,7 @@ public class PermissionDecisionMatrixTests {
         await middleware.InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
         context.Result.Should().NotBeNull();
-        context.Result!.ConfirmationRequired.Should().BeTrue();
+        context.Result?.ConfirmationRequired.Should().BeTrue();
         context.PermissionDecisionTrace.Should().Contain($"risk-dispatch:ask:{PermissionDecisionMatrix.LevelKey(level)}:ask");
     }
 
@@ -183,7 +183,7 @@ public class PermissionDecisionMatrixTests {
         var dangerousNext = false;
         await dangerousMiddleware.InvokeAsync(dangerousContext, (_, _) => { dangerousNext = true; return Task.CompletedTask; }, CancellationToken.None);
         dangerousNext.Should().BeFalse();
-        dangerousContext.Result!.IsApproved.Should().BeFalse();
+        dangerousContext.Result?.IsApproved.Should().BeFalse();
         dangerousContext.PermissionDecisionTrace.Should().Contain("bypass-redline:dangerous:deny");
 
         await using var safeMiddleware = new DangerousCommandProtectionMiddleware(

@@ -1,7 +1,7 @@
 namespace Core.Tests;
 
 /// <summary>
-/// DSG062 P1-1 / TASK315：写入防御规则 YAML 严格加载 + 操作→步骤集合 + 命名步骤轨迹测试。
+/// DSG062 P1-1 / TASK317：写入防御规则 YAML 严格加载 + 操作→步骤集合 + 命名步骤轨迹测试。
 /// </summary>
 public class WriteDefenseChainTests {
     private static WriteDefenseService CreateService() {
@@ -23,7 +23,8 @@ public class WriteDefenseChainTests {
         foreach (var operation in WriteDefenseRules.AllOperations) {
             var key = WriteDefenseRules.KeyOf(operation);
             Assert.True(rules.Operations.TryGetValue(key, out var steps), $"缺少操作 {key}");
-            Assert.NotEmpty(steps!);
+            Assert.NotNull(steps);
+            Assert.NotEmpty(steps);
         }
     }
 
@@ -96,7 +97,9 @@ public class WriteDefenseChainTests {
         Assert.Equal("second", outcome.RejectedStepId);
         Assert.Equal(["first", "second"], outcome.StepTrail);
         Assert.Equal(["first", "second"], executed);
-        var details = outcome.Rejection!.Diagnostic!.Details;
+        var rejectedResult = outcome.Rejection ?? throw new InvalidOperationException("expected rejection");
+        var rejectedDiagnostic = rejectedResult.Diagnostic ?? throw new InvalidOperationException("expected diagnostic");
+        var details = rejectedDiagnostic.Details;
         Assert.Contains(details, d => d.Key == "writeDefenseStep" && d.Value == "second");
         Assert.Contains(details, d => d.Key == "writeDefenseTrail" && d.Value == "first > second");
     }
@@ -125,7 +128,8 @@ public class WriteDefenseChainTests {
         var outcome = await defense.ExecuteAsync(CancellationToken.None);
 
         Assert.NotNull(outcome.Rejection?.Diagnostic);
-        var details = outcome.Rejection!.Diagnostic!.Details;
+        var diagnostic = outcome.Rejection?.Diagnostic ?? throw new InvalidOperationException("expected diagnostic");
+        var details = diagnostic.Details;
         Assert.Contains(details, d => d.Key == "writeDefenseStep" && d.Value == "only-step");
         Assert.Contains(details, d => d.Key == "writeDefenseTrail" && d.Value == "only-step");
     }

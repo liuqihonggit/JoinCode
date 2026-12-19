@@ -42,7 +42,7 @@ public sealed partial class GitHubApiClient {
         var routes = new List<Uri> { NormalizeBaseUri(primaryBaseUri) };
         if (_dynamicRoutingEnabled) {
             foreach (var raw in ParseFallbackUrls()) {
-                if (TryParseFallbackUri(raw, out var uri)
+                if (TryParseFallbackUri(raw, out var uri) && uri is not null
                     && !routes.Any(existing => string.Equals(existing.AbsoluteUri, uri.AbsoluteUri, StringComparison.OrdinalIgnoreCase))) {
                     routes.Add(uri);
                 }
@@ -51,13 +51,13 @@ public sealed partial class GitHubApiClient {
         return [.. routes];
     }
 
-    private bool TryParseFallbackUri(string raw, out Uri uri) {
+    private bool TryParseFallbackUri(string raw, out Uri? uri) {
         try {
             uri = NormalizeBaseUri(new Uri(EnsureTrailingSlash(raw)));
             return true;
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "GitHub API 备用路由解析失败，已忽略: {Url}", raw);
-            uri = null!;
+            uri = null;
             return false;
         }
     }

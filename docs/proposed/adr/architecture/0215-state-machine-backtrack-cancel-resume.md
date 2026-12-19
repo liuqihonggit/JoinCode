@@ -63,4 +63,4 @@ AwaitingApproval / AwaitingSelfConfirm / Rejected → Preview（Backtrack）
 - 单测覆盖：Backtrack 后能重新批准并执行；Cancel 后不能再执行；Expired 不能再取消；非法回退（Executing→Preview）抛错。
 - 文档：新状态机设计必须附本节评审表 + 起点终点图；允许填「不适用 + 原因」，但空白未答或无调用者的边不通过评审。
 - 生产校验：声明了转换表的机器必须在真实调用路径上校验（不能只有单测调用、生产直接赋值绕过）。
-- TASK314 强化：`DeletionJob` 已改为 `TransitionKey(State, Operation) -> NextState` 事件表（ADR 0040），迁移轨迹 `History` / `StateTrail` 可观察并进入待授权诊断；`PermissionApprovalScope` 仍承担 shell 单次授权票据，不另造持久票据源。
+- TASK316 强化：`DeletionJob` 已改为 `TransitionKey(State, Operation) -> NextState` 事件表（ADR 0040），迁移轨迹 `History` / `StateTrail` 可观察并进入待授权诊断；`PermissionApprovalScope` 仍承担 shell 单次授权票据，不另造持久票据源。

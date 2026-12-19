@@ -1,6 +1,6 @@
 namespace Brain.Tests.Context.Compact.Guard;
 
-/// <summary>DSG062 P2-4 / TASK315：压缩守卫 YAML 严格加载、关键词单一数据源与规则轨迹测试。</summary>
+/// <summary>DSG062 P2-4 / TASK317：压缩守卫 YAML 严格加载、关键词单一数据源与规则轨迹测试。</summary>
 public class CompactGuardConfigTests {
     private static string LoadDefaultYaml() {
         using var stream = typeof(CompactGuardConfig).Assembly.GetManifestResourceStream(CompactGuardConfig.ResourceName)

@@ -1,6 +1,6 @@
 # DSG062 — 全仓模式化深挖审计：规则 YAML + 显式链 + 纵深防御
 
-> 状态：**调研完成，待分批实施（2026-12-19）** · 仓库：`D:\project\w1` · 上游方法论：ADR 0228（删除保护规则链）、ADR 0202（声明式组织推广）、ADR 0036（纵深防御 L1-L10）、ADR 0196（安全 fail-closed）、ADR 0047（统一危险分级）、DSG053（统一权限判定）、TASK314（删除作业事件化）
+> 状态：**调研完成，待分批实施（2026-12-19）** · 仓库：`D:\project\w1` · 上游方法论：ADR 0228（删除保护规则链）、ADR 0202（声明式组织推广）、ADR 0036（纵深防御 L1-L10）、ADR 0196（安全 fail-closed）、ADR 0047（统一危险分级）、DSG053（统一权限判定）、TASK316（删除作业事件化）
 >
 > 本轮只做审计与方案收敛，**未修改任何产品代码**；文件行号与资源计数均为 2026-12-19 工作树快照。
 
@@ -32,7 +32,7 @@
 
 ## 1. 审计范围与方法
 
-- 按 AGENTS 文档协议读取 `docs/README.md` 与上游设计/规范（ADR 0202、0036、0047、0196、0228、DSG053、TASK314）。
+- 按 AGENTS 文档协议读取 `docs/README.md` 与上游设计/规范（ADR 0202、0036、0047、0196、0228、DSG053、TASK316）。
 - 扫描 `modules/` 下生产代码（排除 `_tests`/`tests`/生成物），按「策略/守卫/校验器/分类器/过滤器/权限」文件名与「硬编码字符串集合、字面量正则、长 `if` 链」三类信号筛选候选。
 - 资源盘点（当前工作树）：`resources/guard` **32** 个 `.yml`；`resources/composition/services` **48** 个 `.yaml`；`resources/composition/nodes` **9** 个 `.yaml`；`resources/composition/pipelines` **1** 个 `.yaml`；`resources/profiles` **14** 个 `.yml`；`resources/config/feature_flags` **16** 个 `.yml`。
 - 判定一个领域值不值得模式化，用四个问题：
@@ -49,7 +49,7 @@
 
 | 样板 | 当前机制 | 可复用的经验 |
 |------|---------|-------------|
-| 删除保护 | `resources/guard/deletion_guard.yml` → `DeletionGuardRules` 严格加载；`DeletionGateChain` / 各 `Node` 显式顺序；`DeletionJob` 事件迁移表 + `History`/`StateTrail`；TASK314 60 项真机探针 | 数据、顺序、迁移、诊断四件事分开治理 |
+| 删除保护 | `resources/guard/deletion_guard.yml` → `DeletionGuardRules` 严格加载；`DeletionGateChain` / 各 `Node` 显式顺序；`DeletionJob` 事件迁移表 + `History`/`StateTrail`；TASK316 60 项真机探针 | 数据、顺序、迁移、诊断四件事分开治理 |
 | Bash 防御 | `BashDefenseService` 7 个 node，顺序由 `resources/profiles/base/guard.yaml:41` 的 `bash-defense-chain` 消费点经 `NodeChainOrder.Order` 决定，代码保留 `DefaultStepOrder` 兜底；`BashDefense.Begin().Then().ExecuteAsync()` 短路 | 部署顺序进 profile；代码默认顺序只作 bootstrap/测试 |
 | 命令守卫 | `CommandInterceptionDispatcher` 的 `ICommandGuard` 从 `guard.yaml:8` 的 `command-guard-chain` 取顺序；安全关键拦截器异常 fail-closed | 守卫顺序声明化；注意拦截器仍是代码 `Priority` 排序（见 §4 末） |
 | 写入防御 | `WriteDefense` 构建器 + 独立 node；`WriteDefenseService` 薄编排 | 链已经有，缺的是「链路装配声明化」（见 P1-1） |
@@ -253,7 +253,7 @@ public sealed record PolicyTraceEntry(string RuleId, int Order, bool Stopped, st
 5. **批次 5（P1-5 Bash 统一清单）**：保留预检/AST/正则三层语义，只收口数据与顺序。
 6. **批次 6（P2 挑做）**：优先 `AutoModeClassifier`（审计可解释性）与 `CompactOutputGuard`（低风险）；`CommandDangerClassifier`/`SedValidation` 独立排期；`ToolHealthMonitor` 状态机单独立项评估。
 
-每一批的完成标准（沿用 TASK314 的纪律）：
+每一批的完成标准（沿用 TASK316 的纪律）：
 - 先写 TASK 文档（含任务清单与四列验收表：基建实现 / 消费点 / 已实现 / 已验收）；如形成全局规范再升 ADR，不把一次性实现写成 ADR；
 - 新规则/契约跨域时跑 `Build-AllDomains.ps1`；受影响测试组通过；新增/修改 YAML 严格加载测试、顺序短路测试、缺件/非法配置 fail-closed 测试；
 - 真机 `jcc.exe` 验证实际接线路径并原样贴出输出；门禁跑 `Verify-StyleGate.py`、`Verify-LineEndings.py`、`Verify-TaskNumbering.py`、`Verify-AdrNumbering.py`、`Verify-HonestyChecklist.py`、`Verify-ExplicitOrder.py`（若新增 profile 消费点再加 `Verify-FailFastConsumers.py`）；

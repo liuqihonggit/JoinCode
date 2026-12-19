@@ -5,7 +5,7 @@ namespace Tools.Handlers;
 /// 一切皆为 node/插件（ADR 0104）：每个 node 是独立公共对象，可被任意工具注入使用。
 /// 本服务职责：① 注入 node ② 将 node 的 string? error 包装为 ToolResult + 诊断 ③ 按 profile 消费点执行操作对应的防御链。
 /// <para>
-/// DSG062 P1-1 / TASK315：步骤执行顺序由 profile 消费点 <c>write-defense-chain</c> 决定，
+/// DSG062 P1-1 / TASK317：步骤执行顺序由 profile 消费点 <c>write-defense-chain</c> 决定，
 /// 每个操作包含哪些步骤由 <c>resources/guard/write_defense.yml</c> 声明；调用方不再手写 <c>.Then(...)</c> 拼链。
 /// </para>
 /// </summary>

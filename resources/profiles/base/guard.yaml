@@ -56,7 +56,7 @@ consumers:
       - id: argv-hash
         priority: 100
 
-  # DSG062 P1-1 / TASK315：写入防御链 — 步骤集合由 resources/guard/write_defense.yml 按操作声明，
+  # DSG062 P1-1 / TASK317：写入防御链 — 步骤集合由 resources/guard/write_defense.yml 按操作声明，
   # 执行顺序唯一来源是这里（priority 降序 = 先执行，首个非 null 即短路）。
   # 此前 6 处工具调用方各自手写 .Then(...) 拼链，顺序与包含关系散落在 C# 里。
   write-defense-chain:

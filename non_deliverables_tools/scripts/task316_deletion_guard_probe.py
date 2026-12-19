@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TASK314 删除保护真机验收探针（可重复运行，不执行任何真实删除）。
+"""TASK316 删除保护真机验收探针（可重复运行，不执行任何真实删除）。
 
 用法：
   python non_deliverables_tools/scripts/task314_deletion_guard_probe.py

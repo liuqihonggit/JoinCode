@@ -51,7 +51,7 @@ public sealed class PermissionCheckContext {
     public ToolPermissionCheckResult? Result { get; set; }
 
     /// <summary>
-    /// 权限决策轨迹 — 记录命中的预检 id、矩阵单元与删除分支动作（DSG062 P1-3 / TASK315），供测试与诊断断言。
+    /// 权限决策轨迹 — 记录命中的预检 id、矩阵单元与删除分支动作（DSG062 P1-3 / TASK317），供测试与诊断断言。
     /// </summary>
     public List<string> PermissionDecisionTrace { get; } = [];
 

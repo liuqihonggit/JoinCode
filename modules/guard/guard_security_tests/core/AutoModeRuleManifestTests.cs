@@ -1,6 +1,6 @@
 namespace Core.Tests.Security;
 
-/// <summary>DSG062 P2-3 / TASK315：Auto 模式分类规则链顺序、规则 id 与严格 YAML 测试。</summary>
+/// <summary>DSG062 P2-3 / TASK317：Auto 模式分类规则链顺序、规则 id 与严格 YAML 测试。</summary>
 public class AutoModeRuleManifestTests {
     private static string LoadDefaultYaml() {
         using var stream = typeof(AutoModeRuleManifest).Assembly.GetManifestResourceStream(AutoModeRuleManifest.ResourceName)

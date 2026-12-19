@@ -1,6 +1,6 @@
 namespace Guard.Security.Tests;
 
-/// <summary>DSG062 P1-2 / TASK315：PowerShell 安全检查规则清单严格加载、顺序短路与规则轨迹测试。</summary>
+/// <summary>DSG062 P1-2 / TASK317：PowerShell 安全检查规则清单严格加载、顺序短路与规则轨迹测试。</summary>
 public class PsSecurityRuleChainTests {
     private static string LoadDefaultYaml() {
         using var stream = typeof(PsSecurityChecker).Assembly.GetManifestResourceStream("JoinCode.Guard.ps_security_rules.yml")

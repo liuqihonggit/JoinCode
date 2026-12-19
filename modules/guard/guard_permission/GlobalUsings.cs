@@ -52,6 +52,7 @@ global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Abstractions.Utils.Path;
 global using JoinCode.Abstractions.Utils.Text;
 global using JoinCode.Abstractions.Utils.Web;
+global using YamlDotNet.RepresentationModel;
 global using JoinCode.BclBridge;
 global using JoinCode.Guard.Configuration.ConfigRoot;
 global using Microsoft.Extensions.DependencyInjection;

@@ -11,39 +11,176 @@ name: CI Daily Main Verify
 # 现有 ci-nightly-build.yml 每天 03:00 UTC 只做 build+pack 且缓存命中时跳过，
 # 不跑任何测试，不能替代本编排层。本工作流在 04:00 UTC 运行，紧随其后。
 #
-# 为什么不含 task-doc-gate / detect：
-# 它们依赖 github.event.pull_request.base/head.sha，schedule 事件下为空会让 git diff 失败。
+# 为什么需要 detect（TASK313）：
+# 每日一轮仍可再省两层 —— ① 基线到当前 SHA 无提交 → 5 个 job 整轮跳过；
+# ② 只有文档改动 → 5 个 job 照常运行（保 check 名）但内部重步骤跳过（FIX012 的 docs_only）。
+# GitHub Actions 原生没有 schedule 的"无变化跳过"（paths 过滤只对 push/PR 生效），
+# 所以基线由本 workflow 自己算：上一次成功 run 的 head_sha → 24h 前 commit → 全量兜底。
+# 只取成功 run 作基线：上一轮失败时当前 SHA 仍在 diff 内，会被重新验证。
 #
 # 为什么沿用 ci.yml 的 job id：
 # reusable workflow 的 check name 是 `caller job id / called job name`。沿用相同 id 后
 # check name 与 main 分支保护里的 required contexts 天然重合 —— 无需改保护名单
 # （PR #860 的教训）。注意：schedule run 不受 PR 保护规则拦截，这些 check 失败
-# 不会阻塞任何 PR，仅作为 Actions 面板上的信号。
+# 不会阻塞任何 PR，仅作为 Actions 面板上的信号；因此 job 级 if 造成的 check 名
+# 退化在本工作流不构成风险（与 PR #1107 的场景不同）。
 
 on:
   schedule:
     - cron: '0 4 * * *'  # 每日 UTC 04:00 = 北京 12:00
   workflow_dispatch:
+    inputs:
+      force:
+        description: '强制全量验证（跳过基线比对，即使无新改动也跑满）'
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: ci-daily-main-verify-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  detect:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      changed: ${{ steps.detect.outputs.changed }}
+      non-docs: ${{ steps.detect.outputs.non-docs }}
+      architecture-docs: ${{ steps.detect.outputs.architecture-docs }}
+      contract: ${{ steps.detect.outputs.contract }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Detect changes since last successful daily run
+        id: detect
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          # 不能 set -e：查历史 run 失败必须降级，不能让整轮直接红。
+          set -uo pipefail
+          CURRENT="${{ github.sha }}"
+
+          # 基线 1：本 workflow 上一次成功 run 的 head_sha（排除当前 run）。
+          PREV=""
+          API="https://api.github.com/repos/${REPO}/actions/workflows/ci-daily-main-verify.yml/runs?status=success&per_page=10"
+          if curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+                   -H "Accept: application/vnd.github+json" \
+                   "$API" -o /tmp/daily-runs.json; then
+            PREV=$(python3 - "$RUN_ID" <<'PY'
+          import json
+          import sys
+          current = sys.argv[1]
+          try:
+              with open('/tmp/daily-runs.json', encoding='utf-8') as f:
+                  data = json.load(f)
+              for run in data.get('workflow_runs', []):
+                  if str(run.get('id')) == current:
+                      continue
+                  sha = run.get('head_sha')
+                  if sha:
+                      print(sha)
+                      break
+          except Exception as exc:
+              print(f'::warning::解析历史 run 失败: {exc}', file=sys.stderr)
+          PY
+          )
+          else
+            echo "::warning::无法查询历史 run，降级到 24h 前 commit 基线"
+          fi
+
+          # 基线 commit 必须在本 checkout 里，否则 git diff 会失败。
+          if [ -n "$PREV" ] && ! git cat-file -e "${PREV}^{commit}" 2>/dev/null; then
+            echo "::warning::基线 ${PREV:0:12} 不在本地，降级到 24h 前 commit"
+            PREV=""
+          fi
+
+          # 基线 2：24h 前的最新 commit（历史 run 被清理时兜底）。
+          if [ -z "$PREV" ]; then
+            PREV=$(git rev-list -1 --before="24 hours ago" HEAD || true)
+            if [ -n "$PREV" ]; then
+              echo "ℹ️ 基线降级为 24h 前 commit ${PREV:0:12}"
+            fi
+          fi
+
+          CHANGED=true
+          NON_DOCS=true
+          ARCH_DOCS=false
+          CONTRACT=false
+
+          if [ "$FORCE" = "true" ]; then
+            echo "🔒 force=true，强制全量验证"
+          elif [ -z "$PREV" ]; then
+            echo "⚠️ 无可用基线（无历史 run 且无 24h 前 commit），降级全量验证"
+          elif [ "$PREV" = "$CURRENT" ]; then
+            CHANGED=false
+            NON_DOCS=false
+            echo "⏭ 与上次成功验证同 SHA（${CURRENT:0:12}），整轮跳过"
+          else
+            # core.quotePath 必须显式关：runner 默认 true，中文路径会被转义成
+            # "...\347\254\254...md" 导致 .md 后缀匹配失败（FIX012）。
+            FILES=$(git -c core.quotePath=false diff --name-only "$PREV" "$CURRENT")
+            NON_DOCS_FILES=$(echo "$FILES" | grep -vE '\.(md|txt)$|^\.xxx/|^LICENSE$' || true)
+            if [ -n "$NON_DOCS_FILES" ]; then
+              NON_DOCS=true
+              echo "📋 基线 ${PREV:0:12} → 当前 ${CURRENT:0:12}：有代码改动，跑全量 CI"
+            else
+              NON_DOCS=false
+              echo "📄 基线 ${PREV:0:12} → 当前 ${CURRENT:0:12}：纯文档改动，跳过内部重步骤"
+            fi
+            if echo "$FILES" | grep -qE '(^|/)modules/([^/]+/)?README\.md$'; then
+              ARCH_DOCS=true
+              echo "🏛 模块文档改动，architecture 不跳过重步骤"
+            fi
+            if echo "$FILES" | grep -qE '(^|/)[^/]*(interfaces|models)[^/]*/|(^|/)Directory\.Build\.(props|targets)$'; then
+              CONTRACT=true
+              echo "🔌 契约面改动，追加全量编译"
+            fi
+          fi
+
+          echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
+          echo "non-docs=$NON_DOCS" >> "$GITHUB_OUTPUT"
+          echo "architecture-docs=$ARCH_DOCS" >> "$GITHUB_OUTPUT"
+          echo "contract=$CONTRACT" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: detect
+    if: needs.detect.outputs.changed == 'true'
     uses: ./.github/workflows/ci-build.yml
+    with:
+      docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}
 
   architecture:
+    needs: detect
+    if: needs.detect.outputs.changed == 'true'
     uses: ./.github/workflows/ci-architecture.yml
+    with:
+      docs_only: ${{ needs.detect.outputs.non-docs != 'true' && needs.detect.outputs.architecture-docs != 'true' }}
+      contract-changed: ${{ needs.detect.outputs.contract }}
 
   unit-tests:
-    needs: build
+    needs: [detect, build]
+    if: needs.detect.outputs.changed == 'true'
     uses: ./.github/workflows/ci-unit-tests.yml
+    with:
+      docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}
 
   integration:
-    needs: build
+    needs: [detect, build]
+    if: needs.detect.outputs.changed == 'true'
     uses: ./.github/workflows/ci-integration.yml
+    with:
+      docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}
 
   e2e:
-    needs: build
+    needs: [detect, build]
+    if: needs.detect.outputs.changed == 'true'
     uses: ./.github/workflows/ci-e2e.yml
+    with:
+      docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}

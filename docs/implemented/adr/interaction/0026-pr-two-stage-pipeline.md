@@ -26,7 +26,12 @@
   所有合并产生的新 SHA，同样能捕获"squash 后 main 编译不过"的盲区。
 - **影子语义**：沿用 ci.yml 的 job id，check name 与 required contexts 天然重合，但**不改分支保护配置**；
   schedule run 不受 PR 保护规则拦截，失败只在 Actions 面板可见，稳定观察后再评估是否纳入合并门禁。
-- 详见 TASK301（`docs/implemented/task/TASK301-CI第二段缺口评估-main合并后二次验证.md`）。
+- **按需省时（2026-12-19 再补记）**：每日一轮仍可再省两层 —— 新增自有 `detect` 闸门，基线取
+  「上一次成功 run 的 head_sha」（失败轮不作为基线，避免同 SHA 漏验；API 历史缺失时降级 24h 前 commit，
+  再不行全量兜底）。基线到当前 SHA 无提交 → 5 个 job 整轮跳过；只有文档改动 → 沿用 FIX012 的 `docs_only`
+  跳过内部重步骤。补充 `workflow_dispatch.inputs.force` 作为人工强制全量逃生口。
+- 详见 TASK301（`docs/implemented/task/TASK301-CI第二段缺口评估-main合并后二次验证.md`）
+  与 TASK313（`docs/implemented/task/TASK313-日跑CI按需省时-无变化整轮跳过与文档快速通道.md`）。
 
 **PR 创建规则**：
 - 任务分支 → main：`gh pr create --base main --head wN`

@@ -67,36 +67,36 @@ public sealed partial class GitHubApiClient {
         return new Uri(absolute.EndsWith('/') ? absolute : absolute + "/");
     }
 
-    /// <summary>选择本次请求的起始路由 — 按优先级取第一个健康路由；全部冷却中取最早恢复者探测</summary>
+    /// <summary>选择本次请求的起始路由 — 按偏好顺序（实测延迟/原始顺序）取第一个健康路由；全部冷却中取最早恢复者探测</summary>
     private int SelectInitialRouteIndex() {
         var snapshot = Volatile.Read(ref _routeState);
+        var preference = Volatile.Read(ref _latencyPreference);
         var now = _timeProvider.GetUtcNow();
-        for (var i = 0; i < snapshot.Routes.Length; i++) {
+        foreach (var i in preference.Order) {
             if (snapshot.UnavailableUntil[i] <= now) {
                 Volatile.Write(ref _currentRouteIndex, i);
                 return i;
             }
         }
-        var earliest = 0;
-        for (var i = 1; i < snapshot.Routes.Length; i++) {
+        var earliest = preference.Order[0];
+        foreach (var i in preference.Order) {
             if (snapshot.UnavailableUntil[i] < snapshot.UnavailableUntil[earliest]) earliest = i;
         }
         Volatile.Write(ref _currentRouteIndex, earliest);
         return earliest;
     }
 
-    /// <summary>从失败路由之后循环寻找可用备用路由（冷却中跳过）</summary>
+    /// <summary>从偏好顺序中挑下一个可用备用路由（冷却中/上一条失败路由跳过）</summary>
     private bool TryPickFailoverRoute(int failedIndex, string reason, out int nextIndex) {
         var snapshot = Volatile.Read(ref _routeState);
+        var preference = Volatile.Read(ref _latencyPreference);
         var now = _timeProvider.GetUtcNow();
-        for (var step = 1; step < snapshot.Routes.Length; step++) {
-            var idx = (failedIndex + step) % snapshot.Routes.Length;
-            if (snapshot.UnavailableUntil[idx] <= now) {
-                Volatile.Write(ref _currentRouteIndex, idx);
-                nextIndex = idx;
-                _logger?.LogWarning("GitHub API 路由切换({Reason}): {From} → {To}", reason, snapshot.Routes[failedIndex], snapshot.Routes[idx]);
-                return true;
-            }
+        foreach (var idx in preference.Order) {
+            if (idx == failedIndex || snapshot.UnavailableUntil[idx] > now) continue;
+            Volatile.Write(ref _currentRouteIndex, idx);
+            nextIndex = idx;
+            _logger?.LogWarning("GitHub API 路由切换({Reason}): {From} → {To}", reason, snapshot.Routes[failedIndex], snapshot.Routes[idx]);
+            return true;
         }
         nextIndex = failedIndex;
         return false;

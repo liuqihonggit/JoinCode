@@ -1,5 +1,6 @@
 namespace GitHubClient.Tests;
 
+[Collection("GitHubApiClientEnv")]
 public sealed class GitHubApiClientPortCheckTests {
     [Theory]
     [InlineData("https://api.github.com/", "api.github.com", 443)]

@@ -59,6 +59,8 @@ public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
         var routes = BuildRoutePool(_httpClient.BaseAddress);
         _routeState = new RouteState(routes, new DateTimeOffset[routes.Length], new int[routes.Length]);
         _currentRouteIndex = 0;
+        _latencyRoutingEnabled = JccFeatureFlags.GitHubApiLatencyRoutingEnabled;
+        _latencyPreference = new LatencyPreference([.. Enumerable.Range(0, routes.Length)], null, default);
 
         if (_httpClient.DefaultRequestHeaders.UserAgent.Count == 0) {
             _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
@@ -81,8 +83,9 @@ public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
         CancellationToken ct = default) {
         var ctx = new SendContext(method, path, NormalizePath(path), ResolveToken(), body, query, paginate) {
             FailoverBudget = _dynamicRoutingEnabled ? Math.Max(0, Volatile.Read(ref _routeState).Routes.Length - 1) : 0,
-            RouteIndex = SelectInitialRouteIndex(),
         };
+        await EnsureLatencyRankingAsync(ct).ConfigureAwait(false);
+        ctx.RouteIndex = SelectInitialRouteIndex();
         while (true) {
             var result = await SendAttemptAsync(ctx, ct).ConfigureAwait(false);
             if (result is not null) return result;

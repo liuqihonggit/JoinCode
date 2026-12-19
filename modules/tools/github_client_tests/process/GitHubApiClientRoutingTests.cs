@@ -3,6 +3,7 @@ namespace GitHubClient.Tests.Process;
 /// <summary>
 /// GitHubApiClient 动态路由测试（ADR 0229）— 传输失败/限流/滥用侦测自动切换、健康冷却与恢复、开关回退
 /// </summary>
+[Collection("GitHubApiClientEnv")]
 public sealed class GitHubApiClientRoutingTests {
     private const string PrimaryHost = "127.0.0.1";
     private const string FallbackHost = "fallback.example";
@@ -145,11 +146,12 @@ public sealed class GitHubApiClientRoutingTests {
         handler.RequestUris.Select(u => u.Host).Should().Equal(PrimaryHost);
     }
 
-    private static EnvVarScope SetEnv(string? fallbackUrls = null, string? dynamicRouting = null) =>
+    private static EnvVarScope SetEnv(string? fallbackUrls = null, string? dynamicRouting = null, string? latencyRouting = "0") =>
         EnvVarScope.Set("JCC_GITHUB_TOKEN", "test-token")
             .Add("JCC_GITHUB_API_URL", null)
             .Add("JCC_GITHUB_API_FALLBACK_URLS", fallbackUrls)
-            .Add("JCC_GITHUB_API_DYNAMIC_ROUTING", dynamicRouting);
+            .Add("JCC_GITHUB_API_DYNAMIC_ROUTING", dynamicRouting)
+            .Add("JCC_GITHUB_API_LATENCY_ROUTING", latencyRouting);
 
     private static GitHubApiClient CreateClient(HttpMessageHandler handler, string primaryUrl, TimeProvider? timeProvider = null) {
         var http = new HttpClient(handler) { BaseAddress = new Uri(primaryUrl) };
@@ -191,3 +193,7 @@ public sealed class GitHubApiClientRoutingTests {
         public override DateTimeOffset GetUtcNow() => UtcNow;
     }
 }
+
+/// <summary>共享进程环境变量的测试集合 — 串行执行避免 JCC_GITHUB_* 环境变量在并行类间泄漏</summary>
+[CollectionDefinition("GitHubApiClientEnv")]
+public sealed class GitHubApiClientEnvCollection;

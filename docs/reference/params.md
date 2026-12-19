@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **19** / 阈值 **6** / 参数 **1141** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **20** / 阈值 **6** / 参数 **1144** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -23,7 +23,7 @@
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
 | `storage` | 57 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
-| `tools` | 73 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
+| `tools` | 76 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
 
@@ -48,6 +48,7 @@
 | `ToolWatchdogAutoRecovery` | true | `JCC_WATCHDOG_AUTO_RECOVERY` | 看门狗只读任务受限自动恢复（升级态且幂等分类为只读时取消并重启一次；写入/未知类只升级不自动重试） |
 | `UpdateCheck` | true | `JCC_UPDATE_CHECK` | 启动时后台检查更新（间隔由 settings 的 update.checkIntervalHours 控制，0=每次打开；autoUpdate=true 自动下载替换，否则只提示；/upgrade 手动入口不受此开关影响） |
 | `GitHubApiDynamicRouting` | true | `JCC_GITHUB_API_DYNAMIC_ROUTING` | GitHub API 动态路由（路由池+健康冷却+限流/滥用/5xx/传输失败自动切换；关闭回退单路由，ADR 0229） |
+| `GitHubApiLatencyRouting` | true | `JCC_GITHUB_API_LATENCY_ROUTING` | GitHub API 延迟路由（实测延迟排序路由池：冷启动并发 HEAD 探测、预算内等待首个样本、跨进程 TTL 缓存；关闭只用主备原始顺序，ADR 0230） |
 
 ## 安全阈值（thresholds）
 
@@ -1195,7 +1196,7 @@
 | `TranscriptFileWriter.MaxPastedContentLength` | 1024 | `JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH` | 转录文件中粘贴内容内联的最大长度 |
 | `WorkflowTaskExecutor.BackoffBaseMs` | 200 | `JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS` | 任务重试退避基础间隔（毫秒，按尝试次数线性放大） |
 
-### tools（73）
+### tools（76）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1211,6 +1212,9 @@
 | `FilePatchCommands.MaxDiagnosticDiffs` | 5 | `JCC_PARAM_FILE_PATCH_COMMANDS_MAX_DIAGNOSTIC_DIFFS` | 补丁应用失败时展示的诊断差异数上限 |
 | `FilePatchCommands.TruncateAt` | 120 | `JCC_PARAM_FILE_PATCH_COMMANDS_TRUNCATE_AT` | 补丁应用输出行截断长度 |
 | `GhSubCommand.DelayMs` | 2000 | `JCC_PARAM_GH_SUB_COMMAND_DELAY_MS` | GhSubCommand Delay（时长；默认 2 秒） |
+| `GitHubApiClient.LatencyCacheTtlMs` | 600000 | `JCC_PARAM_GIT_HUB_API_CLIENT_LATENCY_CACHE_TTL_MS` | 路由实测延迟跨进程缓存有效期（毫秒；默认 10 分钟） |
+| `GitHubApiClient.LatencyProbeBudgetMs` | 300 | `JCC_PARAM_GIT_HUB_API_CLIENT_LATENCY_PROBE_BUDGET_MS` | 延迟路由冷启动同步等待上限（毫秒；首个真实请求最多等这么久，超时照常先发业务） |
+| `GitHubApiClient.LatencyProbeTimeoutMs` | 1000 | `JCC_PARAM_GIT_HUB_API_CLIENT_LATENCY_PROBE_TIMEOUT_MS` | 单路由延迟探测超时（毫秒；超时记为未知延迟，不写入健康状态） |
 | `GitHubApiClient.LogShardMinChunkSize` | 32768 | `JCC_PARAM_GIT_HUB_API_CLIENT_LOG_SHARD_MIN_CHUNK_SIZE` | GitHub 运行日志分片最小分块大小（字节） |
 | `GitHubApiClient.Max5xxRetries` | 3 | `JCC_PARAM_GIT_HUB_API_CLIENT_MAX5XX_RETRIES` | Max5xxRetries（tools） |
 | `GitHubApiClient.MaxRateLimitRetries` | 3 | `JCC_PARAM_GIT_HUB_API_CLIENT_MAX_RATE_LIMIT_RETRIES` | MaxRateLimitRetries（tools） |

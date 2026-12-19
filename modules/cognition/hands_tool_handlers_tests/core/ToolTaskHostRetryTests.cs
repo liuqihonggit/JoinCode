@@ -182,6 +182,45 @@ public sealed class ToolTaskHostRetryTests {
         Assert.True(result.IsError);
         Assert.Equal(1, attempts);
     }
+
+    [Fact]
+    public async Task RetrySuccess_IncrementsTransientRetryMetrics() {
+        var policy = new ScriptedRetryPolicy();
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService(), retryPolicy: policy);
+        var attempts = 0;
+        var before = BackgroundEventMetrics.Snapshot();
+
+        var handle = host.Start(
+            new ToolTaskStartOptions("gh_run_wait", "github", "session-a"),
+            _ => Task.FromResult(Interlocked.Increment(ref attempts) == 1 ? Transient() : Text("ok")));
+
+        var result = await handle.Completion;
+
+        Assert.False(result.IsError);
+        var after = BackgroundEventMetrics.Snapshot();
+        Assert.Equal(before.TransientRetry + 1, after.TransientRetry);
+        Assert.Equal(before.TransientRetrySucceeded + 1, after.TransientRetrySucceeded);
+        Assert.Equal(before.TransientRetryExhausted, after.TransientRetryExhausted);
+    }
+
+    [Fact]
+    public async Task RetryExhausted_IncrementsExhaustedMetric() {
+        var policy = new ScriptedRetryPolicy { MaxAttempts = 2 };
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService(), retryPolicy: policy);
+        var before = BackgroundEventMetrics.Snapshot();
+
+        var handle = host.Start(
+            new ToolTaskStartOptions("gh_run_wait", "github", "session-a"),
+            _ => Task.FromResult(Transient()));
+
+        var result = await handle.Completion;
+
+        Assert.True(result.IsError);
+        var after = BackgroundEventMetrics.Snapshot();
+        Assert.Equal(before.TransientRetry + 1, after.TransientRetry);
+        Assert.Equal(before.TransientRetryExhausted + 1, after.TransientRetryExhausted);
+        Assert.Equal(before.TransientRetrySucceeded, after.TransientRetrySucceeded);
+    }
 }
 
 /// <summary>

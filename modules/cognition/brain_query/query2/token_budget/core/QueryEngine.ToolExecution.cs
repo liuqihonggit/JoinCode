@@ -361,7 +361,8 @@ public sealed partial class QueryEngine {
             if (snapshot?.Status is ToolTaskStatus.Cancelled or ToolTaskStatus.Abandoned)
                 return;
             var text = BackgroundEventTexts.ToolTaskCompleted(
-                toolName, handle.TaskId, snapshot?.Elapsed ?? TimeSpan.Zero, result.GetTextContent(), result.IsError, agentId, snapshot?.Subject);
+                toolName, handle.TaskId, snapshot?.Elapsed ?? TimeSpan.Zero, result.GetTextContent(), result.IsError, agentId, snapshot?.Subject,
+                snapshot?.Attempt ?? 1);
             var outcome = await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCompleted, text, CancellationToken.None).ConfigureAwait(false);
             if (outcome is WakeOutcome.StartedTurn) {
                 BackgroundEventMetrics.RecordToolTaskCompleted();
@@ -430,6 +431,7 @@ public sealed partial class QueryEngine {
                         [{toolName}] 已转入后台执行（task_id: {taskId}，{reason}）。
                         这次调用尚未产生结果，**不是失败**，不要重复发起同一调用。
                         它会继续跑，完成后最终结果会自动送回给你 —— 不必主动轮询，可以先去处理别的事。
+                        遇到网络抖动/5xx/限流等瞬态失败时由托管层自动重试，任务保持运行、不会因此提前结算；终态（成功或耗尽重试）才是结论。
                         确实要现在就等它：tool_task_wait task_id="{taskId}"（有界泵送，不会无限阻塞）。
                         不想等了：tool_task_cancel task_id="{taskId}"。到期不会自动终止它。
                         """

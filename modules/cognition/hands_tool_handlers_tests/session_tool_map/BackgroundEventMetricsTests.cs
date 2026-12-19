@@ -55,8 +55,23 @@ public sealed class BackgroundEventMetricsTests {
 
     [Fact]
     public void FormatLine_Contains_All_Ten_Counters() {
-        foreach (var key in new[] { "expired=", "waited=", "stopped=", "cancelled=", "hard_killed=", "subagent_expired=", "tool_offloaded=", "tool_completed=", "suspend_gaps=", "expired_suppressed_by_suspend=" })
+        foreach (var key in new[] { "expired=", "waited=", "stopped=", "cancelled=", "hard_killed=", "subagent_expired=", "tool_offloaded=", "tool_completed=", "suspend_gaps=", "expired_suppressed_by_suspend=", "transient_retry=", "transient_retry_ok=", "transient_retry_exhausted=" })
             BackgroundEventMetrics.FormatLine().Should().Contain(key);
+    }
+
+    /// <summary>托管瞬态重试三计数（DSG064）：排定重试 / 重试后成功 / 耗尽各自记一笔。</summary>
+    [Fact]
+    public void TransientRetryCounters_RecordSeparately() {
+        var before = BackgroundEventMetrics.Snapshot();
+
+        BackgroundEventMetrics.RecordTransientRetry();
+        BackgroundEventMetrics.RecordTransientRetrySucceeded();
+        BackgroundEventMetrics.RecordTransientRetryExhausted();
+
+        var after = BackgroundEventMetrics.Snapshot();
+        after.TransientRetry.Should().Be(before.TransientRetry + 1);
+        after.TransientRetrySucceeded.Should().Be(before.TransientRetrySucceeded + 1);
+        after.TransientRetryExhausted.Should().Be(before.TransientRetryExhausted + 1);
     }
 
     /// <summary>托管与回灌各记一笔 — P5c 的"转后台率/回灌率"就以这两个数为分子</summary>

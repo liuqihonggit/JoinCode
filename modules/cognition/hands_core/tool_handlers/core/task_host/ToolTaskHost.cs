@@ -156,9 +156,11 @@ public sealed class ToolTaskHost : IToolTaskHost {
             }
 
             entry.ClearNextRetry();
-            return entry.Complete(outcome, _clock.GetUtcNow())
-                ? outcome
-                : BuildTerminalResult(entry.ToolName, "已取消", isError: true);
+            if (!entry.Complete(outcome, _clock.GetUtcNow()))
+                return BuildTerminalResult(entry.ToolName, "已取消", isError: true);
+            if (entry.HasRetried && !outcome.IsError)
+                BackgroundEventMetrics.RecordTransientRetrySucceeded();
+            return outcome;
         }
     }
 
@@ -169,13 +171,16 @@ public sealed class ToolTaskHost : IToolTaskHost {
         ToolTaskEntry entry, ToolResult outcome, long activeAnchorMs, CancellationToken token, IToolTaskRetryPolicy policy) {
         var lastError = ExtractRetryError(outcome);
         var activeElapsed = ActiveElapsedSince(entry.StartedAt, activeAnchorMs);
-        if (policy.BudgetExhausted(entry.Attempt, activeElapsed))
+        if (policy.BudgetExhausted(entry.Attempt, activeElapsed)) {
+            BackgroundEventMetrics.RecordTransientRetryExhausted();
             return (RetryStep.Exhausted, BuildRetryExhaustedResult(entry.ToolName, entry.Attempt, outcome, lastError));
+        }
 
         var delay = policy.NextDelay(entry.Attempt);
         var failedAttempt = entry.Attempt;
         entry.MarkRetry(lastError, _clock.GetUtcNow() + delay);
         entry.IncrementAttempt();
+        BackgroundEventMetrics.RecordTransientRetry();
         _logger?.LogWarning(
             "[ToolTaskHost] {TaskId} {Tool} 第 {Attempt} 次尝试瞬态失败（{Error}），{DelayMs}ms 后重试（最多 {MaxAttempts} 次）",
             entry.TaskId, entry.ToolName, failedAttempt, lastError, (int)delay.TotalMilliseconds, policy.MaxAttempts);
@@ -298,6 +303,9 @@ internal sealed class ToolTaskEntry {
 
     /// <summary>进入终态：清掉「下一次重试」标记（最近失败摘要保留供排查）。</summary>
     public void ClearNextRetry() => Interlocked.Exchange(ref _nextRetryAtTicks, 0);
+
+    /// <summary>本条目是否经历过托管瞬态重试（区别于看门狗 TryRestart 产生的 Attempt 递增）。</summary>
+    public bool HasRetried => Volatile.Read(ref _lastRetryError) is not null;
 
     /// <summary>由哪个任务句柄重启而来；首次为 null。</summary>
     public string? RetriedFrom { get; }

@@ -16,6 +16,9 @@ namespace JoinCode.Abstractions.Interfaces;
 /// <param name="HardKilledUndelivered">硬上限提醒在本窗口内始终送不出去、最终按资源兜底终止的次数（ADR 0177）
 /// <para>它必须与 <paramref name="HardKilled"/> 分开读：后者是"决策后到期"，前者是"通道坏了"，
 /// 两者都该为 0，但为 0 的原因和修法完全不同。</para></param>
+/// <param name="TransientRetry">托管层因瞬态失败（EF005/EF006）排定的自动重试次数（DSG064）</param>
+/// <param name="TransientRetrySucceeded">自动重试后最终成功的任务数（DSG064）</param>
+/// <param name="TransientRetryExhausted">重试次数/总时限耗尽仍未成功的任务数（DSG064）</param>
 public readonly record struct BackgroundEventSnapshot(
     long ExpiredPrompted,
     long DecidedContinue,
@@ -27,10 +30,13 @@ public readonly record struct BackgroundEventSnapshot(
     long ToolTaskCompleted,
     long SuspendGaps,
     long ExpiredSuppressedBySuspend,
-    long HardKilledUndelivered) {
+    long HardKilledUndelivered,
+    long TransientRetry = 0,
+    long TransientRetrySucceeded = 0,
+    long TransientRetryExhausted = 0) {
     /// <inheritdoc />
     public override string ToString() =>
-        $"expired={ExpiredPrompted} waited={DecidedContinue} stopped={DecidedStop} cancelled={UserCancelled} hard_killed={HardKilled} hard_killed_undelivered={HardKilledUndelivered} subagent_expired={SubAgentExpired} tool_offloaded={ToolTaskOffloaded} tool_completed={ToolTaskCompleted} suspend_gaps={SuspendGaps} expired_suppressed_by_suspend={ExpiredSuppressedBySuspend}";
+        $"expired={ExpiredPrompted} waited={DecidedContinue} stopped={DecidedStop} cancelled={UserCancelled} hard_killed={HardKilled} hard_killed_undelivered={HardKilledUndelivered} subagent_expired={SubAgentExpired} tool_offloaded={ToolTaskOffloaded} tool_completed={ToolTaskCompleted} suspend_gaps={SuspendGaps} expired_suppressed_by_suspend={ExpiredSuppressedBySuspend} transient_retry={TransientRetry} transient_retry_ok={TransientRetrySucceeded} transient_retry_exhausted={TransientRetryExhausted}";
 }
 
 /// <summary>
@@ -72,6 +78,9 @@ public static class BackgroundEventMetrics {
     private static long _suspendGaps;
     private static long _expiredSuppressedBySuspend;
     private static long _hardKilledUndelivered;
+    private static long _transientRetry;
+    private static long _transientRetrySucceeded;
+    private static long _transientRetryExhausted;
 
     private static readonly ConcurrentDictionary<string, ToolGroupCounter> _byGroup = new(StringComparer.Ordinal);
 
@@ -140,6 +149,15 @@ public static class BackgroundEventMetrics {
     /// <summary>记录一次"托管工具完成后成功回灌主代理"</summary>
     public static void RecordToolTaskCompleted() => Interlocked.Increment(ref _toolTaskCompleted);
 
+    /// <summary>记录一次托管层因瞬态失败（EF005/EF006）排定的自动重试（DSG064）</summary>
+    public static void RecordTransientRetry() => Interlocked.Increment(ref _transientRetry);
+
+    /// <summary>记录一个任务自动重试后最终成功（DSG064）</summary>
+    public static void RecordTransientRetrySucceeded() => Interlocked.Increment(ref _transientRetrySucceeded);
+
+    /// <summary>记录一个任务重试次数或总时限耗尽仍未成功（DSG064）</summary>
+    public static void RecordTransientRetryExhausted() => Interlocked.Increment(ref _transientRetryExhausted);
+
     /// <summary>记录一次检测到的睡眠/挂起/时钟跳变缺口（ADR 0177）</summary>
     public static void RecordSuspendGap() => Interlocked.Increment(ref _suspendGaps);
 
@@ -167,7 +185,10 @@ public static class BackgroundEventMetrics {
         Interlocked.Read(ref _toolTaskCompleted),
         Interlocked.Read(ref _suspendGaps),
         Interlocked.Read(ref _expiredSuppressedBySuspend),
-        Interlocked.Read(ref _hardKilledUndelivered));
+        Interlocked.Read(ref _hardKilledUndelivered),
+        Interlocked.Read(ref _transientRetry),
+        Interlocked.Read(ref _transientRetrySucceeded),
+        Interlocked.Read(ref _transientRetryExhausted));
 
     /// <summary>取按组用量 — 只含进过预算等待的组，按组名排序（输出稳定，便于前后对比）</summary>
     /// <returns>组用量列表；没有任何 bounded 调用时为空</returns>

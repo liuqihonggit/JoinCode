@@ -272,9 +272,13 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private int CollectToolTaskEntries(List<DigestEntry> entries, int seq) {
         if (_toolTaskHost is null) return seq;
         foreach (var task in _toolTaskHost.List().Where(t => t.Status == ToolTaskStatus.Running).OrderBy(t => t.StartedAt)) {
+            // 托管重试信息（DSG064）：行内提示「正在自动重试第 N 次 + 上次瞬态失败」，避免模型误判卡死而取消/重发。
+            var retryNote = task.LastRetryError is { Length: > 0 } retryError
+                ? $"重试中第{task.Attempt}次，上次 {WaitTarget.TruncateTail(retryError)}"
+                : null;
             entries.Add(new DigestEntry(KeyOrFallback(task.WaitKey, $"task:{task.TaskId}"),
                 string.IsNullOrWhiteSpace(task.Subject) ? task.ToolName : task.Subject,
-                task.TaskId, task.ToolName, task.TaskId, "活跃", task.Elapsed, ToOffset(task.StartedAt), seq++));
+                task.TaskId, task.ToolName, task.TaskId, "活跃", task.Elapsed, ToOffset(task.StartedAt), seq++, retryNote));
         }
         return seq;
     }
@@ -305,7 +309,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private static string FormatGroup(List<DigestEntry> group) {
         var shown = group.Count > MaxHandlesPerGroup ? group.Take(MaxHandlesPerGroup).ToList() : group;
         var members = string.Join("｜", shown.Select(e =>
-            $"{e.Display} {e.TimeLabel} {FormatDuration(e.Elapsed)}{StartSuffix(e.StartedAt)}"));
+            $"{e.Display} {e.TimeLabel} {FormatDuration(e.Elapsed)}{StartSuffix(e.StartedAt)}{RetrySuffix(e.RetryNote)}"));
         var overflow = group.Count - shown.Count;
         var duplicate = group.Count <= 1
             ? string.Empty
@@ -413,6 +417,10 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private static string StartSuffix(DateTimeOffset? startedAt) =>
         startedAt is { } value ? $"（起 {value.ToLocalTime():HH:mm}）" : string.Empty;
 
+    /// <summary>托管重试后缀（DSG064）；没有重试信息时不写。</summary>
+    private static string RetrySuffix(string? retryNote) =>
+        string.IsNullOrWhiteSpace(retryNote) ? string.Empty : $"（{retryNote}）";
+
     /// <summary>DateTime → DateTimeOffset；Unspecified 按本地时间解释（展示口径，不参与计算）。</summary>
     private static DateTimeOffset? ToOffset(DateTime? value) => value switch {
         null => null,
@@ -444,6 +452,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     /// <param name="Elapsed">已等时长。</param>
     /// <param name="StartedAt">起跑时刻。</param>
     /// <param name="Seq">收集顺序（同刻度的稳定排序）。</param>
+    /// <param name="RetryNote">托管重试行内说明（DSG064）；无重试时为 null。</param>
     private sealed record DigestEntry(
         string GroupKey,
         string Subject,
@@ -453,5 +462,6 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         string TimeLabel,
         TimeSpan Elapsed,
         DateTimeOffset? StartedAt,
-        int Seq);
+        int Seq,
+        string? RetryNote = null);
 }

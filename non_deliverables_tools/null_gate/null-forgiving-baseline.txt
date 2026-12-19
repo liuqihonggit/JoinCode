@@ -61,7 +61,7 @@
 1 modules/cognition/brain_prompts_tests/UserPromptKeywordAnalyzerTests.cs
 4 modules/cognition/hands_api_tests/integration/UpdateFlowE2ETests.cs
 6 modules/cognition/hands_api_tests/integration/UpdateSourceTests.cs
-1 modules/cognition/hands_api_tests/integration/UpgradeServiceUpdateTests.cs
+2 modules/cognition/hands_api_tests/integration/UpgradeServiceUpdateTests.cs
 6 modules/cognition/hands_api_tests/network/RemoteTriggerServiceTests.cs
 1 modules/cognition/hands_api_tests/serialization/McpAuthPersistenceServiceTests.cs
 3 modules/cognition/hands_api_tests/web/AnthropicSearchProviderTests.cs

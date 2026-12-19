@@ -10,6 +10,11 @@ public sealed class ToolTaskRecoveryExecutor {
     private readonly Action<ToolTaskHandle, string, string?>? _onRestarted;
     private readonly int _maxAttempts;
 
+    /// <summary>DI 友好构造函数 — 最大尝试次数读取 FeatureFlagCatalog 默认值，重启完成回调由 <c>TryRecover</c> 传入。</summary>
+    /// <param name="host">工具任务宿主。</param>
+    public ToolTaskRecoveryExecutor(IToolTaskHost host)
+        : this(host, FeatureFlagCatalog.GetInt("PerceptionSession.WatchdogRecoveryMaxAttempts")) { }
+
     /// <summary>构造函数。</summary>
     /// <param name="host">工具任务宿主。</param>
     /// <param name="maxAttempts">最大尝试次数（含首次；小于 1 按 1 处理）。</param>
@@ -23,7 +28,9 @@ public sealed class ToolTaskRecoveryExecutor {
 
     /// <summary>判断并执行一次自动恢复；未触发或宿主不可重启时返回 null。</summary>
     /// <param name="snapshot">看门狗看到的当前任务快照。</param>
-    public ToolTaskHandle? TryRecover(ToolTaskSnapshot snapshot) {
+    /// <param name="onRestarted">重启完成回调（构造时未提供回调时使用；构造回调优先，避免重复回灌）。</param>
+    public ToolTaskHandle? TryRecover(
+        ToolTaskSnapshot snapshot, Action<ToolTaskHandle, string, string?>? onRestarted = null) {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.Status is not ToolTaskStatus.Running)
             return null;
@@ -38,7 +45,7 @@ public sealed class ToolTaskRecoveryExecutor {
         if (restarted is null)
             return null;
 
-        _onRestarted?.Invoke(restarted, snapshot.ToolName, snapshot.SessionId);
+        (_onRestarted ?? onRestarted)?.Invoke(restarted, snapshot.ToolName, snapshot.SessionId);
         return restarted;
     }
 }

@@ -19,6 +19,7 @@ public sealed class DeletionConfirmNode {
     private readonly long _warnBytes;
     private readonly int _maxDeleteFiles;
     private readonly Func<bool> _isEnabled;
+    private readonly DeletionGateChain _gateChain;
 
     /// <summary>删除确认专用确认模式（审计区分用）。</summary>
     public const string ConfirmReason = "DeletionConfirm";
@@ -36,13 +37,17 @@ public sealed class DeletionConfirmNode {
     /// <summary>
     /// DI 友好构造 — 开关与阈值统一从 <see cref="JccFeatureFlags"/> / <see cref="FeatureFlagCatalog"/> 读取（AGENTS §3.2-10）。
     /// </summary>
-    public DeletionConfirmNode(IDeletionFactsProvider facts, ArgvHashNode argvHash)
+    /// <param name="facts">删除事实提供者（单一真相源）。</param>
+    /// <param name="argvHash">argv hash node（确认码算法）。</param>
+    /// <param name="gateChain">删除闸门策略链（DI 注入 YAML 零件；null 用默认链，测试/旧装配兼容）。</param>
+    public DeletionConfirmNode(IDeletionFactsProvider facts, ArgvHashNode argvHash, DeletionGateChain? gateChain = null)
         : this(facts, argvHash, static () => JccFeatureFlags.DeletionConfirmEnabled,
                FeatureFlagCatalog.GetLong("DeletionCautionBytes"),
                FeatureFlagCatalog.GetInt("DeletionScanMaxFiles"),
                FeatureFlagCatalog.GetInt("DeletionScanBudgetMs"),
                FeatureFlagCatalog.GetLong("DeletionWarnBytes"),
-               FeatureFlagCatalog.GetInt("DeletionMaxFiles")) {
+               FeatureFlagCatalog.GetInt("DeletionMaxFiles"),
+               gateChain) {
     }
 
     /// <summary>
@@ -76,6 +81,7 @@ public sealed class DeletionConfirmNode {
     /// <param name="budgetMs">容量扫描时限毫秒。</param>
     /// <param name="warnBytes">容量硬阈（达到即阻断）。</param>
     /// <param name="maxDeleteFiles">文件数硬阈（超过即阻断）。</param>
+    /// <param name="gateChain">删除闸门策略链；null 用默认链。</param>
     public DeletionConfirmNode(
         IDeletionFactsProvider facts,
         ArgvHashNode argvHash,
@@ -84,7 +90,8 @@ public sealed class DeletionConfirmNode {
         int maxFiles,
         int budgetMs,
         long warnBytes,
-        int maxDeleteFiles) {
+        int maxDeleteFiles,
+        DeletionGateChain? gateChain = null) {
         _facts = facts ?? throw new ArgumentNullException(nameof(facts));
         _argvHash = argvHash ?? throw new ArgumentNullException(nameof(argvHash));
         _isEnabled = isEnabled;
@@ -93,6 +100,7 @@ public sealed class DeletionConfirmNode {
         _budgetMs = budgetMs > 0 ? budgetMs : DefaultBudgetMs;
         _warnBytes = warnBytes > 0 ? warnBytes : DefaultWarnBytes;
         _maxDeleteFiles = maxDeleteFiles > 0 ? maxDeleteFiles : DefaultMaxDeleteFiles;
+        _gateChain = gateChain ?? DeletionGateChain.Default;
     }
 
     /// <summary>
@@ -197,7 +205,14 @@ public sealed class DeletionConfirmNode {
                 if (!IsDeletionCommand(candidateParsed)) continue;
 
                 var facts = ComputeFacts(candidateParsed, candidate, workingDirectory);
-                var gate = DeletionHardGate.Evaluate(facts, _warnBytes, _maxDeleteFiles, _cautionBytes);
+                var gate = _gateChain.Evaluate(new DeletionGateContext {
+                    Facts = facts,
+                    WarnBytes = _warnBytes,
+                    MaxFiles = _maxDeleteFiles,
+                    CautionBytes = _cautionBytes,
+                    ProtectSystemPaths = FeatureFlagCatalog.GetBool("DeletionProtectSystemPaths"),
+                    Rules = DeletionGuardRules.Default,
+                });
                 if (gate.Verdict == DeletionGateVerdict.Block) {
                     return (suspects, BuildHardGateMessage(command, facts, gate.Reason));
                 }

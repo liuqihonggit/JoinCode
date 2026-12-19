@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **18** / 阈值 **6** / 参数 **1138** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **18** / 阈值 **6** / 参数 **1139** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -15,7 +15,7 @@
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 200 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
-| `guard` | 63 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
+| `guard` | 64 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 63 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
 | `native_gui` | 32 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
@@ -765,7 +765,7 @@
 | `ToolTimeoutNotifier.TimeoutMs` | 180000 | `JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_TIMEOUT_MS` | ToolTimeoutNotifier Timeout（时长；默认 3 分钟） |
 | `WorktreeCommand.StaleTimeoutMs` | 604800000 | `JCC_PARAM_WORKTREE_COMMAND_STALE_TIMEOUT_MS` | WorktreeCommand StaleTimeout（时长；默认 7 天） |
 
-### guard（63）
+### guard（64）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -783,6 +783,7 @@
 | `DeletionConfirmNode.DefaultMaxDeleteFiles` | 1000 | `JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_MAX_DELETE_FILES` | DefaultMaxDeleteFiles（guard） |
 | `DeletionConfirmNode.DefaultMaxFiles` | 200000 | `JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_MAX_FILES` | DefaultMaxFiles（guard） |
 | `DeletionConfirmNode.DefaultWarnBytes` | 536870912 | `JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_WARN_BYTES` | 默认容量硬阈：512 MiB（0.5GB，达到即阻断）。 |
+| `DeletionGuardRules.RegexTimeoutMs` | 200 | `JCC_PARAM_DELETION_GUARD_RULES_REGEX_TIMEOUT_MS` | 删除保护 PowerShell 脚本扫描正则超时（毫秒，超时按 fail-closed 阻断） |
 | `DockerSandboxProvider.ContainerCreateTimeoutMs` | 30000 | `JCC_PARAM_DOCKER_SANDBOX_PROVIDER_CONTAINER_CREATE_TIMEOUT_MS` | Docker 沙箱创建容器超时（毫秒） |
 | `DockerSandboxProvider.ContainerRemoveTimeoutMs` | 10000 | `JCC_PARAM_DOCKER_SANDBOX_PROVIDER_CONTAINER_REMOVE_TIMEOUT_MS` | Docker 沙箱移除容器超时（毫秒） |
 | `DockerSandboxProvider.ExecuteTimeoutMs` | 30000 | `JCC_PARAM_DOCKER_SANDBOX_PROVIDER_EXECUTE_TIMEOUT_MS` | Docker 沙箱执行命令默认超时（毫秒） |

@@ -21,7 +21,7 @@ public partial class FileToolHandlers {
         var projectRoot = _fs.GetCurrentDirectory();
         var fileLength = _fs.GetFileLength(file_path);
         var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(file_path, projectRoot);
-        var facts = new DeletionFactsProvider(_fs).Compute(
+        var facts = _deletionFactsProvider.Compute(
             file_path,
             FeatureFlagCatalog.GetInt("DeletionScanMaxFiles"),
             FeatureFlagCatalog.GetInt("DeletionScanBudgetMs"));
@@ -58,6 +58,7 @@ public partial class FileToolHandlers {
 
     private async Task<ToolResult?> EvaluateDeleteGateAsync(string file_path, string? reason, DeletionPlan plan, DeletionJob job, DeletionFacts facts, bool dry_run, string? expected_fingerprint, CancellationToken cancellationToken) {
         var gate = DeletionHardGate.Evaluate(
+            _deletionGate,
             facts,
             FeatureFlagCatalog.GetLong("DeletionWarnBytes"),
             FeatureFlagCatalog.GetInt("DeletionMaxFiles"),

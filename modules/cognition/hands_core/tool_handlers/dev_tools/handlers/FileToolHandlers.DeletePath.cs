@@ -76,7 +76,7 @@ public partial class FileToolHandlers {
 
     private async Task<ToolResult?> EvaluateAndAuthorizePathDeleteAsync(string target, string path, bool recursive, string? reason, DeletionPlan plan, DeletionJob job, bool isBuildArtifact, bool dry_run, string? expected_fingerprint, CancellationToken cancellationToken) {
         var facts = ToDeletionFacts(plan, isBuildArtifact);
-        var gate = DeletionHardGate.Evaluate(facts,
+        var gate = DeletionHardGate.Evaluate(_deletionGate, facts,
             FeatureFlagCatalog.GetLong("DeletionWarnBytes"),
             FeatureFlagCatalog.GetInt("DeletionMaxFiles"),
             FeatureFlagCatalog.GetLong("DeletionCautionBytes"));

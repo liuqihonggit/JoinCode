@@ -25,6 +25,8 @@ public partial class FileToolHandlers : IDisposable {
     private readonly FilePathResolver _pathResolver;
     private readonly FileSpecialFormatReader _specialReader;
     private readonly IDeletionSupervisor? _deletionSupervisor;
+    private readonly DeletionGateChain _deletionGate;
+    private readonly IDeletionFactsProvider _deletionFactsProvider;
     private readonly ILogger<FileToolHandlers>? _logger;
 
     /// <summary>
@@ -51,6 +53,8 @@ public partial class FileToolHandlers : IDisposable {
         _pathResolver = new FilePathResolver(_ctx.Sandbox.SandboxManager);
         _specialReader = new FileSpecialFormatReader(_fs, fileOperationConfig, _ctx.Observability.FileStateCache, _telemetry, _pathResolver, _logger);
         _deletionSupervisor = _ctx.DeletionSupervisor;
+        _deletionGate = _ctx.DeletionGateChain ?? DeletionGateChain.Default;
+        _deletionFactsProvider = _ctx.DeletionFactsProvider ?? new DeletionFactsProvider(_fs);
         // WriteDefenseService — 优先从 DI 获取，否则用当前依赖现场构造 node 再注入（测试场景）
         _writeDefense = _ctx.Sandbox.WriteDefenseService
             ?? new WriteDefenseService(

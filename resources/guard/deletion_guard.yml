@@ -1,0 +1,66 @@
+# 删除保护规则数据 — 运行时只读；改这里不需要改代码（ADR 0228）。
+# 加载器：DeletionGuardRules（modules/guard/guard_hooks）；内嵌资源名：JoinCode.Guard.deletion_guard.yml。
+# fail-closed 纪律：任何表不允许为空；缺表/空表直接加载失败，避免静默关掉一层防护。
+version: 1
+
+protected_paths:
+  # 路径段命中即拒绝（版本库元数据）
+  deny_segments:
+    - .git
+  # 数据库文件扩展名命中即拒绝
+  database_extensions:
+    - .mdf
+    - .ldf
+    - .sqlite
+    - .sqlite3
+    - .db
+  # 用户主目录下受保护的敏感子目录（按根做 IsUnder 判定）
+  sensitive_user_subdirectories:
+    - Desktop
+    - Documents
+    - Downloads
+    - Pictures
+    - Videos
+    - Music
+    - AppData
+  # 系统临时目录是合法清理场景：只跳过系统目录保护，盘根/.git/数据库检查仍生效
+  exempt_system_roots_under_temp: true
+
+# 可再生编译产物目录段（命中且位于项目根内时允许直接删除）
+build_artifact_segments:
+  - bin
+  - obj
+  - build
+  - artifacts
+  - testresults
+  - coverage
+  - dist
+
+# PowerShell 删除针对性防御词表与脚本扫描规则（ADR 0213 / ADR 0228）
+powershell:
+  deletion_commands:
+    - remove-item
+    - rm
+    - ri
+    - del
+    - erase
+    - rmdir
+    - rd
+  encoded_command_flags:
+    - -encodedcommand
+    - -enc
+  file_script_flags:
+    - -file
+  recursive_flags:
+    - -recurse
+    - -r
+    - /s
+  filter_flags:
+    - -include
+    - -filter
+    - -exclude
+  # 脚本内容扫描：按词边界/语句边界匹配删除 cmdlet 与 .NET 删除 API
+  script_deletion_patterns:
+    - '(?i)(?:^|[\s;|&(])(?:remove-item|ri|rm|del|erase|rmdir|rd)(?:\s|$|[;|&)])'
+    - '(?i)\[system\.io\.directory\]::delete\s*\('
+    - '(?i)\[system\.io\.file\]::delete\s*\('

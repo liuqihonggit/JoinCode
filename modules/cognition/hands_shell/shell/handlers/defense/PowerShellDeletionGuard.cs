@@ -1,7 +1,7 @@
 namespace Tools.Handlers;
 
 /// <summary>
-/// PowerShell 删除针对性防御 — ADR 0213。
+/// PowerShell 删除针对性防御 — ADR 0213 / ADR 0228。
 /// <para>
 /// 依据 PowerShell 5.1 与 7.x 的已知差异做宿主侧校验：
 /// <list type="bullet">
@@ -11,34 +11,11 @@ namespace Tools.Handlers;
 /// <item>PowerShell 删除命令要求显式 <c>-LiteralPath</c>，禁止位置参数路径。</item>
 /// </list>
 /// <c>.ps1</c> 脚本无法静态证明无删除，命中删除 cmdlet 即拒绝（后续切片改为签名脚本）。
+/// 词表与脚本扫描正则统一来自 <c>resources/guard/deletion_guard.yml</c>，不再在本文件硬编码。
 /// </para>
 /// </summary>
 internal static class PowerShellDeletionGuard {
-    private static readonly FrozenSet<string> DeletionCommands = new[] {
-        "remove-item", "rm", "ri", "del", "erase", "rmdir", "rd",
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
-    private static readonly FrozenSet<string> EncodedCommandFlags = new[] {
-        "-encodedcommand", "-enc",
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
-    private static readonly FrozenSet<string> FileScriptFlags = new[] {
-        "-file",
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
-    private static readonly FrozenSet<string> RecursiveFlags = new[] {
-        "-recurse", "-r", "/s",
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
-    private static readonly FrozenSet<string> FilterFlags = new[] {
-        "-include", "-filter", "-exclude",
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>扫描脚本中的删除指令别名 — 防止 ri/rm 等 PowerShell 别名绕过。</summary>
-    private static readonly FrozenSet<string> ScriptDeletionTokens = new[] {
-        "remove-item", " rm ", " rm-", " ri ", "del ", "erase ", "rmdir", " rd ", "rd /s",
-        "[system.io.directory]::delete", "[system.io.file]::delete",
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+    private static PowerShellDeletionRules Rules => DeletionGuardRules.Default.PowerShell;
 
     /// <summary>校验 PowerShell 删除命令；非删除命令返回 null。</summary>
     /// <param name="command">PowerShell 命令文本。</param>
@@ -62,14 +39,15 @@ internal static class PowerShellDeletionGuard {
     /// <summary>从 <c>-File</c> 参数中读取脚本路径；非脚本执行返回 null。</summary>
     internal static string? FindScriptPath(string command) {
         var tokens = Tokenize(command);
+        var rules = Rules;
         for (var i = 0; i < tokens.Count - 1; i++) {
-            if (FileScriptFlags.Contains(tokens[i].Trim('"', '\''))) return tokens[i + 1];
+            if (rules.FileScriptFlags.Contains(tokens[i].Trim('"', '\''))) return tokens[i + 1];
         }
         return null;
     }
 
     private static bool ContainsEncodedCommand(IReadOnlyList<string> tokens) =>
-        tokens.Any(static token => EncodedCommandFlags.Contains(token.Trim('"', '\'')));
+        tokens.Any(static token => Rules.EncodedCommandFlags.Contains(token.Trim('"', '\'')));
 
     /// <summary>给出具体的命中原因，便于执行 AI 调整方案（不作为放行依据）。</summary>
     private static string BuildDeletionDetail(IReadOnlyList<string> tokens, string shellPath) {
@@ -79,8 +57,9 @@ internal static class PowerShellDeletionGuard {
             return "当前执行器是 Windows PowerShell 5.1（powershell.exe）";
         }
 
-        var hasRecursive = tokens.Any(static token => RecursiveFlags.Contains(token));
-        var hasFilter = tokens.Any(static token => FilterFlags.Contains(token));
+        var rules = Rules;
+        var hasRecursive = tokens.Any(token => rules.RecursiveFlags.Contains(token));
+        var hasFilter = tokens.Any(token => rules.FilterFlags.Contains(token));
         if (hasRecursive && hasFilter) return "-Recurse 与 -Include/-Filter/-Exclude 组合会误删目录本身（PowerShell #16153）";
         if (tokens.Any(static token => token.Contains('*') || token.Contains('?'))) return "删除目标含通配符（* 或 ?），无法保证只删预期对象";
         if (!tokens.Any(static token => token.Equals("-LiteralPath", StringComparison.OrdinalIgnoreCase)) && IsPowerShellCmdlet(tokens)) {
@@ -95,10 +74,15 @@ internal static class PowerShellDeletionGuard {
     /// <returns>拒绝消息；未命中返回 null。</returns>
     internal static string? ScanScript(string scriptText, string scriptPath) {
         if (string.IsNullOrWhiteSpace(scriptText)) return null;
-        var normalized = " " + scriptText.ToLowerInvariant() + " ";
-        foreach (var token in ScriptDeletionTokens) {
-            if (normalized.Contains(token, StringComparison.OrdinalIgnoreCase)) {
-                return $"⛔ PowerShell 脚本被阻断：脚本 '{scriptPath}' 命中删除指令 '{token.Trim()}'。"
+        var rules = Rules;
+        for (var i = 0; i < rules.ScriptDeletionPatterns.Count; i++) {
+            try {
+                if (rules.ScriptDeletionPatterns[i].IsMatch(scriptText)) {
+                    return $"⛔ PowerShell 脚本被阻断：脚本 '{scriptPath}' 命中删除指令 '{rules.ScriptDeletionPatternTexts[i]}'。"
+                        + "脚本内容无法静态证明删除范围；请改用 delete_path（默认软删除到 .jcc/trash）。";
+                }
+            } catch (RegexMatchTimeoutException) {
+                return $"⛔ PowerShell 脚本被阻断：脚本 '{scriptPath}' 删除指令扫描超时（fail-closed）。"
                     + "脚本内容无法静态证明删除范围；请改用 delete_path（默认软删除到 .jcc/trash）。";
             }
         }
@@ -106,17 +90,10 @@ internal static class PowerShellDeletionGuard {
     }
 
     private static bool ContainsDeletionCommand(IReadOnlyList<string> tokens) =>
-        tokens.Any(static token => DeletionCommands.Contains(token.Trim('"', '\'')));
+        tokens.Any(static token => Rules.DeletionCommands.Contains(token.Trim('"', '\'')));
 
     private static bool IsPowerShellCmdlet(IReadOnlyList<string> tokens) =>
-        tokens.Any(static token =>
-            token.Equals("remove-item", StringComparison.OrdinalIgnoreCase)
-            || token.Equals("rm", StringComparison.OrdinalIgnoreCase)
-            || token.Equals("ri", StringComparison.OrdinalIgnoreCase)
-            || token.Equals("del", StringComparison.OrdinalIgnoreCase)
-            || token.Equals("erase", StringComparison.OrdinalIgnoreCase)
-            || token.Equals("rmdir", StringComparison.OrdinalIgnoreCase)
-            || token.Equals("rd", StringComparison.OrdinalIgnoreCase));
+        tokens.Any(static token => Rules.DeletionCommands.Contains(token));
 
     private static IReadOnlyList<string> Tokenize(string command) {
         var result = new List<string>();

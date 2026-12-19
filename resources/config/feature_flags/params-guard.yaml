@@ -95,6 +95,13 @@ parameters:
     fail_safe: true
     group: guard
     description: "DefaultMaxDeleteFiles（guard）"
+  - key: DeletionGuardRules.RegexTimeoutMs
+    env: JCC_PARAM_DELETION_GUARD_RULES_REGEX_TIMEOUT_MS
+    type: int
+    default: 200
+    fail_safe: true
+    group: guard
+    description: "删除保护 PowerShell 脚本扫描正则超时（毫秒，超时按 fail-closed 阻断）"
   - key: MtpPerturbationNode.MaxRecords
     env: JCC_PARAM_MTP_PERTURBATION_NODE_MAX_RECORDS
     type: int

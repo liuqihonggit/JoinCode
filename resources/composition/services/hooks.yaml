@@ -1,5 +1,5 @@
 # 服务零件分类 — hooks
-# 范围: Core.Hooks.*（35 条）
+# 范围: Core.Hooks.*（39 条）
 # 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
 # 判定: --dump-nodes 的 serviceCount 不变、dump id 精确命中、Verify-PartCatalog 绿
 schema: 1
@@ -17,6 +17,32 @@ parts:
     type: Core.Hooks.Execution.Interception.Defense.DangerousCommandNode
   - id: service/IDeletionFactsProvider
     type: Core.Hooks.Execution.Interception.Defense.DeletionFactsProvider
+  - id: service/DeletionGateChain
+    type: Core.Hooks.Execution.Interception.Defense.DeletionGateChain
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionReparsePointTargetPolicy
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionReparsePointSubtreePolicy
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionProtectedPathPolicy
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionIncompleteScanPolicy
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionUnverifiableScanPolicy
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionBuildArtifactAllowPolicy
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionHardSizePolicy
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionHardFileCountPolicy
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionCautionSizePolicy
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionNonEmptyPolicy
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionTruncationOrAncestorPolicy
+  - id: service/IDeletionGatePolicy
+    type: Core.Hooks.Execution.Interception.Defense.DeletionEmptyTargetAllowPolicy
   - id: service/DeletionConfirmNode
     type: Core.Hooks.Execution.Interception.Defense.DeletionConfirmNode
   - id: service/GitPushCiGuardNode

@@ -2,6 +2,12 @@ name: CI Integration Tests
 
 on:
   workflow_call:
+    inputs:
+      docs_only:
+        description: '纯文档 PR 时跳过重步骤，保持 check 名不变以满足 required checks'
+        type: string
+        required: false
+        default: 'false'
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -21,9 +27,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/checkout@v5
       - uses: ./.github/actions/setup-test-env
+        if: ${{ inputs.docs_only != 'true' }}
       - name: Integration Tests
+        if: ${{ inputs.docs_only != 'true' }}
         shell: bash
         run: |
           set -e
@@ -42,7 +51,7 @@ jobs:
             --logger "console;verbosity=normal" \
             --logger "trx;LogFileName=integration-prefixcache.trx"
       - name: Upload Test Results
-        if: always()
+        if: ${{ inputs.docs_only != 'true' && (always()) }}
         uses: actions/upload-artifact@v7
         with:
           name: integration-results-core
@@ -55,11 +64,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/checkout@v5
       - uses: ./.github/actions/setup-test-env
+        if: ${{ inputs.docs_only != 'true' }}
         with:
           build-e2e-exes: true
       - name: Integration Tests
+        if: ${{ inputs.docs_only != 'true' }}
         shell: bash
         run: |
           set -e
@@ -71,7 +83,7 @@ jobs:
             --logger "console;verbosity=normal" \
             --logger "trx;LogFileName=integration-safety.trx"
       - name: Upload Test Results
-        if: always()
+        if: ${{ inputs.docs_only != 'true' && (always()) }}
         uses: actions/upload-artifact@v7
         with:
           name: integration-results-safety

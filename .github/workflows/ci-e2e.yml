@@ -2,6 +2,12 @@ name: CI E2E Tests
 
 on:
   workflow_call:
+    inputs:
+      docs_only:
+        description: '纯文档 PR 时跳过重步骤，保持 check 名不变以满足 required checks'
+        type: string
+        required: false
+        default: 'false'
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -45,11 +51,14 @@ jobs:
             artifact: e2e-results-mock-d
     steps:
       - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/checkout@v5
       - uses: ./.github/actions/setup-test-env
+        if: ${{ inputs.docs_only != 'true' }}
         with:
           build-e2e-exes: true
       - name: Build E2E test assembly
+        if: ${{ inputs.docs_only != 'true' }}
         run: >
           dotnet build test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
           -c Debug --nologo -m
@@ -58,6 +67,7 @@ jobs:
       # 测试工程不再引用 CLI，jcc 宿主由 csproj 的 CopyJccHostOutput 从 artifacts/bin/JoinCode 同步过来；
       # 别依赖"File.Copy 会保留可执行位"这种实现细节 —— 3 个用例是直接 `./jcc` 起子进程，位丢了就红。
       - name: Ensure synced jcc host is executable (Linux)
+        if: ${{ inputs.docs_only != 'true' }}
         shell: bash
         run: |
           shard_dir=artifacts/bin/MockServer.E2E.Tests/Debug/net10.0
@@ -66,12 +76,13 @@ jobs:
           done
           ls -l "$shard_dir"/jcc 2>/dev/null || echo "::warning::jcc not found in shard output — CopyJccHostOutput 未生效"
       - name: E2E Tests (sharded)
+        if: ${{ inputs.docs_only != 'true' }}
         run: >
           bash non_deliverables_tools/scripts/ci-test-shards.sh class 4
           test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
           ${{ matrix.filters }}
       - name: Upload Test Results
-        if: always()
+        if: ${{ inputs.docs_only != 'true' && (always()) }}
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
@@ -87,6 +98,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Verify all shards passed
+        if: ${{ inputs.docs_only != 'true' }}
         run: |
           echo "matrix=${{ needs.e2e-mock.result }}"
           if [ "${{ needs.e2e-mock.result }}" != "success" ]; then
@@ -101,11 +113,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/checkout@v5
       - uses: ./.github/actions/setup-test-env
+        if: ${{ inputs.docs_only != 'true' }}
         with:
           build-e2e-exes: true
       - name: E2E - Sync Integration
+        if: ${{ inputs.docs_only != 'true' }}
         run: >
           dotnet test test/mock/sync.integration.tests/Sync.Integration.Tests.csproj
           -c Debug --nologo
@@ -114,7 +129,7 @@ jobs:
           --logger "console;verbosity=detailed"
           --logger "trx;LogFileName=e2e-sync.trx"
       - name: Upload Test Results
-        if: always()
+        if: ${{ inputs.docs_only != 'true' && (always()) }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-results-sync
@@ -127,11 +142,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/checkout@v5
       - uses: ./.github/actions/setup-test-env
+        if: ${{ inputs.docs_only != 'true' }}
         with:
           build-e2e-exes: true
       - name: E2E - CodeIndex
+        if: ${{ inputs.docs_only != 'true' }}
         run: >
           dotnet test modules/perception/code_index_e2e_tests/CodeIndex.E2E.Tests.csproj
           -c Debug --nologo
@@ -146,7 +164,7 @@ jobs:
       # 删掉的前提已核实：artifact 里两个目录都完整（含 runtimeconfig/deps），Linux 侧 chmod +x 由
       # setup-test-env 的 `Set Execute Permission (Linux)` 完成。
       - name: E2E - Smoke Test (skip MCP)
-        if: always()
+        if: ${{ inputs.docs_only != 'true' && (always()) }}
         shell: pwsh
         run: |
           $config = (Get-Content build/smoke-test.json -Raw | ConvertFrom-Json).ci
@@ -263,7 +281,7 @@ jobs:
           }
 
       - name: E2E - Smoke Test (full)
-        if: always()
+        if: ${{ inputs.docs_only != 'true' && (always()) }}
         shell: pwsh
         run: |
           $config = (Get-Content build/smoke-test.json -Raw | ConvertFrom-Json).ci
@@ -382,7 +400,7 @@ jobs:
           }
 
       - name: Upload Test Results
-        if: always()
+        if: ${{ inputs.docs_only != 'true' && (always()) }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-results-mcp-smoke

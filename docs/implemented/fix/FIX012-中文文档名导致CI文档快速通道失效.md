@@ -44,15 +44,55 @@ $ 同上 | grep -vE '\.(md|txt)$|...'
 
 ## 4. 验收（真实输出）
 
-待补记。
+### 4.1 本地静态验证（合并前）
+
+```text
+$ git -c core.quotePath=false diff --name-only 7475c3f19 2aa617aa3 | grep -vE '\.(md|txt)$|^\.xxx/|^LICENSE$'
+(空 = 中文文档被正确识别为纯文档，不再误判)
+
+$ python non_deliverables_tools/scripts/Check-TaskDocStatus.py --scope changed --base HEAD --head HEAD
+TASKDOC SCOPE PASS - 本次无任务文档改动
+
+$ python -c "import yaml; ..."
+ci.yml YAML OK, jobs: 7
+```
+
+### 4.2 真机验证第一轮：快速通道生效，但 auto-merge 被卡（PR #1107）
+
+FIX012 合并后，以本文档更新作为**纯中文文档 PR**（#1107）验证：
+
+```text
+$ jcc gh pr checks 1107
+汇总: 2 通过, 0 失败, 0 警告, 0 进行中, 5 跳过
+detect          pass
+task-doc-gate   pass
+architecture    skipping
+build           skipping
+e2e             skipping
+integration     skipping
+unit-tests      skipping
+```
+
+快速通道**生效**（15 秒完成，未跑编译），但 `gh pr view 1107` 显示 `mergeable_state=blocked`，auto-merge 一直不合并。
+
+**根因（第二层坑）**：job 级 `if` 跳过时，GitHub 生成的 check name 是 `build` / `unit-tests` 等 **job id**，而分支保护的 required contexts 是 `build / Build` / `unit-tests / Unit - cognition` 等 **reusable workflow 的完整名**。该 commit 上只有 7 个 check runs（5 个 job id + detect + task-doc-gate），30 个 required contexts 大面积缺失 → blocked。
+
+### 4.3 修复第二层：job 照常运行、跳过内部步骤
+
+- `ci.yml`：5 个 job 去掉 job 级 `if`，改为 `with: docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}`（architecture 额外考虑 `architecture-docs`）。
+- 5 个子工作流：新增 `on.workflow_call.inputs.docs_only`（string，默认 `'false'`），每个步骤加 `if: ${{ inputs.docs_only != 'true' }}`；已有 `if` 的步骤合并为 `&& (原条件)`。
+- 效果：job 与 check name 保持不变（`build / Build` 等），结论 success；内部重步骤（checkout/setup/build/test）全部跳过，仍达成"不跑编译"。
+
+本地验证：5 个子工作流 inputs 唯一、101/101 步骤全部打标、ci.yml 5 个 job 均传 `docs_only` 且无 job 级 `if`。
 
 ### 四列验收表
 
 | 要求 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |------|----------|--------|--------|--------|
-| 中文文档名不再误判为代码改动 | `ci.yml` detect job | build / unit / integration / e2e 的 `if` | 是 | 待补记 |
-| 任务文档门禁同样不受 quotePath 影响 | `Check-TaskDocStatus.py` git helper | task-doc-gate job | 是 | 待补记 |
-| 英文文档名行为不变 | 同上 | 同上 | 是 | 待补记 |
+| 中文文档名不再误判为代码改动 | `ci.yml` detect job | docs_only 传参 | 是 | 是：PR #1107 detect 输出纯文档、5 job 跳过重步骤 |
+| 文档 PR 不被 required checks 卡住 | 子工作流 docs_only 输入 | 5 个 `workflow_call` | 是 | 待修复后纯文档 PR 复验 |
+| 任务文档门禁不受 quotePath 影响 | `Check-TaskDocStatus.py` git helper | task-doc-gate job | 是 | 是：脚本 PASS；PR #1107 task-doc-gate pass |
+| 英文文档名行为不变 | 同上 | 同上 | 是 | 是：`.md` 后缀匹配逻辑未变；docs_only 默认 false |
 
 ## 5. 未做（本批边界）
 

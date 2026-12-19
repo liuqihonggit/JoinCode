@@ -2,6 +2,12 @@ name: CI Build
 
 on:
   workflow_call:
+    inputs:
+      docs_only:
+        description: '纯文档 PR 时跳过重步骤，保持 check 名不变以满足 required checks'
+        type: string
+        required: false
+        default: 'false'
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -18,13 +24,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/checkout@v5
       - name: Setup .NET SDK
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/setup-dotnet@v5
         with:
           global-json-file: 'global.json'
 
       - name: Cache NuGet Packages
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/cache@v5
         with:
           path: ${{ github.workspace }}/.nuget/packages
@@ -46,6 +55,7 @@ jobs:
       # base 若干个 commit，用 git diff 判定会漏掉这中间的漂移（实测 CS0103）。
       # 清单与 nupkg 同一次 save/restore，天然配套。
       - name: Cache Component NuGet Packages + E2E Exes (incremental build)
+        if: ${{ inputs.docs_only != 'true' }}
         id: component-cache
         uses: actions/cache@v5
         with:
@@ -79,6 +89,7 @@ jobs:
       # 报 CS0246 找不到某个新增类型（本地实测：ToolFilter）。full 模式因为是源码全量编译，
       # 看不见这个问题 —— 只有增量会踩。测试 job 侧的 purge 只清它自己那台 runner，救不了这里。
       - name: Purge Stale JoinCode Component Packages from Cache
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: |
           $pkgRoot = Join-Path $env:GITHUB_WORKSPACE ".nuget" "packages"
@@ -105,7 +116,7 @@ jobs:
       #                或受影响面过大 —— 退回全量重编重打
       - name: Resolve affected components (ADR 0187 leg A)
         id: affected
-        if: steps.component-cache.outputs.cache-hit != 'true'
+        if: ${{ inputs.docs_only != 'true' && (steps.component-cache.outputs.cache-hit != 'true') }}
         env:
           JCC_FORCE_FULL_PACK: ${{ vars.JCC_FORCE_FULL_PACK }}
         run: |
@@ -120,12 +131,13 @@ jobs:
       # 脚本是 CI 与本地共用的同一份命令，验证时跑的就是线上跑的那条。
       # reuse 模式什么都不做（0 编译），incremental 只编编译集，full 全量。
       - name: Build and pack components
-        if: steps.component-cache.outputs.cache-hit != 'true'
+        if: ${{ inputs.docs_only != 'true' && (steps.component-cache.outputs.cache-hit != 'true') }}
         run: bash non_deliverables_tools/scripts/ci-pack-components.sh "${{ steps.affected.outputs.mode }}"
 
       # 增量路径最大的风险不是「编错」而是「漏包」：少一个 nupkg 下游就是 NU1101，
       # 而它要到 10 分钟后的测试 job 才炸。这里当场按数量断言。
       - name: Assert component package inventory is complete
+        if: ${{ inputs.docs_only != 'true' }}
         run: |
           set -e
           n=$(find artifacts/nuget -name '*.nupkg' | wc -l)
@@ -139,6 +151,7 @@ jobs:
       # 漏了某个目录），错误只会在 5 分钟后的 E2E 分片里以「找不到 exe」的形式出现，
       # 且只在「不改源码」的 PR 上复现。这里让它在 build 阶段、以指向明确的 ::error:: 失败。
       - name: Assert E2E exes are complete
+        if: ${{ inputs.docs_only != 'true' }}
         run: |
           fail=0
           for d in JoinCode Hub OpenAI.MockServer Anthropic.MockServer DeepSeek.MockServer Mcp.MockServer; do
@@ -163,6 +176,7 @@ jobs:
           exit $fail
 
       - name: Upload NuGet Packages
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: nuget-packages
@@ -170,6 +184,7 @@ jobs:
           retention-days: 1
 
       - name: Upload E2E Exes
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-exes

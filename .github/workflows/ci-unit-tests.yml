@@ -2,6 +2,12 @@ name: CI Unit Tests
 
 on:
   workflow_call:
+    inputs:
+      docs_only:
+        description: '纯文档 PR 时跳过重步骤，保持 check 名不变以满足 required checks'
+        type: string
+        required: false
+        default: 'false'
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -55,9 +61,12 @@ jobs:
 
     steps:
       - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/checkout@v5
       - uses: ./.github/actions/setup-test-env
+        if: ${{ inputs.docs_only != 'true' }}
       - name: Test - ${{ matrix.domain }}
+        if: ${{ inputs.docs_only != 'true' }}
         shell: bash
         run: |
           set -e
@@ -83,7 +92,7 @@ jobs:
           bash non_deliverables_tools/scripts/ci-test-shards.sh proj "$SHARD_PARALLELISM" $PROJECTS
       # ADR 0186：开发期高频反馈启动预算。仅在对应域测试项目已由本 job 构建后运行。
       - name: Fast runner budget gate
-        if: matrix.domain == 'guard' || matrix.domain == 'cognition' || matrix.domain == 'apps-tools'
+        if: ${{ inputs.docs_only != 'true' && (matrix.domain == 'guard' || matrix.domain == 'cognition' || matrix.domain == 'apps-tools') }}
         shell: bash
         run: |
           set -e
@@ -121,7 +130,7 @@ jobs:
             --exe "$EXE" --test-dll "$DLL"
       # ADR 0186：llm-mcp 域的 agents 快环
       - name: Fast runner budget gate (llm-mcp)
-        if: matrix.domain == 'llm-mcp'
+        if: ${{ inputs.docs_only != 'true' && (matrix.domain == 'llm-mcp') }}
         shell: bash
         run: |
           set -e
@@ -141,7 +150,7 @@ jobs:
             --exe "$EXE" --test-dll "$DLL"
       # ADR 0186：runtime 域（Bridge / CodeIndex）两个快环
       - name: Fast runner budget gate (runtime)
-        if: matrix.domain == 'runtime'
+        if: ${{ inputs.docs_only != 'true' && (matrix.domain == 'runtime') }}
         shell: bash
         run: |
           set -e
@@ -169,7 +178,7 @@ jobs:
             "HnswAnnTests.Add_Single_IncreasesCount" \
             "code_index_hnsw"
       - name: Upload Test Results
-        if: always()
+        if: ${{ inputs.docs_only != 'true' && (always()) }}
         uses: actions/upload-artifact@v7
         with:
           name: unit-test-results-${{ matrix.domain }}
@@ -187,14 +196,17 @@ jobs:
       PYTHONIOENCODING: utf-8
     steps:
       - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/checkout@v5
       # 行尾防线：索引里的文本文件必须是 LF（CRLF blob 会让每个分支永久显示 modified）。
       - name: Verify tracked text files store LF in index
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-LineEndings.py
       # ADR 0157：13 份 node.yaml 各自自洽 + 与 group_map.yaml 双向一致。
       # 声明侧秒级失败，定位比等 13 个 exe 编完快得多（tool-node-reality 才管 exe）。
       - name: Verify node.yaml and group_map.yaml consistency
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: pwsh -ExecutionPolicy Bypass -File non_deliverables_tools/scripts/Verify-ToolNodes.ps1 -DeclarationsOnly
       # 「谁先执行」只能由 resources/orders.yaml 说了算 —— 门禁守住这条纪律：
@@ -202,35 +214,42 @@ jobs:
       #   ② 登记的每个名字都必须有真实实现（登记了不存在的名字 → 顺序表在骗人）；
       #   ③ 实现类里不许再出现字面量位次数字，且列表顺序必须与迁移前基线一致（迁移只改表达方式）。
       - name: Verify orders.yaml against source implementations
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-RegistrationOrder.py
       # 诚实清单是「切换模型时对用户说的话」的事实来源，必须和 TASK083 文档同源。
       # 分开维护一定会漂移：清单加了项、文档忘打勾 → 用户看到「全部完成」，文档里还留着未完成项。
       - name: Verify checklist.yaml against TASK083 doc
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-HonestyChecklist.py
       # 零锁并发红线 — JCC4008 分析器负责语义判定，本门禁负责文本基线只减不增：
       # 存量锁按文件登记次数，新增文件/次数增加/基线未收紧都会红；B6 归档锁生态后基线清零。
       - name: Verify lock primitive baseline against source
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NoLockPrimitives.py
       # ADR 0200：裸 TaskCompletionSource 的 SetResult 会在调用线程同步内联等待者续体，
       # Actor/串行消费场景会劫持消费线程（FIX006 实证插件 Ask 10s 超时）。
       # 生产代码统一 TcsFactory.Create / 显式 RA option；测试代码豁免。
       - name: Verify no bare TaskCompletionSource in production code
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NoBareTaskCompletionSource.py
       - name: Verify atomic file writer is single-sourced
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-AtomicFileSingleWriter.py
       # ADR 0187：modules/** 方向的 ProjectReference 必须带「源码 / 打包组件」条件对。
       # 缺这道闸时，加一条普通引用不会红，代价只是下一次 CI 悄悄变慢 —— 没有信号能发现。
       - name: Verify component references are packaged-switchable
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ComponentReferences.py
       # ADR 0187 腿 A：增量判定逻辑的自检。判得太窄 = 假绿（少编了组件却全绿）；
       # 判得太宽只是浪费机时。这道闸专门守前者 —— 它在 PR CI 里不会有任何其它信号暴露。
       - name: Verify affected-component resolver is self-consistent
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Resolve-AffectedComponents.py --verify
 
@@ -253,14 +272,18 @@ jobs:
       PYTHONIOENCODING: utf-8
     steps:
       - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/checkout@v5
       - uses: ./.github/actions/setup-test-env
+        if: ${{ inputs.docs_only != 'true' }}
       # Verify-Capabilities.py 用 PyYAML 解析 capabilities.yaml / plugins.yaml；
       # runner 默认环境不带该包，必须显式安装，否则门禁在 import 阶段就红。
       - name: Install PyYAML for capability catalog gate
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python -m pip install --disable-pip-version-check --quiet pyyaml
       - name: Build jcc
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: |
           # 必须走打包组件（UsePackedComponents=true）：
@@ -271,53 +294,64 @@ jobs:
             -p:UsePackedComponents=true `
             -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
       - name: Verify CLI module order against modules.yaml
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ExplicitOrder.py
       - name: Verify node contracts and declaration↔factory consistency
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NodeConsistency.py
       # P0（ADR 0178）：零件目录三件套 —— 分片结构、零件目录三方一致、停放台账纪律。
       # 拆分片后最容易犯的错从「改错一行」变成「声明了不存在的分片 / 两个分片写了同一个节点 /
       # 新增分片忘了 include」，这些在运行期只表现为启动失败或静默少装中间件。
       - name: Verify profile fragments (existence, no cycles, no duplicate consumer:node)
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ProfileFragments.py
       - name: Verify part catalog (declaration ↔ catalog ↔ implementation)
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-PartCatalog.py
       # P2d（TASK167 §7.4）：服务分类覆盖率只增不减。清单只写 id、不带行为改动，
       # 所以运行期没有任何信号能反映「分类推进了多少」—— 少了这道闸，
       # 一次「顺手整理格式」删掉几条登记会让覆盖率悄悄回退，而启动一切正常。
       - name: Verify service classification coverage does not regress
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ServiceClassification.py
       # ADR 0213：开关/阈值/参数目录的唯一真相是 resources/config/feature_flags/ 分域目录。
       # 缺这道闸的后果：YAML 里加了 key 但没人 Get*（孤项）或删了消费点忘了清 YAML，
       # 运行期不报错、/doctor 照样展示，直到有人设环境变量才发现它根本没生效。
       - name: Verify feature flag and parameter catalog
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py
       # ADR 0213 组织层：错误码词典（resources/errors/catalog.yaml）必须与 ErrorCode/ToolErrorCode 枚举一一对应。
       - name: Verify runtime error catalog
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ErrorCatalog.py
       # ADR 0213 组织层：环境变量语义词典（resources/config/env_catalog.yaml）须覆盖源码全部读取点。
       # 缺这道闸的后果：源码新增 JCC_* 开关后文档没有分类/说明，用户与 AI 只能猜含义。
       - name: Verify environment variable catalog
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-EnvCatalog.py
       # ADR 0213 阶段三：可调参数之外的数值 const 必须已归类（compiletime/local/unreachable/internal）。
       # 缺这道闸的后果：新写一个 const int MaxRetries = 5 绕过 YAML 悄悄变成硬编码超参数，
       # 而编译、测试、启动全部正常 —— 又回到「找不到哪些可调」的旧状态。
       - name: Verify hardcoded const classification ledger
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ConstClassification.py
       # 任务文档编号唯一性：两条并行编号线（走查批次 / 主线迁移）曾导致同号多文件。
       # TASK152+ 强唯一且标题与文件名一致；TASK151 及以前的 32 组归档重号基线冻结（只减不增）。
       - name: Verify TASK numbering uniqueness
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-TaskNumbering.py
       - name: Verify parked ledger discipline
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ParkedParts.py
       # 节点工厂来源分类（P1 收紧）：绑定表已迁到 resources/composition/nodes/*.yaml，
@@ -325,16 +359,19 @@ jobs:
       # 缺这一步的后果是「新增节点两处都漏登记 → 运行期静默跳过」——
       # 尤其在安全域，症状是少一道守卫而不是报错。
       - name: Verify node factory source classification (no handwritten, no missing source)
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NodeFactoryCoverage.py
       # P1（ADR 0178 D2）：静态扫描禁止新增 yield return F("consumer:node") —— 双写的最后一道闸。
       # 允许后人往装配层再写一条 lambda 的话，删 YAML 不删代码会静默少装中间件，而其余门禁全绿。
       - name: Verify no handwritten node factory
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NoHandwrittenNodeFactory.py
       # P2（ADR 0178 D5）：手写 DI 注册台账 —— 服务零件清单只覆盖 [Register] 那条路，
       # 绕过它的 services.Add* 必须登记且只减不增，否则「服务零件已全覆盖」就是假的。
       - name: Verify manual DI registrations against ledger
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py
       # 实例型消费点（preprocess 两条链 / command-dispatch / prompt-assembly）必须显式
@@ -342,34 +379,40 @@ jobs:
       # 运行期只记 Warning 就丢掉」，症状是整批命令消失或提示词悄悄变短。
       # 新增调用点若没在本门禁登记并判定性质，直接报红。
       - name: Verify instance consumers resolve with fail-fast
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-FailFastConsumers.py
       # 提示词 yml 一致性（DSG055）：yml 是唯一来源（[PromptTemplate] 元数据与生成注册表已移除），
       # 校验 schema 必填项、文件名=name、占位符声明、名称全局唯一。
       - name: Verify prompt yml consistency
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py
       # 目录清单（resources/prompts/README.md、resources/dtot/README.md）必须与 yml 同步，
       # 保证「检索文本即可见」的清单不会悄悄过期。
       - name: Verify catalog docs
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Sync-CatalogDocs.py --check
       # G1 可逆注册 + metadata 能力路由（TASK097 §15）：插件装卸必须走 INodeRegistry.Register/
       # Dispose，能力过滤必须在两个解析入口与声明数校验处同源。缺这一步的机制会重新空转：
       # 桥接自建平行表、或「能力关闭」被误判成「节点装配失败」。
       - name: Verify plugin node bridge and capability routing
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NodeBridgeCapability.py
       # 能力/插件清单（TASK169 P4）：capabilities.yaml ↔ CapabilityNodes 常量 ↔ profile 消费点 ↔
       # plugins.yaml ↔ 静态工厂 ↔ --dump-nodes 的 services 绑定。缺这一步的后果是「YAML 改了一边、
       # 代码没跟上」，运行期只表现为某个能力悄悄不注册或插件工厂找不到 —— 其余门禁全绿。
       - name: Verify capability and plugin catalogs are mutually closed
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-Capabilities.py
       # G2 节点继承的生产落地（TASK097 §14）：node.inherit.yaml 叠加文件必须真的影响
       # jcc tool help/find 的下钻输出。缺这一步的后果是「生成器承诺的叠加文件没人读」，
       # 机制有单测、生产却零继承 —— 文件存在但没生效。
       - name: Verify CLI node overlay inheritance takes effect
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-CliNodeInheritance.py --live=artifacts/bin/JoinCode/Debug/net10.0
       # 工具组三方一致：cli_groups.yaml ↔ ToolGroupDeclaration ↔ base.yaml。
@@ -378,18 +421,21 @@ jobs:
       # --live 追加真机交叉核对：静态解析 / `tool tree` / 提示词的组目录必须是同一组数字。
       # 这三者取信于不同的 profile 来源，S7 实测过一次「tool tree 8 组、prompt 13 组」的错位。
       - name: Verify tool group ids across yaml / declaration / profile
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ToolGroupNodes.py --live=artifacts/bin/JoinCode/Debug/net10.0
       # 斜杠命令「有参无权 / 有权无参」对账：help.txt/node.yaml 必须与 [ChatCommandArg] 一致，
       # slash.yaml 参数集必须与声明双向相等。缺这一步的后果是「源码加了参数、策略没登记 →
       # 运行期 Policy.Parameter 拒绝」，或策略保留幽灵参数放行未声明能力。
       - name: Verify slash command args against embedded policy
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-SlashCommandPolicies.py
       # 工具/命令表面四表（TASK168）：base.yaml ↔ 运行时注册工具（--live 调 jcc mcp_list）、
       # cli_groups ↔ groups/ ↔ policies/、CliSubCommand ↔ CliCommandNodes、profile cli-commands ↔ 节点。
       # 缺这一步的后果是「声明了拿不到的工具」或「加了子命令没进节点表」，--live 与静态两侧都会漏。
       - name: Verify tool and command surface tables
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ToolSurface.py --live=artifacts/bin/JoinCode/Debug/net10.0
 
@@ -403,15 +449,19 @@ jobs:
       PYTHONIOENCODING: utf-8
     steps:
       - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/checkout@v5
       - uses: ./.github/actions/setup-test-env
+        if: ${{ inputs.docs_only != 'true' }}
       - name: Build the GUI session probe
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: |
           dotnet build non_deliverables_tools/gui_session_probe/GuiSessionProbe.csproj -c Debug --nologo -m `
             -p:UsePackedComponents=true `
             -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
       - name: Verify GUI session boots with the declared order
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: |
           $env:JCC_DEBUGLOG = "1"
@@ -429,6 +479,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Verify both order gates passed
+        if: ${{ inputs.docs_only != 'true' }}
         run: |
           echo "cli=${{ needs.module-order-cli.result }} gui=${{ needs.module-order-gui.result }}"
           if [ "${{ needs.module-order-cli.result }}" != "success" ] || [ "${{ needs.module-order-gui.result }}" != "success" ]; then
@@ -455,13 +506,17 @@ jobs:
       PYTHONIOENCODING: utf-8
     steps:
       - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
         uses: actions/checkout@v5
       - uses: ./.github/actions/setup-test-env
+        if: ${{ inputs.docs_only != 'true' }}
       - name: Verify each group exe against its declaration
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: pwsh -ExecutionPolicy Bypass -File non_deliverables_tools/scripts/Verify-ToolNodes.ps1 -FromScratch -Sample
       # 参数名归一化必须两条路径一致：同一个 --filePath，宿主路径被自动修复、exe 路径也应被修复。
       # 分叉的后果是调用方（尤其是模型）无从判断该用哪种写法，只能逐个试错。
       - name: Verify parameter name normalization is identical on host and exe paths
+        if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ToolParamNames.py --per-group 6

@@ -1,7 +1,7 @@
 namespace Guard.Tests.Security.Sandbox;
 
 /// <summary>
-/// TASK319 P1-1：沙箱降级链与包装降级必须共用 profile 顺序，包装失败逐个尝试直到成功。
+/// TASK320 P1-1：沙箱降级链与包装降级必须共用 profile 顺序，包装失败逐个尝试直到成功。
 /// </summary>
 public class SandboxProviderFallbackTests {
     private static ISandboxProvider Provider(SandboxType type, bool supportsWrap = false, Func<SandboxWrapRequest, SandboxWrappedCommand?>? wrap = null) {

@@ -1,8 +1,8 @@
-# TASK319 — 全仓模式化二轮深化：策略引擎、沙箱链、长任务状态机与配置化
+# TASK320 — 全仓模式化二轮深化：策略引擎、沙箱链、长任务状态机与配置化
 
-- 状态：done（2026-12-20，源自 DSG063 审计；本地提交，不创建 PR）
+- 状态：done（2026-12-20，源自 DSG063 审计；PR #1118）
 - 上游：DSG063（全仓模式化二轮深挖审计）、DSG062、TASK317、ADR 0228、ADR 0202、ADR 0036、ADR 0196、ADR 0040、ADR 0224、ADR 0227
-- 编号说明：原文档编号 TASK318 与合并后的 `TASK318-gh日志经路提速与模式化-策略YAML自适应下载链与并行压满.md` 冲突，按任务编号门禁改号为 TASK319，并同步测试注释引用。
+- 编号说明：原文档编号 TASK318 与合并后的 `TASK318-gh日志经路提速与模式化-策略YAML自适应下载链与并行压满.md` 冲突，改号为 TASK319 后与已合入的 `TASK319-RunView模式清单YAML化与job日志缓存记录编解码器.md` 再次冲突，最终按任务编号门禁改号为 TASK320，并同步测试注释引用。
 - 目标：按 DSG063 优先级逐项落地：P0-1 策略引擎 fail-closed、P1-1 沙箱顺序链与包装 fail-closed、P1-2 遗留 SedValidator 归档、P1-3 长任务状态机、P2-1~P2-6 配置化/显式链。每项完成编译、测试、真机探针（可验证路径）后本地提交。
 
 ## 1. 设计决定
@@ -16,7 +16,7 @@
 
 ## 2. 任务清单
 
-- [x] TASK319 文档与基线落盘
+- [x] TASK320 文档与基线落盘
 - [x] P0-1 `RemotePolicyService`：策略评估器具名链 + 未知类型/动作/缺必填 fail-closed + `Allowed` 终局 + `Throttle` 语义 + 条件匹配修复 + 测试 + 真机探针（提交 `2a1b42e8d`）
 - [x] P1-1 沙箱顺序统一：`SandboxManager` / `SandboxLifecycleActor` 共用 profile 降级顺序；包装 provider 按 profile 顺序 + 能力过滤；`AllowUnsandboxedCommands=false` 包装失败 fail-closed + 测试（提交 `dacc2ed9d`）
 - [x] P1-2 归档 `Services.Shell.SedValidator` 及旧测试到 `.xxx/`，单一 `SedValidation` 规则源（提交 `86e447fe4`）
@@ -27,7 +27,7 @@
 - [x] P2-4 `McpResultCollapseClassifier`：`collapse_classifier.yml` + 有序分类规则链（提交 `8a9aa6de9`）
 - [x] P2-5 `LlmAutoModeClassifier`：提示词迁 `llm_auto_mode.yml` 模板 + 边界转义/占位符严格校验（提交 `c61ec3748`）
 - [x] P2-6 `CommandInterceptionDispatcher`：拦截器顺序走 `command-interceptor-chain` profile 消费点 + 契约文档同步（提交 `62a57ae00`）
-- [x] 全量编译、受影响测试组、门禁脚本、真机探针、TASK319 回写与本地提交
+- [x] 全量编译、受影响测试组、门禁脚本、真机探针、TASK320 回写与 PR 提交
 
 ## 3. 四列验收表
 

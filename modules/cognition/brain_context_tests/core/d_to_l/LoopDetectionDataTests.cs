@@ -1,7 +1,7 @@
 namespace Core.Context;
 
 /// <summary>
-/// TASK319 P2-1：loop_detection.yml 层链顺序、指纹键表与严格 fail-fast 解析测试。
+/// TASK320 P2-1：loop_detection.yml 层链顺序、指纹键表与严格 fail-fast 解析测试。
 /// </summary>
 public sealed class LoopDetectionDataTests {
     [Fact]

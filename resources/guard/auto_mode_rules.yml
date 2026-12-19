@@ -1,0 +1,10 @@
+# Auto 模式分类规则顺序与开关 — guard 运行时只读；规则实现仍在 C#，顺序/启用只改这里。
+version: 1
+rules:
+  - { id: read-only, order: 10, enabled: true }
+  - { id: delete-preview, order: 20, enabled: true }
+  - { id: dangerous-command, order: 30, enabled: true }
+  - { id: sensitive-tool, order: 40, enabled: true }
+  - { id: sensitive-path, order: 50, enabled: true }
+  - { id: safe-write, order: 60, enabled: true }
+  - { id: default-medium, order: 70, enabled: true }

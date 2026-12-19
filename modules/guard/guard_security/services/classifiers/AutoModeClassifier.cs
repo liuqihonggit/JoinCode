@@ -46,6 +46,10 @@ public sealed partial class ClassificationResult {
     public string? Reason { get; init; }
     /// <summary>建议的安全动作</summary>
     public required SecurityAction Action { get; init; }
+    /// <summary>命中的自动模式规则 id</summary>
+    public string? RuleId { get; init; }
+    /// <summary>按顺序已执行的规则 id 轨迹</summary>
+    public IReadOnlyList<string> RuleTrace { get; init; } = [];
 }
 
 /// <summary>
@@ -130,41 +134,41 @@ public sealed partial class AutoModeClassifier : ServiceEntity, IAutoModeClassif
         return Task.FromResult(result);
     }
 
-    private static ClassificationResult CreateResult(SecurityClassification classification, double confidence, string reason, SecurityAction action) => new() {
+    private static ClassificationResult CreateResult(SecurityClassification classification, double confidence, string reason, SecurityAction action, string? ruleId = null, IReadOnlyList<string>? trace = null) => new() {
         Classification = classification,
         Confidence = confidence,
         Reason = reason,
-        Action = action
+        Action = action,
+        RuleId = ruleId,
+        RuleTrace = trace ?? [],
     };
 
     private ClassificationResult ClassifyInternal(ClassificationRequest request) {
-        if (ToolClassification.ReadOnlyTools.Contains(request.ToolName) || IsReadOperation(request.OperationType)) {
-            return CreateResult(SecurityClassification.Safe, 0.95, "只读操作", SecurityAction.AutoApprove);
+        var trace = new List<string>();
+        foreach (var ruleId in AutoModeRuleManifest.Default.Rules) {
+            trace.Add(ruleId);
+            var result = EvaluateRule(ruleId, request, trace);
+            if (result is not null) return result;
         }
-
-        // delete_path 的 dry_run 只枚举与计量、不删任何东西：按敏感工具要审批，会让「先看清再决定」这条路走不通
-        if (IsDeletePathPreview(request)) {
-            return CreateResult(SecurityClassification.Safe, 0.95, "删除预览（只读，不执行删除）", SecurityAction.AutoApprove);
-        }
-
-        if (IsDangerousCommand(request)) {
-            return CreateResult(SecurityClassification.Dangerous, 0.99, "检测到危险命令模式", SecurityAction.Block);
-        }
-
-        if (ToolClassification.SensitiveTools.Contains(request.ToolName)) {
-            return CreateResult(SecurityClassification.HighRisk, 0.9, "敏感工具操作", SecurityAction.RequireApproval);
-        }
-
-        if (IsSensitivePathOperation(request)) {
-            return CreateResult(SecurityClassification.MediumRisk, 0.8, "涉及敏感路径", SecurityAction.RequireConfirmation);
-        }
-
-        if (ToolClassification.SafeWriteTools.Contains(request.ToolName) || IsWriteOperation(request.OperationType)) {
-            return CreateResult(SecurityClassification.LowRisk, 0.85, "非敏感写入操作", SecurityAction.AutoApprove);
-        }
-
-        return CreateResult(SecurityClassification.MediumRisk, 0.6, "未知操作类型，默认中等风险", SecurityAction.RequireConfirmation);
+        return CreateResult(SecurityClassification.MediumRisk, 0.6, "未命中任何已启用规则，默认中等风险", SecurityAction.RequireConfirmation, "default-medium", trace);
     }
+
+    private static ClassificationResult? EvaluateRule(string ruleId, ClassificationRequest request, IReadOnlyList<string> trace) => ruleId switch {
+        "read-only" => ToolClassification.ReadOnlyTools.Contains(request.ToolName) || IsReadOperation(request.OperationType)
+            ? CreateResult(SecurityClassification.Safe, 0.95, "只读操作", SecurityAction.AutoApprove, ruleId, trace) : null,
+        "delete-preview" => IsDeletePathPreview(request)
+            ? CreateResult(SecurityClassification.Safe, 0.95, "删除预览（只读，不执行删除）", SecurityAction.AutoApprove, ruleId, trace) : null,
+        "dangerous-command" => IsDangerousCommand(request)
+            ? CreateResult(SecurityClassification.Dangerous, 0.99, "检测到危险命令模式", SecurityAction.Block, ruleId, trace) : null,
+        "sensitive-tool" => ToolClassification.SensitiveTools.Contains(request.ToolName)
+            ? CreateResult(SecurityClassification.HighRisk, 0.9, "敏感工具操作", SecurityAction.RequireApproval, ruleId, trace) : null,
+        "sensitive-path" => IsSensitivePathOperation(request)
+            ? CreateResult(SecurityClassification.MediumRisk, 0.8, "涉及敏感路径", SecurityAction.RequireConfirmation, ruleId, trace) : null,
+        "safe-write" => ToolClassification.SafeWriteTools.Contains(request.ToolName) || IsWriteOperation(request.OperationType)
+            ? CreateResult(SecurityClassification.LowRisk, 0.85, "非敏感写入操作", SecurityAction.AutoApprove, ruleId, trace) : null,
+        "default-medium" => CreateResult(SecurityClassification.MediumRisk, 0.6, "未知操作类型，默认中等风险", SecurityAction.RequireConfirmation, ruleId, trace),
+        _ => null,
+    };
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsReadOperation(OperationType operationType)

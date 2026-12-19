@@ -33,7 +33,7 @@
 - 构建：`dotnet build modules/tools/gh/gh.csproj -c Debug` → 0 警告 0 错误；`dotnet build modules/apps/cli/JoinCode.csproj -c Debug` → 0 警告 0 错误（2m05s）。
 - 测试：`dotnet test modules/tools/gh_tests/Gh.Tests.csproj -c Debug --no-restore` → `失败: 0，通过: 870，已跳过: 0，总计: 870`（原有 859 + 新增 11）。
 - 回归：`dotnet test test/unit/host.tests/Host.Tests.csproj -c Debug --no-build` → `已通过! - 失败: 0，通过: 1591`；`Composition.Tests` → `失败: 1，通过: 1748，总计: 1749`，唯一失败 `StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing`（输出受本机 `DEEPSEEK_API_KEY`/本地凭据环境影响，与本批 gh 改动无关）。
-- 门禁：`Verify-StyleGate.py` → 总计 0；`Verify-LineEndings.py` → 全部 LF；`Verify-TaskNumbering.py` → 312 份任务文档编号唯一标题一致；`Verify-ExplicitOrder.py` → 通过；`Verify-FailFastConsumers.py` → 通过；`Verify-FeatureFlagCatalog.py` → `20 开关 / 6 阈值 / 1143 参数 / 97 TUI 参数`；`Verify-EnvCatalog.py` → `153 项`。
+- 门禁：`Verify-StyleGate.py` → 总计 0；`Verify-LineEndings.py` → 全部 LF；`Verify-TaskNumbering.py` → 312 份任务文档编号唯一标题一致；`Verify-ExplicitOrder.py` → 通过；`Verify-FailFastConsumers.py` → 通过；`Verify-FeatureFlagCatalog.py` → `20 开关 / 6 阈值 / 1143 参数 / 97 TUI 参数`；`Verify-EnvCatalog.py` → `153 项`；`Verify-ConstClassification.py` → `332 项在册（compiletime=36 / local=12 / unreachable=3 / internal=281）`（`HeaderSize`/`RunIdOffset`/`ExpiryOffset` 以 internal 归类登记，属缓存格式固化常量）。
 - 嵌入资源核验：`jcc-gh.dll` 的 manifest resource 含 `JoinCode.Gh.run_view_modes.yml`，输出含 `version: 1`、`modes:` 及 8 个模式 id。
 - 真机（隔离 `JCC_APP_DATA_FOLDER=.xxx/probe-appdata-task319`）：
   - 冷读 `jcc.exe gh run view 50506152240 --log_failed --max_lines 5` → exit 0，`<gh-meta>⏱ 7196ms | 网络 10470ms | LSM读 4ms | LSM写 8ms | 解析 0ms | 缓存 命中0 未命中3</gh-meta>`；

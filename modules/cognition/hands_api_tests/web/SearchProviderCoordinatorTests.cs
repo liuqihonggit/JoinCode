@@ -147,4 +147,95 @@ public sealed class SearchProviderCoordinatorTests {
         public Task<SearchProviderResult> SearchAsync(SearchRequest request, CancellationToken cancellationToken = default)
             => throw new HttpRequestException("Network error");
     }
+
+    private static SearchProviderChainData ChainData(params string[] names) {
+        var yaml = string.Join("\n",
+            "schema_version: 1",
+            "chains:",
+            "  search:",
+            string.Join("\n", names.Select(n => "    - " + n)));
+        return SearchProviderChainData.Parse(yaml, "test");
+    }
+
+    [Fact]
+    public async Task SearchAsync_ConfigChainOverridesPriority() {
+        var tavily = new FakeSearchProvider("Tavily", 100, true, SuccessResult("Tavily"));
+        var serper = new FakeSearchProvider("Serper", 200, true, SuccessResult("Serper"));
+        await using var coordinator = new SearchProviderCoordinator(
+            new[] { tavily, serper }, null, null, ChainData("Serper", "Tavily"));
+
+        var execution = await coordinator.SearchWithTraceAsync(new SearchRequest("test"));
+
+        execution.Result.Success.Should().BeTrue();
+        serper.WasInvoked.Should().BeTrue();
+        tavily.WasInvoked.Should().BeFalse();
+        execution.Trace.Select(t => $"{t.Provider}:{t.Outcome}").Should().Equal("Serper:success");
+    }
+
+    [Fact]
+    public async Task SearchWithTraceAsync_RecordsUnavailableFailureAndSuccess() {
+        var unavailable = new FakeSearchProvider("Tavily", 100, false, SuccessResult("Tavily"));
+        var failed = new FakeSearchProvider("Serper", 200, true, FailureResult("Serper", "API error"));
+        var success = new FakeSearchProvider("SubAgent", 999, true, SuccessResult("SubAgent"));
+        await using var coordinator = new SearchProviderCoordinator(
+            new[] { success, failed, unavailable }, null, null, ChainData("Tavily", "Serper", "SubAgent"));
+
+        var execution = await coordinator.SearchWithTraceAsync(new SearchRequest("test"));
+
+        execution.Result.Success.Should().BeTrue();
+        execution.Trace.Select(t => $"{t.Provider}:{t.Outcome}").Should().Equal(
+            "Tavily:unavailable", "Serper:failed", "SubAgent:success");
+        execution.Trace[1].Reason.Should().Be("API error");
+    }
+
+    [Fact]
+    public async Task SearchWithTraceAsync_UnlistedProviderAppendedByPriority() {
+        var custom = new FakeSearchProvider("Custom", 50, true, SuccessResult("Custom"));
+        var tavily = new FakeSearchProvider("Tavily", 100, true, SuccessResult("Tavily"));
+        await using var coordinator = new SearchProviderCoordinator(
+            new[] { tavily, custom }, null, null, ChainData("Tavily"));
+
+        var execution = await coordinator.SearchWithTraceAsync(new SearchRequest("test"));
+
+        execution.Result.Success.Should().BeTrue();
+        tavily.WasInvoked.Should().BeTrue();
+        custom.WasInvoked.Should().BeFalse();
+        coordinator.UnresolvedConfiguredProviders.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Constructor_UnresolvedConfiguredProvider_IsDiagnosticNotDropped() {
+        var tavily = new FakeSearchProvider("Tavily", 100, true, SuccessResult("Tavily"));
+        await using var coordinator = new SearchProviderCoordinator(
+            new[] { tavily }, null, null, ChainData("Tavily", "Ghost"));
+
+        coordinator.UnresolvedConfiguredProviders.Should().Equal("Ghost");
+        var result = await coordinator.SearchAsync(new SearchRequest("test"));
+        result.Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Constructor_DuplicateProviderName_Throws() {
+        var first = new FakeSearchProvider("Tavily", 100, true, SuccessResult("Tavily"));
+        var second = new FakeSearchProvider("Tavily", 200, true, SuccessResult("Tavily"));
+
+        Action act = () => new SearchProviderCoordinator(new[] { first, second }, null, null, ChainData("Tavily"));
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void ChainData_InvalidConfigs_FailFast() {
+        var badCases = new[] {
+            "schema_version: 1\nchains:\n  search:\n    - Tavily\n    - Tavily",
+            "schema_version: 1\nchains:\n  search: []",
+            "schema_version: 1\nchains:\n  other:\n    - Tavily",
+            "schema_version: 2\nchains:\n  search:\n    - Tavily",
+            "schema_version: 1\nchains:\n  search:\n    - Tavily\nunknown: 1",
+        };
+        foreach (var yaml in badCases) {
+            Action act = () => SearchProviderChainData.Parse(yaml, "test");
+            act.Should().Throw<InvalidOperationException>();
+        }
+    }
 }

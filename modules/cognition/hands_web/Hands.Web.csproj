@@ -55,6 +55,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ssrf_guard.yml" LogicalName="JoinCode.Hands.Web.ssrf_guard.yml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/config/search_providers.yml" LogicalName="JoinCode.Hands.Web.search_providers.yml" />
   </ItemGroup>
 
   <ItemGroup>

@@ -34,6 +34,27 @@ public class DangerRuleDataTests {
         risk_priority:
           - path_escape
           - file_deletion
+        win32_long_path_prefixes:
+          - '\\?\'
+        deletion_heuristic:
+          recurse_flags: ["-r"]
+          force_flags: ["-f"]
+          short_flag_prefix: "-"
+          short_recurse_chars: ["r"]
+          short_force_chars: ["f"]
+          root_targets: ["/"]
+        git_rules:
+          command: "git"
+          no_args_read_only: true
+          conditional_read_only:
+            - subcommand: "branch"
+              deny_flags: ["-D"]
+          irreversible:
+            unconditional_subcommands: ["push"]
+            second_position:
+              stash: ["drop"]
+            delete_flag_subcommands:
+              branch: ["-D"]
         """;
 
     [Fact]

@@ -294,6 +294,90 @@ internal sealed class BashArgvHashStepNodeFactory : BashDefenseStepNodeFactory {
 }
 
 /// <summary>
+/// 写入防御链步骤工厂基类 —— 步骤实现由 <see cref="WriteDefenseService"/> 持有，
+/// 工厂只负责把步骤 id 翻成可装配节点（顺序由 profile 消费点 <c>write-defense-chain</c> 决定）。
+/// </summary>
+internal abstract class WriteDefenseStepNodeFactory : global::JoinCode.Abstractions.Parts.INodeFactory {
+    private readonly string _stepId;
+
+    /// <summary>绑定一个写入防御步骤 id。</summary>
+    /// <param name="stepId">步骤 id（与 <c>write-defense-chain</c> 节点 id 同名）。</param>
+    protected WriteDefenseStepNodeFactory(string stepId) => _stepId = stepId;
+
+    /// <summary>装配该步骤节点。</summary>
+    /// <param name="services">装配期服务提供者。</param>
+    /// <returns>步骤节点。</returns>
+    public object Create(IServiceProvider services) =>
+        services.GetRequiredService<WriteDefenseService>().StepOf(_stepId);
+}
+
+/// <summary>节点 <c>write-defense-chain:reject-unc-path</c> 的工厂。</summary>
+internal sealed class WriteRejectUncPathStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 reject-unc-path 步骤。</summary>
+    public WriteRejectUncPathStepNodeFactory() : base("reject-unc-path") { }
+}
+
+/// <summary>节点 <c>write-defense-chain:reject-notebook-edit</c> 的工厂。</summary>
+internal sealed class WriteRejectNotebookEditStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 reject-notebook-edit 步骤。</summary>
+    public WriteRejectNotebookEditStepNodeFactory() : base("reject-notebook-edit") { }
+}
+
+/// <summary>节点 <c>write-defense-chain:reject-identical-strings</c> 的工厂。</summary>
+internal sealed class WriteRejectIdenticalStringsStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 reject-identical-strings 步骤。</summary>
+    public WriteRejectIdenticalStringsStepNodeFactory() : base("reject-identical-strings") { }
+}
+
+/// <summary>节点 <c>write-defense-chain:resolve-sandbox</c> 的工厂。</summary>
+internal sealed class WriteResolveSandboxStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 resolve-sandbox 步骤。</summary>
+    public WriteResolveSandboxStepNodeFactory() : base("resolve-sandbox") { }
+}
+
+/// <summary>节点 <c>write-defense-chain:check-team-mem-secrets</c> 的工厂。</summary>
+internal sealed class WriteCheckTeamMemSecretsStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 check-team-mem-secrets 步骤。</summary>
+    public WriteCheckTeamMemSecretsStepNodeFactory() : base("check-team-mem-secrets") { }
+}
+
+/// <summary>节点 <c>write-defense-chain:validate-settings-edit</c> 的工厂。</summary>
+internal sealed class WriteValidateSettingsEditStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 validate-settings-edit 步骤。</summary>
+    public WriteValidateSettingsEditStepNodeFactory() : base("validate-settings-edit") { }
+}
+
+/// <summary>节点 <c>write-defense-chain:validate-keyword-sections-edit</c> 的工厂。</summary>
+internal sealed class WriteValidateKeywordSectionsEditStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 validate-keyword-sections-edit 步骤。</summary>
+    public WriteValidateKeywordSectionsEditStepNodeFactory() : base("validate-keyword-sections-edit") { }
+}
+
+/// <summary>节点 <c>write-defense-chain:validate-doctor-agent-edit</c> 的工厂。</summary>
+internal sealed class WriteValidateDoctorAgentEditStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 validate-doctor-agent-edit 步骤。</summary>
+    public WriteValidateDoctorAgentEditStepNodeFactory() : base("validate-doctor-agent-edit") { }
+}
+
+/// <summary>节点 <c>write-defense-chain:require-read-before-write</c> 的工厂。</summary>
+internal sealed class WriteRequireReadBeforeWriteStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 require-read-before-write 步骤。</summary>
+    public WriteRequireReadBeforeWriteStepNodeFactory() : base("require-read-before-write") { }
+}
+
+/// <summary>节点 <c>write-defense-chain:guard-stale-write</c> 的工厂。</summary>
+internal sealed class WriteGuardStaleWriteStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 guard-stale-write 步骤。</summary>
+    public WriteGuardStaleWriteStepNodeFactory() : base("guard-stale-write") { }
+}
+
+/// <summary>节点 <c>write-defense-chain:backup-before-write</c> 的工厂。</summary>
+internal sealed class WriteBackupBeforeWriteStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 backup-before-write 步骤。</summary>
+    public WriteBackupBeforeWriteStepNodeFactory() : base("backup-before-write") { }
+}
+
+/// <summary>
 /// 命令分发分类节点工厂基类 —— <c>command-dispatch</c> 的 15 个节点由 <see cref="ChatCommandCategory"/>
 /// 派生，节点 id 是 <c>{分类显示值}-command</c>。三个元素（id/枚举/命令集合）必须同源，
 /// 所以一个类只钉住一个枚举值。

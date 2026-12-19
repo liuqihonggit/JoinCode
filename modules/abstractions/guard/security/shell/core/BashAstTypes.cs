@@ -25,6 +25,11 @@ public sealed record BashRedirectInfo(string Op, string Target, int? Fd = null);
 /// 统一 CodeIndex 和 Guard 的重复定义
 /// </summary>
 public abstract record BashAstSecurityResult {
+    /// <summary>命中规则 id（预检层来自 bash_security_rules.yml）。</summary>
+    public string? RuleId { get; init; }
+
+    /// <summary>命中规则所在层（precheck/regex/semantic）。</summary>
+    public string? Layer { get; init; }
     /// <summary>命令可静态分析，提取出简单命令列表</summary>
     public sealed record Simple(BashSimpleCommandInfo[] Commands) : BashAstSecurityResult;
 

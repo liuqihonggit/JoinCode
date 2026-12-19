@@ -24,15 +24,13 @@ public partial class FileToolHandlers {
             // 对每个目标文件并行跑防御链，任一拒绝即整体拒绝
             var defenses = await Task.WhenAll(
                 targetPaths.Select(async path => {
-                    var safety = await _writeDefense
-                        .Begin(path, patch, FileOperationType.Edit, "patching")
-                        .Then(_writeDefense.RejectUncPath)           // UNC 路径拒绝
-                        .Then(_writeDefense.ResolveSandboxAsync)     // 沙箱路径解析
-                        .Then(_writeDefense.CheckTeamMemSecrets)     // 团队密钥检测（patch 内容可能含密钥）
-                        .Then(_writeDefense.RequireReadBeforeWrite)  // 写前读校验
-                        .Then(_writeDefense.GuardStaleWriteAsync)    // 脏写保护
-                        .Then(_writeDefense.BackupBeforeWriteAsync)  // 写前备份
-                        .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+                    var safety = await _writeDefense.ExecuteChainAsync(
+                        WriteDefenseOperation.FilePatch,
+                        path,
+                        patch,
+                        FileOperationType.Edit,
+                        "patching",
+                        ct: cancellationToken).ConfigureAwait(false);
                     return (Path: path, Safety: safety);
                 })).ConfigureAwait(false);
 

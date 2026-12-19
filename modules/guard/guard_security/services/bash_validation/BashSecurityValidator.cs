@@ -27,7 +27,9 @@ public sealed partial class BashSecurityValidator : ServiceEntity, IBashSecurity
                 return new BashSecurityResult(false,
                     semanticResult.CheckId,
                     semanticResult.Reason,
-                    false);
+                    false,
+                    semanticResult.CheckId?.ToString(),
+                    "semantic");
             }
 
             return new BashSecurityResult(true);
@@ -40,9 +42,24 @@ public sealed partial class BashSecurityValidator : ServiceEntity, IBashSecurity
             }
 
             var result = item.Validate(command);
-            if (!result.IsSafe) return result;
+            if (!result.IsSafe) return result with { RuleId = ToRuleId(item.CheckId), Layer = "regex" };
         }
 
         return new BashSecurityResult(true);
+    }
+
+    private static string ToRuleId(BashSecurityCheckId id) {
+        var name = id.ToString();
+        var sb = new StringBuilder(name.Length + 8);
+        for (var i = 0; i < name.Length; i++) {
+            var c = name[i];
+            if (char.IsUpper(c)) {
+                if (i > 0) sb.Append('-');
+                sb.Append(char.ToLowerInvariant(c));
+            } else {
+                sb.Append(c);
+            }
+        }
+        return sb.ToString();
     }
 }

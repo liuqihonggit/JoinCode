@@ -58,6 +58,7 @@
   <ItemGroup>
     <!-- 代码安全验证规则（危险模式/允许命名空间/Shell 与 C# 起始标记） — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/code_security_validation.yml" LogicalName="JoinCode.Guard.code_security_validation.yml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/permission_decision_matrix.yml" LogicalName="JoinCode.Guard.permission_decision_matrix.yml" />
   </ItemGroup>
 
   <ItemGroup>

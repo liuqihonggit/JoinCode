@@ -10,6 +10,12 @@ public sealed record PsSecurityResult : ShellPermissionCheckResult {
     /// <summary>获取决策原因。</summary>
     public string? DecisionReason { get; init; }
 
+    /// <summary>命中的安全规则 id（Ask/Deny 时非空）。</summary>
+    public string? MatchedRuleId { get; init; }
+
+    /// <summary>按顺序已执行过的规则 id 轨迹。</summary>
+    public IReadOnlyList<string> RuleTrace { get; init; } = [];
+
     /// <summary>构造默认实例。</summary>
     public PsSecurityResult() : base(PermissionBehavior.Passthrough) { }
 

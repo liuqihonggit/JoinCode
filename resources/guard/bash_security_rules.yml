@@ -1,0 +1,32 @@
+# Bash 安全规则统一清单 — 层归属、顺序、消息与开关只改这里。
+# 预检层与正则层保留纵深分层；实现仍在 C# 命名注册表。加载器：BashSecurityRuleManifest.cs
+version: 1
+layers:
+  precheck:
+    - { id: control-characters, check_id: ControlCharacters, order: 10, node_type: CONTROL_CHAR, message: "命令包含控制字符", enabled: true }
+    - { id: unicode-whitespace, check_id: UnicodeWhitespace, order: 20, node_type: UNICODE_WS, message: "命令包含Unicode空白字符", enabled: true }
+    - { id: backslash-escaped-whitespace, check_id: BackslashEscapedWhitespace, order: 30, node_type: BACKSLASH_WS, message: "命令包含反斜杠转义空白", enabled: true }
+    - { id: zsh-tilde-bracket, check_id: ZshDangerousCommands, order: 40, node_type: ZSH_TILDE_BRACKET, message: "命令包含Zsh动态目录语法 ~[", enabled: true }
+    - { id: zsh-equals-expansion, check_id: ZshDangerousCommands, order: 50, node_type: ZSH_EQUALS_EXPANSION, message: "命令包含Zsh等号展开 =cmd", enabled: true }
+    - { id: brace-with-quote, check_id: BraceExpansion, order: 60, node_type: BRACE_WITH_QUOTE, message: "命令包含花括号+引号混淆", enabled: true }
+  regex:
+    - { id: control-characters, check_id: ControlCharacters, order: 10, message: "命令包含非打印控制字符，可能用于绕过安全检查", enabled: true }
+    - { id: incomplete-commands, check_id: IncompleteCommands, order: 20, message: "命令可能是不完整片段", enabled: true }
+    - { id: command-substitution, check_id: CommandSubstitution, order: 30, message: "命令包含命令替换", enabled: true }
+    - { id: ifs-injection, check_id: IfsInjection, order: 40, message: "命令包含IFS变量使用，可能绕过安全验证", enabled: true }
+    - { id: proc-environ-access, check_id: ProcEnvironAccess, order: 50, message: "命令访问 /proc/*/environ，可能暴露敏感环境变量", enabled: true }
+    - { id: zsh-dangerous-commands, check_id: ZshDangerousCommands, order: 60, message: "命令使用Zsh特有命令，可能绕过安全检查", enabled: true }
+    - { id: backslash-escaped-whitespace, check_id: BackslashEscapedWhitespace, order: 70, message: "命令包含反斜杠转义空白，可能改变命令解析", enabled: true }
+    - { id: backslash-escaped-operators, check_id: BackslashEscapedOperators, order: 80, message: "命令包含反斜杠转义操作符（;|&<>），可能隐藏命令结构", enabled: true }
+    - { id: unicode-whitespace, check_id: UnicodeWhitespace, order: 90, message: "命令包含Unicode空白字符，可能导致解析不一致", enabled: true }
+    - { id: brace-expansion, check_id: BraceExpansion, order: 100, message: "命令包含花括号展开，可能改变命令解析", enabled: true }
+    - { id: obfuscated-flags, check_id: ObfuscatedFlags, order: 110, message: "命令包含混淆标志，可能绕过安全检查", enabled: true }
+    - { id: shell-metacharacters, check_id: ShellMetacharacters, order: 120, message: "命令包含Shell元字符", enabled: true }
+    - { id: dangerous-variables, check_id: DangerousVariables, order: 130, message: "命令包含危险变量上下文", enabled: true }
+    - { id: mid-word-hash, check_id: MidWordHash, order: 140, message: "命令包含词中井号", enabled: true }
+    - { id: git-commit-substitution, check_id: GitCommitSubstitution, order: 150, message: "git commit消息包含命令替换", enabled: true }
+    - { id: newlines, check_id: Newlines, order: 160, message: "命令包含换行符，可能分隔多个命令", enabled: true }
+    - { id: input-redirection, check_id: InputRedirection, order: 170, message: "命令包含重定向，可能读写任意文件", enabled: true }
+    - { id: comment-quote-desync, check_id: CommentQuoteDesync, order: 180, message: "命令包含注释中引号，可能导致引号追踪失同步", enabled: true }
+    - { id: quoted-newline, check_id: QuotedNewline, order: 190, message: "命令包含引号内换行+井号，可能隐藏参数", enabled: true }
+    - { id: malformed-token-injection, check_id: MalformedTokenInjection, order: 200, message: "命令包含畸形Token+命令分隔符，可能被误解析", enabled: true }

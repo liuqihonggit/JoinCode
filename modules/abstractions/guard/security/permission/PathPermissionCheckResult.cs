@@ -19,6 +19,16 @@ public sealed class PathPermissionCheckResult {
     /// </summary>
     public PathPermissionRule? MatchedRule { get; }
 
+    /// <summary>命中的策略 id（例如 working-directory / read-deny-override）。</summary>
+    public string? PolicyId { get; private set; }
+
+    /// <summary>按顺序已执行过的策略 id 轨迹（含命中并停止的策略）。</summary>
+    public IReadOnlyList<string> PolicyTrace { get; private set; } = [];
+
+    /// <summary>附加策略轨迹 — 返回新结果，不改变原决策。</summary>
+    public PathPermissionCheckResult WithPolicy(string policyId, IReadOnlyList<string> trace) =>
+        new(Decision, Reason, MatchedRule) { PolicyId = policyId, PolicyTrace = trace };
+
     private PathPermissionCheckResult(PermissionBehavior decision, string? reason, PathPermissionRule? matchedRule) {
         Decision = decision;
         Reason = reason;

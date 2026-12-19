@@ -8,8 +8,7 @@ public static partial class SedValidation {
         // -ew, -eW, -ee: -e 标志与危险命令
         // -we, -wE: -w 标志与执行命令
         var lower = token.ToLowerInvariant();
-        return lower.Contains("ew") || lower.Contains("ee")
-            || lower.Contains("we");
+        return SedValidationRules.Default.DangerousFlagCombos.Any(c => lower.Contains(c, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -80,13 +79,7 @@ public static partial class SedValidation {
         var eqIdx = token.IndexOf('=');
         var flag = eqIdx >= 0 ? token[..eqIdx] : token;
 
-        return flag is "-n" or "--quiet" or "--silent"
-            or "-E" or "--regexp-extended" or "-r"
-            or "-z" or "--null-data" or "--zero-terminated"
-            or "--posix"
-            or "-e" or "--expression"
-            or "-f" or "--file"
-            or "--help" or "--version";
+        return SedValidationRules.Default.SafePrintFlags.Contains(flag);
     }
 
     /// <summary>
@@ -158,8 +151,9 @@ public static partial class SedValidation {
             return false;
         }
 
-        // 只允许 / 作为分隔符
-        if (expr.Length < 2 || expr[1] != '/') {
+        // 只允许 / 作为分隔符（来源 sed_validation.yml）
+        var rules = SedValidationRules.Default;
+        if (expr.Length < 2 || expr[1].ToString() != rules.SubstitutionDelimiter) {
             return false;
         }
 
@@ -254,22 +248,18 @@ public static partial class SedValidation {
             return true;
         }
 
+        var rules = SedValidationRules.Default;
         var hasDigit = false;
         foreach (var c in flags) {
-            switch (c) {
-                case 'g' or 'p' or 'i' or 'I' or 'm' or 'M':
-                break;
-                case '1' or '2' or '3' or '4' or '5' or '6' or '7' or '8' or '9':
-                if (hasDigit) {
-                    return false; // 只允许一个数字
-                }
+            var ch = c.ToString();
+            if (rules.SafeSubstitutionFlags.Contains(ch)) continue;
+            if (rules.SafeSubstitutionDigits.Contains(ch)) {
+                if (hasDigit) return false;
                 hasDigit = true;
-                break;
-                default:
-                return false; // 未知标志
+                continue;
             }
+            return false;
         }
-
         return true;
     }
 
@@ -380,7 +370,7 @@ public static partial class SedValidation {
 
         // 检查替换标志中是否有 w/W/e/E
         foreach (var c in parseResult.Flags) {
-            if (c is 'w' or 'W' or 'e' or 'E') {
+            if (SedValidationRules.Default.DangerousSubstitutionFlags.Contains(c.ToString())) {
                 return true;
             }
         }

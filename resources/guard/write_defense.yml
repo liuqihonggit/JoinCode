@@ -1,0 +1,83 @@
+# 写入防御操作 → 步骤集合规则（DSG062 P1-1 / TASK317）
+# 步骤执行顺序由 resources/profiles/base/guard.yaml 的 write-defense-chain 消费点决定；
+# 本文件只声明每个操作应包含哪些步骤（缺项/未知步骤/空集合一律 fail-closed 抛错）。
+version: 1
+operations:
+  file-write:
+    steps:
+      - reject-unc-path
+      - resolve-sandbox
+      - check-team-mem-secrets
+      - require-read-before-write
+      - guard-stale-write
+      - backup-before-write
+  file-edit:
+    steps:
+      - reject-unc-path
+      - reject-notebook-edit
+      - reject-identical-strings
+      - resolve-sandbox
+      - check-team-mem-secrets
+      - validate-settings-edit
+      - validate-keyword-sections-edit
+      - validate-doctor-agent-edit
+      - require-read-before-write
+      - guard-stale-write
+      - backup-before-write
+  file-edit-regex:
+    steps:
+      - reject-unc-path
+      - reject-notebook-edit
+      - resolve-sandbox
+      - check-team-mem-secrets
+      - require-read-before-write
+      - guard-stale-write
+      - backup-before-write
+  file-insert-lines:
+    steps:
+      - reject-unc-path
+      - reject-notebook-edit
+      - resolve-sandbox
+      - check-team-mem-secrets
+      - require-read-before-write
+      - guard-stale-write
+      - backup-before-write
+  file-delete-lines:
+    steps:
+      - reject-unc-path
+      - reject-notebook-edit
+      - resolve-sandbox
+      - require-read-before-write
+      - guard-stale-write
+      - backup-before-write
+  file-batch-edit:
+    steps:
+      - reject-unc-path
+      - reject-notebook-edit
+      - resolve-sandbox
+      - check-team-mem-secrets
+      - require-read-before-write
+      - guard-stale-write
+      - backup-before-write
+  file-patch:
+    steps:
+      - reject-unc-path
+      - resolve-sandbox
+      - check-team-mem-secrets
+      - require-read-before-write
+      - guard-stale-write
+      - backup-before-write
+  file-delete:
+    steps:
+      - reject-unc-path
+      - resolve-sandbox
+  file-delete-backup:
+    steps:
+      - backup-before-write
+  skill-file-replace:
+    steps:
+      - check-team-mem-secrets
+      - backup-before-write
+  skill-file-delete:
+    steps:
+      - backup-before-write

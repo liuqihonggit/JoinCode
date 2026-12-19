@@ -1,0 +1,68 @@
+# sed 安全验证允许表/危险表 — guard 运行时只读；数据只改这里。
+version: 1
+allowed_commands:
+  - sed
+safe_print_flags:
+  - -n
+  - --quiet
+  - --silent
+  - -E
+  - --regexp-extended
+  - -r
+  - -z
+  - --null-data
+  - --zero-terminated
+  - --posix
+  - -e
+  - --expression
+  - -f
+  - --file
+  - --help
+  - --version
+safe_substitution_flags:
+  - g
+  - p
+  - i
+  - I
+  - m
+  - M
+safe_substitution_digits:
+  - "1"
+  - "2"
+  - "3"
+  - "4"
+  - "5"
+  - "6"
+  - "7"
+  - "8"
+  - "9"
+dangerous_flag_combos:
+  - ew
+  - ee
+  - we
+dangerous_chars:
+  - "{"
+  - "}"
+  - "!"
+  - "~"
+dangerous_substitution_flags:
+  - w
+  - W
+  - e
+  - E
+substitution_delimiter: "/"
+backslash_alt_delimiters:
+  - "|"
+  - "#"
+  - "%"
+  - "@"
+  - "!"
+  - "^"
+  - "&"
+  - "*"
+  - "+"
+  - "?"
+  - ":"
+  - ","
+  - ";"
+  - "="

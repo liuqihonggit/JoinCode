@@ -72,6 +72,7 @@ public sealed record FlushSentinelCmd(TaskCompletionSource Tcs) : IToolHealthCom
 /// 设计原则：永远不禁用工具，连续失败只注入提示词提醒LLM换策略
 /// </summary>
 public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, IToolHealthMonitor, IDisposable {
+    private readonly ToolHealthPolicy _policy = ToolHealthPolicy.Default;
     private readonly ILogger<ToolHealthMonitor>? _logger;
     private readonly IFileSystem _fs;
     private readonly ToolScoreConfig _config;
@@ -340,15 +341,28 @@ public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, ITo
         }
     }
 
+    private ToolHealthRecord ApplyTransition(ToolHealthRecord updated, ToolHealthEvent evt, string toolName) {
+        if (!Enum.IsDefined(evt)) {
+            Diag.WriteLine($"[TOOL-HEALTH] 非法事件 {evt} 被拒绝：{toolName} 保留原状态 {updated.State}");
+            return updated;
+        }
+        var next = _policy.DeriveState(updated);
+        if (next != updated.State) {
+            _logger?.LogInformation("[ToolHealth] 工具 {ToolName} 状态迁移 {From} -> {To} (事件 {Event})", toolName, updated.State, next, evt);
+            Diag.WriteLine($"[TOOL-HEALTH] {toolName}: {updated.State} -> {next} ({evt})");
+        }
+        return updated with { State = next };
+    }
+
     private void HandleRecordSuccess(RecordSuccessCmd success) {
         var record = GetOrCreate(success.ToolName);
-        var updated = record with {
+        var updated = ApplyTransition(record with {
             Score = Math.Clamp(record.Score + _config.SuccessDelta, _config.ScoreMin, _config.ScoreMax),
             SuccessCount = record.SuccessCount + 1,
             ConsecutiveFailures = 0,
             LastAdjusted = DateTime.UtcNow,
             LastErrorMessage = null,
-        };
+        }, ToolHealthEvent.Success, success.ToolName);
         _records = _records.SetItem(success.ToolName, updated);
         RegisterInFlight(SaveToDiskAsync());
         success.Tcs.TrySetResult(updated);
@@ -356,13 +370,13 @@ public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, ITo
 
     private void HandleRecordFailure(RecordFailureCmd failure) {
         var record = GetOrCreate(failure.ToolName);
-        var updated = record with {
+        var updated = ApplyTransition(record with {
             Score = Math.Clamp(record.Score + _config.FailDelta, _config.ScoreMin, _config.ScoreMax),
             FailCount = record.FailCount + 1,
             ConsecutiveFailures = record.ConsecutiveFailures + 1,
             LastAdjusted = DateTime.UtcNow,
             LastErrorMessage = failure.ErrorMessage,
-        };
+        }, ToolHealthEvent.Failure, failure.ToolName);
         _records = _records.SetItem(failure.ToolName, updated);
         if (updated.ConsecutiveFailures >= _config.WarningThreshold) {
             _logger?.LogWarning("工具 {ToolName} 连续失败 {Count} 次，评分 {Score}，将在下次调用时注入提示词",
@@ -374,12 +388,12 @@ public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, ITo
 
     private void HandleReset(ResetToolCmd reset) {
         if (_records.TryGetValue(reset.ToolName, out var record)) {
-            _records = _records.SetItem(reset.ToolName, record with {
+            _records = _records.SetItem(reset.ToolName, ApplyTransition(record with {
                 Score = 0,
                 ConsecutiveFailures = 0,
                 IsEnabled = true,
                 LastAdjusted = DateTime.UtcNow,
-            });
+            }, ToolHealthEvent.Reset, reset.ToolName));
             RegisterInFlight(SaveToDiskAsync());
         }
         reset.Tcs.TrySetResult();
@@ -387,7 +401,7 @@ public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, ITo
 
     private void HandleBoost(BoostToolCmd boost) {
         var record = GetOrCreate(boost.ToolName);
-        var updated = record with { BoostScore = boost.BoostScore, BoostExpiry = boost.Expiry };
+        var updated = ApplyTransition(record with { BoostScore = boost.BoostScore, BoostExpiry = boost.Expiry }, ToolHealthEvent.Boost, boost.ToolName);
         _records = _records.SetItem(boost.ToolName, updated);
         _logger?.LogInformation("工具 {ToolName} 已主动加热 +{Boost}，过期时间 {Expiry:O}",
             boost.ToolName, boost.BoostScore, boost.Expiry);
@@ -401,7 +415,7 @@ public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, ITo
         foreach (var (toolName, record) in records) {
             if (record.Score >= heat.ColdThreshold) continue;
             if (record.IsBoostActive) continue;
-            records = records.SetItem(toolName, record with { BoostScore = heat.BoostScore, BoostExpiry = heat.Expiry });
+            records = records.SetItem(toolName, ApplyTransition(record with { BoostScore = heat.BoostScore, BoostExpiry = heat.Expiry }, ToolHealthEvent.Boost, toolName));
             heatedCount++;
         }
         _records = records;
@@ -459,14 +473,15 @@ public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, ITo
 
             var decay = (int)Math.Floor(idleHours * _config.DecayRatePerHour * _config.DecayRecoveryScore);
             if (record.Score < 0 && decay > 0) {
-                records = records.SetItem(toolName, record with { Score = Math.Min(0, record.Score + decay) });
+                records = records.SetItem(toolName, ApplyTransition(record with { Score = Math.Min(0, record.Score + decay) }, ToolHealthEvent.Decay, toolName));
             }
         }
 
         var expiryNow = DateTime.UtcNow;
         foreach (var (toolName, record) in records) {
             if (record.BoostExpiry is { } expiry && expiryNow >= expiry) {
-                records = records.SetItem(toolName, record with { BoostScore = 0, BoostExpiry = null });
+                var expired = record with { BoostScore = 0, BoostExpiry = null };
+                records = records.SetItem(toolName, ApplyTransition(expired, ToolHealthEvent.BoostExpired, toolName));
             }
         }
 
@@ -484,7 +499,8 @@ public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, ITo
 
             while (true) {
                 var current = _records;
-                var updated = current.SetItems(data);
+                var upgraded = data.ToDictionary(kv => kv.Key, kv => kv.Value with { State = _policy.DeriveState(kv.Value) }, StringComparer.OrdinalIgnoreCase);
+                var updated = current.SetItems(upgraded);
                 if (Interlocked.CompareExchange(ref _records, updated, current) == current) break;
             }
         } catch (Exception ex) {

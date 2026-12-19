@@ -1,0 +1,43 @@
+# 权限模式 × 危险等级决策矩阵（DSG062 P1-3 / TASK317）
+# 唯一来源：HandleRisks 与删除流程的常规分派都读这里；Bypass 黑灯红线保持独立硬规则。
+# action: allow（放行并审计）| ask（待确认）| deny（拒绝）| audit_only（自动执行并审计）
+# audit_result: 写入 CommandExecutionAuditEntry.Result 的结果标签
+# 缺模式/缺等级/未知键/非法动作一律严格加载失败（fail-closed）。
+version: 1
+risk_actions:
+  auto:
+    safe: { action: allow, audit_result: Allowed }
+    unknown: { action: deny, audit_result: Rejected }
+    light: { action: deny, audit_result: Rejected }
+    execution: { action: deny, audit_result: Rejected }
+    dangerous: { action: deny, audit_result: Rejected }
+  ask:
+    safe: { action: ask, audit_result: PendingConfirmation }
+    unknown: { action: ask, audit_result: PendingConfirmation }
+    light: { action: ask, audit_result: PendingConfirmation }
+    execution: { action: ask, audit_result: PendingConfirmation }
+    dangerous: { action: deny, audit_result: Rejected }
+  plan:
+    safe: { action: allow, audit_result: Allowed }
+    unknown: { action: deny, audit_result: Rejected }
+    light: { action: allow, audit_result: Allowed }
+    execution: { action: deny, audit_result: Rejected }
+    dangerous: { action: deny, audit_result: Rejected }
+  unattended:
+    safe: { action: allow, audit_result: Allowed }
+    unknown: { action: audit_only, audit_result: AutoExecuted }
+    light: { action: audit_only, audit_result: AutoExecuted }
+    execution: { action: audit_only, audit_result: AutoExecuted }
+    dangerous: { action: deny, audit_result: Rejected }
+  bypass:
+    safe: { action: allow, audit_result: Bypassed }
+    unknown: { action: allow, audit_result: Bypassed }
+    light: { action: allow, audit_result: Bypassed }
+    execution: { action: allow, audit_result: Bypassed }
+    dangerous: { action: deny, audit_result: Rejected }
+delete_actions:
+  auto: { action: deny, audit_result: Rejected }
+  ask: { action: ask, audit_result: PendingConfirmation }
+  plan: { action: deny, audit_result: Rejected }
+  unattended: { action: deny, audit_result: Rejected }
+  bypass: { action: deny, audit_result: Rejected }

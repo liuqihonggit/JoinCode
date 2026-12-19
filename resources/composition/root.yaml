@@ -35,6 +35,7 @@ consumers:
   command-guard-chain: guard
   tool-fix-chain: guard
   bash-defense-chain: guard
+  write-defense-chain: guard
   sandbox-providers: provider
   llm-providers: provider
   agent-roles: role

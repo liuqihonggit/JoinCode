@@ -131,81 +131,11 @@ public sealed partial class PathPermissionChecker : ServiceEntity, IPathPermissi
     /// </summary>
     public PathPermissionCheckResult CheckReadPermission(string path) {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
-        var fullPath = Path.GetFullPath(path);
-        var normalizedPath = NormalizePath(fullPath);
-
-        var safetyResult = CheckReadPathSafety(normalizedPath, path);
-        if (safetyResult is not null) return safetyResult;
-
-        var ruleOverride = CheckReadRuleOverrides(normalizedPath, path);
-        if (ruleOverride is not null) return ruleOverride;
-
-        // 步骤5: 编辑权限隐含读取权限 — 对齐 TS: edit access implies read access
-        // 调用完整 CheckWritePermission 决策链，而非仅检查 Edit allow 规则
-        var writeResult = CheckWritePermissionInternal(normalizedPath);
-        if (writeResult.Decision == PermissionBehavior.Allow) {
-            _logger?.LogDebug("读取权限由编辑权限隐含允许");
-            return PathPermissionCheckResult.Allow("编辑权限隐含读取权限");
-        }
-
-        // 步骤6: 工作目录内读取 — 对齐 TS: pathInAllowedWorkingPath
-        if (IsInWorkingDirectory(normalizedPath)) {
-            return PathPermissionCheckResult.Allow("路径在工作目录内");
-        }
-
-        // 步骤7: 内部可读路径白名单 — 对齐 TS: checkReadableInternalPath
-        var internalResult = CheckInternalReadablePath(normalizedPath);
-        if (internalResult is not null)
-            return internalResult;
-
-        // 步骤8: Read allow 规则
-        var allowRule = MatchRule(normalizedPath, PathPermissionToolType.Read, PermissionBehavior.Allow);
-        if (allowRule is not null) {
-            return PathPermissionCheckResult.Allow($"匹配允许规则: {allowRule.Pattern}", allowRule);
-        }
-
-        var existenceResult = CheckExternalPathExistence(normalizedPath, path);
-        if (existenceResult is not null) return existenceResult;
-
-        // 步骤9: 默认 — 工作目录外需要确认
-        return PathPermissionCheckResult.Ask(
-            $"读取路径 {path} 在允许的工作目录之外，需要用户确认。");
+        var normalizedPath = NormalizePath(Path.GetFullPath(path));
+        return ExecuteReadChain(normalizedPath, path);
     }
 
-    private static PathPermissionCheckResult? CheckReadPathSafety(string normalizedPath, string path) {
-        // 步骤1: UNC 路径防御 — 对齐 TS: UNC path detected
-        if (IsUncPath(normalizedPath)) {
-            return PathPermissionCheckResult.Ask(
-                $"读取路径 {path} 是 UNC 路径，可能访问网络资源，需要手动批准。");
-        }
-
-        // 步骤2: 可疑 Windows 路径模式 — 对齐 TS: suspicious Windows path pattern
-        if (SecurityPatterns.HasSuspiciousWindowsPathPattern(normalizedPath)) {
-            return PathPermissionCheckResult.Ask(
-                $"读取路径 {path} 包含可疑的 Windows 路径模式，需要手动验证。");
-        }
-        return null;
-    }
-
-    private PathPermissionCheckResult? CheckReadRuleOverrides(string normalizedPath, string path) {
-        // 步骤3: Read deny 规则 — 必须在 allow 之前，防止显式 deny 被隐式 allow 绕过
-        var denyRule = MatchRule(normalizedPath, PathPermissionToolType.Read, PermissionBehavior.Deny);
-        if (denyRule is not null) {
-            _logger?.LogDebug("读取权限被 deny 规则拒绝: {Pattern}", denyRule.Pattern);
-            return PathPermissionCheckResult.Deny(
-                $"读取 {path} 的权限已被拒绝。", denyRule);
-        }
-
-        // 步骤4: Read ask 规则 — 必须在隐式 allow 之前
-        var askRule = MatchRule(normalizedPath, PathPermissionToolType.Read, PermissionBehavior.Ask);
-        if (askRule is not null) {
-            return PathPermissionCheckResult.Ask(
-                $"读取路径 {path} 需要用户确认。", askRule);
-        }
-        return null;
-    }
-
+    
     private PathPermissionCheckResult? CheckExternalPathExistence(string normalizedPath, string path) {
         // 步骤8.5: 路径存在性检查 — 工作目录外读取路径不存在时直接报错(Invalid),不拦截等候用户确认
         // 防止 LLM 输出乱码/错误路径时触发 Ask 面板,应直接报错给 AI
@@ -241,48 +171,7 @@ public sealed partial class PathPermissionChecker : ServiceEntity, IPathPermissi
     /// <summary>
     /// 写入权限检查内部实现 — 接受已规范化的路径
     /// </summary>
-    private PathPermissionCheckResult CheckWritePermissionInternal(string normalizedPath) {
-        // 步骤1: UNC 路径防御
-        if (IsUncPath(normalizedPath)) {
-            return PathPermissionCheckResult.Ask(
-                "写入路径是 UNC 路径，可能访问网络资源，需要手动批准。");
-        }
-
-        // 步骤2: 可疑 Windows 路径模式
-        if (SecurityPatterns.HasSuspiciousWindowsPathPattern(normalizedPath)) {
-            return PathPermissionCheckResult.Ask(
-                "写入路径包含可疑的 Windows 路径模式，需要手动验证。");
-        }
-
-        // 步骤3: Edit deny 规则
-        var denyRule = MatchRule(normalizedPath, PathPermissionToolType.Edit, PermissionBehavior.Deny);
-        if (denyRule is not null) {
-            return PathPermissionCheckResult.Deny(
-                "写入权限已被拒绝。", denyRule);
-        }
-
-        // 步骤4: Edit ask 规则
-        var askRule = MatchRule(normalizedPath, PathPermissionToolType.Edit, PermissionBehavior.Ask);
-        if (askRule is not null) {
-            return PathPermissionCheckResult.Ask(
-                "写入路径需要用户确认。", askRule);
-        }
-
-        // 步骤5: 工作目录内写入
-        if (IsInWorkingDirectory(normalizedPath)) {
-            return PathPermissionCheckResult.Allow("路径在工作目录内");
-        }
-
-        // 步骤6: Edit allow 规则
-        var allowRule = MatchRule(normalizedPath, PathPermissionToolType.Edit, PermissionBehavior.Allow);
-        if (allowRule is not null) {
-            return PathPermissionCheckResult.Allow($"匹配允许规则: {allowRule.Pattern}", allowRule);
-        }
-
-        // 步骤7: 默认 — 工作目录外需要确认
-        return PathPermissionCheckResult.Ask(
-            "写入路径在允许的工作目录之外，需要用户确认。");
-    }
+    private PathPermissionCheckResult CheckWritePermissionInternal(string normalizedPath) => ExecuteWriteChain(normalizedPath);
 
     /// <summary>
     /// 获取 Read deny 规则的排除模式 — 对齐 TS getFileReadIgnorePatterns
@@ -425,48 +314,12 @@ public sealed partial class PathPermissionChecker : ServiceEntity, IPathPermissi
     /// 所有路径检查使用 IsPathUnderDirectory 确保路径段边界
     /// </summary>
     private PathPermissionCheckResult? CheckInternalReadablePath(string normalizedPath) {
-        // Session memory: ~/.jcc/projects/{cwd}/
-        var projectsDir = Path.Combine(_appDataRoot, "projects");
-        if (IsPathUnderDirectory(normalizedPath, projectsDir)) {
-            return PathPermissionCheckResult.Allow("项目目录文件允许读取");
+        foreach (var dir in PathPermissionPolicyData.Default.InternalReadableDirs) {
+            var directory = Path.Combine(_appDataRoot, dir.RelativePath);
+            if (IsPathUnderDirectory(normalizedPath, directory)) {
+                return PathPermissionCheckResult.Allow(dir.Reason);
+            }
         }
-
-        // Tasks: ~/.jcc/tasks/
-        var tasksDir = Path.Combine(_appDataRoot, AppDataConstants.TasksFolderName);
-        if (IsPathUnderDirectory(normalizedPath, tasksDir)) {
-            return PathPermissionCheckResult.Allow("任务文件允许读取");
-        }
-
-        // Teams: ~/.jcc/teams/
-        var teamsDir = Path.Combine(_appDataRoot, AppDataConstants.TeamsFolderName);
-        if (IsPathUnderDirectory(normalizedPath, teamsDir)) {
-            return PathPermissionCheckResult.Allow("团队文件允许读取");
-        }
-
-        // Plans: ~/.jcc/plans/
-        var plansDir = Path.Combine(_appDataRoot, AppDataConstants.PlansFolderName);
-        if (IsPathUnderDirectory(normalizedPath, plansDir)) {
-            return PathPermissionCheckResult.Allow("计划文件允许读取");
-        }
-
-        // Tool results: ~/.jcc/tool-results/ — 对齐 TS: Read tool auto-allows tool-results dir
-        var toolResultsDir = Path.Combine(_appDataRoot, AppDataConstants.ToolResultsFolderName);
-        if (IsPathUnderDirectory(normalizedPath, toolResultsDir)) {
-            return PathPermissionCheckResult.Allow("工具结果文件允许读取");
-        }
-
-        // Sessions: ~/.jcc/sessions/
-        var sessionsDir = Path.Combine(_appDataRoot, AppDataConstants.SessionsFolderName);
-        if (IsPathUnderDirectory(normalizedPath, sessionsDir)) {
-            return PathPermissionCheckResult.Allow("会话文件允许读取");
-        }
-
-        // Memdir: ~/.jcc/memdir/
-        var memdirPath = Path.Combine(_appDataRoot, "memdir");
-        if (IsPathUnderDirectory(normalizedPath, memdirPath)) {
-            return PathPermissionCheckResult.Allow("记忆文件允许读取");
-        }
-
         return null; // passthrough
     }
 

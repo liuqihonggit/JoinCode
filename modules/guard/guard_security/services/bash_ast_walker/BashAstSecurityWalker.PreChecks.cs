@@ -4,12 +4,12 @@ public sealed partial class BashAstSecurityWalker {
     private static BashAstSecurityResult? RunPreChecks(string command) {
         foreach (var item in BashPreCheckRegistry.All) {
             if (item.IsMatch(command))
-                return new BashAstSecurityResult.TooComplex(item.Message, item.NodeType);
+                return new BashAstSecurityResult.TooComplex(item.Message, item.NodeType) { RuleId = item.RuleId, Layer = "precheck" };
         }
 
         var masked = MaskBracesInQuotedContexts(command);
         if (BashSecurityRegex.BraceWithQuoteRegex().IsMatch(masked))
-            return new BashAstSecurityResult.TooComplex("命令包含花括号+引号混淆", "BRACE_WITH_QUOTE");
+            return new BashAstSecurityResult.TooComplex("命令包含花括号+引号混淆", "BRACE_WITH_QUOTE") { RuleId = "brace-with-quote", Layer = "precheck" };
 
         return null;
     }

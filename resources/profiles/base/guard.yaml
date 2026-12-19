@@ -56,6 +56,35 @@ consumers:
       - id: argv-hash
         priority: 100
 
+  # DSG062 P1-1 / TASK317：写入防御链 — 步骤集合由 resources/guard/write_defense.yml 按操作声明，
+  # 执行顺序唯一来源是这里（priority 降序 = 先执行，首个非 null 即短路）。
+  # 此前 6 处工具调用方各自手写 .Then(...) 拼链，顺序与包含关系散落在 C# 里。
+  write-defense-chain:
+    contract: guard
+    nodes:
+      - id: reject-unc-path
+        priority: 1100
+      - id: reject-notebook-edit
+        priority: 1000
+      - id: reject-identical-strings
+        priority: 900
+      - id: resolve-sandbox
+        priority: 800
+      - id: check-team-mem-secrets
+        priority: 700
+      - id: validate-settings-edit
+        priority: 600
+      - id: validate-keyword-sections-edit
+        priority: 500
+      - id: validate-doctor-agent-edit
+        priority: 400
+      - id: require-read-before-write
+        priority: 300
+      - id: guard-stale-write
+        priority: 200
+      - id: backup-before-write
+        priority: 100
+
   # TASK100 S2c：沙箱提供器（contract: provider — 同协议内互斥，按 priority 降序 = 降级时先试）。
   # 这里只是「偏好顺序」；本平台不可用的实现会被 SandboxManager 按 IsAvailable 过滤掉，
   # 所以一份清单可以跨平台通用（Windows 上 bubblewrap 不可用 → 实际顺序 process > soft）。

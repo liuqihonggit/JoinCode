@@ -1,0 +1,44 @@
+# 路径权限内建策略链与内部可读目录 — guard 运行时只读；顺序与目录只改这里。
+# 用户规则仍来自 PermissionConfig，不混入此文件。加载器：PathPermissionPolicyData.cs
+version: 1
+read_chain:
+  - unc-path
+  - suspicious-windows-path
+  - read-deny-override
+  - read-ask-override
+  - write-implies-read
+  - working-directory
+  - internal-readable-dirs
+  - read-allow-rule
+  - external-path-existence
+  - default-ask
+write_chain:
+  - unc-path
+  - suspicious-windows-path
+  - edit-deny-override
+  - edit-ask-override
+  - working-directory
+  - edit-allow-rule
+  - default-ask
+internal_readable_dirs:
+  - id: projects
+    relative_path: projects
+    reason: 项目目录文件允许读取
+  - id: tasks
+    relative_path: tasks
+    reason: 任务文件允许读取
+  - id: teams
+    relative_path: teams
+    reason: 团队文件允许读取
+  - id: plans
+    relative_path: plans
+    reason: 计划文件允许读取
+  - id: tool-results
+    relative_path: tool-results
+    reason: 工具结果文件允许读取
+  - id: sessions
+    relative_path: sessions
+    reason: 会话文件允许读取
+  - id: memdir
+    relative_path: memdir
+    reason: 记忆文件允许读取

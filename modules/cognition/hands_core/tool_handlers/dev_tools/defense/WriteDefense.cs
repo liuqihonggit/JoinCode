@@ -40,12 +40,13 @@ public delegate ValueTask<ToolResult?> WriteDefenseStepAsync(
     WriteDefenseContext ctx, CancellationToken ct);
 
 /// <summary>
-/// 写入防御链构建器 — 链式追加防御步骤，<see cref="ExecuteAsync"/> 顺序执行任一短路。
-/// 所有写入/编辑类工具统一通过 <c>WriteDefense.Begin(...).Then(...).ExecuteAsync(ct)</c> 编排安全防御。
+/// 写入防御链构建器 — 链式追加有名防御步骤，<see cref="ExecuteAsync"/> 顺序执行任一短路。
+/// 所有写入/编辑类工具统一通过 <see cref="WriteDefenseService.ExecuteChainAsync"/> 按 profile 消费点顺序执行；
+/// 构建器仍保留给单测与特殊工具手动编排。
 /// </summary>
 public sealed class WriteDefense {
     private readonly WriteDefenseContext _context;
-    private readonly List<WriteDefenseStepAsync> _steps = new();
+    private readonly List<WriteDefenseStep> _steps = new();
 
     private WriteDefense(WriteDefenseContext context) => _context = context;
 
@@ -80,26 +81,64 @@ public sealed class WriteDefense {
     }
 
     /// <summary>
-    /// 追加一个防御步骤。步骤按追加顺序执行，任一返回非 null 即短路停止。
+    /// 追加一个带步骤 id 的防御步骤。步骤按追加顺序执行，任一返回非 null 即短路停止。
     /// </summary>
+    /// <param name="stepId">步骤 id（kebab-case，与 profile 消费点节点 id 对齐）。</param>
+    /// <param name="step">步骤委托。</param>
+    public WriteDefense Then(string stepId, WriteDefenseStepAsync step) {
+        ArgumentException.ThrowIfNullOrEmpty(stepId);
+        ArgumentNullException.ThrowIfNull(step);
+        _steps.Add(new WriteDefenseStep(stepId, step));
+        return this;
+    }
+
+    /// <summary>
+    /// 追加一个匿名防御步骤（兼容手写链/单测）；步骤 id 自动编号。
+    /// </summary>
+    /// <param name="step">步骤委托。</param>
     public WriteDefense Then(WriteDefenseStepAsync step) {
-        _steps.Add(step);
+        ArgumentNullException.ThrowIfNull(step);
+        _steps.Add(new WriteDefenseStep($"step-{_steps.Count + 1}", step));
         return this;
     }
 
     /// <summary>
     /// 执行防御链。顺序调用各步骤，任一步骤返回非 null 拒绝结果即短路返回。
-    /// 全部通过则返回 (context, null)。
+    /// 结果携带已执行步骤轨迹与拒绝步骤 id；全部通过则 Rejection 为 null。
     /// </summary>
     public async ValueTask<WriteDefenseOutcome> ExecuteAsync(CancellationToken ct) {
+        var trail = new List<string>(_steps.Count);
         foreach (var step in _steps) {
             ct.ThrowIfCancellationRequested();
-            var rejection = await step(_context, ct).ConfigureAwait(false);
-            if (rejection is not null)
-                return new WriteDefenseOutcome(_context, rejection);
+            trail.Add(step.Id);
+            var rejection = await step.Run(_context, ct).ConfigureAwait(false);
+            if (rejection is not null) {
+                var annotated = AttachTrace(rejection, step.Id, trail);
+                Diag.WriteLine($"[WRITE-DEFENSE] rejected at '{step.Id}', trail: {string.Join(" > ", trail)}");
+                return new WriteDefenseOutcome(_context, annotated) {
+                    RejectedStepId = step.Id,
+                    StepTrail = trail.ToArray(),
+                };
+            }
         }
-        return new WriteDefenseOutcome(_context, null);
+        return new WriteDefenseOutcome(_context, null) {
+            StepTrail = trail.ToArray(),
+        };
     }
+
+    private static ToolResult AttachTrace(ToolResult rejection, string rejectedStepId, IReadOnlyList<string> trail) {
+        var diagnostic = rejection.Diagnostic ?? ToolDiagnostic.Create(
+            "WriteDefenseRejected", "写入防御链拒绝", [], []);
+        var details = new List<DiagnosticDetail>(diagnostic.Details.Count + 2);
+        details.AddRange(diagnostic.Details);
+        details.Add(new DiagnosticDetail("writeDefenseStep", rejectedStepId));
+        details.Add(new DiagnosticDetail("writeDefenseTrail", string.Join(" > ", trail)));
+        return rejection with {
+            Diagnostic = diagnostic with { Details = details },
+        };
+    }
+
+    private sealed record WriteDefenseStep(string Id, WriteDefenseStepAsync Run);
 }
 
 /// <summary>
@@ -107,4 +146,10 @@ public sealed class WriteDefense {
 /// </summary>
 /// <param name="Context">防御上下文。</param>
 /// <param name="Rejection">拒绝结果；null 表示放行。</param>
-public sealed record WriteDefenseOutcome(WriteDefenseContext Context, ToolResult? Rejection);
+public sealed record WriteDefenseOutcome(WriteDefenseContext Context, ToolResult? Rejection) {
+    /// <summary>触发拒绝的步骤 id（全部通过时为 null）。</summary>
+    public string? RejectedStepId { get; init; }
+
+    /// <summary>按执行顺序记录的步骤 id 轨迹（含拒绝步骤，后续未执行步骤不出现）。</summary>
+    public IReadOnlyList<string> StepTrail { get; init; } = Array.Empty<string>();
+}

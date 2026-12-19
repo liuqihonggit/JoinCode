@@ -15,21 +15,17 @@ public partial class FileToolHandlers {
             return validationError;
         }
 
-        // ── 统一写入防御链 — FileEdit 独有校验全部进链按需调用 ──
-        var safety = await _writeDefense
-            .Begin(file_path, new_string, FileOperationType.Edit, "editing", old_string, new_string, replace_all)
-            .Then(_writeDefense.RejectUncPath)              // UNC 路径拒绝（防凭据泄露）
-            .Then(_writeDefense.RejectNotebookEdit)         // .ipynb 拒绝（引导用 NotebookEdit）
-            .Then(_writeDefense.RejectIdenticalStrings)     // old==new 无变化拒绝
-            .Then(_writeDefense.ResolveSandboxAsync)        // 沙箱路径解析
-            .Then(_writeDefense.CheckTeamMemSecrets)        // 团队密钥检测
-            .Then(_writeDefense.ValidateSettingsEditAsync)  // settings 文件合法性校验
-            .Then(_writeDefense.ValidateKeywordSectionsEdit)// keyword-sections.json 权限校验
-            .Then(_writeDefense.ValidateDoctorAgentEdit)    // doctor Agent 路径范围校验
-            .Then(_writeDefense.RequireReadBeforeWrite)     // 写前读校验
-            .Then(_writeDefense.GuardStaleWriteAsync)       // 脏写保护
-            .Then(_writeDefense.BackupBeforeWriteAsync)     // 写前备份
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        // ── 统一写入防御链 — 步骤集合与顺序由 write_defense.yml + profile 消费点决定 ──
+        var safety = await _writeDefense.ExecuteChainAsync(
+            WriteDefenseOperation.FileEdit,
+            file_path,
+            new_string,
+            FileOperationType.Edit,
+            "editing",
+            old_string,
+            new_string,
+            replace_all,
+            cancellationToken).ConfigureAwait(false);
 
         if (safety.Rejection is not null) return safety.Rejection;
         file_path = safety.Context.ResolvedPath;
@@ -129,7 +125,7 @@ public partial class FileToolHandlers {
 
         // ── 统一写入防御链 — replacement 可能含密钥，必须检测 ──
         var (regexRejection, regexResolvedPath) = await RunWriteDefenseAsync(
-            file_path, replacement, FileOperationType.EditRegex, "editing", rejectNotebook: true, checkSecrets: true, cancellationToken).ConfigureAwait(false);
+            file_path, replacement, WriteDefenseOperation.FileEditRegex, FileOperationType.EditRegex, "editing", cancellationToken).ConfigureAwait(false);
         if (regexRejection is not null) return regexRejection;
         file_path = regexResolvedPath;
 
@@ -194,7 +190,7 @@ public partial class FileToolHandlers {
 
         // ── 统一写入防御链 — new_content 可能含密钥，必须检测 ──
         var (insertRejection, insertResolvedPath) = await RunWriteDefenseAsync(
-            file_path, new_content, FileOperationType.InsertLines, "inserting", rejectNotebook: true, checkSecrets: true, cancellationToken).ConfigureAwait(false);
+            file_path, new_content, WriteDefenseOperation.FileInsertLines, FileOperationType.InsertLines, "inserting", cancellationToken).ConfigureAwait(false);
         if (insertRejection is not null) return insertRejection;
         file_path = insertResolvedPath;
 
@@ -259,7 +255,7 @@ public partial class FileToolHandlers {
 
         // ── 统一写入防御链 — 删除行不引入新内容，跳过密钥检测（ContentToCheck=null） ──
         var (deleteRejection, deleteResolvedPath) = await RunWriteDefenseAsync(
-            file_path, null, FileOperationType.DeleteLines, "deleting lines", rejectNotebook: true, checkSecrets: false, cancellationToken).ConfigureAwait(false);
+            file_path, null, WriteDefenseOperation.FileDeleteLines, FileOperationType.DeleteLines, "deleting lines", cancellationToken).ConfigureAwait(false);
         if (deleteRejection is not null) return deleteRejection;
         file_path = deleteResolvedPath;
 
@@ -330,12 +326,16 @@ public partial class FileToolHandlers {
 
         // ── 统一写入防御链 — 对每个文件并行跑防御链，任一拒绝则该文件跳过编辑 ──
         var defenses = await Task.WhenAll(paths.Select(async path => {
-            var safety = await WriteDefense
-                .Begin(path, new_string, FileOperationType.BatchEdit, "batch-editing", old_string, new_string, replace_all)
-                .Then(_writeDefense.RejectUncPath).Then(_writeDefense.RejectNotebookEdit)
-                .Then(_writeDefense.ResolveSandboxAsync).Then(_writeDefense.CheckTeamMemSecrets)
-                .Then(_writeDefense.RequireReadBeforeWrite).Then(_writeDefense.GuardStaleWriteAsync)
-                .Then(_writeDefense.BackupBeforeWriteAsync).ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            var safety = await _writeDefense.ExecuteChainAsync(
+                WriteDefenseOperation.FileBatchEdit,
+                path,
+                new_string,
+                FileOperationType.BatchEdit,
+                "batch-editing",
+                old_string,
+                new_string,
+                replace_all,
+                cancellationToken).ConfigureAwait(false);
             return (OriginalPath: path, Safety: safety);
         })).ConfigureAwait(false);
 

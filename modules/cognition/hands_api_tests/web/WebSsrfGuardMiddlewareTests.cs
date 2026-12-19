@@ -54,7 +54,7 @@ public sealed class WebSsrfGuardMiddlewareTests {
 
     [Fact]
     public async Task SsrfGuard_HostnameResolvesToPublicIp_PassesThrough() {
-        await using var middleware = new WebSsrfGuardMiddleware(dnsResolver: PublicDns("203.0.113.7"));
+        await using var middleware = new WebSsrfGuardMiddleware(dnsResolver: PublicDns("93.184.216.34"));
         var nextCalled = false;
         var context = NewContext("http://public.example.com/");
 
@@ -123,7 +123,7 @@ public sealed class WebSsrfGuardMiddlewareTests {
 
         await using var middleware = new WebFetchMiddleware(apiClient.Object, dnsResolver: _ => {
             resolveCount++;
-            return resolveCount == 1 ? [IPAddress.Parse("203.0.113.2")] : [IPAddress.Parse("10.2.3.4")];
+            return resolveCount == 1 ? [IPAddress.Parse("93.184.216.34")] : [IPAddress.Parse("10.2.3.4")];
         });
         var context = NewContext("http://first.example.com/start");
 

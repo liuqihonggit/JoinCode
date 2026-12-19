@@ -18,7 +18,7 @@ public partial class FileToolHandlers {
 
         // ── 统一写入防御链 — 每步有名函数，链式编排，任一失败短路 ──
         var (rejection, resolvedPath) = await RunWriteDefenseAsync(
-            file_path, content, FileOperationType.Write, "writing", rejectNotebook: false, checkSecrets: true, cancellationToken).ConfigureAwait(false);
+            file_path, content, WriteDefenseOperation.FileWrite, FileOperationType.Write, "writing", cancellationToken).ConfigureAwait(false);
         if (rejection is not null) return rejection;
         file_path = resolvedPath;
 
@@ -66,21 +66,10 @@ public partial class FileToolHandlers {
     }
 
     private async Task<(ToolResult? Rejection, string ResolvedPath)> RunWriteDefenseAsync(
-        string filePath, string? content, FileOperationType operation, string verb,
-        bool rejectNotebook, bool checkSecrets, CancellationToken cancellationToken) {
-        var chain = _writeDefense
-            .Begin(filePath, content, operation, verb)
-            .Then(_writeDefense.RejectUncPath);
-        if (rejectNotebook)
-            chain = chain.Then(_writeDefense.RejectNotebookEdit);
-        chain = chain.Then(_writeDefense.ResolveSandboxAsync);
-        if (checkSecrets)
-            chain = chain.Then(_writeDefense.CheckTeamMemSecrets);
-        chain = chain
-            .Then(_writeDefense.RequireReadBeforeWrite)
-            .Then(_writeDefense.GuardStaleWriteAsync)
-            .Then(_writeDefense.BackupBeforeWriteAsync);
-        var safety = await chain.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        string filePath, string? content, WriteDefenseOperation operation, FileOperationType telemetryOperation, string verb,
+        CancellationToken cancellationToken) {
+        var safety = await _writeDefense.ExecuteChainAsync(
+            operation, filePath, content, telemetryOperation, verb, ct: cancellationToken).ConfigureAwait(false);
         return (safety.Rejection, safety.Context.ResolvedPath);
     }
 }

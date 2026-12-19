@@ -5,11 +5,11 @@ namespace Core.Context.Compact.Guard;
 /// </summary>
 public sealed class SummaryFormatOptions {
     /// <summary>干预关键词 — 出现这些词说明摘要被干预指令污染</summary>
-    public IEnumerable<string> InterventionKeywords { get; init; } = new[] { "请用序号箭头方式", "请总结", "⚠️", "重连后仍检测到循环" };
+    public IEnumerable<string> InterventionKeywords { get; init; } = CompactGuardConfig.Default.InterventionKeywords;
     /// <summary>自引用关键词 — 出现这些词说明摘要包含助手自述</summary>
-    public IEnumerable<string> SelfReferenceKeywords { get; init; } = new[] { "我会继续", "让我来", "I'll continue", "Let me" };
+    public IEnumerable<string> SelfReferenceKeywords { get; init; } = CompactGuardConfig.Default.SelfReferenceKeywords;
     /// <summary>截断标记 — 出现这些标记说明摘要被截断</summary>
-    public IEnumerable<string> TruncationMarkers { get; init; } = new[] { "[被截断]", "[truncated]", "..." };
+    public IEnumerable<string> TruncationMarkers { get; init; } = CompactGuardConfig.Default.TruncationMarkers;
 }
 
 /// <summary>

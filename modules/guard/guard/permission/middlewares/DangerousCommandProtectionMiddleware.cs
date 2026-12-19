@@ -19,6 +19,7 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
     private readonly ICommandExecutionAuditor? _auditor;
     private readonly PathCaseSensitiveGuard _caseGuard = new();
     private readonly ILogger<DangerousCommandProtectionMiddleware>? _logger;
+    private readonly PermissionDecisionMatrix _decisionMatrix;
 
     /// <inheritdoc />
 
@@ -34,7 +35,8 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
         IRealPathResolver? realPathResolver = null,
         ICommandExecutionAuditor? auditor = null,
         ILogger<DangerousCommandProtectionMiddleware>? logger = null,
-        IBashAstRiskEscalator? astEscalator = null) {
+        IBashAstRiskEscalator? astEscalator = null,
+        PermissionDecisionMatrix? decisionMatrix = null) {
         _dangerClassifier = dangerClassifier;
         _riskHandlers = (riskHandlers ?? []).ToFrozenDictionary(h => h.RiskType);
         _deleteDetectors = (deleteDetectors ?? []).ToList();
@@ -42,31 +44,60 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
         _auditor = auditor;
         _logger = logger;
         _astEscalator = astEscalator;
+        _decisionMatrix = decisionMatrix ?? PermissionDecisionMatrix.Default;
     }
 
     /// <inheritdoc />
 
     public async Task InvokeAsync(PermissionCheckContext context, MiddlewareDelegate<PermissionCheckContext> next, CancellationToken ct) {
         using var modeScope = PermissionModeScope.Enter(context.CurrentMode);
+        var trace = context.PermissionDecisionTrace;
+
+        trace.Add("mode-precheck");
         if (await TryHandleModePrechecksAsync(context, next, ct).ConfigureAwait(false)) return;
+
+        trace.Add("bypass-redline");
+        if (context.CurrentMode == PermissionMode.Bypass &&
+            await TryHandleBypassDelegationAsync(context, next, ct).ConfigureAwait(false)) return;
+
+        trace.Add("non-shell-delete");
         if (await TryHandleNonShellOperationAsync(context).ConfigureAwait(false)) return;
+
+        trace.Add("shell-command-detect");
         if (!TryGetShellCommand(context, out var command)) {
             await next(context, ct).ConfigureAwait(false);
             return;
         }
+
         var (riskContext, dangerResult) = DetectRisks(context.ToolName, command);
         dangerResult = DowngradeRobocopyCleanup(command, dangerResult);
         if (riskContext is null || riskContext.Risks.Count == 0) {
             await next(context, ct).ConfigureAwait(false);
             return;
         }
+
+        trace.Add("path-case-guard");
         if (IsPathCaseBlocked(context, riskContext, command)) return;
+
+        trace.Add("risk-dispatch");
         await HandleRisks(context, riskContext, dangerResult).ConfigureAwait(false);
     }
 
     private async Task<bool> TryHandleModePrechecksAsync(PermissionCheckContext context, MiddlewareDelegate<PermissionCheckContext> next, CancellationToken ct) {
+        // 未知模式 fail-closed：不允许未来枚举值落入后续管道被静默放行。
+        if (!_decisionMatrix.IsKnownMode(context.CurrentMode)) {
+            var modeKey = PermissionDecisionMatrix.ModeKey(context.CurrentMode);
+            context.PermissionDecisionTrace.Add($"mode-precheck:unknown-mode:{modeKey}:deny");
+            Diag.WriteLine($"[PERMISSION-MATRIX] 未知权限模式 {modeKey}，fail-closed -> deny");
+            _logger?.LogError("未知权限模式 {Mode}，已 fail-closed 拒绝工具调用 {Tool}", modeKey, context.ToolName);
+            context.Result = ToolPermissionCheckResult.Rejected(
+                $"权限模式未定义（{modeKey}），已安全拒绝。请检查权限模式配置。");
+            return true;
+        }
+
         // 预览只读：任何模式都放行，否则用户连「会删什么」都看不到。
         if (IsDeletePathPreview(context)) {
+            context.PermissionDecisionTrace.Add("mode-precheck:delete-preview:allow");
             if (_auditor is not null) {
                 await _auditor.Record(new CommandExecutionAuditEntry(
                     DateTimeOffset.UtcNow, context.ToolName, CommandDangerLevel.LightValidation,
@@ -75,19 +106,35 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
             await next(context, ct).ConfigureAwait(false);
             return true;
         }
-        // 无人值守（Bypass / Unattended）：删除不再由本中间件一刀切拒绝。
-        if (context.CurrentMode is PermissionMode.Unattended or PermissionMode.Bypass) {
-            if (context.CurrentMode == PermissionMode.Bypass && TryRejectDangerousInBypass(context)) return true;
+        // 无人值守（Unattended）：删除不再由本中间件一刀切拒绝，Bypass 在下一预检 bypass-redline 处理。
+        if (context.CurrentMode == PermissionMode.Unattended) {
+            context.PermissionDecisionTrace.Add("mode-precheck:unattended:delegate");
             if (_auditor is not null) {
                 await _auditor.Record(new CommandExecutionAuditEntry(
                     DateTimeOffset.UtcNow, context.ToolName, CommandDangerLevel.LightValidation,
-                    context.CurrentMode, context.CurrentMode == PermissionMode.Bypass ? "Bypassed" : "UnattendedDelegated",
+                    context.CurrentMode, "UnattendedDelegated",
                     "删除交由下层主管审核/硬闸处理")).ConfigureAwait(false);
             }
             await next(context, ct).ConfigureAwait(false);
             return true;
         }
         return false;
+    }
+
+    private async Task<bool> TryHandleBypassDelegationAsync(PermissionCheckContext context, MiddlewareDelegate<PermissionCheckContext> next, CancellationToken ct) {
+        if (TryRejectDangerousInBypass(context)) {
+            context.PermissionDecisionTrace.Add("bypass-redline:dangerous:deny");
+            return true;
+        }
+        context.PermissionDecisionTrace.Add("bypass-redline:non-dangerous:delegate");
+        if (_auditor is not null) {
+            await _auditor.Record(new CommandExecutionAuditEntry(
+                DateTimeOffset.UtcNow, context.ToolName, CommandDangerLevel.LightValidation,
+                context.CurrentMode, "Bypassed",
+                "删除交由下层主管审核/硬闸处理")).ConfigureAwait(false);
+        }
+        await next(context, ct).ConfigureAwait(false);
+        return true;
     }
 
     private async Task<bool> TryHandleNonShellOperationAsync(PermissionCheckContext context) {
@@ -215,37 +262,75 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
             };
         }
 
-        switch (context.CurrentMode) {
-            case PermissionMode.Auto:
-            var rejection = handler is not null
-                ? handler.BuildRejectionMessage(riskContext)
-                : $"文件删除操作已被阻止（{deleteInfo.SourceDescription}）。请使用 Shell 工具将文件移动到 {TrashDirectoryCatalog.Name}/ 目录";
-            context.Result = ToolPermissionCheckResult.Rejected(rejection);
-            break;
-
-            case PermissionMode.Ask:
-            var confirmation = handler is not null
-                ? handler.BuildConfirmationMessage(riskContext)
-                : $"工具 '{context.ToolName}' 请求删除文件（{deleteInfo.SourceDescription}）。建议改用 delete_path（默认移入 .jcc/trash，保留 7 天，可恢复）。是否允许删除？";
-            context.Result = ToolPermissionCheckResult.PendingConfirmation(confirmation);
-            break;
-
-            case PermissionMode.Plan:
+        var modeKey = PermissionDecisionMatrix.ModeKey(context.CurrentMode);
+        if (!_decisionMatrix.TryGetDeleteDecision(context.CurrentMode, out var decision)) {
+            context.PermissionDecisionTrace.Add($"delete-flow:{modeKey}:fail-closed-deny");
+            Diag.WriteLine($"[PERMISSION-MATRIX] 删除流程缺少模式 {modeKey} 的决策，fail-closed -> deny");
             context.Result = ToolPermissionCheckResult.Rejected(
-                $"Plan 模式下禁止文件删除操作（{deleteInfo.SourceDescription}）。请改用 delete_path 软删除（默认 .jcc/trash）。");
-            break;
+                $"权限决策矩阵未覆盖权限模式（{modeKey}），已安全拒绝删除。");
+            await RecordAuditAsync(context, CommandDangerLevel.Execution, riskContext, decision.AuditResult).ConfigureAwait(false);
+            return;
+        }
 
-            case PermissionMode.Unattended:
-            // 防御分支：真实路径在 InvokeAsync 顶部已委托工具层主管审核/硬闸。
-            // 若该分支可达，说明委托链被改动，必须 fail-closed，不能恢复成“无人值守一刀切拒绝”。
-            _logger?.LogError("Unattended 删除不应到达 HandleDeleteOperationAsync: {Tool}", context.ToolName);
-            context.Result = ToolPermissionCheckResult.Rejected(
-                "内部删除委托未生效，已拒绝执行。请检查权限管道顺序，结构化删除应由工具层主管审核。");
-            break;
+        context.PermissionDecisionTrace.Add($"delete-flow:{modeKey}:{PermissionDecisionMatrix.ActionKey(decision.Action)}");
+        await ApplyDeleteDecisionAsync(context, deleteInfo, riskContext, handler, decision, modeKey).ConfigureAwait(false);
+    }
+
+    private async ValueTask ApplyDeleteDecisionAsync(
+        PermissionCheckContext context,
+        DeleteOperationInfo deleteInfo,
+        CommandRiskContext riskContext,
+        ICommandRiskHandler? handler,
+        PermissionMatrixDecision decision,
+        string modeKey) {
+        switch (decision.Action) {
+            case PermissionDecisionAction.Ask: {
+                var confirmation = handler is not null
+                    ? handler.BuildConfirmationMessage(riskContext)
+                    : $"工具 '{context.ToolName}' 请求删除文件（{deleteInfo.SourceDescription}）。建议改用 delete_path（默认移入 .jcc/trash，保留 7 天，可恢复）。是否允许删除？";
+                context.Result = ToolPermissionCheckResult.PendingConfirmation(confirmation);
+                await RecordAuditAsync(context, CommandDangerLevel.Execution, riskContext, decision.AuditResult).ConfigureAwait(false);
+                break;
+            }
+
+            case PermissionDecisionAction.Deny:
+                context.Result = ToolPermissionCheckResult.Rejected(
+                    BuildDeleteRejectionMessage(context, deleteInfo, riskContext, handler, modeKey));
+                await RecordAuditAsync(context, CommandDangerLevel.Execution, riskContext, decision.AuditResult).ConfigureAwait(false);
+                break;
+
+            case PermissionDecisionAction.Allow:
+            case PermissionDecisionAction.AuditOnly:
+                await RecordAuditAsync(context, CommandDangerLevel.Execution, riskContext, decision.AuditResult).ConfigureAwait(false);
+                break;
 
             default:
-            break;
+                context.PermissionDecisionTrace.Add($"delete-flow:{modeKey}:fail-closed-unknown-action");
+                context.Result = ToolPermissionCheckResult.Rejected(
+                    $"权限决策动作未定义（{decision.Action}），已安全拒绝删除。");
+                await RecordAuditAsync(context, CommandDangerLevel.Execution, riskContext, PermissionMatrixDecision.FailClosed.AuditResult).ConfigureAwait(false);
+                break;
         }
+    }
+
+    private string BuildDeleteRejectionMessage(
+        PermissionCheckContext context,
+        DeleteOperationInfo deleteInfo,
+        CommandRiskContext riskContext,
+        ICommandRiskHandler? handler,
+        string modeKey) {
+        if (context.CurrentMode == PermissionMode.Plan) {
+            return $"Plan 模式下禁止文件删除操作（{deleteInfo.SourceDescription}）。请改用 delete_path 软删除（默认 .jcc/trash）。";
+        }
+        if (context.CurrentMode is PermissionMode.Unattended or PermissionMode.Bypass) {
+            // 防御分支：真实路径在 InvokeAsync 顶部已委托工具层主管审核/硬闸。
+            // 若该分支可达，说明委托链被改动，必须 fail-closed，不能恢复成“无人值守一刀切拒绝”。
+            _logger?.LogError("无人值守删除不应到达 HandleDeleteOperationAsync: mode={Mode} tool={Tool}", modeKey, context.ToolName);
+            return "内部删除委托未生效，已拒绝执行。请检查权限管道顺序，结构化删除应由工具层主管审核。";
+        }
+        return handler is not null
+            ? handler.BuildRejectionMessage(riskContext)
+            : $"文件删除操作已被阻止（{deleteInfo.SourceDescription}）。请使用 Shell 工具将文件移动到 {TrashDirectoryCatalog.Name}/ 目录";
     }
 
     /// <summary>
@@ -317,52 +402,86 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
 
         // 获取危险等级：优先使用 dangerResult，否则从 CommandRisk 推断
         var level = dangerResult?.Level ?? DangerousCommandCatalog.InferLevel(primaryRisk ?? CommandRisk.None);
+        var modeKey = PermissionDecisionMatrix.ModeKey(context.CurrentMode);
+        var levelKey = PermissionDecisionMatrix.LevelKey(level);
 
-        // Dangerous 级 — 任何模式下都直接拒绝不提示
-        if (level == CommandDangerLevel.Dangerous) {
-            context.Result = ToolPermissionCheckResult.Rejected("此操作被禁止");
+        if (!_decisionMatrix.TryGetRiskDecision(context.CurrentMode, level, out var decision)) {
+            context.PermissionDecisionTrace.Add($"risk-dispatch:{modeKey}:{levelKey}:fail-closed-deny");
+            Diag.WriteLine($"[PERMISSION-MATRIX] 未命中矩阵 mode={modeKey} level={levelKey}，fail-closed -> deny");
+            _logger?.LogError("权限决策矩阵未覆盖 mode={Mode} level={Level}，已 fail-closed 拒绝", modeKey, levelKey);
+            context.Result = ToolPermissionCheckResult.Rejected(
+                $"权限决策矩阵未覆盖当前模式或危险等级（{modeKey} × {levelKey}），已安全拒绝。");
+            await RecordAuditAsync(context, level, riskContext, decision.AuditResult).ConfigureAwait(false);
             return;
         }
 
-        switch (context.CurrentMode) {
-            case PermissionMode.Auto:
-                await HandleAutoModeAsync(context, level, riskContext, handler).ConfigureAwait(false);
+        var actionKey = PermissionDecisionMatrix.ActionKey(decision.Action);
+        context.PermissionDecisionTrace.Add($"risk-dispatch:{modeKey}:{levelKey}:{actionKey}");
+        Diag.WriteLine($"[PERMISSION-MATRIX] mode={modeKey} level={levelKey} -> {actionKey} ({decision.AuditResult})");
+        await ApplyRiskDecisionAsync(context, riskContext, handler, level, decision, modeKey, levelKey).ConfigureAwait(false);
+    }
+
+    private async ValueTask ApplyRiskDecisionAsync(
+        PermissionCheckContext context,
+        CommandRiskContext riskContext,
+        ICommandRiskHandler? handler,
+        CommandDangerLevel level,
+        PermissionMatrixDecision decision,
+        string modeKey,
+        string levelKey) {
+        switch (decision.Action) {
+            case PermissionDecisionAction.Deny:
+                context.Result = ToolPermissionCheckResult.Rejected(
+                    BuildRiskRejectionMessage(context, riskContext, handler, level));
+                await RecordAuditAsync(context, level, riskContext, decision.AuditResult).ConfigureAwait(false);
                 break;
 
-            case PermissionMode.Ask:
-                await HandleAskModeAsync(context, level, riskContext, handler).ConfigureAwait(false);
+            case PermissionDecisionAction.Ask:
+                await HandleAskModeAsync(context, level, riskContext, handler, decision.AuditResult).ConfigureAwait(false);
                 break;
 
-            case PermissionMode.Plan:
-                await HandlePlanModeAsync(context, level, riskContext).ConfigureAwait(false);
+            case PermissionDecisionAction.Allow:
+                await RecordAuditAsync(context, level, riskContext, decision.AuditResult).ConfigureAwait(false);
                 break;
 
-            case PermissionMode.Unattended:
-                await HandleUnattendedModeAsync(context, level, riskContext).ConfigureAwait(false);
+            case PermissionDecisionAction.AuditOnly:
+                // 无人值守模式：红灯/绿灯/黄灯自动执行+审计日志，黑灯已由矩阵拒绝（ADR 0012）
+                _logger?.LogInformation(
+                    "无人值守模式自动执行: {Level} {Tool} ({Details})",
+                    level, context.ToolName, riskContext.Details);
+                await RecordAuditAsync(context, level, riskContext, decision.AuditResult).ConfigureAwait(false);
                 break;
 
             default:
+                context.PermissionDecisionTrace.Add($"risk-dispatch:{modeKey}:{levelKey}:fail-closed-unknown-action");
+                Diag.WriteLine($"[PERMISSION-MATRIX] 未定义动作 {decision.Action}，fail-closed -> deny");
+                context.Result = ToolPermissionCheckResult.Rejected(
+                    $"权限决策动作未定义（{decision.Action}），已安全拒绝。");
+                await RecordAuditAsync(context, level, riskContext, PermissionMatrixDecision.FailClosed.AuditResult).ConfigureAwait(false);
                 break;
         }
     }
 
-    private async ValueTask HandleAutoModeAsync(
+    private static string BuildRiskRejectionMessage(
         PermissionCheckContext context,
-        CommandDangerLevel level,
         CommandRiskContext riskContext,
-        ICommandRiskHandler? handler) {
-        var rejection = handler is not null
+        ICommandRiskHandler? handler,
+        CommandDangerLevel level) {
+        if (level == CommandDangerLevel.Dangerous)
+            return "此操作被禁止";
+        if (context.CurrentMode == PermissionMode.Plan)
+            return $"Plan 模式下禁止不可撤回操作（{riskContext.Details}）";
+        return handler is not null
             ? handler.BuildRejectionMessage(riskContext)
             : $"危险操作已被阻止（{riskContext.Details}）。如确需执行请切换到 Ask 模式确认";
-        context.Result = ToolPermissionCheckResult.Rejected(rejection);
-        await RecordAuditAsync(context, level, riskContext, "Rejected").ConfigureAwait(false);
     }
 
     private async ValueTask HandleAskModeAsync(
         PermissionCheckContext context,
         CommandDangerLevel level,
         CommandRiskContext riskContext,
-        ICommandRiskHandler? handler) {
+        ICommandRiskHandler? handler,
+        string auditResult) {
         // Unknown（黄灯ask/未知）/ LightValidation（绿灯ask/可撤回）/ Execution（红灯ask/不可撤回）都需确认
         // 颜色区分由 IPermissionConfirmationHandler 根据 DangerLevel 实现
         var levelTag = level switch {
@@ -374,41 +493,7 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
             ? $"{levelTag} {handler.BuildConfirmationMessage(riskContext)}"
             : $"{levelTag} 工具 '{context.ToolName}' 请求执行操作（{riskContext.Details}）。是否批准？";
         context.Result = ToolPermissionCheckResult.PendingConfirmation(confirmation);
-        await RecordAuditAsync(context, level, riskContext, "PendingConfirmation").ConfigureAwait(false);
-    }
-
-    private async ValueTask HandlePlanModeAsync(
-        PermissionCheckContext context,
-        CommandDangerLevel level,
-        CommandRiskContext riskContext) {
-        if (level == CommandDangerLevel.LightValidation) {
-            // LightValidation 在 Plan 模式下放行（可撤回操作，类似只读）
-            await RecordAuditAsync(context, level, riskContext, "Allowed").ConfigureAwait(false);
-            return;
-        }
-        context.Result = ToolPermissionCheckResult.Rejected(
-            $"Plan 模式下禁止不可撤回操作（{riskContext.Details}）");
-        await RecordAuditAsync(context, level, riskContext, "Rejected").ConfigureAwait(false);
-    }
-
-    private async ValueTask HandleUnattendedModeAsync(
-        PermissionCheckContext context,
-        CommandDangerLevel level,
-        CommandRiskContext riskContext) {
-        // 无人值守模式：红灯/绿灯/黄灯自动执行+审计日志，黑灯已拒绝（ADR 0012）
-        // 不弹确认，AI 持续推进长任务
-        _logger?.LogInformation(
-            "无人值守模式自动执行: {Level} {Tool} ({Details})",
-            level, context.ToolName, riskContext.Details);
-        if (_auditor is not null) {
-            await _auditor.Record(new CommandExecutionAuditEntry(
-                DateTimeOffset.UtcNow,
-                riskContext.ShellCommand?.ToString() ?? "",
-                level,
-                context.CurrentMode,
-                "AutoExecuted",
-                riskContext.Details)).ConfigureAwait(false);
-        }
+        await RecordAuditAsync(context, level, riskContext, auditResult).ConfigureAwait(false);
     }
 
     /// <summary>

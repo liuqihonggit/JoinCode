@@ -333,6 +333,41 @@ inline_exec_flags:
   - "-ok"
   - "-okdir"
 
+# Win32 长路径前缀 — 绕过 Win32 路径解析（ADR 0012）
+win32_long_path_prefixes:
+  - '\\?\'
+  - '\\.\'
+
+# 删除命令递归+强制组合启发式 — 仅对 danger_commands.yml 派生的删除命令生效
+deletion_heuristic:
+  recurse_flags: ["-recurse", "-r", "/s"]
+  force_flags: ["-force", "-f", "/f", "/q"]
+  short_flag_prefix: "-"
+  short_recurse_chars: ["r"]
+  short_force_chars: ["f"]
+  root_targets: ["/", 'C:\', "C:/"]
+
+# Git 子命令条件语义 — 只读例外与远程/删除不可撤回规则（基础只读集合仍由 commands.yml 提供）
+git_rules:
+  command: "git"
+  no_args_read_only: true
+  conditional_read_only:
+    - subcommand: "branch"
+      deny_flags: ["-D", "-d", "--delete"]
+    - subcommand: "stash"
+      allow_second: ["list"]
+    - subcommand: "config"
+      allow_flags: ["--get", "--get-all", "--list", "-l"]
+    - subcommand: "fetch"
+      allow_flags: ["--dry-run"]
+  irreversible:
+    unconditional_subcommands: ["push"]
+    second_position:
+      stash: ["drop"]
+    delete_flag_subcommands:
+      tag: ["-d", "--delete"]
+      branch: ["-D", "-d", "--delete"]
+
 # === 风险类型优先级（从高到低）===
 # 多风险取主风险的唯一依据；PathEscape 对应 Dangerous（黑灯直接拒绝），必须排第一。
 # 不能包含 none；不在表内的风险（如 excessive_search_scope）按调用方列表顺序兜底。

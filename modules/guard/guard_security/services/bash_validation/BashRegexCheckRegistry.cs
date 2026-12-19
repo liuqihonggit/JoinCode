@@ -14,7 +14,7 @@ public static partial class BashRegexCheckRegistry {
     /// <summary>
     /// 全部已注册的 Bash 正则检查项数组
     /// </summary>
-    public static readonly BashRegexCheckItem[] All =
+    private static readonly BashRegexCheckItem[] RawAll =
     [
         new(BashSecurityCheckId.ControlCharacters,
             "命令包含非打印控制字符，可能用于绕过安全检查",
@@ -168,6 +168,45 @@ public static partial class BashRegexCheckRegistry {
             "命令包含畸形Token+命令分隔符，可能被误解析",
             cmd => CheckMalformedTokenInjection(cmd)),
     ];
+
+    /// <summary>全部已注册的 Bash 正则检查项数组（顺序与消息来自 bash_security_rules.yml）。</summary>
+    public static readonly BashRegexCheckItem[] All = BuildAll();
+
+    private static BashRegexCheckItem[] BuildAll() {
+        var rawById = RawAll.ToDictionary(i => ToRuleId(i.CheckId), StringComparer.Ordinal);
+        var specs = BashSecurityRuleManifest.Default.Regex;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<BashRegexCheckItem>(specs.Count);
+        foreach (var spec in specs) {
+            if (!seen.Add(spec.Id)) throw new InvalidOperationException($"[BASH-RULES] 正则规则 id 重复: {spec.Id}");
+            if (!rawById.TryGetValue(spec.Id, out var raw)) {
+                throw new InvalidOperationException($"[BASH-RULES] YAML 正则规则 '{spec.Id}' 没有对应实现");
+            }
+            if (raw.CheckId != spec.CheckId) {
+                throw new InvalidOperationException($"[BASH-RULES] 正则规则 '{spec.Id}' 的 check_id 与实现不一致");
+            }
+            if (spec.Enabled) result.Add(raw with { Message = spec.Message });
+        }
+        foreach (var id in rawById.Keys) {
+            if (!seen.Contains(id)) throw new InvalidOperationException($"[BASH-RULES] YAML 缺少正则规则 '{id}'");
+        }
+        return [.. result];
+    }
+
+    private static string ToRuleId(BashSecurityCheckId id) {
+        var name = id.ToString();
+        var sb = new StringBuilder(name.Length + 8);
+        for (var i = 0; i < name.Length; i++) {
+            var c = name[i];
+            if (char.IsUpper(c)) {
+                if (i > 0 && (!char.IsUpper(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1])))) sb.Append('-');
+                sb.Append(char.ToLowerInvariant(c));
+            } else {
+                sb.Append(c);
+            }
+        }
+        return sb.ToString();
+    }
 
     /// <summary>Shell 控制/重定向运算符 — 规则数据见 resources/guard/bash_regex_checks.yml</summary>
     private static FrozenSet<char> ShellOperators => BashRegexChecksData.Default.ShellOperators;

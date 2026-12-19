@@ -54,34 +54,124 @@ internal enum DeletionRejectionKind {
     ExecutionFailed,
 }
 
-/// <summary>删除作业 — 显式状态机：所有迁移走单一白名单表 <see cref="AllowedTransitions"/>（ADR 0215 / ADR 0228）。</summary>
+/// <summary>删除作业状态机语义操作 — 每条边只由操作查询迁移表（ADR 0040 / 0215）。</summary>
+internal enum DeletionJobOperation {
+    /// <summary>完成枚举/评估。</summary>
+    Evaluate,
+
+    /// <summary>进入只读预览（dry_run 或主管要求先看事实）。</summary>
+    Preview,
+
+    /// <summary>请求人类或主管授权。</summary>
+    RequestApproval,
+
+    /// <summary>Bypass/Unattended 首次调用，等待自确认指纹。</summary>
+    RequestSelfConfirm,
+
+    /// <summary>审批通过。</summary>
+    Approve,
+
+    /// <summary>开始执行（执行子状态由 <see cref="DeletionJob.MarkExecuting"/> 校验）。</summary>
+    Execute,
+
+    /// <summary>执行完成且校验通过。</summary>
+    Verify,
+
+    /// <summary>执行部分成功/有残留。</summary>
+    Partial,
+
+    /// <summary>执行失败。</summary>
+    Fail,
+
+    /// <summary>评估或审批阶段拒绝。</summary>
+    Reject,
+
+    /// <summary>回退到只读预览（ADR 0215 Backtrack）。</summary>
+    BackToPreview,
+
+    /// <summary>取消作业。</summary>
+    Cancel,
+
+    /// <summary>授权超时。</summary>
+    Expire,
+}
+
+/// <summary>删除作业迁移键 — 显式命名，禁止元组裸传（ADR 0040）。</summary>
+/// <param name="From">迁移前状态。</param>
+/// <param name="Operation">语义操作。</param>
+internal readonly record struct DeletionJobTransitionKey(DeletionJobState From, DeletionJobOperation Operation);
+
+/// <summary>一次成功迁移的轨迹记录（状态可观察、边有调用者，ADR 0215）。</summary>
+/// <param name="From">迁移前状态。</param>
+/// <param name="Operation">触发迁移的操作。</param>
+/// <param name="To">迁移后状态。</param>
+/// <param name="Reason">操作原因（可选）。</param>
+/// <param name="At">迁移时间（UTC）。</param>
+internal sealed record DeletionJobTransition(
+    DeletionJobState From,
+    DeletionJobOperation Operation,
+    DeletionJobState To,
+    string? Reason,
+    DateTimeOffset At);
+
+/// <summary>删除作业 — 显式状态机：所有迁移走单一事件表 <see cref="TransitionTable"/>（ADR 0040 / 0215 / 0228）。</summary>
 internal sealed class DeletionJob {
-    private static readonly FrozenDictionary<DeletionJobState, FrozenSet<DeletionJobState>> AllowedTransitions =
-        new Dictionary<DeletionJobState, DeletionJobState[]> {
-            [DeletionJobState.Draft] = [DeletionJobState.Evaluated, DeletionJobState.Cancelled],
-            [DeletionJobState.Evaluated] = [
-                DeletionJobState.Preview, DeletionJobState.AwaitingApproval,
-                DeletionJobState.AwaitingSelfConfirm, DeletionJobState.Rejected, DeletionJobState.Cancelled,
-            ],
-            [DeletionJobState.Preview] = [DeletionJobState.AwaitingApproval, DeletionJobState.Cancelled],
-            [DeletionJobState.AwaitingApproval] = [
-                DeletionJobState.Approved, DeletionJobState.Preview, DeletionJobState.Rejected,
-                DeletionJobState.Cancelled, DeletionJobState.Expired,
-            ],
-            [DeletionJobState.AwaitingSelfConfirm] = [
-                DeletionJobState.Approved, DeletionJobState.Preview, DeletionJobState.Cancelled,
-            ],
-            [DeletionJobState.Approved] = [DeletionJobState.Executing, DeletionJobState.Cancelled],
-            [DeletionJobState.Executing] = [
-                DeletionJobState.Verified, DeletionJobState.Partial, DeletionJobState.Failed,
-            ],
-            [DeletionJobState.Rejected] = [DeletionJobState.Preview, DeletionJobState.Cancelled],
-            [DeletionJobState.Verified] = [],
-            [DeletionJobState.Partial] = [],
-            [DeletionJobState.Failed] = [],
-            [DeletionJobState.Cancelled] = [],
-            [DeletionJobState.Expired] = [],
-        }.ToFrozenDictionary(static pair => pair.Key, static pair => pair.Value.ToFrozenSet());
+    private static readonly FrozenDictionary<DeletionJobTransitionKey, DeletionJobState> TransitionTable = BuildTransitionTable();
+    private static readonly FrozenDictionary<DeletionJobState, FrozenSet<DeletionJobState>> ReachableStates = BuildReachableStates();
+    private readonly List<DeletionJobTransition> _history = [];
+
+    private static DeletionJobTransitionKey Key(DeletionJobState from, DeletionJobOperation operation) => new(from, operation);
+
+    private static FrozenDictionary<DeletionJobTransitionKey, DeletionJobState> BuildTransitionTable() {
+        var table = new Dictionary<DeletionJobTransitionKey, DeletionJobState> {
+            [Key(DeletionJobState.Draft, DeletionJobOperation.Evaluate)] = DeletionJobState.Evaluated,
+            [Key(DeletionJobState.Draft, DeletionJobOperation.Cancel)] = DeletionJobState.Cancelled,
+            [Key(DeletionJobState.Evaluated, DeletionJobOperation.Preview)] = DeletionJobState.Preview,
+            [Key(DeletionJobState.Evaluated, DeletionJobOperation.RequestApproval)] = DeletionJobState.AwaitingApproval,
+            [Key(DeletionJobState.Evaluated, DeletionJobOperation.RequestSelfConfirm)] = DeletionJobState.AwaitingSelfConfirm,
+            [Key(DeletionJobState.Evaluated, DeletionJobOperation.Reject)] = DeletionJobState.Rejected,
+            [Key(DeletionJobState.Evaluated, DeletionJobOperation.Cancel)] = DeletionJobState.Cancelled,
+            [Key(DeletionJobState.Preview, DeletionJobOperation.RequestApproval)] = DeletionJobState.AwaitingApproval,
+            [Key(DeletionJobState.Preview, DeletionJobOperation.Cancel)] = DeletionJobState.Cancelled,
+            [Key(DeletionJobState.AwaitingApproval, DeletionJobOperation.Approve)] = DeletionJobState.Approved,
+            [Key(DeletionJobState.AwaitingApproval, DeletionJobOperation.BackToPreview)] = DeletionJobState.Preview,
+            [Key(DeletionJobState.AwaitingApproval, DeletionJobOperation.Reject)] = DeletionJobState.Rejected,
+            [Key(DeletionJobState.AwaitingApproval, DeletionJobOperation.Cancel)] = DeletionJobState.Cancelled,
+            [Key(DeletionJobState.AwaitingApproval, DeletionJobOperation.Expire)] = DeletionJobState.Expired,
+            [Key(DeletionJobState.AwaitingSelfConfirm, DeletionJobOperation.Approve)] = DeletionJobState.Approved,
+            [Key(DeletionJobState.AwaitingSelfConfirm, DeletionJobOperation.BackToPreview)] = DeletionJobState.Preview,
+            [Key(DeletionJobState.AwaitingSelfConfirm, DeletionJobOperation.Cancel)] = DeletionJobState.Cancelled,
+            [Key(DeletionJobState.Approved, DeletionJobOperation.Execute)] = DeletionJobState.Executing,
+            [Key(DeletionJobState.Approved, DeletionJobOperation.Cancel)] = DeletionJobState.Cancelled,
+            [Key(DeletionJobState.Executing, DeletionJobOperation.Verify)] = DeletionJobState.Verified,
+            [Key(DeletionJobState.Executing, DeletionJobOperation.Partial)] = DeletionJobState.Partial,
+            [Key(DeletionJobState.Executing, DeletionJobOperation.Fail)] = DeletionJobState.Failed,
+            [Key(DeletionJobState.Rejected, DeletionJobOperation.BackToPreview)] = DeletionJobState.Preview,
+            [Key(DeletionJobState.Rejected, DeletionJobOperation.Cancel)] = DeletionJobState.Cancelled,
+        };
+        return table.ToFrozenDictionary();
+    }
+
+    private static FrozenDictionary<DeletionJobState, FrozenSet<DeletionJobState>> BuildReachableStates() => TransitionTable
+        .GroupBy(static pair => pair.Key.From)
+        .ToDictionary(static group => group.Key, static group => group.Select(static pair => pair.Value).ToFrozenSet())
+        .ToFrozenDictionary();
+
+    private static DeletionJobState TargetStateOf(DeletionJobOperation operation) => operation switch {
+        DeletionJobOperation.Evaluate => DeletionJobState.Evaluated,
+        DeletionJobOperation.Preview or DeletionJobOperation.BackToPreview => DeletionJobState.Preview,
+        DeletionJobOperation.RequestApproval => DeletionJobState.AwaitingApproval,
+        DeletionJobOperation.RequestSelfConfirm => DeletionJobState.AwaitingSelfConfirm,
+        DeletionJobOperation.Approve => DeletionJobState.Approved,
+        DeletionJobOperation.Execute => DeletionJobState.Executing,
+        DeletionJobOperation.Verify => DeletionJobState.Verified,
+        DeletionJobOperation.Partial => DeletionJobState.Partial,
+        DeletionJobOperation.Fail => DeletionJobState.Failed,
+        DeletionJobOperation.Reject => DeletionJobState.Rejected,
+        DeletionJobOperation.Cancel => DeletionJobState.Cancelled,
+        DeletionJobOperation.Expire => DeletionJobState.Expired,
+        _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, "未知删除作业操作"),
+    };
 
     /// <summary>作业 ID（写入结果/日志，便于关联审计）。</summary>
     public string JobId { get; } = "del-" + Guid.NewGuid().ToString("N")[..12];
@@ -114,6 +204,14 @@ internal sealed class DeletionJob {
     /// <summary>拒绝/失败原因。</summary>
     public string? Reason { get; private set; }
 
+    /// <summary>成功迁移轨迹（按发生顺序）。</summary>
+    public IReadOnlyList<DeletionJobTransition> History => _history;
+
+    /// <summary>可读状态轨迹，例如 <c>Draft -> Evaluated -> AwaitingApproval</c>。</summary>
+    public string StateTrail => _history.Count == 0
+        ? State.ToString()
+        : $"{DeletionJobState.Draft} -> {string.Join(" -> ", _history.Select(static item => item.To))}";
+
     private DeletionJob(DeletionPlan plan, bool dryRun, bool isBuildArtifact, DeletionChannel channel) {
         Plan = plan;
         DryRun = dryRun;
@@ -127,96 +225,112 @@ internal sealed class DeletionJob {
         new(plan, dryRun, isBuildArtifact, channel);
 
     /// <summary>进入 Evaluated；阶段一评估子状态直接标记 Gated（纯函数管道已在调用方执行）。</summary>
-    public void MarkEvaluated() => Transit(DeletionJobState.Evaluated);
+    public void MarkEvaluated() => Apply(DeletionJobOperation.Evaluate);
 
     /// <summary>进入只读预览终态；reason 记录预览原因（dry_run / 主管要求先看事实）。</summary>
+    /// <param name="reason">预览原因（可选）。</param>
     public void MarkPreview(string? reason = null) {
-        Transit(DeletionJobState.Preview);
+        Apply(DeletionJobOperation.Preview, reason);
         Reason = reason;
         ApprovalKind = DeletionApprovalKind.None;
         RejectionKind = DeletionRejectionKind.None;
     }
 
     /// <summary>等待人类授权。</summary>
+    /// <param name="reason">等待授权原因。</param>
+    /// <param name="approvalKind">审批来源（默认 None）。</param>
     public void MarkAwaitingApproval(string reason, DeletionApprovalKind approvalKind = DeletionApprovalKind.None) {
-        Transit(DeletionJobState.AwaitingApproval);
+        Apply(DeletionJobOperation.RequestApproval, reason);
         Reason = reason;
         ApprovalKind = approvalKind;
     }
 
     /// <summary>人类授权通过（或 AI 主管 + Bypass 自确认指纹通过）。</summary>
-    public void MarkApproved() => Transit(DeletionJobState.Approved);
+    public void MarkApproved() => Apply(DeletionJobOperation.Approve);
 
     /// <summary>Bypass/Unattended 首次调用 — 等待自确认指纹。</summary>
     public void MarkAwaitingSelfConfirm() {
-        Transit(DeletionJobState.AwaitingSelfConfirm);
+        Apply(DeletionJobOperation.RequestSelfConfirm);
         ApprovalKind = DeletionApprovalKind.SelfFingerprint;
     }
 
     /// <summary>开始执行，唯一允许调用文件系统删除的状态。</summary>
+    /// <param name="execution">执行策略；不能为 None。</param>
     public void MarkExecuting(DeletionExecutionState execution) {
         if (execution == DeletionExecutionState.None) {
             throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 执行状态不能为 None");
         }
-        Transit(DeletionJobState.Executing);
+        Apply(DeletionJobOperation.Execute, $"执行策略 {execution}");
         ExecutionState = execution;
     }
 
     /// <summary>执行并校验完成。</summary>
-    public void MarkVerified() => Transit(DeletionJobState.Verified);
+    public void MarkVerified() => Apply(DeletionJobOperation.Verify);
 
     /// <summary>执行有残留/部分失败。</summary>
+    /// <param name="reason">部分失败/残留原因。</param>
     public void MarkPartial(string reason) {
-        Transit(DeletionJobState.Partial);
+        Apply(DeletionJobOperation.Partial, reason);
         Reason = reason;
     }
 
     /// <summary>执行异常。</summary>
+    /// <param name="reason">失败原因。</param>
     public void MarkFailed(string reason) {
-        Transit(DeletionJobState.Failed);
+        Apply(DeletionJobOperation.Fail, reason);
         Reason = reason;
         RejectionKind = DeletionRejectionKind.ExecutionFailed;
     }
 
     /// <summary>评估阶段拒绝。</summary>
+    /// <param name="reason">拒绝原因。</param>
+    /// <param name="rejectionKind">拒绝分类（默认 HardGate）。</param>
     public void MarkRejected(string reason, DeletionRejectionKind rejectionKind = DeletionRejectionKind.HardGate) {
-        Transit(DeletionJobState.Rejected);
+        Apply(DeletionJobOperation.Reject, reason);
         Reason = reason;
         RejectionKind = rejectionKind;
     }
 
     /// <summary>回退到只读预览 — 批准前/拒绝后均可重新查看事实（ADR 0215 Backtrack）。</summary>
+    /// <param name="reason">回退原因。</param>
     public void MarkBackToPreview(string reason) {
-        Transit(DeletionJobState.Preview);
+        Apply(DeletionJobOperation.BackToPreview, reason);
         Reason = reason;
     }
 
     /// <summary>取消作业 — 执行前的非终态可中断；执行取消由 Executing/Partial 报告残留。</summary>
+    /// <param name="reason">取消原因。</param>
     public void MarkCancelled(string reason) {
-        Transit(DeletionJobState.Cancelled);
+        Apply(DeletionJobOperation.Cancel, reason);
         Reason = reason;
         RejectionKind = DeletionRejectionKind.Cancelled;
     }
 
     /// <summary>等待授权超时（阶段二 ticket TTL）。</summary>
+    /// <param name="reason">超时原因。</param>
     public void MarkExpired(string reason) {
-        Transit(DeletionJobState.Expired);
+        Apply(DeletionJobOperation.Expire, reason);
         Reason = reason;
         RejectionKind = DeletionRejectionKind.Expired;
     }
 
-    /// <summary>当前状态是否允许迁移到目标状态（白名单查询）。</summary>
+    /// <summary>当前状态是否允许迁移到目标状态（由事件表推导，兼容既有查询）。</summary>
     /// <param name="next">目标状态。</param>
     /// <returns>允许返回 true。</returns>
     internal bool CanTransitTo(DeletionJobState next) =>
-        AllowedTransitions.TryGetValue(State, out var allowed) && allowed.Contains(next);
+        ReachableStates.TryGetValue(State, out var reachable) && reachable.Contains(next);
 
-    private void Transit(DeletionJobState next) {
-        if (!CanTransitTo(next)) {
+    /// <summary>统一迁移入口：按 (State, Operation) 查询事件表，非法边抛出含轨迹的诊断。</summary>
+    /// <param name="operation">语义操作。</param>
+    /// <param name="reason">迁移原因（可选）。</param>
+    private void Apply(DeletionJobOperation operation, string? reason = null) {
+        var from = State;
+        if (!TransitionTable.TryGetValue(new DeletionJobTransitionKey(from, operation), out var next)) {
             throw new InvalidOperationException(
-                $"[DELETION-JOB] {JobId}: 状态 {State} 不能进入 {next}（非法状态迁移，{Reason ?? "无原因"}）");
+                $"[DELETION-JOB] {JobId}: 状态 {from} 不能进入 {TargetStateOf(operation)}（非法状态迁移，操作 {operation}，{Reason ?? "无原因"}；轨迹 {StateTrail}）");
         }
         State = next;
+        _history.Add(new DeletionJobTransition(from, operation, next, reason, DateTimeOffset.UtcNow));
     }
 }
 

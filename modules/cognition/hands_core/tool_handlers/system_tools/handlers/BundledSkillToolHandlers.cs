@@ -658,10 +658,14 @@ public partial class BundledSkillToolHandlers {
         if (PathGuardNode.IsUncPath(file))
             return (false, "Cannot edit UNC path files, this may lead to credential leakage");
         if (_writeDefense is not null) {
-            var defense = _writeDefense.Begin(file, replace, FileOperationType.Edit, "editing")
-                .Then(_writeDefense.CheckTeamMemSecrets)
-                .Then(_writeDefense.BackupBeforeWriteAsync);
-            var (_, rejection) = await defense.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            var defense = await _writeDefense.ExecuteChainAsync(
+                WriteDefenseOperation.SkillFileReplace,
+                file,
+                replace,
+                FileOperationType.Edit,
+                "editing",
+                ct: cancellationToken).ConfigureAwait(false);
+            var rejection = defense.Rejection;
             if (rejection is not null)
                 return (false, rejection.Content.Count > 0 ? rejection.Content[0].Text ?? "Defense rejected" : "Defense rejected");
         }
@@ -689,9 +693,14 @@ public partial class BundledSkillToolHandlers {
         if (PathGuardNode.IsUncPath(file))
             return (false, "Cannot delete UNC path files, this may lead to credential leakage");
         if (_writeDefense is not null) {
-            var defense = _writeDefense.Begin(file, null, FileOperationType.Delete, "deleting")
-                .Then(_writeDefense.BackupBeforeWriteAsync);
-            var (_, rejection) = await defense.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            var defense = await _writeDefense.ExecuteChainAsync(
+                WriteDefenseOperation.SkillFileDelete,
+                file,
+                null,
+                FileOperationType.Delete,
+                "deleting",
+                ct: cancellationToken).ConfigureAwait(false);
+            var rejection = defense.Rejection;
             if (rejection is not null)
                 return (false, rejection.Content.Count > 0 ? rejection.Content[0].Text ?? "Defense rejected" : "Defense rejected");
         }

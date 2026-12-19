@@ -8,7 +8,7 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
     /// <summary>
     /// 分类信号 — 单个检查层产出的危险等级+风险类型+详情
     /// </summary>
-    internal readonly record struct Signal(CommandDangerLevel Level, CommandRisk Risk, string Detail);
+    internal readonly record struct Signal(CommandDangerLevel Level, CommandRisk Risk, string Detail, string RuleId = "manual");
 
     /// <summary>
     /// 信号聚合器 — 累积所有信号的危险等级/风险/详情列表
@@ -16,7 +16,20 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
     internal sealed record SignalAccumulator(
         List<CommandDangerLevel> Levels,
         List<CommandRisk> Risks,
-        List<string> Details);
+        List<string> Details) {
+        internal List<string> RuleIds { get; } = [];
+        internal List<string> Trace { get; } = [];
+        internal List<string> Hits { get; } = [];
+    }
+
+    /// <summary>有序规则链 — 直接命令表 → 参数 → 组合 → 删除启发式 → 默认未知。</summary>
+    internal static readonly IDangerSignalRule[] SignalRules = [
+        new CommandNameSignalRule(),
+        new ArgumentSignalRule(),
+        new CombinationSignalRule(),
+        new RecurseForceSignalRule(),
+        new UnknownCommandSignalRule(),
+    ];
 
     /// <inheritdoc />
     public DangerClassificationResult Classify(string command) {
@@ -57,7 +70,10 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
             new[] { left.Details, right.Details }
                 .Where(d => !string.IsNullOrEmpty(d))
                 .Distinct(StringComparer.Ordinal));
-        return new DangerClassificationResult(left.Level, risk, details.Length == 0 ? null : details);
+        return new DangerClassificationResult(left.Level, risk, details.Length == 0 ? null : details) {
+            RuleId = left.RuleId ?? right.RuleId,
+            RuleTrace = [.. left.RuleTrace.Concat(right.RuleTrace).Distinct(StringComparer.Ordinal)],
+        };
     }
 
     /// <inheritdoc />
@@ -67,19 +83,43 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
 
         // 包装器（sudo/env/nohup/time/command/exec）本身不改语义，命令在它的参数里。
         // 不剥掉就会把 `env rm -rf /` 判成「env 未登记」或「env 只读」。
+        var trace = new List<string> { "wrapper-resolve" };
         var executed = ResolveExecutedCommand(command);
 
-        var direct = ClassifyGitEarlyReturn(executed)
-            ?? CollectSignals(executed).Aggregate(new SignalAccumulator([], [], []), AccumulateSignal, BuildResult);
+        DangerClassificationResult direct;
+        var gitResult = ClassifyGitEarlyReturn(executed);
+        if (gitResult is not null) {
+            trace.Add("git-rule");
+            direct = gitResult;
+        } else {
+            direct = ClassifyByRules(executed, unknownCommandIsRisk: true, trace);
+        }
 
         // 包装器自身的等级也要保留：`sudo apt update` 的真实命令是 apt（未登记），
         // 但 sudo 的提权风险不能因为剥掉包装器就消失。
-        if (!ReferenceEquals(executed, command))
+        if (!ReferenceEquals(executed, command)) {
+            trace.Add("wrapper-name");
             direct = PickStricter(direct, ClassifyByName(command));
+        }
 
         // 首词定的等级只是「这一条命令」的等级；真正动手的可能在管道右侧或参数里，
         // 那条路径单独判一次再取最严。
-        return PickStricter(direct, ClassifyIndirectExecution(command));
+        var indirect = ClassifyIndirectExecutionWithTrace(command, trace);
+        var worst = PickStricter(direct, indirect);
+        return worst with { RuleTrace = [.. trace.Distinct(StringComparer.Ordinal)] };
+    }
+
+    private static DangerClassificationResult ClassifyByRules(
+        ShellCommand command, bool unknownCommandIsRisk, List<string> trace) {
+        var acc = new SignalAccumulator([], [], []);
+        foreach (var rule in SignalRules) {
+            trace.Add(rule.RuleId);
+            foreach (var signal in rule.Evaluate(command, unknownCommandIsRisk)) {
+                AccumulateSignal(acc, signal with { RuleId = rule.RuleId });
+            }
+        }
+        trace.AddRange(acc.Hits);
+        return BuildResult(acc);
     }
 
     /// <summary>
@@ -87,7 +127,9 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
     /// </summary>
     private static DangerClassificationResult ClassifyByName(ShellCommand command)
         => MatchCommandEntry(command.CommandName) is { } entry
-            ? new DangerClassificationResult(entry.Level, entry.RiskType, $"命令 '{command.CommandName}': {entry.Description}")
+            ? new DangerClassificationResult(entry.Level, entry.RiskType, $"命令 '{command.CommandName}': {entry.Description}") {
+                RuleId = "command-name",
+            }
             : DangerClassificationResult.SafeResult;
 
     /// <summary>
@@ -105,9 +147,18 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
     /// </para>
     /// </summary>
     internal static DangerClassificationResult ClassifyIndirectExecution(ShellCommand command)
-        => EnumerateIndirectCommands(command)
-            .Select(ClassifyIndirectTarget)
+        => ClassifyIndirectExecutionWithTrace(command, trace: null);
+
+    private static DangerClassificationResult ClassifyIndirectExecutionWithTrace(ShellCommand command, List<string>? trace) {
+        trace?.Add("indirect-expansion");
+        return EnumerateIndirectCommands(command)
+            .Select(target => {
+                var result = ClassifyIndirectTarget(target);
+                if (trace is not null && result.RuleId is not null) trace.Add(result.RuleId);
+                return result;
+            })
             .Aggregate(DangerClassificationResult.SafeResult, PickStricter);
+    }
 
     /// <summary>
     /// 枚举所有「被外层命令带着执行」的内层命令 — 管道右侧 + 参数内嵌（<c>xargs</c> / <c>find -exec</c>）。
@@ -251,7 +302,9 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
             return new DangerClassificationResult(
                 CommandDangerLevel.Execution,
                 CommandRisk.RemoteExecution,
-                $"'{target.CommandName}' 在管道/参数位置接收内容并解释执行 — 内容可任意，等价于执行任意代码");
+                $"'{target.CommandName}' 在管道/参数位置接收内容并解释执行 — 内容可任意，等价于执行任意代码") {
+                RuleId = "indirect-interpreter",
+            };
         }
 
         return CollectSignals(target, unknownCommandIsRisk: false)
@@ -311,7 +364,9 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
             return new DangerClassificationResult(
                 CommandDangerLevel.Execution,
                 CommandRisk.RemoteExecution,
-                $"git 不可撤回操作 — {command.Arguments[0]} 涉及远程或删除，无法回滚");
+                $"git 不可撤回操作 — {command.Arguments[0]} 涉及远程或删除，无法回滚") {
+                RuleId = "git-irreversible-subcommand",
+            };
 
         return null;
     }
@@ -326,10 +381,9 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
     /// 把常见管道全部拒掉。
     /// </param>
     internal static IEnumerable<Signal> CollectSignals(ShellCommand command, bool unknownCommandIsRisk = true)
-        => ClassifyByCommandName(command, unknownCommandIsRisk)
-            .Concat(ClassifyByArguments(command))
-            .Concat(ClassifyByCombinations(command))
-            .Concat(ClassifyByRecurseForce(command));
+        => SignalRules.SelectMany(rule =>
+            rule.Evaluate(command, unknownCommandIsRisk)
+                .Select(signal => signal with { RuleId = rule.RuleId }));
 
     /// <summary>
     /// 命令名查表 — 已登记命令返回条目信号,未登记返回 Unknown(黄灯)
@@ -337,9 +391,17 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
     internal static IEnumerable<Signal> ClassifyByCommandName(ShellCommand command, bool unknownCommandIsRisk = true) {
         var entry = MatchCommandEntry(command.CommandName);
         if (entry is not null) {
-            yield return new(entry.Level, entry.RiskType, $"命令 '{command.CommandName}': {entry.Description}");
+            yield return new(entry.Level, entry.RiskType, $"命令 '{command.CommandName}': {entry.Description}", "command-name");
         } else if (unknownCommandIsRisk) {
-            yield return new(CommandDangerLevel.Unknown, CommandRisk.None, $"未知命令 '{command.CommandName}' — 未在 catalog 中登记");
+            yield return new(CommandDangerLevel.Unknown, CommandRisk.None, $"未知命令 '{command.CommandName}' — 未在 catalog 中登记", "unknown-command-default");
+        }
+    }
+
+    /// <summary>链尾默认未知规则 — 未登记命令产出 Unknown（fail-closed）。</summary>
+    internal static IEnumerable<Signal> ClassifyByUnknownCommand(ShellCommand command, bool unknownCommandIsRisk) {
+        if (unknownCommandIsRisk && MatchCommandEntry(command.CommandName) is null) {
+            yield return new(CommandDangerLevel.Unknown, CommandRisk.None,
+                $"未知命令 '{command.CommandName}' — 未在 catalog 中登记", "unknown-command-default");
         }
     }
 
@@ -435,6 +497,9 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
     /// </summary>
     internal static SignalAccumulator AccumulateSignal(SignalAccumulator acc, Signal signal) {
         acc.Levels.Add(signal.Level);
+        acc.RuleIds.Add(signal.RuleId);
+        if (signal.Level != CommandDangerLevel.Safe)
+            acc.Hits.Add($"{signal.RuleId}:{signal.Level}");
         if (signal.Risk != CommandRisk.None)
             acc.Risks.Add(signal.Risk);
         if (!string.IsNullOrEmpty(signal.Detail))
@@ -449,7 +514,21 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
         var finalLevel = DangerousCommandCatalog.MergeLevels([.. acc.Levels]);
         var primaryRisk = SelectPrimaryRisk(acc.Risks);
         var detailText = acc.Details.Count > 0 ? string.Join("; ", acc.Details) : null;
-        return new DangerClassificationResult(finalLevel, primaryRisk, detailText);
+        var ruleId = SelectPrimaryRuleId(acc);
+        var trace = acc.Trace.Concat(acc.Hits).Distinct(StringComparer.Ordinal).ToArray();
+        return new DangerClassificationResult(finalLevel, primaryRisk, detailText) {
+            RuleId = ruleId,
+            RuleTrace = trace,
+        };
+    }
+
+    private static string? SelectPrimaryRuleId(SignalAccumulator acc) {
+        if (acc.Levels.Count == 0 || acc.RuleIds.Count != acc.Levels.Count) return null;
+        var best = 0;
+        for (var i = 1; i < acc.Levels.Count; i++) {
+            if ((int)acc.Levels[i] > (int)acc.Levels[best]) best = i;
+        }
+        return acc.RuleIds[best];
     }
 
     /// <inheritdoc />
@@ -491,42 +570,26 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
     /// 判断 git 子命令是否为只读（不修改仓库状态） — 委托 GitCommandCatalog.ReadOnlySubcommands 唯一数据源
     /// </summary>
     internal static bool IsGitReadOnlySubcommand(ShellCommand command) {
-        if (!command.CommandName.Equals("git", StringComparison.OrdinalIgnoreCase))
+        var rules = DangerRuleData.Default.GitRules;
+        if (!command.CommandName.Equals(rules.Command, StringComparison.OrdinalIgnoreCase))
             return false;
 
         // git 无参数 → 只读（显示用法）
         if (command.Arguments.Count == 0)
-            return true;
+            return rules.NoArgsReadOnly;
 
         var subcommand = command.Arguments[0].ToLowerInvariant();
-
-        // branch -D/-d 是删除分支，不是只读
-        if (subcommand == "branch") {
-            return !command.Arguments.Any(a =>
-                a.Equals("-D", StringComparison.OrdinalIgnoreCase) ||
-                a.Equals("-d", StringComparison.OrdinalIgnoreCase) ||
-                a.Equals("--delete", StringComparison.OrdinalIgnoreCase));
-        }
-
-        // stash list 是只读，其他 stash 操作不是
-        if (subcommand == "stash") {
-            return command.Arguments.Count >= 2 &&
-                   command.Arguments[1].Equals("list", StringComparison.OrdinalIgnoreCase);
-        }
-
-        // config --get 是只读，config 写入不是
-        if (subcommand == "config") {
-            return command.Arguments.Any(a =>
-                a.Equals("--get", StringComparison.OrdinalIgnoreCase) ||
-                a.Equals("--get-all", StringComparison.OrdinalIgnoreCase) ||
-                a.Equals("--list", StringComparison.OrdinalIgnoreCase) ||
-                a.Equals("-l", StringComparison.OrdinalIgnoreCase));
-        }
-
-        // fetch --dry-run 是只读
-        if (subcommand == "fetch") {
-            return command.Arguments.Any(a =>
-                a.Equals("--dry-run", StringComparison.OrdinalIgnoreCase));
+        var conditional = rules.ConditionalReadOnly.FirstOrDefault(
+            rule => rule.Subcommand.Equals(subcommand, StringComparison.OrdinalIgnoreCase));
+        if (conditional is not null) {
+            if (conditional.DenyFlags.Count > 0) {
+                return !command.Arguments.Any(a => conditional.DenyFlags.Contains(a, StringComparer.OrdinalIgnoreCase));
+            }
+            if (conditional.AllowSecond.Count > 0) {
+                return command.Arguments.Count >= 2 &&
+                    conditional.AllowSecond.Contains(command.Arguments[1], StringComparer.OrdinalIgnoreCase);
+            }
+            return command.Arguments.Any(a => conditional.AllowFlags.Contains(a, StringComparer.OrdinalIgnoreCase));
         }
 
         return GitCommandCatalog.ReadOnlySubcommands.Contains(subcommand);
@@ -545,29 +608,15 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
 
         var subcommand = command.Arguments[0].ToLowerInvariant();
 
-        // git push — 推送到远程，不可撤回（他人已 fetch/pull 后无法回滚）
-        if (subcommand == "push")
+        if (DangerRuleData.Default.GitRules.Irreversible.UnconditionalSubcommands.Contains(subcommand))
             return true;
-
-        // git stash drop — 删除 stash，不可撤回
-        if (subcommand == "stash" && command.Arguments.Count >= 2 &&
-            command.Arguments[1].Equals("drop", StringComparison.OrdinalIgnoreCase))
+        var rules = DangerRuleData.Default.GitRules.Irreversible;
+        if (rules.SecondPosition.TryGetValue(subcommand, out var positions) &&
+            command.Arguments.Count >= 2 &&
+            positions.Any(p => p.Equals(command.Arguments[1], StringComparison.OrdinalIgnoreCase)))
             return true;
-
-        // git tag -d / tag --delete — 删除标签，不可撤回
-        if (subcommand == "tag" && command.Arguments.Any(a =>
-            a.Equals("-d", StringComparison.OrdinalIgnoreCase) ||
-            a.Equals("--delete", StringComparison.OrdinalIgnoreCase)))
-            return true;
-
-        // git branch -D / branch -d / branch --delete — 删除分支，不可撤回
-        if (subcommand == "branch" && command.Arguments.Any(a =>
-            a.Equals("-D", StringComparison.OrdinalIgnoreCase) ||
-            a.Equals("-d", StringComparison.OrdinalIgnoreCase) ||
-            a.Equals("--delete", StringComparison.OrdinalIgnoreCase)))
-            return true;
-
-        return false;
+        return rules.DeleteFlagSubcommands.TryGetValue(subcommand, out var flags) &&
+            command.Arguments.Any(a => flags.Any(f => f.Equals(a, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>
@@ -582,8 +631,8 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
 
         // Win32 长路径前缀直接检测 — \\?\ 和 \\.\ 绕过 Win32 路径解析（ADR 0012）
         // 现有前缀匹配逻辑不适合这种前缀（\\?\D:\path 不匹配 \\?\ + \），需单独检测
-        if (arg.StartsWith("\\\\?\\", StringComparison.OrdinalIgnoreCase) ||
-            arg.StartsWith("\\\\.\\", StringComparison.OrdinalIgnoreCase))
+        if (DangerRuleData.Default.Win32LongPathPrefixes.Any(
+                prefix => arg.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
             return CommandDangerLevel.Execution;
 
         foreach (var (path, pathLevel) in DangerousCommandCatalog.DangerousPaths) {
@@ -603,26 +652,19 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
         if (!DangerousCommandCatalog.FileDeletionCommands.Contains(command.CommandName))
             return CommandDangerLevel.Safe;
 
+        var heuristic = DangerRuleData.Default.DeletionHeuristic;
         var hasRecurse = command.Arguments.Any(a =>
-            a.Equals("-recurse", StringComparison.OrdinalIgnoreCase) ||
-            a.Equals("-r", StringComparison.OrdinalIgnoreCase) ||
-            a.Equals("-R", StringComparison.OrdinalIgnoreCase) ||
-            a.Equals("/s", StringComparison.OrdinalIgnoreCase) ||
-            a.StartsWith('-') && a.Contains('r', StringComparison.OrdinalIgnoreCase));
+            heuristic.RecurseFlags.Contains(a) ||
+            a.StartsWith(heuristic.ShortFlagPrefix, StringComparison.Ordinal) &&
+            heuristic.ShortRecurseChars.Any(c => a.Contains(c, StringComparison.OrdinalIgnoreCase)));
 
         var hasForce = command.Arguments.Any(a =>
-            a.Equals("-force", StringComparison.OrdinalIgnoreCase) ||
-            a.Equals("-f", StringComparison.OrdinalIgnoreCase) ||
-            a.Equals("/f", StringComparison.OrdinalIgnoreCase) ||
-            a.Equals("/q", StringComparison.OrdinalIgnoreCase) ||
-            a.StartsWith('-') && a.Contains('f', StringComparison.OrdinalIgnoreCase));
+            heuristic.ForceFlags.Contains(a) ||
+            a.StartsWith(heuristic.ShortFlagPrefix, StringComparison.Ordinal) &&
+            heuristic.ShortForceChars.Any(c => a.Contains(c, StringComparison.OrdinalIgnoreCase)));
 
         if (hasRecurse && hasForce) {
-            // 检查是否针对根目录 — 如果是则 Forbidden，否则 Critical
-            var hasRootTarget = command.Arguments.Any(a =>
-                a.Equals("/", StringComparison.OrdinalIgnoreCase) ||
-                a.Equals("C:\\", StringComparison.OrdinalIgnoreCase) ||
-                a.Equals("C:/", StringComparison.OrdinalIgnoreCase));
+            var hasRootTarget = command.Arguments.Any(heuristic.RootTargets.Contains);
             return hasRootTarget ? CommandDangerLevel.Dangerous : CommandDangerLevel.Execution;
         }
 
@@ -641,14 +683,16 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
     /// </summary>
     internal static DangerClassificationResult ClassifyGitPipeRedirect(ShellCommand command) {
         if (!command.HasPipe && !command.HasRedirection)
-            return DangerClassificationResult.SafeResult;
+            return DangerClassificationResult.SafeResult with { RuleId = "git-readonly-subcommand" };
 
         // 用命令位口径而不是「管道后第一个词」：`git log | sudo -E bash` 的目标是 bash 不是 sudo。
         if (command.HasPipe && HasInterpreterPipelineTarget(command.RawCommand)) {
             return new DangerClassificationResult(
                 CommandDangerLevel.Execution,
                 CommandRisk.RemoteExecution,
-                "git 只读命令通过管道传入解释器 — 管道目标可执行任意代码,禁止自动放行");
+                "git 只读命令通过管道传入解释器 — 管道目标可执行任意代码,禁止自动放行") {
+                RuleId = "git-pipe-interpreter",
+            };
         }
 
         // 重定向会写文件,保持需确认。
@@ -656,17 +700,21 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
             return new DangerClassificationResult(
                 CommandDangerLevel.LightValidation,
                 CommandRisk.None,
-                "git 命令含重定向 — 会写入文件,需确认后方可执行");
+                "git 命令含重定向 — 会写入文件,需确认后方可执行") {
+                RuleId = "git-redirect",
+            };
 
         // 管道右侧全为已登记只读命令（`git log | head` / `git diff | cat`）→ 整体只读。
         // 右侧参数级风险仍由 ClassifyIndirectExecution 兜底取最严。
         if (AllPipelineTargetsAreReadOnly(command.RawCommand))
-            return DangerClassificationResult.SafeResult;
+            return DangerClassificationResult.SafeResult with { RuleId = "git-pipe-readonly" };
 
         return new DangerClassificationResult(
             CommandDangerLevel.LightValidation,
             CommandRisk.None,
-            "git 命令管道右侧不是已登记的只读命令 — 需确认后方可执行");
+            "git 命令管道右侧不是已登记的只读命令 — 需确认后方可执行") {
+            RuleId = "git-pipe-nonreadonly",
+        };
     }
 
     /// <summary>

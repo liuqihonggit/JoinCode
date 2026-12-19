@@ -1,0 +1,20 @@
+# 工具健康状态机策略 — 阈值与状态边界只改这里。
+schema_version: 1
+thresholds:
+  warning_consecutive_failures: 3
+  degraded_consecutive_failures: 6
+  circuit_open_consecutive_failures: 10
+  warning_score_max: -1
+  degraded_score_max: -30
+states:
+  - Healthy
+  - Warning
+  - Degraded
+  - CircuitOpen
+events:
+  - Success
+  - Failure
+  - Reset
+  - Decay
+  - Boost
+  - BoostExpired

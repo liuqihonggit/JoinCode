@@ -1,0 +1,28 @@
+# PowerShell 安全检查规则清单 — guard 运行时只读；顺序与开关只改这里。
+# 加载器：PsSecurityChecker.Rules.cs（严格解析，缺项/重复/未知 id 一律抛错）
+version: 1
+rules:
+  invoke-expression: { order: 10, required: true, enabled: true }
+  dynamic-command-name: { order: 20, required: true, enabled: true }
+  encoded-command: { order: 30, required: true, enabled: true }
+  pwsh-command-or-file: { order: 40, required: true, enabled: true }
+  download-cradles: { order: 50, required: true, enabled: true }
+  download-utilities: { order: 60, required: true, enabled: true }
+  add-type: { order: 70, required: true, enabled: true }
+  com-object: { order: 80, required: true, enabled: true }
+  dangerous-file-path-execution: { order: 90, required: true, enabled: true }
+  invoke-item: { order: 100, required: true, enabled: true }
+  scheduled-task: { order: 110, required: true, enabled: true }
+  foreach-member-name: { order: 120, required: true, enabled: true }
+  start-process: { order: 130, required: true, enabled: true }
+  script-block-injection: { order: 140, required: true, enabled: true }
+  sub-expressions: { order: 150, required: true, enabled: true }
+  expandable-strings: { order: 160, required: true, enabled: true }
+  splatting: { order: 170, required: true, enabled: true }
+  stop-parsing: { order: 180, required: true, enabled: true }
+  member-invocations: { order: 190, required: true, enabled: true }
+  type-literals: { order: 200, required: true, enabled: true }
+  env-var-manipulation: { order: 210, required: true, enabled: true }
+  module-loading: { order: 220, required: true, enabled: true }
+  runtime-state-manipulation: { order: 230, required: true, enabled: true }
+  wmi-process-spawn: { order: 240, required: true, enabled: true }

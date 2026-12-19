@@ -1,0 +1,24 @@
+# 压缩输出守卫配置 — 关键词表与校验规则顺序只改这里。
+version: 1
+rules:
+  - { id: non-empty, enabled: true }
+  - { id: gibberish, enabled: true }
+  - { id: collapse, enabled: true }
+  - { id: repetition, enabled: true }
+  - { id: intervention-keyword, enabled: true }
+  - { id: format, enabled: true }
+  - { id: default-valid, enabled: true }
+intervention_keywords:
+  - "请用序号箭头方式"
+  - "请总结"
+  - "⚠️"
+  - "重连后仍检测到循环"
+self_reference_keywords:
+  - "我会继续"
+  - "让我来"
+  - "I'll continue"
+  - "Let me"
+truncation_markers:
+  - "[被截断]"
+  - "[truncated]"
+  - "..."

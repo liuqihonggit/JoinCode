@@ -1,5 +1,8 @@
 namespace JoinCode.Abstractions.Security.Shell;
 
+/// <summary>sed 安全验证详细结果 — 带命名步骤 stage、reasonCode 与已执行步骤轨迹。</summary>
+public sealed record SedValidationDecision(bool IsSafe, string Stage, string? ReasonCode, IReadOnlyList<string> RuleTrace);
+
 /// <summary>
 /// sed 命令安全验证 — 深度对齐 TS sedValidation.ts
 /// 双层防御: 允许列表(Allowlist) + 拒绝列表(Denylist)
@@ -14,6 +17,7 @@ public static partial class SedValidation {
         if (string.IsNullOrWhiteSpace(command)) {
             return false;
         }
+        if (!SedValidationRules.Default.IsAvailable) return false;
 
         var trimmed = command.Trim();
 
@@ -47,6 +51,8 @@ public static partial class SedValidation {
         if (string.IsNullOrWhiteSpace(command)) {
             return true; // 无法验证则视为危险
         }
+        var rules = SedValidationRules.Default;
+        if (!rules.IsAvailable) return true;
 
         var trimmed = command.Trim();
 
@@ -55,9 +61,9 @@ public static partial class SedValidation {
             return true;
         }
 
-        // 2. 花括号 — 块结构太复杂无法安全解析
-        if (trimmed.Contains('{') || trimmed.Contains('}')) {
-            return true;
+        // 2. 危险字符（花括号/否定/步进地址等）— 由 sed_validation.yml 声明
+        foreach (var ch in rules.DangerousChars) {
+            if (trimmed.Contains(ch, StringComparison.Ordinal)) return true;
         }
 
         // 3. 换行符 — 多行命令太复杂
@@ -74,18 +80,7 @@ public static partial class SedValidation {
             }
         }
 
-        // 5. 否定操作符 — 在行首或地址后的 !
-        if (trimmed.Contains('!')) {
-            return true;
-        }
-
-        // 6. GNU 步进地址 ~ (N~M 格式)
-        if (trimmed.Contains('~')) {
-            return true;
-        }
-
-        // 7. 反斜杠技巧 — s\ 作为分隔符或 \X 替代分隔符
-        if (ContainsBackslashTrick(trimmed)) {
+                if (ContainsBackslashTrick(trimmed)) {
             return true;
         }
 
@@ -102,8 +97,9 @@ public static partial class SedValidation {
                 if (backslashIdx > 0 && trimmed[backslashIdx - 1] == 's') {
                     return true;
                 }
-                // \X 替代分隔符 (|, #, %, @ 等)
-                if (nextChar is '|' or '#' or '%' or '@' or '!' or '^' or '&' or '*' or '+' or '?' or ':' or ',' or ';' or '=') {
+                var altDelimiters = SedValidationRules.Default.BackslashAltDelimiters;
+                // \X 替代分隔符
+                if (altDelimiters.Contains(nextChar.ToString())) {
                     return true;
                 }
             }
@@ -132,21 +128,25 @@ public static partial class SedValidation {
     /// 返回 true 表示安全，false 表示需要用户确认
     /// </summary>
     public static bool IsSedCommandSafe(string command, bool allowFileWrites = false) {
-        if (string.IsNullOrWhiteSpace(command)) {
-            return false;
-        }
+        return ValidateDetailed(command, allowFileWrites).IsSafe;
+    }
 
-        // 双层防御: 先检查允许列表，再检查拒绝列表
-        if (!IsAllowedByAllowlist(command, allowFileWrites)) {
-            return false;
-        }
-
-        // 纵深防御: 即使通过允许列表，仍执行拒绝列表检查
-        if (ContainsDangerousOperations(command)) {
-            return false;
-        }
-
-        return true;
+    /// <summary>校验 sed 命令并返回命名步骤、reasonCode 与规则轨迹（缺表 fail-closed）。</summary>
+    public static SedValidationDecision ValidateDetailed(string command, bool allowFileWrites = false) {
+        var trace = new List<string>();
+        trace.Add("non-empty");
+        if (string.IsNullOrWhiteSpace(command)) return new(false, "non-empty", "empty-command", trace);
+        trace.Add("allowed-command");
+        var rules = SedValidationRules.Default;
+        if (!rules.IsAvailable) return new(false, "allowed-command", "rules-unavailable", trace);
+        var firstToken = command.TrimStart().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries)[0];
+        if (!rules.AllowedCommands.Contains(firstToken)) return new(false, "allowed-command", "command-not-allowed", trace);
+        trace.Add("allowlist");
+        if (!IsAllowedByAllowlist(command, allowFileWrites)) return new(false, "allowlist", "allowlist-rejected", trace);
+        trace.Add("dangerous-ops");
+        if (ContainsDangerousOperations(command)) return new(false, "dangerous-ops", "dangerous-operations", trace);
+        trace.Add("safe");
+        return new(true, "safe", null, trace);
     }
 
 
@@ -170,7 +170,7 @@ public static partial class SedValidation {
     internal static SedExtractionResult ExtractSedExpressions(string command) {
         var tokens = SplitSedTokens(command);
         if (tokens.Count == 0) return new SedExtractionResult();
-        if (!tokens[0].Equals(PathCommand.Sed.ToValue(), StringComparison.OrdinalIgnoreCase)) return new SedExtractionResult();
+        if (!SedValidationRules.Default.AllowedCommands.Contains(tokens[0])) return new SedExtractionResult();
         var expressions = new List<string>();
         var fileArgs = new List<string>();
         var hasInPlace = false;

@@ -1,6 +1,6 @@
 # DSG064 工具瞬态失败托管重试与 AI 可见面纵深防御
 
-> 状态：**设计稿（待评审，2026-12-20）** · 基线：`738379d2f`（PR #1118 合并，分支 `w2`）· 编号：DSG064（DSG063 已存在两个同号文件，新编号取当前最大号 + 1）
+> 状态：**设计稿 v2（2026-12-20，P0–P5 已施工；v2 补充 LLM 可控范围 / 工具协议与装饰层 / 失败台账 / CI 失败日志自动落盘，见 §13–§15）** · 基线：`738379d2f`（PR #1118 合并，分支 `w2`）· 编号：DSG064（DSG063 已存在两个同号文件，新编号取当前最大号 + 1）
 >
 > 上游：[ADR 0173](../../implemented/adr/component_strategy/0173-tool-execution-semantics-registry.md)（工具执行语义注册）、[ADR 0172](../../implemented/adr/architecture/0172-execution-ownership-background.md)（执行权归后台）、[ADR 0220](../../implemented/adr/component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)（执行位可见化与调用生命周期状态机）、[ADR 0221](../../implemented/adr/architecture/0221-all-background-admission-and-bounded-wait-hook.md)（万物皆后台与有界等待钩子）、[ADR 0224](../../implemented/adr/architecture/0224-tool-task-watchdog-and-health-fsm.md) / [ADR 0225](../../implemented/adr/architecture/0225-tool-task-watchdog-evidence-probes-recovery-and-escalation-ticket.md)（看门狗与受限自动恢复）、[ADR 0198](../../implemented/adr/architecture/0198-background-status-digest-and-await-gate-validation.md) / [DSG058](../../implemented/design/DSG058-后台投影统一设计-等待目标分组与通知压实.md)（后台投影）、[ADR 0036](../../implemented/adr/platform_transport/0036-defense-in-depth-l1-l10.md)（纵深防御）
 >
@@ -354,3 +354,124 @@ t=50ms  超时 → 返回 Pending(task_id)       退避 2s（Task.Delay + Cancel
 - 基线：`738379d2f`（PR #1118 合并），分支 `w2`，工作树干净；DSG 当前最大编号 063（两个同号文件），ADR 最大 0230，TASK 最大 320。
 - 本轮只做设计与证据梳理：**未修改任何代码、资源或测试，未执行编译 / 单元测试 / 真机探针**。
 - 本文行号均为 2026-12-20 工作树快照：`QueryEngine.ToolExecution.cs`、`QueryEngine.cs`、`ToolTaskHost.cs`、`IToolTaskHost.cs`、`ToolTaskToolHandlers.cs`、`GitHubRunPoller.cs`、`GitHubToolHandlers.{RunWait,PrWait,RunOther,RunView.Resolve,}.cs`、`ToolTaskRecoveryAdvisor.cs`、`ToolExecutionClassText.cs`、`ToolErrorCode.cs`、`ToolResult.cs`、`BackgroundEventTexts.cs`、`BackgroundEventMetrics.cs`、`tools.yml`、`tool_execution.yaml`、`WaitTarget.cs`、`BaseToolRegistryTests.cs`。
+
+---
+
+## 13. v2 补充 A：工具调用协议 v1 与装饰层（LLM 可控范围 / 失败台账）
+
+> 用户追问（2026-12-20）：「LLM 想控制不重试呢？或者记录之前失败次数、建议重试保证稳定」「每个工具都可能自说自话，应该制定一个工具协议？或者做装饰层，或者都做」「从 AI 角度思考：调用工具整个流程做一个行为图，有出有入」。
+
+### 13.1 从 AI 视角的一次工具调用行为图（入 → 出）
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant AI as LLM
+    participant P as 协议装饰层（QueryEngine + ToolCallProtocol）
+    participant H as ToolTaskHost（托管层）
+    participant T as 工具本体（gh_run_wait…）
+    AI->>P: tool_call(name, args + 可选 _retry / _retry_max_attempts)
+    P->>P: Parse：校验并剥离控制键（绝不传给工具）；查失败台账 GetAdvice
+    alt 控制键非法
+        P-->>AI: Error(SV002/SV003/SV004) + 可用键与取值范围（不执行工具）
+    else 合法
+        P->>H: Start(ToolTaskStartOptions{ RetryOverride })
+        H->>T: 第 1 次尝试（参数已剥离控制键）
+        alt 成功或确定性失败
+            T-->>H: ToolResult
+            H-->>AI: Completed / Error（前台窗口内直接返回；否则 Pending→回灌 XML）
+        else 瞬态失败 EF005/EF006 且声明 retry: transient 且未被 _retry=none 关闭
+            H->>H: 记录台账；attempt+1；指数退避（心跳刷新、可取消；Completion 不完成）
+            H-->>AI: （仅首次启动时）Pending：attempt=N/max、上次瞬态失败、建议、等待方式
+            H->>T: 第 k 次尝试 …
+            alt 恢复
+                H-->>AI: 完成回灌 XML attempts=k retried=true（正文：已自动重试 k-1 次后得到）
+            else 耗尽（次数或预算）
+                H-->>AI: Failed：已尝试 N 次（自动重试 N-1 次）仍失败 + 台账建议（可 _retry_max_attempts 或 _retry=none）
+            end
+        end
+    end
+```
+
+**参数（入）总表**（AI 可设置的全部旋钮）：
+
+| 参数 | 归属 | 取值 / 默认 | 语义 | 谁消费 |
+|---|---|---|---|---|
+| 工具自身参数 | 各工具 schema | 见 `-h` | 原样剥离控制键后传给工具 | 工具本体 |
+| `_retry` | 协议控制键 | `"auto"`（默认）\| `"none"` | `none` = 本次调用禁止托管自动重试（瞬态失败直接终态交回 AI） | `ToolTaskRetryPolicy` |
+| `_retry_max_attempts` | 协议控制键 | `1..10`（默认取 `ToolTaskRetry.MaxAttempts=3`） | 本次调用的尝试次数上限（含首次，1 等价不重试）；只对声明 `retry: transient` 的工具生效 | `ToolTaskRetryPolicy` |
+
+**输出总表**（AI 在不同阶段能拿到什么）：
+
+| 阶段 | 载体 | 关键字段 / 文本 | AI 应做什么 |
+|---|---|---|---|
+| 前台完成 | `ToolResult` | `State=Completed/Failed`、`error_code`（瞬态为 `EF005/EF006`） | 按结果决策 |
+| 托管中（首次返回） | `ToolResult` | `State=Pending`、`BackgroundTaskId`、`attempt=N/max`、上次瞬态失败、台账建议、`tool_task_wait/cancel` 用法 | 不要重发；可等回灌或用 `tool_task_wait` 有界泵送 |
+| 运行中查询 | `tool_task_list` / `tool_task_wait` / `<background-status>` | `attempt=N/max`、`last_retry_error`、`next_retry=HH:mm:ss`、「重试中第 N 次」 | 知道在重试而非卡死 |
+| 终态回灌 | `<tool_task_completed task_id attempts="N" retried="true">` | 结果正文 + 「已自动重试 N-1 次后得到」 | 直接消费结论 |
+| 重试耗尽 | `ToolResult(IsError)` | 「工具 'X' 已尝试 N 次（自动重试 N-1 次）仍失败：… 不要原样重发 + 台账建议」+ 原错误 JSON、`error_code` | 换只读工具确认状态，或按建议调 `_retry_max_attempts` / `_retry=none` |
+
+### 13.2 决策 P6 — 统一输入协议 + 装饰层（都做）
+
+- **协议（数据契约）**：`ToolCallProtocol`（`modules/abstractions/hands/tools/interfaces/ToolCallProtocol.cs`）是唯一解析点：
+  - 任何以 `_` 开头的参数都是**控制键**，由装饰层剥离，绝不进入工具参数；
+  - 未知控制键 → `SV003`（`SchemaValidationUnknownField`），消息列出可用键；
+  - `_retry` 非 `none|auto` → `SV004`；`_retry_max_attempts` 非整数或越界 `1..ToolTaskRetry.MaxOverrideAttempts` → `SV002`；
+  - 失败时**不执行工具**（在 QueryEngine 入口直接返回协议错误）。
+- **装饰层（执行点）**：`QueryEngine.ExecuteByExecutionClassAsync` 是唯一入口（前台、bounded、backend、allBackground 全部经过）：
+  1. 解析协议并替换为剥离后的干净参数（权限预检、WaitTarget、工具本体都只看到干净参数）；
+  2. 托管路径把 `ToolRetryOverride(Disabled, MaxAttempts)` 放进 `ToolTaskStartOptions.RetryOverride`（可选位置参数，旧调用零改动）；
+  3. `ToolTaskRetryPolicy`：`EffectiveMaxAttempts(options)` 与 `ShouldRetry(options,result)` 优先看 override；`_retry=none` → 永不重试；`_retry_max_attempts=N` → 上限取 `clamp(N,1,MaxOverrideAttempts)`；
+  4. 结果文本附加台账建议（见 13.3），并在快照 / `tool_task_list` 暴露 `attempt=N/max`。
+- **为何协议与装饰层都做**：协议是 AI 可读、可校验、可被门禁断言的稳定契约（替代每个工具自说自话）；装饰层把契约集中在一处执行，避免 20+ 工具各自解析。
+
+### 13.3 决策 P7 — 失败台账与「建议重试保证稳定」
+
+- `IToolRetryLedger` / `ToolRetryLedger`（进程内、有界；YAML 装配 `service/IToolRetryLedger`；`ToolTaskHost` 可选构造注入）：
+  - key = 任务 `WaitKey`，无 WaitKey 时退回 `tool:<name>`；
+  - 记录 `RecordTransientFailure(key, tool, errorCode)`（每次瞬态失败）、`RecordRetryExhausted(key, tool, attempts, lastError)`（耗尽）、`RecordSuccess(key, tool)`（成功清账）；
+  - 窗口 `ToolTaskRetry.LedgerWindowMs`（默认 600000）、上限 `ToolTaskRetry.LedgerMaxEntries`（默认 256）。
+- `GetAdvice(key, tool)` 产出面向 AI 的一句话：
+  - 有耗尽史：`该目标此前已因瞬态失败耗尽重试 N 次（最近：已尝试 K 次，错误：…）。本次默认仍会自动重试；如需更稳可用 _retry_max_attempts=5（1~10）提高本次上限，或 _retry="none" 只试一次。`
+  - 仅有瞬态失败史：`该目标最近发生 K 次瞬态失败（最近：…），托管层会继续自动重试。`
+- 消费点：耗尽的终态错误文本（`ToolTaskHost`）、托管 Pending 文本（`QueryEngine.BuildPendingResult` 可选 advice 行）；成功清账避免误导。
+
+### 13.4 协议可见面（纵深防御 L1/L2 同步）
+
+- `ToolExecutionClassText.RetryLabel` 保持简版；`DescriptionSuffix` 对 `retry: transient` 工具追加一行：
+  `可控：_retry="none" 关闭本次自动重试；_retry_max_attempts=1~10 调整本次尝试上限（协议控制键，不会传给工具）`
+- `-h`（`CliNodeRunner`）在 `重试:` 后追加 `控制参数:` 行；
+- `tools.yml` 执行位图例补协议控制键一段（`〔重试〕` 工具可用 `_retry` / `_retry_max_attempts`，控制键自动剥离）。
+
+---
+
+## 14. v2 补充 B：CI 失败日志自动并行落盘（P8）
+
+> 用户追问：「CI-job 也是，遇到 CI 错误时候默认帮 AI 下载好日志（并行下载），提示它读取就好了，这是人性化考虑」。
+
+- **触发点**（全部复用现有失败判定，不改轮询语义）：`gh_run_wait`（completed 且失败、fail-fast 发现失败 job）、`gh_run_watch`（conclusion=failure）、`gh_pr_wait`（有失败 checks）。
+- **动作**：`CiFailureLogExporter`（`modules/tools/gh/log_fetcher/`，经 `IFileSystem` 落盘）：
+  1. 取失败 job 列表（优先复用刚拿到的失败 job；缺名字时用 `TryGetOrFetchJobsAsync` 映射 jobId→name），最多 `GhCiFailureLogs.MaxJobs` 个；
+  2. 并行拉取每个 job 日志（`GetOrFetchJobLogsAsync` 命中 LSM 缓存不重复下载；`SemaphoreSlim` 并发 `GhCiFailureLogs.MaxConcurrency`）；
+  3. 落盘到 `<workingDir 或 cwd>/.jcc/ci-logs/run-<runId>/<jobId>-<安全job名>.log`，单文件封顶 `GhCiFailureLogs.MaxBytesPerJob`（超出写截断标记并注明）；
+  4. 在工具结果文本追加固定段：
+     ```
+     📁 失败日志已并行落盘（N 个 job，耗时 X.Xs）：
+     - [job 456] build：<绝对路径>（1.2MB，8421 行）
+     - [job 457] lint：<绝对路径>（...）
+     👉 直接用 FileRead 读取上述文件定位失败原因；日志已完整下载，无需再执行 gh run view --log。
+     ```
+  5. 任一 job 拉取失败只在清单里标 `（拉取失败：…）`，**不把等待成功结果翻成错误**。
+- **开关 / 参数**：`JCC_GH_CI_FAILURE_LOGS`（`GhCiFailureLogs`，默认 true）、`GhCiFailureLogs.MaxJobs=6`、`GhCiFailureLogs.MaxConcurrency=4`、`GhCiFailureLogs.MaxBytesPerJob=5242880`。
+- **与既有 200 行内联摘录的关系**：保留内联摘录（旧测试与快速定位需要），落盘段追加在其后；落盘失败不影响内联摘录。
+
+---
+
+## 15. v2 分期（接 P5 之后）
+
+| 阶段 | 内容 | 验收 |
+|---|---|---|
+| **P6** 工具协议 + 每次调用可控重试 | `ToolCallProtocol` 解析/校验/剥离；`ToolTaskStartOptions.RetryOverride`；`ToolTaskRetryPolicy.EffectiveMaxAttempts`；QueryEngine 入口接线；L1/L2 控制键文案 | 单测：`_retry=none` 瞬态不重试直接终态；`_retry_max_attempts=5` 重试到第 5 次；越界/未知键返回 SV002/SV003/SV004 且不执行工具；控制键不出现在传给工具的 arguments；描述/`-h`/`tools.yml` 可见 |
+| **P7** 失败台账 + 建议 + `attempt=N/max` | `IToolRetryLedger` / `ToolRetryLedger`；耗尽/Pending 文案建议；快照 `RetryMaxAttempts` 与列表 `attempt=N/max` | 单测：先耗尽再发起 Pending 带建议；成功清账；`_retry=none` 时 `max=1` |
+| **P8** CI 失败日志并行落盘 | `CiFailureLogExporter` + RunWait/FailFast/RunWatch/PrWait 接线；开关与参数；`IFileSystem` 写入；测试用 InMemoryFileSystem 断言文件与文案 | 单测：失败 run 落盘 N 个文件且文本列出路径与「FileRead」提示；成功 run 不落盘；单 job 失败只标注不翻错；并发/上限参数生效 |
+| **P9** 真机验收（无 API KEY → MockServer + 本地 mock LLM）+ 文档 + PR | Mock OpenAI/Anthropic 服务返回脚本化 tool_call；Mock GitHub HTTP 返回 502→200；真机 `jcc.exe` 走 `_retry` 控制键、Pending→Running→Completion 回灌一次；`JCC_DEBUGLOG=1` `[TOOL-RETRY]`；`jcc prompt --section tools` / `-h` / `/tools` 逐项确认；ADR 0231 / TASK321 回写 | 原样贴命令输出；所有受影响测试组全绿；`Build-AllDomains.ps1` 239 项目通过 |

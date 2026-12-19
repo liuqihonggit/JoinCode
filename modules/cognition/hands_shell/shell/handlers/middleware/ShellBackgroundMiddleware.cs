@@ -53,6 +53,11 @@ public sealed partial class ShellBackgroundMiddleware : ServiceEntity, IShellMid
         // 对齐 TS spawnShellTask: 先启动进程，再立即转后台
         var sandboxDecision = ShellSandboxPolicy.Resolve(
             context.Command, context.DangerouslyDisableSandbox, _workflowConfig?.Value, _sandboxManager, context.WorkingDirectory);
+        if (sandboxDecision.BlockedReason is { Length: > 0 }) {
+            context.Result = ShellSandboxPolicy.BuildBlockedResult(sandboxDecision, context.Command);
+            context.BackgroundResult = context.Result;
+            return;
+        }
         var cmdContext = await context.Provider.StartWithBackgroundSupportAsync(
             sandboxDecision.Command,
             context.Timeout,

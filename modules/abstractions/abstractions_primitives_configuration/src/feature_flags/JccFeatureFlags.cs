@@ -67,6 +67,9 @@ public enum JccFeatureFlag {
     /// <summary>GitHub API 延迟路由（<c>JCC_GITHUB_API_LATENCY_ROUTING</c>，未设置=启用；按实测延迟排序路由池，ADR 0230）。</summary>
     GitHubApiLatencyRouting,
 
+    /// <summary>工具瞬态失败托管重试（<c>JCC_TOOL_TRANSIENT_RETRY</c>，未设置=启用；DSG064，关闭退回瞬态即终态）。</summary>
+    ToolTransientRetry,
+
 }
 
 /// <summary>
@@ -137,6 +140,9 @@ public static class JccFeatureFlags {
 
     /// <summary>GitHub API 延迟路由启用（默认启用，显式假值才关闭；ADR 0230）。</summary>
     public static bool GitHubApiLatencyRoutingEnabled => IsEnabled(JccFeatureFlag.GitHubApiLatencyRouting);
+
+    /// <summary>工具瞬态失败托管重试启用（默认启用，显式假值才关闭；DSG064）。</summary>
+    public static bool ToolTransientRetryEnabled => IsEnabled(JccFeatureFlag.ToolTransientRetry);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

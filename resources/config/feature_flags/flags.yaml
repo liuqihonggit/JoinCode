@@ -144,3 +144,10 @@ flags:
     fail_safe: true
     group: behavior
     description: GitHub API 延迟路由（实测延迟排序路由池：冷启动并发 HEAD 探测、预算内等待首个样本、跨进程 TTL 缓存；关闭只用主备原始顺序，ADR 0230）
+  - key: ToolTransientRetry
+    env: JCC_TOOL_TRANSIENT_RETRY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 工具瞬态失败托管重试（DSG064：仅显式声明 retry transient 的只读长跑工具；结构化瞬态码 EF005/EF006 由托管层按预算自动重试，任务保持 Running；关闭退回瞬态即终态）

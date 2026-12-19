@@ -8,13 +8,18 @@
 #   bounded  允许前台等一小段，到点转后台并返回句柄（工具须具备句柄/进度/取消能力）。
 #   backend  长跑天生可等：起 task 即返回句柄，完成后回灌主代理。
 #
+#   retry    托管重试语义（DSG064）：none（默认，不自动重试）/ transient（仅瞬态失败自动重试）。
+#            只允许声明在只读幂等工具上；写入 / 未知副作用 / MCP 外部工具永不自动重试。
+#            托管层只在工具返回结构化瞬态错误码（EF005 / EF006）时按预算重试整次调用。
+#
 # 解析规则（ToolExecutionPolicy.Parse，严格、不做静默兜底）：
 #   1. schema_version 必须为 1
 #   2. execution 只接受 control / sync / bounded / backend，其它值直接抛
 #   3. bounded / backend 必须**显式**声明 sync_budget_seconds（组级或工具级）——
 #      不提供全局默认值：默认值会把"没想清楚等多久"掩盖成一个看起来合理的数字
-#   4. 解析顺序：defaults.execution → 组默认 → 工具覆盖（工具级预算缺省继承组级）
-#   5. unregistered 段只对「cli_groups.yaml 索引里查不到的工具」生效（MCP/插件动态工具），
+#   4. 解析顺序：defaults → 组默认 → 工具覆盖（预算/retry 缺省继承组级）
+#   5. retry 只接受 none / transient，其它值直接抛（默认 none）
+#   6. unregistered 段只对「cli_groups.yaml 索引里查不到的工具」生效（MCP/插件动态工具），
 #      登记为 bounded/backend 时同样必须显式写 sync_budget_seconds（ADR 0220）
 #
 # 改动本文件后必须跑：python non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py
@@ -24,6 +29,7 @@ schema_version: 1
 
 defaults:
   execution: sync              # 未登记的工具一律视为基础工具：前台等
+  retry: none                  # 默认不自动重试（只读长跑工具显式声明 transient）
 
 # 未登记工具策略（ADR 0220）—— cli_groups.yaml 索引里查不到的工具 = MCP / 插件 / 外部动态工具。
 # 旧行为是退回 defaults（sync 且无预算 = 无限前台等待），而动态工具恰恰是最不可控的一类：
@@ -112,12 +118,15 @@ groups:
       - id: gh_pr_wait
         execution: backend
         sync_budget_seconds: 1800
+        retry: transient
       - id: gh_run_wait
         execution: backend
         sync_budget_seconds: 1800
+        retry: transient
       - id: gh_run_watch
         execution: backend
         sync_budget_seconds: 1800
+        retry: transient
       - id: gh_pr_checks
         execution: bounded
         sync_budget_seconds: 120

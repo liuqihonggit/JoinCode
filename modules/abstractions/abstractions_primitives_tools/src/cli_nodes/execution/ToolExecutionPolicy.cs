@@ -20,12 +20,27 @@ public enum ToolExecutionClass {
 }
 
 /// <summary>
+/// 托管重试语义 —— 工具返回结构化瞬态错误（EF005 / EF006）时，托管层是否自动重试整次调用（DSG064）。
+/// <para>默认 <see cref="None"/>：写入 / 未知副作用 / MCP 外部工具永不自动重试（ADR 0225 §D3），
+/// 只有显式声明 <see cref="Transient"/> 的只读长跑工具才进入托管重试。</para>
+/// </summary>
+public enum ToolRetryPolicy {
+    /// <summary>不自动重试（默认）。</summary>
+    None,
+
+    /// <summary>仅瞬态失败（传输层失败 / 5xx / 单次超时 / 限流）由托管层按预算重试。</summary>
+    Transient
+}
+
+/// <summary>
 /// 单个 (group, tool) 解析出的执行语义。
 /// </summary>
 /// <param name="Execution">执行位。</param>
 /// <param name="SyncBudget">前台同步等待上界；<see cref="ToolExecutionClass.Sync"/> 与
 /// <see cref="ToolExecutionClass.Control"/> 不使用该值（返回 <see cref="TimeSpan.Zero"/>）。</param>
-public sealed record ToolExecutionResolution(ToolExecutionClass Execution, TimeSpan SyncBudget) {
+/// <param name="Retry">托管重试语义（DSG064；默认 <see cref="ToolRetryPolicy.None"/>）。</param>
+public sealed record ToolExecutionResolution(
+    ToolExecutionClass Execution, TimeSpan SyncBudget, ToolRetryPolicy Retry = ToolRetryPolicy.None) {
     /// <summary>是否需要前台等待上界。</summary>
     public bool UsesBudget => Execution is ToolExecutionClass.Bounded or ToolExecutionClass.Backend;
 }
@@ -43,35 +58,49 @@ public sealed class ToolExecutionPolicy {
     private const string ExecutionSync = "sync";
     private const string ExecutionBounded = "bounded";
     private const string ExecutionBackend = "backend";
+    private const string RetryNone = "none";
+    private const string RetryTransient = "transient";
 
     private readonly ToolExecutionClass _defaultExecution;
     private readonly TimeSpan _defaultBudget;
+    private readonly ToolRetryPolicy _defaultRetry;
     private readonly Dictionary<string, ToolExecutionClass> _groupExecution;
     private readonly Dictionary<string, TimeSpan> _groupBudget;
+    private readonly Dictionary<string, ToolRetryPolicy> _groupRetry;
     private readonly Dictionary<string, ToolExecutionClass> _toolExecution;
     private readonly Dictionary<string, TimeSpan> _toolBudget;
+    private readonly Dictionary<string, ToolRetryPolicy> _toolRetry;
     private readonly Dictionary<string, string> _toolToGroup;
     private readonly ToolExecutionClass _unregisteredExecution;
     private readonly TimeSpan _unregisteredBudget;
+    private readonly ToolRetryPolicy _unregisteredRetry;
 
     private ToolExecutionPolicy(
         ToolExecutionClass defaultExecution,
         TimeSpan defaultBudget,
+        ToolRetryPolicy defaultRetry,
         Dictionary<string, ToolExecutionClass> groupExecution,
         Dictionary<string, TimeSpan> groupBudget,
+        Dictionary<string, ToolRetryPolicy> groupRetry,
         Dictionary<string, ToolExecutionClass> toolExecution,
         Dictionary<string, TimeSpan> toolBudget,
+        Dictionary<string, ToolRetryPolicy> toolRetry,
         ToolExecutionClass unregisteredExecution,
         TimeSpan unregisteredBudget,
+        ToolRetryPolicy unregisteredRetry,
         Dictionary<string, string>? toolToGroup = null) {
         _defaultExecution = defaultExecution;
         _defaultBudget = defaultBudget;
+        _defaultRetry = defaultRetry;
         _groupExecution = groupExecution;
         _groupBudget = groupBudget;
+        _groupRetry = groupRetry;
         _toolExecution = toolExecution;
         _toolBudget = toolBudget;
+        _toolRetry = toolRetry;
         _unregisteredExecution = unregisteredExecution;
         _unregisteredBudget = unregisteredBudget;
+        _unregisteredRetry = unregisteredRetry;
         _toolToGroup = toolToGroup ?? new Dictionary<string, string>(StringComparer.Ordinal);
     }
 
@@ -98,7 +127,7 @@ public sealed class ToolExecutionPolicy {
 
     /// <summary>未登记工具的执行语义 —— 与 <see cref="ResolveByToolId"/> 的回退结果同源。</summary>
     public ToolExecutionResolution UnregisteredResolution =>
-        new(_unregisteredExecution, BudgetOrZero(_unregisteredExecution, _unregisteredBudget));
+        new(_unregisteredExecution, BudgetOrZero(_unregisteredExecution, _unregisteredBudget), _unregisteredRetry);
 
     /// <summary>
     /// 解析 YAML 文本 —— 缺 schema_version / 取值非法 / 缺预算都直接抛。
@@ -114,21 +143,27 @@ public sealed class ToolExecutionPolicy {
 
         var defaultExecution = ToolExecutionClass.Sync;
         var defaultBudget = TimeSpan.Zero;
-        ReadDefaults(root, source, ref defaultExecution, ref defaultBudget);
+        var defaultRetry = ToolRetryPolicy.None;
+        ReadDefaults(root, source, ref defaultExecution, ref defaultBudget, ref defaultRetry);
 
         var unregisteredExecution = defaultExecution;
         var unregisteredBudget = defaultBudget;
-        ReadUnregistered(root, source, ref unregisteredExecution, ref unregisteredBudget);
+        var unregisteredRetry = defaultRetry;
+        ReadUnregistered(root, source, ref unregisteredExecution, ref unregisteredBudget, ref unregisteredRetry);
 
         var groupExecution = new Dictionary<string, ToolExecutionClass>(StringComparer.Ordinal);
         var groupBudget = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
+        var groupRetry = new Dictionary<string, ToolRetryPolicy>(StringComparer.Ordinal);
         var toolExecution = new Dictionary<string, ToolExecutionClass>(StringComparer.Ordinal);
         var toolBudget = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
-        ReadGroups(root, source, defaultExecution, defaultBudget, groupExecution, groupBudget, toolExecution, toolBudget);
+        var toolRetry = new Dictionary<string, ToolRetryPolicy>(StringComparer.Ordinal);
+        ReadGroups(root, source, defaultExecution, defaultBudget, defaultRetry,
+            groupExecution, groupBudget, groupRetry, toolExecution, toolBudget, toolRetry);
         ValidateBudgets(source, groupExecution, groupBudget, toolExecution, toolBudget, unregisteredExecution, unregisteredBudget);
         return new ToolExecutionPolicy(
-            defaultExecution, defaultBudget, groupExecution, groupBudget, toolExecution, toolBudget,
-            unregisteredExecution, unregisteredBudget);
+            defaultExecution, defaultBudget, defaultRetry,
+            groupExecution, groupBudget, groupRetry, toolExecution, toolBudget, toolRetry,
+            unregisteredExecution, unregisteredBudget, unregisteredRetry);
     }
 
     private static YamlMappingNode LoadRootMapping(string yaml, string source) {
@@ -152,7 +187,7 @@ public sealed class ToolExecutionPolicy {
             throw new InvalidOperationException($"执行语义注册表 '{source}' schema_version 只支持 1，实际为 '{schemaVersion}'");
     }
 
-    private static void ReadDefaults(YamlMappingNode root, string source, ref ToolExecutionClass defaultExecution, ref TimeSpan defaultBudget) {
+    private static void ReadDefaults(YamlMappingNode root, string source, ref ToolExecutionClass defaultExecution, ref TimeSpan defaultBudget, ref ToolRetryPolicy defaultRetry) {
         if (ReadMapping(root, "defaults") is not { } defaults) return;
         var rawDefaultExecution = ReadScalar(defaults, "execution");
         if (!string.IsNullOrWhiteSpace(rawDefaultExecution))
@@ -160,6 +195,9 @@ public sealed class ToolExecutionPolicy {
         var rawDefaultBudget = ReadScalar(defaults, "sync_budget_seconds");
         if (!string.IsNullOrWhiteSpace(rawDefaultBudget))
             defaultBudget = ParseSeconds(rawDefaultBudget, source, "defaults");
+        var rawDefaultRetry = ReadScalar(defaults, "retry");
+        if (!string.IsNullOrWhiteSpace(rawDefaultRetry))
+            defaultRetry = ParseRetry(rawDefaultRetry, source, "defaults");
     }
 
     /// <summary>
@@ -169,7 +207,7 @@ public sealed class ToolExecutionPolicy {
     /// </summary>
     private static void ReadUnregistered(
         YamlMappingNode root, string source,
-        ref ToolExecutionClass unregisteredExecution, ref TimeSpan unregisteredBudget) {
+        ref ToolExecutionClass unregisteredExecution, ref TimeSpan unregisteredBudget, ref ToolRetryPolicy unregisteredRetry) {
         if (ReadMapping(root, "unregistered") is not { } unregistered) return;
         var rawExecution = ReadScalar(unregistered, "execution");
         if (!string.IsNullOrWhiteSpace(rawExecution))
@@ -177,12 +215,17 @@ public sealed class ToolExecutionPolicy {
         var rawBudget = ReadScalar(unregistered, "sync_budget_seconds");
         if (!string.IsNullOrWhiteSpace(rawBudget))
             unregisteredBudget = ParseSeconds(rawBudget, source, "unregistered");
+        var rawRetry = ReadScalar(unregistered, "retry");
+        if (!string.IsNullOrWhiteSpace(rawRetry))
+            unregisteredRetry = ParseRetry(rawRetry, source, "unregistered");
     }
 
     private static void ReadGroups(
-        YamlMappingNode root, string source, ToolExecutionClass defaultExecution, TimeSpan defaultBudget,
+        YamlMappingNode root, string source, ToolExecutionClass defaultExecution, TimeSpan defaultBudget, ToolRetryPolicy defaultRetry,
         Dictionary<string, ToolExecutionClass> groupExecution, Dictionary<string, TimeSpan> groupBudget,
-        Dictionary<string, ToolExecutionClass> toolExecution, Dictionary<string, TimeSpan> toolBudget) {
+        Dictionary<string, ToolRetryPolicy> groupRetry,
+        Dictionary<string, ToolExecutionClass> toolExecution, Dictionary<string, TimeSpan> toolBudget,
+        Dictionary<string, ToolRetryPolicy> toolRetry) {
         foreach (var groupNode in ReadSequence(root, "groups").OfType<YamlMappingNode>()) {
             var groupId = ReadScalar(groupNode, "id");
             if (string.IsNullOrWhiteSpace(groupId))
@@ -199,13 +242,22 @@ public sealed class ToolExecutionPolicy {
             if (!string.IsNullOrWhiteSpace(rawGroupBudget))
                 groupLevelBudget = ParseSeconds(rawGroupBudget, source, $"组 '{groupId}'");
             groupBudget[groupId] = groupLevelBudget;
-            ReadTools(source, groupId, groupClass, groupLevelBudget, groupNode, toolExecution, toolBudget);
+
+            var groupLevelRetry = defaultRetry;
+            var rawGroupRetry = ReadScalar(groupNode, "retry");
+            if (!string.IsNullOrWhiteSpace(rawGroupRetry))
+                groupLevelRetry = ParseRetry(rawGroupRetry, source, $"组 '{groupId}'");
+            groupRetry[groupId] = groupLevelRetry;
+            ReadTools(source, groupId, groupClass, groupLevelBudget, groupLevelRetry, groupNode,
+                toolExecution, toolBudget, toolRetry);
         }
     }
 
     private static void ReadTools(
-        string source, string groupId, ToolExecutionClass groupClass, TimeSpan groupLevelBudget, YamlMappingNode groupNode,
-        Dictionary<string, ToolExecutionClass> toolExecution, Dictionary<string, TimeSpan> toolBudget) {
+        string source, string groupId, ToolExecutionClass groupClass, TimeSpan groupLevelBudget,
+        ToolRetryPolicy groupLevelRetry, YamlMappingNode groupNode,
+        Dictionary<string, ToolExecutionClass> toolExecution, Dictionary<string, TimeSpan> toolBudget,
+        Dictionary<string, ToolRetryPolicy> toolRetry) {
         foreach (var toolNode in ReadSequence(groupNode, "tools").OfType<YamlMappingNode>()) {
             var toolId = ReadScalar(toolNode, "id");
             if (string.IsNullOrWhiteSpace(toolId))
@@ -226,6 +278,13 @@ public sealed class ToolExecutionPolicy {
             if (!string.IsNullOrWhiteSpace(rawToolBudget))
                 toolLevelBudget = ParseSeconds(rawToolBudget, source, $"工具 '{groupId}/{toolId}'");
             toolBudget[key] = toolLevelBudget;
+
+            // 工具级重试语义同样继承组级，只写 retry: transient 即可覆盖。
+            var toolLevelRetry = groupLevelRetry;
+            var rawToolRetry = ReadScalar(toolNode, "retry");
+            if (!string.IsNullOrWhiteSpace(rawToolRetry))
+                toolLevelRetry = ParseRetry(rawToolRetry, source, $"工具 '{groupId}/{toolId}'");
+            toolRetry[key] = toolLevelRetry;
         }
     }
 
@@ -260,12 +319,12 @@ public sealed class ToolExecutionPolicy {
     public ToolExecutionResolution Resolve(string groupId, string toolId) {
         var key = BuildKey(groupId, toolId);
         if (_toolExecution.TryGetValue(key, out var toolClass))
-            return new ToolExecutionResolution(toolClass, BudgetOrZero(toolClass, _toolBudget[key]));
+            return new ToolExecutionResolution(toolClass, BudgetOrZero(toolClass, _toolBudget[key]), _toolRetry[key]);
 
         if (_groupExecution.TryGetValue(groupId, out var groupClass))
-            return new ToolExecutionResolution(groupClass, BudgetOrZero(groupClass, _groupBudget[groupId]));
+            return new ToolExecutionResolution(groupClass, BudgetOrZero(groupClass, _groupBudget[groupId]), _groupRetry[groupId]);
 
-        return new ToolExecutionResolution(_defaultExecution, BudgetOrZero(_defaultExecution, _defaultBudget));
+        return new ToolExecutionResolution(_defaultExecution, BudgetOrZero(_defaultExecution, _defaultBudget), _defaultRetry);
     }
 
     /// <summary>只返回"需要前台等待上界"的工具解析结果，供审计与度量使用。</summary>
@@ -328,10 +387,10 @@ public sealed class ToolExecutionPolicy {
                 copy[pair.Key] = pair.Value;
         }
         return new ToolExecutionPolicy(
-            _defaultExecution, _defaultBudget,
-            _groupExecution, _groupBudget,
-            _toolExecution, _toolBudget,
-            _unregisteredExecution, _unregisteredBudget,
+            _defaultExecution, _defaultBudget, _defaultRetry,
+            _groupExecution, _groupBudget, _groupRetry,
+            _toolExecution, _toolBudget, _toolRetry,
+            _unregisteredExecution, _unregisteredBudget, _unregisteredRetry,
             copy);
     }
 
@@ -378,6 +437,13 @@ public sealed class ToolExecutionPolicy {
         ToolExecutionClass.Sync => ExecutionSync,
         ToolExecutionClass.Bounded => ExecutionBounded,
         _ => ExecutionBackend
+    };
+
+    private static ToolRetryPolicy ParseRetry(string raw, string source, string where) => raw.Trim().ToLowerInvariant() switch {
+        RetryNone => ToolRetryPolicy.None,
+        RetryTransient => ToolRetryPolicy.Transient,
+        _ => throw new InvalidOperationException(
+            $"执行语义注册表 '{source}' {where} 的 retry 只能是 none/transient，实际为 '{raw}'")
     };
 
     private static YamlMappingNode? ReadMapping(YamlMappingNode map, string key) =>

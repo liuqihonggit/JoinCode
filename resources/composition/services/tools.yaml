@@ -63,6 +63,8 @@ parts:
     type: Tools.Shell.ToolDurationHistory
   - id: service/IToolTaskHost
     type: Tools.Handlers.ToolTaskHost
+  - id: service/IToolTaskRetryPolicy
+    type: Tools.Handlers.ToolTaskRetryPolicy
   - id: service/PathGuardNode
     type: Tools.Handlers.PathGuardNode
   - id: service/SandboxGuardNode

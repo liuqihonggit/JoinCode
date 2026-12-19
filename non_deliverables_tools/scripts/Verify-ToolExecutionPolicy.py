@@ -9,6 +9,7 @@
   1. node.yaml 里出现的每个组都必须在注册表里有显式声明（缺组 → 该组全部工具静默退回 sync）
   2. 注册表里引用的组 / 工具 id 必须真实存在于对应 node.yaml（死登记 = 描述了一个不存在的工具）
   3. execution 取值合法；bounded / backend 必须显式声明 sync_budget_seconds（组级或工具级）
+  3b. retry（DSG064）取值只接受 none / transient（defaults / unregistered / 组 / 工具四级）
   4. unregistered 段必须存在且预算合法（MCP / 插件等动态工具的兜底，ADR 0220）
   5. 报告每个组"仅靠组默认解析"的工具数量 —— 不是失败项，但要在评审里看得见
 
@@ -30,6 +31,7 @@ POLICY_FILE = REPO / "resources/tools/tool_execution.yaml"
 TOOL_ID_RE = re.compile(r"^\s+-\s+id:\s*(.+?)\s*$")
 GROUP_ID_RE = re.compile(r"^id:\s*(.+?)\s*$")
 EXECUTION_VALUES = {"control", "sync", "bounded", "backend"}
+RETRY_VALUES = {"none", "transient"}
 
 
 def fail(message: str) -> None:
@@ -84,6 +86,7 @@ class PolicyGroup:
         self.id = group_id
         self.execution: str | None = None
         self.budget: int | None = None
+        self.retry: str | None = None
         self.tools: dict[str, dict[str, object]] = {}
 
 
@@ -148,11 +151,13 @@ def load_policy() -> tuple[dict[str, object], dict[str, object], dict[str, Polic
                 current_group.execution = value
             elif name == "sync_budget_seconds":
                 current_group.budget = int(value)
+            elif name == "retry":
+                current_group.retry = value
             continue
 
         if indent == 6 and current_group is not None and key.startswith("- id:"):
             tool_id = strip_quotes(key.split(":", 1)[1])
-            current_tool = {"execution": None, "sync_budget_seconds": None}
+            current_tool = {"execution": None, "sync_budget_seconds": None, "retry": None}
             current_group.tools[tool_id] = current_tool
             continue
 
@@ -163,6 +168,8 @@ def load_policy() -> tuple[dict[str, object], dict[str, object], dict[str, Polic
                 current_tool["execution"] = value
             elif name == "sync_budget_seconds":
                 current_tool["sync_budget_seconds"] = int(value)
+            elif name == "retry":
+                current_tool["retry"] = value
 
     if "schema_version" not in defaults:
         fail("注册表缺少 schema_version")
@@ -183,6 +190,9 @@ def validate(
     default_execution = str(defaults.get("execution") or "sync")
     if default_execution not in EXECUTION_VALUES:
         problems.append(f"defaults.execution 非法: {default_execution}")
+    default_retry = str(defaults.get("retry") or "none").strip()
+    if default_retry not in RETRY_VALUES:
+        problems.append(f"defaults.retry 非法: {default_retry}")
 
     # 未登记工具策略（ADR 0220）：缺失时运行时会退回 defaults（sync 无预算 = 无限前台等待），
     # 而 MCP / 插件工具永远进不了 node.yaml，正是最需要兜底的一类 —— 必须显式声明。
@@ -194,6 +204,9 @@ def validate(
             problems.append(f"unregistered.execution 非法: {unregistered_execution}")
         elif unregistered_execution in {"bounded", "backend"} and unregistered.get("sync_budget_seconds") is None:
             problems.append(f"unregistered 为 {unregistered_execution} 但未显式声明 sync_budget_seconds")
+        unregistered_retry = str(unregistered.get("retry") or default_retry).strip()
+        if unregistered_retry not in RETRY_VALUES:
+            problems.append(f"unregistered.retry 非法: {unregistered_retry}")
 
     for group_id, tools in node_tools.items():
         if group_id not in groups:
@@ -211,6 +224,8 @@ def validate(
             problems.append(
                 f"组 '{group_id}' 为 {effective_group_execution} 但未显式声明 sync_budget_seconds"
             )
+        if group.retry is not None and group.retry.strip() not in RETRY_VALUES:
+            problems.append(f"组 '{group_id}' retry 非法: {group.retry}")
         for tool_id, override in group.tools.items():
             if tool_id not in node_tools[group_id]:
                 problems.append(f"组 '{group_id}' 登记了不存在的工具 '{tool_id}'")
@@ -221,6 +236,9 @@ def validate(
                 problems.append(f"工具 '{group_id}/{tool_id}' execution 非法: {tool_execution}")
             elif tool_execution in {"bounded", "backend"} and budget is None and group.budget is None:
                 problems.append(f"工具 '{group_id}/{tool_id}' 为 {tool_execution} 但未显式声明 sync_budget_seconds")
+            tool_retry = override.get("retry")
+            if tool_retry is not None and str(tool_retry).strip() not in RETRY_VALUES:
+                problems.append(f"工具 '{group_id}/{tool_id}' retry 非法: {tool_retry}")
     return problems
 
 

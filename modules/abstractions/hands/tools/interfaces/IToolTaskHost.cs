@@ -99,6 +99,12 @@ public sealed record ToolTaskSnapshot(
 
     /// <summary>第几次尝试（首次=1，看门狗只读任务自动重启后递增；ADR 0225）。</summary>
     public int Attempt { get; init; } = 1;
+
+    /// <summary>最近一次瞬态失败的摘要（DSG064）；从未重试时为 null，终态后仍保留供排查。</summary>
+    public string? LastRetryError { get; init; }
+
+    /// <summary>下一次托管重试的预计时刻（DSG064）；不在退避等待中或已终态时为 null。</summary>
+    public DateTimeOffset? NextRetryAt { get; init; }
 }
 
 /// <summary>

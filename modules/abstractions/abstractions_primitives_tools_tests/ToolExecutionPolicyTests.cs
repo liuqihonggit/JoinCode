@@ -244,4 +244,56 @@ public sealed class ToolExecutionPolicyTests {
         Assert.True(policy.TryGetGroup("tool_task_output") is "system", "tool_task_* 应归属 system 组");
         Assert.Equal(ToolExecutionClass.Control, policy.ResolveByToolId("tool_task_output").Execution);
     }
+
+    [Fact]
+    public void RealRegistry_DeclaresTransientRetryOnlyForWaitTools() {
+        var policy = NodeManifestLoader.LoadExecutionPolicyWithToolIndexFromResources();
+
+        Assert.Equal(ToolRetryPolicy.Transient, policy.ResolveByToolId("gh_pr_wait").Retry);
+        Assert.Equal(ToolRetryPolicy.Transient, policy.ResolveByToolId("gh_run_wait").Retry);
+        Assert.Equal(ToolRetryPolicy.Transient, policy.ResolveByToolId("gh_run_watch").Retry);
+        Assert.Equal(ToolRetryPolicy.None, policy.ResolveByToolId("gh_pr_checks").Retry);
+        Assert.Equal(ToolRetryPolicy.None, policy.ResolveByToolId("read").Retry);
+    }
+
+    [Fact]
+    public void Parse_Retry_GroupDefaultInheritedAndToolOverride() {
+        var yaml =
+            """
+            schema_version: 1
+            defaults:
+              execution: sync
+              retry: none
+            groups:
+              - id: g
+                retry: transient
+                tools:
+                  - id: a
+                  - id: b
+                    retry: none
+            """;
+
+        var policy = ToolExecutionPolicy.Parse(yaml, "test.yaml");
+
+        Assert.Equal(ToolRetryPolicy.Transient, policy.Resolve("g", "a").Retry);
+        Assert.Equal(ToolRetryPolicy.None, policy.Resolve("g", "b").Retry);
+        Assert.Equal(ToolRetryPolicy.None, policy.Resolve("unknown", "x").Retry);
+        Assert.Equal(ToolRetryPolicy.None, policy.UnregisteredResolution.Retry);
+    }
+
+    [Fact]
+    public void Parse_InvalidRetry_Throws() {
+        var yaml =
+            """
+            schema_version: 1
+            groups:
+              - id: g
+                tools:
+                  - id: a
+                    retry: always
+            """;
+
+        var error = Assert.Throws<InvalidOperationException>(() => ToolExecutionPolicy.Parse(yaml, "test.yaml"));
+        Assert.Contains("retry", error.Message, StringComparison.Ordinal);
+    }
 }

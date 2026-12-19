@@ -12,15 +12,23 @@ public sealed class ToolTaskHost : IToolTaskHost {
     private readonly IClockService _clock;
     private readonly IActiveRuntimeClock? _runtimeClock;
     private readonly ILogger<ToolTaskHost>? _logger;
+    private readonly IToolTaskRetryPolicy? _retryPolicy;
 
     /// <summary>构造函数。</summary>
     /// <param name="clock">时钟服务 — 测试可控。</param>
     /// <param name="logger">日志；可空（独立宿主）。</param>
     /// <param name="runtimeClock">活跃运行时时钟（ADR 0177 — 展示活跃耗时并单列睡眠/挂起；可空则退回墙钟口径）。</param>
-    public ToolTaskHost(IClockService clock, ILogger<ToolTaskHost>? logger = null, IActiveRuntimeClock? runtimeClock = null) {
+    /// <param name="retryPolicy">托管重试策略（DSG064）；可空 = 不重试（未装配时退回现状行为）。</param>
+    public ToolTaskHost(
+        IClockService clock, ILogger<ToolTaskHost>? logger = null, IActiveRuntimeClock? runtimeClock = null,
+        IToolTaskRetryPolicy? retryPolicy = null) {
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _logger = logger;
         _runtimeClock = runtimeClock;
+        _retryPolicy = retryPolicy;
+        if (retryPolicy is not null) {
+            Diag.WriteLine($"[TOOL-RETRY] enabled={JccFeatureFlags.ToolTransientRetryEnabled} policy={retryPolicy.GetType().Name} maxAttempts={retryPolicy.MaxAttempts}");
+        }
     }
 
     /// <inheritdoc />
@@ -113,24 +121,106 @@ public sealed class ToolTaskHost : IToolTaskHost {
     /// <summary>
     /// 执行体包装 —— 异常不外泄，<see cref="ToolTaskHandle.Completion"/> 的等待方永远拿到结果对象。
     /// <para>终态以"先写者胜"：取消被接受后，执行体即使随后正常返回，也不会把状态改回 Completed。</para>
+    /// <para>
+    /// 托管重试（DSG064）：工具返回结构化瞬态错误（EF005 / EF006）且声明 <c>retry: transient</c> 时，
+    /// 本循环在后台任务内按预算/退避重跑同一执行体 —— 任务保持 Running，<see cref="ToolTaskHandle.Completion"/> 在终态前不完成，
+    /// 前台因此不会因中间失败被反复唤醒；取消（<c>tool_task_cancel</c> / 会话收尾）在退避等待中同样立即生效。
+    /// </para>
     /// </summary>
+    private enum RetryStep { Retried, Exhausted, Cancelled }
+
     private async Task<ToolResult> RunAsync(ToolTaskEntry entry, Func<CancellationToken, Task<ToolResult>> execute) {
-        try {
-            var result = await execute(entry.CancelSource.Token).ConfigureAwait(false);
-            return entry.Complete(result, _clock.GetUtcNow())
-                ? result
+        var token = entry.CancelSource.Token;
+        var activeAnchorMs = _runtimeClock is null ? 0 : (long)_runtimeClock.Active.TotalMilliseconds;
+
+        while (true) {
+            ToolResult outcome;
+            try {
+                outcome = await execute(token).ConfigureAwait(false);
+            } catch (OperationCanceledException) when (token.IsCancellationRequested) {
+                var cancelled = BuildTerminalResult(entry.ToolName, "已取消", isError: true);
+                entry.Cancel(cancelled, _clock.GetUtcNow());
+                return cancelled;
+            } catch (Exception ex) {
+                return FinishFailed(entry,
+                    BuildTerminalResult(entry.ToolName, $"工具调用失败: {ex.Message}", isError: true), ex.Message);
+            }
+
+            // 瞬态失败 → 托管重试（仅结构化瞬态错误码 + 显式声明 retry: transient 的工具）。
+            var policy = _retryPolicy;
+            if (outcome.IsError && policy is not null && policy.ShouldRetry(entry.Options, outcome)) {
+                var (step, retryOutcome) = await HandleTransientFailureAsync(entry, outcome, activeAnchorMs, token, policy).ConfigureAwait(false);
+                if (step == RetryStep.Cancelled) return retryOutcome;
+                if (step == RetryStep.Retried) continue;
+                outcome = retryOutcome;
+            }
+
+            entry.ClearNextRetry();
+            return entry.Complete(outcome, _clock.GetUtcNow())
+                ? outcome
                 : BuildTerminalResult(entry.ToolName, "已取消", isError: true);
-        } catch (OperationCanceledException) when (entry.CancelSource.IsCancellationRequested) {
-            var cancelled = BuildTerminalResult(entry.ToolName, "已取消", isError: true);
-            entry.Cancel(cancelled, _clock.GetUtcNow());
-            return cancelled;
-        } catch (Exception ex) {
-            var failed = BuildTerminalResult(entry.ToolName, $"工具调用失败: {ex.Message}", isError: true);
-            if (!entry.Fail(failed, ex.Message, _clock.GetUtcNow()))
-                return BuildTerminalResult(entry.ToolName, "已取消", isError: true);
-            _logger?.LogWarning(ex, "[ToolTaskHost] {TaskId} {Tool} 失败", entry.TaskId, entry.ToolName);
-            return failed;
         }
+    }
+
+    /// <summary>
+    /// 处理一次瞬态失败：预算未耗尽 → 记录重试信息并退避等待；耗尽 → 包装终态错误文案；等待中被取消 → 立即收尾。
+    /// </summary>
+    private async Task<(RetryStep Step, ToolResult Outcome)> HandleTransientFailureAsync(
+        ToolTaskEntry entry, ToolResult outcome, long activeAnchorMs, CancellationToken token, IToolTaskRetryPolicy policy) {
+        var lastError = ExtractRetryError(outcome);
+        var activeElapsed = ActiveElapsedSince(entry.StartedAt, activeAnchorMs);
+        if (policy.BudgetExhausted(entry.Attempt, activeElapsed))
+            return (RetryStep.Exhausted, BuildRetryExhaustedResult(entry.ToolName, entry.Attempt, outcome, lastError));
+
+        var delay = policy.NextDelay(entry.Attempt);
+        var failedAttempt = entry.Attempt;
+        entry.MarkRetry(lastError, _clock.GetUtcNow() + delay);
+        entry.IncrementAttempt();
+        _logger?.LogWarning(
+            "[ToolTaskHost] {TaskId} {Tool} 第 {Attempt} 次尝试瞬态失败（{Error}），{DelayMs}ms 后重试（最多 {MaxAttempts} 次）",
+            entry.TaskId, entry.ToolName, failedAttempt, lastError, (int)delay.TotalMilliseconds, policy.MaxAttempts);
+        Diag.WriteLine(
+            $"[TOOL-RETRY] task={entry.TaskId} tool={entry.ToolName} attempt={failedAttempt} error={lastError} next={entry.Attempt} delayMs={(int)delay.TotalMilliseconds}");
+        try {
+            await Task.Delay(delay, token).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (token.IsCancellationRequested) {
+            var cancelled = BuildTerminalResult(entry.ToolName, "已取消", isError: true);
+            if (entry.Status is not (ToolTaskStatus.Cancelled or ToolTaskStatus.Abandoned))
+                entry.Cancel(cancelled, _clock.GetUtcNow());
+            return (RetryStep.Cancelled, cancelled);
+        }
+        return (RetryStep.Retried, outcome);
+    }
+
+    private ToolResult FinishFailed(ToolTaskEntry entry, ToolResult failed, string errorMessage) {
+        if (!entry.Fail(failed, errorMessage, _clock.GetUtcNow()))
+            return BuildTerminalResult(entry.ToolName, "已取消", isError: true);
+        _logger?.LogWarning("[ToolTaskHost] {TaskId} {Tool} 失败", entry.TaskId, entry.ToolName);
+        return failed;
+    }
+
+    private TimeSpan ActiveElapsedSince(DateTimeOffset startedAt, long activeAnchorMs) =>
+        _runtimeClock is null
+            ? _clock.GetUtcNow() - startedAt
+            : TimeSpan.FromMilliseconds((long)_runtimeClock.Active.TotalMilliseconds - activeAnchorMs);
+
+    private static string ExtractRetryError(ToolResult outcome) {
+        var message = outcome.Diagnostic?.FormattedMessage;
+        if (string.IsNullOrWhiteSpace(message)) message = outcome.GetFirstText();
+        if (string.IsNullOrWhiteSpace(message)) message = "未知错误";
+        message = message.ReplaceLineEndings(" ").Trim();
+        return message.Length <= 160 ? message : message[..160] + "…";
+    }
+
+    private static ToolResult BuildRetryExhaustedResult(string toolName, int attempts, ToolResult lastResult, string lastError) {
+        var retried = Math.Max(0, attempts - 1);
+        var prefix = $"工具 '{toolName}' 已尝试 {attempts} 次（自动重试 {retried} 次）仍失败：{lastError}\n"
+            + "不要原样重发同一调用；先看最后错误判断原因，必要时换只读工具确认状态后再决定下一步。\n";
+        var content = new List<ToolContent> {
+            new() { Type = ToolContentType.Text, Text = prefix + lastResult.GetFirstText() }
+        };
+        content.AddRange(lastResult.Content.Skip(1));
+        return lastResult with { Content = content };
     }
 
     private static ToolResult BuildTerminalResult(string toolName, string text, bool isError) =>
@@ -148,9 +238,12 @@ internal sealed class ToolTaskEntry {
     private readonly long _activeAnchorMs;
     private readonly long _suspendedAnchorMs;
     private readonly ToolCallLifecycle _lifecycle;
+    private int _attempt;
     private long _lastProgressTicks;
     private string? _lastProgressMessage;
     private ToolProgressData? _lastProgress;
+    private string? _lastRetryError;
+    private long _nextRetryAtTicks;
 
     /// <summary>创建一个任务条目。</summary>
     /// <param name="taskId">句柄。</param>
@@ -170,7 +263,7 @@ internal sealed class ToolTaskEntry {
         WaitKey = options.WaitKey;
         StartedAt = startedAt;
         Options = options;
-        Attempt = attempt;
+        _attempt = attempt;
         RetriedFrom = retriedFrom;
         _runtimeClock = runtimeClock;
         _activeAnchorMs = runtimeClock is null ? 0 : (long)runtimeClock.Active.TotalMilliseconds;
@@ -187,8 +280,24 @@ internal sealed class ToolTaskEntry {
     /// <summary>原始启动上下文 — 重启时复用（生命周期实例会被替换为新建）。</summary>
     public ToolTaskStartOptions Options { get; }
 
-    /// <summary>第几次尝试（首次=1，看门狗重启后递增）。</summary>
-    public int Attempt { get; }
+    /// <summary>第几次尝试（首次=1；看门狗重启 / 托管瞬态重试后递增）。</summary>
+    public int Attempt => Volatile.Read(ref _attempt);
+
+    /// <summary>托管瞬态重试：进入下一次尝试前递增尝试序号（DSG064）。</summary>
+    public void IncrementAttempt() => Interlocked.Increment(ref _attempt);
+
+    /// <summary>托管瞬态重试：记录最近一次瞬态失败与下一次重试预计时刻（DSG064）。</summary>
+    /// <param name="error">失败摘要。</param>
+    /// <param name="nextRetryAt">下一次重试预计时刻。</param>
+    public void MarkRetry(string error, DateTimeOffset nextRetryAt) {
+        Volatile.Write(ref _lastRetryError, error);
+        Interlocked.Exchange(ref _nextRetryAtTicks, nextRetryAt.UtcTicks);
+        // 重试等待视为任务仍在推进：刷新进度心跳，看门狗不把退避等待误判为卡死。
+        Interlocked.Exchange(ref _lastProgressTicks, DateTimeOffset.UtcNow.UtcTicks);
+    }
+
+    /// <summary>进入终态：清掉「下一次重试」标记（最近失败摘要保留供排查）。</summary>
+    public void ClearNextRetry() => Interlocked.Exchange(ref _nextRetryAtTicks, 0);
 
     /// <summary>由哪个任务句柄重启而来；首次为 null。</summary>
     public string? RetriedFrom { get; }
@@ -236,21 +345,30 @@ internal sealed class ToolTaskEntry {
     /// <summary>记录正常完成；返回 false 表示终态已被取消抢先写入。</summary>
     /// <param name="result">工具结果。</param>
     /// <param name="finishedAt">结束时间。</param>
-    public bool Complete(ToolResult result, DateTimeOffset finishedAt) =>
-        _lifecycle.TryComplete(result, finishedAt, ActiveNowMs, SuspendedNowMs);
+    public bool Complete(ToolResult result, DateTimeOffset finishedAt) {
+        if (!_lifecycle.TryComplete(result, finishedAt, ActiveNowMs, SuspendedNowMs)) return false;
+        ClearNextRetry();
+        return true;
+    }
 
     /// <summary>记录取消；返回 false 表示已是终态。</summary>
     /// <param name="result">取消时返回的结果对象。</param>
     /// <param name="finishedAt">结束时间。</param>
-    public bool Cancel(ToolResult? result, DateTimeOffset finishedAt) =>
-        _lifecycle.TryCancel(result, finishedAt, ActiveNowMs, SuspendedNowMs);
+    public bool Cancel(ToolResult? result, DateTimeOffset finishedAt) {
+        if (!_lifecycle.TryCancel(result, finishedAt, ActiveNowMs, SuspendedNowMs)) return false;
+        ClearNextRetry();
+        return true;
+    }
 
     /// <summary>记录失败；返回 false 表示终态已被取消抢先写入。</summary>
     /// <param name="result">失败结果对象。</param>
     /// <param name="error">异常摘要。</param>
     /// <param name="finishedAt">结束时间。</param>
-    public bool Fail(ToolResult result, string error, DateTimeOffset finishedAt) =>
-        _lifecycle.TryFail(result, error, finishedAt, ActiveNowMs, SuspendedNowMs);
+    public bool Fail(ToolResult result, string error, DateTimeOffset finishedAt) {
+        if (!_lifecycle.TryFail(result, error, finishedAt, ActiveNowMs, SuspendedNowMs)) return false;
+        ClearNextRetry();
+        return true;
+    }
 
     /// <summary>
     /// 接受取消：立即把状态写成 Cancelled 并触发执行体令牌。
@@ -261,6 +379,7 @@ internal sealed class ToolTaskEntry {
     public bool TryCancel(DateTimeOffset finishedAt) {
         if (!_lifecycle.TryCancel(null, finishedAt, ActiveNowMs, SuspendedNowMs))
             return false;
+        ClearNextRetry();
         CancelSource.Cancel();
         return true;
     }
@@ -315,6 +434,10 @@ internal sealed class ToolTaskEntry {
             ProgressMessage = Volatile.Read(ref _lastProgressMessage),
             LastProgress = Volatile.Read(ref _lastProgress),
             Attempt = Attempt,
+            LastRetryError = Volatile.Read(ref _lastRetryError),
+            NextRetryAt = Interlocked.Read(ref _nextRetryAtTicks) is var retryTicks && retryTicks > 0
+                ? new DateTimeOffset(retryTicks, TimeSpan.Zero)
+                : null,
         };
     }
 }

@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/tools：75 项
+# parameters/tools：79 项
 schema_version: 1
 
 parameters:
@@ -529,3 +529,31 @@ parameters:
     fail_safe: true
     group: tools
     description: "Web 抓取 Markdown 最大字符数"
+  - key: ToolTaskRetry.MaxAttempts
+    env: JCC_PARAM_TOOL_TASK_RETRY_MAX_ATTEMPTS
+    type: int
+    default: 3
+    fail_safe: true
+    group: tools
+    description: "托管层瞬态重试最大尝试次数（含首次；DSG064）"
+  - key: ToolTaskRetry.BaseDelayMs
+    env: JCC_PARAM_TOOL_TASK_RETRY_BASE_DELAY_MS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: tools
+    description: "托管层瞬态重试首次退避（毫秒；指数退避起点，DSG064）"
+  - key: ToolTaskRetry.MaxDelayMs
+    env: JCC_PARAM_TOOL_TASK_RETRY_MAX_DELAY_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: tools
+    description: "托管层瞬态重试退避上限（毫秒；DSG064）"
+  - key: ToolTaskRetry.TotalBudgetMs
+    env: JCC_PARAM_TOOL_TASK_RETRY_TOTAL_BUDGET_MS
+    type: int
+    default: 300000
+    fail_safe: true
+    group: tools
+    description: "单任务瞬态重试总时限（活跃时长，毫秒；DSG064）"

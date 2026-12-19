@@ -131,14 +131,24 @@ public sealed partial class GitHubApiClient {
         _ = LatencyCacheSaveLoopAsync(routes, samples);
     }
 
+    /// <summary>写循环 — 先写一轮再按脏标记决定是否续轮，直至无新样本</summary>
     private async Task LatencyCacheSaveLoopAsync(Uri[] routes, long[] samples) {
         try {
-            while (Interlocked.Exchange(ref _latencyPersistDirty, 0) == 1) {
-                await TrySaveLatencyCacheAsync(routes, samples).ConfigureAwait(false);
-            }
-        } finally {
+            while (await SaveLatencyCacheOnceAsync(routes, samples).ConfigureAwait(false)) { }
+        } catch (Exception ex) {
             Volatile.Write(ref _latencyPersistGate, 0);
+            _logger?.LogWarning(ex, "GitHub API 延迟缓存写循环异常退出");
         }
+    }
+
+    /// <summary>写一轮并判定是否继续 — 放门后复查脏标记，命中则重新拿门续写，避免放门竞态吞掉最后一个样本</summary>
+    private async Task<bool> SaveLatencyCacheOnceAsync(Uri[] routes, long[] samples) {
+        Interlocked.Exchange(ref _latencyPersistDirty, 0);
+        await TrySaveLatencyCacheAsync(routes, samples).ConfigureAwait(false);
+        if (Volatile.Read(ref _latencyPersistDirty) == 1) return true;
+        Volatile.Write(ref _latencyPersistGate, 0);
+        if (Volatile.Read(ref _latencyPersistDirty) == 0) return false;
+        return Interlocked.CompareExchange(ref _latencyPersistGate, 1, 0) == 0;
     }
 
     /// <summary>写入延迟缓存 — 尽力而为，失败只记日志不影响请求</summary>

@@ -38,6 +38,10 @@ public enum ToolErrorCode {
     [EnumValue("EF002")] ExecutionFailedTimeout,
     [EnumValue("EF003")] ExecutionFailedNoResult,
     [EnumValue("EF004")] ExecutionFailedGatewayUnavailable,
+    // 上游瞬态故障（传输层失败 / 5xx / 单次请求超时）—— 托管层可重试（DSG064）。
+    [EnumValue("EF005")] UpstreamTransient,
+    // 上游限流（429 或带限流特征的 403）—— 托管层可重试（DSG064）。
+    [EnumValue("EF006")] UpstreamRateLimited,
 
     // === cancelled (CNL) ===
     [EnumValue("CNL001")] CancelledByUser,
@@ -72,6 +76,23 @@ public static class ToolErrorCodes {
     /// <returns>预期结果返回 true。</returns>
     public static bool IsExpectedOutcome(string? errorCode) =>
         errorCode is not null && (DenialCodes.Contains(errorCode) || ExpectedOutcomeCodes.Contains(errorCode));
+
+    /// <summary>
+    /// 是否属于「瞬态可重试」— 只认 <c>EF005</c> / <c>EF006</c>（DSG064 D1）。
+    /// <para>
+    /// 消费方（托管重试策略等）一律走这里，**禁止对结果文本做关键词匹配**
+    /// （沿用 TASK125 / TASK231 的纪律：结构化错误码是唯一判据）。
+    /// </para>
+    /// </summary>
+    /// <param name="errorCode">工具结果的 <see cref="ToolResult.ErrorCode"/>。</param>
+    /// <returns>瞬态可重试返回 true。</returns>
+    public static bool IsTransient(string? errorCode) =>
+        errorCode is not null && TransientCodes.Contains(errorCode);
+
+    private static readonly FrozenSet<string> TransientCodes = new[] {
+        ToolErrorCode.UpstreamTransient,
+        ToolErrorCode.UpstreamRateLimited,
+    }.Select(code => code.ToValue()).ToFrozenSet(StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> DenialCodes = new[] {
         ToolErrorCode.PermissionDeniedByUser,

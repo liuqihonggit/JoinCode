@@ -219,6 +219,58 @@ public sealed class GitHubRunWaitTests {
         api.CallLog.Should().ContainSingle();
     }
 
+    /// <summary>HTTP 502 等上游 5xx 属于瞬态，轮询应退避继续直到完成（DSG064 D1）。</summary>
+    [Fact]
+    public async Task RunWait_Http502_RetriesAndCompletes() {
+        var api = new FakeGitHubApiClient();
+        api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 502, Error = "Bad Gateway" });
+        api.EnqueueResponse(new GitHubApiResponse {
+            Success = true, StatusCode = 200,
+            Body = """{"status":"completed","conclusion":"success"}"""
+        });
+
+        var result = await GitHubRunPoller.WaitForRunCompletionAsync(
+            api, "owner", "repo", "1", TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(1),
+            null, "gh_run_wait", CancellationToken.None);
+
+        result.Outcome.Should().Be(RunWaitOutcome.Completed);
+        result.PollCount.Should().Be(2);
+    }
+
+    /// <summary>gh_pr_wait 前置拉 PR 遇到 502 必须带结构化瞬态码（EF005），供托管层重试整次调用。</summary>
+    [Fact]
+    public async Task PrWait_PreflightHttp502_ReturnsTransientCode() {
+        var api = new FakeGitHubApiClient();
+        api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 502, Error = "Bad Gateway" });
+        var handler = new GitHubToolHandlers(
+            new FakeDownloader(), new InMemoryFileSystem(), api, null, NullLogger<GitHubToolHandlers>.Instance);
+
+        var result = await handler.GhPrWaitAsync(
+            pr_number: "42", timeout_seconds: 10, poll_interval_seconds: 1, common: new GitHubCommonOptions { Repo = "owner/repo" });
+
+        result.IsError.Should().BeTrue();
+        result.ErrorCode.Should().Be(ToolErrorCode.UpstreamTransient.ToValue());
+        api.CallLog.Should().ContainSingle();
+    }
+
+    /// <summary>gh_run_watch 遇到无瞬态特征的 403 必须终态返回（不再当限流空转），且不带瞬态码。</summary>
+    [Fact]
+    public async Task RunWatch_NonRateLimit403_IsTerminalWithoutTransientCode() {
+        var api = new FakeGitHubApiClient();
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = "{}" });
+        api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 403, Error = "Resource not accessible by integration" });
+        var handler = new GitHubToolHandlers(
+            new FakeDownloader(), new InMemoryFileSystem(), api, null, NullLogger<GitHubToolHandlers>.Instance);
+
+        var result = await handler.GhRunWatchAsync(
+            run_id: "1", interval: 1, common: new GitHubCommonOptions { Repo = "owner/repo" });
+
+        result.IsError.Should().BeTrue();
+        result.ErrorCode.Should().BeNull();
+        result.GetFirstText().Should().Contain("Resource not accessible");
+        api.CallLog.Should().HaveCount(2);
+    }
+
     /// <summary>run_id 前置解析遇到传输失败应有限重试后继续，不能一次抖动就终止整个 watch（FIX011）。</summary>
     [Fact]
     public async Task RunWait_ResolveTransientFailure_RetriesAndContinues() {

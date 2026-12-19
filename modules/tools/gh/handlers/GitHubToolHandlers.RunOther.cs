@@ -136,15 +136,16 @@ public partial class GitHubToolHandlers {
                     if (elapsedSec >= timeoutSec) return Ok(sb.ToString(), $"⚠ Run {resolvedRunId} watch 超时({timeoutSec}s)");
                     var result = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}/actions/runs/{resolvedRunId}", ct: cancellationToken).ConfigureAwait(false);
                     if (!result.Success) {
-                        // 瞬态(StatusCode=0)/限流(429/403) 退避等待后重试，不因一次抖动终结守候；
-                        // 与 GitHubRunPoller.ClassifyApiFailure 同一纪律，避免高频重试放大 abuse detection。
-                        if (result.StatusCode is 0 or 429 or 403) {
+                        // 瞬态(传输层失败/408/425/5xx/429/限流 403) 退避等待后重试，不因一次抖动终结守候；
+                        // 与 GitHubRunPoller.ClassifyApiFailure 共用 GitHubApiFailures 判据（DSG064 D1），
+                        // 非限流 403 等确定性失败走终态，不再被当成限流空转。
+                        if (GitHubApiFailures.IsTransientResponse(result)) {
                             sb.AppendLine($"[{DateTime.Now:HH:mm:ss}] ⚠ 请求受限/瞬态失败(HTTP {result.StatusCode})，退避 {intervalSec}s 后重试");
                             if (!await WatchDelayAsync(intervalSec * 1000, cancellationToken).ConfigureAwait(false)) return Ok(sb.ToString(), "Run watch 已取消");
                             intervalSec = (int)Math.Min(intervalSec * 1.5, maxSec);
                             continue;
                         }
-                        return Fail(result.Error);
+                        return FailFromResponse(result);
                     }
                     try {
                         var run = JsonSerializer.Deserialize(result.Body, GitHubApiJsonContext.Safe.RunDetailResponse);

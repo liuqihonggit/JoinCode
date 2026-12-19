@@ -30,7 +30,7 @@ public partial class GitHubToolHandlers {
 
     private async Task<ToolResult> GhPrWaitCoreInnerAsync(IGitHubApiClient client, string owner, string repoName, string number, int? timeoutSeconds, int? pollIntervalSeconds, bool failFast, string? workingDir, CancellationToken ct, ToolProgressCallback? onProgress) {
         var prResult = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}/pulls/{number}", ct: ct).ConfigureAwait(false);
-        if (!prResult.Success) return Fail(prResult.Error);
+        if (!prResult.Success) return FailFromResponse(prResult);
         string? headSha;
         try {
             var prDetail = JsonSerializer.Deserialize(prResult.Body, GitHubApiJsonContext.Safe.PrDetailResponse);
@@ -41,7 +41,8 @@ public partial class GitHubToolHandlers {
         var initialInterval = TimeSpan.FromSeconds(Math.Clamp(pollIntervalSeconds ?? FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitDefaultPollIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.MinPollIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitMaxPollIntervalSeconds")));
 
         if (failFast) {
-            var runId = await ResolveRunIdFromHeadShaAsync(client, owner, repoName, headSha, ct).ConfigureAwait(false);
+            var (runId, resolveError) = await ResolveRunIdFromHeadShaOrFailAsync(client, owner, repoName, headSha, ct).ConfigureAwait(false);
+            if (resolveError is not null) return resolveError;
             if (runId is null) return Fail($"PR #{number} 未找到对应的 Actions run(head_sha={headSha})");
             return await GhRunWaitFailFastAsync(client, owner, repoName, runId, timeout, timeout, initialInterval, workingDir, ct, onProgress).ConfigureAwait(false);
         }

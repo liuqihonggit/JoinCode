@@ -7,16 +7,17 @@ public partial class GitHubToolHandlers {
     /// 不存在时由下游端点 404 透传(见 TryGetOrFetchJobsAsync)。</para>
     /// <para>短数字/非数字: 先尝试直接查询，404 且为短数字时按 run_number 搜索。</para>
     /// </summary>
-    private async Task<(string? RunId, string? ApiError)> ResolveRunIdAsync(IGitHubApiClient client, string owner, string repoName, string runId, CancellationToken ct) {
+    private async Task<(string? RunId, ToolResult? Error)> ResolveRunIdAsync(IGitHubApiClient client, string owner, string repoName, string runId, CancellationToken ct) {
         if (IsConcreteRunId(runId)) return (runId, null);
 
         // 短数字/非数字: 先尝试直接用 run_id 查询(短数字可能是 run number,404 后回退搜索)
         var direct = await SendResolveWithTransientRetryAsync(client, HttpMethod.Get,
             $"repos/{owner}/{repoName}/actions/runs/{runId}", null, ct).ConfigureAwait(false);
         if (direct.Success) return (runId, null);
-        if (direct.StatusCode == 0) return (null, direct.Error);
-        // 401/403/500 等真实 HTTP 错误必须透传原文，不能吞成"run 不存在"误导排查（FIX011）
-        if (direct.StatusCode != 404) return (null, direct.Error ?? $"HTTP {direct.StatusCode}");
+        if (direct.StatusCode == 0) return (null, FailFromResponse(direct));
+        // 401/403/500 等真实 HTTP 错误必须透传原文，不能吞成"run 不存在"误导排查（FIX011）；
+        // 瞬态/限流状态码经 FailFromResponse 带结构化错误码，交给托管层决定是否重试（DSG064）。
+        if (direct.StatusCode != 404) return (null, FailFromResponse(direct));
 
         // 404 且 run_id 是短数字(看起来像 run number)时,按 run_number 搜索
         if (!IsLikelyRunNumber(runId)) return (null, null);
@@ -24,7 +25,7 @@ public partial class GitHubToolHandlers {
         var listResult = await SendResolveWithTransientRetryAsync(client, HttpMethod.Get,
             $"repos/{owner}/{repoName}/actions/runs",
             new Dictionary<string, string> { ["per_page"] = "100" }, ct).ConfigureAwait(false);
-        if (!listResult.Success) return (null, listResult.Error);
+        if (!listResult.Success) return (null, FailFromResponse(listResult));
 
         return (FindRunIdByNumber(listResult.Body, runId, _logger), null);
     }
@@ -57,9 +58,9 @@ public partial class GitHubToolHandlers {
     /// </summary>
     private async Task<(string? RunId, ToolResult? Error)> ResolveRunIdOrFailAsync(
         IGitHubApiClient client, string owner, string repoName, string runId, CancellationToken ct) {
-        var (resolved, apiError) = await ResolveRunIdAsync(client, owner, repoName, runId, ct).ConfigureAwait(false);
-        if (apiError is not null)
-            return (null, Fail(apiError));
+        var (resolved, error) = await ResolveRunIdAsync(client, owner, repoName, runId, ct).ConfigureAwait(false);
+        if (error is not null)
+            return (null, error);
         if (resolved is null)
             return (null, Fail($"Run '{runId}' 不存在。可能原因: ① run id 错误 ② run number 无对应 run ③ 仓库不存在或无权限。提示: 用 gh run list 查看 ID 列(11位数字),非 NUM 列;不传 --repo 时自动从 git remote 推断"));
         return (resolved, null);
@@ -90,16 +91,25 @@ public partial class GitHubToolHandlers {
     }
 
     /// <summary>
-    /// 从 head_sha 查最新 Actions run ID — per_page=1 取最新一条
+    /// 从 head_sha 查最新 Actions run ID — per_page=1 取最新一条（失败返回 null，调用方不区分原因）。
     /// </summary>
     private async Task<string?> ResolveRunIdFromHeadShaAsync(IGitHubApiClient client, string owner, string repoName, string headSha, CancellationToken ct) {
+        var (runId, _) = await ResolveRunIdFromHeadShaOrFailAsync(client, owner, repoName, headSha, ct).ConfigureAwait(false);
+        return runId;
+    }
+
+    /// <summary>
+    /// 从 head_sha 查最新 Actions run ID（带失败原因）— API 失败返回结构化错误（瞬态/限流带错误码），
+    /// 确实没有 run 时 RunId=null 且 Error=null（DSG064 D3：gh_pr_wait fail_fast 前置不再把网络失败误报成"未找到 run"）。
+    /// </summary>
+    private async Task<(string? RunId, ToolResult? Error)> ResolveRunIdFromHeadShaOrFailAsync(IGitHubApiClient client, string owner, string repoName, string headSha, CancellationToken ct) {
         // 反查索引: SHA → run-id(命中则跳过 API 调用)
         var cachedRunId = await LogFilterRunner.TryGetRunIdByShaAsync(headSha, ct).ConfigureAwait(false);
-        if (!string.IsNullOrEmpty(cachedRunId)) return cachedRunId;
+        if (!string.IsNullOrEmpty(cachedRunId)) return (cachedRunId, null);
 
         var runsResult = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}/actions/runs",
             query: new Dictionary<string, string> { ["head_sha"] = headSha, ["per_page"] = "1" }, ct: ct).ConfigureAwait(false);
-        if (!runsResult.Success) return null;
+        if (!runsResult.Success) return (null, FailFromResponse(runsResult));
         string? resolvedRunId = null;
         try {
             using var doc = JsonDocument.Parse(runsResult.Body);
@@ -112,7 +122,7 @@ public partial class GitHubToolHandlers {
         // 写入反查索引: SHA → run-id(提取到 try 外,扁平化避免嵌套超 2 层)
         if (!string.IsNullOrEmpty(resolvedRunId))
             await LogFilterRunner.WriteRunIdByShaAsync(headSha, resolvedRunId, ct).ConfigureAwait(false);
-        return resolvedRunId;
+        return (resolvedRunId, null);
     }
 
     /// <summary>run_id 通常是 10-11 位数字,run number 是短数字(少于 10 位)</summary>

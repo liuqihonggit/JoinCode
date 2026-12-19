@@ -120,6 +120,19 @@ public partial class GitHubToolHandlers {
         return ToolResultBuilder.Error().WithText(string.IsNullOrWhiteSpace(message) ? "未知错误" : message).Build();
     }
 
+    /// <summary>
+    /// 把失败的 GitHub API 响应转成工具错误结果 — 瞬态 / 限流响应带结构化错误码（EF005 / EF006），
+    /// 供托管层判定是否重试；终态响应（401 / 非限流 403 / 404 / 422）不附加错误码（DSG064 D1）。
+    /// </summary>
+    internal static ToolResult FailFromResponse(GitHubApiResponse response) {
+        var message = string.IsNullOrWhiteSpace(response.Error) ? $"HTTP {response.StatusCode}" : response.Error;
+        var code = GitHubApiFailures.ErrorCodeFor(response);
+        var builder = ToolResultBuilder.Error().WithText(message);
+        if (code is { } errorCode)
+            builder = builder.WithErrorType(ToolErrorType.ExecutionFailed, errorCode);
+        return builder.Build();
+    }
+
     /// <summary>发布评论并返回警告文案(失败时非 null) — close/reopen 附带评论场景,评论失败不阻止主操作但警告用户</summary>
     internal static async Task<string?> TryPostCommentAsync(IGitHubApiClient client, string owner, string repoName, string number, string? comment, CancellationToken ct) {
         if (string.IsNullOrWhiteSpace(comment)) return null;

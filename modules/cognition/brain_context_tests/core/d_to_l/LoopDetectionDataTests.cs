@@ -1,7 +1,7 @@
 namespace Core.Context;
 
 /// <summary>
-/// TASK318 P2-1：loop_detection.yml 层链顺序、指纹键表与严格 fail-fast 解析测试。
+/// TASK319 P2-1：loop_detection.yml 层链顺序、指纹键表与严格 fail-fast 解析测试。
 /// </summary>
 public sealed class LoopDetectionDataTests {
     [Fact]
@@ -85,5 +85,5 @@ public sealed class LoopDetectionDataTests {
             - path
           fallback_keys: 2
           value_max_length: 50
-        """;
+        """.Replace("\r\n", "\n", StringComparison.Ordinal);
 }

@@ -1,7 +1,7 @@
 namespace Hands.ToolHandlers.Tests.SystemTools;
 
 /// <summary>
-/// TASK318 P1-3：LongRunningTaskRegistry 显式状态机迁移矩阵、Stopped 真产出、NotFound/InvalidState 分离与并发清理。
+/// TASK319 P1-3：LongRunningTaskRegistry 显式状态机迁移矩阵、Stopped 真产出、NotFound/InvalidState 分离与并发清理。
 /// </summary>
 public class LongRunningTaskRegistryTests {
     private const string Command = "sleep 1";

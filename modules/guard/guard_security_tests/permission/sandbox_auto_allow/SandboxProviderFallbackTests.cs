@@ -1,7 +1,7 @@
 namespace Guard.Tests.Security.Sandbox;
 
 /// <summary>
-/// TASK318 P1-1：沙箱降级链与包装降级必须共用 profile 顺序，包装失败逐个尝试直到成功。
+/// TASK319 P1-1：沙箱降级链与包装降级必须共用 profile 顺序，包装失败逐个尝试直到成功。
 /// </summary>
 public class SandboxProviderFallbackTests {
     private static ISandboxProvider Provider(SandboxType type, bool supportsWrap = false, Func<SandboxWrapRequest, SandboxWrappedCommand?>? wrap = null) {
@@ -81,7 +81,8 @@ public class SandboxProviderFallbackTests {
         var ok = manager.TryWrapCommandForSandbox(request, out var wrapped);
 
         ok.Should().BeTrue("首个包装 provider 抛错后应尝试下一个具备真隔离+包装能力的 provider");
-        wrapped!.ProviderType.Should().Be(SandboxType.Docker);
-        wrapped.Command.Should().Be("docker-wrap echo hi");
+        var wrappedCommand = wrapped ?? throw new Xunit.Sdk.XunitException("期望回退到 Docker provider");
+        wrappedCommand.ProviderType.Should().Be(SandboxType.Docker);
+        wrappedCommand.Command.Should().Be("docker-wrap echo hi");
     }
 }

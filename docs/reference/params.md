@@ -646,12 +646,6 @@
 | `ReleaseNotesService.TimeoutMs` | 5000 | `JCC_PARAM_RELEASE_NOTES_SERVICE_TIMEOUT_MS` | ReleaseNotesService Timeout（时长；默认 5 秒） |
 | `ReminderInjectionMiddleware.DurationMs` | 120000 | `JCC_PARAM_REMINDER_INJECTION_MIDDLEWARE_DURATION_MS` | ReminderInjectionMiddleware Duration（时长；默认 2 分钟） |
 | `RemoteTriggerService.LinkedTimeoutMs` | 20000 | `JCC_PARAM_REMOTE_TRIGGER_SERVICE_LINKED_TIMEOUT_MS` | RemoteTriggerService LinkedTimeout（时长；默认 20 秒） |
-| `RetryPolicy.InitialDelay1Ms` | 500 | `JCC_PARAM_RETRY_POLICY_INITIAL_DELAY1_MS` | RetryPolicy InitialDelay（时长；默认 500 毫秒） |
-| `RetryPolicy.InitialDelay2Ms` | 2000 | `JCC_PARAM_RETRY_POLICY_INITIAL_DELAY2_MS` | RetryPolicy InitialDelay（时长；默认 2 秒） |
-| `RetryPolicy.InitialDelayMs` | 1000 | `JCC_PARAM_RETRY_POLICY_INITIAL_DELAY_MS` | RetryPolicy InitialDelay（时长；默认 1 秒） |
-| `RetryPolicy.MaxDelay1Ms` | 60000 | `JCC_PARAM_RETRY_POLICY_MAX_DELAY1_MS` | RetryPolicy MaxDelay（时长；默认 1 分钟） |
-| `RetryPolicy.MaxDelay2Ms` | 10000 | `JCC_PARAM_RETRY_POLICY_MAX_DELAY2_MS` | RetryPolicy MaxDelay（时长；默认 10 秒） |
-| `RetryPolicy.MaxDelayMs` | 30000 | `JCC_PARAM_RETRY_POLICY_MAX_DELAY_MS` | RetryPolicy MaxDelay（时长；默认 30 秒） |
 | `SaveContextMiddleware.DelayMs` | 200 | `JCC_PARAM_SAVE_CONTEXT_MIDDLEWARE_DELAY_MS` | SaveContextMiddleware Delay（时长；默认 200 毫秒） |
 | `SearXngSearchProvider.DefaultPriority` | 400 | `JCC_PARAM_SEAR_XNG_SEARCH_PROVIDER_DEFAULT_PRIORITY` | SearXngSearchProvider 默认搜索优先级 |
 | `SearchService.MaxContentLineLength` | 500 | `JCC_PARAM_SEARCH_SERVICE_MAX_CONTENT_LINE_LENGTH` | MaxContentLineLength（cognition） |
@@ -825,6 +819,7 @@
 | `PkceGenerator.MinVerifierLength` | 43 | `JCC_PARAM_PKCE_GENERATOR_MIN_VERIFIER_LENGTH` | MinVerifierLength（guard） |
 | `PsAstParser.MaxCacheSize` | 256 | `JCC_PARAM_PS_AST_PARSER_MAX_CACHE_SIZE` | PowerShell AST 解析缓存条目上限 |
 | `PsPathValidation.MaxDirsToList` | 5 | `JCC_PARAM_PS_PATH_VALIDATION_MAX_DIRS_TO_LIST` | 错误消息中最多显示的目录数 |
+| `RemotePolicy.DefaultThrottleRetryAfterMs` | 60000 | `JCC_PARAM_REMOTE_POLICY_DEFAULT_THROTTLE_RETRY_AFTER_MS` | 远端策略 Throttle 动作缺少 RetryAfter 时的默认等待时长（毫秒） |
 | `RemotePolicyOptions.Duration1Ms` | 900000 | `JCC_PARAM_REMOTE_POLICY_OPTIONS_DURATION1_MS` | RemotePolicyOptions Duration（时长；默认 15 分钟） |
 | `RemotePolicyOptions.DurationMs` | 600000 | `JCC_PARAM_REMOTE_POLICY_OPTIONS_DURATION_MS` | RemotePolicyOptions Duration（时长；默认 10 分钟） |
 | `RemoteSettingsOptions.Duration1Ms` | 1200000 | `JCC_PARAM_REMOTE_SETTINGS_OPTIONS_DURATION1_MS` | RemoteSettingsOptions Duration（时长；默认 20 分钟） |

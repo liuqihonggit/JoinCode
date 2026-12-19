@@ -89,7 +89,7 @@ internal sealed class PolicyRuleEvaluationChain {
 
             var retryAfter = result.RetryAfter;
             if (action == PolicyAction.Throttle) {
-                retryAfter ??= rule.Window ?? TimeSpan.FromMinutes(1);
+                retryAfter ??= rule.Window ?? FeatureFlagCatalog.GetTimeSpan("RemotePolicy.DefaultThrottleRetryAfterMs");
             }
 
             return new PolicyEvaluationResult {

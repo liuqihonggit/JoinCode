@@ -164,7 +164,7 @@ internal sealed class CollapseClassifierData {
         if (!bool.TryParse(listMultilineRaw, out var listMultiline)) {
             throw SimpleYaml.Fail(source, map, $"patterns.list_multiline 必须为 true/false，实际为 '{listMultilineRaw}'");
         }
-        var timeout = TimeSpan.FromSeconds(1);
+        var timeout = FeatureFlagCatalog.GetTimeSpan("SecurityPatternsData.RegexTimeoutMs");
         var codeRegex = CompilePattern(SimpleYaml.RequireScalar(map, "code_block", source), RegexOptions.None, timeout, source, map, "patterns.code_block");
         var tableRegex = CompilePattern(SimpleYaml.RequireScalar(map, "table", source), RegexOptions.None, timeout, source, map, "patterns.table");
         var listOptions = listMultiline ? RegexOptions.Multiline : RegexOptions.None;

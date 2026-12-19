@@ -122,6 +122,14 @@ public class RemotePolicyServiceInternalTests {
     }
 
     [Fact]
+    public void MatchesConditions_AllowedHoursOnly_NullContext_Should_Be_True() {
+        var rule = CreateRule(PolicyType.TimeRestriction, conditions: new Dictionary<string, string> {
+            ["allowedHours"] = "9,10,11"
+        });
+        RemotePolicyService.MatchesConditions(rule, null).Should().BeTrue();
+    }
+
+    [Fact]
     public void MatchesConditions_CaseInsensitive_Should_Be_True() {
         var rule = CreateRule(PolicyType.ToolUsageLimit, conditions: new Dictionary<string, string> {
             ["user"] = "Admin"
@@ -290,11 +298,92 @@ public class RemotePolicyServiceInternalTests {
     }
 
     [Fact]
-    public void EvaluateRule_UnknownType_Should_Allow() {
-        // 使用未定义的 PolicyType 值会走 default 分支
-        var rule = CreateRule(PolicyType.ToolUsageLimit, limit: 100);
+    public void EvaluateRule_UnknownType_Should_Deny() {
+        var rule = CreateRule((PolicyType)999, limit: 100);
         var result = _service.EvaluateRule(rule, "rm", null);
-        result.Allowed.Should().BeTrue();  // UsageLimit 100, 首次调用 allow
+        result.Allowed.Should().BeFalse();
+        result.Action.Should().Be(PolicyAction.Deny);
+        result.Metadata["reason_code"].Should().Be("unknown-policy-type");
+    }
+
+    [Fact]
+    public void EvaluateRule_UnknownAction_Should_Deny() {
+        var rule = CreateRule(PolicyType.ToolUsageLimit, (PolicyAction)999, limit: 100);
+        var result = _service.EvaluateRule(rule, "rm", null);
+        result.Allowed.Should().BeFalse();
+        result.Action.Should().Be(PolicyAction.Deny);
+        result.Metadata["reason_code"].Should().Be("unknown-policy-action");
+    }
+
+    [Theory]
+    [InlineData(PolicyType.ToolUsageLimit)]
+    [InlineData(PolicyType.CostLimit)]
+    public void EvaluateRule_MissingRequiredLimit_Should_Deny(PolicyType type) {
+        var rule = CreateRule(type);
+        var result = _service.EvaluateRule(rule, "rm", null);
+        result.Allowed.Should().BeFalse();
+        result.Metadata["reason_code"].Should().Be("invalid-policy-rule");
+    }
+
+    [Fact]
+    public void EvaluateRule_RateLimitMissingWindow_Should_Deny() {
+        var rule = CreateRule(PolicyType.RateLimit, limit: 5);
+        var result = _service.EvaluateRule(rule, "rm", null);
+        result.Allowed.Should().BeFalse();
+        result.Metadata["reason_code"].Should().Be("invalid-policy-rule");
+    }
+
+    [Fact]
+    public void EvaluateRule_ToolRestrictionMissingList_Should_Deny() {
+        var rule = CreateRule(PolicyType.ToolRestriction);
+        var result = _service.EvaluateRule(rule, "rm", null);
+        result.Allowed.Should().BeFalse();
+        result.Metadata["reason_code"].Should().Be("invalid-policy-rule");
+    }
+
+    [Fact]
+    public void EvaluateRule_TimeRestrictionInvalidAllowedHours_Should_Deny() {
+        var rule = CreateRule(PolicyType.TimeRestriction, conditions: new Dictionary<string, string> {
+            ["allowedHours"] = "abc"
+        });
+        var result = _service.EvaluateRule(rule, "rm", null);
+        result.Allowed.Should().BeFalse();
+        result.Metadata["reason_code"].Should().Be("invalid-policy-rule");
+    }
+
+    [Fact]
+    public void EvaluateRule_TimeRestrictionAllowedHoursOnly_NullContext_Should_Evaluate() {
+        var currentHour = DateTime.UtcNow.Hour;
+        var allowed = CreateRule(PolicyType.TimeRestriction, conditions: new Dictionary<string, string> {
+            ["allowedHours"] = currentHour.ToString()
+        });
+        _service.EvaluateRule(allowed, "rm", null).Allowed.Should().BeTrue();
+
+        var disallowed = CreateRule(PolicyType.TimeRestriction, PolicyAction.Deny, conditions: new Dictionary<string, string> {
+            ["allowedHours"] = ((currentHour + 1) % 24).ToString()
+        });
+        var result = _service.EvaluateRule(disallowed, "rm", null);
+        result.Allowed.Should().BeFalse();
+        result.Action.Should().Be(PolicyAction.Deny);
+    }
+
+    [Fact]
+    public void EvaluateRule_ToolRestrictionDeniedWithAllowAction_ShouldNormalizeDeny() {
+        var rule = CreateRule(PolicyType.ToolRestriction, PolicyAction.Allow, restrictedTools: new List<string> { "rm" });
+        var result = _service.EvaluateRule(rule, "rm", null);
+        result.Allowed.Should().BeFalse();
+        result.Action.Should().Be(PolicyAction.Deny);
+        result.Metadata["policy_action_normalized"].Should().Be("true");
+    }
+
+    [Fact]
+    public void EvaluateRule_ThrottleAction_ShouldBlockWithRetryAfter() {
+        var rule = CreateRule(PolicyType.ToolRestriction, PolicyAction.Throttle, restrictedTools: new List<string> { "rm" });
+        var result = _service.EvaluateRule(rule, "rm", null);
+        result.Allowed.Should().BeFalse();
+        result.Action.Should().Be(PolicyAction.Throttle);
+        result.RetryAfter.Should().Be(TimeSpan.FromMinutes(1));
+        result.Metadata["reason_code"].Should().Be("policy-throttled");
     }
 
     #endregion

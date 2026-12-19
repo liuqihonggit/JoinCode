@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **20** / 阈值 **6** / 参数 **1144** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **20** / 阈值 **6** / 参数 **1143** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -23,7 +23,7 @@
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
 | `storage` | 57 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
-| `tools` | 76 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
+| `tools` | 75 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
 
@@ -1196,7 +1196,7 @@
 | `TranscriptFileWriter.MaxPastedContentLength` | 1024 | `JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH` | 转录文件中粘贴内容内联的最大长度 |
 | `WorkflowTaskExecutor.BackoffBaseMs` | 200 | `JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS` | 任务重试退避基础间隔（毫秒，按尝试次数线性放大） |
 
-### tools（76）
+### tools（75）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1215,7 +1215,6 @@
 | `GitHubApiClient.LatencyCacheTtlMs` | 600000 | `JCC_PARAM_GIT_HUB_API_CLIENT_LATENCY_CACHE_TTL_MS` | 路由实测延迟跨进程缓存有效期（毫秒；默认 10 分钟） |
 | `GitHubApiClient.LatencyProbeBudgetMs` | 300 | `JCC_PARAM_GIT_HUB_API_CLIENT_LATENCY_PROBE_BUDGET_MS` | 延迟路由冷启动同步等待上限（毫秒；首个真实请求最多等这么久，超时照常先发业务） |
 | `GitHubApiClient.LatencyProbeTimeoutMs` | 1000 | `JCC_PARAM_GIT_HUB_API_CLIENT_LATENCY_PROBE_TIMEOUT_MS` | 单路由延迟探测超时（毫秒；超时记为未知延迟，不写入健康状态） |
-| `GitHubApiClient.LogShardMinChunkSize` | 32768 | `JCC_PARAM_GIT_HUB_API_CLIENT_LOG_SHARD_MIN_CHUNK_SIZE` | GitHub 运行日志分片最小分块大小（字节） |
 | `GitHubApiClient.Max5xxRetries` | 3 | `JCC_PARAM_GIT_HUB_API_CLIENT_MAX5XX_RETRIES` | Max5xxRetries（tools） |
 | `GitHubApiClient.MaxRateLimitRetries` | 3 | `JCC_PARAM_GIT_HUB_API_CLIENT_MAX_RATE_LIMIT_RETRIES` | MaxRateLimitRetries（tools） |
 | `GitHubApiClient.PortCheckTimeoutMs` | 2000 | `JCC_PARAM_GIT_HUB_API_CLIENT_PORT_CHECK_TIMEOUT_MS` | GitHubApiClient PortCheckTimeout（时长；默认 2 秒） |

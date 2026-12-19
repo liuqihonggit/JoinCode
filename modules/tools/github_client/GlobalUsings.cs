@@ -18,3 +18,4 @@ global using JoinCode.Abstractions.Utils;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
+global using YamlDotNet.RepresentationModel;

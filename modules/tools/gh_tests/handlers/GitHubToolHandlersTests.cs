@@ -627,6 +627,30 @@ public sealed partial class GitHubToolHandlersTests {
     }
 
     [Fact]
+    public async Task RunView_ConcreteRunId_SkipsResolvePreflight() {
+        _api.EnqueueResponse(new GitHubApiResponse {
+            Success = true, StatusCode = 200,
+            Body = """{"id":50506152240,"run_number":9,"status":"completed","conclusion":"success","html_url":"https://github.com/o/r/actions/runs/50506152240"}""",
+        });
+
+        var result = await _handler.GhRunViewAsync("50506152240", common: new GitHubCommonOptions { Repo = "owner/repo" });
+
+        result.IsError.Should().BeFalse();
+        _api.CallLog.Should().ContainSingle("11 位 run id 直接放行,不再预发 GET 校验");
+        _api.LastPath.Should().Be("repos/owner/repo/actions/runs/50506152240");
+    }
+
+    [Fact]
+    public async Task RunView_ExpandFailed_Jobs404_PropagatesNotFoundError() {
+        _api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 404, Error = "HTTP 404: Not Found" });
+
+        var result = await _handler.GhRunViewAsync("50506152240", expand: "failed", common: new GitHubCommonOptions { Repo = "owner/repo" });
+
+        result.IsError.Should().BeTrue("jobs 端点 404 不得吞成无失败 job");
+        result.GetFirstText().Should().Contain("不存在或无权访问");
+    }
+
+    [Fact]
     public async Task RunView_WithWeb_ReturnsUrl() {
         _api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"id":42}""" });
         _api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"id":42,"html_url":"https://github.com/o/r/actions/runs/42"}""" });

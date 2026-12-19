@@ -121,7 +121,8 @@ public partial class GitHubToolHandlers {
     /// <summary>expand=jobs 模式 — 列出 job 列表(走 LSM 缓存,不下载日志)</summary>
     private async Task<ToolResult?> ExpandJobsModeAsync(GhRepoCtx repo, GhRunTarget target, GhLogOpts opts, bool wantRefresh) {
         if (!string.Equals(opts.Expand, "jobs", StringComparison.OrdinalIgnoreCase)) return null;
-        var (jobs, timeoutIds) = await GetJobsWithTimeoutIdsAsync(repo.Owner, repo.Repo, target.RunId, wantRefresh, repo.Ct).ConfigureAwait(false);
+        var (jobs, timeoutIds, jobsError) = await GetJobsWithTimeoutIdsAsync(repo.Owner, repo.Repo, target.RunId, wantRefresh, repo.Ct).ConfigureAwait(false);
+        if (jobsError is not null) return Fail(jobsError);
         return GitHubRunLogFetcher.FormatJobsList(jobs, target.RunId, timeoutIds, opts.All == true);
     }
 
@@ -134,7 +135,8 @@ public partial class GitHubToolHandlers {
     /// <summary>expand=failed 模式 — 前置失败 job 汇总 + 按 job 分组拉失败步骤日志</summary>
     private async Task<ToolResult?> ExpandFailedModeAsync(GhRepoCtx repo, GhRunTarget target, GhLogOpts opts, string? job_id, int maxLines, int skip, bool wantRefresh, bool hasFilter, GitHubLogFilter filterLevel, FrozenSet<string>? markers) {
         if (!string.Equals(opts.Expand, "failed", StringComparison.OrdinalIgnoreCase)) return null;
-        var (jobs, timeoutIds) = await GetJobsWithTimeoutIdsAsync(repo.Owner, repo.Repo, target.RunId, wantRefresh, repo.Ct).ConfigureAwait(false);
+        var (jobs, timeoutIds, jobsError) = await GetJobsWithTimeoutIdsAsync(repo.Owner, repo.Repo, target.RunId, wantRefresh, repo.Ct).ConfigureAwait(false);
+        if (jobsError is not null) return Fail(jobsError);
         var failedJobs = jobs.Where(j => CiJobSeverityExtensions.FromConclusion(j.Conclusion, j.Status, timeoutIds.Contains(j.Id.Value)).IsAnomaly()).ToList();
         if (failedJobs.Count == 0) return Ok("无失败 job");
 
@@ -233,7 +235,8 @@ public partial class GitHubToolHandlers {
     /// </summary>
     private async Task<string?> BuildFailedJobsSummaryAsync(string owner, string repo, string runId, bool wantRefresh, CancellationToken ct) {
         try {
-            var (jobs, timeoutIds) = await GetJobsWithTimeoutIdsAsync(owner, repo, runId, wantRefresh, ct).ConfigureAwait(false);
+            var (jobs, timeoutIds, jobsError) = await GetJobsWithTimeoutIdsAsync(owner, repo, runId, wantRefresh, ct).ConfigureAwait(false);
+            if (jobsError is not null) return null;
             var failedJobs = jobs
                 .Where(j => CiJobSeverityExtensions.FromConclusion(j.Conclusion, j.Status, timeoutIds.Contains(j.Id.Value)).IsAnomaly())
                 .ToList();
@@ -252,14 +255,16 @@ public partial class GitHubToolHandlers {
     }
 
     /// <summary>
-    /// 获取 job 列表 + 超时取消 ID 集合 — 组合 GetOrFetchJobsAsync + GetOrFetchTimeoutJobIdsAsync
+    /// 获取 job 列表 + 超时取消 ID 集合 — 组合 TryGetOrFetchJobsAsync + GetOrFetchTimeoutJobIdsAsync
     /// <para>超时取消判定(check-run annotation)让 cancelled 区分超时/手动取消,5 处展示消费点统一走此入口,禁止散落重复探测</para>
+    /// <para>jobs 端点失败(如 404)返回错误并透传,不得吞成"无失败 job"。</para>
     /// </summary>
-    private async Task<(List<RunJobItemResponse> Jobs, HashSet<long> TimeoutIds)> GetJobsWithTimeoutIdsAsync(
+    private async Task<(List<RunJobItemResponse> Jobs, HashSet<long> TimeoutIds, string? Error)> GetJobsWithTimeoutIdsAsync(
         string owner, string repo, string runId, bool wantRefresh, CancellationToken ct) {
-        var jobs = await LogFilterRunner.GetOrFetchJobsAsync(owner, repo, runId, wantRefresh, ct).ConfigureAwait(false);
+        var (jobs, error) = await LogFilterRunner.TryGetOrFetchJobsAsync(owner, repo, runId, wantRefresh, ct).ConfigureAwait(false);
+        if (error is not null) return (jobs, [], error);
         var timeoutIds = await LogFilterRunner.GetOrFetchTimeoutJobIdsAsync(owner, repo, runId, jobs, wantRefresh, ct).ConfigureAwait(false);
-        return (jobs, timeoutIds);
+        return (jobs, timeoutIds, null);
     }
 
     /// <summary>
@@ -269,7 +274,8 @@ public partial class GitHubToolHandlers {
     /// </summary>
     private async Task<ToolResult> ExtractAllFailuresAsync(
         GhRepoCtx repo, string runId, int maxLines, int skip, bool wantRefresh, CancellationToken ct) {
-        var (jobs, timeoutIds) = await GetJobsWithTimeoutIdsAsync(repo.Owner, repo.Repo, runId, wantRefresh, ct).ConfigureAwait(false);
+        var (jobs, timeoutIds, jobsError) = await GetJobsWithTimeoutIdsAsync(repo.Owner, repo.Repo, runId, wantRefresh, ct).ConfigureAwait(false);
+        if (jobsError is not null) return Fail(jobsError);
         var failedJobs = jobs
             .Where(j => CiJobSeverityExtensions.FromConclusion(j.Conclusion, j.Status, timeoutIds.Contains(j.Id.Value)).IsAnomaly())
             .ToList();
@@ -442,7 +448,8 @@ public partial class GitHubToolHandlers {
         if (!isFailed && !isInProgress) return baseSummary;
 
         // 通过 LogFilterRunner 获取 job 列表(走 LSM 缓存,避免重复 API 调用) + 超时取消判定
-        var (jobsResp, timeoutIds) = await GetJobsWithTimeoutIdsAsync(owner, repo, runId, wantRefresh, ct).ConfigureAwait(false);
+        var (jobsResp, timeoutIds, jobsError) = await GetJobsWithTimeoutIdsAsync(owner, repo, runId, wantRefresh, ct).ConfigureAwait(false);
+        if (jobsError is not null) return baseSummary;
 
         var jobs = new List<(long id, string name, string status, string conclusion, bool isTimeout)>();
         foreach (var job in jobsResp) {

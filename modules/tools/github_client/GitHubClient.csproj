@@ -24,6 +24,11 @@
     <InternalsVisibleTo Include="JoinCode.GitHub.Client.Tests" />
   </ItemGroup>
 
+  <!-- gh 日志/产物流水线策略（策略链顺序 + 并行默认压满阈值）— 运行时只读，改链只改 yml -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/config/gh_log_pipeline.yml" LogicalName="JoinCode.GitHub.Client.gh_log_pipeline.yml" />
+  </ItemGroup>
+
   <PropertyGroup>
     <!-- 设计意图是域内 internal（仅被 tools/gh 引用），但代码里 GitHubErrorDetailDto 等 6 个 JSON DTO
          实际声明为 public，JCC12006 因此报错。此处按「配置如实反映现状」改为 public。

@@ -1,0 +1,16 @@
+# gh 日志/产物流水线策略 — 策略链顺序 + 并行默认压满（不提供用户并行度旋钮）
+# 唯一来源：链顺序与阈值只改本文件；严格加载（未知键/缺项/重复/非法值即抛错，不静默降级）。
+# 默认压榨：并行 0=自动压满 max(32, cpu*8)；日志下载先自适应直取（小文件单请求，大文件分片直连最终地址）再回退单流。
+version: 1
+resolve:
+  direct_id_min_digits: 10
+parallel:
+  max_concurrency: 0
+  artifact_workers: 0
+log_download:
+  strategy_chain: [adaptive_direct, api_stream]
+  adaptive_shard_threshold_bytes: 262144
+  shard_max_threads: 16
+  shard_min_chunk_bytes: 16384
+run_log_fetcher:
+  strategy_chain: [parallel_jobs, zip]

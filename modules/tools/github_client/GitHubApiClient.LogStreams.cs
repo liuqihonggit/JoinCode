@@ -12,7 +12,7 @@ public sealed partial class GitHubApiClient {
         [EnumeratorCancellation] CancellationToken ct = default) {
         var path = $"repos/{owner}/{repo}/actions/runs/{runId}/logs";
         if (_downloader is not null) {
-            var shard = await TryShardDownloadLogFileAsync(_downloader, path, ct).ConfigureAwait(false);
+            var shard = await TryDownloadViaChainAsync(_downloader, path, ct).ConfigureAwait(false);
             if (shard is not null) {
                 await foreach (var line in ReadShardedLogLinesAsync(shard, $"run {runId}", ct).ConfigureAwait(false)) {
                     yield return line;
@@ -51,7 +51,7 @@ public sealed partial class GitHubApiClient {
         [EnumeratorCancellation] CancellationToken ct = default) {
         var path = $"repos/{owner}/{repo}/actions/jobs/{jobId}/logs";
         if (_downloader is not null) {
-            var shard = await TryShardDownloadLogFileAsync(_downloader, path, ct).ConfigureAwait(false);
+            var shard = await TryDownloadViaChainAsync(_downloader, path, ct).ConfigureAwait(false);
             if (shard is not null) {
                 await foreach (var line in ReadShardedLogLinesAsync(shard, $"job {jobId}", ct).ConfigureAwait(false)) {
                     yield return line;
@@ -320,28 +320,30 @@ public sealed partial class GitHubApiClient {
     private sealed record ShardDownloadedFile(TempDirScope Scope, string FilePath);
 
     /// <summary>
-    /// 日志分片并发度 — 单个日志文件切几片并发拉
-    /// <para>注意: 只有配合 <see cref="LogShardMinChunkSize"/> 才有效。此前 MinChunkSize 固定 1MB,
-    /// 而 CI job 日志常见只有几百 KB(实测 415KB),自动分片被抬回 1MB → 恒定 1 片,
-    /// 于是"调大分片数"只是多付探测/合并开销却完全不并发(实测 8 片 18~25s 反而慢于 2 片 15s)。</para>
-    /// <para>用 JCC_GH_LOG_SHARDS 覆盖。</para>
+    /// 日志下载策略链 — 按 <c>resources/config/gh_log_pipeline.yml</c> 的 <c>log_download.strategy_chain</c> 顺序尝试:
+    /// <para><c>adaptive_direct</c>: 下载器自适应直取(小文件单请求直写,大文件分片直连重定向最终地址),失败返回 null 继续下一个。</para>
+    /// <para><c>api_stream</c>: 返回 null,调用方走 API 单流请求(自动识别 zip/明文 + 5xx 重试)。</para>
     /// </summary>
-    private static int ResolveLogShardThreads() {
-        var env = Environment.GetEnvironmentVariable(JccEnvVar.GhLogShards.ToValue());
-        if (int.TryParse(env, out var n) && n > 0) return n;
-        return 8;
+    private async Task<ShardDownloadedFile?> TryDownloadViaChainAsync(IDownloader downloader, string apiPath, CancellationToken ct) {
+        foreach (var strategyId in LogDownloadPolicy.LogDownloadStrategyChain) {
+            if (strategyId == "adaptive_direct") {
+                var shard = await TryShardDownloadLogFileAsync(downloader, apiPath, ct).ConfigureAwait(false);
+                if (shard is not null) return shard;
+                continue;
+            }
+            if (strategyId == "api_stream") return null;
+            throw new InvalidOperationException($"[GH-POLICY-UNKNOWN-STRATEGY] 未知日志下载策略 '{strategyId}'");
+        }
+        return null;
     }
 
-    /// <summary>
-    /// 自动分片下限 — 32KB。日志普遍只有几百 KB,1MB 下限会让并发失效;
-    /// 下限过小则小日志被切成一堆几十毫秒的请求,固定开销反而占主导。
-    /// </summary>
-    private static readonly long LogShardMinChunkSize = FeatureFlagCatalog.GetLong("GitHubApiClient.LogShardMinChunkSize"); // yaml默认 32768
+    /// <summary>gh 日志/产物流水线策略 — 分片并发/阈值/策略链顺序唯一来源(默认并行压满)</summary>
+    private static readonly GhLogPipelinePolicy LogDownloadPolicy = GhLogPipelinePolicy.Default;
 
     /// <summary>
-    /// 尝试分片下载日志到临时文件 — 复用 IDownloader 探测→PLINQ 分片→合并,对 302 签名 blob 提速
-    /// <para>失败返回 null,调用方回退单线程流式路径;临时目录异常路径幂等清理</para>
-    /// <para>GitHub 日志端点 302 到 Azure blob(实测 Accept-Ranges: bytes),HttpClient 自动跟随,Authorization 跨域自动 strip</para>
+    /// 自适应日志下载 — 复用 IDownloader 的自适应直取(单 GET 跟随 302: 小文件直接流式落盘,
+    /// 大文件分片直连最终地址);失败返回 null,由策略链下一环回退单流。
+    /// <para>此前先 HEAD 探测再分片: 小日志多付 1 轮 RTT,且每片还各付一次 302。</para>
     /// </summary>
     private async Task<ShardDownloadedFile?> TryShardDownloadLogFileAsync(IDownloader downloader, string apiPath, CancellationToken ct) {
         TempDirScope? scope = null;
@@ -356,10 +358,12 @@ public sealed partial class GitHubApiClient {
                 ["User-Agent"] = UserAgent,
             };
             var options = new DownloadOptions {
-                MaxThreads = ResolveLogShardThreads(),
+                MaxThreads = LogDownloadPolicy.ShardMaxThreads,
+                AdaptiveDirect = true,
+                AdaptiveShardThreshold = LogDownloadPolicy.AdaptiveShardThresholdBytes,
                 Resume = false,
                 Headers = headers,
-                MinChunkSize = LogShardMinChunkSize,
+                MinChunkSize = LogDownloadPolicy.ShardMinChunkBytes,
             };
             await using var session = downloader.StartDownload(fullUrl, filePath, options, null, ct);
             var result = await session.WaitForCompletionAsync(ct).ConfigureAwait(false);

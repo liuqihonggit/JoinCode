@@ -3,11 +3,14 @@ namespace McpToolDispatch;
 public partial class GitHubToolHandlers {
     /// <summary>
     /// 解析 run_id — 宽容接受 run number(短数字)自动查找对应 run id（缺陷3）
-    /// <para>AI 可能用 run list 的 NUM 列(如 752)而非 ID 列(如 37663049294),先尝试直接查询,
-    /// 404 且为短数字时按 run_number 搜索。</para>
+    /// <para>真实 run id(纯数字且长度达到策略阈值)直接放行，不再预发 GET 校验(每次省 1 个 API RTT)；
+    /// 不存在时由下游端点 404 透传(见 TryGetOrFetchJobsAsync)。</para>
+    /// <para>短数字/非数字: 先尝试直接查询，404 且为短数字时按 run_number 搜索。</para>
     /// </summary>
     private async Task<(string? RunId, string? ApiError)> ResolveRunIdAsync(IGitHubApiClient client, string owner, string repoName, string runId, CancellationToken ct) {
-        // 先尝试直接用 run_id 查询
+        if (IsConcreteRunId(runId)) return (runId, null);
+
+        // 短数字/非数字: 先尝试直接用 run_id 查询(短数字可能是 run number,404 后回退搜索)
         var direct = await SendResolveWithTransientRetryAsync(client, HttpMethod.Get,
             $"repos/{owner}/{repoName}/actions/runs/{runId}", null, ct).ConfigureAwait(false);
         if (direct.Success) return (runId, null);
@@ -25,6 +28,10 @@ public partial class GitHubToolHandlers {
 
         return (FindRunIdByNumber(listResult.Body, runId, _logger), null);
     }
+
+    /// <summary>具体 run id 判定 — 纯数字且长度达到策略阈值(run id 为 10-11 位长数字,run number 是短数字)</summary>
+    private static bool IsConcreteRunId(string runId)
+        => runId.Length >= GhLogPipelinePolicy.Default.ResolveDirectIdMinDigits && runId.All(char.IsDigit);
 
     /// <summary>
     /// 前置解析的瞬态重试 — StatusCode=0(传输层失败)按次数退避重试，HTTP 真实状态码立即返回。

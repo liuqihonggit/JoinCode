@@ -26,14 +26,15 @@ internal sealed class RangeSupportProbe {
         using var headReq = new HttpRequestMessage(HttpMethod.Head, url);
         ApplyHeaders(headReq, headers);
         using var headResp = await _httpClient.SendAsync(headReq, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        var finalUri = headResp.RequestMessage?.RequestUri;
 
         if (headResp.IsSuccessStatusCode)
-            return ParseFromHeaders(headResp);
+            return ParseFromHeaders(headResp, finalUri);
 
         if (headResp.StatusCode is HttpStatusCode.MethodNotAllowed or HttpStatusCode.Forbidden)
             return await ProbeWithGetRangeAsync(url, headers, ct).ConfigureAwait(false);
 
-        return new RangeSupportResult(false, null, null, null);
+        return new RangeSupportResult(false, null, null, null, finalUri);
     }
 
     private static void ApplyHeaders(HttpRequestMessage req, IReadOnlyDictionary<string, string>? headers) {
@@ -42,12 +43,12 @@ internal sealed class RangeSupportProbe {
             req.Headers.TryAddWithoutValidation(key, value);
     }
 
-    private static RangeSupportResult ParseFromHeaders(HttpResponseMessage resp) {
+    private static RangeSupportResult ParseFromHeaders(HttpResponseMessage resp, Uri? finalUri) {
         var supportsRange = resp.Headers.AcceptRanges.Contains("bytes", StringComparer.OrdinalIgnoreCase);
         var contentLength = resp.Content.Headers.ContentLength;
         var etag = resp.Headers.ETag?.Tag;
         var lastModified = resp.Content.Headers.LastModified;
-        return new RangeSupportResult(supportsRange, contentLength, etag, lastModified);
+        return new RangeSupportResult(supportsRange, contentLength, etag, lastModified, finalUri);
     }
 
     private async Task<RangeSupportResult> ProbeWithGetRangeAsync(
@@ -56,16 +57,17 @@ internal sealed class RangeSupportProbe {
         req.Headers.Range = new RangeHeaderValue(0, 0);
         ApplyHeaders(req, headers);
         using var resp = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        var finalUri = resp.RequestMessage?.RequestUri;
 
         if (resp.StatusCode == HttpStatusCode.PartialContent) {
             var totalLength = resp.Content.Headers.ContentRange?.Length
                 ?? resp.Content.Headers.ContentLength;
             var etag = resp.Headers.ETag?.Tag;
             var lastModified = resp.Content.Headers.LastModified;
-            return new RangeSupportResult(true, totalLength, etag, lastModified);
+            return new RangeSupportResult(true, totalLength, etag, lastModified, finalUri);
         }
 
         var fullLength = resp.Content.Headers.ContentLength;
-        return new RangeSupportResult(false, fullLength, null, null);
+        return new RangeSupportResult(false, fullLength, null, null, finalUri);
     }
 }

@@ -135,6 +135,22 @@ public sealed class RangeSupportProbeTests {
         result.ContentLength.Should().Be(1);
     }
 
+    // === 跟随重定向后捕获最终地址 ===
+
+    [Fact]
+    public async Task Probe_HeadRedirected_CapturesFinalUri() {
+        var finalUri = new Uri("https://blob.example.net/signed/file?sig=1");
+        var probe = CreateProbe(req => new HttpResponseMessage(HttpStatusCode.OK) {
+            RequestMessage = new HttpRequestMessage(HttpMethod.Head, finalUri),
+            Headers = { AcceptRanges = { "bytes" } },
+            Content = new ByteArrayContent([]) { Headers = { ContentLength = 2048 } }
+        });
+
+        var result = await probe.ProbeAsync(Url);
+
+        result.FinalUri.Should().Be(finalUri);
+    }
+
     // === 辅助 ===
 
     private static RangeSupportProbe CreateProbe(Func<HttpRequestMessage, HttpResponseMessage> handler) =>

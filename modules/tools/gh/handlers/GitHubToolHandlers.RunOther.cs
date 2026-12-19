@@ -53,7 +53,8 @@ public partial class GitHubToolHandlers {
                 }
             }
 
-            var downloadWorkerCount = Math.Clamp(4, 1, artifacts.Count);
+            // 并行策略来自 gh 流水线策略(artifact_workers=0 → 全部 artifact 同时下载,不再固定 4)
+            var downloadWorkerCount = GhLogPipelinePolicy.Default.ResolveArtifactWorkers(artifacts.Count);
             await Task.WhenAll(Enumerable.Range(0, downloadWorkerCount).Select(_ => DownloadWorkerAsync())).ConfigureAwait(false);
 
             var sb = new StringBuilder();

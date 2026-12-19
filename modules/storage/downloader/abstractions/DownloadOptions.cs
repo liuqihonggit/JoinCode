@@ -27,8 +27,21 @@ public sealed class DownloadOptions {
     /// <summary>单分片 HTTP 请求超时。默认 100s</summary>
     public TimeSpan Timeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("DownloadOptions.TimeoutMs");
 
-    /// <summary>期望的 Content-Length,用于校验(不匹配则报错)。null=不校验</summary>
+    /// <summary>
+    /// 期望的 Content-Length,用于校验(不匹配则报错)。null=不校验
+    /// </summary>
     public long? ExpectedContentLength { get; init; }
+
+    /// <summary>
+    /// 自适应直取模式: 首次请求直接 GET(跟随重定向,只读响应头) —
+    /// 小文件直接从该响应流写盘(不再为 HEAD 探测多付一轮 RTT);
+    /// 大文件且支持 Range 时改走并行分片,分片直连重定向后的最终地址(省去每片一次 302)。
+    /// <para>仅在 Resume=false 时生效(续传需要先探测元数据);默认 false 保持既有 HEAD 探测流程。</para>
+    /// </summary>
+    public bool AdaptiveDirect { get; init; }
+
+    /// <summary>自适应直取切换并行分片的文件大小阈值(字节): 低于该值单流写完。默认 256KB</summary>
+    public long AdaptiveShardThreshold { get; init; } = 262144;
 
     /// <summary>元数据持久化频率:每下载 N 字节刷新一次 .meta.json。默认 64KB</summary>
     public long MetadataFlushInterval { get; init; } = 64 * 1024;
@@ -57,5 +70,7 @@ public sealed class DownloadOptions {
             throw new ArgumentOutOfRangeException(nameof(MinChunkSize), MinChunkSize, "[DOWN011] MinChunkSize 必须 > 0");
         if (MetadataFlushInterval <= 0)
             throw new ArgumentOutOfRangeException(nameof(MetadataFlushInterval), MetadataFlushInterval, "[DOWN005] MetadataFlushInterval 必须 > 0");
+        if (AdaptiveShardThreshold <= 0)
+            throw new ArgumentOutOfRangeException(nameof(AdaptiveShardThreshold), AdaptiveShardThreshold, "[DOWN012] AdaptiveShardThreshold 必须 > 0");
     }
 }

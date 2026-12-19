@@ -1,6 +1,6 @@
 # 0228. 删除保护零件化：YAML 规则、闸门策略链、状态机白名单与纵深同步
 
-- 状态：accepted（2026-12-19 实现，TASK312）
+- 状态：accepted（2026-12-19 实现；逐项 YAML 真机验收见 TASK312 §5）
 - 日期：2026-12-19
 - 上游：[ADR 0211](../../../proposed/adr/security_concurrency/0211-deletion-size-facts-defense-in-depth.md)、[ADR 0213](../../../proposed/adr/security_concurrency/0213-execution-tool-registry-and-feature-flag-yaml.md)、[ADR 0214](../../../proposed/adr/security_concurrency/0214-deletion-supervisor-ai-review.md)、[ADR 0215](../../../proposed/adr/architecture/0215-state-machine-backtrack-cancel-resume.md)、[ADR 0227](../architecture/0227-session-level-watchdog-monitor-and-proactive-wake.md)
 - 影响面：`DeletionHardGate` / `DeletionGateChain` / `IDeletionGatePolicy` 零件、`DeletionGuardRules`、`DeletionProtectedPathEvaluator`、`DeletionFacts`、`DeletionConfirmNode`、`DeletionPathPolicy`、`DeletionJob`、`PowerShellDeletionGuard`、`FileToolHandlers` / `FileToolHandlersContext`、`resources/guard/deletion_guard.yml`、`resources/composition/services/hooks.yaml`
@@ -69,6 +69,9 @@ flowchart TD
 
 ## 5. 验收判据
 
-- 单测：`DeletionGateChain` 顺序/首命中/缺必需策略 fail-closed/策略异常 fail-closed/自定义扩展；YAML 加载与缺表/空表抛错；统一路径判定（临时目录允许、临时目录下 `.git`/数据库仍阻断）；`DeletionConfirmNode` 走注入链；`DeletionJob` 白名单查询；PowerShell 标点边界/`.NET Delete` 脚本命中与非删除放行。
-- 真机：`jcc --dump-nodes --json` 出现 13 个新零件且 `serviceCount=936`；`jcc mcp_call delete_path` 干跑显示正常硬闸提示（证明 DI 链完整）；`.git` 目标被 `delete_path` 与 `bash` 两通道阻断且 shell 输出新统一路径原因；PowerShell 删除命令被直拦。
-- 门禁：服务分类基线同步（1074 → 1087）、PartCatalog、StyleGate、NullForgivingBudget、LineEndings、AdrNumbering、TaskNumbering、HonestyChecklist、NoWarnCentralized、BuildCoverage、ExplicitOrder、ArchitectureGate Validate 全绿；全仓编译 0 错误 0 警告。
+- [x] 单测：`DeletionGateChain` 顺序/首命中/缺必需策略 fail-closed/策略异常 fail-closed/自定义扩展；YAML 加载与缺表/空表抛错；统一路径判定（临时目录允许、临时目录下 `.git`/数据库仍阻断）；`DeletionConfirmNode` 走注入链；`DeletionJob` 白名单查询；PowerShell 标点边界/`.NET Delete` 脚本命中与非删除放行。
+- [x] 真机：`jcc --dump-nodes --json` 出现 13 个新零件且 `serviceCount=936`；`jcc mcp_call delete_path` 干跑显示正常硬闸提示（证明 DI 链完整）；`.git` 目标被 `delete_path` 与 `bash` 两通道阻断且 shell 输出新统一路径原因；PowerShell 删除命令被直拦。
+- [x] 真机 YAML 逐条（2026-12-19 补测，详见 TASK312 §5）：`deletion_guard.yml` 全部条目逐项经重建后的 `jcc mcp_call delete_path/file_delete/bash/powershell` 验证生效——`.git`、5 个数据库扩展名、7 个敏感用户子目录、临时目录豁免、7 个编译产物段、7 个 PowerShell 删除命令、2 个编码旗标、`-File`、3 个递归旗标、3 个过滤旗标、3 条脚本正则全部命中/放行符合预期，未发现失效项。
+- [x] 真机策略链与状态机（2026-12-19 补测）：13 个零件齐全；`protected-path` / `build-artifact-allow` / `hard-size` / `hard-file-count` / `caution-size` / `non-empty` / `empty-target-allow` / `incomplete-scan` / `reparse-point-target` / `reparse-point-subtree` 经夹具与阈值参数真实触发；`delete_path` 预览、审批拦截、自确认指纹不一致、`file_delete` 预览均符合预期。
+- [x] 门禁：服务分类基线同步（1074 → 1087）、PartCatalog、StyleGate、NullForgivingBudget、LineEndings、AdrNumbering、TaskNumbering、HonestyChecklist、NoWarnCentralized、BuildCoverage、ExplicitOrder、ArchitectureGate Validate 全绿；全仓编译 0 错误 0 警告。
+- 说明（本轮未构造真机场景，仍由单测覆盖）：`unverifiable-scan` 的 ACL 拒绝、`truncation-or-ancestor` 的截断场景、`Approved→Executing→Verified` 需人类 Ask 授权的实际执行链路（本轮不绕过审批），详见 TASK312 §6。

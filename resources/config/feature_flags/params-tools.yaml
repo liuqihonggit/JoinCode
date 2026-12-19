@@ -312,6 +312,20 @@ parameters:
     fail_safe: true
     group: tools
     description: "gh_pr_checks watch 轮询间隔上限（秒）"
+  - key: GitHubToolHandlers.ResolveTransientRetries
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_RESOLVE_TRANSIENT_RETRIES
+    type: int
+    default: 2
+    fail_safe: true
+    group: tools
+    description: "gh run watch/wait 前置解析 run_id 时 StatusCode=0 传输失败的重试次数（0 表示不重试）"
+  - key: GitHubToolHandlers.ResolveRetryBaseDelayMs
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_RESOLVE_RETRY_BASE_DELAY_MS
+    type: int
+    default: 200
+    fail_safe: true
+    group: tools
+    description: "前置解析瞬态重试的退避基数（毫秒），第 n 次重试等待 n×基数"
   - key: GitHubToolHandlers.WaitDefaultTimeoutSeconds
     env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_DEFAULT_TIMEOUT_SECONDS
     type: int

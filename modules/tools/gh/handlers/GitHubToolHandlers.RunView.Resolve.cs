@@ -8,18 +8,40 @@ public partial class GitHubToolHandlers {
     /// </summary>
     private async Task<(string? RunId, string? ApiError)> ResolveRunIdAsync(IGitHubApiClient client, string owner, string repoName, string runId, CancellationToken ct) {
         // 先尝试直接用 run_id 查询
-        var direct = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}/actions/runs/{runId}", ct: ct).ConfigureAwait(false);
+        var direct = await SendResolveWithTransientRetryAsync(client, HttpMethod.Get,
+            $"repos/{owner}/{repoName}/actions/runs/{runId}", null, ct).ConfigureAwait(false);
         if (direct.Success) return (runId, null);
         if (direct.StatusCode == 0) return (null, direct.Error);
+        // 401/403/500 等真实 HTTP 错误必须透传原文，不能吞成"run 不存在"误导排查（FIX011）
+        if (direct.StatusCode != 404) return (null, direct.Error ?? $"HTTP {direct.StatusCode}");
 
         // 404 且 run_id 是短数字(看起来像 run number)时,按 run_number 搜索
-        if (direct.StatusCode != 404 || !IsLikelyRunNumber(runId)) return (null, null);
+        if (!IsLikelyRunNumber(runId)) return (null, null);
 
-        var listResult = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}/actions/runs",
-            query: new Dictionary<string, string> { ["per_page"] = "100" }, ct: ct).ConfigureAwait(false);
+        var listResult = await SendResolveWithTransientRetryAsync(client, HttpMethod.Get,
+            $"repos/{owner}/{repoName}/actions/runs",
+            new Dictionary<string, string> { ["per_page"] = "100" }, ct).ConfigureAwait(false);
         if (!listResult.Success) return (null, listResult.Error);
 
         return (FindRunIdByNumber(listResult.Body, runId, _logger), null);
+    }
+
+    /// <summary>
+    /// 前置解析的瞬态重试 — StatusCode=0(传输层失败)按次数退避重试，HTTP 真实状态码立即返回。
+    /// <para>为何不放在 SendAsync：Poller 依赖 StatusCode==0 自行判瞬态，客户端层再重试会双重放大延迟。</para>
+    /// <para>为何需要：前置解析在 Poller 之外，一次网络抖动曾让整个 run watch 整体 execution_failed（FIX011）。</para>
+    /// </summary>
+    private static async Task<GitHubApiResponse> SendResolveWithTransientRetryAsync(
+        IGitHubApiClient client, HttpMethod method, string path,
+        IReadOnlyDictionary<string, string>? query, CancellationToken ct) {
+        var maxRetries = Math.Max(0, FeatureFlagCatalog.GetInt("GitHubToolHandlers.ResolveTransientRetries"));
+        var baseDelayMs = Math.Max(0, FeatureFlagCatalog.GetInt("GitHubToolHandlers.ResolveRetryBaseDelayMs"));
+        for (var attempt = 0; ; attempt++) {
+            ct.ThrowIfCancellationRequested();
+            var result = await client.SendAsync(method, path, query: query, ct: ct).ConfigureAwait(false);
+            if (result.Success || result.StatusCode != 0 || attempt >= maxRetries) return result;
+            await Task.Delay(TimeSpan.FromMilliseconds(baseDelayMs * (attempt + 1)), ct).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

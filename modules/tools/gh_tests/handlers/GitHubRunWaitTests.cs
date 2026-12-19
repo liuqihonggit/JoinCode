@@ -219,11 +219,35 @@ public sealed class GitHubRunWaitTests {
         api.CallLog.Should().ContainSingle();
     }
 
-    /// <summary>run_id 前置解析遇到传输失败时应返回真实网络错误，不能误报 run 不存在。</summary>
+    /// <summary>run_id 前置解析遇到传输失败应有限重试后继续，不能一次抖动就终止整个 watch（FIX011）。</summary>
     [Fact]
-    public async Task RunWait_ResolveNetworkFailure_ReturnsNetworkError() {
+    public async Task RunWait_ResolveTransientFailure_RetriesAndContinues() {
         var api = new FakeGitHubApiClient();
         api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 0, Error = "GitHub API 连接失败: DNS 解析失败" });
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = "{}" }); // 解析成功
+        api.EnqueueResponse(new GitHubApiResponse {
+            Success = true, StatusCode = 200,
+            Body = """{"status":"completed","conclusion":"success"}"""
+        });
+        var handler = new GitHubToolHandlers(
+            new FakeDownloader(), new InMemoryFileSystem(), api, null, NullLogger<GitHubToolHandlers>.Instance);
+
+        var result = await handler.GhRunWaitAsync(
+            run_id: "1", timeout_seconds: 5, poll_interval_seconds: 1,
+            common: new GitHubCommonOptions { Repo = "owner/repo" });
+
+        result.IsError.Should().BeFalse();
+        result.GetFirstText().Should().Contain("✅ success");
+        api.CallLog.Should().HaveCount(3); // 瞬态失败 + 解析成功 + 轮询完成
+    }
+
+    /// <summary>重试耗尽仍须返回真实网络错误，不能误报 run 不存在（FIX011 保留原语义）。</summary>
+    [Fact]
+    public async Task RunWait_ResolveTransientExhausted_ReturnsNetworkErrorNotMissing() {
+        var api = new FakeGitHubApiClient();
+        var maxRetries = Math.Max(0, FeatureFlagCatalog.GetInt("GitHubToolHandlers.ResolveTransientRetries"));
+        for (var i = 0; i <= maxRetries; i++)
+            api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 0, Error = "GitHub API 连接失败: DNS 解析失败" });
         var handler = new GitHubToolHandlers(
             new FakeDownloader(), new InMemoryFileSystem(), api, null, NullLogger<GitHubToolHandlers>.Instance);
 
@@ -235,6 +259,24 @@ public sealed class GitHubRunWaitTests {
         var text = result.GetFirstText() ?? string.Empty;
         text.Should().Contain("DNS 解析失败");
         text.Should().NotContain("不存在");
+        api.CallLog.Should().HaveCount(maxRetries + 1);
+    }
+
+    /// <summary>HTTP 真实状态码(401/404 等)在前置解析阶段必须保持终态，不能被瞬态重试掩盖。</summary>
+    [Fact]
+    public async Task RunWait_ResolveHttpStatusError_DoesNotRetry() {
+        var api = new FakeGitHubApiClient();
+        api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 401, Error = "Bad credentials" });
+        var handler = new GitHubToolHandlers(
+            new FakeDownloader(), new InMemoryFileSystem(), api, null, NullLogger<GitHubToolHandlers>.Instance);
+
+        var result = await handler.GhRunWaitAsync(
+            run_id: "1", timeout_seconds: 5, poll_interval_seconds: 1,
+            common: new GitHubCommonOptions { Repo = "owner/repo" });
+
+        result.IsError.Should().BeTrue();
+        (result.GetFirstText() ?? string.Empty).Should().Contain("Bad credentials");
+        api.CallLog.Should().ContainSingle();
     }
 
     /// <summary>调用方取消必须继续传播，不能被单次请求超时重试逻辑吞掉。</summary>

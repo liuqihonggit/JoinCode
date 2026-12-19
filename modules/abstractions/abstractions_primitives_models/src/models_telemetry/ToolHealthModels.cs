@@ -33,12 +33,43 @@ public interface IToolHealthMonitor {
     Task RecordTransitionAsync(string fromTool, string toTool, CancellationToken ct = default);
 }
 
+/// <summary>工具健康生命周期状态 — 由 ToolHealthMonitor 显式状态机维护。</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ToolHealthState>))]
+public enum ToolHealthState {
+    /// <summary>健康</summary>
+    [EnumValue("healthy")] Healthy,
+    /// <summary>警告（连续失败或负分）</summary>
+    [EnumValue("warning")] Warning,
+    /// <summary>降级（连续失败较多或低分）</summary>
+    [EnumValue("degraded")] Degraded,
+    /// <summary>熔断（禁用或连续失败极多）</summary>
+    [EnumValue("circuitOpen")] CircuitOpen
+}
+
+/// <summary>工具健康状态机事件。</summary>
+public enum ToolHealthEvent {
+    /// <summary>记录成功</summary>
+    Success,
+    /// <summary>记录失败</summary>
+    Failure,
+    /// <summary>重置记录</summary>
+    Reset,
+    /// <summary>时间衰减</summary>
+    Decay,
+    /// <summary>主动加热</summary>
+    Boost,
+    /// <summary>加热过期</summary>
+    BoostExpired
+}
+
 /// <summary>
 /// 工具健康记录 — 追踪单个工具的执行成功/失败/评分状态
 /// </summary>
 public sealed record ToolHealthRecord {
     /// <summary>获取工具名称。</summary>
     public required string ToolName { get; init; }
+    /// <summary>显式健康状态（旧持久化记录缺失时由加载器规范化为当前阈值对应状态）。</summary>
+    public ToolHealthState State { get; init; } = ToolHealthState.Healthy;
     /// <summary>获取或设置评分。</summary>
     public int Score { get; init; }
     /// <summary>获取或设置成功次数。</summary>

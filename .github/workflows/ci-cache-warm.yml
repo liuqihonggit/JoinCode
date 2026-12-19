@@ -1,14 +1,15 @@
 name: CI Cache Warm
 
 # 为什么需要这个工作流：
-# `.github/workflows/ci.yml` 只在 pull_request 上触发，默认分支从来不跑 CI。而 GitHub
-# Actions 的缓存是**按 ref 作用域**的：PR 的 run 只能还原「本 PR 早先 run」和「目标分支」
-# 写过的缓存。目标分支（main）既然从不写，那就**每个新 PR 都必须从零冷启动**——
+# `.github/workflows/ci.yml` 只在 pull_request 上触发；`ci-post-merge.yml` 在每次合并后的
+# push main 上跑二次验证，也会顺带写缓存。但决定 nuget-v2 key 的那几个文件变化后、
+# 第一次合并发生前，main 上的缓存仍是旧的 —— 这期间的新 PR 仍要从零冷启动：
 # 十几分钟机时里约 3GB 的 NuGet 包目录要被 20 多个 job 各写一次、互相抢同一个 key，
 # build job 那个 3GB 的 cache save 还压在关键路径上（它是所有测试 job 的前置）。
 #
-# 这不是「优化到更快」，而是把本来就该存在的缓存补上：main 的包集合一旦写进缓存，
-# 后续 PR 的 setup-test-env 直接命中，所有 Post Run 步骤归零。
+# 这不是「优化到更快」，而是把本来就该存在的缓存补上：这些 key 文件一变就主动重暖，
+# 后续 PR 的 setup-test-env 直接命中，所有 Post Run 步骤归零；post-merge CI 的常规写入
+# 与本工作流的窄路径触发互为兜底，不冲突。
 #
 # 触发面故意很窄：只有「决定 nuget-v2 key 的那 4 个文件」以及「决定 restore 行为的
 # setup-test-env」变化时才会重暖。它们不常变，所以成本接近一次性。模块源码变化**不**触发

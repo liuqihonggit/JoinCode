@@ -1,0 +1,44 @@
+name: CI Post-Merge
+
+# 为什么需要这个工作流：
+# ADR 0026 承诺「main 合并后自动触发自身 CI 二次验证」，但 ci.yml 只在 pull_request
+# 触发 —— squash 合并后 main 上的 commit 是新 SHA，PR CI 的绿不能证明 main 真能编译。
+# 本编排层只做一件事：把 ci.yml 已有的 5 个 workflow_call 子工作流在 push main 时再跑一遍。
+#
+# 为什么不含 task-doc-gate / detect：
+# 它们依赖 github.event.pull_request.base/head.sha，push 事件下为空会让 git diff 失败。
+#
+# 为什么沿用 ci.yml 的 job id：
+# reusable workflow 的 check name 是 `caller job id / called job name`。沿用相同 id 后
+# check name 与 main 分支保护里的 required contexts 天然重合 —— 无需改保护名单
+# （PR #860 的教训）。squash 后 main 是新 SHA，PR CI 的 checks 挂旧 SHA，两者不互相覆盖。
+# 注意：main push 不受 PR 保护规则拦截，所以这些 check 失败不会阻塞任何 PR，
+# 仅作为 Actions 面板上的影子信号；只有稳定观察后才讨论是否纳入合并门禁。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-post-merge-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/ci-build.yml
+
+  architecture:
+    uses: ./.github/workflows/ci-architecture.yml
+
+  unit-tests:
+    needs: build
+    uses: ./.github/workflows/ci-unit-tests.yml
+
+  integration:
+    needs: build
+    uses: ./.github/workflows/ci-integration.yml
+
+  e2e:
+    needs: build
+    uses: ./.github/workflows/ci-e2e.yml

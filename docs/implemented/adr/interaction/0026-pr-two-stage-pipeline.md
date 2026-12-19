@@ -17,6 +17,14 @@
 1. **第一段（PR → main）**：PR 触发 CI（编译 + 单元测试 + 集成测试 + E2E + AOT），CI 通过后 auto-merge（squash 方式）合并到 main
 2. **第二段（main → main CI）**：main 合并后自动触发自身 CI 实现二次验证
 
+**实现落点（2026-12-19 补记，决策不变）**：
+- 第二段由 `.github/workflows/ci-post-merge.yml` 兑现：`on: push: [main]` + `workflow_dispatch`，
+  编排复用 ci.yml 已有的 5 个 `workflow_call` 子工作流（build / architecture / unit-tests /
+  integration / e2e），排除依赖 PR context 的 task-doc-gate / detect。
+- **影子语义**：沿用 ci.yml 的 job id，check name 与 required contexts 天然重合，但**不改分支保护配置**；
+  main push 不受 PR 保护规则拦截，失败只在 Actions 面板可见 + 通知，稳定观察后再评估是否纳入合并门禁。
+- 详见 TASK301（`docs/implemented/task/TASK301-CI第二段缺口评估-main合并后二次验证.md`）。
+
 **PR 创建规则**：
 - 任务分支 → main：`gh pr create --base main --head wN`
 - 创建后启用 auto-merge：`gh pr merge <number> --auto --squash`

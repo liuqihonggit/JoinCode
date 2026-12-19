@@ -43,18 +43,62 @@ public interface IToolTaskWatchdogNoticeSink {
     Task<ToolTaskWatchdogSinkOutcome> TryDeliverAsync(ToolTaskWatchdogNotice notice, CancellationToken cancellationToken);
 }
 
-/// <summary>通知投递分发器 — 按优先级依次尝试投递槽，单槽异常记录后继续回退。</summary>
+/// <summary>看门狗通知投递尝试轨迹。</summary>
+/// <param name="Sink">投递槽名。</param>
+/// <param name="Priority">投递槽优先级。</param>
+/// <param name="Outcome">结果：handled/fallback/failed。</param>
+/// <param name="Reason">失败原因（仅 failed 有值）。</param>
+public sealed record WatchdogNoticeDeliveryAttempt(string Sink, int Priority, string Outcome, string? Reason);
+
+/// <summary>看门狗通知投递结果（含逐槽轨迹）。</summary>
+/// <param name="Outcome">整体结果：delivered/exhausted。</param>
+/// <param name="DeliveredBy">实际交付的投递槽名（exhausted 时为 null）。</param>
+/// <param name="Attempts">按实际尝试顺序记录的轨迹。</param>
+public sealed record WatchdogNoticeDispatchResult(
+    string Outcome,
+    string? DeliveredBy,
+    IReadOnlyList<WatchdogNoticeDeliveryAttempt> Attempts);
+
+/// <summary>通知投递分发器 — 按 YAML 链顺序尝试投递槽，单槽异常记录后继续回退并把每次尝试写入轨迹。</summary>
 public sealed class ToolTaskWatchdogNoticeDispatcher {
     private readonly IReadOnlyList<IToolTaskWatchdogNoticeSink> _sinks;
+    private readonly WatchdogNoticeSinkData _data;
 
-    /// <summary>按投递槽集合创建分发器（内部按 <see cref="IToolTaskWatchdogNoticeSink.Priority"/> 排序）。</summary>
+    /// <summary>按投递槽集合创建分发器（内置槽按 <c>watchdog_notice_sinks.yml</c> 链顺序，自定义槽按 Priority 追加）。</summary>
     /// <param name="sinks">通知投递槽集合。</param>
-    public ToolTaskWatchdogNoticeDispatcher(IEnumerable<IToolTaskWatchdogNoticeSink> sinks) {
+    public ToolTaskWatchdogNoticeDispatcher(IEnumerable<IToolTaskWatchdogNoticeSink> sinks)
+        : this(sinks, WatchdogNoticeSinkData.Default) { }
+
+    internal ToolTaskWatchdogNoticeDispatcher(
+        IEnumerable<IToolTaskWatchdogNoticeSink> sinks,
+        WatchdogNoticeSinkData data) {
         ArgumentNullException.ThrowIfNull(sinks);
-        _sinks = sinks
+        ArgumentNullException.ThrowIfNull(data);
+        _data = data;
+        _sinks = BuildOrderedSinks(sinks, data);
+    }
+
+    private static IReadOnlyList<IToolTaskWatchdogNoticeSink> BuildOrderedSinks(
+        IEnumerable<IToolTaskWatchdogNoticeSink> sinks,
+        WatchdogNoticeSinkData data) {
+        var byName = new Dictionary<string, IToolTaskWatchdogNoticeSink>(StringComparer.Ordinal);
+        foreach (var sink in sinks) {
+            if (!byName.TryAdd(sink.Name, sink)) {
+                throw new InvalidOperationException($"[WATCHDOG-SINKS] 重复的投递槽名 '{sink.Name}'");
+            }
+        }
+        var configured = data.Chain.ToHashSet(StringComparer.Ordinal);
+        var ordered = new List<IToolTaskWatchdogNoticeSink>(byName.Count);
+        foreach (var name in data.Chain) {
+            if (byName.TryGetValue(name, out var sink)) ordered.Add(sink);
+        }
+        foreach (var sink in byName.Values
+            .Where(sink => !configured.Contains(sink.Name))
             .OrderBy(static sink => sink.Priority)
-            .ThenBy(static sink => sink.Name, StringComparer.Ordinal)
-            .ToArray();
+            .ThenBy(static sink => sink.Name, StringComparer.Ordinal)) {
+            ordered.Add(sink);
+        }
+        return ordered;
     }
 
     /// <summary>按旧构造参数组装默认回退链：先主动唤醒，再落邮箱兜底。</summary>
@@ -63,21 +107,40 @@ public sealed class ToolTaskWatchdogNoticeDispatcher {
     public static ToolTaskWatchdogNoticeDispatcher CreateDefault(IAgentWaker? waker, IAgentNotificationQueue? mailbox) =>
         new([new AgentWakerNoticeSink(waker), new MailboxNoticeSink(mailbox)]);
 
-    /// <summary>分发通知；遇到 Handled 或链耗尽即结束。</summary>
+    /// <summary>分发通知；遇到 Handled 或链耗尽即结束（轨迹由 <see cref="DispatchWithTraceAsync"/> 提供）。</summary>
     /// <param name="notice">待投递通知。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     public async Task DispatchAsync(ToolTaskWatchdogNotice notice, CancellationToken cancellationToken) {
+        await DispatchWithTraceAsync(notice, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>分发通知并返回逐槽投递轨迹；链耗尽时输出诊断并返回 exhausted。</summary>
+    /// <param name="notice">待投递通知。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>投递结果与轨迹。</returns>
+    public async Task<WatchdogNoticeDispatchResult> DispatchWithTraceAsync(
+        ToolTaskWatchdogNotice notice, CancellationToken cancellationToken) {
+        ArgumentNullException.ThrowIfNull(notice);
+        var attempts = new List<WatchdogNoticeDeliveryAttempt>(_sinks.Count);
         foreach (var sink in _sinks) {
             try {
                 var outcome = await sink.TryDeliverAsync(notice, cancellationToken).ConfigureAwait(false);
-                if (outcome is ToolTaskWatchdogSinkOutcome.Handled)
-                    return;
+                if (outcome is ToolTaskWatchdogSinkOutcome.Handled) {
+                    attempts.Add(new WatchdogNoticeDeliveryAttempt(sink.Name, sink.Priority, "handled", null));
+                    return new WatchdogNoticeDispatchResult("delivered", sink.Name, attempts);
+                }
+                attempts.Add(new WatchdogNoticeDeliveryAttempt(sink.Name, sink.Priority, "fallback", null));
             } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 throw;
             } catch (Exception ex) {
+                attempts.Add(new WatchdogNoticeDeliveryAttempt(
+                    sink.Name, sink.Priority, "failed", $"{ex.GetType().Name}: {ex.Message}"));
                 Diag.WriteLine($"[WATCHDOG] notice sink failed sink={sink.Name}: {ex.Message}");
             }
         }
+        var summary = string.Join(",", attempts.Select(static a => $"{a.Sink}:{a.Outcome}"));
+        Diag.WriteLine($"[WATCHDOG] notice exhausted task={notice.Snapshot.TaskId} level={notice.Level} attempts=[{summary}]");
+        return new WatchdogNoticeDispatchResult("exhausted", null, attempts);
     }
 }
 
@@ -95,7 +158,7 @@ public sealed class AgentWakerNoticeSink : IToolTaskWatchdogNoticeSink {
     public string Name => "agent-waker";
 
     /// <inheritdoc />
-    public int Priority => 10;
+    public int Priority => WatchdogNoticeSinkData.Default.PriorityOrDefault("agent-waker", 10);
 
     /// <inheritdoc />
     public Task<ToolTaskWatchdogSinkOutcome> TryDeliverAsync(
@@ -161,13 +224,15 @@ public sealed class MailboxNoticeSink : IToolTaskWatchdogNoticeSink {
     public string Name => "mailbox";
 
     /// <inheritdoc />
-    public int Priority => 20;
+    public int Priority => WatchdogNoticeSinkData.Default.PriorityOrDefault("mailbox", 20);
 
     /// <inheritdoc />
     public Task<ToolTaskWatchdogSinkOutcome> TryDeliverAsync(
         ToolTaskWatchdogNotice notice, CancellationToken cancellationToken) {
-        if (_mailbox is null)
-            return Task.FromResult(ToolTaskWatchdogSinkOutcome.Handled);
+        if (_mailbox is null) {
+            Diag.WriteLine($"[WATCHDOG] mailbox skipped task={notice.Snapshot.TaskId} reason=mailbox-missing");
+            return Task.FromResult(ToolTaskWatchdogSinkOutcome.Fallback);
+        }
 
         if (notice.Level is ToolTaskWatchdogNoticeLevel.Suspect) {
             _mailbox.EnqueueNotice(

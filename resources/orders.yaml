@@ -28,7 +28,8 @@ lists:
     - GhTimeoutGuard
     - VpnRouteGuard
 
-  # 命令拦截器链 — ICommandInterceptor 目前没有实现，保留空列表
+  # 命令拦截器链 — ICommandInterceptor 目前没有实现，保留空列表仅作生成期校验表；
+  # 运行期顺序唯一来源是 profiles/*.yaml 的 command-interceptor-chain 消费点声明。
   command_interceptors: []
 
   # 工具修正 hook — ToolFixHookRegistry 按顺序依次尝试修正

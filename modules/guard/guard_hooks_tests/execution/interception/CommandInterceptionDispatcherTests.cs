@@ -214,6 +214,47 @@ public sealed class CommandInterceptionDispatcherTests {
         dispatcher.GetGuards()[1].Should().BeSameAs(low);
     }
 
+    // === 拦截器链 profile 顺序 ===
+
+    [Fact]
+    public async Task Constructor_InterceptorsFollowProfileOrder() {
+        var alpha = new StubInterceptor("AlphaInterceptor", priority: 999, new InterceptResult.Continue());
+        var beta = new StubInterceptor("BetaInterceptor", priority: 1, new InterceptResult.Continue());
+        var profiles = new StubProfileManager(
+            CommandInterceptionDispatcher.InterceptorConsumerId,
+            ("alpha-interceptor", 100),
+            ("beta-interceptor", 200));
+        await using var dispatcher = new CommandInterceptionDispatcher([], [alpha, beta], profiles: profiles);
+
+        dispatcher.GetInterceptors().Should().Equal(new ICommandInterceptor[] { beta, alpha }, "profile priority 降序优先于实现自带 Priority");
+    }
+
+    [Fact]
+    public async Task Constructor_ProfileDeclaresMissingInterceptor_Throws() {
+        var alpha = new StubInterceptor("AlphaInterceptor", priority: 100, new InterceptResult.Continue());
+        var profiles = new StubProfileManager(
+            CommandInterceptionDispatcher.InterceptorConsumerId,
+            ("alpha-interceptor", 100),
+            ("missing-interceptor", 50));
+
+        var act = () => new CommandInterceptionDispatcher([], [alpha], profiles: profiles);
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage("*命令拦截器*missing-interceptor*");
+    }
+
+    [Fact]
+    public async Task Constructor_ProfileUndeclaredInterceptor_AppendedAtTail() {
+        var alpha = new StubInterceptor("AlphaInterceptor", priority: 100, new InterceptResult.Continue());
+        var extra = new StubInterceptor("ExtraInterceptor", priority: 999, new InterceptResult.Continue());
+        var profiles = new StubProfileManager(
+            CommandInterceptionDispatcher.InterceptorConsumerId,
+            ("alpha-interceptor", 100));
+        await using var dispatcher = new CommandInterceptionDispatcher([], [extra, alpha], profiles: profiles);
+
+        dispatcher.GetInterceptors().Should().Equal(new ICommandInterceptor[] { alpha, extra });
+    }
+
     // === 参数校验 ===
 
     [Fact]
@@ -225,6 +266,24 @@ public sealed class CommandInterceptionDispatcherTests {
     }
 
     // === Stub 实现 ===
+
+    private sealed class StubProfileManager : IProfileManager {
+        public StubProfileManager(string consumerId, params (string Id, int Priority)[] nodes) {
+            var entries = nodes.Select(n => new ResolvedNodeEntry(n.Id, n.Priority, null, FrozenDictionary<string, string>.Empty)).ToList();
+            var consumers = new Dictionary<string, ResolvedConsumerConfig>(StringComparer.Ordinal) {
+                [consumerId] = new ResolvedConsumerConfig(consumerId, entries)
+            }.ToFrozenDictionary(StringComparer.Ordinal);
+            Current = new ResolvedProfile("test", consumers);
+        }
+
+        public ResolvedProfile Current { get; }
+        public IReadOnlyList<string> AvailableProfiles => ["test"];
+        public Task SwitchAsync(string profileName, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public event Func<ResolvedProfile, ResolvedProfile, ValueTask>? ProfileSwitching {
+            add { }
+            remove { }
+        }
+    }
 
     private sealed class StubGuard : ICommandGuard {
         private readonly CommandDecision _decision;

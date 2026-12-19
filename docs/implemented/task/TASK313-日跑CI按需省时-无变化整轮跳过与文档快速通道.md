@@ -62,15 +62,49 @@ TASK301 把 ADR 0026 的"第二段"从逐次 push 降频为每日一次（`.gith
 
 | 要求 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |------|----------|--------|--------|--------|
-| 无新提交时整轮跳过 | `detect` 的 `changed` 输出 + 5 job 的 `if` | `ci-daily-main-verify.yml` | 是 | 待真机 dispatch 复验 |
-| 纯文档改动时省掉编译 | `docs_only` 输入 | 5 个 `workflow_call` | 是 | 继承 FIX012 真机证据；待日跑复验 |
-| API 历史缺失时降级而非跳过 | 24h 基线 + 全量兜底 | `detect` 步骤 | 是 | 待真机复验（当前环境 `total_count=2`） |
-| 强制全量逃生口 | `workflow_dispatch.inputs.force` | `detect` 步骤 | 是 | 待真机复验 |
-| 检查名与 required contexts 不变 | job id 沿用 | 分支保护 | 是 | 是：job id 未改 |
+| 无新提交时整轮跳过 | `detect` 的 `changed` 输出 + 5 job 的 `if` | `ci-daily-main-verify.yml` | 是 | 是：run `50495055768`，detect success + 5 job skipped |
+| 纯文档改动时省掉编译 | `docs_only` 输入 | 5 个 `workflow_call` | 是 | 继承 FIX012 真机证据；日跑路径待 run C 补记 |
+| API 历史缺失时降级而非跳过 | 24h 基线 + 全量兜底 | `detect` 步骤 | 是 | 是：run `50494292684` 历史为空 → 降级 24h 基线 → 全量 29 job success |
+| 强制全量逃生口 | `workflow_dispatch.inputs.force` | `detect` 步骤 | 是 | 是：run `50495170176` detect 日志 `FORCE: true` → `🔒 force=true，强制全量验证`（后续 job 主动取消省机时） |
+| 检查名与 required contexts 不变 | job id 沿用 | 分支保护 | 是 | 是：run `50494292684` 29 job 均为 `build / Build` 形式，全部 success |
 
-### 真机证据（实施后补记）
+### 5.1 真机证据：run A（首次 dispatch，无历史基线）
 
-待补记。
+```text
+POST .../actions/workflows/ci-daily-main-verify.yml/dispatches  {ref: main}
+run 50494292684  event=workflow_dispatch  head_sha=32ab13f9b8df  conclusion=success
+detect 日志：
+  ℹ️ 基线降级为 24h 前 commit 6c63c1b3a1db
+  📋 基线 6c63c1b3a1db → 当前 32ab13f9b8df：有代码改动，跑全量 CI
+jobs: 29 个，全部 success（含 detect + 5 个复用编排下的全部子 job）
+```
+
+### 5.2 真机证据：run B（同 SHA 第二次 dispatch，整轮跳过）
+
+```text
+run 50495055768  event=workflow_dispatch  head_sha=32ab13f9b8df  conclusion=success
+detect 日志：
+  ⏭ 与上次成功验证同 SHA（32ab13f9b8df），整轮跳过
+jobs: 6 个 —— detect=success，build / architecture / unit-tests / integration / e2e 全部 skipped
+耗时约 10 秒（对比 run A 约 8 分钟）
+```
+
+**为什么 skipped 不影响正确性**：run B 的基线来自 run A 的成功记录（API 查到），SHA 完全相同意味着 main 自上次成功验证后没有任何提交——A 已覆盖当前代码，无需重跑。
+
+### 5.3 真机证据：run C（force 逃生口）
+
+```text
+POST .../dispatches  {ref: main, inputs: {force: true}}
+run 50495170176  head_sha=32ab13f9b8df
+detect 日志：FORCE: true → 🔒 force=true，强制全量验证
+build / Build 已进入 in_progress；为节省机时在该点主动 cancel（conclusion=cancelled，不作为基线）
+```
+
+**取消副作用说明**：基线只取 `status=success` 的 run，cancelled run 不会被选为基线；下一次正常 dispatch 仍以 run B 为基线。
+
+### 5.4 待补记：run D（纯文档 diff 的省步骤路径）
+
+合并本文件的纯文档改动后 dispatch，预期：基线取上一个成功 run，diff 仅 `.md` → `changed=true, non-docs=false` → 5 个 job 照常运行但内部重步骤跳过。待补记真实 run ID 与结论。
 
 ## 6. 未做（本批边界）
 

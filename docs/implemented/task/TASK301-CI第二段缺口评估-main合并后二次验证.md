@@ -57,10 +57,10 @@ ADR 0026 承诺「第二段：main 合并后自动触发自身 CI 实现二次�
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |----------|--------|--------|--------|
-| 每日定时的全量验证编排层 | `.github/workflows/ci-daily-main-verify.yml` | 是 | 合并后 `workflow_dispatch` 手动触发补记（见 §7.2；初版 push 编排已真机全绿，降频版 job 定义未变） |
+| 每日定时的全量验证编排层 | `.github/workflows/ci-daily-main-verify.yml` | 是 | 是：run `50489304456`，`event=workflow_dispatch`，`head_sha=7475c3f19`，`conclusion=success`（见 §7.2） |
+| 每次合并不再触发全量 CI | 新 workflow 无 `push` 触发 | 是 | 是：合并 `7475c3f19` 后 push run 只有 `CI Cache Warm`（因改了该文件），无 `CI Post-Merge`（见 §7.3） |
 | 5 个 `workflow_call` 复用、排除 PR 专属 job | 同上 jobs 段 | 是 | 是：沿用初版已真机验证的 job 定义（28 job：27 success + 1 skipped），无 detect / task-doc-gate |
 | check name 与 30 个 required contexts 对齐 | caller job id 沿用 ci.yml | 是 | 是：28 个 job name ⊆ 30 required contexts，差集恰为 `detect` / `task-doc-gate`；**无需改分支保护** |
-| 每次合并不再触发全量 CI | 新 workflow 无 `push` 触发 | 是 | 是：触发器仅 `schedule` + `workflow_dispatch`；旧 `ci-post-merge.yml` 已归档到 `.xxx/archived-workflows/` |
 | ADR 0026 / cache-warm 注释说真话 | `0026-pr-two-stage-pipeline.md` / `ci-cache-warm.yml` | 是 | 是：文档与配置已同步 |
 
 ## 7. 真机验收记录（真实输出）
@@ -94,14 +94,42 @@ required - job   : ['detect', 'task-doc-gate']
 ### 7.2 当前每日版（手动触发验证编排）
 
 ```text
-$ jcc gh workflow run ci-daily-main-verify.yml
-（合并后补记 run ID 与结论）
+$ jcc gh api -X POST repos/liuqihonggit/JoinCode/actions/workflows/ci-daily-main-verify.yml/dispatches -f ref=main
+（HTTP 204，无输出）
+
+$ jcc gh api .../actions/workflows/ci-daily-main-verify.yml/runs
+total_count: 1
+50489304456 queued None workflow_dispatch 7475c3f19de7 2026-12-19T12:48:28Z
+
+$ 后台守候（第 18 次查询）
+{"status":"completed","conclusion":"success"}
+
+$ jcc gh api .../actions/runs/50489304456/jobs | python 汇总
+jobs: 28 Counter({'success': 27, 'skipped': 1})
+  build / Build                    success
+  architecture / gate              success
+  architecture / Contract Compile  skipped
+  ...（其余 25 个均 success）
 ```
 
 **覆盖路径**：
-- 成功（初版已证）：定时/push 编排、5 个 `workflow_call`、28 job 全绿、check name 对齐。
+- 成功：5 个 `workflow_call` 编排、28 job（27 success + 1 skipped）、check name 沿用 ci.yml job id。
 - 边界：`architecture / Contract Compile (all implementers)` 依赖链跳过（非失败），与 PR CI 行为一致。
-- 未验证：① cron 自动触发的实际时点（需等到次日 UTC 04:00，语法已由 GitHub 接受且 workflow 未被禁用）；② 失败时的通知渠道（首期只 Actions 面板可见，无外部通知）。
+- 未验证：① cron 自动触发的实际时点（需等到次日 UTC 04:00；语法已由 GitHub 接受且 workflow 未被禁用）；② 失败时的通知渠道（首期只 Actions 面板可见，无外部通知）。
+
+### 7.3 合并后不再触发全量 CI（核心诉求）
+
+PR #1103 合并为 `7475c3f19` 后查询 push 事件 run：
+
+```text
+$ jcc gh api 'repos/.../actions/runs?event=push&per_page=15'
+最近 push runs: 1
+  CI Cache Warm    7475c3f19de7  2026-12-19T12:47:25Z  <== 本次合并
+本次合并 commit 上的 push run: ['CI Cache Warm']
+其中有 CI Post-Merge 吗: False
+```
+
+`CI Cache Warm` 是因本次改了 `ci-cache-warm.yml` 而按窄路径触发，与 post-merge 无关。**「不能每次合并就来一次」的诉求已由真机验证成立。**
 
 ## 8. 触发方式变更记录（2026-12-19）
 

@@ -42,6 +42,12 @@ public sealed record DangerClassificationResult(
     /// </summary>
     public bool IsExecution => Level == CommandDangerLevel.Execution;
 
+    /// <summary>命中规则 id（最高等级信号来源）。</summary>
+    public string? RuleId { get; init; }
+
+    /// <summary>已执行规则链轨迹（规则顺序 + 命中项）。</summary>
+    public IReadOnlyList<string> RuleTrace { get; init; } = [];
+
     /// <summary>
     /// 安全结果（无危险）
     /// </summary>

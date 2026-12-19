@@ -24,6 +24,9 @@ public sealed class DangerRuleData {
     private const string CommandWrapperCommandsKey = "command_wrapper_commands";
     private const string InlineExecFlagsKey = "inline_exec_flags";
     private const string RiskPriorityKey = "risk_priority";
+    private const string Win32PrefixesKey = "win32_long_path_prefixes";
+    private const string DeletionHeuristicKey = "deletion_heuristic";
+    private const string GitRulesKey = "git_rules";
 
     private static readonly Lazy<DangerRuleData> SharedLazy =
         new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -38,7 +41,10 @@ public sealed class DangerRuleData {
         FrozenSet<string> commandExecutorCommands,
         FrozenSet<string> commandWrapperCommands,
         FrozenSet<string> inlineExecFlags,
-        CommandRisk[] riskPriority) {
+        CommandRisk[] riskPriority,
+        IReadOnlyList<string> win32LongPathPrefixes,
+        DeletionHeuristicConfig deletionHeuristic,
+        GitRulesConfig gitRules) {
         Flags = flags;
         Combinations = combinations;
         DangerousPatterns = dangerousPatterns;
@@ -49,6 +55,9 @@ public sealed class DangerRuleData {
         CommandWrapperCommands = commandWrapperCommands;
         InlineExecFlags = inlineExecFlags;
         RiskPriority = riskPriority;
+        Win32LongPathPrefixes = win32LongPathPrefixes;
+        DeletionHeuristic = deletionHeuristic;
+        GitRules = gitRules;
     }
 
     /// <summary>内嵌默认数据。</summary>
@@ -84,6 +93,44 @@ public sealed class DangerRuleData {
     /// <summary>风险类型优先级（从高到低），用于多风险取主风险。</summary>
     public CommandRisk[] RiskPriority { get; }
 
+    /// <summary>Win32 长路径前缀（绕过 Win32 解析）。</summary>
+    public IReadOnlyList<string> Win32LongPathPrefixes { get; }
+
+    /// <summary>删除命令递归 + 强制组合启发式数据。</summary>
+    public DeletionHeuristicConfig DeletionHeuristic { get; }
+
+    /// <summary>Git 条件只读与不可撤回语义规则。</summary>
+    public GitRulesConfig GitRules { get; }
+
+    /// <summary>删除启发式配置。</summary>
+    public sealed record DeletionHeuristicConfig(
+        FrozenSet<string> RecurseFlags,
+        FrozenSet<string> ForceFlags,
+        string ShortFlagPrefix,
+        FrozenSet<string> ShortRecurseChars,
+        FrozenSet<string> ShortForceChars,
+        FrozenSet<string> RootTargets);
+
+    /// <summary>Git 条件只读规则（deny_flags / allow_second / allow_flags 三选一）。</summary>
+    public sealed record GitConditionalReadOnlyRule(
+        string Subcommand,
+        IReadOnlyList<string> DenyFlags,
+        IReadOnlyList<string> AllowSecond,
+        IReadOnlyList<string> AllowFlags);
+
+    /// <summary>Git 不可撤回规则。</summary>
+    public sealed record GitIrreversibleConfig(
+        FrozenSet<string> UnconditionalSubcommands,
+        FrozenDictionary<string, FrozenSet<string>> SecondPosition,
+        FrozenDictionary<string, FrozenSet<string>> DeleteFlagSubcommands);
+
+    /// <summary>Git 规则配置。</summary>
+    public sealed record GitRulesConfig(
+        string Command,
+        bool NoArgsReadOnly,
+        IReadOnlyList<GitConditionalReadOnlyRule> ConditionalReadOnly,
+        GitIrreversibleConfig Irreversible);
+
     /// <summary>
     /// 危险参数规格 — <see cref="AppliesToDestructive"/> 为 <see langword="true"/> 时，
     /// 由目录按「删除 / 写类命令」集合展开为具体命令作用域。
@@ -116,7 +163,10 @@ public sealed class DangerRuleData {
             ParseCommandSet(root, CommandExecutorCommandsKey, source),
             ParseCommandSet(root, CommandWrapperCommandsKey, source),
             ParseCommandSet(root, InlineExecFlagsKey, source),
-            ParseRiskPriority(root, source));
+            ParseRiskPriority(root, source),
+            ParseStringList(root, Win32PrefixesKey, source),
+            ParseDeletionHeuristic(root, source),
+            ParseGitRules(root, source));
     }
 
     private static FlagSpec[] ParseFlags(YamlMappingNode root, string source) {
@@ -303,6 +353,109 @@ public sealed class DangerRuleData {
             throw SimpleYaml.Fail(source, sequence, $"'{RiskPriorityKey}' 不能为空");
         }
         return [.. result];
+    }
+
+    private static IReadOnlyList<string> ParseStringList(YamlMappingNode root, string key, string source) {
+        var sequence = RequireSequence(root, key, source);
+        var result = new List<string>(sequence.Children.Count);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var child in sequence.Children) {
+            if (child is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value)) {
+                throw SimpleYaml.Fail(source, child, $"'{key}' 的元素必须是非空标量");
+            }
+            if (!seen.Add(scalar.Value)) {
+                throw SimpleYaml.Fail(source, child, $"'{key}' 元素 '{scalar.Value}' 重复");
+            }
+            result.Add(scalar.Value);
+        }
+        if (result.Count == 0) throw SimpleYaml.Fail(source, sequence, $"'{key}' 不能为空");
+        return result;
+    }
+
+    private static FrozenSet<string> ParseStringSetNode(YamlMappingNode map, string key, string source) =>
+        ParseStringList(map, key, source).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    private static DeletionHeuristicConfig ParseDeletionHeuristic(YamlMappingNode root, string source) {
+        var map = SimpleYaml.TryGetMapping(root, DeletionHeuristicKey, source)
+            ?? throw SimpleYaml.Fail(source, root, $"缺少必填字段 '{DeletionHeuristicKey}'");
+        var prefix = SimpleYaml.RequireScalar(map, "short_flag_prefix", source);
+        if (prefix.Length == 0) throw SimpleYaml.Fail(source, map, "'short_flag_prefix' 不能为空");
+        return new DeletionHeuristicConfig(
+            ParseStringSetNode(map, "recurse_flags", source),
+            ParseStringSetNode(map, "force_flags", source),
+            prefix,
+            ParseStringSetNode(map, "short_recurse_chars", source),
+            ParseStringSetNode(map, "short_force_chars", source),
+            ParseStringSetNode(map, "root_targets", source));
+    }
+
+    private static GitRulesConfig ParseGitRules(YamlMappingNode root, string source) {
+        var map = SimpleYaml.TryGetMapping(root, GitRulesKey, source)
+            ?? throw SimpleYaml.Fail(source, root, $"缺少必填字段 '{GitRulesKey}'");
+        var command = SimpleYaml.RequireScalar(map, "command", source);
+        var noArgs = SimpleYaml.RequireScalar(map, "no_args_read_only", source);
+        if (noArgs is not ("true" or "false")) throw SimpleYaml.Fail(source, map, "'no_args_read_only' 必须为 true/false");
+        return new GitRulesConfig(
+            command,
+            string.Equals(noArgs, "true", StringComparison.Ordinal),
+            ParseGitConditionalReadOnly(map, source),
+            ParseGitIrreversible(map, source));
+    }
+
+    private static GitConditionalReadOnlyRule[] ParseGitConditionalReadOnly(YamlMappingNode map, string source) {
+        var sequence = RequireSequence(map, "conditional_read_only", source);
+        var result = new List<GitConditionalReadOnlyRule>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var child in sequence.Children) {
+            if (child is not YamlMappingNode item) throw SimpleYaml.Fail(source, child, "'conditional_read_only' 元素必须是映射");
+            var subcommand = SimpleYaml.RequireScalar(item, "subcommand", source);
+            var deny = TryGetList(item, "deny_flags", source);
+            var second = TryGetList(item, "allow_second", source);
+            var flags = TryGetList(item, "allow_flags", source);
+            var modes = (deny.Count > 0 ? 1 : 0) + (second.Count > 0 ? 1 : 0) + (flags.Count > 0 ? 1 : 0);
+            if (modes != 1) throw SimpleYaml.Fail(source, item, "deny_flags / allow_second / allow_flags 必须且只能填一组");
+            if (!seen.Add(subcommand)) throw SimpleYaml.Fail(source, item, $"条件只读子命令 '{subcommand}' 重复");
+            result.Add(new GitConditionalReadOnlyRule(subcommand, deny, second, flags));
+        }
+        if (result.Count == 0) throw SimpleYaml.Fail(source, sequence, "'conditional_read_only' 不能为空");
+        return [.. result];
+    }
+
+    private static IReadOnlyList<string> TryGetList(YamlMappingNode map, string key, string source) =>
+        TryGetChild(map, key) is null ? [] : ParseStringList(map, key, source);
+
+    private static GitIrreversibleConfig ParseGitIrreversible(YamlMappingNode map, string source) {
+        var irrev = SimpleYaml.TryGetMapping(map, "irreversible", source)
+            ?? throw SimpleYaml.Fail(source, map, "缺少必填字段 'irreversible'");
+        var unconditional = ParseStringSetNode(irrev, "unconditional_subcommands", source);
+        var second = ParseStringSetMap(irrev, "second_position", source);
+        var flags = ParseStringSetMap(irrev, "delete_flag_subcommands", source);
+        return new GitIrreversibleConfig(unconditional, second, flags);
+    }
+
+    private static FrozenDictionary<string, FrozenSet<string>> ParseStringSetMap(
+        YamlMappingNode root, string key, string source) {
+        var map = SimpleYaml.TryGetMapping(root, key, source)
+            ?? throw SimpleYaml.Fail(source, root, $"缺少必填字段 '{key}'");
+        var entries = new Dictionary<string, FrozenSet<string>>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (subcommand, value) in map.Children) {
+            if (subcommand is not YamlScalarNode { Value: { Length: > 0 } name } || !seen.Add(name)) {
+                throw SimpleYaml.Fail(source, subcommand, $"'{key}' 子命令名非法或重复");
+            }
+            if (value is not YamlSequenceNode seq || seq.Children.Count == 0) {
+                throw SimpleYaml.Fail(source, value, $"'{key}.{name}' 必须是非空序列");
+            }
+            var set = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var child in seq.Children) {
+                if (child is not YamlScalarNode { Value: { Length: > 0 } item } || !set.Add(item)) {
+                    throw SimpleYaml.Fail(source, child, $"'{key}.{name}' 包含非法或重复元素");
+                }
+            }
+            entries[name] = set.ToFrozenSet(StringComparer.Ordinal);
+        }
+        if (entries.Count == 0) throw SimpleYaml.Fail(source, map, $"'{key}' 不能为空");
+        return entries.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
 
     private static YamlSequenceNode RequireSequence(YamlMappingNode root, string key, string source) =>

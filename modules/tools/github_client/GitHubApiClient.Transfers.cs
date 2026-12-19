@@ -84,7 +84,7 @@ public sealed partial class GitHubApiClient {
         var downloadPath = $"repos/{owner}/{repo}/actions/artifacts/{artifactId}/zip";
 
         if (_downloader is not null) {
-            var fullUrl = new Uri(_httpClient.BaseAddress ?? new Uri("https://api.github.com"), downloadPath).ToString();
+            var fullUrl = new Uri(CurrentBaseUri, downloadPath).ToString();
             var headers = new Dictionary<string, string> {
                 ["Authorization"] = $"Bearer {token}",
                 ["Accept"] = AcceptHeader,

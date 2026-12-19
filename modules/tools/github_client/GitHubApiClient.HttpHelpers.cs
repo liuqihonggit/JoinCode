@@ -11,11 +11,8 @@ public sealed partial class GitHubApiClient {
         string? body,
         IReadOnlyDictionary<string, string>? query,
         string token,
-        bool applyQuery) {
-        var isAbsolute = pathOrUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase);
-        var uri = isAbsolute ? new Uri(pathOrUrl) : BuildUri(pathOrUrl, applyQuery ? query : null);
-
-        var request = new HttpRequestMessage(method, uri);
+        Uri baseUri) {
+        var request = new HttpRequestMessage(method, ResolveRequestUri(pathOrUrl, baseUri, query));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // 日志/API 传输压缩: 跨境裸带宽 ~27KB/s,gzip 压缩率 5-10x(响应侧 OpenContentStreamAsync 手动解压,
@@ -45,6 +42,22 @@ public sealed partial class GitHubApiClient {
         return stream;
     }
 
+    /// <summary>
+    /// 解析请求 URI — 相对路径拼到当前路由基地址；Link header 返回的绝对 next 若仍指向旧路由，
+    /// 重绑到当前路由（保留 base 路径前缀，动态路由切换后分页不回落旧地址）
+    /// </summary>
+    private static Uri ResolveRequestUri(string pathOrUrl, Uri baseUri, IReadOnlyDictionary<string, string>? query) {
+        if (pathOrUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)) {
+            var absolute = new Uri(pathOrUrl);
+            if (string.Equals(absolute.Scheme, baseUri.Scheme, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(absolute.Authority, baseUri.Authority, StringComparison.OrdinalIgnoreCase)) {
+                return absolute;
+            }
+            return new Uri(baseUri, absolute.PathAndQuery.TrimStart('/'));
+        }
+        return new Uri(baseUri, BuildUri(pathOrUrl, query));
+    }
+
     private static Uri BuildUri(string path, IReadOnlyDictionary<string, string>? query) {
         if (query is null || query.Count == 0) return new Uri(path, UriKind.Relative);
 
@@ -59,18 +72,6 @@ public sealed partial class GitHubApiClient {
             first = false;
         }
         return new Uri(sb.ToString(), UriKind.Relative);
-    }
-
-    private static bool IsRateLimited(HttpResponseMessage response) {
-        if (response.StatusCode != System.Net.HttpStatusCode.Forbidden) return false;
-        var remaining = response.Headers.FirstOrDefault(h => string.Equals(h.Key, "X-RateLimit-Remaining", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault();
-        return remaining == "0";
-    }
-
-    private static TimeSpan? ParseRetryAfter(HttpResponseMessage response) {
-        var retryAfter = response.Headers.FirstOrDefault(h => string.Equals(h.Key, "Retry-After", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault();
-        if (retryAfter is null || !int.TryParse(retryAfter, out var seconds)) return null;
-        return TimeSpan.FromSeconds(seconds);
     }
 
     /// <summary>

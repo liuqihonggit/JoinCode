@@ -61,6 +61,9 @@ public enum JccFeatureFlag {
     /// <summary>启动时后台检查更新（<c>JCC_UPDATE_CHECK</c>，未设置=启用；间隔/自动替换见 settings 的 update 节点）。</summary>
     UpdateCheck,
 
+    /// <summary>GitHub API 动态路由（<c>JCC_GITHUB_API_DYNAMIC_ROUTING</c>，未设置=启用；关闭回退单路由，ADR 0229）。</summary>
+    GitHubApiDynamicRouting,
+
 }
 
 /// <summary>
@@ -125,6 +128,9 @@ public static class JccFeatureFlags {
     public static bool ToolWatchdogAutoRecoveryEnabled => IsEnabled(JccFeatureFlag.ToolWatchdogAutoRecovery);
     /// <summary>启动时后台检查更新总开关启用（默认启用，显式假值才关闭；ADR 0226）。</summary>
     public static bool UpdateCheckEnabled => IsEnabled(JccFeatureFlag.UpdateCheck);
+
+    /// <summary>GitHub API 动态路由启用（默认启用，显式假值才关闭；ADR 0229）。</summary>
+    public static bool GitHubApiDynamicRoutingEnabled => IsEnabled(JccFeatureFlag.GitHubApiDynamicRouting);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

@@ -89,7 +89,7 @@ public sealed partial class GitHubApiClient {
         var token = ResolveToken();
         var retry5xx = 0;
         while (true) {
-            using var request = BuildRequest(HttpMethod.Get, path, null, null, token, true);
+            using var request = BuildRequest(HttpMethod.Get, path, null, null, token, CurrentBaseUri);
             HttpResponseMessage response;
             try {
                 response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
@@ -349,7 +349,7 @@ public sealed partial class GitHubApiClient {
             var token = ResolveToken();
             scope = TempDirScope.Create(_fs, "gh_log_");
             var filePath = _fs.CombinePath(scope.Path, "log");
-            var fullUrl = new Uri(_httpClient.BaseAddress ?? new Uri(DefaultBaseUrl), apiPath).ToString();
+            var fullUrl = new Uri(CurrentBaseUri, apiPath).ToString();
             var headers = new Dictionary<string, string> {
                 ["Authorization"] = $"Bearer {token}",
                 ["Accept"] = AcceptHeader,

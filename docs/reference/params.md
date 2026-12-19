@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **18** / 阈值 **6** / 参数 **1139** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **19** / 阈值 **6** / 参数 **1141** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -23,7 +23,7 @@
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
 | `storage` | 57 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
-| `tools` | 71 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
+| `tools` | 73 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
 
@@ -47,6 +47,7 @@
 | `ToolWatchdog` | true | `JCC_TOOL_WATCHDOG` | 后台任务健康看门狗；超怀疑阈值提示诊断，超升级阈值要求 AI 检查进程/锁/通信/邮箱并决定取消或换工具 |
 | `ToolWatchdogAutoRecovery` | true | `JCC_WATCHDOG_AUTO_RECOVERY` | 看门狗只读任务受限自动恢复（升级态且幂等分类为只读时取消并重启一次；写入/未知类只升级不自动重试） |
 | `UpdateCheck` | true | `JCC_UPDATE_CHECK` | 启动时后台检查更新（间隔由 settings 的 update.checkIntervalHours 控制，0=每次打开；autoUpdate=true 自动下载替换，否则只提示；/upgrade 手动入口不受此开关影响） |
+| `GitHubApiDynamicRouting` | true | `JCC_GITHUB_API_DYNAMIC_ROUTING` | GitHub API 动态路由（路由池+健康冷却+限流/滥用/5xx/传输失败自动切换；关闭回退单路由，ADR 0229） |
 
 ## 安全阈值（thresholds）
 
@@ -1194,7 +1195,7 @@
 | `TranscriptFileWriter.MaxPastedContentLength` | 1024 | `JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH` | 转录文件中粘贴内容内联的最大长度 |
 | `WorkflowTaskExecutor.BackoffBaseMs` | 200 | `JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS` | 任务重试退避基础间隔（毫秒，按尝试次数线性放大） |
 
-### tools（71）
+### tools（73）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1215,6 +1216,8 @@
 | `GitHubApiClient.MaxRateLimitRetries` | 3 | `JCC_PARAM_GIT_HUB_API_CLIENT_MAX_RATE_LIMIT_RETRIES` | MaxRateLimitRetries（tools） |
 | `GitHubApiClient.PortCheckTimeoutMs` | 2000 | `JCC_PARAM_GIT_HUB_API_CLIENT_PORT_CHECK_TIMEOUT_MS` | GitHubApiClient PortCheckTimeout（时长；默认 2 秒） |
 | `GitHubApiClient.RetryAfterThresholdMs` | 60000 | `JCC_PARAM_GIT_HUB_API_CLIENT_RETRY_AFTER_THRESHOLD_MS` | GitHubApiClient RetryAfterThreshold（时长；默认 1 分钟） |
+| `GitHubApiClient.RouteCooldownBaseMs` | 30000 | `JCC_PARAM_GIT_HUB_API_CLIENT_ROUTE_COOLDOWN_BASE_MS` | 动态路由失败冷却基数（毫秒；指数退避 1→2→4 倍，封顶 RouteCooldownMaxMs） |
+| `GitHubApiClient.RouteCooldownMaxMs` | 300000 | `JCC_PARAM_GIT_HUB_API_CLIENT_ROUTE_COOLDOWN_MAX_MS` | 动态路由失败冷却上限（毫秒；默认 5 分钟） |
 | `GitHubRunLogFetcher.MaxNonSuccessDisplay` | 25 | `JCC_PARAM_GIT_HUB_RUN_LOG_FETCHER_MAX_NON_SUCCESS_DISPLAY` | 失败 job 最多显示数量（避免触发结果折叠） |
 | `GitHubRunLogFetcher.MaxSuccessDisplay` | 5 | `JCC_PARAM_GIT_HUB_RUN_LOG_FETCHER_MAX_SUCCESS_DISPLAY` | 成功 job 最多显示数量（--all 除外） |
 | `GitHubRunLogFilterRunner.ContextBefore` | 5 | `JCC_PARAM_GIT_HUB_RUN_LOG_FILTER_RUNNER_CONTEXT_BEFORE` | 错误行前保留的上下文行数 |

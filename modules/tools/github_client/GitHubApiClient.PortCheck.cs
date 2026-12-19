@@ -1,23 +1,12 @@
-
 namespace IO.ProcessService;
 
 /// <summary>
-/// GitHub API 端口检测与路由切换 — 网络不稳定时检测端口可达性,给出友好提示,支持备用路由切换
+/// GitHub API 端口检测 — 网络不稳定时检测端口可达性,给出友好错误提示
 /// <para>检测模式: 请求失败时用 TcpClient 检测 host:port 是否可达,不可达时返回友好错误提示</para>
-/// <para>路由模式: 主 URL 不可达时自动切换到备用 URL(通过 JCC_GITHUB_API_FALLBACK_URLS 环境变量配置,逗号分隔)</para>
+/// <para>动态路由（路由池/冷却/限流切换）见 GitHubApiClient.Routing.cs（ADR 0229）</para>
 /// </summary>
 public sealed partial class GitHubApiClient {
     private static readonly TimeSpan PortCheckTimeout = FeatureFlagCatalog.GetTimeSpan("GitHubApiClient.PortCheckTimeoutMs");
-    private static readonly string[] FallbackUrls = ParseFallbackUrls();
-
-    /// <summary>
-    /// 解析备用 URL 列表 — 从 JCC_GITHUB_API_FALLBACK_URLS 环境变量读取(逗号分隔)
-    /// </summary>
-    private static string[] ParseFallbackUrls() {
-        var env = Environment.GetEnvironmentVariable(JccEnvVar.GithubApiFallbackUrls.ToValue());
-        if (string.IsNullOrWhiteSpace(env)) return [];
-        return env.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    }
 
     /// <summary>
     /// 从 URI 提取 host 和 port — 默认端口补全(https→443, http→80)
@@ -47,9 +36,7 @@ public sealed partial class GitHubApiClient {
     /// 构建网络错误友好提示 — 检测端口可达性,给出可能原因和建议
     /// </summary>
     internal async Task<string> BuildNetworkErrorMessageAsync(Exception ex, CancellationToken ct) {
-        var baseUrl = _httpClient.BaseAddress;
-        if (baseUrl is null) return $"GitHub API 连接失败: {ex.Message}";
-
+        var baseUrl = CurrentBaseUri;
         var (host, port) = ExtractHostPort(baseUrl);
         var reachable = await IsPortReachableAsync(host, port, ct).ConfigureAwait(false);
 
@@ -58,26 +45,5 @@ public sealed partial class GitHubApiClient {
         }
 
         return $"GitHub API 端口不可达: {host}:{port} 连接失败。\n可能原因: ① 网络断开 ② 代理/VPN 断开 ③ DNS 解析失败 ④ 防火墙拦截端口 {port}\n建议: 检查网络连接、代理配置、DNS 解析(nslookup {host})";
-    }
-
-    /// <summary>
-    /// 尝试切换到备用路由 — 遍历 FallbackUrls,找到第一个端口可达的 URL 并切换 BaseAddress
-    /// <para>返回 true 表示切换成功,_httpClient.BaseAddress 已更新</para>
-    /// </summary>
-    internal async Task<bool> TrySwitchToFallbackRouteAsync(CancellationToken ct) {
-        foreach (var url in FallbackUrls) {
-            try {
-                var uri = new Uri(EnsureTrailingSlash(url));
-                var (host, port) = ExtractHostPort(uri);
-                if (await IsPortReachableAsync(host, port, ct).ConfigureAwait(false)) {
-                    _httpClient.BaseAddress = uri;
-                    _logger?.LogWarning("GitHub API 路由切换: → {Url}", url);
-                    return true;
-                }
-            } catch (Exception ex) {
-                _logger?.LogWarning(ex, "备用路由解析失败: {Url}", url);
-            }
-        }
-        return false;
     }
 }

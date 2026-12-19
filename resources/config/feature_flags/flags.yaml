@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（18 项）
+# flags：布尔安全开关（19 项）
 schema_version: 1
 
 flags:
@@ -130,3 +130,10 @@ flags:
     fail_safe: true
     group: behavior
     description: 启动时后台检查更新（间隔由 settings 的 update.checkIntervalHours 控制，0=每次打开；autoUpdate=true 自动下载替换，否则只提示；/upgrade 手动入口不受此开关影响）
+  - key: GitHubApiDynamicRouting
+    env: JCC_GITHUB_API_DYNAMIC_ROUTING
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: GitHub API 动态路由（路由池+健康冷却+限流/滥用/5xx/传输失败自动切换；关闭回退单路由，ADR 0229）

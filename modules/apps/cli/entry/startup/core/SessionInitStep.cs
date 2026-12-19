@@ -14,6 +14,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
     public async Task InvokeAsync(StartupContext context, MiddlewareDelegate<StartupContext> next, CancellationToken ct) {
         var host = context.Host;
         Diag.WriteLine($"[REPO-CASE] audit={JccFeatureFlags.RepoCaseAuditEnabled}");
+        Diag.WriteLine($"[GH-ROUTING] dynamic={JccFeatureFlags.GitHubApiDynamicRoutingEnabled}");
 
         var housekeeping = await RunHousekeepingAsync(host, ct).ConfigureAwait(false);
 

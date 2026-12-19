@@ -90,7 +90,28 @@ unit-tests      skipping
 | 要求 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |------|----------|--------|--------|--------|
 | 中文文档名不再误判为代码改动 | `ci.yml` detect job | docs_only 传参 | 是 | 是：PR #1107 detect 输出纯文档、5 job 跳过重步骤 |
-| 文档 PR 不被 required checks 卡住 | 子工作流 docs_only 输入 | 5 个 `workflow_call` | 是 | 待修复后纯文档 PR 复验 |
+| 文档 PR 不被 required checks 卡住 | 子工作流 docs_only 输入 | 5 个 `workflow_call` | 是 | 是：run `50492744654` 30 个 job（29 success + 1 skipped）、check 名完整、耗时 35 秒（对比全量 7 分钟） |
+
+### 4.4 最终复验（纯中文文档 PR）
+
+修复后以纯中文文档改动提 PR，run `50492744654` 关键输出：
+
+```text
+$ jcc gh run list --branch w2 --limit 2
+✓  50492744654  CI/CD  w2  pull_request  35s     ← 纯文档 PR
+✓  50491942601  CI/CD  w2  pull_request  7m22s   ← 修复前的全量 CI
+
+$ jcc gh api .../actions/runs/50492744654/jobs | python 汇总
+jobs: 30 Counter({'success': 29, 'skipped': 1})
+  build / Build                  success     ← check 名完整（不是退化的 "build"）
+  unit-tests / Unit - cognition  success
+  architecture / gate            success
+  ...（其余 26 个 success，仅 Contract Compile 依赖链 skipped）
+```
+
+**覆盖路径**：① 15~35 秒完成、未跑编译/测试（“不跑编译”诉求达成）；② check name 保持 `ci.yml` 的 5 个 job id 与 required contexts 对齐，auto-merge 不再被 blocked。
+
+**注意**：PR #1109 在验证过程中因误 force-push 触发 GitHub 自动关闭（`head_ref_force_pushed`），CI 与 check 名证据仍有效；最终合并由后续纯文档 PR 完成。
 | 任务文档门禁不受 quotePath 影响 | `Check-TaskDocStatus.py` git helper | task-doc-gate job | 是 | 是：脚本 PASS；PR #1107 task-doc-gate pass |
 | 英文文档名行为不变 | 同上 | 同上 | 是 | 是：`.md` 后缀匹配逻辑未变；docs_only 默认 false |
 

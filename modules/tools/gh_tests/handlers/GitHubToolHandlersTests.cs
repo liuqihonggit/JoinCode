@@ -1695,6 +1695,22 @@ public sealed partial class GitHubToolHandlersTests {
         result.GetFirstText().Should().Contain("success");
     }
 
+    /// <summary>watch 遇瞬态/限流(StatusCode=0)退避重试而非终结守候——避免抖动误判 + 抑制高频重试</summary>
+    [Fact]
+    public async Task RunWatch_TransientFailure_RetriesInsteadOfFailing() {
+        // 前置解析(run_id 直接 GET)先成功；轮询阶段第一次 StatusCode=0，第二次 completed
+        _api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"id":12345678901,"status":"in_progress"}""" });
+        _api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 0, Error = "连接中断" });
+        _api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"status":"completed","conclusion":"success","display_title":"build"}""" });
+
+        var result = await _handler.GhRunWatchAsync("12345678901", interval: 1, common: new GitHubCommonOptions { Repo = "owner/repo" });
+
+        result.IsError.Should().BeFalse();
+        result.GetFirstText().Should().Contain("success");
+        result.GetFirstText().Should().Contain("退避");
+        _api.CallLog.Should().HaveCount(3);
+    }
+
     [Fact]
     public async Task ReleaseVerify_ReturnsAssetMetadata() {
         _api.NextResponse = new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"tag_name":"v1.0","assets":[{"name":"bin","digest":"sha256:abc"}]}""" };

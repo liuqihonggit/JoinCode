@@ -51,6 +51,50 @@ public sealed partial class GitHubToolHandlersTests {
         result.GetFirstText().Should().Contain("404");
     }
 
+    /// <summary>纵深防御：REST DELETE auto-merge 命中 404 → 自动降级 GraphQL disablePullRequestAutoMerge（无需人肉切换）</summary>
+    [Fact]
+    public async Task Api_DeleteAutoMerge_404_AutoFallbackToGraphQL() {
+        // 1) DELETE .../auto-merge → 404；2) GET .../pulls/42 → node_id；3) POST graphql mutation
+        _api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 404, Error = "Not Found" });
+        _api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"id":1,"node_id":"PR_kwDOABC","number":42}""" });
+        _api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"data":{"disablePullRequestAutoMerge":{"pullRequest":{"number":42}}}}""" });
+
+        var result = await _handler.GhApiAsync("repos/owner/repo/pulls/42/auto-merge", method: "DELETE");
+
+        result.IsError.Should().BeFalse();
+        result.GetFirstText().Should().Contain("禁用 auto-merge");
+        result.GetFirstText().Should().Contain("GraphQL");
+        _api.CallLog.Should().HaveCount(3);
+        _api.CallLog[0].Should().Contain("DELETE");
+        _api.CallLog[1].Should().Contain("GET");
+        _api.CallLog[2].Should().Contain("graphql");
+        _api.CallLog[2].Should().Contain("disablePullRequestAutoMerge");
+    }
+
+    /// <summary>降级链失败时明确报错（GraphQL 返回 errors），不静默成功</summary>
+    [Fact]
+    public async Task Api_DeleteAutoMerge_404_GraphQLError_FailsWithReason() {
+        _api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 404, Error = "Not Found" });
+        _api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"id":1,"node_id":"PR_kwDOABC","number":42}""" });
+        _api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"errors":[{"message":"Resource not accessible by integration"}]}""" });
+
+        var result = await _handler.GhApiAsync("repos/owner/repo/pulls/42/auto-merge", method: "DELETE");
+
+        result.IsError.Should().BeTrue();
+        result.GetFirstText().Should().Contain("Resource not accessible");
+    }
+
+    /// <summary>非 DELETE 的 auto-merge 404 不触发降级（PUT 仍走原提示）</summary>
+    [Fact]
+    public async Task Api_PutAutoMerge_404_NoFallback() {
+        _api.NextResponse = new GitHubApiResponse { Success = false, StatusCode = 404, Error = "Not Found" };
+
+        var result = await _handler.GhApiAsync("repos/owner/repo/pulls/42/auto-merge", method: "PUT", body: "{}");
+
+        result.IsError.Should().BeTrue();
+        _api.CallLog.Should().HaveCount(1);
+    }
+
     [Fact]
     public async Task Api_ReposEndpoint_404_ContainsRepoNotFoundHint() {
         _api.NextResponse = new GitHubApiResponse { Success = false, StatusCode = 404, Error = "Not Found" };

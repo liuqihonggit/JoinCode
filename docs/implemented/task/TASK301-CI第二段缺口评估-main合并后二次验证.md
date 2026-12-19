@@ -55,12 +55,50 @@ ADR 0026 承诺「第二段：main 合并后自动触发自身 CI 实现二次�
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |----------|--------|--------|--------|
-| push main 触发的编排层 | `.github/workflows/ci-post-merge.yml` | 是 | 待合并后真机 run 补记 |
-| 5 个 `workflow_call` 复用、排除 PR 专属 job | 同上 jobs 段 | 是 | 待合并后真机 run 补记 |
-| check name 与 30 个 required contexts 对齐 | caller job id 沿用 ci.yml | 是 | 待合并后 Actions 面板补记 |
-| ADR 0026 与 cache-warm 注释说真话 | `0026-pr-two-stage-pipeline.md` / `ci-cache-warm.yml` | 是 | 是：文档与配置已同步 |
+| push main 触发的编排层 | `.github/workflows/ci-post-merge.yml` | 是 | 是：run `50485583958`，`event=push`，`head_sha=d7aad39c03`（squash 合并提交），`conclusion=success` |
+| 5 个 `workflow_call` 复用、排除 PR 专属 job | 同上 jobs 段 | 是 | 是：28 个 job 全部 success（27）/ skipped（1，Contract Compile 依赖链），无 detect / task-doc-gate |
+| check name 与 30 个 required contexts 对齐 | caller job id 沿用 ci.yml | 是 | 是：28 个 job name ⊆ 30 required contexts，差集恰为 `detect` / `task-doc-gate`；**无需改分支保护** |
+| ADR 0026 与 cache-warm 注释说真话 | `0026-pr-two-stage-pipeline.md` / `ci-cache-warm.yml` | 是 | 是：文档与配置已同步，且 cache-warm 自身被本次改动触发并 2/2 success |
 
-## 7. 未做（本批边界）
+## 7. 真机验收记录（真实输出）
+
+PR #1100 于 2026-12-19 20:09 squash 合并为 `d7aad39c0`，main 产生 push，自动触发 `CI Post-Merge`：
+
+```text
+$ jcc gh api repos/liuqihonggit/JoinCode/actions/workflows/ci-post-merge.yml/runs --jq ...
+total_count= 1
+50485583958 in_progress None push d7aad39c03 2026-12-19T12:09:38Z
+
+$ jcc gh run watch 50485583958 --compact --interval 30
+Run 50485583958 已完成: success
+[20:14:23] completed / success — ci: 补 main 合并后二次验证编排层 (#1100)
+
+$ jcc gh api .../actions/runs/50485583958/jobs | python 汇总
+=== jobs: 28
+  build / Build                    completed success
+  architecture / gate              completed success
+  architecture / Contract Compile  completed skipped
+  unit-tests / Unit - cognition    completed success
+  ...（其余 23 个均 success）
+=== check runs: 30
+Counter({'success': 29, 'skipped': 1})
+
+$ 集合核对
+required contexts: 30
+post-merge jobs  : 28
+job ⊆ required  : True | job - required = []
+required - job   : ['detect', 'task-doc-gate']
+extra checks     : ['Warm NuGet cache (ubuntu-24.04)', 'Warm NuGet cache (windows-latest)']
+```
+
+**覆盖路径**：
+- 成功：push main 自动触发、5 个 `workflow_call` 编排、28 个 job 全绿、check name 对齐。
+- 边界：`architecture / Contract Compile (all implementers)` 依赖链跳过（非失败），与 PR CI 行为一致；cache-warm 因自身文件被改而触发 2 个额外 check，不在 required 名单内，无影响。
+- 未验证：① post-merge 失败时的通知渠道（首期只 Actions 面板可见，无外部通知）；② `workflow_dispatch` 手动路径未单独触发（与 push 共用同一编排，差异仅在事件源）。
+
+**结论**：ADR 0026 第二段从「承诺但未兑现」变为「合并后自动运行且全绿」，分支保护零改动。
+
+## 8. 未做（本批边界）
 
 - 未修改分支保护配置（决策 2：check name 天然重合，无需写保护名单）。
 - 未改任何 `workflow_call` 子工作流内容（复用既有资产，零行为变更）。

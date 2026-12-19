@@ -180,13 +180,21 @@ public sealed class ModuleSlnxIntegrityTests {
         ((string?)supportFiles?.Attribute("Exclude")).Should().Be("$(JccGhOutputDir)jcc-gh.*",
             "专用文件由独立复制项处理，避免重复");
 
+        var ownedFiles = copyTarget?.Descendants("JccGhOwnedFiles").SingleOrDefault();
+        ((string?)ownedFiles?.Attribute("Include")).Should().Be("$(JccGhOutputDir)JoinCode.GitHub.Client.*",
+            "gh 自有依赖必须单独成项，无条件跟进最新版本");
+
         var copies = copyTarget?.Descendants("Copy").ToList();
-        copies.Should().HaveCount(2, "专用文件与共享依赖必须分开复制");
+        copies.Should().HaveCount(3, "专用文件、gh 自有依赖与共享依赖必须分开复制");
         ((string?)copies?[0].Attribute("SourceFiles")).Should().Be("@(JccGhRuntimeFiles)");
         ((string?)copies?[0].Attribute("DestinationFolder")).Should().Be("$(TargetDir)");
-        ((string?)copies?[1].Attribute("SourceFiles")).Should().Be("@(JccGhSupportFiles)");
+        ((string?)copies?[1].Attribute("SourceFiles")).Should().Be("@(JccGhOwnedFiles)");
         ((string?)copies?[1].Attribute("DestinationFolder")).Should().Be("$(TargetDir)");
-        ((string?)copies?[1].Attribute("Condition")).Should().Contain("!Exists('$(TargetDir)%(Filename)%(Extension)')",
+        ((string?)copies?[1].Attribute("Condition")).Should().BeNull(
+            "gh 自有依赖必须无条件覆盖，不能被 !Exists 保护住导致主输出沿用旧 DLL");
+        ((string?)copies?[2].Attribute("SourceFiles")).Should().Be("@(JccGhSupportFiles)");
+        ((string?)copies?[2].Attribute("DestinationFolder")).Should().Be("$(TargetDir)");
+        ((string?)copies?[2].Attribute("Condition")).Should().Contain("!Exists('$(TargetDir)%(Filename)%(Extension)')",
             "共享依赖只能补缺，不能覆盖 jcc 自己的新版程序集");
     }
 

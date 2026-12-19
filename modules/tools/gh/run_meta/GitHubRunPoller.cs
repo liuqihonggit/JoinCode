@@ -89,9 +89,12 @@ internal static class GitHubRunPoller {
         _ => timedOut ? PollState.Timeout : PollState.Polling
     };
 
-    /// <summary>无 HTTP 状态码代表传输层失败，等待场景按瞬态错误继续轮询。</summary>
+    /// <summary>
+    /// 瞬态失败（传输层失败 / 请求超时类状态码 / 5xx / 限流）继续轮询；确定性失败（401/404/422 等）终态。
+    /// <para>与 <see cref="GitHubApiFailures"/> 同一判据（DSG066 D1），不再各自维护状态码集合。</para>
+    /// </summary>
     private static PollOutcomeKind ClassifyApiFailure(GitHubApiResponse response)
-        => response.StatusCode == 0 ? PollOutcomeKind.TransientError : PollOutcomeKind.Error;
+        => GitHubApiFailures.IsTransientResponse(response) ? PollOutcomeKind.TransientError : PollOutcomeKind.Error;
 
     /// <summary>指数退避 — 纯函数</summary>
     private static TimeSpan ExponentialBackoff(TimeSpan interval)

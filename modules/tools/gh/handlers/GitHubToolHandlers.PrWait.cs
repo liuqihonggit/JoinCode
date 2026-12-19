@@ -30,7 +30,7 @@ public partial class GitHubToolHandlers {
 
     private async Task<ToolResult> GhPrWaitCoreInnerAsync(IGitHubApiClient client, string owner, string repoName, string number, int? timeoutSeconds, int? pollIntervalSeconds, bool failFast, string? workingDir, CancellationToken ct, ToolProgressCallback? onProgress) {
         var prResult = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}/pulls/{number}", ct: ct).ConfigureAwait(false);
-        if (!prResult.Success) return Fail(prResult.Error);
+        if (!prResult.Success) return FailFromResponse(prResult);
         string? headSha;
         try {
             var prDetail = JsonSerializer.Deserialize(prResult.Body, GitHubApiJsonContext.Safe.PrDetailResponse);
@@ -41,7 +41,8 @@ public partial class GitHubToolHandlers {
         var initialInterval = TimeSpan.FromSeconds(Math.Clamp(pollIntervalSeconds ?? FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitDefaultPollIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.MinPollIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitMaxPollIntervalSeconds")));
 
         if (failFast) {
-            var runId = await ResolveRunIdFromHeadShaAsync(client, owner, repoName, headSha, ct).ConfigureAwait(false);
+            var (runId, resolveError) = await ResolveRunIdFromHeadShaOrFailAsync(client, owner, repoName, headSha, ct).ConfigureAwait(false);
+            if (resolveError is not null) return resolveError;
             if (runId is null) return Fail($"PR #{number} 未找到对应的 Actions run(head_sha={headSha})");
             return await GhRunWaitFailFastAsync(client, owner, repoName, runId, timeout, timeout, initialInterval, workingDir, ct, onProgress).ConfigureAwait(false);
         }
@@ -60,7 +61,12 @@ public partial class GitHubToolHandlers {
             return Ok(summaryText, $"PR #{number} 所有 CI checks 已完成 ✅");
         var (failedRunIds, failedError) = await GetFailedPrRunIdsAsync(client, owner, repoName, headSha, ct).ConfigureAwait(false);
         var runList = failedRunIds.Count > 0 ? string.Join(", ", failedRunIds) : failedError ?? "无(可能是第三方 CI)";
-        return Ok(summaryText + $"\n\n❌ 失败 runs: {runList}\n\n💡 用 gh run view <run_id> --log --filter failed 从 LSM 缓存读日志(--refresh 强制刷新)", $"PR #{number} CI checks 已完成(有 {waitResult.FailCount} 个失败) ❌");
+        var logBundle = new StringBuilder();
+        foreach (var failedRunId in failedRunIds.Take(2)) {
+            // DSG066 P8：PR 失败 checks 对应的失败 run 同样默认并行落盘日志（最多展开 2 个 run）。
+            logBundle.Append(await BuildCiFailureLogsSectionAsync(owner, repoName, failedRunId, workingDir, null, ct).ConfigureAwait(false));
+        }
+        return Ok(summaryText + $"\n\n❌ 失败 runs: {runList}{logBundle}\n\n💡 用 gh run view <run_id> --log --filter failed 从 LSM 缓存读日志(--refresh 强制刷新)", $"PR #{number} CI checks 已完成(有 {waitResult.FailCount} 个失败) ❌");
     }
 
     /// <summary>

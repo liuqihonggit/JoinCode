@@ -71,6 +71,24 @@ public sealed class BackgroundStatusDigestProviderTests {
         digest.Should().Contain("agent-sub01").And.Contain("子代理");
     }
 
+    /// <summary>DSG066 L4 — 正在托管重试的任务行内要显示「重试中第 N 次 + 上次瞬态失败」，避免模型误判卡死而取消/重发。</summary>
+    [Fact]
+    public async Task BuildDigestAsync_ShowsTransientRetryNoteForRunningManagedTask() {
+        var toolTaskHost = new Mock<IToolTaskHost>();
+        toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
+            new ToolTaskSnapshot("tooltask-r3t4", "gh_run_wait", "github", "session-a", DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(20), null, null) {
+                Subject = "Run 12345", WaitKey = "gh_run_wait:acme/repo:12345", Attempt = 2,
+                LastRetryError = "Bad Gateway", NextRetryAt = DateTimeOffset.UtcNow.AddSeconds(8),
+            },
+        ]);
+        var provider = new BackgroundStatusDigestProvider(toolTaskHost: toolTaskHost.Object);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        digest.Should().Contain("重试中第2次").And.Contain("Bad Gateway");
+    }
+
     [Fact]
     public async Task BuildDigestAsync_CapsEntriesAndFoldsOverflow() {
         var registry = new Mock<ISystemActuatorRegistry>();

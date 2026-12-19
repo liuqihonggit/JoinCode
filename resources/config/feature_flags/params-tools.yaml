@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/tools：75 项
+# parameters/tools：79 项
 schema_version: 1
 
 parameters:
@@ -529,3 +529,73 @@ parameters:
     fail_safe: true
     group: tools
     description: "Web 抓取 Markdown 最大字符数"
+  - key: ToolTaskRetry.MaxAttempts
+    env: JCC_PARAM_TOOL_TASK_RETRY_MAX_ATTEMPTS
+    type: int
+    default: 3
+    fail_safe: true
+    group: tools
+    description: "托管层瞬态重试最大尝试次数（含首次；DSG066）"
+  - key: ToolTaskRetry.BaseDelayMs
+    env: JCC_PARAM_TOOL_TASK_RETRY_BASE_DELAY_MS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: tools
+    description: "托管层瞬态重试首次退避（毫秒；指数退避起点，DSG066）"
+  - key: ToolTaskRetry.MaxDelayMs
+    env: JCC_PARAM_TOOL_TASK_RETRY_MAX_DELAY_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: tools
+    description: "托管层瞬态重试退避上限（毫秒；DSG066）"
+  - key: ToolTaskRetry.TotalBudgetMs
+    env: JCC_PARAM_TOOL_TASK_RETRY_TOTAL_BUDGET_MS
+    type: int
+    default: 300000
+    fail_safe: true
+    group: tools
+    description: "单任务瞬态重试总时限（活跃时长，毫秒；DSG066）"
+  - key: ToolTaskRetry.MaxOverrideAttempts
+    env: JCC_PARAM_TOOL_TASK_RETRY_MAX_OVERRIDE_ATTEMPTS
+    type: int
+    default: 10
+    fail_safe: true
+    group: tools
+    description: "协议控制键 _retry_max_attempts 允许设置的最大尝试次数上限（DSG066 工具调用协议 v1）"
+  - key: ToolTaskRetry.LedgerWindowMs
+    env: JCC_PARAM_TOOL_TASK_RETRY_LEDGER_WINDOW_MS
+    type: int
+    default: 600000
+    fail_safe: true
+    group: tools
+    description: "失败台账建议的时间窗口（毫秒；窗口内失败才给重试建议，DSG066 P7）"
+  - key: ToolTaskRetry.LedgerMaxEntries
+    env: JCC_PARAM_TOOL_TASK_RETRY_LEDGER_MAX_ENTRIES
+    type: int
+    default: 256
+    fail_safe: true
+    group: tools
+    description: "失败台账最大条目数（超出先清过期再淘汰最旧，DSG066 P7）"
+  - key: GhCiFailureLogs.MaxJobs
+    env: JCC_PARAM_GH_CI_FAILURE_LOGS_MAX_JOBS
+    type: int
+    default: 6
+    fail_safe: true
+    group: tools
+    description: "CI 失败日志自动落盘最多处理的失败 job 数（DSG066 P8）"
+  - key: GhCiFailureLogs.MaxConcurrency
+    env: JCC_PARAM_GH_CI_FAILURE_LOGS_MAX_CONCURRENCY
+    type: int
+    default: 4
+    fail_safe: true
+    group: tools
+    description: "CI 失败日志并行下载并发数（DSG066 P8）"
+  - key: GhCiFailureLogs.MaxBytesPerJob
+    env: JCC_PARAM_GH_CI_FAILURE_LOGS_MAX_BYTES_PER_JOB
+    type: int
+    default: 5242880
+    fail_safe: true
+    group: tools
+    description: "单个失败 job 日志落盘最大字节数（超出截断并标注，DSG066 P8）"

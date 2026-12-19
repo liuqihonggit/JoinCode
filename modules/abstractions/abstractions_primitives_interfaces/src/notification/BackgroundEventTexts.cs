@@ -78,18 +78,23 @@ public static class BackgroundEventTexts {
     /// <param name="agentId">发起这次调用的子代理 ID（主代理发起时为 null）—— 结果入队后由父会话消费时，
     /// 没有这一项父会话就无从判断"这是谁的调用"。</param>
     /// <param name="subject">等待对象主题（DSG058）—— 结果回来时若只有 task_id，多路等待的结论会被对调。</param>
+    /// <param name="attempts">实际尝试次数（含首次；托管瞬态重试或看门狗重启都会递增，&gt;1 时标注 attempts/retried）。</param>
     /// <returns>注入文本。</returns>
     public static string ToolTaskCompleted(
         string toolName, string taskId, TimeSpan elapsed, string? resultText, bool isError,
-        string? agentId = null, string? subject = null) =>
-        $"""
-        <tool-task-completed task_id="{taskId}" tool="{toolName}" is_error="{isError.ToString().ToLowerInvariant()}"{(string.IsNullOrWhiteSpace(agentId) ? string.Empty : $" agent_id=\"{agentId}\"")}{(string.IsNullOrWhiteSpace(subject) ? string.Empty : $" subject=\"{EscapeAttribute(subject)}\"")}>
-        这是此前 task_id={taskId} 的那次调用的最终结果{(string.IsNullOrWhiteSpace(subject) ? string.Empty : $"（目标：{subject}）")}（用时 {Duration(elapsed)}），**不是新一次调用**，不要重复发起。
+        string? agentId = null, string? subject = null, int attempts = 1) {
+        var retried = attempts > 1;
+        var retryAttributes = retried ? $" attempts=\"{attempts}\" retried=\"true\"" : string.Empty;
+        var retryNote = retried ? $"，已自动重试 {attempts - 1} 次后得到" : string.Empty;
+        return $"""
+        <tool-task-completed task_id="{taskId}" tool="{toolName}" is_error="{isError.ToString().ToLowerInvariant()}"{retryAttributes}{(string.IsNullOrWhiteSpace(agentId) ? string.Empty : $" agent_id=\"{agentId}\"")}{(string.IsNullOrWhiteSpace(subject) ? string.Empty : $" subject=\"{EscapeAttribute(subject)}\"")}>
+        这是此前 task_id={taskId} 的那次调用的最终结果{(string.IsNullOrWhiteSpace(subject) ? string.Empty : $"（目标：{subject}）")}{retryNote}（用时 {Duration(elapsed)}），**不是新一次调用**，不要重复发起。
         <result>
         {(string.IsNullOrWhiteSpace(resultText) ? "(无文本输出)" : resultText)}
         </result>
         </tool-task-completed>
         """;
+    }
 
     /// <summary>XML 属性最小转义 — 主题来自命令/参数，不能让它把通知结构截断。</summary>
     /// <param name="value">原始文本。</param>

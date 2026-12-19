@@ -121,7 +121,8 @@ public partial class GitHubToolHandlers {
         if (!IsFailedConclusion(conclusion))
             return Ok(summary, $"Run {runId} 已完成: {conclusion}");
         var logContent = await FetchFailedJobLogsInlineAsync(owner, repoName, runId, null, ct).ConfigureAwait(false);
-        return Ok(summary + $"\n\n❌ Run {runId} 失败\n\n📄 失败日志(从 LSM 缓存读):\n{logContent}", $"Run {runId} 已完成: ❌ {conclusion}");
+        var logBundle = await BuildCiFailureLogsSectionAsync(owner, repoName, runId, workingDir, null, ct).ConfigureAwait(false);
+        return Ok(summary + $"\n\n❌ Run {runId} 失败{logBundle}\n\n📄 失败日志(从 LSM 缓存读):\n{logContent}", $"Run {runId} 已完成: ❌ {conclusion}");
     }
 
     /// <summary>
@@ -162,7 +163,28 @@ public partial class GitHubToolHandlers {
         var prefix = isFailFast ? $"⚠ fail-fast: Run {runId} 运行中发现失败 job,立即返回(后台继续监控其他 job,用 gh ci alerts 调阅)" : $"Run {runId} 已完成: ❌ {watchResult.RunConclusion ?? "failure"}";
         var jobList = string.Join(",", failedJobIds);
         var logContent = await FetchFailedJobLogsInlineAsync(owner, repoName, runId, failedJobIds, ct).ConfigureAwait(false);
-        return Ok(summary + $"\n\n❌ 失败 job: {jobList}\n\n📄 失败日志(从 LSM 缓存读,--refresh 可强制刷新):\n{logContent}", prefix);
+        var logBundle = await BuildCiFailureLogsSectionAsync(owner, repoName, runId, workingDir, failedJobIds, ct).ConfigureAwait(false);
+        return Ok(summary + $"\n\n❌ 失败 job: {jobList}{logBundle}\n\n📄 失败日志(从 LSM 缓存读,--refresh 可强制刷新):\n{logContent}", prefix);
+    }
+
+    /// <summary>
+    /// DSG066 P8 — CI 失败日志并行落盘段落：开关关闭 / 无日志运行器 / 无失败 job 返回空串。
+    /// <para>单个 job 失败或落盘异常只记日志不抛错 —— 等待结果本身仍然成功。</para>
+    /// </summary>
+    private async Task<string> BuildCiFailureLogsSectionAsync(
+        string owner, string repo, string runId, string? workingDir, IReadOnlyList<long>? failedJobIds, CancellationToken ct) {
+        if (_logFilterRunner is null || !JccFeatureFlags.GhCiFailureLogsEnabled) return string.Empty;
+        try {
+            var bundle = await CiFailureLogExporter.TryExportAsync(
+                _logFilterRunner, _fs,
+                new CiFailureLogExportRequest(owner, repo, runId, workingDir, failedJobIds), ct).ConfigureAwait(false);
+            return bundle is null ? string.Empty : "\n\n" + bundle.FormatSection();
+        } catch (OperationCanceledException) {
+            throw;
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "CI 失败日志落盘异常（忽略，不影响等待结果）");
+            return string.Empty;
+        }
     }
 
     /// <summary>

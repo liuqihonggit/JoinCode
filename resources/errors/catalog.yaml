@@ -280,6 +280,16 @@ tool_error_codes:
     title: 执行网关不可用
     cause: 委托执行所需的网关或服务不可用
     next_step: 检查网关服务与连接状态后重试
+  - code: EF005
+    name: UpstreamTransient
+    title: 上游瞬态故障
+    cause: 传输层失败、上游 5xx 或单次请求超时（可恢复）
+    next_step: 托管层按预算自动重试；耗尽后查看最后错误并换用只读工具确认状态
+  - code: EF006
+    name: UpstreamRateLimited
+    title: 上游限流
+    cause: 上游返回 429 或带限流特征的 403（可恢复）
+    next_step: 托管层按预算自动重试；耗尽后稍后手动重试或减少并发
   - code: CNL001
     name: CancelledByUser
     title: 用户取消

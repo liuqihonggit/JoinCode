@@ -52,12 +52,13 @@ public sealed class QueryEngineExecutionClassTests {
     /// <summary>只提供执行语义与托管容器的服务提供者 —— 不解析任何真实中间件。</summary>
     private sealed class PolicyProvider(
         ToolExecutionPolicy policy, IToolTaskHost? host, IAgentWaker? waker = null,
-        IAgentNotificationQueue? notifications = null) : IServiceProvider {
+        IAgentNotificationQueue? notifications = null, IToolRetryLedger? ledger = null) : IServiceProvider {
         public object? GetService(Type serviceType) =>
             serviceType == typeof(ToolExecutionPolicy) ? policy
             : serviceType == typeof(IToolTaskHost) ? host
             : serviceType == typeof(IAgentWaker) ? waker
             : serviceType == typeof(IAgentNotificationQueue) ? notifications
+            : serviceType == typeof(IToolRetryLedger) ? ledger
             : null;
     }
 
@@ -594,6 +595,117 @@ public sealed class QueryEngineExecutionClassTests {
         await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(2));
     }
 
+    /// <summary>
+    /// 同 WaitKey 重复发起守门（DSG066 L6）—— 同一会话已有同目标的在跑任务时不重复启动，
+    /// 直接返回带既有 task_id 的 Pending；否则模型在重试/等待期间每重发一次就多开一个后台任务、多一路唤醒。
+    /// </summary>
+    [Fact]
+    public async Task DuplicateWaitKey_WhileSameTargetRunning_ReusesExistingTaskWithoutStartingAgain() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                FakeToolTaskHost.BlockingExecution(ct));
+        var options = new QueryOptions { SessionId = "session-dup" };
+        var provider = new PolicyProvider(CustomPolicy(), fakeHost);
+
+        ToolResult first;
+        await using (var engine1 = CreateEngine(new ToolThenDoneQueryService(SingleToolCallWithArgs(
+                         "long_backend", """{"description":"等 CI PR#42"}""")), registry, provider)) {
+            first = await RunSingleToolAsync(engine1, "long_backend", options);
+        }
+        ToolResult second;
+        await using (var engine2 = CreateEngine(new ToolThenDoneQueryService(SingleToolCallWithArgs(
+                         "long_backend", """{"description":"等 CI PR#42"}""")), registry, provider)) {
+            second = await RunSingleToolAsync(engine2, "long_backend", options);
+        }
+
+        Assert.Equal(ToolResultState.Pending, first.State);
+        Assert.Equal(ToolResultState.Pending, second.State);
+        Assert.Equal(1, fakeHost.StartCount);
+        Assert.Equal(first.BackgroundTaskId, second.BackgroundTaskId);
+        Assert.Contains("已在等同一目标", second.GetFirstText(), StringComparison.Ordinal);
+        fakeHost.CancelAll();
+    }
+
+    /// <summary>
+    /// DSG066 P6/P7 — 协议控制键在 QueryEngine 入口被剥离（工具参数里看不到 _retry_max_attempts），
+    /// 覆盖值随 ToolTaskStartOptions.Retry 进入托管层；失败台账的历史建议附在 Pending 文本里。
+    /// </summary>
+    [Fact]
+    public async Task ToolCallProtocol_StripsControlKeys_PassesRetryOverride_AndAttachesLedgerAdvice() {
+        using var fakeHost = new FakeToolTaskHost();
+        var ledger = new FakeRetryLedger();
+        const string waitKey = "long_backend:等 CI PR#42";
+        ledger.Seed(waitKey, new ToolRetryAdvice(
+            2, 1, 3, "HTTP 502", "该目标此前已因瞬态失败耗尽重试 1 次；如需更稳可带 _retry_max_attempts=5 提高本次上限。"));
+        Dictionary<string, JsonElement>? capturedArgs = null;
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement> args, CancellationToken ct, ToolProgressCallback? _) => {
+                capturedArgs = args;
+                return FakeToolTaskHost.BlockingExecution(ct);
+            });
+        var provider = new PolicyProvider(CustomPolicy(), fakeHost, ledger: ledger);
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCallWithArgs(
+            "long_backend", """{"description":"等 CI PR#42","_retry_max_attempts":5}""")), registry, provider);
+        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = "session-proto" });
+
+        Assert.Equal(ToolResultState.Pending, result.State);
+        Assert.Contains("历史失败建议：", result.GetFirstText(), StringComparison.Ordinal);
+        Assert.Contains("_retry_max_attempts=5", result.GetFirstText(), StringComparison.Ordinal);
+        Assert.NotNull(fakeHost.LastOptions);
+        Assert.Equal(waitKey, fakeHost.LastOptions.WaitKey);
+        Assert.NotNull(fakeHost.LastOptions.Retry);
+        Assert.Equal(5, fakeHost.LastOptions.Retry.MaxAttempts);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (capturedArgs is null && DateTime.UtcNow < deadline) await Task.Delay(10);
+        Assert.NotNull(capturedArgs);
+        Assert.False(capturedArgs.ContainsKey("_retry_max_attempts"));
+        Assert.True(capturedArgs.ContainsKey("description"));
+        fakeHost.CancelAll();
+    }
+
+    /// <summary>DSG066 P6 — 未知控制键直接返回协议错误（SV003），不启动托管任务也不执行工具。</summary>
+    [Fact]
+    public async Task ToolCallProtocol_UnknownControlKey_ReturnsErrorWithoutStartingHostOrTool() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCallWithArgs(
+            "long_backend", """{"_foo":"bar"}""")), registry, new PolicyProvider(CustomPolicy(), fakeHost));
+        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = "session-proto" });
+
+        Assert.True(result.IsError);
+        Assert.Equal(ToolErrorCode.SchemaValidationUnknownField.ToValue(), result.ErrorCode);
+        Assert.Contains("_retry", result.GetFirstText(), StringComparison.Ordinal);
+        Assert.Equal(0, fakeHost.StartCount);
+        registry.Verify(r => r.ExecuteToolAsync(
+            It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never);
+    }
+
+    private static StreamEvent SingleToolCallWithArgs(string name, string argumentsJson) {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream)) {
+            writer.WriteStartArray();
+            writer.WriteStartObject();
+            writer.WriteString("Id", "call-1");
+            writer.WriteString("Name", name);
+            writer.WriteString("Arguments", argumentsJson);
+            writer.WriteEndObject();
+            writer.WriteEndArray();
+        }
+
+        using var document = JsonDocument.Parse(stream.ToArray());
+        return new StreamEvent {
+            Content = "执行工具",
+            Metadata = new Dictionary<string, JsonElement> { ["AllToolCalls"] = document.RootElement.Clone() }
+        };
+    }
+
     private static async Task<ToolResult> WaitForCancellationAsync(
         CancellationToken cancellationToken, TaskCompletionSource<bool> cancelled) {
         try {
@@ -630,15 +742,40 @@ public sealed class QueryEngineExecutionClassTests {
         public int CancelSession(string sessionId) => 0;
     }
 
+    /// <summary>最小失败台账替身 — 只需按 WaitKey 给出预置建议，覆盖 QueryEngine 的 Pending 建议接线。</summary>
+    private sealed class FakeRetryLedger : IToolRetryLedger {
+        private readonly Dictionary<string, ToolRetryAdvice> _advice = new(StringComparer.Ordinal);
+
+        public void Seed(string waitKey, ToolRetryAdvice advice) => _advice[waitKey] = advice;
+
+        public void RecordTransientFailure(string? waitKey, string toolName, string errorCode) { }
+
+        public void RecordRetryExhausted(string? waitKey, string toolName, int attempts, string lastError) { }
+
+        public void RecordSuccess(string? waitKey, string toolName) { }
+
+        public bool TryGetAdvice(
+            string? waitKey, string toolName, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ToolRetryAdvice? advice) {
+            if (_advice.TryGetValue(waitKey ?? "tool:" + toolName, out var found)) {
+                advice = found;
+                return true;
+            }
+            advice = null;
+            return false;
+        }
+    }
+
     /// <summary>最小托管容器 — 只为分流语义提供句柄与完成信号，真宿主行为由 ToolTaskHostTests 覆盖。</summary>
     private sealed class FakeToolTaskHost : IToolTaskHost, IDisposable {
         private readonly Dictionary<string, TaskCompletionSource<ToolResult>> _completions = new(StringComparer.Ordinal);
         private readonly HashSet<string> _cancelled = new(StringComparer.Ordinal);
+        private readonly List<ToolTaskSnapshot> _snapshots = [];
         private readonly List<CancellationTokenSource> _tokens = [];
         private bool _disposed;
         private int _seq;
 
         public int StartCount { get; private set; }
+        public ToolTaskStartOptions? LastOptions { get; private set; }
         public string? LastTaskId { get; private set; }
         public bool LastCancelled => LastTaskId is not null && _cancelled.Contains(LastTaskId);
 
@@ -648,10 +785,14 @@ public sealed class QueryEngineExecutionClassTests {
 
         public ToolTaskHandle Start(ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute) {
             StartCount++;
+            LastOptions = options;
             var taskId = $"tooltask-fake{++_seq}";
             LastTaskId = taskId;
             var completion = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
             _completions[taskId] = completion;
+            _snapshots.Add(new ToolTaskSnapshot(
+                taskId, options.ToolName, options.GroupId, options.SessionId,
+                DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.Zero, null, null) { WaitKey = options.WaitKey });
             var cts = new CancellationTokenSource();
             _tokens.Add(cts);
             _ = RunAsync(execute, cts.Token, taskId, completion);
@@ -674,7 +815,8 @@ public sealed class QueryEngineExecutionClassTests {
 
         public Task<ToolResult>? TryGetCompletion(string taskId) => _completions.TryGetValue(taskId, out var t) ? t.Task : null;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null) => [];
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null) =>
+            _snapshots.Where(snapshot => sessionId is null || snapshot.SessionId == sessionId).ToArray();
 
         public bool TryCancel(string taskId) {
             _cancelled.Add(taskId);

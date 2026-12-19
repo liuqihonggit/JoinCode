@@ -219,6 +219,58 @@ public sealed class GitHubRunWaitTests {
         api.CallLog.Should().ContainSingle();
     }
 
+    /// <summary>HTTP 502 等上游 5xx 属于瞬态，轮询应退避继续直到完成（DSG066 D1）。</summary>
+    [Fact]
+    public async Task RunWait_Http502_RetriesAndCompletes() {
+        var api = new FakeGitHubApiClient();
+        api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 502, Error = "Bad Gateway" });
+        api.EnqueueResponse(new GitHubApiResponse {
+            Success = true, StatusCode = 200,
+            Body = """{"status":"completed","conclusion":"success"}"""
+        });
+
+        var result = await GitHubRunPoller.WaitForRunCompletionAsync(
+            api, "owner", "repo", "1", TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(1),
+            null, "gh_run_wait", CancellationToken.None);
+
+        result.Outcome.Should().Be(RunWaitOutcome.Completed);
+        result.PollCount.Should().Be(2);
+    }
+
+    /// <summary>gh_pr_wait 前置拉 PR 遇到 502 必须带结构化瞬态码（EF005），供托管层重试整次调用。</summary>
+    [Fact]
+    public async Task PrWait_PreflightHttp502_ReturnsTransientCode() {
+        var api = new FakeGitHubApiClient();
+        api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 502, Error = "Bad Gateway" });
+        var handler = new GitHubToolHandlers(
+            new FakeDownloader(), new InMemoryFileSystem(), api, null, NullLogger<GitHubToolHandlers>.Instance);
+
+        var result = await handler.GhPrWaitAsync(
+            pr_number: "42", timeout_seconds: 10, poll_interval_seconds: 1, common: new GitHubCommonOptions { Repo = "owner/repo" });
+
+        result.IsError.Should().BeTrue();
+        result.ErrorCode.Should().Be(ToolErrorCode.UpstreamTransient.ToValue());
+        api.CallLog.Should().ContainSingle();
+    }
+
+    /// <summary>gh_run_watch 遇到无瞬态特征的 403 必须终态返回（不再当限流空转），且不带瞬态码。</summary>
+    [Fact]
+    public async Task RunWatch_NonRateLimit403_IsTerminalWithoutTransientCode() {
+        var api = new FakeGitHubApiClient();
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = "{}" });
+        api.EnqueueResponse(new GitHubApiResponse { Success = false, StatusCode = 403, Error = "Resource not accessible by integration" });
+        var handler = new GitHubToolHandlers(
+            new FakeDownloader(), new InMemoryFileSystem(), api, null, NullLogger<GitHubToolHandlers>.Instance);
+
+        var result = await handler.GhRunWatchAsync(
+            run_id: "1", interval: 1, common: new GitHubCommonOptions { Repo = "owner/repo" });
+
+        result.IsError.Should().BeTrue();
+        result.ErrorCode.Should().BeNull();
+        result.GetFirstText().Should().Contain("Resource not accessible");
+        api.CallLog.Should().HaveCount(2);
+    }
+
     /// <summary>run_id 前置解析遇到传输失败应有限重试后继续，不能一次抖动就终止整个 watch（FIX011）。</summary>
     [Fact]
     public async Task RunWait_ResolveTransientFailure_RetriesAndContinues() {
@@ -594,6 +646,56 @@ public sealed class GitHubRunWaitTests {
         result.IsError.Should().BeFalse();
         result.GetFirstText().Should().Contain("失败 job");
         result.GetFirstText().Should().Contain("1 失败");
+    }
+
+    /// <summary>DSG066 P8 — 失败 run 默认把失败 job 日志并行落盘到工作目录 .jcc/ci-logs/run-{id}/，文案给出绝对路径与 FileRead 提示。</summary>
+    [Fact]
+    public async Task RunWait_Failed_ExportsFailedJobLogsToDisk_AndHintsFileRead() {
+        var fs = new InMemoryFileSystem();
+        var api = new FakeGitHubApiClient();
+        const string workDir = "workspace-ci";
+        const string jobsJson = """{"jobs":[{"id":456,"name":"build linux","status":"completed","conclusion":"failure"},{"id":457,"name":"lint","status":"completed","conclusion":"failure"},{"id":458,"name":"ok","status":"completed","conclusion":"success"}]}""";
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = "{}" });
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"status":"completed","conclusion":"failure"}""" });
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = jobsJson });
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = jobsJson });
+        api.NextLogLines = ["##[error] build failed", "error CS0001: syntax error"];
+        var handler = new GitHubToolHandlers(new FakeDownloader(), fs, api, null, NullLogger<GitHubToolHandlers>.Instance);
+
+        var result = await handler.GhRunWaitAsync(
+            run_id: "1", timeout_seconds: 10, poll_interval_seconds: 1,
+            common: new GitHubCommonOptions { Repo = "owner/repo", WorkingDir = workDir });
+
+        var text = result.GetFirstText();
+        result.IsError.Should().BeFalse();
+        text.Should().Contain("失败日志已并行落盘（2/2 个 job");
+        text.Should().Contain("FileRead");
+        var runDir = fs.GetFullPath(Path.Combine(workDir, ".jcc", "ci-logs", "run-1"));
+        var buildPath = Path.Combine(runDir, "456-build_linux.log");
+        var lintPath = Path.Combine(runDir, "457-lint.log");
+        text.Should().Contain(buildPath);
+        fs.FileExists(buildPath).Should().BeTrue();
+        fs.FileExists(lintPath).Should().BeTrue();
+        (await fs.ReadAllText(buildPath)).Should().Contain("error CS0001");
+    }
+
+    /// <summary>DSG066 P8 — 落盘段排版：截断 / 单 job 拉取失败 / 超出数量上限都只标注，不吞掉其他文件。</summary>
+    [Fact]
+    public void CiFailureLogBundle_FormatSection_ListsPathsAndMarksFailures() {
+        var bundle = new CiFailureLogBundle(
+            "/tmp/run-1",
+            [
+                new CiFailureLogFile(1, "build", "/tmp/run-1/1-build.log", 2048, 12, true, null),
+                new CiFailureLogFile(2, "lint", string.Empty, 0, 0, false, "HTTP 500"),
+            ],
+            TimeSpan.FromMilliseconds(1500), 3);
+
+        var text = bundle.FormatSection();
+
+        text.Should().Contain("1/2 个 job").And.Contain("另有 3 个超出上限未下载");
+        text.Should().Contain("/tmp/run-1/1-build.log").And.Contain("已截断");
+        text.Should().Contain("拉取失败（HTTP 500）");
+        text.Should().Contain("FileRead");
     }
 
     /// <summary>

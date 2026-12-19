@@ -35,7 +35,7 @@ public sealed partial class McpToolSyncBridge : ServiceEntity {
             var allToolInfos = await _toolRegistry.GetAllToolInfosAsync(cancellationToken).ConfigureAwait(false);
             var toolSpecs = allToolInfos.Select(t => new ToolSpec(
                 t.Name,
-                ToolExecutionClassText.AppendLabelToDescription(t.Description, t.ExecutionLabel),
+                ToolExecutionClassText.AppendLabelToDescription(t.Description, t.ExecutionLabel, t.RetryLabel),
                 SerializeToolSchema(t.InputSchema),
                 t.Category,
                 t.GroupName

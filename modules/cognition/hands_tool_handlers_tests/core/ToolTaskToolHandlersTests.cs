@@ -204,6 +204,49 @@ public sealed class ToolTaskToolHandlersTests {
         Assert.Equal(["wait", "cancel"], monitor.ConfirmedActions);
     }
 
+    /// <summary>DSG066 L3/L5 — 重试中的任务在 Running 文本与 tool_task_list 行内都要暴露尝试次数/上次错误/下次重试。</summary>
+    [Fact]
+    public async Task OutputAndList_RunningTaskWithRetry_ExposeRetryDetails() {
+        var snapshot = new ToolTaskSnapshot(
+            "tooltask-retry", "gh_run_wait", "github", "session-a",
+            DateTimeOffset.UnixEpoch, ToolTaskStatus.Running, TimeSpan.FromSeconds(130), null, null) {
+            Subject = "Run 12345",
+            Attempt = 2,
+            LastRetryError = "Bad Gateway",
+            NextRetryAt = DateTimeOffset.UtcNow.AddSeconds(8),
+        };
+        var handlers = new ToolTaskToolHandlers(new StubHost(snapshot));
+
+        var running = await handlers.ToolTaskOutputAsync(snapshot.TaskId);
+        var list = await handlers.ToolTaskListAsync("session-a");
+
+        var runningText = running.GetFirstText();
+        Assert.False(running.IsError);
+        Assert.Contains("第 2 次尝试", runningText, StringComparison.Ordinal);
+        Assert.Contains("正在按退避等待下一次尝试", runningText, StringComparison.Ordinal);
+        Assert.Contains("Bad Gateway", runningText, StringComparison.Ordinal);
+        Assert.Contains("终态前不要重发同一调用", runningText, StringComparison.Ordinal);
+
+        var listText = list.GetFirstText();
+        Assert.Contains("attempt=2", listText, StringComparison.Ordinal);
+        Assert.Contains("last_retry_error=Bad Gateway", listText, StringComparison.Ordinal);
+        Assert.Contains("next_retry=", listText, StringComparison.Ordinal);
+    }
+
+    /// <summary>DSG066 L3 — 完成回灌 XML 在重试过时标注 attempts/retried，正文说明已自动重试次数。</summary>
+    [Fact]
+    public void ToolTaskCompleted_WithAttempts_AnnotatesRetried() {
+        var retried = BackgroundEventTexts.ToolTaskCompleted(
+            "gh_run_wait", "tooltask-abc", TimeSpan.FromSeconds(310), "ok", false, attempts: 2);
+        var single = BackgroundEventTexts.ToolTaskCompleted(
+            "gh_run_wait", "tooltask-abc", TimeSpan.FromSeconds(1), "ok", false);
+
+        Assert.Contains("attempts=\"2\" retried=\"true\"", retried, StringComparison.Ordinal);
+        Assert.Contains("已自动重试 1 次后得到", retried, StringComparison.Ordinal);
+        Assert.DoesNotContain("attempts=", single, StringComparison.Ordinal);
+        Assert.DoesNotContain("已自动重试", single, StringComparison.Ordinal);
+    }
+
     /// <summary>看门狗监控替身 — 固定返回升级票据并记录工具面确认动作。</summary>
     private sealed class FakeWatchdogMonitor(string taskId) : IToolTaskWatchdogMonitor {
         public List<string> ConfirmedActions { get; } = [];

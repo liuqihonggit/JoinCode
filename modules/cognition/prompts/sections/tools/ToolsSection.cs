@@ -80,9 +80,11 @@ public static class ToolsSection {
             + string.Join(Environment.NewLine, lines));
     }
 
-    /// <summary>单个工具的执行位标签 —— bounded 直接带预算，避免模型只知道“有界”却不知道等多久。</summary>
-    private static string ExecutionToken(ToolExecutionPolicy policy, string toolId) =>
-        ToolExecutionClassText.InlineTag(policy.ResolveByToolId(toolId));
+    /// <summary>单个工具的执行位标签 —— bounded 直接带预算，避免模型只知道“有界”却不知道等多久；声明重试的工具追加〔重试〕。</summary>
+    private static string ExecutionToken(ToolExecutionPolicy policy, string toolId) {
+        var resolution = policy.ResolveByToolId(toolId);
+        return ToolExecutionClassText.InlineTag(resolution) + ToolExecutionClassText.RetryInlineTag(resolution);
+    }
 
     /// <summary>
     /// 追加「有哪些 exe」的目录段落 —— 一条 item 内含多行，避免逐行加前缀把缩进撑成五层。

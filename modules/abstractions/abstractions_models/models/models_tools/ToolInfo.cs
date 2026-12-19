@@ -48,4 +48,13 @@ public class ToolInfo {
     [JsonPropertyName("executionLabel")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ExecutionLabel { get; init; }
+
+    /// <summary>
+    /// 托管重试语义的可读说明（DSG066）— 与描述尾部 <c>重试：</c> 行同源。
+    /// <para>显式声明 <c>retry: transient</c> 的工具为「瞬态失败自动重试（最多 N 次，任务保持运行，无需重发）」；
+    /// 其余工具为「不自动重试」（不让模型猜）。</para>
+    /// </summary>
+    [JsonPropertyName("retryLabel")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RetryLabel { get; init; }
 }

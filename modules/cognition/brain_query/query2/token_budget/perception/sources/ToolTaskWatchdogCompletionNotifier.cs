@@ -38,7 +38,7 @@ internal sealed class ToolTaskWatchdogCompletionNotifier {
                 return;
             var text = BackgroundEventTexts.ToolTaskCompleted(
                 toolName, handle.TaskId, snapshot?.Elapsed ?? TimeSpan.Zero, result.GetTextContent(), result.IsError,
-                SubAgentContext.Current?.AgentId, snapshot?.Subject);
+                SubAgentContext.Current?.AgentId, snapshot?.Subject, snapshot?.Attempt ?? 1);
             var outcome = await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCompleted, text, CancellationToken.None)
                 .ConfigureAwait(false);
             if (outcome is WakeOutcome.StartedTurn)

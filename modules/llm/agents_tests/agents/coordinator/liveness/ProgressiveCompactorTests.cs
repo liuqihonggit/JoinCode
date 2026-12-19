@@ -80,6 +80,44 @@ public sealed class ProgressiveCompactorTests {
         result.Summary.Should().Contain("do task A");
         result.Summary.Should().Contain("working on A");
         result.Summary.Should().Contain("continue");
+        result.Trace.Should().Equal("light:not-folded", "aggressive:not-folded", "exit-with-summary:summary");
+    }
+
+    [Fact]
+    public async Task CompactProgressiveAsync_RespectsConfiguredSummaryWindow() {
+        var messages = new MessageList();
+        messages.AddUserMessage("old message");
+        messages.AddUserMessage("recent message");
+        var ctxMock = new Mock<IChatContextManager>();
+        ctxMock.SetupSequence(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContextFoldResult { Folded = false })
+            .ReturnsAsync(new ContextFoldResult { Folded = false });
+        ctxMock.Setup(x => x.GetMessageListAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(messages);
+        var yaml = string.Join("\n",
+            "schema_version: 1",
+            "compaction_chain:",
+            "  - light",
+            "  - aggressive",
+            "  - exit-with-summary",
+            "levels:",
+            "  light:",
+            "    kind: fold",
+            "    decision: fold_normal",
+            "  aggressive:",
+            "    kind: fold",
+            "    decision: fold_aggressive",
+            "  exit-with-summary:",
+            "    kind: summary",
+            "summary_recent_messages: 1");
+        var data = SubAgentRecoveryData.Parse(yaml, "test");
+        var compactor = new ProgressiveCompactor(ctxMock.Object, null, data);
+
+        var result = await compactor.CompactProgressiveAsync("agent-42");
+
+        result.Summary.Should().Contain("recent message");
+        result.Summary.Should().NotContain("old message");
+        result.Trace.Should().Equal("light:not-folded", "aggressive:not-folded", "exit-with-summary:summary");
     }
 
     [Fact]

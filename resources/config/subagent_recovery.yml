@@ -1,0 +1,15 @@
+schema_version: 1
+compaction_chain:
+  - light
+  - aggressive
+  - exit-with-summary
+levels:
+  light:
+    kind: fold
+    decision: fold_normal
+  aggressive:
+    kind: fold
+    decision: fold_aggressive
+  exit-with-summary:
+    kind: summary
+summary_recent_messages: 10

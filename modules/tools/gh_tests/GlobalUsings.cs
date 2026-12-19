@@ -6,6 +6,7 @@ global using System.Text;
 global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Logging.Abstractions;
 global using JoinCode.Abstractions.Tools;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Gh;
 global using McpToolDispatch;
 global using JoinCode.Abstractions.Interfaces;

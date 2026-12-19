@@ -7,6 +7,8 @@ namespace Core.Policy;
 public sealed partial class RemotePolicyService : RemoteCacheRefreshServiceBase<PolicyRule>, JoinCode.Abstractions.Interfaces.IRemotePolicyService {
     private static readonly PolicyJsonContext JsonContext = PolicyJsonContext.Default;
 
+    private readonly PolicyRuleEvaluationChain _evaluationChain;
+
     private ImmutableHamT<string, int> _usageCounters = ImmutableHamT<string, int>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
     private ImmutableHamT<string, DateTime> _windowStartTimes = ImmutableHamT<string, DateTime>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
 
@@ -60,6 +62,7 @@ public sealed partial class RemotePolicyService : RemoteCacheRefreshServiceBase<
         ITelemetryService? telemetryService = null,
         IClockService? clock = null)
         : base(httpClient, options?.Value ?? new RemotePolicyOptions(), logger, telemetryService, clock) {
+        _evaluationChain = new PolicyRuleEvaluationChain(this);
     }
 
     /// <inheritdoc/>
@@ -89,7 +92,7 @@ public sealed partial class RemotePolicyService : RemoteCacheRefreshServiceBase<
 
         foreach (var rule in applicableRules) {
             var result = EvaluateRule(rule, action, context);
-            if (result.Action == PolicyAction.Deny) {
+            if (!result.Allowed) {
                 var options = RefreshOptions as RemotePolicyOptions;
                 if (options?.EnableNotifications == true) {
                     PolicyViolated?.Invoke(this, result);
@@ -144,28 +147,7 @@ public sealed partial class RemotePolicyService : RemoteCacheRefreshServiceBase<
     }
 
     internal PolicyEvaluationResult EvaluateRule(PolicyRule rule, string action, Dictionary<string, string>? context) {
-        if (!MatchesConditions(rule, context)) {
-            return new PolicyEvaluationResult {
-                RuleId = rule.RuleId,
-                Allowed = true,
-                Action = PolicyAction.Allow,
-                Reason = "条件不匹配"
-            };
-        }
-
-        return rule.Type switch {
-            PolicyType.ToolUsageLimit => EvaluateUsageLimit(rule, action),
-            PolicyType.CostLimit => EvaluateCostLimit(rule),
-            PolicyType.RateLimit => EvaluateRateLimit(rule, action),
-            PolicyType.ToolRestriction => EvaluateToolRestriction(rule, action),
-            PolicyType.TimeRestriction => EvaluateTimeRestriction(rule),
-            _ => new PolicyEvaluationResult {
-                RuleId = rule.RuleId,
-                Allowed = true,
-                Action = PolicyAction.Allow,
-                Reason = "未知策略类型"
-            }
-        };
+        return _evaluationChain.Evaluate(rule, action, context);
     }
 
     internal PolicyEvaluationResult EvaluateUsageLimit(PolicyRule rule, string action) {
@@ -308,13 +290,15 @@ public sealed partial class RemotePolicyService : RemoteCacheRefreshServiceBase<
         }
 
         var currentHour = Clock.GetUtcNow().Hour;
-        var allowedHours = hoursStr.Split(',')
-            .Select(s => int.TryParse(s.Trim(), out var h) ? (int?)h : null)
-            .Where(h => h.HasValue)
-            .Select(h => h.GetValueOrDefault())
-            .ToHashSet();
+        if (!PolicyRuleEvaluationChain.TryParseAllowedHours(hoursStr, out var allowedHours)) {
+            return new PolicyEvaluationResult {
+                RuleId = rule.RuleId,
+                Allowed = true,
+                Action = PolicyAction.Allow
+            };
+        }
 
-        if (allowedHours.Count > 0 && !allowedHours.Contains(currentHour)) {
+        if (!allowedHours.Contains(currentHour)) {
             return new PolicyEvaluationResult {
                 RuleId = rule.RuleId,
                 Allowed = false,
@@ -342,12 +326,12 @@ public sealed partial class RemotePolicyService : RemoteCacheRefreshServiceBase<
 
     internal static bool MatchesConditions(PolicyRule rule, Dictionary<string, string>? context) {
         if (rule.Conditions == null || rule.Conditions.Count == 0) return true;
-        if (context == null || context.Count == 0) return rule.Conditions.Count == 0;
 
         foreach (var condition in rule.Conditions) {
+            // allowedHours 由 TimeRestriction 评估器自己处理；只有它时不依赖 context
             if (condition.Key == "allowedHours") continue;
 
-            if (!context.TryGetValue(condition.Key, out var value) ||
+            if (context == null || !context.TryGetValue(condition.Key, out var value) ||
                 !string.Equals(value, condition.Value, StringComparison.OrdinalIgnoreCase)) {
                 return false;
             }

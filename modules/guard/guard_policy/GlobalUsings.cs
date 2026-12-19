@@ -8,6 +8,7 @@ global using JoinCode.Abstractions.Utils.Text;
 global using JoinCode.BclBridge;
 global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Options;
+global using System.Collections.Frozen;
 global using System.Collections.Immutable;
 global using System.Net.Http;
 global using System.Runtime.CompilerServices;

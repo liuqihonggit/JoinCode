@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="$(RepoRoot)resources/config/tool_health_policy.yml" LogicalName="JoinCode.Mcp.ToolDispatch.tool_health_policy.yml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/config/collapse_classifier.yml" LogicalName="JoinCode.Mcp.ToolDispatch.collapse_classifier.yml" />
   </ItemGroup>
 
   <ItemGroup>

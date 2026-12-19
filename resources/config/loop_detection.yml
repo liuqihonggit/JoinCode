@@ -1,0 +1,25 @@
+# 循环检测层链 — 层顺序与参数指纹规则只改这里。
+schema_version: 1
+chains:
+  detect:
+    - output-loop
+    - logic-fingerprint
+  text-loop:
+    - output-loop
+    - logic-fingerprint
+    - shannon-entropy
+  tool-call:
+    - tool-call-sequence
+args_fingerprint:
+  keys:
+    - file_path
+    - path
+    - pattern
+    - query
+    - command
+    - directory
+    - url
+    - name
+    - id
+  fallback_keys: 2
+  value_max_length: 50

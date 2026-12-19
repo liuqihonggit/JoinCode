@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/cognition：198 项
+# parameters/cognition：192 项
 schema_version: 1
 
 parameters:
@@ -858,48 +858,6 @@ parameters:
     fail_safe: true
     group: cognition
     description: "ApiClient WaitTimeout（时长；默认 30 秒）"
-  - key: RetryPolicy.InitialDelayMs
-    env: JCC_PARAM_RETRY_POLICY_INITIAL_DELAY_MS
-    type: long
-    default: 1000
-    fail_safe: true
-    group: cognition
-    description: "RetryPolicy InitialDelay（时长；默认 1 秒）"
-  - key: RetryPolicy.MaxDelayMs
-    env: JCC_PARAM_RETRY_POLICY_MAX_DELAY_MS
-    type: long
-    default: 30000
-    fail_safe: true
-    group: cognition
-    description: "RetryPolicy MaxDelay（时长；默认 30 秒）"
-  - key: RetryPolicy.InitialDelay1Ms
-    env: JCC_PARAM_RETRY_POLICY_INITIAL_DELAY1_MS
-    type: long
-    default: 500
-    fail_safe: true
-    group: cognition
-    description: "RetryPolicy InitialDelay（时长；默认 500 毫秒）"
-  - key: RetryPolicy.MaxDelay1Ms
-    env: JCC_PARAM_RETRY_POLICY_MAX_DELAY1_MS
-    type: long
-    default: 60000
-    fail_safe: true
-    group: cognition
-    description: "RetryPolicy MaxDelay（时长；默认 1 分钟）"
-  - key: RetryPolicy.InitialDelay2Ms
-    env: JCC_PARAM_RETRY_POLICY_INITIAL_DELAY2_MS
-    type: long
-    default: 2000
-    fail_safe: true
-    group: cognition
-    description: "RetryPolicy InitialDelay（时长；默认 2 秒）"
-  - key: RetryPolicy.MaxDelay2Ms
-    env: JCC_PARAM_RETRY_POLICY_MAX_DELAY2_MS
-    type: long
-    default: 10000
-    fail_safe: true
-    group: cognition
-    description: "RetryPolicy MaxDelay（时长；默认 10 秒）"
   - key: VcrOptions.RequestTimeoutMs
     env: JCC_PARAM_VCR_OPTIONS_REQUEST_TIMEOUT_MS
     type: long

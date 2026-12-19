@@ -71,40 +71,18 @@ public sealed record CollapseClassification(
 /// MCP 结果折叠分类器 - 根据内容类型和长度决定是否需要折叠显示
 /// </summary>
 public static class McpResultCollapseClassifier {
-    private static readonly int ShortTextThreshold = WorkflowConstants.Collapse.ShortTextThreshold;
-    private static readonly int LongTextThreshold = WorkflowConstants.Collapse.LongTextThreshold;
-    private static readonly int ListItemThreshold = WorkflowConstants.Collapse.ListItemThreshold;
-    private static readonly int LineCountThreshold = WorkflowConstants.ContextCompression.LineCountThreshold;
-
-    private static readonly Regex CodeBlockPattern = new(
-        @"```[\s\S]*?```|`[^`]+`",
-        RegexOptions.Compiled);
-
-    private static readonly Regex TablePattern = new(
-        @"\|[^\r\n]+\|\r?\n\|[-:\s|]+\|\r?\n(?:\|[^\r\n]+\|\r?\n?)+",
-        RegexOptions.Compiled);
-
-    private static readonly Regex ListPattern = new(
-        @"^(\s*[-*+]\s+|\s*\d+\.\s+)",
-        RegexOptions.Compiled | RegexOptions.Multiline);
-
     /// <summary>
     /// 对 MCP 工具调用结果进行分类
     /// </summary>
     public static CollapseClassification Classify(ToolResult result) {
         if (result == null) {
-            return new CollapseClassification(CollapseCategory.None, false, 0);
-        }
-
-        if (result.IsError) {
-            return ClassifyError(result);
+            return NoneOrFallback();
         }
 
         var allText = string.Join("", result.Content
             .Where(c => c.Type == ToolContentType.Text)
             .Select(c => c.Text ?? ""));
-
-        return ClassifyText(allText);
+        return Evaluate(new CollapseClassifierContext(CollapseInputKind.Result, result, allText, null, null));
     }
 
     /// <summary>
@@ -112,117 +90,33 @@ public static class McpResultCollapseClassifier {
     /// </summary>
     public static CollapseClassification ClassifyText(string? text) {
         if (string.IsNullOrEmpty(text)) {
-            return new CollapseClassification(CollapseCategory.None, false, 0);
+            return NoneOrFallback();
         }
 
-        var trimmedText = text.Trim();
-        if (string.IsNullOrEmpty(trimmedText)) {
-            return new CollapseClassification(CollapseCategory.None, false, 0);
-        }
-
-        var length = trimmedText.Length;
-        var lineCount = StringTruncator.CountLines(trimmedText.AsSpan());
-
-        if (ClassifyStructuredText(trimmedText, length, lineCount) is { } structured)
-            return structured;
-
-        // 根据长度分类文本
-        if (length <= ShortTextThreshold && lineCount <= 5) {
-            return new CollapseClassification(
-                CollapseCategory.ShortText,
-                false,
-                10);
-        }
-
-        if (length > LongTextThreshold || lineCount > LineCountThreshold) {
-            return new CollapseClassification(
-                CollapseCategory.LongText,
-                true,
-                40,
-                $"长文本 ({length} 字符, {lineCount} 行)",
-                GetPreviewText(trimmedText, WorkflowConstants.Limits.PreviewTextMediumLength));
-        }
-
-        return new CollapseClassification(
-            CollapseCategory.ShortText,
-            false,
-            20);
+        return Evaluate(new CollapseClassifierContext(CollapseInputKind.Text, null, text, null, null));
     }
 
-    private static CollapseClassification? ClassifyStructuredText(string trimmedText, int length, int lineCount) {
-        // 检查是否为 JSON 数据
-        if (IsJsonData(trimmedText)) {
-            return new CollapseClassification(
-                CollapseCategory.JsonData,
-                length > ShortTextThreshold || lineCount > WorkflowConstants.Collapse.ListItemThreshold,
-                80,
-                "JSON 数据",
-                GetPreviewText(trimmedText, WorkflowConstants.Limits.PreviewTextShortLength));
+    private static CollapseClassification Evaluate(CollapseClassifierContext context) {
+        var data = CollapseClassifierData.Default;
+        foreach (var id in data.Chain) {
+            if (!CollapseClassifierRules.ById.TryGetValue(id, out var rule)) continue;
+            if (rule.TryClassify(context, data, out var classification)) {
+                return classification;
+            }
         }
+        return NoneOrFallback();
+    }
 
-        // 检查是否为代码块
-        var codeBlockMatch = CodeBlockPattern.Match(trimmedText);
-        if (codeBlockMatch.Success && codeBlockMatch.Length > length * 0.3) {
-            var codeLines = StringTruncator.CountLines(codeBlockMatch.Value.AsSpan());
-            return new CollapseClassification(
-                CollapseCategory.CodeBlock,
-                codeLines > WorkflowConstants.Collapse.ListItemThreshold || codeBlockMatch.Length > WorkflowConstants.Limits.CodeBlockCollapseThreshold,
-                70,
-                "代码块",
-                GetPreviewText(codeBlockMatch.Value, WorkflowConstants.Limits.PreviewTextShortLength));
-        }
-
-        // 检查是否为表格数据
-        if (TablePattern.IsMatch(trimmedText)) {
-            var tableMatches = TablePattern.Matches(trimmedText);
-            var tableRows = tableMatches.Count > 0
-                ? StringTruncator.CountLines(tableMatches[0].Value.AsSpan())
-                : 0;
-
-            return new CollapseClassification(
-                CollapseCategory.TableData,
-                tableRows > WorkflowConstants.Collapse.ListItemThreshold,
-                60,
-                "表格数据",
-                GetPreviewText(trimmedText, WorkflowConstants.Limits.PreviewTextShortLength));
-        }
-
-        // 检查是否为列表数据
-        var listMatches = ListPattern.Matches(trimmedText);
-        if (listMatches.Count >= ListItemThreshold) {
-            return new CollapseClassification(
-                CollapseCategory.ListData,
-                listMatches.Count > ListItemThreshold || lineCount > LineCountThreshold,
-                50,
-                $"列表 ({listMatches.Count} 项)",
-                GetPreviewText(trimmedText, WorkflowConstants.Limits.PreviewTextShortLength));
-        }
-
-        return null;
+    private static CollapseClassification NoneOrFallback() {
+        var data = CollapseClassifierData.Default;
+        return new CollapseClassification(CollapseCategory.None, false, data.PriorityOf("none"));
     }
 
     /// <summary>
     /// 对二进制数据进行分类
     /// </summary>
     public static CollapseClassification ClassifyBinary(byte[] data, string? mimeType = null) {
-        var size = data?.Length ?? 0;
-        var sizeText = FormatBytes(size);
-
-        if (IsImageMimeType(mimeType)) {
-            return new CollapseClassification(
-                CollapseCategory.ImageData,
-                size > 1024 * 1024, // 大于 1MB 的图像折叠
-                90,
-                $"图像数据 ({sizeText})",
-                $"[{mimeType}] {sizeText}");
-        }
-
-        return new CollapseClassification(
-            CollapseCategory.BinaryData,
-            true,
-            85,
-            $"二进制数据 ({sizeText})",
-            $"{sizeText}");
+        return Evaluate(new CollapseClassifierContext(CollapseInputKind.Binary, null, null, data, mimeType));
     }
 
     /// <summary>
@@ -233,21 +127,6 @@ public static class McpResultCollapseClassifier {
         return results.ToDictionary(
             kvp => kvp.Key,
             kvp => Classify(kvp.Value));
-    }
-
-    private static CollapseClassification ClassifyError(ToolResult result) {
-        var errorText = string.Join("", result.Content
-            .Where(c => c.Type == ToolContentType.Text)
-            .Select(c => c.Text ?? ""));
-
-        var length = errorText?.Length ?? 0;
-
-        return new CollapseClassification(
-            CollapseCategory.Error,
-            length > ShortTextThreshold,
-            100,
-            "错误信息",
-            GetPreviewText(errorText ?? "", WorkflowConstants.Limits.PreviewTextShortLength));
     }
 
     internal static bool IsJsonData(string text) {
@@ -264,13 +143,6 @@ public static class McpResultCollapseClassifier {
         }
 
         return false;
-    }
-
-    private static bool IsImageMimeType(string? mimeType) {
-        if (string.IsNullOrEmpty(mimeType))
-            return false;
-
-        return mimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
     }
 
     internal static string GetPreviewText(string text, int maxLength) {

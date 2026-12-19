@@ -137,7 +137,7 @@ public sealed class AdaptiveDirectDownloadTests {
     // === 辅助 ===
 
     private static HttpResponseMessage BuildPartial(HttpRequestMessage req, byte[] data) {
-        var range = req.Headers.Range!.Ranges.First();
+        var range = req.Headers.Range?.Ranges.First() ?? throw new Xunit.Sdk.XunitException("期望 Range 请求头");
         var start = (int)(range.From ?? 0);
         var end = (int)(range.To ?? data.Length - 1);
         var slice = data[start..(end + 1)];

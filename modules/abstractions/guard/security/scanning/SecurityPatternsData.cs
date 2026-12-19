@@ -16,13 +16,15 @@ public sealed class SecurityPatternsData {
         GitleaksRule[] gitleaksRules,
         string[] secretPrefixes,
         FrozenDictionary<string, string> ruleIdLabels,
-        string[] legacySecretRegexPatterns) {
+        string[] legacySecretRegexPatterns,
+        WindowsPathRule[] windowsPathRules) {
         SensitiveFilePatternsByCategory = sensitiveFilePatternsByCategory;
         SensitivePathSegments = sensitivePathSegments;
         GitleaksRules = gitleaksRules;
         SecretPrefixes = secretPrefixes;
         RuleIdLabels = ruleIdLabels;
         LegacySecretRegexPatterns = legacySecretRegexPatterns;
+        WindowsPathRules = windowsPathRules;
     }
 
     /// <summary>内嵌默认数据。</summary>
@@ -46,6 +48,9 @@ public sealed class SecurityPatternsData {
     /// <summary>旧版密钥检测正则模式（GitSecretScanner 使用）。</summary>
     public string[] LegacySecretRegexPatterns { get; }
 
+    /// <summary>Windows 可疑路径规则（保持 yml 声明顺序 = 匹配优先级）。</summary>
+    public WindowsPathRule[] WindowsPathRules { get; }
+
     /// <summary>解析 yml（纯内存，便于单测）。</summary>
     /// <param name="yaml">YAML 文本。</param>
     /// <param name="source">来源标识（资源名或文件路径），出现在错误信息里。</param>
@@ -58,7 +63,8 @@ public sealed class SecurityPatternsData {
             ParseGitleaksRules(root, source),
             ParseRequiredStringList(root, "secret_prefixes", source, StringComparer.Ordinal),
             ParseLabels(root, source),
-            ParseLegacyRegexes(root, source));
+            ParseLegacyRegexes(root, source),
+            ParseWindowsPathRules(root, source));
     }
 
     private static FrozenDictionary<SensitiveFilePattern, string[]> ParseCategories(
@@ -171,6 +177,76 @@ public sealed class SecurityPatternsData {
             ValidateRegex(pattern, source, root, "legacy_secret_regexes");
         }
         return patterns;
+    }
+
+    private static WindowsPathRule[] ParseWindowsPathRules(YamlMappingNode root, string source) {
+        var sequence = SimpleYaml.TryGetSequence(root, "windows_path_rules", source)
+            ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'windows_path_rules'（不允许为空）");
+        if (sequence.Children.Count == 0) {
+            throw SimpleYaml.Fail(source, sequence, "缺少必填字段 'windows_path_rules'（不允许为空）");
+        }
+
+        var rules = new List<WindowsPathRule>(sequence.Children.Count);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var child in sequence.Children) {
+            if (child is not YamlMappingNode ruleMap) {
+                throw SimpleYaml.Fail(source, child, "'windows_path_rules' 的元素必须是映射");
+            }
+            var id = SimpleYaml.RequireScalar(ruleMap, "id", source);
+            if (!ids.Add(id)) {
+                throw SimpleYaml.Fail(source, ruleMap, $"windows_path_rules 规则 ID '{id}' 重复");
+            }
+            var kindValue = SimpleYaml.RequireScalar(ruleMap, "kind", source);
+            var kind = WindowsPathRuleKindExtensions.FromValue(kindValue)
+                ?? throw SimpleYaml.Fail(source, ruleMap, $"windows_path_rules.{id}.kind 未知: '{kindValue}'");
+            rules.Add(ParseWindowsPathRule(ruleMap, source, id, kind));
+        }
+        return [.. rules];
+    }
+
+    private static WindowsPathRule ParseWindowsPathRule(YamlMappingNode ruleMap, string source, string id, WindowsPathRuleKind kind) {
+        switch (kind) {
+            case WindowsPathRuleKind.ColonAfterDrive: {
+                EnsureRuleKeys(ruleMap, ["id", "kind", "min_prefix"], source, id);
+                var minPrefix = SimpleYaml.TryGetInt(ruleMap, "min_prefix", source)
+                    ?? throw SimpleYaml.Fail(source, ruleMap, $"windows_path_rules.{id}.min_prefix 必填");
+                if (minPrefix < 0) {
+                    throw SimpleYaml.Fail(source, ruleMap, $"windows_path_rules.{id}.min_prefix 不能为负数");
+                }
+                return new WindowsPathRule(id, kind, minPrefix, null, []);
+            }
+            case WindowsPathRuleKind.Regex: {
+                EnsureRuleKeys(ruleMap, ["id", "kind", "pattern"], source, id);
+                var pattern = SimpleYaml.RequireScalar(ruleMap, "pattern", source);
+                ValidateRegex(pattern, source, ruleMap, $"windows_path_rules.{id}.pattern");
+                return new WindowsPathRule(id, kind, 0, pattern, []);
+            }
+            case WindowsPathRuleKind.Prefixes: {
+                EnsureRuleKeys(ruleMap, ["id", "kind", "prefixes"], source, id);
+                var prefixes = SimpleYaml.GetScalarList(ruleMap, "prefixes", source);
+                if (prefixes.Count == 0) {
+                    throw SimpleYaml.Fail(source, ruleMap, $"windows_path_rules.{id}.prefixes 不能为空");
+                }
+                if (prefixes.Distinct(StringComparer.Ordinal).Count() != prefixes.Count) {
+                    throw SimpleYaml.Fail(source, ruleMap, $"windows_path_rules.{id}.prefixes 存在重复项");
+                }
+                return new WindowsPathRule(id, kind, 0, null, [.. prefixes]);
+            }
+            case WindowsPathRuleKind.DosDeviceName: {
+                EnsureRuleKeys(ruleMap, ["id", "kind"], source, id);
+                return new WindowsPathRule(id, kind, 0, null, []);
+            }
+            default:
+                throw SimpleYaml.Fail(source, ruleMap, $"windows_path_rules.{id}.kind 未知: '{kind.ToValue()}'");
+        }
+    }
+
+    private static void EnsureRuleKeys(YamlMappingNode ruleMap, IReadOnlyList<string> allowed, string source, string id) {
+        foreach (var key in ruleMap.Children.Keys) {
+            if (key is not YamlScalarNode scalar || scalar.Value is null || !allowed.Contains(scalar.Value, StringComparer.Ordinal)) {
+                throw SimpleYaml.Fail(source, ruleMap, $"windows_path_rules.{id} 包含未知字段 '{(key as YamlScalarNode)?.Value}'");
+            }
+        }
     }
 
     private static void ValidateRegex(string pattern, string source, YamlNode node, string field) {

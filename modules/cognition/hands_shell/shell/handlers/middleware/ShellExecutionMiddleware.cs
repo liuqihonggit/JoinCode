@@ -38,6 +38,11 @@ public sealed partial class ShellExecutionMiddleware : ServiceEntity, IShellMidd
             && SystemActuatorBackgroundConstants.IsAutoBackgroundAllowed(context.Command);
         var sandboxDecision = ShellSandboxPolicy.Resolve(
             context.Command, context.DangerouslyDisableSandbox, _workflowConfig?.Value, _sandboxManager, context.WorkingDirectory);
+        if (sandboxDecision.BlockedReason is { Length: > 0 } blockedReason) {
+            _logger?.LogWarning("沙箱策略阻断执行: {Reason}", blockedReason);
+            context.Result = ShellSandboxPolicy.BuildBlockedResult(sandboxDecision, context.Command);
+            return;
+        }
         if (sandboxDecision.WrapWarning is { Length: > 0 } warning) {
             _logger?.LogWarning("沙箱包装降级: {Warning}", warning);
         }

@@ -16,6 +16,7 @@ internal sealed record SwitchProviderCmd(SandboxType Type, CancellationToken Ct,
 /// </summary>
 internal sealed class SandboxLifecycleActor : ActorBase<ISandboxCommand, Unit> {
     private volatile ImmutableHamT<SandboxType, ISandboxProvider> _providers = ImmutableHamT<SandboxType, ISandboxProvider>.Empty;
+    private readonly SandboxType[] _fallbackOrder;
     private readonly ILogger<SandboxManager>? _logger;
 
     private volatile ISandboxProvider? _activeProvider;
@@ -26,12 +27,15 @@ internal sealed class SandboxLifecycleActor : ActorBase<ISandboxCommand, Unit> {
     /// 构造沙箱生命周期 Actor。
     /// </summary>
     /// <param name="providers">沙箱提供者字典。</param>
+    /// <param name="fallbackOrder">与 SandboxManager 共用的 profile 降级顺序。</param>
     /// <param name="logger">日志记录器,可选。</param>
     public SandboxLifecycleActor(
         ImmutableHamT<SandboxType, ISandboxProvider> providers,
+        SandboxType[] fallbackOrder,
         ILogger<SandboxManager>? logger)
         : base() {
         _providers = providers;
+        _fallbackOrder = fallbackOrder ?? throw new ArgumentNullException(nameof(fallbackOrder));
         _logger = logger;
     }
 
@@ -165,34 +169,8 @@ internal sealed class SandboxLifecycleActor : ActorBase<ISandboxCommand, Unit> {
     }
 
     private (ISandboxProvider Provider, bool FallbackUsed) ResolveProviderWithFallback(SandboxType type) {
-        if (type == SandboxType.None) {
-            var envType = Environment.GetEnvironmentVariable(JccEnvVar.SandboxMode.ToValue());
-            if (!string.IsNullOrEmpty(envType) &&
-                SandboxTypeExtensions.FromValue(envType) is { } parsed &&
-                parsed != SandboxType.None) {
-                type = parsed;
-            }
-
-            if (type == SandboxType.None) {
-                type = SandboxType.Soft;
-            }
-        }
-
-        if (_providers.TryGetValue(type, out var provider)) {
-            return (provider, false);
-        }
-
-        _logger?.LogWarning("[SandboxManager] 请求的沙箱类型 '{Type}' 不可用，降级到 Soft", type.ToValue());
-
-        if (_providers.TryGetValue(SandboxType.Soft, out var softProvider)) {
-            return (softProvider, true);
-        }
-
-        if (_providers.TryGetValue(SandboxType.Process, out var processProvider)) {
-            return (processProvider, true);
-        }
-
-        throw new InvalidOperationException($"[GRD009] 沙箱类型 '{type.ToValue()}' 不可用且无降级选项。可用类型: {string.Join(", ", _providers.Keys.Select(k => k.ToValue()))}");
+        var resolved = SandboxProviderFallback.Resolve(_providers, type, _fallbackOrder, _logger, "SandboxLifecycleActor");
+        return (resolved.Provider, resolved.FallbackUsed);
     }
 
     protected override void OnConsumerError(Exception ex) {

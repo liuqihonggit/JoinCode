@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/guard：63 项
+# parameters/guard：64 项
 schema_version: 1
 
 parameters:
@@ -445,6 +445,13 @@ parameters:
     fail_safe: true
     group: guard
     description: "Docker 沙箱执行命令默认超时（毫秒）"
+  - key: RemotePolicy.DefaultThrottleRetryAfterMs
+    env: JCC_PARAM_REMOTE_POLICY_DEFAULT_THROTTLE_RETRY_AFTER_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: guard
+    description: "远端策略 Throttle 动作缺少 RetryAfter 时的默认等待时长（毫秒）"
   - key: DurationConfirmGuard.ConfirmAboveSeconds
     env: JCC_PARAM_DURATION_CONFIRM_GUARD_CONFIRM_ABOVE_SECONDS
     type: int

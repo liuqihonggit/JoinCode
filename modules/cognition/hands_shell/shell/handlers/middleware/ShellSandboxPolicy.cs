@@ -7,7 +7,8 @@ namespace Tools.Shell;
 /// <param name="DisableSandbox">是否绕过沙箱。</param>
 /// <param name="Command">实际执行命令（可能已包进 bwrap）。</param>
 /// <param name="WrapWarning">包装降级说明（无则 null）。</param>
-internal readonly record struct ShellSandboxDecision(bool DisableSandbox, string Command, string? WrapWarning);
+/// <param name="BlockedReason">策略阻断原因（非 null 表示禁止执行，不得调用执行器）。</param>
+internal readonly record struct ShellSandboxDecision(bool DisableSandbox, string Command, string? WrapWarning, string? BlockedReason = null);
 
 /// <summary>
 /// Shell 沙箱策略适配 — 把 <see cref="SandboxGate"/> 的纯判定接到 Shell 执行链路。
@@ -65,6 +66,12 @@ internal static class ShellSandboxPolicy {
             && sandboxManager.TryWrapCommandForSandbox(BuildWrapRequest(command, sandbox, workingDirectory), out wrapped)
             && wrapped is not null;
         if (!wrappedSupported || wrapped is null) {
+            if (!sandbox.AllowUnsandboxedCommands) {
+                const string blocked = "无可用逐命令沙箱包装器，且 sandbox.allowUnsandboxedCommands=false，拒绝以非沙箱方式执行命令";
+                Diag.WriteLine("[SANDBOX] wrap unavailable — blocked (allowUnsandboxedCommands=false)");
+                return new ShellSandboxDecision(false, command, null, blocked);
+            }
+
             Diag.WriteLine("[SANDBOX] wrap unavailable — command will run unsandboxed");
             return new ShellSandboxDecision(true, command, "无可用逐命令沙箱包装器，命令将不沙箱执行");
         }
@@ -92,6 +99,20 @@ internal static class ShellSandboxPolicy {
         ISandboxManager? sandboxManager,
         string? platform = null)
         => Resolve(command, dangerouslyDisableSandbox, config, sandboxManager, platform: platform).DisableSandbox;
+
+    /// <summary>把 fail-closed 阻断决议转换为工具错误结果（调用方不得继续启动进程）。</summary>
+    internal static ToolResult BuildBlockedResult(ShellSandboxDecision decision, string command) {
+        var reason = decision.BlockedReason ?? "沙箱策略拒绝执行命令";
+        var diagnostic = ToolDiagnostic.Create(
+            "SandboxUnavailable",
+            reason,
+            [new DiagnosticDetail("Command", command)],
+            ["安装/启用可用的沙箱提供器", "或显式设置 sandbox.allowUnsandboxedCommands=true 后重试"]);
+        return ToolResultBuilder.Error()
+            .WithText($"命令被拒绝: {reason}")
+            .WithDiagnostic(diagnostic)
+            .Build();
+    }
 
     /// <summary>把 settings 的 filesystem/network 清单翻译为 provider 包装请求。</summary>
     private static SandboxWrapRequest BuildWrapRequest(string command, SandboxConfig sandbox, string? workingDirectory) {

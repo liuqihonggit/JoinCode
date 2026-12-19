@@ -13,11 +13,11 @@
 | [`abstractions`](#domain-abstractions) | 抽象接口+基础设施+异步原语 | 49（46 / 3） | — | `collections`、`generators`、`llm` | [params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml)（306 项） |
 | [`apps`](#domain-apps) | 应用入口(CLI+GUI+TUI+SDK) | 4（4 / 0） | `JoinCode` | `abstractions`、`cognition`、`composition`、`generators`、`guard`、`llm`、`mcp`、`native_tui`、`perception`、`persistence`、`plugins`、`services`、`storage`、`tools` | [params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（71 项） |
 | [`async_primitives`](#domain-async_primitives) | 传输实现层 | 2（1 / 1） | — | `abstractions` | [params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml)（71 项） |
-| [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`plugins`、`services`、`storage` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（200 项） |
+| [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`plugins`、`services`、`storage` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（194 项） |
 | [`collections`](#domain-collections) | 纯数据结构功能域 | 2（1 / 1） | — | — | — |
 | [`composition`](#domain-composition) | 应用组合(组合+斜杠+管道) | 5（3 / 2） | — | `abstractions`、`async_primitives`、`cognition`、`generators`、`guard`、`llm`、`mcp`、`perception`、`persistence`、`services`、`storage` | [params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml)（31 项） |
 | [`generators`](#domain-generators) | 源码生成器集合 | 21（18 / 3） | — | `abstractions` | — |
-| [`guard`](#domain-guard) | 安全守卫 | 13（9 / 4） | — | `abstractions`、`collections`、`generators`、`plugins` | [params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml)（64 项） |
+| [`guard`](#domain-guard) | 安全守卫 | 13（9 / 4） | — | `abstractions`、`collections`、`generators`、`plugins` | [params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml)（65 项） |
 | [`llm`](#domain-llm) | LLM引擎+Agent+推理 | 25（21 / 4） | — | `abstractions`、`cognition`、`generators`、`mcp`、`plugins` | [params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml)（63 项） |
 | [`mcp`](#domain-mcp) | MCP协议+工具分发 | 7（5 / 2） | — | `abstractions`、`async_primitives`、`cognition`、`generators`、`guard`、`llm`、`persistence`、`plugins`、`storage` | [params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml)（53 项） |
 | [`perception`](#domain-perception) | 感知+索引 | 8（3 / 5） | — | `abstractions`、`collections`、`generators`、`persistence`、`plugins`、`storage`、`tools` | [params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml)（17 项） |
@@ -137,7 +137,7 @@
 - **定位**：认知核心(提示词+大脑+工具手)
 - **可执行入口**：—
 - **依赖域**：`abstractions`、`generators`、`guard`、`mcp`、`plugins`、`services`、`storage`
-- **参数目录**：[params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（200 项）
+- **参数目录**：[params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（194 项）
 - **项目清单**：[`modules/cognition/README.md`](../../modules/cognition/README.md)
 
 | 工程 | 角色 | 说明 |
@@ -245,7 +245,7 @@
 - **定位**：安全守卫
 - **可执行入口**：—
 - **依赖域**：`abstractions`、`collections`、`generators`、`plugins`
-- **参数目录**：[params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml)（64 项）
+- **参数目录**：[params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml)（65 项）
 - **项目清单**：[`modules/guard/README.md`](../../modules/guard/README.md)
 
 | 工程 | 角色 | 说明 |

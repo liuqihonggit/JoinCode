@@ -77,13 +77,12 @@ public class TimeoutRecoveryToolHandlers {
         [McpToolParameter("任务ID", Required = true)] string task_id,
         CancellationToken ct = default) {
         try {
-            var stopped = _taskRegistry.StopTask(task_id);
+            var stopResult = _taskRegistry.StopTaskWithResult(task_id);
+            if (stopResult.State == LongRunningTaskState.Stopped) {
+                return Task.FromResult(ToolResultBuilder.Success().WithText($"任务 {task_id} 已终止。").Build());
+            }
 
-            var text = stopped
-                ? $"任务 {task_id} 已终止。"
-                : $"任务 {task_id} 不存在或已完成。";
-
-            return Task.FromResult(ToolResultBuilder.Success().WithText(text).Build());
+            return Task.FromResult(ToolResultBuilder.Success().WithText($"任务 {task_id} 不存在或已完成。").Build());
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return Task.FromResult(ToolExceptionDiagnosticHelper.BuildErrorResult("stop_long_running_task", ex, _logger, "task_id", task_id));
         }
@@ -93,10 +92,31 @@ public class TimeoutRecoveryToolHandlers {
         LongRunningTaskState.Completed => BuildCompletedResult(result),
         LongRunningTaskState.Failed => BuildFailedResult(result, command),
         LongRunningTaskState.TimedOut => BuildTimedOutResult(result, command),
+        LongRunningTaskState.Stopped => BuildStoppedResult(result),
         LongRunningTaskState.NotFound => BuildNotFoundResult(result),
         LongRunningTaskState.MaxRetriesExceeded => BuildMaxRetriesExceededResult(result, command),
+        LongRunningTaskState.InvalidState => BuildInvalidStateResult(result),
         _ => BuildUnknownStateResult(result)
     };
+
+    private static ToolResult BuildStoppedResult(LongRunningTaskResult result) {
+        var sb = new StringBuilder(128);
+        sb.AppendLine($"## 任务已终止");
+        sb.AppendLine(result.Stderr);
+        return ToolResultBuilder.Success().WithText(sb.ToString()).Build();
+    }
+
+    private static ToolResult BuildInvalidStateResult(LongRunningTaskResult result) {
+        var sb = new StringBuilder(128);
+        sb.AppendLine("## 操作被拒绝");
+        sb.AppendLine(result.Stderr);
+        return ToolResultBuilder.Error().WithText(sb.ToString())
+            .WithDiagnostic(ToolDiagnostic.Create(
+                reason: "任务状态不允许操作",
+                formattedMessage: $"Invalid task state for operation: {result.Stderr}",
+                details: [new DiagnosticDetail("task_id", result.TaskId)]))
+            .Build();
+    }
 
     private static ToolResult BuildCompletedResult(LongRunningTaskResult result) {
         var sb = new StringBuilder(512);

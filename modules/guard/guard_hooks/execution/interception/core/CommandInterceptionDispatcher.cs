@@ -31,21 +31,24 @@ public sealed partial class CommandInterceptionDispatcher : ServiceEntity {
     /// <summary>守卫链在 profile 中的消费点 ID（contract: guard）。</summary>
     public const string GuardConsumerId = "command-guard-chain";
 
+    /// <summary>拦截器链在 profile 中的消费点 ID（contract: guard）。</summary>
+    public const string InterceptorConsumerId = "command-interceptor-chain";
+
     private readonly ICommandGuard[] _guards;
     private readonly ICommandInterceptor[] _interceptors;
     private readonly ILogger<CommandInterceptionDispatcher>? _logger;
 
     /// <summary>
-    /// 构造调度器 — DI 注入所有守卫和拦截器，守卫顺序取自 profile 消费点。
+    /// 构造调度器 — DI 注入所有守卫和拦截器，守卫/拦截器顺序均取自 profile 消费点。
     /// <para>TASK100：顺序不再由 <c>orders.yaml</c> 的序号换算，而由
-    /// <c>profiles/*.yaml</c> 的 <c>command-guard-chain</c> 消费点声明（priority 降序）。
+    /// <c>profiles/*.yaml</c> 的 <c>command-guard-chain</c> / <c>command-interceptor-chain</c> 消费点声明（priority 降序）。
     /// profile 缺失时退回实现自带的 Priority（单测/无宿主场景）；
-    /// 声明了但实现缺失 → 构造即抛异常，绝不静默漏掉一条守卫。</para>
+    /// 声明了但实现缺失 → 构造即抛异常，绝不静默漏掉一条守卫/拦截器。</para>
     /// </summary>
     /// <param name="guards">守卫集合(DI 自动收集所有 <see cref="ICommandGuard"/> 实现)</param>
     /// <param name="interceptors">拦截器集合(DI 自动收集所有 <see cref="ICommandInterceptor"/> 实现)</param>
     /// <param name="logger">日志器(可选)</param>
-    /// <param name="profiles">Profile 管理器(可选) — 提供守卫链顺序声明</param>
+    /// <param name="profiles">Profile 管理器(可选) — 提供守卫链与拦截器链顺序声明</param>
     public CommandInterceptionDispatcher(
         IEnumerable<ICommandGuard> guards,
         IEnumerable<ICommandInterceptor> interceptors,
@@ -53,7 +56,8 @@ public sealed partial class CommandInterceptionDispatcher : ServiceEntity {
         JoinCode.Abstractions.Composition.IProfileManager? profiles = null) {
         _guards = JoinCode.Abstractions.Composition.NodeChainOrder.Order(
             guards, profiles, GuardConsumerId, static g => g.Name, static g => g.Priority, "命令守卫");
-        _interceptors = interceptors.OrderByDescending(static i => i.Priority).ToArray();
+        _interceptors = JoinCode.Abstractions.Composition.NodeChainOrder.Order(
+            interceptors, profiles, InterceptorConsumerId, static i => i.Name, static i => i.Priority, "命令拦截器");
         _logger = logger;
         // 打点：把实际装配顺序打出来 —— 守卫链的先后直接决定谁能先拒绝命令，
         // 顺序只存在于 profile 里，日志是唯一的现实核对口。

@@ -284,70 +284,84 @@ public static partial class SecurityPatterns {
     }
 
     /// <summary>
-    /// 检测可疑的 Windows 路径模式
-    /// 对齐 TS: hasSuspiciousWindowsPathPattern — 防御路径注入攻击
-    /// 包括: NTFS ADS、8.3短名、长路径前缀、尾部点/空格、DOS设备名、三点路径
+    /// 检测可疑的 Windows 路径模式（bool 兼容包装 — 不关心规则 id）。
     /// </summary>
-    public static bool HasSuspiciousWindowsPathPattern(string path) {
+    public static bool HasSuspiciousWindowsPathPattern(string path)
+        => TryMatchSuspiciousWindowsPath(path, out _);
+
+    /// <summary>
+    /// 检测可疑的 Windows 路径模式并返回命中的规则 id。
+    /// 规则来自 <c>security_patterns.yml</c> 的 <c>windows_path_rules</c>（声明顺序 = 优先级）：
+    /// NTFS ADS、8.3 短名、长路径前缀、尾部点/空格、DOS 设备名、三点路径。
+    /// </summary>
+    /// <param name="path">待检查路径。</param>
+    /// <param name="ruleId">命中规则 id；未命中为 null。</param>
+    /// <returns>命中返回 true。</returns>
+    public static bool TryMatchSuspiciousWindowsPath(string path, [NotNullWhen(true)] out string? ruleId) {
+        ruleId = null;
         if (string.IsNullOrWhiteSpace(path))
             return false;
 
-        // NTFS 备用数据流 (ADS): 跳过前2个字符以忽略驱动器号 (C:)
-        // 示例: file.txt::$DATA, .bashrc:hidden, settings.json:stream
-        if (path.Length < 2) return false;
-        var colonIndex = path.IndexOf(':', 2);
-        if (colonIndex != -1)
-            return true;
+        // 保持旧行为：单字符路径直接判安全（同时避免 IndexOf(':', startIndex) 越界）
+        if (path.Length < 2)
+            return false;
 
-        // 8.3 短文件名: ~后跟数字
-        // 示例: GIT~1, CLAUDE~1, SETTIN~1.JSON
-        if (ShortNameRegex().IsMatch(path))
-            return true;
-
-        // 长路径前缀 (\\?\ 和 \\.\)
-        // 示例: \\?\C:\Users\..., \\.\C:\...
-        if (path.StartsWith(@"\\?\", StringComparison.Ordinal)
-            || path.StartsWith(@"\\.\", StringComparison.Ordinal)
-            || path.StartsWith("//?/", StringComparison.Ordinal)
-            || path.StartsWith("//./", StringComparison.Ordinal))
-            return true;
-
-        // 尾部点或空格: Windows 在路径解析时会剥离
-        // 示例: .git., .claude , .bashrc...
-        if (TrailingDotOrSpaceRegex().IsMatch(path))
-            return true;
-
-        // DOS 设备名: Windows 将其视为特殊设备
-        // 示例: .git.CON, settings.json.PRN, .bashrc.AUX
-        // 委托 RetainedDeviceNames（唯一数据源）
-        if (RetainedDeviceNames.FindInPathOrExtension(path))
-            return true;
-
-        // 三个或更多连续点作为路径组件
-        // 示例: .../file.txt, path/.../file
-        if (ThreeDotsRegex().IsMatch(path))
-            return true;
+        foreach (var rule in WindowsPathRuleRuntimes) {
+            if (MatchesWindowsPathRule(rule, path)) {
+                ruleId = rule.Id;
+                return true;
+            }
+        }
 
         return false;
     }
 
-    /// <summary>
-    /// 8.3 短文件名正则 (~后跟数字)
-    /// </summary>
-    [GeneratedRegex(@"~\d", RegexOptions.Compiled)]
-    private static partial Regex ShortNameRegex();
+    private sealed record WindowsPathRuleRuntime(
+        string Id,
+        WindowsPathRuleKind Kind,
+        int MinPrefix,
+        Regex? Pattern,
+        string[]? Prefixes);
 
-    /// <summary>
-    /// 尾部点或空格正则
-    /// </summary>
-    [GeneratedRegex(@"[.\s]+$", RegexOptions.Compiled)]
-    private static partial Regex TrailingDotOrSpaceRegex();
+    private static readonly WindowsPathRuleRuntime[] WindowsPathRuleRuntimes = BuildWindowsPathRuleRuntimes();
 
-    /// <summary>
-    /// 三点路径正则 (路径分隔符之间的3+个点)
-    /// </summary>
-    [GeneratedRegex(@"(^|/|\\)\.{3,}(/|\\|$)", RegexOptions.Compiled)]
-    private static partial Regex ThreeDotsRegex();
+    private static WindowsPathRuleRuntime[] BuildWindowsPathRuleRuntimes() {
+        var timeout = FeatureFlagCatalog.GetTimeSpan("SecurityPatternsData.RegexTimeoutMs");
+        var rules = SecurityPatternsData.Default.WindowsPathRules;
+        var result = new WindowsPathRuleRuntime[rules.Length];
+        for (var i = 0; i < rules.Length; i++) {
+            var rule = rules[i];
+            var regex = rule.Kind == WindowsPathRuleKind.Regex
+                ? new Regex(
+                    rule.Pattern ?? throw new InvalidOperationException($"windows_path_rules.{rule.Id}.pattern 缺失"),
+                    RegexOptions.Compiled,
+                    timeout)
+                : null;
+            result[i] = new WindowsPathRuleRuntime(rule.Id, rule.Kind, rule.MinPrefix, regex, rule.Prefixes);
+        }
+        return result;
+    }
+
+    private static bool MatchesWindowsPathRule(WindowsPathRuleRuntime rule, string path) {
+        switch (rule.Kind) {
+            case WindowsPathRuleKind.ColonAfterDrive:
+                return path.Length >= rule.MinPrefix && path.IndexOf(':', rule.MinPrefix) != -1;
+            case WindowsPathRuleKind.Regex:
+                return rule.Pattern is not null && rule.Pattern.IsMatch(path);
+            case WindowsPathRuleKind.Prefixes:
+                if (rule.Prefixes is null)
+                    return false;
+                foreach (var prefix in rule.Prefixes) {
+                    if (path.StartsWith(prefix, StringComparison.Ordinal))
+                        return true;
+                }
+                return false;
+            case WindowsPathRuleKind.DosDeviceName:
+                return RetainedDeviceNames.FindInPathOrExtension(path);
+            default:
+                return false;
+        }
+    }
 
     /// <summary>
     /// 判断文件是否为凭据文件（credentials.json、auth.json 等）

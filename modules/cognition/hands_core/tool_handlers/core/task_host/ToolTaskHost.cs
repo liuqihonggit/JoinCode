@@ -13,21 +13,24 @@ public sealed class ToolTaskHost : IToolTaskHost {
     private readonly IActiveRuntimeClock? _runtimeClock;
     private readonly ILogger<ToolTaskHost>? _logger;
     private readonly IToolTaskRetryPolicy? _retryPolicy;
+    private readonly IToolRetryLedger? _ledger;
 
     /// <summary>构造函数。</summary>
     /// <param name="clock">时钟服务 — 测试可控。</param>
     /// <param name="logger">日志；可空（独立宿主）。</param>
     /// <param name="runtimeClock">活跃运行时时钟（ADR 0177 — 展示活跃耗时并单列睡眠/挂起；可空则退回墙钟口径）。</param>
     /// <param name="retryPolicy">托管重试策略（DSG064）；可空 = 不重试（未装配时退回现状行为）。</param>
+    /// <param name="ledger">重试失败台账（DSG064 P7）；可空 = 不给建议文本。</param>
     public ToolTaskHost(
         IClockService clock, ILogger<ToolTaskHost>? logger = null, IActiveRuntimeClock? runtimeClock = null,
-        IToolTaskRetryPolicy? retryPolicy = null) {
+        IToolTaskRetryPolicy? retryPolicy = null, IToolRetryLedger? ledger = null) {
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _logger = logger;
         _runtimeClock = runtimeClock;
         _retryPolicy = retryPolicy;
+        _ledger = ledger;
         if (retryPolicy is not null) {
-            Diag.WriteLine($"[TOOL-RETRY] enabled={JccFeatureFlags.ToolTransientRetryEnabled} policy={retryPolicy.GetType().Name} maxAttempts={retryPolicy.MaxAttempts}");
+            Diag.WriteLine($"[TOOL-RETRY] enabled={JccFeatureFlags.ToolTransientRetryEnabled} policy={retryPolicy.GetType().Name} maxAttempts={retryPolicy.MaxAttempts} ledger={ledger?.GetType().Name ?? "none"}");
         }
     }
 
@@ -56,7 +59,8 @@ public sealed class ToolTaskHost : IToolTaskHost {
     private ToolTaskHandle Launch(
         ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute, int attempt, string? retriedFrom) {
         var taskId = "tooltask-" + Guid.NewGuid().ToString("N")[..12];
-        var entry = new ToolTaskEntry(taskId, options, _clock.GetUtcNow(), _runtimeClock, attempt, retriedFrom) {
+        var retryMaxAttempts = _retryPolicy?.EffectiveMaxAttempts(options) ?? 1;
+        var entry = new ToolTaskEntry(taskId, options, _clock.GetUtcNow(), _runtimeClock, attempt, retriedFrom, retryMaxAttempts) {
             Execute = execute,
         };
         _tasks[taskId] = entry;
@@ -158,6 +162,10 @@ public sealed class ToolTaskHost : IToolTaskHost {
             entry.ClearNextRetry();
             if (!entry.Complete(outcome, _clock.GetUtcNow()))
                 return BuildTerminalResult(entry.ToolName, "已取消", isError: true);
+            if (outcome.IsError)
+                _logger?.LogWarning("[ToolTaskHost] {TaskId} {Tool} 终态失败（重试上限 {MaxAttempts}）", entry.TaskId, entry.ToolName, entry.RetryMaxAttempts);
+            else
+                _ledger?.RecordSuccess(entry.WaitKey, entry.ToolName);
             if (entry.HasRetried && !outcome.IsError)
                 BackgroundEventMetrics.RecordTransientRetrySucceeded();
             return outcome;
@@ -171,21 +179,23 @@ public sealed class ToolTaskHost : IToolTaskHost {
         ToolTaskEntry entry, ToolResult outcome, long activeAnchorMs, CancellationToken token, IToolTaskRetryPolicy policy) {
         var lastError = ExtractRetryError(outcome);
         var activeElapsed = ActiveElapsedSince(entry.StartedAt, activeAnchorMs);
-        if (policy.BudgetExhausted(entry.Attempt, activeElapsed)) {
+        if (policy.BudgetExhausted(entry.Options, entry.Attempt, activeElapsed)) {
             BackgroundEventMetrics.RecordTransientRetryExhausted();
-            return (RetryStep.Exhausted, BuildRetryExhaustedResult(entry.ToolName, entry.Attempt, outcome, lastError));
+            _ledger?.RecordRetryExhausted(entry.WaitKey, entry.ToolName, entry.Attempt, lastError);
+            return (RetryStep.Exhausted, BuildRetryExhaustedResult(entry, outcome, lastError));
         }
 
         var delay = policy.NextDelay(entry.Attempt);
         var failedAttempt = entry.Attempt;
+        _ledger?.RecordTransientFailure(entry.WaitKey, entry.ToolName, outcome.ErrorCode ?? "transient");
         entry.MarkRetry(lastError, _clock.GetUtcNow() + delay);
         entry.IncrementAttempt();
         BackgroundEventMetrics.RecordTransientRetry();
         _logger?.LogWarning(
             "[ToolTaskHost] {TaskId} {Tool} 第 {Attempt} 次尝试瞬态失败（{Error}），{DelayMs}ms 后重试（最多 {MaxAttempts} 次）",
-            entry.TaskId, entry.ToolName, failedAttempt, lastError, (int)delay.TotalMilliseconds, policy.MaxAttempts);
+            entry.TaskId, entry.ToolName, failedAttempt, lastError, (int)delay.TotalMilliseconds, entry.RetryMaxAttempts);
         Diag.WriteLine(
-            $"[TOOL-RETRY] task={entry.TaskId} tool={entry.ToolName} attempt={failedAttempt} error={lastError} next={entry.Attempt} delayMs={(int)delay.TotalMilliseconds}");
+            $"[TOOL-RETRY] task={entry.TaskId} tool={entry.ToolName} attempt={failedAttempt} error={lastError} next={entry.Attempt} max={entry.RetryMaxAttempts} delayMs={(int)delay.TotalMilliseconds}");
         try {
             await Task.Delay(delay, token).ConfigureAwait(false);
         } catch (OperationCanceledException) when (token.IsCancellationRequested) {
@@ -217,10 +227,14 @@ public sealed class ToolTaskHost : IToolTaskHost {
         return message.Length <= 160 ? message : message[..160] + "…";
     }
 
-    private static ToolResult BuildRetryExhaustedResult(string toolName, int attempts, ToolResult lastResult, string lastError) {
+    private ToolResult BuildRetryExhaustedResult(ToolTaskEntry entry, ToolResult lastResult, string lastError) {
+        var attempts = entry.Attempt;
         var retried = Math.Max(0, attempts - 1);
-        var prefix = $"工具 '{toolName}' 已尝试 {attempts} 次（自动重试 {retried} 次）仍失败：{lastError}\n"
+        var prefix = $"工具 '{entry.ToolName}' 已尝试 {attempts} 次（自动重试 {retried} 次）仍失败：{lastError}\n"
             + "不要原样重发同一调用；先看最后错误判断原因，必要时换只读工具确认状态后再决定下一步。\n";
+        var advice = _ledger?.TryGetAdvice(entry.WaitKey, entry.ToolName, out var found) == true ? found.Text : null;
+        if (advice is not null)
+            prefix += $"建议：{advice}\n";
         var content = new List<ToolContent> {
             new() { Type = ToolContentType.Text, Text = prefix + lastResult.GetFirstText() }
         };
@@ -257,9 +271,10 @@ internal sealed class ToolTaskEntry {
     /// <param name="runtimeClock">活跃时钟（可空 — 空时退回墙钟口径）。</param>
     /// <param name="attempt">第几次尝试（首次=1）。</param>
     /// <param name="retriedFrom">由哪个任务句柄重启而来；首次为 null。</param>
+    /// <param name="retryMaxAttempts">本次调用生效的最大尝试次数（含首次；1=不自动重试，DSG064 协议出参）。</param>
     public ToolTaskEntry(
         string taskId, ToolTaskStartOptions options, DateTimeOffset startedAt,
-        IActiveRuntimeClock? runtimeClock = null, int attempt = 1, string? retriedFrom = null) {
+        IActiveRuntimeClock? runtimeClock = null, int attempt = 1, string? retriedFrom = null, int retryMaxAttempts = 1) {
         TaskId = taskId;
         ToolName = options.ToolName;
         GroupId = options.GroupId;
@@ -269,6 +284,7 @@ internal sealed class ToolTaskEntry {
         StartedAt = startedAt;
         Options = options;
         _attempt = attempt;
+        RetryMaxAttempts = Math.Max(1, retryMaxAttempts);
         RetriedFrom = retriedFrom;
         _runtimeClock = runtimeClock;
         _activeAnchorMs = runtimeClock is null ? 0 : (long)runtimeClock.Active.TotalMilliseconds;
@@ -287,6 +303,9 @@ internal sealed class ToolTaskEntry {
 
     /// <summary>第几次尝试（首次=1；看门狗重启 / 托管瞬态重试后递增）。</summary>
     public int Attempt => Volatile.Read(ref _attempt);
+
+    /// <summary>本次调用生效的最大尝试次数（含首次；1=不自动重试）。</summary>
+    public int RetryMaxAttempts { get; }
 
     /// <summary>托管瞬态重试：进入下一次尝试前递增尝试序号（DSG064）。</summary>
     public void IncrementAttempt() => Interlocked.Increment(ref _attempt);
@@ -442,6 +461,7 @@ internal sealed class ToolTaskEntry {
             ProgressMessage = Volatile.Read(ref _lastProgressMessage),
             LastProgress = Volatile.Read(ref _lastProgress),
             Attempt = Attempt,
+            RetryMaxAttempts = RetryMaxAttempts,
             LastRetryError = Volatile.Read(ref _lastRetryError),
             NextRetryAt = Interlocked.Read(ref _nextRetryAtTicks) is var retryTicks && retryTicks > 0
                 ? new DateTimeOffset(retryTicks, TimeSpan.Zero)

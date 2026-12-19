@@ -557,3 +557,45 @@ parameters:
     fail_safe: true
     group: tools
     description: "单任务瞬态重试总时限（活跃时长，毫秒；DSG064）"
+  - key: ToolTaskRetry.MaxOverrideAttempts
+    env: JCC_PARAM_TOOL_TASK_RETRY_MAX_OVERRIDE_ATTEMPTS
+    type: int
+    default: 10
+    fail_safe: true
+    group: tools
+    description: "协议控制键 _retry_max_attempts 允许设置的最大尝试次数上限（DSG064 工具调用协议 v1）"
+  - key: ToolTaskRetry.LedgerWindowMs
+    env: JCC_PARAM_TOOL_TASK_RETRY_LEDGER_WINDOW_MS
+    type: int
+    default: 600000
+    fail_safe: true
+    group: tools
+    description: "失败台账建议的时间窗口（毫秒；窗口内失败才给重试建议，DSG064 P7）"
+  - key: ToolTaskRetry.LedgerMaxEntries
+    env: JCC_PARAM_TOOL_TASK_RETRY_LEDGER_MAX_ENTRIES
+    type: int
+    default: 256
+    fail_safe: true
+    group: tools
+    description: "失败台账最大条目数（超出先清过期再淘汰最旧，DSG064 P7）"
+  - key: GhCiFailureLogs.MaxJobs
+    env: JCC_PARAM_GH_CI_FAILURE_LOGS_MAX_JOBS
+    type: int
+    default: 6
+    fail_safe: true
+    group: tools
+    description: "CI 失败日志自动落盘最多处理的失败 job 数（DSG064 P8）"
+  - key: GhCiFailureLogs.MaxConcurrency
+    env: JCC_PARAM_GH_CI_FAILURE_LOGS_MAX_CONCURRENCY
+    type: int
+    default: 4
+    fail_safe: true
+    group: tools
+    description: "CI 失败日志并行下载并发数（DSG064 P8）"
+  - key: GhCiFailureLogs.MaxBytesPerJob
+    env: JCC_PARAM_GH_CI_FAILURE_LOGS_MAX_BYTES_PER_JOB
+    type: int
+    default: 5242880
+    fail_safe: true
+    group: tools
+    description: "单个失败 job 日志落盘最大字节数（超出截断并标注，DSG064 P8）"

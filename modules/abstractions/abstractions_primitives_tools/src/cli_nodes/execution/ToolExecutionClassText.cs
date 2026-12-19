@@ -60,7 +60,17 @@ public static class ToolExecutionClassText {
     /// <param name="resolution">执行语义解析结果。</param>
     /// <returns>形如 <c>\n执行位：bounded 2m｜…\n重试：…</c>。</returns>
     public static string DescriptionSuffix(ToolExecutionResolution resolution) =>
-        "\n执行位：" + ModelLabel(resolution) + "\n重试：" + RetryLabel(resolution) + AllBackgroundHint();
+        "\n执行位：" + ModelLabel(resolution) + "\n重试：" + RetryLabel(resolution)
+        + (resolution.Retry == ToolRetryPolicy.Transient ? "\n可控：" + RetryControlHint : string.Empty)
+        + AllBackgroundHint();
+
+    /// <summary>
+    /// 协议控制键速查（DSG064 工具调用协议 v1）— L1/L2/L3 共用同一措辞，避免各工具自说自话。
+    /// </summary>
+    public static string RetryControlHint =>
+        "可加控制参数 _retry=\"none\" 关闭本次自动重试，"
+        + $"或 _retry_max_attempts=1~{Math.Max(1, FeatureFlagCatalog.GetInt("ToolTaskRetry.MaxOverrideAttempts"))} 调整本次尝试上限"
+        + "（控制键由协议层剥离，不会传给工具）";
 
     /// <summary>
     /// 托管重试说明（DSG064 L1）— 与 <c>tool_execution.yaml</c> 的 <c>retry</c> 字段同源：不让模型猜"会不会自动重试"。

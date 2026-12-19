@@ -70,6 +70,9 @@ public enum JccFeatureFlag {
     /// <summary>工具瞬态失败托管重试（<c>JCC_TOOL_TRANSIENT_RETRY</c>，未设置=启用；DSG064，关闭退回瞬态即终态）。</summary>
     ToolTransientRetry,
 
+    /// <summary>CI 失败日志自动并行落盘（<c>JCC_GH_CI_FAILURE_LOGS</c>，未设置=启用；DSG064 P8）。</summary>
+    GhCiFailureLogs,
+
 }
 
 /// <summary>
@@ -143,6 +146,9 @@ public static class JccFeatureFlags {
 
     /// <summary>工具瞬态失败托管重试启用（默认启用，显式假值才关闭；DSG064）。</summary>
     public static bool ToolTransientRetryEnabled => IsEnabled(JccFeatureFlag.ToolTransientRetry);
+
+    /// <summary>CI 失败日志自动并行落盘启用（默认启用，显式假值才关闭；DSG064 P8）。</summary>
+    public static bool GhCiFailureLogsEnabled => IsEnabled(JccFeatureFlag.GhCiFailureLogs);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

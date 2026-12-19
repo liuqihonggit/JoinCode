@@ -15,14 +15,21 @@ public sealed class ToolTaskHostRetryTests {
         public TimeSpan Delay { get; init; } = TimeSpan.FromMilliseconds(5);
         public string? LastCheckedTool { get; private set; }
 
+        public int EffectiveMaxAttempts(ToolTaskStartOptions options) {
+            if (options?.Retry?.EffectiveMaxAttempts is int overridden) return overridden;
+            return MaxAttempts;
+        }
+
         public bool ShouldRetry(ToolTaskStartOptions options, ToolResult result) {
             LastCheckedTool = options.ToolName;
+            if (options.Retry?.Disabled == true) return false;
             return result.IsError && ToolErrorCodes.IsTransient(result.ErrorCode);
         }
 
         public TimeSpan NextDelay(int attempt) => Delay;
 
-        public bool BudgetExhausted(int attempt, TimeSpan activeElapsed) => attempt >= MaxAttempts;
+        public bool BudgetExhausted(ToolTaskStartOptions options, int attempt, TimeSpan activeElapsed) =>
+            attempt >= EffectiveMaxAttempts(options);
     }
 
     [Fact]
@@ -221,6 +228,74 @@ public sealed class ToolTaskHostRetryTests {
         Assert.Equal(before.TransientRetryExhausted + 1, after.TransientRetryExhausted);
         Assert.Equal(before.TransientRetrySucceeded, after.TransientRetrySucceeded);
     }
+
+    /// <summary>DSG064 P6 — `_retry="none"` 本次关闭自动重试：瞬态失败首次即终态，max=1。</summary>
+    [Fact]
+    public async Task RetryDisabledByCaller_StopsAfterFirstAttempt() {
+        var policy = new ScriptedRetryPolicy();
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService(), retryPolicy: policy);
+        var attempts = 0;
+
+        var handle = host.Start(
+            new ToolTaskStartOptions("gh_run_wait", "github", "session-a", Retry: new ToolRetryOverride(Disabled: true)),
+            _ => Task.FromResult(Interlocked.Increment(ref attempts) == 1 ? Transient() : Text("ok")));
+
+        var result = await handle.Completion;
+
+        Assert.True(result.IsError);
+        Assert.Equal(1, attempts);
+        var snapshot = Assert.IsType<ToolTaskSnapshot>(host.TryGet(handle.TaskId));
+        Assert.Equal(1, snapshot.RetryMaxAttempts);
+    }
+
+    /// <summary>DSG064 P6 — `_retry_max_attempts=5` 提高本次上限：重试到第 5 次，快照 max=5。</summary>
+    [Fact]
+    public async Task RetryMaxAttemptsOverride_RaisesAttemptCapForThisCall() {
+        var policy = new ScriptedRetryPolicy { MaxAttempts = 3 };
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService(), retryPolicy: policy);
+        var attempts = 0;
+
+        var handle = host.Start(
+            new ToolTaskStartOptions("gh_run_wait", "github", "session-a", Retry: new ToolRetryOverride(MaxAttempts: 5)),
+            _ => Task.FromResult(Interlocked.Increment(ref attempts) == 5 ? Text("ok") : Transient()));
+
+        var result = await handle.Completion;
+
+        Assert.False(result.IsError);
+        Assert.Equal(5, attempts);
+        var snapshot = Assert.IsType<ToolTaskSnapshot>(host.TryGet(handle.TaskId));
+        Assert.Equal(5, snapshot.Attempt);
+        Assert.Equal(5, snapshot.RetryMaxAttempts);
+    }
+
+    /// <summary>DSG064 P7 — 耗尽后写台账，耗尽文案附「建议」行；成功清账后不再给建议。</summary>
+    [Fact]
+    public async Task RetryExhausted_RecordsLedger_AndSuggestsNextCall() {
+        var policy = new ScriptedRetryPolicy { MaxAttempts = 2 };
+        var ledger = new Tools.Handlers.ToolRetryLedger();
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService(), retryPolicy: policy, ledger: ledger);
+        const string waitKey = "gh_run_wait:o/r:1";
+
+        var handle = host.Start(
+            new ToolTaskStartOptions("gh_run_wait", "github", "session-a", WaitKey: waitKey),
+            _ => Task.FromResult(Transient("HTTP 502")));
+
+        var result = await handle.Completion;
+
+        Assert.True(result.IsError);
+        Assert.Contains("建议：", result.GetFirstText(), StringComparison.Ordinal);
+        Assert.Contains("_retry_max_attempts=5", result.GetFirstText(), StringComparison.Ordinal);
+        Assert.True(ledger.TryGetAdvice(waitKey, "gh_run_wait", out var advice));
+        Assert.Equal(1, advice.RecentExhausted);
+        Assert.Equal(2, advice.LastAttempts);
+
+        var retryHandle = host.Start(
+            new ToolTaskStartOptions("gh_run_wait", "github", "session-a", WaitKey: waitKey),
+            _ => Task.FromResult(Text("ok")));
+        await retryHandle.Completion;
+
+        Assert.False(ledger.TryGetAdvice(waitKey, "gh_run_wait", out _));
+    }
 }
 
 /// <summary>
@@ -275,11 +350,39 @@ public sealed class ToolTaskRetryPolicyTests {
     [Fact]
     public void BudgetExhausted_ByAttempts_AndByActiveElapsed() {
         var policy = new ToolTaskRetryPolicy();
+        var options = new ToolTaskStartOptions("gh_run_wait", "github", "s");
 
         policy.MaxAttempts.Should().Be(3);
-        policy.BudgetExhausted(1, TimeSpan.Zero).Should().BeFalse();
-        policy.BudgetExhausted(2, TimeSpan.Zero).Should().BeFalse();
-        policy.BudgetExhausted(3, TimeSpan.Zero).Should().BeTrue();
-        policy.BudgetExhausted(1, TimeSpan.FromMinutes(5)).Should().BeTrue();
+        policy.BudgetExhausted(options, 1, TimeSpan.Zero).Should().BeFalse();
+        policy.BudgetExhausted(options, 2, TimeSpan.Zero).Should().BeFalse();
+        policy.BudgetExhausted(options, 3, TimeSpan.Zero).Should().BeTrue();
+        policy.BudgetExhausted(options, 1, TimeSpan.FromMinutes(5)).Should().BeTrue();
+    }
+
+    /// <summary>DSG064 P6 — 协议控制键覆盖：_retry="none" → max=1；_retry_max_attempts=5 → max=5；越上限 clamp 到 10；未声明工具仍为 1。</summary>
+    [Fact]
+    public void EffectiveMaxAttempts_HonorsCallerOverride() {
+        var policy = new ToolTaskRetryPolicy();
+        var normal = new ToolTaskStartOptions("gh_run_wait", "github", "s");
+        var disabled = new ToolTaskStartOptions("gh_run_wait", "github", "s", Retry: new ToolRetryOverride(Disabled: true));
+        var raised = new ToolTaskStartOptions("gh_run_wait", "github", "s", Retry: new ToolRetryOverride(MaxAttempts: 5));
+        var absurd = new ToolTaskStartOptions("gh_run_wait", "github", "s", Retry: new ToolRetryOverride(MaxAttempts: 99));
+        var undeclared = new ToolTaskStartOptions("shell_bash", "shell", "s", Retry: new ToolRetryOverride(MaxAttempts: 5));
+
+        policy.EffectiveMaxAttempts(normal).Should().Be(3);
+        policy.EffectiveMaxAttempts(disabled).Should().Be(1);
+        policy.EffectiveMaxAttempts(raised).Should().Be(5);
+        policy.EffectiveMaxAttempts(absurd).Should().Be(10);
+        policy.EffectiveMaxAttempts(undeclared).Should().Be(1);
+    }
+
+    /// <summary>DSG064 P6 — `_retry="none"` 时 ShouldRetry 必须为 false（即使错误码瞬态且工具已声明）。</summary>
+    [Fact]
+    public void ShouldRetry_WhenCallerDisabled_IsFalse() {
+        var policy = new ToolTaskRetryPolicy();
+        var options = new ToolTaskStartOptions("gh_run_wait", "github", "s", Retry: new ToolRetryOverride(Disabled: true));
+
+        policy.ShouldRetry(options, ErrorWith(ToolErrorCode.UpstreamTransient)).Should().BeFalse();
+        policy.ShouldRetry(new ToolTaskStartOptions("gh_run_wait", "github", "s"), ErrorWith(ToolErrorCode.UpstreamTransient)).Should().BeTrue();
     }
 }

@@ -150,8 +150,8 @@ public sealed class ToolTaskToolHandlers {
                 .Append("  ").Append(ToolTaskStatusWords.Elapsed(task.Elapsed));
             if (task.Status == ToolTaskStatus.Failed && task.Error is not null)
                 text.Append("  ").Append(task.Error);
-            if (task.Attempt > 1 || task.LastRetryError is not null) {
-                text.Append("  attempt=").Append(task.Attempt);
+            if (task.Attempt > 1 || task.LastRetryError is not null || task.RetryMaxAttempts > 1) {
+                text.Append("  attempt=").Append(AttemptText(task));
                 if (task.LastRetryError is not null)
                     text.Append("  last_retry_error=").Append(task.LastRetryError);
                 if (task.NextRetryAt is { } nextRetry)
@@ -204,8 +204,12 @@ public sealed class ToolTaskToolHandlers {
             return string.Empty;
         var error = string.IsNullOrWhiteSpace(snapshot.LastRetryError) ? "未知错误" : snapshot.LastRetryError;
         var waiting = snapshot.NextRetryAt is null ? string.Empty : "，正在按退避等待下一次尝试";
-        return $"重试：第 {snapshot.Attempt} 次尝试{waiting}（上次瞬态失败：{error}）。瞬态失败由托管层自动重试，任务保持运行；终态前不要重发同一调用，也不要用 tool_task_cancel 取消重试中的任务。\n";
+        return $"重试：第 {AttemptText(snapshot)} 次尝试{waiting}（上次瞬态失败：{error}）。瞬态失败由托管层自动重试，任务保持运行；终态前不要重发同一调用，也不要用 tool_task_cancel 取消重试中的任务。\n";
     }
+
+    /// <summary>尝试次数展示（DSG064 协议出参）— 可重试工具写成 <c>attempt/max</c>，不重试的工具只写 <c>attempt</c>。</summary>
+    private static string AttemptText(ToolTaskSnapshot snapshot) =>
+        snapshot.RetryMaxAttempts > 1 ? $"{snapshot.Attempt}/{snapshot.RetryMaxAttempts}" : snapshot.Attempt.ToString();
 
     private void AppendWatchdogBrief(StringBuilder text, string taskId) {
         if (_watchdog?.TryGetStatus(taskId) is not { } status)

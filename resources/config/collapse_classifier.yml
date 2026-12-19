@@ -1,0 +1,53 @@
+# MCP 结果折叠分类器 — 阈值、优先级、模式、文案与规则顺序单一数据源。
+schema_version: 1
+thresholds:
+  short_text: 200
+  long_text: 2000
+  list_item: 10
+  line_count: 30
+  short_text_max_lines: 5
+  code_block_collapse: 500
+  code_block_min_ratio: 0.3
+  preview_text_short: 100
+  preview_text_medium: 150
+  image_collapse_max_bytes: 1048576
+priorities:
+  error: 100
+  image: 90
+  binary: 85
+  json: 80
+  code_block: 70
+  table: 60
+  list: 50
+  long_text: 40
+  short_text_medium: 20
+  short_text: 10
+  none: 0
+patterns:
+  code_block: '```[\s\S]*?```|`[^`]+`'
+  table: '\|[^\r\n]+\|\r?\n\|[-:\s|]+\|\r?\n(?:\|[^\r\n]+\|\r?\n?)+'
+  list: '^(\s*[-*+]\s+|\s*\d+\.\s+)'
+  list_multiline: true
+templates:
+  error_title: 错误信息
+  json_title: JSON 数据
+  code_block_title: 代码块
+  table_title: 表格数据
+  list_title: "列表 ({count} 项)"
+  long_text_title: "长文本 ({length} 字符, {lineCount} 行)"
+  image_title: "图像数据 ({size})"
+  image_preview: "[{mime}] {size}"
+  binary_title: "二进制数据 ({size})"
+  binary_preview: "{size}"
+chains:
+  classify:
+    - error
+    - image
+    - binary
+    - json
+    - code-block
+    - table
+    - list
+    - long-text
+    - short-text
+    - none

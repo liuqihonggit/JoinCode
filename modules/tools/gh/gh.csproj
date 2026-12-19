@@ -56,5 +56,6 @@
   <!-- jcc gh 子命令别名/子分组数据 — 运行时只读，改 yml 不需要改代码 -->
   <ItemGroup>
     <EmbeddedResource Include="$(RepoRoot)resources/tools/gh_cli.yml" LogicalName="JoinCode.Gh.gh_cli.yml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/config/run_view_modes.yml" LogicalName="JoinCode.Gh.run_view_modes.yml" />
   </ItemGroup>
 </Project>

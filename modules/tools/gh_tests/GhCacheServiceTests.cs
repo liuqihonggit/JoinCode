@@ -481,33 +481,33 @@ public sealed class GhCacheServiceTest {
         await svc.DeleteAsync(SampleLog, CancellationToken.None);
     }
 
-    // === JobLogCacheKey 辅助方法(GhCacheService 间接使用) ===
+    // === JobLogCacheRecord 解码(GhCacheService 写入的记录可被编解码器读取) ===
 
     [Fact]
-    public async Task JobLogCacheKey_TryExtractExpiry_ValidCached_Returns7DayExpiry() {
+    public async Task JobLogCacheRecord_TryReadExpiry_ValidCached_Returns7DayExpiry() {
         var (svc, _) = CreateService();
         var before = DateTime.UtcNow;
         await svc.WriteJobLogAsync(1, 2, SampleLog, CancellationToken.None);
         var cached = await svc.TryGetJobLogAsync(1, CancellationToken.None);
         cached.Should().NotBeNull();
-        // TryExtractExpiry 从 value 第9-16字节读取内层 expiry
-        var expiry = JobLogCacheKey.TryExtractExpiry(cached);
+        // JobLogCacheRecord 统一头部的 expiry 字段布局
+        var expiry = JobLogCacheRecord.TryReadExpiry(cached);
         expiry.Should().NotBeNull();
         (expiry!.Value - before).Should().BeCloseTo(TimeSpan.FromDays(7), TimeSpan.FromSeconds(5));
     }
 
     [Fact]
-    public void JobLogCacheKey_TryExtractExpiry_NullOrShort_ReturnsNull() {
-        JobLogCacheKey.TryExtractExpiry(null).Should().BeNull();
-        JobLogCacheKey.TryExtractExpiry([]).Should().BeNull();
-        JobLogCacheKey.TryExtractExpiry(new byte[15]).Should().BeNull("长度<16 返回 null");
+    public void JobLogCacheRecord_TryReadExpiry_NullOrShort_ReturnsNull() {
+        JobLogCacheRecord.TryReadExpiry(null).Should().BeNull();
+        JobLogCacheRecord.TryReadExpiry([]).Should().BeNull();
+        JobLogCacheRecord.TryReadExpiry(new byte[15]).Should().BeNull("长度<16 返回 null");
     }
 
     [Fact]
-    public void JobLogCacheKey_TryExtractRunId_NullOrShort_ReturnsNull() {
-        JobLogCacheKey.TryExtractRunId(null).Should().BeNull();
-        JobLogCacheKey.TryExtractRunId([]).Should().BeNull();
-        JobLogCacheKey.TryExtractRunId(new byte[15]).Should().BeNull("长度<16 返回 null");
+    public void JobLogCacheRecord_TryReadRunId_NullOrShort_ReturnsNull() {
+        JobLogCacheRecord.TryReadRunId(null).Should().BeNull();
+        JobLogCacheRecord.TryReadRunId([]).Should().BeNull();
+        JobLogCacheRecord.TryReadRunId(new byte[15]).Should().BeNull("长度<16 返回 null");
     }
 
     /// <summary>收集 IAsyncEnumerable 到 List</summary>

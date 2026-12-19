@@ -3,7 +3,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
     /// 统一多 job 日志下载 — 单 job 走缓存,多 job Channel 并行合并(Actor 邮箱模型)
     /// <para>并行时各 job 行交错合并到 Channel,总时间 ≈ max(各 job) 而非 sum</para>
     /// <para>AGENTS.md 死锁处理规范: Actor 邮箱模型(消息传递替代共享锁)</para>
-    /// <para>日志缓存: 复用 IKvStore(LSM-Tree),key=gh:log:{jobId}(纯 jobId),value=[runId(8字节)][日志],首次下载→后续命中</para>
+    /// <para>日志缓存: 复用 IKvStore(LSM-Tree),key=gh:log:{jobId}(纯 jobId),value 经 JobLogCacheRecord 编码,首次下载→后续命中</para>
     /// <para>wantRefresh=true 时跳过缓存读(仍写缓存),用于 rerun 后避免脏数据</para>
     /// </summary>
     public async IAsyncEnumerable<string> DownloadJobsParallelAsync(
@@ -85,7 +85,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
 
     /// <summary>
     /// 获取单个 job 日志 — 优先命中 IKvStore(LSM-Tree)缓存,未命中则下载并写入缓存
-    /// <para>key=gh:log:{jobId}(纯 jobId 不拼接 runId),value=[runId(8字节反查字段)][日志内容(UTF-8)]</para>
+    /// <para>key=gh:log:{jobId}(纯 jobId 不拼接 runId),value 由 JobLogCacheRecord 编码（runId/expiry 头 + UTF-8 日志）</para>
     /// <para>runId 存 value 头部供 TryGetRunIdByJobIdAsync 反查;淘汰时间由 LSM 内置 TTL 管理</para>
     /// <para>CI job 日志只读不可变: 首次写入后不再覆盖,仅 wantRefresh 强制刷新可覆盖</para>
     /// <para>wantRefresh=true 时跳过缓存读(仍写缓存),用于 rerun 后避免脏数据</para>
@@ -93,8 +93,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
     public async IAsyncEnumerable<string> GetOrFetchJobLogsAsync(
         string owner, string repo, string runId, long jobId, bool wantRefresh,
         [EnumeratorCancellation] CancellationToken ct) {
-        var cacheEntry = new JobLogCacheKey(jobId, long.Parse(runId));
-        var cacheKey = cacheEntry.ToCacheKeyBytes();
+        var runIdValue = long.Parse(runId);
         var timer = GhTimingTracker.CurrentTimer.Value;
 
         // 1. 查 LSM 缓存(wantRefresh 时跳过)
@@ -102,10 +101,10 @@ internal sealed partial class GitHubRunLogFilterRunner {
             var t0 = Stopwatch.GetTimestamp();
             var cached = await _cache.TryGetJobLogAsync(jobId, ct).ConfigureAwait(false);
             timer?.AddLsmRead(Stopwatch.GetTimestamp() - t0);
-            if (cached is not null && cached.Length > 16) {
+            if (JobLogCacheRecord.TryDecode(cached, out var record)) {
                 timer?.RecordHit();
                 var t1 = Stopwatch.GetTimestamp();
-                foreach (var line in ParseCachedLines(cached, 16)) yield return line;
+                foreach (var line in ParseCachedLines(record.LogContent)) yield return line;
                 timer?.AddParse(Stopwatch.GetTimestamp() - t1);
                 yield break;
             }
@@ -133,13 +132,13 @@ internal sealed partial class GitHubRunLogFilterRunner {
         // 3. 写入 LSM 缓存(仅完整枚举时写,消费方中途 break 不落截断日志)
         if (completed && _cache.IsAvailable && buffer.WrittenCount > 0) {
             var tWrite = Stopwatch.GetTimestamp();
-            await _cache.WriteJobLogAsync(jobId, cacheEntry.RunId, buffer.WrittenSpan.ToArray(), ct).ConfigureAwait(false);
+            await _cache.WriteJobLogAsync(jobId, runIdValue, buffer.WrittenSpan.ToArray(), ct).ConfigureAwait(false);
             timer?.AddLsmWrite(Stopwatch.GetTimestamp() - tWrite);
         }
     }
 
     /// <summary>
-    /// 从 job 日志缓存反查 runId — key=gh:log:{jobId},value 头 8 字节为 runId(long)
+    /// 从 job 日志缓存反查 runId — key=gh:log:{jobId},value 头 8 字节为 runId(long)（JobLogCacheRecord 解码）
     /// <para>用于从 jobId 反查所属 runId(如告警只存 jobId 时定位 run)</para>
     /// </summary>
     public async Task<long?> TryGetRunIdByJobIdAsync(long jobId, CancellationToken ct) {
@@ -193,7 +192,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
             if (cached is not null) {
                 timer?.RecordHit();
                 var t1 = Stopwatch.GetTimestamp();
-                foreach (var line in ParseCachedLines(cached)) yield return line;
+                foreach (var line in ParseCachedLines(cached.AsMemory())) yield return line;
                 timer?.AddParse(Stopwatch.GetTimestamp() - t1);
                 yield break;
             }
@@ -223,11 +222,10 @@ internal sealed partial class GitHubRunLogFilterRunner {
         }
     }
 
-    /// <summary>解析缓存字节为逐行字符串(跳过空行);offset 跳过 value 头部字段(如 runId 8 字节)</summary>
+    /// <summary>解析缓存字节为逐行字符串(跳过空行) — 调用方传入已去掉头部偏移的日志正文</summary>
     /// <para>直接在 byte 上找换行再逐行解码 — 旧实现先 GetString 出整份 40MB 大串(LOH),再切片复制,
     /// 单次日志读取额外产生 2 倍于日志大小的托管分配。现在只有每行字符串本身</para>
-    private static IEnumerable<string> ParseCachedLines(byte[] cached, int offset = 0) {
-        var memory = cached.AsMemory(offset);
+    private static IEnumerable<string> ParseCachedLines(ReadOnlyMemory<byte> memory) {
         var start = 0;
         while (start < memory.Length) {
             var idx = memory.Span[start..].IndexOf((byte)'\n');

@@ -125,7 +125,7 @@ internal sealed class CacheGitHubApiClient : IGitHubApiClient {
 /// gh 缓存统一服务 — 封装所有 gh 缓存 key 构造 + TTL 策略,避免多处分散注入 IKvStore
 /// <para>三层缓存: API级(gh:api:/gh:graphql:) + 日志级(gh:log:/gh:jobs:/gh:runid:) + 告警级(gh:ci_alert:)</para>
 /// <para>可插拔: 传入 kvStore=null 则不缓存(所有 TryGet 返回 null,Write 为 no-op)</para>
-/// <para>key 构造用 record struct 封装(JobLogCacheKey/PrRunIdCacheKey/ShaRunIdCacheKey),禁止裸字符串拼接</para>
+/// <para>key 构造用 record struct 封装(JobLogCacheKey/PrRunIdCacheKey/ShaRunIdCacheKey),job 日志 value 由 JobLogCacheRecord 编解码</para>
 /// </summary>
 internal interface IGhCacheService {
     // === API 级缓存 ===
@@ -141,11 +141,11 @@ internal interface IGhCacheService {
     Task WriteGraphqlAsync(string body, string responseBody, CancellationToken ct);
 
     // === job 日志缓存 ===
-    /// <summary>尝试读取 job 日志缓存 — 命中返回 value 原始字节([runId(8)][expiry(8)][日志]),未命中返回 null</summary>
+    /// <summary>尝试读取 job 日志缓存 — 命中返回 value 原始字节（布局见 JobLogCacheRecord），未命中返回 null</summary>
     Task<byte[]?> TryGetJobLogAsync(long jobId, CancellationToken ct);
-    /// <summary>写入 job 日志缓存 — key=gh:log:{jobId},value=[runId(8)][expiry(8)][日志],TTL 7天</summary>
+    /// <summary>写入 job 日志缓存 — key=gh:log:{jobId},value 经 JobLogCacheRecord 编码,TTL 7天</summary>
     Task WriteJobLogAsync(long jobId, long runId, byte[] logContent, CancellationToken ct);
-    /// <summary>从 job 日志缓存反查 runId(value 头 8 字节)</summary>
+    /// <summary>从 job 日志缓存反查 runId(value 头 8 字节，经 JobLogCacheRecord 解码)</summary>
     Task<long?> TryGetRunIdByJobIdAsync(long jobId, CancellationToken ct);
 
     // === run 日志缓存 ===
@@ -304,9 +304,8 @@ internal sealed class GhCacheService : IGhCacheService {
     /// <inheritdoc/>
     public async Task WriteJobLogAsync(long jobId, long runId, byte[] logContent, CancellationToken ct) {
         if (_kvStore is null) return;
-        var cacheEntry = new JobLogCacheKey(jobId, runId);
-        var keyBytes = cacheEntry.ToCacheKeyBytes();
-        var valueBytes = cacheEntry.ToValueBytes(logContent, DateTime.UtcNow + LogTtl);
+        var keyBytes = JobLogCacheKey.BuildCacheKey(jobId);
+        var valueBytes = JobLogCacheRecord.Encode(runId, DateTime.UtcNow + LogTtl, logContent);
         try {
             await _kvStore.PutWithTtlAsync(keyBytes, valueBytes, LogTtl, ct).ConfigureAwait(false);
         } catch (Exception ex) {
@@ -320,7 +319,7 @@ internal sealed class GhCacheService : IGhCacheService {
         var keyBytes = JobLogCacheKey.BuildCacheKey(jobId);
         try {
             var cached = await _kvStore.GetWithTtlAndRenewAsync(keyBytes, LogTtl, ct).ConfigureAwait(false);
-            return JobLogCacheKey.TryExtractRunId(cached);
+            return JobLogCacheRecord.TryReadRunId(cached);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "gh job 日志缓存反查 runId 失败 jobId={JobId}", jobId);
             return null;

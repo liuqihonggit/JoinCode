@@ -648,6 +648,56 @@ public sealed class GitHubRunWaitTests {
         result.GetFirstText().Should().Contain("1 失败");
     }
 
+    /// <summary>DSG064 P8 — 失败 run 默认把失败 job 日志并行落盘到工作目录 .jcc/ci-logs/run-{id}/，文案给出绝对路径与 FileRead 提示。</summary>
+    [Fact]
+    public async Task RunWait_Failed_ExportsFailedJobLogsToDisk_AndHintsFileRead() {
+        var fs = new InMemoryFileSystem();
+        var api = new FakeGitHubApiClient();
+        const string workDir = "workspace-ci";
+        const string jobsJson = """{"jobs":[{"id":456,"name":"build linux","status":"completed","conclusion":"failure"},{"id":457,"name":"lint","status":"completed","conclusion":"failure"},{"id":458,"name":"ok","status":"completed","conclusion":"success"}]}""";
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = "{}" });
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"status":"completed","conclusion":"failure"}""" });
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = jobsJson });
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = jobsJson });
+        api.NextLogLines = ["##[error] build failed", "error CS0001: syntax error"];
+        var handler = new GitHubToolHandlers(new FakeDownloader(), fs, api, null, NullLogger<GitHubToolHandlers>.Instance);
+
+        var result = await handler.GhRunWaitAsync(
+            run_id: "1", timeout_seconds: 10, poll_interval_seconds: 1,
+            common: new GitHubCommonOptions { Repo = "owner/repo", WorkingDir = workDir });
+
+        var text = result.GetFirstText();
+        result.IsError.Should().BeFalse();
+        text.Should().Contain("失败日志已并行落盘（2/2 个 job");
+        text.Should().Contain("FileRead");
+        var runDir = fs.GetFullPath(Path.Combine(workDir, ".jcc", "ci-logs", "run-1"));
+        var buildPath = Path.Combine(runDir, "456-build_linux.log");
+        var lintPath = Path.Combine(runDir, "457-lint.log");
+        text.Should().Contain(buildPath);
+        fs.FileExists(buildPath).Should().BeTrue();
+        fs.FileExists(lintPath).Should().BeTrue();
+        (await fs.ReadAllText(buildPath)).Should().Contain("error CS0001");
+    }
+
+    /// <summary>DSG064 P8 — 落盘段排版：截断 / 单 job 拉取失败 / 超出数量上限都只标注，不吞掉其他文件。</summary>
+    [Fact]
+    public void CiFailureLogBundle_FormatSection_ListsPathsAndMarksFailures() {
+        var bundle = new CiFailureLogBundle(
+            "/tmp/run-1",
+            [
+                new CiFailureLogFile(1, "build", "/tmp/run-1/1-build.log", 2048, 12, true, null),
+                new CiFailureLogFile(2, "lint", string.Empty, 0, 0, false, "HTTP 500"),
+            ],
+            TimeSpan.FromMilliseconds(1500), 3);
+
+        var text = bundle.FormatSection();
+
+        text.Should().Contain("1/2 个 job").And.Contain("另有 3 个超出上限未下载");
+        text.Should().Contain("/tmp/run-1/1-build.log").And.Contain("已截断");
+        text.Should().Contain("拉取失败（HTTP 500）");
+        text.Should().Contain("FileRead");
+    }
+
     /// <summary>
     /// fail-fast 模式:轮询超时 → 返回超时摘要
     /// </summary>

@@ -161,6 +161,12 @@ public partial class GitHubToolHandlers {
                     intervalSec = (int)Math.Min(intervalSec * 1.5, maxSec);
                 }
                 var failed = finalConclusion == "failure";
+                if (failed) {
+                    // DSG064 P8：CI 失败默认把失败 job 日志并行落盘并提示 AI 直接读文件。
+                    var logBundle = await BuildCiFailureLogsSectionAsync(
+                        owner, repoName, resolvedRunId ?? run_id, common?.WorkingDir, null, cancellationToken).ConfigureAwait(false);
+                    if (logBundle.Length > 0) sb.AppendLine(logBundle);
+                }
                 if (failed && exit_status == true) return Fail(sb.ToString());
                 return Ok(sb.ToString(), $"Run {resolvedRunId} 已完成: {finalConclusion}");
             } finally {

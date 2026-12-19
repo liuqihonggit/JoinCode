@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **18** / 阈值 **6** / 参数 **1136** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **18** / 阈值 **6** / 参数 **1138** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -23,7 +23,7 @@
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
 | `storage` | 57 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
-| `tools` | 69 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
+| `tools` | 71 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
 
@@ -1193,7 +1193,7 @@
 | `TranscriptFileWriter.MaxPastedContentLength` | 1024 | `JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH` | 转录文件中粘贴内容内联的最大长度 |
 | `WorkflowTaskExecutor.BackoffBaseMs` | 200 | `JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS` | 任务重试退避基础间隔（毫秒，按尝试次数线性放大） |
 
-### tools（69）
+### tools（71）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1226,6 +1226,8 @@
 | `GitHubToolHandlers.PrChecksDefaultIntervalSeconds` | 10 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_PR_CHECKS_DEFAULT_INTERVAL_SECONDS` | gh_pr_checks watch 轮询间隔默认值（秒） |
 | `GitHubToolHandlers.PrChecksMaxIntervalSeconds` | 300 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_PR_CHECKS_MAX_INTERVAL_SECONDS` | gh_pr_checks watch 轮询间隔上限（秒） |
 | `GitHubToolHandlers.RegexTimeoutMs` | 5000 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_REGEX_TIMEOUT_MS` | GitHubToolHandlers RegexTimeout（时长；默认 5 秒） |
+| `GitHubToolHandlers.ResolveRetryBaseDelayMs` | 200 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_RESOLVE_RETRY_BASE_DELAY_MS` | 前置解析瞬态重试的退避基数（毫秒），第 n 次重试等待 n×基数 |
+| `GitHubToolHandlers.ResolveTransientRetries` | 2 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_RESOLVE_TRANSIENT_RETRIES` | gh run watch/wait 前置解析 run_id 时 StatusCode=0 传输失败的重试次数（0 表示不重试） |
 | `GitHubToolHandlers.WaitDefaultPollIntervalSeconds` | 5 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_DEFAULT_POLL_INTERVAL_SECONDS` | gh_pr_wait / gh_run_wait 初始轮询间隔默认值（秒） |
 | `GitHubToolHandlers.WaitDefaultTimeoutSeconds` | 1800 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_DEFAULT_TIMEOUT_SECONDS` | gh_pr_wait / gh_run_wait 默认超时（秒） |
 | `GitHubToolHandlers.WaitLogMaxLines` | 200 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_LOG_MAX_LINES` | gh 运行等待日志输出最大行数 |

@@ -17,12 +17,15 @@
 1. **第一段（PR → main）**：PR 触发 CI（编译 + 单元测试 + 集成测试 + E2E + AOT），CI 通过后 auto-merge（squash 方式）合并到 main
 2. **第二段（main → main CI）**：main 合并后自动触发自身 CI 实现二次验证
 
-**实现落点（2026-12-19 补记，决策不变）**：
-- 第二段由 `.github/workflows/ci-post-merge.yml` 兑现：`on: push: [main]` + `workflow_dispatch`，
-  编排复用 ci.yml 已有的 5 个 `workflow_call` 子工作流（build / architecture / unit-tests /
-  integration / e2e），排除依赖 PR context 的 task-doc-gate / detect。
+**实现落点（2026-12-19 补记；同日按使用反馈调整触发方式）**：
+- 第二段由 `.github/workflows/ci-daily-main-verify.yml` 兑现：`on: schedule`（每日 UTC 04:00）
+  + `workflow_dispatch`，编排复用 ci.yml 已有的 5 个 `workflow_call` 子工作流
+  （build / architecture / unit-tests / integration / e2e），排除依赖 PR context 的 detect / task-doc-gate。
+- **触发方式决策变更**：初版用 `on: push: [main]`（每次合并跑一轮），真机两次全绿后按项目负责人反馈
+  改为每日一次 —— 项目 PR 频率高（一天可数十次），逐次全量的机时成本远超收益；每日一次仍覆盖当天
+  所有合并产生的新 SHA，同样能捕获"squash 后 main 编译不过"的盲区。
 - **影子语义**：沿用 ci.yml 的 job id，check name 与 required contexts 天然重合，但**不改分支保护配置**；
-  main push 不受 PR 保护规则拦截，失败只在 Actions 面板可见 + 通知，稳定观察后再评估是否纳入合并门禁。
+  schedule run 不受 PR 保护规则拦截，失败只在 Actions 面板可见，稳定观察后再评估是否纳入合并门禁。
 - 详见 TASK301（`docs/implemented/task/TASK301-CI第二段缺口评估-main合并后二次验证.md`）。
 
 **PR 创建规则**：

@@ -71,6 +71,7 @@ global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Abstractions.Composition;
 global using JoinCode.Abstractions.Utils.Text;
+global using YamlDotNet.RepresentationModel;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Options;

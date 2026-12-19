@@ -1,12 +1,11 @@
 namespace Core.Context;
 
 /// <summary>
-/// 信息熵减检测器 — 串行漏斗式纵深防御
-/// 检测器按成本从低到高串行运行,任一触发即返回(不跑后续更昂贵的检测器):
-///   Layer1: OutputLoopDetector      — 输出文本重复模式（尾部子串重复,最廉价）
-///   Layer2: LogicFingerprintDetector — 逻辑指纹循环（前缀+后缀hash,中等）
-///   Layer3: ToolCallSequenceDetector — 工具调用序列循环（工具名+参数指纹重复,中等）
-///   Layer4: ShannonEntropyDetector   — Shannon信息熵持续下降（字符分布趋于集中,最昂贵）
+/// 信息熵减检测器 — 具名有序层链 + 串行漏斗式纵深防御
+/// 层顺序由 <c>loop_detection.yml</c> 单一真相驱动，任一层触发即返回（不跑后续更昂贵的层）：
+///   detect-chain: output-loop → logic-fingerprint
+///   text-loop-chain: output-loop → logic-fingerprint → shannon-entropy
+///   tool-call-chain: tool-call-sequence
 /// 触发时通过 LoopDiagnosticJournal 记录追踪链，供医生模式回溯分析
 /// </summary>
 public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetector, ILoopDetectionStrategy {
@@ -16,6 +15,11 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
     private readonly ShannonEntropyDetector _shannonEntropyDetector;
     private readonly LoopDiagnosticJournal _journal;
     private readonly ILogger? _logger;
+    private readonly LoopDetectionData _data;
+    private readonly FrozenDictionary<string, ILoopDetectionLayer> _layers;
+    private readonly IReadOnlyList<ILoopDetectionLayer> _detectChain;
+    private readonly IReadOnlyList<ILoopDetectionLayer> _textLoopChain;
+    private readonly IReadOnlyList<ILoopDetectionLayer> _toolCallChain;
 
     private string _sessionId = "";
     private int _conversationTurn;
@@ -39,7 +43,21 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
         ToolCallSequenceDetector? toolCallSequenceDetector = null,
         ShannonEntropyDetector? shannonEntropyDetector = null,
         LoopDiagnosticJournal? journal = null,
+        ILogger? logger = null)
+        : this(LoopDetectionData.Default, options, outputLoopDetector, logicFingerprintDetector, toolCallSequenceDetector, shannonEntropyDetector, journal, logger) {
+    }
+
+    /// <summary>测试用构造 — 可注入自定义层链与指纹配置数据。</summary>
+    internal InformationEntropyGuardian(
+        LoopDetectionData data,
+        LoopInterventionOptions? options = null,
+        OutputLoopDetector? outputLoopDetector = null,
+        LogicFingerprintDetector? logicFingerprintDetector = null,
+        ToolCallSequenceDetector? toolCallSequenceDetector = null,
+        ShannonEntropyDetector? shannonEntropyDetector = null,
+        LoopDiagnosticJournal? journal = null,
         ILogger? logger = null) {
+        _data = data ?? throw new ArgumentNullException(nameof(data));
         var opts = options ?? new LoopInterventionOptions();
 
         var ol = opts.OutputLoop;
@@ -61,6 +79,29 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
 
         _journal = journal ?? new LoopDiagnosticJournal(logger: logger);
         _logger = logger;
+
+        ILoopDetectionLayer[] layers = [
+            new OutputLoopLayer(_outputLoopDetector),
+            new LogicFingerprintLayer(_logicFingerprintDetector),
+            new ShannonEntropyLayer(_shannonEntropyDetector),
+            new ToolCallSequenceLayer(_toolCallSequenceDetector, _data),
+        ];
+        _layers = layers.ToFrozenDictionary(static layer => layer.Id, StringComparer.Ordinal);
+        _detectChain = ResolveChain(data.DetectChain);
+        _textLoopChain = ResolveChain(data.TextLoopChain);
+        _toolCallChain = ResolveChain(data.ToolCallChain);
+    }
+
+    private IReadOnlyList<ILoopDetectionLayer> ResolveChain(IReadOnlyList<string> layerIds) {
+        var chain = new ILoopDetectionLayer[layerIds.Count];
+        for (var i = 0; i < layerIds.Count; i++) {
+            var id = layerIds[i];
+            if (!_layers.TryGetValue(id, out var layer)) {
+                throw new InvalidOperationException($"[LOOP-CONFIG] 未知检测层 '{id}'");
+            }
+            chain[i] = layer;
+        }
+        return chain;
     }
 
     /// <summary>
@@ -73,7 +114,7 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
     }
 
     /// <summary>
-    /// IOutputLoopDetector.Detect — 串行漏斗: OutputLoop(廉价)→LogicFingerprint(中等),任一触发即返回
+    /// IOutputLoopDetector.Detect — 按 detect-chain 串行评估，任一命中即返回
     /// 注意：ShannonEntropy 不参与 Detect，因为 Detect 传入的是累积文本（不断增长），熵趋势无意义
     /// </summary>
     public LoopDetectionResult Detect(string accumulatedText) {
@@ -83,35 +124,17 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
         _journal.Record("guardian_detect", _sessionId, _conversationTurn, _toolCallCount,
             new Dictionary<string, string> { ["text_len"] = accumulatedText.Length.ToString() });
 
-        var outputResult = _outputLoopDetector.Detect(accumulatedText);
-        if (outputResult.IsLoopDetected) {
-            _logger?.LogWarning("[InformationEntropyGuardian] OutputLoop 检测触发: 重复{Count}次, 模式长度={Len}",
-                outputResult.RepeatCount, outputResult.RepeatedPattern?.Length ?? 0);
-            _journal.OnLoopDetected(
-                "OutputLoop", _sessionId, _conversationTurn, _toolCallCount,
-                outputResult.LoopTriggerCount,
-                $"输出文本循环(重复{outputResult.RepeatCount}次)",
-                textSnippet: outputResult.RepeatedPattern);
-            return outputResult;
-        }
+        var hit = FindHit(_detectChain, new LoopEvaluationInput(LoopEvaluationMode.Detect, accumulatedText));
+        if (hit is null)
+            return LoopDetectionResult.NoLoop;
 
-        var fpResult = _logicFingerprintDetector.Record(accumulatedText);
-        if (fpResult.IsLoopDetected) {
-            _logger?.LogWarning("[InformationEntropyGuardian] LogicFingerprint 检测触发: 指纹={FP}, 命中{Count}次",
-                fpResult.Fingerprint, fpResult.HitCount);
-            _journal.OnLoopDetected(
-                "LogicFingerprint", _sessionId, _conversationTurn, _toolCallCount,
-                fpResult.TriggerCount,
-                $"逻辑指纹循环(指纹={fpResult.Fingerprint},命中{fpResult.HitCount}次)");
-            return new LoopDetectionResult(
-                true,
-                $"逻辑指纹循环(指纹={fpResult.Fingerprint},命中{fpResult.HitCount}次)",
-                fpResult.HitCount,
-                0,
-                fpResult.TriggerCount);
-        }
-
-        return LoopDetectionResult.NoLoop;
+        _logger?.LogWarning("[InformationEntropyGuardian] {Layer} 检测触发: {Reason}", hit.LayerId, hit.Reason);
+        _journal.OnLoopDetected(
+            hit.JournalLayer, _sessionId, _conversationTurn, _toolCallCount,
+            hit.TriggerCount,
+            hit.JournalMessage,
+            textSnippet: hit.TextSnippet);
+        return hit.TextDetection ?? new LoopDetectionResult(true, hit.Reason, hit.TriggerCount, 0, hit.TriggerCount);
     }
 
     /// <summary>
@@ -134,8 +157,7 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
     private static readonly int SbCheckInterval = FeatureFlagCatalog.GetInt("InformationEntropyGuardian.SbCheckInterval"); // yaml默认 50
 
     /// <summary>
-    /// ILoopDetectionStrategy.TryGetTextLoop — 串行漏斗: OutputLoop(廉价)→LogicFingerprint(中等)→ShannonEntropy(昂贵)
-    /// 前面触发就不跑后续更昂贵的检测器,降低平均检测成本
+    /// ILoopDetectionStrategy.TryGetTextLoop — 按 text-loop-chain 串行评估，命中即返回干预结果
     /// </summary>
     /// <param name="text">响应文本</param>
     /// <param name="result">检测到循环时的干预结果</param>
@@ -148,60 +170,23 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
         _journal.Record("guardian_check_text", _sessionId, _conversationTurn, _toolCallCount,
             new Dictionary<string, string> { ["text_len"] = text.Length.ToString() });
 
-        var outputResult = _outputLoopDetector.Detect(text);
-        if (outputResult.IsLoopDetected) {
-            _logger?.LogWarning("[InformationEntropyGuardian] TryGetTextLoop: OutputLoop 触发: 重复{Count}次",
-                outputResult.RepeatCount);
-            _journal.OnLoopDetected(
-                "OutputLoop", _sessionId, _conversationTurn, _toolCallCount,
-                outputResult.LoopTriggerCount,
-                $"输出文本循环(重复{outputResult.RepeatCount}次)",
-                textSnippet: outputResult.RepeatedPattern);
-            result = new LoopInterventionResult(
-                outputResult.LoopTriggerCount,
-                0,
-                $"输出文本循环(重复{outputResult.RepeatCount}次)");
-            return true;
-        }
+        var hit = FindHit(_textLoopChain, new LoopEvaluationInput(LoopEvaluationMode.TextLoop, text));
+        if (hit is null)
+            return false;
 
-        var fpResult = _logicFingerprintDetector.Record(text);
-        if (fpResult.IsLoopDetected) {
-            _logger?.LogWarning("[InformationEntropyGuardian] TryGetTextLoop: LogicFingerprint 触发: 指纹={FP}, 命中{Count}次",
-                fpResult.Fingerprint, fpResult.HitCount);
-            _journal.OnLoopDetected(
-                "LogicFingerprint", _sessionId, _conversationTurn, _toolCallCount,
-                fpResult.TriggerCount,
-                $"逻辑指纹循环(命中{fpResult.HitCount}次)",
-                textSnippet: text);
-            result = new LoopInterventionResult(
-                fpResult.TriggerCount,
-                0,
-                $"逻辑指纹循环(命中{fpResult.HitCount}次)");
-            return true;
-        }
-
-        var entropyResult = _shannonEntropyDetector.Record(text);
-        if (entropyResult.IsLoopDetected) {
-            _logger?.LogWarning("[InformationEntropyGuardian] TryGetTextLoop: ShannonEntropy 触发: 熵={Entropy:F3}, 连续下降{Streak}轮",
-                entropyResult.CurrentEntropy, entropyResult.DeclineStreak);
-            _journal.OnLoopDetected(
-                "ShannonEntropy", _sessionId, _conversationTurn, _toolCallCount,
-                entropyResult.TriggerCount,
-                $"信息熵减循环(熵={entropyResult.CurrentEntropy:F3},连续下降{entropyResult.DeclineStreak}轮)",
-                entropy: entropyResult.CurrentEntropy,
-                textSnippet: text);
-            result = new LoopInterventionResult(
-                entropyResult.TriggerCount,
-                0,
-                $"信息熵减循环(熵={entropyResult.CurrentEntropy:F3},连续下降{entropyResult.DeclineStreak}轮)");
-            return true;
-        }
-
-        return false;
+        _logger?.LogWarning("[InformationEntropyGuardian] TryGetTextLoop: {Layer} 触发: {Reason}", hit.LayerId, hit.Reason);
+        _journal.OnLoopDetected(
+            hit.JournalLayer, _sessionId, _conversationTurn, _toolCallCount,
+            hit.TriggerCount,
+            hit.JournalMessage,
+            entropy: hit.CurrentEntropy,
+            textSnippet: hit.TextSnippet);
+        result = new LoopInterventionResult(hit.TriggerCount, 0, hit.Reason);
+        return true;
     }
 
     /// <summary>
-    /// ILoopDetectionStrategy.TryGetToolCallLoop — 运行 ToolCallSequence 检测
+    /// ILoopDetectionStrategy.TryGetToolCallLoop — 按 tool-call-chain 评估
     /// </summary>
     /// <param name="toolName">工具名称</param>
     /// <param name="arguments">工具参数</param>
@@ -212,24 +197,25 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
         _journal.Record("guardian_check_tool", _sessionId, _conversationTurn, _toolCallCount,
             new Dictionary<string, string> { ["tool_name"] = toolName });
 
-        var argsFingerprint = BuildArgsFingerprint(toolName, arguments);
-        var seqResult = _toolCallSequenceDetector.Record(toolName, argsFingerprint);
+        var hit = FindHit(_toolCallChain, new LoopEvaluationInput(LoopEvaluationMode.ToolCall, string.Empty, toolName, arguments));
+        if (hit is null)
+            return false;
 
-        if (seqResult.IsLoopDetected) {
-            _logger?.LogWarning("[InformationEntropyGuardian] TryGetToolCallLoop: ToolCallSequence 触发: {Pattern}, 重复{Count}次, 参数匹配={ArgsMatch}",
-                seqResult.RepeatedPattern, seqResult.RepeatCount, seqResult.ArgsMatched);
-            _journal.OnLoopDetected(
-                "ToolCallSequence", _sessionId, _conversationTurn, _toolCallCount,
-                seqResult.TriggerCount,
-                seqResult.RepeatedPattern ?? "工具调用序列循环");
-            result = new LoopInterventionResult(
-                seqResult.TriggerCount,
-                0,
-                seqResult.RepeatedPattern ?? "工具调用序列循环");
-            return true;
+        _logger?.LogWarning("[InformationEntropyGuardian] TryGetToolCallLoop: {Layer} 触发: {Reason}", hit.LayerId, hit.Reason);
+        _journal.OnLoopDetected(
+            hit.JournalLayer, _sessionId, _conversationTurn, _toolCallCount,
+            hit.TriggerCount,
+            hit.JournalMessage);
+        result = new LoopInterventionResult(hit.TriggerCount, 0, hit.Reason);
+        return true;
+    }
+
+    private static LoopLayerHit? FindHit(IReadOnlyList<ILoopDetectionLayer> chain, LoopEvaluationInput input) {
+        for (var i = 0; i < chain.Count; i++) {
+            if (chain[i].TryEvaluate(input, out var hit))
+                return hit;
         }
-
-        return false;
+        return null;
     }
 
     /// <summary>
@@ -255,38 +241,44 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
     public LoopDiagnosticJournal Journal => _journal;
 
     /// <summary>
-    /// 从工具调用参数中提取指纹 — 取关键参数值拼接
+    /// 从工具调用参数中提取指纹 — 使用默认配置的 key 顺序与截断长度
     /// 格式: "toolName(key1=val1,key2=val2)"
     /// </summary>
-    internal static string? BuildArgsFingerprint(string toolName, Dictionary<string, JsonElement>? arguments) {
+    internal static string? BuildArgsFingerprint(string toolName, Dictionary<string, JsonElement>? arguments)
+        => BuildArgsFingerprint(toolName, arguments, LoopDetectionData.Default);
+
+    /// <summary>
+    /// 从工具调用参数中提取指纹 — key 顺序、fallback 数量与截断长度由配置驱动
+    /// </summary>
+    internal static string? BuildArgsFingerprint(string toolName, Dictionary<string, JsonElement>? arguments, LoopDetectionData data) {
         if (arguments is null || arguments.Count == 0)
             return null;
 
-        var keys = new[] { "file_path", "path", "pattern", "query", "command", "directory", "url", "name", "id" };
-
         var parts = new List<string>();
-        foreach (var key in keys) {
+        foreach (var key in data.ArgsKeyOrder) {
             if (arguments.TryGetValue(key, out var value)) {
-                var str = value.ValueKind == JsonValueKind.String
-                    ? value.GetString() ?? ""
-                    : value.GetRawText();
-                if (str.Length > 50)
-                    str = (char.IsLowSurrogate(str[50]) && char.IsHighSurrogate(str[49]) ? str[..49] : str[..50]) + "...";
-                parts.Add($"{key}={str}");
+                AddArgPart(parts, key, value, data.ArgsValueMaxLength);
             }
         }
 
         if (parts.Count == 0) {
-            foreach (var kvp in arguments.Take(2)) {
-                var str = kvp.Value.ValueKind == JsonValueKind.String
-                    ? kvp.Value.GetString() ?? ""
-                    : kvp.Value.GetRawText();
-                if (str.Length > 50)
-                    str = (char.IsLowSurrogate(str[50]) && char.IsHighSurrogate(str[49]) ? str[..49] : str[..50]) + "...";
-                parts.Add($"{kvp.Key}={str}");
+            foreach (var kvp in arguments.Take(data.ArgsFallbackCount)) {
+                AddArgPart(parts, kvp.Key, kvp.Value, data.ArgsValueMaxLength);
             }
         }
 
         return parts.Count > 0 ? $"{toolName}({string.Join(",", parts)})" : null;
+    }
+
+    private static void AddArgPart(List<string> parts, string key, JsonElement value, int maxLength) {
+        var str = value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? ""
+            : value.GetRawText();
+        if (str.Length > maxLength) {
+            str = (char.IsLowSurrogate(str[maxLength]) && char.IsHighSurrogate(str[maxLength - 1])
+                ? str[..(maxLength - 1)]
+                : str[..maxLength]) + "...";
+        }
+        parts.Add($"{key}={str}");
     }
 }

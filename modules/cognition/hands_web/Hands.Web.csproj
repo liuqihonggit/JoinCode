@@ -54,6 +54,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/ssrf_guard.yml" LogicalName="JoinCode.Hands.Web.ssrf_guard.yml" />
+  </ItemGroup>
+
+  <ItemGroup>
   </ItemGroup>
 
   <!-- 显式声明下载器依赖（禁止依赖 Infrastructure 的传递引用） -->

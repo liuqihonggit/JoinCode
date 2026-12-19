@@ -8,13 +8,23 @@ public partial class CompressionStrategyFactory : ServiceEntity, ICompressionStr
     private readonly Dictionary<string, ICompressionStrategy> _strategies;
     private readonly Dictionary<ContentType, List<ICompressionStrategy>> _strategiesByType;
     private readonly ITelemetryService? _telemetryService;
+    private readonly ILogger<CompressionStrategyFactory>? _logger;
+    private readonly CompressionStrategyData _data;
+    private readonly IReadOnlyList<ICompressionScoreStage> _stages;
 
     /// <summary>
     /// 构造压缩策略工厂，并注册默认策略
     /// </summary>
     /// <param name="telemetryService">可选的遥测服务</param>
-    public CompressionStrategyFactory(ITelemetryService? telemetryService = null) {
+    /// <param name="logger">可选日志器</param>
+    public CompressionStrategyFactory(ITelemetryService? telemetryService = null, ILogger<CompressionStrategyFactory>? logger = null)
+        : this(telemetryService, logger, CompressionStrategyData.Default) { }
+
+    internal CompressionStrategyFactory(ITelemetryService? telemetryService, ILogger<CompressionStrategyFactory>? logger, CompressionStrategyData data) {
         _telemetryService = telemetryService;
+        _logger = logger;
+        _data = data;
+        _stages = CompressionScoringChain.Build(data);
         _strategies = new Dictionary<string, ICompressionStrategy>(StringComparer.OrdinalIgnoreCase);
         _strategiesByType = new Dictionary<ContentType, List<ICompressionStrategy>>();
 
@@ -33,7 +43,16 @@ public partial class CompressionStrategyFactory : ServiceEntity, ICompressionStr
     /// <param name="strategy">压缩策略，如果没有找到则为 null</param>
     /// <returns>true=找到适合策略；false=没有找到</returns>
     public bool TryGetStrategy(string content, ContentType contentType, [NotNullWhen(true)] out ICompressionStrategy? strategy) {
+        return TryGetStrategy(content, contentType, out strategy, out _);
+    }
+
+    internal bool TryGetStrategy(
+        string content,
+        ContentType contentType,
+        [NotNullWhen(true)] out ICompressionStrategy? strategy,
+        out IReadOnlyList<StrategyScoreTrace> trace) {
         strategy = null;
+        trace = Array.Empty<StrategyScoreTrace>();
         if (!_strategiesByType.TryGetValue(contentType, out var strategies)) return false;
 
         var compatibleStrategies = strategies
@@ -49,11 +68,19 @@ public partial class CompressionStrategyFactory : ServiceEntity, ICompressionStr
             return true;
         }
 
-        var selected = SelectBestStrategy(compatibleStrategies, content, contentType);
-        if (selected is null) return false;
+        trace = SelectBestStrategy(compatibleStrategies, content, contentType, out var selected);
+        LogFailedStages(trace);
         RecordStrategySelectionMetrics(selected.Name, contentType.ToString());
         strategy = selected;
         return true;
+    }
+
+    private void LogFailedStages(IReadOnlyList<StrategyScoreTrace> trace) {
+        foreach (var item in trace) {
+            if (item.Failed) {
+                _logger?.LogWarning("[COMPRESSION-STRATEGY] 策略 {Strategy} 评分层 {Layer} 失败，已记录并跳过该层加分: {Reason}", item.Strategy, item.Layer, item.Reason);
+            }
+        }
     }
 
     /// <summary>
@@ -128,41 +155,40 @@ public partial class CompressionStrategyFactory : ServiceEntity, ICompressionStr
     }
 
     private void RegisterDefaultStrategies() {
-        RegisterStrategy(new CodeContentCompressor());
-        RegisterStrategy(new DialogueCompressor());
-        RegisterStrategy(new ReferenceIndexCompressor());
+        foreach (var name in _data.StrategyOrder) {
+            ICompressionStrategy strategy = name switch {
+                "CodeContentCompressor" => new CodeContentCompressor(),
+                "DialogueCompressor" => new DialogueCompressor(),
+                "ReferenceIndexCompressor" => new ReferenceIndexCompressor(),
+                _ => throw new InvalidOperationException($"[COMPRESSION-STRATEGY] 未知内置策略 '{name}'"),
+            };
+            RegisterStrategy(strategy);
+        }
     }
 
     private void RecordStrategySelectionMetrics(string strategyName, string contentType)
         => _telemetryService?.RecordCount("compression.strategy.selection.count", new() { ["strategy"] = strategyName, ["content_type"] = contentType }, "count", "Compression strategy selection count");
 
-    private static ICompressionStrategy SelectBestStrategy(
+    private IReadOnlyList<StrategyScoreTrace> SelectBestStrategy(
         List<ICompressionStrategy> strategies,
         string content,
-        ContentType contentType) {
-        if (strategies.Count == 1) {
-            return strategies[0];
-        }
-
-        var options = new CompressionOptions();
-        ICompressionStrategy? bestStrategy = null;
+        ContentType contentType,
+        out ICompressionStrategy bestStrategy) {
+        var trace = new List<StrategyScoreTrace>();
+        bestStrategy = strategies[0];
         var bestScore = double.MinValue;
 
         foreach (var strategy in strategies) {
-            try {
-                var estimatedRatio = strategy.EstimateCompressionRatio(content, options);
-                var score = strategy.Priority * 10 + (1 - estimatedRatio) * 100;
-
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestStrategy = strategy;
-                }
-            } catch {
-                continue;
+            var candidateTrace = CompressionScoringChain.Score(strategy, content, contentType, _stages);
+            trace.AddRange(candidateTrace);
+            var score = candidateTrace.Count > 0 ? candidateTrace[candidateTrace.Count - 1].ScoreAfter : 0;
+            if (score > bestScore) {
+                bestScore = score;
+                bestStrategy = strategy;
             }
         }
 
-        return bestStrategy ?? strategies[0];
+        return trace;
     }
 }
 

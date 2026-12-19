@@ -1,0 +1,10 @@
+schema_version: 1
+priority_weight: 10
+ratio_weight: 100
+strategy_order:
+  - CodeContentCompressor
+  - DialogueCompressor
+  - ReferenceIndexCompressor
+scoring_chain:
+  - priority
+  - ratio

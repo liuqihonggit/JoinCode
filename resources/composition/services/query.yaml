@@ -59,3 +59,22 @@ parts:
     type: Core.Query.Perception.ToolTaskWatchdogMonitor
   - id: service/IToolTaskWatchdogMonitor
     type: Core.Query.Perception.ToolTaskWatchdogMonitor
+  # 看门狗扩展点零件（ADR 0227 D6）— 同接口多实现，由代码显式 Order/Priority 排序，不依赖 YAML 行序。
+  - id: service/IToolTaskWatchdogEvidenceProbe
+    type: Core.Query.Perception.ProgressEvidenceProbe
+  - id: service/IToolTaskWatchdogEvidenceProbe
+    type: Core.Query.Perception.ShellTaskEvidenceProbe
+  - id: service/IToolTaskWatchdogEvidenceProbe
+    type: Core.Query.Perception.McpContextEvidenceProbe
+  - id: service/IToolTaskWatchdogEvidenceProbe
+    type: Core.Query.Perception.AgentMailboxEvidenceProbe
+  - id: service/IToolTaskWatchdogEvidenceProbe
+    type: Core.Query.Perception.LockWaitEvidenceProbe
+  - id: service/IToolTaskWatchdogEvidenceProbe
+    type: Core.Query.Perception.NetworkReconnectEvidenceProbe
+  - id: service/IToolTaskWatchdogNoticeSink
+    type: Core.Query.Perception.AgentWakerNoticeSink
+  - id: service/IToolTaskWatchdogNoticeSink
+    type: Core.Query.Perception.MailboxNoticeSink
+  - id: service/ToolTaskRecoveryExecutor
+    type: Core.Query.Perception.ToolTaskRecoveryExecutor

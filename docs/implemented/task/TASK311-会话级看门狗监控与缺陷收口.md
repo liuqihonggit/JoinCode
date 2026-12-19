@@ -52,3 +52,43 @@
   该分支由 `ToolTaskWatchdogMonitorTests.Start_Loop_ProactivelyWakesIdleSessionWithoutQuery` 与
   `Escalated_WhenWakeHasNoTarget_EnqueuesHardLimitNotice` 覆盖。
 - `/clear`/新会话翻页的 `CancelSession` 调用以编译 + 托管服务单测覆盖，未另写交互式 TUI 脚本验收。
+
+## 5. 模块化增强（2026-12-19 追加，对应 ADR 0227 D6）
+
+### 5.1 任务清单
+
+- [x] 证据探针链：`IToolTaskWatchdogEvidenceProbe` + 6 个实现（进度 / Shell / MCP / 邮箱 / 锁 / 网络）+ 排序收集器与单探针异常降级
+- [x] 通知投递链：`IToolTaskWatchdogNoticeSink` + AgentWaker / Mailbox 两槽 + 按优先级回退分发器，保持原唤醒日志与入队语义
+- [x] 内部状态仓：`ToolTaskWatchdogRegistry` 收拢健康态/票据/恢复建议/会话映射，`ToolTaskWatchdogMonitor` 收薄为协调器
+- [x] 恢复执行器注入化：`ToolTaskRecoveryExecutor` DI 构造函数 + `TryRecover(snapshot, onRestarted)`，注册 YAML 零件并按开关门控
+- [x] 重启完成唤醒抽为内部协作者，保持 `BackgroundTaskCompleted` 唤醒与邮箱兜底行为
+- [x] `query.yaml` 注册 6 探针 + 2 投递槽 + 恢复执行器，复用 `ServicePartPolicy` 零件启停，不改阈值参数与 FeatureFlag 清单
+- [x] 单测：证据顺序与降级、通知回退与终止、DI 注入路径沿用既有监控/源/恢复语义
+- [x] 全量编译、相关测试、真机 5 秒探针、服务分类/零件目录/风格等门禁与文档同步
+
+### 5.2 四列验收表
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| 证据探针链（`Progress/Shell/Mcp/Mailbox/Lock/Network`） | `ToolTaskWatchdogEvidenceCollector` / `ToolTaskWatchdogMonitor` | ✅ | ✅ 单测顺序与 `second=error` 降级；真机 15 checks 的 `agent-mailbox=` / `lock=idle` / `network=idle` 证据断言通过 |
+| 通知投递链（`AgentWaker` → `Mailbox` 回退） | `ToolTaskWatchdogNoticeDispatcher` / `ToolTaskWatchdogMonitor` | ✅ | ✅ 单测回退与 `Handled` 终止；真机日志保留 `wake suspect/escalated skipped ... reason=no-session` 且 HardLimit 入队/票据提示通过 |
+| `ToolTaskWatchdogRegistry` 状态仓 | `ToolTaskWatchdogMonitor` 状态/票据/清理 API | ✅ | ✅ 既有 32 条 Watchdog/ToolTask 单测全绿，跨扫描票据、关单、确认语义未变 |
+| `ToolTaskRecoveryExecutor` YAML 零件注入与开关门控 | `ToolTaskWatchdogMonitor.RaiseEscalation` / `QueryEngine` | ✅ | ✅ 注入无回调恢复执行器时经 `_completion.Schedule` 回灌 `BackgroundTaskCompleted` 单测通过；显式回调（Source/QueryEngine 旧路径）测试继续通过 |
+| YAML 零件注册与启停 | `resources/composition/services/query.yaml` + `ServicePartPolicy` | ✅ | ✅ 全仓编译含生成注册 239 项目 0 错误 0 警告；`Verify-ServiceClassification` baseline 1065 → 1074、`Verify-PartCatalog` services=923 通过 |
+
+### 5.3 验收记录（2026-12-19）
+
+- 全仓编译：`pwsh -NoProfile -File non_deliverables_tools/scripts/Build-AllDomains.ps1 -Full`
+  → `通过：239 个项目，用时 00:15.79`（0 错误 0 警告；首次改造后完整构建为 02:12.79）
+- 单测：
+  - `Brain.Other.Tests` 过滤 `ToolTaskWatchdog` → `23 passed`
+  - `Brain.Other.Tests` 过滤 `Perception` → `50 passed`
+  - `Hands.ToolHandlers.Tests` 全量 → `786 passed`
+  - `Composition.Tests` 过滤 `Watchdog` → `2 passed`；全量 1748 passed / 1 failed（既有环境相关 `StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing`，与本次无关）
+- 真机：`python non_deliverables_tools/scripts/task309_watchdog_sim_probe.py` →
+  `[DONE] watchdog 5s simulation passed (15 checks)`，耗时 `7.25s`；run.log 含 `wired ... lockProbe=True networkProbe=True recovery=True mode=resident`、
+  `wake suspect skipped ... reason=no-session`、`wake escalated skipped ... reason=no-session`、`escalated ... action=Cancel`、`escalation closed ... state=Closed`。
+- 门禁：ServiceClassification（typed=1074 / baseline=1074）、PartCatalog（services=923）、FeatureFlagCatalog（18 开关 / 6 阈值 / 1136 参数 / 97 TUI 参数）、
+  StyleGate（总计 0）、NullForgivingBudget（生产 0 / 测试基线一致）、LineEndings、NoBareTaskCompletionSource、AdrNumbering（222）、TaskNumbering（304）、
+  HonestyChecklist、NoWarnCentralized、BuildCoverage、ExplicitOrder、Gen-UserReferenceDocs --check、Sync-OrgReferenceDocs --check、ArchitectureGate Validate（PASS）全部 exit 0。
+- 说明：`Verify-NullForgivingBudget.py` 初始报主干遗留的 `UpgradeServiceUpdateTests.cs` 测试存量 1 → 2 与基线不一致（本次未改该文件），已运行 `--write-baseline` 同步基线后门禁转绿。

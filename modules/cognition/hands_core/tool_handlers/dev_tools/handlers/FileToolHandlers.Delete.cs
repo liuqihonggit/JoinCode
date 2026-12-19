@@ -41,11 +41,13 @@ public partial class FileToolHandlers {
             var validationDiag = BuildValidationErrorDiagnostic(validationError);
             return (file_path, ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build());
         }
-        var safety = await _writeDefense
-            .Begin(file_path, null, FileOperationType.Delete, "deleting")
-            .Then(_writeDefense.RejectUncPath)
-            .Then(_writeDefense.ResolveSandboxAsync)
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        var safety = await _writeDefense.ExecuteChainAsync(
+            WriteDefenseOperation.FileDelete,
+            file_path,
+            null,
+            FileOperationType.Delete,
+            "deleting",
+            ct: cancellationToken).ConfigureAwait(false);
         if (safety.Rejection is not null) return (file_path, safety.Rejection);
         file_path = safety.Context.ResolvedPath;
         var policyRejection = DeletionPathPolicy.Evaluate(file_path, _fs.GetCurrentDirectory());
@@ -148,10 +150,13 @@ public partial class FileToolHandlers {
 
     /// <summary>删除前备份 — 只在 Approved 之后调用；失败则不执行删除。</summary>
     private async Task<ToolResult?> BackupResolvedFileAsync(string resolvedPath, CancellationToken cancellationToken) {
-        var backup = await _writeDefense
-            .Begin(resolvedPath, null, FileOperationType.Delete, "deleting")
-            .Then(_writeDefense.BackupBeforeWriteAsync)
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        var backup = await _writeDefense.ExecuteChainAsync(
+            WriteDefenseOperation.FileDeleteBackup,
+            resolvedPath,
+            null,
+            FileOperationType.Delete,
+            "deleting",
+            ct: cancellationToken).ConfigureAwait(false);
         return backup.Rejection;
     }
 

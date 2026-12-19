@@ -1,0 +1,132 @@
+namespace Core.Tests;
+
+/// <summary>
+/// DSG062 P1-1 / TASK315：写入防御规则 YAML 严格加载 + 操作→步骤集合 + 命名步骤轨迹测试。
+/// </summary>
+public class WriteDefenseChainTests {
+    private static WriteDefenseService CreateService() {
+        var fs = new PhysicalFileSystem();
+        var cache = new FileStateCache();
+        return new WriteDefenseService(
+            new SecretGuardNode(),
+            new FileBackupNode(fs),
+            new WriteNotifyNode(fs),
+            new SandboxGuardNode(),
+            new FileStateGuardNode(fs, cache),
+            new FormatValidatorNode(fs));
+    }
+
+    [Fact]
+    public void Rules_Default_LoadsAllOperations() {
+        var rules = WriteDefenseRules.Default;
+        Assert.Equal(WriteDefenseRules.AllOperations.Count, rules.Operations.Count);
+        foreach (var operation in WriteDefenseRules.AllOperations) {
+            var key = WriteDefenseRules.KeyOf(operation);
+            Assert.True(rules.Operations.TryGetValue(key, out var steps), $"缺少操作 {key}");
+            Assert.NotEmpty(steps!);
+        }
+    }
+
+    [Theory]
+    [InlineData("version: 2\noperations:\n  file-write:\n    steps: [a]\n", "version")]
+    [InlineData("version: 1\noperations: {}\n", "不能为空")]
+    [InlineData("version: 1\noperations:\n  file-write:\n    steps: [a]\n", "缺少必需操作")]
+    [InlineData("version: 1\noperations:\n  unknown-op:\n    steps: [a]\n", "未知操作")]
+    [InlineData("version: 1\nextra: 1\noperations:\n  file-write:\n    steps: [a]\n", "未知字段")]
+    public void Rules_Parse_InvalidYaml_ThrowsFailClosed(string yaml, string expectedFragment) {
+        var ex = Assert.Throws<InvalidOperationException>(() => WriteDefenseRules.Parse(yaml, "test.yml"));
+        Assert.Contains(expectedFragment, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Service_DefaultChainOrder_MatchesOperationStepSets() {
+        var service = CreateService();
+
+        Assert.Equal(
+            ["reject-unc-path", "resolve-sandbox", "check-team-mem-secrets", "require-read-before-write", "guard-stale-write", "backup-before-write"],
+            service.GetChainStepIds(WriteDefenseOperation.FileWrite));
+        Assert.Equal(
+            [
+                "reject-unc-path", "reject-notebook-edit", "reject-identical-strings", "resolve-sandbox",
+                "check-team-mem-secrets", "validate-settings-edit", "validate-keyword-sections-edit",
+                "validate-doctor-agent-edit", "require-read-before-write", "guard-stale-write", "backup-before-write"
+            ],
+            service.GetChainStepIds(WriteDefenseOperation.FileEdit));
+        Assert.Equal(
+            ["reject-unc-path", "reject-notebook-edit", "resolve-sandbox", "require-read-before-write", "guard-stale-write", "backup-before-write"],
+            service.GetChainStepIds(WriteDefenseOperation.FileDeleteLines));
+        Assert.Equal(
+            ["reject-unc-path", "reject-notebook-edit", "resolve-sandbox", "check-team-mem-secrets", "require-read-before-write", "guard-stale-write", "backup-before-write"],
+            service.GetChainStepIds(WriteDefenseOperation.FileBatchEdit));
+        Assert.Equal(
+            ["reject-unc-path", "resolve-sandbox"],
+            service.GetChainStepIds(WriteDefenseOperation.FileDelete));
+        Assert.Equal(
+            ["backup-before-write"],
+            service.GetChainStepIds(WriteDefenseOperation.FileDeleteBackup));
+        Assert.Equal(
+            ["check-team-mem-secrets", "backup-before-write"],
+            service.GetChainStepIds(WriteDefenseOperation.SkillFileReplace));
+        Assert.Equal(
+            ["backup-before-write"],
+            service.GetChainStepIds(WriteDefenseOperation.SkillFileDelete));
+    }
+
+    [Fact]
+    public void Service_StepOf_UnknownId_Throws() {
+        var service = CreateService();
+        var ex = Assert.Throws<InvalidOperationException>(() => service.StepOf("not-a-real-step"));
+        Assert.Contains("not-a-real-step", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_NamedSteps_RecordsTrailAndRejectedStep() {
+        var diagnostic = ToolDiagnostic.Create("Blocked", "blocked by test", [new DiagnosticDetail("k", "v")], []);
+        var rejection = ToolResultBuilder.Error().WithText("blocked").WithDiagnostic(diagnostic).Build();
+        var executed = new List<string>();
+        var defense = WriteDefense
+            .Begin("/test.txt", "content", FileOperationType.Write, "writing")
+            .Then("first", (_, _) => { executed.Add("first"); return ValueTask.FromResult<ToolResult?>(null); })
+            .Then("second", (_, _) => { executed.Add("second"); return ValueTask.FromResult<ToolResult?>(rejection); })
+            .Then("third", (_, _) => { executed.Add("third"); return ValueTask.FromResult<ToolResult?>(null); });
+
+        var outcome = await defense.ExecuteAsync(CancellationToken.None);
+
+        Assert.NotNull(outcome.Rejection);
+        Assert.Equal("second", outcome.RejectedStepId);
+        Assert.Equal(["first", "second"], outcome.StepTrail);
+        Assert.Equal(["first", "second"], executed);
+        var details = outcome.Rejection!.Diagnostic!.Details;
+        Assert.Contains(details, d => d.Key == "writeDefenseStep" && d.Value == "second");
+        Assert.Contains(details, d => d.Key == "writeDefenseTrail" && d.Value == "first > second");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_AllNamedStepsPass_RecordsFullTrail() {
+        var defense = WriteDefense
+            .Begin("/test.txt", "content", FileOperationType.Write, "writing")
+            .Then("alpha", (_, _) => ValueTask.FromResult<ToolResult?>(null))
+            .Then("beta", (_, _) => ValueTask.FromResult<ToolResult?>(null));
+
+        var outcome = await defense.ExecuteAsync(CancellationToken.None);
+
+        Assert.Null(outcome.Rejection);
+        Assert.Null(outcome.RejectedStepId);
+        Assert.Equal(["alpha", "beta"], outcome.StepTrail);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_RejectionWithoutDiagnostic_StillAttachesTrace() {
+        var rejection = ToolResultBuilder.Error().WithText("plain rejection").Build();
+        var defense = WriteDefense
+            .Begin("/test.txt", "content", FileOperationType.Write, "writing")
+            .Then("only-step", (_, _) => ValueTask.FromResult<ToolResult?>(rejection));
+
+        var outcome = await defense.ExecuteAsync(CancellationToken.None);
+
+        Assert.NotNull(outcome.Rejection?.Diagnostic);
+        var details = outcome.Rejection!.Diagnostic!.Details;
+        Assert.Contains(details, d => d.Key == "writeDefenseStep" && d.Value == "only-step");
+        Assert.Contains(details, d => d.Key == "writeDefenseTrail" && d.Value == "only-step");
+    }
+}

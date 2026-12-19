@@ -40,3 +40,25 @@ parts:
     factory: BashDeletionConfirmStepNodeFactory
   - key: bash-defense-chain:argv-hash
     factory: BashArgvHashStepNodeFactory
+  - key: write-defense-chain:reject-unc-path
+    factory: WriteRejectUncPathStepNodeFactory
+  - key: write-defense-chain:reject-notebook-edit
+    factory: WriteRejectNotebookEditStepNodeFactory
+  - key: write-defense-chain:reject-identical-strings
+    factory: WriteRejectIdenticalStringsStepNodeFactory
+  - key: write-defense-chain:resolve-sandbox
+    factory: WriteResolveSandboxStepNodeFactory
+  - key: write-defense-chain:check-team-mem-secrets
+    factory: WriteCheckTeamMemSecretsStepNodeFactory
+  - key: write-defense-chain:validate-settings-edit
+    factory: WriteValidateSettingsEditStepNodeFactory
+  - key: write-defense-chain:validate-keyword-sections-edit
+    factory: WriteValidateKeywordSectionsEditStepNodeFactory
+  - key: write-defense-chain:validate-doctor-agent-edit
+    factory: WriteValidateDoctorAgentEditStepNodeFactory
+  - key: write-defense-chain:require-read-before-write
+    factory: WriteRequireReadBeforeWriteStepNodeFactory
+  - key: write-defense-chain:guard-stale-write
+    factory: WriteGuardStaleWriteStepNodeFactory
+  - key: write-defense-chain:backup-before-write
+    factory: WriteBackupBeforeWriteStepNodeFactory

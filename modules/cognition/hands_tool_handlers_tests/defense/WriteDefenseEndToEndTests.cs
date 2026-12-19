@@ -17,15 +17,13 @@ public class WriteDefenseEndToEndTests {
 
     private static async ValueTask<WriteDefenseOutcome> RunWriteDefenseAsync(
         WriteDefenseService defense, string filePath, string content, CancellationToken ct = default) {
-        return await WriteDefense
-            .Begin(filePath, content, FileOperationType.Write, "writing")
-            .Then(defense.RejectUncPath)
-            .Then(defense.ResolveSandboxAsync)
-            .Then(defense.CheckTeamMemSecrets)
-            .Then(defense.RequireReadBeforeWrite)
-            .Then(defense.GuardStaleWriteAsync)
-            .Then(defense.BackupBeforeWriteAsync)
-            .ExecuteAsync(ct);
+        return await defense.ExecuteChainAsync(
+            WriteDefenseOperation.FileWrite,
+            filePath,
+            content,
+            FileOperationType.Write,
+            "writing",
+            ct: ct);
     }
 
     /// <summary>

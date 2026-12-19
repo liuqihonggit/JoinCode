@@ -3,9 +3,30 @@ namespace Tools.Handlers;
 /// <summary>
 /// 写入防御服务 — 薄编排层，注入 7 个独立 node，适配 node 泛型结果到 <see cref="ToolResult"/> + 诊断。
 /// 一切皆为 node/插件（ADR 0104）：每个 node 是独立公共对象，可被任意工具注入使用。
-/// 本服务职责：① 注入 node ② 将 node 的 string? error 包装为 ToolResult + 诊断 ③ 提供 Begin() 入口。
+/// 本服务职责：① 注入 node ② 将 node 的 string? error 包装为 ToolResult + 诊断 ③ 按 profile 消费点执行操作对应的防御链。
+/// <para>
+/// DSG062 P1-1 / TASK315：步骤执行顺序由 profile 消费点 <c>write-defense-chain</c> 决定，
+/// 每个操作包含哪些步骤由 <c>resources/guard/write_defense.yml</c> 声明；调用方不再手写 <c>.Then(...)</c> 拼链。
+/// </para>
 /// </summary>
 public sealed class WriteDefenseService {
+    /// <summary>写入防御步骤链在 profile 中的消费点 ID（contract: guard）。</summary>
+    public const string ConsumerId = "write-defense-chain";
+
+    private static readonly string[] DefaultStepOrder = [
+        "reject-unc-path",
+        "reject-notebook-edit",
+        "reject-identical-strings",
+        "resolve-sandbox",
+        "check-team-mem-secrets",
+        "validate-settings-edit",
+        "validate-keyword-sections-edit",
+        "validate-doctor-agent-edit",
+        "require-read-before-write",
+        "guard-stale-write",
+        "backup-before-write",
+    ];
+
     private readonly SecretGuardNode _secretGuard;
     private readonly FileBackupNode _backupNode;
     private readonly WriteNotifyNode _notifyNode;
@@ -13,6 +34,9 @@ public sealed class WriteDefenseService {
     private readonly FileStateGuardNode _stateNode;
     private readonly FormatValidatorNode _validatorNode;
     private readonly ITelemetryService? _telemetryService;
+    private readonly Dictionary<string, StepEntry> _stepById;
+    private readonly StepEntry[] _orderedSteps;
+    private readonly Dictionary<WriteDefenseOperation, string[]> _operationStepIds;
 
     /// <summary>
     /// 构造写入防御服务
@@ -24,6 +48,7 @@ public sealed class WriteDefenseService {
     /// <param name="stateNode">文件状态守卫 node</param>
     /// <param name="validatorNode">格式校验 node</param>
     /// <param name="telemetryService">可选遥测服务</param>
+    /// <param name="profiles">Profile 管理器；顺序唯一来源，为 null 时用默认顺序（单测/旧装配兼容）</param>
     public WriteDefenseService(
         SecretGuardNode secretGuard,
         FileBackupNode backupNode,
@@ -31,7 +56,8 @@ public sealed class WriteDefenseService {
         SandboxGuardNode sandboxNode,
         FileStateGuardNode stateNode,
         FormatValidatorNode validatorNode,
-        ITelemetryService? telemetryService = null) {
+        ITelemetryService? telemetryService = null,
+        JoinCode.Abstractions.Composition.IProfileManager? profiles = null) {
         _secretGuard = secretGuard ?? throw new ArgumentNullException(nameof(secretGuard));
         _backupNode = backupNode ?? throw new ArgumentNullException(nameof(backupNode));
         _notifyNode = notifyNode ?? throw new ArgumentNullException(nameof(notifyNode));
@@ -39,6 +65,22 @@ public sealed class WriteDefenseService {
         _stateNode = stateNode ?? throw new ArgumentNullException(nameof(stateNode));
         _validatorNode = validatorNode ?? throw new ArgumentNullException(nameof(validatorNode));
         _telemetryService = telemetryService;
+
+        _stepById = new Dictionary<string, StepEntry>(StringComparer.Ordinal) {
+            ["reject-unc-path"] = new("reject-unc-path", RejectUncPath),
+            ["reject-notebook-edit"] = new("reject-notebook-edit", RejectNotebookEdit),
+            ["reject-identical-strings"] = new("reject-identical-strings", RejectIdenticalStrings),
+            ["resolve-sandbox"] = new("resolve-sandbox", ResolveSandboxAsync),
+            ["check-team-mem-secrets"] = new("check-team-mem-secrets", CheckTeamMemSecrets),
+            ["validate-settings-edit"] = new("validate-settings-edit", ValidateSettingsEditAsync),
+            ["validate-keyword-sections-edit"] = new("validate-keyword-sections-edit", ValidateKeywordSectionsEdit),
+            ["validate-doctor-agent-edit"] = new("validate-doctor-agent-edit", ValidateDoctorAgentEdit),
+            ["require-read-before-write"] = new("require-read-before-write", RequireReadBeforeWrite),
+            ["guard-stale-write"] = new("guard-stale-write", GuardStaleWriteAsync),
+            ["backup-before-write"] = new("backup-before-write", BackupBeforeWriteAsync),
+        };
+        _orderedSteps = OrderChain(_stepById, profiles);
+        _operationStepIds = BuildOperationStepIds(_orderedSteps, _stepById);
     }
 
     /// <summary>
@@ -61,6 +103,135 @@ public sealed class WriteDefenseService {
         string? newString = null,
         bool replaceAll = false)
         => WriteDefense.Begin(filePath, contentToCheck, operation, operationLabel, oldString, newString, replaceAll);
+
+    /// <summary>
+    /// 按操作类型 + profile 顺序执行完整写入防御链（调用方不再手拼 <c>.Then(...)</c>）。
+    /// </summary>
+    /// <param name="operation">写入防御操作类型（决定步骤集合）。</param>
+    /// <param name="filePath">原始文件路径。</param>
+    /// <param name="contentToCheck">待检测内容（null 跳过密钥检测）。</param>
+    /// <param name="telemetryOperation">遥测用文件操作类型。</param>
+    /// <param name="operationLabel">操作标签（诊断用）。</param>
+    /// <param name="oldString">旧字符串（FileEdit settings 预模拟用）。</param>
+    /// <param name="newString">新字符串（FileEdit settings 预模拟用）。</param>
+    /// <param name="replaceAll">是否替换全部（FileEdit settings 预模拟用）。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>防御链执行结果（含拒绝步骤与轨迹）。</returns>
+    public async ValueTask<WriteDefenseOutcome> ExecuteChainAsync(
+        WriteDefenseOperation operation,
+        string filePath,
+        string? contentToCheck,
+        FileOperationType telemetryOperation,
+        string operationLabel,
+        string? oldString = null,
+        string? newString = null,
+        bool replaceAll = false,
+        CancellationToken ct = default) {
+        if (!_operationStepIds.TryGetValue(operation, out var stepIds))
+            throw new InvalidOperationException($"写入防御链没有操作 '{operation}' 的步骤配置。");
+
+        var chain = Begin(filePath, contentToCheck, telemetryOperation, operationLabel, oldString, newString, replaceAll);
+        foreach (var stepId in stepIds)
+            chain = chain.Then(stepId, _stepById[stepId].Run);
+        return await chain.ExecuteAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 取指定操作在当前 profile 顺序下的步骤 id 列表 — 供测试与诊断断言使用。
+    /// </summary>
+    /// <param name="operation">写入防御操作类型。</param>
+    /// <returns>步骤 id 列表（按执行顺序）。</returns>
+    internal IReadOnlyList<string> GetChainStepIds(WriteDefenseOperation operation) =>
+        _operationStepIds.TryGetValue(operation, out var stepIds)
+            ? stepIds
+            : throw new InvalidOperationException($"写入防御链没有操作 '{operation}' 的步骤配置。");
+
+    /// <summary>
+    /// 按节点 ID 取防御步骤 — 供节点工厂暴露，让每个步骤在 <c>--dump-nodes</c> 里可见。
+    /// </summary>
+    /// <param name="nodeId">节点 ID（kebab-case）。</param>
+    /// <returns>该节点的步骤委托。</returns>
+    public WriteDefenseStepAsync StepOf(string nodeId) {
+        ArgumentException.ThrowIfNullOrEmpty(nodeId);
+        return _stepById.TryGetValue(nodeId, out var entry)
+            ? entry.Run
+            : throw new InvalidOperationException(
+                $"Write 防御链没有节点 '{nodeId}'。已注册: {string.Join(", ", _stepById.Keys.Order(StringComparer.Ordinal))}。");
+    }
+
+    private static StepEntry[] OrderChain(
+        Dictionary<string, StepEntry> stepById,
+        JoinCode.Abstractions.Composition.IProfileManager? profiles) {
+        if (profiles is not null
+            && profiles.Current.Consumers.TryGetValue(ConsumerId, out var consumer)
+            && consumer.Nodes.Count > 0) {
+            var declared = new HashSet<string>(consumer.Nodes.Select(static n => n.Id), StringComparer.Ordinal);
+            var missing = stepById.Keys
+                .Where(id => !declared.Contains(id))
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+            if (missing.Length > 0) {
+                throw new InvalidOperationException(
+                    $"写入防御链 profile 消费点 '{ConsumerId}' 缺少必需步骤: {string.Join(", ", missing)}。" +
+                    $"已声明: {string.Join(", ", declared.Order(StringComparer.Ordinal))}。");
+            }
+        }
+
+        var items = DefaultStepOrder.Select(id => stepById[id]).ToArray();
+        var ordered = JoinCode.Abstractions.Composition.NodeChainOrder.Order(
+            items,
+            profiles,
+            ConsumerId,
+            static entry => JoinCode.Abstractions.Composition.NodeChainOrder.KebabToPascal(entry.Id),
+            static _ => 0,
+            "Write 防御步骤");
+        JoinCode.Abstractions.Utils.Diagnostics.Diag.WriteLine(
+            $"[ORDER] {ConsumerId}: {string.Join(" > ", ordered.Select(static entry => entry.Id))}");
+        return ordered;
+    }
+
+    private static Dictionary<WriteDefenseOperation, string[]> BuildOperationStepIds(
+        StepEntry[] orderedSteps,
+        Dictionary<string, StepEntry> stepById) {
+        var rules = WriteDefenseRules.Default;
+        var orderIndex = new Dictionary<string, int>(orderedSteps.Length, StringComparer.Ordinal);
+        for (var i = 0; i < orderedSteps.Length; i++)
+            orderIndex[orderedSteps[i].Id] = i;
+
+        var result = new Dictionary<WriteDefenseOperation, string[]>();
+        foreach (var operation in WriteDefenseRules.AllOperations) {
+            var key = WriteDefenseRules.KeyOf(operation);
+            if (!rules.Operations.TryGetValue(key, out var configuredSteps) || configuredSteps.Count == 0) {
+                throw new InvalidOperationException(
+                    $"写入防御规则缺少操作 '{key}' 的步骤配置（fail-closed）。");
+            }
+
+            var unique = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var stepId in configuredSteps) {
+                if (!stepById.ContainsKey(stepId)) {
+                    throw new InvalidOperationException(
+                        $"写入防御规则操作 '{key}' 引用了未注册步骤 '{stepId}'。已注册: {string.Join(", ", stepById.Keys.Order(StringComparer.Ordinal))}。");
+                }
+                if (!unique.Add(stepId)) {
+                    throw new InvalidOperationException(
+                        $"写入防御规则操作 '{key}' 含重复步骤 '{stepId}'。");
+                }
+            }
+
+            var orderedIds = orderedSteps
+                .Where(step => unique.Contains(step.Id))
+                .Select(static step => step.Id)
+                .ToArray();
+            if (orderedIds.Length != unique.Count) {
+                throw new InvalidOperationException(
+                    $"写入防御规则操作 '{key}' 的步骤未全部出现在 profile 排序结果中。");
+            }
+            result.Add(operation, orderedIds);
+        }
+        return result;
+    }
+
+    private sealed record StepEntry(string Id, WriteDefenseStepAsync Run);
 
     // ════════════════════════════════════════════════════════════════════
     //  通用防御步骤（所有写入/编辑工具共用）— 委托各 node，适配 ToolResult

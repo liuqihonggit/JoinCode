@@ -49,11 +49,13 @@ public partial class FileToolHandlers {
             var validationDiag = BuildValidationErrorDiagnostic(validationError);
             return (path, ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build());
         }
-        var safety = await _writeDefense
-            .Begin(path, null, FileOperationType.Delete, "deleting")
-            .Then(_writeDefense.RejectUncPath)
-            .Then(_writeDefense.ResolveSandboxAsync)
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        var safety = await _writeDefense.ExecuteChainAsync(
+            WriteDefenseOperation.FileDelete,
+            path,
+            null,
+            FileOperationType.Delete,
+            "deleting",
+            ct: cancellationToken).ConfigureAwait(false);
         if (safety.Rejection is not null) return (path, safety.Rejection);
         var target = safety.Context.ResolvedPath;
         var policyRejection = DeletionPathPolicy.Evaluate(target, _fs.GetCurrentDirectory());

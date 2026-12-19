@@ -20,6 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Bash 安全规则统一清单（预检/正则层顺序与消息） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/bash_security_rules.yml" LogicalName="JoinCode.Guard.bash_security_rules.yml" />
     <!-- Bash 语义安全检查词表 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/bash_security.yml" LogicalName="JoinCode.Guard.bash_security.yml" />
     <!-- 预批准域名白名单 — guard 运行时只读，改 yml 不需要改代码 -->

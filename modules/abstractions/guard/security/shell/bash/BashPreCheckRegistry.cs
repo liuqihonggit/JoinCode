@@ -4,7 +4,8 @@ public sealed record BashPreCheckItem(
     BashSecurityCheckId CheckId,
     string NodeType,
     string Message,
-    Func<string, bool> IsMatch);
+    Func<string, bool> IsMatch,
+    string? RuleId = null);
 
 public static class BashPreCheckRegistry {
     public static readonly BashPreCheckItem ControlCharacters = new(
@@ -43,13 +44,34 @@ public static class BashPreCheckRegistry {
         "命令包含花括号+引号混淆",
         cmd => BashSecurityRegex.BraceWithQuoteRegex().IsMatch(cmd));
 
-    public static readonly BashPreCheckItem[] All =
-    [
-        ControlCharacters,
-        UnicodeWhitespace,
-        BackslashEscapedWhitespace,
-        ZshTildeBracket,
-        ZshEqualsExpansion,
-        BraceWithQuote,
-    ];
+    public static readonly BashPreCheckItem[] All = BuildAll();
+
+    private static BashPreCheckItem[] BuildAll() {
+        var implementations = new Dictionary<string, BashPreCheckItem>(StringComparer.Ordinal) {
+            ["control-characters"] = ControlCharacters,
+            ["unicode-whitespace"] = UnicodeWhitespace,
+            ["backslash-escaped-whitespace"] = BackslashEscapedWhitespace,
+            ["zsh-tilde-bracket"] = ZshTildeBracket,
+            ["zsh-equals-expansion"] = ZshEqualsExpansion,
+            ["brace-with-quote"] = BraceWithQuote,
+        };
+        var specs = BashSecurityRuleManifest.Default.Precheck;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<BashPreCheckItem>(specs.Count);
+        foreach (var spec in specs) {
+            if (!seen.Add(spec.Id)) throw new InvalidOperationException($"[BASH-RULES] 预检规则 id 重复: {spec.Id}");
+            if (!implementations.TryGetValue(spec.Id, out var item)) {
+                throw new InvalidOperationException($"[BASH-RULES] YAML 预检规则 '{spec.Id}' 没有对应实现");
+            }
+            if (item.CheckId != spec.CheckId) {
+                throw new InvalidOperationException($"[BASH-RULES] 预检规则 '{spec.Id}' 的 check_id 与实现不一致");
+            }
+            var nodeType = spec.NodeType ?? throw new InvalidOperationException($"[BASH-RULES] 预检规则 '{spec.Id}' 缺少 node_type");
+            if (spec.Enabled) result.Add(item with { NodeType = nodeType, Message = spec.Message, RuleId = spec.Id });
+        }
+        foreach (var id in implementations.Keys) {
+            if (!seen.Contains(id)) throw new InvalidOperationException($"[BASH-RULES] YAML 缺少预检规则 '{id}'");
+        }
+        return [.. result];
+    }
 }

@@ -19,4 +19,6 @@ public sealed record BashSecurityResult(
     bool IsSafe,
     BashSecurityCheckId? CheckId = null,
     string? Message = null,
-    bool IsMisparsing = false);
+    bool IsMisparsing = false,
+    string? RuleId = null,
+    string? Layer = null);

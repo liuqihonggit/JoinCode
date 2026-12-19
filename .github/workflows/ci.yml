@@ -78,30 +78,38 @@ jobs:
             echo "contract=false" >> "$GITHUB_OUTPUT"
           fi
 
+  # FIX012/docs-only 关键：这些 job 必须**照常运行**（不能挂 job 级 if），
+  # 否则 check name 会从 "build / Build" 退化为 "build"，与分支保护的 required
+  # contexts 对不上，auto-merge 被 blocked（PR #1107 实测）。改为把 docs_only
+  # 传进子工作流，由子工作流跳过内部重步骤 —— check 名与 success 结论都保留。
   build:
     needs: detect
-    if: needs.detect.outputs.non-docs == 'true'
     uses: ./.github/workflows/ci-build.yml
+    with:
+      docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}
 
   architecture:
     needs: detect
-    if: needs.detect.outputs.non-docs == 'true' || needs.detect.outputs.architecture-docs == 'true'
     uses: ./.github/workflows/ci-architecture.yml
     # 契约面全量编译闸门（244s，无产物）挂在这里，与 Build 并行 —— 不再挡住测试 job。
     with:
+      docs_only: ${{ needs.detect.outputs.non-docs != 'true' && needs.detect.outputs.architecture-docs != 'true' }}
       contract-changed: ${{ needs.detect.outputs.contract }}
 
   unit-tests:
     needs: [detect, build]
-    if: needs.detect.outputs.non-docs == 'true'
     uses: ./.github/workflows/ci-unit-tests.yml
+    with:
+      docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}
 
   integration:
     needs: [detect, build]
-    if: needs.detect.outputs.non-docs == 'true'
     uses: ./.github/workflows/ci-integration.yml
+    with:
+      docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}
 
   e2e:
     needs: [detect, build]
-    if: needs.detect.outputs.non-docs == 'true'
     uses: ./.github/workflows/ci-e2e.yml
+    with:
+      docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}

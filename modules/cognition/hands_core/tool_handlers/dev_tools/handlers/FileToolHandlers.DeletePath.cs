@@ -418,12 +418,16 @@ public partial class FileToolHandlers {
         var action = job.IsBuildArtifact
             ? "编译产物将直接物理删除（不进入项目隔离区）"
             : $"默认软删除到 .jcc/trash（保留 {retentionDays} 天，可恢复）";
-        var message = $"⛔ 删除需要人类授权（当前未获批准）\n- 作业：{job.JobId}\n{BuildPlanSummary(job.Plan)}"
+        var message = $"⛔ 删除需要人类授权（当前未获批准）\n- 作业：{job.JobId}\n- 状态轨迹：{job.StateTrail}\n{BuildPlanSummary(job.Plan)}"
             + $"\n- 下一步：让用户在权限确认中批准；{action}"
             + "\n- 预览：先调用 delete_path dry_run 查看解析事实；AI 不得自证。";
         return ToolResultBuilder.Error().WithText(message)
             .WithDiagnostic(ToolDiagnostic.Create("DeletionApprovalRequired", message,
-                [new DiagnosticDetail("target", job.Plan.Target), new DiagnosticDetail("jobId", job.JobId)],
+                [
+                    new DiagnosticDetail("target", job.Plan.Target),
+                    new DiagnosticDetail("jobId", job.JobId),
+                    new DiagnosticDetail("stateTrail", job.StateTrail),
+                ],
                 ["在 Ask 模式由用户确认后重试；不要用 mcp_call 或自算 hash 绕过。"]))
             .Build();
     }

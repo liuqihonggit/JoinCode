@@ -1,6 +1,6 @@
 # 0228. 删除保护零件化：YAML 规则、闸门策略链、状态机白名单与纵深同步
 
-- 状态：accepted（2026-12-19 实现；逐项 YAML 真机验收见 TASK312 §5）
+- 状态：accepted（2026-12-19 实现；逐项 YAML 真机验收见 TASK312 §5；事件化状态机与可重复真机探针见 TASK314）
 - 日期：2026-12-19
 - 上游：[ADR 0211](../../../proposed/adr/security_concurrency/0211-deletion-size-facts-defense-in-depth.md)、[ADR 0213](../../../proposed/adr/security_concurrency/0213-execution-tool-registry-and-feature-flag-yaml.md)、[ADR 0214](../../../proposed/adr/security_concurrency/0214-deletion-supervisor-ai-review.md)、[ADR 0215](../../../proposed/adr/architecture/0215-state-machine-backtrack-cancel-resume.md)、[ADR 0227](../architecture/0227-session-level-watchdog-monitor-and-proactive-wake.md)
 - 影响面：`DeletionHardGate` / `DeletionGateChain` / `IDeletionGatePolicy` 零件、`DeletionGuardRules`、`DeletionProtectedPathEvaluator`、`DeletionFacts`、`DeletionConfirmNode`、`DeletionPathPolicy`、`DeletionJob`、`PowerShellDeletionGuard`、`FileToolHandlers` / `FileToolHandlersContext`、`resources/guard/deletion_guard.yml`、`resources/composition/services/hooks.yaml`
@@ -48,8 +48,8 @@ flowchart TD
   `resources/composition/services/hooks.yaml` 按 `service/IDeletionGatePolicy` 多实现规则注册 12 个策略与 `service/DeletionGateChain`，复用 `ServicePartPolicy.IsEnabled` 零件启停；`FileToolHandlersContext.FromServiceProvider` 与 `DeletionConfirmNode` DI 构造接收策略链，静态 `DeletionHardGate.Evaluate` 保留为默认链兼容入口。
 - **D3 — 受保护路径判定收敛到 `DeletionProtectedPathEvaluator`。**
   shell 硬闸与结构化删除工具共用同一套路径黑名单；系统临时目录豁免统一为“只跳过系统目录/敏感目录保护，盘根/`.git`/数据库仍阻断”，消除两套口径漂移。
-- **D4 — `DeletionJob` 单一迁移白名单表。**
-  `AllowedTransitions: FrozenDictionary<DeletionJobState, FrozenSet<DeletionJobState>>` 表达全状态图；全部 `MarkXxx` 走 `Transit`，`CanTransitTo` 供测试/诊断查询。外显错误保留“不能进入 X”并追加“非法状态迁移”，兼容既有测试与消息检索。
+- **D4 — `DeletionJob` 单一迁移白名单表（TASK314 升级为事件化迁移表）。**
+  初版 `AllowedTransitions: FrozenDictionary<DeletionJobState, FrozenSet<DeletionJobState>>` 表达全状态图；TASK314 按 ADR 0040 升级为 `TransitionTable: FrozenDictionary<DeletionJobTransitionKey(State, Operation), NextState>`，全部 `MarkXxx` 统一走 `Apply(operation, reason)`，`AllowedTransitions` 的可达集合由事件表推导（`CanTransitTo` 兼容查询保留）。每次成功迁移追加 `DeletionJobTransition` 轨迹并暴露 `History` / `StateTrail`，待授权诊断带 `stateTrail`（`Draft -> Evaluated -> AwaitingApproval`）；外显错误保留“不能进入 X”并追加“非法状态迁移”、操作名与当前轨迹。回退/取消/过期与终态语义不变。
 - **D5 — PowerShell 删除防御数据化 + 边界正则。**
   `PowerShellDeletionGuard` 的删除命令/旗标/递归/过滤词表与脚本扫描正则全部来自 `DeletionGuardRules.Default.PowerShell`；脚本扫描覆盖标点边界（`(rm x)`、`;ri`）与 `[System.IO.File]::Delete` / `[System.IO.Directory]::Delete`，扫描超时按 fail-closed 阻断。
 - **D6 — 纵深防御与看门狗边界。**
@@ -74,4 +74,5 @@ flowchart TD
 - [x] 真机 YAML 逐条（2026-12-19 补测，详见 TASK312 §5）：`deletion_guard.yml` 全部条目逐项经重建后的 `jcc mcp_call delete_path/file_delete/bash/powershell` 验证生效——`.git`、5 个数据库扩展名、7 个敏感用户子目录、临时目录豁免、7 个编译产物段、7 个 PowerShell 删除命令、2 个编码旗标、`-File`、3 个递归旗标、3 个过滤旗标、3 条脚本正则全部命中/放行符合预期，未发现失效项。
 - [x] 真机策略链与状态机（2026-12-19 补测）：13 个零件齐全；`protected-path` / `build-artifact-allow` / `hard-size` / `hard-file-count` / `caution-size` / `non-empty` / `empty-target-allow` / `incomplete-scan` / `reparse-point-target` / `reparse-point-subtree` 经夹具与阈值参数真实触发；`delete_path` 预览、审批拦截、自确认指纹不一致、`file_delete` 预览均符合预期。
 - [x] 门禁：服务分类基线同步（1074 → 1087）、PartCatalog、StyleGate、NullForgivingBudget、LineEndings、AdrNumbering、TaskNumbering、HonestyChecklist、NoWarnCentralized、BuildCoverage、ExplicitOrder、ArchitectureGate Validate 全绿；全仓编译 0 错误 0 警告。
+- [x] 真机可重复探针（TASK314，2026-12-19）：`python non_deliverables_tools/scripts/task314_deletion_guard_probe.py` → `passed=60 failed=0 skipped=0`（约 23.3s）。`DeletionJob` 事件表/轨迹 3 条单测新增并通过；真机未授权 `delete_path` 输出 `状态轨迹：Draft -> Evaluated -> AwaitingApproval`。跨进程持久化审批票据留作后续独立 ADR（shell 一次性授权仍由 `PermissionApprovalScope` 承担）。
 - 说明（本轮未构造真机场景，仍由单测覆盖）：`unverifiable-scan` 的 ACL 拒绝、`truncation-or-ancestor` 的截断场景、`Approved→Executing→Verified` 需人类 Ask 授权的实际执行链路（本轮不绕过审批），详见 TASK312 §6。

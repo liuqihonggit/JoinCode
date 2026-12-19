@@ -145,6 +145,60 @@ public class DeletionJobTests {
         job.ApprovalKind.Should().Be(DeletionApprovalKind.Human);
     }
 
+    [Fact]
+    public void History_ShouldRecordOperationTrail_ForHappyPath() {
+        var job = CreateJob(dryRun: false);
+        job.MarkEvaluated();
+        job.MarkAwaitingApproval("等待人类授权", DeletionApprovalKind.Human);
+        job.MarkApproved();
+        job.MarkExecuting(DeletionExecutionState.SoftDelete);
+        job.MarkVerified();
+
+        job.StateTrail.Should().Be("Draft -> Evaluated -> AwaitingApproval -> Approved -> Executing -> Verified");
+        job.History.Select(static item => item.Operation).Should().Equal(
+            DeletionJobOperation.Evaluate,
+            DeletionJobOperation.RequestApproval,
+            DeletionJobOperation.Approve,
+            DeletionJobOperation.Execute,
+            DeletionJobOperation.Verify);
+        job.History[1].From.Should().Be(DeletionJobState.Evaluated);
+        job.History[1].To.Should().Be(DeletionJobState.AwaitingApproval);
+        job.History[1].Reason.Should().Be("等待人类授权");
+        job.History[3].Reason.Should().Contain("SoftDelete");
+    }
+
+    [Fact]
+    public void Backtrack_ShouldRecordBackToPreviewOperation() {
+        var job = CreateJob(dryRun: false);
+        job.MarkEvaluated();
+        job.MarkAwaitingApproval("等待人类授权");
+
+        job.MarkBackToPreview("重新查看事实");
+
+        job.History.Last().Should().Match<DeletionJobTransition>(static item =>
+            item.Operation == DeletionJobOperation.BackToPreview
+            && item.From == DeletionJobState.AwaitingApproval
+            && item.To == DeletionJobState.Preview
+            && item.Reason == "重新查看事实");
+    }
+
+    [Fact]
+    public void DuplicateApprove_ShouldThrowWithTrail_AndKeepHistoryUnchanged() {
+        var job = CreateJob(dryRun: false);
+        job.MarkEvaluated();
+        job.MarkAwaitingApproval("等待人类授权");
+        job.MarkApproved();
+        var historyCount = job.History.Count;
+
+        var act = () => job.MarkApproved();
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage("*非法状态迁移*")
+            .WithMessage("*轨迹 Draft -> Evaluated -> AwaitingApproval -> Approved*");
+        job.State.Should().Be(DeletionJobState.Approved);
+        job.History.Count.Should().Be(historyCount, "失败的迁移不得污染状态或轨迹");
+    }
+
     private static DeletionJob CreateJob(bool dryRun, DeletionChannel channel = DeletionChannel.DeletePath) {
         var plan = new DeletionPlan {
             Target = "/work/cache",

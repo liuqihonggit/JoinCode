@@ -107,7 +107,7 @@ public sealed partial class QueryEngine {
         ToolCallRequest request, QueryOptions? options, CancellationToken cancellationToken) {
         var policy = _serviceProvider?.GetService<ToolExecutionPolicy>() ?? _executionPolicy.Value;
         var resolution = policy.ResolveByToolId(request.ToolName);
-        // DSG064 工具调用协议 v1 装饰层（唯一执行点）：校验并剥离 _retry / _retry_max_attempts 控制键，
+        // DSG066 工具调用协议 v1 装饰层（唯一执行点）：校验并剥离 _retry / _retry_max_attempts 控制键，
         // 权限预检、WaitTarget、工具本体都只看到干净参数；协议非法直接返回，不执行工具。
         var protocol = ToolCallProtocol.Parse(request.Arguments);
         if (!protocol.IsOk)
@@ -143,14 +143,14 @@ public sealed partial class QueryEngine {
             .ConfigureAwait(false);
     }
 
-    /// <summary>协议错误结果（DSG064 §13.2）—— 控制键非法时不执行工具，把可用键与范围直接告诉 AI。</summary>
+    /// <summary>协议错误结果（DSG066 §13.2）—— 控制键非法时不执行工具，把可用键与范围直接告诉 AI。</summary>
     private static ToolResult BuildProtocolErrorResult(string toolName, ToolCallProtocolResult protocol) =>
         ToolResultBuilder.Error()
             .WithText($"工具 {toolName} 参数协议错误: {protocol.ErrorMessage}")
             .WithErrorType(ToolErrorType.SchemaValidation, protocol.ErrorCode ?? ToolErrorCode.SchemaValidationOutOfRange)
             .Build();
 
-    /// <summary>查失败台账给出本次调用的重试建议（DSG064 P7）；无历史或未装配台账返回 null。</summary>
+    /// <summary>查失败台账给出本次调用的重试建议（DSG066 P7）；无历史或未装配台账返回 null。</summary>
     private string? LookupRetryAdvice(ToolCallRequest request) {
         var ledger = _serviceProvider?.GetService<IToolRetryLedger>();
         if (ledger is null) return null;
@@ -160,7 +160,7 @@ public sealed partial class QueryEngine {
 
     /// <summary>
     /// 托管路径 —— 有托管容器时的完整分流：同 WaitKey 守门 → 启动 / 复用 → 短捕获 / backend / bounded 等待。
-    /// <para>DSG064 L6：同一会话已有同 WaitKey 的在跑任务时不重复启动，直接把既有 task_id 作为 Pending 返回，
+    /// <para>DSG066 L6：同一会话已有同 WaitKey 的在跑任务时不重复启动，直接把既有 task_id 作为 Pending 返回，
     /// 防止模型在重试/等待期间反复发起同一调用（每次重复都会新开后台任务并多路唤醒）。</para>
     /// </summary>
     private async Task<ToolResult> ExecuteHostedAsync(
@@ -205,7 +205,7 @@ public sealed partial class QueryEngine {
             .ConfigureAwait(false);
     }
 
-    /// <summary>同 WaitKey 守门（DSG064 L6）—— 已有在跑任务时返回带既有 task_id 的 Pending 结果，否则返回 null。</summary>
+    /// <summary>同 WaitKey 守门（DSG066 L6）—— 已有在跑任务时返回带既有 task_id 的 Pending 结果，否则返回 null。</summary>
     private ToolResult? TryReuseRunningWaitTarget(
         IToolTaskHost host, ToolCallRequest request, QueryOptions? options, ToolCallLifecycle? lifecycle) {
         var (_, waitKey) = WaitTarget.FromToolCall(request.ToolName, request.Arguments);

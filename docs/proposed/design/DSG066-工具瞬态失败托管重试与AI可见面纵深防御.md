@@ -1,6 +1,6 @@
-# DSG064 工具瞬态失败托管重试与 AI 可见面纵深防御
+# DSG066 工具瞬态失败托管重试与 AI 可见面纵深防御
 
-> 状态：**设计稿 v2（2026-12-20，P0–P5 已施工；v2 补充 LLM 可控范围 / 工具协议与装饰层 / 失败台账 / CI 失败日志自动落盘，见 §13–§15）** · 基线：`738379d2f`（PR #1118 合并，分支 `w2`）· 编号：DSG064（DSG063 已存在两个同号文件，新编号取当前最大号 + 1）
+> 状态：**设计稿 v2（2026-12-20，P0–P5 已施工；v2 补充 LLM 可控范围 / 工具协议与装饰层 / 失败台账 / CI 失败日志自动落盘，见 §13–§15）** · 基线：`738379d2f`（PR #1118 合并，分支 `w2`）· 编号：DSG066（DSG063 已存在两个同号文件，新编号取当前最大号 + 1）
 >
 > 上游：[ADR 0173](../../implemented/adr/component_strategy/0173-tool-execution-semantics-registry.md)（工具执行语义注册）、[ADR 0172](../../implemented/adr/architecture/0172-execution-ownership-background.md)（执行权归后台）、[ADR 0220](../../implemented/adr/component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)（执行位可见化与调用生命周期状态机）、[ADR 0221](../../implemented/adr/architecture/0221-all-background-admission-and-bounded-wait-hook.md)（万物皆后台与有界等待钩子）、[ADR 0224](../../implemented/adr/architecture/0224-tool-task-watchdog-and-health-fsm.md) / [ADR 0225](../../implemented/adr/architecture/0225-tool-task-watchdog-evidence-probes-recovery-and-escalation-ticket.md)（看门狗与受限自动恢复）、[ADR 0198](../../implemented/adr/architecture/0198-background-status-digest-and-await-gate-validation.md) / [DSG058](../../implemented/design/DSG058-后台投影统一设计-等待目标分组与通知压实.md)（后台投影）、[ADR 0036](../../implemented/adr/platform_transport/0036-defense-in-depth-l1-l10.md)（纵深防御）
 >
@@ -325,7 +325,7 @@ t=50ms  超时 → 返回 Pending(task_id)       退避 2s（Task.Delay + Cancel
 | **P4** 工程守门 + 门禁 L1/L6/L7 | 五通道 `重试：` 标注；同 `WaitKey` 重复发起保护；`BaseToolRegistryTests` 同款断言；Verify 脚本 | `ToolExecutionClassText`、`QueryEngine.StartHostedExecution`、测试 / 门禁 | 单测：重复发起返回既有句柄且不新建；每个可重试工具描述含 `重试：`；`-h` / `/tools` 可见 |
 | **P5** 真机验收 + 文档 | 文档落 ADR + TASK，真机验收原样贴输出 | `docs/` | MockServer 注入 502 → 真机只唤醒一次；`JCC_DEBUGLOG=1` 打 `[TOOL-RETRY]`；五处 AI 可见面（`prompt --section tools` / `-h` / `/tools` / `tool_task_wait` 文本 / 完成回灌 XML）逐项确认 |
 
-**四列验收表模板（实施时落 `docs/implemented/task/TASK321-*.md`，先写文档再写代码）**：
+**四列验收表模板（实施时落 `docs/implemented/task/TASK323-*.md`，先写文档再写代码）**：
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
@@ -334,7 +334,7 @@ t=50ms  超时 → 返回 Pending(task_id)       退避 2s（Task.Delay + Cancel
 **文档落点**：
 
 - 本设计评审通过后，把 I1–I3 / I6 这类长期约束升为 ADR（`architecture` 主题，下一个可用编号 **0231**；先放 `docs/proposed/adr/architecture/`，接受后转 `implemented`）。
-- 实施清单与四列验收表落 `docs/implemented/task/TASK321-*.md`（当前最大为 TASK320）。
+- 实施清单与四列验收表落 `docs/implemented/task/TASK323-*.md`（当前最大为 TASK320）。
 - 实施时跑门禁：`Verify-ToolExecutionPolicy.py`、`Verify-PromptYamlConsistency.py`、`Verify-ErrorCatalog.py`、`Verify-FeatureFlagCatalog.py`、`Verify-LineEndings.py`、`Build-AllDomains.ps1`（跨域契约变更）。
 
 ---
@@ -474,4 +474,4 @@ sequenceDiagram
 | **P6** 工具协议 + 每次调用可控重试 | `ToolCallProtocol` 解析/校验/剥离；`ToolTaskStartOptions.RetryOverride`；`ToolTaskRetryPolicy.EffectiveMaxAttempts`；QueryEngine 入口接线；L1/L2 控制键文案 | 单测：`_retry=none` 瞬态不重试直接终态；`_retry_max_attempts=5` 重试到第 5 次；越界/未知键返回 SV002/SV003/SV004 且不执行工具；控制键不出现在传给工具的 arguments；描述/`-h`/`tools.yml` 可见 |
 | **P7** 失败台账 + 建议 + `attempt=N/max` | `IToolRetryLedger` / `ToolRetryLedger`；耗尽/Pending 文案建议；快照 `RetryMaxAttempts` 与列表 `attempt=N/max` | 单测：先耗尽再发起 Pending 带建议；成功清账；`_retry=none` 时 `max=1` |
 | **P8** CI 失败日志并行落盘 | `CiFailureLogExporter` + RunWait/FailFast/RunWatch/PrWait 接线；开关与参数；`IFileSystem` 写入；测试用 InMemoryFileSystem 断言文件与文案 | 单测：失败 run 落盘 N 个文件且文本列出路径与「FileRead」提示；成功 run 不落盘；单 job 失败只标注不翻错；并发/上限参数生效 |
-| **P9** 真机验收（无 API KEY → MockServer + 本地 mock LLM）+ 文档 + PR | Mock OpenAI/Anthropic 服务返回脚本化 tool_call；Mock GitHub HTTP 返回 502→200；真机 `jcc.exe` 走 `_retry` 控制键、Pending→Running→Completion 回灌一次；`JCC_DEBUGLOG=1` `[TOOL-RETRY]`；`jcc prompt --section tools` / `-h` / `/tools` 逐项确认；ADR 0231 / TASK321 回写 | 原样贴命令输出；所有受影响测试组全绿；`Build-AllDomains.ps1` 239 项目通过 |
+| **P9** 真机验收（无 API KEY → MockServer + 本地 mock LLM）+ 文档 + PR | Mock OpenAI/Anthropic 服务返回脚本化 tool_call；Mock GitHub HTTP 返回 502→200；真机 `jcc.exe` 走 `_retry` 控制键、Pending→Running→Completion 回灌一次；`JCC_DEBUGLOG=1` `[TOOL-RETRY]`；`jcc prompt --section tools` / `-h` / `/tools` 逐项确认；ADR 0231 / TASK323 回写 | 原样贴命令输出；所有受影响测试组全绿；`Build-AllDomains.ps1` 239 项目通过 |

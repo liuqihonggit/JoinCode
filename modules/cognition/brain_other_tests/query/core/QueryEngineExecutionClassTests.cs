@@ -596,7 +596,7 @@ public sealed class QueryEngineExecutionClassTests {
     }
 
     /// <summary>
-    /// 同 WaitKey 重复发起守门（DSG064 L6）—— 同一会话已有同目标的在跑任务时不重复启动，
+    /// 同 WaitKey 重复发起守门（DSG066 L6）—— 同一会话已有同目标的在跑任务时不重复启动，
     /// 直接返回带既有 task_id 的 Pending；否则模型在重试/等待期间每重发一次就多开一个后台任务、多一路唤醒。
     /// </summary>
     [Fact]
@@ -630,7 +630,7 @@ public sealed class QueryEngineExecutionClassTests {
     }
 
     /// <summary>
-    /// DSG064 P6/P7 — 协议控制键在 QueryEngine 入口被剥离（工具参数里看不到 _retry_max_attempts），
+    /// DSG066 P6/P7 — 协议控制键在 QueryEngine 入口被剥离（工具参数里看不到 _retry_max_attempts），
     /// 覆盖值随 ToolTaskStartOptions.Retry 进入托管层；失败台账的历史建议附在 Pending 文本里。
     /// </summary>
     [Fact]
@@ -669,7 +669,7 @@ public sealed class QueryEngineExecutionClassTests {
         fakeHost.CancelAll();
     }
 
-    /// <summary>DSG064 P6 — 未知控制键直接返回协议错误（SV003），不启动托管任务也不执行工具。</summary>
+    /// <summary>DSG066 P6 — 未知控制键直接返回协议错误（SV003），不启动托管任务也不执行工具。</summary>
     [Fact]
     public async Task ToolCallProtocol_UnknownControlKey_ReturnsErrorWithoutStartingHostOrTool() {
         using var fakeHost = new FakeToolTaskHost();

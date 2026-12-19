@@ -71,7 +71,7 @@ public sealed class BackgroundStatusDigestProviderTests {
         digest.Should().Contain("agent-sub01").And.Contain("子代理");
     }
 
-    /// <summary>DSG064 L4 — 正在托管重试的任务行内要显示「重试中第 N 次 + 上次瞬态失败」，避免模型误判卡死而取消/重发。</summary>
+    /// <summary>DSG066 L4 — 正在托管重试的任务行内要显示「重试中第 N 次 + 上次瞬态失败」，避免模型误判卡死而取消/重发。</summary>
     [Fact]
     public async Task BuildDigestAsync_ShowsTransientRetryNoteForRunningManagedTask() {
         var toolTaskHost = new Mock<IToolTaskHost>();

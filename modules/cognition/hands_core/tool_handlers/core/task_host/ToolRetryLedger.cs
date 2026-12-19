@@ -1,7 +1,7 @@
 namespace Tools.Handlers;
 
 /// <summary>
-/// 进程内工具重试失败台账（DSG064 §13.3 P7）— 按 <c>WaitKey</c>（缺省 <c>tool:&lt;name&gt;</c>）记录瞬态失败 / 耗尽 / 成功。
+/// 进程内工具重试失败台账（DSG066 §13.3 P7）— 按 <c>WaitKey</c>（缺省 <c>tool:&lt;name&gt;</c>）记录瞬态失败 / 耗尽 / 成功。
 /// <para>
 /// 目的：AI 在「重试耗尽后想再试一次」或「准备调大重试上限」前，能从文案里直接看到该目标之前失败过几次、
 /// 上次尝试了几次，得到可操作的建议（<c>_retry_max_attempts=5</c> / <c>_retry="none"</c>），而不是盲猜。

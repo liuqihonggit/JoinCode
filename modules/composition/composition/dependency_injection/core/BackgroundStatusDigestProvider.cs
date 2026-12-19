@@ -272,7 +272,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private int CollectToolTaskEntries(List<DigestEntry> entries, int seq) {
         if (_toolTaskHost is null) return seq;
         foreach (var task in _toolTaskHost.List().Where(t => t.Status == ToolTaskStatus.Running).OrderBy(t => t.StartedAt)) {
-            // 托管重试信息（DSG064）：行内提示「正在自动重试第 N 次 + 上次瞬态失败」，避免模型误判卡死而取消/重发。
+            // 托管重试信息（DSG066）：行内提示「正在自动重试第 N 次 + 上次瞬态失败」，避免模型误判卡死而取消/重发。
             var retryNote = task.LastRetryError is { Length: > 0 } retryError
                 ? $"重试中第{task.Attempt}次，上次 {WaitTarget.TruncateTail(retryError)}"
                 : null;
@@ -417,7 +417,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private static string StartSuffix(DateTimeOffset? startedAt) =>
         startedAt is { } value ? $"（起 {value.ToLocalTime():HH:mm}）" : string.Empty;
 
-    /// <summary>托管重试后缀（DSG064）；没有重试信息时不写。</summary>
+    /// <summary>托管重试后缀（DSG066）；没有重试信息时不写。</summary>
     private static string RetrySuffix(string? retryNote) =>
         string.IsNullOrWhiteSpace(retryNote) ? string.Empty : $"（{retryNote}）";
 
@@ -452,7 +452,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     /// <param name="Elapsed">已等时长。</param>
     /// <param name="StartedAt">起跑时刻。</param>
     /// <param name="Seq">收集顺序（同刻度的稳定排序）。</param>
-    /// <param name="RetryNote">托管重试行内说明（DSG064）；无重试时为 null。</param>
+    /// <param name="RetryNote">托管重试行内说明（DSG066）；无重试时为 null。</param>
     private sealed record DigestEntry(
         string GroupKey,
         string Subject,

@@ -1,6 +1,6 @@
 namespace JoinCode.Abstractions.Tools;
 
-/// <summary>失败台账给 AI 的重试建议（DSG064 §13.3）。</summary>
+/// <summary>失败台账给 AI 的重试建议（DSG066 §13.3）。</summary>
 /// <param name="RecentFailures">窗口内瞬态失败次数。</param>
 /// <param name="RecentExhausted">窗口内重试耗尽次数。</param>
 /// <param name="LastAttempts">最近一次耗尽时的尝试次数。</param>
@@ -10,7 +10,7 @@ public sealed record ToolRetryAdvice(
     int RecentFailures, int RecentExhausted, int LastAttempts, string? LastError, string Text);
 
 /// <summary>
-/// 工具重试失败台账（DSG064 §13.3）— 按等待目标（<c>WaitKey</c>，缺省退回工具名）记录瞬态失败 / 耗尽 / 成功，
+/// 工具重试失败台账（DSG066 §13.3）— 按等待目标（<c>WaitKey</c>，缺省退回工具名）记录瞬态失败 / 耗尽 / 成功，
 /// 供 AI 在重发或调整 <c>_retry_max_attempts</c> 前拿到「之前失败过几次」的事实与建议。
 /// <para>只保存在进程内、有界、按时间窗口过期 —— 不落库、不进 transcript。</para>
 /// </summary>

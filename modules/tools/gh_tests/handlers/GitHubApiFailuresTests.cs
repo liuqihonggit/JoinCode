@@ -1,7 +1,7 @@
 namespace Gh.Tests;
 
 /// <summary>
-/// DSG064 D1 分类映射表 — 瞬态 / 限流 / 终态三类 GitHub API 响应的结构化错误码。
+/// DSG066 D1 分类映射表 — 瞬态 / 限流 / 终态三类 GitHub API 响应的结构化错误码。
 /// </summary>
 public sealed class GitHubApiFailuresTests {
     [Theory]

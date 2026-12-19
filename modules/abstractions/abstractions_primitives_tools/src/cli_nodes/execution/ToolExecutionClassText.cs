@@ -65,7 +65,7 @@ public static class ToolExecutionClassText {
         + AllBackgroundHint();
 
     /// <summary>
-    /// 协议控制键速查（DSG064 工具调用协议 v1）— L1/L2/L3 共用同一措辞，避免各工具自说自话。
+    /// 协议控制键速查（DSG066 工具调用协议 v1）— L1/L2/L3 共用同一措辞，避免各工具自说自话。
     /// </summary>
     public static string RetryControlHint =>
         "可加控制参数 _retry=\"none\" 关闭本次自动重试，"
@@ -73,7 +73,7 @@ public static class ToolExecutionClassText {
         + "（控制键由协议层剥离，不会传给工具）";
 
     /// <summary>
-    /// 托管重试说明（DSG064 L1）— 与 <c>tool_execution.yaml</c> 的 <c>retry</c> 字段同源：不让模型猜"会不会自动重试"。
+    /// 托管重试说明（DSG066 L1）— 与 <c>tool_execution.yaml</c> 的 <c>retry</c> 字段同源：不让模型猜"会不会自动重试"。
     /// </summary>
     /// <param name="resolution">执行语义解析结果。</param>
     /// <returns>声明 transient 时形如「瞬态失败自动重试（最多 3 次，任务保持运行，无需重发）」；否则「不自动重试」。</returns>

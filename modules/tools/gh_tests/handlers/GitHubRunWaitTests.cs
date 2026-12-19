@@ -219,7 +219,7 @@ public sealed class GitHubRunWaitTests {
         api.CallLog.Should().ContainSingle();
     }
 
-    /// <summary>HTTP 502 等上游 5xx 属于瞬态，轮询应退避继续直到完成（DSG064 D1）。</summary>
+    /// <summary>HTTP 502 等上游 5xx 属于瞬态，轮询应退避继续直到完成（DSG066 D1）。</summary>
     [Fact]
     public async Task RunWait_Http502_RetriesAndCompletes() {
         var api = new FakeGitHubApiClient();
@@ -648,7 +648,7 @@ public sealed class GitHubRunWaitTests {
         result.GetFirstText().Should().Contain("1 失败");
     }
 
-    /// <summary>DSG064 P8 — 失败 run 默认把失败 job 日志并行落盘到工作目录 .jcc/ci-logs/run-{id}/，文案给出绝对路径与 FileRead 提示。</summary>
+    /// <summary>DSG066 P8 — 失败 run 默认把失败 job 日志并行落盘到工作目录 .jcc/ci-logs/run-{id}/，文案给出绝对路径与 FileRead 提示。</summary>
     [Fact]
     public async Task RunWait_Failed_ExportsFailedJobLogsToDisk_AndHintsFileRead() {
         var fs = new InMemoryFileSystem();
@@ -679,7 +679,7 @@ public sealed class GitHubRunWaitTests {
         (await fs.ReadAllText(buildPath)).Should().Contain("error CS0001");
     }
 
-    /// <summary>DSG064 P8 — 落盘段排版：截断 / 单 job 拉取失败 / 超出数量上限都只标注，不吞掉其他文件。</summary>
+    /// <summary>DSG066 P8 — 落盘段排版：截断 / 单 job 拉取失败 / 超出数量上限都只标注，不吞掉其他文件。</summary>
     [Fact]
     public void CiFailureLogBundle_FormatSection_ListsPathsAndMarksFailures() {
         var bundle = new CiFailureLogBundle(

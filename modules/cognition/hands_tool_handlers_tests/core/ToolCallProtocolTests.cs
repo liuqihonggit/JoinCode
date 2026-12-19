@@ -1,6 +1,6 @@
 namespace Hands.ToolHandlers.Tests.Core;
 
-/// <summary>DSG064 工具调用协议 v1（P6）— 控制键校验 / 剥离 / 重试覆盖折算。</summary>
+/// <summary>DSG066 工具调用协议 v1（P6）— 控制键校验 / 剥离 / 重试覆盖折算。</summary>
 public sealed class ToolCallProtocolTests {
     private static Dictionary<string, JsonElement> Args(string json) {
         using var document = JsonDocument.Parse(json);
@@ -97,7 +97,7 @@ public sealed class ToolCallProtocolTests {
     }
 }
 
-/// <summary>DSG064 P7 — 失败台账：记录、建议文案、成功清账、按 WaitKey 隔离。</summary>
+/// <summary>DSG066 P7 — 失败台账：记录、建议文案、成功清账、按 WaitKey 隔离。</summary>
 public sealed class ToolRetryLedgerTests {
     [Fact]
     public void TransientFailure_ThenAdvice_ContainsCountAndError() {

@@ -1,7 +1,7 @@
 namespace JoinCode.Abstractions.Tools;
 
 /// <summary>
-/// 托管层重试策略（DSG064 D2）— 单个工具任务遇到「结构化瞬态失败」后是否重试、退避多久、预算是否耗尽。
+/// 托管层重试策略（DSG066 D2）— 单个工具任务遇到「结构化瞬态失败」后是否重试、退避多久、预算是否耗尽。
 /// <para>
 /// 只对显式声明 <c>retry: transient</c> 的只读幂等工具生效；写入 / 未知副作用 / MCP 外部工具永不自动重试。
 /// 每次调用可通过协议控制键覆盖（<see cref="ToolTaskStartOptions.Retry"/>：<c>_retry</c> / <c>_retry_max_attempts</c>）。

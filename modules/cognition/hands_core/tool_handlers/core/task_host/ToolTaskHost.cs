@@ -19,8 +19,8 @@ public sealed class ToolTaskHost : IToolTaskHost {
     /// <param name="clock">时钟服务 — 测试可控。</param>
     /// <param name="logger">日志；可空（独立宿主）。</param>
     /// <param name="runtimeClock">活跃运行时时钟（ADR 0177 — 展示活跃耗时并单列睡眠/挂起；可空则退回墙钟口径）。</param>
-    /// <param name="retryPolicy">托管重试策略（DSG064）；可空 = 不重试（未装配时退回现状行为）。</param>
-    /// <param name="ledger">重试失败台账（DSG064 P7）；可空 = 不给建议文本。</param>
+    /// <param name="retryPolicy">托管重试策略（DSG066）；可空 = 不重试（未装配时退回现状行为）。</param>
+    /// <param name="ledger">重试失败台账（DSG066 P7）；可空 = 不给建议文本。</param>
     public ToolTaskHost(
         IClockService clock, ILogger<ToolTaskHost>? logger = null, IActiveRuntimeClock? runtimeClock = null,
         IToolTaskRetryPolicy? retryPolicy = null, IToolRetryLedger? ledger = null) {
@@ -126,7 +126,7 @@ public sealed class ToolTaskHost : IToolTaskHost {
     /// 执行体包装 —— 异常不外泄，<see cref="ToolTaskHandle.Completion"/> 的等待方永远拿到结果对象。
     /// <para>终态以"先写者胜"：取消被接受后，执行体即使随后正常返回，也不会把状态改回 Completed。</para>
     /// <para>
-    /// 托管重试（DSG064）：工具返回结构化瞬态错误（EF005 / EF006）且声明 <c>retry: transient</c> 时，
+    /// 托管重试（DSG066）：工具返回结构化瞬态错误（EF005 / EF006）且声明 <c>retry: transient</c> 时，
     /// 本循环在后台任务内按预算/退避重跑同一执行体 —— 任务保持 Running，<see cref="ToolTaskHandle.Completion"/> 在终态前不完成，
     /// 前台因此不会因中间失败被反复唤醒；取消（<c>tool_task_cancel</c> / 会话收尾）在退避等待中同样立即生效。
     /// </para>
@@ -271,7 +271,7 @@ internal sealed class ToolTaskEntry {
     /// <param name="runtimeClock">活跃时钟（可空 — 空时退回墙钟口径）。</param>
     /// <param name="attempt">第几次尝试（首次=1）。</param>
     /// <param name="retriedFrom">由哪个任务句柄重启而来；首次为 null。</param>
-    /// <param name="retryMaxAttempts">本次调用生效的最大尝试次数（含首次；1=不自动重试，DSG064 协议出参）。</param>
+    /// <param name="retryMaxAttempts">本次调用生效的最大尝试次数（含首次；1=不自动重试，DSG066 协议出参）。</param>
     public ToolTaskEntry(
         string taskId, ToolTaskStartOptions options, DateTimeOffset startedAt,
         IActiveRuntimeClock? runtimeClock = null, int attempt = 1, string? retriedFrom = null, int retryMaxAttempts = 1) {
@@ -307,10 +307,10 @@ internal sealed class ToolTaskEntry {
     /// <summary>本次调用生效的最大尝试次数（含首次；1=不自动重试）。</summary>
     public int RetryMaxAttempts { get; }
 
-    /// <summary>托管瞬态重试：进入下一次尝试前递增尝试序号（DSG064）。</summary>
+    /// <summary>托管瞬态重试：进入下一次尝试前递增尝试序号（DSG066）。</summary>
     public void IncrementAttempt() => Interlocked.Increment(ref _attempt);
 
-    /// <summary>托管瞬态重试：记录最近一次瞬态失败与下一次重试预计时刻（DSG064）。</summary>
+    /// <summary>托管瞬态重试：记录最近一次瞬态失败与下一次重试预计时刻（DSG066）。</summary>
     /// <param name="error">失败摘要。</param>
     /// <param name="nextRetryAt">下一次重试预计时刻。</param>
     public void MarkRetry(string error, DateTimeOffset nextRetryAt) {

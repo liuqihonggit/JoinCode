@@ -38,9 +38,9 @@ public enum ToolErrorCode {
     [EnumValue("EF002")] ExecutionFailedTimeout,
     [EnumValue("EF003")] ExecutionFailedNoResult,
     [EnumValue("EF004")] ExecutionFailedGatewayUnavailable,
-    // 上游瞬态故障（传输层失败 / 5xx / 单次请求超时）—— 托管层可重试（DSG064）。
+    // 上游瞬态故障（传输层失败 / 5xx / 单次请求超时）—— 托管层可重试（DSG066）。
     [EnumValue("EF005")] UpstreamTransient,
-    // 上游限流（429 或带限流特征的 403）—— 托管层可重试（DSG064）。
+    // 上游限流（429 或带限流特征的 403）—— 托管层可重试（DSG066）。
     [EnumValue("EF006")] UpstreamRateLimited,
 
     // === cancelled (CNL) ===
@@ -78,7 +78,7 @@ public static class ToolErrorCodes {
         errorCode is not null && (DenialCodes.Contains(errorCode) || ExpectedOutcomeCodes.Contains(errorCode));
 
     /// <summary>
-    /// 是否属于「瞬态可重试」— 只认 <c>EF005</c> / <c>EF006</c>（DSG064 D1）。
+    /// 是否属于「瞬态可重试」— 只认 <c>EF005</c> / <c>EF006</c>（DSG066 D1）。
     /// <para>
     /// 消费方（托管重试策略等）一律走这里，**禁止对结果文本做关键词匹配**
     /// （沿用 TASK125 / TASK231 的纪律：结构化错误码是唯一判据）。

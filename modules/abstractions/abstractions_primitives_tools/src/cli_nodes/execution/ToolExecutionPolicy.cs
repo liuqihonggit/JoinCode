@@ -20,7 +20,7 @@ public enum ToolExecutionClass {
 }
 
 /// <summary>
-/// 托管重试语义 —— 工具返回结构化瞬态错误（EF005 / EF006）时，托管层是否自动重试整次调用（DSG064）。
+/// 托管重试语义 —— 工具返回结构化瞬态错误（EF005 / EF006）时，托管层是否自动重试整次调用（DSG066）。
 /// <para>默认 <see cref="None"/>：写入 / 未知副作用 / MCP 外部工具永不自动重试（ADR 0225 §D3），
 /// 只有显式声明 <see cref="Transient"/> 的只读长跑工具才进入托管重试。</para>
 /// </summary>
@@ -38,7 +38,7 @@ public enum ToolRetryPolicy {
 /// <param name="Execution">执行位。</param>
 /// <param name="SyncBudget">前台同步等待上界；<see cref="ToolExecutionClass.Sync"/> 与
 /// <see cref="ToolExecutionClass.Control"/> 不使用该值（返回 <see cref="TimeSpan.Zero"/>）。</param>
-/// <param name="Retry">托管重试语义（DSG064；默认 <see cref="ToolRetryPolicy.None"/>）。</param>
+/// <param name="Retry">托管重试语义（DSG066；默认 <see cref="ToolRetryPolicy.None"/>）。</param>
 public sealed record ToolExecutionResolution(
     ToolExecutionClass Execution, TimeSpan SyncBudget, ToolRetryPolicy Retry = ToolRetryPolicy.None) {
     /// <summary>是否需要前台等待上界。</summary>

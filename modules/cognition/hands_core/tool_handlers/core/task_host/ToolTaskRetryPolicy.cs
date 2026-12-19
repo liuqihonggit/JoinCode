@@ -1,11 +1,11 @@
 namespace Tools.Handlers;
 
 /// <summary>
-/// 托管层重试策略的默认实现（DSG064 D2）。
+/// 托管层重试策略的默认实现（DSG066 D2）。
 /// <para>
 /// 总开关 <c>JCC_TOOL_TRANSIENT_RETRY</c>（<see cref="JccFeatureFlags.ToolTransientRetryEnabled"/>）关闭即完全不重试，退回现状；
 /// 次数 / 退避 / 总时限来自 <c>resources/config/feature_flags/params-tools.yaml</c> 的 <c>ToolTaskRetry.*</c>。
-/// 每次调用的覆盖（<c>_retry="none"</c> / <c>_retry_max_attempts=N</c>）在这里统一生效（DSG064 工具调用协议 v1）。
+/// 每次调用的覆盖（<c>_retry="none"</c> / <c>_retry_max_attempts=N</c>）在这里统一生效（DSG066 工具调用协议 v1）。
 /// </para>
 /// </summary>
 public sealed class ToolTaskRetryPolicy : IToolTaskRetryPolicy {

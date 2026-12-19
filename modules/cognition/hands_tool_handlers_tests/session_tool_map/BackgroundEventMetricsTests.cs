@@ -59,7 +59,7 @@ public sealed class BackgroundEventMetricsTests {
             BackgroundEventMetrics.FormatLine().Should().Contain(key);
     }
 
-    /// <summary>托管瞬态重试三计数（DSG064）：排定重试 / 重试后成功 / 耗尽各自记一笔。</summary>
+    /// <summary>托管瞬态重试三计数（DSG066）：排定重试 / 重试后成功 / 耗尽各自记一笔。</summary>
     [Fact]
     public void TransientRetryCounters_RecordSeparately() {
         var before = BackgroundEventMetrics.Snapshot();

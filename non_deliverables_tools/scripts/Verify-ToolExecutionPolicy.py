@@ -9,7 +9,7 @@
   1. node.yaml 里出现的每个组都必须在注册表里有显式声明（缺组 → 该组全部工具静默退回 sync）
   2. 注册表里引用的组 / 工具 id 必须真实存在于对应 node.yaml（死登记 = 描述了一个不存在的工具）
   3. execution 取值合法；bounded / backend 必须显式声明 sync_budget_seconds（组级或工具级）
-  3b. retry（DSG064）取值只接受 none / transient（defaults / unregistered / 组 / 工具四级）
+  3b. retry（DSG066）取值只接受 none / transient（defaults / unregistered / 组 / 工具四级）
   4. unregistered 段必须存在且预算合法（MCP / 插件等动态工具的兜底，ADR 0220）
   5. 报告每个组"仅靠组默认解析"的工具数量 —— 不是失败项，但要在评审里看得见
 

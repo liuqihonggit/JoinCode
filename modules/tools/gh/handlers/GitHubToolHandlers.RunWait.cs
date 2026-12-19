@@ -168,7 +168,7 @@ public partial class GitHubToolHandlers {
     }
 
     /// <summary>
-    /// DSG064 P8 — CI 失败日志并行落盘段落：开关关闭 / 无日志运行器 / 无失败 job 返回空串。
+    /// DSG066 P8 — CI 失败日志并行落盘段落：开关关闭 / 无日志运行器 / 无失败 job 返回空串。
     /// <para>单个 job 失败或落盘异常只记日志不抛错 —— 等待结果本身仍然成功。</para>
     /// </summary>
     private async Task<string> BuildCiFailureLogsSectionAsync(

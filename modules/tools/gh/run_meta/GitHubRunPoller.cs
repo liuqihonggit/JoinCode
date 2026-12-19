@@ -91,7 +91,7 @@ internal static class GitHubRunPoller {
 
     /// <summary>
     /// 瞬态失败（传输层失败 / 请求超时类状态码 / 5xx / 限流）继续轮询；确定性失败（401/404/422 等）终态。
-    /// <para>与 <see cref="GitHubApiFailures"/> 同一判据（DSG064 D1），不再各自维护状态码集合。</para>
+    /// <para>与 <see cref="GitHubApiFailures"/> 同一判据（DSG066 D1），不再各自维护状态码集合。</para>
     /// </summary>
     private static PollOutcomeKind ClassifyApiFailure(GitHubApiResponse response)
         => GitHubApiFailures.IsTransientResponse(response) ? PollOutcomeKind.TransientError : PollOutcomeKind.Error;

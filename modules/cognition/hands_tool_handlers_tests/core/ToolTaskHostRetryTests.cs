@@ -1,7 +1,7 @@
 namespace Hands.ToolHandlers.Tests.Core;
 
 /// <summary>
-/// DSG064 P1 — <see cref="ToolTaskHost"/> 托管瞬态重试循环：退避重试、次数/预算耗尽、取消即时生效、终态前不完成 Completion。
+/// DSG066 P1 — <see cref="ToolTaskHost"/> 托管瞬态重试循环：退避重试、次数/预算耗尽、取消即时生效、终态前不完成 Completion。
 /// </summary>
 public sealed class ToolTaskHostRetryTests {
     private static ToolResult Text(string value) =>
@@ -229,7 +229,7 @@ public sealed class ToolTaskHostRetryTests {
         Assert.Equal(before.TransientRetrySucceeded, after.TransientRetrySucceeded);
     }
 
-    /// <summary>DSG064 P6 — `_retry="none"` 本次关闭自动重试：瞬态失败首次即终态，max=1。</summary>
+    /// <summary>DSG066 P6 — `_retry="none"` 本次关闭自动重试：瞬态失败首次即终态，max=1。</summary>
     [Fact]
     public async Task RetryDisabledByCaller_StopsAfterFirstAttempt() {
         var policy = new ScriptedRetryPolicy();
@@ -248,7 +248,7 @@ public sealed class ToolTaskHostRetryTests {
         Assert.Equal(1, snapshot.RetryMaxAttempts);
     }
 
-    /// <summary>DSG064 P6 — `_retry_max_attempts=5` 提高本次上限：重试到第 5 次，快照 max=5。</summary>
+    /// <summary>DSG066 P6 — `_retry_max_attempts=5` 提高本次上限：重试到第 5 次，快照 max=5。</summary>
     [Fact]
     public async Task RetryMaxAttemptsOverride_RaisesAttemptCapForThisCall() {
         var policy = new ScriptedRetryPolicy { MaxAttempts = 3 };
@@ -268,7 +268,7 @@ public sealed class ToolTaskHostRetryTests {
         Assert.Equal(5, snapshot.RetryMaxAttempts);
     }
 
-    /// <summary>DSG064 P7 — 耗尽后写台账，耗尽文案附「建议」行；成功清账后不再给建议。</summary>
+    /// <summary>DSG066 P7 — 耗尽后写台账，耗尽文案附「建议」行；成功清账后不再给建议。</summary>
     [Fact]
     public async Task RetryExhausted_RecordsLedger_AndSuggestsNextCall() {
         var policy = new ScriptedRetryPolicy { MaxAttempts = 2 };
@@ -299,7 +299,7 @@ public sealed class ToolTaskHostRetryTests {
 }
 
 /// <summary>
-/// DSG064 P2 — 默认重试策略零件：结构化瞬态码 + yaml 声明 retry: transient 两个条件同时满足才重试，参数驱动次数与退避。
+/// DSG066 P2 — 默认重试策略零件：结构化瞬态码 + yaml 声明 retry: transient 两个条件同时满足才重试，参数驱动次数与退避。
 /// </summary>
 public sealed class ToolTaskRetryPolicyTests {
     private static ToolResult ErrorWith(ToolErrorCode? code, string message = "fail") {
@@ -359,7 +359,7 @@ public sealed class ToolTaskRetryPolicyTests {
         policy.BudgetExhausted(options, 1, TimeSpan.FromMinutes(5)).Should().BeTrue();
     }
 
-    /// <summary>DSG064 P6 — 协议控制键覆盖：_retry="none" → max=1；_retry_max_attempts=5 → max=5；越上限 clamp 到 10；未声明工具仍为 1。</summary>
+    /// <summary>DSG066 P6 — 协议控制键覆盖：_retry="none" → max=1；_retry_max_attempts=5 → max=5；越上限 clamp 到 10；未声明工具仍为 1。</summary>
     [Fact]
     public void EffectiveMaxAttempts_HonorsCallerOverride() {
         var policy = new ToolTaskRetryPolicy();
@@ -376,7 +376,7 @@ public sealed class ToolTaskRetryPolicyTests {
         policy.EffectiveMaxAttempts(undeclared).Should().Be(1);
     }
 
-    /// <summary>DSG064 P6 — `_retry="none"` 时 ShouldRetry 必须为 false（即使错误码瞬态且工具已声明）。</summary>
+    /// <summary>DSG066 P6 — `_retry="none"` 时 ShouldRetry 必须为 false（即使错误码瞬态且工具已声明）。</summary>
     [Fact]
     public void ShouldRetry_WhenCallerDisabled_IsFalse() {
         var policy = new ToolTaskRetryPolicy();

@@ -150,11 +150,11 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: 工具瞬态失败托管重试（DSG064：仅显式声明 retry transient 的只读长跑工具；结构化瞬态码 EF005/EF006 由托管层按预算自动重试，任务保持 Running；关闭退回瞬态即终态）
+    description: 工具瞬态失败托管重试（DSG066：仅显式声明 retry transient 的只读长跑工具；结构化瞬态码 EF005/EF006 由托管层按预算自动重试，任务保持 Running；关闭退回瞬态即终态）
   - key: GhCiFailureLogs
     env: JCC_GH_CI_FAILURE_LOGS
     type: bool
     default: true
     fail_safe: true
     group: behavior
-    description: CI 失败时自动并行落盘失败 job 完整日志并提示 AI 读取（DSG064 P8：gh_run_wait / gh_run_watch / gh_pr_wait；关闭退回只给内联摘录）
+    description: CI 失败时自动并行落盘失败 job 完整日志并提示 AI 读取（DSG066 P8：gh_run_wait / gh_run_watch / gh_pr_wait；关闭退回只给内联摘录）

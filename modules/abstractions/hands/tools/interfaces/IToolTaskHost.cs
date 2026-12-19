@@ -31,7 +31,7 @@ public enum ToolTaskStatus {
 /// <param name="WaitKey">等待对象的机读键；同一目标的多路等待共享同一键，null 表示不参与分组。</param>
 /// <param name="Lifecycle">调用生命周期状态机；null 时由宿主新建并直接进入 <c>Offloaded</c>（ADR 0220）。</param>
 /// <param name="ProgressSink">工具进度汇点；宿主把执行体进度写入任务快照，看门狗按最后进度判断是否停滞。</param>
-/// <param name="Retry">本次调用的重试覆盖（DSG064 工具调用协议 v1：<c>_retry</c> / <c>_retry_max_attempts</c>）；null 表示沿用工具声明与参数默认。</param>
+/// <param name="Retry">本次调用的重试覆盖（DSG066 工具调用协议 v1：<c>_retry</c> / <c>_retry_max_attempts</c>）；null 表示沿用工具声明与参数默认。</param>
 public sealed record ToolTaskStartOptions(
     string ToolName, string GroupId, string? SessionId, string? Subject = null, string? WaitKey = null,
     ToolCallLifecycle? Lifecycle = null, ToolTaskProgressSink? ProgressSink = null,
@@ -102,14 +102,14 @@ public sealed record ToolTaskSnapshot(
     /// <summary>第几次尝试（首次=1，看门狗只读任务自动重启后递增；ADR 0225）。</summary>
     public int Attempt { get; init; } = 1;
 
-    /// <summary>最近一次瞬态失败的摘要（DSG064）；从未重试时为 null，终态后仍保留供排查。</summary>
+    /// <summary>最近一次瞬态失败的摘要（DSG066）；从未重试时为 null，终态后仍保留供排查。</summary>
     public string? LastRetryError { get; init; }
 
-    /// <summary>下一次托管重试的预计时刻（DSG064）；不在退避等待中或已终态时为 null。</summary>
+    /// <summary>下一次托管重试的预计时刻（DSG066）；不在退避等待中或已终态时为 null。</summary>
     public DateTimeOffset? NextRetryAt { get; init; }
 
     /// <summary>
-    /// 本次调用生效的最大尝试次数（含首次；DSG064 协议出参）— 1 表示本次不自动重试（未声明 / 开关关闭 / <c>_retry="none"</c>），
+    /// 本次调用生效的最大尝试次数（含首次；DSG066 协议出参）— 1 表示本次不自动重试（未声明 / 开关关闭 / <c>_retry="none"</c>），
     /// N 表示最多尝试 N 次（<c>attempt=N/max</c> 的 max）。
     /// </summary>
     public int RetryMaxAttempts { get; init; } = 1;

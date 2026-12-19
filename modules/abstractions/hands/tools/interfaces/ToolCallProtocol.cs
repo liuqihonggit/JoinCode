@@ -1,7 +1,7 @@
 namespace JoinCode.Abstractions.Tools;
 
 /// <summary>
-/// 单次工具调用的重试覆盖（DSG064 工具调用协议 v1）— 来自 AI 参数里的控制键，只影响本次调用。
+/// 单次工具调用的重试覆盖（DSG066 工具调用协议 v1）— 来自 AI 参数里的控制键，只影响本次调用。
 /// </summary>
 /// <param name="Disabled"><c>_retry="none"</c>：本次禁止托管自动重试（瞬态失败直接终态）。</param>
 /// <param name="MaxAttempts"><c>_retry_max_attempts=N</c>：本次尝试次数上限（含首次，已 clamp 到合法区间）。</param>
@@ -45,7 +45,7 @@ public sealed record ToolCallProtocolResult(
 }
 
 /// <summary>
-/// 工具调用协议 v1（DSG064 §13）— AI 与所有工具之间唯一的「入参控制面」契约。
+/// 工具调用协议 v1（DSG066 §13）— AI 与所有工具之间唯一的「入参控制面」契约。
 /// <para>
 /// 任何以 <c>_</c> 开头的参数都是协议控制键：由装饰层（QueryEngine 入口）校验并剥离，**绝不传给工具本体**。
 /// 当前控制键：<c>_retry</c>（<c>auto|none</c>）、<c>_retry_max_attempts</c>（<c>1..MaxOverrideAttempts</c>）。

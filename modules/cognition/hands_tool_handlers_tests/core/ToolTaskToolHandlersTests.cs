@@ -204,7 +204,7 @@ public sealed class ToolTaskToolHandlersTests {
         Assert.Equal(["wait", "cancel"], monitor.ConfirmedActions);
     }
 
-    /// <summary>DSG064 L3/L5 — 重试中的任务在 Running 文本与 tool_task_list 行内都要暴露尝试次数/上次错误/下次重试。</summary>
+    /// <summary>DSG066 L3/L5 — 重试中的任务在 Running 文本与 tool_task_list 行内都要暴露尝试次数/上次错误/下次重试。</summary>
     [Fact]
     public async Task OutputAndList_RunningTaskWithRetry_ExposeRetryDetails() {
         var snapshot = new ToolTaskSnapshot(
@@ -233,7 +233,7 @@ public sealed class ToolTaskToolHandlersTests {
         Assert.Contains("next_retry=", listText, StringComparison.Ordinal);
     }
 
-    /// <summary>DSG064 L3 — 完成回灌 XML 在重试过时标注 attempts/retried，正文说明已自动重试次数。</summary>
+    /// <summary>DSG066 L3 — 完成回灌 XML 在重试过时标注 attempts/retried，正文说明已自动重试次数。</summary>
     [Fact]
     public void ToolTaskCompleted_WithAttempts_AnnotatesRetried() {
         var retried = BackgroundEventTexts.ToolTaskCompleted(

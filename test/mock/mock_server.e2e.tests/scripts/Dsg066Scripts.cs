@@ -1,11 +1,11 @@
 namespace MockServer.E2E.Tests.Scripts;
 
 /// <summary>
-/// DSG064 工具调用协议 v1 真机脚本 — 合法控制键被剥离后工具正常执行，非法控制键直接返回协议错误而不执行工具。
+/// DSG066 工具调用协议 v1 真机脚本 — 合法控制键被剥离后工具正常执行，非法控制键直接返回协议错误而不执行工具。
 /// </summary>
-public static class Dsg064Scripts {
+public static class Dsg066Scripts {
     public static ConversationScript ControlKeys_StripValidAndRejectInvalid => new() {
-        Name = "DSG064 协议控制键剥离与非法拒绝",
+        Name = "DSG066 协议控制键剥离与非法拒绝",
         WorkingDirectory = ResolveRepoRoot(),
         Turns =
         [

@@ -137,7 +137,7 @@ public partial class GitHubToolHandlers {
                     var result = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}/actions/runs/{resolvedRunId}", ct: cancellationToken).ConfigureAwait(false);
                     if (!result.Success) {
                         // 瞬态(传输层失败/408/425/5xx/429/限流 403) 退避等待后重试，不因一次抖动终结守候；
-                        // 与 GitHubRunPoller.ClassifyApiFailure 共用 GitHubApiFailures 判据（DSG064 D1），
+                        // 与 GitHubRunPoller.ClassifyApiFailure 共用 GitHubApiFailures 判据（DSG066 D1），
                         // 非限流 403 等确定性失败走终态，不再被当成限流空转。
                         if (GitHubApiFailures.IsTransientResponse(result)) {
                             sb.AppendLine($"[{DateTime.Now:HH:mm:ss}] ⚠ 请求受限/瞬态失败(HTTP {result.StatusCode})，退避 {intervalSec}s 后重试");
@@ -162,7 +162,7 @@ public partial class GitHubToolHandlers {
                 }
                 var failed = finalConclusion == "failure";
                 if (failed) {
-                    // DSG064 P8：CI 失败默认把失败 job 日志并行落盘并提示 AI 直接读文件。
+                    // DSG066 P8：CI 失败默认把失败 job 日志并行落盘并提示 AI 直接读文件。
                     var logBundle = await BuildCiFailureLogsSectionAsync(
                         owner, repoName, resolvedRunId ?? run_id, common?.WorkingDir, null, cancellationToken).ConfigureAwait(false);
                     if (logBundle.Length > 0) sb.AppendLine(logBundle);

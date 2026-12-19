@@ -63,7 +63,7 @@ public partial class GitHubToolHandlers {
         var runList = failedRunIds.Count > 0 ? string.Join(", ", failedRunIds) : failedError ?? "无(可能是第三方 CI)";
         var logBundle = new StringBuilder();
         foreach (var failedRunId in failedRunIds.Take(2)) {
-            // DSG064 P8：PR 失败 checks 对应的失败 run 同样默认并行落盘日志（最多展开 2 个 run）。
+            // DSG066 P8：PR 失败 checks 对应的失败 run 同样默认并行落盘日志（最多展开 2 个 run）。
             logBundle.Append(await BuildCiFailureLogsSectionAsync(owner, repoName, failedRunId, workingDir, null, ct).ConfigureAwait(false));
         }
         return Ok(summaryText + $"\n\n❌ 失败 runs: {runList}{logBundle}\n\n💡 用 gh run view <run_id> --log --filter failed 从 LSM 缓存读日志(--refresh 强制刷新)", $"PR #{number} CI checks 已完成(有 {waitResult.FailCount} 个失败) ❌");

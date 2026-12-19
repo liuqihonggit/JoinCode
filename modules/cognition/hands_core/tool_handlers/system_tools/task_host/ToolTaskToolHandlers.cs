@@ -197,7 +197,7 @@ public sealed class ToolTaskToolHandlers {
     }
 
     /// <summary>
-    /// 托管重试说明（DSG064 L3）— 只在有重试信息时出现：告诉模型"瞬态失败已在后台自动重试，终态前不要重发也不要取消"。
+    /// 托管重试说明（DSG066 L3）— 只在有重试信息时出现：告诉模型"瞬态失败已在后台自动重试，终态前不要重发也不要取消"。
     /// </summary>
     private static string RetryLine(ToolTaskSnapshot snapshot) {
         if (string.IsNullOrWhiteSpace(snapshot.LastRetryError) && snapshot.NextRetryAt is null && snapshot.Attempt <= 1)
@@ -207,7 +207,7 @@ public sealed class ToolTaskToolHandlers {
         return $"重试：第 {AttemptText(snapshot)} 次尝试{waiting}（上次瞬态失败：{error}）。瞬态失败由托管层自动重试，任务保持运行；终态前不要重发同一调用，也不要用 tool_task_cancel 取消重试中的任务。\n";
     }
 
-    /// <summary>尝试次数展示（DSG064 协议出参）— 可重试工具写成 <c>attempt/max</c>，不重试的工具只写 <c>attempt</c>。</summary>
+    /// <summary>尝试次数展示（DSG066 协议出参）— 可重试工具写成 <c>attempt/max</c>，不重试的工具只写 <c>attempt</c>。</summary>
     private static string AttemptText(ToolTaskSnapshot snapshot) =>
         snapshot.RetryMaxAttempts > 1 ? $"{snapshot.Attempt}/{snapshot.RetryMaxAttempts}" : snapshot.Attempt.ToString();
 

@@ -122,7 +122,7 @@ public partial class GitHubToolHandlers {
 
     /// <summary>
     /// 把失败的 GitHub API 响应转成工具错误结果 — 瞬态 / 限流响应带结构化错误码（EF005 / EF006），
-    /// 供托管层判定是否重试；终态响应（401 / 非限流 403 / 404 / 422）不附加错误码（DSG064 D1）。
+    /// 供托管层判定是否重试；终态响应（401 / 非限流 403 / 404 / 422）不附加错误码（DSG066 D1）。
     /// </summary>
     internal static ToolResult FailFromResponse(GitHubApiResponse response) {
         var message = string.IsNullOrWhiteSpace(response.Error) ? $"HTTP {response.StatusCode}" : response.Error;

@@ -16,7 +16,7 @@ public partial class GitHubToolHandlers {
         if (direct.Success) return (runId, null);
         if (direct.StatusCode == 0) return (null, FailFromResponse(direct));
         // 401/403/500 等真实 HTTP 错误必须透传原文，不能吞成"run 不存在"误导排查（FIX011）；
-        // 瞬态/限流状态码经 FailFromResponse 带结构化错误码，交给托管层决定是否重试（DSG064）。
+        // 瞬态/限流状态码经 FailFromResponse 带结构化错误码，交给托管层决定是否重试（DSG066）。
         if (direct.StatusCode != 404) return (null, FailFromResponse(direct));
 
         // 404 且 run_id 是短数字(看起来像 run number)时,按 run_number 搜索
@@ -100,7 +100,7 @@ public partial class GitHubToolHandlers {
 
     /// <summary>
     /// 从 head_sha 查最新 Actions run ID（带失败原因）— API 失败返回结构化错误（瞬态/限流带错误码），
-    /// 确实没有 run 时 RunId=null 且 Error=null（DSG064 D3：gh_pr_wait fail_fast 前置不再把网络失败误报成"未找到 run"）。
+    /// 确实没有 run 时 RunId=null 且 Error=null（DSG066 D3：gh_pr_wait fail_fast 前置不再把网络失败误报成"未找到 run"）。
     /// </summary>
     private async Task<(string? RunId, ToolResult? Error)> ResolveRunIdFromHeadShaOrFailAsync(IGitHubApiClient client, string owner, string repoName, string headSha, CancellationToken ct) {
         // 反查索引: SHA → run-id(命中则跳过 API 调用)

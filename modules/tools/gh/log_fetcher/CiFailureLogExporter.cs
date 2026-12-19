@@ -1,4 +1,4 @@
-/// <summary>CI 失败日志落盘请求（DSG064 P8）。</summary>
+/// <summary>CI 失败日志落盘请求（DSG066 P8）。</summary>
 internal sealed record CiFailureLogExportRequest(
     string Owner, string Repo, string RunId, string? WorkingDir,
     IReadOnlyList<long>? FailedJobIds = null, IReadOnlyList<RunJobItemResponse>? KnownJobs = null);
@@ -7,7 +7,7 @@ internal sealed record CiFailureLogExportRequest(
 internal sealed record CiFailureLogFile(
     long JobId, string JobName, string Path, long Bytes, int Lines, bool Truncated, string? Error);
 
-/// <summary>一次 CI 失败日志落盘的汇总（DSG064 P8）。</summary>
+/// <summary>一次 CI 失败日志落盘的汇总（DSG066 P8）。</summary>
 internal sealed record CiFailureLogBundle(string Directory, IReadOnlyList<CiFailureLogFile> Files, TimeSpan Elapsed, int SkippedJobs) {
     /// <summary>面向 AI 的固定段：列出每个文件的绝对路径 + 一句「直接读文件」的下一步。</summary>
     public string FormatSection() {
@@ -31,7 +31,7 @@ internal sealed record CiFailureLogBundle(string Directory, IReadOnlyList<CiFail
 }
 
 /// <summary>
-/// CI 失败日志并行落盘（DSG064 P8）— gh_run_wait / gh_run_watch / gh_pr_wait 发现失败后默认把失败 job 的完整日志
+/// CI 失败日志并行落盘（DSG066 P8）— gh_run_wait / gh_run_watch / gh_pr_wait 发现失败后默认把失败 job 的完整日志
 /// 并行写到 <c>&lt;workingDir&gt;/.jcc/ci-logs/run-&lt;runId&gt;/&lt;jobId&gt;-&lt;安全job名&gt;.log</c>，并提示 AI 直接读取。
 /// <para>约束：单个 job 失败只标注不抛错（不把等待成功结果翻成错误）；并发 / 数量 / 单文件字节数均有上限；取消向上传播。</para>
 /// </summary>

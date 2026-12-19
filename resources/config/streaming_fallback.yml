@@ -1,0 +1,17 @@
+schema_version: 1
+enabled: true
+stream_watchdog_enabled: true
+stream_idle_timeout_ms: 90000
+non_streaming_timeout_ms: 300000
+max_non_streaming_tokens: 64000
+max_streaming_retries_before_fallback: 0
+fallback_status_codes:
+  - 529
+  - 503
+  - 502
+trigger_chain:
+  - user-cancelled
+  - connection-error
+  - http-status
+  - timeout
+  - io-error

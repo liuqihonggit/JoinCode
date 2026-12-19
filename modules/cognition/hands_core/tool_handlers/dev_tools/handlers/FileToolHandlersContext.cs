@@ -10,6 +10,10 @@ public sealed record FileToolHandlersContext {
     public FileHandlerObservabilityGroup Observability { get; init; } = new();
     /// <summary>删除主管（无人值守审核）；null 时按不可用回落（结构化删除放行）。</summary>
     public IDeletionSupervisor? DeletionSupervisor { get; init; }
+    /// <summary>删除闸门策略链（DI 注入 YAML 零件）；null 时用内置默认链（ADR 0228）。</summary>
+    public DeletionGateChain? DeletionGateChain { get; init; }
+    /// <summary>删除事实提供者（DI 注入）；null 时按当前文件系统现场构造。</summary>
+    public IDeletionFactsProvider? DeletionFactsProvider { get; init; }
     /// <summary>
     /// 从服务提供者构造文件工具处理器上下文，按需获取各依赖组件
     /// </summary>
@@ -38,5 +42,7 @@ public sealed record FileToolHandlersContext {
             SubAgentContextAccessor = sp.GetService<ISubAgentContextAccessor>(),
         },
         DeletionSupervisor = sp.GetService<IDeletionSupervisor>(),
+        DeletionGateChain = sp.GetService<DeletionGateChain>(),
+        DeletionFactsProvider = sp.GetService<IDeletionFactsProvider>(),
     };
 }

@@ -56,4 +56,23 @@ public class PowerShellDeletionGuardTests {
                 "powershell -File \"./clean.ps1\" -NoProfile")
             .Should().Be("./clean.ps1");
     }
+
+    [Theory]
+    [InlineData("(rm ./work/a.txt)")]
+    [InlineData("Get-ChildItem .;ri ./work/a.txt")]
+    [InlineData("if ($true) { rd /s /q ./work }")]
+    [InlineData("[System.IO.File]::Delete('a.txt')")]
+    public void ScriptDeletionWithPunctuationOrDotNetApi_ShouldBeBlocked(string script) {
+        var rejection = Tools.Handlers.PowerShellDeletionGuard.ScanScript(script, "clean.ps1");
+
+        rejection.Should().NotBeNull("YAML 正则扫描必须覆盖标点边界与 .NET 删除 API");
+        rejection.Should().Contain("PowerShell 脚本被阻断");
+    }
+
+    [Fact]
+    public void ScriptWithoutDeletion_ShouldPass() {
+        Tools.Handlers.PowerShellDeletionGuard.ScanScript(
+            "Get-ChildItem ./work | Format-Table Name", "list.ps1")
+            .Should().BeNull();
+    }
 }

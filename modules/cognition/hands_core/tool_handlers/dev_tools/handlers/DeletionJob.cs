@@ -54,8 +54,35 @@ internal enum DeletionRejectionKind {
     ExecutionFailed,
 }
 
-/// <summary>删除作业 — 把删除从多段 if 收敛成显式状态机；评估子状态已并入 Evaluated。</summary>
+/// <summary>删除作业 — 显式状态机：所有迁移走单一白名单表 <see cref="AllowedTransitions"/>（ADR 0215 / ADR 0228）。</summary>
 internal sealed class DeletionJob {
+    private static readonly FrozenDictionary<DeletionJobState, FrozenSet<DeletionJobState>> AllowedTransitions =
+        new Dictionary<DeletionJobState, DeletionJobState[]> {
+            [DeletionJobState.Draft] = [DeletionJobState.Evaluated, DeletionJobState.Cancelled],
+            [DeletionJobState.Evaluated] = [
+                DeletionJobState.Preview, DeletionJobState.AwaitingApproval,
+                DeletionJobState.AwaitingSelfConfirm, DeletionJobState.Rejected, DeletionJobState.Cancelled,
+            ],
+            [DeletionJobState.Preview] = [DeletionJobState.AwaitingApproval, DeletionJobState.Cancelled],
+            [DeletionJobState.AwaitingApproval] = [
+                DeletionJobState.Approved, DeletionJobState.Preview, DeletionJobState.Rejected,
+                DeletionJobState.Cancelled, DeletionJobState.Expired,
+            ],
+            [DeletionJobState.AwaitingSelfConfirm] = [
+                DeletionJobState.Approved, DeletionJobState.Preview, DeletionJobState.Cancelled,
+            ],
+            [DeletionJobState.Approved] = [DeletionJobState.Executing, DeletionJobState.Cancelled],
+            [DeletionJobState.Executing] = [
+                DeletionJobState.Verified, DeletionJobState.Partial, DeletionJobState.Failed,
+            ],
+            [DeletionJobState.Rejected] = [DeletionJobState.Preview, DeletionJobState.Cancelled],
+            [DeletionJobState.Verified] = [],
+            [DeletionJobState.Partial] = [],
+            [DeletionJobState.Failed] = [],
+            [DeletionJobState.Cancelled] = [],
+            [DeletionJobState.Expired] = [],
+        }.ToFrozenDictionary(static pair => pair.Key, static pair => pair.Value.ToFrozenSet());
+
     /// <summary>作业 ID（写入结果/日志，便于关联审计）。</summary>
     public string JobId { get; } = "del-" + Guid.NewGuid().ToString("N")[..12];
 
@@ -100,120 +127,96 @@ internal sealed class DeletionJob {
         new(plan, dryRun, isBuildArtifact, channel);
 
     /// <summary>进入 Evaluated；阶段一评估子状态直接标记 Gated（纯函数管道已在调用方执行）。</summary>
-    public void MarkEvaluated() {
-        Require(DeletionJobState.Draft);
-        State = DeletionJobState.Evaluated;
-
-    }
+    public void MarkEvaluated() => Transit(DeletionJobState.Evaluated);
 
     /// <summary>进入只读预览终态；reason 记录预览原因（dry_run / 主管要求先看事实）。</summary>
     public void MarkPreview(string? reason = null) {
-        Require(DeletionJobState.Evaluated);
+        Transit(DeletionJobState.Preview);
         Reason = reason;
         ApprovalKind = DeletionApprovalKind.None;
         RejectionKind = DeletionRejectionKind.None;
-        State = DeletionJobState.Preview;
     }
 
     /// <summary>等待人类授权。</summary>
     public void MarkAwaitingApproval(string reason, DeletionApprovalKind approvalKind = DeletionApprovalKind.None) {
-        if (State is not (DeletionJobState.Evaluated or DeletionJobState.Preview)) {
-            throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 状态 {State} 不能进入 AwaitingApproval");
-        }
+        Transit(DeletionJobState.AwaitingApproval);
         Reason = reason;
         ApprovalKind = approvalKind;
-        State = DeletionJobState.AwaitingApproval;
     }
 
     /// <summary>人类授权通过（或 AI 主管 + Bypass 自确认指纹通过）。</summary>
-    public void MarkApproved() {
-        if (State is not (DeletionJobState.AwaitingApproval or DeletionJobState.AwaitingSelfConfirm)) {
-            throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 状态 {State} 不能进入 Approved");
-        }
-        State = DeletionJobState.Approved;
-    }
+    public void MarkApproved() => Transit(DeletionJobState.Approved);
 
     /// <summary>Bypass/Unattended 首次调用 — 等待自确认指纹。</summary>
     public void MarkAwaitingSelfConfirm() {
-        Require(DeletionJobState.Evaluated);
+        Transit(DeletionJobState.AwaitingSelfConfirm);
         ApprovalKind = DeletionApprovalKind.SelfFingerprint;
-        State = DeletionJobState.AwaitingSelfConfirm;
     }
 
     /// <summary>开始执行，唯一允许调用文件系统删除的状态。</summary>
     public void MarkExecuting(DeletionExecutionState execution) {
-        Require(DeletionJobState.Approved);
         if (execution == DeletionExecutionState.None) {
             throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 执行状态不能为 None");
         }
+        Transit(DeletionJobState.Executing);
         ExecutionState = execution;
-        State = DeletionJobState.Executing;
     }
 
     /// <summary>执行并校验完成。</summary>
-    public void MarkVerified() {
-        Require(DeletionJobState.Executing);
-        State = DeletionJobState.Verified;
-    }
+    public void MarkVerified() => Transit(DeletionJobState.Verified);
 
     /// <summary>执行有残留/部分失败。</summary>
     public void MarkPartial(string reason) {
-        Require(DeletionJobState.Executing);
+        Transit(DeletionJobState.Partial);
         Reason = reason;
-        State = DeletionJobState.Partial;
     }
 
     /// <summary>执行异常。</summary>
     public void MarkFailed(string reason) {
-        Require(DeletionJobState.Executing);
+        Transit(DeletionJobState.Failed);
         Reason = reason;
         RejectionKind = DeletionRejectionKind.ExecutionFailed;
-        State = DeletionJobState.Failed;
     }
 
     /// <summary>评估阶段拒绝。</summary>
     public void MarkRejected(string reason, DeletionRejectionKind rejectionKind = DeletionRejectionKind.HardGate) {
-        if (State is not (DeletionJobState.Evaluated or DeletionJobState.AwaitingApproval))
-            throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 状态 {State} 不能进入 Rejected");
+        Transit(DeletionJobState.Rejected);
         Reason = reason;
         RejectionKind = rejectionKind;
-        State = DeletionJobState.Rejected;
     }
 
     /// <summary>回退到只读预览 — 批准前/拒绝后均可重新查看事实（ADR 0215 Backtrack）。</summary>
     public void MarkBackToPreview(string reason) {
-        if (State is not (DeletionJobState.AwaitingApproval or DeletionJobState.AwaitingSelfConfirm or DeletionJobState.Rejected)) {
-            throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 状态 {State} 不能回退到 Preview");
-        }
+        Transit(DeletionJobState.Preview);
         Reason = reason;
-        State = DeletionJobState.Preview;
     }
 
     /// <summary>取消作业 — 执行前的非终态可中断；执行取消由 Executing/Partial 报告残留。</summary>
     public void MarkCancelled(string reason) {
-        if (State is DeletionJobState.Executing or DeletionJobState.Verified
-            or DeletionJobState.Partial or DeletionJobState.Failed
-            or DeletionJobState.Cancelled or DeletionJobState.Expired) {
-            throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 状态 {State} 不能取消");
-        }
+        Transit(DeletionJobState.Cancelled);
         Reason = reason;
         RejectionKind = DeletionRejectionKind.Cancelled;
-        State = DeletionJobState.Cancelled;
     }
 
     /// <summary>等待授权超时（阶段二 ticket TTL）。</summary>
     public void MarkExpired(string reason) {
-        Require(DeletionJobState.AwaitingApproval);
+        Transit(DeletionJobState.Expired);
         Reason = reason;
         RejectionKind = DeletionRejectionKind.Expired;
-        State = DeletionJobState.Expired;
     }
 
-    private void Require(DeletionJobState expected) {
-        if (State != expected) {
+    /// <summary>当前状态是否允许迁移到目标状态（白名单查询）。</summary>
+    /// <param name="next">目标状态。</param>
+    /// <returns>允许返回 true。</returns>
+    internal bool CanTransitTo(DeletionJobState next) =>
+        AllowedTransitions.TryGetValue(State, out var allowed) && allowed.Contains(next);
+
+    private void Transit(DeletionJobState next) {
+        if (!CanTransitTo(next)) {
             throw new InvalidOperationException(
-                $"[DELETION-JOB] {JobId}: 非法状态迁移 {State} → 期望 {expected}（{Reason}）");
+                $"[DELETION-JOB] {JobId}: 状态 {State} 不能进入 {next}（非法状态迁移，{Reason ?? "无原因"}）");
         }
+        State = next;
     }
 }
 

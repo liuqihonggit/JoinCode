@@ -55,6 +55,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/permission_logger.yml" LogicalName="JoinCode.Guard.permission_logger.yml" />
     <!-- 钩子事件始终广播列表 — 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/hook_events.yml" LogicalName="JoinCode.Guard.hook_events.yml" />
+    <!-- 删除保护规则数据（路径黑名单/编译产物/PowerShell 词表）— 运行时只读，改 yml 不需要改代码（ADR 0228） -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/deletion_guard.yml" LogicalName="JoinCode.Guard.deletion_guard.yml" />
   </ItemGroup>
 
   <ItemGroup>

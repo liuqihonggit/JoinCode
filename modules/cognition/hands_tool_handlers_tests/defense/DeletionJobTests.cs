@@ -121,6 +121,20 @@ public class DeletionJobTests {
     }
 
     [Fact]
+    public void TransitionWhitelist_ShouldGateAllEdges() {
+        var job = CreateJob(dryRun: false);
+        job.MarkEvaluated();
+        job.MarkAwaitingApproval("等待人类授权");
+        job.MarkApproved();
+
+        job.CanTransitTo(DeletionJobState.Executing).Should().BeTrue();
+        job.CanTransitTo(DeletionJobState.Preview).Should().BeFalse("Approved 不能回退到只读预览");
+        job.CanTransitTo(DeletionJobState.Cancelled).Should().BeTrue();
+        job.MarkExecuting(DeletionExecutionState.Physical);
+        job.CanTransitTo(DeletionJobState.Cancelled).Should().BeFalse("执行开始后不能走取消迁移，只能报告 Verified/Partial/Failed");
+    }
+
+    [Fact]
     public void ChannelAndApprovalKind_ShouldBeRecorded() {
         var job = CreateJob(dryRun: false, DeletionChannel.FileDelete);
         job.MarkEvaluated();

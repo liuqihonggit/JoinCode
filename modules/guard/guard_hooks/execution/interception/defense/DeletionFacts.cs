@@ -96,7 +96,7 @@ public sealed record DeletionFacts {
         if (!string.IsNullOrWhiteSpace(projectRoot) && !IsUnder(fullPath, projectRoot)) return false;
         var segments = fullPath.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
             StringSplitOptions.RemoveEmptyEntries);
-        return segments.Any(static segment => BuildArtifactSegments.Contains(segment));
+        return segments.Any(static segment => DeletionGuardRules.Default.BuildArtifactSegments.Contains(segment));
     }
 
     private static bool IsUnder(string fullPath, string root) {
@@ -107,10 +107,6 @@ public sealed record DeletionFacts {
             || normalizedPath.StartsWith(normalizedRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             || normalizedPath.StartsWith(normalizedRoot + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
-
-    private static readonly FrozenSet<string> BuildArtifactSegments = new[] {
-        "bin", "obj", "build", "artifacts", "testresults", "coverage", "dist",
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>容量不可核验（fail-closed：按超阈值处理）。</summary>
     public bool IsUnverifiable => Status is DeletionPathStatus.AccessDenied or DeletionPathStatus.Unknown;

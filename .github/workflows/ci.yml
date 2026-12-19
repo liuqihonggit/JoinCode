@@ -42,7 +42,10 @@ jobs:
         run: |
           BASE="${{ github.event.pull_request.base.sha }}"
           HEAD="${{ github.event.pull_request.head.sha }}"
-          FILES=$(git diff --name-only "$BASE" "$HEAD")
+          # core.quotePath 必须在命令行显式关掉：GitHub runner 未配置该项（默认 true），
+          # 中文路径会被转义成 "...\347\254\254...md"，导致下面 .md 后缀匹配失败，
+          # 纯中文文档 PR 被误判为代码改动而白跑全量 CI（FIX012）。
+          FILES=$(git -c core.quotePath=false diff --name-only "$BASE" "$HEAD")
           NON_DOCS=$(echo "$FILES" | grep -vE '\.(md|txt)$|^\.xxx/|^LICENSE$' || true)
           if [ -n "$NON_DOCS" ]; then
             echo "non-docs=true" >> "$GITHUB_OUTPUT"

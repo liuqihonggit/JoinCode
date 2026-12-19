@@ -74,8 +74,10 @@ def git(*args: str, repo: str = ".") -> str:
     # 用 git -C 而非 os.chdir：这样 git 路径参数始终相对仓库根，
     # 即使 --repo 指向仓库内子目录（验收变异测试场景）也能正确解析路径规格。
     try:
-        p = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+        # core.quotePath 显式关掉：runner 默认 true 会把中文路径转义成 "...\347...md"，
+        # 使 changed_task_docs 的 .md 后缀与 docs/proposed/task/ 前缀判断失效（FIX012）。
+        p = subprocess.run(["git", "-C", repo, "-c", "core.quotePath=false", *args],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
         return p.stdout if p.returncode == 0 else ""
     except FileNotFoundError:
         return ""

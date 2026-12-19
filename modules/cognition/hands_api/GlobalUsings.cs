@@ -80,6 +80,7 @@ global using Services.Api;
 global using Services.Api.Vcr;
 global using System.Collections.Concurrent;
 global using System.Collections.Frozen;
+global using YamlDotNet.RepresentationModel;
 global using System.ComponentModel.DataAnnotations;
 global using System.Diagnostics.CodeAnalysis;
 global using System.Globalization;

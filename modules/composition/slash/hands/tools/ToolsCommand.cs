@@ -109,6 +109,9 @@ public sealed class ToolsCommand : ChatCommandBase {
             if (!string.IsNullOrWhiteSpace(tool.ExecutionLabel)) {
                 TerminalHelper.WriteLine($"     执行位: {tool.ExecutionLabel}");
             }
+            if (!string.IsNullOrWhiteSpace(tool.RetryLabel)) {
+                TerminalHelper.WriteLine($"     重试: {tool.RetryLabel}");
+            }
 
             if (tool.InputSchema.Properties.Count > 0) {
                 TerminalHelper.WriteLine("     参数:");

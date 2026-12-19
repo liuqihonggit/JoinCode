@@ -38,12 +38,13 @@ public sealed class McpToolBridge {
                 Description = h.Description,
                 InputSchema = h.InputSchema
             };
+            var resolution = ToolExecutionPolicyDefaults.Current.ResolveByToolId(h.Name);
             var executionLabel = toolInfos.TryGetValue(h.Name, out var info) ? info.ExecutionLabel : null;
-            executionLabel ??= ToolExecutionClassText.ModelLabel(
-                ToolExecutionPolicyDefaults.Current.ResolveByToolId(h.Name));
+            executionLabel ??= ToolExecutionClassText.ModelLabel(resolution);
+            var retryLabel = info?.RetryLabel ?? ToolExecutionClassText.RetryLabel(resolution);
             var toolDef = new ToolDef(
                 h.Name,
-                ToolExecutionClassText.AppendLabelToDescription(h.Description, executionLabel),
+                ToolExecutionClassText.AppendLabelToDescription(h.Description, executionLabel, retryLabel),
                 BuildParameters(toolInfo));
 
             if (h.Kind == ToolKind.System)

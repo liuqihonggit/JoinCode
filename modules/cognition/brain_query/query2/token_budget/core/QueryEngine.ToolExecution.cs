@@ -129,6 +129,18 @@ public sealed partial class QueryEngine {
             return await InvokeForegroundAsync(request, lifecycle, controlBudget, cancellationToken).ConfigureAwait(false);
         }
 
+        return await ExecuteHostedAsync(request, options, groupId, lifecycle, resolution, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 托管路径 —— 有托管容器时的完整分流：同 WaitKey 守门 → 启动 / 复用 → 短捕获 / backend / bounded 等待。
+    /// <para>DSG064 L6：同一会话已有同 WaitKey 的在跑任务时不重复启动，直接把既有 task_id 作为 Pending 返回，
+    /// 防止模型在重试/等待期间反复发起同一调用（每次重复都会新开后台任务并多路唤醒）。</para>
+    /// </summary>
+    private async Task<ToolResult> ExecuteHostedAsync(
+        ToolCallRequest request, QueryOptions? options, string? groupId,
+        ToolCallLifecycle? lifecycle, ToolExecutionResolution resolution, CancellationToken cancellationToken) {
         var host = _serviceProvider?.GetService<IToolTaskHost>();
         if (host is null) {
             // 没有托管容器（单测 / 独立宿主）时前台等待是唯一可执行的解释，但不能再静默 —— 
@@ -139,6 +151,9 @@ public sealed partial class QueryEngine {
             var fallbackBudget = resolution.Execution is ToolExecutionClass.Control ? _controlToolBudget : (TimeSpan?)null;
             return await InvokeForegroundAsync(request, lifecycle, fallbackBudget, cancellationToken).ConfigureAwait(false);
         }
+
+        if (TryReuseRunningWaitTarget(host, request, options, lifecycle) is { } reused)
+            return reused;
 
         var handle = StartHostedExecution(request, options, groupId, lifecycle, resolution, host);
 
@@ -161,6 +176,23 @@ public sealed partial class QueryEngine {
         var waitStarted = Stopwatch.GetTimestamp();
         return await AwaitBoundedResultAsync(request, options, handle, host, resolution, groupId, lifecycle, waitStarted, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>同 WaitKey 守门（DSG064 L6）—— 已有在跑任务时返回带既有 task_id 的 Pending 结果，否则返回 null。</summary>
+    private static ToolResult? TryReuseRunningWaitTarget(
+        IToolTaskHost host, ToolCallRequest request, QueryOptions? options, ToolCallLifecycle? lifecycle) {
+        var (_, waitKey) = WaitTarget.FromToolCall(request.ToolName, request.Arguments);
+        if (string.IsNullOrWhiteSpace(waitKey))
+            return null;
+        var running = host.List(options?.SessionId)
+            .FirstOrDefault(task => task.Status == ToolTaskStatus.Running
+                && string.Equals(task.WaitKey, waitKey, StringComparison.Ordinal));
+        if (running is null)
+            return null;
+        Diag.WriteLine($"[TOOL-STATE] 同 WaitKey 重复发起已拦截: tool={request.ToolName} waitKey={waitKey} existing={running.TaskId}");
+        lifecycle?.Admit(ToolCallOperation.AdmitOffloaded);
+        return BuildPendingResult(lifecycle, running.TaskId, request.ToolName,
+            "已在等同一目标，勿重复发起；需要结果用 tool_task_wait");
     }
 
     /// <summary>权限预检结果 —— 拒绝时带错误结果，确认时回前台，放行时继续后台。</summary>

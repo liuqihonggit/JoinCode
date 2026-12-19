@@ -491,7 +491,9 @@ public static class CliNodeRunner {
                 : $"host（转发宿主 jcc {definition.HostVerb}）";
         Write($"{definition.Title} / {toolId} — 参数说明（复用现有 [McpToolParameter] 特性）\n");
         Write($"执行方式: {mode}\n");
-        Write($"执行位: {ToolExecutionClassText.ModelLabel(ToolExecutionPolicyDefaults.Current.ResolveByToolId(toolId))}\n");
+        var resolution = ToolExecutionPolicyDefaults.Current.ResolveByToolId(toolId);
+        Write($"执行位: {ToolExecutionClassText.ModelLabel(resolution)}\n");
+        Write($"重试: {ToolExecutionClassText.RetryLabel(resolution)}\n");
         // 等价写法：同一组里 read 与 file_read 是同一个工具，rm 就是删文件。
         // 不写出来，调用方只能靠猜「这次要不要带 file_」，猜错就以为工具不存在。
         var aliases = ToolAliasTable.AliasesOf(definition.GroupId, toolId).Skip(1).ToArray();

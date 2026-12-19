@@ -258,7 +258,8 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
             Category = handler.Category,
             GroupName = handler.GroupName,
             Execution = ToolExecutionClassText.Token(resolution.Execution),
-            ExecutionLabel = ToolExecutionClassText.ModelLabel(resolution)
+            ExecutionLabel = ToolExecutionClassText.ModelLabel(resolution),
+            RetryLabel = ToolExecutionClassText.RetryLabel(resolution)
         };
     }
 

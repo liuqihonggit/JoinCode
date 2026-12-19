@@ -67,6 +67,23 @@ public sealed class BaseToolRegistryTests {
     }
 
     [Fact]
+    public void ToToolDefinitions_RetryDeclarationMatchesPolicyLabel() {
+        var registry = BaseToolRegistry.LoadDefault();
+        var policy = ToolExecutionPolicyDefaults.Current;
+
+        var definitions = registry.ToToolDefinitions();
+
+        // DSG064 L7：模型可见的 retry 说明必须与 tool_execution.yaml 的 retry 声明同源 ——
+        // 声明了 transient 的工具写「重试：瞬态失败自动重试」，没声明的写「重试：不自动重试」，不让模型猜。
+        Assert.All(definitions, definition => {
+            var descriptor = Assert.Single(registry.All, tool => tool.Name == definition.Name);
+            var resolution = policy.ResolveByToolId(descriptor.Id);
+            var expected = resolution.Retry == ToolRetryPolicy.Transient ? "重试：瞬态失败自动重试" : "重试：不自动重试";
+            Assert.Contains(expected, definition.Description, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public void Get_ById_ReturnsDescriptor() {
         var registry = BaseToolRegistry.LoadDefault();
 

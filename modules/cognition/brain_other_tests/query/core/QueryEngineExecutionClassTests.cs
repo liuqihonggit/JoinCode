@@ -594,6 +594,59 @@ public sealed class QueryEngineExecutionClassTests {
         await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(2));
     }
 
+    /// <summary>
+    /// 同 WaitKey 重复发起守门（DSG064 L6）—— 同一会话已有同目标的在跑任务时不重复启动，
+    /// 直接返回带既有 task_id 的 Pending；否则模型在重试/等待期间每重发一次就多开一个后台任务、多一路唤醒。
+    /// </summary>
+    [Fact]
+    public async Task DuplicateWaitKey_WhileSameTargetRunning_ReusesExistingTaskWithoutStartingAgain() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                FakeToolTaskHost.BlockingExecution(ct));
+        var options = new QueryOptions { SessionId = "session-dup" };
+        var provider = new PolicyProvider(CustomPolicy(), fakeHost);
+
+        ToolResult first;
+        await using (var engine1 = CreateEngine(new ToolThenDoneQueryService(SingleToolCallWithArgs(
+                         "long_backend", """{"description":"等 CI PR#42"}""")), registry, provider)) {
+            first = await RunSingleToolAsync(engine1, "long_backend", options);
+        }
+        ToolResult second;
+        await using (var engine2 = CreateEngine(new ToolThenDoneQueryService(SingleToolCallWithArgs(
+                         "long_backend", """{"description":"等 CI PR#42"}""")), registry, provider)) {
+            second = await RunSingleToolAsync(engine2, "long_backend", options);
+        }
+
+        Assert.Equal(ToolResultState.Pending, first.State);
+        Assert.Equal(ToolResultState.Pending, second.State);
+        Assert.Equal(1, fakeHost.StartCount);
+        Assert.Equal(first.BackgroundTaskId, second.BackgroundTaskId);
+        Assert.Contains("已在等同一目标", second.GetFirstText(), StringComparison.Ordinal);
+        fakeHost.CancelAll();
+    }
+
+    private static StreamEvent SingleToolCallWithArgs(string name, string argumentsJson) {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream)) {
+            writer.WriteStartArray();
+            writer.WriteStartObject();
+            writer.WriteString("Id", "call-1");
+            writer.WriteString("Name", name);
+            writer.WriteString("Arguments", argumentsJson);
+            writer.WriteEndObject();
+            writer.WriteEndArray();
+        }
+
+        using var document = JsonDocument.Parse(stream.ToArray());
+        return new StreamEvent {
+            Content = "执行工具",
+            Metadata = new Dictionary<string, JsonElement> { ["AllToolCalls"] = document.RootElement.Clone() }
+        };
+    }
+
     private static async Task<ToolResult> WaitForCancellationAsync(
         CancellationToken cancellationToken, TaskCompletionSource<bool> cancelled) {
         try {
@@ -634,6 +687,7 @@ public sealed class QueryEngineExecutionClassTests {
     private sealed class FakeToolTaskHost : IToolTaskHost, IDisposable {
         private readonly Dictionary<string, TaskCompletionSource<ToolResult>> _completions = new(StringComparer.Ordinal);
         private readonly HashSet<string> _cancelled = new(StringComparer.Ordinal);
+        private readonly List<ToolTaskSnapshot> _snapshots = [];
         private readonly List<CancellationTokenSource> _tokens = [];
         private bool _disposed;
         private int _seq;
@@ -652,6 +706,9 @@ public sealed class QueryEngineExecutionClassTests {
             LastTaskId = taskId;
             var completion = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
             _completions[taskId] = completion;
+            _snapshots.Add(new ToolTaskSnapshot(
+                taskId, options.ToolName, options.GroupId, options.SessionId,
+                DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.Zero, null, null) { WaitKey = options.WaitKey });
             var cts = new CancellationTokenSource();
             _tokens.Add(cts);
             _ = RunAsync(execute, cts.Token, taskId, completion);
@@ -674,7 +731,8 @@ public sealed class QueryEngineExecutionClassTests {
 
         public Task<ToolResult>? TryGetCompletion(string taskId) => _completions.TryGetValue(taskId, out var t) ? t.Task : null;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null) => [];
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null) =>
+            _snapshots.Where(snapshot => sessionId is null || snapshot.SessionId == sessionId).ToArray();
 
         public bool TryCancel(string taskId) {
             _cancelled.Add(taskId);

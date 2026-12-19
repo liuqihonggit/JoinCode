@@ -46,8 +46,8 @@ public static class CliToolHelp {
         var shown = ordered.Length <= ToolListPreviewLimit ? ordered : ordered[..ToolListPreviewLimit];
         foreach (var entry in shown) {
             var aliases = entry.Aliases.Length == 0 ? string.Empty : $"  别名: {string.Join(", ", entry.Aliases)}";
-            var execution = ToolExecutionClassText.InlineTag(
-                ToolExecutionPolicyDefaults.Current.ResolveByToolId(entry.Id));
+            var resolution = ToolExecutionPolicyDefaults.Current.ResolveByToolId(entry.Id);
+            var execution = ToolExecutionClassText.InlineTag(resolution) + ToolExecutionClassText.RetryInlineTag(resolution);
             sb.AppendLine($"  {entry.Id,-32} {entry.ModeLabel}{execution}{aliases}");
         }
         if (ordered.Length > shown.Length) {

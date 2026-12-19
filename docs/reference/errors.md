@@ -42,7 +42,7 @@
 | `GEN001` | `General` | 通用错误 | 未归类的一般错误 | 查看错误详情与日志 |
 | `GEN004` | `OperationCancelled` | 操作已取消 | 用户或上层取消导致操作中止 | 如需继续请重新发起操作 |
 
-## 工具错误码 ToolErrorCode（25）
+## 工具错误码 ToolErrorCode（27）
 
 | 错误码 | 枚举成员 | 标题 | 常见原因 | 下一步 |
 |---|---|---|---|---|
@@ -67,6 +67,8 @@
 | `EF002` | `ExecutionFailedTimeout` | 执行超时 | 工具执行超过允许的时长 | 缩小任务范围，或调整对应超时参数 |
 | `EF003` | `ExecutionFailedNoResult` | 执行无结果 | 执行完成但没有产出可返回的结果 | 检查输入与执行环境，必要时重试 |
 | `EF004` | `ExecutionFailedGatewayUnavailable` | 执行网关不可用 | 委托执行所需的网关或服务不可用 | 检查网关服务与连接状态后重试 |
+| `EF005` | `UpstreamTransient` | 上游瞬态故障 | 传输层失败、上游 5xx 或单次请求超时（可恢复） | 托管层按预算自动重试；耗尽后查看最后错误并换用只读工具确认状态 |
+| `EF006` | `UpstreamRateLimited` | 上游限流 | 上游返回 429 或带限流特征的 403（可恢复） | 托管层按预算自动重试；耗尽后稍后手动重试或减少并发 |
 | `CNL001` | `CancelledByUser` | 用户取消 | 用户主动中止了操作 | 如需继续请重新发起操作 |
 | `CNL002` | `CancelledBySiblingError` | 因同批错误取消 | 并行或同批其他任务失败导致本任务取消 | 先修复同批失败项再重试 |
 | `CNL003` | `CancelledByTimeout` | 因超时取消 | 操作超过总时限被取消 | 缩短操作范围，或调整超时设置 |

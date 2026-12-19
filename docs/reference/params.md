@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **20** / 阈值 **6** / 参数 **1138** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **22** / 阈值 **6** / 参数 **1148** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -23,7 +23,7 @@
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
 | `storage` | 57 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
-| `tools` | 75 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
+| `tools` | 85 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
 
@@ -49,6 +49,8 @@
 | `UpdateCheck` | true | `JCC_UPDATE_CHECK` | 启动时后台检查更新（间隔由 settings 的 update.checkIntervalHours 控制，0=每次打开；autoUpdate=true 自动下载替换，否则只提示；/upgrade 手动入口不受此开关影响） |
 | `GitHubApiDynamicRouting` | true | `JCC_GITHUB_API_DYNAMIC_ROUTING` | GitHub API 动态路由（路由池+健康冷却+限流/滥用/5xx/传输失败自动切换；关闭回退单路由，ADR 0229） |
 | `GitHubApiLatencyRouting` | true | `JCC_GITHUB_API_LATENCY_ROUTING` | GitHub API 延迟路由（实测延迟排序路由池：冷启动并发 HEAD 探测、预算内等待首个样本、跨进程 TTL 缓存；关闭只用主备原始顺序，ADR 0230） |
+| `ToolTransientRetry` | true | `JCC_TOOL_TRANSIENT_RETRY` | 工具瞬态失败托管重试（DSG066：仅显式声明 retry transient 的只读长跑工具；结构化瞬态码 EF005/EF006 由托管层按预算自动重试，任务保持 Running；关闭退回瞬态即终态） |
+| `GhCiFailureLogs` | true | `JCC_GH_CI_FAILURE_LOGS` | CI 失败时自动并行落盘失败 job 完整日志并提示 AI 读取（DSG066 P8：gh_run_wait / gh_run_watch / gh_pr_wait；关闭退回只给内联摘录） |
 
 ## 安全阈值（thresholds）
 
@@ -1191,7 +1193,7 @@
 | `TranscriptFileWriter.MaxPastedContentLength` | 1024 | `JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH` | 转录文件中粘贴内容内联的最大长度 |
 | `WorkflowTaskExecutor.BackoffBaseMs` | 200 | `JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS` | 任务重试退避基础间隔（毫秒，按尝试次数线性放大） |
 
-### tools（75）
+### tools（85）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1206,6 +1208,9 @@
 | `CodeLlm.HttpTimeoutMs` | 180000 | `JCC_PARAM_CODE_LLM_HTTP_TIMEOUT_MS` | code 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟） |
 | `FilePatchCommands.MaxDiagnosticDiffs` | 5 | `JCC_PARAM_FILE_PATCH_COMMANDS_MAX_DIAGNOSTIC_DIFFS` | 补丁应用失败时展示的诊断差异数上限 |
 | `FilePatchCommands.TruncateAt` | 120 | `JCC_PARAM_FILE_PATCH_COMMANDS_TRUNCATE_AT` | 补丁应用输出行截断长度 |
+| `GhCiFailureLogs.MaxBytesPerJob` | 5242880 | `JCC_PARAM_GH_CI_FAILURE_LOGS_MAX_BYTES_PER_JOB` | 单个失败 job 日志落盘最大字节数（超出截断并标注，DSG066 P8） |
+| `GhCiFailureLogs.MaxConcurrency` | 4 | `JCC_PARAM_GH_CI_FAILURE_LOGS_MAX_CONCURRENCY` | CI 失败日志并行下载并发数（DSG066 P8） |
+| `GhCiFailureLogs.MaxJobs` | 6 | `JCC_PARAM_GH_CI_FAILURE_LOGS_MAX_JOBS` | CI 失败日志自动落盘最多处理的失败 job 数（DSG066 P8） |
 | `GhSubCommand.DelayMs` | 2000 | `JCC_PARAM_GH_SUB_COMMAND_DELAY_MS` | GhSubCommand Delay（时长；默认 2 秒） |
 | `GitHubApiClient.LatencyCacheTtlMs` | 600000 | `JCC_PARAM_GIT_HUB_API_CLIENT_LATENCY_CACHE_TTL_MS` | 路由实测延迟跨进程缓存有效期（毫秒；默认 10 分钟） |
 | `GitHubApiClient.LatencyProbeBudgetMs` | 300 | `JCC_PARAM_GIT_HUB_API_CLIENT_LATENCY_PROBE_BUDGET_MS` | 延迟路由冷启动同步等待上限（毫秒；首个真实请求最多等这么久，超时照常先发业务） |
@@ -1262,6 +1267,13 @@
 | `SystemConfigCommands.HttpTimeoutMs` | 30000 | `JCC_PARAM_SYSTEM_CONFIG_COMMANDS_HTTP_TIMEOUT_MS` | system 工具触发请求 HTTP 超时（毫秒，默认 30 秒） |
 | `SystemConfigCommands.ProcessTimeoutMs` | 120000 | `JCC_PARAM_SYSTEM_CONFIG_COMMANDS_PROCESS_TIMEOUT_MS` | system 工具子进程执行超时（毫秒，默认 2 分钟） |
 | `ToolSkillCommands.ProcessTimeoutMs` | 120000 | `JCC_PARAM_TOOL_SKILL_COMMANDS_PROCESS_TIMEOUT_MS` | 工具/技能子进程执行超时（毫秒，默认 2 分钟） |
+| `ToolTaskRetry.BaseDelayMs` | 2000 | `JCC_PARAM_TOOL_TASK_RETRY_BASE_DELAY_MS` | 托管层瞬态重试首次退避（毫秒；指数退避起点，DSG066） |
+| `ToolTaskRetry.LedgerMaxEntries` | 256 | `JCC_PARAM_TOOL_TASK_RETRY_LEDGER_MAX_ENTRIES` | 失败台账最大条目数（超出先清过期再淘汰最旧，DSG066 P7） |
+| `ToolTaskRetry.LedgerWindowMs` | 600000 | `JCC_PARAM_TOOL_TASK_RETRY_LEDGER_WINDOW_MS` | 失败台账建议的时间窗口（毫秒；窗口内失败才给重试建议，DSG066 P7） |
+| `ToolTaskRetry.MaxAttempts` | 3 | `JCC_PARAM_TOOL_TASK_RETRY_MAX_ATTEMPTS` | 托管层瞬态重试最大尝试次数（含首次；DSG066） |
+| `ToolTaskRetry.MaxDelayMs` | 30000 | `JCC_PARAM_TOOL_TASK_RETRY_MAX_DELAY_MS` | 托管层瞬态重试退避上限（毫秒；DSG066） |
+| `ToolTaskRetry.MaxOverrideAttempts` | 10 | `JCC_PARAM_TOOL_TASK_RETRY_MAX_OVERRIDE_ATTEMPTS` | 协议控制键 _retry_max_attempts 允许设置的最大尝试次数上限（DSG066 工具调用协议 v1） |
+| `ToolTaskRetry.TotalBudgetMs` | 300000 | `JCC_PARAM_TOOL_TASK_RETRY_TOTAL_BUDGET_MS` | 单任务瞬态重试总时限（活跃时长，毫秒；DSG066） |
 | `ToolTaskToolHandlers.DefaultPumpMilliseconds` | 1000 | `JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_PUMP_MILLISECONDS` | tool_task_wait 单次泵送窗口（毫秒）；超时只返回进度，不阻塞前台 |
 | `WebCommands.FallbackExcerptChars` | 5000 | `JCC_PARAM_WEB_COMMANDS_FALLBACK_EXCERPT_CHARS` | Web 抓取回退摘要截断字符数 |
 | `WebCommands.HttpConnectTimeoutMs` | 20000 | `JCC_PARAM_WEB_COMMANDS_HTTP_CONNECT_TIMEOUT_MS` | web 工具 HTTP 连接超时（毫秒） |

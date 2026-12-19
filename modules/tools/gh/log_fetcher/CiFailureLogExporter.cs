@@ -98,15 +98,19 @@ internal static class CiFailureLogExporter {
         GitHubRunLogFilterRunner runner, IFileSystem fs, CiFailureLogExportRequest request,
         string root, IReadOnlyList<(long Id, string Name)> jobs, CancellationToken ct) {
         var concurrency = Math.Max(1, FeatureFlagCatalog.GetInt("GhCiFailureLogs.MaxConcurrency"));
-        using var semaphore = new SemaphoreSlim(concurrency, concurrency);
-        var tasks = jobs.Select(job => ExportOneAsync(runner, fs, request, root, job, semaphore, ct)).ToArray();
-        return await Task.WhenAll(tasks).ConfigureAwait(false);
+        var results = new CiFailureLogFile?[jobs.Count];
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, jobs.Count),
+            new ParallelOptions { MaxDegreeOfParallelism = concurrency, CancellationToken = ct },
+            async (index, token) => {
+                results[index] = await ExportOneAsync(runner, fs, request, root, jobs[index], token).ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        return results.OfType<CiFailureLogFile>().ToArray();
     }
 
     private static async Task<CiFailureLogFile> ExportOneAsync(
         GitHubRunLogFilterRunner runner, IFileSystem fs, CiFailureLogExportRequest request,
-        string root, (long Id, string Name) job, SemaphoreSlim semaphore, CancellationToken ct) {
-        await semaphore.WaitAsync(ct).ConfigureAwait(false);
+        string root, (long Id, string Name) job, CancellationToken ct) {
         try {
             var maxBytes = Math.Max(1024, FeatureFlagCatalog.GetInt("GhCiFailureLogs.MaxBytesPerJob"));
             var (content, bytes, lines, truncated) = await ReadJobLogAsync(runner, request, job.Id, maxBytes, ct).ConfigureAwait(false);
@@ -117,8 +121,6 @@ internal static class CiFailureLogExporter {
             throw;
         } catch (Exception ex) {
             return new CiFailureLogFile(job.Id, job.Name, string.Empty, 0, 0, false, ex.Message);
-        } finally {
-            semaphore.Release();
         }
     }
 

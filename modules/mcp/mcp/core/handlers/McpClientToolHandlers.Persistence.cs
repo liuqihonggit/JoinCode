@@ -2,7 +2,7 @@ namespace McpToolDispatch;
 
 /// <summary>
 /// McpClientToolHandlers 持久化方法 — partial class，分离文件 IO 逻辑以控制文件长度。
-/// 序列化到 ~/.jcc/mcp/connections.json，支持 CLI 无状态模式跨进程共享 MCP 连接配置。
+/// 序列化到 ~/.jcc/mcp/connections.yml（YAML 为用户可见格式，DSG070），支持 CLI 无状态模式跨进程共享 MCP 连接配置。
 /// 只持久化连接配置（endpoint/transport/auth_name），不持久化敏感凭证（token/password）。
 /// 启动时根据配置重新建立连接。
 /// </summary>
@@ -15,13 +15,11 @@ public sealed partial class McpClientToolHandlers {
     private volatile bool _isRestoring;
 
     /// <summary>
-    /// 获取 MCP 连接状态文件路径: ~/.jcc/mcp/connections.json
+    /// 获取 MCP 连接状态文件路径: ~/.jcc/mcp/connections.yml
     /// </summary>
     private static string GetStateFilePath() {
         return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            AppDataConstants.AppDataFolder,
-            AppDataConstants.McpFolderName,
+            AppDataConstants.Paths.McpDirectory,
             AppDataConstants.McpConnectionsFileName);
     }
 
@@ -33,11 +31,16 @@ public sealed partial class McpClientToolHandlers {
         if (_persistenceFs is null || _stateFilePath is null) return null;
 
         try {
-            if (!_persistenceFs.FileExists(_stateFilePath)) return null;
+            // 用户可见格式 YAML（DSG070）；未迁移的旧 connections.json 仍可只读回退
+            var sourcePath = _persistenceFs.FileExists(_stateFilePath)
+                ? _stateFilePath
+                : JoinCode.Abstractions.Tools.ConfigTextFormat.LegacyJsonPath(_stateFilePath);
+            if (!_persistenceFs.FileExists(sourcePath)) return null;
 
-            var json = await _persistenceFs.ReadAllText(_stateFilePath).ConfigureAwait(false);
-            if (string.IsNullOrWhiteSpace(json)) return null;
+            var text = await _persistenceFs.ReadAllText(sourcePath).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(text)) return null;
 
+            var json = JoinCode.Abstractions.Tools.ConfigTextFormat.ToJson(_stateFilePath, text);
             var data = RelaxedJsonSerializer.Deserialize(json, McpClientJsonContext.Default.McpConnectionStateData);
             return data?.Connections;
         } catch (Exception ex) {

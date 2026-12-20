@@ -2,9 +2,9 @@ namespace JoinCode.Gui.Persistence;
 
 /// <summary>
 /// GUI 偏好持久化数据 — 存储用户在设置面板调整的 UI 偏好与采样参数，
-/// 写入 ~/.jcc/gui-preferences.json，使 GUI 重启后保留上次显示的内容。
+/// 写入 ~/.jcc/gui-preferences.yml，使 GUI 重启后保留上次显示的内容。
 /// 与引擎 settings.json 解耦：settings.json 管引擎配置（与 CLI 共享），
-/// gui-preferences.json 管 GUI 专属偏好（CLI 不消费，避免破坏 CLI "温度不持久化" 语义）。
+/// gui-preferences.yml 管 GUI 专属偏好（CLI 不消费，避免破坏 CLI "温度不持久化" 语义）。
 /// </summary>
 public sealed class GuiPreferences {
     /// <summary>GUI 原始主题名称，保留 Solarized；null 时从引擎初始化。</summary>

@@ -1,7 +1,7 @@
 namespace McpToolDispatch;
 
 /// <summary>
-/// MCP 认证配置持久化 DTO — 序列化到 ~/.jcc/mcp/auth.json。
+/// MCP 认证配置持久化 DTO — 序列化到 ~/.jcc/mcp/auth.yml。
 /// 包含敏感信息（API Key/Token/Password），因为 ~/.jcc/ 是用户私有目录。
 /// 支持 CLI 无状态模式跨进程共享认证配置。
 /// </summary>

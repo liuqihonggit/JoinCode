@@ -1,11 +1,11 @@
 namespace Core.Prompts.Utils;
 
 /// <summary>
-/// 关键词配置文件编辑校验器 — 限制只能编辑 keyword-sections.json，防止后台 Agent 误改其他文件
+/// 关键词配置文件编辑校验器 — 限制只能编辑 keyword-sections.yml，防止后台 Agent 误改其他文件
 /// 复用 SettingsEditValidator 模式：路径限制 + 格式校验 + 增量保护
 /// </summary>
 public static class KeywordSectionEditValidator {
-    private const string TargetFileName = "keyword-sections.json";
+    private const string TargetFileName = "keyword-sections.yml";
 
     /// <summary>
     /// 校验编辑操作是否合法
@@ -19,18 +19,25 @@ public static class KeywordSectionEditValidator {
             return $"关键词维护Agent只能编辑 {TargetFileName}，禁止修改其他文件";
 
         if (string.IsNullOrWhiteSpace(updatedContent))
-            return "禁止清空 keyword-sections.json";
+            return "禁止清空 keyword-sections.yml";
 
+        DynamicKeywordConfig? afterConfig;
         try {
-            _ = RelaxedJsonSerializer.Deserialize(updatedContent, DynamicKeywordConfigJsonContext.Default.DynamicKeywordConfig);
-        } catch (JsonException ex) {
-            return $"keyword-sections.json 格式非法: {ex.Message}";
+            // 用户可见格式是 YAML（DSG070）；先转 JSON 中间表示再按既有 DTO 校验
+            afterConfig = ParseConfig(updatedContent);
+        } catch (Exception ex) when (ex is JsonException or InvalidOperationException or YamlDotNet.Core.YamlException) {
+            return $"keyword-sections.yml 格式非法: {ex.Message}";
         }
 
-        var afterConfig = RelaxedJsonSerializer.Deserialize(updatedContent, DynamicKeywordConfigJsonContext.Default.DynamicKeywordConfig);
-
         if (!string.IsNullOrWhiteSpace(originalContent)) {
-            var beforeConfig = RelaxedJsonSerializer.Deserialize(originalContent, DynamicKeywordConfigJsonContext.Default.DynamicKeywordConfig);
+            DynamicKeywordConfig? beforeConfig;
+            try {
+                beforeConfig = ParseConfig(originalContent);
+            } catch (Exception ex) when (ex is JsonException or InvalidOperationException or YamlDotNet.Core.YamlException) {
+                // 旧内容本身无法解析时不阻止修复（只校验新内容可读）
+                _ = ex;
+                beforeConfig = null;
+            }
             if (beforeConfig is not null && afterConfig is not null && afterConfig.Sections.Count < beforeConfig.Sections.Count)
                 return "禁止删除已有 Section，只能追加关键词或新增 Section";
         }
@@ -38,8 +45,13 @@ public static class KeywordSectionEditValidator {
         return null;
     }
 
+    private static DynamicKeywordConfig? ParseConfig(string content) {
+        var json = JoinCode.Abstractions.Tools.ConfigTextFormat.ToJson(TargetFileName, content);
+        return RelaxedJsonSerializer.Deserialize(json, DynamicKeywordConfigJsonContext.Default.DynamicKeywordConfig);
+    }
+
     /// <summary>
-    /// 判断路径是否为 keyword-sections.json
+    /// 判断路径是否为 keyword-sections.yml
     /// </summary>
     public static bool IsKeywordSectionsPath(string filePath) {
         if (string.IsNullOrEmpty(filePath))

@@ -30,8 +30,8 @@
 | auth.json | `AppDataPaths.cs:108` | 用户级 | ✅ |
 | global.json | `AppDataPaths.cs:115` | 用户级 | ✅ |
 | gui-preferences.json | `GuiPreferencesStore.cs:16` | 用户级 | ✅ |
-| keyword-sections.json | `DynamicKeywordConfigService.cs:20` | 用户级 | ✅ |
-| lsp-servers.json | `LspConfigLoader.cs:188` | 用户级 | ✅ |
+| keyword-sections.yml | `DynamicKeywordConfigService.cs:20` | 用户级 | ✅ |
+| lsp-servers.yml | `LspConfigLoader.cs:188` | 用户级 | ✅ |
 | onboarding_complete.json | `OnboardingStatePersistence.cs:20` | 用户级 | ✅ |
 | trusted_folders.json | `TrustFolderManager.cs:18` | 用户级 | ✅ |
 

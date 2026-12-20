@@ -1,5 +1,5 @@
-// mcp 组下沉 handler — 认证配置读写（~/.jcc/mcp/auth.json，单一真相源）。
-// 写类工具把一条 entry 写进 auth.json；下次任何进程启动都从文件恢复（宿主 LoadAuthStateAsync）。
+// mcp 组下沉 handler — 认证配置读写（~/.jcc/mcp/auth.yml，单一真相源；DSG070 外部配置统一 YAML）。
+// 写类工具把一条 entry 写进 auth.yml；下次任何进程启动都从文件恢复（宿主 LoadAuthStateAsync）。
 // 注意：宿主长驻进程的内存字典需适配文件变更（读认证时重载）——这是宿主侧配套，不阻塞本 exe。
 // mcp_connect/disconnect/list_tools/call_tool 等 13 个依赖进程内活跃连接对象（stdio 管道/SSE/WebSocket
 // + ToolRegistry 注册），随进程退出销毁，物理上无法在短生命周期 exe 等价，留宿主。
@@ -26,12 +26,14 @@ internal static class McpAuthCommands {
     public static IEnumerable<string> LocalToolIds => Handlers.Keys.OrderBy(x => x, StringComparer.Ordinal);
 
     private static string AuthDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "mcp");
-    private static string AuthFile => Path.Combine(AuthDir, "auth.json");
+    private static string AuthFile => Path.Combine(AuthDir, "auth.yml");
 
     private static JsonArray LoadConfigs() {
-        if (!File.Exists(AuthFile)) return new JsonArray();
+        var sourcePath = File.Exists(AuthFile) ? AuthFile : Path.ChangeExtension(AuthFile, ".json");
+        if (!File.Exists(sourcePath)) return new JsonArray();
         try {
-            using var doc = JsonDocument.Parse(File.ReadAllText(AuthFile).TrimStart('\uFEFF'));
+            var json = JoinCode.Abstractions.Tools.ConfigTextFormat.ToJson(AuthFile, File.ReadAllText(sourcePath));
+            using var doc = JsonDocument.Parse(json.TrimStart('\uFEFF'));
             if (doc.RootElement.TryGetProperty("AuthConfigs", out var arr) && arr.ValueKind == JsonValueKind.Array) {
                 return JsonNode.Parse(arr.GetRawText()) as JsonArray ?? new JsonArray();
             }
@@ -42,7 +44,8 @@ internal static class McpAuthCommands {
     private static void SaveConfigs(JsonArray configs) {
         Directory.CreateDirectory(AuthDir);
         var root = new JsonObject { ["AuthConfigs"] = configs };
-        File.WriteAllText(AuthFile, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        File.WriteAllText(AuthFile, JoinCode.Abstractions.Tools.ConfigTextFormat.FromJson(AuthFile, json));
     }
 
     private static void Upsert(string authName, Action<JsonObject> fill) {

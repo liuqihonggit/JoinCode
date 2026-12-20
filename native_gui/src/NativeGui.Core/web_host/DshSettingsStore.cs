@@ -5,7 +5,7 @@ namespace JoinCode.Gui.WebHost;
 /// <c>ui-settings-general</c>，权限预设行写 <c>permission</c> 命名空间的 <c>defaultPreset</c>。
 /// 值以「段路径 → JsonElement」扁平存储，读回时用 <see cref="Utf8JsonWriter"/> 还原成嵌套对象树
 /// （不手写 JSON 字符串，遵守 ADR 0133）。
-/// 持久化：<c>~/.jcc/dsh-settings.json</c>（RelaxedJsonSerializer + JsonContext DTO，重启不丢，消除进程内假数据）；
+/// 持久化：<c>~/.jcc/dsh-settings.yml</c>（YAML 为用户可见格式、JSON 仅作内部 DTO 中间表示，重启不丢）；
 /// <c>permission/defaultPreset</c> 的值域以引擎 <see cref="PermissionMode"/> 枚举 <c>[EnumValue]</c> 词汇为唯一数据源，
 /// 写入成功即触发 <see cref="PermissionPresetChanged"/>（宿主路由到引擎 SetPermissionModeAsync）。
 /// </summary>
@@ -44,11 +44,11 @@ internal sealed class DshSettingsStore {
     /// <summary>
     /// 构造设置存储。
     /// </summary>
-    /// <param name="fs">文件系统抽象（dsh-settings.json 持久化）</param>
-    /// <param name="filePath">设置文件路径（默认 <c>~/.jcc/dsh-settings.json</c>）</param>
+    /// <param name="fs">文件系统抽象（dsh-settings.yml 持久化）</param>
+    /// <param name="filePath">设置文件路径（默认 <c>~/.jcc/dsh-settings.yml</c>）</param>
     internal DshSettingsStore(IFileSystem fs, string? filePath = null) {
         _fs = fs;
-        _filePath = filePath ?? Path.Combine(AppDataPaths.Default.JccDirectory, "dsh-settings.json");
+        _filePath = filePath ?? AppDataPaths.Default.DshSettingsFilePath;
     }
 
     /// <summary>
@@ -62,8 +62,13 @@ internal sealed class DshSettingsStore {
             }
             DshSettingsDocument? document = null;
             try {
-                if (_fs.FileExists(_filePath)) {
-                    var json = await _fs.ReadAllTextAsync(_filePath, cancellationToken);
+                var sourcePath = _fs.FileExists(_filePath)
+                    ? _filePath
+                    : JoinCode.Abstractions.Tools.ConfigTextFormat.LegacyJsonPath(_filePath);
+                if (_fs.FileExists(sourcePath)) {
+                    var text = await _fs.ReadAllTextAsync(sourcePath, cancellationToken);
+                    // 用户可见格式是 YAML（_filePath 决定转换）；旧 json 未迁移时仍可直接读取
+                    var json = JoinCode.Abstractions.Tools.ConfigTextFormat.ToJson(_filePath, text);
                     document = RelaxedJsonSerializer.Deserialize(json, DshJsonContext.Default.DshSettingsDocument);
                 }
             } catch (Exception ex) {
@@ -377,7 +382,8 @@ internal sealed class DshSettingsStore {
                     StringComparer.Ordinal),
             };
             var json = RelaxedJsonSerializer.Serialize(document, DshJsonContext.Default);
-            _ = _fs.WriteAllText(_filePath, json);
+            var text = JoinCode.Abstractions.Tools.ConfigTextFormat.FromJson(_filePath, json);
+            _ = _fs.WriteAllText(_filePath, text);
         } catch (Exception ex) {
             GuiDiag.Log($"[DSH-SETTINGS] persist failed: {ex.Message}");
         }

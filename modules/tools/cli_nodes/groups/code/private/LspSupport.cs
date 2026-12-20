@@ -1,10 +1,10 @@
-// LSP 配置与 JSON 取值助手 —— 配置读 ~/.jcc/lsp-servers.json（与宿主 LspConfigLoader 同一文件）。
+// LSP 配置与 JSON 取值助手 —— 配置读 ~/.jcc/lsp-servers.yml（YAML 为用户可见格式，与宿主 LspConfigLoader 同一文件）。
 
 
 
 namespace JoinCode.CliNode.Code;
 
-/// <summary>一台 LSP 服务器的启动配置（字段取自 lsp-servers.json）。</summary>
+/// <summary>一台 LSP 服务器的启动配置（字段取自 lsp-servers.yml）。</summary>
 internal sealed record LspServerEntry(
     string ServerId,
     string Command,
@@ -28,18 +28,20 @@ internal sealed record LspServerEntry(
     public bool Enabled { get; init; } = true;
 }
 
-/// <summary>lsp-servers.json 读取 — 只读，不写回（写配置仍归宿主）。</summary>
+/// <summary>lsp-servers.yml 读取 — 只读，不写回（写配置仍归宿主）。</summary>
 internal static class LspConfig {
     public static string ConfigPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "lsp-servers.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "lsp-servers.yml");
 
     public static JsonArray LoadEntries() {
         var path = ConfigPath;
-        if (!File.Exists(path)) throw new InvalidOperationException($"LSP 配置不存在: {path}（宿主首次启动会自动生成一份默认配置）");
+        var sourcePath = File.Exists(path) ? path : Path.ChangeExtension(path, ".json");
+        if (!File.Exists(sourcePath)) throw new InvalidOperationException($"LSP 配置不存在: {path}（宿主首次启动会自动生成一份默认配置）");
         try {
-            return JsonNode.Parse(File.ReadAllText(path).TrimStart('\uFEFF')) as JsonArray ?? [];
+            var json = JoinCode.Abstractions.Tools.ConfigTextFormat.ToJson(path, File.ReadAllText(sourcePath));
+            return JsonNode.Parse(json) as JsonArray ?? [];
         } catch (JsonException ex) {
-            throw new InvalidOperationException($"LSP 配置不是合法 JSON: {path}（{ex.Message}）");
+            throw new InvalidOperationException($"LSP 配置格式非法: {path}（{ex.Message}）");
         }
     }
 

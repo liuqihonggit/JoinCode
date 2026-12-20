@@ -45,13 +45,13 @@ public static class ConfigSurfaceCatalog {
             "配置迁移版本标记（记录已应用到第几版，删掉会重跑迁移）"),
         new("README.md", ConfigSurfaceCategory.Config, "自动生成（只读即可）", "核心配置（无前缀）",
             "本配置地图（jcc 自动生成表格；/config check 或启动时刷新）"),
-        new("gui-preferences.json", ConfigSurfaceCategory.Config, "可编辑", "界面偏好族（*-preferences）",
+        new("gui-preferences.yml", ConfigSurfaceCategory.Config, "可编辑", "界面偏好族（*-preferences）",
             "原生 GUI 界面偏好（主题/窗口/快捷键）；与 settings.yml 的 theme 会互相迁移"),
-        new("dsh-settings.json", ConfigSurfaceCategory.Config, "可编辑", "DSH 族（dsh-*）",
+        new("dsh-settings.yml", ConfigSurfaceCategory.Config, "可编辑", "DSH 族（dsh-*）",
             "DSH 前端界面设置（命名空间 KV）"),
-        new("lsp-servers.json", ConfigSurfaceCategory.Config, "可编辑", "工具配置族（*-servers）",
+        new("lsp-servers.yml", ConfigSurfaceCategory.Config, "可编辑", "工具配置族（*-servers）",
             "LSP 服务器定义（serverId/command/fileExtensions/languageId）"),
-        new("keyword-sections.json", ConfigSurfaceCategory.Config, "可编辑（自动维护）", "工具配置族（*-sections）",
+        new("keyword-sections.yml", ConfigSurfaceCategory.Config, "可编辑（自动维护）", "工具配置族（*-sections）",
             "动态关键词分段配置（由 agent 维护）"),
         // ── 扩展目录（约定优先，不新增配置键）──
         new("providers_llm/", ConfigSurfaceCategory.Extension, "可编辑", "providers_*（供应商族）",
@@ -69,7 +69,7 @@ public static class ConfigSurfaceCatalog {
         new("tool-templates/", ConfigSurfaceCategory.Extension, "可编辑", "扩展目录（无前缀）",
             "工具模板文件"),
         new("mcp/", ConfigSurfaceCategory.Extension, "可编辑", "扩展目录（无前缀）",
-            "MCP 服务器：connections.json + auth.json"),
+            "MCP 服务器：connections.yml + auth.yml"),
         new("cron-tasks/", ConfigSurfaceCategory.Extension, "可编辑", "扩展目录（无前缀）",
             "定时任务定义：<name>.yml（也可在对话里用定时任务工具创建）"),
         // ── 运行状态（程序管理）──
@@ -157,7 +157,7 @@ public static class ConfigSurfaceCatalog {
         sb.AppendLine();
         sb.AppendLine("- **核心配置无前缀**：`settings.yml`、`auth.yml`、`config-migrations.yml` 是唯一直接放根目录的配置三件套。");
         sb.AppendLine("- **扩展目录**：`rules/ commands/ output-styles/ skills/ tool-templates/ mcp/` 按约定放文件；供应商用 `providers_*` 前缀（`providers_llm/`、`providers_search/`）。");
-        sb.AppendLine("- **DSH 族**：`dsh-*` 与 `dsh_*` 历史混用（`dsh-settings.json` / `dsh_goals.json` / `dsh_web/`），统一视为「DSH 前端状态/缓存」。");
+        sb.AppendLine("- **DSH 族**：`dsh-*` 与 `dsh_*` 历史混用（`dsh-settings.yml` / `dsh_goals.json` / `dsh_web/`），统一视为「DSH 前端状态/缓存」。");
         sb.AppendLine("- **缓存族**：`gh_cache/`（下划线）与 `paste-cache/`（连字符）历史不统一，统一视为「可再生缓存」。");
         sb.AppendLine("- **状态族**：其余无前缀目录/文件（`sessions/`、`tasks/`、`tokens/`…）均为运行状态，不需要手动维护。");
         sb.AppendLine("- **旧结构**：`current/`、`global.yml`、`*.json` 旧配置只会在 `.legacy/` 或迁移完成前出现，DSG070 起自动归档。");

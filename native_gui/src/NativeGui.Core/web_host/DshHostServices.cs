@@ -19,7 +19,7 @@ internal sealed class DshHostServices {
         var paths = appDataPaths ?? AppDataPaths.Default;
         FileSystem = fileSystem;
         var workspaces = new DshWorkspaceStore(fileSystem, workspaceFilePath);
-        var settings = new DshSettingsStore(fileSystem, Path.Combine(paths.JccDirectory, "dsh-settings.json"));
+        var settings = new DshSettingsStore(fileSystem, paths.DshSettingsFilePath);
         var journal = new DshSessionJournal(fileSystem, journalDirectory ?? Path.Combine(paths.JccDirectory, "dsh_journal"));
         var sessions = new DshSessionStore(journal);
         var models = new DshModelCatalogSource();

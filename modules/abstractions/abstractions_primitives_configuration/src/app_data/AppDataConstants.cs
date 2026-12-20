@@ -239,13 +239,13 @@ public static class AppDataConstants {
     /// <summary>用户级源代码克隆目录: ~/.jcc/source/</summary>
     public static string SourceDirectory => _paths.SourceDirectory;
 
-    /// <summary>用户级关键词配置文件: ~/.jcc/keyword-sections.json</summary>
+    /// <summary>用户级关键词配置文件: ~/.jcc/keyword-sections.yml</summary>
     public static string KeywordSectionsFilePath => _paths.KeywordSectionsFilePath;
 
-    /// <summary>用户级 LSP 服务器配置文件: ~/.jcc/lsp-servers.json</summary>
+    /// <summary>用户级 LSP 服务器配置文件: ~/.jcc/lsp-servers.yml</summary>
     public static string LspServersFilePath => _paths.LspServersFilePath;
 
-    /// <summary>用户级 GUI 偏好文件: ~/.jcc/gui-preferences.json</summary>
+    /// <summary>用户级 GUI 偏好文件: ~/.jcc/gui-preferences.yml</summary>
     public static string GuiPreferencesFilePath => _paths.GuiPreferencesFilePath;
 
     /// <summary>用户级引导完成标记文件: ~/.jcc/onboarding_complete.json</summary>

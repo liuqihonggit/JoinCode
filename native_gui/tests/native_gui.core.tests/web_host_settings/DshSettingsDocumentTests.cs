@@ -2,11 +2,11 @@ namespace JoinCode.Gui.Tests.WebHost;
 
 /// <summary>
 /// 通用设置页「打开配置文件」：<c>settings/describe.hasDocument</c> 决定入口是否渲染，
-/// <c>settings/openSettingsDocument</c> 打开宿主持有的 <c>dsh-settings.json</c>。
+/// <c>settings/openSettingsDocument</c> 打开宿主持有的 <c>dsh-settings.yml</c>。
 /// </summary>
 public sealed class DshSettingsDocumentTests {
     private static readonly string AppDataFolder = Path.Combine(Path.GetTempPath(), "jcc_dsh_settings_test", ".jcc");
-    private static readonly string SettingsPath = Path.Combine(AppDataFolder, "dsh-settings.json");
+    private static readonly string SettingsPath = Path.Combine(AppDataFolder, "dsh-settings.yml");
 
     private static DshHostServices CreateServices(IFileSystem fs) =>
         new(
@@ -36,7 +36,7 @@ public sealed class DshSettingsDocumentTests {
 
         var describe = await dispatcher.HandleAsync("settings/describe", JsonSerializer.SerializeToElement(new { }));
         var view = ReadValue(describe, DshJsonContext.Default.DshSettingsDescribe);
-        view.HasDocument.Should().BeTrue("本地宿主始终持有 dsh-settings.json 文档");
+        view.HasDocument.Should().BeTrue("本地宿主始终持有 dsh-settings.yml 文档");
 
         var open = await dispatcher.HandleAsync("settings/openSettingsDocument", JsonSerializer.SerializeToElement(new { }));
         var value = ReadValue(open, DshJsonContext.Default.DshSettingsDocumentOpenValue);

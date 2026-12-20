@@ -24,6 +24,8 @@ public static class ConfigMigrationRunner {
         new SettingsSourceMigration(),
         // v2: DSG070 —— current/*.yml + global.yml 折回 settings.yml 单文件并归档旧源
         new SingleSettingsFileMigration(),
+        // v3: DSG070 第三批 —— 外部可编辑配置统一 YAML（gui/dsh/lsp/keyword/mcp），旧 JSON 归档
+        new ExternalConfigYamlMigration(),
     ];
 
     /// <summary>版本标记里最多保留的记录条数 —— 只留最近几步，避免文件随时间无限增长。</summary>

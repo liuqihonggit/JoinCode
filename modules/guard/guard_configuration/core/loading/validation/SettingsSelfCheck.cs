@@ -240,6 +240,11 @@ public static class SettingsSelfCheck {
                 $"旧版 JSON 仍存在（已不再读取）: {legacyPath}",
                 "重启 jcc 会自动移入 .legacy/ 归档；也可手动移走"));
         }
+        foreach (var legacyPath in ExternalConfigYamlMigration.ExistingLegacyJsonFiles(fs, paths)) {
+            items.Add(new SettingsCheckItem(SettingsCheckLevel.Warning, "legacy-external-json",
+                $"外部配置旧 JSON 仍存在（应统一为 YAML）: {legacyPath}",
+                "重启 jcc 或运行 /config check 会触发 v3 迁移转成 .yml 并归档旧 JSON；若 JSON 无法解析请先修复"));
+        }
         await Task.CompletedTask.ConfigureAwait(false);
     }
 

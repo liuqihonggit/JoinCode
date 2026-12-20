@@ -15,7 +15,7 @@ namespace Core.Prompts;
 /// </para>
 /// </summary>
 public static class PromptToolGroupScope {
-    private sealed record State(IReadOnlyList<string>? Enabled, CliToolScopeSnapshot? Domain);
+    private sealed record State(IReadOnlyList<string>? Enabled, CliToolScopeSnapshot? Domain, string? ProfileName);
 
     private static readonly AsyncLocal<State?> _current = new();
 
@@ -29,12 +29,16 @@ public static class PromptToolGroupScope {
     /// </summary>
     public static CliToolScopeSnapshot? Domain => _current.Value?.Domain;
 
+    /// <summary>当前作用域内的 profile 名；null 表示未进入作用域（回退进程级默认）。</summary>
+    public static string? ProfileName => _current.Value?.ProfileName;
+
     /// <summary>
     /// 进入工具组作用域 — <see cref="IDisposable.Dispose"/> 时恢复原值（支持嵌套）。
     /// </summary>
     /// <param name="enabled">启用的组 ID；<see langword="null"/> 表示全开。</param>
     /// <param name="domain">当前 agent 工具域；<see langword="null"/> 表示不裁剪。</param>
+    /// <param name="profileName">当前 profile 名（暴露策略解析用）；null 表示未提供。</param>
     /// <returns>作用域句柄。</returns>
-    public static IDisposable Enter(IReadOnlyList<string>? enabled, CliToolScopeSnapshot? domain = null) =>
-        AsyncLocalScope<State?>.Enter(_current, new State(enabled, domain));
+    public static IDisposable Enter(IReadOnlyList<string>? enabled, CliToolScopeSnapshot? domain = null, string? profileName = null) =>
+        AsyncLocalScope<State?>.Enter(_current, new State(enabled, domain, profileName));
 }

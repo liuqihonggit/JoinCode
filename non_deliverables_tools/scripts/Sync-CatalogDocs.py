@@ -102,7 +102,11 @@ def parse_prompt(path: Path) -> dict:
 
 def collect_prompts(root: Path) -> list[dict]:
     rows = []
-    for yml in sorted((root / "resources" / "prompts").rglob("*.yml")):
+    prompts_root = root / "resources" / "prompts"
+    for yml in sorted(prompts_root.rglob("*.yml")):
+        rel_parts = yml.relative_to(prompts_root).parts
+        if rel_parts and rel_parts[0] == "bots":
+            continue
         data = parse_prompt(yml)
         trigger_parts = []
         if data.get("keywords"):
@@ -121,12 +125,56 @@ def collect_prompts(root: Path) -> list[dict]:
     return rows
 
 
+def collect_bot_prompts(root: Path) -> list[dict]:
+    rows = []
+    bots_dir = root / "resources" / "prompts" / "bots"
+    if not bots_dir.is_dir():
+        return rows
+    for yml in sorted(bots_dir.glob("*.yml")):
+        bot = ""
+        description = ""
+        models: list[str] = []
+        in_models = False
+        for raw in yml.read_text(encoding="utf-8").splitlines():
+            stripped = raw.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if raw.startswith((" ", "\t")):
+                if in_models and stripped.endswith(":") and not stripped.startswith("-"):
+                    models.append(stripped[:-1].strip().strip('"').strip("'"))
+                continue
+            in_models = False
+            key, _, value = stripped.partition(":")
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key == "bot":
+                bot = value
+            elif key == "description":
+                description = value
+            elif key == "models" and value == "":
+                in_models = True
+        rows.append({
+            "bot": bot or yml.stem,
+            "description": description or "-",
+            "models": ", ".join(models) or "-",
+            "file": yml.relative_to(root).as_posix(),
+        })
+    return rows
+
+
 def render_prompts(root: Path) -> str:
     rows = collect_prompts(root)
     body = [f"共 {len(rows)} 个提示词。", "", "| name | kind | category | params | triggers | 文件 |", "|---|---|---|---|---|---|"]
     for row in rows:
         rel = row["file"].replace("resources/prompts/", "")
         body.append(f"| `{row['name']}` | {row['kind']} | {row['category'] or '-'} | {row['params']} | {row['triggers']} | [{rel}]({rel}) |")
+    bot_rows = collect_bot_prompts(root)
+    body += ["", f"## Bot×Model 首次提示词（{len(bot_rows)} 个，DSG069）", "",
+             "> 独立目录 `bots/`：一 bot 一 YAML，`default` + `models` 字典覆盖；回退链 bot+model → bot default → global model → global default。",
+             "", "| bot | description | models 覆盖 | 文件 |", "|---|---|---|---|"]
+    for row in bot_rows:
+        rel = row["file"].replace("resources/prompts/", "")
+        body.append(f"| `{row['bot']}` | {row['description']} | {row['models']} | [{rel}]({rel}) |")
     return "\n".join(body)
 
 

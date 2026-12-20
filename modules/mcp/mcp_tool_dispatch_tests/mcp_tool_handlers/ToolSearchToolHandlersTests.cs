@@ -21,10 +21,70 @@ public class ToolSearchToolHandlersTests {
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<string, IToolHandler>());
 
-        var result = await _handler.SearchToolsAsync("test", cancellationToken: CancellationToken.None).ConfigureAwait(true);
+        var result = await _handler.SearchToolsAsync("no_such_tool_zzz", cancellationToken: CancellationToken.None).ConfigureAwait(true);
 
         Assert.False(result.IsError);
-        Assert.Contains("未找到匹配的工具", result.GetTextContent());
+        var text = result.GetTextContent();
+        Assert.Contains("未找到匹配的工具", text);
+        Assert.Contains("657", text);
+    }
+
+    [Fact]
+    public async Task SearchToolsAsync_ListGroups_ReportsExactGroupCounts() {
+        _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<string, IToolHandler>());
+
+        var result = await _handler.SearchToolsAsync("list_groups", cancellationToken: CancellationToken.None).ConfigureAwait(true);
+
+        Assert.False(result.IsError);
+        var text = result.GetTextContent();
+        Assert.Contains("[primary] 4", text);
+        Assert.Contains("[agent] 72", text);
+        Assert.Contains("[github] 173", text);
+        Assert.Contains("共 14 个分组 / 657 个工具", text);
+        Assert.DoesNotContain("no description", text);
+    }
+
+    [Fact]
+    public async Task SearchToolsAsync_Select_UsesCanonicalNamesAndAliases() {
+        _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<string, IToolHandler>());
+
+        var result = await _handler.SearchToolsAsync("select:add-dir,gh_pr_create,read", cancellationToken: CancellationToken.None).ConfigureAwait(true);
+
+        Assert.False(result.IsError);
+        var text = result.GetTextContent();
+        Assert.Contains("[slash] add_dir:", text);
+        Assert.Contains("[github] gh_pr_create:", text);
+        Assert.Contains("[primary] read:", text);
+    }
+
+    [Fact]
+    public async Task SearchToolsAsync_MapAgent_ReturnsAll72AgentTools() {
+        _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<string, IToolHandler>());
+
+        var result = await _handler.SearchToolsAsync("map[agent]", cancellationToken: CancellationToken.None).ConfigureAwait(true);
+
+        Assert.False(result.IsError);
+        var text = result.GetTextContent();
+        Assert.Contains("todo_write", text);
+        Assert.Contains("worktree_find_git", text);
+        Assert.Contains("匹配 72 个工具 (共 657 个)", text);
+    }
+
+    [Fact]
+    public async Task SearchToolsAsync_PullRequest_FindsGithubAndSlashTools() {
+        _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<string, IToolHandler>());
+
+        var result = await _handler.SearchToolsAsync("pull request", max_results: 20, cancellationToken: CancellationToken.None).ConfigureAwait(true);
+
+        Assert.False(result.IsError);
+        var text = result.GetTextContent();
+        Assert.Contains("[github] subscribe_pr:", text);
+        Assert.Contains("[slash] review:", text);
+        Assert.DoesNotContain("no description", text);
     }
 
     [Fact]
@@ -73,7 +133,7 @@ public class ToolSearchToolHandlersTests {
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(dict);
 
-        var result = await _handler.SearchToolsAsync("read", cancellationToken: CancellationToken.None).ConfigureAwait(true);
+        var result = await _handler.SearchToolsAsync("read", max_results: 50, cancellationToken: CancellationToken.None).ConfigureAwait(true);
 
         Assert.False(result.IsError);
         var text = result.GetTextContent();

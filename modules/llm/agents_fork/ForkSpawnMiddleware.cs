@@ -112,9 +112,10 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
                     : context.Options.UseExactTools && cacheSafeParams?.ToolNames is not null
                         ? cacheSafeParams.ToolNames.ToList()
                         : context.Options.AllowedTools,
-                Denied = context.Options.RunInBackground
-                    ? BackgroundExecutionPolicy.MergeDeniedTools(context.Options.DeniedTools)
-                    : context.Options.DeniedTools
+                Denied = JoinCode.Abstractions.Tools.ToolPermissionsManifest.LoadDefault().MergeSubAgentDenied(
+                    context.Options.RunInBackground
+                        ? BackgroundExecutionPolicy.MergeDeniedTools(context.Options.DeniedTools)
+                        : context.Options.DeniedTools)
             },
             PermissionMode = context.Options.RunInBackground
                 ? BackgroundExecutionPolicy.ModeValue

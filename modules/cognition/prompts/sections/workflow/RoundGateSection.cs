@@ -14,7 +14,10 @@ public static class RoundGateSection {
         if (!RoundGatePolicy.IsEnabledForMainAgent())
             return null;
 
-        return SectionResources.Render("round_gate", ("tool_name", RoundGatePolicy.ToolName));
+        var effective = EffectiveTools.Resolve(ToolExposureManifest.LoadDefault(),
+            PromptToolGroupScope.ProfileName ?? ToolExposureContext.ProfileName,
+            PromptToolGroupScope.Enabled, null);
+        return SectionResources.Render("round_gate", ("invocation", effective.InvocationHint(RoundGatePolicy.ToolName)));
     }
 
     /// <summary>

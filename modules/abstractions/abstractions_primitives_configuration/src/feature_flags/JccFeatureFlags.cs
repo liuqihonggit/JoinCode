@@ -73,6 +73,9 @@ public enum JccFeatureFlag {
     /// <summary>CI 失败日志自动并行落盘（<c>JCC_GH_CI_FAILURE_LOGS</c>，未设置=启用；DSG066 P8）。</summary>
     GhCiFailureLogs,
 
+    /// <summary>工具暴露 override 与首轮 CLI 列表生效（<c>JCC_TOOL_EXPOSURE_OVERRIDE</c>，未设置=启用；DSG068 D7 回退开关）。</summary>
+    ToolExposureOverride,
+
 }
 
 /// <summary>
@@ -149,6 +152,9 @@ public static class JccFeatureFlags {
 
     /// <summary>CI 失败日志自动并行落盘启用（默认启用，显式假值才关闭；DSG066 P8）。</summary>
     public static bool GhCiFailureLogsEnabled => IsEnabled(JccFeatureFlag.GhCiFailureLogs);
+
+    /// <summary>工具暴露 override 与首轮 CLI 列表生效（默认启用；关闭按 tiers 默认值回退到恒 4，DSG068 D7）。</summary>
+    public static bool ToolExposureOverrideEnabled => IsEnabled(JccFeatureFlag.ToolExposureOverride);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

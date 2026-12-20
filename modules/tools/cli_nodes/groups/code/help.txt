@@ -18,9 +18,6 @@ jcc-tool-code — code 工具分组（32 个工具）
   notebook_read                      Read a Jupyter Notebook file
   mcp_ai_workflow_workflow_generate_code Generate code for writing programs, implementing features and developing modules
   mcp_ai_workflow_workflow_analyze_code Analyze code for code review, bug detection, optimization suggestions and security audit
-  recall_list                        List folded conversation archives that can be recalled
-  recall_read                        Read full original content of a folded archive by fold_id
-  recall_search                      Search folded archives by keyword in summary text
   analyze_csharp_code                Analyze C# code quality and provide improvement suggestions
   find_bugs                          Find potential bugs and issues in C# code
   optimize_code                      Analyze and optimize C# code performance and readability
@@ -38,6 +35,9 @@ jcc-tool-code — code 工具分组（32 个工具）
   lsp_prepare_call_hierarchy         Prepare call hierarchy information
   lsp_incoming_calls                 Find incoming calls (who calls this symbol)
   lsp_outgoing_calls                 Find outgoing calls (symbols called by this symbol)
+  recall_list                        List folded conversation archives that can be recalled
+  recall_read                        Read full original content of a folded archive by fold_id
+  recall_search                      Search folded archives by keyword in summary text
 
 单个工具的参数说明:
 
@@ -95,15 +95,6 @@ jcc-tool-code — code 工具分组（32 个工具）
   mcp_ai_workflow_workflow_analyze_code — Analyze code for code review, bug detection, optimization suggestions and security audit
     --code                       string    必填   Code to analyze
     --analysisType               string    可选   Analysis type: general, bugs, optimize, security  默认=general
-
-  recall_list — List folded conversation archives that can be recalled
-    (无参数)
-
-  recall_read — Read full original content of a folded archive by fold_id
-    --fold_id                    string    必填   The fold_id of the archive to read (from recall_list)
-
-  recall_search — Search folded archives by keyword in summary text
-    --keyword                    string    必填   Keyword to search in archive summaries
 
   analyze_csharp_code — Analyze C# code quality and provide improvement suggestions
     --code                       string    必填   C# code to analyze
@@ -184,5 +175,14 @@ jcc-tool-code — code 工具分组（32 个工具）
     --file_path                  string    必填   File path
     --line                       integer   必填   Line number (1-based, consistent with editor)
     --character                  integer   必填   Character position (1-based, consistent with editor)
+
+  recall_list — List folded conversation archives that can be recalled
+    (无参数)
+
+  recall_read — Read full original content of a folded archive by fold_id
+    --fold_id                    string    必填   The fold_id of the archive to read (from recall_list)
+
+  recall_search — Search folded archives by keyword in summary text
+    --keyword                    string    必填   Keyword to search in archive summaries
 
 描述来源: 现有 [McpTool] / [McpToolParameter] 特性，由本脚本在编译期提取。

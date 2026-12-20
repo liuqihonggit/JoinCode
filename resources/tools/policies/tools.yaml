@@ -9,12 +9,12 @@ executables:
 
 tools:
   test_tool:
-    effect: allow
+    effect: ask
     parameters:
       arg:
         effect: allow
   skill_simplify:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
@@ -30,7 +30,7 @@ tools:
       test_filter:
         effect: allow
   skill_debug:
-    effect: allow
+    effect: ask
     parameters:
       path:
         effect: allow
@@ -39,7 +39,7 @@ tools:
       debug_type:
         effect: allow
   skill_batch:
-    effect: allow
+    effect: ask
     parameters:
       pattern:
         effect: allow
@@ -52,7 +52,7 @@ tools:
       recursive:
         effect: allow
   skill_stuck:
-    effect: allow
+    effect: ask
     parameters:
       current_approach:
         effect: allow
@@ -61,7 +61,7 @@ tools:
       goal:
         effect: allow
   tool_create:
-    effect: allow
+    effect: ask
     parameters:
       toolName:
         effect: allow
@@ -78,7 +78,7 @@ tools:
       groupName:
         effect: allow
   tool_list_templates:
-    effect: allow
+    effect: ask
     parameters: []
   tool_show_template:
     effect: allow
@@ -111,14 +111,14 @@ tools:
       max_results:
         effect: allow
   skill:
-    effect: allow
+    effect: ask
     parameters:
       skill:
         effect: allow
       args:
         effect: allow
   skill_execute:
-    effect: allow
+    effect: ask
     parameters:
       skill_name:
         effect: allow
@@ -128,15 +128,15 @@ tools:
     effect: allow
     parameters: []
   tool_score:
-    effect: allow
+    effect: ask
     parameters:
       toolName:
         effect: allow
   tool_hypergraph:
-    effect: allow
+    effect: ask
     parameters: []
   tool_score_reset:
-    effect: allow
+    effect: ask
     parameters:
       toolName:
         effect: allow

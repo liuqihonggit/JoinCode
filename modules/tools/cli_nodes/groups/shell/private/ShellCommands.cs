@@ -16,7 +16,6 @@ namespace JoinCode.CliNode.Shell;
 internal static partial class ShellCommands {
     private static readonly FrozenDictionary<string, CliNodeHandler> Handlers =
         new Dictionary<string, CliNodeHandler>(StringComparer.Ordinal) {
-            ["bash"] = BashAsync,
             ["powershell"] = PowerShellAsync,
             ["powershell_script"] = PowerShellScriptAsync,
             ["powershell_version"] = PowerShellVersionAsync,

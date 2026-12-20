@@ -13,7 +13,7 @@
   tool_count / local_tool_count 与条目对得上、mode 只有 local/delegate/host、id 不重复、
   exe 名与组名一致、delegates 与 group_map.yaml 双向一致、分组目录与 groups 段双向一致。
 
-  加 -Sample 才真调工具，且只用无副作用的那几个（读文件 / git 状态 / glob / worktree 列表 /
+  加 -Sample 才真调工具，且只用无副作用的那几个（列目录 / git 状态 / glob / worktree 列表 /
   sleep 1 秒 / 临时目录里建一个 notebook 再读回）。写文件、提交、删除类工具一律不抽样 ——
   校验脚本不该改仓库。
 
@@ -113,8 +113,9 @@ if (-not (Test-Path $trustPath)) {
 # 与 CliNodeRunner.CanonicalToolId 同口径处理，否则集合比对会对 slash 组假报漂移。
 function Normalize-ToolId([string]$id) { if ($id) { $id.TrimStart('/') } else { $id } }
 
-# 策略与 node.yaml 的工具 ID 可能带引号（slash 组的 "??"）或前导斜杠；对账前统一剥掉。
-function Normalize-PolicyToolId([string]$id) { if ($id) { $id.Trim().Trim('"').Trim("'").TrimStart('/') } else { $id } }
+# 策略与 node.yaml 的工具 ID 可能带引号（slash 组的 "??"）或前导斜杠；对账前统一剥掉，
+# 并把 kebab 原生命令名归一为 snake canonical id（与 ToolPermissionsContractTests 同口径）。
+function Normalize-PolicyToolId([string]$id) { if ($id) { $id.Trim().Trim('"').Trim("'").TrimStart('/').Replace('-', '_') } else { $id } }
 
 if (-not $groups) {
     Write-Host "找不到任何分组工程: $groupsRoot" -ForegroundColor Red
@@ -184,7 +185,7 @@ foreach ($orphan in @($mappedGroups.Keys | Where-Object { $dirNames -notcontains
 #      带 --no-restore -p:BuildProjectReferences=false，只读共享 dll。
 $prebuilt = $false
 $prebuiltFailed = @{}
-if (-not $SkipBuild -and $PSVersionTable.PSVersion.Major -ge 7) {
+if (-not $SkipBuild -and -not $DeclarationsOnly -and $PSVersionTable.PSVersion.Major -ge 7) {
     $buildSpecs = @($groups | ForEach-Object {
         [pscustomobject]@{
             Name    = $_.Name
@@ -477,7 +478,7 @@ foreach ($trustId in $trustEntries.Keys) {
 # code 组整组都是 notebook 系列，仓库里没有 .ipynb，所以先在临时目录建一个再读回来：
 # 这样验到的是成功路径（写-读闭环），而不是只验「拿 .md 当 notebook 会报错」。
 $sampleSpecs = @(
-    @{ Group = "file";   Args = @("read", "--file_path", (Join-Path $repoRoot "AGENTS.md"));             Expect = 0 }
+    @{ Group = "file";   Args = @("directory_list", "--directory_path", $repoRoot);                     Expect = 0 }
     @{ Group = "git";    Args = @("git_status");                                                              Expect = 0 }
     @{ Group = "search"; Args = @("glob", "--pattern", "resources/tools/*.yaml");                             Expect = 0 }
     @{ Group = "agent";  Args = @("worktree_list_all");                                                       Expect = 0 }
@@ -537,12 +538,15 @@ if (-not (Test-Path $indexPath)) {
     $indexText = Get-Content -Path $indexPath -Raw -Encoding UTF8
     $indexGroups = @([regex]::Matches(
         $indexText,
-        '(?ms)^\s+- id:\s*(\S+)\s*\r?\n\s+exe:\s*(\S+)\s*\r?\n\s+tools:\s*(\d+)\s*\r?\n\s+local:\s*(\d+)\s*\r?\n\s+delegate:\s*(\d+)') |
+        '(?ms)^  - id:\s*(\S+)\s*\r?\n(.*?)(?=^  - id:|\z)') |
         ForEach-Object {
+            $body = $_.Groups[2].Value
             [pscustomobject]@{
-                Id = $_.Groups[1].Value; Exe = $_.Groups[2].Value
-                Tools = [int]$_.Groups[3].Value; Local = [int]$_.Groups[4].Value
-                Delegate = [int]$_.Groups[5].Value
+                Id = $_.Groups[1].Value
+                Exe = [regex]::Match($body, '(?m)^\s+exe:\s*(\S+)').Groups[1].Value
+                Tools = [int][regex]::Match($body, '(?m)^\s+tools:\s*(\d+)').Groups[1].Value
+                Local = [int][regex]::Match($body, '(?m)^\s+local:\s*(\d+)').Groups[1].Value
+                Delegate = [int][regex]::Match($body, '(?m)^\s+delegate:\s*(\d+)').Groups[1].Value
             }
         })
     foreach ($row in $rows) {
@@ -569,36 +573,103 @@ if (-not (Test-Path $indexPath)) {
     }
 }
 
-# ── Agent 内部基础工具对账 ──────────────────────────────────────────
-# group_map.yaml 的 internal_tools 是「只由 jcc 内核注册」的单一数据源：
-# 它们必须出现在 base.yaml（首轮 tools 字段来源），且不能留在任何分组 exe 的 node.yaml 里。
-# 少了前者模型永远看不到，多了后者就同时存在「exe 子命令」和「协议工具」两条实现入口。
-$groupMapPath = Join-Path $repoRoot "resources/tools/group_map.yaml"
+# ── 一级基础工具对账（DSG068）────────────────────────────────────────
+# base.yaml 是首轮 tools 字段的唯一来源；一级工具只能属于 base.yaml，不能再登记进任何分组
+# exe 的 node.yaml（否则出现「宿主动态注册 + CLI 子命令」双入口漂移）。
 $basePath = Join-Path $repoRoot "resources/tools/base.yaml"
-if (-not (Test-Path $groupMapPath) -or -not (Test-Path $basePath)) {
-    $problems += "group_map.yaml 或 base.yaml 缺失，无法对账 Agent 内部基础工具"
+if (-not (Test-Path $basePath)) {
+    $problems += "base.yaml 缺失，无法对账一级基础工具"
 } else {
-    $mapText = Get-Content -Path $groupMapPath -Raw -Encoding UTF8
     $baseText = Get-Content -Path $basePath -Raw -Encoding UTF8
-    $inInternalSection = $false
-    $internalIds = @()
-    foreach ($line in ($mapText -split "`r?`n")) {
-        if ($line -match '^\S') { $inInternalSection = $line -match '^internal_tools:' }
-        if ($inInternalSection -and $line -match '^\s+-\s+(\S+)') { $internalIds += $Matches[1].ToLowerInvariant() }
+    $primaryIds = @([regex]::Matches($baseText, '(?m)^\s+- id:\s+(\S+)\s*$') |
+        ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() } | Sort-Object -Unique)
+    if ($primaryIds.Count -eq 0) {
+        $problems += "base.yaml 的 tools 段为空（首轮 tools 字段会漏一级工具）"
     }
-    if ($internalIds.Count -eq 0) {
-        $problems += "group_map.yaml 的 internal_tools 段为空（Agent 内部工具无处登记）"
-    }
-    foreach ($id in $internalIds) {
-        if ($baseText -notmatch "(?m)^\s+-\s+id:\s+$([regex]::Escape($id))\s*$") {
-            $problems += "[$id] 登记为 jcc 内部工具，但 base.yaml 没有它（首轮 tools 字段会漏）"
-        }
+    foreach ($id in $primaryIds) {
         foreach ($node in (Get-ChildItem -Path (Join-Path $repoRoot "modules/tools/cli_nodes/groups") -Recurse -Filter node.yaml -File)) {
             if ((Get-Content -Path $node.FullName -Raw -Encoding UTF8) -match "(?m)^\s+-\s+id:\s+$([regex]::Escape($id))\s*$") {
-                $problems += "[$id] 登记为 jcc 内部工具，却仍出现在分组 exe $($node.Directory.Name)/node.yaml（双入口漂移）"
+                $problems += "[$id] 是一级工具（base.yaml），却仍出现在分组 exe $($node.Directory.Name)/node.yaml（双入口漂移）"
                 break
             }
         }
+    }
+}
+
+# ── 统一工具搜索目录对账（DSG069）────────────────────────────────────
+# resources/tools/tool_catalog.yaml 是 tool_search / mcp_search / jcc tool find
+# 共用的 657 条唯一目录：必须恰好等于 13 组 node.yaml + base.yaml 的并集，
+# 不能缺工具、不能多幽灵工具、不能重名、分组计数必须与声明侧一致。
+$catalogPath = Join-Path $repoRoot "resources/tools/tool_catalog.yaml"
+if (-not (Test-Path $catalogPath)) {
+    $problems += "统一工具搜索目录缺失: $catalogPath（用 migrate_mcp_tools_to_cli_nodes.py --index-only 生成）"
+} else {
+    $catalogText = Get-Content -Path $catalogPath -Raw -Encoding UTF8
+    $catalogEntries = @([regex]::Matches(
+        $catalogText,
+        '(?ms)^  - id:\s*(\S+)\s*\r?\n(.*?)(?=^  - id:|\z)') |
+        ForEach-Object {
+            $body = $_.Groups[2].Value
+            [pscustomobject]@{
+                Id = $_.Groups[1].Value.Trim().Trim('"')
+                Group = [regex]::Match($body, '(?m)^\s+group:\s*(\S+)').Groups[1].Value
+                Tier = [regex]::Match($body, '(?m)^\s+tier:\s*(\S+)').Groups[1].Value
+                Mode = [regex]::Match($body, '(?m)^\s+mode:\s*(\S+)').Groups[1].Value
+                Summary = [regex]::Match($body, '(?m)^\s+summary:\s*(.+)$').Groups[1].Value.Trim()
+            }
+        })
+    $declaredCliTools = ($rows | Measure-Object -Property Total -Sum).Sum
+    $expectedTotal = $declaredCliTools + $primaryIds.Count
+    if ($catalogEntries.Count -ne $expectedTotal) {
+        $problems += ("tool_catalog.yaml 条数漂移：目录 {0} 条，node.yaml {1} + base.yaml {2} = {3} 条" -f `
+            $catalogEntries.Count, $declaredCliTools, $primaryIds.Count, $expectedTotal)
+    }
+    $duplicateIds = @($catalogEntries | Group-Object -Property Id | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
+    if ($duplicateIds.Count -gt 0) {
+        $problems += "tool_catalog.yaml 存在重复 id: $($duplicateIds -join ', ')"
+    }
+    foreach ($entry in $catalogEntries) {
+        if ($entry.Id -notmatch '^[a-z0-9_]+$') {
+            $problems += "tool_catalog.yaml 的 id 不是 snake_case: '$($entry.Id)'"
+        }
+        if (-not $entry.Summary -or $entry.Summary -eq '""') {
+            $problems += "[$($entry.Id)] tool_catalog.yaml 缺少 summary"
+        }
+        if ($entry.Mode -notin @("base", "local", "delegate", "host")) {
+            $problems += "[$($entry.Id)] tool_catalog.yaml 的 mode 非法: '$($entry.Mode)'"
+        }
+        if ($entry.Tier -notin @("primary", "secondary", "plugin")) {
+            $problems += "[$($entry.Id)] tool_catalog.yaml 的 tier 非法: '$($entry.Tier)'"
+        }
+    }
+    foreach ($row in $rows) {
+        $actualCount = @($catalogEntries | Where-Object { $_.Group -eq $row.Group }).Count
+        if ($actualCount -ne $row.Total) {
+            $problems += ("[{0}] tool_catalog.yaml 分组计数 {1} 与 node.yaml {2} 不一致 —— 重新生成 tool_catalog.yaml" -f `
+                $row.Group, $actualCount, $row.Total)
+        }
+    }
+    $primaryCatalogCount = @($catalogEntries | Where-Object { $_.Group -eq "primary" }).Count
+    if ($primaryCatalogCount -ne $primaryIds.Count) {
+        $problems += ("[primary] tool_catalog.yaml 计数 {0} 与 base.yaml {1} 不一致" -f $primaryCatalogCount, $primaryIds.Count)
+    }
+    $expectedIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($id in $primaryIds) { [void]$expectedIds.Add($id) }
+    foreach ($node in (Get-ChildItem -Path (Join-Path $repoRoot "modules/tools/cli_nodes/groups") -Recurse -Filter node.yaml -File)) {
+        $nodeText = Get-Content -Path $node.FullName -Raw -Encoding UTF8
+        foreach ($m in [regex]::Matches($nodeText, '(?ms)^  - id:\s*(\S+)\s*$(.*?)(?=^  - id:|\z)')) {
+            [void]$expectedIds.Add($m.Groups[1].Value.Trim().Trim('"').TrimStart('/').Replace('-', '_').ToLowerInvariant())
+        }
+    }
+    $catalogIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in $catalogEntries) { [void]$catalogIds.Add($entry.Id) }
+    $missingInCatalog = @($expectedIds | Where-Object { -not $catalogIds.Contains($_) } | Sort-Object)
+    $extraInCatalog = @($catalogIds | Where-Object { -not $expectedIds.Contains($_) } | Sort-Object)
+    if ($missingInCatalog.Count -gt 0) {
+        $problems += "tool_catalog.yaml 缺少 node.yaml/base.yaml 中的工具: $($missingInCatalog -join ', ')"
+    }
+    if ($extraInCatalog.Count -gt 0) {
+        $problems += "tool_catalog.yaml 包含未声明的工具: $($extraInCatalog -join ', ')"
     }
 }
 

@@ -15,22 +15,20 @@ public static class ToolsSection {
     /// </summary>
     /// <returns>工具使用指导文本。</returns>
     public static string? GetContent() {
-        var registry = BaseToolRegistry.LoadDefault();
         var policy = ToolExecutionPolicyDefaults.Current;
-        var declared = registry.All
-            .Select(tool => tool.Id)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var effective = ResolveEffective();
+        var mcpIds = effective.Mcp.Select(tool => tool.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var items = new List<string>();
 
         var direct = new List<string>();
-        if (declared.Contains(FileToolNameEnumConstants.FileRead))
+        if (mcpIds.Contains(FileToolNameEnumConstants.FileRead))
             direct.Add(SectionResources.RenderBlock("tools", "read_directive",
                 ("file_read", FileToolNameEnumConstants.FileRead)));
-        if (declared.Contains(FileToolNameEnumConstants.FileEdit))
+        if (mcpIds.Contains(FileToolNameEnumConstants.FileEdit))
             direct.Add(SectionResources.RenderBlock("tools", "edit_directive",
                 ("file_edit", FileToolNameEnumConstants.FileEdit)));
-        if (declared.Contains(FileToolNameEnumConstants.FileWrite))
+        if (mcpIds.Contains(FileToolNameEnumConstants.FileWrite))
             direct.Add(SectionResources.RenderBlock("tools", "write_directive",
                 ("file_write", FileToolNameEnumConstants.FileWrite)));
         if (direct.Count > 0) {
@@ -41,13 +39,13 @@ public static class ToolsSection {
 
         items.Add(SectionResources.Block("tools",
             JccFeatureFlags.AllBackgroundEnabled ? "execution_legend_all_background" : "execution_legend"));
-        AddAlwaysRegisteredTools(items, registry.All, policy);
+        AddAlwaysRegisteredTools(items, effective.Mcp, policy);
 
-        if (declared.Contains("bash")) {
+        if (mcpIds.Contains("bash")) {
             items.Add(SectionResources.Block("tools", "bash_directive"));
         }
 
-        AddGroupCatalog(items, policy);
+        AddGroupCatalog(items, effective, policy);
         items.Add(SectionResources.Block("tools", "usage_rules"));
         items.Add(SectionResources.Block("tools", "find_hint"));
         items.Add(SectionResources.Block("tools", "explore_once"));
@@ -65,13 +63,19 @@ public static class ToolsSection {
         return result.ToString().TrimEnd();
     }
 
+    /// <summary>按当前 profile + 启用组 + 开关解析生效工具视图（DSG068 唯一入口）。</summary>
+    private static EffectiveTools ResolveEffective() {
+        var profileName = PromptToolGroupScope.ProfileName ?? ToolExposureContext.ProfileName;
+        return EffectiveTools.Resolve(ToolExposureManifest.LoadDefault(), profileName, PromptToolGroupScope.Enabled, null);
+    }
+
     /// <summary>
     /// 追加「本轮 tools 字段里到底有哪些工具」的清单 —— 必须逐个列出，不能只举几个例子。
-    /// <para>Agent 内部基础工具（规划模式、目标读写等）依赖活会话，既不能放进独立 exe，
-    /// 也不能只在别处提到一句；它们必须每轮注册并出现在首轮提示词，否则模型不会调用。</para>
+    /// <para>清单直接取 <see cref="EffectiveTools.Mcp"/>：一级 4 个 + 当前 profile 通过 overrides
+    /// 升为 mcp 的二级/三级工具（DSG068 D3）。</para>
     /// </summary>
     private static void AddAlwaysRegisteredTools(
-        List<string> items, IReadOnlyList<CliToolDescriptor> tools, ToolExecutionPolicy policy) {
+        List<string> items, IReadOnlyList<EffectiveTool> tools, ToolExecutionPolicy policy) {
         var lines = tools.Select(tool =>
             $"   - {tool.Id}（{tool.Name}）— {tool.Summary}{ExecutionToken(policy, tool.Id)}");
         items.Add(SectionResources.RenderBlock("tools", "always_registered_intro",
@@ -94,21 +98,19 @@ public static class ToolsSection {
     /// 于是「profile 关掉 github 组」只关了 CLI 侧，模型仍被告知有它 —— 提示词是这些 exe 的唯一入口，
     /// 不裁就等于没关。数字（组数/工具数/隔离数）按裁剪后的集合重算：留着全量数字会与行数自相矛盾。</para>
     /// </summary>
-    private static void AddGroupCatalog(List<string> items, ToolExecutionPolicy policy) {
+    private static void AddGroupCatalog(List<string> items, EffectiveTools effective, ToolExecutionPolicy policy) {
         var index = CliGroupIndex.LoadDefault();
         if (index.GroupCount == 0) {
             items.Add(SectionResources.Block("tools", "index_missing"));
             return;
         }
 
-        var enabled = PromptToolGroupScope.Enabled;
-        var keep = enabled is null ? null : new HashSet<string>(enabled, StringComparer.Ordinal);
         var matcher = new CliToolScopeMatcher(PromptToolGroupScope.Domain);
         var restricted = matcher.HasRestriction;
 
-        var groups = index.Groups
-            .Where(group => keep is null || keep.Contains(group.Id))
-            .Where(group => VisibleCount(group) > 0)
+        // effective.CliGroups 已按 profile 启用组 ∩ first_prompt.cli_groups ∩ 未升 mcp 过滤完毕。
+        var groups = effective.CliGroups
+            .Where(group => matcher.CountVisible(group.ToolIds) > 0)
             .OrderBy(group => group.Id, StringComparer.Ordinal)
             .ToArray();
 
@@ -119,7 +121,7 @@ public static class ToolsSection {
         }
 
         if (restricted) {
-            var visibleCount = groups.Sum(VisibleCount);
+            var visibleCount = groups.Sum(group => matcher.CountVisible(group.ToolIds));
             var restrictedHeader = SectionResources.RenderBlock("tools", "restricted_header",
                 ("group_count", groups.Length.ToString(CultureInfo.InvariantCulture)),
                 ("visible_count", visibleCount.ToString(CultureInfo.InvariantCulture)));
@@ -129,19 +131,18 @@ public static class ToolsSection {
             return;
         }
 
-        var toolCount = groups.Sum(group => group.ToolCount);
+        var toolCount = groups.Sum(group => group.ToolIds.Count);
         var isolatedCount = groups.Sum(group => group.IsolatedCount);
         var header = SectionResources.RenderBlock("tools", "normal_header",
             ("group_count", groups.Length.ToString(CultureInfo.InvariantCulture)),
             ("tool_count", toolCount.ToString(CultureInfo.InvariantCulture)),
             ("isolated_count", isolatedCount.ToString(CultureInfo.InvariantCulture)));
         var lines = groups
-            .Select(group => $"   - {group.Id}（{group.Exe}，{group.ToolCount} 个）{ExecutionSummary(group, policy)}{group.Blurb}");
+            .Select(group => $"   - {group.Id}（{group.Exe}，{group.ToolIds.Count} 个）{ExecutionSummary(group, policy)}{group.Blurb}");
 
         items.Add(header + Environment.NewLine + string.Join(Environment.NewLine, lines));
 
-        int VisibleCount(CliGroupEntry group) =>
-            group.ToolIds.Count == 0 ? group.ToolCount : matcher.CountVisible(group.ToolIds);
+        int VisibleCount(EffectiveCliGroup group) => matcher.CountVisible(group.ToolIds);
     }
 
     /// <summary>
@@ -150,7 +151,7 @@ public static class ToolsSection {
     /// 具体某个工具用 <c>&lt;exe&gt; &lt;工具名&gt; -h</c> 精确查看（帮助里已带执行位与预算）。</para>
     /// </summary>
     private static string ExecutionSummary(
-        CliGroupEntry group, ToolExecutionPolicy policy, CliToolScopeMatcher? matcher = null) {
+        EffectiveCliGroup group, ToolExecutionPolicy policy, CliToolScopeMatcher? matcher = null) {
         if (group.ToolIds.Count == 0) {
             return string.Empty;
         }

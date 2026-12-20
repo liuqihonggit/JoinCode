@@ -234,13 +234,33 @@ public sealed class McpCliCommand {
             var registry = services.GetRequiredService<IMcpToolRegistry>();
             var allTools = await registry.GetAllToolsAsync(ct).ConfigureAwait(false);
 
-            var deferredTools = allTools.Values
-                .Select(t => new DeferredToolInfo(t.Name, t.Description, null, t.Kind == ToolKind.Mcp, t.Category, t.GroupName))
-                .ToList();
-            var engine = new ToolSearchEngine(deferredTools);
+            var entries = ToolSearchCatalog.Build(allTools);
+            var entryIndex = ToolSearchCatalog.Index(entries);
+            var isListGroups = query.Equals("list_groups", StringComparison.OrdinalIgnoreCase);
+            if (isListGroups) {
+                var groups = ToolSearchCatalog.GroupCounts(entries);
+                if (json) {
+                    var groupItems = groups.Select(g => new Cli.Output.CliToolSearchItem(
+                        g.Group, $"{g.Count} tools", g.Group)).ToList();
+                    var groupEnvelope = Cli.Output.CliOutputEnvelope<System.Collections.Generic.List<Cli.Output.CliToolSearchItem>>.Success(
+                        groupItems,
+                        new Cli.Output.CliOutputMeta {
+                            TotalCount = groups.Count,
+                            Note = $"{entries.Count} tools / {groups.Count} groups"
+                        });
+                    System.Console.WriteLine(groupEnvelope.ToJsonString());
+                } else {
+                    TerminalHelper.WriteLine($"分组列表：共 {groups.Count} 个分组，{entries.Count} 个工具");
+                    foreach (var summary in groups)
+                        TerminalHelper.WriteLine($"  [{summary.Group}] {summary.Count} 个工具");
+                }
+                return 0;
+            }
+
+            var engine = new ToolSearchEngine(ToolSearchCatalog.ToDeferredTools(entries));
             var result = engine.Search(query, 20);
             var suggestions = result.MatchedToolNames.Count == 0
-                ? LlmJsonHelper.SuggestToolNames(query, allTools.Keys)
+                ? LlmJsonHelper.SuggestToolNames(query, entryIndex.Keys)
                 : [];
             var suggestionNote = suggestions.Count > 0
                 ? $"是否想用: {string.Join(", ", suggestions)}?（用 jcc mcp_schema <工具名> 查看参数）"
@@ -250,17 +270,19 @@ public sealed class McpCliCommand {
                 var count = result.MatchedToolNames.Count;
                 var items = result.MatchedToolNames.Select(name => new Cli.Output.CliToolSearchItem(
                     name,
-                    allTools.TryGetValue(name, out var t) ? t.Description : null,
-                    allTools.TryGetValue(name, out var t2) ? t2.Category : null)).ToList();
-                var envelope = Cli.Output.CliOutputEnvelope<System.Collections.Generic.List<Cli.Output.CliToolSearchItem>>.Success(items, new Cli.Output.CliOutputMeta { TotalCount = count, Note = suggestionNote });
+                    entryIndex.TryGetValue(name, out var e) ? e.Description : null,
+                    entryIndex.TryGetValue(name, out var e2) ? e2.Group : null)).ToList();
+                var envelope = Cli.Output.CliOutputEnvelope<System.Collections.Generic.List<Cli.Output.CliToolSearchItem>>.Success(
+                    items,
+                    new Cli.Output.CliOutputMeta { TotalCount = count, Note = suggestionNote ?? $"共 {entries.Count} 个工具" });
                 System.Console.WriteLine(envelope.ToJsonString());
             } else {
-                TerminalHelper.WriteLine($"搜索 '{query}'：匹配 {result.MatchedToolNames.Count} 个，共 {allTools.Count} 个工具");
+                TerminalHelper.WriteLine($"搜索 '{query}'：匹配 {result.MatchedToolNames.Count} 个，共 {entries.Count} 个工具");
                 if (suggestionNote is not null)
                     TerminalHelper.WriteLine($"  {suggestionNote}");
                 foreach (var name in result.MatchedToolNames) {
-                    if (allTools.TryGetValue(name, out var t))
-                        TerminalHelper.WriteLine($"  [{t.Category ?? "?"}] {name}: {t.Description}");
+                    if (entryIndex.TryGetValue(name, out var entry))
+                        TerminalHelper.WriteLine($"  [{entry.Group}] {name}: {entry.Description}");
                     else
                         TerminalHelper.WriteLine($"  {name}");
                 }

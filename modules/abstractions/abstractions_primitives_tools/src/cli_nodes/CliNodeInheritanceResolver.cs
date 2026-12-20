@@ -169,6 +169,7 @@ public static class CliNodeInheritanceResolver {
         Id = parent.Id,
         Mode = IsDeclared(child, "mode") ? child.Mode : parent.Mode,
         Aliases = IsDeclared(child, "aliases") ? child.Aliases : parent.Aliases,
+        Description = IsDeclared(child, "description") ? child.Description : parent.Description,
         DeclaredKeys = child.DeclaredKeys
     };
 }

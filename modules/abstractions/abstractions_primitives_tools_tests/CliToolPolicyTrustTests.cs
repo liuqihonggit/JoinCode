@@ -55,7 +55,7 @@ public sealed class CliToolPolicyTrustTests {
         });
 
         var decision = await CliToolAuthorizationClient.AuthorizeAsync(
-            session, "file", "read",
+            session, "file", "file_snip_lines",
             typeof(CliToolPolicyTrustTests).Assembly.Location,
             "jcc-tool-file.exe",
             new Dictionary<string, string> { ["file_path"] = "/tmp/a.txt" },
@@ -85,7 +85,9 @@ public sealed class CliToolPolicyTrustTests {
             new Dictionary<string, string> { ["level"] = "2" },
             CancellationToken.None);
 
-        Assert.True(allowed.Allowed, allowed.Reason);
+        // DSG068：slash 整组为 ask 档；参数白名单先于 effect 判定，非法参数仍是 Policy.Parameter。
+        Assert.False(allowed.Allowed);
+        Assert.Equal("Policy.Ask", allowed.Layer);
         Assert.False(denied.Allowed);
         Assert.Equal("Policy.Parameter", denied.Layer);
     }

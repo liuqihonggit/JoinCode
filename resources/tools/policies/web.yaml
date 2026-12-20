@@ -9,7 +9,7 @@ executables:
 
 tools:
   download_file:
-    effect: allow
+    effect: ask
     parameters:
       url:
         effect: allow
@@ -20,7 +20,7 @@ tools:
       resume:
         effect: allow
   web_browser:
-    effect: allow
+    effect: ask
     parameters:
       target:
         effect: allow

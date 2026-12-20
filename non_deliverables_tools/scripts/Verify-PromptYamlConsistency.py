@@ -77,6 +77,59 @@ def parse_prompt_yaml(path: Path) -> dict:
     return result
 
 
+def verify_bot_prompt(root: Path, path: Path, rel: str) -> list[str]:
+    """DSG069 Bot×Model 首次提示词：bot 字段=文件名、default 非空、models 键小写、占位符白名单。"""
+    problems: list[str] = []
+    text = path.read_text(encoding="utf-8")
+    fields: dict[str, str] = {}
+    models: list[str] = []
+    in_default = False
+    in_models = False
+    default_lines: list[str] = []
+
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        if in_default:
+            if stripped and not raw.startswith((" ", "\t")) and not stripped.startswith("#"):
+                in_default = False
+            else:
+                default_lines.append(raw)
+                continue
+        if not stripped or stripped.startswith("#"):
+            continue
+        if raw.startswith((" ", "\t")):
+            if in_models and stripped.endswith(":"):
+                models.append(stripped[:-1].strip().strip('"').strip("'"))
+            continue
+        in_models = False
+        key, _, value = stripped.partition(":")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        fields[key] = value
+        if key == "default" and value in ("|", "|-", ">", ">-"):
+            in_default = True
+        elif key == "models" and value == "":
+            in_models = True
+
+    bot = fields.get("bot", "")
+    if not bot:
+        problems.append(f"{rel}: 缺少 bot")
+    elif bot != path.stem:
+        problems.append(f"{rel}: 文件名 '{path.stem}' 与 bot '{bot}' 不一致")
+    if fields.get("schema_version", "") != "1":
+        problems.append(f"{rel}: schema_version 必须为 1")
+    default_prompt = "\n".join(default_lines).strip()
+    if not default_prompt:
+        problems.append(f"{rel}: default 不能为空")
+    for model_key in models:
+        if model_key != model_key.lower():
+            problems.append(f"{rel}: models 键 '{model_key}' 必须为小写")
+    for placeholder in PLACEHOLDER.findall(default_prompt):
+        if placeholder not in {"task", "bot", "model"}:
+            problems.append(f"{rel}: 使用了未声明占位符 '{{{{{placeholder}}}}}'")
+    return problems
+
+
 def main() -> int:
     root = repo_root()
     prompts_dir = root / PROMPTS_REL
@@ -90,6 +143,10 @@ def main() -> int:
 
     for yml in sorted(prompts_dir.rglob("*.yml")):
         rel = yml.relative_to(root).as_posix()
+        if yml.relative_to(prompts_dir).parts[0] == "bots":
+            problems.extend(verify_bot_prompt(root, yml, rel))
+            total += 1
+            continue
         data = parse_prompt_yaml(yml)
         name = data.get("name", "")
         kind = data.get("kind", "")

@@ -40,6 +40,14 @@ unregistered:
   sync_budget_seconds: 120
 
 groups:
+  # ── primary：一级基础工具（base.yaml），无独立 CLI 节点，执行位同样显式登记 ──
+  - id: primary
+    execution: sync
+    tools:
+      - id: bash
+        execution: bounded
+        sync_budget_seconds: 60
+
   # ── agent：计划/团队/worktree/task 的控制面。起停查询必须立即返回 ──────────
   - id: agent
     execution: control
@@ -314,7 +322,7 @@ groups:
       - id: upgrade
         execution: bounded
         sync_budget_seconds: 300
-      - id: security-review
+      - id: security_review
         execution: backend
         sync_budget_seconds: 900
 

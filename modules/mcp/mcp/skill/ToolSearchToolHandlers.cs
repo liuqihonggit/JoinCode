@@ -37,26 +37,35 @@ public partial class ToolSearchToolHandlers {
 
         try {
             var allTools = await _toolRegistry.GetAllToolsAsync(cancellationToken).ConfigureAwait(false);
-            var deferredTools = allTools
-                .Select(t => new DeferredToolInfo(t.Key, t.Value.Description, null, t.Value.Kind == ToolKind.Mcp, t.Value.Category, t.Value.GroupName))
-                .ToList();
-            var engine = new ToolSearchEngine(deferredTools);
-            var result = engine.Search(query, max_results ?? 10);
+            var entries = ToolSearchCatalog.Build(allTools);
+            var entryIndex = ToolSearchCatalog.Index(entries);
 
             var response = new System.Text.StringBuilder();
             response.AppendLine(L.T(StringKey.ToolSearchResultTitle, query));
             response.AppendLine();
 
+            if (query.Equals("list_groups", StringComparison.OrdinalIgnoreCase)) {
+                var groups = ToolSearchCatalog.GroupCounts(entries);
+                foreach (var summary in groups)
+                    response.AppendLine($"[{summary.Group}] {summary.Count}");
+                response.AppendLine();
+                response.AppendLine(L.T(StringKey.ToolSearchGroupListSummary, groups.Count, entries.Count));
+                return ToolResultBuilder.Success().WithText(response.ToString()).Build();
+            }
+
+            var engine = new ToolSearchEngine(ToolSearchCatalog.ToDeferredTools(entries));
+            var result = engine.Search(query, max_results ?? 10);
+
             if (result.MatchedToolNames.Count == 0) {
                 response.AppendLine(L.T(StringKey.ToolSearchNoMatchingTools));
-                response.AppendLine(L.T(StringKey.ToolSearchRegisteredToolsCount, allTools.Count));
+                response.AppendLine(L.T(StringKey.ToolSearchRegisteredToolsCount, entries.Count));
             } else {
                 foreach (var name in result.MatchedToolNames) {
-                    AppendToolEntry(response, name, allTools);
+                    AppendToolEntry(response, name, entryIndex);
                 }
 
                 response.AppendLine();
-                response.AppendLine(L.T(StringKey.ToolSearchMatchedCount, result.MatchedToolNames.Count, allTools.Count));
+                response.AppendLine(L.T(StringKey.ToolSearchMatchedCount, result.MatchedToolNames.Count, entries.Count));
             }
 
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
@@ -67,16 +76,14 @@ public partial class ToolSearchToolHandlers {
     }
 
     /// <summary>
-    /// 追加单个工具条目到响应 — 恒带 [组别[子组]] 路径（反查能力：知道工具名即可定位其组别，TASK078）
+    /// 追加单个工具条目到响应 — 恒带 [分组] 路径（与 CLI 分组目录 / primary 同源）
     /// </summary>
-    private static void AppendToolEntry(System.Text.StringBuilder response, string name, IReadOnlyDictionary<string, IToolHandler> allTools) {
-        if (!allTools.TryGetValue(name, out var tool)) {
+    private static void AppendToolEntry(System.Text.StringBuilder response, string name, IReadOnlyDictionary<string, ToolSearchEntry> entryIndex) {
+        if (!entryIndex.TryGetValue(name, out var entry)) {
             response.AppendLine($"- {name}: no description");
             return;
         }
-        var path = tool.Category is not null
-            ? $"{tool.Category}{(tool.GroupName is not null ? $"[{tool.GroupName}]" : string.Empty)}"
-            : (tool.GroupName is not null ? tool.GroupName : "其他");
-        response.AppendLine($"[{path}] {name}: {tool.Description}");
+        var path = entry.GroupName is null ? entry.Group : $"{entry.Group}[{entry.GroupName}]";
+        response.AppendLine($"[{path}] {name}: {entry.Description}");
     }
 }

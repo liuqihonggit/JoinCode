@@ -48,8 +48,29 @@ def strip_quotes(value: str) -> str:
     return value
 
 
+def load_primary_tools() -> list[str]:
+    """一级基础工具（base.yaml）同样登记执行位，归入伪组 primary（DSG068）。"""
+    base_file = REPO / "resources/tools/base.yaml"
+    if not base_file.exists():
+        fail(f"找不到基础工具清单: {base_file}")
+    tools: list[str] = []
+    in_tools = False
+    for line in base_file.read_text(encoding="utf-8").splitlines():
+        if re.match(r"^tools:\s*$", line):
+            in_tools = True
+            continue
+        if in_tools and line and not line.startswith(" "):
+            in_tools = False
+        if not in_tools:
+            continue
+        match = TOOL_ID_RE.match(line)
+        if match:
+            tools.append(strip_quotes(match.group(1)))
+    return tools
+
+
 def load_node_tools() -> dict[str, list[str]]:
-    """读取 13 个 node.yaml，返回 {组id: [工具id, ...]}。
+    """读取 13 个 node.yaml + base.yaml，返回 {组id: [工具id, ...]}。
 
     只解析 `tools:` 段内的 `- id:`（组自身的 `id:` 在行首，缩进不同，天然排除）。
     """
@@ -76,6 +97,7 @@ def load_node_tools() -> dict[str, list[str]]:
 
     if not groups:
         fail(f"{GROUPS_DIR} 下没有任何 node.yaml")
+    groups["primary"] = load_primary_tools()
     return groups
 
 

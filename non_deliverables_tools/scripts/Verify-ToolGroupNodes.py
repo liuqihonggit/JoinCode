@@ -61,10 +61,13 @@ def load_group_tool_counts() -> dict[str, int]:
     """组 ID → 该组工具数（cli_groups.yaml 的 tools 字段，生成物，已与 node.yaml 对齐）。"""
     text = GROUPS_YAML.read_text(encoding="utf-8").split("groups:", 1)[1]
     counts: dict[str, int] = {}
-    for match in re.finditer(
-        r"- id:\s*(\S+)\s*\n\s*exe:\s*(\S+)\s*\n\s*tools:\s*(\d+)", text
-    ):
-        counts[match.group(1)] = int(match.group(3))
+    for block in re.split(r"(?m)^  - id:\s*", text)[1:]:
+        lines = block.splitlines()
+        group_id = lines[0].strip().strip('"')
+        exe_match = re.search(r"(?m)^\s+exe:\s*(\S+)", block)
+        tools_match = re.search(r"(?m)^\s+tools:\s*(\d+)", block)
+        if group_id and exe_match and tools_match:
+            counts[group_id] = int(tools_match.group(1))
     return counts
 
 

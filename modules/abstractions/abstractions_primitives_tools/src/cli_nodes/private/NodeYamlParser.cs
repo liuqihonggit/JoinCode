@@ -13,6 +13,9 @@ internal static class NodeYamlParser {
     internal static BaseToolManifest ParseBase(string yaml, string source) {
         var root = ParseRoot(yaml, source);
         var version = ReadScalar(root, "version") ?? "1";
+        var tier = ReadScalar(root, "tier") ?? "primary";
+        if (!string.Equals(tier, "primary", StringComparison.Ordinal))
+            throw new InvalidOperationException($"CLI 节点清单 '{source}' 的 base tier 只能是 primary，实际为 '{tier}'");
         var tools = ReadSequence(root, "tools")
             .OfType<YamlMappingNode>()
             .Select(map => ParseDescriptor(map, source, requireIdentity: true))
@@ -21,7 +24,7 @@ internal static class NodeYamlParser {
             throw new InvalidOperationException($"CLI 节点清单 '{source}' 未定义任何基础工具");
         if (tools.Any(t => !t.IsBaseTool))
             throw new InvalidOperationException($"CLI 节点清单 '{source}' 的基础工具不得声明 exe 字段");
-        return new BaseToolManifest { Version = version, Tools = tools };
+        return new BaseToolManifest { Version = version, Tier = tier, Tools = tools };
     }
 
     internal static CliToolDescriptor ParseNode(string yaml, string source) =>
@@ -52,14 +55,17 @@ internal static class NodeYamlParser {
                 throw new InvalidOperationException($"分组索引 '{source}' 分组 '{id}' 缺少 exe");
             if (string.IsNullOrWhiteSpace(blurb))
                 throw new InvalidOperationException($"分组索引 '{source}' 分组 '{id}' 缺少 blurb（提示词里会出现无名 exe）");
+            var tier = ParseToolTier(ReadScalar(map, "tier"), source, id);
             return new CliGroupEntry {
                 Id = id,
+                Tier = tier,
                 Exe = exe,
                 Blurb = blurb,
                 ToolCount = ReadInt(map, "tools", source, id),
                 LocalCount = ReadInt(map, "local", source, id),
                 DelegateCount = ReadInt(map, "delegate", source, id),
-                ToolIds = ReadStringArray(map, "tool_ids")
+                ToolIds = ReadStringArray(map, "tool_ids"),
+                HostToolIds = ReadStringArray(map, "host_tool_ids")
             };
         }).ToArray();
 
@@ -67,6 +73,44 @@ internal static class NodeYamlParser {
             throw new InvalidOperationException($"分组索引 '{source}' 未定义任何分组");
         return entries;
     }
+
+    internal static IReadOnlyList<ToolCatalogEntry> ParseToolCatalog(string yaml, string source) {
+        var root = ParseRoot(yaml, source);
+        var entries = ReadSequence(root, "tools").OfType<YamlMappingNode>().Select(map => {
+            var id = ReadScalar(map, "id");
+            var group = ReadScalar(map, "group");
+            var mode = ReadScalar(map, "mode");
+            var summary = ReadScalar(map, "summary");
+            if (string.IsNullOrWhiteSpace(id))
+                throw new InvalidOperationException($"工具目录 '{source}' 存在缺少 id 的条目");
+            if (string.IsNullOrWhiteSpace(group))
+                throw new InvalidOperationException($"工具目录 '{source}' 工具 '{id}' 缺少 group");
+            if (string.IsNullOrWhiteSpace(mode))
+                throw new InvalidOperationException($"工具目录 '{source}' 工具 '{id}' 缺少 mode");
+            if (string.IsNullOrWhiteSpace(summary))
+                throw new InvalidOperationException($"工具目录 '{source}' 工具 '{id}' 缺少 summary（搜索内容会变空）");
+            if (mode is not ("base" or "local" or "delegate" or "host"))
+                throw new InvalidOperationException($"工具目录 '{source}' 工具 '{id}' 的 mode 只能是 base/local/delegate/host，实际为 '{mode}'");
+            return new ToolCatalogEntry {
+                Id = id,
+                Group = group,
+                Tier = ParseToolTier(ReadScalar(map, "tier"), source, id),
+                Mode = mode,
+                Summary = summary,
+                Aliases = ReadStringArray(map, "aliases")
+            };
+        }).ToArray();
+        if (entries.Length == 0)
+            throw new InvalidOperationException($"工具目录 '{source}' 未定义任何工具");
+        return entries;
+    }
+
+    private static ToolTier ParseToolTier(string? raw, string source, string id) => raw switch {
+        null or "" or "secondary" => ToolTier.Secondary,
+        "plugin" => ToolTier.Plugin,
+        "primary" => ToolTier.Primary,
+        _ => throw new InvalidOperationException($"分组索引 '{source}' 分组 '{id}' 的 tier 只能是 secondary 或 plugin，实际为 '{raw}'")
+    };
 
     private static int ReadInt(YamlMappingNode map, string key, string source, string id) {
         var raw = ReadScalar(map, key);
@@ -159,6 +203,7 @@ internal static class NodeYamlParser {
             Id = toolId,
             Mode = ParseMode(rawMode, source, toolId),
             Aliases = ReadStringArray(map, "aliases"),
+            Description = ReadScalar(map, "description") ?? "",
             DeclaredKeys = DeclaredKeysOf(map)
         };
     }

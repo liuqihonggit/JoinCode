@@ -36,6 +36,12 @@ public sealed record CliToolEntry {
     /// </summary>
     public string[] Aliases { get; init; } = [];
 
+    /// <summary>
+    /// 工具说明 — 由生成器从 [McpTool] / [ChatCommand] 特性抽出写入 node.yaml。
+    /// 供 jcc tool find 做内容匹配与结果展示，避免「命中分组却看不到是哪个工具」。
+    /// </summary>
+    public string Description { get; init; } = "";
+
     /// <summary>是否真正进程隔离（本地实现或委托独立 exe，都不经过宿主）。</summary>
     public bool IsLocal => Mode is CliExecutionMode.Local or CliExecutionMode.Delegate;
 

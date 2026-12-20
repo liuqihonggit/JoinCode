@@ -9,7 +9,7 @@ executables:
 
 tools:
   execute_csharp_code:
-    effect: allow
+    effect: ask
     parameters:
       code:
         effect: allow
@@ -25,7 +25,7 @@ tools:
       variables:
         effect: deny  # 独立 exe 未实现该能力
   test_code_snippet:
-    effect: allow
+    effect: ask
     parameters:
       code:
         effect: allow
@@ -46,12 +46,12 @@ tools:
     effect: allow
     parameters: []
   build_cancel:
-    effect: allow
+    effect: ask
     parameters:
       build_id:
         effect: allow
   powershell:
-    effect: allow
+    effect: ask
     parameters:
       command:
         effect: allow
@@ -68,7 +68,7 @@ tools:
       dangerously_disable_sandbox:
         effect: deny  # 独立 exe 未实现该能力；需要时走宿主执行
   powershell_script:
-    effect: allow
+    effect: ask
     parameters:
       script_path:
         effect: allow
@@ -91,7 +91,7 @@ tools:
       scope:
         effect: allow
   powershell_set_execution_policy:
-    effect: allow
+    effect: ask
     parameters:
       policy:
         effect: allow
@@ -99,27 +99,6 @@ tools:
         effect: allow
       force:
         effect: allow
-  bash:
-    effect: allow
-    parameters:
-      command:
-        effect: allow
-      description:
-        effect: allow
-      timeout:
-        effect: allow
-      working_directory:
-        effect: allow
-      run_in_background:
-        effect: deny  # 独立 exe 未实现该能力；需要时走宿主执行
-      auto_background:
-        effect: deny  # 独立 exe 未实现该能力；需要时走宿主执行
-      dangerously_disable_sandbox:
-        effect: deny  # 独立 exe 未实现该能力；需要时走宿主执行
-      confirmed_command:
-        effect: deny  # 独立 exe 未实现该能力；需要时走宿主执行
-      argv_hash:
-        effect: deny  # 独立 exe 未实现该能力；需要时走宿主执行
   shell_background_get:
     effect: allow
     parameters:
@@ -134,20 +113,20 @@ tools:
       task_id:
         effect: allow
   shell_background_cancel:
-    effect: allow
+    effect: ask
     parameters:
       task_id:
         effect: allow
   shell_background_kill_all:
-    effect: allow
+    effect: ask
     parameters: []
   mcp_ai_workflow_workflow_execute:
-    effect: allow
+    effect: ask
     parameters:
       task:
         effect: allow
   repl:
-    effect: allow
+    effect: ask
     parameters:
       language:
         effect: allow
@@ -165,7 +144,7 @@ tools:
       max_lines:
         effect: allow
   sandbox_enter:
-    effect: allow
+    effect: ask
     parameters:
       sandboxType:
         effect: allow
@@ -182,10 +161,10 @@ tools:
       allowFallback:
         effect: allow
   sandbox_exit:
-    effect: allow
+    effect: ask
     parameters: []
   sandbox_switch:
-    effect: allow
+    effect: ask
     parameters:
       sandboxType:
         effect: allow
@@ -193,7 +172,7 @@ tools:
     effect: allow
     parameters: []
   sandbox_exec:
-    effect: allow
+    effect: ask
     parameters:
       command:
         effect: allow
@@ -202,14 +181,23 @@ tools:
       customTimeoutSeconds:
         effect: allow
   sandbox_exec_continue:
-    effect: allow
+    effect: ask
     parameters:
       executionId:
         effect: allow
       action:
         effect: allow
   mcp_ai_workflow_plan_create_and_execute:
-    effect: allow
+    effect: ask
     parameters:
       prompt:
+        effect: allow
+  shell_background_extend:
+    effect: ask
+    parameters:
+      task_id:
+        effect: allow
+      pid:
+        effect: allow
+      extend_minutes:
         effect: allow

@@ -2,6 +2,7 @@
 # 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，
 # delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。
 id: system
+tier: secondary
 name: jcc-tool-system
 summary: "Get a configuration setting value; Set a configuration setting value; List all configurable settings"
 category: system
@@ -13,153 +14,229 @@ parameters: []
 tools:
   - id: config_get
     mode: host
+    description: "Get a configuration setting value"
   - id: config_set
     mode: host
+    description: "Set a configuration setting value"
   - id: config_list
     mode: host
+    description: "List all configurable settings"
   - id: agent
     mode: host
+    description: "Create and launch a sub-agent to handle a task"
   - id: agent_send_message
     mode: host
+    description: "Send a message to another agent"
   - id: forward_user_input
     mode: host
+    description: "Forward user input to a running sub-agent"
   - id: agent_list
     mode: host
+    description: "List available agent types"
   - id: agent_status
     mode: host
+    description: "Get agent status"
   - id: agent_stop
     mode: host
+    description: "Stop a running agent"
   - id: agent_running
     mode: host
+    description: "List all running agents"
   - id: agent_get_messages
     mode: host
+    description: "Get pending messages for an agent"
   - id: diagnose_error
     mode: local
+    description: "分析工具执行失败的错误信息，提供诊断和修复建议"
   - id: fix_shell_error
     mode: local
+    description: "分析 Shell 命令执行失败原因，提供替代命令建议"
   - id: fix_file_error
     mode: local
+    description: "分析文件操作失败原因，提供修复路径建议"
   - id: fix_merge_conflict
     mode: local
+    description: "分析 worktree 合并失败原因，检测遗留冲突标记和分支冲突，提供修复建议"
   - id: resume_timed_out_task
     mode: host
+    description: "恢复因超时被终止的命令，以更长超时重新执行"
   - id: continue_long_running_task
     mode: host
+    description: "继续等待长时间运行的任务，以指定超时再次执行"
   - id: stop_long_running_task
     mode: host
-  - id: permission_add_rule
-    mode: local
-  - id: permission_remove_rule
-    mode: local
-  - id: permission_list_rules
-    mode: local
-  - id: permission_check_tool
-    mode: local
-  - id: permission_check_path
-    mode: local
-  - id: permission_get_agent_rule
-    mode: local
-  - id: permission_clear_rules
-    mode: local
-  - id: policy_check
-    mode: host
-  - id: policy_list
-    mode: local
-  - id: model_search
-    mode: local
-  - id: tool_search
-    mode: host
-  - id: mcp_ai_workflow_workflow_chat
-    mode: host
-  - id: mcp_ai_workflow_workflow_clear_history
-    mode: host
-  - id: mcp_ai_workflow_workflow_get_history
-    mode: host
-  - id: push_notification
-    mode: local
-  - id: remote_trigger
-    mode: local
-  - id: shake_window
-    mode: local
-  - id: flash_taskbar
-    mode: local
-  - id: get_process_info
-    mode: local
-  - id: analytics_report
-    mode: host
-  - id: analytics_tools
-    mode: host
-  - id: analytics_events
-    mode: host
-  - id: analytics_export
-    mode: host
-  - id: analytics_clear
-    mode: host
-  - id: brief_mode
-    mode: host
-  - id: brief_status
-    mode: local
-  - id: send_user_message
-    mode: local
-  - id: ctx_inspect
-    mode: host
-  - id: snip
-    mode: host
-  - id: sleep
-    mode: local
-  - id: sleep_until
-    mode: local
-  - id: list_peers
-    mode: host
-  - id: ask_user_question
-    mode: host
-  - id: confirm_action
-    mode: host
-  - id: agent_system_stats
-    mode: host
-  - id: agent_list_stats
-    mode: host
-  - id: agent_stats
-    mode: host
-  - id: agent_history
-    mode: host
-  - id: agent_running_stats
-    mode: host
-  - id: agent_execution_detail
-    mode: host
-  - id: agent_clear_history
-    mode: host
-  - id: memory_daily_log_append
-    mode: host
-  - id: memory_daily_log_get
-    mode: host
-  - id: memory_search_history
-    mode: host
-  - id: memory_team_sync
-    mode: host
-  - id: memory_team_status
-    mode: host
-  - id: memory_scan
-    mode: host
-  - id: memory_age
-    mode: host
-  - id: memory_cleanup
-    mode: host
-  - id: memory_health
-    mode: host
-  - id: memory_add_team_path
-    mode: host
-  - id: memory_list_team_paths
-    mode: host
-  - id: memory_remove_team_path
-    mode: host
-  - id: memory_scan_team
-    mode: host
+    description: "终止长时间运行的任务"
   - id: tool_task_output
     mode: host
+    description: "Read the current result of a background tool task; does not wait by default"
   - id: tool_task_wait
     mode: host
+    description: "Wait briefly for a background tool task and return progress; bounded, never hangs"
   - id: tool_task_cancel
     mode: host
+    description: "Cancel a running background tool task"
   - id: tool_task_list
     mode: host
+    description: "List background tool tasks and their status"
+  - id: permission_add_rule
+    mode: local
+    description: "添加代理权限规则"
+  - id: permission_remove_rule
+    mode: local
+    description: "Remove a permission rule for an agent"
+  - id: permission_list_rules
+    mode: local
+    description: "列出所有权限规则"
+  - id: permission_check_tool
+    mode: local
+    description: "Check an agent's permission for a tool"
+  - id: permission_check_path
+    mode: local
+    description: "检查代理对路径的权限"
+  - id: permission_get_agent_rule
+    mode: local
+    description: "获取指定代理的权限规则"
+  - id: permission_clear_rules
+    mode: local
+    description: "Clear all permission rules"
+  - id: policy_check
+    mode: host
+    description: "Check if an action complies with policy rules"
+  - id: policy_list
+    mode: local
+    description: "List all active policy rules"
+  - id: model_search
+    mode: local
+    description: "按功能→型号渐进式查找模型表，用于模态不匹配时寻找支持目标功能的模型"
+  - id: tool_search
+    mode: host
+    description: "Search available tools by keyword or exact selection"
+  - id: mcp_ai_workflow_workflow_chat
+    mode: host
+    description: "Chat with AI for communication and Q&A"
+  - id: mcp_ai_workflow_workflow_clear_history
+    mode: host
+    description: "Clear chat history"
+  - id: mcp_ai_workflow_workflow_get_history
+    mode: host
+    description: "Get chat history records"
+  - id: agent_system_stats
+    mode: host
+    description: "Get overall agent execution statistics"
+  - id: agent_list_stats
+    mode: host
+    description: "List statistics for all agents"
+  - id: agent_stats
+    mode: host
+    description: "Get detailed statistics for a specific agent"
+  - id: agent_history
+    mode: host
+    description: "Get execution history for an agent"
+  - id: agent_running_stats
+    mode: host
+    description: "Get currently running agent executions"
+  - id: agent_execution_detail
+    mode: host
+    description: "Get detailed information about a specific execution"
+  - id: agent_clear_history
+    mode: host
+    description: "Clear agent execution history"
+  - id: push_notification
+    mode: local
+    description: "Send push notification to user"
+  - id: remote_trigger
+    mode: local
+    description: "Manage remote triggers (list/get/create/update/run)"
+  - id: shake_window
+    mode: local
+    description: "震动当前进程窗口以提醒用户"
+  - id: flash_taskbar
+    mode: local
+    description: "闪烁任务栏图标以提醒用户"
+  - id: get_process_info
+    mode: local
+    description: "获取当前进程信息(电脑名+PID)"
+  - id: analytics_report
+    mode: host
+    description: "Get system usage statistics report"
+  - id: analytics_tools
+    mode: host
+    description: "Get tool usage statistics details"
+  - id: analytics_events
+    mode: host
+    description: "Get analytics event history"
+  - id: analytics_export
+    mode: host
+    description: "Export analytics data as JSON"
+  - id: analytics_clear
+    mode: host
+    description: "Clear analytics history data"
+  - id: brief_mode
+    mode: host
+    description: "Enable or disable brief mode (compact output)"
+  - id: brief_status
+    mode: local
+    description: "Get current brief mode status"
+  - id: send_user_message
+    mode: local
+    description: "Send a message to the user, supports markdown and file attachments"
+  - id: ctx_inspect
+    mode: host
+    description: "Inspect current context window usage"
+  - id: snip
+    mode: host
+    description: "Snip old messages from conversation history to free context window space"
+  - id: sleep
+    mode: local
+    description: "Sleep/delay for a specified duration"
+  - id: sleep_until
+    mode: local
+    description: "Wait until a specific time point"
+  - id: list_peers
+    mode: host
+    description: "List connected peer sessions"
+  - id: ask_user_question
+    mode: host
+    description: "Ask the user multiple choice questions to gather information, clarify ambiguity, or make decisions"
+  - id: confirm_action
+    mode: host
+    description: "Ask the user to confirm an action with yes/no"
+  - id: memory_daily_log_append
+    mode: host
+    description: "Append an entry to the assistant daily log"
+  - id: memory_daily_log_get
+    mode: host
+    description: "Get today's assistant daily log"
+  - id: memory_search_history
+    mode: host
+    description: "Search past conversation memories"
+  - id: memory_team_sync
+    mode: host
+    description: "Sync team memories"
+  - id: memory_team_status
+    mode: host
+    description: "Get team sync status"
+  - id: memory_scan
+    mode: host
+    description: "Scan memories to find relevant ones"
+  - id: memory_age
+    mode: host
+    description: "Get memory age and access statistics"
+  - id: memory_cleanup
+    mode: host
+    description: "Clean up old memories (archive or delete)"
+  - id: memory_health
+    mode: host
+    description: "Get memory health report"
+  - id: memory_add_team_path
+    mode: host
+    description: "Add a team shared memory path"
+  - id: memory_list_team_paths
+    mode: host
+    description: "List team memory paths"
+  - id: memory_remove_team_path
+    mode: host
+    description: "Remove a team memory path"
+  - id: memory_scan_team
+    mode: host
+    description: "Scan team shared memories"

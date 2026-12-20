@@ -2,6 +2,7 @@
 # 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，
 # delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。
 id: git
+tier: secondary
 name: jcc-tool-git
 summary: "Check Git repository status; Add files to staging area; Commit staged changes"
 category: git
@@ -13,21 +14,31 @@ parameters: []
 tools:
   - id: git_status
     mode: local
+    description: "Check Git repository status"
   - id: git_add
     mode: local
+    description: "Add files to staging area"
   - id: git_commit
     mode: local
+    description: "Commit staged changes"
   - id: git_push
     mode: local
+    description: "Push to remote repository"
   - id: git_pull
     mode: local
+    description: "Pull from remote repository"
   - id: git_log
     mode: local
+    description: "View commit history"
   - id: git_diff
     mode: local
+    description: "View file differences"
   - id: git_branch
     mode: local
+    description: "Create or switch branch"
   - id: git_clone
     mode: local
+    description: "Clone remote repository"
   - id: git_submodule_update
     mode: local
+    description: "Init and update submodules in parallel"

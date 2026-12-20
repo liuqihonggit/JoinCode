@@ -60,7 +60,7 @@ public sealed class ToolsSectionTests {
 
         content.Should().NotBeNull();
         // 首轮 tools 字段里的工具必须在提示词里逐个点名。少一个，模型就把它当不存在；
-        // 尤其是 Agent 内部的规划/目标工具——它们不在 CLI 目录树里，没有第二条发现通道。
+        // 基础工具不在 CLI 目录树里，没有第二条发现通道。
         foreach (var tool in registry.All) {
             content.Should().Contain(tool.Id, $"基础工具 {tool.Id} 未出现在首轮提示词");
         }
@@ -81,12 +81,12 @@ public sealed class ToolsSectionTests {
 
     [Fact]
     public void GetContent_RestrictedDomain_ListsOnlyGroupsWithVisibleTools() {
-        using var scope = PromptToolGroupScope.Enter(null, new CliToolScopeSnapshot { AllowedTools = ["read"] });
+        using var scope = PromptToolGroupScope.Enter(null, new CliToolScopeSnapshot { AllowedTools = ["directory_list"] });
 
         var content = ToolsSection.GetContent();
 
         content.Should().NotBeNull();
-        content.Should().Contain("jcc-tool-file", "read 属于 file 组");
+        content.Should().Contain("jcc-tool-file", "directory_list 属于 file 组");
         content.Should().NotContain("jcc-tool-git", "git 组没有授权工具，不能出现在首轮目录");
         content.Should().Contain("按当前 agent 工具域裁剪");
     }

@@ -11,12 +11,14 @@ public interface IAgentPromptBuilder {
     /// <param name="task">任务描述</param>
     /// <param name="context">上下文信息</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="model">生效模型键（DSG069 Bot×Model 提示词匹配；null 表示只取 bot default）</param>
     /// <returns>系统提示词</returns>
     Task<string> BuildSystemPromptAsync(
         string? agentType,
         string task,
         IReadOnlyList<string>? context = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? model = null);
 
     /// <summary>
     /// 构建 SubAgent 系统提示词 — 带运行时上下文,供内置 agent 动态注入当前 MCP/skills/settings
@@ -28,11 +30,13 @@ public interface IAgentPromptBuilder {
     /// <param name="context">上下文信息</param>
     /// <param name="promptContext">运行时提示词上下文(当前 MCP/skills/settings)</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="model">生效模型键（DSG069 Bot×Model 提示词匹配；null 表示只取 bot default）</param>
     /// <returns>系统提示词</returns>
     Task<string> BuildSystemPromptAsync(
         string? agentType,
         string task,
         IReadOnlyList<string>? context,
         AgentPromptContext? promptContext,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? model = null);
 }

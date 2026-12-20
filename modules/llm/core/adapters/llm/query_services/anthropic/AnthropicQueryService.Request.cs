@@ -286,22 +286,22 @@ public sealed partial class AnthropicQueryService {
     /// </summary>
     internal static List<AnthropicToolDefinition> BuildBaseTools(IChatClient kernel) {
         var registry = BaseToolRegistry.LoadDefault();
+        var mcp = EffectiveTools.IndexById(EffectiveTools.ResolveCurrent().Mcp);
         var tools = new List<AnthropicToolDefinition>();
         foreach (var pluginName in kernel.Plugins.GetPluginNames()) {
             if (kernel.Plugins.GetPlugin(pluginName) is IToolGroup group)
-                tools.AddRange(CollectBaseTools(group, registry));
+                tools.AddRange(CollectBaseTools(group, mcp, registry));
         }
         return tools;
     }
 
-    private static List<AnthropicToolDefinition> CollectBaseTools(IToolGroup group, BaseToolRegistry registry) {
+    private static List<AnthropicToolDefinition> CollectBaseTools(IToolGroup group, Dictionary<string, EffectiveTool> mcp, BaseToolRegistry registry) {
         var tools = new List<AnthropicToolDefinition>();
         foreach (var function in group.Functions) {
-            var descriptor = registry.Get(function.Name);
-            if (descriptor is null) continue;   // 非基础工具：不进 tools 字段，留给 CLI 目录树
+            if (!mcp.TryGetValue(function.Name, out var effectiveTool)) continue;   // 未按当前 profile 暴露为 mcp：留给 CLI 发现
             tools.Add(new AnthropicToolDefinition {
                 Name = function.Name,
-                Description = BaseToolRegistry.Describe(descriptor),
+                Description = EffectiveTools.DescribeForProtocol(effectiveTool, registry),
                 InputSchema = BuildAnthropicInputSchema(function.Parameters)
             });
         }

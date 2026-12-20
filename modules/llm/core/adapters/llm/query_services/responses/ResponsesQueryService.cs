@@ -359,23 +359,23 @@ public class ResponsesQueryService : QueryServiceBase {
     /// </summary>
     internal static List<ResponsesTool> BuildBaseTools(IChatClient kernel) {
         var registry = BaseToolRegistry.LoadDefault();
+        var mcp = EffectiveTools.IndexById(EffectiveTools.ResolveCurrent().Mcp);
         var tools = new List<ResponsesTool>();
         foreach (var pluginName in kernel.Plugins.GetPluginNames()) {
             if (kernel.Plugins.GetPlugin(pluginName) is IToolGroup group)
-                tools.AddRange(CollectBaseTools(group, registry));
+                tools.AddRange(CollectBaseTools(group, mcp, registry));
         }
         return tools;
     }
 
-    private static List<ResponsesTool> CollectBaseTools(IToolGroup group, BaseToolRegistry registry) {
+    private static List<ResponsesTool> CollectBaseTools(IToolGroup group, Dictionary<string, EffectiveTool> mcp, BaseToolRegistry registry) {
         var tools = new List<ResponsesTool>();
         foreach (var function in group.Functions) {
-            var descriptor = registry.Get(function.Name);
-            if (descriptor is null) continue;   // 非基础工具：不进 tools 字段，留给 CLI 目录树
+            if (!mcp.TryGetValue(function.Name, out var effectiveTool)) continue;   // 未按当前 profile 暴露为 mcp：留给 CLI 发现
             tools.Add(new ResponsesTool {
                 Type = "function",
                 Name = function.Name,
-                Description = BaseToolRegistry.Describe(descriptor),
+                Description = EffectiveTools.DescribeForProtocol(effectiveTool, registry),
                 Parameters = BuildParameters(function.Parameters)
             });
         }

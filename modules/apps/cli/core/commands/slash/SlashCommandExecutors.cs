@@ -57,7 +57,8 @@ internal static class SlashCallExecutor {
             TerminalHelper.WriteError("斜杠命令注册表未注册");
             return 1;
         }
-        var command = registry.GetCommand(cmdName);
+        // DSG069：canonical snake_case（add_dir）与斜杠原生命令 kebab（add-dir）互为别名。
+        var command = registry.GetCommand(cmdName) ?? registry.GetCommand(cmdName.Replace('_', '-'));
         if (command is null) {
             WriteUnknownCommand(cmdName, registry);
             return 1;

@@ -29,10 +29,16 @@ public sealed class JccMcpServer : McpServer {
     /// </summary>
     /// <returns>工具列表结果</returns>
     protected override async Task<ListToolsResult> HandleListToolsAsync() {
+        var effective = EffectiveTools.Resolve(CliProfileGate.ProfileName);
+        var modelAllowed = effective.McpServe == McpServeExposure.Model
+            ? effective.Mcp.Select(tool => tool.Id).ToHashSet(StringComparer.Ordinal)
+            : (HashSet<string>?)null;
         var tools = await _registry.GetAllToolsAsync(CancellationToken.None).ConfigureAwait(false);
         var list = new List<JoinCode.Abstractions.Mcp.Protocol.ToolDefinition>(tools.Count);
         foreach (var kv in tools) {
             var handler = kv.Value;
+            if (modelAllowed is not null && !modelAllowed.Contains(handler.Name) && !modelAllowed.Contains(kv.Key))
+                continue;
             list.Add(new JoinCode.Abstractions.Mcp.Protocol.ToolDefinition {
                 Name = handler.Name,
                 Description = handler.Description,

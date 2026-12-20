@@ -306,11 +306,24 @@ def collect_local_ids(out_dir: Path) -> set[str]:
     return ids
 
 
+def canonical_tool_id(command_name: str) -> str:
+    """斜杠命令进入工具清单时的 canonical id — 统一小写 snake_case（DSG069）。
+
+    对外的斜杠命令语法（/add-dir）不要求改变，但工具 id 必须与其余 600+ 工具同一字符集，
+    原命令名（add-dir）由 node.yaml aliases 保留，调用侧自动互认。
+    """
+    canonical = re.sub(r"[^a-z0-9]+", "_", command_name.lower()).strip("_")
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", canonical):
+        raise SystemExit(f"斜杠命令名无法归一为合法 snake_case 工具 id: {command_name!r} -> {canonical!r}")
+    return canonical
+
+
 def render_node_yaml(commands: list[dict], local_ids: set[str] | None = None) -> str:
     """节点自描述 — 让 jcc tool tree/find/help 能发现斜杠命令 exe，并记录执行方式。
 
     默认全部 host（会话绑定命令）；private/*.cs 里注册了本地实现的命令标 local。
     本地实现表以 private/*.cs 的字典 key 为准（反推），不在此硬编码。
+    node.yaml 的 id 一律为 canonical snake_case；原斜杠命令名/别名写入 aliases 保持调用兼容。
     """
     local_ids = local_ids or set()
     categories = sorted({c["category"] for c in commands})
@@ -318,6 +331,7 @@ def render_node_yaml(commands: list[dict], local_ids: set[str] | None = None) ->
     header = (
         f"# 由 generate_slash_cli_node.py 从现有 [ChatCommand] / [ChatCommandArg] 特性生成\n"
         f"id: slash\n"
+        f"tier: secondary\n"
         f"name: jcc-tool-slash\n"
         f"summary: \"斜杠命令节点 — {len(commands)} 个命令，{len(categories)} 个分类；{summaries}\"\n"
         f"category: slash\n"
@@ -332,13 +346,27 @@ def render_node_yaml(commands: list[dict], local_ids: set[str] | None = None) ->
     unknown = local_ids - known_names
     if unknown:
         raise SystemExit(f"slash 私有实现注册了未声明的命令 id: {sorted(unknown)}")
-    body = "".join(
-        f"  - id: {yaml_id(c['name'])}\n"
-        f"    mode: {'local' if c['name'] in local_ids else 'host'}\n"
-        + (f"    aliases: [{', '.join(yaml_id(a) for a in c['aliases'])}]\n" if c.get("aliases") else "")
-        for c in sorted(commands, key=lambda item: item["name"])
-    )
-    return header + body
+
+    rows: list[str] = []
+    seen_canonical: set[str] = set()
+    for c in sorted(commands, key=lambda item: item["name"]):
+        canonical = canonical_tool_id(c["name"])
+        if canonical in seen_canonical:
+            raise SystemExit(f"斜杠命令归一到重复工具 id: {canonical}（命令 {c['name']}）")
+        seen_canonical.add(canonical)
+        aliases: list[str] = []
+        if c["name"] != canonical:
+            aliases.append(c["name"])
+        for alias in c["aliases"]:
+            if alias != canonical and alias not in aliases:
+                aliases.append(alias)
+        row = f"  - id: {yaml_id(canonical)}\n"
+        row += f"    mode: {'local' if c['name'] in local_ids else 'host'}\n"
+        row += f"    description: {json.dumps(c['description'], ensure_ascii=False)}\n"
+        if aliases:
+            row += f"    aliases: [{', '.join(yaml_id(a) for a in aliases)}]\n"
+        rows.append(row)
+    return header + "".join(rows)
 
 
 SAFE_YAML_ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")

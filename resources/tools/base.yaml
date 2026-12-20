@@ -1,4 +1,4 @@
-# JoinCode 基础工具注册表 — 首轮请求 tools 字段的唯一来源
+# JoinCode 一级工具注册表（tier: primary）— 首轮请求 tools 字段的唯一来源（DSG068）
 #
 # 设计约束（ADR 0157 v2）:
 #   * 只有本清单中的工具进入 AI 供应商协议原生的 tools 数组（完整 schema）
@@ -6,7 +6,8 @@
 #   * 基础工具不得声明 exe 字段；Exe 为 null 即宿主内实现
 #   * 参数描述是单一数据源，禁止再写一份到 C# 特性或提示词里
 #
-# 这 4 个工具覆盖高频操作；其余能力由 LLM 用 bash 探索 CLI 目录树获得。
+# 本文件只放 tier: primary 的 4 个一级工具；二级/三级工具（含 plan/goal/round_gate）
+# 一律在各自 CLI 组的 node.yaml 中登记，经 tool_exposure.yaml 决定是否升 mcp。
 #
 # 2026-11-16 修正：原第 3 项 code_execution 在 546 个内核工具里**并不存在**（凭空命名），
 # 接上主链路后 LLM 会拿到一个永远「工具不存在」的槽位。编译/构建本就由 bash 覆盖，
@@ -18,6 +19,7 @@
 # 只剩 bash 一个，模型无论如何都读不到文件。同理 CLI 目录里的 id 也已统一到运行时名。
 
 version: 1
+tier: primary
 
 tools:
   - id: read
@@ -110,114 +112,3 @@ tools:
         required: false
         default: "120"
         aliases: -t,--timeout
-
-  # Agent 内部基础工具 — 依赖活会话/目标状态，必须每次注册并出现在首轮提示词。
-  # 这些 id 同时登记在 group_map.yaml 的 internal_tools 段，生成器会把它们从 agent 独立 exe 中剔除。
-  - id: enter_plan_mode
-    name: EnterPlanMode
-    summary: 进入规划模式 — 先写清目标与步骤，等用户确认后再执行
-    category: agent
-    examples:
-      - enter_plan_mode --description "先确认目标，再列出实现步骤"
-    parameters:
-      - name: description
-        type: string
-        description: 规划说明（可选）
-        required: false
-
-  - id: exit_plan_mode
-    name: ExitPlanMode
-    summary: 退出规划模式 — 可按用户确认结果执行剩余已批准步骤
-    category: agent
-    examples:
-      - exit_plan_mode --execute_remaining_steps true
-    parameters:
-      - name: execute_remaining_steps
-        type: boolean
-        description: 是否执行剩余已批准步骤
-        required: false
-      - name: allowed_prompts
-        type: array
-        description: 执行所需的一次性授权列表（tool + prompt）
-        required: false
-
-  - id: goal_get
-    name: GoalGet
-    summary: 读取当前目标状态（目标、进度、约束、评估结果）；无目标时返回 No active goal
-    category: agent
-    examples:
-      - goal_get
-    parameters: []
-
-  - id: goal_update
-    name: GoalUpdate
-    summary: 更新当前目标状态为 achieved 或 unmet，并写明理由
-    category: agent
-    examples:
-      - goal_update --status achieved --reason "用户确认的目标已全部达成"
-    parameters:
-      - name: status
-        type: string
-        description: 目标新状态，只能是 achieved 或 unmet
-        required: true
-        enum: achieved,unmet
-      - name: reason
-        type: string
-        description: 状态变更原因
-        required: true
-
-  - id: goal_graph_define
-    name: GoalGraphDefine
-    summary: 定义目标图（节点与边），用于多阶段目标拆分与路由
-    category: agent
-    examples:
-      - goal_graph_define --nodes "[...]" --edges "[]" --start_node_id "start" --end_node_ids "done"
-    parameters:
-      - name: nodes
-        type: string
-        description: 节点 JSON 数组（id/kind/name/systemPrompt/instruction/freshContext）
-        required: true
-      - name: edges
-        type: string
-        description: 边 JSON 数组（fromId/toId/label）
-        required: true
-      - name: start_node_id
-        type: string
-        description: 起始节点 id
-        required: true
-      - name: end_node_ids
-        type: string
-        description: 结束节点 id，逗号分隔
-        required: true
-
-  # 轮次闸门出口 — 交互式主代理默认开启闸门（提示词要求收尾前必须调用本工具）。
-  # 不进清单时提示词与 tools 字段自相矛盾：模型被要求调用一个它看不见的工具，
-  # 每轮都被拦满上限后强制结束（真机复现：连续 6 次「你还没有调用 round_gate」）。
-  - id: round_gate
-    name: RoundGate
-    summary: 回合收尾闸门 — 选择下一步；只有 4/5/6/9/10/11/0 能结束回合，5 需先有一次通过的 3
-    category: agent
-    examples:
-      - round_gate --choice 5 --evidence "单测与真机验收输出"
-    parameters:
-      - name: choice
-        type: integer
-        description: 下一步选项（0=阻塞上报 1=直接继续 2=TODO 继续 3=自验 4=用户验收 5=完成 6=等待后台 7=重新规划 8=回退修正 9=降级交付 10=上报 11=放弃）
-        required: true
-      - name: note
-        type: string
-        description: 一句话说明下一步将做什么；偏离推荐时写理由
-        required: false
-      - name: evidence
-        type: string
-        description: 本轮可验证证据摘要（命令输出/文件/测试结果）；留空视为空转
-        required: false
-      - name: subject
-        type: string
-        description: 缺陷/子项标识，用于同一缺陷返工计数
-        required: false
-      - name: verdict
-        type: string
-        description: choice=3 的自验结论，只能是 pass 或 fail（选 3 时必填）
-        required: false
-        enum: pass,fail

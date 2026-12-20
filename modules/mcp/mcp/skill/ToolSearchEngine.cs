@@ -110,14 +110,18 @@ public sealed class ToolSearchEngine {
         if (names.Length == 0)
             return null;
 
-        var nameSet = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+        var nameSet = new HashSet<string>(names.Select(NormalizeSelectName), StringComparer.OrdinalIgnoreCase);
         var matched = _deferredTools
-            .Where(t => nameSet.Contains(t.Name))
+            .Where(t => nameSet.Contains(NormalizeSelectName(t.Name))
+                || t.Aliases.Any(alias => nameSet.Contains(NormalizeSelectName(alias))))
             .Select(t => t.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         return matched.Count > 0 ? new ToolSearchResult(matched) : null;
     }
+
+    private static string NormalizeSelectName(string name) => name.Trim().TrimStart('/');
 
     private ToolSearchResult KeywordSearch(string query, int maxResults) {
         var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -146,33 +150,40 @@ public sealed class ToolSearchEngine {
 
     private static int ComputeScore(DeferredToolInfo tool, string[] nameParts, string[] terms) {
         var score = 0;
-        var nameSpan = tool.Name.AsSpan();
-
         foreach (var term in terms) {
             var isRequired = term.StartsWith('+');
-            var normalizedTerm = isRequired ? term.AsSpan(1) : term.AsSpan();
-            if (normalizedTerm.IsEmpty)
+            var normalizedTerm = isRequired ? term[1..] : term;
+            if (string.IsNullOrEmpty(normalizedTerm))
                 continue;
-
-            if (nameSpan.Equals(normalizedTerm, StringComparison.OrdinalIgnoreCase)) {
-                score += tool.IsMcp ? 12 : 10;
-            } else if (nameSpan.Contains(normalizedTerm, StringComparison.OrdinalIgnoreCase)) {
-                score += tool.IsMcp ? 6 : 5;
-            } else if (MatchesAnyPart(nameParts, normalizedTerm)) {
-                score += tool.IsMcp ? 6 : 5;
-            } else if (tool.Description != null && tool.Description.AsSpan().Contains(normalizedTerm, StringComparison.OrdinalIgnoreCase)) {
-                score += 2;
-            } else if (isRequired) {
+            var termScore = ScoreTerm(tool, nameParts, normalizedTerm);
+            if (termScore == 0 && isRequired)
                 return 0;
-            }
+            score += termScore;
         }
-
         return score;
     }
 
-    private static bool MatchesAnyPart(string[] parts, ReadOnlySpan<char> term) {
+    private static int ScoreTerm(DeferredToolInfo tool, string[] nameParts, string term) {
+        if (string.Equals(tool.Name, term, StringComparison.OrdinalIgnoreCase))
+            return tool.IsMcp ? 12 : 10;
+        if (tool.Name.Contains(term, StringComparison.OrdinalIgnoreCase) || MatchesAnyPart(nameParts, term))
+            return tool.IsMcp ? 6 : 5;
+        if (tool.Aliases.Any(alias => string.Equals(alias, term, StringComparison.OrdinalIgnoreCase)))
+            return 9;
+        if (tool.Aliases.Any(alias => alias.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            return 5;
+        if (tool.Category is not null && string.Equals(tool.Category, term, StringComparison.OrdinalIgnoreCase))
+            return 4;
+        if (tool.GroupName is not null && string.Equals(tool.GroupName, term, StringComparison.OrdinalIgnoreCase))
+            return 3;
+        if (tool.Description is not null && tool.Description.Contains(term, StringComparison.OrdinalIgnoreCase))
+            return 2;
+        return 0;
+    }
+
+    private static bool MatchesAnyPart(string[] parts, string term) {
         foreach (var p in parts) {
-            if (p.AsSpan().Equals(term, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(p, term, StringComparison.OrdinalIgnoreCase))
                 return true;
         }
         return false;

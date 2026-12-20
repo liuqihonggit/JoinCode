@@ -154,14 +154,14 @@ tools:
       file_path:
         effect: allow
   create_index:
-    effect: allow
+    effect: ask
     parameters:
       workspace_root:
         effect: allow
       force:
         effect: allow
   update_index:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
@@ -271,7 +271,7 @@ tools:
       repo_id:
         effect: allow
   graph_save:
-    effect: allow
+    effect: ask
     parameters:
       directory:
         effect: allow
@@ -285,17 +285,17 @@ tools:
       repo_id:
         effect: allow
   graph_export_dot:
-    effect: allow
+    effect: ask
     parameters:
       repo_id:
         effect: allow
   graph_export_html:
-    effect: allow
+    effect: ask
     parameters:
       repo_id:
         effect: allow
   graph_export_wiki:
-    effect: allow
+    effect: ask
     parameters:
       repo_id:
         effect: allow
@@ -327,14 +327,14 @@ tools:
       repo_id:
         effect: allow
   graph_register:
-    effect: allow
+    effect: ask
     parameters:
       repo_id:
         effect: allow
       workspace_root:
         effect: allow
   graph_unregister:
-    effect: allow
+    effect: ask
     parameters:
       repo_id:
         effect: allow

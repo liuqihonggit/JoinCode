@@ -23,6 +23,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GROUP_MAP_PATH = REPO_ROOT / "resources/tools/group_map.yaml"
+BASE_PATH = REPO_ROOT / "resources/tools/base.yaml"
 WELL_KNOWN_PARAM_PATH = REPO_ROOT / "modules/abstractions/abstractions_primitives_utils/src/constants/params/WellKnownParam.cs"
 
 DISPATCH_RE = re.compile(r"\[McpToolDispatch\(ToolCategory\.(?P<cat>\w+)")
@@ -124,25 +125,24 @@ def load_delegates() -> dict[str, dict[str, str]]:
     return delegates
 
 
-def load_internal_tools() -> frozenset[str]:
-    """读取 group_map.yaml 的 internal_tools 段 — jcc 内部基础工具 id。
+def load_primary_ids() -> frozenset[str]:
+    """读取 base.yaml 的一级工具 id（tier: primary）— 生成器据此从各组子工具里剔除重复登记。
 
-    这些工具由宿主内核直接注册并进入首轮 tools 字段，不再作为独立 exe 的子命令出现。
-    不在这里登记、却想在 node.yaml 里隐藏工具的做法会造成「声明 vs 现实」漂移。
+    DSG068：一个 id 只有一个归属（primary 只在 base.yaml）。跳过集合现算，禁止在脚本里写死名单。
     """
-    if not GROUP_MAP_PATH.is_file():
+    if not BASE_PATH.is_file():
         return frozenset()
     tools: set[str] = set()
-    section = "groups"
-    for line in GROUP_MAP_PATH.read_text(encoding="utf-8").splitlines():
+    in_tools = False
+    for line in BASE_PATH.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
-        if len(line) - len(line.lstrip()) == 0:
-            section = "internal_tools" if stripped.startswith("internal_tools:") else "groups"
+        if not line.startswith(" ") and stripped == "tools:":
+            in_tools = True
             continue
-        if section == "internal_tools" and stripped.startswith("- "):
-            tools.add(stripped[2:].strip().lower())
+        if in_tools and line.startswith("  - id:"):
+            tools.add(stripped.split(":", 1)[1].strip().strip('"').strip("'").lower())
     return frozenset(tools)
 
 
@@ -534,11 +534,14 @@ def render_group_index(category: str, exe: str, tools: list[dict], local_ids: se
                        delegate: dict[str, str] | None = None) -> str:
     summaries = "; ".join(yaml_escape(t["summary"]) for t in tools[:3])
     tags = ", ".join(sorted({t["id"].split("_")[0] for t in tools})[:8])
+    # DSG068：tier 是组的静态元数据 — 委托独立插件 exe（delegates）的组为 plugin，其余为 secondary。
+    tier = "plugin" if delegate else "secondary"
     header = (
         f"# 由 migrate_mcp_tools_to_cli_nodes.py 从现有 [McpTool] 特性按分组生成\n"
         f"# 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，\n"
         f"# delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。\n"
         f"id: {category}\n"
+        f"tier: {tier}\n"
         f"name: jcc-tool-{category}\n"
         f"summary: \"{summaries}\"\n"
         f"category: {category}\n"
@@ -554,7 +557,11 @@ def render_group_index(category: str, exe: str, tools: list[dict], local_ids: se
             return "local"
         return "delegate" if delegate else "host"
 
-    lines = [f"  - id: {t['id']}\n    mode: {mode_of(t['id'])}\n" for t in tools]
+    lines = [
+        f"  - id: {t['id']}\n    mode: {mode_of(t['id'])}\n"
+        f"    description: {json.dumps(t['summary'], ensure_ascii=False)}\n"
+        for t in tools
+    ]
     return header + "".join(lines)
 
 
@@ -654,6 +661,7 @@ LOCAL_ONLY_TOOLS: tuple[dict, ...] = ({
 
 
 PROMPT_INDEX_PATH = REPO_ROOT / "resources/tools/cli_groups.yaml"
+TOOL_CATALOG_PATH = REPO_ROOT / "resources/tools/tool_catalog.yaml"
 
 # 首轮提示词里每个分组的一句话定位。这里是**唯一**的人工维护点：
 # 分组增删由 node.yaml 自动反映，但「这个 exe 是干什么的」没法从特性里猜出人话。
@@ -710,20 +718,149 @@ def render_prompt_index(out_root: Path) -> tuple[str, list[str], list[str]]:
             m.group(1).strip().strip('"').strip("'")
             for m in re.finditer(r"^  - id:\s*(.+)$", text, re.M)
         ]
+        tier_match = re.search(r"^tier:\s*(\S+)", text, re.M)
+        tier = tier_match.group(1) if tier_match else "secondary"
+        tools_pairs = re.findall(r"^  - id:\s*(.+?)\n    mode:\s*(\S+)\s*$", text, re.M)
+        host_tool_ids = [item.strip().strip('"').strip("'") for item, mode in tools_pairs if mode == "host"]
         tool_id_list = ", ".join('"' + item.replace(chr(92), chr(92) * 2).replace(chr(34), chr(92) + chr(34)) + '"'
                                 for item in tool_ids)
+        host_id_list = ", ".join('"' + item.replace(chr(92), chr(92) * 2).replace(chr(34), chr(92) + chr(34)) + '"'
+                                 for item in host_tool_ids)
         blocks.extend([
             f"  - id: {gid}",
+            f"    tier: {tier}",
             f"    exe: {exe.removesuffix('.exe')}",
             f"    tools: {scalar('tool_count') or 0}",
             f"    local: {len(re.findall(r'^    mode: local$', text, re.M))}",
             f"    delegate: {len(re.findall(r'^    mode: delegate$', text, re.M))}",
             f"    blurb: \"{blurb.replace(chr(34), chr(92) + chr(34))}\"",
             f"    tool_ids: [{tool_id_list}]",
+            f"    host_tool_ids: [{host_id_list}]",
         ])
         seen.append(gid)
 
     return "\n".join(blocks) + "\n", missing, seen
+
+
+def _flow_list(raw: str) -> list[str]:
+    inner = raw.strip()
+    if inner.startswith("[") and inner.endswith("]"):
+        inner = inner[1:-1]
+    if not inner.strip():
+        return []
+    items: list[str] = []
+    for piece in inner.split(","):
+        value = piece.strip()
+        if len(value) >= 2 and value[0] == value[-1] == '"':
+            value = json.loads(value)
+        else:
+            value = value.strip("'")
+        if value:
+            items.append(value)
+    return items
+
+
+def _parse_node_tools(text: str) -> list[dict]:
+    """解析 node.yaml 的 tools 段 → 每个工具携带 id/mode/description/aliases。"""
+    matches = list(re.finditer(r"(?m)^  - id:\s*(\S+)\s*$", text))
+    entries: list[dict] = []
+    for index, match in enumerate(matches):
+        block = text[match.start(): matches[index + 1].start() if index + 1 < len(matches) else len(text)]
+        raw_id = match.group(1).strip()
+        tool_id = json.loads(raw_id) if raw_id.startswith('"') else raw_id.strip("'")
+        mode_match = re.search(r"(?m)^    mode:\s*(\S+)\s*$", block)
+        desc_match = re.search(r"(?m)^    description:\s*(.+?)\s*$", block)
+        description = ""
+        if desc_match:
+            raw_desc = desc_match.group(1)
+            description = json.loads(raw_desc) if raw_desc.startswith('"') else raw_desc.strip("'")
+        alias_match = re.search(r"(?m)^    aliases:\s*(.+?)\s*$", block)
+        entries.append({
+            "id": tool_id,
+            "mode": mode_match.group(1) if mode_match else "host",
+            "summary": description,
+            "aliases": _flow_list(alias_match.group(1)) if alias_match else [],
+        })
+    return entries
+
+
+def _parse_base_tools(text: str) -> list[dict]:
+    """解析 base.yaml 的 tools 段 → 一级工具目录条目（group/tier 固定 primary）。"""
+    matches = list(re.finditer(r"(?m)^  - id:\s*(\S+)\s*$", text))
+    entries: list[dict] = []
+    for index, match in enumerate(matches):
+        block = text[match.start(): matches[index + 1].start() if index + 1 < len(matches) else len(text)]
+        summary_match = re.search(r"(?m)^    summary:\s*(.+?)\s*$", block)
+        summary = summary_match.group(1).strip() if summary_match else ""
+        if len(summary) >= 2 and summary[0] == summary[-1] == '"':
+            summary = json.loads(summary)
+        entries.append({
+            "id": match.group(1).strip("'\""),
+            "group": "primary",
+            "tier": "primary",
+            "mode": "base",
+            "summary": summary,
+            "aliases": [],
+        })
+    return entries
+
+
+def render_tool_catalog(out_root: Path) -> list[dict]:
+    """生成全量工具目录（657 条）—— 搜索工具的唯一数据源。
+
+    输入只有各分组 node.yaml（每工具已携带 description/aliases）与 base.yaml，
+    不在脚本里维护第二份说明；任何工具增删改都会在 --index-only 后自动反映。
+    """
+    entries: list[dict] = []
+    for child in sorted(p for p in out_root.iterdir() if p.is_dir() and (p / "node.yaml").is_file()):
+        text = (child / "node.yaml").read_text(encoding="utf-8", errors="replace")
+        gid = re.search(r"(?m)^id:\s*(\S+)\s*$", text)
+        tier = re.search(r"(?m)^tier:\s*(\S+)\s*$", text)
+        group = gid.group(1).strip("'\"") if gid else child.name
+        tier_value = tier.group(1).strip("'\"") if tier else "secondary"
+        for tool in _parse_node_tools(text):
+            entries.append({
+                "id": tool["id"],
+                "group": group,
+                "tier": tier_value,
+                "mode": tool["mode"],
+                "summary": tool["summary"],
+                "aliases": tool["aliases"],
+            })
+    entries.extend(_parse_base_tools(BASE_PATH.read_text(encoding="utf-8")))
+
+    seen: set[str] = set()
+    duplicates: list[str] = []
+    for entry in entries:
+        key = entry["id"].lower()
+        if key in seen:
+            duplicates.append(entry["id"])
+        seen.add(key)
+    if duplicates:
+        raise SystemExit(f"tool_catalog 出现重复工具 id: {sorted(set(duplicates))}")
+
+    entries.sort(key=lambda item: (item["group"] != "primary", item["group"], item["id"]))
+    lines: list[str] = [
+        "# 由 migrate_mcp_tools_to_cli_nodes.py 从各分组 node.yaml + base.yaml 生成 —— 不要手改",
+        "#",
+        "# 消费方: tool_search / mcp_search / jcc tool find。每条带 canonical id、所属分组、",
+        "# 执行方式与说明，保证搜索结果的「数量/名称/分组/内容」与工具目录同源。",
+        "# 重新生成: python scripts/migrate_mcp_tools_to_cli_nodes.py --out modules/tools/cli_nodes/groups --index-only",
+        "version: 1",
+        "tools:",
+    ]
+    for entry in entries:
+        lines.extend([
+            f"  - id: {entry['id']}",
+            f"    group: {entry['group']}",
+            f"    tier: {entry['tier']}",
+            f"    mode: {entry['mode']}",
+            f"    summary: {json.dumps(entry['summary'], ensure_ascii=False)}",
+        ])
+        if entry["aliases"]:
+            lines.append(f"    aliases: {json.dumps(entry['aliases'], ensure_ascii=False)}")
+    TOOL_CATALOG_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return entries
 
 
 def main() -> int:
@@ -743,7 +880,9 @@ def main() -> int:
         if missing:
             raise SystemExit(f"以下分组缺少首轮提示词简介，请补 GROUP_BLURBS: {missing}")
         PROMPT_INDEX_PATH.write_text(index_text, encoding="utf-8")
-        print(json.dumps({"index": PROMPT_INDEX_PATH.as_posix(), "groups": groups}, ensure_ascii=False, indent=2))
+        catalog = render_tool_catalog(Path(args.out))
+        print(json.dumps({"index": PROMPT_INDEX_PATH.as_posix(), "catalog": TOOL_CATALOG_PATH.as_posix(),
+                          "tools": len(catalog), "groups": groups}, ensure_ascii=False, indent=2))
         return 0
 
     if not args.scan:
@@ -757,7 +896,7 @@ def main() -> int:
     candidates = sorted(p for p in scan_root.rglob("*.cs") if is_source_file(p))
     group_map, default_group = load_group_map()
     delegates = load_delegates()
-    internal_tools = load_internal_tools()
+    primary_ids = load_primary_ids()
     options_records = collect_options_records(scan_root)
     enums = collect_enum_values(scan_root)
     string_keys = collect_string_keys(scan_root)
@@ -773,13 +912,13 @@ def main() -> int:
 
     report = {"scanned_files": len(candidates), "tools_found": len(found),
               "groups_found": len(groups), "groups_written": 0,
-              "internal_tools_excluded": sorted(internal_tools), "outputs": []}
+              "primary_tools_excluded": sorted(primary_ids), "outputs": []}
     for category, tools in sorted(groups.items()):
         if args.limit and report["groups_written"] >= args.limit:
             break
-        # 内部基础工具只由 jcc 内核注册（base.yaml + 首轮 tools），不作为 exe 子命令出现。
+        # 一级工具只归属于 base.yaml（tier: primary），不在任何 CLI 组里重复登记（DSG068 D2）。
         unique = [tool for tool in dedupe_tools(tools)
-                  if tool["id"].lower() not in internal_tools]
+                  if tool["id"].lower() not in primary_ids]
         exe = f"jcc-tool-{category}.exe"
         target_dir = out_root / category
         target_dir.mkdir(parents=True, exist_ok=True)
@@ -810,7 +949,8 @@ def main() -> int:
                 )
         help_path.write_text(render_group_help(category, exe, unique), encoding="utf-8")
         local_ids = collect_local_ids(target_dir)
-        unknown = local_ids - {t["id"] for t in unique}
+        # 一级工具（primary_ids）的本地实现可以留在 exe 里，但不再登记进 node.yaml —— 不算未声明漂移。
+        unknown = local_ids - {t["id"] for t in unique} - primary_ids
         if unknown:
             raise SystemExit(
                 f"分组 '{category}' 的私有实现注册了未在 [McpTool] 中声明的工具 id: {sorted(unknown)}。\n"
@@ -835,8 +975,11 @@ def main() -> int:
         if missing:
             raise SystemExit(f"以下分组缺少首轮提示词简介，请补 GROUP_BLURBS: {missing}")
         PROMPT_INDEX_PATH.write_text(index_text, encoding="utf-8")
+        catalog = render_tool_catalog(out_root)
         report["prompt_index"] = PROMPT_INDEX_PATH.as_posix()
         report["prompt_index_groups"] = indexed
+        report["tool_catalog"] = TOOL_CATALOG_PATH.as_posix()
+        report["tool_catalog_count"] = len(catalog)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0
 

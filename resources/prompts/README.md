@@ -57,7 +57,7 @@
 | `project_rules` | section | rules | app_data_folder, rules_folder, project_rules_file, project_rules | - | [sections/rules/project_rules.yml](sections/rules/project_rules.yml) |
 | `repl_mode` | section | workflow | file_read, file_write, file_edit, glob, grep, bash, agent | - | [sections/workflow/repl_mode.yml](sections/workflow/repl_mode.yml) |
 | `replacement_methodology` | section | rules | - | 9 kw | [sections/rules/replacement_methodology.yml](sections/rules/replacement_methodology.yml) |
-| `round_gate` | section | workflow | tool_name | - | [sections/workflow/round_gate.yml](sections/workflow/round_gate.yml) |
+| `round_gate` | section | workflow | invocation | - | [sections/workflow/round_gate.yml](sections/workflow/round_gate.yml) |
 | `scratchpad` | section | memory | path | - | [sections/memory/scratchpad.yml](sections/memory/scratchpad.yml) |
 | `session_guidance` | section | rules | ask_user, agent, subagent_usage_guidance, skill | - | [sections/rules/session_guidance.yml](sections/rules/session_guidance.yml) |
 | `shell_info` | section | system | bash, shell_name, display_name, shell_path | - | [sections/system/shell_info.yml](sections/system/shell_info.yml) |
@@ -97,4 +97,22 @@
 | `plan_execution` | template | plan | tool_categories | - | [templates/plan/plan_execution.yml](templates/plan/plan_execution.yml) |
 | `prompt_suggestion` | template | system | - | - | [templates/system/prompt_suggestion.yml](templates/system/prompt_suggestion.yml) |
 | `session_memory` | template | memory | notes_path, current_notes, file_edit_tool, max_section_length | - | [templates/memory/session_memory.yml](templates/memory/session_memory.yml) |
+
+## Bot×Model 首次提示词（11 个，DSG069）
+
+> 独立目录 `bots/`：一 bot 一 YAML，`default` + `models` 字典覆盖；回退链 bot+model → bot default → global model → global default。
+
+| bot | description | models 覆盖 | 文件 |
+|---|---|---|---|
+| `_default` | 全局通用兜底首次提示词 | - | [bots/_default.yml](bots/_default.yml) |
+| `claude_code_guide` | 使用指南执行子代理 | - | [bots/claude_code_guide.yml](bots/claude_code_guide.yml) |
+| `code` | 代码执行子代理 | - | [bots/code.yml](bots/code.yml) |
+| `context_compression` | 上下文压缩执行子代理 | - | [bots/context_compression.yml](bots/context_compression.yml) |
+| `coordinator` | 协调者子代理 | - | [bots/coordinator.yml](bots/coordinator.yml) |
+| `doctor` | 环境诊断执行子代理 | - | [bots/doctor.yml](bots/doctor.yml) |
+| `explore` | 探索执行子代理 | - | [bots/explore.yml](bots/explore.yml) |
+| `plan` | 规划执行子代理 | - | [bots/plan.yml](bots/plan.yml) |
+| `search` | 搜索执行子代理 | - | [bots/search.yml](bots/search.yml) |
+| `teammate` | 队友执行子代理 | - | [bots/teammate.yml](bots/teammate.yml) |
+| `verification` | 验证执行子代理 | - | [bots/verification.yml](bots/verification.yml) |
 <!-- END GENERATED: prompts -->

@@ -24,6 +24,10 @@ jcc-tool-system — system 工具分组（76 个工具）
   resume_timed_out_task              恢复因超时被终止的命令，以更长超时重新执行
   continue_long_running_task         继续等待长时间运行的任务，以指定超时再次执行
   stop_long_running_task             终止长时间运行的任务
+  tool_task_output                   Read the current result of a background tool task; does not wait by default
+  tool_task_wait                     Wait briefly for a background tool task and return progress; bounded, never hangs
+  tool_task_cancel                   Cancel a running background tool task
+  tool_task_list                     List background tool tasks and their status
   permission_add_rule                添加代理权限规则
   permission_remove_rule             Remove a permission rule for an agent
   permission_list_rules              列出所有权限规则
@@ -38,6 +42,13 @@ jcc-tool-system — system 工具分组（76 个工具）
   mcp_ai_workflow_workflow_chat      Chat with AI for communication and Q&A
   mcp_ai_workflow_workflow_clear_history Clear chat history
   mcp_ai_workflow_workflow_get_history Get chat history records
+  agent_system_stats                 Get overall agent execution statistics
+  agent_list_stats                   List statistics for all agents
+  agent_stats                        Get detailed statistics for a specific agent
+  agent_history                      Get execution history for an agent
+  agent_running_stats                Get currently running agent executions
+  agent_execution_detail             Get detailed information about a specific execution
+  agent_clear_history                Clear agent execution history
   push_notification                  Send push notification to user
   remote_trigger                     Manage remote triggers (list/get/create/update/run)
   shake_window                       震动当前进程窗口以提醒用户
@@ -58,13 +69,6 @@ jcc-tool-system — system 工具分组（76 个工具）
   list_peers                         List connected peer sessions
   ask_user_question                  Ask the user multiple choice questions to gather information, clarify ambiguity, or make decisions
   confirm_action                     Ask the user to confirm an action with yes/no
-  agent_system_stats                 Get overall agent execution statistics
-  agent_list_stats                   List statistics for all agents
-  agent_stats                        Get detailed statistics for a specific agent
-  agent_history                      Get execution history for an agent
-  agent_running_stats                Get currently running agent executions
-  agent_execution_detail             Get detailed information about a specific execution
-  agent_clear_history                Clear agent execution history
   memory_daily_log_append            Append an entry to the assistant daily log
   memory_daily_log_get               Get today's assistant daily log
   memory_search_history              Search past conversation memories
@@ -78,10 +82,6 @@ jcc-tool-system — system 工具分组（76 个工具）
   memory_list_team_paths             List team memory paths
   memory_remove_team_path            Remove a team memory path
   memory_scan_team                   Scan team shared memories
-  tool_task_output                   Read the current result of a background tool task; does not wait by default
-  tool_task_wait                     Wait briefly for a background tool task and return progress; bounded, never hangs
-  tool_task_cancel                   Cancel a running background tool task
-  tool_task_list                     List background tool tasks and their status
 
 单个工具的参数说明:
 
@@ -101,7 +101,7 @@ jcc-tool-system — system 工具分组（76 个工具）
     --subagent_type              string    可选   Agent type (optional)
     --model                      string    可选   Model override: sonnet/opus/haiku (optional)
     --name                       string    可选   Agent name for SendMessage addressing (optional)
-    --run_in_background          boolean   可选   Run in background
+    --run_in_background          boolean   可选   Run in background (optional, default true; set false only when you need the result before the next step)
     --isolation                  string    可选   Isolation mode: none/worktree (optional)
     --cwd                        string    可选   Working directory override (optional)
     --memory                     string    可选   Memory scope: user/project/local (optional, enables agent memory)
@@ -163,6 +163,21 @@ jcc-tool-system — system 工具分组（76 个工具）
   stop_long_running_task — 终止长时间运行的任务
     --task_id                    string    必填   任务ID
 
+  tool_task_output — Read the current result of a background tool task; does not wait by default
+    --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
+    --block                      boolean   可选   Wait for the task to finish before returning (optional, default false)
+    --timeout_ms                 integer   可选   Max wait in milliseconds when block=true (optional, default 30000)
+
+  tool_task_wait — Wait briefly for a background tool task and return progress; bounded, never hangs
+    --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
+    --pump_ms                    integer   可选   Pump window in milliseconds; one window then returns progress (optional, default 1000)
+
+  tool_task_cancel — Cancel a running background tool task
+    --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
+
+  tool_task_list — List background tool tasks and their status
+    --session_id                 string    可选   Only list tasks of this session (optional)
+
   permission_add_rule — 添加代理权限规则
     --agent_pattern              string    必填   代理名称或模式（支持通配符 *）
     --mode                       string    必填   权限模式 (auto/plan/ask/deny)
@@ -215,6 +230,29 @@ jcc-tool-system — system 工具分组（76 个工具）
 
   mcp_ai_workflow_workflow_get_history — Get chat history records
     (无参数)
+
+  agent_system_stats — Get overall agent execution statistics
+    (无参数)
+
+  agent_list_stats — List statistics for all agents
+    (无参数)
+
+  agent_stats — Get detailed statistics for a specific agent
+    --agent_name                 string    必填   Agent name
+
+  agent_history — Get execution history for an agent
+    --agent_name                 string    必填   Agent name
+    --limit                      integer   可选   Result count limit
+
+  agent_running_stats — Get currently running agent executions
+    (无参数)
+
+  agent_execution_detail — Get detailed information about a specific execution
+    --execution_id               string    必填   Execution ID
+
+  agent_clear_history — Clear agent execution history
+    --older_than_days            integer   可选   Clear records older than N days (optional)
+    --confirm                    string    必填   Confirm clear (enter 'yes' to confirm)
 
   push_notification — Send push notification to user
     --title                      string    必填   Notification title
@@ -291,29 +329,6 @@ jcc-tool-system — system 工具分组（76 个工具）
     --action                     string    必填   The action to confirm
     --message                    string    可选   Detailed confirmation message (optional)
 
-  agent_system_stats — Get overall agent execution statistics
-    (无参数)
-
-  agent_list_stats — List statistics for all agents
-    (无参数)
-
-  agent_stats — Get detailed statistics for a specific agent
-    --agent_name                 string    必填   Agent name
-
-  agent_history — Get execution history for an agent
-    --agent_name                 string    必填   Agent name
-    --limit                      integer   可选   Result count limit
-
-  agent_running_stats — Get currently running agent executions
-    (无参数)
-
-  agent_execution_detail — Get detailed information about a specific execution
-    --execution_id               string    必填   Execution ID
-
-  agent_clear_history — Clear agent execution history
-    --older_than_days            integer   可选   Clear records older than N days (optional)
-    --confirm                    string    必填   Confirm clear (enter 'yes' to confirm)
-
   memory_daily_log_append — Append an entry to the assistant daily log
     --content                    string    必填   Log content
     --category                   string    可选   Log category (Action/Observation/Decision/Result, optional)
@@ -365,22 +380,5 @@ jcc-tool-system — system 工具分组（76 个工具）
     --team_id                    string    必填   Team ID
     --query                      string    必填   Search query
     --limit                      integer   可选   Result count limit
-
-
-  tool_task_output — Read the current result of a background tool task; does not wait by default
-    --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
-    --block                      boolean   可选   Wait for the task to finish before returning (optional, default false; still capped by control-plane hard timeout)
-    --timeout_ms                 integer   可选   Max wait in milliseconds when block=true (optional, default 30000; actual wait is capped by control-plane hard timeout)
-
-  tool_task_wait — Wait briefly for a background tool task and return progress; bounded, never hangs
-    --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
-
-    --pump_ms                    integer   可选   Pump window in milliseconds; one window then returns progress (optional, default 1000)
-
-  tool_task_cancel — Cancel a running background tool task
-    --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
-
-  tool_task_list — List background tool tasks and their status
-    --session_id                 string    可选   Only list tasks of this session (optional)
 
 描述来源: 现有 [McpTool] / [McpToolParameter] 特性，由本脚本在编译期提取。

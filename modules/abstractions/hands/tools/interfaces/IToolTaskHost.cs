@@ -32,10 +32,12 @@ public enum ToolTaskStatus {
 /// <param name="Lifecycle">调用生命周期状态机；null 时由宿主新建并直接进入 <c>Offloaded</c>（ADR 0220）。</param>
 /// <param name="ProgressSink">工具进度汇点；宿主把执行体进度写入任务快照，看门狗按最后进度判断是否停滞。</param>
 /// <param name="Retry">本次调用的重试覆盖（DSG066 工具调用协议 v1：<c>_retry</c> / <c>_retry_max_attempts</c>）；null 表示沿用工具声明与参数默认。</param>
+/// <param name="OwnerAgentId">派发该任务的 Agent 标识（DSG069）；null 表示未知/独立宿主，按会话收口。</param>
+/// <param name="Bot">派发该任务的 bot 类型（DSG069，如 code/explore/plan/coordinator）；null 表示未知。</param>
 public sealed record ToolTaskStartOptions(
     string ToolName, string GroupId, string? SessionId, string? Subject = null, string? WaitKey = null,
     ToolCallLifecycle? Lifecycle = null, ToolTaskProgressSink? ProgressSink = null,
-    ToolRetryOverride? Retry = null);
+    ToolRetryOverride? Retry = null, string? OwnerAgentId = null, string? Bot = null);
 
 /// <summary>
 /// 工具进度汇点 — 执行体通过网关回调写入，宿主把它投影到任务快照；
@@ -113,6 +115,12 @@ public sealed record ToolTaskSnapshot(
     /// N 表示最多尝试 N 次（<c>attempt=N/max</c> 的 max）。
     /// </summary>
     public int RetryMaxAttempts { get; init; } = 1;
+
+    /// <summary>派发该任务的 Agent 标识（DSG069）；null 表示未知/独立宿主。</summary>
+    public string? OwnerAgentId { get; init; }
+
+    /// <summary>派发该任务的 bot 类型（DSG069，如 code/explore/plan/coordinator）；null 表示未知。</summary>
+    public string? Bot { get; init; }
 }
 
 /// <summary>
@@ -138,8 +146,8 @@ public interface IToolTaskHost {
     /// <param name="taskId">句柄。</param>
     Task<ToolResult>? TryGetCompletion(string taskId);
 
-    /// <summary>列出任务；<paramref name="sessionId"/> 非空时只列该会话。</summary>
-    IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null);
+    /// <summary>列出任务；<paramref name="sessionId"/> 非空时只列该会话，<paramref name="agentId"/> 非空时只列该 Agent 派发的任务。</summary>
+    IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null);
 
     /// <summary>取消一个仍在执行的任务；已终态返回 false。</summary>
     bool TryCancel(string taskId);
@@ -154,4 +162,10 @@ public interface IToolTaskHost {
 
     /// <summary>会话收尾：取消该会话全部在跑任务并清表，返回取消数量。</summary>
     int CancelSession(string sessionId);
+
+    /// <summary>
+    /// Bot 收尾（DSG069）：取消该 <paramref name="agentId"/> 派发的全部在跑任务并移除其条目，返回取消数量。
+    /// <para>用于子代理/bot 被停止或释放时连带终止其派发的托管长任务，避免任务继续偷跑。</para>
+    /// </summary>
+    int CancelByAgent(string agentId);
 }

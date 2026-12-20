@@ -14,10 +14,7 @@ namespace JoinCode.CliNode.File;
 internal static partial class FileCommands {
     private static readonly FrozenDictionary<string, CliNodeHandler> Handlers =
         new Dictionary<string, CliNodeHandler>(StringComparer.Ordinal) {
-            ["read"] = ReadAsync,
-            ["write"] = WriteAsync,
             ["file_delete"] = DeleteAsync,
-            ["edit"] = EditAsync,
             ["file_edit_regex"] = EditRegexAsync,
             ["file_insert_lines"] = InsertLinesAsync,
             ["file_delete_lines"] = DeleteLinesAsync,

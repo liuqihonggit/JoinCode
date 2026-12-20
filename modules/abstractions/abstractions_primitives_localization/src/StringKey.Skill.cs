@@ -22,6 +22,7 @@ public static partial class StringKey {
     public const string ToolSearchFailed = "ToolSearchFailed";
     public const string ToolSearchFailedLog = "ToolSearchFailedLog";
     public const string ToolSearchResultTitle = "ToolSearchResultTitle";
+    public const string ToolSearchGroupListSummary = "ToolSearchGroupListSummary";
 
     // === ModelSearchToolHandlers ===
     public const string ModelSearchQueryCannotBeEmpty = "ModelSearchQueryCannotBeEmpty";

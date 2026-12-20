@@ -21,10 +21,13 @@ import re
 import sys
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 GROUPS_ROOT = ROOT / "modules/tools/cli_nodes/groups"
 POLICY_ROOT = ROOT / "resources/tools/policies"
 TRUST_PATH = ROOT / "resources/tools/policy_trust.yaml"
+PERMISSIONS_PATH = ROOT / "resources/tools/tool_permissions.yaml"
 
 LIST_LINE = re.compile(r"^  (\S+)\s{2,}\S")
 DETAIL_LINE = re.compile(r"^  (\S+) — ")
@@ -75,7 +78,20 @@ def yaml_key(name: str) -> str:
     return '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def render(group: str, exe: str, tools: list[str], params: dict[str, list[str]]) -> str:
+def load_ask_ids() -> set[str]:
+    """读取 DSG068 二级权限三档的唯一真相源，返回 ask 档工具 id 集合。"""
+    data = yaml.safe_load(PERMISSIONS_PATH.read_text(encoding="utf-8"))
+    return set(data["secondary"]["ask"])
+
+
+def in_ask(tool: str, ask_ids: set[str]) -> bool:
+    """slash 组在策略/help 里带前导 / 与原生命令 kebab 名；权限三档表用 canonical snake_case（DSG069）。"""
+    canonical = tool.lstrip("/").replace("-", "_")
+    return canonical in ask_ids
+
+
+def render(group: str, exe: str, tools: list[str], params: dict[str, list[str]],
+           ask_ids: set[str] | None = None) -> str:
     lines = [
         f"# {group} 组工具参数权限 — ADR 0168（由 Generate-CliToolPolicies.py 从 help.txt 生成）",
         "#",
@@ -89,10 +105,11 @@ def render(group: str, exe: str, tools: list[str], params: dict[str, list[str]])
         "",
         "tools:",
     ]
+    ask = ask_ids or set()
     for tool in tools:
         tool_params = params.get(tool, [])
         lines.append(f"  {yaml_key(tool)}:")
-        lines.append("    effect: allow")
+        lines.append(f"    effect: {'ask' if in_ask(tool, ask) else 'allow'}")
         if not tool_params:
             lines.append("    parameters: []")
             continue
@@ -101,6 +118,67 @@ def render(group: str, exe: str, tools: list[str], params: dict[str, list[str]])
             lines.append(f"      {yaml_key(name)}:")
             lines.append("        effect: allow")
     return "\n".join(lines) + "\n"
+
+
+def _unquote_key(raw: str) -> str:
+    raw = raw.strip()
+    if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
+        return raw[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+    if len(raw) >= 2 and raw[0] == "'" and raw[-1] == "'":
+        return raw[1:-1].replace("''", "'")
+    return raw
+
+
+def apply_tool_tiers(ask_ids: set[str]) -> int:
+    """按 tool_permissions.yaml 同步各策略文件的工具级 effect。
+
+    · ask 档 → effect: ask（若该工具已被人工改为 deny 则保留 deny，人工收紧优先）
+    · 非 ask 档若当前是 ask → 恢复 allow（保证改档后可回退）
+    · ctl / allow 维持现状（不覆盖人工 deny）
+    返回发生改动的文件数。
+    """
+    changed_files = 0
+    for policy_path in sorted(POLICY_ROOT.glob("*.yaml")):
+        original = policy_path.read_text(encoding="utf-8")
+        lines = original.splitlines(keepends=True)
+        in_tools = False
+        current_tool: str | None = None
+        pending_effect = False
+        changed = False
+        for idx, line in enumerate(lines):
+            stripped = line.rstrip("\r\n")
+            if stripped == "tools:":
+                in_tools = True
+                current_tool = None
+                pending_effect = False
+                continue
+            if not in_tools:
+                continue
+            tool_match = re.match(r"^  ([^\s#][^:]*):\s*(?:#.*)?$", stripped)
+            if tool_match:
+                current_tool = _unquote_key(tool_match.group(1))
+                pending_effect = True
+                continue
+            if current_tool is not None and pending_effect:
+                effect_match = re.match(r"^(    effect:\s*)(\S+)(.*)$", stripped)
+                if effect_match:
+                    current_effect = effect_match.group(2)
+                    desired = current_effect
+                    if current_effect != "deny":
+                        desired = "ask" if in_ask(current_tool, ask_ids) else "allow"
+                    if desired != current_effect:
+                        ending = line[len(stripped):]
+                        lines[idx] = f"{effect_match.group(1)}{desired}{effect_match.group(3)}{ending}"
+                        changed = True
+                    pending_effect = False
+                    continue
+                if not stripped.startswith("    "):
+                    pending_effect = False
+        if changed:
+            policy_path.write_text("".join(lines), encoding="utf-8", newline="\n")
+            changed_files += 1
+            print(f"[tier] {policy_path.relative_to(ROOT)} 已按 tool_permissions.yaml 同步")
+    return changed_files
 
 
 def write_trust_catalog() -> int:
@@ -150,6 +228,7 @@ def main(argv: list[str]) -> int:
     groups = [] if trust_only else (requested or sorted(
         path.parent.name for path in GROUPS_ROOT.glob("*/help.txt")))
 
+    ask_ids = load_ask_ids()
     POLICY_ROOT.mkdir(parents=True, exist_ok=True)
     written = 0
     skipped = 0
@@ -174,12 +253,13 @@ def main(argv: list[str]) -> int:
             continue
 
         tools, params = parse_help(help_path.read_text(encoding="utf-8"))
-        target.write_text(render(group, exe_match.group(1), tools, params),
+        target.write_text(render(group, exe_match.group(1), tools, params, ask_ids),
                           encoding="utf-8", newline="\n")
         written += 1
         print(f"[write] {target.relative_to(ROOT)} tools={len(tools)}")
 
-    print(f"完成: 生成 {written} 份，跳过 {skipped} 份")
+    tier_files = 0 if trust_only else apply_tool_tiers(ask_ids)
+    print(f"完成: 生成 {written} 份，跳过 {skipped} 份，权限档同步 {tier_files} 份")
     write_trust_catalog()
     return 0
 

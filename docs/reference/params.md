@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **22** / 阈值 **6** / 参数 **1148** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **23** / 阈值 **6** / 参数 **1148** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -51,6 +51,7 @@
 | `GitHubApiLatencyRouting` | true | `JCC_GITHUB_API_LATENCY_ROUTING` | GitHub API 延迟路由（实测延迟排序路由池：冷启动并发 HEAD 探测、预算内等待首个样本、跨进程 TTL 缓存；关闭只用主备原始顺序，ADR 0230） |
 | `ToolTransientRetry` | true | `JCC_TOOL_TRANSIENT_RETRY` | 工具瞬态失败托管重试（DSG066：仅显式声明 retry transient 的只读长跑工具；结构化瞬态码 EF005/EF006 由托管层按预算自动重试，任务保持 Running；关闭退回瞬态即终态） |
 | `GhCiFailureLogs` | true | `JCC_GH_CI_FAILURE_LOGS` | CI 失败时自动并行落盘失败 job 完整日志并提示 AI 读取（DSG066 P8：gh_run_wait / gh_run_watch / gh_pr_wait；关闭退回只给内联摘录） |
+| `ToolExposureOverride` | true | `JCC_TOOL_EXPOSURE_OVERRIDE` | 工具暴露 override 与首轮 CLI 组列表生效（DSG068 D7：关闭后无视 tool_exposure.yaml 的 overrides 与 first_prompt.cli_groups，按 tiers 默认值回退到首轮恒 4 个一级工具） |
 
 ## 安全阈值（thresholds）
 

@@ -9,14 +9,23 @@ public sealed partial class PromptBuildingMiddleware : ServiceEntity, IUnifiedSp
     /// <summary>
     /// 构造 PromptBuildingMiddleware 实例，注入提示构建器、可选的记忆服务与日志器
     /// </summary>
-    public PromptBuildingMiddleware(IAgentPromptBuilder promptBuilder, IAgentMemoryService? agentMemoryService = null, ILogger<PromptBuildingMiddleware>? logger = null) {
+    public PromptBuildingMiddleware(
+        IAgentPromptBuilder promptBuilder,
+        IAgentMemoryService? agentMemoryService = null,
+        ILogger<PromptBuildingMiddleware>? logger = null,
+        ISubAgentContextAccessor? subAgentContextAccessor = null,
+        IModelConfigLoader? modelConfigLoader = null) {
         _promptBuilder = promptBuilder;
         _agentMemoryService = agentMemoryService;
         _logger = logger;
+        _subAgentContextAccessor = subAgentContextAccessor;
+        _modelConfigLoader = modelConfigLoader;
     }
     private readonly IAgentPromptBuilder _promptBuilder;
     private readonly IAgentMemoryService? _agentMemoryService;
     private readonly ILogger<PromptBuildingMiddleware>? _logger;
+    private readonly ISubAgentContextAccessor? _subAgentContextAccessor;
+    private readonly IModelConfigLoader? _modelConfigLoader;
 
     /// <summary>中间件错误处理策略：向上传播</summary>
     public ErrorBehavior OnError => ErrorBehavior.Propagate;
@@ -34,8 +43,9 @@ public sealed partial class PromptBuildingMiddleware : ServiceEntity, IUnifiedSp
         }
 
         var agentTypeValue = context.SpawnOptions.Variant?.ToValue() ?? context.SpawnOptions.Role.ToValue();
+        var effectiveModel = ContextSetupMiddleware.ResolveSubagentModel(context, _subAgentContextAccessor, _modelConfigLoader);
         var systemPrompt = await _promptBuilder.BuildSystemPromptAsync(
-            agentTypeValue, context.SpawnOptions.Description, cancellationToken: ct).ConfigureAwait(false);
+            agentTypeValue, context.SpawnOptions.Description, model: effectiveModel, cancellationToken: ct).ConfigureAwait(false);
 
         var memoryScope = context.SpawnOptions.MemoryScope ?? context.Definition?.Memory;
         if (memoryScope is not null && _agentMemoryService is not null && (context.SpawnOptions.Variant.HasValue || context.SpawnOptions.Role != default)) {

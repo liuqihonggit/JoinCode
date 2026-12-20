@@ -9,7 +9,7 @@ executables:
 
 tools:
   right_click_menu:
-    effect: allow
+    effect: ask
     parameters:
       targetX:
         effect: allow
@@ -22,7 +22,7 @@ tools:
       menuRenderDelayMs:
         effect: allow
   drag_with_hover:
-    effect: allow
+    effect: ask
     parameters:
       fromX:
         effect: allow
@@ -39,14 +39,14 @@ tools:
       popupItemY:
         effect: allow
   multi_click:
-    effect: allow
+    effect: ask
     parameters:
       coordinates:
         effect: allow
       stepDelayMs:
         effect: allow
   mouse_click:
-    effect: allow
+    effect: ask
     parameters:
       x:
         effect: allow
@@ -55,14 +55,14 @@ tools:
       action:
         effect: allow
   mouse_move:
-    effect: allow
+    effect: ask
     parameters:
       x:
         effect: allow
       y:
         effect: allow
   mouse_drag:
-    effect: allow
+    effect: ask
     parameters:
       fromX:
         effect: allow
@@ -75,19 +75,19 @@ tools:
       hoverMs:
         effect: allow
   key_press:
-    effect: allow
+    effect: ask
     parameters:
       virtualKey:
         effect: allow
       modifiers:
         effect: allow
   type_text:
-    effect: allow
+    effect: ask
     parameters:
       text:
         effect: allow
   show_desktop_overlay:
-    effect: allow
+    effect: ask
     parameters:
       x:
         effect: allow
@@ -102,7 +102,7 @@ tools:
       color:
         effect: allow
   show_desktop_pulse:
-    effect: allow
+    effect: ask
     parameters:
       centerX:
         effect: allow
@@ -132,7 +132,7 @@ tools:
       baseColor:
         effect: deny  # exe 本地实现未提供该能力
   desktop_click:
-    effect: allow
+    effect: ask
     parameters:
       sceneId:
         effect: allow
@@ -151,7 +151,7 @@ tools:
       sceneId:
         effect: allow
   desktop_scene_menu:
-    effect: allow
+    effect: ask
     parameters: []
   desktop_scene_status:
     effect: allow
@@ -176,7 +176,7 @@ tools:
       timeoutSeconds:
         effect: allow
   undo_last_action:
-    effect: allow
+    effect: ask
     parameters: []
   get_operation_history:
     effect: allow
@@ -184,17 +184,17 @@ tools:
       count:
         effect: allow
   start_recording:
-    effect: allow
+    effect: ask
     parameters:
       macroName:
         effect: allow
   stop_recording:
-    effect: allow
+    effect: ask
     parameters:
       savePath:
         effect: allow
   play_macro:
-    effect: allow
+    effect: ask
     parameters:
       filePath:
         effect: allow
@@ -206,15 +206,15 @@ tools:
       directory:
         effect: allow
   start_observation:
-    effect: allow
+    effect: ask
     parameters:
       sessionName:
         effect: allow
   learn_from_observation:
-    effect: allow
+    effect: ask
     parameters: []
   optimize_steps:
-    effect: allow
+    effect: ask
     parameters:
       name:
         effect: allow
@@ -225,7 +225,7 @@ tools:
       steps:
         effect: allow
   reproduce_from_logic:
-    effect: allow
+    effect: ask
     parameters:
       name:
         effect: allow
@@ -245,7 +245,7 @@ tools:
       maxCount:
         effect: allow
   kill_process:
-    effect: allow
+    effect: ask
     parameters:
       pid:
         effect: allow
@@ -254,7 +254,7 @@ tools:
       force:
         effect: allow
   start_process:
-    effect: allow
+    effect: ask
     parameters:
       fileName:
         effect: allow
@@ -278,12 +278,12 @@ tools:
     effect: allow
     parameters: []
   focus_window:
-    effect: allow
+    effect: ask
     parameters:
       title:
         effect: allow
   move_window:
-    effect: allow
+    effect: ask
     parameters:
       title:
         effect: allow
@@ -296,7 +296,7 @@ tools:
       height:
         effect: allow
   close_window:
-    effect: allow
+    effect: ask
     parameters:
       title:
         effect: allow
@@ -316,10 +316,10 @@ tools:
       height:
         effect: allow
   voice_start_recording:
-    effect: allow
+    effect: ask
     parameters: []
   voice_stop_recording:
-    effect: allow
+    effect: ask
     parameters: []
   voice_transcribe:
     effect: allow
@@ -332,14 +332,14 @@ tools:
     effect: allow
     parameters: []
   vcr_record:
-    effect: allow
+    effect: ask
     parameters:
       cassette_name:
         effect: allow
       cassette_directory:
         effect: allow
   vcr_playback:
-    effect: allow
+    effect: ask
     parameters:
       cassette_name:
         effect: allow
@@ -433,7 +433,7 @@ tools:
       targetDepth:
         effect: allow
   quadtree_paint:
-    effect: allow
+    effect: ask
     parameters:
       imageWidth:
         effect: allow

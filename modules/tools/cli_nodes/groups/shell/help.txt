@@ -17,22 +17,22 @@ jcc-tool-shell — shell 工具分组（27 个工具）
   powershell_version                 Get PowerShell version and runtime information
   powershell_execution_policy        Get current PowerShell execution policy
   powershell_set_execution_policy    Set PowerShell execution policy (requires administrator privileges)
-  bash                               Execute a Bash/CMD command. The description parameter briefly describes the command purpose
   shell_background_get               Get background shell task status
   shell_background_list              List all background shell tasks
-  shell_background_output            Get output of a background shell task
+  shell_background_output            Get output of a background shell task. Blocks until the task finishes unless block=false; on timeout returns partial output plus retrieval_status without cancelling the task
   shell_background_cancel            Cancel a background shell task
+  shell_background_extend            Extend the hard-limit deadline of a still-running tool (background task id or pid), so a long build is not killed and restarted
   shell_background_kill_all          Force kill ALL running background shell tasks and reclaim memory
   mcp_ai_workflow_workflow_execute   Execute workflow tasks for running and starting various automated workflows
   mcp_ai_workflow_plan_create_and_execute Create and execute plans for complex task planning
-  repl                               Execute code in REPL interactive mode
-  terminal_capture                   Capture terminal screen content snapshot
   sandbox_enter                      Enter a sandbox with the specified isolation type. If the requested type is unavailable, automatically falls back to a lower isolation level. Available types: soft (path redirection), process (OS-level process isolation), docker (container isolation), bubblewrap (Linux namespace isolation).
   sandbox_exit                       Exit the current sandbox and restore normal access.
   sandbox_switch                     Switch to a different sandbox type while preserving isolation settings. Useful for escalating or de-escalating isolation level. If the target type is unavailable, automatically falls back.
   sandbox_status                     Get the current sandbox status including type, isolation level, available types, and health state.
   sandbox_exec                       Execute a command inside the sandbox with anti-stuck timeout protection. When timeout is reached, the command is NOT interrupted - instead you (LLM) are asked to decide: continue waiting or force stop. Default timeout is 2 minutes.
   sandbox_exec_continue              Continue a timed-out sandbox execution. Choose to wait longer or force stop the command.
+  repl                               Execute code in REPL interactive mode
+  terminal_capture                   Capture terminal screen content snapshot
 
 单个工具的参数说明:
 
@@ -89,28 +89,24 @@ jcc-tool-shell — shell 工具分组（27 个工具）
     --scope                      string    可选   Scope
     --force                      boolean   可选   Force setting without confirmation prompt
 
-  bash — Execute a Bash/CMD command. The description parameter briefly describes the command purpose
-    --command                    string    必填   CMD command to execute. IMPORTANT: For search commands (rg/grep/find/ag), NEVER use --no-ignore/-u flags (bypasses .gitignore, may hang). NEVER search system root paths (C:\, /, /home, C:\Users). Always specify a project subdirectory as the search path.
-    --description                string    可选   Brief description of the command purpose
-    --timeout                    integer   可选   Timeout in milliseconds, default 180000ms (3 minutes)
-    --working_directory          string    可选   Working directory, defaults to current directory
-    --run_in_background          boolean   可选   Run in background (do not wait for completion)
-    --auto_background            boolean   可选   Enable auto-backgrounding on timeout
-    --dangerously_disable_sandbox boolean   可选   Override sandbox mode for this command
-    --confirmed_command          string    可选   Confirmed command for MTP anti-char-loss two-round confirmation (second round only)
-    --argv_hash                  string    可选   Argv hash for MTP anti-char-loss confirmation (second round, format: #xxxxxx)
-
   shell_background_get — Get background shell task status
     --task_id                    string    必填   Task ID
 
   shell_background_list — List all background shell tasks
     (无参数)
 
-  shell_background_output — Get output of a background shell task
+  shell_background_output — Get output of a background shell task. Blocks until the task finishes unless block=false; on timeout returns partial output plus retrieval_status without cancelling the task
     --task_id                    string    必填   Task ID
+    --block                      boolean   可选   Wait for the task to finish before returning (optional, default true)
+    --timeout_ms                 integer   可选   Max wait in milliseconds when block=true (optional, default 30000, max 600000)
 
   shell_background_cancel — Cancel a background shell task
     --task_id                    string    必填   Task ID
+
+  shell_background_extend — Extend the hard-limit deadline of a still-running tool (background task id or pid), so a long build is not killed and restarted
+    --task_id                    string    可选   Background task id (from <tool-expired> / shell_background_list)
+    --pid                        integer   可选   Process id for a foreground command that is still running
+    --extend_minutes             integer   可选   Minutes to extend, default 10
 
   shell_background_kill_all — Force kill ALL running background shell tasks and reclaim memory
     (无参数)
@@ -120,16 +116,6 @@ jcc-tool-shell — shell 工具分组（27 个工具）
 
   mcp_ai_workflow_plan_create_and_execute — Create and execute plans for complex task planning
     --prompt                     string    必填   User task description, AI will create and execute a plan based on this, e.g.: Create a REST API project structure
-
-  repl — Execute code in REPL interactive mode
-    --language                   string    可选   REPL language: csharp/powershell/python (default: csharp)  默认=csharp
-    --code                       string    可选   Code to execute (optional, shows REPL status if not provided)
-    --timeout_seconds            integer   可选   Timeout in seconds (optional, default: 30)  默认=30
-    --action                     string    可选   Action: execute/enable/disable/status (default: execute)  默认=execute
-
-  terminal_capture — Capture terminal screen content snapshot
-    --capture_type               string    可选   Capture type: screen/buffer (default: screen)  默认=screen
-    --max_lines                  integer   可选   Max lines (optional, default: 50)  默认=50
 
   sandbox_enter — Enter a sandbox with the specified isolation type. If the requested type is unavailable, automatically falls back to a lower isolation level. Available types: soft (path redirection), process (OS-level process isolation), docker (container isolation), bubblewrap (Linux namespace isolation).
     --sandboxType                string    必填   Sandbox type: soft, process, docker, or bubblewrap
@@ -157,5 +143,15 @@ jcc-tool-shell — shell 工具分组（27 个工具）
   sandbox_exec_continue — Continue a timed-out sandbox execution. Choose to wait longer or force stop the command.
     --executionId                string    必填   Execution ID from sandbox_exec timeout response
     --action                     string    必填   Action: wait (continue waiting for another timeout period) or stop (force kill the process)
+
+  repl — Execute code in REPL interactive mode
+    --language                   string    可选   REPL language: csharp/powershell/python (default: csharp)  默认=csharp
+    --code                       string    可选   Code to execute (optional, shows REPL status if not provided)
+    --timeout_seconds            integer   可选   Timeout in seconds (optional, default: 30)  默认=30
+    --action                     string    可选   Action: execute/enable/disable/status (default: execute)  默认=execute
+
+  terminal_capture — Capture terminal screen content snapshot
+    --capture_type               string    可选   Capture type: screen/buffer (default: screen)  默认=screen
+    --max_lines                  integer   可选   Max lines (optional, default: 50)  默认=50
 
 描述来源: 现有 [McpTool] / [McpToolParameter] 特性，由本脚本在编译期提取。

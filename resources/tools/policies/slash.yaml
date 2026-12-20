@@ -10,56 +10,56 @@ executables:
 
 tools:
   "/advisor":
-    effect: allow
+    effect: ask
     parameters:
       model:
         effect: allow
   "/agents":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       name:
         effect: allow
   "/assistant":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/buddy":
-    effect: allow
+    effect: ask
     parameters: []
   "/generate":
-    effect: allow
+    effect: ask
     parameters:
       description:
         effect: allow
   "/memory":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/plan":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       description:
         effect: allow
   "/room":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       args:
         effect: allow
   "/switch":
-    effect: allow
+    effect: ask
     parameters:
       target:
         effect: allow
   "/ultraplan":
-    effect: allow
+    effect: ask
     parameters:
       goal:
         effect: allow
@@ -68,97 +68,97 @@ tools:
       execute:
         effect: allow
   "/login":
-    effect: allow
+    effect: ask
     parameters:
       provider:
         effect: allow
       oauth:
         effect: allow
   "/logout":
-    effect: allow
+    effect: ask
     parameters:
       provider:
         effect: allow
   "/oauth-refresh":
-    effect: allow
+    effect: ask
     parameters:
       provider:
         effect: allow
   "/privacy-settings":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       value:
         effect: allow
   "/trust":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/bridge":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/bridge-kick":
-    effect: allow
+    effect: ask
     parameters:
       session-id:
         effect: allow
   "/peers":
-    effect: allow
+    effect: ask
     parameters: []
   "/add-dir":
-    effect: allow
+    effect: ask
     parameters:
       path:
         effect: allow
       remember:
         effect: allow
   "/analyze":
-    effect: allow
+    effect: ask
     parameters:
       code:
         effect: allow
   "/code-index":
-    effect: allow
+    effect: ask
     parameters: []
   "/commit":
-    effect: allow
+    effect: ask
     parameters:
       message:
         effect: allow
   "/diff":
-    effect: allow
+    effect: ask
     parameters:
       scope:
         effect: allow
   "/execute":
-    effect: allow
+    effect: ask
     parameters:
       code:
         effect: allow
   "/files":
-    effect: allow
+    effect: ask
     parameters: []
   "/review":
-    effect: allow
+    effect: ask
     parameters:
       pr_number:
         effect: allow
   "/security-review":
-    effect: allow
+    effect: ask
     parameters: []
   "/worktree":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       options:
         effect: allow
   "/config":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
@@ -167,279 +167,279 @@ tools:
       value:
         effect: allow
   "/doctor":
-    effect: allow
+    effect: ask
     parameters: []
   "/env":
-    effect: allow
+    effect: ask
     parameters:
       filter:
         effect: allow
   "/init":
-    effect: allow
+    effect: ask
     parameters:
       mode:
         effect: allow
   "/permissions":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       args:
         effect: allow
   "/profile":
-    effect: allow
+    effect: ask
     parameters: []
   "/reset-config":
-    effect: allow
+    effect: ask
     parameters:
       scope:
         effect: allow
   "/sandbox-toggle":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/theme":
-    effect: allow
+    effect: ask
     parameters:
       theme:
         effect: allow
   "/vim":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/ask":
-    effect: allow
+    effect: ask
     parameters:
       description:
         effect: allow
   "/context":
-    effect: allow
+    effect: ask
     parameters: []
   "/help":
-    effect: allow
+    effect: ask
     parameters: []
   "/insights":
-    effect: allow
+    effect: ask
     parameters:
       mode:
         effect: allow
   "/release-notes":
-    effect: allow
+    effect: ask
     parameters:
       version:
         effect: allow
   "/stats":
-    effect: allow
+    effect: ask
     parameters:
       scope:
         effect: allow
   "/status":
-    effect: allow
+    effect: ask
     parameters: []
   "/usage":
-    effect: allow
+    effect: ask
     parameters: []
   "/version":
-    effect: allow
+    effect: ask
     parameters: []
   "/falv":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/cost":
-    effect: allow
+    effect: ask
     parameters:
       scope:
         effect: allow
   "/effort":
-    effect: allow
+    effect: ask
     parameters:
       level:
         effect: allow
   "/extra-usage":
-    effect: allow
+    effect: ask
     parameters: []
   "/fast":
-    effect: allow
+    effect: ask
     parameters:
       state:
         effect: allow
   "/model":
-    effect: allow
+    effect: ask
     parameters:
       model_id:
         effect: allow
   "/rate-limit-options":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/sampling":
-    effect: allow
+    effect: ask
     parameters:
       temperature:
         effect: allow
       maxTokens:
         effect: allow
   "/thinkback":
-    effect: allow
+    effect: ask
     parameters:
       count:
         effect: allow
   "/vendor":
-    effect: allow
+    effect: ask
     parameters:
       name:
         effect: allow
   "/simple":
-    effect: allow
+    effect: ask
     parameters: []
   "/chrome":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/desktop":
-    effect: allow
+    effect: ask
     parameters: []
   "/ide":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       file_path:
         effect: allow
   "/mobile":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/brief":
-    effect: allow
+    effect: ask
     parameters:
       state:
         effect: allow
   "/clear":
-    effect: allow
+    effect: ask
     parameters: []
   "/compact":
-    effect: allow
+    effect: ask
     parameters:
       instructions:
         effect: allow
   "/exit":
-    effect: allow
+    effect: ask
     parameters: []
   "/fork":
-    effect: allow
+    effect: ask
     parameters:
       name:
         effect: allow
   "/history":
-    effect: allow
+    effect: ask
     parameters: []
   "/rename":
-    effect: allow
+    effect: ask
     parameters:
       new_name:
         effect: allow
   "/resume":
-    effect: allow
+    effect: ask
     parameters:
       session-id:
         effect: allow
   "/rewind":
-    effect: allow
+    effect: ask
     parameters:
       target:
         effect: allow
   "/session":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       id:
         effect: allow
   "/btw":
-    effect: allow
+    effect: ask
     parameters:
       question:
         effect: allow
   "/feedback":
-    effect: allow
+    effect: ask
     parameters:
       feedback:
         effect: allow
   "/share":
-    effect: allow
+    effect: ask
     parameters: []
   "/stickers":
-    effect: allow
+    effect: ask
     parameters: []
   "/voice":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/copy":
-    effect: allow
+    effect: ask
     parameters:
       target:
         effect: allow
   "/debuglog":
-    effect: allow
+    effect: ask
     parameters:
       flags:
         effect: allow
   "/diag":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       name:
         effect: allow
   "/export":
-    effect: allow
+    effect: ask
     parameters:
       target:
         effect: allow
   "/heapdump":
-    effect: allow
+    effect: ask
     parameters: []
   "/statusline":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       template:
         effect: allow
   "/summary":
-    effect: allow
+    effect: ask
     parameters: []
   "/tag":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       tag_name:
         effect: allow
   "/upgrade":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/workflows":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       name:
         effect: allow
   "/goal":
-    effect: allow
+    effect: ask
     parameters:
       subcommand:
         effect: allow
@@ -452,51 +452,51 @@ tools:
       cron:
         effect: allow
   "/proactive":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/tasks":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
   "/hooks":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       args:
         effect: allow
   "/install":
-    effect: allow
+    effect: ask
     parameters:
       package:
         effect: allow
   "/install-github-app":
-    effect: allow
+    effect: ask
     parameters: []
   "/mcp":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       args:
         effect: allow
   "/plugin":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       name:
         effect: allow
   "/skills":
-    effect: allow
+    effect: ask
     parameters:
       action:
         effect: allow
       skill-name:
         effect: allow
   "/tools":
-    effect: allow
+    effect: ask
     parameters: []

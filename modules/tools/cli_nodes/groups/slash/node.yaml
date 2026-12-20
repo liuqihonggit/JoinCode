@@ -1,5 +1,6 @@
 # 由 generate_slash_cli_node.py 从现有 [ChatCommand] / [ChatCommandArg] 特性生成
 id: slash
+tier: secondary
 name: jcc-tool-slash
 summary: "斜杠命令节点 — 97 个命令，15 个分类；配置顾问模型; 查看和管理代理; 长期助手模式"
 category: slash
@@ -9,223 +10,331 @@ tool_count: 97
 local_tool_count: 4
 parameters: []
 tools:
-  - id: add-dir
+  - id: add_dir
     mode: host
+    description: "添加额外的工作目录"
+    aliases: [add-dir]
   - id: advisor
     mode: host
+    description: "配置顾问模型"
   - id: agents
     mode: host
+    description: "查看和管理代理"
     aliases: [agent]
   - id: analyze
     mode: host
+    description: "分析代码"
   - id: ask
     mode: host
+    description: "需求澄清模式 — AI 多轮提问帮你明确需求"
     aliases: ["??"]
   - id: assistant
     mode: host
+    description: "长期助手模式"
   - id: bridge
     mode: host
+    description: "Bridge 远程控制管理"
     aliases: [rc]
-  - id: bridge-kick
+  - id: bridge_kick
     mode: host
+    description: "断开指定Bridge连接"
+    aliases: [bridge-kick]
   - id: brief
     mode: host
+    description: "切换简要消息模式"
   - id: btw
     mode: host
+    description: "快速向 AI 提一个侧边问题"
   - id: buddy
     mode: host
+    description: "查看你的伙伴精灵"
   - id: chrome
     mode: host
+    description: "Chrome 浏览器集成"
   - id: clear
     mode: host
+    description: "清空聊天历史并释放上下文"
     aliases: [reset, new, cls]
-  - id: code-index
+  - id: code_index
     mode: host
+    description: "构建或重建代码索引（符号/调用/依赖图）"
+    aliases: [code-index]
   - id: commit
     mode: host
+    description: "创建 Git 提交"
   - id: compact
     mode: host
+    description: "压缩对话上下文以节省 Token，可选自定义摘要指令"
     aliases: [comp]
   - id: config
     mode: host
+    description: "管理配置设置"
   - id: context
     mode: host
+    description: "显示当前会话上下文统计"
   - id: copy
     mode: host
+    description: "复制最近的 AI 回复到剪贴板（/copy N 复制第N条）"
   - id: cost
     mode: host
+    description: "显示使用成本统计"
   - id: debuglog
     mode: host
+    description: "显示运行流程全貌（初始化|警告|错误|日志|系统提示词）"
   - id: desktop
     mode: host
+    description: "将会话转移到桌面应用"
     aliases: [app]
   - id: diag
     mode: host
+    description: "查看崩溃快照和诊断信息"
   - id: diff
     mode: host
+    description: "查看未提交变更与逐轮差异"
   - id: doctor
     mode: host
+    description: "诊断环境配置和依赖"
     aliases: [dr]
   - id: effort
     mode: host
+    description: "调整推理力度"
   - id: env
     mode: local
+    description: "显示环境变量"
   - id: execute
     mode: host
+    description: "在沙箱中编译并执行 C# 代码"
   - id: exit
     mode: host
+    description: "退出程序"
     aliases: [x]
   - id: export
     mode: host
-  - id: extra-usage
+    description: "导出对话到文件或剪贴板"
+  - id: extra_usage
     mode: host
+    description: "查看额外用量信息"
+    aliases: [extra-usage]
   - id: falv
     mode: host
+    description: "结构化推理引擎（假定→验证→事实）"
   - id: fast
     mode: host
+    description: "切换快速模式（使用更小/更快的模型）"
   - id: feedback
     mode: host
+    description: "提交反馈"
     aliases: [bug]
   - id: files
     mode: host
+    description: "列出当前上下文中的文件"
   - id: fork
     mode: host
+    description: "创建当前对话的分支"
   - id: generate
     mode: host
+    description: "生成代码"
   - id: goal
     mode: host
+    description: "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）"
   - id: heapdump
     mode: local
+    description: "生成堆转储用于诊断"
   - id: help
     mode: local
+    description: "显示常用命令、搜索关键词或查看命令帮助"
     aliases: ["?"]
   - id: history
     mode: host
+    description: "查看聊天历史"
     aliases: [hist]
   - id: hooks
     mode: host
+    description: "管理 Hook 配置"
   - id: ide
     mode: host
+    description: "IDE 集成管理"
   - id: init
     mode: host
+    description: "AI驱动初始化项目配置文件"
   - id: insights
     mode: host
+    description: "AI生成会话洞察分析"
   - id: install
     mode: host
-  - id: install-github-app
+    description: "让 AI 执行安装任务"
+  - id: install_github_app
     mode: host
+    description: "设置 JoinCode GitHub Actions 工作流"
+    aliases: [install-github-app]
   - id: login
     mode: host
+    description: "登录到 AI 服务"
   - id: logout
     mode: host
+    description: "登出 AI 服务"
   - id: mcp
     mode: host
+    description: "管理 MCP 服务器"
   - id: memory
     mode: host
+    description: "编辑记忆文件"
     aliases: [mem]
   - id: mobile
     mode: host
+    description: "移动端连接"
     aliases: [ios, android]
   - id: model
     mode: host
-  - id: oauth-refresh
+    description: "切换或查看模型"
+  - id: oauth_refresh
     mode: host
+    description: "刷新 OAuth Token"
+    aliases: [oauth-refresh]
   - id: peers
     mode: host
+    description: "列出对等节点"
     aliases: [remote]
   - id: permissions
     mode: host
+    description: "管理权限规则和工作区目录"
     aliases: [perm]
   - id: plan
     mode: host
+    description: "计划模式管理"
   - id: plugin
     mode: host
+    description: "管理插件"
     aliases: [plugins, marketplace]
-  - id: privacy-settings
+  - id: privacy_settings
     mode: host
+    description: "管理隐私设置"
+    aliases: [privacy-settings]
   - id: proactive
     mode: host
+    description: "主动执行模式"
   - id: profile
     mode: host
-  - id: rate-limit-options
+    description: "查看或切换运行时配置档"
+  - id: rate_limit_options
     mode: host
-  - id: release-notes
+    description: "配置速率限制选项"
+    aliases: [rate-limit-options]
+  - id: release_notes
     mode: host
+    description: "查看版本发布说明"
+    aliases: [release-notes]
   - id: rename
     mode: host
-  - id: reset-config
+    description: "重命名当前会话"
+  - id: reset_config
     mode: host
+    description: "重置配置文件到默认状态（需确认；非交互加 --yes）"
+    aliases: [reset-config]
   - id: resume
     mode: host
+    description: "恢复之前的会话"
     aliases: [continue]
   - id: review
     mode: host
+    description: "审查 Pull Request 或代码变更"
   - id: rewind
     mode: host
+    description: "恢复代码和/或对话到之前的状态"
     aliases: [checkpoint]
   - id: room
     mode: host
+    description: "多模型聊天室：开场 / 发言 / 看记录 / 看账单 / 管额度"
     aliases: [chatroom, cr]
   - id: sampling
     mode: host
-  - id: sandbox-toggle
+    description: "查看或设置采样参数（温度/最大Token）"
+  - id: sandbox_toggle
     mode: host
-    aliases: [sandbox]
-  - id: security-review
+    description: "切换沙箱模式"
+    aliases: [sandbox-toggle, sandbox]
+  - id: security_review
     mode: host
+    description: "对当前分支变更进行安全审查"
+    aliases: [security-review]
   - id: session
     mode: host
+    description: "管理历史会话"
     aliases: [sessions]
   - id: share
     mode: host
+    description: "生成可分享的对话内容"
   - id: simple
     mode: host
+    description: "切换精简模式"
   - id: skills
     mode: host
+    description: "查看可用技能（自定义命令）"
   - id: stats
     mode: host
+    description: "查看会话统计"
     aliases: [stat]
   - id: status
     mode: host
+    description: "显示版本、模型、账户、API连接和工具状态"
   - id: statusline
     mode: host
+    description: "切换状态栏显示"
   - id: stickers
     mode: host
+    description: "获取贴纸"
   - id: summary
     mode: host
+    description: "显示当前会话摘要"
   - id: switch
     mode: host
+    description: "切换查看指定子代理输出"
   - id: tag
     mode: host
+    description: "为当前会话添加或管理标签"
   - id: tasks
     mode: host
+    description: "列出和管理后台任务"
     aliases: [task, bashes]
   - id: theme
     mode: host
+    description: "切换控制台主题"
     aliases: [color]
   - id: thinkback
     mode: host
+    description: "回放 AI 的思考过程"
   - id: tools
     mode: host
+    description: "显示可用工具列表（/tools <关键词> 过滤）"
   - id: trust
     mode: host
+    description: "管理工作区信任目录"
   - id: ultraplan
     mode: host
+    description: "超级计划模式：深度规划+执行"
     aliases: [up]
   - id: upgrade
     mode: host
+    description: "检查并执行自升级"
   - id: usage
     mode: host
+    description: "查看速率限制用量"
     aliases: [rate-limit]
   - id: vendor
     mode: host
+    description: "查看或切换 LLM 供应商"
   - id: version
     mode: local
+    description: "显示版本信息"
   - id: vim
     mode: host
+    description: "切换 Vim 输入模式（无参数时切换）"
   - id: voice
     mode: host
+    description: "切换语音输入模式"
   - id: workflows
     mode: host
+    description: "管理工作流"
   - id: worktree
     mode: host
+    description: "管理智能体 Git Worktree"

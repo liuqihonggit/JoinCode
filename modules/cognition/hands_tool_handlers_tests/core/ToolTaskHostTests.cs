@@ -198,6 +198,60 @@ public sealed class ToolTaskHostTests {
     }
 
     [Fact]
+    public async Task CancelByAgent_CancelsOnlyOwnedRunningTasks_AndFiltersListByAgent() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var startedA = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startedB = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var doomed = host.Start(
+            new ToolTaskStartOptions("shell_bash", "shell", "session-a", OwnerAgentId: "agent-a", Bot: "code"),
+            async cancellationToken => {
+                startedA.TrySetResult(true);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return Text("不应到达");
+            });
+        var survivor = host.Start(
+            new ToolTaskStartOptions("shell_bash", "shell", "session-a", OwnerAgentId: "agent-b", Bot: "explore"),
+            async cancellationToken => {
+                startedB.TrySetResult(true);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return Text("不应到达");
+            });
+        await Task.WhenAll(startedA.Task, startedB.Task);
+
+        var ownedSnapshot = Assert.IsType<ToolTaskSnapshot>(host.TryGet(doomed.TaskId));
+        Assert.Equal("agent-a", ownedSnapshot.OwnerAgentId);
+        Assert.Equal("code", ownedSnapshot.Bot);
+        Assert.Equal(2, host.List("session-a").Count);
+        Assert.Single(host.List(agentId: "agent-a"));
+        Assert.Single(host.List("session-a", "agent-b"));
+
+        Assert.Equal(1, host.CancelByAgent("agent-a"));
+        Assert.Equal(0, host.CancelByAgent("agent-a"));
+        _ = await doomed.Completion;
+
+        // 被释放 bot 的条目清表；其它 bot 同会话的任务不受影响。
+        Assert.Null(host.TryGet(doomed.TaskId));
+        Assert.Empty(host.List(agentId: "agent-a"));
+        Assert.Single(host.List(agentId: "agent-b"));
+        Assert.Equal(ToolTaskStatus.Running, host.TryGet(survivor.TaskId)!.Status);
+        Assert.True(host.TryCancel(survivor.TaskId));
+        _ = await survivor.Completion;
+    }
+
+    [Fact]
+    public async Task CancelByAgent_SkipsTerminalEntriesButStillRemovesThem() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var completed = host.Start(
+            new ToolTaskStartOptions("read_file", "file", "session-a", OwnerAgentId: "agent-a", Bot: "code"),
+            _ => Task.FromResult(Text("done")));
+        await completed.Completion;
+
+        Assert.Equal(0, host.CancelByAgent("agent-a"));
+        Assert.Null(host.TryGet(completed.TaskId));
+        Assert.Empty(host.List(agentId: "agent-a"));
+    }
+
+    [Fact]
     public async Task TryRestart_RunningTask_CancelsOldAndStartsNewAttempt() {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
         var attempts = 0;

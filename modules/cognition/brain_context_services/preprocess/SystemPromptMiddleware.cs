@@ -38,15 +38,22 @@ public sealed partial class SystemPromptMiddleware : ServiceEntity, IPreparePrep
         // 全开时 EnabledIds 返回 13 个组本身，不是空集 —— 空集在段落里会被读成「一组都没有」。
         var enabledGroups = JoinCode.Abstractions.Composition.Profile.ToolGroupDeclaration.EnabledIds(_profileManager.Current);
         var agent = SubAgentContext.Current;
-        var domain = agent is null || (!agent.AllowedTools.Any() && !agent.DeniedTools.Any())
+        // DSG068：子代理工具域必须扣除 46 个 ctl 工具（即使其自身 Allowed/Denied 都为空）。
+        var deniedTools = agent is null
+            ? []
+            : agent.IsSubAgent
+                ? JoinCode.Abstractions.Tools.ToolPermissionsManifest.LoadDefault().MergeSubAgentDenied(agent.DeniedTools)
+                : [.. agent.DeniedTools];
+        var allowedTools = agent is null ? [] : agent.AllowedTools.ToArray();
+        var domain = agent is null || (allowedTools.Length == 0 && deniedTools.Count == 0)
             ? null
             : new CliToolScopeSnapshot {
-                AllowedTools = [.. agent.AllowedTools],
-                DeniedTools = [.. agent.DeniedTools]
+                AllowedTools = [.. allowedTools],
+                DeniedTools = [.. deniedTools]
             };
         Diag.WriteLine($"[PROMPT-GROUP] profile={_profileManager.Current.Name} 启用工具组 {enabledGroups.Count} 个"
             + $" agent={agent?.AgentId ?? "-"} 工具域裁剪={(domain is null ? "off" : $"on allowed={domain.AllowedTools.Count} denied={domain.DeniedTools.Count}")}");
-        using var toolGroupScope = PromptToolGroupScope.Enter(enabledGroups, domain);
+        using var toolGroupScope = PromptToolGroupScope.Enter(enabledGroups, domain, _profileManager.Current.Name);
 
         await using var builder = new SystemPromptBuilder();
         builder.AddSections(allSections);

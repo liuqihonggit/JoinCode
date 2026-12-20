@@ -89,6 +89,8 @@ internal sealed class TeammateLoopRunner {
             Variant = ExecutorVariant.Teammate,
             Task = definition.Task,
             ParentAgentId = _subAgentContextAccessor.Current?.AgentId,
+            // DSG068：teammate 属于子代理，ctl 控制面工具一律 deny。
+            DeniedTools = JoinCode.Abstractions.Tools.ToolPermissionsManifest.LoadDefault().MergeSubAgentDenied([]),
             SessionId = definition.ParentSessionId ?? _subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId,
             TeamId = definition.TeamId,
             SubagentName = state.TeammateMeta.AgentName,

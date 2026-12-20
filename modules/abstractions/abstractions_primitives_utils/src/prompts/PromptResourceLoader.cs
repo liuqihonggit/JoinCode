@@ -62,16 +62,21 @@ public static partial class PromptResourceLoader {
                 $"处置: 修正 {JccEnvVar.PromptExternalDir.ToValue()}，或删除该环境变量以只用内嵌提示词。");
         }
 
-        var files = Directory
+        var allFiles = Directory
             .EnumerateFiles(directory, "*" + Extension, SearchOption.AllDirectories)
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToList();
 
-        if (files.Count == 0) {
+        if (allFiles.Count == 0) {
             throw new InvalidOperationException(
                 $"[PROMPT-DIR-EMPTY] 外部提示词目录里没有任何 {Extension} 文件: {directory}。" +
                 "处置: 放入提示词文件，或删除该环境变量。");
         }
+
+        // DSG069：bots/ 子目录由 BotPromptCatalog 单独加载成独立目录，不混入 section/template 解析。
+        var files = allFiles.Where(path => !IsUnderBotsDirectory(directory, path)).ToList();
+        if (files.Count == 0)
+            return Load(assembly);
 
         var sources = files
             .Select(path => new PromptResourceSource(path, File.ReadAllText(path)))
@@ -122,6 +127,13 @@ public static partial class PromptResourceLoader {
 
         var frozen = map.ToFrozenDictionary(StringComparer.Ordinal);
         return new PromptResourceCatalog(frozen);
+    }
+
+    private static bool IsUnderBotsDirectory(string root, string path) {
+        var relative = System.IO.Path.GetRelativePath(root, path);
+        var separator = relative.IndexOfAny([System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar]);
+        if (separator <= 0) return false;
+        return string.Equals(relative[..separator], "bots", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>从内嵌资源名解析出提示词名；非提示词前缀返回 <see langword="null"/>。</summary>

@@ -109,13 +109,20 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
     /// <para>null/空 也视为继承父级(隐式 inherit,与 JoinCode 默认 'inherit' 语义一致)</para>
     /// <para>Bedrock 跨区域前缀继承: 若父模型有区域前缀且 provider 是 Bedrock,子代理模型继承相同前缀</para>
     /// </summary>
-    private string? ResolveSubagentModel(UnifiedSpawnContext context) {
+    private string? ResolveSubagentModel(UnifiedSpawnContext context) =>
+        ResolveSubagentModel(context, _subAgentContextAccessor, _modelConfigLoader);
+
+    /// <summary>
+    /// 解析子代理最终生效模型（DSG069 共享给 PromptBuildingMiddleware，确保提示词选择与实际生效模型一致）。
+    /// </summary>
+    internal static string? ResolveSubagentModel(
+        UnifiedSpawnContext context, ISubAgentContextAccessor? subAgentContextAccessor, IModelConfigLoader? modelConfigLoader) {
         var envModel = Environment.GetEnvironmentVariable(JccEnvVar.SubagentModel.ToValue());
         if (!string.IsNullOrEmpty(envModel))
             return envModel;
 
-        var parentModel = GetParentModel();
-        var (parentRegionPrefix, isBedrockProvider) = AnalyzeParentProvider(parentModel);
+        var parentModel = subAgentContextAccessor?.Current?.CacheSafeParams?.ModelId;
+        var (parentRegionPrefix, isBedrockProvider) = AnalyzeParentProvider(parentModel, modelConfigLoader);
 
         return SubAgentModelResolver.ResolveModelWithBedrock(
             context.SpawnOptions?.Model,
@@ -126,18 +133,12 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
     }
 
     /// <summary>
-    /// 获取父线程(主代理)模型 ID — 从 SubAgentContext.CacheSafeParams.ModelId 读取
-    /// </summary>
-    private string? GetParentModel() {
-        return _subAgentContextAccessor.Current?.CacheSafeParams?.ModelId;
-    }
-
-    /// <summary>
     /// 分析父模型对应的 provider — 提取 Bedrock 区域前缀并判断是否是 Bedrock
     /// <para>对齐 TS 原版 getBedrockRegionPrefix(parentModel) + getAPIProvider() === 'bedrock'</para>
     /// <para>无 IModelConfigLoader 或父模型未识别 provider 时,isBedrockProvider=false(不应用前缀)</para>
     /// </summary>
-    private (string? parentRegionPrefix, bool isBedrockProvider) AnalyzeParentProvider(string? parentModel) {
+    private static (string? parentRegionPrefix, bool isBedrockProvider) AnalyzeParentProvider(
+        string? parentModel, IModelConfigLoader? modelConfigLoader) {
         if (string.IsNullOrEmpty(parentModel))
             return (null, false);
 
@@ -145,10 +146,10 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
         if (parentRegionPrefix is null)
             return (null, false);
 
-        if (_modelConfigLoader is null)
+        if (modelConfigLoader is null)
             return (parentRegionPrefix, false);
 
-        var providerName = _modelConfigLoader.FindProviderByModelId(parentModel);
+        var providerName = modelConfigLoader.FindProviderByModelId(parentModel);
         if (string.IsNullOrEmpty(providerName))
             return (parentRegionPrefix, false);
 

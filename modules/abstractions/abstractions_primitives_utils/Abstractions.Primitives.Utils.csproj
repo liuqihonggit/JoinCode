@@ -26,6 +26,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/templates/**/*.yml" LogicalName="JoinCode.Prompts.Templates.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/sections/**/*.yml" LogicalName="JoinCode.Prompts.Sections.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/dtot/**/*.yml" LogicalName="JoinCode.Prompts.DTot.%(Filename)%(Extension)" />
+    <!-- Bot×Model 首次提示词（DSG069）— 一 bot 一文件，文件名=bot key，全局兜底 _default.yml -->
+    <EmbeddedResource Include="$(RepoRoot)resources/prompts/bots/**/*.yml" LogicalName="JoinCode.Prompts.Bots.%(Filename)%(Extension)" />
     <!-- MCP 工具返回的提示词（PromptTemplates）同样属于模板类，复用 Templates 前缀 -->
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/mcp/**/*.yml" LogicalName="JoinCode.Prompts.Templates.%(Filename)%(Extension)" />
     <!-- guard 命令目录规则数据（只读命令/Git 子命令/内部路径模式） -->

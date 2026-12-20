@@ -5,21 +5,26 @@ namespace Core.Agents;
 /// </summary>
 public sealed partial class AgentPromptBuilder : ServiceEntity, JoinCode.Abstractions.Interfaces.IAgentPromptBuilder {
 
-    private const string SubAgentSystemMessageTemplate = "你是一个专业的助手，正在执行以下任务: {0}";
-
     /// <summary>
     /// 构造 AgentPromptBuilder 实例，注入定义提供者、子代理上下文访问器、服务提供者及日志器
     /// </summary>
-    public AgentPromptBuilder(JoinCode.Abstractions.Interfaces.IAgentDefinitionProvider definitionProvider, ISubAgentContextAccessor subAgentContextAccessor, IServiceProvider? serviceProvider = null, ILogger<AgentPromptBuilder>? logger = null) {
+    public AgentPromptBuilder(
+        JoinCode.Abstractions.Interfaces.IAgentDefinitionProvider definitionProvider,
+        ISubAgentContextAccessor subAgentContextAccessor,
+        IServiceProvider? serviceProvider = null,
+        ILogger<AgentPromptBuilder>? logger = null,
+        BotPromptCatalog? botPromptCatalog = null) {
         _definitionProvider = definitionProvider;
         _subAgentContextAccessor = subAgentContextAccessor;
         _serviceProvider = serviceProvider;
         _logger = logger;
+        _botPromptCatalog = botPromptCatalog ?? BotPromptCatalog.Default;
     }
     private readonly JoinCode.Abstractions.Interfaces.IAgentDefinitionProvider _definitionProvider;
     private readonly IServiceProvider? _serviceProvider;
     private readonly ILogger<AgentPromptBuilder>? _logger;
     private readonly ISubAgentContextAccessor _subAgentContextAccessor;
+    private readonly BotPromptCatalog _botPromptCatalog;
 
     /// <summary>
     /// 延迟解析 ITeammateInitService，打破循环依赖：
@@ -35,12 +40,14 @@ public sealed partial class AgentPromptBuilder : ServiceEntity, JoinCode.Abstrac
     /// <param name="task">任务描述</param>
     /// <param name="context">上下文信息列表（可选）</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="model">生效模型键（DSG069 Bot×Model 提示词匹配；null 表示只取 bot default）</param>
     /// <returns>组装后的系统提示词</returns>
     public async Task<string> BuildSystemPromptAsync(
         string? agentType,
         string task,
         IReadOnlyList<string>? context = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default,
+        string? model = null) {
         JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition? definition = null;
         if (!string.IsNullOrWhiteSpace(agentType)) {
             var role = AgentRole.Executor;
@@ -49,12 +56,7 @@ public sealed partial class AgentPromptBuilder : ServiceEntity, JoinCode.Abstrac
         }
 
         var sb = new StringBuilder();
-
-        if (definition?.SystemPrompt is not null) {
-            sb.AppendLine(definition.SystemPrompt);
-        } else {
-            sb.AppendLine(string.Format(SubAgentSystemMessageTemplate, task));
-        }
+        sb.AppendLine(ResolveFirstPrompt(definition, agentType, task, model));
 
         if (!string.IsNullOrWhiteSpace(definition?.DisplayId)) {
             sb.AppendLine();
@@ -100,6 +102,19 @@ public sealed partial class AgentPromptBuilder : ServiceEntity, JoinCode.Abstrac
     }
 
     /// <summary>
+    /// 解析首段系统提示词（DSG069）：bot 专属 YAML（bot+model / bot default）优先；
+    /// 未知 bot 有定义自带 SystemPrompt 时保留旧行为；其余回退全局 _default.yml（global model / global default）。
+    /// </summary>
+    private string ResolveFirstPrompt(
+        JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition? definition,
+        string? agentType, string task, string? model) {
+        var botPrompt = _botPromptCatalog.Resolve(agentType, model);
+        if (botPrompt.IsBotSpecific || string.IsNullOrWhiteSpace(definition?.SystemPrompt))
+            return BotPromptCatalog.Render(botPrompt.Prompt, task, agentType, model);
+        return definition.SystemPrompt;
+    }
+
+    /// <summary>
     /// 追加团队上下文到提示词（提取以扁平化嵌套）
     /// </summary>
     private async Task AppendTeamContextAsync(StringBuilder sb, CancellationToken cancellationToken) {
@@ -123,13 +138,20 @@ public sealed partial class AgentPromptBuilder : ServiceEntity, JoinCode.Abstrac
     /// 带运行时上下文的系统提示词构建 — 注入当前 MCP/skills/settings
     /// <para>对齐 TS 原版 getSystemPrompt({ toolUseContext }) 闭包模式</para>
     /// </summary>
+    /// <param name="agentType">代理类型标识（可选）</param>
+    /// <param name="task">任务描述</param>
+    /// <param name="context">上下文信息列表（可选）</param>
+    /// <param name="promptContext">运行时提示词上下文(当前 MCP/skills/settings)</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="model">生效模型键（DSG069 Bot×Model 提示词匹配；null 表示只取 bot default）</param>
     public async Task<string> BuildSystemPromptAsync(
         string? agentType,
         string task,
         IReadOnlyList<string>? context,
         AgentPromptContext? promptContext,
-        CancellationToken cancellationToken = default) {
-        var basePrompt = await BuildSystemPromptAsync(agentType, task, context, cancellationToken).ConfigureAwait(false);
+        CancellationToken cancellationToken = default,
+        string? model = null) {
+        var basePrompt = await BuildSystemPromptAsync(agentType, task, context, cancellationToken, model).ConfigureAwait(false);
 
         if (promptContext is null)
             return basePrompt;

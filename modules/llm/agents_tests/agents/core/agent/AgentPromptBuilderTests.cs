@@ -92,8 +92,61 @@ public sealed class AgentPromptBuilderTests {
         result.Should().NotContain("critical");
     }
 
+    [Fact]
+    public async Task BuildSystemPromptAsync_KnownBot_UsesYamlDefaultPrompt() {
+        await using var builder = CreateBuilder();
+
+        var result = await builder.BuildSystemPromptAsync(
+            ExecutorVariant.Code.ToValue(), "修复登录接口", null);
+
+        result.Should().Contain("代码执行子代理");
+        result.Should().Contain("修复登录接口");
+        result.Should().NotContain("你是一个专业的助手");
+    }
+
+    [Fact]
+    public async Task BuildSystemPromptAsync_ModelDictionaryHit_UsesModelSpecificPrompt() {
+        var catalog = BotPromptCatalog.Load(externalSources: [
+            new PromptResourceSource("code.yml", """
+                schema_version: 1
+                bot: code
+                description: 代码 bot
+                default: |-
+                  CODE_DEFAULT {{task}}
+                models:
+                  gpt-5: MODEL_SPECIFIC {{model}} {{task}}
+                """)
+        ]);
+        await using var builder = CreateBuilder(botPromptCatalog: catalog);
+
+        var matched = await builder.BuildSystemPromptAsync(
+            ExecutorVariant.Code.ToValue(), "修复登录", null, model: "gpt-5");
+        var fallback = await builder.BuildSystemPromptAsync(
+            ExecutorVariant.Code.ToValue(), "修复登录", null, model: "claude-sonnet-4-5");
+
+        matched.Should().Contain("MODEL_SPECIFIC gpt-5 修复登录");
+        matched.Should().NotContain("CODE_DEFAULT");
+        fallback.Should().Contain("CODE_DEFAULT 修复登录");
+    }
+
+    [Fact]
+    public async Task BuildSystemPromptAsync_UnknownBot_UsesDefinitionSystemPrompt() {
+        var definition = new JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition {
+            Role = AgentRole.Executor,
+            Variant = ExecutorVariant.Code,
+            WhenToUse = "custom",
+            SystemPrompt = "CUSTOM_DEFINITION_PROMPT",
+        };
+        await using var builder = CreateBuilder(definition);
+
+        var result = await builder.BuildSystemPromptAsync("custom_unknown_bot", "任务", null);
+
+        result.Should().Contain("CUSTOM_DEFINITION_PROMPT");
+    }
+
     private static AgentPromptBuilder CreateBuilder(
-        JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition? definition = null) {
+        JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition? definition = null,
+        BotPromptCatalog? botPromptCatalog = null) {
         var definitionProviderMock = new Mock<IAgentDefinitionProvider>();
         definitionProviderMock
             .Setup(x => x.GetAgentDefinitionsAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
@@ -106,6 +159,7 @@ public sealed class AgentPromptBuilderTests {
 
         return new AgentPromptBuilder(
             definitionProviderMock.Object,
-            contextAccessorMock.Object);
+            contextAccessorMock.Object,
+            botPromptCatalog: botPromptCatalog);
     }
 }

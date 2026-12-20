@@ -102,7 +102,7 @@
 | `UserRuntimeMacrosDirectory` | 用户级运行时宏文件目录: ~/.jcc/runtime/macros/（ADR 0055） | `Path.Combine(UserRuntimeDirectory, "macros")` |
 | `UserRuntimePerfLogPath` | 用户级运行时性能埋点日志: ~/.jcc/runtime/perf.log（ADR 0055） | `Path.Combine(UserRuntimeDirectory, "perf.log")` |
 | `AnalyticsDirectory` | 用户级遥测分析目录: ~/.jcc/analytics/ — 遥测事件 JSONL 文件（ADR 0055） | `Path.Combine(JccDirectory, "analytics")` |
-| `ProjectJccDirectory` | 项目级 .jcc 目录: {cwd}/.jcc/ | `Path.Combine(Environment.CurrentDirectory, AppDataFolder)` |
+| `ProjectJccDirectory` | 项目级 .jcc 目录: {cwd}/.jcc/ | `Path.Combine(Environment.CurrentDirectory, ProjectConfigFolderName)` |
 | `WorkflowStatesDirectory` | 项目级工作流状态目录: {cwd}/.jcc/workflow-states/ | `Path.Combine(ProjectJccDirectory, "workflow-states")` |
 | `RuntimeTasksDirectory` | 项目级运行时任务目录: {cwd}/.jcc/runtime-tasks/ | `Path.Combine(ProjectJccDirectory, "runtime-tasks")` |
 | `GoalStateDirectory` | 项目级目标状态目录: {cwd}/.jcc/goal-state/ | `Path.Combine(ProjectJccDirectory, "goal-state")` |

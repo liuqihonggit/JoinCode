@@ -246,7 +246,9 @@ public sealed record AppDataPaths(
     // === 项目级路径 ({cwd}/.jcc/) — 项目隔离、随项目走 ===
 
     /// <summary>项目级 .jcc 目录: {cwd}/.jcc/</summary>
-    public string ProjectJccDirectory => Path.Combine(Environment.CurrentDirectory, AppDataFolder);
+    // 项目级目录固定 .jcc（ProjectConfigFolderName）：AppDataFolder 允许被 JCC_APP_DATA_FOLDER 设成绝对路径，
+    // 拼到 cwd 下会把 workflow-states/plans/worktrees 等项目状态写进用户数据目录（DSG070 根收敛）
+    public string ProjectJccDirectory => Path.Combine(Environment.CurrentDirectory, ProjectConfigFolderName);
 
     /// <summary>项目级工作流状态目录: {cwd}/.jcc/workflow-states/</summary>
     public string WorkflowStatesDirectory => Path.Combine(ProjectJccDirectory, "workflow-states");

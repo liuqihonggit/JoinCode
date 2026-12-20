@@ -103,6 +103,33 @@ public sealed class SettingsSelfCheckTests : IDisposable {
         report.Items.Should().Contain(i => i.Code == "auth-empty-values" && i.Message.Contains("1 个空凭据项"));
     }
 
+    [Fact]
+    [Trait("Category", "Deterministic")]
+    public async Task RunAsync_UnregisteredEntry_WarnsAndGeneratesReadmeMap() {
+        Write("settings.yml", "current:\n  profile: p1\nvendor:\n  p1:\n    model: m1\n");
+        Write(Path.Combine("mystery-dir", "note.txt"), "leftover");
+
+        var report = await SettingsSelfCheck.RunAsync(_fs);
+
+        report.IsHealthy.Should().BeTrue("未登记条目只是警告，不阻塞");
+        report.Items.Should().Contain(i => i.Code == "unregistered-entry:mystery-dir/" && i.Level == SettingsCheckLevel.Warning);
+        var readme = await _fs.ReadAllTextAsync(Path.Combine(_dir, "README.md"), CancellationToken.None);
+        readme.Should().Contain(ConfigSurfaceDocumenter.Marker)
+            .And.Contain("顶层条目表").And.Contain("`settings.yml`").And.Contain("`kvstore/`");
+    }
+
+    [Fact]
+    [Trait("Category", "Deterministic")]
+    public async Task RunAsync_UserAuthoredReadme_IsNotOverwritten() {
+        Write("settings.yml", "current:\n  profile: p1\nvendor:\n  p1:\n    model: m1\n");
+        Write("README.md", "# 我的笔记\n不要覆盖\n");
+
+        await SettingsSelfCheck.RunAsync(_fs);
+
+        var readme = await _fs.ReadAllTextAsync(Path.Combine(_dir, "README.md"), CancellationToken.None);
+        readme.Should().Be("# 我的笔记\n不要覆盖\n");
+    }
+
     private void Write(string relativePath, string text) {
         var full = Path.Combine(_dir, relativePath);
         _fs.CreateDirectory(Path.GetDirectoryName(full)!);

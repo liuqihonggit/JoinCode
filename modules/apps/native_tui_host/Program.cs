@@ -264,6 +264,12 @@ public static class Program {
         }
         ConfigureConsoleEncoding();
         using var raw = (Environment.GetEnvironmentVariable(JccEnvVar.ForceTty.ToValue()) == "1" ? (IDisposable?)null : new RawConsoleMode());
+        // DSG070：启动时刷新 ~/.jcc/README.md 配置地图（内容未变不写盘；失败不阻塞启动）
+        try {
+            await ConfigSurfaceDocumenter.EnsureReadmeAsync(new IO.FileSystem.PhysicalFileSystem()).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            Diag.WriteLine($"[NativeTui.Host] 刷新配置地图 README 失败（忽略）: {ex.Message}");
+        }
         // TASK077 — 启动诊断行保存（纫入 TUI 渲染 — 应用内选区覆盖，不写 Console.Error 避免 scrollback 重复）
         // TASK108 P12 — 携带语义：状态行 dim、诊断行 Warning（首帧「引擎启动中…」不再画成错误红）
         var startupLines = BuildStartupLines();
@@ -390,6 +396,9 @@ public static class Program {
     private static List<(string Text, StartupLineKind Kind)> BuildStartupLines() {
         var startupLines = new List<(string Text, StartupLineKind Kind)>();
         AppendStartupLine(startupLines, ReplShell.EngineStartingLine);
+        // DSG070：启动摘要 —— 配置入口 / 扩展目录 / 状态缓存与 README 地图（唯一来源 ConfigSurfaceCatalog）
+        foreach (var summaryLine in ConfigSurfaceCatalog.BuildStartupSummary())
+            AppendStartupLine(startupLines, summaryLine);
         // 字形能力探测 —— legacy console 缺 ❯ 等字形时降级为 ASCII 等价字形
         Figures.AsciiFallback = !TerminalCapabilities.IsUnicodeSupported();
         if (JccFeatureFlags.DebugLogEnabled) {

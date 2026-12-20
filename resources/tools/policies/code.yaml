@@ -9,7 +9,7 @@ executables:
 
 tools:
   notebook_add_cell:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
@@ -20,14 +20,14 @@ tools:
       index:
         effect: allow
   notebook_delete_cell:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
       index:
         effect: allow
   notebook_edit_cell:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
@@ -36,7 +36,7 @@ tools:
       content:
         effect: allow
   notebook_move_cell:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
@@ -45,7 +45,7 @@ tools:
       to_index:
         effect: allow
   notebook_change_cell_type:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
@@ -54,7 +54,7 @@ tools:
       new_type:
         effect: allow
   notebook_clear_outputs:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
@@ -66,7 +66,7 @@ tools:
       index:
         effect: allow
   notebook_edit:
-    effect: allow
+    effect: ask
     parameters:
       notebook_path:
         effect: allow
@@ -79,7 +79,7 @@ tools:
       edit_mode:
         effect: allow
   notebook_create:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
@@ -122,7 +122,7 @@ tools:
       severity:
         effect: allow
   optimize_code:
-    effect: allow
+    effect: ask
     parameters:
       code:
         effect: allow
@@ -136,7 +136,7 @@ tools:
       audit_type:
         effect: allow
   generate_csharp_code:
-    effect: allow
+    effect: ask
     parameters:
       description:
         effect: allow
@@ -145,7 +145,7 @@ tools:
       framework_version:
         effect: allow
   generate_unit_test:
-    effect: allow
+    effect: ask
     parameters:
       code:
         effect: allow
@@ -154,7 +154,7 @@ tools:
       test_count:
         effect: allow
   generate_api_controller:
-    effect: allow
+    effect: ask
     parameters:
       description:
         effect: allow
@@ -251,7 +251,7 @@ tools:
       character:
         effect: allow
   mcp_ai_workflow_workflow_generate_code:
-    effect: allow
+    effect: ask
     parameters:
       requirement:
         effect: allow

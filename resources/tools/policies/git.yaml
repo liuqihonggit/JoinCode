@@ -14,14 +14,14 @@ tools:
       working_dir:
         effect: allow
   git_add:
-    effect: allow
+    effect: ask
     parameters:
       path:
         effect: allow
       working_dir:
         effect: allow
   git_commit:
-    effect: allow
+    effect: ask
     parameters:
       message:
         effect: allow
@@ -30,7 +30,7 @@ tools:
       allow_empty:
         effect: allow
   git_push:
-    effect: allow
+    effect: ask
     parameters:
       remote:
         effect: allow
@@ -41,7 +41,7 @@ tools:
       force:
         effect: allow
   git_pull:
-    effect: allow
+    effect: ask
     parameters:
       remote:
         effect: allow
@@ -68,7 +68,7 @@ tools:
       mode:
         effect: allow
   git_branch:
-    effect: allow
+    effect: ask
     parameters:
       branch_name:
         effect: allow
@@ -79,7 +79,7 @@ tools:
       base_branch:
         effect: allow
   git_clone:
-    effect: allow
+    effect: ask
     parameters:
       url:
         effect: allow
@@ -92,7 +92,7 @@ tools:
       recursive:
         effect: allow
   git_submodule_update:
-    effect: allow
+    effect: ask
     parameters:
       working_dir:
         effect: allow

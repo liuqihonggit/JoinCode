@@ -10,14 +10,14 @@ executables:
 
 tools:
   file_delete:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
         capabilities: [filesystem_delete]
 
   delete_path:
-    effect: allow
+    effect: ask
     parameters:
       path:
         effect: allow
@@ -30,7 +30,7 @@ tools:
         effect: allow
 
   file_edit_regex:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
@@ -44,7 +44,7 @@ tools:
         effect: allow
 
   file_insert_lines:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
@@ -56,7 +56,7 @@ tools:
         capabilities: [workspace_write]
 
   file_delete_lines:
-    effect: allow
+    effect: ask
     parameters:
       file_path:
         effect: allow
@@ -67,7 +67,7 @@ tools:
         effect: allow
 
   file_batch_edit:
-    effect: allow
+    effect: ask
     parameters:
       old_string:
         effect: allow
@@ -90,7 +90,7 @@ tools:
         effect: allow
 
   apply_patch:
-    effect: allow
+    effect: ask
     parameters:
       patch:
         effect: allow

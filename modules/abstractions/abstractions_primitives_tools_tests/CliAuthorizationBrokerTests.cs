@@ -362,21 +362,21 @@ public sealed class CliAuthorizationBrokerTests {
         var env = CliAuthorizationBrokerRuntime.EnsureEnvironment(
             agentId: "agent-sub-" + Guid.NewGuid().ToString("N"),
             sessionId: "session-sub",
-            allowedTools: ["file_delete"],
+            allowedTools: ["file_snip_lines"],
             deniedTools: [],
             permissionMode: "unattended");
         var pipe = env[CliAuthorizationEnvironment.PipeVariable];
         var token = env[CliAuthorizationEnvironment.TokenVariable];
 
         var readDecision = await CliToolAuthorizationClient.AuthorizeCoreAsync(
-            "file", "file_delete",
+            "file", "file_snip_lines",
             new Dictionary<string, string> { ["file_path"] = "/tmp/a.txt" },
             typeof(CliAuthorizationBrokerTests).Assembly.Location,
             "jcc-tool-file.exe",
             pipe, token, CancellationToken.None);
 
         var writeDecision = await CliToolAuthorizationClient.AuthorizeCoreAsync(
-            "file", "delete_path",
+            "file", "file_snip_preview",
             new Dictionary<string, string> {
                 ["file_path"] = "/tmp/a.txt"
             },

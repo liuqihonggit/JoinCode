@@ -14,17 +14,17 @@ tools:
       auth_name:
         effect: allow
   auth_refresh:
-    effect: allow
+    effect: ask
     parameters:
       auth_name:
         effect: allow
   auth_logout:
-    effect: allow
+    effect: ask
     parameters:
       auth_name:
         effect: allow
   mcp_auth_apikey:
-    effect: allow
+    effect: ask
     parameters:
       auth_name:
         effect: allow
@@ -33,14 +33,14 @@ tools:
       header_name:
         effect: allow
   mcp_auth_bearer:
-    effect: allow
+    effect: ask
     parameters:
       auth_name:
         effect: allow
       token:
         effect: allow
   mcp_auth_basic:
-    effect: allow
+    effect: ask
     parameters:
       auth_name:
         effect: allow
@@ -49,7 +49,7 @@ tools:
       password:
         effect: allow
   mcp_auth_oauth2:
-    effect: allow
+    effect: ask
     parameters:
       auth_name:
         effect: allow
@@ -62,7 +62,7 @@ tools:
       scopes:
         effect: allow
   mcp_auth_refresh:
-    effect: allow
+    effect: ask
     parameters:
       auth_name:
         effect: allow
@@ -72,12 +72,12 @@ tools:
       auth_name:
         effect: allow
   mcp_auth_remove:
-    effect: allow
+    effect: ask
     parameters:
       auth_name:
         effect: allow
   mcp_connect:
-    effect: allow
+    effect: ask
     parameters:
       connection_name:
         effect: allow
@@ -90,17 +90,17 @@ tools:
       auth_name:
         effect: allow
   mcp_disconnect:
-    effect: allow
+    effect: ask
     parameters:
       connection_name:
         effect: allow
   mcp_disable_server:
-    effect: allow
+    effect: ask
     parameters:
       connection_name:
         effect: allow
   mcp_enable_server:
-    effect: allow
+    effect: ask
     parameters:
       connection_name:
         effect: allow
@@ -110,7 +110,7 @@ tools:
       connection_name:
         effect: allow
   mcp_call_tool:
-    effect: allow
+    effect: ask
     parameters:
       connection_name:
         effect: allow

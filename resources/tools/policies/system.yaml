@@ -14,7 +14,7 @@ tools:
       setting:
         effect: allow
   config_set:
-    effect: allow
+    effect: ask
     parameters:
       setting:
         effect: allow
@@ -93,7 +93,7 @@ tools:
       workingDirectory:
         effect: allow
   fix_shell_error:
-    effect: allow
+    effect: ask
     parameters:
       failedCommand:
         effect: allow
@@ -102,14 +102,14 @@ tools:
       exitCode:
         effect: allow
   fix_file_error:
-    effect: allow
+    effect: ask
     parameters:
       filePath:
         effect: allow
       errorMessage:
         effect: allow
   fix_merge_conflict:
-    effect: allow
+    effect: ask
     parameters:
       source_worktree_path:
         effect: allow
@@ -214,12 +214,12 @@ tools:
       max_results:
         effect: allow
   mcp_ai_workflow_workflow_chat:
-    effect: allow
+    effect: ask
     parameters:
       message:
         effect: allow
   push_notification:
-    effect: allow
+    effect: ask
     parameters:
       title:
         effect: allow
@@ -239,12 +239,12 @@ tools:
       body:
         effect: allow
   shake_window:
-    effect: allow
+    effect: ask
     parameters:
       reason:
         effect: allow
   flash_taskbar:
-    effect: allow
+    effect: ask
     parameters: []
   get_process_info:
     effect: allow
@@ -267,21 +267,21 @@ tools:
       limit:
         effect: allow
   analytics_export:
-    effect: allow
+    effect: ask
     parameters:
       start_date:
         effect: allow
       end_date:
         effect: allow
   analytics_clear:
-    effect: allow
+    effect: ask
     parameters:
       older_than_days:
         effect: allow
       confirm:
         effect: allow
   brief_mode:
-    effect: allow
+    effect: ask
     parameters:
       enabled:
         effect: allow
@@ -303,7 +303,7 @@ tools:
       inspect_type:
         effect: allow
   snip:
-    effect: allow
+    effect: ask
     parameters:
       mode:
         effect: allow
@@ -367,14 +367,14 @@ tools:
       execution_id:
         effect: allow
   agent_clear_history:
-    effect: allow
+    effect: ask
     parameters:
       older_than_days:
         effect: allow
       confirm:
         effect: allow
   memory_daily_log_append:
-    effect: allow
+    effect: ask
     parameters:
       content:
         effect: allow
@@ -393,7 +393,7 @@ tools:
       limit:
         effect: allow
   memory_team_sync:
-    effect: allow
+    effect: ask
     parameters:
       team_id:
         effect: allow
@@ -403,7 +403,7 @@ tools:
       team_id:
         effect: allow
   memory_scan:
-    effect: allow
+    effect: ask
     parameters:
       query:
         effect: allow
@@ -412,12 +412,12 @@ tools:
       limit:
         effect: allow
   memory_age:
-    effect: allow
+    effect: ask
     parameters:
       attention_only:
         effect: allow
   memory_cleanup:
-    effect: allow
+    effect: ask
     parameters:
       archive_after_days:
         effect: allow
@@ -429,7 +429,7 @@ tools:
     effect: allow
     parameters: []
   memory_add_team_path:
-    effect: allow
+    effect: ask
     parameters:
       team_id:
         effect: allow
@@ -445,14 +445,14 @@ tools:
       team_id:
         effect: allow
   memory_remove_team_path:
-    effect: allow
+    effect: ask
     parameters:
       team_id:
         effect: allow
       path:
         effect: allow
   memory_scan_team:
-    effect: allow
+    effect: ask
     parameters:
       team_id:
         effect: allow
@@ -461,7 +461,7 @@ tools:
       limit:
         effect: allow
   mcp_ai_workflow_workflow_clear_history:
-    effect: allow
+    effect: ask
     parameters: []
   mcp_ai_workflow_workflow_get_history:
     effect: allow
@@ -484,7 +484,7 @@ tools:
       pump_ms:
         effect: allow
   tool_task_cancel:
-    effect: allow
+    effect: ask
     parameters:
       task_id:
         effect: allow

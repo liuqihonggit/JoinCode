@@ -12,7 +12,7 @@ tools:
     effect: allow
     parameters: []
   add_plan_step:
-    effect: allow
+    effect: ask
     parameters:
       description:
         effect: allow
@@ -21,22 +21,22 @@ tools:
       JsonElement:
         effect: allow
   approve_plan_step:
-    effect: allow
+    effect: ask
     parameters:
       step_index:
         effect: allow
   reject_plan_step:
-    effect: allow
+    effect: ask
     parameters:
       step_index:
         effect: allow
       reason:
         effect: allow
   execute_plan_steps:
-    effect: allow
+    effect: ask
     parameters: []
   modify_plan_step:
-    effect: allow
+    effect: ask
     parameters:
       step_index:
         effect: allow
@@ -47,7 +47,7 @@ tools:
       JsonElement:
         effect: allow
   remove_plan_step:
-    effect: allow
+    effect: ask
     parameters:
       step_index:
         effect: allow
@@ -293,7 +293,7 @@ tools:
       cron:
         effect: allow
   complete_step:
-    effect: allow
+    effect: ask
     parameters:
       step:
         effect: allow
@@ -304,7 +304,7 @@ tools:
       notes:
         effect: allow
   task_create:
-    effect: allow
+    effect: ask
     parameters:
       title:
         effect: allow
@@ -332,7 +332,7 @@ tools:
       offset:
         effect: allow
   task_update:
-    effect: allow
+    effect: ask
     parameters:
       task_id:
         effect: allow
@@ -356,7 +356,7 @@ tools:
       task_id:
         effect: allow
   task_set_dependency:
-    effect: allow
+    effect: ask
     parameters:
       task_id:
         effect: allow
@@ -365,7 +365,7 @@ tools:
       dependency_type:
         effect: deny  # 依赖模型只存 ID 列表；类型未落地
   task_remove_dependency:
-    effect: allow
+    effect: ask
     parameters:
       task_id:
         effect: allow

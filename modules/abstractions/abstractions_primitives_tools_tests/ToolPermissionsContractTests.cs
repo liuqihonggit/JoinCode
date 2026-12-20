@@ -93,4 +93,43 @@ public sealed class ToolPermissionsContractTests {
             """;
         Assert.Throws<InvalidOperationException>(() => ToolPermissionsManifest.Parse(unknown, "<test>"));
     }
+
+    [Fact]
+    public async Task PolicyFiles_ToolLevelAskMatchesAskBandExactly() {
+        await using var fs = new PhysicalFileSystem();
+        var dir = AppContext.BaseDirectory;
+        while (!string.IsNullOrEmpty(dir) && !fs.FileExists(Path.Combine(dir, "resources", "tools", "tool_permissions.yaml")))
+            dir = Path.GetDirectoryName(dir) ?? "";
+        Assert.False(string.IsNullOrEmpty(dir), "找不到仓库根目录（resources/tools/tool_permissions.yaml）");
+
+        var ask = ToolPermissionsManifest.LoadDefault().Ask.ToHashSet(StringComparer.Ordinal);
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in fs.GetFiles(Path.Combine(dir, "resources", "tools", "policies"), "*.yaml", SearchOption.TopDirectoryOnly)) {
+            var text = await fs.ReadAllText(file);
+            var inTools = false;
+            string? current = null;
+            foreach (var rawLine in text.Split('\n')) {
+                var line = rawLine.TrimEnd('\r');
+                if (line == "tools:") {
+                    inTools = true;
+                    continue;
+                }
+                if (!inTools) continue;
+                var toolMatch = System.Text.RegularExpressions.Regex.Match(line, @"^  ([^\s#][^:]*):\s*$");
+                if (toolMatch.Success) {
+                    current = toolMatch.Groups[1].Value.Trim().Trim('"');
+                    continue;
+                }
+                var effectMatch = System.Text.RegularExpressions.Regex.Match(line, @"^    effect:\s*(\S+)\s*$");
+                if (!effectMatch.Success || current is null) continue;
+                var id = current.TrimStart('/');
+                var expected = ask.Contains(id) ? "ask" : "allow";
+                Assert.Equal(expected, effectMatch.Groups[1].Value);
+                if (expected == "ask") found.Add(id);
+                current = null;
+            }
+        }
+        Assert.Equal(240, found.Count);
+        Assert.True(ask.SetEquals(found), "policies/*.yaml 的 effect: ask 集合与 tool_permissions.yaml 的 ask 档不一致");
+    }
 }

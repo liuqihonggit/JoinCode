@@ -5,19 +5,19 @@
 version: 1
 policies:
   - id: cli.agent
-    hash: b62c93e9b8232c719d5e02b0fe19cb720decdae5d52a5ab1aab7db9b438a7de8
+    hash: 627072cc5bbe3d1a7c83aae3ed0262478da36328997c37f73aa2ef874cc6d42b
     executables:
       - jcc-tool-agent.exe
   - id: cli.code
-    hash: 2a1a26f53bcfa4a8204e60dd8da35b973c7cf03de2801518e3ee0538e57d8932
+    hash: 1732d21b614a6e03f19824aa4a500edaef72845630f70d2977aefdb8305b5960
     executables:
       - jcc-tool-code.exe
   - id: cli.file
-    hash: 917fa72e00dd86e99f8ad7e45ebe0ce331d70fd4bf2401e7bd3307d916df6ce3
+    hash: 675cc91bde9bd05d062faa937b77325cbea27d2c8124f33ec4ee98041c72f5d0
     executables:
       - jcc-tool-file.exe
   - id: cli.git
-    hash: 12a90cdf8a6a9297e318429aba5574a7c6cac76c912a3b525d242063e5f222eb
+    hash: 93c2a829fa6317206b25af8ab423f79743e8c3a1eecb3fabdc199dcf6dda0a37
     executables:
       - jcc-tool-git.exe
   - id: cli.github
@@ -26,35 +26,35 @@ policies:
       - jcc-tool-github.exe
       - jcc-gh.exe
   - id: cli.mcp
-    hash: e4ddd3a805333cee5580f9fa3ef5e7febad10db7125a64de6198508e43671b2d
+    hash: c277b75810c7deb10dee82bb34eed6ed120c8765b8c3e908488412c69867ecf9
     executables:
       - jcc-tool-mcp.exe
   - id: cli.media
-    hash: 8449b40a0929e0b83c5394061fbccaecfe2df27af710d00577096eac6d1897e1
+    hash: 6fb4de511bf551c40f47db5d67732c3bc56d653e82d2ed7444bbeee643959762
     executables:
       - jcc-tool-media.exe
   - id: cli.search
-    hash: 6db4d5956e8d3d119b7c25362d4eba244ec8540844ad6e1d0e9631aef79fdb09
+    hash: 445f575a863abf90073b06ae5c150f9f65a1157f7b5110edc15fe3b573fea646
     executables:
       - jcc-tool-search.exe
   - id: cli.shell
-    hash: dc69452a83aa2a65cd0c8895c1dd8a3b78c22e87198bf8d723a153be492f1f4d
+    hash: 26ba9a46ae19a24c17cca1b4028a6ac3e5b4f269a87f2c03a4d5c7434797243a
     executables:
       - jcc-tool-shell.exe
   - id: cli.slash
-    hash: 1b9603c71cfa5561f02f20f657ee00c56462ab928d83f4222386110e79cae1fd
+    hash: e0b4e5288f61e55a6b2cf8820f21b365580f469af84594721fce866b601b456a
     executables:
       - jcc-tool-slash.exe
       - jcc.exe
   - id: cli.system
-    hash: 360ec08f783173ea15fd4327ae7c989f754dfe343c8546e1e3befd4b774521b7
+    hash: 9486a63b4f24bbba4806d93bd8082c159606490c4bee1ca0b76c317cb1fdf6c4
     executables:
       - jcc-tool-system.exe
   - id: cli.tools
-    hash: 0056aa053ecf32378cc61e8ef2fa4c9c1d3d6e1ed9cdc9533b6430a179f9866a
+    hash: 6b7ce5bd7900353d40fef2504a1c4f32fa9bd7ed1ca455a47b4f1225240874df
     executables:
       - jcc-tool-tools.exe
   - id: cli.web
-    hash: 76e8910bf10f9226cf8a0a8f75ce2905d9d1f902913a56cedbadb71c9e0f2363
+    hash: 9d90bf9e7b55e97c53780631739d325efc426ba83d1cb80dfea1b3f3e9e855f3
     executables:
       - jcc-tool-web.exe

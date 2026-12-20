@@ -47,6 +47,34 @@ public sealed class ToolExposureContractTests {
     }
 
     [Fact]
+    public void AllToolIds_AreSnakeCase_657() {
+        var baseIds = BaseToolRegistry.LoadDefault().All.Select(tool => tool.Id);
+        var cliIds = CliGroupIndex.LoadDefault().Groups.SelectMany(group => group.ToolIds);
+        var all = baseIds.Concat(cliIds).ToArray();
+
+        // DSG069：工具 id 唯一字符集 —— 小写字母开头，只含小写字母/数字/下划线。
+        Assert.All(all, id => Assert.Matches("^[a-z][a-z0-9_]*$", id));
+        Assert.DoesNotContain(all, id => id.Contains('-', StringComparison.Ordinal) || id.Contains('/', StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SlashKebabCommands_KeepOriginalNameAsAlias() {
+        var yaml = ReadText(Path.Combine(RepoRoot(), "modules", "tools", "cli_nodes", "groups", "slash", "node.yaml"))
+            .ReplaceLineEndings("\n");
+
+        foreach (var (canonical, kebab) in new[] {
+            ("add_dir", "add-dir"), ("security_review", "security-review"), ("rate_limit_options", "rate-limit-options")
+        }) {
+            var start = yaml.IndexOf($"  - id: {canonical}\n", StringComparison.Ordinal);
+            Assert.True(start >= 0, $"slash/node.yaml 缺少 canonical id {canonical}");
+            var next = yaml.IndexOf("\n  - id: ", start + 1, StringComparison.Ordinal);
+            var block = next > start ? yaml[start..next] : yaml[start..];
+            Assert.Contains($"aliases: [{kebab}]", block, StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain("- id: add-dir", yaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PrimaryIds_NotListedInAnyCliGroup() {
         var cliIds = CliGroupIndex.LoadDefault().Groups.SelectMany(group => group.ToolIds).ToHashSet(StringComparer.Ordinal);
 

@@ -322,7 +322,7 @@ groups:
       - id: upgrade
         execution: bounded
         sync_budget_seconds: 300
-      - id: security-review
+      - id: security_review
         execution: backend
         sync_budget_seconds: 900
 

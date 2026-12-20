@@ -85,8 +85,9 @@ def load_ask_ids() -> set[str]:
 
 
 def in_ask(tool: str, ask_ids: set[str]) -> bool:
-    """slash 组在策略/help 里带前导 /，权限三档表里用裸名。"""
-    return tool in ask_ids or (tool.startswith("/") and tool[1:] in ask_ids)
+    """slash 组在策略/help 里带前导 / 与原生命令 kebab 名；权限三档表用 canonical snake_case（DSG069）。"""
+    canonical = tool.lstrip("/").replace("-", "_")
+    return canonical in ask_ids
 
 
 def render(group: str, exe: str, tools: list[str], params: dict[str, list[str]],

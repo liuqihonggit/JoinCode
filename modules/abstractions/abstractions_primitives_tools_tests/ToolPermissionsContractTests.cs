@@ -122,7 +122,8 @@ public sealed class ToolPermissionsContractTests {
                 }
                 var effectMatch = System.Text.RegularExpressions.Regex.Match(line, @"^    effect:\s*(\S+)\s*$");
                 if (!effectMatch.Success || current is null) continue;
-                var id = current.TrimStart('/');
+                // slash 策略键保留原生命令语法 /add-dir；契约对账按 DSG069 canonical snake_case 归一。
+                var id = current.TrimStart('/').Replace('-', '_');
                 var expected = ask.Contains(id) ? "ask" : "allow";
                 Assert.Equal(expected, effectMatch.Groups[1].Value);
                 if (expected == "ask") found.Add(id);

@@ -10,8 +10,9 @@ tool_count: 97
 local_tool_count: 4
 parameters: []
 tools:
-  - id: add-dir
+  - id: add_dir
     mode: host
+    aliases: [add-dir]
   - id: advisor
     mode: host
   - id: agents
@@ -27,8 +28,9 @@ tools:
   - id: bridge
     mode: host
     aliases: [rc]
-  - id: bridge-kick
+  - id: bridge_kick
     mode: host
+    aliases: [bridge-kick]
   - id: brief
     mode: host
   - id: btw
@@ -40,8 +42,9 @@ tools:
   - id: clear
     mode: host
     aliases: [reset, new, cls]
-  - id: code-index
+  - id: code_index
     mode: host
+    aliases: [code-index]
   - id: commit
     mode: host
   - id: compact
@@ -78,8 +81,9 @@ tools:
     aliases: [x]
   - id: export
     mode: host
-  - id: extra-usage
+  - id: extra_usage
     mode: host
+    aliases: [extra-usage]
   - id: falv
     mode: host
   - id: fast
@@ -113,8 +117,9 @@ tools:
     mode: host
   - id: install
     mode: host
-  - id: install-github-app
+  - id: install_github_app
     mode: host
+    aliases: [install-github-app]
   - id: login
     mode: host
   - id: logout
@@ -129,8 +134,9 @@ tools:
     aliases: [ios, android]
   - id: model
     mode: host
-  - id: oauth-refresh
+  - id: oauth_refresh
     mode: host
+    aliases: [oauth-refresh]
   - id: peers
     mode: host
     aliases: [remote]
@@ -142,20 +148,24 @@ tools:
   - id: plugin
     mode: host
     aliases: [plugins, marketplace]
-  - id: privacy-settings
+  - id: privacy_settings
     mode: host
+    aliases: [privacy-settings]
   - id: proactive
     mode: host
   - id: profile
     mode: host
-  - id: rate-limit-options
+  - id: rate_limit_options
     mode: host
-  - id: release-notes
+    aliases: [rate-limit-options]
+  - id: release_notes
     mode: host
+    aliases: [release-notes]
   - id: rename
     mode: host
-  - id: reset-config
+  - id: reset_config
     mode: host
+    aliases: [reset-config]
   - id: resume
     mode: host
     aliases: [continue]
@@ -169,11 +179,12 @@ tools:
     aliases: [chatroom, cr]
   - id: sampling
     mode: host
-  - id: sandbox-toggle
+  - id: sandbox_toggle
     mode: host
-    aliases: [sandbox]
-  - id: security-review
+    aliases: [sandbox-toggle, sandbox]
+  - id: security_review
     mode: host
+    aliases: [security-review]
   - id: session
     mode: host
     aliases: [sessions]

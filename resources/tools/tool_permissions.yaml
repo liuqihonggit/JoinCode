@@ -306,20 +306,20 @@ secondary:
     - sandbox_exec
     - sandbox_exec_continue
     - repl
-    - add-dir
+    - add_dir
     - advisor
     - agents
     - analyze
     - ask
     - assistant
     - bridge
-    - bridge-kick
+    - bridge_kick
     - brief
     - btw
     - buddy
     - chrome
     - clear
-    - code-index
+    - code_index
     - commit
     - compact
     - config
@@ -336,7 +336,7 @@ secondary:
     - execute
     - exit
     - export
-    - extra-usage
+    - extra_usage
     - falv
     - fast
     - feedback
@@ -352,32 +352,32 @@ secondary:
     - init
     - insights
     - install
-    - install-github-app
+    - install_github_app
     - login
     - logout
     - mcp
     - memory
     - mobile
     - model
-    - oauth-refresh
+    - oauth_refresh
     - peers
     - permissions
     - plan
     - plugin
-    - privacy-settings
+    - privacy_settings
     - proactive
     - profile
-    - rate-limit-options
-    - release-notes
+    - rate_limit_options
+    - release_notes
     - rename
-    - reset-config
+    - reset_config
     - resume
     - review
     - rewind
     - room
     - sampling
-    - sandbox-toggle
-    - security-review
+    - sandbox_toggle
+    - security_review
     - session
     - share
     - simple

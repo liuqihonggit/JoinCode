@@ -20,9 +20,13 @@ internal static class Program {
         LocalToolIds = () => SlashLocalCommands.LocalToolIds,
         HostVerb = "slash_call",
         // Git Bash 会把 /agents 展开成 <Git 安装根>/agents；归一化规则与 jcc 执行器共用同一份实现。
-        NameNormalizer = CliArgNormalizer.NormalizeNodeName,
+        // DSG069：工具清单 canonical id 是 snake_case（add_dir），斜杠命令原生命令名是 kebab（add-dir），入口统一还原。
+        NameNormalizer = NormalizeSlashCommandName,
         // 转发宿主时去掉前导 '/'：slash_call 期望命令名 agents，不是 /agents。
         HostNameNormalizer = static name => name.TrimStart('/'),
         HostReason = "其余斜杠命令依赖当前会话的聊天上下文、TUI 回调、LLM 会话流或进程内长连接，独立 exe 内没有这些状态。"
     }, CliArgNormalizer.RestoreMsysPathExpansion(args));
+
+    private static string NormalizeSlashCommandName(string raw) =>
+        CliArgNormalizer.NormalizeNodeName(raw).Replace('_', '-');
 }

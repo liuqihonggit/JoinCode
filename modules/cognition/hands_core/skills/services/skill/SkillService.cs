@@ -7,7 +7,7 @@ public sealed record SkillOptions {
     /// <summary>
     /// 技能目录路径
     /// </summary>
-    public string SkillsDirectory { get; init; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppDataConstants.AppDataFolder, "skills");
+    public string SkillsDirectory { get; init; } = AppDataConstants.Paths.SkillsDirectory;
     /// <summary>
     /// 缓存过期时间
     /// </summary>
@@ -25,7 +25,7 @@ public sealed record SkillOptions {
     public SkillOptions(WorkflowConfig? config) {
         SkillsDirectory = config is not null && !string.IsNullOrEmpty(config.SkillsDirectory)
             ? config.SkillsDirectory
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppDataConstants.AppDataFolder, "skills");
+            : AppDataConstants.Paths.SkillsDirectory;
     }
 
     /// <summary>

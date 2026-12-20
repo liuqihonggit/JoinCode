@@ -264,8 +264,8 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     --options                  string    可选   操作参数: create 接分支名/路径，status/remove 接 worktree 名称或分支名
 
   /config — 管理配置设置
-    用法: /config [list|get|set|remove] [key] [value]
-    --action                   string    可选   配置操作: list=查看当前配置与已知项(默认), get=读取单个键, set=写入键值, remove=移除单个键恢复默认  取值: list/get/set/remove
+    用法: /config [list|get|set|remove|where] [key] [value]
+    --action                   string    可选   配置操作: list=查看当前配置与已知项(默认), get=读取单个键, set=写入键值, remove=移除单个键恢复默认, where=查看某个键存在哪个文件的哪个字段  取值: list/get/set/remove/where
     --key                      string    可选   配置键名（get/set/remove 时需要）
     --value                    string    可选   配置值（set 时需要；含空格时直接写在后面）
 

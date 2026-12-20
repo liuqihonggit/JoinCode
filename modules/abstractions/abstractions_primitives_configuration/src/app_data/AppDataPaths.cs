@@ -121,6 +121,29 @@ public sealed record AppDataPaths(
     public string LocalSettingsRelativePath => $"{ProjectConfigFolderName}/{LocalSettingsFileName}";
 
     /// <summary>
+    /// 项目级配置目录名解析 —— 正常用 <see cref="ProjectConfigFolderName"/>（<c>.jcc</c>）；
+    /// 仅当 <see cref="AppDataFolder"/> 是绝对路径（测试隔离）时保持与用户根一致的回退语义。
+    /// </summary>
+    private string ResolveProjectConfigFolderName()
+        => Path.IsPathRooted(AppDataFolder) ? ProjectConfigFolderName : AppDataFolder;
+
+    /// <summary>项目共享设置文件路径：<c>{projectRoot}/.jcc/settings.yml</c>（文件名跟随用户级同源）。</summary>
+    /// <param name="projectRoot">项目根目录。</param>
+    public string ProjectSettingsPath(string projectRoot)
+        => Path.Combine(projectRoot, ResolveProjectConfigFolderName(), Files.SettingsFileName);
+
+    /// <summary>项目本地设置文件路径：<c>{projectRoot}/.jcc/settings.local.yml</c>。</summary>
+    /// <param name="projectRoot">项目根目录。</param>
+    public string LocalSettingsPath(string projectRoot)
+        => Path.Combine(projectRoot, ResolveProjectConfigFolderName(), LocalSettingsFileName);
+
+    /// <summary>用户级自定义命令目录：<c>~/.jcc/commands/</c>。</summary>
+    public string CommandsDirectory => Path.Combine(JccDirectory, Folders.CommandsFolderName);
+
+    /// <summary>用户级技能目录：<c>~/.jcc/skills/</c>。</summary>
+    public string SkillsDirectory => Path.Combine(JccDirectory, "skills");
+
+    /// <summary>
     /// 项目级 worktree 目录名 — WorktreeFolderName 别名，对齐 WorkflowConstants.Paths.WorktreeFolderName
     /// </summary>
     public string WorktreeFolderName => Folders.WorktreesFolderName;

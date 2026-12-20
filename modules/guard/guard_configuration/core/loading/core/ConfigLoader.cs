@@ -180,9 +180,7 @@ public partial class ConfigLoader {
     /// 从 ~/.jcc/settings.yml 加载强类型配置（缺失时回退旧 settings.json）
     /// </summary>
     public static async Task<SettingsJson?> LoadSettingsJsonAsync(IFileSystem fs, CancellationToken cancellationToken = default) {
-        var settingsPath = Path.Combine(
-            AppDataConstants.Paths.JccDirectory,
-            AppDataConstants.SettingsFileName);
+        var settingsPath = AppDataConstants.Paths.SettingsFilePath;
 
         return await ConfigFileFormat.ReadAsync(
             fs,
@@ -195,9 +193,7 @@ public partial class ConfigLoader {
     /// 保存 SettingsJson 到 ~/.jcc/settings.yml
     /// </summary>
     public static async Task SaveSettingsJsonAsync(SettingsJson settings, IFileSystem fs, CancellationToken cancellationToken = default) {
-        var settingsPath = Path.Combine(
-            AppDataConstants.Paths.JccDirectory,
-            AppDataConstants.SettingsFileName);
+        var settingsPath = AppDataConstants.Paths.SettingsFilePath;
 
         var json = RelaxedJsonSerializer.SerializeIndented(settings, ConfigIndentedJsonContext.Default);
         await ConfigFileFormat.WriteAsync(fs, settingsPath, json, cancellationToken).ConfigureAwait(false);
@@ -419,9 +415,7 @@ public partial class ConfigLoader {
     /// 从 ~/.jcc/settings.yml 读取指定键的值（缺失时回退旧 settings.json；兼容旧版扁平 KV 格式）
     /// </summary>
     public static async Task<string?> LoadSettingFromSettingsJsonAsync(string key, IFileSystem fs, CancellationToken cancellationToken = default, ILogger? logger = null) {
-        var settingsPath = Path.Combine(
-            AppDataConstants.Paths.JccDirectory,
-            AppDataConstants.SettingsFileName);
+        var settingsPath = AppDataConstants.Paths.SettingsFilePath;
 
         return await ConfigFileFormat.ReadAsync(
             fs,
@@ -436,9 +430,7 @@ public partial class ConfigLoader {
     /// <para>P1-3: 原 Lazy&lt;T&gt; 同步入口；IFileSystem 异步化后改为 async，PhysicalFileSystem UTF-8 走 mmap 同步完成，实际不阻塞。</para>
     /// </summary>
     public static async Task<string?> LoadSettingFromSettingsJson(string key, IFileSystem fs, ILogger? logger = null) {
-        var settingsPath = Path.Combine(
-            AppDataConstants.Paths.JccDirectory,
-            AppDataConstants.SettingsFileName);
+        var settingsPath = AppDataConstants.Paths.SettingsFilePath;
 
         return await ConfigFileFormat.ReadAsync(
             fs,

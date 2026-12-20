@@ -28,11 +28,26 @@ public sealed class ConfigToolPromptTests {
     }
 
     [Fact]
-    public void DetailedDescription_ListsEveryRegisteredKey() {
+    public void DetailedDescription_ListsEveryPublicKey() {
         var detailed = DetailedDescription();
 
-        foreach (var (key, _) in ConfigKeyRegistry.All)
-            detailed.Should().Contain($"- {key}", "清单里每个键都要出现在工具描述里，否则模型会以为它不存在");
+        foreach (var (key, _) in ConfigKeyRegistry.PublicKeys)
+            detailed.Should().Contain($"- {key}", "公开档每个键都要出现在工具描述里，否则模型会以为它不存在");
+    }
+
+    [Fact]
+    public void DetailedDescription_HidesAdvancedKeys() {
+        var detailed = DetailedDescription();
+
+        foreach (var (key, setting) in ConfigKeyRegistry.All.Where(kv => kv.Value.Advanced))
+            detailed.Should().NotContain($"- {key}:", $"{key} 是高级键（DSG069），不摆到模型默认清单里");
+    }
+
+    [Fact]
+    public void DetailedDescription_RemovedDeadKeysNeverComeBack() {
+        var detailed = DetailedDescription();
+        foreach (var dead in new[] { "preferredNotifChannel", "terminalProgressBarEnabled", "todoFeatureEnabled", "teammateMode" })
+            ConfigKeyRegistry.IsSupported(dead).Should().BeFalse($"{dead} 零消费方，DSG069 已移除");
     }
 
     [Fact]
@@ -45,16 +60,26 @@ public sealed class ConfigToolPromptTests {
     }
 
     [Fact]
-    public void DetailedDescription_SplitsGlobalAndProjectSettings() {
+    public void DetailedDescription_PointsToSingleSettingsFile() {
         var detailed = DetailedDescription();
 
-        detailed.Should().Contain("global.yml");
+        // DSG069：所有键统一落 ~/.jcc/settings.yml；不再出现 global.yml / 项目 settings.yml 两套误导文案
         detailed.Should().Contain("settings.yml");
+        detailed.Should().NotContain("global.yml");
+        detailed.Should().Contain("- theme");
+        detailed.Should().Contain("- model");
+        detailed.Should().Contain("vendor.{当前供应商}.model");
+    }
 
-        // 分组必须与该键真实的存储源一致 —— 说错了模型就会去错地方找
-        var globalSection = detailed[..detailed.IndexOf("### 项目设置", StringComparison.Ordinal)];
-        globalSection.Should().Contain("- theme");
-        globalSection.Should().NotContain("- model", "model 存在 settings.yml 的 vendor.{profile}.model 里");
+    [Fact]
+    public void DetailedDescription_GuidesExtensionsToConventionDirectories() {
+        var detailed = DetailedDescription();
+
+        // 扩展点靠目录约定而不是新增配置键：提示词里必须给出目录文件形态
+        detailed.Should().Contain("扩展点");
+        detailed.Should().Contain("rules/<name>.md");
+        detailed.Should().Contain("output-styles/<name>.md");
+        detailed.Should().Contain("providers_llm/<vendor>/config.yml");
     }
 
     [Fact]

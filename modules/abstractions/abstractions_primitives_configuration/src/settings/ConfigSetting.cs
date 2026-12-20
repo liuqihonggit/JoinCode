@@ -17,10 +17,20 @@ public sealed class ConfigSetting {
     public required string Description { get; init; }
 
     /// <summary>
-    /// 存储源 —— 决定这个键写进 <c>global.json</c> 还是 <c>settings.json</c>。
+    /// 存储源 —— 决定这个键写进哪个配置文件。
     /// 三条读写路径（斜杠命令、GUI、config 工具）都问这一处，不再各自判断。
+    /// <para>DSG069 起用户配置统一落 <c>~/.jcc/settings.yml</c>（<see cref="SettingSource.UserSettings"/>），
+    /// 不再有键写进 <c>global.yml</c>；<see cref="SettingSource.GlobalConfig"/> 仅保留给历史迁移。</para>
     /// </summary>
     public SettingSource Source { get; init; } = SettingSource.UserSettings;
+
+    /// <summary>
+    /// 是否属于高级键 —— 高级键仍可通过 <c>/config get/set</c> 与 <c>config_*</c> 工具读写，
+    /// 但不出现在 <c>/config list</c>「已知配置项」、<c>config_list</c> 输出与工具提示词里。
+    /// <para>用途：把「用户日常会改的 ~16 个键」和「内部调优/低频开关」分开，
+    /// 避免模型与用户面对一整屏可配项却分不清哪些该动（DSG069）。默认 false = 公开。</para>
+    /// </summary>
+    public bool Advanced { get; init; }
 
     /// <summary>
     /// 文件内 JSON 路径段（从文件根写全，`{profile}` 运行期替换）。

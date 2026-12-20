@@ -68,6 +68,8 @@
 | `TokensDirectory` | — | `Path.Combine(JccDirectory, "tokens")` |
 | `ProjectConfigFolderName` | — | `".jcc"` |
 | `LocalSettingsRelativePath` | — | `$"{ProjectConfigFolderName}/{LocalSettingsFileName}"` |
+| `CommandsDirectory` | 用户级自定义命令目录：<c>~/.jcc/commands/</c>。 | `Path.Combine(JccDirectory, Folders.CommandsFolderName)` |
+| `SkillsDirectory` | 用户级技能目录：<c>~/.jcc/skills/</c>。 | `Path.Combine(JccDirectory, "skills")` |
 | `WorktreeFolderName` | — | `Folders.WorktreesFolderName` |
 | `CronTasksDirectory` | 用户级 cron 定时任务目录: ~/.jcc/cron-tasks/ | `Path.Combine(JccDirectory, "cron-tasks")` |
 | `MemdirDirectory` | 用户级记忆存储目录: ~/.jcc/memdir/ | `Path.Combine(JccDirectory, "memdir")` |

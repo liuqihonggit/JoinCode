@@ -77,8 +77,8 @@ public static class EnvironmentConflictFormatter {
 public static class EnvironmentBootstrapProbe {
     private static readonly ConcurrentDictionary<string, (DateTimeOffset At, IReadOnlyList<EnvironmentConflict> Items)> s_cache =
         new(StringComparer.OrdinalIgnoreCase);
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(3);
+    private static TimeSpan CacheTtl => RuntimeEventSettings.BootstrapCacheTtl;
+    private static TimeSpan ProbeTimeout => RuntimeEventSettings.BootstrapProbeTimeout;
 
     /// <summary>fresh 探测指定工作目录（null 取当前目录）的跨分支重叠；返回空表示无冲突或不可用。</summary>
     public static async Task<IReadOnlyList<EnvironmentConflict>> ProbeAsync(

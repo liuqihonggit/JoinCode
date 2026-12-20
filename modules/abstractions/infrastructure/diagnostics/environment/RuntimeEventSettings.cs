@@ -19,4 +19,10 @@ public static class RuntimeEventSettings {
 
     /// <summary>注入 AI 的单条可忽略提示字符上限。</summary>
     public static int HintMaxChars => Math.Clamp(FeatureFlagCatalog.GetInt("RuntimeEvents.HintMaxChars"), 64, 4000);
+
+    /// <summary>0 轮冲突探测同仓库结果缓存时间。</summary>
+    public static TimeSpan BootstrapCacheTtl => FeatureFlagCatalog.GetTimeSpan("RuntimeEvents.BootstrapCacheTtlMs");
+
+    /// <summary>0 轮冲突探测超时降级预算。</summary>
+    public static TimeSpan BootstrapProbeTimeout => FeatureFlagCatalog.GetTimeSpan("RuntimeEvents.BootstrapProbeTimeoutMs");
 }

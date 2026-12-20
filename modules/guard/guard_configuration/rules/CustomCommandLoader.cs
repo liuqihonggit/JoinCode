@@ -8,7 +8,9 @@ public sealed partial class CustomCommandLoader {
     private readonly ILogger<CustomCommandLoader>? _logger;
 
     private static readonly string[] ProjectCommandDirs = new[] {
-        Path.Combine(AppDataConstants.AppDataFolder, AppDataConstants.CommandsFolderName),
+        // 项目级目录固定 .jcc（ProjectConfigFolderName）；AppDataFolder 可被 JCC_APP_DATA_FOLDER 设成绝对路径，
+        // 拼进项目根会扫描到用户数据目录（DSG069 根解析统一）
+        Path.Combine(AppDataConstants.Paths.ProjectConfigFolderName, AppDataConstants.CommandsFolderName),
         Path.Combine(".trae", "commands"),
         Path.Combine(".claude", "commands"),
         Path.Combine(".codex", "commands")
@@ -60,12 +62,11 @@ public sealed partial class CustomCommandLoader {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>去重后的自定义命令列表</returns>
     public async Task<List<CustomCommand>> LoadUserCommandsAsync(CancellationToken cancellationToken = default) {
-        var appDataRoot = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-        // 并行扫描所有用户命令目录
+        // 并行扫描所有用户命令目录 — 走根类解析（尊重 JCC_APP_DATA_FOLDER，不再手拼 UserProfile/.jcc）
         var dirTasks = new List<Task<List<CustomCommand>>>();
-        var appDataPath = Path.Combine(appDataRoot, AppDataConstants.AppDataFolder, AppDataConstants.CommandsFolderName);
+        var appDataPath = AppDataConstants.Paths.CommandsDirectory;
         if (_fs.DirectoryExists(appDataPath)) {
             dirTasks.Add(LoadCommandsFromDirectoryAsync(appDataPath, cancellationToken));
         }

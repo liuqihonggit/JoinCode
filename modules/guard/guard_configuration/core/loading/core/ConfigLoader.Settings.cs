@@ -89,9 +89,7 @@ public partial class ConfigLoader {
     /// 将指定键值对写入 ~/.jcc/settings.json — 对齐 TS updateSettingsForSource
     /// </summary>
     public static async Task SaveSettingToSettingsJsonAsync(string key, string? value, IFileSystem fs, CancellationToken cancellationToken = default, ILogger? logger = null) {
-        var settingsPath = Path.Combine(
-            AppDataConstants.Paths.JccDirectory,
-            AppDataConstants.SettingsFileName);
+        var settingsPath = AppDataConstants.Paths.SettingsFilePath;
 
         var directory = Path.GetDirectoryName(settingsPath);
         DirectoryHelper.EnsureDirectoryExists(fs, directory);
@@ -202,9 +200,7 @@ public partial class ConfigLoader {
     /// 从 ~/.jcc/global.yml 读取全局配置值（缺失时回退旧 global.json）— 对齐 TS getGlobalConfig
     /// </summary>
     public static async Task<string?> LoadSettingFromGlobalConfigAsync(string key, IFileSystem fs, CancellationToken cancellationToken = default, ILogger? logger = null) {
-        var globalPath = Path.Combine(
-            AppDataConstants.Paths.JccDirectory,
-            AppDataConstants.GlobalConfigFileName);
+        var globalPath = AppDataConstants.Paths.GlobalConfigFilePath;
 
         return await ConfigFileFormat.ReadAsync(
             fs,
@@ -231,9 +227,7 @@ public partial class ConfigLoader {
     /// 将键值对写入 ~/.jcc/global.yml — 对齐 TS saveGlobalConfig
     /// </summary>
     public static async Task SaveSettingToGlobalConfigAsync(string key, string? value, IFileSystem fs, CancellationToken cancellationToken = default, ILogger? logger = null) {
-        var globalPath = Path.Combine(
-            AppDataConstants.Paths.JccDirectory,
-            AppDataConstants.GlobalConfigFileName);
+        var globalPath = AppDataConstants.Paths.GlobalConfigFilePath;
 
         try {
             await fs.EditFileAsync<bool>(globalPath, async (bytes, ct) => {

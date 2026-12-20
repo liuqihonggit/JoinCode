@@ -34,7 +34,7 @@ public sealed partial class ConfigChangeNotifier : FileWatcherActorBase, IConfig
         Path.Combine(".trae", "rules"),
         Path.Combine(ClaudeCompatConstants.ConfigDirectory, "rules"),
         Path.Combine(".codex", "rules"),
-        Path.Combine(AppDataConstants.AppDataFolder, AppDataConstants.RulesFolderName)
+        Path.Combine(AppDataConstants.Paths.ProjectConfigFolderName, AppDataConstants.RulesFolderName)
      };
 
     private static readonly string[] CommandsSubDirs =
@@ -42,7 +42,7 @@ public sealed partial class ConfigChangeNotifier : FileWatcherActorBase, IConfig
         Path.Combine(".trae", "commands"),
         Path.Combine(".claude", "commands"),
         Path.Combine(".codex", "commands"),
-        Path.Combine(AppDataConstants.AppDataFolder, AppDataConstants.CommandsFolderName)
+        Path.Combine(AppDataConstants.Paths.ProjectConfigFolderName, AppDataConstants.CommandsFolderName)
      };
 
     private static readonly string[] AppDataConfigFiles =

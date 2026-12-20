@@ -22,18 +22,15 @@ public static class ConfigToolPrompt {
     /// </summary>
     /// <returns>工具详细描述文本。</returns>
     public static string GetDescription() {
-        var globalLines = new List<string>();
-        var projectLines = new List<string>();
+        var lines = new List<string>();
 
-        foreach (var (key, setting) in ConfigKeyRegistry.All.OrderBy(x => x.Key, StringComparer.Ordinal)) {
-            var line = DescribeSetting(key, setting);
-            if (setting.Source == SettingSource.GlobalConfig)
-                globalLines.Add(line);
-            else
-                projectLines.Add(line);
+        // DSG069：只列公开档（ConfigSetting.Advanced = false）—— 内部调优键仍可显式 get/set，
+        // 但不再摆到模型面前制造「几十个键不知道该动哪个」的噪音。
+        foreach (var (key, setting) in ConfigKeyRegistry.PublicKeys.OrderBy(x => x.Key, StringComparer.Ordinal)) {
+            lines.Add(DescribeSetting(key, setting));
         }
 
-        var globalFile = $"{AppDataConstants.AppDataFolder}/{AppDataConstants.GlobalConfigFileName}";
+        var settingsFile = $"{AppDataConstants.AppDataFolder}/{AppDataConstants.SettingsFileName}";
 
         return $@"获取或设置配置设置。查看或更改设置。当用户请求配置更改、询问当前设置或调整设置对他们有益时使用。
 
@@ -41,18 +38,16 @@ public static class ConfigToolPrompt {
 - **获取当前值：** 省略 ""value"" 参数
 - **设置新值：** 包含 ""value"" 参数
 
-## 可配置设置
+## 可配置设置（全部存储在 ~/{settingsFile} 的 current 下；model 在 vendor.{{当前供应商}}.model）
 
-### 全局设置（存储在 ~/{globalFile}）
-{string.Join("\n", globalLines)}
+{string.Join("\n", lines)}
 
-### 项目设置（存储在项目 {AppDataConstants.SettingsFileName}）
-{string.Join("\n", projectLines)}
-
+{ExtensionPointRegistry.BuildPromptSection()}
 ## 说明
 - 布尔设置只接受 true/false；其余设置只接受列出的选项，写错会被拒绝并返回允许值。
 - model 的候选模型用 model_search 查询；写入即对后续请求生效。
 - 只有列出的键可改；不在列表里的键一律视为未知设置。
+- 扩展能力（规则/命令/输出风格/供应商/MCP 等）不要写配置键，直接告诉用户上面的约定目录与文件。
 " + ExamplesSection;
     }
 

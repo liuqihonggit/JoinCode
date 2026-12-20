@@ -236,6 +236,9 @@ public sealed class HelpCommand : ChatCommandBase {
         } else {
             TerminalHelper.WriteLine("输入 /help 查看常用命令，或 /help all 查看全部命令。");
         }
+        // DSG069：自定义命令靠目录约定，不靠配置键 —— 未命中时直接告诉用户去哪建文件
+        if (ExtensionPointRegistry.Get("commands") is { } commandsPoint)
+            TerminalHelper.WriteLine($"自定义命令：在 {ExtensionPointRegistry.DisplayPath(commandsPoint)} 新建 Markdown 文件（文件名即命令名）。");
     }
 
     private static void PrintCommandDetails(ChatCommandInfo info) {

@@ -96,7 +96,7 @@ public static class SettingsLoader {
         var settings = ConvertHubConfigToSettingsJson(hubConfig);
         var settingsJson = RelaxedJsonSerializer.SerializeIndented(settings, ConfigIndentedJsonContext.Default);
         await ConfigFileFormat.WriteAsync(fs, Path.Combine(baseDir, AppDataConstants.SettingsFileName), settingsJson, cancellationToken).ConfigureAwait(false);
-        await WriteCurrentSubFilesAsync(fs, baseDir, settings, cancellationToken).ConfigureAwait(false);
+        // DSG069：不再生成 current/*.yml 十子文件 —— 全部字段落 settings.yml 单文件
     }
 
     /// <summary>
@@ -168,7 +168,7 @@ public static class SettingsLoader {
             ?? new SettingsJson();
 
         await WriteMinimalSettingsJsonAsync(fs, baseDir, fullSettings, cancellationToken).ConfigureAwait(false);
-        await WriteCurrentSubFilesAsync(fs, baseDir, fullSettings, cancellationToken).ConfigureAwait(false);
+        // DSG069：不再生成 current/*.yml 十子文件 —— 全部字段落 settings.yml 单文件
     }
 
     private static async Task WriteMinimalSettingsJsonAsync(
@@ -182,36 +182,16 @@ public static class SettingsLoader {
         await ConfigFileFormat.WriteAsync(fs, Path.Combine(baseDir, AppDataConstants.SettingsFileName), json, ct).ConfigureAwait(false);
     }
 
-    private static async Task WriteCurrentSubFilesAsync(
-        IFileSystem fs, string baseDir, SettingsJson fullSettings, CancellationToken ct) {
-        var currentDir = Path.Combine(baseDir, "current");
-        DirectoryHelper.EnsureDirectoryExists(fs, currentDir);
-
-        foreach (var fileName in CurrentSubFiles) {
-            var partial = ExtractCurrentPartial(fileName, fullSettings);
-            var json = RelaxedJsonSerializer.SerializeIndented(partial, ConfigIndentedJsonContext.Default);
-            await ConfigFileFormat.WriteAsync(fs, Path.Combine(currentDir, fileName), json, ct).ConfigureAwait(false);
-        }
-    }
-
-    private static CurrentSettings ExtractCurrentPartial(string fileName, SettingsJson fullSettings) {
-        var current = fullSettings.Current;
-        return fileName switch {
-            "subagent.yml" => new CurrentSettings {
-                SubAgentLiveness = current?.SubAgentLiveness,
-                SubAgentConcurrency = current?.SubAgentConcurrency,
-                // L0-L3 输出防护（预算/摘要/归档保留期）：与上面两项同属 subagent 域，落同一子文件
-                SubAgent = current?.SubAgent,
-            },
-            _ => new CurrentSettings(),
-        };
-    }
-
     /// <summary>
     /// 加载用户全局设置: ~/.jcc/settings.json
     /// 文件不存在或解析失败时返回 null（Hub 模式下配置由 Hub 服务端管理）
     /// </summary>
     public static async Task<SettingsJson?> LoadUserSettingsAsync(IFileSystem fs, CancellationToken cancellationToken = default, ILogger? logger = null) {
+        // DSG069：读用户配置前先跑版本化迁移（v2 把 current/*.yml + global.yml 折回 settings.yml 单文件）。
+        // 放在这里而不是只挂在 ConfigurationService：headless `jcc -p` 不解析配置服务，也必须收敛到单文件。
+        // 迁移自身幂等且带版本标记，已是最新时只多一次标记文件读取。
+        await ConfigMigrationRunner.RunAsync(fs, logger, cancellationToken).ConfigureAwait(false);
+
         var path = GetUserSettingsPath();
         var result = await LoadSettingsFileAsync(fs, path, cancellationToken, logger).ConfigureAwait(false);
         if (result is not null)
@@ -560,28 +540,22 @@ public static class SettingsLoader {
     /// AppDataFolder 为绝对路径时直接使用;
     /// 否则拼接 {UserProfile}/{AppDataFolder}/{SettingsFileName}
     /// </summary>
-    public static string GetUserSettingsPath() {
-        return Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.SettingsFileName);
-    }
+    public static string GetUserSettingsPath() => AppDataConstants.Paths.SettingsFilePath;
 
     /// <summary>
     /// 获取项目共享设置路径: {projectDir}/.jcc/{SettingsFileName}
     /// 项目级目录始终使用相对目录名，当 AppDataFolder 为绝对路径（测试隔离）时回退到 .jcc
     /// 文件名与用户级同源（JCC_SETTINGS_FILE_NAME 三层统一生效）
     /// </summary>
-    public static string GetProjectSettingsPath(string projectDir) {
-        var folderName = Path.IsPathRooted(AppDataConstants.AppDataFolder) ? ".jcc" : AppDataConstants.AppDataFolder;
-        return Path.Combine(projectDir, folderName, AppDataConstants.SettingsFileName);
-    }
+    public static string GetProjectSettingsPath(string projectDir) =>
+        AppDataConstants.Paths.ProjectSettingsPath(projectDir);
 
     /// <summary>
     /// 获取项目本地设置路径: {projectDir}/.jcc/{LocalSettingsFileName}
     /// 本地文件名由 SettingsFileName 派生（settings.json → settings.local.json）
     /// </summary>
-    public static string GetLocalSettingsPath(string projectDir) {
-        var folderName = Path.IsPathRooted(AppDataConstants.AppDataFolder) ? ".jcc" : AppDataConstants.AppDataFolder;
-        return Path.Combine(projectDir, folderName, AppDataConstants.Paths.LocalSettingsFileName);
-    }
+    public static string GetLocalSettingsPath(string projectDir) =>
+        AppDataConstants.Paths.LocalSettingsPath(projectDir);
 
     /// <summary>
     /// 获取策略设置路径（管理员强制）— 对齐 TS managedPath.ts 分平台安全目录：

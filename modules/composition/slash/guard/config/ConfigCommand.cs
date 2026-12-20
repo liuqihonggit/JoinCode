@@ -4,8 +4,8 @@ namespace JoinCode.ChatCommands;
 /// /config 命令 — 管理配置设置
 /// 支持获取、设置、列出、移除配置项,提供已知配置项的元数据描述
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Config, Description = "管理配置设置", Usage = "/config [list|get|set|remove] [key] [value]", Category = ChatCommandCategory.Config, ArgumentHint = "[list|get|set|remove]", Examples = ["/config", "/config get profile", "/config set fastMode true"], IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "配置操作: list=查看当前配置与已知项(默认), get=读取单个键, set=写入键值, remove=移除单个键恢复默认", Enum = [ConfigActionEnumConstants.List, ConfigActionEnumConstants.Get, ConfigActionEnumConstants.Set, ConfigActionEnumConstants.Remove])]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Config, Description = "管理配置设置", Usage = "/config [list|get|set|remove|where] [key] [value]", Category = ChatCommandCategory.Config, ArgumentHint = "[list|get|set|remove|where]", Examples = ["/config", "/config get profile", "/config set fastMode true", "/config where theme"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "配置操作: list=查看当前配置与已知项(默认), get=读取单个键, set=写入键值, remove=移除单个键恢复默认, where=查看某个键存在哪个文件的哪个字段", Enum = [ConfigActionEnumConstants.List, ConfigActionEnumConstants.Get, ConfigActionEnumConstants.Set, ConfigActionEnumConstants.Remove, ConfigActionEnumConstants.Where])]
 [ChatCommandArg("key", Type = "string", Description = "配置键名（get/set/remove 时需要）")]
 [ChatCommandArg("value", Type = "string", Description = "配置值（set 时需要；含空格时直接写在后面）")]
 public sealed class ConfigCommand : ChatCommandBase {
@@ -19,8 +19,8 @@ public sealed class ConfigCommand : ChatCommandBase {
         var args = ChatCommandBase.GetSplitArgs(context);
         if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
             TerminalHelper.WriteLine($"用法: {Usage}");
-            TerminalHelper.WriteLine("子命令: list（默认）, get <key>, set <key> <value>, remove <key>");
-            TerminalHelper.WriteLine("示例: /config get profile  |  /config set fastMode true");
+            TerminalHelper.WriteLine("子命令: list（默认）, get <key>, set <key> <value>, remove <key>, where <key>");
+            TerminalHelper.WriteLine("示例: /config get profile  |  /config set fastMode true  |  /config where theme");
             return ChatCommandResult.Continue();
         }
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
@@ -28,6 +28,9 @@ public sealed class ConfigCommand : ChatCommandBase {
         switch (action) {
             case "get":
             await GetConfigAsync(context, args).ConfigureAwait(false);
+            break;
+            case "where":
+            WhereConfigAsync(args);
             break;
             case "set":
             await SetConfigAsync(context, args).ConfigureAwait(false);
@@ -89,7 +92,42 @@ public sealed class ConfigCommand : ChatCommandBase {
             var hint = string.Join(", ", ConfigKeyRegistry.Suggest(key));
             TerminalHelper.WriteLine($"配置项 '{key}' 不存在" +
                 (hint.Length > 0 ? $"；你是不是想用: {hint}？" : "；已知项见 /config list"));
+            TerminalHelper.WriteLine(ExtensionPointRegistry.BuildShortHint());
         }
+    }
+
+    /// <summary>
+    /// /config where &lt;key&gt; —— 直接回答「这个键到底在哪个文件的哪个字段」（DSG069 扩展诱导）。
+    /// </summary>
+    /// <param name="args">命令参数（args[1] 为键名）。</param>
+    private static void WhereConfigAsync(string[] args) {
+        if (args.Length > 1 && ChatCommandBase.IsHelpFlag(args[1])) {
+            TerminalHelper.WriteLine("用法: /config where <key>");
+            return;
+        }
+        if (args.Length != 2) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /config where <key>{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        var key = ChatCommandBase.Unquote(args[1]);
+        var setting = ConfigKeyRegistry.Get(key);
+        if (setting is null) {
+            var hint = string.Join(", ", ConfigKeyRegistry.Suggest(key));
+            TerminalHelper.WriteLine($"配置项 '{key}' 不存在" +
+                (hint.Length > 0 ? $"；你是不是想用: {hint}？" : "；已知项见 /config list"));
+            TerminalHelper.WriteLine(ExtensionPointRegistry.BuildShortHint());
+            return;
+        }
+
+        var file = AppDataConstants.Paths.SettingsFilePath;
+        var path = setting.Path is { Length: > 0 }
+            ? string.Join('.', setting.Path.Select(segment =>
+                segment == ConfigKeyRegistry.ProfilePlaceholder ? "{当前供应商}" : segment))
+            : $"current.{key}";
+        TerminalHelper.WriteLine($"  {key} → {file}");
+        TerminalHelper.WriteLine($"  字段: {path}{(setting.Advanced ? "（高级键，不在默认清单展示）" : "")}");
+        TerminalHelper.WriteLine($"  说明: {setting.Description}");
     }
 
     private static async Task SetConfigAsync(ChatCommandContext context, string[] args) {
@@ -152,6 +190,7 @@ public sealed class ConfigCommand : ChatCommandBase {
             if (target is null) {
                 var available = string.Join("/", Enum.GetValues<VendorKind>().Select(static kind => kind.ToValue()));
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知供应商: {value}（可选: {available}；用 /vendor 查看当前供应商）{AnsiStyleEnumConstants.Reset}");
+                PrintProviderExtensionHint();
                 return false;
             }
             value = target.Value.ToValue();
@@ -188,11 +227,25 @@ public sealed class ConfigCommand : ChatCommandBase {
             var canonical = options.FirstOrDefault(o => string.Equals(o, candidate, StringComparison.OrdinalIgnoreCase));
             if (canonical is null) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（可选: {string.Join("/", options)}）{AnsiStyleEnumConstants.Reset}");
+                PrintOutputStyleExtensionHint(key);
                 return false;
             }
             value = canonical;
         }
         return true;
+    }
+
+    /// <summary>未知供应商值的扩展诱导（DSG069：新增供应商是目录扩展，不改配置键）。</summary>
+    private static void PrintProviderExtensionHint() {
+        if (ExtensionPointRegistry.Get("llm-provider") is not { } point) return;
+        TerminalHelper.WriteLine($"  新增供应商：在 {ExtensionPointRegistry.DisplayPath(point)} 新建 config.yml（目录扩展，不需要改配置键）");
+    }
+
+    /// <summary>outputStyle 非法值时的扩展诱导（DSG069：自定义风格放 output-styles/ 目录）。</summary>
+    private static void PrintOutputStyleExtensionHint(string key) {
+        if (key != ConfigKeys.OutputStyle) return;
+        if (ExtensionPointRegistry.Get("output-styles") is not { } point) return;
+        TerminalHelper.WriteLine($"  自定义输出风格：按 {ExtensionPointRegistry.DisplayPath(point)} 的形态新建 Markdown 文件（文件名即风格名，需写 frontmatter name/description）");
     }
 
     private static async Task RemoveConfigAsync(ChatCommandContext context, string[] args) {
@@ -239,8 +292,11 @@ public sealed class ConfigCommand : ChatCommandBase {
 
     private static string RenderCurrentConfig(Dictionary<string, string> config) {
         var sb = new StringBuilder();
-        if (config.Count > 0) {
-            foreach (var kvp in config.OrderBy(x => x.Key)) {
+        // 只隐藏「已登记且标记为高级」的键（高级键即使有值也不刷屏；用 /config get <高级键> 仍可查看）；
+        // 未登记的键（远程/扩展来源）保持原样展示，避免把未知键静默吞掉
+        var visible = config.Where(kvp => ConfigKeyRegistry.Get(kvp.Key) is not { Advanced: true }).ToList();
+        if (visible.Count > 0) {
+            foreach (var kvp in visible.OrderBy(x => x.Key)) {
                 var described = ConfigKeyRegistry.Get(kvp.Key);
                 var desc = described is null ? "" : $"  ({described.Description})";
                 sb.AppendLine($"  {kvp.Key} = {kvp.Value}{desc}");
@@ -256,7 +312,7 @@ public sealed class ConfigCommand : ChatCommandBase {
 
     private static string RenderKnownSettings(Dictionary<string, string> config) {
         var sb = new StringBuilder();
-        foreach (var (key, setting) in ConfigKeyRegistry.All.OrderBy(x => x.Key, StringComparer.Ordinal)) {
+        foreach (var (key, setting) in ConfigKeyRegistry.PublicKeys.OrderBy(x => x.Key, StringComparer.Ordinal)) {
             var marker = config.ContainsKey(key) ? $" {TerminalColors.Success}✓{AnsiStyleEnumConstants.Reset}" : "";
             var optionsHint = ConfigKeyRegistry.OptionsOf(key) is { Length: > 0 } options
                 ? $"[{string.Join('/', options)}] "
@@ -268,6 +324,9 @@ public sealed class ConfigCommand : ChatCommandBase {
         sb.Append($"  {TerminalColors.Muted}使用 /config set <key> <value> 设置配置{AnsiStyleEnumConstants.Reset}");
         sb.AppendLine();
         sb.Append($"  {TerminalColors.Muted}使用 /config remove <key> 移除配置{AnsiStyleEnumConstants.Reset}");
+        sb.AppendLine();
+        sb.AppendLine();
+        sb.Append($"  {TerminalColors.Muted}{ExtensionPointRegistry.BuildShortHint()}{AnsiStyleEnumConstants.Reset}");
         return sb.ToString();
     }
 

@@ -72,7 +72,11 @@ public sealed class ConfigSubFileMigrationTests : IDisposable {
         var legacyPath = Path.Combine(_dir, legacyRelativePath);
         var yamlPath = Path.Combine(_dir, yamlRelativePath);
         _fs.FileExists(yamlPath).Should().BeTrue($"{yamlRelativePath} 应由首次读取自动迁移生成");
-        _fs.FileExists(legacyPath).Should().BeTrue($"{legacyRelativePath} 迁移后保留，便于回滚");
+        _fs.FileExists(legacyPath).Should().BeFalse($"{legacyRelativePath} 迁移后移入 .legacy 归档，不再与 yml 并列");
+        var legacyRoot = Path.Combine(Path.GetDirectoryName(yamlPath)!, ".legacy");
+        _fs.DirectoryExists(legacyRoot).Should().BeTrue($"{legacyRelativePath} 应移入同目录 .legacy 归档");
+        _fs.GetFiles(legacyRoot, Path.GetFileName(legacyPath), SearchOption.AllDirectories)
+            .Should().ContainSingle($"{legacyRelativePath} 应保留在 .legacy 归档目录便于回滚");
         var text = _fs.ReadAllText(yamlPath).AsTask().GetAwaiter().GetResult();
         text.Should().NotStartWith("{", $"{yamlRelativePath} 必须是 YAML 而不是原样 JSON");
     }

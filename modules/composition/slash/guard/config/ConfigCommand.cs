@@ -4,8 +4,8 @@ namespace JoinCode.ChatCommands;
 /// /config 命令 — 管理配置设置
 /// 支持获取、设置、列出、移除配置项,提供已知配置项的元数据描述
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Config, Description = "管理配置设置", Usage = "/config [list|get|set|remove|where] [key] [value]", Category = ChatCommandCategory.Config, ArgumentHint = "[list|get|set|remove|where]", Examples = ["/config", "/config get profile", "/config set fastMode true", "/config where theme"], IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "配置操作: list=查看当前配置与已知项(默认), get=读取单个键, set=写入键值, remove=移除单个键恢复默认, where=查看某个键存在哪个文件的哪个字段", Enum = [ConfigActionEnumConstants.List, ConfigActionEnumConstants.Get, ConfigActionEnumConstants.Set, ConfigActionEnumConstants.Remove, ConfigActionEnumConstants.Where])]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Config, Description = "管理配置设置", Usage = "/config [list|get|set|remove|where|check] [key] [value]", Category = ChatCommandCategory.Config, ArgumentHint = "[list|get|set|remove|where|check]", Examples = ["/config", "/config get profile", "/config set fastMode true", "/config where theme", "/config check"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "配置操作: list=查看当前配置与已知项(默认), get=读取单个键, set=写入键值, remove=移除单个键恢复默认, where=查看某个键存在哪个文件的哪个字段, check=配置健康自检(旧源/类型/选项/凭据)", Enum = [ConfigActionEnumConstants.List, ConfigActionEnumConstants.Get, ConfigActionEnumConstants.Set, ConfigActionEnumConstants.Remove, ConfigActionEnumConstants.Where, ConfigActionEnumConstants.Check])]
 [ChatCommandArg("key", Type = "string", Description = "配置键名（get/set/remove 时需要）")]
 [ChatCommandArg("value", Type = "string", Description = "配置值（set 时需要；含空格时直接写在后面）")]
 public sealed class ConfigCommand : ChatCommandBase {
@@ -19,8 +19,8 @@ public sealed class ConfigCommand : ChatCommandBase {
         var args = ChatCommandBase.GetSplitArgs(context);
         if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
             TerminalHelper.WriteLine($"用法: {Usage}");
-            TerminalHelper.WriteLine("子命令: list（默认）, get <key>, set <key> <value>, remove <key>, where <key>");
-            TerminalHelper.WriteLine("示例: /config get profile  |  /config set fastMode true  |  /config where theme");
+            TerminalHelper.WriteLine("子命令: list（默认）, get <key>, set <key> <value>, remove <key>, where <key>, check");
+            TerminalHelper.WriteLine("示例: /config get profile  |  /config set fastMode true  |  /config where theme  |  /config check");
             return ChatCommandResult.Continue();
         }
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
@@ -31,6 +31,9 @@ public sealed class ConfigCommand : ChatCommandBase {
             break;
             case "where":
             WhereConfigAsync(args);
+            break;
+            case "check":
+            await CheckConfigAsync(context).ConfigureAwait(false);
             break;
             case "set":
             await SetConfigAsync(context, args).ConfigureAwait(false);
@@ -233,6 +236,35 @@ public sealed class ConfigCommand : ChatCommandBase {
             value = canonical;
         }
         return true;
+    }
+
+    /// <summary>
+    /// /config check —— 配置健康自检（DSG070）：读取/语法/字段类型/选项/供应商引用/旧源冲突/凭据文件。
+    /// </summary>
+    private static async Task CheckConfigAsync(ChatCommandContext context) {
+        var fs = context.GetCommandServices().FileSystem;
+        var report = await Core.Configuration.SettingsSelfCheck
+            .RunAsync(fs, cancellationToken: context.CancellationToken).ConfigureAwait(false);
+
+        TerminalHelper.WriteLine("配置健康检查");
+        foreach (var item in report.Items) {
+            var prefix = item.Level switch {
+                SettingsCheckLevel.Ok => $"{TerminalColors.Success}✓{AnsiStyleEnumConstants.Reset}",
+                SettingsCheckLevel.Warning => $"{TerminalColors.Warning}⚠{AnsiStyleEnumConstants.Reset}",
+                _ => $"{TerminalColors.Error}✗{AnsiStyleEnumConstants.Reset}",
+            };
+            TerminalHelper.WriteLine($"  {prefix} {item.Message}");
+            if (!string.IsNullOrEmpty(item.Hint))
+                TerminalHelper.WriteLine($"    {TerminalColors.Muted}→ {item.Hint}{AnsiStyleEnumConstants.Reset}");
+        }
+        TerminalHelper.NewLine();
+        if (report.HasErrors) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}结果: 发现 {report.ErrorCount} 个错误、{report.WarningCount} 个警告 —— 请按上面的 → 提示修复{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        TerminalHelper.WriteLine(report.WarningCount > 0
+            ? $"{TerminalColors.Warning}结果: 配置可用，有 {report.WarningCount} 个建议项{AnsiStyleEnumConstants.Reset}"
+            : $"{TerminalColors.Success}结果: 配置健康{AnsiStyleEnumConstants.Reset}");
     }
 
     /// <summary>未知供应商值的扩展诱导（DSG070：新增供应商是目录扩展，不改配置键）。</summary>

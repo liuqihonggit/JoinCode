@@ -189,7 +189,7 @@ public static class ConfigKeyRegistry {
         settings[ConfigKeys.Profile] = new() {
                 Key = ConfigKeys.Profile,
                 Type = "string",
-                Description = "当前供应商预设名（指向 settings.json 的 vendor 字典，可用 /vendor 查看候选）",
+                Description = "当前供应商预设名（指向 settings.yml 的 vendor 字典，可用 /vendor 查看候选）",
                 Source = SettingSource.UserSettings,
         };
         settings[ConfigKeys.Model] = new() {

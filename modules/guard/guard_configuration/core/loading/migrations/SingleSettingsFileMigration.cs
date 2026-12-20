@@ -52,6 +52,8 @@ public sealed class SingleSettingsFileMigration : IConfigMigration {
         if (changed) {
             await ConfigFileFormat.WriteAsync(fs, settingsPath, root.ToJsonString(WriteOptions), cancellationToken)
                 .ConfigureAwait(false);
+            // 写后回读校验：不一致就不归档旧源（抛异常让迁移保持未完成，下次启动重试），避免把用户配置搬丢
+            await VerifyWrittenAsync(fs, settingsPath, root, cancellationToken).ConfigureAwait(false);
             logger?.LogInformation("配置迁移：current/global 已折回 settings.yml（{Keys}）", string.Join(", ", moved));
         }
 
@@ -74,6 +76,17 @@ public sealed class SingleSettingsFileMigration : IConfigMigration {
         return changed || conflicted.Count > 0
             ? new ConfigMigrationOutcome(moved, conflicted)
             : ConfigMigrationOutcome.None;
+    }
+
+    /// <summary>写后回读：落盘的 settings.yml 必须与内存合并结果语义一致，否则保留旧源并让迁移失败重试。</summary>
+    private static async Task VerifyWrittenAsync(
+        IFileSystem fs, string settingsPath, JsonObject expected, CancellationToken cancellationToken) {
+        var readBack = await ConfigFileFormat.ReadAsync(
+            fs, settingsPath, json => JsonNode.Parse(json) as JsonObject, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        if (readBack is null || !JsonNode.DeepEquals(expected, readBack))
+            throw new InvalidOperationException(
+                $"配置迁移写后校验失败：{settingsPath} 回读内容与合并结果不一致；旧配置文件未归档，已保留原状");
     }
 
     private static async Task<bool> FoldCurrentSubFilesAsync(

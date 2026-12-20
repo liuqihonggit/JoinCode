@@ -1,9 +1,114 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/apps：71 项
+# parameters/apps：86 项
 schema_version: 1
 
 parameters:
+  - key: EnvironmentInbox.MaxEvents
+    env: JCC_PARAM_ENVIRONMENT_INBOX_MAX_EVENTS
+    type: int
+    default: 20
+    fail_safe: true
+    group: apps
+    description: "jcc inbox 默认最多展示的未读环境事件数（DSG071）"
+  - key: EnvironmentInbox.MaxLogBytes
+    env: JCC_PARAM_ENVIRONMENT_INBOX_MAX_LOG_BYTES
+    type: long
+    default: 1048576
+    fail_safe: true
+    group: apps
+    description: "环境事件日志 env-events.jsonl 字节上限，超出后压缩保留最新一半（DSG071）"
+  - key: EnvironmentInbox.TailReadBytes
+    env: JCC_PARAM_ENVIRONMENT_INBOX_TAIL_READ_BYTES
+    type: int
+    default: 8192
+    fail_safe: true
+    group: apps
+    description: "读取事件日志最后一条完整事件 ID 时的尾部窗口字节数（DSG071）"
+  - key: RuntimeEvents.NotifyCooldownMinutes
+    env: JCC_PARAM_RUNTIME_EVENTS_NOTIFY_COOLDOWN_MINUTES
+    type: int
+    default: 30
+    fail_safe: true
+    group: apps
+    description: "环境事件人工通知同类冷却分钟数（DSG072）"
+  - key: RuntimeEvents.WorktreeScanIntervalSeconds
+    env: JCC_PARAM_RUNTIME_EVENTS_WORKTREE_SCAN_INTERVAL_SECONDS
+    type: int
+    default: 30
+    fail_safe: true
+    group: apps
+    description: "跨分支/worktree 重叠扫描按仓库节流秒数（DSG072）"
+  - key: RuntimeEvents.WorktreeMaxBranches
+    env: JCC_PARAM_RUNTIME_EVENTS_WORKTREE_MAX_BRANCHES
+    type: int
+    default: 8
+    fail_safe: true
+    group: apps
+    description: "参与重叠检查的最近本地分支上限（DSG072）"
+  - key: RuntimeEvents.RecentBranchDays
+    env: JCC_PARAM_RUNTIME_EVENTS_RECENT_BRANCH_DAYS
+    type: int
+    default: 14
+    fail_safe: true
+    group: apps
+    description: "参与重叠检查的最近本地分支时间窗口天数（DSG072）"
+  - key: RuntimeEvents.MaxPathsPerEvent
+    env: JCC_PARAM_RUNTIME_EVENTS_MAX_PATHS_PER_EVENT
+    type: int
+    default: 10
+    fail_safe: true
+    group: apps
+    description: "单个环境事件携带路径数量上限（DSG072）"
+  - key: RuntimeEvents.HintMaxChars
+    env: JCC_PARAM_RUNTIME_EVENTS_HINT_MAX_CHARS
+    type: int
+    default: 320
+    fail_safe: true
+    group: apps
+    description: "注入 AI 的单条可忽略环境提示字符上限（DSG072）"
+  - key: RuntimeEvents.BootstrapCacheTtlMs
+    env: JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_CACHE_TTL_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: apps
+    description: "0 轮冲突探测同仓库结果缓存时间（毫秒，DSG073）"
+  - key: RuntimeEvents.BootstrapProbeTimeoutMs
+    env: JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_PROBE_TIMEOUT_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: apps
+    description: "0 轮冲突探测超时降级预算（毫秒，DSG073）"
+  - key: RuntimeEvents.SmtpTimeoutMs
+    env: JCC_PARAM_RUNTIME_EVENTS_SMTP_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: apps
+    description: "运行时人工通知 SMTP 发信超时（毫秒，DSG072）"
+  - key: RuntimeEvents.InboxLockTimeoutMs
+    env: JCC_PARAM_RUNTIME_EVENTS_INBOX_LOCK_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: apps
+    description: "环境事件日志/游标跨进程租约获取超时（毫秒，DSG071）"
+  - key: RuntimeEvents.BootstrapCacheEntries
+    env: JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_CACHE_ENTRIES
+    type: int
+    default: 32
+    fail_safe: true
+    group: apps
+    description: "0 轮冲突探测结果缓存的最大仓库条目数（DSG073）"
+  - key: RuntimeEvents.MaxSeenEventIds
+    env: JCC_PARAM_RUNTIME_EVENTS_MAX_SEEN_EVENT_IDS
+    type: int
+    default: 1024
+    fail_safe: true
+    group: apps
+    description: "环境感知源已见事件 ID 去重集合容量（DSG073）"
   - key: BridgeEventConsumer.ToolResultSummaryLimit
     env: JCC_PARAM_BRIDGE_EVENT_CONSUMER_TOOL_RESULT_SUMMARY_LIMIT
     type: int

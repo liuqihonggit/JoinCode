@@ -1,7 +1,7 @@
-// agent 组下沉 handler — task CRUD / todo / plan 状态机 / cron 校验 / complete_step / task_output。
+// agent 组下沉 handler — task CRUD / plan 状态机 / cron 校验 / complete_step / task_output。
 // 状态全部文件化到 ~/.jcc/（与宿主同一份文件，单一真相源）。用 JsonNode 读写以兼容宿主 DTO 字段，
 // 不引任何引擎类型。活 agent（subagent_*/task_stop*/goal_update/verify_plan_execution）绑定进程内
-// LLM 循环，物理边界，留宿主。
+// LLM 循环，物理边界，留宿主。todo 三件套已收归宿主（DSG073），本 exe 不再读写 todo 文件。
 
 
 
@@ -13,16 +13,6 @@ internal static partial class AgentCommands {
     private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     private static string Jcc => Path.Combine(Home, ".jcc");
     private static string TasksDir => Path.Combine(Jcc, "tasks");
-    // 优先 git 工作区根：宿主加载 todo 时也按工作区定位，与当前目录无关。
-    // 这里原先是 `Path.Combine(Directory.GetCurrentDirectory(), ...)` 且无人引用 ——
-    // 而 TodoPath 自己算了一份 gitRoot 优先的路径，两套语义只差一个 if，容易读错。
-    private static string TodoDir {
-        get {
-            var gitRoot = FindGitRoot(Directory.GetCurrentDirectory());
-            return Path.Combine(gitRoot ?? Directory.GetCurrentDirectory(), ".jcc", "todo");
-        }
-    }
-    private static string TodoPath => Path.Combine(TodoDir, "todos.json");
     private static string PlansDir => Path.Combine(Jcc, "plans");
     private static string PlanStateFile => Path.Combine(PlansDir, ".active_plan_state.json");
 
@@ -204,78 +194,6 @@ internal static partial class AgentCommands {
         sb.AppendLine($"状态: {S(t, "status")}  优先级: {S(t, "priority")}");
         sb.AppendLine($"负责人: {S(t, "assignee")}  到期: {S(t, "dueDate")}");
         return sb.ToString();
-    }
-
-    // ==================== todo（3） ====================
-
-    private static JsonArray LoadTodos() {
-        if (!File.Exists(TodoPath)) return new JsonArray();
-        try { return JsonNode.Parse(File.ReadAllText(TodoPath)) as JsonArray ?? new JsonArray(); } catch (JsonException) { return new JsonArray(); }
-    }
-    private static void SaveTodos(JsonArray arr) {
-        // 目录单列一个属性，而不是对 TodoPath 调 GetDirectoryName ——
-        // 后者签名返回 string?（根路径时为 null），会让每个调用点都要处理不可能的 null。
-        Directory.CreateDirectory(TodoDir);
-        File.WriteAllText(TodoPath, arr.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-    }
-    private static string? FindGitRoot(string start) {
-        var dir = new DirectoryInfo(start);
-        for (var i = 0; i < 32 && dir is not null; i++, dir = dir.Parent)
-            if (Directory.Exists(Path.Combine(dir.FullName, ".git"))) return dir.FullName;
-        return null;
-    }
-
-    private static Task<int> TodoWriteAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
-        var todosJson = Get(o, "todos", "");
-        if (todosJson.Length == 0) { Console.Error.WriteLine("todo_write 缺少 --todos（JSON 数组）"); return Task.FromResult(2); }
-        JsonArray incoming;
-        try { incoming = JsonNode.Parse(todosJson) as JsonArray ?? new JsonArray(); }
-        catch (JsonException ex) { Console.Error.WriteLine($"todo_write 的 --todos 不是合法 JSON: {ex.Message}"); return Task.FromResult(2); }
-        SaveTodos(incoming);
-        Console.Out.WriteLine($"已写入 {incoming.Count} 个待办项");
-        return Task.FromResult(0);
-    }
-
-    private static Task<int> TodoListAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
-        var arr = LoadTodos();
-        var status = Get(o, "status", "");
-        var priority = Get(o, "priority", "");
-        var includeCompleted = Get(o, "include_completed", "false").Equals("true", StringComparison.OrdinalIgnoreCase);
-        var items = arr.OfType<JsonObject>()
-            .Where(t => (status.Length == 0 || S(t, "status") == status)
-                && (priority.Length == 0 || S(t, "priority") == priority)
-                && (includeCompleted || status == "completed" || S(t, "status") != "completed"))
-            .ToList();
-        var sb = new StringBuilder();
-        sb.AppendLine($"Total: {items.Count}  Pending: {items.Count(t => S(t, "status") != "completed")}  Completed: {items.Count(t => S(t, "status") == "completed")}");
-        foreach (var t in items) {
-            var icon = S(t, "status") switch { "completed" => "✓", "in_progress" => ">", _ => "○" };
-            sb.AppendLine($"  [{icon}] {S(t, "id")} {S(t, "content")} ({S(t, "activeForm")})");
-        }
-        Console.Out.Write(sb.ToString());
-        return Task.FromResult(0);
-    }
-
-    private static Task<int> TodoUpdateAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
-        var id = Required(o, "todo_id", "todo_update");
-        var arr = LoadTodos();
-        var found = false;
-        foreach (var n in arr) {
-            if (n is not JsonObject t || S(t, "id") != id) continue;
-            found = true;
-            ApplyTodoField(o, t, "content");
-            ApplyTodoField(o, t, "status");
-            ApplyTodoField(o, t, "priority");
-        }
-        if (!found) { Console.Out.WriteLine($"待办项不存在: {id}"); return Task.FromResult(0); }
-        SaveTodos(arr);
-        Console.Out.WriteLine($"待办项已更新: {id}");
-        return Task.FromResult(0);
-    }
-
-    private static void ApplyTodoField(IReadOnlyDictionary<string, string> o, JsonObject todo, string key) {
-        var value = Get(o, key, "");
-        if (value.Length > 0) todo[key] = value;
     }
 
     // ==================== plan 状态机（7） ====================

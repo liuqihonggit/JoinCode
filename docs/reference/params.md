@@ -4,14 +4,14 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **23** / 阈值 **6** / 参数 **1148** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **26** / 阈值 **6** / 参数 **1168** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
 | 域 | 参数数 | 分域文件 |
 |---|---:|---|
 | `abstractions` | 306 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
-| `apps` | 71 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
+| `apps` | 86 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 194 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
@@ -23,7 +23,7 @@
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
 | `storage` | 57 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
-| `tools` | 85 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
+| `tools` | 90 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
 
@@ -52,6 +52,9 @@
 | `ToolTransientRetry` | true | `JCC_TOOL_TRANSIENT_RETRY` | 工具瞬态失败托管重试（DSG066：仅显式声明 retry transient 的只读长跑工具；结构化瞬态码 EF005/EF006 由托管层按预算自动重试，任务保持 Running；关闭退回瞬态即终态） |
 | `GhCiFailureLogs` | true | `JCC_GH_CI_FAILURE_LOGS` | CI 失败时自动并行落盘失败 job 完整日志并提示 AI 读取（DSG066 P8：gh_run_wait / gh_run_watch / gh_pr_wait；关闭退回只给内联摘录） |
 | `ToolExposureOverride` | true | `JCC_TOOL_EXPOSURE_OVERRIDE` | 工具暴露 override 与首轮 CLI 组列表生效（DSG068 D7：关闭后无视 tool_exposure.yaml 的 overrides 与 first_prompt.cli_groups，按 tiers 默认值回退到首轮恒 4 个一级工具） |
+| `ToolTrace` | true | `JCC_TOOL_TRACE` | 工具执行结构化 trace（JSONL + jcc trace 摘要，默认脱敏截断；关闭不写新记录，DSG071） |
+| `EnvironmentInbox` | true | `JCC_ENVIRONMENT_INBOX` | 环境事件惰性收件箱（记录 git HEAD/分支等变化，jcc inbox 按需读摘要；关闭不记录，DSG071） |
+| `BotPersonality` | true | `JCC_BOT_PERSONALITY` | Bot 首次提示词追加 personality 偏好段（喜欢/不喜欢；关闭忽略 YAML 字段，DSG071） |
 
 ## 安全阈值（thresholds）
 
@@ -377,7 +380,7 @@
 | `WorkflowConstants.ToolExecution.PowerShellMaxTimeoutMs` | 600000 | `JCC_PARAM_WORKFLOW_CONSTANTS_TOOL_EXECUTION_POWER_SHELL_MAX_TIMEOUT_MS` | PowerShell 工具最大超时（毫秒） |
 | `WorkflowConstants.Worktree.StaleTimeoutDays` | 30 | `JCC_PARAM_WORKFLOW_CONSTANTS_WORKTREE_STALE_TIMEOUT_DAYS` | worktree 过期天数 |
 
-### apps（71）
+### apps（86）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -417,6 +420,9 @@
 | `EngineApplicationBuilder.Timeout4Ms` | 2000 | `JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT4_MS` | EngineApplicationBuilder Timeout（时长；默认 2 秒） |
 | `EngineApplicationBuilder.TimeoutMs` | 1000 | `JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT_MS` | EngineApplicationBuilder Timeout（时长；默认 1 秒） |
 | `EngineSession.DelayMs` | 500 | `JCC_PARAM_ENGINE_SESSION_DELAY_MS` | EngineSession Delay（时长；默认 500 毫秒） |
+| `EnvironmentInbox.MaxEvents` | 20 | `JCC_PARAM_ENVIRONMENT_INBOX_MAX_EVENTS` | jcc inbox 默认最多展示的未读环境事件数（DSG071） |
+| `EnvironmentInbox.MaxLogBytes` | 1048576 | `JCC_PARAM_ENVIRONMENT_INBOX_MAX_LOG_BYTES` | 环境事件日志 env-events.jsonl 字节上限，超出后压缩保留最新一半（DSG071） |
+| `EnvironmentInbox.TailReadBytes` | 8192 | `JCC_PARAM_ENVIRONMENT_INBOX_TAIL_READ_BYTES` | 读取事件日志最后一条完整事件 ID 时的尾部窗口字节数（DSG071） |
 | `HistorySeeder.MaxProjectSessions` | 5 | `JCC_PARAM_HISTORY_SEEDER_MAX_PROJECT_SESSIONS` | TUI 历史种子最多读取的同项目会话数 |
 | `HistorySeeder.ScanSessions` | 15 | `JCC_PARAM_HISTORY_SEEDER_SCAN_SESSIONS` | 启动时扫描历史会话的数量上限 |
 | `HubLaunchCoordinator.Timeout1Ms` | 1000 | `JCC_PARAM_HUB_LAUNCH_COORDINATOR_TIMEOUT1_MS` | HubLaunchCoordinator Timeout（时长；默认 1 秒） |
@@ -438,6 +444,18 @@
 | `OnboardingFlowController.TotalStepCount` | 4 | `JCC_PARAM_ONBOARDING_FLOW_CONTROLLER_TOTAL_STEP_COUNT` | 引导流程总步数 |
 | `ProactiveTickScheduler.Duration1Ms` | 30000 | `JCC_PARAM_PROACTIVE_TICK_SCHEDULER_DURATION1_MS` | ProactiveTickScheduler Duration（时长；默认 30 秒） |
 | `ProactiveTickScheduler.DurationMs` | 5000 | `JCC_PARAM_PROACTIVE_TICK_SCHEDULER_DURATION_MS` | ProactiveTickScheduler Duration（时长；默认 5 秒） |
+| `RuntimeEvents.BootstrapCacheEntries` | 32 | `JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_CACHE_ENTRIES` | 0 轮冲突探测结果缓存的最大仓库条目数（DSG073） |
+| `RuntimeEvents.BootstrapCacheTtlMs` | 5000 | `JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_CACHE_TTL_MS` | 0 轮冲突探测同仓库结果缓存时间（毫秒，DSG073） |
+| `RuntimeEvents.BootstrapProbeTimeoutMs` | 3000 | `JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_PROBE_TIMEOUT_MS` | 0 轮冲突探测超时降级预算（毫秒，DSG073） |
+| `RuntimeEvents.HintMaxChars` | 320 | `JCC_PARAM_RUNTIME_EVENTS_HINT_MAX_CHARS` | 注入 AI 的单条可忽略环境提示字符上限（DSG072） |
+| `RuntimeEvents.InboxLockTimeoutMs` | 5000 | `JCC_PARAM_RUNTIME_EVENTS_INBOX_LOCK_TIMEOUT_MS` | 环境事件日志/游标跨进程租约获取超时（毫秒，DSG071） |
+| `RuntimeEvents.MaxPathsPerEvent` | 10 | `JCC_PARAM_RUNTIME_EVENTS_MAX_PATHS_PER_EVENT` | 单个环境事件携带路径数量上限（DSG072） |
+| `RuntimeEvents.MaxSeenEventIds` | 1024 | `JCC_PARAM_RUNTIME_EVENTS_MAX_SEEN_EVENT_IDS` | 环境感知源已见事件 ID 去重集合容量（DSG073） |
+| `RuntimeEvents.NotifyCooldownMinutes` | 30 | `JCC_PARAM_RUNTIME_EVENTS_NOTIFY_COOLDOWN_MINUTES` | 环境事件人工通知同类冷却分钟数（DSG072） |
+| `RuntimeEvents.RecentBranchDays` | 14 | `JCC_PARAM_RUNTIME_EVENTS_RECENT_BRANCH_DAYS` | 参与重叠检查的最近本地分支时间窗口天数（DSG072） |
+| `RuntimeEvents.SmtpTimeoutMs` | 10000 | `JCC_PARAM_RUNTIME_EVENTS_SMTP_TIMEOUT_MS` | 运行时人工通知 SMTP 发信超时（毫秒，DSG072） |
+| `RuntimeEvents.WorktreeMaxBranches` | 8 | `JCC_PARAM_RUNTIME_EVENTS_WORKTREE_MAX_BRANCHES` | 参与重叠检查的最近本地分支上限（DSG072） |
+| `RuntimeEvents.WorktreeScanIntervalSeconds` | 30 | `JCC_PARAM_RUNTIME_EVENTS_WORKTREE_SCAN_INTERVAL_SECONDS` | 跨分支/worktree 重叠扫描按仓库节流秒数（DSG072） |
 | `SdkModelSwitchApplier.MaxListedModels` | 8 | `JCC_PARAM_SDK_MODEL_SWITCH_APPLIER_MAX_LISTED_MODELS` | 错误信息里列出的候选上限 —— 模型多的供应商列全了读不动。 |
 | `SessionController.Processing.DefaultContextWindowTokens` | 200000 | `JCC_PARAM_SESSION_CONTROLLER_PROCESSING_DEFAULT_CONTEXT_WINDOW_TOKENS` | 缺省上下文窗口兜底（对齐 ChatContextManager.DefaultContextWindowResolver 的 200K）。 |
 | `ShellPrefixCommandHandler.DefaultTimeoutMs` | 30000 | `JCC_PARAM_SHELL_PREFIX_COMMAND_HANDLER_DEFAULT_TIMEOUT_MS` | DefaultTimeoutMs（apps） |
@@ -1194,7 +1212,7 @@
 | `TranscriptFileWriter.MaxPastedContentLength` | 1024 | `JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH` | 转录文件中粘贴内容内联的最大长度 |
 | `WorkflowTaskExecutor.BackoffBaseMs` | 200 | `JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS` | 任务重试退避基础间隔（毫秒，按尝试次数线性放大） |
 
-### tools（85）
+### tools（90）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1276,6 +1294,11 @@
 | `ToolTaskRetry.MaxOverrideAttempts` | 10 | `JCC_PARAM_TOOL_TASK_RETRY_MAX_OVERRIDE_ATTEMPTS` | 协议控制键 _retry_max_attempts 允许设置的最大尝试次数上限（DSG066 工具调用协议 v1） |
 | `ToolTaskRetry.TotalBudgetMs` | 300000 | `JCC_PARAM_TOOL_TASK_RETRY_TOTAL_BUDGET_MS` | 单任务瞬态重试总时限（活跃时长，毫秒；DSG066） |
 | `ToolTaskToolHandlers.DefaultPumpMilliseconds` | 1000 | `JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_PUMP_MILLISECONDS` | tool_task_wait 单次泵送窗口（毫秒）；超时只返回进度，不阻塞前台 |
+| `ToolTrace.MaxArgsChars` | 1000 | `JCC_PARAM_TOOL_TRACE_MAX_ARGS_CHARS` | 工具执行 trace 的参数预览最大字符数（超出截断并标注，DSG071） |
+| `ToolTrace.MaxResultChars` | 2000 | `JCC_PARAM_TOOL_TRACE_MAX_RESULT_CHARS` | 工具执行 trace 的结果预览最大字符数（超出截断并标注，DSG071） |
+| `ToolTrace.RetentionDays` | 14 | `JCC_PARAM_TOOL_TRACE_RETENTION_DAYS` | 工具执行 trace JSONL 文件保留天数（按天分文件，惰性清理，DSG071） |
+| `ToolTrace.SanitizeMarginChars` | 128 | `JCC_PARAM_TOOL_TRACE_SANITIZE_MARGIN_CHARS` | 工具 trace 预览窗口外多做的脱敏前瞻字符数（DSG071） |
+| `ToolTrace.SummaryLimit` | 200 | `JCC_PARAM_TOOL_TRACE_SUMMARY_LIMIT` | jcc trace summary/tail 默认读取的最近记录数（DSG071） |
 | `WebCommands.FallbackExcerptChars` | 5000 | `JCC_PARAM_WEB_COMMANDS_FALLBACK_EXCERPT_CHARS` | Web 抓取回退摘要截断字符数 |
 | `WebCommands.HttpConnectTimeoutMs` | 20000 | `JCC_PARAM_WEB_COMMANDS_HTTP_CONNECT_TIMEOUT_MS` | web 工具 HTTP 连接超时（毫秒） |
 | `WebCommands.HttpPooledConnectionLifetimeMs` | 300000 | `JCC_PARAM_WEB_COMMANDS_HTTP_POOLED_CONNECTION_LIFETIME_MS` | web 工具 HTTP 连接池存活时长（毫秒） |

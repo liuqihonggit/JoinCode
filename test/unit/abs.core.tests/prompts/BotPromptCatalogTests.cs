@@ -128,6 +128,61 @@ public class BotPromptCatalogTests {
     }
 
     [Fact]
+    public void Resolve_Personality_UsesBotOwnThenGlobalFallback() {
+        var catalog = BotPromptCatalog.Load(externalSources: [
+            new("_default.yml", """
+                schema_version: 1
+                bot: _default
+                default: GLOBAL
+                models: {}
+                personality:
+                  likes:
+                    - 先证据后结论
+                  dislikes:
+                    - 未复现就下 bug 结论
+                """),
+            new("code.yml", """
+                schema_version: 1
+                bot: code
+                default: CODE
+                models: {}
+                personality:
+                  likes:
+                    - 先读现有实现再改
+                  dislikes:
+                    - 把猜测当已复现 bug
+                """),
+            new("plan.yml", """
+                schema_version: 1
+                bot: plan
+                default: PLAN
+                models: {}
+                """),
+        ]);
+
+        var code = catalog.Resolve("code", null);
+        var plan = catalog.Resolve("plan", null);
+
+        code.Personality.Should().NotBeNull();
+        code.Personality!.Likes.Should().ContainSingle().Which.Should().Be("先读现有实现再改");
+        code.Personality.Dislikes.Should().ContainSingle().Which.Should().Be("把猜测当已复现 bug");
+        plan.Personality.Should().NotBeNull();
+        plan.Personality!.Likes.Should().ContainSingle().Which.Should().Be("先证据后结论");
+    }
+
+    [Fact]
+    public void AppendPersonality_RendersPreferencesAndEvidenceDiscipline() {
+        var personality = new BotPersonality(["先证据后结论"], ["未复现就下 bug 结论"]);
+
+        var withPersonality = BotPromptCatalog.AppendPersonality("BASE", personality);
+        var withoutPersonality = BotPromptCatalog.AppendPersonality("BASE", null);
+
+        withPersonality.Should().StartWith("BASE\n偏好：先证据后结论\n不喜欢：未复现就下 bug 结论\n纪律：");
+        withPersonality.Should().Contain("有测试或真机证据才下 bug 结论");
+        withoutPersonality.Should().Be("BASE");
+    }
+
+    [Fact]
     public void Load_RejectsUnknownPlaceholder() {
         var act = () => BotPromptCatalog.Load(externalSources: [
             new("code.yml", """

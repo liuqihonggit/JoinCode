@@ -1072,3 +1072,73 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `/permissions add --help` 仍沿用既有缺参用法（含模式清单），未进入新增的帮助短路。
 - 交互式 TUI 真实按键路径未在本次 headless 会话中走查，验证入口为 `jcc slash_call` 与单元测试。
 - 探针使用隔离 `JCC_APP_DATA_FOLDER`（`probe-appdata-batch37`），未触碰用户真实配置；最终探针未残留 `jcchub.exe`。
+
+## 26. 续批二十五（2026-12-21 w3 分支 DSG071~073 审核整改）
+
+### 26.1 问题清单（188–201）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 188 | `EnvironmentHintPublisher` 在 `QueryLoopMiddleware` 调用点移除后无任何生产调用者，测试与 DSG072 验收表仍声称在用 | 归档删除 `EnvironmentHintPublisher.cs` 与其测试，DSG072/073 同步删除兼容路径描述 |
+| 189 | `FileReadState.SizeBytes` 只写不读 | 删除该死字段（二轮风险整改：快速放行被判定会漏检同 tick 同长度外部修改，守卫改为始终校验 SHA-256） |
+| 190 | `runtime_events.yml` 含 6 条无生产者预留规则与 4 个空分类 | 删除预留规则与 `task/time/config/ci` 分类，仅保留 git/file/system 与 4 条实际事件规则 |
+| 191 | `RuntimeEventRule.Action`/`EnvironmentEvent.Action` 与 `hint`/`email` 重复且无消费者 | 删除 `action` 字段（规则模型/事件/格式化/路由/测试/文档），行为只由 `hint`/`email` 决定 |
+| 192 | `EnvironmentPerceptionSource` 硬编码 `"normal"`/`"timer"` 与 600/300 回退间隔为死逻辑 | `DeliverDue` 仅读取 YAML 等级 `IntervalSeconds`，删除 `NowInterval`/`eventIntervalOverride` |
+| 193 | 工具入口同步 `Observe()` 触发最多约 20 个 git 进程，首次命中还在工具栈内同步 SMTP（默认 100s 超时） | 移除 `PermissionAwareToolExecutor`/`LocalToolRegistry` 的 `Observe()`；改为查询边界 `Observe(cwd, scanOverlap:false)` + `jcc inbox`；新增 `RuntimeEvents.SmtpTimeoutMs`（默认 10s）设置 `SmtpClient.Timeout` |
+| 194 | `FileStateGuardNode` 每次写入都全量读盘+哈希，且 `ComputeHash` 重复实现 | 哈希复用 `FileStateCache.ComputeHash`，删除重复私有方法；二轮风险整改移除不安全的 mtime 快速放行，保持始终校验指纹 |
+| 195 | `ToolTraceScope.Begin` 在检查开关前对完整参数做三遍正则脱敏；输出也是全量脱敏后截断 | 总开关关闭时 `Begin` 返回空作用域；参数/结果只脱敏预览窗口+128 字符余量，预览截断按总长度标注 |
+| 196 | 为 560 字冲突卡把全局 `PerceptionSession.MaxEventChars` 从 240 抬到 600 | 恢复默认 240 与原描述；冲突卡预算按 `MaxEventChars-16` 自适应夹取 [120,560] |
+| 197 | `env-events.jsonl` 无保留上限且感知源每步全量解析整个文件 | 新增 `EnvironmentInbox.MaxLogBytes`（默认 1MB）超限压缩保留最新一半；新增 `ReadSince` 字节偏移增量读取，感知源改用增量游标 |
+| 198 | 0 轮探测每次新建检测器、缓存无界、并发查询不共享在途任务；仓库根定位重复三份 | `EnvironmentBootstrapProbe` 静态复用检测器、TTL 过期清理+32 条上限、同仓库共享在途探测、超时 3s；抽取 `GitRepoLocator` 统一三处实现 |
+| 199 | `EnvironmentInbox=0` 关闭后 `file_stale_write` 仍经路由写日志 | `EnvironmentEventRouter.Route` 前置检查 `EnvironmentInbox` 开关，关闭时直接丢弃 |
+| 200 | `jcc inbox --kind X --mark-read` 推进全局游标，误清其他类型未读 | 游标升级为 `{total,kinds}`（兼容旧整数格式），`MarkRead(kind)` 只标记该类型，全局未读排除已按 kind 标记的事件 |
+| 201 | DSG072/073 文档与实现脱节（HintPublisher、version=1、YAML 即改即生效、action 等） | 同步更新设计文档与参数表 |
+
+### 26.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 冗余清理（188–192、196） | Environment*/RuntimeEvent*/FileStateGuard/EnvironmentPerceptionSource | ✅ | `Build-AllDomains.ps1 -Changed -Since main` 全仓 239 项目通过；`Infra.Utils.Tests` 585/585；`Brain.Other.Tests` Perception 63/63；`Hands.Tests` FileFingerprint 2/2；`Vault.Other.Tests` TodoToolHandlers 29/29 |
+| 热路径与性能（193–198） | QueryEngine/PermissionAwareToolExecutor/LocalToolRegistry/ToolTraceRecorder/RuntimeNotifier/EnvironmentInbox/EnvironmentConflict | ✅ | `McpToolDispatch.UniqueTests` 231/231；`Abs.Core.Tests` FeatureFlagCatalogParameters+BotPromptCatalog 25/25；`Abstractions.Primitives.Tools.Tests` EffectiveTools+ToolExposureContract 27/27；`Host.Tests` 1593/1593 |
+| 语义修复（199–200） | EnvironmentEventRouter/EnvironmentInbox/InboxCommand | ✅ | `Infra.Utils.Tests` 新增 `Inbox_MarkReadByKind_DoesNotClearOtherKinds`、`EventLog_ReadSince_ReadsOnlyAppendedBytes` 通过；隔离 `probe-appdata-review` 真机：`jcc inbox --kind git_branch --mark-read --format text` 后游标 `{"total":0,"kinds":{"git_branch":0}}`，再查全局 `jcc inbox --format text` 仍 `unread="1"` |
+| 真机 CLI 与门禁 | jcc inbox/trace/tool call | ✅ | 隔离 appdata 真机：`jcc inbox --limit 5 --format text` 输出 `<environment_inbox unread="1" total="1">` 并落 outbox `.eml`；`jcc trace summary --format text` 在 `jcc tool call agent todo_list` 后输出 `count="1" errors="0"` 且 `tool name="todo_list"`；`Verify-FeatureFlagCatalog.py` → `26 开关 / 6 阈值 / 1163 参数`；`Verify-SlashCommandPolicies.py` → `97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → 一致 |
+| 回归测试 | 本批全部 | ✅ | `Composition.Tests` 1749/1750（唯一失败 `StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing` 为本机 `localhost:3457` Hub 返回 `LoggedIn:false` 导致，改动前后无关，属环境依赖既有用例）；`Host.Tests` 1593/1593；JoinCode Debug 全仓编译 0 警告 0 错误 |
+
+### 26.3 风险二轮整改（2026-12-21）
+
+| 风险 | 处理 |
+|------|------|
+| 文件指纹快速放行会漏检同 tick 同长度外部修改 | 移除 mtime+字节数快速放行与 `SizeBytes` 字段，完整读指纹恢复“始终比对 SHA-256”；复用单一 `FileStateCache.ComputeHash` |
+| 事件日志压缩与跨进程追加并发可能丢事件；压缩后偏移失效可能重复投递旧事件 | `Append`/压缩与 `MarkRead` 统一走 `NamedMutexMailboxLock` 跨进程文件租约（5s 超时降级并写 Diag）；压缩后写代际标记 `env-events.gen`；`Append` 自动补全 Id/Ts；感知源用代际标记识别重写 + 锚点事件 `_lastEventId` 跳过已消费/基线前旧事件 + 有界已见集合（1024）去重 |
+
+二轮整改验证（真实输出）：
+
+- 全仓编译：`Build-AllDomains.ps1 -Changed -Since main` → `通过：239 个项目，用时 00:50.11`
+- `Infra.Utils.Tests` 586/586（新增 `EventLog_AppendBeyondLimit_CompactsKeepingNewestHalf`）；`Brain.Other.Tests` `EnvironmentPerceptionSource` 5/5（新增 `CompactionReset_DoesNotRedeliverBaselineOrConsumedEvents`）；`Hands.Tests` FileFingerprint 2/2；`Vault.Other.Tests` TodoToolHandlers 29/29
+- 隔离 appdata 真机复跑：`probe-appdata-review2` 下 `jcc inbox --limit 3 --format text` 输出 `<environment_inbox unread="1" total="1">`，`environment` 目录仅 `env-events.jsonl` / outbox / 快照 / notify-state，无 `.jcclease` 残留（租约正常释放）
+
+### 26.4 未验证路径 / 残余风险
+
+- `NamedMutexMailboxLock` 获取超过 5s 时降级为无租约追加并写 Diag（仍保留原追加语义，不丢事件）；该情形仅可能发生在另一进程压缩阻塞超过 5s 的极端场景。
+- 仅在读取「本批之前写入且缺少事件 Id」的旧格式日志时，压缩后首次重置无法用锚点/已见集合区分基线前旧事件；本批起 `Append` 自动补全 Id/Ts，新日志不再出现该形态。
+- `Composition.Tests` 上述 1 项依赖本机 Hub（`http://localhost:3457/config/default`），在无 Hub/已登录环境才会通过，非本批引入。
+- 真机探针使用隔离 `JCC_APP_DATA_FOLDER=probe-appdata-review*`，未触碰用户真实配置；探针在真实仓库检测到 w3 与 backup 分支重叠并写隔离 outbox，属预期行为。
+
+## 27. CI 修复（2026-12-21 PR #1128 E2E 未知工具用例红）
+
+### 27.1 问题与根因（202）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 202 | CI run 50663722295（shard B/D）`DualRoleConversationTestsB.UnknownToolCall_ShouldShowFailure`、`StreamInterruptionE2ETests.UnknownTool_ShouldFallbackToTextResponse` 确定性失败：未知工具返回 `[OK] [NonExistentTool] 已转入后台执行…` 而非失败 | 根因：`PermissionAwareToolExecutor.ExecuteAsync` 在工具执行热路径内首次访问 `s_traceCatalog.Value`（`ToolCatalog.LoadDefault()` 解析 657 条内嵌 YAML），冷启动耗时超过全后台 50ms 前台捕获窗口，未知工具即使立即返回 not found 也被 ToolTaskHost 上转后台并给模型 Pending（非失败）。修复：移除热路径 ToolCatalog 懒加载，`ToolTraceScope.Begin` 后从 `handler.Category ?? handler.GroupName` 补充分组元数据，层级等缺失字段由 `jcc trace` 读取侧 `EnrichMetadata` 补齐 |
+| 203 | CI run 50666433012 `unit-tests / Module order (CLI)`、`Static gates` 失败：`[FAIL] 发现未接 YAML 的时长字面量: EnvironmentInbox.cs:373` | 新增参数 `RuntimeEvents.InboxLockTimeoutMs`（默认 5000ms，夹取 0.5s–60s）与 `RuntimeEventSettings.InboxLockTimeout`，`TryAcquireGate` 改用参数 |
+| 204 | CI run 50666433012 `architecture / gate` 失败：组织层参考页过期（`docs/reference/params.md`、`modules.md`） | 运行 `Sync-OrgReferenceDocs.py` 重新生成参考页并随提交同步 |
+| 205 | CI run 50668974416 `Static gates` 失败：数值常量分类台账发现 4 处新增未登记常量（`EnvironmentConflict::MaxCacheEntries`、`EnvironmentInbox::tailBytes`、`ToolTraceRecorder::SanitizeMargin`、`EnvironmentPerceptionSource::MaxSeenIds`） | 全部迁入 feature_flags 参数目录：`RuntimeEvents.BootstrapCacheEntries`(32)、`EnvironmentInbox.TailReadBytes`(8192)、`ToolTrace.SanitizeMarginChars`(128)、`RuntimeEvents.MaxSeenEventIds`(1024)；代码改读 `RuntimeEventSettings` / `FeatureFlagCatalog`，同步重新生成参考页 |
+
+### 27.2 验收（真实输出）
+
+- 本地复现（修复前，单测 `DualRoleConversationTestsB.UnknownToolCall_ShouldShowFailure`）：`FAIL: ToolCallFailed Expected="NonExistentTool" Actual="NonExistentTool=OK result=[NonExistentTool] 已转入后台执行（task_id: tooltask-289e34e7abf0…）"`
+- 修复后：`dotnet test test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj --filter "…UnknownToolCall_ShouldShowFailure|…UnknownTool_ShouldFallbackToTextResponse"` → `已通过! - 失败: 0，通过: 2`
+- 全仓编译：`Build-AllDomains.ps1 -Changed -Since main` → `通过：239 个项目，用时 02:02.48`（含 203/204 修复后复编）
+- 静态门禁：`Verify-FeatureFlagCatalog.py` → `26 开关 / 6 阈值 / 1168 参数 / 97 TUI 参数`；`Verify-ConstClassification.py` → `332 项在册`；`Sync-OrgReferenceDocs.py --check` → 最新；`Gen-UserReferenceDocs.py --check` → 一致；`Verify-SlashCommandPolicies.py` → 97 命令 / 100 参数
+- `McpToolDispatch.UniqueTests` 231/231；`Abs.Core.Tests` FeatureFlagCatalogParameters 8/8；`Infra.Utils.Tests` EnvironmentInbox+Overlap+Trace 18/18；两个未知工具 E2E 用例 2/2 通过

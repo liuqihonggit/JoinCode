@@ -184,7 +184,7 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
             || _notificationHandler.HasPendingNotifications,
     };
 
-    /// <summary>步首注入轮内输入 — steer 输入与后台任务通知同时进入查询实时历史，保证 ask 被回调打断后模型能立即看到结果。</summary>
+    /// <summary>步首注入轮内输入 — steer 输入与后台任务通知同时进入查询实时历史，保证 ask 被回调打断后模型能立即看到结果；环境感知由 QueryEngine 统一注入。</summary>
     private async Task InjectIterationInputsAsync(
         ChatMiddlewareContext context, MessageList history, ConcurrentQueue<ChatStreamEvent> steerEvents,
         CancellationToken ct) {

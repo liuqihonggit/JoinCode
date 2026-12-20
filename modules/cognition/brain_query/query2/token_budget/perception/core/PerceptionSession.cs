@@ -44,6 +44,14 @@ public sealed class PerceptionSession {
     /// <summary>是否存在尚未送达的必达事件 — 收尾前必须复查。</summary>
     public bool HasPendingMustDeliver => _pendingMustDeliver.Count > 0;
 
+    /// <summary>收尾前通知所有支持强制收尾的源，把未到期的一般/定时事件转为必达（DSG073）。</summary>
+    public void FlushForEnd() {
+        foreach (var source in _sources) {
+            if (source is IEndFlushPerceptionSource endFlush)
+                endFlush.FlushForEnd();
+        }
+    }
+
     /// <summary>
     /// 有界收集全部感知源 — 单源超时、总预算超时均降级为 Unknown，不抛出（查询取消除外）。
     /// </summary>

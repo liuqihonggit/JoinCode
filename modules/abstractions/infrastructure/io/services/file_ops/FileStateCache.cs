@@ -39,16 +39,22 @@ public sealed partial class FileStateCache : ServiceEntity, IFileStateCache {
 
         var normalizedPath = NormalizePath(filePath);
 
+        var isFullRead = offset is null && limit is null && !isPartialView;
         var state = new FileReadState {
             Content = content,
             TimestampMs = timestampMs,
             Offset = offset,
             Limit = limit,
-            IsPartialView = isPartialView
+            IsPartialView = isPartialView,
+            ContentHash = isFullRead ? ComputeHash(content) : null,
         };
 
         _cache.Set(normalizedPath, state);
     }
+
+    /// <summary>完整读取内容的 SHA-256（十六进制小写）。</summary>
+    public static string ComputeHash(string content) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(content))).ToLowerInvariant();
 
     /// <summary>
     /// 判断指定文件是否已被读取过
@@ -116,7 +122,8 @@ public sealed partial class FileStateCache : ServiceEntity, IFileStateCache {
                 TimestampMs = state.TimestampMs,
                 Offset = state.Offset,
                 Limit = state.Limit,
-                IsPartialView = state.IsPartialView
+                IsPartialView = state.IsPartialView,
+                ContentHash = state.ContentHash,
             });
         }
         return cloned;

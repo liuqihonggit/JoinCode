@@ -57,10 +57,15 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         ArgumentException.ThrowIfNullOrEmpty(toolName);
         ArgumentNullException.ThrowIfNull(arguments);
 
+        // 不在工具执行热路径加载 ToolCatalog（657 条 YAML 解析会拖慢首次调用甚至触发 50ms 后台上转）；
+        // 分组/层级从已解析的 handler 读取，缺失字段由 jcc trace 读取侧 EnrichMetadata 补齐
+        var trace = ToolTraceScope.Begin(toolName, arguments);
         var handler = await _toolRegistry.GetToolAsync(toolName, cancellationToken).ConfigureAwait(false);
-        if (handler is null) return HandleToolNotFound(toolName);
+        if (handler is null) return trace.Complete(HandleToolNotFound(toolName));
+        trace.WithToolMetadata(handler.Category ?? handler.GroupName);
 
         await using var span = _telemetryService?.StartSpan($"tool.{toolName}", TelemetrySpanKind.Client);
+        trace.WithSpan(span);
         if (span is not null) span.SetTag("tool.name", toolName);
         var executionEntity = ToolExecutionEntityFactory.Create(
             toolName, toolUseId: null, spanId: span?.SpanId, arguments: arguments);
@@ -85,19 +90,20 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         try {
             await _pipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
             if (context.PermissionDecision == PermissionDecision.PendingConfirmation) {
-                return await HandlePendingConfirmationAsync(toolName, arguments, handler, onProgress, currentMode, span, executionEntity, context, cancellationToken).ConfigureAwait(false);
+                var pendingResult = await HandlePendingConfirmationAsync(toolName, arguments, handler, onProgress, currentMode, span, executionEntity, context, cancellationToken).ConfigureAwait(false);
+                return trace.Complete(pendingResult);
             }
             if (context.Result is not null) {
                 ApplyQuotaWarning(toolName, context.Result);
                 CompleteExecutionEntity(context);
                 RaiseToolExecutionCompleted(toolName, context.Result, arguments);
-                return context.Result;
+                return trace.Complete(context.Result);
             }
-            return HandleNoResult(toolName, arguments, executionEntity);
+            return trace.Complete(HandleNoResult(toolName, arguments, executionEntity));
         } catch (OperationCanceledException) {
-            return HandleCancelledExecution(toolName, arguments, span, executionEntity);
+            return trace.Complete(HandleCancelledExecution(toolName, arguments, span, executionEntity), "cancelled");
         } catch (Exception ex) {
-            return HandleFailedExecution(toolName, arguments, span, executionEntity, ex);
+            return trace.Complete(HandleFailedExecution(toolName, arguments, span, executionEntity, ex));
         }
     }
 

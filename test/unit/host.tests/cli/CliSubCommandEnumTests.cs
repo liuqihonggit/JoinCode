@@ -14,6 +14,8 @@ public sealed class CliSubCommandEnumTests {
     [InlineData(CliSubCommand.Prompt, "prompt")]
     [InlineData(CliSubCommand.Experience, "experience")]
     [InlineData(CliSubCommand.Probe, "probe")]
+    [InlineData(CliSubCommand.Trace, "trace")]
+    [InlineData(CliSubCommand.Inbox, "inbox")]
     public void FlatSubCommands_ShouldMapToExpectedStrings(CliSubCommand sub, string expected) {
         sub.ToValue().Should().Be(expected);
         CliSubCommandExtensions.FromValue(expected).Should().Be(sub);

@@ -76,6 +76,15 @@ public enum JccFeatureFlag {
     /// <summary>工具暴露 override 与首轮 CLI 列表生效（<c>JCC_TOOL_EXPOSURE_OVERRIDE</c>，未设置=启用；DSG068 D7 回退开关）。</summary>
     ToolExposureOverride,
 
+    /// <summary>工具执行结构化 trace（<c>JCC_TOOL_TRACE</c>，未设置=启用；DSG071）。</summary>
+    ToolTrace,
+
+    /// <summary>环境事件惰性收件箱（<c>JCC_ENVIRONMENT_INBOX</c>，未设置=启用；DSG071）。</summary>
+    EnvironmentInbox,
+
+    /// <summary>Bot 首次提示词追加 personality 偏好段（<c>JCC_BOT_PERSONALITY</c>，未设置=启用；DSG071）。</summary>
+    BotPersonality,
+
 }
 
 /// <summary>
@@ -155,6 +164,15 @@ public static class JccFeatureFlags {
 
     /// <summary>工具暴露 override 与首轮 CLI 列表生效（默认启用；关闭按 tiers 默认值回退到恒 4，DSG068 D7）。</summary>
     public static bool ToolExposureOverrideEnabled => IsEnabled(JccFeatureFlag.ToolExposureOverride);
+
+    /// <summary>工具执行结构化 trace 启用（默认启用；关闭不写新记录，DSG071）。</summary>
+    public static bool ToolTraceEnabled => IsEnabled(JccFeatureFlag.ToolTrace);
+
+    /// <summary>环境事件惰性收件箱启用（默认启用；关闭不记录，DSG071）。</summary>
+    public static bool EnvironmentInboxEnabled => IsEnabled(JccFeatureFlag.EnvironmentInbox);
+
+    /// <summary>Bot 首次提示词追加 personality 偏好段启用（默认启用；DSG071）。</summary>
+    public static bool BotPersonalityEnabled => IsEnabled(JccFeatureFlag.BotPersonality);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

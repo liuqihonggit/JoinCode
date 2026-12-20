@@ -1,0 +1,60 @@
+# DSG072/DSG073 运行时环境感知与分级投递规则（唯一来源，内嵌到 Infrastructure，改后需重新编译）
+# categories.enabled: 感知域总开关，false 则事件不落收件箱、不发邮件、不投递 AI
+# delivery: 1-紧急 every_step / 2-一般 todo_round_or_interval / 3-定时 timer；均可 flush_on_end
+# rules: hint=投递 AI 可忽略提示，email=直接通知人（不调用 AI）；未登记 kind 默认安静入收件箱
+version: 2
+
+categories:
+  git:
+    enabled: true
+    label: "Git 分支与工作区"
+  file:
+    enabled: true
+    label: "文件读写"
+  system:
+    enabled: true
+    label: "系统兜底"
+
+delivery:
+  urgent:
+    label: "1-紧急"
+    cadence: every_step
+    interval_seconds: 0
+    flush_on_end: true
+  normal:
+    label: "2-一般"
+    cadence: todo_round_or_interval
+    interval_seconds: 600
+    flush_on_end: true
+  timer:
+    label: "3-定时"
+    cadence: timer
+    interval_seconds: 300
+    flush_on_end: true
+
+rules:
+  git_worktree_overlap:
+    category: git
+    enabled: true
+    hint: true
+    email: true
+    delivery: normal
+    bootstrap: true
+  file_stale_write:
+    category: file
+    enabled: true
+    hint: true
+    email: false
+    delivery: urgent
+  git_branch:
+    category: git
+    enabled: true
+    hint: false
+    email: false
+    delivery: timer
+  git_commit:
+    category: git
+    enabled: true
+    hint: false
+    email: false
+    delivery: timer

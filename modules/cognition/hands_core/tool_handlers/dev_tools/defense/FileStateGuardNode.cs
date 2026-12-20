@@ -70,19 +70,30 @@ public sealed class FileStateGuardNode {
         if (readState is null)
             return new StaleWriteDetection(lastWriteMs, 0, IsNotRead: true);
 
+        var isPartial = readState.Offset.HasValue || readState.Limit.HasValue || readState.IsPartialView;
+        if (!isPartial && !string.IsNullOrEmpty(readState.ContentHash)) {
+            // DSG072 指纹：完整读记录 SHA-256，始终校验内容（不做 mtime 快速放行——粗粒度文件系统上同 tick 同长度
+            // 的外部修改会被漏过）；即使时间戳在 1s 容忍内也能发现同秒外部修改，内容一致则放行（兼容 rebase/云同步触碰时间戳）
+            var detectedEncoding = await FileEncodingDetector.DetectFromFileAsync(filePath, _fs, ct).ConfigureAwait(false);
+            var currentContent = await _fs.ReadAllTextAsync(filePath, detectedEncoding, ct).ConfigureAwait(false);
+            if (string.Equals(FileStateCache.ComputeHash(currentContent), readState.ContentHash, StringComparison.Ordinal))
+                return null;
+            return new StaleWriteDetection(lastWriteMs, readState.TimestampMs);
+        }
+
         if (lastWriteMs <= readState.TimestampMs + 1000) // 1s 容忍
             return null;
 
         // 对齐 TS FileEditTool.ts L296-301: isFullRead = offset===undefined && limit===undefined
         // 部分读（有 offset/limit）不走内容兜底（缓存内容不是全量），直接拒绝
-        if (readState.Offset.HasValue || readState.Limit.HasValue)
+        if (isPartial)
             return new StaleWriteDetection(lastWriteMs, readState.TimestampMs);
 
         // 时间戳显示已修改，但 Windows 上云同步/杀毒等会改时间戳而不改内容，比对内容兜底
         // 对齐 TS: 用检测到的编码读取文件，避免 UTF-16LE 内容比对错误
-        var detectedEncoding = await FileEncodingDetector.DetectFromFileAsync(filePath, _fs, ct).ConfigureAwait(false);
-        var currentContent = await _fs.ReadAllTextAsync(filePath, detectedEncoding, ct).ConfigureAwait(false);
-        if (currentContent == readState.Content)
+        var fallbackEncoding = await FileEncodingDetector.DetectFromFileAsync(filePath, _fs, ct).ConfigureAwait(false);
+        var fallbackContent = await _fs.ReadAllTextAsync(filePath, fallbackEncoding, ct).ConfigureAwait(false);
+        if (fallbackContent == readState.Content)
             return null; // 内容未变，安全放行
 
         return new StaleWriteDetection(lastWriteMs, readState.TimestampMs);

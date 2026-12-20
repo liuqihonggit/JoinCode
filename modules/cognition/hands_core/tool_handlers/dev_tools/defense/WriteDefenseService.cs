@@ -319,6 +319,9 @@ public sealed class WriteDefenseService {
             return null;
 
         RecordFileMetrics(ctx.Operation, FileOperationResult.Stale);
+        // DSG072：脏写（已读后被外部修改）上报运行时事件；未读不报，避免噪声
+        if (!stale.IsNotRead)
+            EnvironmentEventRouter.Default.ReportFileStaleWrite(ctx.ResolvedPath, stale.LastWriteMs, stale.ReadTimestampMs);
         // IsNotRead: 无读记录（LRU 淘汰）用"未读"诊断；否则用"脏写"诊断
         var diag = stale.IsNotRead
             ? BuildFileNotReadBeforeWriteDiagnostic()

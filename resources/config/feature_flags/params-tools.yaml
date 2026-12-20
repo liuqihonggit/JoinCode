@@ -1,9 +1,44 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/tools：79 项
+# parameters/tools：84 项
 schema_version: 1
 
 parameters:
+  - key: ToolTrace.MaxArgsChars
+    env: JCC_PARAM_TOOL_TRACE_MAX_ARGS_CHARS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: tools
+    description: "工具执行 trace 的参数预览最大字符数（超出截断并标注，DSG071）"
+  - key: ToolTrace.MaxResultChars
+    env: JCC_PARAM_TOOL_TRACE_MAX_RESULT_CHARS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: tools
+    description: "工具执行 trace 的结果预览最大字符数（超出截断并标注，DSG071）"
+  - key: ToolTrace.RetentionDays
+    env: JCC_PARAM_TOOL_TRACE_RETENTION_DAYS
+    type: int
+    default: 14
+    fail_safe: true
+    group: tools
+    description: "工具执行 trace JSONL 文件保留天数（按天分文件，惰性清理，DSG071）"
+  - key: ToolTrace.SummaryLimit
+    env: JCC_PARAM_TOOL_TRACE_SUMMARY_LIMIT
+    type: int
+    default: 200
+    fail_safe: true
+    group: tools
+    description: "jcc trace summary/tail 默认读取的最近记录数（DSG071）"
+  - key: ToolTrace.SanitizeMarginChars
+    env: JCC_PARAM_TOOL_TRACE_SANITIZE_MARGIN_CHARS
+    type: int
+    default: 128
+    fail_safe: true
+    group: tools
+    description: "工具 trace 预览窗口外多做的脱敏前瞻字符数（DSG071）"
   - key: ToolTaskToolHandlers.DefaultPumpMilliseconds
     env: JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_PUMP_MILLISECONDS
     type: int

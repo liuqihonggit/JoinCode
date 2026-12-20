@@ -199,7 +199,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private async Task ExecuteCoreLoopAsync(QueryMiddlewareContext context, CancellationToken cancellationToken) {
         var loopState = new QueryLoopStateMachine();
         loopState.Transit(QueryLoopOperation.BeginQuery);
-        var perception = CreatePerceptionSession(context);
+        var perception = await CreatePerceptionSessionAsync(context, cancellationToken).ConfigureAwait(false);
         try {
             await ExecuteCoreLoopCoreAsync(context, cancellationToken, loopState, perception).ConfigureAwait(false);
         } catch (OperationCanceledException) {
@@ -564,8 +564,9 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     /// 创建本次查询的感知会话 — 未启用/未装配感知源时返回 null（保持旧行为）。
     /// </summary>
     /// <param name="context">查询上下文。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>感知会话或 null。</returns>
-    private PerceptionSession? CreatePerceptionSession(QueryMiddlewareContext context) {
+    private async Task<PerceptionSession?> CreatePerceptionSessionAsync(QueryMiddlewareContext context, CancellationToken cancellationToken) {
         if (!JccFeatureFlags.PerceptionEnabled) {
             Diag.WriteLine("[PERCEPTION] disabled by JCC_PERCEPTION");
             return null;
@@ -577,12 +578,10 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         }
 
         var sources = _serviceProvider.GetService<IEnumerable<IPerceptionSource>>();
-        if (sources is null) {
-            Diag.WriteLine("[PERCEPTION] skipped: IPerceptionSource enumeration unavailable");
-            return null;
-        }
-
-        var sourceList = sources.ToList();
+        var sourceList = sources?.ToList() ?? [];
+        await AddEnvironmentPerceptionSourceAsync(sourceList, cancellationToken).ConfigureAwait(false);
+        if (sources is null)
+            Diag.WriteLine("[PERCEPTION] IPerceptionSource enumeration unavailable; environment-only mode");
         // 长任务漂移自检：每小时泵一次，要求诚实汇报、检查主任务偏差、写记忆并回溯历史。
         if (JccFeatureFlags.LongTaskPumpEnabled) {
             var startedAt = Stopwatch.GetTimestamp();
@@ -605,6 +604,22 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         bool MarkerPresent(string marker) => context.ChatHistory.Any(message =>
             message.Content?.Contains(marker, StringComparison.Ordinal) == true);
         return new PerceptionSession(sourceList, hasBackgroundDigest, MarkerPresent);
+    }
+
+    /// <summary>装配系统环境感知源：0 轮 fresh 冲突引导 + YAML 分级投递（DSG073，覆盖主代理与子代理）。</summary>
+    private static async Task AddEnvironmentPerceptionSourceAsync(List<IPerceptionSource> sourceList, CancellationToken cancellationToken) {
+        if (!JccFeatureFlags.EnvironmentInboxEnabled) return;
+        var rules = RuntimeEventRules.Default;
+        var cwd = SubAgentContext.GetEffectiveCwd();
+        // 只在查询边界做一次轻量环境快照比对（纯文件读取，不跑 git 进程）；重叠扫描由下方 fresh 探测负责
+        EnvironmentMonitor.Default.Observe(cwd, scanOverlap: false);
+        var overlapRule = rules.Resolve("git_worktree_overlap");
+        IReadOnlyList<EnvironmentConflict> conflicts = [];
+        if (overlapRule.Bootstrap && overlapRule.Hint && rules.IsEnabled(overlapRule)) {
+            conflicts = await EnvironmentBootstrapProbe.ProbeAsync(cwd, cancellationToken).ConfigureAwait(false);
+        }
+        sourceList.Add(new EnvironmentPerceptionSource(EnvironmentEventLog.Default, rules, conflicts));
+        Diag.WriteLine($"[PERCEPTION-ENV] wired bootstrap_conflicts={conflicts.Count} rules=enabled");
     }
 
     /// <summary>装配看门狗投影源：优先复用宿主级常驻监控（ADR 0227），未注册时回退本地实例（独立宿主/测试）。</summary>
@@ -720,6 +735,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         }
 
         try {
+            perception.FlushForEnd();
             var snapshot = await perception.CollectAsync(cancellationToken).ConfigureAwait(false);
             return perception.Consume(snapshot, mustDeliverOnly: true);
         } catch (OperationCanceledException) {

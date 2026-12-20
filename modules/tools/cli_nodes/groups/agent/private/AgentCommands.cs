@@ -8,7 +8,8 @@ namespace JoinCode.CliNode.Agent;
 /// agent 组的本地实现 —— 只放「不读宿主状态」的工具。
 /// <para>worktree 的 create/remove/status/cleanup 依赖宿主的 agent→worktree 会话映射，
 /// 在 exe 内另建一份会让宿主的 status 看不到本 exe 建的 worktree（两份真相源），故仍然转发。
-/// find_git / list_all 是纯 git 查询，没有任何宿主状态，可零依赖等价实现。</para>
+/// find_git / list_all 是纯 git 查询，没有任何宿主状态，可零依赖等价实现。
+/// todo 三件套已收归宿主（DSG073）：宿主 ITodoService 是唯一真相源，CLI 只转发。</para>
 /// </summary>
 internal static partial class AgentCommands {
     private static readonly FrozenDictionary<string, CliNodeHandler> Handlers =
@@ -22,7 +23,7 @@ internal static partial class AgentCommands {
             ["worktree_remove"] = WorktreeRemoveAsync,
             ["worktree_cleanup"] = WorktreeCleanupAsync,
             ["worktree_merge"] = WorktreeMergeAsync,
-            // 状态文件化工具（~/.jcc/tasks、todo、plans 等，单一真相源）
+            // 任务状态文件化（~/.jcc/tasks、plans 等）与 plan 状态机
             ["task_create"] = TaskCreateAsync,
             ["task_list"] = TaskListAsync,
             ["task_get"] = TaskGetAsync,
@@ -32,9 +33,6 @@ internal static partial class AgentCommands {
             ["task_remove_dependency"] = TaskRemoveDependencyAsync,
             ["task_get_dependencies"] = TaskGetDependenciesAsync,
             ["task_can_execute"] = TaskCanExecuteAsync,
-            ["todo_write"] = TodoWriteAsync,
-            ["todo_list"] = TodoListAsync,
-            ["todo_update"] = TodoUpdateAsync,
             ["get_plan_status"] = GetPlanStatusAsync,
             ["add_plan_step"] = AddPlanStepAsync,
             ["approve_plan_step"] = ApprovePlanStepAsync,

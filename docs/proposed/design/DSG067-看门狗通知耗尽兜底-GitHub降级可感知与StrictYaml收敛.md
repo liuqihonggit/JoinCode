@@ -120,8 +120,7 @@
 
 ### 4.2 迁移范围
 
-- 先迁移所有 `EnsureOnlyKeys` 私有副本：`StreamingFallbackData`、`SubAgentRecoveryData`、`MemoryRelevanceData`、`SearchProviderChainData`、`CompressionStrategyData`、`QueryRoutingData`、`WatchdogNoticeSinkData`、`CollapseClassifierData`、`PermissionDecisionMatrix`、`LoopDetectionData`、`RetryPolicyData`、`WriteDefenseRules`、`SsrfGuardRules`（不同参数签名统一为 `(map, allowed, source, scope)`）。
-- 同步用 `RequireBool/RequireFiniteDouble/RequirePositiveInt/RequireNonNegativeInt/RequireNonNegativeDouble` 收敛 `StreamingFallbackData`、`MemoryRelevanceData`、`WatchdogNoticeSinkData` 等重复数值/布尔校验；其余类只迁移 key 白名单，避免无谓行为变更。
+- 实际迁移范围（12 个 YAML 数据类）：`WatchdogNoticeSinkData`、`LoopDetectionData`、`SearchProviderChainData`、`SubAgentRecoveryData`、`MemoryRelevanceData`、`CollapseClassifierData`、`RetryPolicyData`、`StreamingFallbackData`、`WriteDefenseRules`、`SsrfGuardRules`、`PermissionDecisionMatrix`、`CompressionStrategyData`（统一 key 白名单；其中 Streaming/Fallback、MemoryRelevance、CompressionStrategy 同时收敛 bool/有限浮点/正整数/非负整数/非负浮点校验）。`QueryRoutingData` 经核查没有 `EnsureOnlyKeys` 副本，仅使用 `SimpleYaml` 基础读取，无需改动。
 - 公开 API 需 XML 注释（JCC10004）；新 helper 文件放 `modules/abstractions/abstractions_primitives_utils/src/yaml/StrictYaml.cs`。
 
 ### 4.3 测试

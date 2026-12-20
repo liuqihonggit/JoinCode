@@ -22,7 +22,7 @@
 | 直接调用 summarizer 契约不变 | `GitHubRunListSummarizerTests` / `GitHubToolFallbackTests` | ⏳ | ⏳ |
 | handler 层 malformed body 降级集成测试 | `Gh.Tests` | ⏳ | ⏳ |
 | `StrictYaml` 公共助手 | `Abstractions.Primitives.Utils` | ⏳ | ⏳ |
-| 既有 YAML 数据解析器迁移去重 | `StreamingFallbackData` 等 13 处 | ⏳ | ⏳ |
+| 既有 YAML 数据解析器迁移去重 | `StreamingFallbackData` 等 12 处 | ⏳ | ⏳ |
 | 全仓编译 / 受影响测试 / 全量门禁 / 真机探针 | CI + 本表 §3 | ⏳ | ⏳ |
 
 ## 3. 验收记录

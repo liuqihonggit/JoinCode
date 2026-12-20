@@ -74,7 +74,7 @@ internal sealed class SsrfGuardRules {
     public static SsrfGuardRules Parse(string yaml, string source) {
         ArgumentException.ThrowIfNullOrEmpty(source);
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, source, ["version", "dns_fail_closed", "denied_ipv4_cidrs", "denied_ipv6_cidrs", "nat64_prefixes"]);
+        StrictYaml.EnsureOnlyKeys(root, ["version", "dns_fail_closed", "denied_ipv4_cidrs", "denied_ipv6_cidrs", "nat64_prefixes"], source, "顶层");
 
         var version = SimpleYaml.TryGetInt(root, "version", source) ?? 0;
         if (version != 1)
@@ -123,15 +123,6 @@ internal sealed class SsrfGuardRules {
         if (values.Count == 0)
             throw SimpleYaml.Fail(source, map, $"字段 '{key}' 必须是非空序列（fail-closed：缺表等于关掉 SSRF 防护）");
         return values;
-    }
-
-    private static void EnsureOnlyKeys(YamlMappingNode map, string source, string[] allowed) {
-        foreach (var keyNode in map.Children.Keys) {
-            if (keyNode is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value))
-                throw SimpleYaml.Fail(source, keyNode, "根映射的键必须是非空标量");
-            if (Array.IndexOf(allowed, scalar.Value) < 0)
-                throw SimpleYaml.Fail(source, keyNode, $"未知字段 '{scalar.Value}'（严格解析拒绝拼写错误）");
-        }
     }
 
     private static SsrfGuardRules LoadDefault() {

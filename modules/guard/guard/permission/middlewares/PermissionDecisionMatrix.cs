@@ -141,7 +141,7 @@ public sealed class PermissionDecisionMatrix {
     public static PermissionDecisionMatrix Parse(string yaml, string source) {
         ArgumentException.ThrowIfNullOrEmpty(source);
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, source, ["version", "risk_actions", "delete_actions"], prefix: null);
+        StrictYaml.EnsureOnlyKeys(root, ["version", "risk_actions", "delete_actions"], source, "顶层");
 
         var version = SimpleYaml.TryGetInt(root, "version", source) ?? 0;
         if (version != 1)
@@ -187,7 +187,7 @@ public sealed class PermissionDecisionMatrix {
     }
 
     private static PermissionMatrixDecision ParseDecision(YamlMappingNode map, string source, string path) {
-        EnsureOnlyKeys(map, source, ["action", "audit_result"], path);
+        StrictYaml.EnsureOnlyKeys(map, ["action", "audit_result"], source, path);
         var actionRaw = SimpleYaml.RequireScalar(map, "action", source);
         var auditResult = SimpleYaml.RequireScalar(map, "audit_result", source);
         var action = actionRaw switch {
@@ -206,7 +206,7 @@ public sealed class PermissionDecisionMatrix {
     }
 
     private static void EnsureExactKeys(YamlMappingNode map, string source, string[] expected, string path) {
-        EnsureOnlyKeys(map, source, expected, path);
+        StrictYaml.EnsureOnlyKeys(map, expected, source, path);
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var keyNode in map.Children.Keys) {
             if (keyNode is YamlScalarNode scalar && scalar.Value is not null)
@@ -215,17 +215,6 @@ public sealed class PermissionDecisionMatrix {
         foreach (var key in expected) {
             if (!actual.Contains(key))
                 throw SimpleYaml.Fail(source, map, $"{path} 缺少必填项 '{key}'");
-        }
-    }
-
-    private static void EnsureOnlyKeys(YamlMappingNode map, string source, string[] allowed, string? prefix) {
-        foreach (var keyNode in map.Children.Keys) {
-            if (keyNode is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value))
-                throw SimpleYaml.Fail(source, keyNode, "映射的键必须是非空标量");
-            if (Array.IndexOf(allowed, scalar.Value) < 0) {
-                var full = prefix is null ? scalar.Value : $"{prefix}.{scalar.Value}";
-                throw SimpleYaml.Fail(source, keyNode, $"未知字段 '{full}'");
-            }
         }
     }
 

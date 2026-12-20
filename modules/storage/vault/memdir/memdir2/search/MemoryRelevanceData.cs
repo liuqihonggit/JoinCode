@@ -60,13 +60,13 @@ internal sealed class MemoryRelevanceData {
 
     internal static MemoryRelevanceData Parse(string yaml, string source) {
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, ["schema_version", "min_word_length", "default_max_results", "max_score", "scoring_chain", "weights"], source, "顶层");
+        StrictYaml.EnsureOnlyKeys(root, ["schema_version", "min_word_length", "default_max_results", "max_score", "scoring_chain", "weights"], source, "顶层");
         if (SimpleYaml.RequireScalar(root, "schema_version", source) != "1") {
             throw SimpleYaml.Fail(source, root, "schema_version 必须为 1");
         }
         var chain = ParseChain(root, source);
-        var minWordLength = RequirePositiveInt(root, "min_word_length", source);
-        var defaultMax = RequirePositiveInt(root, "default_max_results", source);
+        var minWordLength = StrictYaml.RequirePositiveInt(root, "min_word_length", source);
+        var defaultMax = StrictYaml.RequirePositiveInt(root, "default_max_results", source);
         var weights = ParseWeights(root, source);
         if (weights.MaxScore <= 0 || weights.MaxScore > 1.0) {
             throw SimpleYaml.Fail(source, root, "max_score 必须在 (0, 1] 内");
@@ -89,50 +89,28 @@ internal sealed class MemoryRelevanceData {
     }
 
     private static MemoryRelevanceWeights ParseWeights(YamlMappingNode root, string source) {
-        var maxScore = RequireDouble(root, "max_score", source);
+        var maxScore = StrictYaml.RequireFiniteDouble(root, "max_score", source);
         var weightsMap = SimpleYaml.TryGetMapping(root, "weights", source)
             ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'weights'");
-        EnsureOnlyKeys(weightsMap, WeightKeys, source, "weights");
+        StrictYaml.EnsureOnlyKeys(weightsMap, WeightKeys, source, "weights");
         foreach (var key in WeightKeys) {
-            var value = RequireDouble(weightsMap, key, source);
+            var value = StrictYaml.RequireFiniteDouble(weightsMap, key, source);
             if (value < 0) {
                 throw SimpleYaml.Fail(source, weightsMap, $"weights.{key} 不能为负数");
             }
         }
         return new MemoryRelevanceWeights(
-            RequireDouble(weightsMap, "keyword", source),
-            RequireDouble(weightsMap, "tag", source),
-            RequireDouble(weightsMap, "title", source),
-            RequireDouble(weightsMap, "type_weight", source),
-            RequireDouble(weightsMap, "aging_current", source),
-            RequireDouble(weightsMap, "aging_calculated", source),
-            RequireDouble(weightsMap, "access_frequency", source),
-            RequireDouble(weightsMap, "log_base", source),
+            StrictYaml.RequireFiniteDouble(weightsMap, "keyword", source),
+            StrictYaml.RequireFiniteDouble(weightsMap, "tag", source),
+            StrictYaml.RequireFiniteDouble(weightsMap, "title", source),
+            StrictYaml.RequireFiniteDouble(weightsMap, "type_weight", source),
+            StrictYaml.RequireFiniteDouble(weightsMap, "aging_current", source),
+            StrictYaml.RequireFiniteDouble(weightsMap, "aging_calculated", source),
+            StrictYaml.RequireFiniteDouble(weightsMap, "access_frequency", source),
+            StrictYaml.RequireFiniteDouble(weightsMap, "log_base", source),
             maxScore);
     }
 
-    private static double RequireDouble(YamlMappingNode map, string key, string source) {
-        var raw = SimpleYaml.RequireScalar(map, key, source);
-        if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || !double.IsFinite(value)) {
-            throw SimpleYaml.Fail(source, map, $"字段 '{key}' 必须是有限数字，实际为 '{raw}'");
-        }
-        return value;
-    }
 
-    private static int RequirePositiveInt(YamlMappingNode root, string key, string source) {
-        var value = SimpleYaml.TryGetInt(root, key, source)
-            ?? throw SimpleYaml.Fail(source, root, $"缺少必填字段 '{key}'");
-        if (value <= 0) {
-            throw SimpleYaml.Fail(source, root, $"字段 '{key}' 必须大于 0");
-        }
-        return value;
-    }
 
-    private static void EnsureOnlyKeys(YamlMappingNode map, IEnumerable<string> allowed, string source, string scope) {
-        foreach (var key in map.Children.Keys) {
-            if (key is not YamlScalarNode scalar || scalar.Value is null || !allowed.Contains(scalar.Value, StringComparer.Ordinal)) {
-                throw SimpleYaml.Fail(source, map, $"{scope} 包含未知字段 '{(key as YamlScalarNode)?.Value}'");
-            }
-        }
-    }
 }

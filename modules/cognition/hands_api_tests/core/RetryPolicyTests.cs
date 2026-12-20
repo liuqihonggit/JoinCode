@@ -128,7 +128,7 @@ public sealed class RetryPolicyTests {
 
     [Fact]
     public void Parse_MissingProfileField_FailFast() {
-        var yaml = ValidYaml.Replace("    jitter_factor: 0.1\n", string.Empty);
+        var yaml = ValidYaml.Replace("    jitter_factor: 0.1", string.Empty, StringComparison.Ordinal);
 
         var act = () => RetryPolicyData.Parse(yaml, "test");
 

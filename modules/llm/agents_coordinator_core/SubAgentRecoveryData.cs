@@ -58,14 +58,14 @@ internal sealed class SubAgentRecoveryData {
 
     internal static SubAgentRecoveryData Parse(string yaml, string source) {
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, ["schema_version", "compaction_chain", "levels", "summary_recent_messages"], source, "顶层");
+        StrictYaml.EnsureOnlyKeys(root, ["schema_version", "compaction_chain", "levels", "summary_recent_messages"], source, "顶层");
         if (SimpleYaml.RequireScalar(root, "schema_version", source) != "1") {
             throw SimpleYaml.Fail(source, root, "schema_version 必须为 1");
         }
 
         var levelsMap = SimpleYaml.TryGetMapping(root, "levels", source)
             ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'levels'");
-        EnsureOnlyKeys(levelsMap, LevelIds.Keys, source, "levels");
+        StrictYaml.EnsureOnlyKeys(levelsMap, LevelIds.Keys, source, "levels");
 
         var chainIds = SimpleYaml.GetScalarList(root, "compaction_chain", source);
         if (chainIds.Count == 0 || chainIds.Distinct(StringComparer.Ordinal).Count() != chainIds.Count) {
@@ -90,7 +90,7 @@ internal sealed class SubAgentRecoveryData {
             ?? throw SimpleYaml.Fail(source, levelsMap, $"compaction_chain 引用的档位 '{id}' 在 levels 中缺失");
         var kind = SimpleYaml.RequireScalar(levelMap, "kind", source);
         if (kind == "fold") {
-            EnsureOnlyKeys(levelMap, ["kind", "decision"], source, $"levels.{id}");
+            StrictYaml.EnsureOnlyKeys(levelMap, ["kind", "decision"], source, $"levels.{id}");
             if (id == "exit-with-summary") {
                 throw SimpleYaml.Fail(source, levelMap, "levels.exit-with-summary 必须为 summary 档位");
             }
@@ -101,7 +101,7 @@ internal sealed class SubAgentRecoveryData {
             return new SubAgentRecoveryStep(id, SubAgentRecoveryStepKind.Fold, decision, resultLevel);
         }
         if (kind == "summary") {
-            EnsureOnlyKeys(levelMap, ["kind"], source, $"levels.{id}");
+            StrictYaml.EnsureOnlyKeys(levelMap, ["kind"], source, $"levels.{id}");
             if (id != "exit-with-summary") {
                 throw SimpleYaml.Fail(source, levelMap, $"levels.{id} 为 summary 档位，只允许 id 'exit-with-summary'");
             }
@@ -119,11 +119,4 @@ internal sealed class SubAgentRecoveryData {
         }
     }
 
-    private static void EnsureOnlyKeys(YamlMappingNode map, IEnumerable<string> allowed, string source, string scope) {
-        foreach (var key in map.Children.Keys) {
-            if (key is not YamlScalarNode scalar || scalar.Value is null || !allowed.Contains(scalar.Value, StringComparer.Ordinal)) {
-                throw SimpleYaml.Fail(source, map, $"{scope} 包含未知字段 '{(key as YamlScalarNode)?.Value}'");
-            }
-        }
-    }
 }

@@ -89,11 +89,10 @@
   - `Record` 保持诊断行；若当前有作用域则追加记录。`RawJson` 不变（记录 + 原样返回 json）。
   - 新增 `RawBody(operation, body, ex)`：记录 `raw-body` 并返回 `body + 标记`。
 - 作用域接入点：
-  - `FormatGhOutput`：整个方法体包在 `using var scope = BeginScope()` 中，所有返回经 `scope.Complete(...)`；`jq/json_fields`、`verbosity=2` 路径没有降级记录，输出不变。
-  - `GhRunListAsync`（`GitHubToolHandlers.Run.cs`）：在 `effectiveVerbosity` switch 前 `BeginScope`，最终 `scope.Complete(ApplyPagination...)`；正常/成功路径不变。
-  - `DetailModeAsync` 与 `EnhanceDefaultViewWithJobsAsync`（`GitHubToolHandlers.RunView.cs`）：调用 `SummarizeRunView` / `FilterJsonFields` 的路径包作用域并 `Complete` 最终输出。
-  - `GhVariableGetAsync` catch：改 `return Ok(GitHubToolFallback.RawBody("variable_get_parse", result.Body, ex));`。
-  - `TryExtractGraphQL` 等返回 null/内部诊断的 `Record` 不进入模型文本，不包作用域（保持只诊断）。
+  - `ExecuteGhAsync`（覆盖绝大多数 handler）：整个 `apiCall` 包在 `BeginScope` 中；`Ok` 通过 `GitHubToolFallback.DecorateOutput(text)` 读取当前作用域降级记录并追加一次标记。RunList / RunView / PR 评论 / VariableGet 等直接 summarizer 或 `Record` 出口自动覆盖。
+  - `FormatGhOutput`：自建内层作用域并在每个返回值走 `scope.Complete(...)`；`Complete` 装饰后清空本层记录，避免外层 `Ok` 重复追加；直接调用 `FormatGhOutput` 而不经 `ExecuteGhAsync` 的 handler（OrgKey / Gist / Search / Project 等）因此同样有标记。
+  - 少数直调 `Summarize*` 且不经 `ExecuteGhAsync`/`FormatGhOutput` 的 handler（`GhRepoGitignoreList/View`、`GhRepoLicenseList/View`、`GhStatusAsync`）在方法入口自建作用域，最终输出走 `scope.Complete(...)`。
+  - 正常路径（无降级记录、`verbosity=2`/`jq`/`json_fields` 且过滤成功）作用域无记录，输出逐字符不变；`TryExtractGraphQL` 等返回 null/内部诊断的 `Record` 不进入模型文本，不追加标记。
 - 直接调用 `GitHubRunListSummarizer.SummarizeRunList(bad)` 仍原样返回 `bad`，既有测试契约成立。
 
 ### 3.2 测试

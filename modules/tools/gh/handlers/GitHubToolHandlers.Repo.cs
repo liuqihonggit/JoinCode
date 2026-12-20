@@ -673,9 +673,10 @@ public partial class GitHubToolHandlers {
         [McpToolOptions] GitHubCommonOptions? common = null,
         CancellationToken cancellationToken = default) {
         if (_apiClient is null) return ApiClientNotConfigured();
+        using var fallbackScope = GitHubToolFallback.BeginScope();
         var result = await _apiClient.SendAsync(HttpMethod.Get, "gitignore/templates", ct: cancellationToken).ConfigureAwait(false);
         if (!result.Success) return Fail(result.Error);
-        return Ok(SummarizeGitignoreList(result.Body, limit));
+        return Ok(fallbackScope.Complete(SummarizeGitignoreList(result.Body, limit)));
     }
 
     /// <summary>
@@ -700,9 +701,10 @@ public partial class GitHubToolHandlers {
         [McpToolParameter("模板名(如 Java,Python,Node)", Required = true)] string name,
         CancellationToken cancellationToken = default) {
         if (_apiClient is null) return ApiClientNotConfigured();
+        using var fallbackScope = GitHubToolFallback.BeginScope();
         var result = await _apiClient.SendAsync(HttpMethod.Get, $"gitignore/templates/{name}", ct: cancellationToken).ConfigureAwait(false);
         if (!result.Success) return Fail(EnrichApiError(result.Error, "gh_repo_gitignore_view", $"gitignore/templates/{name}"));
-        return Ok(SummarizeGitignoreTemplate(result.Body));
+        return Ok(fallbackScope.Complete(SummarizeGitignoreTemplate(result.Body)));
     }
 
     /// <summary>
@@ -726,9 +728,10 @@ public partial class GitHubToolHandlers {
         [McpToolOptions] GitHubCommonOptions? common = null,
         CancellationToken cancellationToken = default) {
         if (_apiClient is null) return ApiClientNotConfigured();
+        using var fallbackScope = GitHubToolFallback.BeginScope();
         var result = await _apiClient.SendAsync(HttpMethod.Get, "licenses", ct: cancellationToken).ConfigureAwait(false);
         if (!result.Success) return Fail(result.Error);
-        return Ok(SummarizeLicenseList(result.Body, limit));
+        return Ok(fallbackScope.Complete(SummarizeLicenseList(result.Body, limit)));
     }
 
     /// <summary>
@@ -754,9 +757,10 @@ public partial class GitHubToolHandlers {
         [McpToolParameter("license key(如 mit,apache-2.0,gpl-3.0)", Required = true)] string key,
         CancellationToken cancellationToken = default) {
         if (_apiClient is null) return ApiClientNotConfigured();
+        using var fallbackScope = GitHubToolFallback.BeginScope();
         var result = await _apiClient.SendAsync(HttpMethod.Get, $"licenses/{key}", ct: cancellationToken).ConfigureAwait(false);
         if (!result.Success) return Fail(EnrichApiError(result.Error, "gh_repo_license_view", $"licenses/{key}"));
-        return Ok(SummarizeLicense(result.Body));
+        return Ok(fallbackScope.Complete(SummarizeLicense(result.Body)));
     }
 
     /// <summary>精简 license 详情 — 提取名称/SPDX/描述/正文</summary>

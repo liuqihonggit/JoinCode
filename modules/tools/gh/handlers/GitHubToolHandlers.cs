@@ -145,7 +145,8 @@ public partial class GitHubToolHandlers {
     /// 构建成功 ToolResult
     /// </summary>
     internal static ToolResult Ok(string output, string? prefix = null) {
-        var text = string.IsNullOrEmpty(prefix) ? output : $"{prefix}\n{output}";
+        var decorated = GitHubToolFallback.DecorateOutput(output);
+        var text = string.IsNullOrEmpty(prefix) ? decorated : $"{prefix}\n{decorated}";
         return ToolResultBuilder.Success().WithText(text).Build();
     }
 
@@ -164,6 +165,7 @@ public partial class GitHubToolHandlers {
         var (owner, repoName) = resolved.Value;
 
         // tracker 由 GhSubCommand 入口统一创建,timing 由 GhSubCommand 统一输出
+        using var fallbackScope = GitHubToolFallback.BeginScope();
         try {
             return await apiCall(_apiClient, owner, repoName).ConfigureAwait(false);
         } catch (UnknownJsonFieldException ex) {

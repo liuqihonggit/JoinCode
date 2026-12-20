@@ -60,70 +60,20 @@ public static class EnvironmentSection {
     public static SystemPromptSection Create() =>
         SystemPromptSection.Dynamic("environment", GetContent);
 
+    /// <summary>
+    /// 探测开发工具版本 — 复用第 0 轮环境预检的唯一注册表（EnvironmentRoundZeroProbe）与进程内缓存，
+    /// 避免系统提示词与第 0 轮感知卡各起一遍版本进程或版本口径不一致。
+    /// </summary>
     private static List<string> DetectDevTools() {
+        var timeoutMs = Infrastructure.Diagnostics.RuntimeEventRules.Default.RoundZero.ToolTimeoutMs;
+        var facts = Infrastructure.Diagnostics.EnvironmentRoundZeroProbe.Default.ProbeToolsSync(
+            Infrastructure.Diagnostics.EnvironmentRoundZeroProbe.DevToolList, timeoutMs);
         var tools = new List<string>();
-        var detectors = new (string Name, string Cmd, string VersionArg)[]
-        {
-            ("Node.js", "node", "--version"),
-            ("Python", "python", "--version"),
-            ("Python3", "python3", "--version"),
-            ("Go", "go", "version"),
-            ("Rust", "rustc", "--version"),
-            ("Java", "java", "-version"),
-            ("dotnet", "dotnet", "--version"),
-            ("PHP", "php", "--version"),
-            ("Ruby", "ruby", "--version"),
-        };
-
-        foreach (var (name, cmd, arg) in detectors) {
-            var version = TryDetectTool(cmd, [arg]);
-            if (version is not null)
-                tools.Add($"{name} {version}");
+        foreach (var fact in facts) {
+            if (!fact.Present) continue;
+            if (fact.Name == "powershell" && !RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) continue;
+            tools.Add(Infrastructure.Diagnostics.EnvironmentRoundZeroProbe.FormatDisplayLine(fact));
         }
-
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) {
-            var psVersion = TryDetectTool("pwsh", ["-Command", "$PSVersionTable.PSVersion.ToString()"]);
-            if (psVersion is not null)
-                tools.Add($"PowerShell 7+ {psVersion}");
-            else if (TryDetectTool("powershell", ["-Command", "$PSVersionTable.PSVersion.ToString()"]) is { } ps5)
-                tools.Add($"Windows PowerShell {ps5}");
-        }
-
         return tools;
-    }
-
-    private static string? TryDetectTool(string fileName, string[] args, IProcessService? processService = null) {
-        try {
-            if (processService is not null) {
-                var options = new ProcessOptions {
-                    FileName = fileName,
-                    ArgumentList = args,
-                    TimeoutMs = 3000
-                };
-
-                var procResult = Task.Run(() => processService.ExecuteAsync(options)).GetAwaiter().GetResult();  // style-allow: sync-block — 同步提示词章节契约: Compute() 提供同步快照
-                var procOutput = string.IsNullOrWhiteSpace(procResult.StandardOutput) ? procResult.StandardError : procResult.StandardOutput;
-                return string.IsNullOrWhiteSpace(procOutput) ? null : procOutput.Trim();
-            }
-
-            var psi = new System.Diagnostics.ProcessStartInfo {
-                FileName = fileName,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            foreach (var a in args)
-                psi.ArgumentList.Add(a);
-            using var process = System.Diagnostics.Process.Start(psi);
-            if (process is null) return null;
-            var stdout = process.StandardOutput.ReadToEnd();
-            var errOutput = process.StandardError.ReadToEnd();
-            process.WaitForExit(3000);
-            var output = string.IsNullOrWhiteSpace(stdout) ? errOutput : stdout;
-            return string.IsNullOrWhiteSpace(output) ? null : output.Trim();
-        } catch (System.ComponentModel.Win32Exception) {
-            return null;
-        }
     }
 }

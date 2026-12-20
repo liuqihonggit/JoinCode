@@ -579,7 +579,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
 
         var sources = _serviceProvider.GetService<IEnumerable<IPerceptionSource>>();
         var sourceList = sources?.ToList() ?? [];
-        await AddEnvironmentPerceptionSourceAsync(sourceList, cancellationToken).ConfigureAwait(false);
+        await AddEnvironmentPerceptionSourceAsync(sourceList, context, cancellationToken).ConfigureAwait(false);
         if (sources is null)
             Diag.WriteLine("[PERCEPTION] IPerceptionSource enumeration unavailable; environment-only mode");
         // 长任务漂移自检：每小时泵一次，要求诚实汇报、检查主任务偏差、写记忆并回溯历史。
@@ -607,7 +607,8 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     }
 
     /// <summary>装配系统环境感知源：第 0 轮环境预检/Git 冲突捕获 + 每次 ReAct 步首快照观测 + YAML 触发原语状态机投递（DSG073/DSG074）。</summary>
-    private static Task AddEnvironmentPerceptionSourceAsync(List<IPerceptionSource> sourceList, CancellationToken cancellationToken) {
+    private Task AddEnvironmentPerceptionSourceAsync(
+        List<IPerceptionSource> sourceList, QueryMiddlewareContext context, CancellationToken cancellationToken) {
         if (!JccFeatureFlags.EnvironmentInboxEnabled) return Task.CompletedTask;
         var rules = RuntimeEventRules.Default;
         var cwd = SubAgentContext.GetEffectiveCwd();
@@ -626,8 +627,11 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                     ? EnvironmentBootstrapProbe.ProbeAsync(cwd, ct)
                     : Task.FromResult<IReadOnlyList<EnvironmentConflict>>([]);
                 await Task.WhenAll(factsTask, conflictsTask).ConfigureAwait(false);
+                var facts = await factsTask.ConfigureAwait(false);
+                if (runEnvProbe && rules.RoundZero.InstallMode == RuntimeRoundZeroConfig.InstallModeBackground && facts.Count > 0)
+                    facts = StartRoundZeroBackgroundInstalls(facts, cwd, rules.RoundZero, context);
                 return new EnvironmentRoundZeroResult {
-                    Facts = await factsTask.ConfigureAwait(false),
+                    Facts = facts,
                     Conflicts = await conflictsTask.ConfigureAwait(false),
                 };
             };
@@ -638,7 +642,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             EnvironmentEventLog.Default, rules,
             workingDirectory: cwd,
             roundZeroProbe: roundZeroProbe));
-        Diag.WriteLine($"[PERCEPTION-ENV] wired round0_env_probe={runEnvProbe} round0_overlap_probe={runOverlap} observe_per_step=true rules=enabled");
+        Diag.WriteLine($"[PERCEPTION-ENV] wired round0_env_probe={runEnvProbe} round0_overlap_probe={runOverlap} observe_per_step=true install_mode={rules.RoundZero.InstallMode} rules=enabled");
         return Task.CompletedTask;
     }
 

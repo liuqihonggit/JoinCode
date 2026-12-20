@@ -195,7 +195,7 @@ public sealed class EnvironmentPerceptionSourceTests {
                 Facts = [
                     new() { Name = "python", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = true, Version = "3.12.4", Detail = "python" },
                     new() { Name = "powershell", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = true, Version = "7.4.6", Detail = "pwsh" },
-                    new() { Name = "node", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = false },
+                    new() { Name = "node", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = false, InstallCommand = "winget install -e --id OpenJS.NodeJS.LTS" },
                     new() { Name = "AGENTS.md", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.InstructionFile, Present = true, Detail = "/fake/repo/AGENTS.md" },
                     new() { Name = "CLAUDE.md", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.InstructionFile, Present = false },
                 ],
@@ -208,11 +208,46 @@ public sealed class EnvironmentPerceptionSourceTests {
         card.Text.Should().StartWith("<environment_round_zero");
         card.Text.Should().Contain("python=3.12.4");
         card.Text.Should().Contain("powershell=7.4.6(pwsh)");
-        card.Text.Should().Contain("node=未安装");
+        card.Text.Should().Contain("node=未安装[安装: winget install -e --id OpenJS.NodeJS.LTS]");
         card.Text.Should().Contain("AGENTS.md=有");
         card.Text.Should().Contain("CLAUDE.md=无");
         card.Text.Should().Contain("先读并遵循 AGENTS.md");
         source.RoundZeroState.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Delivered);
+    }
+
+    [Fact]
+    public async Task RoundZeroFacts_InstallModeOff_DoesNotShowInstallHint() {
+        var rulesYaml = """
+            version: 3
+            categories:
+              system: {enabled: true, label: "System"}
+            delivery:
+              normal: {label: "2-一般", triggers: [round_zero], flush_on_end: true}
+            rules:
+              environment_round_zero: {category: system, enabled: true, hint: true, email: false, delivery: normal, bootstrap: true}
+            round_zero:
+              install_mode: off
+            """;
+        var rules = Infrastructure.Diagnostics.RuntimeEventRules.Parse(rulesYaml, "test");
+        var log = CreateLog(out _, "env-src-round0-install-off");
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var source = new EnvironmentPerceptionSource(
+            log, rules, initialConflicts: [], clock: () => now, todoGeneration: () => 0L,
+            workingDirectory: "/fake/repo",
+            roundZeroProbe: _ => Task.FromResult(new Infrastructure.Diagnostics.EnvironmentRoundZeroResult {
+                Facts = [new() {
+                    Name = "node", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = false,
+                    InstallCommand = "winget install -e --id OpenJS.NodeJS.LTS",
+                }],
+            }),
+            observe: _ => { });
+
+        var first = await source.CollectAsync();
+
+        var card = first.Events.Should().ContainSingle().Subject;
+        card.Text.Should().Contain("node=未安装");
+        card.Text.Should().NotContain("[安装:");
+        card.Text.Should().NotContain("winget");
     }
 
     [Fact]

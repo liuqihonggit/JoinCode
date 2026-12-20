@@ -54,7 +54,7 @@ public sealed class EnvironmentRoundZeroTests {
 
         facts.Should().ContainSingle(f => f.Name == "python" && f.Present && f.Version == "3.12.4" && f.Detail == "python");
         facts.Should().ContainSingle(f => f.Name == "powershell" && f.Present && f.Version == "5.1.22621.1" && f.Detail == "powershell");
-        facts.Should().ContainSingle(f => f.Name == "node" && f.Present && f.Version == "22.11.0");
+        facts.Should().ContainSingle(f => f.Name == "node" && f.Present && f.Version == "22.11.0" && f.InstallCommand == null);
         facts.Should().ContainSingle(f => f.Name == "AGENTS.md" && f.Kind == Infrastructure.Diagnostics.EnvironmentFactKind.InstructionFile
             && f.Present && f.Detail == Path.Combine(cwd, "AGENTS.md"));
         facts.Should().ContainSingle(f => f.Name == "CLAUDE.md" && !f.Present);
@@ -66,6 +66,56 @@ public sealed class EnvironmentRoundZeroTests {
         card.Should().Contain("AGENTS.md=有");
         card.Should().Contain("CLAUDE.md=无");
         card.Should().Contain("先读并遵循 AGENTS.md");
+    }
+
+    [Fact]
+    public async Task Probe_MissingTool_CarriesInstallHint_AndFormatterShowsIt() {
+        var fs = new InMemoryFileSystem();
+        var process = new StubProcessService().OnThrow("node").OnThrow("python").OnThrow("python3");
+        var probe = new EnvironmentRoundZeroProbe(fs, process);
+        var config = new Infrastructure.Diagnostics.RuntimeRoundZeroConfig { Tools = ["node", "python"], ToolTimeoutMs = 1000 };
+
+        var facts = await probe.ProbeAsync("/repo", config);
+
+        var node = facts.Should().ContainSingle(f => f.Name == "node" && !f.Present).Subject;
+        node.InstallCommand.Should().NotBeNullOrWhiteSpace("未安装工具应附带平台推荐安装命令");
+        var card = Infrastructure.Diagnostics.EnvironmentRoundZeroFormatter.Format(facts);
+        card.Should().Contain("node=未安装[安装: " + node.InstallCommand);
+        card.Should().Contain("未安装: node/python");
+        Infrastructure.Diagnostics.EnvironmentInstallCatalog.TryGetPlan("node", out var plan).Should().BeTrue();
+        plan!.DisplayCommand.Should().Be(node.InstallCommand);
+    }
+
+    [Fact]
+    public async Task Probe_Formatter_ShowsBackgroundInstallTaskId() {
+        var fs = new InMemoryFileSystem();
+        var process = new StubProcessService().OnThrow("node");
+        var probe = new EnvironmentRoundZeroProbe(fs, process);
+        var facts = await probe.ProbeAsync("/repo", new Infrastructure.Diagnostics.RuntimeRoundZeroConfig { Tools = ["node"], ToolTimeoutMs = 1000 });
+
+        var background = facts.Select(f => f with { InstallTaskId = "tooltask-abc" }).ToList();
+        var card = Infrastructure.Diagnostics.EnvironmentRoundZeroFormatter.Format(background);
+        card.Should().Contain("node=未安装(后台安装中 tooltask-abc)");
+    }
+
+    [Fact]
+    public async Task ProbeToolsSync_ReusesCachedToolResult_AndFormatsDisplayLines() {
+        var fs = new InMemoryFileSystem();
+        var process = new StubProcessService().On("python", 0, "Python 3.12.4").On("pwsh", 0, "7.4.6").OnThrow("node");
+        var probe = new EnvironmentRoundZeroProbe(fs, process);
+
+        var syncFacts = probe.ProbeToolsSync(["python", "powershell"], 1000);
+
+        syncFacts.Should().ContainSingle(f => f.Name == "python" && f.Present);
+        Infrastructure.Diagnostics.EnvironmentRoundZeroProbe.FormatDisplayLine(
+            syncFacts.First(f => f.Name == "python")).Should().Be("Python 3.12.4");
+        Infrastructure.Diagnostics.EnvironmentRoundZeroProbe.FormatDisplayLine(
+            syncFacts.First(f => f.Name == "powershell")).Should().Be("PowerShell 7+ 7.4.6");
+        process.Calls["python"].Should().Be(1);
+        // 异步探测命中同一工具缓存，不再重复起进程
+        var asyncFacts = await probe.ProbeAsync("/repo", new Infrastructure.Diagnostics.RuntimeRoundZeroConfig { Tools = ["python"], ToolTimeoutMs = 1000 });
+        asyncFacts.Should().ContainSingle(f => f.Name == "python" && f.Version == "3.12.4");
+        process.Calls["python"].Should().Be(1);
     }
 
     [Fact]

@@ -25,6 +25,12 @@ public sealed record EnvironmentFact {
 
     /// <summary>附加说明（实际命中的可执行文件名或文件路径，如 pwsh / python3 / 绝对路径）。</summary>
     public string? Detail { get; init; }
+
+    /// <summary>未安装时的推荐安装命令（来自平台安装器计划，如 winget install ...）。</summary>
+    public string? InstallCommand { get; init; }
+
+    /// <summary>已启动后台自动安装时的工具任务句柄（全后台架构 tooltask id）。</summary>
+    public string? InstallTaskId { get; init; }
 }
 
 /// <summary>第 0 轮环境捕获结果（DSG074）— 预检事实 + Git 跨分支冲突。</summary>
@@ -34,6 +40,124 @@ public sealed record EnvironmentRoundZeroResult {
 
     /// <summary>Git 跨分支/worktree 冲突。</summary>
     public IReadOnlyList<EnvironmentConflict> Conflicts { get; init; } = [];
+}
+
+/// <summary>平台安装计划（DSG074）— 缺失工具的首轮推荐安装命令或后台自动安装执行参数。</summary>
+public sealed record EnvironmentInstallPlan {
+    /// <summary>工具名（与 round_zero.tools 一致）。</summary>
+    public required string Tool { get; init; }
+
+    /// <summary>安装器标识（winget / brew / apt-get）。</summary>
+    public required string Installer { get; init; }
+
+    /// <summary>可执行文件名。</summary>
+    public required string Executable { get; init; }
+
+    /// <summary>参数列表（参数化启动，不经 shell 拼接）。</summary>
+    public required IReadOnlyList<string> Arguments { get; init; }
+
+    /// <summary>推荐给用户/AI 的单行安装命令。</summary>
+    public required string DisplayCommand { get; init; }
+
+    /// <summary>是否可由后台任务直接执行（需要提权的包管理器为 false，仅推荐命令）。</summary>
+    public bool AutoInstallable { get; init; } = true;
+}
+
+/// <summary>
+/// 平台工具安装计划目录（DSG074）— 按当前 OS 给出缺失工具的推荐安装命令与后台安装参数。
+/// <para>Windows 走 winget；macOS 走 brew；Linux 走 apt-get（需提权，仅推荐不自动执行）。</para>
+/// </summary>
+public static class EnvironmentInstallCatalog {
+    /// <summary>按当前平台查询工具安装计划；无计划返回 false。</summary>
+    public static bool TryGetPlan(string toolName, [NotNullWhen(true)] out EnvironmentInstallPlan? plan) {
+        plan = null;
+        if (string.IsNullOrWhiteSpace(toolName)) return false;
+        if (OperatingSystem.IsWindows()) {
+            plan = CreateWindowsPlan(toolName);
+            return plan is not null;
+        }
+        if (OperatingSystem.IsMacOS()) {
+            plan = CreateMacPlan(toolName);
+            return plan is not null;
+        }
+        plan = CreateLinuxPlan(toolName);
+        return plan is not null;
+    }
+
+    private static EnvironmentInstallPlan? CreateWindowsPlan(string tool) {
+        var id = tool switch {
+            "python" or "python3" => "Python.Python.3.12",
+            "node" => "OpenJS.NodeJS.LTS",
+            "powershell" => "Microsoft.PowerShell",
+            "git" => "Git.Git",
+            "dotnet" => "Microsoft.DotNet.SDK.8",
+            "go" => "GoLang.Go",
+            "rustc" => "Rustlang.Rustup",
+            "java" => "EclipseAdoptium.Temurin.21.JDK",
+            "php" => "PHP.PHP",
+            "ruby" => "RubyInstallerTeam.Ruby",
+            _ => null,
+        };
+        if (id is null) return null;
+        return new EnvironmentInstallPlan {
+            Tool = tool,
+            Installer = "winget",
+            Executable = "winget",
+            Arguments = ["install", "-e", "--id", id, "--accept-source-agreements", "--accept-package-agreements", "--silent"],
+            DisplayCommand = $"winget install -e --id {id}",
+        };
+    }
+
+    private static EnvironmentInstallPlan? CreateMacPlan(string tool) {
+        var spec = tool switch {
+            "python" or "python3" => "install python",
+            "node" => "install node",
+            "powershell" => "install --cask powershell",
+            "git" => "install git",
+            "dotnet" => "install --cask dotnet-sdk",
+            "go" => "install go",
+            "rustc" => "install rust",
+            "java" => "install --cask temurin",
+            "php" => "install php",
+            "ruby" => "install ruby",
+            _ => null,
+        };
+        if (spec is null) return null;
+        var args = spec.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return new EnvironmentInstallPlan {
+            Tool = tool,
+            Installer = "brew",
+            Executable = "brew",
+            Arguments = args,
+            DisplayCommand = $"brew {spec}",
+        };
+    }
+
+    private static EnvironmentInstallPlan? CreateLinuxPlan(string tool) {
+        string[]? packages = tool switch {
+            "python" or "python3" => ["python3"],
+            "node" => ["nodejs", "npm"],
+            "powershell" => ["powershell"],
+            "git" => ["git"],
+            "dotnet" => ["dotnet-sdk-8.0"],
+            "go" => ["golang-go"],
+            "rustc" => ["rustc"],
+            "java" => ["default-jdk"],
+            "php" => ["php"],
+            "ruby" => ["ruby"],
+            _ => null,
+        };
+        if (packages is null) return null;
+        var display = $"sudo apt-get install -y {string.Join(" ", packages)}";
+        return new EnvironmentInstallPlan {
+            Tool = tool,
+            Installer = "apt-get",
+            Executable = "apt-get",
+            Arguments = ["install", "-y", .. packages],
+            DisplayCommand = display,
+            AutoInstallable = false,
+        };
+    }
 }
 
 /// <summary>把第 0 轮环境预检结果渲染为引导 AI 首次提示词的紧凑卡片（DSG074）。</summary>
@@ -48,29 +172,44 @@ public static class EnvironmentRoundZeroFormatter {
         var presentTools = new List<string>();
         var missingTools = new List<string>();
         foreach (var fact in facts) {
-            if (fact.Kind == EnvironmentFactKind.Tool) {
-                var value = fact.Present ? (string.IsNullOrWhiteSpace(fact.Version) ? "可用" : fact.Version) : "未安装";
-                var detail = fact.Present
-                    && !string.IsNullOrWhiteSpace(fact.Detail)
-                    && !string.Equals(fact.Detail, fact.Name, StringComparison.OrdinalIgnoreCase)
-                    ? $"({fact.Detail})"
-                    : string.Empty;
-                parts.Add($"{fact.Name}={value}{detail}");
-                if (fact.Present) presentTools.Add(fact.Name);
-                else missingTools.Add(fact.Name);
-            } else {
-                parts.Add($"{fact.Name}={(fact.Present ? "有" : "无")}");
-                if (fact.Present) presentFiles.Add(fact.Name);
-            }
+            if (fact.Kind == EnvironmentFactKind.Tool) AppendToolPart(fact, parts, presentTools, missingTools);
+            else AppendFilePart(fact, parts, presentFiles);
         }
-        var advice = new List<string>();
-        if (presentFiles.Count > 0) advice.Add($"先读并遵循 {string.Join("/", presentFiles)}");
-        if (missingTools.Count > 0) advice.Add($"未安装: {string.Join("/", missingTools)}（避免直接调用）");
-        if (advice.Count == 0 && presentTools.Count > 0) advice.Add($"已检测到可用工具 {string.Join("/", presentTools)}");
-        if (advice.Count == 0) advice.Add("先确认可用工具再执行命令");
-        var body = $"{string.Join("; ", parts)}｜建议: {string.Join("；", advice)}";
+        var body = $"{string.Join("; ", parts)}｜建议: {BuildAdvice(presentFiles, presentTools, missingTools)}";
         var xml = $"<environment_round_zero ignorable=\"true\">{Escape(body)}{CloseTag}";
         return TruncateXml(xml, maxChars);
+    }
+
+    private static void AppendToolPart(EnvironmentFact fact, List<string> parts, List<string> presentTools, List<string> missingTools) {
+        if (fact.Present) {
+            var value = string.IsNullOrWhiteSpace(fact.Version) ? "可用" : fact.Version;
+            var detail = !string.IsNullOrWhiteSpace(fact.Detail)
+                && !string.Equals(fact.Detail, fact.Name, StringComparison.OrdinalIgnoreCase)
+                ? $"({fact.Detail})"
+                : string.Empty;
+            parts.Add($"{fact.Name}={value}{detail}");
+            presentTools.Add(fact.Name);
+            return;
+        }
+        var extra = string.Empty;
+        if (!string.IsNullOrWhiteSpace(fact.InstallTaskId)) extra = $"(后台安装中 {fact.InstallTaskId})";
+        else if (!string.IsNullOrWhiteSpace(fact.InstallCommand)) extra = $"[安装: {fact.InstallCommand}]";
+        parts.Add($"{fact.Name}=未安装{extra}");
+        missingTools.Add(fact.Name);
+    }
+
+    private static void AppendFilePart(EnvironmentFact fact, List<string> parts, List<string> presentFiles) {
+        parts.Add($"{fact.Name}={(fact.Present ? "有" : "无")}");
+        if (fact.Present) presentFiles.Add(fact.Name);
+    }
+
+    private static string BuildAdvice(List<string> presentFiles, List<string> presentTools, List<string> missingTools) {
+        var advice = new List<string>();
+        if (presentFiles.Count > 0) advice.Add($"先读并遵循 {string.Join("/", presentFiles)}");
+        if (missingTools.Count > 0) advice.Add($"未安装: {string.Join("/", missingTools)}（勿直接调用，按推荐安装或等待后台任务）");
+        if (advice.Count == 0 && presentTools.Count > 0) advice.Add($"已检测到可用工具 {string.Join("/", presentTools)}");
+        if (advice.Count == 0) advice.Add("先确认可用工具再执行命令");
+        return string.Join("；", advice);
     }
 
     private static string TruncateXml(string xml, int maxChars) {
@@ -84,9 +223,10 @@ public static class EnvironmentRoundZeroFormatter {
 }
 
 /// <summary>
-/// 第 0 轮环境预检探测器（DSG074）— 探测配置声明的工具版本（python / powershell / node 等）与项目指令文件（AGENTS.md / CLAUDE.md 等）。
-/// <para>工具版本通过 <see cref="IProcessService"/> 探测并按进程缓存（TTL 由 RuntimeEvents.RoundZeroProbeCacheTtlMs 控制）；
-/// 文件存在性每次按工作目录实时检查。任何探测失败降级为 Present=false/缺失，不影响主流程。</para>
+/// 第 0 轮环境预检探测器（DSG074）— 既有首轮提示词环境探测（EnvironmentSection）与第 0 轮状态机共用的唯一工具探测注册表。
+/// <para>探测配置声明的工具版本（python / powershell / node 等，支持 python→python3、pwsh→powershell 回退）与项目指令文件
+/// （AGENTS.md / CLAUDE.md 等）；工具结果按工具名做进程内缓存（TTL 由 RuntimeEvents.RoundZeroProbeCacheTtlMs 控制），
+/// 因此系统提示词与第 0 轮感知卡不会重复起进程、版本也保持一致。任何探测失败降级为 Present=false，不影响主流程。</para>
 /// </summary>
 public sealed class EnvironmentRoundZeroProbe {
     private sealed record ToolCandidate(string FileName, IReadOnlyList<string> Arguments, bool SkipArgumentValidation = false);
@@ -100,7 +240,7 @@ public sealed class EnvironmentRoundZeroProbe {
     private readonly IFileSystem _fs;
     private readonly IProcessService _processService;
     private readonly Func<DateTimeOffset> _clock;
-    private readonly ConcurrentDictionary<string, (DateTimeOffset At, IReadOnlyList<EnvironmentFact> Facts)> _toolCache =
+    private readonly ConcurrentDictionary<string, (DateTimeOffset At, EnvironmentFact Fact)> _toolCache =
         new(StringComparer.Ordinal);
 
     /// <summary>按文件系统、进程服务与可选时钟创建探测器（测试可注入替身）。</summary>
@@ -113,11 +253,35 @@ public sealed class EnvironmentRoundZeroProbe {
     /// <summary>默认实例（真实文件系统与进程服务）。</summary>
     public static EnvironmentRoundZeroProbe Default => s_default.Value;
 
+    /// <summary>系统提示词 EnvironmentSection 展示的开发工具清单（顺序与原提示词一致，最后为 PowerShell）。</summary>
+    public static IReadOnlyList<string> DevToolList { get; } =
+        ["node", "python", "python3", "go", "rustc", "java", "dotnet", "php", "ruby", "powershell"];
+
     /// <summary>支持探测的工具名列表（YAML round_zero.tools 校验用）。</summary>
     public static IReadOnlyList<string> SupportedTools { get; } = s_specs.Keys.ToArray();
 
     /// <summary>工具名是否受支持。</summary>
     public static bool IsSupportedTool(string name) => !string.IsNullOrWhiteSpace(name) && s_specs.ContainsKey(name);
+
+    /// <summary>把工具事实格式化为系统提示词 EnvironmentSection 的展示行（如 Node.js v22.11.0 / PowerShell 7+ 7.4.6）。</summary>
+    public static string FormatDisplayLine(EnvironmentFact fact) => fact.Name switch {
+        "node" => $"Node.js {fact.Version}",
+        "python" => $"Python {fact.Version}",
+        "python3" => $"Python3 {fact.Version}",
+        "go" => $"Go {fact.Version}",
+        "rustc" => $"Rust {fact.Version}",
+        "java" => $"Java {fact.Version}",
+        "dotnet" => $"dotnet {fact.Version}",
+        "php" => $"PHP {fact.Version}",
+        "ruby" => $"Ruby {fact.Version}",
+        "powershell" => string.Equals(fact.Detail, "pwsh", StringComparison.OrdinalIgnoreCase)
+            ? $"PowerShell 7+ {fact.Version}"
+            : $"Windows PowerShell {fact.Version}",
+        _ => $"{fact.Name} {fact.Version}",
+    };
+
+    /// <summary>清空工具探测缓存（后台安装完成后调用，让下一次探测拿到新版本）。</summary>
+    public void InvalidateToolCache() => _toolCache.Clear();
 
     /// <summary>按配置探测指定工作目录的工具版本与项目指令文件。</summary>
     public async Task<IReadOnlyList<EnvironmentFact>> ProbeAsync(
@@ -125,44 +289,78 @@ public sealed class EnvironmentRoundZeroProbe {
         ArgumentNullException.ThrowIfNull(config);
         var facts = new List<EnvironmentFact>();
         if (config.Tools.Count > 0)
-            facts.AddRange(await GetToolFactsAsync(config, cancellationToken).ConfigureAwait(false));
+            facts.AddRange(await GetToolFactsAsync(config.Tools, config.ToolTimeoutMs, cancellationToken).ConfigureAwait(false));
         if (config.InstructionFiles.Count > 0) {
             var cwd = string.IsNullOrWhiteSpace(workingDirectory) ? _fs.GetCurrentDirectory() : workingDirectory;
-            foreach (var file in config.InstructionFiles) {
-                var fullPath = Path.Combine(cwd, file);
-                var present = false;
-                try {
-                    present = _fs.FileExists(fullPath);
-                } catch (Exception ex) {
-                    Diag.WriteLine($"[ROUND0-PROBE] file check failed {file}: {ex.GetType().Name}: {ex.Message}");
-                }
-                facts.Add(new EnvironmentFact {
-                    Name = file,
-                    Kind = EnvironmentFactKind.InstructionFile,
-                    Present = present,
-                    Detail = present ? fullPath : null,
-                });
-            }
+            foreach (var file in config.InstructionFiles)
+                facts.Add(ProbeInstructionFile(cwd, file));
         }
         return facts;
     }
 
-    private async Task<IReadOnlyList<EnvironmentFact>> GetToolFactsAsync(RuntimeRoundZeroConfig config, CancellationToken cancellationToken) {
-        var key = $"{string.Join(",", config.Tools)}|{config.ToolTimeoutMs}";
-        var now = _clock();
-        var ttl = RuntimeEventSettings.RoundZeroProbeCacheTtl;
-        if (_toolCache.TryGetValue(key, out var cached) && now - cached.At < ttl)
-            return cached.Facts;
-        var tasks = new Task<EnvironmentFact>[config.Tools.Count];
-        for (var i = 0; i < config.Tools.Count; i++)
-            tasks[i] = ProbeToolAsync(config.Tools[i], config.ToolTimeoutMs, cancellationToken);
-        var facts = await Task.WhenAll(tasks).ConfigureAwait(false);
-        _toolCache[key] = (now, facts);
-        PruneToolCache(now, ttl);
+    /// <summary>同步探测开发工具（供系统提示词 EnvironmentSection 复用同一缓存与解析逻辑）。</summary>
+    public IReadOnlyList<EnvironmentFact> ProbeToolsSync(IReadOnlyList<string> tools, int timeoutMs) {
+        var facts = new List<EnvironmentFact>(tools.Count);
+        foreach (var tool in tools) {
+            if (TryGetCachedTool(tool, out var cached)) {
+                facts.Add(cached);
+                continue;
+            }
+            var fact = ProbeToolSync(tool, timeoutMs);
+            StoreToolFact(tool, fact);
+            facts.Add(fact);
+        }
         return facts;
     }
 
-    private void PruneToolCache(DateTimeOffset now, TimeSpan ttl) {
+    private EnvironmentFact ProbeInstructionFile(string cwd, string file) {
+        var fullPath = Path.Combine(cwd, file);
+        var present = false;
+        try {
+            present = _fs.FileExists(fullPath);
+        } catch (Exception ex) {
+            Diag.WriteLine($"[ROUND0-PROBE] file check failed {file}: {ex.GetType().Name}: {ex.Message}");
+        }
+        return new EnvironmentFact {
+            Name = file,
+            Kind = EnvironmentFactKind.InstructionFile,
+            Present = present,
+            Detail = present ? fullPath : null,
+        };
+    }
+
+    private async Task<IReadOnlyList<EnvironmentFact>> GetToolFactsAsync(IReadOnlyList<string> tools, int timeoutMs, CancellationToken cancellationToken) {
+        var result = new EnvironmentFact[tools.Count];
+        var pending = new List<(int Index, string Tool, Task<EnvironmentFact> Task)>();
+        for (var i = 0; i < tools.Count; i++) {
+            if (TryGetCachedTool(tools[i], out var cached)) {
+                result[i] = cached;
+                continue;
+            }
+            pending.Add((i, tools[i], ProbeToolAsync(tools[i], timeoutMs, cancellationToken)));
+        }
+        foreach (var item in pending) {
+            var fact = await item.Task.ConfigureAwait(false);
+            StoreToolFact(item.Tool, fact);
+            result[item.Index] = fact;
+        }
+        PruneToolCache();
+        return result;
+    }
+
+    private bool TryGetCachedTool(string tool, out EnvironmentFact fact) {
+        fact = null!;
+        if (!_toolCache.TryGetValue(tool, out var cached)) return false;
+        if (_clock() - cached.At >= RuntimeEventSettings.RoundZeroProbeCacheTtl) return false;
+        fact = cached.Fact;
+        return true;
+    }
+
+    private void StoreToolFact(string tool, EnvironmentFact fact) => _toolCache[tool] = (_clock(), fact);
+
+    private void PruneToolCache() {
+        var now = _clock();
+        var ttl = RuntimeEventSettings.RoundZeroProbeCacheTtl;
         foreach (var pair in _toolCache) {
             if (now - pair.Value.At >= ttl)
                 _toolCache.TryRemove(pair.Key, out _);
@@ -182,8 +380,7 @@ public sealed class EnvironmentRoundZeroProbe {
     }
 
     private async Task<EnvironmentFact> ProbeToolAsync(string toolName, int timeoutMs, CancellationToken cancellationToken) {
-        if (!s_specs.TryGetValue(toolName, out var spec))
-            return new EnvironmentFact { Name = toolName, Kind = EnvironmentFactKind.Tool, Present = false };
+        if (!s_specs.TryGetValue(toolName, out var spec)) return MissingFact(toolName);
         foreach (var candidate in spec.Candidates) {
             try {
                 var result = await _processService.ExecuteAsync(new ProcessOptions {
@@ -194,24 +391,66 @@ public sealed class EnvironmentRoundZeroProbe {
                     RedirectStandardError = true,
                     SkipArgumentValidation = candidate.SkipArgumentValidation,
                 }, cancellationToken).ConfigureAwait(false);
-                if (!result.Success) continue;
-                var version = ExtractVersion(result.StandardOutput) ?? ExtractVersion(result.StandardError);
-                if (version is null) continue;
-                return new EnvironmentFact {
-                    Name = toolName,
-                    Kind = EnvironmentFactKind.Tool,
-                    Present = true,
-                    Version = version,
-                    Detail = candidate.FileName,
-                };
+                var fact = TryCreatePresentFact(toolName, candidate, result.Success, result.StandardOutput, result.StandardError);
+                if (fact is not null) return fact;
             } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 throw;
             } catch (Exception ex) {
                 Diag.WriteLine($"[ROUND0-PROBE] {toolName} via {candidate.FileName} failed: {ex.GetType().Name}: {ex.Message}");
             }
         }
-        return new EnvironmentFact { Name = toolName, Kind = EnvironmentFactKind.Tool, Present = false };
+        return MissingFact(toolName);
     }
+
+    private EnvironmentFact ProbeToolSync(string toolName, int timeoutMs) {
+        if (!s_specs.TryGetValue(toolName, out var spec)) return MissingFact(toolName);
+        foreach (var candidate in spec.Candidates) {
+            var (success, stdout, stderr) = RunProcessSync(candidate, timeoutMs);
+            var fact = TryCreatePresentFact(toolName, candidate, success, stdout, stderr);
+            if (fact is not null) return fact;
+        }
+        return MissingFact(toolName);
+    }
+
+    private (bool Success, string Stdout, string Stderr) RunProcessSync(ToolCandidate candidate, int timeoutMs) {
+        try {
+            var options = new ProcessOptions {
+                FileName = candidate.FileName,
+                ArgumentList = candidate.Arguments,
+                TimeoutMs = timeoutMs,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                SkipArgumentValidation = candidate.SkipArgumentValidation,
+            };
+            // style-allow: sync-block — 同步提示词章节（EnvironmentSection）契约需要同步拿到探测结果
+            var result = Task.Run(() => _processService.ExecuteAsync(options)).GetAwaiter().GetResult();
+            return (result.Success, result.StandardOutput, result.StandardError);
+        } catch (Exception ex) {
+            Diag.WriteLine($"[ROUND0-PROBE] sync {candidate.FileName} failed: {ex.GetType().Name}: {ex.Message}");
+            return (false, string.Empty, string.Empty);
+        }
+    }
+
+    private static EnvironmentFact? TryCreatePresentFact(
+        string toolName, ToolCandidate candidate, bool success, string stdout, string stderr) {
+        if (!success) return null;
+        var version = ExtractVersion(stdout) ?? ExtractVersion(stderr);
+        if (version is null) return null;
+        return new EnvironmentFact {
+            Name = toolName,
+            Kind = EnvironmentFactKind.Tool,
+            Present = true,
+            Version = version,
+            Detail = candidate.FileName,
+        };
+    }
+
+    private static EnvironmentFact MissingFact(string toolName) => new() {
+        Name = toolName,
+        Kind = EnvironmentFactKind.Tool,
+        Present = false,
+        InstallCommand = EnvironmentInstallCatalog.TryGetPlan(toolName, out var plan) ? plan.DisplayCommand : null,
+    };
 
     private static string? ExtractVersion(string text) {
         if (string.IsNullOrWhiteSpace(text)) return null;
@@ -222,12 +461,13 @@ public sealed class EnvironmentRoundZeroProbe {
     private static FrozenDictionary<string, ToolSpec> BuildSpecs() {
         static IReadOnlyList<string> Args(params string[] values) => values;
         static ToolCandidate Simple(string file, params string[] args) => new(file, Args(args));
+        var psArgs = Args("-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()");
         var map = new Dictionary<string, ToolSpec>(StringComparer.Ordinal) {
             ["python"] = new([Simple("python", "--version"), Simple("python3", "--version")]),
             ["python3"] = new([Simple("python3", "--version"), Simple("python", "--version")]),
             ["powershell"] = new([
-                new ToolCandidate("pwsh", Args("-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"), SkipArgumentValidation: true),
-                new ToolCandidate("powershell", Args("-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"), SkipArgumentValidation: true),
+                new ToolCandidate("pwsh", psArgs, SkipArgumentValidation: true),
+                new ToolCandidate("powershell", psArgs, SkipArgumentValidation: true),
             ]),
             ["node"] = new([Simple("node", "--version")]),
             ["git"] = new([Simple("git", "--version")]),

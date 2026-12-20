@@ -53,6 +53,8 @@ public sealed class EnvironmentInboxTests {
         RuntimeEventRules.Default.RoundZero.Tools.Should().Contain(["python", "powershell", "node"]);
         RuntimeEventRules.Default.RoundZero.InstructionFiles.Should().Contain(["AGENTS.md", "CLAUDE.md"]);
         RuntimeEventRules.Default.RoundZero.ToolTimeoutMs.Should().BePositive();
+        RuntimeEventRules.Default.RoundZero.InstallMode.Should().Be(RuntimeRoundZeroConfig.InstallModeRecommend);
+        RuntimeEventRules.Default.RoundZero.InstallTimeoutMs.Should().BePositive();
         RuntimeEventRules.Default.Categories.Should().ContainKeys("git", "file", "system");
         var urgent = RuntimeEventRules.Default.DeliveryLevels["urgent"];
         urgent.HasTrigger(RuntimeDeliveryTrigger.EveryStep).Should().BeTrue();
@@ -139,6 +141,14 @@ public sealed class EnvironmentInboxTests {
         var badPath = head + "\n  tools: [python]\n  tool_timeout_ms: 1000\n  instruction_files: [../AGENTS.md]\n";
         Action pathAct = () => RuntimeEventRules.Parse(badPath, "test");
         pathAct.Should().Throw<InvalidOperationException>().WithMessage("*相对路径*");
+
+        var badMode = head + "\n  tools: [python]\n  tool_timeout_ms: 1000\n  install_mode: magic\n";
+        Action modeAct = () => RuntimeEventRules.Parse(badMode, "test");
+        modeAct.Should().Throw<InvalidOperationException>().WithMessage("*install_mode*");
+
+        var backgroundWithoutTimeout = head + "\n  tools: [python]\n  tool_timeout_ms: 1000\n  install_mode: background\n";
+        Action timeoutAct = () => RuntimeEventRules.Parse(backgroundWithoutTimeout, "test");
+        timeoutAct.Should().Throw<InvalidOperationException>().WithMessage("*install_timeout_ms*");
     }
 
     [Fact]

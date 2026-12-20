@@ -1212,3 +1212,27 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 
 - 工具探测并发执行，单个命令超时由 `round_zero.tool_timeout_ms` 控制（默认 1500ms），任一工具缺失/异常只记为 `Present=false` 并进入引导卡「未安装」，不阻塞主流程；工具结果进程内缓存 5 分钟（`RuntimeEvents.RoundZeroProbeCacheTtlMs`）。
 - 首轮引导卡与冲突卡分属规则 `environment_round_zero` / `git_worktree_overlap`，均走 `normal` 策略的 `round_zero` 触发进首轮 `<perception>`；系统提示词 `EnvironmentSection` 静态环境块保持原样未迁。
+
+## 31. 复用既有首轮环境探测 + 缺失工具推荐安装/全后台自动安装（2026-12-21 DSG074 四轮）
+
+### 31.1 问题清单（213–215）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 213 | 未复用既有首轮提示词环境探测：`EnvironmentSection` 已探测 Node/Python/Python3/Go/Rust/Java/dotnet/PHP/Ruby/PowerShell 写入系统提示词，`ProjectRulesLoader` 已加载 AGENTS.md/CLAUDE.md 注入项目规则段；上一轮 `EnvironmentRoundZeroProbe` 另写一套工具探测与进程调用，重复起进程且版本可能不一致 | `EnvironmentRoundZeroProbe` 成为工具探测唯一注册表（支持 `FormatDisplayLine`/`ProbeToolsSync`/按工具名缓存）；`EnvironmentSection.DetectDevTools()` 删除自带的 `DetectDevTools`+`TryDetectTool` 实现，改调 `EnvironmentRoundZeroProbe.Default.ProbeToolsSync(DevToolList, RoundZero.ToolTimeoutMs)`，与第 0 轮共享同一缓存（命中后不再重复起进程）；`ProjectRulesLoader` 保持注入 AGENTS.md/CLAUDE.md 正文，第 0 轮只探存在性 |
+| 214 | 探测到缺失工具（python/node/powershell 未安装）时不提示如何安装 | 新增 `EnvironmentInstallCatalog` 平台安装计划：Windows `winget install -e --id ...`、macOS `brew install ...`、Linux `sudo apt-get install -y ...`（仅推荐不自动执行）；缺失 `EnvironmentFact.InstallCommand` 写入事实并由首轮卡展示 `node=未安装[安装: winget ...]`；`round_zero` 新增 `install_mode`（`recommend` 默认 / `background` / `off`）与 `install_timeout_ms`（默认 600000）严格解析 |
+| 215 | 全后台架构下可将缺失环境安装交给后台任务而不是阻塞首轮 | `install_mode: background` 时 `QueryEngine.RoundZeroInstall` 通过 `IToolTaskHost.Start("environment_install","system",sessionId,...)` 托管平台安装命令（参数化启动、超时 `install_timeout_ms`），首轮卡显示 `(后台安装中 tooltask-xxx)`；复用 `ScheduleCompletionWake` 完成回灌（成功带重新探测版本，失败带输出摘要）；安装后清空工具缓存并复测；同工具运行中复用任务，失败/取消不自动重试、回退为推荐命令 |
+
+### 31.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 首轮环境探测统一（共享注册表/缓存） | `EnvironmentSection` / `EnvironmentRoundZeroProbe` | ✅ | `Build-AllDomains.ps1 -Changed -Since main` → `通过：239 个项目，用时 00:15.24`；`Brain.Prompts.Tests` EnvironmentSection 3/3；`Infra.Utils.Tests` `EnvironmentRoundZeroTests.ProbeToolsSync_ReusesCachedToolResult_AndFormatsDisplayLines` 验证同步/异步共享缓存且进程只起一次 |
+| 缺失工具安装推荐/后台安装配置与首轮卡 | `EnvironmentInstallCatalog` / `EnvironmentRoundZeroFormatter` / `RuntimeEventRules` / `QueryEngine.RoundZeroInstall` | ✅ | `Infra.Utils.Tests` 598/598（新增 `Probe_MissingTool_CarriesInstallHint_AndFormatterShowsIt`、`Probe_Formatter_ShowsBackgroundInstallTaskId`、`RuntimeEventRules_RoundZero_RejectsUnsupportedToolAndBadPath` 的非法 install_mode/background 缺超时拦截）；`Brain.Other.Tests` `EnvironmentPerceptionSource` 10/10（新增 `RoundZeroFacts_InstallModeOff_DoesNotShowInstallHint`，并验证卡片含 `node=未安装[安装: winget install -e --id OpenJS.NodeJS.LTS]`） |
+| 静态门禁/真机 | 参数目录/常量/锁/换行/参考页 | ✅ | `Sync-OrgReferenceDocs.py --check` → 最新；`Verify-FeatureFlagCatalog.py` → `26 开关 / 6 阈值 / 1169 参数`；`Verify-ConstClassification.py` → `332 项在册`；`Verify-LineEndings.py` → LF；`Verify-NoLockPrimitives.py` → 通过；隔离 appdata 真机 `jcc inbox --limit 3 --format text` 正常加载含 `round_zero.install_mode` 的 v3 规则（exit=0） |
+
+### 31.3 残余与说明
+
+- 默认 `install_mode: recommend`（保守安全，自动安装可能修改本机软件环境）；需要全后台自动安装时把 `runtime_events.yml` 的 `round_zero.install_mode` 改为 `background` 并重新编译。Linux `apt-get` 计划标记 `AutoInstallable=false`，即使 background 也只显示推荐命令（避免无提权后台静默失败）。
+- 后台安装依赖 `IToolTaskHost`（存在时启动；独立测试/无宿主环境自动退回推荐命令）；实际安装进程由平台安装器决定是否需要网络/用户交互，失败通过后台任务完成回灌告知会话，不阻塞首轮。
+- 系统提示词 `EnvironmentSection` 仍负责日期/工作目录/平台/编码/工具版本渲染（现与第 0 轮共享探测缓存）；AGENTS.md/CLAUDE.md 正文仍由 `ProjectRulesLoader` 注入 `ProjectRulesSection`，第 0 轮卡仅补充存在性与引导。

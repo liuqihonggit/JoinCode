@@ -234,9 +234,12 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         if (facts.Count == 0) return 0;
         var rule = _rules.Resolve("environment_round_zero");
         if (!rule.Bootstrap || !rule.Hint || !_rules.IsEnabled(rule)) return 0;
-        var xml = EnvironmentRoundZeroFormatter.Format(facts, budget);
+        var effective = _rules.RoundZero.InstallMode == RuntimeRoundZeroConfig.InstallModeOff
+            ? facts.Select(static f => f with { InstallCommand = null, InstallTaskId = null }).ToList()
+            : facts;
+        var xml = EnvironmentRoundZeroFormatter.Format(effective, budget);
         if (xml.Length == 0) return 0;
-        var signature = string.Join("|", facts.Select(static f => $"{f.Name}:{f.Present}:{f.Version}:{f.Detail}"));
+        var signature = string.Join("|", effective.Select(static f => $"{f.Name}:{f.Present}:{f.Version}:{f.Detail}"));
         EnqueueToPolicy(rule, new EnvironmentDeliveryItem {
             EventId = $"env-round0:{ShortHash(signature)}",
             Kind = "environment_round_zero",

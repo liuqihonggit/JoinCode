@@ -13,6 +13,9 @@ round_zero:
   tools: [python, powershell, node]
   instruction_files: [AGENTS.md, CLAUDE.md]
   tool_timeout_ms: 1500
+  # 缺失工具安装策略：recommend=首轮推荐安装命令（默认）/ background=交给全后台工具任务自动安装 / off=不建议不安装
+  install_mode: recommend
+  install_timeout_ms: 600000
 
 categories:
   git:

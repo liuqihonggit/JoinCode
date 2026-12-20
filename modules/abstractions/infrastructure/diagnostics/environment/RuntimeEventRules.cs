@@ -72,6 +72,21 @@ public sealed record RuntimeRoundZeroConfig {
 
     /// <summary>单个工具版本探测进程超时毫秒（tools 非空时必须大于 0）。</summary>
     public int ToolTimeoutMs { get; init; }
+
+    /// <summary>缺失工具安装策略：recommend（仅推荐安装命令，默认）/ background（全后台自动安装）/ off。</summary>
+    public string InstallMode { get; init; } = InstallModeRecommend;
+
+    /// <summary>后台自动安装命令超时毫秒（install_mode=background 且 tools 非空时必须大于 0）。</summary>
+    public int InstallTimeoutMs { get; init; }
+
+    /// <summary>仅推荐安装命令。</summary>
+    public const string InstallModeRecommend = "recommend";
+
+    /// <summary>全后台自动安装。</summary>
+    public const string InstallModeBackground = "background";
+
+    /// <summary>不推荐也不安装。</summary>
+    public const string InstallModeOff = "off";
 }
 
 /// <summary>单条运行时事件路由规则（DSG072/DSG073）。</summary>
@@ -200,10 +215,19 @@ public sealed class RuntimeEventRules {
     private static RuntimeRoundZeroConfig ParseRoundZero(YamlMappingNode root, string source) {
         var node = SimpleYaml.TryGetMapping(root, "round_zero", source);
         if (node is null) return new RuntimeRoundZeroConfig();
-        EnsureOnlyKeys(node, ["tools", "instruction_files", "tool_timeout_ms"], source, "round_zero");
+        EnsureOnlyKeys(node, ["tools", "instruction_files", "tool_timeout_ms", "install_mode", "install_timeout_ms"], source, "round_zero");
         var tools = SimpleYaml.GetScalarList(node, "tools", source);
         var files = SimpleYaml.GetScalarList(node, "instruction_files", source);
         var timeout = SimpleYaml.TryGetInt(node, "tool_timeout_ms", source) ?? 0;
+        var installMode = SimpleYaml.TryGetScalar(node, "install_mode") ?? RuntimeRoundZeroConfig.InstallModeRecommend;
+        if (installMode is not (RuntimeRoundZeroConfig.InstallModeRecommend
+            or RuntimeRoundZeroConfig.InstallModeBackground or RuntimeRoundZeroConfig.InstallModeOff))
+            throw Fail(source, $"round_zero.install_mode 非法 '{installMode}'（允许: recommend/background/off）");
+        var installTimeout = SimpleYaml.TryGetInt(node, "install_timeout_ms", source) ?? 0;
+        if (installTimeout < 0)
+            throw Fail(source, "round_zero.install_timeout_ms 不能为负数");
+        if (installMode == RuntimeRoundZeroConfig.InstallModeBackground && tools.Count > 0 && installTimeout <= 0)
+            throw Fail(source, "round_zero.install_mode=background 且配置 tools 时 install_timeout_ms 必须大于 0");
         var seenTools = new HashSet<string>(StringComparer.Ordinal);
         foreach (var tool in tools) {
             if (!EnvironmentRoundZeroProbe.IsSupportedTool(tool))
@@ -224,6 +248,8 @@ public sealed class RuntimeEventRules {
             Tools = tools,
             InstructionFiles = files,
             ToolTimeoutMs = tools.Count > 0 ? timeout : 0,
+            InstallMode = installMode,
+            InstallTimeoutMs = installTimeout,
         };
     }
 

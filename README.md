@@ -54,7 +54,7 @@ dependencies and peak performance on launch.
 - **🎯 Multi-agent collaboration** — `/goal` task-graph engine with hot-spot
   detection replacing file locks.
 - **🖥️ Multi-mode UI** — CLI interactive REPL + non-interactive script + TUI
-  full-screen interface (Terminal.Gui v2).
+  full-screen interface.
 - **📦 Zero Microsoft AI dependency** — Rejects all AOT-incompatible Microsoft
   AI SDKs; builds LLM adapters from the protocol layer.
 

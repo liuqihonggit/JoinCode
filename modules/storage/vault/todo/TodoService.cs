@@ -31,6 +31,7 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
     /// <inheritdoc />
     public async Task<TodoServiceResult> WriteTodosAsync(List<TodoItemInput> todos, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(todos);
+        await EnsureTodosLoadedAsync(cancellationToken).ConfigureAwait(false);
         var createdCount = 0;
         var updatedCount = 0;
         var deletedCount = 0;
@@ -141,6 +142,7 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
     /// <inheritdoc />
     public async Task<OperationResult<TodoItem?>> UpdateTodoAsync(string todoId, string? content = null, string? status = null, string? priority = null, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(todoId);
+        await EnsureTodosLoadedAsync(cancellationToken).ConfigureAwait(false);
         if (!_todoDag.Nodes.TryGetValue(todoId, out var existingNode)) {
             return OperationResult<TodoItem?>.Fail(L.T(StringKey.VaultTodoNotFound));
         }

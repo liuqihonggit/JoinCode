@@ -67,6 +67,7 @@ public class TodoToolHandlers {
             response.Append("NOTE: You just closed out 3+ tasks and none of them was a verification step. Before writing your final summary, spawn the verification agent (subagent_type=\"verification\"). You cannot self-assign PARTIAL by listing caveats in your summary — only the verifier issues a verdict.");
         }
 
+        EnvironmentPerceptionSignals.NotifyTodoRound();
         return ToolResultBuilder.Success().WithText(response.ToString()).Build();
     }
 
@@ -214,6 +215,7 @@ public class TodoToolHandlers {
             response.Append(FormatTodoSummary(result.Data));
         }
 
+        EnvironmentPerceptionSignals.NotifyTodoRound();
         return ToolResultBuilder.Success().WithText(response.ToString()).Build();
     }
 

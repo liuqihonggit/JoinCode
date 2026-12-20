@@ -323,17 +323,17 @@ tools:
   - id: todo_list
     group: agent
     tier: secondary
-    mode: local
+    mode: host
     summary: "List todo items with optional filtering"
   - id: todo_update
     group: agent
     tier: secondary
-    mode: local
+    mode: host
     summary: "Update a single todo item"
   - id: todo_write
     group: agent
     tier: secondary
-    mode: local
+    mode: host
     summary: "Update the todo list for the current session. To be used proactively and often to track progress and pending tasks. Make sure that at least one task is in_progress at all times. Always provide both content (imperative) and activeForm (present continuous) for each task. Supports dependsOn (list of todo IDs this task depends on) and ownedFiles (list of file paths this task owns) for DAG-based task planning."
   - id: verification_agent
     group: agent

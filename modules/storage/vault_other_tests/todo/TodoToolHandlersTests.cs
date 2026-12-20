@@ -309,6 +309,24 @@ public sealed class TodoToolHandlersTests {
     }
 
     [Fact]
+    public async Task TodoWriteAndUpdate_Success_NotifyEnvironmentTodoRound() {
+        var sut = CreateSut();
+        _todoServiceMock.Setup(s => s.WriteTodosAsync(It.IsAny<List<TodoItemInput>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TodoServiceResult(true, 1, 0, 0, new List<TodoItem>()));
+        var updated = new TodoItem("id", "New content", TodoStatusEnumConstants.Completed, TodoPriorityEnumConstants.Medium, ActiveForm: "Doing new");
+        _todoServiceMock.Setup(s => s.UpdateTodoAsync("id", "New content", null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OperationResult<TodoItem?>.Ok(updated));
+
+        var afterWriteBaseline = Infrastructure.Diagnostics.EnvironmentPerceptionSignals.TodoGeneration;
+        await sut.TodoWriteAsync([new TodoItemInput(Content: "Do work", Status: TodoStatusEnumConstants.InProgress, ActiveForm: "Doing work")]).ConfigureAwait(true);
+        Infrastructure.Diagnostics.EnvironmentPerceptionSignals.TodoGeneration.Should().BeGreaterThan(afterWriteBaseline);
+
+        var afterUpdateBaseline = Infrastructure.Diagnostics.EnvironmentPerceptionSignals.TodoGeneration;
+        await sut.TodoUpdateAsync("id", content: "New content").ConfigureAwait(true);
+        Infrastructure.Diagnostics.EnvironmentPerceptionSignals.TodoGeneration.Should().BeGreaterThan(afterUpdateBaseline);
+    }
+
+    [Fact]
     public void BuildEmptyContentDiagnostic_ReturnsCorrectReasonAndDetails() {
         var diagnostic = TodoToolHandlers.BuildEmptyContentDiagnostic(2);
 

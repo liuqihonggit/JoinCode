@@ -137,8 +137,10 @@ public sealed class ToolExposureContractTests {
         }
         Assert.Throws<InvalidOperationException>(() =>
             ToolExposureManifest.Parse(MinimalManifest("github: mcp"), "<inline>"));
+        var todoPromoted = ToolExposureManifest.Parse(MinimalManifest("todo_write: mcp"), "<inline>");
+        Assert.Equal(ToolExposure.Mcp, todoPromoted.Profiles["base"].Overrides["todo_write"]);
         Assert.Throws<InvalidOperationException>(() =>
-            ToolExposureManifest.Parse(MinimalManifest("todo_write: mcp"), "<inline>"));
+            ToolExposureManifest.Parse(MinimalManifest("get_plan_status: mcp"), "<inline>"));
     }
 
     [Fact]

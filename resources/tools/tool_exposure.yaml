@@ -21,6 +21,8 @@ profiles:
     first_prompt:
       cli_groups: all      # all = 该 profile 已启用的全部 tool-groups
     overrides: {}          # key = 组名或工具 id；value = mcp | cli；值必须在对应 tier.allowed 里
+                           # 例: {round_gate: mcp, todo_write: mcp, todo_list: mcp, todo_update: mcp}
+                           # todo 三件套已在 agent 组标 mode: host（DSG073），可按 bot 需要升为 mcp
   headless:
     first_prompt:
       cli_groups: all

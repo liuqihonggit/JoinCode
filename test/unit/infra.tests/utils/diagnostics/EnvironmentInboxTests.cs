@@ -50,19 +50,30 @@ public sealed class EnvironmentInboxTests {
         RuntimeEventRules.Default.Resolve("git_branch").Hint.Should().BeFalse();
         RuntimeEventRules.Default.Resolve("unknown_kind").Hint.Should().BeFalse();
         RuntimeEventRules.Default.Categories.Should().ContainKeys("git", "file", "system");
-        RuntimeEventRules.Default.DeliveryLevels["urgent"].Cadence.Should().Be(RuntimeDeliveryCadence.EveryStep);
-        RuntimeEventRules.Default.DeliveryLevels["normal"].IntervalSeconds.Should().Be(600);
-        RuntimeEventRules.Default.DeliveryLevels["normal"].FlushOnEnd.Should().BeTrue();
-        RuntimeEventRules.Default.DeliveryLevels["timer"].Cadence.Should().Be(RuntimeDeliveryCadence.Timer);
+        var urgent = RuntimeEventRules.Default.DeliveryLevels["urgent"];
+        urgent.HasTrigger(RuntimeDeliveryTrigger.EveryStep).Should().BeTrue();
+        urgent.Triggers.Should().ContainSingle();
+        var normal = RuntimeEventRules.Default.DeliveryLevels["normal"];
+        normal.HasTrigger(RuntimeDeliveryTrigger.Round).Should().BeTrue();
+        normal.HasTrigger(RuntimeDeliveryTrigger.EveryCommit).Should().BeTrue();
+        normal.HasTrigger(RuntimeDeliveryTrigger.Interval).Should().BeTrue();
+        normal.IntervalSeconds.Should().Be(600, "10 分钟由 interval_seconds 显式声明");
+        normal.FlushOnEnd.Should().BeTrue();
+        var timer = RuntimeEventRules.Default.DeliveryLevels["timer"];
+        timer.HasTrigger(RuntimeDeliveryTrigger.Timer).Should().BeTrue();
+        timer.TimerSeconds.Should().Be(300);
         RuntimeEventRules.Default.IsEnabled("git_worktree_overlap").Should().BeTrue();
+    }
 
+    [Fact]
+    public void RuntimeEventRules_Parse_RejectsInvalidTriggersAndVersion() {
         var invalid = """
-            version: 2
+            version: 3
             categories:
               git: {enabled: true, label: "Git"}
               system: {enabled: true, label: "System"}
             delivery:
-              urgent: {label: "1-紧急", cadence: every_step, interval_seconds: 0, flush_on_end: true}
+              urgent: {label: "1-紧急", triggers: [every_step], flush_on_end: true}
             rules:
               broken:
                 category: git
@@ -74,7 +85,32 @@ public sealed class EnvironmentInboxTests {
         Action act = () => RuntimeEventRules.Parse(invalid, "test");
         act.Should().Throw<InvalidOperationException>().WithMessage("*hint*");
 
-        var oldVersion = "version: 1\nrules: {}";
+        var mixed = """
+            version: 3
+            categories:
+              git: {enabled: true, label: "Git"}
+              system: {enabled: true, label: "System"}
+            delivery:
+              bad: {label: "bad", triggers: [every_step, round], flush_on_end: true}
+            rules:
+              broken: {category: git, enabled: true, hint: true, email: false, delivery: bad}
+            """;
+        Action mixedAct = () => RuntimeEventRules.Parse(mixed, "test");
+        mixedAct.Should().Throw<InvalidOperationException>().WithMessage("*every_step*");
+
+        var missingInterval = """
+            version: 3
+            categories:
+              git: {enabled: true, label: "Git"}
+            delivery:
+              bad: {label: "bad", triggers: [interval], flush_on_end: true}
+            rules:
+              broken: {category: git, enabled: true, hint: true, email: false, delivery: bad}
+            """;
+        Action missingAct = () => RuntimeEventRules.Parse(missingInterval, "test");
+        missingAct.Should().Throw<InvalidOperationException>().WithMessage("*interval_seconds*");
+
+        var oldVersion = "version: 2\nrules: {}";
         Action oldAct = () => RuntimeEventRules.Parse(oldVersion, "test");
         oldAct.Should().Throw<InvalidOperationException>().WithMessage("*version*");
     }
@@ -82,13 +118,13 @@ public sealed class EnvironmentInboxTests {
     [Fact]
     public void RuntimeEventRules_CategoryAndRuleDisabled_DropsEventsSilently() {
         var disabledYaml = """
-            version: 2
+            version: 3
             categories:
               git: {enabled: false, label: "Git"}
               system: {enabled: true, label: "System"}
             delivery:
-              urgent: {label: "1-紧急", cadence: every_step, interval_seconds: 0, flush_on_end: true}
-              normal: {label: "2-一般", cadence: todo_round_or_interval, interval_seconds: 600, flush_on_end: true}
+              urgent: {label: "1-紧急", triggers: [every_step], flush_on_end: true}
+              normal: {label: "2-一般", triggers: [round, interval], interval_seconds: 600, flush_on_end: true}
             rules:
               git_worktree_overlap:
                 category: git

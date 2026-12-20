@@ -1142,3 +1142,28 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - 全仓编译：`Build-AllDomains.ps1 -Changed -Since main` → `通过：239 个项目，用时 02:02.48`（含 203/204 修复后复编）
 - 静态门禁：`Verify-FeatureFlagCatalog.py` → `26 开关 / 6 阈值 / 1168 参数 / 97 TUI 参数`；`Verify-ConstClassification.py` → `332 项在册`；`Sync-OrgReferenceDocs.py --check` → 最新；`Gen-UserReferenceDocs.py --check` → 一致；`Verify-SlashCommandPolicies.py` → 97 命令 / 100 参数
 - `McpToolDispatch.UniqueTests` 231/231；`Abs.Core.Tests` FeatureFlagCatalogParameters 8/8；`Infra.Utils.Tests` EnvironmentInbox+Overlap+Trace 18/18；两个未知工具 E2E 用例 2/2 通过
+
+## 28. 环境推荐与通知状态机（2026-12-21 DSG074）
+
+### 28.1 问题清单（206–208）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 206 | 推荐投递把多个条件揉在一起：`RuntimeDeliveryCadence.TodoRoundOrInterval` 同时表示轮次与 10 分钟间隔，`EnvironmentPerceptionSource.DeliverDue` 用 `now-lastAt>=interval \|\| todoGen!=lastTodoGen` 混合判断，待投递队列按等级名硬编码 `_normalPending`/`_timerPending` 双列表，新增触发方式要同步改枚举/解析/双列表/switch | `runtime_events.yml` 升 `version: 3`：`delivery` 改为显式 `triggers` 列表（`every_step` 每步 / `round` 轮次 / `every_commit` 每次 commit / `interval` 固定间隔 600s=10 分钟 / `timer` 定时器 300s）+ 独立 `interval_seconds`/`timer_seconds`/`flush_on_end`；新增 `EnvironmentDeliveryMachine`（FSM 生成器三态 Idle/Holding/Ready，每个触发原语一条带守卫转换，每策略一实例）；`EnvironmentPerceptionSource` 只负责入队与传入本步事实，删除双 pending 列表与 OR 判断 |
+| 207 | 人工通知冷却与发送条件耦合在 `if (nowSec-last<cooldown*60) return false` 中 | 新增 `EnvironmentNotifyGate`（Ready↔Cooldown 两态，`Expire` 守卫冷却到期，`Send` 占用资格），`RuntimeNotifier.TryAcquireCooldown` 改走门控状态机 |
+| 208 | 缺少每次 commit / 轮次 / 10 分钟 / 定时器的独立可验证语义 | 默认 `normal` 策略 `triggers: [round, every_commit, interval]`、`urgent: [every_step]`、`timer: [timer]`；新增状态机与触发原语单测（含 `CommitTrigger_DeliversPendingHints_OnNewCommitEvent`、`DeliveryMachine_RoundCommitAndInterval_AreIndependentTriggers`、`DeliveryMachine_EveryStepAndTimer_AndFlushDiscard`、`NotifyGate_CooldownBlocksUntilElapsed`） |
+
+### 28.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| YAML v3 触发原语与状态机 | `RuntimeEventRules` / `EnvironmentDeliveryMachine` / `EnvironmentPerceptionSource` | ✅ | `Build-AllDomains.ps1 -Changed -Since main` → `通过：239 个项目，用时 00:29.52`；`Infra.Utils.Tests` 590/590；`Brain.Other.Tests` EnvironmentPerceptionSource 6/6（新增 commit 触发用例通过） |
+| 人工通知状态机 | `EnvironmentNotifyGate` / `RuntimeNotifier` | ✅ | `Infra.Utils.Tests` `EnvironmentInboxTests` 冷却去重用例 + `EnvironmentStateMachineTests.NotifyGate_CooldownBlocksUntilElapsed` 通过 |
+| 静态门禁 | 常量/参数/锁/参考页 | ✅ | `Verify-ConstClassification.py` → `332 项在册`；`Verify-FeatureFlagCatalog.py` → `26 开关 / 6 阈值 / 1168 参数`；`Verify-LineEndings.py` → LF；`Verify-NoLockPrimitives.py` → 通过；`Sync-OrgReferenceDocs.py --check` → 最新 |
+| 真机探针 | 隔离 appdata `jcc inbox` | ✅ | `JCC_APP_DATA_FOLDER=.xxx/probe-appdata-dsg074` 运行 `jcc inbox --limit 3 --format text` 输出 `<environment_inbox unread="1" total="1">`，v3 内嵌规则加载正常，exit=0 |
+
+### 28.3 残余风险
+
+- `timer` 触发目前由查询迭代步进时钟评估（与旧行为一致），尚未接后台独立调度器；状态机转换表已独立出 `TimerTick`，后续接调度 tick 只需驱动该事件。
+- 默认 `normal` 新增 `every_commit` 触发：已有待投递推荐时，新 `git_commit` 事件会让其提前到当前步投递（逐 commit 语义），其余默认行为与 DSG073 一致。
+- 设计文档见 `docs/proposed/design/DSG074-环境推荐与通知状态机.md`。

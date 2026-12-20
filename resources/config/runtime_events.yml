@@ -1,8 +1,11 @@
-# DSG072/DSG073 运行时环境感知与分级投递规则（唯一来源，内嵌到 Infrastructure，改后需重新编译）
+# DSG072/DSG073/DSG074 运行时环境感知与推荐投递规则（唯一来源，内嵌到 Infrastructure，改后需重新编译）
 # categories.enabled: 感知域总开关，false 则事件不落收件箱、不发邮件、不投递 AI
-# delivery: 1-紧急 every_step / 2-一般 todo_round_or_interval / 3-定时 timer；均可 flush_on_end
+# delivery: 每个等级声明提示（推荐）投递的触发原语 triggers（可组合）：
+#   every_step=每个迭代步立即（不可与其他组合） / round=轮次推进 / every_commit=每次检测到新 commit
+#   interval=固定间隔（interval_seconds，600=10分钟） / timer=定时器周期（timer_seconds）
+#   flush_on_end=查询收尾时是否投递未发送队列（false 则丢弃）
 # rules: hint=投递 AI 可忽略提示，email=直接通知人（不调用 AI）；未登记 kind 默认安静入收件箱
-version: 2
+version: 3
 
 categories:
   git:
@@ -18,18 +21,17 @@ categories:
 delivery:
   urgent:
     label: "1-紧急"
-    cadence: every_step
-    interval_seconds: 0
+    triggers: [every_step]
     flush_on_end: true
   normal:
     label: "2-一般"
-    cadence: todo_round_or_interval
+    triggers: [round, every_commit, interval]
     interval_seconds: 600
     flush_on_end: true
   timer:
     label: "3-定时"
-    cadence: timer
-    interval_seconds: 300
+    triggers: [timer]
+    timer_seconds: 300
     flush_on_end: true
 
 rules:

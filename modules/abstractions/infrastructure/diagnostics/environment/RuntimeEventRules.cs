@@ -1,14 +1,20 @@
 namespace Infrastructure.Diagnostics;
 
-/// <summary>投递节拍（DSG073）：每步 / TODO轮次或间隔 / 定时。</summary>
-public enum RuntimeDeliveryCadence {
-    /// <summary>每个迭代步立即投递。</summary>
+/// <summary>推荐投递触发原语（DSG074）— 可组合；每个原语对应状态机的一条显式守卫转换。</summary>
+public enum RuntimeDeliveryTrigger {
+    /// <summary>每个迭代步立即投递（不可与其他 trigger 组合）。</summary>
     EveryStep,
 
-    /// <summary>TODO 列表轮次更新或达到间隔时投递。</summary>
-    TodoRoundOrInterval,
+    /// <summary>轮次推进（TODO 轮次更新/新轮次）。</summary>
+    Round,
 
-    /// <summary>达到间隔时投递。</summary>
+    /// <summary>每次检测到新的 git commit 事件。</summary>
+    EveryCommit,
+
+    /// <summary>距上次投递达到固定间隔（interval_seconds，如 600 = 10 分钟）。</summary>
+    Interval,
+
+    /// <summary>定时器周期到期（timer_seconds）。</summary>
     Timer,
 }
 
@@ -24,7 +30,7 @@ public sealed record RuntimeCategoryRule {
     public bool Enabled { get; init; }
 }
 
-/// <summary>投递等级规则（DSG073）。</summary>
+/// <summary>推荐投递策略（DSG073/DSG074）— 触发原语列表 + 时间参数 + 收尾策略。</summary>
 public sealed record RuntimeEventDeliveryLevel {
     /// <summary>等级 id（urgent/normal/timer）。</summary>
     public required string Name { get; init; }
@@ -32,14 +38,25 @@ public sealed record RuntimeEventDeliveryLevel {
     /// <summary>人读标签（含序号）。</summary>
     public required string Label { get; init; }
 
-    /// <summary>投递节拍。</summary>
-    public required RuntimeDeliveryCadence Cadence { get; init; }
+    /// <summary>触发原语列表（声明顺序；决定该策略在哪些时机投递推荐）。</summary>
+    public required IReadOnlyList<RuntimeDeliveryTrigger> Triggers { get; init; }
 
-    /// <summary>间隔秒数（EveryStep 为 0）。</summary>
+    /// <summary>interval 触发原语的间隔秒数（未含 interval 时为 0）。</summary>
     public int IntervalSeconds { get; init; }
+
+    /// <summary>timer 触发原语的周期秒数（未含 timer 时为 0）。</summary>
+    public int TimerSeconds { get; init; }
 
     /// <summary>收尾前是否强制 flush 未投递事件。</summary>
     public bool FlushOnEnd { get; init; }
+
+    /// <summary>是否声明了指定触发原语。</summary>
+    public bool HasTrigger(RuntimeDeliveryTrigger trigger) {
+        for (var i = 0; i < Triggers.Count; i++) {
+            if (Triggers[i] == trigger) return true;
+        }
+        return false;
+    }
 }
 
 /// <summary>单条运行时事件路由规则（DSG072/DSG073）。</summary>
@@ -67,19 +84,21 @@ public sealed record RuntimeEventRule {
 }
 
 /// <summary>
-/// 运行时环境事件路由规则 — <c>resources/config/runtime_events.yml</c> 唯一加载入口（DSG072/DSG073）。
-/// <para>严格校验 version=2、分类/等级引用与布尔字段；坏规则 fail-fast，未登记 kind 回退安静入收件箱。</para>
+/// 运行时环境事件路由规则 — <c>resources/config/runtime_events.yml</c> 唯一加载入口（DSG072/DSG073/DSG074）。
+/// <para>严格校验 version=3、分类/等级引用、trigger 原语与时间参数；坏规则 fail-fast，未登记 kind 回退安静入收件箱。</para>
 /// </summary>
 public sealed class RuntimeEventRules {
     /// <summary>内嵌资源逻辑名。</summary>
     public const string ResourceName = "JoinCode.Infrastructure.runtime_events.yml";
 
     private static readonly Lazy<RuntimeEventRules> s_default = new(LoadDefault, LazyThreadSafetyMode.ExecutionAndPublication);
-    private static readonly FrozenDictionary<string, RuntimeDeliveryCadence> s_cadences =
-        new Dictionary<string, RuntimeDeliveryCadence>(StringComparer.Ordinal) {
-            ["every_step"] = RuntimeDeliveryCadence.EveryStep,
-            ["todo_round_or_interval"] = RuntimeDeliveryCadence.TodoRoundOrInterval,
-            ["timer"] = RuntimeDeliveryCadence.Timer,
+    private static readonly FrozenDictionary<string, RuntimeDeliveryTrigger> s_triggers =
+        new Dictionary<string, RuntimeDeliveryTrigger>(StringComparer.Ordinal) {
+            ["every_step"] = RuntimeDeliveryTrigger.EveryStep,
+            ["round"] = RuntimeDeliveryTrigger.Round,
+            ["every_commit"] = RuntimeDeliveryTrigger.EveryCommit,
+            ["interval"] = RuntimeDeliveryTrigger.Interval,
+            ["timer"] = RuntimeDeliveryTrigger.Timer,
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
     private readonly Dictionary<string, RuntimeEventRule> _rules;
@@ -136,18 +155,18 @@ public sealed class RuntimeEventRules {
         return _deliveryLevels.TryGetValue(rule.Delivery, out var level)
             ? level
             : new RuntimeEventDeliveryLevel {
-                Name = "urgent", Label = "1-紧急", Cadence = RuntimeDeliveryCadence.EveryStep, IntervalSeconds = 0, FlushOnEnd = true,
+                Name = "urgent", Label = "1-紧急", Triggers = [RuntimeDeliveryTrigger.EveryStep], FlushOnEnd = true,
             };
     }
 
-    /// <summary>解析 YAML 文本；版本不符、未知分类/等级/cadence、重复键或非法布尔值均抛错。</summary>
+    /// <summary>解析 YAML 文本；版本不符、未知分类/等级/trigger、缺时间参数、重复键或非法布尔值均抛错。</summary>
     public static RuntimeEventRules Parse(string yaml, string source) {
         ArgumentException.ThrowIfNullOrEmpty(source);
         var root = SimpleYaml.ParseRoot(yaml, source);
         EnsureOnlyKeys(root, ["version", "categories", "delivery", "rules"], source, "顶层");
         var version = SimpleYaml.TryGetInt(root, "version", source) ?? 0;
-        if (version != 2)
-            throw Fail(source, $"不支持的 version={version}（期望 2）");
+        if (version != 3)
+            throw Fail(source, $"不支持的 version={version}（期望 3）");
 
         var categories = ParseCategories(root, source);
         var levels = ParseDeliveryLevels(root, source);
@@ -185,27 +204,48 @@ public sealed class RuntimeEventRules {
         foreach (var pair in node.Children) {
             var name = RequireKey(pair.Key, source, "delivery");
             var map = RequireMapping(pair.Value, source, $"delivery.{name}");
-            EnsureOnlyKeys(map, ["label", "cadence", "interval_seconds", "flush_on_end"], source, $"delivery.{name}");
-            var cadenceRaw = RequireString(map, "cadence", source, $"delivery.{name}.cadence");
-            if (!s_cadences.TryGetValue(cadenceRaw, out var cadence))
-                throw Fail(source, $"delivery.{name}.cadence 非法 '{cadenceRaw}'（允许: every_step/todo_round_or_interval/timer）");
-            var interval = SimpleYaml.TryGetInt(map, "interval_seconds", source)
-                ?? throw Fail(source, $"delivery.{name}.interval_seconds 缺失或非整数");
-            if (cadence == RuntimeDeliveryCadence.EveryStep && interval != 0)
-                throw Fail(source, $"delivery.{name}.interval_seconds 在 every_step 下必须为 0");
-            if (cadence != RuntimeDeliveryCadence.EveryStep && interval <= 0)
-                throw Fail(source, $"delivery.{name}.interval_seconds 必须大于 0");
+            EnsureOnlyKeys(map, ["label", "triggers", "interval_seconds", "timer_seconds", "flush_on_end"], source, $"delivery.{name}");
+            var triggers = ParseTriggers(map, name, source);
+            var interval = SimpleYaml.TryGetInt(map, "interval_seconds", source) ?? 0;
+            var timer = SimpleYaml.TryGetInt(map, "timer_seconds", source) ?? 0;
+            if (triggers.Contains(RuntimeDeliveryTrigger.Interval) && interval <= 0)
+                throw Fail(source, $"delivery.{name}.interval_seconds 在包含 interval 时必须大于 0");
+            if (!triggers.Contains(RuntimeDeliveryTrigger.Interval) && interval != 0)
+                throw Fail(source, $"delivery.{name}.interval_seconds 仅在包含 interval trigger 时允许");
+            if (triggers.Contains(RuntimeDeliveryTrigger.Timer) && timer <= 0)
+                throw Fail(source, $"delivery.{name}.timer_seconds 在包含 timer 时必须大于 0");
+            if (!triggers.Contains(RuntimeDeliveryTrigger.Timer) && timer != 0)
+                throw Fail(source, $"delivery.{name}.timer_seconds 仅在包含 timer trigger 时允许");
             var level = new RuntimeEventDeliveryLevel {
                 Name = name,
                 Label = RequireString(map, "label", source, $"delivery.{name}.label"),
-                Cadence = cadence,
+                Triggers = triggers,
                 IntervalSeconds = interval,
+                TimerSeconds = timer,
                 FlushOnEnd = RequireBool(map, "flush_on_end", source, $"delivery.{name}.flush_on_end"),
             };
             if (!result.TryAdd(name, level))
                 throw Fail(source, $"delivery 含重复等级 '{name}'");
         }
         return result;
+    }
+
+    private static IReadOnlyList<RuntimeDeliveryTrigger> ParseTriggers(YamlMappingNode map, string name, string source) {
+        var raw = SimpleYaml.GetScalarList(map, "triggers", source);
+        if (raw.Count == 0)
+            throw Fail(source, $"delivery.{name}.triggers 缺失或为空");
+        var triggers = new List<RuntimeDeliveryTrigger>(raw.Count);
+        var seen = new HashSet<RuntimeDeliveryTrigger>();
+        foreach (var item in raw) {
+            if (!s_triggers.TryGetValue(item, out var trigger))
+                throw Fail(source, $"delivery.{name}.triggers 含非法原语 '{item}'（允许: every_step/round/every_commit/interval/timer）");
+            if (!seen.Add(trigger))
+                throw Fail(source, $"delivery.{name}.triggers 含重复原语 '{item}'");
+            triggers.Add(trigger);
+        }
+        if (triggers.Contains(RuntimeDeliveryTrigger.EveryStep) && triggers.Count > 1)
+            throw Fail(source, $"delivery.{name}.triggers 的 every_step 不能与其他原语组合");
+        return triggers;
     }
 
     private static Dictionary<string, RuntimeEventRule> ParseRules(

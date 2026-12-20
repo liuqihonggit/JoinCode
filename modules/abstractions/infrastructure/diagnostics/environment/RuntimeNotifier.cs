@@ -49,11 +49,17 @@ public sealed class RuntimeNotifier {
 
     private bool TryAcquireCooldown(EnvironmentEvent evt) {
         try {
-            var cooldownMinutes = RuntimeEventSettings.NotifyCooldownMinutes;
-            var nowSec = _clock().ToUnixTimeSeconds();
+            var cooldown = TimeSpan.FromMinutes(RuntimeEventSettings.NotifyCooldownMinutes);
+            var now = _clock();
+            var nowSec = now.ToUnixTimeSeconds();
             var state = ReadState();
             var key = DedupeKey(evt);
-            if (state.LastSent.TryGetValue(key, out var last) && nowSec - last < cooldownMinutes * 60L)
+            var lastSentAt = state.LastSent.TryGetValue(key, out var last)
+                ? DateTimeOffset.FromUnixTimeSeconds(last)
+                : (DateTimeOffset?)null;
+            // 冷却门控状态机（DSG074）：Ready 才可发送，冷却中停留 Cooldown 返回 false
+            var gate = new EnvironmentNotifyGate(now, lastSentAt, cooldown);
+            if (!gate.TrySend())
                 return false;
             PruneState(state.LastSent, nowSec);
             state.LastSent[key] = nowSec;

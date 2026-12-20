@@ -80,12 +80,12 @@ public sealed class EnvironmentPerceptionSourceTests {
     [Fact]
     public async Task TimerDelivery_WaitsForInterval() {
         var timerRulesYaml = """
-            version: 2
+            version: 3
             categories:
               config: {enabled: true, label: "配置变化"}
               system: {enabled: true, label: "System"}
             delivery:
-              timer: {label: "3-定时", cadence: timer, interval_seconds: 300, flush_on_end: true}
+              timer: {label: "3-定时", triggers: [timer], timer_seconds: 300, flush_on_end: true}
             rules:
               config_changed:
                 category: config
@@ -114,15 +114,14 @@ public sealed class EnvironmentPerceptionSourceTests {
     [Fact]
     public async Task DisabledCategory_SkipsBootstrapAndEvents() {
         var rulesYaml = """
-            version: 2
+            version: 3
             categories:
               git: {enabled: false, label: "Git"}
               file: {enabled: true, label: "File"}
-              system: {enabled: true, label: "System"}
             delivery:
-              urgent: {label: "1-紧急", cadence: every_step, interval_seconds: 0, flush_on_end: true}
-              normal: {label: "2-一般", cadence: todo_round_or_interval, interval_seconds: 600, flush_on_end: true}
-              timer: {label: "3-定时", cadence: timer, interval_seconds: 300, flush_on_end: true}
+              urgent: {label: "1-紧急", triggers: [every_step], flush_on_end: true}
+              normal: {label: "2-一般", triggers: [round, interval], interval_seconds: 600, flush_on_end: true}
+              timer: {label: "3-定时", triggers: [timer], timer_seconds: 300, flush_on_end: true}
             rules:
               git_worktree_overlap:
                 category: git
@@ -153,6 +152,46 @@ public sealed class EnvironmentPerceptionSourceTests {
 
         result.Events.Should().ContainSingle(evt => evt.Text.Contains("应出现", StringComparison.Ordinal));
         result.Events.Should().NotContain(evt => evt.Text.Contains("不应出现", StringComparison.Ordinal) || evt.Text.Contains("bootstrap_conflict", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CommitTrigger_DeliversPendingHints_OnNewCommitEvent() {
+        var rulesYaml = """
+            version: 3
+            categories:
+              git: {enabled: true, label: "Git"}
+              system: {enabled: true, label: "System"}
+            delivery:
+              on_commit: {label: "提交触发", triggers: [every_commit], flush_on_end: false}
+            rules:
+              git_worktree_overlap:
+                category: git
+                enabled: true
+                hint: true
+                email: false
+                delivery: on_commit
+            """;
+        var rules = Infrastructure.Diagnostics.RuntimeEventRules.Parse(rulesYaml, "test");
+        var log = CreateLog(out _, "env-src-commit-trigger");
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var source = new EnvironmentPerceptionSource(log, rules, [], () => now, () => 0L);
+        log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+            Id = "ov-c1", Kind = "git_worktree_overlap", Key = "repo", NewValue = "feature/x", Summary = "分支重叠"
+        });
+        (await source.CollectAsync()).Events.Should().BeEmpty("无 commit 事件时保持排队");
+
+        log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+            Id = "other-1", Kind = "git_branch", Key = "repo", NewValue = "feature/y"
+        });
+        (await source.CollectAsync()).Events.Should().BeEmpty("无关事件不触发 commit 原语");
+
+        log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+            Id = "commit-1", Kind = "git_commit", Key = "repo", NewValue = "abcdef123456"
+        });
+        var delivered = await source.CollectAsync();
+        delivered.Events.Should().ContainSingle(evt => evt.Severity == PerceptionEventSeverity.MustNotify
+            && evt.Text.Contains("提交触发", StringComparison.Ordinal)
+            && evt.Text.Contains("git_worktree_overlap", StringComparison.Ordinal));
     }
 
     [Fact]

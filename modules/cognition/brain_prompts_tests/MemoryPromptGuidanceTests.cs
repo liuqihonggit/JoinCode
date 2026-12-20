@@ -28,4 +28,17 @@ public class MemoryPromptGuidanceTests {
         prompt.Should().Contain("出现两次以上");
         prompt.Should().Contain("性能优化结论");
     }
+
+    [Fact]
+    public async Task ProviderSections_KeepSnapshotScope_OutsideGetSectionsEnumeration() {
+        var fs = new global::Testing.Common.Services.InMemoryFileSystem();
+        await using var provider = new DefaultSystemPromptProvider(fs, new SystemPromptProviderOptions { FileSystem = fs });
+
+        var memorySection = provider.GetSections().Single(section => section.Name == "memory");
+        var content = await memorySection.ComputeValueTaskAsync();
+
+        content.Should().NotBeNull();
+        content.Should().Contain("## 写记忆");
+        content.Should().Contain("不要无条件信任记忆");
+    }
 }

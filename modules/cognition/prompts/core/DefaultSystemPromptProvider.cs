@@ -59,19 +59,43 @@ public sealed partial class DefaultSystemPromptProvider : ServiceEntity, ISystem
     /// </summary>
     /// <returns>系统提示词部分的可枚举序列。</returns>
     public IEnumerable<SystemPromptSection> GetSections() {
-        using var scope = PromptConfigSnapshot.EnterScope(_options);
-
         foreach (var section in PromptSectionRegistration.GetAlwaysSections())
-            yield return section;
+            yield return BindSnapshot(section);
 
         if (_options.IsAgentMode) {
             foreach (var section in PromptSectionRegistration.GetAgentModeSections())
-                yield return section;
+                yield return BindSnapshot(section);
         }
 
         if (_options.IsCoordinatorMode) {
             foreach (var section in PromptSectionRegistration.GetCoordinatorModeSections())
-                yield return section;
+                yield return BindSnapshot(section);
         }
+    }
+
+    /// <summary>
+    /// 将段落计算绑定到本提供者的配置快照 — 调方会在枚举结束后才计算段落内容，
+    /// 迭代器内的 EnterScope 此时已释放，内存/环境等依赖 Current 的段落会返回 null。
+    /// </summary>
+    private SystemPromptSection BindSnapshot(SystemPromptSection section) {
+        if (section.ComputeAsync is not null) {
+            async Task<string?> ComputeAsync() {
+                using var scope = PromptConfigSnapshot.EnterScope(_options);
+                return await section.ComputeValueTaskAsync().ConfigureAwait(false);
+            }
+
+            return section.CacheBreak
+                ? SystemPromptSection.Dynamic(section.Name, ComputeAsync)
+                : SystemPromptSection.Cached(section.Name, ComputeAsync);
+        }
+
+        string? Compute() {
+            using var scope = PromptConfigSnapshot.EnterScope(_options);
+            return section.Compute();
+        }
+
+        return section.CacheBreak
+            ? SystemPromptSection.Dynamic(section.Name, Compute)
+            : SystemPromptSection.Cached(section.Name, Compute);
     }
 }

@@ -16,26 +16,28 @@
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| 常驻/关键词提示词段落 6 个 | `resources/prompts/sections/**` 嵌入资源 → 系统提示词注入 | ✅ `coding_philosophy` / `performance_audit` / `coding_config` / `doing_tasks` / `agent_tool` / `coordinator` 正文更新 | ✅ 快照刷新仅含预期差异；`jcc prompt --section` 真机输出命中（§3）；`Brain.Prompts.Tests` 237/237 |
-| 记忆提示词 5 个 + 动态 memory 段 | `MemorySection` / `ExtractMemoriesSection` / `SessionMemoryPromptTemplate` / `ConsolidationPrompt` / `MagicDocsPromptTemplate` | ✅ `recording` 新块、`what_not_to_save`、`body_structure`、session skeleton 更新 | ✅ `Brain.Prompts.Tests` 新增 2 条断言通过；`Brain.Context.Tests` 6 通过；`Dream.Tests` 1 通过 |
-| C# 装配与内置 remember 技能 | `MemorySection.GetContentAsync`、`RememberSkill.CreateDefinition` | ✅ 追加 `recording` 块；提取提示补「只保留不可推导…踩坑写清当前条件」 | ✅ 全仓 239 项目编译 0 警告 0 错误；`dotnet build JoinCode` 成功 |
+| 常驻/关键词提示词段落 6 个 | `resources/prompts/sections/**` 嵌入资源 → 系统提示词注入 | ✅ `coding_philosophy` / `performance_audit` / `coding_config` / `doing_tasks` / `agent_tool` / `coordinator` 正文更新 | ✅ 快照刷新仅含预期差异；`jcc prompt --section` 真机输出命中（§3）；`Brain.Prompts.Tests` 238/238 |
+| 记忆提示词 5 个 + 动态 memory 段 | `MemorySection` / `ExtractMemoriesSection` / `SessionMemoryPromptTemplate` / `ConsolidationPrompt` / `MagicDocsPromptTemplate` | ✅ `recording` 新块、`what_not_to_save`、`body_structure`、session skeleton 更新 | ✅ 真机 `jcc prompt --section memory` 1826 bytes 命中；MockServer 真运行 dump 命中（§3）；新增回归测试通过 |
+| C# 装配、快照作用域修复与内置 remember 技能 | `DefaultSystemPromptProvider.BindSnapshot`、`MemorySection.GetContentAsync`、`RememberSkill.CreateDefinition` | ✅ 修复 GetSections 迭代器释放快照作用域导致 memory / environment 等依赖 `PromptConfigSnapshot.Current` 的段返回 null 的问题；追加 `recording` 块；提取提示补条件 | ✅ 全仓 239 项目编译 0 警告 0 错误；`dotnet build JoinCode` 成功；真机 dump 含完整记忆段 |
 | 项目规则与文档治理 | `AGENTS.md` §2 记录纪律、`docs/README.md` 记录原则、`0079` 收录门槛 | ✅ 三条均为短提示，不增新文档层级 | ✅ `Verify-PromptYamlConsistency.py`、`Sync-CatalogDocs.py --check`、`Verify-TaskNumbering.py` 通过 |
 
 ## 3. 验收记录（2026-12-21）
 
 - `pwsh -NoProfile -File non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed`：改动命中资源生成输入 11 个文件，自动升级全仓编译 → `[build] 通过：239 个项目，用时 03:32.49`。
 - `dotnet build modules\apps\cli\JoinCode.csproj` → `0 个警告 0 个错误`。
-- `dotnet test modules\cognition\brain_prompts_tests\Brain.Prompts.Tests.csproj` → `已通过! - 失败: 0，通过: 237，已跳过: 0，总计: 237`。
+- `dotnet test modules\cognition\brain_prompts_tests\Brain.Prompts.Tests.csproj` → `已通过! - 失败: 0，通过: 238，已跳过: 0，总计: 238`（含新增 3 条：memory 段渲染、提取提示词、Provider 段落枚举后保留快照作用域回归）。
 - `dotnet test modules\services\dream_tests\Dream.Tests.csproj --filter DreamPromptTemplatesTests` → `通过: 1`。
 - `dotnet test modules\cognition\brain_context_tests\Brain.Context.Tests.csproj --filter ExtractMemoriesCallbackTests` → `通过: 6`。
 - `python non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py` → `[PROMPT-GATE] OK 99 个 yml 全部通过（yml 为唯一来源）`。
 - `python non_deliverables_tools/scripts/Sync-CatalogDocs.py --check` → `[CATALOG] OK 清单与 yml 一致`。
-- `python non_deliverables_tools/scripts/Verify-TaskNumbering.py` → `[OK] 任务编号门禁通过：317 份任务文档`。
-- 真机 `artifacts\bin\JoinCode\Debug\net10.0\jcc.exe prompt --section <段>`（均 exit=0）：`coding_philosophy` 3045 bytes 输出「## 记录与记忆」4 条；`performance_audit` 2050 bytes 输出候选检查项与实测前置；`coding_config` 1723 bytes 输出效率实测提示；`agent_tool` 644 bytes 输出「子代理同一类错误…」；`doing_tasks` 5385 bytes 输出「先查MCP工具记忆（只是线索，按当前代码/实测复验）」。
-- 未直出路径：`jcc prompt --section coordinator` 返回「未找到提示词段落 'coordinator'」（该段仅 CoordinatorMode 注入，不在 prompt 命令默认列表）→ 由 `system_prompt_sections.txt` 快照守护（含「**工作者失误处理**」）；`jcc prompt --section memory` 输出 `(空)`（动态段需 `PromptConfigSnapshot.FileSystem`，prompt 打印层未注入）→ 由 `MemoryPromptGuidanceTests` 直接渲染断言 `## 写记忆` / `不要无条件信任记忆`。
+- `python non_deliverables_tools/scripts/Verify-TaskNumbering.py` → `[OK] 任务编号门禁通过：318 份任务文档`。
+- 真机 `artifacts\bin\JoinCode\Debug\net10.0\jcc.exe prompt --section <段>`（均 exit=0）：`coding_philosophy` 3045 bytes 输出「## 记录与记忆」4 条；`performance_audit` 2050 bytes 输出候选检查项与实测前置；`coding_config` 1723 bytes 输出效率实测提示；`agent_tool` 644 bytes 输出「子代理同一类错误…」；`doing_tasks` 5385 bytes 输出「先查MCP工具记忆（只是线索，按当前代码/实测复验）」；`memory` 1826 bytes 输出 `## 写记忆` / `只记不可从代码、git 或现状推导…` / `不要无条件信任记忆，尤其性能优化…`；`JCC_COORDINATOR_MODE=1` 下 `coordinator` 7961 bytes 输出 `**工作者失误处理**…`。
+- 真机端到端（本地 MockServer + `JCC_DUMP_MESSAGES=1`，`jcc.exe --trust --await 30 -p "回复 OK"`，均 exit=0）：修复前 dump 缺失 memory/environment 等段 → 复现根因：`DefaultSystemPromptProvider.GetSections()` 迭代器内的 `PromptConfigSnapshot.EnterScope(_options)` 在枚举结束时释放，调用方随后计算段落时 `Current.FileSystem` 为 null；修复为 `BindSnapshot` 在每段计算委托内进入作用域。修复后 `work_normal2` dump（`chat_20261220-2141-work_normal2-w2-parent-1_turn0_iter0.txt`）命中：line 67「## 记录与记忆」、line 904「## 写记忆」、line 906「只记不可从代码、git 或现状推导…」、line 919「不要无条件信任记忆，尤其性能优化…」、line 1006「**工作者失误处理**…」；`JCC_COORDINATOR_MODE=1` 的 `work_coord2` dump 命中 line 943/945/958 记忆段与 line 1045/1239「**工作者失误处理**…」，证明新提示词真实进入发给模型的完整消息列表。
 
 ## 4. 提交记录
 
-- 单提交：`feat: 说明与记忆纪律提示词落点 | 决策: 四条纪律收口到常驻与记忆提示词及项目规则，不新增文档层级`
+- 提示词与规则：`feat: 说明与记忆纪律提示词落点 | 决策: 四条纪律收口到常驻与记忆提示词及项目规则，不新增文档层级`
+- 真机暴露问题修复：`fix: 提示词段落计算保留配置快照作用域 | 决策: 提供者按段落绑定 EnterScope 修复迭代器释放作用域导致记忆段未注入`
 
-<!-- 🤖 Auto Decision: 不新建 ADR，只在 AGENTS.md §2 加记录纪律并同步 docs/README.md 与 0079 收录门槛，原因为用户直接指令且属提示词/文档纪律，避免冗余文档；落点覆盖常驻 coding_philosophy、动态 memory recording 块、记忆提取/会话/巩固模板、子代理 agent_tool 与 coordinator；验证：Build-AllDomains 239 项目 0 警告，Brain.Prompts.Tests 237 passed，Dream.Tests 1 passed，Brain.Context.Tests 6 passed，PromptYaml/目录/任务编号/参考页/行尾门禁全过，jcc prompt --section 真机输出命中。 -->
+<!-- 🤖 Auto Decision: 不新建 ADR，只在 AGENTS.md §2 加记录纪律并同步 docs/README.md 与 0079 收录门槛，原因为用户直接指令且属提示词/文档纪律，避免冗余文档；落点覆盖常驻 coding_philosophy、动态 memory recording 块、记忆提取/会话/巩固模板、子代理 agent_tool 与 coordinator；验证：Build-AllDomains 239 项目 0 警告，Brain.Prompts.Tests 238 passed，Dream.Tests 1 passed，Brain.Context.Tests 6 passed，PromptYaml/目录/任务编号/参考页/行尾门禁全过，jcc prompt --section 与 MockServer dump 真机输出命中。 -->
+<!-- 🤖 Auto Decision: DefaultSystemPromptProvider.GetSections 不能在迭代器里 EnterScope（枚举结束即释放，调用方随后计算段落时 PromptConfigSnapshot.Current 退回 Default，memory/environment 等依赖 FileSystem 的段全部为 null）；改为 BindSnapshot 在每个段落计算委托内 EnterScope(_options)，保留段落名称/缓存语义与原始委托；验证：新增 ProviderSections_KeepSnapshotScope_OutsideGetSectionsEnumeration 回归通过，修复前 MockServer dump 缺 memory 段、修复后 dump 命中 memory 与 coordinator 新规则。 -->

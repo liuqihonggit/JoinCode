@@ -131,7 +131,7 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
 
         if (!fs.FileExists(projectSettingsFile)) {
             await Core.Configuration.SettingsLoader.BuildDefaultConfigTreeAsync(fs, projectJccDir, context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine("  ✓ 创建项目配置骨架 (.jcc/" + AppDataConstants.SettingsFileName + " + current/)");
+            TerminalHelper.WriteLine("  ✓ 创建项目配置骨架 (.jcc/" + AppDataConstants.SettingsFileName + ")");
         } else {
             TerminalHelper.WriteLine("  · .jcc/settings.json 已存在");
         }

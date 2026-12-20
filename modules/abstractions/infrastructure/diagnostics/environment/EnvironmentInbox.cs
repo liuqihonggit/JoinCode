@@ -370,7 +370,7 @@ public sealed class EnvironmentEventLog {
 
     private NamedMutexMailboxLock? TryAcquireGate(string keyPath) {
         try {
-            return NamedMutexMailboxLock.AcquireAsync(keyPath, TimeSpan.FromSeconds(5), CancellationToken.None, fs: _fs)
+            return NamedMutexMailboxLock.AcquireAsync(keyPath, RuntimeEventSettings.InboxLockTimeout, CancellationToken.None, fs: _fs)
                 .GetAwaiter().GetResult();
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] lock unavailable for {Path.GetFileName(keyPath)}: {ex.GetType().Name}: {ex.Message}");

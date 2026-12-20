@@ -11,7 +11,7 @@
 | 域 | 定位 | 工程数（生产 / 测试） | 可执行入口 | 依赖域 | 参数目录 |
 |---|---|---|---|---|---|
 | [`abstractions`](#domain-abstractions) | 抽象接口+基础设施+异步原语 | 49（46 / 3） | — | `collections`、`generators`、`llm` | [params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml)（306 项） |
-| [`apps`](#domain-apps) | 应用入口(CLI+GUI+TUI+SDK) | 4（4 / 0） | `JoinCode` | `abstractions`、`cognition`、`composition`、`generators`、`guard`、`llm`、`mcp`、`native_tui`、`perception`、`persistence`、`plugins`、`services`、`storage`、`tools` | [params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（80 项） |
+| [`apps`](#domain-apps) | 应用入口(CLI+GUI+TUI+SDK) | 4（4 / 0） | `JoinCode` | `abstractions`、`cognition`、`composition`、`generators`、`guard`、`llm`、`mcp`、`native_tui`、`perception`、`persistence`、`plugins`、`services`、`storage`、`tools` | [params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（83 项） |
 | [`async_primitives`](#domain-async_primitives) | 传输实现层 | 2（1 / 1） | — | `abstractions` | [params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml)（71 项） |
 | [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`plugins`、`services`、`storage` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（194 项） |
 | [`collections`](#domain-collections) | 纯数据结构功能域 | 2（1 / 1） | — | — | — |
@@ -105,7 +105,7 @@
 - **定位**：应用入口(CLI+GUI+TUI+SDK)
 - **可执行入口**：`JoinCode`
 - **依赖域**：`abstractions`、`cognition`、`composition`、`generators`、`guard`、`llm`、`mcp`、`native_tui`、`perception`、`persistence`、`plugins`、`services`、`storage`、`tools`
-- **参数目录**：[params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（80 项）
+- **参数目录**：[params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（83 项）
 - **项目清单**：[`modules/apps/README.md`](../../modules/apps/README.md)
 
 | 工程 | 角色 | 说明 |

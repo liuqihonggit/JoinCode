@@ -4,14 +4,14 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **26** / 阈值 **6** / 参数 **1161** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **26** / 阈值 **6** / 参数 **1164** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
 | 域 | 参数数 | 分域文件 |
 |---|---:|---|
 | `abstractions` | 306 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
-| `apps` | 80 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
+| `apps` | 83 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 194 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
@@ -380,7 +380,7 @@
 | `WorkflowConstants.ToolExecution.PowerShellMaxTimeoutMs` | 600000 | `JCC_PARAM_WORKFLOW_CONSTANTS_TOOL_EXECUTION_POWER_SHELL_MAX_TIMEOUT_MS` | PowerShell 工具最大超时（毫秒） |
 | `WorkflowConstants.Worktree.StaleTimeoutDays` | 30 | `JCC_PARAM_WORKFLOW_CONSTANTS_WORKTREE_STALE_TIMEOUT_DAYS` | worktree 过期天数 |
 
-### apps（80）
+### apps（83）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -421,6 +421,7 @@
 | `EngineApplicationBuilder.TimeoutMs` | 1000 | `JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT_MS` | EngineApplicationBuilder Timeout（时长；默认 1 秒） |
 | `EngineSession.DelayMs` | 500 | `JCC_PARAM_ENGINE_SESSION_DELAY_MS` | EngineSession Delay（时长；默认 500 毫秒） |
 | `EnvironmentInbox.MaxEvents` | 20 | `JCC_PARAM_ENVIRONMENT_INBOX_MAX_EVENTS` | jcc inbox 默认最多展示的未读环境事件数（DSG071） |
+| `EnvironmentInbox.MaxLogBytes` | 1048576 | `JCC_PARAM_ENVIRONMENT_INBOX_MAX_LOG_BYTES` | 环境事件日志 env-events.jsonl 字节上限，超出后压缩保留最新一半（DSG071） |
 | `HistorySeeder.MaxProjectSessions` | 5 | `JCC_PARAM_HISTORY_SEEDER_MAX_PROJECT_SESSIONS` | TUI 历史种子最多读取的同项目会话数 |
 | `HistorySeeder.ScanSessions` | 15 | `JCC_PARAM_HISTORY_SEEDER_SCAN_SESSIONS` | 启动时扫描历史会话的数量上限 |
 | `HubLaunchCoordinator.Timeout1Ms` | 1000 | `JCC_PARAM_HUB_LAUNCH_COORDINATOR_TIMEOUT1_MS` | HubLaunchCoordinator Timeout（时长；默认 1 秒） |
@@ -445,9 +446,11 @@
 | `RuntimeEvents.BootstrapCacheTtlMs` | 5000 | `JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_CACHE_TTL_MS` | 0 轮冲突探测同仓库结果缓存时间（毫秒，DSG073） |
 | `RuntimeEvents.BootstrapProbeTimeoutMs` | 3000 | `JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_PROBE_TIMEOUT_MS` | 0 轮冲突探测超时降级预算（毫秒，DSG073） |
 | `RuntimeEvents.HintMaxChars` | 320 | `JCC_PARAM_RUNTIME_EVENTS_HINT_MAX_CHARS` | 注入 AI 的单条可忽略环境提示字符上限（DSG072） |
+| `RuntimeEvents.InboxLockTimeoutMs` | 5000 | `JCC_PARAM_RUNTIME_EVENTS_INBOX_LOCK_TIMEOUT_MS` | 环境事件日志/游标跨进程租约获取超时（毫秒，DSG071） |
 | `RuntimeEvents.MaxPathsPerEvent` | 10 | `JCC_PARAM_RUNTIME_EVENTS_MAX_PATHS_PER_EVENT` | 单个环境事件携带路径数量上限（DSG072） |
 | `RuntimeEvents.NotifyCooldownMinutes` | 30 | `JCC_PARAM_RUNTIME_EVENTS_NOTIFY_COOLDOWN_MINUTES` | 环境事件人工通知同类冷却分钟数（DSG072） |
 | `RuntimeEvents.RecentBranchDays` | 14 | `JCC_PARAM_RUNTIME_EVENTS_RECENT_BRANCH_DAYS` | 参与重叠检查的最近本地分支时间窗口天数（DSG072） |
+| `RuntimeEvents.SmtpTimeoutMs` | 10000 | `JCC_PARAM_RUNTIME_EVENTS_SMTP_TIMEOUT_MS` | 运行时人工通知 SMTP 发信超时（毫秒，DSG072） |
 | `RuntimeEvents.WorktreeMaxBranches` | 8 | `JCC_PARAM_RUNTIME_EVENTS_WORKTREE_MAX_BRANCHES` | 参与重叠检查的最近本地分支上限（DSG072） |
 | `RuntimeEvents.WorktreeScanIntervalSeconds` | 30 | `JCC_PARAM_RUNTIME_EVENTS_WORKTREE_SCAN_INTERVAL_SECONDS` | 跨分支/worktree 重叠扫描按仓库节流秒数（DSG072） |
 | `SdkModelSwitchApplier.MaxListedModels` | 8 | `JCC_PARAM_SDK_MODEL_SWITCH_APPLIER_MAX_LISTED_MODELS` | 错误信息里列出的候选上限 —— 模型多的供应商列全了读不动。 |
@@ -632,7 +635,7 @@
 | `PdfPageRenderer.RenderWidth` | 850 | `JCC_PARAM_PDF_PAGE_RENDERER_RENDER_WIDTH` | PDF 页渲染宽度（像素） |
 | `PerceptionSession.DeadReapGraceMs` | 5000 | `JCC_PARAM_PERCEPTION_SESSION_DEAD_REAP_GRACE_MS` | 死进程对账宽限（活跃毫秒）— 避免与正常注销收尾竞态 |
 | `PerceptionSession.LongTaskPumpIntervalMs` | 3600000 | `JCC_PARAM_PERCEPTION_SESSION_LONG_TASK_PUMP_INTERVAL_MS` | 长任务自检泵送间隔（毫秒，默认 1 小时）— 要求诚实汇报、检查主任务偏差、写记忆并回溯历史 |
-| `PerceptionSession.MaxEventChars` | 600 | `JCC_PARAM_PERCEPTION_SESSION_MAX_EVENT_CHARS` | 单条感知事件文本上限（字符；DSG073 需容纳 0 轮冲突预设卡） |
+| `PerceptionSession.MaxEventChars` | 240 | `JCC_PARAM_PERCEPTION_SESSION_MAX_EVENT_CHARS` | 单条感知事件文本上限（字符） |
 | `PerceptionSession.MaxHandles` | 6 | `JCC_PARAM_PERCEPTION_SESSION_MAX_HANDLES` | 单次感知最多列出的运行中句柄数 |
 | `PerceptionSession.MaxMustDeliverRounds` | 2 | `JCC_PARAM_PERCEPTION_SESSION_MAX_MUST_DELIVER_ROUNDS` | 收尾前必达事件回灌轮次上限 — 防止感知事件永久卡住收尾 |
 | `PerceptionSession.ReNotifyActiveMs` | 120000 | `JCC_PARAM_PERCEPTION_SESSION_RE_NOTIFY_ACTIVE_MS` | 运行中句柄重复提示间隔（活跃毫秒）— 无变化不重复注入 |

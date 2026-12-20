@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/apps：82 项
+# parameters/apps：83 项
 schema_version: 1
 
 parameters:
@@ -81,6 +81,13 @@ parameters:
     fail_safe: true
     group: apps
     description: "运行时人工通知 SMTP 发信超时（毫秒，DSG072）"
+  - key: RuntimeEvents.InboxLockTimeoutMs
+    env: JCC_PARAM_RUNTIME_EVENTS_INBOX_LOCK_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: apps
+    description: "环境事件日志/游标跨进程租约获取超时（毫秒，DSG071）"
   - key: BridgeEventConsumer.ToolResultSummaryLimit
     env: JCC_PARAM_BRIDGE_EVENT_CONSUMER_TOOL_RESULT_SUMMARY_LIMIT
     type: int

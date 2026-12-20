@@ -29,4 +29,8 @@ public static class RuntimeEventSettings {
     /// <summary>SMTP 发信超时上限（避免邮件服务器不可达时阻塞调用方）。</summary>
     public static TimeSpan SmtpTimeout => TimeSpan.FromMilliseconds(
         Math.Clamp(FeatureFlagCatalog.GetLong("RuntimeEvents.SmtpTimeoutMs"), 1000, 120000));
+
+    /// <summary>环境事件日志/游标跨进程租约获取超时。</summary>
+    public static TimeSpan InboxLockTimeout => TimeSpan.FromMilliseconds(
+        Math.Clamp(FeatureFlagCatalog.GetLong("RuntimeEvents.InboxLockTimeoutMs"), 500, 60000));
 }

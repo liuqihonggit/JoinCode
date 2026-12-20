@@ -579,7 +579,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
 
         var sources = _serviceProvider.GetService<IEnumerable<IPerceptionSource>>();
         var sourceList = sources?.ToList() ?? [];
-        await AddEnvironmentPerceptionSourceAsync(sourceList, cancellationToken).ConfigureAwait(false);
+        await AddEnvironmentPerceptionSourceAsync(sourceList, context, cancellationToken).ConfigureAwait(false);
         if (sources is null)
             Diag.WriteLine("[PERCEPTION] IPerceptionSource enumeration unavailable; environment-only mode");
         // 长任务漂移自检：每小时泵一次，要求诚实汇报、检查主任务偏差、写记忆并回溯历史。
@@ -606,20 +606,42 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         return new PerceptionSession(sourceList, hasBackgroundDigest, MarkerPresent);
     }
 
-    /// <summary>装配系统环境感知源：0 轮 fresh 冲突引导 + YAML 分级投递（DSG073，覆盖主代理与子代理）。</summary>
-    private static async Task AddEnvironmentPerceptionSourceAsync(List<IPerceptionSource> sourceList, CancellationToken cancellationToken) {
+    /// <summary>装配系统环境感知源：第 0 轮环境预检/Git 冲突捕获 + 每次 ReAct 步首快照观测 + YAML 触发原语状态机投递（DSG073/DSG074）。</summary>
+    private async Task AddEnvironmentPerceptionSourceAsync(
+        List<IPerceptionSource> sourceList, QueryMiddlewareContext context, CancellationToken cancellationToken) {
         if (!JccFeatureFlags.EnvironmentInboxEnabled) return;
         var rules = RuntimeEventRules.Default;
         var cwd = SubAgentContext.GetEffectiveCwd();
-        // 只在查询边界做一次轻量环境快照比对（纯文件读取，不跑 git 进程）；重叠扫描由下方 fresh 探测负责
-        EnvironmentMonitor.Default.Observe(cwd, scanOverlap: false);
         var overlapRule = rules.Resolve("git_worktree_overlap");
-        IReadOnlyList<EnvironmentConflict> conflicts = [];
-        if (overlapRule.Bootstrap && overlapRule.Hint && rules.IsEnabled(overlapRule)) {
-            conflicts = await EnvironmentBootstrapProbe.ProbeAsync(cwd, cancellationToken).ConfigureAwait(false);
+        var envRule = rules.Resolve("environment_round_zero");
+        var runOverlap = overlapRule.Bootstrap && overlapRule.Hint && rules.IsEnabled(overlapRule);
+        var runEnvProbe = envRule.Bootstrap && envRule.Hint && rules.IsEnabled(envRule)
+            && (rules.RoundZero.Tools.Count > 0 || rules.RoundZero.InstructionFiles.Count > 0);
+        var roundZero = new EnvironmentRoundZeroResult();
+        if (runOverlap || runEnvProbe) {
+            // 0 轮环境捕获必须在感知源 300ms 超时预算之外完成（工具探测 + Git 冲突扫描可能耗时更久）；
+            // 捕获结果注入源后在首次 Collect 内驱动 round_zero 状态机与投递状态机
+            var factsTask = runEnvProbe
+                ? EnvironmentRoundZeroProbe.Default.ProbeAsync(cwd, rules.RoundZero, cancellationToken)
+                : Task.FromResult<IReadOnlyList<EnvironmentFact>>([]);
+            var conflictsTask = runOverlap
+                ? EnvironmentBootstrapProbe.ProbeAsync(cwd, cancellationToken)
+                : Task.FromResult<IReadOnlyList<EnvironmentConflict>>([]);
+            await Task.WhenAll(factsTask, conflictsTask).ConfigureAwait(false);
+            var facts = await factsTask.ConfigureAwait(false);
+            if (runEnvProbe && rules.RoundZero.InstallMode == RuntimeRoundZeroConfig.InstallModeBackground && facts.Count > 0)
+                facts = StartRoundZeroBackgroundInstalls(facts, cwd, rules.RoundZero, context);
+            roundZero = new EnvironmentRoundZeroResult {
+                Facts = facts,
+                Conflicts = await conflictsTask.ConfigureAwait(false),
+            };
         }
-        sourceList.Add(new EnvironmentPerceptionSource(EnvironmentEventLog.Default, rules, conflicts));
-        Diag.WriteLine($"[PERCEPTION-ENV] wired bootstrap_conflicts={conflicts.Count} rules=enabled");
+        // 每次 ReAct 迭代步首 Observe 轻量快照，让 ReAct 期间的 commit/分支变化驱动 every_commit 原语
+        sourceList.Add(new EnvironmentPerceptionSource(
+            EnvironmentEventLog.Default, rules,
+            workingDirectory: cwd,
+            roundZeroResult: roundZero));
+        Diag.WriteLine($"[PERCEPTION-ENV] wired round0_env_probe={runEnvProbe} round0_overlap_probe={runOverlap} observe_per_step=true install_mode={rules.RoundZero.InstallMode} rules=enabled facts={roundZero.Facts.Count} conflicts={roundZero.Conflicts.Count}");
     }
 
     /// <summary>装配看门狗投影源：优先复用宿主级常驻监控（ADR 0227），未注册时回退本地实例（独立宿主/测试）。</summary>

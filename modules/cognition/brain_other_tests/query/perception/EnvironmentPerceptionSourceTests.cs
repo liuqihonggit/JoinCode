@@ -80,12 +80,12 @@ public sealed class EnvironmentPerceptionSourceTests {
     [Fact]
     public async Task TimerDelivery_WaitsForInterval() {
         var timerRulesYaml = """
-            version: 2
+            version: 3
             categories:
               config: {enabled: true, label: "配置变化"}
               system: {enabled: true, label: "System"}
             delivery:
-              timer: {label: "3-定时", cadence: timer, interval_seconds: 300, flush_on_end: true}
+              timer: {label: "3-定时", triggers: [timer], timer_seconds: 300, flush_on_end: true}
             rules:
               config_changed:
                 category: config
@@ -114,15 +114,14 @@ public sealed class EnvironmentPerceptionSourceTests {
     [Fact]
     public async Task DisabledCategory_SkipsBootstrapAndEvents() {
         var rulesYaml = """
-            version: 2
+            version: 3
             categories:
               git: {enabled: false, label: "Git"}
               file: {enabled: true, label: "File"}
-              system: {enabled: true, label: "System"}
             delivery:
-              urgent: {label: "1-紧急", cadence: every_step, interval_seconds: 0, flush_on_end: true}
-              normal: {label: "2-一般", cadence: todo_round_or_interval, interval_seconds: 600, flush_on_end: true}
-              timer: {label: "3-定时", cadence: timer, interval_seconds: 300, flush_on_end: true}
+              urgent: {label: "1-紧急", triggers: [every_step], flush_on_end: true}
+              normal: {label: "2-一般", triggers: [round, interval], interval_seconds: 600, flush_on_end: true}
+              timer: {label: "3-定时", triggers: [timer], timer_seconds: 300, flush_on_end: true}
             rules:
               git_worktree_overlap:
                 category: git
@@ -153,6 +152,204 @@ public sealed class EnvironmentPerceptionSourceTests {
 
         result.Events.Should().ContainSingle(evt => evt.Text.Contains("应出现", StringComparison.Ordinal));
         result.Events.Should().NotContain(evt => evt.Text.Contains("不应出现", StringComparison.Ordinal) || evt.Text.Contains("bootstrap_conflict", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task RoundZeroCapture_AndPerStepObserve_AreWiredThroughStateMachine() {
+        var log = CreateLog(out _, "env-src-round0-wiring");
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var observes = 0;
+        var source = new EnvironmentPerceptionSource(
+            log, Infrastructure.Diagnostics.RuntimeEventRules.Default,
+            initialConflicts: null, clock: () => now, todoGeneration: () => 0L,
+            workingDirectory: "/fake/repo",
+            roundZeroResult: new Infrastructure.Diagnostics.EnvironmentRoundZeroResult { Conflicts = [SampleConflict()] },
+            observe: _ => observes++);
+
+        var first = await source.CollectAsync();
+
+        first.Events.Should().ContainSingle(evt => evt.Severity == PerceptionEventSeverity.MustNotify
+            && evt.Text.Contains("<bootstrap_conflict", StringComparison.Ordinal), "0 轮捕获经 round_zero 触发原语投递");
+        source.RoundZeroState.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Delivered);
+        observes.Should().Be(1);
+
+        (await source.CollectAsync()).Events.Should().BeEmpty();
+        observes.Should().Be(2, "每次 ReAct 迭代步首都会做一次轻量快照观测");
+    }
+
+    [Fact]
+    public async Task RoundZeroFacts_NoActionableRecommendations_ProducesNoPerceptionMessage() {
+        var log = CreateLog(out _, "env-src-round0-noop");
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var source = new EnvironmentPerceptionSource(
+            log, Infrastructure.Diagnostics.RuntimeEventRules.Default,
+            initialConflicts: [], clock: () => now, todoGeneration: () => 0L,
+            workingDirectory: "/fake/repo",
+            roundZeroResult: new Infrastructure.Diagnostics.EnvironmentRoundZeroResult {
+                Facts = [
+                    new() { Name = "python", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = true, Version = "3.12.4", RecommendedForProject = true, RecommendationReason = "通用" },
+                    new() { Name = "node", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = false, InstallCommand = "winget install -e --id OpenJS.NodeJS.LTS" },
+                    new() { Name = "AGENTS.md", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.InstructionFile, Present = true },
+                ],
+            },
+            observe: _ => { });
+
+        var first = await source.CollectAsync();
+
+        first.Events.Should().BeEmpty("已安装工具与已加载规则已在首次系统提示词中，没有可执行建议时零注入以节省 token");
+        source.RoundZeroState.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Delivered);
+    }
+
+    [Fact]
+    public async Task RoundZeroProbe_InjectsEnvironmentFactsGuidanceIntoFirstPrompt() {
+        var log = CreateLog(out _, "env-src-round0-facts");
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var source = new EnvironmentPerceptionSource(
+            log, Infrastructure.Diagnostics.RuntimeEventRules.Default,
+            initialConflicts: [], clock: () => now, todoGeneration: () => 0L,
+            workingDirectory: "/fake/repo",
+            roundZeroResult: new Infrastructure.Diagnostics.EnvironmentRoundZeroResult {
+                Facts = [
+                    new() { Name = "python", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = true, Version = "3.12.4", Detail = "python", RecommendedForProject = true, RecommendationReason = "通用" },
+                    new() { Name = "powershell", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = true, Version = "7.4.6", Detail = "pwsh" },
+                    new() {
+                        Name = "node", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = false,
+                        InstallCommand = "winget install -e --id OpenJS.NodeJS.LTS",
+                        RecommendedForProject = true, RecommendationReason = "package.json",
+                    },
+                    new() { Name = "AGENTS.md", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.InstructionFile, Present = true, Detail = "/fake/repo/AGENTS.md" },
+                    new() { Name = "CLAUDE.md", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.InstructionFile, Present = false },
+                ],
+            },
+            observe: _ => { });
+
+        var first = await source.CollectAsync();
+
+        var card = first.Events.Should().ContainSingle(evt => evt.Severity == PerceptionEventSeverity.MustNotify).Subject;
+        card.Text.Should().StartWith("<environment_round_zero");
+        card.Text.Should().Contain("node(package.json)=未安装[安装: winget install -e --id OpenJS.NodeJS.LTS]");
+        card.Text.Should().Contain("勿直接调用缺失工具");
+        card.Text.Should().NotContain("python=", "已安装工具版本已在首次系统提示词 EnvironmentSection 中，不重复注入");
+        card.Text.Should().NotContain("powershell=");
+        card.Text.Should().NotContain("AGENTS.md=", "已加载的项目规则不再重复");
+        card.Text.Should().NotContain("CLAUDE.md=");
+        source.RoundZeroState.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Delivered);
+    }
+
+    [Fact]
+    public async Task RoundZeroFacts_InstallModeOff_DoesNotShowInstallHint() {
+        var rulesYaml = """
+            version: 3
+            categories:
+              system: {enabled: true, label: "System"}
+            delivery:
+              normal: {label: "2-一般", triggers: [round_zero], flush_on_end: true}
+            rules:
+              environment_round_zero: {category: system, enabled: true, hint: true, email: false, delivery: normal, bootstrap: true}
+            round_zero:
+              install_mode: off
+            """;
+        var rules = Infrastructure.Diagnostics.RuntimeEventRules.Parse(rulesYaml, "test");
+        var log = CreateLog(out _, "env-src-round0-install-off");
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var source = new EnvironmentPerceptionSource(
+            log, rules,             initialConflicts: [], clock: () => now, todoGeneration: () => 0L,
+            workingDirectory: "/fake/repo",
+            roundZeroResult: new Infrastructure.Diagnostics.EnvironmentRoundZeroResult {
+                Facts = [new() {
+                    Name = "node", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = false,
+                    InstallCommand = "winget install -e --id OpenJS.NodeJS.LTS",
+                    RecommendedForProject = true, RecommendationReason = "package.json",
+                }],
+            },
+            observe: _ => { });
+
+        var first = await source.CollectAsync();
+
+        var card = first.Events.Should().ContainSingle().Subject;
+        card.Text.Should().Contain("node(package.json)=未安装");
+        card.Text.Should().NotContain("[安装:");
+        card.Text.Should().NotContain("winget");
+    }
+
+    [Fact]
+    public async Task ReActObserve_DetectsNewCommitInSameCollect_AndFiresEveryCommitTrigger() {
+        var rulesYaml = """
+            version: 3
+            categories:
+              git: {enabled: true, label: "Git"}
+            delivery:
+              on_commit: {label: "提交触发", triggers: [every_commit], flush_on_end: false}
+            rules:
+              git_worktree_overlap:
+                category: git
+                enabled: true
+                hint: true
+                email: false
+                delivery: on_commit
+            """;
+        var rules = Infrastructure.Diagnostics.RuntimeEventRules.Parse(rulesYaml, "test");
+        var log = CreateLog(out _, "env-src-react-commit");
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var observeCalls = 0;
+        var source = new EnvironmentPerceptionSource(
+            log, rules, initialConflicts: [], clock: () => now, todoGeneration: () => 0L,
+            workingDirectory: "/fake/repo",
+            observe: _ => {
+                observeCalls++;
+                log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+                    Id = $"commit-react-{observeCalls}", Kind = "git_commit", Key = "repo", NewValue = "abc123"
+                });
+            });
+        (await source.CollectAsync()).Events.Should().BeEmpty("首轮观测只写 commit 事件，无待投递推荐");
+
+        log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+            Id = "ov-react-1", Kind = "git_worktree_overlap", Key = "repo", NewValue = "feature/x", Summary = "ReAct 期间的重叠"
+        });
+        var delivered = await source.CollectAsync();
+
+        delivered.Events.Should().ContainSingle(evt => evt.Text.Contains("ReAct 期间的重叠", StringComparison.Ordinal),
+            "下一步 ReAct 的 Observe 检测到新 commit 后，同一收集步内触发 every_commit 投递排队推荐");
+    }
+
+    [Fact]
+    public async Task CommitTrigger_DeliversPendingHints_OnNewCommitEvent() {
+        var rulesYaml = """
+            version: 3
+            categories:
+              git: {enabled: true, label: "Git"}
+              system: {enabled: true, label: "System"}
+            delivery:
+              on_commit: {label: "提交触发", triggers: [every_commit], flush_on_end: false}
+            rules:
+              git_worktree_overlap:
+                category: git
+                enabled: true
+                hint: true
+                email: false
+                delivery: on_commit
+            """;
+        var rules = Infrastructure.Diagnostics.RuntimeEventRules.Parse(rulesYaml, "test");
+        var log = CreateLog(out _, "env-src-commit-trigger");
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var source = new EnvironmentPerceptionSource(log, rules, [], () => now, () => 0L);
+        log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+            Id = "ov-c1", Kind = "git_worktree_overlap", Key = "repo", NewValue = "feature/x", Summary = "分支重叠"
+        });
+        (await source.CollectAsync()).Events.Should().BeEmpty("无 commit 事件时保持排队");
+
+        log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+            Id = "other-1", Kind = "git_branch", Key = "repo", NewValue = "feature/y"
+        });
+        (await source.CollectAsync()).Events.Should().BeEmpty("无关事件不触发 commit 原语");
+
+        log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+            Id = "commit-1", Kind = "git_commit", Key = "repo", NewValue = "abcdef123456"
+        });
+        var delivered = await source.CollectAsync();
+        delivered.Events.Should().ContainSingle(evt => evt.Severity == PerceptionEventSeverity.MustNotify
+            && evt.Text.Contains("提交触发", StringComparison.Ordinal)
+            && evt.Text.Contains("git_worktree_overlap", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -39,4 +39,8 @@ public static class RuntimeEventSettings {
 
     /// <summary>环境感知源已见事件 ID 去重集合容量。</summary>
     public static int MaxSeenEventIds => Math.Max(16, FeatureFlagCatalog.GetInt("RuntimeEvents.MaxSeenEventIds"));
+
+    /// <summary>第 0 轮工具版本探测结果缓存时长（进程内按工具清单缓存）。</summary>
+    public static TimeSpan RoundZeroProbeCacheTtl => TimeSpan.FromMilliseconds(
+        Math.Clamp(FeatureFlagCatalog.GetLong("RuntimeEvents.RoundZeroProbeCacheTtlMs"), 1000, 86400000));
 }

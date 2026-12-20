@@ -43,9 +43,9 @@
 `runtime_events.yml` 版本 2：
 
 - `categories`：`git` / `file` / `system`，每项 `enabled` + `label`；可停用任一域（无生产者的预留分类已删除）。
-- `delivery`：`urgent` / `normal` / `timer`，声明 `label`、`cadence`、`interval_seconds`、`flush_on_end`。
+- `delivery`（DSG074 起 `version: 3`，详见 [DSG074](DSG074-环境推荐与通知状态机.md)）：`urgent` / `normal` / `timer`，声明 `label`、`triggers`（触发原语列表：`every_step` / `round` / `every_commit` / `interval` / `timer`）、`interval_seconds`、`timer_seconds`、`flush_on_end`；不再使用混合 cadence 枚举。
 - `rules`：每个事件 kind 声明 `category`、`enabled`、`hint`、`email`、`delivery`、`bootstrap`；唯一行为语义为 `hint`（投递 AI）与 `email`（通知人），冗余的 `action` 字段已删除。默认仅保留 4 条实际事件规则（`git_worktree_overlap` / `file_stale_write` / `git_branch` / `git_commit`）。
-- 严格解析 fail-fast：未知分类/等级/cadence、缺字段、类型错误、重复键立即报错；测试锁定默认 YAML。
+- 严格解析 fail-fast：未知分类/等级/trigger、缺字段、时间参数与 trigger 不匹配、`every_step` 混用、类型错误、重复键立即报错；测试锁定默认 YAML。
 
 ### 1.4 TODO 从 CLI 收回系统内部
 
@@ -77,7 +77,8 @@
 | `RuntimeEventSettings.cs` | 数值参数入口；新增 `BootstrapCacheTtl` / `BootstrapProbeTimeout` / `SmtpTimeout`（`BootstrapCacheTtlMs`/`BootstrapProbeTimeoutMs`/`SmtpTimeoutMs`） |
 | `AgentStateCommands.cs` / `AgentCommands.cs` | 删除 CLI 本地 todo 文件实现与分发，`local_count` 29→26 |
 | `TodoService.cs` / `TodoToolHandlers.cs` | TODO 读写先加载持久化状态；写成功通知 TODO 轮次 |
-| `Brain.Query/.../EnvironmentPerceptionSource.cs` | 系统感知源：0轮冲突（按 `MaxEventChars` 自适应预算）、分级投递（间隔只取 YAML 等级声明）、字节偏移增量读取、结束前 flush |
+| `Brain.Query/.../EnvironmentPerceptionSource.cs` | 系统感知源：0轮冲突（按 `MaxEventChars` 自适应预算）、按 delivery 策略驱动 `EnvironmentDeliveryMachine` 状态机投递（DSG074）、字节偏移增量读取、结束前 flush |
+| `Infrastructure.Diagnostics/.../EnvironmentDeliveryMachine.cs` / `EnvironmentNotifyGate.cs` | 推荐投递三态状态机（显式触发原语守卫转换）与人工通知冷却两态门控（DSG074） |
 | `QueryEngine.cs` / `PerceptionSession.cs` / `IPerceptionSource.cs` | 查询边界轻量 `Observe(scanOverlap:false)` + 装配环境源；`IEndFlushPerceptionSource` 收尾前 flush |
 | `QueryLoopMiddleware.cs` | 移除旧邮箱 hint 注入，避免与系统感知重复 |
 | `EnvironmentInbox.cs` / `InboxCommand.cs` | 事件日志按 `EnvironmentInbox.MaxLogBytes` 压缩保留；`ReadSince` 增量读取；游标支持按 kind 标记已读（`--kind X --mark-read` 不清其他类型） |

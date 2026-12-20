@@ -50,6 +50,7 @@ public static class MemorySection {
         }
 
         sb.AppendLine(SectionResources.Block("memory", "when_to_access"));
+        sb.AppendLine(SectionResources.Block("memory", "recording"));
         sb.AppendLine(SectionResources.Block("memory", "trusting_recall"));
 
         return sb.ToString();

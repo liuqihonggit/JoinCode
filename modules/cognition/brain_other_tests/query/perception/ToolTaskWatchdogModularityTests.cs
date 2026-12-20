@@ -152,6 +152,7 @@ public sealed class ToolTaskWatchdogModularityTests {
         var events = await monitor.ScanEventsAsync();
 
         var evt = events.Should().ContainSingle().Subject;
+        evt.EventId.Should().Be("watchdog-escalated:tooltask-slow", "成功投递不产生未送达兜底事件");
         evt.Text.Should().Contain("custom=probe");
         var notice = sink.Seen.Should().ContainSingle().Subject;
         notice.Level.Should().Be(ToolTaskWatchdogNoticeLevel.Escalated);
@@ -179,15 +180,61 @@ public sealed class ToolTaskWatchdogModularityTests {
             .And.Contain(WakeReason.ToolHardLimit);
     }
 
+    [Fact]
+    public async Task Monitor_NoticeExhausted_StepProjectionReceivesUndeliveredMustNotify() {
+        var host = new Mock<IToolTaskHost>();
+        host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot(TimeSpan.FromMinutes(6))]);
+        var monitor = new ToolTaskWatchdogMonitor(host.Object, Options(), noticeSinks: [
+            new RecordingSink("first", 10, ToolTaskWatchdogSinkOutcome.Fallback),
+            new RecordingSink("second", 20, ToolTaskWatchdogSinkOutcome.Fallback),
+        ]);
+
+        var background = await monitor.ScanEventsAsync();
+        var projected = await new ToolTaskWatchdogSource(monitor).CollectAsync();
+
+        background.Should().ContainSingle().Which.EventId.Should().Be("watchdog-undelivered:tooltask-slow:Suspect");
+        var evt = projected.Events.Should().ContainSingle().Subject;
+        evt.EventId.Should().Be("watchdog-undelivered:tooltask-slow:Suspect");
+        evt.Marker.Should().Be(evt.EventId);
+        evt.Severity.Should().Be(PerceptionEventSeverity.MustNotify);
+        evt.Text.Should().Contain("通知链仍未送达")
+            .And.Contain("attempts=[first:fallback,second:fallback]")
+            .And.Contain("已转入步首必达投影")
+            .And.Contain("后台任务 tooltask-slow（write）");
+    }
+
+    [Fact]
+    public async Task Monitor_UndeliveredNotice_UpgradesAndClearsOnTerminal() {
+        var host = new Mock<IToolTaskHost>();
+        host.SetupSequence(h => h.List(It.IsAny<string?>()))
+            .Returns([Snapshot(TimeSpan.FromMinutes(6))])
+            .Returns([Snapshot(TimeSpan.FromHours(1.2))])
+            .Returns([Snapshot(TimeSpan.FromHours(1.2), ToolTaskStatus.Cancelled)]);
+        var monitor = new ToolTaskWatchdogMonitor(host.Object, Options(), noticeSinks: [
+            new RecordingSink("dead", 10, ToolTaskWatchdogSinkOutcome.Fallback),
+        ]);
+
+        var suspect = await monitor.ScanEventsAsync();
+        var escalated = await monitor.ScanEventsAsync();
+        var terminal = await monitor.ScanEventsAsync();
+
+        suspect.Should().ContainSingle().Which.EventId.Should().Be("watchdog-undelivered:tooltask-slow:Suspect");
+        var escalatedEvent = escalated.Should().ContainSingle().Subject;
+        escalatedEvent.EventId.Should().Be("watchdog-undelivered:tooltask-slow:Escalated");
+        escalatedEvent.Text.Should().Contain("Escalated").And.Contain("dead:fallback");
+        terminal.Should().BeEmpty("终态关单后未送达台账一并清理");
+    }
+
     private static ToolTaskWatchdogNotice Notice(ToolTaskWatchdogNoticeLevel level) =>
         new(Snapshot(TimeSpan.FromMinutes(1)), level, "text", level is ToolTaskWatchdogNoticeLevel.Escalated ? "ticket" : null,
             ToolTaskRecoveryAction.Inspect);
 
     private static ToolTaskWatchdogOptions Options() => new(Suspect, Escalate, ScanInterval);
 
-    private static ToolTaskSnapshot Snapshot(TimeSpan elapsed, string toolName = "write", string groupId = "file") =>
+    private static ToolTaskSnapshot Snapshot(
+        TimeSpan elapsed, ToolTaskStatus status = ToolTaskStatus.Running, string toolName = "write", string groupId = "file") =>
         new("tooltask-slow", toolName, groupId, "session-a",
-            DateTimeOffset.UtcNow - elapsed, ToolTaskStatus.Running, elapsed, null, null);
+            DateTimeOffset.UtcNow - elapsed, status, elapsed, null, null);
 
     private sealed class StubProbe(string name, int order, string? text, bool fail = false) : IToolTaskWatchdogEvidenceProbe {
         public string Name => name;

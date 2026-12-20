@@ -44,7 +44,7 @@ internal sealed class WatchdogNoticeSinkData {
     /// <returns>解析结果。</returns>
     internal static WatchdogNoticeSinkData Parse(string yaml, string source) {
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, ["schema_version", "notice_chain"], source, "顶层");
+        StrictYaml.EnsureOnlyKeys(root, ["schema_version", "notice_chain"], source, "顶层");
         if (SimpleYaml.RequireScalar(root, "schema_version", source) != "1") {
             throw SimpleYaml.Fail(source, root, "schema_version 必须为 1");
         }
@@ -59,7 +59,7 @@ internal sealed class WatchdogNoticeSinkData {
         foreach (var child in sequence.Children) {
             var map = child as YamlMappingNode
                 ?? throw SimpleYaml.Fail(source, child, $"notice_chain[{index}] 必须为映射");
-            EnsureOnlyKeys(map, ["name", "priority"], source, $"notice_chain[{index}]");
+            StrictYaml.EnsureOnlyKeys(map, ["name", "priority"], source, $"notice_chain[{index}]");
             var name = SimpleYaml.RequireScalar(map, "name", source);
             if (!KnownSinks.Contains(name)) {
                 throw SimpleYaml.Fail(source, map, $"notice_chain[{index}] 含未知投递槽 '{name}'");
@@ -79,11 +79,4 @@ internal sealed class WatchdogNoticeSinkData {
         return new WatchdogNoticeSinkData(chain, priorities.ToFrozenDictionary(StringComparer.Ordinal));
     }
 
-    private static void EnsureOnlyKeys(YamlMappingNode map, IEnumerable<string> allowed, string source, string scope) {
-        foreach (var key in map.Children.Keys) {
-            if (key is not YamlScalarNode scalar || scalar.Value is null || !allowed.Contains(scalar.Value, StringComparer.Ordinal)) {
-                throw SimpleYaml.Fail(source, map, $"{scope} 包含未知字段 '{(key as YamlScalarNode)?.Value}'");
-            }
-        }
-    }
 }

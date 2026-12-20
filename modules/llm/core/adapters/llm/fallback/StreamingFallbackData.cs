@@ -53,7 +53,11 @@ internal sealed class StreamingFallbackData {
 
     internal static StreamingFallbackData Parse(string yaml, string source) {
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, source);
+        StrictYaml.EnsureOnlyKeys(root, [
+            "schema_version", "enabled", "stream_watchdog_enabled", "stream_idle_timeout_ms",
+            "non_streaming_timeout_ms", "max_non_streaming_tokens", "max_streaming_retries_before_fallback",
+            "fallback_status_codes", "trigger_chain",
+        ], source, "顶层");
         if (SimpleYaml.RequireScalar(root, "schema_version", source) != "1") {
             throw SimpleYaml.Fail(source, root, "schema_version 必须为 1");
         }
@@ -61,12 +65,12 @@ internal sealed class StreamingFallbackData {
         var triggerChain = ParseTriggerChain(root, source);
         var statusCodes = ParseStatusCodes(root, source);
         return new StreamingFallbackData(
-            RequireBool(root, "enabled", source),
-            RequireBool(root, "stream_watchdog_enabled", source),
-            RequirePositiveInt(root, "stream_idle_timeout_ms", source),
-            RequirePositiveInt(root, "non_streaming_timeout_ms", source),
-            RequirePositiveInt(root, "max_non_streaming_tokens", source),
-            RequireNonNegativeInt(root, "max_streaming_retries_before_fallback", source),
+            StrictYaml.RequireBool(root, "enabled", source),
+            StrictYaml.RequireBool(root, "stream_watchdog_enabled", source),
+            StrictYaml.RequirePositiveInt(root, "stream_idle_timeout_ms", source),
+            StrictYaml.RequirePositiveInt(root, "non_streaming_timeout_ms", source),
+            StrictYaml.RequirePositiveInt(root, "max_non_streaming_tokens", source),
+            StrictYaml.RequireNonNegativeInt(root, "max_streaming_retries_before_fallback", source),
             statusCodes,
             triggerChain);
     }
@@ -103,43 +107,7 @@ internal sealed class StreamingFallbackData {
         return codes.ToFrozenSet();
     }
 
-    private static bool RequireBool(YamlMappingNode root, string key, string source) {
-        var raw = SimpleYaml.RequireScalar(root, key, source);
-        return raw switch {
-            "true" => true,
-            "false" => false,
-            _ => throw SimpleYaml.Fail(source, root, $"字段 '{key}' 必须是 true 或 false，实际为 '{raw}'"),
-        };
-    }
 
-    private static int RequirePositiveInt(YamlMappingNode root, string key, string source) {
-        var value = SimpleYaml.TryGetInt(root, key, source)
-            ?? throw SimpleYaml.Fail(source, root, $"缺少必填字段 '{key}'");
-        if (value <= 0) {
-            throw SimpleYaml.Fail(source, root, $"字段 '{key}' 必须大于 0");
-        }
-        return value;
-    }
 
-    private static int RequireNonNegativeInt(YamlMappingNode root, string key, string source) {
-        var value = SimpleYaml.TryGetInt(root, key, source)
-            ?? throw SimpleYaml.Fail(source, root, $"缺少必填字段 '{key}'");
-        if (value < 0) {
-            throw SimpleYaml.Fail(source, root, $"字段 '{key}' 不能为负数");
-        }
-        return value;
-    }
 
-    private static void EnsureOnlyKeys(YamlMappingNode root, string source) {
-        var allowed = new[] {
-            "schema_version", "enabled", "stream_watchdog_enabled", "stream_idle_timeout_ms",
-            "non_streaming_timeout_ms", "max_non_streaming_tokens", "max_streaming_retries_before_fallback",
-            "fallback_status_codes", "trigger_chain",
-        };
-        foreach (var key in root.Children.Keys) {
-            if (key is not YamlScalarNode scalar || scalar.Value is null || !allowed.Contains(scalar.Value, StringComparer.Ordinal)) {
-                throw SimpleYaml.Fail(source, root, $"顶层包含未知字段 '{(key as YamlScalarNode)?.Value}'");
-            }
-        }
-    }
 }

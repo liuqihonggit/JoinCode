@@ -53,14 +53,14 @@ internal sealed class LoopDetectionData {
 
     internal static LoopDetectionData Parse(string yaml, string source) {
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, ["schema_version", "chains", "args_fingerprint"], source, "顶层");
+        StrictYaml.EnsureOnlyKeys(root, ["schema_version", "chains", "args_fingerprint"], source, "顶层");
         if (SimpleYaml.RequireScalar(root, "schema_version", source) != "1") {
             throw SimpleYaml.Fail(source, root, "schema_version 必须为 1");
         }
 
         var chainsMap = SimpleYaml.TryGetMapping(root, "chains", source)
             ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'chains'");
-        EnsureOnlyKeys(chainsMap, ["detect", "text-loop", "tool-call"], source, "chains");
+        StrictYaml.EnsureOnlyKeys(chainsMap, ["detect", "text-loop", "tool-call"], source, "chains");
 
         var detect = RequireChain(chainsMap, "detect", source);
         var textLoop = RequireChain(chainsMap, "text-loop", source);
@@ -73,7 +73,7 @@ internal sealed class LoopDetectionData {
 
         var argsMap = SimpleYaml.TryGetMapping(root, "args_fingerprint", source)
             ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'args_fingerprint'");
-        EnsureOnlyKeys(argsMap, ["keys", "fallback_keys", "value_max_length"], source, "args_fingerprint");
+        StrictYaml.EnsureOnlyKeys(argsMap, ["keys", "fallback_keys", "value_max_length"], source, "args_fingerprint");
         var keys = SimpleYaml.GetScalarList(argsMap, "keys", source);
         if (keys.Count == 0) {
             throw SimpleYaml.Fail(source, argsMap, "args_fingerprint.keys 不能为空");
@@ -118,11 +118,4 @@ internal sealed class LoopDetectionData {
         }
     }
 
-    private static void EnsureOnlyKeys(YamlMappingNode map, IReadOnlyList<string> allowedKeys, string source, string scope) {
-        foreach (var key in map.Children.Keys) {
-            if (key is not YamlScalarNode scalar || scalar.Value is null || !allowedKeys.Contains(scalar.Value, StringComparer.Ordinal)) {
-                throw SimpleYaml.Fail(source, map, $"{scope} 包含未知字段 '{(key as YamlScalarNode)?.Value}'");
-            }
-        }
-    }
 }

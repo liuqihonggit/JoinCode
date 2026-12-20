@@ -34,6 +34,7 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
     private readonly ToolTaskWatchdogOptions _options;
     private readonly ToolTaskWatchdogPolicyChain _policies;
     private readonly ToolTaskWatchdogRegistry _registry = new();
+    private readonly ConcurrentDictionary<string, UndeliveredNotice> _undelivered = new(StringComparer.Ordinal);
     private readonly ToolTaskWatchdogEvidenceCollector _evidence;
     private readonly ToolTaskWatchdogNoticeDispatcher _notices;
     private readonly ToolTaskWatchdogCompletionNotifier _completion;
@@ -152,12 +153,43 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
     /// <returns>看门狗感知事件列表。</returns>
     public async Task<IReadOnlyList<PerceptionEvent>> ScanEventsAsync(CancellationToken cancellationToken = default) {
         var events = new List<PerceptionEvent>();
+        var activeTasks = new HashSet<string>(StringComparer.Ordinal);
         foreach (var snapshot in _host.List()) {
+            if (snapshot.Status == ToolTaskStatus.Running)
+                activeTasks.Add(snapshot.TaskId);
             var perceptionEvent = await ProcessSnapshotAsync(snapshot, cancellationToken).ConfigureAwait(false);
             if (perceptionEvent is not null)
                 events.Add(perceptionEvent);
         }
+        AppendUndeliveredEvents(events, activeTasks);
         return events;
+    }
+
+    private void AppendUndeliveredEvents(List<PerceptionEvent> events, HashSet<string> activeTasks) {
+        foreach (var entry in _undelivered.Values) {
+            if (!activeTasks.Contains(entry.TaskId)) {
+                _undelivered.TryRemove(entry.TaskId, out _);
+                continue;
+            }
+            events.RemoveAll(e => e.Marker == $"watchdog:{entry.TaskId}"
+                || e.Marker == $"watchdog-escalated:{entry.TaskId}");
+            events.Add(BuildUndeliveredEvent(entry));
+        }
+    }
+
+    private static PerceptionEvent BuildUndeliveredEvent(UndeliveredNotice notice) {
+        var eventKey = $"watchdog-undelivered:{notice.TaskId}:{notice.Level}";
+        var attempts = notice.Attempts.Count == 0
+            ? "-"
+            : string.Join(",", notice.Attempts.Select(static a => $"{a.Sink}:{a.Outcome}"));
+        return new PerceptionEvent {
+            EventId = eventKey,
+            Marker = eventKey,
+            Kind = PerceptionSourceKind.Background,
+            Severity = PerceptionEventSeverity.MustNotify,
+            Text = $"[看门狗通知未送达兜底] 后台任务 {notice.TaskId}（{notice.ToolName}）{notice.Level} 通知经通知链仍未送达" +
+                   $"（attempts=[{attempts}]），已转入步首必达投影。{notice.Text}",
+        };
     }
 
     private async Task<PerceptionEvent?> ProcessSnapshotAsync(
@@ -214,7 +246,13 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
         }
 
         var notice = new ToolTaskWatchdogNotice(snapshot, level, text, notes.TicketId, notes.Action);
-        await _notices.DispatchAsync(notice, cancellationToken).ConfigureAwait(false);
+        var result = await _notices.DispatchWithTraceAsync(notice, cancellationToken).ConfigureAwait(false);
+        if (result.Outcome == "delivered") {
+            _undelivered.TryRemove(snapshot.TaskId, out _);
+            return;
+        }
+        _undelivered[snapshot.TaskId] = new UndeliveredNotice(
+            snapshot.TaskId, snapshot.ToolName, snapshot.SessionId, level, text, notes.Action, result.Attempts);
     }
 
     /// <inheritdoc />
@@ -241,10 +279,19 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
 
     /// <summary>清空指定会话的监控状态（会话翻页/结束清理时调用；不负责取消宿主任务）。</summary>
     /// <param name="sessionId">会话 id。</param>
-    public void ClearSession(string sessionId) => _registry.ClearSession(sessionId);
+    public void ClearSession(string sessionId) {
+        foreach (var entry in _undelivered.Values) {
+            if (string.Equals(entry.SessionId, sessionId, StringComparison.Ordinal))
+                _undelivered.TryRemove(entry.TaskId, out _);
+        }
+        _registry.ClearSession(sessionId);
+    }
 
     /// <summary>清空全部监控状态（宿主收尾兜底）。</summary>
-    public void ClearAll() => _registry.ClearAll();
+    public void ClearAll() {
+        _undelivered.Clear();
+        _registry.ClearAll();
+    }
 
     /// <summary>首次升级：开票据，并按幂等分类决定是否执行受限自动恢复。</summary>
     private EscalationNotes RaiseEscalation(ToolTaskSnapshot snapshot) {
@@ -281,6 +328,7 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
 
     /// <summary>任务终态：把已开票据按终态确认并关单（取消/完成/失败都是可观察的确认结果），并清掉监控状态。</summary>
     private void CloseTerminal(ToolTaskSnapshot snapshot) {
+        _undelivered.TryRemove(snapshot.TaskId, out _);
         var escalation = _registry.TakeTerminal(snapshot.TaskId);
         if (escalation is null)
             return;
@@ -322,4 +370,9 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
     private sealed record EscalationNotes(
         string? TicketId, ToolTaskEscalationState TicketState, string? ConfirmedAction,
         ToolTaskRecoveryAction Action, string? RecoveryNote);
+
+    /// <summary>通知链耗尽后保留的未送达记录 — 供步首投影兜底为 MustNotify 事件。</summary>
+    private sealed record UndeliveredNotice(
+        string TaskId, string ToolName, string? SessionId, ToolTaskWatchdogNoticeLevel Level,
+        string Text, ToolTaskRecoveryAction Action, IReadOnlyList<WatchdogNoticeDeliveryAttempt> Attempts);
 }

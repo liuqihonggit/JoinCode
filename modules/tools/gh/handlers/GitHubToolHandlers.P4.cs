@@ -260,6 +260,7 @@ public partial class GitHubToolHandlers {
         [McpToolOptions] GitHubCommonOptions? common = null,
         CancellationToken cancellationToken = default) {
         if (_apiClient is null) return ApiClientNotConfigured();
+        using var fallbackScope = GitHubToolFallback.BeginScope();
         var excludeSet = exclude?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet() ?? new HashSet<string>();
         var orgFilter = !string.IsNullOrWhiteSpace(org) ? $" org:{org}" : "";
         var sb = new StringBuilder(512);
@@ -276,7 +277,7 @@ public partial class GitHubToolHandlers {
         var mentions = await _apiClient.SendAsync(HttpMethod.Get, "search/issues", query: new Dictionary<string, string> { ["q"] = $"is:open mentions:@me{orgFilter}", ["per_page"] = "20" }, ct: cancellationToken).ConfigureAwait(false);
         if (mentions.Success) sb.AppendLine("=== 提及 ===").AppendLine(SummarizeSearchResults(mentions.Body, excludeSet));
 
-        return Ok(sb.ToString());
+        return Ok(fallbackScope.Complete(sb.ToString()));
     }
 
     /// <summary>精简搜索结果 — 表格格式(repo, number, title)，支持 exclude 过滤</summary>

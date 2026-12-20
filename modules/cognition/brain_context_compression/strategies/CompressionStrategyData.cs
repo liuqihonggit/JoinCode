@@ -37,23 +37,16 @@ internal sealed class CompressionStrategyData {
 
     internal static CompressionStrategyData Parse(string yaml, string source) {
         var root = SimpleYaml.ParseRoot(yaml, source);
+        StrictYaml.EnsureOnlyKeys(root, ["schema_version", "priority_weight", "ratio_weight", "strategy_order", "scoring_chain"], source, "顶层");
         if (SimpleYaml.RequireScalar(root, "schema_version", source) != "1") {
             throw SimpleYaml.Fail(source, root, "schema_version 必须为 1");
         }
 
-        var priorityWeight = ParseNonNegative(root, "priority_weight", source);
-        var ratioWeight = ParseNonNegative(root, "ratio_weight", source);
+        var priorityWeight = StrictYaml.RequireNonNegativeDouble(root, "priority_weight", source);
+        var ratioWeight = StrictYaml.RequireNonNegativeDouble(root, "ratio_weight", source);
         var order = ParseOrder(root, source);
         var chain = ParseChain(root, source);
         return new CompressionStrategyData(priorityWeight, ratioWeight, order, chain);
-    }
-
-    private static double ParseNonNegative(YamlMappingNode root, string key, string source) {
-        var raw = SimpleYaml.RequireScalar(root, key, source);
-        if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || value < 0 || double.IsNaN(value) || double.IsInfinity(value)) {
-            throw SimpleYaml.Fail(source, root, $"字段 '{key}' 必须是非负数，实际为 '{raw}'");
-        }
-        return value;
     }
 
     private static IReadOnlyList<string> ParseOrder(YamlMappingNode root, string source) {

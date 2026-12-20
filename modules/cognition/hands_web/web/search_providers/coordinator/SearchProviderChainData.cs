@@ -27,13 +27,13 @@ internal sealed class SearchProviderChainData {
 
     internal static SearchProviderChainData Parse(string yaml, string source) {
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, ["schema_version", "chains"], source, "顶层");
+        StrictYaml.EnsureOnlyKeys(root, ["schema_version", "chains"], source, "顶层");
         if (SimpleYaml.RequireScalar(root, "schema_version", source) != "1") {
             throw SimpleYaml.Fail(source, root, "schema_version 必须为 1");
         }
         var chains = SimpleYaml.TryGetMapping(root, "chains", source)
             ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'chains'");
-        EnsureOnlyKeys(chains, ["search"], source, "chains");
+        StrictYaml.EnsureOnlyKeys(chains, ["search"], source, "chains");
         var chain = SimpleYaml.GetScalarList(chains, "search", source);
         if (chain.Count == 0) {
             throw SimpleYaml.Fail(source, chains, "chains.search 不能为空");
@@ -44,11 +44,4 @@ internal sealed class SearchProviderChainData {
         return new SearchProviderChainData(chain);
     }
 
-    private static void EnsureOnlyKeys(YamlMappingNode map, IEnumerable<string> allowed, string source, string scope) {
-        foreach (var key in map.Children.Keys) {
-            if (key is not YamlScalarNode scalar || scalar.Value is null || !allowed.Contains(scalar.Value, StringComparer.Ordinal)) {
-                throw SimpleYaml.Fail(source, map, $"{scope} 包含未知字段 '{(key as YamlScalarNode)?.Value}'");
-            }
-        }
-    }
 }

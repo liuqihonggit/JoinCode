@@ -79,14 +79,14 @@ internal sealed class RetryPolicyData {
 
     internal static RetryPolicyData Parse(string yaml, string source) {
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, ["schema_version", "profiles", "retryable_status_codes", "retryable_exceptions"], source, "顶层");
+        StrictYaml.EnsureOnlyKeys(root, ["schema_version", "profiles", "retryable_status_codes", "retryable_exceptions"], source, "顶层");
         if (SimpleYaml.RequireScalar(root, "schema_version", source) != "1") {
             throw SimpleYaml.Fail(source, root, "schema_version 必须为 1");
         }
 
         var profiles = SimpleYaml.TryGetMapping(root, "profiles", source)
             ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'profiles'");
-        EnsureOnlyKeys(profiles, ["default", "aggressive", "conservative"], source, "profiles");
+        StrictYaml.EnsureOnlyKeys(profiles, ["default", "aggressive", "conservative"], source, "profiles");
         var defaultProfile = ParseProfile(profiles, "default", source);
         var aggressiveProfile = ParseProfile(profiles, "aggressive", source);
         var conservativeProfile = ParseProfile(profiles, "conservative", source);
@@ -99,11 +99,11 @@ internal sealed class RetryPolicyData {
     private static RetryProfileData ParseProfile(YamlMappingNode profiles, string name, string source) {
         var map = SimpleYaml.TryGetMapping(profiles, name, source)
             ?? throw SimpleYaml.Fail(source, profiles, $"profiles.{name} 必填");
-        EnsureOnlyKeys(map, ["max_retry_count", "initial_delay_ms", "max_delay_ms", "backoff_multiplier", "enable_jitter", "jitter_factor"], source, $"profiles.{name}");
-        var maxRetryCount = RequireInt(map, "max_retry_count", source, $"profiles.{name}");
+        StrictYaml.EnsureOnlyKeys(map, ["max_retry_count", "initial_delay_ms", "max_delay_ms", "backoff_multiplier", "enable_jitter", "jitter_factor"], source, $"profiles.{name}");
+        var maxRetryCount = StrictYaml.RequireInt(map, "max_retry_count", source, $"profiles.{name}");
         if (maxRetryCount < 0) throw SimpleYaml.Fail(source, map, $"profiles.{name}.max_retry_count 不能为负数");
-        var initialDelayMs = RequireInt(map, "initial_delay_ms", source, $"profiles.{name}");
-        var maxDelayMs = RequireInt(map, "max_delay_ms", source, $"profiles.{name}");
+        var initialDelayMs = StrictYaml.RequireInt(map, "initial_delay_ms", source, $"profiles.{name}");
+        var maxDelayMs = StrictYaml.RequireInt(map, "max_delay_ms", source, $"profiles.{name}");
         if (initialDelayMs < 0 || maxDelayMs < 0 || maxDelayMs < initialDelayMs) {
             throw SimpleYaml.Fail(source, map, $"profiles.{name} 延迟必须满足 0 <= initial_delay_ms <= max_delay_ms");
         }
@@ -156,16 +156,5 @@ internal sealed class RetryPolicyData {
         return types.ToFrozenSet();
     }
 
-    private static int RequireInt(YamlMappingNode map, string key, string source, string scope) {
-        return SimpleYaml.TryGetInt(map, key, source)
-            ?? throw SimpleYaml.Fail(source, map, $"{scope}.{key} 必填且必须为整数");
-    }
 
-    private static void EnsureOnlyKeys(YamlMappingNode map, IReadOnlyList<string> allowed, string source, string scope) {
-        foreach (var key in map.Children.Keys) {
-            if (key is not YamlScalarNode scalar || scalar.Value is null || !allowed.Contains(scalar.Value, StringComparer.Ordinal)) {
-                throw SimpleYaml.Fail(source, map, $"{scope} 包含未知字段 '{(key as YamlScalarNode)?.Value}'");
-            }
-        }
-    }
 }

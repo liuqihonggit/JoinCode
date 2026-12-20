@@ -85,7 +85,7 @@ internal sealed class WriteDefenseRules {
     public static WriteDefenseRules Parse(string yaml, string source) {
         ArgumentException.ThrowIfNullOrEmpty(source);
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, source, ["version", "operations"]);
+        StrictYaml.EnsureOnlyKeys(root, ["version", "operations"], source, "顶层");
 
         var version = SimpleYaml.TryGetInt(root, "version", source) ?? 0;
         if (version != 1)
@@ -106,7 +106,7 @@ internal sealed class WriteDefenseRules {
                 throw SimpleYaml.Fail(source, pair.Key, $"未知操作 '{key}'");
             if (pair.Value is not YamlMappingNode operationMap)
                 throw SimpleYaml.Fail(source, pair.Value, $"operations.{key} 必须是映射");
-            EnsureOnlyKeys(operationMap, source, ["steps"], $"operations.{key}");
+            StrictYaml.EnsureOnlyKeys(operationMap, ["steps"], source, $"operations.{key}");
             var steps = SimpleYaml.GetScalarList(operationMap, "steps", source);
             if (steps.Count == 0)
                 throw SimpleYaml.Fail(source, operationMap, $"operations.{key}.steps 不能为空（fail-closed：空链等于关掉该操作全部防护）");
@@ -125,15 +125,6 @@ internal sealed class WriteDefenseRules {
         }
 
         return new WriteDefenseRules { Operations = operations };
-    }
-
-    private static void EnsureOnlyKeys(YamlMappingNode map, string source, string[] allowed, string? prefix = null) {
-        foreach (var keyNode in map.Children.Keys) {
-            if (keyNode is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value))
-                throw SimpleYaml.Fail(source, keyNode, "映射的键必须是非空标量");
-            if (Array.IndexOf(allowed, scalar.Value) < 0)
-                throw SimpleYaml.Fail(source, keyNode, $"未知字段 '{(prefix is null ? scalar.Value : $"{prefix}.{scalar.Value}")}'");
-        }
     }
 
     private static WriteDefenseRules LoadDefault() {

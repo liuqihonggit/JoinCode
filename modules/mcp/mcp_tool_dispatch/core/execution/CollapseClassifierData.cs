@@ -99,7 +99,7 @@ internal sealed class CollapseClassifierData {
 
     internal static CollapseClassifierData Parse(string yaml, string source) {
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, ["schema_version", "thresholds", "priorities", "patterns", "templates", "chains"], source, "顶层");
+        StrictYaml.EnsureOnlyKeys(root, ["schema_version", "thresholds", "priorities", "patterns", "templates", "chains"], source, "顶层");
         if (SimpleYaml.RequireScalar(root, "schema_version", source) != "1") {
             throw SimpleYaml.Fail(source, root, "schema_version 必须为 1");
         }
@@ -113,15 +113,15 @@ internal sealed class CollapseClassifierData {
 
     private static CollapseThresholds ParseThresholds(YamlMappingNode root, string source) {
         var map = RequireMap(root, "thresholds", source);
-        EnsureOnlyKeys(map, [
+        StrictYaml.EnsureOnlyKeys(map, [
             "short_text", "long_text", "list_item", "line_count", "short_text_max_lines",
             "code_block_collapse", "code_block_min_ratio", "preview_text_short", "preview_text_medium", "image_collapse_max_bytes"
         ], source, "thresholds");
-        var shortText = RequirePositiveInt(map, "short_text", source);
-        var longText = RequirePositiveInt(map, "long_text", source);
+        var shortText = StrictYaml.RequirePositiveInt(map, "short_text", source);
+        var longText = StrictYaml.RequirePositiveInt(map, "long_text", source);
         if (longText <= shortText) throw SimpleYaml.Fail(source, map, "thresholds.long_text 必须大于 short_text");
-        var previewShort = RequirePositiveInt(map, "preview_text_short", source);
-        var previewMedium = RequirePositiveInt(map, "preview_text_medium", source);
+        var previewShort = StrictYaml.RequirePositiveInt(map, "preview_text_short", source);
+        var previewMedium = StrictYaml.RequirePositiveInt(map, "preview_text_medium", source);
         if (previewShort < 3 || previewMedium < 3) throw SimpleYaml.Fail(source, map, "预览长度必须 >= 3");
         var ratioRaw = SimpleYaml.RequireScalar(map, "code_block_min_ratio", source);
         if (!double.TryParse(ratioRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio) || ratio <= 0 || ratio > 1) {
@@ -130,14 +130,14 @@ internal sealed class CollapseClassifierData {
         return new CollapseThresholds {
             ShortText = shortText,
             LongText = longText,
-            ListItem = RequirePositiveInt(map, "list_item", source),
-            LineCount = RequirePositiveInt(map, "line_count", source),
-            ShortTextMaxLines = RequirePositiveInt(map, "short_text_max_lines", source),
-            CodeBlockCollapse = RequirePositiveInt(map, "code_block_collapse", source),
+            ListItem = StrictYaml.RequirePositiveInt(map, "list_item", source),
+            LineCount = StrictYaml.RequirePositiveInt(map, "line_count", source),
+            ShortTextMaxLines = StrictYaml.RequirePositiveInt(map, "short_text_max_lines", source),
+            CodeBlockCollapse = StrictYaml.RequirePositiveInt(map, "code_block_collapse", source),
             CodeBlockMinRatio = ratio,
             PreviewTextShort = previewShort,
             PreviewTextMedium = previewMedium,
-            ImageCollapseMaxBytes = RequirePositiveInt(map, "image_collapse_max_bytes", source)
+            ImageCollapseMaxBytes = StrictYaml.RequirePositiveInt(map, "image_collapse_max_bytes", source)
         };
     }
 
@@ -147,10 +147,10 @@ internal sealed class CollapseClassifierData {
             "error", "image", "binary", "json", "code_block", "table", "list",
             "long_text", "short_text_medium", "short_text", "none"
         ];
-        EnsureOnlyKeys(map, keys, source, "priorities");
+        StrictYaml.EnsureOnlyKeys(map, keys, source, "priorities");
         var result = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var key in keys) {
-            var value = RequireInt(map, key, source, "priorities");
+            var value = StrictYaml.RequireInt(map, key, source, "priorities");
             if (value < 0 || value > 100) throw SimpleYaml.Fail(source, map, $"priorities.{key} 必须在 [0,100] 内");
             result[key] = value;
         }
@@ -159,7 +159,7 @@ internal sealed class CollapseClassifierData {
 
     private static (Regex CodeBlock, Regex Table, Regex List) ParsePatterns(YamlMappingNode root, string source) {
         var map = RequireMap(root, "patterns", source);
-        EnsureOnlyKeys(map, ["code_block", "table", "list", "list_multiline"], source, "patterns");
+        StrictYaml.EnsureOnlyKeys(map, ["code_block", "table", "list", "list_multiline"], source, "patterns");
         var listMultilineRaw = SimpleYaml.RequireScalar(map, "list_multiline", source);
         if (!bool.TryParse(listMultilineRaw, out var listMultiline)) {
             throw SimpleYaml.Fail(source, map, $"patterns.list_multiline 必须为 true/false，实际为 '{listMultilineRaw}'");
@@ -187,7 +187,7 @@ internal sealed class CollapseClassifierData {
             "error_title", "json_title", "code_block_title", "table_title", "list_title", "long_text_title",
             "image_title", "image_preview", "binary_title", "binary_preview"
         ];
-        EnsureOnlyKeys(map, keys, source, "templates");
+        StrictYaml.EnsureOnlyKeys(map, keys, source, "templates");
         var templates = new CollapseTemplates {
             ErrorTitle = RequireScalar(map, "error_title", source),
             JsonTitle = RequireScalar(map, "json_title", source),
@@ -205,7 +205,7 @@ internal sealed class CollapseClassifierData {
 
     private static string[] ParseChain(YamlMappingNode root, string source) {
         var chains = RequireMap(root, "chains", source);
-        EnsureOnlyKeys(chains, ["classify"], source, "chains");
+        StrictYaml.EnsureOnlyKeys(chains, ["classify"], source, "chains");
         var chain = SimpleYaml.GetScalarList(chains, "classify", source);
         if (chain.Count == 0) throw SimpleYaml.Fail(source, chains, "chains.classify 不允许为空");
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -237,22 +237,6 @@ internal sealed class CollapseClassifierData {
             ?? throw SimpleYaml.Fail(source, parent, $"缺少必填字段 '{key}'");
     }
 
-    private static int RequirePositiveInt(YamlMappingNode map, string key, string source) {
-        var value = SimpleYaml.TryGetInt(map, key, source) ?? throw SimpleYaml.Fail(source, map, $"缺少必填字段 '{key}'");
-        if (value <= 0) throw SimpleYaml.Fail(source, map, $"'{key}' 必须为正整数");
-        return value;
-    }
 
-    private static int RequireInt(YamlMappingNode map, string key, string source, string scope) {
-        return SimpleYaml.TryGetInt(map, key, source)
-            ?? throw SimpleYaml.Fail(source, map, $"{scope}.{key} 必填且必须为整数");
-    }
 
-    private static void EnsureOnlyKeys(YamlMappingNode map, IReadOnlyList<string> allowed, string source, string scope) {
-        foreach (var key in map.Children.Keys) {
-            if (key is not YamlScalarNode scalar || scalar.Value is null || !allowed.Contains(scalar.Value, StringComparer.Ordinal)) {
-                throw SimpleYaml.Fail(source, map, $"{scope} 包含未知字段 '{(key as YamlScalarNode)?.Value}'");
-            }
-        }
-    }
 }

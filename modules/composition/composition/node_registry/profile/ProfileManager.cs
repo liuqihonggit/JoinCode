@@ -28,7 +28,13 @@ public sealed class ProfileManager : IProfileManager {
         _resolver = resolver;
         _current = initial;
         _logger = logger;
+        PublishExposureContext(initial);
     }
+
+    private static void PublishExposureContext(ResolvedProfile profile) =>
+        JoinCode.Abstractions.Tools.ToolExposureContext.Set(
+            profile.Name,
+            JoinCode.Abstractions.Composition.Profile.ToolGroupDeclaration.EnabledIds(profile));
 
     /// <summary>切换到指定 Profile</summary>
     public async Task SwitchAsync(string profileName, CancellationToken cancellationToken = default) {
@@ -47,6 +53,7 @@ public sealed class ProfileManager : IProfileManager {
         }
 
         _current = newProfile;
+        PublishExposureContext(newProfile);
         _logger?.LogInformation("Profile switched to '{ProfileName}'", profileName);
     }
 }

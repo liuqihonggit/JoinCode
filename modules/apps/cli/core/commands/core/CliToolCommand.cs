@@ -84,10 +84,10 @@ internal static class CliToolCommand {
     }
 
     private static int RunBase() {
-        var registry = BaseToolRegistry.LoadDefault();
-        Console.Out.WriteLine($"基础工具（来自 base.yaml，共 {registry.Count} 个）:");
-        foreach (var tool in registry.All)
-            Console.Out.WriteLine($"  {tool.Id,-18} {tool.Name,-16} {tool.Summary}");
+        var effective = EffectiveTools.Resolve(CliProfileGate.ProfileName);
+        Console.Out.WriteLine($"首轮 tools 字段工具（tool_exposure.yaml + base.yaml，profile={CliProfileGate.ProfileName}，共 {effective.Mcp.Count} 个）:");
+        foreach (var tool in effective.Mcp)
+            Console.Out.WriteLine($"  {tool.Id,-18} {tool.Name,-16} [{tool.Tier}/{tool.Exposure}] {tool.Summary}");
         return 0;
     }
 

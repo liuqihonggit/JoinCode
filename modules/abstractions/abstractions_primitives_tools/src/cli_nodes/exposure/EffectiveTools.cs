@@ -48,6 +48,45 @@ public sealed class EffectiveTools {
         Resolve(ToolExposureManifest.LoadDefault(), profileName, enabledGroups: null, overrideEnabled: null);
 
     /// <summary>
+    /// 按进程当前 profile 上下文解析（<see cref="ToolExposureContext"/>，由 ProfileManager 维护）；
+    /// 供拿不到 profile 名的 provider 使用。
+    /// </summary>
+    /// <returns>当前 profile 的生效工具视图。</returns>
+    public static EffectiveTools ResolveCurrent() =>
+        Resolve(ToolExposureManifest.LoadDefault(), ToolExposureContext.ProfileName,
+            ToolExposureContext.EnabledGroups, overrideEnabled: null);
+
+    /// <summary>
+    /// 协议 tools 字段里单个生效工具的统一定语（三个 provider 共用）：
+    /// 一级工具走 <see cref="BaseToolRegistry.Describe(CliToolDescriptor, ToolExecutionPolicy?)"/>；
+    /// 被升为 mcp 的二级/三级工具用其组摘要 + 执行位后缀。
+    /// </summary>
+    /// <param name="tool">生效工具。</param>
+    /// <param name="registry">基础工具注册表（查一级工具描述）。</param>
+    /// <param name="policy">执行语义注册表；null 时用共享实例。</param>
+    /// <returns>摘要 + 执行位后缀。</returns>
+    public static string DescribeForProtocol(EffectiveTool tool, BaseToolRegistry registry, ToolExecutionPolicy? policy = null) {
+        ArgumentNullException.ThrowIfNull(tool);
+        ArgumentNullException.ThrowIfNull(registry);
+        var descriptor = registry.Get(tool.Id);
+        if (descriptor is not null)
+            return BaseToolRegistry.Describe(descriptor, policy);
+        var resolved = policy ?? ToolExecutionPolicyDefaults.Current;
+        return ToolExecutionClassText.AppendToDescription(tool.Summary, resolved.ResolveByToolId(tool.Id));
+    }
+
+    /// <summary>按 id 建索引（三个 provider 过滤 kernel 函数共用）。</summary>
+    /// <param name="tools">工具列表。</param>
+    /// <returns>id → 生效工具。</returns>
+    public static Dictionary<string, EffectiveTool> IndexById(IReadOnlyList<EffectiveTool> tools) {
+        ArgumentNullException.ThrowIfNull(tools);
+        var index = new Dictionary<string, EffectiveTool>(tools.Count, StringComparer.Ordinal);
+        foreach (var tool in tools)
+            index[tool.Id] = tool;
+        return index;
+    }
+
+    /// <summary>
     /// 从显式清单解析（测试 / 调用方传入 profile 已启用工具组时使用）。
     /// </summary>
     /// <param name="manifest">已校验的暴露策略清单。</param>

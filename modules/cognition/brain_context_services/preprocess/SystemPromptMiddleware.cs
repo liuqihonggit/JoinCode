@@ -53,7 +53,7 @@ public sealed partial class SystemPromptMiddleware : ServiceEntity, IPreparePrep
             };
         Diag.WriteLine($"[PROMPT-GROUP] profile={_profileManager.Current.Name} 启用工具组 {enabledGroups.Count} 个"
             + $" agent={agent?.AgentId ?? "-"} 工具域裁剪={(domain is null ? "off" : $"on allowed={domain.AllowedTools.Count} denied={domain.DeniedTools.Count}")}");
-        using var toolGroupScope = PromptToolGroupScope.Enter(enabledGroups, domain);
+        using var toolGroupScope = PromptToolGroupScope.Enter(enabledGroups, domain, _profileManager.Current.Name);
 
         await using var builder = new SystemPromptBuilder();
         builder.AddSections(allSections);

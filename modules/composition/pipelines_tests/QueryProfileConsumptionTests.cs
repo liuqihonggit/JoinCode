@@ -86,6 +86,18 @@ public sealed class QueryProfileConsumptionTests {
         factories.Should().ContainKeys($"{Consumer}:pre-request-budget-guard-mw", $"{Consumer}:message-dump-mw");
     }
 
+    /// <summary>生产 ReAct 每回合入口依赖 preprocess 先装配系统提示词，且必须早于动态注入节点（否则会被清空）。</summary>
+    [Fact]
+    public void BaseProfile_PreprocessPrepareKeepsSystemPromptBeforeDynamicInjectors() {
+        var profile = new NodeProfileResolver(NodeProfileLoader.LoadFromResources()).Resolve("base");
+        var nodes = profile.Consumers["preprocess-prepare-pipeline"].Nodes
+            .ToDictionary(node => node.Id, node => node.Priority);
+
+        nodes.Should().ContainKey("system-prompt-mw");
+        nodes["system-prompt-mw"].Should().BeLessThan(nodes["session-start-context-mw"]);
+        nodes["system-prompt-mw"].Should().BeLessThan(nodes["memory-recall-mw"]);
+    }
+
     /// <summary>注册生产管道，并仅替换外部模型、存储和 profile 数据。</summary>
     private static ServiceProvider CreateProvider(CountingQueryService model, NodeProfile initial,
         NodeProfile? higher = null, NodeProfile? unlimited = null, IQueryStopHookManager? stop = null,

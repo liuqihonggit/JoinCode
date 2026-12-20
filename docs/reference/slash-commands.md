@@ -58,7 +58,7 @@
 
 | 命令 | 说明 | 参数 | 别名 | MCP | 隐藏 |
 |---|---|---|---|---|---|
-| `/config` | 管理配置设置 | action=list\|get\|set\|remove, key, value | — | — | — |
+| `/config` | 管理配置设置 | action=list\|get\|set\|remove\|where\|check, key, value | — | — | — |
 | `/doctor` | 诊断环境配置和依赖 | — | dr | — | — |
 | `/env` | 显示环境变量 | filter | — | — | — |
 | `/init` | AI驱动初始化项目配置文件 | mode=quick | — | — | — |

@@ -39,6 +39,11 @@ public sealed class VendorCommand : ChatCommandBase {
         var target = VendorKindExtensions.FromValue(args);
         if (target is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知供应商: {args}。输入 /vendor 查看可用列表{AnsiStyleEnumConstants.Reset}");
+            var providerPath = ExtensionPointRegistry.Get("llm-provider") is { } point
+                ? ExtensionPointRegistry.DisplayPath(point)
+                : string.Empty;
+            if (providerPath.Length > 0)
+                TerminalHelper.WriteLine($"  新增供应商属于目录扩展（不需要改配置键）：在 {providerPath} 新建 config.yml");
             return ChatCommandResult.Continue();
         }
         var targetValue = target.Value.ToValue();

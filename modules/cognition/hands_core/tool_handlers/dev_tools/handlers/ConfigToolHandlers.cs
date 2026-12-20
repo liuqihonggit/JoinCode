@@ -158,30 +158,18 @@ public sealed partial class ConfigToolHandlers {
             sb.AppendLine("Available settings:");
             sb.AppendLine();
 
-            var globalSettings = new List<(string Key, ConfigSetting Config)>();
-            var projectSettings = new List<(string Key, ConfigSetting Config)>();
-
-            foreach (var (key, config) in ConfigKeyRegistry.All) {
-                if (ConfigKeyRegistry.SourceOf(key) == SettingSource.GlobalConfig)
-                    globalSettings.Add((key, config));
-                else
-                    projectSettings.Add((key, config));
-            }
-
-            if (globalSettings.Count > 0) {
-                sb.AppendLine("Global settings:");
-                foreach (var (key, config) in globalSettings) {
-                    AppendSettingLine(sb, key, config);
-                }
-                sb.AppendLine();
-            }
-
-            if (projectSettings.Count > 0) {
-                sb.AppendLine("Project settings:");
-                foreach (var (key, config) in projectSettings) {
+            // DSG070：全部键统一落 ~/.jcc/settings.yml（不再分 Global/Project 两个文件），
+            // 且只列公开档（Advanced 键仍可显式 get/set，但不进默认清单）。
+            var publicSettings = ConfigKeyRegistry.PublicKeys.OrderBy(kv => kv.Key, StringComparer.Ordinal).ToList();
+            if (publicSettings.Count > 0) {
+                sb.AppendLine("Settings (stored in settings.yml):");
+                foreach (var (key, config) in publicSettings) {
                     AppendSettingLine(sb, key, config);
                 }
             }
+
+            sb.AppendLine();
+            sb.AppendLine(ExtensionPointRegistry.BuildShortHint());
 
             return Task.FromResult(ToolResultBuilder.Success()
                 .WithText(sb.ToString())
@@ -242,10 +230,12 @@ public sealed partial class ConfigToolHandlers {
             suggestions.Add($"你是不是想用: {string.Join(", ", candidates)}");
         }
 
-        sb.Append($"\n[诊断] 支持的设置项 ({ConfigKeyRegistry.All.Count} 个):");
-        foreach (var key in ConfigKeyRegistry.All.Keys) {
+        var publicKeys = ConfigKeyRegistry.PublicKeys.Select(kv => kv.Key).ToList();
+        sb.Append($"\n[诊断] 支持的设置项 ({publicKeys.Count} 个):");
+        foreach (var key in publicKeys) {
             sb.Append($"\n  - {key}");
         }
+        sb.Append($"\n[诊断] {ExtensionPointRegistry.BuildShortHint()}");
 
         return ToolDiagnostic.Create("UnknownSetting", sb.ToString(), details, suggestions);
     }

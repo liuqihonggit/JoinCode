@@ -131,9 +131,9 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
 
         if (!fs.FileExists(projectSettingsFile)) {
             await Core.Configuration.SettingsLoader.BuildDefaultConfigTreeAsync(fs, projectJccDir, context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine("  ✓ 创建项目配置骨架 (.jcc/" + AppDataConstants.SettingsFileName + " + current/)");
+            TerminalHelper.WriteLine("  ✓ 创建项目配置骨架 (.jcc/" + AppDataConstants.SettingsFileName + ")");
         } else {
-            TerminalHelper.WriteLine("  · .jcc/settings.json 已存在");
+            TerminalHelper.WriteLine($"  · .jcc/{AppDataConstants.SettingsFileName} 已存在");
         }
 
         await WriteConfigTemplatesAsync(context, fs, projectJccDir).ConfigureAwait(false);
@@ -144,7 +144,7 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
     }
 
     /// <summary>
-    /// 确保 ~/.jcc/settings.json 存在且包含供应商配置 — 首次启动时从 Hub /config/default 获取
+    /// 确保 ~/.jcc/settings.yml 存在且包含供应商配置 — 首次启动时从 Hub /config/default 获取
     /// </summary>
     private static async Task EnsureUserSettingsFromHubAsync(IFileSystem fs, CancellationToken ct) {
         var userSettingsPath = Core.Configuration.SettingsLoader.GetUserSettingsPath();
@@ -157,7 +157,7 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
             var hubConfig = await FetchHubConfigDefaultAsync(ct).ConfigureAwait(false);
             var userJccDir = AppDataConstants.Paths.JccDirectory;
             await Core.Configuration.SettingsLoader.BuildHubDrivenConfigTreeAsync(fs, userJccDir, hubConfig, ct).ConfigureAwait(false);
-            TerminalHelper.WriteLine("  ✓ 从 Hub 获取供应商配置并写入 ~/.jcc/settings.json");
+            TerminalHelper.WriteLine($"  ✓ 从 Hub 获取供应商配置并写入 ~/.jcc/{AppDataConstants.SettingsFileName}");
         } catch (Exception ex) {
             TerminalHelper.WriteLine($"  ✗ 从 Hub 获取供应商配置失败: {ChatCommandBase.FormatUserError(ex)}");
             TerminalHelper.WriteLine("    请确认 jcchub.exe 已启动后重试 /init quick");

@@ -102,12 +102,36 @@ public static class ConfigFileFormat {
 
         try {
             await WriteAsync(fs, path, json, cancellationToken).ConfigureAwait(false);
-            logger?.LogInformation("配置迁移：{Legacy} → {Primary}（旧文件保留）", legacyPath, path);
+            // DSG070：yml 已成功落盘后把旧 json 移入 .legacy/<时间戳>/，不再在主路径留一份内容不同的旧配置
+            // （旧文件是"保留可回滚"，移进归档目录同样可回滚，但不再被用户误当成生效配置）。
+            ArchiveLegacyFile(fs, legacyPath, logger);
             return path;
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             // 迁移失败不影响本次读取：仍用旧 json，下次启动重试
             logger?.LogWarning(ex, "配置迁移写出失败（{Primary}），本次继续读取旧文件 {Legacy}", path, legacyPath);
             return legacyPath;
+        }
+    }
+
+    /// <summary>
+    /// 把已迁移的旧 json 移入同级 <c>.legacy/&lt;UTC 时间戳&gt;/</c> 归档目录（DSG070）。
+    /// <para>不物理删除：用户仍可从归档目录回滚；但主配置目录不再同时摆着 yml/json 两份。</para>
+    /// </summary>
+    private static void ArchiveLegacyFile(IFileSystem fs, string legacyPath, ILogger? logger) {
+        try {
+            var dir = Path.GetDirectoryName(legacyPath);
+            if (string.IsNullOrEmpty(dir)) return;
+
+            var archiveDir = Path.Combine(dir, ".legacy", DateTime.UtcNow.ToString("yyyyMMddHHmmss"));
+            if (!fs.DirectoryExists(archiveDir))
+                fs.CreateDirectory(archiveDir);
+
+            var destination = Path.Combine(archiveDir, Path.GetFileName(legacyPath));
+            fs.MoveFile(legacyPath, destination, overwrite: true);
+            logger?.LogInformation("配置迁移：旧文件已归档 {Legacy} → {Archive}", legacyPath, destination);
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            // 归档失败不影响本次读取与 yml 主路径：旧文件留在原地，下次启动再试
+            logger?.LogWarning(ex, "配置迁移：旧文件归档失败（保留原处）{Legacy}", legacyPath);
         }
     }
 

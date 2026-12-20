@@ -1,4 +1,4 @@
-﻿namespace Host.Tests.ChatCommands;
+namespace Host.Tests.ChatCommands;
 
 
 /// <summary>
@@ -83,11 +83,10 @@ public sealed class InitCommandTests {
         settingsContent.Should().Contain("autoFetchModels", "骨架应启用 autoFetchModels");
         settingsContent.Should().Contain("profile", "极简 settings.yml 应含 current.profile 指针");
 
-        // P8: current/ 子文件
+        // DSG070: 单文件配置 —— 不再生成 current/ 十子文件骨架
         var currentDir = Path.Combine(expectedJccDir, "current");
-        fs.DirectoryExists(currentDir).Should().BeTrue("current/ 目录应存在");
-        fs.FileExists(Path.Combine(currentDir, "ui.yml")).Should().BeTrue("current/ui.yml 应存在");
-        fs.FileExists(Path.Combine(currentDir, "subagent.yml")).Should().BeTrue("current/subagent.yml 应存在");
+        fs.DirectoryExists(currentDir).Should().BeFalse("DSG070 起配置统一落 settings 单文件，不再拆 current/ 子文件");
+        settingsContent.Should().NotContain("searchProviders:", "极简骨架不应内联由 Hub 管理的节点");
     }
 
     [Fact]
@@ -183,24 +182,25 @@ public sealed class InitCommandTests {
         await using var fs = new InMemoryFileSystem();
         var cwd = "/test/init-absolute";
         fs.SetCurrentDirectory(cwd);
-        var previous = AppDataConstants.AppDataFolder;
-        try {
-            AppDataConstants.AppDataFolder = "/user/home/.jcc";
 
-            var result = await new InitCommand().ExecuteAsync(BuildContext("quick", fs)).ConfigureAwait(true);
+        // 不改进程级 AppDataConstants（Host.Tests 并行执行，改静态根会让同时解析物理 TokenStorage 的用例
+        // 在 Linux 上尝试创建 /user/home 而随机红）；根类对绝对 AppDataFolder 的回退语义用局部实例直接验。
+        var rootedPaths = AppDataConstants.Paths with { AppDataFolder = "/user/home/.jcc" };
+        rootedPaths.ProjectSettingsPath("/test/proj").Replace('\\', '/')
+            .Should().Be("/test/proj/.jcc/" + AppDataConstants.SettingsFileName,
+                "AppDataFolder 为绝对路径时项目级目录仍必须是项目内 .jcc");
 
-            result.ShouldContinue.Should().BeTrue();
-            var projectRules = Path.Combine(
-                cwd,
-                AppDataConstants.Paths.ProjectConfigFolderName,
-                AppDataConstants.RulesFolderName,
-                AppDataConstants.ProjectRulesFileName);
-            fs.FileExists(projectRules).Should().BeTrue("项目规则必须落在项目 .jcc/rules/");
-            fs.FileExists("/user/home/.jcc/rules/project_rules.md")
-                .Should().BeFalse("项目级文件不能跟着 JCC_APP_DATA_FOLDER 跑进用户数据目录");
-        } finally {
-            AppDataConstants.AppDataFolder = previous;
-        }
+        var result = await new InitCommand().ExecuteAsync(BuildContext("quick", fs)).ConfigureAwait(true);
+
+        result.ShouldContinue.Should().BeTrue();
+        var projectRules = Path.Combine(
+            cwd,
+            AppDataConstants.Paths.ProjectConfigFolderName,
+            AppDataConstants.RulesFolderName,
+            AppDataConstants.ProjectRulesFileName);
+        fs.FileExists(projectRules).Should().BeTrue("项目规则必须落在项目 .jcc/rules/");
+        fs.FileExists("/user/home/.jcc/rules/project_rules.md")
+            .Should().BeFalse("项目级文件不能跟着 JCC_APP_DATA_FOLDER 跑进用户数据目录");
     }
 
     private static ChatCommandContext BuildContext(string arguments, IFileSystem fs) {        return new ChatCommandContext {

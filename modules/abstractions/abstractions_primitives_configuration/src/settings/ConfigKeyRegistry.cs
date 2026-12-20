@@ -27,6 +27,17 @@ public static class ConfigKeyRegistry {
     /// <summary>全部已声明的设置键（键名 → 定义）。</summary>
     public static IReadOnlyDictionary<string, ConfigSetting> All => Settings;
 
+    /// <summary>
+    /// 公开键（<see cref="ConfigSetting.Advanced"/> 为 false）—— <c>/config list</c>、<c>config_list</c>
+    /// 与工具提示词只展示这一档；高级键仍可显式 get/set，但不出现在默认清单里（DSG070）。
+    /// </summary>
+    public static IEnumerable<KeyValuePair<string, ConfigSetting>> PublicKeys =>
+        Settings.Where(kv => !kv.Value.Advanced);
+
+    /// <summary>该键是否是对用户/模型公开的常规配置项（不在表内或标记为高级均返回 false）。</summary>
+    /// <param name="key">设置键名。</param>
+    public static bool IsPublic(string key) => Get(key) is { Advanced: false };
+
     /// <summary>取设置键的定义；表外键返回 <c>null</c>。</summary>
     /// <param name="key">设置键名（存储键，非枚举名）。</param>
     /// <returns>键定义，或 <c>null</c>。</returns>
@@ -118,58 +129,46 @@ public static class ConfigKeyRegistry {
     }
 
     private static void AddGlobalBasicSettings(Dictionary<string, ConfigSetting> settings) {
-            // ── global.json：跨项目全局偏好（对齐 TS ~/.claude.json）──
+        // ── 日常公开档：全部落 ~/.jcc/settings.yml → current.*（DSG070：取消 global.yml 第二存储源）──
         settings[ConfigKeys.Theme] = new() {
                 Key = ConfigKeys.Theme,
                 Type = "string",
                 Description = "UI 颜色主题",
                 Options = ["dark", "light", "auto", "dark-daltonized", "light-daltonized", "dark-ansi", "light-ansi"],
-                Source = SettingSource.GlobalConfig,
         };
         settings[ConfigKeys.EditorMode] = new() {
                 Key = ConfigKeys.EditorMode,
                 Type = "string",
                 Description = "按键绑定模式",
                 Options = ["default", "vim"],
-                Source = SettingSource.GlobalConfig,
         };
         settings[ConfigKeys.DebugLog] = new() {
                 Key = ConfigKeys.DebugLog,
                 Type = "boolean",
                 Description = "显示详细调试输出",
-                Source = SettingSource.GlobalConfig,
                 AppStateKey = "debuglog",
-        };
-        settings[ConfigKeys.PreferredNotifChannel] = new() {
-                Key = ConfigKeys.PreferredNotifChannel,
-                Type = "string",
-                Description = "首选通知渠道",
-                Options = ["terminal", "desktop", "disabled"],
-                Source = SettingSource.GlobalConfig,
         };
         settings[ConfigKeys.AutoCompactEnabled] = new() {
                 Key = ConfigKeys.AutoCompactEnabled,
                 Type = "boolean",
                 Description = "上下文满时自动压缩",
-                Source = SettingSource.GlobalConfig,
         };
         settings[ConfigKeys.FileCheckpointingEnabled] = new() {
                 Key = ConfigKeys.FileCheckpointingEnabled,
                 Type = "boolean",
                 Description = "启用文件检查点以便代码回退",
-                Source = SettingSource.GlobalConfig,
+                Advanced = true,
         };
         settings[ConfigKeys.ShowTurnDuration] = new() {
                 Key = ConfigKeys.ShowTurnDuration,
                 Type = "boolean",
                 Description = "响应后显示轮次耗时",
-                Source = SettingSource.GlobalConfig,
         };
         settings[ConfigKeys.PermissionExplainerEnabled] = new() {
                 Key = ConfigKeys.PermissionExplainerEnabled,
                 Type = "boolean",
                 Description = "权限确认时按 ctrl+e 让模型解释命令与风险（关闭后不显示该入口）",
-                Source = SettingSource.GlobalConfig,
+                Advanced = true,
         };
     }
 
@@ -178,36 +177,19 @@ public static class ConfigKeyRegistry {
                 Key = ConfigKeys.MemoryAutoRecallEnabled,
                 Type = "boolean",
                 Description = "每回合按当前输入自动检索相关记忆并注入动态系统消息（确定性打分，不调用模型）",
-                Source = SettingSource.GlobalConfig,
+                Advanced = true,
         };
-        settings[ConfigKeys.TerminalProgressBarEnabled] = new() {
-                Key = ConfigKeys.TerminalProgressBarEnabled,
-                Type = "boolean",
-                Description = "在支持的终端中显示 OSC 9;4 进度指示器",
-                Source = SettingSource.GlobalConfig,
-        };
-        settings[ConfigKeys.TodoFeatureEnabled] = new() {
-                Key = ConfigKeys.TodoFeatureEnabled,
-                Type = "boolean",
-                Description = "启用待办/任务跟踪",
-                Source = SettingSource.GlobalConfig,
-        };
-        settings[ConfigKeys.TeammateMode] = new() {
-                Key = ConfigKeys.TeammateMode,
-                Type = "string",
-                Description = "如何生成队友: tmux 传统模式, in-process 同进程模式, auto 自动选择",
-                Options = ["tmux", "in-process", "auto"],
-                Source = SettingSource.GlobalConfig,
-        };
+        // 已移除：preferredNotifChannel / terminalProgressBarEnabled / todoFeatureEnabled / teammateMode
+        // —— 全仓非测试零消费方，登记为可配置只会让用户配了没反应（DSG070）。
 
-            // ── settings.json：项目相关的运行期偏好（对齐 TS）──
+            // ── settings.yml：运行期偏好 ──
     }
 
     private static void AddUserBasicSettings(Dictionary<string, ConfigSetting> settings) {
         settings[ConfigKeys.Profile] = new() {
                 Key = ConfigKeys.Profile,
                 Type = "string",
-                Description = "当前供应商预设名（指向 settings.json 的 vendor 字典，可用 /vendor 查看候选）",
+                Description = "当前供应商预设名（指向 settings.yml 的 vendor 字典，可用 /vendor 查看候选）",
                 Source = SettingSource.UserSettings,
         };
         settings[ConfigKeys.Model] = new() {
@@ -230,6 +212,7 @@ public static class ConfigKeyRegistry {
                 Description = "顾问模型 ID（空=关闭顾问审查）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "advisorModel"],
+                Advanced = true,
         };
         settings[ConfigKeys.EffortLevel] = new() {
                 Key = ConfigKeys.EffortLevel,
@@ -244,6 +227,7 @@ public static class ConfigKeyRegistry {
                 Type = "boolean",
                 Description = "快速模式（使用更小/更快的模型）",
                 Source = SettingSource.UserSettings,
+                Advanced = true,
         };
         settings[ConfigKeys.OutputStyle] = new() {
                 Key = ConfigKeys.OutputStyle,
@@ -261,6 +245,7 @@ public static class ConfigKeyRegistry {
                 Description = "启用扩展思考（false 禁用）",
                 Source = SettingSource.UserSettings,
                 AppStateKey = "thinkingEnabled",
+                Advanced = true,
         };
         settings[ConfigKeys.AutoMemoryEnabled] = new() {
                 Key = ConfigKeys.AutoMemoryEnabled,
@@ -287,6 +272,7 @@ public static class ConfigKeyRegistry {
                 Description = "沙箱内的 Bash/PowerShell 免确认（默认开）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "sandbox", "autoAllowBashIfSandboxed"],
+                Advanced = true,
         };
         settings[ConfigKeys.SandboxAllowUnsandboxedCommands] = new() {
                 Key = ConfigKeys.SandboxAllowUnsandboxedCommands,
@@ -294,6 +280,7 @@ public static class ConfigKeyRegistry {
                 Description = "允许 dangerouslyDisableSandbox 跳出沙箱（默认开；关=强制全沙箱）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "sandbox", "allowUnsandboxedCommands"],
+                Advanced = true,
         };
         settings[ConfigKeys.SandboxFailIfUnavailable] = new() {
                 Key = ConfigKeys.SandboxFailIfUnavailable,
@@ -301,6 +288,7 @@ public static class ConfigKeyRegistry {
                 Description = "启用沙箱但沙箱不可用时拒绝启动（默认关=警告后不沙箱）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "sandbox", "failIfUnavailable"],
+                Advanced = true,
         };
     }
 
@@ -326,14 +314,14 @@ public static class ConfigKeyRegistry {
                 Type = "boolean",
                 Description = "是否显示状态栏",
                 Source = SettingSource.UserSettings,
-                Path = ["current", "statusline", "enabled"],
+                Path = ["current", "statusLine", "enabled"],
         };
         settings["statusline.format"] = new() {
                 Key = "statusline.format",
                 Type = "string",
                 Description = "状态栏模板（{model}/{tokens}/{cost}/{mode}/{time}）",
                 Source = SettingSource.UserSettings,
-                Path = ["current", "statusline", "format"],
+                Path = ["current", "statusLine", "format"],
         };
         settings["privacy.telemetry"] = new() {
                 Key = "privacy.telemetry",
@@ -342,6 +330,7 @@ public static class ConfigKeyRegistry {
                 Options = ["on", "off"],
                 Source = SettingSource.UserSettings,
                 Path = ["current", "privacy", "telemetry"],
+                Advanced = true,
         };
         settings["privacy.analytics"] = new() {
                 Key = "privacy.analytics",
@@ -350,6 +339,7 @@ public static class ConfigKeyRegistry {
                 Options = ["on", "off"],
                 Source = SettingSource.UserSettings,
                 Path = ["current", "privacy", "analytics"],
+                Advanced = true,
         };
         settings["privacy.crashReports"] = new() {
                 Key = "privacy.crashReports",
@@ -358,6 +348,7 @@ public static class ConfigKeyRegistry {
                 Options = ["on", "off"],
                 Source = SettingSource.UserSettings,
                 Path = ["current", "privacy", "crashReports"],
+                Advanced = true,
         };
     }
 
@@ -368,6 +359,7 @@ public static class ConfigKeyRegistry {
                 Description = "模型选择历史（LRU 逗号串，最新在前）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "modelHistory"],
+                Advanced = true,
         };
         settings["plugins.autoLoadExternalPlugins"] = new() {
                 Key = "plugins.autoLoadExternalPlugins",
@@ -375,6 +367,7 @@ public static class ConfigKeyRegistry {
                 Description = "启动时自动加载的外部插件（JSON 数组字符串）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "plugins", "autoLoadExternalPlugins"],
+                Advanced = true,
         };
         settings["plugins.disabledPlugins"] = new() {
                 Key = "plugins.disabledPlugins",
@@ -382,6 +375,7 @@ public static class ConfigKeyRegistry {
                 Description = "已禁用的插件（JSON 数组字符串）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "plugins", "disabledPlugins"],
+                Advanced = true,
         };
         settings[ConfigKeys.Language] = new() {
                 Key = ConfigKeys.Language,
@@ -421,8 +415,6 @@ public static class ConfigKeys {
     public const string EditorMode = "editorMode";
     /// <summary>调试日志输出。</summary>
     public const string DebugLog = "debuglog";
-    /// <summary>首选通知渠道。</summary>
-    public const string PreferredNotifChannel = "preferredNotifChannel";
     /// <summary>自动压缩上下文。</summary>
     public const string AutoCompactEnabled = "autoCompactEnabled";
     /// <summary>文件检查点。</summary>
@@ -433,12 +425,6 @@ public static class ConfigKeys {
     public const string PermissionExplainerEnabled = "permissionExplainerEnabled";
     /// <summary>查询期自动记忆召回（TASK127，默认开；无 LLM 成本）。</summary>
     public const string MemoryAutoRecallEnabled = "memoryAutoRecallEnabled";
-    /// <summary>终端进度条。</summary>
-    public const string TerminalProgressBarEnabled = "terminalProgressBarEnabled";
-    /// <summary>待办/任务跟踪。</summary>
-    public const string TodoFeatureEnabled = "todoFeatureEnabled";
-    /// <summary>队友生成模式。</summary>
-    public const string TeammateMode = "teammateMode";
     /// <summary>推理力度。</summary>
     public const string EffortLevel = "effortLevel";
     /// <summary>快速模式。</summary>

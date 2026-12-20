@@ -42,8 +42,12 @@ public sealed class ConfigFileFormatMigrationTests : IDisposable {
             cancellationToken: CancellationToken.None);
 
         settings?.Current?.Profile.Should().Be("p1", "迁移窗口内必须继续读到旧 json 的配置");
-        _fs.FileExists(legacyPath).Should().BeTrue("旧 json 保留，便于回滚");
         _fs.FileExists(yamlPath).Should().BeTrue("首次读取后应生成 settings.yml");
+        _fs.FileExists(legacyPath).Should().BeFalse("DSG070：迁移成功后旧 json 移入 .legacy 归档，主路径不再留双份");
+        var legacyRoot = Path.Combine(_dir, ".legacy");
+        _fs.DirectoryExists(legacyRoot).Should().BeTrue("旧 json 应移入 .legacy 归档目录");
+        _fs.GetFiles(legacyRoot, "settings.json", SearchOption.AllDirectories)
+            .Should().ContainSingle("旧 json 仍保留在归档目录，可回滚");
         (await _fs.ReadAllTextAsync(yamlPath, CancellationToken.None)).Should().Contain("profile: p1");
     }
 

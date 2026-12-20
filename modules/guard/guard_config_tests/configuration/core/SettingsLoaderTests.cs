@@ -492,23 +492,15 @@ public class SettingsLoaderTests : IDisposable {
     #region P8: BuildDefaultConfigTreeAsync 树状骨架生成
 
     [Fact]
-    public async Task P8_BuildDefaultConfigTreeAsync_生成current目录10子文件() {
+    public async Task P8_BuildDefaultConfigTreeAsync_只生成settings单文件_不再拆current目录() {
         var baseDir = $"/test/p8_current_{Guid.NewGuid():N}";
         _fs.CreateDirectory(baseDir);
 
         await SettingsLoader.BuildDefaultConfigTreeAsync(_fs, baseDir, CancellationToken.None);
 
         var currentDir = Path.Combine(baseDir, "current");
-        _fs.DirectoryExists(currentDir).Should().BeTrue("应生成 current/ 目录");
-        var expectedFiles = new[] {
-            "ui.yml", "inference.yml", "behavior.yml", "security.yml",
-            "mcp.yml", "plugins.yml", "subagent.yml", "tools.yml",
-            "worktree.yml", "runtime.yml"
-        };
-        foreach (var fileName in expectedFiles) {
-            _fs.FileExists(Path.Combine(currentDir, fileName)).Should().BeTrue(
-                $"current/{fileName} 应存在");
-        }
+        _fs.DirectoryExists(currentDir).Should().BeFalse("DSG070：不再生成 current/ 十子文件，配置统一落 settings 单文件");
+        _fs.FileExists(Path.Combine(baseDir, AppDataConstants.SettingsFileName)).Should().BeTrue("settings 主文件应存在");
     }
 
     [Fact]
@@ -561,7 +553,8 @@ public class SettingsLoaderTests : IDisposable {
         treeSettings.Should().NotBeNull();
         var settings = treeSettings ?? throw new InvalidOperationException("unreachable");
         settings.Current?.Profile.Should().NotBeNullOrEmpty();
-        settings.Current?.SubAgentLiveness.Should().NotBeNull("subagent.json 应含 subAgentLiveness 配置");
+        settings.AutoFetchModels.Should().BeTrue("单文件骨架加载后应保留全局开关");
+        _fs.DirectoryExists(Path.Combine(baseDir, "current")).Should().BeFalse("单文件骨架不再生成 current/ 子目录");
     }
 
     #endregion
@@ -569,18 +562,18 @@ public class SettingsLoaderTests : IDisposable {
     #region P9: BuildHubDrivenConfigTreeAsync Hub 驱动配置树生成
 
     [Fact]
-    public async Task P9_BuildHubDrivenConfigTreeAsync_生成settingsJson和current目录() {
+    public async Task P9_BuildHubDrivenConfigTreeAsync_只生成settings单文件_不再拆current目录() {
         var baseDir = $"/test/p9_basic_{Guid.NewGuid():N}";
         _fs.CreateDirectory(baseDir);
 
         var hubConfig = CreateSampleHubConfig();
         await SettingsLoader.BuildHubDrivenConfigTreeAsync(_fs, baseDir, hubConfig, CancellationToken.None);
 
-        var settingsPath = Path.Combine(baseDir, "settings.json");
-        _fs.FileExists(settingsPath).Should().BeTrue("settings.json 应存在");
+        var settingsPath = Path.Combine(baseDir, AppDataConstants.SettingsFileName);
+        _fs.FileExists(settingsPath).Should().BeTrue("settings 主文件应存在");
 
         var currentDir = Path.Combine(baseDir, "current");
-        _fs.DirectoryExists(currentDir).Should().BeTrue("应生成 current/ 目录");
+        _fs.DirectoryExists(currentDir).Should().BeFalse("DSG070：不再生成 current/ 十子文件");
     }
 
     [Fact]

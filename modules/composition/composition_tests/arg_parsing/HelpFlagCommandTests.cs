@@ -154,7 +154,7 @@ public sealed class HelpFlagCommandTests {
     [InlineData("rewind", "用法: /rewind [last|<n>|all]")]
     [InlineData("proactive", "用法: /proactive [on|off|pause|resume|status]")]
     [InlineData("privacy-settings", "用法: /privacy-settings [show|telemetry on|off|analytics on|off|crash-reports on|off]")]
-    [InlineData("config", "用法: /config [list|get|set|remove] [key] [value]")]
+        [InlineData("config", "用法: /config [list|get|set|remove|where|check] [key] [value]")]
     [InlineData("theme", "用法: /theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi]")]
     [InlineData("vim", "用法: /vim [on|off]")]
     [InlineData("code-index", "用法: /code-index")]

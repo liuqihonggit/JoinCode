@@ -120,6 +120,33 @@ public sealed class ConfigKeyRegistryTests {
     }
 
     [Fact]
+    public void PublicAndAdvancedTiers_AreSplit() {
+        // DSG070：公开档只保留日常会改的键，其余降为高级（仍可 get/set，但不出现在默认清单/提示词）
+        ConfigKeyRegistry.PublicKeys.Should().HaveCount(16);
+        ConfigKeyRegistry.IsPublic(ConfigKeys.Theme).Should().BeTrue();
+        ConfigKeyRegistry.IsPublic(ConfigKeys.Profile).Should().BeTrue();
+        ConfigKeyRegistry.IsPublic("permissions.defaultMode").Should().BeTrue();
+        ConfigKeyRegistry.IsPublic("statusline.enabled").Should().BeTrue();
+
+        ConfigKeyRegistry.IsPublic(ConfigKeys.FastMode).Should().BeFalse("fastMode 降为高级");
+        ConfigKeyRegistry.IsPublic("privacy.telemetry").Should().BeFalse();
+        ConfigKeyRegistry.IsSupported(ConfigKeys.FastMode).Should().BeTrue("高级键仍可读写，不是删除");
+        ConfigKeyRegistry.IsPublic("no-such-key").Should().BeFalse();
+    }
+
+    [Fact]
+    public void EveryKey_StoredInSingleUserSettingsFile() {
+        // DSG070：取消 global.yml 第二存储源，所有键统一落 settings.yml
+        ConfigKeyRegistry.All.Values.Should().OnlyContain(s => s.Source == SettingSource.UserSettings);
+    }
+
+    [Fact]
+    public void StatuslinePaths_UseCamelCaseFieldName() {
+        ConfigKeyRegistry.PathOf("statusline.enabled").Should().Equal("current", "statusLine", "enabled");
+        ConfigKeyRegistry.PathOf("statusline.format").Should().Equal("current", "statusLine", "format");
+    }
+
+    [Fact]
     public void ModelKey_ReadsAndWritesActiveVendorField() {
         var model = ConfigKeyRegistry.Get(ConfigKeys.Model);
         if (model is null) {

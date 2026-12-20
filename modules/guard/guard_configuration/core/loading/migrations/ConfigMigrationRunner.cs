@@ -3,7 +3,7 @@ namespace Core.Configuration;
 /// <summary>
 /// 配置迁移执行器 —— 按版本号顺序把用户数据升到当前格式，并把进度记在
 /// <c>~/.jcc/config-migrations.json</c>（见 <see cref="IConfigMigration"/>）。
-/// <para><b>为什么需要它</b>：迁移逻辑原本是一个手写方法 <c>SettingsSourceMigration.RunAsync</c>，
+/// <para><b>为什么需要它</b>：迁移逻辑原本是手写的幂等方法，
 /// 每次配置读写前都跑一遍，靠「结构幂等」自保。这条约定只对「搬键」成立：一旦要改值、合并字段、
 /// 换存储格式，就无法再靠「还有没有可搬项」判断跑过没有，于是只能加版本号 —— 与其每条迁移各自
 /// 发明一套标记，不如把「读版本 → 依次执行 → 每步落盘 → 失败停在这里」收进这一个地方。</para>
@@ -20,8 +20,6 @@ public static class ConfigMigrationRunner {
     /// 反射在 AOT 下也不可靠。新增一步 = 在这里加一行。
     /// </remarks>
     public static IReadOnlyList<IConfigMigration> Migrations { get; } = [
-        // v1: TASK089 —— settings.json 里的 global 键搬到 global.json（历史；DSG070 起注册表不再有 GlobalConfig 源，天然无待搬项）
-        new SettingsSourceMigration(),
         // v2: DSG070 —— current/*.yml + global.yml 折回 settings.yml 单文件并归档旧源
         new SingleSettingsFileMigration(),
         // v3: DSG070 第三批 —— 外部可编辑配置统一 YAML（gui/dsh/lsp/keyword/mcp），旧 JSON 归档

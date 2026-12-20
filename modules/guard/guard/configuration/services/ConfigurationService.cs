@@ -2,7 +2,7 @@ namespace Core.Configuration;
 
 /// <summary>
 /// 配置服务实现 - 内存缓存 + 磁盘持久化 + 变更通知
-/// 对齐 TS 版 ConfigTool: 双存储源(global/settings) + appStateKey 热更新同步
+/// DSG070：用户配置唯一存储源 settings.yml + appStateKey 热更新同步
 /// </summary>
 public sealed partial class ConfigurationService : ServiceEntity, IConfigurationService {
     private ImmutableHamT<string, string> _configurations = ImmutableHamT<string, string>.Empty;
@@ -44,7 +44,7 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
     private Task? _migrationTask;
 
     /// <summary>
-    /// 首次读写前把历史误写在 settings.json 的 global 键搬到 global.json（TASK089 / 方案 B）。
+    /// 首次读写前跑版本化配置迁移（DSG070：旧 global/current/外部 JSON 折回 settings.yml 并归档旧源）。
     /// <para>放在服务内部而非各启动入口：CLI、GUI、<c>jcc tool call</c> 三个宿主都会解析同一个单例，
     /// 挂在入口就得写三遍，漏一处就有宿主读到旧位置。</para>
     /// </summary>
@@ -79,7 +79,6 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
     private async Task RunMigrationOnceAsync() {
         // 迁移自己改文件，先标记内部写，避免 FileSystemWatcher 把它当成外部修改而回灌
         _configChangeNotifier?.MarkInternalWrite(AppDataConstants.Paths.SettingsFilePath);
-        _configChangeNotifier?.MarkInternalWrite(AppDataConstants.Paths.GlobalConfigFilePath);
 
         await ConfigMigrationRunner.RunAsync(_fs, _logger, CancellationToken.None).ConfigureAwait(false);
     }
@@ -93,11 +92,9 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
         if (_configurations.TryGetValue(CacheKey(key, source), out var value))
             return value;
 
-        // 2. 按存储源分流读取 — 对齐 TS: global → ~/.claude.json, settings → ~/.claude/settings.json
+        // 2. 统一从 ~/.jcc/settings.yml 读取（DSG070 取消 global 第二存储源）
         try {
-            var diskValue = source == SettingSource.GlobalConfig
-                ? await ConfigLoader.LoadSettingFromGlobalConfigAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false)
-                : await ConfigLoader.LoadSettingFromSettingsJsonAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false);
+            var diskValue = await ConfigLoader.LoadSettingFromSettingsJsonAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false);
 
             if (diskValue is not null) {
                 while (true) {
@@ -142,20 +139,10 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
         var cacheKey = CacheKey(key, source);
         var oldValue = _configurations.TryGetValue(cacheKey, out var existing) ? existing : null;
 
-        // 按存储源分流持久化 — 对齐 TS: global → saveGlobalConfig, settings → updateSettingsForSource
+        // 统一写 ~/.jcc/settings.yml（markInternalWrite 防 FileSystemWatcher 回声）
         try {
-            // 对齐 TS markInternalWrite — 写入前标记内部写，防止 FileSystemWatcher 回声
-            // 路径委托 AppDataPaths 唯一数据源（JCC_APP_DATA_FOLDER 覆盖行为与主链路一致）
-            var targetPath = source == SettingSource.GlobalConfig
-                ? AppDataConstants.Paths.GlobalConfigFilePath
-                : AppDataConstants.Paths.SettingsFilePath;
-            _configChangeNotifier?.MarkInternalWrite(targetPath);
-
-            if (source == SettingSource.GlobalConfig) {
-                await ConfigLoader.SaveSettingToGlobalConfigAsync(key, value, _fs, cancellationToken, _logger).ConfigureAwait(false);
-            } else {
-                await ConfigLoader.SaveSettingToSettingsJsonAsync(key, value, _fs, cancellationToken, _logger).ConfigureAwait(false);
-            }
+            _configChangeNotifier?.MarkInternalWrite(AppDataConstants.Paths.SettingsFilePath);
+            await ConfigLoader.SaveSettingToSettingsJsonAsync(key, value, _fs, cancellationToken, _logger).ConfigureAwait(false);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "持久化设置到 {Source} 失败: {Key}", source.ToValue(), key);
             Diag.WriteLine($"[CONFIG] 持久化失败 {source.ToValue()}/{key}: {ex.GetType().Name}: {ex.Message}");
@@ -166,9 +153,7 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
 
         // 落盘后回读核对：注册表外的键旧实现会「不写但回 true」，只信写入调用会让缓存装作已保存
         try {
-            var persisted = source == SettingSource.GlobalConfig
-                ? await ConfigLoader.LoadSettingFromGlobalConfigAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false)
-                : await ConfigLoader.LoadSettingFromSettingsJsonAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false);
+            var persisted = await ConfigLoader.LoadSettingFromSettingsJsonAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false);
             if (!string.Equals(persisted, value, StringComparison.OrdinalIgnoreCase)) {
                 // 未知键/不可写路径是命令层已经会明确报告的预期失败；用 Warning 会再刷一行
                 // 「设置写入后回读不一致」的内部日志，用户在 /config set 里只看到重复噪音。
@@ -219,19 +204,8 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
         }
 
         try {
-            // 对齐 TS markInternalWrite — 写入前标记内部写（路径委托 AppDataPaths 唯一数据源）
-            // 删除必须落在该键真正所在的文件 —— 旧实现硬编码 settings.json，
-            // 于是 /config remove <global 键> 会删错文件（TASK089）
-            var targetPath = source == SettingSource.GlobalConfig
-                ? AppDataConstants.Paths.GlobalConfigFilePath
-                : AppDataConstants.Paths.SettingsFilePath;
-            _configChangeNotifier?.MarkInternalWrite(targetPath);
-
-            if (source == SettingSource.GlobalConfig) {
-                await ConfigLoader.SaveSettingToGlobalConfigAsync(key, null, _fs, cancellationToken, _logger).ConfigureAwait(false);
-            } else {
-                await ConfigLoader.SaveSettingToSettingsJsonAsync(key, null, _fs, cancellationToken, _logger).ConfigureAwait(false);
-            }
+            _configChangeNotifier?.MarkInternalWrite(AppDataConstants.Paths.SettingsFilePath);
+            await ConfigLoader.SaveSettingToSettingsJsonAsync(key, null, _fs, cancellationToken, _logger).ConfigureAwait(false);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "从 {Source} 删除设置失败: {Key}", source.ToValue(), key);
             // 与 SetAsync 同一诚实口径：没写进磁盘就不能回报成功

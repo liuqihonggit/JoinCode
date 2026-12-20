@@ -439,37 +439,10 @@ public class SettingsLoaderTests : IDisposable {
 
     #endregion
 
-    #region P7: current/ 子文件物理拆分
+    #region 旧 current/ 子文件：运行时不再合并，统一由迁移 v2 折回 settings.yml
 
     [Fact]
-    public async Task P7_LoadCurrentSubConfigs_多子文件合并成CurrentSettings() {
-        var currentDir = Path.Combine(_userAppDataDir, "current");
-        _fs.CreateDirectory(currentDir);
-
-        var uiJson = """{"theme":"dark","editorMode":"vim","language":"zh"}""";
-        await _fs.WriteAllText(Path.Combine(currentDir, "ui.json"), uiJson);
-
-        var inferenceJson = """{"effortLevel":"high","fastMode":true}""";
-        await _fs.WriteAllText(Path.Combine(currentDir, "inference.json"), inferenceJson);
-
-        var result = await SettingsLoader.LoadCurrentSubConfigsAsync(_fs, _userAppDataDir, CancellationToken.None);
-
-        result.Should().NotBeNull();
-        result?.Theme.Should().Be("dark");
-        result?.EditorMode.Should().Be("vim");
-        result?.Language.Should().Be("zh");
-        result?.EffortLevel.Should().Be("high");
-        result?.FastMode.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task P7_LoadCurrentSubConfigs_无current目录_返回null() {
-        var result = await SettingsLoader.LoadCurrentSubConfigsAsync(_fs, _userAppDataDir, CancellationToken.None);
-        result.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task P7b_LoadUserSettingsAsync_current子文件覆盖settingsJson内联() {
+    public async Task LegacyCurrentSubFile_IsFoldedByMigration_NotMergedAtRuntime() {
         var userSettings = new SettingsJson {
             Current = new CurrentSettings { Theme = "light", Profile = "openai" },
         };
@@ -477,14 +450,14 @@ public class SettingsLoaderTests : IDisposable {
 
         var currentDir = Path.Combine(_userAppDataDir, "current");
         _fs.CreateDirectory(currentDir);
-        var uiJson = """{"theme":"dark"}""";
-        await _fs.WriteAllText(Path.Combine(currentDir, "ui.json"), uiJson);
+        await _fs.WriteAllText(Path.Combine(currentDir, "ui.json"), """{"theme":"dark"}""");
 
         var result = await SettingsLoader.LoadUserSettingsAsync(_fs, CancellationToken.None);
 
         result.Should().NotBeNull();
-        result?.Current?.Theme.Should().Be("dark");
+        result?.Current?.Theme.Should().Be("dark", "迁移 v2 已把 current/ui.json 折回 settings.yml");
         result?.Current?.Profile.Should().Be("openai");
+        _fs.FileExists(Path.Combine(currentDir, "ui.json")).Should().BeFalse("旧子文件应归档，而不是留在运行时读取路径里");
     }
 
     #endregion

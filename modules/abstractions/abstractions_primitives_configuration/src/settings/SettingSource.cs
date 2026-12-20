@@ -5,15 +5,9 @@ namespace JoinCode.Abstractions.Configuration.Settings;
 /// 优先级从低到高: UserSettings → ProjectSettings → LocalSettings → FlagSettings → PolicySettings
 /// 合并方向: 从低优先级到高优先级依次 Merge，后者覆盖前者
 ///
-/// 写入目标: GlobalConfig → ~/.jcc/global.json, 其余 → ~/.jcc/settings.json
+/// 写入目标: 用户级统一写 ~/.jcc/settings.yml（DSG070 起取消 GlobalConfig 独立存储源）
 /// </summary>
 public enum SettingSource {
-    /// <summary>
-    /// 全局配置: ~/.jcc/global.json — 对齐 TS ~/.claude.json
-    /// 存储: 主题、编辑器模式、通知偏好等跨项目全局设置
-    /// </summary>
-    [EnumValue("global")] GlobalConfig = -1,
-
     /// <summary>
     /// 用户全局设置: ~/.jcc/settings.json
     /// </summary>

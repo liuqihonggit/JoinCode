@@ -87,7 +87,9 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
             throw new InvalidOperationException("SpawnOptions 未设置时不应构建 ToolFilter");
 
         var mergedAllowedTools = MergeAllowedTools(spawnOptions.AllowedTools, context.Definition?.Tools);
-        var mergedDeniedTools = MergeDeniedTools(spawnOptions.DeniedTools, context.Definition?.DisallowedTools);
+        // DSG068：子代理工具域一律扣除 46 个 ctl 控制面工具（主代理专属），调用方无法扩大。
+        var mergedDeniedTools = JoinCode.Abstractions.Tools.ToolPermissionsManifest.LoadDefault()
+            .MergeSubAgentDenied(MergeDeniedTools(spawnOptions.DeniedTools, context.Definition?.DisallowedTools));
         var backgroundAllowedTools = BackgroundExecutionPolicy.PreserveToolsExceptDenied(mergedAllowedTools);
 
         return new ToolFilter {

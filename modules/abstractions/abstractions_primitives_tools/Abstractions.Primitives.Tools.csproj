@@ -16,6 +16,7 @@
     <EmbeddedResource Include="$(RepoRoot)resources/tools/policy_trust.yaml" LogicalName="JoinCode.CliNodes.policy_trust.yaml" />
     <EmbeddedResource Include="$(RepoRoot)resources/tools/tool_execution.yaml" LogicalName="JoinCode.CliNodes.tool_execution.yaml" />
     <EmbeddedResource Include="$(RepoRoot)resources/tools/execution_tools.yaml" LogicalName="JoinCode.CliNodes.execution_tools.yaml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/tools/tool_permissions.yaml" LogicalName="JoinCode.CliNodes.tool_permissions.yaml" />
   </ItemGroup>
 
   <ItemGroup>

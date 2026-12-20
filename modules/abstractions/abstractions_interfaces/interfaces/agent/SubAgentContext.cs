@@ -45,6 +45,12 @@ public sealed class SubAgentContext {
 
     /// <summary>获取或设置子智能体名称。</summary>
     public string? SubagentName { get; init; }
+
+    /// <summary>
+    /// 是否为子代理作用域（DSG068）：主代理是唯一无父级且角色为 Coordinator 的作用域；
+    /// 其余（有父代理，或非 Coordinator 角色）一律按子代理收窄 ctl 控制面工具。
+    /// </summary>
+    public bool IsSubAgent => ParentAgentId is not null || Role != AgentRole.Coordinator;
     /// <summary>获取是否为内置子智能体。</summary>
     public bool IsBuiltIn { get; init; }
     /// <summary>获取或设置发起调用的请求标识。</summary>

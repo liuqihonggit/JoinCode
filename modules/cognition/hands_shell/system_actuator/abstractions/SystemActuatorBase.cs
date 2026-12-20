@@ -159,11 +159,15 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
     /// </summary>
     private static void AppendCliAuthorizationEnvironment(Dictionary<string, string> env) {
         var scope = SubAgentContext.Current;
+        // DSG068：子代理的 CLI broker 会话必须显式拒绝 46 个 ctl 工具；主代理（scope 为空或非子代理）不扣。
+        var deniedTools = scope is { IsSubAgent: true }
+            ? JoinCode.Abstractions.Tools.ToolPermissionsManifest.LoadDefault().MergeSubAgentDenied(scope.DeniedTools)
+            : scope?.DeniedTools ?? [];
         var authorization = CliAuthorizationBrokerRuntime.EnsureEnvironment(
             scope?.AgentId ?? "main",
             scope?.SessionId ?? "main",
             scope?.AllowedTools ?? [],
-            scope?.DeniedTools ?? [],
+            deniedTools,
             scope?.PermissionMode);
         foreach (var pair in authorization)
             env[pair.Key] = pair.Value;

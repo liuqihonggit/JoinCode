@@ -518,9 +518,10 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
                 Allowed = isBackground
                     ? resumedAllowedTools.Count > 0 ? resumedAllowedTools : [.. BackgroundExecutionPolicy.AllowedTools]
                     : profile?.AllowedTools?.ToList() ?? [],
-                Denied = isBackground
-                    ? BackgroundExecutionPolicy.MergeDeniedTools(profile?.DisallowedTools)
-                    : profile?.DisallowedTools?.ToList() ?? []
+                Denied = JoinCode.Abstractions.Tools.ToolPermissionsManifest.LoadDefault().MergeSubAgentDenied(
+                    isBackground
+                        ? BackgroundExecutionPolicy.MergeDeniedTools(profile?.DisallowedTools)
+                        : profile?.DisallowedTools?.ToList() ?? [])
             },
             InitialMessageList = chatHistory,
             PreloadSkills = profile?.Skills?.ToList() ?? [],

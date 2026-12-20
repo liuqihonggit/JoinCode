@@ -161,6 +161,10 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
         await RefreshRulesIfChangedAsync().ConfigureAwait(false);
 
         var agentContext = SubAgentContext.Current;
+        // DSG068：子代理无论自身工具域是否为空，都显式 deny 46 个 ctl 控制面工具（仅主代理可用）。
+        var effectiveDeniedTools = agentContext is { IsSubAgent: true }
+            ? JoinCode.Abstractions.Tools.ToolPermissionsManifest.LoadDefault().MergeSubAgentDenied(agentContext.DeniedTools)
+            : agentContext?.DeniedTools;
         var context = new PermissionCheckContext {
             ToolName = toolName,
             Arguments = arguments ?? [],
@@ -169,7 +173,7 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
             AutoApprovedTools = _autoApprovedTools,
             AutoRejectedTools = _autoRejectedTools,
             AllowedTools = ToToolSet(agentContext?.AllowedTools),
-            DeniedTools = ToToolSet(agentContext?.DeniedTools),
+            DeniedTools = ToToolSet(effectiveDeniedTools),
         };
 
         await _pipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);

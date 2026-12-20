@@ -1,6 +1,6 @@
 # TASK323 — 工具瞬态失败托管重试与 AI 可见面纵深防御
 
-- 状态：done（2026-12-20，源自 DSG066，已按 v2 设计完成 P0–P9）
+- 状态：done（2026-12-20，源自 DSG066，已按 v2 设计完成 P0–P9）；已随 PR #1121 squash 合入 main（`54f1d1cb5`）。文内 P0–P8 短哈希为 squash 前本地提交，仅作施工顺序追溯。
 - 上游：DSG066（工具瞬态失败托管重试与 AI 可见面纵深防御 v2）、ADR 0173、ADR 0172、ADR 0220、ADR 0221、ADR 0224、ADR 0225、ADR 0198、DSG058、ADR 0036、ADR 0180、ADR 0213、ADR 0231
 - 目标：按 DSG066 P0–P9 施工：结构化瞬态信号 → `ToolTaskHost` 内 attempt 循环（预算/退避/取消/不卡前台）→ gh 等待类三工具 `retry: transient` 接入 → 观测与七层 AI 可见面 → 同 `WaitKey` 重复发起守门与门禁 → 工具调用协议 v1 + 装饰层（`_retry` / `_retry_max_attempts`）→ 失败台账与重试建议 → CI 失败日志并行落盘 → 文档（ADR 0231 + 本表）与 mock LLM 真机验收。
 - 决策（DSG066 §11 推荐默认值，已拍板）：
@@ -39,8 +39,9 @@
 | 同 `WaitKey` 重复发起守门 | `QueryEngine.StartHostedExecution` / `TryReuseRunningWaitTarget` | ✅ `a0c8da24b` | ✅ `QueryEngineExecutionClassTests` 过滤 20 passed（`DuplicateWaitKey_WhileSameTargetRunning_ReusesExistingTaskWithoutStartingAgain`），返回既有 task_id 的 Pending 且不重复 host.Start |
 | 工具调用协议 v1 + 装饰层（P6） | `ToolCallProtocol` / `QueryEngine.ExecuteByExecutionClassAsync` / `ToolRetryOverride` / 可见面 | ✅ `f215dfd39` | ✅ `ToolCallProtocolTests` 9 例 + `ToolTaskRetryPolicyTests` 新签名用例 + `QueryEngineExecutionClassTests` 协议 2 例；Mock LLM 真机 E2E `Dsg066ProtocolE2ETests.ProtocolControlKeys_StripValid_RejectInvalid` 通过 |
 | 失败台账 + 建议 + `attempt=N/max`（P7） | `IToolRetryLedger` / `ToolRetryLedger` / `ToolTaskHost` / `BuildPendingResult` / `ToolTaskToolHandlers` | ✅ `f215dfd39` | ✅ `ToolRetryLedgerTests` 4 例、`RetryExhausted_RecordsLedger_AndSuggestsNextCall`、`EffectiveMaxAttempts_HonorsCallerOverride`、`ShouldRetry_WhenCallerDisabled_IsFalse`；`Hands.ToolHandlers.Tests` 847 passed |
-| CI 失败日志并行落盘（P8） | `CiFailureLogExporter` / `GitHubToolHandlers.RunWait/RunOther/PrWait` | ✅ `ee05399c9` | ✅ `RunWait_Failed_ExportsFailedJobLogsToDisk_AndHintsFileRead`、`CiFailureLogBundle_FormatSection_ListsPathsAndMarksFailures`；`Gh.Tests` 全量 888 passed |
-| 全仓编译与门禁 | 16 功能域 + 5 个门禁脚本 | ✅ | ✅ `Build-AllDomains.ps1` 239 项目通过（02:04.32）；`Verify-ToolExecutionPolicy.py` / `Verify-PromptYamlConsistency.py` / `Verify-FeatureFlagCatalog.py`（22 开关 / 6 阈值 / 1148 参数 / 97 TUI 参数）/ `Verify-ErrorCatalog.py` / `Verify-LineEndings.py` 全部 OK |
+| CI 失败日志并行落盘（P8） | `CiFailureLogExporter` / `GitHubToolHandlers.RunWait/RunOther/PrWait` | ✅ `ee05399c9` | ✅ `RunWait_Failed_ExportsFailedJobLogsToDisk_AndHintsFileRead`、`CiFailureLogBundle_FormatSection_ListsPathsAndMarksFailures`；`Gh.Tests` 全量 890 passed（rebase 后） |
+| gh 宿主 CLI 帮助补齐执行位/重试/控制参数 | `GhSubCommand.RenderToolHelp` | ✅ | ✅ 真机 `jcc gh run wait --help` 输出 `执行位: backend…`、`重试: 瞬态失败自动重试（最多 3 次…）`、`控制参数: … _retry="none" … _retry_max_attempts=1~10 …`；`jcc gh run list --help` 输出 `重试: 不自动重试` |
+| 全仓编译与门禁 | 16 功能域 + 5 个门禁脚本 | ✅ | ✅ `Build-AllDomains.ps1` 239 项目通过（rebase 后 01:55.92）；`Verify-ToolExecutionPolicy.py` / `Verify-PromptYamlConsistency.py` / `Verify-FeatureFlagCatalog.py`（22 开关 / 6 阈值 / 1148 参数 / 97 TUI 参数）/ `Verify-ErrorCatalog.py` / `Verify-LineEndings.py` / `Verify-NoLockPrimitives.py` 全部 OK；PR #1121 最终 30/30 checks 通过 |
 
 ## 3. 验收记录
 
@@ -77,7 +78,7 @@
 ### 3.5 P8 CI 失败日志并行落盘（提交 `ee05399c9`）
 
 - 编译：`Gh.Tests.csproj` 成功；全仓 `Build-AllDomains.ps1` → `[build] 通过：239 个项目，用时 02:04.32`
-- 测试：`Gh.Tests` 过滤新增 3 例 → `已通过! - 失败: 0，通过: 3`；全量 → `已通过! - 失败: 0，通过: 888，已跳过: 0，总计: 888`
+- 测试：`Gh.Tests` 过滤新增 3 例 → `已通过! - 失败: 0，通过: 3`；全量 → `已通过! - 失败: 0，通过: 888，已跳过: 0，总计: 888`；rebase 到最新 main 后全量 890 passed（含上游新增用例）
 - 落盘内容：`RunWait_Failed_ExportsFailedJobLogsToDisk_AndHintsFileRead` 断言 `失败日志已并行落盘（2/2 个 job`、`FileRead`、绝对路径、两个 `.log` 文件存在且含 `error CS0001`；`CiFailureLogBundle_FormatSection_ListsPathsAndMarksFailures` 断言截断 / 单 job 失败 / 超出上限标注不吞其他文件
 - 门禁：五个校验脚本全部 OK；`Verify-LineEndings.py` → `[OK] 索引中的文本文件全部为 LF`
 
@@ -87,12 +88,21 @@
 - 提示词 L2 真机输出（原样摘录）：
   - `jcc prompt --section tools` 首段：`瞬态失败（网络抖动 / 5xx / 限流）由托管层自动重试（标注“重试：瞬态失败自动重试”的工具，任务保持运行，不中途重新发 Pending）；终态结果（成功或重试耗尽）才是最终结论…`
   - 本轮补全全后台图例后同命令输出：工具调用协议 v1（所有工具通用）：参数里以 _ 开头的都是控制键，由协议层校验并剥离、不会传给工具——`_retry`（`"none"` 关闭本次自动重试 | `"auto"` 默认跟随工具声明）、`_retry_max_attempts`（1~10 调整本次尝试次数上限，1 等价不重试）；非法取值会直接返回 SV002/SV003/SV004 协议错误而不执行工具。
-- L1 帮助真机：`jcc gh run wait --help` 输出 `工具: gh_run_wait` 及完整参数表；`jcc -h GitHub` → `gh  GitHub 操作 — 扁平元动词(pr/issue/repo/release/run/branch/api)`
+- L1 帮助真机：`jcc gh run wait --help` 输出 `工具: gh_run_wait`、`执行位: backend｜立即返回 task_id，结果稍后自动送回`、`重试: 瞬态失败自动重试（最多 3 次，任务保持运行，无需重发）`、`控制参数: 可加控制参数 _retry="none" 关闭本次自动重试，或 _retry_max_attempts=1~10 调整本次尝试上限（控制键由协议层剥离，不会传给工具）` 及完整参数表；`jcc gh run list --help` 输出 `重试: 不自动重试`；`jcc -h GitHub` → `gh  GitHub 操作 — 扁平元动词(pr/issue/repo/release/run/branch/api)`
 - Mock LLM 端到端真机（`MockServer.E2E.Tests` 启动 Pipe MockServer 模拟 OpenAI 协议 + 真实 `jcc.exe`）：
   - 命令：`dotnet test test\mock\mock_server.e2e.tests\MockServer.E2E.Tests.csproj -c Debug --nologo --filter "FullyQualifiedName~Dsg066ProtocolE2ETests"`
   - 结果：`已通过! - 失败: 0，通过: 1，已跳过: 0，总计: 1，持续时间: 3 s - JoinCode.MockServer.E2E.Tests.dll (net10.0)`
   - 覆盖路线：MockServer 返回 LLM tool_calls（第一次 `read` 带 `_retry="none"` + `_retry_max_attempts=2`）→ 真实 jcc 装饰层剥离控制键并成功读取 `docs/README.md`；第二次返回 `read` 带 `_retry="bogus"` → 协议层拒绝返回「取值非法」、工具调用失败且不执行工具；第三次最终文本回复
-- 未验证路径与原因：无真实 LLM API Key，未跑真实模型对话；真实 GitHub 5xx 网络抖动未在真机触发（由单测 `GitHubApiFailuresTests` / `GitHubRunPoller` 瞬态重试 / `ToolTaskHostRetryTests` 与 Mock LLM 协议路由组合覆盖）；CI 失败日志落盘的 API 响应源用 `FakeGitHubApiClient` + `InMemoryFileSystem` 覆盖（含文件路径/截断/单 job 失败）
+- 未验证路径与原因：无真实 LLM API Key，未跑真实模型对话；真实 GitHub 5xx 网络抖动未在真机触发（由单测 `GitHubApiFailuresTests` / `GitHubRunPoller` 瞬态重试 / `ToolTaskHostRetryTests` 与 Mock LLM 协议路由结合覆盖）；CI 失败日志落盘的 API 响应源用 `FakeGitHubApiClient` + `InMemoryFileSystem` 覆盖（含文件路径/截断/单 job 失败）
+
+### 3.7 合并前 CI 红修复与合入收尾（提交 `411874a77`，squash 合入 `54f1d1cb5`）
+
+- 首轮 PR CI 三红与修复：
+  - `architecture / gate`：组织层参考页过期（`docs/reference/params.md` / `errors.md` / `modules.md`）→ 重跑 `Sync-OrgReferenceDocs.py` 生成并提交，`--check` 通过
+  - `Static gates`：`JCC4008` 锁原语门禁拦截 `CiFailureLogExporter.cs` 新增 `SemaphoreSlim` → 改用 `Parallel.ForEachAsync` + `MaxDegreeOfParallelism`，`Verify-NoLockPrimitives.py` 通过（28 个文件，64 处存量）
+  - `Unit - abstractions-core`：`FeatureFlagCatalogParametersTests.Default_AllSections_LoadWithoutThrow` 仍断言开关数 20（现 22）→ 更新为 22，该测试类 8 passed
+- 本地补验：`Gh.Tests` 相关 CI 日志落盘 3 passed；architecture gate 关键脚本（组织层参考页、ADR 编号、NoWarn、构建覆盖、用户参考页）全部通过；`Verify-LineEndings.py` 通过
+- 合入收尾：PR #1121 最终 `30 通过, 0 失败`；`w2` 已 reset 到 `origin/main`（`54f1d1cb5`）并同步远端
 
 <!-- 🤖 Auto Decision: 控制键解析放进 `ToolCallProtocol` 并由 `QueryEngine.ExecuteByExecutionClassAsync` 统一装饰调用，而不是每个工具自己处理；替代方案是工具基类改签名（影响 638 工具且无法覆盖 CLI/MCP 直调），统一入口同时让 MCP/CLI 同享协议；验证：`ToolCallProtocolTests` 9 例 + QueryEngine 协议 2 例 + Mock LLM 真机 E2E。 -->
 <!-- 🤖 Auto Decision: 控制键提示在 `ToolExecutionClassText.RetryControlHint` 用字面量渲染而不引用 Hands 的 `ToolCallProtocol`，因 `Abstractions.Primitives.Tools` 不依赖 Hands；上限值从 `FeatureFlagCatalog.GetInt("ToolTaskRetry.MaxOverrideAttempts")` 取，避免两处常量漂移；验证：协议 E2E 非法值文案与 `Verify-PromptYamlConsistency.py`。 -->

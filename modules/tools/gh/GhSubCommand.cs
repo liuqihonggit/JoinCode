@@ -247,6 +247,11 @@ internal static class GhSubCommand {
         var parameters = GhDispatcher.GetParams(toolName);
         var sb = new StringBuilder(512);
         sb.AppendLine($"工具: {toolName}");
+        var resolution = ToolExecutionPolicyDefaults.Current.ResolveByToolId(toolName);
+        sb.AppendLine($"执行位: {ToolExecutionClassText.ModelLabel(resolution)}");
+        sb.AppendLine($"重试: {ToolExecutionClassText.RetryLabel(resolution)}");
+        if (resolution.Retry == ToolRetryPolicy.Transient)
+            sb.AppendLine($"控制参数: {ToolExecutionClassText.RetryControlHint}");
         sb.AppendLine();
         var required = parameters.Where(p => p.IsRequired).DistinctBy(p => p.Name).ToList();
         var optional = parameters.Where(p => !p.IsRequired).DistinctBy(p => p.Name).ToList();

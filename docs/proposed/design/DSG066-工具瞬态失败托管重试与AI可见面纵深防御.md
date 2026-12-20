@@ -452,7 +452,7 @@ sequenceDiagram
 - **触发点**（全部复用现有失败判定，不改轮询语义）：`gh_run_wait`（completed 且失败、fail-fast 发现失败 job）、`gh_run_watch`（conclusion=failure）、`gh_pr_wait`（有失败 checks）。
 - **动作**：`CiFailureLogExporter`（`modules/tools/gh/log_fetcher/`，经 `IFileSystem` 落盘）：
   1. 取失败 job 列表（优先复用刚拿到的失败 job；缺名字时用 `TryGetOrFetchJobsAsync` 映射 jobId→name），最多 `GhCiFailureLogs.MaxJobs` 个；
-  2. 并行拉取每个 job 日志（`GetOrFetchJobLogsAsync` 命中 LSM 缓存不重复下载；`SemaphoreSlim` 并发 `GhCiFailureLogs.MaxConcurrency`）；
+  2. 并行拉取每个 job 日志（`GetOrFetchJobLogsAsync` 命中 LSM 缓存不重复下载；`Parallel.ForEachAsync` 按 `GhCiFailureLogs.MaxConcurrency` 限并发，不使用锁原语以守 JCC4008 门禁）；
   3. 落盘到 `<workingDir 或 cwd>/.jcc/ci-logs/run-<runId>/<jobId>-<安全job名>.log`，单文件封顶 `GhCiFailureLogs.MaxBytesPerJob`（超出写截断标记并注明）；
   4. 在工具结果文本追加固定段：
      ```

@@ -34,6 +34,5 @@ public sealed class FileFingerprintTests {
         var state = clone.GetReadState(path);
         state.Should().NotBeNull();
         state!.ContentHash.Should().NotBeNullOrEmpty();
-        state.SizeBytes.Should().Be(3);
     }
 }

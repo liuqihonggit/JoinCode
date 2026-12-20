@@ -217,6 +217,23 @@ public sealed class EnvironmentInboxTests {
     }
 
     [Fact]
+    public void EventLog_AppendBeyondLimit_CompactsKeepingNewestHalf() {
+        var fs = new InMemoryFileSystem();
+        var log = new EnvironmentEventLog("/env-compact-test", fs, maxLogBytes: 400);
+        for (var i = 0; i < 5; i++) {
+            log.Append(new EnvironmentEvent {
+                Id = $"e{i}", Kind = "git_branch", Key = "repo", NewValue = $"b{i}", Summary = new string('s', 100)
+            });
+        }
+
+        var remaining = log.ReadAllEvents();
+        remaining.Count.Should().BeLessThan(5, "超过上限后压缩保留最新一半");
+        remaining[^1].Id.Should().Be("e4");
+        log.TryGetCurrentLastEventId(out var lastId).Should().BeTrue();
+        lastId.Should().Be("e4");
+    }
+
+    [Fact]
     public void Router_ReportFileStaleWrite_RoutesGuardAndSkipsEmail() {
         var fs = new InMemoryFileSystem();
         var stateDir = Path.Combine(Path.GetTempPath(), "env-stale-route-test");

@@ -46,7 +46,6 @@ public sealed partial class FileStateCache : ServiceEntity, IFileStateCache {
             Offset = offset,
             Limit = limit,
             IsPartialView = isPartialView,
-            SizeBytes = isFullRead ? Encoding.UTF8.GetByteCount(content) : 0,
             ContentHash = isFullRead ? ComputeHash(content) : null,
         };
 
@@ -124,7 +123,6 @@ public sealed partial class FileStateCache : ServiceEntity, IFileStateCache {
                 Offset = state.Offset,
                 Limit = state.Limit,
                 IsPartialView = state.IsPartialView,
-                SizeBytes = state.SizeBytes,
                 ContentHash = state.ContentHash,
             });
         }

@@ -154,4 +154,38 @@ public sealed class EnvironmentPerceptionSourceTests {
         result.Events.Should().ContainSingle(evt => evt.Text.Contains("应出现", StringComparison.Ordinal));
         result.Events.Should().NotContain(evt => evt.Text.Contains("不应出现", StringComparison.Ordinal) || evt.Text.Contains("bootstrap_conflict", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task CompactionReset_DoesNotRedeliverBaselineOrConsumedEvents() {
+        var fs = new IO.FileSystem.InMemoryFileSystem();
+        var dir = Path.Combine(Path.GetTempPath(), "env-src-compact");
+        var log = new Infrastructure.Diagnostics.EnvironmentEventLog(dir, fs, maxLogBytes: 500);
+        log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+            Id = "old", Kind = "file_stale_write", Key = "old.cs", Summary = "历史事件"
+        });
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var source = new EnvironmentPerceptionSource(log, Infrastructure.Diagnostics.RuntimeEventRules.Default, [], () => now);
+        log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+            Id = "a", Kind = "git_worktree_overlap", Key = "repo", NewValue = "feature/a", Summary = "alpha"
+        });
+        (await source.CollectAsync()).Events.Should().BeEmpty("normal 级未到间隔");
+        for (var i = 0; i < 6; i++) {
+            log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+                Id = $"x{i}", Kind = "git_worktree_overlap", Key = "repo", NewValue = $"feature/x{i}",
+                Summary = "payload-" + new string('y', 120)
+            });
+        }
+        log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+            Id = "tail", Kind = "git_worktree_overlap", Key = "repo", NewValue = "feature/tail", Summary = "tail-new"
+        });
+
+        source.FlushForEnd();
+        var snapshot = await source.CollectAsync();
+
+        var text = string.Join("\n", snapshot.Events.Select(static e => e.Text));
+        text.Should().Contain("alpha");
+        text.Should().Contain("tail-new");
+        text.Should().NotContain("历史事件", "基线之前的历史事件不能被重放");
+        snapshot.Events.Select(static e => e.EventId).Should().OnlyHaveUniqueItems();
+    }
 }

@@ -65,8 +65,6 @@ public sealed record FileReadState {
     public int? Limit { get; init; }
     /// <summary>获取是否为部分视图。</summary>
     public bool IsPartialView { get; init; }
-    /// <summary>完整读取的内容字节数（部分读为 0；DSG072 指纹）。</summary>
-    public long SizeBytes { get; init; }
     /// <summary>完整读取内容的 SHA-256（部分读/旧状态为 null；DSG072 指纹）。</summary>
     public string? ContentHash { get; init; }
 }

@@ -11,9 +11,14 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
     private readonly IReadOnlyList<EnvironmentConflict> _initialConflicts;
     private readonly Func<DateTimeOffset> _clock;
     private readonly Func<long> _todoGeneration;
+    private const int MaxSeenIds = 1024;
     private readonly List<PendingEvent> _normalPending = [];
     private readonly List<PendingEvent> _timerPending = [];
+    private readonly HashSet<string> _seenIds = new(StringComparer.Ordinal);
+    private readonly Queue<string> _seenOrder = new();
     private long _offset;
+    private string _generation = string.Empty;
+    private string? _lastEventId;
     private bool _firstCollect = true;
     private bool _forceFlush;
     private DateTimeOffset _lastNormalAt;
@@ -33,6 +38,8 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         _todoGeneration = todoGeneration ?? (() => EnvironmentPerceptionSignals.TodoGeneration);
         _offset = SafeOffset();
+        _generation = _log.ReadGeneration();
+        _lastEventId = _log.TryGetCurrentLastEventId(out var baselineEventId) ? baselineEventId : null;
         var now = _clock();
         _lastNormalAt = now;
         _lastTimerAt = now;
@@ -79,25 +86,57 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
     }
 
     private void PollNewEvents(List<PerceptionEvent> events) {
-        var fresh = _log.ReadSince(_offset, out var nextOffset);
+        var generation = _log.ReadGeneration();
+        var rotated = !string.Equals(generation, _generation, StringComparison.Ordinal);
+        _generation = generation;
+        var fresh = _log.ReadSince(rotated ? 0 : _offset, out var nextOffset);
+        // 文件被压缩/重写导致偏移失效：跳过保留窗口里已消费/基线之前的旧事件（定位到锚点事件为止）
+        var skipUntilAnchor = (rotated || nextOffset < _offset) && !string.IsNullOrEmpty(_lastEventId);
+        var skipped = new List<EnvironmentEvent>();
         foreach (var evt in fresh) {
-            var rule = _rules.Resolve(evt.Kind);
-            if (!rule.Hint || !_rules.IsEnabled(rule)) continue;
-            var level = _rules.ResolveDelivery(rule);
-            var pending = new PendingEvent(evt, rule, level);
-            switch (level.Cadence) {
-                case RuntimeDeliveryCadence.EveryStep:
-                    events.Add(ToPerception(pending, PerceptionEventSeverity.MustDeliver));
-                    break;
-                case RuntimeDeliveryCadence.TodoRoundOrInterval:
-                    _normalPending.Add(pending);
-                    break;
-                case RuntimeDeliveryCadence.Timer:
-                    _timerPending.Add(pending);
-                    break;
+            if (skipUntilAnchor) {
+                skipped.Add(evt);
+                if (string.Equals(evt.Id, _lastEventId, StringComparison.Ordinal))
+                    skipUntilAnchor = false;
+                continue;
             }
+            ProcessNewEvent(evt, events);
+        }
+        if (skipUntilAnchor) {
+            // 锚点已被压缩裁掉：保留窗口整体位于锚点之后，按已见集合去重后正常处理
+            foreach (var evt in skipped)
+                ProcessNewEvent(evt, events);
         }
         _offset = nextOffset;
+    }
+
+    private void ProcessNewEvent(EnvironmentEvent evt, List<PerceptionEvent> events) {
+        if (!IsNewEvent(evt)) return;
+        if (!string.IsNullOrEmpty(evt.Id)) _lastEventId = evt.Id;
+        var rule = _rules.Resolve(evt.Kind);
+        if (!rule.Hint || !_rules.IsEnabled(rule)) return;
+        var level = _rules.ResolveDelivery(rule);
+        var pending = new PendingEvent(evt, rule, level);
+        switch (level.Cadence) {
+            case RuntimeDeliveryCadence.EveryStep:
+                events.Add(ToPerception(pending, PerceptionEventSeverity.MustDeliver));
+                break;
+            case RuntimeDeliveryCadence.TodoRoundOrInterval:
+                _normalPending.Add(pending);
+                break;
+            case RuntimeDeliveryCadence.Timer:
+                _timerPending.Add(pending);
+                break;
+        }
+    }
+
+    private bool IsNewEvent(EnvironmentEvent evt) {
+        if (string.IsNullOrEmpty(evt.Id)) return true;
+        if (!_seenIds.Add(evt.Id)) return false;
+        _seenOrder.Enqueue(evt.Id);
+        while (_seenOrder.Count > MaxSeenIds)
+            _seenIds.Remove(_seenOrder.Dequeue());
+        return true;
     }
 
     private void DeliverDue(

@@ -129,17 +129,21 @@ public sealed class EnvironmentEventLog {
             Path.Combine(AppDataPaths.Default.JccDirectory, "environment"),
             FileSystemFactory.Create()));
     private readonly IFileSystem _fs;
-    private int _compacting;
+    private readonly long? _maxLogBytesOverride;
 
     /// <summary>状态目录。</summary>
     public string DirectoryPath { get; }
 
     /// <summary>按目录与文件系统抽象创建实例。</summary>
-    public EnvironmentEventLog(string directoryPath, IFileSystem fileSystem) {
+    /// <param name="directoryPath">状态目录。</param>
+    /// <param name="fileSystem">文件系统抽象。</param>
+    /// <param name="maxLogBytes">可选的日志字节上限（测试用；为空时读取 EnvironmentInbox.MaxLogBytes）。</param>
+    public EnvironmentEventLog(string directoryPath, IFileSystem fileSystem, long? maxLogBytes = null) {
         ArgumentException.ThrowIfNullOrWhiteSpace(directoryPath);
         ArgumentNullException.ThrowIfNull(fileSystem);
         DirectoryPath = directoryPath;
         _fs = fileSystem;
+        _maxLogBytesOverride = maxLogBytes is > 0 ? maxLogBytes : null;
     }
 
     /// <summary>默认实例（~/.jcc/environment）。</summary>
@@ -151,22 +155,30 @@ public sealed class EnvironmentEventLog {
     /// <summary>游标文件路径（记录已读事件条数）。</summary>
     public string CursorPath => Path.Combine(DirectoryPath, "env-events.cursor");
 
+    /// <summary>日志代际标记路径（每次压缩后更新，供增量读取方识别文件已被重写）。</summary>
+    public string GenerationPath => Path.Combine(DirectoryPath, "env-events.gen");
+
     /// <summary>日志保留上限（字节，来自 EnvironmentInbox.MaxLogBytes）；超出后压缩保留最新一半。</summary>
     public static long MaxLogBytes =>
         Math.Clamp(FeatureFlagCatalog.GetLong("EnvironmentInbox.MaxLogBytes"), 64 * 1024, 64 * 1024 * 1024);
 
-    /// <summary>追加一条环境事件；失败不抛出。超过保留上限时压缩保留最新一半。</summary>
+    private long LogLimit => _maxLogBytesOverride ?? MaxLogBytes;
+
+    /// <summary>
+    /// 追加一条环境事件；失败不抛出。追加与超限压缩在同一把跨进程租约内完成（避免并发追加与压缩互相覆盖），
+    /// 超过保留上限时压缩保留最新一半。
+    /// </summary>
     public void Append(EnvironmentEvent evt) {
         try {
+            var normalized = NormalizeForLog(evt);
+            var json = RelaxedJsonSerializer.Serialize(normalized, EnvironmentInboxJsonContext.Default);
             _fs.CreateDirectory(DirectoryPath);
-            var json = RelaxedJsonSerializer.Serialize(evt, EnvironmentInboxJsonContext.Default);
-            _fs.AppendAllText(EventsPath, json + Environment.NewLine).AsTask().GetAwaiter().GetResult();
-            if (_fs.GetFileLength(EventsPath) > MaxLogBytes && Interlocked.CompareExchange(ref _compacting, 1, 0) == 0) {
-                try {
-                    Compact();
-                } finally {
-                    Volatile.Write(ref _compacting, 0);
-                }
+            var gate = TryAcquireGate(EventsPath);
+            try {
+                _fs.AppendAllText(EventsPath, json + Environment.NewLine).AsTask().GetAwaiter().GetResult();
+                if (_fs.GetFileLength(EventsPath) > LogLimit) CompactCore();
+            } finally {
+                ReleaseGate(gate);
             }
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] append failed: {ex.GetType().Name}: {ex.Message}");
@@ -183,6 +195,54 @@ public sealed class EnvironmentEventLog {
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] length read failed: {ex.GetType().Name}: {ex.Message}");
             return 0;
+        }
+    }
+
+    /// <summary>读取日志代际标记（压缩重写后变化）；无标记返回空串。</summary>
+    public string ReadGeneration() {
+        try {
+            if (!_fs.FileExists(GenerationPath)) return string.Empty;
+            return _fs.ReadAllText(GenerationPath).AsTask().GetAwaiter().GetResult().Trim();
+        } catch (Exception ex) {
+            Diag.WriteLine($"[ENV-INBOX] generation read failed: {ex.GetType().Name}: {ex.Message}");
+            return string.Empty;
+        }
+    }
+
+    /// <summary>尝试读取事件文件最后一条完整事件的事件 ID（作为增量感知源压缩重置时的锚点）。</summary>
+    public bool TryGetCurrentLastEventId(out string eventId) {
+        eventId = string.Empty;
+        try {
+            if (!_fs.FileExists(EventsPath)) return false;
+            using var stream = _fs.OpenRead(EventsPath);
+            var length = stream.Length;
+            if (length == 0) return false;
+            const int tailBytes = 8192;
+            var take = (int)Math.Min(length, tailBytes);
+            stream.Seek(length - take, SeekOrigin.Begin);
+            var buffer = new byte[take];
+            var read = 0;
+            while (read < take) {
+                var n = stream.Read(buffer, read, take - read);
+                if (n <= 0) break;
+                read += n;
+            }
+            // 去掉文件末尾换行，再定位最后一条完整行的起点
+            var end = read - 1;
+            while (end >= 0 && (buffer[end] == (byte)'\n' || buffer[end] == (byte)'\r')) end--;
+            if (end < 0) return false;
+            var start = Array.LastIndexOf(buffer, (byte)'\n', end);
+            if (start < 0 && take < length) return false; // 尾行超过窗口，交给已见集合兜底
+            var lineStart = start + 1;
+            var lineLen = end - lineStart + 1;
+            if (lineLen <= 0) return false;
+            var id = TryParseEvent(Encoding.UTF8.GetString(buffer, lineStart, lineLen).Trim())?.Id;
+            if (string.IsNullOrEmpty(id)) return false;
+            eventId = id;
+            return true;
+        } catch (Exception ex) {
+            Diag.WriteLine($"[ENV-INBOX] tail id read failed: {ex.GetType().Name}: {ex.Message}");
+            return false;
         }
     }
 
@@ -263,31 +323,68 @@ public sealed class EnvironmentEventLog {
     /// <summary>推进已读游标：<paramref name="kind"/> 为空时全部标为已读，否则只标记该类型（不影响其他类型未读）。</summary>
     public void MarkRead(string? kind = null) {
         try {
-            var all = ReadAll();
-            var state = ReadCursorState();
-            EnvironmentInboxCursor next;
-            if (string.IsNullOrWhiteSpace(kind)) {
-                next = new EnvironmentInboxCursor { Total = all.Count, Kinds = state.Kinds };
-            } else {
-                var kinds = new Dictionary<string, int>(state.Kinds, StringComparer.Ordinal) {
-                    [kind] = all.Count(e => string.Equals(e.Kind, kind, StringComparison.Ordinal)),
-                };
-                next = new EnvironmentInboxCursor { Total = state.Total, Kinds = kinds };
+            _fs.CreateDirectory(DirectoryPath);
+            var gate = TryAcquireGate(CursorPath);
+            try {
+                var all = ReadAll();
+                var state = ReadCursorState();
+                EnvironmentInboxCursor next;
+                if (string.IsNullOrWhiteSpace(kind)) {
+                    next = new EnvironmentInboxCursor { Total = all.Count, Kinds = state.Kinds };
+                } else {
+                    var kinds = new Dictionary<string, int>(state.Kinds, StringComparer.Ordinal) {
+                        [kind] = all.Count(e => string.Equals(e.Kind, kind, StringComparison.Ordinal)),
+                    };
+                    next = new EnvironmentInboxCursor { Total = state.Total, Kinds = kinds };
+                }
+                WriteCursorState(next);
+            } finally {
+                ReleaseGate(gate);
             }
-            WriteCursorState(next);
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] mark-read failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
-    private void Compact() {
+    /// <summary>调用方已持有 EventsPath 跨进程租约时执行压缩：临时文件 + 覆盖移动，保留最新一半事件。</summary>
+    private void CompactCore() {
         var lines = _fs.ReadAllLines(EventsPath).Where(static l => !string.IsNullOrWhiteSpace(l)).ToList();
         if (lines.Count <= 1) return;
         var keep = lines.Skip(lines.Count / 2).ToList();
         var tempPath = EventsPath + ".compact";
         _fs.WriteAllText(tempPath, string.Join(Environment.NewLine, keep) + Environment.NewLine).AsTask().GetAwaiter().GetResult();
         _fs.MoveFile(tempPath, EventsPath, overwrite: true);
+        _fs.WriteAllText(GenerationPath, Guid.NewGuid().ToString("N")).AsTask().GetAwaiter().GetResult();
         Diag.WriteLine($"[ENV-INBOX] compacted events {lines.Count}->{keep.Count}");
+    }
+
+    private static EnvironmentEvent NormalizeForLog(EnvironmentEvent evt) {
+        var needsId = string.IsNullOrWhiteSpace(evt.Id);
+        var needsTs = string.IsNullOrWhiteSpace(evt.Ts);
+        if (!needsId && !needsTs) return evt;
+        return evt with {
+            Id = needsId ? Guid.NewGuid().ToString("N")[..12] : evt.Id,
+            Ts = needsTs ? DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture) : evt.Ts,
+        };
+    }
+
+    private NamedMutexMailboxLock? TryAcquireGate(string keyPath) {
+        try {
+            return NamedMutexMailboxLock.AcquireAsync(keyPath, TimeSpan.FromSeconds(5), CancellationToken.None, fs: _fs)
+                .GetAwaiter().GetResult();
+        } catch (Exception ex) {
+            Diag.WriteLine($"[ENV-INBOX] lock unavailable for {Path.GetFileName(keyPath)}: {ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static void ReleaseGate(NamedMutexMailboxLock? gate) {
+        if (gate is null) return;
+        try {
+            gate.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        } catch (Exception ex) {
+            Diag.WriteLine($"[ENV-INBOX] unlock failed: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     private List<EnvironmentEvent> ReadAll() {

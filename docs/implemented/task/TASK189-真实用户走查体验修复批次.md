@@ -1080,12 +1080,12 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 | # | 问题 | 处理 |
 |---|------|------|
 | 188 | `EnvironmentHintPublisher` 在 `QueryLoopMiddleware` 调用点移除后无任何生产调用者，测试与 DSG072 验收表仍声称在用 | 归档删除 `EnvironmentHintPublisher.cs` 与其测试，DSG072/073 同步删除兼容路径描述 |
-| 189 | `FileReadState.SizeBytes` 只写不读 | 改为脏写守卫快速放行条件（mtime 未前进且字节数一致时跳过整文件读取+哈希），保留测试断言 |
+| 189 | `FileReadState.SizeBytes` 只写不读 | 删除该死字段（二轮风险整改：快速放行被判定会漏检同 tick 同长度外部修改，守卫改为始终校验 SHA-256） |
 | 190 | `runtime_events.yml` 含 6 条无生产者预留规则与 4 个空分类 | 删除预留规则与 `task/time/config/ci` 分类，仅保留 git/file/system 与 4 条实际事件规则 |
 | 191 | `RuntimeEventRule.Action`/`EnvironmentEvent.Action` 与 `hint`/`email` 重复且无消费者 | 删除 `action` 字段（规则模型/事件/格式化/路由/测试/文档），行为只由 `hint`/`email` 决定 |
 | 192 | `EnvironmentPerceptionSource` 硬编码 `"normal"`/`"timer"` 与 600/300 回退间隔为死逻辑 | `DeliverDue` 仅读取 YAML 等级 `IntervalSeconds`，删除 `NowInterval`/`eventIntervalOverride` |
 | 193 | 工具入口同步 `Observe()` 触发最多约 20 个 git 进程，首次命中还在工具栈内同步 SMTP（默认 100s 超时） | 移除 `PermissionAwareToolExecutor`/`LocalToolRegistry` 的 `Observe()`；改为查询边界 `Observe(cwd, scanOverlap:false)` + `jcc inbox`；新增 `RuntimeEvents.SmtpTimeoutMs`（默认 10s）设置 `SmtpClient.Timeout` |
-| 194 | `FileStateGuardNode` 每次写入都全量读盘+哈希，且 `ComputeHash` 重复实现 | 增加 mtime+字节数快速放行；哈希复用 `FileStateCache.ComputeHash`，删除重复私有方法 |
+| 194 | `FileStateGuardNode` 每次写入都全量读盘+哈希，且 `ComputeHash` 重复实现 | 哈希复用 `FileStateCache.ComputeHash`，删除重复私有方法；二轮风险整改移除不安全的 mtime 快速放行，保持始终校验指纹 |
 | 195 | `ToolTraceScope.Begin` 在检查开关前对完整参数做三遍正则脱敏；输出也是全量脱敏后截断 | 总开关关闭时 `Begin` 返回空作用域；参数/结果只脱敏预览窗口+128 字符余量，预览截断按总长度标注 |
 | 196 | 为 560 字冲突卡把全局 `PerceptionSession.MaxEventChars` 从 240 抬到 600 | 恢复默认 240 与原描述；冲突卡预算按 `MaxEventChars-16` 自适应夹取 [120,560] |
 | 197 | `env-events.jsonl` 无保留上限且感知源每步全量解析整个文件 | 新增 `EnvironmentInbox.MaxLogBytes`（默认 1MB）超限压缩保留最新一半；新增 `ReadSince` 字节偏移增量读取，感知源改用增量游标 |
@@ -1104,9 +1104,22 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 | 真机 CLI 与门禁 | jcc inbox/trace/tool call | ✅ | 隔离 appdata 真机：`jcc inbox --limit 5 --format text` 输出 `<environment_inbox unread="1" total="1">` 并落 outbox `.eml`；`jcc trace summary --format text` 在 `jcc tool call agent todo_list` 后输出 `count="1" errors="0"` 且 `tool name="todo_list"`；`Verify-FeatureFlagCatalog.py` → `26 开关 / 6 阈值 / 1163 参数`；`Verify-SlashCommandPolicies.py` → `97 个命令 / 100 个参数`；`Gen-UserReferenceDocs.py --check` → 一致 |
 | 回归测试 | 本批全部 | ✅ | `Composition.Tests` 1749/1750（唯一失败 `StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing` 为本机 `localhost:3457` Hub 返回 `LoggedIn:false` 导致，改动前后无关，属环境依赖既有用例）；`Host.Tests` 1593/1593；JoinCode Debug 全仓编译 0 警告 0 错误 |
 
-### 26.3 未验证路径 / 残余风险
+### 26.3 风险二轮整改（2026-12-21）
 
-- `FileStateGuardNode` 快速放行在「mtime 完全相同且文件字节数恰好等于原内容 UTF-8 字节数」的极端同 tick 同长度覆盖下不触发哈希校验；编码非 UTF-8 或长度变化仍走 SHA-256 校验。
-- 事件日志压缩采用临时文件覆盖写，跨进程同时追加的极端窗口可能丢失极少量并发事件；压缩后旧感知源偏移越界会自动从头读取，按 EventId 去重。
+| 风险 | 处理 |
+|------|------|
+| 文件指纹快速放行会漏检同 tick 同长度外部修改 | 移除 mtime+字节数快速放行与 `SizeBytes` 字段，完整读指纹恢复“始终比对 SHA-256”；复用单一 `FileStateCache.ComputeHash` |
+| 事件日志压缩与跨进程追加并发可能丢事件；压缩后偏移失效可能重复投递旧事件 | `Append`/压缩与 `MarkRead` 统一走 `NamedMutexMailboxLock` 跨进程文件租约（5s 超时降级并写 Diag）；压缩后写代际标记 `env-events.gen`；`Append` 自动补全 Id/Ts；感知源用代际标记识别重写 + 锚点事件 `_lastEventId` 跳过已消费/基线前旧事件 + 有界已见集合（1024）去重 |
+
+二轮整改验证（真实输出）：
+
+- 全仓编译：`Build-AllDomains.ps1 -Changed -Since main` → `通过：239 个项目，用时 00:50.11`
+- `Infra.Utils.Tests` 586/586（新增 `EventLog_AppendBeyondLimit_CompactsKeepingNewestHalf`）；`Brain.Other.Tests` `EnvironmentPerceptionSource` 5/5（新增 `CompactionReset_DoesNotRedeliverBaselineOrConsumedEvents`）；`Hands.Tests` FileFingerprint 2/2；`Vault.Other.Tests` TodoToolHandlers 29/29
+- 隔离 appdata 真机复跑：`probe-appdata-review2` 下 `jcc inbox --limit 3 --format text` 输出 `<environment_inbox unread="1" total="1">`，`environment` 目录仅 `env-events.jsonl` / outbox / 快照 / notify-state，无 `.jcclease` 残留（租约正常释放）
+
+### 26.4 未验证路径 / 残余风险
+
+- `NamedMutexMailboxLock` 获取超过 5s 时降级为无租约追加并写 Diag（仍保留原追加语义，不丢事件）；该情形仅可能发生在另一进程压缩阻塞超过 5s 的极端场景。
+- 仅在读取「本批之前写入且缺少事件 Id」的旧格式日志时，压缩后首次重置无法用锚点/已见集合区分基线前旧事件；本批起 `Append` 自动补全 Id/Ts，新日志不再出现该形态。
 - `Composition.Tests` 上述 1 项依赖本机 Hub（`http://localhost:3457/config/default`），在无 Hub/已登录环境才会通过，非本批引入。
-- 真机探针使用隔离 `JCC_APP_DATA_FOLDER=probe-appdata-review`，未触碰用户真实配置；探针在真实仓库检测到 w3 与 backup 分支重叠并写隔离 outbox，属预期行为。
+- 真机探针使用隔离 `JCC_APP_DATA_FOLDER=probe-appdata-review*`，未触碰用户真实配置；探针在真实仓库检测到 w3 与 backup 分支重叠并写隔离 outbox，属预期行为。

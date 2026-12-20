@@ -13,7 +13,7 @@
   tool_count / local_tool_count 与条目对得上、mode 只有 local/delegate/host、id 不重复、
   exe 名与组名一致、delegates 与 group_map.yaml 双向一致、分组目录与 groups 段双向一致。
 
-  加 -Sample 才真调工具，且只用无副作用的那几个（读文件 / git 状态 / glob / worktree 列表 /
+  加 -Sample 才真调工具，且只用无副作用的那几个（列目录 / git 状态 / glob / worktree 列表 /
   sleep 1 秒 / 临时目录里建一个 notebook 再读回）。写文件、提交、删除类工具一律不抽样 ——
   校验脚本不该改仓库。
 
@@ -478,7 +478,7 @@ foreach ($trustId in $trustEntries.Keys) {
 # code 组整组都是 notebook 系列，仓库里没有 .ipynb，所以先在临时目录建一个再读回来：
 # 这样验到的是成功路径（写-读闭环），而不是只验「拿 .md 当 notebook 会报错」。
 $sampleSpecs = @(
-    @{ Group = "file";   Args = @("read", "--file_path", (Join-Path $repoRoot "AGENTS.md"));             Expect = 0 }
+    @{ Group = "file";   Args = @("directory_list", "--directory_path", $repoRoot);                     Expect = 0 }
     @{ Group = "git";    Args = @("git_status");                                                              Expect = 0 }
     @{ Group = "search"; Args = @("glob", "--pattern", "resources/tools/*.yaml");                             Expect = 0 }
     @{ Group = "agent";  Args = @("worktree_list_all");                                                       Expect = 0 }

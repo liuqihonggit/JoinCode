@@ -220,7 +220,7 @@ models:
 | `Brain.Other.Tests`（QueryEngineExecutionClassTests） | 21/21 通过 |
 | `Agents.Tests` 全量 | 767/767 通过 |
 | `Abs.Core.Tests`（BotPromptCatalogTests + PromptResourceLoaderTests） | 28/28 通过 |
-| `Abs.Core.Tests` 全量 | 550 通过 / 1 失败；失败项为既有无关用例 `FeatureFlagCatalogParametersTests.Default_AllSections_LoadWithoutThrow`（期望 Flags 22 条，本轮未改 feature_flags） |
+| `Abs.Core.Tests` 全量 | 550 通过 / 1 失败；失败项 `FeatureFlagCatalogParametersTests.Default_AllSections_LoadWithoutThrow` 期望 Flags 22 条，而 DSG068 新增 `ToolExposureOverride` 后应为 23 条（已在 §7.3 CI 收敛中修正并转绿） |
 | `scripts.tests.test_migrate_mcp_tools_to_cli_nodes` | 8/8 通过 |
 | `Verify-PromptYamlConsistency.py` | `[PROMPT-GATE] OK 99 个 yml 全部通过` |
 | `Sync-CatalogDocs.py --check` | `[CATALOG] OK 清单与 yml 一致` |
@@ -235,7 +235,21 @@ models:
 
 - `resources/prompts/bots/*.yml` 的 `models: {}` 全部保持为空：机制已建立并通过回退链测试，但不凭空填写模型专属提示词；待有实测差异时按文件追加。
 - 主代理继续走 profile + section 提示词链；`BotPromptCatalog` 当前接入子代理首次提示词，数据格式已支持后续把主代理 profile 名作为 bot key 接入。
-- 上述 `Abs.Core.Tests` 的 Flags 计数失败属既有无关问题，本轮未修改 feature_flags；其余本次影响面测试与门禁全部通过。
+- 上述 `Abs.Core.Tests` 的 Flags 计数失败源于 DSG068 新增 `ToolExposureOverride` 后测试期望 22 条未同步；其余本次影响面测试与门禁全部通过。
+
+### 7.3 CI 收敛（2026-12-21）
+
+PR #1125 首轮 CI 暴露并修复 5 类问题：
+
+| 失败项 | 根因 | 修复 |
+|--------|------|------|
+| architecture / gate | `BotPromptCatalog` 新增读取 `JCC_PROMPT_DIR`，`env-vars.md` 未重新生成 | 重跑 `Gen-UserReferenceDocs.py` 更新来源列表 |
+| architecture / gate | DSG068 新增 `ToolExposureOverride` 后 `params.md` 仍为开关 22 条 | 重跑 `Sync-OrgReferenceDocs.py` 更新为 23 条与开关表 |
+| unit-tests / Unit - abstractions-core | `FeatureFlagCatalogParametersTests` 仍断言 Flags 22 条 | 更新为 23 条，与 `flags.yaml` 唯一来源对齐 |
+| unit-tests / Module order (CLI) | `Verify-ToolGroupNodes.py` 的计数正则假设 `exe` 紧跟 `id`，未适配 `cli_groups.yaml` 新增 `tier` 字段，解析出 0 工具 | 改为按组块解析 id/exe/tools，真机核对 13 组 / 653 工具一致 |
+| unit-tests / Tool Nodes - reality | `-Sample` 仍抽 `file/read`，但一级工具 `read` 已移出 file 组，返回未知工具 2 而非鉴权拒绝 126 | 抽样改为 `file/directory_list`，真机直接调用返回 126/Auth.Missing |
+
+修复后本地复核：`Gen-UserReferenceDocs.py --check`、`Sync-OrgReferenceDocs.py --check`、`Verify-ToolGroupNodes.py --live=...`、`Verify-ToolNodes.ps1 -SkipBuild -Sample`、`FeatureFlagCatalogParametersTests` 8/8 全部通过。
 
 ### 7.2 搜索工具真机抽查与修复（2026-12-20 追加）
 

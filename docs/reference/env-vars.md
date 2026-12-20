@@ -107,7 +107,7 @@
 | `JCC_PROCESS_MODE` | 运行时与会话 | 诊断 | 进程服务实现模式（诊断用）。 | `modules/abstractions/infrastructure/io/process/ProcessServiceFactory.cs` |
 | `JCC_PROFILE` | 运行时与会话 | 用户 | 运行 profile 选择。 | `modules/guard/guard_configuration/core/mapping/EnvOverrideApplier.cs` |
 | `JCC_PROFILE_DIR` | 路径与文件 | 用户 | 外部 profile 目录 — 同名覆盖内嵌 profile，改配置不必重编译。 | `modules/composition/composition/node_registry/profile/NodeProfileLoader.cs` |
-| `JCC_PROMPT_DIR` | 路径与文件 | 用户 | 外部提示词目录 — 同名覆盖内嵌提示词 yml。 | `modules/abstractions/abstractions_primitives_utils/src/prompts/PromptResourceLoader.cs` |
+| `JCC_PROMPT_DIR` | 路径与文件 | 用户 | 外部提示词目录 — 同名覆盖内嵌提示词 yml。 | `modules/abstractions/abstractions_primitives_utils/src/prompts/BotPromptCatalog.cs`, `modules/abstractions/abstractions_primitives_utils/src/prompts/PromptResourceLoader.cs` |
 | `JCC_PROTOCOL` | 模型与供应商 | 用户 | LLM 供应商协议/接口类型。 | `modules/guard/guard/configuration/services/ProviderSwitchService.cs`, `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
 | `JCC_PYTHON_PATH` | 工具与外围 | 用户 | Python 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/PythonSystemActuator.cs` |
 | `JCC_REMOTE_MEMORY_DIR` | 路径与文件 | 用户 | 远程记忆目录。 | `modules/llm/agents_services_support/AgentMemoryService.cs` |

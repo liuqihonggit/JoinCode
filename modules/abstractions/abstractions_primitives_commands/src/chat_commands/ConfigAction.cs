@@ -4,7 +4,7 @@ namespace JoinCode.Abstractions.ChatCommands;
 /// /config 命令子操作集合。
 /// 适用范围: /config [get|set|list|remove|where]
 /// get/set 为 Config 专属(读取/写入配置项),list/remove 复用 CRUD 语义但纳入此枚举统一管理特性参数。
-/// where 为 DSG069 新增：回答「某个键在哪个文件的哪个字段」。
+/// where 为 DSG070 新增：回答「某个键在哪个文件的哪个字段」。
 ///
 /// 使用示例:
 /// - FromValue("get")    → ConfigAction.Get

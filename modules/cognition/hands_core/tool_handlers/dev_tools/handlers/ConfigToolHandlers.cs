@@ -158,7 +158,7 @@ public sealed partial class ConfigToolHandlers {
             sb.AppendLine("Available settings:");
             sb.AppendLine();
 
-            // DSG069：全部键统一落 ~/.jcc/settings.yml（不再分 Global/Project 两个文件），
+            // DSG070：全部键统一落 ~/.jcc/settings.yml（不再分 Global/Project 两个文件），
             // 且只列公开档（Advanced 键仍可显式 get/set，但不进默认清单）。
             var publicSettings = ConfigKeyRegistry.PublicKeys.OrderBy(kv => kv.Key, StringComparer.Ordinal).ToList();
             if (publicSettings.Count > 0) {

@@ -1,4 +1,4 @@
-﻿namespace Host.Tests.ChatCommands;
+namespace Host.Tests.ChatCommands;
 
 
 /// <summary>
@@ -83,9 +83,9 @@ public sealed class InitCommandTests {
         settingsContent.Should().Contain("autoFetchModels", "骨架应启用 autoFetchModels");
         settingsContent.Should().Contain("profile", "极简 settings.yml 应含 current.profile 指针");
 
-        // DSG069: 单文件配置 —— 不再生成 current/ 十子文件骨架
+        // DSG070: 单文件配置 —— 不再生成 current/ 十子文件骨架
         var currentDir = Path.Combine(expectedJccDir, "current");
-        fs.DirectoryExists(currentDir).Should().BeFalse("DSG069 起配置统一落 settings 单文件，不再拆 current/ 子文件");
+        fs.DirectoryExists(currentDir).Should().BeFalse("DSG070 起配置统一落 settings 单文件，不再拆 current/ 子文件");
         settingsContent.Should().NotContain("searchProviders:", "极简骨架不应内联由 Hub 管理的节点");
     }
 

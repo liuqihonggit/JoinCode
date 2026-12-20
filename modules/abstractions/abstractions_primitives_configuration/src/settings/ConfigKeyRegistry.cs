@@ -29,7 +29,7 @@ public static class ConfigKeyRegistry {
 
     /// <summary>
     /// 公开键（<see cref="ConfigSetting.Advanced"/> 为 false）—— <c>/config list</c>、<c>config_list</c>
-    /// 与工具提示词只展示这一档；高级键仍可显式 get/set，但不出现在默认清单里（DSG069）。
+    /// 与工具提示词只展示这一档；高级键仍可显式 get/set，但不出现在默认清单里（DSG070）。
     /// </summary>
     public static IEnumerable<KeyValuePair<string, ConfigSetting>> PublicKeys =>
         Settings.Where(kv => !kv.Value.Advanced);
@@ -129,7 +129,7 @@ public static class ConfigKeyRegistry {
     }
 
     private static void AddGlobalBasicSettings(Dictionary<string, ConfigSetting> settings) {
-        // ── 日常公开档：全部落 ~/.jcc/settings.yml → current.*（DSG069：取消 global.yml 第二存储源）──
+        // ── 日常公开档：全部落 ~/.jcc/settings.yml → current.*（DSG070：取消 global.yml 第二存储源）──
         settings[ConfigKeys.Theme] = new() {
                 Key = ConfigKeys.Theme,
                 Type = "string",
@@ -180,7 +180,7 @@ public static class ConfigKeyRegistry {
                 Advanced = true,
         };
         // 已移除：preferredNotifChannel / terminalProgressBarEnabled / todoFeatureEnabled / teammateMode
-        // —— 全仓非测试零消费方，登记为可配置只会让用户配了没反应（DSG069）。
+        // —— 全仓非测试零消费方，登记为可配置只会让用户配了没反应（DSG070）。
 
             // ── settings.yml：运行期偏好 ──
     }

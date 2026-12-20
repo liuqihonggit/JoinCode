@@ -1,7 +1,7 @@
 namespace Core.Tests.Configuration;
 
 /// <summary>
-/// DSG069 v2 单文件配置收敛迁移 —— 真实文件系统往返：
+/// DSG070 v2 单文件配置收敛迁移 —— 真实文件系统往返：
 /// current/*.yml 与 global.yml 折回 settings.yml，旧源移入 .legacy，重复执行无副作用。
 /// 与其它配置测试共享 AppDataConstants 全局状态，必须串行。
 /// </summary>

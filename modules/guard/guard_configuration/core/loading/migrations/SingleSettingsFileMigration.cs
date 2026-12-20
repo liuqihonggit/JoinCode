@@ -1,7 +1,7 @@
 namespace Core.Configuration;
 
 /// <summary>
-/// v2 — 单文件配置收敛（DSG069）：把 <c>current/*.yml</c> 与 <c>global.yml</c> 折回 <c>settings.yml</c>，
+/// v2 — 单文件配置收敛（DSG070）：把 <c>current/*.yml</c> 与 <c>global.yml</c> 折回 <c>settings.yml</c>，
 /// 顺手把旧 <c>statusline</c> 字段名统一为 <c>statusLine</c>，然后把已折叠的源文件移入
 /// <c>~/.jcc/.legacy/&lt;时间戳&gt;/</c> 归档（不物理删除）。
 /// <para><b>为什么需要</b>：TASK054 的物理拆分让同一份 <c>current</c> 配置存在三处形态

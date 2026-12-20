@@ -20,9 +20,9 @@ public static class ConfigMigrationRunner {
     /// 反射在 AOT 下也不可靠。新增一步 = 在这里加一行。
     /// </remarks>
     public static IReadOnlyList<IConfigMigration> Migrations { get; } = [
-        // v1: TASK089 —— settings.json 里的 global 键搬到 global.json（历史；DSG069 起注册表不再有 GlobalConfig 源，天然无待搬项）
+        // v1: TASK089 —— settings.json 里的 global 键搬到 global.json（历史；DSG070 起注册表不再有 GlobalConfig 源，天然无待搬项）
         new SettingsSourceMigration(),
-        // v2: DSG069 —— current/*.yml + global.yml 折回 settings.yml 单文件并归档旧源
+        // v2: DSG070 —— current/*.yml + global.yml 折回 settings.yml 单文件并归档旧源
         new SingleSettingsFileMigration(),
     ];
 

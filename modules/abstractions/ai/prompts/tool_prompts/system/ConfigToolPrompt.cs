@@ -24,7 +24,7 @@ public static class ConfigToolPrompt {
     public static string GetDescription() {
         var lines = new List<string>();
 
-        // DSG069：只列公开档（ConfigSetting.Advanced = false）—— 内部调优键仍可显式 get/set，
+        // DSG070：只列公开档（ConfigSetting.Advanced = false）—— 内部调优键仍可显式 get/set，
         // 但不再摆到模型面前制造「几十个键不知道该动哪个」的噪音。
         foreach (var (key, setting) in ConfigKeyRegistry.PublicKeys.OrderBy(x => x.Key, StringComparer.Ordinal)) {
             lines.Add(DescribeSetting(key, setting));

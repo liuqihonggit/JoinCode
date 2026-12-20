@@ -102,7 +102,7 @@ public static class ConfigFileFormat {
 
         try {
             await WriteAsync(fs, path, json, cancellationToken).ConfigureAwait(false);
-            // DSG069：yml 已成功落盘后把旧 json 移入 .legacy/<时间戳>/，不再在主路径留一份内容不同的旧配置
+            // DSG070：yml 已成功落盘后把旧 json 移入 .legacy/<时间戳>/，不再在主路径留一份内容不同的旧配置
             // （旧文件是"保留可回滚"，移进归档目录同样可回滚，但不再被用户误当成生效配置）。
             ArchiveLegacyFile(fs, legacyPath, logger);
             return path;
@@ -114,7 +114,7 @@ public static class ConfigFileFormat {
     }
 
     /// <summary>
-    /// 把已迁移的旧 json 移入同级 <c>.legacy/&lt;UTC 时间戳&gt;/</c> 归档目录（DSG069）。
+    /// 把已迁移的旧 json 移入同级 <c>.legacy/&lt;UTC 时间戳&gt;/</c> 归档目录（DSG070）。
     /// <para>不物理删除：用户仍可从归档目录回滚；但主配置目录不再同时摆着 yml/json 两份。</para>
     /// </summary>
     private static void ArchiveLegacyFile(IFileSystem fs, string legacyPath, ILogger? logger) {

@@ -96,7 +96,7 @@ public static class SettingsLoader {
         var settings = ConvertHubConfigToSettingsJson(hubConfig);
         var settingsJson = RelaxedJsonSerializer.SerializeIndented(settings, ConfigIndentedJsonContext.Default);
         await ConfigFileFormat.WriteAsync(fs, Path.Combine(baseDir, AppDataConstants.SettingsFileName), settingsJson, cancellationToken).ConfigureAwait(false);
-        // DSG069：不再生成 current/*.yml 十子文件 —— 全部字段落 settings.yml 单文件
+        // DSG070：不再生成 current/*.yml 十子文件 —— 全部字段落 settings.yml 单文件
     }
 
     /// <summary>
@@ -168,7 +168,7 @@ public static class SettingsLoader {
             ?? new SettingsJson();
 
         await WriteMinimalSettingsJsonAsync(fs, baseDir, fullSettings, cancellationToken).ConfigureAwait(false);
-        // DSG069：不再生成 current/*.yml 十子文件 —— 全部字段落 settings.yml 单文件
+        // DSG070：不再生成 current/*.yml 十子文件 —— 全部字段落 settings.yml 单文件
     }
 
     private static async Task WriteMinimalSettingsJsonAsync(
@@ -187,7 +187,7 @@ public static class SettingsLoader {
     /// 文件不存在或解析失败时返回 null（Hub 模式下配置由 Hub 服务端管理）
     /// </summary>
     public static async Task<SettingsJson?> LoadUserSettingsAsync(IFileSystem fs, CancellationToken cancellationToken = default, ILogger? logger = null) {
-        // DSG069：读用户配置前先跑版本化迁移（v2 把 current/*.yml + global.yml 折回 settings.yml 单文件）。
+        // DSG070：读用户配置前先跑版本化迁移（v2 把 current/*.yml + global.yml 折回 settings.yml 单文件）。
         // 放在这里而不是只挂在 ConfigurationService：headless `jcc -p` 不解析配置服务，也必须收敛到单文件。
         // 迁移自身幂等且带版本标记，已是最新时只多一次标记文件读取。
         await ConfigMigrationRunner.RunAsync(fs, logger, cancellationToken).ConfigureAwait(false);

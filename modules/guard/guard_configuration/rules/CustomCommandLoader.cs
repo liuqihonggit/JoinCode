@@ -9,7 +9,7 @@ public sealed partial class CustomCommandLoader {
 
     private static readonly string[] ProjectCommandDirs = new[] {
         // 项目级目录固定 .jcc（ProjectConfigFolderName）；AppDataFolder 可被 JCC_APP_DATA_FOLDER 设成绝对路径，
-        // 拼进项目根会扫描到用户数据目录（DSG069 根解析统一）
+        // 拼进项目根会扫描到用户数据目录（DSG070 根解析统一）
         Path.Combine(AppDataConstants.Paths.ProjectConfigFolderName, AppDataConstants.CommandsFolderName),
         Path.Combine(".trae", "commands"),
         Path.Combine(".claude", "commands"),

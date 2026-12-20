@@ -40,14 +40,14 @@ public sealed class ConfigToolPromptTests {
         var detailed = DetailedDescription();
 
         foreach (var (key, setting) in ConfigKeyRegistry.All.Where(kv => kv.Value.Advanced))
-            detailed.Should().NotContain($"- {key}:", $"{key} 是高级键（DSG069），不摆到模型默认清单里");
+            detailed.Should().NotContain($"- {key}:", $"{key} 是高级键（DSG070），不摆到模型默认清单里");
     }
 
     [Fact]
     public void DetailedDescription_RemovedDeadKeysNeverComeBack() {
         var detailed = DetailedDescription();
         foreach (var dead in new[] { "preferredNotifChannel", "terminalProgressBarEnabled", "todoFeatureEnabled", "teammateMode" })
-            ConfigKeyRegistry.IsSupported(dead).Should().BeFalse($"{dead} 零消费方，DSG069 已移除");
+            ConfigKeyRegistry.IsSupported(dead).Should().BeFalse($"{dead} 零消费方，DSG070 已移除");
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class ConfigToolPromptTests {
     public void DetailedDescription_PointsToSingleSettingsFile() {
         var detailed = DetailedDescription();
 
-        // DSG069：所有键统一落 ~/.jcc/settings.yml；不再出现 global.yml / 项目 settings.yml 两套误导文案
+        // DSG070：所有键统一落 ~/.jcc/settings.yml；不再出现 global.yml / 项目 settings.yml 两套误导文案
         detailed.Should().Contain("settings.yml");
         detailed.Should().NotContain("global.yml");
         detailed.Should().Contain("- theme");

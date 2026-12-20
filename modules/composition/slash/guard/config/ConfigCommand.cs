@@ -97,7 +97,7 @@ public sealed class ConfigCommand : ChatCommandBase {
     }
 
     /// <summary>
-    /// /config where &lt;key&gt; —— 直接回答「这个键到底在哪个文件的哪个字段」（DSG069 扩展诱导）。
+    /// /config where &lt;key&gt; —— 直接回答「这个键到底在哪个文件的哪个字段」（DSG070 扩展诱导）。
     /// </summary>
     /// <param name="args">命令参数（args[1] 为键名）。</param>
     private static void WhereConfigAsync(string[] args) {
@@ -235,13 +235,13 @@ public sealed class ConfigCommand : ChatCommandBase {
         return true;
     }
 
-    /// <summary>未知供应商值的扩展诱导（DSG069：新增供应商是目录扩展，不改配置键）。</summary>
+    /// <summary>未知供应商值的扩展诱导（DSG070：新增供应商是目录扩展，不改配置键）。</summary>
     private static void PrintProviderExtensionHint() {
         if (ExtensionPointRegistry.Get("llm-provider") is not { } point) return;
         TerminalHelper.WriteLine($"  新增供应商：在 {ExtensionPointRegistry.DisplayPath(point)} 新建 config.yml（目录扩展，不需要改配置键）");
     }
 
-    /// <summary>outputStyle 非法值时的扩展诱导（DSG069：自定义风格放 output-styles/ 目录）。</summary>
+    /// <summary>outputStyle 非法值时的扩展诱导（DSG070：自定义风格放 output-styles/ 目录）。</summary>
     private static void PrintOutputStyleExtensionHint(string key) {
         if (key != ConfigKeys.OutputStyle) return;
         if (ExtensionPointRegistry.Get("output-styles") is not { } point) return;

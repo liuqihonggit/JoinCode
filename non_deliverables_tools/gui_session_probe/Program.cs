@@ -1,12 +1,12 @@
 // 探针：真启动一次 GUI/TUI 引擎会话，验证 gui profile 的模块装配路径能跑通，
-// 并验证该会话自己解析出的 IConfigurationService 对 theme 的读写落在 settings.yml 单文件（DSG069）。
+// 并验证该会话自己解析出的 IConfigurationService 对 theme 的读写落在 settings.yml 单文件（DSG070）。
 //
 // 背景：
 //  1) gui 装配路径此前是「手写 YAML 解析 + 手写 switch 映射」，与 CLI 走的生成器是两套实现，
 //     且从未被真机启动过 —— 拼错模块名只会在运行时抛异常。现在由 GuiModuleCatalog 生成，
 //     本探针负责证明「生成出来的那份确实能装起来」。
 //  2) 主题存储源分裂（TASK089）：GUI 曾读 settings.json，而 config 工具读 global.json。
-//     DSG069 起所有键统一落 settings.yml 的 current.*（不再写 global.yml）——
+//     DSG070 起所有键统一落 settings.yml 的 current.*（不再写 global.yml）——
 //     这里用 GUI 会话自己解析出的服务实例读写一次，必须与 settings.yml 里的值一致，且不再写第二处。
 //
 // 用法:

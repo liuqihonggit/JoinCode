@@ -499,7 +499,7 @@ public class SettingsLoaderTests : IDisposable {
         await SettingsLoader.BuildDefaultConfigTreeAsync(_fs, baseDir, CancellationToken.None);
 
         var currentDir = Path.Combine(baseDir, "current");
-        _fs.DirectoryExists(currentDir).Should().BeFalse("DSG069：不再生成 current/ 十子文件，配置统一落 settings 单文件");
+        _fs.DirectoryExists(currentDir).Should().BeFalse("DSG070：不再生成 current/ 十子文件，配置统一落 settings 单文件");
         _fs.FileExists(Path.Combine(baseDir, AppDataConstants.SettingsFileName)).Should().BeTrue("settings 主文件应存在");
     }
 
@@ -573,7 +573,7 @@ public class SettingsLoaderTests : IDisposable {
         _fs.FileExists(settingsPath).Should().BeTrue("settings 主文件应存在");
 
         var currentDir = Path.Combine(baseDir, "current");
-        _fs.DirectoryExists(currentDir).Should().BeFalse("DSG069：不再生成 current/ 十子文件");
+        _fs.DirectoryExists(currentDir).Should().BeFalse("DSG070：不再生成 current/ 十子文件");
     }
 
     [Fact]

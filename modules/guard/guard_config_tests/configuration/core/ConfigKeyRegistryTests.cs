@@ -121,7 +121,7 @@ public sealed class ConfigKeyRegistryTests {
 
     [Fact]
     public void PublicAndAdvancedTiers_AreSplit() {
-        // DSG069：公开档只保留日常会改的键，其余降为高级（仍可 get/set，但不出现在默认清单/提示词）
+        // DSG070：公开档只保留日常会改的键，其余降为高级（仍可 get/set，但不出现在默认清单/提示词）
         ConfigKeyRegistry.PublicKeys.Should().HaveCount(16);
         ConfigKeyRegistry.IsPublic(ConfigKeys.Theme).Should().BeTrue();
         ConfigKeyRegistry.IsPublic(ConfigKeys.Profile).Should().BeTrue();
@@ -136,7 +136,7 @@ public sealed class ConfigKeyRegistryTests {
 
     [Fact]
     public void EveryKey_StoredInSingleUserSettingsFile() {
-        // DSG069：取消 global.yml 第二存储源，所有键统一落 settings.yml
+        // DSG070：取消 global.yml 第二存储源，所有键统一落 settings.yml
         ConfigKeyRegistry.All.Values.Should().OnlyContain(s => s.Source == SettingSource.UserSettings);
     }
 

@@ -1,7 +1,7 @@
 namespace JoinCode.Abstractions.Configuration.Settings;
 
 /// <summary>
-/// 扩展点定义 —— 一个「扩展能力需求」对应唯一约定目录/文件 + 一段诱导文案（DSG069）。
+/// 扩展点定义 —— 一个「扩展能力需求」对应唯一约定目录/文件 + 一段诱导文案（DSG070）。
 /// <para><b>为什么单独有这张表</b>：以前的扩展能力一半靠目录约定（rules/commands/output-styles）、
 /// 一半靠往 settings.yml 加键（mcpServers / outputStyle / 主题…），用户和模型都分不清
 /// 「新增一条规则该改哪个配置键」。现在约定：<b>扩展点不新增配置键</b>，
@@ -31,7 +31,7 @@ public sealed class ExtensionPoint {
 }
 
 /// <summary>
-/// 扩展点唯一清单 —— 系统提示词、配置帮助与错误提示里的「去哪个目录哪个文件」都从这张表生成（DSG069）。
+/// 扩展点唯一清单 —— 系统提示词、配置帮助与错误提示里的「去哪个目录哪个文件」都从这张表生成（DSG070）。
 /// </summary>
 public static class ExtensionPointRegistry {
     /// <summary>全部扩展点（顺序即提示词展示顺序）。</summary>

@@ -713,16 +713,24 @@ def render_prompt_index(out_root: Path) -> tuple[str, list[str], list[str]]:
             m.group(1).strip().strip('"').strip("'")
             for m in re.finditer(r"^  - id:\s*(.+)$", text, re.M)
         ]
+        tier_match = re.search(r"^tier:\s*(\S+)", text, re.M)
+        tier = tier_match.group(1) if tier_match else "secondary"
+        tools_pairs = re.findall(r"^  - id:\s*(.+?)\n    mode:\s*(\S+)\s*$", text, re.M)
+        host_tool_ids = [item.strip().strip('"').strip("'") for item, mode in tools_pairs if mode == "host"]
         tool_id_list = ", ".join('"' + item.replace(chr(92), chr(92) * 2).replace(chr(34), chr(92) + chr(34)) + '"'
                                 for item in tool_ids)
+        host_id_list = ", ".join('"' + item.replace(chr(92), chr(92) * 2).replace(chr(34), chr(92) + chr(34)) + '"'
+                                 for item in host_tool_ids)
         blocks.extend([
             f"  - id: {gid}",
+            f"    tier: {tier}",
             f"    exe: {exe.removesuffix('.exe')}",
             f"    tools: {scalar('tool_count') or 0}",
             f"    local: {len(re.findall(r'^    mode: local$', text, re.M))}",
             f"    delegate: {len(re.findall(r'^    mode: delegate$', text, re.M))}",
             f"    blurb: \"{blurb.replace(chr(34), chr(92) + chr(34))}\"",
             f"    tool_ids: [{tool_id_list}]",
+            f"    host_tool_ids: [{host_id_list}]",
         ])
         seen.append(gid)
 

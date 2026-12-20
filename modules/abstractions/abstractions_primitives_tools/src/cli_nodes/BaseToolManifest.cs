@@ -8,6 +8,9 @@ public sealed record BaseToolManifest {
     /// <summary>清单格式版本。</summary>
     public string Version { get; init; } = "1";
 
+    /// <summary>清单层级（DSG068）：base.yaml 固定 <c>primary</c>。</summary>
+    public string Tier { get; init; } = "primary";
+
     /// <summary>基础工具列表 — 这是首轮请求 tools 字段的唯一来源。</summary>
     public CliToolDescriptor[] Tools { get; init; } = [];
 }

@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（20 项）
+# flags：布尔安全开关（23 项）
 schema_version: 1
 
 flags:
@@ -158,3 +158,10 @@ flags:
     fail_safe: true
     group: behavior
     description: CI 失败时自动并行落盘失败 job 完整日志并提示 AI 读取（DSG066 P8：gh_run_wait / gh_run_watch / gh_pr_wait；关闭退回只给内联摘录）
+  - key: ToolExposureOverride
+    env: JCC_TOOL_EXPOSURE_OVERRIDE
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 工具暴露 override 与首轮 CLI 组列表生效（DSG068 D7：关闭后无视 tool_exposure.yaml 的 overrides 与 first_prompt.cli_groups，按 tiers 默认值回退到首轮恒 4 个一级工具）

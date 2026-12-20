@@ -9,6 +9,9 @@ public sealed record CliGroupEntry {
     /// <summary>分组 ID，与 <c>node.yaml</c> / <c>jcc tool call</c> 的组名一致。</summary>
     public required string Id { get; init; }
 
+    /// <summary>分组层级（DSG068）：与 node.yaml 根 <c>tier</c> 同源（github=plugin，其余=secondary）。</summary>
+    public ToolTier Tier { get; init; } = ToolTier.Secondary;
+
     /// <summary>可执行文件名（不含 <c>.exe</c>），如 <c>jcc-tool-file</c>。</summary>
     public required string Exe { get; init; }
 
@@ -32,6 +35,9 @@ public sealed record CliGroupEntry {
     /// <para>由生成器从 node.yaml 现算，禁止手写；为空表示索引未携带（视为整组可见）。</para>
     /// </summary>
     public IReadOnlyList<string> ToolIds { get; init; } = [];
+
+    /// <summary>组内 <c>mode: host</c> 成员 id（升 mcp 仅限这些成员，DSG068 D5）。</summary>
+    public IReadOnlyList<string> HostToolIds { get; init; } = [];
 }
 
 /// <summary>

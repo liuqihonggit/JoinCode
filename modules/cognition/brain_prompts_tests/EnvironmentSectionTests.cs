@@ -15,6 +15,21 @@ public sealed class EnvironmentSectionTests {
     }
 
     [Fact]
+    public async Task DefaultProvider_BindsSnapshot_EnvironmentSectionRenders() {
+        var fs = new Testing.Common.Services.InMemoryFileSystem();
+        fs.SetCurrentDirectory("/test/project");
+        PromptConfigSnapshot.Clear();
+        await using var provider = new DefaultSystemPromptProvider(fs, new SystemPromptProviderOptions());
+
+        var section = provider.GetSections().Single(s => s.Name == "environment");
+        var content = await section.ComputeValueTaskAsync();
+
+        content.Should().NotBeNullOrWhiteSpace("provider 绑定配置快照后环境段应渲染真实内容");
+        content.Should().Contain("工作目录");
+        content.Should().Contain("/test/project");
+    }
+
+    [Fact]
     public void GetContent_ShouldContainDateBeforeWorkingDirectory() {
         var fs = new Testing.Common.Services.InMemoryFileSystem();
         fs.SetCurrentDirectory("/test/project");

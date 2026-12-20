@@ -55,6 +55,9 @@ public sealed class EnvironmentInboxTests {
         RuntimeEventRules.Default.RoundZero.ToolTimeoutMs.Should().BePositive();
         RuntimeEventRules.Default.RoundZero.InstallMode.Should().Be(RuntimeRoundZeroConfig.InstallModeRecommend);
         RuntimeEventRules.Default.RoundZero.InstallTimeoutMs.Should().BePositive();
+        RuntimeEventRules.Default.RoundZero.UniversalRecommendTools.Should().Contain("python");
+        RuntimeEventRules.Default.RoundZero.ProjectMarkers.Should().ContainKey("node");
+        RuntimeEventRules.Default.RoundZero.ProjectMarkers["node"].Should().Contain("package.json");
         RuntimeEventRules.Default.Categories.Should().ContainKeys("git", "file", "system");
         var urgent = RuntimeEventRules.Default.DeliveryLevels["urgent"];
         urgent.HasTrigger(RuntimeDeliveryTrigger.EveryStep).Should().BeTrue();

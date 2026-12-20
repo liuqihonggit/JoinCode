@@ -159,15 +159,11 @@ public sealed class EnvironmentPerceptionSourceTests {
         var log = CreateLog(out _, "env-src-round0-wiring");
         var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
         var observes = 0;
-        var probes = 0;
         var source = new EnvironmentPerceptionSource(
             log, Infrastructure.Diagnostics.RuntimeEventRules.Default,
             initialConflicts: null, clock: () => now, todoGeneration: () => 0L,
             workingDirectory: "/fake/repo",
-            roundZeroProbe: _ => {
-                probes++;
-                return Task.FromResult(new Infrastructure.Diagnostics.EnvironmentRoundZeroResult { Conflicts = [SampleConflict()] });
-            },
+            roundZeroResult: new Infrastructure.Diagnostics.EnvironmentRoundZeroResult { Conflicts = [SampleConflict()] },
             observe: _ => observes++);
 
         var first = await source.CollectAsync();
@@ -176,11 +172,32 @@ public sealed class EnvironmentPerceptionSourceTests {
             && evt.Text.Contains("<bootstrap_conflict", StringComparison.Ordinal), "0 轮捕获经 round_zero 触发原语投递");
         source.RoundZeroState.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Delivered);
         observes.Should().Be(1);
-        probes.Should().Be(1);
 
         (await source.CollectAsync()).Events.Should().BeEmpty();
         observes.Should().Be(2, "每次 ReAct 迭代步首都会做一次轻量快照观测");
-        probes.Should().Be(1, "第 0 轮环境捕获只执行一次");
+    }
+
+    [Fact]
+    public async Task RoundZeroFacts_NoActionableRecommendations_ProducesNoPerceptionMessage() {
+        var log = CreateLog(out _, "env-src-round0-noop");
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var source = new EnvironmentPerceptionSource(
+            log, Infrastructure.Diagnostics.RuntimeEventRules.Default,
+            initialConflicts: [], clock: () => now, todoGeneration: () => 0L,
+            workingDirectory: "/fake/repo",
+            roundZeroResult: new Infrastructure.Diagnostics.EnvironmentRoundZeroResult {
+                Facts = [
+                    new() { Name = "python", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = true, Version = "3.12.4", RecommendedForProject = true, RecommendationReason = "通用" },
+                    new() { Name = "node", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = false, InstallCommand = "winget install -e --id OpenJS.NodeJS.LTS" },
+                    new() { Name = "AGENTS.md", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.InstructionFile, Present = true },
+                ],
+            },
+            observe: _ => { });
+
+        var first = await source.CollectAsync();
+
+        first.Events.Should().BeEmpty("已安装工具与已加载规则已在首次系统提示词中，没有可执行建议时零注入以节省 token");
+        source.RoundZeroState.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Delivered);
     }
 
     [Fact]
@@ -191,27 +208,31 @@ public sealed class EnvironmentPerceptionSourceTests {
             log, Infrastructure.Diagnostics.RuntimeEventRules.Default,
             initialConflicts: [], clock: () => now, todoGeneration: () => 0L,
             workingDirectory: "/fake/repo",
-            roundZeroProbe: _ => Task.FromResult(new Infrastructure.Diagnostics.EnvironmentRoundZeroResult {
+            roundZeroResult: new Infrastructure.Diagnostics.EnvironmentRoundZeroResult {
                 Facts = [
-                    new() { Name = "python", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = true, Version = "3.12.4", Detail = "python" },
+                    new() { Name = "python", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = true, Version = "3.12.4", Detail = "python", RecommendedForProject = true, RecommendationReason = "通用" },
                     new() { Name = "powershell", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = true, Version = "7.4.6", Detail = "pwsh" },
-                    new() { Name = "node", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = false, InstallCommand = "winget install -e --id OpenJS.NodeJS.LTS" },
+                    new() {
+                        Name = "node", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = false,
+                        InstallCommand = "winget install -e --id OpenJS.NodeJS.LTS",
+                        RecommendedForProject = true, RecommendationReason = "package.json",
+                    },
                     new() { Name = "AGENTS.md", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.InstructionFile, Present = true, Detail = "/fake/repo/AGENTS.md" },
                     new() { Name = "CLAUDE.md", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.InstructionFile, Present = false },
                 ],
-            }),
+            },
             observe: _ => { });
 
         var first = await source.CollectAsync();
 
         var card = first.Events.Should().ContainSingle(evt => evt.Severity == PerceptionEventSeverity.MustNotify).Subject;
         card.Text.Should().StartWith("<environment_round_zero");
-        card.Text.Should().Contain("python=3.12.4");
-        card.Text.Should().Contain("powershell=7.4.6(pwsh)");
-        card.Text.Should().Contain("node=未安装[安装: winget install -e --id OpenJS.NodeJS.LTS]");
-        card.Text.Should().Contain("AGENTS.md=有");
-        card.Text.Should().Contain("CLAUDE.md=无");
-        card.Text.Should().Contain("先读并遵循 AGENTS.md");
+        card.Text.Should().Contain("node(package.json)=未安装[安装: winget install -e --id OpenJS.NodeJS.LTS]");
+        card.Text.Should().Contain("勿直接调用缺失工具");
+        card.Text.Should().NotContain("python=", "已安装工具版本已在首次系统提示词 EnvironmentSection 中，不重复注入");
+        card.Text.Should().NotContain("powershell=");
+        card.Text.Should().NotContain("AGENTS.md=", "已加载的项目规则不再重复");
+        card.Text.Should().NotContain("CLAUDE.md=");
         source.RoundZeroState.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Delivered);
     }
 
@@ -232,20 +253,21 @@ public sealed class EnvironmentPerceptionSourceTests {
         var log = CreateLog(out _, "env-src-round0-install-off");
         var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
         var source = new EnvironmentPerceptionSource(
-            log, rules, initialConflicts: [], clock: () => now, todoGeneration: () => 0L,
+            log, rules,             initialConflicts: [], clock: () => now, todoGeneration: () => 0L,
             workingDirectory: "/fake/repo",
-            roundZeroProbe: _ => Task.FromResult(new Infrastructure.Diagnostics.EnvironmentRoundZeroResult {
+            roundZeroResult: new Infrastructure.Diagnostics.EnvironmentRoundZeroResult {
                 Facts = [new() {
                     Name = "node", Kind = Infrastructure.Diagnostics.EnvironmentFactKind.Tool, Present = false,
                     InstallCommand = "winget install -e --id OpenJS.NodeJS.LTS",
+                    RecommendedForProject = true, RecommendationReason = "package.json",
                 }],
-            }),
+            },
             observe: _ => { });
 
         var first = await source.CollectAsync();
 
         var card = first.Events.Should().ContainSingle().Subject;
-        card.Text.Should().Contain("node=未安装");
+        card.Text.Should().Contain("node(package.json)=未安装");
         card.Text.Should().NotContain("[安装:");
         card.Text.Should().NotContain("winget");
     }

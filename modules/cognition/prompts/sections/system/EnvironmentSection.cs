@@ -69,9 +69,13 @@ public static class EnvironmentSection {
         var facts = Infrastructure.Diagnostics.EnvironmentRoundZeroProbe.Default.ProbeToolsSync(
             Infrastructure.Diagnostics.EnvironmentRoundZeroProbe.DevToolList, timeoutMs);
         var tools = new List<string>();
+        string? pythonVersion = null;
         foreach (var fact in facts) {
             if (!fact.Present) continue;
             if (fact.Name == "powershell" && !RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) continue;
+            if (fact.Name == "python") pythonVersion = fact.Version;
+            // python3 与 python 同版本时不重复列出，节省首轮提示词 token
+            if (fact.Name == "python3" && string.Equals(pythonVersion, fact.Version, StringComparison.Ordinal)) continue;
             tools.Add(Infrastructure.Diagnostics.EnvironmentRoundZeroProbe.FormatDisplayLine(fact));
         }
         return tools;

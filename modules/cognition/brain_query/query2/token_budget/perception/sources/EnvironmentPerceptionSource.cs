@@ -11,12 +11,10 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
 
     private readonly EnvironmentEventLog _log;
     private readonly RuntimeEventRules _rules;
-    private readonly IReadOnlyList<EnvironmentConflict> _initialConflicts;
-    private readonly bool _hasInjectedConflicts;
+    private readonly EnvironmentRoundZeroResult _roundZeroResult;
     private readonly Func<DateTimeOffset> _clock;
     private readonly Func<long> _todoGeneration;
     private readonly string? _workingDirectory;
-    private readonly Func<CancellationToken, Task<EnvironmentRoundZeroResult>>? _roundZeroProbe;
     private readonly Action<string>? _observe;
     private readonly EnvironmentRoundZeroMachine _roundZeroMachine = new();
     private static readonly int MaxSeenIds = RuntimeEventSettings.MaxSeenEventIds;
@@ -39,16 +37,14 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         Func<DateTimeOffset>? clock = null,
         Func<long>? todoGeneration = null,
         string? workingDirectory = null,
-        Func<CancellationToken, Task<EnvironmentRoundZeroResult>>? roundZeroProbe = null,
+        EnvironmentRoundZeroResult? roundZeroResult = null,
         Action<string>? observe = null) {
         _log = log ?? throw new ArgumentNullException(nameof(log));
         _rules = rules ?? throw new ArgumentNullException(nameof(rules));
-        _hasInjectedConflicts = initialConflicts is not null;
-        _initialConflicts = initialConflicts ?? [];
+        _roundZeroResult = roundZeroResult ?? new EnvironmentRoundZeroResult { Conflicts = initialConflicts ?? [] };
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         _todoGeneration = todoGeneration ?? (() => EnvironmentPerceptionSignals.TodoGeneration);
         _workingDirectory = workingDirectory;
-        _roundZeroProbe = roundZeroProbe;
         _observe = observe;
         _offset = SafeOffset();
         _generation = _log.ReadGeneration();
@@ -75,7 +71,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
     public void FlushForEnd() => _forceFlush = true;
 
     /// <inheritdoc />
-    public async Task<PerceptionSourceResult> CollectAsync(CancellationToken cancellationToken = default) {
+    public Task<PerceptionSourceResult> CollectAsync(CancellationToken cancellationToken = default) {
         cancellationToken.ThrowIfCancellationRequested();
         try {
             var now = _clock();
@@ -84,20 +80,11 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
             ObserveWorkingDirectory();
             if (_firstCollect) {
                 _firstCollect = false;
-                // 0 轮 = 捕获环境：工具版本/指令文件预检 + Git 冲突探测 → 生成首轮引导推荐 → round_zero 触发经投递状态机注入
+                // 0 轮 = 捕获环境结果已由 QueryEngine 在感知源 300ms 超时预算之外完成（工具版本/指令文件预检 + Git 冲突探测），
+                // 这里驱动第 0 轮生命周期状态机 → 生成可执行推荐 → round_zero 触发经投递状态机注入
                 _roundZeroMachine.Begin();
-                EnvironmentRoundZeroResult captured;
-                var degraded = false;
-                try {
-                    captured = await CaptureRoundZeroAsync(cancellationToken).ConfigureAwait(false);
-                } catch (OperationCanceledException) {
-                    throw;
-                } catch (Exception ex) {
-                    degraded = true;
-                    captured = new EnvironmentRoundZeroResult();
-                    Diag.WriteLine($"[PERCEPTION-ENV] round0 capture degraded: {ex.GetType().Name}: {ex.Message}");
-                }
-                _roundZeroMachine.CompleteCapture(captured, degraded);
+                var captured = _roundZeroResult;
+                _roundZeroMachine.CompleteCapture(captured, degraded: false);
                 var recommendationCount = EnqueueRoundZero(captured, now);
                 _roundZeroMachine.SetRecommendations(recommendationCount);
                 DeliverFromMachines(now, roundAdvanced: false, commitArrived: false, roundZero: true, flush: false, events);
@@ -111,12 +98,12 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
             if (flush) _forceFlush = false;
             DeliverFromMachines(now, roundAdvanced, commitArrived, roundZero: false, flush, events);
             _lastTodoGeneration = todoGen;
-            return new PerceptionSourceResult { Events = events };
+            return Task.FromResult(new PerceptionSourceResult { Events = events });
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
             Diag.WriteLine($"[PERCEPTION-ENV] collect failed: {ex.GetType().Name}: {ex.Message}");
-            return PerceptionSourceResult.UnavailableResult;
+            return Task.FromResult(PerceptionSourceResult.UnavailableResult);
         }
     }
 
@@ -131,14 +118,6 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         } catch (Exception ex) {
             Diag.WriteLine($"[PERCEPTION-ENV] observe failed: {ex.GetType().Name}: {ex.Message}");
         }
-    }
-
-    private async Task<EnvironmentRoundZeroResult> CaptureRoundZeroAsync(CancellationToken cancellationToken) {
-        if (_roundZeroProbe is not null)
-            return await _roundZeroProbe(cancellationToken).ConfigureAwait(false);
-        return new EnvironmentRoundZeroResult {
-            Conflicts = _hasInjectedConflicts ? _initialConflicts : [],
-        };
     }
 
     private void DeliverFromMachines(

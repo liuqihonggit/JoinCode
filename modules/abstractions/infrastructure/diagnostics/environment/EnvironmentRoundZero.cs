@@ -31,6 +31,12 @@ public sealed record EnvironmentFact {
 
     /// <summary>已启动后台自动安装时的工具任务句柄（全后台架构 tooltask id）。</summary>
     public string? InstallTaskId { get; init; }
+
+    /// <summary>是否属于当前项目的推荐依赖（命中项目标记）或通用推荐工具（如 python）。</summary>
+    public bool RecommendedForProject { get; init; }
+
+    /// <summary>推荐原因（命中的项目标记文件名 / "通用"）。</summary>
+    public string? RecommendationReason { get; init; }
 }
 
 /// <summary>第 0 轮环境捕获结果（DSG074）— 预检事实 + Git 跨分支冲突。</summary>
@@ -164,51 +170,47 @@ public static class EnvironmentInstallCatalog {
 public static class EnvironmentRoundZeroFormatter {
     private const string CloseTag = "</environment_round_zero>";
 
-    /// <summary>渲染环境预检卡；无事实返回空串；超长时保留尾部闭合标签。</summary>
+    /// <summary>
+    /// 渲染第 0 轮引导卡 — 只输出可执行建议：缺失且被项目/通用推荐的工具 + 全部项目规则文件缺失时才提示创建；
+    /// 已安装工具版本与已加载的项目规则已在首次系统提示词 EnvironmentSection/ProjectRulesSection 中，
+    /// 这里不重复列出；没有任何可执行建议时返回空串（零 token 注入）。
+    /// </summary>
     public static string Format(IReadOnlyList<EnvironmentFact> facts, int maxChars = 560) {
         if (facts is null || facts.Count == 0) return string.Empty;
-        var parts = new List<string>(facts.Count);
-        var presentFiles = new List<string>();
-        var presentTools = new List<string>();
+        var parts = new List<string>();
         var missingTools = new List<string>();
+        var presentFiles = 0;
+        var missingFiles = new List<string>();
         foreach (var fact in facts) {
-            if (fact.Kind == EnvironmentFactKind.Tool) AppendToolPart(fact, parts, presentTools, missingTools);
-            else AppendFilePart(fact, parts, presentFiles);
+            if (fact.Kind == EnvironmentFactKind.Tool) {
+                AppendToolPart(fact, parts, missingTools);
+                continue;
+            }
+            if (fact.Present) presentFiles++;
+            else missingFiles.Add(fact.Name);
         }
-        var body = $"{string.Join("; ", parts)}｜建议: {BuildAdvice(presentFiles, presentTools, missingTools)}";
+        var needRuleHint = presentFiles == 0 && missingFiles.Count > 0;
+        if (needRuleHint) parts.Add($"无项目规则({string.Join("/", missingFiles)})");
+        if (parts.Count == 0) return string.Empty;
+        var body = $"{string.Join("; ", parts)}｜建议: {BuildAdvice(missingTools, needRuleHint, missingFiles)}";
         var xml = $"<environment_round_zero ignorable=\"true\">{Escape(body)}{CloseTag}";
         return TruncateXml(xml, maxChars);
     }
 
-    private static void AppendToolPart(EnvironmentFact fact, List<string> parts, List<string> presentTools, List<string> missingTools) {
-        if (fact.Present) {
-            var value = string.IsNullOrWhiteSpace(fact.Version) ? "可用" : fact.Version;
-            var detail = !string.IsNullOrWhiteSpace(fact.Detail)
-                && !string.Equals(fact.Detail, fact.Name, StringComparison.OrdinalIgnoreCase)
-                ? $"({fact.Detail})"
-                : string.Empty;
-            parts.Add($"{fact.Name}={value}{detail}");
-            presentTools.Add(fact.Name);
-            return;
-        }
+    private static void AppendToolPart(EnvironmentFact fact, List<string> parts, List<string> missingTools) {
+        if (fact.Present || !fact.RecommendedForProject) return;
+        var reason = string.IsNullOrWhiteSpace(fact.RecommendationReason) ? string.Empty : $"({fact.RecommendationReason})";
         var extra = string.Empty;
         if (!string.IsNullOrWhiteSpace(fact.InstallTaskId)) extra = $"(后台安装中 {fact.InstallTaskId})";
         else if (!string.IsNullOrWhiteSpace(fact.InstallCommand)) extra = $"[安装: {fact.InstallCommand}]";
-        parts.Add($"{fact.Name}=未安装{extra}");
+        parts.Add($"{fact.Name}{reason}=未安装{extra}");
         missingTools.Add(fact.Name);
     }
 
-    private static void AppendFilePart(EnvironmentFact fact, List<string> parts, List<string> presentFiles) {
-        parts.Add($"{fact.Name}={(fact.Present ? "有" : "无")}");
-        if (fact.Present) presentFiles.Add(fact.Name);
-    }
-
-    private static string BuildAdvice(List<string> presentFiles, List<string> presentTools, List<string> missingTools) {
+    private static string BuildAdvice(List<string> missingTools, bool needRuleHint, List<string> missingFiles) {
         var advice = new List<string>();
-        if (presentFiles.Count > 0) advice.Add($"先读并遵循 {string.Join("/", presentFiles)}");
-        if (missingTools.Count > 0) advice.Add($"未安装: {string.Join("/", missingTools)}（勿直接调用，按推荐安装或等待后台任务）");
-        if (advice.Count == 0 && presentTools.Count > 0) advice.Add($"已检测到可用工具 {string.Join("/", presentTools)}");
-        if (advice.Count == 0) advice.Add("先确认可用工具再执行命令");
+        if (missingTools.Count > 0) advice.Add("勿直接调用缺失工具，可先安装或等待后台任务");
+        if (needRuleHint) advice.Add($"建议创建 {string.Join("/", missingFiles)} 记录项目约定");
         return string.Join("；", advice);
     }
 
@@ -283,19 +285,56 @@ public sealed class EnvironmentRoundZeroProbe {
     /// <summary>清空工具探测缓存（后台安装完成后调用，让下一次探测拿到新版本）。</summary>
     public void InvalidateToolCache() => _toolCache.Clear();
 
-    /// <summary>按配置探测指定工作目录的工具版本与项目指令文件。</summary>
+    /// <summary>按配置探测指定工作目录的工具版本与项目指令文件，并按项目标记/通用推荐标注推荐工具。</summary>
     public async Task<IReadOnlyList<EnvironmentFact>> ProbeAsync(
         string? workingDirectory, RuntimeRoundZeroConfig config, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(config);
+        var cwd = string.IsNullOrWhiteSpace(workingDirectory) ? _fs.GetCurrentDirectory() : workingDirectory;
         var facts = new List<EnvironmentFact>();
-        if (config.Tools.Count > 0)
-            facts.AddRange(await GetToolFactsAsync(config.Tools, config.ToolTimeoutMs, cancellationToken).ConfigureAwait(false));
-        if (config.InstructionFiles.Count > 0) {
-            var cwd = string.IsNullOrWhiteSpace(workingDirectory) ? _fs.GetCurrentDirectory() : workingDirectory;
-            foreach (var file in config.InstructionFiles)
-                facts.Add(ProbeInstructionFile(cwd, file));
+        if (config.Tools.Count > 0) {
+            var toolFacts = await GetToolFactsAsync(config.Tools, config.ToolTimeoutMs, cancellationToken).ConfigureAwait(false);
+            var matches = DetectProjectMatches(cwd, config);
+            foreach (var fact in toolFacts)
+                facts.Add(ApplyProjectRecommendation(fact, config, matches));
         }
+        foreach (var file in config.InstructionFiles)
+            facts.Add(ProbeInstructionFile(cwd, file));
         return facts;
+    }
+
+    private Dictionary<string, string> DetectProjectMatches(string cwd, RuntimeRoundZeroConfig config) {
+        var matches = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in config.ProjectMarkers) {
+            foreach (var marker in pair.Value) {
+                if (!MarkerExists(cwd, marker)) continue;
+                matches[pair.Key] = marker;
+                break;
+            }
+        }
+        return matches;
+    }
+
+    private bool MarkerExists(string cwd, string marker) {
+        try {
+            if (marker.Contains('*') || marker.Contains('?'))
+                return _fs.EnumerateFiles(cwd, marker, SearchOption.TopDirectoryOnly).Any();
+            return _fs.FileExists(Path.Combine(cwd, marker));
+        } catch (Exception ex) {
+            Diag.WriteLine($"[ROUND0-PROBE] marker check failed {marker}: {ex.GetType().Name}: {ex.Message}");
+            return false;
+        }
+    }
+
+    private static EnvironmentFact ApplyProjectRecommendation(
+        EnvironmentFact fact, RuntimeRoundZeroConfig config, IReadOnlyDictionary<string, string> matches) {
+        if (fact.Kind != EnvironmentFactKind.Tool) return fact;
+        for (var i = 0; i < config.UniversalRecommendTools.Count; i++) {
+            if (string.Equals(config.UniversalRecommendTools[i], fact.Name, StringComparison.Ordinal))
+                return fact with { RecommendedForProject = true, RecommendationReason = "通用" };
+        }
+        return matches.TryGetValue(fact.Name, out var marker)
+            ? fact with { RecommendedForProject = true, RecommendationReason = marker }
+            : fact with { RecommendedForProject = false, RecommendationReason = null };
     }
 
     /// <summary>同步探测开发工具（供系统提示词 EnvironmentSection 复用同一缓存与解析逻辑）。</summary>

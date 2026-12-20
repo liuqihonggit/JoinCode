@@ -16,6 +16,19 @@ round_zero:
   # 缺失工具安装策略：recommend=首轮推荐安装命令（默认）/ background=交给全后台工具任务自动安装 / off=不建议不安装
   install_mode: recommend
   install_timeout_ms: 600000
+  # 与项目无关的通用推荐（缺失时也会推荐/安装，其余工具只在项目命中标记时才推荐）
+  universal_recommend_tools: [python]
+  # 按项目文件判断真正需要的工具（命中任一文件或 glob 才纳入推荐；避免盲目推荐一长串环境）
+  project_markers:
+    python: [pyproject.toml, requirements.txt, setup.py, Pipfile]
+    powershell: ["*.ps1"]
+    node: [package.json, package-lock.json, pnpm-lock.yaml, yarn.lock, tsconfig.json]
+    dotnet: ["*.csproj", "*.sln", "*.slnx", "global.json"]
+    go: [go.mod]
+    rustc: [Cargo.toml]
+    java: [pom.xml, build.gradle, build.gradle.kts]
+    php: [composer.json]
+    ruby: [Gemfile]
 
 categories:
   git:

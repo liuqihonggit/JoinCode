@@ -1236,3 +1236,29 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - 默认 `install_mode: recommend`（保守安全，自动安装可能修改本机软件环境）；需要全后台自动安装时把 `runtime_events.yml` 的 `round_zero.install_mode` 改为 `background` 并重新编译。Linux `apt-get` 计划标记 `AutoInstallable=false`，即使 background 也只显示推荐命令（避免无提权后台静默失败）。
 - 后台安装依赖 `IToolTaskHost`（存在时启动；独立测试/无宿主环境自动退回推荐命令）；实际安装进程由平台安装器决定是否需要网络/用户交互，失败通过后台任务完成回灌告知会话，不阻塞首轮。
 - 系统提示词 `EnvironmentSection` 仍负责日期/工作目录/平台/编码/工具版本渲染（现与第 0 轮共享探测缓存）；AGENTS.md/CLAUDE.md 正文仍由 `ProjectRulesLoader` 注入 `ProjectRulesSection`，第 0 轮卡仅补充存在性与引导。
+
+## 32. 首轮提示词减 token 手术、项目感知推荐与真机首请求验证（2026-12-21 DSG074 五轮）
+
+### 32.1 问题清单（216–218）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 216 | 首轮提示词信息冗余：`EnvironmentSection` 已渲染开发工具版本、`ProjectRulesSection` 已注入 AGENTS.md/CLAUDE.md 正文，但第 0 轮卡又重复列出全部工具版本与规则文件有无；且实际真机首请求暴露出更严重问题——第 0 轮探测放在 `CollectAsync` 内，工具探测 + Git 冲突扫描超过 `PerceptionSession.SourceTimeoutMs`(300ms)，环境源每轮降级为 `[降级] 感知源 environment 本轮不可用`，第 0 轮引导卡根本没送到模型 | ① 0 轮探测移到 `QueryEngine.AddEnvironmentPerceptionSourceAsync`（在感知源 300ms 超时预算之外 await），结果注入 `EnvironmentPerceptionSource(roundZeroResult)`；首次 `CollectAsync` 仅驱动 `EnvironmentRoundZeroMachine` + 投递状态机。② `EnvironmentRoundZeroFormatter` 只输出可执行建议：跳过已安装工具与已存在规则文件，只列缺失且推荐的工具 + 全部规则文件缺失时的创建建议；无可执行建议返回空串（零注入）。③ `EnvironmentSection.DetectDevTools` 对 python/python3 同版本去重 |
+| 217 | 缺失工具推荐是「一刀切」：配置里探测什么缺了就推荐/自动安装什么，不结合用户项目 | `round_zero` 新增 `universal_recommend_tools: [python]`（通用推荐）与 `project_markers`（工具→项目文件/glob：python→pyproject.toml/requirements.txt/...、node→package.json/...、powershell→*.ps1、dotnet→*.csproj/*.slnx/...、go→go.mod、rustc→Cargo.toml、java→pom.xml/...、php→composer.json、ruby→Gemfile）；`EnvironmentRoundZeroProbe` 扫描工作目录标记并给事实标注 `RecommendedForProject/RecommendationReason`；只有推荐工具才进入卡片与全后台自动安装，其他缺失工具不打扰 |
+| 218 | 缺少真实首请求验证，无法确认环境信息是否冗余/注入是否生效 | 用 OpenAI MockServer + `JCC_DUMP_MESSAGES=1` + `/__control__/requests` 抓真实 `/chat/completions` 请求体，在隔离工作目录与隔离 appdata 下验证三类场景（见 32.2） |
+
+### 32.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 超时隔离 + 去重卡 + 项目感知 | `EnvironmentRoundZeroProbe` / `EnvironmentRoundZeroFormatter` / `QueryEngine` / `EnvironmentPerceptionSource` / `EnvironmentSection` | ✅ | `Build-AllDomains.ps1 -Changed -Since main` → `通过：239 个项目，用时 02:00.81`；`Infra.Utils.Tests` 598/598；`Brain.Other.Tests` EnvironmentPerceptionSource 11/11（新增 `RoundZeroFacts_NoActionableRecommendations_ProducesNoPerceptionMessage` 等）；`Brain.Prompts.Tests` EnvironmentSection 4/4；参数/常量/锁/换行/组织层参考页门禁通过 |
+| 真机首请求场景 A（修复前） | MockServer 抓包 | 问题复现 | 真实 `/chat/completions` 请求 `messages=4`：`msg[3]` 69 字符 `<perception>[降级] 感知源 environment 本轮不可用…</perception>`；`# 环境` 行重复 `Python 3.12.10, Python3 3.12.10` |
+| 真机首请求场景 B（修复后，仓库有 AGENTS.md 且 py/node/powershell 已安装） | MockServer 抓包 | 零冗余 | `messages=3`（无 `<perception>` 消息，零额外 token）；`# 环境` 行为 `开发工具: Node.js 26.4.0, Python 3.12.10, dotnet 10.0.301, PowerShell 7+ 7.7.1`（Python3 同版本已去重）；system 总计 38,725 字符（对比修复前 38,733，且不再出现降级提示）；日志 `[PERCEPTION-ENV] round0 state=Delivered facts=5 conflicts=0 recommendations=0` |
+| 真机首请求场景 C（PATH 去掉工具、无 package.json） | MockServer 抓包 | 只推荐通用 python | 日志 `recommendations=1`、`[PERCEPTION] inject len=230`；`<perception>` 仅 `python(通用)=未安装[安装: winget install -e --id Python.Python.3.12]`，缺失的 powershell 未出现在卡片 |
+| 真机首请求场景 D（PATH 去掉工具 + 新建 package.json） | MockServer 抓包 | 项目感知 node+python | 日志 `recommendations=1`、`[PERCEPTION] inject len=300`；`<perception>` 为 `python(通用)=未安装[...]; node(package.json)=未安装[安装: winget install -e --id OpenJS.NodeJS.LTS]｜建议: 勿直接调用缺失工具，可先安装或等待后台任务`，未推荐 powershell |
+
+### 32.3 残余与建议
+
+- 0 轮工具探测（并发、单工具 1.5s 超时）与 Git 冲突探测（3s 超时）现在在查询循环前 `await`：缓存命中时开销极小（工具缓存 5 分钟、冲突探测缓存 5 秒），冷启动最坏会多等约 1.5–3s；后续可改为查询创建后并行预热、首轮不阻塞（卡片延后一轮注入）。
+- 真机首请求 system 提示词 38.7k 字符的主要占用来自父目录 `AGENTS.md` 等 `ProjectRulesSection` 内容（约 17k 字符），不是环境段；若需继续省 token，建议审查项目规则注入上限/按需加载，而不是只削减环境段。
+- MockServer 抓包验证脚本与临时隔离工作目录放在 `.xxx/prompt-probe`（gitignore），未触碰用户真实配置。

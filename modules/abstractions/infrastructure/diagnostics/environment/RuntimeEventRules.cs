@@ -73,6 +73,13 @@ public sealed record RuntimeRoundZeroConfig {
     /// <summary>单个工具版本探测进程超时毫秒（tools 非空时必须大于 0）。</summary>
     public int ToolTimeoutMs { get; init; }
 
+    /// <summary>与具体项目无关的通用推荐工具（如 python）— 缺失时也纳入首轮安装推荐。</summary>
+    public IReadOnlyList<string> UniversalRecommendTools { get; init; } = [];
+
+    /// <summary>按项目文件识别依赖工具：工具名 → 命中任一文件/glob 即视为项目需要（如 node → package.json）。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> ProjectMarkers { get; init; } =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
     /// <summary>缺失工具安装策略：recommend（仅推荐安装命令，默认）/ background（全后台自动安装）/ off。</summary>
     public string InstallMode { get; init; } = InstallModeRecommend;
 
@@ -215,9 +222,10 @@ public sealed class RuntimeEventRules {
     private static RuntimeRoundZeroConfig ParseRoundZero(YamlMappingNode root, string source) {
         var node = SimpleYaml.TryGetMapping(root, "round_zero", source);
         if (node is null) return new RuntimeRoundZeroConfig();
-        EnsureOnlyKeys(node, ["tools", "instruction_files", "tool_timeout_ms", "install_mode", "install_timeout_ms"], source, "round_zero");
+        EnsureOnlyKeys(node, ["tools", "instruction_files", "tool_timeout_ms", "install_mode", "install_timeout_ms", "universal_recommend_tools", "project_markers"], source, "round_zero");
         var tools = SimpleYaml.GetScalarList(node, "tools", source);
         var files = SimpleYaml.GetScalarList(node, "instruction_files", source);
+        var universal = SimpleYaml.GetScalarList(node, "universal_recommend_tools", source);
         var timeout = SimpleYaml.TryGetInt(node, "tool_timeout_ms", source) ?? 0;
         var installMode = SimpleYaml.TryGetScalar(node, "install_mode") ?? RuntimeRoundZeroConfig.InstallModeRecommend;
         if (installMode is not (RuntimeRoundZeroConfig.InstallModeRecommend
@@ -244,13 +252,46 @@ public sealed class RuntimeEventRules {
         }
         if (tools.Count > 0 && timeout <= 0)
             throw Fail(source, "round_zero.tool_timeout_ms 在配置 tools 时必须大于 0");
+        var universalSet = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var tool in universal) {
+            if (!seenTools.Contains(tool))
+                throw Fail(source, $"round_zero.universal_recommend_tools 的 '{tool}' 必须在 tools 中声明");
+            if (!universalSet.Add(tool))
+                throw Fail(source, $"round_zero.universal_recommend_tools 含重复工具 '{tool}'");
+        }
+        var markers = ParseProjectMarkers(node, source);
         return new RuntimeRoundZeroConfig {
             Tools = tools,
             InstructionFiles = files,
             ToolTimeoutMs = tools.Count > 0 ? timeout : 0,
             InstallMode = installMode,
             InstallTimeoutMs = installTimeout,
+            UniversalRecommendTools = universal,
+            ProjectMarkers = markers,
         };
+    }
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<string>> ParseProjectMarkers(YamlMappingNode node, string source) {
+        var markersNode = SimpleYaml.TryGetMapping(node, "project_markers", source);
+        var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        if (markersNode is null) return result;
+        foreach (var pair in markersNode.Children) {
+            var tool = RequireKey(pair.Key, source, "round_zero.project_markers");
+            if (!EnvironmentRoundZeroProbe.IsSupportedTool(tool))
+                throw Fail(source, $"round_zero.project_markers 含不支持的工具 '{tool}'");
+            var list = SimpleYaml.GetScalarList(markersNode, tool, source);
+            if (list.Count == 0)
+                throw Fail(source, $"round_zero.project_markers.{tool} 不能为空");
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var marker in list) {
+                if (marker.Contains("..", StringComparison.Ordinal) || Path.IsPathRooted(marker))
+                    throw Fail(source, $"round_zero.project_markers.{tool} 必须是工作目录内相对路径/glob: '{marker}'");
+                if (!seen.Add(marker))
+                    throw Fail(source, $"round_zero.project_markers.{tool} 含重复标记 '{marker}'");
+            }
+            result[tool] = list;
+        }
+        return result;
     }
 
     private static Dictionary<string, RuntimeCategoryRule> ParseCategories(YamlMappingNode root, string source) {

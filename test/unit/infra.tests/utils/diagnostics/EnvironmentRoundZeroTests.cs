@@ -38,6 +38,8 @@ public sealed class EnvironmentRoundZeroTests {
         var cwd = Path.Combine(Path.GetTempPath(), "round0-probe-repo");
         fs.CreateDirectory(cwd);
         await fs.WriteAllText(Path.Combine(cwd, "AGENTS.md"), "# rules");
+        await fs.WriteAllText(Path.Combine(cwd, "package.json"), "{}");
+        await fs.WriteAllText(Path.Combine(cwd, "deploy.ps1"), "echo hi");
         var process = new StubProcessService()
             .On("python", 0, "Python 3.12.4")
             .On("pwsh", 1)
@@ -48,54 +50,79 @@ public sealed class EnvironmentRoundZeroTests {
             Tools = ["python", "powershell", "node"],
             InstructionFiles = ["AGENTS.md", "CLAUDE.md"],
             ToolTimeoutMs = 1500,
+            UniversalRecommendTools = ["python"],
+            ProjectMarkers = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) {
+                ["node"] = ["package.json"],
+                ["powershell"] = ["*.ps1"],
+            },
         };
 
         var facts = await probe.ProbeAsync(cwd, config);
 
-        facts.Should().ContainSingle(f => f.Name == "python" && f.Present && f.Version == "3.12.4" && f.Detail == "python");
-        facts.Should().ContainSingle(f => f.Name == "powershell" && f.Present && f.Version == "5.1.22621.1" && f.Detail == "powershell");
-        facts.Should().ContainSingle(f => f.Name == "node" && f.Present && f.Version == "22.11.0" && f.InstallCommand == null);
+        facts.Should().ContainSingle(f => f.Name == "python" && f.Present && f.Version == "3.12.4" && f.Detail == "python"
+            && f.RecommendedForProject && f.RecommendationReason == "通用");
+        facts.Should().ContainSingle(f => f.Name == "powershell" && f.Present && f.Version == "5.1.22621.1" && f.Detail == "powershell"
+            && f.RecommendedForProject && f.RecommendationReason == "*.ps1");
+        facts.Should().ContainSingle(f => f.Name == "node" && f.Present && f.Version == "22.11.0" && f.InstallCommand == null
+            && f.RecommendedForProject && f.RecommendationReason == "package.json");
         facts.Should().ContainSingle(f => f.Name == "AGENTS.md" && f.Kind == Infrastructure.Diagnostics.EnvironmentFactKind.InstructionFile
             && f.Present && f.Detail == Path.Combine(cwd, "AGENTS.md"));
         facts.Should().ContainSingle(f => f.Name == "CLAUDE.md" && !f.Present);
-        var card = Infrastructure.Diagnostics.EnvironmentRoundZeroFormatter.Format(facts);
-        card.Should().StartWith("<environment_round_zero");
-        card.Should().Contain("python=3.12.4");
-        card.Should().Contain("powershell=5.1.22621.1");
-        card.Should().Contain("node=22.11.0");
-        card.Should().Contain("AGENTS.md=有");
-        card.Should().Contain("CLAUDE.md=无");
-        card.Should().Contain("先读并遵循 AGENTS.md");
+        Infrastructure.Diagnostics.EnvironmentRoundZeroFormatter.Format(facts)
+            .Should().BeEmpty("已安装工具与已加载规则已在首次系统提示词中，没有可执行建议时零注入");
     }
 
     [Fact]
-    public async Task Probe_MissingTool_CarriesInstallHint_AndFormatterShowsIt() {
+    public async Task Probe_MissingTool_CarriesInstallHint_AndFormatterShowsOnlyActionable() {
         var fs = new InMemoryFileSystem();
+        var cwd = Path.Combine(Path.GetTempPath(), "round0-missing-repo");
+        fs.CreateDirectory(cwd);
+        await fs.WriteAllText(Path.Combine(cwd, "package.json"), "{}");
         var process = new StubProcessService().OnThrow("node").OnThrow("python").OnThrow("python3");
         var probe = new EnvironmentRoundZeroProbe(fs, process);
-        var config = new Infrastructure.Diagnostics.RuntimeRoundZeroConfig { Tools = ["node", "python"], ToolTimeoutMs = 1000 };
+        var config = new Infrastructure.Diagnostics.RuntimeRoundZeroConfig {
+            Tools = ["node", "python"], ToolTimeoutMs = 1000,
+            UniversalRecommendTools = ["python"],
+            ProjectMarkers = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["node"] = ["package.json"] },
+        };
 
-        var facts = await probe.ProbeAsync("/repo", config);
+        var facts = await probe.ProbeAsync(cwd, config);
 
         var node = facts.Should().ContainSingle(f => f.Name == "node" && !f.Present).Subject;
         node.InstallCommand.Should().NotBeNullOrWhiteSpace("未安装工具应附带平台推荐安装命令");
+        node.RecommendedForProject.Should().BeTrue();
+        node.RecommendationReason.Should().Be("package.json");
+        var python = facts.Should().ContainSingle(f => f.Name == "python" && !f.Present).Subject;
+        python.RecommendedForProject.Should().BeTrue("python 是通用推荐工具");
         var card = Infrastructure.Diagnostics.EnvironmentRoundZeroFormatter.Format(facts);
-        card.Should().Contain("node=未安装[安装: " + node.InstallCommand);
-        card.Should().Contain("未安装: node/python");
+        card.Should().StartWith("<environment_round_zero");
+        card.Should().Contain("node(package.json)=未安装[安装: " + node.InstallCommand);
+        card.Should().Contain("python(通用)=未安装");
+        card.Should().Contain("勿直接调用缺失工具");
         Infrastructure.Diagnostics.EnvironmentInstallCatalog.TryGetPlan("node", out var plan).Should().BeTrue();
         plan!.DisplayCommand.Should().Be(node.InstallCommand);
     }
 
     [Fact]
-    public async Task Probe_Formatter_ShowsBackgroundInstallTaskId() {
+    public async Task Probe_Formatter_ShowsBackgroundInstallTaskId_AndSkipsNonProjectMissingTools() {
         var fs = new InMemoryFileSystem();
-        var process = new StubProcessService().OnThrow("node");
+        var cwd = Path.Combine(Path.GetTempPath(), "round0-bg-repo");
+        fs.CreateDirectory(cwd);
+        await fs.WriteAllText(Path.Combine(cwd, "package.json"), "{}");
+        var process = new StubProcessService().OnThrow("node").OnThrow("powershell").OnThrow("pwsh");
         var probe = new EnvironmentRoundZeroProbe(fs, process);
-        var facts = await probe.ProbeAsync("/repo", new Infrastructure.Diagnostics.RuntimeRoundZeroConfig { Tools = ["node"], ToolTimeoutMs = 1000 });
+        var config = new Infrastructure.Diagnostics.RuntimeRoundZeroConfig {
+            Tools = ["node", "powershell"], ToolTimeoutMs = 1000,
+            ProjectMarkers = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["node"] = ["package.json"] },
+        };
+        var facts = await probe.ProbeAsync(cwd, config);
 
+        facts.Should().ContainSingle(f => f.Name == "powershell" && !f.Present && !f.RecommendedForProject,
+            "项目未命中 PowerShell 标记时不盲目推荐");
         var background = facts.Select(f => f with { InstallTaskId = "tooltask-abc" }).ToList();
         var card = Infrastructure.Diagnostics.EnvironmentRoundZeroFormatter.Format(background);
-        card.Should().Contain("node=未安装(后台安装中 tooltask-abc)");
+        card.Should().Contain("node(package.json)=未安装(后台安装中 tooltask-abc)");
+        card.Should().NotContain("powershell");
     }
 
     [Fact]

@@ -13,7 +13,7 @@ public sealed partial class QueryEngine {
         var updated = new EnvironmentFact[facts.Count];
         for (var i = 0; i < facts.Count; i++) {
             var fact = facts[i];
-            updated[i] = fact.Kind == EnvironmentFactKind.Tool && !fact.Present
+            updated[i] = fact.Kind == EnvironmentFactKind.Tool && !fact.Present && fact.RecommendedForProject
                 ? StartSingleBackgroundInstall(fact, host, cwd, config, context)
                 : fact;
         }

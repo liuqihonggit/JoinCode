@@ -239,7 +239,7 @@ public sealed class ToolTaskWatchdogSourceTests {
         var second = (await source.CollectAsync()).Events.Should().ContainSingle().Subject;
 
         first.EventId.Should().Be("watchdog:tooltask-slow");
-        second.EventId.Should().Be("watchdog-escalated:tooltask-slow");
+        second.EventId.Should().Be("watchdog-undelivered:tooltask-slow:Escalated");
         second.EventId.Should().NotBe(first.EventId);
     }
 

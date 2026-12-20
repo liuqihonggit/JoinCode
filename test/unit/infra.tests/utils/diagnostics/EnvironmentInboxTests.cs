@@ -45,17 +45,82 @@ public sealed class EnvironmentInboxTests {
         overlap.Action.Should().Be("notify_human");
         overlap.Email.Should().BeTrue();
         overlap.Hint.Should().BeTrue();
+        overlap.Category.Should().Be("git");
+        overlap.Delivery.Should().Be("normal");
+        overlap.Bootstrap.Should().BeTrue();
         RuntimeEventRules.Default.Resolve("git_branch").Action.Should().Be("inbox");
         RuntimeEventRules.Default.Resolve("unknown_kind").Action.Should().Be("inbox");
+        RuntimeEventRules.Default.Categories.Should().ContainKeys("git", "file", "task", "time", "config", "ci", "system");
+        RuntimeEventRules.Default.DeliveryLevels["urgent"].Cadence.Should().Be(RuntimeDeliveryCadence.EveryStep);
+        RuntimeEventRules.Default.DeliveryLevels["normal"].IntervalSeconds.Should().Be(600);
+        RuntimeEventRules.Default.DeliveryLevels["normal"].FlushOnEnd.Should().BeTrue();
+        RuntimeEventRules.Default.DeliveryLevels["timer"].Cadence.Should().Be(RuntimeDeliveryCadence.Timer);
+        RuntimeEventRules.Default.IsEnabled("git_worktree_overlap").Should().BeTrue();
 
         var invalid = """
-            version: 1
+            version: 2
+            categories:
+              git: {enabled: true, label: "Git"}
+              system: {enabled: true, label: "System"}
+            delivery:
+              urgent: {label: "1-紧急", cadence: every_step, interval_seconds: 0, flush_on_end: true}
             rules:
               broken:
+                category: git
+                enabled: true
                 action: call_ai
+                hint: true
+                email: false
+                delivery: urgent
             """;
         Action act = () => RuntimeEventRules.Parse(invalid, "test");
         act.Should().Throw<InvalidOperationException>().WithMessage("*action*");
+
+        var oldVersion = "version: 1\nrules: {}";
+        Action oldAct = () => RuntimeEventRules.Parse(oldVersion, "test");
+        oldAct.Should().Throw<InvalidOperationException>().WithMessage("*version*");
+    }
+
+    [Fact]
+    public void RuntimeEventRules_CategoryAndRuleDisabled_DropsEventsSilently() {
+        var disabledYaml = """
+            version: 2
+            categories:
+              git: {enabled: false, label: "Git"}
+              system: {enabled: true, label: "System"}
+            delivery:
+              urgent: {label: "1-紧急", cadence: every_step, interval_seconds: 0, flush_on_end: true}
+              normal: {label: "2-一般", cadence: todo_round_or_interval, interval_seconds: 600, flush_on_end: true}
+            rules:
+              git_worktree_overlap:
+                category: git
+                enabled: true
+                action: notify_human
+                hint: true
+                email: true
+                delivery: normal
+              file_stale_write:
+                category: system
+                enabled: false
+                action: guard
+                hint: true
+                email: false
+                delivery: urgent
+            """;
+        var rules = RuntimeEventRules.Parse(disabledYaml, "test");
+        rules.IsEnabled("git_worktree_overlap").Should().BeFalse("分类停用优先于规则启用");
+        rules.IsEnabled("file_stale_write").Should().BeFalse("规则停用生效");
+
+        var fs = new InMemoryFileSystem();
+        var stateDir = Path.Combine(Path.GetTempPath(), "env-disabled-test");
+        var log = new EnvironmentEventLog(stateDir, fs);
+        var notifier = new RuntimeNotifier(stateDir, fs, new EmailChannelConfig());
+        var router = new EnvironmentEventRouter(log, rules, notifier);
+        router.Route(new EnvironmentEvent { Kind = "git_worktree_overlap", Key = "repo", NewValue = "feature" });
+        router.Route(new EnvironmentEvent { Kind = "file_stale_write", Key = "a.cs" });
+
+        log.ReadInbox(20).Total.Should().Be(0);
+        fs.FileExists(Path.Combine(stateDir, "outbox")).Should().BeFalse();
     }
 
     [Fact]

@@ -54,7 +54,7 @@ public sealed class EnvironmentHintPublisher {
             for (var i = cursor; i < all.Count; i++) {
                 var evt = all[i];
                 var rule = _rules.Resolve(evt.Kind);
-                if (!rule.Hint) continue;
+                if (!rule.Hint || !_rules.IsEnabled(rule)) continue;
                 mailbox.Enqueue(sessionId, FormatHint(evt, maxChars));
                 delivered++;
             }

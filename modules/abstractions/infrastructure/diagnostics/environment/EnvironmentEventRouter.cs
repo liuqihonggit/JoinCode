@@ -28,6 +28,10 @@ public sealed class EnvironmentEventRouter {
         EnvironmentEvent normalized;
         try {
             var rule = _rules.Resolve(evt.Kind);
+            if (!_rules.IsEnabled(rule)) {
+                Diag.WriteLine($"[RUNTIME-EVENTS] dropped kind={evt.Kind} category={rule.Category} reason=disabled");
+                return evt;
+            }
             normalized = Normalize(evt, rule);
             _log.Append(normalized);
             if (rule.Email)

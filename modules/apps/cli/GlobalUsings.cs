@@ -30,6 +30,7 @@ global using Core.Skills;
 global using Core.Telemetry;
 global using Core.Utils;
 global using Infrastructure.Configuration;
+global using Infrastructure.Diagnostics;
 global using Infrastructure.Http;
 global using Infrastructure.Pipeline;
 global using Infrastructure.Utils.Cpu;

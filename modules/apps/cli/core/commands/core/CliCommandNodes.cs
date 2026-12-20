@@ -425,3 +425,20 @@ public sealed class ProbeCliCommandNode : CliCommandNodeBase {
     public override ValueTask<int> ExecuteAsync(string[] args, CancellationToken ct) =>
         new(ProbeCommand.ExecuteAsync(args, ct));
 }
+
+/// <summary>trace — 工具执行 trace 诊断（DSG071）。</summary>
+[NodeFactory(CliCommandNodes.ConsumerId, Id)]
+public sealed class TraceCliCommandNode : CliCommandNodeBase {
+    /// <summary>节点 ID。</summary>
+    public const string Id = "trace";
+
+    /// <inheritdoc />
+    public override string NodeId => Id;
+
+    /// <inheritdoc />
+    public override CliSubCommand Command => CliSubCommand.Trace;
+
+    /// <inheritdoc />
+    public override ValueTask<int> ExecuteAsync(string[] args, CancellationToken ct) =>
+        new(TraceCommand.ExecuteAsync(args, ct));
+}

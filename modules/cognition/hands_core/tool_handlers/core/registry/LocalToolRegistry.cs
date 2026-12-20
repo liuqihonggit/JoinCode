@@ -204,23 +204,25 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
         ToolProgressCallback? onProgress = null) {
         ArgumentException.ThrowIfNullOrEmpty(toolName);
         ArgumentNullException.ThrowIfNull(arguments);
+        var trace = ToolTraceScope.Begin(toolName, arguments);
 
         if (!_tools.TryGetValue(toolName, out var handler)) {
-            return new ToolResult {
+            return trace.Complete(new ToolResult {
                 Content = [new() { Type = ToolContentType.Text, Text = $"Tool '{toolName}' not found." }],
                 IsError = true
-            };
+            });
         }
 
+        trace.WithToolMetadata(handler.Category ?? handler.GroupName);
         try {
-            return await handler.ExecuteAsync(arguments, cancellationToken, onProgress).ConfigureAwait(false);
+            return trace.Complete(await handler.ExecuteAsync(arguments, cancellationToken, onProgress).ConfigureAwait(false));
         } catch (OperationCanceledException) {
-            return new ToolResult {
+            return trace.Complete(new ToolResult {
                 Content = [new() { Type = ToolContentType.Text, Text = $"Tool '{toolName}' was canceled." }],
                 IsError = true
-            };
+            }, "cancelled");
         } catch (Exception ex) when (ex is not OperationCanceledException) {
-            return ToolExceptionDiagnosticHelper.BuildErrorResult(toolName, ex, null);
+            return trace.Complete(ToolExceptionDiagnosticHelper.BuildErrorResult(toolName, ex, null));
         }
     }
 

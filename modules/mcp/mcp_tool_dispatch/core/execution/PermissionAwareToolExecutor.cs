@@ -6,6 +6,7 @@ namespace McpToolRegistry;
 /// 权限模式统一从 IToolPermissionManager 获取，不再自行维护
 /// </summary>
 public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolExecutionGateway {
+    private static readonly Lazy<ToolCatalog> s_traceCatalog = new(ToolCatalog.LoadDefault);
     private readonly IToolRegistry _toolRegistry;
     private readonly ITelemetryService? _telemetryService;
     private readonly IToolPermissionManager _permissionManager;
@@ -57,10 +58,16 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         ArgumentException.ThrowIfNullOrEmpty(toolName);
         ArgumentNullException.ThrowIfNull(arguments);
 
+        var traceEntry = s_traceCatalog.Value.Get(toolName);
+        var trace = ToolTraceScope.Begin(
+            toolName, arguments,
+            traceEntry?.Group,
+            traceEntry?.Tier.ToString().ToLowerInvariant());
         var handler = await _toolRegistry.GetToolAsync(toolName, cancellationToken).ConfigureAwait(false);
-        if (handler is null) return HandleToolNotFound(toolName);
+        if (handler is null) return trace.Complete(HandleToolNotFound(toolName));
 
         await using var span = _telemetryService?.StartSpan($"tool.{toolName}", TelemetrySpanKind.Client);
+        trace.WithSpan(span);
         if (span is not null) span.SetTag("tool.name", toolName);
         var executionEntity = ToolExecutionEntityFactory.Create(
             toolName, toolUseId: null, spanId: span?.SpanId, arguments: arguments);
@@ -85,19 +92,20 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         try {
             await _pipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
             if (context.PermissionDecision == PermissionDecision.PendingConfirmation) {
-                return await HandlePendingConfirmationAsync(toolName, arguments, handler, onProgress, currentMode, span, executionEntity, context, cancellationToken).ConfigureAwait(false);
+                var pendingResult = await HandlePendingConfirmationAsync(toolName, arguments, handler, onProgress, currentMode, span, executionEntity, context, cancellationToken).ConfigureAwait(false);
+                return trace.Complete(pendingResult);
             }
             if (context.Result is not null) {
                 ApplyQuotaWarning(toolName, context.Result);
                 CompleteExecutionEntity(context);
                 RaiseToolExecutionCompleted(toolName, context.Result, arguments);
-                return context.Result;
+                return trace.Complete(context.Result);
             }
-            return HandleNoResult(toolName, arguments, executionEntity);
+            return trace.Complete(HandleNoResult(toolName, arguments, executionEntity));
         } catch (OperationCanceledException) {
-            return HandleCancelledExecution(toolName, arguments, span, executionEntity);
+            return trace.Complete(HandleCancelledExecution(toolName, arguments, span, executionEntity), "cancelled");
         } catch (Exception ex) {
-            return HandleFailedExecution(toolName, arguments, span, executionEntity, ex);
+            return trace.Complete(HandleFailedExecution(toolName, arguments, span, executionEntity, ex));
         }
     }
 

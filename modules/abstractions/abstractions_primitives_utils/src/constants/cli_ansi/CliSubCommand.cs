@@ -118,4 +118,10 @@ public enum CliSubCommand {
     [EnumValue("probe")]
     [SubCommandInfo("行为对比门禁 — 真实请求验证 delta 是否改变行为（TASK098）", "融合门禁", Example = "jcc probe --adopt rate-limit")]
     Probe,
+
+    /// <summary>工具执行 trace 诊断 — jcc trace summary|tail [--limit N] [--errors-only]（DSG071）</summary>
+    /// <para>读取工具执行 JSONL trace，默认输出 JSON；<c>--format text</c> 输出紧凑 XML 摘要，供外部 AI 快速定位慢/错工具。</para>
+    [EnumValue("trace")]
+    [SubCommandInfo("工具执行 trace 诊断 — 聚合摘要 / 最近记录（XML/JSON，DSG071）", "诊断", Example = "jcc trace summary --limit 50 --format text", SelfHelp = true)]
+    Trace,
 }

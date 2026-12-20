@@ -10,6 +10,7 @@ global using Core.Skills.Search;
 global using Core.Utils;
 global using Docnet.Core;
 global using Docnet.Core.Models;
+global using Infrastructure.Diagnostics;
 global using Infrastructure.Http;
 global using Infrastructure.IO.Services.FileOps;
 global using Infrastructure.Network.Downloader;

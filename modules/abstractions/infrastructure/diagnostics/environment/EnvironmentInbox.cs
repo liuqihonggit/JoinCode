@@ -96,6 +96,12 @@ public sealed record RuntimeNotifyState {
     [JsonPropertyName("lastSent")] public Dictionary<string, long> LastSent { get; init; } = new(StringComparer.Ordinal);
 }
 
+/// <summary>跨分支/worktree 重叠快照（label → 重叠路径签名，用于去重）。</summary>
+public sealed record GitOverlapSnapshot {
+    /// <summary>各候选分支/worktree 上次报告的重叠签名。</summary>
+    [JsonPropertyName("overlaps")] public Dictionary<string, string> Overlaps { get; init; } = new(StringComparer.Ordinal);
+}
+
 /// <summary>事件/收件箱/快照的 NativeAOT JSON 上下文。</summary>
 [JsonSerializable(typeof(EnvironmentEvent))]
 [JsonSerializable(typeof(List<EnvironmentEvent>))]
@@ -103,6 +109,7 @@ public sealed record RuntimeNotifyState {
 [JsonSerializable(typeof(GitEnvironmentSnapshot))]
 [JsonSerializable(typeof(EmailChannelConfig))]
 [JsonSerializable(typeof(RuntimeNotifyState))]
+[JsonSerializable(typeof(GitOverlapSnapshot))]
 [JsonSourceGenerationOptions(
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     PropertyNameCaseInsensitive = true)]

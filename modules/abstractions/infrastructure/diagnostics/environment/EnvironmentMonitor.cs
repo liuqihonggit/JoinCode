@@ -6,18 +6,28 @@ namespace Infrastructure.Diagnostics;
 /// </summary>
 public sealed class EnvironmentMonitor {
     private static readonly Lazy<EnvironmentMonitor> s_default = new(static () =>
-        new EnvironmentMonitor(FileSystemFactory.Create(), EnvironmentEventLog.Default, EnvironmentEventRouter.Default));
+        new EnvironmentMonitor(
+            FileSystemFactory.Create(),
+            EnvironmentEventLog.Default,
+            EnvironmentEventRouter.Default,
+            GitWorktreeOverlapDetector.CreateDefault()));
     private readonly IFileSystem _fs;
     private readonly EnvironmentEventLog _log;
     private readonly EnvironmentEventRouter? _router;
+    private readonly GitWorktreeOverlapDetector? _overlapDetector;
 
-    /// <summary>按文件系统抽象与事件日志创建实例（测试用独立目录）。</summary>
-    public EnvironmentMonitor(IFileSystem fileSystem, EnvironmentEventLog log, EnvironmentEventRouter? router = null) {
+    /// <summary>按文件系统抽象与事件日志创建实例（测试用独立目录；检测器可选）。</summary>
+    public EnvironmentMonitor(
+        IFileSystem fileSystem,
+        EnvironmentEventLog log,
+        EnvironmentEventRouter? router = null,
+        GitWorktreeOverlapDetector? overlapDetector = null) {
         ArgumentNullException.ThrowIfNull(fileSystem);
         ArgumentNullException.ThrowIfNull(log);
         _fs = fileSystem;
         _log = log;
         _router = router;
+        _overlapDetector = overlapDetector;
     }
 
     /// <summary>默认实例（真实文件系统 + ~/.jcc/environment）。</summary>
@@ -37,6 +47,7 @@ public sealed class EnvironmentMonitor {
             var previous = ReadSnapshot(snapshotPath);
             if (previous is null) {
                 WriteSnapshot(snapshotPath, current);
+                ScanOverlap(root);
                 return;
             }
             var changed = false;
@@ -63,8 +74,18 @@ public sealed class EnvironmentMonitor {
                 changed = true;
             }
             if (changed) WriteSnapshot(snapshotPath, current);
+            ScanOverlap(root);
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] observe failed: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    private void ScanOverlap(string root) {
+        if (_overlapDetector is null) return;
+        try {
+            _overlapDetector.ScanIfDueAsync(root).GetAwaiter().GetResult();
+        } catch (Exception ex) {
+            Diag.WriteLine($"[RUNTIME-OVERLAP] monitor scan failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

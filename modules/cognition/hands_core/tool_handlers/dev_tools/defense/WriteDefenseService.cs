@@ -392,7 +392,7 @@ public sealed class WriteDefenseService {
     }
 
     /// <summary>
-    /// keyword-sections.json 编辑权限校验 — 委托 FormatValidatorNode。
+    /// keyword-sections.yml 编辑权限校验 — 委托 FormatValidatorNode。
     /// </summary>
     /// <param name="ctx">写入防御上下文</param>
     /// <param name="ct">取消令牌</param>

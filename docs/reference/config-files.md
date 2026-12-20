@@ -16,8 +16,8 @@
 ├── scheduled_tasks.json
 ├── trusted_folders.json
 ├── session.meta.json
-├── connections.json
-├── auth.json
+├── connections.yml
+├── auth.yml
 ├── managed/managed-settings.yml
 ├── providers_llm/<供应商>/config.yml
 ├── providers_llm/<供应商>/models.yml
@@ -53,8 +53,8 @@
 | `ScheduledTasksFileName` | `JCC_SCHEDULED_TASKS_FILE_NAME` | `scheduled_tasks.json` |
 | `TrustedFoldersFileName` | `JCC_TRUSTED_FOLDERS_FILE_NAME` | `trusted_folders.json` |
 | `SessionMetaFileName` | `JCC_SESSION_META_FILE_NAME` | `session.meta.json` |
-| `McpConnectionsFileName` | `JCC_MCP_CONNECTIONS_FILE_NAME` | `connections.json` |
-| `McpAuthFileName` | `JCC_MCP_AUTH_FILE_NAME` | `auth.json` |
+| `McpConnectionsFileName` | `JCC_MCP_CONNECTIONS_FILE_NAME` | `connections.yml` |
+| `McpAuthFileName` | `JCC_MCP_AUTH_FILE_NAME` | `auth.yml` |
 
 ## 派生路径（代码内属性 → 组合表达式）
 
@@ -86,10 +86,11 @@
 | `ToolTemplatesDirectory` | 用户级工具模板目录: ~/.jcc/tool-templates/ | `Path.Combine(JccDirectory, "tool-templates")` |
 | `AgentsDirectory` | 用户级 Agent 状态目录: ~/.jcc/agents/ | `Path.Combine(JccDirectory, Folders.AgentsFolderName)` |
 | `SourceDirectory` | 用户级源代码克隆目录: ~/.jcc/source/ | `Path.Combine(JccDirectory, "source")` |
-| `KeywordSectionsFilePath` | 用户级关键词配置文件: ~/.jcc/keyword-sections.json | `Path.Combine(JccDirectory, "keyword-sections.json")` |
-| `LspServersFilePath` | 用户级 LSP 服务器配置文件: ~/.jcc/lsp-servers.json | `Path.Combine(JccDirectory, "lsp-servers.json")` |
+| `KeywordSectionsFilePath` | 用户级关键词配置文件: ~/.jcc/keyword-sections.yml | `Path.Combine(JccDirectory, "keyword-sections.yml")` |
+| `LspServersFilePath` | 用户级 LSP 服务器配置文件: ~/.jcc/lsp-servers.yml | `Path.Combine(JccDirectory, "lsp-servers.yml")` |
 | `OutputStylesDirectory` | 用户级输出风格目录: ~/.jcc/output-styles/（B类 outputStyle 键 — 自定义风格 *.md，对齐 TS） | `Path.Combine(JccDirectory, "output-styles")` |
-| `GuiPreferencesFilePath` | 用户级 GUI 偏好文件: ~/.jcc/gui-preferences.json | `Path.Combine(JccDirectory, "gui-preferences.json")` |
+| `DshSettingsFilePath` | 用户级 DSH 前端设置文件: ~/.jcc/dsh-settings.yml | `Path.Combine(JccDirectory, "dsh-settings.yml")` |
+| `GuiPreferencesFilePath` | 用户级 GUI 偏好文件: ~/.jcc/gui-preferences.yml | `Path.Combine(JccDirectory, "gui-preferences.yml")` |
 | `OnboardingCompleteFilePath` | 用户级引导完成标记文件: ~/.jcc/onboarding_complete.json | `Path.Combine(JccDirectory, "onboarding_complete.json")` |
 | `DshWorkspacesFilePath` | 用户级 DSH 前端工作区注册表: ~/.jcc/dsh-workspaces.json（ADR 0143） | `Path.Combine(JccDirectory, "dsh-workspaces.json")` |
 | `UserRuntimeDirectory` | 用户级运行时目录: ~/.jcc/runtime/ — 持久性运行日志、崩溃快照、工具结果溢出等（ADR 0055） | `Path.Combine(JccDirectory, "runtime")` |
@@ -102,7 +103,7 @@
 | `UserRuntimeMacrosDirectory` | 用户级运行时宏文件目录: ~/.jcc/runtime/macros/（ADR 0055） | `Path.Combine(UserRuntimeDirectory, "macros")` |
 | `UserRuntimePerfLogPath` | 用户级运行时性能埋点日志: ~/.jcc/runtime/perf.log（ADR 0055） | `Path.Combine(UserRuntimeDirectory, "perf.log")` |
 | `AnalyticsDirectory` | 用户级遥测分析目录: ~/.jcc/analytics/ — 遥测事件 JSONL 文件（ADR 0055） | `Path.Combine(JccDirectory, "analytics")` |
-| `ProjectJccDirectory` | 项目级 .jcc 目录: {cwd}/.jcc/ | `Path.Combine(Environment.CurrentDirectory, AppDataFolder)` |
+| `ProjectJccDirectory` | 项目级 .jcc 目录: {cwd}/.jcc/ | `Path.Combine(Environment.CurrentDirectory, ProjectConfigFolderName)` |
 | `WorkflowStatesDirectory` | 项目级工作流状态目录: {cwd}/.jcc/workflow-states/ | `Path.Combine(ProjectJccDirectory, "workflow-states")` |
 | `RuntimeTasksDirectory` | 项目级运行时任务目录: {cwd}/.jcc/runtime-tasks/ | `Path.Combine(ProjectJccDirectory, "runtime-tasks")` |
 | `GoalStateDirectory` | 项目级目标状态目录: {cwd}/.jcc/goal-state/ | `Path.Combine(ProjectJccDirectory, "goal-state")` |

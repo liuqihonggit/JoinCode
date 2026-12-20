@@ -2,7 +2,7 @@ namespace Core.Context;
 
 /// <summary>
 /// 关键词注入中间件 — 检测用户输入关键词并注入对应提示词
-/// 优先级：动态关键词（DynamicKeywordConfigService，~/.jcc/keyword-sections.json）→ 硬编码关键词（UserPromptKeywordAnalyzer，fallback）
+/// 优先级：动态关键词（DynamicKeywordConfigService，~/.jcc/keyword-sections.yml）→ 硬编码关键词（UserPromptKeywordAnalyzer，fallback）
 /// 未命中时记录 miss 事件，供后台 Agent 分析优化词表
 /// </summary>
 public sealed partial class KeywordInjectionMiddleware : ServiceEntity, IAnalyzePreprocessMiddleware {

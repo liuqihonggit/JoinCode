@@ -37,8 +37,8 @@ public sealed record AppDataPaths(
                 ScheduledTasksFileName = ResolveEnv(JccEnvVar.ScheduledTasksFileName, "scheduled_tasks.json"),
                 TrustedFoldersFileName = ResolveEnv(JccEnvVar.TrustedFoldersFileName, "trusted_folders.json"),
                 SessionMetaFileName = ResolveEnv(JccEnvVar.SessionMetaFileName, "session.meta.json"),
-                McpConnectionsFileName = ResolveEnv(JccEnvVar.McpConnectionsFileName, "connections.json"),
-                McpAuthFileName = ResolveEnv(JccEnvVar.McpAuthFileName, "auth.json"),
+                McpConnectionsFileName = ResolveEnv(JccEnvVar.McpConnectionsFileName, "connections.yml"),
+                McpAuthFileName = ResolveEnv(JccEnvVar.McpAuthFileName, "auth.yml"),
             }
         );
     }
@@ -195,17 +195,19 @@ public sealed record AppDataPaths(
     /// <summary>用户级源代码克隆目录: ~/.jcc/source/</summary>
     public string SourceDirectory => Path.Combine(JccDirectory, "source");
 
-    /// <summary>用户级关键词配置文件: ~/.jcc/keyword-sections.json</summary>
-    public string KeywordSectionsFilePath => Path.Combine(JccDirectory, "keyword-sections.json");
+    /// <summary>用户级关键词配置文件: ~/.jcc/keyword-sections.yml</summary>
+    public string KeywordSectionsFilePath => Path.Combine(JccDirectory, "keyword-sections.yml");
 
-    /// <summary>用户级 LSP 服务器配置文件: ~/.jcc/lsp-servers.json</summary>
-    public string LspServersFilePath => Path.Combine(JccDirectory, "lsp-servers.json");
+    /// <summary>用户级 LSP 服务器配置文件: ~/.jcc/lsp-servers.yml</summary>
+    public string LspServersFilePath => Path.Combine(JccDirectory, "lsp-servers.yml");
 
     /// <summary>用户级输出风格目录: ~/.jcc/output-styles/（B类 outputStyle 键 — 自定义风格 *.md，对齐 TS）</summary>
     public string OutputStylesDirectory => Path.Combine(JccDirectory, "output-styles");
 
-    /// <summary>用户级 GUI 偏好文件: ~/.jcc/gui-preferences.json</summary>
-    public string GuiPreferencesFilePath => Path.Combine(JccDirectory, "gui-preferences.json");
+    /// <summary>用户级 DSH 前端设置文件: ~/.jcc/dsh-settings.yml</summary>
+    public string DshSettingsFilePath => Path.Combine(JccDirectory, "dsh-settings.yml");
+    /// <summary>用户级 GUI 偏好文件: ~/.jcc/gui-preferences.yml</summary>
+    public string GuiPreferencesFilePath => Path.Combine(JccDirectory, "gui-preferences.yml");
 
     /// <summary>用户级引导完成标记文件: ~/.jcc/onboarding_complete.json</summary>
     public string OnboardingCompleteFilePath => Path.Combine(JccDirectory, "onboarding_complete.json");
@@ -246,7 +248,9 @@ public sealed record AppDataPaths(
     // === 项目级路径 ({cwd}/.jcc/) — 项目隔离、随项目走 ===
 
     /// <summary>项目级 .jcc 目录: {cwd}/.jcc/</summary>
-    public string ProjectJccDirectory => Path.Combine(Environment.CurrentDirectory, AppDataFolder);
+    // 项目级目录固定 .jcc（ProjectConfigFolderName）：AppDataFolder 允许被 JCC_APP_DATA_FOLDER 设成绝对路径，
+    // 拼到 cwd 下会把 workflow-states/plans/worktrees 等项目状态写进用户数据目录（DSG070 根收敛）
+    public string ProjectJccDirectory => Path.Combine(Environment.CurrentDirectory, ProjectConfigFolderName);
 
     /// <summary>项目级工作流状态目录: {cwd}/.jcc/workflow-states/</summary>
     public string WorkflowStatesDirectory => Path.Combine(ProjectJccDirectory, "workflow-states");

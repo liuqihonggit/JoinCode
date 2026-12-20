@@ -137,13 +137,13 @@ public partial class FileToolHandlers {
     }
 
     /// <summary>
-    /// 构建 keyword-sections.json 编辑权限拒绝的结构化诊断。
+    /// 构建 keyword-sections.yml 编辑权限拒绝的结构化诊断。
     /// </summary>
     /// <returns>keyword-sections 编辑拒绝的结构化诊断</returns>
     public static ToolDiagnostic BuildKeywordSectionsEditRejectedDiagnostic() {
         return ToolDiagnostic.Create(
             reason: "KeywordSectionsEditRejected",
-            formattedMessage: "keyword-sections.json 只能由 keywordMaintenance Agent 编辑",
+            formattedMessage: "keyword-sections.yml 只能由 keywordMaintenance Agent 编辑",
             details: [new DiagnosticDetail("reason", "PermissionDenied")],
             suggestions: ["使用 keywordMaintenance Agent 编辑此文件。"]);
     }

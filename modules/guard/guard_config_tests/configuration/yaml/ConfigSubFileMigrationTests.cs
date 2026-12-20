@@ -2,8 +2,9 @@ namespace Core.Tests.Configuration.Yaml;
 
 /// <summary>
 /// 配置子文件一次性迁移测试（ADR 0176 后续）— 真实文件系统：
-/// <c>current/*.json</c>、<c>providers_llm/*/config.json|models.json</c>、<c>providers_search/*/config.json</c>
-/// 在首次读取时迁移成 yml，旧 json 保留，合并结果不变。
+/// <c>providers_llm/*/config.json|models.json</c>、<c>providers_search/*/config.json</c>
+/// 在首次读取时迁移成 yml，旧 json 归档，合并结果不变。
+/// （<c>current/*.json</c> 的旧读取已消融：统一由迁移 v2 折回 settings.yml，见 SingleSettingsFileMigrationTests。）
 /// </summary>
 public sealed class ConfigSubFileMigrationTests : IDisposable {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "jcc-subyml-" + Guid.NewGuid().ToString("N"));
@@ -13,12 +14,10 @@ public sealed class ConfigSubFileMigrationTests : IDisposable {
     /// <summary>创建隔离目录结构并写入旧 json 子文件。</summary>
     public ConfigSubFileMigrationTests() {
         _fs.CreateDirectory(_dir);
-        _fs.CreateDirectory(Path.Combine(_dir, "current"));
         _fs.CreateDirectory(Path.Combine(_dir, "providers_llm", "openai"));
         _fs.CreateDirectory(Path.Combine(_dir, "providers_search", "tavily"));
 
         Write("settings.json", """{"current":{"profile":"p1"}}""");
-        Write(Path.Combine("current", "ui.json"), """{"theme":"dark"}""");
         Write(Path.Combine("providers_llm", "openai", "config.json"), """{"provider":"openai","model":"m1"}""");
         Write(Path.Combine("providers_llm", "openai", "models.json"), """{"models":[{"id":"m1"}]}""");
         Write(Path.Combine("providers_search", "tavily", "config.json"), """{"enabled":true,"apiKeyEnvVar":"TAVILY_KEY"}""");
@@ -43,7 +42,6 @@ public sealed class ConfigSubFileMigrationTests : IDisposable {
         var settings = await SettingsLoader.LoadUserSettingsFromDirAsync(_fs, _dir, CancellationToken.None);
 
         settings.Should().NotBeNull();
-        settings.Current?.Theme.Should().Be("dark", "current/*.json 子文件应被合并");
         settings.Vendor.Should().ContainKey("openai", "providers_llm 子文件应被合并");
         settings.Vendor["openai"].Model.Should().Be("m1");
         settings.Vendor["openai"].Models.Should().ContainSingle(item => item.Id == "m1");
@@ -51,7 +49,6 @@ public sealed class ConfigSubFileMigrationTests : IDisposable {
         settings.SearchProviders["tavily"].Enabled.Should().BeTrue();
 
         AssertMigrated("settings.json", "settings.yml");
-        AssertMigrated(Path.Combine("current", "ui.json"), Path.Combine("current", "ui.yml"));
         AssertMigrated(
             Path.Combine("providers_llm", "openai", "config.json"),
             Path.Combine("providers_llm", "openai", "config.yml"));

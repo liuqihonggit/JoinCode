@@ -2,7 +2,7 @@ namespace McpToolDispatch;
 
 /// <summary>
 /// McpAuthToolHandlers 持久化方法 — partial class，分离文件 IO 逻辑。
-/// 序列化到 ~/.jcc/mcp/auth.json，支持 CLI 无状态模式跨进程共享认证配置。
+/// 序列化到 ~/.jcc/mcp/auth.yml（YAML 为用户可见格式，DSG070），支持 CLI 无状态模式跨进程共享认证配置。
 /// 包含敏感信息（API Key/Token/Password），因为 ~/.jcc/ 是用户私有目录。
 /// </summary>
 public sealed partial class McpAuthToolHandlers {
@@ -11,13 +11,11 @@ public sealed partial class McpAuthToolHandlers {
     private readonly FireAndForgetTask<Unit> _loadTask;
 
     /// <summary>
-    /// 获取 MCP 认证状态文件路径: ~/.jcc/mcp/auth.json
+    /// 获取 MCP 认证状态文件路径: ~/.jcc/mcp/auth.yml
     /// </summary>
     private static string GetAuthStateFilePath() {
         return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            AppDataConstants.AppDataFolder,
-            AppDataConstants.McpFolderName,
+            AppDataConstants.Paths.McpDirectory,
             AppDataConstants.McpAuthFileName);
     }
 
@@ -28,11 +26,16 @@ public sealed partial class McpAuthToolHandlers {
         if (_authPersistenceFs is null || _authStateFilePath is null) return;
 
         try {
-            if (!_authPersistenceFs.FileExists(_authStateFilePath)) return;
+            // 用户可见格式 YAML（DSG070）；未迁移的旧 auth.json 仍可只读回退
+            var sourcePath = _authPersistenceFs.FileExists(_authStateFilePath)
+                ? _authStateFilePath
+                : JoinCode.Abstractions.Tools.ConfigTextFormat.LegacyJsonPath(_authStateFilePath);
+            if (!_authPersistenceFs.FileExists(sourcePath)) return;
 
-            var json = await _authPersistenceFs.ReadAllText(_authStateFilePath).ConfigureAwait(false);
-            if (string.IsNullOrWhiteSpace(json)) return;
+            var text = await _authPersistenceFs.ReadAllText(sourcePath).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(text)) return;
 
+            var json = JoinCode.Abstractions.Tools.ConfigTextFormat.ToJson(_authStateFilePath, text);
             var data = RelaxedJsonSerializer.Deserialize(json, McpClientJsonContext.Default.McpAuthStateData);
             if (data?.AuthConfigs is null) return;
 
@@ -176,11 +179,15 @@ public sealed partial class McpAuthToolHandlers {
 
     private async Task<McpAuthStateData?> LoadAuthStateDataAsync() {
         if (_authPersistenceFs is null || _authStateFilePath is null) return null;
-        if (!_authPersistenceFs.FileExists(_authStateFilePath)) return null;
+        var sourcePath = _authPersistenceFs.FileExists(_authStateFilePath)
+            ? _authStateFilePath
+            : JoinCode.Abstractions.Tools.ConfigTextFormat.LegacyJsonPath(_authStateFilePath);
+        if (!_authPersistenceFs.FileExists(sourcePath)) return null;
 
-        var json = await _authPersistenceFs.ReadAllText(_authStateFilePath).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(json)) return null;
+        var text = await _authPersistenceFs.ReadAllText(sourcePath).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(text)) return null;
 
+        var json = JoinCode.Abstractions.Tools.ConfigTextFormat.ToJson(_authStateFilePath, text);
         return RelaxedJsonSerializer.Deserialize(json, McpClientJsonContext.Default.McpAuthStateData);
     }
 
@@ -188,11 +195,12 @@ public sealed partial class McpAuthToolHandlers {
         if (_authPersistenceFs is null || _authStateFilePath is null) return;
 
         var json = RelaxedJsonSerializer.Serialize(data, McpClientJsonContext.Default);
+        var text = JoinCode.Abstractions.Tools.ConfigTextFormat.FromJson(_authStateFilePath, json);
         var dir = Path.GetDirectoryName(_authStateFilePath);
         if (!string.IsNullOrEmpty(dir) && !_authPersistenceFs.DirectoryExists(dir)) {
             _authPersistenceFs.CreateDirectory(dir);
         }
 
-        await _authPersistenceFs.WriteAllText(_authStateFilePath, json).ConfigureAwait(false);
+        await _authPersistenceFs.WriteAllText(_authStateFilePath, text).ConfigureAwait(false);
     }
 }

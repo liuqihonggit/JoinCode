@@ -197,69 +197,6 @@ public partial class ConfigLoader {
     #region 内部辅助方法
 
     /// <summary>
-    /// 从 ~/.jcc/global.yml 读取全局配置值（缺失时回退旧 global.json）— 对齐 TS getGlobalConfig
-    /// </summary>
-    public static async Task<string?> LoadSettingFromGlobalConfigAsync(string key, IFileSystem fs, CancellationToken cancellationToken = default, ILogger? logger = null) {
-        var globalPath = AppDataConstants.Paths.GlobalConfigFilePath;
-
-        return await ConfigFileFormat.ReadAsync(
-            fs,
-            globalPath,
-            json => {
-                var data = RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.DictionaryStringJsonElement);
-                if (data is not null && data.TryGetValue(key, out var element)) {
-                    return element.ValueKind switch {
-                        JsonValueKind.String => element.GetString(),
-                        JsonValueKind.Number => element.GetRawText(),
-                        JsonValueKind.True => "true",
-                        JsonValueKind.False => "false",
-                        JsonValueKind.Null => null,
-                        _ => element.GetRawText(),
-                    };
-                }
-                return null;
-            },
-            logger,
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// 将键值对写入 ~/.jcc/global.yml — 对齐 TS saveGlobalConfig
-    /// </summary>
-    public static async Task SaveSettingToGlobalConfigAsync(string key, string? value, IFileSystem fs, CancellationToken cancellationToken = default, ILogger? logger = null) {
-        var globalPath = AppDataConstants.Paths.GlobalConfigFilePath;
-
-        try {
-            await fs.EditFileAsync<bool>(globalPath, async (bytes, ct) => {
-                var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
-                Dictionary<string, JsonElement> data = new(StringComparer.Ordinal);
-                try {
-                    data = RelaxedJsonSerializer.Deserialize(ConfigFileFormat.ToJson(globalPath, content), ConfigJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-                } catch (Exception ex) {
-                    logger?.LogWarning(ex, "Failed to read global config file '{GlobalPath}'", globalPath);
-                }
-
-                if (value is not null) {
-                    data[key] = ParseJsonValueElement(value);
-                } else {
-                    data.Remove(key);
-                }
-
-                var outputJson = RelaxedJsonSerializer.SerializeIndented(data, ConfigIndentedJsonContext.Default);
-                var newBytes = FileEncodingDetector.EncodeString(ConfigFileFormat.FromJson(globalPath, outputJson), encoding);
-                return new EditFileTransformResult<bool>(newBytes, true);
-            }, cancellationToken).ConfigureAwait(false);
-        } catch (FileNotFoundException) {
-            Dictionary<string, JsonElement> data = new(StringComparer.Ordinal);
-            if (value is not null) {
-                data[key] = ParseJsonValueElement(value);
-            }
-            var outputJson = RelaxedJsonSerializer.SerializeIndented(data, ConfigIndentedJsonContext.Default);
-            await ConfigFileFormat.WriteAsync(fs, globalPath, outputJson, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>
     /// 将字符串值解析为 JsonElement，智能推断类型（boolean/number/string）。
     /// <para>null 输入返回 ValueKind.Null 的 JsonElement；空字符串返回空字符串 JsonElement。</para>
     /// </summary>

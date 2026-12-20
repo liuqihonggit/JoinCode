@@ -17,12 +17,12 @@ public sealed class PathGuardNode {
     public static bool IsNotebookPath(string filePath)
         => filePath.EndsWith(".ipynb", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>是否为 keyword-sections.json — 仅 keywordMaintenance Agent 可编辑。</summary>
+    /// <summary>是否为 keyword-sections.yml — 仅 keywordMaintenance Agent 可编辑。</summary>
     /// <param name="filePath">文件路径</param>
-    /// <returns>keyword-sections.json 返回 true，否则返回 false</returns>
+    /// <returns>keyword-sections.yml 返回 true，否则返回 false</returns>
     public static bool IsKeywordSectionsPath(string filePath)
         => !string.IsNullOrEmpty(filePath)
-           && Path.GetFileName(filePath).Equals("keyword-sections.json", StringComparison.OrdinalIgnoreCase);
+           && Path.GetFileName(filePath).Equals("keyword-sections.yml", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>doctor Agent 允许编辑的路径 — .jcc/diag/、.jcc/reflexion/、worktree 内文件。</summary>
     /// <param name="filePath">文件路径</param>

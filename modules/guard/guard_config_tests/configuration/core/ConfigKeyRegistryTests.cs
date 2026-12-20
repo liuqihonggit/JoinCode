@@ -32,22 +32,6 @@ public sealed class ConfigKeyRegistryTests {
     }
 
     [Fact]
-    public void GlobalConfigKeys_DeclareNoNestedPath() {
-        // global.json 是扁平键值文件：声明了嵌套路径就说明这个键其实住 settings.json
-        foreach (var (key, setting) in ConfigKeyRegistry.All) {
-            if (setting.Source != SettingSource.GlobalConfig)
-                continue;
-            setting.Path.Should().BeNull($"{key} 住在扁平结构里，不应声明嵌套路径");
-        }
-        // 反向也成立：嵌套路径只在 settings.json 里出现
-        foreach (var (key, setting) in ConfigKeyRegistry.All) {
-            if (setting.Path is null)
-                continue;
-            setting.Source.Should().Be(SettingSource.UserSettings, $"{key} 有嵌套路径，不可能在 global.json 里");
-        }
-    }
-
-    [Fact]
     public void NestedPaths_StartFromFileRoot() {
         // 路径必须从文件根写全（TASK090 的教训：消费方不该再猜前缀）
         ConfigKeyRegistry.PathOf(ConfigKeys.Model).Should().Equal("vendor", "{profile}", "model");

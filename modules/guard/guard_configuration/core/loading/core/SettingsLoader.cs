@@ -359,72 +359,13 @@ public static class SettingsLoader {
     }
 
     /// <summary>
-    /// current/ 子文件名清单 — CurrentSettings ~45 字段按职责拆成 10 个子文件（TASK054 P7 物理拆分）。
-    /// </summary>
-    private static readonly string[] CurrentSubFiles = [
-        "ui.yml", "inference.yml", "behavior.yml", "security.yml",
-        "mcp.yml", "plugins.yml", "subagent.yml", "tools.yml",
-        "worktree.yml", "runtime.yml"
-    ];
-
-    /// <summary>
-    /// 从 {baseDir}/current/*.yml 加载 CurrentSettings 子文件 — TASK054 P7 物理拆分。
-    /// <para>每个子文件含 CurrentSettings 的部分字段，用 CurrentSettings.Merge 逐个合并成完整 DTO。</para>
-    /// <para>子文件不存在时跳过（约定大于配置，渐进式迁移）。</para>
-    /// </summary>
-    /// <param name="fs">文件系统</param>
-    /// <param name="baseDir">jcc 基础目录（如 ~/.jcc/）</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <param name="logger">可选日志</param>
-    /// <returns>合并后的 CurrentSettings（null 表示无子文件）</returns>
-    public static async Task<CurrentSettings?> LoadCurrentSubConfigsAsync(
-        IFileSystem fs, string baseDir, CancellationToken cancellationToken = default, ILogger? logger = null) {
-        var currentDir = Path.Combine(baseDir, "current");
-        if (!fs.DirectoryExists(currentDir))
-            return null;
-
-        CurrentSettings? merged = null;
-        foreach (var fileName in CurrentSubFiles) {
-            var path = Path.Combine(currentDir, fileName);
-            var partial = await ConfigFileFormat.ReadAsync(
-                fs,
-                path,
-                json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.CurrentSettings),
-                logger,
-                cancellationToken).ConfigureAwait(false);
-            if (partial is not null)
-                merged = CurrentSettings.Merge(merged, partial);
-        }
-        return merged;
-    }
-
-    /// <summary>
-    /// 合并 current/ 子文件配置到 settings.yml 内联配置 — 子文件覆盖内联（更高优先级）。
-    /// </summary>
-    private static async Task<SettingsJson?> MergeCurrentSubConfigsAsync(
-        IFileSystem fs, SettingsJson? settings, string baseDir,
-        CancellationToken cancellationToken, ILogger? logger) {
-        if (settings is null) return null;
-        var subCurrent = await LoadCurrentSubConfigsAsync(fs, baseDir, cancellationToken, logger).ConfigureAwait(false);
-        if (subCurrent is null) return settings;
-        var mergedCurrent = CurrentSettings.Merge(settings.Current, subCurrent);
-        return new SettingsJson {
-            Vendor = settings.Vendor,
-            Current = mergedCurrent,
-            AutoFetchModels = settings.AutoFetchModels,
-            Update = settings.Update,
-            SearchProviders = settings.SearchProviders,
-        };
-    }
-
-    /// <summary>
-    /// 合并 providers_llm/ + current/ + providers_search/ 子文件配置到 settings.yml 内联 — 统一入口。
+    /// 合并 providers_llm/ + providers_search/ 子文件配置到 settings.yml 内联 — 统一入口
+    /// （current/ 子文件读取已消融：统一由迁移 v2 折回 settings.yml 主文件）。
     /// </summary>
     private static async Task<SettingsJson?> MergeAllSubConfigsAsync(
         IFileSystem fs, SettingsJson? settings, string baseDir,
         CancellationToken cancellationToken, ILogger? logger) {
         settings = await MergeVendorSubConfigsAsync(fs, settings, baseDir, cancellationToken, logger).ConfigureAwait(false);
-        settings = await MergeCurrentSubConfigsAsync(fs, settings, baseDir, cancellationToken, logger).ConfigureAwait(false);
         settings = await MergeSearchProviderSubConfigsAsync(fs, settings, baseDir, cancellationToken, logger).ConfigureAwait(false);
         return settings;
     }

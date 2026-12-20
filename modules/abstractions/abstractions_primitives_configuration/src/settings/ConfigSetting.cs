@@ -20,7 +20,7 @@ public sealed class ConfigSetting {
     /// 存储源 —— 决定这个键写进哪个配置文件。
     /// 三条读写路径（斜杠命令、GUI、config 工具）都问这一处，不再各自判断。
     /// <para>DSG070 起用户配置统一落 <c>~/.jcc/settings.yml</c>（<see cref="SettingSource.UserSettings"/>），
-    /// 不再有键写进 <c>global.yml</c>；<see cref="SettingSource.GlobalConfig"/> 仅保留给历史迁移。</para>
+    /// 不再有键写进 <c>global.yml</c>；历史迁移 v2 负责把旧 global.yml 折回 settings.yml。</para>
     /// </summary>
     public SettingSource Source { get; init; } = SettingSource.UserSettings;
 

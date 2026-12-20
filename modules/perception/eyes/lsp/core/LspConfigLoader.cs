@@ -124,8 +124,12 @@ public sealed partial class LspConfigLoader : ServiceEntity, ILspConfigLoader {
     /// <inheritdoc />
     public async Task<IEnumerable<LspServerConfigEntry>> LoadAsync(string? configPath = null, CancellationToken cancellationToken = default) {
         var path = configPath ?? GetDefaultConfigPath();
+        // DSG070：用户可见格式统一 YAML；未迁移的旧 lsp-servers.yml 仍可只读回退
+        var sourcePath = _fs.FileExists(path)
+            ? path
+            : JoinCode.Abstractions.Tools.ConfigTextFormat.LegacyJsonPath(path);
 
-        if (!_fs.FileExists(path)) {
+        if (!_fs.FileExists(sourcePath)) {
             _logger?.LogInformation("LSP config file not found: {Path}, generating default configs", path);
             var defaults = GetDefaultConfigs();
             await SaveAsync(defaults, path, cancellationToken).ConfigureAwait(false);
@@ -133,8 +137,10 @@ public sealed partial class LspConfigLoader : ServiceEntity, ILspConfigLoader {
         }
 
         try {
-            _logger?.LogDebug("Loading LSP configs from: {Path}", path);
-            var configs = await _fs.ReadAndDeserializeAsync(path, LspJsonContext.Default.ListLspServerConfigEntry, cancellationToken).ConfigureAwait(false);
+            _logger?.LogDebug("Loading LSP configs from: {Source}", sourcePath);
+            var text = await _fs.ReadAllTextAsync(sourcePath, cancellationToken).ConfigureAwait(false);
+            var json = JoinCode.Abstractions.Tools.ConfigTextFormat.ToJson(path, text);
+            var configs = RelaxedJsonSerializer.Deserialize(json, LspJsonContext.Default.ListLspServerConfigEntry);
 
             if (configs == null || configs.Count == 0) {
                 _logger?.LogWarning("Empty or invalid LSP config file, using defaults");
@@ -162,7 +168,8 @@ public sealed partial class LspConfigLoader : ServiceEntity, ILspConfigLoader {
         DirectoryHelper.EnsureDirectoryExists(_fs, directory);
 
         var json = JsonSerializer.Serialize(configs.ToList(), LspJsonContext.Default.ListLspServerConfigEntry);
-        await _fs.WriteAllTextAsync(path, json, cancellationToken).ConfigureAwait(false);
+        var text = JoinCode.Abstractions.Tools.ConfigTextFormat.FromJson(path, json);
+        await _fs.WriteAllTextAsync(path, text, cancellationToken).ConfigureAwait(false);
 
         _logger?.LogInformation("Saved {Count} LSP server configs to: {Path}", configs.Count(), path);
     }

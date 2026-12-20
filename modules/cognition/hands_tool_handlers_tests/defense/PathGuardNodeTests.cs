@@ -35,8 +35,8 @@ public class PathGuardNodeTests {
     }
 
     [Theory]
-    [InlineData("keyword-sections.json")]
-    [InlineData("/path/to/keyword-sections.json")]
+    [InlineData("keyword-sections.yml")]
+    [InlineData("/path/to/keyword-sections.yml")]
     public void IsKeywordSectionsPath_KeywordPath_ReturnsTrue(string path) {
         Assert.True(PathGuardNode.IsKeywordSectionsPath(path));
     }
@@ -44,7 +44,7 @@ public class PathGuardNodeTests {
     [SkippableFact]
     public void IsKeywordSectionsPath_WindowsPath_ReturnsTrue() {
         Skip.IfNot(OperatingSystem.IsWindows(), "Windows 路径分隔符 \\");
-        Assert.True(PathGuardNode.IsKeywordSectionsPath(@"C:\dir\KEYWORD-SECTIONS.json"));
+        Assert.True(PathGuardNode.IsKeywordSectionsPath(@"C:\dir\KEYWORD-SECTIONS.YML"));
     }
 
     [Theory]

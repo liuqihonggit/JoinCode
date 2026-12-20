@@ -1,7 +1,8 @@
 namespace JoinCode.Gui.Persistence;
 
 /// <summary>
-/// GUI 偏好持久化存储 — 读写 ~/.jcc/gui-preferences.json，
+/// GUI 偏好持久化存储 — 读写 ~/.jcc/gui-preferences.yml（DSG070 外部配置统一 YAML；
+/// 旧 gui-preferences.json 由 ConfigMigrationRunner v3 迁移归档，未迁移时仍可只读回退），
 /// 通过 IFileSystem 抽象注入，生产用 PhysicalFileSystem，测试用 InMemoryFileSystem。
 /// 文件不存在或损坏时返回默认 <see cref="GuiPreferences"/>，不阻塞 UI 启动。
 /// </summary>
@@ -25,10 +26,14 @@ public sealed class GuiPreferencesStore {
     /// <summary>加载偏好；文件不存在或损坏返回默认值，不抛异常（不阻塞 UI 启动）</summary>
     public async Task<GuiPreferences> LoadAsync() {
         try {
-            if (!_fs.FileExists(_filePath))
+            var sourcePath = _fs.FileExists(_filePath)
+                ? _filePath
+                : JoinCode.Abstractions.Tools.ConfigTextFormat.LegacyJsonPath(_filePath);
+            if (!_fs.FileExists(sourcePath))
                 return new GuiPreferences();
 
-            var json = await _fs.ReadAllText(_filePath);
+            var text = await _fs.ReadAllText(sourcePath);
+            var json = JoinCode.Abstractions.Tools.ConfigTextFormat.ToJson(_filePath, text);
             return RelaxedJsonSerializer.Deserialize(json, GuiJsonContext.Default.GuiPreferences)
                 ?? new GuiPreferences();
         } catch (Exception) {
@@ -45,6 +50,7 @@ public sealed class GuiPreferencesStore {
             _fs.CreateDirectory(dir);
 
         var json = RelaxedJsonSerializer.Serialize(preferences, GuiJsonContext.Default);
-        await _fs.WriteAllText(_filePath, json);
+        var text = JoinCode.Abstractions.Tools.ConfigTextFormat.FromJson(_filePath, json);
+        await _fs.WriteAllText(_filePath, text);
     }
 }

@@ -10,7 +10,7 @@ public class KeywordSectionEditValidatorTests {
         var updated = """{"sections":{"fact_inquiry":{"keywords":["写一","分析"],"enabled":true}}}""";
 
         var result = KeywordSectionEditValidator.ValidateEdit(
-            "C:\\Users\\user\\.jcc\\keyword-sections.json", original, updated);
+            "C:\\Users\\user\\.jcc\\keyword-sections.yml", original, updated);
 
         result.Should().BeNull();
     }
@@ -27,7 +27,7 @@ public class KeywordSectionEditValidatorTests {
     [Fact]
     public void ValidateEdit_EmptyContent_ReturnsError() {
         var result = KeywordSectionEditValidator.ValidateEdit(
-            "C:\\Users\\user\\.jcc\\keyword-sections.json", "{}", "");
+            "C:\\Users\\user\\.jcc\\keyword-sections.yml", "{}", "");
 
         result.Should().NotBeNull();
         result.Should().Contain("禁止清空");
@@ -36,7 +36,7 @@ public class KeywordSectionEditValidatorTests {
     [Fact]
     public void ValidateEdit_InvalidJson_ReturnsError() {
         var result = KeywordSectionEditValidator.ValidateEdit(
-            "C:\\Users\\user\\.jcc\\keyword-sections.json", "{}", "not json");
+            "C:\\Users\\user\\.jcc\\keyword-sections.yml", "{}", "not json");
 
         result.Should().NotBeNull();
         result.Should().Contain("格式非法");
@@ -48,7 +48,7 @@ public class KeywordSectionEditValidatorTests {
         var updated = """{"sections":{"fact_inquiry":{"keywords":["写一"],"enabled":true}}}""";
 
         var result = KeywordSectionEditValidator.ValidateEdit(
-            "C:\\Users\\user\\.jcc\\keyword-sections.json", original, updated);
+            "C:\\Users\\user\\.jcc\\keyword-sections.yml", original, updated);
 
         result.Should().NotBeNull();
         result.Should().Contain("禁止删除");
@@ -60,15 +60,15 @@ public class KeywordSectionEditValidatorTests {
         var updated = """{"sections":{"fact_inquiry":{"keywords":["写一"],"enabled":true},"user_delegation":{"keywords":["睡觉"],"enabled":true}}}""";
 
         var result = KeywordSectionEditValidator.ValidateEdit(
-            "C:\\Users\\user\\.jcc\\keyword-sections.json", original, updated);
+            "C:\\Users\\user\\.jcc\\keyword-sections.yml", original, updated);
 
         result.Should().BeNull();
     }
 
     [Fact]
     public void IsKeywordSectionsPath_ValidPath_ReturnsTrue() {
-        KeywordSectionEditValidator.IsKeywordSectionsPath("C:\\Users\\user\\.jcc\\keyword-sections.json").Should().BeTrue();
-        KeywordSectionEditValidator.IsKeywordSectionsPath("/home/user/.jcc/keyword-sections.json").Should().BeTrue();
+        KeywordSectionEditValidator.IsKeywordSectionsPath("C:\\Users\\user\\.jcc\\keyword-sections.yml").Should().BeTrue();
+        KeywordSectionEditValidator.IsKeywordSectionsPath("/home/user/.jcc/keyword-sections.yml").Should().BeTrue();
     }
 
     [Fact]

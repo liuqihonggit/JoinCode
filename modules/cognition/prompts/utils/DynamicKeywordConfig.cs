@@ -1,7 +1,7 @@
 namespace Core.Prompts.Utils;
 
 /// <summary>
-/// 动态关键词词表配置模型 — 从 ~/.jcc/keyword-sections.json 加载
+/// 动态关键词词表配置模型 — 从 ~/.jcc/keyword-sections.yml 加载
 /// </summary>
 public sealed record DynamicKeywordConfig {
     /// <summary>

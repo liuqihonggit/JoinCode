@@ -72,11 +72,32 @@ public static class SettingsSelfCheck {
 
         await CheckLegacyLeftoversAsync(fs, effectivePaths, items, cancellationToken).ConfigureAwait(false);
         await CheckAuthFileAsync(fs, effectivePaths.AuthFilePath, items, cancellationToken).ConfigureAwait(false);
+        CheckTopLevelEntries(fs, effectivePaths, items);
+        await ConfigSurfaceDocumenter.EnsureReadmeAsync(fs, effectivePaths, cancellationToken).ConfigureAwait(false);
 
         if (!items.Any(i => i.Level == SettingsCheckLevel.Error))
             items.Add(new SettingsCheckItem(SettingsCheckLevel.Ok, "healthy",
-                $"配置健康：{effectivePaths.SettingsFilePath} 可读、字段类型/选项合法、无冲突旧配置源"));
+                $"配置健康：{effectivePaths.SettingsFilePath} 可读、字段类型/选项合法、无冲突旧配置源；配置地图已刷新 {Path.Combine(effectivePaths.JccDirectory, ConfigSurfaceDocumenter.ReadmeFileName)}"));
         return new SettingsCheckReport(items);
+    }
+
+    /// <summary>顶层条目与 <see cref="ConfigSurfaceCatalog"/> 对账 —— 代码没登记的目录/文件会提示，避免"不知道能不能删"。</summary>
+    private static void CheckTopLevelEntries(IFileSystem fs, AppDataPaths paths, List<SettingsCheckItem> items) {
+        var root = paths.JccDirectory;
+        if (!fs.DirectoryExists(root)) return;
+
+        var names = fs.GetFiles(root, "*", SearchOption.TopDirectoryOnly)
+            .Select(Path.GetFileName)
+            .Concat(fs.GetDirectories(root, "*", SearchOption.TopDirectoryOnly)
+                .Select(d => Path.GetFileName(d) + "/"))
+            .Where(n => !string.IsNullOrEmpty(n))
+            .OrderBy(n => n, StringComparer.Ordinal);
+        foreach (var name in names) {
+            if (name is null || ConfigSurfaceCatalog.IsKnown(name)) continue;
+            items.Add(new SettingsCheckItem(SettingsCheckLevel.Warning, $"unregistered-entry:{name}",
+                $"~/.jcc 下发现未登记条目 \"{name}\"（代码未声明用途，可能是旧版本残留）",
+                "确认无用可清理；若是新功能条目，请登记到 ConfigSurfaceCatalog 以同步更新 README/启动摘要"));
+        }
     }
 
     private static async Task<JsonObject?> CheckSettingsFileAsync(
@@ -218,6 +239,11 @@ public static class SettingsSelfCheck {
             items.Add(new SettingsCheckItem(SettingsCheckLevel.Warning, "legacy-json",
                 $"旧版 JSON 仍存在（已不再读取）: {legacyPath}",
                 "重启 jcc 会自动移入 .legacy/ 归档；也可手动移走"));
+        }
+        foreach (var legacyPath in ExternalConfigYamlMigration.ExistingLegacyJsonFiles(fs, paths)) {
+            items.Add(new SettingsCheckItem(SettingsCheckLevel.Warning, "legacy-external-json",
+                $"外部配置旧 JSON 仍存在（应统一为 YAML）: {legacyPath}",
+                "重启 jcc 或运行 /config check 会触发 v3 迁移转成 .yml 并归档旧 JSON；若 JSON 无法解析请先修复"));
         }
         await Task.CompletedTask.ConfigureAwait(false);
     }

@@ -112,7 +112,7 @@ public class FileToolHandlersErrorDiagnosticTests {
     public void BuildKeywordSectionsEditRejectedDiagnostic_ReturnsCorrectStructure() {
         var diag = FileToolHandlers.BuildKeywordSectionsEditRejectedDiagnostic();
         diag.Reason.Should().Be("KeywordSectionsEditRejected");
-        diag.FormattedMessage.Should().Be("keyword-sections.json 只能由 keywordMaintenance Agent 编辑");
+        diag.FormattedMessage.Should().Be("keyword-sections.yml 只能由 keywordMaintenance Agent 编辑");
         diag.Details.Should().Contain(d => d.Key == "reason" && d.Value == "PermissionDenied");
     }
 

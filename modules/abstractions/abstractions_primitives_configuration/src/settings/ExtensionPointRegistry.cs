@@ -77,7 +77,7 @@ public static class ExtensionPointRegistry {
         new() {
             Id = "mcp-server",
             Title = "MCP 服务器",
-            RelativePath = "mcp/connections.json",
+            RelativePath = "mcp/connections.yml",
             FileRule = "JSON：服务器名 → {type, command, args, url, env, headers}；认证放同目录 auth.json",
             Template = "{\"<server>\": {\"type\": \"stdio\", \"command\": \"<命令>\", \"args\": []}}",
         },

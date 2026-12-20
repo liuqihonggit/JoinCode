@@ -1,7 +1,7 @@
 namespace Core.Prompts.Utils;
 
 /// <summary>
-/// 动态关键词词表服务 — 从 ~/.jcc/keyword-sections.json 加载关键词配置，支持文件监控热加载
+/// 动态关键词词表服务 — 从 ~/.jcc/keyword-sections.yml 加载关键词配置，支持文件监控热加载
 /// </summary>
 public sealed partial class DynamicKeywordConfigService : ServiceEntity, IDynamicKeywordConfigService, IDisposable {
     private readonly IFileSystem _fs;
@@ -17,7 +17,7 @@ public sealed partial class DynamicKeywordConfigService : ServiceEntity, IDynami
     /// <summary>
     /// 配置文件名 — 位于 ~/.jcc/ 目录下
     /// </summary>
-    private const string ConfigFileName = "keyword-sections.json";
+    private const string ConfigFileName = "keyword-sections.yml";
 
     /// <summary>
     /// 构造动态关键词配置服务 — 加载配置文件并启动文件变更监控。
@@ -54,15 +54,20 @@ public sealed partial class DynamicKeywordConfigService : ServiceEntity, IDynami
     private async ValueTask LoadConfigAsync() {
         try {
             var filePath = GetConfigFilePath();
-            if (!_fs.FileExists(filePath)) {
+            // 用户可见格式 YAML（DSG070）；未迁移的旧 keyword-sections.json 仍可只读回退
+            var sourcePath = _fs.FileExists(filePath)
+                ? filePath
+                : JoinCode.Abstractions.Tools.ConfigTextFormat.LegacyJsonPath(filePath);
+            if (!_fs.FileExists(sourcePath)) {
                 _logger?.LogDebug("动态关键词配置文件不存在: {Path}，使用空配置", filePath);
                 return;
             }
 
-            var json = await _fs.ReadAllText(filePath).ConfigureAwait(false);
-            if (string.IsNullOrWhiteSpace(json))
+            var text = await _fs.ReadAllText(sourcePath).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(text))
                 return;
 
+            var json = JoinCode.Abstractions.Tools.ConfigTextFormat.ToJson(filePath, text);
             var config = RelaxedJsonSerializer.Deserialize(json, DynamicKeywordConfigJsonContext.Default.DynamicKeywordConfig);
             if (config is not null) {
                 _config = config;

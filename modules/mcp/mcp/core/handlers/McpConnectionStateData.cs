@@ -1,7 +1,7 @@
 namespace McpToolDispatch;
 
 /// <summary>
-/// MCP 连接持久化状态 DTO — 序列化到 ~/.jcc/mcp/connections.json
+/// MCP 连接持久化状态 DTO — 序列化到 ~/.jcc/mcp/connections.yml
 /// 用于 CLI 无状态模式（mcp_call 单次调用）下跨进程共享 MCP 连接配置
 /// 注意：只持久化连接配置（endpoint/transport/auth_name），不持久化敏感凭证（token/password）
 /// 启动时根据配置重新建立连接

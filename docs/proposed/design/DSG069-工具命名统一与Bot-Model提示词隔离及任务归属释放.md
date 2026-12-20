@@ -192,4 +192,47 @@ models:
 
 ### 7.1 结果
 
-_待回填。_
+验收日期：2026-12-20。
+
+**提交记录**
+
+| 阶段 | 提交 | 内容 |
+|------|------|------|
+| 守则入档 | `697d9fc52` | DSG069 设计文档与用户五条守则 |
+| 命名统一 | `9b370e700` | 657 个 canonical id 全 `snake_case`，斜杠别名保留 |
+| 任务归属 | `794c9dc42` | 托管工具任务记录 OwnerAgentId/Bot，随 Bot 释放取消 |
+| 提示词隔离 | `09aeb70b1` | Bot×Model 首次提示词 YAML 与四级回退 |
+| 验收修正 | `7866445d7` | 一级工具退出 CLI 路由；`Verify-ToolNodes.ps1` 对齐 snake canonical、`cli_groups.yaml` 与 `base.yaml` 唯一归属 |
+
+**构建与工具节点门禁**
+
+- `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Full`：通过 239 个项目，0 警告（日志 `.xxx/logs/build/20261220-233017-full.log`）。
+- `pwsh non_deliverables_tools/scripts/Verify-ToolNodes.ps1`：全部 13 组通过编译与运行期对账，共 653 个 CLI 工具 + 4 个一级工具 = 657；进程隔离 383（58%），1 组委托（github → jcc-gh）；结论「声明与现实一致」。
+- `pwsh non_deliverables_tools/scripts/Verify-ToolNodes.ps1 -DeclarationsOnly`：13 组 / 653 个 CLI 工具，结论「声明自洽（node.yaml 与 group_map.yaml 一致）」。
+- 修复真机验收发现的三处遗留：`jcc-tool-file` / `jcc-tool-shell` 的可执行注册表仍路由 `read/write/edit/bash` 导致 JCC13001 且 `local_tool_count` 虚高，已将一级工具移出 CLI 路由并重算为 file 11/10、shell 27/10；`Verify-ToolNodes.ps1` 适配 `cli_groups.yaml` 新格式与 snake/kebab 策略键归一，并改用 `base.yaml` 校验一级工具唯一归属。
+
+**单元测试与契约门禁**
+
+| 范围 | 结果 |
+|------|------|
+| `Abstractions.Primitives.Tools.Tests` | 225/225 通过（含 657 个 snake_case 与斜杠 alias 断言） |
+| `Hands.ToolHandlers.Tests`（ToolTaskHost / ToolTaskToolHandlers） | 27/27 通过 |
+| `Brain.Other.Tests`（QueryEngineExecutionClassTests） | 21/21 通过 |
+| `Agents.Tests` 全量 | 767/767 通过 |
+| `Abs.Core.Tests`（BotPromptCatalogTests + PromptResourceLoaderTests） | 28/28 通过 |
+| `Abs.Core.Tests` 全量 | 550 通过 / 1 失败；失败项为既有无关用例 `FeatureFlagCatalogParametersTests.Default_AllSections_LoadWithoutThrow`（期望 Flags 22 条，本轮未改 feature_flags） |
+| `scripts.tests.test_migrate_mcp_tools_to_cli_nodes` | 8/8 通过 |
+| `Verify-PromptYamlConsistency.py` | `[PROMPT-GATE] OK 99 个 yml 全部通过` |
+| `Sync-CatalogDocs.py --check` | `[CATALOG] OK 清单与 yml 一致` |
+
+**真机命令验收**
+
+- `jcc tool base`：恰 4 条，`read FileRead`、`write FileWrite`、`edit FileEdit`、`bash Bash`，均为 `[Primary/Mcp]`。
+- `jcc tool call slash add_dir -h`、`jcc tool call slash /add-dir -h`、`jcc-tool-slash.exe add_dir -h`、`jcc-tool-slash.exe /add-dir -h`：四种写法均命中 `/add-dir` 并输出参数说明（此前异常确认为 `jcc-tool-slash.exe` 旧二进制未随全量构建重编，重编后通过）。
+- `jcc tool call file read -h` / `jcc tool call shell bash -h`：分别提示 file 组无 `read`（共 11 个工具，10 个进程运行）、shell 组无 `bash`（共 27 个工具，10 个进程运行），确认一级工具无 CLI 双入口。
+
+**未决与说明**
+
+- `resources/prompts/bots/*.yml` 的 `models: {}` 全部保持为空：机制已建立并通过回退链测试，但不凭空填写模型专属提示词；待有实测差异时按文件追加。
+- 主代理继续走 profile + section 提示词链；`BotPromptCatalog` 当前接入子代理首次提示词，数据格式已支持后续把主代理 profile 名作为 bot key 接入。
+- 上述 `Abs.Core.Tests` 的 Flags 计数失败属既有无关问题，本轮未修改 feature_flags；其余本次影响面测试与门禁全部通过。

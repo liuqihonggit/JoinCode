@@ -19,3 +19,11 @@ public interface IPerceptionSource {
     /// <returns>句柄与事件快照；源不可用时标记 <see cref="PerceptionSourceResult.Unavailable"/>。</returns>
     Task<PerceptionSourceResult> CollectAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// 支持收尾前强制 flush 的感知源（DSG073）— 模型准备结束时把尚未到期的定时/一般事件转为必达，要求处理完再收尾。
+/// </summary>
+public interface IEndFlushPerceptionSource {
+    /// <summary>标记下一次收集强制返回全部待投递事件（按各等级 flush_on_end 开关）。</summary>
+    void FlushForEnd();
+}

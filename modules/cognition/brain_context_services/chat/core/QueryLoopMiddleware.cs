@@ -107,7 +107,6 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
         Diag.WriteLine($"[LOOP-QUERY] backend=query session={context.SessionId} gate={context.RequireRoundGate}");
 
         await _notificationHandler.ProcessPendingNotificationsAsync(ct).ConfigureAwait(false);
-        DrainEnvironmentHints(context);
 
         var history = await BuildQueryHistoryAsync(context, ct).ConfigureAwait(false);
         // ADR 0198 — 轮首后台现状投影：放在 baseCount 之前，增量持久化从用户消息之后开始（摘要不落库）
@@ -185,19 +184,12 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
             || _notificationHandler.HasPendingNotifications,
     };
 
-    /// <summary>步首注入轮内输入 — 环境可忽略提示、steer 输入与后台任务通知同时进入查询实时历史，保证 ask 被回调打断后模型能立即看到结果。</summary>
+    /// <summary>步首注入轮内输入 — steer 输入与后台任务通知同时进入查询实时历史，保证 ask 被回调打断后模型能立即看到结果；环境感知由 QueryEngine 统一注入。</summary>
     private async Task InjectIterationInputsAsync(
         ChatMiddlewareContext context, MessageList history, ConcurrentQueue<ChatStreamEvent> steerEvents,
         CancellationToken ct) {
-        DrainEnvironmentHints(context);
         DrainSteerIntoQueryHistory(context, history, steerEvents);
         await InjectPendingBackgroundNotificationsAsync(history, ct).ConfigureAwait(false);
-    }
-
-    /// <summary>步首把未消费的运行时环境事件作为可忽略 hint 入邮箱，不唤醒会话、不阻断主流程（DSG072）。</summary>
-    private void DrainEnvironmentHints(ChatMiddlewareContext context) {
-        if (_steerMailbox is null) return;
-        Infrastructure.Diagnostics.EnvironmentHintPublisher.Default.DeliverPending(_steerMailbox, context.SessionId);
     }
 
     /// <summary>步首注入 steer — 写入查询实时历史并排队 SteerInput 事件，供消费循环上屏。</summary>

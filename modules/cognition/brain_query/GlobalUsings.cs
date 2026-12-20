@@ -7,6 +7,7 @@ global using Core.Query.StopHooks;
 global using Core.Query.Transitions;
 global using Core.Query.UsdBudget;
 global using Core.Utils;
+global using Infrastructure.Diagnostics;
 global using Infrastructure.Pipeline;
 global using Infrastructure.Utils.IO;
 global using Infrastructure.Utils.Text;

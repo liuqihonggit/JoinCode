@@ -7,7 +7,8 @@ internal sealed record WorktreeEntry(string Path, string Head, string Branch);
 internal sealed record OverlapCandidate(string Label, string RefName, IReadOnlyList<string> DirtyFiles);
 
 /// <summary>一次检测命中的重叠结果。</summary>
-internal sealed record OverlapHit(string Label, string RefName, IReadOnlyList<string> Paths, string Severity, string Evidence);
+internal sealed record OverlapHit(
+    string Label, string RefName, IReadOnlyList<string> Paths, string Severity, bool MergeConflict, string Evidence);
 
 /// <summary>
 /// Git 跨分支/worktree 同文件重叠检测器（DSG072）。
@@ -58,24 +59,45 @@ public sealed class GitWorktreeOverlapDetector {
 
     /// <summary>执行一次完整重叠扫描并落事件；签名未变不重复产出。</summary>
     public async Task<IReadOnlyList<EnvironmentEvent>> ScanAsync(string root, CancellationToken ct = default) {
-        if (string.IsNullOrWhiteSpace(root)) return [];
+        var core = await ScanCoreAsync(root, ct).ConfigureAwait(false);
+        return core is null ? [] : SaveAndEmit(core.Value.Root, core.Value.Branch, core.Value.Hits);
+    }
+
+    /// <summary>fresh 检测当前重叠（不节流、不写快照、不发事件/邮件；DSG073 0 轮引导用）。</summary>
+    public async Task<IReadOnlyList<EnvironmentConflict>> DetectAsync(string root, CancellationToken ct = default) {
+        var core = await ScanCoreAsync(root, ct).ConfigureAwait(false);
+        if (core is null) return [];
+        return core.Value.Hits.Select(hit => new EnvironmentConflict {
+            Root = core.Value.Root,
+            CurrentBranch = core.Value.Branch,
+            OtherLabel = hit.Label,
+            OtherRef = hit.RefName,
+            Paths = hit.Paths,
+            Severity = hit.Severity,
+            MergeConflict = hit.MergeConflict,
+            Evidence = hit.Evidence,
+        }).ToList();
+    }
+
+    private async Task<(string Root, string Branch, List<OverlapHit> Hits)?> ScanCoreAsync(string root, CancellationToken ct) {
+        if (string.IsNullOrWhiteSpace(root)) return null;
         var canonical = SafeFullPath(root);
-        if (string.IsNullOrEmpty(canonical) || !IsRepoRoot(canonical)) return [];
+        if (string.IsNullOrEmpty(canonical) || !IsRepoRoot(canonical)) return null;
         try {
             var worktrees = await GetWorktreesAsync(canonical, ct).ConfigureAwait(false);
-            if (worktrees.Count == 0) return [];
+            if (worktrees.Count == 0) return null;
             var current = FindCurrentWorktree(worktrees, canonical);
-            if (current is null) return [];
+            if (current is null) return null;
             var branch = NormalizeBranch(current);
             var currentDirty = await GetDirtyFilesAsync(canonical, ct).ConfigureAwait(false);
             var candidates = await BuildCandidatesAsync(canonical, worktrees, current, branch, ct).ConfigureAwait(false);
             var hits = await ComputeOverlapsAsync(canonical, branch, currentDirty, candidates, ct).ConfigureAwait(false);
-            return SaveAndEmit(canonical, branch, hits);
+            return (canonical, branch, hits);
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
             Diag.WriteLine($"[RUNTIME-OVERLAP] scan failed: {ex.GetType().Name}: {ex.Message}");
-            return [];
+            return null;
         }
     }
 
@@ -194,7 +216,7 @@ public sealed class GitWorktreeOverlapDetector {
             var hasConflict = await HasMergeConflictAsync(root, currentBranch, candidate.RefName, ct).ConfigureAwait(false);
             var severity = hasConflict ? "critical" : "warn";
             var evidence = $"branch={currentBranch}; other={candidate.RefName}; merge_conflict={(hasConflict ? "true" : "false")}";
-            hits.Add(new OverlapHit(candidate.Label, candidate.RefName, overlap, severity, evidence));
+            hits.Add(new OverlapHit(candidate.Label, candidate.RefName, overlap, severity, hasConflict, evidence));
         }
         return hits;
     }

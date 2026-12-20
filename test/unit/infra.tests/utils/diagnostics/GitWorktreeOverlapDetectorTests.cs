@@ -35,6 +35,69 @@ public sealed class GitWorktreeOverlapDetectorTests {
             .Should().ContainSingle("去重后不重复发邮件");
     }
 
+    [Fact]
+    public async Task DetectAsync_ReturnsFreshConflict_WithoutWritingInboxOrSnapshot() {
+        var fs = new InMemoryFileSystem();
+        var root = Path.Combine(Path.GetTempPath(), "overlap-detect-main");
+        var other = Path.Combine(Path.GetTempPath(), "overlap-detect-feature");
+        var stateDir = Path.Combine(Path.GetTempPath(), "overlap-detect-state");
+        fs.CreateDirectory(Path.Combine(root, ".git"));
+        fs.CreateDirectory(Path.Combine(other, ".git"));
+        var log = new EnvironmentEventLog(stateDir, fs);
+        var fake = new FakeGitRunner(root, other);
+        var detector = new GitWorktreeOverlapDetector(fake, fs, log);
+
+        var conflicts = await detector.DetectAsync(root);
+
+        var conflict = conflicts.Should().ContainSingle().Subject;
+        conflict.CurrentBranch.Should().Be("main");
+        conflict.OtherLabel.Should().Be("feature/x");
+        conflict.OtherRef.Should().Be("feature/x");
+        conflict.Paths.Should().ContainSingle("src/shared.cs");
+        conflict.Severity.Should().Be("warn");
+        conflict.MergeConflict.Should().BeFalse();
+        log.ReadInbox(20).Total.Should().Be(0, "fresh 探测不写事件");
+        fs.FileExists(Path.Combine(stateDir, "outbox")).Should().BeFalse();
+        fs.EnumerateFiles(stateDir, "git-overlap-*.json", SearchOption.TopDirectoryOnly).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ConflictFormatter_BuildsBootstrapWithPresetsAndEscapes() {
+        var xml = EnvironmentConflictFormatter.FormatBootstrap([
+            new EnvironmentConflict {
+                Root = "/repo",
+                CurrentBranch = "main",
+                OtherLabel = "feature/<x>",
+                OtherRef = "feature/<x>",
+                Paths = ["src/a.cs", "src/b.cs"],
+                Severity = "critical",
+                MergeConflict = true,
+            },
+        ]);
+
+        xml.Should().StartWith("<bootstrap_conflict ");
+        xml.Should().Contain("severity=\"critical\"");
+        xml.Should().Contain("conflict=\"true\"");
+        xml.Should().Contain("feature/&lt;x&gt;");
+        xml.Should().Contain("inspect_diff: git diff --stat main...feature/&lt;x&gt; -- src/a.cs src/b.cs");
+        xml.Should().Contain("inspect_conflict: git merge-tree --write-tree --name-only main feature/&lt;x&gt;");
+        xml.Should().Contain("stash_local: git stash push -m jcc-conflict -- src/a.cs src/b.cs");
+        xml.Should().Contain("continue_guarded: 保留现状继续");
+        xml.Should().Contain("不自动执行");
+
+        var truncated = EnvironmentConflictFormatter.FormatBootstrap([
+            new EnvironmentConflict {
+                Root = "/repo",
+                CurrentBranch = "main",
+                OtherLabel = "feature/x",
+                OtherRef = "feature/x",
+                Paths = ["src/a.cs"],
+            },
+        ], maxChars: 120);
+        truncated.Length.Should().BeLessThanOrEqualTo(120);
+        truncated.Should().EndWith("</bootstrap_conflict>");
+    }
+
     private sealed class FakeGitRunner(string root, string other) : IGitCommandRunner {
         public Task<GitCommandResult> ExecuteAsync(string arguments, string? workingDirectory = null, CancellationToken ct = default) {
             var output = arguments switch {

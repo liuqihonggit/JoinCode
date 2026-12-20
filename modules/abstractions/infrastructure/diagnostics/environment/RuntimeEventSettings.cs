@@ -1,7 +1,7 @@
 namespace Infrastructure.Diagnostics;
 
 /// <summary>运行时环境事件数值参数唯一读取入口（DSG072，全部来自 FeatureFlagCatalog）。</summary>
-internal static class RuntimeEventSettings {
+public static class RuntimeEventSettings {
     /// <summary>人工通知同类事件冷却分钟数。</summary>
     public static int NotifyCooldownMinutes => Math.Max(1, FeatureFlagCatalog.GetInt("RuntimeEvents.NotifyCooldownMinutes"));
 

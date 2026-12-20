@@ -14,347 +14,520 @@ parameters: []
 tools:
   - id: subscribe_pr
     mode: delegate
+    description: "Subscribe to GitHub Pull Request change notifications"
   - id: gh_api
     mode: delegate
+    description: "通用 GitHub REST API 调用(直调 api.github.com,输出完整 JSON)"
   - id: gh_auth_status
     mode: delegate
+    description: "查看 GitHub Auth 状态"
   - id: gh_auth_login
     mode: delegate
+    description: "登录 GitHub(PAT token 验证后保存到 hosts.yml)"
   - id: gh_auth_token
     mode: delegate
+    description: "获取 GitHub Auth token(从 hosts.yml 读取)"
   - id: gh_auth_refresh
     mode: delegate
+    description: "刷新 GitHub Auth token(提示用系统 gh)"
   - id: gh_auth_logout
     mode: delegate
+    description: "登出 GitHub(从 hosts.yml 删除认证信息)"
   - id: gh_auth_setup_git
     mode: delegate
+    description: "配置 git credential helper 使用 gh"
   - id: gh_config_list
     mode: delegate
+    description: "列出 gh 配置(读写 config.yml)"
   - id: gh_config_get
     mode: delegate
+    description: "读取 gh 配置(读写 config.yml)"
   - id: gh_config_set
     mode: delegate
+    description: "写入 gh 配置(读写 config.yml)"
   - id: gh_branch_sync_protection
     mode: delegate
+    description: "同步分支保护: 从所有 CI yml 读取 job 名, 对比 required_status_checks, PUT 完整 protection 端点同步差异"
   - id: gh_branch_audit_protection
     mode: delegate
+    description: "审计分支保护: 对比 CI yml matrix 测试 job 与 required_status_checks, 报告差异(不修改)"
   - id: gh_branch_list
     mode: delegate
+    description: "列出仓库分支(支持 protected 过滤)"
   - id: gh_branch_view
     mode: delegate
+    description: "查看分支详情"
   - id: gh_branch_create
     mode: delegate
+    description: "创建分支(从指定 SHA 或源分支创建)"
   - id: gh_branch_delete
     mode: delegate
+    description: "删除分支"
   - id: gh_branch_rename
     mode: delegate
+    description: "重命名分支"
   - id: gh_gist_list
     mode: delegate
+    description: "列出当前用户的 Gist"
   - id: gh_gist_view
     mode: delegate
+    description: "查看 Gist 详情"
   - id: gh_gist_create
     mode: delegate
+    description: "创建 Gist"
   - id: gh_gist_delete
     mode: delegate
+    description: "删除 Gist"
   - id: gh_gist_edit
     mode: delegate
+    description: "编辑 Gist(描述/文件内容)"
   - id: gh_gist_rename
     mode: delegate
+    description: "重命名 Gist 文件"
   - id: gh_gist_clone
     mode: delegate
+    description: "克隆 Gist 到本地"
   - id: gh_issue_list
     mode: delegate
+    description: "列出 Issue(支持状态/标签/指派人/作者/提及/里程碑/搜索/类型过滤)"
   - id: gh_issue_view
     mode: delegate
+    description: "查看 Issue 详情"
   - id: gh_issue_create
     mode: delegate
+    description: "创建 Issue(支持标签/指派人/里程碑/attach/blocked_by/blocking/parent/type)"
   - id: gh_issue_close
     mode: delegate
+    description: "关闭 Issue(可附评论/原因/重复标记)"
   - id: gh_issue_comment
     mode: delegate
+    description: "评论 Issue"
   - id: gh_issue_reopen
     mode: delegate
+    description: "重新打开 Issue(可附评论)"
   - id: gh_issue_edit
     mode: delegate
+    description: "编辑 Issue(title/body/body_file/label/add_label/remove_label/assignee/add_assignee/remove_assignee/milestone/remove_milestone/add_project/remove_project/attach/add_sub_issue/remove_sub_issue/parent/remove_parent/add_blocked_by/remove_blocked_by/add_blocking/remove_blocking/type/remove_type)"
   - id: gh_issue_delete
     mode: delegate
+    description: "删除 Issue(需 yes 确认,用 GraphQL)"
   - id: gh_issue_lock
     mode: delegate
+    description: "锁定 Issue(可选原因)"
   - id: gh_issue_unlock
     mode: delegate
+    description: "解锁 Issue"
   - id: gh_issue_status
     mode: delegate
+    description: "查看 Issue 状态(当前仓库 open issue)"
   - id: gh_issue_develop
     mode: delegate
+    description: "创建 Issue 开发分支(git checkout -b)"
   - id: gh_issue_pin
     mode: delegate
+    description: "固定 Issue(GraphQL pinIssue)"
   - id: gh_issue_unpin
     mode: delegate
+    description: "取消固定 Issue(GraphQL unpinIssue)"
   - id: gh_issue_transfer
     mode: delegate
+    description: "转移 Issue 到另一个仓库(GraphQL transferIssue)"
   - id: gh_label_list
     mode: delegate
+    description: "列出仓库标签(支持 search/sort/order)"
   - id: gh_label_view
     mode: delegate
+    description: "查看标签详情"
   - id: gh_label_create
     mode: delegate
+    description: "创建标签(--force 更新已存在)"
   - id: gh_label_delete
     mode: delegate
+    description: "删除标签(需 yes 确认)"
   - id: gh_label_edit
     mode: delegate
+    description: "编辑标签(颜色/描述/重命名)"
   - id: gh_label_clone
     mode: delegate
+    description: "克隆标签(从源仓库复制到目标仓库)"
   - id: gh_milestone_list
     mode: delegate
+    description: "列出 Milestone(支持状态过滤)"
   - id: gh_milestone_view
     mode: delegate
+    description: "查看 Milestone 详情"
   - id: gh_notification_list
     mode: delegate
+    description: "列出 GitHub 通知(支持未读过滤)"
   - id: gh_team_list
     mode: delegate
+    description: "列出组织团队"
   - id: gh_collaborator_list
     mode: delegate
+    description: "列出仓库协作者(含权限)"
   - id: gh_org_list
     mode: delegate
+    description: "列出当前用户的组织"
   - id: gh_org_view
     mode: delegate
+    description: "查看组织详情"
   - id: gh_ssh_key_list
     mode: delegate
+    description: "列出 SSH Key"
   - id: gh_ssh_key_add
     mode: delegate
+    description: "添加 SSH Key"
   - id: gh_ssh_key_delete
     mode: delegate
+    description: "删除 SSH Key"
   - id: gh_ssh_key_view
     mode: delegate
+    description: "查看 SSH Key 详情"
   - id: gh_gpg_key_list
     mode: delegate
+    description: "列出 GPG Key"
   - id: gh_gpg_key_add
     mode: delegate
+    description: "添加 GPG Key"
   - id: gh_gpg_key_delete
     mode: delegate
+    description: "删除 GPG Key"
   - id: gh_gpg_key_view
     mode: delegate
+    description: "查看 GPG Key 详情"
   - id: gh_browse
     mode: delegate
+    description: "在浏览器中打开仓库/Issue/PR/commit(或只返回 URL)"
   - id: gh_cache_list
     mode: delegate
+    description: "列出 Actions 缓存(支持 branch/ref/key 过滤)"
   - id: gh_cache_delete
     mode: delegate
+    description: "删除 Actions 缓存(指定 ID 或 all=true 删全部)"
   - id: gh_cache_clear_log
     mode: delegate
+    description: "立即清理本地日志缓存(LSM-Tree,gh:前缀全部删除)"
   - id: gh_ruleset_list
     mode: delegate
+    description: "列出仓库/组织规则集"
   - id: gh_ruleset_view
     mode: delegate
+    description: "查看规则集详情"
   - id: gh_ruleset_check
     mode: delegate
+    description: "检查分支适用的规则集"
   - id: gh_status
     mode: delegate
+    description: "跨仓库状态(指派的 issue/PR、审查请求、提及)"
   - id: gh_codespace_list
     mode: delegate
+    description: "列出 Codespace"
   - id: gh_codespace_create
     mode: delegate
+    description: "创建 Codespace(需指定仓库+分支)"
   - id: gh_codespace_delete
     mode: delegate
+    description: "删除 Codespace"
   - id: gh_codespace_code
     mode: delegate
+    description: "在 VS Code 中打开 Codespace(提示用系统 gh)"
   - id: gh_codespace_ssh
     mode: delegate
+    description: "SSH 到 Codespace(提示用系统 gh)"
   - id: gh_discussion_list
     mode: delegate
+    description: "列出 Discussion(GraphQL)"
   - id: gh_discussion_view
     mode: delegate
+    description: "查看 Discussion 详情(GraphQL)"
   - id: gh_discussion_create
     mode: delegate
+    description: "创建 Discussion(GraphQL,需分类)"
   - id: gh_discussion_edit
     mode: delegate
+    description: "编辑 Discussion(GraphQL)"
   - id: gh_discussion_comment
     mode: delegate
+    description: "评论 Discussion(GraphQL)"
   - id: gh_project_list
     mode: delegate
+    description: "列出 Project(GraphQL v2)"
   - id: gh_project_view
     mode: delegate
+    description: "查看 Project 详情(GraphQL v2)"
   - id: gh_project_create
     mode: delegate
+    description: "创建 Project(GraphQL v2)"
   - id: gh_project_delete
     mode: delegate
+    description: "删除 Project(GraphQL v2)"
   - id: gh_project_edit
     mode: delegate
+    description: "编辑 Project(GraphQL v2)"
   - id: gh_project_close
     mode: delegate
+    description: "关闭 Project(GraphQL v2)"
   - id: gh_alias_list
     mode: delegate
+    description: "列出别名(读写 config.yml)"
   - id: gh_alias_set
     mode: delegate
+    description: "设置别名(读写 config.yml)"
   - id: gh_alias_delete
     mode: delegate
+    description: "删除别名(读写 config.yml)"
   - id: gh_extension_list
     mode: delegate
+    description: "列出已安装扩展(扫描本地目录)"
   - id: gh_extension_install
     mode: delegate
+    description: "安装扩展(git clone 到本地)"
   - id: gh_extension_upgrade
     mode: delegate
+    description: "升级扩展(git pull)"
   - id: gh_extension_remove
     mode: delegate
+    description: "移除扩展(移动到归档目录)"
   - id: gh_licenses
     mode: delegate
+    description: "查看可用开源许可证列表(API)"
   - id: gh_pr_view
     mode: delegate
+    description: "查看 PR 详情(号/标题/状态/URL/body/变更统计)"
   - id: gh_pr_list
     mode: delegate
+    description: "列出 PR(支持状态/数量/作者/标签/指派人/分支/draft/搜索过滤)"
   - id: gh_pr_diff
     mode: delegate
+    description: "查看 PR diff(patch 文本,支持 name-only/exclude 过滤)"
   - id: gh_pr_checks
     mode: delegate
+    description: "查看 PR 的 CI 检查状态(支持 required 过滤/watch 轮询/fail-fast)"
   - id: gh_pr_merge
     mode: delegate
+    description: "合并 PR(支持 squash/merge/rebase + auto-merge + 自定义提交信息)"
   - id: gh_pr_checkout
     mode: delegate
+    description: "检出 PR 分支到本地(支持自定义分支名/强制/detached HEAD)"
   - id: gh_pr_close
     mode: delegate
+    description: "关闭 PR(可附评论,可选删除分支)"
   - id: gh_pr_reopen
     mode: delegate
+    description: "重新打开 PR(可附评论)"
   - id: gh_pr_create
     mode: delegate
+    description: "创建 PR(支持 assignee/label/reviewer/milestone/body_file/fill/fill_first/dry_run/no_maintainer_edit + auto-merge)"
   - id: gh_pr_comment
     mode: delegate
+    description: "评论 PR"
   - id: gh_pr_edit
     mode: delegate
+    description: "编辑 PR(title/body/body_file/base/label/add_label/remove_label/assignee/add_reviewer/remove_reviewer/add_assignee/remove_assignee/milestone/remove_milestone/auto_merge/merge_method)"
   - id: gh_pr_review
     mode: delegate
+    description: "审查 PR(approve/request_changes/comment)"
   - id: gh_pr_lock
     mode: delegate
+    description: "锁定 PR(可选原因)"
   - id: gh_pr_unlock
     mode: delegate
+    description: "解锁 PR"
   - id: gh_pr_status
     mode: delegate
+    description: "查看 PR 状态(当前仓库 open PR)"
   - id: gh_pr_ready
     mode: delegate
+    description: "标记 PR 为 ready for review(--undo 转为 draft)"
   - id: gh_pr_revert
     mode: delegate
+    description: "回退 PR(git revert + 创建回退 PR)"
   - id: gh_pr_update_branch
     mode: delegate
+    description: "更新 PR 分支(merge/rebase)"
   - id: gh_pr_wait
     mode: delegate
+    description: "等待 PR 所有 CI checks 完成(指数退避轮询+进度回调,完成才返回;fail_fast=运行中 job 失败立即拉日志返回)"
   - id: gh_release_list
     mode: delegate
+    description: "列出 Release(支持排除 draft/prerelease)"
   - id: gh_release_view
     mode: delegate
+    description: "查看 Release 详情(含 asset 列表)"
   - id: gh_release_create
     mode: delegate
+    description: "创建 Release(支持 draft/prerelease/自动生成 notes/discussion_category/notes_from_tag/verify_tag)"
   - id: gh_release_download
     mode: delegate
+    description: "下载 Release asset(复用多线程分片+断点续传,支持 clobber/skip_existing)"
   - id: gh_release_upload
     mode: delegate
+    description: "上传 asset 到 Release(支持 clobber 覆盖)"
   - id: gh_release_delete
     mode: delegate
+    description: "删除 Release(可选同时删除 git tag)"
   - id: gh_release_delete_asset
     mode: delegate
+    description: "删除 Release asset"
   - id: gh_release_edit
     mode: delegate
+    description: "编辑 Release(tag/name/notes/draft/prerelease/target/latest)"
   - id: gh_release_verify
     mode: delegate
+    description: "验证 Release 签名(获取 attestation 元数据)"
   - id: gh_release_verify_asset
     mode: delegate
+    description: "验证 Asset 文件签名(SHA256 + attestation)"
   - id: gh_repo_view
     mode: delegate
+    description: "查看仓库详情"
   - id: gh_repo_clone
     mode: delegate
+    description: "克隆仓库(支持 depth/bare/single-branch/filter/sparse)"
   - id: gh_repo_create
     mode: delegate
+    description: "创建仓库(public/private/internal,支持 template/clone/source/push/disable-issues/disable-wiki)"
   - id: gh_repo_fork
     mode: delegate
+    description: "Fork 仓库(可选指定组织/fork-name/default-branch-only)"
   - id: gh_repo_list
     mode: delegate
+    description: "列出自己可访问的仓库(支持语言/可见性/source/fork/archived/topic 过滤)"
   - id: gh_repo_edit
     mode: delegate
+    description: "编辑仓库(description/homepage/visibility/default_branch/issues/wiki/projects/discussions/merge_methods/security/topics/template)"
   - id: gh_repo_delete
     mode: delegate
+    description: "删除仓库(需 yes 确认)"
   - id: gh_repo_archive
     mode: delegate
+    description: "归档仓库"
   - id: gh_repo_unarchive
     mode: delegate
+    description: "取消归档仓库"
   - id: gh_repo_rename
     mode: delegate
+    description: "重命名仓库"
   - id: gh_repo_sync
     mode: delegate
+    description: "同步 Fork 仓库(从上游拉取更新)"
   - id: gh_repo_set_default
     mode: delegate
+    description: "设置默认仓库(本地 git config,与官方 gh CLI 一致)"
   - id: gh_repo_set_default_branch
     mode: delegate
+    description: "设置默认分支(REST API PATCH default_branch)"
   - id: gh_repo_autolink_list
     mode: delegate
+    description: "列出仓库 Autolink 引用"
   - id: gh_repo_autolink_view
     mode: delegate
+    description: "查看 Autolink 详情"
   - id: gh_repo_autolink_create
     mode: delegate
+    description: "创建 Autolink 引用"
   - id: gh_repo_autolink_delete
     mode: delegate
+    description: "删除 Autolink 引用"
   - id: gh_repo_deploy_key_list
     mode: delegate
+    description: "列出仓库 Deploy Key"
   - id: gh_repo_deploy_key_add
     mode: delegate
+    description: "添加 Deploy Key"
   - id: gh_repo_deploy_key_delete
     mode: delegate
+    description: "删除 Deploy Key"
   - id: gh_repo_gitignore_list
     mode: delegate
+    description: "列出可用 gitignore 模板"
   - id: gh_repo_gitignore_view
     mode: delegate
+    description: "查看 gitignore 模板内容"
   - id: gh_repo_license_list
     mode: delegate
+    description: "列出常用 license"
   - id: gh_repo_license_view
     mode: delegate
+    description: "查看 license 详情"
   - id: gh_run_list
     mode: delegate
+    description: "列出 Actions Run(支持状态/分支/事件/工作流/用户/commit/创建时间过滤)"
   - id: gh_run_download
     mode: delegate
+    description: "下载 Run artifact(zip 文件,支持名称过滤)"
   - id: gh_run_delete
     mode: delegate
+    description: "删除 Actions Run"
   - id: gh_run_watch
     mode: delegate
+    description: "观察 Run 直到完成(指数退避轮询+进度)"
   - id: gh_ci_alerts
     mode: delegate
+    description: "查看后台 CI 监控告警(从 LSM 扫描 gh:ci_alert: 前缀,返回新失败 job 日志路径)"
   - id: gh_run_view
     mode: delegate
+    description: "查看 Run 详情/日志(expand 按步骤展开+文件级缓存跨进程,filter 按标记过滤,start_line 分页续读(1-indexed),refresh 强制刷新,web 返回 URL,attempt 指定重试次数)"
   - id: gh_run_rerun
     mode: delegate
+    description: "重跑 Actions Run(默认只重跑失败的 job,支持 debug 日志和指定 job)"
   - id: gh_run_cancel
     mode: delegate
+    description: "取消 Actions Run"
   - id: gh_run_wait
     mode: delegate
+    description: "等待 Actions Run 完成(指数退避轮询+进度回调,完成才返回;fail_fast=运行中 job 失败立即返回)"
   - id: gh_search_repos
     mode: delegate
+    description: "搜索 GitHub 仓库"
   - id: gh_search_issues
     mode: delegate
+    description: "搜索 GitHub Issue"
   - id: gh_search_prs
     mode: delegate
+    description: "搜索 GitHub PR"
   - id: gh_search_code
     mode: delegate
+    description: "搜索 GitHub 代码"
   - id: gh_search_commits
     mode: delegate
+    description: "搜索 GitHub 提交"
   - id: gh_search_users
     mode: delegate
+    description: "搜索 GitHub 用户"
   - id: gh_secret_list
     mode: delegate
+    description: "列出仓库 Secret"
   - id: gh_secret_set
     mode: delegate
+    description: "设置 Secret(加密后 PUT API)"
   - id: gh_secret_delete
     mode: delegate
+    description: "删除 Secret"
   - id: gh_variable_list
     mode: delegate
+    description: "列出仓库 Variable"
   - id: gh_variable_get
     mode: delegate
+    description: "获取 Variable 值"
   - id: gh_variable_set
     mode: delegate
+    description: "设置 Variable"
   - id: gh_variable_delete
     mode: delegate
+    description: "删除 Variable"
   - id: gh_workflow_list
     mode: delegate
+    description: "列出仓库 Workflow"
   - id: gh_workflow_view
     mode: delegate
+    description: "查看 Workflow 详情"
   - id: gh_workflow_run
     mode: delegate
+    description: "触发 Workflow 运行(workflow_dispatch)"
   - id: gh_workflow_enable
     mode: delegate
+    description: "启用 Workflow"
   - id: gh_workflow_disable
     mode: delegate
+    description: "禁用 Workflow"

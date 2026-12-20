@@ -74,6 +74,37 @@ internal static class NodeYamlParser {
         return entries;
     }
 
+    internal static IReadOnlyList<ToolCatalogEntry> ParseToolCatalog(string yaml, string source) {
+        var root = ParseRoot(yaml, source);
+        var entries = ReadSequence(root, "tools").OfType<YamlMappingNode>().Select(map => {
+            var id = ReadScalar(map, "id");
+            var group = ReadScalar(map, "group");
+            var mode = ReadScalar(map, "mode");
+            var summary = ReadScalar(map, "summary");
+            if (string.IsNullOrWhiteSpace(id))
+                throw new InvalidOperationException($"工具目录 '{source}' 存在缺少 id 的条目");
+            if (string.IsNullOrWhiteSpace(group))
+                throw new InvalidOperationException($"工具目录 '{source}' 工具 '{id}' 缺少 group");
+            if (string.IsNullOrWhiteSpace(mode))
+                throw new InvalidOperationException($"工具目录 '{source}' 工具 '{id}' 缺少 mode");
+            if (string.IsNullOrWhiteSpace(summary))
+                throw new InvalidOperationException($"工具目录 '{source}' 工具 '{id}' 缺少 summary（搜索内容会变空）");
+            if (mode is not ("base" or "local" or "delegate" or "host"))
+                throw new InvalidOperationException($"工具目录 '{source}' 工具 '{id}' 的 mode 只能是 base/local/delegate/host，实际为 '{mode}'");
+            return new ToolCatalogEntry {
+                Id = id,
+                Group = group,
+                Tier = ParseToolTier(ReadScalar(map, "tier"), source, id),
+                Mode = mode,
+                Summary = summary,
+                Aliases = ReadStringArray(map, "aliases")
+            };
+        }).ToArray();
+        if (entries.Length == 0)
+            throw new InvalidOperationException($"工具目录 '{source}' 未定义任何工具");
+        return entries;
+    }
+
     private static ToolTier ParseToolTier(string? raw, string source, string id) => raw switch {
         null or "" or "secondary" => ToolTier.Secondary,
         "plugin" => ToolTier.Plugin,
@@ -172,6 +203,7 @@ internal static class NodeYamlParser {
             Id = toolId,
             Mode = ParseMode(rawMode, source, toolId),
             Aliases = ReadStringArray(map, "aliases"),
+            Description = ReadScalar(map, "description") ?? "",
             DeclaredKeys = DeclaredKeysOf(map)
         };
     }

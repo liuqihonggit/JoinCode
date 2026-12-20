@@ -14,145 +14,217 @@ parameters: []
 tools:
   - id: enter_plan_mode
     mode: host
+    description: "Enter plan mode for complex tasks requiring exploration and design"
   - id: exit_plan_mode
     mode: host
+    description: "Exit plan mode and present plan for approval"
   - id: get_plan_status
     mode: local
+    description: "Get current plan status"
   - id: add_plan_step
     mode: local
+    description: "Add a plan step"
   - id: approve_plan_step
     mode: local
+    description: "Approve a plan step"
   - id: reject_plan_step
     mode: local
+    description: "Reject a plan step"
   - id: execute_plan_steps
     mode: local
+    description: "Execute approved plan steps"
   - id: modify_plan_step
     mode: local
+    description: "Modify a plan step"
   - id: remove_plan_step
     mode: local
+    description: "Remove a plan step"
   - id: get_plan_history
     mode: host
+    description: "Get plan history"
   - id: subagent_control
     mode: host
+    description: "Control sub-agents: list/pause/resume/stop/pause_all/resume_all/stop_all/clean/resume_from_transcript/resume_all_from_transcript"
   - id: plan_agent
     mode: host
+    description: "Use Plan Agent to create task execution plan"
   - id: explore_agent
     mode: host
+    description: "Use Explore Agent to analyze codebase structure"
   - id: verification_agent
     mode: host
+    description: "Use Verification Agent to check code correctness"
   - id: general_agent
     mode: host
+    description: "Use General Agent to handle various tasks"
   - id: guide_agent
     mode: host
+    description: "Use"
   - id: list_agents
     mode: host
+    description: "List all available built-in agents"
   - id: team_create
     mode: host
+    description: "Create a new team"
   - id: team_delete
     mode: host
+    description: "Delete a team"
   - id: team_get
     mode: host
+    description: "Get team information"
   - id: team_list
     mode: host
+    description: "List all teams"
   - id: team_add_member
     mode: host
+    description: "Add team member"
   - id: team_remove_member
     mode: host
+    description: "Remove team member"
   - id: team_send_message
     mode: host
+    description: "Send team message"
   - id: team_send_direct_message
     mode: host
+    description: "Send direct message to specified agent"
   - id: team_broadcast
     mode: host
+    description: "Broadcast message to team members"
   - id: team_get_messages
     mode: host
+    description: "Get team message history"
   - id: team_set_speaking_mode
     mode: host
+    description: "Set room speaking mode (free_chat/round_robin)"
   - id: team_get_speaking_mode
     mode: host
+    description: "Get room speaking mode"
   - id: team_advance_round
     mode: host
+    description: "Advance fair round-robin and get speaker context"
   - id: team_speech_choice
     mode: host
+    description: "Submit speech choice: speak/silent/yield"
   - id: team_get_budget
     mode: host
+    description: "Get meeting budget brief with member quota and presence"
   - id: team_budget_check
     mode: host
+    description: "Preflight budget check for a member speech"
   - id: team_mark_offline
     mode: host
+    description: "Mark a member offline with reason"
   - id: team_top_up
     mode: host
+    description: "Top up the meeting pool (omit member_id) or one member's quota (member_id). Does not change who is online"
   - id: team_rejoin_member
     mode: host
+    description: "Bring a frozen/offline member back into the room (clears offline record and error count); optionally add quota at the same time"
   - id: team_set_member_model
     mode: host
+    description: "Update one member's model profile (model/provider/endpoint/api_key_env/quota) without recreating the team"
   - id: meeting_apply
     mode: host
+    description: "Bootstrap a meeting from meeting.json (members, models, budget, speaking mode)"
   - id: team_run_turn
     mode: host
+    description: "Run one meeting turn: pick speaker, call that member's own model, settle cost by real tokens, post the speech"
   - id: worktree_create
     mode: local
+    description: "Create a Git Worktree isolated environment for an agent"
   - id: worktree_remove
     mode: local
+    description: "Remove an agent's Git Worktree"
   - id: worktree_list
     mode: local
+    description: "List all active Worktree sessions"
   - id: worktree_status
     mode: local
+    description: "Get detailed status of an agent's Worktree"
   - id: worktree_cleanup
     mode: local
+    description: "Clean up stale Worktree sessions"
   - id: worktree_find_git
     mode: local
+    description: "Find the Git repository root directory for a given path"
   - id: worktree_list_all
     mode: local
+    description: "List all Worktrees in a Git repository"
   - id: worktree_merge
     mode: local
+    description: "Merge a source Worktree changes into a target Worktree"
   - id: cron_create
     mode: host
+    description: "Create a scheduled task that runs at specified intervals using cron syntax"
   - id: cron_list
     mode: host
+    description: "List all scheduled tasks"
   - id: cron_delete
     mode: host
+    description: "Delete a scheduled task by ID"
   - id: cron_validate
     mode: local
+    description: "Validate a cron expression and show its parsed fields"
   - id: goal_get
     mode: host
+    description: "Get the current goal status including objective, progress, and evaluation results. Returns null if no goal is active."
   - id: goal_update
     mode: host
+    description: "Update the current goal status. The model can mark a goal as achieved or unmet. Only 'achieved' and 'unmet' statuses are allowed via this tool."
   - id: goal_graph_define
     mode: host
+    description: "Define a goal execution graph with nodes and edges. The coordinator agent uses this after investigating the task to create an optimal execution plan. Each node is an agent loop, edges define execution flow and conditional routing."
   - id: round_gate
     mode: host
+    description: "Mandatory round gate at turn end. Pick the next step: 1=continue, 2=next TODO, 3=self-accept (needs verdict),"
   - id: task_output
     mode: local
+    description: "Get output result of a background task"
   - id: task_stop
     mode: host
+    description: "Stop a running background task by ID"
   - id: task_stop_batch
     mode: host
+    description: "Stop multiple running tasks"
   - id: task_list_running
     mode: host
+    description: "List all running tasks"
   - id: verify_plan_execution
     mode: host
+    description: "Verify plan execution results against expectations"
   - id: complete_step
     mode: local
+    description: "Record the evidence-backed completion of ONE step of an approved plan. Call it as you finish each step instead of silently moving on: it signs the step off with PROOF it is done — the verification you ran (command + result), the diff/files you changed, or a manual check. A completion with no evidence is REJECTED, so don't claim a step is done until you can show why. The host advances the task list for you when you sign off — it marks this step completed and moves the next to in_progress, so you don't need a separate TodoWrite to mark completions."
   - id: task_create
     mode: local
+    description: "Create a new task"
   - id: task_list
     mode: local
+    description: "List tasks with optional filters"
   - id: task_update
     mode: local
+    description: "Update task information"
   - id: task_get
     mode: local
+    description: "Get task details"
   - id: task_set_dependency
     mode: local
+    description: "Set a task dependency"
   - id: task_remove_dependency
     mode: local
+    description: "Remove a task dependency"
   - id: task_get_dependencies
     mode: local
+    description: "Get task dependency list"
   - id: task_can_execute
     mode: local
+    description: "Check if a task can execute (dependencies satisfied)"
   - id: todo_write
     mode: local
+    description: "Update the todo list for the current session. To be used proactively and often to track progress and pending tasks. Make sure that at least one task is in_progress at all times. Always provide both content (imperative) and activeForm (present continuous) for each task. Supports dependsOn (list of todo IDs this task depends on) and ownedFiles (list of file paths this task owns) for DAG-based task planning."
   - id: todo_list
     mode: local
+    description: "List todo items with optional filtering"
   - id: todo_update
     mode: local
+    description: "Update a single todo item"

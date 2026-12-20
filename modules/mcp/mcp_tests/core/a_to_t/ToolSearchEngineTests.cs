@@ -79,6 +79,28 @@ public sealed class ToolSearchEngineTests {
         new(name, desc, null, isMcp: true, category, groupName);
 
     [Fact]
+    public void Search_SelectQuery_MatchesAliasToCanonicalName() {
+        var engine = new ToolSearchEngine([
+            new DeferredToolInfo("add_dir", "添加工作目录", null, false, "slash", null, ["add-dir"])
+        ]);
+
+        var result = engine.Search("select:add-dir");
+
+        result.MatchedToolNames.Should().Equal("add_dir");
+    }
+
+    [Fact]
+    public void Search_Keyword_MatchesAliasAndGroup() {
+        var engine = new ToolSearchEngine([
+            new DeferredToolInfo("add_dir", "添加工作目录", null, false, "slash", null, ["add-dir"]),
+            new DeferredToolInfo("git_commit", "提交暂存改动", null, false, "git", null)
+        ]);
+
+        engine.Search("add-dir").MatchedToolNames.Should().Contain("add_dir");
+        engine.Search("git").MatchedToolNames.Should().Contain("git_commit");
+    }
+
+    [Fact]
     public void Search_MapCategory_ListsAllToolsInCategory() {
         var engine = new ToolSearchEngine([
             GroupedTool("file_read", "file", "io"),

@@ -83,6 +83,32 @@ public sealed class CliToolNodeTests {
     }
 
     [Fact]
+    public void Find_MatchesToolDescription_AndListsMatchedToolWithSummary() {
+        const string yaml = """
+            id: github
+            name: jcc-tool-github
+            summary: GitHub 工具分组
+            category: github
+            exe: jcc-tool-github.exe
+            tools:
+              - id: gh_pr_create
+                mode: delegate
+                description: "Create a pull request"
+              - id: gh_issue_list
+                mode: delegate
+                description: "List issues"
+            """;
+        var node = NodeManifestLoader.LoadNodeFromText(yaml, "github/node.yaml");
+
+        var found = CliToolSearch.Find([node], "pull request");
+        Assert.Equal("github", Assert.Single(found).Id);
+        var text = CliToolSearch.RenderResults(found, "pull request");
+        Assert.Contains("gh_pr_create", text);
+        Assert.Contains("Create a pull request", text);
+        Assert.DoesNotContain("gh_issue_list", text);
+    }
+
+    [Fact]
     public void Find_LongerTerm_KeepsSubstringSemantics() {
         var nodes = new[] { MakeNode("gh_pr_view", "github", "查看 pull request 详情", []) };
 

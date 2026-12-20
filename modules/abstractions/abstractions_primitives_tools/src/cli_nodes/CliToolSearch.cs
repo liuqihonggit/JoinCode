@@ -14,9 +14,9 @@ public static class CliToolSearch {
 
         var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return nodes
-            .Select(node => (Node: node, Score: terms.Sum(term => ScoreTerm(node, term))))
-            .Where(pair => pair.Score > 0)
-            .OrderByDescending(pair => pair.Score)
+            .Select(node => (Node: node, Scores: terms.Select(term => ScoreTerm(node, term)).ToArray()))
+            .Where(pair => pair.Scores.Length > 0 && pair.Scores.All(score => score > 0))
+            .OrderByDescending(pair => pair.Scores.Sum())
             .ThenBy(pair => pair.Node.Id, StringComparer.Ordinal)
             .Select(pair => pair.Node)
             .ToArray();
@@ -108,12 +108,15 @@ public static class CliToolSearch {
         if (!node.HasToolEntries || string.IsNullOrWhiteSpace(query)) return;
         var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var matched = node.Tools
-            .Where(entry => terms.Any(term => MatchesEntry(node.Id, entry, term)))
+            .Where(entry => terms.All(term => MatchesEntry(node.Id, entry, term)))
             .OrderBy(entry => entry.Id, StringComparer.Ordinal)
             .ToArray();
         foreach (var entry in matched)
-            sb.AppendLine($"      · {entry.Id,-30} {ModeText(entry)}{Aliases(entry)}");
+            sb.AppendLine($"      · {entry.Id,-30} {ModeText(entry)}{Aliases(entry)}{EntrySummary(entry)}");
     }
+
+    private static string EntrySummary(CliToolEntry entry) =>
+        string.IsNullOrWhiteSpace(entry.Description) ? string.Empty : $"  — {Brief(entry.Description, 100)}";
 
     private static string ModeText(CliToolEntry entry) => entry.Mode switch {
         CliExecutionMode.Local => "独立 exe 内实现",
@@ -172,6 +175,7 @@ public static class CliToolSearch {
     private static bool MatchesEntry(string groupId, CliToolEntry entry, string term) =>
         Contains(entry.Id, term)
         || entry.Aliases.Any(alias => Contains(alias, term))
+        || (!string.IsNullOrWhiteSpace(entry.Description) && Contains(entry.Description, term))
         || ToolAliasTable.AliasesOf(groupId, entry.Id).Any(alias => Contains(alias, term));
 
     /// <summary>

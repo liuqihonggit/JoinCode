@@ -14,55 +14,82 @@ parameters: []
 tools:
   - id: execute_csharp_code
     mode: local
+    description: "Execute C# code in sandbox environment"
   - id: evaluate_expression
     mode: local
+    description: "Evaluate a simple C# expression"
   - id: test_code_snippet
     mode: local
+    description: "Test a code snippet with sample input"
   - id: build_output
     mode: host
+    description: "Get build output lines by range for incremental reading"
   - id: build_queue_status
     mode: host
+    description: "Get build queue status (pending count, current build, recent builds)"
   - id: build_cancel
     mode: host
+    description: "Cancel a build (kill process if building, remove from queue if pending)"
   - id: powershell
     mode: local
+    description: "Execute a PowerShell command. The description parameter briefly describes the command purpose"
   - id: powershell_script
     mode: local
+    description: "Execute PowerShell script file (.ps1)"
   - id: powershell_version
     mode: local
+    description: "Get PowerShell version and runtime information"
   - id: powershell_execution_policy
     mode: local
+    description: "Get current PowerShell execution policy"
   - id: powershell_set_execution_policy
     mode: local
+    description: "Set PowerShell execution policy (requires administrator privileges)"
   - id: shell_background_get
     mode: host
+    description: "Get background shell task status"
   - id: shell_background_list
     mode: host
+    description: "List all background shell tasks"
   - id: shell_background_output
     mode: host
+    description: "Get output of a background shell task. Blocks until the task finishes unless block=false; on timeout returns partial output plus retrieval_status without cancelling the task"
   - id: shell_background_cancel
     mode: host
+    description: "Cancel a background shell task"
   - id: shell_background_extend
     mode: host
+    description: "Extend the hard-limit deadline of a still-running tool (background task id or pid), so a long build is not killed and restarted"
   - id: shell_background_kill_all
     mode: host
+    description: "Force kill ALL running background shell tasks and reclaim memory"
   - id: mcp_ai_workflow_workflow_execute
     mode: host
+    description: "Execute workflow tasks for running and starting various automated workflows"
   - id: mcp_ai_workflow_plan_create_and_execute
     mode: host
+    description: "Create and execute plans for complex task planning"
   - id: sandbox_enter
     mode: host
+    description: "Enter a sandbox with the specified isolation type. If the requested type is unavailable, automatically falls back to a lower isolation level. Available types: soft (path redirection), process (OS-level process isolation), docker (container isolation), bubblewrap (Linux namespace isolation)."
   - id: sandbox_exit
     mode: host
+    description: "Exit the current sandbox and restore normal access."
   - id: sandbox_switch
     mode: host
+    description: "Switch to a different sandbox type while preserving isolation settings. Useful for escalating or de-escalating isolation level. If the target type is unavailable, automatically falls back."
   - id: sandbox_status
     mode: host
+    description: "Get the current sandbox status including type, isolation level, available types, and health state."
   - id: sandbox_exec
     mode: host
+    description: "Execute a command inside the sandbox with anti-stuck timeout protection. When timeout is reached, the command is NOT interrupted - instead you (LLM) are asked to decide: continue waiting or force stop. Default timeout is 2 minutes."
   - id: sandbox_exec_continue
     mode: host
+    description: "Continue a timed-out sandbox execution. Choose to wait longer or force stop the command."
   - id: repl
     mode: local
+    description: "Execute code in REPL interactive mode"
   - id: terminal_capture
     mode: local
+    description: "Capture terminal screen content snapshot"

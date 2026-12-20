@@ -185,7 +185,7 @@ foreach ($orphan in @($mappedGroups.Keys | Where-Object { $dirNames -notcontains
 #      带 --no-restore -p:BuildProjectReferences=false，只读共享 dll。
 $prebuilt = $false
 $prebuiltFailed = @{}
-if (-not $SkipBuild -and $PSVersionTable.PSVersion.Major -ge 7) {
+if (-not $SkipBuild -and -not $DeclarationsOnly -and $PSVersionTable.PSVersion.Major -ge 7) {
     $buildSpecs = @($groups | ForEach-Object {
         [pscustomobject]@{
             Name    = $_.Name
@@ -593,6 +593,83 @@ if (-not (Test-Path $basePath)) {
                 break
             }
         }
+    }
+}
+
+# ── 统一工具搜索目录对账（DSG069）────────────────────────────────────
+# resources/tools/tool_catalog.yaml 是 tool_search / mcp_search / jcc tool find
+# 共用的 657 条唯一目录：必须恰好等于 13 组 node.yaml + base.yaml 的并集，
+# 不能缺工具、不能多幽灵工具、不能重名、分组计数必须与声明侧一致。
+$catalogPath = Join-Path $repoRoot "resources/tools/tool_catalog.yaml"
+if (-not (Test-Path $catalogPath)) {
+    $problems += "统一工具搜索目录缺失: $catalogPath（用 migrate_mcp_tools_to_cli_nodes.py --index-only 生成）"
+} else {
+    $catalogText = Get-Content -Path $catalogPath -Raw -Encoding UTF8
+    $catalogEntries = @([regex]::Matches(
+        $catalogText,
+        '(?ms)^  - id:\s*(\S+)\s*\r?\n(.*?)(?=^  - id:|\z)') |
+        ForEach-Object {
+            $body = $_.Groups[2].Value
+            [pscustomobject]@{
+                Id = $_.Groups[1].Value.Trim().Trim('"')
+                Group = [regex]::Match($body, '(?m)^\s+group:\s*(\S+)').Groups[1].Value
+                Tier = [regex]::Match($body, '(?m)^\s+tier:\s*(\S+)').Groups[1].Value
+                Mode = [regex]::Match($body, '(?m)^\s+mode:\s*(\S+)').Groups[1].Value
+                Summary = [regex]::Match($body, '(?m)^\s+summary:\s*(.+)$').Groups[1].Value.Trim()
+            }
+        })
+    $declaredCliTools = ($rows | Measure-Object -Property Total -Sum).Sum
+    $expectedTotal = $declaredCliTools + $primaryIds.Count
+    if ($catalogEntries.Count -ne $expectedTotal) {
+        $problems += ("tool_catalog.yaml 条数漂移：目录 {0} 条，node.yaml {1} + base.yaml {2} = {3} 条" -f `
+            $catalogEntries.Count, $declaredCliTools, $primaryIds.Count, $expectedTotal)
+    }
+    $duplicateIds = @($catalogEntries | Group-Object -Property Id | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
+    if ($duplicateIds.Count -gt 0) {
+        $problems += "tool_catalog.yaml 存在重复 id: $($duplicateIds -join ', ')"
+    }
+    foreach ($entry in $catalogEntries) {
+        if ($entry.Id -notmatch '^[a-z0-9_]+$') {
+            $problems += "tool_catalog.yaml 的 id 不是 snake_case: '$($entry.Id)'"
+        }
+        if (-not $entry.Summary -or $entry.Summary -eq '""') {
+            $problems += "[$($entry.Id)] tool_catalog.yaml 缺少 summary"
+        }
+        if ($entry.Mode -notin @("base", "local", "delegate", "host")) {
+            $problems += "[$($entry.Id)] tool_catalog.yaml 的 mode 非法: '$($entry.Mode)'"
+        }
+        if ($entry.Tier -notin @("primary", "secondary", "plugin")) {
+            $problems += "[$($entry.Id)] tool_catalog.yaml 的 tier 非法: '$($entry.Tier)'"
+        }
+    }
+    foreach ($row in $rows) {
+        $actualCount = @($catalogEntries | Where-Object { $_.Group -eq $row.Group }).Count
+        if ($actualCount -ne $row.Total) {
+            $problems += ("[{0}] tool_catalog.yaml 分组计数 {1} 与 node.yaml {2} 不一致 —— 重新生成 tool_catalog.yaml" -f `
+                $row.Group, $actualCount, $row.Total)
+        }
+    }
+    $primaryCatalogCount = @($catalogEntries | Where-Object { $_.Group -eq "primary" }).Count
+    if ($primaryCatalogCount -ne $primaryIds.Count) {
+        $problems += ("[primary] tool_catalog.yaml 计数 {0} 与 base.yaml {1} 不一致" -f $primaryCatalogCount, $primaryIds.Count)
+    }
+    $expectedIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($id in $primaryIds) { [void]$expectedIds.Add($id) }
+    foreach ($node in (Get-ChildItem -Path (Join-Path $repoRoot "modules/tools/cli_nodes/groups") -Recurse -Filter node.yaml -File)) {
+        $nodeText = Get-Content -Path $node.FullName -Raw -Encoding UTF8
+        foreach ($m in [regex]::Matches($nodeText, '(?ms)^  - id:\s*(\S+)\s*$(.*?)(?=^  - id:|\z)')) {
+            [void]$expectedIds.Add($m.Groups[1].Value.Trim().Trim('"').TrimStart('/').Replace('-', '_').ToLowerInvariant())
+        }
+    }
+    $catalogIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in $catalogEntries) { [void]$catalogIds.Add($entry.Id) }
+    $missingInCatalog = @($expectedIds | Where-Object { -not $catalogIds.Contains($_) } | Sort-Object)
+    $extraInCatalog = @($catalogIds | Where-Object { -not $expectedIds.Contains($_) } | Sort-Object)
+    if ($missingInCatalog.Count -gt 0) {
+        $problems += "tool_catalog.yaml 缺少 node.yaml/base.yaml 中的工具: $($missingInCatalog -join ', ')"
+    }
+    if ($extraInCatalog.Count -gt 0) {
+        $problems += "tool_catalog.yaml 包含未声明的工具: $($extraInCatalog -join ', ')"
     }
 }
 

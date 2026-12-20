@@ -40,6 +40,7 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.ToolSearchFailed] = "Tool search failed: {0}";
         defaultEntries[StringKey.ToolSearchFailedLog] = "Tool search failed";
         defaultEntries[StringKey.ToolSearchResultTitle] = "Tool search results (query: {0})";
+        defaultEntries[StringKey.ToolSearchGroupListSummary] = "{0} groups / {1} tools";
 
         zhEntries[StringKey.ToolSearchQueryCannotBeEmpty] = "query 不能为空";
         zhEntries[StringKey.ToolSearchNoMatchingTools] = "未找到匹配的工具";
@@ -48,6 +49,7 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.ToolSearchFailed] = "工具搜索失败: {0}";
         zhEntries[StringKey.ToolSearchFailedLog] = "工具搜索失败";
         zhEntries[StringKey.ToolSearchResultTitle] = "工具搜索结果 (查询: {0})";
+        zhEntries[StringKey.ToolSearchGroupListSummary] = "共 {0} 个分组 / {1} 个工具";
     }
 
     private static void RegisterSkillEntriesPart2(Dictionary<string, string> defaultEntries, Dictionary<string, string> zhEntries) {

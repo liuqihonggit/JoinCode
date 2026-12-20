@@ -236,3 +236,47 @@ models:
 - `resources/prompts/bots/*.yml` 的 `models: {}` 全部保持为空：机制已建立并通过回退链测试，但不凭空填写模型专属提示词；待有实测差异时按文件追加。
 - 主代理继续走 profile + section 提示词链；`BotPromptCatalog` 当前接入子代理首次提示词，数据格式已支持后续把主代理 profile 名作为 bot key 接入。
 - 上述 `Abs.Core.Tests` 的 Flags 计数失败属既有无关问题，本轮未修改 feature_flags；其余本次影响面测试与门禁全部通过。
+
+### 7.2 搜索工具真机抽查与修复（2026-12-20 追加）
+
+**抽查发现的问题**
+
+| 问题 | 真机表现 | 根因 |
+|------|----------|------|
+| 搜索数量不对 | `tool_search` / `mcp_search` 报 387 个工具；`jcc tool find` 只见节点不见工具 | 搜索层只读 `IMcpToolRegistry` 的 387 个运行时注册工具，漏掉 slash 97、github 172 等 CLI-only 工具；node.yaml 无逐工具 `description` |
+| 分组不对 | `tool_search list_groups` 输出 52 条 `agent: no description`；`map[agent]` 仅 15 个工具 | 沿用旧 `ToolCategory`，且把分组路径当工具名查找；与统一 14 组（13 CLI 组 + primary）不一致 |
+| 工具名/别名丢失 | `select:add-dir,gh_pr_create` 查不到 | `select:` 只查注册表且未处理 `add-dir → add_dir` 别名与 CLI-only 工具 |
+| 搜索内容丢失 | `jcc tool find "pull request"` 只显示节点、不列匹配工具，且多词按 OR 带入 git/shell 噪音节点 | `CliToolSearch.Find` 未检索逐工具说明；节点评分按词求和而非全部命中 |
+
+**修复方案（唯一真相源）**
+
+- 生成器从 13 份 `node.yaml`（逐工具 `description` + `aliases`）和 `base.yaml`（4 个一级工具）产出唯一目录 `resources/tools/tool_catalog.yaml`（657 条：primary 4 + CLI 653，分组 14 个）。
+- `Abstractions.Primitives.Tools` 新增内嵌资源 `ToolCatalog`（解析、按 id/别名查找、启动校验）；`NodeYamlParser` 读逐工具 `description`，继承合并保留 `Description`。
+- `Mcp` 新增 `ToolSearchCatalog`：目录 657 条优先，运行时额外 MCP 工具追加；`ToolSearchToolHandlers`（`tool_search`）与 `McpCommand`（`mcp_search`）共用该目录，统一 14 组计数、别名 `select:`、`list_groups` 真实分组、`GroupName` 二级子分组保留；`mcp_search` JSON 的 `meta.note` 标明“共 657 个工具”。
+- `CliToolSearch.Find` 纳入 `Description` 匹配，多词改为全部命中（AND），节点命中后列出具体匹配工具与摘要；`jcc tool find "pull request"` 输出 github（`subscribe_pr`）与 slash（`review`）两组。
+- `Verify-ToolNodes.ps1` 增加 `tool_catalog.yaml` 对账门禁（条数=node.yaml+base.yaml 并集、id 唯一且 snake_case、分组计数、tier/mode 合法、无缺无多）；并修正 `-DeclarationsOnly` 仍触发预编译的问题。
+- 语义说明：`tool_search` 保留既有 OR 排序与 `+term` 必含语法；`jcc tool find` 无 `+` 语法，多词按 AND 精确过滤。
+
+**验收结果**
+
+| 项目 | 结果 |
+|------|------|
+| `Abstractions.Primitives.Tools.Tests` | 232/232 通过（含 `ToolCatalogTests` 6 例与 `CliToolNodeTests` 描述匹配 1 例） |
+| `Mcp.Tests` `ToolSearchEngineTests` | 17/17 通过（含别名 select 与别名/分组关键词 2 例） |
+| `McpToolDispatch.Tests` `ToolSearchToolHandlersTests` | 10/10 通过（657 总数、list_groups 14 组无 `no description`、select 别名/canonical、map[agent] 72、pull request 命中 subscribe_pr/review） |
+| `scripts.tests.test_migrate_mcp_tools_to_cli_nodes` | 8/8 通过 |
+| `dotnet build modules/apps/cli/JoinCode.csproj -c Debug` | 0 警告 0 错误 |
+| `Verify-PromptYamlConsistency.py` | `[PROMPT-GATE] OK 99 个 yml 全部通过` |
+| `Sync-CatalogDocs.py --check` | `[CATALOG] OK 清单与 yml 一致` |
+| `Verify-ToolNodes.ps1 -DeclarationsOnly -SkipBuild` | 13 组 / 653 CLI + 4 primary = 657，声明自洽；新增 catalog 对账通过 |
+
+**真机复验**
+
+- `jcc mcp_call tool_search --query "list_groups"`：14 个分组 / 657 个工具，分组计数 agent 72、code 32、file 11、git 10、github 173、mcp 25、media 60、primary 4、search 47、shell 27、slash 97、system 76、tools 18、web 5。
+- `tool_search map[agent]`：72 个工具（含 `todo_list`/`todo_write`/`worktree_find_git` 等），末尾「匹配 72 个工具 (共 657 个)」。
+- `tool_search select:add-dir,gh_pr_create,read,todo_write`：依次命中 `[primary] read`、`[agent] todo_write`、`[github] gh_pr_create`、`[slash] add_dir`，共 657。
+- `tool_search no_such_tool_zzz`：未找到匹配，同时提示「共有 657 个已注册的工具可用」。
+- `jcc tool find pull request`：命中 github（`subscribe_pr`）与 slash（`review`）两组，均列出匹配工具与说明。
+- `jcc tool find add_dir`：slash 组 · `add_dir ... 别名: add-dir — 添加额外的工作目录`。
+- `jcc mcp_search "pull request" --format text`：匹配 6 个 / 共 657 个工具，分组标签均为统一 14 组名称。
+- `jcc mcp_search list_groups --format text`：14 个分组 / 657 个工具，逐组计数与 `cli_groups.yaml` + base.yaml 一致。

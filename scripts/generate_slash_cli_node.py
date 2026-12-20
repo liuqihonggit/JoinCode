@@ -362,6 +362,7 @@ def render_node_yaml(commands: list[dict], local_ids: set[str] | None = None) ->
                 aliases.append(alias)
         row = f"  - id: {yaml_id(canonical)}\n"
         row += f"    mode: {'local' if c['name'] in local_ids else 'host'}\n"
+        row += f"    description: {json.dumps(c['description'], ensure_ascii=False)}\n"
         if aliases:
             row += f"    aliases: [{', '.join(yaml_id(a) for a in aliases)}]\n"
         rows.append(row)

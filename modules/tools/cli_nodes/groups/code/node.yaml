@@ -14,65 +14,97 @@ parameters: []
 tools:
   - id: notebook_add_cell
     mode: local
+    description: "Add a cell to a notebook"
   - id: notebook_delete_cell
     mode: local
+    description: "Delete a cell from a notebook"
   - id: notebook_edit_cell
     mode: local
+    description: "Edit a notebook cell's content"
   - id: notebook_move_cell
     mode: local
+    description: "Move a notebook cell to a new position"
   - id: notebook_change_cell_type
     mode: local
+    description: "Change a notebook cell's type"
   - id: notebook_clear_outputs
     mode: local
+    description: "Clear outputs of all notebook cells"
   - id: notebook_get_cell
     mode: local
+    description: "Get the content of a specific notebook cell"
   - id: notebook_edit
     mode: local
+    description: "Replace the contents of a specific cell in a Jupyter notebook (.ipynb)"
   - id: notebook_create
     mode: local
+    description: "Create a new Jupyter Notebook file"
   - id: notebook_read
     mode: local
+    description: "Read a Jupyter Notebook file"
   - id: mcp_ai_workflow_workflow_generate_code
     mode: local
+    description: "Generate code for writing programs, implementing features and developing modules"
   - id: mcp_ai_workflow_workflow_analyze_code
     mode: local
+    description: "Analyze code for code review, bug detection, optimization suggestions and security audit"
   - id: analyze_csharp_code
     mode: local
+    description: "Analyze C# code quality and provide improvement suggestions"
   - id: find_bugs
     mode: local
+    description: "Find potential bugs and issues in C# code"
   - id: optimize_code
     mode: local
+    description: "Analyze and optimize C# code performance and readability"
   - id: security_audit
     mode: local
+    description: "Perform security audit on C# code"
   - id: generate_csharp_code
     mode: local
+    description: "Generate C# code from description"
   - id: generate_unit_test
     mode: local
+    description: "Generate unit tests for existing C# code"
   - id: generate_api_controller
     mode: local
+    description: "Generate ASP.NET Core API controller"
   - id: lsp_goto_definition
     mode: local
+    description: "Go to symbol definition location"
   - id: lsp_find_references
     mode: local
+    description: "Find all references to a symbol"
   - id: lsp_hover
     mode: local
+    description: "Get hover information"
   - id: lsp_completion
     mode: local
+    description: "Get code completion suggestions"
   - id: lsp_document_symbols
     mode: local
+    description: "Get document symbol list"
   - id: lsp_workspace_symbol
     mode: local
+    description: "Search symbols in workspace"
   - id: lsp_goto_implementation
     mode: local
+    description: "Go to symbol implementation location"
   - id: lsp_prepare_call_hierarchy
     mode: local
+    description: "Prepare call hierarchy information"
   - id: lsp_incoming_calls
     mode: local
+    description: "Find incoming calls (who calls this symbol)"
   - id: lsp_outgoing_calls
     mode: local
+    description: "Find outgoing calls (symbols called by this symbol)"
   - id: recall_list
     mode: local
+    description: "List folded conversation archives that can be recalled"
   - id: recall_read
     mode: local
+    description: "Read full original content of a folded archive by fold_id"
   - id: recall_search
     mode: local
+    description: "Search folded archives by keyword in summary text"

@@ -14,37 +14,55 @@ parameters: []
 tools:
   - id: test_tool
     mode: local
+    description: "Deterministic echo for CLI plumbing self-test (--arg)"
   - id: skill_simplify
     mode: local
+    description: "Simplify code and provide refactoring suggestions"
   - id: skill_verify
     mode: local
+    description: "Verify code correctness, run tests"
   - id: skill_debug
     mode: local
+    description: "Debug assistance, problem diagnosis"
   - id: skill_batch
     mode: local
+    description: "Batch process files"
   - id: skill_stuck
     mode: local
+    description: "Provide help and alternatives when stuck"
   - id: tool_create
     mode: host
+    description: "创建新的工具模板并注册到当前会话。当您发现缺少某个工具时，使用此工具动态创建。"
   - id: tool_list_templates
     mode: local
+    description: "列出所有已创建的工具模板"
   - id: tool_show_template
     mode: local
+    description: "查看工具模板的完整定义"
   - id: skill_search
     mode: host
+    description: "Search available skills"
   - id: skill_recommend
     mode: host
+    description: "Recommend skills based on context"
   - id: discover_skills
     mode: host
+    description: "Discover relevant skills based on user input or context"
   - id: skill
     mode: host
+    description: "Execute a specified skill. Pass skill name (e.g., commit, review-pr, pdf) and optional arguments"
   - id: skill_execute
     mode: host
+    description: "Execute a specified skill with name and parameters"
   - id: skill_list
     mode: local
+    description: "List all available skills"
   - id: tool_score
     mode: host
+    description: "查看工具的评分状态（独立评分+超图评分+有效评分+黑名单/降权）"
   - id: tool_hypergraph
     mode: host
+    description: "查看工具链超图结构（所有超边+成员评分+链路顺序）"
   - id: tool_score_reset
     mode: host
+    description: "重置工具评分（清除健康记录，恢复初始状态）"

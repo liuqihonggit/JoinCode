@@ -14,95 +14,142 @@ parameters: []
 tools:
   - id: glob
     mode: local
+    description: "Fast file pattern matching tool that works with any codebase size. Supports glob patterns like \"**/*.js\" or \"src/**/*.ts\". Returns matching file paths sorted by modification time. Use this tool when you need to find files by name patterns. When doing open-ended searches that may require multiple rounds of glob and grep, use the Agent tool instead."
   - id: grep
     mode: local
+    description: "A powerful search tool built on ripgrep. Supports full regex syntax (e.g., \"log.*Error\", \"function\\s+\\w+\"). Filter files with glob parameter (e.g., \"*.js\", \"**/*.tsx\") or type parameter (e.g., \"js\", \"py\", \"rust\"). Output modes: \"content\" shows matching lines (supports -A/-B/-C context, -n line numbers, head_limit), \"files_with_matches\" shows file paths (default), \"count\" shows match counts. Use Agent tool for open-ended searches requiring multiple rounds of glob and grep."
   - id: search_code
     mode: local
+    description: "Search for code patterns in source files. Supports regex queries. Defaults to common code file types (.cs, .ts, .js, .py, .go, .rs, .java). Use this when you need to find code definitions or usages."
   - id: search_text
     mode: local
+    description: "Search for text patterns in file contents. Supports full regex syntax. Searches all file types by default."
   - id: search_files
     mode: local
+    description: "Find files by glob pattern. Supports patterns like **/*.cs, *.json, src/**/*.ts. Returns matching file paths sorted by modification time."
   - id: search_codebase
     mode: local
+    description: "Search the entire codebase for a query. Supports regex patterns. Use this for broad code searches across the whole project."
   - id: code_search
     mode: local
+    description: "Search code for a query. Supports regex patterns. Equivalent to search_code, provided for naming convention compatibility."
   - id: symbol_search
     mode: local
+    description: "Search for symbol definitions (class, interface, struct, enum, method, property) by name. Returns files and lines where the symbol is defined."
   - id: search_project_deps
     mode: local
+    description: "Find project dependencies of a specified project"
   - id: search_project_dependents
     mode: local
+    description: "Find projects that depend on a specified project"
   - id: search_project_nugets
     mode: local
+    description: "Find NuGet packages referenced by a specified project"
   - id: search_nuget_projects
     mode: local
+    description: "Find all projects referencing a specified NuGet package"
   - id: search_all_projects
     mode: local
+    description: "List all projects in the workspace"
   - id: search_document
     mode: host
+    description: "Document search: semantic search over .md files only. Returns matching markdown chunks."
   - id: search_explore
     mode: host
+    description: "Progressively explore C# code: symbol index -> call relationships -> source code. AST index only."
   - id: search_semantic
     mode: host
+    description: "Semantic search code blocks via vector embeddings. Find similar code by meaning, not exact text match. Returns metadata (file path, line range, symbol name, similarity score). Set include_source_text=true to get matched block source code. Set include_parent_document=true to get parent class/file source. Set include_graph=true to get caller/callee relations."
   - id: search_definition
     mode: host
+    description: "Find the definition location of a C# symbol in AST index"
   - id: search_references
     mode: host
+    description: "Find all references to a C# symbol in AST index"
   - id: search_callers
     mode: host
+    description: "Find all callers of a specified C# symbol in AST index"
   - id: search_callees
     mode: host
+    description: "Find all callees invoked by a specified C# symbol in AST index"
   - id: search_call_chain
     mode: host
+    description: "Find the call chain between two symbols"
   - id: search_impact_scope
     mode: host
+    description: "Analyze the impact scope of modifying a symbol"
   - id: search_inheritors
     mode: host
+    description: "Find types that inherit or implement a specified symbol"
   - id: search_dependencies
     mode: host
+    description: "Find dependencies of a specified symbol"
   - id: search_affected_files
     mode: host
+    description: "Analyze files affected by modifying a specified file"
   - id: search_affected_projects
     mode: local
+    description: "Analyze projects affected by modifying a specified file"
   - id: create_index
     mode: host
+    description: "Rebuild the code index"
   - id: update_index
     mode: host
+    description: "Incrementally update index for a single file. Much faster than full rebuild when only a few files changed."
   - id: search_stats
     mode: host
+    description: "Get code index statistics"
   - id: search_symbol
     mode: host
+    description: "C# AST symbol search ONLY. Searches indexed C# code symbols (classes, methods, properties, etc.) from parsed .cs files. Do NOT use for config files, docs, JSON, YAML, or non-C# content - use grep/glob instead."
   - id: search_comprehensive
     mode: host
+    description: "C# AST comprehensive search ONLY. Fuzzy match C# symbols then AST-extract references + callers/callees. Do NOT use for config, docs, JSON, YAML, or non-C# content - use grep/glob instead."
   - id: graph_detect_communities
     mode: host
+    description: "Detect code communities (modules/subsystems) using label propagation algorithm on the call graph"
   - id: graph_get_hub_nodes
     mode: host
+    description: "Find hub nodes with highest connectivity (in-degree + out-degree) in the call graph"
   - id: graph_detect_dead_code
     mode: host
+    description: "Detect potentially dead code: methods with no callers that are not entry points"
   - id: search_subgraph
     mode: host
+    description: "Extract a subgraph centered on a symbol with N hops radius"
   - id: graph_analyze_change_impact
     mode: host
+    description: "Analyze the blast radius of changes to specified files"
   - id: graph_save
     mode: host
+    description: "Save the code index to disk for fast reload on next startup"
   - id: graph_load
     mode: host
+    description: "Load a previously saved code index from disk"
   - id: graph_export_dot
     mode: host
+    description: "Export the call graph as DOT format for Graphviz visualization"
   - id: graph_export_html
     mode: host
+    description: "Export the call graph as interactive HTML with D3.js force-directed layout"
   - id: graph_export_wiki
     mode: host
+    description: "Export code architecture as Markdown wiki based on community structure"
   - id: search_graph
     mode: host
+    description: "Query the code graph with natural language to find related symbols and subgraph summaries"
   - id: search_path
     mode: host
+    description: "Find the shortest path between two symbols in the call graph"
   - id: search_explain
     mode: host
+    description: "Explain a symbol's role and relationships in the codebase (callers, callees, community, same-file)"
   - id: graph_register
     mode: host
+    description: "Register a repository for multi-repo graph analysis"
   - id: graph_unregister
     mode: host
+    description: "Unregister a repository from multi-repo graph analysis"
   - id: graph_repos
     mode: host
+    description: "List all registered repositories for multi-repo graph analysis"

@@ -1,0 +1,3329 @@
+# 由 migrate_mcp_tools_to_cli_nodes.py 从各分组 node.yaml + base.yaml 生成 —— 不要手改
+#
+# 消费方: tool_search / mcp_search / jcc tool find。每条带 canonical id、所属分组、
+# 执行方式与说明，保证搜索结果的「数量/名称/分组/内容」与工具目录同源。
+# 重新生成: python scripts/migrate_mcp_tools_to_cli_nodes.py --out modules/tools/cli_nodes/groups --index-only
+version: 1
+tools:
+  - id: bash
+    group: primary
+    tier: primary
+    mode: base
+    summary: "在 shell 中执行命令，用于系统操作与探索 CLI 工具目录树"
+  - id: edit
+    group: primary
+    tier: primary
+    mode: base
+    summary: "在文件中按精确文本查找替换，用于局部修改而非整体覆写"
+  - id: read
+    group: primary
+    tier: primary
+    mode: base
+    summary: "读取指定路径的文件内容，可按行偏移与行数限制截取"
+  - id: write
+    group: primary
+    tier: primary
+    mode: base
+    summary: "创建或整体覆写指定路径的文件内容"
+  - id: add_plan_step
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Add a plan step"
+  - id: approve_plan_step
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Approve a plan step"
+  - id: complete_step
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Record the evidence-backed completion of ONE step of an approved plan. Call it as you finish each step instead of silently moving on: it signs the step off with PROOF it is done — the verification you ran (command + result), the diff/files you changed, or a manual check. A completion with no evidence is REJECTED, so don't claim a step is done until you can show why. The host advances the task list for you when you sign off — it marks this step completed and moves the next to in_progress, so you don't need a separate TodoWrite to mark completions."
+  - id: cron_create
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Create a scheduled task that runs at specified intervals using cron syntax"
+  - id: cron_delete
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Delete a scheduled task by ID"
+  - id: cron_list
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "List all scheduled tasks"
+  - id: cron_validate
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Validate a cron expression and show its parsed fields"
+  - id: enter_plan_mode
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Enter plan mode for complex tasks requiring exploration and design"
+  - id: execute_plan_steps
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Execute approved plan steps"
+  - id: exit_plan_mode
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Exit plan mode and present plan for approval"
+  - id: explore_agent
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Use Explore Agent to analyze codebase structure"
+  - id: general_agent
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Use General Agent to handle various tasks"
+  - id: get_plan_history
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Get plan history"
+  - id: get_plan_status
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Get current plan status"
+  - id: goal_get
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Get the current goal status including objective, progress, and evaluation results. Returns null if no goal is active."
+  - id: goal_graph_define
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Define a goal execution graph with nodes and edges. The coordinator agent uses this after investigating the task to create an optimal execution plan. Each node is an agent loop, edges define execution flow and conditional routing."
+  - id: goal_update
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Update the current goal status. The model can mark a goal as achieved or unmet. Only 'achieved' and 'unmet' statuses are allowed via this tool."
+  - id: guide_agent
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Use"
+  - id: list_agents
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "List all available built-in agents"
+  - id: meeting_apply
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Bootstrap a meeting from meeting.json (members, models, budget, speaking mode)"
+  - id: modify_plan_step
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Modify a plan step"
+  - id: plan_agent
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Use Plan Agent to create task execution plan"
+  - id: reject_plan_step
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Reject a plan step"
+  - id: remove_plan_step
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Remove a plan step"
+  - id: round_gate
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Mandatory round gate at turn end. Pick the next step: 1=continue, 2=next TODO, 3=self-accept (needs verdict),"
+  - id: subagent_control
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Control sub-agents: list/pause/resume/stop/pause_all/resume_all/stop_all/clean/resume_from_transcript/resume_all_from_transcript"
+  - id: task_can_execute
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Check if a task can execute (dependencies satisfied)"
+  - id: task_create
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Create a new task"
+  - id: task_get
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Get task details"
+  - id: task_get_dependencies
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Get task dependency list"
+  - id: task_list
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "List tasks with optional filters"
+  - id: task_list_running
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "List all running tasks"
+  - id: task_output
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Get output result of a background task"
+  - id: task_remove_dependency
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Remove a task dependency"
+  - id: task_set_dependency
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Set a task dependency"
+  - id: task_stop
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Stop a running background task by ID"
+  - id: task_stop_batch
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Stop multiple running tasks"
+  - id: task_update
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Update task information"
+  - id: team_add_member
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Add team member"
+  - id: team_advance_round
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Advance fair round-robin and get speaker context"
+  - id: team_broadcast
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Broadcast message to team members"
+  - id: team_budget_check
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Preflight budget check for a member speech"
+  - id: team_create
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Create a new team"
+  - id: team_delete
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Delete a team"
+  - id: team_get
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Get team information"
+  - id: team_get_budget
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Get meeting budget brief with member quota and presence"
+  - id: team_get_messages
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Get team message history"
+  - id: team_get_speaking_mode
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Get room speaking mode"
+  - id: team_list
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "List all teams"
+  - id: team_mark_offline
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Mark a member offline with reason"
+  - id: team_rejoin_member
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Bring a frozen/offline member back into the room (clears offline record and error count); optionally add quota at the same time"
+  - id: team_remove_member
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Remove team member"
+  - id: team_run_turn
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Run one meeting turn: pick speaker, call that member's own model, settle cost by real tokens, post the speech"
+  - id: team_send_direct_message
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Send direct message to specified agent"
+  - id: team_send_message
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Send team message"
+  - id: team_set_member_model
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Update one member's model profile (model/provider/endpoint/api_key_env/quota) without recreating the team"
+  - id: team_set_speaking_mode
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Set room speaking mode (free_chat/round_robin)"
+  - id: team_speech_choice
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Submit speech choice: speak/silent/yield"
+  - id: team_top_up
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Top up the meeting pool (omit member_id) or one member's quota (member_id). Does not change who is online"
+  - id: todo_list
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "List todo items with optional filtering"
+  - id: todo_update
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Update a single todo item"
+  - id: todo_write
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Update the todo list for the current session. To be used proactively and often to track progress and pending tasks. Make sure that at least one task is in_progress at all times. Always provide both content (imperative) and activeForm (present continuous) for each task. Supports dependsOn (list of todo IDs this task depends on) and ownedFiles (list of file paths this task owns) for DAG-based task planning."
+  - id: verification_agent
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Use Verification Agent to check code correctness"
+  - id: verify_plan_execution
+    group: agent
+    tier: secondary
+    mode: host
+    summary: "Verify plan execution results against expectations"
+  - id: worktree_cleanup
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Clean up stale Worktree sessions"
+  - id: worktree_create
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Create a Git Worktree isolated environment for an agent"
+  - id: worktree_find_git
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Find the Git repository root directory for a given path"
+  - id: worktree_list
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "List all active Worktree sessions"
+  - id: worktree_list_all
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "List all Worktrees in a Git repository"
+  - id: worktree_merge
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Merge a source Worktree changes into a target Worktree"
+  - id: worktree_remove
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Remove an agent's Git Worktree"
+  - id: worktree_status
+    group: agent
+    tier: secondary
+    mode: local
+    summary: "Get detailed status of an agent's Worktree"
+  - id: analyze_csharp_code
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Analyze C# code quality and provide improvement suggestions"
+  - id: find_bugs
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Find potential bugs and issues in C# code"
+  - id: generate_api_controller
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Generate ASP.NET Core API controller"
+  - id: generate_csharp_code
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Generate C# code from description"
+  - id: generate_unit_test
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Generate unit tests for existing C# code"
+  - id: lsp_completion
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Get code completion suggestions"
+  - id: lsp_document_symbols
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Get document symbol list"
+  - id: lsp_find_references
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Find all references to a symbol"
+  - id: lsp_goto_definition
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Go to symbol definition location"
+  - id: lsp_goto_implementation
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Go to symbol implementation location"
+  - id: lsp_hover
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Get hover information"
+  - id: lsp_incoming_calls
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Find incoming calls (who calls this symbol)"
+  - id: lsp_outgoing_calls
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Find outgoing calls (symbols called by this symbol)"
+  - id: lsp_prepare_call_hierarchy
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Prepare call hierarchy information"
+  - id: lsp_workspace_symbol
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Search symbols in workspace"
+  - id: mcp_ai_workflow_workflow_analyze_code
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Analyze code for code review, bug detection, optimization suggestions and security audit"
+  - id: mcp_ai_workflow_workflow_generate_code
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Generate code for writing programs, implementing features and developing modules"
+  - id: notebook_add_cell
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Add a cell to a notebook"
+  - id: notebook_change_cell_type
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Change a notebook cell's type"
+  - id: notebook_clear_outputs
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Clear outputs of all notebook cells"
+  - id: notebook_create
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Create a new Jupyter Notebook file"
+  - id: notebook_delete_cell
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Delete a cell from a notebook"
+  - id: notebook_edit
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Replace the contents of a specific cell in a Jupyter notebook (.ipynb)"
+  - id: notebook_edit_cell
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Edit a notebook cell's content"
+  - id: notebook_get_cell
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Get the content of a specific notebook cell"
+  - id: notebook_move_cell
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Move a notebook cell to a new position"
+  - id: notebook_read
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Read a Jupyter Notebook file"
+  - id: optimize_code
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Analyze and optimize C# code performance and readability"
+  - id: recall_list
+    group: code
+    tier: secondary
+    mode: local
+    summary: "List folded conversation archives that can be recalled"
+  - id: recall_read
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Read full original content of a folded archive by fold_id"
+  - id: recall_search
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Search folded archives by keyword in summary text"
+  - id: security_audit
+    group: code
+    tier: secondary
+    mode: local
+    summary: "Perform security audit on C# code"
+  - id: apply_patch
+    group: file
+    tier: secondary
+    mode: local
+    summary: "Apply a unified diff patch to one or more files"
+  - id: delete_path
+    group: file
+    tier: secondary
+    mode: host
+    summary: "结构化删除文件/目录：先枚举并回显容量；普通数据默认软删到 .jcc/trash，编译产物直接删除"
+  - id: directory_list
+    group: file
+    tier: secondary
+    mode: local
+    summary: "List directory contents including files and subdirectories"
+  - id: file_batch_edit
+    group: file
+    tier: secondary
+    mode: local
+    summary: "Batch edit multiple files with the same search-and-replace"
+  - id: file_delete
+    group: file
+    tier: secondary
+    mode: local
+    summary: "删除单文件（默认软删到 .jcc/trash；编译产物直接删除）"
+  - id: file_delete_lines
+    group: file
+    tier: secondary
+    mode: local
+    summary: "Delete a range of lines from the file"
+  - id: file_edit_regex
+    group: file
+    tier: secondary
+    mode: local
+    summary: "Edit file using regex pattern to replace matched text"
+  - id: file_insert_lines
+    group: file
+    tier: secondary
+    mode: local
+    summary: "Insert new content after a specified line in the file"
+  - id: file_snip_lines
+    group: file
+    tier: secondary
+    mode: local
+    summary: "Read a range of lines from the file (snip read)"
+  - id: file_snip_preview
+    group: file
+    tier: secondary
+    mode: local
+    summary: "Get file preview info (size, line count, first N lines)"
+  - id: send_user_file
+    group: file
+    tier: secondary
+    mode: local
+    summary: "Send file for user to view or download"
+  - id: git_add
+    group: git
+    tier: secondary
+    mode: local
+    summary: "Add files to staging area"
+  - id: git_branch
+    group: git
+    tier: secondary
+    mode: local
+    summary: "Create or switch branch"
+  - id: git_clone
+    group: git
+    tier: secondary
+    mode: local
+    summary: "Clone remote repository"
+  - id: git_commit
+    group: git
+    tier: secondary
+    mode: local
+    summary: "Commit staged changes"
+  - id: git_diff
+    group: git
+    tier: secondary
+    mode: local
+    summary: "View file differences"
+  - id: git_log
+    group: git
+    tier: secondary
+    mode: local
+    summary: "View commit history"
+  - id: git_pull
+    group: git
+    tier: secondary
+    mode: local
+    summary: "Pull from remote repository"
+  - id: git_push
+    group: git
+    tier: secondary
+    mode: local
+    summary: "Push to remote repository"
+  - id: git_status
+    group: git
+    tier: secondary
+    mode: local
+    summary: "Check Git repository status"
+  - id: git_submodule_update
+    group: git
+    tier: secondary
+    mode: local
+    summary: "Init and update submodules in parallel"
+  - id: gh_alias_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除别名(读写 config.yml)"
+  - id: gh_alias_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出别名(读写 config.yml)"
+  - id: gh_alias_set
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "设置别名(读写 config.yml)"
+  - id: gh_api
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "通用 GitHub REST API 调用(直调 api.github.com,输出完整 JSON)"
+  - id: gh_auth_login
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "登录 GitHub(PAT token 验证后保存到 hosts.yml)"
+  - id: gh_auth_logout
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "登出 GitHub(从 hosts.yml 删除认证信息)"
+  - id: gh_auth_refresh
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "刷新 GitHub Auth token(提示用系统 gh)"
+  - id: gh_auth_setup_git
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "配置 git credential helper 使用 gh"
+  - id: gh_auth_status
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 GitHub Auth 状态"
+  - id: gh_auth_token
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "获取 GitHub Auth token(从 hosts.yml 读取)"
+  - id: gh_branch_audit_protection
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "审计分支保护: 对比 CI yml matrix 测试 job 与 required_status_checks, 报告差异(不修改)"
+  - id: gh_branch_create
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建分支(从指定 SHA 或源分支创建)"
+  - id: gh_branch_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除分支"
+  - id: gh_branch_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出仓库分支(支持 protected 过滤)"
+  - id: gh_branch_rename
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "重命名分支"
+  - id: gh_branch_sync_protection
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "同步分支保护: 从所有 CI yml 读取 job 名, 对比 required_status_checks, PUT 完整 protection 端点同步差异"
+  - id: gh_branch_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看分支详情"
+  - id: gh_browse
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "在浏览器中打开仓库/Issue/PR/commit(或只返回 URL)"
+  - id: gh_cache_clear_log
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "立即清理本地日志缓存(LSM-Tree,gh:前缀全部删除)"
+  - id: gh_cache_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Actions 缓存(指定 ID 或 all=true 删全部)"
+  - id: gh_cache_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 Actions 缓存(支持 branch/ref/key 过滤)"
+  - id: gh_ci_alerts
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看后台 CI 监控告警(从 LSM 扫描 gh:ci_alert: 前缀,返回新失败 job 日志路径)"
+  - id: gh_codespace_code
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "在 VS Code 中打开 Codespace(提示用系统 gh)"
+  - id: gh_codespace_create
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建 Codespace(需指定仓库+分支)"
+  - id: gh_codespace_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Codespace"
+  - id: gh_codespace_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 Codespace"
+  - id: gh_codespace_ssh
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "SSH 到 Codespace(提示用系统 gh)"
+  - id: gh_collaborator_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出仓库协作者(含权限)"
+  - id: gh_config_get
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "读取 gh 配置(读写 config.yml)"
+  - id: gh_config_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 gh 配置(读写 config.yml)"
+  - id: gh_config_set
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "写入 gh 配置(读写 config.yml)"
+  - id: gh_discussion_comment
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "评论 Discussion(GraphQL)"
+  - id: gh_discussion_create
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建 Discussion(GraphQL,需分类)"
+  - id: gh_discussion_edit
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "编辑 Discussion(GraphQL)"
+  - id: gh_discussion_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 Discussion(GraphQL)"
+  - id: gh_discussion_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 Discussion 详情(GraphQL)"
+  - id: gh_extension_install
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "安装扩展(git clone 到本地)"
+  - id: gh_extension_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出已安装扩展(扫描本地目录)"
+  - id: gh_extension_remove
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "移除扩展(移动到归档目录)"
+  - id: gh_extension_upgrade
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "升级扩展(git pull)"
+  - id: gh_gist_clone
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "克隆 Gist 到本地"
+  - id: gh_gist_create
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建 Gist"
+  - id: gh_gist_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Gist"
+  - id: gh_gist_edit
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "编辑 Gist(描述/文件内容)"
+  - id: gh_gist_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出当前用户的 Gist"
+  - id: gh_gist_rename
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "重命名 Gist 文件"
+  - id: gh_gist_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 Gist 详情"
+  - id: gh_gpg_key_add
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "添加 GPG Key"
+  - id: gh_gpg_key_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 GPG Key"
+  - id: gh_gpg_key_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 GPG Key"
+  - id: gh_gpg_key_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 GPG Key 详情"
+  - id: gh_issue_close
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "关闭 Issue(可附评论/原因/重复标记)"
+  - id: gh_issue_comment
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "评论 Issue"
+  - id: gh_issue_create
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建 Issue(支持标签/指派人/里程碑/attach/blocked_by/blocking/parent/type)"
+  - id: gh_issue_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Issue(需 yes 确认,用 GraphQL)"
+  - id: gh_issue_develop
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建 Issue 开发分支(git checkout -b)"
+  - id: gh_issue_edit
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "编辑 Issue(title/body/body_file/label/add_label/remove_label/assignee/add_assignee/remove_assignee/milestone/remove_milestone/add_project/remove_project/attach/add_sub_issue/remove_sub_issue/parent/remove_parent/add_blocked_by/remove_blocked_by/add_blocking/remove_blocking/type/remove_type)"
+  - id: gh_issue_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 Issue(支持状态/标签/指派人/作者/提及/里程碑/搜索/类型过滤)"
+  - id: gh_issue_lock
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "锁定 Issue(可选原因)"
+  - id: gh_issue_pin
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "固定 Issue(GraphQL pinIssue)"
+  - id: gh_issue_reopen
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "重新打开 Issue(可附评论)"
+  - id: gh_issue_status
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 Issue 状态(当前仓库 open issue)"
+  - id: gh_issue_transfer
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "转移 Issue 到另一个仓库(GraphQL transferIssue)"
+  - id: gh_issue_unlock
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "解锁 Issue"
+  - id: gh_issue_unpin
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "取消固定 Issue(GraphQL unpinIssue)"
+  - id: gh_issue_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 Issue 详情"
+  - id: gh_label_clone
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "克隆标签(从源仓库复制到目标仓库)"
+  - id: gh_label_create
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建标签(--force 更新已存在)"
+  - id: gh_label_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除标签(需 yes 确认)"
+  - id: gh_label_edit
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "编辑标签(颜色/描述/重命名)"
+  - id: gh_label_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出仓库标签(支持 search/sort/order)"
+  - id: gh_label_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看标签详情"
+  - id: gh_licenses
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看可用开源许可证列表(API)"
+  - id: gh_milestone_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 Milestone(支持状态过滤)"
+  - id: gh_milestone_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 Milestone 详情"
+  - id: gh_notification_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 GitHub 通知(支持未读过滤)"
+  - id: gh_org_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出当前用户的组织"
+  - id: gh_org_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看组织详情"
+  - id: gh_pr_checkout
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "检出 PR 分支到本地(支持自定义分支名/强制/detached HEAD)"
+  - id: gh_pr_checks
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 PR 的 CI 检查状态(支持 required 过滤/watch 轮询/fail-fast)"
+  - id: gh_pr_close
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "关闭 PR(可附评论,可选删除分支)"
+  - id: gh_pr_comment
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "评论 PR"
+  - id: gh_pr_create
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建 PR(支持 assignee/label/reviewer/milestone/body_file/fill/fill_first/dry_run/no_maintainer_edit + auto-merge)"
+  - id: gh_pr_diff
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 PR diff(patch 文本,支持 name-only/exclude 过滤)"
+  - id: gh_pr_edit
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "编辑 PR(title/body/body_file/base/label/add_label/remove_label/assignee/add_reviewer/remove_reviewer/add_assignee/remove_assignee/milestone/remove_milestone/auto_merge/merge_method)"
+  - id: gh_pr_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 PR(支持状态/数量/作者/标签/指派人/分支/draft/搜索过滤)"
+  - id: gh_pr_lock
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "锁定 PR(可选原因)"
+  - id: gh_pr_merge
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "合并 PR(支持 squash/merge/rebase + auto-merge + 自定义提交信息)"
+  - id: gh_pr_ready
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "标记 PR 为 ready for review(--undo 转为 draft)"
+  - id: gh_pr_reopen
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "重新打开 PR(可附评论)"
+  - id: gh_pr_revert
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "回退 PR(git revert + 创建回退 PR)"
+  - id: gh_pr_review
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "审查 PR(approve/request_changes/comment)"
+  - id: gh_pr_status
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 PR 状态(当前仓库 open PR)"
+  - id: gh_pr_unlock
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "解锁 PR"
+  - id: gh_pr_update_branch
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "更新 PR 分支(merge/rebase)"
+  - id: gh_pr_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 PR 详情(号/标题/状态/URL/body/变更统计)"
+  - id: gh_pr_wait
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "等待 PR 所有 CI checks 完成(指数退避轮询+进度回调,完成才返回;fail_fast=运行中 job 失败立即拉日志返回)"
+  - id: gh_project_close
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "关闭 Project(GraphQL v2)"
+  - id: gh_project_create
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建 Project(GraphQL v2)"
+  - id: gh_project_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Project(GraphQL v2)"
+  - id: gh_project_edit
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "编辑 Project(GraphQL v2)"
+  - id: gh_project_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 Project(GraphQL v2)"
+  - id: gh_project_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 Project 详情(GraphQL v2)"
+  - id: gh_release_create
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建 Release(支持 draft/prerelease/自动生成 notes/discussion_category/notes_from_tag/verify_tag)"
+  - id: gh_release_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Release(可选同时删除 git tag)"
+  - id: gh_release_delete_asset
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Release asset"
+  - id: gh_release_download
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "下载 Release asset(复用多线程分片+断点续传,支持 clobber/skip_existing)"
+  - id: gh_release_edit
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "编辑 Release(tag/name/notes/draft/prerelease/target/latest)"
+  - id: gh_release_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 Release(支持排除 draft/prerelease)"
+  - id: gh_release_upload
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "上传 asset 到 Release(支持 clobber 覆盖)"
+  - id: gh_release_verify
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "验证 Release 签名(获取 attestation 元数据)"
+  - id: gh_release_verify_asset
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "验证 Asset 文件签名(SHA256 + attestation)"
+  - id: gh_release_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 Release 详情(含 asset 列表)"
+  - id: gh_repo_archive
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "归档仓库"
+  - id: gh_repo_autolink_create
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建 Autolink 引用"
+  - id: gh_repo_autolink_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Autolink 引用"
+  - id: gh_repo_autolink_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出仓库 Autolink 引用"
+  - id: gh_repo_autolink_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 Autolink 详情"
+  - id: gh_repo_clone
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "克隆仓库(支持 depth/bare/single-branch/filter/sparse)"
+  - id: gh_repo_create
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "创建仓库(public/private/internal,支持 template/clone/source/push/disable-issues/disable-wiki)"
+  - id: gh_repo_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除仓库(需 yes 确认)"
+  - id: gh_repo_deploy_key_add
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "添加 Deploy Key"
+  - id: gh_repo_deploy_key_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Deploy Key"
+  - id: gh_repo_deploy_key_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出仓库 Deploy Key"
+  - id: gh_repo_edit
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "编辑仓库(description/homepage/visibility/default_branch/issues/wiki/projects/discussions/merge_methods/security/topics/template)"
+  - id: gh_repo_fork
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "Fork 仓库(可选指定组织/fork-name/default-branch-only)"
+  - id: gh_repo_gitignore_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出可用 gitignore 模板"
+  - id: gh_repo_gitignore_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 gitignore 模板内容"
+  - id: gh_repo_license_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出常用 license"
+  - id: gh_repo_license_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 license 详情"
+  - id: gh_repo_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出自己可访问的仓库(支持语言/可见性/source/fork/archived/topic 过滤)"
+  - id: gh_repo_rename
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "重命名仓库"
+  - id: gh_repo_set_default
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "设置默认仓库(本地 git config,与官方 gh CLI 一致)"
+  - id: gh_repo_set_default_branch
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "设置默认分支(REST API PATCH default_branch)"
+  - id: gh_repo_sync
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "同步 Fork 仓库(从上游拉取更新)"
+  - id: gh_repo_unarchive
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "取消归档仓库"
+  - id: gh_repo_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看仓库详情"
+  - id: gh_ruleset_check
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "检查分支适用的规则集"
+  - id: gh_ruleset_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出仓库/组织规则集"
+  - id: gh_ruleset_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看规则集详情"
+  - id: gh_run_cancel
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "取消 Actions Run"
+  - id: gh_run_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Actions Run"
+  - id: gh_run_download
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "下载 Run artifact(zip 文件,支持名称过滤)"
+  - id: gh_run_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 Actions Run(支持状态/分支/事件/工作流/用户/commit/创建时间过滤)"
+  - id: gh_run_rerun
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "重跑 Actions Run(默认只重跑失败的 job,支持 debug 日志和指定 job)"
+  - id: gh_run_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 Run 详情/日志(expand 按步骤展开+文件级缓存跨进程,filter 按标记过滤,start_line 分页续读(1-indexed),refresh 强制刷新,web 返回 URL,attempt 指定重试次数)"
+  - id: gh_run_wait
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "等待 Actions Run 完成(指数退避轮询+进度回调,完成才返回;fail_fast=运行中 job 失败立即返回)"
+  - id: gh_run_watch
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "观察 Run 直到完成(指数退避轮询+进度)"
+  - id: gh_search_code
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "搜索 GitHub 代码"
+  - id: gh_search_commits
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "搜索 GitHub 提交"
+  - id: gh_search_issues
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "搜索 GitHub Issue"
+  - id: gh_search_prs
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "搜索 GitHub PR"
+  - id: gh_search_repos
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "搜索 GitHub 仓库"
+  - id: gh_search_users
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "搜索 GitHub 用户"
+  - id: gh_secret_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Secret"
+  - id: gh_secret_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出仓库 Secret"
+  - id: gh_secret_set
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "设置 Secret(加密后 PUT API)"
+  - id: gh_ssh_key_add
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "添加 SSH Key"
+  - id: gh_ssh_key_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 SSH Key"
+  - id: gh_ssh_key_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出 SSH Key"
+  - id: gh_ssh_key_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 SSH Key 详情"
+  - id: gh_status
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "跨仓库状态(指派的 issue/PR、审查请求、提及)"
+  - id: gh_team_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出组织团队"
+  - id: gh_variable_delete
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "删除 Variable"
+  - id: gh_variable_get
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "获取 Variable 值"
+  - id: gh_variable_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出仓库 Variable"
+  - id: gh_variable_set
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "设置 Variable"
+  - id: gh_workflow_disable
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "禁用 Workflow"
+  - id: gh_workflow_enable
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "启用 Workflow"
+  - id: gh_workflow_list
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "列出仓库 Workflow"
+  - id: gh_workflow_run
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "触发 Workflow 运行(workflow_dispatch)"
+  - id: gh_workflow_view
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "查看 Workflow 详情"
+  - id: subscribe_pr
+    group: github
+    tier: plugin
+    mode: delegate
+    summary: "Subscribe to GitHub Pull Request change notifications"
+  - id: auth_get_status
+    group: mcp
+    tier: secondary
+    mode: local
+    summary: "Get authentication status for a config or all configs"
+  - id: auth_logout
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Logout and revoke authentication session"
+  - id: auth_refresh
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Refresh authentication token"
+  - id: list_mcp_resources
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "List resources on MCP server"
+  - id: mcp_auth_apikey
+    group: mcp
+    tier: secondary
+    mode: local
+    summary: "Configure API key authentication for MCP server"
+  - id: mcp_auth_basic
+    group: mcp
+    tier: secondary
+    mode: local
+    summary: "Configure Basic authentication for MCP server"
+  - id: mcp_auth_bearer
+    group: mcp
+    tier: secondary
+    mode: local
+    summary: "Configure Bearer Token authentication for MCP server"
+  - id: mcp_auth_oauth2
+    group: mcp
+    tier: secondary
+    mode: local
+    summary: "Configure OAuth2 authentication for MCP server"
+  - id: mcp_auth_refresh
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Refresh MCP authentication token"
+  - id: mcp_auth_remove
+    group: mcp
+    tier: secondary
+    mode: local
+    summary: "Delete MCP authentication config"
+  - id: mcp_auth_status
+    group: mcp
+    tier: secondary
+    mode: local
+    summary: "Get MCP authentication status"
+  - id: mcp_call_tool
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Call a tool on MCP server"
+  - id: mcp_connect
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Connect to MCP server"
+  - id: mcp_disable_server
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Disable an MCP server (persisted to disk)"
+  - id: mcp_disconnect
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Disconnect from MCP server"
+  - id: mcp_enable_server
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Enable an MCP server (persisted to disk)"
+  - id: mcp_get_prompt
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Get an MCP prompt template by name"
+  - id: mcp_list_clients
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "List all connected MCP remote clients"
+  - id: mcp_list_prompts
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "List prompt templates on MCP server"
+  - id: mcp_list_tools
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "List tools on MCP server"
+  - id: mcp_remote_list_prompts
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "List all available MCP remote prompt templates"
+  - id: mcp_remote_list_resources
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "List all available MCP remote resources"
+  - id: mcp_remote_read_resource
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Read the content of an MCP remote resource by URI"
+  - id: monitor
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Monitor MCP server status and tool calls"
+  - id: read_mcp_resource
+    group: mcp
+    tier: secondary
+    mode: host
+    summary: "Read a resource from MCP server"
+  - id: close_window
+    group: media
+    tier: secondary
+    mode: local
+    summary: "关闭指定窗口（发送WM_CLOSE）"
+  - id: desktop_click
+    group: media
+    tier: secondary
+    mode: local
+    summary: "点击指定坐标。场景完成后调 desktop_look 继续下一步操作。"
+  - id: desktop_detect
+    group: media
+    tier: secondary
+    mode: local
+    summary: "多模态识别当前区域的 UI 元素，返回按钮/输入框列表。识别到按钮推荐 click，输入框推荐 type。"
+  - id: desktop_look
+    group: media
+    tier: secondary
+    mode: local
+    summary: "截图并构建四叉树网格，返回带网格标注的截图。场景第一步，AI 看图后调 desktop_zoom 选目标所在象限缩小。"
+  - id: desktop_scene_menu
+    group: media
+    tier: secondary
+    mode: local
+    summary: "桌面操作场景入口。调用获取可用动作菜单、场景说明（四叉树夹逼法）、建议编排流程。AI 通过此菜单发现桌面操作工具集。"
+  - id: desktop_scene_status
+    group: media
+    tier: secondary
+    mode: local
+    summary: "查看当前夹逼进度：当前层/格子/历史路径。用于纠偏或跨调用恢复。"
+  - id: desktop_zoom
+    group: media
+    tier: secondary
+    mode: local
+    summary: "选 1/2/3/4 象限缩小，返回更清晰的子图。看不清就反复 zoom，看清后调 detect。back=true 退回上一层纠偏。"
+  - id: detect_ui_elements
+    group: media
+    tier: secondary
+    mode: local
+    summary: "截取屏幕并识别所有UI元素（按钮/输入框/菜单等），返回类型/坐标/状态/语义描述"
+  - id: drag_with_hover
+    group: media
+    tier: secondary
+    mode: local
+    summary: "拖拽到目标位置并悬停等待弹出菜单,然后可选点击弹出项"
+  - id: find_element
+    group: media
+    tier: secondary
+    mode: local
+    summary: "按自然语言描述查找UI元素（如\"红色的停止按钮\"），返回坐标供 mouse_click 使用"
+  - id: focus_window
+    group: media
+    tier: secondary
+    mode: local
+    summary: "按标题或进程名激活窗口到前台"
+  - id: get_environment_state
+    group: media
+    tier: secondary
+    mode: local
+    summary: "获取当前桌面环境状态：光标状态(正常/等待/沙漏)和弹窗检测"
+  - id: get_operation_history
+    group: media
+    tier: secondary
+    mode: local
+    summary: "获取最近N步桌面操作历史记录"
+  - id: image_describe
+    group: media
+    tier: secondary
+    mode: local
+    summary: "分析图片返回顶层描述+标签列表。每个标签含suggested_attributes供下钻决策。用于M2隐喻拓扑的入口节点"
+  - id: image_drill_down
+    group: media
+    tier: secondary
+    mode: local
+    summary: "按标签下钻获取细粒度属性。受token预算(默认2000)+层数上限(默认3)双保险约束。用于M2隐喻拓扑的递归展开"
+  - id: key_press
+    group: media
+    tier: secondary
+    mode: local
+    summary: "按下按键（虚拟键码）"
+  - id: kill_process
+    group: media
+    tier: secondary
+    mode: local
+    summary: "按PID或名称结束进程"
+  - id: learn_from_observation
+    group: media
+    tier: secondary
+    mode: local
+    summary: "停止观察并用AI抽象出参数化操作逻辑"
+  - id: list_macros
+    group: media
+    tier: secondary
+    mode: local
+    summary: "列出指定目录中的宏文件(.json)"
+  - id: list_processes
+    group: media
+    tier: secondary
+    mode: local
+    summary: "枚举运行中进程,可按名称过滤,返回PID/名称/主窗口标题"
+  - id: list_windows
+    group: media
+    tier: secondary
+    mode: local
+    summary: "枚举所有可见顶层窗口"
+  - id: look_at_cursor
+    group: media
+    tier: secondary
+    mode: local
+    summary: "获取鼠标位置,四叉树递归截图,让LLM看见鼠标指向的内容。以鼠标所在格子为截图范围,depth控制粒度(depth=0全屏,depth=1四分之一屏)。可选显示四叉树分裂动画。如果截图太小,返回提示建议减小depth重试"
+  - id: measure_depth
+    group: media
+    tier: secondary
+    mode: local
+    summary: "分析图片指定区域的颜色梯度估算深度。颜色方差大=近，小=远。返回颜色统计+深度估计"
+  - id: measure_length
+    group: media
+    tier: secondary
+    mode: local
+    summary: "计算图片中两点间的像素距离。LLM可联网检索参考物尺寸换算为真实长度。返回像素距离+角度"
+  - id: measure_ratio
+    group: media
+    tier: secondary
+    mode: local
+    summary: "计算区域的长宽比(width/height)。用于M4非等比测量，如屏幕比例、纸张比例等"
+  - id: mouse_click
+    group: media
+    tier: secondary
+    mode: local
+    summary: "在指定屏幕坐标执行鼠标点击"
+  - id: mouse_drag
+    group: media
+    tier: secondary
+    mode: local
+    summary: "从起点拖拽到终点"
+  - id: mouse_move
+    group: media
+    tier: secondary
+    mode: local
+    summary: "移动光标到指定坐标"
+  - id: move_window
+    group: media
+    tier: secondary
+    mode: local
+    summary: "移动并调整窗口大小"
+  - id: multi_click
+    group: media
+    tier: secondary
+    mode: local
+    summary: "按顺序点击多个坐标,每步之间可配置等待时间"
+  - id: optimize_steps
+    group: media
+    tier: secondary
+    mode: local
+    summary: "分析操作逻辑并提出优化建议(合并冗余/缩短等待/替代操作)"
+  - id: play_macro
+    group: media
+    tier: secondary
+    mode: local
+    summary: "从文件加载宏并回放,支持加速执行"
+  - id: quadtree_build
+    group: media
+    tier: secondary
+    mode: local
+    summary: "在图片上构建四叉树网格，返回所有格子的编码(L0.2.1格式)/坐标/方位/象限。depth=1为4格，2为16格，3为64格"
+  - id: quadtree_neighbor
+    group: media
+    tier: secondary
+    mode: local
+    summary: "查询格子的八方位邻居编码（同层）。方向: N/S/W/E/NW/NE/SW/SE，边界外返回null"
+  - id: quadtree_paint
+    group: media
+    tier: secondary
+    mode: local
+    summary: "批量染色格子（设置alpha强度），返回更新后的网格。paintsJson格式: {\"L0.0\":0.5,\"L0.1\":0.8}，alpha范围0..1"
+  - id: quadtree_render
+    group: media
+    tier: secondary
+    mode: local
+    summary: "渲染虚线网格叠加到原图，返回标注图片base64。不传paintsJson时显示全部网格线(alpha=0.3)"
+  - id: quadtree_to_screen_rects
+    group: media
+    tier: secondary
+    mode: local
+    summary: "把四叉树格子转换为屏幕绝对坐标矩形列表(ADR 0032延伸)。返回JSON数组,每项含cellCode/screenX/screenY/width/height/alpha。供LLM逐个调show_desktop_overlay在桌面实际画框。不传paintsJson时全部格子可见(alpha=0.3)"
+  - id: quadtree_zoom
+    group: media
+    tier: secondary
+    mode: local
+    summary: "聚焦指定格子，裁剪子图并重新构建四叉树网格。返回子图base64+新网格（编码重置L0起算）"
+  - id: reproduce_from_logic
+    group: media
+    tier: secondary
+    mode: local
+    summary: "从抽象操作逻辑生成具体操作序列并执行(观察复现)"
+  - id: right_click_menu
+    group: media
+    tier: secondary
+    mode: local
+    summary: "右键点击指定坐标,等待菜单渲染后点击菜单项坐标"
+  - id: screen_indicate
+    group: media
+    tier: secondary
+    mode: local
+    summary: "在图片上标注指定格子，返回标注后的图片base64。注意:此工具只在图片上画框返回,不在桌面上实际高亮。如需桌面实际高亮请用show_desktop_overlay。前置:需先screenshot获取imageBase64+quadtree_build获取cellCode"
+  - id: screenshot
+    group: media
+    tier: secondary
+    mode: local
+    summary: "截取屏幕/窗口/区域，返回 base64 PNG"
+  - id: show_desktop_overlay
+    group: media
+    tier: secondary
+    mode: local
+    summary: "在桌面上显示高亮框标注区域位置。用GDI在桌面画框,超时自动清除。用于向用户实际标注桌面上找到的东西。前置:可用screenshot+detect_ui_elements获取坐标"
+  - id: show_desktop_pulse
+    group: media
+    tier: secondary
+    mode: local
+    summary: "在桌面上显示半透明脉冲圆动画标注目标位置。圆从大到小循环收缩(瞄准镜效果),引导用户视线聚焦。用透明窗口绘制不侵入桌面,超时自动关闭。前置:需先screenshot+detect_ui_elements或quadtree_build获取目标坐标"
+  - id: start_observation
+    group: media
+    tier: secondary
+    mode: local
+    summary: "开始观察用户演示操作,录制鼠标键盘事件序列"
+  - id: start_process
+    group: media
+    tier: secondary
+    mode: local
+    summary: "启动新进程,返回PID"
+  - id: start_recording
+    group: media
+    tier: secondary
+    mode: local
+    summary: "开始录制桌面操作序列为宏"
+  - id: stop_recording
+    group: media
+    tier: secondary
+    mode: local
+    summary: "停止录制并保存宏到文件"
+  - id: temporal_aggregate
+    group: media
+    tier: secondary
+    mode: local
+    summary: "分析多帧图片的时序演变。framesJson为base64数组JSON如[\"base64_1\",\"base64_2\"]。用于M3时序隐喻聚合"
+  - id: temporal_stable_contour
+    group: media
+    tier: secondary
+    mode: local
+    summary: "提取多帧中跨帧稳定的区域轮廓。帧差粗筛:像素差异<threshold视为稳定。返回稳定区域掩码图base64"
+  - id: type_text
+    group: media
+    tier: secondary
+    mode: local
+    summary: "输入文本（支持 Unicode 中文）"
+  - id: undo_last_action
+    group: media
+    tier: secondary
+    mode: local
+    summary: "撤销上一步桌面操作，返回被撤销的操作信息"
+  - id: vcr_playback
+    group: media
+    tier: secondary
+    mode: local
+    summary: "回放 VCR cassette 中录制的 HTTP API 响应。启动后匹配请求返回录制的响应，不发真实 HTTP 请求。供测试/离线开发用"
+  - id: vcr_record
+    group: media
+    tier: secondary
+    mode: local
+    summary: "录制 HTTP API 交互到 cassette（类似 Fiddler 抓包）。启动后拦截所有 HTTP 请求+响应保存到 JSON 文件，供测试回放用。需在交互式模式(jcc chat)单进程内使用"
+  - id: vcr_status
+    group: media
+    tier: secondary
+    mode: local
+    summary: "查询 VCR HTTP API 录制/回放服务的当前状态（模式: Off/Record/Playback + cassette 目录）"
+  - id: voice_start_recording
+    group: media
+    tier: secondary
+    mode: local
+    summary: "Start voice recording"
+  - id: voice_status
+    group: media
+    tier: secondary
+    mode: local
+    summary: "Get voice service status"
+  - id: voice_stop_recording
+    group: media
+    tier: secondary
+    mode: local
+    summary: "Stop voice recording and return result"
+  - id: voice_transcribe
+    group: media
+    tier: secondary
+    mode: local
+    summary: "Transcribe audio file"
+  - id: wait_for_idle
+    group: media
+    tier: secondary
+    mode: local
+    summary: "等待桌面异步操作完成（光标恢复空闲），避免固定等待"
+  - id: code_search
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Search code for a query. Supports regex patterns. Equivalent to search_code, provided for naming convention compatibility."
+  - id: create_index
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Rebuild the code index"
+  - id: glob
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Fast file pattern matching tool that works with any codebase size. Supports glob patterns like \"**/*.js\" or \"src/**/*.ts\". Returns matching file paths sorted by modification time. Use this tool when you need to find files by name patterns. When doing open-ended searches that may require multiple rounds of glob and grep, use the Agent tool instead."
+  - id: graph_analyze_change_impact
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Analyze the blast radius of changes to specified files"
+  - id: graph_detect_communities
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Detect code communities (modules/subsystems) using label propagation algorithm on the call graph"
+  - id: graph_detect_dead_code
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Detect potentially dead code: methods with no callers that are not entry points"
+  - id: graph_export_dot
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Export the call graph as DOT format for Graphviz visualization"
+  - id: graph_export_html
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Export the call graph as interactive HTML with D3.js force-directed layout"
+  - id: graph_export_wiki
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Export code architecture as Markdown wiki based on community structure"
+  - id: graph_get_hub_nodes
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Find hub nodes with highest connectivity (in-degree + out-degree) in the call graph"
+  - id: graph_load
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Load a previously saved code index from disk"
+  - id: graph_register
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Register a repository for multi-repo graph analysis"
+  - id: graph_repos
+    group: search
+    tier: secondary
+    mode: host
+    summary: "List all registered repositories for multi-repo graph analysis"
+  - id: graph_save
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Save the code index to disk for fast reload on next startup"
+  - id: graph_unregister
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Unregister a repository from multi-repo graph analysis"
+  - id: grep
+    group: search
+    tier: secondary
+    mode: local
+    summary: "A powerful search tool built on ripgrep. Supports full regex syntax (e.g., \"log.*Error\", \"function\\s+\\w+\"). Filter files with glob parameter (e.g., \"*.js\", \"**/*.tsx\") or type parameter (e.g., \"js\", \"py\", \"rust\"). Output modes: \"content\" shows matching lines (supports -A/-B/-C context, -n line numbers, head_limit), \"files_with_matches\" shows file paths (default), \"count\" shows match counts. Use Agent tool for open-ended searches requiring multiple rounds of glob and grep."
+  - id: search_affected_files
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Analyze files affected by modifying a specified file"
+  - id: search_affected_projects
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Analyze projects affected by modifying a specified file"
+  - id: search_all_projects
+    group: search
+    tier: secondary
+    mode: local
+    summary: "List all projects in the workspace"
+  - id: search_call_chain
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Find the call chain between two symbols"
+  - id: search_callees
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Find all callees invoked by a specified C# symbol in AST index"
+  - id: search_callers
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Find all callers of a specified C# symbol in AST index"
+  - id: search_code
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Search for code patterns in source files. Supports regex queries. Defaults to common code file types (.cs, .ts, .js, .py, .go, .rs, .java). Use this when you need to find code definitions or usages."
+  - id: search_codebase
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Search the entire codebase for a query. Supports regex patterns. Use this for broad code searches across the whole project."
+  - id: search_comprehensive
+    group: search
+    tier: secondary
+    mode: host
+    summary: "C# AST comprehensive search ONLY. Fuzzy match C# symbols then AST-extract references + callers/callees. Do NOT use for config, docs, JSON, YAML, or non-C# content - use grep/glob instead."
+  - id: search_definition
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Find the definition location of a C# symbol in AST index"
+  - id: search_dependencies
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Find dependencies of a specified symbol"
+  - id: search_document
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Document search: semantic search over .md files only. Returns matching markdown chunks."
+  - id: search_explain
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Explain a symbol's role and relationships in the codebase (callers, callees, community, same-file)"
+  - id: search_explore
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Progressively explore C# code: symbol index -> call relationships -> source code. AST index only."
+  - id: search_files
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Find files by glob pattern. Supports patterns like **/*.cs, *.json, src/**/*.ts. Returns matching file paths sorted by modification time."
+  - id: search_graph
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Query the code graph with natural language to find related symbols and subgraph summaries"
+  - id: search_impact_scope
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Analyze the impact scope of modifying a symbol"
+  - id: search_inheritors
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Find types that inherit or implement a specified symbol"
+  - id: search_nuget_projects
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Find all projects referencing a specified NuGet package"
+  - id: search_path
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Find the shortest path between two symbols in the call graph"
+  - id: search_project_dependents
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Find projects that depend on a specified project"
+  - id: search_project_deps
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Find project dependencies of a specified project"
+  - id: search_project_nugets
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Find NuGet packages referenced by a specified project"
+  - id: search_references
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Find all references to a C# symbol in AST index"
+  - id: search_semantic
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Semantic search code blocks via vector embeddings. Find similar code by meaning, not exact text match. Returns metadata (file path, line range, symbol name, similarity score). Set include_source_text=true to get matched block source code. Set include_parent_document=true to get parent class/file source. Set include_graph=true to get caller/callee relations."
+  - id: search_stats
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Get code index statistics"
+  - id: search_subgraph
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Extract a subgraph centered on a symbol with N hops radius"
+  - id: search_symbol
+    group: search
+    tier: secondary
+    mode: host
+    summary: "C# AST symbol search ONLY. Searches indexed C# code symbols (classes, methods, properties, etc.) from parsed .cs files. Do NOT use for config files, docs, JSON, YAML, or non-C# content - use grep/glob instead."
+  - id: search_text
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Search for text patterns in file contents. Supports full regex syntax. Searches all file types by default."
+  - id: symbol_search
+    group: search
+    tier: secondary
+    mode: local
+    summary: "Search for symbol definitions (class, interface, struct, enum, method, property) by name. Returns files and lines where the symbol is defined."
+  - id: update_index
+    group: search
+    tier: secondary
+    mode: host
+    summary: "Incrementally update index for a single file. Much faster than full rebuild when only a few files changed."
+  - id: build_cancel
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Cancel a build (kill process if building, remove from queue if pending)"
+  - id: build_output
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Get build output lines by range for incremental reading"
+  - id: build_queue_status
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Get build queue status (pending count, current build, recent builds)"
+  - id: evaluate_expression
+    group: shell
+    tier: secondary
+    mode: local
+    summary: "Evaluate a simple C# expression"
+  - id: execute_csharp_code
+    group: shell
+    tier: secondary
+    mode: local
+    summary: "Execute C# code in sandbox environment"
+  - id: mcp_ai_workflow_plan_create_and_execute
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Create and execute plans for complex task planning"
+  - id: mcp_ai_workflow_workflow_execute
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Execute workflow tasks for running and starting various automated workflows"
+  - id: powershell
+    group: shell
+    tier: secondary
+    mode: local
+    summary: "Execute a PowerShell command. The description parameter briefly describes the command purpose"
+  - id: powershell_execution_policy
+    group: shell
+    tier: secondary
+    mode: local
+    summary: "Get current PowerShell execution policy"
+  - id: powershell_script
+    group: shell
+    tier: secondary
+    mode: local
+    summary: "Execute PowerShell script file (.ps1)"
+  - id: powershell_set_execution_policy
+    group: shell
+    tier: secondary
+    mode: local
+    summary: "Set PowerShell execution policy (requires administrator privileges)"
+  - id: powershell_version
+    group: shell
+    tier: secondary
+    mode: local
+    summary: "Get PowerShell version and runtime information"
+  - id: repl
+    group: shell
+    tier: secondary
+    mode: local
+    summary: "Execute code in REPL interactive mode"
+  - id: sandbox_enter
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Enter a sandbox with the specified isolation type. If the requested type is unavailable, automatically falls back to a lower isolation level. Available types: soft (path redirection), process (OS-level process isolation), docker (container isolation), bubblewrap (Linux namespace isolation)."
+  - id: sandbox_exec
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Execute a command inside the sandbox with anti-stuck timeout protection. When timeout is reached, the command is NOT interrupted - instead you (LLM) are asked to decide: continue waiting or force stop. Default timeout is 2 minutes."
+  - id: sandbox_exec_continue
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Continue a timed-out sandbox execution. Choose to wait longer or force stop the command."
+  - id: sandbox_exit
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Exit the current sandbox and restore normal access."
+  - id: sandbox_status
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Get the current sandbox status including type, isolation level, available types, and health state."
+  - id: sandbox_switch
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Switch to a different sandbox type while preserving isolation settings. Useful for escalating or de-escalating isolation level. If the target type is unavailable, automatically falls back."
+  - id: shell_background_cancel
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Cancel a background shell task"
+  - id: shell_background_extend
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Extend the hard-limit deadline of a still-running tool (background task id or pid), so a long build is not killed and restarted"
+  - id: shell_background_get
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Get background shell task status"
+  - id: shell_background_kill_all
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Force kill ALL running background shell tasks and reclaim memory"
+  - id: shell_background_list
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "List all background shell tasks"
+  - id: shell_background_output
+    group: shell
+    tier: secondary
+    mode: host
+    summary: "Get output of a background shell task. Blocks until the task finishes unless block=false; on timeout returns partial output plus retrieval_status without cancelling the task"
+  - id: terminal_capture
+    group: shell
+    tier: secondary
+    mode: local
+    summary: "Capture terminal screen content snapshot"
+  - id: test_code_snippet
+    group: shell
+    tier: secondary
+    mode: local
+    summary: "Test a code snippet with sample input"
+  - id: add_dir
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "添加额外的工作目录"
+    aliases: ["add-dir"]
+  - id: advisor
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "配置顾问模型"
+  - id: agents
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看和管理代理"
+    aliases: ["agent"]
+  - id: analyze
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "分析代码"
+  - id: ask
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "需求澄清模式 — AI 多轮提问帮你明确需求"
+    aliases: ["??"]
+  - id: assistant
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "长期助手模式"
+  - id: bridge
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "Bridge 远程控制管理"
+    aliases: ["rc"]
+  - id: bridge_kick
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "断开指定Bridge连接"
+    aliases: ["bridge-kick"]
+  - id: brief
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "切换简要消息模式"
+  - id: btw
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "快速向 AI 提一个侧边问题"
+  - id: buddy
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看你的伙伴精灵"
+  - id: chrome
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "Chrome 浏览器集成"
+  - id: clear
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "清空聊天历史并释放上下文"
+    aliases: ["reset", "new", "cls"]
+  - id: code_index
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "构建或重建代码索引（符号/调用/依赖图）"
+    aliases: ["code-index"]
+  - id: commit
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "创建 Git 提交"
+  - id: compact
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "压缩对话上下文以节省 Token，可选自定义摘要指令"
+    aliases: ["comp"]
+  - id: config
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "管理配置设置"
+  - id: context
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "显示当前会话上下文统计"
+  - id: copy
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "复制最近的 AI 回复到剪贴板（/copy N 复制第N条）"
+  - id: cost
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "显示使用成本统计"
+  - id: debuglog
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "显示运行流程全貌（初始化|警告|错误|日志|系统提示词）"
+  - id: desktop
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "将会话转移到桌面应用"
+    aliases: ["app"]
+  - id: diag
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看崩溃快照和诊断信息"
+  - id: diff
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看未提交变更与逐轮差异"
+  - id: doctor
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "诊断环境配置和依赖"
+    aliases: ["dr"]
+  - id: effort
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "调整推理力度"
+  - id: env
+    group: slash
+    tier: secondary
+    mode: local
+    summary: "显示环境变量"
+  - id: execute
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "在沙箱中编译并执行 C# 代码"
+  - id: exit
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "退出程序"
+    aliases: ["x"]
+  - id: export
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "导出对话到文件或剪贴板"
+  - id: extra_usage
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看额外用量信息"
+    aliases: ["extra-usage"]
+  - id: falv
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "结构化推理引擎（假定→验证→事实）"
+  - id: fast
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "切换快速模式（使用更小/更快的模型）"
+  - id: feedback
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "提交反馈"
+    aliases: ["bug"]
+  - id: files
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "列出当前上下文中的文件"
+  - id: fork
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "创建当前对话的分支"
+  - id: generate
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "生成代码"
+  - id: goal
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）"
+  - id: heapdump
+    group: slash
+    tier: secondary
+    mode: local
+    summary: "生成堆转储用于诊断"
+  - id: help
+    group: slash
+    tier: secondary
+    mode: local
+    summary: "显示常用命令、搜索关键词或查看命令帮助"
+    aliases: ["?"]
+  - id: history
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看聊天历史"
+    aliases: ["hist"]
+  - id: hooks
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "管理 Hook 配置"
+  - id: ide
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "IDE 集成管理"
+  - id: init
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "AI驱动初始化项目配置文件"
+  - id: insights
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "AI生成会话洞察分析"
+  - id: install
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "让 AI 执行安装任务"
+  - id: install_github_app
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "设置 JoinCode GitHub Actions 工作流"
+    aliases: ["install-github-app"]
+  - id: login
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "登录到 AI 服务"
+  - id: logout
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "登出 AI 服务"
+  - id: mcp
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "管理 MCP 服务器"
+  - id: memory
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "编辑记忆文件"
+    aliases: ["mem"]
+  - id: mobile
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "移动端连接"
+    aliases: ["ios", "android"]
+  - id: model
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "切换或查看模型"
+  - id: oauth_refresh
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "刷新 OAuth Token"
+    aliases: ["oauth-refresh"]
+  - id: peers
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "列出对等节点"
+    aliases: ["remote"]
+  - id: permissions
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "管理权限规则和工作区目录"
+    aliases: ["perm"]
+  - id: plan
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "计划模式管理"
+  - id: plugin
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "管理插件"
+    aliases: ["plugins", "marketplace"]
+  - id: privacy_settings
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "管理隐私设置"
+    aliases: ["privacy-settings"]
+  - id: proactive
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "主动执行模式"
+  - id: profile
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看或切换运行时配置档"
+  - id: rate_limit_options
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "配置速率限制选项"
+    aliases: ["rate-limit-options"]
+  - id: release_notes
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看版本发布说明"
+    aliases: ["release-notes"]
+  - id: rename
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "重命名当前会话"
+  - id: reset_config
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "重置配置文件到默认状态（需确认；非交互加 --yes）"
+    aliases: ["reset-config"]
+  - id: resume
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "恢复之前的会话"
+    aliases: ["continue"]
+  - id: review
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "审查 Pull Request 或代码变更"
+  - id: rewind
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "恢复代码和/或对话到之前的状态"
+    aliases: ["checkpoint"]
+  - id: room
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "多模型聊天室：开场 / 发言 / 看记录 / 看账单 / 管额度"
+    aliases: ["chatroom", "cr"]
+  - id: sampling
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看或设置采样参数（温度/最大Token）"
+  - id: sandbox_toggle
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "切换沙箱模式"
+    aliases: ["sandbox-toggle", "sandbox"]
+  - id: security_review
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "对当前分支变更进行安全审查"
+    aliases: ["security-review"]
+  - id: session
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "管理历史会话"
+    aliases: ["sessions"]
+  - id: share
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "生成可分享的对话内容"
+  - id: simple
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "切换精简模式"
+  - id: skills
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看可用技能（自定义命令）"
+  - id: stats
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看会话统计"
+    aliases: ["stat"]
+  - id: status
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "显示版本、模型、账户、API连接和工具状态"
+  - id: statusline
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "切换状态栏显示"
+  - id: stickers
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "获取贴纸"
+  - id: summary
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "显示当前会话摘要"
+  - id: switch
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "切换查看指定子代理输出"
+  - id: tag
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "为当前会话添加或管理标签"
+  - id: tasks
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "列出和管理后台任务"
+    aliases: ["task", "bashes"]
+  - id: theme
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "切换控制台主题"
+    aliases: ["color"]
+  - id: thinkback
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "回放 AI 的思考过程"
+  - id: tools
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "显示可用工具列表（/tools <关键词> 过滤）"
+  - id: trust
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "管理工作区信任目录"
+  - id: ultraplan
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "超级计划模式：深度规划+执行"
+    aliases: ["up"]
+  - id: upgrade
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "检查并执行自升级"
+  - id: usage
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看速率限制用量"
+    aliases: ["rate-limit"]
+  - id: vendor
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看或切换 LLM 供应商"
+  - id: version
+    group: slash
+    tier: secondary
+    mode: local
+    summary: "显示版本信息"
+  - id: vim
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "切换 Vim 输入模式（无参数时切换）"
+  - id: voice
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "切换语音输入模式"
+  - id: workflows
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "管理工作流"
+  - id: worktree
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "管理智能体 Git Worktree"
+  - id: agent
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Create and launch a sub-agent to handle a task"
+  - id: agent_clear_history
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Clear agent execution history"
+  - id: agent_execution_detail
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get detailed information about a specific execution"
+  - id: agent_get_messages
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get pending messages for an agent"
+  - id: agent_history
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get execution history for an agent"
+  - id: agent_list
+    group: system
+    tier: secondary
+    mode: host
+    summary: "List available agent types"
+  - id: agent_list_stats
+    group: system
+    tier: secondary
+    mode: host
+    summary: "List statistics for all agents"
+  - id: agent_running
+    group: system
+    tier: secondary
+    mode: host
+    summary: "List all running agents"
+  - id: agent_running_stats
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get currently running agent executions"
+  - id: agent_send_message
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Send a message to another agent"
+  - id: agent_stats
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get detailed statistics for a specific agent"
+  - id: agent_status
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get agent status"
+  - id: agent_stop
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Stop a running agent"
+  - id: agent_system_stats
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get overall agent execution statistics"
+  - id: analytics_clear
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Clear analytics history data"
+  - id: analytics_events
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get analytics event history"
+  - id: analytics_export
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Export analytics data as JSON"
+  - id: analytics_report
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get system usage statistics report"
+  - id: analytics_tools
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get tool usage statistics details"
+  - id: ask_user_question
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Ask the user multiple choice questions to gather information, clarify ambiguity, or make decisions"
+  - id: brief_mode
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Enable or disable brief mode (compact output)"
+  - id: brief_status
+    group: system
+    tier: secondary
+    mode: local
+    summary: "Get current brief mode status"
+  - id: config_get
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get a configuration setting value"
+  - id: config_list
+    group: system
+    tier: secondary
+    mode: host
+    summary: "List all configurable settings"
+  - id: config_set
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Set a configuration setting value"
+  - id: confirm_action
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Ask the user to confirm an action with yes/no"
+  - id: continue_long_running_task
+    group: system
+    tier: secondary
+    mode: host
+    summary: "继续等待长时间运行的任务，以指定超时再次执行"
+  - id: ctx_inspect
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Inspect current context window usage"
+  - id: diagnose_error
+    group: system
+    tier: secondary
+    mode: local
+    summary: "分析工具执行失败的错误信息，提供诊断和修复建议"
+  - id: fix_file_error
+    group: system
+    tier: secondary
+    mode: local
+    summary: "分析文件操作失败原因，提供修复路径建议"
+  - id: fix_merge_conflict
+    group: system
+    tier: secondary
+    mode: local
+    summary: "分析 worktree 合并失败原因，检测遗留冲突标记和分支冲突，提供修复建议"
+  - id: fix_shell_error
+    group: system
+    tier: secondary
+    mode: local
+    summary: "分析 Shell 命令执行失败原因，提供替代命令建议"
+  - id: flash_taskbar
+    group: system
+    tier: secondary
+    mode: local
+    summary: "闪烁任务栏图标以提醒用户"
+  - id: forward_user_input
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Forward user input to a running sub-agent"
+  - id: get_process_info
+    group: system
+    tier: secondary
+    mode: local
+    summary: "获取当前进程信息(电脑名+PID)"
+  - id: list_peers
+    group: system
+    tier: secondary
+    mode: host
+    summary: "List connected peer sessions"
+  - id: mcp_ai_workflow_workflow_chat
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Chat with AI for communication and Q&A"
+  - id: mcp_ai_workflow_workflow_clear_history
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Clear chat history"
+  - id: mcp_ai_workflow_workflow_get_history
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get chat history records"
+  - id: memory_add_team_path
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Add a team shared memory path"
+  - id: memory_age
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get memory age and access statistics"
+  - id: memory_cleanup
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Clean up old memories (archive or delete)"
+  - id: memory_daily_log_append
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Append an entry to the assistant daily log"
+  - id: memory_daily_log_get
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get today's assistant daily log"
+  - id: memory_health
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get memory health report"
+  - id: memory_list_team_paths
+    group: system
+    tier: secondary
+    mode: host
+    summary: "List team memory paths"
+  - id: memory_remove_team_path
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Remove a team memory path"
+  - id: memory_scan
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Scan memories to find relevant ones"
+  - id: memory_scan_team
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Scan team shared memories"
+  - id: memory_search_history
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Search past conversation memories"
+  - id: memory_team_status
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Get team sync status"
+  - id: memory_team_sync
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Sync team memories"
+  - id: model_search
+    group: system
+    tier: secondary
+    mode: local
+    summary: "按功能→型号渐进式查找模型表，用于模态不匹配时寻找支持目标功能的模型"
+  - id: permission_add_rule
+    group: system
+    tier: secondary
+    mode: local
+    summary: "添加代理权限规则"
+  - id: permission_check_path
+    group: system
+    tier: secondary
+    mode: local
+    summary: "检查代理对路径的权限"
+  - id: permission_check_tool
+    group: system
+    tier: secondary
+    mode: local
+    summary: "Check an agent's permission for a tool"
+  - id: permission_clear_rules
+    group: system
+    tier: secondary
+    mode: local
+    summary: "Clear all permission rules"
+  - id: permission_get_agent_rule
+    group: system
+    tier: secondary
+    mode: local
+    summary: "获取指定代理的权限规则"
+  - id: permission_list_rules
+    group: system
+    tier: secondary
+    mode: local
+    summary: "列出所有权限规则"
+  - id: permission_remove_rule
+    group: system
+    tier: secondary
+    mode: local
+    summary: "Remove a permission rule for an agent"
+  - id: policy_check
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Check if an action complies with policy rules"
+  - id: policy_list
+    group: system
+    tier: secondary
+    mode: local
+    summary: "List all active policy rules"
+  - id: push_notification
+    group: system
+    tier: secondary
+    mode: local
+    summary: "Send push notification to user"
+  - id: remote_trigger
+    group: system
+    tier: secondary
+    mode: local
+    summary: "Manage remote triggers (list/get/create/update/run)"
+  - id: resume_timed_out_task
+    group: system
+    tier: secondary
+    mode: host
+    summary: "恢复因超时被终止的命令，以更长超时重新执行"
+  - id: send_user_message
+    group: system
+    tier: secondary
+    mode: local
+    summary: "Send a message to the user, supports markdown and file attachments"
+  - id: shake_window
+    group: system
+    tier: secondary
+    mode: local
+    summary: "震动当前进程窗口以提醒用户"
+  - id: sleep
+    group: system
+    tier: secondary
+    mode: local
+    summary: "Sleep/delay for a specified duration"
+  - id: sleep_until
+    group: system
+    tier: secondary
+    mode: local
+    summary: "Wait until a specific time point"
+  - id: snip
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Snip old messages from conversation history to free context window space"
+  - id: stop_long_running_task
+    group: system
+    tier: secondary
+    mode: host
+    summary: "终止长时间运行的任务"
+  - id: tool_search
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Search available tools by keyword or exact selection"
+  - id: tool_task_cancel
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Cancel a running background tool task"
+  - id: tool_task_list
+    group: system
+    tier: secondary
+    mode: host
+    summary: "List background tool tasks and their status"
+  - id: tool_task_output
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Read the current result of a background tool task; does not wait by default"
+  - id: tool_task_wait
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Wait briefly for a background tool task and return progress; bounded, never hangs"
+  - id: discover_skills
+    group: tools
+    tier: secondary
+    mode: host
+    summary: "Discover relevant skills based on user input or context"
+  - id: skill
+    group: tools
+    tier: secondary
+    mode: host
+    summary: "Execute a specified skill. Pass skill name (e.g., commit, review-pr, pdf) and optional arguments"
+  - id: skill_batch
+    group: tools
+    tier: secondary
+    mode: local
+    summary: "Batch process files"
+  - id: skill_debug
+    group: tools
+    tier: secondary
+    mode: local
+    summary: "Debug assistance, problem diagnosis"
+  - id: skill_execute
+    group: tools
+    tier: secondary
+    mode: host
+    summary: "Execute a specified skill with name and parameters"
+  - id: skill_list
+    group: tools
+    tier: secondary
+    mode: local
+    summary: "List all available skills"
+  - id: skill_recommend
+    group: tools
+    tier: secondary
+    mode: host
+    summary: "Recommend skills based on context"
+  - id: skill_search
+    group: tools
+    tier: secondary
+    mode: host
+    summary: "Search available skills"
+  - id: skill_simplify
+    group: tools
+    tier: secondary
+    mode: local
+    summary: "Simplify code and provide refactoring suggestions"
+  - id: skill_stuck
+    group: tools
+    tier: secondary
+    mode: local
+    summary: "Provide help and alternatives when stuck"
+  - id: skill_verify
+    group: tools
+    tier: secondary
+    mode: local
+    summary: "Verify code correctness, run tests"
+  - id: test_tool
+    group: tools
+    tier: secondary
+    mode: local
+    summary: "Deterministic echo for CLI plumbing self-test (--arg)"
+  - id: tool_create
+    group: tools
+    tier: secondary
+    mode: host
+    summary: "创建新的工具模板并注册到当前会话。当您发现缺少某个工具时，使用此工具动态创建。"
+  - id: tool_hypergraph
+    group: tools
+    tier: secondary
+    mode: host
+    summary: "查看工具链超图结构（所有超边+成员评分+链路顺序）"
+  - id: tool_list_templates
+    group: tools
+    tier: secondary
+    mode: local
+    summary: "列出所有已创建的工具模板"
+  - id: tool_score
+    group: tools
+    tier: secondary
+    mode: host
+    summary: "查看工具的评分状态（独立评分+超图评分+有效评分+黑名单/降权）"
+  - id: tool_score_reset
+    group: tools
+    tier: secondary
+    mode: host
+    summary: "重置工具评分（清除健康记录，恢复初始状态）"
+  - id: tool_show_template
+    group: tools
+    tier: secondary
+    mode: local
+    summary: "查看工具模板的完整定义"
+  - id: download_file
+    group: web
+    tier: secondary
+    mode: local
+    summary: "下载文件到指定路径(支持多线程并发+断点续传)"
+  - id: web_browser
+    group: web
+    tier: secondary
+    mode: host
+    summary: "Open a URL in the browser or perform browser actions"
+  - id: web_fetch
+    group: web
+    tier: secondary
+    mode: local
+    summary: "Fetch web content from a URL and process with AI model"
+  - id: web_search
+    group: web
+    tier: secondary
+    mode: host
+    summary: "Search the web for up-to-date information (requires Anthropic provider)"
+  - id: web_to_markdown
+    group: web
+    tier: secondary
+    mode: local
+    summary: "Fetch a URL and convert its HTML content to Markdown format"

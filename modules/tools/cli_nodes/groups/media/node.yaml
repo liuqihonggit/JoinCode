@@ -14,121 +14,181 @@ parameters: []
 tools:
   - id: right_click_menu
     mode: local
+    description: "右键点击指定坐标,等待菜单渲染后点击菜单项坐标"
   - id: drag_with_hover
     mode: local
+    description: "拖拽到目标位置并悬停等待弹出菜单,然后可选点击弹出项"
   - id: multi_click
     mode: local
+    description: "按顺序点击多个坐标,每步之间可配置等待时间"
   - id: mouse_click
     mode: local
+    description: "在指定屏幕坐标执行鼠标点击"
   - id: mouse_move
     mode: local
+    description: "移动光标到指定坐标"
   - id: mouse_drag
     mode: local
+    description: "从起点拖拽到终点"
   - id: key_press
     mode: local
+    description: "按下按键（虚拟键码）"
   - id: type_text
     mode: local
+    description: "输入文本（支持 Unicode 中文）"
   - id: show_desktop_overlay
     mode: local
+    description: "在桌面上显示高亮框标注区域位置。用GDI在桌面画框,超时自动清除。用于向用户实际标注桌面上找到的东西。前置:可用screenshot+detect_ui_elements获取坐标"
   - id: show_desktop_pulse
     mode: local
+    description: "在桌面上显示半透明脉冲圆动画标注目标位置。圆从大到小循环收缩(瞄准镜效果),引导用户视线聚焦。用透明窗口绘制不侵入桌面,超时自动关闭。前置:需先screenshot+detect_ui_elements或quadtree_build获取目标坐标"
   - id: look_at_cursor
     mode: local
+    description: "获取鼠标位置,四叉树递归截图,让LLM看见鼠标指向的内容。以鼠标所在格子为截图范围,depth控制粒度(depth=0全屏,depth=1四分之一屏)。可选显示四叉树分裂动画。如果截图太小,返回提示建议减小depth重试"
   - id: desktop_click
     mode: local
+    description: "点击指定坐标。场景完成后调 desktop_look 继续下一步操作。"
   - id: desktop_detect
     mode: local
+    description: "多模态识别当前区域的 UI 元素，返回按钮/输入框列表。识别到按钮推荐 click，输入框推荐 type。"
   - id: desktop_look
     mode: local
+    description: "截图并构建四叉树网格，返回带网格标注的截图。场景第一步，AI 看图后调 desktop_zoom 选目标所在象限缩小。"
   - id: desktop_scene_menu
     mode: local
+    description: "桌面操作场景入口。调用获取可用动作菜单、场景说明（四叉树夹逼法）、建议编排流程。AI 通过此菜单发现桌面操作工具集。"
   - id: desktop_scene_status
     mode: local
+    description: "查看当前夹逼进度：当前层/格子/历史路径。用于纠偏或跨调用恢复。"
   - id: desktop_zoom
     mode: local
+    description: "选 1/2/3/4 象限缩小，返回更清晰的子图。看不清就反复 zoom，看清后调 detect。back=true 退回上一层纠偏。"
   - id: get_environment_state
     mode: local
+    description: "获取当前桌面环境状态：光标状态(正常/等待/沙漏)和弹窗检测"
   - id: wait_for_idle
     mode: local
+    description: "等待桌面异步操作完成（光标恢复空闲），避免固定等待"
   - id: undo_last_action
     mode: local
+    description: "撤销上一步桌面操作，返回被撤销的操作信息"
   - id: get_operation_history
     mode: local
+    description: "获取最近N步桌面操作历史记录"
   - id: start_recording
     mode: local
+    description: "开始录制桌面操作序列为宏"
   - id: stop_recording
     mode: local
+    description: "停止录制并保存宏到文件"
   - id: play_macro
     mode: local
+    description: "从文件加载宏并回放,支持加速执行"
   - id: list_macros
     mode: local
+    description: "列出指定目录中的宏文件(.json)"
   - id: start_observation
     mode: local
+    description: "开始观察用户演示操作,录制鼠标键盘事件序列"
   - id: learn_from_observation
     mode: local
+    description: "停止观察并用AI抽象出参数化操作逻辑"
   - id: optimize_steps
     mode: local
+    description: "分析操作逻辑并提出优化建议(合并冗余/缩短等待/替代操作)"
   - id: reproduce_from_logic
     mode: local
+    description: "从抽象操作逻辑生成具体操作序列并执行(观察复现)"
   - id: list_processes
     mode: local
+    description: "枚举运行中进程,可按名称过滤,返回PID/名称/主窗口标题"
   - id: kill_process
     mode: local
+    description: "按PID或名称结束进程"
   - id: start_process
     mode: local
+    description: "启动新进程,返回PID"
   - id: detect_ui_elements
     mode: local
+    description: "截取屏幕并识别所有UI元素（按钮/输入框/菜单等），返回类型/坐标/状态/语义描述"
   - id: find_element
     mode: local
+    description: "按自然语言描述查找UI元素（如\"红色的停止按钮\"），返回坐标供 mouse_click 使用"
   - id: list_windows
     mode: local
+    description: "枚举所有可见顶层窗口"
   - id: focus_window
     mode: local
+    description: "按标题或进程名激活窗口到前台"
   - id: move_window
     mode: local
+    description: "移动并调整窗口大小"
   - id: close_window
     mode: local
+    description: "关闭指定窗口（发送WM_CLOSE）"
   - id: screenshot
     mode: local
+    description: "截取屏幕/窗口/区域，返回 base64 PNG"
   - id: voice_start_recording
     mode: local
+    description: "Start voice recording"
   - id: voice_stop_recording
     mode: local
+    description: "Stop voice recording and return result"
   - id: voice_transcribe
     mode: local
+    description: "Transcribe audio file"
   - id: voice_status
     mode: local
+    description: "Get voice service status"
   - id: vcr_record
     mode: local
+    description: "录制 HTTP API 交互到 cassette（类似 Fiddler 抓包）。启动后拦截所有 HTTP 请求+响应保存到 JSON 文件，供测试回放用。需在交互式模式(jcc chat)单进程内使用"
   - id: vcr_playback
     mode: local
+    description: "回放 VCR cassette 中录制的 HTTP API 响应。启动后匹配请求返回录制的响应，不发真实 HTTP 请求。供测试/离线开发用"
   - id: vcr_status
     mode: local
+    description: "查询 VCR HTTP API 录制/回放服务的当前状态（模式: Off/Record/Playback + cassette 目录）"
   - id: image_describe
     mode: local
+    description: "分析图片返回顶层描述+标签列表。每个标签含suggested_attributes供下钻决策。用于M2隐喻拓扑的入口节点"
   - id: image_drill_down
     mode: local
+    description: "按标签下钻获取细粒度属性。受token预算(默认2000)+层数上限(默认3)双保险约束。用于M2隐喻拓扑的递归展开"
   - id: measure_length
     mode: local
+    description: "计算图片中两点间的像素距离。LLM可联网检索参考物尺寸换算为真实长度。返回像素距离+角度"
   - id: measure_depth
     mode: local
+    description: "分析图片指定区域的颜色梯度估算深度。颜色方差大=近，小=远。返回颜色统计+深度估计"
   - id: measure_ratio
     mode: local
+    description: "计算区域的长宽比(width/height)。用于M4非等比测量，如屏幕比例、纸张比例等"
   - id: quadtree_to_screen_rects
     mode: local
+    description: "把四叉树格子转换为屏幕绝对坐标矩形列表(ADR 0032延伸)。返回JSON数组,每项含cellCode/screenX/screenY/width/height/alpha。供LLM逐个调show_desktop_overlay在桌面实际画框。不传paintsJson时全部格子可见(alpha=0.3)"
   - id: quadtree_build
     mode: local
+    description: "在图片上构建四叉树网格，返回所有格子的编码(L0.2.1格式)/坐标/方位/象限。depth=1为4格，2为16格，3为64格"
   - id: quadtree_zoom
     mode: local
+    description: "聚焦指定格子，裁剪子图并重新构建四叉树网格。返回子图base64+新网格（编码重置L0起算）"
   - id: quadtree_paint
     mode: local
+    description: "批量染色格子（设置alpha强度），返回更新后的网格。paintsJson格式: {\"L0.0\":0.5,\"L0.1\":0.8}，alpha范围0..1"
   - id: quadtree_render
     mode: local
+    description: "渲染虚线网格叠加到原图，返回标注图片base64。不传paintsJson时显示全部网格线(alpha=0.3)"
   - id: quadtree_neighbor
     mode: local
+    description: "查询格子的八方位邻居编码（同层）。方向: N/S/W/E/NW/NE/SW/SE，边界外返回null"
   - id: screen_indicate
     mode: local
+    description: "在图片上标注指定格子，返回标注后的图片base64。注意:此工具只在图片上画框返回,不在桌面上实际高亮。如需桌面实际高亮请用show_desktop_overlay。前置:需先screenshot获取imageBase64+quadtree_build获取cellCode"
   - id: temporal_aggregate
     mode: local
+    description: "分析多帧图片的时序演变。framesJson为base64数组JSON如[\"base64_1\",\"base64_2\"]。用于M3时序隐喻聚合"
   - id: temporal_stable_contour
     mode: local
+    description: "提取多帧中跨帧稳定的区域轮廓。帧差粗筛:像素差异<threshold视为稳定。返回稳定区域掩码图base64"

@@ -14,51 +14,76 @@ parameters: []
 tools:
   - id: auth_get_status
     mode: local
+    description: "Get authentication status for a config or all configs"
   - id: auth_refresh
     mode: host
+    description: "Refresh authentication token"
   - id: auth_logout
     mode: host
+    description: "Logout and revoke authentication session"
   - id: mcp_auth_apikey
     mode: local
+    description: "Configure API key authentication for MCP server"
   - id: mcp_auth_bearer
     mode: local
+    description: "Configure Bearer Token authentication for MCP server"
   - id: mcp_auth_basic
     mode: local
+    description: "Configure Basic authentication for MCP server"
   - id: mcp_auth_oauth2
     mode: local
+    description: "Configure OAuth2 authentication for MCP server"
   - id: mcp_auth_refresh
     mode: host
+    description: "Refresh MCP authentication token"
   - id: mcp_auth_status
     mode: local
+    description: "Get MCP authentication status"
   - id: mcp_auth_remove
     mode: local
+    description: "Delete MCP authentication config"
   - id: mcp_connect
     mode: host
+    description: "Connect to MCP server"
   - id: mcp_disconnect
     mode: host
+    description: "Disconnect from MCP server"
   - id: mcp_disable_server
     mode: host
+    description: "Disable an MCP server (persisted to disk)"
   - id: mcp_enable_server
     mode: host
+    description: "Enable an MCP server (persisted to disk)"
   - id: mcp_list_tools
     mode: host
+    description: "List tools on MCP server"
   - id: mcp_call_tool
     mode: host
+    description: "Call a tool on MCP server"
   - id: list_mcp_resources
     mode: host
+    description: "List resources on MCP server"
   - id: read_mcp_resource
     mode: host
+    description: "Read a resource from MCP server"
   - id: mcp_list_prompts
     mode: host
+    description: "List prompt templates on MCP server"
   - id: mcp_remote_list_resources
     mode: host
+    description: "List all available MCP remote resources"
   - id: mcp_remote_read_resource
     mode: host
+    description: "Read the content of an MCP remote resource by URI"
   - id: mcp_remote_list_prompts
     mode: host
+    description: "List all available MCP remote prompt templates"
   - id: mcp_get_prompt
     mode: host
+    description: "Get an MCP prompt template by name"
   - id: mcp_list_clients
     mode: host
+    description: "List all connected MCP remote clients"
   - id: monitor
     mode: host
+    description: "Monitor MCP server status and tool calls"

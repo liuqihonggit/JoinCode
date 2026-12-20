@@ -48,6 +48,9 @@ content: |
   - Merging new signal into existing topic files rather than creating near-duplicates
   - Converting relative dates ("yesterday", "last week") to absolute dates so they remain interpretable after time passes
   - Deleting contradicted facts - if today's investigation disproves an old memory, fix it at the source
+  - Pruning derivable content - if code, git history, or project state already shows it, drop it; keep only major conclusions and short hints, no redundancy
+  - Making pitfalls conditional - state the current conditions (version, environment, preconditions, data scale); if conditions no longer hold, drop or update the memory
+  - Re-checking performance notes - old conclusions may have missed better methods; keep measurement context and re-verify under current conditions instead of storing unconditional rules
 
   ## Phase 4 - Prune and index
 

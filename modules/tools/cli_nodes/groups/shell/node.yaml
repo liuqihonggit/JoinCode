@@ -9,7 +9,7 @@ category: shell
 exe: jcc-tool-shell.exe
 tags: [build, evaluate, execute, mcp, powershell, repl, sandbox, shell]
 tool_count: 27
-local_tool_count: 11
+local_tool_count: 10
 parameters: []
 tools:
   - id: execute_csharp_code

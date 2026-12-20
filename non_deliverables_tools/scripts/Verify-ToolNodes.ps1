@@ -113,8 +113,9 @@ if (-not (Test-Path $trustPath)) {
 # 与 CliNodeRunner.CanonicalToolId 同口径处理，否则集合比对会对 slash 组假报漂移。
 function Normalize-ToolId([string]$id) { if ($id) { $id.TrimStart('/') } else { $id } }
 
-# 策略与 node.yaml 的工具 ID 可能带引号（slash 组的 "??"）或前导斜杠；对账前统一剥掉。
-function Normalize-PolicyToolId([string]$id) { if ($id) { $id.Trim().Trim('"').Trim("'").TrimStart('/') } else { $id } }
+# 策略与 node.yaml 的工具 ID 可能带引号（slash 组的 "??"）或前导斜杠；对账前统一剥掉，
+# 并把 kebab 原生命令名归一为 snake canonical id（与 ToolPermissionsContractTests 同口径）。
+function Normalize-PolicyToolId([string]$id) { if ($id) { $id.Trim().Trim('"').Trim("'").TrimStart('/').Replace('-', '_') } else { $id } }
 
 if (-not $groups) {
     Write-Host "找不到任何分组工程: $groupsRoot" -ForegroundColor Red
@@ -537,12 +538,15 @@ if (-not (Test-Path $indexPath)) {
     $indexText = Get-Content -Path $indexPath -Raw -Encoding UTF8
     $indexGroups = @([regex]::Matches(
         $indexText,
-        '(?ms)^\s+- id:\s*(\S+)\s*\r?\n\s+exe:\s*(\S+)\s*\r?\n\s+tools:\s*(\d+)\s*\r?\n\s+local:\s*(\d+)\s*\r?\n\s+delegate:\s*(\d+)') |
+        '(?ms)^  - id:\s*(\S+)\s*\r?\n(.*?)(?=^  - id:|\z)') |
         ForEach-Object {
+            $body = $_.Groups[2].Value
             [pscustomobject]@{
-                Id = $_.Groups[1].Value; Exe = $_.Groups[2].Value
-                Tools = [int]$_.Groups[3].Value; Local = [int]$_.Groups[4].Value
-                Delegate = [int]$_.Groups[5].Value
+                Id = $_.Groups[1].Value
+                Exe = [regex]::Match($body, '(?m)^\s+exe:\s*(\S+)').Groups[1].Value
+                Tools = [int][regex]::Match($body, '(?m)^\s+tools:\s*(\d+)').Groups[1].Value
+                Local = [int][regex]::Match($body, '(?m)^\s+local:\s*(\d+)').Groups[1].Value
+                Delegate = [int][regex]::Match($body, '(?m)^\s+delegate:\s*(\d+)').Groups[1].Value
             }
         })
     foreach ($row in $rows) {
@@ -569,33 +573,23 @@ if (-not (Test-Path $indexPath)) {
     }
 }
 
-# ── Agent 内部基础工具对账 ──────────────────────────────────────────
-# group_map.yaml 的 internal_tools 是「只由 jcc 内核注册」的单一数据源：
-# 它们必须出现在 base.yaml（首轮 tools 字段来源），且不能留在任何分组 exe 的 node.yaml 里。
-# 少了前者模型永远看不到，多了后者就同时存在「exe 子命令」和「协议工具」两条实现入口。
-$groupMapPath = Join-Path $repoRoot "resources/tools/group_map.yaml"
+# ── 一级基础工具对账（DSG068）────────────────────────────────────────
+# base.yaml 是首轮 tools 字段的唯一来源；一级工具只能属于 base.yaml，不能再登记进任何分组
+# exe 的 node.yaml（否则出现「宿主动态注册 + CLI 子命令」双入口漂移）。
 $basePath = Join-Path $repoRoot "resources/tools/base.yaml"
-if (-not (Test-Path $groupMapPath) -or -not (Test-Path $basePath)) {
-    $problems += "group_map.yaml 或 base.yaml 缺失，无法对账 Agent 内部基础工具"
+if (-not (Test-Path $basePath)) {
+    $problems += "base.yaml 缺失，无法对账一级基础工具"
 } else {
-    $mapText = Get-Content -Path $groupMapPath -Raw -Encoding UTF8
     $baseText = Get-Content -Path $basePath -Raw -Encoding UTF8
-    $inInternalSection = $false
-    $internalIds = @()
-    foreach ($line in ($mapText -split "`r?`n")) {
-        if ($line -match '^\S') { $inInternalSection = $line -match '^internal_tools:' }
-        if ($inInternalSection -and $line -match '^\s+-\s+(\S+)') { $internalIds += $Matches[1].ToLowerInvariant() }
+    $primaryIds = @([regex]::Matches($baseText, '(?m)^\s+- id:\s+(\S+)\s*$') |
+        ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() } | Sort-Object -Unique)
+    if ($primaryIds.Count -eq 0) {
+        $problems += "base.yaml 的 tools 段为空（首轮 tools 字段会漏一级工具）"
     }
-    if ($internalIds.Count -eq 0) {
-        $problems += "group_map.yaml 的 internal_tools 段为空（Agent 内部工具无处登记）"
-    }
-    foreach ($id in $internalIds) {
-        if ($baseText -notmatch "(?m)^\s+-\s+id:\s+$([regex]::Escape($id))\s*$") {
-            $problems += "[$id] 登记为 jcc 内部工具，但 base.yaml 没有它（首轮 tools 字段会漏）"
-        }
+    foreach ($id in $primaryIds) {
         foreach ($node in (Get-ChildItem -Path (Join-Path $repoRoot "modules/tools/cli_nodes/groups") -Recurse -Filter node.yaml -File)) {
             if ((Get-Content -Path $node.FullName -Raw -Encoding UTF8) -match "(?m)^\s+-\s+id:\s+$([regex]::Escape($id))\s*$") {
-                $problems += "[$id] 登记为 jcc 内部工具，却仍出现在分组 exe $($node.Directory.Name)/node.yaml（双入口漂移）"
+                $problems += "[$id] 是一级工具（base.yaml），却仍出现在分组 exe $($node.Directory.Name)/node.yaml（双入口漂移）"
                 break
             }
         }

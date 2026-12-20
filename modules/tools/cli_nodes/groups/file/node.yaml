@@ -9,7 +9,7 @@ category: file
 exe: jcc-tool-file.exe
 tags: [apply, delete, directory, file, send]
 tool_count: 11
-local_tool_count: 13
+local_tool_count: 10
 parameters: []
 tools:
   - id: file_delete

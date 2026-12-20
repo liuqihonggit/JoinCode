@@ -3,6 +3,7 @@ global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Pipeline;
+global using JoinCode.Abstractions.Tools;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;

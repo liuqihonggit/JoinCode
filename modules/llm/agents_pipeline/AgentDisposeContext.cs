@@ -13,6 +13,8 @@ public sealed class AgentDisposeContext : PipelineContextBase {
     public WorktreeCleanupDetail? WorktreeCleanupResult { get; set; }
     /// <summary>已取消的 Shell 任务数量，由 Shell 任务清理中间件写入</summary>
     public int CancelledShellTaskCount { get; set; }
+    /// <summary>已取消的托管工具任务数量（DSG069），由后台任务释放中间件写入</summary>
+    public int CancelledToolTaskCount { get; set; }
     /// <summary>是否已释放生命周期管理器，由生命周期释放中间件写入</summary>
     public bool LifecycleDisposed { get; set; }
     /// <summary>是否已移除执行上下文，由执行上下文清理中间件写入</summary>

@@ -188,6 +188,33 @@ public sealed class QueryEngineExecutionClassTests {
         var taskId = Assert.IsType<string>(fakeHost.LastTaskId);
         Assert.Contains(taskId, result.GetFirstText(), StringComparison.Ordinal);
         Assert.False(fakeHost.LastCancelled, "backend 分流不能顺手取消执行体");
+        Assert.Equal("main", fakeHost.LastOptions!.OwnerAgentId);
+        Assert.Equal("coordinator", fakeHost.LastOptions.Bot);
+        fakeHost.CancelAll();
+    }
+
+    [Fact]
+    public async Task BackendTool_InSubAgent_RecordsOwnerAgentIdAndBotType() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                FakeToolTaskHost.BlockingExecution(ct));
+
+        using var scope = new SubAgentContext {
+            AgentId = "subagent-7",
+            Role = AgentRole.Executor,
+            Variant = ExecutorVariant.Code,
+            Task = "修复代码"
+        }.EnterScope();
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost));
+        var result = await RunSingleToolAsync(engine, "long_backend");
+
+        Assert.Equal(ToolResultState.Pending, result.State);
+        Assert.Equal("subagent-7", fakeHost.LastOptions!.OwnerAgentId);
+        Assert.Equal("code", fakeHost.LastOptions.Bot);
         fakeHost.CancelAll();
     }
 
@@ -733,13 +760,15 @@ public sealed class QueryEngineExecutionClassTests {
 
         public Task<ToolResult>? TryGetCompletion(string taskId) => _completion;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null) => [];
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) => [];
 
         public bool TryCancel(string taskId) => false;
 
         public ToolTaskHandle? TryRestart(string taskId) => null;
 
         public int CancelSession(string sessionId) => 0;
+
+        public int CancelByAgent(string agentId) => 0;
     }
 
     /// <summary>最小失败台账替身 — 只需按 WaitKey 给出预置建议，覆盖 QueryEngine 的 Pending 建议接线。</summary>
@@ -815,8 +844,9 @@ public sealed class QueryEngineExecutionClassTests {
 
         public Task<ToolResult>? TryGetCompletion(string taskId) => _completions.TryGetValue(taskId, out var t) ? t.Task : null;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null) =>
-            _snapshots.Where(snapshot => sessionId is null || snapshot.SessionId == sessionId).ToArray();
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) =>
+            _snapshots.Where(snapshot => sessionId is null || snapshot.SessionId == sessionId)
+                .Where(snapshot => agentId is null || snapshot.OwnerAgentId == agentId).ToArray();
 
         public bool TryCancel(string taskId) {
             _cancelled.Add(taskId);
@@ -826,6 +856,8 @@ public sealed class QueryEngineExecutionClassTests {
         public ToolTaskHandle? TryRestart(string taskId) => null;
 
         public int CancelSession(string sessionId) => 0;
+
+        public int CancelByAgent(string agentId) => 0;
 
         public void CancelAll() {
             foreach (var id in _completions.Keys) _cancelled.Add(id);

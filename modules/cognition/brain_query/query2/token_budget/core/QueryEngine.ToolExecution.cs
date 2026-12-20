@@ -266,10 +266,14 @@ public sealed partial class QueryEngine {
                 : ToolCallOperation.AdmitForeground);
         }
         var progressSink = new ToolTaskProgressSink();
+        // DSG069：任务归属发起方 Agent 与 bot 类型，bot 释放时可按 OwnerAgentId 连带取消。
+        var owner = SubAgentContext.Current;
+        var ownerAgentId = string.IsNullOrWhiteSpace(owner?.AgentId) ? "main" : owner.AgentId;
+        var bot = owner is null ? "coordinator" : owner.Variant?.ToValue() ?? owner.Role.ToValue();
         return host.Start(
             new ToolTaskStartOptions(
                 request.ToolName, groupId ?? string.Empty, options?.SessionId, subject, waitKey, lifecycle, progressSink,
-                retryOverride.IsDefault ? null : retryOverride),
+                retryOverride.IsDefault ? null : retryOverride, ownerAgentId, bot),
             innerToken => InvokeToolAsync(request, innerToken, progressSink.Report));
     }
 

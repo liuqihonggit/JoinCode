@@ -124,4 +124,10 @@ public enum CliSubCommand {
     [EnumValue("trace")]
     [SubCommandInfo("工具执行 trace 诊断 — 聚合摘要 / 最近记录（XML/JSON，DSG071）", "诊断", Example = "jcc trace summary --limit 50 --format text", SelfHelp = true)]
     Trace,
+
+    /// <summary>环境事件惰性收件箱 — jcc inbox [--limit N] [--mark-read]（DSG071）</summary>
+    /// <para>按需观测 git 分支/HEAD 变化并读取未读事件摘要，默认只读；<c>--mark-read</c> 才推进游标。</para>
+    [EnumValue("inbox")]
+    [SubCommandInfo("环境事件惰性收件箱 — 查看 git 分支/HEAD 变化摘要", "诊断", Example = "jcc inbox --limit 20 --format text", SelfHelp = true)]
+    Inbox,
 }

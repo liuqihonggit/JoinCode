@@ -58,6 +58,7 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         ArgumentException.ThrowIfNullOrEmpty(toolName);
         ArgumentNullException.ThrowIfNull(arguments);
 
+        EnvironmentMonitor.Default.Observe();
         var traceEntry = s_traceCatalog.Value.Get(toolName);
         var trace = ToolTraceScope.Begin(
             toolName, arguments,

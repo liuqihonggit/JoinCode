@@ -109,9 +109,12 @@ public sealed partial class AgentPromptBuilder : ServiceEntity, JoinCode.Abstrac
         JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition? definition,
         string? agentType, string task, string? model) {
         var botPrompt = _botPromptCatalog.Resolve(agentType, model);
-        if (botPrompt.IsBotSpecific || string.IsNullOrWhiteSpace(definition?.SystemPrompt))
-            return BotPromptCatalog.Render(botPrompt.Prompt, task, agentType, model);
-        return definition.SystemPrompt;
+        var basePrompt = (botPrompt.IsBotSpecific || string.IsNullOrWhiteSpace(definition?.SystemPrompt))
+            ? BotPromptCatalog.Render(botPrompt.Prompt, task, agentType, model)
+            : definition.SystemPrompt;
+        return JccFeatureFlags.BotPersonalityEnabled
+            ? BotPromptCatalog.AppendPersonality(basePrompt, botPrompt.Personality)
+            : basePrompt;
     }
 
     /// <summary>

@@ -12,14 +12,21 @@ public enum BotPromptMatch {
     GlobalDefault,
 }
 
+/// <summary>Bot 性格偏好（DSG071）— 仅影响表达偏好，不能替代测试与证据。</summary>
+/// <param name="Likes">喜欢的表达/工作方向。</param>
+/// <param name="Dislikes">不喜欢的表达/工作方式。</param>
+public sealed record BotPersonality(IReadOnlyList<string> Likes, IReadOnlyList<string> Dislikes);
+
 /// <summary>一次 Bot×Model 提示词解析结果。</summary>
 /// <param name="Prompt">命中的原始模板（尚未渲染占位符）。</param>
 /// <param name="Bot">归一化后的 bot key。</param>
 /// <param name="Model">归一化后的模型键（未提供时为空字符串）。</param>
 /// <param name="Source">命中来源（用于诊断/验收）。</param>
 /// <param name="Match">命中层级。</param>
+/// <param name="Personality">命中的性格偏好（未配置时为 null）。</param>
 public sealed record BotPromptResolution(
-    string Prompt, string Bot, string Model, string Source, BotPromptMatch Match) {
+    string Prompt, string Bot, string Model, string Source, BotPromptMatch Match,
+    BotPersonality? Personality = null) {
     /// <summary>是否来自 bot 专属文件（BotModel / BotDefault）；false 表示全局兜底。</summary>
     public bool IsBotSpecific => Match is BotPromptMatch.BotModel or BotPromptMatch.BotDefault;
 }
@@ -30,12 +37,14 @@ public sealed record BotPromptResolution(
 /// <param name="DefaultPrompt">默认首次提示词模板。</param>
 /// <param name="Models">模型覆盖字典（key 已小写归一）。</param>
 /// <param name="Source">来源标识。</param>
+/// <param name="Personality">性格偏好（DSG071，可为空）。</param>
 public sealed record BotPromptEntry(
     string Bot,
     string Description,
     string DefaultPrompt,
     IReadOnlyDictionary<string, string> Models,
-    string Source);
+    string Source,
+    BotPersonality? Personality = null);
 
 /// <summary>
 /// Bot×Model 首次提示词目录 — 一 bot 一 YAML 文件，<c>default</c> + <c>models</c> 字典覆盖。
@@ -144,12 +153,14 @@ public sealed class BotPromptCatalog {
         var modelKeys = NormalizeModelCandidates(model);
         var modelDisplay = modelKeys.Count > 0 ? modelKeys[0] : string.Empty;
 
+        var globalPersonality = _entries.TryGetValue(DefaultBotKey, out var defaultEntry) ? defaultEntry.Personality : null;
         if (botKey.Length > 0 && _entries.TryGetValue(botKey, out var entry)) {
+            var personality = entry.Personality ?? globalPersonality;
             foreach (var candidate in modelKeys) {
                 if (entry.Models.TryGetValue(candidate, out var prompt))
-                    return new BotPromptResolution(prompt, botKey, modelDisplay, $"{entry.Source}#models[{candidate}]", BotPromptMatch.BotModel);
+                    return new BotPromptResolution(prompt, botKey, modelDisplay, $"{entry.Source}#models[{candidate}]", BotPromptMatch.BotModel, personality);
             }
-            return new BotPromptResolution(entry.DefaultPrompt, botKey, modelDisplay, $"{entry.Source}#default", BotPromptMatch.BotDefault);
+            return new BotPromptResolution(entry.DefaultPrompt, botKey, modelDisplay, $"{entry.Source}#default", BotPromptMatch.BotDefault, personality);
         }
 
         if (!_entries.TryGetValue(DefaultBotKey, out var global))
@@ -157,9 +168,23 @@ public sealed class BotPromptCatalog {
 
         foreach (var candidate in modelKeys) {
             if (global.Models.TryGetValue(candidate, out var prompt))
-                return new BotPromptResolution(prompt, botKey, modelDisplay, $"{global.Source}#models[{candidate}]", BotPromptMatch.GlobalModel);
+                return new BotPromptResolution(prompt, botKey, modelDisplay, $"{global.Source}#models[{candidate}]", BotPromptMatch.GlobalModel, global.Personality);
         }
-        return new BotPromptResolution(global.DefaultPrompt, botKey, modelDisplay, $"{global.Source}#default", BotPromptMatch.GlobalDefault);
+        return new BotPromptResolution(global.DefaultPrompt, botKey, modelDisplay, $"{global.Source}#default", BotPromptMatch.GlobalDefault, global.Personality);
+    }
+
+    /// <summary>把性格偏好渲染为固定尾段；为空时原样返回。关闭开关由调用方判断。</summary>
+    public static string AppendPersonality(string prompt, BotPersonality? personality) {
+        if (personality is null) return prompt;
+        var lines = new List<string>(3);
+        if (personality.Likes.Count > 0)
+            lines.Add($"偏好：{string.Join("；", personality.Likes)}");
+        if (personality.Dislikes.Count > 0)
+            lines.Add($"不喜欢：{string.Join("；", personality.Dislikes)}");
+        if (lines.Count == 0) return prompt;
+        lines.Add("纪律：以上仅是表达偏好；发现异常先标记“怀疑/未复现”，有测试或真机证据才下 bug 结论。");
+        var segment = string.Join("\n", lines);
+        return string.IsNullOrWhiteSpace(prompt) ? segment : prompt.TrimEnd() + "\n" + segment;
     }
 
     /// <summary>渲染允许的占位符（task/bot/model），其余内容原样保留。</summary>
@@ -250,7 +275,27 @@ public sealed class BotPromptCatalog {
             }
         }
 
-        return new BotPromptEntry(bot, description, defaultPrompt, models.ToFrozenDictionary(StringComparer.Ordinal), source);
+        var personality = ParsePersonality(root, source);
+        return new BotPromptEntry(bot, description, defaultPrompt, models.ToFrozenDictionary(StringComparer.Ordinal), source, personality);
+    }
+
+    private static BotPersonality? ParsePersonality(YamlMappingNode root, string source) {
+        var map = SimpleYaml.TryGetMapping(root, "personality", source);
+        if (map is null) return null;
+        var likes = NormalizeList(SimpleYaml.GetScalarList(map, "likes", source));
+        var dislikes = NormalizeList(SimpleYaml.GetScalarList(map, "dislikes", source));
+        return likes.Count == 0 && dislikes.Count == 0 ? null : new BotPersonality(likes, dislikes);
+    }
+
+    private static IReadOnlyList<string> NormalizeList(IReadOnlyList<string> items) {
+        if (items.Count == 0) return [];
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var normalized = new List<string>(items.Count);
+        foreach (var item in items) {
+            var value = item.Trim();
+            if (value.Length > 0 && seen.Add(value)) normalized.Add(value);
+        }
+        return normalized;
     }
 
     private static bool IsValidBotKey(string bot) =>

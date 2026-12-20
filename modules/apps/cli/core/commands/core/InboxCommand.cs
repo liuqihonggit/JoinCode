@@ -31,7 +31,7 @@ internal static class InboxCommand {
                 return FlatSubCommandRouter.WriteUsageError(args, "error: --kind 缺少值。\n正确写法: jcc inbox --kind git_worktree_overlap");
             var summary = log.ReadInbox(limit, kind);
             var markRead = FlatSubCommandRouter.HasFlag(args, "--mark-read");
-            if (markRead) log.MarkRead();
+            if (markRead) log.MarkRead(kind);
 
             if (FlatSubCommandRouter.ShouldOutputJson(args))
                 Console.Out.WriteLine(RelaxedJsonSerializer.SerializeForCli(summary, EnvironmentInboxJsonContext.Default));

@@ -20,7 +20,6 @@ public sealed class GitWorktreeOverlapDetectorTests {
         var first = await detector.ScanAsync(root);
         var evt = first.Should().ContainSingle().Subject;
         evt.Kind.Should().Be("git_worktree_overlap");
-        evt.Action.Should().Be("notify_human");
         evt.Paths.Should().Contain("src/shared.cs");
         evt.Paths.Should().NotContain("src/only-main.cs");
         evt.OldValue.Should().Be("main");

@@ -356,7 +356,7 @@ public sealed class GitWorktreeOverlapDetector {
     private static bool SnapshotEquals(Dictionary<string, string> left, Dictionary<string, string> right) =>
         left.Count == right.Count && left.All(pair => right.TryGetValue(pair.Key, out var value) && value == pair.Value);
 
-    private bool IsRepoRoot(string root) => _fs.DirectoryExists(Path.Combine(root, ".git")) || _fs.FileExists(Path.Combine(root, ".git"));
+    private bool IsRepoRoot(string root) => GitRepoLocator.IsRepoRoot(_fs, root);
 
     private static string SafeFullPath(string path) {
         try {

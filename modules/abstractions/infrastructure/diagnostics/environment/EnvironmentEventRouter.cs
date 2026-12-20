@@ -27,12 +27,14 @@ public sealed class EnvironmentEventRouter {
         ArgumentNullException.ThrowIfNull(evt);
         EnvironmentEvent normalized;
         try {
+            if (!FeatureFlagCatalog.GetBool("EnvironmentInbox"))
+                return evt;
             var rule = _rules.Resolve(evt.Kind);
             if (!_rules.IsEnabled(rule)) {
                 Diag.WriteLine($"[RUNTIME-EVENTS] dropped kind={evt.Kind} category={rule.Category} reason=disabled");
                 return evt;
             }
-            normalized = Normalize(evt, rule);
+            normalized = Normalize(evt);
             _log.Append(normalized);
             if (rule.Email)
                 _notifier.NotifyHuman(normalized, rule);
@@ -59,7 +61,7 @@ public sealed class EnvironmentEventRouter {
         });
     }
 
-    private static EnvironmentEvent Normalize(EnvironmentEvent evt, RuntimeEventRule rule) {
+    private static EnvironmentEvent Normalize(EnvironmentEvent evt) {
         var id = string.IsNullOrWhiteSpace(evt.Id) ? Guid.NewGuid().ToString("N")[..12] : evt.Id;
         var ts = string.IsNullOrWhiteSpace(evt.Ts)
             ? DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
@@ -71,7 +73,6 @@ public sealed class EnvironmentEventRouter {
             Ts = ts,
             Severity = severity,
             Summary = summary,
-            Action = rule.Action,
         };
     }
 

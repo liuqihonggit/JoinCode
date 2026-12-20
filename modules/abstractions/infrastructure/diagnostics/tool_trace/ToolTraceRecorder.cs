@@ -50,34 +50,62 @@ public static class ToolTraceSanitizer {
         return $"{text[..maxChars]}…(+{omitted} chars)";
     }
 
-    /// <summary>把工具参数脱敏成单行预览，返回预览与脱敏后全文长度。</summary>
+    /// <summary>脱敏窗口在预览上限外多取的前瞻字符数，保证跨边界的凭据 token 也能完整匹配。</summary>
+    private const int SanitizeMargin = 128;
+
+    /// <summary>把工具参数脱敏成单行预览 — 只对预览窗口+余量做正则脱敏，避免对整文件写入参数做全量扫描。</summary>
     public static ToolTraceCapture CaptureArguments(
         IReadOnlyDictionary<string, JsonElement> arguments, int maxChars) {
         if (arguments.Count == 0) return new ToolTraceCapture(string.Empty, 0);
+        var previewLimit = Math.Max(1, maxChars);
         var builder = new StringBuilder();
+        long totalChars = 0;
         var first = true;
+        var appended = false;
         foreach (var pair in arguments) {
-            if (!first) builder.Append(" | ");
+            if (!first) totalChars += 3; // " | "
             first = false;
-            var value = IsSensitiveKey(pair.Key)
+            totalChars += pair.Key.Length + 1; // "key="
+            var sensitive = IsSensitiveKey(pair.Key);
+            var raw = sensitive
                 ? "[REDACTED]"
-                : SanitizeText(pair.Value.ValueKind == JsonValueKind.String ? pair.Value.GetString() : pair.Value.GetRawText());
-            builder.Append(pair.Key).Append('=').Append(value);
+                : pair.Value.ValueKind == JsonValueKind.String ? pair.Value.GetString() ?? string.Empty : pair.Value.GetRawText();
+            totalChars += raw.Length;
+            if (builder.Length > previewLimit) continue;
+            if (appended) builder.Append(" | ");
+            appended = true;
+            builder.Append(pair.Key).Append('=');
+            if (sensitive) {
+                builder.Append(raw);
+            } else {
+                var window = raw.Length <= previewLimit + SanitizeMargin ? raw : raw[..(previewLimit + SanitizeMargin)];
+                builder.Append(SanitizeText(window));
+            }
         }
-        var full = builder.ToString();
-        return new ToolTraceCapture(Truncate(full, maxChars), full.Length);
+        var clippedTotal = (int)Math.Min(int.MaxValue, totalChars);
+        var preview = builder.ToString();
+        if (preview.Length <= previewLimit)
+            return new ToolTraceCapture(preview, clippedTotal);
+        return new ToolTraceCapture(
+            $"{preview[..previewLimit]}…(+{Math.Max(0, clippedTotal - previewLimit)} chars)", clippedTotal);
     }
 
-    /// <summary>把工具结果脱敏成预览，返回预览与原始文本长度。</summary>
+    /// <summary>把工具结果脱敏成预览 — 只脱敏预览窗口+余量，返回预览与原始文本长度。</summary>
     public static ToolTraceCapture CaptureOutput(string? text, int maxChars) {
         if (string.IsNullOrEmpty(text)) return new ToolTraceCapture(string.Empty, 0);
-        var sanitized = SanitizeText(text);
-        return new ToolTraceCapture(Truncate(sanitized, maxChars), text.Length);
+        var previewLimit = Math.Max(1, maxChars);
+        var window = text.Length <= previewLimit + SanitizeMargin ? text : text[..(previewLimit + SanitizeMargin)];
+        var sanitized = SanitizeText(window);
+        if (sanitized.Length <= previewLimit)
+            return new ToolTraceCapture(sanitized, text.Length);
+        return new ToolTraceCapture(
+            $"{sanitized[..previewLimit]}…(+{Math.Max(0, text.Length - previewLimit)} chars)", text.Length);
     }
 }
 
 /// <summary>一次工具调用的 trace 采集作用域 — Begin 开始计时，Complete 落盘一条记录。</summary>
 public sealed class ToolTraceScope {
+    private readonly bool _enabled;
     private readonly string _toolName;
     private readonly long _startedAt;
     private readonly int _argsChars;
@@ -90,9 +118,18 @@ public sealed class ToolTraceScope {
     private string? _traceId;
     private string? _spanId;
 
+    private ToolTraceScope() {
+        _enabled = false;
+        _toolName = string.Empty;
+        _argsPreview = string.Empty;
+        _group = "unknown";
+        _tier = "unknown";
+    }
+
     private ToolTraceScope(
         string toolName, long startedAt, string argsPreview, int argsChars,
         string? sessionId, string? agentId, string? bot, string? group, string? tier) {
+        _enabled = true;
         _toolName = toolName;
         _startedAt = startedAt;
         _argsPreview = argsPreview;
@@ -104,10 +141,11 @@ public sealed class ToolTraceScope {
         _tier = string.IsNullOrWhiteSpace(tier) ? "unknown" : tier;
     }
 
-    /// <summary>开始一次采集（不检查开关，开关在 Complete 时判定）。</summary>
+    /// <summary>开始一次采集；总开关关闭时返回空作用域，不读取参数/不脱敏。</summary>
     public static ToolTraceScope Begin(
         string toolName, IReadOnlyDictionary<string, JsonElement> arguments,
         string? group = null, string? tier = null) {
+        if (!JccFeatureFlags.ToolTraceEnabled) return new ToolTraceScope();
         var maxArgs = FeatureFlagCatalog.GetInt("ToolTrace.MaxArgsChars");
         var (preview, total) = ToolTraceSanitizer.CaptureArguments(arguments, maxArgs);
         var context = SubAgentContext.Current;
@@ -142,7 +180,7 @@ public sealed class ToolTraceScope {
 
     /// <summary>结束采集并落盘；返回原结果，绝不改变工具返回值。</summary>
     public ToolResult Complete(ToolResult result, string? forcedStatus = null) {
-        if (!JccFeatureFlags.ToolTraceEnabled) return result;
+        if (!_enabled) return result;
         try {
             var elapsed = Stopwatch.GetElapsedTime(_startedAt);
             var output = ToolTraceSanitizer.CaptureOutput(result.GetTextContent(), FeatureFlagCatalog.GetInt("ToolTrace.MaxResultChars"));

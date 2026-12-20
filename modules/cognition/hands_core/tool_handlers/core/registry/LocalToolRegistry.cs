@@ -204,7 +204,6 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
         ToolProgressCallback? onProgress = null) {
         ArgumentException.ThrowIfNullOrEmpty(toolName);
         ArgumentNullException.ThrowIfNull(arguments);
-        EnvironmentMonitor.Default.Observe();
         var trace = ToolTraceScope.Begin(toolName, arguments);
 
         if (!_tools.TryGetValue(toolName, out var handler)) {

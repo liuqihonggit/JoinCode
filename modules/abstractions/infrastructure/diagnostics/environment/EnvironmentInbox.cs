@@ -34,9 +34,6 @@ public sealed record EnvironmentEvent {
 
     /// <summary>证据文本（分支/提交/时间戳等）。</summary>
     [JsonPropertyName("evidence")] public string? Evidence { get; init; }
-
-    /// <summary>规则路由结果：inbox / hint / notify_human / guard（旧事件为空，读取时视为 inbox）。</summary>
-    [JsonPropertyName("action")] public string Action { get; init; } = string.Empty;
 }
 
 /// <summary>惰性收件箱摘要（jcc inbox）。</summary>
@@ -49,6 +46,15 @@ public sealed record EnvironmentInboxSummary {
 
     /// <summary>本次展示的事件（按时间升序，受 limit 限制）。</summary>
     [JsonPropertyName("events")] public IReadOnlyList<EnvironmentEvent> Events { get; init; } = [];
+}
+
+/// <summary>未读游标状态 — total 为全局已读条数；kinds 为按事件类型单独标记已读的条数（DSG072 修复按 kind 标记已读误清其他类型）。</summary>
+public sealed record EnvironmentInboxCursor {
+    /// <summary>全局已读事件条数（MarkRead 无 kind 时推进到全部）。</summary>
+    [JsonPropertyName("total")] public int Total { get; init; }
+
+    /// <summary>按 kind 已读条数（该 kind 自身事件序号）。</summary>
+    [JsonPropertyName("kinds")] public Dictionary<string, int> Kinds { get; init; } = new(StringComparer.Ordinal);
 }
 
 /// <summary>某个 git 仓库最近一次观测到的快照。</summary>
@@ -106,6 +112,7 @@ public sealed record GitOverlapSnapshot {
 [JsonSerializable(typeof(EnvironmentEvent))]
 [JsonSerializable(typeof(List<EnvironmentEvent>))]
 [JsonSerializable(typeof(EnvironmentInboxSummary))]
+[JsonSerializable(typeof(EnvironmentInboxCursor))]
 [JsonSerializable(typeof(GitEnvironmentSnapshot))]
 [JsonSerializable(typeof(EmailChannelConfig))]
 [JsonSerializable(typeof(RuntimeNotifyState))]
@@ -115,13 +122,14 @@ public sealed record GitOverlapSnapshot {
     PropertyNameCaseInsensitive = true)]
 public sealed partial class EnvironmentInboxJsonContext : JsonSerializerContext;
 
-/// <summary>环境事件日志 + 未读游标（DSG071）。</summary>
+/// <summary>环境事件日志 + 未读游标（DSG071）— 追加写入、超限压缩保留最新一半、支持按字节偏移增量读取。</summary>
 public sealed class EnvironmentEventLog {
     private static readonly Lazy<EnvironmentEventLog> s_default = new(static () =>
         new EnvironmentEventLog(
             Path.Combine(AppDataPaths.Default.JccDirectory, "environment"),
             FileSystemFactory.Create()));
     private readonly IFileSystem _fs;
+    private int _compacting;
 
     /// <summary>状态目录。</summary>
     public string DirectoryPath { get; }
@@ -143,12 +151,23 @@ public sealed class EnvironmentEventLog {
     /// <summary>游标文件路径（记录已读事件条数）。</summary>
     public string CursorPath => Path.Combine(DirectoryPath, "env-events.cursor");
 
-    /// <summary>追加一条环境事件；失败不抛出。</summary>
+    /// <summary>日志保留上限（字节，来自 EnvironmentInbox.MaxLogBytes）；超出后压缩保留最新一半。</summary>
+    public static long MaxLogBytes =>
+        Math.Clamp(FeatureFlagCatalog.GetLong("EnvironmentInbox.MaxLogBytes"), 64 * 1024, 64 * 1024 * 1024);
+
+    /// <summary>追加一条环境事件；失败不抛出。超过保留上限时压缩保留最新一半。</summary>
     public void Append(EnvironmentEvent evt) {
         try {
             _fs.CreateDirectory(DirectoryPath);
             var json = RelaxedJsonSerializer.Serialize(evt, EnvironmentInboxJsonContext.Default);
             _fs.AppendAllText(EventsPath, json + Environment.NewLine).AsTask().GetAwaiter().GetResult();
+            if (_fs.GetFileLength(EventsPath) > MaxLogBytes && Interlocked.CompareExchange(ref _compacting, 1, 0) == 0) {
+                try {
+                    Compact();
+                } finally {
+                    Volatile.Write(ref _compacting, 0);
+                }
+            }
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] append failed: {ex.GetType().Name}: {ex.Message}");
         }
@@ -157,33 +176,118 @@ public sealed class EnvironmentEventLog {
     /// <summary>读取全部事件（按追加顺序返回副本）。</summary>
     public IReadOnlyList<EnvironmentEvent> ReadAllEvents() => ReadAll();
 
+    /// <summary>当前事件文件字节长度（作为增量读取的基线偏移）；读取失败返回 0。</summary>
+    public long CurrentByteLength() {
+        try {
+            return _fs.FileExists(EventsPath) ? _fs.GetFileLength(EventsPath) : 0;
+        } catch (Exception ex) {
+            Diag.WriteLine($"[ENV-INBOX] length read failed: {ex.GetType().Name}: {ex.Message}");
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// 从字节偏移增量读取新增完整行（供感知源按 step 轮询，避免每步全量解析整个文件）。
+    /// 文件被压缩/截断导致偏移越界时自动从头读取；末尾不完整行不消费，留待下次。
+    /// </summary>
+    public IReadOnlyList<EnvironmentEvent> ReadSince(long byteOffset, out long nextByteOffset) {
+        nextByteOffset = byteOffset < 0 ? 0 : byteOffset;
+        var result = new List<EnvironmentEvent>();
+        try {
+            if (!_fs.FileExists(EventsPath)) {
+                nextByteOffset = 0;
+                return result;
+            }
+            using var stream = _fs.OpenRead(EventsPath);
+            var length = stream.Length;
+            if (nextByteOffset > length) nextByteOffset = 0;
+            if (nextByteOffset == length) return result;
+            stream.Seek(nextByteOffset, SeekOrigin.Begin);
+            var remaining = new byte[length - nextByteOffset];
+            var read = 0;
+            while (read < remaining.Length) {
+                var n = stream.Read(remaining, read, remaining.Length - read);
+                if (n <= 0) break;
+                read += n;
+            }
+            if (read <= 0) return result;
+            var lastNewline = Array.LastIndexOf(remaining, (byte)'\n', read - 1);
+            if (lastNewline < 0) return result;
+            var consumed = lastNewline + 1;
+            var text = Encoding.UTF8.GetString(remaining, 0, consumed);
+            foreach (var rawLine in text.Split('\n')) {
+                var trimmed = rawLine.Trim();
+                if (trimmed.Length == 0) continue;
+                var evt = TryParseEvent(trimmed);
+                if (evt is not null) result.Add(evt);
+            }
+            nextByteOffset += consumed;
+        } catch (Exception ex) {
+            Diag.WriteLine($"[ENV-INBOX] incremental read failed: {ex.GetType().Name}: {ex.Message}");
+        }
+        return result;
+    }
+
     /// <summary>读取未读摘要（不修改游标）；<paramref name="kind"/> 非空时只统计/展示该类型。</summary>
     public EnvironmentInboxSummary ReadInbox(int limit, string? kind = null) {
         var all = ReadAll();
-        var cursor = Math.Clamp(ReadCursor(), 0, all.Count);
-        var filteredAll = string.IsNullOrWhiteSpace(kind)
-            ? all
-            : all.Where(e => string.Equals(e.Kind, kind, StringComparison.Ordinal)).ToList();
-        var unread = all.Skip(cursor);
-        var filteredUnread = string.IsNullOrWhiteSpace(kind)
-            ? unread.ToList()
-            : unread.Where(e => string.Equals(e.Kind, kind, StringComparison.Ordinal)).ToList();
+        var cursor = ReadCursorState();
+        var totalRead = Math.Clamp(cursor.Total, 0, all.Count);
+        if (string.IsNullOrWhiteSpace(kind)) {
+            var ordinals = new Dictionary<string, int>(StringComparer.Ordinal);
+            var unread = new List<EnvironmentEvent>();
+            for (var i = 0; i < all.Count; i++) {
+                var evt = all[i];
+                var ordinal = ordinals.TryGetValue(evt.Kind, out var seen) ? seen : 0;
+                ordinals[evt.Kind] = ordinal + 1;
+                var readByKind = cursor.Kinds.TryGetValue(evt.Kind, out var kindCursorValue) && ordinal < kindCursorValue;
+                if (i >= totalRead && !readByKind) unread.Add(evt);
+            }
+            return new EnvironmentInboxSummary {
+                Unread = unread.Count,
+                Total = all.Count,
+                Events = limit <= 0 ? [] : unread.Take(limit).ToList(),
+            };
+        }
+        var kindAll = all.Where(e => string.Equals(e.Kind, kind, StringComparison.Ordinal)).ToList();
+        var readByTotal = all.Take(totalRead).Count(e => string.Equals(e.Kind, kind, StringComparison.Ordinal));
+        var kindReadCount = cursor.Kinds.TryGetValue(kind, out var kindCursorCount) ? Math.Clamp(kindCursorCount, 0, kindAll.Count) : 0;
+        var kindUnread = kindAll.Skip(Math.Max(readByTotal, kindReadCount)).ToList();
         return new EnvironmentInboxSummary {
-            Unread = filteredUnread.Count,
-            Total = filteredAll.Count,
-            Events = limit <= 0 ? [] : filteredUnread.Take(limit).ToList(),
+            Unread = kindUnread.Count,
+            Total = kindAll.Count,
+            Events = limit <= 0 ? [] : kindUnread.Take(limit).ToList(),
         };
     }
 
-    /// <summary>推进游标到当前全部事件（标记已读）。</summary>
-    public void MarkRead() {
+    /// <summary>推进已读游标：<paramref name="kind"/> 为空时全部标为已读，否则只标记该类型（不影响其他类型未读）。</summary>
+    public void MarkRead(string? kind = null) {
         try {
-            var count = ReadAll().Count;
-            _fs.CreateDirectory(DirectoryPath);
-            _fs.WriteAllText(CursorPath, count.ToString(CultureInfo.InvariantCulture)).AsTask().GetAwaiter().GetResult();
+            var all = ReadAll();
+            var state = ReadCursorState();
+            EnvironmentInboxCursor next;
+            if (string.IsNullOrWhiteSpace(kind)) {
+                next = new EnvironmentInboxCursor { Total = all.Count, Kinds = state.Kinds };
+            } else {
+                var kinds = new Dictionary<string, int>(state.Kinds, StringComparer.Ordinal) {
+                    [kind] = all.Count(e => string.Equals(e.Kind, kind, StringComparison.Ordinal)),
+                };
+                next = new EnvironmentInboxCursor { Total = state.Total, Kinds = kinds };
+            }
+            WriteCursorState(next);
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] mark-read failed: {ex.GetType().Name}: {ex.Message}");
         }
+    }
+
+    private void Compact() {
+        var lines = _fs.ReadAllLines(EventsPath).Where(static l => !string.IsNullOrWhiteSpace(l)).ToList();
+        if (lines.Count <= 1) return;
+        var keep = lines.Skip(lines.Count / 2).ToList();
+        var tempPath = EventsPath + ".compact";
+        _fs.WriteAllText(tempPath, string.Join(Environment.NewLine, keep) + Environment.NewLine).AsTask().GetAwaiter().GetResult();
+        _fs.MoveFile(tempPath, EventsPath, overwrite: true);
+        Diag.WriteLine($"[ENV-INBOX] compacted events {lines.Count}->{keep.Count}");
     }
 
     private List<EnvironmentEvent> ReadAll() {
@@ -193,12 +297,8 @@ public sealed class EnvironmentEventLog {
             foreach (var line in _fs.ReadAllLines(EventsPath)) {
                 var trimmed = line.Trim();
                 if (trimmed.Length == 0) continue;
-                try {
-                    var evt = RelaxedJsonSerializer.Deserialize(trimmed, EnvironmentInboxJsonContext.Default.EnvironmentEvent);
-                    if (evt is not null) result.Add(evt);
-                } catch (JsonException ex) {
-                    Diag.WriteLine($"[ENV-INBOX] skip malformed event: {ex.Message}");
-                }
+                var evt = TryParseEvent(trimmed);
+                if (evt is not null) result.Add(evt);
             }
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] read failed: {ex.GetType().Name}: {ex.Message}");
@@ -206,15 +306,36 @@ public sealed class EnvironmentEventLog {
         return result;
     }
 
-    private int ReadCursor() {
+    private static EnvironmentEvent? TryParseEvent(string line) {
         try {
-            if (!_fs.FileExists(CursorPath)) return 0;
+            return RelaxedJsonSerializer.Deserialize(line, EnvironmentInboxJsonContext.Default.EnvironmentEvent);
+        } catch (JsonException ex) {
+            Diag.WriteLine($"[ENV-INBOX] skip malformed event: {ex.Message}");
+            return null;
+        }
+    }
+
+    private EnvironmentInboxCursor ReadCursorState() {
+        try {
+            if (!_fs.FileExists(CursorPath)) return new EnvironmentInboxCursor();
             var raw = _fs.ReadAllText(CursorPath).AsTask().GetAwaiter().GetResult().Trim();
-            return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : 0;
+            if (raw.Length == 0) return new EnvironmentInboxCursor();
+            if (raw[0] == '{')
+                return RelaxedJsonSerializer.Deserialize(raw, EnvironmentInboxJsonContext.Default.EnvironmentInboxCursor) ?? new EnvironmentInboxCursor();
+            // 旧格式：单个整数（全局已读条数）
+            return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0
+                ? new EnvironmentInboxCursor { Total = value }
+                : new EnvironmentInboxCursor();
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] cursor read failed: {ex.GetType().Name}: {ex.Message}");
-            return 0;
+            return new EnvironmentInboxCursor();
         }
+    }
+
+    private void WriteCursorState(EnvironmentInboxCursor state) {
+        _fs.CreateDirectory(DirectoryPath);
+        var json = RelaxedJsonSerializer.Serialize(state, EnvironmentInboxJsonContext.Default);
+        _fs.WriteAllText(CursorPath, json).AsTask().GetAwaiter().GetResult();
     }
 }
 
@@ -233,8 +354,6 @@ public static class EnvironmentInboxFormatter {
                 .Append("\" at=\"").Append(Escape(evt.Ts));
             if (!string.IsNullOrEmpty(evt.Severity))
                 builder.Append("\" severity=\"").Append(Escape(evt.Severity));
-            if (!string.IsNullOrEmpty(evt.Action))
-                builder.Append("\" action=\"").Append(Escape(evt.Action));
             if (!string.IsNullOrEmpty(evt.Source))
                 builder.Append("\" source=\"").Append(Escape(evt.Source));
             if (!string.IsNullOrEmpty(evt.Summary))

@@ -13,7 +13,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
     private readonly Func<long> _todoGeneration;
     private readonly List<PendingEvent> _normalPending = [];
     private readonly List<PendingEvent> _timerPending = [];
-    private int _cursor;
+    private long _offset;
     private bool _firstCollect = true;
     private bool _forceFlush;
     private DateTimeOffset _lastNormalAt;
@@ -32,7 +32,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         _initialConflicts = initialConflicts ?? [];
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         _todoGeneration = todoGeneration ?? (() => EnvironmentPerceptionSignals.TodoGeneration);
-        _cursor = SafeEventCount();
+        _offset = SafeOffset();
         var now = _clock();
         _lastNormalAt = now;
         _lastTimerAt = now;
@@ -58,16 +58,17 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
                 _firstCollect = false;
                 AddBootstrap(events);
             }
-            PollNewEvents(now, events);
+            PollNewEvents(events);
+            var todoGen = _todoGeneration();
             if (_forceFlush) {
                 _forceFlush = false;
                 FlushPendingAsMustDeliver(events);
+                _lastTodoGeneration = todoGen;
                 return Task.FromResult(new PerceptionSourceResult { Events = events });
             }
-            DeliverDue(_normalPending, NowInterval("normal", 600), ref _lastNormalAt, now, _lastTodoGeneration,
-                _todoGeneration(), events);
-            DeliverDue(_timerPending, NowInterval("timer", 300), ref _lastTimerAt, now, 0, 0, events);
-            _lastTodoGeneration = _todoGeneration();
+            DeliverDue(_normalPending, ref _lastNormalAt, now, _lastTodoGeneration, todoGen, events);
+            DeliverDue(_timerPending, ref _lastTimerAt, now, 0, 0, events);
+            _lastTodoGeneration = todoGen;
             return Task.FromResult(new PerceptionSourceResult { Events = events });
         } catch (OperationCanceledException) {
             throw;
@@ -77,11 +78,9 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         }
     }
 
-    private void PollNewEvents(DateTimeOffset now, List<PerceptionEvent> events) {
-        var all = _log.ReadAllEvents();
-        if (_cursor > all.Count) _cursor = all.Count;
-        for (var i = _cursor; i < all.Count; i++) {
-            var evt = all[i];
+    private void PollNewEvents(List<PerceptionEvent> events) {
+        var fresh = _log.ReadSince(_offset, out var nextOffset);
+        foreach (var evt in fresh) {
             var rule = _rules.Resolve(evt.Kind);
             if (!rule.Hint || !_rules.IsEnabled(rule)) continue;
             var level = _rules.ResolveDelivery(rule);
@@ -98,24 +97,21 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
                     break;
             }
         }
-        _cursor = all.Count;
+        _offset = nextOffset;
     }
 
     private void DeliverDue(
-        List<PendingEvent> pending, TimeSpan interval, ref DateTimeOffset lastAt, DateTimeOffset now,
+        List<PendingEvent> pending, ref DateTimeOffset lastAt, DateTimeOffset now,
         long lastTodoGen, long currentTodoGen, List<PerceptionEvent> events) {
         if (pending.Count == 0) return;
-        var due = now - lastAt >= eventIntervalOverride(pending[0].Level, interval)
-            || (currentTodoGen != lastTodoGen);
+        var interval = TimeSpan.FromSeconds(Math.Max(0, pending[0].Level.IntervalSeconds));
+        var due = now - lastAt >= interval || (currentTodoGen != lastTodoGen);
         if (!due) return;
         foreach (var item in pending)
             events.Add(ToPerception(item, PerceptionEventSeverity.MustNotify));
         pending.Clear();
         lastAt = now;
     }
-
-    private static TimeSpan eventIntervalOverride(RuntimeEventDeliveryLevel level, TimeSpan fallback) =>
-        level.IntervalSeconds > 0 ? TimeSpan.FromSeconds(level.IntervalSeconds) : fallback;
 
     private void FlushPendingAsMustDeliver(List<PerceptionEvent> events) {
         foreach (var item in _normalPending.Concat(_timerPending)) {
@@ -130,7 +126,9 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         if (_initialConflicts.Count == 0) return;
         var rule = _rules.Resolve("git_worktree_overlap");
         if (!rule.Bootstrap || !rule.Hint || !_rules.IsEnabled(rule)) return;
-        var xml = EnvironmentConflictFormatter.FormatBootstrap(_initialConflicts, 560);
+        // 卡片按全局单事件预算自适应截断（默认 MaxEventChars=240），不再为一张卡片抬高全局上限
+        var budget = Math.Clamp(FeatureFlagCatalog.GetInt("PerceptionSession.MaxEventChars") - 16, 120, 560);
+        var xml = EnvironmentConflictFormatter.FormatBootstrap(_initialConflicts, budget);
         if (xml.Length == 0) return;
         var signature = $"{_initialConflicts[0].CurrentBranch}|{_initialConflicts[0].OtherLabel}|{string.Join(",", _initialConflicts[0].Paths)}";
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(signature))).ToLowerInvariant()[..12];
@@ -164,15 +162,9 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         };
     }
 
-    private TimeSpan NowInterval(string levelName, int fallbackSeconds) {
-        if (_rules.DeliveryLevels.TryGetValue(levelName, out var level) && level.IntervalSeconds > 0)
-            return TimeSpan.FromSeconds(level.IntervalSeconds);
-        return TimeSpan.FromSeconds(fallbackSeconds);
-    }
-
-    private int SafeEventCount() {
+    private long SafeOffset() {
         try {
-            return _log.ReadAllEvents().Count;
+            return _log.CurrentByteLength();
         } catch (Exception ex) {
             Diag.WriteLine($"[PERCEPTION-ENV] read baseline failed: {ex.Message}");
             return 0;

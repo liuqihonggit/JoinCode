@@ -40,17 +40,16 @@ public sealed class EnvironmentInboxTests {
     }
 
     [Fact]
-    public void RuntimeEventRules_Default_ResolvesExpectedActionsAndRejectsInvalid() {
+    public void RuntimeEventRules_Default_ResolvesExpectedFlagsAndRejectsInvalid() {
         var overlap = RuntimeEventRules.Default.Resolve("git_worktree_overlap");
-        overlap.Action.Should().Be("notify_human");
         overlap.Email.Should().BeTrue();
         overlap.Hint.Should().BeTrue();
         overlap.Category.Should().Be("git");
         overlap.Delivery.Should().Be("normal");
         overlap.Bootstrap.Should().BeTrue();
-        RuntimeEventRules.Default.Resolve("git_branch").Action.Should().Be("inbox");
-        RuntimeEventRules.Default.Resolve("unknown_kind").Action.Should().Be("inbox");
-        RuntimeEventRules.Default.Categories.Should().ContainKeys("git", "file", "task", "time", "config", "ci", "system");
+        RuntimeEventRules.Default.Resolve("git_branch").Hint.Should().BeFalse();
+        RuntimeEventRules.Default.Resolve("unknown_kind").Hint.Should().BeFalse();
+        RuntimeEventRules.Default.Categories.Should().ContainKeys("git", "file", "system");
         RuntimeEventRules.Default.DeliveryLevels["urgent"].Cadence.Should().Be(RuntimeDeliveryCadence.EveryStep);
         RuntimeEventRules.Default.DeliveryLevels["normal"].IntervalSeconds.Should().Be(600);
         RuntimeEventRules.Default.DeliveryLevels["normal"].FlushOnEnd.Should().BeTrue();
@@ -68,13 +67,12 @@ public sealed class EnvironmentInboxTests {
               broken:
                 category: git
                 enabled: true
-                action: call_ai
-                hint: true
+                hint: maybe
                 email: false
                 delivery: urgent
             """;
         Action act = () => RuntimeEventRules.Parse(invalid, "test");
-        act.Should().Throw<InvalidOperationException>().WithMessage("*action*");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*hint*");
 
         var oldVersion = "version: 1\nrules: {}";
         Action oldAct = () => RuntimeEventRules.Parse(oldVersion, "test");
@@ -95,14 +93,12 @@ public sealed class EnvironmentInboxTests {
               git_worktree_overlap:
                 category: git
                 enabled: true
-                action: notify_human
                 hint: true
                 email: true
                 delivery: normal
               file_stale_write:
                 category: system
                 enabled: false
-                action: guard
                 hint: true
                 email: false
                 delivery: urgent
@@ -141,7 +137,6 @@ public sealed class EnvironmentInboxTests {
         };
 
         var routed = router.Route(evt);
-        routed.Action.Should().Be("notify_human");
         routed.Id.Should().NotBeEmpty();
         routed.Ts.Should().NotBeEmpty();
         fs.EnumerateFiles(Path.Combine("/env-router-test", "outbox"), "*.eml", SearchOption.TopDirectoryOnly)
@@ -168,7 +163,6 @@ public sealed class EnvironmentInboxTests {
             Kind = "git_worktree_overlap",
             Key = "repo",
             NewValue = "feature/x",
-            Action = "notify_human",
             Summary = "重叠 <2> 文件",
             Paths = ["a.cs", "b.cs"],
         });
@@ -180,38 +174,46 @@ public sealed class EnvironmentInboxTests {
         var xml = EnvironmentInboxFormatter.RenderXml(filtered);
         xml.Should().Contain("summary=\"重叠 &lt;2&gt; 文件\"");
         xml.Should().Contain("paths=\"a.cs,b.cs\"");
-        xml.Should().Contain("action=\"notify_human\"");
+        xml.Should().NotContain("action=");
     }
 
     [Fact]
-    public void HintPublisher_DeliversOnlyHintEvents_TruncatesAndAdvancesCursor() {
+    public void Inbox_MarkReadByKind_DoesNotClearOtherKinds() {
         var fs = new InMemoryFileSystem();
-        var stateDir = Path.Combine(Path.GetTempPath(), "env-hint-test");
-        var log = new EnvironmentEventLog(stateDir, fs);
+        var log = new EnvironmentEventLog("/env-kind-cursor-test", fs);
         log.Append(new EnvironmentEvent { Kind = "git_branch", Key = "repo", NewValue = "dev" });
-        log.Append(new EnvironmentEvent {
-            Kind = "git_worktree_overlap",
-            Key = "repo",
-            NewValue = "feature/x",
-            Summary = "main 与 feature/x 同时修改 <2> 个文件",
-            Paths = ["a.cs", "b.cs"],
-        });
-        var publisher = new EnvironmentHintPublisher(log, fs, RuntimeEventRules.Default, _ => { });
-        var mailbox = new FakeMailbox();
+        log.Append(new EnvironmentEvent { Kind = "git_worktree_overlap", Key = "repo", NewValue = "feature/x" });
+        log.Append(new EnvironmentEvent { Kind = "git_branch", Key = "repo", NewValue = "main" });
 
-        publisher.DeliverPending(mailbox, "session-1").Should().Be(1);
+        log.MarkRead("git_worktree_overlap");
 
-        mailbox.Items.Should().ContainSingle();
-        mailbox.Items[0].Should().StartWith("<environment_hint kind=\"git_worktree_overlap\" ignorable=\"true\">");
-        mailbox.Items[0].Should().Contain("&lt;2&gt;");
-        mailbox.Items[0].Should().Contain("可忽略");
-        publisher.DeliverPending(mailbox, "session-1").Should().Be(0, "游标推进后不重复投递");
+        log.ReadInbox(20, "git_worktree_overlap").Unread.Should().Be(0);
+        log.ReadInbox(20, "git_branch").Unread.Should().Be(2, "只标记指定类型，不影响其他类型未读");
+        var globalView = log.ReadInbox(20);
+        globalView.Unread.Should().Be(2);
+        globalView.Events.Should().OnlyContain(e => e.Kind == "git_branch");
 
-        var truncated = EnvironmentHintPublisher.FormatHint(
-            new EnvironmentEvent { Kind = "config_changed", Summary = new string('x', 100) }, 40);
-        truncated.Length.Should().BeLessThan(130);
-        truncated.Should().NotContain(new string('x', 100));
-        truncated.Should().Contain("…</environment_hint>");
+        log.MarkRead("git_branch");
+        log.ReadInbox(20).Unread.Should().Be(0, "全部类型标记后全局未读清零");
+    }
+
+    [Fact]
+    public void EventLog_ReadSince_ReadsOnlyAppendedBytes() {
+        var fs = new InMemoryFileSystem();
+        var log = new EnvironmentEventLog("/env-incremental-test", fs);
+        log.Append(new EnvironmentEvent { Id = "e1", Kind = "git_branch", Key = "repo", NewValue = "dev" });
+        log.Append(new EnvironmentEvent { Id = "e2", Kind = "git_commit", Key = "repo", NewValue = "aaa" });
+        var offset = log.CurrentByteLength();
+
+        var none = log.ReadSince(offset, out var sameOffset);
+        none.Should().BeEmpty();
+        sameOffset.Should().Be(offset);
+
+        log.Append(new EnvironmentEvent { Id = "e3", Kind = "git_branch", Key = "repo", NewValue = "main" });
+        var added = log.ReadSince(offset, out var nextOffset);
+        added.Should().ContainSingle().Which.Id.Should().Be("e3");
+        nextOffset.Should().BeGreaterThan(offset);
+        log.ReadSince(nextOffset, out _).Should().BeEmpty();
     }
 
     [Fact]
@@ -225,21 +227,9 @@ public sealed class EnvironmentInboxTests {
         var routed = router.ReportFileStaleWrite(Path.Combine(stateDir, "a.txt"), 2000, 1000);
 
         routed.Kind.Should().Be("file_stale_write");
-        routed.Action.Should().Be("guard");
         routed.Source.Should().Be("file");
         log.ReadInbox(20, "file_stale_write").Unread.Should().Be(1);
         fs.FileExists(Path.Combine(stateDir, "outbox")).Should().BeFalse("file_stale_write 不直接发邮件");
-    }
-
-    private sealed class FakeMailbox : ISteerInputMailbox {
-        public List<string> Items { get; } = [];
-        public void Enqueue(string sessionId, string text) => Items.Add(text);
-        public bool HasPending(string sessionId) => Items.Count > 0;
-        public IReadOnlyList<string> DrainAll(string sessionId) {
-            var copy = Items.ToList();
-            Items.Clear();
-            return copy;
-        }
     }
 
     [Fact]

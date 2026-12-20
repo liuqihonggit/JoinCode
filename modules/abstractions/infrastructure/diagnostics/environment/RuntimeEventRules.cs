@@ -53,9 +53,6 @@ public sealed record RuntimeEventRule {
     /// <summary>单条规则开关；false 时静默丢弃。</summary>
     public bool Enabled { get; init; } = true;
 
-    /// <summary>投递动作：inbox / hint / notify_human / guard。</summary>
-    public required string Action { get; init; }
-
     /// <summary>是否进入 AI 可忽略提示通道。</summary>
     public bool Hint { get; init; }
 
@@ -71,18 +68,13 @@ public sealed record RuntimeEventRule {
 
 /// <summary>
 /// 运行时环境事件路由规则 — <c>resources/config/runtime_events.yml</c> 唯一加载入口（DSG072/DSG073）。
-/// <para>严格校验 version=2、分类/等级引用、action 枚举与布尔字段；坏规则 fail-closed，未登记 kind 回退 inbox。</para>
+/// <para>严格校验 version=2、分类/等级引用与布尔字段；坏规则 fail-fast，未登记 kind 回退安静入收件箱。</para>
 /// </summary>
 public sealed class RuntimeEventRules {
     /// <summary>内嵌资源逻辑名。</summary>
     public const string ResourceName = "JoinCode.Infrastructure.runtime_events.yml";
 
-    /// <summary>默认动作。</summary>
-    public const string DefaultAction = "inbox";
-
     private static readonly Lazy<RuntimeEventRules> s_default = new(LoadDefault, LazyThreadSafetyMode.ExecutionAndPublication);
-    private static readonly FrozenSet<string> s_actions = new[] { "inbox", "hint", "notify_human", "guard" }
-        .ToFrozenSet(StringComparer.Ordinal);
     private static readonly FrozenDictionary<string, RuntimeDeliveryCadence> s_cadences =
         new Dictionary<string, RuntimeDeliveryCadence>(StringComparer.Ordinal) {
             ["every_step"] = RuntimeDeliveryCadence.EveryStep,
@@ -120,7 +112,6 @@ public sealed class RuntimeEventRules {
                 Kind = kind,
                 Category = "system",
                 Enabled = true,
-                Action = DefaultAction,
                 Hint = false,
                 Email = false,
                 Delivery = "urgent",
@@ -243,10 +234,7 @@ public sealed class RuntimeEventRules {
         IReadOnlyDictionary<string, RuntimeEventDeliveryLevel> levels) {
         if (node is not YamlMappingNode map)
             throw Fail(source, $"rules.{kind} 必须是映射");
-        EnsureOnlyKeys(map, ["category", "enabled", "action", "hint", "email", "delivery", "bootstrap"], source, $"rules.{kind}");
-        var action = RequireString(map, "action", source, $"rules.{kind}.action");
-        if (!s_actions.Contains(action))
-            throw Fail(source, $"rules.{kind}.action 非法 '{action}'（允许: inbox/hint/notify_human/guard）");
+        EnsureOnlyKeys(map, ["category", "enabled", "hint", "email", "delivery", "bootstrap"], source, $"rules.{kind}");
         var category = RequireString(map, "category", source, $"rules.{kind}.category");
         if (!categories.ContainsKey(category))
             throw Fail(source, $"rules.{kind}.category 引用了不存在的分类 '{category}'");
@@ -257,7 +245,6 @@ public sealed class RuntimeEventRules {
             Kind = kind,
             Category = category,
             Enabled = RequireBool(map, "enabled", source, $"rules.{kind}.enabled"),
-            Action = action,
             Hint = RequireBool(map, "hint", source, $"rules.{kind}.hint"),
             Email = RequireBool(map, "email", source, $"rules.{kind}.email"),
             Delivery = delivery,

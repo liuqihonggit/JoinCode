@@ -1,7 +1,7 @@
-# DSG072/DSG073 运行时环境感知与分级投递规则（唯一来源，内嵌到 Infrastructure）
+# DSG072/DSG073 运行时环境感知与分级投递规则（唯一来源，内嵌到 Infrastructure，改后需重新编译）
 # categories.enabled: 感知域总开关，false 则事件不落收件箱、不发邮件、不投递 AI
 # delivery: 1-紧急 every_step / 2-一般 todo_round_or_interval / 3-定时 timer；均可 flush_on_end
-# action: inbox（只记录） / hint（AI 可忽略提示） / notify_human（直接通知，不调用 AI） / guard（写前硬保护）
+# rules: hint=投递 AI 可忽略提示，email=直接通知人（不调用 AI）；未登记 kind 默认安静入收件箱
 version: 2
 
 categories:
@@ -11,18 +11,6 @@ categories:
   file:
     enabled: true
     label: "文件读写"
-  task:
-    enabled: true
-    label: "后台任务"
-  time:
-    enabled: true
-    label: "时间与长任务"
-  config:
-    enabled: true
-    label: "配置变化"
-  ci:
-    enabled: true
-    label: "CI 与 PR"
   system:
     enabled: true
     label: "系统兜底"
@@ -48,7 +36,6 @@ rules:
   git_worktree_overlap:
     category: git
     enabled: true
-    action: notify_human
     hint: true
     email: true
     delivery: normal
@@ -56,63 +43,18 @@ rules:
   file_stale_write:
     category: file
     enabled: true
-    action: guard
     hint: true
     email: false
     delivery: urgent
-  file_external_changed:
-    category: file
-    enabled: true
-    action: hint
-    hint: true
-    email: false
-    delivery: urgent
-  task_background_completed:
-    category: task
-    enabled: true
-    action: hint
-    hint: true
-    email: false
-    delivery: urgent
-  port_conflict:
-    category: system
-    enabled: true
-    action: notify_human
-    hint: true
-    email: true
-    delivery: urgent
-  config_changed:
-    category: config
-    enabled: true
-    action: hint
-    hint: true
-    email: false
-    delivery: timer
-  ci_run_completed:
-    category: ci
-    enabled: true
-    action: inbox
-    hint: false
-    email: false
-    delivery: timer
-  time_tick:
-    category: time
-    enabled: true
-    action: inbox
-    hint: false
-    email: false
-    delivery: timer
   git_branch:
     category: git
     enabled: true
-    action: inbox
     hint: false
     email: false
     delivery: timer
   git_commit:
     category: git
     enabled: true
-    action: inbox
     hint: false
     email: false
     delivery: timer

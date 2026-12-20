@@ -79,10 +79,25 @@ public sealed class EnvironmentPerceptionSourceTests {
 
     [Fact]
     public async Task TimerDelivery_WaitsForInterval() {
+        var timerRulesYaml = """
+            version: 2
+            categories:
+              config: {enabled: true, label: "配置变化"}
+              system: {enabled: true, label: "System"}
+            delivery:
+              timer: {label: "3-定时", cadence: timer, interval_seconds: 300, flush_on_end: true}
+            rules:
+              config_changed:
+                category: config
+                enabled: true
+                hint: true
+                email: false
+                delivery: timer
+            """;
+        var rules = Infrastructure.Diagnostics.RuntimeEventRules.Parse(timerRulesYaml, "test");
         var log = CreateLog(out _, "env-src-timer");
         var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
-        var source = new EnvironmentPerceptionSource(log, Infrastructure.Diagnostics.RuntimeEventRules.Default, [],
-            () => now, () => 0L);
+        var source = new EnvironmentPerceptionSource(log, rules, [], () => now, () => 0L);
         log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
             Id = "cfg-1", Kind = "config_changed", Key = "flags", Summary = "配置已变化"
         });
@@ -112,7 +127,6 @@ public sealed class EnvironmentPerceptionSourceTests {
               git_worktree_overlap:
                 category: git
                 enabled: true
-                action: notify_human
                 hint: true
                 email: true
                 delivery: normal
@@ -120,7 +134,6 @@ public sealed class EnvironmentPerceptionSourceTests {
               file_stale_write:
                 category: file
                 enabled: true
-                action: guard
                 hint: true
                 email: false
                 delivery: urgent

@@ -610,10 +610,12 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private static async Task AddEnvironmentPerceptionSourceAsync(List<IPerceptionSource> sourceList, CancellationToken cancellationToken) {
         if (!JccFeatureFlags.EnvironmentInboxEnabled) return;
         var rules = RuntimeEventRules.Default;
+        var cwd = SubAgentContext.GetEffectiveCwd();
+        // 只在查询边界做一次轻量环境快照比对（纯文件读取，不跑 git 进程）；重叠扫描由下方 fresh 探测负责
+        EnvironmentMonitor.Default.Observe(cwd, scanOverlap: false);
         var overlapRule = rules.Resolve("git_worktree_overlap");
         IReadOnlyList<EnvironmentConflict> conflicts = [];
         if (overlapRule.Bootstrap && overlapRule.Hint && rules.IsEnabled(overlapRule)) {
-            var cwd = SubAgentContext.GetEffectiveCwd();
             conflicts = await EnvironmentBootstrapProbe.ProbeAsync(cwd, cancellationToken).ConfigureAwait(false);
         }
         sourceList.Add(new EnvironmentPerceptionSource(EnvironmentEventLog.Default, rules, conflicts));

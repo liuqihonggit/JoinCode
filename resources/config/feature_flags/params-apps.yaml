@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/apps：80 项
+# parameters/apps：82 项
 schema_version: 1
 
 parameters:
@@ -11,6 +11,13 @@ parameters:
     fail_safe: true
     group: apps
     description: "jcc inbox 默认最多展示的未读环境事件数（DSG071）"
+  - key: EnvironmentInbox.MaxLogBytes
+    env: JCC_PARAM_ENVIRONMENT_INBOX_MAX_LOG_BYTES
+    type: long
+    default: 1048576
+    fail_safe: true
+    group: apps
+    description: "环境事件日志 env-events.jsonl 字节上限，超出后压缩保留最新一半（DSG071）"
   - key: RuntimeEvents.NotifyCooldownMinutes
     env: JCC_PARAM_RUNTIME_EVENTS_NOTIFY_COOLDOWN_MINUTES
     type: int
@@ -67,6 +74,13 @@ parameters:
     fail_safe: true
     group: apps
     description: "0 轮冲突探测超时降级预算（毫秒，DSG073）"
+  - key: RuntimeEvents.SmtpTimeoutMs
+    env: JCC_PARAM_RUNTIME_EVENTS_SMTP_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: apps
+    description: "运行时人工通知 SMTP 发信超时（毫秒，DSG072）"
   - key: BridgeEventConsumer.ToolResultSummaryLimit
     env: JCC_PARAM_BRIDGE_EVENT_CONSUMER_TOOL_RESULT_SUMMARY_LIMIT
     type: int

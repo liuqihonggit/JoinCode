@@ -34,11 +34,13 @@ public sealed class EnvironmentMonitor {
     public static EnvironmentMonitor Default => s_default.Value;
 
     /// <summary>观测当前工作目录（或指定目录）所属 git 仓库；首次只建基线，变化才记事件。</summary>
-    public void Observe(string? workingDirectory = null) {
+    /// <param name="workingDirectory">要观测的目录（为空取当前目录）。</param>
+    /// <param name="scanOverlap">是否顺带执行节流的跨分支/worktree 重叠扫描（查询边界已有 fresh 探测时可关闭）。</param>
+    public void Observe(string? workingDirectory = null, bool scanOverlap = true) {
         try {
             if (!FeatureFlagCatalog.GetBool("EnvironmentInbox")) return;
             var start = string.IsNullOrWhiteSpace(workingDirectory) ? _fs.GetCurrentDirectory() : workingDirectory;
-            var root = FindRepoRoot(start);
+            var root = GitRepoLocator.FindRoot(_fs, start);
             if (root is null) return;
             var current = CaptureSnapshot(root);
             if (current is null) return;
@@ -47,7 +49,7 @@ public sealed class EnvironmentMonitor {
             var previous = ReadSnapshot(snapshotPath);
             if (previous is null) {
                 WriteSnapshot(snapshotPath, current);
-                ScanOverlap(root);
+                if (scanOverlap) ScanOverlap(root);
                 return;
             }
             var changed = false;
@@ -74,7 +76,7 @@ public sealed class EnvironmentMonitor {
                 changed = true;
             }
             if (changed) WriteSnapshot(snapshotPath, current);
-            ScanOverlap(root);
+            if (scanOverlap) ScanOverlap(root);
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] observe failed: {ex.GetType().Name}: {ex.Message}");
         }
@@ -94,18 +96,6 @@ public sealed class EnvironmentMonitor {
             _router.Route(evt);
         else
             _log.Append(evt with { Ts = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture) });
-    }
-
-    private string? FindRepoRoot(string startDirectory) {
-        var current = startDirectory;
-        while (!string.IsNullOrWhiteSpace(current)) {
-            var gitPath = Path.Combine(current, ".git");
-            if (_fs.DirectoryExists(gitPath) || _fs.FileExists(gitPath)) return current;
-            var parent = Path.GetDirectoryName(current);
-            if (string.IsNullOrEmpty(parent) || string.Equals(parent, current, StringComparison.Ordinal)) break;
-            current = parent;
-        }
-        return null;
     }
 
     private GitEnvironmentSnapshot? CaptureSnapshot(string root) {
@@ -198,4 +188,25 @@ public sealed class EnvironmentMonitor {
     }
 
     private static string ShortSha(string value) => value.Length > 12 ? value[..12] : value;
+}
+
+/// <summary>git 仓库根定位（DSG071）— 环境观测、重叠检测与 0 轮探测共用的唯一实现。</summary>
+internal static class GitRepoLocator {
+    /// <summary>目录本身是否为仓库根（.git 为目录或 worktree 的 gitdir 文件）。</summary>
+    public static bool IsRepoRoot(IFileSystem fs, string directory) {
+        var gitPath = Path.Combine(directory, ".git");
+        return fs.DirectoryExists(gitPath) || fs.FileExists(gitPath);
+    }
+
+    /// <summary>从起始目录向上查找最近的 git 仓库根；找不到返回 null。</summary>
+    public static string? FindRoot(IFileSystem fs, string? startDirectory) {
+        var current = startDirectory;
+        while (!string.IsNullOrWhiteSpace(current)) {
+            if (IsRepoRoot(fs, current)) return current;
+            var parent = Path.GetDirectoryName(current);
+            if (string.IsNullOrEmpty(parent) || string.Equals(parent, current, StringComparison.Ordinal)) break;
+            current = parent;
+        }
+        return null;
+    }
 }

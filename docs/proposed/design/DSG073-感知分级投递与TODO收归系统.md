@@ -14,8 +14,8 @@
    - `2-一般`（`normal`）：每 `interval_seconds`（默认 600 秒）或 TODO 列表轮次更新时投递；
    - `3-定时`（`timer`）：每 `interval_seconds`（默认 300 秒）投递；
    - 三者都 `flush_on_end: true`：模型准备收尾（无工具调用）时强制把未投递项回灌为必达，要求处理完再结束（受 `PerceptionSession.MaxMustDeliverRounds` 上限保护）。
-4. **停用即静默**：分类 `enabled: false` 或规则 `enabled: false` 时，事件不落收件箱、不发邮件、不投递 AI；改 YAML 即生效，无需改代码。
-5. **零轮冲突只提示不代做**：初始化（首轮 LLM 调用前）fresh 检测一次 git 跨分支/worktree 重叠，输出结构化冲突卡与预设选项；破坏性命令只作为选项文本，不自动执行、不切分支、不 stash。
+4. **停用即静默**：分类 `enabled: false` 或规则 `enabled: false` 时，事件不落收件箱、不发邮件、不投递 AI；改 YAML 后重新编译即生效，无需改代码（YAML 为内嵌资源）。
+5. **零轮冲突只提示不代做**：初始化（首轮 LLM 调用前）fresh 检测一次 git 跨分支/worktree 重叠，输出结构化冲突卡与预设选项；破坏性命令只作为选项文本，不自动执行、不切分支、不 stash。冲突卡按 `PerceptionSession.MaxEventChars`（默认 240，不抬高全局上限）自适应截断，超长保留闭合标签。
 6. **TODO 单一真相源**：`todo_write/todo_list/todo_update` 收回宿主 `mode: host`，统一走 `ITodoService`；CLI 本地 JSON 实现已删除，CLI 只转发宿主；暴露通道仍由 `tool_exposure.yaml` 按 bot 配置（可 YAML 升 mcp）。
 7. **先真机后 PR**：每阶段单测 + 构建；关键链路临时仓库/真机进程验证；完成验收回填后提交并创建 PR。
 
@@ -23,7 +23,7 @@
 
 ### 1.1 零轮冲突（初始化即遇到其他分支修改同一文件）
 
-- 位置：`EnvironmentPerceptionSource` 在查询开始时先执行一次 `GitWorktreeOverlapDetector.DetectAsync`（fresh，不依赖节流/快照去重）；若存在重叠，在首轮 `PrepareTurn -> InjectPerceptionAsync` 注入 `<perception>`，早于模型第一次回复。
+- 位置：`QueryEngine` 装配环境感知源时（每个查询一次）先做一次轻量 `EnvironmentMonitor.Observe(cwd, scanOverlap: false)` 快照比对，再由 `EnvironmentBootstrapProbe` 执行一次 `GitWorktreeOverlapDetector.DetectAsync`（fresh，不依赖节流/快照去重；静态复用检测器、5 秒 TTL 缓存有界且同仓库并发共享在途探测、3 秒超时降级）；若存在重叠，在首轮 `PrepareTurn -> InjectPerceptionAsync` 注入 `<perception>`，早于模型第一次回复。工具调用入口不再触发环境观测/扫描。
 - 卡片内容：当前分支、对方分支/worktree、文件列表、是否真实合并冲突、建议预设项：
   - `inspect_diff`（推荐/只读）：给出 `git diff --stat <cur>...<other> -- <paths>`；
   - `inspect_conflict`（存在合并冲突时）：给出 `git merge-tree --write-tree --name-only <cur> <other>` 复查命令；
@@ -42,9 +42,9 @@
 
 `runtime_events.yml` 版本 2：
 
-- `categories`：`git` / `file` / `task` / `time` / `config` / `ci` / `system`，每项 `enabled` + `label`；可停用任一域。
+- `categories`：`git` / `file` / `system`，每项 `enabled` + `label`；可停用任一域（无生产者的预留分类已删除）。
 - `delivery`：`urgent` / `normal` / `timer`，声明 `label`、`cadence`、`interval_seconds`、`flush_on_end`。
-- `rules`：每个事件 kind 声明 `category`、`enabled`、`action`、`hint`、`email`、`delivery`、`bootstrap`。
+- `rules`：每个事件 kind 声明 `category`、`enabled`、`hint`、`email`、`delivery`、`bootstrap`；唯一行为语义为 `hint`（投递 AI）与 `email`（通知人），冗余的 `action` 字段已删除。默认仅保留 4 条实际事件规则（`git_worktree_overlap` / `file_stale_write` / `git_branch` / `git_commit`）。
 - 严格解析 fail-fast：未知分类/等级/cadence、缺字段、类型错误、重复键立即报错；测试锁定默认 YAML。
 
 ### 1.4 TODO 从 CLI 收回系统内部
@@ -68,18 +68,19 @@
 
 | 模块 | 变更 |
 |---|---|
-| `resources/config/runtime_events.yml` | v2：categories + delivery + rules(category/delivery/enabled/bootstrap) |
+| `resources/config/runtime_events.yml` | v2：categories(git/file/system) + delivery + rules(category/enabled/hint/email/delivery/bootstrap)；移除 action 与无生产者预留规则 |
 | `Infrastructure.Diagnostics/environment/RuntimeEventRules.cs` | 解析 v2；`Categories`/`DeliveryLevels`；`IsEnabled(kind)` |
-| `EnvironmentEventRouter.cs` | 分类/规则停用即丢弃（不落 inbox、不发通知） |
-| `EnvironmentHintPublisher.cs` | 兼容路径尊重停用与等级格式化 |
-| `GitWorktreeOverlapDetector.cs` | 新增 `DetectAsync` fresh 查询（不依赖节流/快照） |
-| `EnvironmentConflict.cs` | 冲突 DTO、预设命令/XML 格式化、0 轮探测 `EnvironmentBootstrapProbe`、`EnvironmentPerceptionSignals`（TODO 轮次 generation） |
-| `RuntimeEventSettings.cs` | 数值参数入口；新增 `BootstrapCacheTtl` / `BootstrapProbeTimeout`（`BootstrapCacheTtlMs`/`BootstrapProbeTimeoutMs`） |
+| `EnvironmentEventRouter.cs` | 尊重 `EnvironmentInbox` 总开关；分类/规则停用即丢弃（不落 inbox、不发通知） |
+| `EnvironmentHintPublisher.cs` | 已归档删除（QueryLoopMiddleware 调用点移除后无消费者） |
+| `GitWorktreeOverlapDetector.cs` | 新增 `DetectAsync` fresh 查询（不依赖节流/快照）；仓库根判断复用 `GitRepoLocator` |
+| `EnvironmentConflict.cs` | 冲突 DTO + 预设命令/XML 格式化；`EnvironmentBootstrapProbe` 静态复用检测器 + 有界缓存 + 在途去重 + 超时 |
+| `RuntimeEventSettings.cs` | 数值参数入口；新增 `BootstrapCacheTtl` / `BootstrapProbeTimeout` / `SmtpTimeout`（`BootstrapCacheTtlMs`/`BootstrapProbeTimeoutMs`/`SmtpTimeoutMs`） |
 | `AgentStateCommands.cs` / `AgentCommands.cs` | 删除 CLI 本地 todo 文件实现与分发，`local_count` 29→26 |
 | `TodoService.cs` / `TodoToolHandlers.cs` | TODO 读写先加载持久化状态；写成功通知 TODO 轮次 |
-| `Brain.Query/.../EnvironmentPerceptionSource.cs` | 系统感知源：0轮冲突、分级投递、游标、结束前 flush |
-| `QueryEngine.cs` / `PerceptionSession.cs` / `IPerceptionSource.cs` | 装配环境源；`IEndFlushPerceptionSource` 收尾前 flush |
+| `Brain.Query/.../EnvironmentPerceptionSource.cs` | 系统感知源：0轮冲突（按 `MaxEventChars` 自适应预算）、分级投递（间隔只取 YAML 等级声明）、字节偏移增量读取、结束前 flush |
+| `QueryEngine.cs` / `PerceptionSession.cs` / `IPerceptionSource.cs` | 查询边界轻量 `Observe(scanOverlap:false)` + 装配环境源；`IEndFlushPerceptionSource` 收尾前 flush |
 | `QueryLoopMiddleware.cs` | 移除旧邮箱 hint 注入，避免与系统感知重复 |
+| `EnvironmentInbox.cs` / `InboxCommand.cs` | 事件日志按 `EnvironmentInbox.MaxLogBytes` 压缩保留；`ReadSince` 增量读取；游标支持按 kind 标记已读（`--kind X --mark-read` 不清其他类型） |
 | `agent/node.yaml` + `TodoToolHandlers.cs` | TODO 三件套改 host；写成功发 TODO 轮次信号 |
 | `tool_exposure.yaml` 文档注释 | 给出 bot 级 `todo_*: mcp` 的 YAML 示例 |
 | 测试 | Infra/Utils：规则/投递/冲突探测；Brain.Other：感知源；CliNodes：tools 暴露契约与 TODO 升 mcp；Vault.Other：TodoService/TodoToolHandlers |

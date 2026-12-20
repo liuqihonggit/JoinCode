@@ -42,10 +42,10 @@ parameters:
   - key: PerceptionSession.MaxEventChars
     env: JCC_PARAM_PERCEPTION_SESSION_MAX_EVENT_CHARS
     type: int
-    default: 600
+    default: 240
     fail_safe: true
     group: cognition
-    description: "单条感知事件文本上限（字符；DSG073 需容纳 0 轮冲突预设卡）"
+    description: "单条感知事件文本上限（字符）"
   - key: PerceptionSession.MaxMustDeliverRounds
     env: JCC_PARAM_PERCEPTION_SESSION_MAX_MUST_DELIVER_ROUNDS
     type: int

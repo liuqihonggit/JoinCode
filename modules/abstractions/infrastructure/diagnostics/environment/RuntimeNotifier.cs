@@ -96,6 +96,7 @@ public sealed class RuntimeNotifier {
             using var client = new SmtpClient(_emailConfig.SmtpHost, _emailConfig.SmtpPort) {
                 EnableSsl = _emailConfig.UseSsl,
                 DeliveryMethod = SmtpDeliveryMethod.Network,
+                Timeout = (int)RuntimeEventSettings.SmtpTimeout.TotalMilliseconds,
             };
             if (!string.IsNullOrEmpty(_emailConfig.Username))
                 client.Credentials = new NetworkCredential(_emailConfig.Username, _emailConfig.Password);

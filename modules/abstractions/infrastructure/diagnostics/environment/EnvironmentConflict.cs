@@ -75,7 +75,12 @@ public static class EnvironmentConflictFormatter {
 /// <para>5 秒同仓库结果缓存，避免同一轮多个子代理重复跑 git；超时/失败降级为空，不影响主流程。</para>
 /// </summary>
 public static class EnvironmentBootstrapProbe {
+    private const int MaxCacheEntries = 32;
+    private static readonly Lazy<GitWorktreeOverlapDetector> s_detector =
+        new(GitWorktreeOverlapDetector.CreateDefault, LazyThreadSafetyMode.ExecutionAndPublication);
     private static readonly ConcurrentDictionary<string, (DateTimeOffset At, IReadOnlyList<EnvironmentConflict> Items)> s_cache =
+        new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, Lazy<Task<IReadOnlyList<EnvironmentConflict>>>> s_inflight =
         new(StringComparer.OrdinalIgnoreCase);
     private static TimeSpan CacheTtl => RuntimeEventSettings.BootstrapCacheTtl;
     private static TimeSpan ProbeTimeout => RuntimeEventSettings.BootstrapProbeTimeout;
@@ -85,37 +90,53 @@ public static class EnvironmentBootstrapProbe {
         string? workingDirectory = null, CancellationToken cancellationToken = default) {
         var fs = FileSystemFactory.Create();
         var start = string.IsNullOrWhiteSpace(workingDirectory) ? fs.GetCurrentDirectory() : workingDirectory;
-        var root = FindRepoRoot(fs, start);
+        var root = GitRepoLocator.FindRoot(fs, start);
         if (root is null) return [];
         var now = DateTimeOffset.UtcNow;
         if (s_cache.TryGetValue(root, out var cached) && now - cached.At < CacheTtl)
             return cached.Items;
+        // 同一仓库并发查询共享一次在途探测，避免同时拉起多份 git 进程
+        var lazy = s_inflight.GetOrAdd(root, static key => new Lazy<Task<IReadOnlyList<EnvironmentConflict>>>(
+            () => ProbeCoreAsync(key), LazyThreadSafetyMode.ExecutionAndPublication));
         try {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(ProbeTimeout);
-            var conflicts = await GitWorktreeOverlapDetector.CreateDefault()
-                .DetectAsync(root, timeout.Token).ConfigureAwait(false);
-            s_cache[root] = (now, conflicts);
-            return conflicts;
+            return await lazy.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
             Diag.WriteLine("[RUNTIME-BOOTSTRAP] probe timeout");
             return [];
         } catch (Exception ex) {
             Diag.WriteLine($"[RUNTIME-BOOTSTRAP] probe failed: {ex.GetType().Name}: {ex.Message}");
             return [];
+        } finally {
+            if (lazy.IsValueCreated && lazy.Value.IsCompleted)
+                s_inflight.TryRemove(new KeyValuePair<string, Lazy<Task<IReadOnlyList<EnvironmentConflict>>>>(root, lazy));
         }
     }
 
-    private static string? FindRepoRoot(IFileSystem fs, string startDirectory) {
-        var current = startDirectory;
-        while (!string.IsNullOrWhiteSpace(current)) {
-            var gitPath = Path.Combine(current, ".git");
-            if (fs.DirectoryExists(gitPath) || fs.FileExists(gitPath)) return current;
-            var parent = Path.GetDirectoryName(current);
-            if (string.IsNullOrEmpty(parent) || string.Equals(parent, current, StringComparison.Ordinal)) break;
-            current = parent;
+    private static async Task<IReadOnlyList<EnvironmentConflict>> ProbeCoreAsync(string root) {
+        using var timeout = new CancellationTokenSource(ProbeTimeout);
+        var conflicts = await s_detector.Value.DetectAsync(root, timeout.Token).ConfigureAwait(false);
+        var now = DateTimeOffset.UtcNow;
+        s_cache[root] = (now, conflicts);
+        PruneCache(now);
+        return conflicts;
+    }
+
+    private static void PruneCache(DateTimeOffset now) {
+        foreach (var pair in s_cache) {
+            if (now - pair.Value.At >= CacheTtl)
+                s_cache.TryRemove(pair.Key, out _);
         }
-        return null;
+        while (s_cache.Count > MaxCacheEntries) {
+            var oldestKey = string.Empty;
+            var oldestAt = DateTimeOffset.MaxValue;
+            foreach (var pair in s_cache) {
+                if (pair.Value.At < oldestAt) {
+                    oldestAt = pair.Value.At;
+                    oldestKey = pair.Key;
+                }
+            }
+            if (oldestKey.Length == 0 || !s_cache.TryRemove(oldestKey, out _)) break;
+        }
     }
 }
 

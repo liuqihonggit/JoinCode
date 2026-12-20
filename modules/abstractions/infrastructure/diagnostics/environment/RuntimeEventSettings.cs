@@ -25,4 +25,8 @@ public static class RuntimeEventSettings {
 
     /// <summary>0 轮冲突探测超时降级预算。</summary>
     public static TimeSpan BootstrapProbeTimeout => FeatureFlagCatalog.GetTimeSpan("RuntimeEvents.BootstrapProbeTimeoutMs");
+
+    /// <summary>SMTP 发信超时上限（避免邮件服务器不可达时阻塞调用方）。</summary>
+    public static TimeSpan SmtpTimeout => TimeSpan.FromMilliseconds(
+        Math.Clamp(FeatureFlagCatalog.GetLong("RuntimeEvents.SmtpTimeoutMs"), 1000, 120000));
 }

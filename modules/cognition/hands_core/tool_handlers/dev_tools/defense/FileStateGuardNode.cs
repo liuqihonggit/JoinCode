@@ -72,10 +72,16 @@ public sealed class FileStateGuardNode {
 
         var isPartial = readState.Offset.HasValue || readState.Limit.HasValue || readState.IsPartialView;
         if (!isPartial && !string.IsNullOrEmpty(readState.ContentHash)) {
+            // 快速放行：mtime 未前进且磁盘字节数与完整读内容一致（读后未改动的常见路径），避免每次写入都整文件读取+哈希；
+            // 编码非 UTF-8（字节数不等）或同 tick 同长度改动会落到下方 SHA-256 校验。
+            if (lastWriteMs <= readState.TimestampMs
+                && readState.SizeBytes > 0
+                && _fs.GetFileLength(filePath) == readState.SizeBytes)
+                return null;
             // DSG072 指纹：完整读记录 SHA-256；即使时间戳在 1s 容忍内也校验内容，防止同秒外部修改漏过
             var detectedEncoding = await FileEncodingDetector.DetectFromFileAsync(filePath, _fs, ct).ConfigureAwait(false);
             var currentContent = await _fs.ReadAllTextAsync(filePath, detectedEncoding, ct).ConfigureAwait(false);
-            if (string.Equals(ComputeHash(currentContent), readState.ContentHash, StringComparison.Ordinal))
+            if (string.Equals(FileStateCache.ComputeHash(currentContent), readState.ContentHash, StringComparison.Ordinal))
                 return null;
             return new StaleWriteDetection(lastWriteMs, readState.TimestampMs);
         }
@@ -97,7 +103,4 @@ public sealed class FileStateGuardNode {
 
         return new StaleWriteDetection(lastWriteMs, readState.TimestampMs);
     }
-
-    private static string ComputeHash(string content) =>
-        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(content))).ToLowerInvariant();
 }

@@ -606,20 +606,24 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         return new PerceptionSession(sourceList, hasBackgroundDigest, MarkerPresent);
     }
 
-    /// <summary>装配系统环境感知源：0 轮 fresh 冲突引导 + YAML 分级投递（DSG073，覆盖主代理与子代理）。</summary>
-    private static async Task AddEnvironmentPerceptionSourceAsync(List<IPerceptionSource> sourceList, CancellationToken cancellationToken) {
-        if (!JccFeatureFlags.EnvironmentInboxEnabled) return;
+    /// <summary>装配系统环境感知源：第 0 轮环境捕获 + 每次 ReAct 步首快照观测 + YAML 触发原语状态机投递（DSG073/DSG074）。</summary>
+    private static Task AddEnvironmentPerceptionSourceAsync(List<IPerceptionSource> sourceList, CancellationToken cancellationToken) {
+        if (!JccFeatureFlags.EnvironmentInboxEnabled) return Task.CompletedTask;
         var rules = RuntimeEventRules.Default;
         var cwd = SubAgentContext.GetEffectiveCwd();
-        // 只在查询边界做一次轻量环境快照比对（纯文件读取，不跑 git 进程）；重叠扫描由下方 fresh 探测负责
-        EnvironmentMonitor.Default.Observe(cwd, scanOverlap: false);
         var overlapRule = rules.Resolve("git_worktree_overlap");
-        IReadOnlyList<EnvironmentConflict> conflicts = [];
+        Func<CancellationToken, Task<IReadOnlyList<EnvironmentConflict>>>? roundZeroProbe = null;
         if (overlapRule.Bootstrap && overlapRule.Hint && rules.IsEnabled(overlapRule)) {
-            conflicts = await EnvironmentBootstrapProbe.ProbeAsync(cwd, cancellationToken).ConfigureAwait(false);
+            roundZeroProbe = ct => EnvironmentBootstrapProbe.ProbeAsync(cwd, ct);
         }
-        sourceList.Add(new EnvironmentPerceptionSource(EnvironmentEventLog.Default, rules, conflicts));
-        Diag.WriteLine($"[PERCEPTION-ENV] wired bootstrap_conflicts={conflicts.Count} rules=enabled");
+        // 0 轮捕获（Observe 快照 + fresh 冲突探测）在源首次 Collect 内由 round_zero 触发原语执行；
+        // 之后每次 ReAct 迭代步首 Observe 轻量快照，让 ReAct 期间的 commit/分支变化驱动 every_commit 原语
+        sourceList.Add(new EnvironmentPerceptionSource(
+            EnvironmentEventLog.Default, rules,
+            workingDirectory: cwd,
+            roundZeroProbe: roundZeroProbe));
+        Diag.WriteLine($"[PERCEPTION-ENV] wired round0_probe={roundZeroProbe is not null} observe_per_step=true rules=enabled");
+        return Task.CompletedTask;
     }
 
     /// <summary>装配看门狗投影源：优先复用宿主级常驻监控（ADR 0227），未注册时回退本地实例（独立宿主/测试）。</summary>

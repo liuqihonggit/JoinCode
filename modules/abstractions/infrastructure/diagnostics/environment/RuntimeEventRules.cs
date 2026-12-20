@@ -2,6 +2,9 @@ namespace Infrastructure.Diagnostics;
 
 /// <summary>推荐投递触发原语（DSG074）— 可组合；每个原语对应状态机的一条显式守卫转换。</summary>
 public enum RuntimeDeliveryTrigger {
+    /// <summary>第 0 轮初始环境捕获（查询首轮收集前：Git 快照/冲突探测结果经状态机投递）。</summary>
+    RoundZero,
+
     /// <summary>每个迭代步立即投递（不可与其他 trigger 组合）。</summary>
     EveryStep,
 
@@ -94,6 +97,7 @@ public sealed class RuntimeEventRules {
     private static readonly Lazy<RuntimeEventRules> s_default = new(LoadDefault, LazyThreadSafetyMode.ExecutionAndPublication);
     private static readonly FrozenDictionary<string, RuntimeDeliveryTrigger> s_triggers =
         new Dictionary<string, RuntimeDeliveryTrigger>(StringComparer.Ordinal) {
+            ["round_zero"] = RuntimeDeliveryTrigger.RoundZero,
             ["every_step"] = RuntimeDeliveryTrigger.EveryStep,
             ["round"] = RuntimeDeliveryTrigger.Round,
             ["every_commit"] = RuntimeDeliveryTrigger.EveryCommit,
@@ -238,7 +242,7 @@ public sealed class RuntimeEventRules {
         var seen = new HashSet<RuntimeDeliveryTrigger>();
         foreach (var item in raw) {
             if (!s_triggers.TryGetValue(item, out var trigger))
-                throw Fail(source, $"delivery.{name}.triggers 含非法原语 '{item}'（允许: every_step/round/every_commit/interval/timer）");
+                throw Fail(source, $"delivery.{name}.triggers 含非法原语 '{item}'（允许: round_zero/every_step/round/every_commit/interval/timer）");
             if (!seen.Add(trigger))
                 throw Fail(source, $"delivery.{name}.triggers 含重复原语 '{item}'");
             triggers.Add(trigger);

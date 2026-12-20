@@ -14,8 +14,11 @@ public enum EnvironmentDeliveryState {
 
 /// <summary>推荐投递状态机事件（DSG074）— 除入队/输出外的每个事件对应一个触发原语。</summary>
 public enum EnvironmentDeliveryEvent {
-    /// <summary>新事件入队。</summary>
+    /// <summary>新推荐项入队。</summary>
     Enqueue,
+
+    /// <summary>第 0 轮初始环境捕获（round_zero）。</summary>
+    RoundZeroTick,
 
     /// <summary>每个迭代步（every_step）。</summary>
     StepTick,
@@ -42,6 +45,21 @@ public enum EnvironmentDeliveryEvent {
     Drain,
 }
 
+/// <summary>待投递推荐项（DSG074）— 普通环境事件渲染为提示代码块，0 轮冲突卡直接携带预渲染文本。</summary>
+public sealed record EnvironmentDeliveryItem {
+    /// <summary>稳定事件 ID（注入去重与压缩标记用）。</summary>
+    public string EventId { get; init; } = string.Empty;
+
+    /// <summary>事件类型（git_commit 等，用于触发判定与诊断）。</summary>
+    public string Kind { get; init; } = string.Empty;
+
+    /// <summary>普通环境事件（与 RawText 二选一）。</summary>
+    public EnvironmentEvent? Event { get; init; }
+
+    /// <summary>预渲染文本（0 轮冲突引导卡，与 Event 二选一）。</summary>
+    public string? RawText { get; init; }
+}
+
 /// <summary>推荐投递状态机上下文（DSG074）。</summary>
 public sealed class EnvironmentDeliveryContext : FsmContext {
     /// <summary>创建上下文。</summary>
@@ -59,17 +77,20 @@ public sealed class EnvironmentDeliveryContext : FsmContext {
     /// <summary>上次实际投递时刻（间隔/定时触发基准）。</summary>
     public DateTimeOffset LastDeliveredAt { get; set; }
 
+    /// <summary>本步是否处于第 0 轮初始环境捕获。</summary>
+    public bool RoundZero { get; set; }
+
     /// <summary>本步是否发生轮次推进。</summary>
     public bool RoundAdvanced { get; set; }
 
     /// <summary>本步是否发现新的 git commit 事件。</summary>
     public bool CommitArrived { get; set; }
 
-    /// <summary>本次入队的事件（动作读取后清空）。</summary>
-    public EnvironmentEvent? Incoming { get; set; }
+    /// <summary>本次入队的推荐项（动作读取后清空）。</summary>
+    public EnvironmentDeliveryItem? Incoming { get; set; }
 
     /// <summary>待投递队列（FIFO）。</summary>
-    public List<EnvironmentEvent> Pending { get; } = [];
+    public List<EnvironmentDeliveryItem> Pending { get; } = [];
 
     /// <summary>距上次投递的时长。</summary>
     public TimeSpan Elapsed => Now - LastDeliveredAt;
@@ -77,12 +98,13 @@ public sealed class EnvironmentDeliveryContext : FsmContext {
 
 /// <summary>
 /// 推荐（AI 提示）投递状态机（DSG074）— 每个 delivery 策略一个实例。
-/// <para>状态 Idle→Holding→Ready→Idle；触发原语（every_step/round/every_commit/interval/timer）各自是一条带守卫的显式转换，
+/// <para>状态 Idle→Holding→Ready→Idle；触发原语（round_zero/every_step/round/every_commit/interval/timer）各自是一条带守卫的显式转换，
 /// 新增触发方式只需加枚举值 + 一条 [Transition]/[Guard] + 源侧事实，不再修改混合 OR 表达式。</para>
 /// </summary>
 [FsmStateMachine(typeof(EnvironmentDeliveryState), typeof(EnvironmentDeliveryEvent), EnvironmentDeliveryState.Idle)]
 [Transition(EnvironmentDeliveryState.Idle, EnvironmentDeliveryEvent.Enqueue, EnvironmentDeliveryState.Holding)]
 [Transition(EnvironmentDeliveryState.Holding, EnvironmentDeliveryEvent.Enqueue, EnvironmentDeliveryState.Holding)]
+[Transition(EnvironmentDeliveryState.Holding, EnvironmentDeliveryEvent.RoundZeroTick, EnvironmentDeliveryState.Ready)]
 [Transition(EnvironmentDeliveryState.Holding, EnvironmentDeliveryEvent.StepTick, EnvironmentDeliveryState.Ready)]
 [Transition(EnvironmentDeliveryState.Holding, EnvironmentDeliveryEvent.RoundTick, EnvironmentDeliveryState.Ready)]
 [Transition(EnvironmentDeliveryState.Holding, EnvironmentDeliveryEvent.CommitTick, EnvironmentDeliveryState.Ready)]
@@ -116,30 +138,32 @@ public sealed partial class EnvironmentDeliveryMachine {
     /// <summary>当前状态。</summary>
     public EnvironmentDeliveryState State => _fsm.CurrentState;
 
-    /// <summary>排队等待投递的事件数。</summary>
+    /// <summary>排队等待投递的推荐项数。</summary>
     public int PendingCount => _ctx.Pending.Count;
 
-    /// <summary>把一条事件加入当前策略的待投递队列。</summary>
-    public void Enqueue(EnvironmentEvent evt, DateTimeOffset now) {
-        ArgumentNullException.ThrowIfNull(evt);
+    /// <summary>把一条推荐项加入当前策略的待投递队列。</summary>
+    public void Enqueue(EnvironmentDeliveryItem item, DateTimeOffset now) {
+        ArgumentNullException.ThrowIfNull(item);
         _ctx.Now = now;
-        _ctx.Incoming = evt;
+        _ctx.Incoming = item;
         _fsm.Trigger(EnvironmentDeliveryEvent.Enqueue, _ctx);
         _ctx.Incoming = null;
     }
 
     /// <summary>
-    /// 推进一帧：按本步事实触发对应原语；命中守卫后输出全部排队事件（FIFO）并回到 Idle。
+    /// 推进一帧：按本步事实触发对应原语；命中守卫后输出全部排队项（FIFO）并回到 Idle。
     /// <para>flush=true 时按策略 FlushOnEnd 选择 Flush（投递）或 Discard（静默丢弃）。</para>
     /// </summary>
-    public IReadOnlyList<EnvironmentEvent> Tick(
-        DateTimeOffset now, bool roundAdvanced, bool commitArrived, bool flush) {
+    public IReadOnlyList<EnvironmentDeliveryItem> Tick(
+        DateTimeOffset now, bool roundAdvanced, bool commitArrived, bool roundZero, bool flush) {
         _ctx.Now = now;
         _ctx.RoundAdvanced = roundAdvanced;
         _ctx.CommitArrived = commitArrived;
+        _ctx.RoundZero = roundZero;
         if (flush) {
             _fsm.Trigger(_policy.FlushOnEnd ? EnvironmentDeliveryEvent.Flush : EnvironmentDeliveryEvent.Discard, _ctx);
         } else {
+            _fsm.Trigger(EnvironmentDeliveryEvent.RoundZeroTick, _ctx);
             _fsm.Trigger(EnvironmentDeliveryEvent.StepTick, _ctx);
             _fsm.Trigger(EnvironmentDeliveryEvent.RoundTick, _ctx);
             _fsm.Trigger(EnvironmentDeliveryEvent.CommitTick, _ctx);
@@ -155,6 +179,12 @@ public sealed partial class EnvironmentDeliveryMachine {
 
     private static EnvironmentDeliveryContext RequireContext(FsmContext? ctx) =>
         ctx as EnvironmentDeliveryContext ?? throw new InvalidOperationException("[RUNTIME-EVENTS] 投递状态机上下文类型不匹配");
+
+    [Guard(EnvironmentDeliveryState.Holding, EnvironmentDeliveryEvent.RoundZeroTick)]
+    private static bool GuardRoundZero(FsmContext? ctx) {
+        var c = RequireContext(ctx);
+        return c.Policy.HasTrigger(RuntimeDeliveryTrigger.RoundZero) && c.RoundZero;
+    }
 
     [Guard(EnvironmentDeliveryState.Holding, EnvironmentDeliveryEvent.StepTick)]
     private static bool GuardEveryStep(FsmContext? ctx) =>

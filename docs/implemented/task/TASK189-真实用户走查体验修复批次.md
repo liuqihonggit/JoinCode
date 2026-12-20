@@ -1167,3 +1167,26 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - `timer` 触发目前由查询迭代步进时钟评估（与旧行为一致），尚未接后台独立调度器；状态机转换表已独立出 `TimerTick`，后续接调度 tick 只需驱动该事件。
 - 默认 `normal` 新增 `every_commit` 触发：已有待投递推荐时，新 `git_commit` 事件会让其提前到当前步投递（逐 commit 语义），其余默认行为与 DSG073 一致。
 - 设计文档见 `docs/proposed/design/DSG074-环境推荐与通知状态机.md`。
+
+## 29. 状态机全链路接线：ReAct 每步观测与 0 轮环境捕获（2026-12-21 DSG074 续）
+
+### 29.1 问题清单（209–210）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 209 | 状态机虽已接入 `QueryEngine -> PerceptionSession` 每步收集，但 `every_commit` 原语在 ReAct 期间没有事实来源：`EnvironmentMonitor.Observe` 只在查询创建前与 `jcc inbox` 调用（审计整改时为避免工具热路径阻塞移除了工具入口的 Observe），LLM 在 ReAct 中执行 `git commit` 不会被检测，下一轮收集 `commitArrived` 恒为 false | `EnvironmentPerceptionSource.CollectAsync` 每个 ReAct 迭代步首调用 `EnvironmentMonitor.Default.Observe(workingDirectory, scanOverlap:false)`（纯 .git 文件读取，不跑 git 进程），同一步 `PollNewEvents` 即可读到新 `git_commit` 事件并置 `commitArrived=true` 驱动 `CommitTick`；源构造新增 `workingDirectory`/`roundZeroProbe`/`observe` 注入点 |
+| 210 | 0 轮环境捕获（`Observe` + `EnvironmentBootstrapProbe` fresh 冲突探测 + 冲突卡注入）分散在 `QueryEngine` 循环外预探测与 `EnvironmentPerceptionSource.AddBootstrap` 直塞 events 的特例，未经过状态机与 delivery 策略 | 新增触发原语 `round_zero`（`RuntimeDeliveryTrigger.RoundZero` + 状态机 `RoundZeroTick` 转换/守卫）；首次 `CollectAsync` 执行 `CaptureRoundZeroAsync`（注入的 Probe 委托）→ 冲突卡作为 `EnvironmentDeliveryItem.RawText` 入队 → 以 `roundZero:true` 驱动状态机投递（默认 `normal.triggers` 含 `round_zero`）；`QueryEngine` 不再在循环外预探测，只传 `workingDirectory` 与 `roundZeroProbe` |
+
+### 29.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| ReAct 每步观测驱动 every_commit | `EnvironmentPerceptionSource.CollectAsync` / `EnvironmentMonitor.Observe` | ✅ | `Build-AllDomains.ps1 -Changed -Since main` → `通过：239 个项目，用时 00:51.50`；`Brain.Other.Tests` `EnvironmentPerceptionSource` 8/8（新增 `ReactObserve...`/`RoundZeroCapture...` 通过——首轮观测后写入新 commit 事件，下一步收集同一 Collect 内触发 every_commit 并投递排队推荐） |
+| round_zero 第 0 轮环境捕获入状态机 | `RuntimeEventRules` / `EnvironmentDeliveryMachine` / `QueryEngine` | ✅ | `Infra.Utils.Tests` 591/591（`EnvironmentInbox+Overlap+StateMachine` 18/18，含新增 `DeliveryMachine_RoundZero_DeliversCapturedEnvironmentOnlyOnFirstRound`）；`EnvironmentPerceptionSourceTests.RoundZeroCapture_AndPerStepObserve_AreWiredThroughStateMachine` 验证首轮捕获只探测一次、冲突卡经 round_zero 投递、之后每步 Observe 仍执行 |
+| 静态门禁 | 常量/参数/锁/参考页/换行 | ✅ | `Verify-ConstClassification.py` / `Verify-FeatureFlagCatalog.py` / `Verify-LineEndings.py` / `Verify-NoLockPrimitives.py` / `Sync-OrgReferenceDocs.py --check` 全部通过；隔离 appdata 真机 `jcc inbox --limit 3 --format text` 正常加载 v3 规则（exit=0） |
+
+### 29.3 残余与说明
+
+- ReAct 期间的 commit/分支检测精度取决于每步 Observe 的文件快照比对（读取 `.git/HEAD`、分支 ref 与快照 JSON），不执行 `git` 进程；非 commit 类环境变化仍依赖事件日志既有生产者。
+- 系统提示词中的 `EnvironmentSection` 静态环境块（日期/工作目录/是否 Git/平台/编码/开发工具）仍由提示词构建器渲染，不进入感知队列；进入状态机的是会变化的运行时环境捕获（Git 快照与冲突探测推荐）。
+- `round` 原语仍指 TODO 轮次推进（`TodoToolHandlers` 写/改触发 `NotifyTodoRound`），`every_step` 为每个 ReAct 迭代步；`round_zero` 为第 0 轮环境捕获。

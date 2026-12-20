@@ -155,6 +155,74 @@ public sealed class EnvironmentPerceptionSourceTests {
     }
 
     [Fact]
+    public async Task RoundZeroCapture_AndPerStepObserve_AreWiredThroughStateMachine() {
+        var log = CreateLog(out _, "env-src-round0-wiring");
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var observes = 0;
+        var probes = 0;
+        var source = new EnvironmentPerceptionSource(
+            log, Infrastructure.Diagnostics.RuntimeEventRules.Default,
+            initialConflicts: null, clock: () => now, todoGeneration: () => 0L,
+            workingDirectory: "/fake/repo",
+            roundZeroProbe: _ => {
+                probes++;
+                return Task.FromResult<IReadOnlyList<Infrastructure.Diagnostics.EnvironmentConflict>>([SampleConflict()]);
+            },
+            observe: _ => observes++);
+
+        var first = await source.CollectAsync();
+
+        first.Events.Should().ContainSingle(evt => evt.Severity == PerceptionEventSeverity.MustNotify
+            && evt.Text.Contains("<bootstrap_conflict", StringComparison.Ordinal), "0 轮捕获经 round_zero 触发原语投递");
+        observes.Should().Be(1);
+        probes.Should().Be(1);
+
+        (await source.CollectAsync()).Events.Should().BeEmpty();
+        observes.Should().Be(2, "每次 ReAct 迭代步首都会做一次轻量快照观测");
+        probes.Should().Be(1, "第 0 轮环境捕获只执行一次");
+    }
+
+    [Fact]
+    public async Task ReActObserve_DetectsNewCommitInSameCollect_AndFiresEveryCommitTrigger() {
+        var rulesYaml = """
+            version: 3
+            categories:
+              git: {enabled: true, label: "Git"}
+            delivery:
+              on_commit: {label: "提交触发", triggers: [every_commit], flush_on_end: false}
+            rules:
+              git_worktree_overlap:
+                category: git
+                enabled: true
+                hint: true
+                email: false
+                delivery: on_commit
+            """;
+        var rules = Infrastructure.Diagnostics.RuntimeEventRules.Parse(rulesYaml, "test");
+        var log = CreateLog(out _, "env-src-react-commit");
+        var now = DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var observeCalls = 0;
+        var source = new EnvironmentPerceptionSource(
+            log, rules, initialConflicts: [], clock: () => now, todoGeneration: () => 0L,
+            workingDirectory: "/fake/repo",
+            observe: _ => {
+                observeCalls++;
+                log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+                    Id = $"commit-react-{observeCalls}", Kind = "git_commit", Key = "repo", NewValue = "abc123"
+                });
+            });
+        (await source.CollectAsync()).Events.Should().BeEmpty("首轮观测只写 commit 事件，无待投递推荐");
+
+        log.Append(new Infrastructure.Diagnostics.EnvironmentEvent {
+            Id = "ov-react-1", Kind = "git_worktree_overlap", Key = "repo", NewValue = "feature/x", Summary = "ReAct 期间的重叠"
+        });
+        var delivered = await source.CollectAsync();
+
+        delivered.Events.Should().ContainSingle(evt => evt.Text.Contains("ReAct 期间的重叠", StringComparison.Ordinal),
+            "下一步 ReAct 的 Observe 检测到新 commit 后，同一收集步内触发 every_commit 投递排队推荐");
+    }
+
+    [Fact]
     public async Task CommitTrigger_DeliversPendingHints_OnNewCommitEvent() {
         var rulesYaml = """
             version: 3

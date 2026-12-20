@@ -1,6 +1,7 @@
 # DSG072/DSG073/DSG074 运行时环境感知与推荐投递规则（唯一来源，内嵌到 Infrastructure，改后需重新编译）
 # categories.enabled: 感知域总开关，false 则事件不落收件箱、不发邮件、不投递 AI
 # delivery: 每个等级声明提示（推荐）投递的触发原语 triggers（可组合）：
+#   round_zero=第0轮初始环境捕获（首次收集前 Git 快照/冲突探测）
 #   every_step=每个迭代步立即（不可与其他组合） / round=轮次推进 / every_commit=每次检测到新 commit
 #   interval=固定间隔（interval_seconds，600=10分钟） / timer=定时器周期（timer_seconds）
 #   flush_on_end=查询收尾时是否投递未发送队列（false 则丢弃）
@@ -25,7 +26,7 @@ delivery:
     flush_on_end: true
   normal:
     label: "2-一般"
-    triggers: [round, every_commit, interval]
+    triggers: [round_zero, round, every_commit, interval]
     interval_seconds: 600
     flush_on_end: true
   timer:

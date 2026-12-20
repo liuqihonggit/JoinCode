@@ -54,6 +54,7 @@ public sealed class EnvironmentInboxTests {
         urgent.HasTrigger(RuntimeDeliveryTrigger.EveryStep).Should().BeTrue();
         urgent.Triggers.Should().ContainSingle();
         var normal = RuntimeEventRules.Default.DeliveryLevels["normal"];
+        normal.HasTrigger(RuntimeDeliveryTrigger.RoundZero).Should().BeTrue();
         normal.HasTrigger(RuntimeDeliveryTrigger.Round).Should().BeTrue();
         normal.HasTrigger(RuntimeDeliveryTrigger.EveryCommit).Should().BeTrue();
         normal.HasTrigger(RuntimeDeliveryTrigger.Interval).Should().BeTrue();

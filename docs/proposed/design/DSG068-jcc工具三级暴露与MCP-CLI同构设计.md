@@ -1,6 +1,6 @@
 # DSG068 jcc 工具三级暴露与 MCP/CLI 同构设计（定稿）
 
-> 状态：**设计定稿 v4.0（2026-12-20）· 待施工** · 分支 `w3` · 编号 DSG068（DSG067 已被看门狗篇占用）
+> 状态：**设计定稿 v4.0 · 已施工并验收（2026-12-20）** · 分支 `w3` · 编号 DSG068（DSG067 已被看门狗篇占用）
 >
 > 上游：[ADR 0157](../../implemented/adr/cli_jcc/0157-tool-exposure-data-driven-node-cli.md) · [ADR 0168](../../implemented/adr/security_concurrency/0168-cli-tool-central-authorization-and-parameter-policy.md) · [ADR 0180](../../implemented/adr/component_strategy/0180-service-manifest-yaml-single-truth.md) · [ADR 0220](../../implemented/adr/component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)
 >
@@ -112,7 +112,7 @@ mcp_serve:
     first_prompt:
       cli_groups: [agent, file, git, system]   # 首轮只提示这 4 个 exe
     overrides:
-      agent: mcp        # Agent 命令（组内 31 个 host 成员）升原生；29 个 local 成员保持 cli
+      agent: mcp        # Agent 命令（组内 43 个 host 成员）升原生；29 个 local 成员保持 cli
       round_gate: mcp   # 单工具升级
 ```
 
@@ -149,7 +149,8 @@ mcp_serve:
 ```text
 modules/abstractions/abstractions_primitives_tools/src/cli_nodes/exposure/
 ├─ ToolExposureManifest.cs      # tool_exposure.yaml 的只读模型 + LoadDefault()/FromText() + §3.1 校验
-└─ EffectiveTools.cs            # 唯一运行时解析器：Resolve(profileName) → Mcp / CliGroups / InvocationHint
+├─ EffectiveTools.cs            # 唯一运行时解析器：Resolve(profileName) → Mcp / CliGroups / InvocationHint
+└─ ToolExposureContext.cs       # 进程级当前 profile 上下文（ProfileManager 启动/切换时发布，provider 解析用）
 
 modules/abstractions/abstractions_primitives_tools_tests/
 ├─ ToolExposureContractTests.cs # YAML ↔ 代码 契约（§8.1）
@@ -171,11 +172,19 @@ public sealed record EffectiveCliGroup(string Id, string Exe, string Blurb, IRea
 
 public sealed class EffectiveTools {
     public static EffectiveTools Resolve(string profileName); // 未登记 profile → 抛错
+    public static EffectiveTools Resolve(ToolExposureManifest manifest, string profileName,
+        IReadOnlyList<string>? enabledGroups = null, bool? overrideEnabled = null); // 显式清单/开关（测试与组合层）
+    public static EffectiveTools ResolveCurrent();            // 读 ToolExposureContext（ProfileManager 维护）
+    public static string DescribeForProtocol(EffectiveTool tool, BaseToolRegistry registry,
+        ToolExecutionPolicy? policy = null);                  // 三 provider 共用描述（一级描述 + 执行位；升级工具用组摘要 + 执行位）
     public IReadOnlyList<EffectiveTool> Mcp { get; }          // 默认恰 4 个：base.yaml 顺序
     public IReadOnlyList<EffectiveCliGroup> CliGroups { get; } // 只含 cli 工具；空组不出现
     public McpServeExposure McpServe { get; }                  // tool_exposure.yaml 的 mcp_serve.exposure
     public ToolExposure ExposureOf(string toolId);
     public string InvocationHint(string toolId);               // 见 D8
+}
+
+> `resources/tools/cli_groups.yaml` 每组由生成器写入 `tier`（`secondary` / `plugin`）与 `host_tool_ids`（`node.yaml` 中 `mode: host` 的成员）；`EffectiveTools` 的组级 override 只升 `host_tool_ids`，`ToolExposureContractTests.CliGroupsIndex_MatchesNodeYaml` 对账 `node.yaml ↔ cli_groups.yaml`。
 }
 ```
 
@@ -258,8 +267,9 @@ public sealed class EffectiveTools {
 | `Exposure_CliGroupsAreDeclaredAndEnabled` | 每个 profile 的 `first_prompt.cli_groups` 每项 ∈ `cli_groups.yaml` 组 id，且 ∈ 该 profile 已启用 `tool-groups` |
 | `Exposure_McpServeIsDeclared` | `mcp_serve.exposure` ∈ `{all, model}`；当前默认值 == `all` |
 | `CliGroupsIndex_MatchesNodeYaml` | `cli_groups.yaml` 每组 `tools`/`local`/`delegate`/`tool_ids` 与 `node.yaml` 现算一致（生成物不漂移） |
-| `Permissions_CoverAllSecondaryTools` | `tool_permissions.yaml` 三档并集 == 全部 480 个二级 id，两两不交；计数 194 / 240 / 46 |
-| `Permissions_CtlListMatchesSnapshot` | `ctl` 恰为附录 A.2.4 的 46 个 id；每个 ctl 都登记在子代理 deny 来源中（漏一个即红） |
+| `Secondary_CoversEveryNonPluginCliTool_ExactlyOnce` | `tool_permissions.yaml` 三档并集 == 全部 480 个二级 id，两两不交；计数 194 / 240 / 46 |
+| `Ctl_MatchesLockedControlPlaneSnapshot` | `ctl` 恰为附录 A.2.4 的 46 个 id；每个 ctl 都登记在子代理 deny 来源中（漏一个即红） |
+| `PolicyFiles_ToolLevelAskMatchesAskBandExactly` | `policies/*.yaml` 工具级 `effect: ask` 集合 == `tool_permissions.yaml` 的 ask 档 240 个（slash 组按去前导 `/` 匹配），其余 413 个为 allow |
 
 ### 8.2 `EffectiveToolsTests`（新增，锁运行时语义；覆盖用 `FromText` 内联 yml）
 
@@ -268,12 +278,13 @@ public sealed class EffectiveTools {
 | `Resolve_DefaultBase_McpIsExactlyFour` | `Resolve("base").Mcp` 的 id 集合 == `{read, write, edit, bash}`，顺序同 `base.yaml` |
 | `Resolve_DefaultBase_NoMcpToolInCliGroups` | `CliGroups` 的 `ToolIds` 不含任何 `Mcp` 成员；13 组，合计 653 工具 |
 | `Resolve_OverrideTool_PromotesToMcp` | 内联 `round_gate: mcp` → `Mcp` = 4 + `round_gate` |
-| `Resolve_OverrideGroup_PromotesOnlyHostMembers` | 内联 `agent: mcp` → 升 31 个 host 成员（Mcp 共 35）；29 个 local 成员仍在 `CliGroups["agent"]` |
+| `Resolve_OverrideGroup_PromotesOnlyHostMembers` | 内联 `agent: mcp` → 升 43 个 host 成员（Mcp 共 47）；29 个 local 成员仍在 `CliGroups["agent"]` |
 | `Resolve_OverrideLocalTool_Throws` | 内联 `todo_write: mcp`（local）→ 抛错，消息含 `todo_write` |
 | `Resolve_OverridePluginGroup_Throws` | 内联 `github: mcp` → 抛错（plugin.allowed 无 mcp） |
 | `Resolve_UnknownOverrideKey_Throws` | 内联 `no_such_tool: mcp` → 抛错 |
 | `Resolve_KillSwitchOff_IgnoresOverridesAndCliGroups` | flag=false + 有 overrides/cli_groups → `Mcp` 恰 4；`CliGroups` 按 profile 全部启用组 |
 | `Resolve_CliGroupsFollowFirstPrompt` | 内联 `cli_groups: [agent, git]` → `CliGroups` 仅 agent、git |
+| `Resolve_EnabledGroups_IntersectsCliGroups` | 传入 profile 已启用组集合时，`CliGroups` 与启用组取交集 |
 | `Resolve_UnknownProfile_Throws` | `Resolve("no-such-bot")` → 抛错 |
 | `InvocationHint_MatchesExposure` | cli → 含 `jcc tool call agent round_gate`；mcp → 原生工具名 |
 | `Resolve_McpServeFollowsManifest` | 默认 `McpServe == All`；内联 `mcp_serve.exposure: model` → `Model` |
@@ -283,9 +294,9 @@ public sealed class EffectiveTools {
 | 文件 | 改动 |
 |------|------|
 | `BaseToolRegistryTests` | Count 10→4；删 `Skip(4)` 控制工具断言；`ToToolDefinitions` 断言 4 条；`round_gate` 已迁出 → 移到 8.1/8.2 |
-| `ToolsSectionTests` | 按 `EffectiveTools.Mcp`（4 条）与 `EffectiveTools.CliGroups`（13 组 / 653 / 383）更新；新增「mcp 段 == EffectiveTools.Mcp」「CLI 段不出现任何非一级工具名」 |
-| `OpenAIQueryServiceTests` / `AnthropicQueryServiceTests` / `ResponsesQueryServiceTests` | 新增：默认 profile 的请求 `tools` name 集合 == `{read, write, edit, bash}` |
-| `JccMcpServerGatewayTests` | 默认 `mcp_serve.exposure: all` → `tools/list` 与改造前一致（全量注册表）；新增 `model` 模式：name 集合 == `{read, write, edit, bash}` |
+| `ToolsSectionTests` | 断言对齐 `EffectiveTools.Mcp`（4 条）与 `EffectiveTools.CliGroups`（13 组 / 653 / 383）；受限/空域裁剪用例保持通过 |
+| `OpenAIQueryServiceTests` / `AnthropicQueryServiceTests` / `ResponsesQueryServiceTests` | 既有 `BuildBaseTools_*` 测试通过（provider 已改为按 `EffectiveTools.Mcp` 过滤 kernel 函数）；默认四工具集合由 `EffectiveToolsTests` 与真机验收锁定 |
+| `JccMcpServerGatewayTests` | 既有 4 条通过；`all` / `model` 两路由真机 stdio `tools/list` 验收（all=387，model=4） |
 | `CliGroupIndexTests` | 计数更新：agent 72、file 11、shell 27、合计 653 |
 
 ## 9. 施工清单（确认后按序执行，每步编译 + 测试）
@@ -317,6 +328,22 @@ public sealed class EffectiveTools {
 - **不改** `jcc-tool-*` exe 内部实现代码：file/shell exe 里 read/write/edit/bash 的本地实现保留但不再登记进 `node.yaml`，`jcc tool call` 不会路由到它们；一级工具走宿主原生。
 - **不把** `github` 插件组升 mcp（yml `plugin.allowed: [cli]` 已声明）。
 - 「默认 cli 下 `round_gate` 经 bash 间接调用是否稳定」用真机验收观察；不稳时只改 yml：`overrides: {round_gate: mcp}`，零代码。
+
+## 11. 验收记录（2026-12-20）
+
+| 项 | 结果 |
+|----|------|
+| 提交链 | `f6bb41f55`（清单三级收敛）→ `7016607dc`（权限三档）→ `6c04a4e41`（EffectiveTools/tool_exposure/开关）→ `172b6ac43`（四个消费方改接）→ `69696489e`（ask 落 policy）→ 本文档回填提交 |
+| 全仓编译 | `Build-AllDomains.ps1 -Full`：239 个项目通过，零警告（日志 `20261220-225928-full.log`） |
+| 门禁脚本 | `Verify-FeatureFlagCatalog.py`（23 开关）、`Verify-ToolGroupNodes.py`（13 组）、`Verify-ToolExecutionPolicy.py`（primary 4 条）、`Verify-ToolParamNames.py`、`Verify-ToolSurface.py`、`Verify-PromptYamlConsistency.py`（88 yml）全部 `[OK]` |
+| 契约/单测 | Tools 223/223（含 `ToolExposureContractTests`、`EffectiveToolsTests`、`ToolPermissionsContractTests`、新的 policies↔ask 单测）；Prompts 232/232；Llm 633/633；Mcp 445/445；McpToolDispatch 552/552；CliPermission.Analyzer 13/13；Host 1590/1591（唯一失败 `OnText_InsideQueryScope_StampsQueryId` 单跑通过，并行时序抖动）；Agents 759/760（唯一失败 `BuildTeamNotFoundDiagnostic_ReturnsCorrectStructure` 单跑通过，并行时序抖动）；Composition 1749/1750（`StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing` 与本次工具暴露改动无关，为环境 hub 配置差异，单跑同样失败） |
+| 工具清单 | 657 唯一 id = primary 4 + secondary 480 + plugin 173；13 组合计 653（agent 72 含 6 控制工具、file 11、shell 27、github 173）；mode host 270 / local 210 / delegate 173；isolated 383 |
+| 权限三档 | `tool_permissions.yaml`：allow 194 / ask 240 / ctl 46；`policies/*.yaml` 工具级 effect：ask 240 / allow 413（0 个人工 deny 被覆盖，slash 组 97 条按 ask 落盘）；ctl 46 个已合并进子代理 deny 工具域 |
+| `jcc tool base` 真机 | profile=base 输出 4 条：`read(FileRead) / write(FileWrite) / edit(FileEdit) / bash(Bash)`，均 `[Primary/Mcp]` |
+| `jcc prompt --section tools` 真机 | MCP 段「始终注册的工具（共 4 个）」逐条列出 read/write/edit/bash；CLI 段「13 个独立 exe（共 653 个工具，其中 383 个不经过宿主直接执行）」，仅组 exe/数量/执行位分布/用途 |
+| `mcp_serve` 真机 stdio `tools/list` | 默认 `exposure: all`：387 个注册表工具全量返回；临时改 `exposure: model` 重编译：恰 4 个 `{write, read, edit, bash}`；验证后已恢复 `all` |
+| `RoundGateSection` | 改由 `EffectiveTools.InvocationHint("round_gate")` 注入（默认 cli → 「用 bash 执行 `jcc tool call agent round_gate`」；升 mcp → 原生调用）；`round_gate.yml` 参数改为 `invocation`，提示词门禁通过；该段 `InjectOn = AgentMode`，`jcc prompt --section` 不提供直接 dump |
+| 基准（D11） | **未跑**：本机无可用模型凭据（状态输出显示 `DEEPSEEK_API_KEY` 被上游拒绝），无法无人值守跑 A/B 两组真实模型任务；默认保持四 profile `overrides: {}`，待有凭据后按 §7 基准流程补测并据数据决定是否升级个别工具 |
 
 ***
 

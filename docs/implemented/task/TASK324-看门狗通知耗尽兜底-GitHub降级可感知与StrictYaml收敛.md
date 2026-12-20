@@ -6,10 +6,10 @@
 
 ## 1. 任务清单
 
-- [x] P0 文档落盘：DSG067、TASK324、ADR 0232（编号避开 TASK323/DSG066/ADR 0231，提交 `6f6b5b6dd`）
-- [x] P1 看门狗通知耗尽可见兜底：Monitor 未送达台账 + `ScanEventsAsync` 必达兜底事件 + `CloseTerminal/ClearSession/ClearAll` 清理；单测 + 编译 + 提交（提交 `887f0a6da`）
-- [x] P2 GitHub 降级模型可感知：`GitHubToolFallback` AsyncLocal 作用域 + `ExecuteGhAsync` / `FormatGhOutput` / 直调 handler 作用域 + `Ok` 统一装饰；单测 + handler 集成测试 + 编译 + 提交（提交 `7078842f3`）
-- [x] P3 `StrictYaml` 公共解析助手：新增 helper + 迁移 12 个 YAML 数据类重复校验；`StrictYamlTests` + 编译 + 提交（提交 `342f6d001`）
+- [x] P0 文档落盘：DSG067、TASK324、ADR 0232（编号避开 TASK323/DSG066/ADR 0231，提交 `1bd823b3a`）
+- [x] P1 看门狗通知耗尽可见兜底：Monitor 未送达台账 + `ScanEventsAsync` 必达兜底事件 + `CloseTerminal/ClearSession/ClearAll` 清理；单测 + 编译 + 提交（提交 `ab49b27a1`）
+- [x] P2 GitHub 降级模型可感知：`GitHubToolFallback` AsyncLocal 作用域 + `ExecuteGhAsync` / `FormatGhOutput` / 直调 handler 作用域 + `Ok` 统一装饰；单测 + handler 集成测试 + 编译 + 提交（提交 `02309504d`）
+- [x] P3 `StrictYaml` 公共解析助手：新增 helper + 迁移 12 个 YAML 数据类重复校验；`StrictYamlTests` + 编译 + 提交（提交 `6703fd13f`）
 - [x] P4 全量验收、文档回写、真机探针与 PR：`Build-AllDomains.ps1`、受影响测试、全量门禁、jcc 真机探针、参考文档生成、四列验收表回写
 
 ## 2. 四列验收表

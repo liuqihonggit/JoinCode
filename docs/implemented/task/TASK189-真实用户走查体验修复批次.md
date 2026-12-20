@@ -1190,3 +1190,25 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - ReAct 期间的 commit/分支检测精度取决于每步 Observe 的文件快照比对（读取 `.git/HEAD`、分支 ref 与快照 JSON），不执行 `git` 进程；非 commit 类环境变化仍依赖事件日志既有生产者。
 - 系统提示词中的 `EnvironmentSection` 静态环境块（日期/工作目录/是否 Git/平台/编码/开发工具）仍由提示词构建器渲染，不进入感知队列；进入状态机的是会变化的运行时环境捕获（Git 快照与冲突探测推荐）。
 - `round` 原语仍指 TODO 轮次推进（`TodoToolHandlers` 写/改触发 `NotifyTodoRound`），`every_step` 为每个 ReAct 迭代步；`round_zero` 为第 0 轮环境捕获。
+
+## 30. 第 0 轮环境预检状态机：工具版本与项目指令文件引导首轮提示（2026-12-21 DSG074 三轮）
+
+### 30.1 问题清单（211–212）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 211 | 第 0 轮只做了 Git 冲突探测，没有用户要求的预先环境检测：Python 是否存在及版本、PowerShell 版本、Node 版本、是否存在 AGENTS.md / CLAUDE.md 等，因而无法先知道预先环境再引导 AI 首次提示词 | `runtime_events.yml` 新增顶层 `round_zero`：`tools`（`python`/`powershell`/`node`，注册表另支持 `python3/git/dotnet/go/rustc/java/php/ruby`）、`instruction_files`（`AGENTS.md`/`CLAUDE.md`）、`tool_timeout_ms`（1500）；新增 `EnvironmentRoundZeroProbe`（`IProcessService` 并发探测版本：python 回退 python3、powershell 先 pwsh 后 powershell，参数化启动 + 可配超时；工具结果按清单+超时进程内缓存，TTL=`RuntimeEvents.RoundZeroProbeCacheTtlMs` 默认 300000；文件存在性按工作目录实时检查）与 `EnvironmentRoundZeroFormatter`（紧凑 `<environment_round_zero>` 卡片含事实与建议：先读并遵循 AGENTS.md、未安装工具避免直接调用等）；默认规则新增 `environment_round_zero`（`hint: true`、`delivery: normal`、`bootstrap: true`） |
+| 212 | 第 0 轮捕获缺少显式生命周期状态，探测失败/降级路径不可观测 | 新增 `EnvironmentRoundZeroMachine`：`Pending --Begin--> Probing --FactsCaptured--> Recommending --RecommendationsBuilt--> Ready --Delivered--> Delivered`，失败走 `Probing --CaptureFailed--> Degraded --Delivered--> Delivered`；`EnvironmentPerceptionSource` 首次 `CollectAsync` 驱动该状态机，并把环境预检卡 + Git 冲突卡一起入队，由 `round_zero` 触发原语经 `EnvironmentDeliveryMachine` 投递进首轮 `<perception>`（`QueryEngine` 并行调用 `EnvironmentRoundZeroProbe.Default.ProbeAsync` 与 `EnvironmentBootstrapProbe.ProbeAsync`） |
+
+### 30.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出 / 测试） |
+|----------|--------|--------|--------------------|
+| 第 0 轮预检探测与首轮引导卡 | `RuntimeEventRules` / `EnvironmentRoundZeroProbe` / `EnvironmentRoundZeroFormatter` / `QueryEngine` | ✅ | `Build-AllDomains.ps1 -Changed -Since main` → `通过：239 个项目，用时 00:47.85`；`Infra.Utils.Tests` 595/595（新增 `EnvironmentRoundZeroTests`：`Probe_DetectsPythonPowerShellNodeVersionsAndInstructionFiles` 断言 python=3.12.4、powershell=5.1.22621.1、node=22.11.0、AGENTS.md=有/CLAUDE.md=无 与卡片建议；`Probe_FallsBackToPython3_AndCachesToolDetection` 验证回退与缓存；`RuntimeEventRules_RoundZero_RejectsUnsupportedToolAndBadPath` 验证非法工具/越界路径拦截） |
+| 第 0 轮生命周期状态机与首轮注入 | `EnvironmentRoundZeroMachine` / `EnvironmentPerceptionSource` | ✅ | `Infra.Utils.Tests` `RoundZeroMachine_HappyAndDegradedLifecycles` 通过；`Brain.Other.Tests` `EnvironmentPerceptionSource` 9/9（新增 `RoundZeroProbe_InjectsEnvironmentFactsGuidanceIntoFirstPrompt` 验证首轮 MustNotify 卡包含 `python=3.12.4`、`powershell=7.4.6(pwsh)`、`node=未安装`、`AGENTS.md=有`、`CLAUDE.md=无`、`先读并遵循 AGENTS.md`，且 `RoundZeroState=Delivered`） |
+| 静态门禁/真机 | 参数目录/参考页/换行/锁 | ✅ | `Sync-OrgReferenceDocs.py` 重新生成参考页；`Verify-FeatureFlagCatalog.py` → `26 开关 / 6 阈值 / 1169 参数`；`Verify-ConstClassification.py` → `332 项在册`；`Verify-LineEndings.py` → LF；隔离 appdata 真机 `jcc inbox --limit 3 --format text` 正常加载含 `round_zero` 的 v3 规则（exit=0） |
+
+### 30.3 说明
+
+- 工具探测并发执行，单个命令超时由 `round_zero.tool_timeout_ms` 控制（默认 1500ms），任一工具缺失/异常只记为 `Present=false` 并进入引导卡「未安装」，不阻塞主流程；工具结果进程内缓存 5 分钟（`RuntimeEvents.RoundZeroProbeCacheTtlMs`）。
+- 首轮引导卡与冲突卡分属规则 `environment_round_zero` / `git_worktree_overlap`，均走 `normal` 策略的 `round_zero` 触发进首轮 `<perception>`；系统提示词 `EnvironmentSection` 静态环境块保持原样未迁。

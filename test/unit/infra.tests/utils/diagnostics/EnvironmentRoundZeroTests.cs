@@ -1,0 +1,113 @@
+namespace Infra.Utils.Tests;
+
+/// <summary>第 0 轮环境预检（DSG074）— 工具版本、指令文件与首轮引导卡。</summary>
+public sealed class EnvironmentRoundZeroTests {
+    private sealed class StubProcessService : IProcessService {
+        private readonly Dictionary<string, Func<ProcessOptions, ProcessResult>> _handlers = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> Calls { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public StubProcessService On(string fileName, int exitCode, string stdout = "", string stderr = "") {
+            _handlers[fileName] = _ => Result(exitCode, stdout, stderr);
+            return this;
+        }
+
+        public StubProcessService OnThrow(string fileName) {
+            _handlers[fileName] = _ => throw new InvalidOperationException("not found");
+            return this;
+        }
+
+        public Task<ProcessResult> ExecuteAsync(ProcessOptions options, CancellationToken ct = default) {
+            Calls[options.FileName] = Calls.GetValueOrDefault(options.FileName) + 1;
+            if (!_handlers.TryGetValue(options.FileName, out var handler)) throw new InvalidOperationException($"command not found: {options.FileName}");
+            return Task.FromResult(handler(options));
+        }
+
+        public Task<IInteractiveProcess> StartInteractiveAsync(InteractiveProcessOptions options, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task<bool> OpenAsync(string path, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<string?> FindExecutableAsync(string name, CancellationToken ct = default) => Task.FromResult<string?>(null);
+        public bool IsProcessRunning(string processName) => false;
+
+        private static ProcessResult Result(int exitCode, string stdout, string stderr) =>
+            new() { ExitCode = exitCode, StandardOutput = stdout, StandardError = stderr, ExecutionTime = TimeSpan.Zero };
+    }
+
+    [Fact]
+    public async Task Probe_DetectsPythonPowerShellNodeVersionsAndInstructionFiles() {
+        var fs = new InMemoryFileSystem();
+        var cwd = Path.Combine(Path.GetTempPath(), "round0-probe-repo");
+        fs.CreateDirectory(cwd);
+        await fs.WriteAllText(Path.Combine(cwd, "AGENTS.md"), "# rules");
+        var process = new StubProcessService()
+            .On("python", 0, "Python 3.12.4")
+            .On("pwsh", 1)
+            .On("powershell", 0, "5.1.22621.1")
+            .On("node", 0, "v22.11.0");
+        var probe = new EnvironmentRoundZeroProbe(fs, process);
+        var config = new Infrastructure.Diagnostics.RuntimeRoundZeroConfig {
+            Tools = ["python", "powershell", "node"],
+            InstructionFiles = ["AGENTS.md", "CLAUDE.md"],
+            ToolTimeoutMs = 1500,
+        };
+
+        var facts = await probe.ProbeAsync(cwd, config);
+
+        facts.Should().ContainSingle(f => f.Name == "python" && f.Present && f.Version == "3.12.4" && f.Detail == "python");
+        facts.Should().ContainSingle(f => f.Name == "powershell" && f.Present && f.Version == "5.1.22621.1" && f.Detail == "powershell");
+        facts.Should().ContainSingle(f => f.Name == "node" && f.Present && f.Version == "22.11.0");
+        facts.Should().ContainSingle(f => f.Name == "AGENTS.md" && f.Kind == Infrastructure.Diagnostics.EnvironmentFactKind.InstructionFile
+            && f.Present && f.Detail == Path.Combine(cwd, "AGENTS.md"));
+        facts.Should().ContainSingle(f => f.Name == "CLAUDE.md" && !f.Present);
+        var card = Infrastructure.Diagnostics.EnvironmentRoundZeroFormatter.Format(facts);
+        card.Should().StartWith("<environment_round_zero");
+        card.Should().Contain("python=3.12.4");
+        card.Should().Contain("powershell=5.1.22621.1");
+        card.Should().Contain("node=22.11.0");
+        card.Should().Contain("AGENTS.md=有");
+        card.Should().Contain("CLAUDE.md=无");
+        card.Should().Contain("先读并遵循 AGENTS.md");
+    }
+
+    [Fact]
+    public async Task Probe_FallsBackToPython3_AndCachesToolDetection() {
+        var fs = new InMemoryFileSystem();
+        var process = new StubProcessService()
+            .On("python", 1)
+            .On("python3", 0, "Python 3.11.8")
+            .OnThrow("node");
+        var probe = new EnvironmentRoundZeroProbe(fs, process);
+        var config = new Infrastructure.Diagnostics.RuntimeRoundZeroConfig {
+            Tools = ["python", "node"], ToolTimeoutMs = 1000,
+        };
+
+        var first = await probe.ProbeAsync("/repo", config);
+        var second = await probe.ProbeAsync("/repo", config);
+
+        first.Should().ContainSingle(f => f.Name == "python" && f.Present && f.Version == "3.11.8" && f.Detail == "python3");
+        first.Should().ContainSingle(f => f.Name == "node" && !f.Present);
+        second.Should().ContainSingle(f => f.Name == "python" && f.Version == "3.11.8");
+        process.Calls["python"].Should().Be(1, "工具版本探测命中进程内缓存");
+        process.Calls["python3"].Should().Be(1);
+    }
+
+    [Fact]
+    public void RoundZeroMachine_HappyAndDegradedLifecycles() {
+        var machine = new Infrastructure.Diagnostics.EnvironmentRoundZeroMachine();
+        machine.State.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Pending);
+        machine.Begin();
+        machine.State.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Probing);
+        machine.CompleteCapture(new Infrastructure.Diagnostics.EnvironmentRoundZeroResult(), degraded: false);
+        machine.State.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Recommending);
+        machine.SetRecommendations(1);
+        machine.State.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Ready);
+        machine.MarkDelivered();
+        machine.State.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Delivered);
+
+        var degraded = new Infrastructure.Diagnostics.EnvironmentRoundZeroMachine();
+        degraded.Begin();
+        degraded.CompleteCapture(new Infrastructure.Diagnostics.EnvironmentRoundZeroResult(), degraded: true);
+        degraded.State.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Degraded);
+        degraded.MarkDelivered();
+        degraded.State.Should().Be(Infrastructure.Diagnostics.EnvironmentRoundZeroState.Delivered);
+    }
+}

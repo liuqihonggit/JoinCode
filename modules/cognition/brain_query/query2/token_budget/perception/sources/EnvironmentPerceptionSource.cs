@@ -16,8 +16,9 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
     private readonly Func<DateTimeOffset> _clock;
     private readonly Func<long> _todoGeneration;
     private readonly string? _workingDirectory;
-    private readonly Func<CancellationToken, Task<IReadOnlyList<EnvironmentConflict>>>? _roundZeroProbe;
+    private readonly Func<CancellationToken, Task<EnvironmentRoundZeroResult>>? _roundZeroProbe;
     private readonly Action<string>? _observe;
+    private readonly EnvironmentRoundZeroMachine _roundZeroMachine = new();
     private static readonly int MaxSeenIds = RuntimeEventSettings.MaxSeenEventIds;
     private readonly List<EnvironmentDeliveryMachine> _machines = [];
     private readonly Dictionary<string, EnvironmentDeliveryMachine> _machinesByName = new(StringComparer.Ordinal);
@@ -38,7 +39,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         Func<DateTimeOffset>? clock = null,
         Func<long>? todoGeneration = null,
         string? workingDirectory = null,
-        Func<CancellationToken, Task<IReadOnlyList<EnvironmentConflict>>>? roundZeroProbe = null,
+        Func<CancellationToken, Task<EnvironmentRoundZeroResult>>? roundZeroProbe = null,
         Action<string>? observe = null) {
         _log = log ?? throw new ArgumentNullException(nameof(log));
         _rules = rules ?? throw new ArgumentNullException(nameof(rules));
@@ -67,6 +68,9 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
     /// <inheritdoc />
     public PerceptionSourceKind Kind => PerceptionSourceKind.System;
 
+    /// <summary>第 0 轮环境捕获生命周期状态（DSG074，诊断/测试观测用）。</summary>
+    public EnvironmentRoundZeroState RoundZeroState => _roundZeroMachine.State;
+
     /// <inheritdoc />
     public void FlushForEnd() => _forceFlush = true;
 
@@ -80,10 +84,25 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
             ObserveWorkingDirectory();
             if (_firstCollect) {
                 _firstCollect = false;
-                // 0 轮 = 捕获环境：Git 冲突探测结果入队后由 round_zero 触发原语经状态机投递
-                var conflicts = await CaptureRoundZeroAsync(cancellationToken).ConfigureAwait(false);
-                EnqueueRoundZero(conflicts, now);
+                // 0 轮 = 捕获环境：工具版本/指令文件预检 + Git 冲突探测 → 生成首轮引导推荐 → round_zero 触发经投递状态机注入
+                _roundZeroMachine.Begin();
+                EnvironmentRoundZeroResult captured;
+                var degraded = false;
+                try {
+                    captured = await CaptureRoundZeroAsync(cancellationToken).ConfigureAwait(false);
+                } catch (OperationCanceledException) {
+                    throw;
+                } catch (Exception ex) {
+                    degraded = true;
+                    captured = new EnvironmentRoundZeroResult();
+                    Diag.WriteLine($"[PERCEPTION-ENV] round0 capture degraded: {ex.GetType().Name}: {ex.Message}");
+                }
+                _roundZeroMachine.CompleteCapture(captured, degraded);
+                var recommendationCount = EnqueueRoundZero(captured, now);
+                _roundZeroMachine.SetRecommendations(recommendationCount);
                 DeliverFromMachines(now, roundAdvanced: false, commitArrived: false, roundZero: true, flush: false, events);
+                _roundZeroMachine.MarkDelivered();
+                Diag.WriteLine($"[PERCEPTION-ENV] round0 state={_roundZeroMachine.State} facts={captured.Facts.Count} conflicts={captured.Conflicts.Count} recommendations={recommendationCount}");
             }
             var commitArrived = PollNewEvents(now);
             var todoGen = _todoGeneration();
@@ -114,17 +133,12 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         }
     }
 
-    private async Task<IReadOnlyList<EnvironmentConflict>> CaptureRoundZeroAsync(CancellationToken cancellationToken) {
-        if (_hasInjectedConflicts) return _initialConflicts;
-        if (_roundZeroProbe is null) return [];
-        try {
+    private async Task<EnvironmentRoundZeroResult> CaptureRoundZeroAsync(CancellationToken cancellationToken) {
+        if (_roundZeroProbe is not null)
             return await _roundZeroProbe(cancellationToken).ConfigureAwait(false);
-        } catch (OperationCanceledException) {
-            throw;
-        } catch (Exception ex) {
-            Diag.WriteLine($"[PERCEPTION-ENV] round0 capture failed: {ex.GetType().Name}: {ex.Message}");
-            return [];
-        }
+        return new EnvironmentRoundZeroResult {
+            Conflicts = _hasInjectedConflicts ? _initialConflicts : [],
+        };
     }
 
     private void DeliverFromMachines(
@@ -210,24 +224,49 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         return true;
     }
 
-    private void EnqueueRoundZero(IReadOnlyList<EnvironmentConflict> conflicts, DateTimeOffset now) {
-        if (conflicts.Count == 0) return;
-        var rule = _rules.Resolve("git_worktree_overlap");
-        if (!rule.Bootstrap || !rule.Hint || !_rules.IsEnabled(rule)) return;
+    private int EnqueueRoundZero(EnvironmentRoundZeroResult captured, DateTimeOffset now) {
         // 卡片按全局单事件预算自适应截断（默认 MaxEventChars=240），不再为一张卡片抬高全局上限
         var budget = Math.Clamp(FeatureFlagCatalog.GetInt("PerceptionSession.MaxEventChars") - 16, 120, 560);
+        return EnqueueRoundZeroFacts(captured.Facts, now, budget) + EnqueueRoundZeroConflicts(captured.Conflicts, now, budget);
+    }
+
+    private int EnqueueRoundZeroFacts(IReadOnlyList<EnvironmentFact> facts, DateTimeOffset now, int budget) {
+        if (facts.Count == 0) return 0;
+        var rule = _rules.Resolve("environment_round_zero");
+        if (!rule.Bootstrap || !rule.Hint || !_rules.IsEnabled(rule)) return 0;
+        var xml = EnvironmentRoundZeroFormatter.Format(facts, budget);
+        if (xml.Length == 0) return 0;
+        var signature = string.Join("|", facts.Select(static f => $"{f.Name}:{f.Present}:{f.Version}:{f.Detail}"));
+        EnqueueToPolicy(rule, new EnvironmentDeliveryItem {
+            EventId = $"env-round0:{ShortHash(signature)}",
+            Kind = "environment_round_zero",
+            RawText = xml,
+        }, now);
+        return 1;
+    }
+
+    private int EnqueueRoundZeroConflicts(IReadOnlyList<EnvironmentConflict> conflicts, DateTimeOffset now, int budget) {
+        if (conflicts.Count == 0) return 0;
+        var rule = _rules.Resolve("git_worktree_overlap");
+        if (!rule.Bootstrap || !rule.Hint || !_rules.IsEnabled(rule)) return 0;
         var xml = EnvironmentConflictFormatter.FormatBootstrap(conflicts, budget);
-        if (xml.Length == 0) return;
+        if (xml.Length == 0) return 0;
         var signature = $"{conflicts[0].CurrentBranch}|{conflicts[0].OtherLabel}|{string.Join(",", conflicts[0].Paths)}";
-        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(signature))).ToLowerInvariant()[..12];
-        var policy = _rules.ResolveDelivery(rule);
-        GetMachine(policy, now).Enqueue(new EnvironmentDeliveryItem {
-            EventId = $"env-bootstrap:{hash}",
+        EnqueueToPolicy(rule, new EnvironmentDeliveryItem {
+            EventId = $"env-bootstrap:{ShortHash(signature)}",
             Kind = "git_worktree_overlap",
             RawText = xml,
         }, now);
-        Diag.WriteLine($"[PERCEPTION-ENV] round0 captured conflicts={conflicts.Count} delivery={policy.Name}");
+        return 1;
     }
+
+    private void EnqueueToPolicy(RuntimeEventRule rule, EnvironmentDeliveryItem item, DateTimeOffset now) {
+        var policy = _rules.ResolveDelivery(rule);
+        GetMachine(policy, now).Enqueue(item, now);
+    }
+
+    private static string ShortHash(string text) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant()[..12];
 
     private PerceptionEvent ToPerception(EnvironmentEvent evt, RuntimeEventDeliveryLevel level, PerceptionEventSeverity severity) {
         var summary = string.IsNullOrWhiteSpace(evt.Summary)

@@ -62,6 +62,18 @@ public sealed record RuntimeEventDeliveryLevel {
     }
 }
 
+/// <summary>第 0 轮环境预检配置（DSG074）— 要探测的工具与项目指令文件清单。</summary>
+public sealed record RuntimeRoundZeroConfig {
+    /// <summary>要探测可用性与版本的工具名（见 <see cref="EnvironmentRoundZeroProbe.SupportedTools"/>）。</summary>
+    public IReadOnlyList<string> Tools { get; init; } = [];
+
+    /// <summary>要探测是否存在的项目指令文件名（相对工作目录，如 AGENTS.md / CLAUDE.md）。</summary>
+    public IReadOnlyList<string> InstructionFiles { get; init; } = [];
+
+    /// <summary>单个工具版本探测进程超时毫秒（tools 非空时必须大于 0）。</summary>
+    public int ToolTimeoutMs { get; init; }
+}
+
 /// <summary>单条运行时事件路由规则（DSG072/DSG073）。</summary>
 public sealed record RuntimeEventRule {
     /// <summary>事件类型。</summary>
@@ -108,15 +120,21 @@ public sealed class RuntimeEventRules {
     private readonly Dictionary<string, RuntimeEventRule> _rules;
     private readonly Dictionary<string, RuntimeCategoryRule> _categories;
     private readonly Dictionary<string, RuntimeEventDeliveryLevel> _deliveryLevels;
+    private readonly RuntimeRoundZeroConfig _roundZero;
 
     private RuntimeEventRules(
         Dictionary<string, RuntimeEventRule> rules,
         Dictionary<string, RuntimeCategoryRule> categories,
-        Dictionary<string, RuntimeEventDeliveryLevel> deliveryLevels) {
+        Dictionary<string, RuntimeEventDeliveryLevel> deliveryLevels,
+        RuntimeRoundZeroConfig roundZero) {
         _rules = rules;
         _categories = categories;
         _deliveryLevels = deliveryLevels;
+        _roundZero = roundZero;
     }
+
+    /// <summary>第 0 轮环境预检配置（工具版本 + 指令文件）。</summary>
+    public RuntimeRoundZeroConfig RoundZero => _roundZero;
 
     /// <summary>默认规则（内嵌 YAML 严格加载）。</summary>
     public static RuntimeEventRules Default => s_default.Value;
@@ -167,7 +185,7 @@ public sealed class RuntimeEventRules {
     public static RuntimeEventRules Parse(string yaml, string source) {
         ArgumentException.ThrowIfNullOrEmpty(source);
         var root = SimpleYaml.ParseRoot(yaml, source);
-        EnsureOnlyKeys(root, ["version", "categories", "delivery", "rules"], source, "顶层");
+        EnsureOnlyKeys(root, ["version", "categories", "delivery", "rules", "round_zero"], source, "顶层");
         var version = SimpleYaml.TryGetInt(root, "version", source) ?? 0;
         if (version != 3)
             throw Fail(source, $"不支持的 version={version}（期望 3）");
@@ -175,7 +193,38 @@ public sealed class RuntimeEventRules {
         var categories = ParseCategories(root, source);
         var levels = ParseDeliveryLevels(root, source);
         var rules = ParseRules(root, source, categories, levels);
-        return new RuntimeEventRules(rules, categories, levels);
+        var roundZero = ParseRoundZero(root, source);
+        return new RuntimeEventRules(rules, categories, levels, roundZero);
+    }
+
+    private static RuntimeRoundZeroConfig ParseRoundZero(YamlMappingNode root, string source) {
+        var node = SimpleYaml.TryGetMapping(root, "round_zero", source);
+        if (node is null) return new RuntimeRoundZeroConfig();
+        EnsureOnlyKeys(node, ["tools", "instruction_files", "tool_timeout_ms"], source, "round_zero");
+        var tools = SimpleYaml.GetScalarList(node, "tools", source);
+        var files = SimpleYaml.GetScalarList(node, "instruction_files", source);
+        var timeout = SimpleYaml.TryGetInt(node, "tool_timeout_ms", source) ?? 0;
+        var seenTools = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var tool in tools) {
+            if (!EnvironmentRoundZeroProbe.IsSupportedTool(tool))
+                throw Fail(source, $"round_zero.tools 含不支持的工具 '{tool}'（允许: {string.Join("/", EnvironmentRoundZeroProbe.SupportedTools)}）");
+            if (!seenTools.Add(tool))
+                throw Fail(source, $"round_zero.tools 含重复工具 '{tool}'");
+        }
+        var seenFiles = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in files) {
+            if (file.Contains("..", StringComparison.Ordinal) || Path.IsPathRooted(file))
+                throw Fail(source, $"round_zero.instruction_files 必须是工作目录内相对路径: '{file}'");
+            if (!seenFiles.Add(file))
+                throw Fail(source, $"round_zero.instruction_files 含重复文件 '{file}'");
+        }
+        if (tools.Count > 0 && timeout <= 0)
+            throw Fail(source, "round_zero.tool_timeout_ms 在配置 tools 时必须大于 0");
+        return new RuntimeRoundZeroConfig {
+            Tools = tools,
+            InstructionFiles = files,
+            ToolTimeoutMs = tools.Count > 0 ? timeout : 0,
+        };
     }
 
     private static Dictionary<string, RuntimeCategoryRule> ParseCategories(YamlMappingNode root, string source) {

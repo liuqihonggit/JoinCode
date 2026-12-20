@@ -49,6 +49,10 @@ public sealed class EnvironmentInboxTests {
         overlap.Bootstrap.Should().BeTrue();
         RuntimeEventRules.Default.Resolve("git_branch").Hint.Should().BeFalse();
         RuntimeEventRules.Default.Resolve("unknown_kind").Hint.Should().BeFalse();
+        RuntimeEventRules.Default.Resolve("environment_round_zero").Hint.Should().BeTrue();
+        RuntimeEventRules.Default.RoundZero.Tools.Should().Contain(["python", "powershell", "node"]);
+        RuntimeEventRules.Default.RoundZero.InstructionFiles.Should().Contain(["AGENTS.md", "CLAUDE.md"]);
+        RuntimeEventRules.Default.RoundZero.ToolTimeoutMs.Should().BePositive();
         RuntimeEventRules.Default.Categories.Should().ContainKeys("git", "file", "system");
         var urgent = RuntimeEventRules.Default.DeliveryLevels["urgent"];
         urgent.HasTrigger(RuntimeDeliveryTrigger.EveryStep).Should().BeTrue();
@@ -114,6 +118,27 @@ public sealed class EnvironmentInboxTests {
         var oldVersion = "version: 2\nrules: {}";
         Action oldAct = () => RuntimeEventRules.Parse(oldVersion, "test");
         oldAct.Should().Throw<InvalidOperationException>().WithMessage("*version*");
+    }
+
+    [Fact]
+    public void RuntimeEventRules_RoundZero_RejectsUnsupportedToolAndBadPath() {
+        const string head = """
+            version: 3
+            categories:
+              git: {enabled: true, label: "Git"}
+            delivery:
+              urgent: {label: "1-紧急", triggers: [every_step], flush_on_end: true}
+            rules:
+              broken: {category: git, enabled: true, hint: true, email: false, delivery: urgent}
+            round_zero:
+            """;
+        var badTool = head + "\n  tools: [nope]\n  tool_timeout_ms: 1000\n";
+        Action toolAct = () => RuntimeEventRules.Parse(badTool, "test");
+        toolAct.Should().Throw<InvalidOperationException>().WithMessage("*不支持的工具*");
+
+        var badPath = head + "\n  tools: [python]\n  tool_timeout_ms: 1000\n  instruction_files: [../AGENTS.md]\n";
+        Action pathAct = () => RuntimeEventRules.Parse(badPath, "test");
+        pathAct.Should().Throw<InvalidOperationException>().WithMessage("*相对路径*");
     }
 
     [Fact]

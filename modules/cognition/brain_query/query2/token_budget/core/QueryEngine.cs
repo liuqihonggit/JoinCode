@@ -606,23 +606,39 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         return new PerceptionSession(sourceList, hasBackgroundDigest, MarkerPresent);
     }
 
-    /// <summary>装配系统环境感知源：第 0 轮环境捕获 + 每次 ReAct 步首快照观测 + YAML 触发原语状态机投递（DSG073/DSG074）。</summary>
+    /// <summary>装配系统环境感知源：第 0 轮环境预检/Git 冲突捕获 + 每次 ReAct 步首快照观测 + YAML 触发原语状态机投递（DSG073/DSG074）。</summary>
     private static Task AddEnvironmentPerceptionSourceAsync(List<IPerceptionSource> sourceList, CancellationToken cancellationToken) {
         if (!JccFeatureFlags.EnvironmentInboxEnabled) return Task.CompletedTask;
         var rules = RuntimeEventRules.Default;
         var cwd = SubAgentContext.GetEffectiveCwd();
         var overlapRule = rules.Resolve("git_worktree_overlap");
-        Func<CancellationToken, Task<IReadOnlyList<EnvironmentConflict>>>? roundZeroProbe = null;
-        if (overlapRule.Bootstrap && overlapRule.Hint && rules.IsEnabled(overlapRule)) {
-            roundZeroProbe = ct => EnvironmentBootstrapProbe.ProbeAsync(cwd, ct);
+        var envRule = rules.Resolve("environment_round_zero");
+        var runOverlap = overlapRule.Bootstrap && overlapRule.Hint && rules.IsEnabled(overlapRule);
+        var runEnvProbe = envRule.Bootstrap && envRule.Hint && rules.IsEnabled(envRule)
+            && (rules.RoundZero.Tools.Count > 0 || rules.RoundZero.InstructionFiles.Count > 0);
+        Func<CancellationToken, Task<EnvironmentRoundZeroResult>>? roundZeroProbe = null;
+        if (runOverlap || runEnvProbe) {
+            roundZeroProbe = async ct => {
+                var factsTask = runEnvProbe
+                    ? EnvironmentRoundZeroProbe.Default.ProbeAsync(cwd, rules.RoundZero, ct)
+                    : Task.FromResult<IReadOnlyList<EnvironmentFact>>([]);
+                var conflictsTask = runOverlap
+                    ? EnvironmentBootstrapProbe.ProbeAsync(cwd, ct)
+                    : Task.FromResult<IReadOnlyList<EnvironmentConflict>>([]);
+                await Task.WhenAll(factsTask, conflictsTask).ConfigureAwait(false);
+                return new EnvironmentRoundZeroResult {
+                    Facts = await factsTask.ConfigureAwait(false),
+                    Conflicts = await conflictsTask.ConfigureAwait(false),
+                };
+            };
         }
-        // 0 轮捕获（Observe 快照 + fresh 冲突探测）在源首次 Collect 内由 round_zero 触发原语执行；
+        // 0 轮预检（工具版本/指令文件 + Observe 快照 + fresh 冲突探测）在源首次 Collect 内由 round_zero 状态机与触发原语执行；
         // 之后每次 ReAct 迭代步首 Observe 轻量快照，让 ReAct 期间的 commit/分支变化驱动 every_commit 原语
         sourceList.Add(new EnvironmentPerceptionSource(
             EnvironmentEventLog.Default, rules,
             workingDirectory: cwd,
             roundZeroProbe: roundZeroProbe));
-        Diag.WriteLine($"[PERCEPTION-ENV] wired round0_probe={roundZeroProbe is not null} observe_per_step=true rules=enabled");
+        Diag.WriteLine($"[PERCEPTION-ENV] wired round0_env_probe={runEnvProbe} round0_overlap_probe={runOverlap} observe_per_step=true rules=enabled");
         return Task.CompletedTask;
     }
 

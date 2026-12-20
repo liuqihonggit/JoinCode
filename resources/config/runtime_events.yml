@@ -6,7 +6,13 @@
 #   interval=固定间隔（interval_seconds，600=10分钟） / timer=定时器周期（timer_seconds）
 #   flush_on_end=查询收尾时是否投递未发送队列（false 则丢弃）
 # rules: hint=投递 AI 可忽略提示，email=直接通知人（不调用 AI）；未登记 kind 默认安静入收件箱
+# round_zero: 第 0 轮环境预检（首次收集前执行）；tools 支持 python/python3/powershell/node/git/dotnet/go/rustc/java/php/ruby
 version: 3
+
+round_zero:
+  tools: [python, powershell, node]
+  instruction_files: [AGENTS.md, CLAUDE.md]
+  tool_timeout_ms: 1500
 
 categories:
   git:
@@ -36,6 +42,13 @@ delivery:
     flush_on_end: true
 
 rules:
+  environment_round_zero:
+    category: system
+    enabled: true
+    hint: true
+    email: false
+    delivery: normal
+    bootstrap: true
   git_worktree_overlap:
     category: git
     enabled: true

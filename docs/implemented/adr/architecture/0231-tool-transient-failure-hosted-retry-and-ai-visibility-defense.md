@@ -1,6 +1,6 @@
 # 0231. 工具瞬态失败由托管层重试与 AI 可见面纵深防御
 
-- 状态：accepted（2026-12-20 实现，DSG066 / TASK323）
+- 状态：accepted（2026-12-20 实现，DSG066 / TASK323；已随 PR #1121 squash 合入 main `54f1d1cb5`；验收表中的施工期短哈希为 squash 前本地提交）
 - 日期：2026-12-20
 - 上游：[ADR 0173](../../component_strategy/0173-tool-execution-semantics.md)、[ADR 0220](../../component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)、[ADR 0221](0221-all-background-admission-and-bounded-wait-hook.md)、[ADR 0225](0225-tool-task-watchdog-evidence-probes-recovery-and-escalation-ticket.md)、[DSG066](../../../proposed/design/DSG066-工具瞬态失败托管重试与AI可见面纵深防御.md)
 - 影响面：`ToolTaskHost`、`IToolTaskRetryPolicy` / `ToolTaskRetryPolicy`、`ToolCallProtocol`（协议 v1 装饰层）、`IToolRetryLedger` / `ToolRetryLedger`（失败台账）、`CiFailureLogExporter`（CI 失败日志并行落盘）、`ToolErrorCodes.IsTransient`、`GitHubApiFailures`、`ToolExecutionPolicy`（`retry` 字段）、`ToolExecutionClassText`、`ToolInfo`、`QueryEngine.ToolExecution`（协议解析 + 同 WaitKey 守门）、`BackgroundEventMetrics` / `BackgroundEventTexts` / 提示词与现状投影
@@ -84,13 +84,14 @@ flowchart TD
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| EF005/EF006 + `ToolErrorCodes.IsTransient` + `GitHubApiFailures` | gh 等待类工具、`GitHubRunPoller` | ✅ | ✅ `Gh.Tests` 全量 888 passed（502 轮询继续、PrWait 前置 502→EF005、RunWatch 非限流 403 终态） |
+| EF005/EF006 + `ToolErrorCodes.IsTransient` + `GitHubApiFailures` | gh 等待类工具、`GitHubRunPoller` | ✅ | ✅ `Gh.Tests` 全量 890 passed（502 轮询继续、PrWait 前置 502→EF005、RunWatch 非限流 403 终态） |
 | `IToolTaskRetryPolicy` / `ToolTaskRetryPolicy` + `ToolTaskHost` attempt 循环 | `ToolTaskHost.Start/RunAsync`、`TryRestart` | ✅ | ✅ `ToolTaskHostRetryTests` 等（成功/耗尽/非瞬态/退避/取消/无策略/调用方 `_retry=none`/上限覆盖/台账记录），`Hands.ToolHandlers.Tests` 全量 847 passed |
 | `tool_execution.yaml` `retry` 声明面 | 三个 gh 等待工具 | ✅ | ✅ `ToolExecutionPolicyTests`；`Verify-ToolExecutionPolicy.py` OK（13 分组 638 工具） |
 | 观测三计数与 L2–L5 文案 | `BackgroundEventMetrics` / `tool_task_*` / 完成回灌 / 现状投影 / 提示词 | ✅ | ✅ `Hands.ToolHandlers.Tests` 847 passed、`Brain.Prompts.Tests` 232 passed、`Composition.Tests` 过滤 51 passed、`Verify-PromptYamlConsistency.py` OK（88 个 yml） |
-| L1 五通道 `重试：` 标注 | `ToolExecutionClassText` / `BaseToolRegistry` / `ToolsSection` / MCP 桥 / `-h` / `/tools` | ✅ | ✅ `Abstractions.Primitives.Tools.Tests` 193 passed（含 `ToToolDefinitions_RetryDeclarationMatchesPolicyLabel`）、`Mcp.Tests` 17 passed；真机 `jcc prompt --section tools` 输出执行位/协议段（TASK323 §3.5） |
+| L1 五通道 `重试：` 标注 | `ToolExecutionClassText` / `BaseToolRegistry` / `ToolsSection` / MCP 桥 / `-h` / `/tools` / `GhSubCommand.RenderToolHelp` | ✅ | ✅ `Abstractions.Primitives.Tools.Tests` 193 passed（含 `ToToolDefinitions_RetryDeclarationMatchesPolicyLabel`）、`Mcp.Tests` 17 passed；真机 `jcc gh run wait --help` 输出 `执行位` / `重试` / `控制参数` 行，`jcc gh run list --help` 输出 `重试: 不自动重试`（TASK323 §3.6） |
 | L6 同 WaitKey 重复发起守门 | `QueryEngine.ExecuteHostedAsync` | ✅ | ✅ `QueryEngineExecutionClassTests` 过滤 20 passed（含 `DuplicateWaitKey_WhileSameTargetRunning_ReusesExistingTaskWithoutStartingAgain`） |
 | 工具调用协议 v1 + 装饰层（P6） | `ToolCallProtocol` / `QueryEngine.ExecuteByExecutionClassAsync` / 可见面 | ✅ `f215dfd39` | ✅ `ToolCallProtocolTests` 9 例、`QueryEngineExecutionClassTests` 2 例协议用例、`Hands.ToolHandlers.Tests` 847 passed；Mock LLM 真机 E2E `Dsg066ProtocolE2ETests` 通过（合法控制键剥离后 read 成功、`_retry=bogus` 返回「取值非法」且工具失败） |
 | 失败台账 + 建议 + `attempt=N/max`（P7） | `IToolRetryLedger` / `ToolRetryLedger` / `ToolTaskHost` / `BuildPendingResult` / `tool_task_*` | ✅ `f215dfd39` | ✅ `ToolRetryLedgerTests` 4 例、`RetryExhausted_RecordsLedger_AndSuggestsNextCall`、`Hands.ToolHandlers.Tests` 847 passed |
-| CI 失败日志并行落盘（P8） | `CiFailureLogExporter` / `RunWait` / `RunOther` / `PrWait` | ✅ `ee05399c9` | ✅ `RunWait_Failed_ExportsFailedJobLogsToDisk_AndHintsFileRead`、`CiFailureLogBundle_FormatSection_ListsPathsAndMarksFailures`、`Gh.Tests` 全量 888 passed |
+| CI 失败日志并行落盘（P8） | `CiFailureLogExporter` / `RunWait` / `RunOther` / `PrWait` | ✅ `ee05399c9` | ✅ `RunWait_Failed_ExportsFailedJobLogsToDisk_AndHintsFileRead`、`CiFailureLogBundle_FormatSection_ListsPathsAndMarksFailures`、`Gh.Tests` 全量 890 passed |
+| 合并前 CI 修复与合入收尾 | `CiFailureLogExporter`（锁原语门禁）/ 参数目录测试 / 参考页 | ✅ `411874a77` | ✅ `Verify-NoLockPrimitives.py` 28 文件 64 处通过；`FeatureFlagCatalogParametersTests` 8 passed；`Sync-OrgReferenceDocs.py --check` 通过；PR #1121 最终 30/30 checks 通过，squash 合入 `54f1d1cb5` |
 | 全仓全量编译 + 门禁 | 16 功能域 | ✅ | ✅ `Build-AllDomains.ps1` 通过 239 项目 02:04.32；`Verify-ToolExecutionPolicy.py` / `Verify-PromptYamlConsistency.py` / `Verify-FeatureFlagCatalog.py`（22 开关 / 6 阈值 / 1148 参数 / 97 TUI 参数）/ `Verify-ErrorCatalog.py` / `Verify-LineEndings.py` 全部 OK |

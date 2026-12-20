@@ -2,6 +2,7 @@
 # 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，
 # delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。
 id: search
+tier: secondary
 name: jcc-tool-search
 summary: "Fast file pattern matching tool that works with any codebase size. Supports glob patterns like \"**/*.js\" or \"src/**/*.ts\". Returns matching file paths sorted by modification time. Use this tool when you need to find files by name patterns. When doing open-ended searches that may require multiple rounds of glob and grep, use the Agent tool instead.; A powerful search tool built on ripgrep. Supports full regex syntax (e.g., \"log.*Error\", \"function\\s+\\w+\"). Filter files with glob parameter (e.g., \"*.js\", \"**/*.tsx\") or type parameter (e.g., \"js\", \"py\", \"rust\"). Output modes: \"content\" shows matching lines (supports -A/-B/-C context, -n line numbers, head_limit), \"files_with_matches\" shows file paths (default), \"count\" shows match counts. Use Agent tool for open-ended searches requiring multiple rounds of glob and grep.; Search for code patterns in source files. Supports regex queries. Defaults to common code file types (.cs, .ts, .js, .py, .go, .rs, .java). Use this when you need to find code definitions or usages."
 category: search
@@ -27,9 +28,21 @@ tools:
     mode: local
   - id: symbol_search
     mode: local
-  - id: search_symbol
+  - id: search_project_deps
+    mode: local
+  - id: search_project_dependents
+    mode: local
+  - id: search_project_nugets
+    mode: local
+  - id: search_nuget_projects
+    mode: local
+  - id: search_all_projects
+    mode: local
+  - id: search_document
     mode: host
-  - id: search_comprehensive
+  - id: search_explore
+    mode: host
+  - id: search_semantic
     mode: host
   - id: search_definition
     mode: host
@@ -49,29 +62,17 @@ tools:
     mode: host
   - id: search_affected_files
     mode: host
+  - id: search_affected_projects
+    mode: local
   - id: create_index
     mode: host
   - id: update_index
     mode: host
   - id: search_stats
     mode: host
-  - id: search_explore
+  - id: search_symbol
     mode: host
-  - id: search_semantic
-    mode: host
-  - id: search_project_deps
-    mode: local
-  - id: search_project_dependents
-    mode: local
-  - id: search_affected_projects
-    mode: local
-  - id: search_project_nugets
-    mode: local
-  - id: search_nuget_projects
-    mode: local
-  - id: search_all_projects
-    mode: local
-  - id: search_document
+  - id: search_comprehensive
     mode: host
   - id: graph_detect_communities
     mode: host

@@ -1,5 +1,6 @@
 # 由 generate_slash_cli_node.py 从现有 [ChatCommand] / [ChatCommandArg] 特性生成
 id: slash
+tier: secondary
 name: jcc-tool-slash
 summary: "斜杠命令节点 — 97 个命令，15 个分类；配置顾问模型; 查看和管理代理; 长期助手模式"
 category: slash

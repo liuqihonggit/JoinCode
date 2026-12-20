@@ -99,27 +99,6 @@ tools:
         effect: allow
       force:
         effect: allow
-  bash:
-    effect: allow
-    parameters:
-      command:
-        effect: allow
-      description:
-        effect: allow
-      timeout:
-        effect: allow
-      working_directory:
-        effect: allow
-      run_in_background:
-        effect: deny  # 独立 exe 未实现该能力；需要时走宿主执行
-      auto_background:
-        effect: deny  # 独立 exe 未实现该能力；需要时走宿主执行
-      dangerously_disable_sandbox:
-        effect: deny  # 独立 exe 未实现该能力；需要时走宿主执行
-      confirmed_command:
-        effect: deny  # 独立 exe 未实现该能力；需要时走宿主执行
-      argv_hash:
-        effect: deny  # 独立 exe 未实现该能力；需要时走宿主执行
   shell_background_get:
     effect: allow
     parameters:
@@ -212,4 +191,13 @@ tools:
     effect: allow
     parameters:
       prompt:
+        effect: allow
+  shell_background_extend:
+    effect: allow
+    parameters:
+      task_id:
+        effect: allow
+      pid:
+        effect: allow
+      extend_minutes:
         effect: allow

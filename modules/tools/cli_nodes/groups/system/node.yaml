@@ -2,6 +2,7 @@
 # 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，
 # delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。
 id: system
+tier: secondary
 name: jcc-tool-system
 summary: "Get a configuration setting value; Set a configuration setting value; List all configurable settings"
 category: system
@@ -47,6 +48,14 @@ tools:
     mode: host
   - id: stop_long_running_task
     mode: host
+  - id: tool_task_output
+    mode: host
+  - id: tool_task_wait
+    mode: host
+  - id: tool_task_cancel
+    mode: host
+  - id: tool_task_list
+    mode: host
   - id: permission_add_rule
     mode: local
   - id: permission_remove_rule
@@ -74,6 +83,20 @@ tools:
   - id: mcp_ai_workflow_workflow_clear_history
     mode: host
   - id: mcp_ai_workflow_workflow_get_history
+    mode: host
+  - id: agent_system_stats
+    mode: host
+  - id: agent_list_stats
+    mode: host
+  - id: agent_stats
+    mode: host
+  - id: agent_history
+    mode: host
+  - id: agent_running_stats
+    mode: host
+  - id: agent_execution_detail
+    mode: host
+  - id: agent_clear_history
     mode: host
   - id: push_notification
     mode: local
@@ -115,20 +138,6 @@ tools:
     mode: host
   - id: confirm_action
     mode: host
-  - id: agent_system_stats
-    mode: host
-  - id: agent_list_stats
-    mode: host
-  - id: agent_stats
-    mode: host
-  - id: agent_history
-    mode: host
-  - id: agent_running_stats
-    mode: host
-  - id: agent_execution_detail
-    mode: host
-  - id: agent_clear_history
-    mode: host
   - id: memory_daily_log_append
     mode: host
   - id: memory_daily_log_get
@@ -154,12 +163,4 @@ tools:
   - id: memory_remove_team_path
     mode: host
   - id: memory_scan_team
-    mode: host
-  - id: tool_task_output
-    mode: host
-  - id: tool_task_wait
-    mode: host
-  - id: tool_task_cancel
-    mode: host
-  - id: tool_task_list
     mode: host

@@ -55,7 +55,7 @@ public sealed class CliToolPolicyTrustTests {
         });
 
         var decision = await CliToolAuthorizationClient.AuthorizeAsync(
-            session, "file", "read",
+            session, "file", "file_delete",
             typeof(CliToolPolicyTrustTests).Assembly.Location,
             "jcc-tool-file.exe",
             new Dictionary<string, string> { ["file_path"] = "/tmp/a.txt" },

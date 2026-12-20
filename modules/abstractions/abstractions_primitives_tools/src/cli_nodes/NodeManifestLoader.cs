@@ -73,8 +73,14 @@ public static class NodeManifestLoader {
         var asm = assembly ?? typeof(NodeManifestLoader).Assembly;
         var policy = LoadExecutionPolicyFromResources(asm);
         var groupsYaml = ReadEmbeddedResource(asm, ResourcePrefix + GroupsIndexName);
-        return policy.WithToolGroupIndex(
-            ToolExecutionPolicy.ParseToolGroupIndex(groupsYaml, ResourcePrefix + GroupsIndexName));
+        var index = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in ToolExecutionPolicy.ParseToolGroupIndex(groupsYaml, ResourcePrefix + GroupsIndexName))
+            index[pair.Key] = pair.Value;
+        // 一级基础工具不在 13 个 CLI 组索引里，但执行位同样要按 id 解析（DSG068）；
+        // 统一归入伪组 primary，与 tool_execution.yaml 的 primary 段一一对应。
+        foreach (var tool in LoadBaseFromResources(asm).Tools)
+            index[tool.Id] = "primary";
+        return policy.WithToolGroupIndex(index);
     }
 
     /// <summary>读取程序集内嵌文本资源；缺失直接抛（AOT 下不能靠磁盘兜底）。</summary>

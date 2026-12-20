@@ -2,6 +2,7 @@
 # 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，
 # delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。
 id: github
+tier: plugin
 name: jcc-tool-github
 summary: "Subscribe to GitHub Pull Request change notifications; 通用 GitHub REST API 调用(直调 api.github.com,输出完整 JSON); 查看 GitHub Auth 状态"
 category: github
@@ -205,8 +206,6 @@ tools:
     mode: delegate
   - id: gh_pr_checks
     mode: delegate
-  - id: gh_pr_wait
-    mode: delegate
   - id: gh_pr_merge
     mode: delegate
   - id: gh_pr_checkout
@@ -234,6 +233,8 @@ tools:
   - id: gh_pr_revert
     mode: delegate
   - id: gh_pr_update_branch
+    mode: delegate
+  - id: gh_pr_wait
     mode: delegate
   - id: gh_release_list
     mode: delegate
@@ -305,14 +306,6 @@ tools:
     mode: delegate
   - id: gh_run_list
     mode: delegate
-  - id: gh_run_view
-    mode: delegate
-  - id: gh_run_rerun
-    mode: delegate
-  - id: gh_run_cancel
-    mode: delegate
-  - id: gh_run_wait
-    mode: delegate
   - id: gh_run_download
     mode: delegate
   - id: gh_run_delete
@@ -320,6 +313,14 @@ tools:
   - id: gh_run_watch
     mode: delegate
   - id: gh_ci_alerts
+    mode: delegate
+  - id: gh_run_view
+    mode: delegate
+  - id: gh_run_rerun
+    mode: delegate
+  - id: gh_run_cancel
+    mode: delegate
+  - id: gh_run_wait
     mode: delegate
   - id: gh_search_repos
     mode: delegate

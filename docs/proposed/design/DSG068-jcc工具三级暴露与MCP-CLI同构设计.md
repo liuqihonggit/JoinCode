@@ -10,8 +10,8 @@
 
 ## 0. 结论（先看这里）
 
-1. **首轮 `tools` 字段恒为 4 个一级工具**：`read` `write` `edit` `bash`（MCP 原生），其他 640 个工具一个都不进。
-2. **其余 640 个全部是 CLI**：首轮提示词只写「exe 路径 + 一句用途 + 工具数」，模型按 `<exe> -h` 逐层按需读；提示词里不列工具名、不列参数。
+1. **首轮 `tools` 字段恒为 4 个一级工具**：`read` `write` `edit` `bash`（MCP 原生），其他 653 个工具一个都不进。
+2. **其余 653 个全部是 CLI**：首轮提示词只写「exe 路径 + 一句用途 + 工具数」，模型按 `<exe> -h` 逐层按需读；提示词里不列工具名、不列参数。
 3. **谁能从 `cli` 改成 `mcp`、每个 bot 首轮提示词列哪些 CLI，只写在 `resources/tools/tool_exposure.yaml`**；C# 不硬编码任何工具名、组名或白名单（「不允许 cli→mcp」也是 yml 里的一个值）。
 4. **计算收敛到一个组件 `EffectiveTools`**，四个消费方同源：三个 provider 的 `tools` 字段、`ToolsSection` 提示词、`JccMcpServer` 的 `tools/list`、控制提示词的调用通道。
 5. **YAML 与代码由单元测试双向锁定**（§8）；默认态服务端断言：LLM 请求的 `request.tools` 工具名集合恰为 `{read, write, edit, bash}`，多一个即失败；`mcp_serve` 的 `tools/list` 由 yml `mcp_serve.exposure` 单独决定（默认 `all` 保持现状，不随模型面一起砍）。
@@ -23,7 +23,7 @@
 | **tier** 层级 | `primary` / `secondary` / `plugin` | 一级 / 二级 / 三级 | `base.yaml` 根、13 组 `node.yaml` 根 |
 | **exposure** 暴露 | `mcp` / `cli` | 进首轮 `tools` 字段 / 只进 CLI 目录 + `-h` | `tool_exposure.yaml` |
 | **mode** 执行方式 | `local` / `host` / `delegate` | exe 内本地实现 / 转发宿主内核 / 委托独立 exe | `node.yaml` 每个工具条目（已有字段） |
-| **工具 id** | 全局唯一字符串 | `base.yaml` 的 id ∪ 13 组 `node.yaml` 的 `tools[].id` | 共 644 个 |
+| **工具 id** | 全局唯一字符串 | `base.yaml` 的 id ∪ 13 组 `node.yaml` 的 `tools[].id` | 共 657 个 |
 
 约定：文档、YAML、C#、测试只用上面这组词。旧稿的 `control` 层、`internal` 层、`双旋钮` 一律废止。
 
@@ -32,14 +32,15 @@
 | tier | 级别 | 数量 | 组成 | 默认 exposure | 允许范围（yml `allowed`） |
 |------|------|------|------|---------------|--------------------------|
 | `primary` | 一级 | **4** | `read` `write` `edit` `bash` | `mcp` | `[mcp]` 固定不可改 |
-| `secondary` | 二级 | **467** | 12 个内建组去掉 4 个一级后的 461 个 + 6 个控制工具 | `cli` | `[cli, mcp]` 可升，仅 `mode: host` 成员 |
+| `secondary` | 二级 | **480** | 12 个内建组去掉 4 个一级后的 480 个（含 6 个控制工具） | `cli` | `[cli, mcp]` 可升，仅 `mode: host` 成员 |
 | `plugin` | 三级 | **173** | `github` 组（全部 delegate 到独立插件 exe `jcc-gh.exe`） | `cli` | `[cli]` 不允许升 mcp |
 
 对账：
 
-- **4 + 467 + 173 = 644 个唯一 id**（旧稿写 648 是重复计数：`read/write/edit` 也曾列在 `file` 组、`bash` 也曾列在 `shell` 组，本次删除重复登记）。
-- 13 组 `node.yaml` 工具合计 **640** = 467 + 173：agent 60、code 32、file 11、git 10、github 173、mcp 25、media 60、search 47、shell 26、slash 97、system 76、tools 18、web 5。
-- 执行方式分布：`host` 257 · `local` 210 · `delegate` 173；不经宿主的隔离工具 = 210 + 173 = **383**。
+- **4 + 480 + 173 = 657 个唯一 id**（旧稿写 648 是重复计数：`read/write/edit` 也曾列在 `file` 组、`bash` 也曾列在 `shell` 组，本次删除重复登记）。
+- 13 组 `node.yaml` 工具合计 **653** = 480 + 173：agent 72、code 32、file 11、git 10、github 173、mcp 25、media 60、search 47、shell 27、slash 97、system 76、tools 18、web 5。
+- 注：本次全量重生成补回旧 `node.yaml` 漏列的 13 个既有源码工具（agent 12 / shell 1），并删除 `file` / `shell` 中 4 个一级重复条目，最终 657 是源码现状的唯一口径。
+- 执行方式分布：`host` 270 · `local` 210 · `delegate` 173；不经宿主的隔离工具 = 210 + 173 = **383**。
 - 逐组、逐工具 id 与权限档见 **附录 A**。
 
 ### 2.1 已定决策（原待确认项 + 新问题，全部拍板）
@@ -47,15 +48,15 @@
 | # | 问题 | 决定 | 理由 |
 |---|------|------|------|
 | D1 | 三级口径：还有哪些组算三级？ | **只有 `github`**（delegate 到独立插件 exe `jcc-gh.exe`）。`code`/`media`/`git` 等 jcc 自带 exe 组都是二级。三级由 `node.yaml` 根 `tier: plugin` 显式声明，不按名字猜。 | 三级唯一边界是「实现委托给独立插件 exe」；`group_map.yaml` 的 `delegates` 是唯一判据。 |
-| D2 | 一级 4 个在 file/shell `node.yaml` 的重复条目 | **删除**：`file` 组去掉 `read`/`write`/`edit`（14→11），`shell` 组去掉 `bash`（27→26）。生成器跳过集合 = `base.yaml` 的 id（现算，不写死）。 | 一个 id 只有一个归属；`jcc tool call` 对一级 id 已有明确指引（「是基础工具，不是 CLI 工具节点」）。 |
+| D2 | 一级 4 个在 file/shell `node.yaml` 的重复条目 | **删除**：`file` 组去掉 `read`/`write`/`edit`（14→11），`shell` 组去掉 `bash`（27→26）；全量重生成同时补回旧清单漏列的 13 个源码工具（agent 12 / shell 1），最终 agent 72 / file 11 / shell 27。生成器跳过集合 = `base.yaml` 的 id（现算，不写死）。 | 一个 id 只有一个归属；`jcc tool call` 对一级 id 已有明确指引（「是基础工具，不是 CLI 工具节点」）。 |
 | D3 | 控制类 6 个工具放哪 | 归 `agent` 组、`tier: secondary`、`mode: host`、默认 `cli`：`enter_plan_mode` `exit_plan_mode` `goal_get` `goal_update` `goal_graph_define` `round_gate`。行为开关原样保留：`JCC_ROUND_GATE` 管闸门、profile `capabilities: goal` 管 goal、plan mode 无开关保持恒开。**不新增 control 层 / control 旋钮**。 | 用户口径：它们是二级工具，只是权限要设计。 |
-| D4 | 二级权限三档 | 采用 `allow` / `ask` / `ctl`：allow 191、ask 239、ctl 37（逐工具见附录 A）；`slash` 整组 97 个按 `ask`。 | 见 §6。 |
+| D4 | 二级权限三档 | 采用 `allow` / `ask` / `ctl`：allow 194、ask 240、ctl 46（逐工具见附录 A）；`slash` 整组 97 个按 `ask`。 | 见 §6。 |
 | D5 | 谁能 cli→mcp | 写在 yml：`tiers.<tier>.allowed`。`primary`=[mcp]；`secondary`=[cli,mcp]；`plugin`=[cli]（github 显式不允许升 mcp）。二级里只有 `mode: host` 的工具能升；点名 `mode: local` 的工具 → 加载期报错；组级 `agent: mcp` = 组内所有 host 成员升 mcp，local 成员保持 cli。 | 规则不藏进代码；配置错误在加载期立刻暴露。 |
 | D6 | 不同 bot 不同首轮 CLI | `profiles.<profile>.first_prompt.cli_groups`：`all` 或组 id 列表。四份 profile（base/headless/ci/sdk）都在同一个 yml 里各有条目；显式列表必须是该 profile 已启用 `tool-groups` 的子集（加载期校验）。 | 一个文件看全所有 bot 的差异。 |
 | D7 | 全局回退 | feature flag `ToolExposureOverride`（env `JCC_TOOL_EXPOSURE_OVERRIDE`，default `true`）。`false` = 无视全部 `overrides` 与 `first_prompt.cli_groups`，按 tiers 默认值 → 恒 4 个。 | 线上出问题一键回退，不改 yml。 |
 | D8 | 提示词要求调用的工具不在首轮 tools（afd90461e 类事故） | 提示词里的调用句式由 `EffectiveTools.InvocationHint(toolId)` 统一生成：`exposure=mcp` → 原生调用；`exposure=cli` → 用 `bash` 执行 `jcc tool call <组> <id>`。`round_gate.yml` 等不手写工具名句式。 | 工具在哪个通道，提示词就说哪个通道；同源。 |
 | D9 | `mcp_serve` 的 `tools/list` 是否跟着砍到 4 个 | **不绑定**：`tool_exposure.yaml` 顶格新增 `mcp_serve.exposure: all | model`，默认 `all`（保持现状全量，外部 MCP 客户端能力不退化）；要「服务端也只给 4 个」时改 `model`。 | 模型 tools 字段与对外 MCP 服务端是两个面；不能用同一个集合。 |
-| D10 | 权限三档只活在文档里会漂移 | 三档落成数据 `resources/tools/tool_permissions.yaml`（467 条全覆盖，唯一出处）；`policies/*.yaml` 的 `effect` 与 37 个 ctl 的子代理 deny 由它派生；契约测试锁覆盖、计数、ctl 清单。 | 文档和数据不分家；新增 ctl 漏登记会直接红测试。 |
+| D10 | 权限三档只活在文档里会漂移 | 三档落成数据 `resources/tools/tool_permissions.yaml`（480 条全覆盖，唯一出处）；`policies/*.yaml` 的 `effect` 与 46 个 ctl 的子代理 deny 由它派生；契约测试锁覆盖、计数、ctl 清单。 | 文档和数据不分家；新增 ctl 漏登记会直接红测试。 |
 | D11 | 默认值凭直觉定死 | **先测再定**：施工后跑一组基准任务（同一批任务各跑「4 + 全 CLI」与「升 mcp 候选集」两遍），比较轮次、耗时、调用失败率；数据说该升谁，就写进对应 profile 的 `overrides`（零代码）。 | 省下的是每轮固定成本，付出的是运行时探索成本；只有实测能回答净收益。 |
 
 ## 3. 唯一配置文件：`resources/tools/tool_exposure.yaml`
@@ -137,7 +138,7 @@ mcp_serve:
 | 各层默认暴露 + 允许范围 + 各 bot 首轮 CLI + 升级项 + mcp_serve 口径 | `resources/tools/tool_exposure.yaml`（新） | EffectiveTools、JccMcpServer |
 | 二级三档（allow / ask / ctl）逐工具归属 | `resources/tools/tool_permissions.yaml`（新） | `Generate-CliToolPolicies.py`（派生 policy effect）、子代理 deny 集、契约测试 |
 | 参数权限 effect | `resources/tools/policies/<组>.yaml`（由上一行派生 + 人工收紧） | ADR 0168 授权 broker |
-| 子代理 deny 集（37 个 ctl） | `resources/tools/tool_permissions.yaml` 的 `ctl` 列表（派生登记） | 子代理工具域 |
+| 子代理 deny 集（46 个 ctl） | `resources/tools/tool_permissions.yaml` 的 `ctl` 列表（派生登记） | 子代理工具域 |
 
 规则：**同一事实只允许出现在上表「唯一出处」一列**；其它文件只能引用或由生成器派生，派生文件由契约测试对账。
 
@@ -190,7 +191,7 @@ public sealed class EffectiveTools {
 | 消费方 | 现状 | 改为 |
 |--------|------|------|
 | 三个 provider `BuildBaseTools`（`OpenAIQueryService` / `AnthropicQueryService.Request` / `ResponsesQueryService`） | 遍历 kernel 函数，`BaseToolRegistry.Get(function.Name)` 命中即进 `tools` | 仅纳入 `EffectiveTools.Mcp` 中存在的工具（name 集合来自 `Mcp`）；schema 仍取 `function.Parameters`；找不到对应 kernel 函数的 Mcp 条目跳过并记告警（契约测试保证默认态不会发生） |
-| `ToolsSection.cs` + `tools.yml` | 直接渲染 `BaseToolRegistry.All`（现 10 个）+ `CliGroupIndex` 全组 | MCP 段 = `EffectiveTools.Mcp`（逐条：id/Name/Summary/执行位）；CLI 段 = `EffectiveTools.CliGroups`（逐组：id/exe/工具数/blurb）；`tool_count`/`isolated_count` 由 `CliGroups` 重算（默认 640 / 383） |
+| `ToolsSection.cs` + `tools.yml` | 直接渲染 `BaseToolRegistry.All`（现 4 个）+ `CliGroupIndex` 全组 | MCP 段 = `EffectiveTools.Mcp`（逐条：id/Name/Summary/执行位）；CLI 段 = `EffectiveTools.CliGroups`（逐组：id/exe/工具数/blurb）；`tool_count`/`isolated_count` 由 `CliGroups` 重算（默认 653 / 383） |
 | `JccMcpServer.HandleListToolsAsync` | `_registry.GetAllToolsAsync()` 全部返回 | 按 `EffectiveTools.McpServe` 分两路：`all`（默认）**保持现状全量**；`model` 时只返回 `EffectiveTools.Mcp` 对应条目。`tools/call` 始终走 `IToolExecutionGateway` |
 | 控制提示词（`RoundGateSection` / `round_gate.yml` 及任何写死工具名的提示词段） | `{{tool_name}}` 手写 `round_gate`，要求「调用 round_gate」 | 注入 `EffectiveTools.InvocationHint("round_gate")`：默认 cli → 「用 bash 执行 `jcc tool call agent round_gate --choice …`」；升 mcp 后 → 原生调用 |
 
@@ -202,31 +203,31 @@ public sealed class EffectiveTools {
 |----|------|------|
 | `allow` | 只读 / 查询 / 列举 / 搜索 / 预览 / 自我规划（`todo_*`） | policy `effect: allow` |
 | `ask` | 变更 / 执行 / 发送，走现有权限管线确认 | policy `effect: ask` |
-| `ctl` | 控制面（代理、团队、任务、权限、规划、目标、闸门、定时器）；主代理按现有 effect 放行，**子代理工具域一律 deny** | `effect` 维持主代理现状；37 个 ctl id 登记进现有子代理工具域（ADR 0168 §6 最小权限交集 / `AgentToolRestrictions`），**不新增第四种 effect** |
+| `ctl` | 控制面（代理、团队、任务、权限、规划、目标、闸门、定时器）；主代理按现有 effect 放行，**子代理工具域一律 deny** | `effect` 维持主代理现状；46 个 ctl id 登记进现有子代理工具域（ADR 0168 §6 最小权限交集 / `AgentToolRestrictions`），**不新增第四种 effect** |
 
 - `effect` 仍只有 `allow` / `ask` / `deny` 三值（ADR 0168 不动）；`deny` 表示不可用。
-- **三档数据化（D10）**：`resources/tools/tool_permissions.yaml` 是 467 个二级工具档位的唯一出处（`secondary: { allow: [...], ask: [...], ctl: [...] }`，合计 191 / 239 / 37）；`Generate-CliToolPolicies.py` 据此把 `ask` 落成各 `policies/<组>.yaml` 的 `effect: ask`（人工收紧的 `deny` 保留），37 个 ctl id 的子代理 deny 集合同样由它派生；契约测试锁覆盖、计数与 ctl 清单。
+- **三档数据化（D10）**：`resources/tools/tool_permissions.yaml` 是 480 个二级工具档位的唯一出处（`secondary: { allow: [...], ask: [...], ctl: [...] }`，合计 194 / 240 / 46）；`Generate-CliToolPolicies.py` 据此把 `ask` 落成各 `policies/<组>.yaml` 的 `effect: ask`（人工收紧的 `deny` 保留），46 个 ctl id 的子代理 deny 集合同样由它派生；契约测试锁覆盖、计数与 ctl 清单。
 - **MCP 与 CLI 同权同审**：升为 mcp 的工具也走 `IToolExecutionGateway`，CLI 走 `bash → jcc tool call → broker`，同策略、同审计；「降级为 CLI」不是权限绕过。
-- 分布（共 467）：**allow 191 · ask 239 · ctl 37**。
+- 分布（共 480）：**allow 194 · ask 240 · ctl 46**。
 
 | 来源 | allow | ask | ctl | 小计 |
 |------|-------|-----|-----|------|
-| agent | 22 | 11 | 21 | 54 |
+| agent | 25 | 11 | 30 | 66 |
 | code | 19 | 13 | 0 | 32 |
 | file | 4 | 7 | 0 | 11 |
 | git | 3 | 7 | 0 | 10 |
 | mcp | 12 | 13 | 0 | 25 |
 | media | 30 | 30 | 0 | 60 |
 | search | 39 | 8 | 0 | 47 |
-| shell | 10 | 16 | 0 | 26 |
+| shell | 10 | 17 | 0 | 27 |
 | slash | 0 | 97 | 0 | 97 |
 | system | 42 | 23 | 11 | 76 |
 | tools | 6 | 12 | 0 | 18 |
 | web | 3 | 2 | 0 | 5 |
 | 控制类 6（agent 组） | 1 | 0 | 5 | 6 |
-| **合计** | **191** | **239** | **37** | **467** |
+| **合计** | **194** | **240** | **46** | **480** |
 
-37 个 ctl 的完整清单与逐工具档位见附录 A.2.4 / A.2。
+46 个 ctl 的完整清单与逐工具档位见附录 A.2.4 / A.2。
 
 ## 7. 服务端验收（三面，集合断言而非只数个数）
 
@@ -234,7 +235,7 @@ public sealed class EffectiveTools {
 |----|------------------------------------------|----------------------------------------------------|------------------------------|
 | ① LLM 请求 `request.tools`（OpenAI / Anthropic / Responses） | name 集合 == `{read, write, edit, bash}`，数量 4 | 4 + 合法 mcp overrides，集合精确相等 | 恒 4 |
 | ② `mcp_serve` 的 `tools/list` | `mcp_serve.exposure: all`（默认）→ 保持现状全量，与改造前一致；改成 `model` → name 集合 == `{read, write, edit, bash}` | `model` 时随 overrides 变化 | `model` 时恒 4 |
-| ③ `--dump-prompts` 的 ToolsSection | MCP 段 4 条；CLI 段 13 组（640 工具 / 383 隔离），每组只有 exe + 一句用途 + 工具数，无工具名 | 升 mcp 的工具从 CLI 段消失；空组不出现；MCP 段随配置 | 4 条 / 全部组 |
+| ③ `--dump-prompts` 的 ToolsSection | MCP 段 4 条；CLI 段 13 组（653 工具 / 383 隔离），每组只有 exe + 一句用途 + 工具数，无工具名 | 升 mcp 的工具从 CLI 段消失；空组不出现；MCP 段随配置 | 4 条 / 全部组 |
 
 真机：`jcc.exe` 指向 mock 服务端跑一轮抓 `[WIRE]`（看 `tools` 数组）+ `mcp_serve --await` 看 `tools/list` + `--dump-prompts` 看 ToolsSection，输出原样贴验收表。
 
@@ -248,7 +249,7 @@ public sealed class EffectiveTools {
 |------|------|
 | `Base_HasExactlyFourPrimaryTools` | `base.yaml` 根 `tier: primary`；恰 4 条，id 顺序 == `read, write, edit, bash` |
 | `NodeGroups_TierMatchesDelegates` | 13 组 `node.yaml` 根 `tier ∈ {secondary, plugin}`；`tier == plugin` ⇔ 组名在 `group_map.delegates`；github=plugin，其余 12=secondary |
-| `ToolIds_AreGloballyUnique_644` | base ids ∪ 13 组 `tools[].id` 无重复；总数 644；按 tier 汇总 4 / 467 / 173 |
+| `ToolIds_AreGloballyUnique_657` | base ids ∪ 13 组 `tools[].id` 无重复；总数 657；按 tier 汇总 4 / 480 / 173 |
 | `PrimaryIds_NotListedInAnyCliGroup` | `read` `write` `edit` `bash` 不出现在任何 `node.yaml` 的 `tools[]` |
 | `ControlTools_LiveInAgentGroup` | 6 个控制工具都在 agent 组 `node.yaml` 且 `mode: host`，且不在 `base.yaml` |
 | `Exposure_TiersAreWellFormed` | `tiers` 键 == 三层；每层 `exposure ∈ allowed`；primary=(mcp,[mcp])、secondary=(cli,[cli,mcp])、plugin=(cli,[cli]) |
@@ -257,15 +258,15 @@ public sealed class EffectiveTools {
 | `Exposure_CliGroupsAreDeclaredAndEnabled` | 每个 profile 的 `first_prompt.cli_groups` 每项 ∈ `cli_groups.yaml` 组 id，且 ∈ 该 profile 已启用 `tool-groups` |
 | `Exposure_McpServeIsDeclared` | `mcp_serve.exposure` ∈ `{all, model}`；当前默认值 == `all` |
 | `CliGroupsIndex_MatchesNodeYaml` | `cli_groups.yaml` 每组 `tools`/`local`/`delegate`/`tool_ids` 与 `node.yaml` 现算一致（生成物不漂移） |
-| `Permissions_CoverAllSecondaryTools` | `tool_permissions.yaml` 三档并集 == 全部 467 个二级 id，两两不交；计数 191 / 239 / 37 |
-| `Permissions_CtlListMatchesSnapshot` | `ctl` 恰为附录 A.2.4 的 37 个 id；每个 ctl 都登记在子代理 deny 来源中（漏一个即红） |
+| `Permissions_CoverAllSecondaryTools` | `tool_permissions.yaml` 三档并集 == 全部 480 个二级 id，两两不交；计数 194 / 240 / 46 |
+| `Permissions_CtlListMatchesSnapshot` | `ctl` 恰为附录 A.2.4 的 46 个 id；每个 ctl 都登记在子代理 deny 来源中（漏一个即红） |
 
 ### 8.2 `EffectiveToolsTests`（新增，锁运行时语义；覆盖用 `FromText` 内联 yml）
 
 | 测试 | 断言 |
 |------|------|
 | `Resolve_DefaultBase_McpIsExactlyFour` | `Resolve("base").Mcp` 的 id 集合 == `{read, write, edit, bash}`，顺序同 `base.yaml` |
-| `Resolve_DefaultBase_NoMcpToolInCliGroups` | `CliGroups` 的 `ToolIds` 不含任何 `Mcp` 成员；13 组，合计 640 工具 |
+| `Resolve_DefaultBase_NoMcpToolInCliGroups` | `CliGroups` 的 `ToolIds` 不含任何 `Mcp` 成员；13 组，合计 653 工具 |
 | `Resolve_OverrideTool_PromotesToMcp` | 内联 `round_gate: mcp` → `Mcp` = 4 + `round_gate` |
 | `Resolve_OverrideGroup_PromotesOnlyHostMembers` | 内联 `agent: mcp` → 升 31 个 host 成员（Mcp 共 35）；29 个 local 成员仍在 `CliGroups["agent"]` |
 | `Resolve_OverrideLocalTool_Throws` | 内联 `todo_write: mcp`（local）→ 抛错，消息含 `todo_write` |
@@ -282,22 +283,22 @@ public sealed class EffectiveTools {
 | 文件 | 改动 |
 |------|------|
 | `BaseToolRegistryTests` | Count 10→4；删 `Skip(4)` 控制工具断言；`ToToolDefinitions` 断言 4 条；`round_gate` 已迁出 → 移到 8.1/8.2 |
-| `ToolsSectionTests` | 按 `EffectiveTools.Mcp`（4 条）与 `EffectiveTools.CliGroups`（13 组 / 640 / 383）更新；新增「mcp 段 == EffectiveTools.Mcp」「CLI 段不出现任何非一级工具名」 |
+| `ToolsSectionTests` | 按 `EffectiveTools.Mcp`（4 条）与 `EffectiveTools.CliGroups`（13 组 / 653 / 383）更新；新增「mcp 段 == EffectiveTools.Mcp」「CLI 段不出现任何非一级工具名」 |
 | `OpenAIQueryServiceTests` / `AnthropicQueryServiceTests` / `ResponsesQueryServiceTests` | 新增：默认 profile 的请求 `tools` name 集合 == `{read, write, edit, bash}` |
 | `JccMcpServerGatewayTests` | 默认 `mcp_serve.exposure: all` → `tools/list` 与改造前一致（全量注册表）；新增 `model` 模式：name 集合 == `{read, write, edit, bash}` |
-| `CliGroupIndexTests` | 计数更新：agent 60、file 11、shell 26、合计 640 |
+| `CliGroupIndexTests` | 计数更新：agent 72、file 11、shell 27、合计 653 |
 
 ## 9. 施工清单（确认后按序执行，每步编译 + 测试）
 
 | 序 | 文件 | 改动 |
 |----|------|------|
 | 1 | `resources/tools/tool_exposure.yaml`（新） | §3 全文（四 profile 全 `cli_groups: all`、`overrides: {}`；`mcp_serve.exposure: all`） |
-| 1b | `resources/tools/tool_permissions.yaml`（新） | 二级 467 三档数据（allow 191 / ask 239 / ctl 37，逐 id） |
+| 1b | `resources/tools/tool_permissions.yaml`（新） | 二级 480 三档数据（allow 194 / ask 240 / ctl 46，逐 id） |
 | 2 | `resources/tools/base.yaml` | 根加 `tier: primary`；只留 4 条一级 |
-| 3 | 13 组 `node.yaml` + `help.txt` | 根加 `tier:`（github=plugin，其余=secondary）；file 删 read/write/edit、shell 删 bash；agent 增 6 个控制工具（`mode: host`）与 help 条目；重算 `tool_count`（agent 60 / file 11 / shell 26） |
+| 3 | 13 组 `node.yaml` + `help.txt` | 根加 `tier:`（github=plugin，其余=secondary）；file 删 read/write/edit、shell 删 bash；agent 增 6 个控制工具（`mode: host`）与 help 条目；全量重生成补齐 13 个漏列工具并重算 `tool_count`（agent 72 / file 11 / shell 27） |
 | 4 | `resources/tools/group_map.yaml` | 删 `internal_tools` 段（控制工具已是 agent 组普通成员）；`delegates` 保留（plugin 判据） |
 | 5 | `scripts/migrate_mcp_tools_to_cli_nodes.py` | 跳过集合改为读 `base.yaml` id；写出根 `tier:`（在 `delegates` 里=plugin，否则 secondary）；不再读 `internal_tools` |
-| 6 | `resources/tools/cli_groups.yaml` | 用生成器重生成（13 组 / 640 工具） |
+| 6 | `resources/tools/cli_groups.yaml` | 用生成器重生成（13 组 / 653 工具） |
 | 7 | `resources/config/feature_flags/flags.yaml` + `JccFeatureFlags.cs` | 新增 `ToolExposureOverride`（`JCC_TOOL_EXPOSURE_OVERRIDE`，default true，fail_safe true，group behavior）；更新 flags 计数注释 |
 | 8 | `cli_nodes/exposure/ToolExposureManifest.cs`（新） | 解析 + §3.1 校验；csproj 声明内嵌资源 |
 | 9 | `cli_nodes/exposure/EffectiveTools.cs`（新） | §5.2 计算规则 |
@@ -306,7 +307,7 @@ public sealed class EffectiveTools {
 | 12 | `RoundGateSection.cs` + `resources/prompts/sections/workflow/round_gate.yml`（及任何写死控制工具名的提示词段） | 调用句式改由 `InvocationHint` 注入 |
 | 13 | `JccMcpServer.HandleListToolsAsync` | 按 `EffectiveTools.McpServe` 分两路：`all` 全量、`model` 仅 `EffectiveTools.Mcp` |
 | 14 | `CliToolCommand.cs`（`jcc tool base`） | 列 `EffectiveTools.Mcp` |
-| 15 | `resources/tools/policies/*.yaml`（经 `Generate-CliToolPolicies.py`，数据源 `tool_permissions.yaml`）+ 子代理 deny 来源 | 三档落地：ask 落 `effect: ask`；37 个 ctl id 登记子代理默认不可用；契约测试锁覆盖/计数/ctl |
+| 15 | `resources/tools/policies/*.yaml`（经 `Generate-CliToolPolicies.py`，数据源 `tool_permissions.yaml`）+ 子代理 deny 来源 | 三档落地：ask 落 `effect: ask`；46 个 ctl id 登记子代理默认不可用；契约测试锁覆盖/计数/ctl |
 | 16 | 测试 | §8 全部 + 服务端验收（§7） |
 | 17 | 基准（D11） | 按 §7「基准」跑 A/B 两组并在文末附「验收记录」，据数据决定是否调整 `overrides` |
 
@@ -319,11 +320,11 @@ public sealed class EffectiveTools {
 
 ***
 
-## 附录 A 全量工具清单（644 个唯一 id）
+## 附录 A 全量工具清单（657 个唯一 id）
 
-> 口径同正文 §1–§2：一级 `primary` 4、二级 `secondary` 467、三级 `plugin` 173。权限档（allow / ask / ctl）是二级的定稿值，施工时按 §6 落进 `policies/*.yaml` 与子代理工具域。
+> 口径同正文 §1–§2：一级 `primary` 4、二级 `secondary` 480、三级 `plugin` 173。权限档（allow / ask / ctl）是二级的定稿值，施工时按 §6 落进 `policies/*.yaml` 与子代理工具域。
 >
-> 说明：`agent` 组在附录 A.2.2 列 54 个（不含 A.2.1 的 6 个控制工具）；两者合起来即 agent 组 `node.yaml` 的 60 个。
+> 说明：`agent` 组在附录 A.2.2 列 66 个（不含 A.2.1 的 6 个控制工具）；两者合起来即 agent 组 `node.yaml` 的 72 个。
 
 ### A.1 一级 primary（4 个）
 
@@ -336,7 +337,7 @@ public sealed class EffectiveTools {
 
 首轮 `request.tools` 与服务端 `mcp_serve` 的 `tools/list` 只能出现这 4 个（服务端断言，多一个即失败）。
 
-### A.2 二级 secondary 清单（467 个）
+### A.2 二级 secondary 清单（480 个）
 
 #### A.2.0 权限档（定稿）
 
@@ -357,17 +358,18 @@ public sealed class EffectiveTools {
 | `goal_graph_define` | ctl | 定义目标执行图；受 `goal` capability 治理 |
 | `round_gate` | ctl | 轮次闸门；受 `JCC_ROUND_GATE`（on/off/auto）开关治理 |
 
-#### A.2.2 分组清单（461 个）
+#### A.2.2 分组清单（474 个）
 
-##### agent 组（54 个；另有 A.2.1 控制类 6 个 → 全组 60 个）｜`jcc-tool-agent.exe`｜plan 模式与步骤编排、子代理控制、worktree 管理
+##### agent 组（66 个；另有 A.2.1 控制类 6 个 → 全组 72 个）｜`jcc-tool-agent.exe`｜plan 模式与步骤编排、子代理控制、worktree 管理
 
-- **allow（只读放行）**（22）：
+- **allow（只读放行）**（25）：
 
 ```text
   get_plan_status, get_plan_history, list_agents, team_get, team_list, team_get_messages
   worktree_list, worktree_status, worktree_find_git, worktree_list_all, task_output, task_list_running
   verify_plan_execution, cron_list, cron_validate, task_list, task_get, task_get_dependencies
-  task_can_execute, todo_write, todo_list, todo_update
+  task_can_execute, todo_write, todo_list, todo_update, team_get_speaking_mode, team_get_budget
+  team_budget_check
 ```
 
 - **ask（变更询问）**（11）：
@@ -377,13 +379,14 @@ public sealed class EffectiveTools {
   complete_step, task_create, task_update, task_set_dependency, task_remove_dependency
 ```
 
-- **ctl（控制面 · 子代理 deny）**（21）：
+- **ctl（控制面 · 子代理 deny）**（30）：
 
 ```text
   subagent_control, plan_agent, explore_agent, verification_agent, general_agent, guide_agent
   team_create, team_delete, team_add_member, team_remove_member, team_send_message, team_send_direct_message
   team_broadcast, worktree_create, worktree_remove, worktree_cleanup, worktree_merge, task_stop
-  task_stop_batch, cron_create, cron_delete
+  task_stop_batch, cron_create, cron_delete, team_set_speaking_mode, team_advance_round, team_speech_choice
+  team_mark_offline, team_top_up, team_rejoin_member, team_set_member_model, meeting_apply, team_run_turn
 ```
 
 注：原 control 六件套中 `round_gate` 等见 A.2.1，不重复列在这里。
@@ -499,9 +502,9 @@ public sealed class EffectiveTools {
   graph_register, graph_unregister
 ```
 
-##### shell 组（26 个）｜`jcc-tool-shell.exe`｜bash、powershell、C# 代码沙箱、构建队列
+##### shell 组（27 个）｜`jcc-tool-shell.exe`｜bash、powershell、C# 代码沙箱、构建队列
 
-> 已扣除 `bash` 1 个一级工具（原组 27 → 这里 26）。
+> 已扣除 `bash` 1 个一级工具；并补回旧清单漏列的既有工具 `shell_background_extend`，全组 27。
 
 - **allow（只读放行）**（10）：
 
@@ -510,12 +513,12 @@ public sealed class EffectiveTools {
   shell_background_list, shell_background_output, terminal_capture, sandbox_status
 ```
 
-- **ask（变更询问）**（16）：
+- **ask（变更询问）**（17）：
 
 ```text
   execute_csharp_code, test_code_snippet, build_cancel, powershell, powershell_script, powershell_set_execution_policy
   shell_background_cancel, shell_background_kill_all, mcp_ai_workflow_workflow_execute, mcp_ai_workflow_plan_create_and_execute, repl, sandbox_enter
-  sandbox_exit, sandbox_switch, sandbox_exec, sandbox_exec_continue
+  sandbox_exit, sandbox_switch, sandbox_exec, sandbox_exec_continue, shell_background_extend
 ```
 
 ##### slash 组（97 个）｜`jcc-tool-slash.exe`｜斜杠命令（会话、代理、配置、助手模式）
@@ -607,24 +610,24 @@ public sealed class EffectiveTools {
 
 | 来源 | allow | ask | ctl | 小计 |
 |------|-------|-----|-----|------|
-| agent | 22 | 11 | 21 | 54 |
+| agent | 25 | 11 | 30 | 66 |
 | code | 19 | 13 | 0 | 32 |
 | file | 4 | 7 | 0 | 11 |
 | git | 3 | 7 | 0 | 10 |
 | mcp | 12 | 13 | 0 | 25 |
 | media | 30 | 30 | 0 | 60 |
 | search | 39 | 8 | 0 | 47 |
-| shell | 10 | 16 | 0 | 26 |
+| shell | 10 | 17 | 0 | 27 |
 | slash | 0 | 97 | 0 | 97 |
 | system | 42 | 23 | 11 | 76 |
 | tools | 6 | 12 | 0 | 18 |
 | web | 3 | 2 | 0 | 5 |
 | 控制类 6（agent 组） | 1 | 0 | 5 | 6 |
-| **合计** | **191** | **239** | **37** | **467** |
+| **合计** | **194** | **240** | **46** | **480** |
 
 #### A.2.4 ctl（控制面 · 子代理 deny）完整清单
 
-共 37 个：
+共 46 个：
 
 ```text
   subagent_control, plan_agent, explore_agent, verification_agent, general_agent
@@ -634,7 +637,8 @@ public sealed class EffectiveTools {
   cron_delete, agent, agent_send_message, forward_user_input, agent_stop
   resume_timed_out_task, continue_long_running_task, stop_long_running_task, permission_add_rule, permission_remove_rule
   permission_clear_rules, remote_trigger, enter_plan_mode, exit_plan_mode, goal_update
-  goal_graph_define, round_gate
+  goal_graph_define, round_gate, team_set_speaking_mode, team_advance_round, team_speech_choice
+  team_mark_offline, team_top_up, team_rejoin_member, team_set_member_model, meeting_apply, team_run_turn
 ```
 
 ### A.3 三级 plugin 清单（173 个）

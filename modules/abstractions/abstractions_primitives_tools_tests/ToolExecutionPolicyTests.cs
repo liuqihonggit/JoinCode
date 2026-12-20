@@ -12,8 +12,8 @@ public sealed class ToolExecutionPolicyTests {
     public void LoadFromEmbeddedResource_ParsesRealRegistry() {
         var policy = NodeManifestLoader.LoadExecutionPolicyFromResources();
 
-        // 13 组是当前装配口径：组数掉了说明注册表漏了一组，那个组的工具会静默退回默认 sync。
-        Assert.Equal(13, policy.GroupExecution.Count);
+        // 14 组是当前装配口径（13 个 CLI 组 + primary 一级基础工具伪组）：组数掉了说明注册表漏了一组。
+        Assert.Equal(14, policy.GroupExecution.Count);
         Assert.True(policy.ToolOverrideCount > 40, $"工具级覆盖只有 {policy.ToolOverrideCount} 条，疑似注册表被截断");
         Assert.Equal(ToolExecutionClass.Sync, policy.DefaultExecution);
     }
@@ -25,10 +25,12 @@ public sealed class ToolExecutionPolicyTests {
         // agent 组是计划/团队/worktree 的控制面：起停查询不许阻塞。
         Assert.Equal(ToolExecutionClass.Control, policy.Resolve("agent", "team_list").Execution);
         Assert.Equal(ToolExecutionClass.Control, policy.Resolve("agent", "subagent_control").Execution);
-        // file 组是基础工具：读即结果，前台等。
-        Assert.Equal(ToolExecutionClass.Sync, policy.Resolve("file", "read").Execution);
-        // shell 组默认有界：命令可能长跑，超预算转后台。
-        Assert.Equal(ToolExecutionClass.Bounded, policy.Resolve("shell", "bash").Execution);
+        // primary 组是一级基础工具：读即结果，前台等；bash 可能长跑，有界等待。
+        Assert.Equal(ToolExecutionClass.Sync, policy.Resolve("primary", "read").Execution);
+        Assert.Equal(ToolExecutionClass.Bounded, policy.Resolve("primary", "bash").Execution);
+        Assert.Equal(TimeSpan.FromSeconds(60), policy.Resolve("primary", "bash").SyncBudget);
+        // file 组（二级 CLI 节点）同样默认前台等。
+        Assert.Equal(ToolExecutionClass.Sync, policy.Resolve("file", "file_delete").Execution);
         // system 组的 agent（起子代理）：工具层默认后台，但执行层仍给 60s 有界等待 —
         // 显式 run_in_background=false 的前台流式路径要能在本回合内把子代理事件送到主事件流。
         var agent = policy.Resolve("system", "agent");
@@ -239,8 +241,11 @@ public sealed class ToolExecutionPolicyTests {
         var policy = NodeManifestLoader.LoadExecutionPolicyWithToolIndexFromResources();
 
         // 真实资源组合：工具名 → 组 → 组默认/覆盖，一次贯通。
-        Assert.True(policy.TryGetGroup("bash") is "shell", "bash 应归属 shell 组");
+        // DSG068：bash 是一级基础工具（primary 伪组），不再属于 shell CLI 组。
+        Assert.True(policy.TryGetGroup("bash") is "primary", "bash 应归属 primary 组");
         Assert.Equal(ToolExecutionClass.Bounded, policy.ResolveByToolId("bash").Execution);
+        Assert.True(policy.TryGetGroup("read") is "primary", "read 应归属 primary 组");
+        Assert.Equal(ToolExecutionClass.Sync, policy.ResolveByToolId("read").Execution);
         Assert.True(policy.TryGetGroup("tool_task_output") is "system", "tool_task_* 应归属 system 组");
         Assert.Equal(ToolExecutionClass.Control, policy.ResolveByToolId("tool_task_output").Execution);
     }

@@ -2,6 +2,7 @@
 # 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，
 # delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。
 id: code
+tier: secondary
 name: jcc-tool-code
 summary: "Add a cell to a notebook; Delete a cell from a notebook; Edit a notebook cell's content"
 category: code
@@ -34,12 +35,6 @@ tools:
   - id: mcp_ai_workflow_workflow_generate_code
     mode: local
   - id: mcp_ai_workflow_workflow_analyze_code
-    mode: local
-  - id: recall_list
-    mode: local
-  - id: recall_read
-    mode: local
-  - id: recall_search
     mode: local
   - id: analyze_csharp_code
     mode: local
@@ -74,4 +69,10 @@ tools:
   - id: lsp_incoming_calls
     mode: local
   - id: lsp_outgoing_calls
+    mode: local
+  - id: recall_list
+    mode: local
+  - id: recall_read
+    mode: local
+  - id: recall_search
     mode: local

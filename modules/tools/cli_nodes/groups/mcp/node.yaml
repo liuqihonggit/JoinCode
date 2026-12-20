@@ -2,6 +2,7 @@
 # 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，
 # delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。
 id: mcp
+tier: secondary
 name: jcc-tool-mcp
 summary: "Get authentication status for a config or all configs; Refresh authentication token; Logout and revoke authentication session"
 category: mcp

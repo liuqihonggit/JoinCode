@@ -6,23 +6,22 @@ namespace CliNodes.Tests;
 /// </summary>
 public sealed class BaseToolRegistryTests {
     [Fact]
-    public void LoadDefault_FromEmbeddedResource_RegistersBaseAndAgentInternalTools() {
+    public void LoadDefault_FromEmbeddedResource_RegistersOnlyFourPrimaryTools() {
         var registry = BaseToolRegistry.LoadDefault();
 
-        // 前 4 个是文件/bash 基础工具；后 6 个是 Agent 内部工具，依赖活会话/目标状态/轮次闸门会话，
-        // 必须每轮注册进 tools 字段。id 用内核运行时的 [EnumValue] 名，写成驼峰会一条都匹配不上。
-        Assert.Equal(10, registry.Count);
+        // DSG068：首轮 tools 字段固定只有 4 个一级工具（read/write/edit/bash）；
+        // 内部工具（plan/goal/round_gate 等）全部下沉到二级 CLI 组，由 tool_exposure.yaml 决定是否升 mcp。
+        Assert.Equal(4, registry.Count);
         Assert.Equal(new[] { "read", "write", "edit", "bash" },
-            registry.All.Take(4).Select(tool => tool.Id).ToArray());
-        Assert.Equal(new[] { "enter_plan_mode", "exit_plan_mode", "goal_get", "goal_update", "goal_graph_define", "round_gate" },
-            registry.All.Skip(4).Select(tool => tool.Id).ToArray());
+            registry.All.Select(tool => tool.Id).ToArray());
     }
 
     [Fact]
-    public void LoadDefault_RoundGateIsListed_RoundGateSectionRequiresIt() {
-        // 回归：闸门提示词要求模型收尾前调用 round_gate，工具却不在首轮 tools 里 ——
-        // 交互式会话每轮被拦满上限后强制结束（真机复现 6 次）。
-        Assert.Contains(BaseToolRegistry.LoadDefault().All, tool => tool.Id == "round_gate");
+    public void LoadDefault_RoundGateIsMovedToSecondaryAgentGroup() {
+        // 回归：round_gate 不再挤占首轮 tools；它必须仍登记在 agent 二级组清单里，不漏工具。
+        Assert.DoesNotContain(BaseToolRegistry.LoadDefault().All, tool => tool.Id == "round_gate");
+        var agent = Assert.Single(CliGroupIndex.LoadDefault().Groups, group => group.Id == "agent");
+        Assert.Contains("round_gate", agent.ToolIds);
     }
 
     [Fact]
@@ -39,7 +38,7 @@ public sealed class BaseToolRegistryTests {
 
         var definitions = registry.ToToolDefinitions();
 
-        Assert.Equal(10, definitions.Count);
+        Assert.Equal(4, definitions.Count);
         var read = Assert.Single(definitions, d => d.Name == "FileRead");
         // 描述 = 摘要 + 执行位标签（ADR 0220）：摘要讲"做什么"，标签讲"会不会等"。
         Assert.StartsWith("读取指定路径的文件内容，可按行偏移与行数限制截取", read.Description, StringComparison.Ordinal);

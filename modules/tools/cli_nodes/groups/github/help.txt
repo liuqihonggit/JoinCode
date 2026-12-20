@@ -97,13 +97,12 @@ jcc-tool-github — github 工具分组（173 个工具）
   gh_extension_list                  列出已安装扩展(扫描本地目录)
   gh_extension_install               安装扩展(git clone 到本地)
   gh_extension_upgrade               升级扩展(git pull)
-  gh_extension_remove                移除扩展(移动到 .xxx 归档)
+  gh_extension_remove                移除扩展(移动到归档目录)
   gh_licenses                        查看可用开源许可证列表(API)
   gh_pr_view                         查看 PR 详情(号/标题/状态/URL/body/变更统计)
   gh_pr_list                         列出 PR(支持状态/数量/作者/标签/指派人/分支/draft/搜索过滤)
   gh_pr_diff                         查看 PR diff(patch 文本,支持 name-only/exclude 过滤)
   gh_pr_checks                       查看 PR 的 CI 检查状态(支持 required 过滤/watch 轮询/fail-fast)
-  gh_pr_wait                         等待 PR 所有 CI checks 完成(指数退避轮询+进度回调,完成才返回;fail_fast=运行中 job 失败立即拉日志返回)
   gh_pr_merge                        合并 PR(支持 squash/merge/rebase + auto-merge + 自定义提交信息)
   gh_pr_checkout                     检出 PR 分支到本地(支持自定义分支名/强制/detached HEAD)
   gh_pr_close                        关闭 PR(可附评论,可选删除分支)
@@ -118,6 +117,7 @@ jcc-tool-github — github 工具分组（173 个工具）
   gh_pr_ready                        标记 PR 为 ready for review(--undo 转为 draft)
   gh_pr_revert                       回退 PR(git revert + 创建回退 PR)
   gh_pr_update_branch                更新 PR 分支(merge/rebase)
+  gh_pr_wait                         等待 PR 所有 CI checks 完成(指数退避轮询+进度回调,完成才返回;fail_fast=运行中 job 失败立即拉日志返回)
   gh_release_list                    列出 Release(支持排除 draft/prerelease)
   gh_release_view                    查看 Release 详情(含 asset 列表)
   gh_release_create                  创建 Release(支持 draft/prerelease/自动生成 notes/discussion_category/notes_from_tag/verify_tag)
@@ -153,14 +153,14 @@ jcc-tool-github — github 工具分组（173 个工具）
   gh_repo_license_list               列出常用 license
   gh_repo_license_view               查看 license 详情
   gh_run_list                        列出 Actions Run(支持状态/分支/事件/工作流/用户/commit/创建时间过滤)
+  gh_run_download                    下载 Run artifact(zip 文件,支持名称过滤)
+  gh_run_delete                      删除 Actions Run
+  gh_run_watch                       观察 Run 直到完成(指数退避轮询+进度)
+  gh_ci_alerts                       查看后台 CI 监控告警(从 LSM 扫描 gh:ci_alert: 前缀,返回新失败 job 日志路径)
   gh_run_view                        查看 Run 详情/日志(expand 按步骤展开+文件级缓存跨进程,filter 按标记过滤,start_line 分页续读(1-indexed),refresh 强制刷新,web 返回 URL,attempt 指定重试次数)
   gh_run_rerun                       重跑 Actions Run(默认只重跑失败的 job,支持 debug 日志和指定 job)
   gh_run_cancel                      取消 Actions Run
   gh_run_wait                        等待 Actions Run 完成(指数退避轮询+进度回调,完成才返回;fail_fast=运行中 job 失败立即返回)
-  gh_run_download                    下载 Run artifact(zip 文件,支持名称过滤)
-  gh_run_delete                      删除 Actions Run
-  gh_run_watch                       观察 Run 直到完成(轮询进度)
-  gh_ci_alerts                       查看后台 CI 监控告警(从 LSM 扫描 gh:ci_alert: 前缀,返回新失败 job 日志路径)
   gh_search_repos                    搜索 GitHub 仓库
   gh_search_issues                   搜索 GitHub Issue
   gh_search_prs                      搜索 GitHub PR
@@ -984,7 +984,7 @@ jcc-tool-github — github 工具分组（173 个工具）
   gh_extension_upgrade — 升级扩展(git pull)
     --extension                  string    可选   扩展名(可选,默认全部)
 
-  gh_extension_remove — 移除扩展(移动到 .xxx 归档)
+  gh_extension_remove — 移除扩展(移动到归档目录)
     --extension                  string    必填   扩展名
 
   gh_licenses — 查看可用开源许可证列表(API)
@@ -1000,7 +1000,7 @@ jcc-tool-github — github 工具分组（173 个工具）
     --pr_number                  string    必填   PR 编号或 URL
     --comments                   boolean   可选   comments=true 附带评论列表
     --web                        boolean   可选   web=true 只返回 PR 浏览器 URL
-    --refresh                    boolean   可选   强制刷新缓存(默认 false,绕过 detail 10min TTL 直拉最新 state — 已知误导案例: PR 已合并仍显示 open)
+    --refresh                    boolean   可选   兼容参数(默认 false)：PR 状态已不缓存；true 会清掉旧版本残留的 detail 缓存 key
     --repo                       string    可选   仓库(可选,默认当前仓库)
     --working_dir                string    可选   工作目录(可选)
     --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
@@ -1047,21 +1047,8 @@ jcc-tool-github — github 工具分组（173 个工具）
     --interval                   integer   可选   轮询间隔秒数(可选,默认 10)
     --fail_fast                  boolean   可选   有失败立即标记(可选)
     --limit                      integer   可选   最大显示 check 数量(可选,默认全部,pass 最多 5)
-    --refresh                    boolean   可选   强制刷新缓存(默认 false,绕过 detail TTL 直拉最新 check-runs — 状态冻结/已 rerun 时用)
+    --refresh                    boolean   可选   兼容参数(默认 false)：check-runs 已不缓存；true 会清掉旧版本残留的缓存 key
     --all                        boolean   可选   显示全部 check(含全部 pass,默认 false 时 pass 最多显示 5 个)
-    --repo                       string    可选   仓库(可选,默认当前仓库)
-    --working_dir                string    可选   工作目录(可选)
-    --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
-    --json_fields                string    可选   JSON 字段过滤(可选,逗号分隔)
-    --jq                         string    可选   jq 表达式(可选,筛选 JSON 结果。支持 .field/.field.sub/[]/select(.f=="v")/{k: .f}/| 管道)
-    --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
-    --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
-
-  gh_pr_wait — 等待 PR 所有 CI checks 完成(指数退避轮询+进度回调,完成才返回;fail_fast=运行中 job 失败立即拉日志返回)
-    --pr_number                  string    必填   PR 编号或 URL
-    --timeout_seconds            integer   可选   超时秒数(默认 1800=30分钟)
-    --poll_interval_seconds      integer   可选   初始轮询间隔秒数(默认 5,指数退避×1.5上限60s)
-    --fail_fast                  boolean   可选   fail_fast=true 轮询 jobs 级别,发现 job failure 立即拉日志返回(不等所有 checks 完成)
     --repo                       string    可选   仓库(可选,默认当前仓库)
     --working_dir                string    可选   工作目录(可选)
     --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
@@ -1273,6 +1260,19 @@ jcc-tool-github — github 工具分组（173 个工具）
     --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
     --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
 
+  gh_pr_wait — 等待 PR 所有 CI checks 完成(指数退避轮询+进度回调,完成才返回;fail_fast=运行中 job 失败立即拉日志返回)
+    --pr_number                  string    必填   PR 编号或 URL
+    --timeout_seconds            integer   可选   超时秒数(默认 1800=30分钟)
+    --poll_interval_seconds      integer   可选   初始轮询间隔秒数(默认 5,指数退避×1.5上限60s)
+    --fail_fast                  boolean   可选   fail_fast=true 轮询 jobs 级别,发现 job failure 立即拉日志返回(不等所有 checks 完成)
+    --repo                       string    可选   仓库(可选,默认当前仓库)
+    --working_dir                string    可选   工作目录(可选)
+    --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
+    --json_fields                string    可选   JSON 字段过滤(可选,逗号分隔)
+    --jq                         string    可选   jq 表达式(可选,筛选 JSON 结果。支持 .field/.field.sub/[]/select(.f=="v")/{k: .f}/| 管道)
+    --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
+    --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
+
   gh_release_list — 列出 Release(支持排除 draft/prerelease)
     --limit                      integer   可选   数量限制  默认=30
     --exclude_drafts             boolean   可选   排除 draft release(可选)
@@ -1323,7 +1323,7 @@ jcc-tool-github — github 工具分组（173 个工具）
     --tag                        string    必填   Release tag 名称
     --dir                        string    必填   保存目录
     --pattern                    string    可选   asset 名称过滤模式(可选,支持 * 通配,默认下载全部)
-    --max_threads                integer   可选   最大并发线程数(1-32,默认 4)
+    --max_threads                integer   可选   最大并发分片数(1-32,省略=自动按文件大小自适应)
     --resume                     boolean   可选   是否启用断点续传(默认 true)
     --clobber                    boolean   可选   覆盖已存在文件(可选,默认 false,文件存在时报错)
     --skip_existing              boolean   可选   跳过已存在文件(可选)
@@ -1711,6 +1711,51 @@ jcc-tool-github — github 工具分组（173 个工具）
     --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
     --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
 
+  gh_run_download — 下载 Run artifact(zip 文件,支持名称过滤)
+    --run_id                     string    必填   Run ID
+    --dir                        string    必填   保存目录
+    --name                       string    可选   artifact 名称过滤(可选,支持 * 通配,默认下载全部)
+    --repo                       string    可选   仓库(可选,默认当前仓库)
+    --working_dir                string    可选   工作目录(可选)
+    --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
+    --json_fields                string    可选   JSON 字段过滤(可选,逗号分隔)
+    --jq                         string    可选   jq 表达式(可选,筛选 JSON 结果。支持 .field/.field.sub/[]/select(.f=="v")/{k: .f}/| 管道)
+    --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
+    --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
+
+  gh_run_delete — 删除 Actions Run
+    --run_id                     string    必填   Run ID
+    --repo                       string    可选   仓库(可选,默认当前仓库)
+    --working_dir                string    可选   工作目录(可选)
+    --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
+    --json_fields                string    可选   JSON 字段过滤(可选,逗号分隔)
+    --jq                         string    可选   jq 表达式(可选,筛选 JSON 结果。支持 .field/.field.sub/[]/select(.f=="v")/{k: .f}/| 管道)
+    --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
+    --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
+
+  gh_run_watch — 观察 Run 直到完成(指数退避轮询+进度)
+    --run_id                     string    必填   Run ID
+    --interval                   integer   可选   初始刷新间隔秒数(默认 5,指数退避×1.5上限60s)
+    --compact                    boolean   可选   compact=true 只显示相关/失败步骤
+    --exit_status                boolean   可选   exit_status=true 失败时返回错误
+    --repo                       string    可选   仓库(可选,默认当前仓库)
+    --working_dir                string    可选   工作目录(可选)
+    --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
+    --json_fields                string    可选   JSON 字段过滤(可选,逗号分隔)
+    --jq                         string    可选   jq 表达式(可选,筛选 JSON 结果。支持 .field/.field.sub/[]/select(.f=="v")/{k: .f}/| 管道)
+    --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
+    --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
+
+  gh_ci_alerts — 查看后台 CI 监控告警(从 LSM 扫描 gh:ci_alert: 前缀,返回新失败 job 日志路径)
+    --mark_read                  boolean   可选   清理已读告警(从 LSM 删除已返回的告警 key)
+    --repo                       string    可选   仓库(可选,默认当前仓库)
+    --working_dir                string    可选   工作目录(可选)
+    --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
+    --json_fields                string    可选   JSON 字段过滤(可选,逗号分隔)
+    --jq                         string    可选   jq 表达式(可选,筛选 JSON 结果。支持 .field/.field.sub/[]/select(.f=="v")/{k: .f}/| 管道)
+    --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
+    --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
+
   gh_run_view — 查看 Run 详情/日志(expand 按步骤展开+文件级缓存跨进程,filter 按标记过滤,start_line 分页续读(1-indexed),refresh 强制刷新,web 返回 URL,attempt 指定重试次数)
     --run_id                     string    可选   Run ID(可选,与 pr 二选一;支持 run number 短数字自动解析)
     --pr                         integer   可选   PR 号(可选,与 run_id 二选一;自动解析 PR 最新 run)
@@ -1764,51 +1809,6 @@ jcc-tool-github — github 工具分组（173 个工具）
     --timeout_seconds            integer   可选   超时秒数(默认 1800=30分钟)
     --poll_interval_seconds      integer   可选   初始轮询间隔秒数(默认 5,指数退避×1.5上限60s)
     --fail_fast                  boolean   可选   fail_fast=true 轮询 jobs 级别,发现 job failure 立即拉日志返回(不等 run completed)
-    --repo                       string    可选   仓库(可选,默认当前仓库)
-    --working_dir                string    可选   工作目录(可选)
-    --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
-    --json_fields                string    可选   JSON 字段过滤(可选,逗号分隔)
-    --jq                         string    可选   jq 表达式(可选,筛选 JSON 结果。支持 .field/.field.sub/[]/select(.f=="v")/{k: .f}/| 管道)
-    --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
-    --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
-
-  gh_run_download — 下载 Run artifact(zip 文件,支持名称过滤)
-    --run_id                     string    必填   Run ID
-    --dir                        string    必填   保存目录
-    --name                       string    可选   artifact 名称过滤(可选,支持 * 通配,默认下载全部)
-    --repo                       string    可选   仓库(可选,默认当前仓库)
-    --working_dir                string    可选   工作目录(可选)
-    --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
-    --json_fields                string    可选   JSON 字段过滤(可选,逗号分隔)
-    --jq                         string    可选   jq 表达式(可选,筛选 JSON 结果。支持 .field/.field.sub/[]/select(.f=="v")/{k: .f}/| 管道)
-    --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
-    --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
-
-  gh_run_delete — 删除 Actions Run
-    --run_id                     string    必填   Run ID
-    --repo                       string    可选   仓库(可选,默认当前仓库)
-    --working_dir                string    可选   工作目录(可选)
-    --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
-    --json_fields                string    可选   JSON 字段过滤(可选,逗号分隔)
-    --jq                         string    可选   jq 表达式(可选,筛选 JSON 结果。支持 .field/.field.sub/[]/select(.f=="v")/{k: .f}/| 管道)
-    --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
-    --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
-
-  gh_run_watch — 观察 Run 直到完成(轮询进度)
-    --run_id                     string    必填   Run ID
-    --interval                   integer   可选   刷新间隔秒数(默认 3)
-    --compact                    boolean   可选   compact=true 只显示相关/失败步骤
-    --exit_status                boolean   可选   exit_status=true 失败时返回错误
-    --repo                       string    可选   仓库(可选,默认当前仓库)
-    --working_dir                string    可选   工作目录(可选)
-    --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
-    --json_fields                string    可选   JSON 字段过滤(可选,逗号分隔)
-    --jq                         string    可选   jq 表达式(可选,筛选 JSON 结果。支持 .field/.field.sub/[]/select(.f=="v")/{k: .f}/| 管道)
-    --skip_lines                 integer   可选   跳过前 N 行(偏移量读取,用于截断续读)
-    --start_line                 integer   可选   从第 N 行开始(1-indexed,等价 skip_lines=N-1)
-
-  gh_ci_alerts — 查看后台 CI 监控告警(从 LSM 扫描 gh:ci_alert: 前缀,返回新失败 job 日志路径)
-    --mark_read                  boolean   可选   清理已读告警(从 LSM 删除已返回的告警 key)
     --repo                       string    可选   仓库(可选,默认当前仓库)
     --working_dir                string    可选   工作目录(可选)
     --verbosity                  integer   可选   输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)

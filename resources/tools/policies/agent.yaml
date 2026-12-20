@@ -406,3 +406,149 @@ tools:
         effect: allow
       priority:
         effect: allow
+  enter_plan_mode:
+    effect: allow
+    parameters:
+      description:
+        effect: allow
+  exit_plan_mode:
+    effect: allow
+    parameters:
+      execute_remaining_steps:
+        effect: allow
+      JsonElement:
+        effect: allow
+  team_set_speaking_mode:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      mode:
+        effect: allow
+      moderator_id:
+        effect: allow
+  team_get_speaking_mode:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+  team_advance_round:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+  team_speech_choice:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      speaker_id:
+        effect: allow
+      choice:
+        effect: allow
+      content:
+        effect: allow
+  team_get_budget:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+  team_budget_check:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      member_id:
+        effect: allow
+      estimated_cost_usd:
+        effect: allow
+  team_mark_offline:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      member_id:
+        effect: allow
+      status:
+        effect: allow
+      reason:
+        effect: allow
+  team_top_up:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      amount_usd:
+        effect: allow
+      member_id:
+        effect: allow
+  team_rejoin_member:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      member_id:
+        effect: allow
+      add_quota_usd:
+        effect: allow
+  team_set_member_model:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      member_id:
+        effect: allow
+      model:
+        effect: allow
+      provider:
+        effect: allow
+      endpoint:
+        effect: allow
+      api_key_env:
+        effect: allow
+      quota_usd:
+        effect: allow
+  meeting_apply:
+    effect: allow
+    parameters:
+      config_path:
+        effect: allow
+  team_run_turn:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+  goal_get:
+    effect: allow
+    parameters: []
+  goal_update:
+    effect: allow
+    parameters:
+      status:
+        effect: allow
+      reason:
+        effect: allow
+  goal_graph_define:
+    effect: allow
+    parameters:
+      nodes:
+        effect: allow
+      edges:
+        effect: allow
+      start_node_id:
+        effect: allow
+      end_node_ids:
+        effect: allow
+  round_gate:
+    effect: allow
+    parameters:
+      choice:
+        effect: allow
+      note:
+        effect: allow
+      evidence:
+        effect: allow
+      subject:
+        effect: allow
+      verdict:
+        effect: allow

@@ -2,12 +2,13 @@
 # 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，
 # delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。
 id: file
+tier: secondary
 name: jcc-tool-file
-summary: "Delete the specified file; Edit file contents by search-and-replace; Edit file using regex pattern to replace matched text"
+summary: "删除单文件（默认软删到 .jcc/trash；编译产物直接删除）; 结构化删除文件/目录：先枚举并回显容量；普通数据默认软删到 .jcc/trash，编译产物直接删除; Edit file using regex pattern to replace matched text"
 category: file
 exe: jcc-tool-file.exe
-tags: [apply, directory, edit, file, read, send, write]
-tool_count: 14
+tags: [apply, delete, directory, file, send]
+tool_count: 11
 local_tool_count: 13
 parameters: []
 tools:
@@ -15,8 +16,6 @@ tools:
     mode: local
   - id: delete_path
     mode: host
-  - id: edit
-    mode: local
   - id: file_edit_regex
     mode: local
   - id: file_insert_lines
@@ -29,13 +28,9 @@ tools:
     mode: local
   - id: apply_patch
     mode: local
-  - id: read
-    mode: local
   - id: file_snip_lines
     mode: local
   - id: file_snip_preview
-    mode: local
-  - id: write
     mode: local
   - id: send_user_file
     mode: local

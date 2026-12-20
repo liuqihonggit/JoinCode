@@ -318,6 +318,7 @@ def render_node_yaml(commands: list[dict], local_ids: set[str] | None = None) ->
     header = (
         f"# 由 generate_slash_cli_node.py 从现有 [ChatCommand] / [ChatCommandArg] 特性生成\n"
         f"id: slash\n"
+        f"tier: secondary\n"
         f"name: jcc-tool-slash\n"
         f"summary: \"斜杠命令节点 — {len(commands)} 个命令，{len(categories)} 个分类；{summaries}\"\n"
         f"category: slash\n"

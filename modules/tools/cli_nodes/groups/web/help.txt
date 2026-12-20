@@ -17,7 +17,7 @@ jcc-tool-web — web 工具分组（5 个工具）
   download_file — 下载文件到指定路径(支持多线程并发+断点续传)
     --url                        string    必填   下载 URL
     --file_path                  string    必填   目标文件保存路径
-    --max_threads                integer   可选   最大并发线程数(1-32,默认 4)
+    --max_threads                integer   可选   最大并发分片数(1-32,省略=自动按文件大小自适应)
     --resume                     boolean   可选   是否启用断点续传(默认 true)
 
   web_browser — Open a URL in the browser or perform browser actions

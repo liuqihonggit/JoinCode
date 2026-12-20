@@ -9,31 +9,6 @@ executables:
   - jcc-tool-file.exe
 
 tools:
-  read:
-    effect: allow
-    parameters:
-      file_path:
-        effect: allow
-        capabilities: [workspace_read]
-      offset:
-        effect: allow
-      limit:
-        effect: allow
-      # 帮助里保留该参数（来自宿主 MCP schema），本地 exe 不实现 PDF 分页；
-      # 用 deny 立墓碑，后续集中授权在进入 handler 前拒绝，避免静默忽略。
-      pages:
-        effect: deny
-
-  write:
-    effect: allow
-    parameters:
-      file_path:
-        effect: allow
-        capabilities: [workspace_write]
-      content:
-        effect: allow
-        capabilities: [workspace_write]
-
   file_delete:
     effect: allow
     parameters:
@@ -52,20 +27,6 @@ tools:
       reason:
         effect: allow
       dry_run:
-        effect: allow
-
-  edit:
-    effect: allow
-    parameters:
-      file_path:
-        effect: allow
-        capabilities: [workspace_write]
-      old_string:
-        effect: allow
-      new_string:
-        effect: allow
-        capabilities: [workspace_write]
-      replace_all:
         effect: allow
 
   file_edit_regex:

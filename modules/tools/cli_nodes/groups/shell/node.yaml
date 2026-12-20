@@ -2,11 +2,12 @@
 # 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，
 # delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。
 id: shell
+tier: secondary
 name: jcc-tool-shell
 summary: "Execute C# code in sandbox environment; Evaluate a simple C# expression; Test a code snippet with sample input"
 category: shell
 exe: jcc-tool-shell.exe
-tags: [bash, build, evaluate, execute, mcp, powershell, repl, sandbox]
+tags: [build, evaluate, execute, mcp, powershell, repl, sandbox, shell]
 tool_count: 27
 local_tool_count: 11
 parameters: []
@@ -33,8 +34,6 @@ tools:
     mode: local
   - id: powershell_set_execution_policy
     mode: local
-  - id: bash
-    mode: local
   - id: shell_background_get
     mode: host
   - id: shell_background_list
@@ -43,16 +42,14 @@ tools:
     mode: host
   - id: shell_background_cancel
     mode: host
+  - id: shell_background_extend
+    mode: host
   - id: shell_background_kill_all
     mode: host
   - id: mcp_ai_workflow_workflow_execute
     mode: host
   - id: mcp_ai_workflow_plan_create_and_execute
     mode: host
-  - id: repl
-    mode: local
-  - id: terminal_capture
-    mode: local
   - id: sandbox_enter
     mode: host
   - id: sandbox_exit
@@ -65,3 +62,7 @@ tools:
     mode: host
   - id: sandbox_exec_continue
     mode: host
+  - id: repl
+    mode: local
+  - id: terminal_capture
+    mode: local

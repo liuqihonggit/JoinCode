@@ -23,6 +23,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GROUP_MAP_PATH = REPO_ROOT / "resources/tools/group_map.yaml"
+BASE_PATH = REPO_ROOT / "resources/tools/base.yaml"
 WELL_KNOWN_PARAM_PATH = REPO_ROOT / "modules/abstractions/abstractions_primitives_utils/src/constants/params/WellKnownParam.cs"
 
 DISPATCH_RE = re.compile(r"\[McpToolDispatch\(ToolCategory\.(?P<cat>\w+)")
@@ -124,25 +125,24 @@ def load_delegates() -> dict[str, dict[str, str]]:
     return delegates
 
 
-def load_internal_tools() -> frozenset[str]:
-    """读取 group_map.yaml 的 internal_tools 段 — jcc 内部基础工具 id。
+def load_primary_ids() -> frozenset[str]:
+    """读取 base.yaml 的一级工具 id（tier: primary）— 生成器据此从各组子工具里剔除重复登记。
 
-    这些工具由宿主内核直接注册并进入首轮 tools 字段，不再作为独立 exe 的子命令出现。
-    不在这里登记、却想在 node.yaml 里隐藏工具的做法会造成「声明 vs 现实」漂移。
+    DSG068：一个 id 只有一个归属（primary 只在 base.yaml）。跳过集合现算，禁止在脚本里写死名单。
     """
-    if not GROUP_MAP_PATH.is_file():
+    if not BASE_PATH.is_file():
         return frozenset()
     tools: set[str] = set()
-    section = "groups"
-    for line in GROUP_MAP_PATH.read_text(encoding="utf-8").splitlines():
+    in_tools = False
+    for line in BASE_PATH.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
-        if len(line) - len(line.lstrip()) == 0:
-            section = "internal_tools" if stripped.startswith("internal_tools:") else "groups"
+        if not line.startswith(" ") and stripped == "tools:":
+            in_tools = True
             continue
-        if section == "internal_tools" and stripped.startswith("- "):
-            tools.add(stripped[2:].strip().lower())
+        if in_tools and line.startswith("  - id:"):
+            tools.add(stripped.split(":", 1)[1].strip().strip('"').strip("'").lower())
     return frozenset(tools)
 
 
@@ -534,11 +534,14 @@ def render_group_index(category: str, exe: str, tools: list[dict], local_ids: se
                        delegate: dict[str, str] | None = None) -> str:
     summaries = "; ".join(yaml_escape(t["summary"]) for t in tools[:3])
     tags = ", ".join(sorted({t["id"].split("_")[0] for t in tools})[:8])
+    # DSG068：tier 是组的静态元数据 — 委托独立插件 exe（delegates）的组为 plugin，其余为 secondary。
+    tier = "plugin" if delegate else "secondary"
     header = (
         f"# 由 migrate_mcp_tools_to_cli_nodes.py 从现有 [McpTool] 特性按分组生成\n"
         f"# 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，\n"
         f"# delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。\n"
         f"id: {category}\n"
+        f"tier: {tier}\n"
         f"name: jcc-tool-{category}\n"
         f"summary: \"{summaries}\"\n"
         f"category: {category}\n"
@@ -757,7 +760,7 @@ def main() -> int:
     candidates = sorted(p for p in scan_root.rglob("*.cs") if is_source_file(p))
     group_map, default_group = load_group_map()
     delegates = load_delegates()
-    internal_tools = load_internal_tools()
+    primary_ids = load_primary_ids()
     options_records = collect_options_records(scan_root)
     enums = collect_enum_values(scan_root)
     string_keys = collect_string_keys(scan_root)
@@ -773,13 +776,13 @@ def main() -> int:
 
     report = {"scanned_files": len(candidates), "tools_found": len(found),
               "groups_found": len(groups), "groups_written": 0,
-              "internal_tools_excluded": sorted(internal_tools), "outputs": []}
+              "primary_tools_excluded": sorted(primary_ids), "outputs": []}
     for category, tools in sorted(groups.items()):
         if args.limit and report["groups_written"] >= args.limit:
             break
-        # 内部基础工具只由 jcc 内核注册（base.yaml + 首轮 tools），不作为 exe 子命令出现。
+        # 一级工具只归属于 base.yaml（tier: primary），不在任何 CLI 组里重复登记（DSG068 D2）。
         unique = [tool for tool in dedupe_tools(tools)
-                  if tool["id"].lower() not in internal_tools]
+                  if tool["id"].lower() not in primary_ids]
         exe = f"jcc-tool-{category}.exe"
         target_dir = out_root / category
         target_dir.mkdir(parents=True, exist_ok=True)
@@ -810,7 +813,8 @@ def main() -> int:
                 )
         help_path.write_text(render_group_help(category, exe, unique), encoding="utf-8")
         local_ids = collect_local_ids(target_dir)
-        unknown = local_ids - {t["id"] for t in unique}
+        # 一级工具（primary_ids）的本地实现可以留在 exe 里，但不再登记进 node.yaml —— 不算未声明漂移。
+        unknown = local_ids - {t["id"] for t in unique} - primary_ids
         if unknown:
             raise SystemExit(
                 f"分组 '{category}' 的私有实现注册了未在 [McpTool] 中声明的工具 id: {sorted(unknown)}。\n"

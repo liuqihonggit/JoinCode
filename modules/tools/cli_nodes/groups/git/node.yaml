@@ -2,6 +2,7 @@
 # 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，
 # delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。
 id: git
+tier: secondary
 name: jcc-tool-git
 summary: "Check Git repository status; Add files to staging area; Commit staged changes"
 category: git

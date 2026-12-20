@@ -1133,10 +1133,12 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 | 202 | CI run 50663722295（shard B/D）`DualRoleConversationTestsB.UnknownToolCall_ShouldShowFailure`、`StreamInterruptionE2ETests.UnknownTool_ShouldFallbackToTextResponse` 确定性失败：未知工具返回 `[OK] [NonExistentTool] 已转入后台执行…` 而非失败 | 根因：`PermissionAwareToolExecutor.ExecuteAsync` 在工具执行热路径内首次访问 `s_traceCatalog.Value`（`ToolCatalog.LoadDefault()` 解析 657 条内嵌 YAML），冷启动耗时超过全后台 50ms 前台捕获窗口，未知工具即使立即返回 not found 也被 ToolTaskHost 上转后台并给模型 Pending（非失败）。修复：移除热路径 ToolCatalog 懒加载，`ToolTraceScope.Begin` 后从 `handler.Category ?? handler.GroupName` 补充分组元数据，层级等缺失字段由 `jcc trace` 读取侧 `EnrichMetadata` 补齐 |
 | 203 | CI run 50666433012 `unit-tests / Module order (CLI)`、`Static gates` 失败：`[FAIL] 发现未接 YAML 的时长字面量: EnvironmentInbox.cs:373` | 新增参数 `RuntimeEvents.InboxLockTimeoutMs`（默认 5000ms，夹取 0.5s–60s）与 `RuntimeEventSettings.InboxLockTimeout`，`TryAcquireGate` 改用参数 |
 | 204 | CI run 50666433012 `architecture / gate` 失败：组织层参考页过期（`docs/reference/params.md`、`modules.md`） | 运行 `Sync-OrgReferenceDocs.py` 重新生成参考页并随提交同步 |
+| 205 | CI run 50668974416 `Static gates` 失败：数值常量分类台账发现 4 处新增未登记常量（`EnvironmentConflict::MaxCacheEntries`、`EnvironmentInbox::tailBytes`、`ToolTraceRecorder::SanitizeMargin`、`EnvironmentPerceptionSource::MaxSeenIds`） | 全部迁入 feature_flags 参数目录：`RuntimeEvents.BootstrapCacheEntries`(32)、`EnvironmentInbox.TailReadBytes`(8192)、`ToolTrace.SanitizeMarginChars`(128)、`RuntimeEvents.MaxSeenEventIds`(1024)；代码改读 `RuntimeEventSettings` / `FeatureFlagCatalog`，同步重新生成参考页 |
 
 ### 27.2 验收（真实输出）
 
 - 本地复现（修复前，单测 `DualRoleConversationTestsB.UnknownToolCall_ShouldShowFailure`）：`FAIL: ToolCallFailed Expected="NonExistentTool" Actual="NonExistentTool=OK result=[NonExistentTool] 已转入后台执行（task_id: tooltask-289e34e7abf0…）"`
 - 修复后：`dotnet test test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj --filter "…UnknownToolCall_ShouldShowFailure|…UnknownTool_ShouldFallbackToTextResponse"` → `已通过! - 失败: 0，通过: 2`
 - 全仓编译：`Build-AllDomains.ps1 -Changed -Since main` → `通过：239 个项目，用时 02:02.48`（含 203/204 修复后复编）
-- 静态门�
+- 静态门禁：`Verify-FeatureFlagCatalog.py` → `26 开关 / 6 阈值 / 1168 参数 / 97 TUI 参数`；`Verify-ConstClassification.py` → `332 项在册`；`Sync-OrgReferenceDocs.py --check` → 最新；`Gen-UserReferenceDocs.py --check` → 一致；`Verify-SlashCommandPolicies.py` → 97 命令 / 100 参数
+- `McpToolDispatch.UniqueTests` 231/231；`Abs.Core.Tests` FeatureFlagCatalogParameters 8/8；`Infra.Utils.Tests` EnvironmentInbox+Overlap+Trace 18/18；两个未知工具 E2E 用例 2/2 通过

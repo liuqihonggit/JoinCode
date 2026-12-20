@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/apps：83 项
+# parameters/apps：86 项
 schema_version: 1
 
 parameters:
@@ -18,6 +18,13 @@ parameters:
     fail_safe: true
     group: apps
     description: "环境事件日志 env-events.jsonl 字节上限，超出后压缩保留最新一半（DSG071）"
+  - key: EnvironmentInbox.TailReadBytes
+    env: JCC_PARAM_ENVIRONMENT_INBOX_TAIL_READ_BYTES
+    type: int
+    default: 8192
+    fail_safe: true
+    group: apps
+    description: "读取事件日志最后一条完整事件 ID 时的尾部窗口字节数（DSG071）"
   - key: RuntimeEvents.NotifyCooldownMinutes
     env: JCC_PARAM_RUNTIME_EVENTS_NOTIFY_COOLDOWN_MINUTES
     type: int
@@ -88,6 +95,20 @@ parameters:
     fail_safe: true
     group: apps
     description: "环境事件日志/游标跨进程租约获取超时（毫秒，DSG071）"
+  - key: RuntimeEvents.BootstrapCacheEntries
+    env: JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_CACHE_ENTRIES
+    type: int
+    default: 32
+    fail_safe: true
+    group: apps
+    description: "0 轮冲突探测结果缓存的最大仓库条目数（DSG073）"
+  - key: RuntimeEvents.MaxSeenEventIds
+    env: JCC_PARAM_RUNTIME_EVENTS_MAX_SEEN_EVENT_IDS
+    type: int
+    default: 1024
+    fail_safe: true
+    group: apps
+    description: "环境感知源已见事件 ID 去重集合容量（DSG073）"
   - key: BridgeEventConsumer.ToolResultSummaryLimit
     env: JCC_PARAM_BRIDGE_EVENT_CONSUMER_TOOL_RESULT_SUMMARY_LIMIT
     type: int

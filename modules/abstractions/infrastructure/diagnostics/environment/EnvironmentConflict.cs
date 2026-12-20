@@ -75,7 +75,6 @@ public static class EnvironmentConflictFormatter {
 /// <para>5 秒同仓库结果缓存，避免同一轮多个子代理重复跑 git；超时/失败降级为空，不影响主流程。</para>
 /// </summary>
 public static class EnvironmentBootstrapProbe {
-    private const int MaxCacheEntries = 32;
     private static readonly Lazy<GitWorktreeOverlapDetector> s_detector =
         new(GitWorktreeOverlapDetector.CreateDefault, LazyThreadSafetyMode.ExecutionAndPublication);
     private static readonly ConcurrentDictionary<string, (DateTimeOffset At, IReadOnlyList<EnvironmentConflict> Items)> s_cache =
@@ -126,7 +125,7 @@ public static class EnvironmentBootstrapProbe {
             if (now - pair.Value.At >= CacheTtl)
                 s_cache.TryRemove(pair.Key, out _);
         }
-        while (s_cache.Count > MaxCacheEntries) {
+        while (s_cache.Count > RuntimeEventSettings.BootstrapCacheEntries) {
             var oldestKey = string.Empty;
             var oldestAt = DateTimeOffset.MaxValue;
             foreach (var pair in s_cache) {

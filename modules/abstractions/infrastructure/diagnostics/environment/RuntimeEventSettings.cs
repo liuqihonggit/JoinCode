@@ -33,4 +33,10 @@ public static class RuntimeEventSettings {
     /// <summary>环境事件日志/游标跨进程租约获取超时。</summary>
     public static TimeSpan InboxLockTimeout => TimeSpan.FromMilliseconds(
         Math.Clamp(FeatureFlagCatalog.GetLong("RuntimeEvents.InboxLockTimeoutMs"), 500, 60000));
+
+    /// <summary>0 轮冲突探测结果缓存的最大仓库条目数。</summary>
+    public static int BootstrapCacheEntries => Math.Max(4, FeatureFlagCatalog.GetInt("RuntimeEvents.BootstrapCacheEntries"));
+
+    /// <summary>环境感知源已见事件 ID 去重集合容量。</summary>
+    public static int MaxSeenEventIds => Math.Max(16, FeatureFlagCatalog.GetInt("RuntimeEvents.MaxSeenEventIds"));
 }

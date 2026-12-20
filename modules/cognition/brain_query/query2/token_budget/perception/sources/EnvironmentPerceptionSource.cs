@@ -11,7 +11,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
     private readonly IReadOnlyList<EnvironmentConflict> _initialConflicts;
     private readonly Func<DateTimeOffset> _clock;
     private readonly Func<long> _todoGeneration;
-    private const int MaxSeenIds = 1024;
+    private static readonly int MaxSeenIds = RuntimeEventSettings.MaxSeenEventIds;
     private readonly List<PendingEvent> _normalPending = [];
     private readonly List<PendingEvent> _timerPending = [];
     private readonly HashSet<string> _seenIds = new(StringComparer.Ordinal);

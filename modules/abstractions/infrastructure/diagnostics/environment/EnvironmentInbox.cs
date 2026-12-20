@@ -217,7 +217,7 @@ public sealed class EnvironmentEventLog {
             using var stream = _fs.OpenRead(EventsPath);
             var length = stream.Length;
             if (length == 0) return false;
-            const int tailBytes = 8192;
+            var tailBytes = Math.Max(512, FeatureFlagCatalog.GetInt("EnvironmentInbox.TailReadBytes"));
             var take = (int)Math.Min(length, tailBytes);
             stream.Seek(length - take, SeekOrigin.Begin);
             var buffer = new byte[take];

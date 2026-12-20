@@ -51,7 +51,7 @@ public static class ToolTraceSanitizer {
     }
 
     /// <summary>脱敏窗口在预览上限外多取的前瞻字符数，保证跨边界的凭据 token 也能完整匹配。</summary>
-    private const int SanitizeMargin = 128;
+    private static readonly int SanitizeMargin = Math.Max(16, FeatureFlagCatalog.GetInt("ToolTrace.SanitizeMarginChars"));
 
     /// <summary>把工具参数脱敏成单行预览 — 只对预览窗口+余量做正则脱敏，避免对整文件写入参数做全量扫描。</summary>
     public static ToolTraceCapture CaptureArguments(

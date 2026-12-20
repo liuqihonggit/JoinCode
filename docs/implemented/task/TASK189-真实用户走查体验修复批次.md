@@ -1123,3 +1123,18 @@ rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含�
 - 仅在读取「本批之前写入且缺少事件 Id」的旧格式日志时，压缩后首次重置无法用锚点/已见集合区分基线前旧事件；本批起 `Append` 自动补全 Id/Ts，新日志不再出现该形态。
 - `Composition.Tests` 上述 1 项依赖本机 Hub（`http://localhost:3457/config/default`），在无 Hub/已登录环境才会通过，非本批引入。
 - 真机探针使用隔离 `JCC_APP_DATA_FOLDER=probe-appdata-review*`，未触碰用户真实配置；探针在真实仓库检测到 w3 与 backup 分支重叠并写隔离 outbox，属预期行为。
+
+## 27. CI 修复（2026-12-21 PR #1128 E2E 未知工具用例红）
+
+### 27.1 问题与根因（202）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 202 | CI run 50663722295（shard B/D）`DualRoleConversationTestsB.UnknownToolCall_ShouldShowFailure`、`StreamInterruptionE2ETests.UnknownTool_ShouldFallbackToTextResponse` 确定性失败：未知工具返回 `[OK] [NonExistentTool] 已转入后台执行…` 而非失败 | 根因：`PermissionAwareToolExecutor.ExecuteAsync` 在工具执行热路径内首次访问 `s_traceCatalog.Value`（`ToolCatalog.LoadDefault()` 解析 657 条内嵌 YAML），冷启动耗时超过全后台 50ms 前台捕获窗口，未知工具即使立即返回 not found 也被 ToolTaskHost 上转后台并给模型 Pending（非失败）。修复：移除热路径 ToolCatalog 懒加载，`ToolTraceScope.Begin` 后从 `handler.Category ?? handler.GroupName` 补充分组元数据，层级等缺失字段由 `jcc trace` 读取侧 `EnrichMetadata` 补齐 |
+
+### 27.2 验收（真实输出）
+
+- 本地复现（修复前，单测 `DualRoleConversationTestsB.UnknownToolCall_ShouldShowFailure`）：`FAIL: ToolCallFailed Expected="NonExistentTool" Actual="NonExistentTool=OK result=[NonExistentTool] 已转入后台执行（task_id: tooltask-289e34e7abf0…）"`
+- 修复后：`dotnet test test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj --filter "…UnknownToolCall_ShouldShowFailure|…UnknownTool_ShouldFallbackToTextResponse"` → `已通过! - 失败: 0，通过: 2`
+- 全仓编译：`Build-AllDomains.ps1 -Changed -Since main` → `通过：239 个项目，用时 01:53.24`
+- `McpToolDispatch.UniqueTests` 回归通过

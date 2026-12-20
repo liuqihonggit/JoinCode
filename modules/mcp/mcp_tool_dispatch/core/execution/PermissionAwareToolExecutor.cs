@@ -6,7 +6,6 @@ namespace McpToolRegistry;
 /// 权限模式统一从 IToolPermissionManager 获取，不再自行维护
 /// </summary>
 public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolExecutionGateway {
-    private static readonly Lazy<ToolCatalog> s_traceCatalog = new(ToolCatalog.LoadDefault);
     private readonly IToolRegistry _toolRegistry;
     private readonly ITelemetryService? _telemetryService;
     private readonly IToolPermissionManager _permissionManager;
@@ -58,13 +57,12 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         ArgumentException.ThrowIfNullOrEmpty(toolName);
         ArgumentNullException.ThrowIfNull(arguments);
 
-        var traceEntry = s_traceCatalog.Value.Get(toolName);
-        var trace = ToolTraceScope.Begin(
-            toolName, arguments,
-            traceEntry?.Group,
-            traceEntry?.Tier.ToString().ToLowerInvariant());
+        // 不在工具执行热路径加载 ToolCatalog（657 条 YAML 解析会拖慢首次调用甚至触发 50ms 后台上转）；
+        // 分组/层级从已解析的 handler 读取，缺失字段由 jcc trace 读取侧 EnrichMetadata 补齐
+        var trace = ToolTraceScope.Begin(toolName, arguments);
         var handler = await _toolRegistry.GetToolAsync(toolName, cancellationToken).ConfigureAwait(false);
         if (handler is null) return trace.Complete(HandleToolNotFound(toolName));
+        trace.WithToolMetadata(handler.Category ?? handler.GroupName);
 
         await using var span = _telemetryService?.StartSpan($"tool.{toolName}", TelemetrySpanKind.Client);
         trace.WithSpan(span);

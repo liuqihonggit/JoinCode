@@ -6,7 +6,7 @@ namespace JoinCode.CliCommands;
 /// </summary>
 internal static class InboxCommand {
     private static readonly FrozenSet<string> InboxOptions = new[] {
-        "--limit", "--mark-read",
+        "--limit", "--mark-read", "--kind",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>执行 jcc inbox [--limit N] [--mark-read]。</summary>
@@ -26,7 +26,10 @@ internal static class InboxCommand {
         try {
             EnvironmentMonitor.Default.Observe();
             var log = EnvironmentEventLog.Default;
-            var summary = log.ReadInbox(limit);
+            var kind = FlatSubCommandRouter.GetOptionValue(args, "--kind");
+            if (Array.IndexOf(args, "--kind") >= 0 && string.IsNullOrWhiteSpace(kind))
+                return FlatSubCommandRouter.WriteUsageError(args, "error: --kind 缺少值。\n正确写法: jcc inbox --kind git_worktree_overlap");
+            var summary = log.ReadInbox(limit, kind);
             var markRead = FlatSubCommandRouter.HasFlag(args, "--mark-read");
             if (markRead) log.MarkRead();
 
@@ -61,8 +64,9 @@ internal static class InboxCommand {
     }
 
     private static void PrintUsage() {
-        Console.Out.WriteLine("用法: jcc inbox [--limit N] [--mark-read] [--format text|json]");
+        Console.Out.WriteLine("用法: jcc inbox [--limit N] [--kind TYPE] [--mark-read] [--format text|json]");
         Console.Out.WriteLine("  --limit N      最多展示的未读事件数（默认 EnvironmentInbox.MaxEvents，上限 500）");
+        Console.Out.WriteLine("  --kind TYPE    只查看指定事件类型（如 git_worktree_overlap / file_stale_write）");
         Console.Out.WriteLine("  --mark-read    查看后把未读游标推进到最新（默认只读，不改游标）");
         Console.Out.WriteLine("示例: jcc inbox --limit 20 --format text");
     }

@@ -41,6 +41,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/config/runtime_events.yml" LogicalName="JoinCode.Infrastructure.runtime_events.yml" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="JoinCode.Brain.Tests" />
     <InternalsVisibleTo Include="JoinCode.Vault.Tests" />
     <InternalsVisibleTo Include="JoinCode.Infra.Tests" />

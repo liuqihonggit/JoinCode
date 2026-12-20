@@ -40,6 +40,85 @@ public sealed class EnvironmentInboxTests {
     }
 
     [Fact]
+    public void RuntimeEventRules_Default_ResolvesExpectedActionsAndRejectsInvalid() {
+        var overlap = RuntimeEventRules.Default.Resolve("git_worktree_overlap");
+        overlap.Action.Should().Be("notify_human");
+        overlap.Email.Should().BeTrue();
+        overlap.Hint.Should().BeTrue();
+        RuntimeEventRules.Default.Resolve("git_branch").Action.Should().Be("inbox");
+        RuntimeEventRules.Default.Resolve("unknown_kind").Action.Should().Be("inbox");
+
+        var invalid = """
+            version: 1
+            rules:
+              broken:
+                action: call_ai
+            """;
+        Action act = () => RuntimeEventRules.Parse(invalid, "test");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*action*");
+    }
+
+    [Fact]
+    public void Router_RoutesInboxAndSendsOutboxEmail_WithCooldownDedupe() {
+        var fs = new InMemoryFileSystem();
+        var log = new EnvironmentEventLog("/env-router-test", fs);
+        var notifier = new RuntimeNotifier("/env-router-test", fs, new EmailChannelConfig());
+        var router = new EnvironmentEventRouter(log, RuntimeEventRules.Default, notifier);
+        var repo = Path.Combine(Path.GetTempPath(), "repo");
+        var evt = new EnvironmentEvent {
+            Kind = "git_worktree_overlap",
+            Key = repo,
+            OldValue = "main",
+            NewValue = "feature/x",
+            Source = "git",
+            Summary = "main 与 feature/x 同时修改了 src/a.cs",
+            Paths = ["src/a.cs"],
+        };
+
+        var routed = router.Route(evt);
+        routed.Action.Should().Be("notify_human");
+        routed.Id.Should().NotBeEmpty();
+        routed.Ts.Should().NotBeEmpty();
+        fs.EnumerateFiles(Path.Combine("/env-router-test", "outbox"), "*.eml", SearchOption.TopDirectoryOnly)
+            .Should().ContainSingle("首轮命中应直接写一封邮件");
+
+        router.Route(evt);
+        fs.EnumerateFiles(Path.Combine("/env-router-test", "outbox"), "*.eml", SearchOption.TopDirectoryOnly)
+            .Should().ContainSingle("冷却期内同类事件只通知一次");
+        log.ReadInbox(20).Unread.Should().Be(2);
+
+        router.Route(new EnvironmentEvent { Kind = "git_branch", Key = repo, NewValue = "feature/y" });
+        fs.EnumerateFiles(Path.Combine("/env-router-test", "outbox"), "*.eml", SearchOption.TopDirectoryOnly)
+            .Should().ContainSingle("inbox-only 事件不发邮件");
+    }
+
+    [Fact]
+    public void Inbox_FilterByKind_AndFormatterShowsRichFields() {
+        var fs = new InMemoryFileSystem();
+        var log = new EnvironmentEventLog("/env-filter-test", fs);
+        log.Append(new EnvironmentEvent {
+            Kind = "git_branch", Key = "repo", OldValue = "main", NewValue = "dev",
+        });
+        log.Append(new EnvironmentEvent {
+            Kind = "git_worktree_overlap",
+            Key = "repo",
+            NewValue = "feature/x",
+            Action = "notify_human",
+            Summary = "重叠 <2> 文件",
+            Paths = ["a.cs", "b.cs"],
+        });
+
+        var filtered = log.ReadInbox(20, "git_worktree_overlap");
+        filtered.Unread.Should().Be(1);
+        filtered.Total.Should().Be(1);
+        filtered.Events.Should().ContainSingle();
+        var xml = EnvironmentInboxFormatter.RenderXml(filtered);
+        xml.Should().Contain("summary=\"重叠 &lt;2&gt; 文件\"");
+        xml.Should().Contain("paths=\"a.cs,b.cs\"");
+        xml.Should().Contain("action=\"notify_human\"");
+    }
+
+    [Fact]
     public void Formatter_RendersEscapedXml() {
         var key = Path.Combine("root", "a&b");
         var summary = new EnvironmentInboxSummary {

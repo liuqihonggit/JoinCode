@@ -1,0 +1,40 @@
+# DSG072 运行时环境事件路由规则（唯一来源，内嵌到 Infrastructure）
+# action: inbox（只记录） / hint（AI 可忽略提示） / notify_human（直接通知，不调用 AI） / guard（写前硬保护）
+version: 1
+rules:
+  git_worktree_overlap:
+    action: notify_human
+    hint: true
+    email: true
+  file_stale_write:
+    action: guard
+    hint: true
+    email: false
+  file_external_changed:
+    action: hint
+    hint: true
+    email: false
+  task_background_completed:
+    action: hint
+    hint: true
+    email: false
+  port_conflict:
+    action: notify_human
+    hint: true
+    email: true
+  config_changed:
+    action: hint
+    hint: true
+    email: false
+  ci_run_completed:
+    action: inbox
+    hint: false
+    email: false
+  git_branch:
+    action: inbox
+    hint: false
+    email: false
+  git_commit:
+    action: inbox
+    hint: false
+    email: false

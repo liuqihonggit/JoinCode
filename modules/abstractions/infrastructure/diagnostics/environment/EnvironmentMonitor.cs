@@ -6,16 +6,18 @@ namespace Infrastructure.Diagnostics;
 /// </summary>
 public sealed class EnvironmentMonitor {
     private static readonly Lazy<EnvironmentMonitor> s_default = new(static () =>
-        new EnvironmentMonitor(FileSystemFactory.Create(), EnvironmentEventLog.Default));
+        new EnvironmentMonitor(FileSystemFactory.Create(), EnvironmentEventLog.Default, EnvironmentEventRouter.Default));
     private readonly IFileSystem _fs;
     private readonly EnvironmentEventLog _log;
+    private readonly EnvironmentEventRouter? _router;
 
     /// <summary>按文件系统抽象与事件日志创建实例（测试用独立目录）。</summary>
-    public EnvironmentMonitor(IFileSystem fileSystem, EnvironmentEventLog log) {
+    public EnvironmentMonitor(IFileSystem fileSystem, EnvironmentEventLog log, EnvironmentEventRouter? router = null) {
         ArgumentNullException.ThrowIfNull(fileSystem);
         ArgumentNullException.ThrowIfNull(log);
         _fs = fileSystem;
         _log = log;
+        _router = router;
     }
 
     /// <summary>默认实例（真实文件系统 + ~/.jcc/environment）。</summary>
@@ -39,22 +41,24 @@ public sealed class EnvironmentMonitor {
             }
             var changed = false;
             if (!string.Equals(previous.Branch, current.Branch, StringComparison.Ordinal)) {
-                _log.Append(new EnvironmentEvent {
-                    Ts = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+                Report(new EnvironmentEvent {
                     Kind = "git_branch",
                     Key = root,
                     OldValue = previous.Branch,
                     NewValue = current.Branch,
+                    Source = "git",
+                    Summary = $"分支切换：{previous.Branch} → {current.Branch}",
                 });
                 changed = true;
             }
             if (!string.Equals(previous.Head, current.Head, StringComparison.Ordinal)) {
-                _log.Append(new EnvironmentEvent {
-                    Ts = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+                Report(new EnvironmentEvent {
                     Kind = "git_commit",
                     Key = root,
                     OldValue = previous.Head,
                     NewValue = current.Head,
+                    Source = "git",
+                    Summary = $"HEAD 变化：{previous.Head} → {current.Head}",
                 });
                 changed = true;
             }
@@ -62,6 +66,13 @@ public sealed class EnvironmentMonitor {
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] observe failed: {ex.GetType().Name}: {ex.Message}");
         }
+    }
+
+    private void Report(EnvironmentEvent evt) {
+        if (_router is not null)
+            _router.Route(evt);
+        else
+            _log.Append(evt with { Ts = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture) });
     }
 
     private string? FindRepoRoot(string startDirectory) {

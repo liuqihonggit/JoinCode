@@ -1,0 +1,22 @@
+namespace Infrastructure.Diagnostics;
+
+/// <summary>运行时环境事件数值参数唯一读取入口（DSG072，全部来自 FeatureFlagCatalog）。</summary>
+internal static class RuntimeEventSettings {
+    /// <summary>人工通知同类事件冷却分钟数。</summary>
+    public static int NotifyCooldownMinutes => Math.Max(1, FeatureFlagCatalog.GetInt("RuntimeEvents.NotifyCooldownMinutes"));
+
+    /// <summary>跨分支/worktree 重叠扫描按仓库节流秒数。</summary>
+    public static int WorktreeScanIntervalSeconds => Math.Max(1, FeatureFlagCatalog.GetInt("RuntimeEvents.WorktreeScanIntervalSeconds"));
+
+    /// <summary>参与重叠检查的最近本地分支上限。</summary>
+    public static int WorktreeMaxBranches => Math.Clamp(FeatureFlagCatalog.GetInt("RuntimeEvents.WorktreeMaxBranches"), 1, 64);
+
+    /// <summary>参与重叠检查的最近本地分支时间窗口天数。</summary>
+    public static int RecentBranchDays => Math.Max(1, FeatureFlagCatalog.GetInt("RuntimeEvents.RecentBranchDays"));
+
+    /// <summary>单个事件携带路径上限。</summary>
+    public static int MaxPathsPerEvent => Math.Clamp(FeatureFlagCatalog.GetInt("RuntimeEvents.MaxPathsPerEvent"), 1, 100);
+
+    /// <summary>注入 AI 的单条可忽略提示字符上限。</summary>
+    public static int HintMaxChars => Math.Clamp(FeatureFlagCatalog.GetInt("RuntimeEvents.HintMaxChars"), 64, 4000);
+}

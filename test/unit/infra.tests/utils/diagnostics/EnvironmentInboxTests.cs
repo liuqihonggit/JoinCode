@@ -119,6 +119,65 @@ public sealed class EnvironmentInboxTests {
     }
 
     [Fact]
+    public void HintPublisher_DeliversOnlyHintEvents_TruncatesAndAdvancesCursor() {
+        var fs = new InMemoryFileSystem();
+        var stateDir = Path.Combine(Path.GetTempPath(), "env-hint-test");
+        var log = new EnvironmentEventLog(stateDir, fs);
+        log.Append(new EnvironmentEvent { Kind = "git_branch", Key = "repo", NewValue = "dev" });
+        log.Append(new EnvironmentEvent {
+            Kind = "git_worktree_overlap",
+            Key = "repo",
+            NewValue = "feature/x",
+            Summary = "main 与 feature/x 同时修改 <2> 个文件",
+            Paths = ["a.cs", "b.cs"],
+        });
+        var publisher = new EnvironmentHintPublisher(log, fs, RuntimeEventRules.Default, _ => { });
+        var mailbox = new FakeMailbox();
+
+        publisher.DeliverPending(mailbox, "session-1").Should().Be(1);
+
+        mailbox.Items.Should().ContainSingle();
+        mailbox.Items[0].Should().StartWith("<environment_hint kind=\"git_worktree_overlap\" ignorable=\"true\">");
+        mailbox.Items[0].Should().Contain("&lt;2&gt;");
+        mailbox.Items[0].Should().Contain("可忽略");
+        publisher.DeliverPending(mailbox, "session-1").Should().Be(0, "游标推进后不重复投递");
+
+        var truncated = EnvironmentHintPublisher.FormatHint(
+            new EnvironmentEvent { Kind = "config_changed", Summary = new string('x', 100) }, 40);
+        truncated.Length.Should().BeLessThan(130);
+        truncated.Should().NotContain(new string('x', 100));
+        truncated.Should().Contain("…</environment_hint>");
+    }
+
+    [Fact]
+    public void Router_ReportFileStaleWrite_RoutesGuardAndSkipsEmail() {
+        var fs = new InMemoryFileSystem();
+        var stateDir = Path.Combine(Path.GetTempPath(), "env-stale-route-test");
+        var log = new EnvironmentEventLog(stateDir, fs);
+        var notifier = new RuntimeNotifier(stateDir, fs, new EmailChannelConfig());
+        var router = new EnvironmentEventRouter(log, RuntimeEventRules.Default, notifier);
+
+        var routed = router.ReportFileStaleWrite(Path.Combine(stateDir, "a.txt"), 2000, 1000);
+
+        routed.Kind.Should().Be("file_stale_write");
+        routed.Action.Should().Be("guard");
+        routed.Source.Should().Be("file");
+        log.ReadInbox(20, "file_stale_write").Unread.Should().Be(1);
+        fs.FileExists(Path.Combine(stateDir, "outbox")).Should().BeFalse("file_stale_write 不直接发邮件");
+    }
+
+    private sealed class FakeMailbox : ISteerInputMailbox {
+        public List<string> Items { get; } = [];
+        public void Enqueue(string sessionId, string text) => Items.Add(text);
+        public bool HasPending(string sessionId) => Items.Count > 0;
+        public IReadOnlyList<string> DrainAll(string sessionId) {
+            var copy = Items.ToList();
+            Items.Clear();
+            return copy;
+        }
+    }
+
+    [Fact]
     public void Formatter_RendersEscapedXml() {
         var key = Path.Combine("root", "a&b");
         var summary = new EnvironmentInboxSummary {

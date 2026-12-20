@@ -1,6 +1,8 @@
 # DSG067 — 看门狗通知耗尽兜底、GitHub 降级可感知与 StrictYaml 收敛
 
-> 状态：**设计稿 v1（2026-12-20）** · 基线：`54f1d1cb5`（PR #1121 已合并，分支 `w1`）· 编号：DSG067（DSG066 已被 TASK323 占用）
+> 状态：**已落地（2026-12-20，TASK324）** · 基线：`54f1d1cb5`（PR #1121 已合并，分支 `w1`）· 编号：DSG067（DSG066 已被 TASK323 占用）
+>
+> 验收记录见 [TASK324](../../implemented/task/TASK324-看门狗通知耗尽兜底-GitHub降级可感知与StrictYaml收敛.md)
 >
 > 上游：[ADR 0224](../../implemented/adr/architecture/0224-tool-task-watchdog-and-health-fsm.md)（看门狗与健康状态机）、[ADR 0225](../../implemented/adr/architecture/0225-tool-task-watchdog-evidence-probes-recovery-and-escalation-ticket.md)（证据探针与升级票据）、[ADR 0227](../../implemented/adr/architecture/0227-tool-task-watchdog-modularity-and-notice-chain.md)（看门狗模块化与通知链）、[ADR 0231](../../implemented/adr/architecture/0231-tool-transient-failure-hosted-retry-and-ai-visibility-defense.md)（AI 可见面纵深防御）
 >

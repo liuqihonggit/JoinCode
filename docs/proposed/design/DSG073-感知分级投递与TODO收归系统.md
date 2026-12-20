@@ -1,6 +1,6 @@
 # DSG073 — 感知分级投递、零轮冲突引导与 TODO 收归系统
 
-- 状态：in-progress
+- 状态：implemented
 - 日期：2026-12-21
 - 范围：把环境感知收进系统感知层；按 YAML 分类/开关/分级投递（紧急-轮次、一般-TODO轮次或10分钟、定时-间隔，全部结束前收尾）；初始化即检测跨分支冲突并给出预设项；TODO 三件套从 CLI 本地文件实现收回宿主内部
 - 关联：[DSG072](DSG072-运行时环境感知与规则通知.md) · [DSG069](DSG069-工具命名统一与Bot-Model提示词隔离及任务归属释放.md) · [DSG068](DSG068-jcc工具三级暴露与MCP-CLI同构设计.md)
@@ -16,7 +16,7 @@
    - 三者都 `flush_on_end: true`：模型准备收尾（无工具调用）时强制把未投递项回灌为必达，要求处理完再结束（受 `PerceptionSession.MaxMustDeliverRounds` 上限保护）。
 4. **停用即静默**：分类 `enabled: false` 或规则 `enabled: false` 时，事件不落收件箱、不发邮件、不投递 AI；改 YAML 即生效，无需改代码。
 5. **零轮冲突只提示不代做**：初始化（首轮 LLM 调用前）fresh 检测一次 git 跨分支/worktree 重叠，输出结构化冲突卡与预设选项；破坏性命令只作为选项文本，不自动执行、不切分支、不 stash。
-6. **TODO 单一真相源**：`todo_write/todo_list/todo_update` 收回宿主 `mode: host`，统一走 `ITodoService`；CLI 本地 JSON 实现退役为兼容壳；暴露通道仍由 `tool_exposure.yaml` 按 bot 配置（可 YAML 升 mcp）。
+6. **TODO 单一真相源**：`todo_write/todo_list/todo_update` 收回宿主 `mode: host`，统一走 `ITodoService`；CLI 本地 JSON 实现已删除，CLI 只转发宿主；暴露通道仍由 `tool_exposure.yaml` 按 bot 配置（可 YAML 升 mcp）。
 7. **先真机后 PR**：每阶段单测 + 构建；关键链路临时仓库/真机进程验证；完成验收回填后提交并创建 PR。
 
 ## 1. 用户五问与落实
@@ -25,7 +25,7 @@
 
 - 位置：`EnvironmentPerceptionSource` 在查询开始时先执行一次 `GitWorktreeOverlapDetector.DetectAsync`（fresh，不依赖节流/快照去重）；若存在重叠，在首轮 `PrepareTurn -> InjectPerceptionAsync` 注入 `<perception>`，早于模型第一次回复。
 - 卡片内容：当前分支、对方分支/worktree、文件列表、是否真实合并冲突、建议预设项：
-  - `inspect_diff`（推荐/只读）：给出 `git diff --stat <cur>...<other> -- <paths>` 与 `git diff <cur>...<other> -- <paths>`；
+  - `inspect_diff`（推荐/只读）：给出 `git diff --stat <cur>...<other> -- <paths>`；
   - `inspect_conflict`（存在合并冲突时）：给出 `git merge-tree --write-tree --name-only <cur> <other>` 复查命令；
   - `stash_local`（中风险，不自动执行）：给出仅针对重叠路径的 `git stash push -m jcc-conflict-<ts> -- <paths>`；
   - `continue_guarded`（低风险）：保留现状继续，写前守卫会拒绝覆盖外部改动。
@@ -50,7 +50,8 @@
 ### 1.4 TODO 从 CLI 收回系统内部
 
 - 事实：CLI `jcc-tool-agent` 的 `todo_*` 是 `mode: local`，直接读写 `.jcc/todo/todos.json`；宿主 `TodoToolHandlers`/`ITodoService` 是另一套内存 DAG，TaskProgressTracker、轮次闸门等系统能力读不到 CLI 写入，且 `EffectiveTools` 不允许 local 工具 YAML 升 mcp。
-- 决定：将 `todo_write`、`todo_list`、`todo_update` 在 `agent/node.yaml` 改为 `mode: host`，由宿主 `TodoToolHandlers` 统一调用 `ITodoService`（同一份文件 + 同一份内存 DAG）；CLI 本地 handler 保留兼容但不再是注册模式。重生成 `cli_groups.yaml` / `tool_catalog.yaml`。
+- 决定：将 `todo_write`、`todo_list`、`todo_update` 在 `agent/node.yaml` 改为 `mode: host`，由宿主 `TodoToolHandlers` 统一调用 `ITodoService`（同一份文件 + 同一份内存 DAG）；CLI 本地 handler 与文件读写实现已删除，只保留节点声明并由 `jcc-tool-agent` 转发宿主。重生成 `cli_groups.yaml` / `tool_catalog.yaml`。
+- 真机发现并修复：跨进程调用 `todo_update` 时新进程 `TodoService` 未先加载持久化 TODO，导致误报“待办事项不存在”；已在 `WriteTodosAsync` / `UpdateTodoAsync` 开头 `EnsureTodosLoadedAsync`，真机重测通过。
 - 收益：
   1. TODO 变更立即进入 `ITodoService`，TaskProgressTracker/系统感知可感知；
   2. `todo_*` 成为二级 host 成员，`tool_exposure.yaml` 的 `profiles.<bot>.overrides` 可直接写 `todo_write: mcp`（无需改代码）；
@@ -59,9 +60,9 @@
 
 ### 1.5 真机验证与 PR
 
-- 单测：规则 YAML v2 解析/停用、分级/预设计算、0轮 bootstrap、end flush、TODO host 模式与 YAML 升 mcp 契约。
-- 构建：Infrastructure、Brain.Query、Brain.ContextServices、Hands.Core、CLI、相关测试项目 0 警告 0 错误。
-- 真机：临时 git 仓库 + 临时隔离 `JCC_APP_DATA_FOLDER` 运行真实 git 探测与 `jcc inbox --kind`，核对事件/预设输出；TODO host 模式通过宿主工具调度/契约校验；最后回填验收表并创建 PR。
+- 单测：Infra.Utils 584/584、CliNodes 233/233、Brain.Other 769/769、Vault.Other 406/406、Brain.Context 1004/1004 全过；静态门禁 `Verify-FeatureFlagCatalog.py` 通过。
+- 构建：Infrastructure、Brain.Query、Brain.ContextServices、Vault、CLI、agent CLI 均 0 警告 0 错误。
+- 真机：临时 git 仓库（main 与 feature/other 修改同一文件 `src/shared.cs`）+ 临时隔离 `JCC_APP_DATA_FOLDER` 运行 `EnvironmentBootstrapProbe.ProbeAsync`，返回 1 条 conflict（severity=critical, merge=True），预设 XML 507 字符包含 4 个预设；临时仓库执行 `jcc tool call agent todo_write/todo_list/todo_update` 跨进程读写持久化状态全部成功；`jcc inbox --format json` 正常读取 v2 规则；`jcc-tool-agent --list-local` 为 26 个且不含 todo，`todo_write -h` 显示 `执行方式: host`。
 
 ## 2. 代码落点
 
@@ -72,21 +73,23 @@
 | `EnvironmentEventRouter.cs` | 分类/规则停用即丢弃（不落 inbox、不发通知） |
 | `EnvironmentHintPublisher.cs` | 兼容路径尊重停用与等级格式化 |
 | `GitWorktreeOverlapDetector.cs` | 新增 `DetectAsync` fresh 查询（不依赖节流/快照） |
-| `EnvironmentConflict.cs` | 冲突 DTO + 预设命令/XML 格式化 |
-| `EnvironmentPerceptionSignals.cs` | TODO 轮次信号（进程内 generation） |
+| `EnvironmentConflict.cs` | 冲突 DTO、预设命令/XML 格式化、0 轮探测 `EnvironmentBootstrapProbe`、`EnvironmentPerceptionSignals`（TODO 轮次 generation） |
+| `RuntimeEventSettings.cs` | 数值参数入口；新增 `BootstrapCacheTtl` / `BootstrapProbeTimeout`（`BootstrapCacheTtlMs`/`BootstrapProbeTimeoutMs`） |
+| `AgentStateCommands.cs` / `AgentCommands.cs` | 删除 CLI 本地 todo 文件实现与分发，`local_count` 29→26 |
+| `TodoService.cs` / `TodoToolHandlers.cs` | TODO 读写先加载持久化状态；写成功通知 TODO 轮次 |
 | `Brain.Query/.../EnvironmentPerceptionSource.cs` | 系统感知源：0轮冲突、分级投递、游标、结束前 flush |
 | `QueryEngine.cs` / `PerceptionSession.cs` / `IPerceptionSource.cs` | 装配环境源；`IEndFlushPerceptionSource` 收尾前 flush |
 | `QueryLoopMiddleware.cs` | 移除旧邮箱 hint 注入，避免与系统感知重复 |
 | `agent/node.yaml` + `TodoToolHandlers.cs` | TODO 三件套改 host；写成功发 TODO 轮次信号 |
 | `tool_exposure.yaml` 文档注释 | 给出 bot 级 `todo_*: mcp` 的 YAML 示例 |
-| 测试 | Infra/Utils：规则与投递；Hands/Brain：感知源；CliNodes：TODO host 可升 mcp |
+| 测试 | Infra/Utils：规则/投递/冲突探测；Brain.Other：感知源；CliNodes：tools 暴露契约与 TODO 升 mcp；Vault.Other：TodoService/TodoToolHandlers |
 
 ## 3. 验收表
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| 感知分类/等级 YAML v2 | `runtime_events.yml`、`RuntimeEventRules`、`Router` | 待实现 | 待回填 |
-| 0 轮冲突引导 + 预设 | `EnvironmentConflict`、`EnvironmentPerceptionSource`、`QueryEngine` | 待实现 | 待回填 |
-| 三级投递与收尾 flush | `EnvironmentPerceptionSource`、`PerceptionSession`、`IEndFlushPerceptionSource` | 待实现 | 待回填 |
-| TODO 收回宿主 + YAML 升 mcp | `agent/node.yaml`、`TodoToolHandlers`、`EffectiveTools` 契约 | 待实现 | 待回填 |
-| 真机与 PR | 临时仓库探测 + `jcc inbox` + PR | 待实现 | 待回填 |
+| 感知分类/等级 YAML v2 | `runtime_events.yml`、`RuntimeEventRules`、`Router` | 已实现 | 已验收：规则 v2 解析/停用/分类测试通过；`jcc inbox` 真机正常 |
+| 0 轮冲突引导 + 预设 | `EnvironmentConflict`、`EnvironmentBootstrapProbe`、`EnvironmentPerceptionSource`、`QueryEngine` | 已实现 | 已验收：临时双分支仓库真机探测 1 条 critical 冲突、4 个预设 XML；单测含 fresh 不写 inbox/快照 |
+| 三级投递与收尾 flush | `EnvironmentPerceptionSource`、`PerceptionSession`、`IEndFlushPerceptionSource` | 已实现 | 已验收：感知源 4 项测试覆盖 urgent/normal/todo 轮次/间隔/timer/停用/结束 flush；`PerceptionSession` 测试全过 |
+| TODO 收回宿主 + YAML 升 mcp | `agent/node.yaml`、`TodoToolHandlers`、`TodoService`、`EffectiveTools` 契约 | 已实现 | 已验收：CLI local_count 26（无 todo）、host 46、653 总数不变；`todo_write/list/update` 真机跨进程读写成功；YAML 升 mcp 测试通过 |
+| 真机与 PR | 临时仓库探测 + `jcc inbox` + TODO 转发 + PR | 已实现 | 已验收：上述真机项均通过，变更已提交并创建 PR |

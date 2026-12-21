@@ -4,7 +4,7 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **45** 个门禁脚本。
+共 **47** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
@@ -39,6 +39,8 @@
 | [`Verify-NullForgivingBudget.py`](../../non_deliverables_tools/scripts/Verify-NullForgivingBudget.py) | JCC11003 门禁：null-forgiving `!` 生产代码零容忍 + 测试代码存量只减不增。 | —（本地） |
 | [`Verify-ParkedParts.py`](../../non_deliverables_tools/scripts/Verify-ParkedParts.py) | 校验停放台账纪律 — 「未声明零件必须 parked；parked 必须交代原因、ADR、负责人、到期条件」。 | `ci-unit-tests.yml` |
 | [`Verify-PartCatalog.py`](../../non_deliverables_tools/scripts/Verify-PartCatalog.py) | 校验零件目录三方一致 — 「profile 声明 ↔ 零件目录 ↔ 工厂实现」。 | `ci-unit-tests.yml` |
+| [`Verify-PerceptionCatalog.py`](../../non_deliverables_tools/scripts/Verify-PerceptionCatalog.py) | DSG077 感知目录门禁 — 校验 YAML 目录、强类型常量、内嵌资源与工厂入口一致。 | `ci-architecture.yml` |
+| [`Verify-PerceptionDecisionFlow.py`](../../non_deliverables_tools/scripts/Verify-PerceptionDecisionFlow.py) | DSG077 感知推荐/决策/执行/实验真机验收（本地 SSE mock + 真实 jcc.exe）。 | —（本地） |
 | [`Verify-ProfileFragments.py`](../../non_deliverables_tools/scripts/Verify-ProfileFragments.py) | 校验 profile 分片结构 — 「分片存在、无环、无重复 consumer:node、根清单完整」。 | `ci-unit-tests.yml` |
 | [`Verify-PromptYamlConsistency.py`](../../non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py) | 提示词 yml 一致性门禁（DSG055）。 | `ci-unit-tests.yml` |
 | [`Verify-RegistrationOrder.py`](../../non_deliverables_tools/scripts/Verify-RegistrationOrder.py) | 注册顺序表双向对账 — resources/orders.yaml 与源码实现必须完全一致。 | `ci-unit-tests.yml` |

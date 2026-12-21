@@ -459,3 +459,20 @@ public sealed class InboxCliCommandNode : CliCommandNodeBase {
     public override ValueTask<int> ExecuteAsync(string[] args, CancellationToken ct) =>
         new(InboxCommand.ExecuteAsync(args, ct));
 }
+
+/// <summary>perception — 感知 A/B 实验报表（DSG077）。</summary>
+[NodeFactory(CliCommandNodes.ConsumerId, Id)]
+public sealed class PerceptionCliCommandNode : CliCommandNodeBase {
+    /// <summary>节点 ID。</summary>
+    public const string Id = "perception";
+
+    /// <inheritdoc />
+    public override string NodeId => Id;
+
+    /// <inheritdoc />
+    public override CliSubCommand Command => CliSubCommand.Perception;
+
+    /// <inheritdoc />
+    public override ValueTask<int> ExecuteAsync(string[] args, CancellationToken ct) =>
+        new(PerceptionCommand.ExecuteAsync(args, ct));
+}

@@ -82,12 +82,19 @@ jobs:
         shell: bash
         run: timeout 30 python3 non_deliverables_tools/scripts/Verify-JccaRegulation.py
 
-      # 文书三要素与时效门禁（ADR 0241 第三十七/四十一条）：根因/触发条件/有效期登记对账，
+# 文书三要素与时效门禁（ADR 0241 第三十七/四十一条）：根因/触发条件/有效期登记对账，
       # 到期未复审即报「待确认」，新增规范文书未登记即拦截。纯 YAML + markdown 扫描，约 1s。
       - name: Verify document metadata and expiry
         if: ${{ inputs.docs_only != 'true' }}
         shell: bash
         run: timeout 30 python3 non_deliverables_tools/scripts/Verify-DocMetadata.py
+
+      # DSG077 感知目录门禁：providers/options/rules/experiments YAML、强类型 key 常量、内嵌资源与工厂入口一致。
+      # 纯静态扫描，约 1s；复用前面安装的 PyYAML。
+      - name: Verify perception catalog
+        if: ${{ inputs.docs_only != 'true' }}
+        shell: bash
+        run: timeout 30 python3 non_deliverables_tools/scripts/Verify-PerceptionCatalog.py
 
       # 用户手册附件（docs/reference/*）由源码特性生成；手改或改完不重跑就会让 README 与源码分叉（TASK185 C2）。
       # 纯源码解析，不依赖编译产物，约 3s。

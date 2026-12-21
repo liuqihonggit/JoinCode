@@ -1,0 +1,29 @@
+# DSG077 感知 provider 目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
+# featureFlag 为空表示只受总开关 JCC_PERCEPTION 控制；否则为 JccFeatureFlag 枚举成员名。
+version: 1
+providers:
+  - id: environment
+    order: 10
+    enabled: true
+    featureFlag: EnvironmentInbox
+    description: 系统环境预检、Git 工作区冲突与运行时事件投递源
+  - id: situation
+    order: 20
+    enabled: true
+    featureFlag: SituationPerception
+    description: 显式流程感知源（意图/OS/项目/Git/会话环境）
+  - id: long-task-pump
+    order: 30
+    enabled: true
+    featureFlag: LongTaskPump
+    description: 长任务漂移自检泵
+  - id: tool-task-watchdog
+    order: 40
+    enabled: true
+    featureFlag: ToolWatchdog
+    description: 工具任务看门狗投影源
+  - id: di-sources
+    order: 100
+    enabled: true
+    featureFlag: ""
+    description: DI 注册的独立 IPerceptionSource 集合（后台/钩子/系统/待确认）

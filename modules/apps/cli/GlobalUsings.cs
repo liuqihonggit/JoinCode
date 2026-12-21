@@ -23,6 +23,7 @@ global using Core.Memdir;
 global using Core.Permission;
 global using Core.Plugins;
 global using Core.Query;
+global using Core.Query.Perception;
 global using Core.Scheduling.Cron;
 global using Core.Scheduling.Tasks;
 global using Core.Security.Services;

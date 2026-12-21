@@ -51,6 +51,8 @@ consumers:
         priority: 1900
       - id: inbox
         priority: 2000
+      - id: perception
+        priority: 2100
 
   # 历史：S1 曾删除原 tool-dispatch 4 条声明（shell/file/web/code_execution）——
   # 无工厂、无生产消费方。工具面的启停现在由上面两段承担：

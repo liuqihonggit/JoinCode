@@ -73,6 +73,11 @@ state_machines:
     type: SshSession
     file: modules/abstractions/infrastructure/ssh/SshSession.cs
     mechanism: table
+  - id: situation-intent-protocol-filter
+    flow: 显式流程意图协议行过滤
+    type: SituationIntentProtocolFilter
+    file: modules/cognition/brain_query/query2/token_budget/perception/core/SituationIntentProtocolFilter.cs
+    mechanism: table
   - id: query-state
     flow: 查询状态迁移
     type: QueryStateTransitions

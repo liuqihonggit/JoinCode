@@ -213,7 +213,9 @@ public sealed partial class QueryEngine {
     }
 
     private sealed class IterationStreamState {
-        internal SituationIntentProtocolFilter ProtocolFilter { get; } = new();
+        internal SituationIntentProtocolFilter ProtocolFilter { get; } = new(
+            JccFeatureFlags.PerceptionEnabled && JccFeatureFlags.SituationPerceptionEnabled,
+            JccFeatureFlags.PerceptionEnabled && JccFeatureFlags.PerceptionRecommendationsEnabled);
         internal StringBuilder ResponseBuilder { get; } = new();
         internal List<ToolCallRequest> PendingToolCalls { get; } = [];
         internal int InputTokens;

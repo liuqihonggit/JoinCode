@@ -263,7 +263,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             }
 
             var toolOutcome = await ExecuteToolCallsForIterationAsync(context, cancellationToken, loopState,
-                iterationResult, acc, loopDetection, roundGateSession).ConfigureAwait(false);
+                iterationResult, acc, loopDetection, roundGateSession, perception).ConfigureAwait(false);
             if (toolOutcome == ToolIterationOutcome.ReturnImmediately) return;
             if (toolOutcome == ToolIterationOutcome.BreakLoop) break;
         }
@@ -371,6 +371,8 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         PerceptionSession? perception, QueryIterationResult iterationResult, CoreLoopAccumulator acc,
         RoundGateSession roundGateSession, bool requireRoundGate, ILoopDetectionStrategy? loopDetection) {
         loopState.Transit(QueryLoopOperation.ResponseWithoutToolCalls);
+        // 无工具调用本身就是主机观察到的直接行为；必须早于收尾前必达复查（FlushForEnd 会驱动状态机 finalize）。
+        perception?.ObserveDirectResponse();
         if (TryApplyRoundGateStop(context, loopState, roundGateSession, requireRoundGate, ref acc.RoundGateRejections))
             return NoToolOutcome.Continue;
         // 收尾前最后一次必达复查 — 感知事件不得静默丢失（ADR 0217）
@@ -445,7 +447,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private void PublishCompletion(
         QueryMiddlewareContext context, QueryIterationResult iterationResult,
         CoreLoopAccumulator acc, QueryLoopStateMachine loopState) {
-        var content = iterationResult.Content ?? string.Empty;
+        var content = SituationIntentProtocolFilter.Strip(iterationResult.Content);
         // P7：累计 usage 随 Complete chunk 透传 — metadata 未提供 token 数时保持 null（禁伪 0）
         loopState.Transit(QueryLoopOperation.Complete);
         context.PublishOutput(QueryChunkFactory.BuildCompletionChunk(content, context.ApiDurationMs, context.TotalToolCalls,
@@ -457,7 +459,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private async Task<ToolIterationOutcome> ExecuteToolCallsForIterationAsync(
         QueryMiddlewareContext context, CancellationToken cancellationToken, QueryLoopStateMachine loopState,
         QueryIterationResult iterationResult, CoreLoopAccumulator acc,
-        ILoopDetectionStrategy? loopDetection, RoundGateSession roundGateSession) {
+        ILoopDetectionStrategy? loopDetection, RoundGateSession roundGateSession, PerceptionSession? perception) {
         loopState.Transit(QueryLoopOperation.ResponseWithToolCalls);
         // 依次执行本轮所有工具调用 — 并发安全工具合批并行，非并发安全工具独占批次（ADR 0160）
         var scheduledToolCalls = ScheduleToolCalls(iterationResult.ToolCalls, _config.MaxToolCallIterations - context.TotalToolCalls);
@@ -471,6 +473,8 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             }
             var firstCallNumber = context.TotalToolCalls + 1;
             PublishToolCallStarts(context, scheduledToolCalls, batchStart, batchEnd, firstCallNumber);
+            for (var i = batchStart; i < batchEnd; i++)
+                perception?.ObserveToolCallStarted(scheduledToolCalls[i].Call.ToolName);
             context.TotalToolCalls = firstCallNumber + (batchEnd - batchStart) - 1;
             // 批次内先全部启动，再按原调用顺序逐条 await — 并行收益 + 历史/事件顺序与串行一致
             var batchTasks = new Task<ToolResult?>[batchEnd - batchStart];
@@ -485,6 +489,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                     WriteAbortedToolResults(context, iterationResult.ToolCalls, scheduled.OriginalIndex, iterationResult.Content);
                     throw new OperationCanceledException(cancellationToken);
                 }
+                perception?.ObserveToolCallCompleted(scheduled.Call.ToolName, !toolResult.IsError);
                 var outcome = await ProcessToolResultAsync(context, cancellationToken, loopState, scheduled.Call,
                     toolResult, firstCallNumber + i, iterationResult.Content, acc, roundGateSession).ConfigureAwait(false);
                 if (outcome == ToolResultOutcome.Failed) return ToolIterationOutcome.ReturnImmediately;

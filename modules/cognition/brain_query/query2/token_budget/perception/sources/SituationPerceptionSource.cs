@@ -4,10 +4,10 @@ namespace Core.Query.Perception;
 /// 显式流程感知源（DSG075 / ADR 0237）— 机器感知（OS/项目/Git/会话环境）由主机探测驱动；
 /// 人类意图语义由 LLM 通过输出协议填写（AI 可听可不听，不填记 Ignored，不阻断任务）。
 /// </summary>
-public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerceptionSource, ILlmOutputPerceptionSource {
+public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerceptionSource, ILlmOutputPerceptionSource, IActionPerceptionSource {
     private const string IntentMarker = "SITUATION_INTENT";
-    // 复用感知事件预算参数：单条事件不超过 MaxEventChars - 20（默认 240-20=220）。
-    private static readonly int EventBudget = Math.Clamp(FeatureFlagCatalog.GetInt("PerceptionSession.MaxEventChars") - 20, 120, 560);
+    // 复用感知事件预算参数：每次读取，运行期覆盖立即生效；单条事件不超过 MaxEventChars - 20。
+    private static int EventBudget => Math.Clamp(FeatureFlagCatalog.GetInt("PerceptionSession.MaxEventChars") - 20, 120, 560);
 
     private readonly SituationSession _session;
     private readonly SituationHost _host;
@@ -19,6 +19,8 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
     private string _lastHostKey;
     private IntentPerceptionState _lastProjectedIntentState;
     private int _intentTransitionSeq;
+    private int _toolCallCount;
+    private int _toolFailureCount;
 
     /// <summary>创建流程感知源。</summary>
     /// <param name="session">已采集并驱动状态机的感知会话。</param>
@@ -58,13 +60,13 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
 
             if (_forceFlush) {
                 _forceFlush = false;
-                var finalState = _session.FinalizeAtEnd(_switchAlertDelivered);
+                var finalState = _session.FinalizeAtEnd(_switchAlertDelivered, actionSucceeded: _toolFailureCount == 0);
                 _lastProjectedIntentState = finalState;
                 Diag.WriteLine($"[PERCEPTION-SITUATION] finalize state={finalState} cleanup={_session.Intent.CleanupNote} review={_session.Intent.ReviewNote}");
                 var detail = finalState is IntentPerceptionState.Completed or IntentPerceptionState.Failed
                     ? $"cleanup={OrPending(_session.Intent.CleanupNote)} review={OrPending(_session.Intent.ReviewNote)}"
                     : finalState switch {
-                        IntentPerceptionState.Ignored => "cleanup=not-run review=not-run reason=model-unreported",
+                        IntentPerceptionState.Ignored => $"cleanup=not-run review=not-run reason={(string.IsNullOrEmpty(_session.Intent.ActionNote) ? "model-unreported" : _session.Intent.ActionNote)}",
                         IntentPerceptionState.Skipped => "cleanup=not-run review=not-run reason=model-judged-irrelevant",
                         IntentPerceptionState.Blocked => $"cleanup=not-run review=not-run reason={OrPending(_session.Intent.PreconditionNote)}",
                         _ => "cleanup=not-run review=not-run",
@@ -131,13 +133,35 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
             AddNotify(events, "machine:degraded", $"流程[machine]=Degraded reason={_session.CollectionError}");
     }
 
-    /// <summary>接收 LLM 输出并解析意图填写行 — 未填写/解析失败不改状态，AI 可听可不听。</summary>
+    /// <summary>接收 LLM 输出并解析意图填写行 — 只推进到 Ready/Blocked/Skipped，绝不凭文本直接进入 Acting。</summary>
     public void ObserveModelOutput(string? content) {
         if (string.IsNullOrWhiteSpace(content)) return;
         if (!TryParseIntentReport(content, out var report)) return;
         if (!_session.ApplyModelIntentReport(report)) return;
-        var started = _session.Intent.CanAct && _session.TryStartAction();
-        Diag.WriteLine($"[PERCEPTION-SITUATION] llm-report relevant={report.Relevant} precondition={report.PreconditionMet} started={started} state={_session.Intent.State} intent={report.Intent}");
+        Diag.WriteLine($"[PERCEPTION-SITUATION] llm-report relevant={report.Relevant} precondition={report.PreconditionMet} state={_session.Intent.State} intent={report.Intent}");
+    }
+
+    /// <inheritdoc />
+    public void ObserveToolCallStarted(string toolName) {
+        if (_session.Intent.State == IntentPerceptionState.Ready)
+            _session.TryStartAction();
+        if (_session.Intent.State != IntentPerceptionState.Acting) return;
+        _toolCallCount++;
+        Diag.WriteLine($"[PERCEPTION-SITUATION] action-start tool={toolName} calls={_toolCallCount} state={_session.Intent.State}");
+    }
+
+    /// <inheritdoc />
+    public void ObserveToolCallCompleted(string toolName, bool succeeded) {
+        if (_session.Intent.State != IntentPerceptionState.Acting) return;
+        if (!succeeded) _toolFailureCount++;
+        Diag.WriteLine($"[PERCEPTION-SITUATION] action-complete tool={toolName} ok={succeeded} calls={_toolCallCount} failures={_toolFailureCount} state={_session.Intent.State}");
+    }
+
+    /// <inheritdoc />
+    public void ObserveDirectResponse() {
+        if (_session.Intent.State != IntentPerceptionState.Ready) return;
+        var started = _session.TryStartAction();
+        Diag.WriteLine($"[PERCEPTION-SITUATION] direct-response started={started} state={_session.Intent.State}");
     }
 
     /// <summary>从模型输出中解析 <c>SITUATION_INTENT: key=value; ...</c> 填写行（首个合法行生效）。</summary>

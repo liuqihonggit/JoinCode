@@ -81,6 +81,13 @@ public sealed partial class QueryEngine {
             HandleStreamContent(streamChunk, context, state);
             UpdateStreamUsage(streamChunk, state);
         }
+        var tail = state.ProtocolFilter.Flush();
+        if (!string.IsNullOrEmpty(tail)) {
+            context.PublishOutput(new QueryStreamChunk {
+                Type = AgentStreamChunkType.Content,
+                Content = tail
+            });
+        }
     }
 
     private static void UpdateStreamFinishReason(JoinCode.Abstractions.LLM.Chat.StreamEvent streamChunk, IterationStreamState state) {
@@ -138,10 +145,13 @@ public sealed partial class QueryEngine {
             });
         } else {
             state.ResponseBuilder.Append(content);
-            context.PublishOutput(new QueryStreamChunk {
-                Type = AgentStreamChunkType.Content,
-                Content = content
-            });
+            var visible = state.ProtocolFilter.Append(content);
+            if (!string.IsNullOrEmpty(visible)) {
+                context.PublishOutput(new QueryStreamChunk {
+                    Type = AgentStreamChunkType.Content,
+                    Content = visible
+                });
+            }
         }
     }
 
@@ -203,6 +213,7 @@ public sealed partial class QueryEngine {
     }
 
     private sealed class IterationStreamState {
+        internal SituationIntentProtocolFilter ProtocolFilter { get; } = new();
         internal StringBuilder ResponseBuilder { get; } = new();
         internal List<ToolCallRequest> PendingToolCalls { get; } = [];
         internal int InputTokens;

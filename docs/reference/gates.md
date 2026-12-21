@@ -4,7 +4,7 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **41** 个门禁脚本。
+共 **43** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
@@ -41,6 +41,8 @@
 | [`Verify-PromptYamlConsistency.py`](../../non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py) | 提示词 yml 一致性门禁（DSG055）。 | `ci-unit-tests.yml` |
 | [`Verify-RegistrationOrder.py`](../../non_deliverables_tools/scripts/Verify-RegistrationOrder.py) | 注册顺序表双向对账 — resources/orders.yaml 与源码实现必须完全一致。 | `ci-unit-tests.yml` |
 | [`Verify-ServiceClassification.py`](../../non_deliverables_tools/scripts/Verify-ServiceClassification.py) | 服务装配清单门禁 — `services/*.yaml` 必须覆盖零件目录里的每个服务，且条目只增不减。 | `ci-unit-tests.yml` |
+| [`Verify-SituationHostSwitch.py`](../../non_deliverables_tools/scripts/Verify-SituationHostSwitch.py) | TASK336 跨电脑切换可重复真机验收脚本（DSG076 / ADR 0240）。 | —（本地） |
+| [`Verify-SituationReactFlow.py`](../../non_deliverables_tools/scripts/Verify-SituationReactFlow.py) | TASK336 ReAct 行为状态机与协议剥离真机验收（DSG076 / ADR 0240）。 | —（本地） |
 | [`Verify-SlashCommandPolicies.py`](../../non_deliverables_tools/scripts/Verify-SlashCommandPolicies.py) | 斜杠命令源码与生成物/权限策略对账 — ADR 0168「有参无权/有权无参编译期拦截」。 | `ci-unit-tests.yml` |
 | [`Verify-StyleGate.py`](../../non_deliverables_tools/scripts/Verify-StyleGate.py) | 风格门禁 — 全仓风格统一检查（TASK099 B7）。 | —（本地） |
 | [`Verify-TaskNumbering.py`](../../non_deliverables_tools/scripts/Verify-TaskNumbering.py) | TASK 编号唯一性门禁 — 防止任务文档重号复发。 | `ci-unit-tests.yml` |

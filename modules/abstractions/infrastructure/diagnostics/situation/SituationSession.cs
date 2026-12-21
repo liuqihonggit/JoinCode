@@ -108,25 +108,31 @@ public sealed class SituationSession {
 
     /// <summary>
     /// 查询收尾：LLM 未填写记 Ignored、主动不相关记 Skipped、前置阻塞记 Blocked；
-    /// 只有 LLM 报告相关且已进入行为的状态才走完 行为结束 → 清理 → 审核，不伪造完成。
+    /// 报告就绪但从未观察到真实行为记 Ignored（不伪造 Acting）；
+    /// 只有已进入行为的状态才走完 行为结束 → 清理 → 审核。
     /// </summary>
-    public IntentPerceptionState FinalizeAtEnd(bool switchAlertDelivered) {
+    /// <param name="switchAlertDelivered">环境切换提醒是否已送达。</param>
+    /// <param name="actionSucceeded">主机观察到的行为是否成功（无失败工具调用；直接回复视为成功）。</param>
+    public IntentPerceptionState FinalizeAtEnd(bool switchAlertDelivered, bool actionSucceeded = true) {
         if (Intent.State == IntentPerceptionState.AwaitingReport)
             Intent.MarkUnreported();
         if (Intent.State == IntentPerceptionState.Ready)
-            TryStartAction();
+            Intent.AbandonUnobservedAction();
         if (Intent.State == IntentPerceptionState.Acting)
-            Intent.FinishAction(succeeded: true);
+            Intent.FinishAction(actionSucceeded);
         if (Intent.State == IntentPerceptionState.CleaningUp)
             Intent.FinishCleanup("transient-state-released");
         if (Intent.State == IntentPerceptionState.Reviewing) {
             var reviewPassed = !Unavailable
+                && Intent.ActionSucceeded
                 && !string.IsNullOrEmpty(Anchor.Host)
                 && OsState is OsPerceptionState.Ready or OsPerceptionState.Degraded
                 && ProjectState is ProjectPerceptionState.Ready or ProjectPerceptionState.Degraded
                 && GitState is GitPerceptionState.Ready or GitPerceptionState.Degraded
                 && (!Switch.HasChanges || switchAlertDelivered);
-            var reviewNote = reviewPassed ? "flows-terminal;anchor-recorded" : "switch-alert-undelivered-or-probe-incomplete";
+            var reviewNote = reviewPassed
+                ? "flows-terminal;anchor-recorded"
+                : !Intent.ActionSucceeded ? "action-failed" : "switch-alert-undelivered-or-probe-incomplete";
             Intent.FinishReview(reviewPassed, reviewNote);
         }
         return Intent.State;

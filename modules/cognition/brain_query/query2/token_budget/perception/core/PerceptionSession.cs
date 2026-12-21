@@ -57,11 +57,42 @@ public sealed class PerceptionSession {
     public void ObserveModelOutput(string? content) {
         foreach (var source in _sources) {
             if (source is not ILlmOutputPerceptionSource observer) continue;
-            try {
-                observer.ObserveModelOutput(content);
-            } catch (Exception ex) when (ex is not OperationCanceledException) {
-                Diag.WriteLine($"[PERCEPTION] source={source.Name} 观察模型输出失败降级: {ex.Message}");
-            }
+            TryObserve(source, "观察模型输出", () => observer.ObserveModelOutput(content));
+        }
+    }
+
+    /// <summary>转发工具调用开始（DSG076 / ADR 0240）。</summary>
+    /// <param name="toolName">工具名。</param>
+    public void ObserveToolCallStarted(string toolName) {
+        foreach (var source in _sources) {
+            if (source is not IActionPerceptionSource observer) continue;
+            TryObserve(source, "观察工具开始", () => observer.ObserveToolCallStarted(toolName));
+        }
+    }
+
+    /// <summary>转发工具调用完成（DSG076 / ADR 0240）。</summary>
+    /// <param name="toolName">工具名。</param>
+    /// <param name="succeeded">工具是否成功。</param>
+    public void ObserveToolCallCompleted(string toolName, bool succeeded) {
+        foreach (var source in _sources) {
+            if (source is not IActionPerceptionSource observer) continue;
+            TryObserve(source, "观察工具完成", () => observer.ObserveToolCallCompleted(toolName, succeeded));
+        }
+    }
+
+    /// <summary>转发无工具调用的最终直接回复（DSG076 / ADR 0240）。</summary>
+    public void ObserveDirectResponse() {
+        foreach (var source in _sources) {
+            if (source is not IActionPerceptionSource observer) continue;
+            TryObserve(source, "观察直接回复", observer.ObserveDirectResponse);
+        }
+    }
+
+    private static void TryObserve(IPerceptionSource source, string action, Action observe) {
+        try {
+            observe();
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            Diag.WriteLine($"[PERCEPTION] source={source.Name} {action}失败降级: {ex.Message}");
         }
     }
 

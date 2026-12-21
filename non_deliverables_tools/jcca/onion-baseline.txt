@@ -3,23 +3,8 @@
 # 归层规则: resources/jcca/layers.yaml；门禁: Verify-JccaRegulation.py --check-onion-dependencies
 # 更新: python non_deliverables_tools/scripts/Verify-JccaRegulation.py --write-onion-baseline
 
-modules/cognition/brain_context_core/Brain.ContextCore.csproj|modules/cognition/brain_query/Brain.Query.csproj|L1|L2
-modules/cognition/hands/Hands.csproj|modules/plugins/plugins_infrastructure/Plugins.Infrastructure.csproj|L2|L3
 modules/cognition/hands_core/Hands.Core.csproj|modules/guard/guard/Guard.csproj|L1|L2
 modules/cognition/hands_core/Hands.Core.csproj|modules/plugins/plugins_infrastructure/Plugins.Infrastructure.csproj|L1|L3
-modules/cognition/hands_core/Hands.Core.csproj|modules/storage/downloader/Downloader.csproj|L1|L2
 modules/cognition/hands_core/Hands.Core.csproj|modules/storage/scheduling/Scheduling.csproj|L1|L2
-modules/cognition/hands_shell/Hands.Shell.csproj|modules/plugins/plugins_infrastructure/Plugins.Infrastructure.csproj|L2|L3
-modules/cognition/hands_web/Hands.Web.csproj|modules/plugins/plugins_infrastructure/Plugins.Infrastructure.csproj|L2|L3
-modules/composition/composition/Composition.csproj|modules/async_primitives/transport_impl/Transport.Impl.csproj|L2|L3
-modules/composition/slash/Slash.csproj|modules/async_primitives/transport_impl/Transport.Impl.csproj|L2|L3
-modules/llm/agents_coordinator_core/Agents.Coordinator.Core.csproj|modules/llm/agents_fork/Agents.Fork.csproj|L1|L2
-modules/llm/agents_coordinator_core/Agents.Coordinator.Core.csproj|modules/llm/agents_messaging/Agents.Messaging.csproj|L1|L2
-modules/llm/agents_coordinator_core/Agents.Coordinator.Core.csproj|modules/llm/agents_pipeline/Agents.Pipeline.csproj|L1|L2
-modules/llm/agents_coordinator_core/Agents.Coordinator.Core.csproj|modules/llm/agents_services_support/Agents.Services.Support.csproj|L1|L2
-modules/llm/agents_coordinator_core/Agents.Coordinator.Core.csproj|modules/llm/agents_spawn/Agents.Spawn.csproj|L1|L2
-modules/llm/agents_coordinator_core/Agents.Coordinator.Core.csproj|modules/llm/agents_swarm/Agents.Swarm.csproj|L1|L2
-modules/llm/agents_coordinator_core/Agents.Coordinator.Core.csproj|modules/llm/agents_team/Agents.Team.csproj|L1|L2
-modules/llm/agents_coordinator_core/Agents.Coordinator.Core.csproj|modules/llm/agents_worktree_lifecycle/Agents.Worktree.Lifecycle.csproj|L1|L2
 modules/mcp/mcp/Mcp.csproj|modules/async_primitives/transport_impl/Transport.Impl.csproj|L2|L3
 modules/services/bridge/Bridge.csproj|modules/async_primitives/transport_impl/Transport.Impl.csproj|L2|L3

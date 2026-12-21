@@ -18,7 +18,7 @@ docs/implemented/task/TASK337-JCC-A条例制定与落地.md                     
 resources/jcca/regulation.yaml        # 条文 ↔ 执法者登记（唯一真相，供门禁对账）
 resources/jcca/layers.yaml            # 五层定义 + 归层规则 + 范围（唯一真相）
 resources/jcca/state_machines.yaml    # 17 个关键流程状态机登记
-non_deliverables_tools/jcca/onion-baseline.txt  # 洋葱依赖存量基线 20 条（只减不增）
+non_deliverables_tools/jcca/onion-baseline.txt  # 洋葱依赖存量基线（建账 20 条 → 清存量后 5 条，只减不增）
 non_deliverables_tools/scripts/Verify-JccaRegulation.py  # 条例执法门禁（5 项检查）
 .github/workflows/ci-architecture.yml # gate job 新增 Verify JCC-A regulation 步骤（timeout 30）
 AGENTS.md §0                          # 开工先读 JCC-A 条例（上位法）
@@ -32,7 +32,7 @@ non_deliverables_tools/lock_gate/lock-primitive-baseline.txt # 收紧：28 文�
 
 | 条例要点 | 条文 | 落地机制 | 现状 |
 |----------|------|----------|------|
-| 分层设计、洋葱模型、文件摆放分层 | 第八~十条 | `layers.yaml` 归层 + `Verify-JccaRegulation.py --check-layer-model / --check-onion-dependencies` + 洋葱基线 | 171 个生产项目全部归层（L0=50/L1=6/L2=109/L3=2/L4=4），存量洋葱违规 20 条入基线只减不增 |
+| 分层设计、洋葱模型、文件摆放分层 | 第八~十条 | `layers.yaml` 归层 + `Verify-JccaRegulation.py --check-layer-model / --check-onion-dependencies` + 洋葱基线 | 171 个生产项目全部归层（L0=50/L1=5/L2=110/L3=2/L4=4）；存量洋葱违规已清 15 条（20 → 5）并入基线只减不增 |
 | YAML 可配置项 key 与开关 | 第十二、十三条 | `resources/config/feature_flags/*.yaml`（27 开关 / 6 阈值 / 1172 参数）、`Verify-FeatureFlagCatalog.py`、`Verify-ConstClassification.py` | 既有门禁保留，条例引用为执法者 |
 | 组装用 LINQ 链式 | 第十四、十五条 | ADR 0180 YAML 唯一装配；代码评审（人工） | `Verify-PartCatalog` 等既有门禁守护装配事实 |
 | 状态机描述流程 | 第十六~十八条 | `resources/jcca/state_machines.yaml` 登记 + `--check-state-machines` 核对类型/文件/机制标记 | 17 个关键流程登记核对通过（12 个 `[FsmStateMachine]` + 5 个 `StateMachine<TState>`） |
@@ -47,7 +47,7 @@ non_deliverables_tools/lock_gate/lock-primitive-baseline.txt # 收紧：28 文�
 |----------|--------|--------|--------------------|
 | 条例正文 ADR 0241（9 章 34 条） | AGENTS.md §0、docs/README.md 场景索引 | ✅ | ✅ `Verify-JccaRegulation.py --check-registry`：9 章 / 34 条双向一致，执法者全部存在 |
 | `Verify-JccaRegulation.py` 五项检查 + CI 接入 | `ci-architecture.yml` gate job；本地命令行 | ✅ | ✅ 全量 `[OK]`；`docs/reference/gates.md` 重新生成并 `--check` 通过 |
-| 层模型 / 洋葱基线 | `resources/jcca/layers.yaml`、`onion-baseline.txt` | ✅ | ✅ 171 项目全部归层；基线 20 条；红→绿证据见 §5.1 |
+| 层模型 / 洋葱基线 | `resources/jcca/layers.yaml`、`onion-baseline.txt` | ✅ | ✅ 171 项目全部归层；基线 5 条（初版 20 → 清存量后 5）；红→绿证据见 §5.1、§7 |
 | 生产零锁 + PriorityMailbox 去信号量 | `modules/abstractions/async_lock/mailbox/PriorityMailbox.cs` | ✅ | ✅ 重建 jcc 0 警告 0 错误；`AsyncLock.Tests` 过滤 PriorityMailbox 22/22 通过；`--check-locks` 通过 |
 | 状态机登记 | `resources/jcca/state_machines.yaml` | ✅ | ✅ 17 个关键流程登记核对通过 |
 | 锁基线收紧 | `non_deliverables_tools/lock_gate/lock-primitive-baseline.txt` | ✅ | ✅ `Verify-NoLockPrimitives.py`：27 个文件 63 处存量通过 |
@@ -59,7 +59,7 @@ non_deliverables_tools/lock_gate/lock-primitive-baseline.txt # 收紧：28 文�
 制定过程中自然暴露的红灯（均来自真实扫描）：
 
 - 归层规则最初未放行多项目共享链接源码目录，`--check-layer-model` 报 8 项散落 `.cs`（`modules/generators/shared/*`、`modules/tools/cli_nodes/shared/*`）；在 `layers.yaml` 增加 `allow_dir_names: [shared]` 后转绿。
-- 首次 `--check-onion-dependencies` 报 20 项新增洋葱违规（`brain_context_core → brain_query`、`hands_core → guard/downloader/scheduling/plugins_infrastructure`、`agents_coordinator_core → agents_*` 等）；写入 `onion-baseline.txt` 后转绿（只减不增）。
+- 首次 `--check-onion-dependencies` 报 20 项新增洋葱违规（`brain_context_core → brain_query`、`hands_core → guard/downloader/scheduling/plugins_infrastructure`、`agents_coordinator_core → agents_*` 等）；写入 `onion-baseline.txt` 后转绿（只减不增，后续清存量见 §7）。
 - `--check-locks` 在移除锁基座豁免后报 1 项：`modules/abstractions/async_lock/mailbox/PriorityMailbox.cs (1 处)`；改为 Channel 唤醒后转绿。
 
 最终一次全量输出：
@@ -67,8 +67,8 @@ non_deliverables_tools/lock_gate/lock-primitive-baseline.txt # 收紧：28 文�
 ```
 $ python non_deliverables_tools/scripts/Verify-JccaRegulation.py
 [OK] JCC-A 条文登记: 9 章 / 34 条，条文与登记双向一致，执法者全部存在
-[OK] JCC-A 层模型: 171 个生产项目全部归层（L0=50 / L1=6 / L2=109 / L3=2 / L4=4），无散落 .cs
-[OK] JCC-A 洋葱依赖: 0 项新增违规；存量基线 20 条（只减不增）
+[OK] JCC-A 层模型: 171 个生产项目全部归层（L0=50 / L1=5 / L2=110 / L3=2 / L4=4），无散落 .cs
+[OK] JCC-A 洋葱依赖: 0 项新增违规；存量基线 5 条（只减不增）
 [OK] JCC-A 生产零锁: 生产代码零显式锁；测试/Mock 存量 27 个文件 63 处（见锁基线，只减不增）
 [OK] JCC-A 状态机登记: 17 个关键流程状态机登记核对通过
 JCC-A 条例门禁通过
@@ -108,8 +108,51 @@ nodeCount=274 consumerCount=124
 
 ## 6. 残余风险与未验证项
 
-- ⚠️ **洋葱违规存量 20 条未重构**：集中在 `Agents.Coordinator.Core → Agents.*`（8 条）、`Hands.Core → Guard/Scheduling/Downloader/Plugins.Infrastructure`（4 条）、多处 `→ Transport.Impl`（4 条）等。本轮按「存量入基线、只减不增」处理，未改运行期装配图；后续收敛需逐条设计接口下沉（避免一次性大重构）。
+- ⚠️ **洋葱违规剩余 5 条未清**：`Hands.Core → Guard`（L1→L2）、`Hands.Core → Plugins.Infrastructure`（L1→L3，`PluginSkillBridge` 用 `IPluginManager/WorkflowPluginHost`）、`Hands.Core → Scheduling`（L1→L2，`IInProcessTeammateTaskExecutor/InProcessTeammateDefinition`）、`Mcp → Transport.Impl`（L2→L3，13 个实现类型）、`Bridge → Transport.Impl`（L2→L3，16 个实现类型）。均已入基线只减不增；后续需按契约层下沉接口或迁出桥接类后再逐条收紧。
 - ⚠️ **LINQ 链式装配无机器门禁**：依赖形态无法用简单正则稳定判定（既有 `SelectMany` 装配点与手写生成式并存），条例定为代码评审执法；如需机器化，应在 Roslyn 分析器层按「装配方法内禁止可变列表累加」做规则，需单独设计误报与存量基线。
 - ⚠️ **真机未覆盖 PriorityMailbox 生产消费点**：全仓 grep 显示 `PriorityMailbox` 目前仅被 `async_lock_tests` 派生消费，生产模块无派生类；真机只验证了重建后的 jcc 启动与节点 dump，未构造真实业务链接触发优先级邮箱。其行为由 22 项 `PriorityMailbox` 用例补充验证。
 - ⚠️ **CI 未在远端跑过**：本地已完成全量门禁与构建；`ci-architecture.yml` 新增步骤尚未 push/PR，远端 Ubuntu runner 上的 PyYAML 由前一已有步骤安装（同一 job），待首次 PR 实际验证。
 - 条例中「文件摆放」的既有分析器 JCC10001/JCC10002 在部分项目上未全面阻断（本次未改动其严格度），当前门禁只把「项目目录外散落 `.cs`」与「未归层项目」作为硬红线。
+
+## 7. 清存量批次（洋葱依赖 20 → 5）
+
+按「再继续清」要求逐条消存量，靠真实依赖调整而不是新增豁免：
+
+| # | 处置 | 依据 | 消掉 |
+|---|------|------|------|
+| 1 | `Hands` / `Hands.Shell` / `Hands.Web` 三个 csproj 删除未使用的 `Plugins.Infrastructure` 引用及对应 `global using Core.Plugins;` | 源码对 33 个公开类型 0 引用；删除后 JoinCode 构建 0 错误 | 3 |
+| 2 | `Hands.Core` 删除未使用的 `Downloader` 引用及 `global using Infrastructure.Network.Downloader;`（`Guard` 删除后编译报 13 个错，证明可用传递依赖不可省，已恢复） | 源码对 15 个公开类型 0 引用；下载逻辑使用自有 `SubmoduleParallelDownloader` | 1 |
+| 3 | `QueryEngineConfig` 整个文件（含 `ContentReplacementConfig` / `RetryConfig` / `CostTrackingConfig` 与 Builder）从 `brain_query` 迁到 `modules/abstractions/brain/configuration/QueryEngineConfig.cs`；`Brain.ContextCore` 删除 `Brain.Query` 引用 | `Brain.ContextCore → Brain.Query` 仅用这 2 个配置类型，配置 DTO 属契约层；`brain_query` 本就引用 `Abstractions.Brain` | 1 |
+| 4 | `TransportConfiguration` 从 `transport_impl` 迁到 `modules/abstractions/transport_contracts/bridge/configuration/TransportConfiguration.cs`；`Composition`、`Slash` 用 `Transport.Contracts` 引用替换 `Transport.Impl` 引用 | `Composition` 仅用该 1 个实现类型，`Slash` 对 71 个实现类型 0 引用；`TransportProtocol` 已在 primitives，`ServiceEntity`/`FeatureFlagCatalog` 由 Abstractions 传递可用（补齐 2 条 `global using`） | 2 |
+| 5 | `layers.yaml` 增加规则「目录名含 `coordinator` → 应用层」（ADR 第八条（二）同步措辞） | `agents_coordinator_core` 实际是 AgentCoordinator + Lifecycle + Liveness + AgentFactory + AgentServiceImpl 的协调器，依赖 8 个兄弟 `Agents.*` 模块，属编排应用层而非领域核心 | 8 |
+
+合计清掉 15 条（实清依赖 7 条 + 归层澄清 8 条），基线由 20 条收紧到 5 条。
+
+验证输出：
+
+```
+$ pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1
+[build] 模式=Fast 项目=239 配置=Debug
+[build] 通过：239 个项目，用时 01:48.79
+
+$ python non_deliverables_tools/scripts/Verify-JccaRegulation.py
+[OK] JCC-A 条文登记: 9 章 / 34 条，条文与登记双向一致，执法者全部存在
+[OK] JCC-A 层模型: 171 个生产项目全部归层（L0=50 / L1=5 / L2=110 / L3=2 / L4=4），无散落 .cs
+[OK] JCC-A 洋葱依赖: 0 项新增违规；存量基线 5 条（只减不增）
+[OK] JCC-A 生产零锁: 生产代码零显式锁；测试/Mock 存量 27 个文件 63 处（见锁基线，只减不增）
+[OK] JCC-A 状态机登记: 17 个关键流程状态机登记核对通过
+JCC-A 条例门禁通过
+
+$ python non_deliverables_tools/scripts/Verify-ServiceClassification.py
+[OK] typed=1089 serviceIds=648 baseline=1089 hostOnly=90
+$ python non_deliverables_tools/scripts/Verify-PartCatalog.py
+[OK] 零件目录一致: nodes=274 services=938 consumers=124 ...
+$ python non_deliverables_tools/scripts/Verify-ComponentReferences.py
+检查通过：模块引用的条件化与 123 个组件包清单一致。
+
+$ artifacts/bin/JoinCode/Debug/net10.0/jcc.exe --dump-nodes --json
+exit=0
+nodeCount=274 consumerCount=124
+```
+
+**红→绿证据**：删 `Hands.Core` 的 `Guard` 引用时构建报 13 个错误（`Core.Configuration`/`Core.Hooks`/`Core.Security.Platform`/`PlatformGuardNode`/`DeletionGateChain` 等），证明该依赖真实必需并已恢复；首次删 `TransportConfiguration` 放置位置触发 JCC10002（`bridge` 目录文件/子目录混放），随即迁入 `bridge/configuration/` 后通过；`Transport.Contracts` 缺 `ServiceEntity` 等全局 using 时编译失败，补齐后通过。

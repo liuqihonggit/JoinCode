@@ -43,6 +43,10 @@ rules:
     domain_in: [abstractions, collections]
   - layer: L0
     dir_suffix_in: [_contracts, _interfaces]
+  # 编排协调器是应用层：agents_coordinator_core 只是「协调器子系统的核心」，
+  # 它编排 Agents.* 兄弟模块（同命名空间多程序集），不属领域核心层。
+  - layer: L2
+    dir_contains_in: [coordinator]
   - layer: L1
     dir_segment_in: [core]
   - layer: L1

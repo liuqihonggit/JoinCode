@@ -204,6 +204,14 @@ public sealed class MockServerShared7Collection : ICollectionFixture<MockServerS
 [CollectionDefinition("MockServerShared8")]
 public sealed class MockServerShared8Collection : ICollectionFixture<MockServerSharedFixture> { }
 
+/// <summary>并行分组 9 — DualRole 对话 A 组，共享 MockServer 省去逐用例进程启动/关闭。</summary>
+[CollectionDefinition("MockServerShared9")]
+public sealed class MockServerShared9Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 10 — DualRole 对话 B 组，共享 MockServer 省去逐用例进程启动/关闭。</summary>
+[CollectionDefinition("MockServerShared10")]
+public sealed class MockServerShared10Collection : ICollectionFixture<MockServerSharedFixture> { }
+
 /// <summary>
 /// 子代理事件集合 — 组内串行、与其他 Collection 并行。
 /// <para>

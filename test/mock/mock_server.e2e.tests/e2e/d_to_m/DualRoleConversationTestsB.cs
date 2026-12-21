@@ -1,8 +1,9 @@
 namespace MockServer.E2E.Tests;
 
-/// <summary>DualRole 对话 E2E 分组 B — 多轮/注入/PrefixCache/DualModel/EventStream（19测试,~98s）</summary>
+/// <summary>DualRole 对话 E2E 分组 B — 多轮/注入/PrefixCache/DualModel/EventStream（19测试）</summary>
+[Collection("MockServerShared10")]
 public sealed class DualRoleConversationTestsB : CoverageTestBase {
-    public DualRoleConversationTestsB(ITestOutputHelper output) : base(output) { }
+    public DualRoleConversationTestsB(ITestOutputHelper output, MockServerSharedFixture fixture) : base(output, fixture) { }
 
     [Fact]
     public async Task FiveRoundMemory_ShouldMaintainContext() {

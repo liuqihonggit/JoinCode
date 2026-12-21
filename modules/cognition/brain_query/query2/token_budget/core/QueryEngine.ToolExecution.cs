@@ -105,8 +105,6 @@ public sealed partial class QueryEngine {
     /// </summary>
     private async Task<ToolResult> ExecuteByExecutionClassAsync(
         ToolCallRequest request, QueryOptions? options, CancellationToken cancellationToken) {
-        var policy = _serviceProvider?.GetService<ToolExecutionPolicy>() ?? _executionPolicy.Value;
-        var resolution = policy.ResolveByToolId(request.ToolName);
         // DSG066 工具调用协议 v1 装饰层（唯一执行点）：校验并剥离 _retry / _retry_max_attempts 控制键，
         // 权限预检、WaitTarget、工具本体都只看到干净参数；协议非法直接返回，不执行工具。
         var protocol = ToolCallProtocol.Parse(request.Arguments);
@@ -117,6 +115,15 @@ public sealed partial class QueryEngine {
             Diag.WriteLine($"[TOOL-PROTOCOL] tool={request.ToolName} retry_disabled={retryOverride.Disabled} retry_max={retryOverride.MaxAttempts?.ToString() ?? "auto"}");
             request = new ToolCallRequest { ToolName = request.ToolName, Arguments = protocol.Arguments };
         }
+        // 未知工具是确定性校验失败：在进入执行位分流/后台托管前同步返回 ToolNotFound。
+        // 不能交给 ToolTaskHost 的 Task.Run 后台任务判失败——冷启动或线程池繁忙时后台任务可能
+        // 超过前台 50ms 捕获窗口，把"工具不存在"误报成 Pending（E2E UnknownToolCall 曾据此确定性失败）。
+        if (_toolExecutionGateway is not null
+            && await _toolRegistry.GetToolAsync(request.ToolName, cancellationToken).ConfigureAwait(false) is null) {
+            return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        var policy = _serviceProvider?.GetService<ToolExecutionPolicy>() ?? _executionPolicy.Value;
+        var resolution = policy.ResolveByToolId(request.ToolName);
         // 超预算率的分母只在"这次真的等完了"时才加（见下方两条返回路径）。原来在解析之后无条件加，
         // 会把没托管容器的调用、被用户取消的调用也算进分母 —— 它们没有等待时长，avg 于是被系统性拉低，
         // 而 avg 正是判断"预算偏紧还是偏松"的唯一依据。

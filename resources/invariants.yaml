@@ -26,3 +26,30 @@ invariants:
     assertion: BoundedUUIDSetPropertyTests.ClearResetsState
     status: active
     source_bug: null
+
+  # TASK330：属性测试推广到 MicrocompactService（曾出 bug 的纯函数域）
+  - id: CMP-MICRO-001
+    subject: Core.Context.Compact.MicrocompactService
+    statement: "ClearToolResults 幂等：对任意消息集合执行第二次清除，saved 恒为 0 且消息序列不再变化"
+    oracle: algebraic
+    assertion: MicrocompactServicePropertyTests.ClearIsIdempotent
+    status: active
+    source_bug: null
+
+  - id: CMP-MICRO-002
+    subject: Core.Context.Compact.MicrocompactService
+    statement: "ClearToolResults 只替换命中 clearSet 的非空工具结果，其余消息引用不变、条数与顺序不变，saved 恒等于独立算出的 Σ max(1, len/4)"
+    oracle: reference_model
+    assertion: MicrocompactServicePropertyTests.ClearsOnlyMatchingAndCountsTokens
+    status: active
+    source_bug: null
+
+  # 边界发现（TASK330 §5）：实现只挡 Content is null，空串 "" 会参与清除。
+  # 该行为尚未有产品决策，先登记为 proposed，等确认是否算 bug 再转 active。
+  - id: CMP-MICRO-003
+    subject: Core.Context.Compact.MicrocompactService
+    statement: "空字符串内容的工具结果不应被清除（待产品决策：当前实现会清除并计 1 token）"
+    oracle: reference_model
+    assertion: Pending
+    status: proposed
+    source_bug: null

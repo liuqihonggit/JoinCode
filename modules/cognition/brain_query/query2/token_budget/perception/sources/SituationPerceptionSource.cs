@@ -5,8 +5,9 @@ namespace Core.Query.Perception;
 /// 人类意图语义由 LLM 通过输出协议填写（AI 可听可不听，不填记 Ignored，不阻断任务）。
 /// </summary>
 public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerceptionSource, ILlmOutputPerceptionSource {
-    private const int EventBudget = 220;
     private const string IntentMarker = "SITUATION_INTENT";
+    // 复用感知事件预算参数：单条事件不超过 MaxEventChars - 20（默认 240-20=220）。
+    private static readonly int EventBudget = Math.Clamp(FeatureFlagCatalog.GetInt("PerceptionSession.MaxEventChars") - 20, 120, 560);
 
     private readonly SituationSession _session;
     private readonly SituationHost _host;
@@ -235,7 +236,7 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
         var chunks = new List<string>();
         var current = new StringBuilder();
         // 预留 "流程[git:history:i/n] " 前缀空间，保证分片后的整条事件不触发 220 字符截断（10 条历史一条都不能丢）
-        const int chunkBudget = EventBudget - 40;
+        var chunkBudget = EventBudget - 40;
         foreach (var commit in commits.Take(10)) {
             var line = commit.Format();
             if (current.Length > 0 && current.Length + 2 + line.Length > chunkBudget) {

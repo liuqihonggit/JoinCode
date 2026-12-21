@@ -93,14 +93,12 @@ public sealed class MicrocompactServicePropertyTests {
             var (id, content, role) = seed[i];
             // 无内容（null 或空串）不参与清除：属性测试推广时抓到的空串边界已修（TASK330 §5）。
             // oracle 按「有内容才清除」建模，与实现的 string.IsNullOrEmpty 守卫是两条独立路径。
-            var shouldClear = role == MessageRole.Tool
+            if (role == MessageRole.Tool
                 && !string.IsNullOrEmpty(content)
                 && content != Cleared
-                && ids.Contains(id);
-
-            if (shouldClear) {
+                && ids.Contains(id)) {
                 result[i].Content.Should().Be(Cleared);
-                expectedSaved += Math.Max(1, content!.Length / 4);
+                expectedSaved += Math.Max(1, content.Length / 4);
             } else {
                 result[i].Should().BeSameAs(messages[i], "未命中消息必须原样保留（含元数据与用量）");
             }

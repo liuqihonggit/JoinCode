@@ -1,4 +1,4 @@
-﻿namespace Core.Tests.Agents.Coordinator;
+namespace Core.Tests.Agents.Coordinator;
 
 public class AgentWorktreeManagerTests : IAsyncLifetime {
     private readonly Mock<IAgentWorktreeService> _worktreeServiceMock;
@@ -57,8 +57,8 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         await _manager.CreateWorktreeAsync(agentId).ConfigureAwait(true);
 
-        firedArgs.Should().NotBeNull();
-        firedArgs!.AgentId.Should().Be(agentId);
+        Assert.NotNull(firedArgs);
+        firedArgs.AgentId.Should().Be(agentId);
         firedArgs.WorktreePath.Should().Be(session.WorktreePath);
         firedArgs.BranchName.Should().Be(session.BranchName);
     }
@@ -205,8 +205,8 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         await _manager.CreateWorktreeAsync(agentId).ConfigureAwait(true);
         await _manager.ForceRemoveWorktreeAsync(agentId).ConfigureAwait(true);
 
-        cleanedArgs.Should().NotBeNull();
-        cleanedArgs!.AgentId.Should().Be(agentId);
+        Assert.NotNull(cleanedArgs);
+        cleanedArgs.AgentId.Should().Be(agentId);
     }
 
     [Fact]
@@ -220,8 +220,8 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         await _manager.CreateWorktreeAsync(agentId).ConfigureAwait(true);
         var result = await _manager.GetWorktreeSessionAsync(agentId).ConfigureAwait(true);
 
-        result.Should().NotBeNull();
-        result!.AgentId.Should().Be(agentId);
+        Assert.NotNull(result);
+        result.AgentId.Should().Be(agentId);
     }
 
     [Fact]
@@ -393,7 +393,8 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         created.Should().BeTrue();
         var session = await _manager.GetWorktreeSessionAsync("test-agent-empty-hook-msg").ConfigureAwait(true);
-        session!.HookBased.Should().BeTrue();
+        Assert.NotNull(session);
+        session.HookBased.Should().BeTrue();
         session.WorktreePath.Should().Be(hookPath);
     }
 

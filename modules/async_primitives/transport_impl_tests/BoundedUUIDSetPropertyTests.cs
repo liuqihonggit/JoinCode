@@ -14,7 +14,7 @@ public class BoundedUUIDSetPropertyTests {
         yield return [2, new[] { "a", "b", "a", "c" }];
         yield return [3, new[] { "a", "b", "c", "d", "e" }];
         yield return [3, new[] { "a", "a", "a", "a" }];
-        yield return [4, new[] { "", "a", null!, "b", "", "c", "d", "e" }];
+        yield return [4, new string?[] { "", "a", null, "b", "", "c", "d", "e" }];
         yield return [5, Array.Empty<string>()];
         yield return [2, new[] { "a", "b", "c", "a", "d", "b", "e" }];
     }
@@ -25,7 +25,7 @@ public class BoundedUUIDSetPropertyTests {
     /// </summary>
     [Theory]
     [MemberData(nameof(ReferenceModelCases))]
-    public async Task MatchesReferenceModel(int capacity, string[] inputs) {
+    public async Task MatchesReferenceModel(int capacity, string?[] inputs) {
         await using var set = new BoundedUUIDSet(capacity);
         foreach (var input in inputs) {
             set.Add(input);
@@ -37,7 +37,7 @@ public class BoundedUUIDSetPropertyTests {
         // 两次反例均被本属性测试抓到（TASK329 §5）。
         var queue = new Queue<string>(capacity);
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var uuid in inputs.Where(s => !string.IsNullOrEmpty(s))) {
+        foreach (var uuid in inputs.OfType<string>().Where(static s => s.Length > 0)) {
             if (seen.Contains(uuid)) {
                 continue;
             }
@@ -49,7 +49,8 @@ public class BoundedUUIDSetPropertyTests {
         }
         var expected = queue.ToArray();
         var distinct = inputs
-            .Where(s => !string.IsNullOrEmpty(s))
+            .OfType<string>()
+            .Where(static s => s.Length > 0)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 

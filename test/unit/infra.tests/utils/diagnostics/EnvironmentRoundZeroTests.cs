@@ -100,7 +100,8 @@ public sealed class EnvironmentRoundZeroTests {
         card.Should().Contain("python(通用)=未安装");
         card.Should().Contain("勿直接调用缺失工具");
         Infrastructure.Diagnostics.EnvironmentInstallCatalog.TryGetPlan("node", out var plan).Should().BeTrue();
-        plan!.DisplayCommand.Should().Be(node.InstallCommand);
+        Assert.NotNull(plan);
+        plan.DisplayCommand.Should().Be(node.InstallCommand);
     }
 
     [Fact]

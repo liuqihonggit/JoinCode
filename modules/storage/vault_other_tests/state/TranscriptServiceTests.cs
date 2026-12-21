@@ -287,8 +287,9 @@ public sealed class TranscriptServiceTests : IDisposable {
         var summaries = await _service.ListTranscriptsAsync().ConfigureAwait(true);
 
         Assert.Single(summaries);
-        Assert.NotNull(summaries[0].LastMessagePreview);
-        Assert.True(summaries[0].LastMessagePreview!.Length <= 84);
+        var preview = summaries[0].LastMessagePreview;
+        Assert.NotNull(preview);
+        Assert.True(preview.Length <= 84);
     }
 
     [Fact]
@@ -299,7 +300,7 @@ public sealed class TranscriptServiceTests : IDisposable {
 
         var loaded = await _service.GetSessionInfoAsync("meta-1").ConfigureAwait(true);
         Assert.NotNull(loaded);
-        Assert.Equal("meta-1", loaded!.Id);
+        Assert.Equal("meta-1", loaded.Id);
         Assert.Equal("/proj", loaded.ProjectPath);
         Assert.Equal(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), loaded.CreatedAt);
     }
@@ -344,7 +345,7 @@ public sealed class TranscriptServiceTests : IDisposable {
         Assert.Empty(await _service.LoadTranscriptAsync("ensure-1").ConfigureAwait(true));
         var loaded = await _service.GetSessionInfoAsync("ensure-1").ConfigureAwait(true);
         Assert.NotNull(loaded);
-        Assert.Equal("/proj/ensure", loaded!.ProjectPath);
+        Assert.Equal("/proj/ensure", loaded.ProjectPath);
         var summary = Assert.Single(await _service.ListTranscriptsAsync().ConfigureAwait(true));
         Assert.Equal("ensure-1", summary.SessionId);
         Assert.Equal(0, summary.MessageCount);
@@ -447,7 +448,8 @@ public sealed class TranscriptServiceTests : IDisposable {
         // 宿主补写 meta 未带标题时不得覆盖已写入的标题
         await _service.SaveSessionInfoAsync(sessionId, new SessionInfo { Id = sessionId, ProjectPath = "/repo2" }).ConfigureAwait(true);
         var after = await _service.GetSessionInfoAsync(sessionId).ConfigureAwait(true);
-        Assert.Equal("感知状态机", after!.CustomTitle);
+        Assert.NotNull(after);
+        Assert.Equal("感知状态机", after.CustomTitle);
         Assert.Equal("/repo2", after.ProjectPath);
     }
 

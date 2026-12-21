@@ -49,16 +49,17 @@ public sealed class SingleSettingsFileMigrationTests : IDisposable {
         // Then: 值按迁移前运行时权威源收敛
         outcome.Changed.Should().BeTrue();
         var root = await ReadSettingsAsync();
-        var current = root["current"]!.AsObject();
-        current["theme"]!.GetValue<string>().Should().Be("dark", "theme 迁移前运行时读 global.yml，以 global 为准");
-        current["editorMode"]!.GetValue<string>().Should().Be("vim", "editorMode 以 global 为准");
-        current["effortLevel"]!.GetValue<string>().Should().Be("medium", "current/*.yml 覆盖主文件");
-        current["fastMode"]!.GetValue<bool>().Should().BeTrue();
-        current["autoCompactEnabled"]!.GetValue<bool>().Should().BeFalse("global 独有的键也折回主文件");
-        current["statusLine"]!["enabled"]!.GetValue<bool>().Should().BeTrue("statusline 字段名统一为 statusLine");
-        current["statusLine"]!["format"]!.GetValue<string>().Should().Be("{model}");
+        var current = Require(root["current"]).AsObject();
+        Require(current["theme"]).GetValue<string>().Should().Be("dark", "theme 迁移前运行时读 global.yml，以 global 为准");
+        Require(current["editorMode"]).GetValue<string>().Should().Be("vim", "editorMode 以 global 为准");
+        Require(current["effortLevel"]).GetValue<string>().Should().Be("medium", "current/*.yml 覆盖主文件");
+        Require(current["fastMode"]).GetValue<bool>().Should().BeTrue();
+        Require(current["autoCompactEnabled"]).GetValue<bool>().Should().BeFalse("global 独有的键也折回主文件");
+        var statusLine = Require(current["statusLine"]).AsObject();
+        Require(statusLine["enabled"]).GetValue<bool>().Should().BeTrue("statusline 字段名统一为 statusLine");
+        Require(statusLine["format"]).GetValue<string>().Should().Be("{model}");
         current["statusline"].Should().BeNull("旧字段名已移除");
-        current["profile"]!.GetValue<string>().Should().Be("p1");
+        Require(current["profile"]).GetValue<string>().Should().Be("p1");
 
         // 旧源已归档（可回滚，但不在主路径）
         _fs.FileExists(Path.Combine(_dir, "global.yml")).Should().BeFalse();
@@ -78,13 +79,22 @@ public sealed class SingleSettingsFileMigrationTests : IDisposable {
 
         first.Changed.Should().BeTrue();
         second.Changed.Should().BeFalse("第二次执行没有可折叠的源，不应再写盘");
-        (await ReadSettingsAsync())["current"]!["theme"]!.GetValue<string>().Should().Be("dark");
+        var persistedRoot = await ReadSettingsAsync();
+        var persistedCurrent = Require(persistedRoot["current"]).AsObject();
+        Require(persistedCurrent["theme"]).GetValue<string>().Should().Be("dark");
     }
 
     private void Write(string relativePath, string text) {
         var full = Path.Combine(_dir, relativePath);
-        _fs.CreateDirectory(Path.GetDirectoryName(full)!);
+        var fullDir = Path.GetDirectoryName(full);
+        Assert.NotNull(fullDir);
+        _fs.CreateDirectory(fullDir);
         _fs.WriteAllText(full, text).AsTask().GetAwaiter().GetResult();
+    }
+
+    private static System.Text.Json.Nodes.JsonNode Require(System.Text.Json.Nodes.JsonNode? node) {
+        Assert.NotNull(node);
+        return node;
     }
 
     private string[] ArchivedFiles(string fileName) {

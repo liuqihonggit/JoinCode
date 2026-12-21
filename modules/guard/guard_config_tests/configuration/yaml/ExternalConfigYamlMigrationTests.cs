@@ -94,7 +94,9 @@ public sealed class ExternalConfigYamlMigrationTests : IDisposable {
 
     private void Write(string relativePath, string text) {
         var full = Path.Combine(_dir, relativePath);
-        _fs.CreateDirectory(Path.GetDirectoryName(full)!);
+        var fullDir = Path.GetDirectoryName(full);
+        Assert.NotNull(fullDir);
+        _fs.CreateDirectory(fullDir);
         _fs.WriteAllText(full, text).AsTask().GetAwaiter().GetResult();
     }
 

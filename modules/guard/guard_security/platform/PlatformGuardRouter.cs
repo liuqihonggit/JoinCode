@@ -1,7 +1,7 @@
 namespace Core.Security.Platform;
 
 /// <summary>
-/// 平台护栏路由表 — <c>map[PlatformOs, IPlatformGuard]</c> 单一装配点（ADR 0237）。
+/// 平台护栏路由表 — <c>map[PlatformOs, IPlatformGuard]</c> 单一装配点（ADR 0239）。
 /// <para>
 /// 构造期校验枚举每个值都有对应实现（少一项即抛错，绝不静默漏掉一个平台）；
 /// 所有消费方只通过 <see cref="For(PlatformOs)"/> / <see cref="Current"/> 取护栏，不各自 new。

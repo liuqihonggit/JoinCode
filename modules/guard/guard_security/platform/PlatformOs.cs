@@ -1,7 +1,7 @@
 namespace Core.Security.Platform;
 
 /// <summary>
-/// 平台操作系统枚举 — 平台护栏路由表 <c>map[sys, 护栏]</c> 的键（ADR 0237）。
+/// 平台操作系统枚举 — 平台护栏路由表 <c>map[sys, 护栏]</c> 的键（ADR 0239）。
 /// </summary>
 public enum PlatformOs {
     /// <summary>Windows（Win32 设备命名空间、保留设备名、盘符与系统目录）。</summary>

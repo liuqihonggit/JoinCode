@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""TASK333 平台护栏真机验收探针（可重复运行，不触碰任何真实设备/系统文件）。
+"""TASK335 平台护栏真机验收探针（可重复运行，不触碰任何真实设备/系统文件）。
 
 用法：
-  python non_deliverables_tools/scripts/task333_platform_guard_probe.py
+  python non_deliverables_tools/scripts/task335_platform_guard_probe.py
 
 前提：
   artifacts/bin/JoinCode/Debug/net10.0/jcc.exe 已通过正常全量构建生成。

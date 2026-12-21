@@ -1,7 +1,7 @@
 namespace Core.Security.Platform;
 
 /// <summary>
-/// 平台护栏契约 — 路由表 <c>map[PlatformOs, IPlatformGuard]</c> 的值类型（ADR 0237）。
+/// 平台护栏契约 — 路由表 <c>map[PlatformOs, IPlatformGuard]</c> 的值类型（ADR 0239）。
 /// <para>每种平台一个子类（WindowsPlatformGuard / MacOsPlatformGuard / LinuxPlatformGuard），
 /// 共享扫描与判定模板在 <see cref="PlatformGuardBase"/>，平台差异由数据规则与钩子覆盖。</para>
 /// </summary>

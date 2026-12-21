@@ -2,7 +2,7 @@ namespace Core.Security.Platform;
 
 /// <summary>
 /// macOS 平台护栏 — rdisk/disk 原始块设备、受 SIP 保护的系统目录（/System、/usr、/bin 等）、
-/// diskutil 擦除与 csrutil/spctl 关闭保护等高危命令（ADR 0237）。
+/// diskutil 擦除与 csrutil/spctl 关闭保护等高危命令（ADR 0239）。
 /// </summary>
 public sealed class MacOsPlatformGuard : UnixPlatformGuardBase {
     /// <summary>构造 macOS 平台护栏。</summary>

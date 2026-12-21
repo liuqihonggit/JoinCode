@@ -1,8 +1,8 @@
-# 0237. 全平台护栏路由与继承体系（map[sys, 护栏]）
+# 0239. 全平台护栏路由与继承体系（map[sys, 护栏]）
 
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口）
 
-- 状态：accepted（2026-12-21 实现；真机验收与平台问题收集见 [TASK333](../../task/TASK333-全平台护栏路由与继承重构.md)）
+- 状态：accepted（2026-12-21 实现；真机验收与平台问题收集见 [TASK335](../../task/TASK335-全平台护栏路由与继承重构.md)）
 - 日期：2026-12-21
 - 上游：[ADR 0012](../architecture/0012-robocopy-mir-danger-command-interception.md)、[ADR 0113](../data_core_selection/0113-mtp-perturbation-bash-defense.md)、[ADR 0228](../security_concurrency/0228-deletion-guard-policy-chain-and-yaml-rules.md)
 - 影响面：`Guard.Security` 新增 `Core.Security.Platform` 子树、`Guard.Hooks` 的 `PlatformGuardNode` 与 `BashDefenseService`、`Hands.Core` 的 `WriteDefenseService` 与 `DeletionPathPolicy`、`resources/guard/platform_guard.yml`、`write_defense.yml`、profile `guard.yaml`、组合清单 `hooks.yaml` / `nodes/guard.yaml`
@@ -55,6 +55,7 @@
 - [x] 路由表覆盖全部平台枚举、按平台返回对应子类、未知枚举 fail-closed（`PlatformGuardRouterTests`）。
 - [x] 三平台规则单测（保留名变体/设备命名空间/盘符根/系统目录/ADS/尾点/盘符相对/原始块设备/proc 关键接口/高危命令/安全例外/跨平台不误伤）。
 - [x] 全量构建 0 警告 0 错误；`--dump-nodes` 出现 `PlatformGuardNode`、`platform-guard`、`reject-platform-path`，`retained-device`/`RetainedDeviceNode` 消失。
-- [x] 真机探针（Windows）：22/22 通过，覆盖 bash / write / delete_path 三通道及放行路径（详见 TASK333 §5）。
+- [x] 真机探针（Windows）：22/22 通过，覆盖 bash / write / delete_path 三通道及放行路径（详见 TASK335 §5）。
 - [x] 受影响测试项目：Guard.Hooks.Tests 701、Hands.ToolHandlers.Tests 851、Hands.Shell.Tests 551 全通过；Guard.Security.Tests 新增/相关过滤 300 通过（全量 1538/1539，唯一失败为既有的 CRLF 敏感测试，与本改动无关）。
-- [ ] macOS/Linux 实机运行验证（当前仅 Windows 真机 + 跨平台规则单测，见 TASK333 §6 残余风险）。
+- [x] 平台护栏真机宿主测试 `PlatformGuardLiveHostTests`（真实宿主路由器选中本机护栏、本机高危拦截、安全路径放行、完整 BashDefense 链）+ CI job `platform-guard-live`（`ubuntu-24.04` / `macos-latest` 矩阵，packed 组件 + macOS 宿主 RID 覆盖）；本地 Windows 宿主过滤运行 143 项（141 通过 / 2 跳过：Linux、macOS 用例仅在对应 runner 执行），YAML 解析与本机构建 0 警告 0 错误。
+- [ ] macOS/Linux GitHub CI 实际执行结果（`Platform guard live (ubuntu-24.04)` / `Platform guard live (macos-latest)`）；本地尚未触发远端 CI，需首次 PR 运行确认（见 TASK335 §5.5、§6）。

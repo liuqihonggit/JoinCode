@@ -1,7 +1,7 @@
 namespace JoinCode.Abstractions.Security.Scanning;
 
 /// <summary>
-/// Windows 保留设备名唯一数据源 — ADR 0012 阶段2/3/5、ADR 0237 平台护栏扩展
+/// Windows 保留设备名唯一数据源 — ADR 0012 阶段2/3/5、ADR 0239 平台护栏扩展
 /// <para>
 /// Windows 保留设备名: nul, con, prn, aux, com1-9, lpt1-9, com¹²³, lpt¹²³, conin$, conout$
 /// 共 30 个；名字可带任意扩展名/冒号后缀/尾部空格（nul.txt / nul: / con.）仍指向设备。

@@ -2,7 +2,7 @@ namespace Core.Security.Platform;
 
 /// <summary>
 /// Windows 平台护栏 — 保留设备名（含扩展名/尾点/上标数字/CONIN$/CONOUT$）、设备命名空间前缀、
-/// 系统目录与盘符根、ADS/尾部点空格/盘符相对路径（ADR 0237）。
+/// 系统目录与盘符根、ADS/尾部点空格/盘符相对路径（ADR 0239）。
 /// </summary>
 public sealed class WindowsPlatformGuard : PlatformGuardBase {
     /// <summary>构造 Windows 平台护栏。</summary>

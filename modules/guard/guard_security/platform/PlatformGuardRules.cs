@@ -30,7 +30,7 @@ public sealed class PlatformGuardSection {
 }
 
 /// <summary>
-/// 平台护栏规则数据 — 内嵌 <c>resources/guard/platform_guard.yml</c> 的唯一加载入口（ADR 0237）。
+/// 平台护栏规则数据 — 内嵌 <c>resources/guard/platform_guard.yml</c> 的唯一加载入口（ADR 0239）。
 /// <para>
 /// 缺版本/缺平台段/缺必填表/空表/非法正则一律 fail-closed 抛错，
 /// 不允许消费方在 C# 里再维护一份私有平台路径/符号清单。

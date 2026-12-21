@@ -185,6 +185,58 @@ jobs:
           path: '**/*.trx'
           retention-days: 7
 
+  # 平台护栏真机宿主环境（ADR 0239 / TASK335）— 在真实 Ubuntu 与 macOS runner 上跑 PlatformGuard 测试：
+  # 路由器必须选中本机平台护栏（LinuxPlatformGuard / MacOsPlatformGuard），
+  # 本机高危路径/命令必须拦截、安全路径必须放行。任一平台规则或路由在该 OS 失效 → CI 变红。
+  # 与 guard 单测域的分工：单测在 ubuntu 跑全量（含 Linux 真机用例）；本 job 额外覆盖 macOS，
+  # 并复用 build 产出的 packed 组件包，只编测试工程本身（约一次增量测试编译）。
+  platform-guard-live:
+    name: Platform guard live (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    steps:
+      - name: Checkout
+        if: ${{ inputs.docs_only != 'true' }}
+        uses: actions/checkout@v5
+      # 复用统一环境：SDK、NuGet 缓存、nuget-packages artifact、清理过期 JoinCode 组件包、本地 feed
+      - name: Setup Test Environment
+        if: ${{ inputs.docs_only != 'true' }}
+        uses: ./.github/actions/setup-test-env
+      - name: Build platform guard tests with packed components
+        if: ${{ inputs.docs_only != 'true' }}
+        shell: bash
+        run: |
+          set -e
+          RID_ARG=""
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            # Directory.Build.props 在 Unix 默认给 linux-x64；macOS runner 必须改用宿主 RID 才能启动 testhost
+            if [ "$(uname -m)" = "arm64" ]; then
+              RID_ARG="-p:RuntimeIdentifier=osx-arm64"
+            else
+              RID_ARG="-p:RuntimeIdentifier=osx-x64"
+            fi
+          fi
+          echo "PLATFORM_GUARD_RID_ARG=$RID_ARG" >> "$GITHUB_ENV"
+          dotnet build modules/guard/guard_security_tests/Guard.Security.Tests.csproj \
+            -c Debug --nologo -m \
+            -p:UsePackedComponents=true \
+            -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none \
+            $RID_ARG
+      - name: Run platform guard live tests
+        if: ${{ inputs.docs_only != 'true' }}
+        shell: bash
+        run: |
+          set -e
+          dotnet test modules/guard/guard_security_tests/Guard.Security.Tests.csproj \
+            -c Debug --no-build --no-restore --nologo \
+            $PLATFORM_GUARD_RID_ARG \
+            --filter "FullyQualifiedName~PlatformGuard" \
+            --logger "console;verbosity=normal"
+
   # 四个纯静态门禁合成一个 job：它们都只读 yaml / 读源码，不编译、不跑 exe，四条加起来不到 30s。
   # 拆成四个 job 时每个都要付 checkout(~10s) + 排队，还占掉 4 个并发槽 —— 而 PR CI 的并发槽
   # 一共只有 20 个，把槽让给真正吃时间的测试 job 才划算。

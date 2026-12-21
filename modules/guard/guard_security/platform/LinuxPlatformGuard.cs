@@ -2,7 +2,7 @@ namespace Core.Security.Platform;
 
 /// <summary>
 /// Linux 平台护栏 — 块设备/裸内存节点（/dev/sd*、/dev/nvme*、/dev/mapper/* 等）、
-/// /proc 与 /sys 关键接口、系统目录与根目录删除、fork bomb 等高危命令（ADR 0237）。
+/// /proc 与 /sys 关键接口、系统目录与根目录删除、fork bomb 等高危命令（ADR 0239）。
 /// </summary>
 public sealed class LinuxPlatformGuard : UnixPlatformGuardBase {
     /// <summary>构造 Linux 平台护栏。</summary>

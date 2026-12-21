@@ -2,7 +2,7 @@ namespace Core.Security.Platform;
 
 /// <summary>
 /// 平台护栏基类 — 模板方法固定「保留设备名 → 设备符号 → 原始设备 → 关键文件 → 受保护路径 → 高危命令 → 平台特有钩子」
-/// 的判定顺序，共享命令扫描、路径归一与规则匹配；各平台子类只提供数据规则与差异钩子（ADR 0237）。
+/// 的判定顺序，共享命令扫描、路径归一与规则匹配；各平台子类只提供数据规则与差异钩子（ADR 0239）。
 /// </summary>
 public abstract partial class PlatformGuardBase : IPlatformGuard {
     /// <summary>规则集（YAML 唯一来源）。</summary>

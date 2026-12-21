@@ -1,7 +1,7 @@
 # 平台护栏规则 — 运行时只读；改这里不需要改代码。
 # 加载器：PlatformGuardRules（modules/guard/guard_security/platform）
 # 路由：PlatformGuardRouter（map[PlatformOs, IPlatformGuard] → Windows/MacOS/Linux 子类）
-# 纪律：路径与符号数据只写在本文件；C# 侧只做匹配与继承（ADR 0237）。
+# 纪律：路径与符号数据只写在本文件；C# 侧只做匹配与继承（ADR 0239）。
 version: 1
 
 common:

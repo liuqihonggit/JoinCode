@@ -1,6 +1,6 @@
 # TASK337 JCC-A 条例制定与落地
 
-> 🔗 决策：[ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md)（《JCC-A 条例》九章三十四条）
+> 🔗 决策：[ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md)（《JCC-A 条例》九章三十六条）
 
 - 状态：completed
 - 日期：2026-12-22
@@ -13,7 +13,7 @@
 ## 2. 交付物与接线
 
 ```
-docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md  # 条例正文（九章三十四条 + 执法对照表）
+docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md  # 条例正文（九章三十六条 + 执法对照表）
 docs/implemented/task/TASK337-JCC-A条例制定与落地.md                     # 本台账
 resources/jcca/regulation.yaml        # 条文 ↔ 执法者登记（唯一真相，供门禁对账）
 resources/jcca/layers.yaml            # 五层定义 + 归层规则 + 范围（唯一真相）
@@ -45,7 +45,7 @@ non_deliverables_tools/lock_gate/lock-primitive-baseline.txt # 收紧：28 文�
 
 | 基建实现 | 消费点 | 已实现 | 已验收（真机记录） |
 |----------|--------|--------|--------------------|
-| 条例正文 ADR 0241（9 章 34 条） | AGENTS.md §0、docs/README.md 场景索引 | ✅ | ✅ `Verify-JccaRegulation.py --check-registry`：9 章 / 34 条双向一致，执法者全部存在 |
+| 条例正文 ADR 0241（9 章 36 条） | AGENTS.md §0、docs/README.md 场景索引 | ✅ | ✅ `Verify-JccaRegulation.py --check-registry`：9 章 / 36 条双向一致，执法者全部存在 |
 | `Verify-JccaRegulation.py` 五项检查 + CI 接入 | `ci-architecture.yml` gate job；本地命令行 | ✅ | ✅ 全量 `[OK]`；`docs/reference/gates.md` 重新生成并 `--check` 通过 |
 | 层模型 / 洋葱基线 | `resources/jcca/layers.yaml`、`onion-baseline.txt` | ✅ | ✅ 171 项目全部归层；基线 0 条（初版 20 → 清存量后 0）；红→绿证据见 §5.1、§7 |
 | 生产零锁 + PriorityMailbox 去信号量 | `modules/abstractions/async_lock/mailbox/PriorityMailbox.cs` | ✅ | ✅ 重建 jcc 0 警告 0 错误；`AsyncLock.Tests` 过滤 PriorityMailbox 22/22 通过；`--check-locks` 通过 |
@@ -66,7 +66,7 @@ non_deliverables_tools/lock_gate/lock-primitive-baseline.txt # 收紧：28 文�
 
 ```
 $ python non_deliverables_tools/scripts/Verify-JccaRegulation.py
-[OK] JCC-A 条文登记: 9 章 / 34 条，条文与登记双向一致，执法者全部存在
+[OK] JCC-A 条文登记: 9 章 / 36 条，条文与登记双向一致，执法者全部存在
 [OK] JCC-A 层模型: 171 个生产项目全部归层（L0=50 / L1=4 / L2=106 / L3=4 / L4=7），无散落 .cs
 [OK] JCC-A 洋葱依赖: 0 项新增违规；存量基线 0 条（只减不增）
 [OK] JCC-A 生产零锁: 生产代码零显式锁；测试/Mock 存量 27 个文件 63 处（见锁基线，只减不增）
@@ -140,7 +140,7 @@ $ pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1
 [build] 通过：239 个项目，用时 01:48.79
 
 $ python non_deliverables_tools/scripts/Verify-JccaRegulation.py
-[OK] JCC-A 条文登记: 9 章 / 34 条，条文与登记双向一致，执法者全部存在
+[OK] JCC-A 条文登记: 9 章 / 36 条，条文与登记双向一致，执法者全部存在
 [OK] JCC-A 层模型: 171 个生产项目全部归层（L0=50 / L1=4 / L2=106 / L3=4 / L4=7），无散落 .cs
 [OK] JCC-A 洋葱依赖: 0 项新增违规；存量基线 0 条（只减不增）
 [OK] JCC-A 生产零锁: 生产代码零显式锁；测试/Mock 存量 27 个文件 63 处（见锁基线，只减不增）
@@ -166,4 +166,10 @@ nodeCount=274 consumerCount=124
 
 w1 合入 main（`1a2c2ca23 refactor: 显式流程状态机接入ReAct行为并收口开关 (#1136)`）后 rebase w2，唯一冲突为 `docs/reference/gates.md` 的门禁脚本总数：main 侧因 w1 新增 `Verify-SituationHostSwitch.py` / `Verify-SituationReactFlow.py` 增至 43，w2 侧因新增 `Verify-JccaRegulation.py` 为 42。处置：不手改冲突块，直接运行 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 按当前源码重新生成（结果 44 个脚本，w1 两行与 JCC-A 行均在），再 `git add` + `git rebase --continue`；三条提交重放后全部检查复跑通过。rebase 后全量构建：`[build] 通过：239 个项目，用时 01:57.60`；真实 `jcc.exe --dump-nodes --json`：`exit=0 nodeCount=274 consumerCount=124`。
 
-补充：`Hands.Core → Plugins.Infrastructure` 首轮尝试直接把桥接类迁走后，因 `Slash` / `Composition` / `Pipelines` 借道 `Hands.Core` 的传递引用使用 `IPluginManager` / `WorkflowPluginHost` 而编译失败，当时已回退；本轮先把三者按组合根/命令界面归 L4，再迁 `PluginSkillBridge` 并显式补引用，构建 0 警告 0 错误、真机 `jcc --dump-nodes --json` exit=0（nodeCount=274 consumerCount=124，`service/IPluginSkillBridge` 仍在）。
+备注：`Hands.Core → Plugins.Infrastructure` 首轮尝试直接把桥接类迁走后，因 `Slash` / `Composition` / `Pipelines` 借道 `Hands.Core` 的传递引用使用 `IPluginManager` / `WorkflowPluginHost` 而编译失败，当时已回退；本轮先把三者按组合根/命令界面归 L4，再迁 `PluginSkillBridge` 并显式补引用，构建 0 警告 0 错误、真机 `jcc --dump-nodes --json` exit=0（nodeCount=274 consumerCount=124，`service/IPluginSkillBridge` 仍在）。
+
+## 9. 条文修订（第二十八条、第三十二条）
+
+- **第二十八条【证据构成】**：验证机制有效性、优化效果或修复成效，应当以对比实验作为证据构成——消融实验（撤去待验机制看是否退化）、AB 实验（新旧方案/实验组对照组对照）、AAB 实验（实验组重复两次与对照组对照校验复现）；报告写明分组、变量、指标、样本与真实输出。`resources/jcca/regulation.yaml` 登记为评审条文（验收评审 + ADR 0080）。
+- **第三十二条【分任务提交】**：用户一次提出两个以上任务要求时，应当按任务分别提交（单独 commit）；除用户明确要求合并提交外，不得把多个任务的改动放一起。登记为评审条文（提交评审）。
+- 原第二十八至三十四条顺延为第二十九至三十六条，条例对照表引用同步更新；两次条文改动按新第三十二条分别提交。

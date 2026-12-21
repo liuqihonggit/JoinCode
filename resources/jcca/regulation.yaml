@@ -234,23 +234,29 @@ articles:
     enforcers: []
   - id: 32
     chapter: 8
+    title: 分任务提交
+    kind: 评审
+    enforcers:
+      - review:提交评审
+  - id: 33
+    chapter: 8
     title: 记录纪律
     kind: 评审
     enforcers:
       - review:文档评审
-  - id: 33
+  - id: 34
     chapter: 9
     title: 执法分工
     kind: 硬性
     enforcers:
       - check:registry
       - script:non_deliverables_tools/scripts/Verify-JccaRegulation.py
-  - id: 34
+  - id: 35
     chapter: 9
     title: 语言与文字
     kind: 总则
     enforcers: []
-  - id: 35
+  - id: 36
     chapter: 9
     title: 生效
     kind: 附则

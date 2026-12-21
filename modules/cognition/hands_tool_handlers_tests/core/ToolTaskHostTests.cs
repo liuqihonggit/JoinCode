@@ -233,7 +233,9 @@ public sealed class ToolTaskHostTests {
         Assert.Null(host.TryGet(doomed.TaskId));
         Assert.Empty(host.List(agentId: "agent-a"));
         Assert.Single(host.List(agentId: "agent-b"));
-        Assert.Equal(ToolTaskStatus.Running, host.TryGet(survivor.TaskId)!.Status);
+        var survivorSnapshot = host.TryGet(survivor.TaskId);
+        Assert.NotNull(survivorSnapshot);
+        Assert.Equal(ToolTaskStatus.Running, survivorSnapshot.Status);
         Assert.True(host.TryCancel(survivor.TaskId));
         _ = await survivor.Completion;
     }

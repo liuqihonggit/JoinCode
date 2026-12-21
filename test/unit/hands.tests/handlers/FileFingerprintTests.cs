@@ -12,13 +12,15 @@ public sealed class FileFingerprintTests {
         var mtime = new DateTimeOffset(fs.GetLastWriteTimeUtc(file)).ToUnixTimeMilliseconds();
         cache.RecordRead(file, "hello", mtime);
 
-        cache.GetReadState(file)!.ContentHash.Should().NotBeNullOrEmpty();
+        var readState = cache.GetReadState(file);
+        Assert.NotNull(readState);
+        readState.ContentHash.Should().NotBeNullOrEmpty();
         (await guard.CheckStaleWriteAsync(file, CancellationToken.None)).Should().BeNull();
 
         await fs.WriteAllTextAsync(file, "hello changed");
         var stale = await guard.CheckStaleWriteAsync(file, CancellationToken.None);
-        stale.Should().NotBeNull("内容指纹不一致必须判定为外部修改");
-        stale!.IsNotRead.Should().BeFalse();
+        Assert.NotNull(stale);
+        stale.IsNotRead.Should().BeFalse();
 
         await fs.WriteAllTextAsync(file, "hello");
         (await guard.CheckStaleWriteAsync(file, CancellationToken.None)).Should().BeNull("内容恢复一致（如云同步仅改时间戳）应放行");
@@ -32,7 +34,7 @@ public sealed class FileFingerprintTests {
         var clone = cache.Clone();
 
         var state = clone.GetReadState(path);
-        state.Should().NotBeNull();
-        state!.ContentHash.Should().NotBeNullOrEmpty();
+        Assert.NotNull(state);
+        state.ContentHash.Should().NotBeNullOrEmpty();
     }
 }

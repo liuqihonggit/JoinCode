@@ -47,8 +47,8 @@ public class ModelConfigLoaderQueryTests {
     public void FindModel_ExactMatch_ReturnsConfig() {
         var loader = CreateLoader();
         var model = loader.FindModel("openai", "gpt-4o");
-        model.Should().NotBeNull();
-        model!.Id.Should().Be("gpt-4o");
+        Assert.NotNull(model);
+        model.Id.Should().Be("gpt-4o");
         model.DisplayName.Should().Be("GPT-4o");
     }
 
@@ -156,8 +156,8 @@ public class ModelConfigLoaderQueryTests {
     public void FindModelByModelId_ExactMatch_ReturnsConfig() {
         var loader = CreateLoader();
         var model = loader.FindModelByModelId("gpt-4o");
-        model.Should().NotBeNull();
-        model!.Id.Should().Be("gpt-4o");
+        Assert.NotNull(model);
+        model.Id.Should().Be("gpt-4o");
     }
 
     [Fact]
@@ -174,8 +174,12 @@ public class ModelConfigLoaderQueryTests {
             ["provider-b"] = new ModelProviderConfig { Models = [new ModelItemConfig { Id = "shared-model", ContextWindow = 2000 }] },
         });
 
-        loader.FindModelByModelId("provider-a/shared-model")!.ContextWindow.Should().Be(1000);
-        loader.FindModelByModelId("provider-b/shared-model")!.ContextWindow.Should().Be(2000);
+        var providerAModel = loader.FindModelByModelId("provider-a/shared-model");
+        Assert.NotNull(providerAModel);
+        providerAModel.ContextWindow.Should().Be(1000);
+        var providerBModel = loader.FindModelByModelId("provider-b/shared-model");
+        Assert.NotNull(providerBModel);
+        providerBModel.ContextWindow.Should().Be(2000);
         loader.FindModelByModelId("shared-model").Should().BeNull("跨供应商同名裸 ID 不再隐式选中某个供应商");
         loader.FindProviderByModelId("shared-model").Should().BeNull();
         loader.FindProviderByModelId("provider-a/shared-model").Should().Be("provider-a");
@@ -197,7 +201,9 @@ public class ModelConfigLoaderQueryTests {
         var loader = CreateLoader();
         loader.GetCanonicalName("gpt-4o").Should().Be("gpt-4o", "CanonicalId 已归一为唯一标记 Id");
         loader.GetCanonicalName("openai/gpt-4o").Should().Be("gpt-4o");
-        loader.FindModel("openai", "gpt-4o")!.CanonicalId.Should().Be("gpt-4o");
+        var exactModel = loader.FindModel("openai", "gpt-4o");
+        Assert.NotNull(exactModel);
+        exactModel.CanonicalId.Should().Be("gpt-4o");
     }
 
     [Fact]

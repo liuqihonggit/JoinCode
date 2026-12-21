@@ -163,11 +163,13 @@ public class BotPromptCatalogTests {
         var code = catalog.Resolve("code", null);
         var plan = catalog.Resolve("plan", null);
 
-        code.Personality.Should().NotBeNull();
-        code.Personality!.Likes.Should().ContainSingle().Which.Should().Be("先读现有实现再改");
-        code.Personality.Dislikes.Should().ContainSingle().Which.Should().Be("把猜测当已复现 bug");
-        plan.Personality.Should().NotBeNull();
-        plan.Personality!.Likes.Should().ContainSingle().Which.Should().Be("先证据后结论");
+        var codePersonality = code.Personality;
+        Assert.NotNull(codePersonality);
+        codePersonality.Likes.Should().ContainSingle().Which.Should().Be("先读现有实现再改");
+        codePersonality.Dislikes.Should().ContainSingle().Which.Should().Be("把猜测当已复现 bug");
+        var planPersonality = plan.Personality;
+        Assert.NotNull(planPersonality);
+        planPersonality.Likes.Should().ContainSingle().Which.Should().Be("先证据后结论");
     }
 
     [Fact]

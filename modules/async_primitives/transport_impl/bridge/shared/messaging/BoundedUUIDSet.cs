@@ -81,7 +81,7 @@ public sealed class BoundedUUIDSet : IAsyncDisposable {
     /// <summary>
     /// 同步添加 UUID — 用于 handleIngressMessage 等同步上下文
     /// </summary>
-    public void Add(string uuid) {
+    public void Add(string? uuid) {
         if (string.IsNullOrEmpty(uuid))
             return;
 

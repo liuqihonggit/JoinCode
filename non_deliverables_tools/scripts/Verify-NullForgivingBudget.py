@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "non_deliverables_tools" / "null_gate" / "null-forgiving-baseline.txt"
 
-SKIP_DIRS = {".git", ".nuget", ".vs", ".xxx", "artifacts", "bin", "node_modules", "obj",
+SKIP_DIRS = {".git", ".nuget", ".vs", ".xxx", ".codeartsdoer", "artifacts", "bin", "node_modules", "obj",
              "modules/generators", "non_deliverables_tools"}
 
 # 与 .editorconfig 中 JCC11003 的测试作用域保持一致，改一处必须改另一处。

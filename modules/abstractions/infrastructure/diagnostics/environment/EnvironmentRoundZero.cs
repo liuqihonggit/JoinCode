@@ -387,8 +387,8 @@ public sealed class EnvironmentRoundZeroProbe {
         return result;
     }
 
-    private bool TryGetCachedTool(string tool, out EnvironmentFact fact) {
-        fact = null!;
+    private bool TryGetCachedTool(string tool, [NotNullWhen(true)] out EnvironmentFact? fact) {
+        fact = null;
         if (!_toolCache.TryGetValue(tool, out var cached)) return false;
         if (_clock() - cached.At >= RuntimeEventSettings.RoundZeroProbeCacheTtl) return false;
         fact = cached.Fact;

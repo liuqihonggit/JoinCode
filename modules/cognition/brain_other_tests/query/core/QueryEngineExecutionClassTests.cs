@@ -190,7 +190,8 @@ public sealed class QueryEngineExecutionClassTests {
         var taskId = Assert.IsType<string>(fakeHost.LastTaskId);
         Assert.Contains(taskId, result.GetFirstText(), StringComparison.Ordinal);
         Assert.False(fakeHost.LastCancelled, "backend 分流不能顺手取消执行体");
-        Assert.Equal("main", fakeHost.LastOptions!.OwnerAgentId);
+        Assert.NotNull(fakeHost.LastOptions);
+        Assert.Equal("main", fakeHost.LastOptions.OwnerAgentId);
         Assert.Equal("coordinator", fakeHost.LastOptions.Bot);
         fakeHost.CancelAll();
     }
@@ -215,7 +216,8 @@ public sealed class QueryEngineExecutionClassTests {
         var result = await RunSingleToolAsync(engine, "long_backend");
 
         Assert.Equal(ToolResultState.Pending, result.State);
-        Assert.Equal("subagent-7", fakeHost.LastOptions!.OwnerAgentId);
+        Assert.NotNull(fakeHost.LastOptions);
+        Assert.Equal("subagent-7", fakeHost.LastOptions.OwnerAgentId);
         Assert.Equal("code", fakeHost.LastOptions.Bot);
         fakeHost.CancelAll();
     }

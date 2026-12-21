@@ -171,7 +171,6 @@
 1 modules/guard/guard_security_tests/permission/permission_checker/PermissionManagerTemporaryApprovalTests.cs
 1 modules/guard/guard_security_tests/scanners/GitSecretScannerTest.cs
 2 modules/llm/agents_tests/agents/coordinator/agent_tests/AgentCoordinatorConcurrencyTests.cs
-3 modules/llm/agents_tests/agents/coordinator/agent_tests/AgentWorktreeManagerTests.cs
 2 modules/llm/agents_tests/agents/coordinator/agent_tests/FileChatRoomStoreTests.cs
 29 modules/llm/agents_tests/agents/coordinator/agent_tests/TeamManagerChatRoomTests.cs
 20 modules/llm/agents_tests/agents/coordinator/agent_tests/TeamManagerTests.cs
@@ -370,7 +369,6 @@
 3 modules/storage/vault_other_tests/state/AppStateSelectorsTests.cs
 2 modules/storage/vault_other_tests/state/StoreSelectorTests.cs
 1 modules/storage/vault_other_tests/state/TranscriptFileWriterValidateIdTests.cs
-3 modules/storage/vault_other_tests/state/TranscriptServiceTests.cs
 1 modules/storage/vault_other_tests/step_evidence/CompleteStepToolHandlersTests.cs
 15 modules/storage/vault_other_tests/todo/TaskToolHandlersTests.cs
 2 modules/storage/vault_other_tests/todo/TodoServiceTests.cs
@@ -453,7 +451,6 @@
 1 test/mock/mock_server.e2e.tests/e2e/s_to_z/StreamingResponseE2ETests.cs
 5 test/unit/abs.ai.tests/agents/SubAgentMentionParserTests.cs
 1 test/unit/abs.ai.tests/decision/TypedDecisionKindTests.cs
-3 test/unit/abs.ai.tests/llm/chat/ModelConfigLoaderQueryTests.cs
 3 test/unit/abs.ai.tests/llm/chat/ModelModalityKindTests.cs
 5 test/unit/abs.ai.tests/llm/chat/SubAgentEventChannelTests.cs
 2 test/unit/abs.ai.tests/llm/chat/ToolListDriftClassifierTests.cs

@@ -31,7 +31,8 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 CATALOG_DIR = REPO / "resources/config/feature_flags"
 TUI_PARAMS_FILE = REPO / "native_tui/resources/tui_params.yml"
 TUI_SOURCE_ROOT = REPO / "native_tui"
-FEATURE_FLAG_ENUM_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs"
+FEATURE_FLAG_ENUM_FILE = REPO / "modules/abstractions/abstractions_primitives_shared/shared/JccFeatureFlag.cs"
+FEATURE_FLAG_FACADE_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs"
 JCC_ENV_VAR_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/app_data/JccEnvVar.cs"
 SOURCE_ROOTS = [
     REPO / "modules",
@@ -189,7 +190,7 @@ def verify_flag_contracts(flag_items: list[dict[str, str]]) -> None:
     """flags 生产消费点、JccFeatureFlags 属性、以及禁止裸读开关 env（ADR 0174/0213）。"""
     flag_keys = [item["key"] for item in flag_items]
     flag_envs = {item["env"]: item["key"] for item in flag_items}
-    facade_text = FEATURE_FLAG_ENUM_FILE.read_text(encoding="utf-8")
+    facade_text = FEATURE_FLAG_FACADE_FILE.read_text(encoding="utf-8")
     missing_props = [key for key in flag_keys if f"public static bool {key}Enabled" not in facade_text]
     if missing_props:
         fail(f"JccFeatureFlags 缺少 *Enabled 属性: {missing_props}")
@@ -233,6 +234,18 @@ def verify_flag_contracts(flag_items: list[dict[str, str]]) -> None:
                     bypasses.append(f"{rel}:{line_no} [{flag_envs[hit_env]}/{hit_env}]")
     if bypasses:
         fail(f"生产代码裸读功能开关 env（改走 JccFeatureFlags / Diag.IsDebugLog 门面）: {bypasses[:10]}")
+
+    literal_bool_re = re.compile(r'FeatureFlagCatalog\.GetBool\(\s*"[^"]+"\s*\)')
+    literal_offenders: list[str] = []
+    for rel, text in prod_texts:
+        for line_no, line in enumerate(text.splitlines(), 1):
+            if literal_bool_re.search(line):
+                literal_offenders.append(f"{rel}:{line_no}")
+    if literal_offenders:
+        fail(
+            "生产代码直接用字符串字面量读布尔开关（改走 JccFeatureFlags.*Enabled 或 "
+            f"FeatureFlagCatalog.GetBool(JccFeatureFlag.X)）: {literal_offenders[:10]}"
+        )
 
 
 def verify_tui_params() -> int:

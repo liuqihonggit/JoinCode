@@ -122,7 +122,7 @@ public partial class FileToolHandlers {
             CompleteJob(job, buildResult);
             return buildResult;
         }
-        if (FeatureFlagCatalog.GetBool("DeletionSoftDelete")) {
+        if (FeatureFlagCatalog.GetBool(JccFeatureFlag.DeletionSoftDelete)) {
             job.MarkExecuting(DeletionExecutionState.SoftDelete);
             var softResult = await SoftDeletePathAsync(target, recursive, reason, plan, cancellationToken).ConfigureAwait(false);
             CompleteJob(job, softResult);

@@ -59,6 +59,8 @@ public enum IntentPerceptionEvent {
     ActionStarted,
     /// <summary>行为结束。</summary>
     ActionFinished,
+    /// <summary>LLM 报告就绪但查询结束仍未观察到任何真实行为（不伪造 Acting）。</summary>
+    ActionNotObserved,
     /// <summary>清理完成。</summary>
     CleanupFinished,
     /// <summary>审核通过。</summary>
@@ -83,6 +85,8 @@ public sealed class IntentPerceptionContext : FsmContext {
     public string CleanupNote { get; set; } = string.Empty;
     /// <summary>审核备注。</summary>
     public string ReviewNote { get; set; } = string.Empty;
+    /// <summary>行为备注（如未观察到行为的原因）。</summary>
+    public string ActionNote { get; set; } = string.Empty;
     /// <summary>行为是否成功。</summary>
     public bool ActionSucceeded { get; set; }
 }
@@ -105,6 +109,7 @@ public sealed class IntentPerceptionContext : FsmContext {
 [Transition(IntentPerceptionState.Skipped, IntentPerceptionEvent.Reset, IntentPerceptionState.Idle)]
 [Transition(IntentPerceptionState.Ignored, IntentPerceptionEvent.Reset, IntentPerceptionState.Idle)]
 [Transition(IntentPerceptionState.Ready, IntentPerceptionEvent.ActionStarted, IntentPerceptionState.Acting)]
+[Transition(IntentPerceptionState.Ready, IntentPerceptionEvent.ActionNotObserved, IntentPerceptionState.Ignored)]
 [Transition(IntentPerceptionState.Acting, IntentPerceptionEvent.ActionFinished, IntentPerceptionState.CleaningUp)]
 [Transition(IntentPerceptionState.CleaningUp, IntentPerceptionEvent.CleanupFinished, IntentPerceptionState.Reviewing)]
 [Transition(IntentPerceptionState.Reviewing, IntentPerceptionEvent.ReviewPassed, IntentPerceptionState.Completed)]
@@ -139,6 +144,8 @@ public sealed partial class IntentPerceptionMachine {
     public string CleanupNote => _ctx.CleanupNote;
     /// <summary>审核备注。</summary>
     public string ReviewNote => _ctx.ReviewNote;
+    /// <summary>行为备注（未观察到行为等）。</summary>
+    public string ActionNote => _ctx.ActionNote;
     /// <summary>行为是否成功。</summary>
     public bool ActionSucceeded => _ctx.ActionSucceeded;
 
@@ -206,6 +213,12 @@ public sealed partial class IntentPerceptionMachine {
     public bool FinishAction(bool succeeded) {
         _ctx.ActionSucceeded = succeeded;
         return _fsm.TryTrigger(IntentPerceptionEvent.ActionFinished, _ctx);
+    }
+
+    /// <summary>报告就绪但收尾仍未观察到真实行为 — 诚实记为 Ignored，禁止伪造 Acting。</summary>
+    public bool AbandonUnobservedAction() {
+        _ctx.ActionNote = "action-not-observed";
+        return _fsm.TryTrigger(IntentPerceptionEvent.ActionNotObserved, _ctx);
     }
 
     /// <summary>完成清理并进入审核阶段。</summary>

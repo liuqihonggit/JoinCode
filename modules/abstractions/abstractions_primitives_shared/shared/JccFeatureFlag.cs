@@ -1,0 +1,96 @@
+namespace JoinCode.Abstractions.Configuration.FeatureFlags;
+
+/// <summary>
+/// 跨层功能开关标识 — 每项的默认值与正/反环境变量集中由 JccFeatureFlags 维护。
+/// <para>
+/// 枚举下沉到 Shared 层（DSG076 / ADR 0240）：低层代码可通过
+/// <see cref="FeatureFlagCatalog.GetBool(JccFeatureFlag)"/> 使用唯一强类型标记，
+/// 不再写开关名字符串；Configuration 层的 JccFeatureFlags 仍提供 *Enabled 便利属性。
+/// </para>
+/// <para>
+/// 只登记「跨层」开关；TUI 显示层局部开关（鼠标追踪 / hover / 点击展开）属渲染宿主配置，
+/// 由 NativeTui.Core 的 <c>TuiDisplayFlags</c> 自持，不进本枚举。
+/// </para>
+/// </summary>
+public enum JccFeatureFlag {
+    /// <summary>ReAct 循环感知状态（<c>JCC_PERCEPTION</c>，未设置=启用）。</summary>
+    Perception,
+
+    /// <summary>显式流程感知面：意图/OS/项目/Git/会话环境切换状态机（<c>JCC_SITUATION_PERCEPTION</c>，未设置=启用；ADR 0237）。</summary>
+    SituationPerception,
+
+    /// <summary>D-ToT 确定性前置检查（<c>JCC_DTOT</c>，未设置=启用）。</summary>
+    DToT,
+
+    /// <summary>调试日志（<c>JCC_DEBUGLOG</c>，未设置=关闭）。</summary>
+    DebugLog,
+
+    /// <summary>后台等待目标身份与摘要分组（<c>JCC_BG_WAIT_TARGET</c>，未设置=启用）。</summary>
+    BackgroundWaitTarget,
+
+    /// <summary>后台通知断言/事实压实（<c>JCC_NOTIFY_COMPACT</c>，未设置=启用）。</summary>
+    NotifyCompaction,
+
+    /// <summary>编译单一入口：识别下沉 + 后台编译入队 + 同目标合并（<c>JCC_BUILD_SINGLE_ENTRY</c>，未设置=启用）。</summary>
+    BuildSingleEntry,
+
+    /// <summary>轮盘辩论发言模式总开关（<c>JCC_TEAM_ROUND_ROBIN</c>，未设置=关闭）。</summary>
+    TeamRoundRobin,
+
+    /// <summary>仓库大小写体检（<c>JCC_REPO_CASE_AUDIT</c>，未设置=启用；只读检测，显式 false 才关闭）。</summary>
+    RepoCaseAudit,
+
+    /// <summary>删除二阶段确认（<c>JCC_DELETION_CONFIRM</c>，未设置=启用；显式 false 才关闭，fail-safe）。</summary>
+    DeletionConfirm,
+
+    /// <summary>删除路径黑名单（<c>JCC_DELETION_PROTECT_SYSTEM_PATHS</c>，未设置=启用；系统盘/Windows/Program Files/用户敏感目录/.git/数据库文件）。</summary>
+    DeletionProtectSystemPaths,
+
+    /// <summary>删除优先移入隔离区（<c>JCC_DELETION_SOFT_DELETE</c>，未设置=启用；保留期后再物理清除）。</summary>
+    DeletionSoftDelete,
+
+    /// <summary>时长参数单位防错门卫（<c>JCC_DURATION_CONFIRM</c>，未设置=启用；秒/毫秒混淆超阈值时二阶段确认，ADR 0216）。</summary>
+    DurationConfirm,
+
+    /// <summary>工具调用生命周期状态机（<c>JCC_TOOL_LIFECYCLE_FSM</c>，未设置=启用；关闭回退旧版分支）。</summary>
+    ToolLifecycle,
+
+    /// <summary>所有业务工具后台启动（<c>JCC_ALL_BACKGROUND</c>，未设置=启用；控制面工具仍保持前台）。</summary>
+    AllBackground,
+
+    /// <summary>长任务每小时自检泵送（<c>JCC_LONG_TASK_PUMP</c>，未设置=启用）。</summary>
+    LongTaskPump,
+
+    /// <summary>后台任务健康看门狗（<c>JCC_TOOL_WATCHDOG</c>，未设置=启用）。</summary>
+    ToolWatchdog,
+
+    /// <summary>看门狗只读任务受限自动恢复（<c>JCC_WATCHDOG_AUTO_RECOVERY</c>，未设置=启用；ADR 0225）。</summary>
+    ToolWatchdogAutoRecovery,
+
+    /// <summary>启动时后台检查更新（<c>JCC_UPDATE_CHECK</c>，未设置=启用；间隔/自动替换见 settings 的 update 节点）。</summary>
+    UpdateCheck,
+
+    /// <summary>GitHub API 动态路由（<c>JCC_GITHUB_API_DYNAMIC_ROUTING</c>，未设置=启用；关闭回退单路由，ADR 0229）。</summary>
+    GitHubApiDynamicRouting,
+
+    /// <summary>GitHub API 延迟路由（<c>JCC_GITHUB_API_LATENCY_ROUTING</c>，未设置=启用；按实测延迟排序路由池，ADR 0230）。</summary>
+    GitHubApiLatencyRouting,
+
+    /// <summary>工具瞬态失败托管重试（<c>JCC_TOOL_TRANSIENT_RETRY</c>，未设置=启用；DSG066，关闭退回瞬态即终态）。</summary>
+    ToolTransientRetry,
+
+    /// <summary>CI 失败日志自动并行落盘（<c>JCC_GH_CI_FAILURE_LOGS</c>，未设置=启用；DSG066 P8）。</summary>
+    GhCiFailureLogs,
+
+    /// <summary>工具暴露 override 与首轮 CLI 列表生效（<c>JCC_TOOL_EXPOSURE_OVERRIDE</c>，未设置=启用；DSG068 D7 回退开关）。</summary>
+    ToolExposureOverride,
+
+    /// <summary>工具执行结构化 trace（<c>JCC_TOOL_TRACE</c>，未设置=启用；DSG071）。</summary>
+    ToolTrace,
+
+    /// <summary>环境事件惰性收件箱（<c>JCC_ENVIRONMENT_INBOX</c>，未设置=启用；DSG071）。</summary>
+    EnvironmentInbox,
+
+    /// <summary>Bot 首次提示词追加 personality 偏好段（<c>JCC_BOT_PERSONALITY</c>，未设置=启用；DSG071）。</summary>
+    BotPersonality,
+}

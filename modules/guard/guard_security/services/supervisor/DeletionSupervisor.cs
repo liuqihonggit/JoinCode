@@ -170,8 +170,8 @@ public sealed partial class DeletionSupervisor : ServiceEntity, IDeletionSupervi
     }
 
     private static string BuildFlagsSnapshot() => string.Join("；", [
-        "DeletionSoftDelete=" + FeatureFlagCatalog.GetBool("DeletionSoftDelete"),
-        "DeletionProtectSystemPaths=" + FeatureFlagCatalog.GetBool("DeletionProtectSystemPaths"),
+        "DeletionSoftDelete=" + FeatureFlagCatalog.GetBool(JccFeatureFlag.DeletionSoftDelete),
+        "DeletionProtectSystemPaths=" + FeatureFlagCatalog.GetBool(JccFeatureFlag.DeletionProtectSystemPaths),
         "DeletionWarnBytes=" + FeatureFlagCatalog.GetLong("DeletionWarnBytes"),
         "DeletionCautionBytes=" + FeatureFlagCatalog.GetLong("DeletionCautionBytes"),
         "DeletionMaxFiles=" + FeatureFlagCatalog.GetInt("DeletionMaxFiles"),

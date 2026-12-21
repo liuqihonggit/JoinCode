@@ -37,3 +37,21 @@ public interface ILlmOutputPerceptionSource {
     /// <param name="content">模型本轮返回的文本内容。</param>
     void ObserveModelOutput(string? content);
 }
+
+/// <summary>
+/// 观察 ReAct 真实行为的感知源（DSG076 / ADR 0240）— 只有主机观察到工具调用或最终直接回复，
+/// 才允许把“LLM 报告前置就绪”推进为“行为执行中”，禁止主机代填行为。
+/// </summary>
+public interface IActionPerceptionSource {
+    /// <summary>观察到一个工具调用开始执行（仅在真实开始后调用）。</summary>
+    /// <param name="toolName">工具名。</param>
+    void ObserveToolCallStarted(string toolName);
+
+    /// <summary>观察到一个工具调用完成。</summary>
+    /// <param name="toolName">工具名。</param>
+    /// <param name="succeeded">工具是否成功（非错误结果）。</param>
+    void ObserveToolCallCompleted(string toolName, bool succeeded);
+
+    /// <summary>观察到无工具调用的最终直接回复。</summary>
+    void ObserveDirectResponse();
+}

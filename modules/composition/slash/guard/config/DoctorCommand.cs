@@ -244,7 +244,7 @@ public sealed class DoctorCommand : ChatCommandBase {
         }
 
         // 防护被关掉是「静默变弱」，必须进结论；其余关掉的开关属于用户偏好，不打扰。
-        if (!FeatureFlagCatalog.GetBool("DeletionConfirm"))
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.DeletionConfirm))
             issues.Add("删除二阶段确认已关闭（DeletionConfirm=false）：把它设回 true 恢复删除前确认");
 
         sb.AppendLine("\n[删除阈值]");

@@ -16,7 +16,7 @@ internal static class DeletionPathPolicy {
         return DeletionProtectedPathEvaluator.Evaluate(
             path,
             DeletionGuardRules.Default,
-            protectSystemPaths: FeatureFlagCatalog.GetBool("DeletionProtectSystemPaths"),
+            protectSystemPaths: FeatureFlagCatalog.GetBool(JccFeatureFlag.DeletionProtectSystemPaths),
             exemptSystemTemp: true);
     }
 }

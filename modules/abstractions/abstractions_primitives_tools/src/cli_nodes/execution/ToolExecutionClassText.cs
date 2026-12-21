@@ -98,7 +98,7 @@ public static class ToolExecutionClassText {
     /// <summary>全后台模式的启动方式提示 —— 静态执行位只作为等待建议，不改变后台启动事实。</summary>
     /// <returns>全后台时返回提示；关闭时为空串。</returns>
     public static string AllBackgroundHint() =>
-        FeatureFlagCatalog.GetBool("AllBackground")
+        FeatureFlagCatalog.GetBool(JccFeatureFlag.AllBackground)
             ? "\n启动方式：后台（先启动；短窗口内完成则直接返回结果，否则返回 task_id；需要结果用 tool_task_wait，不会无限阻塞）"
             : string.Empty;
 

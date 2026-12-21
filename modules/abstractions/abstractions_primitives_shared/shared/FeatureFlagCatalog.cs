@@ -167,6 +167,18 @@ public static class FeatureFlagCatalog {
         }
     }
 
+    /// <summary>按强类型开关标记读取布尔开关（低层唯一入口，禁止写开关名字面量；DSG076）。</summary>
+    /// <param name="flag">开关标识。</param>
+    /// <returns>布尔值。</returns>
+    public static bool GetBool(JccFeatureFlag flag) {
+        var key = flag.ToString();
+        if (!Default.Flags.ContainsKey(key)) {
+            throw new ArgumentOutOfRangeException(nameof(flag), flag,
+                $"未在 resources/config/feature_flags/ 分域目录登记的功能开关 '{key}'");
+        }
+        return GetBool(key);
+    }
+
     /// <summary>读取布尔开关：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
     /// <param name="key">开关键名。</param>
     /// <returns>布尔值。</returns>

@@ -41,11 +41,12 @@ public static class BrainParts {
         var profile = sp.GetRequiredService<IProfileManager>().Current;
         var registry = sp.GetRequiredService<INodeRegistry>();
         var logger = sp.GetService<ILogger<ChatPreprocessor>>();
+        var featureFlags = sp.GetService<IFeatureFlagService>();
 
         var analyzeMiddlewares = await ResolvePreprocessChainAsync(
-            registry, profile, "preprocess-analyze-pipeline").ConfigureAwait(false);
+            registry, profile, "preprocess-analyze-pipeline", featureFlags).ConfigureAwait(false);
         var prepareMiddlewares = await ResolvePreprocessChainAsync(
-            registry, profile, "preprocess-prepare-pipeline").ConfigureAwait(false);
+            registry, profile, "preprocess-prepare-pipeline", featureFlags).ConfigureAwait(false);
 
         var chatPreprocessor = new ChatPreprocessor(
             BuildPreprocessPipeline(analyzeMiddlewares, logger, "Analyze"),
@@ -75,10 +76,11 @@ public static class BrainParts {
         ChatPreprocessor preprocessor, IServiceProvider sp, ResolvedProfile target) {
         var registry = sp.GetRequiredService<INodeRegistry>();
         var logger = sp.GetService<ILogger<ChatPreprocessor>>();
+        var featureFlags = sp.GetService<IFeatureFlagService>();
         var analyzeMiddlewares = await ResolvePreprocessChainAsync(
-            registry, target, "preprocess-analyze-pipeline").ConfigureAwait(false);
+            registry, target, "preprocess-analyze-pipeline", featureFlags).ConfigureAwait(false);
         var prepareMiddlewares = await ResolvePreprocessChainAsync(
-            registry, target, "preprocess-prepare-pipeline").ConfigureAwait(false);
+            registry, target, "preprocess-prepare-pipeline", featureFlags).ConfigureAwait(false);
         preprocessor.Rebuild(
             BuildPreprocessPipeline(analyzeMiddlewares, logger, "Analyze"),
             BuildPreprocessPipeline(prepareMiddlewares, logger, "Prepare"));
@@ -92,7 +94,7 @@ public static class BrainParts {
     /// </para>
     /// </summary>
     private static async Task<IReadOnlyList<IMiddleware<PreprocessContext>>> ResolvePreprocessChainAsync(
-        INodeRegistry registry, ResolvedProfile profile, string consumerId) {
+        INodeRegistry registry, ResolvedProfile profile, string consumerId, IFeatureFlagService? featureFlags) {
         if (!profile.Consumers.TryGetValue(consumerId, out var consumerConfig))
             throw new InvalidOperationException(
                 $"消费点 '{consumerId}' 在 profile '{profile.Name}' 中不存在 —— " +
@@ -102,11 +104,18 @@ public static class BrainParts {
             .GetServicesForConsumerAsync<IMiddleware<PreprocessContext>>(consumerId, profile, default, failFastOnMissing: true)
             .ConfigureAwait(false);
 
-        // 声明数与解析数必须一致。feature flag 关闭、meta.required-capabilities 未满足的节点
-        // 都由 registry 自行跳过（TASK097 §15 H3），计数口径必须与 registry 的过滤逻辑同源，
-        // 否则「能力关闭」会被误判成「节点工厂缺失」而启动失败。
-        var declared = consumerConfig.Nodes.Count(n =>
-            n.EnabledWhenFeatureFlag is null && NodeRegistry.RequiredCapabilitiesSatisfied(n, profile));
+        // 声明数与解析数必须一致。feature flag 关闭、服务缺失（fail-closed）、
+        // meta.required-capabilities 未满足的节点都由 registry 自行跳过（TASK097 §15 H3），
+        // 计数口径必须与 registry 的过滤逻辑同源，否则「能力关闭」会被误判成「节点工厂缺失」。
+        var declared = 0;
+        foreach (var node in consumerConfig.Nodes) {
+            if (!NodeRegistry.RequiredCapabilitiesSatisfied(node, profile)) continue;
+            if (node.EnabledWhenFeatureFlag is not null) {
+                if (featureFlags is null) continue;
+                if (!await featureFlags.IsEnabledAsync(node.EnabledWhenFeatureFlag).ConfigureAwait(false)) continue;
+            }
+            declared++;
+        }
         if (middlewares.Count != declared) {
             throw new InvalidOperationException(
                 $"消费点 '{consumerId}' 声明了 {declared} 个中间件，实际只解析出 {middlewares.Count} 个 —— " +

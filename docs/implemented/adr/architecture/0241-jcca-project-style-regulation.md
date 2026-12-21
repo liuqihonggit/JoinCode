@@ -211,35 +211,47 @@
 
 验收应当报告：已执行命令与真实输出；覆盖的成功、失败、边界路径；未验证路径及原因。修复或门禁改造应当留存失败与通过两份证据。
 
-### 第二十八条【门禁即防线】
+### 第二十八条【证据构成】
+
+凡验证机制有效性、优化效果或修复成效，应当以对比实验作为证据构成：
+
+（一）消融实验：撤去待验机制或改动，观察结果是否退化，以证明该机制是结果所必需；
+
+（二）AB 实验：新旧方案或实验组与对照组在同一条件下对照；
+
+（三）AAB 实验：同一实验组重复两次并与对照组对照，以校验结果可复现。
+
+验收报告应当写明实验分组、变量、指标、样本与真实输出；禁止只给结论、只给单组结果或以单元测试替代。
+
+### 第二十九条【门禁即防线】
 
 新增或修复的规则应当同时落门禁；门禁未接入 CI 的，应当在任务文档写明原因与本地执行命令。
 
 ## 第八章 对话与文书
 
-### 第二十九条【对话直白】
+### 第三十条【对话直白】
 
 与用户沟通应当直白：先给结论，再给依据；不绕弯、不堆术语、不说套话；有冲突、有风险、有未验证项必须如实说明。
 
-### 第三十条【法律文书体例】
+### 第三十一条【法律文书体例】
 
 本条例及同类规范文书采用中国法律文书体例：分章列条，条文冠以「第X条【条旨】」；使用「应当」「不得」「可以」「一律」「必须」等规范用语，直白无歧义；条下分项用（一）（二）（三）。
 
-### 第三十一条【记录纪律】
+### 第三十二条【记录纪律】
 
 重大结论写入 ADR，一次性执行写入 TASK 台账；TASK 应当附四列验收表（基建实现、消费点、已实现、已验收）。踩坑记录应当写清当前条件；仅不可从代码或 git 推导的事实才写入记忆。
 
 ## 第九章 执法与附则
 
-### 第三十二条【执法分工】
+### 第三十三条【执法分工】
 
 本条例各条的执法方式与执法者，以 `resources/jcca/regulation.yaml` 登记为准。条文对账、层模型检查、状态机登记核对，由 `Verify-JccaRegulation.py` 一并对账并执行结构性检查。
 
-### 第三十三条【语言与文字】
+### 第三十四条【语言与文字】
 
 项目文档以中文为主。代码标识符使用英文；提交信息、文档文件名按仓库既有约定。
 
-### 第三十四条【生效】
+### 第三十五条【生效】
 
 本条例自 2026-12-22 起施行。既有 ADR 与本条例不一致之处，自本条例生效之日起按本条例执行。
 
@@ -247,14 +259,14 @@
 
 | 条文 | 执法者 | 说明 |
 |------|--------|------|
-| 第八条、第九条、第十条、第三十二条 | `Verify-JccaRegulation.py --check-layer-model` | 读 `resources/jcca/layers.yaml` 归层；洋葱违规对账 `non_deliverables_tools/jcca/onion-baseline.txt`（只减不增）；散落 `.cs` 与未归层项目报错 |
+| 第八条、第九条、第十条、第三十三条 | `Verify-JccaRegulation.py --check-layer-model` | 读 `resources/jcca/layers.yaml` 归层；洋葱违规对账 `non_deliverables_tools/jcca/onion-baseline.txt`（只减不增）；散落 `.cs` 与未归层项目报错 |
 | 第十二条、第十三条、第十五条 | `Verify-FeatureFlagCatalog.py`、`Verify-ConstClassification.py` | 配置 key/开关目录、数值常量台账 |
 | 第十四条、第十五条 | `Verify-PartCatalog.py`、`Verify-ServiceClassification.py`、`Verify-RegistrationOrder.py`；评审 | YAML 装配唯一真相；LINQ 链式由代码评审把关 |
-| 第十六条、第十七条、第三十二条 | `Verify-JccaRegulation.py --check-state-machines` | 读 `resources/jcca/state_machines.yaml` 核对类型、文件与状态机机制真实存在 |
+| 第十六条、第十七条、第三十三条 | `Verify-JccaRegulation.py --check-state-machines` | 读 `resources/jcca/state_machines.yaml` 核对类型、文件与状态机机制真实存在 |
 | 第十九条、第二十条、第二十一条 | [ADR 0185](../engineering_ci_test/0185-defense-in-depth-acceptance-method.md)、[ADR 0196](../security_concurrency/0196-security-critical-fail-closed.md)；评审 | 纵深防御逐层验收；fail-closed 安全评审 |
 | 第二十二条、第二十三条、第二十四条 | `JCC4008`（`ForbiddenLockPrimitiveRule`）、`Verify-NoLockPrimitives.py`、`Verify-JccaRegulation.py --check-locks` | 生产代码零锁；锁基线只减不增 |
-| 第二十五条、第二十六条、第二十七条 | [ADR 0080](../engineering_ci_test/0080-manual-exe-testing-guide.md)、[ADR 0194](../engineering_ci_test/0194-test-only-key-points-policy.md)；验收评审 | 真机验收报告；单测只守关键点 |
-| 第二十九条、第三十条、第三十一条 | 评审；`Check-TaskDocStatus.py` | 对话直白；文书体例；TASK 台账四列验收表 |
+| 第二十五条、第二十六条、第二十七条、第二十八条 | [ADR 0080](../engineering_ci_test/0080-manual-exe-testing-guide.md)、[ADR 0194](../engineering_ci_test/0194-test-only-key-points-policy.md)；验收评审 | 真机验收报告；单测只守关键点；消融/AB/AAB 对比实验为证据构成 |
+| 第三十条、第三十一条、第三十二条 | 评审；`Check-TaskDocStatus.py` | 对话直白；文书体例；TASK 台账四列验收表 |
 | 全条登记 | `Verify-JccaRegulation.py --check-registry` | 条例文本条号、条旨与 `resources/jcca/regulation.yaml` 双向一致，硬性条文均有可执行执法者 |
 
 **验证命令**：

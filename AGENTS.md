@@ -3,7 +3,7 @@
 > 本文件只保留两类内容：**① 不能错过的铁律**（安全 / 纪律）**② 文档导航**。
 > 所有细则在 `docs/implemented/adr/`，写代码前按 §0 协议读取，不要凭记忆。
 >
-> 🏛️ **最高效力 · 不可绕过**：一切代码、配置、文档与验证都必须遵守《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》（ADR 0241，九章三十四条）——分层洋葱模型、类与文件归层、YAML 配置 key 与开关、LINQ 链式装配、流程状态机、纵深防御、Actor 邮箱替代锁（生产零显式锁）、真机验收、直白对话与法律文书体例。与既有 ADR 冲突的，以本条例为准；执法入口 `python non_deliverables_tools/scripts/Verify-JccaRegulation.py`（`ci-architecture.yml`），条文 ↔ 执法者见 `resources/jcca/regulation.yaml`。
+> 🏛️ **最高效力 · 不可绕过**：一切代码、配置、文档与验证都必须遵守《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》（ADR 0241，九章三十五条）——分层洋葱模型、类与文件归层、YAML 配置 key 与开关、LINQ 链式装配、流程状态机、纵深防御、Actor 邮箱替代锁（生产零显式锁）、真机验收、直白对话与法律文书体例。与既有 ADR 冲突的，以本条例为准；执法入口 `python non_deliverables_tools/scripts/Verify-JccaRegulation.py`（`ci-architecture.yml`），条文 ↔ 执法者见 `resources/jcca/regulation.yaml`。
 
 ## 0. 文档阅读协议（每个任务开始前执行）
 

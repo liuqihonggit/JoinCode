@@ -375,7 +375,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
         };
 
         await AppendEntryAsync(sessionId, entry, cancellationToken).ConfigureAwait(false);
-        // 已写入的 meta.json 同步最新标题，避免列表/恢复仍要扫全文或因标题缺失显示为未命名（ADR 0233）
+        // 已写入的 meta.json 同步最新标题，避免列表/恢复仍要扫全文或因标题缺失显示为未命名（ADR 0237）
         var info = await GetSessionInfoAsync(sessionId, cancellationToken).ConfigureAwait(false)
             ?? new SessionInfo { Id = sessionId, CreatedAt = _clock.GetUtcNow() };
         await SaveSessionInfoAsync(sessionId, info with { CustomTitle = normalizedTitle }, cancellationToken).ConfigureAwait(false);

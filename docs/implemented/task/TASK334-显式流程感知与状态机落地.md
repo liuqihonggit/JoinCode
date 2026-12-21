@@ -1,6 +1,6 @@
-# TASK326-显式流程感知与状态机落地
+# TASK334-显式流程感知与状态机落地
 
-> 关联：[DSG075](../../proposed/design/DSG075-显式流程感知与状态机设计.md) / [ADR 0233](../adr/architecture/0233-explicit-flow-perception-and-unique-model-marker.md)
+> 关联：[DSG075](../../proposed/design/DSG075-显式流程感知与状态机设计.md) / [ADR 0237](../adr/architecture/0237-explicit-flow-perception-and-unique-model-marker.md)
 
 ## 任务清单
 

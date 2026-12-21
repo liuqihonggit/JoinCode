@@ -22,7 +22,7 @@ public sealed record SituationProbeResult {
 
 /// <summary>
 /// 环境/项目/Git 探测器 — 产出结构化事实，复用第 0 轮工具探测缓存；
-/// 按 host+cwd 缓存，检测到会话换电脑/换目录时使缓存失效并强制重探（DSG075 / ADR 0233）。
+/// 按 host+cwd 缓存，检测到会话换电脑/换目录时使缓存失效并强制重探（DSG075 / ADR 0237）。
 /// </summary>
 public sealed class SituationProbe {
     private sealed record CacheEntry(DateTimeOffset At, SituationSnapshot Snapshot);

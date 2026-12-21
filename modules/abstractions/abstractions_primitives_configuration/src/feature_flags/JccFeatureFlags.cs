@@ -11,7 +11,7 @@ public enum JccFeatureFlag {
     /// <summary>ReAct 循环感知状态（<c>JCC_PERCEPTION</c>，未设置=启用）。</summary>
     Perception,
 
-    /// <summary>显式流程感知面：意图/OS/项目/Git/会话环境切换状态机（<c>JCC_SITUATION_PERCEPTION</c>，未设置=启用；ADR 0233）。</summary>
+    /// <summary>显式流程感知面：意图/OS/项目/Git/会话环境切换状态机（<c>JCC_SITUATION_PERCEPTION</c>，未设置=启用；ADR 0237）。</summary>
     SituationPerception,
 
     /// <summary>D-ToT 确定性前置检查（<c>JCC_DTOT</c>，未设置=启用）。</summary>
@@ -103,7 +103,7 @@ public static class JccFeatureFlags {
     /// <summary>ReAct 循环感知状态启用（ADR 0217）。</summary>
     public static bool PerceptionEnabled => IsEnabled(JccFeatureFlag.Perception);
 
-    /// <summary>显式流程感知面启用（ADR 0233；关闭不探测不注入）。</summary>
+    /// <summary>显式流程感知面启用（ADR 0237；关闭不探测不注入）。</summary>
     public static bool SituationPerceptionEnabled => IsEnabled(JccFeatureFlag.SituationPerception);
 
     /// <summary>D-ToT 前置检查启用。</summary>

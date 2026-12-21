@@ -2,7 +2,7 @@ namespace Infrastructure.Diagnostics;
 
 /// <summary>
 /// 一次查询/会话的显式感知会话 — 驱动 OS/项目/Git/会话环境/人类意图五个状态机，
-/// 并提供查询首步与收尾所需的受控转换（DSG075 / ADR 0233）。
+/// 并提供查询首步与收尾所需的受控转换（DSG075 / ADR 0237）。
 /// </summary>
 public sealed class SituationSession {
     /// <summary>客观事实快照。</summary>

@@ -1,7 +1,7 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 显式流程感知源（DSG075 / ADR 0233）— 把人类意图、OS、项目、Git、会话环境切换五个状态机投影给 AI。
+/// 显式流程感知源（DSG075 / ADR 0237）— 把人类意图、OS、项目、Git、会话环境切换五个状态机投影给 AI。
 /// <para>每个查询首步输出流程事实卡（MustNotify），跨电脑/换目录/工具链变化用 MustDeliver；
 /// 收尾 FlushForEnd 驱动意图状态机完成 清理→审核，不额外产生必达事件。</para>
 /// </summary>

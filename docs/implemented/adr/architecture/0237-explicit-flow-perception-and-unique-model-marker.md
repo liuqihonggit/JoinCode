@@ -1,4 +1,4 @@
-# ADR 0233-显式流程感知、会话环境锚点与模型唯一标记
+# ADR 0237-显式流程感知、会话环境锚点与模型唯一标记
 
 - 状态：已采纳（2026-12-21）
 - 关联：[DSG075](../../../proposed/design/DSG075-显式流程感知与状态机设计.md) / [ADR 0217](0217-react-loop-perception-state.md) / [ADR 0041](../state_machine_serialization/0041-fsm-source-generator.md)

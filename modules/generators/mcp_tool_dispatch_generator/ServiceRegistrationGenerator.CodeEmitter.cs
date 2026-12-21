@@ -225,13 +225,13 @@ public sealed partial class ServiceRegistrationGenerator {
 
     private static void AppendRuntimeHelpers(StringBuilder sb) {
         sb.AppendLine();
-        sb.AppendLine("    /// <summary>禁用打点 —— 只在 JCC_DEBUGLOG=1 下输出，避免污染正常启动日志。</summary>");
+        sb.AppendLine("    /// <summary>禁用打点 —— 只在 JccFeatureFlags.DebugLogEnabled 下输出，避免污染正常启动日志。</summary>");
         sb.AppendLine("    /// <param name=\"services\">DI 容器（占位，保持调用点一致）。</param>");
         sb.AppendLine("    /// <param name=\"partId\">被禁用的服务零件 ID。</param>");
         sb.AppendLine("    private static void " + DisabledTrace + "(IServiceCollection services, string partId)");
         sb.AppendLine("    {");
         sb.AppendLine("        _ = services;");
-        sb.AppendLine("        if (System.Environment.GetEnvironmentVariable(\"JCC_DEBUGLOG\") != \"1\") return;");
+        sb.AppendLine("        if (!global::JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlags.DebugLogEnabled) return;");
         sb.AppendLine("        System.Console.Error.WriteLine(\"[SERVICE-PART] disabled=\" + partId + \" reason=\" +");
         sb.AppendLine("            (global::JoinCode.Abstractions.Parts.ServicePartPolicy.ReasonOf(partId) ?? \"(未写)\"));");
         sb.AppendLine("    }");

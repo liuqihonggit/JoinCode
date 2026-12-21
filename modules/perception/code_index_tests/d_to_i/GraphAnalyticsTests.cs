@@ -429,6 +429,15 @@ public sealed class GraphAnalyticsTests : IDisposable {
         => ImmutableHamT<string, ImmutableList<CallEdge>>.Empty.WithComparers(StringComparer.Ordinal);
 
     [Fact]
+    public void PickDominantLabel_MajorityAndTie_PreserveFirstOccurrenceOrder() {
+        Assert.Equal(1, GraphAnalytics.PickDominantLabel([1, 2, 2, 1]));
+        Assert.Equal(2, GraphAnalytics.PickDominantLabel([2, 1, 1, 2]));
+        Assert.Equal(1, GraphAnalytics.PickDominantLabel([1, 2, 2, 1, 2, 1]));
+        Assert.Equal(3, GraphAnalytics.PickDominantLabel([3, 4, 4, 3, 3]));
+        Assert.Equal(7, GraphAnalytics.PickDominantLabel([7]));
+    }
+
+    [Fact]
     public void LabelPropagation_EmptyGraph_ReturnsEmptyLabels() {
         var labels = GraphAnalytics.LabelPropagation(EmptyCallIndex(), EmptyCallIndex());
         Assert.Empty(labels);

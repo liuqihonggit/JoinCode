@@ -1,6 +1,6 @@
 namespace Infra.Utils.Tests;
 
-/// <summary>显式流程感知状态机与探测器（DSG075 / ADR 0233）。</summary>
+/// <summary>显式流程感知状态机与探测器（DSG075 / ADR 0237）。</summary>
 public sealed class SituationPerceptionTests {
     private sealed class StubProcessService : IProcessService {
         private readonly Func<ProcessOptions, ProcessResult> _handler;

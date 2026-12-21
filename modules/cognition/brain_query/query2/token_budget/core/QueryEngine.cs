@@ -646,7 +646,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     }
 
     /// <summary>
-    /// 装配显式流程感知源（DSG075 / ADR 0233）— 读取会话上一环境锚点，探测当前电脑/工具链/项目/Git，
+    /// 装配显式流程感知源（DSG075 / ADR 0237）— 读取会话上一环境锚点，探测当前电脑/工具链/项目/Git，
     /// 驱动五个状态机并在换电脑/换目录时通过 MustDeliver 告知 AI；锚点变化时回写 meta.json。
     /// </summary>
     private async Task AddSituationPerceptionSourceAsync(

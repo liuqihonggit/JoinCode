@@ -4,6 +4,9 @@ namespace Core.DependencyInjection;
 /// Brain 管道装配的工厂零件（ADR 0183 批次⑧）——装配由 services/di.yaml 声明，这里只负责「怎么造」。
 /// </summary>
 public static class BrainParts {
+    /// <summary>Profile 切换订阅凭证 — 与 DataDrivenPipelineComposition 同口径，进程生命周期持有。</summary>
+    private static readonly List<IDisposable> s_profileSubscriptions = [];
+
     /// <summary>
     /// 上下文折叠选项 — 用 <see cref="IFoldSummarizer"/> 等容器服务构造折叠执行器。
     /// </summary>
@@ -44,24 +47,41 @@ public static class BrainParts {
         var prepareMiddlewares = await ResolvePreprocessChainAsync(
             registry, profile, "preprocess-prepare-pipeline").ConfigureAwait(false);
 
-        var analyzeBuilder = new PipelineBuilder<PreprocessContext>()
-            .UseRange(analyzeMiddlewares);
-        if (logger is not null)
-            analyzeBuilder.OnError((ctx, ex) => logger.LogError(ex, "[ChatPreprocessor.Analyze] 中间件执行异常"));
-        var analyzePipeline = analyzeBuilder.Build();
-
-        var prepareBuilder = new PipelineBuilder<PreprocessContext>()
-            .UseRange(prepareMiddlewares);
-        if (logger is not null)
-            prepareBuilder.OnError((ctx, ex) => logger.LogError(ex, "[ChatPreprocessor.Prepare] 中间件执行异常"));
-        var preparePipeline = prepareBuilder.Build();
-
-        return new ChatPreprocessor(
-            analyzePipeline,
-            preparePipeline,
+        var chatPreprocessor = new ChatPreprocessor(
+            BuildPreprocessPipeline(analyzeMiddlewares, logger, "Analyze"),
+            BuildPreprocessPipeline(prepareMiddlewares, logger, "Prepare"),
             sp.GetRequiredService<ISystemReminderManager>(),
             sp.GetRequiredService<IChatContextManager>(),
             logger);
+
+        var profileManager = sp.GetRequiredService<IProfileManager>();
+        var subscription = profileManager.SubscribeProfileSwitching(
+            (_, target) => RebuildPreprocessAsync(chatPreprocessor, sp, target));
+        s_profileSubscriptions.Add(subscription);
+        return chatPreprocessor;
+    }
+
+    private static MiddlewarePipeline<PreprocessContext> BuildPreprocessPipeline(
+        IReadOnlyList<IMiddleware<PreprocessContext>> middlewares,
+        ILogger<ChatPreprocessor>? logger,
+        string stage) {
+        var builder = new PipelineBuilder<PreprocessContext>().UseRange(middlewares);
+        if (logger is not null)
+            builder.OnError((_, ex) => logger.LogError(ex, "[ChatPreprocessor.{Stage}] 中间件执行异常", stage));
+        return builder.Build();
+    }
+
+    private static async ValueTask RebuildPreprocessAsync(
+        ChatPreprocessor preprocessor, IServiceProvider sp, ResolvedProfile target) {
+        var registry = sp.GetRequiredService<INodeRegistry>();
+        var logger = sp.GetService<ILogger<ChatPreprocessor>>();
+        var analyzeMiddlewares = await ResolvePreprocessChainAsync(
+            registry, target, "preprocess-analyze-pipeline").ConfigureAwait(false);
+        var prepareMiddlewares = await ResolvePreprocessChainAsync(
+            registry, target, "preprocess-prepare-pipeline").ConfigureAwait(false);
+        preprocessor.Rebuild(
+            BuildPreprocessPipeline(analyzeMiddlewares, logger, "Analyze"),
+            BuildPreprocessPipeline(prepareMiddlewares, logger, "Prepare"));
     }
 
     /// <summary>

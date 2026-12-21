@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **26** / 阈值 **6** / 参数 **1169** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **27** / 阈值 **6** / 参数 **1169** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -30,6 +30,7 @@
 | key | 默认 | env | 说明 |
 |---|---|---|---|
 | `Perception` | true | `JCC_PERCEPTION` | ReAct 循环感知状态（后台/远程/钩子/系统事件的有界投影与必达提示） |
+| `SituationPerception` | true | `JCC_SITUATION_PERCEPTION` | 显式流程感知面（人类意图/OS/项目/Git/会话环境切换状态机与首步投影；关闭则不探测不注入，ADR 0237） |
 | `DToT` | true | `JCC_DTOT` | D-ToT 确定性前置检查 |
 | `DebugLog` | false | `JCC_DEBUGLOG` | 调试日志 |
 | `BackgroundWaitTarget` | true | `JCC_BG_WAIT_TARGET` | 后台等待目标身份与摘要分组 |

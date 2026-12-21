@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""组织层参考页生成/校验：参数目录索引、错误词典、门禁索引、模块地图。
+"""组织层参考页生成/校验：参数目录索引、错误词典、门禁索引、模块地图、中间件管道总表。
 
 数据源唯一（本脚本只读、不改业务数据）：
   - resources/config/feature_flags/*.yaml + native_tui/resources/tui_params.yml -> docs/reference/params.md
   - resources/errors/catalog.yaml -> docs/reference/errors.md
   - non_deliverables_tools/scripts/Verify-*.py + .github/workflows/*.yml -> docs/reference/gates.md
   - modules/*/README.md 标题 + 各 *.csproj 的 Description/OutputType/ProjectReference -> docs/reference/modules.md
+  - resources/profiles/base.yaml 与 resources/profiles/base/*.yaml -> docs/reference/pipelines.md
 
 用法:
   python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py           # 重新生成
@@ -26,6 +27,7 @@ ERRORS = REPO / "resources/errors/catalog.yaml"
 GATES_DIR = REPO / "non_deliverables_tools/scripts"
 WORKFLOWS_DIR = REPO / ".github/workflows"
 MODULES_DIR = REPO / "modules"
+PROFILES_DIR = REPO / "resources/profiles"
 UI_DOMAINS = (("native_tui", "原生终端界面（TUI）"), ("native_gui", "原生桌面界面（GUI）"))
 OUT_DIR = REPO / "docs/reference"
 GEN_WARN = "> ⚠️ 本文件由 `non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 生成，**不要手改**；改数据源后运行 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 重新生成（CI 校验是否过期）。"
@@ -343,7 +345,7 @@ def render_modules() -> str:
         "- **定位**取自域 README 首行标题；`modules/*/README.md` 的项目表由 `Update-ModuleReadme.ps1` 维护。",
         "- **依赖域**由本域所有 csproj 的 `ProjectReference` 反推（去重、不含自身）；域内依赖不列出。",
         "- **参数目录**按域同名分域文件统计；全局 flags/thresholds 与域全表见 [`params.md`](params.md)。",
-        "- 相关组织层页面：[`params.md`](params.md) · [`errors.md`](errors.md) · [`gates.md`](gates.md) · [`env-vars.md`](env-vars.md)。",
+        "- 相关组织层页面：[`params.md`](params.md) · [`errors.md`](errors.md) · [`gates.md`](gates.md) · [`pipelines.md`](pipelines.md) · [`env-vars.md`](env-vars.md)。",
         "",
     ]
     for d in domains:
@@ -363,10 +365,86 @@ def render_modules() -> str:
     return "\n".join(out)
 
 
+def parse_profile_chains() -> dict[str, list[dict[str, object]]]:
+    """解析 base Profile 分片：consumerId -> 节点列表（id / priority 可选 / enabled-when）。"""
+    consumers: dict[str, list[dict[str, object]]] = {}
+    base_dir = PROFILES_DIR / "base"
+    for shard in sorted(base_dir.glob("*.yaml"), key=lambda p: p.name):
+        in_consumers = False
+        current_consumer: str | None = None
+        current_node: dict[str, object] | None = None
+        for raw in shard.read_text(encoding="utf-8").splitlines():
+            line = raw.rstrip()
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if line.startswith("consumers:"):
+                in_consumers = True
+                continue
+            if not in_consumers:
+                continue
+            m = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line)
+            if m:
+                current_consumer = m.group(1)
+                consumers.setdefault(current_consumer, [])
+                current_node = None
+                continue
+            m = re.match(r"^\s+-\s+id:\s*(.+?)\s*$", line)
+            if m and current_consumer:
+                current_node = {"id": m.group(1).strip().strip('"\''), "priority": None, "flag": ""}
+                consumers[current_consumer].append(current_node)
+                continue
+            if current_node is None:
+                continue
+            m = re.match(r"^\s+priority:\s*(\d+)\s*$", line)
+            if m:
+                current_node["priority"] = int(m.group(1))
+                continue
+            m = re.match(r"^\s+enabled-when:\s*(.+?)\s*$", line)
+            if m:
+                current_node["flag"] = m.group(1).strip().strip('"\'')
+    return consumers
+
+
+def render_pipelines() -> str:
+    """生成 docs/reference/pipelines.md（base Profile 的洋葱中间件链总表）。"""
+    consumers = parse_profile_chains()
+    total_nodes = sum(len(nodes) for nodes in consumers.values())
+    out: list[str] = [
+        "# 中间件管道与消费点总表（base Profile）",
+        "",
+        GEN_WARN,
+        "",
+        "> 唯一数据源：`resources/profiles/base.yaml` + `resources/profiles/base/*.yaml`（ADR 0178 分片）。"
+        "节点按 `priority` 升序排列，同优先级保持声明顺序；`/profile` 切换会重建 Query / Task / Stream / Preprocess 管道。",
+        "> 派生 Profile（`headless` / `sdk` / `ci`）通过 `inherits` / `excludes` / `overrides` 在其上裁剪，见 `resources/profiles/*.yaml`。",
+        "",
+        f"共 **{len(consumers)}** 个消费点 / **{total_nodes}** 个节点声明。",
+        "",
+        "| 消费点 | 节点数 | 中间件链（priority） |",
+        "|---|---:|---|",
+    ]
+    for consumer_id in sorted(consumers):
+        indexed = list(enumerate(consumers[consumer_id]))
+        indexed.sort(key=lambda item: (
+            item[1]["priority"] if isinstance(item[1]["priority"], int) else 10**9,
+            item[0],
+        ))
+        parts: list[str] = []
+        for _, node in indexed:
+            priority = f"({node['priority']})" if isinstance(node["priority"], int) else ""
+            flag = f" [flag:{node['flag']}]" if node["flag"] else ""
+            parts.append(f"`{node['id']}`{priority}{flag}")
+        out.append(f"| `{consumer_id}` | {len(indexed)} | {md_cell(' → '.join(parts))} |")
+    out.append("")
+    return "\n".join(out)
+
+
 TARGETS = {
     "params.md": render_params,
     "errors.md": render_errors,
     "gates.md": render_gates,
+    "pipelines.md": render_pipelines,
     "modules.md": render_modules,
 }
 
@@ -393,7 +471,7 @@ def main() -> None:
         if stale:
             print(f"[FAIL] 组织层参考页已过期（运行 Sync-OrgReferenceDocs.py 重新生成）: {stale}")
             sys.exit(1)
-        print("[OK] 组织层参考页最新：params.md / errors.md / gates.md / modules.md")
+        print("[OK] 组织层参考页最新：params.md / errors.md / gates.md / pipelines.md / modules.md")
 
 
 if __name__ == "__main__":

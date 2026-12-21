@@ -17,7 +17,7 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: 显式流程感知面（人类意图/OS/项目/Git/会话环境切换状态机与首步投影；关闭则不探测不注入，ADR 0233）
+    description: 显式流程感知面（人类意图/OS/项目/Git/会话环境切换状态机与首步投影；关闭则不探测不注入，ADR 0237）
   - key: DToT
     env: JCC_DTOT
     type: bool

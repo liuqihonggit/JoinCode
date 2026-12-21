@@ -370,22 +370,7 @@ See [docs/README.md](docs/README.md) for the full ADR index.
 
 ### Middleware Pipelines
 
-| Pipeline | Subsystem | Middleware Chain |
-|----------|-----------|------------------|
-| Chat | Brain | Timing→ErrorHandling→AuditLog→TokenBudget→PreChat→QueryLoop→LoopIntervention→ProcessUsage→CleanupInjections→SaveContext |
-| Permission | Guard | Bypass→AgentRestriction→AutoClassifier→ConfigGetOperation→WebFetchPermission→EarlyPathDeny→ToolListPermission→PathPermission→DangerousOperation→PlanMode→AutoSafety→DefaultResult |
-| Shell | Hands | Validation→Classification→SedIntercept→Background→BuildIntercept→Execution→Output |
-| Web | Hands | Metrics→Validation→SsrfGuard→CacheCheck→DomainCheck→Fetch→ContentProcessing→CacheWrite |
-| Skill | Hands | Metrics→Validation→Telemetry→Execution |
-| Code | Hands | Cache→Security→Llm→Sandbox→Metrics |
-| AgentSpawn | Agents | DefinitionResolution→PromptBuilding→ContextSetup→AgentWorktreeSpawn→HookSetup→McpSetup→Metadata→Transcript |
-| Fork | Agents | ForkValidation→ForkSpawn→ForkPermission→ForkExecution |
-| Settings | Guard | SettingsReload→EffortLevel→HookRefresh→PermissionCache |
-| Preprocess | Brain | KeywordInjection→SynonymInjection→SystemPrompt→ReminderInjection→ToolListingInjection→LspDiagnostic |
-| Compact | Brain | CompactHook→ContextCollapse→Microcompact→SessionMemoryCompact→ReactiveCompact |
-| Query | Brain | UsdBudget→QueryTokenBudget→CostTracking→DiminishingReturns→HistorySnip→IdleReminder→StopHook→StateTransition→ContentReplacement |
-| ChatInit | Brain | ContextLoad→CostRestore→ConfigChangeStart→SessionStartHook |
-| ChatAdmin | Brain | SessionAdmin→SessionSave |
+中间件管道（洋葱模型）的唯一目录见 [docs/reference/pipelines.md](docs/reference/pipelines.md)：由 `resources/profiles/base/*.yaml` 生成，CI 通过 `Sync-OrgReferenceDocs.py --check` 校验是否过期；`/profile` 切换会重建 Query / Task / Stream / Preprocess 管道。
 
 ### Test Architecture
 

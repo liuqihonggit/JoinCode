@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.Configuration.Llm;
 
 /// <summary>
 /// 模型唯一标记 — 格式为 <c>provider/modelId</c>（首個 <c>/</c> 前为供应商标识，其后完整 model id，允许 model id 自身含 <c>/</c>）。
-/// 模型身份只由该标记表达，裸字符串不得作为跨供应商身份使用（ADR 0233）。
+/// 模型身份只由该标记表达，裸字符串不得作为跨供应商身份使用（ADR 0237）。
 /// </summary>
 public readonly record struct ModelMarker {
     /// <summary>获取供应商标识。</summary>

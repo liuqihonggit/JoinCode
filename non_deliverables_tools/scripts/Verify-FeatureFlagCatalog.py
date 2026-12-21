@@ -8,7 +8,10 @@
   4. 每个 env 必须以 JCC_ 开头（防止写了没人能覆盖的开关）；
   5. thresholds 与 parameters 的每个 key 必须有 FeatureFlagCatalog.Get*("key") 消费点
      （防止 YAML 写了却没人读的孤孤立项 / 删了消费点没清 YAML）；
-  6. 生产代码不得裸写时长字面量（TimeSpan.From*(数字) / Task.Delay(数字) / CancelAfter(数字)）。
+  6. flags 的每个 key 必须有生产消费点（JccFeatureFlag 枚举 / JccFeatureFlags 属性 / FeatureFlagCatalog.GetBool），
+     且 JccFeatureFlags 必须暴露同名 *Enabled 属性；
+  7. 生产代码不得用 Environment.GetEnvironmentVariable 裸读已登记开关的 env（必须走 JccFeatureFlags / Diag 门面）；
+  8. 生产代码不得裸写时长字面量（TimeSpan.From*(数字) / Task.Delay(数字) / CancelAfter(数字)）。
 
 零第三方依赖：用极简解析器读取本文件的固定结构（单层 key:value + `- key:` 序列），
 避免 pyyaml 缺失导致门禁静默空转。
@@ -29,6 +32,7 @@ CATALOG_DIR = REPO / "resources/config/feature_flags"
 TUI_PARAMS_FILE = REPO / "native_tui/resources/tui_params.yml"
 TUI_SOURCE_ROOT = REPO / "native_tui"
 FEATURE_FLAG_ENUM_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs"
+JCC_ENV_VAR_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/app_data/JccEnvVar.cs"
 SOURCE_ROOTS = [
     REPO / "modules",
     REPO / "native_tui",
@@ -136,6 +140,99 @@ def collect_consumed_keys() -> set[str]:
                 continue
             keys.update(CONSUMER_RE.findall(text))
     return keys
+
+
+def iter_prod_sources() -> list[pathlib.Path]:
+    """全量生产 C# 源文件（排除测试、obj/bin 与生成文件）。"""
+    files: list[pathlib.Path] = []
+    for root in SOURCE_ROOTS:
+        if not root.exists():
+            continue
+        for file in root.rglob("*.cs"):
+            parts = file.as_posix()
+            if any(p in parts for p in ("/obj/", "/bin/", ".g.cs")):
+                continue
+            if any(seg == "tests" or seg.endswith("_tests") or seg.endswith(".Tests")
+                   for seg in file.relative_to(REPO).parts):
+                continue
+            files.append(file)
+    return files
+
+
+def parse_jcc_env_var_members(path: pathlib.Path) -> dict[str, str]:
+    """解析 JccEnvVar 枚举：返回 {成员名: env 名}（支持单行/多行特性写法）。"""
+    text = path.read_text(encoding="utf-8")
+    match = re.search(r"public\s+enum\s+JccEnvVar\s*\{(?P<body>.*?)\n\}", text, re.S)
+    if not match:
+        fail(f"无法解析 JccEnvVar 枚举: {path}")
+    mapping: dict[str, str] = {}
+    pending_env: str | None = None
+    for raw in match.group("body").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("//"):
+            continue
+        envs = re.findall(r'\[EnumValue\("([^"]+)"\)\]', line)
+        if envs:
+            pending_env = envs[-1]
+        tail = re.sub(r"^(?:\[[^\]]*\]\s*)+", "", line).strip()
+        tail_match = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*,?$", tail)
+        if tail_match and pending_env:
+            mapping[tail_match.group(1)] = pending_env
+            pending_env = None
+        elif not tail_match and tail and not tail.startswith("["):
+            # 遇到无法识别的成员行就丢弃未消费的 env，避免错配到后面的成员
+            pending_env = None
+    return mapping
+
+
+def verify_flag_contracts(flag_items: list[dict[str, str]]) -> None:
+    """flags 生产消费点、JccFeatureFlags 属性、以及禁止裸读开关 env（ADR 0174/0213）。"""
+    flag_keys = [item["key"] for item in flag_items]
+    flag_envs = {item["env"]: item["key"] for item in flag_items}
+    facade_text = FEATURE_FLAG_ENUM_FILE.read_text(encoding="utf-8")
+    missing_props = [key for key in flag_keys if f"public static bool {key}Enabled" not in facade_text]
+    if missing_props:
+        fail(f"JccFeatureFlags 缺少 *Enabled 属性: {missing_props}")
+
+    env_members = parse_jcc_env_var_members(JCC_ENV_VAR_FILE)
+    flag_member_to_env = {
+        member: env for member, env in env_members.items() if env in flag_envs
+    }
+
+    prod_texts: list[tuple[str, str]] = []
+    for file in iter_prod_sources():
+        try:
+            prod_texts.append((file.relative_to(REPO).as_posix(), file.read_text(encoding="utf-8")))
+        except (OSError, UnicodeDecodeError):
+            continue
+
+    unused_flags: list[str] = []
+    for key in flag_keys:
+        enum_re = re.compile(rf"\bJccFeatureFlag\.{re.escape(key)}\b")
+        prop_re = re.compile(rf"\bJccFeatureFlags\.{re.escape(key)}Enabled\b")
+        catalog_re = re.compile(rf'FeatureFlagCatalog\.(?:GetBool|IsEnabled)\(\s*"{re.escape(key)}"\s*\)')
+        if not any(enum_re.search(text) or prop_re.search(text) or catalog_re.search(text)
+                   for _, text in prod_texts):
+            unused_flags.append(key)
+    if unused_flags:
+        fail(f"flags 存在无生产消费点的孤立开关: {unused_flags}")
+
+    get_env_re = re.compile(r"Environment\.GetEnvironmentVariable\s*\(([^)]*)\)")
+    bypasses: list[str] = []
+    for rel, text in prod_texts:
+        for line_no, line in enumerate(text.splitlines(), 1):
+            for match in get_env_re.finditer(line):
+                arg = match.group(1)
+                hit_env = next((env for env in flag_envs if f'"{env}"' in arg or f'\\"{env}\\"' in arg), None)
+                if hit_env is None:
+                    hit_env = next(
+                        (env for member, env in flag_member_to_env.items() if f"JccEnvVar.{member}" in arg),
+                        None,
+                    )
+                if hit_env is not None:
+                    bypasses.append(f"{rel}:{line_no} [{flag_envs[hit_env]}/{hit_env}]")
+    if bypasses:
+        fail(f"生产代码裸读功能开关 env（改走 JccFeatureFlags / Diag.IsDebugLog 门面）: {bypasses[:10]}")
 
 
 def verify_tui_params() -> int:
@@ -365,6 +462,7 @@ def main() -> None:
         extra = sorted(declared_flags - enum_members)
         fail(f"flags 与 JccFeatureFlag 枚举不一致；缺少={missing}，多出={extra}")
 
+    verify_flag_contracts(document["flags"])
     tui_count = verify_tui_params()
     verify_time_literals()
     summary = (

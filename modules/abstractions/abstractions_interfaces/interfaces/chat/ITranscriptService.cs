@@ -95,7 +95,7 @@ public interface ITranscriptService {
 
 /// <summary>
 /// 会话信息 — 存储到 {sessionId}/meta.json,替代 SessionData 的非消息字段
-/// CustomTitle 在 transcript 中保留完整重命名历史,meta.json 缓存最新值供快速读取（ADR 0233）
+/// CustomTitle 在 transcript 中保留完整重命名历史,meta.json 缓存最新值供快速读取（ADR 0237）
 /// </summary>
 public sealed record SessionInfo {
     /// <summary>获取会话标识。</summary>

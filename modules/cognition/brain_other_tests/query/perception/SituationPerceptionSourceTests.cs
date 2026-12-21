@@ -1,6 +1,6 @@
 namespace Core.Tests.Query.Perception;
 
-/// <summary>显式流程感知源（DSG075 / ADR 0233）— 首步事实卡、10 条 Git 历史分片、切换必达与收尾状态机。</summary>
+/// <summary>显式流程感知源（DSG075 / ADR 0237）— 首步事实卡、10 条 Git 历史分片、切换必达与收尾状态机。</summary>
 public sealed class SituationPerceptionSourceTests {
     private static Infrastructure.Diagnostics.SituationSession CreateSession(string host, string cwd, Infrastructure.Diagnostics.SituationAnchor? previous = null) {
         var snapshot = new Infrastructure.Diagnostics.SituationSnapshot {

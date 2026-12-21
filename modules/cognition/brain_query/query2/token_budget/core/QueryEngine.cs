@@ -20,6 +20,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private readonly TimeSpan _allBackgroundEagerWait;
     private readonly TimeSpan _controlToolBudget;
     private readonly IToolPermissionManager? _permissionManager;
+    private static readonly IPerceptionRuntimeFactory s_perceptionRuntimeFactory = new PerceptionRuntimeFactory();
 
     /// <summary>收尾前必达事件回灌上限 — 防止感知事件把循环永久卡在收尾前。</summary>
     private static readonly int MaxPerceptionMustDeliverRounds = FeatureFlagCatalog.GetInt("PerceptionSession.MaxMustDeliverRounds");
@@ -58,6 +59,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         _pipeline = new Lazy<MiddlewarePipeline<QueryMiddlewareContext>>(BuildPipeline, LazyThreadSafetyMode.ExecutionAndPublication);
         // 启动诊断：生命周期状态机开关必须有据可查（AGENTS.md §3.2-10）。
         Diag.WriteLine($"[TOOL-STATE] lifecycleFsm={JccFeatureFlags.ToolLifecycleEnabled}");
+        Diag.WriteLine($"[PERCEPTION] recommendations={JccFeatureFlags.PerceptionRecommendationsEnabled} ledger={JccFeatureFlags.PerceptionLedgerEnabled} experiments={JccFeatureFlags.PerceptionExperimentsEnabled}");
         // 执行位注册表以内嵌资源为唯一事实源：解析一次、全局复用（组级默认 + 工具级覆盖 + 工具→组索引）。
         _executionPolicy = new Lazy<ToolExecutionPolicy>(
             () => NodeManifestLoader.LoadExecutionPolicyWithToolIndexFromResources(),
@@ -222,7 +224,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         QueryMiddlewareContext context,
         CancellationToken cancellationToken,
         QueryLoopStateMachine loopState,
-        PerceptionSession? perception) {
+        IPerceptionRuntime? perception) {
         var acc = new CoreLoopAccumulator();
         // TASK102/TASK132 轮次闸门：状态机单源（计数器 + 推荐 + 熔断 + 完成终验）与已拦截收尾次数
         var roundGateSession = new RoundGateSession(RoundGatePolicy.ReadStrictMode());
@@ -309,7 +311,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
 
     private async Task<bool> PrepareTurnAsync(
         QueryMiddlewareContext context, CancellationToken cancellationToken,
-        QueryLoopStateMachine loopState, PerceptionSession? perception) {
+        QueryLoopStateMachine loopState, IPerceptionRuntime? perception) {
         // 迭代开始回调（TASK103 — ChatService 查询后端步首注入 steer 输入）
         if (context.Options?.OnIterationStart is { } onIterationStart) {
             await onIterationStart(context.ChatHistory, cancellationToken).ConfigureAwait(false);
@@ -368,7 +370,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
 
     private async Task<NoToolOutcome> ProcessNoToolCallsAsync(
         QueryMiddlewareContext context, CancellationToken cancellationToken, QueryLoopStateMachine loopState,
-        PerceptionSession? perception, QueryIterationResult iterationResult, CoreLoopAccumulator acc,
+        IPerceptionRuntime? perception, QueryIterationResult iterationResult, CoreLoopAccumulator acc,
         RoundGateSession roundGateSession, bool requireRoundGate, ILoopDetectionStrategy? loopDetection) {
         loopState.Transit(QueryLoopOperation.ResponseWithoutToolCalls);
         // 无工具调用本身就是主机观察到的直接行为；必须早于收尾前必达复查（FlushForEnd 会驱动状态机 finalize）。
@@ -447,7 +449,10 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private void PublishCompletion(
         QueryMiddlewareContext context, QueryIterationResult iterationResult,
         CoreLoopAccumulator acc, QueryLoopStateMachine loopState) {
-        var content = SituationIntentProtocolFilter.Strip(iterationResult.Content);
+        var content = (SituationIntentProtocolFilter.Strip(
+            iterationResult.Content,
+            JccFeatureFlags.PerceptionEnabled && JccFeatureFlags.SituationPerceptionEnabled,
+            JccFeatureFlags.PerceptionEnabled && JccFeatureFlags.PerceptionRecommendationsEnabled)) ?? string.Empty;
         // P7：累计 usage 随 Complete chunk 透传 — metadata 未提供 token 数时保持 null（禁伪 0）
         loopState.Transit(QueryLoopOperation.Complete);
         context.PublishOutput(QueryChunkFactory.BuildCompletionChunk(content, context.ApiDurationMs, context.TotalToolCalls,
@@ -459,7 +464,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private async Task<ToolIterationOutcome> ExecuteToolCallsForIterationAsync(
         QueryMiddlewareContext context, CancellationToken cancellationToken, QueryLoopStateMachine loopState,
         QueryIterationResult iterationResult, CoreLoopAccumulator acc,
-        ILoopDetectionStrategy? loopDetection, RoundGateSession roundGateSession, PerceptionSession? perception) {
+        ILoopDetectionStrategy? loopDetection, RoundGateSession roundGateSession, IPerceptionRuntime? perception) {
         loopState.Transit(QueryLoopOperation.ResponseWithToolCalls);
         // 依次执行本轮所有工具调用 — 并发安全工具合批并行，非并发安全工具独占批次（ADR 0160）
         var scheduledToolCalls = ScheduleToolCalls(iterationResult.ToolCalls, _config.MaxToolCallIterations - context.TotalToolCalls);
@@ -573,7 +578,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     /// <param name="context">查询上下文。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>感知会话或 null。</returns>
-    private async Task<PerceptionSession?> CreatePerceptionSessionAsync(QueryMiddlewareContext context, CancellationToken cancellationToken) {
+    private async Task<IPerceptionRuntime?> CreatePerceptionSessionAsync(QueryMiddlewareContext context, CancellationToken cancellationToken) {
         if (!JccFeatureFlags.PerceptionEnabled) {
             Diag.WriteLine("[PERCEPTION] disabled by JCC_PERCEPTION");
             return null;
@@ -584,188 +589,20 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             return null;
         }
 
-        var sources = _serviceProvider.GetService<IEnumerable<IPerceptionSource>>();
-        var sourceList = sources?.ToList() ?? [];
-        await AddEnvironmentPerceptionSourceAsync(sourceList, context, cancellationToken).ConfigureAwait(false);
-        await AddSituationPerceptionSourceAsync(sourceList, context, cancellationToken).ConfigureAwait(false);
-        if (sources is null)
-            Diag.WriteLine("[PERCEPTION] IPerceptionSource enumeration unavailable; environment-only mode");
-        // 长任务漂移自检：每小时泵一次，要求诚实汇报、检查主任务偏差、写记忆并回溯历史。
-        if (JccFeatureFlags.LongTaskPumpEnabled) {
-            var startedAt = Stopwatch.GetTimestamp();
-            sourceList.Add(new LongTaskPumpSource(
-                () => Stopwatch.GetElapsedTime(startedAt),
-                FeatureFlagCatalog.GetTimeSpan("PerceptionSession.LongTaskPumpIntervalMs")));
-        }
-        AddToolTaskWatchdogSource(sourceList);
-        if (sourceList.Count == 0) {
-            Diag.WriteLine("[PERCEPTION] skipped: no sources registered");
-            return null;
-        }
-
-        var hasBackgroundDigest = context.ChatHistory.Any(message =>
-            message.Role == MessageRole.User
-            && (message.Content?.StartsWith(IBackgroundStatusDigest.MessageOpenTag, StringComparison.Ordinal) == true
-                || message.Content?.StartsWith(PerceptionSession.MessageOpenTag, StringComparison.Ordinal) == true));
-        Diag.WriteLine($"[PERCEPTION] session sources={sourceList.Count} backgroundAlreadyInjected={hasBackgroundDigest}");
-        // 闹钟标记探针：压缩摘要的“其他”字段保留 jcc-alarm:<id> 时，事件不再重复泵送。
-        bool MarkerPresent(string marker) => context.ChatHistory.Any(message =>
-            message.Content?.Contains(marker, StringComparison.Ordinal) == true);
-        return new PerceptionSession(sourceList, hasBackgroundDigest, MarkerPresent);
-    }
-
-    /// <summary>装配系统环境感知源：第 0 轮环境预检/Git 冲突捕获 + 每次 ReAct 步首快照观测 + YAML 触发原语状态机投递（DSG073/DSG074）。</summary>
-    private async Task AddEnvironmentPerceptionSourceAsync(
-        List<IPerceptionSource> sourceList, QueryMiddlewareContext context, CancellationToken cancellationToken) {
-        if (!JccFeatureFlags.EnvironmentInboxEnabled) return;
-        var rules = RuntimeEventRules.Default;
-        var cwd = SubAgentContext.GetEffectiveCwd();
-        var overlapRule = rules.Resolve("git_worktree_overlap");
-        var envRule = rules.Resolve("environment_round_zero");
-        var runOverlap = overlapRule.Bootstrap && overlapRule.Hint && rules.IsEnabled(overlapRule);
-        var runEnvProbe = envRule.Bootstrap && envRule.Hint && rules.IsEnabled(envRule)
-            && (rules.RoundZero.Tools.Count > 0 || rules.RoundZero.InstructionFiles.Count > 0);
-        var roundZero = new EnvironmentRoundZeroResult();
-        if (runOverlap || runEnvProbe) {
-            // 0 轮环境捕获必须在感知源 300ms 超时预算之外完成（工具探测 + Git 冲突扫描可能耗时更久）；
-            // 捕获结果注入源后在首次 Collect 内驱动 round_zero 状态机与投递状态机
-            var factsTask = runEnvProbe
-                ? EnvironmentRoundZeroProbe.Default.ProbeAsync(cwd, rules.RoundZero, cancellationToken)
-                : Task.FromResult<IReadOnlyList<EnvironmentFact>>([]);
-            var conflictsTask = runOverlap
-                ? EnvironmentBootstrapProbe.ProbeAsync(cwd, cancellationToken)
-                : Task.FromResult<IReadOnlyList<EnvironmentConflict>>([]);
-            await Task.WhenAll(factsTask, conflictsTask).ConfigureAwait(false);
-            var facts = await factsTask.ConfigureAwait(false);
-            if (runEnvProbe && rules.RoundZero.InstallMode == RuntimeRoundZeroConfig.InstallModeBackground && facts.Count > 0)
-                facts = StartRoundZeroBackgroundInstalls(facts, cwd, rules.RoundZero, context);
-            roundZero = new EnvironmentRoundZeroResult {
-                Facts = facts,
-                Conflicts = await conflictsTask.ConfigureAwait(false),
-            };
-        }
-        // 每次 ReAct 迭代步首 Observe 轻量快照，让 ReAct 期间的 commit/分支变化驱动 every_commit 原语
-        sourceList.Add(new EnvironmentPerceptionSource(
-            EnvironmentEventLog.Default, rules,
-            workingDirectory: cwd,
-            roundZeroResult: roundZero));
-        Diag.WriteLine($"[PERCEPTION-ENV] wired round0_env_probe={runEnvProbe} round0_overlap_probe={runOverlap} observe_per_step=true install_mode={rules.RoundZero.InstallMode} rules=enabled facts={roundZero.Facts.Count} conflicts={roundZero.Conflicts.Count}");
-    }
-
-    /// <summary>
-    /// 装配显式流程感知源（DSG075 / ADR 0237）— 读取会话上一环境锚点，探测当前电脑/工具链/项目/Git，
-    /// 驱动五个状态机并在换电脑/换目录时通过 MustDeliver 告知 AI；锚点变化时回写 meta.json。
-    /// </summary>
-    private async Task AddSituationPerceptionSourceAsync(
-        List<IPerceptionSource> sourceList, QueryMiddlewareContext context, CancellationToken cancellationToken) {
-        if (!JccFeatureFlags.SituationPerceptionEnabled) return;
-        var cwd = SubAgentContext.GetEffectiveCwd();
-        var sessionId = ResolveSituationSessionId(context);
-        var transcripts = _serviceProvider?.GetService<ITranscriptService>();
-        var (existingInfo, previous) = await LoadSituationContextAsync(transcripts, sessionId, cancellationToken).ConfigureAwait(false);
-        var session = await CollectSituationAsync(cwd, previous, cancellationToken).ConfigureAwait(false);
-        await PersistSituationAnchorAsync(transcripts, sessionId, cwd, existingInfo, session, cancellationToken).ConfigureAwait(false);
-        sourceList.Add(new SituationPerceptionSource(session));
-        Diag.WriteLine($"[PERCEPTION-SITUATION] wired intent={session.Intent.State} env={session.EnvironmentState} os={session.OsState} project={session.ProjectState} git={session.GitState} changed={string.Join(',', session.Switch.ChangedAspects)}");
+        var request = new PerceptionRuntimeRequest {
+            QueryContext = context,
+            ServiceProvider = _serviceProvider,
+            ResolveSessionId = ResolveSituationSessionId,
+            StartBackgroundInstalls = StartRoundZeroBackgroundInstalls,
+            CreateWatchdogRecovery = BuildWatchdogRecovery,
+        };
+        return await s_perceptionRuntimeFactory.CreateAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>解析当前查询所属会话 ID — QueryOptions 未透传时回退宿主的当前会话（CLI/TUI/GUI 均应落同一 meta.json）。</summary>
     private string? ResolveSituationSessionId(QueryMiddlewareContext context) {
         if (!string.IsNullOrWhiteSpace(context.Options?.SessionId)) return context.Options.SessionId;
         return _serviceProvider?.GetService<IChatContextManager>()?.SessionId;
-    }
-
-    private static async Task<(SessionInfo? Info, SituationAnchor? Previous)> LoadSituationContextAsync(
-        ITranscriptService? transcripts, string? sessionId, CancellationToken cancellationToken) {
-        if (transcripts is null || string.IsNullOrWhiteSpace(sessionId)) return (null, null);
-        SessionInfo? info = null;
-        try {
-            info = await transcripts.GetSessionInfoAsync(sessionId, cancellationToken).ConfigureAwait(false);
-        } catch (Exception ex) when (ex is not OperationCanceledException) {
-            Diag.WriteLine($"[PERCEPTION-SITUATION] read session meta failed: {ex.GetType().Name}: {ex.Message}");
-        }
-        if (info is null) return (null, null);
-        var anchor = new SituationAnchor {
-            Host = info.EnvironmentHost,
-            WorkingDirectory = info.EnvironmentWorkingDirectory,
-            Signature = info.EnvironmentSignature,
-        };
-        return (info, anchor.IsEmpty ? null : anchor);
-    }
-
-    private static async Task<SituationSession> CollectSituationAsync(
-        string cwd, SituationAnchor? previous, CancellationToken cancellationToken) {
-        try {
-            return await SituationSession.CollectAsync(cwd, previous, cancellationToken).ConfigureAwait(false);
-        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-            throw;
-        } catch (Exception ex) {
-            Diag.WriteLine($"[PERCEPTION-SITUATION] collect exception: {ex.GetType().Name}: {ex.Message}");
-            var host = SituationHost.Capture(cwd);
-            var failedAnchor = new SituationAnchor { Host = host.HostKey, WorkingDirectory = host.WorkingDirectory };
-            return SituationSession.FromProbeResult(new SituationProbeResult {
-                Snapshot = new SituationSnapshot { Host = host, DegradedReasons = [$"collect:{ex.GetType().Name}: {ex.Message}"] },
-                Switch = new SituationSwitch { Current = failedAnchor },
-                Anchor = failedAnchor,
-                CollectionError = $"{ex.GetType().Name}: {ex.Message}",
-            });
-        }
-    }
-
-    private static async Task PersistSituationAnchorAsync(
-        ITranscriptService? transcripts, string? sessionId, string cwd, SessionInfo? existingInfo,
-        SituationSession session, CancellationToken cancellationToken) {
-        if (transcripts is null || string.IsNullOrWhiteSpace(sessionId) || session.Unavailable) return;
-        var anchor = session.Anchor;
-        var anchorChanged = existingInfo is null
-            || !string.Equals(existingInfo.EnvironmentHost, anchor.Host, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(existingInfo.EnvironmentWorkingDirectory, anchor.WorkingDirectory, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(existingInfo.EnvironmentSignature, anchor.Signature, StringComparison.OrdinalIgnoreCase);
-        if (!anchorChanged) return;
-        try {
-            var info = existingInfo ?? new SessionInfo {
-                Id = sessionId,
-                ProjectPath = cwd,
-                ProjectName = Path.GetFileName(cwd),
-                CreatedAt = DateTime.UtcNow,
-            };
-            await transcripts.SaveSessionInfoAsync(sessionId, info with {
-                EnvironmentHost = anchor.Host,
-                EnvironmentWorkingDirectory = anchor.WorkingDirectory,
-                EnvironmentSignature = anchor.Signature,
-            }, cancellationToken).ConfigureAwait(false);
-        } catch (Exception ex) when (ex is not OperationCanceledException) {
-            Diag.WriteLine($"[PERCEPTION-SITUATION] save anchor failed: {ex.GetType().Name}: {ex.Message}");
-        }
-    }
-
-    /// <summary>装配看门狗投影源：优先复用宿主级常驻监控（ADR 0227），未注册时回退本地实例（独立宿主/测试）。</summary>
-    private void AddToolTaskWatchdogSource(List<IPerceptionSource> sourceList) {
-        if (!JccFeatureFlags.ToolWatchdogEnabled || _serviceProvider is null)
-            return;
-        var suspectAfter = FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogSuspectMs");
-        var escalateAfter = FeatureFlagCatalog.GetTimeSpan("PerceptionSession.WatchdogEscalateMs");
-        var taskHost = _serviceProvider.GetService<IToolTaskHost>();
-        var lockProbe = _serviceProvider.GetService<ILockWaitProbe>();
-        var networkProbe = _serviceProvider.GetService<INetworkReconnectProbe>();
-        var monitor = _serviceProvider.GetService<ToolTaskWatchdogMonitor>();
-        var recovery = BuildWatchdogRecovery(taskHost);
-        if (monitor is not null) {
-            sourceList.Add(new ToolTaskWatchdogSource(monitor));
-        } else {
-            sourceList.Add(new ToolTaskWatchdogSource(
-                taskHost, suspectAfter, escalateAfter,
-                systemActuator: _serviceProvider.GetService<ISystemActuatorRegistry>(),
-                mailbox: _serviceProvider.GetService<IAgentNotificationQueue>(),
-                lockProbe: lockProbe,
-                networkProbe: networkProbe,
-                recovery: recovery));
-        }
-        var recoveryWired = recovery is not null
-            || (monitor is not null && taskHost is not null && JccFeatureFlags.ToolWatchdogAutoRecoveryEnabled);
-        Diag.WriteLine($"[PERCEPTION] tool-task-watchdog wired suspect={suspectAfter.TotalSeconds:F0}s escalate={escalateAfter.TotalSeconds:F0}s " +
-            $"lockProbe={lockProbe is not null} networkProbe={networkProbe is not null} recovery={recoveryWired} " +
-            $"mode={(monitor is not null ? "resident" : "local")}");
     }
 
     /// <summary>
@@ -789,7 +626,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     /// <param name="context">查询上下文。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     private static async Task InjectPerceptionAsync(
-        PerceptionSession? perception, QueryMiddlewareContext context, CancellationToken cancellationToken) {
+        IPerceptionRuntime? perception, QueryMiddlewareContext context, CancellationToken cancellationToken) {
         if (perception is null) {
             return;
         }
@@ -846,7 +683,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>必达注入文本；无内容为空串。</returns>
     private static async Task<string> CollectMustDeliverAsync(
-        PerceptionSession? perception, CancellationToken cancellationToken) {
+        IPerceptionRuntime? perception, CancellationToken cancellationToken) {
         if (perception is null) {
             return string.Empty;
         }

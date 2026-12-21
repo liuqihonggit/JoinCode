@@ -1,0 +1,20 @@
+# DSG078 感知推荐选项目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
+# risk：ReadOnly / Mutating / HighRisk；选项 ID 全局唯一，只能被规则目录引用。
+version: 1
+options:
+  - id: inspect_diff
+    label: 查看当前分支与对方重叠文件的差异
+    description: 只读检查，不改工作区
+    risk: ReadOnly
+  - id: inspect_conflict
+    label: 定位冲突文件与提交
+    description: 只读检查，不改工作区
+    risk: ReadOnly
+  - id: stash_local
+    label: 暂存本地修改后继续
+    description: 会移动工作区本地修改，执行前需确认
+    risk: Mutating
+  - id: continue_guarded
+    label: 保留现状继续（写前守卫保护）
+    description: 不主动改工作区，写前仍做脏写保护
+    risk: ReadOnly

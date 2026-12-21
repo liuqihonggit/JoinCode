@@ -1,0 +1,43 @@
+# DSG078 感知规则目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
+# options 只能引用 options.yaml 中已登记的 id；defaultOption 必须属于 options。
+# 只做条件评估、不生成推荐的规则允许 options 为空（评估结果仍写台账）。
+version: 1
+rules:
+  - id: git_worktree_overlap
+    version: 1
+    title: Git 工作区冲突
+    description: 当前分支与其他分支存在重叠文件，继续写文件前需要决定处理方式
+    requireDecision: true
+    allowIgnore: true
+    defaultOption: inspect_diff
+    options: [inspect_diff, inspect_conflict, stash_local, continue_guarded]
+  - id: environment_round_zero
+    version: 1
+    title: 环境预检
+    description: 第 0 轮工具与指令文件探测条件
+    options: []
+  - id: situation.intent
+    version: 1
+    title: 人类意图感知条件
+    description: LLM 意图/相关性/前置条件探测是否可用
+    options: []
+  - id: situation.os
+    version: 1
+    title: 操作系统感知条件
+    description: Python/PowerShell 探测是否完成
+    options: []
+  - id: situation.project
+    version: 1
+    title: 项目感知条件
+    description: 项目类型/语言/工具链/文档规范探测是否完成
+    options: []
+  - id: situation.git
+    version: 1
+    title: Git 感知条件
+    description: Git 版本/仓库/分支探测是否完成
+    options: []
+  - id: situation.environment_switched
+    version: 1
+    title: 会话环境切换条件
+    description: 同一会话是否检测到宿主/目录/工具链/项目变化
+    options: []

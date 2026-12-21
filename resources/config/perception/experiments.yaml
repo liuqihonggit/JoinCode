@@ -1,0 +1,16 @@
+# DSG078 感知 A/B 实验目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
+# 分流单位 = sessionId；哈希 = sha256(experimentId:version:sessionId:salt) % totalWeight。
+# optionOrder 必须是规则 options 的完整排列（不能增删选项），未声明时沿用 rules.yaml 顺序。
+version: 1
+experiments:
+  - id: conflict_option_order
+    version: 1
+    enabled: true
+    ruleId: git_worktree_overlap
+    description: 对照 A=目录默认顺序，B=优先展示带守卫继续选项
+    variants:
+      - id: A
+        weight: 50
+      - id: B
+        weight: 50
+        optionOrder: [continue_guarded, inspect_diff, inspect_conflict, stash_local]

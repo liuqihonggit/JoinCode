@@ -107,15 +107,12 @@ public static class BrainParts {
         // 声明数与解析数必须一致。feature flag 关闭、服务缺失（fail-closed）、
         // meta.required-capabilities 未满足的节点都由 registry 自行跳过（TASK097 §15 H3），
         // 计数口径必须与 registry 的过滤逻辑同源，否则「能力关闭」会被误判成「节点工厂缺失」。
-        var declared = 0;
-        foreach (var node in consumerConfig.Nodes) {
-            if (!NodeRegistry.RequiredCapabilitiesSatisfied(node, profile)) continue;
-            if (node.EnabledWhenFeatureFlag is not null) {
-                if (featureFlags is null) continue;
-                if (!await featureFlags.IsEnabledAsync(node.EnabledWhenFeatureFlag).ConfigureAwait(false)) continue;
-            }
-            declared++;
-        }
+        var declaredFlags = await Task.WhenAll(consumerConfig.Nodes
+            .Where(node => NodeRegistry.RequiredCapabilitiesSatisfied(node, profile))
+            .Select(async node => node.EnabledWhenFeatureFlag is null
+                || (featureFlags is not null && await featureFlags.IsEnabledAsync(node.EnabledWhenFeatureFlag).ConfigureAwait(false))))
+            .ConfigureAwait(false);
+        var declared = declaredFlags.Count(static enabled => enabled);
         if (middlewares.Count != declared) {
             throw new InvalidOperationException(
                 $"消费点 '{consumerId}' 声明了 {declared} 个中间件，实际只解析出 {middlewares.Count} 个 —— " +

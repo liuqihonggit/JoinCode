@@ -33,3 +33,6 @@ documents:
   - path: docs/implemented/design/DSG077-cross-project-governance-portability-ab.md
     kind: design
     valid_until: "2027-12-22"
+  - path: docs/implemented/design/DSG078-感知推荐决策闭环与AB实验设计.md
+    kind: design
+    valid_until: "2027-12-22"

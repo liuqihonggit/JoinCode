@@ -58,6 +58,9 @@ public sealed record EnvironmentDeliveryItem {
 
     /// <summary>预渲染文本（0 轮冲突引导卡，与 Event 二选一）。</summary>
     public string? RawText { get; init; }
+
+    /// <summary>可选的结构化推荐（DSG078）— 随 RawText 一起投递，供感知会话渲染选项卡。</summary>
+    public PerceptionRecommendation? Recommendation { get; init; }
 }
 
 /// <summary>推荐投递状态机上下文（DSG074）。</summary>

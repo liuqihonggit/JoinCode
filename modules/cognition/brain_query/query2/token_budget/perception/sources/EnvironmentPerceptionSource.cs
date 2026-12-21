@@ -76,6 +76,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         try {
             var now = _clock();
             var events = new List<PerceptionEvent>();
+            var evaluations = new List<PerceptionEvaluation>();
             // 每个 ReAct 迭代步首做一次轻量快照比对（纯文件读取），让 ReAct 期间产生的 commit/分支变化能触发 every_commit 原语
             ObserveWorkingDirectory();
             if (_firstCollect) {
@@ -85,6 +86,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
                 _roundZeroMachine.Begin();
                 var captured = _roundZeroResult;
                 _roundZeroMachine.CompleteCapture(captured, degraded: false);
+                AddRoundZeroEvaluations(captured, evaluations);
                 var recommendationCount = EnqueueRoundZero(captured, now);
                 _roundZeroMachine.SetRecommendations(recommendationCount);
                 DeliverFromMachines(now, roundAdvanced: false, commitArrived: false, roundZero: true, flush: false, events);
@@ -98,13 +100,36 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
             if (flush) _forceFlush = false;
             DeliverFromMachines(now, roundAdvanced, commitArrived, roundZero: false, flush, events);
             _lastTodoGeneration = todoGen;
-            return Task.FromResult(new PerceptionSourceResult { Events = events });
+            return Task.FromResult(new PerceptionSourceResult { Events = events, Evaluations = evaluations });
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
             Diag.WriteLine($"[PERCEPTION-ENV] collect failed: {ex.GetType().Name}: {ex.Message}");
             return Task.FromResult(PerceptionSourceResult.UnavailableResult);
         }
+    }
+
+    private void AddRoundZeroEvaluations(EnvironmentRoundZeroResult captured, List<PerceptionEvaluation> evaluations) {
+        var cwd = _workingDirectory ?? string.Empty;
+        evaluations.Add(new PerceptionEvaluation {
+            RuleId = PerceptionRuleIds.EnvironmentRoundZero,
+            RuleVersion = "1",
+            SubjectKey = cwd,
+            Status = captured.Facts.Count > 0 ? PerceptionConditionStatus.Met : PerceptionConditionStatus.NotMet,
+            ReasonCode = captured.Facts.Count > 0 ? "facts-probed" : "no-facts",
+            Eligible = captured.Facts.Count > 0,
+        });
+        evaluations.Add(new PerceptionEvaluation {
+            RuleId = PerceptionRuleIds.GitWorktreeOverlap,
+            RuleVersion = "1",
+            SubjectKey = cwd,
+            Status = captured.Conflicts.Count > 0 ? PerceptionConditionStatus.Met : PerceptionConditionStatus.NotMet,
+            ReasonCode = captured.Conflicts.Count > 0 ? "conflicts-detected" : "no-conflict",
+            Eligible = captured.Conflicts.Count > 0,
+            SuppressedReason = captured.Conflicts.Count > 0 && !JccFeatureFlags.PerceptionRecommendationsEnabled
+                ? "recommendations-disabled"
+                : string.Empty,
+        });
     }
 
     private void ObserveWorkingDirectory() {
@@ -135,6 +160,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
                         Kind = PerceptionSourceKind.System,
                         Severity = severity,
                         Text = item.RawText,
+                        Recommendation = item.Recommendation,
                         CapturedAt = _clock(),
                     });
                 } else if (item.Event is not null) {
@@ -234,13 +260,23 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         var xml = EnvironmentConflictFormatter.FormatBootstrap(conflicts, budget);
         if (xml.Length == 0) return 0;
         var signature = $"{conflicts[0].CurrentBranch}|{conflicts[0].OtherLabel}|{string.Join(",", conflicts[0].Paths)}";
+        var recommendation = JccFeatureFlags.PerceptionRecommendationsEnabled
+            ? BuildConflictRecommendation(signature, xml)
+            : null;
         EnqueueToPolicy(rule, new EnvironmentDeliveryItem {
             EventId = $"env-bootstrap:{ShortHash(signature)}",
             Kind = "git_worktree_overlap",
             RawText = xml,
+            Recommendation = recommendation,
         }, now);
         return 1;
     }
+
+    private static PerceptionRecommendation BuildConflictRecommendation(string signature, string body) =>
+        PerceptionCatalog.Default.BuildRecommendation(
+            PerceptionRuleIds.GitWorktreeOverlap,
+            $"rec-conflict-{ShortHash(signature)}",
+            body);
 
     private void EnqueueToPolicy(RuntimeEventRule rule, EnvironmentDeliveryItem item, DateTimeOffset now) {
         var policy = _rules.ResolveDelivery(rule);

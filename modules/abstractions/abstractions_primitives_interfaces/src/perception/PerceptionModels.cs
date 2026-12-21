@@ -91,6 +91,9 @@ public sealed record PerceptionEvent {
     /// </summary>
     public string? Marker { get; init; }
 
+    /// <summary>可选的结构化推荐（DSG078）— 非空时渲染为带选项的推荐卡并接受决策回填。</summary>
+    public PerceptionRecommendation? Recommendation { get; init; }
+
     /// <summary>采集时刻（展示与排障用）。</summary>
     public DateTimeOffset CapturedAt { get; init; } = DateTimeOffset.UtcNow;
 }
@@ -109,6 +112,42 @@ public sealed record PerceptionSnapshot(
     public bool HasMustDeliver => Events.Any(e => e.Severity == PerceptionEventSeverity.MustDeliver);
 }
 
+/// <summary>感知条件评估状态（DSG078）— Unknown 表示探测失败/超时，不得与 NotMet 混用。</summary>
+public enum PerceptionConditionStatus {
+    /// <summary>条件达标。</summary>
+    Met,
+
+    /// <summary>条件不达标。</summary>
+    NotMet,
+
+    /// <summary>无法判断（探测失败/超时/权限不足）。</summary>
+    Unknown,
+}
+
+/// <summary>一条感知条件评估结果（DSG078）— 规则是否达标、是否具备推荐资格、被抑制原因。</summary>
+public sealed record PerceptionEvaluation {
+    /// <summary>规则唯一标记（来自规则目录）。</summary>
+    public required string RuleId { get; init; }
+
+    /// <summary>规则版本。</summary>
+    public string RuleVersion { get; init; } = "1";
+
+    /// <summary>评估对象键（路径/分支/机器等）。</summary>
+    public string SubjectKey { get; init; } = string.Empty;
+
+    /// <summary>条件是否达标。</summary>
+    public required PerceptionConditionStatus Status { get; init; }
+
+    /// <summary>原因码（简短机器码）。</summary>
+    public string ReasonCode { get; init; } = string.Empty;
+
+    /// <summary>是否具备生成推荐的资格。</summary>
+    public bool Eligible { get; init; }
+
+    /// <summary>具备资格但未投递时的抑制原因（可选）。</summary>
+    public string SuppressedReason { get; init; } = string.Empty;
+}
+
 /// <summary>
 /// 单个感知源的收集结果 — 源失败必须显式标记 <see cref="Unavailable"/>，不得伪装为空。
 /// </summary>
@@ -118,6 +157,9 @@ public sealed record PerceptionSourceResult {
 
     /// <summary>感知事件。</summary>
     public IReadOnlyList<PerceptionEvent> Events { get; init; } = [];
+
+    /// <summary>条件评估结果（DSG078；可选，旧源不填时为空）。</summary>
+    public IReadOnlyList<PerceptionEvaluation> Evaluations { get; init; } = [];
 
     /// <summary>源不可用（超时/异常）— 消费方必须按“未知”处理，不能当作零句柄。</summary>
     public bool Unavailable { get; init; }

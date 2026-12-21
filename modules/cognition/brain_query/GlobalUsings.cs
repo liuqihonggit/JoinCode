@@ -10,6 +10,7 @@ global using Core.Utils;
 global using Infrastructure.Diagnostics;
 global using Infrastructure.Pipeline;
 global using Infrastructure.Utils.IO;
+global using IO.FileSystem;
 global using Infrastructure.Utils.Text;
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Brain.Context;

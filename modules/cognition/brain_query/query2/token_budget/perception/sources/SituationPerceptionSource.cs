@@ -82,7 +82,10 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
                 AppendRuntimeSwitchIfNeeded(events);
             }
 
-            return Task.FromResult(new PerceptionSourceResult { Events = events });
+            return Task.FromResult(new PerceptionSourceResult {
+                Events = events,
+                Evaluations = wasFirst ? BuildEvaluations() : [],
+            });
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
@@ -90,6 +93,53 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
             return Task.FromResult(PerceptionSourceResult.UnavailableResult);
         }
     }
+
+    private IReadOnlyList<PerceptionEvaluation> BuildEvaluations() {
+        var subjectKey = _host.WorkingDirectory;
+        var intentStatus = _session.Unavailable ? PerceptionConditionStatus.Unknown : PerceptionConditionStatus.Met;
+        return [
+            new PerceptionEvaluation {
+                RuleId = PerceptionRuleIds.SituationIntent,
+                SubjectKey = subjectKey,
+                Status = intentStatus,
+                ReasonCode = _session.Intent.State.ToString().ToLowerInvariant(),
+                Eligible = !_session.Unavailable,
+            },
+            new PerceptionEvaluation {
+                RuleId = PerceptionRuleIds.SituationOs,
+                SubjectKey = subjectKey,
+                Status = StateStatus(_session.OsState == OsPerceptionState.Ready, _session.OsState == OsPerceptionState.Degraded),
+                ReasonCode = _session.OsState.ToString().ToLowerInvariant(),
+                Eligible = _session.OsState == OsPerceptionState.Ready,
+            },
+            new PerceptionEvaluation {
+                RuleId = PerceptionRuleIds.SituationProject,
+                SubjectKey = subjectKey,
+                Status = StateStatus(_session.ProjectState == ProjectPerceptionState.Ready, _session.ProjectState == ProjectPerceptionState.Degraded),
+                ReasonCode = _session.ProjectState.ToString().ToLowerInvariant(),
+                Eligible = _session.ProjectState == ProjectPerceptionState.Ready,
+            },
+            new PerceptionEvaluation {
+                RuleId = PerceptionRuleIds.SituationGit,
+                SubjectKey = subjectKey,
+                Status = StateStatus(_session.GitState == GitPerceptionState.Ready, _session.GitState == GitPerceptionState.Degraded),
+                ReasonCode = _session.GitState.ToString().ToLowerInvariant(),
+                Eligible = _session.GitState == GitPerceptionState.Ready,
+            },
+            new PerceptionEvaluation {
+                RuleId = PerceptionRuleIds.SituationEnvironmentSwitched,
+                SubjectKey = subjectKey,
+                Status = _session.Switch.HasChanges ? PerceptionConditionStatus.Met : PerceptionConditionStatus.NotMet,
+                ReasonCode = _session.Switch.HasChanges ? string.Join('+', _session.Switch.ChangedAspects) : "no-change",
+                Eligible = _session.Switch.HasChanges,
+            },
+        ];
+    }
+
+    private static PerceptionConditionStatus StateStatus(bool ready, bool degraded) =>
+        degraded ? PerceptionConditionStatus.Unknown
+        : ready ? PerceptionConditionStatus.Met
+        : PerceptionConditionStatus.NotMet;
 
     private void AppendRuntimeSwitchIfNeeded(List<PerceptionEvent> events) {
         if (_midQuerySwitchWarned) return;

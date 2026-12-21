@@ -44,6 +44,10 @@
 
   <ItemGroup>
     <EmbeddedResource Include="$(RepoRoot)resources/config/watchdog_notice_sinks.yml" LogicalName="JoinCode.Brain.Query.watchdog_notice_sinks.yml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/config/perception/providers.yaml" LogicalName="JoinCode.Brain.Query.perception.providers.yaml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/config/perception/options.yaml" LogicalName="JoinCode.Brain.Query.perception.options.yaml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/config/perception/rules.yaml" LogicalName="JoinCode.Brain.Query.perception.rules.yaml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/config/perception/experiments.yaml" LogicalName="JoinCode.Brain.Query.perception.experiments.yaml" />
   </ItemGroup>
 
   <ItemGroup>

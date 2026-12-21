@@ -5,7 +5,7 @@
 > 唯一数据源：`resources/profiles/base.yaml` + `resources/profiles/base/*.yaml`（ADR 0178 分片）。节点按 `priority` 升序排列，同优先级保持声明顺序；`/profile` 切换会重建 Query / Task / Stream / Preprocess 管道。
 > 派生 Profile（`headless` / `sdk` / `ci`）通过 `inherits` / `excludes` / `overrides` 在其上裁剪，见 `resources/profiles/*.yaml`。
 
-共 **31** 个消费点 / **274** 个节点声明。
+共 **31** 个消费点 / **275** 个节点声明。
 
 | 消费点 | 节点数 | 中间件链（priority） |
 |---|---:|---|
@@ -17,7 +17,7 @@
 | `chat-pipeline` | 14 | `stream-crash-snapshot-mw`(50) → `stream-rate-limit-mw`(100) → `chat-error-handling-mw`(150) → `chat-timing-mw`(200) → `token-budget-mw`(250) → `modality-validation-mw`(300) → `audit-log-mw`(350) → `transcript-persist-mw`(400) → `pre-chat-mw`(450) → `query-loop-mw`(500) → `loop-intervention-mw`(550) → `process-usage-mw`(600) → `cleanup-injections-mw`(650) → `save-context-mw`(700) |
 | `chatadmin-pipeline` | 3 | `crash-snapshot-mw`(50) → `session-admin-mw`(100) → `session-save-mw`(200) |
 | `chatinit-pipeline` | 5 | `crash-snapshot-mw`(50) → `context-load-mw`(100) → `cost-restore-mw`(200) → `config-change-start-mw`(300) → `session-start-hook-mw`(400) |
-| `cli-commands` | 20 | `schema`(100) → `config-print`(200) → `remote-control`(300) → `mcp-call`(400) → `mcp-list`(500) → `mcp-schema`(600) → `mcp-search`(700) → `mcp-serve`(800) → `slash-call`(900) → `slash-list`(1000) → `slash-schema`(1100) → `rg`(1200) → `gh`(1300) → `bridge-serve`(1400) → `tool`(1500) → `prompt`(1600) → `experience`(1700) → `probe`(1800) → `trace`(1900) → `inbox`(2000) |
+| `cli-commands` | 21 | `schema`(100) → `config-print`(200) → `remote-control`(300) → `mcp-call`(400) → `mcp-list`(500) → `mcp-schema`(600) → `mcp-search`(700) → `mcp-serve`(800) → `slash-call`(900) → `slash-list`(1000) → `slash-schema`(1100) → `rg`(1200) → `gh`(1300) → `bridge-serve`(1400) → `tool`(1500) → `prompt`(1600) → `experience`(1700) → `probe`(1800) → `trace`(1900) → `inbox`(2000) → `perception`(2100) |
 | `code-pipeline` | 7 | `crash-snapshot-mw`(50) → `code-timeout-mw`(100) → `code-cache-mw`(200) → `code-security-mw`(300) → `code-llm-mw`(400) → `code-sandbox-mw`(500) → `code-metrics-mw`(600) |
 | `command-dispatch` | 15 | `会话-command`(100) → `模型-command`(200) → `代码-command`(300) → `工具-command`(400) → `配置-command`(500) → `信息-command`(600) → `系统-command`(700) → `认证-command`(800) → `智能体-command`(900) → `任务-command`(1000) → `连接-command`(1100) → `平台-command`(1200) → `社交-command`(1300) → `法律-command`(1400) → `其他-command`(1500) |
 | `command-guard-chain` | 8 | `vpn-route-guard`(100) → `gh-timeout-guard`(200) → `gh-pr-body-guard`(300) → `heredoc-guard`(400) → `robocopy-mirror-guard`(500) → `cmd-indirect-call-guard`(600) → `drive-protection-guard`(700) → `git-commit-guard`(800) |

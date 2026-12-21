@@ -57,5 +57,5 @@
 - [x] 全量构建 0 警告 0 错误；`--dump-nodes` 出现 `PlatformGuardNode`、`platform-guard`、`reject-platform-path`，`retained-device`/`RetainedDeviceNode` 消失。
 - [x] 真机探针（Windows）：22/22 通过，覆盖 bash / write / delete_path 三通道及放行路径（详见 TASK335 §5）。
 - [x] 受影响测试项目：Guard.Hooks.Tests 701、Hands.ToolHandlers.Tests 851、Hands.Shell.Tests 551 全通过；Guard.Security.Tests 新增/相关过滤 300 通过（全量 1538/1539，唯一失败为既有的 CRLF 敏感测试，与本改动无关）。
-- [x] 平台护栏真机宿主测试 `PlatformGuardLiveHostTests`（真实宿主路由器选中本机护栏、本机高危拦截、安全路径放行、完整 BashDefense 链）+ CI job `platform-guard-live`（`ubuntu-24.04` / `macos-latest` 矩阵，packed 组件 + macOS 宿主 RID 覆盖）；本地 Windows 宿主过滤运行 143 项（141 通过 / 2 跳过：Linux、macOS 用例仅在对应 runner 执行），YAML 解析与本机构建 0 警告 0 错误。
-- [ ] macOS/Linux GitHub CI 实际执行结果（`Platform guard live (ubuntu-24.04)` / `Platform guard live (macos-latest)`）；本地尚未触发远端 CI，需首次 PR 运行确认（见 TASK335 §5.5、§6）。
+- [x] 平台护栏真机宿主测试 `PlatformGuardLiveHostTests`（真实宿主路由器选中本机护栏、本机高危拦截、安全路径放行、完整 BashDefense 链）+ CI job `platform-guard-live`（`ubuntu-24.04` / `macos-15-intel` 矩阵，超时 8 分钟，packed 组件 + macOS 宿主 RID 覆盖）；本地 Windows 宿主过滤运行 143 项（141 通过 / 2 跳过：Linux、macOS 用例仅在对应 runner 执行），YAML 解析与本机构建 0 警告 0 错误。
+- [ ] macOS/Linux GitHub CI 实际执行结果（`Platform guard live (ubuntu-24.04)` 已通过；macOS 改用 `macos-15-intel` 后待确认，见 TASK335 §5.5、§6）。

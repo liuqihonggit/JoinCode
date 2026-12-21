@@ -190,14 +190,16 @@ jobs:
   # 本机高危路径/命令必须拦截、安全路径必须放行。任一平台规则或路由在该 OS 失效 → CI 变红。
   # 与 guard 单测域的分工：单测在 ubuntu 跑全量（含 Linux 真机用例）；本 job 额外覆盖 macOS，
   # 并复用 build 产出的 packed 组件包，只编测试工程本身（约一次增量测试编译）。
+  # macOS 固定用 Intel x64 标签（macos-15-intel）：macos-latest 现为 macOS 26 Arm64，公共池容量紧张，
+  # 首次 PR 曾排队 15 分钟未分配到 runner 被取消；Linux 实际运行仅约 50s，故超时收紧到 8 分钟。
   platform-guard-live:
     name: Platform guard live (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest]
+        os: [ubuntu-24.04, macos-15-intel]
     steps:
       - name: Checkout
         if: ${{ inputs.docs_only != 'true' }}

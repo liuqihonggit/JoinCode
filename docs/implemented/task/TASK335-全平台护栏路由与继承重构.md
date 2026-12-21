@@ -62,7 +62,7 @@ modules/abstractions/guard/security/scanning/RetainedDeviceNames.cs       # 30 �
 | `PlatformGuardBase` 模板 + 三子类继承 | `BashDefenseService.CheckPlatformGuard` | ✅ | ✅ Guard.Security.Tests 过滤 300/300；bash 探针 13 项（11 拦截 + 2 放行） |
 | `platform_guard.yml` 规则 fail-closed 加载 | `PlatformGuardRules.Default` | ✅ | ✅ 规则测试 5 项；参数目录新增 3 项并通过门禁 |
 | Windows 保留名/设备命名空间/系统目录/ADS/尾点/盘符相对 | `platform-guard` 步骤 + `write`/`delete_path` | ✅ | ✅ 真机探针全部命中：`nul`/`nul.txt`/`CONOUT$`/`com¹`/`\\.\`/`\\?\GLOBALROOT`/`C:\Windows`/`D:\`/ADS/盘符相对 |
-| macOS/Linux 规则（原始块设备/proc 关键接口/系统目录/高危命令） | 同一 router（跨平台单测 + CI 真机宿主） | ✅ | ✅ 跨平台规则单测通过；已接入 CI `platform-guard-live`（ubuntu-24.04 / macos-latest）真机宿主测试，待首次 PR CI 运行确认（§5.5） |
+| macOS/Linux 规则（原始块设备/proc 关键接口/系统目录/高危命令） | 同一 router（跨平台单测 + CI 真机宿主） | ✅ | ✅ 跨平台规则单测通过；CI `platform-guard-live`（ubuntu-24.04 已通过 / macos-15-intel 待确认）真机宿主测试（§5.5） |
 | 旧 `retained-device` 退役 + 新节点接线 | profile / 组合清单 / 工厂 / `--dump-nodes` | ✅ | ✅ `--dump-nodes`: serviceCount=938, nodeCount=274；旧节点不存在 |
 | 写入防御链 `reject-platform-path` | `WriteDefenseService` 全部 11 个操作 | ✅ | ✅ Hands.ToolHandlers.Tests 851/851；真机 `write` 拦 ADS、放行普通文件 |
 | 结构化删除平台校验 | `DeletionPathPolicy` | ✅ | ✅ 真机 `delete_path` 拦 `C:\Windows\...` 并放行普通文件预览 |
@@ -173,16 +173,17 @@ details: platform=Windows, rule=protected-path
   - `LinuxHost/MacOsHost/WindowsHost_CurrentGuard_ShouldRouteTo...`：按 `OperatingSystem.Is*` 仅在对应宿主执行（`SkippableFact`）；断言 `PlatformOsInfo.Current`/`PlatformGuardRouter.Current` 选中本机护栏，验证本机受保护目录、原始设备、高危命令硬拦，同时验证安全路径与另一平台规则不误伤（如 Linux/macOS 下 `echo x >nul` 放行）。
   - `HostDefenseChain_ShouldRejectHostHazard_AndAllowSafeEcho`：用真实 `PlatformGuardRouter.Current` 跑完整 `BashDefenseService.ExecuteChainAsync`，验证本机高危被拦、普通 `echo` 放行。
 - **CI**：`.github/workflows/ci-unit-tests.yml` 新增 `platform-guard-live` job
-  - matrix：`ubuntu-24.04`、`macos-latest`，`fail-fast: false`；任一平台用例失败 → 该 job 变红。
+  - matrix：`ubuntu-24.04`、`macos-15-intel`（Intel x64），`fail-fast: false`，`timeout-minutes: 8`；任一平台用例失败 → 该 job 变红。
+  - 选型说明：`macos-latest` 当前指向 macOS 26 Arm64，公共 runner 池容量紧张；首次 PR 运行中 `unit-tests / Platform guard live (macos-latest)` 排队 15 分钟仍未分配到 runner 被系统取消（非代码失败）。改用 `macos-15-intel` 固定 x64 标签，避开 arm64 排队；Linux job 实测仅 50s，超时由 20 分钟收紧到 8 分钟。
   - 步骤：checkout → 复用 `./.github/actions/setup-test-env`（SDK、NuGet 缓存、下载 `nuget-packages` artifact、清理过期 JoinCode 组件包、本地 feed）→ 以 `-p:UsePackedComponents=true` 构建 `Guard.Security.Tests` → `dotnet test --no-build --no-restore --filter "FullyQualifiedName~PlatformGuard"`。
   - macOS 额外按 `uname -m` 传 `-p:RuntimeIdentifier=osx-arm64|osx-x64`（`Directory.Build.props` 在 Unix 默认 `linux-x64`，不覆盖会导致 testhost 无法在 macOS 启动）。
   - `docs_only=true` 时跳过全部步骤。
 - **本地可验证部分**：YAML 可解析（job 4 个步骤/矩阵 2 个 OS 校验通过）；本机 Windows 宿主过滤运行：总计 143 / 通过 141 / 跳过 2（Linux、macOS 宿主用例按设计跳过），其中包括新增真机用例 `RealUserHome...`、`WindowsHost...`、`HostDefenseChain...` 全部通过；`Guard.Security.Tests` 构建 0 警告 0 错误。
-- **待远端确认**：本地未推送分支、未触发 GitHub Actions；`Platform guard live (ubuntu-24.04)` 与 `Platform guard live (macos-latest)` 两个 check 的首次实际结果需在 PR 上确认，若 macOS 端 packed 组件/RID 还原有问题以该 job 日志为准修复。
+- **远端确认进展**：首次 PR CI 中 `unit-tests / Platform guard live (ubuntu-24.04)` 已通过（50s，跳过的 Linux 宿主用例在该 runner 上实际执行并通过）；`Platform guard live (macos-latest)` 因 arm64 runner 容量被取消后已切换 `macos-15-intel` 并收紧超时，待新一次运行确认。
 
 ## 6. 残余风险与未验证项
 
-- ⏳ macOS/Linux 真机宿主测试已接入 CI（`platform-guard-live`，ubuntu-24.04 / macos-latest），但本地尚未触发远端 CI：**首次 PR 必须确认两个平台 check 均为绿**；未绿之前不能把 macOS/Linux 视为已验收。CI 环境当前跑 xUnit + 完整防御链，不是 `jcc` 端到端探针；若需更贴近真机的 jcc `mcp_call` 验证，可在该 job 后续增加构建 jcc 并运行跨平台探针脚本的步骤。
+- ⏳ Linux 真机宿主已在 PR CI 通过；macOS 真机宿主测试已切换为 `macos-15-intel`（x64），等待 CI 实际通过后再视为验收完成。CI 环境当前跑 xUnit + 完整防御链，不是 `jcc` 端到端探针；若需更贴近真机的 jcc `mcp_call` 验证，可在该 job 后续增加构建 jcc 并运行跨平台探针脚本的步骤。
 - 受保护路径匹配采用词法归一（含 `..`、`~`、`%VAR%`），不做符号链接真实路径解析（realpath）；通过工作区内符号链接指向系统目录的绕过需由沙箱/真实路径解析层兜底。
 - 结构化工具 `write` 的 UNC 拒绝步骤先于平台路径步骤生效，因此 `\\.\...` 类路径在 `write` 通道会先报 UNC 拒绝（仍为阻断）；bash 通道按平台护栏文案报设备命名空间。
 - PowerShell/cmd 参数引号与转义的极端组合由通用扫描器覆盖常见形式，非完整 PowerShell AST 解析；PowerShell 专属检查仍由 `PsSecurityChecker` 与 `PowerShellDeletionGuard` 承担。

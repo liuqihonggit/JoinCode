@@ -75,7 +75,7 @@ jobs:
         shell: bash
         run: timeout 30 python3 non_deliverables_tools/scripts/Verify-Invariants.py --strict
 
-      # JCC-A 条例门禁（ADR 0240）：条文登记对账 + 落层洋葱模型 + 生产零锁 + 状态机登记。
+      # JCC-A 条例门禁（ADR 0241）：条文登记对账 + 落层洋葱模型 + 生产零锁 + 状态机登记。
       # 纯静态扫描（资源 YAML / csproj 图 / 源码），约 2s，无需编译产物；复用上一步的 PyYAML。
       - name: Verify JCC-A regulation
         if: ${{ inputs.docs_only != 'true' }}

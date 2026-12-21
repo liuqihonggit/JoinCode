@@ -1,5 +1,5 @@
 # JCC-A 条例条款登记册 — 条文与执法者对照的唯一真相
-# 条例正文: docs/implemented/adr/architecture/0240-jcca-project-style-regulation.md
+# 条例正文: docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md
 # 门禁: non_deliverables_tools/scripts/Verify-JccaRegulation.py --check-registry
 #
 # kind 语义:
@@ -17,7 +17,7 @@ schema_version: 1
 regulation:
   id: JCC-A
   title: JoinCode 项目风格总条例
-  adr: docs/implemented/adr/architecture/0240-jcca-project-style-regulation.md
+  adr: docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md
   effective: "2026-12-22"
 chapters:
   - id: 1

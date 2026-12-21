@@ -1,9 +1,10 @@
-# TASK336 JCC-A 条例制定与落地
+# TASK337 JCC-A 条例制定与落地
 
-> 🔗 决策：[ADR 0240](../adr/architecture/0240-jcca-project-style-regulation.md)（《JCC-A 条例》九章三十四条）
+> 🔗 决策：[ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md)（《JCC-A 条例》九章三十四条）
 
 - 状态：completed
 - 日期：2026-12-22
+- 编号：并行分支先占用 ADR 0240 与 TASK336，本条统一后移一号为 ADR 0241 / TASK337（引用已全部同步）
 
 ## 1. 目标
 
@@ -12,8 +13,8 @@
 ## 2. 交付物与接线
 
 ```
-docs/implemented/adr/architecture/0240-jcca-project-style-regulation.md  # 条例正文（九章三十四条 + 执法对照表）
-docs/implemented/task/TASK336-JCC-A条例制定与落地.md                     # 本台账
+docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md  # 条例正文（九章三十四条 + 执法对照表）
+docs/implemented/task/TASK337-JCC-A条例制定与落地.md                     # 本台账
 resources/jcca/regulation.yaml        # 条文 ↔ 执法者登记（唯一真相，供门禁对账）
 resources/jcca/layers.yaml            # 五层定义 + 归层规则 + 范围（唯一真相）
 resources/jcca/state_machines.yaml    # 17 个关键流程状态机登记
@@ -21,7 +22,7 @@ non_deliverables_tools/jcca/onion-baseline.txt  # 洋葱依赖存量基线 20 �
 non_deliverables_tools/scripts/Verify-JccaRegulation.py  # 条例执法门禁（5 项检查）
 .github/workflows/ci-architecture.yml # gate job 新增 Verify JCC-A regulation 步骤（timeout 30）
 AGENTS.md §0                          # 开工先读 JCC-A 条例（上位法）
-docs/README.md                        # 目录地图与场景索引加入 0240
+docs/README.md                        # 目录地图与场景索引加入 0241
 docs/reference/gates.md               # 由 Sync-OrgReferenceDocs.py 重新生成（41 → 42 个门禁）
 modules/abstractions/async_lock/mailbox/PriorityMailbox.cs  # SemaphoreSlim 唤醒改有界 Channel 唤醒令牌
 non_deliverables_tools/lock_gate/lock-primitive-baseline.txt # 收紧：28 文件 64 处 → 27 文件 63 处
@@ -44,7 +45,7 @@ non_deliverables_tools/lock_gate/lock-primitive-baseline.txt # 收紧：28 文�
 
 | 基建实现 | 消费点 | 已实现 | 已验收（真机记录） |
 |----------|--------|--------|--------------------|
-| 条例正文 ADR 0240（9 章 34 条） | AGENTS.md §0、docs/README.md 场景索引 | ✅ | ✅ `Verify-JccaRegulation.py --check-registry`：9 章 / 34 条双向一致，执法者全部存在 |
+| 条例正文 ADR 0241（9 章 34 条） | AGENTS.md §0、docs/README.md 场景索引 | ✅ | ✅ `Verify-JccaRegulation.py --check-registry`：9 章 / 34 条双向一致，执法者全部存在 |
 | `Verify-JccaRegulation.py` 五项检查 + CI 接入 | `ci-architecture.yml` gate job；本地命令行 | ✅ | ✅ 全量 `[OK]`；`docs/reference/gates.md` 重新生成并 `--check` 通过 |
 | 层模型 / 洋葱基线 | `resources/jcca/layers.yaml`、`onion-baseline.txt` | ✅ | ✅ 171 项目全部归层；基线 20 条；红→绿证据见 §5.1 |
 | 生产零锁 + PriorityMailbox 去信号量 | `modules/abstractions/async_lock/mailbox/PriorityMailbox.cs` | ✅ | ✅ 重建 jcc 0 警告 0 错误；`AsyncLock.Tests` 过滤 PriorityMailbox 22/22 通过；`--check-locks` 通过 |

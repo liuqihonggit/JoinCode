@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""JCC-A 条例门禁 — 条文对账 + 落层洋葱 + 生产零锁 + 状态机登记（ADR 0240）。
+"""JCC-A 条例门禁 — 条文对账 + 落层洋葱 + 生产零锁 + 状态机登记（ADR 0241）。
 
-JCC-A 条例（docs/implemented/adr/architecture/0240-jcca-project-style-regulation.md）
+JCC-A 条例（docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md）
 的执法入口。逐项校验：
 
   registry           — 条例正文的章/条与 resources/jcca/regulation.yaml 双向一致；

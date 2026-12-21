@@ -108,7 +108,7 @@ public static class DurationConfirmGuard {
         IReadOnlyDictionary<string, string> arguments,
         string? providedHash) {
         // 开关关闭 → 门卫整体 no-op（AGENTS §3.2-10）。key 与 JccFeatureFlag 枚举成员一致。
-        if (!FeatureFlagCatalog.GetBool("DurationConfirm")) return Pass();
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.DurationConfirm)) return Pass();
 
         if (string.IsNullOrWhiteSpace(toolKey)
             || arguments is null

@@ -210,7 +210,7 @@ public sealed class DeletionConfirmNode {
                     WarnBytes = _warnBytes,
                     MaxFiles = _maxDeleteFiles,
                     CautionBytes = _cautionBytes,
-                    ProtectSystemPaths = FeatureFlagCatalog.GetBool("DeletionProtectSystemPaths"),
+                    ProtectSystemPaths = FeatureFlagCatalog.GetBool(JccFeatureFlag.DeletionProtectSystemPaths),
                     Rules = DeletionGuardRules.Default,
                 });
                 if (gate.Verdict == DeletionGateVerdict.Block) {

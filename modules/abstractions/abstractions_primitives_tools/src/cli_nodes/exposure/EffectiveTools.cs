@@ -108,7 +108,7 @@ public sealed class EffectiveTools {
         if (!manifest.Profiles.TryGetValue(profileName, out var profile))
             throw new InvalidOperationException($"tool_exposure.yaml 未登记 profile '{profileName}'");
 
-        var useOverrides = overrideEnabled ?? FeatureFlagCatalog.GetBool("ToolExposureOverride");
+        var useOverrides = overrideEnabled ?? FeatureFlagCatalog.GetBool(JccFeatureFlag.ToolExposureOverride);
         var index = CliGroupIndex.LoadDefault();
         var baseRegistry = BaseToolRegistry.LoadDefault();
 

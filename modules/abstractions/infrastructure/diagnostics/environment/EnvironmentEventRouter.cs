@@ -27,7 +27,7 @@ public sealed class EnvironmentEventRouter {
         ArgumentNullException.ThrowIfNull(evt);
         EnvironmentEvent normalized;
         try {
-            if (!FeatureFlagCatalog.GetBool("EnvironmentInbox"))
+            if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.EnvironmentInbox))
                 return evt;
             var rule = _rules.Resolve(evt.Kind);
             if (!_rules.IsEnabled(rule)) {

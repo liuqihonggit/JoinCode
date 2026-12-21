@@ -38,7 +38,7 @@ public sealed class EnvironmentMonitor {
     /// <param name="scanOverlap">是否顺带执行节流的跨分支/worktree 重叠扫描（查询边界已有 fresh 探测时可关闭）。</param>
     public void Observe(string? workingDirectory = null, bool scanOverlap = true) {
         try {
-            if (!FeatureFlagCatalog.GetBool("EnvironmentInbox")) return;
+            if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.EnvironmentInbox)) return;
             var start = string.IsNullOrWhiteSpace(workingDirectory) ? _fs.GetCurrentDirectory() : workingDirectory;
             var root = GitRepoLocator.FindRoot(_fs, start);
             if (root is null) return;

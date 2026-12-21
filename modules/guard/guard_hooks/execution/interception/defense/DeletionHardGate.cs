@@ -74,7 +74,7 @@ public static class DeletionHardGate {
             WarnBytes = warnBytes,
             MaxFiles = maxFiles,
             CautionBytes = cautionBytes,
-            ProtectSystemPaths = FeatureFlagCatalog.GetBool("DeletionProtectSystemPaths"),
+            ProtectSystemPaths = FeatureFlagCatalog.GetBool(JccFeatureFlag.DeletionProtectSystemPaths),
             Rules = DeletionGuardRules.Default,
         };
 }

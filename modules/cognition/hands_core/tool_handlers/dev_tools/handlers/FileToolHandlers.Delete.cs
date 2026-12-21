@@ -139,7 +139,7 @@ public partial class FileToolHandlers {
     /// <summary>选择单文件执行策略 — 编译产物直删，普通数据按软删开关分流。</summary>
     private static DeletionExecutionState ResolveFileExecution(bool isBuildArtifact) {
         if (isBuildArtifact) return DeletionExecutionState.BuildArtifact;
-        return FeatureFlagCatalog.GetBool("DeletionSoftDelete")
+        return FeatureFlagCatalog.GetBool(JccFeatureFlag.DeletionSoftDelete)
             ? DeletionExecutionState.SoftDelete
             : DeletionExecutionState.Physical;
     }

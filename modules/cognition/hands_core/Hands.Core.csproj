@@ -27,8 +27,6 @@
 <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Plugins.Infrastructure" Version="$(JccComponentPackageVersion)" />
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/guard/guard/Guard.csproj" />
 <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Guard" Version="$(JccComponentPackageVersion)" />
-    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/scheduling/Scheduling.csproj" />
-<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Scheduling" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -5,6 +5,5 @@
 
 modules/cognition/hands_core/Hands.Core.csproj|modules/guard/guard/Guard.csproj|L1|L2
 modules/cognition/hands_core/Hands.Core.csproj|modules/plugins/plugins_infrastructure/Plugins.Infrastructure.csproj|L1|L3
-modules/cognition/hands_core/Hands.Core.csproj|modules/storage/scheduling/Scheduling.csproj|L1|L2
 modules/mcp/mcp/Mcp.csproj|modules/async_primitives/transport_impl/Transport.Impl.csproj|L2|L3
 modules/services/bridge/Bridge.csproj|modules/async_primitives/transport_impl/Transport.Impl.csproj|L2|L3

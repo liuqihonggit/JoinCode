@@ -21,6 +21,7 @@ global using Core.Security.Sandbox;
 global using Core.Security.Sandbox.Providers;
 global using Core.Security.Scanners;
 global using Core.Security.Services;
+global using Core.Security.Platform;
 global using Core.Utils;
 global using FluentAssertions;
 global using System.Collections.Immutable;

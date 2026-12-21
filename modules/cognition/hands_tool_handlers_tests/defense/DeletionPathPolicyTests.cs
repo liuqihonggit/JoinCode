@@ -72,4 +72,11 @@ public class DeletionPathPolicyTests {
 
         DeletionPathPolicy.Evaluate(path, projectRoot).Should().BeNull("项目根内的构建输出是合法删除目标");
     }
+
+    [Fact]
+    public void PlatformDevicePath_ShouldReject() {
+        var devicePath = OperatingSystem.IsWindows() ? @"\\.\JccProbeDevice" : "/dev/sda";
+
+        DeletionPathPolicy.Evaluate(devicePath).Should().NotBeNull("结构化删除也必须经平台护栏路由");
+    }
 }

@@ -17,7 +17,7 @@ namespace Core.Hooks.Execution.Interception.Defense;
 /// </summary>
 public sealed class BashDefenseService {
     private readonly DangerousCommandNode _dangerousCommandNode;
-    private readonly RetainedDeviceNode _retainedDeviceNode;
+    private readonly PlatformGuardNode _platformGuardNode;
     private readonly ArgvHashNode _argvHashNode;
     private readonly RedirectWhitelistNode _redirectWhitelistNode;
     private readonly StrictParseNode _strictParseNode;
@@ -35,7 +35,7 @@ public sealed class BashDefenseService {
     private static readonly string[] DefaultStepOrder = [
         "dangerous-command",
         "strict-parse",
-        "retained-device",
+        "platform-guard",
         "redirect-whitelist",
         "git-push-ci-guard",
         "deletion-confirm",
@@ -46,7 +46,7 @@ public sealed class BashDefenseService {
     /// 构造 Bash 防御服务
     /// </summary>
     /// <param name="dangerousCommandNode">危险命令检测 node</param>
-    /// <param name="retainedDeviceNode">保留设备名检测 node</param>
+    /// <param name="platformGuardNode">平台护栏 node（按运行平台路由 Windows/macOS/Linux 规则）</param>
     /// <param name="argvHashNode">argv hash 校验 node</param>
     /// <param name="redirectWhitelistNode">重定向白名单 node</param>
     /// <param name="strictParseNode">严格解析检测 node</param>
@@ -55,7 +55,7 @@ public sealed class BashDefenseService {
     /// <param name="profiles">Profile 管理器；顺序与开关的唯一来源，为 null 时用 <see cref="DefaultStepOrder"/></param>
     public BashDefenseService(
         DangerousCommandNode dangerousCommandNode,
-        RetainedDeviceNode retainedDeviceNode,
+        PlatformGuardNode platformGuardNode,
         ArgvHashNode argvHashNode,
         RedirectWhitelistNode redirectWhitelistNode,
         StrictParseNode strictParseNode,
@@ -63,7 +63,7 @@ public sealed class BashDefenseService {
         DeletionConfirmNode? deletionConfirmNode = null,
         JoinCode.Abstractions.Composition.IProfileManager? profiles = null) {
         _dangerousCommandNode = dangerousCommandNode ?? throw new ArgumentNullException(nameof(dangerousCommandNode));
-        _retainedDeviceNode = retainedDeviceNode ?? throw new ArgumentNullException(nameof(retainedDeviceNode));
+        _platformGuardNode = platformGuardNode ?? throw new ArgumentNullException(nameof(platformGuardNode));
         _argvHashNode = argvHashNode ?? throw new ArgumentNullException(nameof(argvHashNode));
         _redirectWhitelistNode = redirectWhitelistNode ?? throw new ArgumentNullException(nameof(redirectWhitelistNode));
         _strictParseNode = strictParseNode ?? throw new ArgumentNullException(nameof(strictParseNode));
@@ -73,7 +73,7 @@ public sealed class BashDefenseService {
         _stepById = new Dictionary<string, BashDefenseStepAsync>(StringComparer.Ordinal) {
             ["dangerous-command"] = CheckDangerousCommand,
             ["strict-parse"] = StrictParse,
-            ["retained-device"] = CheckRetainedDevice,
+            ["platform-guard"] = CheckPlatformGuard,
             ["redirect-whitelist"] = CheckRedirectWhitelist,
             ["git-push-ci-guard"] = CheckGitPushCiGuard,
             ["deletion-confirm"] = CheckDeletionConfirm,
@@ -222,25 +222,23 @@ public sealed class BashDefenseService {
     }
 
     /// <summary>
-    /// 保留设备名检测 — 委托 <see cref="RetainedDeviceNode"/>，检测到重定向到保留设备名构建拒绝诊断。
+    /// 平台护栏检测 — 委托 <see cref="PlatformGuardNode"/>，按当前平台路由到 Windows/macOS/Linux 护栏，
+    /// 检测保留设备名、设备命名空间、原始设备节点、关键系统文件、受保护目录根与高危命令模式。
     /// <para>
-    /// 拒绝消息封死替代路径（MTP 扰动纵深防御约束第5条）：
-    /// <list type="bullet">
-    /// <item>显式列出同类禁止写法（&gt;NUL / &gt;nul. / &gt;con）</item>
-    /// <item>提示疑似 MTP 扰动，建议丢弃当前命令完整重新生成</item>
-    /// <item>不在错误字符串上局部修补（约束第1条）</item>
-    /// </list>
+    /// 拒绝消息由平台护栏给出（保留设备名沿用 JCC9005 历史文案，其余统一 JCC9013），
+    /// 并封死替代路径 + 提示疑似 MTP 扰动完整重生成（MTP 扰动纵深防御约束第1/5条）。
     /// </para>
     /// </summary>
     /// <param name="ctx">Bash 防御上下文</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>拒绝诊断；通过时返回 null</returns>
-    public ValueTask<ToolResult?> CheckRetainedDevice(BashDefenseContext ctx, CancellationToken ct) {
-        var deviceName = _retainedDeviceNode.FindRetainedDevice(ctx.CurrentCommand);
-        if (deviceName is null)
+    public ValueTask<ToolResult?> CheckPlatformGuard(BashDefenseContext ctx, CancellationToken ct) {
+        var finding = _platformGuardNode.Evaluate(
+            new PlatformGuardContext(ctx.CurrentCommand, ctx.WorkingDirectory));
+        if (finding is null)
             return ValueTask.FromResult<ToolResult?>(null);
 
-        var diag = BuildRetainedDeviceRejectedDiagnostic(deviceName);
+        var diag = BuildPlatformGuardRejectedDiagnostic(finding);
         return ValueTask.FromResult<ToolResult?>(
             ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
     }
@@ -390,22 +388,20 @@ public sealed class BashDefenseService {
             "git push 被拦截：CI 正在运行。请等 CI 跑完或请求用户确认后再 push。");
 
     /// <summary>
-    /// 构建保留设备名拒绝诊断 — 封死替代路径 + 提示 MTP 扰动重生成。
+    /// 构建平台护栏拒绝诊断 — 保留设备名沿用 JCC9005，其余平台护栏统一 JCC9013。
     /// </summary>
-    /// <param name="deviceName">检测到的保留设备名</param>
+    /// <param name="finding">平台护栏命中结果</param>
     /// <returns>拒绝诊断</returns>
-    private static ToolDiagnostic BuildRetainedDeviceRejectedDiagnostic(string deviceName)
+    private static ToolDiagnostic BuildPlatformGuardRejectedDiagnostic(PlatformGuardFinding finding)
         => ToolDiagnostic.Create(
-            "JCC9005",
-            $"检测到重定向到 Windows 保留设备名 '{deviceName}' — 在 git bash 中会创建名为 '{deviceName}' 的文件，" +
-            $"常规命令难以删除。" +
-            $"\n\n✅ 推荐写法：> /dev/null（丢弃输出）或 touch {deviceName}（确需创建文件）" +
-            $"\n❌ 禁止尝试：>NUL / >nul. / >con / 先建后删 —— 全部会被拦截" +
-            $"\n⚠️ 疑似 MTP 扰动：建议丢弃当前命令，完整重新生成，不要在错误字符串上局部修补",
-            "设备名", deviceName,
-            "请改用 > /dev/null 丢弃输出，或使用 touch 创建文件。" +
-            "禁止尝试 >NUL / >nul. / >con 等变体，全部会被拦截。" +
-            "疑似 MTP 扰动时建议完整重新生成命令。");
+            finding.DiagnosticCode,
+            finding.Message,
+            [
+                new DiagnosticDetail("Platform", finding.Platform.ToDisplayName()),
+                new DiagnosticDetail("Rule", finding.RuleId),
+                new DiagnosticDetail("Matched", finding.Matched),
+            ],
+            finding.Suggestions.ToArray());
 
     /// <summary>
     /// 构建第一轮拒绝诊断 — 要求再次输入并回显 argv hash。

@@ -415,7 +415,7 @@ public class DeletionConfirmNodeTests {
         var dangerous = new DangerousCommandNode(new Core.Security.DangerClassification.CommandDangerClassifier());
         var deletionNode = CreateNode();
         var service = new BashDefenseService(
-            dangerous, new RetainedDeviceNode(), _argvHash,
+            dangerous, new PlatformGuardNode(), _argvHash,
             new RedirectWhitelistNode(), new StrictParseNode(),
             new GitPushCiGuardNode(new NoOpCiChecker()), deletionNode);
 

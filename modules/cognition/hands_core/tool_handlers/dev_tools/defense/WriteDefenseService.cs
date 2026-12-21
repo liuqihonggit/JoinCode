@@ -15,6 +15,7 @@ public sealed class WriteDefenseService {
 
     private static readonly string[] DefaultStepOrder = [
         "reject-unc-path",
+        "reject-platform-path",
         "reject-notebook-edit",
         "reject-identical-strings",
         "resolve-sandbox",
@@ -33,6 +34,7 @@ public sealed class WriteDefenseService {
     private readonly SandboxGuardNode _sandboxNode;
     private readonly FileStateGuardNode _stateNode;
     private readonly FormatValidatorNode _validatorNode;
+    private readonly PlatformGuardNode _platformGuardNode;
     private readonly ITelemetryService? _telemetryService;
     private readonly Dictionary<string, StepEntry> _stepById;
     private readonly StepEntry[] _orderedSteps;
@@ -49,6 +51,7 @@ public sealed class WriteDefenseService {
     /// <param name="validatorNode">格式校验 node</param>
     /// <param name="telemetryService">可选遥测服务</param>
     /// <param name="profiles">Profile 管理器；顺序唯一来源，为 null 时用默认顺序（单测/旧装配兼容）</param>
+    /// <param name="platformGuardNode">平台护栏 node；null 时按当前运行平台路由（单测/旧装配兼容）</param>
     public WriteDefenseService(
         SecretGuardNode secretGuard,
         FileBackupNode backupNode,
@@ -57,17 +60,20 @@ public sealed class WriteDefenseService {
         FileStateGuardNode stateNode,
         FormatValidatorNode validatorNode,
         ITelemetryService? telemetryService = null,
-        JoinCode.Abstractions.Composition.IProfileManager? profiles = null) {
+        JoinCode.Abstractions.Composition.IProfileManager? profiles = null,
+        PlatformGuardNode? platformGuardNode = null) {
         _secretGuard = secretGuard ?? throw new ArgumentNullException(nameof(secretGuard));
         _backupNode = backupNode ?? throw new ArgumentNullException(nameof(backupNode));
         _notifyNode = notifyNode ?? throw new ArgumentNullException(nameof(notifyNode));
         _sandboxNode = sandboxNode ?? throw new ArgumentNullException(nameof(sandboxNode));
         _stateNode = stateNode ?? throw new ArgumentNullException(nameof(stateNode));
         _validatorNode = validatorNode ?? throw new ArgumentNullException(nameof(validatorNode));
+        _platformGuardNode = platformGuardNode ?? new PlatformGuardNode();
         _telemetryService = telemetryService;
 
         _stepById = new Dictionary<string, StepEntry>(StringComparer.Ordinal) {
             ["reject-unc-path"] = new("reject-unc-path", RejectUncPath),
+            ["reject-platform-path"] = new("reject-platform-path", RejectPlatformPath),
             ["reject-notebook-edit"] = new("reject-notebook-edit", RejectNotebookEdit),
             ["reject-identical-strings"] = new("reject-identical-strings", RejectIdenticalStrings),
             ["resolve-sandbox"] = new("resolve-sandbox", ResolveSandboxAsync),
@@ -249,6 +255,31 @@ public sealed class WriteDefenseService {
             return ValueTask.FromResult<ToolResult?>(null);
 
         var diag = BuildUncPathWriteRejectedDiagnostic();
+        return ValueTask.FromResult<ToolResult?>(
+            ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
+    }
+
+    /// <summary>
+    /// 平台路径护栏 — 委托 <see cref="PlatformGuardNode"/>，按运行平台拒绝设备命名空间/保留设备名/原始设备/受保护系统路径。
+    /// <para>只用于结构化写入/编辑/删除目标路径（如 \\.\PhysicalDrive0、nul、/dev/sda、C:\Windows\...）。</para>
+    /// </summary>
+    /// <param name="ctx">写入防御上下文</param>
+    /// <param name="ct">取消令牌</param>
+    /// <returns>拒绝诊断；通过时返回 null</returns>
+    public ValueTask<ToolResult?> RejectPlatformPath(WriteDefenseContext ctx, CancellationToken ct) {
+        var finding = _platformGuardNode.EvaluatePath(ctx.OriginalPath);
+        if (finding is null)
+            return ValueTask.FromResult<ToolResult?>(null);
+
+        var diag = ToolDiagnostic.Create(
+            finding.DiagnosticCode,
+            finding.Message,
+            [
+                new DiagnosticDetail("filePath", ctx.OriginalPath),
+                new DiagnosticDetail("platform", finding.Platform.ToDisplayName()),
+                new DiagnosticDetail("rule", finding.RuleId),
+            ],
+            finding.Suggestions.ToArray());
         return ValueTask.FromResult<ToolResult?>(
             ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
     }

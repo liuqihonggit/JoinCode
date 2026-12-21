@@ -78,6 +78,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/clm_allowed_types.yml" LogicalName="JoinCode.Guard.clm_allowed_types.yml" />
     <!-- 路径验证规则（逃逸片段/危险前缀） — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/path_validation.yml" LogicalName="JoinCode.Guard.path_validation.yml" />
+    <!-- 平台护栏规则（Windows/macOS/Linux 设备符号/受保护路径/高危命令） — 运行时只读，改 yml 不需要改代码（ADR 0237） -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/platform_guard.yml" LogicalName="JoinCode.Guard.platform_guard.yml" />
     <!-- LLM 自动模式分类规则（命令分隔符/摘要字段） — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/llm_auto_mode.yml" LogicalName="JoinCode.Guard.llm_auto_mode.yml" />
     <!-- 删除主管审核规范（审核清单/编译产物与 shell 策略） — guard 运行时只读，改 yml 不需要改代码 -->

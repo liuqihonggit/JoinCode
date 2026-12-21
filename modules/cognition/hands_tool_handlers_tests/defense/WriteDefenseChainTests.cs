@@ -44,33 +44,57 @@ public class WriteDefenseChainTests {
         var service = CreateService();
 
         Assert.Equal(
-            ["reject-unc-path", "resolve-sandbox", "check-team-mem-secrets", "require-read-before-write", "guard-stale-write", "backup-before-write"],
+            ["reject-unc-path", "reject-platform-path", "resolve-sandbox", "check-team-mem-secrets", "require-read-before-write", "guard-stale-write", "backup-before-write"],
             service.GetChainStepIds(WriteDefenseOperation.FileWrite));
         Assert.Equal(
             [
-                "reject-unc-path", "reject-notebook-edit", "reject-identical-strings", "resolve-sandbox",
+                "reject-unc-path", "reject-platform-path", "reject-notebook-edit", "reject-identical-strings", "resolve-sandbox",
                 "check-team-mem-secrets", "validate-settings-edit", "validate-keyword-sections-edit",
                 "validate-doctor-agent-edit", "require-read-before-write", "guard-stale-write", "backup-before-write"
             ],
             service.GetChainStepIds(WriteDefenseOperation.FileEdit));
         Assert.Equal(
-            ["reject-unc-path", "reject-notebook-edit", "resolve-sandbox", "require-read-before-write", "guard-stale-write", "backup-before-write"],
+            ["reject-unc-path", "reject-platform-path", "reject-notebook-edit", "resolve-sandbox", "require-read-before-write", "guard-stale-write", "backup-before-write"],
             service.GetChainStepIds(WriteDefenseOperation.FileDeleteLines));
         Assert.Equal(
-            ["reject-unc-path", "reject-notebook-edit", "resolve-sandbox", "check-team-mem-secrets", "require-read-before-write", "guard-stale-write", "backup-before-write"],
+            ["reject-unc-path", "reject-platform-path", "reject-notebook-edit", "resolve-sandbox", "check-team-mem-secrets", "require-read-before-write", "guard-stale-write", "backup-before-write"],
             service.GetChainStepIds(WriteDefenseOperation.FileBatchEdit));
         Assert.Equal(
-            ["reject-unc-path", "resolve-sandbox"],
+            ["reject-unc-path", "reject-platform-path", "resolve-sandbox"],
             service.GetChainStepIds(WriteDefenseOperation.FileDelete));
         Assert.Equal(
-            ["backup-before-write"],
+            ["reject-platform-path", "backup-before-write"],
             service.GetChainStepIds(WriteDefenseOperation.FileDeleteBackup));
         Assert.Equal(
-            ["check-team-mem-secrets", "backup-before-write"],
+            ["reject-platform-path", "check-team-mem-secrets", "backup-before-write"],
             service.GetChainStepIds(WriteDefenseOperation.SkillFileReplace));
         Assert.Equal(
-            ["backup-before-write"],
+            ["reject-platform-path", "backup-before-write"],
             service.GetChainStepIds(WriteDefenseOperation.SkillFileDelete));
+    }
+
+    [Fact]
+    public async Task Service_RejectPlatformPath_ShouldBlockDevicePath_AndAllowNormalFile() {
+        var service = CreateService();
+        var devicePath = OperatingSystem.IsWindows() ? @"\\.\JccProbeDevice" : "/dev/sda";
+        var deviceCtx = new WriteDefenseContext {
+            OriginalPath = devicePath,
+            ResolvedPath = devicePath,
+            Operation = FileOperationType.Write,
+            OperationLabel = "writing",
+        };
+
+        var rejection = await service.RejectPlatformPath(deviceCtx, CancellationToken.None);
+
+        Assert.NotNull(rejection);
+        var normalPath = Path.Combine(Path.GetTempPath(), "jcc-platform-guard-ok.txt");
+        var normalCtx = new WriteDefenseContext {
+            OriginalPath = normalPath,
+            ResolvedPath = normalPath,
+            Operation = FileOperationType.Write,
+            OperationLabel = "writing",
+        };
+        Assert.Null(await service.RejectPlatformPath(normalCtx, CancellationToken.None));
     }
 
     [Fact]

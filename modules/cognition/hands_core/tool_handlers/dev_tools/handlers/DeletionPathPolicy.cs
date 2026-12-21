@@ -10,10 +10,13 @@ internal static class DeletionPathPolicy {
     /// <param name="path">已解析的绝对路径。</param>
     /// <param name="projectRoot">项目根（保留参数兼容；编译产物豁免统一由删后硬闸策略链判定）。</param>
     /// <returns>拒绝原因；放行返回 null。</returns>
-    internal static string? Evaluate(string path, string? projectRoot = null) =>
-        DeletionProtectedPathEvaluator.Evaluate(
+    internal static string? Evaluate(string path, string? projectRoot = null) {
+        var platformFinding = PlatformGuardRouter.EvaluatePath(path);
+        if (platformFinding is not null) return platformFinding.Message;
+        return DeletionProtectedPathEvaluator.Evaluate(
             path,
             DeletionGuardRules.Default,
             protectSystemPaths: FeatureFlagCatalog.GetBool("DeletionProtectSystemPaths"),
             exemptSystemTemp: true);
+    }
 }

@@ -48,7 +48,7 @@ consumers:
         priority: 600
       - id: strict-parse
         priority: 500
-      - id: retained-device
+      - id: platform-guard
         priority: 400
       - id: redirect-whitelist
         priority: 300
@@ -67,6 +67,8 @@ consumers:
     nodes:
       - id: reject-unc-path
         priority: 1100
+      - id: reject-platform-path
+        priority: 1050
       - id: reject-notebook-edit
         priority: 1000
       - id: reject-identical-strings

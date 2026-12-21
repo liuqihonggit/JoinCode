@@ -263,10 +263,10 @@ internal sealed class BashStrictParseStepNodeFactory : BashDefenseStepNodeFactor
     public BashStrictParseStepNodeFactory() : base("strict-parse") { }
 }
 
-/// <summary>节点 <c>bash-defense-chain:retained-device</c> 的工厂。</summary>
-internal sealed class BashRetainedDeviceStepNodeFactory : BashDefenseStepNodeFactory {
-    /// <summary>绑定 retained-device 步骤。</summary>
-    public BashRetainedDeviceStepNodeFactory() : base("retained-device") { }
+/// <summary>节点 <c>bash-defense-chain:platform-guard</c> 的工厂。</summary>
+internal sealed class BashPlatformGuardStepNodeFactory : BashDefenseStepNodeFactory {
+    /// <summary>绑定 platform-guard 步骤。</summary>
+    public BashPlatformGuardStepNodeFactory() : base("platform-guard") { }
 }
 
 /// <summary>节点 <c>bash-defense-chain:redirect-whitelist</c> 的工厂。</summary>
@@ -315,6 +315,12 @@ internal abstract class WriteDefenseStepNodeFactory : global::JoinCode.Abstracti
 internal sealed class WriteRejectUncPathStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 reject-unc-path 步骤。</summary>
     public WriteRejectUncPathStepNodeFactory() : base("reject-unc-path") { }
+}
+
+/// <summary>节点 <c>write-defense-chain:reject-platform-path</c> 的工厂。</summary>
+internal sealed class WriteRejectPlatformPathStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 reject-platform-path 步骤。</summary>
+    public WriteRejectPlatformPathStepNodeFactory() : base("reject-platform-path") { }
 }
 
 /// <summary>节点 <c>write-defense-chain:reject-notebook-edit</c> 的工厂。</summary>

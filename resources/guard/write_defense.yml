@@ -6,6 +6,7 @@ operations:
   file-write:
     steps:
       - reject-unc-path
+      - reject-platform-path
       - resolve-sandbox
       - check-team-mem-secrets
       - require-read-before-write
@@ -14,6 +15,7 @@ operations:
   file-edit:
     steps:
       - reject-unc-path
+      - reject-platform-path
       - reject-notebook-edit
       - reject-identical-strings
       - resolve-sandbox
@@ -27,6 +29,7 @@ operations:
   file-edit-regex:
     steps:
       - reject-unc-path
+      - reject-platform-path
       - reject-notebook-edit
       - resolve-sandbox
       - check-team-mem-secrets
@@ -36,6 +39,7 @@ operations:
   file-insert-lines:
     steps:
       - reject-unc-path
+      - reject-platform-path
       - reject-notebook-edit
       - resolve-sandbox
       - check-team-mem-secrets
@@ -45,6 +49,7 @@ operations:
   file-delete-lines:
     steps:
       - reject-unc-path
+      - reject-platform-path
       - reject-notebook-edit
       - resolve-sandbox
       - require-read-before-write
@@ -53,6 +58,7 @@ operations:
   file-batch-edit:
     steps:
       - reject-unc-path
+      - reject-platform-path
       - reject-notebook-edit
       - resolve-sandbox
       - check-team-mem-secrets
@@ -62,6 +68,7 @@ operations:
   file-patch:
     steps:
       - reject-unc-path
+      - reject-platform-path
       - resolve-sandbox
       - check-team-mem-secrets
       - require-read-before-write
@@ -70,14 +77,18 @@ operations:
   file-delete:
     steps:
       - reject-unc-path
+      - reject-platform-path
       - resolve-sandbox
   file-delete-backup:
     steps:
+      - reject-platform-path
       - backup-before-write
   skill-file-replace:
     steps:
+      - reject-platform-path
       - check-team-mem-secrets
       - backup-before-write
   skill-file-delete:
     steps:
+      - reject-platform-path
       - backup-before-write

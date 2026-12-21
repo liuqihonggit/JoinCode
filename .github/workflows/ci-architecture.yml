@@ -63,7 +63,13 @@ jobs:
         run: timeout 30 python3 non_deliverables_tools/scripts/Verify-AnalyzerGuidance.py --strict
 
       # 不变量登记册校验（ADR 0235）：active 不变量必须有可执行断言。
-      # PyYAML 在 CI 已可用（ci-unit-tests.yml 的 Verify-Capabilities 同依赖），约 2s。
+      # runner 默认不带 PyYAML（与 ci-unit-tests.yml 的 Verify-Capabilities 同理），
+      # 该 job 必须自行安装；环境不跨 job 共享，约 2s。
+      - name: Install PyYAML for invariant registry gate
+        if: ${{ inputs.docs_only != 'true' }}
+        shell: bash
+        run: python3 -m pip install --disable-pip-version-check --quiet pyyaml
+
       - name: Verify invariant registry
         if: ${{ inputs.docs_only != 'true' }}
         shell: bash

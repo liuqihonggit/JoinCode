@@ -82,7 +82,11 @@ dotnet test Transport.Impl.Tests.csproj --filter "FullyQualifiedName~BoundedUUID
 
 ### 5.5 CI 接线
 
-`ci-architecture.yml` 新增 `Verify invariant registry` step（`timeout 30 python3 ... --strict`），门禁用 PyYAML 已由 `ci-unit-tests.yml` 的 `Verify-Capabilities` 证明可用。重跑 `Sync-OrgReferenceDocs.py` 后 `gates.md` 第 28 行收录该门禁，`--check` 一致性校验 PASS。
+`ci-architecture.yml` 新增 `Verify invariant registry` step（`timeout 30 python3 ... --strict`）与配套的 PyYAML 安装 step。
+
+**踩坑（创建 PR 前自查抓到）**：最初以为「`ci-unit-tests.yml` 的 `Verify-Capabilities` 已用 PyYAML，所以 CI 环境有」——错。那是**另一个 job**，环境不跨 job 共享；`ci-unit-tests.yml` 里恰好有显式 `pip install pyyaml`，注释也写明「runner 默认环境不带该包」。若直接推 PR，新门禁会在 `import yaml` 阶段红 PR。已在同 job 补 `python3 -m pip install --disable-pip-version-check --quiet pyyaml`。教训：**CI 依赖要按 job 核，不能按仓库核**。
+
+重跑 `Sync-OrgReferenceDocs.py` 后 `gates.md` 第 28 行收录该门禁，`--check` 一致性校验 PASS。
 
 ## 6. 未验证路径
 

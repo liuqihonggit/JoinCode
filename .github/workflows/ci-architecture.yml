@@ -89,7 +89,7 @@ jobs:
         shell: bash
         run: timeout 30 python3 non_deliverables_tools/scripts/Verify-DocMetadata.py
 
-      # DSG077 感知目录门禁：providers/options/rules/experiments YAML、强类型 key 常量、内嵌资源与工厂入口一致。
+      # DSG078 感知目录门禁：providers/options/rules/experiments YAML、强类型 key 常量、内嵌资源与工厂入口一致。
       # 纯静态扫描，约 1s；复用前面安装的 PyYAML。
       - name: Verify perception catalog
         if: ${{ inputs.docs_only != 'true' }}

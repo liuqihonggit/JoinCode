@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DSG077 感知目录门禁 — 校验 YAML 目录、强类型常量、内嵌资源与工厂入口一致。
+"""DSG078 感知目录门禁 — 校验 YAML 目录、强类型常量、内嵌资源与工厂入口一致。
 
 检查：
   yaml-schema    — providers/options/rules/experiments YAML 版本、唯一 ID、引用完整性；

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DSG077 感知推荐/决策/执行/实验真机验收（本地 SSE mock + 真实 jcc.exe）。
+"""DSG078 感知推荐/决策/执行/实验真机验收（本地 SSE mock + 真实 jcc.exe）。
 
 用法:
   python non_deliverables_tools/scripts/Verify-PerceptionDecisionFlow.py
@@ -242,7 +242,7 @@ def _write_evidence(path: Path, data: object) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="DSG077 感知推荐/决策/执行/实验真机验收")
+    parser = argparse.ArgumentParser(description="DSG078 感知推荐/决策/执行/实验真机验收")
     parser.add_argument("--jcc", default=str(DEFAULT_JCC), help="jcc.exe 绝对路径")
     parser.add_argument("--workdir", default="", help="证据目录（默认 .xxx/e2e/perception-flow-<ts>）")
     parser.add_argument("--timeout", type=int, default=180, help="单次 jcc 超时秒数")

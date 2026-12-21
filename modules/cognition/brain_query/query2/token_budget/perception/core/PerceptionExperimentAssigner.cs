@@ -1,7 +1,7 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 感知实验分流与选项应用（DSG077）— 纯函数确定性哈希，单位 sessionId；
+/// 感知实验分流与选项应用（DSG078）— 纯函数确定性哈希，单位 sessionId；
 /// 同一会话跨查询/跨电脑命中同一变体，不依赖本机状态。
 /// </summary>
 internal static class PerceptionExperimentAssigner {

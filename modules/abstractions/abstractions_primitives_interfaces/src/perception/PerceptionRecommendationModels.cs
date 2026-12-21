@@ -1,6 +1,6 @@
 namespace JoinCode.Abstractions.Interfaces;
 
-/// <summary>感知推荐选项风险级别（DSG077）— 只用于标注与呈现，不替代主机安全守卫。</summary>
+/// <summary>感知推荐选项风险级别（DSG078）— 只用于标注与呈现，不替代主机安全守卫。</summary>
 public enum PerceptionOptionRisk {
     /// <summary>只读检查，无副作用。</summary>
     ReadOnly,
@@ -12,7 +12,7 @@ public enum PerceptionOptionRisk {
     HighRisk,
 }
 
-/// <summary>一条感知推荐的可选动作（DSG077）。</summary>
+/// <summary>一条感知推荐的可选动作（DSG078）。</summary>
 /// <param name="OptionId">稳定选项标记（目录 key，例如 <c>inspect_diff</c>）。</param>
 /// <param name="Label">面向模型的短标签。</param>
 /// <param name="Description">补充说明。</param>
@@ -23,7 +23,7 @@ public sealed record PerceptionOption(
     string Description = "",
     PerceptionOptionRisk Risk = PerceptionOptionRisk.ReadOnly);
 
-/// <summary>结构化感知推荐（DSG077）— 带稳定标记、证据摘要与若干选项；AI 可选择、拒绝或忽略。</summary>
+/// <summary>结构化感知推荐（DSG078）— 带稳定标记、证据摘要与若干选项；AI 可选择、拒绝或忽略。</summary>
 public sealed record PerceptionRecommendation {
     /// <summary>推荐稳定标记（注入与决策回填关联键）。</summary>
     public required string RecommendationId { get; init; }
@@ -59,7 +59,7 @@ public sealed record PerceptionRecommendation {
     public string? ExperimentVariant { get; init; }
 }
 
-/// <summary>感知决策归类（DSG077）— 系统必须得到可归类结果，AI 不必服从推荐。</summary>
+/// <summary>感知决策归类（DSG078）— 系统必须得到可归类结果，AI 不必服从推荐。</summary>
 public enum PerceptionDecisionKind {
     /// <summary>选择了推荐中的某个选项。</summary>
     Chosen,
@@ -80,7 +80,7 @@ public enum PerceptionDecisionKind {
     Invalid,
 }
 
-/// <summary>台账事件类型（DSG077）— 所有感知记录的唯一事件标记。</summary>
+/// <summary>台账事件类型（DSG078）— 所有感知记录的唯一事件标记。</summary>
 public enum PerceptionLedgerEventType {
     /// <summary>条件评估（是否达标、是否具备推荐资格）。</summary>
     Evaluation,
@@ -101,7 +101,7 @@ public enum PerceptionLedgerEventType {
     Exposure,
 }
 
-/// <summary>感知台账统一记录（append-only JSONL，AOT 友好扁平结构；DSG077）。</summary>
+/// <summary>感知台账统一记录（append-only JSONL，AOT 友好扁平结构；DSG078）。</summary>
 public sealed record PerceptionLedgerEntry {
     /// <summary>schema 版本。</summary>
     [JsonPropertyName("schema")] public string Schema { get; init; } = "1";
@@ -186,7 +186,7 @@ public static class PerceptionLedgerWire {
     };
 }
 
-/// <summary>感知台账写入契约（DSG077）— 写入失败不得阻断主任务，由实现降级并告警。</summary>
+/// <summary>感知台账写入契约（DSG078）— 写入失败不得阻断主任务，由实现降级并告警。</summary>
 public interface IPerceptionLedger {
     /// <summary>追加一条台账记录。</summary>
     /// <param name="entry">记录内容。</param>

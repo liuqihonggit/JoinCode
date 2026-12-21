@@ -1,4 +1,4 @@
-# DSG077 感知 A/B 实验目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
+# DSG078 感知 A/B 实验目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
 # 分流单位 = sessionId；哈希 = sha256(experimentId:version:sessionId:salt) % totalWeight。
 # optionOrder 必须是规则 options 的完整排列（不能增删选项），未声明时沿用 rules.yaml 顺序。
 version: 1

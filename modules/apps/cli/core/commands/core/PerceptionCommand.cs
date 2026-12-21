@@ -1,7 +1,7 @@
 namespace JoinCode.CliCommands;
 
 /// <summary>
-/// perception — 感知 A/B 实验报表（DSG077）。
+/// perception — 感知 A/B 实验报表（DSG078）。
 /// <para>从感知台账聚合指定实验的分组/曝光/决策/执行指标，默认 JSON，<c>--format text</c> 输出紧凑文本。</para>
 /// </summary>
 internal static class PerceptionCommand {

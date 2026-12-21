@@ -19,13 +19,13 @@ public enum JccFeatureFlag {
     /// <summary>显式流程感知面：意图/OS/项目/Git/会话环境切换状态机（<c>JCC_SITUATION_PERCEPTION</c>，未设置=启用；ADR 0237）。</summary>
     SituationPerception,
 
-    /// <summary>结构化感知推荐与决策协议（<c>JCC_PERCEPTION_RECOMMENDATIONS</c>，未设置=关闭；DSG077 试点期开关）。</summary>
+    /// <summary>结构化感知推荐与决策协议（<c>JCC_PERCEPTION_RECOMMENDATIONS</c>，未设置=关闭；DSG078 试点期开关）。</summary>
     PerceptionRecommendations,
 
-    /// <summary>感知台账：评估/投递/决策/执行 JSONL 记录（<c>JCC_PERCEPTION_LEDGER</c>，未设置=启用；DSG077）。</summary>
+    /// <summary>感知台账：评估/投递/决策/执行 JSONL 记录（<c>JCC_PERCEPTION_LEDGER</c>，未设置=启用；DSG078）。</summary>
     PerceptionLedger,
 
-    /// <summary>感知 A/B 实验分流与曝光（<c>JCC_PERCEPTION_EXPERIMENTS</c>，未设置=关闭；DSG077）。</summary>
+    /// <summary>感知 A/B 实验分流与曝光（<c>JCC_PERCEPTION_EXPERIMENTS</c>，未设置=关闭；DSG078）。</summary>
     PerceptionExperiments,
 
     /// <summary>D-ToT 确定性前置检查（<c>JCC_DTOT</c>，未设置=启用）。</summary>

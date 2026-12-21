@@ -1,6 +1,6 @@
 namespace Core.Tests.Query.Perception;
 
-/// <summary>感知 A/B 实验分流、选项应用与报表（DSG077）。</summary>
+/// <summary>感知 A/B 实验分流、选项应用与报表（DSG078）。</summary>
 public sealed class PerceptionExperimentTests {
     [Fact]
     public void Assign_IsDeterministic_AndProducesBothVariantsAcrossSessions() {

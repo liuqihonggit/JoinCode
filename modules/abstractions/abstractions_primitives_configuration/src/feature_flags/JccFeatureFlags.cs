@@ -16,13 +16,13 @@ public static class JccFeatureFlags {
     /// <summary>显式流程感知面启用（ADR 0237；关闭不探测不注入）。</summary>
     public static bool SituationPerceptionEnabled => IsEnabled(JccFeatureFlag.SituationPerception);
 
-    /// <summary>结构化感知推荐与 PERCEPTION_DECISION 协议启用（DSG077；试点期默认关闭）。</summary>
+    /// <summary>结构化感知推荐与 PERCEPTION_DECISION 协议启用（DSG078；试点期默认关闭）。</summary>
     public static bool PerceptionRecommendationsEnabled => IsEnabled(JccFeatureFlag.PerceptionRecommendations);
 
-    /// <summary>感知台账写入启用（DSG077；关闭不写 JSONL，写入失败只告警不阻断）。</summary>
+    /// <summary>感知台账写入启用（DSG078；关闭不写 JSONL，写入失败只告警不阻断）。</summary>
     public static bool PerceptionLedgerEnabled => IsEnabled(JccFeatureFlag.PerceptionLedger);
 
-    /// <summary>感知 A/B 实验分流启用（DSG077；关闭不做随机化、不改推荐策略）。</summary>
+    /// <summary>感知 A/B 实验分流启用（DSG078；关闭不做随机化、不改推荐策略）。</summary>
     public static bool PerceptionExperimentsEnabled => IsEnabled(JccFeatureFlag.PerceptionExperiments);
 
     /// <summary>D-ToT 前置检查启用。</summary>

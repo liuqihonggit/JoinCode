@@ -1,12 +1,15 @@
-# DSG077 — 感知推荐、决策记录与 A/B 实验设计（提案）
+# DSG078 — 感知推荐、决策记录与 A/B 实验设计
 
-- 状态：implemented（2026-12-22 已由 [TASK338](../../implemented/task/TASK338-感知推荐决策闭环与AB实验落地.md) 落地 P0/P1/P2）
+- 状态：implemented（2026-12-22 已由 [TASK339](../task/TASK339-感知推荐决策闭环与AB实验落地.md) 落地 P0/P1/P2）
 - 日期：2026-12-22
-- 关联：[ADR 0241](../../implemented/adr/architecture/0241-jcca-project-style-regulation.md)（JCC-A 条例，上位法）· [ADR 0199](../../implemented/adr/architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)（设计理念）· [ADR 0237](../../implemented/adr/architecture/0237-explicit-flow-perception-and-unique-model-marker.md) · [ADR 0238](../../implemented/adr/architecture/0238-llm-filled-intent-perception-vs-machine-perception.md) · [ADR 0240](../../implemented/adr/architecture/0240-react-action-perception-and-protocol-filter.md) · [DSG073](DSG073-感知分级投递与TODO收归系统.md) · [DSG074](DSG074-环境推荐与通知状态机.md) · [DSG075](DSG075-显式流程感知与状态机设计.md) · [DSG076](DSG076-显式流程状态机与ReAct行为接线.md) · [TASK336](../../implemented/task/TASK336-显式流程状态机深化与开关收口.md)
+- 根因：感知事件只有文本投递，缺少结构化推荐选项、决策回填与全链路台账，规则与选项散落在代码里无法审计，也无法做推荐策略 A/B 对比。
+- 触发条件：采集或评估感知条件、向模型提交带选项推荐、记录推荐决策/执行结果，或开展感知推荐策略 A/B 实验时适用。
+- 有效期：2027-12-22（到期复审；策略或接口变更以新设计为准）
+- 关联：[ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md)（JCC-A 条例，上位法）· [ADR 0199](../adr/architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)（设计理念）· [ADR 0237](../adr/architecture/0237-explicit-flow-perception-and-unique-model-marker.md) · [ADR 0238](../adr/architecture/0238-llm-filled-intent-perception-vs-machine-perception.md) · [ADR 0240](../adr/architecture/0240-react-action-perception-and-protocol-filter.md) · [DSG073](../../proposed/design/DSG073-感知分级投递与TODO收归系统.md) · [DSG074](../../proposed/design/DSG074-环境推荐与通知状态机.md) · [DSG075](../../proposed/design/DSG075-显式流程感知与状态机设计.md) · [DSG076](../../proposed/design/DSG076-显式流程状态机与ReAct行为接线.md) · [TASK336](../task/TASK336-显式流程状态机深化与开关收口.md)
 
-> 本文是设计提案，不是已实现事实。文中接口名、状态名、配置 key 均为建议命名；落地前应先补 ADR/任务文档并逐期真机验收。
+> 本文记录设计决策与落地对照；当前状态与验收证据以顶部状态与 TASK339 为准。
 >
-> **落地对照（2026-12-22，详见 [TASK338](../../implemented/task/TASK338-感知推荐决策闭环与AB实验落地.md)）**：
+> **落地对照（2026-12-22，详见 [TASK339](../task/TASK339-感知推荐决策闭环与AB实验落地.md)）**：
 > - P0/P1/P2 已全部落地：推荐/决策/执行契约与 JSONL 台账（`PerceptionRecommendationModels.cs` / `PerceptionLedger.cs` / `PerceptionDecisionParser.cs`）、唯一入口工厂（`PerceptionRuntimeFactory.cs` + `resources/config/perception/{providers,options,rules,experiments}.yaml`）、条件评估与冲突卡结构化推荐（`EnvironmentPerceptionSource.cs` / `SituationPerceptionSource.cs` / `PerceptionSession.cs`）。
 > - A/B 实验采用会话级确定性加权分流（`sha256(experimentId:version:sessionId:salt) % totalWeight`），第一期变量为 `conflict_option_order` 的选项顺序 A/B；报表入口 `jcc perception report --experiment <id> [--format text|json]`（`PerceptionExperimentReport.cs`）。
 > - 开关：`PerceptionRecommendations`（默认 false，试点关闭）、`PerceptionLedger`（默认 true）、`PerceptionExperiments`（默认 false）；目录门禁 `Verify-PerceptionCatalog.py` 已接入 `ci-architecture.yml`，真机验收脚本 `Verify-PerceptionDecisionFlow.py` 本地执行并保留原始证据。

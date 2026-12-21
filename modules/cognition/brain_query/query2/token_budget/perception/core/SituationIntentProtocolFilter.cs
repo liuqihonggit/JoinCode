@@ -1,7 +1,7 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 用户可见输出协议过滤器（DSG076 / ADR 0240 / DSG077）— 丢弃独立成行的
+/// 用户可见输出协议过滤器（DSG076 / ADR 0240 / DSG078）— 丢弃独立成行的
 /// <c>SITUATION_INTENT:</c> 与 <c>PERCEPTION_DECISION:</c> 控制协议行。
 /// <para>
 /// 流式路径按行判定：首字符不可能构成任一启用协议前缀时立即直通，仅潜在协议行缓冲到行尾后丢弃；

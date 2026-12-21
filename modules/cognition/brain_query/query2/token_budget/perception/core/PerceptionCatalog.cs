@@ -23,7 +23,7 @@ internal sealed record PerceptionExperimentDescriptor(
     IReadOnlyList<PerceptionExperimentVariant> Variants);
 
 /// <summary>
-/// 感知配置目录（DSG077）— 内嵌 providers/options/rules/experiments YAML 的唯一加载入口；
+/// 感知配置目录（DSG078）— 内嵌 providers/options/rules/experiments YAML 的唯一加载入口；
 /// 校验重复 ID、引用完整性与默认选项合法性，解析失败 fail-closed。
 /// </summary>
 internal sealed class PerceptionCatalog {

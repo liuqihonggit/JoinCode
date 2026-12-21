@@ -91,7 +91,7 @@ public sealed record PerceptionEvent {
     /// </summary>
     public string? Marker { get; init; }
 
-    /// <summary>可选的结构化推荐（DSG077）— 非空时渲染为带选项的推荐卡并接受决策回填。</summary>
+    /// <summary>可选的结构化推荐（DSG078）— 非空时渲染为带选项的推荐卡并接受决策回填。</summary>
     public PerceptionRecommendation? Recommendation { get; init; }
 
     /// <summary>采集时刻（展示与排障用）。</summary>
@@ -112,7 +112,7 @@ public sealed record PerceptionSnapshot(
     public bool HasMustDeliver => Events.Any(e => e.Severity == PerceptionEventSeverity.MustDeliver);
 }
 
-/// <summary>感知条件评估状态（DSG077）— Unknown 表示探测失败/超时，不得与 NotMet 混用。</summary>
+/// <summary>感知条件评估状态（DSG078）— Unknown 表示探测失败/超时，不得与 NotMet 混用。</summary>
 public enum PerceptionConditionStatus {
     /// <summary>条件达标。</summary>
     Met,
@@ -124,7 +124,7 @@ public enum PerceptionConditionStatus {
     Unknown,
 }
 
-/// <summary>一条感知条件评估结果（DSG077）— 规则是否达标、是否具备推荐资格、被抑制原因。</summary>
+/// <summary>一条感知条件评估结果（DSG078）— 规则是否达标、是否具备推荐资格、被抑制原因。</summary>
 public sealed record PerceptionEvaluation {
     /// <summary>规则唯一标记（来自规则目录）。</summary>
     public required string RuleId { get; init; }
@@ -158,7 +158,7 @@ public sealed record PerceptionSourceResult {
     /// <summary>感知事件。</summary>
     public IReadOnlyList<PerceptionEvent> Events { get; init; } = [];
 
-    /// <summary>条件评估结果（DSG077；可选，旧源不填时为空）。</summary>
+    /// <summary>条件评估结果（DSG078；可选，旧源不填时为空）。</summary>
     public IReadOnlyList<PerceptionEvaluation> Evaluations { get; init; } = [];
 
     /// <summary>源不可用（超时/异常）— 消费方必须按“未知”处理，不能当作零句柄。</summary>

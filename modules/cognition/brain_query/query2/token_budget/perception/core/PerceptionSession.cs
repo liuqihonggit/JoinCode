@@ -1,7 +1,7 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 感知会话 — 单次查询内的有界收集、分级渲染与必达跟踪（ADR 0217 / DSG077）。
+/// 感知会话 — 单次查询内的有界收集、分级渲染与必达跟踪（ADR 0217 / DSG078）。
 /// <para>
 /// 关键约束：所有源并行收集且各有超时；任何源失败只降级为 Unknown，不得拖慢或中断 ReAct 循环；
 /// 渲染采用“零内容零注入”，避免无变化时每轮增长 token。
@@ -50,7 +50,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
     /// <param name="sources">感知源（可为空集合）。</param>
     /// <param name="backgroundAlreadyInjected">查询历史中是否已有轮首后台摘要 — 有则首轮不重复注入后台句柄。</param>
     /// <param name="markerPresent">压缩上下文标记探针；返回 true 表示该闹钟条件已被保留，不再泵送。</param>
-    /// <param name="perceptionLedger">可选感知台账（DSG077）；为空表示不记录。</param>
+    /// <param name="perceptionLedger">可选感知台账（DSG078）；为空表示不记录。</param>
     /// <param name="sessionId">会话 ID（台账关联键）。</param>
     /// <param name="queryId">查询 ID（台账关联键）。</param>
     /// <param name="recommendationProtocolEnabled">是否启用结构化推荐协议；为空时读取开关。</param>
@@ -85,7 +85,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
         }
     }
 
-    /// <summary>把一轮 LLM 输出转发给支持观察模型输出的源（DSG075 LLM 填写感知通道），并解析推荐决策行（DSG077）。</summary>
+    /// <summary>把一轮 LLM 输出转发给支持观察模型输出的源（DSG075 LLM 填写感知通道），并解析推荐决策行（DSG078）。</summary>
     /// <param name="content">本轮模型输出文本。</param>
     public void ObserveModelOutput(string? content) {
         foreach (var source in _sources) {

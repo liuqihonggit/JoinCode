@@ -1,6 +1,6 @@
 namespace JoinCode.Abstractions.Interfaces;
 
-/// <summary>感知提供者目录 key（DSG077）— 与 resources/config/perception/providers.yaml 唯一对应，禁止散写字面量。</summary>
+/// <summary>感知提供者目录 key（DSG078）— 与 resources/config/perception/providers.yaml 唯一对应，禁止散写字面量。</summary>
 public static class PerceptionProviderIds {
     /// <summary>系统环境预检与 Git 工作区冲突源。</summary>
     public const string Environment = "environment";
@@ -18,7 +18,7 @@ public static class PerceptionProviderIds {
     public const string DiSources = "di-sources";
 }
 
-/// <summary>感知规则目录 key（DSG077）— 与 resources/config/perception/rules.yaml 唯一对应。</summary>
+/// <summary>感知规则目录 key（DSG078）— 与 resources/config/perception/rules.yaml 唯一对应。</summary>
 public static class PerceptionRuleIds {
     /// <summary>Git 工作区与其他分支重叠冲突。</summary>
     public const string GitWorktreeOverlap = "git_worktree_overlap";
@@ -42,13 +42,13 @@ public static class PerceptionRuleIds {
     public const string SituationEnvironmentSwitched = "situation.environment_switched";
 }
 
-/// <summary>感知实验目录 key（DSG077）— 与 resources/config/perception/experiments.yaml 唯一对应。</summary>
+/// <summary>感知实验目录 key（DSG078）— 与 resources/config/perception/experiments.yaml 唯一对应。</summary>
 public static class PerceptionExperimentIds {
     /// <summary>冲突卡选项顺序对照实验。</summary>
     public const string ConflictOptionOrder = "conflict_option_order";
 }
 
-/// <summary>感知实验分组 key（DSG077）— 与 experiments.yaml variant id 唯一对应。</summary>
+/// <summary>感知实验分组 key（DSG078）— 与 experiments.yaml variant id 唯一对应。</summary>
 public static class PerceptionExperimentVariants {
     /// <summary>对照组。</summary>
     public const string Control = "A";
@@ -57,7 +57,7 @@ public static class PerceptionExperimentVariants {
     public const string Treatment = "B";
 }
 
-/// <summary>感知选项目录 key（DSG077）— 与 resources/config/perception/options.yaml 唯一对应。</summary>
+/// <summary>感知选项目录 key（DSG078）— 与 resources/config/perception/options.yaml 唯一对应。</summary>
 public static class PerceptionOptionIds {
     /// <summary>查看差异。</summary>
     public const string InspectDiff = "inspect_diff";

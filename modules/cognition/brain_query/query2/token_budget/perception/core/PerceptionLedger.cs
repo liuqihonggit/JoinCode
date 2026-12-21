@@ -1,6 +1,6 @@
 namespace Core.Query.Perception;
 
-/// <summary>感知台账 NativeAOT JSON 上下文（DSG077）。</summary>
+/// <summary>感知台账 NativeAOT JSON 上下文（DSG078）。</summary>
 [JsonSerializable(typeof(PerceptionLedgerEntry))]
 [JsonSourceGenerationOptions(
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -8,7 +8,7 @@ namespace Core.Query.Perception;
 public sealed partial class PerceptionLedgerJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// 感知台账（DSG077）— 每查询独立 JSONL 文件，单写者顺序追加，无共享写状态；
+/// 感知台账（DSG078）— 每查询独立 JSONL 文件，单写者顺序追加，无共享写状态；
 /// 目录 <c>{JccDirectory}/perception/ledger/&lt;session&gt;/&lt;query&gt;.jsonl</c>，按 sessionId/queryId 可聚合。
 /// 写入失败只写诊断日志，不得阻断主任务。
 /// </summary>

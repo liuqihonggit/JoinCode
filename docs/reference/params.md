@@ -31,9 +31,9 @@
 |---|---|---|---|
 | `Perception` | true | `JCC_PERCEPTION` | ReAct 循环感知状态（后台/远程/钩子/系统事件的有界投影与必达提示） |
 | `SituationPerception` | true | `JCC_SITUATION_PERCEPTION` | 显式流程感知面（人类意图/OS/项目/Git/会话环境切换状态机与首步投影；关闭则不探测不注入，ADR 0237） |
-| `PerceptionRecommendations` | false | `JCC_PERCEPTION_RECOMMENDATIONS` | 结构化感知推荐与 PERCEPTION_DECISION 协议（DSG077 P0 试点期默认关闭；关闭退回纯文本事件，不注入选项不剥离协议行） |
-| `PerceptionLedger` | true | `JCC_PERCEPTION_LEDGER` | 感知台账（条件评估/投递/决策/执行 append-only JSONL；关闭不写记录，写入失败只告警不阻断主任务，DSG077） |
-| `PerceptionExperiments` | false | `JCC_PERCEPTION_EXPERIMENTS` | 感知 A/B 实验分流与曝光（关闭时不做随机化、不改推荐策略，DSG077 P2） |
+| `PerceptionRecommendations` | false | `JCC_PERCEPTION_RECOMMENDATIONS` | 结构化感知推荐与 PERCEPTION_DECISION 协议（DSG078 P0 试点期默认关闭；关闭退回纯文本事件，不注入选项不剥离协议行） |
+| `PerceptionLedger` | true | `JCC_PERCEPTION_LEDGER` | 感知台账（条件评估/投递/决策/执行 append-only JSONL；关闭不写记录，写入失败只告警不阻断主任务，DSG078） |
+| `PerceptionExperiments` | false | `JCC_PERCEPTION_EXPERIMENTS` | 感知 A/B 实验分流与曝光（关闭时不做随机化、不改推荐策略，DSG078 P2） |
 | `DToT` | true | `JCC_DTOT` | D-ToT 确定性前置检查 |
 | `DebugLog` | false | `JCC_DEBUGLOG` | 调试日志 |
 | `BackgroundWaitTarget` | true | `JCC_BG_WAIT_TARGET` | 后台等待目标身份与摘要分组 |

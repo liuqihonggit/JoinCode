@@ -1,6 +1,6 @@
 namespace Core.Tests.Query.Perception;
 
-/// <summary>感知推荐、决策协议、执行观察与台账（DSG077）。</summary>
+/// <summary>感知推荐、决策协议、执行观察与台账（DSG078）。</summary>
 public sealed class PerceptionRecommendationTests {
     private const string RecId = "rec-conflict-test";
 

@@ -1,4 +1,4 @@
-# DSG077 感知推荐选项目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
+# DSG078 感知推荐选项目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
 # risk：ReadOnly / Mutating / HighRisk；选项 ID 全局唯一，只能被规则目录引用。
 version: 1
 options:

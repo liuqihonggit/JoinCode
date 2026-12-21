@@ -1,6 +1,6 @@
 namespace Core.Query.Perception;
 
-/// <summary>一条从模型输出解析出的原始推荐决策行（DSG077）。</summary>
+/// <summary>一条从模型输出解析出的原始推荐决策行（DSG078）。</summary>
 /// <param name="RecommendationId">推荐 ID。</param>
 /// <param name="Choice">原始选择文本（选项 ID / ignore / decline）。</param>
 /// <param name="Note">可选备注。</param>
@@ -17,7 +17,7 @@ internal sealed record ParsedPerceptionDecision(
 
 /// <summary>
 /// <c>PERCEPTION_DECISION: rec=&lt;id&gt;; choice=&lt;optionId|ignore|decline&gt;; note=&lt;可选&gt;</c>
-/// 协议行解析器（DSG077）— 仅解析独立成行协议，不对正文做启发式猜测。
+/// 协议行解析器（DSG078）— 仅解析独立成行协议，不对正文做启发式猜测。
 /// </summary>
 internal static class PerceptionDecisionParser {
     /// <summary>协议标记（与流式过滤器共用）。</summary>

@@ -1,7 +1,7 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 感知运行时契约（DSG077）— QueryEngine 与感知系统之间的唯一入口；
+/// 感知运行时契约（DSG078）— QueryEngine 与感知系统之间的唯一入口；
 /// 负责采集、渲染、决策与执行观察，不暴露内部 source 装配细节。
 /// </summary>
 public interface IPerceptionRuntime {
@@ -39,7 +39,7 @@ public interface IPerceptionRuntime {
     string Consume(PerceptionSnapshot snapshot, bool mustDeliverOnly = false);
 }
 
-/// <summary>感知运行时会话请求（DSG077）— 工厂装配 provider 所需的查询期依赖。</summary>
+/// <summary>感知运行时会话请求（DSG078）— 工厂装配 provider 所需的查询期依赖。</summary>
 public sealed record PerceptionRuntimeRequest {
     /// <summary>查询上下文。</summary>
     public required QueryMiddlewareContext QueryContext { get; init; }
@@ -57,7 +57,7 @@ public sealed record PerceptionRuntimeRequest {
     public required Func<IToolTaskHost, ToolTaskRecoveryExecutor?> CreateWatchdogRecovery { get; init; }
 }
 
-/// <summary>感知运行时工厂契约（DSG077）— 唯一创建入口。</summary>
+/// <summary>感知运行时工厂契约（DSG078）— 唯一创建入口。</summary>
 public interface IPerceptionRuntimeFactory {
     /// <summary>按配置目录创建一个查询级感知运行时；总开关关闭或无可用源时返回 null。</summary>
     /// <param name="request">查询期依赖。</param>
@@ -66,7 +66,7 @@ public interface IPerceptionRuntimeFactory {
 }
 
 /// <summary>
-/// 感知运行时工厂（DSG077）— 唯一装配入口：读取内嵌 provider 目录 → 过滤开关 → 按 order 排序 →
+/// 感知运行时工厂（DSG078）— 唯一装配入口：读取内嵌 provider 目录 → 过滤开关 → 按 order 排序 →
 /// LINQ 链式并行构建 provider → 交给 PerceptionSession。QueryEngine 不再直接 new 任何感知源。
 /// </summary>
 internal sealed class PerceptionRuntimeFactory : IPerceptionRuntimeFactory {

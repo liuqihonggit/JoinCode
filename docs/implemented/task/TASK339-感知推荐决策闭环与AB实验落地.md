@@ -1,6 +1,9 @@
-# TASK338-感知推荐决策闭环与AB实验落地
+# TASK339-感知推荐决策闭环与AB实验落地
 
-> 关联：[DSG077](../../proposed/design/DSG077-感知推荐决策闭环与AB实验设计.md) / [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) / [ADR 0199](../adr/architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)
+- 状态：completed
+- 日期：2026-12-22
+
+> 关联：[DSG078](../design/DSG078-感知推荐决策闭环与AB实验设计.md) / [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) / [ADR 0199](../adr/architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)
 >
 > 执行约定：每完成一项就在本文件与 TaskList 打勾；真机验收未通过不得勾「已验收」。
 
@@ -8,7 +11,7 @@
 
 ### P0 — 合规修复 + 台账 + 首个结构化推荐
 
-- [x] P0-0 先落文档：TASK338（编号顺延自 TASK337），四列验收表就位
+- [x] P0-0 先落文档：TASK339（上游已占用 TASK338/DSG077，本任务顺延为 TASK339/DSG078），四列验收表就位
 - [x] P0-1 JCC-A 合规修复：`SituationIntentProtocolFilter` 改显式迁移表状态机并登记 `state_machines.yaml`（18 个状态机登记通过）；协议过滤受 `Perception && SituationPerception` 与 `Perception && PerceptionRecommendations` 门控；`BrainParts.ResolvePreprocessChainAsync` 计数改 LINQ 链；`PerceptionSession` 参数读取口径统一为每次读取
 - [x] P0-2 契约与台账：扩展 `PerceptionEvent` 可选推荐信息、选项/推荐/决策/执行记录模型与 `IPerceptionLedger`；新增 append-only JSONL 台账（按查询独立文件）与 `PerceptionRecommendations`/`PerceptionLedger`/`PerceptionExperiments` 开关；单测通过
 - [x] P0-3 首个结构化推荐：`git_worktree_overlap` 冲突卡升级为带选项推荐；`PERCEPTION_DECISION:` 解析、非法选项拒绝、工具调用回填执行、收尾记 `NoDecision`/`Ignored`；记评估/投递/决策/执行台账
@@ -28,7 +31,7 @@
 - [x] P2-1 `experiments.yaml` + 确定性会话分流 + assignment/exposure/outcome 台账事件 + `PerceptionExperiments` 开关
 - [x] P2-2 `jcc perception report --experiment <id>` 聚合报表（JSON/文本）
 - [x] P2-3 选冲突卡选项顺序（`conflict_option_order`）做真实 A/B 真机证据，记录样本、变量、指标、原始输出
-- [x] P2-4 收尾：全仓编译、关键单测、真机脚本、门禁、DSG077 状态与四列验收表回填，直接在 w1 提交/推送（用户指示不建功能分支、不建 PR）
+- [x] P2-4 收尾：全仓编译、关键单测、真机脚本、门禁、DSG078 状态与四列验收表回填；rebase 主干冲突修复后经 w1 提 PR
 
 ## 实现要点
 
@@ -74,7 +77,7 @@
 ```text
 [build] 模式=Full 项目=239 配置=Debug
 [build] 临时解决方案: D:\project\w1\.xxx\build\full.slnx
-[build] 通过：239 个项目，用时 02:07.88
+[build] 通过：239 个项目，用时 01:47.64
 ```
 
 ### 真机验收脚本（`Verify-PerceptionDecisionFlow.py`，隔离 AppData + 本地 SSE mock + 真实 jcc.exe）
@@ -124,14 +127,21 @@ A/B 报表原始输出（`.xxx/e2e/perception-flow-run4/perception-report.txt`�
 ### 门禁输出
 
 ```text
+[OK] JCC-A 条文登记: 10 章 / 41 条，条文与登记双向一致，执法者全部存在
+[OK] JCC-A 层模型: 171 个生产项目全部归层（L0=50 / L1=4 / L2=106 / L3=4 / L4=7），无散落 .cs
+[OK] JCC-A 洋葱依赖: 0 项新增违规；存量基线 0 条（只减不增）
 [OK] JCC-A 生产零锁: 生产代码零显式锁；测试/Mock 存量 27 个文件 63 处
 [OK] JCC-A 状态机登记: 18 个关键流程状态机登记核对通过
 JCC-A 条例门禁通过
+[OK] 文书登记结构: 4 份文书登记合法，三要素标记与扫描范围齐备
+[OK] 文书三要素: 4 份登记文书均含根因/触发条件/有效期，日期一致
+[OK] 新文书登记覆盖: scope 内 227 份文书：登记 4，存量基线 223，无新增漏登
+文书三要素门禁通过
 [OK] 开关目录通过：30 开关 / 6 阈值 / 1172 参数 / 97 TUI 参数（分域 16 文件）
 [OK] 环境变量词典通过：153 项（用户 109 / 诊断 22 / 内部 16 / 测试 6）
 [OK] 数值常量分类台账通过：332 项在册
-[OK] ADR 编号门禁通过：236 个 ADR，历史重号 12 组（冻结基线 12 组）
-[OK] 任务编号门禁通过：331 份任务文档，TASK152+ 编号唯一且标题一致
+[OK] ADR 编号门禁通过：237 个 ADR，历史重号 12 组（冻结基线 12 组）
+[OK] 任务编号门禁通过：332 份任务文档，TASK152+ 编号唯一且标题一致
 [OK] 感知目录门禁全部通过
 [OK] 零件目录一致: nodes=275 services=938 consumers=124
 [OK] 节点一致性通过: 275 节点 / 124 消费点
@@ -142,7 +152,7 @@ JCC-A 条例门禁通过
 ### 复跑（Full 编译后）
 
 ```text
-python non_deliverables_tools/scripts/Verify-PerceptionDecisionFlow.py --workdir D:\project\w1\.xxx\e2e\perception-flow-final --ab-sessions 12
+python non_deliverables_tools/scripts/Verify-PerceptionDecisionFlow.py --workdir D:\project\w1\.xxx\e2e\perception-flow-rebased --ab-sessions 12
 [OK] ab: 真实 jcc 多次会话同时覆盖 A/B 两个变体
 [OK] ab: jcc perception report 成功输出 A/B 报表
 [OK] ab: jcc perception report --format json 输出实验指标

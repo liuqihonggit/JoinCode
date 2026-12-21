@@ -1,4 +1,4 @@
-# DSG077 感知规则目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
+# DSG078 感知规则目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
 # options 只能引用 options.yaml 中已登记的 id；defaultOption 必须属于 options。
 # 只做条件评估、不生成推荐的规则允许 options 为空（评估结果仍写台账）。
 version: 1

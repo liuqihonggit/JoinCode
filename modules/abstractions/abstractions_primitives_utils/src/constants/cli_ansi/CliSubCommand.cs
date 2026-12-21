@@ -131,9 +131,9 @@ public enum CliSubCommand {
     [SubCommandInfo("环境事件惰性收件箱 — 查看 git 分支/HEAD 变化摘要", "诊断", Example = "jcc inbox --limit 20 --format text", SelfHelp = true)]
     Inbox,
 
-    /// <summary>感知 A/B 实验报表 — jcc perception report --experiment &lt;id&gt;（DSG077）</summary>
+    /// <summary>感知 A/B 实验报表 — jcc perception report --experiment &lt;id&gt;（DSG078）</summary>
     /// <para>读取感知台账 JSONL，按实验变体聚合分组/曝光/决策/执行指标。</para>
     [EnumValue("perception")]
-    [SubCommandInfo("感知 A/B 实验报表 — 聚合分组/曝光/决策/执行指标（DSG077）", "诊断", Example = "jcc perception report --experiment conflict_option_order --format text", SelfHelp = true)]
+    [SubCommandInfo("感知 A/B 实验报表 — 聚合分组/曝光/决策/执行指标（DSG078）", "诊断", Example = "jcc perception report --experiment conflict_option_order --format text", SelfHelp = true)]
     Perception,
 }

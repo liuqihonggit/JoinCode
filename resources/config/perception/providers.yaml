@@ -1,4 +1,4 @@
-# DSG077 感知 provider 目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
+# DSG078 感知 provider 目录（唯一来源：内嵌到 Brain.Query，改后需重新编译）
 # featureFlag 为空表示只受总开关 JCC_PERCEPTION 控制；否则为 JccFeatureFlag 枚举成员名。
 version: 1
 providers:

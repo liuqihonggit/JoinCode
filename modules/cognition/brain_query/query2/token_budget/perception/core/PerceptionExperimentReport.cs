@@ -40,7 +40,7 @@ internal sealed class PerceptionExperimentReportData {
 internal sealed partial class PerceptionExperimentReportJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// 感知 A/B 实验报表（DSG077）— 从台账根目录聚合 assignment/exposure/decision/execution；
+/// 感知 A/B 实验报表（DSG078）— 从台账根目录聚合 assignment/exposure/decision/execution；
 /// 同一 sessionId 归入其分组变体，报表只读，不改写任何台账。
 /// </summary>
 public static class PerceptionExperimentReport {

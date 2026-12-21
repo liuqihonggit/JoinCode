@@ -242,6 +242,8 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                 context.PublishOutput(QueryChunkFactory.BuildRetryExhaustedErrorChunk(_config.Retry.MaxRetries));
                 return;
             }
+            // 把 LLM 输出交给感知源：人类意图等语义字段由模型填写，主机不代填（DSG075）。
+            perception?.ObserveModelOutput(iterationResult.Content);
             ApplyIterationUsage(context, iterationResult, acc);
             foreach (var hook in context.AfterLlmCallHooks) {
                 await hook(context, cancellationToken).ConfigureAwait(false);
@@ -580,6 +582,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         var sources = _serviceProvider.GetService<IEnumerable<IPerceptionSource>>();
         var sourceList = sources?.ToList() ?? [];
         await AddEnvironmentPerceptionSourceAsync(sourceList, context, cancellationToken).ConfigureAwait(false);
+        await AddSituationPerceptionSourceAsync(sourceList, context, cancellationToken).ConfigureAwait(false);
         if (sources is null)
             Diag.WriteLine("[PERCEPTION] IPerceptionSource enumeration unavailable; environment-only mode");
         // 长任务漂移自检：每小时泵一次，要求诚实汇报、检查主任务偏差、写记忆并回溯历史。
@@ -642,6 +645,93 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             workingDirectory: cwd,
             roundZeroResult: roundZero));
         Diag.WriteLine($"[PERCEPTION-ENV] wired round0_env_probe={runEnvProbe} round0_overlap_probe={runOverlap} observe_per_step=true install_mode={rules.RoundZero.InstallMode} rules=enabled facts={roundZero.Facts.Count} conflicts={roundZero.Conflicts.Count}");
+    }
+
+    /// <summary>
+    /// 装配显式流程感知源（DSG075 / ADR 0237）— 读取会话上一环境锚点，探测当前电脑/工具链/项目/Git，
+    /// 驱动五个状态机并在换电脑/换目录时通过 MustDeliver 告知 AI；锚点变化时回写 meta.json。
+    /// </summary>
+    private async Task AddSituationPerceptionSourceAsync(
+        List<IPerceptionSource> sourceList, QueryMiddlewareContext context, CancellationToken cancellationToken) {
+        if (!JccFeatureFlags.SituationPerceptionEnabled) return;
+        var cwd = SubAgentContext.GetEffectiveCwd();
+        var sessionId = ResolveSituationSessionId(context);
+        var transcripts = _serviceProvider?.GetService<ITranscriptService>();
+        var (existingInfo, previous) = await LoadSituationContextAsync(transcripts, sessionId, cancellationToken).ConfigureAwait(false);
+        var session = await CollectSituationAsync(cwd, previous, cancellationToken).ConfigureAwait(false);
+        await PersistSituationAnchorAsync(transcripts, sessionId, cwd, existingInfo, session, cancellationToken).ConfigureAwait(false);
+        sourceList.Add(new SituationPerceptionSource(session));
+        Diag.WriteLine($"[PERCEPTION-SITUATION] wired intent={session.Intent.State} env={session.EnvironmentState} os={session.OsState} project={session.ProjectState} git={session.GitState} changed={string.Join(',', session.Switch.ChangedAspects)}");
+    }
+
+    /// <summary>解析当前查询所属会话 ID — QueryOptions 未透传时回退宿主的当前会话（CLI/TUI/GUI 均应落同一 meta.json）。</summary>
+    private string? ResolveSituationSessionId(QueryMiddlewareContext context) {
+        if (!string.IsNullOrWhiteSpace(context.Options?.SessionId)) return context.Options.SessionId;
+        return _serviceProvider?.GetService<IChatContextManager>()?.SessionId;
+    }
+
+    private static async Task<(SessionInfo? Info, SituationAnchor? Previous)> LoadSituationContextAsync(
+        ITranscriptService? transcripts, string? sessionId, CancellationToken cancellationToken) {
+        if (transcripts is null || string.IsNullOrWhiteSpace(sessionId)) return (null, null);
+        SessionInfo? info = null;
+        try {
+            info = await transcripts.GetSessionInfoAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            Diag.WriteLine($"[PERCEPTION-SITUATION] read session meta failed: {ex.GetType().Name}: {ex.Message}");
+        }
+        if (info is null) return (null, null);
+        var anchor = new SituationAnchor {
+            Host = info.EnvironmentHost,
+            WorkingDirectory = info.EnvironmentWorkingDirectory,
+            Signature = info.EnvironmentSignature,
+        };
+        return (info, anchor.IsEmpty ? null : anchor);
+    }
+
+    private static async Task<SituationSession> CollectSituationAsync(
+        string cwd, SituationAnchor? previous, CancellationToken cancellationToken) {
+        try {
+            return await SituationSession.CollectAsync(cwd, previous, cancellationToken).ConfigureAwait(false);
+        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+            throw;
+        } catch (Exception ex) {
+            Diag.WriteLine($"[PERCEPTION-SITUATION] collect exception: {ex.GetType().Name}: {ex.Message}");
+            var host = SituationHost.Capture(cwd);
+            var failedAnchor = new SituationAnchor { Host = host.HostKey, WorkingDirectory = host.WorkingDirectory };
+            return SituationSession.FromProbeResult(new SituationProbeResult {
+                Snapshot = new SituationSnapshot { Host = host, DegradedReasons = [$"collect:{ex.GetType().Name}: {ex.Message}"] },
+                Switch = new SituationSwitch { Current = failedAnchor },
+                Anchor = failedAnchor,
+                CollectionError = $"{ex.GetType().Name}: {ex.Message}",
+            });
+        }
+    }
+
+    private static async Task PersistSituationAnchorAsync(
+        ITranscriptService? transcripts, string? sessionId, string cwd, SessionInfo? existingInfo,
+        SituationSession session, CancellationToken cancellationToken) {
+        if (transcripts is null || string.IsNullOrWhiteSpace(sessionId) || session.Unavailable) return;
+        var anchor = session.Anchor;
+        var anchorChanged = existingInfo is null
+            || !string.Equals(existingInfo.EnvironmentHost, anchor.Host, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(existingInfo.EnvironmentWorkingDirectory, anchor.WorkingDirectory, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(existingInfo.EnvironmentSignature, anchor.Signature, StringComparison.OrdinalIgnoreCase);
+        if (!anchorChanged) return;
+        try {
+            var info = existingInfo ?? new SessionInfo {
+                Id = sessionId,
+                ProjectPath = cwd,
+                ProjectName = Path.GetFileName(cwd),
+                CreatedAt = DateTime.UtcNow,
+            };
+            await transcripts.SaveSessionInfoAsync(sessionId, info with {
+                EnvironmentHost = anchor.Host,
+                EnvironmentWorkingDirectory = anchor.WorkingDirectory,
+                EnvironmentSignature = anchor.Signature,
+            }, cancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            Diag.WriteLine($"[PERCEPTION-SITUATION] save anchor failed: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     /// <summary>装配看门狗投影源：优先复用宿主级常驻监控（ADR 0227），未注册时回退本地实例（独立宿主/测试）。</summary>

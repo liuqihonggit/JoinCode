@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（26 项）
+# flags：布尔安全开关（27 项）
 schema_version: 1
 
 flags:
@@ -11,6 +11,13 @@ flags:
     fail_safe: true
     group: behavior
     description: ReAct 循环感知状态（后台/远程/钩子/系统事件的有界投影与必达提示）
+  - key: SituationPerception
+    env: JCC_SITUATION_PERCEPTION
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 显式流程感知面（人类意图/OS/项目/Git/会话环境切换状态机与首步投影；关闭则不探测不注入，ADR 0237）
   - key: DToT
     env: JCC_DTOT
     type: bool

@@ -28,8 +28,8 @@ public sealed record ChatPreprocessorDependencies {
 /// 聊天预处理器 — 薄协调层，通过中间件管道执行预处理步骤
 /// </summary>
 public sealed partial class ChatPreprocessor : IChatPreprocessor {
-    private readonly MiddlewarePipeline<PreprocessContext> _analyzePipeline;
-    private readonly MiddlewarePipeline<PreprocessContext> _preparePipeline;
+    private volatile MiddlewarePipeline<PreprocessContext> _analyzePipeline;
+    private volatile MiddlewarePipeline<PreprocessContext> _preparePipeline;
     private readonly ISystemReminderManager _reminderManager;
     private readonly IChatContextManager _contextManager;
     private readonly ILogger<ChatPreprocessor>? _logger;
@@ -53,6 +53,21 @@ public sealed partial class ChatPreprocessor : IChatPreprocessor {
         _reminderManager = reminderManager;
         _contextManager = contextManager;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// 原子替换分析/准备两条中间件管道（Profile 切换时由装配层重建后调用）。
+    /// 正在执行的请求继续持有旧管道引用，后续请求立即使用新管道。
+    /// </summary>
+    /// <param name="analyzePipeline">新的分析阶段中间件管道。</param>
+    /// <param name="preparePipeline">新的准备阶段中间件管道。</param>
+    public void Rebuild(
+        MiddlewarePipeline<PreprocessContext> analyzePipeline,
+        MiddlewarePipeline<PreprocessContext> preparePipeline) {
+        ArgumentNullException.ThrowIfNull(analyzePipeline);
+        ArgumentNullException.ThrowIfNull(preparePipeline);
+        _analyzePipeline = analyzePipeline;
+        _preparePipeline = preparePipeline;
     }
 
     /// <summary>

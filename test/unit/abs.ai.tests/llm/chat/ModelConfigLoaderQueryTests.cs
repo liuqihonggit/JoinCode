@@ -107,6 +107,30 @@ public class ModelConfigLoaderQueryTests {
         loader.ResolveAlias("unknown", "4o").Should().BeNull();
     }
 
+    [Fact]
+    public void ResolveAlias_ModelMarker_MustMatchCurrentProvider() {
+        var loader = CreateLoader();
+        loader.ResolveAlias("openai", "openai/gpt-4o").Should().Be("gpt-4o");
+        loader.ResolveAlias("openai", "anthropic/claude-3-opus").Should().BeNull("标记供应商与当前供应商不一致时拒绝");
+        loader.ResolveAlias("openai", "openai/not-registered").Should().BeNull();
+    }
+
+    [Fact]
+    public void ApplyProviders_DuplicateOrInvalidMarker_Throws() {
+        var loader = new ModelConfigLoader();
+        var duplicate = () => loader.ApplyProviders(new Dictionary<string, ModelProviderConfig> {
+            ["openai"] = new ModelProviderConfig {
+                Models = [new ModelItemConfig { Id = "gpt-4o" }, new ModelItemConfig { Id = "GPT-4O" }],
+            },
+        });
+        duplicate.Should().Throw<InvalidOperationException>().WithMessage("*模型标记重复*");
+
+        var invalid = () => loader.ApplyProviders(new Dictionary<string, ModelProviderConfig> {
+            ["openai"] = new ModelProviderConfig { Models = [new ModelItemConfig { Id = "bad model" }] },
+        });
+        invalid.Should().Throw<InvalidOperationException>().WithMessage("*模型配置非法*");
+    }
+
     #endregion
 
     #region FindProviderByModelId
@@ -137,11 +161,25 @@ public class ModelConfigLoaderQueryTests {
     }
 
     [Fact]
-    public void FindModelByModelId_FuzzyMatch_ReturnsConfig() {
+    public void FindModelByModelId_FuzzyMatch_ReturnsNull() {
         var loader = CreateLoader();
-        var model = loader.FindModelByModelId("prefix-gpt-4o-suffix");
-        model.Should().NotBeNull();
-        model!.Id.Should().Be("gpt-4o");
+        loader.FindModelByModelId("prefix-gpt-4o-suffix").Should().BeNull("模型身份只能使用完整标记或精确 ID");
+    }
+
+    [Fact]
+    public void FindModelByMarker_AcrossProviders_DisambiguatesSameModelId() {
+        var loader = new ModelConfigLoader();
+        loader.ApplyProviders(new Dictionary<string, ModelProviderConfig>(StringComparer.OrdinalIgnoreCase) {
+            ["provider-a"] = new ModelProviderConfig { Models = [new ModelItemConfig { Id = "shared-model", ContextWindow = 1000 }] },
+            ["provider-b"] = new ModelProviderConfig { Models = [new ModelItemConfig { Id = "shared-model", ContextWindow = 2000 }] },
+        });
+
+        loader.FindModelByModelId("provider-a/shared-model")!.ContextWindow.Should().Be(1000);
+        loader.FindModelByModelId("provider-b/shared-model")!.ContextWindow.Should().Be(2000);
+        loader.FindModelByModelId("shared-model").Should().BeNull("跨供应商同名裸 ID 不再隐式选中某个供应商");
+        loader.FindProviderByModelId("shared-model").Should().BeNull();
+        loader.FindProviderByModelId("provider-a/shared-model").Should().Be("provider-a");
+        loader.GetAllModelMarkers().Should().BeEquivalentTo(["provider-a/shared-model", "provider-b/shared-model"]);
     }
 
     [Fact]
@@ -155,16 +193,18 @@ public class ModelConfigLoaderQueryTests {
     #region GetCanonicalName
 
     [Fact]
-    public void GetCanonicalName_ExactMatch_ReturnsCanonicalId() {
+    public void GetCanonicalName_ExactMatch_ReturnsSingleMarkerId() {
         var loader = CreateLoader();
-        loader.GetCanonicalName("gpt-4o").Should().Be("gpt-4o-canonical");
+        loader.GetCanonicalName("gpt-4o").Should().Be("gpt-4o", "CanonicalId 已归一为唯一标记 Id");
+        loader.GetCanonicalName("openai/gpt-4o").Should().Be("gpt-4o");
+        loader.FindModel("openai", "gpt-4o")!.CanonicalId.Should().Be("gpt-4o");
     }
 
     [Fact]
-    public void GetCanonicalName_FuzzyMatch_ReturnsId() {
+    public void GetCanonicalName_FuzzyMatch_ReturnsInput() {
         var loader = CreateLoader();
         var result = loader.GetCanonicalName("prefix-claude-3-opus-suffix");
-        result.Should().Be("claude-3-opus");
+        result.Should().Be("prefix-claude-3-opus-suffix");
     }
 
     [Fact]

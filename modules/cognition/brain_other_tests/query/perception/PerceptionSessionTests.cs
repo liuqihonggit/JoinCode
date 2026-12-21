@@ -131,6 +131,18 @@ public sealed class PerceptionSessionTests {
         result.Should().Contain("jcc-alarm:alarm:ci-pr738");
     }
 
+    [Fact]
+    public void ObserveModelOutput_ForwardsToInterestedSources_AndIsolatesFailures() {
+        var received = string.Empty;
+        var faulty = new FaultyLlmSource();
+        var observer = new RecordingLlmSource(content => received = content ?? string.Empty);
+        var session = new PerceptionSession([faulty, observer], backgroundAlreadyInjected: false);
+
+        session.ObserveModelOutput("SITUATION_INTENT: relevant=yes; precondition=ready");
+
+        received.Should().Be("SITUATION_INTENT: relevant=yes; precondition=ready");
+    }
+
     /// <summary>可控感知源 — 用于超时、句柄与事件场景。</summary>
     private sealed class StubPerceptionSource : IPerceptionSource {
         public string Name => "stub";
@@ -148,5 +160,21 @@ public sealed class PerceptionSessionTests {
 
             return Result;
         }
+    }
+
+    private sealed class RecordingLlmSource(Action<string?> onOutput) : IPerceptionSource, ILlmOutputPerceptionSource {
+        public string Name => "recording-llm";
+        public PerceptionSourceKind Kind => PerceptionSourceKind.System;
+        public Task<PerceptionSourceResult> CollectAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(PerceptionSourceResult.Empty);
+        public void ObserveModelOutput(string? content) => onOutput(content);
+    }
+
+    private sealed class FaultyLlmSource : IPerceptionSource, ILlmOutputPerceptionSource {
+        public string Name => "faulty-llm";
+        public PerceptionSourceKind Kind => PerceptionSourceKind.System;
+        public Task<PerceptionSourceResult> CollectAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(PerceptionSourceResult.Empty);
+        public void ObserveModelOutput(string? content) => throw new InvalidOperationException("模拟源解析失败");
     }
 }

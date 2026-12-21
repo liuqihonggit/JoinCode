@@ -52,6 +52,19 @@ public sealed class PerceptionSession {
         }
     }
 
+    /// <summary>把一轮 LLM 输出转发给支持观察模型输出的源（DSG075 LLM 填写感知通道）。</summary>
+    /// <param name="content">本轮模型输出文本。</param>
+    public void ObserveModelOutput(string? content) {
+        foreach (var source in _sources) {
+            if (source is not ILlmOutputPerceptionSource observer) continue;
+            try {
+                observer.ObserveModelOutput(content);
+            } catch (Exception ex) when (ex is not OperationCanceledException) {
+                Diag.WriteLine($"[PERCEPTION] source={source.Name} 观察模型输出失败降级: {ex.Message}");
+            }
+        }
+    }
+
     /// <summary>
     /// 有界收集全部感知源 — 单源超时、总预算超时均降级为 Unknown，不抛出（查询取消除外）。
     /// </summary>

@@ -2,11 +2,12 @@
 
 /// <summary>
 /// 诊断日志统一入口 — 控制启动/运行时诊断输出（[WIRE] [STEP] [MAIN] [BRIDGE-CTOR] [SKILL-CTOR] [DI] [READY] [CliSession] [TokenBudget] [RUN] 等）
-/// 默认隐藏，JCC_DEBUGLOG=1/true/yes 或 --debuglog CLI 参数时显示
+/// 默认隐藏，由 flags.yaml 的 DebugLog 开关（JCC_DEBUGLOG=1/true/yes/on）或 --debuglog CLI 参数控制
 /// 对齐 TS 版 debuglog 模式，避免污染用户控制台
 /// </summary>
 public static class Diag {
-    private static readonly bool _envEnabled = IsTruthy(Environment.GetEnvironmentVariable(JccEnvVar.DebugLog.ToValue()));
+    // 唯一真相是 JccFeatureFlags.DebugLogEnabled（ADR 0174/0213）；Lazy 保证首次读取后缓存，避免热路径反复读环境变量。
+    private static readonly Lazy<bool> _envEnabled = new(static () => JccFeatureFlags.DebugLogEnabled);
 
     private static readonly bool _diTraceEnabled = Environment.GetEnvironmentVariable(JccEnvVar.DiTrace.ToValue()) == DebugDumpSection.Init.ToValue();
 
@@ -26,7 +27,7 @@ public static class Diag {
     public static event EventHandler<string>? DiagnosticLineWritten;
 
     /// <summary>获取是否启用调试日志。</summary>
-    public static bool IsDebugLog => _envEnabled || _runtimeEnabled;
+    public static bool IsDebugLog => _envEnabled.Value || _runtimeEnabled;
 
     /// <summary>启用运行时调试日志。</summary>
     public static void EnableDebugLog() => _runtimeEnabled = true;
@@ -128,7 +129,4 @@ public static class Diag {
             AsyncStderrWriter.Enqueue(message);
         }
     }
-
-    private static bool IsTruthy(string? value)
-        => string.Equals(value, DebugDumpSection.Init.ToValue(), StringComparison.Ordinal) || value is "true" or "yes" or "TRUE" or "True" or "YES" or "Yes";
 }

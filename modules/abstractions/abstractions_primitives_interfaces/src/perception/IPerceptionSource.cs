@@ -27,3 +27,13 @@ public interface IEndFlushPerceptionSource {
     /// <summary>标记下一次收集强制返回全部待投递事件（按各等级 flush_on_end 开关）。</summary>
     void FlushForEnd();
 }
+
+/// <summary>
+/// 观察 LLM 输出的感知源（DSG075）— 用于接收 LLM 填写的语义感知字段；
+/// 模型可以忽略填写要求，源必须如实记录未填写，不得由主机伪造。
+/// </summary>
+public interface ILlmOutputPerceptionSource {
+    /// <summary>观察一轮模型输出文本（可为空）；解析失败/未填写必须保持原状态。</summary>
+    /// <param name="content">模型本轮返回的文本内容。</param>
+    void ObserveModelOutput(string? content);
+}

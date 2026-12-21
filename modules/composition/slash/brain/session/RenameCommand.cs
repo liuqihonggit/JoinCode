@@ -32,6 +32,11 @@ public sealed class RenameCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        if (newName.Length > 120 || newName.Any(char.IsControl)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}会话名不能包含控制字符，且最长 120 个字符{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         if (string.IsNullOrWhiteSpace(context.SessionId)) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}当前无活跃会话，无法重命名；请先开始对话或运行 /resume 恢复会话{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();

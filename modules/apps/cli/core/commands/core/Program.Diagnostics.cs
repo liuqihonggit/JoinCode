@@ -35,7 +35,7 @@ partial class Program {
 
         if (!json) PrintNodeDumpHeader(registry);
         // G1 + TASK098 自检只在文本模式的 debug 日志下跑，避免污染 --json 输出。
-        if (!json && Environment.GetEnvironmentVariable(JccEnvVar.DebugLog.ToValue()) == "1") {
+        if (!json && Diag.IsDebugLog) {
             RunNodeRegistrySelfTests(resolver, emptySp);
         }
 

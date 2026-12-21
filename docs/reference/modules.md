@@ -34,7 +34,7 @@
 - **定位**取自域 README 首行标题；`modules/*/README.md` 的项目表由 `Update-ModuleReadme.ps1` 维护。
 - **依赖域**由本域所有 csproj 的 `ProjectReference` 反推（去重、不含自身）；域内依赖不列出。
 - **参数目录**按域同名分域文件统计；全局 flags/thresholds 与域全表见 [`params.md`](params.md)。
-- 相关组织层页面：[`params.md`](params.md) · [`errors.md`](errors.md) · [`gates.md`](gates.md) · [`env-vars.md`](env-vars.md)。
+- 相关组织层页面：[`params.md`](params.md) · [`errors.md`](errors.md) · [`gates.md`](gates.md) · [`pipelines.md`](pipelines.md) · [`env-vars.md`](env-vars.md)。
 
 <a id="domain-abstractions"></a>
 

@@ -316,10 +316,12 @@ public sealed class GraphAnalytics : ServiceEntity, IGraphAnalytics {
         foreach (var sym in allSymbols)
             labels[sym] = id++;
 
+        var neighborLabels = new List<int>();
+        var neighborStats = new Dictionary<int, (int Count, int FirstIndex)>();
         for (var iter = 0; iter < 20; iter++) {
             var changed = false;
             foreach (var sym in allSymbols) {
-                var neighborLabels = new List<int>();
+                neighborLabels.Clear();
                 if (byCallee.TryGetValue(sym, out var callers))
                     foreach (var e in callers) neighborLabels.Add(labels.GetValueOrDefault(e.CallerSymbol));
                 if (byCaller.TryGetValue(sym, out var callees))
@@ -327,7 +329,7 @@ public sealed class GraphAnalytics : ServiceEntity, IGraphAnalytics {
 
                 if (neighborLabels.Count == 0) continue;
 
-                var bestLabel = neighborLabels.GroupBy(l => l).OrderByDescending(g => g.Count()).First().Key;
+                var bestLabel = PickDominantLabel(neighborLabels, neighborStats);
                 if (labels[sym] != bestLabel) {
                     labels[sym] = bestLabel;
                     changed = true;
@@ -338,6 +340,44 @@ public sealed class GraphAnalytics : ServiceEntity, IGraphAnalytics {
         }
 
         return labels;
+    }
+
+    /// <summary>
+    /// 选出邻居中出现次数最多的标签；并列时保持首次出现顺序（与原 GroupBy+稳定排序语义一致）。
+    /// 单趟字典计数替代 GroupBy().OrderByDescending().First()，避免每节点每轮多次分配与排序。
+    /// </summary>
+    /// <param name="neighborLabels">按调用边顺序收集的邻居标签。</param>
+    /// <returns>主导标签。</returns>
+    internal static int PickDominantLabel(IReadOnlyList<int> neighborLabels) =>
+        PickDominantLabel(neighborLabels, new Dictionary<int, (int Count, int FirstIndex)>());
+
+    /// <summary>
+    /// 选出邻居中出现次数最多的标签；并列时保持首次出现顺序（与原 GroupBy+稳定排序语义一致）。
+    /// 复用调用方传入的统计字典，避免每节点每轮分配与排序。
+    /// </summary>
+    /// <param name="neighborLabels">按调用边顺序收集的邻居标签（非空）。</param>
+    /// <param name="stats">可复用的临时计数字典（调用时清空）。</param>
+    /// <returns>主导标签。</returns>
+    internal static int PickDominantLabel(
+        IReadOnlyList<int> neighborLabels,
+        Dictionary<int, (int Count, int FirstIndex)> stats) {
+        stats.Clear();
+        var bestLabel = neighborLabels[0];
+        var bestCount = 0;
+        var bestFirstIndex = int.MaxValue;
+        for (var i = 0; i < neighborLabels.Count; i++) {
+            var label = neighborLabels[i];
+            var stat = stats.TryGetValue(label, out var existing)
+                ? (Count: existing.Count + 1, existing.FirstIndex)
+                : (Count: 1, FirstIndex: i);
+            stats[label] = stat;
+            if (stat.Count > bestCount || (stat.Count == bestCount && stat.FirstIndex < bestFirstIndex)) {
+                bestLabel = label;
+                bestCount = stat.Count;
+                bestFirstIndex = stat.FirstIndex;
+            }
+        }
+        return bestLabel;
     }
 
     /// <summary>

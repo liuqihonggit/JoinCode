@@ -95,7 +95,7 @@ public interface ITranscriptService {
 
 /// <summary>
 /// 会话信息 — 存储到 {sessionId}/meta.json,替代 SessionData 的非消息字段
-/// CustomTitle 不在此处(通过 transcript entry Type="custom-title" 存储,GetCustomTitleAsync 读取)
+/// CustomTitle 在 transcript 中保留完整重命名历史,meta.json 缓存最新值供快速读取（ADR 0237）
 /// </summary>
 public sealed record SessionInfo {
     /// <summary>获取会话标识。</summary>
@@ -112,4 +112,12 @@ public sealed record SessionInfo {
     public string Vendor { get; init; } = string.Empty;
     /// <summary>获取创建时间。</summary>
     public DateTime CreatedAt { get; init; }
+    /// <summary>获取最新会话标题缓存（重命名时同步写入；旧 meta 可为空）。</summary>
+    public string CustomTitle { get; init; } = string.Empty;
+    /// <summary>获取上次感知时的主机标识（机器名/系统/架构/用户），用于跨电脑切换判定。</summary>
+    public string EnvironmentHost { get; init; } = string.Empty;
+    /// <summary>获取上次感知时的工作目录。</summary>
+    public string EnvironmentWorkingDirectory { get; init; } = string.Empty;
+    /// <summary>获取上次感知时的工具链与项目签名。</summary>
+    public string EnvironmentSignature { get; init; } = string.Empty;
 }

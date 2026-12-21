@@ -361,18 +361,25 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     public async Task SaveCustomTitleAsync(string sessionId, string customTitle, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         ArgumentNullException.ThrowIfNull(customTitle);
+        var normalizedTitle = customTitle.Trim();
+        if (normalizedTitle.Length == 0 || normalizedTitle.Any(char.IsControl))
+            throw new ArgumentException("会话标题不能为空或包含控制字符。", nameof(customTitle));
 
         var entry = new TranscriptEntry {
             SessionId = sessionId,
             Role = "system",
-            Content = $"Session renamed to: {customTitle}",
+            Content = $"Session renamed to: {normalizedTitle}",
             Timestamp = _clock.GetUtcNow(),
             Type = "custom-title",
-            CustomTitle = customTitle
+            CustomTitle = normalizedTitle
         };
 
         await AppendEntryAsync(sessionId, entry, cancellationToken).ConfigureAwait(false);
-        _logger?.LogDebug("Custom title saved for session {SessionId}: {Title}", sessionId, customTitle);
+        // 已写入的 meta.json 同步最新标题，避免列表/恢复仍要扫全文或因标题缺失显示为未命名（ADR 0237）
+        var info = await GetSessionInfoAsync(sessionId, cancellationToken).ConfigureAwait(false)
+            ?? new SessionInfo { Id = sessionId, CreatedAt = _clock.GetUtcNow() };
+        await SaveSessionInfoAsync(sessionId, info with { CustomTitle = normalizedTitle }, cancellationToken).ConfigureAwait(false);
+        _logger?.LogDebug("Custom title saved for session {SessionId}: {Title}", sessionId, normalizedTitle);
     }
 
     /// <inheritdoc />
@@ -388,7 +395,9 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
             }
         }
 
-        return null;
+        var info = await GetSessionInfoAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        if (info is null || string.IsNullOrEmpty(info.CustomTitle)) return null;
+        return info.CustomTitle;
     }
 
     /// <summary>
@@ -499,6 +508,12 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
         var infoWithId = info with { Id = sessionId };
         if (string.IsNullOrEmpty(infoWithId.ProjectName) && !string.IsNullOrEmpty(infoWithId.ProjectPath)) {
             infoWithId = infoWithId with { ProjectName = Path.GetFileName(infoWithId.ProjectPath) };
+        }
+        // 宿主补写项目/模型等字段时若未携带标题，保留之前重命名写入的标题缓存
+        if (string.IsNullOrEmpty(infoWithId.CustomTitle)) {
+            var existing = await GetSessionInfoAsync(sessionId, cancellationToken).ConfigureAwait(false);
+            if (existing is not null && !string.IsNullOrEmpty(existing.CustomTitle))
+                infoWithId = infoWithId with { CustomTitle = existing.CustomTitle };
         }
         var json = RelaxedJsonSerializer.Serialize(infoWithId, TranscriptJsonContext.Default);
         await _fs.WriteAllTextAsync(metaPath, json, cancellationToken).ConfigureAwait(false);

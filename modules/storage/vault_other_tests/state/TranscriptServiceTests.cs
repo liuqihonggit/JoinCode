@@ -426,6 +426,40 @@ public sealed class TranscriptServiceTests : IDisposable {
         Assert.Single(loaded);
     }
 
+    [Fact]
+    public async Task SaveCustomTitleAsync_Should_UpdateExistingMeta_And_PreserveFields() {
+        const string sessionId = "rename-meta-sync";
+        await _service.SaveSessionInfoAsync(sessionId, new SessionInfo {
+            Id = sessionId, ProjectPath = "/repo", ProjectName = "repo", ModelId = "m1", Vendor = "v1",
+            EnvironmentHost = "PC-A|Windows|X64|u", EnvironmentSignature = "py=3.12",
+        }).ConfigureAwait(true);
+
+        await _service.SaveCustomTitleAsync(sessionId, "  感知状态机  ").ConfigureAwait(true);
+
+        var info = await _service.GetSessionInfoAsync(sessionId).ConfigureAwait(true);
+        Assert.NotNull(info);
+        Assert.Equal("感知状态机", info.CustomTitle);
+        Assert.Equal("/repo", info.ProjectPath);
+        Assert.Equal("m1", info.ModelId);
+        Assert.Equal("PC-A|Windows|X64|u", info.EnvironmentHost);
+        Assert.Equal("感知状态机", await _service.GetCustomTitleAsync(sessionId).ConfigureAwait(true));
+
+        // 宿主补写 meta 未带标题时不得覆盖已写入的标题
+        await _service.SaveSessionInfoAsync(sessionId, new SessionInfo { Id = sessionId, ProjectPath = "/repo2" }).ConfigureAwait(true);
+        var after = await _service.GetSessionInfoAsync(sessionId).ConfigureAwait(true);
+        Assert.Equal("感知状态机", after!.CustomTitle);
+        Assert.Equal("/repo2", after.ProjectPath);
+    }
+
+    [Fact]
+    public async Task GetCustomTitleAsync_Should_FallbackToMetaCache() {
+        const string sessionId = "rename-meta-only";
+        await _service.SaveSessionInfoAsync(sessionId, new SessionInfo { Id = sessionId, CustomTitle = "仅元数据标题" }).ConfigureAwait(true);
+
+        Assert.Equal("仅元数据标题", await _service.GetCustomTitleAsync(sessionId).ConfigureAwait(true));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.SaveCustomTitleAsync(sessionId, "bad\ntitle")).ConfigureAwait(true);
+    }
+
     /// <summary>Creates a filesystem whose summary directory enumeration is deterministic.</summary>
     private static Mock<IFileSystem> CreateSummaryFileSystem(params string[] sessionIds) {
         var fs = new Mock<IFileSystem>(MockBehavior.Strict);

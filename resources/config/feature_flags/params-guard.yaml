@@ -459,3 +459,24 @@ parameters:
     fail_safe: true
     group: guard
     description: "时长参数二阶段确认阈值（秒）：换算后超过此值要求回显确认码（ADR 0216）"
+  - key: PlatformGuardRules.RegexTimeoutMs
+    env: JCC_PARAM_PLATFORM_GUARD_RULES_REGEX_TIMEOUT_MS
+    type: int
+    default: 200
+    fail_safe: true
+    group: guard
+    description: "平台护栏高危命令/设备正则匹配超时（毫秒，超时按 fail-closed 阻断）"
+  - key: PlatformGuardRules.MaxNestedDepth
+    env: JCC_PARAM_PLATFORM_GUARD_RULES_MAX_NESTED_DEPTH
+    type: int
+    default: 3
+    fail_safe: true
+    group: guard
+    description: "平台护栏嵌套解释器命令（cmd /c、powershell -Command、bash -c）最大递归扫描深度"
+  - key: PlatformGuardRules.MaxMatchedPreviewLength
+    env: JCC_PARAM_PLATFORM_GUARD_RULES_MAX_MATCHED_PREVIEW_LENGTH
+    type: int
+    default: 120
+    fail_safe: true
+    group: guard
+    description: "平台护栏诊断消息中命中片段最大展示字符数"

@@ -127,10 +127,10 @@ parts:
     type: Services.Shell.ForegroundTaskRegistry
   - id: service/MtpPerturbationNode
     type: Core.Hooks.Execution.Interception.Defense.MtpPerturbationNode
+  - id: service/PlatformGuardNode
+    type: Core.Hooks.Execution.Interception.Defense.PlatformGuardNode
   - id: service/RedirectWhitelistNode
     type: Core.Hooks.Execution.Interception.Defense.RedirectWhitelistNode
-  - id: service/RetainedDeviceNode
-    type: Core.Hooks.Execution.Interception.Defense.RetainedDeviceNode
   - id: service/StrictParseNode
     type: Core.Hooks.Execution.Interception.Defense.StrictParseNode
   - id: service/SwarmWorkerHandler

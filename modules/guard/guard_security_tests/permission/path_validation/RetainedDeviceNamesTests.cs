@@ -40,6 +40,9 @@ public class RetainedDeviceNamesTests {
     [InlineData("Aux")]
     [InlineData("COM1")]
     [InlineData("LPT9")]
+    [InlineData("COM¹")]
+    [InlineData("CONIN$")]
+    [InlineData("conout$")]
     public void IsMatch_Case_Insensitive(string name) {
         RetainedDeviceNames.IsMatch(name).Should().BeTrue();
     }
@@ -143,13 +146,13 @@ public class RetainedDeviceNamesTests {
     #region Names 集合 — 唯一数据源验证
 
     [Fact]
-    public void Names_Contains_Exactly_22_Device_Names() {
-        RetainedDeviceNames.Names.Should().HaveCount(22);
+    public void Names_Contains_Exactly_30_Device_Names() {
+        RetainedDeviceNames.Names.Should().HaveCount(30);
     }
 
     [Fact]
     public void Pattern_Matches_Documentation() {
-        RetainedDeviceNames.Pattern.Should().Be("nul|con|prn|aux|com[1-9]|lpt[1-9]");
+        RetainedDeviceNames.Pattern.Should().Be("nul|con|prn|aux|com[1-9¹²³]|lpt[1-9¹²³]|conin\\$|conout\\$");
     }
 
     #endregion

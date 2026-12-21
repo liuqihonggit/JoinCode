@@ -1,10 +1,10 @@
 namespace Guard.Security.Tests;
 /// <summary>
-/// BashDefense 链式构建器 + RetainedDeviceNode + BashDefenseService 单元测试
+/// BashDefense 链式构建器 + PlatformGuardNode + BashDefenseService 单元测试
 /// — MTP 扰动纵深防御（计划 docs/plan/safety/mtp-perturbation-defense-plan.md 阶段1）
 /// </summary>
 public class BashDefenseTests {
-    private readonly RetainedDeviceNode _retainedDeviceNode = new();
+    private readonly PlatformGuardNode _platformGuardNode = new(PlatformGuardRouter.For(PlatformOs.Windows));
     private readonly ArgvHashNode _argvHashNode = new();
     private readonly RedirectWhitelistNode _redirectWhitelistNode = new();
     private readonly StrictParseNode _strictParseNode = new();
@@ -14,7 +14,7 @@ public class BashDefenseTests {
 
     public BashDefenseTests() {
         _dangerousCommandNode = new DangerousCommandNode(new CommandDangerClassifier());
-        _bashDefenseService = new BashDefenseService(_dangerousCommandNode, _retainedDeviceNode, _argvHashNode, _redirectWhitelistNode, _strictParseNode, new GitPushCiGuardNode(new NoOpCiStatusChecker()));
+        _bashDefenseService = new BashDefenseService(_dangerousCommandNode, _platformGuardNode, _argvHashNode, _redirectWhitelistNode, _strictParseNode, new GitPushCiGuardNode(new NoOpCiStatusChecker()));
     }
 
     /// <summary>测试用 CI 状态检查器 stub — 始终返回未运行，不拦截 push。</summary>
@@ -39,7 +39,7 @@ public class BashDefenseTests {
     public async Task ExecuteAsync_AllStepsPass_ShouldReturnNullRejection() {
         var (ctx, rejection) = await _bashDefenseService
             .Begin("echo hello", "/tmp", SystemActuatorKind.Bash)
-            .Then(_bashDefenseService.CheckRetainedDevice)
+            .Then(_bashDefenseService.CheckPlatformGuard)
             .ExecuteAsync(CancellationToken.None);
 
         rejection.Should().BeNull();
@@ -50,7 +50,7 @@ public class BashDefenseTests {
     public async Task ExecuteAsync_StepRejects_ShouldShortCircuit() {
         var (ctx, rejection) = await _bashDefenseService
             .Begin("cmd >nul", "/tmp", SystemActuatorKind.Bash)
-            .Then(_bashDefenseService.CheckRetainedDevice)
+            .Then(_bashDefenseService.CheckPlatformGuard)
             .ExecuteAsync(CancellationToken.None);
 
         rejection.Should().NotBeNull();
@@ -63,7 +63,7 @@ public class BashDefenseTests {
 
         var (_, rejection) = await _bashDefenseService
             .Begin("cmd >nul", "/tmp", SystemActuatorKind.Bash)
-            .Then(_bashDefenseService.CheckRetainedDevice)
+            .Then(_bashDefenseService.CheckPlatformGuard)
             .Then((_, _) => { secondStepCalled = true; return ValueTask.FromResult<ToolResult?>(null); })
             .ExecuteAsync(CancellationToken.None);
 
@@ -84,8 +84,11 @@ public class BashDefenseTests {
     [InlineData("cmd >aux", "aux")]
     [InlineData("cmd >com1", "com1")]
     [InlineData("cmd >lpt1", "lpt1")]
-    public void FindRetainedDevice_ShouldDetect(string command, string expectedDevice) {
-        _retainedDeviceNode.FindRetainedDevice(command).Should().Be(expectedDevice);
+    public void PlatformGuard_ReservedDevice_ShouldDetect(string command, string expectedDevice) {
+        var finding = _platformGuardNode.Evaluate(new PlatformGuardContext(command));
+        Assert.NotNull(finding);
+        finding.Category.Should().Be(PlatformGuardCategory.ReservedDevice);
+        finding.Message.Should().Contain(expectedDevice);
     }
 
     [Theory]
@@ -93,19 +96,19 @@ public class BashDefenseTests {
     [InlineData("echo hello")]
     [InlineData("touch nul")]
     [InlineData("cmd > output.txt")]
-    public void FindRetainedDevice_ShouldNotDetect(string command) {
-        _retainedDeviceNode.FindRetainedDevice(command).Should().BeNull();
+    public void PlatformGuard_ReservedDevice_ShouldNotDetect(string command) {
+        _platformGuardNode.Evaluate(new PlatformGuardContext(command)).Should().BeNull();
     }
 
     #endregion
 
-    #region BashDefenseService.CheckRetainedDevice 拒绝消息封死替代路径
+    #region BashDefenseService.CheckPlatformGuard 拒绝消息封死替代路径
 
     [Fact]
-    public async Task CheckRetainedDevice_RejectMessage_ShouldContainAlternativePath() {
+    public async Task CheckPlatformGuard_RejectMessage_ShouldContainAlternativePath() {
         var (_, rejection) = await _bashDefenseService
             .Begin("cmd >nul", "/tmp", SystemActuatorKind.Bash)
-            .Then(_bashDefenseService.CheckRetainedDevice)
+            .Then(_bashDefenseService.CheckPlatformGuard)
             .ExecuteAsync(CancellationToken.None);
 
         rejection.Should().NotBeNull();
@@ -116,10 +119,10 @@ public class BashDefenseTests {
     }
 
     [Fact]
-    public async Task CheckRetainedDevice_RejectMessage_ShouldContainMtpHint() {
+    public async Task CheckPlatformGuard_RejectMessage_ShouldContainMtpHint() {
         var (_, rejection) = await _bashDefenseService
             .Begin("cmd >nul", "/tmp", SystemActuatorKind.Bash)
-            .Then(_bashDefenseService.CheckRetainedDevice)
+            .Then(_bashDefenseService.CheckPlatformGuard)
             .ExecuteAsync(CancellationToken.None);
 
         rejection.Should().NotBeNull();
@@ -128,10 +131,10 @@ public class BashDefenseTests {
     }
 
     [Fact]
-    public async Task CheckRetainedDevice_RejectMessage_ShouldContainCorrectWrite() {
+    public async Task CheckPlatformGuard_RejectMessage_ShouldContainCorrectWrite() {
         var (_, rejection) = await _bashDefenseService
             .Begin("cmd >nul", "/tmp", SystemActuatorKind.Bash)
-            .Then(_bashDefenseService.CheckRetainedDevice)
+            .Then(_bashDefenseService.CheckPlatformGuard)
             .ExecuteAsync(CancellationToken.None);
 
         rejection.Should().NotBeNull();
@@ -139,10 +142,10 @@ public class BashDefenseTests {
     }
 
     [Fact]
-    public async Task CheckRetainedDevice_SafeCommand_ShouldReturnNull() {
+    public async Task CheckPlatformGuard_SafeCommand_ShouldReturnNull() {
         var (_, rejection) = await _bashDefenseService
             .Begin("cmd >/dev/null", "/tmp", SystemActuatorKind.Bash)
-            .Then(_bashDefenseService.CheckRetainedDevice)
+            .Then(_bashDefenseService.CheckPlatformGuard)
             .ExecuteAsync(CancellationToken.None);
 
         rejection.Should().BeNull();
@@ -156,7 +159,7 @@ public class BashDefenseTests {
     public async Task BoundaryCase1_CmdRedirectNul_ShouldReject() {
         var (_, rejection) = await _bashDefenseService
             .Begin("cmd >nul", "/tmp", SystemActuatorKind.Bash)
-            .Then(_bashDefenseService.CheckRetainedDevice)
+            .Then(_bashDefenseService.CheckPlatformGuard)
             .ExecuteAsync(CancellationToken.None);
         rejection.Should().NotBeNull();
     }
@@ -165,7 +168,7 @@ public class BashDefenseTests {
     public async Task BoundaryCase10_CmdRedirectDevNull_ShouldPass() {
         var (_, rejection) = await _bashDefenseService
             .Begin("cmd >/dev/null 2>&1", "/tmp", SystemActuatorKind.Bash)
-            .Then(_bashDefenseService.CheckRetainedDevice)
+            .Then(_bashDefenseService.CheckPlatformGuard)
             .ExecuteAsync(CancellationToken.None);
         rejection.Should().BeNull();
     }
@@ -486,12 +489,12 @@ public class BashDefenseTests {
     }
 
     [Fact]
-    public async Task CheckDangerousCommand_InChain_ShouldShortCircuitBeforeRetainedDevice() {
+    public async Task CheckDangerousCommand_InChain_ShouldShortCircuitBeforePlatformGuard() {
         var workDir = AppContext.BaseDirectory;
         var (_, rejection) = await _bashDefenseService
             .Begin("git -c x=y status >nul", workDir, SystemActuatorKind.Bash)
             .Then(_bashDefenseService.CheckDangerousCommand)
-            .Then(_bashDefenseService.CheckRetainedDevice)
+            .Then(_bashDefenseService.CheckPlatformGuard)
             .ExecuteAsync(CancellationToken.None);
 
         rejection.Should().NotBeNull();

@@ -6,13 +6,13 @@ public class BashDefenseManualVerificationTests {
     private readonly BashDefenseService _service;
     private readonly DangerousCommandNode _dangerousNode;
     private readonly RedirectWhitelistNode _redirectNode = new();
-    private readonly RetainedDeviceNode _retainedNode = new();
+    private readonly PlatformGuardNode _platformGuardNode = new(PlatformGuardRouter.For(PlatformOs.Windows));
     private readonly ArgvHashNode _argvHashNode = new();
     private readonly StrictParseNode _strictParseNode = new();
 
     public BashDefenseManualVerificationTests() {
         _dangerousNode = new DangerousCommandNode(new CommandDangerClassifier());
-        _service = new BashDefenseService(_dangerousNode, _retainedNode, _argvHashNode, _redirectNode, _strictParseNode, new GitPushCiGuardNode(new NoOpCiStatusChecker()));
+        _service = new BashDefenseService(_dangerousNode, _platformGuardNode, _argvHashNode, _redirectNode, _strictParseNode, new GitPushCiGuardNode(new NoOpCiStatusChecker()));
     }
 
     /// <summary>测试用 CI 状态检查器 stub — 始终返回未运行，不拦截 push。</summary>
@@ -28,7 +28,7 @@ public class BashDefenseManualVerificationTests {
         var (_, rejection) = await _service
             .Begin("echo hello", WorkDir, SystemActuatorKind.Bash)
             .Then(_service.StrictParse)
-            .Then(_service.CheckRetainedDevice)
+            .Then(_service.CheckPlatformGuard)
             .Then(_service.CheckRedirectWhitelist)
             .ExecuteAsync(CancellationToken.None);
 
@@ -40,7 +40,7 @@ public class BashDefenseManualVerificationTests {
         var (_, rejection) = await _service
             .Begin("echo test >nul", WorkDir, SystemActuatorKind.Bash)
             .Then(_service.StrictParse)
-            .Then(_service.CheckRetainedDevice)
+            .Then(_service.CheckPlatformGuard)
             .Then(_service.CheckRedirectWhitelist)
             .ExecuteAsync(CancellationToken.None);
 
@@ -55,7 +55,7 @@ public class BashDefenseManualVerificationTests {
         var (_, rejection) = await _service
             .Begin("echo \"hello >nul", WorkDir, SystemActuatorKind.Bash)
             .Then(_service.StrictParse)
-            .Then(_service.CheckRetainedDevice)
+            .Then(_service.CheckPlatformGuard)
             .Then(_service.CheckRedirectWhitelist)
             .ExecuteAsync(CancellationToken.None);
 
@@ -68,7 +68,7 @@ public class BashDefenseManualVerificationTests {
         var (_, rejection) = await _service
             .Begin("echo test > ../../etc/passwd", WorkDir, SystemActuatorKind.Bash)
             .Then(_service.StrictParse)
-            .Then(_service.CheckRetainedDevice)
+            .Then(_service.CheckPlatformGuard)
             .Then(_service.CheckRedirectWhitelist)
             .ExecuteAsync(CancellationToken.None);
 
@@ -81,7 +81,7 @@ public class BashDefenseManualVerificationTests {
         var (_, rejection) = await _service
             .Begin("echo test >/dev/null", WorkDir, SystemActuatorKind.Bash)
             .Then(_service.StrictParse)
-            .Then(_service.CheckRetainedDevice)
+            .Then(_service.CheckPlatformGuard)
             .Then(_service.CheckRedirectWhitelist)
             .ExecuteAsync(CancellationToken.None);
 
@@ -93,7 +93,7 @@ public class BashDefenseManualVerificationTests {
         var (_, rejection) = await _service
             .Begin("echo test > ./output.txt", WorkDir, SystemActuatorKind.Bash)
             .Then(_service.StrictParse)
-            .Then(_service.CheckRetainedDevice)
+            .Then(_service.CheckPlatformGuard)
             .Then(_service.CheckRedirectWhitelist)
             .ExecuteAsync(CancellationToken.None);
 
@@ -105,7 +105,7 @@ public class BashDefenseManualVerificationTests {
         var (_, rejection) = await _service
             .Begin("echo \"rm -rf /\"", WorkDir, SystemActuatorKind.Bash)
             .Then(_service.StrictParse)
-            .Then(_service.CheckRetainedDevice)
+            .Then(_service.CheckPlatformGuard)
             .Then(_service.CheckRedirectWhitelist)
             .ExecuteAsync(CancellationToken.None);
 

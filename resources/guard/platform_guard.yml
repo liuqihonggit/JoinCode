@@ -1,0 +1,178 @@
+# 平台护栏规则 — 运行时只读；改这里不需要改代码。
+# 加载器：PlatformGuardRules（modules/guard/guard_security/platform）
+# 路由：PlatformGuardRouter（map[PlatformOs, IPlatformGuard] → Windows/MacOS/Linux 子类）
+# 纪律：路径与符号数据只写在本文件；C# 侧只做匹配与继承（ADR 0239）。
+version: 1
+
+common:
+  # 会改动/删除/覆盖目标的命令 — 受保护目录只在「变更类命令 + 命中受保护路径」或「重定向写入」时拒绝
+  mutating_commands:
+    - rm
+    - rmdir
+    - del
+    - erase
+    - rd
+    - remove-item
+    - ri
+    - mv
+    - move
+    - move-item
+    - cp
+    - copy
+    - copy-item
+    - xcopy
+    - robocopy
+    - dd
+    - mkfs
+    - wipefs
+    - fdisk
+    - parted
+    - sfdisk
+    - sgdisk
+    - mkswap
+    - shred
+    - format
+    - diskpart
+    - chmod
+    - chown
+    - chgrp
+    - takeown
+    - icacls
+    - truncate
+    - tee
+    - touch
+    - mkdir
+    - md
+    - ln
+    - new-item
+    - ni
+    - set-content
+    - sc
+    - add-content
+    - ac
+    - clear-content
+    - clc
+    - out-file
+  # 跨平台危险命令模式（对每条子命令文本与整条原始命令匹配；子命令已按 ; && || | & 换行 拆分）
+  dangerous_command_patterns:
+    # fork bomb — 经典 :(){ :|:& };: 与自定义函数名变体
+    - '(?i):\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:'
+    - '(?i)(?:^|[;&|]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\)\s*\{\s*\1\s*\|\s*\1\s*&\s*\}\s*;\s*\1\b'
+    # 显式请求删除根目录保护
+    - '(?i)\brm\s+[^\n;|&]*--no-preserve-root\b'
+
+windows:
+  display_name: "Windows"
+  # 设备命名空间 / NT 对象管理器前缀 — 任何访问都直接拒绝（绕过 Win32 路径规范化）
+  denied_path_prefixes:
+    - '\\.\'
+    - '\??\'
+    - '\Device\'
+    - '\DosDevices\'
+    - '\\?\GLOBALROOT'
+    - '\\?\Volume{'
+    - '\\?\UNC\'
+    - '\\?\PIPE\'
+  # 受保护系统目录（%VAR% 运行时展开；盘符根由基类按任意盘符判定）
+  critical_paths:
+    - '%SystemRoot%\System32\config\SAM'
+    - '%SystemRoot%\System32\config\SYSTEM'
+    - '%SystemRoot%\System32\config\SECURITY'
+    - '%SystemRoot%\System32\config\DEFAULT'
+    - '%SystemRoot%\System32\config\SOFTWARE'
+  protected_paths:
+    - '%SystemRoot%'
+    - '%ProgramFiles%'
+    - '%ProgramFiles(x86)%'
+    - '%ProgramData%'
+  protected_path_exceptions: []
+  dangerous_command_patterns:
+    - '(?i)^\s*format(?:\.exe)?\s+[a-z]:(?:\s|$|[\\/*])'
+    - '(?i)^\s*diskpart(?:\.exe)?(?:\s|$)'
+    - '(?i)^\s*bcdedit(?:\.exe)?\s+.*\/delete\b'
+    - '(?i)^\s*vssadmin(?:\.exe)?\s+delete\s+shadows\b'
+    - '(?i)^\s*wbadmin(?:\.exe)?\s+delete\b'
+    - '(?i)^\s*cipher(?:\.exe)?\s+\/w\b'
+
+macos:
+  display_name: "macOS"
+  denied_path_prefixes: []
+  # 原始块设备节点（disk / rdisk）— 任何读写都直接拒绝
+  raw_device_patterns:
+    - '^/dev/r?disk[0-9]+(?:s[0-9]+)?$'
+  critical_paths: []
+  critical_path_patterns: []
+  protected_paths:
+    - /System
+    - /bin
+    - /sbin
+    - /usr
+    - /etc
+    - /private/etc
+    - /var
+    - /private/var
+    - /Library
+    - /Applications
+    - /boot
+  protected_path_exceptions:
+    - /usr/local
+    - /tmp
+    - /private/tmp
+    - /private/var/folders
+    - /dev/null
+    - /dev/zero
+    - /dev/random
+    - /dev/urandom
+    - /dev/stdout
+    - /dev/stderr
+    - /dev/fd
+    - /dev/tty
+  dangerous_command_patterns:
+    - '(?i)^\s*diskutil\s+(?:eraseDisk|eraseVolume|zeroDisk|randomDisk|secureErase|partitionDisk|reformat)\b'
+    - '(?i)^\s*diskutil\s+apfs\s+(?:deleteVolume|deleteContainer|eraseVolume)\b'
+    - '(?i)^\s*csrutil\s+disable\b'
+    - '(?i)^\s*spctl\s+--master-disable\b'
+
+linux:
+  display_name: "Linux"
+  denied_path_prefixes: []
+  # 块设备 / 裸内存设备节点 — 任何读写都直接拒绝
+  raw_device_patterns:
+    - '^/dev/(?:(?:sd|hd|vd|xvd)[a-z]+[0-9]*|nvme[0-9]+n[0-9]+(?:p[0-9]+)?|mmcblk[0-9]+(?:p[0-9]+)?|loop[0-9]+|md[0-9]+|dm-[0-9]+|mapper/.+|disk/.+|sr[0-9]+|sg[0-9]+|nbd[0-9]+|rbd[0-9]+|ram[0-9]+|mem|kmem|port)$'
+  critical_paths:
+    - /proc/sysrq-trigger
+    - /proc/kcore
+    - /proc/kmsg
+  critical_path_patterns:
+    - '^/proc/(?:self|[0-9]+|thread-self)/mem$'
+  protected_paths:
+    - /bin
+    - /boot
+    - /dev
+    - /etc
+    - /lib
+    - /lib32
+    - /lib64
+    - /libx32
+    - /proc
+    - /root
+    - /sbin
+    - /sys
+    - /usr
+    - /var
+  protected_path_exceptions:
+    - /usr/local
+    - /var/tmp
+    - /dev/shm
+    - /dev/null
+    - /dev/zero
+    - /dev/random
+    - /dev/urandom
+    - /dev/stdout
+    - /dev/stderr
+    - /dev/fd
+    - /dev/tty
+  dangerous_command_patterns:
+    - '(?i)^\s*mkfs(?:\.[a-z0-9]+)?\s+.*\/dev\b'
+    - '(?i)^\s*wipefs\b'
+    - '(?i)\bkill\s+(?:-[a-z]+\s+)*-9\s+-1\b'

@@ -280,15 +280,31 @@ def scan_projects() -> tuple[dict[str, dict], dict[str, int], list[str]]:
     scope = data.get("scope", {})
     projects: dict[str, dict] = {}
     unclassified: list[str] = []
+    overrides: dict[str, str] = {}
+    for item in data.get("overrides", []) or []:
+        proj_rel = str(item.get("project", "")).replace("\\", "/")
+        layer = str(item.get("layer", ""))
+        reason = str(item.get("reason", "")).strip()
+        if not proj_rel or layer not in orders or not reason:
+            unclassified.append(f"layers.yaml overrides 非法（需 project/layer/reason）: {item}")
+            continue
+        if not (ROOT / proj_rel).is_file():
+            unclassified.append(f"layers.yaml overrides 指向不存在的项目: {proj_rel}")
+            continue
+        if proj_rel in overrides:
+            unclassified.append(f"layers.yaml overrides 重复登记: {proj_rel}")
+            continue
+        overrides[proj_rel] = layer
     root = ROOT / str(scope.get("root", "modules"))
     for proj in sorted(root.rglob("*.csproj")):
         if is_excluded_project(proj, scope):
             continue
-        layer = classify_project(proj, rules)
+        proj_rel = rel(proj)
+        layer = overrides.get(proj_rel) or classify_project(proj, rules)
         if layer is None:
-            unclassified.append(rel(proj))
+            unclassified.append(proj_rel)
             continue
-        projects[rel(proj)] = {"path": proj, "layer": layer, "refs": []}
+        projects[proj_rel] = {"path": proj, "layer": layer, "refs": []}
     # 解析 ProjectReference（剔除 Analyzer 引用）
     for item in projects.values():
         proj: Path = item["path"]

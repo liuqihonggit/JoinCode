@@ -58,5 +58,11 @@ rules:
   - layer: L2
     default: true
 
+# 显式归层覆盖：按职责而不是名字里的 core 判定，每条必须写 reason（门禁校验项目存在与理由非空）
+overrides:
+  - project: modules/cognition/hands_core/Hands.Core.csproj
+    layer: L2
+    reason: 工具处理器/技能/桌面自动化/场景是应用层实现，依赖护栏、插件、调度属编排本分；领域内核在 abstractions/hands 契约层
+
 # 存量洋葱违规基线（只减不增）；格式: from_csproj|to_csproj|from_layer|to_layer
 baseline: non_deliverables_tools/jcca/onion-baseline.txt

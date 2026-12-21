@@ -38,6 +38,8 @@ chapters:
     title: 对话与文书
   - id: 9
     title: 执法与附则
+  - id: 10
+    title: 规则的时效与适用解释
 articles:
   - id: 1
     chapter: 1
@@ -261,3 +263,36 @@ articles:
     title: 生效
     kind: 附则
     enforcers: []
+  - id: 37
+    chapter: 10
+    title: 文书三要素
+    kind: 硬性
+    enforcers:
+      - script:non_deliverables_tools/scripts/Verify-DocMetadata.py
+  - id: 38
+    chapter: 10
+    title: 适用条件判定（司法解释）
+    kind: 评审
+    enforcers:
+      - review:文档评审
+      - adr:docs/implemented/adr/architecture/0242-cross-project-governance-portability.md
+  - id: 39
+    chapter: 10
+    title: 质问权与落后条例清理
+    kind: 评审
+    enforcers:
+      - review:任务派发评审
+      - adr:docs/implemented/adr/architecture/0242-cross-project-governance-portability.md
+  - id: 40
+    chapter: 10
+    title: 方向不明的外部取证
+    kind: 评审
+    enforcers:
+      - review:文档评审
+      - adr:docs/implemented/adr/architecture/0242-cross-project-governance-portability.md
+  - id: 41
+    chapter: 10
+    title: 本章生效与复审
+    kind: 硬性
+    enforcers:
+      - script:non_deliverables_tools/scripts/Verify-DocMetadata.py

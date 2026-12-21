@@ -28,7 +28,7 @@
 - [x] P2-1 `experiments.yaml` + 确定性会话分流 + assignment/exposure/outcome 台账事件 + `PerceptionExperiments` 开关
 - [x] P2-2 `jcc perception report --experiment <id>` 聚合报表（JSON/文本）
 - [x] P2-3 选冲突卡选项顺序（`conflict_option_order`）做真实 A/B 真机证据，记录样本、变量、指标、原始输出
-- [x] P2-4 收尾：全仓编译、关键单测、真机脚本、门禁、DSG077 状态与四列验收表回填，提交/PR
+- [x] P2-4 收尾：全仓编译、关键单测、真机脚本、门禁、DSG077 状态与四列验收表回填，直接在 w1 提交/推送（用户指示不建功能分支、不建 PR）
 
 ## 实现要点
 
@@ -47,7 +47,7 @@
 
 - 现状：`modules/abstractions/infrastructure/Infrastructure.csproj` 按 `resources/jcca/layers.yaml` 的 `domain_in: [abstractions]` 规则命中 **L0 契约层**；新落地的 `Situation*` 状态机/环境探针位于该项目的 `diagnostics/environment` 与探针相关目录中，按职责语义更接近 L1/L3。
 - 结论：**这是语义张力，不是依赖方向违规**。实际依赖仍是 `Brain.Query(L2) → Infrastructure(L0)` 与 `Abstractions(L0) → L0`，洋葱门禁 0 违规；本任务不为此做大搬迁，也不新增 `overrides`（避免把既有项目归属改写为特例）。
-- 后续迁移计划（独立任务）：把纯契约留在 L0；把 `SituationMachines`/`EnvironmentBootstrapProbe`/环境投递规则迁到新的 L1 认知核心项目（建议 `modules/cognition/brain_perception_core`，命名空间独立），由 L0 接口反转；迁移验收以「`Verify-JccaRegulation.py --check-onion-dependencies` 0 违规 + 全仓编译 + 现有情境/环境测试全绿」为准。当前任务只在文档固化边界，不在本 PR 顺手迁目录。
+- 后续迁移计划（独立任务）：把纯契约留在 L0；把 `SituationMachines`/`EnvironmentBootstrapProbe`/环境投递规则迁到新的 L1 认知核心项目（建议 `modules/cognition/brain_perception_core`，命名空间独立），由 L0 接口反转；迁移验收以「`Verify-JccaRegulation.py --check-onion-dependencies` 0 违规 + 全仓编译 + 现有情境/环境测试全绿」为准。当前任务只在文档固化边界，不在本次提交顺手迁目录。
 
 ## 验收表（四列）
 
@@ -156,4 +156,4 @@ python non_deliverables_tools/scripts/Verify-PerceptionDecisionFlow.py --workdir
 
 - 真实大模型未在本地验收（使用 OpenAI 兼容本地 SSE mock 驱动真实 `jcc.exe` 依赖与解析/渲染链路）；真实模型行为分布留待 A/B 线上数据。
 - `Verify-PerceptionDecisionFlow.py` 为本地真机证据脚本，未接入 `ci-architecture.yml`（需要真实 exe + git fixture + 本地 mock，耗时与稳定性不适合高频 CI）；`Verify-PerceptionCatalog.py` 已接入并可单独执行。
-- 归层迁移按 P1-4 结论拆为独立后续任务，本 PR 不迁移目录。
+- 归层迁移按 P1-4 结论拆为独立后续任务，本次提交不迁移目录。

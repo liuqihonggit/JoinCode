@@ -140,7 +140,8 @@ public sealed class QueryEngineExecutionClassTests {
 
     private static QueryEngine CreateEngine(
         IQueryService queryService, Mock<IToolRegistry> registry, IServiceProvider provider, bool allBackground = false,
-        IToolPermissionManager? permissionManager = null, QueryEngineConfig? config = null) {
+        IToolPermissionManager? permissionManager = null, QueryEngineConfig? config = null,
+        IToolExecutionGateway? toolExecutionGateway = null) {
         var kernel = new Mock<IChatClient>();
         kernel.Setup(k => k.GetChatCompletionService()).Returns(queryService);
         var flagEnv = JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog.Default
@@ -152,6 +153,7 @@ public sealed class QueryEngineExecutionClassTests {
             Microsoft.Extensions.Options.Options.Create(config ?? new QueryEngineConfig()),
             serviceProvider: provider,
             logger: NullLogger<QueryEngine>.Instance,
+            toolExecutionGateway: toolExecutionGateway,
             permissionManager: permissionManager);
     }
 
@@ -712,6 +714,32 @@ public sealed class QueryEngineExecutionClassTests {
         Assert.Equal(0, fakeHost.StartCount);
         registry.Verify(r => r.ExecuteToolAsync(
             It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never);
+    }
+
+    /// <summary>未知工具是确定性校验失败 — 全后台模式下也不得进入托管任务，否则冷启动超过 50ms 捕获窗口会被误报为 Pending。</summary>
+    [Fact]
+    public async Task UnknownTool_AllBackground_FailsBeforeEnteringHostedTask() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.GetToolAsync("missing_tool", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IToolHandler?)null);
+        var gateway = new Mock<IToolExecutionGateway>();
+        gateway.Setup(g => g.ExecuteAsync(
+                "missing_tool", It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .ReturnsAsync(new ToolResult {
+                IsError = true,
+                Content = [new ToolContent { Type = ToolContentType.Text, Text = "Tool 'missing_tool' not found." }]
+            });
+
+        await using var engine = CreateEngine(
+            new ToolThenDoneQueryService(SingleToolCall("missing_tool")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost), allBackground: true, toolExecutionGateway: gateway.Object);
+        var result = await RunSingleToolAsync(engine, "missing_tool");
+
+        Assert.True(result.IsError);
+        Assert.Equal(0, fakeHost.StartCount);
+        gateway.Verify(g => g.ExecuteAsync(
+            "missing_tool", It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Once);
     }
 
     private static StreamEvent SingleToolCallWithArgs(string name, string argumentsJson) {

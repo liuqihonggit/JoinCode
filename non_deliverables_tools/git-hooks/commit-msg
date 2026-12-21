@@ -1,0 +1,76 @@
+#!/bin/sh
+# JCC commit-msg 门禁（安装：pwsh non_deliverables_tools/scripts/Install-GitHooks.ps1）
+#
+# 依据 ADR 0233「拦截即引导」：任何禁止都附带可执行引导，三要素齐全。
+#
+#   检查 1：fix: 提交必须写 | 根因: <机制>，堵住「创可贴补丁被后续 Agent 复制」的路径
+#   检查 2：fix: 提交必须关联测试文件，或显式写 | 无测试: <原因> 豁免
+#           纯文档修复请用 docs: 类型（天然豁免，不进入本门禁）
+#
+# 只检查当前提交，不扫历史（存量触达即补，避免永久红灯）。
+# 正/反例验收见 docs/implemented/task/TASK326-拦截即引导落地.md。
+
+MSG_FILE="$1"
+if [ -z "$MSG_FILE" ] || [ ! -f "$MSG_FILE" ]; then
+    echo "[SKIP] commit-msg 门禁：未收到消息文件" >&2
+    exit 0
+fi
+
+# 去掉 git 的注释行，只留真正的提交消息
+msg=$(grep -v '^#' "$MSG_FILE")
+subject=$(printf '%s\n' "$msg" | head -n 1)
+
+# 非 fix 提交不进入本门禁
+case "$subject" in
+    fix:*) ;;
+    *) exit 0 ;;
+esac
+
+root_cause_guide() {
+    cat <<'EOF' >&2
+  怎么改：git commit -m "fix: 现象 | 根因: 触发条件 → 错误机制 → 正确做法"
+  参考：docs/implemented/adr/engineering_ci_test/0233-blocking-must-guide.md
+EOF
+}
+
+# ---- 检查 1：根因 ----
+if ! printf '%s\n' "$msg" | grep -q '| 根因:'; then
+    echo "[FAIL] commit-msg：fix 提交缺少根因" >&2
+    echo "  为什么：只写现象的 fix 提交会被后续 Agent 当成项目范式复制，创可贴补丁蔓延；根因是判断「这次修复能否沿用」的唯一依据。" >&2
+    root_cause_guide
+    exit 1
+fi
+if ! printf '%s\n' "$msg" | grep -qE '\| 根因: [^[:space:]]'; then
+    echo "[FAIL] commit-msg：fix 提交的根因为空" >&2
+    echo "  为什么：空的 | 根因: 等于没写，review 时无法判断修复是否触及根因。" >&2
+    root_cause_guide
+    exit 1
+fi
+
+# ---- 检查 2：测试关联（显式豁免优先）----
+if printf '%s\n' "$msg" | grep -qE '\| 无测试: [^[:space:]]'; then
+    exit 0
+fi
+
+# 暂存区文件列表；验收时可用环境变量注入，便于脱离真实提交做红绿验证
+if [ -n "$JCC_COMMITMSG_STAGED_OVERRIDE" ]; then
+    staged="$JCC_COMMITMSG_STAGED_OVERRIDE"
+else
+    staged=$(git diff --cached --name-only 2>/dev/null)
+fi
+
+# 测试文件口径与 ADR 0194「测试只守关键点」一致：test/、tests/、*_tests/ 目录及 *Test(s).cs
+if printf '%s\n' "$staged" | grep -qiE '(^|/)(test|tests|[^/]*_tests)/|(^|/)[^/]*(Test|Tests)\.cs$'; then
+    exit 0
+fi
+
+cat <<'EOF' >&2
+[FAIL] commit-msg：fix 提交未关联测试文件
+  为什么：每个修过的 bug 都应留下回归防线；无测试的 fix 会被后续 Agent 复制成「修 bug 不写测试」的范式，同类 bug 会复发。
+  怎么改：
+    方案 A（推荐）：补一个回归测试后一起提交，断言从需求或 fixture 取值（ADR 0194 D4）。
+    方案 B（确无逻辑改动）：git commit -m "fix: 现象 | 根因: ... | 无测试: 具体原因"
+    方案 C（纯文档修复）：把类型改为 docs:  docs: 修正文档措辞
+  参考：docs/implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md
+EOF
+exit 1

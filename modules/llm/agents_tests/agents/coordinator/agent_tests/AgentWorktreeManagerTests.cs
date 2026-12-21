@@ -371,6 +371,32 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         await _manager.DisposeSafeAsync();
     }
 
+    [Fact]
+    public async Task CreateWorktreeAsync_EmptyHookMessage_DoesNotDropFollowingValidResult() {
+        // 回归：空串 Message 曾让 JsonDocument.Parse("") 抛异常；catch 在 foreach 外，
+        // 一个空串结果会中断整个 hook 流，后续有效结果被丢弃（TASK331 §5）。
+        var hookPath = "/home/user/project/.jccode/worktrees/hook-path";
+        var validMessage = System.Text.Json.JsonSerializer.Serialize(
+            new WorktreePathJson { WorktreePath = hookPath },
+            LifecycleJsonContext.Default.WorktreePathJson);
+        var hookResults = new[] {
+            new HookResult { Outcome = HookOutcome.Success, Message = "" },
+            new HookResult { Outcome = HookOutcome.Success, Message = validMessage },
+        };
+        _hookOrchestratorMock.Setup(x => x.ExecuteHooksAsync(
+                HookEvent.WorktreeCreate,
+                It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(),
+                It.IsAny<string?>(), It.IsAny<string?>(), default))
+            .Returns(ToAsyncEnumerable(hookResults));
+
+        var created = await _manager.CreateWorktreeAsync("test-agent-empty-hook-msg").ConfigureAwait(true);
+
+        created.Should().BeTrue();
+        var session = await _manager.GetWorktreeSessionAsync("test-agent-empty-hook-msg").ConfigureAwait(true);
+        session!.HookBased.Should().BeTrue();
+        session.WorktreePath.Should().Be(hookPath);
+    }
+
     private static async Task WaitVerificationAsync(Action verify, TimeSpan perRetryTimeout) {
         for (var i = 0; i < 16; i++) {
             var deadline = DateTimeOffset.UtcNow + perRetryTimeout;

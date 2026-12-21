@@ -227,8 +227,9 @@ public sealed partial class MicrocompactService : ServiceEntity, IMicrocompactSe
         var result = new List<ApiMessage>(messages.Count);
 
         foreach (var msg in messages) {
-            // 非工具结果消息或无内容，原样保留
-            if (msg.Role != MessageRole.Tool || msg.Content is null) {
+            // 非工具结果消息或无内容（null 与空串同义），原样保留
+            // 空串曾被当作可清除并计 1 token（TASK330 §5），属无内容误判，已修。
+            if (msg.Role != MessageRole.Tool || string.IsNullOrEmpty(msg.Content)) {
                 result.Add(msg);
                 continue;
             }

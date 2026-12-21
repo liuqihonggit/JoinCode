@@ -68,6 +68,18 @@ public sealed class MicrocompactServicePureFunctionsTests {
     }
 
     [Fact]
+    public void ClearToolResults_ToolMessageWithEmptyContent_PreservedAsIs() {
+        // 回归：属性测试抓到空串曾被当作可清除并计 1 token（TASK330 §5）
+        var toolMsg = CreateToolResult("call_1", "");
+        var (messages, saved) = MicrocompactService.ClearToolResults([toolMsg], new HashSet<string> { "call_1" });
+
+        Assert.Single(messages);
+        Assert.Same(toolMsg, messages[0]);
+        Assert.Equal("", messages[0].Content);
+        Assert.Equal(0, saved);
+    }
+
+    [Fact]
     public void ClearToolResults_ToolMessageWithoutToolCallId_PreservedAsIs() {
         var toolMsg = new ApiMessage(MessageRole.Tool, "content"); // 无 ToolCallId metadata
         var (messages, saved) = MicrocompactService.ClearToolResults([toolMsg], new HashSet<string> { "call_1" });

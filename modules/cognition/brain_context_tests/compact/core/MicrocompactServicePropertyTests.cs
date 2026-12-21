@@ -91,11 +91,10 @@ public sealed class MicrocompactServicePropertyTests {
         var expectedSaved = 0;
         for (var i = 0; i < seed.Length; i++) {
             var (id, content, role) = seed[i];
-            // 实现契约：只挡 Content is null（MicrocompactService.cs:231），空串 "" 参与清除。
-            // 用 string.IsNullOrEmpty 会把空串误判为「不清除」——这是属性测试推广时抓到的边界差异，
-            // 已记录 TASK330 §5；此处按实现契约建模，不擅自改生产代码。
+            // 无内容（null 或空串）不参与清除：属性测试推广时抓到的空串边界已修（TASK330 §5）。
+            // oracle 按「有内容才清除」建模，与实现的 string.IsNullOrEmpty 守卫是两条独立路径。
             var shouldClear = role == MessageRole.Tool
-                && content is not null
+                && !string.IsNullOrEmpty(content)
                 && content != Cleared
                 && ids.Contains(id);
 

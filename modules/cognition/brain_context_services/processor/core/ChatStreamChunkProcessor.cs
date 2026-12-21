@@ -159,7 +159,9 @@ public sealed partial class ChatStreamChunkProcessor : ServiceEntity, IChatStrea
     }
 
     private ChatStreamEvent[] BuildContentEvents(StreamEvent chunk, IterationState state, bool isThinking) {
-        if (chunk.Content is null) return [];
+        // 无内容（null 或空串）不发事件：空串 delta 会产生 Text("")/Thinking("") 噪音事件。
+        // 与 LoopInterventionMiddleware 的 !string.IsNullOrEmpty 守卫保持一致。
+        if (string.IsNullOrEmpty(chunk.Content)) return [];
         if (isThinking) {
             state.ThinkingResponse.Append(chunk.Content);
             return [ChatStreamEvent.Thinking(chunk.Content)];

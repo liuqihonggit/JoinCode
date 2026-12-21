@@ -1,13 +1,16 @@
 # 0241. JCC-A 条例（JoinCode 项目风格总条例）
 
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口）
+> 根因：项目风格长期散落在 AGENTS.md 与 200+ 篇 ADR 中，AI 凭记忆执行导致分层、装配、验收口径漂移；不设总条例则新规则无处归位、旧规则无法对账。
+> 触发条件：JoinCode 仓库内一切代码/配置/文档/协作行为均适用；仓库外一次性探针不适用（第二条）。条件不明时按第三十八条先作适用解释。
+> 有效期：2027-12-22（复审前有效；到期按第四十一条复审续期，不得凭记忆沿用）
 
-- 状态：accepted（2026-12-22 制定并施行；落地与验收见 [TASK336](../../task/TASK337-JCC-A条例制定与落地.md)）
+- 状态：accepted（2026-12-22 制定并施行；落地与验收见 [TASK337](../../task/TASK337-JCC-A条例制定与落地.md)；2026-12-22 增补第十章「规则的时效与适用解释」，落地与验收见 [TASK338](../../task/TASK338-条例时效治理与跨项目移植落地.md)）
 - 日期：2026-12-22
 - 决策者：项目负责人
-- 效力：项目风格最高层级规范。既有 ADR、门禁与本条例不一致的，以本条例为准；既有 ADR 为本条例各条的实施细则。
+- 效力：项目风格最高层级规范。既有 ADR、门禁与本条例不一致的，以本条例为准；既有 ADR 为本条例各条的实施细则。本条例共十章四十一条。
 - 配套登记：[`resources/jcca/regulation.yaml`](../../../../resources/jcca/regulation.yaml)（条文与执法者对照）· [`resources/jcca/layers.yaml`](../../../../resources/jcca/layers.yaml)（层定义与归层规则）· [`resources/jcca/state_machines.yaml`](../../../../resources/jcca/state_machines.yaml)（关键流程状态机登记）
-- 关联：[ADR 0199](../architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)（设计理念）· [ADR 0180](../component_strategy/0180-service-manifest-yaml-single-truth.md)（YAML 单一装配）· [ADR 0040](../state_machine_serialization/0040-enterprise-fsm-framework.md) / [ADR 0041](../state_machine_serialization/0041-fsm-source-generator.md)（状态机）· [ADR 0185](../engineering_ci_test/0185-defense-in-depth-acceptance-method.md)（纵深防御验收）· [ADR 0080](../engineering_ci_test/0080-manual-exe-testing-guide.md)（真机验收）· [ADR 0194](../engineering_ci_test/0194-test-only-key-points-policy.md)（只守关键点）· [ADR 0228](../security_concurrency/0228-deletion-guard-policy-chain-and-yaml-rules.md)（防御规则链）
+- 关联：[ADR 0199](../architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)（设计理念）· [ADR 0180](../component_strategy/0180-service-manifest-yaml-single-truth.md)（YAML 单一装配）· [ADR 0040](../state_machine_serialization/0040-enterprise-fsm-framework.md) / [ADR 0041](../state_machine_serialization/0041-fsm-source-generator.md)（状态机）· [ADR 0185](../engineering_ci_test/0185-defense-in-depth-acceptance-method.md)（纵深防御验收）· [ADR 0080](../engineering_ci_test/0080-manual-exe-testing-guide.md)（真机验收）· [ADR 0194](../engineering_ci_test/0194-test-only-key-points-policy.md)（只守关键点）· [ADR 0228](../security_concurrency/0228-deletion-guard-policy-chain-and-yaml-rules.md)（防御规则链）· [ADR 0193](0193-docs-governance-and-reading-protocol.md)（文档治理/状态流转）· [ADR 0242](0242-cross-project-governance-portability.md)（跨项目移植与适用解释）
 
 ## 第一章 总则
 
@@ -245,6 +248,8 @@
 
 重大结论写入 ADR，一次性执行写入 TASK 台账；TASK 应当附四列验收表（基建实现、消费点、已实现、已验收）。踩坑记录应当写清当前条件；仅不可从代码或 git 推导的事实才写入记忆。
 
+文书落点依其目的区分：`design/` 专用于尚未收敛的多候选方案设计与 AB/AAB/消融等对比实验设计，不得当作 `task/` 的一次性执行计划来写；一次性执行（迁移、对齐、功能实现）一律写 `task/`。判定口诀：文档的核心产出是「实验结论或多候选取舍」的进 `design/`，是「完成态与验收记录」的进 `task/`。
+
 ## 第九章 执法与附则
 
 ### 第三十四条【执法分工】
@@ -259,6 +264,36 @@
 
 本条例自 2026-12-22 起施行。既有 ADR 与本条例不一致之处，自本条例生效之日起按本条例执行。
 
+## 第十章 规则的时效与适用解释
+
+### 第三十七条【文书三要素】
+
+凡法规、条例、ADR、design 等长期规范性文书，文首应当具备三项要素，缺一不得作为执行依据；task / fix / refactor 属一次性执行记录，以状态行与日期替代三要素，不重复登记：
+
+（一）根因：本规则因何而设，不设将发生何种损失，须写可验证的问题而非泛泛而谈；
+
+（二）触发条件：在何种项目状态、技术栈、版本、数据规模、平台条件下适用，条件不成立时不得机械套用；
+
+（三）有效期：明确的复审日期或失效事件；到期未复审的，视为「待确认」状态，执行前必须先复核，不得凭记忆继续执行。
+
+三要素登记于 `resources/jcca/doc_metadata.yaml`，由 `Verify-DocMetadata.py` 对账：登记文书必须真实含此三项且未过期；存量未登记文书按基线只减不增，新增规范文书必须登记。
+
+### 第三十八条【适用条件判定（司法解释）】
+
+执行任一规则前，应当先判定当前条件是否满足该规则的触发条件，此判定称为适用解释。触发条件不成立的，不得援引该规则，并应当记录「不适用＋理由」。规则之间冲突时，依次按效力层级、生效日期、适用条件的具体程度解释；仍不能消解的，提请决策者裁决，不得自行选择性执行。
+
+### 第三十九条【质问权与落后条例清理】
+
+执行者发现任务所依据的规则已过有效期、触发条件不成立、或已被上位规范取代的，应当依据规则向任务派发者提出一次复核请求（选择题形式），不得以「用户说了就算」为由默默执行。确认规则落后后，应当按 ADR 0193 的状态流转标记为 `superseded` / `deprecated` 并归档；归档走移动，不得删除（ADR 0008）。清理落后条例是执行者的积极义务，发现即提出，不等待指派。
+
+### 第四十条【方向不明的外部取证】
+
+穷尽 MCP 记忆、项目代码、既有技能后仍无法确定方向时，应当联网取证：查阅 GitHub 现行实现、同行论文与官方文档，记录来源、日期与可复用结论后再决策，禁止以猜测代替取证。外部取证所得结论应当写清「当前条件」，条件变化即重新取证，不得无限期沿用。
+
+### 第四十一条【本章生效与复审】
+
+本章自 2026-12-22 起施行，与第九章具同等效力。第三十七条至第四十条登记文书的有效期统一为 2027-12-22，到期由决策者复审：确认继续有效的，续期并更新登记册；条件已变或有更优规则的，按第三十九条清理。复审前本章条文按「待确认」处理，但不得据此暂停其余章条执行。
+
 ## 附：落地与验证
 
 | 条文 | 执法者 | 说明 |
@@ -270,13 +305,16 @@
 | 第十九条、第二十条、第二十一条 | [ADR 0185](../engineering_ci_test/0185-defense-in-depth-acceptance-method.md)、[ADR 0196](../security_concurrency/0196-security-critical-fail-closed.md)；评审 | 纵深防御逐层验收；fail-closed 安全评审 |
 | 第二十二条、第二十三条、第二十四条 | `JCC4008`（`ForbiddenLockPrimitiveRule`）、`Verify-NoLockPrimitives.py`、`Verify-JccaRegulation.py --check-locks` | 生产代码零锁；锁基线只减不增 |
 | 第二十五条、第二十六条、第二十七条、第二十八条 | [ADR 0080](../engineering_ci_test/0080-manual-exe-testing-guide.md)、[ADR 0194](../engineering_ci_test/0194-test-only-key-points-policy.md)；验收评审 | 真机验收报告；单测只守关键点；消融/AB/AAB 对比实验为证据构成 |
-| 第三十条、第三十一条、第三十二条、第三十三条 | 评审；`Check-TaskDocStatus.py` | 对话直白；文书体例；分任务提交；TASK 台账四列验收表 |
+| 第三十条、第三十一条、第三十二条、第三十三条 | 评审；`Check-TaskDocStatus.py` | 对话直白；文书体例；分任务提交；TASK 台账四列验收表；`design/` 只放实验/多候选设计、不放 TASK 计划 |
+| 第三十七条、第四十一条 | `Verify-DocMetadata.py` | 文书三要素登记册对账（根因/触发条件/有效期），到期未复审即报「待确认」，新增规范文书必须登记 |
+| 第三十八条、第三十九条、第四十条 | 评审；[ADR 0242](0242-cross-project-governance-portability.md) | 适用解释先于执行；质问权与落后条例清理；方向不明时 GitHub/论文/官方文档取证 |
 | 全条登记 | `Verify-JccaRegulation.py --check-registry` | 条例文本条号、条旨与 `resources/jcca/regulation.yaml` 双向一致，硬性条文均有可执行执法者 |
 
 **验证命令**：
 
 ```bash
 python non_deliverables_tools/scripts/Verify-JccaRegulation.py
+python non_deliverables_tools/scripts/Verify-DocMetadata.py
 python non_deliverables_tools/scripts/Verify-NoLockPrimitives.py
 python non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py
 python non_deliverables_tools/scripts/Verify-ConstClassification.py

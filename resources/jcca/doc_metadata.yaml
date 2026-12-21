@@ -1,0 +1,35 @@
+# JCC-A 条例第三十七条/第四十一条配套登记 — 文书三要素与有效期（唯一真相的索引）
+# 条例正文: docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md
+# 门禁: non_deliverables_tools/scripts/Verify-DocMetadata.py
+#
+# 设计原则：
+#   1. 本登记册只登记「受三要素约束的文书 + 有效期」，三要素内容写在各文书文首，
+#      文书自身是内容唯一真相，登记册不复制根因/触发条件正文，避免两处漂移。
+#   2. 存量文书按 baseline 豁免（只减不增）；新增规范文书必须登记，否则 coverage 拦截。
+#   3. 触发条件即「司法解释」：条件不成立时不得适用该规则，须记录「不适用＋理由」。
+#   4. 有效期到期即报「待确认」，须复审续期，防止陈旧条文继续被当作依据。
+schema_version: 1
+regulation:
+  adr: docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md
+  articles: [37, 41]
+# 文首三要素标记：门禁在文书前 40 行内按「标记 + 非空内容」匹配
+markers:
+  root_cause: "根因："
+  trigger: "触发条件："
+  expiry: "有效期："
+# 扫描范围：已生效的长期规范文书；proposed / fix / task / refactor 不强制（见条例第三十七条）
+scope:
+  roots:
+    - docs/implemented/adr
+    - docs/implemented/design
+baseline: non_deliverables_tools/jcca/doc-metadata-baseline.txt
+documents:
+  - path: docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md
+    kind: 条例
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0242-cross-project-governance-portability.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/design/DSG077-cross-project-governance-portability-ab.md
+    kind: design
+    valid_until: "2027-12-22"

@@ -59,7 +59,12 @@
 
 **路径覆盖**：成功（绿1/绿2/绿3）、失败（红1/红2/红3）、边界（非 fix 类型、空根因、显式豁免）。
 
-**未验证路径**：真实 `git commit` 端到端触发（需安装 hook 到 `.git/hooks`，会改动本机 git 环境；本次用直接调用脚本验证同一逻辑，安装后行为一致）。
+**端到端路径（2026-12-21 补验）**：hook 已装到共享 hooks 目录 `D:/project/JoinCode/.git/hooks`（`Install-GitHooks.ps1` 自动发现，三个 hook 全部安装）。用 `git commit --allow-empty` 真实触发：
+
+- 红：`git commit --allow-empty -m "fix: 端到端测试无根因"` → exit=1，输出三要素引导，**未产生提交**（HEAD 仍为 `09a4ef936`）。
+- 绿：`git commit --allow-empty -m "docs: 端到端验证 hook 放行"` → 放行，产生提交 `1949b7e94`，随后 `git reset --soft HEAD~1` 撤销该验证用空提交，工作区复归干净。
+
+**未验证路径**：无。所有路径（成功 / 失败 / 边界 / 端到端）均已覆盖。
 
 **红1 原样输出**：
 

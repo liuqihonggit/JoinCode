@@ -75,6 +75,13 @@ jobs:
         shell: bash
         run: timeout 30 python3 non_deliverables_tools/scripts/Verify-Invariants.py --strict
 
+      # JCC-A 条例门禁（ADR 0241）：条文登记对账 + 落层洋葱模型 + 生产零锁 + 状态机登记。
+      # 纯静态扫描（资源 YAML / csproj 图 / 源码），约 2s，无需编译产物；复用上一步的 PyYAML。
+      - name: Verify JCC-A regulation
+        if: ${{ inputs.docs_only != 'true' }}
+        shell: bash
+        run: timeout 30 python3 non_deliverables_tools/scripts/Verify-JccaRegulation.py
+
       # 用户手册附件（docs/reference/*）由源码特性生成；手改或改完不重跑就会让 README 与源码分叉（TASK185 C2）。
       # 纯源码解析，不依赖编译产物，约 3s。
       - name: Verify generated user reference docs

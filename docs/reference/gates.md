@@ -4,7 +4,7 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **43** 个门禁脚本。
+共 **44** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
@@ -26,6 +26,7 @@
 | [`Verify-FeatureFlagCatalog.py`](../../non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py) | 安全开关与阈值/参数注册表门禁 — ADR 0213。 | `ci-unit-tests.yml` |
 | [`Verify-HonestyChecklist.py`](../../non_deliverables_tools/scripts/Verify-HonestyChecklist.py) | 诚实清单一致性门禁 —— resources/honesty/checklist.yaml 与它的可视化文档必须同源。 | `ci-unit-tests.yml` |
 | [`Verify-Invariants.py`](../../non_deliverables_tools/scripts/Verify-Invariants.py) | 不变量登记册可执行性校验（ADR 0235）。 | `ci-architecture.yml` |
+| [`Verify-JccaRegulation.py`](../../non_deliverables_tools/scripts/Verify-JccaRegulation.py) | JCC-A 条例门禁 — 条文对账 + 落层洋葱 + 生产零锁 + 状态机登记（ADR 0241）。 | `ci-architecture.yml` |
 | [`Verify-LineEndings.py`](../../non_deliverables_tools/scripts/Verify-LineEndings.py) | 仓库行尾门禁 — 索引中的文本文件必须存 LF。 | `ci-unit-tests.yml` |
 | [`Verify-NoBareTaskCompletionSource.py`](../../non_deliverables_tools/scripts/Verify-NoBareTaskCompletionSource.py) | JCC 门禁：生产代码禁止裸 TaskCompletionSource（ADR 0200）。 | `ci-unit-tests.yml` |
 | [`Verify-NoHandwrittenNodeFactory.py`](../../non_deliverables_tools/scripts/Verify-NoHandwrittenNodeFactory.py) | 禁止新增手写节点工厂 — 「一个节点只在一处声明」的最后一道闸。 | `ci-unit-tests.yml` |

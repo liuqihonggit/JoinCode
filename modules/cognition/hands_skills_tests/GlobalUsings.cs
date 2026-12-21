@@ -8,7 +8,6 @@ global using Core.CostTracking;
 global using Core.CostTracking.FeatureFlags;
 global using Core.Hooks.Configuration;
 global using Core.Hooks.Lifecycle;
-global using Core.Plugins;
 global using Core.Prompts;
 global using Core.Prompts.Sections;
 global using Core.Prompts.Utils;

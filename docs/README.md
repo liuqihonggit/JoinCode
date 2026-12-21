@@ -74,7 +74,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 | 目录 | 数量 | 主题 | 何时读 | 代表 ADR |
 |------|------|------|--------|----------|
-| [`architecture/`](implemented/adr/architecture/) | 41 | 总体架构、设计理念、宿主、TUI/GUI、Agent Hub、轮次闸门 | 动宿主/进程模型/前后端协议/组织与验证理念 | 0008 归档不删除 · 0137 就近隔离 · 0143 DSH 前端托管 · 0149 默认 TUI 宿主 · 0155 AgentHub · 0164 轮次闸门 · 0193 文档治理 · 0197 内置供应商预设 · 0198 后台现状投影 · 0199 设计理念 · 0201 真实用户体验 · 0217 ReAct 感知状态 |
+| [`architecture/`](implemented/adr/architecture/) | 41 | 总体架构、设计理念、宿主、TUI/GUI、Agent Hub、轮次闸门、项目风格总条例 | 动宿主/进程模型/前后端协议/组织与验证理念 | 0008 归档不删除 · 0137 就近隔离 · 0143 DSH 前端托管 · 0149 默认 TUI 宿主 · 0155 AgentHub · 0164 轮次闸门 · 0193 文档治理 · 0197 内置供应商预设 · 0198 后台现状投影 · 0199 设计理念 · 0201 真实用户体验 · 0217 ReAct 感知状态 · 0241 JCC-A 条例 |
 | [`cli_jcc/`](implemented/adr/cli_jcc/) | 5 | jcc CLI 参数、搜索、工具暴露、NDJSON 输出 | 动命令行入口/参数解析/输出格式 | 0069 参数重构 · 0070 rg 引擎 · 0155 NDJSON 对齐 · 0157 工具节点 CLI |
 | [`component_strategy/`](implemented/adr/component_strategy/) | 25 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 · 0202 声明式组织推广 |
 | [`context_prompt/`](implemented/adr/context_prompt/) | 6 | 上下文压缩、提示词、循环检测、缓存 | 动提示词/上下文窗口/注入 | 0053 分层压缩 · 0054 循环干预 · 0156 窗口预防 · 0169 注入透明化 |
@@ -109,6 +109,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | 写提示词 / 上下文 | context_prompt/0053、0054、0156、0169；architecture/0175 |
 | 代码索引 / 向量搜索 | data_core_selection/0123、0124、0126、0127；cli_jcc/0070 |
 | 写代码前看反例 | component_strategy/0023、0024、0079、0086、0087 |
+| 写任何代码 / 项目风格总规范（分层、YAML、状态机、防御、废锁、真机验收） | **architecture/0241（JCC-A 条例）**；`resources/jcca/regulation.yaml` |
 | 理解设计理念 / 决定代码怎么组织与验证 | architecture/0199；component_strategy/0180；engineering_ci_test/0186、0194 |
 | 真实用户走查 / 体验问题排序与复验 | architecture/0201；engineering_ci_test/0080、0185、0194 |
 

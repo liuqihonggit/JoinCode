@@ -1,0 +1,5 @@
+# JCC-A 条例第九条：洋葱依赖存量基线（只减不增）
+# 格式: from_csproj|to_csproj|from_layer|to_layer
+# 归层规则: resources/jcca/layers.yaml；门禁: Verify-JccaRegulation.py --check-onion-dependencies
+# 更新: python non_deliverables_tools/scripts/Verify-JccaRegulation.py --write-onion-baseline
+

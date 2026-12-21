@@ -1,0 +1,95 @@
+# JCC-A 条例第十六条、第十七条：关键流程状态机登记册
+# 门禁: non_deliverables_tools/scripts/Verify-JccaRegulation.py --check-state-machines
+#
+# 新增关键流程状态机时同步登记；门禁核对：文件存在、类型声明存在、机制标记存在。
+# mechanism:
+#   generator — [FsmStateMachine] 源码生成器（ADR 0041）
+#   table     — StateMachine<TState> 显式迁移表（ADR 0040）
+#   actor     — ActorFsm<TState, TData, TCommand, TOut>
+schema_version: 1
+state_machines:
+  - id: intent-perception
+    flow: 意图感知流程
+    type: IntentPerceptionMachine
+    file: modules/abstractions/infrastructure/diagnostics/situation/SituationMachines.cs
+    mechanism: generator
+  - id: os-perception
+    flow: 操作系统环境感知
+    type: OsPerceptionMachine
+    file: modules/abstractions/infrastructure/diagnostics/situation/SituationMachines.cs
+    mechanism: generator
+  - id: project-perception
+    flow: 项目环境感知
+    type: ProjectPerceptionMachine
+    file: modules/abstractions/infrastructure/diagnostics/situation/SituationMachines.cs
+    mechanism: generator
+  - id: git-perception
+    flow: Git 环境感知
+    type: GitPerceptionMachine
+    file: modules/abstractions/infrastructure/diagnostics/situation/SituationMachines.cs
+    mechanism: generator
+  - id: session-environment
+    flow: 会话环境比较
+    type: SessionEnvironmentMachine
+    file: modules/abstractions/infrastructure/diagnostics/situation/SituationModels.cs
+    mechanism: generator
+  - id: environment-round-zero
+    flow: 第 0 轮环境预检
+    type: EnvironmentRoundZeroMachine
+    file: modules/abstractions/infrastructure/diagnostics/environment/EnvironmentRoundZeroMachine.cs
+    mechanism: generator
+  - id: environment-notify-gate
+    flow: 环境推荐通知冷却门控
+    type: EnvironmentNotifyGate
+    file: modules/abstractions/infrastructure/diagnostics/environment/EnvironmentNotifyGate.cs
+    mechanism: generator
+  - id: environment-delivery
+    flow: 环境推荐投递
+    type: EnvironmentDeliveryMachine
+    file: modules/abstractions/infrastructure/diagnostics/environment/EnvironmentDeliveryMachine.cs
+    mechanism: generator
+  - id: shannon-entropy
+    flow: 上下文熵检测循环
+    type: ShannonEntropyDetector
+    file: modules/cognition/brain_context_services/loop/ShannonEntropyDetector.cs
+    mechanism: generator
+  - id: lsp-server
+    flow: LSP 服务器实例生命周期
+    type: LspServerInstance
+    file: modules/perception/eyes/lsp/server/LspServerInstance.cs
+    mechanism: generator
+  - id: download
+    flow: 文件下载流程
+    type: DownloadStateMachine
+    file: modules/storage/downloader/state_machine/DownloadStateMachine.cs
+    mechanism: generator
+  - id: monitor-session
+    flow: 监控会话生命周期
+    type: MonitorSession
+    file: modules/storage/scheduling/tasks/core/MonitorSession.cs
+    mechanism: generator
+  - id: ssh-session
+    flow: SSH 会话连接状态
+    type: SshSession
+    file: modules/abstractions/infrastructure/ssh/SshSession.cs
+    mechanism: table
+  - id: query-state
+    flow: 查询状态迁移
+    type: QueryStateTransitions
+    file: modules/cognition/brain_query/query2/transitions/QueryStateTransitions.cs
+    mechanism: table
+  - id: agent-state
+    flow: Agent 生命周期状态
+    type: AgentStateMachine
+    file: modules/llm/agents_coordinator_core/AgentStateMachine.cs
+    mechanism: table
+  - id: plugin-fiber
+    flow: 插件纤维状态
+    type: PluginFiber
+    file: modules/plugins/plugins_contracts/plugin_core/PluginFiberState.cs
+    mechanism: table
+  - id: task-state
+    flow: 任务调度状态
+    type: TaskStateMachine
+    file: modules/storage/scheduling/core/TaskStateMachine.cs
+    mechanism: table

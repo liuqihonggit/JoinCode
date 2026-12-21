@@ -1,0 +1,83 @@
+# JCC-A 条例第八条、第九条、第十条：层定义与归层规则（唯一真相）
+# 门禁: non_deliverables_tools/scripts/Verify-JccaRegulation.py --check-layer-model / --check-onion-dependencies
+#
+# 归层规则按 rules 自上而下匹配，命中即止；无匹配且无 default 规则 → 报「未归层项目」。
+# 层号越小越靠内；依赖只允许 layer(A) >= layer(B)（外层→内层或同层），违反记洋葱违规。
+schema_version: 1
+
+scope:
+  root: modules
+  exclude_dir_segments: [obj, bin]
+  exclude_dir_suffixes: [_tests, _testing_common, _verify]
+  exclude_dir_contains: [.test, e2e]
+  exclude_name_contains: [.test]
+  # 经 <Compile Include> 链接进多个项目的共享源码目录，不属于「散落文件」
+  allow_dir_names: [shared]
+
+layers:
+  - id: L0
+    name: 契约层
+    order: 0
+    description: 接口、模型、原语、抽象契约（abstractions / collections / *_contracts / *_interfaces）
+  - id: L1
+    name: 核心层
+    order: 1
+    description: 领域核心逻辑（*_core、core 目录、*.Core 项目）
+  - id: L2
+    name: 应用层
+    order: 2
+    description: 编排核心层与契约层的业务项目（未命中其它规则的生产项目的归层）
+  - id: L3
+    name: 基础设施层
+    order: 3
+    description: IO、网络、进程、协议适配（infrastructure / *_impl / *adapter*）
+  - id: L4
+    name: 宿主层
+    order: 4
+    description: 进程入口与界面装配（apps / native_tui / native_gui）
+
+rules:
+  - layer: L4
+    domain_in: [apps, native_tui, native_gui]
+  - layer: L0
+    domain_in: [abstractions, collections]
+  - layer: L0
+    dir_suffix_in: [_contracts, _interfaces]
+  # 编排协调器是应用层：agents_coordinator_core 只是「协调器子系统的核心」，
+  # 它编排 Agents.* 兄弟模块（同命名空间多程序集），不属领域核心层。
+  - layer: L2
+    dir_contains_in: [coordinator]
+  - layer: L1
+    dir_segment_in: [core]
+  - layer: L1
+    name_suffix_in: [.Core]
+  - layer: L3
+    dir_contains_in: [infrastructure, adapter]
+  - layer: L3
+    dir_suffix_in: [_impl]
+  - layer: L2
+    default: true
+
+# 显式归层覆盖：按职责而不是名字里的 core 判定，每条必须写 reason（门禁校验项目存在与理由非空）
+overrides:
+  - project: modules/cognition/hands_core/Hands.Core.csproj
+    layer: L2
+    reason: 工具处理器/技能/桌面自动化/场景是应用层实现，依赖护栏、插件、调度属编排本分；领域内核在 abstractions/hands 契约层
+  - project: modules/mcp/mcp/Mcp.csproj
+    layer: L3
+    reason: MCP 协议客户端与 stdio/SSE/WebSocket 传输适配，属基础设施协议适配层
+  - project: modules/services/bridge/Bridge.csproj
+    layer: L3
+    reason: Bridge 桥接服务（WebSocket/SSE/NDJSON 协议适配与重连），属基础设施协议适配层
+  - project: modules/composition/composition/Composition.csproj
+    layer: L4
+    reason: 系统集成/组合根，最外层装配，可依赖所有内层实现
+  - project: modules/composition/slash/Slash.csproj
+    layer: L4
+    reason: 斜杠命令界面（用户交互入口），最外层
+  - project: modules/composition/pipelines/Pipelines.csproj
+    layer: L4
+    reason: CLI/GUI 宿主共享管道装配（组合根），最外层
+
+# 存量洋葱违规基线（只减不增）；格式: from_csproj|to_csproj|from_layer|to_layer
+baseline: non_deliverables_tools/jcca/onion-baseline.txt

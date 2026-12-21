@@ -3,7 +3,6 @@ global using System.Collections.Immutable;
 global using Core.Configuration;
 global using Core.Hooks.Execution.Interception;
 global using Core.Hooks.Execution.Interception.Defense;
-global using Core.Plugins;
 global using Core.Scheduling.Tasks;
 global using Core.Skills;
 global using Core.Skills.Search;

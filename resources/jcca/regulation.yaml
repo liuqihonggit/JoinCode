@@ -1,0 +1,250 @@
+# JCC-A 条例条款登记册 — 条文与执法者对照的唯一真相
+# 条例正文: docs/implemented/adr/architecture/0240-jcca-project-style-regulation.md
+# 门禁: non_deliverables_tools/scripts/Verify-JccaRegulation.py --check-registry
+#
+# kind 语义:
+#   总则 / 附则 — 宣示性条款，不强制绑定执法者
+#   硬性       — 必须绑定至少一个可执行执法者（analyzer / script / check），评审不算数
+#   评审       — 必须绑定评审或 ADR 依据（review / adr）
+# enforcer 前缀:
+#   analyzer:<JCC规则号> — 源码生成器里的 [AnalyzerRule] Id，须真实存在
+#   script:<仓库相对路径> — 门禁脚本，须存在
+#   check:<内置检查名>    — Verify-JccaRegulation.py 的实检（layer-model / onion-dependencies /
+#                           lock-production-zero / state-machines / registry）
+#   adr:<仓库相对路径>    — 实施细则，须存在
+#   review:<评审环节>     — 人工评审（仅评审类条文可用）
+schema_version: 1
+regulation:
+  id: JCC-A
+  title: JoinCode 项目风格总条例
+  adr: docs/implemented/adr/architecture/0240-jcca-project-style-regulation.md
+  effective: "2026-12-22"
+chapters:
+  - id: 1
+    title: 总则
+  - id: 2
+    title: 分层设计与洋葱模型
+  - id: 3
+    title: 配置与装配
+  - id: 4
+    title: 流程与状态机
+  - id: 5
+    title: 纵深防御
+  - id: 6
+    title: 并发与废锁
+  - id: 7
+    title: 验证与验收
+  - id: 8
+    title: 对话与文书
+  - id: 9
+    title: 执法与附则
+articles:
+  - id: 1
+    chapter: 1
+    title: 目的与名称
+    kind: 总则
+    enforcers: []
+  - id: 2
+    chapter: 1
+    title: 适用范围
+    kind: 总则
+    enforcers: []
+  - id: 3
+    chapter: 1
+    title: 效力与解释
+    kind: 总则
+    enforcers: []
+  - id: 4
+    chapter: 1
+    title: 基本原则
+    kind: 总则
+    enforcers: []
+  - id: 5
+    chapter: 1
+    title: 术语
+    kind: 总则
+    enforcers: []
+  - id: 6
+    chapter: 1
+    title: 执法与基线
+    kind: 硬性
+    enforcers:
+      - check:registry
+  - id: 7
+    chapter: 1
+    title: 禁止破例
+    kind: 总则
+    enforcers: []
+  - id: 8
+    chapter: 2
+    title: 五层划分
+    kind: 硬性
+    enforcers:
+      - check:layer-model
+  - id: 9
+    chapter: 2
+    title: 依赖方向
+    kind: 硬性
+    enforcers:
+      - check:onion-dependencies
+  - id: 10
+    chapter: 2
+    title: 文件摆放
+    kind: 硬性
+    enforcers:
+      - check:layer-model
+      - analyzer:JCC10001
+      - analyzer:JCC10002
+  - id: 11
+    chapter: 2
+    title: 禁止跨层抄近路
+    kind: 评审
+    enforcers:
+      - review:架构评审
+  - id: 12
+    chapter: 3
+    title: 可配置项入 YAML
+    kind: 硬性
+    enforcers:
+      - script:non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py
+      - script:non_deliverables_tools/scripts/Verify-ConstClassification.py
+  - id: 13
+    chapter: 3
+    title: 行为必须有开关
+    kind: 硬性
+    enforcers:
+      - script:non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py
+  - id: 14
+    chapter: 3
+    title: 装配用 LINQ 链式
+    kind: 评审
+    enforcers:
+      - review:代码评审
+  - id: 15
+    chapter: 3
+    title: 配置与装配的执法
+    kind: 总则
+    enforcers:
+      - script:non_deliverables_tools/scripts/Verify-PartCatalog.py
+      - script:non_deliverables_tools/scripts/Verify-ServiceClassification.py
+      - script:non_deliverables_tools/scripts/Verify-RegistrationOrder.py
+  - id: 16
+    chapter: 4
+    title: 流程须状态机化
+    kind: 硬性
+    enforcers:
+      - check:state-machines
+  - id: 17
+    chapter: 4
+    title: 状态机的实现方式
+    kind: 硬性
+    enforcers:
+      - check:state-machines
+  - id: 18
+    chapter: 4
+    title: 状态可观测、可恢复
+    kind: 评审
+    enforcers:
+      - review:设计评审
+  - id: 19
+    chapter: 5
+    title: 层次设防
+    kind: 评审
+    enforcers:
+      - review:安全评审
+      - adr:docs/implemented/adr/engineering_ci_test/0185-defense-in-depth-acceptance-method.md
+  - id: 20
+    chapter: 5
+    title: fail-closed
+    kind: 评审
+    enforcers:
+      - review:安全评审
+      - adr:docs/implemented/adr/security_concurrency/0196-security-critical-fail-closed.md
+  - id: 21
+    chapter: 5
+    title: 防御须逐层验收
+    kind: 评审
+    enforcers:
+      - review:验收评审
+      - adr:docs/implemented/adr/engineering_ci_test/0185-defense-in-depth-acceptance-method.md
+  - id: 22
+    chapter: 6
+    title: Actor 邮箱模型
+    kind: 硬性
+    enforcers:
+      - analyzer:JCC4008
+      - script:non_deliverables_tools/scripts/Verify-NoLockPrimitives.py
+  - id: 23
+    chapter: 6
+    title: 全面废锁
+    kind: 硬性
+    enforcers:
+      - analyzer:JCC4008
+      - script:non_deliverables_tools/scripts/Verify-NoLockPrimitives.py
+      - check:lock-production-zero
+  - id: 24
+    chapter: 6
+    title: 无锁替代顺位
+    kind: 总则
+    enforcers:
+      - analyzer:JCC4008
+  - id: 25
+    chapter: 7
+    title: 真机验收为准
+    kind: 评审
+    enforcers:
+      - review:验收评审
+      - adr:docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md
+  - id: 26
+    chapter: 7
+    title: 单元测试的合法用途
+    kind: 评审
+    enforcers:
+      - review:测试评审
+      - adr:docs/implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md
+  - id: 27
+    chapter: 7
+    title: 验收报告
+    kind: 评审
+    enforcers:
+      - review:验收评审
+      - adr:docs/implemented/adr/engineering_ci_test/0185-defense-in-depth-acceptance-method.md
+  - id: 28
+    chapter: 7
+    title: 门禁即防线
+    kind: 总则
+    enforcers:
+      - script:non_deliverables_tools/scripts/Verify-BuildCoverage.py
+  - id: 29
+    chapter: 8
+    title: 对话直白
+    kind: 总则
+    enforcers: []
+  - id: 30
+    chapter: 8
+    title: 法律文书体例
+    kind: 总则
+    enforcers: []
+  - id: 31
+    chapter: 8
+    title: 记录纪律
+    kind: 评审
+    enforcers:
+      - review:文档评审
+  - id: 32
+    chapter: 9
+    title: 执法分工
+    kind: 硬性
+    enforcers:
+      - check:registry
+      - script:non_deliverables_tools/scripts/Verify-JccaRegulation.py
+  - id: 33
+    chapter: 9
+    title: 语言与文字
+    kind: 总则
+    enforcers: []
+  - id: 34
+    chapter: 9
+    title: 生效
+    kind: 附则
+    enforcers: []

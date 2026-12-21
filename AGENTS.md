@@ -5,6 +5,8 @@
 
 ## 0. 文档阅读协议（每个任务开始前执行）
 
+> 🏛️ **项目风格总规范（上位法）**：[《JCC-A 条例》](docs/implemented/adr/architecture/0240-jcca-project-style-regulation.md)（九章三十四条：分层洋葱模型、YAML 配置 key 与开关、LINQ 链式装配、流程状态机、纵深防御、Actor 邮箱替代锁、真机验收、直白对话与法律文书体例）。与既有 ADR 不一致的，以本条例为准；执法入口 `python non_deliverables_tools/scripts/Verify-JccaRegulation.py`，条文与执法者对照见 `resources/jcca/regulation.yaml`。
+
 1. 读 [docs/README.md](docs/README.md)：四状态 + ADR 目录地图 + 场景索引 + 落点规则；
 2. `ls docs/implemented/adr/`：先看有哪些主题目录、各有多少 ADR；
 3. `ls docs/implemented/adr/<主题>/`：文件名 = `编号-slug`，slug 即摘要，一次拿全量；

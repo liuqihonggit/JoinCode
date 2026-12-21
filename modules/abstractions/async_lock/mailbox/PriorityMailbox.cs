@@ -32,7 +32,7 @@ public sealed record PriorityEvt<TCommand>(TCommand Command, MessagePriority Pri
 /// <summary>
 /// 优先级邮箱 — 多通道按优先级消费,高优先级先处理。
 /// <para>三通道独立背压:High(用户交互)、Normal(LLM)、Low(后台编译)。</para>
-/// <para>Consumer 循环:先 TryRead High,再 Normal,再 Low;全空时信号量等待。</para>
+/// <para>Consumer 循环:先 TryRead High,再 Normal,再 Low;全空时等待唤醒令牌(有界 Channel,容量 1,丢弃重复写入)。</para>
 /// <para>同优先级 FIFO,高优先级严格先于低优先级(只要高优先级队列非空)。</para>
 /// <para>处理事件通过 OutputAsync 流输出。</para>
 /// </summary>
@@ -45,7 +45,12 @@ public abstract class PriorityMailbox<TCommand> : IAsyncDisposable {
     private readonly ActorBackpressure? _highBackpressure;
     private readonly ActorBackpressure? _normalBackpressure;
     private readonly ActorBackpressure? _lowBackpressure;
-    private readonly SemaphoreSlim _signal = new(0, int.MaxValue);
+    // 唤醒令牌:有界容量 1,重复写入直接丢弃;单读者消费循环等待。替代 SemaphoreSlim(0, int.MaxValue)。
+    private readonly Channel<byte> _wakeup = Channel.CreateBounded<byte>(new BoundedChannelOptions(1) {
+        FullMode = BoundedChannelFullMode.DropWrite,
+        SingleReader = true,
+        SingleWriter = false
+    });
     private readonly CancellationTokenSource _cts = new();
     private Task? _consumerTask;
     private int _disposed;
@@ -155,7 +160,7 @@ public abstract class PriorityMailbox<TCommand> : IAsyncDisposable {
 
         CheckWatermark(priority, channel, bp);
         if (Volatile.Read(ref _disposed) == 0)
-            _signal.Release();
+            _wakeup.Writer.TryWrite(0);
     }
 
     /// <summary>
@@ -167,7 +172,7 @@ public abstract class PriorityMailbox<TCommand> : IAsyncDisposable {
         if (!channel.Writer.TryWrite(cmd)) return false;
         CheckWatermark(priority, channel, GetBackpressure(priority));
         if (Volatile.Read(ref _disposed) == 0)
-            _signal.Release();
+            _wakeup.Writer.TryWrite(0);
         return true;
     }
 
@@ -199,7 +204,7 @@ public abstract class PriorityMailbox<TCommand> : IAsyncDisposable {
     /// </summary>
     protected virtual void OnConsumerError(Exception ex) { }
 
-    /// <summary>Consumer 循环 — 按优先级顺序消费,全空时信号量等待</summary>
+    /// <summary>Consumer 循环 — 按优先级顺序消费,全空时等待唤醒令牌</summary>
     private async Task ConsumeLoopAsync() {
         try {
             while (!_cts.IsCancellationRequested) {
@@ -213,7 +218,7 @@ public abstract class PriorityMailbox<TCommand> : IAsyncDisposable {
                     }
                 }
 
-                await _signal.WaitAsync(_cts.Token).ConfigureAwait(false);
+                await _wakeup.Reader.ReadAsync(_cts.Token).ConfigureAwait(false);
             }
         } catch (OperationCanceledException) { }
     }
@@ -282,6 +287,5 @@ public abstract class PriorityMailbox<TCommand> : IAsyncDisposable {
         if (_consumerTask is { } task) await task.ConfigureAwait(false);
         _consumerTask = null;
         _cts.Dispose();
-        _signal.Dispose();
     }
 }

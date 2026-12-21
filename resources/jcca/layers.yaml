@@ -1,0 +1,58 @@
+# JCC-A 条例第八条、第九条、第十条：层定义与归层规则（唯一真相）
+# 门禁: non_deliverables_tools/scripts/Verify-JccaRegulation.py --check-layer-model / --check-onion-dependencies
+#
+# 归层规则按 rules 自上而下匹配，命中即止；无匹配且无 default 规则 → 报「未归层项目」。
+# 层号越小越靠内；依赖只允许 layer(A) >= layer(B)（外层→内层或同层），违反记洋葱违规。
+schema_version: 1
+
+scope:
+  root: modules
+  exclude_dir_segments: [obj, bin]
+  exclude_dir_suffixes: [_tests, _testing_common, _verify]
+  exclude_dir_contains: [.test, e2e]
+  exclude_name_contains: [.test]
+  # 经 <Compile Include> 链接进多个项目的共享源码目录，不属于「散落文件」
+  allow_dir_names: [shared]
+
+layers:
+  - id: L0
+    name: 契约层
+    order: 0
+    description: 接口、模型、原语、抽象契约（abstractions / collections / *_contracts / *_interfaces）
+  - id: L1
+    name: 核心层
+    order: 1
+    description: 领域核心逻辑（*_core、core 目录、*.Core 项目）
+  - id: L2
+    name: 应用层
+    order: 2
+    description: 编排核心层与契约层的业务项目（未命中其它规则的生产项目的归层）
+  - id: L3
+    name: 基础设施层
+    order: 3
+    description: IO、网络、进程、协议适配（infrastructure / *_impl / *adapter*）
+  - id: L4
+    name: 宿主层
+    order: 4
+    description: 进程入口与界面装配（apps / native_tui / native_gui）
+
+rules:
+  - layer: L4
+    domain_in: [apps, native_tui, native_gui]
+  - layer: L0
+    domain_in: [abstractions, collections]
+  - layer: L0
+    dir_suffix_in: [_contracts, _interfaces]
+  - layer: L1
+    dir_segment_in: [core]
+  - layer: L1
+    name_suffix_in: [.Core]
+  - layer: L3
+    dir_contains_in: [infrastructure, adapter]
+  - layer: L3
+    dir_suffix_in: [_impl]
+  - layer: L2
+    default: true
+
+# 存量洋葱违规基线（只减不增）；格式: from_csproj|to_csproj|from_layer|to_layer
+baseline: non_deliverables_tools/jcca/onion-baseline.txt

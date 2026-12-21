@@ -1,11 +1,11 @@
 # ADR 0237-显式流程感知、会话环境锚点与模型唯一标记
 
 - 状态：已采纳（2026-12-21）
-- 关联：[DSG075](../../../proposed/design/DSG075-显式流程感知与状态机设计.md) / [ADR 0217](0217-react-loop-perception-state.md) / [ADR 0041](../state_machine_serialization/0041-fsm-source-generator.md)
+- 关联：[DSG075](../../../proposed/design/DSG075-显式流程感知与状态机设计.md) / [ADR 0238](0238-llm-filled-intent-perception-vs-machine-perception.md) / [ADR 0217](0217-react-loop-perception-state.md) / [ADR 0041](../state_machine_serialization/0041-fsm-source-generator.md)
 
 ## 决策
 
-1. **流程必须显式状态化并可被 AI 感知**：人类意图、操作系统、项目、Git、会话环境切换全部用 `[FsmStateMachine]` 声明状态与转换；`SituationPerceptionSource` 在每个查询首步输出 `<flow_state>` 事实卡，跨电脑切换用 `MustDeliver`。人类意图流程强制 `前置条件(Ready) → 行为(Acting) → 清理(CleaningUp) → 审核(Reviewing) → 终态`，禁止跳过清理或审核。
+1. **流程必须显式状态化并可被 AI 感知**：人类意图、操作系统、项目、Git、会话环境切换全部用 `[FsmStateMachine]` 声明状态与转换；`SituationPerceptionSource` 在每个查询首步输出 `<flow_state>` 事实卡，跨电脑切换用 `MustDeliver`。人类意图流程强制 `前置条件(Ready) → 行为(Acting) → 清理(CleaningUp) → 审核(Reviewing) → 终态`，禁止跳过清理或审核；LLM 语义填写与机器感知的边界见 ADR 0238。
 2. **跨电脑判定以会话持久化环境锚点为准**：`SessionInfo.meta.json` 保存 `EnvironmentHost`、`EnvironmentWorkingDirectory`、`EnvironmentSignature`。查询开始对比上一锚点，变化时使工具探测缓存失效并必达提醒；新锚点仅在变化时回写并保留其他字段。
 3. **会话重命名必须同步已写入配置**：`SessionInfo.CustomTitle` 作为 `meta.json` 的标题缓存，由 `SaveCustomTitleAsync` 同步维护；`SaveSessionInfoAsync` 不得用空标题覆盖已有标题。
 4. **模型只有一个唯一标记**：唯一标记是 `provider/modelId`（`ModelMarker`）。`CanonicalId` 归一为 `Id`，取消模糊包含匹配；重复标记、非法 ID 在配置装载时拒绝；裸 model id 仅在全局唯一时可查询，跨供应商同名模型必须用完整标记。

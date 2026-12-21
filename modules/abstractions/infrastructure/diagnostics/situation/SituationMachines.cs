@@ -1,9 +1,15 @@
 namespace Infrastructure.Diagnostics;
 
-/// <summary>人类意图感知流程状态 — 前置条件 → 行为 → 清理 → 审核。</summary>
+/// <summary>人类意图感知流程状态 — 等待 LLM 填写 → 前置条件 → 行为 → 清理 → 审核。</summary>
 public enum IntentPerceptionState {
-    /// <summary>尚未识别到意图。</summary>
+    /// <summary>尚未暴露填写要求。</summary>
     Idle,
+    /// <summary>机器事实已就绪，等待 LLM 填写意图/相关性/前置条件（LLM 可以不填）。</summary>
+    AwaitingReport,
+    /// <summary>LLM 判定当前任务与流程感知无关，主动跳过。</summary>
+    Skipped,
+    /// <summary>LLM 未填写（没听指令），主机诚实记为忽略而非假装完成。</summary>
+    Ignored,
     /// <summary>正在检查行为前置条件。</summary>
     CheckingPreconditions,
     /// <summary>前置条件满足，允许执行行为。</summary>
@@ -22,8 +28,25 @@ public enum IntentPerceptionState {
     Failed,
 }
 
+/// <summary>LLM 填写的意图感知报告 — 语义部分由模型负责，结构行为由主机观察。</summary>
+/// <param name="Relevant">当前任务是否与流程感知相关（LLM 判定）。</param>
+/// <param name="PreconditionMet">LLM 认为前置条件是否满足。</param>
+/// <param name="Intent">一句话任务意图。</param>
+/// <param name="Note">前置条件/不相关原因备注。</param>
+public sealed record LlmIntentPerceptionReport(
+    bool Relevant,
+    bool PreconditionMet,
+    string Intent = "",
+    string Note = "");
+
 /// <summary>人类意图感知流程事件。</summary>
 public enum IntentPerceptionEvent {
+    /// <summary>向 LLM 暴露填写要求。</summary>
+    ReportRequested,
+    /// <summary>LLM 判定不相关，主动跳过。</summary>
+    IntentIrrelevant,
+    /// <summary>LLM 未填写且本轮结束。</summary>
+    ReportIgnored,
     /// <summary>观察到用户意图。</summary>
     IntentSeen,
     /// <summary>前置条件满足。</summary>
@@ -48,6 +71,12 @@ public enum IntentPerceptionEvent {
 
 /// <summary>意图感知状态机上下文。</summary>
 public sealed class IntentPerceptionContext : FsmContext {
+    /// <summary>LLM 填写的意图摘要。</summary>
+    public string IntentSummary { get; set; } = string.Empty;
+    /// <summary>LLM 判定是否相关。</summary>
+    public bool Relevant { get; set; }
+    /// <summary>LLM 判定前置条件是否满足。</summary>
+    public bool PreconditionMet { get; set; }
     /// <summary>前置条件备注。</summary>
     public string PreconditionNote { get; set; } = string.Empty;
     /// <summary>清理备注。</summary>
@@ -59,15 +88,22 @@ public sealed class IntentPerceptionContext : FsmContext {
 }
 
 /// <summary>
-/// 人类意图感知状态机 — 行为必须有前置条件，结束时必须先清理、再审核：
-/// <para>Idle→CheckingPreconditions→Ready/Blocked→Acting→CleaningUp→Reviewing→Completed/Failed。</para>
+/// 人类意图感知状态机 — 语义字段只接受 LLM 填写；主机观察行为并执行清理/审核。
+/// <para>LLM 不填时停在 AwaitingReport，收尾记 Ignored；LLM 判定不相关记 Skipped；
+/// 只有 LLM 报告相关且前置条件满足才进入 Ready→Acting→CleaningUp→Reviewing。</para>
 /// </summary>
 [FsmStateMachine(typeof(IntentPerceptionState), typeof(IntentPerceptionEvent), IntentPerceptionState.Idle)]
-[Transition(IntentPerceptionState.Idle, IntentPerceptionEvent.IntentSeen, IntentPerceptionState.CheckingPreconditions)]
+[Transition(IntentPerceptionState.Idle, IntentPerceptionEvent.ReportRequested, IntentPerceptionState.AwaitingReport)]
+[Transition(IntentPerceptionState.AwaitingReport, IntentPerceptionEvent.IntentSeen, IntentPerceptionState.CheckingPreconditions)]
+[Transition(IntentPerceptionState.AwaitingReport, IntentPerceptionEvent.IntentIrrelevant, IntentPerceptionState.Skipped)]
+[Transition(IntentPerceptionState.AwaitingReport, IntentPerceptionEvent.ReportIgnored, IntentPerceptionState.Ignored)]
 [Transition(IntentPerceptionState.CheckingPreconditions, IntentPerceptionEvent.PreconditionsMet, IntentPerceptionState.Ready)]
 [Transition(IntentPerceptionState.CheckingPreconditions, IntentPerceptionEvent.PreconditionsBlocked, IntentPerceptionState.Blocked)]
 [Transition(IntentPerceptionState.Blocked, IntentPerceptionEvent.RecheckPreconditions, IntentPerceptionState.CheckingPreconditions)]
+[Transition(IntentPerceptionState.Blocked, IntentPerceptionEvent.IntentIrrelevant, IntentPerceptionState.Skipped)]
 [Transition(IntentPerceptionState.Blocked, IntentPerceptionEvent.Reset, IntentPerceptionState.Idle)]
+[Transition(IntentPerceptionState.Skipped, IntentPerceptionEvent.Reset, IntentPerceptionState.Idle)]
+[Transition(IntentPerceptionState.Ignored, IntentPerceptionEvent.Reset, IntentPerceptionState.Idle)]
 [Transition(IntentPerceptionState.Ready, IntentPerceptionEvent.ActionStarted, IntentPerceptionState.Acting)]
 [Transition(IntentPerceptionState.Acting, IntentPerceptionEvent.ActionFinished, IntentPerceptionState.CleaningUp)]
 [Transition(IntentPerceptionState.CleaningUp, IntentPerceptionEvent.CleanupFinished, IntentPerceptionState.Reviewing)]
@@ -91,6 +127,12 @@ public sealed partial class IntentPerceptionMachine {
     public IntentPerceptionState State => _fsm.CurrentState;
     /// <summary>是否满足行为前置条件（只有 Ready 才允许开始行为）。</summary>
     public bool CanAct => State == IntentPerceptionState.Ready;
+    /// <summary>LLM 填写的意图摘要。</summary>
+    public string IntentSummary => _ctx.IntentSummary;
+    /// <summary>LLM 判定是否相关。</summary>
+    public bool Relevant => _ctx.Relevant;
+    /// <summary>LLM 判定前置条件是否满足。</summary>
+    public bool PreconditionMet => _ctx.PreconditionMet;
     /// <summary>前置条件备注。</summary>
     public string PreconditionNote => _ctx.PreconditionNote;
     /// <summary>清理备注。</summary>
@@ -100,19 +142,59 @@ public sealed partial class IntentPerceptionMachine {
     /// <summary>行为是否成功。</summary>
     public bool ActionSucceeded => _ctx.ActionSucceeded;
 
-    /// <summary>观察意图并进入前置条件检查（阻塞态会重新检查）。</summary>
+    /// <summary>向 LLM 暴露填写要求（Idle→AwaitingReport）。</summary>
+    public bool RequestReport() {
+        if (State == IntentPerceptionState.Idle)
+            return _fsm.TryTrigger(IntentPerceptionEvent.ReportRequested, _ctx);
+        return State == IntentPerceptionState.AwaitingReport;
+    }
+
+    /// <summary>
+    /// 接收 LLM 填写的语义报告：不相关→Skipped；相关+前置满足→Ready；相关+前置不满足→Blocked。
+    /// 非等待态/已跳过/已忽略/行为已开始后返回 false（迟到报告不改写历史行为）。
+    /// </summary>
+    public bool ApplyModelReport(LlmIntentPerceptionReport report) {
+        ArgumentNullException.ThrowIfNull(report);
+        _ctx.Relevant = report.Relevant;
+        _ctx.PreconditionMet = report.PreconditionMet;
+        _ctx.IntentSummary = report.Intent.Trim();
+        _ctx.PreconditionNote = report.Note.Trim();
+        if (State == IntentPerceptionState.Idle)
+            RequestReport();
+        if (State == IntentPerceptionState.AwaitingReport) {
+            if (!report.Relevant)
+                return _fsm.TryTrigger(IntentPerceptionEvent.IntentIrrelevant, _ctx);
+            _fsm.Trigger(IntentPerceptionEvent.IntentSeen, _ctx);
+        } else if (State == IntentPerceptionState.Blocked) {
+            if (!report.Relevant)
+                return _fsm.TryTrigger(IntentPerceptionEvent.IntentIrrelevant, _ctx);
+            _fsm.Trigger(IntentPerceptionEvent.RecheckPreconditions, _ctx);
+        } else {
+            return false;
+        }
+        return _fsm.TryTrigger(report.PreconditionMet ? IntentPerceptionEvent.PreconditionsMet : IntentPerceptionEvent.PreconditionsBlocked, _ctx);
+    }
+
+    /// <summary>本轮结束仍无 LLM 填写时记 Ignored（不伪造完成）。</summary>
+    public bool MarkUnreported() => _fsm.TryTrigger(IntentPerceptionEvent.ReportIgnored, _ctx);
+
+    /// <summary>观察意图并进入前置条件检查（兼容旧调用：Idle 时先暴露填写要求）。</summary>
     public void ObserveIntent() {
+        if (State == IntentPerceptionState.Idle)
+            RequestReport();
         if (State == IntentPerceptionState.Blocked)
             _fsm.Trigger(IntentPerceptionEvent.RecheckPreconditions, _ctx);
-        if (State == IntentPerceptionState.CheckingPreconditions)
-            return;
-        _fsm.Trigger(IntentPerceptionEvent.IntentSeen, _ctx);
+        if (State == IntentPerceptionState.AwaitingReport)
+            _fsm.Trigger(IntentPerceptionEvent.IntentSeen, _ctx);
     }
 
     /// <summary>记录前置条件检查结果：满足进入 Ready，不满足进入 Blocked。</summary>
     public bool CompletePreconditions(bool met, string note) {
+        _ctx.PreconditionMet = met;
         _ctx.PreconditionNote = note;
         if (State == IntentPerceptionState.Idle || State == IntentPerceptionState.Blocked)
+            ObserveIntent();
+        if (State == IntentPerceptionState.AwaitingReport)
             ObserveIntent();
         return _fsm.TryTrigger(met ? IntentPerceptionEvent.PreconditionsMet : IntentPerceptionEvent.PreconditionsBlocked, _ctx);
     }

@@ -242,6 +242,8 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                 context.PublishOutput(QueryChunkFactory.BuildRetryExhaustedErrorChunk(_config.Retry.MaxRetries));
                 return;
             }
+            // 把 LLM 输出交给感知源：人类意图等语义字段由模型填写，主机不代填（DSG075）。
+            perception?.ObserveModelOutput(iterationResult.Content);
             ApplyIterationUsage(context, iterationResult, acc);
             foreach (var hook in context.AfterLlmCallHooks) {
                 await hook(context, cancellationToken).ConfigureAwait(false);

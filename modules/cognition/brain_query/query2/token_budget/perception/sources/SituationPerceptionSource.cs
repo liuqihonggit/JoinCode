@@ -1,12 +1,12 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 显式流程感知源（DSG075 / ADR 0237）— 把人类意图、OS、项目、Git、会话环境切换五个状态机投影给 AI。
-/// <para>每个查询首步输出流程事实卡（MustNotify），跨电脑/换目录/工具链变化用 MustDeliver；
-/// 收尾 FlushForEnd 驱动意图状态机完成 清理→审核，不额外产生必达事件。</para>
+/// 显式流程感知源（DSG075 / ADR 0237）— 机器感知（OS/项目/Git/会话环境）由主机探测驱动；
+/// 人类意图语义由 LLM 通过输出协议填写（AI 可听可不听，不填记 Ignored，不阻断任务）。
 /// </summary>
-public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerceptionSource {
+public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerceptionSource, ILlmOutputPerceptionSource {
     private const int EventBudget = 220;
+    private const string IntentMarker = "SITUATION_INTENT";
 
     private readonly SituationSession _session;
     private readonly SituationHost _host;
@@ -16,6 +16,8 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
     private bool _switchAlertDelivered;
     private bool _midQuerySwitchWarned;
     private string _lastHostKey;
+    private IntentPerceptionState _lastProjectedIntentState;
+    private int _intentTransitionSeq;
 
     /// <summary>创建流程感知源。</summary>
     /// <param name="session">已采集并驱动状态机的感知会话。</param>
@@ -26,6 +28,7 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
         _host = session.Snapshot.Host;
         _lastHostKey = _host.HostKey;
         _switchAlertDelivered = !session.Switch.HasChanges;
+        _lastProjectedIntentState = session.Intent.State;
     }
 
     /// <inheritdoc />
@@ -48,32 +51,32 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
             var wasFirst = _firstCollect;
             if (_firstCollect) {
                 _firstCollect = false;
-                _session.TryStartAction();
                 AppendInitialFlowEvents(events);
+                _lastProjectedIntentState = _session.Intent.State;
             }
 
             if (_forceFlush) {
                 _forceFlush = false;
                 var finalState = _session.FinalizeAtEnd(_switchAlertDelivered);
+                _lastProjectedIntentState = finalState;
+                Diag.WriteLine($"[PERCEPTION-SITUATION] finalize state={finalState} cleanup={_session.Intent.CleanupNote} review={_session.Intent.ReviewNote}");
+                var detail = finalState is IntentPerceptionState.Completed or IntentPerceptionState.Failed
+                    ? $"cleanup={OrPending(_session.Intent.CleanupNote)} review={OrPending(_session.Intent.ReviewNote)}"
+                    : finalState switch {
+                        IntentPerceptionState.Ignored => "cleanup=not-run review=not-run reason=model-unreported",
+                        IntentPerceptionState.Skipped => "cleanup=not-run review=not-run reason=model-judged-irrelevant",
+                        IntentPerceptionState.Blocked => $"cleanup=not-run review=not-run reason={OrPending(_session.Intent.PreconditionNote)}",
+                        _ => "cleanup=not-run review=not-run",
+                    };
                 events.Add(new PerceptionEvent {
                     EventId = $"flow:intent:final:{finalState}",
                     Kind = PerceptionSourceKind.System,
                     Severity = PerceptionEventSeverity.Advisory,
-                    Text = Clip($"流程[intent]={finalState} cleanup={OrPending(_session.Intent.CleanupNote)} review={OrPending(_session.Intent.ReviewNote)}"),
+                    Text = Clip($"流程[intent]={finalState} {detail}"),
                 });
-            } else if (!wasFirst && !_midQuerySwitchWarned) {
-                var current = _hostProbe?.Invoke() ?? SituationHost.Capture(_host.WorkingDirectory);
-                if (!string.Equals(current.HostKey, _lastHostKey, StringComparison.OrdinalIgnoreCase)) {
-                    _midQuerySwitchWarned = true;
-                    _switchAlertDelivered = true;
-                    events.Add(new PerceptionEvent {
-                        EventId = $"flow:session:env:runtime-switch:{current.HostKey.GetHashCode(StringComparison.OrdinalIgnoreCase)}",
-                        Kind = PerceptionSourceKind.System,
-                        Severity = PerceptionEventSeverity.MustDeliver,
-                        Text = Clip($"流程[session:environment]=Switched(查询期间) {ShortHost(_lastHostKey)}→{ShortHost(current.HostKey)}；当前快照可能过期，请重新核对工具/项目并下一轮重新探测。"),
-                    });
-                    _lastHostKey = current.HostKey;
-                }
+            } else if (!wasFirst) {
+                AppendIntentStateIfChanged(events);
+                AppendRuntimeSwitchIfNeeded(events);
             }
 
             return Task.FromResult(new PerceptionSourceResult { Events = events });
@@ -85,11 +88,26 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
         }
     }
 
+    private void AppendRuntimeSwitchIfNeeded(List<PerceptionEvent> events) {
+        if (_midQuerySwitchWarned) return;
+        var current = _hostProbe?.Invoke() ?? SituationHost.Capture(_host.WorkingDirectory);
+        if (string.Equals(current.HostKey, _lastHostKey, StringComparison.OrdinalIgnoreCase)) return;
+        _midQuerySwitchWarned = true;
+        _switchAlertDelivered = true;
+        events.Add(new PerceptionEvent {
+            EventId = $"flow:session:env:runtime-switch:{current.HostKey.GetHashCode(StringComparison.OrdinalIgnoreCase)}",
+            Kind = PerceptionSourceKind.System,
+            Severity = PerceptionEventSeverity.MustDeliver,
+            Text = Clip($"流程[session:environment]=Switched(查询期间) {ShortHost(_lastHostKey)}→{ShortHost(current.HostKey)}；当前快照可能过期，请重新核对工具/项目并下一轮重新探测。"),
+        });
+        _lastHostKey = current.HostKey;
+    }
+
     private void AppendInitialFlowEvents(List<PerceptionEvent> events) {
         var snapshot = _session.Snapshot;
         var intent = _session.Intent;
         AddNotify(events, "intent",
-            $"流程[intent]={intent.State} preconditions={(intent.State == IntentPerceptionState.Blocked ? "blocked" : "ok")} cleanup=pending review=pending");
+            $"流程[intent]={intent.State}(LLM填写) 相关才在回复末尾单独一行:SITUATION_INTENT: relevant=yes|no; precondition=ready|blocked; intent=...; note=... 不填=Ignored不阻断");
         AddNotify(events, "os",
             $"流程[os]={_session.OsState} host={snapshot.Host.MachineName} py={(snapshot.PythonPresent ? snapshot.PythonVersion : "missing")} pwsh={(snapshot.PowerShellPresent ? snapshot.PowerShellVersion : "missing")}");
         AddNotify(events, "project",
@@ -109,7 +127,104 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
         if (!string.IsNullOrEmpty(_session.GitError))
             AddNotify(events, "git:degraded", $"流程[git]=Degraded reason={_session.GitError}");
         if (_session.Unavailable)
-            AddNotify(events, "intent:blocked", $"流程[intent]=Blocked reason={_session.CollectionError}");
+            AddNotify(events, "machine:degraded", $"流程[machine]=Degraded reason={_session.CollectionError}");
+    }
+
+    /// <summary>接收 LLM 输出并解析意图填写行 — 未填写/解析失败不改状态，AI 可听可不听。</summary>
+    public void ObserveModelOutput(string? content) {
+        if (string.IsNullOrWhiteSpace(content)) return;
+        if (!TryParseIntentReport(content, out var report)) return;
+        if (!_session.ApplyModelIntentReport(report)) return;
+        var started = _session.Intent.CanAct && _session.TryStartAction();
+        Diag.WriteLine($"[PERCEPTION-SITUATION] llm-report relevant={report.Relevant} precondition={report.PreconditionMet} started={started} state={_session.Intent.State} intent={report.Intent}");
+    }
+
+    /// <summary>从模型输出中解析 <c>SITUATION_INTENT: key=value; ...</c> 填写行（首个合法行生效）。</summary>
+    internal static bool TryParseIntentReport(string content, out LlmIntentPerceptionReport report) {
+        report = new LlmIntentPerceptionReport(false, false);
+        foreach (var rawLine in content.Split('\n')) {
+            var line = rawLine.Trim();
+            var markerIndex = line.IndexOf(IntentMarker, StringComparison.OrdinalIgnoreCase);
+            if (markerIndex < 0) continue;
+            var cursor = markerIndex + IntentMarker.Length;
+            while (cursor < line.Length && char.IsWhiteSpace(line[cursor])) cursor++;
+            if (cursor < line.Length && (line[cursor] == ':' || line[cursor] == '：')) cursor++;
+            var payload = line[cursor..].Trim().Trim('`', '*', ' ');
+            if (TryParseReportFields(payload, out report))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool TryParseReportFields(string payload, out LlmIntentPerceptionReport report) {
+        report = new LlmIntentPerceptionReport(false, false);
+        var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in payload.Split([';', '；'], StringSplitOptions.RemoveEmptyEntries)) {
+            var pair = part.Split(['=', ':', '：'], 2);
+            if (pair.Length != 2) continue;
+            var key = pair[0].Trim().Trim('`', '*', ' ');
+            var value = pair[1].Trim().Trim('`', '*', ' ');
+            fields[key] = value;
+        }
+        if (!fields.TryGetValue("relevant", out var relevantRaw) || !TryParseRelevant(relevantRaw, out var relevant))
+            return false;
+        var preconditionMet = true;
+        if (fields.TryGetValue("precondition", out var preconditionRaw)
+            && !TryParsePrecondition(preconditionRaw, out preconditionMet))
+            return false;
+        report = new LlmIntentPerceptionReport(
+            relevant,
+            preconditionMet,
+            fields.GetValueOrDefault("intent") ?? string.Empty,
+            fields.GetValueOrDefault("note") ?? string.Empty);
+        return true;
+    }
+
+    private static bool TryParseRelevant(string raw, out bool relevant) {
+        var value = raw.Trim().ToLowerInvariant();
+        switch (value) {
+            case "yes" or "true" or "1" or "相关" or "是":
+                relevant = true;
+                return true;
+            case "no" or "false" or "0" or "不相关" or "否":
+                relevant = false;
+                return true;
+            default:
+                relevant = false;
+                return false;
+        }
+    }
+
+    private static bool TryParsePrecondition(string raw, out bool met) {
+        var value = raw.Trim().ToLowerInvariant();
+        switch (value) {
+            case "ready" or "ok" or "yes" or "true" or "1" or "满足" or "就绪" or "可执行" or "是":
+                met = true;
+                return true;
+            case "blocked" or "no" or "false" or "0" or "阻塞" or "不可" or "不满足" or "否":
+                met = false;
+                return true;
+            default:
+                met = false;
+                return false;
+        }
+    }
+
+    private void AppendIntentStateIfChanged(List<PerceptionEvent> events) {
+        var state = _session.Intent.State;
+        if (state == _lastProjectedIntentState) return;
+        _lastProjectedIntentState = state;
+        var intent = _session.Intent;
+        var detail = state switch {
+            IntentPerceptionState.Blocked => $"preconditions=blocked note={OrPending(intent.PreconditionNote)}",
+            IntentPerceptionState.Skipped => $"relevant=no note={OrPending(intent.PreconditionNote)}",
+            IntentPerceptionState.Acting or IntentPerceptionState.Completed or IntentPerceptionState.Failed =>
+                $"relevant={intent.Relevant} preconditions={intent.PreconditionNote} intent={intent.IntentSummary}",
+            _ => $"relevant={intent.Relevant} intent={intent.IntentSummary}",
+        };
+        _intentTransitionSeq++;
+        AddNotify(events, $"intent:state:{state}:{_intentTransitionSeq}",
+            $"流程[intent]={state} {detail}");
     }
 
     private void AppendCommitEvents(List<PerceptionEvent> events, IReadOnlyList<SituationCommit> commits) {

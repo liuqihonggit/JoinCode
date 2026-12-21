@@ -1,8 +1,8 @@
 namespace Infrastructure.Diagnostics;
 
 /// <summary>
-/// 一次查询/会话的显式感知会话 — 驱动 OS/项目/Git/会话环境/人类意图五个状态机，
-/// 并提供查询首步与收尾所需的受控转换（DSG075 / ADR 0237）。
+/// 一次查询/会话的显式感知会话 — 机器感知（OS/项目/Git/会话环境）由主机探测驱动；
+/// 人类意图感知由 LLM 填写语义报告驱动，主机只观察行为并执行清理/审核（DSG075 / ADR 0237）。
 /// </summary>
 public sealed class SituationSession {
     /// <summary>客观事实快照。</summary>
@@ -64,12 +64,8 @@ public sealed class SituationSession {
         var projectState = projectMachine.State;
         var gitState = gitMachine.State;
         var intent = new IntentPerceptionMachine();
-        intent.ObserveIntent();
-        var canAct = string.IsNullOrEmpty(result.CollectionError);
-        var note = canAct
-            ? $"host={result.Snapshot.Host.HostKey}; cwd={result.Snapshot.Host.WorkingDirectory}; os={osMachine.State}; project={projectState}; git={gitState}"
-            : $"blocked: {result.CollectionError}";
-        intent.CompletePreconditions(canAct, note);
+        // 意图语义只能由 LLM 填写：机器探测完成只暴露填写要求，不伪造 ObserveIntent/前置条件结论。
+        intent.RequestReport();
 
         return new SituationSession {
             Snapshot = result.Snapshot,
@@ -104,13 +100,19 @@ public sealed class SituationSession {
         return machine;
     }
 
+    /// <summary>接收 LLM 填写的意图语义报告并推进意图状态机（不相关→Skipped；相关→Ready/Blocked）。</summary>
+    public bool ApplyModelIntentReport(LlmIntentPerceptionReport report) => Intent.ApplyModelReport(report);
+
     /// <summary>前置条件满足时开始行为；未满足（Blocked）返回 false。</summary>
     public bool TryStartAction() => Intent.CanAct && Intent.StartAction();
 
     /// <summary>
-    /// 查询收尾：强制走完 行为结束 → 清理 → 审核 才能到终态；不跳步。
+    /// 查询收尾：LLM 未填写记 Ignored、主动不相关记 Skipped、前置阻塞记 Blocked；
+    /// 只有 LLM 报告相关且已进入行为的状态才走完 行为结束 → 清理 → 审核，不伪造完成。
     /// </summary>
     public IntentPerceptionState FinalizeAtEnd(bool switchAlertDelivered) {
+        if (Intent.State == IntentPerceptionState.AwaitingReport)
+            Intent.MarkUnreported();
         if (Intent.State == IntentPerceptionState.Ready)
             TryStartAction();
         if (Intent.State == IntentPerceptionState.Acting)

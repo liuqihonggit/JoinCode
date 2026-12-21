@@ -1,6 +1,6 @@
 # TASK334-显式流程感知与状态机落地
 
-> 关联：[DSG075](../../proposed/design/DSG075-显式流程感知与状态机设计.md) / [ADR 0237](../adr/architecture/0237-explicit-flow-perception-and-unique-model-marker.md)
+> 关联：[DSG075](../../proposed/design/DSG075-显式流程感知与状态机设计.md) / [ADR 0237](../adr/architecture/0237-explicit-flow-perception-and-unique-model-marker.md) / [ADR 0238](../adr/architecture/0238-llm-filled-intent-perception-vs-machine-perception.md)
 
 ## 任务清单
 
@@ -10,13 +10,15 @@
 - [x] 4. 会话重命名同步更新 `meta.json`（`CustomTitle`），并保留既有字段
 - [x] 5. 模型唯一标记 `ModelMarker`：配置校验、精确查询、标记解析
 - [x] 6. 单元测试 + 全仓编译 + 真机运行验收
+- [x] 7. 分离机器感知与 LLM 填写意图感知：`AwaitingReport/Skipped/Ignored`、`SITUATION_INTENT` 解析与 `ObserveModelOutput` 接线
 
 ## 验收表
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| `IntentPerceptionMachine` / `OsPerceptionMachine` / `ProjectPerceptionMachine` / `GitPerceptionMachine` / `SessionEnvironmentMachine` | `SituationSession`、`SituationPerceptionSource` | 是（`modules/abstractions/infrastructure/diagnostics/situation/`） | `SituationPerceptionTests` 4/4 通过：意图强制 Ready→Acting→CleaningUp→Reviewing；探测编程项目（node 缺失/toolchain=false、10 条 Git 历史、docs）与文书项目 |
-| `SituationProbe` + `SituationSession` + `SituationPerceptionSource` | `QueryEngine.AddSituationPerceptionSourceAsync`（新开关 `SituationPerception`，默认开） | 是（首步事实卡 + 切换 MustDeliver + FlushForEnd 收尾驱动） | `SituationPerceptionSourceTests` 2/2 通过（10 条提交分片全部保留、收尾无必达、Switched 双必达） |
+| `IntentPerceptionMachine` / `OsPerceptionMachine` / `ProjectPerceptionMachine` / `GitPerceptionMachine` / `SessionEnvironmentMachine` | `SituationSession`、`SituationPerceptionSource` | 是（`modules/abstractions/infrastructure/diagnostics/situation/`） | `SituationPerceptionTests` 4/4 通过：意图必须 LLM 报告→前置条件→Ready→Acting→CleaningUp→Reviewing；探测编程项目（node 缺失/toolchain=false、10 条 Git 历史、docs）与文书项目 |
+| `SituationProbe` + `SituationSession` + `SituationPerceptionSource` | `QueryEngine.AddSituationPerceptionSourceAsync`（新开关 `SituationPerception`，默认开） | 是（首步事实卡 + 切换 MustDeliver + FlushForEnd 收尾驱动） | `SituationPerceptionSourceTests` 6/6 通过（10 条提交分片、未填写 Ignored、不相关 Skipped、阻塞 Blocked、回显不误判、Switched 双必达） |
+| `ILlmOutputPerceptionSource` + `PerceptionSession.ObserveModelOutput` + `SituationPerceptionSource` 解析 | `QueryEngine` 每轮模型输出后转发 | 是（只接受 `SITUATION_INTENT:` 合法单行；无则保持 `AwaitingReport`，收尾记 `Ignored`，不伪造清理/审核） | `PerceptionSessionTests` 8/8 通过；真机 MockServer 填写→`wired intent=AwaitingReport`→`llm-report ... state=Acting`→`finalize state=Completed cleanup=transient-state-released review=flows-terminal;anchor-recorded`；忽略→`finalize state=Ignored cleanup= review=` |
 | `SessionInfo.CustomTitle/EnvironmentHost/EnvironmentWorkingDirectory/EnvironmentSignature` + `TranscriptService` 同步 | `QueryEngine` 锚点读写、`RenameCommand`、`/resume`、GUI/CLI 会话读取 | 是（`SaveCustomTitleAsync` 同步 meta；`SaveSessionInfoAsync` 空标题不覆盖旧标题；`GetCustomTitleAsync` 回退 meta） | `Vault.Other.Tests` 408/408 通过；真机 `/rename 显式流程测试` 后 `meta.json` 的 `customTitle` 同步且退出码 0 |
 | `ModelMarker`（`provider/modelId`）+ `ModelConfigLoader` 唯一性/精确匹配校验 | `/model`、SDK 切换、供应商能力查询、模型目录 | 是（`CanonicalId` 归一为 `Id`，取消 `Contains` 模糊匹配，跨供应商裸 ID 不再误命中） | `Abs.Ai.Tests` 116/116 通过（20 条模型测试覆盖重复/非法标记拒绝、标记解析与跨供应商消歧）；真机 `/model definitely-not-a-model` 被目录校验拒绝 |
 
@@ -40,6 +42,15 @@ SituationPerceptionSourceTests: 已通过! - 失败: 0，通过: 2，已跳过: 
 Abs.Ai.Tests（全量）: 已通过! - 失败: 0，通过: 116，已跳过: 0，总计: 116
 Vault.Other.Tests（全量）: 已通过! - 失败: 0，通过: 408，已跳过: 0，总计: 408
 Brain.Other.Tests（全量）: 已通过! - 失败: 0，通过: 778，已跳过: 0，总计: 778
+```
+
+LLM 感知分离补充验证（2026-12-21）：
+
+```text
+Infra.Utils.Tests（全量）: 已通过! - 失败: 0，通过: 602，已跳过: 0，总计: 602
+Brain.Other.Tests（全量）: 已通过! - 失败: 0，通过: 783，已跳过: 0，总计: 783
+Abs.Core.Tests（全量）: 已通过! - 失败: 0，通过: 553，已跳过: 0，总计: 553
+Guard.Config.Tests（全量）: 已通过! - 失败: 0，通过: 1561，已跳过: 0，总计: 1561
 ```
 
 ### 真机运行
@@ -83,7 +94,25 @@ meta.customTitle=显式流程测试
 未知模型: definitely-not-a-model（输入 /model 查看 deepseek 可用模型）
 ```
 
+5. LLM 填写感知协议（真实 jcc.exe + 本地 OpenAI MockServer，`JCC_ENDPOINT=http://127.0.0.1:18080`，`DEEPSEEK_API_KEY=mock-key`，exit=0）：
+
+```text
+[PERCEPTION-SITUATION] wired intent=AwaitingReport env=FirstSeen os=Ready project=Ready git=Ready changed=
+[PERCEPTION-SITUATION] llm-report relevant=True precondition=True started=True state=Acting intent=验证LLM填写感知
+[PERCEPTION-SITUATION] finalize state=Completed cleanup=transient-state-released review=flows-terminal;anchor-recorded
+SITUATION_INTENT: relevant=yes; precondition=ready; intent=验证LLM填写感知; note=mock-llm
+[CliSession] StreamResponseAsync done: succeeded=True, responseLen=94
+```
+
+6. AI 不填写协议（真实 jcc.exe + MockServer 返回普通文本 `直接回答，不填协议。`，exit=0）：
+
+```text
+[PERCEPTION-SITUATION] wired intent=AwaitingReport env=Stable os=Ready project=Ready git=Ready changed=
+[PERCEPTION-SITUATION] finalize state=Ignored cleanup= review=
+[CliSession] StreamResponseAsync done: succeeded=True, responseLen=10
+```
+
 ### 未验证路径与原因
 
-- 真实 LLM 回答后的 `FlushForEnd → CleaningUp → Reviewing → Completed` 与完整“10 条 Git 历史注入后模型消费”链路：本机环境未配置有效模型凭据（运行返回 `HTTP 401`），未触发最终回复；该状态机收尾路径已由 `SituationPerceptionSourceTests.FirstCollect_ProjectsAllFlows_And_AllTenCommits_WithoutTruncatingCount` 覆盖（`FlushForEnd` 后状态为 `Completed` 且零 MustDeliver）。
+- 真实上游 LLM 对提示词的语义遵从/忽略判断：本机无有效上游模型凭据（真实请求返回 `HTTP 401`），改用本地 OpenAI MockServer 验证了写入协议→`Acting→Completed` 与忽略协议→`Ignored` 两条真机路径；真实模型的语义质量依赖上游模型行为，不在本机可验证范围。
 - 真实跨物理电脑切换：通过改写同一会话 `meta.json` 的 `environmentHost` 模拟上一台电脑锚点，验证了 `Switched`、`changed=host`、必达事件从 10 增至 12 及锚点回写。

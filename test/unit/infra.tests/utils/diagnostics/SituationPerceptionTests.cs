@@ -26,17 +26,18 @@ public sealed class SituationPerceptionTests {
     };
 
     [Fact]
-    public void IntentMachine_EnforcesPreconditions_Cleanup_And_Review() {
+    public void IntentMachine_RequiresLlmReport_ThenEnforcesPreconditions_Cleanup_And_Review() {
         var machine = new IntentPerceptionMachine();
-        machine.ObserveIntent();
-        machine.State.Should().Be(IntentPerceptionState.CheckingPreconditions);
-        machine.StartAction().Should().BeFalse("前置条件未满足前禁止行为");
+        machine.RequestReport().Should().BeTrue();
+        machine.State.Should().Be(IntentPerceptionState.AwaitingReport);
+        machine.StartAction().Should().BeFalse("LLM 未填写前禁止行为");
 
-        machine.CompletePreconditions(met: false, "缺少 Python").Should().BeTrue();
+        machine.ApplyModelReport(new LlmIntentPerceptionReport(true, false, "检查环境", "缺少 Python")).Should().BeTrue();
         machine.State.Should().Be(IntentPerceptionState.Blocked);
         machine.CanAct.Should().BeFalse();
 
-        machine.CompletePreconditions(met: true, "全部就绪").Should().BeTrue();
+        machine.ApplyModelReport(new LlmIntentPerceptionReport(true, true, "检查环境", "全部就绪")).Should().BeTrue();
+        machine.State.Should().Be(IntentPerceptionState.Ready);
         machine.StartAction().Should().BeTrue();
         machine.FinishAction(succeeded: true).Should().BeTrue();
         machine.State.Should().Be(IntentPerceptionState.CleaningUp, "行为结束后必须先清理");
@@ -46,6 +47,7 @@ public sealed class SituationPerceptionTests {
         machine.State.Should().Be(IntentPerceptionState.Completed);
         machine.CleanupNote.Should().Be("released");
         machine.ReviewNote.Should().Be("ok");
+        machine.IntentSummary.Should().Be("检查环境");
     }
 
     [Fact]
@@ -102,6 +104,8 @@ public sealed class SituationPerceptionTests {
         session.ProjectState.Should().Be(ProjectPerceptionState.Ready);
         session.GitState.Should().Be(GitPerceptionState.Ready);
         session.EnvironmentState.Should().Be(SessionEnvironmentState.FirstSeen);
+        session.Intent.State.Should().Be(IntentPerceptionState.AwaitingReport, "机器探测完成只暴露 LLM 填写要求");
+        session.ApplyModelIntentReport(new LlmIntentPerceptionReport(true, true, "检查项目", "机器事实已读取")).Should().BeTrue();
         session.Intent.State.Should().Be(IntentPerceptionState.Ready);
     }
 
@@ -161,6 +165,9 @@ public sealed class SituationPerceptionTests {
             Snapshot = snapshot, Switch = sw, Anchor = current,
         });
         session.EnvironmentState.Should().Be(SessionEnvironmentState.Switched);
+        session.Intent.State.Should().Be(IntentPerceptionState.AwaitingReport);
+        session.TryStartAction().Should().BeFalse("未经 LLM 填写不得开始行为");
+        session.ApplyModelIntentReport(new LlmIntentPerceptionReport(true, true, "继续任务", "已收到切换提醒")).Should().BeTrue();
         session.TryStartAction().Should().BeTrue();
         session.FinalizeAtEnd(switchAlertDelivered: false).Should().Be(IntentPerceptionState.Failed, "切换提醒未送达时审核不通过");
     }

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **27** / 阈值 **6** / 参数 **1169** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **27** / 阈值 **6** / 参数 **1172** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -15,7 +15,7 @@
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 194 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
-| `guard` | 65 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
+| `guard` | 68 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 63 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
 | `native_gui` | 32 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
@@ -784,7 +784,7 @@
 | `ToolTimeoutNotifier.TimeoutMs` | 180000 | `JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_TIMEOUT_MS` | ToolTimeoutNotifier Timeout（时长；默认 3 分钟） |
 | `WorktreeCommand.StaleTimeoutMs` | 604800000 | `JCC_PARAM_WORKTREE_COMMAND_STALE_TIMEOUT_MS` | WorktreeCommand StaleTimeout（时长；默认 7 天） |
 
-### guard（65）
+### guard（68）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -840,6 +840,9 @@
 | `PermissionManager.DurationMs` | 1800000 | `JCC_PARAM_PERMISSION_MANAGER_DURATION_MS` | PermissionManager Duration（时长；默认 30 分钟） |
 | `PkceGenerator.MaxVerifierLength` | 128 | `JCC_PARAM_PKCE_GENERATOR_MAX_VERIFIER_LENGTH` | MaxVerifierLength（guard） |
 | `PkceGenerator.MinVerifierLength` | 43 | `JCC_PARAM_PKCE_GENERATOR_MIN_VERIFIER_LENGTH` | MinVerifierLength（guard） |
+| `PlatformGuardRules.MaxMatchedPreviewLength` | 120 | `JCC_PARAM_PLATFORM_GUARD_RULES_MAX_MATCHED_PREVIEW_LENGTH` | 平台护栏诊断消息中命中片段最大展示字符数 |
+| `PlatformGuardRules.MaxNestedDepth` | 3 | `JCC_PARAM_PLATFORM_GUARD_RULES_MAX_NESTED_DEPTH` | 平台护栏嵌套解释器命令（cmd /c、powershell -Command、bash -c）最大递归扫描深度 |
+| `PlatformGuardRules.RegexTimeoutMs` | 200 | `JCC_PARAM_PLATFORM_GUARD_RULES_REGEX_TIMEOUT_MS` | 平台护栏高危命令/设备正则匹配超时（毫秒，超时按 fail-closed 阻断） |
 | `PsAstParser.MaxCacheSize` | 256 | `JCC_PARAM_PS_AST_PARSER_MAX_CACHE_SIZE` | PowerShell AST 解析缓存条目上限 |
 | `PsPathValidation.MaxDirsToList` | 5 | `JCC_PARAM_PS_PATH_VALIDATION_MAX_DIRS_TO_LIST` | 错误消息中最多显示的目录数 |
 | `RemotePolicy.DefaultThrottleRetryAfterMs` | 60000 | `JCC_PARAM_REMOTE_POLICY_DEFAULT_THROTTLE_RETRY_AFTER_MS` | 远端策略 Throttle 动作缺少 RetryAfter 时的默认等待时长（毫秒） |

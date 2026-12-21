@@ -1,0 +1,149 @@
+#!/bin/sh
+# JCC commit-msg 门禁（安装：pwsh non_deliverables_tools/scripts/Install-GitHooks.ps1）
+#
+# ⚠️ 改完本文件必须重跑安装脚本。安装版在 git common dir 的 hooks/ 下，
+#    不重装则门禁静默失效——2026-12-21 端到端验收抓到过这个坑（TASK328 §5.3）。
+#
+# 依据 ADR 0233「拦截即引导」：任何禁止都附带可执行引导，三要素齐全。
+#
+#   检查 1：fix: 提交必须写 | 根因: <机制>，堵住「创可贴补丁被后续 Agent 复制」的路径
+#   检查 2：fix: 提交必须关联测试文件，或显式写 | 无测试: <原因> 豁免
+#           纯文档修复请用 docs: 类型（天然豁免，不进入本门禁）
+#   检查 3：perf:（及含性能声明的 refactor:）提交必须写 | 基线: | 实测: | 证据:，
+#           或显式写 | 无基准: <原因>；同轴回退超 20% 必须写 | 回退: <解释>
+#
+# 只检查当前提交，不扫历史（存量触达即补，避免永久红灯）。
+# 正/反例验收见 docs/implemented/task/TASK326-拦截即引导落地.md、
+#                   docs/implemented/task/TASK328-性能实证契约落地.md。
+
+MSG_FILE="$1"
+if [ -z "$MSG_FILE" ] || [ ! -f "$MSG_FILE" ]; then
+    echo "[SKIP] commit-msg 门禁：未收到消息文件" >&2
+    exit 0
+fi
+
+# 去掉 git 的注释行，只留真正的提交消息
+msg=$(grep -v '^#' "$MSG_FILE")
+subject=$(printf '%s\n' "$msg" | head -n 1)
+
+# 按类型分发：fix 走根因/测试门禁，perf 走实证门禁，其余放行
+kind=""
+case "$subject" in
+    fix:*)  kind="fix" ;;
+    perf:*) kind="perf" ;;
+    refactor:*)
+        # 防止用 refactor: 前缀绕过性能实证（ADR 0234 D1）
+        printf '%s\n' "$subject" | grep -qiE '性能|优化|更快|加速|latency|faster|p95' && kind="perf"
+        ;;
+esac
+[ -z "$kind" ] && exit 0
+
+# ============================================================
+# perf 实证门禁（ADR 0234）
+# ============================================================
+if [ "$kind" = "perf" ]; then
+    perf_guide() {
+        cat <<'EOF' >&2
+  怎么改：git commit -m "perf: 优化点 | 基线: 2100ms | 实测: 850ms | 证据: .xxx/logs/startup-p95.json"
+  参考：docs/implemented/adr/engineering_ci_test/0234-empirical-performance-contract.md
+EOF
+    }
+
+    # 豁免出口：有具体原因即可，测量口径见 ADR 0186
+    if printf '%s\n' "$msg" | grep -qE '\| 无基准: [^[:space:]]'; then
+        exit 0
+    fi
+
+    # 路径 A：三个字段齐全且非空
+    for field in 基线 实测 证据; do
+        if ! printf '%s\n' "$msg" | grep -qE "\| ${field}: [^[:space:]]"; then
+            echo "[FAIL] commit-msg：perf 提交缺少 | ${field}: ..." >&2
+            echo "  为什么：无基线的性能声明会被后续 Agent 当成「无需证据」的范式复制；证据缺失则数据无法复核。" >&2
+            perf_guide
+            echo "  豁免：| 无基准: <首次引入/纯删除/环境不可复现的具体原因>" >&2
+            exit 1
+        fi
+    done
+
+    # 基线/实测必须是数字（防止写「很快」「大幅提升」这类不可比的值）
+    for field in 基线 实测; do
+        if ! printf '%s\n' "$msg" | grep -qE "\| ${field}: [^|]*[0-9]"; then
+            echo "[FAIL] commit-msg：perf 提交的 | ${field}: 不是数值" >&2
+            echo "  为什么：无法与基线做数值比较的性能声明不构成实证。" >&2
+            perf_guide
+            exit 1
+        fi
+    done
+
+    # 回退检测：同轴（同单位）比较，超 20% 必须解释（ADR 0186 §2.6 阈值）
+    b_line=$(printf '%s\n' "$msg" | sed -n 's/.*| 基线: *\([0-9][0-9.]*\)\([^[:space:]|]*\).*/\1 \2/p' | head -n 1)
+    a_line=$(printf '%s\n' "$msg" | sed -n 's/.*| 实测: *\([0-9][0-9.]*\)\([^[:space:]|]*\).*/\1 \2/p' | head -n 1)
+    b_num=$(printf '%s\n' "$b_line" | awk '{print $1}')
+    b_unit=$(printf '%s\n' "$b_line" | awk '{print $2}')
+    a_num=$(printf '%s\n' "$a_line" | awk '{print $1}')
+    a_unit=$(printf '%s\n' "$a_line" | awk '{print $2}')
+
+    if [ -n "$b_unit" ] && [ "$b_unit" = "$a_unit" ] &&
+       awk -v b="$b_num" -v a="$a_num" 'BEGIN { exit !(a > b * 1.2) }'; then
+        if ! printf '%s\n' "$msg" | grep -qE '\| 回退: [^[:space:]]'; then
+            echo "[FAIL] commit-msg：perf 提交性能回退超 20% 但未解释" >&2
+            echo "  为什么：只报提升不报回退会形成选择性叙事，性能债务隐形累积。" >&2
+            echo "  怎么改：git commit -m \"perf: 优化点 | 基线: ${b_num}${b_unit} | 实测: ${a_num}${a_unit} | 证据: ... | 回退: 原因 → 权衡 → 后续计划\"" >&2
+            echo "  参考：docs/implemented/adr/engineering_ci_test/0234-empirical-performance-contract.md §D3" >&2
+            exit 1
+        fi
+    fi
+    exit 0
+fi
+
+# ============================================================
+# fix 根因/测试关联门禁（ADR 0233 / TASK326）
+# ============================================================
+root_cause_guide() {
+    cat <<'EOF' >&2
+  怎么改：git commit -m "fix: 现象 | 根因: 触发条件 → 错误机制 → 正确做法"
+  参考：docs/implemented/adr/engineering_ci_test/0233-blocking-must-guide.md
+EOF
+}
+
+# ---- 检查 1：根因 ----
+if ! printf '%s\n' "$msg" | grep -q '| 根因:'; then
+    echo "[FAIL] commit-msg：fix 提交缺少根因" >&2
+    echo "  为什么：只写现象的 fix 提交会被后续 Agent 当成项目范式复制，创可贴补丁蔓延；根因是判断「这次修复能否沿用」的唯一依据。" >&2
+    root_cause_guide
+    exit 1
+fi
+if ! printf '%s\n' "$msg" | grep -qE '\| 根因: [^[:space:]]'; then
+    echo "[FAIL] commit-msg：fix 提交的根因为空" >&2
+    echo "  为什么：空的 | 根因: 等于没写，review 时无法判断修复是否触及根因。" >&2
+    root_cause_guide
+    exit 1
+fi
+
+# ---- 检查 2：测试关联（显式豁免优先）----
+if printf '%s\n' "$msg" | grep -qE '\| 无测试: [^[:space:]]'; then
+    exit 0
+fi
+
+# 暂存区文件列表；验收时可用环境变量注入，便于脱离真实提交做红绿验证
+if [ -n "$JCC_COMMITMSG_STAGED_OVERRIDE" ]; then
+    staged="$JCC_COMMITMSG_STAGED_OVERRIDE"
+else
+    staged=$(git diff --cached --name-only 2>/dev/null)
+fi
+
+# 测试文件口径与 ADR 0194「测试只守关键点」一致：test/、tests/、*_tests/ 目录及 *Test(s).cs
+if printf '%s\n' "$staged" | grep -qiE '(^|/)(test|tests|[^/]*_tests)/|(^|/)[^/]*(Test|Tests)\.cs$'; then
+    exit 0
+fi
+
+cat <<'EOF' >&2
+[FAIL] commit-msg：fix 提交未关联测试文件
+  为什么：每个修过的 bug 都应留下回归防线；无测试的 fix 会被后续 Agent 复制成「修 bug 不写测试」的范式，同类 bug 会复发。
+  怎么改：
+    方案 A（推荐）：补一个回归测试后一起提交，断言从需求或 fixture 取值（ADR 0194 D4）。
+    方案 B（确无逻辑改动）：git commit -m "fix: 现象 | 根因: ... | 无测试: 具体原因"
+    方案 C（纯文档修复）：把类型改为 docs:  docs: 修正文档措辞
+  参考：docs/implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md
+EOF
+exit 1

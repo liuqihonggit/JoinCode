@@ -11,7 +11,7 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "MemoryLeak",
     Id = "JCC9305",
     Title = "内存泄漏: 局部IDisposable变量遗忘释放",
-    Description = "局部变量 '{0}' 类型实现 IDisposable/IAsyncDisposable,未用 using 声明,且在方法内未释放(Dispose/DisposeAsync/DisposeSafe)或转移所有权(return/赋字段/传参)。将导致资源泄漏。",
+    Description = "局部变量 '{0}' 类型实现 IDisposable/IAsyncDisposable,未用 using 声明,且在方法内未释放(Dispose/DisposeAsync/DisposeSafe)或转移所有权(return/赋字段/传参)。将导致资源泄漏。修复：改为 using var x = ...; 或 await using var x = ...;，手动释放用 x.Dispose() / await x.DisposeAsync().ConfigureAwait(false);，转移所有权用 return x; 或 _field = x;。注意 return x?.RootNode 只读取成员不算转移，x 仍需释放。豁免：变量来自字段/参数读取（借用）而非新建时不会报；确为借用被误报时用 #pragma warning disable JCC9305 并注释借用来源。",
     Category = "ResourceSafety",
     Severity = DiagnosticSeverity.Warning,
     IsEnabledByDefault = true,

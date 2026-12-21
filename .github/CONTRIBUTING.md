@@ -34,7 +34,8 @@ dotnet build build/sln/JoinCode.slnx -c Debug
 # Day-to-day: only what the working tree touched, seconds instead of minutes
 pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed
 
-# One-time per clone/machine: install repo git hooks (pre-commit line-ending gate, post-checkout upstream fix)
+# One-time per clone/machine: install repo git hooks (pre-commit line endings,
+# commit-msg fix root-cause + test pairing, post-checkout upstream fix)
 pwsh non_deliverables_tools/scripts/Install-GitHooks.ps1
 ```
 
@@ -141,6 +142,9 @@ git commit -m "feat: add tool search capability" -m "决策: query MCP memory fi
 - No `$`, backticks, or triple quotes in commit messages
 - Tests must pass and real-machine acceptance must be done before committing
 - Never `--no-verify`; a failing hook means the underlying issue needs a fix
+- `fix:` commits must carry `| 根因: <mechanism>` and touch a test file. If no logic
+  changed, either use `docs:` or add `| 无测试: <reason>`. See
+  [ADR 0233](../docs/implemented/adr/engineering_ci_test/0233-blocking-must-guide.md).
 
 ### 5. Create a Pull Request
 

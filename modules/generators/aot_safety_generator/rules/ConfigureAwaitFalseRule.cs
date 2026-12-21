@@ -7,7 +7,7 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "AsyncSafety",
     Id = "JCC3008",
     Title = "异步规范: 库代码 await 必须使用 ConfigureAwait(false)",
-    Description = "库代码（lib/ 和 subsystems/）中的 await 缺少 ConfigureAwait(false). 库代码不依赖 SynchronizationContext，省略 ConfigureAwait(false) 会导致不必要的上下文切换和潜在死锁.",
+    Description = "库代码（lib/ 和 subsystems/）中的 await 缺少 ConfigureAwait(false). 库代码不依赖 SynchronizationContext，省略 ConfigureAwait(false) 会导致不必要的上下文切换和潜在死锁。修复：改为 await foo.ConfigureAwait(false); 豁免：宿主入口（JoinCode）与测试代码不报，无需处理；确需保留上下文的库代码用 #pragma warning disable JCC3008 并注释理由。",
     Category = "AsyncCorrectness",
     Severity = DiagnosticSeverity.Warning,
     HelpLinkUri = "Library code (lib/ and subsystems/) must use ConfigureAwait(false). Host entry (JoinCode) and test code are exempt.")]

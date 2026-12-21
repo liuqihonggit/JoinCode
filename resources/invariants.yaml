@@ -1,0 +1,28 @@
+# 不变量登记册（ADR 0235）
+# 每条 active 不变量必须有可执行断言；Verify-Invariants.py 校验，--strict 已接 CI。
+# 新增不变量：先写可执行断言，再登记；只有陈述的用 status: proposed（不进「已守住」统计）。
+version: 1
+invariants:
+  - id: TRN-BOUNDED-001
+    subject: JoinCode.Transport.Bridge.BoundedUUIDSet
+    statement: "元素数恒不超过 Capacity，且恒等于非空输入按 FIFO 去重后最近 Capacity 个"
+    oracle: reference_model
+    assertion: BoundedUUIDSetPropertyTests.MatchesReferenceModel
+    status: active
+    source_bug: null
+
+  - id: TRN-BOUNDED-002
+    subject: JoinCode.Transport.Bridge.BoundedUUIDSet
+    statement: "对仍在集合中的同一 uuid 重复 Add 是幂等的，不刷新 FIFO 位置"
+    oracle: algebraic
+    assertion: BoundedUUIDSetPropertyTests.AddIsIdempotent
+    status: active
+    source_bug: null
+
+  - id: TRN-BOUNDED-003
+    subject: JoinCode.Transport.Bridge.BoundedUUIDSet
+    statement: "ClearAsync 后集合为空且可继续添加，不残留已淘汰元素"
+    oracle: metamorphic
+    assertion: BoundedUUIDSetPropertyTests.ClearResetsState
+    status: active
+    source_bug: null

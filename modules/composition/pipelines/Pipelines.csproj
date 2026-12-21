@@ -17,6 +17,8 @@
   <ItemGroup>
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/composition/composition/Composition.csproj" />
 <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Composition" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/plugins/plugins_infrastructure/Plugins.Infrastructure.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Plugins.Infrastructure" Version="$(JccComponentPackageVersion)" />
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/services/dream/Dream.csproj" />
 <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Dream" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>

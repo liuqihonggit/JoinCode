@@ -63,6 +63,21 @@ overrides:
   - project: modules/cognition/hands_core/Hands.Core.csproj
     layer: L2
     reason: 工具处理器/技能/桌面自动化/场景是应用层实现，依赖护栏、插件、调度属编排本分；领域内核在 abstractions/hands 契约层
+  - project: modules/mcp/mcp/Mcp.csproj
+    layer: L3
+    reason: MCP 协议客户端与 stdio/SSE/WebSocket 传输适配，属基础设施协议适配层
+  - project: modules/services/bridge/Bridge.csproj
+    layer: L3
+    reason: Bridge 桥接服务（WebSocket/SSE/NDJSON 协议适配与重连），属基础设施协议适配层
+  - project: modules/composition/composition/Composition.csproj
+    layer: L4
+    reason: 系统集成/组合根，最外层装配，可依赖所有内层实现
+  - project: modules/composition/slash/Slash.csproj
+    layer: L4
+    reason: 斜杠命令界面（用户交互入口），最外层
+  - project: modules/composition/pipelines/Pipelines.csproj
+    layer: L4
+    reason: CLI/GUI 宿主共享管道装配（组合根），最外层
 
 # 存量洋葱违规基线（只减不增）；格式: from_csproj|to_csproj|from_layer|to_layer
 baseline: non_deliverables_tools/jcca/onion-baseline.txt

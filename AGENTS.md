@@ -2,15 +2,16 @@
 
 > 本文件只保留两类内容：**① 不能错过的铁律**（安全 / 纪律）**② 文档导航**。
 > 所有细则在 `docs/implemented/adr/`，写代码前按 §0 协议读取，不要凭记忆。
+>
+> 🏛️ **最高效力 · 不可绕过**：一切代码、配置、文档与验证都必须遵守《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》（ADR 0241，九章三十四条）——分层洋葱模型、类与文件归层、YAML 配置 key 与开关、LINQ 链式装配、流程状态机、纵深防御、Actor 邮箱替代锁（生产零显式锁）、真机验收、直白对话与法律文书体例。与既有 ADR 冲突的，以本条例为准；执法入口 `python non_deliverables_tools/scripts/Verify-JccaRegulation.py`（`ci-architecture.yml`），条文 ↔ 执法者见 `resources/jcca/regulation.yaml`。
 
 ## 0. 文档阅读协议（每个任务开始前执行）
 
-> 🏛️ **项目风格总规范（上位法）**：[《JCC-A 条例》](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)（九章三十四条：分层洋葱模型、YAML 配置 key 与开关、LINQ 链式装配、流程状态机、纵深防御、Actor 邮箱替代锁、真机验收、直白对话与法律文书体例）。与既有 ADR 不一致的，以本条例为准；执法入口 `python non_deliverables_tools/scripts/Verify-JccaRegulation.py`，条文与执法者对照见 `resources/jcca/regulation.yaml`。
-
-1. 读 [docs/README.md](docs/README.md)：四状态 + ADR 目录地图 + 场景索引 + 落点规则；
-2. `ls docs/implemented/adr/`：先看有哪些主题目录、各有多少 ADR；
-3. `ls docs/implemented/adr/<主题>/`：文件名 = `编号-slug`，slug 即摘要，一次拿全量；
-4. 只读命中 ADR：按「状态行 → 决策节 → 替代方案（按需）」阅读。
+1. **先读《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》**（ADR 0241，上位法）：分层/归层看 `resources/jcca/layers.yaml`，条文与执法者看 `resources/jcca/regulation.yaml`，关键流程状态机看 `resources/jcca/state_machines.yaml`；违反条例的改动一律退回。
+2. 读 [docs/README.md](docs/README.md)：四状态 + ADR 目录地图 + 场景索引 + 落点规则；
+3. `ls docs/implemented/adr/`：先看有哪些主题目录、各有多少 ADR；
+4. `ls docs/implemented/adr/<主题>/`：文件名 = `编号-slug`，slug 即摘要，一次拿全量；
+5. 只读命中 ADR：按「状态行 → 决策节 → 替代方案（按需）」阅读。
 
 - **禁止凭编号猜目录**：编号存在历史重号（0009/0138/0140/0143/0146/0149/0155 等），唯一可靠键是「目录 + 文件名」。
 - **新规则先落文档再写代码**：全局规范/架构决策 → `adr/`；方案设计 → `design/`；一次性执行 → `task/`；修复 → `fix/`。判定口诀：**将来是否有人会违反它？** 会 —— ADR；只是"做过这件事" —— TASK/FIX。⛔ bug 修复报告、一次性实现、迁移计划禁止写成 ADR。
@@ -142,6 +143,7 @@
 
 | 主题目录 | 何时读 |
 |----------|--------|
+| **`architecture/0241-jcca-project-style-regulation.md`** | **《JCC-A 条例》上位法——所有改动前必读** |
 | `architecture/` | 宿主/进程模型/前后端协议/轮次闸门/归档治理 |
 | `cli_jcc/` | CLI 参数/输出格式/工具暴露 |
 | `component_strategy/` | 组件封装/生成器/DI 装配/工程取舍（先看 0023、0024、0079） |
@@ -162,7 +164,7 @@
 ## 7. 速查片段（项目风格金标准）
 
 ```csharp
-// 风格以相邻同域代码为准；基础格式见 .editorconfig；GlobalUsings 统一声明，业务文件内不写 using
+// 风格以《JCC-A 条例》（ADR 0241）为上位法，相邻同域代码为准；基础格式见 .editorconfig；GlobalUsings 统一声明，业务文件内不写 using
 // JSON：RelaxedJsonSerializer 单一入口，禁止手写字符串拼接
 // 异步：await ... .ConfigureAwait(false)；禁止 AsyncOperation 后面 fire-and-forget
 // 资源：IAsyncDisposable + await using；Dispose 体内禁止 fire-and-forget（ADR 0112）

@@ -81,9 +81,9 @@
 
 （三）第二层 应用层：各域其余业务项目。负责编排核心层与契约层。
 
-（四）第三层 基础设施层：目录名含 `infrastructure`、以 `_impl` 结尾或名称含 `adapter` 的项目。实现 IO、网络、进程与协议适配。
+（四）第三层 基础设施层：目录名含 `infrastructure`、以 `_impl` 结尾或名称含 `adapter` 的项目，以及协议适配实现项目（MCP 客户端传输、Bridge 桥接服务等，见 `layers.yaml` 的 `overrides`）。实现 IO、网络、进程与协议适配。
 
-（五）第四层 宿主层：`apps` 域与 `native_tui`、`native_gui`。只做进程入口与用户界面装配。
+（五）第四层 宿主层：`apps` 域与 `native_tui`、`native_gui`，以及组合根、命令界面与宿主管线装配项目（Composition、Slash、Pipelines 等，见 `layers.yaml` 的 `overrides`）。只做进程入口、用户界面与装配，不得被内层依赖。
 
 ### 第九条【依赖方向】
 

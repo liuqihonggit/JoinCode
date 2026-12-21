@@ -54,6 +54,14 @@ jobs:
           timeout 30 python3 non_deliverables_tools/scripts/Verify-NoWarnCentralized.py
           timeout 30 python3 non_deliverables_tools/scripts/Verify-BuildCoverage.py
 
+      # AI 引导式诊断契约（ADR 0207/0233）：每条分析器规则的 Description 必须带
+      # 可执行引导，不能只喊禁止。--strict 让「无引导」直接红 PR，把家规从文档挪进静态检查。
+      # 纯源码解析，约 1s。
+      - name: Verify analyzer diagnostic guidance
+        if: ${{ inputs.docs_only != 'true' }}
+        shell: bash
+        run: timeout 30 python3 non_deliverables_tools/scripts/Verify-AnalyzerGuidance.py --strict
+
       # 用户手册附件（docs/reference/*）由源码特性生成；手改或改完不重跑就会让 README 与源码分叉（TASK185 C2）。
       # 纯源码解析，不依赖编译产物，约 3s。
       - name: Verify generated user reference docs

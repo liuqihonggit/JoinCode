@@ -7,7 +7,7 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "AsyncSafety",
     Id = "JCC3004",
     Title = "Process deadlock: RedirectStandardError is true but stderr is never read",
-    Description = "Process has RedirectStandardError=true but StandardError is never consumed. When the child process writes enough to stderr to fill the pipe buffer, it will block, potentially causing deadlock if the parent is waiting on WaitForExitAsync.",
+    Description = "Process has RedirectStandardError=true but StandardError is never consumed. When the child process writes enough to stderr to fill the pipe buffer, it will block, potentially causing deadlock if the parent is waiting on WaitForExitAsync. Fix: either set RedirectStandardError=false, or consume stderr with process.StandardError.ReadToEndAsync() / BeginErrorReadLine() before WaitForExitAsync. Exemption: if stderr is intentionally unredirected, remove the RedirectStandardError=true assignment.",
     Category = "ProcessSafety",
     Severity = DiagnosticSeverity.Warning,
     HelpLinkUri = "When RedirectStandardError is true, the stderr pipe buffer must be consumed. If the child process writes enough data to fill the buffer, it blocks on write. If the parent process is waiting on WaitForExitAsync or reading stdout, both sides wait on each other causing deadlock. Either set RedirectStandardError=false or consume stderr with ReadToEndAsync or BeginErrorReadLine.")]

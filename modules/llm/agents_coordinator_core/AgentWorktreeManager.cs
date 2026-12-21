@@ -146,7 +146,9 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
 
             await foreach (var result in hookOrchestrator.ExecuteHooksAsync(
                 HookEvent.WorktreeCreate, payload, cancellationToken: cancellationToken).ConfigureAwait(false)) {
-                if (result.Outcome != HookOutcome.Success || result.Message is null) continue;
+                // 空串 Message 会让 JsonDocument.Parse("") 抛异常；catch 在 foreach 外，
+                // 一个空串结果会中断整个 hook 流，后续有效结果永远不被处理。
+                if (result.Outcome != HookOutcome.Success || string.IsNullOrEmpty(result.Message)) continue;
                 using var doc = System.Text.Json.JsonDocument.Parse(result.Message);
                 var path = TryGetWorktreePath(doc);
                 if (path is not null) return path;

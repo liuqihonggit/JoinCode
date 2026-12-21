@@ -47,7 +47,7 @@ public sealed class BufferedStreamingDecorator : IQueryService {
             if (evt.Role.HasValue)
                 role = evt.Role.Value;
 
-            if (evt.Content != null)
+            if (!string.IsNullOrEmpty(evt.Content))
                 contentBuilder.Append(evt.Content);
 
             if (evt.ModelId != null)

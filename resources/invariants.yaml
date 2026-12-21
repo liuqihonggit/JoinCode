@@ -26,3 +26,47 @@ invariants:
     assertion: BoundedUUIDSetPropertyTests.ClearResetsState
     status: active
     source_bug: null
+
+  # TASK330：属性测试推广到 MicrocompactService（曾出 bug 的纯函数域）
+  - id: CMP-MICRO-001
+    subject: Core.Context.Compact.MicrocompactService
+    statement: "ClearToolResults 幂等：对任意消息集合执行第二次清除，saved 恒为 0 且消息序列不再变化"
+    oracle: algebraic
+    assertion: MicrocompactServicePropertyTests.ClearIsIdempotent
+    status: active
+    source_bug: null
+
+  - id: CMP-MICRO-002
+    subject: Core.Context.Compact.MicrocompactService
+    statement: "ClearToolResults 只替换命中 clearSet 的非空工具结果，其余消息引用不变、条数与顺序不变，saved 恒等于独立算出的 Σ max(1, len/4)"
+    oracle: reference_model
+    assertion: MicrocompactServicePropertyTests.ClearsOnlyMatchingAndCountsTokens
+    status: active
+    source_bug: null
+
+  # 边界发现（TASK330 §5）：原实现只挡 Content is null，空串 "" 会被清除并计 1 token。
+  # 无内容与 null 同义，属实现缺陷，已修为 string.IsNullOrEmpty 守卫，并补单点回归。
+  - id: CMP-MICRO-003
+    subject: Core.Context.Compact.MicrocompactService
+    statement: "空字符串内容的工具结果不被清除，saved 为 0，消息引用不变"
+    oracle: reference_model
+    assertion: MicrocompactServicePureFunctionsTests.ClearToolResults_ToolMessageWithEmptyContent_PreservedAsIs
+    status: active
+    source_bug: "属性测试推广时抓到：空串被替换成占位符并计 1 token（内容为空却报告节省 token）"
+
+  # TASK331：null 守卫漏空串的同类清理（全项目扫描出的内容型字段）
+  - id: CTX-CHUNK-001
+    subject: ChatStreamChunkProcessor
+    statement: "Content 为 null 或空串的 chunk 不产生任何事件，也不写入 FullResponse/ThinkingResponse"
+    oracle: reference_model
+    assertion: ChatStreamChunkProcessorEmptyContentTests.ProcessChunk_EmptyTextContent_EmitsNoEvents
+    status: active
+    source_bug: "空串 delta 产生 Text(\"\")/Thinking(\"\") 噪音事件并污染 CoT 累积"
+
+  - id: AGT-HOOK-001
+    subject: AgentWorktreeManager
+    statement: "WorktreeCreate hook 结果流中，空串 Message 不中断迭代，后续有效结果仍被采用"
+    oracle: reference_model
+    assertion: AgentWorktreeManagerTests.CreateWorktreeAsync_EmptyHookMessage_DoesNotDropFollowingValidResult
+    status: active
+    source_bug: "空串 Message 让 JsonDocument.Parse(\"\") 抛异常，catch 在 foreach 外导致后续有效结果被丢弃"

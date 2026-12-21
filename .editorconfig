@@ -254,6 +254,9 @@ dotnet_diagnostic.JCC12001.severity = error
 dotnet_diagnostic.JCC12006.severity = error
 dotnet_diagnostic.JCC12008.severity = error
 dotnet_diagnostic.JCC12013.severity = error
+#### JCC12014: null/空串同义属性必须用 string.IsNullOrEmpty（ADR 0236）####
+#### 存量已清零，直接 error；正确做法是改写法，不是降档或 #pragma 静默。 ####
+dotnet_diagnostic.JCC12014.severity = error
 #### JCC12007 退回观察档：实测 `JccAllowInternalsVisibleTo` 的「中央默认值 + 项目级追加」 ####
 #### 无法传到分析器（GetOptions 与 GlobalOptions 都只读到中央值，尽管生成的 ####
 #### GeneratedMSBuildEditorConfig.editorconfig 里是完整值）。这是机制缺陷，不是配置写错。 ####

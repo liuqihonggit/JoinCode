@@ -48,7 +48,7 @@
 | `JCC_CUSTOM_MODEL_OPTION` | 模型与供应商 | 用户 | 自定义模型选项标识（模型目录覆盖）。 | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
 | `JCC_CUSTOM_MODEL_OPTION_DESCRIPTION` | 模型与供应商 | 用户 | 自定义模型选项说明文字。 | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
 | `JCC_CUSTOM_MODEL_OPTION_NAME` | 模型与供应商 | 用户 | 自定义模型选项显示名。 | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
-| `JCC_DEBUGLOG` | 遥测与诊断 | 诊断 | 启用调试日志输出。 | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs`, `modules/apps/cli/core/commands/core/Program.Diagnostics.cs`, `modules/apps/cli/core/services/CliArg.cs` 等 5 处 |
+| `JCC_DEBUGLOG` | 遥测与诊断 | 诊断 | 启用调试日志输出。 | `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_DEBUG_TIMING` | 遥测与诊断 | 诊断 | 输出阶段耗时统计（PerfTimer）。 | `modules/abstractions/abstractions_utils/core/misc/PerfTimer.cs` |
 | `JCC_DIAG_TARGET` | 遥测与诊断 | 诊断 | 诊断日志目标通道选择。 | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
 | `JCC_DISABLE_RETRY` | 运行时与会话 | 用户 | 关闭请求/操作自动重试。 | `modules/cognition/brain_other_tests/query/core/QueryEngineTests.cs`, `modules/cognition/brain_query/query2/token_budget/core/QueryEngine.ExecutionSettings.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |

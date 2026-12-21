@@ -56,6 +56,7 @@ public sealed record HookResult {
     public required HookOutcome Outcome { get; init; }
 
     /// <summary>获取结果消息。</summary>
+    [NullAndEmptyEquivalent]
     public string? Message { get; init; }
 
     /// <summary>获取系统消息。</summary>

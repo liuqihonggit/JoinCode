@@ -33,7 +33,7 @@ public sealed partial class TelemetryRecorder : ServiceEntity, ITelemetryRecorde
         for (var mi = 0; mi < historySnapshot.Count; mi++) {
             var msg = historySnapshot[mi];
             var maxPreview = msg.Role == MessageRole.System ? 500 : 120;
-            var contentPreview = msg.Content != null && msg.Content.Length > maxPreview
+            var contentPreview = !string.IsNullOrEmpty(msg.Content) && msg.Content.Length > maxPreview
                 ? msg.Content[..maxPreview] + "..."
                 : msg.Content ?? "";
             chatSpan.SetTag($"turn.msg[{mi}].role", msg.Role.ToString());

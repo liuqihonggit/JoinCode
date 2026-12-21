@@ -4,6 +4,7 @@ public sealed class ApiMessage {
     /// <summary>获取消息角色。</summary>
     public MessageRole Role { get; init; }
     /// <summary>获取消息文本内容。</summary>
+    [NullAndEmptyEquivalent]
     public string? Content { get; init; }
     /// <summary>获取元数据字典。</summary>
     public IReadOnlyDictionary<string, JsonElement> Metadata { get; init; } = new Dictionary<string, JsonElement>();

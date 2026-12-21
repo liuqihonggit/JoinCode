@@ -92,7 +92,7 @@ public static class ContextFoldDecider {
 
         for (var i = 0; i < messages.Count; i++) {
             var msg = messages[i];
-            if (msg.Content != null) {
+            if (!string.IsNullOrEmpty(msg.Content)) {
                 CountTokensByCharType(msg.Content, t, ref cjkTokens, ref nonCjkTokens);
             }
             cjkTokens += 4;
@@ -332,7 +332,7 @@ public static class ContextFoldDecider {
 
     /// <summary>判定消息是否已被剪裁过（内容带 snipped 标记）。</summary>
     private static bool IsSnipped(ApiMessage msg) =>
-        msg.Content != null && msg.Content.StartsWith("snipped:", StringComparison.Ordinal);
+        !string.IsNullOrEmpty(msg.Content) && msg.Content.StartsWith("snipped:", StringComparison.Ordinal);
 
     /// <summary>
     /// 把工具结果压缩为"头 N 行 + 省略标记 + 尾 M 行"占位符，保留 head/tail 行语义。

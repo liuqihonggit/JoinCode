@@ -4,6 +4,7 @@ public sealed class StreamEvent {
     /// <summary>获取消息角色。</summary>
     public MessageRole? Role { get; init; }
     /// <summary>获取内容。</summary>
+    [NullAndEmptyEquivalent]
     public string? Content { get; init; }
     /// <summary>获取模型标识。</summary>
     public string? ModelId { get; init; }

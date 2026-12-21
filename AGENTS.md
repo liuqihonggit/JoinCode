@@ -3,18 +3,19 @@
 > 本文件只保留两类内容：**① 不能错过的铁律**（安全 / 纪律）**② 文档导航**。
 > 所有细则在 `docs/implemented/adr/`，写代码前按 §0 协议读取，不要凭记忆。
 >
-> 🏛️ **最高效力 · 不可绕过**：一切代码、配置、文档与验证都必须遵守《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》（ADR 0241，九章三十六条）——分层洋葱模型、类与文件归层、YAML 配置 key 与开关、LINQ 链式装配、流程状态机、纵深防御、Actor 邮箱替代锁（生产零显式锁）、真机验收、直白对话与法律文书体例。与既有 ADR 冲突的，以本条例为准；执法入口 `python non_deliverables_tools/scripts/Verify-JccaRegulation.py`（`ci-architecture.yml`），条文 ↔ 执法者见 `resources/jcca/regulation.yaml`。
+> 🏛️ **最高效力 · 不可绕过**：一切代码、配置、文档与验证都必须遵守《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》（ADR 0241，十章四十一条）——分层洋葱模型、类与文件归层、YAML 配置 key 与开关、LINQ 链式装配、流程状态机、纵深防御、Actor 邮箱替代锁（生产零显式锁）、真机验收、直白对话与法律文书体例，以及第十章文书三要素/适用解释/质问权/外部取证。与既有 ADR 冲突的，以本条例为准；执法入口 `python non_deliverables_tools/scripts/Verify-JccaRegulation.py` 与 `Verify-DocMetadata.py`（`ci-architecture.yml`），条文 ↔ 执法者见 `resources/jcca/regulation.yaml`、文书时效见 `resources/jcca/doc_metadata.yaml`。
 
 ## 0. 文档阅读协议（每个任务开始前执行）
 
-1. **先读《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》**（ADR 0241，上位法）：分层/归层看 `resources/jcca/layers.yaml`，条文与执法者看 `resources/jcca/regulation.yaml`，关键流程状态机看 `resources/jcca/state_machines.yaml`；违反条例的改动一律退回。
+1. **先读《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》**（ADR 0241，上位法）：分层/归层看 `resources/jcca/layers.yaml`，条文与执法者看 `resources/jcca/regulation.yaml`，关键流程状态机看 `resources/jcca/state_machines.yaml`，文书根因/触发条件/有效期看 `resources/jcca/doc_metadata.yaml`；违反条例的改动一律退回。执行规则前按第三十八条先判定触发条件（适用解释），规则过期/条件不成立一律不得援引；依据落后时按第三十九条质问派发者并清理，不得默默执行。
 2. 读 [docs/README.md](docs/README.md)：四状态 + ADR 目录地图 + 场景索引 + 落点规则；
 3. `ls docs/implemented/adr/`：先看有哪些主题目录、各有多少 ADR；
 4. `ls docs/implemented/adr/<主题>/`：文件名 = `编号-slug`，slug 即摘要，一次拿全量；
 5. 只读命中 ADR：按「状态行 → 决策节 → 替代方案（按需）」阅读。
 
 - **禁止凭编号猜目录**：编号存在历史重号（0009/0138/0140/0143/0146/0149/0155 等），唯一可靠键是「目录 + 文件名」。
-- **新规则先落文档再写代码**：全局规范/架构决策 → `adr/`；方案设计 → `design/`；一次性执行 → `task/`；修复 → `fix/`。判定口诀：**将来是否有人会违反它？** 会 —— ADR；只是"做过这件事" —— TASK/FIX。⛔ bug 修复报告、一次性实现、迁移计划禁止写成 ADR。
+- **新规则先落文档再写代码**：全局规范/架构决策 → `adr/`；方案设计与 AB/AAB/消融实验 → `design/`；一次性执行 → `task/`；修复 → `fix/`。判定口诀：**将来是否有人会违反它？** 会 —— ADR；只是"做过这件事" —— TASK/FIX；核心产出是"实验结论/多候选取舍" —— DESIGN。⛔ bug 修复报告、一次性实现、迁移计划禁止写成 ADR；⛔ 禁止把一次性执行计划写进 `design/`（条例第三十三条）。
+- **新增规范文书必须带三要素**：文首写明「根因/触发条件/有效期」并登记到 `resources/jcca/doc_metadata.yaml`（条例第三十七条）；`design/` 的实验设计、ADR、条例均适用，`task`/`fix`/`refactor` 以状态行与日期替代。到期未复审按「待确认」，不得凭记忆沿用。
 
 ## 1. 环境事实（占位符，禁止写死）
 
@@ -143,7 +144,8 @@
 
 | 主题目录 | 何时读 |
 |----------|--------|
-| **`architecture/0241-jcca-project-style-regulation.md`** | **《JCC-A 条例》上位法——所有改动前必读** |
+| **`architecture/0241-jcca-project-style-regulation.md`** | **《JCC-A 条例》上位法——所有改动前必读（十章四十一条，含第十章时效与适用解释）** |
+| `architecture/0242-cross-project-governance-portability.md` / `design/DSG077` | 跨项目治理移植方法论（先探测再分析）与 AB 实验设计；方向不明/对外项目复用时读 |
 | `architecture/` | 宿主/进程模型/前后端协议/轮次闸门/归档治理 |
 | `cli_jcc/` | CLI 参数/输出格式/工具暴露 |
 | `component_strategy/` | 组件封装/生成器/DI 装配/工程取舍（先看 0023、0024、0079） |

@@ -26,9 +26,11 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 192 / design 9 / refactor 8 / task 150 / fix 7） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 216 / design 10 / refactor 8 / task 195 / fix 13） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 2 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
-| [`proposed/`](proposed/) | 提议中、待讨论（adr 15 / design 21 / task 145） | **待转化**：讨论后转 implemented 或 rejected |
+| [`proposed/`](proposed/) | 提议中、待讨论（adr 21 / design 39 / task 152） | **待转化**：讨论后转 implemented 或 rejected |
+
+> 上列计数为 2026-12-22 实测值。文档数量随每次 PR 变化，以 `find docs/<状态>/<类型> -name '*.md' | wc -l` 为准；新增文书须同步更新本表与下方目录地图（条例第三十七条「避免陈旧」的直接要求）。
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
 
 状态转换：
@@ -51,8 +53,8 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | 类型 | 落点 | 判据 |
 |------|------|------|
 | 全局规范 / 跨模块架构决策 | `{状态}/adr/<主题>/` | 有"替代方案取舍"、长期约束所有人和所有未来改动 |
-| 方案设计（可含多个候选） | `{状态}/design/` | 描述"怎么设计"，尚未收敛为规范 |
-| 一次性执行（迁移/对齐/功能实现） | `{状态}/task/` | 有明确完成态，完成后价值递减 |
+| 方案设计与 AB/AAB/消融实验设计 | `{状态}/design/` | 核心产出是"多候选取舍"或"实验设计"（假设/分组/变量/指标/判据）；尚未收敛为规范。⛔ 不是一次性执行计划 |
+| 一次性执行（迁移/对齐/功能实现） | `{状态}/task/` | 有明确完成态，完成后价值递减；实验执行过程与结论也写这里，不写 design |
 | 缺陷修复记录 | `{状态}/fix/` | 复现 → 根因 → 修复 → 验收 |
 | 重构记录 | `{状态}/refactor/` | 结构调整、行为不变 |
 | 面向用户的全量参考表 | [`reference/`](reference/) | **生成物**：命令 / 参数 / 环境变量 / 配置文件 / 错误词典 / 门禁索引 / 模块地图，禁止手改（见下） |
@@ -68,25 +70,25 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 ---
 
-## ADR 目录地图（implemented/adr，14 个主题，204 个）
+## ADR 目录地图（implemented/adr，14 个主题，216 个）
 
 > 数量以目录实测为准；新增 ADR 后请同步本表钩子。
 
 | 目录 | 数量 | 主题 | 何时读 | 代表 ADR |
 |------|------|------|--------|----------|
-| [`architecture/`](implemented/adr/architecture/) | 41 | 总体架构、设计理念、宿主、TUI/GUI、Agent Hub、轮次闸门、项目风格总条例 | 动宿主/进程模型/前后端协议/组织与验证理念 | 0008 归档不删除 · 0137 就近隔离 · 0143 DSH 前端托管 · 0149 默认 TUI 宿主 · 0155 AgentHub · 0164 轮次闸门 · 0193 文档治理 · 0197 内置供应商预设 · 0198 后台现状投影 · 0199 设计理念 · 0201 真实用户体验 · 0217 ReAct 感知状态 · 0241 JCC-A 条例 |
+| [`architecture/`](implemented/adr/architecture/) | 54 | 总体架构、设计理念、宿主、TUI/GUI、Agent Hub、轮次闸门、项目风格总条例、跨项目移植 | 动宿主/进程模型/前后端协议/组织与验证理念/规则可移植性 | 0008 归档不删除 · 0137 就近隔离 · 0143 DSH 前端托管 · 0149 默认 TUI 宿主 · 0155 AgentHub · 0164 轮次闸门 · 0193 文档治理 · 0197 内置供应商预设 · 0198 后台现状投影 · 0199 设计理念 · 0201 真实用户体验 · 0217 ReAct 感知状态 · 0241 JCC-A 条例 · 0242 跨项目移植 |
 | [`cli_jcc/`](implemented/adr/cli_jcc/) | 5 | jcc CLI 参数、搜索、工具暴露、NDJSON 输出 | 动命令行入口/参数解析/输出格式 | 0069 参数重构 · 0070 rg 引擎 · 0155 NDJSON 对齐 · 0157 工具节点 CLI |
-| [`component_strategy/`](implemented/adr/component_strategy/) | 25 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 · 0202 声明式组织推广 |
+| [`component_strategy/`](implemented/adr/component_strategy/) | 26 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 · 0202 声明式组织推广 |
 | [`context_prompt/`](implemented/adr/context_prompt/) | 6 | 上下文压缩、提示词、循环检测、缓存 | 动提示词/上下文窗口/注入 | 0053 分层压缩 · 0054 循环干预 · 0156 窗口预防 · 0169 注入透明化 |
 | [`data_core_selection/`](implemented/adr/data_core_selection/) | 25 | 数据结构、容器、Actor 组件、索引存储 | 选容器/动并发数据结构/索引 | 0085 容器选型 · 0091 Actor 双工 · 0093 资源管理 · 0112 Dispose · 0128 Named Mutex · 0137 就近隔离 |
 | [`endpoint_update/`](implemented/adr/endpoint_update/) | 5 | 对外端点、自动更新、发布 | 动网络地址/更新源/发布 | 0063 统一端点 · 0064 可插拔更新源 · 0226 GitHub Release 与启动更新检查 · 0229 GitHub API 动态路由 · 0230 按实测延迟排序路由 |
-| [`engineering_ci_test/`](implemented/adr/engineering_ci_test/) | 26 | 测试、验收、CI 拓扑、分析器 | 写测试/动 CI/排红/动分析器开关/加规则/调严格度 | 0080 真机验收 · 0134 分层 CI · 0185 纵深防御验收 · 0186 启动预算 · 0187~0191 CI 拓扑 · 0194 只守关键点 · 0205 分析器开关与严格度棘轮 · 0206 Rust 所有权可迁移子集 · 0207 AI 引导式诊断契约 · 0208 抑制治理与编译成本归因 · 0209 豁免归零 · 0210 配置层豁免归零 |
+| [`engineering_ci_test/`](implemented/adr/engineering_ci_test/) | 31 | 测试、验收、CI 拓扑、分析器 | 写测试/动 CI/排红/动分析器开关/加规则/调严格度 | 0080 真机验收 · 0134 分层 CI · 0185 纵深防御验收 · 0186 启动预算 · 0187~0191 CI 拓扑 · 0194 只守关键点 · 0205 分析器开关与严格度棘轮 · 0206 Rust 所有权可迁移子集 · 0207 AI 引导式诊断契约 · 0208 抑制治理与编译成本归因 · 0209 豁免归零 · 0210 配置层豁免归零 |
 | [`file_io_span/`](implemented/adr/file_io_span/) | 2 | 文件 IO、mmap/Span | 动文件读写底层 | 0071 EditFileAsync · 0072 mmap+PLINQ |
 | [`interaction/`](implemented/adr/interaction/) | 10 | Git/PR 流程、gh 工具、AI 交互纪律、权限确认 | 动 GitHub/合并/push/工具链 | 0003 rebase · 0026 PR 两段式 · 0073 gh REST · 0078 合并同义词 · 0142 权限确认异步 · 0195 工具回退链 |
 | [`persistence_actor/`](implemented/adr/persistence_actor/) | 10 | Actor 邮箱、持久化管道、文件监控、CI 日志下钻 | 动持久化/消息/监控 | 0025 邮箱基类 · 0068 持久化管道 · 0074 监督树 · 0101 文件监控 · 0118 同步 Handle |
-| [`platform_transport/`](implemented/adr/platform_transport/) | 8 | 平台环境规则、传输回退、纵深防御、Sandbox | 动 Windows 环境/传输/Sandbox | 0033 回退链 · 0036 纵深防御 · 0084 Windows 规则 · 0161 Sandbox 真值 · 0212 仓库大小写 |
+| [`platform_transport/`](implemented/adr/platform_transport/) | 9 | 平台环境规则、传输回退、纵深防御、Sandbox | 动 Windows 环境/传输/Sandbox | 0033 回退链 · 0036 纵深防御 · 0084 Windows 规则 · 0161 Sandbox 真值 · 0212 仓库大小写 |
 | [`script_path_validation/`](implemented/adr/script_path_validation/) | 5 | 路径归一化、Shell 超时、错误自愈 | 动路径/Shell 执行 | 0061 超时捕获 · 0095 PathNormalizer · 0096 失败重试 |
-| [`security_concurrency/`](implemented/adr/security_concurrency/) | 17 | 锁、并发、权限、危险分级、fire-and-forget、fail-closed、TCS 续体 | 动锁/权限/并发/安全边界/异步信号 | 0047 危险分级 · 0052 AsyncLock · 0155 fire-and-forget · 0168 CLI 鉴权 · 0171 执行票据 · 0196 安全 fail-closed · 0200 TCS 续体 |
+| [`security_concurrency/`](implemented/adr/security_concurrency/) | 18 | 锁、并发、权限、危险分级、fire-and-forget、fail-closed、TCS 续体 | 动锁/权限/并发/安全边界/异步信号 | 0047 危险分级 · 0052 AsyncLock · 0155 fire-and-forget · 0168 CLI 鉴权 · 0171 执行票据 · 0196 安全 fail-closed · 0200 TCS 续体 |
 | [`state_machine_serialization/`](implemented/adr/state_machine_serialization/) | 10 | 状态机、JSON 序列化、DI 模式（0046 已废）、配置 YAML 化、错误码 | 写状态机/序列化/配置/错误码 | 0040 FSM · 0042 RelaxedJson · 0045 ConfigureAwait · 0133 JSON DTO · 0176 配置 YAML |
 
 ---
@@ -111,6 +113,9 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | 写代码前看反例 | component_strategy/0023、0024、0079、0086、0087 |
 | 写任何代码 / 项目风格总规范（分层、YAML、状态机、防御、废锁、真机验收） | **architecture/0241（JCC-A 条例）**；`resources/jcca/regulation.yaml` |
 | 理解设计理念 / 决定代码怎么组织与验证 | architecture/0199；component_strategy/0180；engineering_ci_test/0186、0194 |
+| 写规范文书 / 三要素与有效期 / 规则是否适用 | **architecture/0241 第十章（37~41 条）**；`resources/jcca/doc_metadata.yaml`；architecture/0242 §2 |
+| 推广治理到别的项目 / 方向不明的取证 / 质问派发者 | architecture/0242（先探测再分析、三层规则、提示词骨架）；design/DSG077（AB 实验设计） |
+| 设计 AB / AAB / 消融实验 | **design/DSG077**（实验设计体例样板）；architecture/0241 第二十八条；不要写进 task |
 | 真实用户走查 / 体验问题排序与复验 | architecture/0201；engineering_ci_test/0080、0185、0194 |
 
 ---

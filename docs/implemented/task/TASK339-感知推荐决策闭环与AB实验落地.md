@@ -33,6 +33,14 @@
 - [x] P2-3 选冲突卡选项顺序（`conflict_option_order`）做真实 A/B 真机证据，记录样本、变量、指标、原始输出
 - [x] P2-4 收尾：全仓编译、关键单测、真机脚本、门禁、DSG078 状态与四列验收表回填；rebase 主干冲突修复后经 w1 提 PR
 
+### CI 修复与防复发（PR #1141）
+
+- [x] CI-1 复现并修复 `Abs.Tests.FeatureFlags.FeatureFlagCatalogParametersTests.Default_AllSections_LoadWithoutThrow`：根因是测试硬编码 `Flags=27`/`Thresholds=6`，新增 3 个感知开关后目录实际 30 项
+- [x] CI-2 改属性测试：删除固定总数，改为逐条目结构/类型/默认值可解析属性（`[Theory]+[MemberData]`）、flags 与 `JccFeatureFlag` 枚举动态一一对应、三段 env 全局唯一；登记 `CFG-FLAG-001~003`
+- [x] CI-3 静态门禁：`Verify-FeatureFlagCatalog.py` 新增「引用 FeatureFlagCatalog 的测试不得硬编码 Flags/Thresholds/Parameters 总数」检查，随 `ci-unit-tests.yml` 既有步骤执行
+- [x] CI-4 本地验证与证据：失败日志、修复后 `Abs.Core.Tests` 全量、门禁正反例与不变量门禁均留档（见下）
+- [ ] CI-5 推送 `w1` 并守候 PR #1141 CI 全绿
+
 ## 实现要点
 
 - 契约：`PerceptionRecommendationModels.cs` 定义 `PerceptionOptionRisk`、`PerceptionOption`、`PerceptionRecommendation`、`PerceptionDecisionKind`、`PerceptionLedgerEventType`、`PerceptionLedgerEntry`、`IPerceptionLedger`；`PerceptionModels.cs` 增加 `PerceptionConditionStatus`/`PerceptionEvaluation`；`PerceptionCatalogIds.cs` 统一 provider/rule/option/experiment/variant 常量，业务代码不再散写字符串。
@@ -63,6 +71,7 @@
 | A/B 会话级分流 + assignment/exposure 事件 + `PerceptionExperiments` 开关 | `PerceptionSession.ApplyExperiments`、`MarkRecommendationDelivered`、各决策/执行台账字段 | 是 | 是：真机 `ab-*` 场景同时命中 A/B 变体，台账含 assignment/exposure/chosen/execution；同会话 host 切换保持同一变体 |
 | `jcc perception report --experiment <id>`（JSON/文本） | CLI `PerceptionCommand` / `PerceptionCliCommandNode` / `profiles/base/commands.yaml` | 是 | 是：真机 `jcc perception report` 输出 A/B 两变体报表；`--format json` 指标可机读 |
 | 感知目录/门禁/真机脚本文档同步 | `Verify-PerceptionCatalog.py`、`Verify-PerceptionDecisionFlow.py`、`docs/reference/*` | 是 | 是：12 项架构/目录/编号门禁通过；`Sync-OrgReferenceDocs.py --check` 通过 |
+| CI 修复与防复发：开关目录属性测试 + 静态门禁 + 不变量登记 | `FeatureFlagCatalogParametersTests`、`Verify-FeatureFlagCatalog.py`、`resources/invariants.yaml` | 是 | 是：本地 `Abs.Core.Tests` 1763/1763 通过；门禁旧代码命中 2 处、新代码 0 处；`Verify-Invariants.py --strict` 11/11；详见「CI 修复记录」 |
 
 ## 验收记录（原样输出）
 
@@ -160,6 +169,45 @@ python non_deliverables_tools/scripts/Verify-PerceptionDecisionFlow.py --workdir
 [OK] host: 跨查询沿用同一会话台账目录
 [OK] host: 同会话保持同一实验变体
 [OK] 感知推荐/决策/执行/实验真机验收通过
+```
+
+### CI 修复记录（PR #1141 `Unit - abstractions-core`）
+
+失败根因（原样日志片段）：
+
+```text
+  Failed Abs.Tests.FeatureFlags.FeatureFlagCatalogParametersTests.Default_AllSections_LoadWithoutThrow [189 ms]
+  Error Message:
+        DefaultValue = "false",
+        Description = "感知 A/B 实验分流与曝光（关闭时不做随机化、不改推荐策略，DSG078 P2）",
+        Env = "JCC_PERCEPTION_EXPERIMENTS",
+        ...
+   at Abs.Tests.FeatureFlags.FeatureFlagCatalogParametersTests.Default_AllSections_LoadWithoutThrow() in ...\FeatureFlagCatalogParametersTests.cs:line 16
+失败!  - 失败:     1，通过:     7，已跳过:     0，总计:     8
+```
+
+原断言 `data.Flags.Should().HaveCount(27)` 未同步新增的 `PerceptionRecommendations` / `PerceptionLedger` / `PerceptionExperiments`（实际 30 个）。修复：
+
+- 测试删除固定总数，`Default_AllSections_LoadWithoutThrow` 只验三段加载非空；新增 `[Theory]+[MemberData]` 逐条目属性测试（key/索引一致、env 格式、类型合法、default 可按类型解析）、`Default_Flags_MatchJccFeatureFlagEnumExactly`、`Default_EnvNames_AreGloballyUnique`；
+- 静态门禁新增 `verify_no_hardcoded_catalog_counts()`，扫描引用 `FeatureFlagCatalog` 的测试文件，禁止 `.Flags/.Thresholds/.Parameters` 的 `HaveCount/Be(数字)` 精确总数断言；
+- 按 ADR 0235 D6 在 `resources/invariants.yaml` 登记 `CFG-FLAG-001~003`。
+
+门禁正反例（旧版本测试 vs 修复后）：
+
+```text
+old_hits= ['.Flags.Should().HaveCount(27)', '.Thresholds.Should().HaveCount(6)']
+new_hits= []
+```
+
+修复后测试与门禁原样输出：
+
+```text
+已通过! - 失败:     0，通过:  1763，已跳过:     0，总计:  1763，持续时间: 553 ms - JoinCode.Abs.Core.Tests.dll (net10.0)
+[OK] 开关目录通过：30 开关 / 6 阈值 / 1172 参数 / 97 TUI 参数（分域 16 文件）
+TOTAL_INVARIANTS 11
+ACTIVE 11
+PROBLEMS 0
+[OK] 组织层参考页最新：params.md / errors.md / gates.md / pipelines.md / modules.md
 ```
 
 ### 未验证路径与说明

@@ -70,3 +70,29 @@ invariants:
     assertion: AgentWorktreeManagerTests.CreateWorktreeAsync_EmptyHookMessage_DoesNotDropFollowingValidResult
     status: active
     source_bug: "空串 Message 让 JsonDocument.Parse(\"\") 抛异常，catch 在 foreach 外导致后续有效结果被丢弃"
+
+  # PR #1141 CI：新增 3 个开关后 FeatureFlagCatalogParametersTests 仍硬编码 Flags=27 而红。
+  # 固定总数断言由结构/对账属性测试替代，Verify-FeatureFlagCatalog.py 静态拦截同类硬编码。
+  - id: CFG-FLAG-001
+    subject: JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog
+    statement: "默认目录每个条目 key 与索引一致，env 匹配 JCC_[A-Z0-9_]+，flags.type 恒为 bool、其余段为数值类型，default 恒可按声明类型解析"
+    oracle: reference_model
+    assertion: FeatureFlagCatalogParametersTests.Entry_SatisfiesTypeAndDefaultInvariants
+    status: active
+    source_bug: "新增 Perception 三个开关后硬编码 Flags=27 的测试断言失败（实际 30）"
+
+  - id: CFG-FLAG-002
+    subject: JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog
+    statement: "默认目录 flags 的 key 集合与 JccFeatureFlag 枚举成员一一对应，枚举成员值无重复"
+    oracle: reference_model
+    assertion: FeatureFlagCatalogParametersTests.Default_Flags_MatchJccFeatureFlagEnumExactly
+    status: active
+    source_bug: "新增开关只改 YAML/枚举不改硬编码总数导致 CI 单元测试红"
+
+  - id: CFG-FLAG-003
+    subject: JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog
+    statement: "默认目录 flags/thresholds/parameters 三段中所有 env 名称全局唯一"
+    oracle: reference_model
+    assertion: FeatureFlagCatalogParametersTests.Default_EnvNames_AreGloballyUnique
+    status: active
+    source_bug: "防止新增开关/阈值/参数共用同一环境变量覆盖导致语义串线"

@@ -11,7 +11,9 @@
   6. flags 的每个 key 必须有生产消费点（JccFeatureFlag 枚举 / JccFeatureFlags 属性 / FeatureFlagCatalog.GetBool），
      且 JccFeatureFlags 必须暴露同名 *Enabled 属性；
   7. 生产代码不得用 Environment.GetEnvironmentVariable 裸读已登记开关的 env（必须走 JccFeatureFlags / Diag 门面）；
-  8. 生产代码不得裸写时长字面量（TimeSpan.From*(数字) / Task.Delay(数字) / CancelAfter(数字)）。
+  8. 生产代码不得裸写时长字面量（TimeSpan.From*(数字) / Task.Delay(数字) / CancelAfter(数字)）；
+  9. 涉及 FeatureFlagCatalog 的测试不得硬编码 Flags/Thresholds/Parameters 条目总数
+     （新增开关/参数即漂移，改用 NotBeEmpty + 条目属性测试/与 JccFeatureFlag 动态对账，ADR 0235）。
 
 零第三方依赖：用极简解析器读取本文件的固定结构（单层 key:value + `- key:` 序列），
 避免 pyyaml 缺失导致门禁静默空转。
@@ -49,6 +51,13 @@ SECTIONS = ("flags", "thresholds", "parameters")
 # 无白名单：参数目录已下沉到 Abstractions.Primitives.Shared，全仓生产代码均可读取。
 TIME_LITERAL_RE = re.compile(
     r"TimeSpan\.From(?:Seconds|Minutes|Milliseconds|Hours|Days)\(\s*[0-9]|(?:Task\.Delay|CancelAfter)\(\s*[0-9]"
+)
+
+# 测试硬编码目录总数：新增开关/阈值/参数后必然漂移（例：27→30）。
+# 只约束引用 FeatureFlagCatalog 的测试文件，避免误伤其他领域集合断言。
+CATALOG_COUNT_ASSERTION_RE = re.compile(
+    r"\.(?:Flags|Thresholds|Parameters)(?:\.Count)?\s*\.Should\(\)\s*\.(?:HaveCount|Be)\(\s*\d+\s*[,)]",
+    re.S,
 )
 
 
@@ -397,6 +406,44 @@ def strip_comments_and_strings(text: str) -> str:
     return "".join(out)
 
 
+def verify_no_hardcoded_catalog_counts() -> None:
+    """禁止 FeatureFlagCatalog 测试硬编码 Flags/Thresholds/Parameters 条目总数。
+
+    模型发现（2026-12-22）：新增 3 个开关后 FeatureFlagCatalogParametersTests 仍断言
+    Flags 27 项，CI 红而本地门禁全绿。固定总数是脆弱断言，改由条目属性测试与枚举动态对账守护。
+    """
+    roots = [REPO / "test", *SOURCE_ROOTS]
+    offenders: list[str] = []
+    for root in roots:
+        if not root.exists():
+            continue
+        for file in root.rglob("*.cs"):
+            parts = file.as_posix()
+            if any(p in parts for p in ("/obj/", "/bin/", ".g.cs")):
+                continue
+            rel_path = file.relative_to(REPO)
+            if root != REPO / "test" and not any(
+                seg == "tests" or seg.endswith("_tests") or seg.endswith(".Tests") or seg.endswith(".tests")
+                for seg in rel_path.parts
+            ):
+                continue
+            try:
+                text = file.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if "FeatureFlagCatalog" not in text:
+                continue
+            stripped = strip_comments_and_strings(text)
+            for match in CATALOG_COUNT_ASSERTION_RE.finditer(stripped):
+                line_no = stripped.count("\n", 0, match.start()) + 1
+                offenders.append(f"{rel_path.as_posix()}:{line_no}")
+    if offenders:
+        fail(
+            "测试硬编码开关/阈值/参数目录条目总数（新增开关即漂移）；改用 NotBeEmpty + "
+            f"条目属性测试或与 JccFeatureFlag 动态对账（ADR 0235）: {offenders[:10]}"
+        )
+
+
 def verify_time_literals() -> None:
     """禁止在生产代码裸写时长字面量：所有时长须走 FeatureFlagCatalog.GetTimeSpan / TuiParams。"""
     offenders: list[str] = []
@@ -476,6 +523,7 @@ def main() -> None:
         fail(f"flags 与 JccFeatureFlag 枚举不一致；缺少={missing}，多出={extra}")
 
     verify_flag_contracts(document["flags"])
+    verify_no_hardcoded_catalog_counts()
     tui_count = verify_tui_params()
     verify_time_literals()
     summary = (

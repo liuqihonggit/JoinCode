@@ -16,6 +16,9 @@ public enum MouseAction {
     /// <summary>左键双击（两次按下松开）</summary>
     [EnumValue("double_click")] DoubleClick,
 
+    /// <summary>左键三击（三次按下松开；对齐 Claude triple_click 独立成员，TASK342）</summary>
+    [EnumValue("triple_click")] TripleClick,
+
     /// <summary>中键单击</summary>
     [EnumValue("middle_click")] MiddleClick,
 

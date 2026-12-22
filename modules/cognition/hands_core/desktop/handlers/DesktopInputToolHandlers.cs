@@ -23,11 +23,27 @@ public class DesktopInputToolHandlers {
     public async Task<ToolResult> MouseClickAsync(
         [McpToolParameter("X 坐标（像素）", Required = true)] int x,
         [McpToolParameter("Y 坐标（像素）", Required = true)] int y,
-        [McpToolParameter("动作: click/right_click/double_click/middle", Required = false)] string action = "click",
+        [McpToolParameter("动作: click/right_click/double_click/triple_click/middle（triple_click 受 ComputerUseExtended 开关控制）", Required = false)] string action = "click",
         CancellationToken ct = default) {
         var mouseAction = ParseMouseAction(action);
+        // 开关关闭时三击回退为单击（安全回退，与 repeat OFF→x1 一致）。
+        var fellBack = mouseAction == MouseAction.TripleClick && !FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended);
+        if (fellBack) mouseAction = MouseAction.Click;
         var op = await _input.ClickAsync(x, y, mouseAction, ct).ConfigureAwait(false);
-        return ToolResultBuilder.Success().WithText($"鼠标{action} ({x},{y}): {(op.Succeeded ? "成功" : op.Error)}").Build();
+        var actionLabel = fellBack ? $"{action}→click（已回退）" : action;
+        return ToolResultBuilder.Success().WithText($"鼠标{actionLabel} ({x},{y}): {(op.Succeeded ? "成功" : op.Error)}").Build();
+    }
+
+    /// <summary>三击（Claude computer_toolset 独立成员 triple_click，TASK342）</summary>
+    [McpTool("triple_click", "在指定坐标执行左键三击（对齐 Claude triple_click 独立成员）", "desktop")]
+    public async Task<ToolResult> TripleClickAsync(
+        [McpToolParameter("X 坐标（像素）", Required = true)] int x,
+        [McpToolParameter("Y 坐标（像素）", Required = true)] int y,
+        CancellationToken ct = default) {
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended))
+            return ToolResultBuilder.Error().WithText("triple_click 已关闭（JCC_COMPUTER_USE_EXTENDED=false）").Build();
+        var op = await _input.ClickAsync(x, y, MouseAction.TripleClick, ct).ConfigureAwait(false);
+        return ToolResultBuilder.Success().WithText($"鼠标三击 ({x},{y}): {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
     /// <summary>鼠标移动</summary>
@@ -112,6 +128,7 @@ public class DesktopInputToolHandlers {
         "click" => MouseAction.Click,
         "right_click" or "rightclick" => MouseAction.RightClick,
         "double_click" or "doubleclick" => MouseAction.DoubleClick,
+        "triple_click" or "tripleclick" => MouseAction.TripleClick,
         "middle" or "middle_click" or "middleclick" => MouseAction.MiddleClick,
         "left_down" or "leftdown" => MouseAction.LeftDown,
         "left_up" or "leftup" => MouseAction.LeftUp,

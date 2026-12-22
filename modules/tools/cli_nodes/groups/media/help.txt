@@ -1,4 +1,4 @@
-jcc-tool-media — media 工具分组（62 个工具）
+jcc-tool-media — media 工具分组（63 个工具）
 
 用法:
   jcc-tool-media.exe <工具名> [参数...]
@@ -10,6 +10,7 @@ jcc-tool-media — media 工具分组（62 个工具）
   drag_with_hover                    拖拽到目标位置并悬停等待弹出菜单,然后可选点击弹出项
   multi_click                        按顺序点击多个坐标,每步之间可配置等待时间
   mouse_click                        在指定屏幕坐标执行鼠标点击
+  triple_click                       在指定坐标执行左键三击（对齐 Claude triple_click）
   mouse_move                         移动光标到指定坐标
   mouse_drag                         从起点拖拽到终点
   key_press                          按下按键（虚拟键码）
@@ -94,7 +95,11 @@ jcc-tool-media — media 工具分组（62 个工具）
   mouse_click — 在指定屏幕坐标执行鼠标点击
     --x                          integer   必填   X 坐标（像素）
     --y                          integer   必填   Y 坐标（像素）
-    --action                     string    可选   动作: click/right_click/double_click/middle  默认=click
+    --action                     string    可选   动作: click/right_click/double_click/triple_click/middle  默认=click
+
+  triple_click — 在指定坐标执行左键三击（对齐 Claude computer_toolset 独立成员，TASK342）
+    --x                          integer   必填   X 坐标（屏幕像素）
+    --y                          integer   必填   Y 坐标（屏幕像素）
 
   mouse_move — 移动光标到指定坐标
     --x                          integer   必填   X 坐标

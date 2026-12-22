@@ -1770,6 +1770,11 @@ tools:
     tier: secondary
     mode: local
     summary: "在指定屏幕坐标执行鼠标点击"
+  - id: triple_click
+    group: media
+    tier: secondary
+    mode: local
+    summary: "在指定坐标执行左键三击（对齐 Claude triple_click 独立成员）"
   - id: scroll
     group: media
     tier: secondary

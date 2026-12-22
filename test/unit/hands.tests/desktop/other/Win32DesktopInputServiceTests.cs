@@ -137,6 +137,24 @@ public sealed class Win32DesktopInputServiceTests {
         mouseData.Should().Be(expectedData);
     }
 
+    [Theory]
+    [InlineData(MouseAction.Click, 0)]
+    [InlineData(MouseAction.DoubleClick, 1)]
+    [InlineData(MouseAction.TripleClick, 2)]
+    [InlineData(MouseAction.MiddleClick, 0)]
+    [InlineData(MouseAction.RightClick, 0)]
+    public void ExtraClickCount_OnlyMultiClickNeedsExtraRounds(MouseAction action, int expected) {
+        Win32DesktopInputService.ExtraClickCount(action).Should().Be(expected);
+    }
+
+    [Fact]
+    public void MouseActionToFlags_TripleClick_UsesLeftDownUp() {
+        var (down, up) = Win32DesktopInputService.MouseActionToFlags(MouseAction.TripleClick);
+
+        down.Should().Be(NativeConstants.MOUSEEVENTF_LEFTDOWN);
+        up.Should().Be(NativeConstants.MOUSEEVENTF_LEFTUP);
+    }
+
     [Fact]
     public void BuildWheelInput_PlacesSignedDeltaIntoMouseData() {
         var input = Win32DesktopInputService.BuildWheelInput(NativeConstants.MOUSEEVENTF_WHEEL, -120);

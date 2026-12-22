@@ -54,6 +54,13 @@ tools:
         effect: allow
       action:
         effect: allow
+  triple_click:
+    effect: ask
+    parameters:
+      x:
+        effect: allow
+      y:
+        effect: allow
   mouse_move:
     effect: ask
     parameters:

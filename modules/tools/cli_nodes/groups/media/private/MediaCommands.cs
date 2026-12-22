@@ -21,6 +21,7 @@ internal static partial class MediaCommands {
             ["start_process"] = StartProcessAsync,
             // 输入注入（纯 user32 SendInput）
             ["mouse_click"] = MouseClickAsync,
+            ["triple_click"] = TripleClickAsync,
             ["mouse_move"] = MouseMoveAsync,
             ["mouse_drag"] = MouseDragAsync,
             ["key_press"] = KeyPressAsync,
@@ -172,19 +173,39 @@ internal static partial class MediaCommands {
         var y = RequiredInt(o, "y", "mouse_click");
         var action = Get(o, "action", "click");
         var actionText = ParseMouseAction(action);
+        // 开关关闭时三击回退为单击（安全回退，与规范层一致）。
+        var fellBack = actionText == MouseAct.TripleClick && !FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended);
+        if (fellBack) actionText = MouseAct.Click;
         var (down, up) = MouseFlags(actionText);
         CheckInteractive();
         if (!User32.SetCursorPos(x, y)) Console.Error.WriteLine($"警告: SetCursorPos({x},{y}) 失败");
         if (down != 0) SendMouse(down);
         if (up != 0) { await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false); SendMouse(up); }
-        if (actionText == MouseAct.DoubleClick) {
+        var extraClicks = ExtraClickCount(actionText);
+        for (var i = 0; i < extraClicks; i++) {
             await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false);
             SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
             await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false);
             SendMouse(User32.MOUSEEVENTF_LEFTUP);
         }
-        Console.Out.WriteLine($"鼠标{action} ({x},{y}): 成功");
+        var actionLabel = fellBack ? $"{action}→click（已回退）" : action;
+        Console.Out.WriteLine($"鼠标{actionLabel} ({x},{y}): 成功");
         return 0;
+    }
+
+    /// <summary>三击（Claude triple_click 独立成员，TASK342）</summary>
+    private static Task<int> TripleClickAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended)) {
+            Console.Error.WriteLine("triple_click 已关闭（JCC_COMPUTER_USE_EXTENDED=false）");
+            return Task.FromResult(2);
+        }
+        // 显式读取策略登记的 x/y（分析器 JCC13002 要求处理器读取每个有权参数）。
+        var x = RequiredInt(o, "x", "triple_click");
+        var y = RequiredInt(o, "y", "triple_click");
+        var wrapped = new Dictionary<string, string>(o, StringComparer.Ordinal) {
+            ["x"] = x.ToString(), ["y"] = y.ToString(), ["action"] = "triple_click"
+        };
+        return MouseClickAsync(wrapped, ct);
     }
 
     private static Task<int> MouseMoveAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
@@ -235,7 +256,7 @@ internal static partial class MediaCommands {
     private static async Task<int> HoldKeyAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
         if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended)) {
             Console.Error.WriteLine("hold_key 已关闭（JCC_COMPUTER_USE_EXTENDED=false）");
-            return Task.FromResult(2);
+            return 2;
         }
         var vk = RequiredInt(o, "virtualKey", "hold_key");
         var maxHoldMs = FeatureFlagCatalog.GetInt("MediaCommands.MaxHoldMs"); // yaml默认 60000
@@ -642,11 +663,12 @@ internal static partial class MediaCommands {
 
     // ==================== 纯逻辑辅助（可打点验证） ====================
 
-    internal enum MouseAct { Click, RightClick, DoubleClick, MiddleClick, LeftDown, LeftUp }
+    internal enum MouseAct { Click, RightClick, DoubleClick, TripleClick, MiddleClick, LeftDown, LeftUp }
 
     internal static MouseAct ParseMouseAction(string action) => action.ToLowerInvariant() switch {
         "right_click" or "rightclick" => MouseAct.RightClick,
         "double_click" or "doubleclick" => MouseAct.DoubleClick,
+        "triple_click" or "tripleclick" => MouseAct.TripleClick,
         "middle" or "middle_click" or "middleclick" => MouseAct.MiddleClick,
         "left_down" or "leftdown" => MouseAct.LeftDown,
         "left_up" or "leftup" => MouseAct.LeftUp,
@@ -656,10 +678,18 @@ internal static partial class MediaCommands {
     internal static (uint down, uint up) MouseFlags(MouseAct act) => act switch {
         MouseAct.RightClick => (User32.MOUSEEVENTF_RIGHTDOWN, User32.MOUSEEVENTF_RIGHTUP),
         MouseAct.DoubleClick => (User32.MOUSEEVENTF_LEFTDOWN, User32.MOUSEEVENTF_LEFTUP),
+        MouseAct.TripleClick => (User32.MOUSEEVENTF_LEFTDOWN, User32.MOUSEEVENTF_LEFTUP),
         MouseAct.MiddleClick => (User32.MOUSEEVENTF_MIDDLEDOWN, User32.MOUSEEVENTF_MIDDLEUP),
         MouseAct.LeftDown => (User32.MOUSEEVENTF_LEFTDOWN, 0u),
         MouseAct.LeftUp => (0u, User32.MOUSEEVENTF_LEFTUP),
         _ => (User32.MOUSEEVENTF_LEFTDOWN, User32.MOUSEEVENTF_LEFTUP)
+    };
+
+    /// <summary>连击需补发的次数（首次 down/up 已发出）：双击补 1、三击补 2。</summary>
+    internal static int ExtraClickCount(MouseAct act) => act switch {
+        MouseAct.DoubleClick => 1,
+        MouseAct.TripleClick => 2,
+        _ => 0,
     };
 
     internal static List<ushort> ParseModifiers(string modifiers) {

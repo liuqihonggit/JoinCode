@@ -8,6 +8,8 @@ public sealed class DesktopInputToolHandlersTests {
     [InlineData("click", MouseAction.Click)]
     [InlineData("right_click", MouseAction.RightClick)]
     [InlineData("double_click", MouseAction.DoubleClick)]
+    [InlineData("triple_click", MouseAction.TripleClick)]
+    [InlineData("TRIPLE_CLICK", MouseAction.TripleClick)]
     [InlineData("middle", MouseAction.MiddleClick)]
     [InlineData("middle_click", MouseAction.MiddleClick)]
     [InlineData("left_down", MouseAction.LeftDown)]

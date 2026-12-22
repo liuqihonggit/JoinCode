@@ -54,7 +54,9 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
             SendMouseEvent(upFlag);
         }
 
-        if (action == MouseAction.DoubleClick) {
+        // 双击/三击：首次 down/up 已发出，其余次数在此补发（对齐 Claude double_click/triple_click 独立动作）。
+        var extraClicks = ExtraClickCount(action);
+        for (var i = 0; i < extraClicks; i++) {
             await Task.Delay(ClickIntervalMs, cancellationToken).ConfigureAwait(false);
             SendMouseEvent(NativeConstants.MOUSEEVENTF_LEFTDOWN);
             await Task.Delay(ClickIntervalMs, cancellationToken).ConfigureAwait(false);
@@ -185,6 +187,7 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
         MouseAction.Click => (NativeConstants.MOUSEEVENTF_LEFTDOWN, NativeConstants.MOUSEEVENTF_LEFTUP),
         MouseAction.RightClick => (NativeConstants.MOUSEEVENTF_RIGHTDOWN, NativeConstants.MOUSEEVENTF_RIGHTUP),
         MouseAction.DoubleClick => (NativeConstants.MOUSEEVENTF_LEFTDOWN, NativeConstants.MOUSEEVENTF_LEFTUP),
+        MouseAction.TripleClick => (NativeConstants.MOUSEEVENTF_LEFTDOWN, NativeConstants.MOUSEEVENTF_LEFTUP),
         MouseAction.MiddleClick => (NativeConstants.MOUSEEVENTF_MIDDLEDOWN, NativeConstants.MOUSEEVENTF_MIDDLEUP),
         MouseAction.LeftDown => (NativeConstants.MOUSEEVENTF_LEFTDOWN, 0u),
         MouseAction.LeftUp => (0u, NativeConstants.MOUSEEVENTF_LEFTUP),
@@ -192,6 +195,13 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
         MouseAction.RightUp => (0u, NativeConstants.MOUSEEVENTF_RIGHTUP),
         MouseAction.Move => (0u, 0u),
         _ => (0u, 0u),
+    };
+
+    /// <summary>连击需补发的次数（首次 down/up 已在主流程发出）：双击补 1、三击补 2。</summary>
+    internal static int ExtraClickCount(MouseAction action) => action switch {
+        MouseAction.DoubleClick => 1,
+        MouseAction.TripleClick => 2,
+        _ => 0,
     };
 
     /// <summary>修饰键转虚拟键码序列（按下顺序：Shift→Ctrl→Alt→Win）</summary>

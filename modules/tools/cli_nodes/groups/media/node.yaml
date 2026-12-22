@@ -8,8 +8,8 @@ summary: "右键点击指定坐标,等待菜单渲染后点击菜单项坐标; �
 category: media
 exe: jcc-tool-media.exe
 tags: [close, desktop, detect, drag, find, focus, get, image]
-tool_count: 62
-local_tool_count: 62
+tool_count: 63
+local_tool_count: 63
 parameters: []
 tools:
   - id: right_click_menu
@@ -24,6 +24,9 @@ tools:
   - id: mouse_click
     mode: local
     description: "在指定屏幕坐标执行鼠标点击"
+  - id: triple_click
+    mode: local
+    description: "在指定坐标执行左键三击（对齐 Claude triple_click 独立成员）"
   - id: mouse_move
     mode: local
     description: "移动光标到指定坐标"

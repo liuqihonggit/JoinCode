@@ -216,12 +216,3 @@ docs/implemented/adr/state_machine_serialization/0044-error-code-convention.md
 docs/implemented/adr/state_machine_serialization/0045-configureawait-false.md
 docs/implemented/adr/state_machine_serialization/0133-json-dto-typed-conversion-ban-concat.md
 docs/implemented/adr/state_machine_serialization/0176-guard-config-yaml-migration.md
-docs/implemented/design/0105-desktop-scene-orchestration.md
-docs/implemented/design/0150-memory-subsystem-layered-retention.md
-docs/implemented/design/DSG001-architecture-index.md
-docs/implemented/design/DSG002-technical-details.md
-docs/implemented/design/DSG013-UnifiedResilienceArchitecture.md
-docs/implemented/design/DSG048-exe-acceptance-report.md
-docs/implemented/design/DSG056-类字段巡检指南.md
-docs/implemented/design/DSG058-后台投影统一设计-等待目标分组与通知压实.md
-docs/implemented/design/DSG059-编译单一入口-命令识别下沉与后台入队.md

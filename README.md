@@ -470,8 +470,8 @@ The Hub and the CLI read the same `auth.yml`, so one `/login` covers both (TASK1
 | [CLI flags](docs/reference/cli-flags.md) | All 35 flags and the tokens `jcc` actually parses (generated) |
 | [Environment variables](docs/reference/env-vars.md) | All 104 variables read in code (generated) |
 | [Config files](docs/reference/config-files.md) | `~/.jcc` layout, file names, per-slot env overrides (generated) |
-| [Technical Details](docs/implemented/design/DSG002-technical-details.md) | Fault tolerance / prefix caching / loop intervention / parallel load / serial build |
-| [Architecture Index](docs/implemented/design/DSG001-architecture-index.md) | Component dependency graph / detail table / internal structure / middleware pipelines / build commands |
+| [Technical Details](docs/archived/design/DSG002-technical-details.md) | Fault tolerance / prefix caching / loop intervention / parallel load / serial build |
+| [Architecture Index](docs/archived/design/DSG001-architecture-index.md) | Component dependency graph / detail table / internal structure / middleware pipelines / build commands |
 | [Architecture Decision Records](docs/README.md) | ADRs: *why* choice A over B |
 
 ---

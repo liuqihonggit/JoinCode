@@ -24,7 +24,7 @@ scope:
     - docs/implemented/adr
     - docs/implemented/design
 baseline: non_deliverables_tools/jcca/doc-metadata-baseline.txt
-baseline_limit: 223
+baseline_limit: 214
 documents:
   - path: docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md
     kind: 条例

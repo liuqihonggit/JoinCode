@@ -90,23 +90,49 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
         return BuildOperation(DesktopOperationKind.Drag, toX, toY, succeeded: true);
     }
 
-    /// <summary>按键（单键或组合键）</summary>
-    public Task<DesktopOperation> KeyPressAsync(int virtualKey, KeyModifier modifiers = KeyModifier.None, CancellationToken cancellationToken = default) {
+    /// <summary>按键（单键或组合键，支持重复次数）</summary>
+    public Task<DesktopOperation> KeyPressAsync(int virtualKey, KeyModifier modifiers = KeyModifier.None, int repeat = 1, CancellationToken cancellationToken = default) {
         var env = DesktopEnvironmentGuard.CheckInteractiveDesktop();
         if (!env.IsInteractive) {
             _logger?.LogWarning("桌面操作被环境守卫拦截: {Diagnostic}", env.Diagnostic);
-            return Task.FromResult(BuildOperation(DesktopOperationKind.KeyPress, x: 0, y: 0, text: $"VK_{virtualKey:X2}", modifiers: modifiers, succeeded: false, error: env.Diagnostic));
+            return Task.FromResult(BuildOperation(DesktopOperationKind.KeyPress, x: 0, y: 0, text: $"VK_{virtualKey:X2}x{repeat}", modifiers: modifiers, succeeded: false, error: env.Diagnostic));
+        }
+        if (repeat < 1) {
+            return Task.FromResult(BuildOperation(DesktopOperationKind.KeyPress, x: 0, y: 0, text: $"VK_{virtualKey:X2}x{repeat}", modifiers: modifiers, succeeded: false, error: "InvalidRepeat"));
         }
 
         var modKeys = KeyModifierToVirtualKeys(modifiers);
         foreach (var vk in modKeys) SendKeyEvent(vk, down: true);
 
-        SendKeyEvent((ushort)virtualKey, down: true);
-        SendKeyEvent((ushort)virtualKey, down: false);
+        for (var r = 0; r < repeat; r++) {
+            SendKeyEvent((ushort)virtualKey, down: true);
+            SendKeyEvent((ushort)virtualKey, down: false);
+        }
 
         for (var i = modKeys.Count - 1; i >= 0; i--) SendKeyEvent(modKeys[i], down: false);
 
-        return Task.FromResult(BuildOperation(DesktopOperationKind.KeyPress, x: 0, y: 0, text: $"VK_{virtualKey:X2}", modifiers: modifiers, succeeded: true));
+        return Task.FromResult(BuildOperation(DesktopOperationKind.KeyPress, x: 0, y: 0, text: $"VK_{virtualKey:X2}x{repeat}", modifiers: modifiers, succeeded: true));
+    }
+
+    /// <summary>长按（按住持续时长后松开，对齐 Claude hold_key）</summary>
+    public async Task<DesktopOperation> KeyHoldAsync(int virtualKey, int durationMs, KeyModifier modifiers = KeyModifier.None, CancellationToken cancellationToken = default) {
+        var env = DesktopEnvironmentGuard.CheckInteractiveDesktop();
+        if (!env.IsInteractive) {
+            _logger?.LogWarning("桌面操作被环境守卫拦截: {Diagnostic}", env.Diagnostic);
+            return BuildOperation(DesktopOperationKind.KeyHold, x: 0, y: 0, text: $"VK_{virtualKey:X2}/{durationMs}ms", modifiers: modifiers, succeeded: false, error: env.Diagnostic);
+        }
+        if (durationMs < 1) {
+            return BuildOperation(DesktopOperationKind.KeyHold, x: 0, y: 0, text: $"VK_{virtualKey:X2}/{durationMs}ms", modifiers: modifiers, succeeded: false, error: "InvalidDuration");
+        }
+
+        var modKeys = KeyModifierToVirtualKeys(modifiers);
+        foreach (var vk in modKeys) SendKeyEvent(vk, down: true);
+        SendKeyEvent((ushort)virtualKey, down: true);
+        await Task.Delay(durationMs, cancellationToken).ConfigureAwait(false);
+        SendKeyEvent((ushort)virtualKey, down: false);
+        for (var i = modKeys.Count - 1; i >= 0; i--) SendKeyEvent(modKeys[i], down: false);
+
+        return BuildOperation(DesktopOperationKind.KeyHold, x: 0, y: 0, text: $"VK_{virtualKey:X2}/{durationMs}ms", modifiers: modifiers, succeeded: true);
     }
 
     /// <summary>输入文本（Unicode 逐字符注入）</summary>

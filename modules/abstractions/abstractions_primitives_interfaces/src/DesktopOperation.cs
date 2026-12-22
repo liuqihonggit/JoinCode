@@ -16,6 +16,9 @@ public enum DesktopOperationKind {
     /// <summary>按键</summary>
     [EnumValue("key_press")] KeyPress,
 
+    /// <summary>长按</summary>
+    [EnumValue("key_hold")] KeyHold,
+
     /// <summary>文本输入</summary>
     [EnumValue("type_text")] TypeText,
 

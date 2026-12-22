@@ -24,6 +24,7 @@ internal static partial class MediaCommands {
             ["mouse_move"] = MouseMoveAsync,
             ["mouse_drag"] = MouseDragAsync,
             ["key_press"] = KeyPressAsync,
+            ["hold_key"] = HoldKeyAsync,
             ["type_text"] = TypeTextAsync,
             ["scroll"] = ScrollAsync,
             ["right_click_menu"] = RightClickMenuAsync,
@@ -218,14 +219,37 @@ internal static partial class MediaCommands {
     private static Task<int> KeyPressAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
         var vk = RequiredInt(o, "virtualKey", "key_press");
         var modifiers = Get(o, "modifiers", "none");
+        var repeat = Math.Max(1, GetInt(o, "repeat", 1));
+        var modKeys = ParseModifiers(modifiers);
+        CheckInteractive();
+        foreach (var mod in modKeys) SendKey(mod, down: true);
+        for (var r = 0; r < repeat; r++) {
+            SendKey((ushort)vk, down: true);
+            SendKey((ushort)vk, down: false);
+        }
+        for (var i = modKeys.Count - 1; i >= 0; i--) SendKey(modKeys[i], down: false);
+        Console.Out.WriteLine($"按键 VK_{vk:X2}+{modifiers}x{repeat}: 成功");
+        return Task.FromResult(0);
+    }
+
+    private static async Task<int> HoldKeyAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended)) {
+            Console.Error.WriteLine("hold_key 已关闭（JCC_COMPUTER_USE_EXTENDED=false）");
+            return Task.FromResult(2);
+        }
+        var vk = RequiredInt(o, "virtualKey", "hold_key");
+        var maxHoldMs = FeatureFlagCatalog.GetInt("MediaCommands.MaxHoldMs"); // yaml默认 60000
+        var durationMs = Math.Clamp(RequiredInt(o, "durationMs", "hold_key"), 1, maxHoldMs);
+        var modifiers = Get(o, "modifiers", "none");
         var modKeys = ParseModifiers(modifiers);
         CheckInteractive();
         foreach (var mod in modKeys) SendKey(mod, down: true);
         SendKey((ushort)vk, down: true);
+        await Task.Delay(durationMs, ct).ConfigureAwait(false);
         SendKey((ushort)vk, down: false);
         for (var i = modKeys.Count - 1; i >= 0; i--) SendKey(modKeys[i], down: false);
-        Console.Out.WriteLine($"按键 VK_{vk:X2}+{modifiers}: 成功");
-        return Task.FromResult(0);
+        Console.Out.WriteLine($"长按 VK_{vk:X2} {durationMs}ms: 成功");
+        return 0;
     }
 
     private static Task<int> TypeTextAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {

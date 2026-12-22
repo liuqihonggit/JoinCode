@@ -1453,3 +1453,10 @@ parameters:
     fail_safe: true
     group: cognition
     description: "非交互 -p 退出前等待启动更新检查完成以显示提示的上限（毫秒）"
+  - key: DesktopInputToolHandlers.MaxHoldMs
+    env: JCC_PARAM_DESKTOP_INPUT_TOOL_HANDLERS_MAX_HOLD_MS
+    type: int
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "规范层 hold_key 长按最大时长（毫秒，防秒/毫秒误传，TASK342）"

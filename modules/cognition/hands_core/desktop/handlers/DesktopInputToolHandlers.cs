@@ -5,6 +5,8 @@ namespace Tools.Handlers;
 /// </summary>
 [McpToolDispatch(ToolCategory.DesktopControl)]
 public class DesktopInputToolHandlers {
+    /// <summary>长按最大时长（毫秒，防误传秒数，ADR 0216）</summary>
+    private static readonly int MaxHoldMs = FeatureFlagCatalog.GetInt("DesktopInputToolHandlers.MaxHoldMs"); // yaml默认 60000
     private readonly IDesktopInputService _input;
     private readonly ILogger<DesktopInputToolHandlers>? _logger;
 
@@ -56,10 +58,27 @@ public class DesktopInputToolHandlers {
     public async Task<ToolResult> KeyPressAsync(
         [McpToolParameter("Win32 虚拟键码（如 0x0D=回车）", Required = true)] int virtualKey,
         [McpToolParameter("修饰键: none/shift/control/alt/win（可组合用 |）", Required = false)] string modifiers = "none",
+        [McpToolParameter("重复次数（≥1，对齐 Claude key.repeat；开关关闭时忽略并视为 1）", Required = false)] int repeat = 1,
         CancellationToken ct = default) {
         var mod = ParseKeyModifier(modifiers);
-        var op = await _input.KeyPressAsync(virtualKey, mod, ct).ConfigureAwait(false);
-        return ToolResultBuilder.Success().WithText($"按键 VK_{virtualKey:X2}+{modifiers}: {(op.Succeeded ? "成功" : "失败")}").Build();
+        var effectiveRepeat = FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended) ? Math.Max(1, repeat) : 1;
+        var op = await _input.KeyPressAsync(virtualKey, mod, effectiveRepeat, ct).ConfigureAwait(false);
+        return ToolResultBuilder.Success().WithText($"按键 VK_{virtualKey:X2}+{modifiers}x{effectiveRepeat}: {(op.Succeeded ? "成功" : op.Error)}").Build();
+    }
+
+    /// <summary>长按（对齐 Claude hold_key，TASK342）</summary>
+    [McpTool("hold_key", "长按按键指定时长后松开（对齐 Claude hold_key）", "desktop")]
+    public async Task<ToolResult> HoldKeyAsync(
+        [McpToolParameter("Win32 虚拟键码（如 0x0D=回车）", Required = true)] int virtualKey,
+        [McpToolParameter("按住时长（毫秒，1-60000）", Required = true)] int durationMs,
+        [McpToolParameter("修饰键: none/shift/control/alt/win（可组合用 |）", Required = false)] string modifiers = "none",
+        CancellationToken ct = default) {
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended))
+            return ToolResultBuilder.Error().WithText("hold_key 已关闭（JCC_COMPUTER_USE_EXTENDED=false）").Build();
+        var clamped = Math.Clamp(durationMs, 1, MaxHoldMs);
+        var mod = ParseKeyModifier(modifiers);
+        var op = await _input.KeyHoldAsync(virtualKey, clamped, mod, ct).ConfigureAwait(false);
+        return ToolResultBuilder.Success().WithText($"长按 VK_{virtualKey:X2} {clamped}ms: {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
     /// <summary>输入文本</summary>

@@ -13,8 +13,11 @@ public interface IDesktopInputService {
     /// <summary>拖拽：按下→移动到目标→松开，支持中途悬停等待弹出</summary>
     Task<DesktopOperation> DragAsync(int fromX, int fromY, int toX, int toY, int? hoverMsAtTarget = null, CancellationToken cancellationToken = default);
 
-    /// <summary>按键（单键或组合键），virtualKey 为 Win32 虚拟键码</summary>
-    Task<DesktopOperation> KeyPressAsync(int virtualKey, KeyModifier modifiers = KeyModifier.None, CancellationToken cancellationToken = default);
+    /// <summary>按键（单键或组合键），virtualKey 为 Win32 虚拟键码，repeat 为重复次数（≥1，对齐 Claude key.repeat）</summary>
+    Task<DesktopOperation> KeyPressAsync(int virtualKey, KeyModifier modifiers = KeyModifier.None, int repeat = 1, CancellationToken cancellationToken = default);
+
+    /// <summary>长按（按住 virtualKey 持续 durationMs 毫秒后松开，对齐 Claude hold_key）</summary>
+    Task<DesktopOperation> KeyHoldAsync(int virtualKey, int durationMs, KeyModifier modifiers = KeyModifier.None, CancellationToken cancellationToken = default);
 
     /// <summary>输入文本（Unicode，逐字符 SendInput 注入，支持中文）</summary>
     Task<DesktopOperation> TypeTextAsync(string text, CancellationToken cancellationToken = default);

@@ -634,3 +634,10 @@ parameters:
     fail_safe: true
     group: tools
     description: "单个失败 job 日志落盘最大字节数（超出截断并标注，DSG066 P8）"
+  - key: MediaCommands.MaxHoldMs
+    env: JCC_PARAM_MEDIA_COMMANDS_MAX_HOLD_MS
+    type: int
+    default: 60000
+    fail_safe: true
+    group: tools
+    description: "media hold_key 长按最大时长（毫秒，防秒/毫秒误传，TASK342）"

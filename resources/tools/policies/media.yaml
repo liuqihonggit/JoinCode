@@ -81,6 +81,17 @@ tools:
         effect: allow
       modifiers:
         effect: allow
+      repeat:
+        effect: allow
+  hold_key:
+    effect: ask
+    parameters:
+      virtualKey:
+        effect: allow
+      durationMs:
+        effect: allow
+      modifiers:
+        effect: allow
   type_text:
     effect: ask
     parameters:

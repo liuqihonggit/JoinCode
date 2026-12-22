@@ -23,6 +23,9 @@ boxc/
 # 调试图片
 *.png
 
+# WorkBuddy 展示面板索引（present_files 在仓库根生成）
+*.miora
+
 # Stryker 变异测试输出
 **/StrykerOutput/
 

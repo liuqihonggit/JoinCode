@@ -22,6 +22,18 @@ public sealed class JccFeatureFlagsTests {
         }
     }
 
+    private static void WithEnvs((string Name, string Value)[] entries, Action assertion) {
+        var previous = entries
+            .Select(entry => (entry.Name, Value: Environment.GetEnvironmentVariable(entry.Name)))
+            .ToArray();
+        try {
+            foreach (var (name, value) in entries) Environment.SetEnvironmentVariable(name, value);
+            assertion();
+        } finally {
+            foreach (var (name, value) in previous) Environment.SetEnvironmentVariable(name, value);
+        }
+    }
+
     [Fact]
     public void DToT_Unset_DefaultEnabled() {
         WithEnv(DToTEnv, null, () => JccFeatureFlags.DToTEnabled.Should().BeTrue("未设置时默认启用"));
@@ -94,5 +106,46 @@ public sealed class JccFeatureFlagsTests {
             JccFeatureFlags.GitHubApiLatencyRoutingEnabled.Should().BeFalse("父级开启时子开关由自身决定")));
         WithEnv(DynamicRoutingEnv, "1", () => WithEnv(LatencyRoutingEnv, "1", () =>
             JccFeatureFlags.GitHubApiLatencyRoutingEnabled.Should().BeTrue()));
+    }
+
+    [Fact]
+    public void PerceptionChildren_ParentDisabled_AllForcedDisabled() {
+        WithEnvs([
+            ("JCC_PERCEPTION", "0"),
+            ("JCC_SITUATION_PERCEPTION", "1"),
+            ("JCC_BACKGROUND_PERCEPTION", "1"),
+            ("JCC_PERCEPTION_LEDGER", "1"),
+            ("JCC_PERCEPTION_RECOMMENDATIONS", "1"),
+            ("JCC_PERCEPTION_EXPERIMENTS", "1"),
+        ], () => {
+            JccFeatureFlags.SituationPerceptionEnabled.Should().BeFalse("感知子开关必须受 Perception 总开关约束");
+            JccFeatureFlags.BackgroundPerceptionEnabled.Should().BeFalse("后台感知必须受 Perception 总开关约束");
+            JccFeatureFlags.PerceptionLedgerEnabled.Should().BeFalse("感知台账必须受 Perception 总开关约束");
+            JccFeatureFlags.PerceptionRecommendationsEnabled.Should().BeFalse("推荐协议必须受 Perception 总开关约束");
+            JccFeatureFlags.PerceptionExperimentsEnabled.Should().BeFalse("实验分流必须受 Perception > Recommendations 链约束");
+        });
+    }
+
+    [Fact]
+    public void PerceptionChildren_ParentEnabled_RespectOwnHierarchy() {
+        WithEnvs([
+            ("JCC_PERCEPTION", "1"),
+            ("JCC_SITUATION_PERCEPTION", "0"),
+            ("JCC_BACKGROUND_PERCEPTION", "1"),
+            ("JCC_PERCEPTION_LEDGER", "1"),
+            ("JCC_PERCEPTION_RECOMMENDATIONS", "1"),
+            ("JCC_PERCEPTION_EXPERIMENTS", "1"),
+        ], () => {
+            JccFeatureFlags.SituationPerceptionEnabled.Should().BeFalse("父级开启时子开关仍由自身决定");
+            JccFeatureFlags.BackgroundPerceptionEnabled.Should().BeTrue();
+            JccFeatureFlags.PerceptionLedgerEnabled.Should().BeTrue();
+            JccFeatureFlags.PerceptionRecommendationsEnabled.Should().BeTrue();
+            JccFeatureFlags.PerceptionExperimentsEnabled.Should().BeTrue();
+        });
+        WithEnvs([
+            ("JCC_PERCEPTION", "1"),
+            ("JCC_PERCEPTION_RECOMMENDATIONS", "0"),
+            ("JCC_PERCEPTION_EXPERIMENTS", "1"),
+        ], () => JccFeatureFlags.PerceptionExperimentsEnabled.Should().BeFalse("Recommendations 关闭时 Experiments 不得生效"));
     }
 }

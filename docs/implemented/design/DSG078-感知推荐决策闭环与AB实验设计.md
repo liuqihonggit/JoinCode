@@ -387,7 +387,7 @@ perception.execution  观察到的工具调用、结果、清理与审核
 
 ### 9.3 工厂目录与装配
 
-- 新增 provider `background`（order 45，位于 watchdog 40 与 di-sources 100 之间），开关 `BackgroundPerception`（默认启用，`JCC_BACKGROUND_PERCEPTION`）。
+- 新增 provider `background`（order 45，位于 watchdog 40 与 di-sources 100 之间），开关 `BackgroundPerception`（默认启用，`JCC_BACKGROUND_PERCEPTION`，`parent: Perception`）。
 - `PerceptionRuntimeFactory.Builders` 显式登记 `BackgroundPerceptionProvider.CreateAsync`；`services/query.yaml` 的 `IPerceptionSource` 声明保留（服务装配声明只增不减门禁），`di-sources` 按 `Kind == PerceptionSourceKind.Background` 过滤，后台源由 `background` provider 独占装配，避免重复。
 - 规则：
   - `background.tasks_active`（运行中任务）：选项 `background_inspect`（只读查看）/ `background_wait`（只读等候）/ `background_continue`（只读继续），默认 `background_inspect`，可忽略。
@@ -399,3 +399,9 @@ perception.execution  观察到的工具调用、结果、清理与审核
 
 - 每次采集对 `background.tasks_active` 产出评估（Met/NotMet，`SubjectKey=background`），对每个失联句柄产出 `background.task_lost` 评估（`SubjectKey=<Handle>`）；后续 `delivered/decision/execution` 复用 `PerceptionSession` 现有闭环。
 - 验收证据见 [TASK340](../task/TASK340-万物皆后台纳入感知工厂主动与被动感知.md)：目录门禁、单测、真实 jcc 日志/请求/台账原始输出。
+
+### 9.5 开关层级与二值验收（ADR 0241 第十三条 / 第二十五条）
+
+- 感知域开关收口为一棵树：根 `Perception`；子开关 `SituationPerception`、`BackgroundPerception`、`PerceptionLedger`、`PerceptionRecommendations`；孙女开关 `PerceptionExperiments`（`parent: PerceptionRecommendations`）。父级关闭时 `FeatureFlagCatalog.GetBoolCore` 递归返回 false；`SituationPerception` 移出存量单级基线（`baseline_limit` 22 → 21）。
+- 唯一标记：目录 key 的生产代码引用必须走 `PerceptionProviderIds` / `PerceptionRuleIds` / `PerceptionOptionIds` 等强类型常量；`Verify-PerceptionCatalog.py` 新增 `literals` 门禁，扫描 `token_budget` 生产 C# 禁止裸写 provider/rule/option/experiment 字面量，并要求 `factory` 只认常量映射。
+- 二值验收：同一输入按「子开关关闭 → 子开关开启 → 父开关关闭（子开关保持开启）」三次真机执行并逐项打勾。子关时 provider 列表无 `background`、无推荐卡/后台规则台账；子开时 `background wired digest=True`、推荐卡与选项送达、台账记录 `evaluation met → delivered → decision chosen → execution succeeded`；父关子开时启动诊断 `recommendations=False ledger=False experiments=False`、`disabled by JCC_PERCEPTION`、不创建感知 Session、不写台账。原样输出见 TASK340。

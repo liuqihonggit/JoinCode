@@ -9,7 +9,7 @@ internal static class EnvironmentPerceptionProvider {
         var rules = RuntimeEventRules.Default;
         var cwd = SubAgentContext.GetEffectiveCwd();
         var overlapRule = rules.Resolve(PerceptionRuleIds.GitWorktreeOverlap);
-        var envRule = rules.Resolve("environment_round_zero");
+        var envRule = rules.Resolve(PerceptionRuleIds.EnvironmentRoundZero);
         var runOverlap = overlapRule.Bootstrap && overlapRule.Hint && rules.IsEnabled(overlapRule);
         var runEnvProbe = envRule.Bootstrap && envRule.Hint && rules.IsEnabled(envRule)
             && (rules.RoundZero.Tools.Count > 0 || rules.RoundZero.InstructionFiles.Count > 0);

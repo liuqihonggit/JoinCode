@@ -6,7 +6,8 @@
   constants      — C# Perception*Ids 常量与 YAML 全量双向一致；
   embedded       — Brain.Query.csproj 内嵌四个 YAML 且 LogicalName 一一对应；
   experiments    — 变体权重/唯一性、optionOrder 必须是规则选项的完整排列；
-  factory        — 每个 provider 在 PerceptionRuntimeFactory 中有构建器引用。
+  factory        — 每个 provider 在 PerceptionRuntimeFactory 中有构建器引用；
+  literals       — token_budget 生产代码禁止裸写 provider/rule/option/experiment 字面量，必须引用 Perception*Ids 常量。
 
 用法: python non_deliverables_tools/scripts/Verify-PerceptionCatalog.py
 """
@@ -29,6 +30,7 @@ FEATURE_FLAG_ENUM = ROOT / "modules/abstractions/abstractions_primitives_shared/
 CSPROJ = ROOT / "modules/cognition/brain_query/Brain.Query.csproj"
 CONSTANTS_FILE = ROOT / "modules/abstractions/abstractions_primitives_interfaces/src/perception/PerceptionCatalogIds.cs"
 FACTORY_FILE = ROOT / "modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionRuntimeFactory.cs"
+LITERAL_SCAN_ROOT = ROOT / "modules/cognition/brain_query/query2/token_budget"
 RESOURCE_FILES = {
     "providers": ("providers.yaml", "JoinCode.Brain.Query.perception.providers.yaml"),
     "options": ("options.yaml", "JoinCode.Brain.Query.perception.options.yaml"),
@@ -249,13 +251,83 @@ def check_factory(reporter: Reporter, provider_ids: list[str], provider_constant
     missing: list[str] = []
     for pid in provider_ids:
         const_names = [name for name, value in provider_constants.items() if value == pid]
-        matched = any(f"PerceptionProviderIds.{name}" in text for name in const_names) or f'"{pid}"' in text
+        matched = any(f"PerceptionProviderIds.{name}" in text for name in const_names)
         if not matched:
             missing.append(pid)
     if missing:
-        reporter.fail("factory", [f"factory 未引用 provider 构建器: {', '.join(missing)}"])
+        reporter.fail("factory", [f"factory 未引用 provider 常量构建器: {', '.join(missing)}"])
     else:
-        reporter.ok("factory", f"{len(provider_ids)} 个 provider 均在 PerceptionRuntimeFactory 中有构建器映射")
+        reporter.ok("factory", f"{len(provider_ids)} 个 provider 均在 PerceptionRuntimeFactory 中有常量构建器映射")
+
+
+def _code_string_literals(text: str) -> list[tuple[int, str]]:
+    """提取 C# 字符串字面量（跳过 // 与 /* */ 注释），返回 (行号, 内容)。"""
+    literals: list[tuple[int, str]] = []
+    i = 0
+    n = len(text)
+    line = 1
+    while i < n:
+        if text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            chunk = text[i:] if end < 0 else text[i:end + 2]
+            line += chunk.count("\n")
+            i = n if end < 0 else end + 2
+            continue
+        ch = text[i]
+        if ch == "\n":
+            line += 1
+            i += 1
+            continue
+        if ch != '"':
+            i += 1
+            continue
+        start_line = line
+        verbatim = i > 0 and text[i - 1] == "@"
+        j = i + 1
+        buf: list[str] = []
+        while j < n:
+            cur = text[j]
+            if cur == "\\" and j + 1 < n:
+                buf.append(text[j + 1])
+                j += 2
+                continue
+            if cur == '"':
+                if verbatim and j + 1 < n and text[j + 1] == '"':
+                    buf.append('"')
+                    j += 2
+                    continue
+                break
+            if cur == "\n":
+                line += 1
+            buf.append(cur)
+            j += 1
+        literals.append((start_line, "".join(buf)))
+        i = j + 1
+    return literals
+
+
+def check_catalog_literals(reporter: Reporter, actual: dict[str, set[str]]) -> None:
+    """生产代码只能通过 Perception*Ids 常量引用目录 key，禁止裸写字面量（JCC-A / 唯一标记）。"""
+    if not LITERAL_SCAN_ROOT.is_dir():
+        reporter.fail("literals", [f"缺少扫描目录 {rel(LITERAL_SCAN_ROOT)}"])
+        return
+    catalog_ids = set().union(*(actual[key] for key in ("providers", "rules", "options", "experiments")))
+    offenders: list[str] = []
+    for path in sorted(LITERAL_SCAN_ROOT.rglob("*.cs")):
+        parts = set(path.parts)
+        if "bin" in parts or "obj" in parts:
+            continue
+        for line_no, value in _code_string_literals(path.read_text(encoding="utf-8")):
+            if value in catalog_ids:
+                offenders.append(f"{rel(path)}:{line_no} 裸写字面量 \"{value}\"")
+    if offenders:
+        reporter.fail("literals", offenders[:20] + ([f"… 共 {len(offenders)} 处"] if len(offenders) > 20 else []))
+    else:
+        reporter.ok("literals", "token_budget 生产代码未裸写 provider/rule/option/experiment 目录字面量")
 
 
 def main() -> int:
@@ -282,6 +354,7 @@ def main() -> int:
     check_constants(reporter, constants, actual)
     check_embedded(reporter)
     check_factory(reporter, provider_ids, constants["providers"])
+    check_catalog_literals(reporter, actual)
     if reporter.failures:
         print(f"[FAIL] 感知目录门禁失败: {len(reporter.failures)} 项")
         return 1

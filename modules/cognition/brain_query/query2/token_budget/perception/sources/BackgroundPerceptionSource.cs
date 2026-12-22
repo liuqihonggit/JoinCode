@@ -23,7 +23,7 @@ public sealed class BackgroundPerceptionSource : IPerceptionSource {
     }
 
     /// <inheritdoc />
-    public string Name => "background";
+    public string Name => PerceptionProviderIds.Background;
 
     /// <inheritdoc />
     public PerceptionSourceKind Kind => PerceptionSourceKind.Background;
@@ -51,7 +51,7 @@ public sealed class BackgroundPerceptionSource : IPerceptionSource {
         evaluations.Add(new PerceptionEvaluation {
             RuleId = PerceptionRuleIds.BackgroundTasksActive,
             RuleVersion = RuleVersion(PerceptionRuleIds.BackgroundTasksActive),
-            SubjectKey = "background",
+            SubjectKey = PerceptionProviderIds.Background,
             Status = hasRunning ? PerceptionConditionStatus.Met : PerceptionConditionStatus.NotMet,
             ReasonCode = hasRunning ? "running-handles" : "no-running-handles",
             Eligible = hasRunning,

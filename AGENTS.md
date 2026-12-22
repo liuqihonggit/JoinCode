@@ -98,6 +98,7 @@
    - 高频反馈环测试：单用例冷启动 p95 ≤ 2s，分层 L0 纯逻辑 <200ms / L1 slim runner ≤2s / L2 测试项目 30s / L3 真机分钟级；禁止 DI 全链/反射扫描进高频环（[ADR 0186](docs/implemented/adr/engineering_ci_test/0186-dev-loop-startup-budget.md)）。
 11. **不过度防御**：不加哈希/校验/指纹（除非替代更贵操作且改变下一步）；不为不可能输入写防御；鉴权/参数校验/错误处理由全局中间件统一。
 12. **短任务脚本 30 秒上限**：门禁/校验/取证脚本必须 `timeout 30`，裸跑即缺陷；禁用 `python x.py | tail`（孙进程持 stdout 会假死）；排查顺序：漏排 artifacts/obj/bin → 子进程未回收 → 重复扫树。
+13. **感知工厂唯一入口 + 分层 + 二值验收**：环境/流程/后台态感知一律纳入感知工厂（`PerceptionRuntimeFactory` + `resources/config/perception/*.yaml` + `Perception*Ids` 强类型常量），禁止在调用点旁路采集或裸写 provider/rule/option key；AI 需要感知的任务也通过工厂注册/投递，不各自起采集。架构演进方向是独立进程承载实时感知，接入按三层划分：**即时应答快路径（同步、毫秒级，不依赖后台进程）→ 查询级 Session（轮首并行采集、单源超时/总预算降级）→ 独立进程事件流（实时/长驻）**；快路径不得等待慢源，慢源失败只降级不阻断主任务。每个感知 provider/规则/行为必须有二值开关；仅服务感知的开关挂 `Perception` 总开关下，兼任感知工厂外功能的存量开关可保留独立但必须在启动诊断与文档中注明边界。验收逐项做同一输入的「关闭 → 开启」真机对比并打勾；可自动判定的约束同时落成静态门禁/属性测试（`Verify-PerceptionCatalog.py` 含 `literals`、`Verify-FeatureFlagCatalog.py` 层级门禁、`Verify-JccaRegulation.py`），不得只靠人工记忆接线。
 
 ## 4. Git 与工具纪律
 
@@ -145,6 +146,7 @@
 | 编译 | 16 功能域就近隔离（[ADR 0137](docs/implemented/adr/data_core_selection/0137-colocation-module-isolation.md)）：开发期 Debug + 增量 + 单 csproj；**跨域契约变更（接口/协议/共享 DTO）必须全仓编译**（`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`），禁止只编改动域（假绿陷阱） |
 | CI 拓扑 | 分片/缓存 key/依赖边/并行策略见 ADR 0134、0187~0191；禁止把纯校验 job 塞回 `ci-build.yml`（`needs` 会等整个可复用工作流） |
 | E2E 隔离 | 子代理类 E2E 只能在临时 git fixture 中真 spawn；在主仓真跑 `agent` 工具会留下 `worktree-agent-*` 垃圾分支（用例 teardown 早于子代理收尾） |
+| 感知工厂 | 唯一入口 `PerceptionRuntimeFactory` + YAML 目录 + 强类型 ID；分层：即时应答快路径 → 查询级 Session → 独立进程实时事件流；AI 感知任务投递工厂；仅感知开关挂 `Perception` 根，逐项关闭→开启真机二值验收 + 目录/开关门禁 |
 
 ## 6. ADR 导航地图（完整版见 [docs/README.md](docs/README.md)）
 
@@ -153,6 +155,7 @@
 | **`architecture/0241-jcca-project-style-regulation.md`** | **《JCC-A 条例》上位法——所有改动前必读（十一章四十三条，含第十章时效、第十一章位阶/二值开关/分批验证）** |
 | `architecture/0243-governance-elasticity-and-binary-verification.md` | 冲突与有限原则、多级开关关→开二值真机验收、要求分层分批、关键词短提示注入细则 |
 | `architecture/0242-cross-project-governance-portability.md` / `design/DSG077` | 跨项目治理移植方法论（先探测再分析，产品短提示 `governance_portability` / `binary_switch_acceptance`）与 AB 实验设计；方向不明/对外项目复用时读 |
+| `architecture/0217-react-loop-perception-state.md` / `design/DSG078` | 感知工厂、ReAct 感知投影、推荐决策/AB 台账、后台任务纳入与二值验收 |
 | `architecture/` | 宿主/进程模型/前后端协议/轮次闸门/归档治理 |
 | `cli_jcc/` | CLI 参数/输出格式/工具暴露 |
 | `component_strategy/` | 组件封装/生成器/DI 装配/工程取舍（先看 0023、0024、0079） |

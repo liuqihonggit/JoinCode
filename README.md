@@ -235,6 +235,15 @@ scope the toolset, `--dry-run` shows operations without executing, `--force` ski
 - **Smart progress discount:** Lower intervention level when real progress is
   detected
 
+### Perception & Background Awareness
+
+- **One perception factory** — environment, workflow, watchdog and background-task sources are assembled through a single YAML-driven factory and projected as one bounded `<perception>` block per ReAct turn; slow or failed sources degrade without blocking the task.
+- **Active + passive awareness** — running background handles carry inspect hints (`tool_task_list` / `tool_task_output`, shell/build/agent equivalents); AI can choose inspect / wait / continue / ignore / decline, and decisions/executions are recorded in an append-only ledger.
+- **Layered by speed** — synchronous instant snapshots → per-query perception session (current default) → design direction: a dedicated real-time perception process where AI can deposit observation tasks and subscribe to event streams.
+- **Switchable & verified** — every perception behavior sits under the `Perception` switch hierarchy; changes require same-input off→on real-machine acceptance plus static catalog/flag gates.
+
+> 📖 [Perception capabilities & switches (Chinese)](docs/perception.md)
+
 ### Structured Reasoning (`/falv`)
 
 - **Three-branch adversarial:** Prosecution (collect evidence) → Defense

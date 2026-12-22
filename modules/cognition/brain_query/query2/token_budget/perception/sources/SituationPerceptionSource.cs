@@ -35,7 +35,7 @@ public sealed class SituationPerceptionSource : IPerceptionSource, IEndFlushPerc
     }
 
     /// <inheritdoc />
-    public string Name => "situation";
+    public string Name => PerceptionProviderIds.Situation;
 
     /// <inheritdoc />
     public PerceptionSourceKind Kind => PerceptionSourceKind.System;

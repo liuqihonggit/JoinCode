@@ -6,7 +6,7 @@ namespace Core.Query.Perception;
 /// </summary>
 public sealed class LongTaskPumpSource : IPerceptionSource {
     /// <summary>稳定标记 — 压缩摘要保留它就不重复泵送。</summary>
-    public const string Marker = "long-task-pump";
+    public const string Marker = PerceptionProviderIds.LongTaskPump;
 
     private readonly Func<TimeSpan> _activeElapsed;
     private readonly TimeSpan _interval;
@@ -28,7 +28,7 @@ public sealed class LongTaskPumpSource : IPerceptionSource {
     }
 
     /// <inheritdoc />
-    public string Name => "long-task-pump";
+    public string Name => PerceptionProviderIds.LongTaskPump;
 
     /// <inheritdoc />
     public PerceptionSourceKind Kind => PerceptionSourceKind.System;

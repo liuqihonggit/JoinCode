@@ -35,6 +35,7 @@ jcc --version
 
 - 直接输入任务，例如「解释这个项目的入口」「把 xxx 重构成 yyy」「跑测试并修失败」。
 - AI 要改文件或执行命令时会请求权限，按提示选择允许 / 拒绝即可。
+- 后台有任务在跑时，jcc 会通过感知工厂自动汇总并提示查看入口；需要时 AI 可以选择查看、等候或继续，无需手动配置。不想要可关闭（见第 6 节）。
 - 三个键够用：
 
 | 按键 | 作用 |
@@ -78,9 +79,17 @@ jcc --json -p "..."          # 输出结构化 JSON
 
 > Hub（`jcchub.exe`）由 jcc 自动拉起，不需要手动启动或配置；`~/.jcc/` 下的配置文件也只在高级场景才需要手改。
 
-## 6. 手册之外
+## 6. 感知与后台任务（可选）
+
+- jcc 用**感知工厂**统一观察环境、流程和后台任务，每轮只把有用的变化压缩成一段摘要交给 AI；单个来源超时或失败不会阻断主任务。
+- 主动查看：后台任务句柄带查看入口（如 `tool_task_list` / `tool_task_output`）；被动推送：每轮自动汇总运行中任务，失联等关键事件必达。
+- 所有感知行为都有二值开关：`JCC_PERCEPTION` 是总开关，子开关包括 `JCC_SITUATION_PERCEPTION`、`JCC_BACKGROUND_PERCEPTION`、`JCC_PERCEPTION_RECOMMENDATIONS`、`JCC_PERCEPTION_LEDGER`、`JCC_PERCEPTION_EXPERIMENTS`；父开关关闭时子开关自动失效。
+- 详细开关表、常用命令、分层设计与验收门禁：[perception.md](perception.md)。
+
+## 7. 手册之外
 
 - 聊天室 / 多模型会议（轮盘发言、额度与复会）：[manual-chat-room.md](manual-chat-room.md)。
+- 感知能力与开关（后台任务、推荐决策、独立进程实时感知演进方向）：[perception.md](perception.md)。
 - 项目级配置：`.jcc/settings.yml`（团队共享，可提交）、`.jcc/settings.local.yml`（个人覆盖，勿提交）。
 - 全部命令 / 参数 / 环境变量 / 配置文件：[docs/reference/](reference/)（由源码生成）。
 - 扩展能力：`/mcp` 接入 MCP 服务器、`/skills` 自定义技能、`/plugin` 插件。

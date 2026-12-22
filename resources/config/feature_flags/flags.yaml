@@ -25,6 +25,7 @@ flags:
     fail_safe: true
     group: behavior
     description: 后台任务统一感知 provider（万物皆后台：每轮主动采集五类后台句柄、失联必达与查看入口；关闭由工厂跳过该 provider，DSG078 §9）
+    parent: Perception
   - key: PerceptionRecommendations
     env: JCC_PERCEPTION_RECOMMENDATIONS
     type: bool

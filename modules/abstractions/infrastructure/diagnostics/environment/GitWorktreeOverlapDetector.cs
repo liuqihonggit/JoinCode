@@ -333,7 +333,7 @@ public sealed class GitWorktreeOverlapDetector {
     private GitOverlapSnapshot LoadSnapshot(string path) {
         try {
             if (!_fs.FileExists(path)) return new GitOverlapSnapshot();
-            var raw = _fs.ReadAllText(path).AsTask().GetAwaiter().GetResult();
+            var raw = _fs.ReadAllText(path).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步重叠扫描契约: ScanIfDue 由环境观测同步调用
             return RelaxedJsonSerializer.Deserialize(raw, EnvironmentInboxJsonContext.Default.GitOverlapSnapshot)
                 ?? new GitOverlapSnapshot();
         } catch (Exception ex) {
@@ -347,7 +347,7 @@ public sealed class GitWorktreeOverlapDetector {
             _fs.CreateDirectory(_log.DirectoryPath);
             var snapshot = new GitOverlapSnapshot { Overlaps = overlaps };
             var json = RelaxedJsonSerializer.Serialize(snapshot, EnvironmentInboxJsonContext.Default);
-            _fs.WriteAllText(path, json).AsTask().GetAwaiter().GetResult();
+            _fs.WriteAllText(path, json).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步重叠快照写入: ScanIfDue 同步路径内落盘
         } catch (Exception ex) {
             Diag.WriteLine($"[RUNTIME-OVERLAP] snapshot write failed: {ex.Message}");
         }

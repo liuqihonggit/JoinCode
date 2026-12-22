@@ -57,7 +57,7 @@ public sealed class PerceptionLedger : IPerceptionLedger {
             var json = RelaxedJsonSerializer.Serialize(normalized, PerceptionLedgerJsonContext.Default);
             var directory = Path.GetDirectoryName(FilePath);
             if (!string.IsNullOrEmpty(directory)) _fs.CreateDirectory(directory);
-            _fs.AppendAllText(FilePath, json + Environment.NewLine).AsTask().GetAwaiter().GetResult();
+            _fs.AppendAllText(FilePath, json + Environment.NewLine).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 感知台账同步追加契约: IPerceptionLedger.Append 为同步接口，失败不阻断主任务
         } catch (Exception ex) {
             Diag.WriteLine($"[PERCEPTION-LEDGER] append failed: {ex.GetType().Name}: {ex.Message}");
         }

@@ -37,7 +37,7 @@ public sealed class ToolTraceStore {
             }
             var file = FileForDate(now);
             var json = RelaxedJsonSerializer.Serialize(record, ToolTraceJsonContext.Default);
-            _fs.AppendAllText(file, json + Environment.NewLine).AsTask().GetAwaiter().GetResult();
+            _fs.AppendAllText(file, json + Environment.NewLine).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — trace 同步写入契约: Write 由工具执行同步回调调用，失败不阻断工具
         } catch (Exception ex) {
             Diag.WriteLine($"[TOOL-TRACE] write failed: {ex.GetType().Name}: {ex.Message}");
         }

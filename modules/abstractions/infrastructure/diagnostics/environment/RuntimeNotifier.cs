@@ -77,7 +77,7 @@ public sealed class RuntimeNotifier {
             _fs.CreateDirectory(OutboxPath);
             var now = _clock();
             var emlPath = Path.Combine(OutboxPath, BuildFileName(evt, now));
-            _fs.WriteAllText(emlPath, BuildEml(evt, now)).AsTask().GetAwaiter().GetResult();
+            _fs.WriteAllText(emlPath, BuildEml(evt, now)).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步通知契约: NotifyHuman 同步返回结果，outbox 落盘随之
             ok = true;
         } catch (Exception ex) {
             Diag.WriteLine($"[RUNTIME-NOTIFY] outbox write failed: {ex.GetType().Name}: {ex.Message}");
@@ -106,7 +106,7 @@ public sealed class RuntimeNotifier {
             };
             if (!string.IsNullOrEmpty(_emailConfig.Username))
                 client.Credentials = new NetworkCredential(_emailConfig.Username, _emailConfig.Password);
-            client.SendMailAsync(message, CancellationToken.None).GetAwaiter().GetResult();
+            client.SendMailAsync(message, CancellationToken.None).GetAwaiter().GetResult();  // style-allow: sync-block — 同步发送契约: NotifyHuman 同步返回成败，SmtpClient 无同步 API
             return true;
         } catch (Exception ex) {
             Diag.WriteLine($"[RUNTIME-NOTIFY] smtp send failed: {ex.GetType().Name}: {ex.Message}");
@@ -117,7 +117,7 @@ public sealed class RuntimeNotifier {
     private EmailChannelConfig LoadConfig() {
         try {
             if (!_fs.FileExists(ConfigPath)) return new EmailChannelConfig();
-            var raw = _fs.ReadAllText(ConfigPath).AsTask().GetAwaiter().GetResult();
+            var raw = _fs.ReadAllText(ConfigPath).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步配置读取: RuntimeNotifier 构造期同步初始化
             return RelaxedJsonSerializer.Deserialize(raw, EnvironmentInboxJsonContext.Default.EmailChannelConfig)
                 ?? new EmailChannelConfig();
         } catch (Exception ex) {
@@ -129,7 +129,7 @@ public sealed class RuntimeNotifier {
     private RuntimeNotifyState ReadState() {
         try {
             if (!_fs.FileExists(StatePath)) return new RuntimeNotifyState();
-            var raw = _fs.ReadAllText(StatePath).AsTask().GetAwaiter().GetResult();
+            var raw = _fs.ReadAllText(StatePath).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步冷却状态读取: NotifyHuman 同步路径
             return RelaxedJsonSerializer.Deserialize(raw, EnvironmentInboxJsonContext.Default.RuntimeNotifyState)
                 ?? new RuntimeNotifyState();
         } catch (Exception ex) {
@@ -142,7 +142,7 @@ public sealed class RuntimeNotifier {
         try {
             _fs.CreateDirectory(DirectoryPath);
             var json = RelaxedJsonSerializer.Serialize(state, EnvironmentInboxJsonContext.Default);
-            _fs.WriteAllText(StatePath, json).AsTask().GetAwaiter().GetResult();
+            _fs.WriteAllText(StatePath, json).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步冷却状态写入: NotifyHuman 同步路径
         } catch (Exception ex) {
             Diag.WriteLine($"[RUNTIME-NOTIFY] state write failed: {ex.Message}");
         }

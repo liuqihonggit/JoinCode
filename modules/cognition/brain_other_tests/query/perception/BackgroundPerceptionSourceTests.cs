@@ -102,6 +102,37 @@ public sealed class BackgroundPerceptionSourceTests {
         result.Unavailable.Should().BeTrue("缺少摘要服务必须显式降级，不能伪装成没有后台任务");
     }
 
+    [Fact]
+    public async Task DiSources_FiltersBackgroundSourceOwnedByExplicitProvider() {
+        IPerceptionSource[] registered = [
+            new BackgroundPerceptionSource(digest: null),
+            new StubSource("hook", PerceptionSourceKind.Hook),
+        ];
+        var request = new PerceptionRuntimeRequest {
+            QueryContext = null!,
+            ServiceProvider = new FixedServiceProvider(registered),
+            ResolveSessionId = static _ => null,
+            StartBackgroundInstalls = static (_, _, _, _) => [],
+            CreateWatchdogRecovery = static _ => null,
+        };
+
+        var sources = await DiPerceptionProvider.CreateAsync(request, CancellationToken.None);
+
+        sources.Should().ContainSingle().Which.Kind.Should().Be(PerceptionSourceKind.Hook);
+    }
+
+    private sealed class FixedServiceProvider(IEnumerable<IPerceptionSource> sources) : IServiceProvider {
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(IEnumerable<IPerceptionSource>) ? sources : null;
+    }
+
+    private sealed class StubSource(string name, PerceptionSourceKind kind) : IPerceptionSource {
+        public string Name => name;
+        public PerceptionSourceKind Kind => kind;
+        public Task<PerceptionSourceResult> CollectAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new PerceptionSourceResult());
+    }
+
     private sealed class FakeDigest(BackgroundPerceptionSnapshot snapshot) : IBackgroundStatusDigest {
         public Task<string?> BuildDigestAsync(CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
         public Task<bool> HasRunningHandleAsync(CancellationToken cancellationToken = default) => Task.FromResult(snapshot.Running.Count > 0);

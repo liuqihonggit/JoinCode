@@ -12,7 +12,7 @@
 - [x] P1 先落文档：TASK340 + DSG078 §9（主动/被动语义、provider/规则/选项/开关、验收表）
 - [x] P2 工厂目录与强类型 key：新增 `background` provider、`background.tasks_active`/`background.task_lost` 规则、`background_inspect/background_wait/background_continue/background_restart` 选项；同步 `PerceptionCatalogIds`、`providers/rules/options.yaml`
 - [x] P3 开关：新增 `BackgroundPerception`（默认启用）同步 `JccFeatureFlag`、`JccFeatureFlags`、`flags.yaml`
-- [x] P4 工厂装配：`BackgroundPerceptionProvider` 纳入 `PerceptionRuntimeFactory.Builders`；从 `services/query.yaml` 移除 `BackgroundPerceptionSource` 的 DI 注册，避免经 `di-sources` 重复装配
+- [x] P4 工厂装配：`BackgroundPerceptionProvider` 纳入 `PerceptionRuntimeFactory.Builders`；保留 `services/query.yaml` 的 `BackgroundPerceptionSource` 声明以满足服务装配声明只增不减门禁，`di-sources` 按 `Kind.Background` 过滤，避免重复装配
 - [x] P5 主动/被动感知落地：`BackgroundPerceptionSource` 产出运行中句柄（带 `InspectHint` 主动查看入口）、条件评估、`background.tasks_active` 推荐卡；失联事件升级 `background.task_lost` 推荐卡；评估/投递/决策/执行全走 DSG078 台账
 - [x] P6 后台投影透出查看入口：`RunningHandle.InspectHint`/`PerceptionHandle.InspectHint` 由 `BackgroundStatusDigestProvider` 五类来源填充（shell/工具任务/编译/子代理；进程无稳定入口留空）
 - [x] P7 测试：`BackgroundPerceptionSource` 单测（运行句柄+主动推荐+失联必达+评估+推荐关闭降级+去重稳定 ID）；目录门禁 `Verify-PerceptionCatalog.py` 通过
@@ -21,7 +21,7 @@
 
 ## 设计要点
 
-- 唯一入口仍是 `IPerceptionRuntimeFactory`：`background` provider 显式登记在 `resources/config/perception/providers.yaml`，不再借 `di-sources` 隐身装配。
+- 唯一入口仍是 `IPerceptionRuntimeFactory`：`background` provider 显式登记在 `resources/config/perception/providers.yaml`；DI 集合里的后台源由 `di-sources` 按 `Kind.Background` 过滤，不再借 `di-sources` 隐身装配。
 - **主动感知（AI 主动拉取）**：AI 按需调用既有后台工具（`shell_background_list`/`shell_background_output`、`tool_task_list`/`tool_task_output`、`build_queue_status`/`build_output`、`agent_list`/`agent_status`）；感知句柄携带 `InspectHint`，运行中推荐卡提供 `background_inspect` 选项。
 - **被动感知（宿主主动推送）**：每轮由工厂 provider 自动采集五类后台运行句柄并注入（已有 `<background-status>` 摘要时按既有去重规则抑制句柄重复渲染）；失联事件保持 `MustDeliver`；推荐卡等待 `PERCEPTION_DECISION` 回填。
 - **条件可记录**：`background.tasks_active` 与 `background.task_lost` 每次状态变化写 `evaluation`（Met/NotMet、Eligible、SuppressedReason），后续投递/决策/执行沿用 DSG078 台账。
@@ -56,7 +56,7 @@
 ```text
 [build] 模式=Fast 项目=239 配置=Debug
 [build] 通过：239 个项目，用时 01:49.37
-已通过! - 失败: 0，通过: 99，已跳过: 0，总计: 99，持续时间: 479 ms - JoinCode.Brain.Other.Tests.dll (net10.0)
+已通过! - 失败: 0，通过: 100，已跳过: 0，总计: 100，持续时间: 526 ms - JoinCode.Brain.Other.Tests.dll (net10.0)
 已通过! - 失败: 0，通过: 23，已跳过: 0，总计: 23，持续时间: 365 ms - JoinCode.Composition.Tests.dll (net10.0)
 已通过! - 失败: 0，通过: 1239，已跳过: 0，总计: 1239，持续时间: 379 ms - JoinCode.Abs.Core.Tests.dll (net10.0)
 ```
@@ -116,3 +116,21 @@ python non_deliverables_tools/scripts/Verify-PerceptionDecisionFlow.py --workdir
 
 - 失联句柄真机进程被杀场景未单独跑 E2E（需要构造登记仍在但进程死亡的注册表状态）；由 `BackgroundPerceptionSourceTests.LostHandle_EmitsMustDeliverRecommendation_AndRecordsDecisionExecutionLedger` 单测覆盖评估/MustDeliver/推荐选项/决策/执行全链路，复用既有 `BackgroundStatusDigestProvider` 的失联对账逻辑。
 - 子代理/编译队列的真机运行态仅由 `BackgroundStatusDigestProviderTests.CollectPerceptionAsync_CarriesInspectHintForEachBackgroundSource` 覆盖 `InspectHint` 映射；五类来源汇总本身沿用既有 `BackgroundStatusDigestProvider` 测试。
+
+### 6. CI 红修复记录（PR #1144）
+
+- 根因：首版从 `resources/composition/services/query.yaml` 删除 `BackgroundPerceptionSource` 的 DI 声明，触发 `Verify-ServiceClassification.py` 的「服务装配声明只增不减」门禁：`[FAIL] 服务装配声明回退: typed=1088 baseline=1089（少了 1 条）`；连带 `Module order (CLI + GUI)` 因 CLI 段失败而红。
+- 修复：恢复 `services/query.yaml` 的 `BackgroundPerceptionSource` 声明；`DiPerceptionProvider` 按 `Kind == PerceptionSourceKind.Background` 过滤，保证后台源仍只由工厂 `background` provider 独占装配；新增单测 `DiSources_FiltersBackgroundSourceOwnedByExplicitProvider`。
+- 本地复核原样输出：
+
+```text
+[OK] typed=1089 serviceIds=648 baseline=1089 hostOnly=90
+[OK] 零件目录一致: nodes=275 services=938 consumers=124 byKind={'Middleware': 84, 'Role': 4, 'Guard': 16, 'Capability': 8, 'CommandGroup': 4, 'Provider': 8} factorySources={'handwritten': 0, 'catalog': 275, 'both': 0}
+[OK] 感知目录门禁全部通过
+[OK] 开关目录通过：31 开关 / 6 阈值 / 1172 参数 / 97 TUI 参数（分域 16 文件）
+[OK] JCC-A 条例门禁通过
+[OK] 组织层参考页最新：params.md / errors.md / gates.md / pipelines.md / modules.md
+
+[OK] on: 后台源仅由 background provider 独占（di-sources 过滤）
+[OK] 后台任务感知（主动查看 + 被动投影）真机验收通过
+```

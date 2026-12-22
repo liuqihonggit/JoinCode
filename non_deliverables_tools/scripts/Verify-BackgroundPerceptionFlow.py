@@ -263,6 +263,7 @@ def main() -> int:
         print(f"[INFO] on: exit={code} requests={len(requests)} ledger_entries={len(entries)}")
         check("on: 感知工厂日志含 background provider", "providers=[" in out and "background" in out.split("providers=[", 1)[-1].split("]", 1)[0], out[-1000:])
         check("on: 工厂显式装配 background 且 digest=True", "[PERCEPTION] background wired digest=True" in out, out[-1000:])
+        check("on: 后台源仅由 background provider 独占（di-sources 过滤）", "di-sources skipped=1 background source(s) owned by background provider" in out, out[-1200:])
         check("on: 模型收到 background.tasks_active 推荐卡与选项",
               "background.tasks_active" in message_text and "rec-bg-active-" in message_text
               and "background_inspect" in message_text and "background_wait" in message_text

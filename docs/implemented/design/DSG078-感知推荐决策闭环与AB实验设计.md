@@ -388,7 +388,7 @@ perception.execution  观察到的工具调用、结果、清理与审核
 ### 9.3 工厂目录与装配
 
 - 新增 provider `background`（order 45，位于 watchdog 40 与 di-sources 100 之间），开关 `BackgroundPerception`（默认启用，`JCC_BACKGROUND_PERCEPTION`）。
-- `PerceptionRuntimeFactory.Builders` 显式登记 `BackgroundPerceptionProvider.CreateAsync`；从 `services/query.yaml` 移除 `BackgroundPerceptionSource` 的 DI 注册，避免经 `di-sources` 重复装配同一源。
+- `PerceptionRuntimeFactory.Builders` 显式登记 `BackgroundPerceptionProvider.CreateAsync`；`services/query.yaml` 的 `IPerceptionSource` 声明保留（服务装配声明只增不减门禁），`di-sources` 按 `Kind == PerceptionSourceKind.Background` 过滤，后台源由 `background` provider 独占装配，避免重复。
 - 规则：
   - `background.tasks_active`（运行中任务）：选项 `background_inspect`（只读查看）/ `background_wait`（只读等候）/ `background_continue`（只读继续），默认 `background_inspect`，可忽略。
   - `background.task_lost`（失联任务）：选项 `background_inspect`（只读查看）/ `background_restart`（中风险重启）/ `background_continue`（只读继续），默认 `background_inspect`，可忽略。

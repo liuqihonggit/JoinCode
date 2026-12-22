@@ -146,13 +146,18 @@ internal sealed class PerceptionRuntimeFactory : IPerceptionRuntimeFactory {
     }
 }
 
-/// <summary>DI 独立感知源 provider（钩子/系统/待确认）。</summary>
+/// <summary>DI 独立感知源 provider（钩子/系统/待确认；后台源由 background provider 独占）。</summary>
 internal static class DiPerceptionProvider {
-    /// <summary>解析 DI 中注册的 IPerceptionSource 集合。</summary>
+    /// <summary>解析 DI 中注册的 IPerceptionSource 集合，过滤掉由 background provider 独占的 Kind.Background。</summary>
     public static Task<IReadOnlyList<IPerceptionSource>> CreateAsync(PerceptionRuntimeRequest request, CancellationToken cancellationToken) {
-        var sources = request.ServiceProvider.GetService<IEnumerable<IPerceptionSource>>()?.ToArray() ?? [];
-        if (sources.Length == 0)
+        var registered = request.ServiceProvider.GetService<IEnumerable<IPerceptionSource>>()?.ToArray() ?? [];
+        if (registered.Length == 0)
             Diag.WriteLine("[PERCEPTION] IPerceptionSource enumeration unavailable; environment-only mode");
+        var sources = registered
+            .Where(static source => source.Kind != PerceptionSourceKind.Background)
+            .ToArray();
+        if (sources.Length != registered.Length)
+            Diag.WriteLine($"[PERCEPTION] di-sources skipped={registered.Length - sources.Length} background source(s) owned by background provider");
         return Task.FromResult<IReadOnlyList<IPerceptionSource>>(sources);
     }
 }

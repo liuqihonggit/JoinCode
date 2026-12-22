@@ -31,4 +31,4 @@ providers:
     order: 100
     enabled: true
     featureFlag: ""
-    description: DI 注册的独立 IPerceptionSource 集合（钩子/系统/待确认）
+    description: DI 注册的独立 IPerceptionSource 集合（钩子/系统/待确认；后台源由 background provider 独占，di-sources 按 Kind 过滤）

@@ -19,6 +19,9 @@ public static class JccFeatureFlags {
     /// <summary>后台任务统一感知启用（DSG078 §9 万物皆后台；默认启用）。</summary>
     public static bool BackgroundPerceptionEnabled => IsEnabled(JccFeatureFlag.BackgroundPerception);
 
+    /// <summary>独立进程实时感知启用（ADR 0244；默认启用；关闭不拉起 jccperception、不装配 daemon provider）。</summary>
+    public static bool PerceptionDaemonEnabled => IsEnabled(JccFeatureFlag.PerceptionDaemon);
+
     /// <summary>结构化感知推荐与 PERCEPTION_DECISION 协议启用（DSG078；试点期默认关闭）。</summary>
     public static bool PerceptionRecommendationsEnabled => IsEnabled(JccFeatureFlag.PerceptionRecommendations);
 

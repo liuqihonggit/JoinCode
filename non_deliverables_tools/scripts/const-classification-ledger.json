@@ -1899,6 +1899,76 @@
     "internal",
     "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ]
+  },
+  "modules/services/perception_daemon/PerceptionDaemonHost.cs": {
+   "MaxSubjectChars": [
+    "int",
+    "internal",
+    "内部校验边界（watch 主题长度上限，防止注入文本膨胀）"
+   ],
+   "MaxSessionChars": [
+    "int",
+    "internal",
+    "内部校验边界（会话 ID 长度上限）"
+   ],
+   "MaxEventChars": [
+    "int",
+    "internal",
+    "内部实现常量（事件摘要文本裁剪长度）"
+   ],
+   "MinTickMs": [
+    "int",
+    "internal",
+    "内部保护常量（评估循环最小 tick，防止忙等）"
+   ]
+  },
+  "modules/services/perception_daemon/PerceptionWatchProbe.cs": {
+   "GitTimeoutMs": [
+    "int",
+    "internal",
+    "只读探测内部安全限制（git 子进程超时）"
+   ],
+   "GitOutputLimit": [
+    "int",
+    "internal",
+    "只读探测内部解析限制（git 输出裁剪字符数）"
+   ],
+   "MinContentBuffer": [
+    "int",
+    "internal",
+    "只读探测内部缓冲下限（内容读取缓冲字节数）"
+   ]
+  },
+  "modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionDaemonLauncher.cs": {
+   "PollIntervalMs": [
+    "int",
+    "internal",
+    "内部轮询间隔（启动预算由 PerceptionDaemon.StartupTimeoutMs 控制）"
+   ],
+   "QuickProbeMs": [
+    "int",
+    "internal",
+    "内部健康探测超时（单次探针上限，不影响源采集超时参数）"
+   ]
+  },
+  "modules/apps/cli/core/commands/core/PerceptionCommand.cs": {
+   "RequestTimeoutMs": [
+    "int",
+    "internal",
+    "CLI 到本机 daemon 的 HTTP 客户端超时保护（daemon 请求应即时返回）"
+   ]
+  },
+  "modules/apps/cli/core/commands/core/PerceptionDaemonCliClient.cs": {
+   "PollIntervalMs": [
+    "int",
+    "internal",
+    "CLI 拉起 daemon 的轮询间隔（启动预算由 PerceptionDaemon.StartupTimeoutMs 控制）"
+   ],
+   "HealthTimeoutMs": [
+    "int",
+    "internal",
+    "CLI 健康探测超时（单次探针上限）"
+   ]
   }
  }
 }

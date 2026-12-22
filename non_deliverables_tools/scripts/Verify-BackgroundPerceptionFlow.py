@@ -169,7 +169,7 @@ def _base_env(app_data: Path, endpoint: str) -> dict[str, str]:
         "JCC_MODEL_ID", "JCC_MODEL", "JCC_PROVIDER",
         "JCC_PERCEPTION", "JCC_SITUATION_PERCEPTION", "JCC_BACKGROUND_PERCEPTION",
         "JCC_PERCEPTION_RECOMMENDATIONS", "JCC_PERCEPTION_LEDGER", "JCC_PERCEPTION_EXPERIMENTS",
-        "JCC_ENVIRONMENT_INBOX", "JCC_LONG_TASK_PUMP", "JCC_TOOL_WATCHDOG",
+        "JCC_ENVIRONMENT_INBOX", "JCC_LONG_TASK_PUMP", "JCC_TOOL_WATCHDOG", "JCC_PERCEPTION_DAEMON",
     ):
         env.pop(key, None)
     env.update({
@@ -184,6 +184,7 @@ def _base_env(app_data: Path, endpoint: str) -> dict[str, str]:
         "JCC_PERCEPTION_RECOMMENDATIONS": "1",
         "JCC_PERCEPTION_LEDGER": "1",
         "JCC_PERCEPTION_EXPERIMENTS": "1",
+        "JCC_PERCEPTION_DAEMON": "0",
         "JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_PROBE_TIMEOUT_MS": "15000",
     })
     return env

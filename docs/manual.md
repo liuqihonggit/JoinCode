@@ -83,13 +83,13 @@ jcc --json -p "..."          # 输出结构化 JSON
 
 - jcc 用**感知工厂**统一观察环境、流程和后台任务，每轮只把有用的变化压缩成一段摘要交给 AI；单个来源超时或失败不会阻断主任务。
 - 主动查看：后台任务句柄带查看入口（如 `tool_task_list` / `tool_task_output`）；被动推送：每轮自动汇总运行中任务，失联等关键事件必达。
-- 所有感知行为都有二值开关：`JCC_PERCEPTION` 是总开关，子开关包括 `JCC_SITUATION_PERCEPTION`、`JCC_BACKGROUND_PERCEPTION`、`JCC_PERCEPTION_RECOMMENDATIONS`、`JCC_PERCEPTION_LEDGER`、`JCC_PERCEPTION_EXPERIMENTS`；父开关关闭时子开关自动失效。
+- 所有感知行为都有二值开关：`JCC_PERCEPTION` 是总开关，子开关包括 `JCC_SITUATION_PERCEPTION`、`JCC_BACKGROUND_PERCEPTION`、`JCC_PERCEPTION_DAEMON`、`JCC_PERCEPTION_RECOMMENDATIONS`、`JCC_PERCEPTION_LEDGER`、`JCC_PERCEPTION_EXPERIMENTS`；父开关关闭时子开关自动失效。
 - 详细开关表、常用命令、分层设计与验收门禁：[perception.md](perception.md)。
 
 ## 7. 手册之外
 
 - 聊天室 / 多模型会议（轮盘发言、额度与复会）：[manual-chat-room.md](manual-chat-room.md)。
-- 感知能力与开关（后台任务、推荐决策、独立进程实时感知演进方向）：[perception.md](perception.md)。
+- 感知能力与开关（后台任务、推荐决策、独立进程 `jccperception.exe` 实时感知与 watch 投递）：[perception.md](perception.md)。
 - 项目级配置：`.jcc/settings.yml`（团队共享，可提交）、`.jcc/settings.local.yml`（个人覆盖，勿提交）。
 - 全部命令 / 参数 / 环境变量 / 配置文件：[docs/reference/](reference/)（由源码生成）。
 - 扩展能力：`/mcp` 接入 MCP 服务器、`/skills` 自定义技能、`/plugin` 插件。

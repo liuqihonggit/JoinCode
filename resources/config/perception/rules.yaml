@@ -52,6 +52,11 @@ rules:
     allowIgnore: true
     defaultOption: background_inspect
     options: [background_inspect, background_restart, background_continue]
+  - id: daemon.watches_active
+    version: 1
+    title: 独立进程 watch 任务
+    description: AI 存入独立感知进程的持续观察任务是否已达标（未达标等待中 / 已达标需感知并决定查看或清理）
+    options: []
   - id: situation.environment_switched
     version: 1
     title: 会话环境切换条件

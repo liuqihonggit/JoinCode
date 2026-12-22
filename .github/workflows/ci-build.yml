@@ -68,6 +68,7 @@ jobs:
             artifacts/bin/Mcp.MockServer
             artifacts/bin/JoinCode
             artifacts/bin/Hub
+            artifacts/bin/PerceptionDaemon
           # key 必须包含 resources/**：大量 resources 文件被各组件以 EmbeddedResource /
           # AdditionalFiles 嵌进程序集（三份斜杠派生物 help.txt/node.yaml/cli_groups.yaml、
           # policies/*.yaml、prompts/sections/**）。它们不产生 IL，key 里没有它们时
@@ -154,7 +155,7 @@ jobs:
         if: ${{ inputs.docs_only != 'true' }}
         run: |
           fail=0
-          for d in JoinCode Hub OpenAI.MockServer Anthropic.MockServer DeepSeek.MockServer Mcp.MockServer; do
+          for d in JoinCode Hub PerceptionDaemon OpenAI.MockServer Anthropic.MockServer DeepSeek.MockServer Mcp.MockServer; do
             p="artifacts/bin/$d/Debug/net10.0"
             if [ ! -d "$p" ]; then
               echo "::error::缺少 $p —— 组件缓存命中但内容不全，E2E 会在运行期才炸"
@@ -195,6 +196,7 @@ jobs:
             artifacts/bin/Mcp.MockServer/Debug/net10.0/
             artifacts/bin/JoinCode/Debug/net10.0/
             artifacts/bin/Hub/Debug/net10.0/
+            artifacts/bin/PerceptionDaemon/Debug/net10.0/
           retention-days: 1
 
   # 契约面闸门（Contract Compile）已迁到 ci-architecture.yml：它 244s 且无产物，

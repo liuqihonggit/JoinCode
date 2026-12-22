@@ -1,0 +1,14 @@
+global using System.Collections.Concurrent;
+global using System.Collections.Frozen;
+global using System.Diagnostics;
+global using System.Globalization;
+global using System.Net;
+global using System.Text;
+global using System.Text.Json;
+global using System.Text.Json.Serialization;
+global using System.Threading.Channels;
+global using IO.FileSystem;
+global using JoinCode.Abstractions.Configuration;
+global using JoinCode.Abstractions.Configuration.AppData;
+global using JoinCode.Abstractions.Interfaces;
+global using JoinCode.Abstractions.Utils;

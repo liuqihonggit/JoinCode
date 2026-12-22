@@ -78,6 +78,7 @@ internal sealed class PerceptionRuntimeFactory : IPerceptionRuntimeFactory {
             [PerceptionProviderIds.LongTaskPump] = LongTaskPumpProvider.CreateAsync,
             [PerceptionProviderIds.ToolTaskWatchdog] = WatchdogPerceptionProvider.CreateAsync,
             [PerceptionProviderIds.DiSources] = DiPerceptionProvider.CreateAsync,
+            [PerceptionProviderIds.Daemon] = DaemonPerceptionProvider.CreateAsync,
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <inheritdoc />

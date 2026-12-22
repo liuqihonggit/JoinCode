@@ -29,7 +29,7 @@ on:
         type: string
         default: ''
       with_hub:
-        description: '是否同时把 Hub.csproj（jcchub.exe）发到同一输出目录'
+        description: '是否同时把 Hub.csproj（jcchub.exe）与 PerceptionDaemon.csproj（jccperception.exe）发到同一输出目录'
         required: false
         type: boolean
         default: false
@@ -116,6 +116,8 @@ jobs:
           if ($env:WITH_HUB -eq 'true') {
             dotnet publish 'modules/services/hub/Hub.csproj' @props
             if ($LASTEXITCODE -ne 0) { exit 1 }
+            dotnet publish 'modules/services/perception_daemon/PerceptionDaemon.csproj' @props
+            if ($LASTEXITCODE -ne 0) { exit 1 }
           }
           Get-ChildItem $out -Include '*.pdb', '*.xml' -Recurse | Remove-Item -Force
 
@@ -149,6 +151,9 @@ jobs:
           if (-not (Test-Path $exe)) { Write-Error "缺少 $exe"; exit 1 }
           if ($env:WITH_HUB -eq 'true' -and -not (Test-Path (Join-Path $dir 'jcchub.exe'))) {
             Write-Error "缺少 jcchub.exe"; exit 1
+          }
+          if ($env:WITH_HUB -eq 'true' -and -not (Test-Path (Join-Path $dir 'jccperception.exe'))) {
+            Write-Error "缺少 jccperception.exe"; exit 1
           }
           $verOut = & $exe --version 2>&1 | Out-String
           Write-Host $verOut

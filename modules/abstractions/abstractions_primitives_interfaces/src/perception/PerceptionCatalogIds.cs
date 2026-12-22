@@ -8,6 +8,9 @@ public static class PerceptionProviderIds {
     /// <summary>后台任务统一感知源（万物皆后台：shell/进程/工具任务/编译/子代理）。</summary>
     public const string Background = "background";
 
+    /// <summary>独立进程实时感知源（jccperception watch 句柄/达标事件）。</summary>
+    public const string Daemon = "daemon";
+
     /// <summary>显式流程感知源（意图/OS/项目/Git/会话环境）。</summary>
     public const string Situation = "situation";
 
@@ -49,6 +52,9 @@ public static class PerceptionRuleIds {
 
     /// <summary>同会话跨电脑/目录切换检测。</summary>
     public const string SituationEnvironmentSwitched = "situation.environment_switched";
+
+    /// <summary>独立进程 watch 任务条件评估（未达标/已达标）。</summary>
+    public const string DaemonWatchesActive = "daemon.watches_active";
 }
 
 /// <summary>感知实验目录 key（DSG078）— 与 resources/config/perception/experiments.yaml 唯一对应。</summary>

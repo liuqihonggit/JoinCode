@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **31** / 阈值 **6** / 参数 **1172** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **32** / 阈值 **6** / 参数 **1185** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -13,7 +13,7 @@
 | `abstractions` | 306 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 87 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
-| `cognition` | 194 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
+| `cognition` | 207 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 68 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 63 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
@@ -32,6 +32,7 @@
 | `Perception` | true | `JCC_PERCEPTION` | ReAct 循环感知状态（后台/远程/钩子/系统事件的有界投影与必达提示） |
 | `SituationPerception` | true | `JCC_SITUATION_PERCEPTION` | 显式流程感知面（人类意图/OS/项目/Git/会话环境切换状态机与首步投影；关闭则不探测不注入，ADR 0237） |
 | `BackgroundPerception` | true | `JCC_BACKGROUND_PERCEPTION` | 后台任务统一感知 provider（万物皆后台：每轮主动采集五类后台句柄、失联必达与查看入口；关闭由工厂跳过该 provider，DSG078 §9） |
+| `PerceptionDaemon` | true | `JCC_PERCEPTION_DAEMON` | 独立进程实时感知（jccperception 承载 AI 投递的 watch 任务；关闭时不拉起进程、不装配 daemon provider，ADR 0244） |
 | `PerceptionRecommendations` | false | `JCC_PERCEPTION_RECOMMENDATIONS` | 结构化感知推荐与 PERCEPTION_DECISION 协议（DSG078 P0 试点期默认关闭；关闭退回纯文本事件，不注入选项不剥离协议行） |
 | `PerceptionLedger` | true | `JCC_PERCEPTION_LEDGER` | 感知台账（条件评估/投递/决策/执行 append-only JSONL；关闭不写记录，写入失败只告警不阻断主任务，DSG078） |
 | `PerceptionExperiments` | false | `JCC_PERCEPTION_EXPERIMENTS` | 感知 A/B 实验分流与曝光（关闭时不做随机化、不改推荐策略，DSG078 P2） |
@@ -553,7 +554,7 @@
 | `V2ReplBridgeTransport.EventJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS` | 桥 v2 事件上传抖动范围（毫秒） |
 | `V2ReplBridgeTransport.EventMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE` | 桥 v2 事件上传最大队列深度 |
 
-### cognition（194）
+### cognition（207）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -642,6 +643,19 @@
 | `PdfPageRenderer.JpegQuality` | 80 | `JCC_PARAM_PDF_PAGE_RENDERER_JPEG_QUALITY` | PDF 页渲染 JPEG 质量（1-100） |
 | `PdfPageRenderer.RenderHeight` | 1100 | `JCC_PARAM_PDF_PAGE_RENDERER_RENDER_HEIGHT` | PDF 页渲染高度（像素） |
 | `PdfPageRenderer.RenderWidth` | 850 | `JCC_PARAM_PDF_PAGE_RENDERER_RENDER_WIDTH` | PDF 页渲染宽度（像素） |
+| `PerceptionDaemon.DefaultIntervalMs` | 1000 | `JCC_PARAM_PERCEPTION_DAEMON_DEFAULT_INTERVAL_MS` | watch 默认评估间隔（毫秒） |
+| `PerceptionDaemon.DefaultTtlMs` | 1800000 | `JCC_PARAM_PERCEPTION_DAEMON_DEFAULT_TTL_MS` | watch 默认存活时间（毫秒） |
+| `PerceptionDaemon.IdleTimeoutMs` | 300000 | `JCC_PARAM_PERCEPTION_DAEMON_IDLE_TIMEOUT_MS` | 独立进程无活动 watch/请求后的空闲退出时间（毫秒） |
+| `PerceptionDaemon.MaxContentBytes` | 65536 | `JCC_PARAM_PERCEPTION_DAEMON_MAX_CONTENT_BYTES` | file_contains 最大读取字节数与请求体上限 |
+| `PerceptionDaemon.MaxIntervalMs` | 60000 | `JCC_PARAM_PERCEPTION_DAEMON_MAX_INTERVAL_MS` | watch 最大评估间隔（毫秒） |
+| `PerceptionDaemon.MaxTtlMs` | 86400000 | `JCC_PARAM_PERCEPTION_DAEMON_MAX_TTL_MS` | watch 最大存活时间（毫秒） |
+| `PerceptionDaemon.MaxWatches` | 32 | `JCC_PARAM_PERCEPTION_DAEMON_MAX_WATCHES` | 独立进程最多保留的 watch 数量 |
+| `PerceptionDaemon.MinIntervalMs` | 500 | `JCC_PARAM_PERCEPTION_DAEMON_MIN_INTERVAL_MS` | watch 最小评估间隔（毫秒）— 防止投递高频探测拖垮进程 |
+| `PerceptionDaemon.MinTtlMs` | 100 | `JCC_PARAM_PERCEPTION_DAEMON_MIN_TTL_MS` | watch 最小存活时间（毫秒） |
+| `PerceptionDaemon.Port` | 43000 | `JCC_PARAM_PERCEPTION_DAEMON_PORT` | 感知独立进程基础端口（按 appdata 稳定哈希偏移，避免不同环境串台） |
+| `PerceptionDaemon.SourceTimeoutMs` | 250 | `JCC_PARAM_PERCEPTION_DAEMON_SOURCE_TIMEOUT_MS` | 查询端 daemon 感知源单轮收集超时（毫秒）— 超时显式降级，不阻塞快路径 |
+| `PerceptionDaemon.StartupTimeoutMs` | 900 | `JCC_PARAM_PERCEPTION_DAEMON_STARTUP_TIMEOUT_MS` | 自动拉起独立进程时等待健康检查的上限（毫秒） |
+| `PerceptionDaemon.TickMs` | 200 | `JCC_PARAM_PERCEPTION_DAEMON_TICK_MS` | 独立进程评估循环 tick（毫秒） |
 | `PerceptionSession.DeadReapGraceMs` | 5000 | `JCC_PARAM_PERCEPTION_SESSION_DEAD_REAP_GRACE_MS` | 死进程对账宽限（活跃毫秒）— 避免与正常注销收尾竞态 |
 | `PerceptionSession.LongTaskPumpIntervalMs` | 3600000 | `JCC_PARAM_PERCEPTION_SESSION_LONG_TASK_PUMP_INTERVAL_MS` | 长任务自检泵送间隔（毫秒，默认 1 小时）— 要求诚实汇报、检查主任务偏差、写记忆并回溯历史 |
 | `PerceptionSession.MaxEventChars` | 240 | `JCC_PARAM_PERCEPTION_SESSION_MAX_EVENT_CHARS` | 单条感知事件文本上限（字符） |

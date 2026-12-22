@@ -71,7 +71,7 @@ jobs:
         shell: bash
         run: |
           shard_dir=artifacts/bin/MockServer.E2E.Tests/Debug/net10.0
-          for f in "$shard_dir"/jcc "$shard_dir"/jcc-gh "$shard_dir"/jcchub; do
+          for f in "$shard_dir"/jcc "$shard_dir"/jcc-gh "$shard_dir"/jcchub "$shard_dir"/jccperception; do
             [ -f "$f" ] && chmod +x "$f"
           done
           ls -l "$shard_dir"/jcc 2>/dev/null || echo "::warning::jcc not found in shard output — CopyJccHostOutput 未生效"

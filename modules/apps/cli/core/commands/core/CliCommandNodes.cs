@@ -460,7 +460,7 @@ public sealed class InboxCliCommandNode : CliCommandNodeBase {
         new(InboxCommand.ExecuteAsync(args, ct));
 }
 
-/// <summary>perception — 感知 A/B 实验报表（DSG078）。</summary>
+/// <summary>perception — 感知 A/B 实验报表与感知独立进程 watch 管理（DSG078 / ADR 0244）。</summary>
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class PerceptionCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>

@@ -186,6 +186,7 @@
     <Project Path="../../modules/services/bridge_tests/Bridge.Tests.csproj" />
     <Project Path="../../modules/services/bridge_fastrunner/Bridge.FastRunner.csproj" />
     <Project Path="../../modules/services/hub/Hub.csproj" />
+    <Project Path="../../modules/services/perception_daemon/PerceptionDaemon.csproj" />
     <Project Path="../../modules/services/sandbox_satellite/SandboxSatellite.csproj" />
     <Project Path="../../modules/services/update/Update.csproj" />
     <Project Path="../../modules/perception/vision/Vision.csproj" />

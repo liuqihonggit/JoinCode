@@ -14,6 +14,7 @@ $rootDir = Split-Path $PSScriptRoot -Parent
 # Dream 已改为 JoinCode 的 ProjectReference（进程内插件），不再有独立 exe 需要单独发布。
 $mainProject = "$rootDir\modules\apps\cli\JoinCode.csproj"
 $hubProject = "$rootDir\modules\services\hub\Hub.csproj"
+$perceptionDaemonProject = "$rootDir\modules\services\perception_daemon\PerceptionDaemon.csproj"
 
 if (-not (Test-Path $mainProject)) {
     Write-Host "找不到主项目: $mainProject" -ForegroundColor Red
@@ -78,6 +79,22 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
+Write-Host "=== Step 2b: Publish jccperception (NativeAOT, 与 jcc 同目录) ===" -ForegroundColor Cyan
+$daemonArgs = @(
+    $perceptionDaemonProject,
+    "-c", "Release",
+    "-r", $Runtime,
+    "-o", $OutputDir,
+    "--nologo"
+) + $commonPublishProps
+if ($cpuArg) { $daemonArgs += $cpuArg }
+& dotnet publish @daemonArgs
+
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "FAILED: publish jccperception" -ForegroundColor Red
+    exit 1
+}
+
 Write-Host "=== Step 3: Clean debug artifacts ===" -ForegroundColor Cyan
 $removedCount = 0
 Get-ChildItem $OutputDir -Include "*.pdb","*.xml" -Recurse | ForEach-Object {
@@ -92,6 +109,8 @@ $exeName = if ($Runtime.StartsWith("win-")) { "jcc.exe" } else { "jcc" }
 $exePath = Join-Path $OutputDir $exeName
 $hubExeName = if ($Runtime.StartsWith("win-")) { "jcchub.exe" } else { "jcchub" }
 $hubExePath = Join-Path $OutputDir $hubExeName
+$daemonExeName = if ($Runtime.StartsWith("win-")) { "jccperception.exe" } else { "jccperception" }
+$daemonExePath = Join-Path $OutputDir $daemonExeName
 
 $allOk = $true
 
@@ -111,6 +130,16 @@ if (Test-Path $hubExePath) {
     Write-Host "  jcchub : $hubExePath ($hubSizeMB MB)" -ForegroundColor Green
 } else {
     Write-Host "  ERROR: jcchub not found at $hubExePath — 该包在干净机器上无法启动会话" -ForegroundColor Red
+    $allOk = $false
+}
+
+# 感知独立进程缺失时查询端显式降级，但 L2 实时感知能力不可用。
+if (Test-Path $daemonExePath) {
+    $daemonInfo = Get-Item $daemonExePath
+    $daemonSizeMB = [math]::Round($daemonInfo.Length / 1MB, 2)
+    Write-Host "  jccperception : $daemonExePath ($daemonSizeMB MB)" -ForegroundColor Green
+} else {
+    Write-Host "  ERROR: jccperception not found at $daemonExePath — 该包缺少实时感知独立进程" -ForegroundColor Red
     $allOk = $false
 }
 

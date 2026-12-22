@@ -180,7 +180,7 @@ def _create_fixture(root: Path) -> Path:
 
 def _base_env(app_data: Path, endpoint: str) -> dict[str, str]:
     env = os.environ.copy()
-    for key in ("JCC_MODEL_ID", "JCC_MODEL", "JCC_PROVIDER"):
+    for key in ("JCC_MODEL_ID", "JCC_MODEL", "JCC_PROVIDER", "JCC_PERCEPTION_DAEMON"):
         env.pop(key, None)
     env.update({
         "JCC_APP_DATA_FOLDER": str(app_data),
@@ -192,6 +192,7 @@ def _base_env(app_data: Path, endpoint: str) -> dict[str, str]:
         "OPENAI_API_KEY": "perception-e2e-key",
         "JCC_PERCEPTION": "1",
         "JCC_PERCEPTION_LEDGER": "1",
+        "JCC_PERCEPTION_DAEMON": "0",
         "JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_PROBE_TIMEOUT_MS": "15000",
     })
     return env

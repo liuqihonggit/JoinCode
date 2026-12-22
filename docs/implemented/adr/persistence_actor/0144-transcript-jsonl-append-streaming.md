@@ -1,8 +1,12 @@
 # ADR 0144: 会话转录存储 JSON 数组改 JSONL 纯追加（按需流式读取）
 
+> 根因：当前 ~/.jcc/sessions/{id}/transcript.json 是 JSON 数组格式，TranscriptFileWriter 的追加路径（AppendEntryInternalAsync/AppendEntriesInternalAsync）是"读旧数组 → Add → 写回全量"。
+> 触发条件：涉及「会话转录存储 JSON 数组改 JSONL 纯追加（按需流式读取）」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-10-21 落地验证：单元 86 + 集成 2 + 真实存量会话迁移验收 OK；写入侧经真实引擎链路产出 transcript.jsonl 确认）
 - 日期：2026-10-21
-- 决策者：liuqihong（用户指令：会话改 jsonl 按需读取和追加，现在逻辑有问题）
+- 决策者：liuqihong
 
 ## 背景
 

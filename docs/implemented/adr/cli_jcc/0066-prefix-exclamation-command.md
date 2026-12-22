@@ -1,5 +1,9 @@
 # 0066. 前置感叹号命令（! 触发 AI / !! 不触发 AI）
 
+> 根因：当前项目仅支持 / 斜杠命令路由（CliSession.ProcessUserInputAsync 和 MainViewModel.SendAsync 中 input.StartsWith('/') 判断），没有 ! 或 !! 前缀命令实现。项目中存在 FooterBashModeHint（! bash mode）本地化字符串，但无任何代码使用它，属于预留未实现状态。
+> 触发条件：涉及「前置感叹号命令（! 触发 AI / !! 不触发 AI）」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

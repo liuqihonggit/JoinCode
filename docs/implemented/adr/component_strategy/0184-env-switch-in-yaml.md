@@ -1,5 +1,9 @@
 # ADR 0184 — 环境切换声明进服务清单（`envSwitch:`）
 
+> 根因：ADR 0182/0183 把「怎么造」全部收进 YAML 之后，仍有一类装配留在 C#：按环境变量在运行期二选一的实现。它们由 services.AddEnvSwitch<T>(JccEnvVar.X, "Mode", alt, dflt) 表达，读 Core.DependencyInjection.ServiceRegistration.CoreServices.cs 看不到「默认是谁、替代是谁」，只看到一串 lambda；而清单（services/*.
+> 触发条件：涉及「环境切换声明进服务清单（envSwitch:）」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-05 落地：机制 + 8 处迁移，验收见 §6）
 - 日期：2026-12-05
 - 关联：[0180](0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）· [0182](0182-yaml-assembly-factory-instance.md)（factory/instance 表达式零件）· [0183](0183-factory-method-parameters-from-di.md)（工厂参数由 DI 解析）

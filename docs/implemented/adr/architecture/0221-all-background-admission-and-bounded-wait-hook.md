@@ -1,5 +1,9 @@
 # 0221. 万物皆后台：非阻塞准入与有界等待钩子
 
+> 根因：入口：AI 的每一次工具调用。出口：真实结果、Pending、Cancelled、Failed。前台只在 control 控制面和 50ms 短捕获窗口存在；业务工具没有无界前台 await。
+> 触发条件：涉及「万物皆后台：非阻塞准入与有界等待钩子」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-18 实现，TASK304；2026-12-18 修订：权限预检与单泵等待，TASK306）
 - 日期：2026-12-18
 - 上游：[ADR 0220](../../component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)（执行位可见化与调用状态机）、[ADR 0173](../../component_strategy/0173-tool-execution-semantics-registry.md)、[ADR 0177](0177-sleep-resume-active-runtime.md)

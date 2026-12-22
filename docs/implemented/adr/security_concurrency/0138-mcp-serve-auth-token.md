@@ -1,5 +1,9 @@
 # ADR 0138: mcp serve 默认 token 鉴权 + 工具执行统一走权限管道
 
+> 根因：安全审计（TASK053）确认 P0 组合漏洞。
+> 触发条件：涉及「mcp serve 默认 token 鉴权 + 工具执行统一走权限管道」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 状态: accepted
 > 日期: 2026-10-17
 > 关联: [TASK053 修复计划](global:../../task/TASK053-安全漏洞与未实现功能修复计划.md)（批次A P0-1）、ADR 0069（mcp serve 子命令）、ADR 0080（手动 exe 验收）、[ADR 0139](0139-permission-pipeline-path-boundary-shortcircuit.md)（验收中发现的管道短路缺陷）

@@ -9,6 +9,8 @@ namespace Abs.Tests.FeatureFlags;
 public sealed class JccFeatureFlagsTests {
     private const string DToTEnv = "JCC_DTOT";
     private const string DebugLogEnv = "JCC_DEBUGLOG";
+    private const string DynamicRoutingEnv = "JCC_GITHUB_API_DYNAMIC_ROUTING";
+    private const string LatencyRoutingEnv = "JCC_GITHUB_API_LATENCY_ROUTING";
 
     private static void WithEnv(string name, string? value, Action assertion) {
         var previous = Environment.GetEnvironmentVariable(name);
@@ -78,5 +80,19 @@ public sealed class JccFeatureFlagsTests {
     [Fact]
     public void UpdateCheck_Zero_Disables() {
         WithEnv("JCC_UPDATE_CHECK", "0", () => JccFeatureFlags.UpdateCheckEnabled.Should().BeFalse());
+    }
+
+    [Fact]
+    public void ChildFlag_ParentDisabled_ForcesDisabled() {
+        WithEnv(DynamicRoutingEnv, "0", () => WithEnv(LatencyRoutingEnv, "1", () =>
+            JccFeatureFlags.GitHubApiLatencyRoutingEnabled.Should().BeFalse("父级总开关关闭时子开关不得生效")));
+    }
+
+    [Fact]
+    public void ChildFlag_ParentEnabled_UsesOwnValue() {
+        WithEnv(DynamicRoutingEnv, "1", () => WithEnv(LatencyRoutingEnv, "0", () =>
+            JccFeatureFlags.GitHubApiLatencyRoutingEnabled.Should().BeFalse("父级开启时子开关由自身决定")));
+        WithEnv(DynamicRoutingEnv, "1", () => WithEnv(LatencyRoutingEnv, "1", () =>
+            JccFeatureFlags.GitHubApiLatencyRoutingEnabled.Should().BeTrue()));
     }
 }

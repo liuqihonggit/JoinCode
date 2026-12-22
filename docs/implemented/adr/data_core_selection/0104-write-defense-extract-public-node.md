@@ -1,5 +1,9 @@
 # 0104. 写入防御链提取为公共对象 — 一切皆为 node/插件
 
+> 根因：文件工具统一防御链 WriteDefense 已在 FileToolHandlers 中落地（ADR 0103 语义分组后），7 个写入/编辑工具 + FileDelete 复用统一链。但 NotebookToolHandlers（kit/hands/notebook/tool_handlers/）缺团队密钥检测 + 写前备份 + LSP 通知，且无法复用 WriteDefense——因为。
+> 触发条件：涉及「写入防御链提取为公共对象 — 一切皆为 node/插件」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

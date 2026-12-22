@@ -1,8 +1,12 @@
 # 0193. 文档治理：AGENTS.md 瘦身、ADR 状态归位与阅读协议
 
+> 根因：ADR 体系运行到 2026-12-08 已积累 206 个文件、约 2.4 万行，暴露出四类结构性问题。
+> 触发条件：涉及「文档治理：AGENTS.md 瘦身、ADR 状态归位与阅读协议」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-08 落地，验收见 TASK184）
 - 日期：2026-12-08
-- 决策者：项目负责人（用户指令 2026-12-08：AGENTS.md 只留必要约束、ADR 重新组织、阅读先看目录、任务型不写 ADR）
+- 决策者：项目负责人
 - 关联：[0080](../engineering_ci_test/0080-manual-exe-testing-guide.md)（验收方式）、[0137](../data_core_selection/0137-colocation-module-isolation.md)（就近隔离）、[0194](../engineering_ci_test/0194-test-only-key-points-policy.md)、[0195](../interaction/0195-jcc-first-system-tool-fallback.md)
 - 影响面：`AGENTS.md`、`docs/README.md`、`docs/{implemented,proposed,archived}/adr/**`
 

@@ -1,5 +1,9 @@
 # ADR 0179: 服务零件 ID 单一真相（一个 ID = 一个可开关能力）
 
+> 根因：场景；运行期策略（ServiceRegistrationGenerator）；目录（PartCatalogGenerator）|---|---|---|| 单实现接口 | service/ISandboxManager | service/ISandboxManager || 多实现接口 | service/ISandboxProvider（所有实现共用一个开关） | service/ISandboxProvider/BubblewrapSandboxProvider（按实现拉长） || IHostedServic…
+> 触发条件：涉及「服务零件 ID 单一真相（一个 ID = 一个可开关能力）」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态: **accepted**（2026-12-04 实装并验证，证据见 §6 与 [TASK167](../../../proposed/task/TASK167-P2-DI服务零件清单YAML化.md) §7.6）
 - 日期: 2026-12-04
 - 决策者: 用户（口径：工程要干净、唯一、统一，不选「更简单但留两套」的方案）

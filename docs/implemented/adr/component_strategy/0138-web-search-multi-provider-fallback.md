@@ -1,5 +1,9 @@
 # 0138. Web 搜索多供应商统一接口 + 纵深兜底
 
+> 根因：现状 WebService.SearchAsync（modules/cognition/hands/web/services/WebService.cs:53）强依赖 Anthropic provider：_providerConfig?.Definition is not { SupportsWebSearch: true } 直接返回错误 "Web search is not available for the current provider"。
+> 触发条件：涉及「Web 搜索多供应商统一接口 + 纵深兜底」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

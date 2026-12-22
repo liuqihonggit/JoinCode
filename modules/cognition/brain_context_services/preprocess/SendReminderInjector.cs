@@ -13,6 +13,9 @@ public sealed class SendReminderInjector {
     /// <summary>冷却去重键 — CooldownService 键空间内唯一标识本注入器。</summary>
     public const string CooldownKey = "send-intent-reminder";
 
+    private const string ReminderOpenTag = "<system-reminder>";
+    private const string ReminderCloseTag = "</system-reminder>";
+
     /// <summary>默认冷却期 — 10 分钟内不重复注入。</summary>
     public static readonly TimeSpan DefaultCooldown = FeatureFlagCatalog.GetTimeSpan("SendReminderInjector.DefaultCooldownMs");
 
@@ -57,5 +60,32 @@ public sealed class SendReminderInjector {
 
     /// <summary>构造带后缀消息 — 原文 + 空行 + system-reminder 标签包裹文案。</summary>
     private static string BuildSuffixed(string input) =>
-        $"{input}\n\n<system-reminder>\n{ReminderText}\n</system-reminder>";
+        $"{input}\n\n{ReminderOpenTag}\n{ReminderText}\n{ReminderCloseTag}";
+
+    /// <summary>
+    /// 移除以 &lt;system-reminder&gt; 标签注入的系统文案，只保留用户原始输入。
+    /// 关键词/同义词检测必须基于用户原文，避免系统提示词里的词（如「诉求」「目标」）误触发注入。
+    /// </summary>
+    /// <param name="input">可能携带 system-reminder 后缀的用户消息。</param>
+    /// <returns>去除所有完整 system-reminder 区块并裁剪末尾空白后的用户文本。</returns>
+    public static string StripSystemReminderBlocks(string input) {
+        if (string.IsNullOrEmpty(input)) return input;
+        var result = new System.Text.StringBuilder(input.Length);
+        var pos = 0;
+        while (pos < input.Length) {
+            var start = input.IndexOf(ReminderOpenTag, pos, StringComparison.OrdinalIgnoreCase);
+            if (start < 0) {
+                result.Append(input, pos, input.Length - pos);
+                break;
+            }
+            var end = input.IndexOf(ReminderCloseTag, start + ReminderOpenTag.Length, StringComparison.OrdinalIgnoreCase);
+            if (end < 0) {
+                result.Append(input, start, input.Length - start);
+                break;
+            }
+            result.Append(input, pos, start - pos);
+            pos = end + ReminderCloseTag.Length;
+        }
+        return result.ToString().TrimEnd();
+    }
 }

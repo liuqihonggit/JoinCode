@@ -1,5 +1,9 @@
 # ADR 0136: 统一行号格式化与偏移读取到 LineNumberFormatter + LineRangeReader
 
+> 根因：项目有 4 个场景使用行号前缀（FileRead、gh 日志、rg/grep、BuildOutput），行号格式和偏移读取逻辑分散在各工具中。
+> 触发条件：涉及「统一行号格式化与偏移读取到 LineNumberFormatter + LineRangeReader」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 ## 状态
 
 accepted

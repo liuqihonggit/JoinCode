@@ -1,5 +1,9 @@
 # 0115. 类型化决策抽象层 — ITypedDecision
 
+> 根因：项目现有 LLM provider 体系(IQueryService → ApiMessage)面向文本生成模型(OpenAI/Anthropic/Azure/Agnes/Responses),返回 string? Content + Dictionary<string, JsonElement> Metadata。
+> 触发条件：涉及「类型化决策抽象层 — ITypedDecision」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted
 - 日期：2026-09-21
 - 决策者：用户 + AI

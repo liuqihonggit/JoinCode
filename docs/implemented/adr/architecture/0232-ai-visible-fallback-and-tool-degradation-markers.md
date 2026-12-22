@@ -1,5 +1,9 @@
 # ADR 0232 — AI 可见面兜底与工具降级标记不变量
 
+> 根因：1. 看门狗通知链耗尽必须进入步首必达投影：ToolTaskWatchdogNoticeDispatcher.DispatchWithTraceAsync 返回 exhausted 时，Monitor 必须把该通知记入未送达台账（按任务覆盖升级级别），并由 ScanEventsAsync 以独立 EventId = watchdog-undelivered:{taskId}:{level}、Severity = MustNotify 的 PerceptionEvent 投影给 AI；同日任务普通事件不再重复投影。
+> 触发条件：涉及「AI 可见面兜底与工具降级标记不变量」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-20）
 - 背景：看门狗通知链耗尽只写诊断、GitHub 工具解析降级只写运维日志，都会让 AI 在默认配置下看不到「通知没送到 / 结果是降级原始内容」这一事实。
 - 决策：

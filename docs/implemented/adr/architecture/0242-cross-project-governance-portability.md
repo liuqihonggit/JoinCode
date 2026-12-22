@@ -9,8 +9,8 @@
 
 - 状态：accepted（2026-12-22）
 - 日期：2026-12-22
-- 决策者：项目负责人（用户指令 2026-12-22：严格/有理/规则化落实到别人的项目；提示词诱导先检测项目再分析要求；方向不明查 GitHub、论文、联网；可质问派发者、积极清理落后条例）
-- 落点：本 ADR 记「决策/方法论」；AB 实验设计在 [DSG077](../../../design/DSG077-cross-project-governance-portability-ab.md)；一次性落地台账在 [TASK338](../../../task/TASK338-条例时效治理与跨项目移植落地.md)
+- 决策者：项目负责人
+- 落点：本 ADR 记「决策/方法论」；AB 实验设计在 [DSG077](../../../design/DSG077-cross-project-governance-portability-ab.md)
 - 上位规范：[JCC-A 条例 0241](0241-jcca-project-style-regulation.md)（第三十七条三要素、第三十八条适用解释、第三十九条质问权、第四十条外部取证）· [ADR 0193](0193-docs-governance-and-reading-protocol.md)（文档状态流转）· [ADR 0199](0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)（AI 友好设计理念）
 
 ## 1. 决策
@@ -52,7 +52,7 @@
 5. **质问授权**：明确"依据规则可质问派发者一次（选择题形式），发现落后条例主动提出清理"；
 6. **验收契约**：要求四列验收表 + 真机验收原样输出，缺后两列不得交付。
 
-提示词模板本体见 DSG077 §实验材料，作为 AB 实验的「实验组变量」受控，不散落在口头约定里。
+提示词模板本体见 DSG077 §实验材料，作为 AB 实验的「实验组变量」受控，不散落在口头约定里。产品落地采用「短提示 + 关键词触发 + 多轮注入」：`resources/prompts/sections/rules/governance_portability.yml` 与 `binary_switch_acceptance.yml`（见 ADR 0243 D4）；DSG077 的长骨架只用于 AB 实验对照，不是日常注入文本。
 
 ### D4 效果必须实验证明：AB 设计
 

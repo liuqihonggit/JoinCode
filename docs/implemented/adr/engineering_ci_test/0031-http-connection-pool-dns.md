@@ -1,5 +1,9 @@
 # 0031. HTTP 连接池 DNS 刷新
 
+> 根因：SocketsHttpHandler 默认 PooledConnectionLifetime=Infinity，意味着连接池中的连接永不过期。如果 DNS 记录变更（如 API 端点 IP 变化），旧连接仍会用旧 IP，导致请求失败。
+> 触发条件：涉及「HTTP 连接池 DNS 刷新」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

@@ -1,11 +1,15 @@
 # 0187. 组件级增量打包 + 消费者只依赖包（成对决策）
 
+> 根因：PR #1584（只改 CI，组件缓存命中）：build job 38s，Restore/Build/Pack 三步均 0.0s。daily #52（main 有模块改动，缓存未命中）：build job 237s。
+> 触发条件：涉及「组件级增量打包 + 消费者只依赖包（成对决策）」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 🔗 **上游**: [TASK045](../../../proposed/task/TASK045-分层CI实现任务.md)（分层 CI + NuGet 包）、[ADR 0185](0185-defense-in-depth-acceptance-method.md)（验收方式）
 
 - 状态：accepted（2026-12-08 文档治理核对：CI 接线已上线）
 - 日期：2026-12-06
-- 决策者：项目负责人（用户指令：直接改 CI 上 PR 实测）
+- 决策者：项目负责人
 - 适用范围：`.github/workflows/ci-build.yml`、`build/sln/JoinCode.Pack.slnx` 内全部可打包组件
 
 ## 背景

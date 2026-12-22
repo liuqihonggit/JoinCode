@@ -5,7 +5,7 @@
 > 本文件由 `non_deliverables_tools/scripts/Sync-CatalogDocs.py` 生成，CI 会校验是否过期。
 
 <!-- BEGIN GENERATED: prompts -->
-共 88 个提示词。
+共 91 个提示词。
 
 | name | kind | category | params | triggers | 文件 |
 |---|---|---|---|---|---|
@@ -16,6 +16,7 @@
 | `agent_notes` | section | agent | - | - | [sections/agent/agent_notes.yml](sections/agent/agent_notes.yml) |
 | `agent_tool` | section | agent | agent, subagent_usage_guidance | - | [sections/agent/agent_tool.yml](sections/agent/agent_tool.yml) |
 | `away_summary` | section | agent | summary | - | [sections/agent/away_summary.yml](sections/agent/away_summary.yml) |
+| `binary_switch_acceptance` | section | rules | - | 12 kw | [sections/rules/binary_switch_acceptance.yml](sections/rules/binary_switch_acceptance.yml) |
 | `brief` | section | domain | send_user_message | - | [sections/domain/brief.yml](sections/domain/brief.yml) |
 | `chrome_automation` | section | domain | tool_search, skill | 9 kw | [sections/domain/chrome_automation.yml](sections/domain/chrome_automation.yml) |
 | `coding_config` | section | workflow | - | 20 kw | [sections/workflow/coding_config.yml](sections/workflow/coding_config.yml) |
@@ -39,7 +40,9 @@
 | `git_worktree` | section | domain | - | - | [sections/domain/git_worktree.yml](sections/domain/git_worktree.yml) |
 | `glob_rules` | section | rules | description | - | [sections/rules/glob_rules.yml](sections/rules/glob_rules.yml) |
 | `goal_driven` | section | domain | - | - | [sections/domain/goal_driven.yml](sections/domain/goal_driven.yml) |
+| `governance_portability` | section | rules | - | 11 kw | [sections/rules/governance_portability.yml](sections/rules/governance_portability.yml) |
 | `hooks` | section | rules | - | - | [sections/rules/hooks.yml](sections/rules/hooks.yml) |
+| `intent_goal_wish` | section | rules | - | 8 kw | [sections/rules/intent_goal_wish.yml](sections/rules/intent_goal_wish.yml) |
 | `intro` | section | domain | - | - | [sections/domain/intro.yml](sections/domain/intro.yml) |
 | `keep_going` | section | system | - | 1 kw + regex | [sections/system/keep_going.yml](sections/system/keep_going.yml) |
 | `language` | section | system | language | - | [sections/system/language.yml](sections/system/language.yml) |

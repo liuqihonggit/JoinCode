@@ -1,11 +1,15 @@
 # 0218. NASA Power of 10 十条规则在语法分析器中的 C# 适配
 
+> 根因：NASA JPL «Power of 10» 是面向安全关键软件（航天）的十条编码规则。项目已有 Roslyn 分析器 modules/generators/aot_safety_generator（JCC 规则，见 ADR 0205），将十条规则做成编译期检查可以提升代码严谨性。但十条规则出自 C 语言语境，不能逐条照搬，且存量代码体量巨大（modules/ 33637 个方法，其中超过 60 行的 359 个；
+> 触发条件：涉及「NASA Power of 10 十条规则在语法分析器中的 C# 适配」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 🔗 **上游**: [0205](0205-analyzer-feature-switches-and-ratchet.md)（分析器功能开关与严格度棘轮）、[0209](0209-exemption-free-analyzer-policy.md)（豁免归零）、[0027](0027-treat-warnings-as-errors.md)（全警告零容忍）
 
 - 状态：accepted
 - 日期：2026-12-17
-- 决策者：用户指令「把 NASA 编程的十条规则写入到语法分析器中，使得项目更严谨」
+- 决策者：项目负责人
 
 ## 1. 背景
 

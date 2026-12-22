@@ -3,11 +3,13 @@
 > 本文件只保留两类内容：**① 不能错过的铁律**（安全 / 纪律）**② 文档导航**。
 > 所有细则在 `docs/implemented/adr/`，写代码前按 §0 协议读取，不要凭记忆。
 >
-> 🏛️ **最高效力 · 不可绕过**：一切代码、配置、文档与验证都必须遵守《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》（ADR 0241，十章四十一条）——分层洋葱模型、类与文件归层、YAML 配置 key 与开关、LINQ 链式装配、流程状态机、纵深防御、Actor 邮箱替代锁（生产零显式锁）、真机验收、直白对话与法律文书体例，以及第十章文书三要素/适用解释/质问权/外部取证。与既有 ADR 冲突的，以本条例为准；执法入口 `python non_deliverables_tools/scripts/Verify-JccaRegulation.py` 与 `Verify-DocMetadata.py`（`ci-architecture.yml`），条文 ↔ 执法者见 `resources/jcca/regulation.yaml`、文书时效见 `resources/jcca/doc_metadata.yaml`。
+> 🏛️ **最高效力 · 不可绕过**：一切代码、配置、文档与验证都必须遵守《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》（ADR 0241，十一章四十三条）——分层洋葱模型、类与文件归层、YAML 配置 key 与多级开关、LINQ 链式装配、流程状态机、纵深防御、Actor 邮箱替代锁（生产零显式锁）、真机验收、直白对话与法律文书体例，以及第十章文书三要素/适用解释/质问权/外部取证、第十一章冲突与有限原则/要求的层级化与分批验证。与既有 ADR 冲突的，以本条例为准；执法入口 `python non_deliverables_tools/scripts/Verify-JccaRegulation.py` 与 `Verify-DocMetadata.py`（`ci-architecture.yml`），条文 ↔ 执法者见 `resources/jcca/regulation.yaml`、文书时效见 `resources/jcca/doc_metadata.yaml`。
+>
+> 🎚️ **开关二值验证（硬性 · 不可跳过）**：任何带开关的行为变更，真机验收必须由 AI 亲自把开关「**关闭 → 开启**」各执行一次、同一输入对比两次原样输出/截图/键鼠记录及差异，写入验收表；只跑开或只跑关一侧、只贴单组结果或只给结论 = **未验收**。多级开关（总开关 + 子开关/档位）、真机截图、键鼠回放与二值对比方法见 0241 第十三条/第二十五条与 ADR 0243；关键词命中「开关 / 真机验收 / 二值验证」会自动注入 `binary_switch_acceptance` 短提示。
 
 ## 0. 文档阅读协议（每个任务开始前执行）
 
-1. **先读《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》**（ADR 0241，上位法）：分层/归层看 `resources/jcca/layers.yaml`，条文与执法者看 `resources/jcca/regulation.yaml`，关键流程状态机看 `resources/jcca/state_machines.yaml`，文书根因/触发条件/有效期看 `resources/jcca/doc_metadata.yaml`；违反条例的改动一律退回。执行规则前按第三十八条先判定触发条件（适用解释），规则过期/条件不成立一律不得援引；依据落后时按第三十九条质问派发者并清理，不得默默执行。
+1. **先读《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》**（ADR 0241，上位法）：分层/归层看 `resources/jcca/layers.yaml`，条文与执法者看 `resources/jcca/regulation.yaml`，关键流程状态机看 `resources/jcca/state_machines.yaml`，文书根因/触发条件/有效期看 `resources/jcca/doc_metadata.yaml`；违反条例的改动一律退回。执行规则前按第三十八条先判定触发条件（适用解释），规则过期/条件不成立一律不得援引；依据落后时按第三十九条质问派发者并清理，不得默默执行。规则冲突按第四十二条位阶解释（上位法 > 特别法 > 新法，下位法有限细化）。
 2. 读 [docs/README.md](docs/README.md)：四状态 + ADR 目录地图 + 场景索引 + 落点规则；
 3. `ls docs/implemented/adr/`：先看有哪些主题目录、各有多少 ADR；
 4. `ls docs/implemented/adr/<主题>/`：文件名 = `编号-slug`，slug 即摘要，一次拿全量；
@@ -15,7 +17,9 @@
 
 - **禁止凭编号猜目录**：编号存在历史重号（0009/0138/0140/0143/0146/0149/0155 等），唯一可靠键是「目录 + 文件名」。
 - **新规则先落文档再写代码**：全局规范/架构决策 → `adr/`；方案设计与 AB/AAB/消融实验 → `design/`；一次性执行 → `task/`；修复 → `fix/`。判定口诀：**将来是否有人会违反它？** 会 —— ADR；只是"做过这件事" —— TASK/FIX；核心产出是"实验结论/多候选取舍" —— DESIGN。⛔ bug 修复报告、一次性实现、迁移计划禁止写成 ADR；⛔ 禁止把一次性执行计划写进 `design/`（条例第三十三条）。
-- **新增规范文书必须带三要素**：文首写明「根因/触发条件/有效期」并登记到 `resources/jcca/doc_metadata.yaml`（条例第三十七条）；`design/` 的实验设计、ADR、条例均适用，`task`/`fix`/`refactor` 以状态行与日期替代。到期未复审按「待确认」，不得凭记忆沿用。
+- **新增规范文书必须带三要素**：文首写明「根因/触发条件/有效期」并登记到 `resources/jcca/doc_metadata.yaml`（条例第三十七条）；`design/` 的实验设计、ADR、条例均适用，`task`/`fix`/`refactor` 以状态行与日期替代。到期未复审按「待确认」，不得凭记忆沿用。设计文档必须含实验（假设/变量/指标）或多候选（候选/对比取舍）要素，否则走 `task/`。
+- **要求分层分批**（条例第四十三条）：看到「应当/禁止/加强/优化」先拆 可自动判定（门禁/脚本）→ 执行验证（分批 + 真机证据）→ 评审/提示；每批写退出判据，前批通过再进下一批，禁止一口气大改。
+- **跨项目治理用短提示**（ADR 0242/0243）：别整篇拷本条例。按箭头链 探测项目→画像+证据+当前条件 → 规则三层（必移植/适配/禁移植）→ 冲突请示 → 分批 → 二值验收；关键词命中「治理/移植/条例/上位法/别人的项目」自动注入 `governance_portability` 短提示，可多轮补齐。
 
 ## 1. 环境事实（占位符，禁止写死）
 
@@ -34,6 +38,8 @@
 **协作约定**：涉及文件更改时先列目录树；发现架构不合理先提出来，不要直接生成代码；讨论方案时说明好坏并面向未来（插件式、好扩展、好替换）。
 
 **记录纪律**：
+- **意图 → 目标 → 愿望拆解**：先识别用户字面要求背后的真正诉求（意图），再确定可验证的成功判据（目标）；模糊愿望拆成层级与批次落点。目标只作方向，不是条文、不是留痕，不写进法规/ADR 正文。
+- **减少留痕**：规范文本只写现行规则，不写修订史、增补记录、用户指令或目标口号；过程与验收只进 task 与提交记录；代码注释只写不可推导的事实与原因。
 - 说明、注释、记忆只写不可从代码/git/现状推导的重大结论与简单提示，不冗余、不冗长；踩坑写清当前条件（版本/环境/前提/数据规模）。
 - 记忆是写入时的结论，不无条件信任，尤其性能优化：旧结论可能漏掉更优方法，须按当前条件实测。
 - 主代理对子代理同类错误第一次当场纠正，第二次才沉淀为规则/文档/记忆，并写清当前条件。
@@ -83,12 +89,12 @@
 2. **测试只守关键点**（[ADR 0194](docs/implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md)）：只写三类测试——核心业务规则（金额/权限/计费）、对外契约（API/DB schema）、曾出过 bug 处；禁止 getter/setter、DTO、纯委托、为覆盖率补测试；断言从需求/fixture 取值。验证优先于测试，以真机运行输出为准。
 3. **无复现不修复**：先真机复现（打点 + 真实命令输出）→ 定位根因 → 修复 → 真机验收。修完只有落在上条场景才补回归测试。
 4. **调用链定位纪律**：怀疑"改了没生效/两条路径不一致"时，先在疑似与备选入口同时 `Diag.WriteLine("[TAG] ...")`，`JCC_DEBUGLOG=1` 真机触发并 grep；无命中就换层，禁止按类名猜入口、禁止在不会执行的代码上加修复。
-5. **验收必须报告**：已执行命令及**真实输出**（原样贴出）；覆盖了哪些路径（成功/失败/边界）；未验证路径及原因。详见 [ADR 0080](docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)、[ADR 0185](docs/implemented/adr/engineering_ci_test/0185-defense-in-depth-acceptance-method.md)。
+5. **验收必须报告**：已执行命令及**真实输出**（原样贴出）；覆盖了哪些路径（成功/失败/边界）；未验证路径及原因。带开关的行为变更必须附「关→开」二值真机证据与差异；UI 变更附截图，交互变更附键鼠回放。详见 [ADR 0080](docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)、[ADR 0185](docs/implemented/adr/engineering_ci_test/0185-defense-in-depth-acceptance-method.md)、ADR 0243。
 6. **问题解决优先级链**：🔍 MCP 记忆 → 📂 项目代码（grep/脚本）→ 🛠️ 技能 → 🌐 互联网 → ❓ `ask_user`。禁止跳级。解决后写记忆（场景/原因/方案/验证/当前条件 + 【成功经验】/【避坑指南】），只记不可推导的，记忆不写项目名保持通用。
 7. **交付优先级**：🟢 可运行 > 完美 → 🟡 质量底线（编译过/不崩/核心路径真机验收过/已写测试过）→ 🔵 后续优化。禁止用补测试代替真机验收。
 8. **写 task/design 文档**：先把任务清单落到 task 文档；文档必须附四列验收表——基建实现 / 消费点 / 已实现 / 已验收（真机验收记录），缺后两列不得交付。
 9. **大型重构 / 全量检查**优先写脚本生成报告，禁止逐文件人工 grep 硬磨。
-10. **开关优先**：功能行为一律可开关，统一走 `JccFeatureFlags` / `JccFeatureFlag`，禁止硬编码启用/禁用；新增开关同步 XML 注释与启动诊断。
+10. **开关优先 + 多级二值验收**：功能行为一律可开关，统一走 `JccFeatureFlags` / `JccFeatureFlag`，禁止硬编码启用/禁用；新增开关同步 XML 注释与启动诊断。开关至少分级（总开关 + 子开关/档位 off/shadow/on），写清默认值与 fail_safe；验收时必须由 AI 亲手关→开各跑一次真机并留存两次原样证据，缺二值证据不得勾「已验收」。
    - 高频反馈环测试：单用例冷启动 p95 ≤ 2s，分层 L0 纯逻辑 <200ms / L1 slim runner ≤2s / L2 测试项目 30s / L3 真机分钟级；禁止 DI 全链/反射扫描进高频环（[ADR 0186](docs/implemented/adr/engineering_ci_test/0186-dev-loop-startup-budget.md)）。
 11. **不过度防御**：不加哈希/校验/指纹（除非替代更贵操作且改变下一步）；不为不可能输入写防御；鉴权/参数校验/错误处理由全局中间件统一。
 12. **短任务脚本 30 秒上限**：门禁/校验/取证脚本必须 `timeout 30`，裸跑即缺陷；禁用 `python x.py | tail`（孙进程持 stdout 会假死）；排查顺序：漏排 artifacts/obj/bin → 子进程未回收 → 重复扫树。
@@ -144,8 +150,9 @@
 
 | 主题目录 | 何时读 |
 |----------|--------|
-| **`architecture/0241-jcca-project-style-regulation.md`** | **《JCC-A 条例》上位法——所有改动前必读（十章四十一条，含第十章时效与适用解释）** |
-| `architecture/0242-cross-project-governance-portability.md` / `design/DSG077` | 跨项目治理移植方法论（先探测再分析）与 AB 实验设计；方向不明/对外项目复用时读 |
+| **`architecture/0241-jcca-project-style-regulation.md`** | **《JCC-A 条例》上位法——所有改动前必读（十一章四十三条，含第十章时效、第十一章位阶/二值开关/分批验证）** |
+| `architecture/0243-governance-elasticity-and-binary-verification.md` | 冲突与有限原则、多级开关关→开二值真机验收、要求分层分批、关键词短提示注入细则 |
+| `architecture/0242-cross-project-governance-portability.md` / `design/DSG077` | 跨项目治理移植方法论（先探测再分析，产品短提示 `governance_portability` / `binary_switch_acceptance`）与 AB 实验设计；方向不明/对外项目复用时读 |
 | `architecture/` | 宿主/进程模型/前后端协议/轮次闸门/归档治理 |
 | `cli_jcc/` | CLI 参数/输出格式/工具暴露 |
 | `component_strategy/` | 组件封装/生成器/DI 装配/工程取舍（先看 0023、0024、0079） |

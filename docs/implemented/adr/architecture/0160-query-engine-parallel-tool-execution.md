@@ -1,5 +1,9 @@
 # 0160. QueryEngine 并行工具执行 — 并发安全合批与有序回写
 
+> 根因：TASK103 合并两套 ReAct 循环后，QueryEngine 成为唯一循环，工具调用按数组顺序逐条 await 执行（ExecuteCoreLoopAsync）。合并前 ChatService 侧由 StreamingToolExecutor(Actor) + ToolConcurrencyClassifier 提供的能力随之丢失。
+> 触发条件：涉及「QueryEngine 并行工具执行 — 并发安全合批与有序回写」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（已实现，TASK103 S13）
 - 日期：2026-11-21
 - 决策者：项目架构组

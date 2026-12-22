@@ -1,5 +1,9 @@
 # 0226. GitHub Release 发布与启动后台更新检查
 
+> 根因：0064 已交付可插拔更新源、UpgradeCommand（/upgrade）与 UpgradeService（检查→下载→SHA256→替换 exe），但缺三件事。
+> 触发条件：涉及「GitHub Release 发布与启动后台更新检查」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-19 实现，TASK310）
 - 日期：2026-12-19
 - 上游：[ADR 0064](0064-pluggable-update-source-auto-update.md)（可插拔更新源）、[ADR 0063](0063-unified-external-endpoints.md)（统一端点）、[ADR 0186](../engineering_ci_test/0186-dev-loop-startup-budget.md)（启动预算）

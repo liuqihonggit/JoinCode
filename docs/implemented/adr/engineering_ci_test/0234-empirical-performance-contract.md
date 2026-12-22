@@ -1,5 +1,9 @@
 # 0234. 实证性能契约：perf 提交必须带基线与实测
 
+> 根因：「快 100 倍」如果只作为目标口号，AI 会交出两种无法验证的产物：① 没有测量的「优化」；② 只报提升不报回退的选择性数据。土豆姐那条推文被人照抄时 AI 回了 hell no，她隔天补的半句才是落地钥匙——目标可以妄想，验收必须实证。
+> 触发条件：提交类型；是否进入门禁；判定|----------|--------------|------|| perf: | 强制 | 类型前缀匹配 || refactor: 且 subject 含性能声明词（性能/优化/快/加速/latency/faster/p95） | 强制 | 避免用 refactor 绕过 || 其他类型 | 不拦截 | 保持高频开发环不受阻…
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 🔗 **关联**：[0186](0186-dev-loop-startup-budget.md)（启动预算与 `Measure-TestStartup.py`）、[0233](0233-blocking-must-guide.md)（拦截即引导）、[0080](0080-manual-exe-testing-guide.md)（真实输出验收）、[0185](0185-defense-in-depth-acceptance-method.md)（纵深验收）
 > 📌 **落地来源**：Lauren Tan（@poteto）四条提示词第①条「让这个快 100 倍」的配套约束 `be empirical / prove empirically`
 > 📅 **日期**：2026-12-21

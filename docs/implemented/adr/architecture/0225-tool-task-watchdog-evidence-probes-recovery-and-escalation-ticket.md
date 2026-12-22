@@ -1,5 +1,9 @@
 # 0225. 看门狗证据探针、只读受限自动恢复与升级票据状态机
 
+> 根因：ILockWaitProbe / INetworkReconnectProbe 由组装清单登记真实实现；看门狗拿不到探针时证据写lock=unknown / network=unknown，不伪造 0 值。探针计数全部来自真实路径：InProcessLeaseRegistry.ClaimAsync首次占位失败、CrossProcessLock.AcquireAsync 首次租约创建失败、RemoteClientManager.ReconnectWithBackoffAsync的每次重连尝试/成功/失败/放弃。
+> 触发条件：涉及「看门狗证据探针、只读受限自动恢复与升级票据状态机」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-19 实现，TASK309）
 - 日期：2026-12-19
 - 上游：[ADR 0224](0224-tool-task-watchdog-and-health-fsm.md)、[ADR 0220](../../component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)、[ADR 0221](0221-all-background-admission-and-bounded-wait-hook.md)

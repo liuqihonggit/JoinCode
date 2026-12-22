@@ -8,6 +8,7 @@
 #   2. 存量文书按 baseline 豁免（只减不增）；新增规范文书必须登记，否则 coverage 拦截。
 #   3. 触发条件即「司法解释」：条件不成立时不得适用该规则，须记录「不适用＋理由」。
 #   4. 有效期到期即报「待确认」，须复审续期，防止陈旧条文继续被当作依据。
+#   5. 存量基线只减不增：baseline_limit 为上限，新增规范文书不得靠追加基线绕过登记。
 schema_version: 1
 regulation:
   adr: docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md
@@ -23,11 +24,657 @@ scope:
     - docs/implemented/adr
     - docs/implemented/design
 baseline: non_deliverables_tools/jcca/doc-metadata-baseline.txt
+baseline_limit: 0
 documents:
+  - path: docs/implemented/adr/architecture/0002-nativeaot-no-microsoft-ai-packages.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0004-config-over-code-modalities.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0005-file-driven-ui.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0007-progressive-development.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0008-archive-to-xxx-not-delete.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0010-global-usings.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0011-data-container-aot-gc.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0012-robocopy-mir-danger-command-interception.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0098-plugin-system-fusion-actor-effectscope.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0099-native-dll-plugin-system.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0103-folder-restructure-semantic-grouping-flat.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0138-gui-webview2-webui-rendering.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0141-native-tui-bridge-stdio-json-protocol.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0141-webui-bridge-protocol.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0143-dsh-web-frontend-hosting.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0145-native-gui-top-level-autonomy-core-host-split.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0146-steer-in-turn-injection-mailbox.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0147-assistant-stream-transient-frames.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0149-jcc-default-tui-host-merge-native-tui.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0150-bridge-serve-protocol-reliability-guarantees.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0151-command-timeout-auto-background.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0152-session-tool-lifecycle-map.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0153-tool-timeout-wake-host-decision.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0155-agent-hub-server.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0156-tool-error-unified-json-no-throw.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0160-query-engine-parallel-tool-execution.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0164-query-profile-runtime-consumption.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0164-round-gate-state-machine.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0165-everything-is-background-query-identity.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0167-session-epoch-query-identity.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0170-runtime-provider-switching.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0172-execution-ownership-background.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0175-dtot-ontology-and-prompt-single-catalog.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0177-sleep-resume-active-runtime.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0192-archive-directory-name-is-a-single-constant.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0193-docs-governance-and-reading-protocol.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0197-builtin-vendor-presets-with-settings-override.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0198-background-status-digest-and-await-gate-validation.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0201-real-user-experience-priority-and-evidence.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0217-react-loop-perception-state.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0221-all-background-admission-and-bounded-wait-hook.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0222-compression-alarm-marker-and-pump.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0223-long-task-hourly-self-check-pump.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0224-tool-task-watchdog-and-health-fsm.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0225-tool-task-watchdog-evidence-probes-recovery-and-escalation-ticket.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0227-session-level-watchdog-monitor-and-proactive-wake.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0231-tool-transient-failure-hosted-retry-and-ai-visibility-defense.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0232-ai-visible-fallback-and-tool-degradation-markers.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0237-explicit-flow-perception-and-unique-model-marker.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0238-llm-filled-intent-perception-vs-machine-perception.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0240-react-action-perception-and-protocol-filter.md
+    kind: ADR
+    valid_until: "2027-12-22"
   - path: docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md
     kind: 条例
     valid_until: "2027-12-22"
   - path: docs/implemented/adr/architecture/0242-cross-project-governance-portability.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0243-governance-elasticity-and-binary-verification.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/cli_jcc/0066-prefix-exclamation-command.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/cli_jcc/0069-cli-args-full-refactor.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/cli_jcc/0070-rg-engine-mmap-plinq.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/cli_jcc/0155-ndjson-stream-json-format-alignment.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/cli_jcc/0157-tool-exposure-data-driven-node-cli.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0014-mcp-tool-coverage-principle.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0015-config-hotreload-dual-variable.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0016-pass-interface-not-property.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0017-inductive-refactor-no-abandon.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0019-enum-enumvalue-source-generator.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0020-encapsulation-requirements.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0021-e2e-script-mode-inferred.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0022-csharp-ast-cli-over-regex.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0023-subtraction-over-addition.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0024-no-symptomatic-fix-chain.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0079-anti-pattern-examples.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0086-core-tech-selection-lock-design.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0087-batch-replace-csharp-source-rules.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0135-wellknown-param-generator-eliminate-description-duplication.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0138-web-search-multi-provider-fallback.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0146-streaming-incremental-passthrough-fallback-boundary.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0173-tool-execution-semantics-registry.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0174-feature-flag-facade-layering.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0179-service-partid-single-source.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0180-service-manifest-yaml-single-truth.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0181-handwritten-di-boundary.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0182-yaml-assembly-factory-instance.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0183-factory-method-parameters-from-di.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0184-env-switch-in-yaml.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0202-declarative-assembly-catalog-generators.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/context_prompt/0053-context-compaction-layered-mechanism.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/context_prompt/0054-llm-output-loop-detection-intervention.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/context_prompt/0055-runtime-file-location-unify-user-directory.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/context_prompt/0056-cache-break-detection-enhancement.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/context_prompt/0156-context-window-proactive-prevention.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/context_prompt/0169-per-round-prompt-injection-visibility.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0013-hypergraph-vs-dag-separation.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0085-data-container-selection-spec.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0091-actor-duplex-inplace-upgrade.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0093-resource-management-exception-style.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0097-workflow-checkpoint-resume.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0104-write-defense-extract-public-node.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0108-dispose-consistency-analyzer-rules.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0109-window-shake-notification-and-bot-name.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0110-platform-bot-adapter-pattern.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0111-unified-messaging-channel-mailboxhub-upgrade.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0112-dispose-fire-and-forget-ban-continuewith-to-await.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0113-mtp-perturbation-bash-defense.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0114-config-template-source-generator.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0115-typed-decision-abstraction-layer.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0116-getawaiter-getresult-allowed-scenarios.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0117-objectid-range-compression-longrangeset-sparselongset.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0119-swiss-table-high-perf-mutable-hashmap.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0123-vector-symbol-hybrid-code-index.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0124-embedding-model-auto-download.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0126-hnsw-ann-search.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0128-named-mutex-replace-file-mailbox-lock.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0129-constructor-no-half-construction-static-factory.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0137-colocation-module-isolation.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/data_core_selection/0139-kvstore-lease-cross-process-mutex.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/endpoint_update/0063-unified-external-endpoints.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/endpoint_update/0064-pluggable-update-source-auto-update.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/endpoint_update/0226-github-release-and-startup-update-check.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/endpoint_update/0229-github-api-dynamic-routing.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/endpoint_update/0230-github-api-latency-based-route-ordering.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0027-treat-warnings-as-errors.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0028-invariant-globalization.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0029-analyzer-rules-jcc5002-jcc9006.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0030-e2e-real-service-strategy.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0031-http-connection-pool-dns.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0076-dotnet-test-build-output-rules.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0077-mockserver-jcc-joint-testing.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0082-gui-async-test-avalonia.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0083-e2e-script-mode-spec.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0134-layered-ci-nuget-decouple-incremental.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0149-tool-full-coverage-validation-two-layer.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0185-defense-in-depth-acceptance-method.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0186-dev-loop-startup-budget.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0187-component-incremental-pack-and-package-only-consumers.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0188-decouple-contract-compile-from-build-workflow.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0189-app-layer-source-compile-is-the-only-big-ci-cost.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0190-cache-key-tracks-package-set-not-project-graph.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0191-e2e-shard-split-is-at-its-floor.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0205-analyzer-feature-switches-and-ratchet.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0206-rust-ownership-semantics-subset-in-csharp.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0207-ai-guided-diagnostics-contract.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0208-suppression-governance-and-cost-attribution.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0209-exemption-free-analyzer-policy.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0210-nowarn-centralization-and-dead-exemption-cleanup.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0218-nasa-power-of-ten-csharp-adaptation.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0233-blocking-must-guide.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0234-empirical-performance-contract.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0235-invariant-registry-and-property-tests.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/engineering_ci_test/0236-null-empty-equivalence-analyzer.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/file_io_span/0071-editfileasync-per-file-asynclock.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/file_io_span/0072-mmap-plinq-span-proliferation.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/interaction/0003-rebase-over-merge.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/interaction/0026-pr-two-stage-pipeline.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/interaction/0073-gh-rest-api-direct-call.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/interaction/0075-gh-cli-troubleshooting-guide.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/interaction/0078-merge-e2e-synonym-rules.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/interaction/0090-jcc-gh-cli-subcommand.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/interaction/0094-github-verbose-output.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/interaction/0132-jcc-build-deploy-and-gh-troubleshooting.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/interaction/0142-async-permission-confirmation-handler.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/interaction/0195-jcc-first-system-tool-fallback.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/persistence_actor/0025-unified-mailbox-base-named-pipe-host-election.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/persistence_actor/0067-ci-log-structured-drill-down.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/persistence_actor/0068-unified-persistence-pipeline-actor.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/persistence_actor/0074-actor-supervisor-tree.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/persistence_actor/0100-console-actor-serialize-io.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/persistence_actor/0101-file-watcher-unified-actor.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/persistence_actor/0118-actor-sync-handle-no-async.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/persistence_actor/0130-data-structure-vs-business-container-actor-strategy.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/persistence_actor/0144-transcript-jsonl-append-streaming.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/persistence_actor/0166-streaming-transcript-persistence.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/platform_transport/0009-mcp-streamable-http.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/platform_transport/0032-computeruse-win32-pinvoke.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/platform_transport/0033-transport-fallback-chain-priority.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/platform_transport/0035-tool-progressive-exposure.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/platform_transport/0036-defense-in-depth-l1-l10.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/platform_transport/0037-redirect-soft-guidance.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/platform_transport/0084-platform-windows-env-rules.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/platform_transport/0212-case-insensitive-repository-path-policy.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/platform_transport/0239-platform-guard-routing-and-inheritance.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/script_path_validation/0061-shell-timeout-keyword-auto-capture.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/script_path_validation/0062-path-existence-precheck-and-garbled-detection.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/script_path_validation/0095-unified-path-normalizer.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/script_path_validation/0096-shell-path-error-auto-retry.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/script_path_validation/0136-unified-line-number-format-and-range-reader.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0047-unified-danger-level-classification.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0048-subagent-concurrency-unified-config.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0049-disk-root-protection-gui-decoupled.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0050-spawn-stage-concurrency-limit.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0051-fork-concurrency-limit.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0052-asynclock-unified-mutex-file-access.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0060-asynclock-sync-trylock-fireandforget-deadlock.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0122-ringbuffer-spsc-contract-rollback-cow.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0138-mcp-serve-auth-token.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0139-permission-pipeline-path-boundary-shortcircuit.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0155-unified-fire-and-forget-infrastructure.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0161-sandbox-policy-source-and-platform-truth.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0168-cli-tool-central-authorization-and-parameter-policy.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0171-permission-allow-once-execution-ticket.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0196-security-critical-fail-closed.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0200-tcs-runcontinuations-asynchronously.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0216-duration-unit-confirmation-guard.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/security_concurrency/0228-deletion-guard-policy-chain-and-yaml-rules.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/state_machine_serialization/0038-state-machine-flags-guard.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/state_machine_serialization/0039-command-interception-state-machine.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/state_machine_serialization/0040-enterprise-fsm-framework.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/state_machine_serialization/0041-fsm-source-generator.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/state_machine_serialization/0042-json-relaxed-serializer-unification.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/state_machine_serialization/0043-unified-cleanup-functions.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/state_machine_serialization/0044-error-code-convention.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/state_machine_serialization/0045-configureawait-false.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/state_machine_serialization/0133-json-dto-typed-conversion-ban-concat.md
+    kind: ADR
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/state_machine_serialization/0176-guard-config-yaml-migration.md
     kind: ADR
     valid_until: "2027-12-22"
   - path: docs/implemented/design/DSG077-cross-project-governance-portability-ab.md

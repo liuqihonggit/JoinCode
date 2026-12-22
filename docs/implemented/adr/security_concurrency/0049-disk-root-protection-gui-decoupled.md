@@ -1,5 +1,9 @@
 # ADR 0049: 磁盘根保护 GUI 暴露与引擎解耦
 
+> 根因：引擎层已有 4 层磁盘保护（PathSafetyValidator / SearchScopeValidator / DangerousPaths 字典 / DangerousCommandProtectionMiddleware），rm -rf / 等整盘操作即使 Bypass 也拒绝。但这些保护未暴露到 GUI，用户不可见、不可控。
+> 触发条件：涉及「磁盘根保护 GUI 暴露与引擎解耦」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - **状态**: accepted
 - **日期**: 2026-09-30
 - **决策者**: 用户 + AI

@@ -13,7 +13,10 @@
   7. 生产代码不得用 Environment.GetEnvironmentVariable 裸读已登记开关的 env（必须走 JccFeatureFlags / Diag 门面）；
   8. 生产代码不得裸写时长字面量（TimeSpan.From*(数字) / Task.Delay(数字) / CancelAfter(数字)）；
   9. 涉及 FeatureFlagCatalog 的测试不得硬编码 Flags/Thresholds/Parameters 条目总数
-     （新增开关/参数即漂移，改用 NotBeEmpty + 条目属性测试/与 JccFeatureFlag 动态对账，ADR 0235）。
+     （新增开关/参数即漂移，改用 NotBeEmpty + 条目属性测试/与 JccFeatureFlag 动态对账，ADR 0235）；
+ 10. 行为开关必须分级（JCC-A 条例第十三条）：parent 必须指向已登记开关且无环；
+     新增开关必须挂到总开关下（parent）或作为总开关带至少一个子开关，存量单级开关走
+     non_deliverables_tools/jcca/flag-hierarchy-baseline.txt（只减不增，baseline_limit 硬上限）。
 
 零第三方依赖：用极简解析器读取本文件的固定结构（单层 key:value + `- key:` 序列），
 避免 pyyaml 缺失导致门禁静默空转。
@@ -33,6 +36,8 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 CATALOG_DIR = REPO / "resources/config/feature_flags"
 TUI_PARAMS_FILE = REPO / "native_tui/resources/tui_params.yml"
 TUI_SOURCE_ROOT = REPO / "native_tui"
+FLAG_HIERARCHY_BASELINE = REPO / "non_deliverables_tools/jcca/flag-hierarchy-baseline.txt"
+OPTIONAL_FIELDS = {"parent"}
 FEATURE_FLAG_ENUM_FILE = REPO / "modules/abstractions/abstractions_primitives_shared/shared/JccFeatureFlag.cs"
 FEATURE_FLAG_FACADE_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs"
 JCC_ENV_VAR_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/app_data/JccEnvVar.cs"
@@ -113,7 +118,7 @@ def parse_catalog(text: str) -> dict[str, list[dict[str, str]]]:
         # 元素字段
         if item is not None:
             m = re.match(r"^\s{4}([a-z_]+):\s*(.+?)\s*$", line)
-            if m and m.group(1) in REQUIRED_FIELDS:
+            if m and m.group(1) in REQUIRED_FIELDS | OPTIONAL_FIELDS:
                 item[m.group(1)] = m.group(2).strip().strip('"\'')
     if item is not None and current is not None:
         result[current].append(item)
@@ -255,6 +260,72 @@ def verify_flag_contracts(flag_items: list[dict[str, str]]) -> None:
             "生产代码直接用字符串字面量读布尔开关（改走 JccFeatureFlags.*Enabled 或 "
             f"FeatureFlagCatalog.GetBool(JccFeatureFlag.X)）: {literal_offenders[:10]}"
         )
+
+
+def read_flag_hierarchy_baseline() -> tuple[set[str], int]:
+    """读取存量单级开关基线；返回 (key 集合, baseline_limit)。"""
+    if not FLAG_HIERARCHY_BASELINE.is_file():
+        fail(f"缺少存量单级开关基线: {FLAG_HIERARCHY_BASELINE.relative_to(REPO)}")
+    entries: set[str] = set()
+    limit: int | None = None
+    for raw in FLAG_HIERARCHY_BASELINE.read_text(encoding="utf-8").splitlines():
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        m = re.match(r"#\s*baseline_limit:\s*(\d+)", stripped)
+        if m:
+            limit = int(m.group(1))
+            continue
+        if stripped.startswith("#"):
+            continue
+        entries.add(stripped)
+    if limit is None:
+        fail(f"{FLAG_HIERARCHY_BASELINE.relative_to(REPO)} 缺少 '# baseline_limit: N'")
+    return entries, int(limit)
+
+
+def verify_flag_hierarchy(flag_items: list[dict[str, str]]) -> tuple[int, int]:
+    """多级开关门禁（JCC-A 条例第十三条）：parent 合法无环；新增开关必须分级。"""
+    by_key = {item["key"]: item for item in flag_items}
+    problems: list[str] = []
+    for key, item in by_key.items():
+        parent = item.get("parent")
+        if parent is None:
+            continue
+        if parent == key:
+            problems.append(f"{key} 的 parent 不能指向自身")
+        elif parent not in by_key:
+            problems.append(f"{key} 的 parent '{parent}' 不是已登记开关")
+    for key in by_key:
+        seen: set[str] = set()
+        cur = key
+        while cur in by_key and by_key[cur].get("parent"):
+            if cur in seen:
+                problems.append(f"{key} 的 parent 链存在循环")
+                break
+            seen.add(cur)
+            cur = by_key[cur]["parent"]
+    if problems:
+        fail("开关分级非法: " + "; ".join(problems))
+
+    has_child = {item["parent"] for item in flag_items if item.get("parent")}
+    lone = sorted(key for key, item in by_key.items() if not item.get("parent") and key not in has_child)
+    baseline, limit = read_flag_hierarchy_baseline()
+    zombies = sorted(baseline - set(lone))
+    if zombies:
+        problems.append(f"层级基线僵尸（开关已分级，请从基线移除并下调 baseline_limit）: {zombies}")
+    if len(baseline) > limit:
+        problems.append(f"存量单级开关基线 {len(baseline)} 条超过 baseline_limit {limit}（只减不增）")
+    new_lone = sorted(set(lone) - baseline)
+    if new_lone:
+        problems.append(
+            "新增单级孤立开关（JCC-A 第十三条要求多级：用 parent 挂到总开关，或作为总开关带至少一个子开关）: "
+            f"{new_lone}"
+        )
+    if problems:
+        fail("；".join(problems))
+    hierarchy_count = sum(1 for key in by_key if by_key[key].get("parent") or key in has_child)
+    return hierarchy_count, len(lone)
 
 
 def verify_tui_params() -> int:
@@ -523,16 +594,18 @@ def main() -> None:
         fail(f"flags 与 JccFeatureFlag 枚举不一致；缺少={missing}，多出={extra}")
 
     verify_flag_contracts(document["flags"])
+    hierarchy_count, lone_count = verify_flag_hierarchy(document["flags"])
     verify_no_hardcoded_catalog_counts()
     tui_count = verify_tui_params()
     verify_time_literals()
     summary = (
-        f"[OK] 开关目录通过：{len(document['flags'])} 开关 / "
+        f"[OK] 开关目录通过：{len(document['flags'])} 开关（多级 {hierarchy_count} / 单级存量基线 {lone_count}）/ "
         f"{len(document['thresholds'])} 阈值 / {len(document['parameters'])} 参数 / "
         f"{tui_count} TUI 参数（分域 {len(catalog_files)} 文件）"
     )
     if "--json" in sys.argv:
-        print(json.dumps({"ok": True, **{k: len(v) for k, v in document.items()}, "tui_params": tui_count}, ensure_ascii=False))
+        print(json.dumps({"ok": True, **{k: len(v) for k, v in document.items()},
+                          "tui_params": tui_count, "hierarchy": hierarchy_count, "lone_baseline": lone_count}, ensure_ascii=False))
     else:
         print(summary)
 

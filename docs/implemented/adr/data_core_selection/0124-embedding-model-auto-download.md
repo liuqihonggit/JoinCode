@@ -1,5 +1,9 @@
 # 0124. 向量模型缺失自动下载
 
+> 根因：CodeIndexer.TryInitEmbeddingIndex 当前行为：检查 %AppData%/jcc/embedding/model_quantized.onnx + vocab.txt，缺失时静默 return（向量搜索降级为不可用，用户毫无感知）。OnnxEmbeddingClient 构造函数则直接抛 FileNotFoundException。
+> 触发条件：涉及「向量模型缺失自动下载」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted
 - 日期：2026-10-01
 - 决策者：用户 + AI

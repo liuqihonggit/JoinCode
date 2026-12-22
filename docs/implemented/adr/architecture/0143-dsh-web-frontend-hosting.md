@@ -1,5 +1,9 @@
 # 0143 — GUI 托管 DSH 前端并实现宿主 RPC/WS 协议
 
+> 根因：GUI 目标是「UI 全量对齐 DSH（DeepSeek Harness）」，同时保留本项目自有 C# 引擎作为后端。自研 WebUI（modules/apps/gui/webui/ + webview/WebChatFlow + PermissionPromptBroker）每补一个界面都要重写一遍 DSH 的交互细节，且与 DSH 前端的 DOM/行为持续漂移，对齐成本随功能数线性增长。
+> 触发条件：涉及「GUI 托管 DSH 前端并实现宿主 RPC/WS 协议」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted
 - 日期：2026-10-20
 - 取代：修订 [0138](0138-gui-webview2-webui-rendering.md)（自研 WebUI 渲染方案不再是主路径）

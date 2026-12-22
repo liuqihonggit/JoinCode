@@ -1,5 +1,9 @@
 # 0137. 就近原则功能域隔离架构
 
+> 根因：当前项目采用七层架构（gen/lib/kit/server/llm/app/test），文档集中在 docs/ 下。用户提出就近原则需求。
+> 触发条件：涉及「就近原则功能域隔离架构」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 🔗 **关联**: [0103](../architecture/0103-folder-restructure-semantic-grouping-flat.md)（扁平化重组）、0081（历史文档，已不存在于仓库）（七层 slnx）、[0134](../engineering_ci_test/0134-layered-ci-nuget-decouple-incremental.md)（分层 CI NuGet 解耦）
 > 📋 **执行计划**: [DSG040](../../../proposed/design/DSG040-colocation-module-isolation-plan.md)

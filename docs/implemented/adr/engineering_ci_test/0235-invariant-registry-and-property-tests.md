@@ -1,5 +1,9 @@
 # 0235. 不变量登记册与轻量属性测试契约
 
+> 根因：先纠正一个名字陷阱：ADR 0028《InvariantGlobalization 渐进式双语策略》中的 "Invariant" 指 .NET 的 InvariantGlobalization=true（剥离 ICU 数据），与「代码不变量 / 系统不变量」无关。搜索 "invariant" 命中它属于误报，不得作为本决策的依据。
+> 触发条件：涉及「不变量登记册与轻量属性测试契约」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 🔗 **关联**：[0194](0194-test-only-key-points-policy.md)（测试只守关键点）、[0233](0233-blocking-must-guide.md)（拦截即引导）、[0161](../../../proposed/adr/engineering_ci_test/0161-architecture-contract-analyzer-and-gate.md)（架构契约，仍 proposed）、[0028](0028-invariant-globalization.md)（**名字歧义，见 §1**）
 > 📌 **落地来源**：Lauren Tan（@poteto）四条提示词第③条「每个 bug 变成属性测试」、第④条「找出隐式不变量，形式化证明或找反例」
 > 📅 **日期**：2026-12-21

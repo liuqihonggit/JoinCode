@@ -85,6 +85,30 @@ public class UserPromptKeywordAnalyzerTests {
     }
 
     [Fact]
+    public void AnalyzeInput_GovernancePortability_ReturnsGovernancePortability() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("把这些规范治理移植到别人的项目");
+
+        result.Type.Should().Be(UserPromptKeywordType.GovernancePortability);
+        result.HasPromptInjection.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnalyzeInput_SwitchBinary_ReturnsBinarySwitchAcceptance() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("做开关二值验证");
+
+        result.Type.Should().Be(UserPromptKeywordType.BinarySwitchAcceptance);
+        result.HasPromptInjection.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnalyzeInput_IntentGoal_ReturnsIntentGoalWish() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("识别意图再定目标");
+
+        result.Type.Should().Be(UserPromptKeywordType.IntentGoalWish);
+        result.HasPromptInjection.Should().BeTrue();
+    }
+
+    [Fact]
     public void AnalyzeInput_Replace_ReturnsReplacementMethodology() {
         var result = UserPromptKeywordAnalyzer.AnalyzeInput("替换所有的旧方法名");
 
@@ -148,6 +172,14 @@ public class UserPromptKeywordAnalyzerTests {
     [Fact]
     public void AnalyzeInput_NoMatch_ReturnsNone() {
         var result = UserPromptKeywordAnalyzer.AnalyzeInput("今天天气怎么样");
+
+        result.Type.Should().Be(UserPromptKeywordType.None);
+        result.HasPromptInjection.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AnalyzeInput_Hello_ReturnsNone() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("你好");
 
         result.Type.Should().Be(UserPromptKeywordType.None);
         result.HasPromptInjection.Should().BeFalse();

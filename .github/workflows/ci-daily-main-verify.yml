@@ -134,9 +134,9 @@ jobs:
               NON_DOCS=false
               echo "📄 基线 ${PREV:0:12} → 当前 ${CURRENT:0:12}：纯文档改动，跳过内部重步骤"
             fi
-            if echo "$FILES" | grep -qE '(^|/)modules/([^/]+/)?README\.md$'; then
+            if echo "$FILES" | grep -qE '(^|/)modules/([^/]+/)?README\.md$|^docs/implemented/(adr|design)/.*\.md$'; then
               ARCH_DOCS=true
-              echo "🏛 模块文档改动，architecture 不跳过重步骤"
+              echo "🏛 模块文档/规范文书改动，architecture 不跳过重步骤"
             fi
             if echo "$FILES" | grep -qE '(^|/)[^/]*(interfaces|models)[^/]*/|(^|/)Directory\.Build\.(props|targets)$'; then
               CONTRACT=true

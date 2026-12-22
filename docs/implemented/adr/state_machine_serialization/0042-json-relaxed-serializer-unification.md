@@ -1,5 +1,9 @@
 # 0042. JSON 序列化统一收口 — RelaxedJsonSerializer 单一入口
 
+> 根因：项目有 94 个 JsonSerializerContext 派生类分散在七层架构中，JSON 序列化存在三个问题。
+> 触发条件：涉及「JSON 序列化统一收口 — RelaxedJsonSerializer 单一入口」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

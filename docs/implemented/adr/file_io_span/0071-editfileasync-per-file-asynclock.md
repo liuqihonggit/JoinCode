@@ -1,5 +1,9 @@
 # 0071. IFileSystem.EditFileAsync 原子编辑接口 — per-file AsyncLock 串行化
 
+> 根因：FileEditLogic、ApplyPatchLogic、ThrottledFileService、ConfigLoader、HookConfigurationManager、LoginCommand、McpServerConfigStore 等上层服务采用 Read→改→Write 模式编辑文件：1. ReadAllTextAsync 读文件内容2. 内存中修改3. WriteAllTextAsync 写回。
+> 触发条件：涉及「IFileSystem.EditFileAsync 原子编辑接口 — per-file AsyncLock 串行化」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

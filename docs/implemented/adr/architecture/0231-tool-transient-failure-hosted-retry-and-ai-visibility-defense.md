@@ -1,5 +1,9 @@
 # 0231. 工具瞬态失败由托管层重试与 AI 可见面纵深防御
 
+> 根因：RunAsync 改为 attempt 循环：只有终态（成功或耗尽重试）才完成 Completion；退避期间任务保持 Running、快照暴露 LastRetryError / NextRetryAt、心跳随 MarkRetry 刷新（看门狗不误判卡死）。前台仍只做50ms 短捕获窗口或 bounded 预算等待，故重试不会卡前台。
+> 触发条件：涉及「工具瞬态失败由托管层重试与 AI 可见面纵深防御」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-20 实现，DSG066 / TASK323；已随 PR #1121 squash 合入 main `54f1d1cb5`；验收表中的施工期短哈希为 squash 前本地提交）
 - 日期：2026-12-20
 - 上游：[ADR 0173](../../component_strategy/0173-tool-execution-semantics.md)、[ADR 0220](../../component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)、[ADR 0221](0221-all-background-admission-and-bounded-wait-hook.md)、[ADR 0225](0225-tool-task-watchdog-evidence-probes-recovery-and-escalation-ticket.md)、[DSG066](../../../proposed/design/DSG066-工具瞬态失败托管重试与AI可见面纵深防御.md)

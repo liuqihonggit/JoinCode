@@ -1,5 +1,9 @@
 # 0119. SwissTable 高性能可变哈希表 — 开放寻址 + SIMD 批量探测
 
+> 根因：项目已有三种哈希表方案：- HAMT（ImmutableHamT）— 不可变持久化，CAS 无锁场景最优- FrozenDictionary — 构造一次后只读，完美 hash O(1) 无碰撞- BCL Dictionary — 可变哈希表，分离 entries/buckets 数组，有额外间接。
+> 触发条件：涉及「SwissTable 高性能可变哈希表 — 开放寻址 + SIMD 批量探测」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

@@ -1,5 +1,9 @@
 # 0045. ConfigureAwait(false) 强制规范
 
+> 根因：.NET 异步代码中 await 默认捕获同步上下文（SynchronizationContext），在库代码中会导致不必要的上下文切换和潜在死锁。项目中有 5003 处 ConfigureAwait(false) 调用，但仍有部分遗漏。
+> 触发条件：涉及「ConfigureAwait(false) 强制规范」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

@@ -1,5 +1,9 @@
 # 0052. AsyncLock 统一互斥锁 + 文件读写可剥离架构
 
+> 根因：1. AsyncLock 已存在但仅是 SemaphoreSlim 包装：- foundation/AsyncLock/src/AsyncLock.
+> 触发条件：涉及「AsyncLock 统一互斥锁 + 文件读写可剥离架构」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > ⚠️ **部分内容已被 [0060](0060-asynclock-sync-trylock-fireandforget-deadlock.md) 取代** — 决策2(LockAsync/Lock API)和决策7(重入检测)已由 0060 更新;决策1/3/4/6 和决策7的LockRegistry诊断层仍有效

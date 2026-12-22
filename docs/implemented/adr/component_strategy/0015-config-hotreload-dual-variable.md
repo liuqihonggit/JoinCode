@@ -1,5 +1,9 @@
 # 0015. 配置热重载双变量切换
 
+> 根因：IConfigChangeNotifier + SettingsChangeApplier 管道已监控 settings.json 变更，但只更新部分字段（EffortLevel、Hook 缓存、Permission 缓存），不重建 WorkflowConfig。直接修改活跃配置会有并发风险。
+> 触发条件：涉及「配置热重载双变量切换」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

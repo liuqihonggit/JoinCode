@@ -1,5 +1,9 @@
 # 0074. Actor 监督树 — Router/Gateway/Supervisor/PersistentMailbox 四层扩展
 
+> 根因：现有 ActorBase<TCommand>（foundation/AsyncLock/src/ActorBase.cs）是生产级单消费者 Actor 实现，已有 StreamingToolExecutorActor、McpRequestRegistryActor 两个落地用例。但缺少四个架构编排能力。
+> 触发条件：涉及「Actor 监督树 — Router/Gateway/Supervisor/PersistentMailbox 四层扩展」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

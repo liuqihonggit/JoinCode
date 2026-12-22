@@ -1,5 +1,9 @@
 # 0228. 删除保护零件化：YAML 规则、闸门策略链、状态机白名单与纵深同步
 
+> 根因：看门狗治理（ADR 0227 D6）落地后，其方法论是：证据/策略拆为可替换零件 → YAML 管装配 → 显式顺序链式执行 → 状态机只守迁移不变量 → 异常与缺件 fail-closed → 单一数据源。本轮对删除保护全链路（delete_path / file_delete / shell 确认链 / hard gate / path policy / PowerShell guard / supervisor / 软删隔离区 / DeletionJob）做了审计，结论如下。
+> 触发条件：涉及「删除保护零件化：YAML 规则、闸门策略链、状态机白名单与纵深同步」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-19 实现；逐项 YAML 真机验收见 TASK312 §5；事件化状态机与可重复真机探针见 TASK316）
 - 日期：2026-12-19
 - 上游：[ADR 0211](../../../proposed/adr/security_concurrency/0211-deletion-size-facts-defense-in-depth.md)、[ADR 0213](../../../proposed/adr/security_concurrency/0213-execution-tool-registry-and-feature-flag-yaml.md)、[ADR 0214](../../../proposed/adr/security_concurrency/0214-deletion-supervisor-ai-review.md)、[ADR 0215](../../../proposed/adr/architecture/0215-state-machine-backtrack-cancel-resume.md)、[ADR 0227](../architecture/0227-session-level-watchdog-monitor-and-proactive-wake.md)

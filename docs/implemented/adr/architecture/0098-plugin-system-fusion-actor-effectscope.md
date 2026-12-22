@@ -1,5 +1,9 @@
 # 0098. 插件系统融合:Actor 串行 + EffectScope + 弱引用事件
 
+> 根因：项目已有一套 Cordis 风格插件系统（PluginManager + WorkflowPluginHost + PluginContext + PluginFiber + ResourceReferenceGraph），采用"撤销链 + 引用计数 + 心跳检测 + ConcurrentDictionary+AsyncLock"路线。
+> 触发条件：涉及「插件系统融合:Actor 串行 + EffectScope + 弱引用事件」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > ⚠️ **AOT技术限制** (2026-09-15) — 动态插件运行时仅支持已编译程序集加载，不支持源码求值（Roslyn编译器不兼容NativeAOT）
 >
 > 🔁 **弱事件部分已被 [ADR 0219](../../../proposed/adr/architecture/0219-event-subscription-tokenization.md) 取代（2026-12-18）** — `WeakEventBroker` / `PluginContext.WeakSubscribe` 已归档，插件事件订阅改用 `IDisposable` 订阅凭证；本 ADR 其余决策（Actor / EffectScope / ALC 等）仍然有效。

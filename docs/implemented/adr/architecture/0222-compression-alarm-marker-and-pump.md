@@ -1,5 +1,9 @@
 # 0222. 压缩标记与间隔泵送闹钟
 
+> 根因：入口：感知事件进入 PerceptionSession.Consume。出口：标记仍在 → 静默；标记被遗忘 → 间隔重复泵入。提醒文本本身可以被压缩遗忘，标记就是“条件还在”的凭据。
+> 触发条件：涉及「压缩标记与间隔泵送闹钟」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-18 实现，TASK305）
 - 日期：2026-12-18
 - 上游：[ADR 0217](0217-react-loop-perception-state.md)（感知间隔泵送）、[ADR 0220](../../component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)、[ADR 0221](0221-all-background-admission-and-bounded-wait-hook.md)

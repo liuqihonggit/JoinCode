@@ -1,5 +1,9 @@
 # 0095. 统一路径归一化工具 PathNormalizer
 
+> 根因：全项目散落 4+ 个私有 NormalizePath 实现,行为不一致(Trim/TrimEnd 尾分隔符/try-catch/分隔符处理各异):- FileWriter.NormalizePath:绝对/相对区分 + GetFullPath,不 TrimEnd 尾分隔符- ThrottledFileService.NormalizePath:空检查 + GetFullPath,不 TrimEnd- WorktreeLifecycleGuard.
+> 触发条件：涉及「统一路径归一化工具 PathNormalizer」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

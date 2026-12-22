@@ -1,5 +1,9 @@
 # ADR 0150: bridge_serve NDJSON 协议可靠性保障
 
+> 根因：bridge_serve NDJSON 协议（ADR 0141 CLI 版）是 jcc bridge_serve 子命令的 stdio 通信协议：- 请求（stdin）：submit / interrupt / set_permission_mode / stop_task / quit- 事件（stdout）：session_info / turn_started / thinking_* / tool_call / tool_result / assistant_message / turn_completed…
+> 触发条件：涉及「bridge_serve NDJSON 协议可靠性保障」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 状态: accepted（2026-10-26 落地验证：22 单测绿 — seq/ackSeq 关联 + 幂等 submit + 回合失败发 turn_completed）

@@ -1,5 +1,9 @@
 # ADR 0155: NDJSON 输出格式对齐基准 ClaudeCode stream-json
 
+> 根因：C# 侧 NDJSON 输出曾采用扁平事件流（13 种独立事件类型：text/thinking/tool_start/tool_end/...），现已改为嵌套消息流（assistant/user 消息内嵌 content blocks），与基准 ClaudeCode stream-json 格式对齐。
+> 触发条件：涉及「NDJSON 输出格式对齐基准 ClaudeCode stream-json」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 ## 状态
 
 accepted — 已实现

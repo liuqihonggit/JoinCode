@@ -1,5 +1,9 @@
 # ADR 0181 — 手写 DI 的保留边界：清单只声明类型装配
 
+> 根因：ADR 0180 把「实现类型 → 服务类型 + 生命周期 + 场景」收进 resources/composition/services/*.yaml，[Register] 特性已清零。交接文档记录剩余 153 处 services.Add*（Scan-ManualServiceRegistrations.py --json 口径），并要求在扩展清单表达力（如 factory: / instance:）与保留手写之间做决策。本 ADR 给出逐行复核后的边界。
+> 触发条件：涉及「手写 DI 的保留边界：清单只声明类型装配」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-04 落地：6 处迁移 + 5 处口径修正，台账 153 → 142，`Run-Acceptance` PASS=42 FAIL=0）
   · **D1 被 [0182](0182-yaml-assembly-factory-instance.md) 取代**（扩展 `factory:` / `instance:`，YAML 声明组装、C# 只做零件）；D2–D5 继续有效
 - 日期：2026-12-04

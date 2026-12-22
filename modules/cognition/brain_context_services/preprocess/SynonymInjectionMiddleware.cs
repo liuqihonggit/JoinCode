@@ -28,7 +28,8 @@ public sealed partial class SynonymInjectionMiddleware : ServiceEntity, IAnalyze
 
     /// <inheritdoc/>
     public async Task InvokeAsync(PreprocessContext context, MiddlewareDelegate<PreprocessContext> next, CancellationToken ct) {
-        var allMatches = SynonymAnalyzer.Analyze(context.Message, _synonymMap);
+        var userInput = SendReminderInjector.StripSystemReminderBlocks(context.Message);
+        var allMatches = SynonymAnalyzer.Analyze(userInput, _synonymMap);
         var synonymMatches = allMatches
             .Where(m => CooldownService.ShouldTrigger($"synonym-{m.MatchedKey}"))
             .ToList();

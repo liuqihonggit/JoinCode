@@ -11,6 +11,9 @@ sections:
   - system_reminders
   - coding_philosophy
   - state_machine_design
+  - governance_portability
+  - binary_switch_acceptance
+  - intent_goal_wish
   - hooks
   - coding_config
   - context_compression

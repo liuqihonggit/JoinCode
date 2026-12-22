@@ -1,5 +1,9 @@
 # ADR 0149: jcc 默认 TUI 宿主 — 吞并 NativeTui.Host + 删 CLI REPL
 
+> 根因：ADR 0143（2026-10-20 accepted）确立"多宿主平等"架构：jcc.exe（CLI）+ NativeTui.Host.exe（TUI）+ NativeGui.Host.exe（GUI）三个 Exe 平等引用 JoinCode.Engine。当时明确放弃 ADR 0142 方案 C（jcc 内嵌 --tui），理由是"用户意图是多宿主平等共享协议层，非单宿主内嵌"。
+> 触发条件：涉及「jcc 默认 TUI 宿主 — 吞并 NativeTui.Host + 删 CLI REPL」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted
 - 日期：2026-10-25
 - 实施完成：2026-10-25（NativeTui.Host 改 Library + jcc 引用 + 入口分流 + CLI REPL 死代码移除；管道验证 TUI 分流生效 + 140 NativeTui.Host.Tests + 31 SessionCommand 测试全过）

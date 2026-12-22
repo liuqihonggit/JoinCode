@@ -1,5 +1,9 @@
 # 0036. 纵深防御 L1-L10
 
+> 根因：MCP 传输层面临多种故障：网络中断、服务端崩溃、沙箱拦截、OS 限制、DNS 故障等。单层防护不足以覆盖所有故障模式，需纵深防御。
+> 触发条件：涉及「纵深防御 L1-L10」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
@@ -19,7 +23,7 @@ MCP 传输层面临多种故障：网络中断、服务端崩溃、沙箱拦截�
 
 **关键约束**：L1 健康检查不能只做 TCP 端口检查，必须检测沙箱/OS 拦截，否则误判服务可用。
 
-定位文件：`docs/implemented/design/DSG013-UnifiedResilienceArchitecture.md`
+定位文件：`docs/archived/design/DSG013-UnifiedResilienceArchitecture.md`
 
 ## 替代方案
 

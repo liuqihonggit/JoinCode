@@ -26,12 +26,12 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 216 / design 10 / refactor 8 / task 195 / fix 13） | **活跃维护**：路径/符号/默认值/链接持续同步 |
-| [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 2 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 217 / design 2 / refactor 8 / task 198 / fix 14） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 11 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
 | [`proposed/`](proposed/) | 提议中、待讨论（adr 21 / design 39 / task 152） | **待转化**：讨论后转 implemented 或 rejected |
-
-> 上列计数为 2026-12-22 实测值。文档数量随每次 PR 变化，以 `find docs/<状态>/<类型> -name '*.md' | wc -l` 为准；新增文书须同步更新本表与下方目录地图（条例第三十七条「避免陈旧」的直接要求）。
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
+
+> 上列计数为 2026-12-22 实测值。文档数量随每次 PR 变化，以 `find docs/<状态>/<类型> -name '*.md' | wc -l` 为准；新增文书须同步更新本表与下方目录地图（条例第三十七条「避免陈旧」的直接要求），`Verify-DocMetadata.py --check-index` 会机械对账。
 
 状态转换：
 
@@ -70,13 +70,13 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 ---
 
-## ADR 目录地图（implemented/adr，14 个主题，216 个）
+## ADR 目录地图（implemented/adr，14 个主题，217 个）
 
 > 数量以目录实测为准；新增 ADR 后请同步本表钩子。
 
 | 目录 | 数量 | 主题 | 何时读 | 代表 ADR |
 |------|------|------|--------|----------|
-| [`architecture/`](implemented/adr/architecture/) | 54 | 总体架构、设计理念、宿主、TUI/GUI、Agent Hub、轮次闸门、项目风格总条例、跨项目移植 | 动宿主/进程模型/前后端协议/组织与验证理念/规则可移植性 | 0008 归档不删除 · 0137 就近隔离 · 0143 DSH 前端托管 · 0149 默认 TUI 宿主 · 0155 AgentHub · 0164 轮次闸门 · 0193 文档治理 · 0197 内置供应商预设 · 0198 后台现状投影 · 0199 设计理念 · 0201 真实用户体验 · 0217 ReAct 感知状态 · 0241 JCC-A 条例 · 0242 跨项目移植 |
+| [`architecture/`](implemented/adr/architecture/) | 55 | 总体架构、设计理念、宿主、TUI/GUI、Agent Hub、轮次闸门、项目风格总条例、跨项目移植、规则位阶与弹性 | 动宿主/进程模型/前后端协议/组织与验证理念/规则可移植性/冲突解释 | 0008 归档不删除 · 0137 就近隔离 · 0143 DSH 前端托管 · 0149 默认 TUI 宿主 · 0155 AgentHub · 0164 轮次闸门 · 0193 文档治理 · 0197 内置供应商预设 · 0198 后台现状投影 · 0199 设计理念 · 0201 真实用户体验 · 0217 ReAct 感知状态 · 0241 JCC-A 条例 · 0242 跨项目移植 · 0243 位阶与二值验收 |
 | [`cli_jcc/`](implemented/adr/cli_jcc/) | 5 | jcc CLI 参数、搜索、工具暴露、NDJSON 输出 | 动命令行入口/参数解析/输出格式 | 0069 参数重构 · 0070 rg 引擎 · 0155 NDJSON 对齐 · 0157 工具节点 CLI |
 | [`component_strategy/`](implemented/adr/component_strategy/) | 26 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 · 0202 声明式组织推广 |
 | [`context_prompt/`](implemented/adr/context_prompt/) | 6 | 上下文压缩、提示词、循环检测、缓存 | 动提示词/上下文窗口/注入 | 0053 分层压缩 · 0054 循环干预 · 0156 窗口预防 · 0169 注入透明化 |
@@ -114,7 +114,9 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | 写任何代码 / 项目风格总规范（分层、YAML、状态机、防御、废锁、真机验收） | **architecture/0241（JCC-A 条例）**；`resources/jcca/regulation.yaml` |
 | 理解设计理念 / 决定代码怎么组织与验证 | architecture/0199；component_strategy/0180；engineering_ci_test/0186、0194 |
 | 写规范文书 / 三要素与有效期 / 规则是否适用 | **architecture/0241 第十章（37~41 条）**；`resources/jcca/doc_metadata.yaml`；architecture/0242 §2 |
-| 推广治理到别的项目 / 方向不明的取证 / 质问派发者 | architecture/0242（先探测再分析、三层规则、提示词骨架）；design/DSG077（AB 实验设计） |
+| 改条例 / 规则冲突 / 规则位阶 / 要求分层分批 | **architecture/0241 第十一章（42~43 条）**；architecture/0243（位阶、有限原则、分批验证细则） |
+| 开关 / 真机二值验收 / 截图与键鼠回放 | **architecture/0241 第十三条、第二十五条**；architecture/0243 D2；`resources/prompts/sections/rules/binary_switch_acceptance.yml` |
+| 推广治理到别的项目 / 方向不明的取证 / 质问派发者 | architecture/0242（先探测再分析、三层规则）；architecture/0243 D4（短提示 `governance_portability` 关键词触发）；design/DSG077（AB 实验设计） |
 | 设计 AB / AAB / 消融实验 | **design/DSG077**（实验设计体例样板）；architecture/0241 第二十八条；不要写进 task |
 | 真实用户走查 / 体验问题排序与复验 | architecture/0201；engineering_ci_test/0080、0185、0194 |
 

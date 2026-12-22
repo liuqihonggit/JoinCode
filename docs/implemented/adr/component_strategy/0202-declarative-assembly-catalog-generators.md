@@ -1,5 +1,9 @@
 # 0202. 声明式组织推广：节点实例清单 / 插件目录 / 管道顺序由生成器展开
 
+> 根因：0199 D1 已把「服务装配 → YAML、代码只留零件」立为默认。但全仓仍有三种组织关系副本散在 C#。
+> 触发条件：涉及「声明式组织推广：节点实例清单 / 插件目录 / 管道顺序由生成器展开」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-11 落地：三批重构，编译 + 门禁 + 真机验收通过）
 - 日期：2026-12-11
 - 关联：[0199](../architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)（设计理念 D1：代码是零件，YAML 是默认组织手段）· [0180](0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）· [0182](0182-yaml-assembly-factory-instance.md)（YAML 声明组装）· [0183](0183-factory-method-parameters-from-di.md)（工厂参数由 DI 解析）

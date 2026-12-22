@@ -82,4 +82,18 @@ public class SendReminderInjectorTests {
             SendReminderInjector.ResetForTest();
         }
     }
+
+    [Fact]
+    public void StripSystemReminderBlocks_AppendedReminder_ReturnsOriginalUserText() {
+        var sut = CreateSut(TimeSpan.FromMinutes(10));
+        var appended = sut.Append("你好");
+
+        appended.Should().Contain("诉求").And.Contain("<system-reminder>");
+        SendReminderInjector.StripSystemReminderBlocks(appended).Should().Be("你好");
+    }
+
+    [Fact]
+    public void StripSystemReminderBlocks_PlainText_ReturnsUnchanged() {
+        SendReminderInjector.StripSystemReminderBlocks("检查分层设计").Should().Be("检查分层设计");
+    }
 }

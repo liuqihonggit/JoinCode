@@ -1,5 +1,9 @@
 # ADR 0180 — 服务装配清单以 YAML 为唯一真相（删除 `[Register]` 特性）
 
+> 根因：节点侧（middleware/guard/provider/role/capability）已完成「绑定表在 resources/composition/nodes/*.yaml、代码由 NodeBindingGenerator 生成」，200 条手写 yield return F(...) 已清零（factorySources.handwritten = 0）。
+> 触发条件：涉及「服务装配清单以 YAML 为唯一真相（删除 [Register] 特性）」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-04 落地：953 处特性清零，`Build-AllDomains` 全通过，`Run-Acceptance` PASS=43 FAIL=0）
 - 日期：2026-12-04
 - 关联：[0178](../../../proposed/adr/component_strategy/0178-parts-catalog-and-yaml-single-composition.md)（零件目录与 YAML 单一装配）· [0179](0179-service-partid-single-source.md)（服务 partId 单一规则）· [0199](../architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)（设计理念 D1：代码是零件，YAML 默认装配）

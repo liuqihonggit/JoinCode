@@ -1,5 +1,9 @@
 # 0068. 统一持久化管道（Actor 模型）
 
+> 根因：MCP 工具的 6 个状态型分类（code_index/memory/permission/task/notebook/structured_output）各自维护内存状态，跨进程不共享。jcc mcp_call 每次是新进程，状态在进程退出后丢失。
+> 触发条件：涉及「统一持久化管道（Actor 模型）」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

@@ -2,7 +2,7 @@ namespace CliNodes.Tests;
 
 /// <summary>
 /// DSG068 权限三档数据契约 —— tool_permissions.yaml 是唯一真相源：
-/// 全覆盖 480 个二级 id、三档两两不交、ctl 必须等于锁定的 46 个控制面工具。
+/// 全覆盖 483 个二级 id、三档两两不交、ctl 必须等于锁定的 46 个控制面工具。
 /// </summary>
 public sealed class ToolPermissionsContractTests {
     private static readonly string[] ExpectedCtl = [
@@ -29,7 +29,7 @@ public sealed class ToolPermissionsContractTests {
         var actual = manifest.Allow.Concat(manifest.Ask).Concat(manifest.Ctl).ToList();
         var actualSet = actual.ToHashSet(StringComparer.Ordinal);
 
-        Assert.Equal(480, manifest.Count);
+        Assert.Equal(483, manifest.Count);
         Assert.Equal(expected.Count, actualSet.Count);
         Assert.True(expected.SetEquals(actualSet), "权限清单与二级工具清单不一致（漏登或多余）");
         Assert.Equal(actualSet.Count, actual.Count);
@@ -37,14 +37,14 @@ public sealed class ToolPermissionsContractTests {
 
     [Fact]
     public void Bands_ArePairwiseDisjoint_AndCountsLocked() {
-        // 分布锁死：allow 194 / ask 240 / ctl 46；任一档位数量变化都必须改文档与测试。
+        // 分布锁死：allow 194 / ask 243 / ctl 46；任一档位数量变化都必须改文档与测试。
         var manifest = ToolPermissionsManifest.LoadDefault();
         var allow = manifest.Allow.ToHashSet(StringComparer.Ordinal);
         var ask = manifest.Ask.ToHashSet(StringComparer.Ordinal);
         var ctl = manifest.Ctl.ToHashSet(StringComparer.Ordinal);
 
         Assert.Equal(194, manifest.Allow.Count);
-        Assert.Equal(240, manifest.Ask.Count);
+        Assert.Equal(243, manifest.Ask.Count);
         Assert.Equal(46, manifest.Ctl.Count);
         Assert.Empty(allow.Intersect(ask));
         Assert.Empty(allow.Intersect(ctl));
@@ -130,7 +130,7 @@ public sealed class ToolPermissionsContractTests {
                 current = null;
             }
         }
-        Assert.Equal(240, found.Count);
+        Assert.Equal(243, found.Count);
         Assert.True(ask.SetEquals(found), "policies/*.yaml 的 effect: ask 集合与 tool_permissions.yaml 的 ask 档不一致");
     }
 }

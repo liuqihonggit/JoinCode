@@ -1705,6 +1705,11 @@ tools:
     tier: secondary
     mode: local
     summary: "获取最近N步桌面操作历史记录"
+  - id: hold_key
+    group: media
+    tier: secondary
+    mode: local
+    summary: "长按按键指定时长后松开（对齐 Claude hold_key）"
   - id: image_describe
     group: media
     tier: secondary
@@ -1850,6 +1855,11 @@ tools:
     tier: secondary
     mode: local
     summary: "截取屏幕/窗口/区域，返回 base64 PNG"
+  - id: scroll
+    group: media
+    tier: secondary
+    mode: local
+    summary: "在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount；对齐 Claude scroll）"
   - id: show_desktop_overlay
     group: media
     tier: secondary
@@ -1890,6 +1900,11 @@ tools:
     tier: secondary
     mode: local
     summary: "提取多帧中跨帧稳定的区域轮廓。帧差粗筛:像素差异<threshold视为稳定。返回稳定区域掩码图base64"
+  - id: triple_click
+    group: media
+    tier: secondary
+    mode: local
+    summary: "在指定坐标执行左键三击（对齐 Claude triple_click 独立成员）"
   - id: type_text
     group: media
     tier: secondary

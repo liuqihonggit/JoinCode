@@ -16,7 +16,12 @@ internal static class NativeConstants {
     public const uint MOUSEEVENTF_RIGHTUP = 0x0010;
     public const uint MOUSEEVENTF_MIDDLEDOWN = 0x0020;
     public const uint MOUSEEVENTF_MIDDLEUP = 0x0040;
+    public const uint MOUSEEVENTF_WHEEL = 0x0800;
+    public const uint MOUSEEVENTF_HWHEEL = 0x1000;
     public const uint MOUSEEVENTF_ABSOLUTE = 0x8000;
+
+    // 滚轮增量：一格 = WHEEL_DELTA(120)，正向为向上/向右，负向为向下/向左
+    public const int WHEEL_DELTA = 120;
 
     // KEYEVENTF 标志
     public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
@@ -42,6 +47,15 @@ internal static class NativeConstants {
     // GetSystemMetrics 索引
     public const int SM_CXSCREEN = 0;
     public const int SM_CYSCREEN = 1;
+    public const int SM_XVIRTUALSCREEN = 76;
+    public const int SM_YVIRTUALSCREEN = 77;
+    public const int SM_CXVIRTUALSCREEN = 78;
+    public const int SM_CYVIRTUALSCREEN = 79;
+
+    // DPI 感知 — SetProcessDpiAwarenessContext 的预定义上下文（负值指针，Win10 1703+）
+    public static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new(-4);
+    // SetProcessDpiAwareness 的级别（Win8.1 shcore）
+    public const int PROCESS_PER_MONITOR_DPI_AWARE = 2;
 
     // GetDIBits 颜色格式
     public const uint DIB_RGB_COLORS = 0;

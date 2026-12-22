@@ -32,7 +32,7 @@ public sealed class DesktopSceneClickToolHandlers {
         [McpToolParameter("X 坐标", Required = true)] int x,
         [McpToolParameter("Y 坐标", Required = true)] int y,
         CancellationToken cancellationToken = default) {
-        var op = await _inputService.ClickAsync(x, y, MouseAction.Click, cancellationToken).ConfigureAwait(false);
+        var op = await _inputService.ClickAsync(x, y, MouseAction.Click, KeyModifier.None, cancellationToken).ConfigureAwait(false);
 
         var state = await _stateStore.LoadAsync(sceneId, cancellationToken).ConfigureAwait(false);
         if (state is not null) {

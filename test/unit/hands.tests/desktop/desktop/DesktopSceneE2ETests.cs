@@ -5,6 +5,7 @@
 /// 标记 Integration 类别，CI 跳过，本地真实桌面运行
 /// </summary>
 [Trait("Category", "Integration")]
+[Collection("RealDesktop")]
 public sealed class DesktopSceneE2ETests {
     /// <summary>AC-07: 真实调 desktop_look 截图建网格，验证截图非空 + 尺寸正确 + 状态文件生成</summary>
     [Fact]

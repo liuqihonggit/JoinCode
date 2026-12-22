@@ -15,7 +15,7 @@ public sealed record ToolSearchEntry(
 public sealed record ToolGroupSummary(string Group, int Count);
 
 /// <summary>
-/// 统一工具搜索目录 — 将内嵌的 657 工具目录（base.yaml + 13 个 CLI 组）与运行时
+/// 统一工具搜索目录 — 将内嵌的 660 工具目录（base.yaml + 13 个 CLI 组）与运行时
 /// MCP 注册表里的额外工具（远程 MCP 等）合并成一份可搜索列表。
 /// <para>三者（tool_search / mcp_search / jcc tool find）共用该数据源，避免数量、名称、分组漂移。</para>
 /// </summary>

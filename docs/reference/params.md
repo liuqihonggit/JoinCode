@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **32** / 阈值 **6** / 参数 **1185** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **35** / 阈值 **6** / 参数 **1187** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -13,7 +13,7 @@
 | `abstractions` | 306 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 87 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
-| `cognition` | 207 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
+| `cognition` | 208 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 68 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 63 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
@@ -23,7 +23,7 @@
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
 | `storage` | 57 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
-| `tools` | 90 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
+| `tools` | 91 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
 
@@ -61,6 +61,9 @@
 | `ToolTrace` | true | `JCC_TOOL_TRACE` | 工具执行结构化 trace（JSONL + jcc trace 摘要，默认脱敏截断；关闭不写新记录，DSG071） |
 | `EnvironmentInbox` | true | `JCC_ENVIRONMENT_INBOX` | 环境事件惰性收件箱（记录 git HEAD/分支等变化，jcc inbox 按需读摘要；关闭不记录，DSG071） |
 | `BotPersonality` | true | `JCC_BOT_PERSONALITY` | Bot 首次提示词追加 personality 偏好段（喜欢/不喜欢；关闭忽略 YAML 字段，DSG071） |
+| `ComputerUseExtended` | true | `JCC_COMPUTER_USE_EXTENDED` | Computer Use 扩展动作总开关（scroll/hold_key/clipboard/select_text/mouse_input；关闭回退为不暴露新工具，TASK343） |
+| `CoordinateVerify` | true | `JCC_COORDINATE_VERIFY` | 光标落点回读校验（SetCursorPos→GetCursorPos 比对；关闭跳过校验，TASK343） |
+| `MouseInputExtended` | true | `JCC_MOUSE_INPUT_EXTENDED` | 鼠标输入增强（点击/拖拽带修饰键、x/y 省略=当前光标、按下/松开在当前光标；关闭拒绝修饰键且坐标必填，TASK345） |
 
 ## 安全阈值（thresholds）
 
@@ -554,7 +557,7 @@
 | `V2ReplBridgeTransport.EventJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS` | 桥 v2 事件上传抖动范围（毫秒） |
 | `V2ReplBridgeTransport.EventMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE` | 桥 v2 事件上传最大队列深度 |
 
-### cognition（207）
+### cognition（208）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -597,6 +600,7 @@
 | `DToTStateMachine.MaxSteps` | 64 | `JCC_PARAM_DTO_TSTATE_MACHINE_MAX_STEPS` | MaxSteps（cognition） |
 | `DToTStateMachine.SupplementWindowMs` | 1800000 | `JCC_PARAM_DTO_TSTATE_MACHINE_SUPPLEMENT_WINDOW_MS` | DToTStateMachine SupplementWindow（时长；默认 30 分钟） |
 | `DeepSeekSearchProvider.DefaultPriority` | 90 | `JCC_PARAM_DEEP_SEEK_SEARCH_PROVIDER_DEFAULT_PRIORITY` | DeepSeekSearchProvider 默认搜索优先级 |
+| `DesktopInputToolHandlers.MaxHoldMs` | 60000 | `JCC_PARAM_DESKTOP_INPUT_TOOL_HANDLERS_MAX_HOLD_MS` | 规范层 hold_key 长按最大时长（毫秒，防秒/毫秒误传，TASK343） |
 | `DesktopOverlayToolHandlers.DelayMs` | 50 | `JCC_PARAM_DESKTOP_OVERLAY_TOOL_HANDLERS_DELAY_MS` | DesktopOverlayToolHandlers Delay（时长；默认 50 毫秒） |
 | `DesktopPulseOverlay.FrameCount` | 10 | `JCC_PARAM_DESKTOP_PULSE_OVERLAY_FRAME_COUNT` | FrameCount（cognition） |
 | `DesktopSceneZoomService.ClearThreshold` | 64 | `JCC_PARAM_DESKTOP_SCENE_ZOOM_SERVICE_CLEAR_THRESHOLD` | ClearThreshold（cognition） |
@@ -1235,7 +1239,7 @@
 | `TranscriptFileWriter.MaxPastedContentLength` | 1024 | `JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH` | 转录文件中粘贴内容内联的最大长度 |
 | `WorkflowTaskExecutor.BackoffBaseMs` | 200 | `JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS` | 任务重试退避基础间隔（毫秒，按尝试次数线性放大） |
 
-### tools（90）
+### tools（91）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1288,6 +1292,7 @@
 | `MediaCommands.IdlePollDelayMs` | 150 | `JCC_PARAM_MEDIA_COMMANDS_IDLE_POLL_DELAY_MS` | 等待鼠标空闲的轮询间隔（毫秒） |
 | `MediaCommands.InputEnterDelayMs` | 60 | `JCC_PARAM_MEDIA_COMMANDS_INPUT_ENTER_DELAY_MS` | 鼠标按下/抬起的输入间隔（毫秒） |
 | `MediaCommands.LaunchDelayMs` | 200 | `JCC_PARAM_MEDIA_COMMANDS_LAUNCH_DELAY_MS` | 启动媒体程序后的等待（毫秒） |
+| `MediaCommands.MaxHoldMs` | 60000 | `JCC_PARAM_MEDIA_COMMANDS_MAX_HOLD_MS` | media hold_key 长按最大时长（毫秒，防秒/毫秒误传，TASK343） |
 | `MediaCommands.MoveStepDelayMs` | 8 | `JCC_PARAM_MEDIA_COMMANDS_MOVE_STEP_DELAY_MS` | 鼠标移动每一步的间隔（毫秒） |
 | `MediaCommands.MoveSteps` | 20 | `JCC_PARAM_MEDIA_COMMANDS_MOVE_STEPS` | 鼠标移动插值步数（越大越平滑） |
 | `MediaCommands.OverlayFrameDelayMs` | 50 | `JCC_PARAM_MEDIA_COMMANDS_OVERLAY_FRAME_DELAY_MS` | 叠加层动画帧间隔（毫秒） |

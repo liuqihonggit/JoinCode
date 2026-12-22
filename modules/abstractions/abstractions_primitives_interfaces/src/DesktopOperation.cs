@@ -16,6 +16,9 @@ public enum DesktopOperationKind {
     /// <summary>按键</summary>
     [EnumValue("key_press")] KeyPress,
 
+    /// <summary>长按</summary>
+    [EnumValue("key_hold")] KeyHold,
+
     /// <summary>文本输入</summary>
     [EnumValue("type_text")] TypeText,
 
@@ -30,6 +33,9 @@ public enum DesktopOperationKind {
 
     /// <summary>截图</summary>
     [EnumValue("screenshot")] Screenshot,
+
+    /// <summary>滚轮滚动</summary>
+    [EnumValue("scroll")] Scroll,
 }
 
 /// <summary>

@@ -105,6 +105,15 @@ public static class JccFeatureFlags {
     /// <summary>Bot 首次提示词追加 personality 偏好段启用（默认启用；DSG071）。</summary>
     public static bool BotPersonalityEnabled => IsEnabled(JccFeatureFlag.BotPersonality);
 
+    /// <summary>Computer Use 扩展动作启用（scroll/hold_key/clipboard/select_text，默认启用；关闭不暴露新工具，TASK343）。</summary>
+    public static bool ComputerUseExtendedEnabled => IsEnabled(JccFeatureFlag.ComputerUseExtended);
+
+    /// <summary>光标落点回读校验启用（默认启用；关闭跳过回读校验，TASK343）。</summary>
+    public static bool CoordinateVerifyEnabled => IsEnabled(JccFeatureFlag.CoordinateVerify);
+
+    /// <summary>鼠标输入增强启用（修饰键/省略坐标/当前位置按下松开，默认启用；关闭拒绝修饰键且坐标必填，TASK345）。</summary>
+    public static bool MouseInputExtendedEnabled => IsEnabled(JccFeatureFlag.MouseInputExtended);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

@@ -4,6 +4,7 @@ namespace JoinCode.Hands.Desktop.Tests;
 /// DesktopEnvironmentGuard 单元测试 — AC-11 环境守卫（CI/无头环境明确报错）
 /// <para>user32.dll P/Invoke 仅 Windows 可用,测试用 #if WINDOWS 条件编译</para>
 /// </summary>
+[Collection("RealDesktop")]
 public sealed class DesktopEnvironmentGuardTests {
 #if WINDOWS
     /// <summary>AC-11: CI=true 环境返回非交互式 + 诊断含 CI</summary>

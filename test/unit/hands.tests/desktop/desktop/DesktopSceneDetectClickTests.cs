@@ -53,7 +53,7 @@ public sealed class DesktopSceneDetectClickTests {
     [Fact]
     public async Task Click_Succeeds_SuggestsLook() {
         var inputMock = new Mock<IDesktopInputService>();
-        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<CancellationToken>()))
+        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DesktopOperation(DesktopOperationKind.Click, 500, 300, null, MouseAction.Click, null, DateTimeOffset.UtcNow, true, null));
         var stateStoreMock = new Mock<IDesktopSceneStateStore>();
         stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -70,14 +70,14 @@ public sealed class DesktopSceneDetectClickTests {
         JsonAssert.AssertArrayContains(text, "suggested_next",
             e => e.GetProperty("tool").GetString() == "desktop_look");
         JsonAssert.AssertAnyStringContains(text, "suggested_next", "reason", "点击完成");
-        inputMock.Verify(i => i.ClickAsync(500, 300, MouseAction.Click, It.IsAny<CancellationToken>()), Times.Once);
+        inputMock.Verify(i => i.ClickAsync(500, 300, MouseAction.Click, It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     /// <summary>AC-07: click 失败（危险坐标拦截）后 suggested_next 含 desktop_look 重新确认</summary>
     [Fact]
     public async Task Click_BlockedBySafety_SuggestsLookToRetry() {
         var inputMock = new Mock<IDesktopInputService>();
-        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<CancellationToken>()))
+        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DesktopOperation(DesktopOperationKind.Click, 0, 1080, null, MouseAction.Click, null, DateTimeOffset.UtcNow, false, "DangerousCoordinate"));
         var stateStoreMock = new Mock<IDesktopSceneStateStore>();
         stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -116,7 +116,7 @@ public sealed class DesktopSceneDetectClickTests {
         var detectHandler = new DesktopSceneDetectToolHandlers(detectMock.Object);
 
         var inputMock = new Mock<IDesktopInputService>();
-        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<CancellationToken>()))
+        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DesktopOperation(DesktopOperationKind.Click, 500, 300, null, MouseAction.Click, null, DateTimeOffset.UtcNow, true, null));
         var stateStoreMock = new Mock<IDesktopSceneStateStore>();
         stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))

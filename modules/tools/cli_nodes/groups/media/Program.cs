@@ -11,12 +11,16 @@ namespace JoinCode.CliNode.Media;
 /// -h 文本来自现有 [McpTool] 特性；入口逻辑统一在 CliNodeRunner。
 /// </summary>
 internal static class Program {
-    private static Task<int> Main(string[] args) => CliNodeRunner.RunAsync(new CliNodeDefinition {
-        GroupId = "media",
-        Title = "media 分组",
-        HelpResource = "JoinCode.CliNodes.Groups.media.help.txt",
-        Resolve = MediaCommands.Find,
-        LocalToolIds = () => MediaCommands.LocalToolIds,
-        HostReason = "依赖宿主 vision LLM / 跨调用共享状态（场景/撤销栈/录制）/ 单例服务（voice/vcr）/ SkiaSharp 原生库的工具属于 Agent 功能，在 jcc 内执行。"
-    }, args);
+    private static Task<int> Main(string[] args) {
+        // 先声明 PerMonitorV2 DPI 感知，避免 GetSystemMetrics/SetCursorPos 被 DPI 虚拟化（TASK343）。
+        Dpi.Enable();
+        return CliNodeRunner.RunAsync(new CliNodeDefinition {
+            GroupId = "media",
+            Title = "media 分组",
+            HelpResource = "JoinCode.CliNodes.Groups.media.help.txt",
+            Resolve = MediaCommands.Find,
+            LocalToolIds = () => MediaCommands.LocalToolIds,
+            HostReason = "依赖宿主 vision LLM / 跨调用共享状态（场景/撤销栈/录制）/ 单例服务（voice/vcr）/ SkiaSharp 原生库的工具属于 Agent 功能，在 jcc 内执行。"
+        }, args);
+    }
 }

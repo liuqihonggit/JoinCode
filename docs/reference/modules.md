@@ -13,7 +13,7 @@
 | [`abstractions`](#domain-abstractions) | 抽象接口+基础设施+异步原语 | 49（46 / 3） | — | `collections`、`generators`、`llm` | [params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml)（306 项） |
 | [`apps`](#domain-apps) | 应用入口(CLI+GUI+TUI+SDK) | 4（4 / 0） | `JoinCode` | `abstractions`、`cognition`、`composition`、`generators`、`guard`、`llm`、`mcp`、`native_tui`、`perception`、`persistence`、`plugins`、`services`、`storage`、`tools` | [params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（87 项） |
 | [`async_primitives`](#domain-async_primitives) | 传输实现层 | 2（1 / 1） | — | `abstractions` | [params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml)（71 项） |
-| [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`services`、`storage` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（207 项） |
+| [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`services`、`storage` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（208 项） |
 | [`collections`](#domain-collections) | 纯数据结构功能域 | 2（1 / 1） | — | — | — |
 | [`composition`](#domain-composition) | 应用组合(组合+斜杠+管道) | 5（3 / 2） | — | `abstractions`、`cognition`、`generators`、`guard`、`llm`、`mcp`、`perception`、`persistence`、`plugins`、`services`、`storage` | [params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml)（31 项） |
 | [`generators`](#domain-generators) | 源码生成器集合 | 21（18 / 3） | — | `abstractions` | — |
@@ -25,7 +25,7 @@
 | [`plugins`](#domain-plugins) | 插件系统 | 3（2 / 1） | — | `abstractions`、`generators` | [params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml)（9 项） |
 | [`services`](#domain-services) | 服务层(桥接+浏览器+梦境+更新+沙箱) | 13（8 / 5） | `Hub`、`PerceptionDaemon`、`SandboxSatellite` | `abstractions`、`async_primitives`、`generators`、`guard`、`llm`、`plugins`、`storage` | [params-services.yaml](../../resources/config/feature_flags/params-services.yaml)（94 项） |
 | [`storage`](#domain-storage) | 存储+调度+下载 | 10（5 / 5） | — | `abstractions`、`composition`、`generators`、`guard`、`llm`、`mcp`、`persistence` | [params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml)（57 项） |
-| [`tools`](#domain-tools) | 辅助/非交付工具 | 26（21 / 5） | `CtorScanner`、`gh`、`OnnxEmbeddingVerify`、`rg`、`SimdVectorVerify` | `abstractions`、`generators`、`persistence`、`storage` | [params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml)（90 项） |
+| [`tools`](#domain-tools) | 辅助/非交付工具 | 26（21 / 5） | `CtorScanner`、`gh`、`OnnxEmbeddingVerify`、`rg`、`SimdVectorVerify` | `abstractions`、`generators`、`persistence`、`storage` | [params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml)（91 项） |
 | [`native_tui`](#domain-native_tui) | 原生终端界面（TUI） | 10（5 / 5） | — | — | — |
 | [`native_gui`](#domain-native_gui) | 原生桌面界面（GUI） | 4（2 / 2） | `NativeGui.Host` | `abstractions`、`apps`、`composition`、`generators`、`guard`、`storage` | [params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml)（32 项） |
 
@@ -137,7 +137,7 @@
 - **定位**：认知核心(提示词+大脑+工具手)
 - **可执行入口**：—
 - **依赖域**：`abstractions`、`generators`、`guard`、`mcp`、`services`、`storage`
-- **参数目录**：[params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（207 项）
+- **参数目录**：[params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（208 项）
 - **项目清单**：[`modules/cognition/README.md`](../../modules/cognition/README.md)
 
 | 工程 | 角色 | 说明 |
@@ -430,7 +430,7 @@
 - **定位**：辅助/非交付工具
 - **可执行入口**：`CtorScanner`、`gh`、`OnnxEmbeddingVerify`、`rg`、`SimdVectorVerify`
 - **依赖域**：`abstractions`、`generators`、`persistence`、`storage`
-- **参数目录**：[params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml)（90 项）
+- **参数目录**：[params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml)（91 项）
 - **项目清单**：[`modules/tools/README.md`](../../modules/tools/README.md)
 
 | 工程 | 角色 | 说明 |

@@ -57,7 +57,7 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         ArgumentException.ThrowIfNullOrEmpty(toolName);
         ArgumentNullException.ThrowIfNull(arguments);
 
-        // 不在工具执行热路径加载 ToolCatalog（657 条 YAML 解析会拖慢首次调用甚至触发 50ms 后台上转）；
+        // 不在工具执行热路径加载 ToolCatalog（660 条 YAML 解析会拖慢首次调用甚至触发 50ms 后台上转）；
         // 分组/层级从已解析的 handler 读取，缺失字段由 jcc trace 读取侧 EnrichMetadata 补齐
         var trace = ToolTraceScope.Begin(toolName, arguments);
         var handler = await _toolRegistry.GetToolAsync(toolName, cancellationToken).ConfigureAwait(false);

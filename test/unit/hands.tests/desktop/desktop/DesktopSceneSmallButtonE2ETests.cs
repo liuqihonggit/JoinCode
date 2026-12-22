@@ -5,6 +5,7 @@
 /// 验证夹逼核心场景：反复 zoom 直到 IsClearEnough=true
 /// </summary>
 [Trait("Category", "Integration")]
+[Collection("RealDesktop")]
 public sealed class DesktopSceneSmallButtonE2ETests {
     /// <summary>AC-08: 1920×1080 反复 zoom 直到 IsClearEnough，总次数 ≤ 7</summary>
     [Fact]

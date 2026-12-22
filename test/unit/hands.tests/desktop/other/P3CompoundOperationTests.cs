@@ -3,6 +3,7 @@ namespace JoinCode.Hands.Desktop.Tests;
 /// <summary>
 /// P3 复合操作 + 进程干预单元测试
 /// </summary>
+[Collection("RealDesktop")]
 public sealed class P3CompoundOperationTests {
     private static DesktopOperation SuccessOp() =>
         new(DesktopOperationKind.Click, 0, 0, null, MouseAction.Click, null, DateTimeOffset.UtcNow, true, null);
@@ -50,7 +51,7 @@ public sealed class P3CompoundOperationTests {
     [Fact]
     public async Task RightClickMenu_BothClicksSucceed_ReturnsSuccess() {
         var inputMock = new Mock<IDesktopInputService>();
-        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<CancellationToken>()))
+        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(SuccessOp());
         var handler = new CompoundOperationToolHandlers(inputMock.Object);
 
@@ -61,14 +62,14 @@ public sealed class P3CompoundOperationTests {
         result.Content[0].Text.Should().Contain("(100,200)");
         result.Content[0].Text.Should().Contain("(150,250)");
 
-        inputMock.Verify(i => i.ClickAsync(100, 200, MouseAction.RightClick, It.IsAny<CancellationToken>()), Times.Once);
-        inputMock.Verify(i => i.ClickAsync(150, 250, MouseAction.Click, It.IsAny<CancellationToken>()), Times.Once);
+        inputMock.Verify(i => i.ClickAsync(100, 200, MouseAction.RightClick, It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()), Times.Once);
+        inputMock.Verify(i => i.ClickAsync(150, 250, MouseAction.Click, It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task RightClickMenu_RightClickFails_ReturnsError() {
         var inputMock = new Mock<IDesktopInputService>();
-        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), MouseAction.RightClick, It.IsAny<CancellationToken>()))
+        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), MouseAction.RightClick, It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(FailOp("右键失败"));
         var handler = new CompoundOperationToolHandlers(inputMock.Object);
 
@@ -85,7 +86,7 @@ public sealed class P3CompoundOperationTests {
     [Fact]
     public async Task DragWithHover_DragSucceeds_NoPopupItem_ReturnsSuccess() {
         var inputMock = new Mock<IDesktopInputService>();
-        inputMock.Setup(i => i.DragAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+        inputMock.Setup(i => i.DragAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(SuccessOp());
         var handler = new CompoundOperationToolHandlers(inputMock.Object);
 
@@ -93,15 +94,15 @@ public sealed class P3CompoundOperationTests {
 
         result.IsError.Should().BeFalse();
         result.Content[0].Text.Should().Contain("拖拽完成");
-        inputMock.Verify(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), MouseAction.Click, It.IsAny<CancellationToken>()), Times.Never);
+        inputMock.Verify(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), MouseAction.Click, It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task DragWithHover_WithPopupItem_ClicksPopupItem() {
         var inputMock = new Mock<IDesktopInputService>();
-        inputMock.Setup(i => i.DragAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+        inputMock.Setup(i => i.DragAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(SuccessOp());
-        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<CancellationToken>()))
+        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(SuccessOp());
         var handler = new CompoundOperationToolHandlers(inputMock.Object);
 
@@ -109,13 +110,27 @@ public sealed class P3CompoundOperationTests {
 
         result.IsError.Should().BeFalse();
         result.Content[0].Text.Should().Contain("点击弹出项");
-        inputMock.Verify(i => i.ClickAsync(150, 250, MouseAction.Click, It.IsAny<CancellationToken>()), Times.Once);
+        inputMock.Verify(i => i.ClickAsync(150, 250, MouseAction.Click, It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DragWithHover_WithModifiers_PassesModifierToDrag() {
+        var inputMock = new Mock<IDesktopInputService>();
+        inputMock.Setup(i => i.DragAsync(10, 20, 100, 200, 500, KeyModifier.Shift, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SuccessOp());
+        var handler = new CompoundOperationToolHandlers(inputMock.Object);
+
+        var result = await handler.DragWithHoverAsync(10, 20, 100, 200, 500, modifiers: "shift");
+
+        result.IsError.Should().BeFalse();
+        result.Content[0].Text.Should().Contain("+shift");
+        inputMock.Verify(i => i.DragAsync(10, 20, 100, 200, 500, KeyModifier.Shift, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task DragWithHover_DragFails_ReturnsError() {
         var inputMock = new Mock<IDesktopInputService>();
-        inputMock.Setup(i => i.DragAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+        inputMock.Setup(i => i.DragAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(FailOp("拖拽失败"));
         var handler = new CompoundOperationToolHandlers(inputMock.Object);
 
@@ -134,7 +149,7 @@ public sealed class P3CompoundOperationTests {
     public async Task MultiClick_ValidCoordinates_ClicksAllPoints() {
         var env = DesktopEnvironmentGuard.CheckInteractiveDesktop();
         var inputMock = new Mock<IDesktopInputService>();
-        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<CancellationToken>()))
+        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(SuccessOp());
         var handler = new CompoundOperationToolHandlers(inputMock.Object);
 
@@ -143,7 +158,7 @@ public sealed class P3CompoundOperationTests {
         if (env.IsInteractive) {
             result.IsError.Should().BeFalse();
             result.Content[0].Text.Should().Contain("3 步点击序列");
-            inputMock.Verify(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+            inputMock.Verify(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
         } else {
             result.IsError.Should().BeTrue("非交互式环境应返回错误");
             result.Content[0].Text.Should().Contain("非交互式桌面环境");
@@ -192,10 +207,15 @@ public sealed class P3CompoundOperationTests {
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task StartAndKillProcess_Notepad_StartedThenKilled() {
+    public async Task StartAndKillProcess_HeadlessProcess_StartedThenKilled() {
         var handler = new ProcessToolHandlers();
-
-        var startResult = await handler.StartProcessAsync("notepad.exe");
+        // pythonw 为 GUI 子系统无窗口进程，观察到的桌面不被弹窗干扰；环境缺 pythonw 时才退回记事本（TASK343）
+        ToolResult startResult;
+        try {
+            startResult = await handler.StartProcessAsync("pythonw.exe", "-c \"import time; time.sleep(30)\"");
+        } catch (System.ComponentModel.Win32Exception) {
+            startResult = await handler.StartProcessAsync("notepad.exe");
+        }
         startResult.IsError.Should().BeFalse();
         startResult.Content[0].Text.Should().Contain("PID=");
 

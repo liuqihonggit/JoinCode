@@ -107,11 +107,15 @@ public sealed partial class MacroRecorder : ServiceEntity, IMacroRecorder {
             DesktopOperation result;
             switch (op.Kind) {
                 case DesktopOperationKind.Click:
-                result = await _input.ClickAsync(op.X, op.Y, op.MouseAction ?? MouseAction.Click, ct).ConfigureAwait(false);
+                result = await _input.ClickAsync(op.X, op.Y, op.MouseAction ?? MouseAction.Click, KeyModifier.None, ct).ConfigureAwait(false);
                 return result.Succeeded;
 
                 case DesktopOperationKind.KeyPress:
-                result = await _input.KeyPressAsync(op.X, op.Modifiers ?? KeyModifier.None, ct).ConfigureAwait(false);
+                result = await _input.KeyPressAsync(op.X, op.Modifiers ?? KeyModifier.None, repeat: 1, ct).ConfigureAwait(false);
+                return result.Succeeded;
+
+                case DesktopOperationKind.KeyHold:
+                result = await _input.KeyHoldAsync(op.X, ParseHoldMs(op.Text), op.Modifiers ?? KeyModifier.None, ct).ConfigureAwait(false);
                 return result.Succeeded;
 
                 case DesktopOperationKind.TypeText:
@@ -130,6 +134,16 @@ public sealed partial class MacroRecorder : ServiceEntity, IMacroRecorder {
             _logger?.LogWarning(ex, "回放操作失败: {Kind}", op.Kind);
             return false;
         }
+    }
+
+    /// <summary>从 KeyHold 操作的 Text（格式 VK_XX/NNNms）解析时长，失败回退默认 100ms。</summary>
+    private static int ParseHoldMs(string? text) {
+        if (string.IsNullOrEmpty(text)) return 100;
+        var slash = text.LastIndexOf('/');
+        if (slash < 0 || slash >= text.Length - 1) return 100;
+        var suffix = text.AsSpan(slash + 1);
+        if (suffix.EndsWith("ms", StringComparison.Ordinal)) suffix = suffix[..^2];
+        return int.TryParse(suffix, out var ms) && ms >= 1 ? ms : 100;
     }
 
     /// <inheritdoc />

@@ -386,6 +386,11 @@
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
    ],
+   "MOUSEEVENTF_HWHEEL": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
    "MOUSEEVENTF_LEFTDOWN": [
     "uint",
     "internal",
@@ -421,7 +426,17 @@
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
    ],
+   "MOUSEEVENTF_WHEEL": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
    "NULL_BRUSH": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "PROCESS_PER_MONITOR_DPI_AWARE": [
     "int",
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
@@ -436,7 +451,27 @@
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
    ],
+   "SM_CXVIRTUALSCREEN": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
    "SM_CYSCREEN": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SM_CYVIRTUALSCREEN": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SM_XVIRTUALSCREEN": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SM_YVIRTUALSCREEN": [
     "int",
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
@@ -467,6 +502,11 @@
     "Win32/协议/枚举魔数（非可调项）"
    ],
    "SW_SHOW": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WHEEL_DELTA": [
     "int",
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
@@ -1147,12 +1187,22 @@
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
    ],
+   "KEYEVENTF_EXTENDEDKEY": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
    "KEYEVENTF_KEYUP": [
     "uint",
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
    ],
    "KEYEVENTF_UNICODE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_HWHEEL": [
     "uint",
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
@@ -1187,6 +1237,11 @@
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
    ],
+   "MOUSEEVENTF_WHEEL": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
    "SM_CXSCREEN": [
     "int",
     "internal",
@@ -1214,6 +1269,11 @@
    ],
    "VK_SHIFT": [
     "ushort",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WHEEL_DELTA": [
+    "int",
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
    ],
@@ -1968,6 +2028,23 @@
     "int",
     "internal",
     "CLI 健康探测超时（单次探针上限）"
+   ]
+  },
+  "modules/cognition/hands_core/desktop/handlers/DesktopInputToolHandlers.cs": {
+   "VkHome": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "VkRight": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "r": [
+    "int",
+    "local",
+    "方法内局部常量（光标十字标记半径，仅截图标注用）"
    ]
   }
  }

@@ -167,7 +167,7 @@ content: |
 规则：
 
 1. **占位符语法 `{{param}}`**——与 C# 内插解耦；`content` 中未声明的占位符在加载期报错（fail-closed）。
-2. **AOT 约束**：**不引入新依赖** —— 仓库已内置 `YamlDotNet 18.1.0`（`Directory.Build.props`），`Abstractions.Primitives.Utils` 已在用其表示模型（`YamlStream`，无 DTO 反射绑定）解析 `orders.yaml`。共用读取器 `SimpleYaml` 沿用同一方式，AOT 安全；禁止做 DTO/特性绑定式反序列化。
+2. **AOT 约束**：**不引入新依赖** —— 仓库已内置 `YamlDotNet 18.1.2`（`Directory.Build.props`），`Abstractions.Primitives.Utils` 已在用其表示模型（`YamlStream`，无 DTO 反射绑定）解析 `orders.yaml`。共用读取器 `SimpleYaml` 沿用同一方式，AOT 安全；禁止做 DTO/特性绑定式反序列化。
 3. **复杂动态拼装**（如 `ToneSection` 的 items 循环、`SessionMemoryPromptTemplate.BuildSessionMemoryUpdatePrompt` 的分节提醒拼接）：yml 只存**静态正文骨架与条目列表**，C# 侧保留渲染/编排方法，从 yml 读取后填充——代码负责逻辑，yml 负责内容。
 4. **双语渐进**：首版单语（保持现状中文），后续按项目全球化策略加 `content.en` 字段，不在本设计展开。
 5. **`blocks` 多文本块**（P2 实现中新增）：一个模板类常同时拥有主正文之外的多段静态文本（如 compact 的「前置/收尾/三套分析指令」、extract_memories 的「类型说明/保存方法/开场白」）。为此 yml 支持 `blocks:` 映射，一个文件承载该类全部静态文本：

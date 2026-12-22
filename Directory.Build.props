@@ -128,7 +128,7 @@
     <FluentAssertionsVersion>8.10.0</FluentAssertionsVersion>
     <XunitSkippableFactVersion>1.5.61</XunitSkippableFactVersion>
     <SystemCommandLineVersion>2.0.9</SystemCommandLineVersion>
-    <YamlDotNetVersion>18.1.0</YamlDotNetVersion>
+    <YamlDotNetVersion>18.1.2</YamlDotNetVersion>
     <SharpZipLibVersion>1.4.2</SharpZipLibVersion>
     <SystemIOHashingVersion>10.0.9</SystemIOHashingVersion>
     <SystemRuntimeCachingVersion>10.0.9</SystemRuntimeCachingVersion>

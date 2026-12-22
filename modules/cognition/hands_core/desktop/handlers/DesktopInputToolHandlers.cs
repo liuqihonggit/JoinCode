@@ -9,13 +9,16 @@ public class DesktopInputToolHandlers {
     private static readonly int MaxHoldMs = FeatureFlagCatalog.GetInt("DesktopInputToolHandlers.MaxHoldMs"); // yaml默认 60000
     private readonly IDesktopInputService _input;
     private readonly ILogger<DesktopInputToolHandlers>? _logger;
+    private readonly IScreenCaptureService? _capture;
 
     /// <summary>构造桌面输入工具处理器实例。</summary>
     /// <param name="input">桌面输入服务，用于执行鼠标点击、移动、拖拽、按键与文本输入。</param>
     /// <param name="logger">可选的日志记录器，传入 null 时静默运行。</param>
-    public DesktopInputToolHandlers(IDesktopInputService input, ILogger<DesktopInputToolHandlers>? logger = null) {
+    /// <param name="capture">可选的屏幕截图服务，用于 cursor_probe 返回带标记的截图。</param>
+    public DesktopInputToolHandlers(IDesktopInputService input, ILogger<DesktopInputToolHandlers>? logger = null, IScreenCaptureService? capture = null) {
         _input = input;
         _logger = logger;
+        _capture = capture;
     }
 
     /// <summary>鼠标点击</summary>
@@ -53,7 +56,7 @@ public class DesktopInputToolHandlers {
         [McpToolParameter("Y 坐标", Required = true)] int y,
         CancellationToken ct = default) {
         var op = await _input.MoveToAsync(x, y, ct).ConfigureAwait(false);
-        return ToolResultBuilder.Success().WithText($"移动到 ({x},{y}): {(op.Succeeded ? "成功" : "失败")}").Build();
+        return ToolResultBuilder.Success().WithText($"移动到 ({x},{y}): {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
     /// <summary>鼠标拖拽</summary>
@@ -66,7 +69,7 @@ public class DesktopInputToolHandlers {
         [McpToolParameter("终点悬停毫秒（等待弹出）", Required = false)] int? hoverMs = null,
         CancellationToken ct = default) {
         var op = await _input.DragAsync(fromX, fromY, toX, toY, hoverMs, ct).ConfigureAwait(false);
-        return ToolResultBuilder.Success().WithText($"拖拽 ({fromX},{fromY})→({toX},{toY}): {(op.Succeeded ? "成功" : "失败")}").Build();
+        return ToolResultBuilder.Success().WithText($"拖拽 ({fromX},{fromY})→({toX},{toY}): {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
     /// <summary>按键</summary>
@@ -121,6 +124,74 @@ public class DesktopInputToolHandlers {
         var mod = ParseKeyModifier(modifiers);
         var op = await _input.ScrollAsync(x, y, dir, amount, mod, ct).ConfigureAwait(false);
         return ToolResultBuilder.Success().WithText($"滚动 {direction}x{amount} ({x},{y}): {(op.Succeeded ? "成功" : op.Error)}").Build();
+    }
+
+    /// <summary>坐标系探针（TASK343）：屏幕指标 + DPI 感知 + 四角/中心移动回读校验</summary>
+    [McpTool("cursor_probe", "坐标系探针：输出屏幕/DPI 感知，四角+中心移动回读验证坐标 1:1；withScreenshot=true 返回带十字标记的截图", "desktop")]
+    public async Task<ToolResult> CursorProbeAsync(
+        [McpToolParameter("是否返回带光标十字标记的截图", Required = false)] bool withScreenshot = false,
+        CancellationToken ct = default) {
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended))
+            return ToolResultBuilder.Error().WithText("cursor_probe 已关闭（JCC_COMPUTER_USE_EXTENDED=false）").Build();
+
+        var screenW = User32NativeMethods.GetSystemMetrics(NativeConstants.SM_CXSCREEN);
+        var screenH = User32NativeMethods.GetSystemMetrics(NativeConstants.SM_CYSCREEN);
+        var vx = User32NativeMethods.GetSystemMetrics(NativeConstants.SM_XVIRTUALSCREEN);
+        var vy = User32NativeMethods.GetSystemMetrics(NativeConstants.SM_YVIRTUALSCREEN);
+        var vw = User32NativeMethods.GetSystemMetrics(NativeConstants.SM_CXVIRTUALSCREEN);
+        var vh = User32NativeMethods.GetSystemMetrics(NativeConstants.SM_CYVIRTUALSCREEN);
+        User32NativeMethods.GetCursorPos(out var origin);
+
+        var sb = new StringBuilder();
+        sb.Append($"屏幕: {screenW}x{screenH}；虚拟屏: {vw}x{vh} @({vx},{vy})");
+        sb.Append($"\nDPI 感知: {DpiAwareness.Describe()}；系统 DPI: {DpiAwareness.GetSystemDpi()}");
+
+        var points = BuildProbePoints(screenW, screenH);
+        var mismatches = new List<string>();
+        foreach (var (px, py) in points) {
+            var op = await _input.MoveToAsync(px, py, ct).ConfigureAwait(false);
+            if (!op.Succeeded) mismatches.Add($"({px},{py})→{op.Error}");
+        }
+        sb.Append($"\n探针: {points.Count - mismatches.Count}/{points.Count} 一致");
+        if (mismatches.Count > 0) sb.Append($"；偏差: {string.Join(" | ", mismatches)}");
+
+        // 还原光标
+        await _input.MoveToAsync(origin.X, origin.Y, ct).ConfigureAwait(false);
+        User32NativeMethods.GetCursorPos(out var final);
+        sb.Append($"\n还原光标: ({final.X},{final.Y})");
+
+        var builder = ToolResultBuilder.Success().WithText(sb.ToString());
+        if (withScreenshot && _capture is not null) {
+            var shot = await _capture.CaptureFullScreenAsync(ct).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(shot))
+                builder = builder.WithImage(MarkCursorOnPng(shot, final.X, final.Y), "image/png");
+        }
+        return builder.Build();
+    }
+
+    /// <summary>四角+中心探针点（纯逻辑；屏幕尺寸无效返回空）。TASK343</summary>
+    internal static IReadOnlyList<(int X, int Y)> BuildProbePoints(int screenW, int screenH) {
+        if (screenW <= 1 || screenH <= 1) return Array.Empty<(int, int)>();
+        var right = screenW - 1;
+        var bottom = screenH - 1;
+        return [(0, 0), (right, 0), (0, bottom), (right, bottom), (screenW / 2, screenH / 2)];
+    }
+
+    /// <summary>在截图上画十字+圆环标记（验证光标实际落点；TASK343）</summary>
+    internal static string MarkCursorOnPng(string base64Png, int x, int y) {
+        using var bitmap = SKBitmap.Decode(Convert.FromBase64String(base64Png));
+        if (bitmap is null) return base64Png;
+        using var canvas = new SKCanvas(bitmap);
+        using var paint = new SKPaint {
+            Color = SKColors.Red, StrokeWidth = 3, IsAntialias = true, Style = SKPaintStyle.Stroke
+        };
+        const int r = 14;
+        canvas.DrawLine(x - r, y, x + r, y, paint);
+        canvas.DrawLine(x, y - r, x, y + r, paint);
+        canvas.DrawCircle(x, y, r + 4, paint);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return Convert.ToBase64String(data.ToArray());
     }
 
     /// <summary>解析鼠标动作字符串</summary>

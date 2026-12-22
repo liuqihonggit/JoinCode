@@ -4,6 +4,7 @@
 /// AC-12 危险坐标拦截验证 — 安全检查器返回 DangerousCoordinate 时点击被拦截不执行 SendInput
 /// </summary>
 [Trait("Category", "Integration")]
+[Collection("RealDesktop")]
 public sealed class DesktopSafetyCheckTests {
     /// <summary>AC-12: safetyChecker 返回 DangerousCoordinate 时 ClickAsync 返回失败且不执行 SendInput</summary>
     [Fact]
@@ -38,7 +39,7 @@ public sealed class DesktopSafetyCheckTests {
 
         var result = await inputService.ClickAsync(500, 500, MouseAction.Move);
 
-        result.Succeeded.Should().BeTrue("安全坐标应正常执行");
+        result.Succeeded.Should().BeTrue($"安全坐标应正常执行: {result.Error}");
         result.Error.Should().BeNull();
     }
 }

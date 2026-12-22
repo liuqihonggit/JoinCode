@@ -163,4 +163,20 @@ public sealed class Win32DesktopInputServiceTests {
         input.u.mi.dwFlags.Should().Be(NativeConstants.MOUSEEVENTF_WHEEL);
         input.u.mi.mouseData.Should().Be(unchecked((uint)-120));
     }
+
+    [Theory]
+    [InlineData(100, 200, 100, 200, true)]
+    [InlineData(100, 200, 101, 200, false)]
+    [InlineData(100, 200, 100, 201, false)]
+    [InlineData(0, 0, 1, 6, false)]
+    public void IsCoordinateMatch_ComparesExactly(int tx, int ty, int ax, int ay, bool expected) {
+        Win32DesktopInputService.IsCoordinateMatch(tx, ty, ax, ay).Should().Be(expected);
+    }
+
+    [Fact]
+    public void FormatCoordinateMismatch_IncludesTargetAndActual() {
+        var msg = Win32DesktopInputService.FormatCoordinateMismatch(100, 200, 85, 96);
+
+        msg.Should().Contain("target=(100,200)").And.Contain("actual=(85,96)");
+    }
 }

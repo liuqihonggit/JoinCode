@@ -117,6 +117,28 @@ internal static class User32NativeMethods {
     public const uint FLASHW_ALL = FLASHW_CAPTION | FLASHW_TRAY;
     public const uint FLASHW_TIMER = 0x00000004;
     public const uint FLASHW_TIMERNOFG = 0x0000000C;
+
+    /// <summary>声明进程 DPI 感知上下文（Win10 1703+；DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4）。</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+
+    /// <summary>声明进程 DPI 感知级别（Win8.1 shcore；2 = PROCESS_PER_MONITOR_DPI_AWARE）。</summary>
+    [DllImport("shcore.dll")]
+    public static extern int SetProcessDpiAwareness(int awareness);
+
+    /// <summary>声明进程 System DPI 感知（Win7 兜底）。</summary>
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetProcessDPIAware();
+
+    /// <summary>查询进程 DPI 感知级别（0=Unaware / 1=SystemAware / 2=PerMonitor）。</summary>
+    [DllImport("shcore.dll")]
+    public static extern int GetProcessDpiAwareness(IntPtr hProcess, out int awareness);
+
+    /// <summary>读取系统 DPI（主屏；Win10 1607+）。</summary>
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForSystem();
 }
 
 [StructLayout(LayoutKind.Sequential)]

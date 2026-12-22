@@ -111,4 +111,7 @@ public enum JccFeatureFlag {
 
     /// <summary>Computer Use 扩展动作总开关（scroll/hold_key/clipboard，<c>JCC_COMPUTER_USE_EXTENDED</c>，未设置=启用；关闭回退为不暴露这些新工具，TASK342）。</summary>
     ComputerUseExtended,
+
+    /// <summary>光标落点回读校验（<c>JCC_COORDINATE_VERIFY</c>，未设置=启用；关闭跳过 SetCursorPos→GetCursorPos 校验，TASK343）。</summary>
+    CoordinateVerify,
 }

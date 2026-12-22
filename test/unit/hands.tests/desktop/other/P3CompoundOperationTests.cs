@@ -3,6 +3,7 @@ namespace JoinCode.Hands.Desktop.Tests;
 /// <summary>
 /// P3 复合操作 + 进程干预单元测试
 /// </summary>
+[Collection("RealDesktop")]
 public sealed class P3CompoundOperationTests {
     private static DesktopOperation SuccessOp() =>
         new(DesktopOperationKind.Click, 0, 0, null, MouseAction.Click, null, DateTimeOffset.UtcNow, true, null);
@@ -192,10 +193,15 @@ public sealed class P3CompoundOperationTests {
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task StartAndKillProcess_Notepad_StartedThenKilled() {
+    public async Task StartAndKillProcess_HeadlessProcess_StartedThenKilled() {
         var handler = new ProcessToolHandlers();
-
-        var startResult = await handler.StartProcessAsync("notepad.exe");
+        // pythonw 为 GUI 子系统无窗口进程，观察到的桌面不被弹窗干扰；环境缺 pythonw 时才退回记事本（TASK343）
+        ToolResult startResult;
+        try {
+            startResult = await handler.StartProcessAsync("pythonw.exe", "-c \"import time; time.sleep(30)\"");
+        } catch (System.ComponentModel.Win32Exception) {
+            startResult = await handler.StartProcessAsync("notepad.exe");
+        }
         startResult.IsError.Should().BeFalse();
         startResult.Content[0].Text.Should().Contain("PID=");
 

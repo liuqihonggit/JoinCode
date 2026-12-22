@@ -243,3 +243,11 @@ flags:
     fail_safe: true
     group: behavior
     description: "Computer Use 扩展动作总开关（scroll/hold_key/clipboard；关闭回退为不暴露新工具，TASK342）"
+  - key: CoordinateVerify
+    parent: ComputerUseExtended
+    env: JCC_COORDINATE_VERIFY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "光标落点回读校验（SetCursorPos→GetCursorPos 比对；关闭跳过校验，TASK343）"

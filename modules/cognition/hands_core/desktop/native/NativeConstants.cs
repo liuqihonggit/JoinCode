@@ -47,6 +47,15 @@ internal static class NativeConstants {
     // GetSystemMetrics 索引
     public const int SM_CXSCREEN = 0;
     public const int SM_CYSCREEN = 1;
+    public const int SM_XVIRTUALSCREEN = 76;
+    public const int SM_YVIRTUALSCREEN = 77;
+    public const int SM_CXVIRTUALSCREEN = 78;
+    public const int SM_CYVIRTUALSCREEN = 79;
+
+    // DPI 感知 — SetProcessDpiAwarenessContext 的预定义上下文（负值指针，Win10 1703+）
+    public static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new(-4);
+    // SetProcessDpiAwareness 的级别（Win8.1 shcore）
+    public const int PROCESS_PER_MONITOR_DPI_AWARE = 2;
 
     // GetDIBits 颜色格式
     public const uint DIB_RGB_COLORS = 0;

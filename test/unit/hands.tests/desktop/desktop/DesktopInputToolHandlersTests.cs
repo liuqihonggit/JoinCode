@@ -61,4 +61,25 @@ public sealed class DesktopInputToolHandlersTests {
     public void ParseKeyModifier_UnknownPart_Ignored() {
         DesktopInputToolHandlers.ParseKeyModifier("shift|foobar").Should().Be(KeyModifier.Shift);
     }
+
+    [Fact]
+    public void BuildProbePoints_ReturnsFourCornersAndCenter() {
+        var pts = DesktopInputToolHandlers.BuildProbePoints(1920, 1080);
+
+        pts.Should().HaveCount(5);
+        pts[0].Should().Be((0, 0));
+        pts[1].Should().Be((1919, 0));
+        pts[2].Should().Be((0, 1079));
+        pts[3].Should().Be((1919, 1079));
+        pts[4].Should().Be((960, 540));
+    }
+
+    [Theory]
+    [InlineData(0, 1080)]
+    [InlineData(1920, 0)]
+    [InlineData(1, 1)]
+    [InlineData(-5, 1080)]
+    public void BuildProbePoints_InvalidScreen_ReturnsEmpty(int w, int h) {
+        DesktopInputToolHandlers.BuildProbePoints(w, h).Should().BeEmpty();
+    }
 }

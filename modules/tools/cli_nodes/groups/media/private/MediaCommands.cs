@@ -178,7 +178,10 @@ internal static partial class MediaCommands {
         if (fellBack) actionText = MouseAct.Click;
         var (down, up) = MouseFlags(actionText);
         CheckInteractive();
-        if (!User32.SetCursorPos(x, y)) Console.Error.WriteLine($"警告: SetCursorPos({x},{y}) 失败");
+        if (!MoveCursorChecked(x, y, out var moveError)) {
+            Console.Error.WriteLine($"鼠标{action} ({x},{y}): 失败 {moveError}");
+            return 2;
+        }
         if (down != 0) SendMouse(down);
         if (up != 0) { await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false); SendMouse(up); }
         var extraClicks = ExtraClickCount(actionText);
@@ -212,8 +215,11 @@ internal static partial class MediaCommands {
         var x = RequiredInt(o, "x", "mouse_move");
         var y = RequiredInt(o, "y", "mouse_move");
         CheckInteractive();
-        var ok = User32.SetCursorPos(x, y);
-        Console.Out.WriteLine($"移动到 ({x},{y}): {(ok ? "成功" : "失败")}");
+        if (!MoveCursorChecked(x, y, out var moveError)) {
+            Console.Error.WriteLine($"移动到 ({x},{y}): 失败 {moveError}");
+            return Task.FromResult(2);
+        }
+        Console.Out.WriteLine($"移动到 ({x},{y}): 成功");
         return Task.FromResult(0);
     }
 
@@ -224,7 +230,10 @@ internal static partial class MediaCommands {
         var ty = RequiredInt(o, "toY", "mouse_drag");
         var hoverMs = Math.Max(0, GetInt(o, "hoverMs", 0));
         CheckInteractive();
-        User32.SetCursorPos(fx, fy);
+        if (!MoveCursorChecked(fx, fy, out var moveError)) {
+            Console.Error.WriteLine($"拖拽起点 ({fx},{fy}): 失败 {moveError}");
+            return 2;
+        }
         SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
         var steps = FeatureFlagCatalog.GetInt("MediaCommands.MoveSteps"); // yaml默认 20
         for (var i = 1; i <= steps; i++) {
@@ -299,7 +308,11 @@ internal static partial class MediaCommands {
         var (flags, mouseData) = ScrollToWheelInput(direction, amount);
         var modKeys = ParseModifiers(modifiers);
         foreach (var mod in modKeys) SendKey(mod, down: true);
-        if (!User32.SetCursorPos(x, y)) Console.Error.WriteLine($"警告: SetCursorPos({x},{y}) 失败");
+        if (!MoveCursorChecked(x, y, out var moveError)) {
+            for (var i = modKeys.Count - 1; i >= 0; i--) SendKey(modKeys[i], down: false);
+            Console.Error.WriteLine($"滚动 {direction}x{amount} ({x},{y}): 失败 {moveError}");
+            return Task.FromResult(2);
+        }
         SendWheel(flags, mouseData);
         for (var i = modKeys.Count - 1; i >= 0; i--) SendKey(modKeys[i], down: false);
         Console.Out.WriteLine($"滚动 {direction}x{amount} ({x},{y}): 成功");
@@ -324,11 +337,17 @@ internal static partial class MediaCommands {
         var my = RequiredInt(o, "menuItemY", "right_click_menu");
         var delay = Math.Max(0, GetInt(o, "menuRenderDelayMs", 500));
         CheckInteractive();
-        User32.SetCursorPos(tx, ty);
+        if (!MoveCursorChecked(tx, ty, out var moveError)) {
+            Console.Error.WriteLine($"右键菜单 ({tx},{ty}): 失败 {moveError}");
+            return 2;
+        }
         SendMouse(User32.MOUSEEVENTF_RIGHTDOWN);
         SendMouse(User32.MOUSEEVENTF_RIGHTUP);
         await Task.Delay(delay, ct).ConfigureAwait(false);
-        User32.SetCursorPos(mx, my);
+        if (!MoveCursorChecked(mx, my, out moveError)) {
+            Console.Error.WriteLine($"右键菜单 ({tx},{ty})→菜单项 ({mx},{my}): 失败 {moveError}");
+            return 2;
+        }
         SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
         SendMouse(User32.MOUSEEVENTF_LEFTUP);
         Console.Out.WriteLine($"右键菜单 ({tx},{ty})→菜单项 ({mx},{my}): 成功");
@@ -342,7 +361,10 @@ internal static partial class MediaCommands {
         var ty = RequiredInt(o, "toY", "drag_with_hover");
         var hoverMs = Math.Max(0, GetInt(o, "hoverMs", 800));
         CheckInteractive();
-        User32.SetCursorPos(fx, fy);
+        if (!MoveCursorChecked(fx, fy, out var moveError)) {
+            Console.Error.WriteLine($"拖拽起点 ({fx},{fy}): 失败 {moveError}");
+            return 2;
+        }
         SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
         var steps = FeatureFlagCatalog.GetInt("MediaCommands.MoveSteps"); // yaml默认 20
         for (var i = 1; i <= steps; i++) {
@@ -354,7 +376,10 @@ internal static partial class MediaCommands {
         var popupX = GetIntOrNull(o, "popupItemX");
         var popupY = GetIntOrNull(o, "popupItemY");
         if (popupX is int px && popupY is int py) {
-            User32.SetCursorPos(px, py);
+            if (!MoveCursorChecked(px, py, out var popupMoveError)) {
+                Console.Error.WriteLine($"弹出项 ({px},{py}): 失败 {popupMoveError}");
+                return 2;
+            }
             SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
             SendMouse(User32.MOUSEEVENTF_LEFTUP);
         }
@@ -370,7 +395,10 @@ internal static partial class MediaCommands {
             throw new ArgumentException("multi_click 的 --coordinates 未解析出任何坐标。正确写法: --coordinates \"100,200;300,400\"");
         CheckInteractive();
         foreach (var (x, y) in points) {
-            User32.SetCursorPos(x, y);
+            if (!MoveCursorChecked(x, y, out var moveError)) {
+                Console.Error.WriteLine($"多点点击 ({x},{y}): 失败 {moveError}");
+                return 2;
+            }
             SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
             SendMouse(User32.MOUSEEVENTF_LEFTUP);
             if (stepDelay > 0) await Task.Delay(stepDelay, ct).ConfigureAwait(false);
@@ -747,6 +775,20 @@ internal static partial class MediaCommands {
     }
 
     private static (int x, int y) GetCursorPos() => User32.GetCursorPos(out var p) ? (p.X, p.Y) : (int.MinValue, int.MinValue);
+
+    /// <summary>移动光标并回读确认落点（与规范层一致；JCC_COORDINATE_VERIFY 关闭时跳过校验，TASK343）。</summary>
+    private static bool MoveCursorChecked(int x, int y, out string? error) {
+        if (!User32.SetCursorPos(x, y)) {
+            error = "SetCursorPosFailed";
+            return false;
+        }
+        if (FeatureFlagCatalog.GetBool(JccFeatureFlag.CoordinateVerify) && User32.GetCursorPos(out var p) && (p.X != x || p.Y != y)) {
+            error = $"CoordinateMismatch(target=({x},{y}),actual=({p.X},{p.Y}))";
+            return false;
+        }
+        error = null;
+        return true;
+    }
 
     private sealed record WinInfo(IntPtr Handle, uint Pid, string Title, int Left, int Top, int Right, int Bottom);
 

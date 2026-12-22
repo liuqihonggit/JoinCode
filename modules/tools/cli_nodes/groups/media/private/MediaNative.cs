@@ -175,3 +175,29 @@ internal struct InputUnion {
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct INPUT { public uint type; public InputUnion u; }
+
+/// <summary>
+/// 进程 DPI 感知引导 — 与规范层一致采用 PerMonitorV2，保证 CLI 与宿主坐标同为物理像素（TASK343）。
+/// </summary>
+internal static class Dpi {
+    private static readonly IntPtr PerMonitorV2 = new(-4);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+
+    [DllImport("shcore.dll")]
+    private static extern int SetProcessDpiAwareness(int awareness);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetProcessDPIAware();
+
+    /// <summary>声明进程 PerMonitorV2 DPI 感知，失败逐级降级，返回实际级别。</summary>
+    public static string Enable() {
+        try { if (SetProcessDpiAwarenessContext(PerMonitorV2)) return "PerMonitorV2"; } catch { /* 旧系统无导出 */ }
+        try { if (SetProcessDpiAwareness(2) == 0) return "PerMonitor"; } catch { /* 降级 */ }
+        try { if (SetProcessDPIAware()) return "SystemAware"; } catch { /* 降级 */ }
+        return "Unknown";
+    }
+}

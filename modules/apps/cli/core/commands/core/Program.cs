@@ -5,6 +5,8 @@ namespace JoinCode;
 /// </summary>
 partial class Program {
     static async Task<int> Main(string[] args) {
+        // DPI 感知优先声明：屏幕指标/光标坐标/BitBlt 统一为物理像素，避免 DPI 虚拟化错位（TASK343）。
+        Hands.Desktop.Native.DpiAwareness.Enable();
         var swTotal = PerfTimer.Start("Program.Main 总耗时");
         args = RestoreMsysPathExpansion(args);
         if (await TryRunSelftestAsync(args).ConfigureAwait(false) is { } selftestCode) return selftestCode;

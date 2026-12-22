@@ -25,10 +25,27 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
             return Task.FromResult(BuildOperation(DesktopOperationKind.Move, x, y, succeeded: false, error: env.Diagnostic));
         }
 
-        var ok = User32NativeMethods.SetCursorPos(x, y);
-        var op = BuildOperation(DesktopOperationKind.Move, x, y, succeeded: ok);
-        if (!ok) _logger?.LogWarning("SetCursorPos 失败: ({X},{Y})", x, y);
-        return Task.FromResult(op);
+        if (!MoveCursorVerified(x, y, out var moveError))
+            return Task.FromResult(BuildOperation(DesktopOperationKind.Move, x, y, succeeded: false, error: moveError));
+        return Task.FromResult(BuildOperation(DesktopOperationKind.Move, x, y, succeeded: true));
+    }
+
+    /// <summary>移动光标并回读确认落点（DPI 虚拟化/ClipCursor/越界会导致落点不符；TASK343）。</summary>
+    private bool MoveCursorVerified(int x, int y, out string? error) {
+        if (!User32NativeMethods.SetCursorPos(x, y)) {
+            error = "SetCursorPosFailed";
+            _logger?.LogWarning("SetCursorPos 失败: ({X},{Y})", x, y);
+            return false;
+        }
+        if (FeatureFlagCatalog.GetBool(JccFeatureFlag.CoordinateVerify)
+            && User32NativeMethods.GetCursorPos(out var actual)
+            && !IsCoordinateMatch(x, y, actual.X, actual.Y)) {
+            error = FormatCoordinateMismatch(x, y, actual.X, actual.Y);
+            _logger?.LogWarning("光标落点不符: {Error}", error);
+            return false;
+        }
+        error = null;
+        return true;
     }
 
     /// <summary>执行鼠标动作</summary>
@@ -45,7 +62,8 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
             return BuildOperation(DesktopOperationKind.Click, x, y, mouseAction: action, succeeded: false, error: "DangerousCoordinate");
         }
 
-        User32NativeMethods.SetCursorPos(x, y);
+        if (!MoveCursorVerified(x, y, out var moveError))
+            return BuildOperation(DesktopOperationKind.Click, x, y, mouseAction: action, succeeded: false, error: moveError);
         var (downFlag, upFlag) = MouseActionToFlags(action);
 
         if (downFlag != 0) SendMouseEvent(downFlag);
@@ -74,7 +92,8 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
             return BuildOperation(DesktopOperationKind.Drag, toX, toY, succeeded: false, error: env.Diagnostic);
         }
 
-        User32NativeMethods.SetCursorPos(fromX, fromY);
+        if (!MoveCursorVerified(fromX, fromY, out var moveError))
+            return BuildOperation(DesktopOperationKind.Drag, toX, toY, succeeded: false, error: moveError);
         SendMouseEvent(NativeConstants.MOUSEEVENTF_LEFTDOWN);
 
         var steps = DragStepCount;
@@ -168,7 +187,10 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
         var modKeys = KeyModifierToVirtualKeys(modifiers);
         foreach (var vk in modKeys) SendKeyEvent(vk, down: true);
 
-        User32NativeMethods.SetCursorPos(x, y);
+        if (!MoveCursorVerified(x, y, out var moveError)) {
+            for (var i = modKeys.Count - 1; i >= 0; i--) SendKeyEvent(modKeys[i], down: false);
+            return Task.FromResult(BuildOperation(DesktopOperationKind.Scroll, x, y, text: $"{direction}x{amount}", modifiers: modifiers, succeeded: false, error: moveError));
+        }
         var input = BuildWheelInput(flags, mouseData);
         User32NativeMethods.SendInput(1, [input], Marshal.SizeOf<INPUT>());
 
@@ -203,6 +225,14 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
         MouseAction.TripleClick => 2,
         _ => 0,
     };
+
+    /// <summary>回读坐标是否与目标一致（落点校验，TASK343）。</summary>
+    internal static bool IsCoordinateMatch(int targetX, int targetY, int actualX, int actualY)
+        => targetX == actualX && targetY == actualY;
+
+    /// <summary>落点不符时的统一错误文本（含目标与实际坐标，供诊断 DPI 虚拟化/ClipCursor）。</summary>
+    internal static string FormatCoordinateMismatch(int targetX, int targetY, int actualX, int actualY)
+        => $"CoordinateMismatch(target=({targetX},{targetY}),actual=({actualX},{actualY}))";
 
     /// <summary>修饰键转虚拟键码序列（按下顺序：Shift→Ctrl→Alt→Win）</summary>
     internal static List<ushort> KeyModifierToVirtualKeys(KeyModifier modifiers) {

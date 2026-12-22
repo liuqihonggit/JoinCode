@@ -175,7 +175,7 @@ public sealed class EnvironmentEventLog {
             _fs.CreateDirectory(DirectoryPath);
             var gate = TryAcquireGate(EventsPath);
             try {
-                _fs.AppendAllText(EventsPath, json + Environment.NewLine).AsTask().GetAwaiter().GetResult();
+                _fs.AppendAllText(EventsPath, json + Environment.NewLine).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 事件日志同步契约: Append 由工具调用同步路径调用，写入不改变调用链
                 if (_fs.GetFileLength(EventsPath) > LogLimit) CompactCore();
             } finally {
                 ReleaseGate(gate);
@@ -202,7 +202,7 @@ public sealed class EnvironmentEventLog {
     public string ReadGeneration() {
         try {
             if (!_fs.FileExists(GenerationPath)) return string.Empty;
-            return _fs.ReadAllText(GenerationPath).AsTask().GetAwaiter().GetResult().Trim();
+            return _fs.ReadAllText(GenerationPath).AsTask().GetAwaiter().GetResult().Trim();  // style-allow: sync-block — 同步读取契约: ReadGeneration 被感知源同步 Collect 调用
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] generation read failed: {ex.GetType().Name}: {ex.Message}");
             return string.Empty;
@@ -352,9 +352,9 @@ public sealed class EnvironmentEventLog {
         if (lines.Count <= 1) return;
         var keep = lines.Skip(lines.Count / 2).ToList();
         var tempPath = EventsPath + ".compact";
-        _fs.WriteAllText(tempPath, string.Join(Environment.NewLine, keep) + Environment.NewLine).AsTask().GetAwaiter().GetResult();
+        _fs.WriteAllText(tempPath, string.Join(Environment.NewLine, keep) + Environment.NewLine).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步压缩契约: CompactCore 在 Append 租约内同步重写临时文件
         _fs.MoveFile(tempPath, EventsPath, overwrite: true);
-        _fs.WriteAllText(GenerationPath, Guid.NewGuid().ToString("N")).AsTask().GetAwaiter().GetResult();
+        _fs.WriteAllText(GenerationPath, Guid.NewGuid().ToString("N")).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步压缩契约: 代际标记与压缩文件同租约同步落盘
         Diag.WriteLine($"[ENV-INBOX] compacted events {lines.Count}->{keep.Count}");
     }
 
@@ -371,7 +371,7 @@ public sealed class EnvironmentEventLog {
     private NamedMutexMailboxLock? TryAcquireGate(string keyPath) {
         try {
             return NamedMutexMailboxLock.AcquireAsync(keyPath, RuntimeEventSettings.InboxLockTimeout, CancellationToken.None, fs: _fs)
-                .GetAwaiter().GetResult();
+                .GetAwaiter().GetResult();  // style-allow: sync-block — 同步租约契约: Append/MarkRead 同步路径内等待跨进程锁
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] lock unavailable for {Path.GetFileName(keyPath)}: {ex.GetType().Name}: {ex.Message}");
             return null;
@@ -381,7 +381,7 @@ public sealed class EnvironmentEventLog {
     private static void ReleaseGate(NamedMutexMailboxLock? gate) {
         if (gate is null) return;
         try {
-            gate.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            gate.DisposeAsync().AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步释放契约: 同步 API 内等待异步锁释放
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] unlock failed: {ex.GetType().Name}: {ex.Message}");
         }
@@ -415,7 +415,7 @@ public sealed class EnvironmentEventLog {
     private EnvironmentInboxCursor ReadCursorState() {
         try {
             if (!_fs.FileExists(CursorPath)) return new EnvironmentInboxCursor();
-            var raw = _fs.ReadAllText(CursorPath).AsTask().GetAwaiter().GetResult().Trim();
+            var raw = _fs.ReadAllText(CursorPath).AsTask().GetAwaiter().GetResult().Trim();  // style-allow: sync-block — 同步读取契约: ReadCursorState 由 ReadInbox/MarkRead 同步调用
             if (raw.Length == 0) return new EnvironmentInboxCursor();
             if (raw[0] == '{')
                 return RelaxedJsonSerializer.Deserialize(raw, EnvironmentInboxJsonContext.Default.EnvironmentInboxCursor) ?? new EnvironmentInboxCursor();
@@ -432,7 +432,7 @@ public sealed class EnvironmentEventLog {
     private void WriteCursorState(EnvironmentInboxCursor state) {
         _fs.CreateDirectory(DirectoryPath);
         var json = RelaxedJsonSerializer.Serialize(state, EnvironmentInboxJsonContext.Default);
-        _fs.WriteAllText(CursorPath, json).AsTask().GetAwaiter().GetResult();
+        _fs.WriteAllText(CursorPath, json).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步写入契约: WriteCursorState 在 MarkRead 同步路径内落盘
     }
 }
 

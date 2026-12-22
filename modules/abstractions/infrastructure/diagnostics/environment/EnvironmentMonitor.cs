@@ -85,7 +85,7 @@ public sealed class EnvironmentMonitor {
     private void ScanOverlap(string root) {
         if (_overlapDetector is null) return;
         try {
-            _overlapDetector.ScanIfDueAsync(root).GetAwaiter().GetResult();
+            _overlapDetector.ScanIfDueAsync(root).GetAwaiter().GetResult();  // style-allow: sync-block — 同步观测契约: Observe 由工具调用同步边界调用，节流扫描随其同步完成
         } catch (Exception ex) {
             Diag.WriteLine($"[RUNTIME-OVERLAP] monitor scan failed: {ex.GetType().Name}: {ex.Message}");
         }
@@ -166,7 +166,7 @@ public sealed class EnvironmentMonitor {
         try {
             _fs.CreateDirectory(Path.GetDirectoryName(path) ?? _log.DirectoryPath);
             var json = RelaxedJsonSerializer.Serialize(snapshot, EnvironmentInboxJsonContext.Default);
-            _fs.WriteAllText(path, json).AsTask().GetAwaiter().GetResult();
+            _fs.WriteAllText(path, json).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步快照写入: Observe 同步 API 内落盘
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] snapshot write failed: {ex.GetType().Name}: {ex.Message}");
         }
@@ -180,7 +180,7 @@ public sealed class EnvironmentMonitor {
     private string? ReadText(string path) {
         try {
             if (!_fs.FileExists(path)) return null;
-            return _fs.ReadAllText(path).AsTask().GetAwaiter().GetResult();
+            return _fs.ReadAllText(path).AsTask().GetAwaiter().GetResult();  // style-allow: sync-block — 同步快照读取: Observe 同步 API 内读取
         } catch (Exception ex) {
             Diag.WriteLine($"[ENV-INBOX] read {path} failed: {ex.Message}");
             return null;

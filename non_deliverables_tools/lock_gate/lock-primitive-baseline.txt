@@ -2,8 +2,6 @@
 # 格式: 仓库相对路径|允许出现的最大次数（分析器与脚本均按次数限量校验，超出即失败）
 # 更新: python non_deliverables_tools/scripts/Verify-NoLockPrimitives.py --write-baseline
 
-modules/abstractions/async_lock_tests/actor/ActorBaseBugReproTest.cs|1
-modules/abstractions/async_lock_tests/actor/BackpressurePipelineTest.cs|1
 modules/abstractions/async_lock_tests/lock/CasRetryTests.cs|2
 modules/composition/composition_tests/commands_wave123/CommandTestHarness.cs|1
 modules/guard/guard_config_tests/configuration/core/FastModeServiceTests.cs|1
@@ -22,10 +20,8 @@ test/mock/deep_seek.mock_server/Program.cs|1
 test/mock/mcp.mock_server/engine/Program.cs|1
 test/mock/mock_server.core/HttpListenerMockServer.cs|1
 test/mock/mock_server.core/MockServerController.cs|13
-test/mock/mock_server.core/PrefixCacheSimulator.cs|2
 test/mock/mock_server.core/ScriptedResponseStrategyBase.cs|3
 test/mock/mock_server.e2e.tests/core/MockServerSharedFixture.cs|1
 test/mock/open_ai.mock_server/Program.cs|1
 test/mock/responses.mock_server/Program.cs|1
-test/unit/infra.tests/io/core/FileWatcherActorBaseTests.cs|4
 test/unit/infra.tests/io/subprocess/ResilientChannelTests.cs|1

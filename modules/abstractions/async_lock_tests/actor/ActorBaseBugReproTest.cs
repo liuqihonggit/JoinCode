@@ -95,7 +95,7 @@ public class ActorBaseBugReproTest {
 /// B2 测试用 Actor — 处理 BackpressureProbeCmd,Gate 卡住 Consumer 控制队列积压。
 /// </summary>
 internal sealed class BackpressureProbeActor : ActorBase<BackpressureProbeCmd, Unit> {
-    public readonly List<string> Processed = new();
+    public readonly ConcurrentQueue<string> Processed = new();
     public TaskCompletionSource? Gate;
 
     public BackpressureProbeActor(int capacity)
@@ -104,7 +104,7 @@ internal sealed class BackpressureProbeActor : ActorBase<BackpressureProbeCmd, U
 
     protected override void Handle(BackpressureProbeCmd command, CancellationToken ct) {
         if (Gate is not null) Gate.Task.Wait(ct);
-        lock (Processed) Processed.Add(command.Payload);
+        Processed.Enqueue(command.Payload);
     }
 }
 

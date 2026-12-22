@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "generated": "2026-12-02T00:22:29+08:00",
+  "generated": "2026-12-22T22:06:43+08:00",
   "repoRoot": ".",
-  "projectCount": 265,
-  "edgeCount": 1053,
-  "codeEdgeCount": 1053,
-  "prodEdgeCount": 724,
-  "prodCrossEdgeCount": 480,
+  "projectCount": 274,
+  "edgeCount": 1055,
+  "codeEdgeCount": 1055,
+  "prodEdgeCount": 719,
+  "prodCrossEdgeCount": 469,
   "contracts": {
     "expected": 18,
     "valid": 18,
@@ -164,7 +164,7 @@
   },
   "ruleCounts": {
     "JCC12001": 0,
-    "JCC12002": 480,
+    "JCC12002": 469,
     "JCC12003": 0,
     "JCC12004": 0,
     "JCC12005": 0,
@@ -175,14 +175,14 @@
   },
   "ruleCountsByDomain": {
     "JCC12002": {
-      "abstractions": 13,
+      "abstractions": 12,
       "apps": 41,
       "async_primitives": 3,
-      "cognition": 93,
-      "composition": 39,
+      "cognition": 87,
+      "composition": 43,
       "guard": 49,
-      "llm": 122,
-      "mcp": 29,
+      "llm": 114,
+      "mcp": 30,
       "perception": 14,
       "persistence": 3,
       "plugins": 6,
@@ -190,7 +190,7 @@
       "storage": 15,
       "tools": 14,
       "native_gui": 6,
-      "other": 8
+      "other": 7
     },
     "JCC12003": {},
     "JCC12004": {},
@@ -216,22 +216,20 @@
     "async_primitives->abstractions",
     "cognition->abstractions",
     "cognition->guard",
-    "cognition->plugins",
     "cognition->storage",
     "composition->abstractions",
-    "composition->async_primitives",
     "composition->cognition",
     "composition->guard",
     "composition->llm",
     "composition->mcp",
     "composition->perception",
     "composition->persistence",
+    "composition->plugins",
     "composition->services",
     "composition->storage",
     "guard->abstractions",
     "guard->collections",
     "llm->abstractions",
-    "llm->collections",
     "llm->plugins",
     "mcp->abstractions",
     "mcp->async_primitives",
@@ -246,7 +244,6 @@
     "other->abstractions",
     "other->apps",
     "other->cognition",
-    "other->collections",
     "other->generators",
     "other->guard",
     "perception->abstractions",
@@ -292,16 +289,16 @@
       "InDegree": 29
     },
     {
-      "Project": "modules/collections/structura/Structura.csproj",
-      "InDegree": 29
-    },
-    {
       "Project": "modules/abstractions/abstractions_configuration/Abstractions.Configuration.csproj",
       "InDegree": 20
     },
     {
       "Project": "modules/abstractions/bcl_bridge/BclBridge.csproj",
       "InDegree": 20
+    },
+    {
+      "Project": "modules/collections/structura/Structura.csproj",
+      "InDegree": 19
     },
     {
       "Project": "modules/abstractions/brain/Abstractions.Brain.csproj",
@@ -320,16 +317,16 @@
       "InDegree": 16
     },
     {
+      "Project": "modules/abstractions/abstractions_primitives_shared/Abstractions.Primitives.Shared.csproj",
+      "InDegree": 14
+    },
+    {
       "Project": "modules/abstractions/abstractions_entity/Abstractions.Entity.csproj",
       "InDegree": 13
     },
     {
       "Project": "modules/abstractions/abstractions_models/Abstractions.Models.csproj",
       "InDegree": 12
-    },
-    {
-      "Project": "modules/abstractions/abstractions_primitives_shared/Abstractions.Primitives.Shared.csproj",
-      "InDegree": 11
     },
     {
       "Project": "modules/abstractions/agents/Abstractions.Agents.csproj",
@@ -344,8 +341,8 @@
       "InDegree": 9
     },
     {
-      "Project": "modules/storage/scheduling/Scheduling.csproj",
-      "InDegree": 9
+      "Project": "modules/abstractions/abstractions_primitives_tools/Abstractions.Primitives.Tools.csproj",
+      "InDegree": 8
     },
     {
       "Project": "modules/abstractions/guard/Abstractions.Guard.csproj",

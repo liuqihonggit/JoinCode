@@ -101,9 +101,8 @@ public sealed class GoalEngineLoopTests {
 
             await engine.WaitForCompletionAsync().WaitAsync(DisposeTimeout).ConfigureAwait(true);
 
-            var state = engine.CurrentState;
-            Assert.NotNull(state);
-            Assert.Equal(GoalStatus.Achieved, state!.Status);
+            var state = Assert.IsType<GoalState>(engine.CurrentState);
+            Assert.Equal(GoalStatus.Achieved, state.Status);
             Assert.NotNull(state.AchievedAt);
             Assert.Equal(2, state.TurnsCompleted);
             Assert.Equal(20, state.TokensUsed);
@@ -149,12 +148,11 @@ public sealed class GoalEngineLoopTests {
 
             await engine.WaitForCompletionAsync().WaitAsync(DisposeTimeout).ConfigureAwait(true);
 
-            var state = engine.CurrentState;
-            Assert.NotNull(state);
-            Assert.Equal(GoalStatus.BudgetLimited, state!.Status);
+            var state = Assert.IsType<GoalState>(engine.CurrentState);
+            Assert.Equal(GoalStatus.BudgetLimited, state.Status);
             Assert.Equal(1, state.TurnsCompleted);
             Assert.Equal(30, state.TokensUsed);
-            state.LastEvaluation!.Reason.Should().Contain("Token 预算耗尽: 30/25");
+            Assert.IsType<GoalEvaluationResult>(state.LastEvaluation).Reason.Should().Contain("Token 预算耗尽: 30/25");
             capturedOptions.Should().HaveCount(1, "预算耗尽的下一轮开始时不再 spawn 代理");
             agentService.Verify(s => s.RunAgentStreamAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()), Times.Once);
             evaluations.Should().HaveCount(1, "预算耗尽后不再调用评估器");
@@ -201,9 +199,9 @@ public sealed class GoalEngineLoopTests {
             Assert.Equal(GoalStatus.Pursuing, engine.CurrentState?.Status);
             await engine.WaitForCompletionAsync().WaitAsync(DisposeTimeout).ConfigureAwait(true);
 
-            var state = engine.CurrentState;
-            Assert.Equal(GoalStatus.Achieved, state?.Status);
-            Assert.Equal(1, state!.TurnsCompleted);
+            var state = Assert.IsType<GoalState>(engine.CurrentState);
+            Assert.Equal(GoalStatus.Achieved, state.Status);
+            Assert.Equal(1, state.TurnsCompleted);
             Assert.Equal(2, capturedOptions.Count);
             capturedOptions[0].Prompt.Should().Contain("第 1 轮");
             capturedOptions[1].Prompt.Should().Contain("第 1 轮")
@@ -233,11 +231,10 @@ public sealed class GoalEngineLoopTests {
 
             await engine.WaitForCompletionAsync().WaitAsync(DisposeTimeout).ConfigureAwait(true);
 
-            var state = engine.CurrentState;
-            Assert.NotNull(state);
-            Assert.Equal(GoalStatus.Unmet, state!.Status);
+            var state = Assert.IsType<GoalState>(engine.CurrentState);
+            Assert.Equal(GoalStatus.Unmet, state.Status);
             Assert.NotNull(state.AchievedAt);
-            state.LastEvaluation!.Reason.Should().Contain("目标循环异常终止")
+            Assert.IsType<GoalEvaluationResult>(state.LastEvaluation).Reason.Should().Contain("目标循环异常终止")
                 .And.Contain("模拟代理执行失败");
         } finally {
             await SafeDisposeAsync(engine).ConfigureAwait(true);

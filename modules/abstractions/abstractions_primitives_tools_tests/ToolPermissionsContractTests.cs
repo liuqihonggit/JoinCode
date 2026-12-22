@@ -2,7 +2,7 @@ namespace CliNodes.Tests;
 
 /// <summary>
 /// DSG068 权限三档数据契约 —— tool_permissions.yaml 是唯一真相源：
-/// 全覆盖 483 个二级 id、三档两两不交、ctl 必须等于锁定的 46 个控制面工具。
+/// 全覆盖 483 个二级 id、三档两两不交、ctl 必须等于锁定的 45 个控制面工具。
 /// </summary>
 public sealed class ToolPermissionsContractTests {
     private static readonly string[] ExpectedCtl = [
@@ -12,7 +12,7 @@ public sealed class ToolPermissionsContractTests {
         "team_broadcast", "team_set_speaking_mode", "team_advance_round", "team_speech_choice",
         "team_mark_offline", "team_top_up", "team_rejoin_member", "team_set_member_model",
         "meeting_apply", "team_run_turn", "worktree_create", "worktree_remove", "worktree_cleanup",
-        "worktree_merge", "cron_create", "cron_delete", "goal_update", "goal_graph_define",
+        "worktree_merge", "cron_create", "cron_delete", "goal_update",
         "round_gate", "task_stop", "task_stop_batch", "agent", "agent_send_message",
         "forward_user_input", "agent_stop", "resume_timed_out_task", "continue_long_running_task",
         "stop_long_running_task", "permission_add_rule", "permission_remove_rule",
@@ -37,15 +37,15 @@ public sealed class ToolPermissionsContractTests {
 
     [Fact]
     public void Bands_ArePairwiseDisjoint_AndCountsLocked() {
-        // 分布锁死：allow 194 / ask 243 / ctl 46；任一档位数量变化都必须改文档与测试。
+        // 分布锁死：allow 194 / ask 244 / ctl 45；任一档位数量变化都必须改文档与测试。
         var manifest = ToolPermissionsManifest.LoadDefault();
         var allow = manifest.Allow.ToHashSet(StringComparer.Ordinal);
         var ask = manifest.Ask.ToHashSet(StringComparer.Ordinal);
         var ctl = manifest.Ctl.ToHashSet(StringComparer.Ordinal);
 
         Assert.Equal(194, manifest.Allow.Count);
-        Assert.Equal(243, manifest.Ask.Count);
-        Assert.Equal(46, manifest.Ctl.Count);
+        Assert.Equal(244, manifest.Ask.Count);
+        Assert.Equal(45, manifest.Ctl.Count);
         Assert.Empty(allow.Intersect(ask));
         Assert.Empty(allow.Intersect(ctl));
         Assert.Empty(ask.Intersect(ctl));
@@ -66,7 +66,7 @@ public sealed class ToolPermissionsContractTests {
 
         var merged = manifest.MergeSubAgentDenied(["Bash", "team_create", "Read"]);
 
-        Assert.Equal(3 + 45, merged.Count); // 已有项保留，team_create 不重复
+        Assert.Equal(3 + 44, merged.Count); // 已有项保留，team_create 不重复
         Assert.Equal(["Bash", "team_create", "Read"], merged.Take(3).ToArray());
         Assert.All(manifest.Ctl, id => Assert.Contains(id, merged));
         Assert.Equal(merged.Count, merged.Distinct(StringComparer.OrdinalIgnoreCase).Count());
@@ -130,7 +130,7 @@ public sealed class ToolPermissionsContractTests {
                 current = null;
             }
         }
-        Assert.Equal(243, found.Count);
+        Assert.Equal(244, found.Count);
         Assert.True(ask.SetEquals(found), "policies/*.yaml 的 effect: ask 集合与 tool_permissions.yaml 的 ask 档不一致");
     }
 }

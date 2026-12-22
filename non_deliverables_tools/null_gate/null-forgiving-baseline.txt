@@ -320,16 +320,10 @@
 3 modules/services/dream_tests/core/DreamTaskPersistenceTests.cs
 6 modules/services/dream_tests/pipeline/DreamMiddlewareTests.cs
 2 modules/storage/clock_tests/cron/CronGoalBridgeTests.cs
-1 modules/storage/clock_tests/goal/cluster/ClusterPlanValidatorTests.cs
 1 modules/storage/clock_tests/goal/engine/GoalEngineTests.cs
 1 modules/storage/clock_tests/goal/engine/GoalHeartbeatTests.cs
 2 modules/storage/clock_tests/goal/engine/GoalLifecycleMiddlewareTests.cs
-4 modules/storage/clock_tests/goal/evaluator/DecomposabilityAnalyzerTests.cs
 1 modules/storage/clock_tests/goal/evaluator/GoalEvaluatorTests.cs
-2 modules/storage/clock_tests/goal/graph/GoalGraphEngineHotSpotTests.cs
-3 modules/storage/clock_tests/goal/graph/GoalGraphTemplatesTest.cs
-2 modules/storage/clock_tests/goal/graph/GraphExecutionContextTest.cs
-1 modules/storage/clock_tests/goal/interaction/GoalConflictMessengerTests.cs
 1 modules/storage/clock_tests/goal/prompt/ContinuationPromptBuilderTests.cs
 2 modules/storage/clock_tests/goal/state/GoalStateStoreTests.cs
 2 modules/storage/clock_tests/hosting/AppEventBusEdgeCaseTests.cs

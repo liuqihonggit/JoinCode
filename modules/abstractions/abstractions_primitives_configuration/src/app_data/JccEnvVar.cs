@@ -279,7 +279,6 @@ public enum JccEnvVar {
     [EnumValue("JCC_GITHUB_API_URL")] GithubApiUrl,
     [EnumValue("JCC_ABSOLUTE_TIMEOUT_SECONDS")] AbsoluteTimeoutSeconds,
     [EnumValue("JCC_RESUME_TIMEOUT_SECONDS")] ResumeTimeoutSeconds,
-    [EnumValue("JCC_CLUSTER_DECOMPOSITION_OVERRIDE")] ClusterDecompositionOverride,
 
     // TASK102 轮次闸门 — 强制 AI 收尾前必须通过 round_gate 选择下一步
     [EnumValue("JCC_ROUND_GATE")]

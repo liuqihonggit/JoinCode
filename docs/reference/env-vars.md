@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **158** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **157** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -37,7 +37,6 @@
 | `JCC_CLI_AUTH_TOKEN` | 认证与权限 | 内部 | CLI 宿主授权令牌（敏感，勿记录）。 | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 5 处 |
 | `JCC_CLI_TOOLS_DIR` | 路径与文件 | 用户 | CLI 工具可执行文件目录。 | `modules/apps/cli/core/commands/core/CliToolCommand.cs` |
 | `JCC_CLOCK_MODE` | 运行时与会话 | 诊断 | 时钟服务模式（真实/可替换时钟）。 | `modules/abstractions/infrastructure/time/ClockServiceFactory.cs` |
-| `JCC_CLUSTER_DECOMPOSITION_OVERRIDE` | 运行时与会话 | 诊断 | 覆盖目标可分解性判定的开关。 | `modules/storage/clock/goal/core/goal_evaluator/DecomposabilityAnalyzer.cs` |
 | `JCC_CLUSTER_MAX_CONCURRENCY` | 运行时与会话 | 用户 | 集群/子任务最大并发数。 | `modules/abstractions/abstractions_primitives_models/src/models_agent/agent/cluster/ClusterExecutionOptions.cs` |
 | `JCC_CLUSTER_TIMEOUT_SECONDS` | 运行时与会话 | 用户 | 集群执行超时秒数。 | `modules/abstractions/abstractions_primitives_models/src/models_agent/agent/cluster/ClusterExecutionOptions.cs` |
 | `JCC_CMD_PATH` | 工具与外围 | 用户 | Windows cmd 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/CmdSystemActuator.cs` |
@@ -55,7 +54,7 @@
 | `JCC_DISABLE_STREAMING_FALLBACK` | 模型与供应商 | 诊断 | 关闭流式失败后的非流式回退。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
 | `JCC_DI_TRACE` | 遥测与诊断 | 诊断 | 启用依赖注入解析追踪。 | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
 | `JCC_DOCTOR_VERBOSE` | 遥测与诊断 | 诊断 | 让 /doctor 输出包含参数 key 与来源等详细信息。 | `modules/composition/slash/guard/config/DoctorCommand.cs` |
-| `JCC_DTOT_DIR` | 推理与 D-ToT | 用户 | D-ToT 外部状态机/策略目录覆盖（同名覆盖内嵌 yml）。 | `modules/cognition/brain_query/query2/dtot/DToTGraphLoader.cs`, `modules/storage/clock/goal/core/goal_graph/DToTPolicyProvider.cs` |
+| `JCC_DTOT_DIR` | 推理与 D-ToT | 用户 | D-ToT 外部状态机/策略目录覆盖（同名覆盖内嵌 yml）。 | `modules/cognition/brain_query/query2/dtot/DToTGraphLoader.cs` |
 | `JCC_DTOT_STATE_DIR` | 推理与 D-ToT | 用户 | D-ToT 状态快照目录覆盖（默认会话目录下 dtot/）。 | `modules/cognition/brain_query/query2/dtot/DToTStateStore.cs` |
 | `JCC_DUMP_MESSAGES` | 遥测与诊断 | 诊断 | 转储中间消息供排障。 | `modules/cognition/brain_context_services/chat/core/MessageDumpMiddleware.cs`, `modules/cognition/brain_context_services/context/ChatFileContextService.cs`, `modules/cognition/brain_context_tests/context/ChatFileContextServiceDumpTests.cs` |
 | `JCC_EAGER_TOOL_REGISTRATION` | 工具与外围 | 内部 | 启动时预注册 MCP/工具，而非延迟注册。 | `modules/composition/composition/dependency_injection/infrastructure/McpParts.cs` |

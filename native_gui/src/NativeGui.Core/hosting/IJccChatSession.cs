@@ -416,13 +416,6 @@ public interface IJccChatSession : IAsyncDisposable {
         => Task.FromResult(0);
 
     /// <summary>
-    /// 获取 Goal 进度快照 — 供 GUI 显示节点级进度（已完成/总数/当前节点名）。
-    /// TopBar goal 按钮进度显示。默认不支持（返回 null）。
-    /// </summary>
-    Task<GoalProgress?> GetGoalProgressAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult<GoalProgress?>(null);
-
-    /// <summary>
     /// 重置运行时计数器 — 双击 ESC 时调用，重置工具配额/循环检测等运行时状态（不清空聊天历史）。
     /// 默认实现仅重置静态 ToolQuotaService；JccChatSession 覆盖以额外重置 IOutputLoopDetector。
     /// </summary>

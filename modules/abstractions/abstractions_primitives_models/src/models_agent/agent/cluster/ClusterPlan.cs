@@ -2,7 +2,7 @@
 namespace JoinCode.Abstractions.Models.Agent;
 
 /// <summary>
-/// 集群执行计划 — 由 DecomposabilityAnalyzer 输出构建
+/// 集群执行计划 — 记录目标任务分解结果与执行选项
 /// </summary>
 public sealed class ClusterPlan {
     /// <summary>获取执行目标。</summary>

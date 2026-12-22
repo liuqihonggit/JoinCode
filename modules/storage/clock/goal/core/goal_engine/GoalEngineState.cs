@@ -16,8 +16,6 @@ internal sealed class GoalEngineDependencies {
     public required IClockService Clock { get; init; }
     /// <summary>服务提供者。</summary>
     public IServiceProvider? ServiceProvider { get; set; }
-    /// <summary>图模板注册表。</summary>
-    public IGoalGraphTemplateRegistry? TemplateRegistry { get; init; }
     /// <summary>工具权限管理器。</summary>
     public IToolPermissionManager? PermissionManager { get; init; }
     /// <summary>生命周期中间件管道。</summary>
@@ -26,7 +24,7 @@ internal sealed class GoalEngineDependencies {
     public IGoalStateStore? StateStore { get; init; }
 }
 
-/// <summary>目标引擎运行态 — 命令通道、执行状态、Graph、会话与释放标记的单一持有者。</summary>
+/// <summary>目标引擎运行态 — 命令通道、执行状态、会话与释放标记的单一持有者。</summary>
 internal sealed class GoalEngineRunState {
     /// <summary>命令消费任务。</summary>
     public Task? ConsumerTask { get; set; }
@@ -44,10 +42,6 @@ internal sealed class GoalEngineRunState {
     public MessageList ChatHistory { get; } = new();
     /// <summary>完成源（volatile）。</summary>
     public volatile TaskCompletionSource? CompletionTcs;
-    /// <summary>目标图（volatile）。</summary>
-    public volatile GoalGraph? GoalGraph;
-    /// <summary>图引擎（volatile）。</summary>
-    public volatile GoalGraphEngine? GraphEngine;
     /// <summary>会话标识（volatile）。</summary>
     public volatile string? SessionId;
     /// <summary>释放标记（Interlocked）。</summary>

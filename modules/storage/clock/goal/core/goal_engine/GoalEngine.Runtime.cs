@@ -25,12 +25,8 @@ public sealed partial class GoalEngine {
                 return;
             }
 
-            if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalLoop)
-                || !FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalDirectLoop)) {
-                _deps.Logger?.LogInformation("[GoalEngine] Goal 直接轮询开关关闭，回退旧 Goal Graph 循环");
-                await RunLegacyGraphGoalLoopAsync(ct).ConfigureAwait(false);
-                return;
-            }
+            if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalLoop))
+                throw new InvalidOperationException("Goal 开关已关闭");
 
             while (!ct.IsCancellationRequested) {
                 var current = _run.State;
@@ -51,17 +47,7 @@ public sealed partial class GoalEngine {
         }
     }
 
-    /// <summary>开关关闭时的旧执行路径：把目标交给 Goal Graph 引擎，保留回退与二值验收能力。</summary>
-    private async Task RunLegacyGraphGoalLoopAsync(CancellationToken ct) {
-        var state = _run.State ?? throw new InvalidOperationException("目标状态不存在");
-        if (_run.GoalGraph is null || _run.GraphEngine is null)
-            BuildDefaultGraphIfAbsent(state.Objective, state.TokenBudget);
-        var graph = _run.GoalGraph ?? throw new InvalidOperationException("GoalGraph 未构建");
-        var graphEngine = _run.GraphEngine ?? throw new InvalidOperationException("GoalGraphEngine 未构建");
-        _deps.Logger?.LogInformation("[GoalEngine] 使用 Graph 引擎执行: {GraphName}", graph.Name);
-        _run.State = await graphEngine.ExecuteAsync(graph, state, _run.ChatHistory, ct).ConfigureAwait(false);
-    }
-
+    /// <summary>执行单目标直接轮询闭环：每轮注入上下文并评估，达成后收口。</summary>
     private async Task<bool> RunSingleGoalRoundAsync(GoalState state, CancellationToken ct) {
         if (state.TokenBudget is > 0 && state.TokensUsed >= state.TokenBudget.Value) {
             await MarkBudgetLimitedAsync().ConfigureAwait(false);
@@ -261,9 +247,6 @@ public sealed partial class GoalEngine {
         await _deps.Heartbeat.DisposeAsync().ConfigureAwait(false);
         _run.EngineCts?.Dispose();
         _run.EngineCts = null;
-        var graphEngine = _run.GraphEngine;
-        if (graphEngine is not null) await graphEngine.DisposeAsync().ConfigureAwait(false);
-        _run.GraphEngine = null;
         _run.CompletionTcs?.TrySetCanceled();
     }
 

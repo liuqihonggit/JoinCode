@@ -19,6 +19,8 @@ public sealed partial class GoalEngine {
         CancellationToken cancellationToken = default,
         string? verification = null) {
         ArgumentException.ThrowIfNullOrWhiteSpace(objective);
+        if (!JccFeatureFlags.GoalLoopEnabled)
+            throw new InvalidOperationException("Goal 开关已关闭，请开启 JCC_GOAL_LOOP");
         var cmd = new StartCmd {
             Objective = objective,
             Constraints = constraints ?? [],
@@ -65,71 +67,6 @@ public sealed partial class GoalEngine {
         await _commandChannel.Writer.WriteAsync(cmd, cancellationToken).ConfigureAwait(false);
         var reply = await cmd.Reply.Task.ConfigureAwait(false);
         return reply is GoalState state ? state : throw new InvalidOperationException("StartSwarmAsync reply was not a GoalState");
-    }
-
-    private void BuildDefaultGraphIfAbsent(string objective, int? tokenBudget) {
-        if (_run.GoalGraph is not null && _run.GraphEngine is not null)
-            return;
-
-        ArgumentNullException.ThrowIfNull(_deps.ServiceProvider);
-
-        _run.GraphEngine = new GoalGraphEngine(
-            _deps.Kernel,
-            _deps.Evaluator,
-            _deps.ServiceProvider,
-            logger: null,
-            heartbeat: _deps.Heartbeat,
-            clock: _deps.Clock);
-
-        if (_deps.TemplateRegistry is not null && _deps.TemplateRegistry.TryFindMatch(objective, out var template)) {
-            _run.GoalGraph = template.BuildGraph(_run.GraphEngine, objective);
-            _deps.Logger?.LogInformation("[GoalEngine] 匹配到 Graph 模板: {TemplateName} → {GraphName}", template.Name, _run.GoalGraph.Name);
-            return;
-        }
-
-        _run.GoalGraph = BuildDefaultGraph(objective, tokenBudget);
-        _deps.Logger?.LogInformation("[GoalEngine] 自动构建 agent→reviewer Graph: {Objective}", objective);
-    }
-
-    private static GoalGraph BuildDefaultGraph(string objective, int? tokenBudget) {
-        var dag = new Dag<GoalNodePayload>();
-
-        dag.AddNode(new DagNode<GoalNodePayload> {
-            Id = "agent",
-            Payload = new GoalNodePayload {
-                Kind = GoalNodeKind.Agent,
-                Name = AgentRole.Executor.ToValue(),
-                Role = AgentRole.Executor,
-                Instruction = objective,
-                TokenBudget = tokenBudget,
-            },
-        });
-
-        dag.AddNode(new DagNode<GoalNodePayload> {
-            Id = "reviewer",
-            Payload = new GoalNodePayload {
-                Kind = GoalNodeKind.Agent,
-                Name = "reviewer",
-                Role = AgentRole.Coordinator,
-                SystemPrompt = "You are an independent reviewer. Evaluate the following work output objectively. You must determine if the task was completed successfully. Reply with PASS if the work meets the requirements, or FAIL with specific issues if it does not. Do not assume context you were not given — judge only by what you see.",
-                Instruction = "Review the following work output and determine if it successfully completes the task. Be objective and thorough.",
-                FreshContext = true,
-                TokenBudget = tokenBudget.HasValue ? tokenBudget.Value / 4 : null,
-            },
-        });
-
-        dag.AddEdge(new DagEdge { Id = "e-agent-reviewer", FromId = "agent", ToId = "reviewer" });
-
-        const string backEdgeId = "e-reviewer-agent";
-        dag.TryAddEdge(new DagEdge { Id = backEdgeId, FromId = "reviewer", ToId = "agent", Label = "FAIL" });
-        dag.Nodes["agent"].InEdgeIds.Remove(backEdgeId);
-
-        return new GoalGraph {
-            Name = objective,
-            Dag = dag,
-            StartNodeId = "agent",
-            EndNodeIds = FrozenSet.Create("reviewer"),
-        };
     }
 
     private async Task<GoalState> StartViaPipelineAsync(

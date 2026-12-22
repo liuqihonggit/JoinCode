@@ -123,13 +123,10 @@ public static class JccFeatureFlags {
     /// <summary>会话启动清扫残留临时 worktree 启用（默认启用；关闭不扫描，TASK346）。</summary>
     public static bool WorktreeReclaimOnStartupEnabled => IsEnabled(JccFeatureFlag.WorktreeReclaimOnStartup);
 
-    /// <summary>Goal 循环执行总开关启用（默认启用；关闭回退旧 Goal Graph 执行路径，TASK347）。</summary>
+    /// <summary>Goal 执行总开关启用（默认启用；关闭拒绝 /goal 与 /goal_swarm 启动）。</summary>
     public static bool GoalLoopEnabled => IsEnabled(JccFeatureFlag.GoalLoop);
 
-    /// <summary>Goal 直接轮询闭环子开关启用（默认启用；关闭回退旧 Goal Graph 执行路径，TASK347）。</summary>
-    public static bool GoalDirectLoopEnabled => IsEnabled(JccFeatureFlag.GoalDirectLoop);
-
-    /// <summary>Goal 蜂群 DAG 子开关启用（默认启用；关闭拒绝 /goal_swarm 启动，TASK348）。</summary>
+    /// <summary>Goal 蜂群 DAG 子开关启用（默认启用；关闭拒绝 /goal_swarm 启动）。</summary>
     public static bool GoalSwarmEnabled => IsEnabled(JccFeatureFlag.GoalSwarm);
 
 

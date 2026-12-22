@@ -32,11 +32,6 @@ public class JccEnvVarTest {
     }
 
     [Fact]
-    public void ClusterDecompositionOverride_ShouldBeJccClusterDecompositionOverride() {
-        JccEnvVar.ClusterDecompositionOverride.ToValue().Should().Be("JCC_CLUSTER_DECOMPOSITION_OVERRIDE");
-    }
-
-    [Fact]
     public void GithubApiBase_ShouldBeJccGithubApiBase() {
         JccEnvVar.GithubApiBase.ToValue().Should().Be("JCC_GITHUB_API_BASE");
     }
@@ -47,7 +42,6 @@ public class JccEnvVarTest {
     [InlineData(JccEnvVar.GithubApiUrl, "JCC_GITHUB_API_URL")]
     [InlineData(JccEnvVar.AbsoluteTimeoutSeconds, "JCC_ABSOLUTE_TIMEOUT_SECONDS")]
     [InlineData(JccEnvVar.ResumeTimeoutSeconds, "JCC_RESUME_TIMEOUT_SECONDS")]
-    [InlineData(JccEnvVar.ClusterDecompositionOverride, "JCC_CLUSTER_DECOMPOSITION_OVERRIDE")]
     public void NewEnvVars_ShouldMatchExpectedStrings(JccEnvVar var, string expected) {
         var.ToValue().Should().Be(expected);
     }
@@ -76,7 +70,7 @@ public class JccEnvVarTest {
         var newVars = new[] {
             JccEnvVar.DisableRetry, JccEnvVar.GithubToken,
             JccEnvVar.GithubApiUrl, JccEnvVar.AbsoluteTimeoutSeconds,
-            JccEnvVar.ResumeTimeoutSeconds, JccEnvVar.ClusterDecompositionOverride
+            JccEnvVar.ResumeTimeoutSeconds
         };
         var values = newVars.Select(v => v.ToValue()).ToArray();
         values.Should().OnlyHaveUniqueItems();

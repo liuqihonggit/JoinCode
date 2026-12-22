@@ -459,13 +459,5 @@ public sealed class GoalEngineTests {
             await SafeDisposeAsync(engine).ConfigureAwait(true);
         }
     }
-
-    [Fact]
-    public async Task TryGetGoalProgress_NoGraph_ReturnsFalse() {
-        var (kernel, evaluator, serviceProvider) = CreateMocks();
-        await using var engine = new GoalEngine(kernel.Object, evaluator.Object, heartbeat: CreateHeartbeatMock().Object, serviceProvider: serviceProvider.Object);
-        engine.TryGetGoalProgress(out var progress).Should().BeFalse();
-        progress.Should().BeNull();
-    }
 }
 #pragma warning restore JCC3010, JCC3011, JCC3012

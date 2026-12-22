@@ -138,9 +138,8 @@ public sealed class GoalSwarmTests {
 
             await engine.WaitForCompletionAsync().WaitAsync(DisposeTimeout).ConfigureAwait(true);
 
-            var state = engine.CurrentState;
-            Assert.NotNull(state);
-            Assert.Equal(GoalStatus.Achieved, state!.Status);
+            var state = Assert.IsType<GoalState>(engine.CurrentState);
+            Assert.Equal(GoalStatus.Achieved, state.Status);
             Assert.Equal(GoalMode.Swarm, state.Mode);
             Assert.Equal(3, state.SwarmNodes.Count);
             Assert.All(state.SwarmNodes, n => Assert.Equal(GoalNodeStatus.Completed, n.Status));
@@ -190,9 +189,8 @@ public sealed class GoalSwarmTests {
             await engine.StartSwarmAsync("完成工作", verification: "运行测试通过").ConfigureAwait(true);
             await engine.WaitForCompletionAsync().WaitAsync(DisposeTimeout).ConfigureAwait(true);
 
-            var state = engine.CurrentState;
-            Assert.NotNull(state);
-            Assert.Equal(GoalStatus.Achieved, state!.Status);
+            var state = Assert.IsType<GoalState>(engine.CurrentState);
+            Assert.Equal(GoalStatus.Achieved, state.Status);
             Assert.Equal(2, state.SwarmNodes[0].TurnsCompleted);
             Assert.Equal(20, state.SwarmNodes[0].TokensUsed);
             Assert.Equal("整体验证通过", state.LastEvaluation?.Reason);
@@ -219,9 +217,8 @@ public sealed class GoalSwarmTests {
             await engine.StartSwarmAsync("预算测试", tokenBudget: 25).ConfigureAwait(true);
             await engine.WaitForCompletionAsync().WaitAsync(DisposeTimeout).ConfigureAwait(true);
 
-            var state = engine.CurrentState;
-            Assert.NotNull(state);
-            Assert.Equal(GoalStatus.BudgetLimited, state!.Status);
+            var state = Assert.IsType<GoalState>(engine.CurrentState);
+            Assert.Equal(GoalStatus.BudgetLimited, state.Status);
             Assert.Equal(30, state.TokensUsed);
             Assert.Contains("Token 预算耗尽: 30/25", state.LastEvaluation?.Reason);
             capturedOptions.Should().HaveCount(1);

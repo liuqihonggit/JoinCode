@@ -16,13 +16,9 @@ public sealed class ClockModule : IAppModule {
         services.AddJoinCodeEngineScenarioServices("goal");
     }
 
-    /// <summary>异步配置 — 执行目标引擎的后置配置</summary>
+    /// <summary>异步配置 — 目标服务由 YAML 场景装配完成</summary>
     /// <param name="services">服务提供者</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步配置操作的任务</returns>
-    public Task ConfigureAsync(IServiceProvider services, CancellationToken ct) {
-        var postConfigure = services.GetService<IGoalEnginePostConfigure>();
-        postConfigure?.Configure();
-        return Task.CompletedTask;
-    }
+    public Task ConfigureAsync(IServiceProvider services, CancellationToken ct) => Task.CompletedTask;
 }

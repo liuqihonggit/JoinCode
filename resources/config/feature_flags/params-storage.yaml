@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/storage：57 项
+# parameters/storage：48 项
 schema_version: 1
 
 parameters:
@@ -32,13 +32,6 @@ parameters:
     fail_safe: true
     group: storage
     description: "自动并发上限:16(再多只是排队,且容易触发服务端二级限速)"
-  - key: ClusterPlanValidator.MaxSubTasks
-    env: JCC_PARAM_CLUSTER_PLAN_VALIDATOR_MAX_SUB_TASKS
-    type: int
-    default: 8
-    fail_safe: true
-    group: storage
-    description: "MaxSubTasks（storage）"
   - key: GoalEngine.Runtime.StagnationElapsedThresholdSeconds
     env: JCC_PARAM_GOAL_ENGINE_RUNTIME_STAGNATION_ELAPSED_THRESHOLD_SECONDS
     type: int
@@ -46,20 +39,6 @@ parameters:
     fail_safe: true
     group: storage
     description: "StagnationElapsedThresholdSeconds（storage）"
-  - key: GoalRetryPolicy.AbandonThreshold
-    env: JCC_PARAM_GOAL_RETRY_POLICY_ABANDON_THRESHOLD
-    type: double
-    default: 0.3
-    fail_safe: true
-    group: storage
-    description: "AbandonThreshold（storage）"
-  - key: GoalNodeInspector.DeadLoopMaxIterations
-    env: JCC_PARAM_GOAL_NODE_INSPECTOR_DEAD_LOOP_MAX_ITERATIONS
-    type: int
-    default: 10
-    fail_safe: true
-    group: storage
-    description: "DeadLoopMaxIterations（storage）"
   - key: GoalEngine.StagnationCooldownSeconds
     env: JCC_PARAM_GOAL_ENGINE_STAGNATION_COOLDOWN_SECONDS
     type: int
@@ -277,27 +256,6 @@ parameters:
     fail_safe: true
     group: storage
     description: "GoalHeartbeat Duration（时长；默认 30 秒）"
-  - key: GoalNodeInspector.NodeTimeoutThresholdMs
-    env: JCC_PARAM_GOAL_NODE_INSPECTOR_NODE_TIMEOUT_THRESHOLD_MS
-    type: long
-    default: 1800000
-    fail_safe: true
-    group: storage
-    description: "GoalNodeInspector NodeTimeoutThreshold（时长；默认 30 分钟）"
-  - key: GoalNodeInspector.DeadLoopTimeWindowMs
-    env: JCC_PARAM_GOAL_NODE_INSPECTOR_DEAD_LOOP_TIME_WINDOW_MS
-    type: long
-    default: 300000
-    fail_safe: true
-    group: storage
-    description: "GoalNodeInspector DeadLoopTimeWindow（时长；默认 5 分钟）"
-  - key: PollingGraphScheduler.CancelAfterMs
-    env: JCC_PARAM_POLLING_GRAPH_SCHEDULER_CANCEL_AFTER_MS
-    type: long
-    default: 1000
-    fail_safe: true
-    group: storage
-    description: "PollingGraphScheduler CancelAfter（时长；默认 1 秒）"
   - key: ChunkPlanner.AutoChunkTarget
     env: JCC_PARAM_CHUNK_PLANNER_AUTO_CHUNK_TARGET
     type: long
@@ -319,13 +277,6 @@ parameters:
     fail_safe: true
     group: storage
     description: "任务重试退避基础间隔（毫秒，按尝试次数线性放大）"
-  - key: ClusterPlanValidator.MaxFileOverlap
-    env: JCC_PARAM_CLUSTER_PLAN_VALIDATOR_MAX_FILE_OVERLAP
-    type: int
-    default: 2
-    fail_safe: true
-    group: storage
-    description: "集群计划文件重叠校验的单任务最大重叠数"
   - key: GoalEngine.Runtime.StagnationMaxTurnsThreshold
     env: JCC_PARAM_GOAL_ENGINE_RUNTIME_STAGNATION_MAX_TURNS_THRESHOLD
     type: int
@@ -333,20 +284,6 @@ parameters:
     fail_safe: true
     group: storage
     description: "Goal 引擎停滞告警的回合数阈值"
-  - key: GoalRetryPolicy.AcceptThreshold
-    env: JCC_PARAM_GOAL_RETRY_POLICY_ACCEPT_THRESHOLD
-    type: double
-    default: 0.7
-    fail_safe: true
-    group: storage
-    description: "Goal 重试策略接受分数的阈值"
-  - key: GoalRetryPolicy.MaxRetryWithPatch
-    env: JCC_PARAM_GOAL_RETRY_POLICY_MAX_RETRY_WITH_PATCH
-    type: int
-    default: 2
-    fail_safe: true
-    group: storage
-    description: "Goal 有限重试的最大带补丁重试次数"
   - key: TranscriptFileWriter.MaxPastedContentLength
     env: JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH
     type: int

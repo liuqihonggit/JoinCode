@@ -169,45 +169,61 @@ internal static partial class MediaCommands {
     // ==================== 输入注入 ====================
 
     private static async Task<int> MouseClickAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
-        var x = RequiredInt(o, "x", "mouse_click");
-        var y = RequiredInt(o, "y", "mouse_click");
         var action = Get(o, "action", "click");
+        var modifiers = Get(o, "modifiers", "none");
         var actionText = ParseMouseAction(action);
         // 开关关闭时三击回退为单击（安全回退，与规范层一致）。
         var fellBack = actionText == MouseAct.TripleClick && !FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended);
         if (fellBack) actionText = MouseAct.Click;
+        if (!TryParseMouseModifiers(modifiers, out var modKeys, out var modError)) {
+            Console.Error.WriteLine($"鼠标{action}: 失败 {modError}");
+            return 2;
+        }
+        if (!TryResolveClickPoint("mouse_click", o, out var x, out var y, out var coordError)) {
+            Console.Error.WriteLine($"鼠标{action}: 失败 {coordError}");
+            return 2;
+        }
         var (down, up) = MouseFlags(actionText);
         CheckInteractive();
         if (!MoveCursorChecked(x, y, out var moveError)) {
             Console.Error.WriteLine($"鼠标{action} ({x},{y}): 失败 {moveError}");
             return 2;
         }
-        if (down != 0) SendMouse(down);
-        if (up != 0) { await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false); SendMouse(up); }
-        var extraClicks = ExtraClickCount(actionText);
-        for (var i = 0; i < extraClicks; i++) {
-            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false);
-            SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
-            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false);
-            SendMouse(User32.MOUSEEVENTF_LEFTUP);
+        foreach (var mod in modKeys) SendKey(mod, down: true);
+        try {
+            if (down != 0) SendMouse(down);
+            if (up != 0) { await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false); SendMouse(up); }
+            var extraClicks = ExtraClickCount(actionText);
+            for (var i = 0; i < extraClicks; i++) {
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false);
+                SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.InputEnterDelayMs"), ct).ConfigureAwait(false);
+                SendMouse(User32.MOUSEEVENTF_LEFTUP);
+            }
+        } finally {
+            for (var i = modKeys.Count - 1; i >= 0; i--) SendKey(modKeys[i], down: false);
         }
         var actionLabel = fellBack ? $"{action}→click（已回退）" : action;
-        Console.Out.WriteLine($"鼠标{actionLabel} ({x},{y}): 成功");
+        var modSuffix = modKeys.Count > 0 ? $"+{modifiers}" : string.Empty;
+        Console.Out.WriteLine($"鼠标{actionLabel} ({x},{y}){modSuffix}: 成功");
         return 0;
     }
 
-    /// <summary>三击（Claude triple_click 独立成员，TASK343）</summary>
+    /// <summary>三击（Claude triple_click 独立成员，TASK343；TASK345 补修饰键与可选坐标）</summary>
     private static Task<int> TripleClickAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
         if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended)) {
             Console.Error.WriteLine("triple_click 已关闭（JCC_COMPUTER_USE_EXTENDED=false）");
             return Task.FromResult(2);
         }
-        // 显式读取策略登记的 x/y（分析器 JCC13002 要求处理器读取每个有权参数）。
-        var x = RequiredInt(o, "x", "triple_click");
-        var y = RequiredInt(o, "y", "triple_click");
+        // 显式读取策略登记的 x/y/modifiers（分析器 JCC13002 要求处理器读取每个有权参数）。
+        var x = Get(o, "x", string.Empty);
+        var y = Get(o, "y", string.Empty);
+        var modifiers = Get(o, "modifiers", "none");
         var wrapped = new Dictionary<string, string>(o, StringComparer.Ordinal) {
-            ["x"] = x.ToString(), ["y"] = y.ToString(), ["action"] = "triple_click"
+            ["action"] = "triple_click", ["modifiers"] = modifiers
         };
+        if (x.Length > 0) wrapped["x"] = x;
+        if (y.Length > 0) wrapped["y"] = y;
         return MouseClickAsync(wrapped, ct);
     }
 
@@ -229,20 +245,31 @@ internal static partial class MediaCommands {
         var tx = RequiredInt(o, "toX", "mouse_drag");
         var ty = RequiredInt(o, "toY", "mouse_drag");
         var hoverMs = Math.Max(0, GetInt(o, "hoverMs", 0));
+        var modifiers = Get(o, "modifiers", "none");
+        if (!TryParseMouseModifiers(modifiers, out var modKeys, out var modError)) {
+            Console.Error.WriteLine($"拖拽 ({fx},{fy})→({tx},{ty}): 失败 {modError}");
+            return 2;
+        }
         CheckInteractive();
         if (!MoveCursorChecked(fx, fy, out var moveError)) {
             Console.Error.WriteLine($"拖拽起点 ({fx},{fy}): 失败 {moveError}");
             return 2;
         }
-        SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
-        var steps = FeatureFlagCatalog.GetInt("MediaCommands.MoveSteps"); // yaml默认 20
-        for (var i = 1; i <= steps; i++) {
-            User32.SetCursorPos(fx + (tx - fx) * i / steps, fy + (ty - fy) * i / steps);
-            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.MoveStepDelayMs"), ct).ConfigureAwait(false);
+        foreach (var mod in modKeys) SendKey(mod, down: true);
+        try {
+            SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
+            var steps = FeatureFlagCatalog.GetInt("MediaCommands.MoveSteps"); // yaml默认 20
+            for (var i = 1; i <= steps; i++) {
+                User32.SetCursorPos(fx + (tx - fx) * i / steps, fy + (ty - fy) * i / steps);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.MoveStepDelayMs"), ct).ConfigureAwait(false);
+            }
+            if (hoverMs > 0) await Task.Delay(hoverMs, ct).ConfigureAwait(false);
+            SendMouse(User32.MOUSEEVENTF_LEFTUP);
+        } finally {
+            for (var i = modKeys.Count - 1; i >= 0; i--) SendKey(modKeys[i], down: false);
         }
-        if (hoverMs > 0) await Task.Delay(hoverMs, ct).ConfigureAwait(false);
-        SendMouse(User32.MOUSEEVENTF_LEFTUP);
-        Console.Out.WriteLine($"拖拽 ({fx},{fy})→({tx},{ty}): 成功");
+        var modSuffix = modKeys.Count > 0 ? $"+{modifiers}" : string.Empty;
+        Console.Out.WriteLine($"拖拽 ({fx},{fy})→({tx},{ty}){modSuffix}: 成功");
         return 0;
     }
 
@@ -360,19 +387,30 @@ internal static partial class MediaCommands {
         var tx = RequiredInt(o, "toX", "drag_with_hover");
         var ty = RequiredInt(o, "toY", "drag_with_hover");
         var hoverMs = Math.Max(0, GetInt(o, "hoverMs", 800));
+        var modifiers = Get(o, "modifiers", "none");
+        if (!TryParseMouseModifiers(modifiers, out var modKeys, out var modError)) {
+            Console.Error.WriteLine($"拖拽悬停 ({fx},{fy})→({tx},{ty}): 失败 {modError}");
+            return 2;
+        }
         CheckInteractive();
         if (!MoveCursorChecked(fx, fy, out var moveError)) {
             Console.Error.WriteLine($"拖拽起点 ({fx},{fy}): 失败 {moveError}");
             return 2;
         }
-        SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
-        var steps = FeatureFlagCatalog.GetInt("MediaCommands.MoveSteps"); // yaml默认 20
-        for (var i = 1; i <= steps; i++) {
-            User32.SetCursorPos(fx + (tx - fx) * i / steps, fy + (ty - fy) * i / steps);
-            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.MoveStepDelayMs"), ct).ConfigureAwait(false);
+        foreach (var mod in modKeys) SendKey(mod, down: true);
+        try {
+            SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
+            var steps = FeatureFlagCatalog.GetInt("MediaCommands.MoveSteps"); // yaml默认 20
+            for (var i = 1; i <= steps; i++) {
+                User32.SetCursorPos(fx + (tx - fx) * i / steps, fy + (ty - fy) * i / steps);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.MoveStepDelayMs"), ct).ConfigureAwait(false);
+            }
+            if (hoverMs > 0) await Task.Delay(hoverMs, ct).ConfigureAwait(false);
+            SendMouse(User32.MOUSEEVENTF_LEFTUP);
+        } finally {
+            for (var i = modKeys.Count - 1; i >= 0; i--) SendKey(modKeys[i], down: false);
         }
-        if (hoverMs > 0) await Task.Delay(hoverMs, ct).ConfigureAwait(false);
-        SendMouse(User32.MOUSEEVENTF_LEFTUP);
+        var modSuffix = modKeys.Count > 0 ? $"+{modifiers}" : string.Empty;
         var popupX = GetIntOrNull(o, "popupItemX");
         var popupY = GetIntOrNull(o, "popupItemY");
         if (popupX is int px && popupY is int py) {
@@ -383,7 +421,7 @@ internal static partial class MediaCommands {
             SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
             SendMouse(User32.MOUSEEVENTF_LEFTUP);
         }
-        Console.Out.WriteLine($"拖拽悬停 ({fx},{fy})→({tx},{ty}): 成功");
+        Console.Out.WriteLine($"拖拽悬停 ({fx},{fy})→({tx},{ty}){modSuffix}: 成功");
         return 0;
     }
 
@@ -732,6 +770,53 @@ internal static partial class MediaCommands {
             }
         }
         return result;
+    }
+
+    /// <summary>解析鼠标修饰键并校验 MouseInputExtended 开关（关闭且带修饰键时报错；TASK345）</summary>
+    private static bool TryParseMouseModifiers(string modifiers, out List<ushort> modKeys, out string? error) {
+        modKeys = ParseModifiers(modifiers);
+        if (modKeys.Count > 0 && !FeatureFlagCatalog.GetBool(JccFeatureFlag.MouseInputExtended)) {
+            error = "鼠标修饰键已关闭（JCC_MOUSE_INPUT_EXTENDED=false）";
+            return false;
+        }
+        error = null;
+        return true;
+    }
+
+    /// <summary>解析点击坐标：--x/--y 可省略取当前光标（需 MouseInputExtended 开关；TASK345）</summary>
+    private static bool TryResolveClickPoint(string tool, IReadOnlyDictionary<string, string> o, out int x, out int y, out string? error) {
+        var rawX = Get(o, "x", string.Empty);
+        var rawY = Get(o, "y", string.Empty);
+        var hasX = rawX.Length > 0;
+        var hasY = rawY.Length > 0;
+        x = 0;
+        y = 0;
+        if (hasX && !int.TryParse(rawX, out _)) {
+            error = $"{tool} 的 --x 必须是整数，收到 '{rawX}'。正确写法: --x 123";
+            return false;
+        }
+        if (hasY && !int.TryParse(rawY, out _)) {
+            error = $"{tool} 的 --y 必须是整数，收到 '{rawY}'。正确写法: --y 123";
+            return false;
+        }
+        if (hasX && hasY) {
+            x = int.Parse(rawX);
+            y = int.Parse(rawY);
+            error = null;
+            return true;
+        }
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.MouseInputExtended)) {
+            error = $"{tool} 缺少坐标（--x/--y 必填；JCC_MOUSE_INPUT_EXTENDED=false）";
+            return false;
+        }
+        if (!User32.GetCursorPos(out var current)) {
+            error = $"{tool} 无法获取当前光标位置";
+            return false;
+        }
+        x = hasX ? int.Parse(rawX) : current.X;
+        y = hasY ? int.Parse(rawY) : current.Y;
+        error = null;
+        return true;
     }
 
     internal static List<(int x, int y)> ParseCoordinates(string raw) {

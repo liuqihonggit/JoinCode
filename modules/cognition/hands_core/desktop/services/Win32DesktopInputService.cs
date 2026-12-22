@@ -48,67 +48,79 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
         return true;
     }
 
-    /// <summary>执行鼠标动作</summary>
-    public async Task<DesktopOperation> ClickAsync(int x, int y, MouseAction action, CancellationToken cancellationToken = default) {
+    /// <summary>执行鼠标动作（modifiers 为动作期间按住的修饰键，TASK345）</summary>
+    public async Task<DesktopOperation> ClickAsync(int x, int y, MouseAction action, KeyModifier modifiers = KeyModifier.None, CancellationToken cancellationToken = default) {
         var env = DesktopEnvironmentGuard.CheckInteractiveDesktop();
         if (!env.IsInteractive) {
             _logger?.LogWarning("桌面操作被环境守卫拦截: {Diagnostic}", env.Diagnostic);
-            return BuildOperation(DesktopOperationKind.Click, x, y, mouseAction: action, succeeded: false, error: env.Diagnostic);
+            return BuildOperation(DesktopOperationKind.Click, x, y, mouseAction: action, modifiers: modifiers, succeeded: false, error: env.Diagnostic);
         }
 
         var risk = await _safetyChecker.CheckClickAsync(x, y, cancellationToken).ConfigureAwait(false);
         if (risk == UnsafeOperationKind.DangerousCoordinate) {
             _logger?.LogWarning("点击坐标 ({X},{Y}) 命中危险区域，已拦截", x, y);
-            return BuildOperation(DesktopOperationKind.Click, x, y, mouseAction: action, succeeded: false, error: "DangerousCoordinate");
+            return BuildOperation(DesktopOperationKind.Click, x, y, mouseAction: action, modifiers: modifiers, succeeded: false, error: "DangerousCoordinate");
         }
 
         if (!MoveCursorVerified(x, y, out var moveError))
-            return BuildOperation(DesktopOperationKind.Click, x, y, mouseAction: action, succeeded: false, error: moveError);
-        var (downFlag, upFlag) = MouseActionToFlags(action);
+            return BuildOperation(DesktopOperationKind.Click, x, y, mouseAction: action, modifiers: modifiers, succeeded: false, error: moveError);
+        var modKeys = KeyModifierToVirtualKeys(modifiers);
+        foreach (var vk in modKeys) SendKeyEvent(vk, down: true);
+        try {
+            var (downFlag, upFlag) = MouseActionToFlags(action);
 
-        if (downFlag != 0) SendMouseEvent(downFlag);
-        if (upFlag != 0) {
-            await Task.Delay(ClickIntervalMs, cancellationToken).ConfigureAwait(false);
-            SendMouseEvent(upFlag);
+            if (downFlag != 0) SendMouseEvent(downFlag);
+            if (upFlag != 0) {
+                await Task.Delay(ClickIntervalMs, cancellationToken).ConfigureAwait(false);
+                SendMouseEvent(upFlag);
+            }
+
+            // 双击/三击：首次 down/up 已发出，其余次数在此补发（对齐 Claude double_click/triple_click 独立动作）。
+            var extraClicks = ExtraClickCount(action);
+            for (var i = 0; i < extraClicks; i++) {
+                await Task.Delay(ClickIntervalMs, cancellationToken).ConfigureAwait(false);
+                SendMouseEvent(NativeConstants.MOUSEEVENTF_LEFTDOWN);
+                await Task.Delay(ClickIntervalMs, cancellationToken).ConfigureAwait(false);
+                SendMouseEvent(NativeConstants.MOUSEEVENTF_LEFTUP);
+            }
+        } finally {
+            for (var i = modKeys.Count - 1; i >= 0; i--) SendKeyEvent(modKeys[i], down: false);
         }
 
-        // 双击/三击：首次 down/up 已发出，其余次数在此补发（对齐 Claude double_click/triple_click 独立动作）。
-        var extraClicks = ExtraClickCount(action);
-        for (var i = 0; i < extraClicks; i++) {
-            await Task.Delay(ClickIntervalMs, cancellationToken).ConfigureAwait(false);
-            SendMouseEvent(NativeConstants.MOUSEEVENTF_LEFTDOWN);
-            await Task.Delay(ClickIntervalMs, cancellationToken).ConfigureAwait(false);
-            SendMouseEvent(NativeConstants.MOUSEEVENTF_LEFTUP);
-        }
-
-        return BuildOperation(DesktopOperationKind.Click, x, y, mouseAction: action, succeeded: true);
+        return BuildOperation(DesktopOperationKind.Click, x, y, mouseAction: action, modifiers: modifiers, succeeded: true);
     }
 
-    /// <summary>拖拽：按下→移动→松开</summary>
-    public async Task<DesktopOperation> DragAsync(int fromX, int fromY, int toX, int toY, int? hoverMsAtTarget = null, CancellationToken cancellationToken = default) {
+    /// <summary>拖拽：按下→移动→松开（modifiers 拖拽期间按住，TASK345）</summary>
+    public async Task<DesktopOperation> DragAsync(int fromX, int fromY, int toX, int toY, int? hoverMsAtTarget = null, KeyModifier modifiers = KeyModifier.None, CancellationToken cancellationToken = default) {
         var env = DesktopEnvironmentGuard.CheckInteractiveDesktop();
         if (!env.IsInteractive) {
             _logger?.LogWarning("桌面操作被环境守卫拦截: {Diagnostic}", env.Diagnostic);
-            return BuildOperation(DesktopOperationKind.Drag, toX, toY, succeeded: false, error: env.Diagnostic);
+            return BuildOperation(DesktopOperationKind.Drag, toX, toY, modifiers: modifiers, succeeded: false, error: env.Diagnostic);
         }
 
         if (!MoveCursorVerified(fromX, fromY, out var moveError))
-            return BuildOperation(DesktopOperationKind.Drag, toX, toY, succeeded: false, error: moveError);
-        SendMouseEvent(NativeConstants.MOUSEEVENTF_LEFTDOWN);
+            return BuildOperation(DesktopOperationKind.Drag, toX, toY, modifiers: modifiers, succeeded: false, error: moveError);
+        var modKeys = KeyModifierToVirtualKeys(modifiers);
+        foreach (var vk in modKeys) SendKeyEvent(vk, down: true);
+        try {
+            SendMouseEvent(NativeConstants.MOUSEEVENTF_LEFTDOWN);
 
-        var steps = DragStepCount;
-        for (var i = 1; i <= steps; i++) {
-            var x = fromX + (toX - fromX) * i / steps;
-            var y = fromY + (toY - fromY) * i / steps;
-            User32NativeMethods.SetCursorPos(x, y);
-            await Task.Delay(DragStepDelayMs, cancellationToken).ConfigureAwait(false);
+            var steps = DragStepCount;
+            for (var i = 1; i <= steps; i++) {
+                var x = fromX + (toX - fromX) * i / steps;
+                var y = fromY + (toY - fromY) * i / steps;
+                User32NativeMethods.SetCursorPos(x, y);
+                await Task.Delay(DragStepDelayMs, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (hoverMsAtTarget is { } hover)
+                await Task.Delay(hover, cancellationToken).ConfigureAwait(false);
+
+            SendMouseEvent(NativeConstants.MOUSEEVENTF_LEFTUP);
+        } finally {
+            for (var i = modKeys.Count - 1; i >= 0; i--) SendKeyEvent(modKeys[i], down: false);
         }
-
-        if (hoverMsAtTarget is { } hover)
-            await Task.Delay(hover, cancellationToken).ConfigureAwait(false);
-
-        SendMouseEvent(NativeConstants.MOUSEEVENTF_LEFTUP);
-        return BuildOperation(DesktopOperationKind.Drag, toX, toY, succeeded: true);
+        return BuildOperation(DesktopOperationKind.Drag, toX, toY, modifiers: modifiers, succeeded: true);
     }
 
     /// <summary>按键（单键或组合键，支持重复次数）</summary>

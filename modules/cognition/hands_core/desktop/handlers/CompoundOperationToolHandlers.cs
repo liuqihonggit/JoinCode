@@ -25,14 +25,14 @@ public class CompoundOperationToolHandlers {
         [McpToolParameter("菜单项 Y 坐标", Required = true)] int menuItemY,
         [McpToolParameter("等待菜单渲染毫秒数", Required = false)] int menuRenderDelayMs = 500,
         CancellationToken ct = default) {
-        var rightClick = await _input.ClickAsync(targetX, targetY, MouseAction.RightClick, ct).ConfigureAwait(false);
+        var rightClick = await _input.ClickAsync(targetX, targetY, MouseAction.RightClick, KeyModifier.None, ct).ConfigureAwait(false);
         if (!rightClick.Succeeded)
             return ToolResultBuilder.Error().WithText($"右键点击失败: {rightClick.Error}").Build();
 
         _logger?.LogDebug("右键点击 ({X},{Y}) 成功,等待 {Delay}ms 菜单渲染", targetX, targetY, menuRenderDelayMs);
         await Task.Delay(menuRenderDelayMs, ct).ConfigureAwait(false);
 
-        var leftClick = await _input.ClickAsync(menuItemX, menuItemY, MouseAction.Click, ct).ConfigureAwait(false);
+        var leftClick = await _input.ClickAsync(menuItemX, menuItemY, MouseAction.Click, KeyModifier.None, ct).ConfigureAwait(false);
         if (!leftClick.Succeeded)
             return ToolResultBuilder.Error().WithText($"点击菜单项失败: {leftClick.Error}").Build();
 
@@ -41,8 +41,8 @@ public class CompoundOperationToolHandlers {
             .Build();
     }
 
-    /// <summary>拖拽悬停（M-04）— 按下→移动→悬停等待弹出→松开</summary>
-    [McpTool("drag_with_hover", "拖拽到目标位置并悬停等待弹出菜单,然后可选点击弹出项", "desktop")]
+    /// <summary>拖拽悬停（M-04）— 按下→移动→悬停等待弹出→松开（TASK345：支持拖拽修饰键）</summary>
+    [McpTool("drag_with_hover", "拖拽到目标位置并悬停等待弹出菜单,然后可选点击弹出项（modifiers 拖拽期间按住修饰键）", "desktop")]
     public async Task<ToolResult> DragWithHoverAsync(
         [McpToolParameter("起点 X", Required = true)] int fromX,
         [McpToolParameter("起点 Y", Required = true)] int fromY,
@@ -51,17 +51,21 @@ public class CompoundOperationToolHandlers {
         [McpToolParameter("悬停等待毫秒数（等待弹出）", Required = false)] int hoverMs = 800,
         [McpToolParameter("弹出项 X 坐标（不传则仅拖拽悬停）", Required = false)] int? popupItemX = null,
         [McpToolParameter("弹出项 Y 坐标", Required = false)] int? popupItemY = null,
+        [McpToolParameter("修饰键: none/shift/control/alt/win（可组合用 |）", Required = false)] string modifiers = "none",
         CancellationToken ct = default) {
-        var drag = await _input.DragAsync(fromX, fromY, toX, toY, hoverMs, ct).ConfigureAwait(false);
+        var mod = DesktopInputToolHandlers.ParseKeyModifier(modifiers);
+        if (DesktopInputToolHandlers.CheckMouseModifiers(mod) is { } modError)
+            return ToolResultBuilder.Error().WithText(modError).Build();
+        var drag = await _input.DragAsync(fromX, fromY, toX, toY, hoverMs, mod, ct).ConfigureAwait(false);
         if (!drag.Succeeded)
             return ToolResultBuilder.Error().WithText($"拖拽失败: {drag.Error}").Build();
 
         var sb = new StringBuilder(128);
-        sb.AppendLine($"拖拽完成: ({fromX},{fromY}) → ({toX},{toY}),悬停 {hoverMs}ms");
+        sb.AppendLine($"拖拽完成: ({fromX},{fromY}) → ({toX},{toY}){DesktopInputToolHandlers.FormatModifierSuffix(mod, modifiers)},悬停 {hoverMs}ms");
 
         if (popupItemX is not null && popupItemY is not null) {
             await Task.Delay(FeatureFlagCatalog.GetTimeSpan("CompoundOperationToolHandlers.DelayMs"), ct).ConfigureAwait(false);
-            var popupClick = await _input.ClickAsync(popupItemX.Value, popupItemY.Value, MouseAction.Click, ct).ConfigureAwait(false);
+            var popupClick = await _input.ClickAsync(popupItemX.Value, popupItemY.Value, MouseAction.Click, KeyModifier.None, ct).ConfigureAwait(false);
             if (popupClick.Succeeded)
                 sb.AppendLine($"点击弹出项 ({popupItemX},{popupItemY}) 成功");
             else
@@ -92,7 +96,7 @@ public class CompoundOperationToolHandlers {
 
         for (var i = 0; i < points.Count; i++) {
             var (x, y) = points[i];
-            var click = await _input.ClickAsync(x, y, MouseAction.Click, ct).ConfigureAwait(false);
+            var click = await _input.ClickAsync(x, y, MouseAction.Click, KeyModifier.None, ct).ConfigureAwait(false);
             sb.AppendLine($"  [{i + 1}] ({x},{y}): {(click.Succeeded ? "成功" : $"失败({click.Error})")}");
 
             if (i < points.Count - 1)

@@ -87,30 +87,34 @@ jcc-tool-media — media 工具分组（63 个工具）
     --hoverMs                    integer   可选   悬停等待毫秒数（等待弹出）  默认=800
     --popupItemX                 integer   可选   弹出项 X 坐标（不传则仅拖拽悬停）
     --popupItemY                 integer   可选   弹出项 Y 坐标
+    --modifiers                  string    可选   修饰键: none/shift/control/alt/win（可组合用 |）  默认=none
 
   multi_click — 按顺序点击多个坐标,每步之间可配置等待时间
     --coordinates                string    必填   坐标列表,格式:x1,y1;x2,y2;x3,y3
     --stepDelayMs                integer   可选   每步间隔毫秒数  默认=500
 
-  mouse_click — 在指定屏幕坐标执行鼠标点击
-    --x                          integer   必填   X 坐标（像素）
-    --y                          integer   必填   Y 坐标（像素）
-    --action                     string    可选   动作: click/right_click/double_click/triple_click/middle  默认=click
+  mouse_click — 在屏幕坐标执行鼠标点击（x/y 可省略=当前光标，modifiers 带修饰键；需 MouseInputExtended 开关）
+    --x                          integer   可选   X 坐标（像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）
+    --y                          integer   可选   Y 坐标（像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）
+    --action                     string    可选   动作: click/right_click/double_click/triple_click/middle/left_down/left_up  默认=click
+    --modifiers                  string    可选   修饰键: none/shift/control/alt/win（可组合用 |）  默认=none
 
-  triple_click — 在指定坐标执行左键三击（对齐 Claude computer_toolset 独立成员，TASK343）
-    --x                          integer   必填   X 坐标（屏幕像素）
-    --y                          integer   必填   Y 坐标（屏幕像素）
+  triple_click — 在指定坐标执行左键三击（x/y 可省略=当前光标，modifiers 带修饰键；对齐 Claude triple_click 独立成员）
+    --x                          integer   可选   X 坐标（屏幕像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）
+    --y                          integer   可选   Y 坐标（屏幕像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）
+    --modifiers                  string    可选   修饰键: none/shift/control/alt/win（可组合用 |）  默认=none
 
   mouse_move — 移动光标到指定坐标
     --x                          integer   必填   X 坐标
     --y                          integer   必填   Y 坐标
 
-  mouse_drag — 从起点拖拽到终点
+  mouse_drag — 从起点拖拽到终点（modifiers 拖拽期间按住修饰键）
     --fromX                      integer   必填   起点 X
     --fromY                      integer   必填   起点 Y
     --toX                        integer   必填   终点 X
     --toY                        integer   必填   终点 Y
     --hoverMs                    integer   可选   终点悬停毫秒（等待弹出）
+    --modifiers                  string    可选   修饰键: none/shift/control/alt/win（可组合用 |）  默认=none
 
   key_press — 按下按键（虚拟键码）
     --virtualKey                 integer   必填   Win32 虚拟键码（如 0x0D=回车）

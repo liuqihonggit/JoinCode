@@ -107,7 +107,7 @@ public sealed partial class MacroRecorder : ServiceEntity, IMacroRecorder {
             DesktopOperation result;
             switch (op.Kind) {
                 case DesktopOperationKind.Click:
-                result = await _input.ClickAsync(op.X, op.Y, op.MouseAction ?? MouseAction.Click, ct).ConfigureAwait(false);
+                result = await _input.ClickAsync(op.X, op.Y, op.MouseAction ?? MouseAction.Click, KeyModifier.None, ct).ConfigureAwait(false);
                 return result.Succeeded;
 
                 case DesktopOperationKind.KeyPress:

@@ -9,7 +9,7 @@ public sealed class P4MacroRecorderTests {
 
     private static Mock<IDesktopInputService> CreateInputMock() {
         var mock = new Mock<IDesktopInputService>();
-        mock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<CancellationToken>()))
+        mock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(SuccessOp(DesktopOperationKind.Click));
         mock.Setup(i => i.KeyPressAsync(It.IsAny<int>(), It.IsAny<KeyModifier>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(SuccessOp(DesktopOperationKind.KeyPress));
@@ -90,7 +90,7 @@ public sealed class P4MacroRecorderTests {
         result.SucceededSteps.Should().Be(3);
         result.FailedSteps.Should().Be(0);
 
-        inputMock.Verify(i => i.ClickAsync(100, 200, MouseAction.Click, It.IsAny<CancellationToken>()), Times.Once);
+        inputMock.Verify(i => i.ClickAsync(100, 200, MouseAction.Click, It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()), Times.Once);
         inputMock.Verify(i => i.KeyPressAsync(0x0D, KeyModifier.None, 1, It.IsAny<CancellationToken>()), Times.Once);
         inputMock.Verify(i => i.TypeTextAsync("hello", It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -98,7 +98,7 @@ public sealed class P4MacroRecorderTests {
     [Fact]
     public async Task PlayAsync_WithFailures_CountsFailedSteps() {
         var inputMock = new Mock<IDesktopInputService>();
-        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<CancellationToken>()))
+        inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DesktopOperation(DesktopOperationKind.Click, 0, 0, null, MouseAction.Click, null, DateTimeOffset.UtcNow, false, "error"));
         inputMock.Setup(i => i.TypeTextAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(SuccessOp(DesktopOperationKind.TypeText));

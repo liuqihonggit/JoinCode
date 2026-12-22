@@ -132,4 +132,51 @@ public sealed class DesktopInputToolHandlersTests {
             (0x27, KeyModifier.None, 2),
             (0x27, KeyModifier.Shift, 2));
     }
+
+    [Theory]
+    [InlineData(10, 20, 99, 88, 10, 20)]
+    [InlineData(null, 20, 99, 88, 99, 20)]
+    [InlineData(10, null, 99, 88, 10, 88)]
+    [InlineData(null, null, 99, 88, 99, 88)]
+    public void ResolvePoint_MissingCoordinate_FallsBackToCurrentCursor(int? x, int? y, int cursorX, int cursorY, int expectedX, int expectedY) {
+        var point = DesktopInputToolHandlers.ResolvePoint(x, y, cursorX, cursorY);
+
+        point.Should().Be((expectedX, expectedY));
+    }
+
+    [Theory]
+    [InlineData(KeyModifier.None, "none", "")]
+    [InlineData(KeyModifier.Shift, "shift", "+shift")]
+    [InlineData(KeyModifier.Control | KeyModifier.Alt, "control|alt", "+control|alt")]
+    public void FormatModifierSuffix_OnlyNonNoneAddsSuffix(KeyModifier modifiers, string raw, string expected) {
+        DesktopInputToolHandlers.FormatModifierSuffix(modifiers, raw).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task MouseClickAsync_WithModifiers_PassesModifierAndReportsSuffix() {
+        var input = new Mock<IDesktopInputService>();
+        input.Setup(i => i.ClickAsync(10, 20, MouseAction.Click, KeyModifier.Shift, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DesktopOperation(DesktopOperationKind.Click, 10, 20, null, MouseAction.Click, KeyModifier.Shift, DateTimeOffset.UtcNow, true, null));
+        var handler = new DesktopInputToolHandlers(input.Object);
+
+        var result = await handler.MouseClickAsync(10, 20, "click", "shift");
+
+        result.IsError.Should().BeFalse();
+        result.Content[0].Text.Should().Contain("(10,20)+shift");
+        input.Verify(i => i.ClickAsync(10, 20, MouseAction.Click, KeyModifier.Shift, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task MouseDragAsync_WithModifiers_PassesModifierToService() {
+        var input = new Mock<IDesktopInputService>();
+        input.Setup(i => i.DragAsync(1, 2, 3, 4, null, KeyModifier.Control, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DesktopOperation(DesktopOperationKind.Drag, 3, 4, null, null, KeyModifier.Control, DateTimeOffset.UtcNow, true, null));
+        var handler = new DesktopInputToolHandlers(input.Object);
+
+        var result = await handler.MouseDragAsync(1, 2, 3, 4, null, "control");
+
+        result.IsError.Should().BeFalse();
+        result.Content[0].Text.Should().Contain("(1,2)→(3,4)+control");
+        input.Verify(i => i.DragAsync(1, 2, 3, 4, null, KeyModifier.Control, It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

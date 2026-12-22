@@ -23,32 +23,44 @@ public class DesktopInputToolHandlers {
         _capture = capture;
     }
 
-    /// <summary>鼠标点击</summary>
-    [McpTool("mouse_click", "在指定屏幕坐标执行鼠标点击", "desktop")]
+    /// <summary>鼠标点击（TASK345：x/y 可省略=当前光标、modifiers 修饰键）</summary>
+    [McpTool("mouse_click", "在屏幕坐标执行鼠标点击（x/y 可省略=当前光标，modifiers 带修饰键；需 MouseInputExtended 开关）", "desktop")]
     public async Task<ToolResult> MouseClickAsync(
-        [McpToolParameter("X 坐标（像素）", Required = true)] int x,
-        [McpToolParameter("Y 坐标（像素）", Required = true)] int y,
-        [McpToolParameter("动作: click/right_click/double_click/triple_click/middle（triple_click 受 ComputerUseExtended 开关控制）", Required = false)] string action = "click",
+        [McpToolParameter("X 坐标（像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）", Required = false)] int? x = null,
+        [McpToolParameter("Y 坐标（像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）", Required = false)] int? y = null,
+        [McpToolParameter("动作: click/right_click/double_click/triple_click/middle/left_down/left_up（triple_click 受 ComputerUseExtended 开关控制）", Required = false)] string action = "click",
+        [McpToolParameter("修饰键: none/shift/control/alt/win（可组合用 |）", Required = false)] string modifiers = "none",
         CancellationToken ct = default) {
         var mouseAction = ParseMouseAction(action);
+        var mod = ParseKeyModifier(modifiers);
+        if (CheckMouseModifiers(mod) is { } modError)
+            return ToolResultBuilder.Error().WithText(modError).Build();
+        if (!TryResolveClickPoint("mouse_click", x, y, out var rx, out var ry, out var coordError))
+            return ToolResultBuilder.Error().WithText(coordError ?? "坐标解析失败").Build();
         // 开关关闭时三击回退为单击（安全回退，与 repeat OFF→x1 一致）。
         var fellBack = mouseAction == MouseAction.TripleClick && !FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended);
         if (fellBack) mouseAction = MouseAction.Click;
-        var op = await _input.ClickAsync(x, y, mouseAction, ct).ConfigureAwait(false);
+        var op = await _input.ClickAsync(rx, ry, mouseAction, mod, ct).ConfigureAwait(false);
         var actionLabel = fellBack ? $"{action}→click（已回退）" : action;
-        return ToolResultBuilder.Success().WithText($"鼠标{actionLabel} ({x},{y}): {(op.Succeeded ? "成功" : op.Error)}").Build();
+        return ToolResultBuilder.Success().WithText($"鼠标{actionLabel} ({rx},{ry}){FormatModifierSuffix(mod, modifiers)}: {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
-    /// <summary>三击（Claude computer_toolset 独立成员 triple_click，TASK343）</summary>
-    [McpTool("triple_click", "在指定坐标执行左键三击（对齐 Claude triple_click 独立成员）", "desktop")]
+    /// <summary>三击（Claude computer_toolset 独立成员 triple_click，TASK343；TASK345 补修饰键与可选坐标）</summary>
+    [McpTool("triple_click", "在指定坐标执行左键三击（x/y 可省略=当前光标，modifiers 带修饰键；对齐 Claude triple_click 独立成员）", "desktop")]
     public async Task<ToolResult> TripleClickAsync(
-        [McpToolParameter("X 坐标（像素）", Required = true)] int x,
-        [McpToolParameter("Y 坐标（像素）", Required = true)] int y,
+        [McpToolParameter("X 坐标（像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）", Required = false)] int? x = null,
+        [McpToolParameter("Y 坐标（像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）", Required = false)] int? y = null,
+        [McpToolParameter("修饰键: none/shift/control/alt/win（可组合用 |）", Required = false)] string modifiers = "none",
         CancellationToken ct = default) {
         if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended))
             return ToolResultBuilder.Error().WithText("triple_click 已关闭（JCC_COMPUTER_USE_EXTENDED=false）").Build();
-        var op = await _input.ClickAsync(x, y, MouseAction.TripleClick, ct).ConfigureAwait(false);
-        return ToolResultBuilder.Success().WithText($"鼠标三击 ({x},{y}): {(op.Succeeded ? "成功" : op.Error)}").Build();
+        var mod = ParseKeyModifier(modifiers);
+        if (CheckMouseModifiers(mod) is { } modError)
+            return ToolResultBuilder.Error().WithText(modError).Build();
+        if (!TryResolveClickPoint("triple_click", x, y, out var rx, out var ry, out var coordError))
+            return ToolResultBuilder.Error().WithText(coordError ?? "坐标解析失败").Build();
+        var op = await _input.ClickAsync(rx, ry, MouseAction.TripleClick, mod, ct).ConfigureAwait(false);
+        return ToolResultBuilder.Success().WithText($"鼠标三击 ({rx},{ry}){FormatModifierSuffix(mod, modifiers)}: {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
     /// <summary>鼠标移动</summary>
@@ -61,17 +73,21 @@ public class DesktopInputToolHandlers {
         return ToolResultBuilder.Success().WithText($"移动到 ({x},{y}): {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
-    /// <summary>鼠标拖拽</summary>
-    [McpTool("mouse_drag", "从起点拖拽到终点", "desktop")]
+    /// <summary>鼠标拖拽（TASK345：modifiers 拖拽期间按住修饰键）</summary>
+    [McpTool("mouse_drag", "从起点拖拽到终点（modifiers 拖拽期间按住修饰键；需 MouseInputExtended 开关）", "desktop")]
     public async Task<ToolResult> MouseDragAsync(
         [McpToolParameter("起点 X", Required = true)] int fromX,
         [McpToolParameter("起点 Y", Required = true)] int fromY,
         [McpToolParameter("终点 X", Required = true)] int toX,
         [McpToolParameter("终点 Y", Required = true)] int toY,
         [McpToolParameter("终点悬停毫秒（等待弹出）", Required = false)] int? hoverMs = null,
+        [McpToolParameter("修饰键: none/shift/control/alt/win（可组合用 |）", Required = false)] string modifiers = "none",
         CancellationToken ct = default) {
-        var op = await _input.DragAsync(fromX, fromY, toX, toY, hoverMs, ct).ConfigureAwait(false);
-        return ToolResultBuilder.Success().WithText($"拖拽 ({fromX},{fromY})→({toX},{toY}): {(op.Succeeded ? "成功" : op.Error)}").Build();
+        var mod = ParseKeyModifier(modifiers);
+        if (CheckMouseModifiers(mod) is { } modError)
+            return ToolResultBuilder.Error().WithText(modError).Build();
+        var op = await _input.DragAsync(fromX, fromY, toX, toY, hoverMs, mod, ct).ConfigureAwait(false);
+        return ToolResultBuilder.Success().WithText($"拖拽 ({fromX},{fromY})→({toX},{toY}){FormatModifierSuffix(mod, modifiers)}: {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
     /// <summary>按键</summary>
@@ -221,6 +237,44 @@ public class DesktopInputToolHandlers {
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         return Convert.ToBase64String(data.ToArray());
+    }
+
+    /// <summary>解析点击坐标：给出坐标优先，省略项取当前光标（TASK345）</summary>
+    internal static (int X, int Y) ResolvePoint(int? x, int? y, int cursorX, int cursorY) => (x ?? cursorX, y ?? cursorY);
+
+    /// <summary>校验鼠标修饰键开关：开关关闭且携带修饰键时返回错误文本（TASK345）</summary>
+    internal static string? CheckMouseModifiers(KeyModifier modifiers) =>
+        modifiers != KeyModifier.None && !FeatureFlagCatalog.GetBool(JccFeatureFlag.MouseInputExtended)
+            ? "鼠标修饰键已关闭（JCC_MOUSE_INPUT_EXTENDED=false）"
+            : null;
+
+    /// <summary>鼠标操作输出的修饰键后缀（none 为空以保持旧输出不变；TASK345）</summary>
+    internal static string FormatModifierSuffix(KeyModifier modifiers, string raw) =>
+        modifiers == KeyModifier.None ? string.Empty : $"+{raw}";
+
+    /// <summary>按开关与当前光标解析点击坐标：开关关闭时 x/y 必填（TASK345）</summary>
+    private static bool TryResolveClickPoint(string tool, int? x, int? y, out int rx, out int ry, out string? error) {
+        rx = 0;
+        ry = 0;
+        if (x is not null && y is not null) {
+            rx = x.Value;
+            ry = y.Value;
+            error = null;
+            return true;
+        }
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.MouseInputExtended)) {
+            error = $"{tool} 缺少坐标（x/y 必填；JCC_MOUSE_INPUT_EXTENDED=false）";
+            return false;
+        }
+        if (!User32NativeMethods.GetCursorPos(out var current)) {
+            error = $"{tool} 无法获取当前光标位置";
+            return false;
+        }
+        var point = ResolvePoint(x, y, current.X, current.Y);
+        rx = point.X;
+        ry = point.Y;
+        error = null;
+        return true;
     }
 
     /// <summary>解析鼠标动作字符串</summary>

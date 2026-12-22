@@ -38,6 +38,8 @@ tools:
         effect: allow
       popupItemY:
         effect: allow
+      modifiers:
+        effect: allow
   multi_click:
     effect: ask
     parameters:
@@ -54,12 +56,16 @@ tools:
         effect: allow
       action:
         effect: allow
+      modifiers:
+        effect: allow
   triple_click:
     effect: ask
     parameters:
       x:
         effect: allow
       y:
+        effect: allow
+      modifiers:
         effect: allow
   mouse_move:
     effect: ask
@@ -80,6 +86,8 @@ tools:
       toY:
         effect: allow
       hoverMs:
+        effect: allow
+      modifiers:
         effect: allow
   key_press:
     effect: ask

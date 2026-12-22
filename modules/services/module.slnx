@@ -9,6 +9,7 @@
   <Project Path="dream_tests/Dream.Tests.csproj" />
   <Project Path="hub/Hub.csproj" />
   <Project Path="hub_tests/Hub.Tests.csproj" />
+  <Project Path="perception_daemon/PerceptionDaemon.csproj" />
   <Project Path="update/Update.csproj" />
   <Project Path="sandbox_satellite/SandboxSatellite.csproj" />
 </Solution>

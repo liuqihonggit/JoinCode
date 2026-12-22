@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "generated": "2026-12-22T22:06:43+08:00",
+  "generated": "2026-12-22T23:05:28+08:00",
   "repoRoot": ".",
-  "projectCount": 274,
-  "edgeCount": 1055,
-  "codeEdgeCount": 1055,
-  "prodEdgeCount": 719,
-  "prodCrossEdgeCount": 469,
+  "projectCount": 275,
+  "edgeCount": 1058,
+  "codeEdgeCount": 1058,
+  "prodEdgeCount": 722,
+  "prodCrossEdgeCount": 472,
   "contracts": {
     "expected": 18,
     "valid": 18,
@@ -164,7 +164,7 @@
   },
   "ruleCounts": {
     "JCC12001": 0,
-    "JCC12002": 469,
+    "JCC12002": 472,
     "JCC12003": 0,
     "JCC12004": 0,
     "JCC12005": 0,
@@ -186,7 +186,7 @@
       "perception": 14,
       "persistence": 3,
       "plugins": 6,
-      "services": 25,
+      "services": 28,
       "storage": 15,
       "tools": 14,
       "native_gui": 6,
@@ -270,11 +270,11 @@
   "hubBudget": [
     {
       "Project": "modules/abstractions/abstractions/Abstractions.csproj",
-      "InDegree": 90
+      "InDegree": 91
     },
     {
       "Project": "modules/abstractions/infrastructure/Infrastructure.csproj",
-      "InDegree": 53
+      "InDegree": 54
     },
     {
       "Project": "modules/abstractions/hands/Abstractions.Hands.csproj",
@@ -290,7 +290,7 @@
     },
     {
       "Project": "modules/abstractions/abstractions_configuration/Abstractions.Configuration.csproj",
-      "InDegree": 20
+      "InDegree": 21
     },
     {
       "Project": "modules/abstractions/bcl_bridge/BclBridge.csproj",

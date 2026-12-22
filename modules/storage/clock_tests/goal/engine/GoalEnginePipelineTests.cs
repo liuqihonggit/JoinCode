@@ -189,41 +189,6 @@ public sealed class GoalEnginePipelineTests {
     }
 
     [Fact]
-    public async Task ResetAsync_WithPipeline_ClearsProgressAndReturnsToPursuing() {
-        var (kernel, evaluator) = CreateMocks();
-        evaluator.Setup(x => x.EvaluateAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(GoalEvaluationResult.NotCompleted("继续"));
-
-        var clock = new Mock<IClockService>();
-        clock.Setup(c => c.GetUtcNow()).Returns(DateTime.UtcNow);
-
-        var engine = CreateEngineWithPipeline(kernel, evaluator,
-        [
-            new GoalStateValidationMiddleware(),
-            new GoalStateTransitionMiddleware(clock.Object),
-            new GoalEngineControlMiddleware(),
-            new GoalHeartbeatControlMiddleware()
-        ], clock.Object);
-
-        try {
-            await engine.StartAsync("测试目标").ConfigureAwait(true);
-            await engine.MarkUnmetAsync("未完成").ConfigureAwait(true);
-            Assert.Equal(GoalStatus.Unmet, engine.CurrentState?.Status);
-            Assert.NotNull(engine.CurrentState?.LastEvaluation);
-
-            await engine.ResetAsync().ConfigureAwait(true);
-
-            Assert.Equal(GoalStatus.Pursuing, engine.CurrentState?.Status);
-            Assert.Null(engine.CurrentState?.LastEvaluation);
-            Assert.Null(engine.CurrentState?.AchievedAt);
-            Assert.Equal(0, engine.CurrentState?.TurnsCompleted);
-            Assert.Equal(0, engine.CurrentState?.TokensUsed);
-        } finally {
-            await SafeDisposeAsync(engine).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
     public async Task MarkCompletedAsync_WithPipeline_SetsStatusToAchieved() {
         var (kernel, evaluator) = CreateMocks();
         evaluator.Setup(x => x.EvaluateAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))

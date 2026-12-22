@@ -50,9 +50,6 @@ public sealed partial class GoalStateTransitionMiddleware : ServiceEntity, IGoal
             ctx.State.LastEvaluation = GoalEvaluationResult.NotCompleted(ctx.Reason ?? "Not completed");
             break;
 
-            case GoalOperation.Reset:
-            GoalStateTransitions.ResetProgress(ctx.State);
-            break;
         }
 
         ctx.StateTransitioned = true;

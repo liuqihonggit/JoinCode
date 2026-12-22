@@ -14,8 +14,6 @@ internal sealed class DshGoal {
     public string Activation { get; set; } = "armed";
     /// <summary>已启动轮次（prompt 受理递增）</summary>
     public int RoundsStarted { get; set; }
-    /// <summary>轮次上限</summary>
-    public int MaxGoalRounds { get; set; }
     /// <summary>创建时间（Unix 毫秒）</summary>
     public long CreatedAt { get; set; }
     /// <summary>更新时间（Unix 毫秒）</summary>

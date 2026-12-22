@@ -162,7 +162,7 @@ public sealed partial class GoalEngine {
     /// <summary>创建 GoalState 快照 — 避免后台 RunGoalLoopAsync 并发修改 _run.State.Status 导致调用方读到竞态值</summary>
     private static GoalState SnapshotOf(GoalState s) => new() {
         GoalId = s.GoalId, Objective = s.Objective, Status = s.Status,
-        Constraints = s.Constraints, TokenBudget = s.TokenBudget, TurnBudget = s.TurnBudget,
+        Constraints = s.Constraints, TokenBudget = s.TokenBudget,
         TokensUsed = s.TokensUsed, TurnsCompleted = s.TurnsCompleted, CreatedAt = s.CreatedAt,
         PausedAt = s.PausedAt, AchievedAt = s.AchievedAt, LastEvaluation = s.LastEvaluation,
         StagnationAlertedAt = s.StagnationAlertedAt, SessionId = s.SessionId, PersistedHistory = s.PersistedHistory,
@@ -397,103 +397,6 @@ public sealed partial class GoalEngine {
         await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         await RestorePermissionModeAsync(cancellationToken).ConfigureAwait(false);
         _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineCleared), _run.State?.GoalId);
-    }
-
-    /// <summary>
-    /// 异步重置同一目标的进度 — 状态回 Pursuing，清空轮数/Token/评估与图节点状态，并从第一步重新启动引擎循环。
-    /// </summary>
-    /// <param name="cancellationToken">取消令牌</param>
-    public async Task ResetAsync(CancellationToken cancellationToken = default) {
-        var cmd = new ResetCmd { CancellationToken = cancellationToken };
-        await _commandChannel.Writer.WriteAsync(cmd, cancellationToken).ConfigureAwait(false);
-        await cmd.Reply.Task.ConfigureAwait(false);
-    }
-
-    private async Task ResetViaPipelineAsync(CancellationToken cancellationToken) {
-
-        if (_run.State == null) return;
-
-        var state = _run.State;
-        GoalStateTransitions.ResetProgress(state);
-        ResetGraphProgress();
-        RebuildChatHistoryForReset(state);
-
-        var ctx = new GoalLifecycleContext {
-            Operation = GoalOperation.Reset,
-            CancellationToken = cancellationToken,
-            State = state,
-            ChatHistory = _run.ChatHistory,
-            Heartbeat = _deps.Heartbeat,
-            PermissionManager = _deps.PermissionManager,
-            SavedPermissionMode = _run.SavedPermissionMode,
-        };
-
-        var pipeline = _deps.LifecyclePipeline;
-        if (pipeline is not null) {
-            await pipeline.ExecuteAsync(ctx, cancellationToken).ConfigureAwait(false);
-        }
-
-        _run.SavedPermissionMode = ctx.SavedPermissionMode;
-
-        if (ctx.ShouldResetHeartbeat) {
-            await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
-        }
-
-        if (ctx.ShouldStartEngineLoop) {
-            StartFreshEngineLoop(state);
-        }
-
-        _deps.Logger?.LogInformation("[GoalEngine] 目标进度已重置: {GoalId}", state.GoalId);
-    }
-
-    private async Task ResetDirectAsync(CancellationToken cancellationToken) {
-
-        if (_run.State == null) return;
-
-        var state = _run.State;
-        GoalStateTransitions.ResetProgress(state);
-        ResetGraphProgress();
-        RebuildChatHistoryForReset(state);
-
-        await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
-        StartFreshEngineLoop(state);
-        _deps.Logger?.LogInformation("[GoalEngine] 目标进度已重置: {GoalId}", state.GoalId);
-    }
-
-    private void RebuildChatHistoryForReset(GoalState state) {
-        _run.ChatHistory.Clear();
-        _run.ChatHistory.AddUserMessage(state.Objective);
-    }
-
-    /// <summary>清空图节点运行态（状态/输出/计数/时间），保留节点定义与指令。</summary>
-    private void ResetGraphProgress() {
-        if (_run.GoalGraph is null) return;
-        foreach (var node in _run.GoalGraph.Dag.Nodes.Values) {
-            var payload = node.Payload;
-            payload.AgentId = null;
-            payload.Status = GoalNodeStatus.Pending;
-            payload.Input = null;
-            payload.Output = null;
-            payload.Routes = null;
-            payload.ErrorMessage = null;
-            payload.StartedAt = null;
-            payload.CompletedAt = null;
-            payload.TokensUsed = 0;
-            payload.TurnsCompleted = 0;
-            payload.LoopIteration = 0;
-            payload.NegativeReviewCount = 0;
-            payload.NegativeReviewTaskId = null;
-        }
-    }
-
-    /// <summary>取消旧循环并以同一目标从第一步重启（Reset 专属；保留目标身份与预算）。</summary>
-    private void StartFreshEngineLoop(GoalState state) {
-        BuildDefaultGraphIfAbsent(state.Objective, state.TokenBudget);
-        _run.EngineCts?.Cancel();
-        _run.EngineCts?.Dispose();
-        _run.EngineCts = new CancellationTokenSource();
-        _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
     }
 
     /// <summary>

@@ -15,8 +15,6 @@ public sealed class GoalState {
     public List<string> Constraints { get; init; } = [];
     /// <summary>获取令牌预算。</summary>
     public int? TokenBudget { get; init; }
-    /// <summary>获取轮次预算。</summary>
-    public int? TurnBudget { get; init; }
     /// <summary>获取或设置已用令牌数。</summary>
     public int TokensUsed { get; set; }
     /// <summary>获取或设置已完成轮次数。</summary>

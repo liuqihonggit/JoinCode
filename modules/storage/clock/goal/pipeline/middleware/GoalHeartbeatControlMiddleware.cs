@@ -13,7 +13,6 @@ public sealed partial class GoalHeartbeatControlMiddleware : ServiceEntity, IGoa
             case GoalOperation.Clear:
             case GoalOperation.MarkCompleted:
             case GoalOperation.MarkUnmet:
-            case GoalOperation.Reset:
             ctx.ShouldResetHeartbeat = true;
             break;
         }

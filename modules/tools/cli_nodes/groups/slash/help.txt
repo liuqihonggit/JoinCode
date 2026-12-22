@@ -528,8 +528,8 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     --name                     string    可选   run 工作流名 / status 工作流 ID
 
   /goal — 目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）
-    用法: /goal [初始提示] [--constraint '约束'] [--budget <token数>] | /goal status | /goal list | /goal pause | /goal resume | /goal reset | /goal clear | /goal --cron <表达式> <描述>
-    --subcommand               string    可选   生命周期/状态子命令,省略时进入 GoalSpec 收集模式或显示状态  取值: status/list/show/pause/resume/clear/stop/off/reset/cancel
+    用法: /goal [初始提示] [--constraint '约束'] [--budget <token数>] | /goal status | /goal list | /goal pause | /goal resume | /goal clear | /goal --cron <表达式> <描述>
+    --subcommand               string    可选   生命周期/状态子命令,省略时进入 GoalSpec 收集模式或显示状态  取值: status/list/show/pause/resume/clear/stop/off/cancel
     --objective                string    可选   目标描述/初始提示,作为自主循环的目标
     --constraint               array     可选   约束条件,可多次指定 --constraint
     --budget                   number    可选   Token 预算上限

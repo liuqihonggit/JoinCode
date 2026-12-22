@@ -22,9 +22,6 @@ public interface IGoalEngine {
     /// <summary>清除目标</summary>
     Task ClearAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>重置同一目标的进度 — 回到第一步（状态回 Pursuing，清空轮数/Token/评估/图节点状态）</summary>
-    Task ResetAsync(CancellationToken cancellationToken = default);
-
     /// <summary>
     /// 从持久化存储恢复活跃目标状态 — 进程重启后调用以恢复未完成的目标。
     /// 指定 goalId 时恢复该特定目标；未指定时恢复第一个活跃目标（单 goal 场景）。

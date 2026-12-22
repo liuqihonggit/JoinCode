@@ -36,7 +36,6 @@ public sealed class GoalCommandTest {
         engine.Setup(e => e.PauseAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         engine.Setup(e => e.ResumeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         engine.Setup(e => e.ClearAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        engine.Setup(e => e.ResetAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         engine.Setup(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<string?>())).Returns(Task.CompletedTask);
         return engine;
     }
@@ -277,66 +276,6 @@ public sealed class GoalCommandTest {
     }
 
     [Fact]
-    public async Task Execute_Reset_ResetsSameGoalInsteadOfClearing() {
-        var engine = CreateEngine(currentState: Goal(status: GoalStatus.Paused));
-        var (cmd, context) = Arrange(arguments: "reset", engine: engine);
-
-        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
-
-        result.ShouldContinue.Should().BeTrue();
-        engine.Verify(e => e.ResetAsync(It.IsAny<CancellationToken>()), Times.Once,
-            "reset 是同一目标回到第一步，不是 clear 别名");
-        engine.Verify(e => e.ClearAsync(It.IsAny<CancellationToken>()), Times.Never,
-            "reset 不能清掉目标");
-        output.Should().Contain("◎ /goal 已重置（同一目标从第一步重新开始）");
-        output.Should().NotContain("目标已清除");
-    }
-
-    [Fact]
-    public async Task Execute_Reset_WithoutGoal_ShowsNoGoalMessage() {
-        var engine = CreateEngine(currentState: null);
-        var (cmd, context) = Arrange(arguments: "reset", engine: engine);
-
-        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
-
-        output.Should().Contain("当前没有进行中的目标，无法重置");
-        engine.Verify(e => e.ResetAsync(It.IsAny<CancellationToken>()), Times.Never, "无目标不应调用重置");
-    }
-
-    [Fact]
-    public async Task Execute_RegistryReset_ResetsViaRegistry() {
-        var registry = new Mock<IGoalRegistry>();
-        registry.Setup(r => r.ListActiveGoalsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([Goal(status: GoalStatus.Paused)]);
-        registry.Setup(r => r.ResetAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        var (cmd, context) = Arrange(arguments: "reset", registry: registry);
-
-        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
-
-        result.ShouldContinue.Should().BeTrue();
-        registry.Verify(r => r.SetSessionId("test-session"), Times.Once,
-            "registry 模式必须把当前会话绑定给注册表，否则持久化目标读不到");
-        registry.Verify(r => r.RehydrateAllAsync(It.IsAny<CancellationToken>()), Times.Once,
-            "reset 前必须先恢复持久化目标");
-        registry.Verify(r => r.ResetAsync(It.IsAny<CancellationToken>()), Times.Once,
-            "registry 模式 reset 应委托注册表");
-        registry.Verify(r => r.ClearAsync(It.IsAny<CancellationToken>()), Times.Never);
-        output.Should().Contain("◎ /goal 已重置（同一目标从第一步重新开始）");
-    }
-
-    [Fact]
-    public async Task Execute_Reset_ShowsTargetSummaryAndNextStep() {
-        var engine = CreateEngine(currentState: Goal(status: GoalStatus.Unmet));
-        var (cmd, context) = Arrange(arguments: "reset", engine: engine);
-
-        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
-
-        output.Should().Contain("  目标: 优化启动性能", "回执要让用户确认重置的是哪个目标");
-        output.Should().Contain("  ID: goal-1", "回执带目标 ID，避免多目标时张冠李戴");
-        output.Should().Contain("继续发消息即从第一步推进", "回执告诉用户重置后怎么继续");
-    }
-
-    [Fact]
     public async Task Execute_Status_ShowsNextStepHintForCurrentStatus() {
         var engine = CreateEngine(currentState: Goal(status: GoalStatus.Paused));
         var (cmd, context) = Arrange(arguments: "status", engine: engine);
@@ -345,30 +284,29 @@ public sealed class GoalCommandTest {
 
         output.Should().Contain("  下一步:", "状态展示应给出与当前状态匹配的下一步操作");
         output.Should().Contain("/goal resume 恢复执行");
-        output.Should().Contain("/goal reset 从第一步重来");
+        output.Should().NotContain("/goal reset", "reset 已移除，不再作为下一步提示");
     }
 
     [Fact]
-    public async Task Execute_Clear_HintsResetForRestart() {
+    public async Task Execute_Clear_DoesNotHintRemovedReset() {
         var engine = CreateEngine(currentState: Goal());
         var (cmd, context) = Arrange(arguments: "clear", engine: engine);
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("目标已清除");
-        output.Should().Contain("/goal reset", "清除不可恢复，回执要提示只想重来时该用 reset");
-        output.Should().Contain("不可恢复");
+        output.Should().NotContain("/goal reset");
     }
 
     [Fact]
     public async Task Execute_TypoLifecycleSubcommand_SuggestsAndDoesNotStartNewGoal() {
         var engine = CreateEngine();
-        var (cmd, context) = Arrange(arguments: "rest", engine: engine);
+        var (cmd, context) = Arrange(arguments: "resum", engine: engine);
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        output.Should().Contain("未知子命令: rest");
-        output.Should().Contain("/goal reset");
+        output.Should().Contain("未知子命令: resum");
+        output.Should().Contain("/goal resume");
         engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
             "拼错子命令不得被当成目标描述启动新目标");
     }
@@ -637,7 +575,7 @@ public sealed class GoalCommandTest {
 
         clean.Should().Contain("  目标: 优化启动性能");
         clean.Should().Contain("  下一步:", "单个目标时 /goal status 应给出完整状态与下一步操作提示");
-        clean.Should().Contain("/goal reset");
+        clean.Should().Contain("/goal pause 暂停");
     }
 
     [Fact]
@@ -775,6 +713,6 @@ public sealed class GoalCommandTest {
         cmd.Name.Should().Be("goal");
         cmd.Description.Should().Contain("目标自主循环");
         cmd.Usage.Should().StartWith("/goal [初始提示]");
-        cmd.Usage.Should().Contain("pause").And.Contain("resume").And.Contain("clear").And.Contain("reset").And.Contain("--cron");
+        cmd.Usage.Should().Contain("pause").And.Contain("resume").And.Contain("clear").And.NotContain("reset").And.Contain("--cron");
     }
 }

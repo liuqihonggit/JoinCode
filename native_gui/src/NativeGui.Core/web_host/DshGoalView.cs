@@ -10,6 +10,4 @@ internal sealed class DshGoalView {
     public string Objective { get; set; } = "";
     /// <summary>阶段（active/paused/complete）</summary>
     public string Phase { get; set; } = "active";
-    /// <summary>轮次上限</summary>
-    public int MaxGoalRounds { get; set; }
 }

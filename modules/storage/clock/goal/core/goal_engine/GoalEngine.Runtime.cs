@@ -227,11 +227,6 @@ public sealed partial class GoalEngine {
                 c.Reply.SetResult(null);
                 break;
 
-            case ResetCmd c:
-                await ExecuteLifecycleAsync(c.CancellationToken, ResetViaPipelineAsync, ResetDirectAsync).ConfigureAwait(false);
-                c.Reply.SetResult(null);
-                break;
-
             case RehydrateCmd c:
                 await RehydrateCoreAsync(c.CancellationToken, c.GoalId).ConfigureAwait(false);
                 c.Reply.SetResult(null);
@@ -302,10 +297,6 @@ public sealed partial class GoalEngine {
     }
 
     private sealed class ClearCmd : GoalEngineCommand {
-        internal CancellationToken CancellationToken { get; init; }
-    }
-
-    private sealed class ResetCmd : GoalEngineCommand {
         internal CancellationToken CancellationToken { get; init; }
     }
 

@@ -4,6 +4,4 @@ namespace JoinCode.Gui.WebHost;
 internal sealed class DshGoalChanges {
     /// <summary>新目标描述</summary>
     public string? Objective { get; set; }
-    /// <summary>新轮次上限</summary>
-    public int? MaxGoalRounds { get; set; }
 }

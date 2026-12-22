@@ -197,9 +197,6 @@ internal sealed class TerminationCheckHandler : INodePostCompletionHandler {
         if (context.State.TokenBudget.HasValue && context.TotalTokensConsumed >= context.State.TokenBudget.Value)
             return true;
 
-        if (context.State.TurnBudget.HasValue && context.GlobalLoopIteration >= context.State.TurnBudget.Value)
-            return true;
-
         return false;
     }
 }

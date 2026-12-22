@@ -24,14 +24,14 @@ internal sealed class DshGoalRpcHandlers {
             : DshRpcResults.Ok(JsonSerializer.SerializeToElement(goal, DshJsonContext.Default.DshGoal));
     }
 
-    /// <summary>goals/create：创建目标（DSH wire {agentId, request:{objective, maxGoalRounds?}}；已存在 conflict 引导）</summary>
+    /// <summary>goals/create：创建目标（DSH wire {agentId, request:{objective}}；已存在 conflict 引导）</summary>
     public async Task<DshRpcResult> GoalsCreate(JsonElement args, CancellationToken cancellationToken) {
         var request = args.Deserialize(DshJsonContext.Default.DshGoalsCreateArgs);
         if (request is null || string.IsNullOrWhiteSpace(request.AgentId) || request.Request is null) {
             return DshRpcResults.Fail("goals/rejected",
-                $"goals/create 需要 {{agentId, request:{{objective, maxGoalRounds?}}}}；收到 args={Describe(args)}");
+                $"goals/create 需要 {{agentId, request:{{objective}}}}；收到 args={Describe(args)}");
         }
-        var (reference, error) = _services.Goals.Create(request.AgentId, request.Request.Objective, request.Request.MaxGoalRounds);
+        var (reference, error) = _services.Goals.Create(request.AgentId, request.Request.Objective);
         if (error is not null || reference is null) {
             return error ?? DshRpcResults.Fail("goals/rejected", "创建失败");
         }
@@ -40,13 +40,13 @@ internal sealed class DshGoalRpcHandlers {
             DshJsonContext.Default.DshGoalsCreateResult));
     }
 
-    /// <summary>goals/edit：CAS 编辑（objective/maxGoalRounds）</summary>
+    /// <summary>goals/edit：CAS 编辑（objective）</summary>
     public async Task<DshRpcResult> GoalsEdit(JsonElement args, CancellationToken cancellationToken) {
         var request = args.Deserialize(DshJsonContext.Default.DshGoalsEditArgs);
         if (request is null || request.AgentId is not { Length: > 0 } || request.Ref is null || request.Request is null) {
-            return DshRpcResults.Fail("goals/rejected", $"goals/edit 需要 {{agentId, ref, request:{{objective?, maxGoalRounds?}}}}；收到 args={Describe(args)}");
+            return DshRpcResults.Fail("goals/rejected", $"goals/edit 需要 {{agentId, ref, request:{{objective?}}}}；收到 args={Describe(args)}");
         }
-        var (goal, error) = _services.Goals.Edit(request.AgentId, request.Ref, request.Request.Objective, request.Request.MaxGoalRounds);
+        var (goal, error) = _services.Goals.Edit(request.AgentId, request.Ref, request.Request.Objective);
         if (error is not null) {
             return error;
         }

@@ -64,7 +64,6 @@ public sealed class DshGoalProjectionTests {
         face.UpdatedAt.Should().BeGreaterThan(0);
 
         var wire = JsonSerializer.SerializeToElement(face, DshJsonContext.Default.DshSessionGoalProjection);
-        wire.GetProperty("goal").GetProperty("maxGoalRounds").GetInt32().Should().BeGreaterThan(0);
         wire.GetProperty("roundsStarted").GetInt32().Should().Be(0);
         wire.GetProperty("createdAt").GetInt64().Should().Be(face.CreatedAt);
         wire.GetProperty("goal").TryGetProperty("activation", out _).Should().BeFalse(

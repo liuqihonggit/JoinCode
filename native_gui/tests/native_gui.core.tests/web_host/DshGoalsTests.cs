@@ -16,10 +16,10 @@ public sealed class DshGoalsTests {
             @ref = new { id = reference.Id, revision = reference.Revision },
         });
 
-    private static JsonElement GoalCreateArgs(string sessionId, string objective, int? maxRounds = null) =>
+    private static JsonElement GoalCreateArgs(string sessionId, string objective) =>
         JsonSerializer.SerializeToElement(new {
             agentId = sessionId,
-            request = new { objective, maxGoalRounds = maxRounds },
+            request = new { objective },
         });
 
     private static JsonElement GoalAgentArgs(string sessionId) =>
@@ -40,7 +40,7 @@ public sealed class DshGoalsTests {
         goal.GetProperty("activation").GetString().Should().Be("armed");
         goal.GetProperty("revision").GetInt32().Should().Be(1);
         goal.GetProperty("objective").GetString().Should().Be("完成重构");
-        goal.GetProperty("maxGoalRounds").GetInt32().Should().Be(10, "默认轮次上限");
+        goal.TryGetProperty("maxGoalRounds", out _).Should().BeFalse("目标无轮次上限，持续到 AI 标记达成/失败");
 
         // pause → paused/disarmed/revision=2
         var paused = await dispatcher.HandleAsync("goals/pause", GoalRefArgs("s1", ParseRef(reference)));

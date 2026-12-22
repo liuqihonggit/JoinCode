@@ -33,9 +33,6 @@ public interface IGoalRegistry : IRegistry {
     /// <summary>清除当前目标</summary>
     Task ClearAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>重置当前目标进度（同一目标回到第一步）</summary>
-    Task ResetAsync(CancellationToken cancellationToken = default);
-
     /// <summary>设置会话隔离标识 — 持久化按 {baseDir}/{sessionId}/{goalId}.json 隔离</summary>
     void SetSessionId(string sessionId);
 }

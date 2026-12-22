@@ -1031,7 +1031,6 @@
 | `DshWebHost.JobPollIntervalMs` | 500 | `JCC_PARAM_DSH_WEB_HOST_JOB_POLL_INTERVAL_MS` | DshWebHost JobPollInterval（时长；默认 500 毫秒） |
 | `GuiAppResources.DurationMs` | 160 | `JCC_PARAM_GUI_APP_RESOURCES_DURATION_MS` | GuiAppResources Duration（时长；默认 160 毫秒） |
 | `NativeGui.AvaloniaInteractiveService.BackgroundNotificationPollMs` | 100 | `JCC_PARAM_NATIVE_GUI_AVALONIA_INTERACTIVE_SERVICE_BACKGROUND_NOTIFICATION_POLL_MS` | 后台通知轮询间隔（毫秒）— 问答卡片挂起期间检测待处理通知。 |
-| `NativeGui.DshGoalStore.DefaultMaxGoalRounds` | 10 | `JCC_PARAM_NATIVE_GUI_DSH_GOAL_STORE_DEFAULT_MAX_GOAL_ROUNDS` | Goal 默认轮次上限（前端 zod 可选；v1 常量 10）。 |
 | `NativeGui.DshMessageFeedbackStore.MaxNoteBytes` | 4096 | `JCC_PARAM_NATIVE_GUI_DSH_MESSAGE_FEEDBACK_STORE_MAX_NOTE_BYTES` | 消息反馈备注 UTF-8 字节上限（DSH note-too-large 阈值）。 |
 | `NativeGui.DshSessionStore.DefaultPageSize` | 100 | `JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_DEFAULT_PAGE_SIZE` | 会话列表默认分页大小。 |
 | `NativeGui.DshSessionStore.MaxSessions` | 200 | `JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_MAX_SESSIONS` | 一次投影/列表返回的最大会话条数（前端空 cursor 即从头拉取）。 |

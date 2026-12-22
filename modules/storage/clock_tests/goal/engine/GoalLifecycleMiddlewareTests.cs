@@ -30,7 +30,6 @@ public sealed class GoalLifecycleMiddlewareTests {
     [InlineData(GoalOperation.Start)]
     [InlineData(GoalOperation.Pause)]
     [InlineData(GoalOperation.Resume)]
-    [InlineData(GoalOperation.Reset)]
     [InlineData(GoalOperation.Clear)]
     public async Task GoalCompletionSignalMiddleware_DoesNotSetSignalForOtherOperations(GoalOperation operation) {
         await using var middleware = new GoalCompletionSignalMiddleware();
@@ -44,7 +43,6 @@ public sealed class GoalLifecycleMiddlewareTests {
     [Theory]
     [InlineData(GoalOperation.Start)]
     [InlineData(GoalOperation.Resume)]
-    [InlineData(GoalOperation.Reset)]
     public async Task GoalEngineControlMiddleware_SetsShouldStartEngineLoop(GoalOperation operation) {
         await using var middleware = new GoalEngineControlMiddleware();
         var ctx = CreateContext(operation);
@@ -74,7 +72,6 @@ public sealed class GoalLifecycleMiddlewareTests {
     [InlineData(GoalOperation.Clear)]
     [InlineData(GoalOperation.MarkCompleted)]
     [InlineData(GoalOperation.MarkUnmet)]
-    [InlineData(GoalOperation.Reset)]
     public async Task GoalHeartbeatControlMiddleware_SetsShouldResetHeartbeat(GoalOperation operation) {
         await using var middleware = new GoalHeartbeatControlMiddleware();
         var ctx = CreateContext(operation);
@@ -198,7 +195,6 @@ public sealed class GoalLifecycleMiddlewareTests {
     [InlineData(GoalOperation.Start, GoalStatus.Unmet, GoalStatus.Pursuing)]
     [InlineData(GoalOperation.Pause, GoalStatus.Pursuing, GoalStatus.Paused)]
     [InlineData(GoalOperation.Resume, GoalStatus.Paused, GoalStatus.Pursuing)]
-    [InlineData(GoalOperation.Reset, GoalStatus.Paused, GoalStatus.Pursuing)]
     [InlineData(GoalOperation.Clear, GoalStatus.Pursuing, GoalStatus.Unmet)]
     [InlineData(GoalOperation.MarkCompleted, GoalStatus.Pursuing, GoalStatus.Achieved)]
     [InlineData(GoalOperation.MarkUnmet, GoalStatus.Pursuing, GoalStatus.Unmet)]
@@ -302,8 +298,6 @@ public sealed class GoalLifecycleMiddlewareTests {
     [InlineData(GoalOperation.MarkCompleted, GoalStatus.Paused, false)]
     [InlineData(GoalOperation.MarkUnmet, GoalStatus.Pursuing, true)]
     [InlineData(GoalOperation.MarkUnmet, GoalStatus.Paused, false)]
-    [InlineData(GoalOperation.Reset, GoalStatus.Paused, true, "g1")]
-    [InlineData(GoalOperation.Reset, GoalStatus.Paused, false)]
     public async Task GoalStateValidationMiddleware_ValidatesOperations(GoalOperation operation, GoalStatus status, bool expectedValid, string? goalId = null) {
         await using var middleware = new GoalStateValidationMiddleware();
         var state = new GoalState { GoalId = goalId ?? string.Empty, Objective = "test", Status = status };

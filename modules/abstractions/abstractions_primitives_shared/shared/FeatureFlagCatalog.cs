@@ -11,6 +11,7 @@ namespace JoinCode.Abstractions.Configuration.FeatureFlags;
 /// <param name="FailSafe">无法解析时是否按默认值处理（true=不因拼错关闭防护）。</param>
 /// <param name="Group">分组：safety/behavior/debug。</param>
 /// <param name="Description">说明。</param>
+/// <param name="Parent">可选总开关 key：子开关仅在父级开启时生效（多级开关，JCC-A 第十三条）。</param>
 public sealed record FeatureFlagDefinition(
     string Key,
     string Env,
@@ -18,7 +19,8 @@ public sealed record FeatureFlagDefinition(
     string DefaultValue,
     bool FailSafe,
     string Group,
-    string Description);
+    string Description,
+    string? Parent = null);
 
 /// <summary>
 /// 安全开关与阈值目录 — 从内嵌的 <c>resources/config/feature_flags/*.yaml</c> 分域文件合并读取。
@@ -75,7 +77,8 @@ public static class FeatureFlagCatalog {
                 RequireScalar(map, "default", source),
                 ReadBool(map, "fail_safe", source),
                 RequireScalar(map, "group", source),
-                RequireScalar(map, "description", source));
+                RequireScalar(map, "description", source),
+                ReadScalar(map, "parent"));
             if (!AllowedTypes.Contains(definition.Type)) {
                 throw Fail(source, map, $"'{definition.Key}' 的 type '{definition.Type}' 不是合法值");
             }
@@ -179,11 +182,23 @@ public static class FeatureFlagCatalog {
         return GetBool(key);
     }
 
-    /// <summary>读取布尔开关：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
+    /// <summary>读取布尔开关：环境变量优先，未设置/非法回退 YAML 默认值；子开关受父级总开关约束。</summary>
     /// <param name="key">开关键名。</param>
     /// <returns>布尔值。</returns>
     public static bool GetBool(string key) {
+        return GetBoolCore(key, new HashSet<string>(StringComparer.Ordinal));
+    }
+
+    private static bool GetBoolCore(string key, HashSet<string> visiting) {
         var definition = RequireDefinition(Default.Flags, key, "flags");
+        if (definition.Parent is { Length: > 0 } parent) {
+            if (!visiting.Add(key)) {
+                throw new InvalidOperationException(
+                    $"[FEATURE-FLAG-CONFIG] flags '{key}' 的 parent 链存在循环（当前父级 '{parent}'）");
+            }
+            if (!GetBoolCore(parent, visiting)) return false;
+            visiting.Remove(key);
+        }
         var raw = Environment.GetEnvironmentVariable(definition.Env);
         if (!string.IsNullOrWhiteSpace(raw)) {
             var normalized = raw.Trim().ToLowerInvariant();
@@ -307,7 +322,7 @@ public static class FeatureFlagCatalog {
         .ToFrozenSet(StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> AllowedKeys = new[] {
-        "key", "env", "type", "default", "fail_safe", "group", "description",
+        "key", "env", "type", "default", "fail_safe", "group", "description", "parent",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     private static void ValidateKeys(YamlMappingNode map, string source) {

@@ -39,6 +39,7 @@ flags:
     fail_safe: true
     group: behavior
     description: 感知台账（条件评估/投递/决策/执行 append-only JSONL；关闭不写记录，写入失败只告警不阻断主任务，DSG078）
+    parent: Perception
   - key: PerceptionExperiments
     env: JCC_PERCEPTION_EXPERIMENTS
     type: bool
@@ -46,6 +47,7 @@ flags:
     fail_safe: true
     group: behavior
     description: 感知 A/B 实验分流与曝光（关闭时不做随机化、不改推荐策略，DSG078 P2）
+    parent: PerceptionRecommendations
   - key: DToT
     env: JCC_DTOT
     type: bool
@@ -158,6 +160,7 @@ flags:
     fail_safe: true
     group: behavior
     description: 看门狗只读任务受限自动恢复（升级态且幂等分类为只读时取消并重启一次；写入/未知类只升级不自动重试）
+    parent: ToolWatchdog
   - key: UpdateCheck
     env: JCC_UPDATE_CHECK
     type: bool
@@ -179,6 +182,7 @@ flags:
     fail_safe: true
     group: behavior
     description: GitHub API 延迟路由（实测延迟排序路由池：冷启动并发 HEAD 探测、预算内等待首个样本、跨进程 TTL 缓存；关闭只用主备原始顺序，ADR 0230）
+    parent: GitHubApiDynamicRouting
   - key: ToolTransientRetry
     env: JCC_TOOL_TRANSIENT_RETRY
     type: bool

@@ -132,4 +132,20 @@ public sealed class FeatureFlagCatalogParametersTests {
         var act = () => FeatureFlagCatalog.GetInt("NoSuchParam.__missing__");
         act.Should().Throw<InvalidOperationException>();
     }
+
+    [Fact]
+    public void Default_FlagParents_ResolveAndAreAcyclic() {
+        var flags = FeatureFlagCatalog.Default.Flags;
+        flags.Values.Should().Contain(definition => definition.Parent != null, "多级开关模型应至少有子开关");
+
+        foreach (var flag in flags.Values) {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var current = flag;
+            while (current.Parent is { Length: > 0 } parent) {
+                flags.Should().ContainKey(parent);
+                seen.Add(current.Key).Should().BeTrue($"{flag.Key} 的 parent 链不得成环");
+                current = flags[parent];
+            }
+        }
+    }
 }

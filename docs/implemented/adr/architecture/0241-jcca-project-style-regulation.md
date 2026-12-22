@@ -120,7 +120,7 @@
 
 一切行为变化应当有开关，统一走 `JccFeatureFlags` 与 `flags.yaml`；开关应当写明默认值与 fail_safe 属性。禁止隐式永远开启或永远关闭。新增开关应当同步 XML 注释与启动诊断。
 
-行为开关应当分级：至少具备总开关与子开关/档位（如 off / shadow / on）；每级独立可配，便于局部试点、灰度与回退。仅有一级布尔开关不足以表达多场景验证的，不得以单开关蒙混。开关的关闭态与开启态都应当在真机验收中各执行一次并留存二值证据（第二十五条）。
+行为开关应当分级：至少具备总开关与子开关/档位（如 off / shadow / on）；每级独立可配，便于局部试点、灰度与回退。父子关系通过 `flags.yaml` 的 `parent` 字段声明，父级关闭时子开关不得生效；存量单级开关走 `non_deliverables_tools/jcca/flag-hierarchy-baseline.txt`，由 `Verify-FeatureFlagCatalog.py` 对账。仅有一级布尔开关不足以表达多场景验证的，不得以单开关蒙混。开关的关闭态与开启态都应当在真机验收中各执行一次并留存二值证据（第二十五条）。
 
 ### 第十四条【装配用 LINQ 链式】
 
@@ -315,7 +315,7 @@
 | 条文 | 执法者 | 说明 |
 |------|--------|------|
 | 第八条、第九条、第十条、第三十四条 | `Verify-JccaRegulation.py --check-layer-model` | 读 `resources/jcca/layers.yaml` 归层；洋葱违规对账 `non_deliverables_tools/jcca/onion-baseline.txt`（只减不增）；散落 `.cs` 与未归层项目报错 |
-| 第十二条、第十三条、第十五条 | `Verify-FeatureFlagCatalog.py`、`Verify-ConstClassification.py` | 配置 key/开关目录、数值常量台账；开关分级与真机二值验收由第二十五条与评审把关 |
+| 第十二条、第十三条、第十五条 | `Verify-FeatureFlagCatalog.py`、`Verify-ConstClassification.py` | 配置 key/开关目录、`parent` 多级开关层级与存量基线、数值常量台账；真机二值验收由第二十五条与评审把关 |
 | 第十四条、第十五条 | `Verify-PartCatalog.py`、`Verify-ServiceClassification.py`、`Verify-RegistrationOrder.py`；评审 | YAML 装配唯一真相；LINQ 链式由代码评审把关 |
 | 第十六条、第十七条、第三十四条 | `Verify-JccaRegulation.py --check-state-machines` | 读 `resources/jcca/state_machines.yaml` 核对类型、文件与状态机机制真实存在 |
 | 第十九条、第二十条、第二十一条 | [ADR 0185](../engineering_ci_test/0185-defense-in-depth-acceptance-method.md)、[ADR 0196](../security_concurrency/0196-security-critical-fail-closed.md)；评审 | 纵深防御逐层验收；fail-closed 安全评审 |

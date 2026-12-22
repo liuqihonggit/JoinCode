@@ -19,10 +19,9 @@ namespace MockServer.Core;
 /// 4. 完全无交集 → 完全 miss
 /// </summary>
 public sealed class PrefixCacheSimulator : ICacheSimulator {
-    private readonly List<string> _seenPrefixes = [];
+    private readonly ConcurrentDictionary<string, byte> _seenPrefixes = new(StringComparer.Ordinal);
     private readonly Func<JsonElement, string> _prefixExtractor;
     private readonly Func<JsonElement, int> _tokenEstimator;
-    private readonly object _lock = new();
 
     /// <summary>构造前缀缓存模拟器。</summary>
     /// <param name="prefixExtractor">前缀提取函数。</param>
@@ -45,27 +44,24 @@ public sealed class PrefixCacheSimulator : ICacheSimulator {
         int cacheReadTokens;
         int cacheCreationTokens;
 
-        lock (_lock) {
-            var bestMatch = FindBestPrefixMatch(prefix);
+        var bestMatch = FindBestPrefixMatch(prefix);
 
-            if (bestMatch is null) {
-                // 完全无交集 → 完全 miss
-                cacheReadTokens = 0;
-                cacheCreationTokens = inputTokens;
-            } else {
-                // 命中: 按已缓存部分的长度比例计算
-                // cachedLength = min(bestMatch.Length, prefix.Length) — 已缓存部分覆盖的字符数
-                var cachedLength = Math.Min(bestMatch.Length, prefix.Length);
-                var totalLength = Math.Max(prefix.Length, 1);
-                var cachedRatio = (double)cachedLength / totalLength;
-                cacheReadTokens = (int)Math.Round(inputTokens * cachedRatio);
-                cacheCreationTokens = inputTokens - cacheReadTokens;
-            }
-
-            // 始终将当前 prefix 加入缓存（去重），用于后续请求的前缀匹配
-            if (!_seenPrefixes.Contains(prefix))
-                _seenPrefixes.Add(prefix);
+        if (bestMatch is null) {
+            // 完全无交集 → 完全 miss
+            cacheReadTokens = 0;
+            cacheCreationTokens = inputTokens;
+        } else {
+            // 命中: 按已缓存部分的长度比例计算
+            // cachedLength = min(bestMatch.Length, prefix.Length) — 已缓存部分覆盖的字符数
+            var cachedLength = Math.Min(bestMatch.Length, prefix.Length);
+            var totalLength = Math.Max(prefix.Length, 1);
+            var cachedRatio = (double)cachedLength / totalLength;
+            cacheReadTokens = (int)Math.Round(inputTokens * cachedRatio);
+            cacheCreationTokens = inputTokens - cacheReadTokens;
         }
+
+        // 始终将当前 prefix 加入缓存（去重），用于后续请求的前缀匹配
+        _seenPrefixes.TryAdd(prefix, 0);
 
         return new CacheStats {
             CacheCreationTokens = cacheCreationTokens,
@@ -82,7 +78,7 @@ public sealed class PrefixCacheSimulator : ICacheSimulator {
     /// </summary>
     private string? FindBestPrefixMatch(string prefix) {
         string? best = null;
-        foreach (var stored in _seenPrefixes) {
+        foreach (var stored in _seenPrefixes.Keys) {
             var isMatch = prefix.StartsWith(stored, StringComparison.Ordinal)
                        || stored.StartsWith(prefix, StringComparison.Ordinal);
             if (!isMatch) continue;
@@ -94,7 +90,5 @@ public sealed class PrefixCacheSimulator : ICacheSimulator {
     }
 
     /// <summary>重置缓存。</summary>
-    public void ResetCache() {
-        lock (_lock) { _seenPrefixes.Clear(); }
-    }
+    public void ResetCache() => _seenPrefixes.Clear();
 }

@@ -93,13 +93,13 @@ public class FileWatcherActorBaseTests {
     }
 
     private sealed class TestFileWatcherActor : FileWatcherActorBase {
-        private readonly List<FileChangedCmd> _changes = new();
-        private readonly List<string> _customCommands = new();
+        private readonly ConcurrentQueue<FileChangedCmd> _changes = new();
+        private readonly ConcurrentQueue<string> _customCommands = new();
 
         public TestFileWatcherActor(IFileSystem fs) : base(fs, 100) { }
 
         protected override ValueTask HandleFileChangedAsync(string filePath, WatcherChangeTypes kind, DateTimeOffset timestamp, CancellationToken ct) {
-            lock (_changes) _changes.Add(new FileChangedCmd(filePath, kind, timestamp));
+            _changes.Enqueue(new FileChangedCmd(filePath, kind, timestamp));
             return ValueTask.CompletedTask;
         }
 
@@ -109,14 +109,14 @@ public class FileWatcherActorBaseTests {
                 r.Tcs.TrySetResult();
                 break;
                 case TestCustomCmd c:
-                lock (_customCommands) _customCommands.Add(c.Data);
+                _customCommands.Enqueue(c.Data);
                 break;
             }
             return ValueTask.CompletedTask;
         }
 
-        public List<FileChangedCmd> GetChanges() { lock (_changes) return _changes.ToList(); }
-        public List<string> CustomCommands { get { lock (_customCommands) return _customCommands.ToList(); } }
+        public List<FileChangedCmd> GetChanges() => _changes.ToList();
+        public List<string> CustomCommands => _customCommands.ToList();
     }
 
     private sealed record TestCustomCmd(string Data) : FileWatcherCommand;

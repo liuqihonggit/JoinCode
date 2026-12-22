@@ -10,7 +10,7 @@ public class BackpressurePipelineTest {
         var gate = new TaskCompletionSource();
         await using var actor = new BackpressurePipelineTestActor(10, gate);
 
-        var signals = new List<BackpressureSignal>();
+        var signals = new ConcurrentQueue<BackpressureSignal>();
         for (var i = 0; i < 9; i++) {
             var cmd = BackpressureTestCmd.Create(
                 new IdempotencyKey("bp-test", i.ToString()),
@@ -29,7 +29,7 @@ public class BackpressurePipelineTest {
         var gate = new TaskCompletionSource();
         await using var actor = new BackpressurePipelineTestActor(10, gate);
 
-        var signals = new List<BackpressureSignal>();
+        var signals = new ConcurrentQueue<BackpressureSignal>();
         for (var i = 0; i < 10; i++) {
             var cmd = BackpressureTestCmd.Create(
                 new IdempotencyKey("bp-test", i.ToString()),
@@ -48,7 +48,7 @@ public class BackpressurePipelineTest {
         var gate = new TaskCompletionSource();
         await using var actor = new BackpressurePipelineTestActor(10, gate);
 
-        var signals = new List<BackpressureSignal>();
+        var signals = new ConcurrentQueue<BackpressureSignal>();
         for (var i = 0; i < 9; i++) {
             var cmd = BackpressureTestCmd.Create(
                 new IdempotencyKey("bp-test", i.ToString()),
@@ -97,7 +97,7 @@ public class BackpressurePipelineTest {
         var gate = new TaskCompletionSource();
         await using var actor = new BackpressurePipelineTestActor(10, gate);
 
-        var signals = new List<BackpressureSignal>();
+        var signals = new ConcurrentQueue<BackpressureSignal>();
         for (var i = 0; i < 10; i++)
             actor.Tell(new PlainCmd(i));
 
@@ -115,12 +115,12 @@ internal sealed record BackpressureTestCmd(
     Action<Exception> OnFailure,
     Action<BackpressureSignal> OnBackpressure
 ) : IRequestCommand<Unit> {
-    public static BackpressureTestCmd Create(IdempotencyKey key, List<BackpressureSignal> signals) {
+    public static BackpressureTestCmd Create(IdempotencyKey key, ConcurrentQueue<BackpressureSignal> signals) {
         return new BackpressureTestCmd(
             key,
             _ => { },
             _ => { },
-            signal => { lock (signals) signals.Add(signal); });
+            signal => signals.Enqueue(signal));
     }
 
     public bool TryRestoreFromCache(IIdempotencyStore store) {

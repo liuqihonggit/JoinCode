@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 SKIP_DIRS = {
+    ".codeartsdoer",
     ".git",
     ".nuget",
     ".qoder",

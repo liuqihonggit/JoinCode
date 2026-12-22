@@ -62,11 +62,11 @@ groups:
   - id: media
     tier: secondary
     exe: jcc-tool-media
-    tools: 60
-    local: 60
+    tools: 63
+    local: 63
     delegate: 0
     blurb: "鼠标键盘与桌面自动化、截图、图像处理"
-    tool_ids: ["right_click_menu", "drag_with_hover", "multi_click", "mouse_click", "mouse_move", "mouse_drag", "key_press", "type_text", "show_desktop_overlay", "show_desktop_pulse", "look_at_cursor", "desktop_click", "desktop_detect", "desktop_look", "desktop_scene_menu", "desktop_scene_status", "desktop_zoom", "get_environment_state", "wait_for_idle", "undo_last_action", "get_operation_history", "start_recording", "stop_recording", "play_macro", "list_macros", "start_observation", "learn_from_observation", "optimize_steps", "reproduce_from_logic", "list_processes", "kill_process", "start_process", "detect_ui_elements", "find_element", "list_windows", "focus_window", "move_window", "close_window", "screenshot", "voice_start_recording", "voice_stop_recording", "voice_transcribe", "voice_status", "vcr_record", "vcr_playback", "vcr_status", "image_describe", "image_drill_down", "measure_length", "measure_depth", "measure_ratio", "quadtree_to_screen_rects", "quadtree_build", "quadtree_zoom", "quadtree_paint", "quadtree_render", "quadtree_neighbor", "screen_indicate", "temporal_aggregate", "temporal_stable_contour"]
+    tool_ids: ["right_click_menu", "drag_with_hover", "multi_click", "mouse_click", "triple_click", "mouse_move", "mouse_drag", "key_press", "type_text", "scroll", "hold_key", "show_desktop_overlay", "show_desktop_pulse", "look_at_cursor", "desktop_click", "desktop_detect", "desktop_look", "desktop_scene_menu", "desktop_scene_status", "desktop_zoom", "get_environment_state", "wait_for_idle", "undo_last_action", "get_operation_history", "start_recording", "stop_recording", "play_macro", "list_macros", "start_observation", "learn_from_observation", "optimize_steps", "reproduce_from_logic", "list_processes", "kill_process", "start_process", "detect_ui_elements", "find_element", "list_windows", "focus_window", "move_window", "close_window", "screenshot", "voice_start_recording", "voice_stop_recording", "voice_transcribe", "voice_status", "vcr_record", "vcr_playback", "vcr_status", "image_describe", "image_drill_down", "measure_length", "measure_depth", "measure_ratio", "quadtree_to_screen_rects", "quadtree_build", "quadtree_zoom", "quadtree_paint", "quadtree_render", "quadtree_neighbor", "screen_indicate", "temporal_aggregate", "temporal_stable_contour"]
     host_tool_ids: []
   - id: search
     tier: secondary

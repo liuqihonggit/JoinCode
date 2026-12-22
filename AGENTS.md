@@ -5,7 +5,7 @@
 >
 > 🏛️ **最高效力 · 不可绕过**：一切代码、配置、文档与验证都必须遵守《[JCC-A 条例](docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md)》（ADR 0241，十一章四十三条）——分层洋葱模型、类与文件归层、YAML 配置 key 与多级开关、LINQ 链式装配、流程状态机、纵深防御、Actor 邮箱替代锁（生产零显式锁）、真机验收、直白对话与法律文书体例，以及第十章文书三要素/适用解释/质问权/外部取证、第十一章冲突与有限原则/要求的层级化与分批验证。与既有 ADR 冲突的，以本条例为准；执法入口 `python non_deliverables_tools/scripts/Verify-JccaRegulation.py` 与 `Verify-DocMetadata.py`（`ci-architecture.yml`），条文 ↔ 执法者见 `resources/jcca/regulation.yaml`、文书时效见 `resources/jcca/doc_metadata.yaml`。
 >
-> 🎚️ **开关二值验证（硬性 · 不可跳过）**：任何带开关的行为变更，真机验收必须由 AI 亲自把开关「**关闭 → 开启**」各执行一次、同一输入对比两次原样输出/截图/键鼠记录及差异，写入验收表；只跑开或只跑关一侧、只贴单组结果或只给结论 = **未验收**。多级开关（总开关 + 子开关/档位）、真机截图、键鼠回放与二值对比方法见 0241 第十三条/第二十五条与 ADR 0243；关键词命中「开关 / 真机验收 / 二值验证」会自动注入 `binary_switch_acceptance` 短提示。
+> 🎚️ **开关二值验证（硬性 · 不可跳过）**：任何带开关的行为变更，真机验收必须由 AI 亲自把开关「**关闭 → 开启**」各执行一次、同一输入对比两次原样输出/截图/键鼠记录及差异，写入验收表；只跑开或只跑关一侧、只贴单组结果或只给结论 = **未验收**。命令行可用 `python non_deliverables_tools/scripts/SwitchBinaryProbe.py --flag <Key> --evidence <out.json> -- <命令>` 一次采集关/开两态与差异；多级开关（总开关 + 子开关/档位）、真机截图、键鼠回放与二值对比方法见 0241 第十三条/第二十五条与 ADR 0243；关键词命中「开关 / 真机验收 / 二值验证」会自动注入 `binary_switch_acceptance` 短提示。
 
 ## 0. 文档阅读协议（每个任务开始前执行）
 

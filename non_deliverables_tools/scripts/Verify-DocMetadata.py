@@ -10,6 +10,7 @@
   coverage    — scope 内新增规范文书必须登记；存量走 baseline 只减不增（baseline_limit 为硬上限，
                 基线僵尸提示收紧）；--write-baseline 只能缩减基线，不得抬高上限。
   index       — docs/README.md 的四状态计数与 ADR 目录地图和实际文件数对账，防止陈旧计数误导。
+  style       — 登记文书只写现行规则，不得回灌用户指令、增补历史、修订史章节或落地台账链接等过程留痕。
 
 用法:
     python non_deliverables_tools/scripts/Verify-DocMetadata.py
@@ -42,6 +43,13 @@ DESIGN_CANDIDATE_RE = re.compile(r"候选[\s\S]{0,4000}?(对比|取舍)")
 STATUS_ROW_RE = re.compile(r"\[\`(implemented|archived|proposed)/\`\]\([^)]*\)\s*\|[^|（]*（([^）]*)）")
 ADR_MAP_HEADER_RE = re.compile(r"## ADR 目录地图（implemented/adr，(\d+) 个主题，(\d+) 个）")
 ADR_MAP_ROW_RE = re.compile(r"\|\s*\[\`([^`]+)/\`\]\(implemented/adr/\1/\)\s*\|\s*(\d+)\s*\|")
+TRACE_RULES = (
+    (re.compile(r"用户指令"), "用户指令留痕"),
+    (re.compile(r"增补第[一二三四五六七八九十\d]+[章条]"), "增补历史"),
+    (re.compile(r"(?m)^#+\s*(?:修订史|修订记录|变更记录|版本历史|Changelog)\s*$"), "修订历史章节"),
+    (re.compile(r"落地与验收见\s*\["), "落地/验收过程链接"),
+    (re.compile(r"状态：[^\n]*增补"), "状态行增补历史"),
+)
 
 
 def rel(path: Path) -> str:
@@ -293,6 +301,24 @@ def check_index(rep: Reporter) -> None:
         rep.ok(name, f"docs/README.md 四状态计数与 ADR 目录地图（{actual_total} 个 ADR）全部对账通过")
 
 
+def check_style(rep: Reporter, docs: list[dict]) -> None:
+    name = "文书体例（减少留痕）"
+    problems: list[str] = []
+    for item in docs:
+        p = str(item.get("path", ""))
+        path = ROOT / p
+        if not path.is_file():
+            continue
+        body = path.read_text(encoding="utf-8", errors="replace")
+        for pattern, label in TRACE_RULES:
+            if pattern.search(body):
+                problems.append(f"{p} 含过程留痕：{label}")
+    if problems:
+        rep.fail(name, problems)
+    else:
+        rep.ok(name, f"{len(docs)} 份登记文书只写现行规则，无用户指令/增补历史/修订史/验收台账留痕")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="文书三要素与时效门禁")
     parser.add_argument("--check-registry", action="store_true", help="只校验登记册结构")
@@ -300,6 +326,7 @@ def main() -> int:
     parser.add_argument("--check-expiry", action="store_true", help="只校验有效期")
     parser.add_argument("--check-coverage", action="store_true", help="只校验新增文书登记覆盖")
     parser.add_argument("--check-index", action="store_true", help="只校验 docs/README.md 计数与目录地图")
+    parser.add_argument("--check-style", action="store_true", help="只校验登记文书不含过程留痕")
     parser.add_argument("--write-baseline", action="store_true", help="按当前 scope 重写存量基线（只减不增）")
     args = parser.parse_args()
 
@@ -318,6 +345,7 @@ def main() -> int:
         "expiry": args.check_expiry,
         "coverage": args.check_coverage,
         "index": args.check_index,
+        "style": args.check_style,
     }
     run_all = not any(selected.values())
     rep = Reporter()
@@ -331,6 +359,8 @@ def main() -> int:
         check_coverage(rep, data, docs)
     if run_all or selected["index"]:
         check_index(rep)
+    if run_all or selected["style"]:
+        check_style(rep, docs)
 
     if rep.failures:
         print(f"文书三要素门禁失败：{len(rep.failures)} 项", file=sys.stderr)

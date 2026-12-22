@@ -33,15 +33,18 @@ public sealed partial class KeywordInjectionMiddleware : ServiceEntity, IAnalyze
 
     /// <inheritdoc/>
     public async Task InvokeAsync(PreprocessContext context, MiddlewareDelegate<PreprocessContext> next, CancellationToken ct) {
-        var dynamicMatch = _dynamicKeywordService.TryMatch(context.Message);
+        // 只分析用户原始输入：SendReminderInjector 追加的 system-reminder 文案也含「诉求/目标」等词，
+        // 若不剥离会让任何普通输入都误触发关键词注入。
+        var userInput = SendReminderInjector.StripSystemReminderBlocks(context.Message);
+        var dynamicMatch = _dynamicKeywordService.TryMatch(userInput);
         if (dynamicMatch is not null) {
             await InjectDynamicKeywordAsync(context, dynamicMatch, ct).ConfigureAwait(false);
         } else {
-            var keywordResult = UserPromptKeywordAnalyzer.AnalyzeInput(context.Message);
+            var keywordResult = UserPromptKeywordAnalyzer.AnalyzeInput(userInput);
             context.KeywordResult = keywordResult;
 
             if (!keywordResult.HasPromptInjection) {
-                await RecordKeywordMiss(context.Message).ConfigureAwait(false);
+                await RecordKeywordMiss(userInput).ConfigureAwait(false);
                 await next(context, ct).ConfigureAwait(false);
                 return;
             }

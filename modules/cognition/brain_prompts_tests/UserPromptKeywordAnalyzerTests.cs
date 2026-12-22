@@ -178,6 +178,14 @@ public class UserPromptKeywordAnalyzerTests {
     }
 
     [Fact]
+    public void AnalyzeInput_Hello_ReturnsNone() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("你好");
+
+        result.Type.Should().Be(UserPromptKeywordType.None);
+        result.HasPromptInjection.Should().BeFalse();
+    }
+
+    [Fact]
     public void AnalyzeInput_Empty_ReturnsNone() {
         var result = UserPromptKeywordAnalyzer.AnalyzeInput("");
 

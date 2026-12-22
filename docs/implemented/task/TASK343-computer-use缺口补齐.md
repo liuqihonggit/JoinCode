@@ -1,11 +1,11 @@
-# TASK342 — Computer Use 缺口补齐（对齐主流动作集）
+# TASK343 — Computer Use 缺口补齐（对齐主流动作集）
 <!-- TASK-STATUS
 status: in_progress
 evidence:
 updated: 2026-12-22
 -->
 
-- 状态：进行中
+- 状态：已完成（B1/B2/B3 全部真机二值验收通过）
 - 日期：2026-12-22
 - 目标：以主流 computer use 动作集为参照系，补齐 jcc 桌面操作能力的真实缺口；每条缺口经真机「关闭→开启」二值验收，不新增重复实现。
 
@@ -64,9 +64,9 @@ jcc 桌面输入存在**两套平行实现**，两者都要补，保持行为一
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| scroll：MouseAction.Wheel + NativeConstants.WHEEL + IDesktopInputService.ScrollAsync + MediaCommands.scroll | DesktopInputToolHandlers / media CLI | ☐ | ☐ |
-| hold_key + key repeat：接口与双链实现 | key_press / hold_key 工具 | ☐ | ☐ |
-| clipboard_read/write：包装既有 IClipboardService | DesktopInputToolHandlers / media CLI | ☐ | ☐ |
-| 开关登记与二值证据 | flags.yaml + 启动诊断 | ☐ | ☐ |
+| scroll：MouseAction.Wheel + NativeConstants.WHEEL + IDesktopInputService.ScrollAsync + MediaCommands.scroll | DesktopInputToolHandlers / media CLI | ✅ | ✅ 真机 ON=成功/OFF=已关闭，.xxx/cu-scroll-accept/ |
+| hold_key + key repeat：接口与双链实现 | key_press / hold_key 工具 | ✅ | ✅ 真机 hold ON=成功/OFF=已关闭；repeat ON=x3/OFF=x1，.xxx/cu-hold-accept/ |
+| clipboard_read/write：包装既有 IClipboardService | ClipboardToolHandlers（MCP host） | ✅ | ✅ 真机写入→读回一致；关闭侧拒绝且不污染，.xxx/cu-clip-accept/ |
+| 开关登记与二值证据 | flags.yaml + JccFeatureFlags + JccFeatureFlag | ✅ | ✅ ComputerUseExtended 三组二值证据齐全 |
 
 手动 exe 验收规范：ADR 0080。二值开关验收：JCC-A 第十三条 / ADR 0243。

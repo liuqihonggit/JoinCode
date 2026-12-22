@@ -101,6 +101,14 @@ public class UserPromptKeywordAnalyzerTests {
     }
 
     [Fact]
+    public void AnalyzeInput_IntentGoal_ReturnsIntentGoalWish() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("识别意图再定目标");
+
+        result.Type.Should().Be(UserPromptKeywordType.IntentGoalWish);
+        result.HasPromptInjection.Should().BeTrue();
+    }
+
+    [Fact]
     public void AnalyzeInput_Replace_ReturnsReplacementMethodology() {
         var result = UserPromptKeywordAnalyzer.AnalyzeInput("替换所有的旧方法名");
 

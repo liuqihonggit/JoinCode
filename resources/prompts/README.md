@@ -5,7 +5,7 @@
 > 本文件由 `non_deliverables_tools/scripts/Sync-CatalogDocs.py` 生成，CI 会校验是否过期。
 
 <!-- BEGIN GENERATED: prompts -->
-共 90 个提示词。
+共 91 个提示词。
 
 | name | kind | category | params | triggers | 文件 |
 |---|---|---|---|---|---|
@@ -42,6 +42,7 @@
 | `goal_driven` | section | domain | - | - | [sections/domain/goal_driven.yml](sections/domain/goal_driven.yml) |
 | `governance_portability` | section | rules | - | 11 kw | [sections/rules/governance_portability.yml](sections/rules/governance_portability.yml) |
 | `hooks` | section | rules | - | - | [sections/rules/hooks.yml](sections/rules/hooks.yml) |
+| `intent_goal_wish` | section | rules | - | 8 kw | [sections/rules/intent_goal_wish.yml](sections/rules/intent_goal_wish.yml) |
 | `intro` | section | domain | - | - | [sections/domain/intro.yml](sections/domain/intro.yml) |
 | `keep_going` | section | system | - | 1 kw + regex | [sections/system/keep_going.yml](sections/system/keep_going.yml) |
 | `language` | section | system | language | - | [sections/system/language.yml](sections/system/language.yml) |

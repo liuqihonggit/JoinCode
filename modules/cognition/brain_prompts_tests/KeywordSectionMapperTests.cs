@@ -80,4 +80,13 @@ public class KeywordSectionMapperTests {
         content.Should().Contain("关 →");
         content.Should().Contain("开 →");
     }
+
+    [Fact]
+    public void GetSectionContent_IntentGoalWish_ReturnsDisciplineHint() {
+        var content = KeywordSectionMapper.GetSectionContentForKeywordType(UserPromptKeywordType.IntentGoalWish);
+
+        content.Should().NotBeNullOrEmpty();
+        content.Should().Contain("意图识别 →");
+        content.Should().Contain("减少留痕 →");
+    }
 }

@@ -180,6 +180,16 @@ public sealed class RoundGatePolicyTests {
     }
 
     [Fact]
+    public void DonePrompt_RequiresWiringAndRealMachineAcceptanceReport() {
+        var text = RoundGatePrompts.ForChoice(RoundGateChoice.Done);
+
+        text.Should().Contain("接线状态", "收尾总结必须诚实回答功能是否已接入真实调用链");
+        text.Should().Contain("真机验收状态", "收尾总结必须诚实回答是否已做真机验收");
+        text.Should().Contain("关 → 开", "真机验收必须给出开关二值证据");
+        text.Should().Contain("禁止用单元测试代替真机验收");
+    }
+
+    [Fact]
     public void DonePrompt_RequiresPullRequestAndCredentialFallback() {
         var text = RoundGatePrompts.ForChoice(RoundGateChoice.Done);
 

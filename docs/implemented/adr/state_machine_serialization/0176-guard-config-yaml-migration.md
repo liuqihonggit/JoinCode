@@ -584,7 +584,7 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 ### A10 native_tui 主参数映射 yml 化（2026-12-03）
 
 - `PrimaryInputMap` 的 12 条工具映射 → `native_tui/resources/primary_input.yml` + `PrimaryInputData`（NativeTui.Core，`NativeTui.Core.primary_input.yml`）。
-- 关键约束：`native_tui` 是**可整体搬离仓库独立编译**的独立构建域（`native_tui/Directory.Build.props` 完全遮蔽根 props，`RepoRoot` 指向自身），因此 yml 放在 `native_tui/resources/`，加载器用 YamlDotNet NuGet（版本在本地 csproj 声明 18.1.0）直接解析 RepresentationModel，**不新增任何 ProjectReference**，渲染框架的项目级零依赖保持不变。
+- 关键约束：`native_tui` 是**可整体搬离仓库独立编译**的独立构建域（`native_tui/Directory.Build.props` 完全遮蔽根 props，`RepoRoot` 指向自身），因此 yml 放在 `native_tui/resources/`，加载器用 YamlDotNet NuGet（版本在本地 csproj 声明 18.1.2）直接解析 RepresentationModel，**不新增任何 ProjectReference**，渲染框架的项目级零依赖保持不变。
 - 工具名按“小写 + 去下划线/连字符”归一后建表；归一后重复、缺 `primary_inputs`、非法序列一律 fail-closed。
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |

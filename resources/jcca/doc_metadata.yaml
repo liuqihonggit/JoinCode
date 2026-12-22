@@ -8,6 +8,7 @@
 #   2. 存量文书按 baseline 豁免（只减不增）；新增规范文书必须登记，否则 coverage 拦截。
 #   3. 触发条件即「司法解释」：条件不成立时不得适用该规则，须记录「不适用＋理由」。
 #   4. 有效期到期即报「待确认」，须复审续期，防止陈旧条文继续被当作依据。
+#   5. 存量基线只减不增：baseline_limit 为上限，新增规范文书不得靠追加基线绕过登记。
 schema_version: 1
 regulation:
   adr: docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md
@@ -23,6 +24,7 @@ scope:
     - docs/implemented/adr
     - docs/implemented/design
 baseline: non_deliverables_tools/jcca/doc-metadata-baseline.txt
+baseline_limit: 223
 documents:
   - path: docs/implemented/adr/architecture/0241-jcca-project-style-regulation.md
     kind: 条例
@@ -35,4 +37,7 @@ documents:
     valid_until: "2027-12-22"
   - path: docs/implemented/design/DSG078-感知推荐决策闭环与AB实验设计.md
     kind: design
+    valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0243-governance-elasticity-and-binary-verification.md
+    kind: ADR
     valid_until: "2027-12-22"

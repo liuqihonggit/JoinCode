@@ -85,6 +85,22 @@ public class UserPromptKeywordAnalyzerTests {
     }
 
     [Fact]
+    public void AnalyzeInput_GovernancePortability_ReturnsGovernancePortability() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("把这些规范治理移植到别人的项目");
+
+        result.Type.Should().Be(UserPromptKeywordType.GovernancePortability);
+        result.HasPromptInjection.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnalyzeInput_SwitchBinary_ReturnsBinarySwitchAcceptance() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("做开关二值验证");
+
+        result.Type.Should().Be(UserPromptKeywordType.BinarySwitchAcceptance);
+        result.HasPromptInjection.Should().BeTrue();
+    }
+
+    [Fact]
     public void AnalyzeInput_Replace_ReturnsReplacementMethodology() {
         var result = UserPromptKeywordAnalyzer.AnalyzeInput("替换所有的旧方法名");
 

@@ -40,6 +40,8 @@ chapters:
     title: 执法与附则
   - id: 10
     title: 规则的时效与适用解释
+  - id: 11
+    title: 规则位阶与实施
 articles:
   - id: 1
     chapter: 1
@@ -296,3 +298,17 @@ articles:
     kind: 硬性
     enforcers:
       - script:non_deliverables_tools/scripts/Verify-DocMetadata.py
+  - id: 42
+    chapter: 11
+    title: 冲突与有限原则
+    kind: 评审
+    enforcers:
+      - review:规范评审
+      - adr:docs/implemented/adr/architecture/0243-governance-elasticity-and-binary-verification.md
+  - id: 43
+    chapter: 11
+    title: 要求的层级化与分批验证
+    kind: 评审
+    enforcers:
+      - review:任务评审
+      - adr:docs/implemented/adr/architecture/0243-governance-elasticity-and-binary-verification.md

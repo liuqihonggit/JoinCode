@@ -82,8 +82,9 @@ jobs:
         shell: bash
         run: timeout 30 python3 non_deliverables_tools/scripts/Verify-JccaRegulation.py
 
-# 文书三要素与时效门禁（ADR 0241 第三十七/四十一条）：根因/触发条件/有效期登记对账，
-      # 到期未复审即报「待确认」，新增规范文书未登记即拦截。纯 YAML + markdown 扫描，约 1s。
+      # 文书三要素与时效门禁（ADR 0241 第三十七/四十一/四十三条）：根因/触发条件/有效期登记对账，
+      # 到期未复审即报「待确认」，新增规范文书未登记即拦截；design 语义、基线只减不增、
+      # docs/README 计数对账。纯 YAML + markdown 扫描，约 1s。
       - name: Verify document metadata and expiry
         if: ${{ inputs.docs_only != 'true' }}
         shell: bash

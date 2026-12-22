@@ -63,4 +63,21 @@ public class KeywordSectionMapperTests {
 
         content.Should().NotBeNullOrEmpty();
     }
+
+    [Fact]
+    public void GetSectionContent_GovernancePortability_ReturnsArrowHint() {
+        var content = KeywordSectionMapper.GetSectionContentForKeywordType(UserPromptKeywordType.GovernancePortability);
+
+        content.Should().NotBeNullOrEmpty();
+        content.Should().Contain("探测（只读）→");
+    }
+
+    [Fact]
+    public void GetSectionContent_BinarySwitchAcceptance_ReturnsBinaryEvidenceHint() {
+        var content = KeywordSectionMapper.GetSectionContentForKeywordType(UserPromptKeywordType.BinarySwitchAcceptance);
+
+        content.Should().NotBeNullOrEmpty();
+        content.Should().Contain("关 →");
+        content.Should().Contain("开 →");
+    }
 }

@@ -87,6 +87,9 @@ public sealed record RunningHandle(
 
     /// <summary>起跑时刻（仅展示）。</summary>
     public DateTimeOffset? StartedAt { get; init; }
+
+    /// <summary>主动查看入口（该类型后台任务对应的查询工具提示；无稳定入口时为空）。</summary>
+    public string InspectHint { get; init; } = string.Empty;
 }
 
 /// <summary>

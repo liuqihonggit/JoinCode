@@ -356,6 +356,47 @@ public sealed class BackgroundStatusDigestProviderTests {
         digest.Should().Contain("shell_background_output");
     }
 
+    [Fact]
+    public async Task CollectPerceptionAsync_CarriesInspectHintForEachBackgroundSource() {
+        var registry = new Mock<ISystemActuatorRegistry>();
+        registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
+            ShellTask("local_bash_9c8d", "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-1)),
+        ]);
+        var toolMap = new SessionToolMap();
+        toolMap.Register(Lifecycle("Bash", 5353));
+        var buildQueue = new Mock<IBuildQueueService>();
+        buildQueue.Setup(q => q.GetStatus()).Returns(new BuildQueueStatus {
+            PendingCount = 0,
+            IsBuilding = true,
+            CurrentBuildId = "b-0001",
+            RecentBuilds = [QueueEntry("b-0001", "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
+        });
+        var toolTaskHost = new Mock<IToolTaskHost>();
+        toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
+            new ToolTaskSnapshot("tooltask-a1", "web_search", "search", null, DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(40), null, null),
+        ]);
+        var agents = new Mock<IAgentLifecycleManager>();
+        agents.Setup(a => a.GetRunningAgentsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
+            new RunningAgentInfo { Id = "agent-sub01", Description = "调研竞品", StartedAt = DateTime.UtcNow.AddMinutes(-5) },
+        ]);
+        var provider = new BackgroundStatusDigestProvider(
+            shellRegistry: registry.Object, toolMap: toolMap, toolTaskHost: toolTaskHost.Object,
+            agents: agents.Object, buildQueue: buildQueue.Object);
+
+        var snapshot = await provider.CollectPerceptionAsync();
+
+        snapshot.Running.Single(h => h.Handle == "local_bash_9c8d").InspectHint
+            .Should().Be("shell_background_list / shell_background_output");
+        snapshot.Running.Single(h => h.Handle == "b-0001").InspectHint
+            .Should().Be("build_queue_status / build_output");
+        snapshot.Running.Single(h => h.Handle == "tooltask-a1").InspectHint
+            .Should().Be("tool_task_list / tool_task_output");
+        snapshot.Running.Single(h => h.Handle == "agent-sub01").InspectHint
+            .Should().Be("agent_list / agent_status");
+        snapshot.Running.Single(h => h.Handle == "5353").InspectHint
+            .Should().BeEmpty("进程表没有稳定查询入口，不能指向查不到它的工具");
+    }
+
     /// <summary>构造一条编译队列条目 — 只填摘要关心的字段。</summary>
     private static BuildQueueEntry QueueEntry(string buildId, string command, BuildQueueEntryStatus status) => new() {
         BuildId = buildId,

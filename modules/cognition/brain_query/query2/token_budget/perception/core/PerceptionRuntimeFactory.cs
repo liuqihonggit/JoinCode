@@ -73,6 +73,7 @@ internal sealed class PerceptionRuntimeFactory : IPerceptionRuntimeFactory {
     private static readonly FrozenDictionary<string, Func<PerceptionRuntimeRequest, CancellationToken, Task<IReadOnlyList<IPerceptionSource>>>> Builders =
         new Dictionary<string, Func<PerceptionRuntimeRequest, CancellationToken, Task<IReadOnlyList<IPerceptionSource>>>>(StringComparer.Ordinal) {
             [PerceptionProviderIds.Environment] = EnvironmentPerceptionProvider.CreateAsync,
+            [PerceptionProviderIds.Background] = BackgroundPerceptionProvider.CreateAsync,
             [PerceptionProviderIds.Situation] = SituationPerceptionProvider.CreateAsync,
             [PerceptionProviderIds.LongTaskPump] = LongTaskPumpProvider.CreateAsync,
             [PerceptionProviderIds.ToolTaskWatchdog] = WatchdogPerceptionProvider.CreateAsync,
@@ -145,7 +146,7 @@ internal sealed class PerceptionRuntimeFactory : IPerceptionRuntimeFactory {
     }
 }
 
-/// <summary>DI 独立感知源 provider（后台/钩子/系统/待确认）。</summary>
+/// <summary>DI 独立感知源 provider（钩子/系统/待确认）。</summary>
 internal static class DiPerceptionProvider {
     /// <summary>解析 DI 中注册的 IPerceptionSource 集合。</summary>
     public static Task<IReadOnlyList<IPerceptionSource>> CreateAsync(PerceptionRuntimeRequest request, CancellationToken cancellationToken) {

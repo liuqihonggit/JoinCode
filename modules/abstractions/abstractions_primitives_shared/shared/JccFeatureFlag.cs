@@ -19,6 +19,9 @@ public enum JccFeatureFlag {
     /// <summary>显式流程感知面：意图/OS/项目/Git/会话环境切换状态机（<c>JCC_SITUATION_PERCEPTION</c>，未设置=启用；ADR 0237）。</summary>
     SituationPerception,
 
+    /// <summary>后台任务统一感知（<c>JCC_BACKGROUND_PERCEPTION</c>，未设置=启用；DSG078 §9 万物皆后台）。</summary>
+    BackgroundPerception,
+
     /// <summary>结构化感知推荐与决策协议（<c>JCC_PERCEPTION_RECOMMENDATIONS</c>，未设置=关闭；DSG078 试点期开关）。</summary>
     PerceptionRecommendations,
 

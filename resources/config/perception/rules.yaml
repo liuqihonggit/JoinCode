@@ -36,6 +36,22 @@ rules:
     title: Git 感知条件
     description: Git 版本/仓库/分支探测是否完成
     options: []
+  - id: background.tasks_active
+    version: 1
+    title: 后台任务运行中
+    description: 有后台任务正在运行，可主动查看、等候或继续当前工作
+    requireDecision: true
+    allowIgnore: true
+    defaultOption: background_inspect
+    options: [background_inspect, background_wait, background_continue]
+  - id: background.task_lost
+    version: 1
+    title: 后台任务失联
+    description: 后台进程已退出但登记仍在，需要决定查看输出、重新发起或继续
+    requireDecision: true
+    allowIgnore: true
+    defaultOption: background_inspect
+    options: [background_inspect, background_restart, background_continue]
   - id: situation.environment_switched
     version: 1
     title: 会话环境切换条件

@@ -18,3 +18,19 @@ options:
     label: 保留现状继续（写前守卫保护）
     description: 不主动改工作区，写前仍做脏写保护
     risk: ReadOnly
+  - id: background_inspect
+    label: 主动查看后台任务状态与输出
+    description: 只读查看；按句柄来源调用 shell_background_list / tool_task_list / build_queue_status / agent_list
+    risk: ReadOnly
+  - id: background_wait
+    label: 等候后台任务完成
+    description: 只读等候；走 round_gate=6 或 tool_task_wait，不取消任务
+    risk: ReadOnly
+  - id: background_continue
+    label: 不等待，继续当前工作
+    description: 只读选项；后台任务保持运行，由后续轮次继续感知
+    risk: ReadOnly
+  - id: background_restart
+    label: 重新发起失联的后台任务
+    description: 会重新启动被判定失联的任务，执行前需确认
+    risk: Mutating

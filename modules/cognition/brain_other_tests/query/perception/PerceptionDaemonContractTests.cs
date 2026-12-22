@@ -42,6 +42,14 @@ public sealed class PerceptionDaemonContractTests {
     }
 
     [Fact]
+    public void PortDerivation_TreatsTrailingBackslashAsDirectorySeparator_OnAnyPlatform() {
+        var canonical = "/home/tester/.local/share/jcc";
+        var withBackslash = "\\home\\tester\\.local\\share\\jcc\\";
+        PerceptionDaemonRoutes.ComputeAppDataHash(withBackslash).Should().Be(PerceptionDaemonRoutes.ComputeAppDataHash(canonical));
+        PerceptionDaemonRoutes.ComputePort(43000, withBackslash).Should().Be(PerceptionDaemonRoutes.ComputePort(43000, canonical));
+    }
+
+    [Fact]
     public void WatchKinds_ExposeOnlyReadOnlyProbes_AndOnlyFileContainsRequiresValue() {
         PerceptionDaemonWatchKinds.All.Should().OnlyHaveUniqueItems().And.HaveCount(6);
         PerceptionDaemonWatchKinds.All.Should().BeEquivalentTo(new[] {

@@ -44,8 +44,8 @@ public static class PerceptionDaemonRoutes {
 
     private static uint StableHash(string value) {
         var normalized = (value ?? string.Empty).Trim()
-            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             .Replace('\\', '/')
+            .TrimEnd('/')
             .ToLowerInvariant();
         unchecked {
             var hash = 2166136261u;

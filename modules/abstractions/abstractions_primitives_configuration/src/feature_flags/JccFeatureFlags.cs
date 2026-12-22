@@ -105,6 +105,9 @@ public static class JccFeatureFlags {
     /// <summary>Bot 首次提示词追加 personality 偏好段启用（默认启用；DSG071）。</summary>
     public static bool BotPersonalityEnabled => IsEnabled(JccFeatureFlag.BotPersonality);
 
+    /// <summary>Computer Use 扩展动作启用（scroll/hold_key/clipboard，默认启用；关闭不暴露新工具，TASK342）。</summary>
+    public static bool ComputerUseExtendedEnabled => IsEnabled(JccFeatureFlag.ComputerUseExtended);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

@@ -16,7 +16,12 @@ internal static class NativeConstants {
     public const uint MOUSEEVENTF_RIGHTUP = 0x0010;
     public const uint MOUSEEVENTF_MIDDLEDOWN = 0x0020;
     public const uint MOUSEEVENTF_MIDDLEUP = 0x0040;
+    public const uint MOUSEEVENTF_WHEEL = 0x0800;
+    public const uint MOUSEEVENTF_HWHEEL = 0x1000;
     public const uint MOUSEEVENTF_ABSOLUTE = 0x8000;
+
+    // 滚轮增量：一格 = WHEEL_DELTA(120)，正向为向上/向右，负向为向下/向左
+    public const int WHEEL_DELTA = 120;
 
     // KEYEVENTF 标志
     public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;

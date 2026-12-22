@@ -71,6 +71,23 @@ public class DesktopInputToolHandlers {
         return ToolResultBuilder.Success().WithText($"输入文本「{text}」: {(op.Succeeded ? "成功" : "失败")}").Build();
     }
 
+    /// <summary>滚轮滚动（对齐 Claude scroll / OpenAI scroll / 微软 wheel_mouse_input，TASK342）</summary>
+    [McpTool("scroll", "在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount）", "desktop")]
+    public async Task<ToolResult> ScrollAsync(
+        [McpToolParameter("X 坐标（像素）", Required = true)] int x,
+        [McpToolParameter("Y 坐标（像素）", Required = true)] int y,
+        [McpToolParameter("方向: up/down/left/right", Required = true)] string direction,
+        [McpToolParameter("滚动格数（正整数，每格 120 delta）", Required = false)] int amount = 1,
+        [McpToolParameter("修饰键: none/shift/control/alt/win（可组合用 |）", Required = false)] string modifiers = "none",
+        CancellationToken ct = default) {
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended))
+            return ToolResultBuilder.Error().WithText("scroll 已关闭（JCC_COMPUTER_USE_EXTENDED=false）").Build();
+        var dir = ParseScrollDirection(direction);
+        var mod = ParseKeyModifier(modifiers);
+        var op = await _input.ScrollAsync(x, y, dir, amount, mod, ct).ConfigureAwait(false);
+        return ToolResultBuilder.Success().WithText($"滚动 {direction}x{amount} ({x},{y}): {(op.Succeeded ? "成功" : op.Error)}").Build();
+    }
+
     /// <summary>解析鼠标动作字符串</summary>
     internal static MouseAction ParseMouseAction(string action) => action.ToLowerInvariant() switch {
         "click" => MouseAction.Click,
@@ -80,6 +97,14 @@ public class DesktopInputToolHandlers {
         "left_down" or "leftdown" => MouseAction.LeftDown,
         "left_up" or "leftup" => MouseAction.LeftUp,
         _ => MouseAction.Click,
+    };
+
+    /// <summary>解析滚动方向字符串（对齐 Claude scroll_direction）</summary>
+    internal static ScrollDirection ParseScrollDirection(string direction) => direction.ToLowerInvariant() switch {
+        "down" => ScrollDirection.Down,
+        "left" => ScrollDirection.Left,
+        "right" => ScrollDirection.Right,
+        _ => ScrollDirection.Up,
     };
 
     /// <summary>解析修饰键字符串（支持 shift|control 组合）</summary>

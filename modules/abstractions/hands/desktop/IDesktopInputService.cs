@@ -18,4 +18,10 @@ public interface IDesktopInputService {
 
     /// <summary>输入文本（Unicode，逐字符 SendInput 注入，支持中文）</summary>
     Task<DesktopOperation> TypeTextAsync(string text, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 滚轮滚动（对齐 Claude scroll / OpenAI scroll / 微软 wheel_mouse_input）。
+    /// <paramref name="direction"/> 决定轴与符号，<paramref name="amount"/> 为滚轮格数（正数，每格 WHEEL_DELTA=120）。
+    /// </summary>
+    Task<DesktopOperation> ScrollAsync(int x, int y, ScrollDirection direction, int amount, KeyModifier modifiers = KeyModifier.None, CancellationToken cancellationToken = default);
 }

@@ -108,4 +108,7 @@ public enum JccFeatureFlag {
 
     /// <summary>Bot 首次提示词追加 personality 偏好段（<c>JCC_BOT_PERSONALITY</c>，未设置=启用；DSG071）。</summary>
     BotPersonality,
+
+    /// <summary>Computer Use 扩展动作总开关（scroll/hold_key/clipboard，<c>JCC_COMPUTER_USE_EXTENDED</c>，未设置=启用；关闭回退为不暴露这些新工具，TASK342）。</summary>
+    ComputerUseExtended,
 }

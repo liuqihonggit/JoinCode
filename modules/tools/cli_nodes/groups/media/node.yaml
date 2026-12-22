@@ -8,8 +8,8 @@ summary: "右键点击指定坐标,等待菜单渲染后点击菜单项坐标; �
 category: media
 exe: jcc-tool-media.exe
 tags: [close, desktop, detect, drag, find, focus, get, image]
-tool_count: 60
-local_tool_count: 60
+tool_count: 61
+local_tool_count: 61
 parameters: []
 tools:
   - id: right_click_menu
@@ -36,6 +36,9 @@ tools:
   - id: type_text
     mode: local
     description: "输入文本（支持 Unicode 中文）"
+  - id: scroll
+    mode: local
+    description: "在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount；对齐 Claude scroll）"
   - id: show_desktop_overlay
     mode: local
     description: "在桌面上显示高亮框标注区域位置。用GDI在桌面画框,超时自动清除。用于向用户实际标注桌面上找到的东西。前置:可用screenshot+detect_ui_elements获取坐标"

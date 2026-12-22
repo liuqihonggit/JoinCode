@@ -30,4 +30,24 @@ public enum MouseAction {
 
     /// <summary>右键松开</summary>
     [EnumValue("right_up")] RightUp,
+
+    /// <summary>滚轮滚动（方向由增量符号决定；对齐 Claude scroll / OpenAI scroll / 微软 wheel_mouse_input）。</summary>
+    [EnumValue("wheel")] Wheel,
+}
+
+/// <summary>
+/// 滚轮滚动方向 — 对齐 Claude scroll 的 scroll_direction（up/down/left/right）。
+/// </summary>
+public enum ScrollDirection {
+    /// <summary>向上滚动</summary>
+    [EnumValue("up")] Up,
+
+    /// <summary>向下滚动</summary>
+    [EnumValue("down")] Down,
+
+    /// <summary>向左滚动</summary>
+    [EnumValue("left")] Left,
+
+    /// <summary>向右滚动</summary>
+    [EnumValue("right")] Right,
 }

@@ -25,6 +25,7 @@ internal static partial class MediaCommands {
             ["mouse_drag"] = MouseDragAsync,
             ["key_press"] = KeyPressAsync,
             ["type_text"] = TypeTextAsync,
+            ["scroll"] = ScrollAsync,
             ["right_click_menu"] = RightClickMenuAsync,
             ["drag_with_hover"] = DragWithHoverAsync,
             ["multi_click"] = MultiClickAsync,
@@ -236,6 +237,39 @@ internal static partial class MediaCommands {
         }
         Console.Out.WriteLine($"输入文本「{text}」: 成功");
         return Task.FromResult(0);
+    }
+
+    private static Task<int> ScrollAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended)) {
+            Console.Error.WriteLine("scroll 已关闭（JCC_COMPUTER_USE_EXTENDED=false）");
+            return Task.FromResult(2);
+        }
+        var x = RequiredInt(o, "x", "scroll");
+        var y = RequiredInt(o, "y", "scroll");
+        var direction = Get(o, "direction", "up");
+        var amount = Math.Max(1, GetInt(o, "amount", 1));
+        var modifiers = Get(o, "modifiers", "none");
+        CheckInteractive();
+
+        var (flags, mouseData) = ScrollToWheelInput(direction, amount);
+        var modKeys = ParseModifiers(modifiers);
+        foreach (var mod in modKeys) SendKey(mod, down: true);
+        if (!User32.SetCursorPos(x, y)) Console.Error.WriteLine($"警告: SetCursorPos({x},{y}) 失败");
+        SendWheel(flags, mouseData);
+        for (var i = modKeys.Count - 1; i >= 0; i--) SendKey(modKeys[i], down: false);
+        Console.Out.WriteLine($"滚动 {direction}x{amount} ({x},{y}): 成功");
+        return Task.FromResult(0);
+    }
+
+    /// <summary>滚动方向+格数转 SendInput 标志与 mouseData（可测试纯方法，与规范层一致）</summary>
+    internal static (uint flags, int mouseData) ScrollToWheelInput(string direction, int amount) {
+        var notches = checked(amount * User32.WHEEL_DELTA);
+        return direction.ToLowerInvariant() switch {
+            "down" => (User32.MOUSEEVENTF_WHEEL, -notches),
+            "left" => (User32.MOUSEEVENTF_HWHEEL, -notches),
+            "right" => (User32.MOUSEEVENTF_HWHEEL, notches),
+            _ => (User32.MOUSEEVENTF_WHEEL, notches),
+        };
     }
 
     private static async Task<int> RightClickMenuAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
@@ -634,6 +668,11 @@ internal static partial class MediaCommands {
 
     private static void SendMouse(uint flags) {
         var input = new INPUT { type = User32.INPUT_MOUSE, u = new InputUnion { mi = new MOUSEINPUT { dwFlags = flags } } };
+        User32.SendInput(1, [input], Marshal.SizeOf<INPUT>());
+    }
+
+    private static void SendWheel(uint flags, int mouseData) {
+        var input = new INPUT { type = User32.INPUT_MOUSE, u = new InputUnion { mi = new MOUSEINPUT { mouseData = unchecked((uint)mouseData), dwFlags = flags } } };
         User32.SendInput(1, [input], Marshal.SizeOf<INPUT>());
     }
 

@@ -236,3 +236,10 @@ flags:
     fail_safe: true
     group: behavior
     description: Bot 首次提示词追加 personality 偏好段（喜欢/不喜欢；关闭忽略 YAML 字段，DSG071）
+  - key: ComputerUseExtended
+    env: JCC_COMPUTER_USE_EXTENDED
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "Computer Use 扩展动作总开关（scroll/hold_key/clipboard；关闭回退为不暴露新工具，TASK342）"

@@ -125,6 +125,30 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
         return Task.FromResult(BuildOperation(DesktopOperationKind.TypeText, x: 0, y: 0, text: text, succeeded: true));
     }
 
+    /// <summary>滚轮滚动（方向+格数转 WHEEL_DELTA 增量，支持修饰键）</summary>
+    public Task<DesktopOperation> ScrollAsync(int x, int y, ScrollDirection direction, int amount, KeyModifier modifiers = KeyModifier.None, CancellationToken cancellationToken = default) {
+        var env = DesktopEnvironmentGuard.CheckInteractiveDesktop();
+        if (!env.IsInteractive) {
+            _logger?.LogWarning("桌面操作被环境守卫拦截: {Diagnostic}", env.Diagnostic);
+            return Task.FromResult(BuildOperation(DesktopOperationKind.Scroll, x, y, text: $"{direction}x{amount}", modifiers: modifiers, succeeded: false, error: env.Diagnostic));
+        }
+        if (amount <= 0) {
+            return Task.FromResult(BuildOperation(DesktopOperationKind.Scroll, x, y, text: $"{direction}x{amount}", modifiers: modifiers, succeeded: false, error: "InvalidAmount"));
+        }
+
+        var (flags, mouseData) = ScrollToWheelInput(direction, amount);
+        var modKeys = KeyModifierToVirtualKeys(modifiers);
+        foreach (var vk in modKeys) SendKeyEvent(vk, down: true);
+
+        User32NativeMethods.SetCursorPos(x, y);
+        var input = BuildWheelInput(flags, mouseData);
+        User32NativeMethods.SendInput(1, [input], Marshal.SizeOf<INPUT>());
+
+        for (var i = modKeys.Count - 1; i >= 0; i--) SendKeyEvent(modKeys[i], down: false);
+
+        return Task.FromResult(BuildOperation(DesktopOperationKind.Scroll, x, y, text: $"{direction}x{amount}", modifiers: modifiers, succeeded: true));
+    }
+
     /// <summary>释放桌面输入服务资源 — 无外部资源需释放。</summary>
     public override void Dispose() => base.Dispose();
 
@@ -154,11 +178,34 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
         return keys;
     }
 
+    /// <summary>
+    /// 滚动方向+格数转 SendInput 标志与 mouseData 增量（可测试的纯方法）。
+    /// 纵向用 MOUSEEVENTF_WHEEL（向上为正），横向用 MOUSEEVENTF_HWHEEL（向右为正）。
+    /// </summary>
+    internal static (uint flags, int mouseData) ScrollToWheelInput(ScrollDirection direction, int amount) {
+        var notches = checked(amount * NativeConstants.WHEEL_DELTA);
+        return direction switch {
+            ScrollDirection.Up => (NativeConstants.MOUSEEVENTF_WHEEL, notches),
+            ScrollDirection.Down => (NativeConstants.MOUSEEVENTF_WHEEL, -notches),
+            ScrollDirection.Right => (NativeConstants.MOUSEEVENTF_HWHEEL, notches),
+            ScrollDirection.Left => (NativeConstants.MOUSEEVENTF_HWHEEL, -notches),
+            _ => (NativeConstants.MOUSEEVENTF_WHEEL, notches),
+        };
+    }
+
     /// <summary>构造鼠标 INPUT 结构</summary>
     internal static INPUT BuildMouseInput(uint flags) => new() {
         type = NativeConstants.INPUT_MOUSE,
         u = new InputUnion {
             mi = new MOUSEINPUT { dx = 0, dy = 0, mouseData = 0, dwFlags = flags, time = 0, dwExtraInfo = IntPtr.Zero }
+        }
+    };
+
+    /// <summary>构造滚轮 INPUT 结构 — 增量放在 mouseData（有符号，按 uint 位模式传递）</summary>
+    internal static INPUT BuildWheelInput(uint flags, int mouseData) => new() {
+        type = NativeConstants.INPUT_MOUSE,
+        u = new InputUnion {
+            mi = new MOUSEINPUT { dx = 0, dy = 0, mouseData = unchecked((uint)mouseData), dwFlags = flags, time = 0, dwExtraInfo = IntPtr.Zero }
         }
     };
 

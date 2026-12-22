@@ -124,4 +124,25 @@ public sealed class Win32DesktopInputServiceTests {
         input.u.ki.wScan.Should().Be((ushort)'中');
         input.u.ki.dwFlags.Should().Be(NativeConstants.KEYEVENTF_UNICODE | NativeConstants.KEYEVENTF_KEYUP);
     }
+
+    [Theory]
+    [InlineData(ScrollDirection.Up, 1, 0x0800u, 120)]
+    [InlineData(ScrollDirection.Down, 2, 0x0800u, -240)]
+    [InlineData(ScrollDirection.Left, 1, 0x1000u, -120)]
+    [InlineData(ScrollDirection.Right, 3, 0x1000u, 360)]
+    public void ScrollToWheelInput_MapsDirectionAndAmount(ScrollDirection dir, int amount, uint expectedFlags, int expectedData) {
+        var (flags, mouseData) = Win32DesktopInputService.ScrollToWheelInput(dir, amount);
+
+        flags.Should().Be(expectedFlags);
+        mouseData.Should().Be(expectedData);
+    }
+
+    [Fact]
+    public void BuildWheelInput_PlacesSignedDeltaIntoMouseData() {
+        var input = Win32DesktopInputService.BuildWheelInput(NativeConstants.MOUSEEVENTF_WHEEL, -120);
+
+        input.type.Should().Be(NativeConstants.INPUT_MOUSE);
+        input.u.mi.dwFlags.Should().Be(NativeConstants.MOUSEEVENTF_WHEEL);
+        input.u.mi.mouseData.Should().Be(unchecked((uint)-120));
+    }
 }

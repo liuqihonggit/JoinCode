@@ -1770,6 +1770,11 @@ tools:
     tier: secondary
     mode: local
     summary: "在指定屏幕坐标执行鼠标点击"
+  - id: scroll
+    group: media
+    tier: secondary
+    mode: local
+    summary: "在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount；对齐 Claude scroll）"
   - id: mouse_drag
     group: media
     tier: secondary

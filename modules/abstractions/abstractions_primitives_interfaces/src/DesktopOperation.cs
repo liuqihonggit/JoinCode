@@ -30,6 +30,9 @@ public enum DesktopOperationKind {
 
     /// <summary>截图</summary>
     [EnumValue("screenshot")] Screenshot,
+
+    /// <summary>滚轮滚动</summary>
+    [EnumValue("scroll")] Scroll,
 }
 
 /// <summary>

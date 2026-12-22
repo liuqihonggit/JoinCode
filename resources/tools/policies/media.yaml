@@ -86,6 +86,19 @@ tools:
     parameters:
       text:
         effect: allow
+  scroll:
+    effect: ask
+    parameters:
+      x:
+        effect: allow
+      y:
+        effect: allow
+      direction:
+        effect: allow
+      amount:
+        effect: allow
+      modifiers:
+        effect: allow
   show_desktop_overlay:
     effect: ask
     parameters:

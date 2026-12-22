@@ -1,5 +1,9 @@
 # ADR 0170 — 运行期供应商切换：配置原地写 + 路由型 QueryService 按指纹重建
 
+> 根因：TASK150 把「切模型对后续回合生效」修成了一处原地写回：FastModeService.SetPrimaryModel 直接改装配期交给内核的那个 ProviderConfig 实例，四个 QueryService 每轮读它的 ModelId。
+> 触发条件：涉及「运行期供应商切换：配置原地写 + 路由型 QueryService 按指纹重建」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-11-28 决策并实现）
 - 日期：2026-11-28
 - 关联：TASK050（DI 期按 ProtocolKind 选 QueryService）、TASK150（模型切换已生效，供应商只生效一半）、

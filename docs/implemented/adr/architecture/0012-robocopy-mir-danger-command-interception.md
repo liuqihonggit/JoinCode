@@ -1,5 +1,9 @@
 # 0012. robocopy /MIR 与 /PURGE 红色命令拦截
 
+> 根因：2026-09-13 清理 git worktree 残留目录时，D:\project\w2\.xxx\nul.20260912.del 含 Windows 保留设备名 nul，Remove-Item 和 [System.IO.File]::Delete 均失败（Windows 路径解析层把 nul 当设备名拦截）。最终用 robocopy /MIR 空目录覆盖法 成功删除：robocopy 绕过 Win32 路径解析直接走 NT API，能删除保留名文件。
+> 触发条件：涉及「robocopy /MIR 与 /PURGE 红色命令拦截」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

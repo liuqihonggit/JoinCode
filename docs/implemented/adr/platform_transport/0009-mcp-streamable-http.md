@@ -1,5 +1,9 @@
 # 0009. MCP Streamable HTTP 2025-11-25
 
+> 根因：MCP（Model Context Protocol）协议有多个版本。旧版 2024-11-05 使用 SSE（Server-Sent Events）传输，SseClientTransport/SseTransport 实现复杂、有状态、不支持无状态服务端。新版 2025-11-25 采用 Streamable HTTP，更简洁、支持无状态模式。
+> 触发条件：涉及「MCP Streamable HTTP 2025-11-25」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

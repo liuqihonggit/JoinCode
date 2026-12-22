@@ -1,5 +1,9 @@
 # 0168 — CLI 工具集中鉴权、嵌入参数策略与编译期对账
 
+> 根因：当前多 CLI.exe 架构已经满足“首次提示词薄、详情按需读取”。
+> 触发条件：涉及「CLI 工具集中鉴权、嵌入参数策略与编译期对账」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：**accepted（2026-11-26 验收通过；无遗留加固项）** — 13 组策略已内嵌并受信任目录哈希锚定；local/delegate/host/slash_call 四入口受 broker 约束，slash 直调含参数白名单与结构化 schema 校验（required/enum/type）；首轮组目录与 tree/find/help 同源；真实子代理 explore/plan 在 bypass 模式下仍被 CLI 域拒绝，code 变体获得更宽工具树（7 vs 5）；放行判定签发一次性 grant（绑定参数/ exe/策略哈希/令牌，重放 fail-closed）；agent 会话内启动器 `--exe/--dir/--resume` 由内嵌 base 策略拒绝（126 `Base.AgentForbidden`）；agent shell 嵌套启动 jcc 被 launcher 守卫拦截（126 `Host.Launcher`）；JSONL 审计可选开启
 - 日期：2026-11-25（2026-11-26 更新实施证据）
 - 决策者：用户（2026-11-25 要求先出 ADR；2026-11-26 授权自主实施）

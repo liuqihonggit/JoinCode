@@ -1,5 +1,9 @@
 # ADR 0147: assistant-stream 逐字流式 — 宿主合成 DSH 瞬态帧
 
+> 根因：位置；事实|------|------|| dsh-api-session-controller/lib/index.js:1451-1545 | follow 收到 assistantStream:true 时：快照必须带 assistantStream 基线；随后每条帧以 {type:'assistant-stream',frame} 推送；帧是瞬态（不进会话日志、不占 seq） || dsh-api-session-controller/lib/types/client/transport.
+> 触发条件：涉及「assistant-stream 逐字流式 — 宿主合成 DSH 瞬态帧」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted
 - 日期：2026-10-22
 - 决策者：liuqihong（TASK060 B13：`session/follow` 的 `assistantStream` 恒 `revision=0`，界面上助手回复只在整段完成后才出现，与 DSH 的逐字流式不一致）

@@ -1,5 +1,9 @@
 # ADR 0146: 轮内注入（steer）— 步首邮箱 drain + 引擎事件投影
 
+> 根因：位置；事实|------|------|| dsh-agent-loop/lib/index.js:800-814 | send(message,target,wakeup)；followup→next-turn、steer→next-step(true)、inject→next-step(false)；abort 后若 wakeup 则回落到 next-turn || dsh-agent-loop/lib/index.js:998-1006 | 模型本步无工具调用（turnEnds 已定）但 inbox.
+> 触发条件：涉及「轮内注入（steer）— 步首邮箱 drain + 引擎事件投影」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted
 - 日期：2026-10-22
 - 决策者：liuqihong（TASK060 B11：宿主 `session/prompt mode:"steer"` 目前诚实拒绝 `session/steer-unavailable`，需补齐 DSH 轮内注入）

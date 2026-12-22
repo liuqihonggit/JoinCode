@@ -1,8 +1,12 @@
 # ADR 0174: 功能开关门面分层 — 跨层开关下沉 abstractions，TUI 显示开关留在渲染宿主
 
+> 根因：DSG055 把「JccFeatureFlags 门面迁移」登记为待决策：既有门面位于 native_tui/src/NativeTui.Core，而 NativeTui.Core.csproj 刻意保持零 ProjectReference（自研渲染框架自包含）。跨层开关（如 JCC_DTOT）的消费方在 modules/，不能反向依赖 TUI 程序集，于是出现了「开关无处安放」的僵局。
+> 触发条件：涉及「功能开关门面分层 — 跨层开关下沉 abstractions，TUI 显示开关留在渲染宿主」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态: **accepted**（2026-12-01 落地：跨层门面 + 枚举、TUI 显示开关更名、D-ToT 改走统一门面）
 - 日期: 2026-12-01
-- 决策者: AI（用户指令「全部修复，不要遗漏」；依据 AGENTS.md「开关优先」与 DSG055 §8.5 待决策项）
+- 决策者: AI
 - 上游: [DSG055 §8.5](../../../proposed/design/DSG055-D-ToT确定性前置检查与提示词yml化设计.md)
 - 影响面: `Abstractions.Primitives.Configuration`（新增门面）、`NativeTui.Core`（显示开关更名）、`NativeTui.Host`（诊断行）、D-ToT 前置检查中间件
 

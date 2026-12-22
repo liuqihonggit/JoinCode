@@ -1,5 +1,9 @@
 # 0032. Win32 P/Invoke 桌面能力总览(ComputerUse P0 + 四叉树叠加延伸)
 
+> 根因：ComputerUse P0 需要桌面输入能力（鼠标点击、键盘输入、截图、窗口枚举）。可选方案：Win32 P/Invoke（user32.dll/gdi32.dll）或 UIAutomation API。项目强制 NativeAOT（ADR 0002），UIAutomation 的 AOT 兼容性未验证。
+> 触发条件：涉及「Win32 P/Invoke 桌面能力总览(ComputerUse P0 + 四叉树叠加延伸)」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

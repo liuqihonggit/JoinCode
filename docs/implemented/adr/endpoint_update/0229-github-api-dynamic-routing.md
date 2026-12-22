@@ -1,5 +1,9 @@
 # 0229. GitHub API 动态路由与限流/滥用侦测切换
 
+> 根因：GitHub API 对调用方有两类“侦测”信号。
+> 触发条件：涉及「GitHub API 动态路由与限流/滥用侦测切换」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-19 实现，TASK314）
 - 日期：2026-12-19
 - 上游：[ADR 0073](../interaction/0073-gh-rest-api-direct-call.md)（gh REST 直调）、[ADR 0033](../platform_transport/0033-transport-fallback-chain-priority.md)（回退链）、[ADR 0036](../platform_transport/0036-defense-in-depth-l1-l10.md)（纵深防御）

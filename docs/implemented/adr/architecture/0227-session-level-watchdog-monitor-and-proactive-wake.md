@@ -1,5 +1,9 @@
 # 0227. 会话级常驻看门狗监控、主动唤醒与缺口收口
 
+> 根因：旧实现每次查询新建 ToolTaskWatchdogSource，健康状态与票据随查询销毁；AI 空闲时无人扫描，后台任务挂死不会主动汇报。新实现 ToolTaskWatchdogMonitor 作为 DI 单例由 ToolTaskWatchdogMonitorHostedService 启动独立扫描循环（有界 PeriodicTimer 语义，间隔由PerceptionSession.WatchdogMonitorIntervalMs 控制，默认 5 秒），跨查询持有 taskId → 健康态/票据/恢复备注；
+> 触发条件：涉及「会话级常驻看门狗监控、主动唤醒与缺口收口」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-19 实现，TASK311）
 - 日期：2026-12-19
 - 上游：[ADR 0224](0224-tool-task-watchdog-and-health-fsm.md)、[ADR 0225](0225-tool-task-watchdog-evidence-probes-recovery-and-escalation-ticket.md)、[ADR 0221](0221-all-background-admission-and-bounded-wait-hook.md)、[ADR 0220](../../component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)、[ADR 0172](0172-execution-ownership-background.md)

@@ -1,5 +1,9 @@
 # ADR 0182 — YAML 声明组装：扩展 `factory:` / `instance:`，C# 只保留零件
 
+> 根因：ADR 0180 把「实现类型 → 服务类型 + 生命周期 + 场景」收进 resources/composition/services/*.yaml，但只剩「纯类型装配」可声明。ADR 0181 D1 因此否决了扩展 factory: / instance:，把 109 处命令式注册保留在 C# 里。
+> 触发条件：涉及「YAML 声明组装：扩展 factory: / instance:，C# 只保留零件」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-04 落地：机制 + 五批迁移，台账 142 → 103，验收见 §8）
 - 日期：2026-12-04
 - 关联：[0180](0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）· [0181](0181-handwritten-di-boundary.md)（本文取代其 D1）· [0179](0179-service-partid-single-source.md)（partId 规则）

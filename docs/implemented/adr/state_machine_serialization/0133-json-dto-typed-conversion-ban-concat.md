@@ -1,5 +1,9 @@
 # 0133. JSON DTO 双向转换 — 禁止手写 JSON 字符串拼接
 
+> 根因：项目在 GitHub 工具链、Bridge 通信层、LLM Responses 查询服务、CLI 崩溃报告等多处存在手写 JSON 字符串拼接，表现为以下反模式。
+> 触发条件：涉及「JSON DTO 双向转换 — 禁止手写 JSON 字符串拼接」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 🔗 **相关 ADR**: [0042](0042-json-relaxed-serializer-unification.md)（序列化统一入口）、[0087](../component_strategy/0087-batch-replace-csharp-source-rules.md)（批量替换规范）
 

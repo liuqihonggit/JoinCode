@@ -1,5 +1,9 @@
 # 0224. 后台任务健康看门狗与健康状态机
 
+> 根因：入口是 Running，出口是 Escalated 后的 AI/用户处置；工具本身终态仍由 ToolCallLifecycle 负责，两套状态不混。
+> 触发条件：涉及「后台任务健康看门狗与健康状态机」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-18 实现，TASK308）
 - 日期：2026-12-18
 - 上游：[ADR 0220](../../component_strategy/0220-tool-execution-visibility-and-call-lifecycle-fsm.md)、[ADR 0221](0221-all-background-admission-and-bounded-wait-hook.md)、[ADR 0223](0223-long-task-hourly-self-check-pump.md)

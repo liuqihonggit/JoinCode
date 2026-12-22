@@ -1,5 +1,9 @@
 # 0200. TaskCompletionSource 一律异步续体：生产代码禁止裸构造（统一 TcsFactory / 显式 RA option）
 
+> 根因：TaskCompletionSource.SetResult/TrySetResult 默认会在调用线程上同步内联执行等待者续体（TaskCreationOptions.None 时不经调度器）。FIX006 实证后果。
+> 触发条件：涉及「TaskCompletionSource 一律异步续体：生产代码禁止裸构造（统一 TcsFactory / 显式 RA …」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-09；FIX006 真机根因取证后定规，同批完成全仓 86 处迁移）
 - 日期：2026-12-09
 - 决策者：项目负责人（FIX006 根因复盘：裸 TCS 续体内联劫持 Actor 消费线程）

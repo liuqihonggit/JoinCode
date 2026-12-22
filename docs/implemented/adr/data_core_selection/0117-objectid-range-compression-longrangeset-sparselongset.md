@@ -1,5 +1,9 @@
 # 0117. ObjectId 区间压缩 — LongRangeSet + SparseLongSet + 按类型独立计数
 
+> 根因：ObjectIdManager._typeIndex（Type → ObjectId 列表，ObjectIdManager.cs:10）和 PluginManager._pluginResourceIds（插件名 → ObjectId 列表，PluginManager.cs:28）使用 ImmutableList<ObjectId> 平铺存储。
+> 触发条件：涉及「ObjectId 区间压缩 — LongRangeSet + SparseLongSet + 按类型独立计数」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

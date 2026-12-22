@@ -1,5 +1,9 @@
 # ADR 0153: 工具超时唤醒宿主决策
 
+> 根因：ADR 0152 的 SessionToolMap.StartMonitoring 有后台监控循环 + onWarn/onKill 回调，但：1. 没人调用 StartMonitoring — 监控循环未启动2. onWarn 回调未实现 — WarningThreshold 到达时无唤醒机制3. 工具执行是同步的 — 宿主 AI 在 await ExecuteAsync 等待工具返回，不会进入下一步步首。
+> 触发条件：涉及「工具超时唤醒宿主决策」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 状态: accepted

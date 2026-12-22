@@ -1,5 +1,9 @@
 # 0186. 开发期高频反馈启动预算与独立 slim runner
 
+> 根因：开发期是 JIT（Debug）运行，测试是开发者一天中触发次数最高的操作。一次测试 2s，一天跑 100 次就是 200s 纯等待；如果底噪 1.5s，开发者会把"跑测试"降级为"猜代码"，开发体验直接崩坏。
+> 触发条件：涉及「开发期高频反馈启动预算与独立 slim runner」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 🔗 **关联**: [0080](0080-manual-exe-testing-guide.md)（手动 exe 验收）、[0134](0134-layered-ci-nuget-decouple-incremental.md)（CI 分层）、[0083](0083-e2e-script-mode-spec.md)（测试脚本规范）、[0199](../architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)（设计理念 D2：JIT 调试体验一等公民）
 > 📌 **镜像规则**: AGENTS.md「验证与测试 → 开发期高频反馈启动预算（强制）」

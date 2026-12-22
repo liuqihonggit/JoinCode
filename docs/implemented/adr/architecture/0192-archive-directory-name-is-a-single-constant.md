@@ -1,5 +1,9 @@
 # ADR 0192 — 归档目录名固定为 `.xxx`，只保留一处常量
 
+> 根因：「删除不真删，移动到同级归档目录」是这个项目的安全规则，但归档目录的名字被当成常量散落在 15 处：guard 的拒绝/确认文案（DeletionRiskHandlerBase、DangerousCommandProtectionMiddleware、PathCaseSensitiveGuard、ShellBackupHintMiddleware）、plan 归档（PlanFileStore）、facet 缓存清理（FacetCacheService）、子代理输出落盘（SubAgentOutputTruncator…
+> 触发条件：涉及「归档目录名固定为 .xxx，只保留一处常量」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted（2026-12-07 落地：单一常量 + 15 处消费方收敛，验收见 §5）
 - 日期：2026-12-07
 - 关联：[0008](0008-archive-to-xxx-not-delete.md)（归档而非删除的原始约定）· [0191](../engineering_ci_test/0191-e2e-shard-split-is-at-its-floor.md)（本轮 CI 收口）

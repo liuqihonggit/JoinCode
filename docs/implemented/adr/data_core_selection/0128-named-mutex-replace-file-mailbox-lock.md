@@ -1,5 +1,9 @@
 # ADR 0128: 命名 Mutex 替代文件邮箱锁（回归内核 Mutex）
 
+> 根因：ADR 0107 决策"用文件独占打开（FileMode.CreateNew + DeleteFile）替代命名 Mutex"，落地后 FileMailboxLock 在 Windows 上出现 flaky。
+> 触发条件：涉及「命名 Mutex 替代文件邮箱锁（回归内核 Mutex）」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted
 - 日期：2026-10-02
 - 决策者：liuqihong

@@ -1,5 +1,9 @@
 # 0094. GitHub 工具精简输出 + verbose 完整模式
 
+> 根因：GitHub 工具（gh_pr_view、gh_issue_view、gh_repo_view 等）直接返回 GitHub REST API 的完整 JSON 响应。一个 gh_pr_view 调用返回几千字符的 JSON，包含 user.avatar_url、repo.full_name、_links 等大量冗余字段，占用 AI 上下文、降低效率。
+> 触发条件：涉及「GitHub 工具精简输出 + verbose 完整模式」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

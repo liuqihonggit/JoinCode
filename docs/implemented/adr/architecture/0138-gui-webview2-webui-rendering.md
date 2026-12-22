@@ -1,5 +1,9 @@
 # ADR 0138: GUI 渲染路线采用 WebView2 + 自研 Web UI（B2）
 
+> 根因：GUI 需像素级对齐 DSH（DeepSeek Harness）web UI。三条候选路线。
+> 触发条件：涉及「GUI 渲染路线采用 WebView2 + 自研 Web UI（B2）」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 状态: accepted（spike S1/S2 实测通过，2026-10-17；证据见 [TASK054](../../../../modules/apps/docs/task/TASK054-WebView2自研WebUI-spike任务清单.md)）

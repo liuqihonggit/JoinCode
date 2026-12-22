@@ -1,5 +1,9 @@
 # 0116. .GetAwaiter().GetResult() 允许场景与异步污染防护
 
+> 根因：AGENTS.md 规定"禁止 .GetAwaiter().GetResult() — 全部用 async/await，仅 Main 入口和属性 getter 例外"。但在实际代码库中存在约 40 处 .GetAwaiter().GetResult()，分布在构造函数、Lazy<T> 初始化器、ThreadStart 委托、同步委托回调等上下文中。这些场景无法简单改成 async/await，因为异步化会导致异步污染：改方法签名 → 返回类型变 → 调用方也要 async → 一路传播到根。
+> 触发条件：涉及「.GetAwaiter().GetResult() 允许场景与异步污染防护」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态：accepted
 - 日期：2026-09-22
 - 决策者：AI + 用户

@@ -1,5 +1,9 @@
 # ADR 0146 — 流式增量透传与 fallback 首事件边界
 
+> 根因：StreamingFallbackDecorator.GetStreamEventContentsAsync 因 C# 迭代器限制（CS1626/CS1631：try-catch 内禁止 yield return）采用「全量收集后整发」实现：CollectWithFallbackAsync 把整条流收进 List<StreamEvent> 再统一 yield。后果（TASK043 真机实证）。
+> 触发条件：涉及「流式增量透传与 fallback 首事件边界」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 状态：accepted（2026-10-22 落地：单元红→绿 + llm.tests 605 全绿 + 实弹 E2E StreamingIncrementalE2ETests 绿，随 TASK043 实施）
 > 关联：TASK043（modules/llm/docs/task/TASK043-流式增量透传与fallback边界任务.md）、ADR 0080（手动 exe 验收）
 

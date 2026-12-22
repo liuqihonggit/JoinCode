@@ -1,5 +1,9 @@
 # ADR 0139: KV 存储租约模式 + 跨进程 Mutex 串行化
 
+> 根因：PithosDB 不支持多进程共享数据目录（MemTable 进程内独立，多进程并发写会丢数据），但 WriteAheadLog.Open 用 FileShare.ReadWrite 允许多进程同时 Open。jcc 多实例共享 ~/.jcc/kvstore/，关闭时 File.Delete(wal.log) 遇对端句柄抛 IOException 崩溃。
+> 触发条件：涉及「KV 存储租约模式 + 跨进程 Mutex 串行化」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 **状态**: accepted
 **日期**: 2026-10-18
 **关联**: bugfix [kvstore-wal-cross-process-release-race](../../../../modules/persistence/docs/bugfix/kvstore-wal-cross-process-release-race.md), 替代 [ee105ccc3](https://github.com/liuqihonggit/JoinCode/pull/413) try-catch 缓解

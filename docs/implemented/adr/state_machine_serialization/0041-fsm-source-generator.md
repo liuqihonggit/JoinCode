@@ -1,5 +1,9 @@
 # 0041. Fsm 源码生成器 + 特性 + 事件订阅
 
+> 根因：ADR 0040 的 Fsm<TState,TEvent> 框架已落地，4 个候选改造完成（DownloadStateMachine、LspServerInstance、MonitorSession、ShannonEntropyDetector、UnifiedCircuitBreaker）。但转换表仍手工编写。
+> 触发条件：涉及「Fsm 源码生成器 + 特性 + 事件订阅」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > ⚠️ **AOT技术限制** (2026-09-15) — 实现路径部分完成，5个已改造类中部分尚未用[FsmStateMachine]特性标注
 
 

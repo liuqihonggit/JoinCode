@@ -1,5 +1,9 @@
 # ADR 0167: 会话代次 —— sessionId 纳入查询身份，`/clear` 变成会话翻页（TASK130-B2 阶段 2）
 
+> 根因：/clear 现在的实现是 ChatService.ClearHistoryAsync（ClearCommand.cs:61、TUI 的StartNewConversation → EngineSession.cs:125），只清内存消息列表。
+> 触发条件：涉及「会话代次 —— sessionId 纳入查询身份，/clear 变成会话翻页（TASK130-B2 阶段 2）」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 - 状态: accepted（2026-11-25 决策并实现）
 - 日期: 2026-11-25
 - 决策者: 用户（选择「出 ADR + 红测试后落地」）

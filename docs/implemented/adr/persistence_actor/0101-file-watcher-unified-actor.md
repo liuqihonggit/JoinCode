@@ -1,5 +1,9 @@
 # 0101. 文件监控全面 Actor 化统一
 
+> 根因：项目中有 20+ 处文件监控代码,散落在 foundation/infrastructure/core/services/app 各层。虽然已有统一抽象 IFileSystemWatcher + DebounceTracker 防抖 + MarkInternalWrite 防回声,但存在以下架构问题。
+> 触发条件：涉及「文件监控全面 Actor 化统一」相关代码、配置、流程或文档变更时适用；正文前提与当前项目/版本/技术栈不满足时不得套用（0241 第三十八条）。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted

@@ -1,12 +1,16 @@
 # 0233. 拦截即引导：所有禁止性规则必须附带可执行引导
 
+> 根因：ADR 0207 已为 Roslyn 分析器诊断立下三要素契约（根因 / 可执行替换 / 豁免出口），但它的适用范围止于 [AnalyzerRule].Description。仓库里另两类拦截面不受约束。
+> 触发条件：本契约覆盖仓库所有拦截面，不只分析器。
+> 有效期：2027-12-22（到期复审；条件变化即重估）
+
 > 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 🔗 **上游**: [0207](0207-ai-guided-diagnostics-contract.md)（AI 引导式诊断契约，仅覆盖分析器）、[0205](0205-analyzer-feature-switches-and-ratchet.md)（严格度棘轮）、[0209](0209-exemption-free-analyzer-policy.md)（豁免归零）
 > 📋 **执行计划**: [TASK326](../../../implemented/task/TASK326-拦截即引导落地.md)
 
 - 状态：accepted
 - 日期：2026-12-21
-- 决策者：项目负责人（用户指令 2026-12-21：有禁止的地方就要有引导）
+- 决策者：项目负责人
 
 ## 1. 背景
 

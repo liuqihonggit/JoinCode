@@ -46,6 +46,7 @@ parts:
   - id: service/IUsdBudgetManager
     type: Core.Query.UsdBudget.UsdBudgetManager
   # 感知源（ADR 0216）— 同一接口 ID 注册多个实现，QueryEngine 按 IEnumerable<IPerceptionSource> 解析。
+  # 后台源声明保留以满足服务装配声明只增不减门禁；感知工厂 background provider 独占装配，di-sources 按 Kind.Background 过滤避免重复（DSG078 §9）。
   - id: service/IPerceptionSource
     type: Core.Query.Perception.BackgroundPerceptionSource
   - id: service/IPerceptionSource

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **30** / 阈值 **6** / 参数 **1172** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **31** / 阈值 **6** / 参数 **1172** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -31,6 +31,7 @@
 |---|---|---|---|
 | `Perception` | true | `JCC_PERCEPTION` | ReAct 循环感知状态（后台/远程/钩子/系统事件的有界投影与必达提示） |
 | `SituationPerception` | true | `JCC_SITUATION_PERCEPTION` | 显式流程感知面（人类意图/OS/项目/Git/会话环境切换状态机与首步投影；关闭则不探测不注入，ADR 0237） |
+| `BackgroundPerception` | true | `JCC_BACKGROUND_PERCEPTION` | 后台任务统一感知 provider（万物皆后台：每轮主动采集五类后台句柄、失联必达与查看入口；关闭由工厂跳过该 provider，DSG078 §9） |
 | `PerceptionRecommendations` | false | `JCC_PERCEPTION_RECOMMENDATIONS` | 结构化感知推荐与 PERCEPTION_DECISION 协议（DSG078 P0 试点期默认关闭；关闭退回纯文本事件，不注入选项不剥离协议行） |
 | `PerceptionLedger` | true | `JCC_PERCEPTION_LEDGER` | 感知台账（条件评估/投递/决策/执行 append-only JSONL；关闭不写记录，写入失败只告警不阻断主任务，DSG078） |
 | `PerceptionExperiments` | false | `JCC_PERCEPTION_EXPERIMENTS` | 感知 A/B 实验分流与曝光（关闭时不做随机化、不改推荐策略，DSG078 P2） |

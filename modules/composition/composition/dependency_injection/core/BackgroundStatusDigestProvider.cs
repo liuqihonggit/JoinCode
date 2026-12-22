@@ -236,7 +236,9 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
             shellTaskIds.Add(task.TaskId);
             var (subject, waitKey) = WaitTarget.FromCommand(task.Command);
             entries.Add(new DigestEntry(KeyOrFallback(waitKey, $"shell:{task.TaskId}"), subject, task.TaskId,
-                task.Command, task.TaskId, "活跃", task.ActiveElapsed, ToOffset(task.CreatedAt), seq++));
+                task.Command, task.TaskId, "活跃", task.ActiveElapsed, ToOffset(task.CreatedAt), seq++) {
+                InspectHint = "shell_background_list / shell_background_output",
+            });
         }
         return seq;
     }
@@ -264,7 +266,9 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 ? TimeSpan.FromSeconds(Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds)) : TimeSpan.Zero;
             entries.Add(new DigestEntry($"{BuildGroupKeyPrefix}{build.Request.WorkingDirectory}|{build.Request.Command}",
                 BuildSubject(build.Request.Command), build.BuildId, build.Request.Command, build.BuildId,
-                building ? "活跃" : "排队", elapsed, ToOffset(build.StartedAt), seq++));
+                building ? "活跃" : "排队", elapsed, ToOffset(build.StartedAt), seq++) {
+                InspectHint = "build_queue_status / build_output",
+            });
         }
         return seq;
     }
@@ -278,7 +282,9 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 : null;
             entries.Add(new DigestEntry(KeyOrFallback(task.WaitKey, $"task:{task.TaskId}"),
                 string.IsNullOrWhiteSpace(task.Subject) ? task.ToolName : task.Subject,
-                task.TaskId, task.ToolName, task.TaskId, "活跃", task.Elapsed, ToOffset(task.StartedAt), seq++, retryNote));
+                task.TaskId, task.ToolName, task.TaskId, "活跃", task.Elapsed, ToOffset(task.StartedAt), seq++, retryNote) {
+                InspectHint = "tool_task_list / tool_task_output",
+            });
         }
         return seq;
     }
@@ -291,7 +297,9 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 ? TimeSpan.FromSeconds(Math.Max(0, (DateTime.UtcNow - started).TotalSeconds)) : TimeSpan.Zero;
             entries.Add(new DigestEntry($"agent:{agent.Id}", WaitTarget.TruncateTail(agent.Description),
                 agent.Id, agent.Description ?? string.Empty, agent.Id, "子代理，已跑",
-                elapsed, ToOffset(agent.StartedAt), seq++));
+                elapsed, ToOffset(agent.StartedAt), seq++) {
+                InspectHint = "agent_list / agent_status",
+            });
         }
         return seq;
     }
@@ -367,6 +375,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                     entry.Token, entry.Subject, FormatDuration(entry.Elapsed), group.Count) {
                     ActiveElapsed = entry.Elapsed,
                     StartedAt = entry.StartedAt,
+                    InspectHint = entry.InspectHint,
                 });
             }
         }
@@ -463,5 +472,8 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         TimeSpan Elapsed,
         DateTimeOffset? StartedAt,
         int Seq,
-        string? RetryNote = null);
+        string? RetryNote = null) {
+        /// <summary>主动查看入口（按来源类型填充，供感知句柄提示 AI 用哪个工具查询）。</summary>
+        public string InspectHint { get; init; } = string.Empty;
+    }
 }

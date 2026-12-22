@@ -67,6 +67,9 @@ public sealed record PerceptionHandle {
 
     /// <summary>同一目标的并行等待数；1 表示没有重复。</summary>
     public int SameTargetCount { get; init; } = 1;
+
+    /// <summary>主动查看入口（该类型后台任务对应的查询工具提示；无稳定入口时为空）。</summary>
+    public string InspectHint { get; init; } = string.Empty;
 }
 
 /// <summary>

@@ -368,3 +368,34 @@ perception.execution  观察到的工具调用、结果、清理与审核
 3. **实验范围**：第一轮 A/B 选“推荐的选项顺序/文案”还是“投递时机/提醒策略”？前者低风险、只影响推荐呈现；后者直接影响额外轮数与注意力成本，指标更明显。
 
 > 本文只写设计与评估，本轮未改生产代码。下一步建议先按 P0 落一份 TASK 文档（四列验收表）再实现，避免边写边改设计。
+
+## 9. 后续扩展（2026-12-22）：万物皆后台纳入感知工厂
+
+### 9.1 现状缺口
+
+- `BackgroundPerceptionSource` 原本注册在 `resources/composition/services/query.yaml` 的 `IPerceptionSource` 集合中，经工厂的 `di-sources` 兜底间接装配；`providers.yaml` 没有独立的 `background` provider，因此无法按 provider 开关、无法在工厂日志/目录里直接看到，也没有自己的规则/选项/评估台账。
+- 该源只产出运行中句柄与失联必达事件，不产出 `PerceptionEvaluation` 与带选项的 `PerceptionRecommendation`：后台任务是否在跑、是否可推荐、AI 是否查看/等候/继续，没有进入 DSG078 的五段漏斗。
+
+### 9.2 主动感知与被动感知的边界
+
+| 语义 | 视角 | 实现 |
+|---|---|---|
+| 主动感知（pull） | AI 按需主动感知 | 句柄携带 `InspectHint`（明确该类型后台任务的查询工具）；运行中推荐卡提供 `background_inspect` 等选项；AI 随时可调用既有后台工具（`shell_background_list`/`shell_background_output`、`tool_task_list`/`tool_task_output`、`build_queue_status`/`build_output`、`agent_list`/`agent_status`） |
+| 被动感知（push） | 宿主主动投递给 AI | 工厂 provider 每轮自动调用 `IBackgroundStatusDigest.CollectPerceptionAsync` 采集五类后台运行句柄（shell/进程/工具任务/编译/子代理）与失联句柄并注入；失联事件保持 `MustDeliver`（收尾前必达） |
+
+边界：任务终态结果（完成/失败/取消）仍由既有 `<task-notification>`/通知队列投递，保证精确结果不被快照覆盖；感知工厂负责“当前在跑什么、怎么主动查看、失联必达与决策”，不重复推送终态结果。
+
+### 9.3 工厂目录与装配
+
+- 新增 provider `background`（order 45，位于 watchdog 40 与 di-sources 100 之间），开关 `BackgroundPerception`（默认启用，`JCC_BACKGROUND_PERCEPTION`）。
+- `PerceptionRuntimeFactory.Builders` 显式登记 `BackgroundPerceptionProvider.CreateAsync`；`services/query.yaml` 的 `IPerceptionSource` 声明保留（服务装配声明只增不减门禁），`di-sources` 按 `Kind == PerceptionSourceKind.Background` 过滤，后台源由 `background` provider 独占装配，避免重复。
+- 规则：
+  - `background.tasks_active`（运行中任务）：选项 `background_inspect`（只读查看）/ `background_wait`（只读等候）/ `background_continue`（只读继续），默认 `background_inspect`，可忽略。
+  - `background.task_lost`（失联任务）：选项 `background_inspect`（只读查看）/ `background_restart`（中风险重启）/ `background_continue`（只读继续），默认 `background_inspect`，可忽略。
+- 推荐开关关闭时：保留原有运行句柄与失联必达纯文本行为，仅把评估记为 `Eligible=false` 或 `SuppressedReason=recommendations-disabled`，不注入推荐卡。
+- 已存在 `<background-status>` 摘要时：沿用 `PerceptionSession` 去重规则抑制后台句柄重复渲染；若推荐开启，运行中推荐卡与失联必达事件仍通过 `<perception>` 送达决策入口。
+
+### 9.4 台账与验收
+
+- 每次采集对 `background.tasks_active` 产出评估（Met/NotMet，`SubjectKey=background`），对每个失联句柄产出 `background.task_lost` 评估（`SubjectKey=<Handle>`）；后续 `delivered/decision/execution` 复用 `PerceptionSession` 现有闭环。
+- 验收证据见 [TASK340](../task/TASK340-万物皆后台纳入感知工厂主动与被动感知.md)：目录门禁、单测、真实 jcc 日志/请求/台账原始输出。

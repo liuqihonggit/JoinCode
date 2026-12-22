@@ -22,8 +22,13 @@ providers:
     enabled: true
     featureFlag: ToolWatchdog
     description: 工具任务看门狗投影源
+  - id: background
+    order: 45
+    enabled: true
+    featureFlag: BackgroundPerception
+    description: 万物皆后台统一感知源（shell/进程/工具任务/编译/子代理：每轮主动采集、查看入口、失联必达与推荐）
   - id: di-sources
     order: 100
     enabled: true
     featureFlag: ""
-    description: DI 注册的独立 IPerceptionSource 集合（后台/钩子/系统/待确认）
+    description: DI 注册的独立 IPerceptionSource 集合（钩子/系统/待确认；后台源由 background provider 独占，di-sources 按 Kind 过滤）

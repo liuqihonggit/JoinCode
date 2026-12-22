@@ -5,6 +5,9 @@ public static class PerceptionProviderIds {
     /// <summary>系统环境预检与 Git 工作区冲突源。</summary>
     public const string Environment = "environment";
 
+    /// <summary>后台任务统一感知源（万物皆后台：shell/进程/工具任务/编译/子代理）。</summary>
+    public const string Background = "background";
+
     /// <summary>显式流程感知源（意图/OS/项目/Git/会话环境）。</summary>
     public const string Situation = "situation";
 
@@ -38,6 +41,12 @@ public static class PerceptionRuleIds {
     /// <summary>Git 版本/仓库/分支感知条件评估。</summary>
     public const string SituationGit = "situation.git";
 
+    /// <summary>后台有运行中任务（可主动查看/等候/继续）。</summary>
+    public const string BackgroundTasksActive = "background.tasks_active";
+
+    /// <summary>后台任务失联（进程已退出但登记仍在）。</summary>
+    public const string BackgroundTaskLost = "background.task_lost";
+
     /// <summary>同会话跨电脑/目录切换检测。</summary>
     public const string SituationEnvironmentSwitched = "situation.environment_switched";
 }
@@ -70,4 +79,16 @@ public static class PerceptionOptionIds {
 
     /// <summary>带守卫继续。</summary>
     public const string ContinueGuarded = "continue_guarded";
+
+    /// <summary>主动查看后台任务状态与输出。</summary>
+    public const string BackgroundInspect = "background_inspect";
+
+    /// <summary>等候后台任务完成。</summary>
+    public const string BackgroundWait = "background_wait";
+
+    /// <summary>不等待后台任务，继续当前工作。</summary>
+    public const string BackgroundContinue = "background_continue";
+
+    /// <summary>重新发起失联的后台任务。</summary>
+    public const string BackgroundRestart = "background_restart";
 }

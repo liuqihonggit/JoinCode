@@ -630,7 +630,8 @@ public sealed class PerceptionSession : IPerceptionRuntime {
     /// <summary>格式化一条运行中句柄。</summary>
     private static string FormatHandle(PerceptionHandle handle) {
         var duplicate = handle.SameTargetCount > 1 ? $"，同目标 {handle.SameTargetCount} 路" : string.Empty;
-        return $"- [{KindLabel(handle.Kind)}] {handle.Subject}：{handle.HandleId}（{handle.ElapsedText}{duplicate}）";
+        var inspect = string.IsNullOrWhiteSpace(handle.InspectHint) ? string.Empty : $"，查看：{handle.InspectHint}";
+        return $"- [{KindLabel(handle.Kind)}] {handle.Subject}：{handle.HandleId}（{handle.ElapsedText}{duplicate}{inspect}）";
     }
 
     /// <summary>来源短标签。</summary>

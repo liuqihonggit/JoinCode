@@ -105,6 +105,8 @@ L5 台账与实验层    append-only 事件；会话级稳定分组；曝光/决
 | 宿主/组合根 | `services/*.yaml` + `perception-providers.yaml` 装配工厂；`QueryEngine` 只收一个接口 | L4 |
 
 > 现有 `Situation*` 放在 `modules/abstractions/infrastructure` 项目内，按现行规则归 L0；这与“L0 只放契约”存在张力。短期不因此阻塞功能，P1 再决定“迁项目 + 契约反转”或“显式 override + 记录理由”，不能一直含糊。
+>
+> 独立进程实时感知（ADR 0244）：L0 增加 `jccperception.exe` 只读 watch 探针（文件/进程/Git），L1 以 `daemon.watches_active` 规则输出 watch 达标/未达标评估，L3 以 `MustDeliver` 事件经感知工厂注入；AI 通过 `jcc perception watch add|list|remove` 投递/清理任务，条件与结果同样落台账。
 
 ### 2.3 作用域模型：机器 / 会话 / 查询
 

@@ -1,6 +1,6 @@
 # 感知能力与开关
 
-> jcc 在完成任务时不仅看当前这一句话，还会通过**感知工厂**观察环境、流程和后台任务，把真正有用的变化压缩成一段有边界的摘要交给 AI。本文说明当前能力、开关和演进方向。
+> jcc 在完成任务时不仅看当前这一句话，还会通过**感知工厂**观察环境、流程和后台任务，把真正有用的变化压缩成一段有边界的摘要交给 AI。本文说明当前能力、开关和验收方式。
 
 ## 1. 感知工厂做什么
 
@@ -17,9 +17,9 @@
 |---|---|---|
 | L0 即时应答快路径 | 设计约束（查看工具已有直接读取） | 同步、毫秒级，不依赖后台进程；查看工具直接读取已就绪状态，快路径不得等待慢源 |
 | L1 查询级感知工厂 | 当前默认 | 每次查询创建感知 Session，轮首并行采集各感知源，按单源超时与总预算降级后注入 |
-| L2 独立进程实时感知 | 演进方向 | 常驻进程持续实时采集事件；AI 可以把需要持续观察的感知任务存入工厂，由事件流按需唤醒/推送；接入时仍只走感知工厂与统一开关 |
+| L2 独立进程实时感知 | 当前默认（子开关 `PerceptionDaemon`） | 独立进程 `jccperception.exe`（与 `jcc` 不同 PID）承接 AI 存入的持续观察任务（watch），按间隔只读评估文件/进程/Git 条件；查询端 `daemon` provider 每轮短超时读取快照，把 watch 句柄、达标必达事件与 `daemon.watches_active` 条件评估映射回感知工厂；daemon 不可达时显式 `[降级] 感知源 daemon`，不阻塞快路径 |
 
-> 当前版本默认运行在 L1；L2 是后续升级方向，尚未作为开箱默认能力。无论哪一层，快路径都不得等待慢源。
+> 当前默认同时运行 L1 与 L2：本地快路径不等待 daemon 启动或网络，daemon 启动由 provider 构建期一次性尝试（带预算），失败只降级并继续主任务；`JCC_PERCEPTION_DAEMON=0` 时工厂不装配 daemon provider、不拉起进程、不注入或记台账。
 
 ## 3. 开关（环境变量）
 
@@ -30,13 +30,31 @@
 | 总开关 `Perception` | `JCC_PERCEPTION` | 开 | 关闭后不创建感知 Session、不注入、不写感知台账 |
 | `SituationPerception` | `JCC_SITUATION_PERCEPTION` | 开 | 流程/环境/意图状态机感知 |
 | `BackgroundPerception` | `JCC_BACKGROUND_PERCEPTION` | 开 | 后台任务统一感知（运行中句柄、失联必达、查看入口） |
+| `PerceptionDaemon` | `JCC_PERCEPTION_DAEMON` | 开 | L2 独立进程实时感知（自动拉起 `jccperception.exe`、watch 达标必达事件与条件评估）；依赖总开关 `Perception` |
 | `PerceptionRecommendations` | `JCC_PERCEPTION_RECOMMENDATIONS` | 关 | 结构化推荐卡与 `PERCEPTION_DECISION` 决策协议；关闭退回纯文本事件 |
 | `PerceptionLedger` | `JCC_PERCEPTION_LEDGER` | 开 | 感知条件/投递/决策/执行台账 |
 | `PerceptionExperiments` | `JCC_PERCEPTION_EXPERIMENTS` | 关 | 推荐卡 A/B 实验分流与曝光 |
 
-父开关关闭时子开关自动失效：例如 `JCC_PERCEPTION=0` 时，即使 `JCC_BACKGROUND_PERCEPTION=1`、`JCC_PERCEPTION_RECOMMENDATIONS=1` 也不会生效；`JCC_PERCEPTION_RECOMMENDATIONS=0` 时 `JCC_PERCEPTION_EXPERIMENTS=1` 不会生效。
+父开关关闭时子开关自动失效：例如 `JCC_PERCEPTION=0` 时，即使 `JCC_BACKGROUND_PERCEPTION=1`、`JCC_PERCEPTION_DAEMON=1`、`JCC_PERCEPTION_RECOMMENDATIONS=1` 也不会生效；`JCC_PERCEPTION_RECOMMENDATIONS=0` 时 `JCC_PERCEPTION_EXPERIMENTS=1` 不会生效。
 
 > `EnvironmentInbox`、`LongTaskPump`、`ToolWatchdog` 也影响环境/长任务/看门狗感知 provider，但它们同时控制感知工厂之外的功能，因此保留独立开关；完整定义见 [reference/params.md](reference/params.md)。
+
+### 独立进程与 AI 感知任务投递（L2）
+
+```powershell
+# 查看独立进程健康（未启动会自动拉起 jccperception.exe）
+jcc perception daemon status
+
+# 投递持续观察任务（文件出现 / 文件变化 / 文件包含文本 / 指定进程存活 / Git HEAD 变化 / 工作区变脏）
+jcc perception watch add --kind file_exists --target D:\work\build\done.flag --subject "等待构建完成" --session "*"
+jcc perception watch add --kind file_contains --target D:\work\build.log --value "BUILD SUCCESS" --interval-ms 1000 --ttl-ms 600000
+jcc perception watch list [--session <sessionId>]
+jcc perception watch remove --id <watchId>
+```
+
+- **状态机与清理**：watch 生命周期 `armed → triggered`；TTL 到期自动清理、`remove` 立即清理；daemon 状态持久化到 `{JccDirectory}/perception/daemon/state.json`，重启后恢复未到期 watch；空闲且无活动 watch 时自动退出。
+- **只读边界**：条件类型限定为上述六种只读探测，不接受任意 shell 命令；达标事件 `MustDeliver`，条件评估规则 `daemon.watches_active` 写入感知台账。
+- **端口与隔离**：默认端口由 `PerceptionDaemon.Port`（43000）与当前 `JccDirectory` 的稳定哈希推导，健康响应携带 `appDataHash`；可用 `JCC_PERCEPTION_DAEMON_URL=http://localhost:<port>` 覆盖端点（测试/手工启动）。
 
 ### 常用操作
 
@@ -67,4 +85,6 @@ $env:JCC_DEBUGLOG = "1"; jcc -p "检查项目状态"
   - `Verify-PerceptionCatalog.py`：YAML 目录、强类型 ID、内嵌资源、工厂构建器映射与“禁止裸写目录字面量”一次性校验；
   - `Verify-FeatureFlagCatalog.py`：开关层级合法（父子无环、父关子不生效、存量单级开关只减不增）；
   - `Verify-JccaRegulation.py`：项目风格条例与架构边界；
-  - 常规编译与单测同时覆盖开关父级级联和推荐/决策/台账链路。
+  - 常规编译与单测同时覆盖开关父级级联和推荐/决策/台账链路；
+  - `Verify-PerceptionDaemonFlow.py`：真机二值验收（关闭→开启、父开关级联、独立 PID、自动拉起、watch 达标注入与台账、降级与清理）；
+  - `PerceptionDaemonContractTests`：端口/哈希推导确定性、watch 类型与目录/开关接线属性测试。

@@ -1,9 +1,100 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/cognition：192 项
+# parameters/cognition：205 项
 schema_version: 1
 
 parameters:
+  - key: PerceptionDaemon.Port
+    env: JCC_PARAM_PERCEPTION_DAEMON_PORT
+    type: int
+    default: 43000
+    fail_safe: true
+    group: cognition
+    description: "感知独立进程基础端口（按 appdata 稳定哈希偏移，避免不同环境串台）"
+  - key: PerceptionDaemon.TickMs
+    env: JCC_PARAM_PERCEPTION_DAEMON_TICK_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "独立进程评估循环 tick（毫秒）"
+  - key: PerceptionDaemon.IdleTimeoutMs
+    env: JCC_PARAM_PERCEPTION_DAEMON_IDLE_TIMEOUT_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "独立进程无活动 watch/请求后的空闲退出时间（毫秒）"
+  - key: PerceptionDaemon.DefaultIntervalMs
+    env: JCC_PARAM_PERCEPTION_DAEMON_DEFAULT_INTERVAL_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: cognition
+    description: "watch 默认评估间隔（毫秒）"
+  - key: PerceptionDaemon.MinIntervalMs
+    env: JCC_PARAM_PERCEPTION_DAEMON_MIN_INTERVAL_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "watch 最小评估间隔（毫秒）— 防止投递高频探测拖垮进程"
+  - key: PerceptionDaemon.MaxIntervalMs
+    env: JCC_PARAM_PERCEPTION_DAEMON_MAX_INTERVAL_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "watch 最大评估间隔（毫秒）"
+  - key: PerceptionDaemon.DefaultTtlMs
+    env: JCC_PARAM_PERCEPTION_DAEMON_DEFAULT_TTL_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: cognition
+    description: "watch 默认存活时间（毫秒）"
+  - key: PerceptionDaemon.MinTtlMs
+    env: JCC_PARAM_PERCEPTION_DAEMON_MIN_TTL_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "watch 最小存活时间（毫秒）"
+  - key: PerceptionDaemon.MaxTtlMs
+    env: JCC_PARAM_PERCEPTION_DAEMON_MAX_TTL_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: cognition
+    description: "watch 最大存活时间（毫秒）"
+  - key: PerceptionDaemon.MaxWatches
+    env: JCC_PARAM_PERCEPTION_DAEMON_MAX_WATCHES
+    type: int
+    default: 32
+    fail_safe: true
+    group: cognition
+    description: "独立进程最多保留的 watch 数量"
+  - key: PerceptionDaemon.MaxContentBytes
+    env: JCC_PARAM_PERCEPTION_DAEMON_MAX_CONTENT_BYTES
+    type: int
+    default: 65536
+    fail_safe: true
+    group: cognition
+    description: "file_contains 最大读取字节数与请求体上限"
+  - key: PerceptionDaemon.StartupTimeoutMs
+    env: JCC_PARAM_PERCEPTION_DAEMON_STARTUP_TIMEOUT_MS
+    type: long
+    default: 900
+    fail_safe: true
+    group: cognition
+    description: "自动拉起独立进程时等待健康检查的上限（毫秒）"
+  - key: PerceptionDaemon.SourceTimeoutMs
+    env: JCC_PARAM_PERCEPTION_DAEMON_SOURCE_TIMEOUT_MS
+    type: long
+    default: 250
+    fail_safe: true
+    group: cognition
+    description: "查询端 daemon 感知源单轮收集超时（毫秒）— 超时显式降级，不阻塞快路径"
   - key: PerceptionSession.SourceTimeoutMs
     env: JCC_PARAM_PERCEPTION_SESSION_SOURCE_TIMEOUT_MS
     type: long

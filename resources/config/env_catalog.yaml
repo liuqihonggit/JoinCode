@@ -367,6 +367,10 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "gh 分页抓取每页数量。"
+  - name: JCC_PERCEPTION_DAEMON_URL
+    category: "代码索引与感知"
+    audience: internal
+    description: "感知独立进程（jccperception）端点覆盖；用于测试或手工启动的 daemon。"
   - name: JCC_PERMISSION_AUDIT_PATH
     category: "路径与文件"
     audience: user

@@ -94,7 +94,7 @@ to auto-generate `vX.Y.Z` from `VersionPrefix`). Alternatively push a matching `
 The workflow (`release.yml`) runs preflight (version gate + tag must be a `main` ancestor) →
 build (calls `.github/workflows/aot-publish.yml`, the same AOT build + verification used by
 `daily-aot-publish`, and `jcc --version` must equal the tag) → publish. NativeAOT `jcc.exe` +
-`jcchub.exe` and an update `manifest.json` are attached to a GitHub Release; build failures never
+`jcchub.exe`, `jccperception.exe` and an update `manifest.json` are attached to a GitHub Release; build failures never
 produce a release.
 
 ```powershell
@@ -239,7 +239,7 @@ scope the toolset, `--dry-run` shows operations without executing, `--force` ski
 
 - **One perception factory** — environment, workflow, watchdog and background-task sources are assembled through a single YAML-driven factory and projected as one bounded `<perception>` block per ReAct turn; slow or failed sources degrade without blocking the task.
 - **Active + passive awareness** — running background handles carry inspect hints (`tool_task_list` / `tool_task_output`, shell/build/agent equivalents); AI can choose inspect / wait / continue / ignore / decline, and decisions/executions are recorded in an append-only ledger.
-- **Layered by speed** — synchronous instant snapshots → per-query perception session (current default) → design direction: a dedicated real-time perception process where AI can deposit observation tasks and subscribe to event streams.
+- **Layered by speed** — synchronous instant snapshots → per-query perception session → dedicated real-time process `jccperception.exe` (auto-launched by `jcc` under the `PerceptionDaemon` switch); AI deposits read-only watch tasks with `jcc perception watch add|list|remove` and triggered events flow back through the same perception factory.
 - **Switchable & verified** — every perception behavior sits under the `Perception` switch hierarchy; changes require same-input off→on real-machine acceptance plus static catalog/flag gates.
 
 > 📖 [Perception capabilities & switches (Chinese)](docs/perception.md)

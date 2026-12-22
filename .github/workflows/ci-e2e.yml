@@ -71,7 +71,7 @@ jobs:
         shell: bash
         run: |
           shard_dir=artifacts/bin/MockServer.E2E.Tests/Debug/net10.0
-          for f in "$shard_dir"/jcc "$shard_dir"/jcc-gh "$shard_dir"/jcchub; do
+          for f in "$shard_dir"/jcc "$shard_dir"/jcc-gh "$shard_dir"/jcchub "$shard_dir"/jccperception; do
             [ -f "$f" ] && chmod +x "$f"
           done
           ls -l "$shard_dir"/jcc 2>/dev/null || echo "::warning::jcc not found in shard output — CopyJccHostOutput 未生效"
@@ -139,7 +139,7 @@ jobs:
   e2e-mcp-smoke:
     name: E2E - MCP + CodeIndex + Smoke
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - name: Checkout
         if: ${{ inputs.docs_only != 'true' }}
@@ -165,6 +165,7 @@ jobs:
       # setup-test-env 的 `Set Execute Permission (Linux)` 完成。
       - name: E2E - Smoke Test (skip MCP)
         if: ${{ inputs.docs_only != 'true' && (always()) }}
+        timeout-minutes: 2
         shell: pwsh
         run: |
           $config = (Get-Content build/smoke-test.json -Raw | ConvertFrom-Json).ci
@@ -282,6 +283,7 @@ jobs:
 
       - name: E2E - Smoke Test (full)
         if: ${{ inputs.docs_only != 'true' && (always()) }}
+        timeout-minutes: 2
         shell: pwsh
         run: |
           $config = (Get-Content build/smoke-test.json -Raw | ConvertFrom-Json).ci

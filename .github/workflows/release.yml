@@ -111,7 +111,7 @@ jobs:
           Write-Host "[OK] tag commit $(git rev-parse --short HEAD) 是 main 的祖先"
 
   build:
-    name: Build jcc + jcchub (reusable AOT)
+    name: Build jcc + jcchub + jccperception (reusable AOT)
     needs: preflight
     uses: ./.github/workflows/aot-publish.yml
     with:
@@ -153,6 +153,7 @@ jobs:
           $exe = 'publish/win-x64/jcc.exe'
           if (-not (Test-Path $exe)) { Write-Error "缺少 $exe"; exit 1 }
           if (-not (Test-Path 'publish/win-x64/jcchub.exe')) { Write-Error '缺少 jcchub.exe'; exit 1 }
+          if (-not (Test-Path 'publish/win-x64/jccperception.exe')) { Write-Error '缺少 jccperception.exe'; exit 1 }
           $sha256 = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           $sizeBytes = (Get-Item $exe).Length
           $repo = $env:REPO
@@ -187,7 +188,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = $env:TAG
           $version = $env:VERSION
-          $assets = @('publish/win-x64/jcc.exe', 'publish/win-x64/jcchub.exe', 'publish/manifest.json')
+          $assets = @('publish/win-x64/jcc.exe', 'publish/win-x64/jcchub.exe', 'publish/win-x64/jccperception.exe', 'publish/manifest.json')
           $null = gh release view $tag --json tagName 2>$null
           if ($LASTEXITCODE -eq 0) {
             Write-Host "Release $tag 已存在 — 覆盖上传资产"
@@ -196,7 +197,7 @@ jobs:
           } else {
             gh release create $tag @assets `
               --title "JoinCode $version" `
-              --notes "JoinCode $version — NativeAOT win-x64 (jcc.exe + jcchub.exe) 与自更新清单 manifest.json。" `
+              --notes "JoinCode $version — NativeAOT win-x64 (jcc.exe + jcchub.exe + jccperception.exe) 与自更新清单 manifest.json。" `
               --target "$env:GITHUB_SHA" `
               --latest
             if ($LASTEXITCODE -ne 0) { exit 1 }

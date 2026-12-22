@@ -17,6 +17,7 @@
 | [Dream](dream/Dream.csproj) |  |
 | [Hub.Tests](hub_tests/Hub.Tests.csproj) | 测试 |
 | [Hub](hub/Hub.csproj) |  |
+| [PerceptionDaemon](perception_daemon/PerceptionDaemon.csproj) |  |
 | [SandboxSatellite](sandbox_satellite/SandboxSatellite.csproj) |  |
 | [Update](update/Update.csproj) |  |
 <!-- END MODULE PROJECTS -->

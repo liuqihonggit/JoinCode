@@ -27,6 +27,11 @@ providers:
     enabled: true
     featureFlag: BackgroundPerception
     description: 万物皆后台统一感知源（shell/进程/工具任务/编译/子代理：每轮主动采集、查看入口、失联必达与推荐）
+  - id: daemon
+    order: 50
+    enabled: true
+    featureFlag: PerceptionDaemon
+    description: 独立进程实时感知源（jccperception 承载 AI 投递的 watch 任务：句柄、达标必达事件与条件评估；不可达显式降级）
   - id: di-sources
     order: 100
     enabled: true

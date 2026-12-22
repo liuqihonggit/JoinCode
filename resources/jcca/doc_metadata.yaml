@@ -191,6 +191,9 @@ documents:
   - path: docs/implemented/adr/architecture/0243-governance-elasticity-and-binary-verification.md
     kind: ADR
     valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0244-perception-daemon-independent-process.md
+    kind: ADR
+    valid_until: "2027-12-22"
   - path: docs/implemented/adr/cli_jcc/0066-prefix-exclamation-command.md
     kind: ADR
     valid_until: "2027-12-22"

@@ -22,6 +22,9 @@ public enum JccFeatureFlag {
     /// <summary>后台任务统一感知（<c>JCC_BACKGROUND_PERCEPTION</c>，未设置=启用；DSG078 §9 万物皆后台）。</summary>
     BackgroundPerception,
 
+    /// <summary>独立进程实时感知（<c>JCC_PERCEPTION_DAEMON</c>，未设置=启用；ADR 0244）。</summary>
+    PerceptionDaemon,
+
     /// <summary>结构化感知推荐与决策协议（<c>JCC_PERCEPTION_RECOMMENDATIONS</c>，未设置=关闭；DSG078 试点期开关）。</summary>
     PerceptionRecommendations,
 

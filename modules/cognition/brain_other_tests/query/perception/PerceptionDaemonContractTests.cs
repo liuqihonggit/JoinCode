@@ -50,6 +50,25 @@ public sealed class PerceptionDaemonContractTests {
     }
 
     [Fact]
+    public void DaemonStartInfo_DetachesStandardIo_OnUnix_AndUsesShellExecOnWindows() {
+        var args = new[] { "--port", "43000", "--app-data-hash", "abcd1234" };
+        var unix = PerceptionDaemonLauncher.CreateDaemonStartInfo("/opt/jcc/jccperception", args, isWindows: false);
+        unix.FileName.Should().Be("/bin/sh");
+        unix.UseShellExecute.Should().BeFalse();
+        unix.ArgumentList.Should().HaveCount(args.Length + 3);
+        unix.ArgumentList[0].Should().Be("-c");
+        unix.ArgumentList[1].Should().Contain("nohup").And.Contain("</dev/null").And.Contain(">/dev/null 2>&1 &");
+        unix.ArgumentList[2].Should().Be("/opt/jcc/jccperception");
+        unix.ArgumentList.Skip(3).Should().Equal(args);
+
+        var windowsExe = Path.Combine(Path.GetTempPath(), "jccperception.exe");
+        var windows = PerceptionDaemonLauncher.CreateDaemonStartInfo(windowsExe, args, isWindows: true);
+        windows.FileName.Should().Be(windowsExe);
+        windows.UseShellExecute.Should().BeTrue();
+        windows.Arguments.Should().Be("--port 43000 --app-data-hash abcd1234");
+    }
+
+    [Fact]
     public void WatchKinds_ExposeOnlyReadOnlyProbes_AndOnlyFileContainsRequiresValue() {
         PerceptionDaemonWatchKinds.All.Should().OnlyHaveUniqueItems().And.HaveCount(6);
         PerceptionDaemonWatchKinds.All.Should().BeEquivalentTo(new[] {

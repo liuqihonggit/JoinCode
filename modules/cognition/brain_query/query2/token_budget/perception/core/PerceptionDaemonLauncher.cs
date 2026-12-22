@@ -18,7 +18,6 @@ internal static class PerceptionDaemonLauncher {
     private static readonly HttpClient s_http = new() { Timeout = Timeout.InfiniteTimeSpan };
     private static readonly Lazy<Task<PerceptionDaemonEndpoint>> s_startup =
         new(EnsureStartedCoreAsync, LazyThreadSafetyMode.ExecutionAndPublication);
-    private static Process? s_daemonProcess;
 
     /// <summary>确保独立进程可用（每进程只尝试一次，失败降级不阻塞）。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -40,7 +39,7 @@ internal static class PerceptionDaemonLauncher {
         var appDataHash = PerceptionDaemonRoutes.ComputeAppDataHash(appData);
         var url = PerceptionDaemonRoutes.BuildBaseUrl(port);
 
-        if (await IsHealthyAsync(url, appDataHash, QuickProbe).ConfigureAwait(false)) {
+        if (await TryGetHealthAsync(url, appDataHash, QuickProbe).ConfigureAwait(false) is not null) {
             Diag.WriteLine($"[PERCEPTION-DAEMON] reuse endpoint={url} appDataHash={appDataHash}");
             return new PerceptionDaemonEndpoint(url, true, "reused");
         }
@@ -66,8 +65,9 @@ internal static class PerceptionDaemonLauncher {
         var deadline = DateTimeOffset.UtcNow + startupBudget;
         while (DateTimeOffset.UtcNow < deadline) {
             await Task.Delay(PollInterval).ConfigureAwait(false);
-            if (await IsHealthyAsync(url, appDataHash, QuickProbe).ConfigureAwait(false)) {
-                Diag.WriteLine($"[PERCEPTION-DAEMON] started pid={s_daemonProcess?.Id} endpoint={url} appDataHash={appDataHash}");
+            var health = await TryGetHealthAsync(url, appDataHash, QuickProbe).ConfigureAwait(false);
+            if (health is not null) {
+                Diag.WriteLine($"[PERCEPTION-DAEMON] started pid={health.Pid} endpoint={url} appDataHash={appDataHash}");
                 return new PerceptionDaemonEndpoint(url, true, "started");
             }
         }
@@ -78,7 +78,7 @@ internal static class PerceptionDaemonLauncher {
 
     private static bool StartDaemon(string launchPath, int port, string appDataHash) {
         try {
-            var args = string.Join(' ', new[] {
+            var args = new[] {
                 "--port", port.ToString(CultureInfo.InvariantCulture),
                 "--app-data-hash", appDataHash,
                 "--tick-ms", FeatureFlagCatalog.GetLong("PerceptionDaemon.TickMs").ToString(CultureInfo.InvariantCulture),
@@ -91,33 +91,57 @@ internal static class PerceptionDaemonLauncher {
                 "--max-ttl-ms", FeatureFlagCatalog.GetLong("PerceptionDaemon.MaxTtlMs").ToString(CultureInfo.InvariantCulture),
                 "--max-watches", FeatureFlagCatalog.GetInt("PerceptionDaemon.MaxWatches").ToString(CultureInfo.InvariantCulture),
                 "--max-content-bytes", FeatureFlagCatalog.GetInt("PerceptionDaemon.MaxContentBytes").ToString(CultureInfo.InvariantCulture),
-            });
-            var startInfo = new ProcessStartInfo {
-                FileName = launchPath,
-                Arguments = args,
-                WorkingDirectory = Path.GetDirectoryName(launchPath) ?? AppContext.BaseDirectory,
-                UseShellExecute = true,
-                WindowStyle = ProcessWindowStyle.Hidden,
             };
-            s_daemonProcess = Process.Start(startInfo);
-            return s_daemonProcess is not null;
+            var startInfo = CreateDaemonStartInfo(launchPath, args, OperatingSystem.IsWindows());
+            using var process = Process.Start(startInfo);
+            return process is not null;
         } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) {
             Diag.WriteLine($"[PERCEPTION-DAEMON] spawn exception: {ex.GetType().Name}: {ex.Message}");
             return false;
         }
     }
 
-    private static async Task<bool> IsHealthyAsync(string baseUrl, string expectedAppDataHash, TimeSpan timeout) {
+    /// <summary>
+    /// 构造脱离父进程标准 IO 的 daemon 启动信息 — Unix 经 sh 后台启动并把 stdin/stdout/stderr 重定向到 /dev/null，
+    /// 避免 daemon 继承调用方（测试/CI 的管道）导致父进程等待 EOF 直到 idle 退出。
+    /// </summary>
+    internal static ProcessStartInfo CreateDaemonStartInfo(string launchPath, IReadOnlyList<string> args, bool isWindows) {
+        var workingDirectory = Path.GetDirectoryName(launchPath) ?? AppContext.BaseDirectory;
+        if (isWindows) {
+            return new ProcessStartInfo {
+                FileName = launchPath,
+                Arguments = string.Join(' ', args),
+                WorkingDirectory = workingDirectory,
+                UseShellExecute = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+            };
+        }
+        var startInfo = new ProcessStartInfo {
+            FileName = "/bin/sh",
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+        };
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add("nohup \"$0\" \"$@\" </dev/null >/dev/null 2>&1 &");
+        startInfo.ArgumentList.Add(launchPath);
+        foreach (var arg in args) {
+            startInfo.ArgumentList.Add(arg);
+        }
+        return startInfo;
+    }
+
+    private static async Task<PerceptionDaemonHealthResponse?> TryGetHealthAsync(string baseUrl, string expectedAppDataHash, TimeSpan timeout) {
         try {
             using var cts = new CancellationTokenSource(timeout);
             using var response = await s_http.GetAsync($"{baseUrl}{PerceptionDaemonRoutes.Health}", cts.Token).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) return false;
+            if (!response.IsSuccessStatusCode) return null;
             var json = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
             var health = RelaxedJsonSerializer.Deserialize<PerceptionDaemonHealthResponse>(json, PerceptionDaemonJsonContext.Default);
             return health is { Status: "ok" }
-                && string.Equals(health.AppDataHash, expectedAppDataHash, StringComparison.OrdinalIgnoreCase);
+                && string.Equals(health.AppDataHash, expectedAppDataHash, StringComparison.OrdinalIgnoreCase)
+                ? health : null;
         } catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException) {
-            return false;
+            return null;
         }
     }
 

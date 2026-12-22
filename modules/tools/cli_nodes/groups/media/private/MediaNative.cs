@@ -21,6 +21,7 @@ internal static class User32 {
     public const uint MOUSEEVENTF_HWHEEL = 0x1000;
     public const int WHEEL_DELTA = 120;
 
+    public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
     public const uint KEYEVENTF_KEYUP = 0x0002;
     public const uint KEYEVENTF_UNICODE = 0x0004;
 

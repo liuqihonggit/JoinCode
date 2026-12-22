@@ -758,10 +758,20 @@ internal static partial class MediaCommands {
         User32.SendInput(1, [input], Marshal.SizeOf<INPUT>());
     }
 
+    /// <summary>是否扩展虚拟键（方向/Home/End/Insert/Delete/PgUp/PgDn/PrintScreen/Win/Apps/小键盘除号/NumLock/右 Alt/右 Ctrl；TASK344）</summary>
+    internal static bool IsExtendedVirtualKey(ushort vk) => vk switch {
+        0x21 or 0x22 or 0x23 or 0x24 or 0x25 or 0x26 or 0x27 or 0x28
+            or 0x2C or 0x2D or 0x2E or 0x5B or 0x5C or 0x5D
+            or 0x6F or 0x90 or 0xA3 or 0xA5 => true,
+        _ => false,
+    };
+
     private static void SendKey(ushort vk, bool down) {
+        var flags = down ? 0u : User32.KEYEVENTF_KEYUP;
+        if (IsExtendedVirtualKey(vk)) flags |= User32.KEYEVENTF_EXTENDEDKEY;
         var input = new INPUT {
             type = User32.INPUT_KEYBOARD,
-            u = new InputUnion { ki = new KEYBDINPUT { wVk = vk, dwFlags = down ? 0u : User32.KEYEVENTF_KEYUP } }
+            u = new InputUnion { ki = new KEYBDINPUT { wVk = vk, dwFlags = flags } }
         };
         User32.SendInput(1, [input], Marshal.SizeOf<INPUT>());
     }

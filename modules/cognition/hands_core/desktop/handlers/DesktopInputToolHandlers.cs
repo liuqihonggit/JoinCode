@@ -7,6 +7,8 @@ namespace Tools.Handlers;
 public class DesktopInputToolHandlers {
     /// <summary>长按最大时长（毫秒，防误传秒数，ADR 0216）</summary>
     private static readonly int MaxHoldMs = FeatureFlagCatalog.GetInt("DesktopInputToolHandlers.MaxHoldMs"); // yaml默认 60000
+    private const int VkHome = 0x24;
+    private const int VkRight = 0x27;
     private readonly IDesktopInputService _input;
     private readonly ILogger<DesktopInputToolHandlers>? _logger;
     private readonly IScreenCaptureService? _capture;
@@ -107,6 +109,33 @@ public class DesktopInputToolHandlers {
         CancellationToken ct = default) {
         var op = await _input.TypeTextAsync(text, ct).ConfigureAwait(false);
         return ToolResultBuilder.Success().WithText($"输入文本「{text}」: {(op.Succeeded ? "成功" : "失败")}").Build();
+    }
+
+    /// <summary>键盘精确选区（TASK344）：按字符区间选中焦点文本框内的子串，不依赖字体/字符像素宽度</summary>
+    [McpTool("select_text", "在当前聚焦的文本框内按字符区间选中文本（start 从文本开头 0 起，length 为字符数）；键盘导航，中英文/数字宽度不同也不受影响", "desktop")]
+    public async Task<ToolResult> SelectTextAsync(
+        [McpToolParameter("起始字符偏移（0 起，从文本开头计；默认 0）", Required = false)] int start,
+        [McpToolParameter("选中的字符数（≥1）", Required = true)] int length,
+        CancellationToken ct = default) {
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended))
+            return ToolResultBuilder.Error().WithText("select_text 已关闭（JCC_COMPUTER_USE_EXTENDED=false）").Build();
+        if (start < 0 || length < 1)
+            return ToolResultBuilder.Error().WithText($"select_text 参数非法: start={start}, length={length}（要求 start≥0，length≥1）").Build();
+
+        foreach (var (virtualKey, modifiers, repeat) in BuildSelectTextSteps(start, length)) {
+            var op = await _input.KeyPressAsync(virtualKey, modifiers, repeat, ct).ConfigureAwait(false);
+            if (!op.Succeeded)
+                return ToolResultBuilder.Error().WithText($"select_text 按键失败 VK_{virtualKey:X2}×{repeat}: {op.Error}").Build();
+        }
+        return ToolResultBuilder.Success().WithText($"已选中字符区间 [{start},{start + length})（{length} 字符）").Build();
+    }
+
+    /// <summary>选区按键序列（纯逻辑）：Ctrl+Home 回文本头 → 右移 start → Shift+右移 length；TASK344</summary>
+    internal static IReadOnlyList<(int VirtualKey, KeyModifier Modifiers, int Repeat)> BuildSelectTextSteps(int start, int length) {
+        var steps = new List<(int, KeyModifier, int)>(3) { (VkHome, KeyModifier.Control, 1) };
+        if (start > 0) steps.Add((VkRight, KeyModifier.None, start));
+        steps.Add((VkRight, KeyModifier.Shift, length));
+        return steps;
     }
 
     /// <summary>滚轮滚动（对齐 Claude scroll / OpenAI scroll / 微软 wheel_mouse_input，TASK343）</summary>

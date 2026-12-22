@@ -179,4 +179,24 @@ public sealed class Win32DesktopInputServiceTests {
 
         msg.Should().Contain("target=(100,200)").And.Contain("actual=(85,96)");
     }
+
+    [Theory]
+    [InlineData(0x27, true)]
+    [InlineData(0x24, true)]
+    [InlineData(0x23, true)]
+    [InlineData(0x2E, true)]
+    [InlineData(0x0D, false)]
+    [InlineData(0x43, false)]
+    [InlineData(0x10, false)]
+    public void IsExtendedVirtualKey_ClassifiesNavigationKeys(ushort vk, bool expected) {
+        Win32DesktopInputService.IsExtendedVirtualKey(vk).Should().Be(expected);
+    }
+
+    [Fact]
+    public void BuildKeyInput_ExtendedKey_SetsExtendedFlagOnDownAndUp() {
+        Win32DesktopInputService.BuildKeyInput(0x27, down: true).u.ki.dwFlags
+            .Should().Be(NativeConstants.KEYEVENTF_EXTENDEDKEY);
+        Win32DesktopInputService.BuildKeyInput(0x27, down: false).u.ki.dwFlags
+            .Should().Be(NativeConstants.KEYEVENTF_EXTENDEDKEY | NativeConstants.KEYEVENTF_KEYUP);
+    }
 }

@@ -82,4 +82,54 @@ public sealed class DesktopInputToolHandlersTests {
     public void BuildProbePoints_InvalidScreen_ReturnsEmpty(int w, int h) {
         DesktopInputToolHandlers.BuildProbePoints(w, h).Should().BeEmpty();
     }
+
+    [Fact]
+    public void BuildSelectTextSteps_IncludesHomeMoveAndShiftSelect() {
+        var steps = DesktopInputToolHandlers.BuildSelectTextSteps(2, 2);
+
+        steps.Should().Equal(
+            (0x24, KeyModifier.Control, 1),
+            (0x27, KeyModifier.None, 2),
+            (0x27, KeyModifier.Shift, 2));
+    }
+
+    [Fact]
+    public void BuildSelectTextSteps_StartZero_SkipsMoveStep() {
+        var steps = DesktopInputToolHandlers.BuildSelectTextSteps(0, 3);
+
+        steps.Should().Equal(
+            (0x24, KeyModifier.Control, 1),
+            (0x27, KeyModifier.Shift, 3));
+    }
+
+    [Fact]
+    public async Task SelectTextAsync_InvalidRange_ReturnsErrorWithoutSendingKeys() {
+        var input = new Mock<IDesktopInputService>(MockBehavior.Strict);
+        var handler = new DesktopInputToolHandlers(input.Object);
+
+        var result = await handler.SelectTextAsync(start: -1, length: 2);
+
+        result.IsError.Should().BeTrue();
+        result.Content[0].Text.Should().Contain("参数非法");
+        input.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SelectTextAsync_ValidRange_SendsHomeMoveShiftSelect() {
+        var calls = new List<(int Vk, KeyModifier Mod, int Repeat)>();
+        var input = new Mock<IDesktopInputService>();
+        input.Setup(i => i.KeyPressAsync(It.IsAny<int>(), It.IsAny<KeyModifier>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<int, KeyModifier, int, CancellationToken>((vk, mod, repeat, _) => calls.Add((vk, mod, repeat)))
+            .ReturnsAsync((int vk, KeyModifier mod, int repeat, CancellationToken _) =>
+                new DesktopOperation(DesktopOperationKind.KeyPress, 0, 0, null, null, mod, DateTimeOffset.UtcNow, true, null));
+        var handler = new DesktopInputToolHandlers(input.Object);
+
+        var result = await handler.SelectTextAsync(start: 2, length: 2);
+
+        result.IsError.Should().BeFalse();
+        calls.Should().Equal(
+            (0x24, KeyModifier.Control, 1),
+            (0x27, KeyModifier.None, 2),
+            (0x27, KeyModifier.Shift, 2));
+    }
 }

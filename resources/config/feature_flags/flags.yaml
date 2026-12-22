@@ -242,7 +242,7 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: "Computer Use 扩展动作总开关（scroll/hold_key/clipboard；关闭回退为不暴露新工具，TASK343）"
+    description: "Computer Use 扩展动作总开关（scroll/hold_key/clipboard/select_text；关闭回退为不暴露新工具，TASK343）"
   - key: CoordinateVerify
     parent: ComputerUseExtended
     env: JCC_COORDINATE_VERIFY

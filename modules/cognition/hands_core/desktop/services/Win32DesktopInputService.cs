@@ -275,18 +275,30 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
         }
     };
 
-    /// <summary>构造键盘 INPUT 结构</summary>
-    internal static INPUT BuildKeyInput(ushort vk, bool down) => new() {
-        type = NativeConstants.INPUT_KEYBOARD,
-        u = new InputUnion {
-            ki = new KEYBDINPUT {
-                wVk = vk,
-                wScan = 0,
-                dwFlags = down ? 0u : NativeConstants.KEYEVENTF_KEYUP,
-                time = 0,
-                dwExtraInfo = IntPtr.Zero
+    /// <summary>构造键盘 INPUT 结构（导航/编辑类扩展键带 KEYEVENTF_EXTENDEDKEY，缺失会导致 Shift+方向键等组合不选区，TASK344）</summary>
+    internal static INPUT BuildKeyInput(ushort vk, bool down) {
+        var flags = down ? 0u : NativeConstants.KEYEVENTF_KEYUP;
+        if (IsExtendedVirtualKey(vk)) flags |= NativeConstants.KEYEVENTF_EXTENDEDKEY;
+        return new() {
+            type = NativeConstants.INPUT_KEYBOARD,
+            u = new InputUnion {
+                ki = new KEYBDINPUT {
+                    wVk = vk,
+                    wScan = 0,
+                    dwFlags = flags,
+                    time = 0,
+                    dwExtraInfo = IntPtr.Zero
+                }
             }
-        }
+        };
+    }
+
+    /// <summary>是否扩展虚拟键（方向/Home/End/Insert/Delete/PgUp/PgDn/PrintScreen/Win/Apps/小键盘除号/NumLock/右 Alt/右 Ctrl；TASK344）</summary>
+    internal static bool IsExtendedVirtualKey(ushort vk) => vk switch {
+        0x21 or 0x22 or 0x23 or 0x24 or 0x25 or 0x26 or 0x27 or 0x28
+            or 0x2C or 0x2D or 0x2E or 0x5B or 0x5C or 0x5D
+            or 0x6F or 0x90 or 0xA3 or 0xA5 => true,
+        _ => false,
     };
 
     /// <summary>构造 Unicode 字符 INPUT 结构</summary>

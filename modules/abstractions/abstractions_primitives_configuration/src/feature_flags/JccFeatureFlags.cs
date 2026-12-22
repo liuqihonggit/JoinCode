@@ -105,7 +105,7 @@ public static class JccFeatureFlags {
     /// <summary>Bot 首次提示词追加 personality 偏好段启用（默认启用；DSG071）。</summary>
     public static bool BotPersonalityEnabled => IsEnabled(JccFeatureFlag.BotPersonality);
 
-    /// <summary>Computer Use 扩展动作启用（scroll/hold_key/clipboard，默认启用；关闭不暴露新工具，TASK342）。</summary>
+    /// <summary>Computer Use 扩展动作启用（scroll/hold_key/clipboard，默认启用；关闭不暴露新工具，TASK343）。</summary>
     public static bool ComputerUseExtendedEnabled => IsEnabled(JccFeatureFlag.ComputerUseExtended);
 
     /// <summary>光标落点回读校验启用（默认启用；关闭跳过回读校验，TASK343）。</summary>

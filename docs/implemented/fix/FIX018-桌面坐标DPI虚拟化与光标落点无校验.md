@@ -2,7 +2,7 @@
 
 - 状态：completed
 - 日期：2026-12-22
-- 关联：TASK342（computer use 补齐）；ADR 0032（Win32 P/Invoke）
+- 关联：TASK343（computer use 补齐）；ADR 0032（Win32 P/Invoke）
 
 ## 现象
 

@@ -97,7 +97,7 @@ jcc-tool-media — media 工具分组（63 个工具）
     --y                          integer   必填   Y 坐标（像素）
     --action                     string    可选   动作: click/right_click/double_click/triple_click/middle  默认=click
 
-  triple_click — 在指定坐标执行左键三击（对齐 Claude computer_toolset 独立成员，TASK342）
+  triple_click — 在指定坐标执行左键三击（对齐 Claude computer_toolset 独立成员，TASK343）
     --x                          integer   必填   X 坐标（屏幕像素）
     --y                          integer   必填   Y 坐标（屏幕像素）
 
@@ -117,14 +117,14 @@ jcc-tool-media — media 工具分组（63 个工具）
     --modifiers                  string    可选   修饰键: none/shift/control/alt/win（可组合用 |）  默认=none
     --repeat                     integer   可选   重复次数（≥1，对齐 Claude key.repeat）  默认=1
 
-  hold_key — 长按按键指定时长后松开（对齐 Claude hold_key，TASK342）
+  hold_key — 长按按键指定时长后松开（对齐 Claude hold_key，TASK343）
     --virtualKey                 integer   必填   Win32 虚拟键码（如 0x0D=回车）
     --durationMs                 integer   必填   按住时长（毫秒，1-60000）
     --modifiers                  string    可选   修饰键: none/shift/control/alt/win  默认=none
 
   type_text — 输入文本（支持 Unicode 中文）
     --text                       string    必填   要输入的文本
-  scroll — 在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount；对齐 Claude scroll，TASK342）
+  scroll — 在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount；对齐 Claude scroll，TASK343）
     --x                          integer   必填   X 坐标（屏幕像素）
     --y                          integer   必填   Y 坐标（屏幕像素）
     --direction                  string    必填   滚动方向: up/down/left/right

@@ -1459,4 +1459,4 @@ parameters:
     default: 60000
     fail_safe: true
     group: cognition
-    description: "规范层 hold_key 长按最大时长（毫秒，防秒/毫秒误传，TASK342）"
+    description: "规范层 hold_key 长按最大时长（毫秒，防秒/毫秒误传，TASK343）"

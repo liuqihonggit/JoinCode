@@ -37,7 +37,7 @@ public class DesktopInputToolHandlers {
         return ToolResultBuilder.Success().WithText($"鼠标{actionLabel} ({x},{y}): {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
-    /// <summary>三击（Claude computer_toolset 独立成员 triple_click，TASK342）</summary>
+    /// <summary>三击（Claude computer_toolset 独立成员 triple_click，TASK343）</summary>
     [McpTool("triple_click", "在指定坐标执行左键三击（对齐 Claude triple_click 独立成员）", "desktop")]
     public async Task<ToolResult> TripleClickAsync(
         [McpToolParameter("X 坐标（像素）", Required = true)] int x,
@@ -85,7 +85,7 @@ public class DesktopInputToolHandlers {
         return ToolResultBuilder.Success().WithText($"按键 VK_{virtualKey:X2}+{modifiers}x{effectiveRepeat}: {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
-    /// <summary>长按（对齐 Claude hold_key，TASK342）</summary>
+    /// <summary>长按（对齐 Claude hold_key，TASK343）</summary>
     [McpTool("hold_key", "长按按键指定时长后松开（对齐 Claude hold_key）", "desktop")]
     public async Task<ToolResult> HoldKeyAsync(
         [McpToolParameter("Win32 虚拟键码（如 0x0D=回车）", Required = true)] int virtualKey,
@@ -109,7 +109,7 @@ public class DesktopInputToolHandlers {
         return ToolResultBuilder.Success().WithText($"输入文本「{text}」: {(op.Succeeded ? "成功" : "失败")}").Build();
     }
 
-    /// <summary>滚轮滚动（对齐 Claude scroll / OpenAI scroll / 微软 wheel_mouse_input，TASK342）</summary>
+    /// <summary>滚轮滚动（对齐 Claude scroll / OpenAI scroll / 微软 wheel_mouse_input，TASK343）</summary>
     [McpTool("scroll", "在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount）", "desktop")]
     public async Task<ToolResult> ScrollAsync(
         [McpToolParameter("X 坐标（像素）", Required = true)] int x,

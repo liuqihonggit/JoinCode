@@ -367,6 +367,10 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "gh 分页抓取每页数量。"
+  - name: JCC_PARAM_AGENT_WORKTREE_SERVICE_AUTO_RECLAIM_GRACE_MS
+    category: "工具与外围"
+    audience: user
+    description: "子代理临时 worktree 自动清扫宽限期（毫秒，默认 300000）。"
   - name: JCC_PERCEPTION_DAEMON_URL
     category: "代码索引与感知"
     audience: internal
@@ -619,3 +623,15 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "网页搜索允许回退到公共检索实现。"
+  - name: JCC_WORKTREE_AUTO_RECLAIM
+    category: "工具与外围"
+    audience: user
+    description: "子代理 worktree 自动回收总开关（默认开启）。"
+  - name: JCC_WORKTREE_RECLAIM_ON_COMPLETE
+    category: "工具与外围"
+    audience: user
+    description: "子代理任务自然结束后自动回收无变更 worktree（默认开启）。"
+  - name: JCC_WORKTREE_RECLAIM_ON_STARTUP
+    category: "工具与外围"
+    audience: user
+    description: "会话启动清扫残留临时 worktree（默认开启）。"

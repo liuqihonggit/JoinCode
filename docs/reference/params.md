@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **35** / 阈值 **6** / 参数 **1187** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **38** / 阈值 **6** / 参数 **1188** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -16,7 +16,7 @@
 | `cognition` | 208 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 68 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
-| `llm` | 63 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
+| `llm` | 64 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
 | `native_gui` | 32 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
 | `perception` | 17 | [resources/config/feature_flags/params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml) |
@@ -64,6 +64,9 @@
 | `ComputerUseExtended` | true | `JCC_COMPUTER_USE_EXTENDED` | Computer Use 扩展动作总开关（scroll/hold_key/clipboard/select_text/mouse_input；关闭回退为不暴露新工具，TASK343） |
 | `CoordinateVerify` | true | `JCC_COORDINATE_VERIFY` | 光标落点回读校验（SetCursorPos→GetCursorPos 比对；关闭跳过校验，TASK343） |
 | `MouseInputExtended` | true | `JCC_MOUSE_INPUT_EXTENDED` | 鼠标输入增强（点击/拖拽带修饰键、x/y 省略=当前光标、按下/松开在当前光标；关闭拒绝修饰键且坐标必填，TASK345） |
+| `WorktreeAutoReclaim` | true | `JCC_WORKTREE_AUTO_RECLAIM` | 子代理 worktree 自动回收总开关（任务自然结束回收无变更 worktree + 会话启动清扫残留；关闭恢复仅显式 worktree_remove 语义，TASK346） |
+| `WorktreeReclaimOnComplete` | true | `JCC_WORKTREE_RECLAIM_ON_COMPLETE` | 子代理任务自然结束后自动回收 worktree（无未提交变更且无独有提交才删，有变更保留；关闭不回收，TASK346） |
+| `WorktreeReclaimOnStartup` | true | `JCC_WORKTREE_RECLAIM_ON_STARTUP` | 会话启动与后台家政清扫当前工作区 .jcc/worktrees 下超过宽限期的干净无独有提交临时 worktree（关闭不扫描，TASK346） |
 
 ## 安全阈值（thresholds）
 
@@ -879,7 +882,7 @@
 | `SwarmWorkerHandler.LeaderResponseTimeoutMs` | 30000 | `JCC_PARAM_SWARM_WORKER_HANDLER_LEADER_RESPONSE_TIMEOUT_MS` | SwarmWorkerHandler LeaderResponseTimeout（时长；默认 30 秒） |
 | `TokenRefreshScheduler.DurationMs` | 300000 | `JCC_PARAM_TOKEN_REFRESH_SCHEDULER_DURATION_MS` | TokenRefreshScheduler Duration（时长；默认 5 分钟） |
 
-### llm（63）
+### llm（64）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -894,6 +897,7 @@
 | `AgentServiceImpl.DefaultSubAgentExpiryThresholdMs` | 900000 | `JCC_PARAM_AGENT_SERVICE_IMPL_DEFAULT_SUB_AGENT_EXPIRY_THRESHOLD_MS` | AgentServiceImpl DefaultSubAgentExpiryThreshold（时长；默认 15 分钟） |
 | `AgentServiceImpl.MaxSliceMs` | 30000 | `JCC_PARAM_AGENT_SERVICE_IMPL_MAX_SLICE_MS` | AgentServiceImpl MaxSlice（时长；默认 30 秒） |
 | `AgentStateMachine.DelayMs` | 100 | `JCC_PARAM_AGENT_STATE_MACHINE_DELAY_MS` | AgentStateMachine Delay（时长；默认 100 毫秒） |
+| `AgentWorktreeService.AutoReclaimGraceMs` | 300000 | `JCC_PARAM_AGENT_WORKTREE_SERVICE_AUTO_RECLAIM_GRACE_MS` | AgentWorktreeService 自动回收宽限期（时长；默认 5 分钟；宽限期内新 worktree 不自动清扫，TASK346） |
 | `AgentWorktreeService.DelayMs` | 100 | `JCC_PARAM_AGENT_WORKTREE_SERVICE_DELAY_MS` | AgentWorktreeService Delay（时长；默认 100 毫秒） |
 | `BuiltInAgentToolHandlers.DefaultOutputTokenBudget` | 50000 | `JCC_PARAM_BUILT_IN_AGENT_TOOL_HANDLERS_DEFAULT_OUTPUT_TOKEN_BUDGET` | DefaultOutputTokenBudget（llm） |
 | `ForkSubAgentManagerActor.WaitTimeoutMs` | 10000 | `JCC_PARAM_FORK_SUB_AGENT_MANAGER_ACTOR_WAIT_TIMEOUT_MS` | ForkSubAgentManagerActor WaitTimeout（时长；默认 10 秒） |

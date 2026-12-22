@@ -256,6 +256,13 @@ parameters:
     fail_safe: true
     group: llm
     description: "AgentWorktreeService Delay（时长；默认 100 毫秒）"
+  - key: AgentWorktreeService.AutoReclaimGraceMs
+    env: JCC_PARAM_AGENT_WORKTREE_SERVICE_AUTO_RECLAIM_GRACE_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: llm
+    description: "AgentWorktreeService 自动回收宽限期（时长；默认 5 分钟；宽限期内新 worktree 不自动清扫，TASK346）"
   - key: PlanApprovalMessageRouter.WaitTimeoutMs
     env: JCC_PARAM_PLAN_APPROVAL_MESSAGE_ROUTER_WAIT_TIMEOUT_MS
     type: long

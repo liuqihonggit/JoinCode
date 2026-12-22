@@ -7,7 +7,7 @@ namespace Testing.Common.Services;
 public sealed class InMemoryFileOperationService : IFileOperationService, IDisposable {
     private readonly InMemoryFileSystem _fileSystem;
     private readonly ILogger<InMemoryFileOperationService>? _logger;
-    private readonly string _currentDirectory = "/test";
+    private readonly string _currentDirectory;
     private bool _disposed;
 
     /// <summary>
@@ -15,9 +15,11 @@ public sealed class InMemoryFileOperationService : IFileOperationService, IDispo
     /// </summary>
     /// <param name="fileSystem">内存文件系统实例,未指定时创建新实例</param>
     /// <param name="logger">日志记录器实例</param>
-    public InMemoryFileOperationService(InMemoryFileSystem? fileSystem = null, ILogger<InMemoryFileOperationService>? logger = null) {
+    /// <param name="currentDirectory">当前工作目录（默认 /test）</param>
+    public InMemoryFileOperationService(InMemoryFileSystem? fileSystem = null, ILogger<InMemoryFileOperationService>? logger = null, string? currentDirectory = null) {
         _fileSystem = fileSystem ?? new InMemoryFileSystem();
         _logger = logger;
+        _currentDirectory = currentDirectory ?? "/test";
         // 确保当前目录存在
         _fileSystem.CreateDirectory(_currentDirectory);
     }
@@ -292,13 +294,19 @@ public sealed class InMemoryFileOperationService : IFileOperationService, IDispo
         }
     }
 
-    /// <summary>获取目录最后写入时间(UTC)</summary>
+    /// <summary>获取目录最后写入时间(UTC) — 目录存在时读内存条目时间，支持 SetDirectoryLastWriteTimeUtc 控制</summary>
     public DateTime GetDirectoryLastWriteTimeUtc(string directoryPath) {
-        return DateTime.UtcNow;
+        return _fileSystem.DirectoryExists(directoryPath)
+            ? _fileSystem.GetDirectoryLastWriteTimeUtc(directoryPath)
+            : DateTime.UtcNow;
     }
 
-    /// <summary>设置目录最后写入时间(UTC),内存文件系统下为空操作</summary>
-    public void SetDirectoryLastWriteTimeUtc(string directoryPath, DateTime utcTime) { }
+    /// <summary>设置目录最后写入时间(UTC) — 目录不存在时为空操作</summary>
+    public void SetDirectoryLastWriteTimeUtc(string directoryPath, DateTime utcTime) {
+        if (_fileSystem.DirectoryExists(directoryPath)) {
+            _fileSystem.SetDirectoryLastWriteTimeUtc(directoryPath, utcTime);
+        }
+    }
 
     /// <summary>获取文件最后写入时间</summary>
     public DateTime GetFileLastWriteTime(string filePath) {

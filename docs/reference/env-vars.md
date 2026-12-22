@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **154** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **158** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -99,6 +99,7 @@
 | `JCC_ORGANIZATION_ID` | 认证与权限 | 用户 | 组织 ID（企业/计费认证）。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
 | `JCC_OUTPUT_FORMAT` | 运行时与会话 | 用户 | CLI 输出格式（如 text/json）。 | `modules/apps/cli/core/commands/core/FlatSubCommandRouter.cs`, `modules/tools/gh/GhHelpers.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` 等 4 处 |
 | `JCC_PAGE_SIZE` | 工具与外围 | 用户 | gh 分页抓取每页数量。 | `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
+| `JCC_PARAM_AGENT_WORKTREE_SERVICE_AUTO_RECLAIM_GRACE_MS` | 工具与外围 | 用户 | 子代理临时 worktree 自动清扫宽限期（毫秒，默认 300000）。 | `modules/llm/agents_tests/agents/worktree/WorktreeStaleCleanupTests.cs` |
 | `JCC_PERCEPTION_DAEMON_URL` | 代码索引与感知 | 内部 | 感知独立进程（jccperception）端点覆盖；用于测试或手工启动的 daemon。 | `modules/apps/cli/core/commands/core/PerceptionDaemonCliClient.cs`, `modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionDaemonLauncher.cs` |
 | `JCC_PERMISSION_AUDIT_PATH` | 路径与文件 | 用户 | 权限审计日志输出路径。 | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
 | `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs` |
@@ -162,6 +163,9 @@
 | `JCC_USE_POWERSHELL_TOOL` | 工具与外围 | 用户 | 在 Windows 上优先使用 PowerShell 工具执行 Shell。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
 | `JCC_VENDOR` | 模型与供应商 | 用户 | LLM 供应商名称。 | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 10 处 |
 | `JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK` | 工具与外围 | 用户 | 网页搜索允许回退到公共检索实现。 | `modules/cognition/hands_web/web/search_providers/providers/subagent/SubAgentSearchProvider.cs` |
+| `JCC_WORKTREE_AUTO_RECLAIM` | 工具与外围 | 用户 | 子代理 worktree 自动回收总开关（默认开启）。 | `modules/llm/agents_tests/agents/worktree/WorktreeStaleCleanupTests.cs` |
+| `JCC_WORKTREE_RECLAIM_ON_COMPLETE` | 工具与外围 | 用户 | 子代理任务自然结束后自动回收无变更 worktree（默认开启）。 | `modules/llm/agents_tests/agents/coordinator/misc/WorktreeReclaimOnCompleteTests.cs` |
+| `JCC_WORKTREE_RECLAIM_ON_STARTUP` | 工具与外围 | 用户 | 会话启动清扫残留临时 worktree（默认开启）。 | `modules/llm/agents_tests/agents/worktree/WorktreeStaleCleanupTests.cs` |
 
 ---
 

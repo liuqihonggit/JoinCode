@@ -278,53 +278,105 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
         => _sessions.Values;
 
     /// <summary>
-    /// 清理过期的临时 worktree，按最后写入时间与未提交/未推送检查筛选
+    /// 清理过期的临时 worktree，按最后写入时间与未提交/未推送检查筛选。
+    /// <para>自动回收模式（options 为 null 且 <c>JCC_WORKTREE_RECLAIM_ON_STARTUP</c> 开启，TASK346）：
+    /// 以 <c>AgentWorktreeService.AutoReclaimGraceMs</c> 为宽限期，只清「当前工作区通道、干净、且相对工作区 HEAD 无独有提交」的临时 worktree。</para>
     /// </summary>
-    /// <param name="options">worktree 选项（可选）</param>
+    /// <param name="options">worktree 选项（可选；null 且开关开启时走启动自动清扫口径）</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>清理的 worktree 数量</returns>
     public async Task<int> CleanupStaleWorktreesAsync(
         WorktreeOptions? options = null,
         CancellationToken cancellationToken = default) {
-        var opts = options ?? _defaultOptions;
-        var cleanedCount = 0;
-
         try {
-            var gitRoot = await FindGitRootAsync(_fileOperationService.GetCurrentDirectory()).ConfigureAwait(false);
-            if (string.IsNullOrEmpty(gitRoot)) {
+            var context = await ResolveCleanupContextAsync(options ?? _defaultOptions, options is null).ConfigureAwait(false);
+            if (context is null) {
                 return 0;
             }
 
-            var worktreesDir = _fileOperationService.CombinePath(gitRoot, AppDataConstants.Paths.ProjectConfigFolderName, AppDataConstants.Paths.WorktreeFolderName);
-            if (!_fileOperationService.DirectoryExists(worktreesDir)) {
-                return 0;
-            }
-
-            var entries = _fileOperationService.GetDirectories(worktreesDir, "*", SearchOption.TopDirectoryOnly);
-            var cutoffTime = _clock.GetUtcNow().Subtract(opts.StaleTimeout);
-
-            foreach (var entry in entries) {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                if (await TryCleanupWorktreeAsync(gitRoot, entry, opts, cutoffTime, cancellationToken).ConfigureAwait(false)) {
-                    cleanedCount++;
-                }
-            }
-
-            await ExecuteGitCommandAsync(gitRoot, "worktree prune", cancellationToken).ConfigureAwait(false);
+            var cleanedCount = await CleanupEntriesAsync(context.Value, cancellationToken).ConfigureAwait(false);
+            await ExecuteGitCommandAsync(context.Value.WorkspaceRoot, "worktree prune", cancellationToken).ConfigureAwait(false);
 
             if (cleanedCount > 0) {
                 _logger?.LogInformation("共清理 {Count} 个过期 worktree", cleanedCount);
             }
+
+            return cleanedCount;
         } catch (Exception ex) {
             _logger?.LogError(ex, "清理过期 worktree 时出错");
+            return 0;
+        }
+    }
+
+    /// <summary>清扫上下文 — 工作区根、worktree 目录、截止时间与自动回收判定参数。</summary>
+    private readonly record struct WorktreeCleanupContext(
+        string WorkspaceRoot, string WorktreesDir, WorktreeOptions Options, DateTime CutoffTime, bool AutoMode, string? BaselineHead);
+
+    /// <summary>解析清扫上下文；无工作区或 worktrees 目录时返回 null，自动模式下拿不到基线 HEAD 也返回 null（fail-safe）。</summary>
+    private async Task<WorktreeCleanupContext?> ResolveCleanupContextAsync(WorktreeOptions opts, bool optionsOmitted) {
+        var cwd = _fileOperationService.GetCurrentDirectory();
+        // 当前目录若是 linked worktree，FindGitRootAsync 会解析到主仓库；worktree 存放目录属于当前工作区，须用工作区根（TASK346）
+        var workspaceRoot = GitWorkspaceResolver.FindGitWorkspaceDir(cwd, _fs)
+            ?? await FindGitRootAsync(cwd).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(workspaceRoot)) {
+            return null;
         }
 
+        var worktreesDir = WorkflowConstants.Paths.GetProjectWorktreesDir(workspaceRoot);
+        if (!_fileOperationService.DirectoryExists(worktreesDir)) {
+            return null;
+        }
+
+        var autoMode = optionsOmitted && JccFeatureFlags.WorktreeReclaimOnStartupEnabled;
+        var staleTimeout = autoMode
+            ? FeatureFlagCatalog.GetTimeSpan("AgentWorktreeService.AutoReclaimGraceMs")
+            : opts.StaleTimeout;
+        string? baselineHead = null;
+        if (autoMode) {
+            baselineHead = await GetHeadCommitShaAsync(workspaceRoot).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(baselineHead)) {
+                return null; // 拿不到工作区 HEAD 时放弃自动清扫，避免误删子代理提交
+            }
+        }
+
+        return new WorktreeCleanupContext(workspaceRoot, worktreesDir, opts, _clock.GetUtcNow().Subtract(staleTimeout), autoMode, baselineHead);
+    }
+
+    /// <summary>遍历 worktrees 目录逐个判定并清理；自动模式下跳过有独有提交的 worktree。</summary>
+    private async Task<int> CleanupEntriesAsync(WorktreeCleanupContext context, CancellationToken cancellationToken) {
+        var entries = _fileOperationService.GetDirectories(context.WorktreesDir, "*", SearchOption.TopDirectoryOnly);
+        var cleanedCount = 0;
+        foreach (var entry in entries) {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (context.AutoMode) {
+                if (context.BaselineHead is null) {
+                    continue;
+                }
+                if (!await HasNoOwnCommitsAsync(entry, context.BaselineHead, cancellationToken).ConfigureAwait(false)) {
+                    _logger?.LogDebug("跳过自动回收：worktree 有独有提交: {Worktree}", entry);
+                    continue;
+                }
+            }
+
+            if (await TryCleanupWorktreeAsync(context.WorkspaceRoot, entry, context.Options, context.CutoffTime, context.AutoMode, cancellationToken).ConfigureAwait(false)) {
+                cleanedCount++;
+            }
+        }
         return cleanedCount;
     }
 
+    /// <summary>判断 worktree 相对工作区基线提交是否没有独有提交（祖先或相同 = true）。</summary>
+    private async Task<bool> HasNoOwnCommitsAsync(string worktreePath, string baselineHead, CancellationToken cancellationToken) {
+        var result = await ExecuteGitCommandAsync(
+            worktreePath,
+            $"{GitSubCommand.RevList.ToValue()} --count HEAD --not {baselineHead}",
+            cancellationToken).ConfigureAwait(false);
+        return result.Success && int.TryParse(result.Output.Trim(), out var ownCount) && ownCount == 0;
+    }
+
     private async Task<bool> TryCleanupWorktreeAsync(
-        string gitRoot, string entry, WorktreeOptions opts, DateTime cutoffTime, CancellationToken cancellationToken) {
+        string workspaceRoot, string entry, WorktreeOptions opts, DateTime cutoffTime, bool autoMode, CancellationToken cancellationToken) {
         var dirName = Path.GetFileName(entry);
 
         if (!WorktreePatternMatcher.IsEphemeralWorktree(dirName, opts.EphemeralPatterns)) {
@@ -341,7 +393,8 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
             return false;
         }
 
-        if (opts.CheckUnpushedCommits) {
+        // 自动模式已用「相对工作区 HEAD 无独有提交」判定；旧的远程检查对未推本地仓库会恒判有未推送（TASK346）
+        if (!autoMode && opts.CheckUnpushedCommits) {
             var hasUnpushed = await HasUnpushedCommitsAsync(entry, null, cancellationToken).ConfigureAwait(false);
             if (hasUnpushed) {
                 _logger?.LogDebug("跳过清理：worktree 有未推送提交: {Worktree}", entry);
@@ -350,11 +403,15 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
         }
 
         var removeResult = await ExecuteGitCommandAsync(
-            gitRoot,
+            workspaceRoot,
             $"worktree remove --force \"{entry}\"",
             cancellationToken).ConfigureAwait(false);
 
         if (removeResult.Success) {
+            await ExecuteGitCommandAsync(
+                workspaceRoot,
+                $"branch -D {AgentWorktreeSession.GenerateBranchName(dirName)}",
+                cancellationToken).ConfigureAwait(false);
             _logger?.LogInformation("清理过期 worktree: {Worktree}", entry);
             return true;
         }

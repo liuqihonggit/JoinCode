@@ -114,6 +114,15 @@ public static class JccFeatureFlags {
     /// <summary>鼠标输入增强启用（修饰键/省略坐标/当前位置按下松开，默认启用；关闭拒绝修饰键且坐标必填，TASK345）。</summary>
     public static bool MouseInputExtendedEnabled => IsEnabled(JccFeatureFlag.MouseInputExtended);
 
+    /// <summary>子代理 worktree 自动回收总开关（默认启用；关闭恢复仅显式 worktree_remove 语义，TASK346）。</summary>
+    public static bool WorktreeAutoReclaimEnabled => IsEnabled(JccFeatureFlag.WorktreeAutoReclaim);
+
+    /// <summary>子代理任务自然结束自动回收 worktree 启用（默认启用；关闭不回收，TASK346）。</summary>
+    public static bool WorktreeReclaimOnCompleteEnabled => IsEnabled(JccFeatureFlag.WorktreeReclaimOnComplete);
+
+    /// <summary>会话启动清扫残留临时 worktree 启用（默认启用；关闭不扫描，TASK346）。</summary>
+    public static bool WorktreeReclaimOnStartupEnabled => IsEnabled(JccFeatureFlag.WorktreeReclaimOnStartup);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

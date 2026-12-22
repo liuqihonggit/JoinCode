@@ -283,6 +283,10 @@ public sealed partial class AgentServiceImpl {
         } finally {
             GetRuntimeState(subAgent.ObjectId.UniqueId)?.BackgroundCts?.Dispose();
             UpdateRuntimeState(subAgent.ObjectId.UniqueId, s => s with { BackgroundCts = null });
+            // 后台任务结束即回收无变更 worktree（TASK346）
+            if (JccFeatureFlags.WorktreeReclaimOnCompleteEnabled) {
+                await CleanupWorktreeIfNeededAsync(subAgent.ObjectId.UniqueId, CancellationToken.None).ConfigureAwait(false);
+            }
         }
     }
 

@@ -145,7 +145,7 @@
 | MCP 协议 | `2025-11-25`（Streamable HTTP），客户端 `HttpTransport`，服务端 `McpHttpServer` |
 | 编译 | 16 功能域就近隔离（[ADR 0137](docs/implemented/adr/data_core_selection/0137-colocation-module-isolation.md)）：开发期 Debug + 增量 + 单 csproj；**跨域契约变更（接口/协议/共享 DTO）必须全仓编译**（`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`），禁止只编改动域（假绿陷阱） |
 | CI 拓扑 | 分片/缓存 key/依赖边/并行策略见 ADR 0134、0187~0191；禁止把纯校验 job 塞回 `ci-build.yml`（`needs` 会等整个可复用工作流） |
-| E2E 隔离 | 子代理类 E2E 只能在临时 git fixture 中真 spawn；在主仓真跑 `agent` 工具会留下 `worktree-agent-*` 垃圾分支（用例 teardown 早于子代理收尾） |
+| E2E 隔离 | 子代理类 E2E 只能在临时 git fixture 中真 spawn；在主仓真跑 `agent` 工具会留下 `worktree-agent-*` 垃圾分支（用例 teardown 早于子代理收尾）；验收工作目录放仓库外（找不到 git 根就不建 `.jcc/worktrees`），历史残留用 `python scripts/Clean-AgentWorktrees.py --apply` 清扫（默认 dry-run），产品侧由 `WorktreeAutoReclaim`（子开关 `WorktreeReclaimOnComplete` / `WorktreeReclaimOnStartup`，TASK346）兜底 |
 | 感知工厂 | 唯一入口 `PerceptionRuntimeFactory` + YAML 目录 + 强类型 ID；分层：即时应答快路径 → 查询级 Session → 独立进程 `jccperception.exe` 实时事件流；AI 感知任务投递 `perception watch`（HTTP 同源）；仅感知开关挂 `Perception` 根，逐项关闭→开启真机二值验收 + 目录/开关门禁 |
 
 ## 6. ADR 导航地图（完整版见 [docs/README.md](docs/README.md)）

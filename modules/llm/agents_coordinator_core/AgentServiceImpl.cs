@@ -199,6 +199,11 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             GetRuntimeState(init.SubAgent.ObjectId.UniqueId)?.CompletionSource?.TrySetException(ex);
             UpdateRuntimeState(init.SubAgent.ObjectId.UniqueId, s => s with { CompletionSource = null });
             throw;
+        } finally {
+            // 同步任务结束即回收无变更 worktree（TASK346）
+            if (JccFeatureFlags.WorktreeReclaimOnCompleteEnabled) {
+                await CleanupWorktreeIfNeededAsync(init.SubAgent.ObjectId.UniqueId, CancellationToken.None).ConfigureAwait(false);
+            }
         }
     }
 
@@ -213,9 +218,63 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         ArgumentNullException.ThrowIfNull(options);
 
         var init = await InitializeSubAgentAsync(options, cancellationToken).ConfigureAwait(false);
+        var agentId = init.SubAgent.ObjectId.UniqueId;
+        PrepareStreamingAgent(init, agentId);
 
-        _runtime.StartTimer.Record(init.SubAgent.ObjectId.UniqueId, _clock.GetUtcNow());
-        _deps.InputForwardQueue?.Register(init.SubAgent.ObjectId.UniqueId);
+        // 流式消费 SubAgent 的输出 — 对齐 TS for await (const message of runAgent(...))
+        var responseBuilder = new StringBuilder();
+        long? executionTimeMs = null;
+        var succeeded = true;
+        string? errorMessage = null;
+        var activityHistory = GetRuntimeState(agentId)?.ActivityHistory;
+        activityHistory?.Append(AgentActivityType.Started, options.Description ?? agentId, "▶");
+
+        try {
+            await foreach (var chunk in init.SubAgent.ExecuteStreamAsync(cancellationToken).ConfigureAwait(false)) {
+                // 收集内容用于最终结果
+                if (chunk.Type == AgentStreamChunkType.Content && chunk.Content is not null) {
+                    responseBuilder.Append(chunk.Content);
+                } else if (chunk.Type == AgentStreamChunkType.Complete) {
+                    executionTimeMs = chunk.ExecutionTimeMs;
+                    // Complete 块的 Content 是最终输出，追加到响应
+                    if (chunk.Content is not null) {
+                        responseBuilder.Append(chunk.Content);
+                    }
+                } else if (chunk.Type == AgentStreamChunkType.Error) {
+                    succeeded = false;
+                    errorMessage = chunk.Content;
+                }
+
+                AppendChunkActivity(activityHistory, chunk);
+                yield return chunk;
+            }
+
+            // 设置完成源
+            var agentResult = new JoinCode.Abstractions.Interfaces.AgentResult {
+                AgentId = agentId,
+                Success = succeeded,
+                Output = succeeded ? responseBuilder.ToString() : string.Empty,
+                Error = errorMessage
+            };
+
+            if (GetRuntimeState(agentId)?.CompletionSource is { } completionTcs) {
+                completionTcs.SetResult(agentResult);
+                UpdateRuntimeState(agentId, s => s with { CompletionSource = null });
+            }
+
+            FireAgentCompleted(init.SubAgent, agentResult);
+        } finally {
+            // 任务自然结束（含异常/提前弃枚举）即回收无变更 worktree，避免只靠进程退出兜底（TASK346）
+            if (JccFeatureFlags.WorktreeReclaimOnCompleteEnabled) {
+                await CleanupWorktreeIfNeededAsync(agentId, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>流式代理启动前的端口、计时与名称索引绑定</summary>
+    private void PrepareStreamingAgent(SubAgentInitResult init, string agentId) {
+        _runtime.StartTimer.Record(agentId, _clock.GetUtcNow());
+        _deps.InputForwardQueue?.Register(agentId);
         if (init.SubAgent is AgentBase agentBase) {
             if (_deps.InputForwardQueue is not null)
                 agentBase.Ports.InputForwardQueue = _deps.InputForwardQueue;
@@ -223,48 +282,6 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
                 agentBase.Ports.OutputChannelManager = _deps.OutputChannelManager;
         }
         RegisterAgentNameIndex(init.SubAgent);
-
-        // 流式消费 SubAgent 的输出 — 对齐 TS for await (const message of runAgent(...))
-        var responseBuilder = new StringBuilder();
-        long? executionTimeMs = null;
-        var succeeded = true;
-        string? errorMessage = null;
-        var activityHistory = GetRuntimeState(init.SubAgent.ObjectId.UniqueId)?.ActivityHistory;
-        activityHistory?.Append(AgentActivityType.Started, options.Description ?? init.SubAgent.ObjectId.UniqueId, "▶");
-
-        await foreach (var chunk in init.SubAgent.ExecuteStreamAsync(cancellationToken).ConfigureAwait(false)) {
-            // 收集内容用于最终结果
-            if (chunk.Type == AgentStreamChunkType.Content && chunk.Content is not null) {
-                responseBuilder.Append(chunk.Content);
-            } else if (chunk.Type == AgentStreamChunkType.Complete) {
-                executionTimeMs = chunk.ExecutionTimeMs;
-                // Complete 块的 Content 是最终输出，追加到响应
-                if (chunk.Content is not null) {
-                    responseBuilder.Append(chunk.Content);
-                }
-            } else if (chunk.Type == AgentStreamChunkType.Error) {
-                succeeded = false;
-                errorMessage = chunk.Content;
-            }
-
-            AppendChunkActivity(activityHistory, chunk);
-            yield return chunk;
-        }
-
-        // 设置完成源
-        var agentResult = new JoinCode.Abstractions.Interfaces.AgentResult {
-            AgentId = init.SubAgent.ObjectId.UniqueId,
-            Success = succeeded,
-            Output = succeeded ? responseBuilder.ToString() : string.Empty,
-            Error = errorMessage
-        };
-
-        if (GetRuntimeState(init.SubAgent.ObjectId.UniqueId)?.CompletionSource is { } completionTcs) {
-            completionTcs.SetResult(agentResult);
-            UpdateRuntimeState(init.SubAgent.ObjectId.UniqueId, s => s with { CompletionSource = null });
-        }
-
-        FireAgentCompleted(init.SubAgent, agentResult);
     }
 
     /// <summary>

@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（27 项）
+# flags：布尔安全开关（38 项）
 schema_version: 1
 
 flags:
@@ -259,3 +259,26 @@ flags:
     fail_safe: true
     group: behavior
     description: "鼠标输入增强（点击/拖拽带修饰键、x/y 省略=当前光标、按下/松开在当前光标；关闭拒绝修饰键且坐标必填，TASK345）"
+  - key: WorktreeAutoReclaim
+    env: JCC_WORKTREE_AUTO_RECLAIM
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "子代理 worktree 自动回收总开关（任务自然结束回收无变更 worktree + 会话启动清扫残留；关闭恢复仅显式 worktree_remove 语义，TASK346）"
+  - key: WorktreeReclaimOnComplete
+    parent: WorktreeAutoReclaim
+    env: JCC_WORKTREE_RECLAIM_ON_COMPLETE
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "子代理任务自然结束后自动回收 worktree（无未提交变更且无独有提交才删，有变更保留；关闭不回收，TASK346）"
+  - key: WorktreeReclaimOnStartup
+    parent: WorktreeAutoReclaim
+    env: JCC_WORKTREE_RECLAIM_ON_STARTUP
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "会话启动与后台家政清扫当前工作区 .jcc/worktrees 下超过宽限期的干净无独有提交临时 worktree（关闭不扫描，TASK346）"

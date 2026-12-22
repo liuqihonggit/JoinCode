@@ -70,6 +70,18 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         var housekeeping = host.Services.GetService<IHousekeepingService>();
         housekeeping?.CleanupOldSessionFiles();
 
+        // 启动清扫残留 worktree（TASK346）：被强杀进程留下的干净临时 worktree 在此回收，不再等 10 分钟后台家政与 30 天阈值
+        if (housekeeping is not null && JccFeatureFlags.WorktreeReclaimOnStartupEnabled) {
+            try {
+                var reclaimed = await housekeeping.CleanupStaleWorktreesAsync(ct).ConfigureAwait(false);
+                if (reclaimed > 0) {
+                    Diag.WriteLine($"[WORKTREE-RECLAIM] 启动清扫 {reclaimed} 个残留 worktree");
+                }
+            } catch (Exception ex) when (ex is not OperationCanceledException) {
+                Diag.WriteLine($"[WORKTREE-RECLAIM] 启动清扫失败: {ex.Message}");
+            }
+        }
+
         // 迁移旧扁平 .json 到每会话子目录(幂等,失败不阻塞启动)
         var transcriptSvc = host.Services.GetService<ITranscriptService>();
         if (transcriptSvc is not null) {

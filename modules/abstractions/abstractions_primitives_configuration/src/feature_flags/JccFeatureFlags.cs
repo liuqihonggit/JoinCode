@@ -129,6 +129,9 @@ public static class JccFeatureFlags {
     /// <summary>Goal 直接轮询闭环子开关启用（默认启用；关闭回退旧 Goal Graph 执行路径，TASK347）。</summary>
     public static bool GoalDirectLoopEnabled => IsEnabled(JccFeatureFlag.GoalDirectLoop);
 
+    /// <summary>Goal 蜂群 DAG 子开关启用（默认启用；关闭拒绝 /goal_swarm 启动，TASK348）。</summary>
+    public static bool GoalSwarmEnabled => IsEnabled(JccFeatureFlag.GoalSwarm);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

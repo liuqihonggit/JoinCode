@@ -25,11 +25,46 @@ public sealed partial class GoalEngine {
             TokenBudget = tokenBudget,
             SystemPrompt = systemPrompt,
             Verification = verification,
+            Mode = GoalMode.Single,
             CancellationToken = cancellationToken,
         };
         await _commandChannel.Writer.WriteAsync(cmd, cancellationToken).ConfigureAwait(false);
         var reply = await cmd.Reply.Task.ConfigureAwait(false);
         return reply is GoalState state ? state : throw new InvalidOperationException("StartAsync reply was not a GoalState");
+    }
+
+    /// <summary>
+    /// 异步启动蜂群目标 — Planner 拆分多子目标 DAG，按依赖执行子目标循环。
+    /// </summary>
+    /// <param name="objective">总目标描述</param>
+    /// <param name="constraints">约束条件列表，可选</param>
+    /// <param name="tokenBudget">Token 预算上限，可选</param>
+    /// <param name="systemPrompt">系统提示词，可选</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="verification">总体验证方式，可选</param>
+    /// <returns>初始目标状态</returns>
+    public async Task<GoalState> StartSwarmAsync(
+        string objective,
+        List<string>? constraints = null,
+        int? tokenBudget = null,
+        string? systemPrompt = null,
+        CancellationToken cancellationToken = default,
+        string? verification = null) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(objective);
+        if (!JccFeatureFlags.GoalLoopEnabled || !JccFeatureFlags.GoalSwarmEnabled)
+            throw new InvalidOperationException("GoalSwarm 开关已关闭，请使用 /goal 或开启 JCC_GOAL_SWARM");
+        var cmd = new StartCmd {
+            Objective = objective,
+            Constraints = constraints ?? [],
+            TokenBudget = tokenBudget,
+            SystemPrompt = systemPrompt,
+            Verification = verification,
+            Mode = GoalMode.Swarm,
+            CancellationToken = cancellationToken,
+        };
+        await _commandChannel.Writer.WriteAsync(cmd, cancellationToken).ConfigureAwait(false);
+        var reply = await cmd.Reply.Task.ConfigureAwait(false);
+        return reply is GoalState state ? state : throw new InvalidOperationException("StartSwarmAsync reply was not a GoalState");
     }
 
     private void BuildDefaultGraphIfAbsent(string objective, int? tokenBudget) {
@@ -103,6 +138,7 @@ public sealed partial class GoalEngine {
         int? tokenBudget,
         string? systemPrompt,
         string? verification,
+        GoalMode mode,
         CancellationToken cancellationToken) {
 
         if (_run.State != null && _run.State.Status == GoalStatus.Pursuing) {
@@ -114,6 +150,7 @@ public sealed partial class GoalEngine {
             GoalId = goalId,
             Objective = objective,
             Verification = verification ?? string.Empty,
+            Mode = mode,
             Status = GoalStatus.Pursuing,
             Constraints = constraints ?? [],
             TokenBudget = tokenBudget
@@ -164,12 +201,29 @@ public sealed partial class GoalEngine {
 
     /// <summary>创建 GoalState 快照 — 避免后台 RunGoalLoopAsync 并发修改 _run.State.Status 导致调用方读到竞态值</summary>
     private static GoalState SnapshotOf(GoalState s) => new() {
-        GoalId = s.GoalId, Objective = s.Objective, Verification = s.Verification, Status = s.Status,
-        Constraints = s.Constraints, TokenBudget = s.TokenBudget,
+        GoalId = s.GoalId, Objective = s.Objective, Verification = s.Verification, Mode = s.Mode,
+        SwarmNodes = CloneSwarmNodes(s.SwarmNodes), Status = s.Status,
+        Constraints = [.. s.Constraints], TokenBudget = s.TokenBudget,
         TokensUsed = s.TokensUsed, TurnsCompleted = s.TurnsCompleted, CreatedAt = s.CreatedAt,
         PausedAt = s.PausedAt, AchievedAt = s.AchievedAt, LastEvaluation = s.LastEvaluation,
         StagnationAlertedAt = s.StagnationAlertedAt, SessionId = s.SessionId, PersistedHistory = s.PersistedHistory,
     };
+
+    private static List<SwarmNodeState> CloneSwarmNodes(IReadOnlyList<SwarmNodeState> nodes) =>
+        nodes.Select(n => new SwarmNodeState {
+            NodeId = n.NodeId,
+            Title = n.Title,
+            Objective = n.Objective,
+            Verification = n.Verification,
+            Constraints = [.. n.Constraints],
+            DependsOn = [.. n.DependsOn],
+            Status = n.Status,
+            Output = n.Output,
+            Error = n.Error,
+            Evaluation = n.Evaluation,
+            TurnsCompleted = n.TurnsCompleted,
+            TokensUsed = n.TokensUsed,
+        }).ToList();
 
     private async Task<GoalState> StartDirectAsync(
         string objective,
@@ -177,6 +231,7 @@ public sealed partial class GoalEngine {
         int? tokenBudget,
         string? systemPrompt,
         string? verification,
+        GoalMode mode,
         CancellationToken cancellationToken) {
 
         if (_run.State != null && _run.State.Status == GoalStatus.Pursuing) {
@@ -188,6 +243,7 @@ public sealed partial class GoalEngine {
             GoalId = goalId,
             Objective = objective,
             Verification = verification ?? string.Empty,
+            Mode = mode,
             Status = GoalStatus.Pursuing,
             Constraints = constraints ?? [],
             TokenBudget = tokenBudget

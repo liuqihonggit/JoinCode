@@ -12,6 +12,19 @@ public sealed partial class GoalEngine {
     private async Task RunGoalLoopAsync(CancellationTokenSource runCts) {
         var ct = runCts.Token;
         try {
+            var state = _run.State;
+            if (state is null)
+                return;
+
+            if (state.Mode == GoalMode.Swarm) {
+                if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalLoop)
+                    || !FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalSwarm)) {
+                    throw new InvalidOperationException("GoalSwarm 开关已关闭");
+                }
+                await RunSwarmLoopAsync(state, ct).ConfigureAwait(false);
+                return;
+            }
+
             if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalLoop)
                 || !FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalDirectLoop)) {
                 _deps.Logger?.LogInformation("[GoalEngine] Goal 直接轮询开关关闭，回退旧 Goal Graph 循环");
@@ -20,10 +33,10 @@ public sealed partial class GoalEngine {
             }
 
             while (!ct.IsCancellationRequested) {
-                var state = _run.State;
-                if (state is null || state.Status != GoalStatus.Pursuing)
+                var current = _run.State;
+                if (current is null || current.Status != GoalStatus.Pursuing)
                     return;
-                if (!await RunSingleGoalRoundAsync(state, ct).ConfigureAwait(false))
+                if (!await RunSingleGoalRoundAsync(current, ct).ConfigureAwait(false))
                     return;
             }
         } catch (OperationCanceledException) {
@@ -92,31 +105,23 @@ public sealed partial class GoalEngine {
         return true;
     }
 
-    private async Task<GoalEvaluationResult> EvaluateGoalRoundAsync(GoalState state, string roundOutput, CancellationToken ct) {
-        var evaluationObjective = string.IsNullOrWhiteSpace(state.Verification)
-            ? state.Objective
-            : $"{state.Objective}\n\nVerification:\n{state.Verification}";
-        return await _deps.Evaluator.EvaluateAsync(
-            evaluationObjective,
-            state.Constraints,
-            roundOutput,
-            ct).ConfigureAwait(false)
-            ?? GoalEvaluationResult.NotCompleted("评估器未返回结果");
-    }
+    private async Task<GoalEvaluationResult> EvaluateGoalRoundAsync(GoalState state, string roundOutput, CancellationToken ct) =>
+        await EvaluateObjectiveAsync(state.Objective, state.Verification, state.Constraints, roundOutput, ct).ConfigureAwait(false);
 
     private async Task<GoalRoundOutput> ExecuteGoalRoundAsync(
         GoalState state,
         int roundNumber,
         string prompt,
         int? remainingTokenBudget,
-        CancellationToken ct) {
+        CancellationToken ct,
+        string? description = null) {
         var serviceProvider = _deps.ServiceProvider
             ?? throw new InvalidOperationException("[GoalEngine] 缺少 IServiceProvider，无法执行目标回合");
         var agentService = serviceProvider.GetService<IAgentService>()
             ?? throw new InvalidOperationException("[GoalEngine] 缺少 IAgentService，无法执行目标回合");
 
         var options = new AgentSpawnOptions {
-            Description = $"goal-round-{roundNumber}",
+            Description = description ?? $"goal-round-{roundNumber}",
             Prompt = prompt,
             Role = AgentRole.Executor,
             Variant = ExecutorVariant.Code,
@@ -402,8 +407,8 @@ public sealed partial class GoalEngine {
 
     private async Task<GoalState> HandleStartCommandAsync(StartCmd c) {
         return _deps.LifecyclePipeline is not null
-            ? await StartViaPipelineAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.Verification, c.CancellationToken).ConfigureAwait(false)
-            : await StartDirectAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.Verification, c.CancellationToken).ConfigureAwait(false);
+            ? await StartViaPipelineAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.Verification, c.Mode, c.CancellationToken).ConfigureAwait(false)
+            : await StartDirectAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.Verification, c.Mode, c.CancellationToken).ConfigureAwait(false);
     }
 
     private async Task ExecuteLifecycleAsync(
@@ -441,6 +446,7 @@ public sealed partial class GoalEngine {
         internal int? TokenBudget { get; init; }
         internal string? SystemPrompt { get; init; }
         internal string? Verification { get; init; }
+        internal GoalMode Mode { get; init; } = GoalMode.Single;
         internal CancellationToken CancellationToken { get; init; }
     }
 

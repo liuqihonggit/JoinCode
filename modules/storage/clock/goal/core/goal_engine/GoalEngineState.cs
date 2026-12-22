@@ -6,6 +6,8 @@ internal sealed class GoalEngineDependencies {
     public required IChatClient Kernel { get; init; }
     /// <summary>目标评估器。</summary>
     public required IGoalEvaluator Evaluator { get; init; }
+    /// <summary>蜂群 DAG 规划器。</summary>
+    public required IGoalSwarmPlanner SwarmPlanner { get; init; }
     /// <summary>心跳。</summary>
     public required IGoalHeartbeat Heartbeat { get; init; }
     /// <summary>日志记录器。</summary>

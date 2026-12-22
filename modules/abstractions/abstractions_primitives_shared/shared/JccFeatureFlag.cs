@@ -132,4 +132,7 @@ public enum JccFeatureFlag {
 
     /// <summary>Goal 直接轮询闭环子开关（每轮注入目标/验证/约束与评估反馈，<c>JCC_GOAL_DIRECT_LOOP</c>，未设置=启用；关闭回退旧 Goal Graph 执行，TASK347）。</summary>
     GoalDirectLoop,
+
+    /// <summary>Goal 蜂群 DAG 子开关（<c>JCC_GOAL_SWARM</c>，未设置=启用；关闭拒绝 /goal_swarm 启动，TASK348）。</summary>
+    GoalSwarm,
 }

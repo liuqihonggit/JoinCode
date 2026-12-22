@@ -36,10 +36,25 @@ public sealed class GoalToolHandlers {
         response.AppendLine($"Goal: {state.Objective}");
         if (!string.IsNullOrWhiteSpace(state.Verification))
             response.AppendLine($"Verification: {state.Verification}");
+        if (state.Mode == GoalMode.Swarm)
+            response.AppendLine("Mode: swarm");
         response.AppendLine($"Status: {state.Status}");
         response.AppendLine($"Turns: {state.TurnsCompleted}");
         response.AppendLine($"Tokens: {state.TokensUsed}{(state.TokenBudget.HasValue ? $"/{state.TokenBudget.Value}" : "")}");
         response.AppendLine($"Elapsed: {(int)state.Elapsed.TotalSeconds}s");
+
+        if (state.Mode == GoalMode.Swarm) {
+            if (state.SwarmNodes.Count == 0) {
+                response.AppendLine("Swarm nodes: planning...");
+            } else {
+                var completed = state.SwarmNodes.Count(n => n.Status == GoalNodeStatus.Completed);
+                response.AppendLine($"Swarm nodes: {completed}/{state.SwarmNodes.Count} completed");
+                foreach (var node in state.SwarmNodes) {
+                    var deps = node.DependsOn.Count > 0 ? $" <- {string.Join(",", node.DependsOn)}" : string.Empty;
+                    response.AppendLine($"- [{node.Status.ToValue()}] {node.NodeId} — {node.Title}{deps}");
+                }
+            }
+        }
 
         if (state.Constraints.Count > 0) {
             response.AppendLine($"Constraints: {string.Join("; ", state.Constraints)}");

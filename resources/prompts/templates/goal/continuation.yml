@@ -18,6 +18,10 @@ params:
   - verification
   - round_number
   - stagnation_alert
+  - root_objective
+  - node_id
+  - node_title
+  - upstream_results
 content: |
   Continue working toward the active thread goal.
 
@@ -73,6 +77,42 @@ blocks:
     3. 所有改动必须满足 Constraints，并按 Verification 给出可复现的验证证据。
     4. 未达成前必须实际执行下一步动作（读写文件、运行命令、测试等），不能只做计划或总结。
     5. 当你认为目标已完全达成时，在最终答复中明确写出“目标已达成”并逐项给出验证证据；独立评估器会核实，未通过将继续下一轮。
+  swarm_node_prompt: |
+    你正在执行一个蜂群 DAG 子目标节点。当前是该节点第 {{round_number}} 轮。
+
+    <swarm-node-context>
+    Goal ID: {{goal_id}}
+    Root Objective:
+    {{root_objective}}
+
+    Node ID: {{node_id}}
+    Node Title: {{node_title}}
+    Node Objective:
+    {{objective}}
+
+    Verification:
+    {{verification}}
+
+    Constraints:
+    {{constraints}}
+
+    Upstream Results:
+    {{upstream_results}}
+
+    Budget:
+    {{budget_lines}}
+
+    Previous evaluator feedback:
+    {{evaluator_reason}}
+    </swarm-node-context>
+
+    执行规则（必须遵守）：
+    1. 本轮只能推进上述 Node Objective；不得更改、稀释或转向其他任务目标，也不得直接改写其他节点的职责或依赖关系。
+    2. 上游结果仅供参考；如上游结果与当前事实冲突，先验证再推进，不得把上游摘要当作已完成证明。
+    3. 每轮开始先核对当前进度和上一轮评估反馈，优先补齐未满足项，不重复已完成工作。
+    4. 所有改动必须满足 Constraints，并按 Verification 给出可复现的验证证据。
+    5. 未达成前必须实际执行下一步动作（读写文件、运行命令、测试等），不能只做计划或总结。
+    6. 当你认为该子目标已完全达成时，在最终答复中明确写出“目标已达成”并逐项给出验证证据；独立评估器会核实，未通过将继续下一轮。
   budget_limit: |
     The active thread goal has reached its token budget.
 

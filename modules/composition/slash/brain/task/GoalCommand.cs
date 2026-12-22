@@ -501,6 +501,11 @@ public sealed partial class GoalCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"  Token: {state.TokensUsed}{(state.TokenBudget.HasValue ? $" / {state.TokenBudget.Value}" : "")}");
         TerminalHelper.WriteLine($"  已用时间: {state.Elapsed:hh\\:mm\\:ss}");
 
+        if (state.Mode == GoalMode.Swarm) {
+            TerminalHelper.WriteLine("  模式: 蜂群 DAG");
+            ShowSwarmNodes(state);
+        }
+
         if (state.Constraints.Count > 0) {
             TerminalHelper.WriteLine($"  约束: {string.Join(", ", state.Constraints)}");
         }
@@ -525,15 +530,41 @@ public sealed partial class GoalCommand : ChatCommandBase {
     /// <summary>
     /// 目标启动回执 — 直接展示用户目标与状态，不再展示 GoalSpec 收集提示词。
     /// </summary>
-    private static void ShowGoalStarted(GoalState state) {
+    internal static void ShowGoalStarted(GoalState state) {
         TerminalHelper.NewLine();
-        TerminalHelper.WriteLine($"{TerminalColors.Info}◎ /goal 已启动{AnsiStyleEnumConstants.Reset}");
+        var commandLabel = state.Mode == GoalMode.Swarm ? "/goal_swarm" : "/goal";
+        TerminalHelper.WriteLine($"{TerminalColors.Info}◎ {commandLabel} 已启动{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"  目标: {FormatObjectiveForDisplay(state.Objective)}");
         if (!string.IsNullOrWhiteSpace(state.Verification))
             TerminalHelper.WriteLine($"  验证: {FormatObjectiveForDisplay(state.Verification)}");
         TerminalHelper.WriteLine($"  ID: {state.GoalId}");
         TerminalHelper.WriteLine($"  状态: {FormatStatus(state.Status)}");
+        if (state.Mode == GoalMode.Swarm)
+            TerminalHelper.WriteLine("  模式: 蜂群 DAG（拓扑生成中，/goal status 查看进度）");
         TerminalHelper.NewLine();
+    }
+
+    private static void ShowSwarmNodes(GoalState state) {
+        if (state.SwarmNodes.Count == 0) {
+            TerminalHelper.WriteLine("  子目标: 规划中...");
+            return;
+        }
+        var completed = state.SwarmNodes.Count(n => n.Status == GoalNodeStatus.Completed);
+        TerminalHelper.WriteLine($"  子目标: {completed}/{state.SwarmNodes.Count} 已完成");
+        foreach (var node in state.SwarmNodes) {
+            var status = node.Status switch {
+                GoalNodeStatus.Pending => "待执行",
+                GoalNodeStatus.Running => "执行中",
+                GoalNodeStatus.Completed => "已完成",
+                GoalNodeStatus.Failed => "失败",
+                GoalNodeStatus.Skipped => "跳过",
+                _ => node.Status.ToString(),
+            };
+            var deps = node.DependsOn.Count > 0 ? $" ← {string.Join(",", node.DependsOn)}" : string.Empty;
+            TerminalHelper.WriteLine($"    [{status}] {node.NodeId} — {node.Title}{deps}（轮 {node.TurnsCompleted}，Token {node.TokensUsed}）");
+            if (node.Status == GoalNodeStatus.Failed && !string.IsNullOrWhiteSpace(node.Error))
+                TerminalHelper.WriteLine($"      错误: {node.Error}");
+        }
     }
 
     /// <summary>GoalSpec 收集模式启动回执（旧 Registry 路径保留）。</summary>

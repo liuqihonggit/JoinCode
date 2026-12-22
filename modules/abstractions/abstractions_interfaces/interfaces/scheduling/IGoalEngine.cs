@@ -14,6 +14,15 @@ public interface IGoalEngine {
         CancellationToken cancellationToken = default,
         string? verification = null);
 
+    /// <summary>启动蜂群目标（Planner 拆分多子目标 DAG，按依赖调度子目标循环）</summary>
+    Task<GoalState> StartSwarmAsync(
+        string objective,
+        List<string>? constraints = null,
+        int? tokenBudget = null,
+        string? systemPrompt = null,
+        CancellationToken cancellationToken = default,
+        string? verification = null);
+
     /// <summary>暂停目标</summary>
     Task PauseAsync(CancellationToken cancellationToken = default);
 

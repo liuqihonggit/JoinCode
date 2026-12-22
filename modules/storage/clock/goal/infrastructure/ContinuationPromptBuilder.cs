@@ -73,6 +73,58 @@ public static class ContinuationPromptBuilder {
     }
 
     /// <summary>
+    /// 构建蜂群 DAG 子目标节点每轮执行提示词 — 注入总目标、节点目标、上游结果与评估反馈。
+    /// </summary>
+    /// <param name="goalId">蜂群目标标识</param>
+    /// <param name="rootObjective">总目标描述</param>
+    /// <param name="nodeId">节点标识</param>
+    /// <param name="nodeTitle">节点标题</param>
+    /// <param name="objective">子目标描述</param>
+    /// <param name="verification">子目标验证方式</param>
+    /// <param name="constraints">约束条件列表</param>
+    /// <param name="upstreamResults">上游节点结果摘要</param>
+    /// <param name="roundNumber">节点当前轮次（从 1 开始）</param>
+    /// <param name="tokensUsed">已用 Token 数</param>
+    /// <param name="tokenBudget">Token 预算上限，可为空</param>
+    /// <param name="lastEvaluation">节点最近一次评估结果，可为空</param>
+    /// <returns>节点本轮完整执行提示词</returns>
+    public static string BuildSwarmNodePrompt(
+        string goalId,
+        string rootObjective,
+        string nodeId,
+        string nodeTitle,
+        string objective,
+        string verification,
+        IReadOnlyList<string> constraints,
+        string upstreamResults,
+        int roundNumber,
+        int tokensUsed,
+        int? tokenBudget,
+        GoalEvaluationResult? lastEvaluation) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(goalId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(rootObjective);
+        ArgumentException.ThrowIfNullOrWhiteSpace(nodeId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(objective);
+        ArgumentNullException.ThrowIfNull(constraints);
+
+        return PromptResourceLoader.Default.RenderBlock("continuation", "swarm_node_prompt", new Dictionary<string, string> {
+            ["goal_id"] = goalId,
+            ["root_objective"] = rootObjective,
+            ["node_id"] = nodeId,
+            ["node_title"] = string.IsNullOrWhiteSpace(nodeTitle) ? nodeId : nodeTitle,
+            ["objective"] = objective,
+            ["verification"] = string.IsNullOrWhiteSpace(verification)
+                ? "未单独指定；以 Node Objective 的交付结果和可复现验证证据为准"
+                : verification,
+            ["constraints"] = BuildConstraintsText(constraints),
+            ["upstream_results"] = string.IsNullOrWhiteSpace(upstreamResults) ? "无（无上游依赖）" : upstreamResults,
+            ["budget_lines"] = BuildBudgetLines(tokensUsed, tokenBudget),
+            ["round_number"] = roundNumber.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["evaluator_reason"] = lastEvaluation?.Reason ?? "无（首轮开始）",
+        });
+    }
+
+    /// <summary>
     /// 构造约束文本 — 纯函数,无副作用,确定性输出。
     /// </summary>
     /// <param name="constraints">约束条件列表</param>

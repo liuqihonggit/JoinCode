@@ -46,7 +46,7 @@ public sealed class ToolTaskWatchdogSource : IPerceptionSource {
     }
 
     /// <inheritdoc />
-    public string Name => "tool-task-watchdog";
+    public string Name => PerceptionProviderIds.ToolTaskWatchdog;
 
     /// <inheritdoc />
     public PerceptionSourceKind Kind => PerceptionSourceKind.Background;

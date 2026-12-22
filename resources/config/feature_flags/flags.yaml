@@ -18,6 +18,7 @@ flags:
     fail_safe: true
     group: behavior
     description: 显式流程感知面（人类意图/OS/项目/Git/会话环境切换状态机与首步投影；关闭则不探测不注入，ADR 0237）
+    parent: Perception
   - key: BackgroundPerception
     env: JCC_BACKGROUND_PERCEPTION
     type: bool
@@ -33,6 +34,7 @@ flags:
     fail_safe: true
     group: behavior
     description: 结构化感知推荐与 PERCEPTION_DECISION 协议（DSG078 P0 试点期默认关闭；关闭退回纯文本事件，不注入选项不剥离协议行）
+    parent: Perception
   - key: PerceptionLedger
     env: JCC_PERCEPTION_LEDGER
     type: bool

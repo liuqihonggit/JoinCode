@@ -1,7 +1,7 @@
 # JCC-A 条例第十三条：存量单级布尔开关基线（只减不增）
 # 新增开关必须分级：挂到既有总开关的 parent 下（子开关），或作为总开关至少带一个子开关；不得新增单级孤立开关。
 # 格式: 每行一个 JccFeatureFlag key；给存量开关补 parent 后从本文件移除并同步下调 baseline_limit。
-# baseline_limit: 22
+# baseline_limit: 21
 AllBackground
 BackgroundWaitTarget
 BotPersonality
@@ -17,7 +17,6 @@ GhCiFailureLogs
 LongTaskPump
 NotifyCompaction
 RepoCaseAudit
-SituationPerception
 TeamRoundRobin
 ToolExposureOverride
 ToolLifecycle

@@ -59,7 +59,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
     }
 
     /// <inheritdoc />
-    public string Name => "environment";
+    public string Name => PerceptionProviderIds.Environment;
 
     /// <inheritdoc />
     public PerceptionSourceKind Kind => PerceptionSourceKind.System;
@@ -237,7 +237,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
 
     private int EnqueueRoundZeroFacts(IReadOnlyList<EnvironmentFact> facts, DateTimeOffset now, int budget) {
         if (facts.Count == 0) return 0;
-        var rule = _rules.Resolve("environment_round_zero");
+        var rule = _rules.Resolve(PerceptionRuleIds.EnvironmentRoundZero);
         if (!rule.Bootstrap || !rule.Hint || !_rules.IsEnabled(rule)) return 0;
         var effective = _rules.RoundZero.InstallMode == RuntimeRoundZeroConfig.InstallModeOff
             ? facts.Select(static f => f with { InstallCommand = null, InstallTaskId = null }).ToList()
@@ -247,7 +247,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
         var signature = string.Join("|", effective.Select(static f => $"{f.Name}:{f.Present}:{f.Version}:{f.Detail}"));
         EnqueueToPolicy(rule, new EnvironmentDeliveryItem {
             EventId = $"env-round0:{ShortHash(signature)}",
-            Kind = "environment_round_zero",
+            Kind = PerceptionRuleIds.EnvironmentRoundZero,
             RawText = xml,
         }, now);
         return 1;
@@ -255,7 +255,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
 
     private int EnqueueRoundZeroConflicts(IReadOnlyList<EnvironmentConflict> conflicts, DateTimeOffset now, int budget) {
         if (conflicts.Count == 0) return 0;
-        var rule = _rules.Resolve("git_worktree_overlap");
+        var rule = _rules.Resolve(PerceptionRuleIds.GitWorktreeOverlap);
         if (!rule.Bootstrap || !rule.Hint || !_rules.IsEnabled(rule)) return 0;
         var xml = EnvironmentConflictFormatter.FormatBootstrap(conflicts, budget);
         if (xml.Length == 0) return 0;
@@ -265,7 +265,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
             : null;
         EnqueueToPolicy(rule, new EnvironmentDeliveryItem {
             EventId = $"env-bootstrap:{ShortHash(signature)}",
-            Kind = "git_worktree_overlap",
+            Kind = PerceptionRuleIds.GitWorktreeOverlap,
             RawText = xml,
             Recommendation = recommendation,
         }, now);

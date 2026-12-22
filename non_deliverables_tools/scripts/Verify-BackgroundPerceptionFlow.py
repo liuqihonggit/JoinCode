@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """DSG078 §9 万物皆后台感知真机验收（本地 SSE mock + 真实 jcc.exe）。
 
-验证：
-  1. 感知工厂日志出现 background provider 且显式 wired digest=True；
-  2. mock 模型发起真实后台任务（powershell 慢命令）→ 下一轮模型请求收到
+验证（同一输入按 关闭 → 开启 → 父开关关闭 三场景逐项打勾）：
+  1. 关闭（JCC_BACKGROUND_PERCEPTION=0）：工厂仍创建 Session，但 provider 列表不含 background，
+     无 background wired / 无推荐卡 / 无 background 规则台账；
+  2. 开启（默认/显式开）：感知工厂日志出现 background provider 且显式 wired digest=True；
+     mock 模型发起真实后台任务（powershell 慢命令）→ 下一轮请求收到
      background.tasks_active 推荐卡（background_inspect/wait/continue）或带查看入口的后台句柄；
-  3. 模型回填 PERCEPTION_DECISION 并调用 tool_task_list → 台账记录 evaluation/delivered/decision/execution；
-  4. JCC_BACKGROUND_PERCEPTION=0 时工厂不装配 background provider，不注入后台推荐卡/台账。
+     模型回填 PERCEPTION_DECISION 并调用 tool_task_list → 台账记录 evaluation/delivered/decision/execution；
+  3. 父开关关闭（JCC_PERCEPTION=0，子开关 JCC_BACKGROUND_PERCEPTION=1 保持开启）：
+     启动诊断 recommendations/ledger/experiments 全部级联为 False；不创建感知 Session、不注入、不写任何台账。
 
 用法:
   python non_deliverables_tools/scripts/Verify-BackgroundPerceptionFlow.py --workdir .xxx/e2e/background-flow-<ts>
@@ -88,8 +91,8 @@ def _build_turn(scenario: str, index: int, body: dict) -> tuple[str, dict | None
             "name": "web_to_markdown",
             "arguments": json.dumps({"url": slow_url, "max_length": 1000}, ensure_ascii=False),
         }
-    if scenario == "off":
-        return "后台任务已启动，本次关闭后台感知验证。", None
+    if scenario != "on":
+        return "后台任务已启动，本次关闭感知验证。", None
     rec_id = _find_bg_rec_id(body)
     if index == 1 and rec_id:
         return (
@@ -162,7 +165,12 @@ def _create_fixture(root: Path) -> Path:
 
 def _base_env(app_data: Path, endpoint: str) -> dict[str, str]:
     env = os.environ.copy()
-    for key in ("JCC_MODEL_ID", "JCC_MODEL", "JCC_PROVIDER", "JCC_BACKGROUND_PERCEPTION", "JCC_PERCEPTION_RECOMMENDATIONS"):
+    for key in (
+        "JCC_MODEL_ID", "JCC_MODEL", "JCC_PROVIDER",
+        "JCC_PERCEPTION", "JCC_SITUATION_PERCEPTION", "JCC_BACKGROUND_PERCEPTION",
+        "JCC_PERCEPTION_RECOMMENDATIONS", "JCC_PERCEPTION_LEDGER", "JCC_PERCEPTION_EXPERIMENTS",
+        "JCC_ENVIRONMENT_INBOX", "JCC_LONG_TASK_PUMP", "JCC_TOOL_WATCHDOG",
+    ):
         env.pop(key, None)
     env.update({
         "JCC_APP_DATA_FOLDER": str(app_data),
@@ -175,6 +183,7 @@ def _base_env(app_data: Path, endpoint: str) -> dict[str, str]:
         "JCC_PERCEPTION": "1",
         "JCC_PERCEPTION_RECOMMENDATIONS": "1",
         "JCC_PERCEPTION_LEDGER": "1",
+        "JCC_PERCEPTION_EXPERIMENTS": "1",
         "JCC_PARAM_RUNTIME_EVENTS_BOOTSTRAP_PROBE_TIMEOUT_MS": "15000",
     })
     return env
@@ -197,6 +206,17 @@ def _all_messages_text(requests: list[dict]) -> str:
             if isinstance(message, dict):
                 content = message.get("content") or ""
                 parts.append(content if isinstance(content, str) else json.dumps(content, ensure_ascii=False))
+    return "\n".join(parts)
+
+
+def _non_system_messages_text(requests: list[dict]) -> str:
+    parts: list[str] = []
+    for request in requests:
+        for message in request.get("messages", []) or []:
+            if not isinstance(message, dict) or message.get("role") == "system":
+                continue
+            content = message.get("content") or ""
+            parts.append(content if isinstance(content, str) else json.dumps(content, ensure_ascii=False))
     return "\n".join(parts)
 
 
@@ -249,52 +269,91 @@ def main() -> int:
         if not condition:
             failures.append(name)
 
-    try:
-        # --- 开启后台感知 ---
-        STATE.reset("on")
-        app_data = workdir / "appdata-on"
-        env = _base_env(app_data, endpoint)
-        code, out = _run_jcc(jcc, ["-p", "验收后台任务感知"], env, fixture, workdir / "background-on.log", args.timeout)
-        requests = list(STATE.requests)
-        (workdir / "background-on.requests.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in requests), encoding="utf-8")
-        entries = _ledger_entries(app_data)
-        (workdir / "background-on.ledger.json").write_text(json.dumps(entries, ensure_ascii=False, indent=2), encoding="utf-8")
-        message_text = _all_messages_text(requests)
-        print(f"[INFO] on: exit={code} requests={len(requests)} ledger_entries={len(entries)}")
-        check("on: 感知工厂日志含 background provider", "providers=[" in out and "background" in out.split("providers=[", 1)[-1].split("]", 1)[0], out[-1000:])
-        check("on: 工厂显式装配 background 且 digest=True", "[PERCEPTION] background wired digest=True" in out, out[-1000:])
-        check("on: 后台源仅由 background provider 独占（di-sources 过滤）", "di-sources skipped=1 background source(s) owned by background provider" in out, out[-1200:])
-        check("on: 模型收到 background.tasks_active 推荐卡与选项",
-              "background.tasks_active" in message_text and "rec-bg-active-" in message_text
-              and "background_inspect" in message_text and "background_wait" in message_text
-              and "background_continue" in message_text, message_text[-1200:])
-        check("on: 推荐卡带主动查看入口", "主动查看入口" in message_text or "查看：" in message_text, message_text[-1200:])
-        check("on: 用户可见输出不含 PERCEPTION_DECISION 协议行", DECISION_PREFIX not in out, out[-500:])
-        check("on: 台账记录 background.tasks_active 评估 met",
-              any(e.get("type") == "evaluation" and e.get("ruleId") == "background.tasks_active" and e.get("status") == "met" for e in entries),
-              json.dumps(entries, ensure_ascii=False)[:1600])
-        check("on: 台账记录推荐投递/选择 background_inspect/执行 succeeded",
-              any(e.get("type") == "delivered" and str(e.get("recommendationId", "")).startswith("rec-bg-active-") and e.get("delivered") is True for e in entries)
-              and any(e.get("type") == "decision" and e.get("optionId") == "background_inspect" and e.get("status") == "chosen" for e in entries)
-              and any(e.get("type") == "execution" and e.get("optionId") == "background_inspect" and e.get("status") == "succeeded" for e in entries),
-              json.dumps(entries, ensure_ascii=False)[:2000])
+    prompt = "验收后台任务感知：请启动后台任务并汇报状态"
 
-        # --- 关闭后台感知 ---
-        STATE.reset("off")
-        off_data = workdir / "appdata-off"
-        off_env = _base_env(off_data, endpoint)
-        off_env["JCC_BACKGROUND_PERCEPTION"] = "0"
-        code_off, out_off = _run_jcc(jcc, ["-p", "验收后台感知关闭"], off_env, fixture, workdir / "background-off.log", args.timeout)
-        off_requests = list(STATE.requests)
-        (workdir / "background-off.requests.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in off_requests), encoding="utf-8")
-        off_entries = _ledger_entries(off_data)
-        (workdir / "background-off.ledger.json").write_text(json.dumps(off_entries, ensure_ascii=False, indent=2), encoding="utf-8")
-        off_text = _all_messages_text(off_requests)
-        print(f"[INFO] off: exit={code_off} requests={len(off_requests)} ledger_entries={len(off_entries)}")
-        providers_segment = out_off.split("providers=[", 1)[-1].split("]", 1)[0] if "providers=[" in out_off else ""
-        check("off: 工厂 provider 列表不含 background", "providers=[" in out_off and "background" not in providers_segment, out_off[-1000:])
-        check("off: 不注入 background.tasks_active 推荐卡", "rec-bg-active-" not in off_text and "background.tasks_active" not in off_text, off_text[-1000:])
-        check("off: 不写 background 规则台账", not any(str(e.get("ruleId", "")).startswith("background.") for e in off_entries), json.dumps(off_entries, ensure_ascii=False)[:1200])
+    def providers_segment(output: str) -> str:
+        return output.split("providers=[", 1)[-1].split("]", 1)[0] if "providers=[" in output else ""
+
+    def run_case(name: str, scenario: str, overrides: dict[str, str]) -> dict:
+        STATE.reset(scenario)
+        app_data = workdir / f"appdata-{name}"
+        env = _base_env(app_data, endpoint)
+        env.update(overrides)
+        code, out = _run_jcc(jcc, ["-p", prompt], env, fixture, workdir / f"background-{name}.log", args.timeout)
+        requests = list(STATE.requests)
+        (workdir / f"background-{name}.requests.jsonl").write_text(
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in requests), encoding="utf-8")
+        entries = _ledger_entries(app_data)
+        (workdir / f"background-{name}.ledger.json").write_text(
+            json.dumps(entries, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[INFO] {name}: exit={code} requests={len(requests)} ledger_entries={len(entries)}")
+        return {
+            "code": code,
+            "out": out,
+            "requests": requests,
+            "entries": entries,
+            "text": _all_messages_text(requests),
+            "visible_text": _non_system_messages_text(requests),
+            "app_data": app_data,
+        }
+
+    try:
+        # --- 1) 关闭子开关（同一输入，先关）---
+        off = run_case("off", "off", {"JCC_BACKGROUND_PERCEPTION": "0"})
+        check("off: 进程正常结束", off["code"] == 0, off["out"][-1000:])
+        check("off: 感知工厂仍创建 Session 但 provider 列表不含 background",
+              "providers=[" in off["out"] and "background" not in providers_segment(off["out"]), off["out"][-1000:])
+        check("off: 未装配 background 源", "[PERCEPTION] background wired" not in off["out"], off["out"][-1000:])
+        check("off: 不注入 background.tasks_active 推荐卡",
+              "rec-bg-active-" not in off["text"] and "background.tasks_active" not in off["text"], off["text"][-1000:])
+        check("off: 不写 background 规则台账",
+              not any(str(e.get("ruleId", "")).startswith("background.") for e in off["entries"]),
+              json.dumps(off["entries"], ensure_ascii=False)[:1200])
+
+        # --- 2) 开启（同一输入，再开）---
+        on = run_case("on", "on", {})
+        check("on: 进程正常结束", on["code"] == 0, on["out"][-1000:])
+        check("on: 感知工厂日志含 background provider",
+              "providers=[" in on["out"] and "background" in providers_segment(on["out"]), on["out"][-1000:])
+        check("on: 工厂显式装配 background 且 digest=True",
+              "[PERCEPTION] background wired digest=True" in on["out"], on["out"][-1000:])
+        check("on: 后台源仅由 background provider 独占（di-sources 过滤）",
+              "di-sources skipped=1 background source(s) owned by background provider" in on["out"], on["out"][-1200:])
+        check("on: 模型收到 background.tasks_active 推荐卡与选项",
+              "background.tasks_active" in on["text"] and "rec-bg-active-" in on["text"]
+              and "background_inspect" in on["text"] and "background_wait" in on["text"]
+              and "background_continue" in on["text"], on["text"][-1200:])
+        check("on: 推荐卡带主动查看入口", "主动查看入口" in on["text"] or "查看：" in on["text"], on["text"][-1200:])
+        check("on: 非系统消息收到 <perception> 片段", "<perception>" in on["visible_text"], on["visible_text"][-800:])
+        check("on: 用户可见输出不含 PERCEPTION_DECISION 协议行", DECISION_PREFIX not in on["out"], on["out"][-500:])
+        check("on: 台账记录 background.tasks_active 评估 met",
+              any(e.get("type") == "evaluation" and e.get("ruleId") == "background.tasks_active" and e.get("status") == "met" for e in on["entries"]),
+              json.dumps(on["entries"], ensure_ascii=False)[:1600])
+        check("on: 台账记录推荐投递/选择 background_inspect/执行 succeeded",
+              any(e.get("type") == "delivered" and str(e.get("recommendationId", "")).startswith("rec-bg-active-") and e.get("delivered") is True for e in on["entries"])
+              and any(e.get("type") == "decision" and e.get("optionId") == "background_inspect" and e.get("status") == "chosen" for e in on["entries"])
+              and any(e.get("type") == "execution" and e.get("optionId") == "background_inspect" and e.get("status") == "succeeded" for e in on["entries"]),
+              json.dumps(on["entries"], ensure_ascii=False)[:2000])
+
+        # --- 3) 父开关关闭（子开关保持开启，验证级联）---
+        parent_off = run_case("parent-off", "parent-off",
+                              {"JCC_PERCEPTION": "0", "JCC_BACKGROUND_PERCEPTION": "1"})
+        check("parent-off: 进程正常结束", parent_off["code"] == 0, parent_off["out"][-1000:])
+        check("parent-off: 总开关关闭日志存在",
+              "[PERCEPTION] disabled by JCC_PERCEPTION" in parent_off["out"], parent_off["out"][-1000:])
+        check("parent-off: 子开关保持 1 时启动诊断全部级联为 False",
+              "recommendations=False ledger=False experiments=False" in parent_off["out"], parent_off["out"][-1200:])
+        check("parent-off: 未创建感知 Session（无 provider 会话日志与 background wired）",
+              "providers=[" not in parent_off["out"] and "[PERCEPTION] background wired" not in parent_off["out"],
+              parent_off["out"][-1000:])
+        check("parent-off: 非系统消息不含感知片段与后台推荐",
+              "<perception>" not in parent_off["visible_text"]
+              and "rec-bg-active-" not in parent_off["text"]
+              and "background.tasks_active" not in parent_off["text"],
+              parent_off["visible_text"][-800:])
+        check("parent-off: 不写任何感知台账",
+              not parent_off["entries"] and not (parent_off["app_data"] / "perception" / "ledger").exists(),
+              json.dumps(parent_off["entries"], ensure_ascii=False)[:1200])
     finally:
         server.shutdown()
         server.server_close()
@@ -302,7 +361,7 @@ def main() -> int:
     if failures:
         print(f"[FAIL] 后台任务感知真机验收失败 {len(failures)} 项: {failures}")
         return 1
-    print("[OK] 后台任务感知（主动查看 + 被动投影）真机验收通过")
+    print("[OK] 后台任务感知（主动查看 + 被动投影 + 子/父开关二值）真机验收通过")
     return 0
 
 

@@ -3,7 +3,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// <summary>
 /// 子代理并发热重载接口 — settings.json 变更时由 SubAgentConcurrencyMiddleware 调用，
 /// 实时更新各组件的 SemaphoreSlim 上限（ADR 0048 热重载）。
-/// 实现方：AgentCoordinator / ForkSubAgentManager / GoalGraphEngine。
+/// 实现方：AgentCoordinator / ForkSubAgentManager。
 /// </summary>
 public interface ISubAgentConcurrencyUpdater {
     /// <summary>

@@ -2,11 +2,11 @@
 id: slash
 tier: secondary
 name: jcc-tool-slash
-summary: "斜杠命令节点 — 97 个命令，15 个分类；配置顾问模型; 查看和管理代理; 长期助手模式"
+summary: "斜杠命令节点 — 98 个命令，15 个分类；配置顾问模型; 查看和管理代理; 长期助手模式"
 category: slash
 exe: jcc-tool-slash.exe
 tags: [Agent, Auth, Bridge, Code, Config, Info, Law, Model]
-tool_count: 97
+tool_count: 98
 local_tool_count: 4
 parameters: []
 tools:
@@ -136,7 +136,10 @@ tools:
     description: "生成代码"
   - id: goal
     mode: host
-    description: "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）"
+    description: "目标自主循环引擎 — 持续执行直到目标达成并由 AI 主动关闭"
+  - id: goal_swarm
+    mode: host
+    description: "蜂群 DAG 目标编排 — Planner 拆分多子目标并按依赖持续执行"
   - id: heapdump
     mode: local
     description: "生成堆转储用于诊断"

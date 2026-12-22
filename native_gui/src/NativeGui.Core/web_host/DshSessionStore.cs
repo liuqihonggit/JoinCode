@@ -511,7 +511,6 @@ internal sealed class DshSessionStore {
                     Revision = goal.Revision,
                     Objective = goal.Objective,
                     Phase = goal.Phase,
-                    MaxGoalRounds = goal.MaxGoalRounds,
                 },
                 RoundsStarted = goal.RoundsStarted,
                 CreatedAt = goal.CreatedAt,

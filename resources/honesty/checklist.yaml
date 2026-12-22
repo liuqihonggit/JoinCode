@@ -107,3 +107,8 @@ items:
     status: done
     evidence: "真机 jcc tool find rm 从 6 个节点降到 1 个（只剩 file），find pr/request/cat 既有预期不变；两字母走词边界（下划线是分词符）、≥3 字母保留子串语义；CliToolNodeTests 78 条（新增 2 条先红）+ Host.Tests 全量通过"
     next: 无需动作
+  - id: jcca_gate_wiring
+    title: JCC-A 条例门禁清理的接线与开关二值验收 — 条例门禁/锁门禁已接 CI，StyleGate/空值门禁未接 CI
+    status: pending
+    evidence: "PR #1146；Verify-JccaRegulation（ci-architecture 已接线）11 章 43 条全绿；Verify-NoLockPrimitives（ci-unit-tests 已接线）27 文件 63 处 -> 23 文件 55 处；Verify-StyleGate 0 命中、Verify-NullForgivingBudget 通过，但两者均未接入 CI；本次清理无行为开关，二值验收不适用；真机 Verify-BackgroundPerceptionFlow 的 JCC_BACKGROUND_PERCEPTION on/off 11 项全过"
+    next: "把 Verify-StyleGate 与 Verify-NullForgivingBudget 接入 CI；暂不接线则按 JCC-A 第二十九条写明原因与本地执行命令"

@@ -2,12 +2,10 @@ namespace Core.Goal;
 
 /// <summary>
 /// 目标状态机 — 语义操作（<see cref="GoalOperation"/>）到目标状态（<see cref="GoalStatus"/>）的唯一迁移表。
-/// <para>边 = 操作：Start/Resume/Reset → Pursuing，Pause → Paused，MarkCompleted → Achieved，
+/// <para>边 = 操作：Start/Resume → Pursuing，Pause → Paused，MarkCompleted → Achieved，
 /// MarkUnmet/Clear → Unmet，BudgetLimited 由预算耗尽进入。</para>
 /// <para>位掩码表只回答“允许从哪到哪”；<see cref="Transit(GoalState, GoalOperation)"/> 按操作查目标并校验后写入，
 /// 非法迁移抛异常且保持原状态。</para>
-/// <para>Reset 是“同一目标回到第一步”的实例重置操作：状态回 Pursuing，并清空进度、评估与时间戳
-/// （清哪些字段见 <see cref="ResetProgress"/>）。</para>
 /// </summary>
 public static class GoalStateTransitions {
     /// <summary>
@@ -33,7 +31,6 @@ public static class GoalStateTransitions {
         GoalOperation.Clear => GoalStatus.Unmet,
         GoalOperation.MarkCompleted => GoalStatus.Achieved,
         GoalOperation.MarkUnmet => GoalStatus.Unmet,
-        GoalOperation.Reset => GoalStatus.Pursuing,
         _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, "未知的目标生命周期操作")
     };
 
@@ -66,23 +63,7 @@ public static class GoalStateTransitions {
     }
 
     /// <summary>
-    /// 同一目标回到第一步：状态转回 Pursuing，清空轮数/Token/暂停时间/达成时间/最近评估/停滞告警时间。
-    /// <para>保留 GoalId / Objective / Constraints / 预算；图节点进度由 GoalEngine 另行清空。</para>
-    /// </summary>
-    /// <param name="state">要重置的目标状态。</param>
-    public static void ResetProgress(GoalState state) {
-        ArgumentNullException.ThrowIfNull(state);
-        Transit(state, GoalOperation.Reset);
-        state.TurnsCompleted = 0;
-        state.TokensUsed = 0;
-        state.PausedAt = null;
-        state.AchievedAt = null;
-        state.LastEvaluation = null;
-        state.StagnationAlertedAt = null;
-    }
-
-    /// <summary>
-    /// 是否为终态 — Achieved/Unmet/BudgetLimited 为终态（可重新 Start 或 Reset 回到 Pursuing，但不可自动转出）
+    /// 是否为终态 — Achieved/Unmet/BudgetLimited 为终态（不可自动转出）
     /// </summary>
     public static bool IsTerminal(GoalStatus state) =>
         state is GoalStatus.Achieved or GoalStatus.Unmet or GoalStatus.BudgetLimited;

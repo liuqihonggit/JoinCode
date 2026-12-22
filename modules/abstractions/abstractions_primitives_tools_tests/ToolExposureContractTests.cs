@@ -85,7 +85,7 @@ public sealed class ToolExposureContractTests {
     [Fact]
     public void ControlTools_LiveInAgentGroup_AndAreHost() {
         var agent = Assert.Single(CliGroupIndex.LoadDefault().Groups, group => group.Id == "agent");
-        var controls = new[] { "enter_plan_mode", "exit_plan_mode", "goal_get", "goal_update", "goal_graph_define", "round_gate" };
+        var controls = new[] { "enter_plan_mode", "exit_plan_mode", "goal_get", "goal_update", "round_gate" };
         var baseIds = BaseToolRegistry.LoadDefault().All.Select(tool => tool.Id).ToHashSet(StringComparer.Ordinal);
 
         Assert.All(controls, id => {

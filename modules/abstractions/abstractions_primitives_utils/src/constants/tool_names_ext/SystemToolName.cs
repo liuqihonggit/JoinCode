@@ -120,10 +120,6 @@ public enum SystemToolName {
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     GoalUpdate,
 
-    [EnumValue("goal_graph_define")]
-    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
-    GoalGraphDefine,
-
     [EnumValue("resume_timed_out_task")]
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     ResumeTimedOutTask,

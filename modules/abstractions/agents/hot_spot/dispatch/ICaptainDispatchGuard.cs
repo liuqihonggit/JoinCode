@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.Interfaces;
 
 /// <summary>
 /// 队长派发守卫 — 派发前查热点表，热点文件契约改队长自己揽不派Worker
-/// 纯逻辑决策，不执行实际派发（执行在单元C接入GoalGraphEngine时调用）
+/// 纯逻辑决策，不执行实际派发。
 /// </summary>
 public interface ICaptainDispatchGuard {
     /// <summary>

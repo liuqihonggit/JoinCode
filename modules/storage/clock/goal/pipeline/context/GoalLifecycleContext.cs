@@ -23,9 +23,6 @@ public enum GoalOperation {
     /// <summary>标记目标未完成</summary>
     [EnumValue("markUnmet")]
     MarkUnmet,
-    /// <summary>重置同一目标的进度（回退到第一步：状态回 Pursuing，清空轮数与评估）</summary>
-    [EnumValue("reset")]
-    Reset,
 }
 
 /// <summary>

@@ -74,11 +74,11 @@ public sealed class MockServerSharedFixture : IAsyncLifetime {
         _mockServerProcess.BeginOutputReadLine();
         _mockServerProcess.BeginErrorReadLine();
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         try {
             _port = await readyTcs.Task.WaitAsync(cts.Token).ConfigureAwait(true);
         } catch (OperationCanceledException) {
-            throw new InvalidOperationException("[GEN041] 等待共享 MockServer 就绪超时(25s)");
+            throw new InvalidOperationException("[GEN041] 等待共享 MockServer 就绪超时(60s)");
         }
     }
 
@@ -92,7 +92,7 @@ public sealed class MockServerSharedFixture : IAsyncLifetime {
 
         await _replaceLock.WaitAsync(ct).ConfigureAwait(true);
         try {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
             using var content = new StringContent(configJson, Encoding.UTF8, "application/json");
             var response = await http.PostAsync($"{BaseUrl}/__control__/replace_script", content, ct).ConfigureAwait(true);
             response.EnsureSuccessStatusCode();

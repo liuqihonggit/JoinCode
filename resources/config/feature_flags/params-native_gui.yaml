@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/native_gui：32 项
+# parameters/native_gui：31 项
 schema_version: 1
 
 parameters:
@@ -18,13 +18,6 @@ parameters:
     fail_safe: true
     group: native_gui
     description: "抖动动画每步间隔（毫秒）。"
-  - key: NativeGui.DshGoalStore.DefaultMaxGoalRounds
-    env: JCC_PARAM_NATIVE_GUI_DSH_GOAL_STORE_DEFAULT_MAX_GOAL_ROUNDS
-    type: int
-    default: 10
-    fail_safe: true
-    group: native_gui
-    description: "Goal 默认轮次上限（前端 zod 可选；v1 常量 10）。"
   - key: NativeGui.DshMessageFeedbackStore.MaxNoteBytes
     env: JCC_PARAM_NATIVE_GUI_DSH_MESSAGE_FEEDBACK_STORE_MAX_NOTE_BYTES
     type: int

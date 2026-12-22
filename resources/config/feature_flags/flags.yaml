@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（38 项）
+# flags：布尔安全开关（40 项）
 schema_version: 1
 
 flags:
@@ -251,6 +251,21 @@ flags:
     fail_safe: true
     group: behavior
     description: "光标落点回读校验（SetCursorPos→GetCursorPos 比对；关闭跳过校验，TASK343）"
+  - key: GoalLoop
+    env: JCC_GOAL_LOOP
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "Goal 执行总开关（关闭拒绝 /goal 与 /goal_swarm 启动）"
+  - key: GoalSwarm
+    parent: GoalLoop
+    env: JCC_GOAL_SWARM
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "Goal 蜂群 DAG 子开关（Planner 拆分多子目标按依赖执行；关闭拒绝 /goal_swarm 启动）"
   - key: MouseInputExtended
     parent: ComputerUseExtended
     env: JCC_MOUSE_INPUT_EXTENDED

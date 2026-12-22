@@ -105,6 +105,7 @@ public enum ChatCommandName {
     // 任务
     [EnumValue("tasks")] Tasks,
     [EnumValue("goal")] Goal,
+    [EnumValue("goal_swarm")] GoalSwarm,
     [EnumValue("proactive")] Proactive,
 
     // 连接

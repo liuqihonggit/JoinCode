@@ -241,7 +241,6 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
     private async Task<string> WaitForNonInteractiveOutputAsync(TimeSpan timeout, CancellationToken ct) {
         var startTime = DateTime.UtcNow;
         var seenDone = false;
-        var seenAlive = false;
 
         while (DateTime.UtcNow - startTime < timeout) {
             ct.ThrowIfCancellationRequested();
@@ -256,8 +255,6 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
             var incrementalStderr = await CaptureStderrIncrementalAsync().ConfigureAwait(true);
             if (incrementalStderr.Contains("[AI对话结束]", StringComparison.Ordinal))
                 seenDone = true;
-            if (incrementalStderr.Contains("[ALIVE]", StringComparison.Ordinal))
-                seenAlive = true;
 
             if (seenDone) {
                 var doneOutput = await _processManager!.GetOutputAsync().ConfigureAwait(true);
@@ -267,16 +264,8 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
                 }
             }
 
-            var currentOutput = await _processManager!.GetOutputAsync().ConfigureAwait(true);
-
-            var elapsed = DateTime.UtcNow - startTime;
-            if (elapsed >= TimeSpan.FromSeconds(10)
-                && currentOutput.Length > 5
-                && !HasUnfinishedToolCall(currentOutput)
-                && !seenAlive) {
-                return currentOutput;
-            }
-
+            // 不能按「耗时达到 N 秒且 stdout 非空」提前返回：非交互启动即输出供应商横幅，
+            // 慢 CI 下会把横幅误判成完整回复，截断尚未输出的工具调用与助手响应。
             await Task.Delay(100, ct).ConfigureAwait(true);
         }
 
@@ -573,22 +562,6 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
 
 
     /// <summary>
-    /// 检测输出中是否有未完成的工具调用 — [Tool] 标记没有对应的 [OK]/[FAIL] 结束标记
-    /// </summary>
-    private static bool HasUnfinishedToolCall(string output) {
-        var toolStartCount = 0;
-        var toolEndCount = 0;
-        foreach (var line in output.Split('\n')) {
-            var trimmed = line.TrimEnd('\r');
-            if (trimmed.Contains("[Tool] ", StringComparison.Ordinal))
-                toolStartCount++;
-            if (trimmed.Contains("[OK] ", StringComparison.Ordinal) || trimmed.Contains("[FAIL] ", StringComparison.Ordinal))
-                toolEndCount++;
-        }
-        return toolStartCount > toolEndCount;
-    }
-
-    /// <summary>
     /// 等待 jcc.exe 进程就绪 — bridge_serve 模式下监听 stdout 的 session_info NDJSON 事件。
     /// </summary>
     private async Task WaitForProcessReadyAsync(CancellationToken ct) {
@@ -798,19 +771,19 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         _mockServerProcess.BeginOutputReadLine();
         _mockServerProcess.BeginErrorReadLine();
 
-        // 等待 MockServer 就绪（最多 25 秒，并行测试时资源竞争可能延迟启动）
+        // 等待 MockServer 就绪（最多 60 秒，4 路并发测试时进程启动可能被资源竞争拖慢）
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromSeconds(25));
+        cts.CancelAfter(TimeSpan.FromSeconds(60));
 
         try {
             _mockServerPort = await readyTcs.Task.WaitAsync(cts.Token).ConfigureAwait(true);
             _logger.LogInformation("[DualRoleRunner] MockServer 就绪, 端口: {Port}", _mockServerPort);
         } catch (OperationCanceledException) when (cts.IsCancellationRequested) {
             var stderr = _mockServerProcess.HasExited ? "(进程已退出)" : "(进程仍在运行)";
-            throw new InvalidOperationException($"[GEN027] 等待 MockServer 就绪超时（25s），供应商={_activeProvider}，{stderr}");
+            throw new InvalidOperationException($"[GEN027] 等待 MockServer 就绪超时（60s），供应商={_activeProvider}，{stderr}");
         } catch (TimeoutException) {
             var stderr = _mockServerProcess.HasExited ? "(进程已退出)" : "(进程仍在运行)";
-            throw new InvalidOperationException($"[GEN028] 等待 MockServer 就绪超时（25s），供应商={_activeProvider}，{stderr}");
+            throw new InvalidOperationException($"[GEN028] 等待 MockServer 就绪超时（60s），供应商={_activeProvider}，{stderr}");
         }
     }
 

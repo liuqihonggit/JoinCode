@@ -9,19 +9,25 @@ public sealed partial class GoalEngine {
     /// <param name="tokenBudget">Token 预算上限，可选</param>
     /// <param name="systemPrompt">系统提示词，可选</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="verification">验证方式/验收标准，可选</param>
     /// <returns>初始目标状态</returns>
     public async Task<GoalState> StartAsync(
         string objective,
         List<string>? constraints = null,
         int? tokenBudget = null,
         string? systemPrompt = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default,
+        string? verification = null) {
         ArgumentException.ThrowIfNullOrWhiteSpace(objective);
+        if (!JccFeatureFlags.GoalLoopEnabled)
+            throw new InvalidOperationException("Goal 开关已关闭，请开启 JCC_GOAL_LOOP");
         var cmd = new StartCmd {
             Objective = objective,
             Constraints = constraints ?? [],
             TokenBudget = tokenBudget,
             SystemPrompt = systemPrompt,
+            Verification = verification,
+            Mode = GoalMode.Single,
             CancellationToken = cancellationToken,
         };
         await _commandChannel.Writer.WriteAsync(cmd, cancellationToken).ConfigureAwait(false);
@@ -29,69 +35,38 @@ public sealed partial class GoalEngine {
         return reply is GoalState state ? state : throw new InvalidOperationException("StartAsync reply was not a GoalState");
     }
 
-    private void BuildDefaultGraphIfAbsent(string objective, int? tokenBudget) {
-        if (_run.GoalGraph is not null && _run.GraphEngine is not null)
-            return;
-
-        ArgumentNullException.ThrowIfNull(_deps.ServiceProvider);
-
-        _run.GraphEngine = new GoalGraphEngine(
-            _deps.Kernel,
-            _deps.Evaluator,
-            _deps.ServiceProvider,
-            logger: null,
-            heartbeat: _deps.Heartbeat,
-            clock: _deps.Clock);
-
-        if (_deps.TemplateRegistry is not null && _deps.TemplateRegistry.TryFindMatch(objective, out var template)) {
-            _run.GoalGraph = template.BuildGraph(_run.GraphEngine, objective);
-            _deps.Logger?.LogInformation("[GoalEngine] 匹配到 Graph 模板: {TemplateName} → {GraphName}", template.Name, _run.GoalGraph.Name);
-            return;
-        }
-
-        _run.GoalGraph = BuildDefaultGraph(objective, tokenBudget);
-        _deps.Logger?.LogInformation("[GoalEngine] 自动构建 agent→reviewer Graph: {Objective}", objective);
-    }
-
-    private static GoalGraph BuildDefaultGraph(string objective, int? tokenBudget) {
-        var dag = new Dag<GoalNodePayload>();
-
-        dag.AddNode(new DagNode<GoalNodePayload> {
-            Id = "agent",
-            Payload = new GoalNodePayload {
-                Kind = GoalNodeKind.Agent,
-                Name = AgentRole.Executor.ToValue(),
-                Role = AgentRole.Executor,
-                Instruction = objective,
-                TokenBudget = tokenBudget,
-            },
-        });
-
-        dag.AddNode(new DagNode<GoalNodePayload> {
-            Id = "reviewer",
-            Payload = new GoalNodePayload {
-                Kind = GoalNodeKind.Agent,
-                Name = "reviewer",
-                Role = AgentRole.Coordinator,
-                SystemPrompt = "You are an independent reviewer. Evaluate the following work output objectively. You must determine if the task was completed successfully. Reply with PASS if the work meets the requirements, or FAIL with specific issues if it does not. Do not assume context you were not given — judge only by what you see.",
-                Instruction = "Review the following work output and determine if it successfully completes the task. Be objective and thorough.",
-                FreshContext = true,
-                TokenBudget = tokenBudget.HasValue ? tokenBudget.Value / 4 : null,
-            },
-        });
-
-        dag.AddEdge(new DagEdge { Id = "e-agent-reviewer", FromId = "agent", ToId = "reviewer" });
-
-        const string backEdgeId = "e-reviewer-agent";
-        dag.TryAddEdge(new DagEdge { Id = backEdgeId, FromId = "reviewer", ToId = "agent", Label = "FAIL" });
-        dag.Nodes["agent"].InEdgeIds.Remove(backEdgeId);
-
-        return new GoalGraph {
-            Name = objective,
-            Dag = dag,
-            StartNodeId = "agent",
-            EndNodeIds = FrozenSet.Create("reviewer"),
+    /// <summary>
+    /// 异步启动蜂群目标 — Planner 拆分多子目标 DAG，按依赖执行子目标循环。
+    /// </summary>
+    /// <param name="objective">总目标描述</param>
+    /// <param name="constraints">约束条件列表，可选</param>
+    /// <param name="tokenBudget">Token 预算上限，可选</param>
+    /// <param name="systemPrompt">系统提示词，可选</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="verification">总体验证方式，可选</param>
+    /// <returns>初始目标状态</returns>
+    public async Task<GoalState> StartSwarmAsync(
+        string objective,
+        List<string>? constraints = null,
+        int? tokenBudget = null,
+        string? systemPrompt = null,
+        CancellationToken cancellationToken = default,
+        string? verification = null) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(objective);
+        if (!JccFeatureFlags.GoalLoopEnabled || !JccFeatureFlags.GoalSwarmEnabled)
+            throw new InvalidOperationException("GoalSwarm 开关已关闭，请使用 /goal 或开启 JCC_GOAL_SWARM");
+        var cmd = new StartCmd {
+            Objective = objective,
+            Constraints = constraints ?? [],
+            TokenBudget = tokenBudget,
+            SystemPrompt = systemPrompt,
+            Verification = verification,
+            Mode = GoalMode.Swarm,
+            CancellationToken = cancellationToken,
         };
+        await _commandChannel.Writer.WriteAsync(cmd, cancellationToken).ConfigureAwait(false);
+        var reply = await cmd.Reply.Task.ConfigureAwait(false);
+        return reply is GoalState state ? state : throw new InvalidOperationException("StartSwarmAsync reply was not a GoalState");
     }
 
     private async Task<GoalState> StartViaPipelineAsync(
@@ -99,6 +74,8 @@ public sealed partial class GoalEngine {
         List<string>? constraints,
         int? tokenBudget,
         string? systemPrompt,
+        string? verification,
+        GoalMode mode,
         CancellationToken cancellationToken) {
 
         if (_run.State != null && _run.State.Status == GoalStatus.Pursuing) {
@@ -109,6 +86,8 @@ public sealed partial class GoalEngine {
         _run.State = new GoalState {
             GoalId = goalId,
             Objective = objective,
+            Verification = verification ?? string.Empty,
+            Mode = mode,
             Status = GoalStatus.Pursuing,
             Constraints = constraints ?? [],
             TokenBudget = tokenBudget
@@ -151,9 +130,7 @@ public sealed partial class GoalEngine {
             // 自主循环必须活过启动它的回合：turn token 在回合收尾/用户 interrupt 时会被取消，
             // 链接它会让 /goal 随单轮结束而静默死亡（与 Resume 路径的独立 CTS 语义对齐）。
             // 生命周期由 Pause/Clear/MarkCompleted/MarkUnmet 与容器 Dispose 显式管理。
-            _run.EngineCts = new CancellationTokenSource();
-            _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
+            StartEngineLoop();
         }
 
         return SnapshotOf(_run.State);
@@ -161,18 +138,37 @@ public sealed partial class GoalEngine {
 
     /// <summary>创建 GoalState 快照 — 避免后台 RunGoalLoopAsync 并发修改 _run.State.Status 导致调用方读到竞态值</summary>
     private static GoalState SnapshotOf(GoalState s) => new() {
-        GoalId = s.GoalId, Objective = s.Objective, Status = s.Status,
-        Constraints = s.Constraints, TokenBudget = s.TokenBudget, TurnBudget = s.TurnBudget,
+        GoalId = s.GoalId, Objective = s.Objective, Verification = s.Verification, Mode = s.Mode,
+        SwarmNodes = CloneSwarmNodes(s.SwarmNodes), Status = s.Status,
+        Constraints = [.. s.Constraints], TokenBudget = s.TokenBudget,
         TokensUsed = s.TokensUsed, TurnsCompleted = s.TurnsCompleted, CreatedAt = s.CreatedAt,
         PausedAt = s.PausedAt, AchievedAt = s.AchievedAt, LastEvaluation = s.LastEvaluation,
         StagnationAlertedAt = s.StagnationAlertedAt, SessionId = s.SessionId, PersistedHistory = s.PersistedHistory,
     };
+
+    private static List<SwarmNodeState> CloneSwarmNodes(IReadOnlyList<SwarmNodeState> nodes) =>
+        nodes.Select(n => new SwarmNodeState {
+            NodeId = n.NodeId,
+            Title = n.Title,
+            Objective = n.Objective,
+            Verification = n.Verification,
+            Constraints = [.. n.Constraints],
+            DependsOn = [.. n.DependsOn],
+            Status = n.Status,
+            Output = n.Output,
+            Error = n.Error,
+            Evaluation = n.Evaluation,
+            TurnsCompleted = n.TurnsCompleted,
+            TokensUsed = n.TokensUsed,
+        }).ToList();
 
     private async Task<GoalState> StartDirectAsync(
         string objective,
         List<string>? constraints,
         int? tokenBudget,
         string? systemPrompt,
+        string? verification,
+        GoalMode mode,
         CancellationToken cancellationToken) {
 
         if (_run.State != null && _run.State.Status == GoalStatus.Pursuing) {
@@ -183,6 +179,8 @@ public sealed partial class GoalEngine {
         _run.State = new GoalState {
             GoalId = goalId,
             Objective = objective,
+            Verification = verification ?? string.Empty,
+            Mode = mode,
             Status = GoalStatus.Pursuing,
             Constraints = constraints ?? [],
             TokenBudget = tokenBudget
@@ -202,9 +200,8 @@ public sealed partial class GoalEngine {
             _run.State.GoalId, objective, tokenBudget?.ToString() ?? L.T(StringKey.GoalEngineBudgetUnlimited));
 
         // 与 StartViaPipelineAsync 同理：引擎循环不链接 turn token，避免单轮取消杀死自主循环。
-        _run.EngineCts = new CancellationTokenSource();
-        _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
+        _run.State.SessionId = _run.SessionId ?? _run.State.SessionId;
+        StartEngineLoop();
 
         await PersistStateAsync(cancellationToken).ConfigureAwait(false);
 
@@ -247,6 +244,8 @@ public sealed partial class GoalEngine {
             await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         }
 
+        _run.EngineCts?.Cancel();
+
         _deps.Logger?.LogInformation(L.T(StringKey.GoalEnginePaused), _run.State?.GoalId);
     }
 
@@ -258,6 +257,7 @@ public sealed partial class GoalEngine {
         _run.State.PausedAt = _deps.Clock.GetUtcNow();
 
 
+        _run.EngineCts?.Cancel();
         await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         _deps.Logger?.LogInformation(L.T(StringKey.GoalEnginePaused), _run.State?.GoalId);
     }
@@ -295,20 +295,7 @@ public sealed partial class GoalEngine {
         }
 
         if (ctx.ShouldStartEngineLoop) {
-            var continuationPrompt = ContinuationPromptBuilder.BuildContinuationPrompt(
-                _run.State?.Objective ?? throw new InvalidOperationException("GoalState is not initialized."),
-                _run.State.Constraints,
-                _run.State.TokensUsed,
-                _run.State.TokenBudget,
-                _run.State.LastEvaluation?.Reason ?? L.T(StringKey.GoalEngineUserResumeReason));
-
-            _run.ChatHistory.AddSystemMessage(continuationPrompt);
-
-            _run.EngineCts?.Cancel();
-            _run.EngineCts?.Dispose();
-            _run.EngineCts = new CancellationTokenSource();
-            _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
+            StartEngineLoop();
         }
 
         _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineResumed), _run.State?.GoalId);
@@ -322,20 +309,7 @@ public sealed partial class GoalEngine {
         _run.State.PausedAt = null;
 
 
-        var continuationPrompt = ContinuationPromptBuilder.BuildContinuationPrompt(
-            _run.State?.Objective ?? throw new InvalidOperationException("GoalState is not initialized."),
-            _run.State.Constraints,
-            _run.State.TokensUsed,
-            _run.State.TokenBudget,
-            _run.State.LastEvaluation?.Reason ?? L.T(StringKey.GoalEngineUserResumeReason));
-
-        _run.ChatHistory.AddSystemMessage(continuationPrompt);
-
-        _run.EngineCts?.Cancel();
-        _run.EngineCts?.Dispose();
-        _run.EngineCts = new CancellationTokenSource();
-        _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
+        StartEngineLoop();
         _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineResumed), _run.State?.GoalId);
     }
 
@@ -397,103 +371,6 @@ public sealed partial class GoalEngine {
         await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         await RestorePermissionModeAsync(cancellationToken).ConfigureAwait(false);
         _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineCleared), _run.State?.GoalId);
-    }
-
-    /// <summary>
-    /// 异步重置同一目标的进度 — 状态回 Pursuing，清空轮数/Token/评估与图节点状态，并从第一步重新启动引擎循环。
-    /// </summary>
-    /// <param name="cancellationToken">取消令牌</param>
-    public async Task ResetAsync(CancellationToken cancellationToken = default) {
-        var cmd = new ResetCmd { CancellationToken = cancellationToken };
-        await _commandChannel.Writer.WriteAsync(cmd, cancellationToken).ConfigureAwait(false);
-        await cmd.Reply.Task.ConfigureAwait(false);
-    }
-
-    private async Task ResetViaPipelineAsync(CancellationToken cancellationToken) {
-
-        if (_run.State == null) return;
-
-        var state = _run.State;
-        GoalStateTransitions.ResetProgress(state);
-        ResetGraphProgress();
-        RebuildChatHistoryForReset(state);
-
-        var ctx = new GoalLifecycleContext {
-            Operation = GoalOperation.Reset,
-            CancellationToken = cancellationToken,
-            State = state,
-            ChatHistory = _run.ChatHistory,
-            Heartbeat = _deps.Heartbeat,
-            PermissionManager = _deps.PermissionManager,
-            SavedPermissionMode = _run.SavedPermissionMode,
-        };
-
-        var pipeline = _deps.LifecyclePipeline;
-        if (pipeline is not null) {
-            await pipeline.ExecuteAsync(ctx, cancellationToken).ConfigureAwait(false);
-        }
-
-        _run.SavedPermissionMode = ctx.SavedPermissionMode;
-
-        if (ctx.ShouldResetHeartbeat) {
-            await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
-        }
-
-        if (ctx.ShouldStartEngineLoop) {
-            StartFreshEngineLoop(state);
-        }
-
-        _deps.Logger?.LogInformation("[GoalEngine] 目标进度已重置: {GoalId}", state.GoalId);
-    }
-
-    private async Task ResetDirectAsync(CancellationToken cancellationToken) {
-
-        if (_run.State == null) return;
-
-        var state = _run.State;
-        GoalStateTransitions.ResetProgress(state);
-        ResetGraphProgress();
-        RebuildChatHistoryForReset(state);
-
-        await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
-        StartFreshEngineLoop(state);
-        _deps.Logger?.LogInformation("[GoalEngine] 目标进度已重置: {GoalId}", state.GoalId);
-    }
-
-    private void RebuildChatHistoryForReset(GoalState state) {
-        _run.ChatHistory.Clear();
-        _run.ChatHistory.AddUserMessage(state.Objective);
-    }
-
-    /// <summary>清空图节点运行态（状态/输出/计数/时间），保留节点定义与指令。</summary>
-    private void ResetGraphProgress() {
-        if (_run.GoalGraph is null) return;
-        foreach (var node in _run.GoalGraph.Dag.Nodes.Values) {
-            var payload = node.Payload;
-            payload.AgentId = null;
-            payload.Status = GoalNodeStatus.Pending;
-            payload.Input = null;
-            payload.Output = null;
-            payload.Routes = null;
-            payload.ErrorMessage = null;
-            payload.StartedAt = null;
-            payload.CompletedAt = null;
-            payload.TokensUsed = 0;
-            payload.TurnsCompleted = 0;
-            payload.LoopIteration = 0;
-            payload.NegativeReviewCount = 0;
-            payload.NegativeReviewTaskId = null;
-        }
-    }
-
-    /// <summary>取消旧循环并以同一目标从第一步重启（Reset 专属；保留目标身份与预算）。</summary>
-    private void StartFreshEngineLoop(GoalState state) {
-        BuildDefaultGraphIfAbsent(state.Objective, state.TokenBudget);
-        _run.EngineCts?.Cancel();
-        _run.EngineCts?.Dispose();
-        _run.EngineCts = new CancellationTokenSource();
-        _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
     }
 
     /// <summary>

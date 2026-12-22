@@ -17,7 +17,6 @@ public sealed partial class GoalStateValidationMiddleware : ServiceEntity, IGoal
             GoalOperation.Clear => status != GoalStatus.Unmet || !string.IsNullOrEmpty(ctx.State.GoalId),
             GoalOperation.MarkCompleted => status == GoalStatus.Pursuing,
             GoalOperation.MarkUnmet => status == GoalStatus.Pursuing,
-            GoalOperation.Reset => !string.IsNullOrEmpty(ctx.State.GoalId),
             _ => true
         };
 

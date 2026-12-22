@@ -108,12 +108,6 @@ public sealed partial class PersistentGoalRegistry : IGoalRegistry {
     }
 
     /// <inheritdoc />
-    public async Task ResetAsync(CancellationToken cancellationToken = default) {
-        if (CurrentEngine is { } engine)
-            await engine.ResetAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
     public async Task ClearAsync(CancellationToken cancellationToken = default) {
         if (CurrentEngine is not { } engine) return;
         await engine.ClearAsync(cancellationToken).ConfigureAwait(false);

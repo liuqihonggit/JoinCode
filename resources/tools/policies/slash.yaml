@@ -447,9 +447,22 @@ tools:
         effect: allow
       constraint:
         effect: allow
+      verify:
+        effect: allow
       budget:
         effect: allow
       cron:
+        effect: allow
+  "/goal_swarm":
+    effect: ask
+    parameters:
+      objective:
+        effect: allow
+      constraint:
+        effect: allow
+      verify:
+        effect: allow
+      budget:
         effect: allow
   "/proactive":
     effect: ask

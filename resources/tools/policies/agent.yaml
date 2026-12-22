@@ -528,17 +528,6 @@ tools:
         effect: allow
       reason:
         effect: allow
-  goal_graph_define:
-    effect: allow
-    parameters:
-      nodes:
-        effect: allow
-      edges:
-        effect: allow
-      start_node_id:
-        effect: allow
-      end_node_ids:
-        effect: allow
   round_gate:
     effect: allow
     parameters:

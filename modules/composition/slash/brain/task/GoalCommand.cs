@@ -2,12 +2,13 @@
 namespace JoinCode.ChatCommands;
 
 /// <summary>
-/// /goal 命令 — 目标自主循环引擎，支持 GoalSpec 收集模式、生命周期管理（pause/resume/clear/reset）和定时目标模式。
+/// /goal 命令 — 目标自主循环引擎，支持直接启动、生命周期管理（pause/resume/clear）和定时目标模式。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Goal, Description = "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）", Usage = "/goal [初始提示] [--constraint '约束'] [--budget <token数>] | /goal status | /goal list | /goal pause | /goal resume | /goal reset | /goal clear | /goal --cron <表达式> <描述>", Category = ChatCommandCategory.Task, ArgumentHint = "[初始提示|status|list|show|子命令]")]
-[ChatCommandArg("subcommand", Type = "string", Description = "生命周期/状态子命令,省略时进入 GoalSpec 收集模式或显示状态", Enum = new[] { "status", "list", "show", "pause", "resume", "clear", "stop", "off", "reset", "cancel" })]
-[ChatCommandArg("objective", Type = "string", Description = "目标描述/初始提示,作为自主循环的目标")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Goal, Description = "目标自主循环引擎 — 持续执行直到目标达成并由 AI 主动关闭", Usage = "/goal <目标> [--constraint '约束'] [--verify '验证方式'] [--budget <token数>] | /goal status | /goal list | /goal pause | /goal resume | /goal clear | /goal --cron <表达式> <描述>", Category = ChatCommandCategory.Task, ArgumentHint = "[目标|status|list|show|子命令]")]
+[ChatCommandArg("subcommand", Type = "string", Description = "生命周期/状态子命令,省略时启动新目标或显示状态", Enum = new[] { "status", "list", "show", "pause", "resume", "clear", "stop", "off", "cancel" })]
+[ChatCommandArg("objective", Type = "string", Description = "目标描述,作为自主循环的目标")]
 [ChatCommandArg("constraint", Type = "array", Description = "约束条件,可多次指定 --constraint", ItemsType = "string", ItemsDescription = "单条约束文本")]
+[ChatCommandArg("verify", Type = "string", Description = "验证方式/验收标准,可指定 --verify")]
 [ChatCommandArg("budget", Type = "number", Description = "Token 预算上限")]
 [ChatCommandArg("cron", Type = "string", Description = "Cron 表达式(5 字段),启用定时目标模式")]
 public sealed partial class GoalCommand : ChatCommandBase {
@@ -30,20 +31,23 @@ public sealed partial class GoalCommand : ChatCommandBase {
         if (ChatCommandBase.IsHelpFlag(args)) {
             TerminalHelper.WriteLine($"用法: {Usage}");
             TerminalHelper.WriteLine("示例: /goal 优化启动性能 --constraint '不许改公共 API' --budget 100000");
-            TerminalHelper.WriteLine("生命周期: status | pause | resume | reset | clear；定时目标用 --cron 前缀");
+            TerminalHelper.WriteLine("生命周期: status | pause | resume | clear；定时目标用 --cron 前缀");
             return ChatCommandResult.Continue();
         }
-        var registry = context.GetCommandServices().GoalRegistry;
-        if (registry is not null) return await ExecuteViaRegistryAsync(registry, context).ConfigureAwait(false);
         var goalEngine = context.GetCommandServices().GoalEngine;
         if (goalEngine is null) {
+            var legacyRegistry = context.GetCommandServices().GoalRegistry;
+            if (legacyRegistry is not null) return await ExecuteViaRegistryAsync(legacyRegistry, context).ConfigureAwait(false);
             TerminalHelper.WriteLine($"{TerminalColors.Error}错误: 目标引擎未注册{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
         if (string.IsNullOrEmpty(args)) {
             await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
             if (goalEngine.CurrentState is not null) ShowStatus(goalEngine);
-            else await StartGoalSpecCollectionAsync(goalEngine, context, null, null, null).ConfigureAwait(false);
+            else {
+                TerminalHelper.WriteLine("当前没有活跃目标");
+                TerminalHelper.WriteLine($"用法: {Usage}");
+            }
             return ChatCommandResult.Continue();
         }
         var parts = args.Split(' ', 2);
@@ -64,7 +68,6 @@ public sealed partial class GoalCommand : ChatCommandBase {
     private async Task<bool> TryExecuteLifecycleCommandAsync(IGoalEngine goalEngine, ChatCommandContext context, string subCommand, string[] parts) {
         if (subCommand == ResumeLifecycleEnumConstants.Pause) { await HandlePauseAsync(goalEngine, context, parts).ConfigureAwait(false); return true; }
         if (subCommand == ResumeLifecycleEnumConstants.Resume) { await HandleResumeAsync(goalEngine, context, parts).ConfigureAwait(false); return true; }
-        if (subCommand == ResumeLifecycleEnumConstants.Reset) { await HandleResetAsync(goalEngine, context, parts).ConfigureAwait(false); return true; }
         if (subCommand is ResumeLifecycleEnumConstants.Clear or ResumeLifecycleEnumConstants.Stop or ResumeLifecycleEnumConstants.Off or ResumeLifecycleEnumConstants.Cancel) {
             await HandleClearAsync(goalEngine, context, subCommand, parts).ConfigureAwait(false);
             return true;
@@ -92,21 +95,12 @@ public sealed partial class GoalCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已恢复{AnsiStyleEnumConstants.Reset}");
     }
 
-    private async Task HandleResetAsync(IGoalEngine goalEngine, ChatCommandContext context, string[] parts) {
-        if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Reset)) return;
-        await RehydrateIfNeededAsync(goalEngine, context).ConfigureAwait(false);
-        if (goalEngine.CurrentState is not { } resetState) { WriteNoGoalToControl("重置"); return; }
-        await goalEngine.ResetAsync(context.CancellationToken).ConfigureAwait(false);
-        ShowResetReceipt(resetState);
-    }
-
     private async Task HandleClearAsync(IGoalEngine goalEngine, ChatCommandContext context, string subCommand, string[] parts) {
         if (HasExtraLifecycleArgs(parts, subCommand)) return;
         await RehydrateIfNeededAsync(goalEngine, context).ConfigureAwait(false);
         if (goalEngine.CurrentState is null) { WriteNoGoalToControl("清除"); return; }
         await goalEngine.ClearAsync(context.CancellationToken).ConfigureAwait(false);
         TerminalHelper.WriteLine("目标已清除");
-        TerminalHelper.WriteLine("  若想保留目标从第一步重来，用 /goal reset（清除后目标不可恢复）");
     }
 
     private static async Task RehydrateIfNeededAsync(IGoalEngine goalEngine, ChatCommandContext context) {
@@ -118,7 +112,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
         var parsed = ParseGoalArgs(args);
         if (parsed.Error is { } parseError) { WriteParseError(parseError); return; }
         if (parsed.IsCron) await ExecuteCronGoalAsync(goalEngine, context, parsed).ConfigureAwait(false);
-        else await StartGoalSpecCollectionAsync(goalEngine, context, parsed.Objective, parsed.Constraints, parsed.TokenBudget).ConfigureAwait(false);
+        else await StartGoalAsync(goalEngine, context, parsed).ConfigureAwait(false);
     }
 
     private async Task<ChatCommandResult> ExecuteViaRegistryAsync(IGoalRegistry registry, ChatCommandContext context) {
@@ -154,7 +148,6 @@ public sealed partial class GoalCommand : ChatCommandBase {
     private async Task<bool> TryExecuteRegistryLifecycleAsync(IGoalRegistry registry, ChatCommandContext context, string subCommand, string[] parts) {
         if (subCommand == ResumeLifecycleEnumConstants.Pause) { await HandleRegistryPauseAsync(registry, context, parts).ConfigureAwait(false); return true; }
         if (subCommand == ResumeLifecycleEnumConstants.Resume) { await HandleRegistryResumeAsync(registry, context, parts).ConfigureAwait(false); return true; }
-        if (subCommand == ResumeLifecycleEnumConstants.Reset) { await HandleRegistryResetAsync(registry, context, parts).ConfigureAwait(false); return true; }
         if (subCommand is ResumeLifecycleEnumConstants.Clear or ResumeLifecycleEnumConstants.Stop or ResumeLifecycleEnumConstants.Off or ResumeLifecycleEnumConstants.Cancel) {
             await HandleRegistryClearAsync(registry, context, subCommand, parts).ConfigureAwait(false);
             return true;
@@ -180,22 +173,12 @@ public sealed partial class GoalCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已恢复{AnsiStyleEnumConstants.Reset}");
     }
 
-    private async Task HandleRegistryResetAsync(IGoalRegistry registry, ChatCommandContext context, string[] parts) {
-        if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Reset)) return;
-        var goals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
-        if (goals.Count == 0) { WriteNoGoalToControl("重置"); return; }
-        await registry.ResetAsync(context.CancellationToken).ConfigureAwait(false);
-        var currentResetId = registry.CurrentEngine?.CurrentState?.GoalId;
-        ShowResetReceipt(goals.FirstOrDefault(g => g.GoalId == currentResetId) ?? goals[0]);
-    }
-
     private async Task HandleRegistryClearAsync(IGoalRegistry registry, ChatCommandContext context, string subCommand, string[] parts) {
         if (HasExtraLifecycleArgs(parts, subCommand)) return;
         var goals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
         if (goals.Count == 0) { WriteNoGoalToControl("清除"); return; }
         await registry.ClearAsync(context.CancellationToken).ConfigureAwait(false);
         TerminalHelper.WriteLine("目标已清除");
-        TerminalHelper.WriteLine("  若想保留目标从第一步重来，用 /goal reset（清除后目标不可恢复）");
     }
 
     private async Task ExecuteRegistryDefaultAsync(IGoalRegistry registry, ChatCommandContext context, string args, string subCommand) {
@@ -257,43 +240,30 @@ public sealed partial class GoalCommand : ChatCommandBase {
         TerminalHelper.NewLine();
     }
 
-    private async Task StartGoalSpecCollectionAsync(
+    private async Task StartGoalAsync(
         IGoalEngine goalEngine,
         ChatCommandContext context,
-        string? initialHint,
-        List<string>? presetConstraints,
-        int? tokenBudget) {
+        GoalParseResult parsed) {
+        if (string.IsNullOrWhiteSpace(parsed.Objective)) {
+            WriteParseError("缺少目标描述");
+            return;
+        }
         if (context.Prompt is null) {
             WriteGoalRequiresInteractiveSession();
             return;
         }
 
-        var prompt = GoalSpecPromptBuilder.Build(initialHint, presetConstraints);
-
-        _logger?.LogInformation("启动 GoalSpec 收集流程 (初始提示: {Hint}, 预填约束: {Count}, 预算: {Budget})",
-            initialHint ?? "无", presetConstraints?.Count ?? 0, tokenBudget?.ToString() ?? "无限制");
-
-        TerminalHelper.WriteLine($"{TerminalColors.Info}◎ /goal active — GoalSpec 收集模式{AnsiStyleEnumConstants.Reset}");
-        TerminalHelper.WriteLine("  LLM 将逐个询问目标规格字段，收集完成后开始自主工作。");
-
-        if (!string.IsNullOrWhiteSpace(initialHint)) {
-            TerminalHelper.WriteLine($"  初始提示: {initialHint}");
-        }
-
-        if (presetConstraints is { Count: > 0 }) {
-            TerminalHelper.WriteLine($"  预填约束: {string.Join(", ", presetConstraints)}");
-        }
-
-        if (tokenBudget.HasValue) {
-            TerminalHelper.WriteLine($"  预算: {tokenBudget.Value} Token");
-        }
+        _logger?.LogInformation("直接启动目标 (目标: {Objective}, 约束: {Count}, 预算: {Budget})",
+            parsed.Objective, parsed.Constraints.Count, parsed.TokenBudget?.ToString() ?? "无限制");
 
         try {
             var state = await goalEngine.StartAsync(
-                prompt,
-                tokenBudget: tokenBudget,
+                parsed.Objective,
+                parsed.Constraints,
+                parsed.TokenBudget,
+                verification: parsed.Verification,
                 cancellationToken: context.CancellationToken).ConfigureAwait(false);
-            ShowCollectionStarted(state);
+            ShowGoalStarted(state);
         } catch (InvalidOperationException ex) {
             ChatCommandBase.HandleError("目标执行", ex);
         }
@@ -392,6 +362,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
     private static GoalParseResult ParsePositionIndependentOptions(string args) {
         var constraints = new List<string>();
         int? tokenBudget = null;
+        string? verification = null;
         string? error = null;
         var objectiveParts = new List<string>();
         var remaining = args;
@@ -409,6 +380,13 @@ public sealed partial class GoalCommand : ChatCommandBase {
                     constraints.Add(constraint);
                 }
                 remaining = afterOption;
+            } else if (TryExtractOptionValue(remaining, "--verify", out var verify, out afterOption)) {
+                if (string.IsNullOrWhiteSpace(verify)) {
+                    error ??= "--verify 需要一个值（如 --verify '运行相关测试并贴出输出'）";
+                } else {
+                    verification = verify;
+                }
+                remaining = afterOption;
             } else if (TryExtractOptionValue(remaining, "--budget", out var budget, out afterOption)) {
                 // 显式给了预算却解析失败不能静默变成「无限制」—— 用户以为有成本上限
                 if (int.TryParse(budget, out var parsed) && parsed > 0) {
@@ -420,14 +398,14 @@ public sealed partial class GoalCommand : ChatCommandBase {
             } else {
                 remaining = ExtractWord(remaining, out var word);
                 if (word.StartsWith("--", StringComparison.Ordinal)) {
-                    error ??= $"未知选项: {word}（支持 --constraint 与 --budget；定时目标用 --cron 前缀）";
+                    error ??= $"未知选项: {word}（支持 --constraint、--verify 与 --budget；定时目标用 --cron 前缀）";
                     continue;
                 }
                 objectiveParts.Add(word);
             }
         }
 
-        return new GoalParseResult(string.Join(' ', objectiveParts).Trim(), constraints, tokenBudget, null, false, error);
+        return new GoalParseResult(string.Join(' ', objectiveParts).Trim(), constraints, tokenBudget, null, false, error, verification);
     }
 
     /// <summary>
@@ -493,8 +471,8 @@ public sealed partial class GoalCommand : ChatCommandBase {
     }
 
     private static void WriteGoalRequiresInteractiveSession() {
-        TerminalHelper.WriteLine($"{TerminalColors.Warning}当前没有交互式会话，无法持续运行自主目标，未启动 GoalSpec 收集{AnsiStyleEnumConstants.Reset}");
-        TerminalHelper.WriteLine("请在交互式终端运行 /goal；已有目标可用 /goal status 查看。");
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}当前没有交互式会话，无法持续运行自主目标，未启动 Goal{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine("请在交互式终端运行 /goal <目标>；已有目标可用 /goal status 查看。");
     }
 
     private static void ShowNoActiveGoals() {
@@ -515,11 +493,18 @@ public sealed partial class GoalCommand : ChatCommandBase {
         TerminalHelper.NewLine();
         TerminalHelper.WriteLine($"{TerminalColors.Info}◎ /goal {FormatStatus(state.Status)}{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"  目标: {FormatObjectiveForDisplay(state.Objective)}");
+        if (!string.IsNullOrWhiteSpace(state.Verification))
+            TerminalHelper.WriteLine($"  验证: {FormatObjectiveForDisplay(state.Verification)}");
         TerminalHelper.WriteLine($"  ID: {state.GoalId}");
         TerminalHelper.WriteLine($"  状态: {FormatStatus(state.Status)}");
         TerminalHelper.WriteLine($"  轮数: {state.TurnsCompleted}");
         TerminalHelper.WriteLine($"  Token: {state.TokensUsed}{(state.TokenBudget.HasValue ? $" / {state.TokenBudget.Value}" : "")}");
         TerminalHelper.WriteLine($"  已用时间: {state.Elapsed:hh\\:mm\\:ss}");
+
+        if (state.Mode == GoalMode.Swarm) {
+            TerminalHelper.WriteLine("  模式: 蜂群 DAG");
+            ShowSwarmNodes(state);
+        }
 
         if (state.Constraints.Count > 0) {
             TerminalHelper.WriteLine($"  约束: {string.Join(", ", state.Constraints)}");
@@ -534,25 +519,55 @@ public sealed partial class GoalCommand : ChatCommandBase {
         TerminalHelper.NewLine();
     }
 
-    /// <summary>重置成功回执 — 主行保持既有文案，附目标摘要让用户确认「重置的是哪个目标、进度已归零」。</summary>
-    private static void ShowResetReceipt(GoalState? state) {
-        TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已重置（同一目标从第一步重新开始）{AnsiStyleEnumConstants.Reset}");
-        if (state is null) return;
-        TerminalHelper.WriteLine($"  目标: {FormatObjectiveForDisplay(state.Objective)}");
-        TerminalHelper.WriteLine($"  ID: {state.GoalId} · 轮数/Token 与评估已归零 · 继续发消息即从第一步推进");
-    }
-
-    /// <summary>按当前状态给出一条可操作的下一步提示（不隐藏已有子命令）。</summary>
+    /// <summary>按当前状态给出一条可操作的下一步提示；达成/终态由 AI 关闭目标，用户可直接开启新目标。</summary>
     private static string BuildNextStepHint(GoalStatus status) => status switch {
-        GoalStatus.Pursuing => "/goal pause 暂停 · /goal reset 从第一步重来 · /goal clear 清除",
-        GoalStatus.Paused => "/goal resume 恢复执行 · /goal reset 从第一步重来 · /goal clear 清除",
-        _ => "/goal reset 同一目标从第一步重来 · /goal clear 清除",
+        GoalStatus.Pursuing => "/goal pause 暂停",
+        GoalStatus.Paused => "/goal resume 恢复执行",
+        GoalStatus.Achieved => "目标已达成，发送新消息继续对话，或 /goal <新目标> 开启新目标",
+        _ => "发送新消息继续对话，或 /goal <新目标> 开启新目标",
     };
 
     /// <summary>
-    /// GoalSpec 收集模式启动回执 — 此时 objective 是内部收集提示词，不能当"目标"整段展示；
-    /// 只渲染用户需要记住的 ID 与状态（提问内容由 LLM 在对话里给出）。
+    /// 目标启动回执 — 直接展示用户目标与状态，不再展示 GoalSpec 收集提示词。
     /// </summary>
+    internal static void ShowGoalStarted(GoalState state) {
+        TerminalHelper.NewLine();
+        var commandLabel = state.Mode == GoalMode.Swarm ? "/goal_swarm" : "/goal";
+        TerminalHelper.WriteLine($"{TerminalColors.Info}◎ {commandLabel} 已启动{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"  目标: {FormatObjectiveForDisplay(state.Objective)}");
+        if (!string.IsNullOrWhiteSpace(state.Verification))
+            TerminalHelper.WriteLine($"  验证: {FormatObjectiveForDisplay(state.Verification)}");
+        TerminalHelper.WriteLine($"  ID: {state.GoalId}");
+        TerminalHelper.WriteLine($"  状态: {FormatStatus(state.Status)}");
+        if (state.Mode == GoalMode.Swarm)
+            TerminalHelper.WriteLine("  模式: 蜂群 DAG（拓扑生成中，/goal status 查看进度）");
+        TerminalHelper.NewLine();
+    }
+
+    private static void ShowSwarmNodes(GoalState state) {
+        if (state.SwarmNodes.Count == 0) {
+            TerminalHelper.WriteLine("  子目标: 规划中...");
+            return;
+        }
+        var completed = state.SwarmNodes.Count(n => n.Status == GoalNodeStatus.Completed);
+        TerminalHelper.WriteLine($"  子目标: {completed}/{state.SwarmNodes.Count} 已完成");
+        foreach (var node in state.SwarmNodes) {
+            var status = node.Status switch {
+                GoalNodeStatus.Pending => "待执行",
+                GoalNodeStatus.Running => "执行中",
+                GoalNodeStatus.Completed => "已完成",
+                GoalNodeStatus.Failed => "失败",
+                GoalNodeStatus.Skipped => "跳过",
+                _ => node.Status.ToString(),
+            };
+            var deps = node.DependsOn.Count > 0 ? $" ← {string.Join(",", node.DependsOn)}" : string.Empty;
+            TerminalHelper.WriteLine($"    [{status}] {node.NodeId} — {node.Title}{deps}（轮 {node.TurnsCompleted}，Token {node.TokensUsed}）");
+            if (node.Status == GoalNodeStatus.Failed && !string.IsNullOrWhiteSpace(node.Error))
+                TerminalHelper.WriteLine($"      错误: {node.Error}");
+        }
+    }
+
+    /// <summary>GoalSpec 收集模式启动回执（旧 Registry 路径保留）。</summary>
     private static void ShowCollectionStarted(GoalState state) {
         TerminalHelper.NewLine();
         TerminalHelper.WriteLine($"{TerminalColors.Info}◎ /goal 已启动{AnsiStyleEnumConstants.Reset}");
@@ -575,7 +590,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
     /// <summary>选项解析失败时的统一回执 — 引擎与注册表路径共用，避免带着错误配置静默启动。</summary>
     private static void WriteParseError(string message) {
         TerminalHelper.WriteLine($"{TerminalColors.Error}{message}{AnsiStyleEnumConstants.Reset}");
-        TerminalHelper.WriteLine("用法: /goal [初始提示] [--constraint '约束'] [--budget <token数>]");
+        TerminalHelper.WriteLine("用法: /goal <目标> [--constraint '约束'] [--verify '验证方式'] [--budget <token数>]");
     }
 
     /// <summary>暂停/恢复无目标时的诚实回执 — 引擎与注册表路径共用。</summary>
@@ -595,7 +610,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
     }
 
     private static readonly string[] KnownLifecycleSubcommands =
-        ["status", "list", "show", "pause", "resume", "clear", "stop", "off", "cancel", "reset"];
+        ["status", "list", "show", "pause", "resume", "clear", "stop", "off", "cancel"];
 
     /// <summary>
     /// 子命令拼错（如 rest/resum）时给出纠错建议 —— 否则会被 default 当成目标描述直接启动新目标，
@@ -643,7 +658,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
 
     private static void WriteUnknownSubcommand(string subCommand, string suggestion) {
         TerminalHelper.WriteLine($"{TerminalColors.Error}未知子命令: {subCommand}。你是想用 /goal {suggestion}？{AnsiStyleEnumConstants.Reset}");
-        TerminalHelper.WriteLine("  可用: /goal status | pause | resume | reset | clear；启动新目标: /goal <描述> [--constraint '约束'] [--budget <token数>]");
+        TerminalHelper.WriteLine("  可用: /goal status | pause | resume | clear；启动新目标: /goal <目标> [--constraint '约束'] [--verify '验证方式'] [--budget <token数>]");
     }
 
     private static string FormatStatus(GoalStatus status) => status switch {
@@ -662,4 +677,5 @@ internal sealed record GoalParseResult(
     int? TokenBudget,
     string? CronExpression,
     bool IsCron,
-    string? Error = null);
+    string? Error = null,
+    string? Verification = null);

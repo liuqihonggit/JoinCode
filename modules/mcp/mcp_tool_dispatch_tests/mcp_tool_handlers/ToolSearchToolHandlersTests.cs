@@ -39,7 +39,7 @@ public class ToolSearchToolHandlersTests {
         Assert.False(result.IsError);
         var text = result.GetTextContent();
         Assert.Contains("[primary] 4", text);
-        Assert.Contains("[agent] 72", text);
+        Assert.Contains("[agent] 71", text);
         Assert.Contains("[github] 173", text);
         Assert.Contains("共 14 个分组 / 660 个工具", text);
         Assert.DoesNotContain("no description", text);
@@ -60,7 +60,7 @@ public class ToolSearchToolHandlersTests {
     }
 
     [Fact]
-    public async Task SearchToolsAsync_MapAgent_ReturnsAll72AgentTools() {
+    public async Task SearchToolsAsync_MapAgent_ReturnsAll71AgentTools() {
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<string, IToolHandler>());
 
@@ -70,7 +70,7 @@ public class ToolSearchToolHandlersTests {
         var text = result.GetTextContent();
         Assert.Contains("todo_write", text);
         Assert.Contains("worktree_find_git", text);
-        Assert.Contains("匹配 72 个工具 (共 660 个)", text);
+        Assert.Contains("匹配 71 个工具 (共 660 个)", text);
     }
 
     [Fact]

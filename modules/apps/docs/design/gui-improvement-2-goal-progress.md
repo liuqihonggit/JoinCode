@@ -6,7 +6,7 @@ TopBar goal 按钮加进度环（阶段/总阶段）+ 当前执行节点名，�
 
 ## 现状分析
 
-- `GoalEngine.CurrentState` 暴露 `GoalState?`（有 `TokensUsed`/`TurnsCompleted`/`TokenBudget`/`TurnBudget`）
+- `GoalEngine.CurrentState` 暴露 `GoalState?`（有 `TokensUsed`/`TurnsCompleted`/`TokenBudget`）
 - `GoalEngine._goalGraph` 是私有的 `GoalGraph?`，`GoalGraph.Dag.Nodes` 有所有节点
 - `GoalNodePayload.Status` 有 Pending/Running/Completed/Failed
 - `GraphExecutionContext` 有 `CompletedCount`/`FailedCount`，但是内部的

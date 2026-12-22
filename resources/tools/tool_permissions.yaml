@@ -347,6 +347,7 @@ secondary:
     - fork
     - generate
     - goal
+    - goal_swarm
     - heapdump
     - help
     - history
@@ -475,7 +476,6 @@ secondary:
     - cron_create
     - cron_delete
     - goal_update
-    - goal_graph_define
     - round_gate
     - task_stop
     - task_stop_batch

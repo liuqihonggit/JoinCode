@@ -36,6 +36,7 @@ public sealed class HelpFlagCommandTests {
         "review" => new ReviewCommand(),
         "security-review" => new SecurityReviewCommand(),
         "goal" => new GoalCommand(),
+        "goal_swarm" => new GoalSwarmCommand(),
         "ultraplan" => new UltraplanCommand(),
         "login" => new LoginCommand(),
         "permissions" => new PermissionsCommand(),
@@ -123,7 +124,8 @@ public sealed class HelpFlagCommandTests {
     [InlineData("plan", "用法: /plan [on|off|status|open] [描述]")]
     [InlineData("review", "用法: /review [pr-number]")]
     [InlineData("security-review", "用法: /security-review")]
-    [InlineData("goal", "用法: /goal [初始提示]")]
+    [InlineData("goal", "用法: /goal <目标>")]
+    [InlineData("goal_swarm", "用法: /goal_swarm <总目标>")]
     [InlineData("ultraplan", "用法: /ultraplan <goal>")]
     [InlineData("login", "用法: /login [provider] [--oauth] | /login status")]
     [InlineData("permissions", "用法: /permissions [list|add|remove|clear|workspace|pending] [args]")]

@@ -119,10 +119,6 @@ env_vars:
     category: "运行时与会话"
     audience: diagnostic
     description: "时钟服务模式（真实/可替换时钟）。"
-  - name: JCC_CLUSTER_DECOMPOSITION_OVERRIDE
-    category: "运行时与会话"
-    audience: diagnostic
-    description: "覆盖目标可分解性判定的开关。"
   - name: JCC_CLUSTER_MAX_CONCURRENCY
     category: "运行时与会话"
     audience: user

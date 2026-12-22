@@ -33,11 +33,6 @@ public sealed class ResumeLifecycleExtensionsTests {
     }
 
     [Fact]
-    public void ToValue_Reset_Should_Return_reset() {
-        ResumeLifecycle.Reset.ToValue().Should().Be("reset");
-    }
-
-    [Fact]
     public void ToValue_Cancel_Should_Return_cancel() {
         ResumeLifecycle.Cancel.ToValue().Should().Be("cancel");
     }
@@ -50,7 +45,6 @@ public sealed class ResumeLifecycleExtensionsTests {
     [InlineData("clear", ResumeLifecycle.Clear)]
     [InlineData("stop", ResumeLifecycle.Stop)]
     [InlineData("off", ResumeLifecycle.Off)]
-    [InlineData("reset", ResumeLifecycle.Reset)]
     [InlineData("cancel", ResumeLifecycle.Cancel)]
     public void FromValue_ValidString_Should_Return_CorrectEnum(string input, ResumeLifecycle expected) {
         ResumeLifecycleExtensions.FromValue(input).Should().Be(expected);
@@ -88,7 +82,6 @@ public sealed class ResumeLifecycleExtensionsTests {
     [InlineData(ResumeLifecycle.Clear, true)]
     [InlineData(ResumeLifecycle.Stop, true)]
     [InlineData(ResumeLifecycle.Off, true)]
-    [InlineData(ResumeLifecycle.Reset, true)]
     [InlineData(ResumeLifecycle.Cancel, true)]
     public void IsDefined_AllValidValues_Should_Return_True(ResumeLifecycle value, bool expected) {
         ResumeLifecycleExtensions.IsDefined(value).Should().Be(expected);
@@ -103,7 +96,6 @@ public sealed class ResumeLifecycleExtensionsTests {
         ResumeLifecycleEnumConstants.Clear.Should().Be("clear");
         ResumeLifecycleEnumConstants.Stop.Should().Be("stop");
         ResumeLifecycleEnumConstants.Off.Should().Be("off");
-        ResumeLifecycleEnumConstants.Reset.Should().Be("reset");
         ResumeLifecycleEnumConstants.Cancel.Should().Be("cancel");
     }
 
@@ -115,7 +107,6 @@ public sealed class ResumeLifecycleExtensionsTests {
     [InlineData(ResumeLifecycle.Clear)]
     [InlineData(ResumeLifecycle.Stop)]
     [InlineData(ResumeLifecycle.Off)]
-    [InlineData(ResumeLifecycle.Reset)]
     [InlineData(ResumeLifecycle.Cancel)]
     public void ToValue_FromValue_RoundTrip_Should_Be_Consistent(ResumeLifecycle value) {
         var str = value.ToValue();
@@ -125,8 +116,8 @@ public sealed class ResumeLifecycleExtensionsTests {
     // ===== 数量验证 =====
 
     [Fact]
-    public void AllValues_Should_Be_7() {
+    public void AllValues_Should_Be_6() {
         var values = Enum.GetValues<ResumeLifecycle>();
-        values.Should().HaveCount(7);
+        values.Should().HaveCount(6);
     }
 }

@@ -9,14 +9,18 @@ public sealed class GoalState {
     public string GoalId { get; init; } = string.Empty;
     /// <summary>获取目标描述。</summary>
     public string Objective { get; init; } = string.Empty;
+    /// <summary>获取验证方式/验收标准 — 每轮注入并供独立评估器判定完成。</summary>
+    public string Verification { get; init; } = string.Empty;
+    /// <summary>获取执行模式 — Single 为直接轮询，Swarm 为子目标 DAG 蜂群。</summary>
+    public GoalMode Mode { get; init; } = GoalMode.Single;
+    /// <summary>获取或设置蜂群子目标节点（仅 Swarm 模式使用）。</summary>
+    public List<SwarmNodeState> SwarmNodes { get; init; } = [];
     /// <summary>获取或设置目标状态。</summary>
     public GoalStatus Status { get; set; } = GoalStatus.Pursuing;
     /// <summary>获取约束条件列表。</summary>
     public List<string> Constraints { get; init; } = [];
     /// <summary>获取令牌预算。</summary>
     public int? TokenBudget { get; init; }
-    /// <summary>获取轮次预算。</summary>
-    public int? TurnBudget { get; init; }
     /// <summary>获取或设置已用令牌数。</summary>
     public int TokensUsed { get; set; }
     /// <summary>获取或设置已完成轮次数。</summary>

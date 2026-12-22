@@ -76,7 +76,6 @@ public sealed class GoalStateTransitionsTests {
     [InlineData(GoalStatus.Paused, GoalOperation.Resume, GoalStatus.Pursuing)]
     [InlineData(GoalStatus.Pursuing, GoalOperation.MarkCompleted, GoalStatus.Achieved)]
     [InlineData(GoalStatus.Unmet, GoalOperation.Start, GoalStatus.Pursuing)]
-    [InlineData(GoalStatus.Achieved, GoalOperation.Reset, GoalStatus.Pursuing)]
     public void Transit_ShouldUpdateStatus_WhenTransitionAllowed(GoalStatus from, GoalOperation operation, GoalStatus expected) {
         var state = new GoalState { GoalId = "g1", Objective = "test", Status = from };
 
@@ -99,41 +98,5 @@ public sealed class GoalStateTransitionsTests {
         act.Should().Throw<InvalidOperationException>()
             .WithMessage($"*{from} → {expectedTarget}*{operation}*");
         state.Status.Should().Be(from);
-    }
-
-    [Theory]
-    [InlineData(GoalStatus.Pursuing)]
-    [InlineData(GoalStatus.Paused)]
-    [InlineData(GoalStatus.Achieved)]
-    [InlineData(GoalStatus.Unmet)]
-    [InlineData(GoalStatus.BudgetLimited)]
-    public void ResetProgress_ShouldReturnToPursuingAndClearProgress_ForEveryStatus(GoalStatus from) {
-        var state = new GoalState {
-            GoalId = "g1",
-            Objective = "实现登录",
-            Status = from,
-            Constraints = ["不许改公共 API"],
-            TokenBudget = 5000,
-            TurnsCompleted = 7,
-            TokensUsed = 1234,
-            PausedAt = DateTime.UtcNow,
-            AchievedAt = DateTime.UtcNow,
-            StagnationAlertedAt = DateTime.UtcNow,
-            LastEvaluation = GoalEvaluationResult.NotCompleted("还没做完"),
-        };
-
-        GoalStateTransitions.ResetProgress(state);
-
-        state.Status.Should().Be(GoalStatus.Pursuing);
-        state.TurnsCompleted.Should().Be(0);
-        state.TokensUsed.Should().Be(0);
-        state.PausedAt.Should().BeNull();
-        state.AchievedAt.Should().BeNull();
-        state.StagnationAlertedAt.Should().BeNull();
-        state.LastEvaluation.Should().BeNull();
-        state.GoalId.Should().Be("g1", "重置是同一目标回第一步，不是新建目标");
-        state.Objective.Should().Be("实现登录");
-        state.Constraints.Should().Equal("不许改公共 API");
-        state.TokenBudget.Should().Be(5000, "同一目标保留预算");
     }
 }

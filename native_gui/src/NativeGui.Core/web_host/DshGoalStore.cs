@@ -26,7 +26,7 @@ internal sealed class DshGoalStore(IFileSystem fs, string? filePath = null) {
         });
 
     /// <summary>创建目标（armed/active，revision=1）；已存在目标返回 conflict 引导</summary>
-    internal (DshGoalRef? Ref, DshRpcResult? Error) Create(string sessionId, string objective, int? maxGoalRounds) {
+    internal (DshGoalRef? Ref, DshRpcResult? Error) Create(string sessionId, string objective) {
         if (string.IsNullOrWhiteSpace(objective)) {
             return (null, DshRpcResults.Fail("goals/rejected", "goals/create 需要非空 objective；在目标栏输入目标后重试"));
         }
@@ -41,7 +41,6 @@ internal sealed class DshGoalStore(IFileSystem fs, string? filePath = null) {
                 Id = Guid.NewGuid().ToString("N"),
                 Revision = 1,
                 Objective = objective,
-                MaxGoalRounds = maxGoalRounds ?? DefaultMaxGoalRounds,
                 Phase = "active",
                 Activation = "armed",
                 RoundsStarted = 0,
@@ -54,8 +53,8 @@ internal sealed class DshGoalStore(IFileSystem fs, string? filePath = null) {
         });
     }
 
-    /// <summary>编辑目标（CAS：expectedRevision 不匹配返回 conflict）；objective/maxGoalRounds 可改</summary>
-    internal (DshGoal? Goal, DshRpcResult? Error) Edit(string sessionId, DshGoalRef reference, string? objective, int? maxGoalRounds) =>
+    /// <summary>编辑目标（CAS：expectedRevision 不匹配返回 conflict）；objective 可改</summary>
+    internal (DshGoal? Goal, DshRpcResult? Error) Edit(string sessionId, DshGoalRef reference, string? objective) =>
         _actor.Run(() => {
             EnsureLoaded();
             if (!_goals.TryGetValue(sessionId, out var doc) || doc.Id != reference.Id) {
@@ -70,9 +69,6 @@ internal sealed class DshGoalStore(IFileSystem fs, string? filePath = null) {
             }
             if (!string.IsNullOrWhiteSpace(objective)) {
                 doc = doc with { Objective = objective };
-            }
-            if (maxGoalRounds is { } rounds) {
-                doc = doc with { MaxGoalRounds = rounds };
             }
             doc = doc with { Revision = doc.Revision + 1, UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
             _goals[sessionId] = doc;
@@ -169,7 +165,6 @@ internal sealed class DshGoalStore(IFileSystem fs, string? filePath = null) {
         Phase = doc.Phase,
         Activation = doc.Activation,
         RoundsStarted = doc.RoundsStarted,
-        MaxGoalRounds = doc.MaxGoalRounds,
         CreatedAt = doc.CreatedAt,
         UpdatedAt = doc.UpdatedAt,
     };
@@ -208,6 +203,4 @@ internal sealed class DshGoalStore(IFileSystem fs, string? filePath = null) {
         }
     }
 
-    /// <summary>默认轮次上限（前端 zod 可选；v1 常量 10）</summary>
-    private static readonly int DefaultMaxGoalRounds = FeatureFlagCatalog.GetInt("NativeGui.DshGoalStore.DefaultMaxGoalRounds"); // yaml默认 10
 }

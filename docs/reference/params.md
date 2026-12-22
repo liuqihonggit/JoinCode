@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **38** / 阈值 **6** / 参数 **1188** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **40** / 阈值 **6** / 参数 **1178** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -18,11 +18,11 @@
 | `guard` | 68 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 64 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
-| `native_gui` | 32 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
+| `native_gui` | 31 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
 | `perception` | 17 | [resources/config/feature_flags/params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml) |
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
-| `storage` | 57 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
+| `storage` | 48 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
 | `tools` | 91 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
@@ -63,6 +63,8 @@
 | `BotPersonality` | true | `JCC_BOT_PERSONALITY` | Bot 首次提示词追加 personality 偏好段（喜欢/不喜欢；关闭忽略 YAML 字段，DSG071） |
 | `ComputerUseExtended` | true | `JCC_COMPUTER_USE_EXTENDED` | Computer Use 扩展动作总开关（scroll/hold_key/clipboard/select_text/mouse_input；关闭回退为不暴露新工具，TASK343） |
 | `CoordinateVerify` | true | `JCC_COORDINATE_VERIFY` | 光标落点回读校验（SetCursorPos→GetCursorPos 比对；关闭跳过校验，TASK343） |
+| `GoalLoop` | true | `JCC_GOAL_LOOP` | Goal 执行总开关（关闭拒绝 /goal 与 /goal_swarm 启动） |
+| `GoalSwarm` | true | `JCC_GOAL_SWARM` | Goal 蜂群 DAG 子开关（Planner 拆分多子目标按依赖执行；关闭拒绝 /goal_swarm 启动） |
 | `MouseInputExtended` | true | `JCC_MOUSE_INPUT_EXTENDED` | 鼠标输入增强（点击/拖拽带修饰键、x/y 省略=当前光标、按下/松开在当前光标；关闭拒绝修饰键且坐标必填，TASK345） |
 | `WorktreeAutoReclaim` | true | `JCC_WORKTREE_AUTO_RECLAIM` | 子代理 worktree 自动回收总开关（任务自然结束回收无变更 worktree + 会话启动清扫残留；关闭恢复仅显式 worktree_remove 语义，TASK346） |
 | `WorktreeReclaimOnComplete` | true | `JCC_WORKTREE_RECLAIM_ON_COMPLETE` | 子代理任务自然结束后自动回收 worktree（无未提交变更且无独有提交才删，有变更保留；关闭不回收，TASK346） |
@@ -1009,7 +1011,7 @@
 | `UrgencyAnalyzer.DurationMs` | 50 | `JCC_PARAM_URGENCY_ANALYZER_DURATION_MS` | UrgencyAnalyzer Duration（时长；默认 50 毫秒） |
 | `WebSocketTransport.LinkedTimeoutMs` | 5000 | `JCC_PARAM_WEB_SOCKET_TRANSPORT_LINKED_TIMEOUT_MS` | WebSocketTransport LinkedTimeout（时长；默认 5 秒） |
 
-### native_gui（32）
+### native_gui（31）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1031,7 +1033,6 @@
 | `DshWebHost.JobPollIntervalMs` | 500 | `JCC_PARAM_DSH_WEB_HOST_JOB_POLL_INTERVAL_MS` | DshWebHost JobPollInterval（时长；默认 500 毫秒） |
 | `GuiAppResources.DurationMs` | 160 | `JCC_PARAM_GUI_APP_RESOURCES_DURATION_MS` | GuiAppResources Duration（时长；默认 160 毫秒） |
 | `NativeGui.AvaloniaInteractiveService.BackgroundNotificationPollMs` | 100 | `JCC_PARAM_NATIVE_GUI_AVALONIA_INTERACTIVE_SERVICE_BACKGROUND_NOTIFICATION_POLL_MS` | 后台通知轮询间隔（毫秒）— 问答卡片挂起期间检测待处理通知。 |
-| `NativeGui.DshGoalStore.DefaultMaxGoalRounds` | 10 | `JCC_PARAM_NATIVE_GUI_DSH_GOAL_STORE_DEFAULT_MAX_GOAL_ROUNDS` | Goal 默认轮次上限（前端 zod 可选；v1 常量 10）。 |
 | `NativeGui.DshMessageFeedbackStore.MaxNoteBytes` | 4096 | `JCC_PARAM_NATIVE_GUI_DSH_MESSAGE_FEEDBACK_STORE_MAX_NOTE_BYTES` | 消息反馈备注 UTF-8 字节上限（DSH note-too-large 阈值）。 |
 | `NativeGui.DshSessionStore.DefaultPageSize` | 100 | `JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_DEFAULT_PAGE_SIZE` | 会话列表默认分页大小。 |
 | `NativeGui.DshSessionStore.MaxSessions` | 200 | `JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_MAX_SESSIONS` | 一次投影/列表返回的最大会话条数（前端空 cursor 即从头拉取）。 |
@@ -1181,7 +1182,7 @@
 | `V2BridgeConfig.UuidDedupBufferSize` | 2000 | `JCC_PARAM_V2_BRIDGE_CONFIG_UUID_DEDUP_BUFFER_SIZE` | 桥 v2 UUID 去重缓冲区大小 |
 | `WorkCcrV2RegisterMiddleware.DelayMs` | 2000 | `JCC_PARAM_WORK_CCR_V2_REGISTER_MIDDLEWARE_DELAY_MS` | WorkCcrV2RegisterMiddleware Delay（时长；默认 2 秒） |
 
-### storage（57）
+### storage（48）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1190,8 +1191,6 @@
 | `ChunkPlanner.MaxChunkSize` | 16777216 | `JCC_PARAM_CHUNK_PLANNER_MAX_CHUNK_SIZE` | 分片下载最大分片大小（字节） |
 | `ChunkPlanner.MinAutoThreads` | 2 | `JCC_PARAM_CHUNK_PLANNER_MIN_AUTO_THREADS` | 自动并发下限:2(即使小文件也切两片,单流的上限就是一条 TCP 的窗口) |
 | `ChunkPlanner.MinChunkSize` | 1048576 | `JCC_PARAM_CHUNK_PLANNER_MIN_CHUNK_SIZE` | 分片下载最小分片大小（字节） |
-| `ClusterPlanValidator.MaxFileOverlap` | 2 | `JCC_PARAM_CLUSTER_PLAN_VALIDATOR_MAX_FILE_OVERLAP` | 集群计划文件重叠校验的单任务最大重叠数 |
-| `ClusterPlanValidator.MaxSubTasks` | 8 | `JCC_PARAM_CLUSTER_PLAN_VALIDATOR_MAX_SUB_TASKS` | MaxSubTasks（storage） |
 | `ConfigPersistentServiceBase.WaitTimeout1Ms` | 10000 | `JCC_PARAM_CONFIG_PERSISTENT_SERVICE_BASE_WAIT_TIMEOUT1_MS` | ConfigPersistentServiceBase WaitTimeout（时长；默认 10 秒） |
 | `ConfigPersistentServiceBase.WaitTimeoutMs` | 10000 | `JCC_PARAM_CONFIG_PERSISTENT_SERVICE_BASE_WAIT_TIMEOUT_MS` | ConfigPersistentServiceBase WaitTimeout（时长；默认 10 秒） |
 | `DownloadOptions.TimeoutMs` | 100000 | `JCC_PARAM_DOWNLOAD_OPTIONS_TIMEOUT_MS` | DownloadOptions Timeout（时长；默认 100 秒） |
@@ -1200,12 +1199,6 @@
 | `GoalEngine.Runtime.StagnationMaxTurnsThreshold` | 3 | `JCC_PARAM_GOAL_ENGINE_RUNTIME_STAGNATION_MAX_TURNS_THRESHOLD` | Goal 引擎停滞告警的回合数阈值 |
 | `GoalEngine.StagnationCooldownSeconds` | 60 | `JCC_PARAM_GOAL_ENGINE_STAGNATION_COOLDOWN_SECONDS` | StagnationCooldownSeconds（storage） |
 | `GoalHeartbeat.DurationMs` | 30000 | `JCC_PARAM_GOAL_HEARTBEAT_DURATION_MS` | GoalHeartbeat Duration（时长；默认 30 秒） |
-| `GoalNodeInspector.DeadLoopMaxIterations` | 10 | `JCC_PARAM_GOAL_NODE_INSPECTOR_DEAD_LOOP_MAX_ITERATIONS` | DeadLoopMaxIterations（storage） |
-| `GoalNodeInspector.DeadLoopTimeWindowMs` | 300000 | `JCC_PARAM_GOAL_NODE_INSPECTOR_DEAD_LOOP_TIME_WINDOW_MS` | GoalNodeInspector DeadLoopTimeWindow（时长；默认 5 分钟） |
-| `GoalNodeInspector.NodeTimeoutThresholdMs` | 1800000 | `JCC_PARAM_GOAL_NODE_INSPECTOR_NODE_TIMEOUT_THRESHOLD_MS` | GoalNodeInspector NodeTimeoutThreshold（时长；默认 30 分钟） |
-| `GoalRetryPolicy.AbandonThreshold` | 0.3 | `JCC_PARAM_GOAL_RETRY_POLICY_ABANDON_THRESHOLD` | AbandonThreshold（storage） |
-| `GoalRetryPolicy.AcceptThreshold` | 0.7 | `JCC_PARAM_GOAL_RETRY_POLICY_ACCEPT_THRESHOLD` | Goal 重试策略接受分数的阈值 |
-| `GoalRetryPolicy.MaxRetryWithPatch` | 2 | `JCC_PARAM_GOAL_RETRY_POLICY_MAX_RETRY_WITH_PATCH` | Goal 有限重试的最大带补丁重试次数 |
 | `McpMonitorConfig.PollIntervalMs` | 5000 | `JCC_PARAM_MCP_MONITOR_CONFIG_POLL_INTERVAL_MS` | McpMonitorConfig PollInterval（时长；默认 5 秒） |
 | `MemoryAgeCalculator.MaxAgeMs` | 31536000000 | `JCC_PARAM_MEMORY_AGE_CALCULATOR_MAX_AGE_MS` | MemoryAgeCalculator MaxAge（时长；默认 365 天） |
 | `MemoryManagementToolHandlers.DefaultScanLimit` | 10 | `JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_DEFAULT_SCAN_LIMIT` | 记忆扫描默认返回条数上限 |
@@ -1226,7 +1219,6 @@
 | `MemoryType.UserRetentionMs` | 31536000000 | `JCC_PARAM_MEMORY_TYPE_USER_RETENTION_MS` | MemoryType UserRetention（时长；默认 365 天） |
 | `ParallelTaskScheduler.Delay1Ms` | 100 | `JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY1_MS` | ParallelTaskScheduler Delay（时长；默认 100 毫秒） |
 | `ParallelTaskScheduler.DelayMs` | 100 | `JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY_MS` | ParallelTaskScheduler Delay（时长；默认 100 毫秒） |
-| `PollingGraphScheduler.CancelAfterMs` | 1000 | `JCC_PARAM_POLLING_GRAPH_SCHEDULER_CANCEL_AFTER_MS` | PollingGraphScheduler CancelAfter（时长；默认 1 秒） |
 | `RemoteAgentTask.BackoffBaseMs` | 500 | `JCC_PARAM_REMOTE_AGENT_TASK_BACKOFF_BASE_MS` | 重试退避基础间隔（毫秒，按剩余重试次数线性放大） |
 | `ServiceHost.LinkedTimeoutMs` | 30000 | `JCC_PARAM_SERVICE_HOST_LINKED_TIMEOUT_MS` | ServiceHost LinkedTimeout（时长；默认 30 秒） |
 | `Store.WaitTimeout1Ms` | 10000 | `JCC_PARAM_STORE_WAIT_TIMEOUT1_MS` | Store WaitTimeout（时长；默认 10 秒） |

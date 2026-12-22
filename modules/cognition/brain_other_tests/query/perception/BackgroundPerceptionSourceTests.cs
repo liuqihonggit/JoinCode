@@ -24,14 +24,16 @@ public sealed class BackgroundPerceptionSourceTests {
         var evt = first.Events.Should().ContainSingle().Subject;
         evt.Severity.Should().Be(PerceptionEventSeverity.Advisory);
         evt.Recommendation.Should().NotBeNull();
-        var rec = evt.Recommendation!;
+        var rec = evt.Recommendation ?? throw new InvalidOperationException("推荐事件必须携带结构化推荐");
         rec.RuleId.Should().Be(PerceptionRuleIds.BackgroundTasksActive);
         rec.Options.Select(o => o.OptionId).Should().BeEquivalentTo([
             PerceptionOptionIds.BackgroundInspect, PerceptionOptionIds.BackgroundWait, PerceptionOptionIds.BackgroundContinue]);
         evt.Text.Should().Contain("2 项");
         rec.Body.Should().Contain("主动查看入口").And.Contain("shell_background_list");
-        second.Events.Should().ContainSingle(e => e.EventId == evt.EventId
-            && e.Recommendation!.RecommendationId == evt.Recommendation.RecommendationId);
+        second.Events.Should().ContainSingle(e => e.EventId == evt.EventId);
+        var secondRec = second.Events.Single(e => e.EventId == evt.EventId).Recommendation
+            ?? throw new InvalidOperationException("重复事件必须携带推荐");
+        secondRec.RecommendationId.Should().Be(rec.RecommendationId);
     }
 
     [Fact]
@@ -78,7 +80,7 @@ public sealed class BackgroundPerceptionSourceTests {
         var text = session.Consume(await session.CollectAsync());
 
         text.Should().Contain("background.task_lost").And.Contain("background_restart").And.Contain("PERCEPTION_DECISION:");
-        var recId = ledger.Entries.Single(e => e.Type == "delivered").RecommendationId!;
+        var recId = ledger.Entries.Single(e => e.Type == "delivered").RecommendationId;
         session.ObserveModelOutput($"PERCEPTION_DECISION: rec={recId}; choice=background_inspect");
         session.ObserveToolCallStarted("shell_background_list");
         session.ObserveToolCallCompleted("shell_background_list", succeeded: true);
@@ -109,7 +111,13 @@ public sealed class BackgroundPerceptionSourceTests {
             new StubSource("hook", PerceptionSourceKind.Hook),
         ];
         var request = new PerceptionRuntimeRequest {
-            QueryContext = null!,
+            QueryContext = new QueryMiddlewareContext {
+                UserInput = "test",
+                ChatHistory = new MessageList(),
+                Config = new QueryEngineConfig(),
+                Kernel = new Mock<IChatClient>().Object,
+                ToolRegistry = new Mock<IToolRegistry>().Object,
+            },
             ServiceProvider = new FixedServiceProvider(registered),
             ResolveSessionId = static _ => null,
             StartBackgroundInstalls = static (_, _, _, _) => [],

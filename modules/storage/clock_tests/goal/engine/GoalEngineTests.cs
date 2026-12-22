@@ -9,6 +9,9 @@ public sealed class GoalEngineTests {
     private static (Mock<IChatClient> kernel, Mock<IGoalEvaluator> evaluator, Mock<IServiceProvider> serviceProvider) CreateMocks() {
         var kernel = new Mock<IChatClient>();
         var evaluator = new Mock<IGoalEvaluator>();
+        evaluator
+            .Setup(e => e.EvaluateAsync(It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(GoalEvaluationResult.Completed("评估通过"));
         var serviceProvider = new Mock<IServiceProvider>();
 
         var agentService = new Mock<IAgentService>();
@@ -38,14 +41,18 @@ public sealed class GoalEngineTests {
             Type = AgentStreamChunkType.Complete,
             Content = "工作完成",
             AgentId = "test-agent",
+            Usage = new TokenUsage { PromptTokens = 10 },
             ExecutionTimeMs = 100,
         };
         await Task.CompletedTask;
-    }
+        }
 
     private static (Mock<IChatClient> kernel, Mock<IGoalEvaluator> evaluator, Mock<IServiceProvider> serviceProvider) CreateBlockingMocks(SemaphoreSlim gate) {
         var kernel = new Mock<IChatClient>();
         var evaluator = new Mock<IGoalEvaluator>();
+        evaluator
+            .Setup(e => e.EvaluateAsync(It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(GoalEvaluationResult.Completed("评估通过"));
         var serviceProvider = new Mock<IServiceProvider>();
 
         var agentService = new Mock<IAgentService>();
@@ -86,6 +93,9 @@ public sealed class GoalEngineTests {
     private static (Mock<IChatClient> kernel, Mock<IGoalEvaluator> evaluator, Mock<IServiceProvider> serviceProvider) CreateBlockingMocks(TaskCompletionSource<bool> gate) {
         var kernel = new Mock<IChatClient>();
         var evaluator = new Mock<IGoalEvaluator>();
+        evaluator
+            .Setup(e => e.EvaluateAsync(It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(GoalEvaluationResult.Completed("评估通过"));
         var serviceProvider = new Mock<IServiceProvider>();
 
         var agentService = new Mock<IAgentService>();

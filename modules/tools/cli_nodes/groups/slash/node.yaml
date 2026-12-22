@@ -136,7 +136,7 @@ tools:
     description: "生成代码"
   - id: goal
     mode: host
-    description: "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）"
+    description: "目标自主循环引擎 — 持续执行直到目标达成并由 AI 主动关闭"
   - id: heapdump
     mode: local
     description: "生成堆转储用于诊断"

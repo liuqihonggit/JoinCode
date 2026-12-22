@@ -9,6 +9,8 @@ public sealed class GoalState {
     public string GoalId { get; init; } = string.Empty;
     /// <summary>获取目标描述。</summary>
     public string Objective { get; init; } = string.Empty;
+    /// <summary>获取验证方式/验收标准 — 每轮注入并供独立评估器判定完成。</summary>
+    public string Verification { get; init; } = string.Empty;
     /// <summary>获取或设置目标状态。</summary>
     public GoalStatus Status { get; set; } = GoalStatus.Pursuing;
     /// <summary>获取约束条件列表。</summary>

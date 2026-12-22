@@ -2527,7 +2527,7 @@ tools:
     group: slash
     tier: secondary
     mode: host
-    summary: "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）"
+    summary: "目标自主循环引擎 — 直接启动并持续执行，独立评估器判定达成后关闭"
   - id: heapdump
     group: slash
     tier: secondary

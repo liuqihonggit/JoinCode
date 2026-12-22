@@ -39,8 +39,8 @@ public sealed class GoalDrivenSectionTests {
 
         content.Should().NotBeNull();
         content.Should().Contain("goal_get");
-        content.Should().Contain("goal_graph_define");
         content.Should().Contain("goal_update");
+        content.Should().NotContain("goal_graph_define");
         content.Should().Contain("切换模型");
         content.Should().Contain("重新确认方向");
     }

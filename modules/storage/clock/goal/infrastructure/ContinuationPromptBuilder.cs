@@ -32,6 +32,47 @@ public static class ContinuationPromptBuilder {
     }
 
     /// <summary>
+    /// 构建每轮 Goal 执行提示词 — 每轮重新注入目标、验证方式、约束、进度与上次评估反馈，防止偏移。
+    /// </summary>
+    /// <param name="goalId">目标标识</param>
+    /// <param name="objective">目标描述</param>
+    /// <param name="verification">验证方式/验收标准，可为空</param>
+    /// <param name="constraints">约束条件列表</param>
+    /// <param name="roundNumber">当前轮次（从 1 开始）</param>
+    /// <param name="tokensUsed">已用 Token 数</param>
+    /// <param name="tokenBudget">Token 预算上限，可为空</param>
+    /// <param name="lastEvaluation">最近一次评估结果，可为空</param>
+    /// <param name="stagnationAlert">停滞告警文本，可为空</param>
+    /// <returns>本轮完整执行提示词</returns>
+    public static string BuildRoundPrompt(
+        string goalId,
+        string objective,
+        string verification,
+        IReadOnlyList<string> constraints,
+        int roundNumber,
+        int tokensUsed,
+        int? tokenBudget,
+        GoalEvaluationResult? lastEvaluation,
+        string? stagnationAlert) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(goalId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(objective);
+        ArgumentNullException.ThrowIfNull(constraints);
+
+        return PromptResourceLoader.Default.RenderBlock("continuation", "round_prompt", new Dictionary<string, string> {
+            ["goal_id"] = goalId,
+            ["objective"] = objective,
+            ["verification"] = string.IsNullOrWhiteSpace(verification)
+                ? "未单独指定；以 Objective 的交付结果和可复现验证证据为准"
+                : verification,
+            ["constraints"] = BuildConstraintsText(constraints),
+            ["budget_lines"] = BuildBudgetLines(tokensUsed, tokenBudget),
+            ["round_number"] = roundNumber.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["evaluator_reason"] = lastEvaluation?.Reason ?? "无（首轮开始）",
+            ["stagnation_alert"] = stagnationAlert?.Trim() ?? string.Empty,
+        });
+    }
+
+    /// <summary>
     /// 构造约束文本 — 纯函数,无副作用,确定性输出。
     /// </summary>
     /// <param name="constraints">约束条件列表</param>

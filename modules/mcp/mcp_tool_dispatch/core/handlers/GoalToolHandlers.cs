@@ -34,6 +34,8 @@ public sealed class GoalToolHandlers {
 
         var response = new StringBuilder();
         response.AppendLine($"Goal: {state.Objective}");
+        if (!string.IsNullOrWhiteSpace(state.Verification))
+            response.AppendLine($"Verification: {state.Verification}");
         response.AppendLine($"Status: {state.Status}");
         response.AppendLine($"Turns: {state.TurnsCompleted}");
         response.AppendLine($"Tokens: {state.TokensUsed}{(state.TokenBudget.HasValue ? $"/{state.TokenBudget.Value}" : "")}");

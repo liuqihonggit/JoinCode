@@ -447,6 +447,8 @@ tools:
         effect: allow
       constraint:
         effect: allow
+      verify:
+        effect: allow
       budget:
         effect: allow
       cron:

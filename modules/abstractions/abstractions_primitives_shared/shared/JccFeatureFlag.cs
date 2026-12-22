@@ -118,7 +118,7 @@ public enum JccFeatureFlag {
     /// <summary>鼠标输入增强（点击/拖拽修饰键、x/y 省略=当前光标、按下/松开在当前光标，<c>JCC_MOUSE_INPUT_EXTENDED</c>，未设置=启用；关闭拒绝修饰键且坐标必填，TASK345）。</summary>
     MouseInputExtended,
 
-    /// <summary>子代理 worktree 自动回收总开关（<c>JCC_WORKTREE_AUTO_RECLAIM</c>，未设置=启用；关闭恢复仅显式 worktree_remove 语义，TASK346）。</summary>
+/// <summary>子代理 worktree 自动回收总开关（<c>JCC_WORKTREE_AUTO_RECLAIM</c>，未设置=启用；关闭恢复仅显式 worktree_remove 语义，TASK346）。</summary>
     WorktreeAutoReclaim,
 
     /// <summary>子代理任务自然结束自动回收 worktree（<c>JCC_WORKTREE_RECLAIM_ON_COMPLETE</c>，未设置=启用；关闭不回收，TASK346）。</summary>
@@ -126,4 +126,10 @@ public enum JccFeatureFlag {
 
     /// <summary>会话启动清扫残留临时 worktree（<c>JCC_WORKTREE_RECLAIM_ON_STARTUP</c>，未设置=启用；关闭不扫描，TASK346）。</summary>
     WorktreeReclaimOnStartup,
+
+    /// <summary>Goal 循环执行总开关（<c>JCC_GOAL_LOOP</c>，未设置=启用；关闭回退旧 Goal Graph 执行路径，TASK347）。</summary>
+    GoalLoop,
+
+    /// <summary>Goal 直接轮询闭环子开关（每轮注入目标/验证/约束与评估反馈，<c>JCC_GOAL_DIRECT_LOOP</c>，未设置=启用；关闭回退旧 Goal Graph 执行，TASK347）。</summary>
+    GoalDirectLoop,
 }

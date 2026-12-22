@@ -9,19 +9,22 @@ public sealed partial class GoalEngine {
     /// <param name="tokenBudget">Token 预算上限，可选</param>
     /// <param name="systemPrompt">系统提示词，可选</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="verification">验证方式/验收标准，可选</param>
     /// <returns>初始目标状态</returns>
     public async Task<GoalState> StartAsync(
         string objective,
         List<string>? constraints = null,
         int? tokenBudget = null,
         string? systemPrompt = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default,
+        string? verification = null) {
         ArgumentException.ThrowIfNullOrWhiteSpace(objective);
         var cmd = new StartCmd {
             Objective = objective,
             Constraints = constraints ?? [],
             TokenBudget = tokenBudget,
             SystemPrompt = systemPrompt,
+            Verification = verification,
             CancellationToken = cancellationToken,
         };
         await _commandChannel.Writer.WriteAsync(cmd, cancellationToken).ConfigureAwait(false);
@@ -99,6 +102,7 @@ public sealed partial class GoalEngine {
         List<string>? constraints,
         int? tokenBudget,
         string? systemPrompt,
+        string? verification,
         CancellationToken cancellationToken) {
 
         if (_run.State != null && _run.State.Status == GoalStatus.Pursuing) {
@@ -109,6 +113,7 @@ public sealed partial class GoalEngine {
         _run.State = new GoalState {
             GoalId = goalId,
             Objective = objective,
+            Verification = verification ?? string.Empty,
             Status = GoalStatus.Pursuing,
             Constraints = constraints ?? [],
             TokenBudget = tokenBudget
@@ -151,9 +156,7 @@ public sealed partial class GoalEngine {
             // 自主循环必须活过启动它的回合：turn token 在回合收尾/用户 interrupt 时会被取消，
             // 链接它会让 /goal 随单轮结束而静默死亡（与 Resume 路径的独立 CTS 语义对齐）。
             // 生命周期由 Pause/Clear/MarkCompleted/MarkUnmet 与容器 Dispose 显式管理。
-            _run.EngineCts = new CancellationTokenSource();
-            _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
+            StartEngineLoop();
         }
 
         return SnapshotOf(_run.State);
@@ -161,7 +164,7 @@ public sealed partial class GoalEngine {
 
     /// <summary>创建 GoalState 快照 — 避免后台 RunGoalLoopAsync 并发修改 _run.State.Status 导致调用方读到竞态值</summary>
     private static GoalState SnapshotOf(GoalState s) => new() {
-        GoalId = s.GoalId, Objective = s.Objective, Status = s.Status,
+        GoalId = s.GoalId, Objective = s.Objective, Verification = s.Verification, Status = s.Status,
         Constraints = s.Constraints, TokenBudget = s.TokenBudget,
         TokensUsed = s.TokensUsed, TurnsCompleted = s.TurnsCompleted, CreatedAt = s.CreatedAt,
         PausedAt = s.PausedAt, AchievedAt = s.AchievedAt, LastEvaluation = s.LastEvaluation,
@@ -173,6 +176,7 @@ public sealed partial class GoalEngine {
         List<string>? constraints,
         int? tokenBudget,
         string? systemPrompt,
+        string? verification,
         CancellationToken cancellationToken) {
 
         if (_run.State != null && _run.State.Status == GoalStatus.Pursuing) {
@@ -183,6 +187,7 @@ public sealed partial class GoalEngine {
         _run.State = new GoalState {
             GoalId = goalId,
             Objective = objective,
+            Verification = verification ?? string.Empty,
             Status = GoalStatus.Pursuing,
             Constraints = constraints ?? [],
             TokenBudget = tokenBudget
@@ -202,9 +207,8 @@ public sealed partial class GoalEngine {
             _run.State.GoalId, objective, tokenBudget?.ToString() ?? L.T(StringKey.GoalEngineBudgetUnlimited));
 
         // 与 StartViaPipelineAsync 同理：引擎循环不链接 turn token，避免单轮取消杀死自主循环。
-        _run.EngineCts = new CancellationTokenSource();
-        _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
+        _run.State.SessionId = _run.SessionId ?? _run.State.SessionId;
+        StartEngineLoop();
 
         await PersistStateAsync(cancellationToken).ConfigureAwait(false);
 
@@ -247,6 +251,8 @@ public sealed partial class GoalEngine {
             await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         }
 
+        _run.EngineCts?.Cancel();
+
         _deps.Logger?.LogInformation(L.T(StringKey.GoalEnginePaused), _run.State?.GoalId);
     }
 
@@ -258,6 +264,7 @@ public sealed partial class GoalEngine {
         _run.State.PausedAt = _deps.Clock.GetUtcNow();
 
 
+        _run.EngineCts?.Cancel();
         await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         _deps.Logger?.LogInformation(L.T(StringKey.GoalEnginePaused), _run.State?.GoalId);
     }
@@ -295,20 +302,7 @@ public sealed partial class GoalEngine {
         }
 
         if (ctx.ShouldStartEngineLoop) {
-            var continuationPrompt = ContinuationPromptBuilder.BuildContinuationPrompt(
-                _run.State?.Objective ?? throw new InvalidOperationException("GoalState is not initialized."),
-                _run.State.Constraints,
-                _run.State.TokensUsed,
-                _run.State.TokenBudget,
-                _run.State.LastEvaluation?.Reason ?? L.T(StringKey.GoalEngineUserResumeReason));
-
-            _run.ChatHistory.AddSystemMessage(continuationPrompt);
-
-            _run.EngineCts?.Cancel();
-            _run.EngineCts?.Dispose();
-            _run.EngineCts = new CancellationTokenSource();
-            _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
+            StartEngineLoop();
         }
 
         _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineResumed), _run.State?.GoalId);
@@ -322,20 +316,7 @@ public sealed partial class GoalEngine {
         _run.State.PausedAt = null;
 
 
-        var continuationPrompt = ContinuationPromptBuilder.BuildContinuationPrompt(
-            _run.State?.Objective ?? throw new InvalidOperationException("GoalState is not initialized."),
-            _run.State.Constraints,
-            _run.State.TokensUsed,
-            _run.State.TokenBudget,
-            _run.State.LastEvaluation?.Reason ?? L.T(StringKey.GoalEngineUserResumeReason));
-
-        _run.ChatHistory.AddSystemMessage(continuationPrompt);
-
-        _run.EngineCts?.Cancel();
-        _run.EngineCts?.Dispose();
-        _run.EngineCts = new CancellationTokenSource();
-        _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
+        StartEngineLoop();
         _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineResumed), _run.State?.GoalId);
     }
 

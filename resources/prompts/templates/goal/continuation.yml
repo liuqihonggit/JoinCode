@@ -14,6 +14,10 @@ params:
   - turns_completed
   - avg_seconds_per_turn
   - formatted_duration
+  - goal_id
+  - verification
+  - round_number
+  - stagnation_alert
 content: |
   Continue working toward the active thread goal.
 
@@ -40,6 +44,35 @@ content: |
 
   Do not rely on intent, partial progress, elapsed effort, or a plausible final answer as proof of completion.
 blocks:
+  round_prompt: |
+    你正在执行一个已开启的 Goal。当前是第 {{round_number}} 轮。
+
+    <goal-context>
+    Goal ID: {{goal_id}}
+    Objective:
+    {{objective}}
+
+    Verification:
+    {{verification}}
+
+    Constraints:
+    {{constraints}}
+
+    Budget:
+    {{budget_lines}}
+
+    Previous evaluator feedback:
+    {{evaluator_reason}}
+
+    {{stagnation_alert}}
+    </goal-context>
+
+    执行规则（必须遵守）：
+    1. 本轮只能推进上述 Objective；不得更改、稀释或转向其他任务目标。
+    2. 每轮开始先核对当前进度和上一轮评估反馈，优先补齐未满足项，不重复已完成工作。
+    3. 所有改动必须满足 Constraints，并按 Verification 给出可复现的验证证据。
+    4. 未达成前必须实际执行下一步动作（读写文件、运行命令、测试等），不能只做计划或总结。
+    5. 当你认为目标已完全达成时，在最终答复中明确写出“目标已达成”并逐项给出验证证据；独立评估器会核实，未通过将继续下一轮。
   budget_limit: |
     The active thread goal has reached its token budget.
 

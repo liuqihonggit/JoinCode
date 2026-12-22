@@ -1,9 +1,9 @@
 namespace Composition.Tests.Commands;
 
 /// <summary>
-/// /goal 命令单元测试 — 覆盖引擎缺失降级/空参(无目标启动 GoalSpec 收集/有目标显示状态)/
-/// pause/resume/clear 生命周期(含别名族)/带初始提示与约束预算启动/StartAsync 异常收敛/
-/// --cron 定时模式(注册任务/存储缺失/表达式缺失)/registry 优先路径(列表/收集/生命周期)/
+/// /goal 命令单元测试 — 覆盖引擎缺失降级/空参(无活跃目标提示用法/有目标显示状态)/
+/// pause/resume/clear 生命周期(含别名族)/直接启动与 --constraint/--verify/--budget 传参/StartAsync 异常收敛/
+/// --cron 定时模式(注册任务/存储缺失/表达式缺失)/引擎优先于 Legacy Registry/registry 回退路径/
 /// ParseGoalArgs 参数解析纯函数/元数据一致性
 /// <para>GoalEngine/GoalRegistry/CronTaskStore 用 Moq 桩经 CommandServices 可选字段注入</para>
 /// </summary>
@@ -16,9 +16,11 @@ public sealed class GoalCommandTest {
     private static GoalState Goal(
         string id = "goal-1",
         string objective = "优化启动性能",
-        GoalStatus status = GoalStatus.Pursuing) => new() {
+        GoalStatus status = GoalStatus.Pursuing,
+        string verification = "") => new() {
         GoalId = id,
         Objective = objective,
+        Verification = verification,
         Status = status,
         TokensUsed = 500,
         TurnsCompleted = 3,
@@ -31,7 +33,7 @@ public sealed class GoalCommandTest {
     private static Mock<IGoalEngine> CreateEngine(GoalState? currentState = null) {
         var engine = new Mock<IGoalEngine>();
         engine.Setup(e => e.CurrentState).Returns(currentState);
-        engine.Setup(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        engine.Setup(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
             .ReturnsAsync(Goal());
         engine.Setup(e => e.PauseAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         engine.Setup(e => e.ResumeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
@@ -78,7 +80,7 @@ public sealed class GoalCommandTest {
     }
 
     [Fact]
-    public async Task Execute_EmptyArgs_NoCurrentGoal_StartsGoalSpecCollection() {
+    public async Task Execute_EmptyArgs_NoCurrentGoal_ShowsNoGoalAndUsage() {
         var engine = CreateEngine(currentState: null);
         var (cmd, context) = Arrange(arguments: "", engine: engine);
 
@@ -87,25 +89,22 @@ public sealed class GoalCommandTest {
         result.ShouldContinue.Should().BeTrue();
         engine.Verify(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Once,
             "空参应先尝试从持久化恢复目标");
-        engine.Verify(e => e.StartAsync(
-            It.Is<string>(p => p.Contains("GoalSpec") && p.Contains("6 个字段") && p.Contains("复述")),
-            It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once,
-            "无当前目标应启动 GoalSpec 收集流程");
-        output.Should().Contain("◎ /goal active — GoalSpec 收集模式");
-        output.Should().Contain("  LLM 将逐个询问目标规格字段，收集完成后开始自主工作。");
-        output.Should().Contain("◎ /goal 已启动");
-        output.Should().Contain("  ID: goal-1", "收集模式启动只渲染紧凑状态，不把内部收集提示词当目标展示");
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Never,
+            "空参无活跃目标时不得偷偷启动 GoalSpec 收集或空目标");
+        output.Should().Contain("当前没有活跃目标");
+        output.Should().Contain("用法: /goal <目标>");
+        output.Should().NotContain("GoalSpec 收集模式");
     }
 
     [Fact]
-    public async Task Execute_EmptyArgs_NoInteractiveChannel_DoesNotStartGoalAndGuides() {
+    public async Task Execute_Objective_NoInteractiveChannel_DoesNotStartGoalAndGuides() {
         var engine = CreateEngine(currentState: null);
-        var (cmd, context) = Arrange(arguments: "", engine: engine, interactive: false);
+        var (cmd, context) = Arrange(arguments: "优化性能", engine: engine, interactive: false);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Never,
             "一次性非交互进程无法持续驱动目标，不能报已启动后随进程退出");
         output.Should().Contain("当前没有交互式会话");
         output.Should().Contain("请在交互式终端运行 /goal");
@@ -142,7 +141,7 @@ public sealed class GoalCommandTest {
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Never);
         output.Should().Contain("未知选项: --bad");
         output.Should().NotContain("/goal 已启动");
     }
@@ -156,7 +155,7 @@ public sealed class GoalCommandTest {
         var clean = StripAnsi(output);
 
         result.ShouldContinue.Should().BeTrue();
-        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Never,
             "已有目标时不应重复启动收集");
         clean.Should().Contain("◎ /goal 运行中");
         output.Should().Contain("  目标: 优化启动性能");
@@ -307,36 +306,43 @@ public sealed class GoalCommandTest {
 
         output.Should().Contain("未知子命令: resum");
         output.Should().Contain("/goal resume");
-        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Never,
             "拼错子命令不得被当成目标描述启动新目标");
     }
 
     [Fact]
     public async Task Execute_WithObjective_ConstraintAndBudget_ParsedIntoStart() {
         var engine = CreateEngine();
+        engine.Setup(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .ReturnsAsync(Goal(objective: "优化性能", verification: "运行相关测试"));
         var (cmd, context) = Arrange(
-            arguments: "--constraint '不许改配置' --budget 5000 优化性能",
+            arguments: "--constraint '不许改配置' --verify '运行相关测试' --budget 5000 优化性能",
             engine: engine);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
         engine.Verify(e => e.StartAsync(
-            It.Is<string>(p => p.Contains("优化性能")),
-            It.IsAny<List<string>?>(),
+            "优化性能",
+            It.Is<List<string>?>(c => c != null && c.Count == 1 && c[0] == "不许改配置"),
             It.Is<int?>(b => b == 5000),
             It.IsAny<string?>(),
-            It.IsAny<CancellationToken>()), Times.Once, "--budget 应解析传入启动参数");
-        output.Should().Contain("  初始提示: 优化性能");
-        output.Should().Contain("  预填约束: 不许改配置", "引号约束应被剥离引号解析");
-        output.Should().Contain("  预算: 5000 Token");
+            It.IsAny<CancellationToken>(),
+            It.Is<string?>(v => v == "运行相关测试")), Times.Once,
+            "--constraint/--verify/--budget 应解析并传入启动参数，目标文本保持纯净");
+        output.Should().Contain("  目标: 优化性能");
+        output.Should().Contain("  验证: 运行相关测试");
+        output.Should().Contain("  ID: goal-1");
+        output.Should().NotContain("GoalSpec 收集模式");
     }
 
-    /// <summary>生产 bug 修复(TASK065 第五波): usage 文档形态 "/goal [初始提示] [--constraint ...] [--budget N]"
-    /// 目标在前 — 选项解析应为位置无关剥离,objective 纯净不含选项原文,约束与预算正常提取传 StartAsync。</summary>
+    /// <summary>生产 bug 修复(TASK065 第五波): usage 文档形态 "/goal <目标> [--constraint ...] [--verify ...] [--budget N]"
+    /// 目标在前 — 选项解析应为位置无关剥离,objective 纯净不含选项原文,约束/验证/预算正常提取传 StartAsync。</summary>
     [Fact]
     public async Task Execute_ObjectiveFirstDocForm_PassesCleanObjectiveToStart() {
         var engine = CreateEngine();
+        engine.Setup(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .ReturnsAsync(Goal(objective: "优化性能"));
         var (cmd, context) = Arrange(
             arguments: "优化性能 --constraint '不许改配置' --budget 5000",
             engine: engine);
@@ -345,21 +351,22 @@ public sealed class GoalCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         engine.Verify(e => e.StartAsync(
-            It.Is<string>(p => p.Contains("优化性能") && !p.Contains("--constraint") && !p.Contains("--budget")),
-            It.IsAny<List<string>?>(),
+            "优化性能",
+            It.Is<List<string>?>(c => c != null && c.Count == 1 && c[0] == "不许改配置"),
             It.Is<int?>(b => b == 5000),
             It.IsAny<string?>(),
-            It.IsAny<CancellationToken>()), Times.Once,
+            It.IsAny<CancellationToken>(),
+            It.Is<string?>(v => v == null)), Times.Once,
             "目标在前的文档形态应剥离选项后传纯净 objective");
-        output.Should().Contain("  初始提示: 优化性能", "初始提示不应混入选项原文");
-        output.Should().Contain("  预填约束: 不许改配置");
-        output.Should().Contain("  预算: 5000 Token");
+        output.Should().Contain("  目标: 优化性能", "目标展示不应混入选项原文");
+        output.Should().NotContain("--constraint");
+        output.Should().NotContain("--budget");
     }
 
     [Fact]
     public async Task Execute_StartFailure_ConvergesToErrorHint() {
         var engine = CreateEngine();
-        engine.Setup(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        engine.Setup(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
             .ThrowsAsync(new InvalidOperationException("goal already running"));
         var (cmd, context) = Arrange(arguments: "新目标", engine: engine);
 
@@ -455,25 +462,44 @@ public sealed class GoalCommandTest {
     }
 
     [Fact]
-    public async Task Execute_RegistryPreferred_EmptyGoals_StartsCollectionViaRegistry() {
+    public async Task Execute_EnginePreferred_EmptyGoals_DoesNotFallBackToRegistry() {
         var registry = new Mock<IGoalRegistry>();
         registry.Setup(r => r.ListActiveGoalsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<GoalState>());
         registry.Setup(r => r.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Goal());
-        var engine = CreateEngine();
+        var engine = CreateEngine(currentState: null);
         var (cmd, context) = Arrange(arguments: "", engine: engine, registry: registry);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
+        engine.Verify(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Once,
+            "单例 GoalEngine 是唯一真相源，空参先恢复自身持久化状态");
+        output.Should().Contain("当前没有活跃目标");
+        registry.Verify(r => r.RehydrateAllAsync(It.IsAny<CancellationToken>()), Times.Never,
+            "engine 存在时不得读写另一套 legacy registry");
+        registry.Verify(r => r.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "engine 存在时不得走 registry 的 GoalSpec 收集");
+    }
+
+    [Fact]
+    public async Task Execute_RegistryFallback_WithObjective_StartsGoalSpecCollection() {
+        var registry = new Mock<IGoalRegistry>();
+        registry.Setup(r => r.ListActiveGoalsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GoalState>());
+        registry.Setup(r => r.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Goal());
+        var (cmd, context) = Arrange(arguments: "优化性能", registry: registry);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
         registry.Verify(r => r.RehydrateAllAsync(It.IsAny<CancellationToken>()), Times.Once,
-            "registry 模式应先恢复全部持久化目标");
+            "仅在 engine 缺失的 legacy 回退路径才恢复 registry");
         registry.Verify(r => r.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once,
-            "无活跃目标应经 registry 启动 GoalSpec 收集");
-        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
-            "registry 存在时应优先走 registry 路径");
-        output.Should().Contain("◎ /goal active — GoalSpec 收集模式");
+            "engine 缺失时保留 registry 回退启动");
+        output.Should().Contain("GoalSpec 收集模式");
     }
 
     [Fact]
@@ -533,7 +559,7 @@ public sealed class GoalCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Never,
             "/goal status 是只读查询，不能启动新的 GoalSpec 收集");
         output.Should().Contain("  目标: 优化启动性能", "status 应显示当前目标而不是把 status 当初始提示");
         output.Should().Contain("  ID: goal-1");
@@ -547,7 +573,7 @@ public sealed class GoalCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("当前没有活跃目标");
-        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Never,
             "无目标时 /goal status 只能报告空状态");
     }
 
@@ -646,6 +672,22 @@ public sealed class GoalCommandTest {
         parsed.IsCron.Should().BeFalse();
     }
 
+    [Fact]
+    public void ParseGoalArgs_ExtractsVerifyValueAnywhere() {
+        var parsed = GoalCommand.ParseGoalArgs("优化性能 --verify '运行测试并贴出输出' --budget 100");
+
+        parsed.Objective.Should().Be("优化性能");
+        parsed.Verification.Should().Be("运行测试并贴出输出");
+        parsed.TokenBudget.Should().Be(100);
+    }
+
+    [Fact]
+    public void ParseGoalArgs_VerifyWithoutValue_ReportsError() {
+        var parsed = GoalCommand.ParseGoalArgs("目标 --verify");
+
+        parsed.Error.Should().Contain("--verify 需要一个值");
+    }
+
     [Theory]
     [InlineData("--budget abc 目标", "abc")]
     [InlineData("--budget 0 目标", "0")]
@@ -674,7 +716,7 @@ public sealed class GoalCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("无效的 --budget 值: abc");
         output.Should().Contain("用法: /goal");
-        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Never,
             "预算解析失败时不能带着「无限制」启动目标");
     }
 
@@ -712,7 +754,7 @@ public sealed class GoalCommandTest {
         var cmd = new GoalCommand();
         cmd.Name.Should().Be("goal");
         cmd.Description.Should().Contain("目标自主循环");
-        cmd.Usage.Should().StartWith("/goal [初始提示]");
-        cmd.Usage.Should().Contain("pause").And.Contain("resume").And.Contain("clear").And.NotContain("reset").And.Contain("--cron");
+        cmd.Usage.Should().StartWith("/goal <目标>");
+        cmd.Usage.Should().Contain("pause").And.Contain("resume").And.Contain("clear").And.NotContain("reset").And.Contain("--cron").And.Contain("--verify");
     }
 }

@@ -50,4 +50,6 @@ internal sealed class GoalEngineRunState {
     public volatile string? SessionId;
     /// <summary>释放标记（Interlocked）。</summary>
     public int Disposed;
+    /// <summary>待注入下一轮的停滞告警文本（Interlocked 读写）。</summary>
+    public string? PendingStagnationAlert;
 }

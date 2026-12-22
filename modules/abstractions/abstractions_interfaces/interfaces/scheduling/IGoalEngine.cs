@@ -11,7 +11,8 @@ public interface IGoalEngine {
         List<string>? constraints = null,
         int? tokenBudget = null,
         string? systemPrompt = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? verification = null);
 
     /// <summary>暂停目标</summary>
     Task PauseAsync(CancellationToken cancellationToken = default);

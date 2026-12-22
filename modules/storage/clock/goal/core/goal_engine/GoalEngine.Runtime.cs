@@ -1,24 +1,180 @@
 namespace Core.Goal;
 
 public sealed partial class GoalEngine {
-    private async Task RunGoalLoopAsync(CancellationToken ct) {
+    private void StartEngineLoop() {
+        _run.EngineCts?.Cancel();
+        var runCts = new CancellationTokenSource();
+        _run.EngineCts = runCts;
+        _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(runCts));
+    }
+
+    private async Task RunGoalLoopAsync(CancellationTokenSource runCts) {
+        var ct = runCts.Token;
         try {
-            if (_run.GoalGraph is null || _run.GraphEngine is null || _run.State is null) {
-                throw new InvalidOperationException("GoalGraph 未构建 — BuildDefaultGraphIfAbsent 应确保 Graph 总是可用");
+            if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalLoop)
+                || !FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalDirectLoop)) {
+                _deps.Logger?.LogInformation("[GoalEngine] Goal 直接轮询开关关闭，回退旧 Goal Graph 循环");
+                await RunLegacyGraphGoalLoopAsync(ct).ConfigureAwait(false);
+                return;
             }
 
-            _deps.Logger?.LogInformation("[GoalEngine] 使用 Graph 引擎执行: {GraphName}", _run.GoalGraph.Name);
-            _run.State = await _run.GraphEngine.ExecuteAsync(_run.GoalGraph, _run.State, _run.ChatHistory, ct).ConfigureAwait(false);
+            while (!ct.IsCancellationRequested) {
+                var state = _run.State;
+                if (state is null || state.Status != GoalStatus.Pursuing)
+                    return;
+                if (!await RunSingleGoalRoundAsync(state, ct).ConfigureAwait(false))
+                    return;
+            }
         } catch (OperationCanceledException) {
-            throw;
+            // Pause / Clear / MarkCompleted / MarkUnmet / Dispose 主动取消，状态由对应命令负责落盘。
         } catch (Exception ex) {
-            // 循环任务无人 await：异常必须在此显式记录，否则 /goal 会以"运行中、轮数 0"静默悬挂（FIX005）。
+            // 循环任务无人 await：异常必须在此显式记录并诚实收口，避免"运行中、轮数 0"静默悬挂（FIX005）。
             _deps.Logger?.LogError(ex, "[GoalEngine] 引擎循环异常退出: {Message}", ex.Message);
-            throw;
+            await FailGoalLoopAsync(ex).ConfigureAwait(false);
         } finally {
-            _run.CompletionTcs?.TrySetResult();
+            if (ReferenceEquals(_run.EngineCts, runCts))
+                _run.CompletionTcs?.TrySetResult();
         }
     }
+
+    /// <summary>开关关闭时的旧执行路径：把目标交给 Goal Graph 引擎，保留回退与二值验收能力。</summary>
+    private async Task RunLegacyGraphGoalLoopAsync(CancellationToken ct) {
+        var state = _run.State ?? throw new InvalidOperationException("目标状态不存在");
+        if (_run.GoalGraph is null || _run.GraphEngine is null)
+            BuildDefaultGraphIfAbsent(state.Objective, state.TokenBudget);
+        var graph = _run.GoalGraph ?? throw new InvalidOperationException("GoalGraph 未构建");
+        var graphEngine = _run.GraphEngine ?? throw new InvalidOperationException("GoalGraphEngine 未构建");
+        _deps.Logger?.LogInformation("[GoalEngine] 使用 Graph 引擎执行: {GraphName}", graph.Name);
+        _run.State = await graphEngine.ExecuteAsync(graph, state, _run.ChatHistory, ct).ConfigureAwait(false);
+    }
+
+    private async Task<bool> RunSingleGoalRoundAsync(GoalState state, CancellationToken ct) {
+        if (state.TokenBudget is > 0 && state.TokensUsed >= state.TokenBudget.Value) {
+            await MarkBudgetLimitedAsync().ConfigureAwait(false);
+            return false;
+        }
+
+        var roundNumber = state.TurnsCompleted + 1;
+        var stagnationAlert = Interlocked.Exchange(ref _run.PendingStagnationAlert, null);
+        var prompt = ContinuationPromptBuilder.BuildRoundPrompt(
+            state.GoalId,
+            state.Objective,
+            state.Verification,
+            state.Constraints,
+            roundNumber,
+            state.TokensUsed,
+            state.TokenBudget,
+            state.LastEvaluation,
+            stagnationAlert);
+
+        _run.ChatHistory.AddUserMessage(prompt);
+        var remainingBudget = state.TokenBudget.HasValue
+            ? Math.Max(1, state.TokenBudget.Value - state.TokensUsed)
+            : (int?)null;
+        var roundOutput = await ExecuteGoalRoundAsync(state, roundNumber, prompt, remainingBudget, ct).ConfigureAwait(false);
+        if (ct.IsCancellationRequested)
+            return false;
+
+        state.TurnsCompleted = roundNumber;
+        state.TokensUsed += roundOutput.TokensUsed;
+        _run.ChatHistory.AddAssistantMessage(roundOutput.Text);
+        await PersistStateAsync(ct).ConfigureAwait(false);
+
+        var evaluation = await EvaluateGoalRoundAsync(state, roundOutput.Text, ct).ConfigureAwait(false);
+        if (evaluation.IsCompleted) {
+            await MarkCompletedAsync(evaluation.Reason, CancellationToken.None).ConfigureAwait(false);
+            return false;
+        }
+
+        state.LastEvaluation = evaluation;
+        await PersistStateAsync(ct).ConfigureAwait(false);
+        return true;
+    }
+
+    private async Task<GoalEvaluationResult> EvaluateGoalRoundAsync(GoalState state, string roundOutput, CancellationToken ct) {
+        var evaluationObjective = string.IsNullOrWhiteSpace(state.Verification)
+            ? state.Objective
+            : $"{state.Objective}\n\nVerification:\n{state.Verification}";
+        return await _deps.Evaluator.EvaluateAsync(
+            evaluationObjective,
+            state.Constraints,
+            roundOutput,
+            ct).ConfigureAwait(false)
+            ?? GoalEvaluationResult.NotCompleted("评估器未返回结果");
+    }
+
+    private async Task<GoalRoundOutput> ExecuteGoalRoundAsync(
+        GoalState state,
+        int roundNumber,
+        string prompt,
+        int? remainingTokenBudget,
+        CancellationToken ct) {
+        var serviceProvider = _deps.ServiceProvider
+            ?? throw new InvalidOperationException("[GoalEngine] 缺少 IServiceProvider，无法执行目标回合");
+        var agentService = serviceProvider.GetService<IAgentService>()
+            ?? throw new InvalidOperationException("[GoalEngine] 缺少 IAgentService，无法执行目标回合");
+
+        var options = new AgentSpawnOptions {
+            Description = $"goal-round-{roundNumber}",
+            Prompt = prompt,
+            Role = AgentRole.Executor,
+            Variant = ExecutorVariant.Code,
+            GoalId = state.GoalId,
+            TokenBudget = remainingTokenBudget,
+            FreshContext = true,
+            PermissionMode = PermissionMode.Unattended.ToValue(),
+        };
+
+        var chunks = new List<string>();
+        var tokensUsed = 0;
+        await foreach (var chunk in agentService.RunAgentStreamAsync(options, ct).ConfigureAwait(false)) {
+            switch (chunk.Type) {
+                case AgentStreamChunkType.Content when !string.IsNullOrEmpty(chunk.Content):
+                    chunks.Add(chunk.Content);
+                    break;
+                case AgentStreamChunkType.Error when !string.IsNullOrEmpty(chunk.Content):
+                    chunks.Add($"\n[ERROR] {chunk.Content}\n");
+                    break;
+                case AgentStreamChunkType.Complete when chunk.Usage is not null:
+                    tokensUsed += chunk.Usage.TotalTokens;
+                    break;
+            }
+        }
+
+        return new GoalRoundOutput(string.Concat(chunks), tokensUsed);
+    }
+
+    private async Task MarkBudgetLimitedAsync() {
+        var state = _run.State;
+        if (state is null || state.Status != GoalStatus.Pursuing)
+            return;
+
+        state.Status = GoalStatus.BudgetLimited;
+        state.AchievedAt = _deps.Clock.GetUtcNow();
+        state.LastEvaluation = GoalEvaluationResult.NotCompleted(
+            $"Token 预算耗尽: {state.TokensUsed}/{state.TokenBudget}");
+        await PersistStateAsync(CancellationToken.None).ConfigureAwait(false);
+        await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
+        await RestorePermissionModeAsync(CancellationToken.None).ConfigureAwait(false);
+        _run.CompletionTcs?.TrySetResult();
+        _deps.Logger?.LogWarning(L.T(StringKey.GoalEngineBudgetExhausted), state.GoalId, state.TokensUsed, state.TokenBudget);
+    }
+
+    private async Task FailGoalLoopAsync(Exception ex) {
+        var state = _run.State;
+        if (state is null || state.Status != GoalStatus.Pursuing)
+            return;
+
+        state.Status = GoalStatus.Unmet;
+        state.AchievedAt = _deps.Clock.GetUtcNow();
+        state.LastEvaluation = GoalEvaluationResult.NotCompleted($"目标循环异常终止: {ex.Message}");
+        await PersistStateAsync(CancellationToken.None).ConfigureAwait(false);
+        await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
+        await RestorePermissionModeAsync(CancellationToken.None).ConfigureAwait(false);
+    }
+
+    private readonly record struct GoalRoundOutput(string Text, int TokensUsed);
 
     private string GenerateGoalId() {
         var counter = Interlocked.Increment(ref _run.GoalCounter);
@@ -63,11 +219,11 @@ public sealed partial class GoalEngine {
             elapsedSeconds,
             _run.State.TurnsCompleted);
 
-        _run.ChatHistory.AddSystemMessage(alertPrompt);
+        Interlocked.Exchange(ref _run.PendingStagnationAlert, alertPrompt);
         _run.State.StagnationAlertedAt = _deps.Clock.GetUtcNow();
 
         _deps.Logger?.LogWarning(
-            "Stagnation alert injected for goal {GoalId}: elapsed={Elapsed}s, turns={Turns}",
+            "Stagnation alert queued for next goal round {GoalId}: elapsed={Elapsed}s, turns={Turns}",
             _run.State.GoalId, elapsedSeconds, _run.State.TurnsCompleted);
     }
 
@@ -245,10 +401,9 @@ public sealed partial class GoalEngine {
     }
 
     private async Task<GoalState> HandleStartCommandAsync(StartCmd c) {
-        BuildDefaultGraphIfAbsent(c.Objective, c.TokenBudget);
         return _deps.LifecyclePipeline is not null
-            ? await StartViaPipelineAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.CancellationToken).ConfigureAwait(false)
-            : await StartDirectAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.CancellationToken).ConfigureAwait(false);
+            ? await StartViaPipelineAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.Verification, c.CancellationToken).ConfigureAwait(false)
+            : await StartDirectAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.Verification, c.CancellationToken).ConfigureAwait(false);
     }
 
     private async Task ExecuteLifecycleAsync(
@@ -285,6 +440,7 @@ public sealed partial class GoalEngine {
         internal List<string> Constraints { get; init; } = [];
         internal int? TokenBudget { get; init; }
         internal string? SystemPrompt { get; init; }
+        internal string? Verification { get; init; }
         internal CancellationToken CancellationToken { get; init; }
     }
 

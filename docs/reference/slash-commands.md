@@ -162,7 +162,7 @@
 
 | 命令 | 说明 | 参数 | 别名 | MCP | 隐藏 |
 |---|---|---|---|---|---|
-| `/goal` | 目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作） | subcommand=status\|list\|show\|pause\|resume\|clear\|stop\|off\|cancel, objective, constraint, budget, cron | — | — | — |
+| `/goal` | 目标自主循环引擎 — 持续执行直到目标达成并由 AI 主动关闭 | subcommand=status\|list\|show\|pause\|resume\|clear\|stop\|off\|cancel, objective, constraint, verify, budget, cron | — | — | — |
 | `/proactive` | 主动执行模式 | action=on\|off\|pause\|resume\|status | — | — | — |
 | `/tasks` | 列出和管理后台任务 | action=list\|kill\|detail\|create\|update\|complete\|todo | task, bashes | 是 | — |
 

@@ -8,7 +8,7 @@ public sealed record MeetingAssemblyResult {
     public bool Success { get; init; }
 
     /// <summary>装配出的团队 ID（失败时为 null）。</summary>
-    public string? TeamId { get; init; }
+    public TeamId? TeamId { get; init; }
 
     /// <summary>会议名称。</summary>
     public string? MeetingName { get; init; }
@@ -143,7 +143,7 @@ public static class MeetingAssembler {
         };
     }
 
-    private static MeetingAssemblyResult BuildNameConflictFailure(string meetingName, string teamId) {
+    private static MeetingAssemblyResult BuildNameConflictFailure(string meetingName, TeamId teamId) {
         // 同名会议不能静默复用：复用会改写既有团队的历史与账本，重建又会丢历史，两条都不能替用户决定。
         return Fail(
             $"会议名 '{meetingName}' 已被团队 {teamId} 占用（团队名唯一）",
@@ -154,7 +154,7 @@ public static class MeetingAssembler {
     }
 
     private static async Task<MeetingAssemblyResult?> AttachMemberModelsAsync(
-        ITeamManager teamManager, string teamId, List<MeetingMemberConfig> members, CancellationToken cancellationToken) {
+        ITeamManager teamManager, TeamId teamId, List<MeetingMemberConfig> members, CancellationToken cancellationToken) {
         foreach (var member in members) {
             if (member.Id is not { } memberId || member.Provider is not { } provider
                 || member.Model is not { } modelId || member.ApiKeyEnv is not { } apiKeyEnv) {
@@ -178,7 +178,7 @@ public static class MeetingAssembler {
     }
 
     private static async Task<MeetingAssemblyResult?> ApplyMeetingBudgetAsync(
-        ITeamManager teamManager, string teamId, decimal budgetUsd, CancellationToken cancellationToken) {
+        ITeamManager teamManager, TeamId teamId, decimal budgetUsd, CancellationToken cancellationToken) {
         var budget = await teamManager.GetBudgetAsync(teamId, cancellationToken).ConfigureAwait(false);
         var budgetResult = await teamManager.UpdateBudgetAsync(
             teamId, budget with { TotalUsd = budgetUsd }, null, cancellationToken).ConfigureAwait(false);
@@ -194,7 +194,7 @@ public static class MeetingAssembler {
     /// </summary>
     private static List<string> BuildLines(
         MeetingConfig config,
-        string teamId,
+        TeamId teamId,
         SpeakingMode mode,
         string moderator,
         decimal budgetUsd,

@@ -5,14 +5,14 @@ namespace Core.Agents.Coordinator;
 /// </summary>
 internal sealed class ChatRoomViewBuilder {
     private readonly TeamRegistry _registry;
-    private readonly Func<string, CancellationToken, Task<IReadOnlyList<TeammateStatus>>> _getTeammateStatuses;
+    private readonly Func<TeamId, CancellationToken, Task<IReadOnlyList<TeammateStatus>>> _getTeammateStatuses;
 
     /// <summary>
     /// 构造聊天室视图构建器实例
     /// </summary>
     /// <param name="registry">团队注册表</param>
     /// <param name="getTeammateStatuses">获取 Teammate 状态列表的委托</param>
-    public ChatRoomViewBuilder(TeamRegistry registry, Func<string, CancellationToken, Task<IReadOnlyList<TeammateStatus>>> getTeammateStatuses) {
+    public ChatRoomViewBuilder(TeamRegistry registry, Func<TeamId, CancellationToken, Task<IReadOnlyList<TeammateStatus>>> getTeammateStatuses) {
         _registry = registry;
         _getTeammateStatuses = getTeammateStatuses;
     }
@@ -21,7 +21,7 @@ internal sealed class ChatRoomViewBuilder {
     /// 获取聊天室信息 — 团队的聊天室视图，含房间 ID/成员角色/在线数/最后消息时间 — ADR 0109。
     /// </summary>
     public async Task<ChatRoomInfo?> GetChatRoomInfoAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default) {
         if (!_registry.TryGetRoom(teamId, out var room))
             return null;
@@ -41,7 +41,7 @@ internal sealed class ChatRoomViewBuilder {
         var lastMessageAt = room.LastMessageAt;
 
         return new ChatRoomInfo {
-            ChatRoomId = team.TeamId,
+            ChatRoomId = team.TeamId.Value,
             RoomName = team.TeamName,
             Members = members,
             OnlineCount = onlineCount,

@@ -93,8 +93,8 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>重连结果</returns>
     public async Task<JoinCode.Abstractions.Interfaces.ReconnectResult> ReconnectTeammateAsync(
-        string teamId, string agentId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(teamId);
+        TeamId teamId, string agentId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(teamId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
 
         var attemptKey = $"{teamId}:{agentId}";
@@ -162,8 +162,8 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>聚合重连结果</returns>
     public async Task<JoinCode.Abstractions.Interfaces.ReconnectResult> ReconnectAllDisconnectedAsync(
-        string teamId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(teamId);
+        TeamId teamId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(teamId.Value);
 
         var statuses = await _teamManager.GetTeammateStatusesAsync(teamId, cancellationToken).ConfigureAwait(false);
         var disconnected = statuses.Where(s => !s.IsActive);

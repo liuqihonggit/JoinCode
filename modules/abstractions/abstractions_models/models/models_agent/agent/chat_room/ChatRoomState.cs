@@ -149,16 +149,16 @@ public sealed record ChatRoomState {
 /// </summary>
 public interface IChatRoomStore {
     /// <summary>按需加载聊天室状态（未加载时返回 null）</summary>
-    System.Threading.Tasks.Task<ChatRoomState?> LoadAsync(string teamId, CancellationToken ct = default);
+    System.Threading.Tasks.Task<ChatRoomState?> LoadAsync(TeamId teamId, CancellationToken ct = default);
 
     /// <summary>保存聊天室状态</summary>
-    System.Threading.Tasks.Task SaveAsync(string teamId, ChatRoomState state, CancellationToken ct = default);
+    System.Threading.Tasks.Task SaveAsync(TeamId teamId, ChatRoomState state, CancellationToken ct = default);
 
     /// <summary>列出所有聊天室 ID（不加载全部数据，仅返回 ID 列表）</summary>
     System.Threading.Tasks.Task<IReadOnlyList<string>> ListRoomIdsAsync(CancellationToken ct = default);
 
     /// <summary>删除聊天室状态</summary>
-    System.Threading.Tasks.Task DeleteAsync(string teamId, CancellationToken ct = default);
+    System.Threading.Tasks.Task DeleteAsync(TeamId teamId, CancellationToken ct = default);
 
     /// <summary>获取需要清理的聊天室列表（消息数超过 MaxMessageCount）</summary>
     System.Threading.Tasks.Task<IReadOnlyList<ChatRoomCleanupCandidate>> GetRoomsNeedingCleanupAsync(CancellationToken ct = default);
@@ -184,4 +184,4 @@ public sealed record ChatRoomCleanupResult(ChatRoomState State, int RemovedCount
 /// <param name="TeamId">团队/聊天室标识。</param>
 /// <param name="MessageCount">当前消息数。</param>
 /// <param name="MaxCount">该房间的消息保留上限。</param>
-public sealed record ChatRoomCleanupCandidate(string TeamId, int MessageCount, int MaxCount);
+public sealed record ChatRoomCleanupCandidate(TeamId TeamId, int MessageCount, int MaxCount);

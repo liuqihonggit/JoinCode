@@ -3,6 +3,7 @@ global using Core.Memdir;
 global using Core.Tests.Fakes;
 global using Infrastructure.Localization;
 global using Infrastructure.Utils.Text;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Insights;
 global using JoinCode.Abstractions.Localization;
 global using Memdir.Services;

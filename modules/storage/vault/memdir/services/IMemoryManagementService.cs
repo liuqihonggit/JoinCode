@@ -29,22 +29,22 @@ public interface IMemoryManagementService : IAsyncDisposable {
     /// <summary>
     /// 异步添加团队内存路径
     /// </summary>
-    Task AddTeamMemoryPathAsync(string teamId, string path, bool isShared = true, List<string>? allowedAgents = null, CancellationToken ct = default);
+    Task AddTeamMemoryPathAsync(TeamId teamId, string path, bool isShared = true, List<string>? allowedAgents = null, CancellationToken ct = default);
 
     /// <summary>
     /// 异步获取团队内存路径
     /// </summary>
-    Task<List<TeamMemoryPath>> GetTeamMemoryPathsAsync(string? teamId = null, CancellationToken ct = default);
+    Task<List<TeamMemoryPath>> GetTeamMemoryPathsAsync(TeamId? teamId = null, CancellationToken ct = default);
 
     /// <summary>
     /// 异步移除团队内存路径
     /// </summary>
-    Task<bool> RemoveTeamMemoryPathAsync(string teamId, string path, CancellationToken ct = default);
+    Task<bool> RemoveTeamMemoryPathAsync(TeamId teamId, string path, CancellationToken ct = default);
 
     /// <summary>
     /// 异步扫描团队共享记忆
     /// </summary>
-    Task<MemoryScanResult> ScanTeamMemoriesAsync(string teamId, string query, int limit = 10, CancellationToken ct = default);
+    Task<MemoryScanResult> ScanTeamMemoriesAsync(TeamId teamId, string query, int limit = 10, CancellationToken ct = default);
 
     /// <summary>
     /// 执行内存老化清理
@@ -91,12 +91,12 @@ public interface IMemoryManagementService : IAsyncDisposable {
     /// <summary>
     /// 异步同步团队共享记忆
     /// </summary>
-    Task<TeamSyncStatus> SyncTeamMemoryAsync(string teamId, CancellationToken ct = default);
+    Task<TeamSyncStatus> SyncTeamMemoryAsync(TeamId teamId, CancellationToken ct = default);
 
     /// <summary>
     /// 获取团队同步状态
     /// </summary>
-    TeamSyncStatus? GetTeamSyncStatus(string teamId);
+    TeamSyncStatus? GetTeamSyncStatus(TeamId teamId);
 
     #endregion
 }

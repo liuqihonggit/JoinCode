@@ -57,28 +57,28 @@ public sealed partial class TeamManager {
         foreach (var team in data.Teams) {
             var room = new ChatRoomState { Info = team };
 
-            if (data.TeamMembers is not null && data.TeamMembers.TryGetValue(team.TeamId, out var memberList)) {
+            if (data.TeamMembers is not null && data.TeamMembers.TryGetValue(team.TeamId.Value, out var memberList)) {
                 room = room with { Members = memberList.ToImmutableHamTSet() };
             }
 
-            if (data.TeamMessages is not null && data.TeamMessages.TryGetValue(team.TeamId, out var msgList)) {
+            if (data.TeamMessages is not null && data.TeamMessages.TryGetValue(team.TeamId.Value, out var msgList)) {
                 room = room.WithMessages(msgList);
             }
 
-            if (data.TeamMemberDetails is not null && data.TeamMemberDetails.TryGetValue(team.TeamId, out var detailList)) {
+            if (data.TeamMemberDetails is not null && data.TeamMemberDetails.TryGetValue(team.TeamId.Value, out var detailList)) {
                 room = room with { MemberDetails = detailList.ToImmutableHamT(m => m.AgentId) };
             }
 
             // 恢复发言模式与轮盘状态（DSG060 / ADR 0203）
-            if (data.SpeakingModes is not null && data.SpeakingModes.TryGetValue(team.TeamId, out var mode)) {
+            if (data.SpeakingModes is not null && data.SpeakingModes.TryGetValue(team.TeamId.Value, out var mode)) {
                 room = room with { SpeakingMode = mode };
             }
-            if (data.RoundRobins is not null && data.RoundRobins.TryGetValue(team.TeamId, out var rr)) {
+            if (data.RoundRobins is not null && data.RoundRobins.TryGetValue(team.TeamId.Value, out var rr)) {
                 room = room with { RoundRobin = rr.ToState() };
             }
 
             // 恢复会议额度账本（DSG061 / ADR 0204）；旧数据无此字段时保留默认总池 200 USD
-            if (data.MeetingBudgets is not null && data.MeetingBudgets.TryGetValue(team.TeamId, out var budget)) {
+            if (data.MeetingBudgets is not null && data.MeetingBudgets.TryGetValue(team.TeamId.Value, out var budget)) {
                 room = room with { Budget = budget.ToState() };
             }
 
@@ -90,7 +90,7 @@ public sealed partial class TeamManager {
         if (data.AgentToTeam is null) return;
 
         foreach (var kvp in data.AgentToTeam) {
-            _registry.RegisterAgentToTeam(kvp.Key, kvp.Value);
+            _registry.RegisterAgentToTeam(kvp.Key, TeamId.From(kvp.Value));
         }
     }
 
@@ -104,20 +104,20 @@ public sealed partial class TeamManager {
             var roomsSnapshot = _registry.SnapshotRooms();
             var data = new TeamStateData {
                 Teams = roomsSnapshot.Values.Select(r => r.Info).ToList(),
-                TeamMembers = roomsSnapshot.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Members.ToList()),
-                TeamMessages = roomsSnapshot.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Messages.Values.ToList()),
-                TeamMemberDetails = roomsSnapshot.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.MemberDetails.Values.ToList()),
-                AgentToTeam = new Dictionary<string, string>(_registry.SnapshotAgentToTeam()),
+                TeamMembers = roomsSnapshot.ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value.Members.ToList()),
+                TeamMessages = roomsSnapshot.ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value.Messages.Values.ToList()),
+                TeamMemberDetails = roomsSnapshot.ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value.MemberDetails.Values.ToList()),
+                AgentToTeam = _registry.SnapshotAgentToTeam().ToDictionary(kv => kv.Key, kv => kv.Value.Value),
                 TeamCounter = _teamCounter,
                 MessageCounter = _messageCounter,
                 SpeakingModes = roomsSnapshot
                     .Where(kvp => kvp.Value.SpeakingMode != SpeakingMode.FreeChat)
-                    .ToDictionary(kvp => kvp.Key, kvp => kvp.Value.SpeakingMode),
+                    .ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value.SpeakingMode),
                 RoundRobins = roomsSnapshot
                     .Where(kvp => kvp.Value.RoundRobin is not null)
-                    .ToDictionary(kvp => kvp.Key, kvp => RoundRobinStateData.FromState(kvp.Value.RoundRobin ?? new RoundRobinState())),
+                    .ToDictionary(kvp => kvp.Key.Value, kvp => RoundRobinStateData.FromState(kvp.Value.RoundRobin ?? new RoundRobinState())),
                 MeetingBudgets = roomsSnapshot.ToDictionary(
-                    kvp => kvp.Key,
+                    kvp => kvp.Key.Value,
                     kvp => MeetingBudgetData.FromState(kvp.Value.Budget))
             };
 

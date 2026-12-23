@@ -219,7 +219,7 @@ public class MemoryManagementToolHandlers {
             ? allowed_agents.Split(',').Select(a => a.Trim()).Where(a => !string.IsNullOrEmpty(a)).ToList()
             : null;
 
-        await _memoryManagementService.AddTeamMemoryPathAsync(team_id, path, is_shared ?? true, agents, cancellationToken).ConfigureAwait(false);
+        await _memoryManagementService.AddTeamMemoryPathAsync(TeamId.From(team_id), path, is_shared ?? true, agents, cancellationToken).ConfigureAwait(false);
 
         var response = new System.Text.StringBuilder();
         response.AppendLine($"{StatusSymbol.Tick.ToValue()} {L.T(StringKey.VaultTeamMemoryPathAdded)}");
@@ -242,7 +242,7 @@ public class MemoryManagementToolHandlers {
     public async Task<ToolResult> MemoryListTeamPathsAsync(
         [McpToolParameter("Team ID (optional, omit to show all)", Required = false)] string? team_id = null,
         CancellationToken cancellationToken = default) {
-        var paths = await _memoryManagementService.GetTeamMemoryPathsAsync(team_id, cancellationToken).ConfigureAwait(false);
+        var paths = await _memoryManagementService.GetTeamMemoryPathsAsync(TeamId.From(team_id), cancellationToken).ConfigureAwait(false);
 
         var response = new System.Text.StringBuilder();
         response.AppendLine($"{PrioritySymbol.Critical.ToValue()} {L.T(StringKey.VaultTeamMemoryPaths)}");
@@ -296,7 +296,7 @@ public class MemoryManagementToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 
-        var removed = await _memoryManagementService.RemoveTeamMemoryPathAsync(team_id, path, cancellationToken).ConfigureAwait(false);
+        var removed = await _memoryManagementService.RemoveTeamMemoryPathAsync(TeamId.From(team_id), path, cancellationToken).ConfigureAwait(false);
 
         if (!removed) {
             var diag = BuildTeamNotFoundDiagnostic();
@@ -327,7 +327,7 @@ public class MemoryManagementToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 
-        var result = await _memoryManagementService.ScanTeamMemoriesAsync(team_id, query, limit ?? FeatureFlagCatalog.GetInt("MemoryManagementToolHandlers.DefaultScanLimit"), cancellationToken).ConfigureAwait(false);
+        var result = await _memoryManagementService.ScanTeamMemoriesAsync(TeamId.From(team_id), query, limit ?? FeatureFlagCatalog.GetInt("MemoryManagementToolHandlers.DefaultScanLimit"), cancellationToken).ConfigureAwait(false);
 
         var response = new System.Text.StringBuilder();
         response.AppendLine(L.T(StringKey.VaultTeamSharedMemoryScan, PrioritySymbol.Critical.ToValue(), team_id));

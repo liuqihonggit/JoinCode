@@ -7,7 +7,7 @@ public sealed record TeamMemoryPath {
     /// <summary>
     /// 团队ID
     /// </summary>
-    public required string TeamId { get; init; }
+    public required TeamId TeamId { get; init; }
 
     /// <summary>
     /// 内存路径

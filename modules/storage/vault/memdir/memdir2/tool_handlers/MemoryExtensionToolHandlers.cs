@@ -149,7 +149,7 @@ public class MemoryExtensionToolHandlers {
                 .Build();
         }
 
-        var status = await _teamMemorySyncService.SyncTeamMemoryAsync(team_id, cancellationToken).ConfigureAwait(false);
+        var status = await _teamMemorySyncService.SyncTeamMemoryAsync(TeamId.From(team_id), cancellationToken).ConfigureAwait(false);
 
         var response = new StringBuilder();
         response.AppendLine(L.T(StringKey.VaultTeamSyncComplete, StatusSymbol.Tick.ToValue()));
@@ -201,7 +201,7 @@ public class MemoryExtensionToolHandlers {
                 .Build());
         }
 
-        var status = _teamMemorySyncService.GetSyncStatus(team_id);
+        var status = _teamMemorySyncService.GetSyncStatus(TeamId.From(team_id));
 
         if (status is null) {
             return Task.FromResult(ToolResultBuilder.Success()

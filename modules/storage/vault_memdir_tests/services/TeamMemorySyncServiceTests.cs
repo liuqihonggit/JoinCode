@@ -130,22 +130,22 @@ public sealed class TeamMemorySyncServiceTests : IAsyncDisposable {
 
     [Fact]
     public void GetSyncStatus_NullTeamId_ThrowsArgumentException() {
-        var act = () => _service.GetSyncStatus(null!);
+        var act = () => _service.GetSyncStatus(TeamId.Empty);
         act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void GetSyncStatus_EmptyTeamId_ThrowsArgumentException() {
-        var act = () => _service.GetSyncStatus("");
+        var act = () => _service.GetSyncStatus(TeamId.Empty);
         act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void GetSyncStatus_NoEntriesOrEvents_ReturnsZeroCountAndNoConflicts() {
-        var status = _service.GetSyncStatus("team1");
+        var status = _service.GetSyncStatus(TeamId.From("team1"));
 
         status.Should().NotBeNull();
-        status!.TeamId.Should().Be("team1");
+        status!.TeamId.Should().Be(TeamId.From("team1"));
         status.SyncedMemoryCount.Should().Be(0);
         status.HasConflicts.Should().BeFalse();
         status.Conflicts.Should().BeEmpty();
@@ -163,7 +163,7 @@ public sealed class TeamMemorySyncServiceTests : IAsyncDisposable {
         var otherPath = Path.Combine(_tempDir, "team2");
         localEntries[otherPath + "/c.md"] = new SyncFileEntry { FilePath = otherPath + "/c.md", ContentHash = "h3", LastModified = DateTime.UtcNow, Source = "local" };
 
-        var status = _service.GetSyncStatus("team1");
+        var status = _service.GetSyncStatus(TeamId.From("team1"));
 
         status!.SyncedMemoryCount.Should().Be(2);
     }
@@ -180,7 +180,7 @@ public sealed class TeamMemorySyncServiceTests : IAsyncDisposable {
             Timestamp = new DateTime(2026, 9, 29, 12, 0, 0, DateTimeKind.Utc)
         });
 
-        var status = _service.GetSyncStatus("team1");
+        var status = _service.GetSyncStatus(TeamId.From("team1"));
 
         status!.HasConflicts.Should().BeTrue();
         status.Conflicts.Should().ContainSingle();
@@ -197,7 +197,7 @@ public sealed class TeamMemorySyncServiceTests : IAsyncDisposable {
         eventLog.Enqueue(new MemorySyncEvent { EventId = "e1", FilePath = teamPath + "/a.md", Type = SyncEventType.Synced, Timestamp = older });
         eventLog.Enqueue(new MemorySyncEvent { EventId = "e2", FilePath = teamPath + "/b.md", Type = SyncEventType.Synced, Timestamp = newer });
 
-        var status = _service.GetSyncStatus("team1");
+        var status = _service.GetSyncStatus(TeamId.From("team1"));
 
         status!.LastSyncAt.Should().Be(newer);
     }
@@ -209,7 +209,7 @@ public sealed class TeamMemorySyncServiceTests : IAsyncDisposable {
         var team2Path = Path.Combine(_tempDir, "team2");
         eventLog.Enqueue(new MemorySyncEvent { EventId = "e1", FilePath = team2Path + "/x.md", Type = SyncEventType.ConflictDetected, Timestamp = DateTime.UtcNow });
 
-        var status = _service.GetSyncStatus("team1");
+        var status = _service.GetSyncStatus(TeamId.From("team1"));
 
         status!.HasConflicts.Should().BeFalse();
         status.Conflicts.Should().BeEmpty();
@@ -217,22 +217,22 @@ public sealed class TeamMemorySyncServiceTests : IAsyncDisposable {
 
     [Fact]
     public async Task SyncTeamMemoryAsync_EmptyTeamId_ThrowsArgumentException() {
-        var act = async () => await _service.SyncTeamMemoryAsync("").ConfigureAwait(true);
+        var act = async () => await _service.SyncTeamMemoryAsync(TeamId.Empty).ConfigureAwait(true);
         await act.Should().ThrowAsync<ArgumentException>().ConfigureAwait(true);
     }
 
     [Fact]
     public async Task SyncTeamMemoryAsync_NullTeamId_ThrowsArgumentException() {
-        var act = async () => await _service.SyncTeamMemoryAsync(null!).ConfigureAwait(true);
+        var act = async () => await _service.SyncTeamMemoryAsync(TeamId.Empty).ConfigureAwait(true);
         await act.Should().ThrowAsync<ArgumentException>().ConfigureAwait(true);
     }
 
     [Fact]
     public async Task SyncTeamMemoryAsync_NoEntries_ReturnsStatusWithZeroCount() {
-        var status = await _service.SyncTeamMemoryAsync("team1").ConfigureAwait(true);
+        var status = await _service.SyncTeamMemoryAsync(TeamId.From("team1")).ConfigureAwait(true);
 
         status.Should().NotBeNull();
-        status!.TeamId.Should().Be("team1");
+        status!.TeamId.Should().Be(TeamId.From("team1"));
         status.SyncedMemoryCount.Should().Be(0);
         status.HasConflicts.Should().BeFalse();
     }
@@ -241,7 +241,7 @@ public sealed class TeamMemorySyncServiceTests : IAsyncDisposable {
     public async Task SyncTeamMemoryAsync_AfterStart_ReportsIsWatchingTrue() {
         await _service.StartAsync().ConfigureAwait(true);
 
-        var status = await _service.SyncTeamMemoryAsync("team1").ConfigureAwait(true);
+        var status = await _service.SyncTeamMemoryAsync(TeamId.From("team1")).ConfigureAwait(true);
 
         status!.IsWatching.Should().BeTrue();
     }

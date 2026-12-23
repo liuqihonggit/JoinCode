@@ -445,7 +445,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="agentId">目标队友标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>重连结果；服务未注册或重连失败时返回 null</returns>
-    public Task<JoinCode.Abstractions.Interfaces.ReconnectResult?> ReconnectDisconnectedTeammateAsync(string teamId, string agentId, CancellationToken cancellationToken = default) {
+    public Task<JoinCode.Abstractions.Interfaces.ReconnectResult?> ReconnectDisconnectedTeammateAsync(TeamId teamId, string agentId, CancellationToken cancellationToken = default) {
         return _reconnectDispatcher.ReconnectDisconnectedTeammateAsync(teamId, agentId, cancellationToken);
     }
 
@@ -455,7 +455,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="teamId">团队标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>重连结果列表；服务未注册时返回空列表</returns>
-    public Task<IReadOnlyList<JoinCode.Abstractions.Interfaces.ReconnectResult>> ReconnectAllDisconnectedAsync(string teamId, CancellationToken cancellationToken = default) {
+    public Task<IReadOnlyList<JoinCode.Abstractions.Interfaces.ReconnectResult>> ReconnectAllDisconnectedAsync(TeamId teamId, CancellationToken cancellationToken = default) {
         return _reconnectDispatcher.ReconnectAllDisconnectedAsync(teamId, cancellationToken);
     }
 

@@ -56,7 +56,7 @@ public sealed record TeamInfo {
     /// <summary>
     /// 团队ID
     /// </summary>
-    public required string TeamId { get; init; }
+    public required TeamId TeamId { get; init; }
 
     /// <summary>
     /// 团队名称
@@ -111,7 +111,7 @@ public sealed record TeamMessage {
     /// <summary>
     /// 团队ID
     /// </summary>
-    public required string TeamId { get; init; }
+    public required TeamId TeamId { get; init; }
 
     /// <summary>
     /// 发送者ID

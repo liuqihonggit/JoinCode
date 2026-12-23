@@ -37,8 +37,8 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
     /// <param name="agentId">智能体标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>初始化上下文，团队不存在则返回 null</returns>
-    public async Task<TeammateInitContext?> BuildInitContextAsync(string teamId, string agentId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(teamId);
+    public async Task<TeammateInitContext?> BuildInitContextAsync(TeamId teamId, string agentId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(teamId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
 
         var team = await _teamManager.GetTeamAsync(teamId, cancellationToken).ConfigureAwait(false);
@@ -71,8 +71,8 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
     /// <param name="sessionId">会话标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task InitializeTeammateHooksAsync(string teamId, string agentId, string sessionId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(teamId);
+    public async Task InitializeTeammateHooksAsync(TeamId teamId, string agentId, string sessionId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(teamId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
 
@@ -98,14 +98,14 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
     }
 
     private async Task<HookResult> HandleStopHookAsync(
-        string teamId, string agentId, HookInput input, CancellationToken ct) {
+        TeamId teamId, string agentId, HookInput input, CancellationToken ct) {
         if (_messageBroker is null) {
             return HookResult.Success();
         }
 
         try {
             var team = await _teamManager.GetTeamAsync(teamId, ct).ConfigureAwait(false);
-            var teamName = team?.TeamName ?? teamId;
+            var teamName = team?.TeamName ?? teamId.Value;
 
             var idleNotification = new TeammateIdleNotification {
                 AgentId = agentId,

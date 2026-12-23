@@ -49,7 +49,7 @@ public sealed class TeamEntity : Entity {
 
     /// <summary>转换为团队信息 DTO。</summary>
     public TeamInfo ToTeamInfo() => new() {
-        TeamId = UniqueId,
+        TeamId = TeamId.From(UniqueId),
         TeamName = TeamName,
         Description = Description,
         LeadAgentId = LeadAgentObjectId?.SequenceId.ToString(CultureInfo.InvariantCulture),

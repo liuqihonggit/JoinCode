@@ -57,7 +57,7 @@ public static class MeetingControl {
     /// <returns>动作结果。</returns>
     public static async Task<MeetingActionResult> TopUpAsync(
         ITeamManager teamManager,
-        string teamId,
+        TeamId teamId,
         decimal amount,
         string? memberId = null,
         CancellationToken cancellationToken = default) {
@@ -127,7 +127,7 @@ public static class MeetingControl {
     /// <returns>动作结果。</returns>
     public static async Task<MeetingActionResult> RejoinAsync(
         ITeamManager teamManager,
-        string teamId,
+        TeamId teamId,
         string memberId,
         decimal addQuota = 0m,
         CancellationToken cancellationToken = default) {
@@ -180,7 +180,7 @@ public static class MeetingControl {
 
     private static async Task<(string QuotaLine, MeetingActionResult? Failure)> ApplyRejoinQuotaAsync(
         ITeamManager teamManager,
-        string teamId,
+        TeamId teamId,
         string trimmedId,
         TeamMemberInfo member,
         decimal addQuota,
@@ -241,7 +241,7 @@ public static class MeetingControl {
     /// <returns>动作结果。</returns>
     public static async Task<MeetingActionResult> SetModelAsync(
         ITeamManager teamManager,
-        string teamId,
+        TeamId teamId,
         string memberId,
         MemberModelPatch patch,
         Func<string, bool>? isProtocolEnabled = null,

@@ -24,7 +24,7 @@ internal sealed class TeammateStatusBuilder {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>Teammate 状态只读列表</returns>
     public async Task<IReadOnlyList<TeammateStatus>> GetTeammateStatusesAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
             return Array.Empty<TeammateStatus>();

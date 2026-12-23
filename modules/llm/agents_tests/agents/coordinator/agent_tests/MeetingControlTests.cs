@@ -8,9 +8,9 @@ namespace Llm.Agents.Tests.Coordinator;
 public sealed class MeetingControlTests {
     private static Mock<ITeamManager> ArrangeTeam(string provider) {
         var manager = new Mock<ITeamManager>();
-        manager.Setup(m => m.GetTeamAsync("team-1", It.IsAny<CancellationToken>()))
+        manager.Setup(m => m.GetTeamAsync(TeamId.From("team-1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TeamInfo {
-                TeamId = "team-1",
+                TeamId = TeamId.From("team-1"),
                 TeamName = "边界测试会议",
                 Members = ["alice"],
                 MemberDetails = [
@@ -25,8 +25,8 @@ public sealed class MeetingControlTests {
                     },
                 ],
             });
-        manager.Setup(m => m.SetMemberModelAsync("team-1", "alice", It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(OperationResult<TeamInfo?>.Ok(new TeamInfo { TeamId = "team-1", TeamName = "边界测试会议" }));
+        manager.Setup(m => m.SetMemberModelAsync(TeamId.From("team-1"), "alice", It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OperationResult<TeamInfo?>.Ok(new TeamInfo { TeamId = TeamId.From("team-1"), TeamName = "边界测试会议" }));
         return manager;
     }
 
@@ -35,11 +35,11 @@ public sealed class MeetingControlTests {
         var manager = ArrangeTeam("deepseek");
 
         var outcome = await MeetingControl.SetModelAsync(
-            manager.Object, "team-1", "alice", new MemberModelPatch { ModelId = "qwen-max" }, null);
+            manager.Object, TeamId.From("team-1"), "alice", new MemberModelPatch { ModelId = "qwen-max" }, null);
 
         outcome.Success.Should().BeTrue("只换模型时应沿用装配时已接受的 provider=deepseek");
         manager.Verify(m => m.SetMemberModelAsync(
-            "team-1", "alice",
+            TeamId.From("team-1"), "alice",
             It.Is<ModelRef>(r => r.Provider == "deepseek" && r.ModelId == "qwen-max"),
             It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -49,13 +49,13 @@ public sealed class MeetingControlTests {
         var manager = ArrangeTeam("deepseek");
 
         var outcome = await MeetingControl.SetModelAsync(
-            manager.Object, "team-1", "alice",
+            manager.Object, TeamId.From("team-1"), "alice",
             new MemberModelPatch { ModelId = "qwen-max", Endpoint = "not-a-url" }, null);
 
         outcome.Success.Should().BeFalse("非法端点不能先保存，等下一回合才炸");
         outcome.Error.Should().Contain("endpoint 非法");
         manager.Verify(m => m.SetMemberModelAsync(
-            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<TeamId>(), It.IsAny<string>(), It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -63,12 +63,12 @@ public sealed class MeetingControlTests {
         var manager = ArrangeTeam("deepseek");
 
         var outcome = await MeetingControl.SetModelAsync(
-            manager.Object, "team-1", "alice",
+            manager.Object, TeamId.From("team-1"), "alice",
             new MemberModelPatch { ModelId = "qwen-max", Provider = "bogus" }, null);
 
         outcome.Success.Should().BeFalse();
         outcome.Error.Should().Contain("未知 provider: bogus");
         manager.Verify(m => m.SetMemberModelAsync(
-            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<TeamId>(), It.IsAny<string>(), It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

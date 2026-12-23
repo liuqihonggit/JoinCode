@@ -14,7 +14,7 @@ public readonly record struct AgentCoreIdentity(
 /// 团队身份 — 统一 TeamId + TeamName 的组合
 /// </summary>
 public readonly record struct TeamIdentity(
-    string TeamId,
+    TeamId TeamId,
     string? TeamName = null);
 
 /// <summary>

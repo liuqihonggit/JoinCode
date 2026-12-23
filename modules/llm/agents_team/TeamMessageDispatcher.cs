@@ -30,7 +30,7 @@ internal sealed class TeamMessageDispatcher {
     /// <para>Private → 仅 ToAgentId</para>
     /// <para>Hidden → 空列表（仅持久化不投递）</para>
     /// </summary>
-    public IReadOnlyList<string> FilterRecipientsByVisibility(string teamId, TeamMessage message) {
+    public IReadOnlyList<string> FilterRecipientsByVisibility(TeamId teamId, TeamMessage message) {
         if (message.Visibility == MessageVisibility.Hidden) return Array.Empty<string>();
 
         if (message.Visibility == MessageVisibility.Private) {
@@ -65,7 +65,7 @@ internal sealed class TeamMessageDispatcher {
     /// <summary>
     /// 持久化团队消息到文件邮箱与 MailboxHub
     /// </summary>
-    public async Task PersistTeamMessageToMailboxAsync(string teamId, TeamMessage message, CancellationToken cancellationToken) {
+    public async Task PersistTeamMessageToMailboxAsync(TeamId teamId, TeamMessage message, CancellationToken cancellationToken) {
         var targetAgentIds = FilterRecipientsByVisibility(teamId, message);
         if (targetAgentIds.Count == 0) return;
 
@@ -110,7 +110,7 @@ internal sealed class TeamMessageDispatcher {
     /// 持久化直发消息到文件邮箱与 MailboxHub
     /// </summary>
     public async Task PersistDirectMessageToMailboxAsync(
-        string targetAgentId, string senderId, string content, string messageType, string teamId,
+        string targetAgentId, string senderId, string content, string messageType, TeamId teamId,
         CancellationToken cancellationToken) {
         var sessionId = _registry.TryGetRoom(teamId, out var room) ? room.SessionId : null;
 

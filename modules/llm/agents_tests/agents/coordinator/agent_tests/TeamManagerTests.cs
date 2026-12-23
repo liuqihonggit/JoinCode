@@ -75,7 +75,7 @@ public class TeamManagerTests : IAsyncLifetime {
     [Fact]
     public async Task DeleteTeamAsync_WithNonExistentTeam_ShouldFail() {
         // Act
-        var result = await _teamManager.DeleteTeamAsync("non-existent-id").ConfigureAwait(true);
+        var result = await _teamManager.DeleteTeamAsync(TeamId.From("non-existent-id")).ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -100,7 +100,7 @@ public class TeamManagerTests : IAsyncLifetime {
     [Fact]
     public async Task GetTeamAsync_WithNonExistentTeam_ShouldReturnNull() {
         // Act
-        var team = await _teamManager.GetTeamAsync("non-existent-id").ConfigureAwait(true);
+        var team = await _teamManager.GetTeamAsync(TeamId.From("non-existent-id")).ConfigureAwait(true);
 
         // Assert
         team.Should().BeNull();
@@ -139,7 +139,7 @@ public class TeamManagerTests : IAsyncLifetime {
     [Fact]
     public async Task AddTeamMemberAsync_WithNonExistentTeam_ShouldFail() {
         // Act
-        var result = await _teamManager.AddTeamMemberAsync("non-existent-id", "agent1").ConfigureAwait(true);
+        var result = await _teamManager.AddTeamMemberAsync(TeamId.From("non-existent-id"), "agent1").ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeFalse();

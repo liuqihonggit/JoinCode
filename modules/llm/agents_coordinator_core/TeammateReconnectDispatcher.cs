@@ -24,7 +24,7 @@ internal sealed class TeammateReconnectDispatcher {
     /// <param name="agentId">目标队友标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>重连结果；服务未注册或重连失败时返回 null</returns>
-    public async Task<JoinCode.Abstractions.Interfaces.ReconnectResult?> ReconnectDisconnectedTeammateAsync(string teamId, string agentId, CancellationToken cancellationToken = default) {
+    public async Task<JoinCode.Abstractions.Interfaces.ReconnectResult?> ReconnectDisconnectedTeammateAsync(TeamId teamId, string agentId, CancellationToken cancellationToken = default) {
         if (_reconnectService is null) {
             _logger?.LogWarning("[AgentCoordinator] ITeammateReconnectService 未注册，无法重连");
             return null;
@@ -44,7 +44,7 @@ internal sealed class TeammateReconnectDispatcher {
     /// <param name="teamId">团队标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>重连结果列表；服务未注册时返回空列表</returns>
-    public async Task<IReadOnlyList<JoinCode.Abstractions.Interfaces.ReconnectResult>> ReconnectAllDisconnectedAsync(string teamId, CancellationToken cancellationToken = default) {
+    public async Task<IReadOnlyList<JoinCode.Abstractions.Interfaces.ReconnectResult>> ReconnectAllDisconnectedAsync(TeamId teamId, CancellationToken cancellationToken = default) {
         if (_reconnectService is null) {
             _logger?.LogWarning("[AgentCoordinator] ITeammateReconnectService 未注册，无法批量重连");
             return [];

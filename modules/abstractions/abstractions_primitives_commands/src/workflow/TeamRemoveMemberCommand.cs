@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Commands;
 public sealed record TeamRemoveMemberCommand(
     [Required(ErrorMessage = "team_id 不能为空")]
     [StringLength(50, ErrorMessage = "团队ID过长")]
-    string TeamId,
+    TeamId TeamId,
     [Required(ErrorMessage = "agent_id 不能为空")]
     [StringLength(50, ErrorMessage = "代理ID过长")]
     string AgentId);

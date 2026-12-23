@@ -7,10 +7,10 @@ namespace Core.Agents.Coordinator;
 /// <para>TryRemoveRoom 内聚清理 agent 映射 + 冗余索引,保证一致性,调用方无需手动清理。</para>
 /// </summary>
 internal sealed class TeamRegistry {
-    private ImmutableHamT<string, ChatRoomState> _rooms = ImmutableHamT<string, ChatRoomState>.Empty;
-    private ImmutableHamT<string, string> _agentToTeam = ImmutableHamT<string, string>.Empty;
-    private ImmutableHamT<string, string> _bySessionId = ImmutableHamT<string, string>.Empty;
-    private ImmutableHamT<string, string> _byTeamName = ImmutableHamT<string, string>.Empty;
+    private ImmutableHamT<TeamId, ChatRoomState> _rooms = ImmutableHamT<TeamId, ChatRoomState>.Empty;
+    private ImmutableHamT<string, TeamId> _agentToTeam = ImmutableHamT<string, TeamId>.Empty;
+    private ImmutableHamT<string, TeamId> _bySessionId = ImmutableHamT<string, TeamId>.Empty;
+    private ImmutableHamT<string, TeamId> _byTeamName = ImmutableHamT<string, TeamId>.Empty;
 
     /// <summary>
     /// 所有团队房间的快照拷贝 — 用于遍历查询。
@@ -25,39 +25,39 @@ internal sealed class TeamRegistry {
     /// <summary>
     /// 团队房间快照 — 用于持久化序列化。返回不可变引用,无需拷贝。
     /// </summary>
-    public IReadOnlyDictionary<string, ChatRoomState> SnapshotRooms()
+    public IReadOnlyDictionary<TeamId, ChatRoomState> SnapshotRooms()
         => _rooms;
 
     /// <summary>
     /// agent→team 映射快照 — 用于持久化序列化。返回不可变引用,无需拷贝。
     /// </summary>
-    public IReadOnlyDictionary<string, string> SnapshotAgentToTeam()
+    public IReadOnlyDictionary<string, TeamId> SnapshotAgentToTeam()
         => _agentToTeam;
 
     /// <summary>
     /// 查找指定团队房间。
     /// </summary>
 
-    public bool TryGetRoom(string teamId, [NotNullWhen(true)] out ChatRoomState? room)
+    public bool TryGetRoom(TeamId teamId, [NotNullWhen(true)] out ChatRoomState? room)
         => _rooms.TryGetValue(teamId, out room);
 
     /// <summary>
     /// 查找 agent 所属的 teamId。
     /// </summary>
-    public bool TryGetTeamIdForAgent(string agentId, [MaybeNullWhen(false)] out string teamId)
+    public bool TryGetTeamIdForAgent(string agentId, [MaybeNullWhen(false)] out TeamId teamId)
         => _agentToTeam.TryGetValue(agentId, out teamId);
 
     /// <summary>
     /// 更新团队房间内容（不更新 sessionId/teamName 索引，因为这两个字段不变）— 原子 SetItem。
     /// <para>用于修改房间内部状态（加消息/改成员/改路径等），比 AddRoom 轻量（跳过索引更新）。</para>
     /// </summary>
-    public void UpdateRoom(string teamId, ChatRoomState room)
+    public void UpdateRoom(TeamId teamId, ChatRoomState room)
         => ImmutableInterlocked.Update(ref _rooms, static (dict, arg) => dict.SetItem(arg.teamId, arg.room), (teamId, room));
 
     /// <summary>
     /// 添加或覆盖团队房间 — 原子 SetItem,同步更新冗余查询索引。
     /// </summary>
-    public void AddRoom(string teamId, ChatRoomState room) {
+    public void AddRoom(TeamId teamId, ChatRoomState room) {
         var oldRoom = _rooms.TryGetValue(teamId, out var existing) ? existing : null;
 
         ImmutableInterlocked.Update(ref _rooms, static (dict, arg) => dict.SetItem(arg.teamId, arg.room), (teamId, room));
@@ -78,7 +78,7 @@ internal sealed class TeamRegistry {
     /// <summary>
     /// 移除团队房间,同时清理 agent 映射 + 冗余查询索引,保证无孤儿映射。
     /// </summary>
-    public bool TryRemoveRoom(string teamId, [MaybeNullWhen(false)] out ChatRoomState removedRoom) {
+    public bool TryRemoveRoom(TeamId teamId, [MaybeNullWhen(false)] out ChatRoomState removedRoom) {
         var snapshot = _rooms;
         if (!snapshot.TryGetValue(teamId, out removedRoom)) return false;
         ImmutableInterlocked.Update(ref _rooms, static (dict, id) => dict.Remove(id), teamId);
@@ -96,7 +96,7 @@ internal sealed class TeamRegistry {
     /// <summary>
     /// 注册 agent→team 映射。
     /// </summary>
-    public void RegisterAgentToTeam(string agentId, string teamId)
+    public void RegisterAgentToTeam(string agentId, TeamId teamId)
         => ImmutableInterlocked.Update(ref _agentToTeam, static (dict, arg) => dict.SetItem(arg.agentId, arg.teamId), (agentId, teamId));
 
     /// <summary>

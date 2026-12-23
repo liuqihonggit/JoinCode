@@ -230,17 +230,17 @@ public sealed partial class TeamMemorySyncService : ActorBase<ITeamMemorySyncCom
         => ToolTelemetryHelper.RecordToolCount(_telemetryService, "sync.memory.count", operation, isSuccess, "Memory sync count");
 
     /// <inheritdoc />
-    public async Task<TeamSyncStatus> SyncTeamMemoryAsync(string teamId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrEmpty(teamId);
-        var teamPath = Path.Combine(_options.WatchPath, teamId);
+    public async Task<TeamSyncStatus> SyncTeamMemoryAsync(TeamId teamId, CancellationToken ct = default) {
+        ArgumentException.ThrowIfNullOrEmpty(teamId.Value);
+        var teamPath = Path.Combine(_options.WatchPath, teamId.Value);
         await SyncAsync(teamPath, ct).ConfigureAwait(false);
         return GetSyncStatus(teamId) ?? new TeamSyncStatus { TeamId = teamId, IsWatching = IsRunning, SyncedMemoryCount = 0 };
     }
 
     /// <inheritdoc />
-    public TeamSyncStatus? GetSyncStatus(string teamId) {
-        ArgumentException.ThrowIfNullOrEmpty(teamId);
-        var teamPath = Path.Combine(_options.WatchPath, teamId);
+    public TeamSyncStatus? GetSyncStatus(TeamId teamId) {
+        ArgumentException.ThrowIfNullOrEmpty(teamId.Value);
+        var teamPath = Path.Combine(_options.WatchPath, teamId.Value);
         var localCount = _localEntries.Count(e => e.Key.StartsWith(teamPath, StringComparison.OrdinalIgnoreCase));
         var conflictEvents = _eventLog.History
             .Where(e => e.Type == SyncEventType.ConflictDetected && e.FilePath.StartsWith(teamPath, StringComparison.OrdinalIgnoreCase))

@@ -127,7 +127,7 @@ public sealed partial class AgentPromptBuilder : ServiceEntity, JoinCode.Abstrac
         var initService = ResolvedTeammateInitService;
         if (initService is null) return;
         try {
-            var initContext = await initService.BuildInitContextAsync(currentCtx.SessionId, currentCtx.AgentId, cancellationToken).ConfigureAwait(false);
+            var initContext = await initService.BuildInitContextAsync(JoinCode.Abstractions.Ids.TeamId.From(currentCtx.SessionId), currentCtx.AgentId, cancellationToken).ConfigureAwait(false);
             if (initContext is null) return;
             sb.AppendLine();
             sb.AppendLine("=== 团队上下文 ===");

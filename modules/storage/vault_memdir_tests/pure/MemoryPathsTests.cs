@@ -122,7 +122,7 @@ public sealed class MemoryPathsTests {
     [Fact]
     public async Task TeamMemoryPaths_GetTeamMemoryDirectory_CombinesBaseTeamsTeamId() {
         await using var sut = CreateTeamSut();
-        var result = sut.GetTeamMemoryDirectory("team-42");
+        var result = sut.GetTeamMemoryDirectory(TeamId.From("team-42"));
         // TeamMemoryPaths 在 StoragePath 下追加 "team-memories"
         var expectedBase = Path.Combine(Base, "team-memories");
         result.Should().Be(Path.Combine(expectedBase, "teams", "team-42"));
@@ -131,7 +131,7 @@ public sealed class MemoryPathsTests {
     [Fact]
     public async Task TeamMemoryPaths_GetTeamSharedDirectory_AppendsSharedSubdir() {
         await using var sut = CreateTeamSut();
-        var result = sut.GetTeamSharedDirectory("team-42");
+        var result = sut.GetTeamSharedDirectory(TeamId.From("team-42"));
         var expectedBase = Path.Combine(Base, "team-memories");
         result.Should().Be(Path.Combine(expectedBase, "teams", "team-42", "shared"));
     }
@@ -139,7 +139,7 @@ public sealed class MemoryPathsTests {
     [Fact]
     public async Task TeamMemoryPaths_GetTeamMemberDirectory_AppendsMembersUserId() {
         await using var sut = CreateTeamSut();
-        var result = sut.GetTeamMemberDirectory("team-42", "alice");
+        var result = sut.GetTeamMemberDirectory(TeamId.From("team-42"), "alice");
         var expectedBase = Path.Combine(Base, "team-memories");
         result.Should().Be(Path.Combine(expectedBase, "teams", "team-42", "members", "alice"));
     }
@@ -147,8 +147,8 @@ public sealed class MemoryPathsTests {
     [Fact]
     public async Task TeamMemoryPaths_GetTeamSharedDirectory_IsSubdirOfTeamMemoryDirectory() {
         await using var sut = CreateTeamSut();
-        var teamDir = sut.GetTeamMemoryDirectory("team-1");
-        var sharedDir = sut.GetTeamSharedDirectory("team-1");
+        var teamDir = sut.GetTeamMemoryDirectory(TeamId.From("team-1"));
+        var sharedDir = sut.GetTeamSharedDirectory(TeamId.From("team-1"));
         sharedDir.Should().StartWith(teamDir);
         sharedDir.Should().EndWith(Path.Combine("shared"));
     }
@@ -156,8 +156,8 @@ public sealed class MemoryPathsTests {
     [Fact]
     public async Task TeamMemoryPaths_GetTeamMemberDirectory_IsSubdirOfTeamMemoryDirectory() {
         await using var sut = CreateTeamSut();
-        var teamDir = sut.GetTeamMemoryDirectory("team-1");
-        var memberDir = sut.GetTeamMemberDirectory("team-1", "user-x");
+        var teamDir = sut.GetTeamMemoryDirectory(TeamId.From("team-1"));
+        var memberDir = sut.GetTeamMemberDirectory(TeamId.From("team-1"), "user-x");
         memberDir.Should().StartWith(teamDir);
         memberDir.Should().Contain("members");
         memberDir.Should().Contain("user-x");

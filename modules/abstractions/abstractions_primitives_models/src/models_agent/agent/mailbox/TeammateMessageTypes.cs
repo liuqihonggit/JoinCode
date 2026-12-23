@@ -55,7 +55,7 @@ public sealed class TeammateIdleNotification {
     /// <summary>获取团队名称。</summary>
     public required string TeamName { get; init; }
     /// <summary>获取团队标识。</summary>
-    public string? TeamId { get; init; }
+    public TeamId? TeamId { get; init; }
     /// <summary>获取最后结果。</summary>
     public string? LastResult { get; init; }
     /// <summary>获取空闲时间。</summary>

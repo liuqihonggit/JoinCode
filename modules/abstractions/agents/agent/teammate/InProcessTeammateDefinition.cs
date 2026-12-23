@@ -27,7 +27,7 @@ public sealed partial class InProcessTeammateDefinition {
     /// <summary>团队名称,可选。</summary>
     public string? TeamName { get; init; }
     /// <summary>团队唯一标识,可选。</summary>
-    public string? TeamId { get; init; }
+    public TeamId? TeamId { get; init; }
     /// <summary>父会话标识,可选,用于关联子会话树。</summary>
     public string? ParentSessionId { get; init; }
     /// <summary>UI 显示颜色,可选。</summary>

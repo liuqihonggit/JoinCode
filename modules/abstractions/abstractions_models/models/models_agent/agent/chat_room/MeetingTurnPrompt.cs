@@ -28,7 +28,7 @@ public sealed record MeetingTurnPromptInput {
     public int WaterlineThreshold { get; init; }
 
     /// <summary>团队 ID（可空，只用于提示词标注）。</summary>
-    public string? TeamId { get; init; }
+    public TeamId? TeamId { get; init; }
 
     /// <summary>会议名称（可空）。</summary>
     public string? MeetingName { get; init; }
@@ -79,8 +79,8 @@ public static class MeetingTurnPrompt {
         var name = string.IsNullOrWhiteSpace(input.MeetingName) ? "会议" : input.MeetingName;
 
         builder.Append("【本场会议】").Append(name);
-        if (!string.IsNullOrWhiteSpace(input.TeamId)) {
-            builder.Append("（房间 ").Append(input.TeamId).Append('）');
+        if (input.TeamId is { IsEmpty: false } roomTeamId) {
+            builder.Append("（房间 ").Append(roomTeamId).Append('）');
         }
         builder.AppendLine();
 

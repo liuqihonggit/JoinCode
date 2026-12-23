@@ -23,7 +23,7 @@ public sealed class SubAgentContext {
     /// <summary>获取或设置当前工作目录覆盖值。</summary>
     public string? CwdOverride { get; set; }
     /// <summary>获取或设置团队标识。</summary>
-    public string? TeamId { get; set; }
+    public TeamId? TeamId { get; set; }
     /// <summary>获取创建时间。</summary>
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
     /// <summary>获取或设置开始时间。</summary>

@@ -23,7 +23,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var chatRoom = await _teamManager.GetChatRoomInfoAsync(teamId);
 
         chatRoom.Should().NotBeNull();
-        chatRoom!.ChatRoomId.Should().Be(teamId);
+        chatRoom!.ChatRoomId.Should().Be(teamId.Value);
         chatRoom.RoomName.Should().Be("测试群");
     }
 
@@ -128,7 +128,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
 
     [Fact]
     public async Task SystemNoticeFactory_MemberMuted_IsAdminOnlyVisibility() {
-        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MemberMuted, "team1", "agent1");
+        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MemberMuted, TeamId.From("team1"), "agent1");
 
         notice.Visibility.Should().Be(MessageVisibility.AdminOnly);
         notice.Content.Should().Be("agent1 被禁言");
@@ -138,7 +138,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
 
     [Fact]
     public async Task SystemNoticeFactory_MemberJoined_IsSystemVisibility() {
-        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MemberJoined, "team1", "agent1");
+        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MemberJoined, TeamId.From("team1"), "agent1");
 
         notice.Visibility.Should().Be(MessageVisibility.System);
         notice.Content.Should().Be("agent1 加入聊天室");
@@ -220,7 +220,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         _mailboxServiceMock.Verify(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    private void SetTeamSession(string teamId, string sessionId) {
+    private void SetTeamSession(TeamId teamId, string sessionId) {
         var registryField = typeof(TeamManager).GetField("_registry",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         var registry = (TeamRegistry)registryField!.GetValue(_teamManager)!;
@@ -258,7 +258,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         picked.Should().Equal(declared, "轮盘顺序必须等于装配声明顺序");
     }
 
-    private void SetSpeakingModeDirect(string teamId, SpeakingMode mode) {
+    private void SetSpeakingModeDirect(TeamId teamId, SpeakingMode mode) {
         var registryField = typeof(TeamManager).GetField("_registry",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         var registry = (TeamRegistry)registryField!.GetValue(_teamManager)!;
@@ -268,7 +268,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         }
     }
 
-    private void SetMemberRole(string teamId, string agentId, string role) {        var registryField = typeof(TeamManager).GetField("_registry",
+    private void SetMemberRole(TeamId teamId, string agentId, string role) {        var registryField = typeof(TeamManager).GetField("_registry",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         var registry = (TeamRegistry)registryField!.GetValue(_teamManager)!;
         var rooms = registry.SnapshotRooms();
@@ -277,7 +277,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         }
     }
 
-    private async Task InvokePersistTeamMessageAsync(string teamId, TeamMessage message, CancellationToken cancellationToken) {
+    private async Task InvokePersistTeamMessageAsync(TeamId teamId, TeamMessage message, CancellationToken cancellationToken) {
         var dispatcherField = typeof(TeamManager).GetField("_messageDispatcher",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         var dispatcher = dispatcherField!.GetValue(_teamManager)!;

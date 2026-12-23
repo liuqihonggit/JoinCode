@@ -8,7 +8,7 @@
 
 > 🌐 **Language:** English only — no translated README exists yet (in-user strings are bilingual, ADR 0028).
 
-**JoinCode** is a pure C# open-source AI coding agent that runs in your terminal.
+**JoinCode** is a general-purpose open-source AI programming agent written in pure C# that runs in your terminal.
 It understands your codebase and helps you code faster through natural language —
 executing everyday tasks, explaining complex code, and handling Git workflows,
 all in a single command.

@@ -23,7 +23,7 @@ public sealed class GuiPreferences {
     public int MaxTokens { get; set; } = 4096;
 
     /// <summary>系统提示词（设置面板输入框）</summary>
-    public string SystemPrompt { get; set; } = "你是 JoinCode 助手，请用简洁清晰的中文回答。";
+    public string SystemPrompt { get; set; } = "你是 JoinCode 通用编程智能体，请用简洁清晰的中文回答。";
 
     /// <summary>消息区字号（设置面板滑块，默认 14）</summary>
     public double FontSize { get; set; } = 14;

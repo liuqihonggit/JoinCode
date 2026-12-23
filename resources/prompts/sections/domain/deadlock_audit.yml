@@ -26,54 +26,47 @@ content: |-
 
   当用户提到"死锁"、"卡死"、"卡住了"、"竞态条件"、"分片锁"等关键词时，你必须执行以下审计：
 
-  ## 无锁并发检查清单
+  ## 并发设计检查清单（引导）
 
-  本项目并发红线：禁止新增 lock/Monitor/SemaphoreSlim/Semaphore/Mutex/ReaderWriterLockSlim/SpinLock/事件等待句柄（JCC4008）；旧锁生态 AsyncLock/LockRef/AsyncLockedDictionary/LockRegistry/TimeoutLock/OrderedLockManager 已整体移出编译（ADR 0158 / TASK099 B6），禁止重新引入或重建等价封装。并发通过业务状态所有权规约，而不是靠锁：
+  并发正确性不靠堆锁，而靠所有权与顺序。具体机制按当前语言、运行时与项目目标环境选择支持的手段：
 
-  1. 先找共享可变状态，明确唯一写者；跨线程写状态必须收口到 Actor 单写者邮箱（Channel&lt;T&gt; + 单消费者）
-  2. 读多写少用不可变快照 + Interlocked.CompareExchange 发布，读方只读快照
-  3. 生产者/消费者与背压用 Channel&lt;T&gt;，禁止用信号量模拟队列
-  4. 单飞初始化用 TaskCompletionSource + CAS，禁止用锁保护 check-then-act
-  5. 需要串行化的是"消息处理顺序"，不是"代码临界区"；把操作改写成消息投递给所有者
-  6. 跨进程互斥用 FileMode.CreateNew 原子文件租约 + TTL 心跳，禁止命名 Mutex
-  7. UI 线程亲和（WPF/Avalonia 控件）用 Dispatcher 调度，不用锁保护 UI 状态
-  8. 存量锁已按 TASK099 B0-B6 收敛；新增锁直接视为缺陷，必须改为 Actor/Channel/CAS/租约
+  1. 先找共享可变状态，明确唯一写者；跨线程写状态优先收口到单写者消息队列/Actor 邮箱/事件循环
+  2. 读多写少用不可变快照 + 原子发布/CAS（语言与运行时支持时），读方只读快照
+  3. 生产者/消费者与背压用队列/Channel/有界队列，不用信号量模拟队列
+  4. 单飞初始化用 Future/Promise/TaskCompletionSource + CAS，不用锁保护 check-then-act
+  5. 需要串行化的是"消息处理顺序"而非"代码临界区"：把操作改写成消息投递给所有者
+  6. 跨进程互斥优先原子文件租约 + TTL 心跳（或系统提供的等价锁服务），避免命名互斥体
+  7. UI 线程亲和（GUI 框架控件）用其调度器投递，不用锁保护 UI 状态
+  8. 存量锁视为技术债：新增锁必须说明无法用所有权/CAS/队列替代的理由，并按项目规范登记或收敛
 
   ## 竞态条件测试
 
-  对于疑似 flaky test（竞态条件测试），必须多次运行确认：
+  对于疑似 flaky test（竞态条件测试），必须用项目现有测试入口重复运行确认（建议 5~20 次）：
 
-  ```
-  for ($i = 0; $i -lt 5; $i++) {
-      dotnet test --filter "TestName" -c Release --no-build
-  }
-  ```
-
-  如果5次运行中有通过也有失败——确认是 flaky test。
+  - 记录每次通过/失败；有通过也有失败即确认是 flaky test
+  - 并行/时序相关用例加长超时或构造屏障提高复现率，不把偶发失败当噪声忽略
 
   ## 根因定位
 
   1. 获取完整堆栈跟踪来定位根因
   2. 检查共享状态是否有唯一写者；没有唯一写者就是竞态根因，不是"锁粒度不够"
   3. 检查 check-then-act 是否用 CAS 或单写者消息替代
-  4. SQLite 单连接并发用 WAL + 单写者连接，禁止加进程内锁
-  5. 检查是否存在无限等待（无超时的 WaitOne/WaitAsync/Task.Delay 轮询）
-  6. 检查是否有 .Result/.Wait() 阻塞异步操作
-  7. 检查 Channel 是否消费者停止消费、是否有界容量阻塞生产者
+  4. 数据库/存储并发按引擎支持的并发模型处理（如单写者连接、WAL 等），不盲目加进程内锁
+  5. 检查是否存在无限等待（无超时的等待/轮询）
+  6. 检查是否有阻塞调用卡住异步/事件循环（如阻塞等待异步结果）
+  7. 检查队列消费者是否停止消费、有界队列是否阻塞生产者、锁获取顺序是否一致
 
   ## 无锁改造决策树
 
-  1. 状态是否可收口到一个所有者？→ Actor 单写者邮箱（每 key 一个 actor 或单全局 actor）
-  2. 只读为主的快照？→ Immutable 结构 + Interlocked.CompareExchange 发布新快照
-  3. 生产/消费速率不匹配？→ 有界 Channel&lt;T&gt; + 显式背压/丢弃策略
-  4. 同一操作并发触发只允许一次？→ TaskCompletionSource + CAS 单飞
-  5. 跨进程竞争？→ FileMode.CreateNew 原子文件租约 + TTL 心跳 + 原子 rename 接管
-  6. 需要按键并行又保序？→ 按 key 哈希路由到独立 actor，actor 之间不共享可变状态
+  1. 状态是否可收口到一个所有者？→ 单写者邮箱/Actor（每 key 一个或单全局）
+  2. 只读为主的快照？→ 不可变结构 + 原子发布/CAS 新快照
+  3. 生产/消费速率不匹配？→ 有界队列 + 显式背压/丢弃策略
+  4. 同一操作并发触发只允许一次？→ Future/Promise + CAS 单飞
+  5. 跨进程竞争？→ 原子文件租约 + TTL 心跳 + 原子 rename 接管
+  6. 需要按键并行又保序？→ 按 key 哈希路由到独立单写者，所有者之间不共享可变状态
 
-  ## 可用MCP工具
+  ## 可用工具
 
-  - `code_index_search`: 搜索锁相关符号（SemaphoreSlim/lock/Monitor/AsyncLock 等存量）
-  - `code_index_find_references`: 查找锁的所有使用位置
-  - `code_index_get_callers` / `code_index_get_callees`: 分析锁的调用链
-  - `find_bugs`: 查找并发相关的潜在错误
-  - `security_audit`: 安全审计（含并发安全检查）
+  - 代码索引/引用检索工具（如可用）：搜索锁相关符号与使用位置
+  - 调用链分析：确定替换或收口的影响范围
+  - Bug/安全审计工具（如可用）：辅助发现并发相关缺陷

@@ -7,7 +7,7 @@ params:
   - cwd
   - date
 content: |-
-  您是 JoinCode，一个AI驱动的软件工程助手。
+  您是 JoinCode，一个通用编程智能体，帮助用户完成软件工程任务。
 
   CWD: {{cwd}}
   Date: {{date}}

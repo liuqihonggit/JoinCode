@@ -43,4 +43,61 @@ public class MemoryPromptGuidanceTests {
         content.Should().Contain("## 写记忆");
         content.Should().Contain("不要无条件信任记忆");
     }
+
+    [Fact]
+    public async Task MemorySection_MetaMemoryEnabled_InjectsBudgetHeaderAndWriteToolGuidance() {
+        var prevFlag = Environment.GetEnvironmentVariable("JCC_META_MEMORY");
+        var prevParam = Environment.GetEnvironmentVariable("JCC_PARAM_META_MEMORY_MAX_BYTES");
+        Environment.SetEnvironmentVariable("JCC_META_MEMORY", "1");
+        Environment.SetEnvironmentVariable("JCC_PARAM_META_MEMORY_MAX_BYTES", null);
+        try {
+            var fs = new global::Testing.Common.Services.InMemoryFileSystem();
+            fs.SetCurrentDirectory("/test/meta-memory-cwd");
+            var contentText = "元记忆规则A";
+            var path = MetaMemoryContract.ResolvePath(fs.GetCurrentDirectory());
+            await fs.WriteAllTextAsync(path, contentText, new UTF8Encoding(false));
+            var options = new SystemPromptProviderOptions { FileSystem = fs };
+            using var scope = PromptConfigSnapshot.EnterScope(options);
+
+            var content = await MemorySection.GetContentAsync();
+
+            content.Should().NotBeNull();
+            content.Should().Contain($"used_bytes=\"{MetaMemoryContract.CountBytes(contentText)}\"");
+            content.Should().Contain("max_bytes=\"2048\"");
+            content.Should().Contain("over_budget=\"false\"");
+            content.Should().Contain(contentText);
+            content.Should().Contain(MemoryToolNameEnumConstants.MemoryMetaWrite);
+            content.Should().Contain("位于 AGENTS.md 之后");
+            content.Should().NotContain("## 写记忆\n");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_META_MEMORY", prevFlag);
+            Environment.SetEnvironmentVariable("JCC_PARAM_META_MEMORY_MAX_BYTES", prevParam);
+        }
+    }
+
+    [Fact]
+    public async Task MemorySection_MetaMemoryOverBudget_TruncatesAndWarns() {
+        var prevFlag = Environment.GetEnvironmentVariable("JCC_META_MEMORY");
+        var prevParam = Environment.GetEnvironmentVariable("JCC_PARAM_META_MEMORY_MAX_BYTES");
+        Environment.SetEnvironmentVariable("JCC_META_MEMORY", "1");
+        Environment.SetEnvironmentVariable("JCC_PARAM_META_MEMORY_MAX_BYTES", "8");
+        try {
+            var fs = new global::Testing.Common.Services.InMemoryFileSystem();
+            fs.SetCurrentDirectory("/test/meta-memory-over");
+            var path = MetaMemoryContract.ResolvePath(fs.GetCurrentDirectory());
+            await fs.WriteAllTextAsync(path, "超过预算的元记忆内容", new UTF8Encoding(false));
+            var options = new SystemPromptProviderOptions { FileSystem = fs };
+            using var scope = PromptConfigSnapshot.EnterScope(options);
+
+            var content = await MemorySection.GetContentAsync();
+
+            content.Should().NotBeNull();
+            content.Should().Contain("over_budget=\"true\"");
+            content.Should().Contain("元记忆超出固定预算");
+            content.Should().Contain("max_bytes=\"8\"");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_META_MEMORY", prevFlag);
+            Environment.SetEnvironmentVariable("JCC_PARAM_META_MEMORY_MAX_BYTES", prevParam);
+        }
+    }
 }

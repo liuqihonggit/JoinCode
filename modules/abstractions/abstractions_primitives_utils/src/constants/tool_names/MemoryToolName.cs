@@ -55,4 +55,8 @@ public enum MemoryToolName {
     [EnumValue("memory_team_status")]
     [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
     MemoryTeamStatus,
+
+    [EnumValue("memory_meta_write")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    MemoryMetaWrite,
 }

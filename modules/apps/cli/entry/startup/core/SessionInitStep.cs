@@ -15,6 +15,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         var host = context.Host;
         Diag.WriteLine($"[REPO-CASE] audit={JccFeatureFlags.RepoCaseAuditEnabled}");
         Diag.WriteLine($"[GH-ROUTING] dynamic={JccFeatureFlags.GitHubApiDynamicRoutingEnabled} latency={JccFeatureFlags.GitHubApiLatencyRoutingEnabled}");
+        Diag.WriteLine($"[META-MEMORY] master={JccFeatureFlags.MetaMemoryEnabled} inject={JccFeatureFlags.MetaMemoryInjectEnabled} writeTool={JccFeatureFlags.MetaMemoryWriteToolEnabled} guard={JccFeatureFlags.MetaMemoryWriteGuardEnabled} maxBytes={MetaMemoryContract.GetMaxBytes()}");
 
         var housekeeping = await RunHousekeepingAsync(host, ct).ConfigureAwait(false);
 

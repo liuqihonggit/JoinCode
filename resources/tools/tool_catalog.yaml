@@ -3077,6 +3077,11 @@ tools:
     tier: secondary
     mode: host
     summary: "List team memory paths"
+  - id: memory_meta_write
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Replace the fixed-budget (2K) meta memory; fails when over budget"
   - id: memory_remove_team_path
     group: system
     tier: secondary

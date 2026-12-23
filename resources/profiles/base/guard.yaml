@@ -77,6 +77,8 @@ consumers:
         priority: 800
       - id: check-team-mem-secrets
         priority: 700
+      - id: guard-meta-memory
+        priority: 650
       - id: validate-settings-edit
         priority: 600
       - id: validate-keyword-sections-edit

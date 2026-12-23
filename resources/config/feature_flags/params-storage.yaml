@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/storage：48 项
+# parameters/storage：49 项
 schema_version: 1
 
 parameters:
@@ -340,3 +340,10 @@ parameters:
     fail_safe: true
     group: storage
     description: "最近搜索历史默认返回条数"
+  - key: MetaMemory.MaxBytes
+    env: JCC_PARAM_META_MEMORY_MAX_BYTES
+    type: int
+    default: 2048
+    fail_safe: true
+    group: storage
+    description: "元记忆固定字节预算（UTF-8 字节；默认 2048=2K；读侧超限截断、写侧超限拒绝不落盘，TASK359）"

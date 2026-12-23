@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **157** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **159** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -90,6 +90,7 @@
 | `JCC_MAX_OUTPUT_CHARS` | 运行时与会话 | 用户 | 单次文本输出字符上限（内容替换阈值）。 | `modules/abstractions/abstractions_primitives_models/src/models_chat/chat/ContentReplacementConstants.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
 | `JCC_MCP_REGISTRY_URL` | 工具与外围 | 用户 | MCP 注册表地址。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
 | `JCC_MEETING_CONFIG` | 路径与文件 | 用户 | meeting.json 路径覆盖；未设置时加载器明确报错。 | `modules/llm/agents_configuration/MeetingConfigLoader.cs` |
+| `JCC_META_MEMORY` | 工具与外围 | 用户 | 2K 元记忆固定预算闭环总开关（默认关闭试点；开启后启用每回合注入、写工具与防绕过，见 ADR 0247）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
 | `JCC_MODEL_ID` | 模型与供应商 | 用户 | 当前使用的模型 ID。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 8 处 |
 | `JCC_NODE_PROFILE` | 运行时与会话 | 用户 | 节点管道 Profile（base/headless/sdk/ci）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_NON_STREAMING_TIMEOUT_MS` | 模型与供应商 | 用户 | 非流式回退请求超时毫秒数。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
@@ -99,6 +100,7 @@
 | `JCC_OUTPUT_FORMAT` | 运行时与会话 | 用户 | CLI 输出格式（如 text/json）。 | `modules/apps/cli/core/commands/core/FlatSubCommandRouter.cs`, `modules/tools/gh/GhHelpers.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` 等 4 处 |
 | `JCC_PAGE_SIZE` | 工具与外围 | 用户 | gh 分页抓取每页数量。 | `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
 | `JCC_PARAM_AGENT_WORKTREE_SERVICE_AUTO_RECLAIM_GRACE_MS` | 工具与外围 | 用户 | 子代理临时 worktree 自动清扫宽限期（毫秒，默认 300000）。 | `modules/llm/agents_tests/agents/worktree/WorktreeStaleCleanupTests.cs` |
+| `JCC_PARAM_META_MEMORY_MAX_BYTES` | 工具与外围 | 用户 | 元记忆固定字节预算（UTF-8 字节，默认 2048；读侧超限截断、写侧超限拒绝）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
 | `JCC_PERCEPTION_DAEMON_URL` | 代码索引与感知 | 内部 | 感知独立进程（jccperception）端点覆盖；用于测试或手工启动的 daemon。 | `modules/apps/cli/core/commands/core/PerceptionDaemonCliClient.cs`, `modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionDaemonLauncher.cs` |
 | `JCC_PERMISSION_AUDIT_PATH` | 路径与文件 | 用户 | 权限审计日志输出路径。 | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
 | `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs` |

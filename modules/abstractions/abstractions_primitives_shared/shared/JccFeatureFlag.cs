@@ -132,4 +132,16 @@ public enum JccFeatureFlag {
 
     /// <summary>Goal 蜂群 DAG 子开关（<c>JCC_GOAL_SWARM</c>，未设置=启用；关闭拒绝 /goal_swarm 启动）。</summary>
     GoalSwarm,
+
+    /// <summary>2K 元记忆固定预算闭环总开关（<c>JCC_META_MEMORY</c>，未设置=关闭，试点；关闭保持既有 memory 段与文件工具语义，TASK359）。</summary>
+    MetaMemory,
+
+    /// <summary>每回合注入固定预算元记忆（<c>JCC_META_MEMORY_INJECT</c>，未设置=启用；关闭回退 MemorySection 既有双路径无上限读取，TASK359）。</summary>
+    MetaMemoryInject,
+
+    /// <summary>LLM 专用写元记忆工具 memory_meta_write（<c>JCC_META_MEMORY_WRITE_TOOL</c>，未设置=启用；关闭时工具拒绝写入，TASK359）。</summary>
+    MetaMemoryWriteTool,
+
+    /// <summary>写入防御链拦截通用文件工具写元记忆路径（<c>JCC_META_MEMORY_WRITE_GUARD</c>，未设置=启用；关闭不拦截，TASK359）。</summary>
+    MetaMemoryWriteGuard,
 }

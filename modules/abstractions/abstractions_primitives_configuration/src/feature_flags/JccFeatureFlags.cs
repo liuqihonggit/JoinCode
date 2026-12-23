@@ -129,6 +129,18 @@ public static class JccFeatureFlags {
     /// <summary>Goal 蜂群 DAG 子开关启用（默认启用；关闭拒绝 /goal_swarm 启动）。</summary>
     public static bool GoalSwarmEnabled => IsEnabled(JccFeatureFlag.GoalSwarm);
 
+    /// <summary>2K 元记忆固定预算闭环总开关（默认关闭，试点；关闭保持既有 memory 段与文件工具语义，TASK359）。</summary>
+    public static bool MetaMemoryEnabled => IsEnabled(JccFeatureFlag.MetaMemory);
+
+    /// <summary>每回合注入固定预算元记忆启用（默认启用；关闭回退 MemorySection 既有双路径无上限读取，TASK359）。</summary>
+    public static bool MetaMemoryInjectEnabled => IsEnabled(JccFeatureFlag.MetaMemoryInject);
+
+    /// <summary>LLM 专用写元记忆工具 memory_meta_write 启用（默认启用；关闭时工具拒绝写入，TASK359）。</summary>
+    public static bool MetaMemoryWriteToolEnabled => IsEnabled(JccFeatureFlag.MetaMemoryWriteTool);
+
+    /// <summary>写入防御链拦截通用文件工具写元记忆路径启用（默认启用；关闭不拦截，TASK359）。</summary>
+    public static bool MetaMemoryWriteGuardEnabled => IsEnabled(JccFeatureFlag.MetaMemoryWriteGuard);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

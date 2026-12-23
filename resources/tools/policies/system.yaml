@@ -444,6 +444,11 @@ tools:
     parameters:
       team_id:
         effect: allow
+  memory_meta_write:
+    effect: ask
+    parameters:
+      content:
+        effect: allow
   memory_remove_team_path:
     effect: ask
     parameters:

@@ -5,7 +5,7 @@
 > 唯一数据源：`resources/profiles/base.yaml` + `resources/profiles/base/*.yaml`（ADR 0178 分片）。节点按 `priority` 升序排列，同优先级保持声明顺序；`/profile` 切换会重建 Query / Task / Stream / Preprocess 管道。
 > 派生 Profile（`headless` / `sdk` / `ci`）通过 `inherits` / `excludes` / `overrides` 在其上裁剪，见 `resources/profiles/*.yaml`。
 
-共 **31** 个消费点 / **275** 个节点声明。
+共 **31** 个消费点 / **276** 个节点声明。
 
 | 消费点 | 节点数 | 中间件链（priority） |
 |---|---:|---|
@@ -39,4 +39,4 @@
 | `tool-groups` | 13 | `agent`(100) → `code`(200) → `file`(300) → `git`(400) → `github`(500) → `mcp`(600) → `media`(700) → `search`(800) → `shell`(900) → `slash`(1000) → `system`(1100) → `tools`(1200) → `web`(1300) |
 | `unified-spawn-pipeline` | 14 | `crash-snapshot-mw`(50) → `definition-resolution-mw`(100) → `prompt-building-mw`(200) → `context-setup-mw`(300) → `lifecycle-spawn-mw`(400) → `worktree-spawn-mw`(500) → `record-context-mw`(600) → `register-message-mw`(700) → `hook-setup-mw`(800) → `mcp-setup-mw`(900) → `permission-routing-mw`(1000) → `teammate-pane-mw`(1100) → `metadata-mw`(1200) → `transcript-mw`(1300) |
 | `web-pipeline` | 12 | `crash-snapshot-mw`(50) → `web-timeout-mw`(100) → `web-retry-mw`(200) → `web-circuit-breaker-mw`(300) → `web-metrics-mw`(400) → `web-validation-mw`(500) → `web-ssrf-guard-mw`(600) → `web-cache-check-mw`(700) → `web-domain-check-mw`(800) → `web-fetch-mw`(900) → `web-content-processing-mw`(1000) → `web-cache-write-mw`(1100) |
-| `write-defense-chain` | 12 | `backup-before-write`(100) → `guard-stale-write`(200) → `require-read-before-write`(300) → `validate-doctor-agent-edit`(400) → `validate-keyword-sections-edit`(500) → `validate-settings-edit`(600) → `check-team-mem-secrets`(700) → `resolve-sandbox`(800) → `reject-identical-strings`(900) → `reject-notebook-edit`(1000) → `reject-platform-path`(1050) → `reject-unc-path`(1100) |
+| `write-defense-chain` | 13 | `backup-before-write`(100) → `guard-stale-write`(200) → `require-read-before-write`(300) → `validate-doctor-agent-edit`(400) → `validate-keyword-sections-edit`(500) → `validate-settings-edit`(600) → `guard-meta-memory`(650) → `check-team-mem-secrets`(700) → `resolve-sandbox`(800) → `reject-identical-strings`(900) → `reject-notebook-edit`(1000) → `reject-platform-path`(1050) → `reject-unc-path`(1100) |

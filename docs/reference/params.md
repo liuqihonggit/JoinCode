@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **40** / 阈值 **6** / 参数 **1180** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **44** / 阈值 **6** / 参数 **1181** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -22,7 +22,7 @@
 | `perception` | 17 | [resources/config/feature_flags/params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml) |
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
-| `storage` | 48 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
+| `storage` | 49 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
 | `tools` | 89 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
@@ -69,6 +69,10 @@
 | `WorktreeAutoReclaim` | true | `JCC_WORKTREE_AUTO_RECLAIM` | 子代理 worktree 自动回收总开关（任务自然结束回收无变更 worktree + 会话启动清扫残留；关闭恢复仅显式 worktree_remove 语义，TASK346） |
 | `WorktreeReclaimOnComplete` | true | `JCC_WORKTREE_RECLAIM_ON_COMPLETE` | 子代理任务自然结束后自动回收 worktree（无未提交变更且无独有提交才删，有变更保留；关闭不回收，TASK346） |
 | `WorktreeReclaimOnStartup` | true | `JCC_WORKTREE_RECLAIM_ON_STARTUP` | 会话启动与后台家政清扫当前工作区 .jcc/worktrees 下超过宽限期的干净无独有提交临时 worktree（关闭不扫描，TASK346） |
+| `MetaMemory` | false | `JCC_META_MEMORY` | 2K 元记忆固定预算闭环总开关（默认关闭试点；关闭保持既有 memory 段双路径读取与通用文件工具语义，TASK359） |
+| `MetaMemoryInject` | true | `JCC_META_MEMORY_INJECT` | 每回合注入 2K 元记忆（读 .jcc/MEMORY.md，带预算头/超限截断提示；关闭回退 MemorySection 既有双路径无上限读取，TASK359） |
+| `MetaMemoryWriteTool` | true | `JCC_META_MEMORY_WRITE_TOOL` | 启用 LLM 专用写工具 memory_meta_write（整篇覆盖+超限拒绝不落盘；关闭时工具拒绝写入，元记忆只读注入，TASK359） |
+| `MetaMemoryWriteGuard` | true | `JCC_META_MEMORY_WRITE_GUARD` | 写入防御链 guard-meta-memory 步骤拦截通用 file_write/file_edit 等改写元记忆路径（关闭不拦截，TASK359） |
 
 ## 安全阈值（thresholds）
 
@@ -1186,7 +1190,7 @@
 | `V2BridgeConfig.UuidDedupBufferSize` | 2000 | `JCC_PARAM_V2_BRIDGE_CONFIG_UUID_DEDUP_BUFFER_SIZE` | 桥 v2 UUID 去重缓冲区大小 |
 | `WorkCcrV2RegisterMiddleware.DelayMs` | 2000 | `JCC_PARAM_WORK_CCR_V2_REGISTER_MIDDLEWARE_DELAY_MS` | WorkCcrV2RegisterMiddleware Delay（时长；默认 2 秒） |
 
-### storage（48）
+### storage（49）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1221,6 +1225,7 @@
 | `MemoryType.ProjectRetentionMs` | 7776000000 | `JCC_PARAM_MEMORY_TYPE_PROJECT_RETENTION_MS` | MemoryType ProjectRetention（时长；默认 90 天） |
 | `MemoryType.ReferenceRetentionMs` | 2592000000 | `JCC_PARAM_MEMORY_TYPE_REFERENCE_RETENTION_MS` | MemoryType ReferenceRetention（时长；默认 30 天） |
 | `MemoryType.UserRetentionMs` | 31536000000 | `JCC_PARAM_MEMORY_TYPE_USER_RETENTION_MS` | MemoryType UserRetention（时长；默认 365 天） |
+| `MetaMemory.MaxBytes` | 2048 | `JCC_PARAM_META_MEMORY_MAX_BYTES` | 元记忆固定字节预算（UTF-8 字节；默认 2048=2K；读侧超限截断、写侧超限拒绝不落盘，TASK359） |
 | `ParallelTaskScheduler.Delay1Ms` | 100 | `JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY1_MS` | ParallelTaskScheduler Delay（时长；默认 100 毫秒） |
 | `ParallelTaskScheduler.DelayMs` | 100 | `JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY_MS` | ParallelTaskScheduler Delay（时长；默认 100 毫秒） |
 | `RemoteAgentTask.BackoffBaseMs` | 500 | `JCC_PARAM_REMOTE_AGENT_TASK_BACKOFF_BASE_MS` | 重试退避基础间隔（毫秒，按剩余重试次数线性放大） |

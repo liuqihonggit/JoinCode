@@ -347,6 +347,12 @@ internal sealed class WriteCheckTeamMemSecretsStepNodeFactory : WriteDefenseStep
     public WriteCheckTeamMemSecretsStepNodeFactory() : base("check-team-mem-secrets") { }
 }
 
+/// <summary>节点 <c>write-defense-chain:guard-meta-memory</c> 的工厂。</summary>
+internal sealed class WriteGuardMetaMemoryStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 guard-meta-memory 步骤。</summary>
+    public WriteGuardMetaMemoryStepNodeFactory() : base("guard-meta-memory") { }
+}
+
 /// <summary>节点 <c>write-defense-chain:validate-settings-edit</c> 的工厂。</summary>
 internal sealed class WriteValidateSettingsEditStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 validate-settings-edit 步骤。</summary>

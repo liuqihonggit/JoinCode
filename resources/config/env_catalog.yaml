@@ -631,3 +631,11 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "会话启动清扫残留临时 worktree（默认开启）。"
+  - name: JCC_META_MEMORY
+    category: "工具与外围"
+    audience: user
+    description: "2K 元记忆固定预算闭环总开关（默认关闭试点；开启后启用每回合注入、写工具与防绕过，见 ADR 0247）。"
+  - name: JCC_PARAM_META_MEMORY_MAX_BYTES
+    category: "工具与外围"
+    audience: user
+    description: "元记忆固定字节预算（UTF-8 字节，默认 2048；读侧超限截断、写侧超限拒绝）。"

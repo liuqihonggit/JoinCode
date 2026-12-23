@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（40 项）
+# flags：布尔安全开关（44 项）
 schema_version: 1
 
 flags:
@@ -297,3 +297,34 @@ flags:
     fail_safe: true
     group: behavior
     description: "会话启动与后台家政清扫当前工作区 .jcc/worktrees 下超过宽限期的干净无独有提交临时 worktree（关闭不扫描，TASK346）"
+  - key: MetaMemory
+    env: JCC_META_MEMORY
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "2K 元记忆固定预算闭环总开关（默认关闭试点；关闭保持既有 memory 段双路径读取与通用文件工具语义，TASK359）"
+  - key: MetaMemoryInject
+    parent: MetaMemory
+    env: JCC_META_MEMORY_INJECT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "每回合注入 2K 元记忆（读 .jcc/MEMORY.md，带预算头/超限截断提示；关闭回退 MemorySection 既有双路径无上限读取，TASK359）"
+  - key: MetaMemoryWriteTool
+    parent: MetaMemory
+    env: JCC_META_MEMORY_WRITE_TOOL
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "启用 LLM 专用写工具 memory_meta_write（整篇覆盖+超限拒绝不落盘；关闭时工具拒绝写入，元记忆只读注入，TASK359）"
+  - key: MetaMemoryWriteGuard
+    parent: MetaMemory
+    env: JCC_META_MEMORY_WRITE_GUARD
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "写入防御链 guard-meta-memory 步骤拦截通用 file_write/file_edit 等改写元记忆路径（关闭不拦截，TASK359）"

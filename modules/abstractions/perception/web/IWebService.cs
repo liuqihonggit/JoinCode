@@ -58,4 +58,7 @@ public sealed record WebFetchResult(
     bool EgressBlocked = false,
     byte[]? RawBytes = null,
     string? PersistedPath = null,
-    int PersistedSize = 0);
+    int PersistedSize = 0,
+    string? ProviderName = null,
+    WebFetchFailureKind FailureKind = WebFetchFailureKind.None,
+    TimeSpan? RetryAfter = null);

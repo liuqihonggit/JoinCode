@@ -47,7 +47,7 @@ public sealed partial class DeepSeekSearchProvider : SearchProviderBase {
             return new SearchProviderResult(false, Name, [], 0, "DEEPSEEK_API_KEY not configured");
         }
 
-        var query = request.Query.Length > 128 ? request.Query[..128] : request.Query;
+        var query = request.Query.Length > 10000 ? request.Query[..10000] : request.Query;
         var dto = new DeepSeekSearchRequestDto {
             Query = query,
             Count = Math.Clamp(request.MaxResults, 1, 50),

@@ -26,7 +26,7 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 219 / design 2 / refactor 8 / task 210 / fix 15） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 220 / design 2 / refactor 8 / task 211 / fix 15） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 11 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
 | [`proposed/`](proposed/) | 提议中、待讨论（adr 21 / design 39 / task 152） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
@@ -70,7 +70,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 ---
 
-## ADR 目录地图（implemented/adr，14 个主题，219 个）
+## ADR 目录地图（implemented/adr，14 个主题，220 个）
 
 > 数量以目录实测为准；新增 ADR 后请同步本表钩子。
 
@@ -78,7 +78,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 |------|------|------|--------|----------|
 | [`architecture/`](implemented/adr/architecture/) | 56 | 总体架构、设计理念、宿主、TUI/GUI、Agent Hub、轮次闸门、项目风格总条例、跨项目移植、规则位阶与弹性、感知独立进程 | 动宿主/进程模型/前后端协议/组织与验证理念/规则可移植性/冲突解释/感知实时服务 | 0008 归档不删除 · 0137 就近隔离 · 0143 DSH 前端托管 · 0149 默认 TUI 宿主 · 0155 AgentHub · 0164 轮次闸门 · 0193 文档治理 · 0197 内置供应商预设 · 0198 后台现状投影 · 0199 设计理念 · 0201 真实用户体验 · 0217 ReAct 感知状态 · 0241 JCC-A 条例 · 0242 跨项目移植 · 0243 位阶与二值验收 · 0244 感知独立进程 |
 | [`cli_jcc/`](implemented/adr/cli_jcc/) | 5 | jcc CLI 参数、搜索、工具暴露、NDJSON 输出 | 动命令行入口/参数解析/输出格式 | 0069 参数重构 · 0070 rg 引擎 · 0155 NDJSON 对齐 · 0157 工具节点 CLI |
-| [`component_strategy/`](implemented/adr/component_strategy/) | 27 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 · 0202 声明式组织推广 · 0245 域名安全门闸 |
+| [`component_strategy/`](implemented/adr/component_strategy/) | 28 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 · 0202 声明式组织推广 · 0245 域名安全门闸 · 0246 抓取供应商模板 |
 | [`context_prompt/`](implemented/adr/context_prompt/) | 6 | 上下文压缩、提示词、循环检测、缓存 | 动提示词/上下文窗口/注入 | 0053 分层压缩 · 0054 循环干预 · 0156 窗口预防 · 0169 注入透明化 |
 | [`data_core_selection/`](implemented/adr/data_core_selection/) | 25 | 数据结构、容器、Actor 组件、索引存储 | 选容器/动并发数据结构/索引 | 0085 容器选型 · 0091 Actor 双工 · 0093 资源管理 · 0112 Dispose · 0128 Named Mutex · 0137 就近隔离 |
 | [`endpoint_update/`](implemented/adr/endpoint_update/) | 5 | 对外端点、自动更新、发布 | 动网络地址/更新源/发布 | 0063 统一端点 · 0064 可插拔更新源 · 0226 GitHub Release 与启动更新检查 · 0229 GitHub API 动态路由 · 0230 按实测延迟排序路由 |

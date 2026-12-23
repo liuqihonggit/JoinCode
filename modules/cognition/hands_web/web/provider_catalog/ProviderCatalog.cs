@@ -36,7 +36,9 @@ public sealed class ProviderCatalog : IProviderCatalog {
             .Concat(searchDescriptors)
             .Concat(fetchDescriptors)
             .ToImmutableArray();
-        _byName = FrozenDictionary.ToFrozenDictionary(_all, d => d.Name, StringComparer.OrdinalIgnoreCase);
+        _byName = _all
+            .GroupBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+            .ToFrozenDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     }
 
     /// <inheritdoc />

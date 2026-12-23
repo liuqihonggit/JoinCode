@@ -31,9 +31,16 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
         WebFetchResult fetchResult;
         try {
             fetchResult = await FetchWithRedirectSafetyAsync(context.UpgradedUrl ?? throw new InvalidOperationException("UpgradedUrl is not available in WebContext."), ct).ConfigureAwait(false);
+        } catch (HttpRequestException ex) when (ex.StatusCode is { } status) {
+            context.Result = new WebFetchResult(false, context.Url,
+                StatusCode: (int)status,
+                ErrorMessage: $"Failed to fetch {context.Url}: HTTP {(int)status} {status}",
+                FailureKind: status == HttpStatusCode.Forbidden ? WebFetchFailureKind.PolicyBlocked : WebFetchFailureKind.Unknown);
+            return;
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             context.Result = new WebFetchResult(false, context.Url,
-                ErrorMessage: $"Failed to fetch {context.Url}: {ex.Message}");
+                ErrorMessage: $"Failed to fetch {context.Url}: {ex.Message}",
+                FailureKind: WebFetchFailureKind.Unknown);
             return;
         }
         context.FetchResult = fetchResult;
@@ -47,8 +54,10 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
         // egress代理检测
         if (fetchResult.StatusCode == 403 && fetchResult.EgressBlocked) {
             context.Result = new WebFetchResult(false, context.Url,
+                StatusCode: 403,
                 ErrorMessage: $"Access to {context.Url} is blocked by your organization's network policy (egress proxy). " +
-                              "The domain is not in the allowed list. Contact your network administrator.");
+                              "The domain is not in the allowed list. Contact your network administrator.",
+                FailureKind: WebFetchFailureKind.PolicyBlocked);
             return; // 短路
         }
 
@@ -62,7 +71,8 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
     private async Task<WebFetchResult> FetchWithRedirectSafetyAsync(string url, CancellationToken cancellationToken, int depth = 0) {
         while (true) {
             if (depth > MaxRedirects) {
-                return new WebFetchResult(false, url, ErrorMessage: L.T(StringKey.WebRedirectLimitExceeded, MaxRedirects));
+                return new WebFetchResult(false, url, ErrorMessage: L.T(StringKey.WebRedirectLimitExceeded, MaxRedirects),
+                    FailureKind: WebFetchFailureKind.InvalidResponse);
             }
 
             // SSRF 复检 — 每次实际请求(含重定向跟随)前重新解析宿主再检查。
@@ -87,7 +97,8 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
 
             var redirectLocation = response.Headers.Location?.ToString();
             if (string.IsNullOrEmpty(redirectLocation)) {
-                return new WebFetchResult(false, url, ErrorMessage: L.T(StringKey.WebRedirectMissingLocation));
+                return new WebFetchResult(false, url, ErrorMessage: L.T(StringKey.WebRedirectMissingLocation),
+                    FailureKind: WebFetchFailureKind.InvalidResponse);
             }
 
             var redirectUrl = Uri.TryCreate(redirectLocation, UriKind.Absolute, out var absoluteUri)
@@ -111,7 +122,8 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
     /// <summary>SSRF 复检 — 每次实际请求(含重定向跟随)前重新解析宿主再检查；非法返回失败结果，合法返回 null。</summary>
     private WebFetchResult? ValidateRedirectTarget(string url) {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var requestUri)) {
-            return new WebFetchResult(false, url, ErrorMessage: $"Invalid URL: {url}");
+            return new WebFetchResult(false, url, ErrorMessage: $"Invalid URL: {url}",
+                FailureKind: WebFetchFailureKind.InvalidUrl);
         }
 
         var guardDecision = PrivateNetworkGuard.ValidateHost(requestUri.Host, _dnsResolver);
@@ -120,7 +132,8 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
         var message = $"{guardDecision.Reason}\n\n" +
                       $"拦截层: SSRF guard (WebFetchMiddleware 复检)\n" +
                       "正确做法: 确认目标主机可公网解析且非内网地址后再请求，内网地址不允许通过 web 工具访问";
-        return new WebFetchResult(false, url, ErrorMessage: message);
+        return new WebFetchResult(false, url, ErrorMessage: message,
+            FailureKind: WebFetchFailureKind.PolicyBlocked);
     }
 
     private async Task<WebFetchResult> ReadSuccessResultAsync(HttpResponseMessage response, string url, int statusCode, bool egressBlocked, CancellationToken cancellationToken) {

@@ -40,7 +40,8 @@ public sealed partial class WebDomainCheckMiddleware : ServiceEntity, IWebMiddle
 
             if (domainCheck == DomainCheckResult.Blocked) {
                 context.Result = new WebFetchResult(false, context.Url,
-                    ErrorMessage: $"Domain {parsed.Host} is blocked by safety policy. This domain may contain copyrighted or harmful content.");
+                    ErrorMessage: $"Domain {parsed.Host} is blocked by safety policy. This domain may contain copyrighted or harmful content.",
+                    FailureKind: WebFetchFailureKind.PolicyBlocked);
                 return; // 短路
             }
             // CheckFailed: 不阻止，允许继续（企业内网可能无法访问门闸服务）

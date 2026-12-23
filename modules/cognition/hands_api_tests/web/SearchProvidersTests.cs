@@ -290,6 +290,26 @@ public sealed class SearchProvidersTests {
     }
 
     [Fact]
+    public async Task DeepSeek_SearchAsync_LongQuery_NotTruncatedAt128() {
+        using var env = EnvVarScope.Set("DEEPSEEK_API_KEY", "test-key");
+        ApiRequest? captured = null;
+        var mock = new Mock<IApiClient>();
+        mock.Setup(c => c.SendAsync(It.IsAny<ApiRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<ApiRequest, CancellationToken>((request, _) => captured = request)
+            .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK) {
+                Content = new StringContent("""{"results":[]}""", Encoding.UTF8, "application/json")
+            });
+        await using var provider = new DeepSeekSearchProvider(mock.Object, new FakeConfigRoot());
+        var query = new string('q', 300);
+
+        var result = await provider.SearchAsync(new SearchRequest(query));
+
+        result.Success.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.Body.Should().Contain(query);
+    }
+
+    [Fact]
     public async Task DeepSeek_SearchAsync_SkipsItemsWithEmptyTitleOrUrl() {
         using var env = EnvVarScope.Set("DEEPSEEK_API_KEY", "test-key");
         var json = /*lang=json,strict*/ """{"results":[{"title":"","url":"https://example.com","snippet":"s"},{"title":"T","url":"","snippet":"s"},{"title":"Valid","url":"https://valid.com","snippet":"s"}]}""";

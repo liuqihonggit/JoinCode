@@ -2,12 +2,12 @@ namespace Services.Web;
 
 /// <summary>
 /// DeepSeek 网页获取供应商 — POST https://api.deepseek.com/v1/tools/fetch
-/// DeepSeek 自研抓取引擎，返回页面内容为 Markdown。API key 通过环境变量 DEEPSEEK_API_KEY 配置，请求头 Authorization: Bearer 传递。
-/// 与 <see cref="DeepSeekSearchProvider"/> 共享同一 API Key。
+/// 供应商差异（端点、Bearer 鉴权、请求/响应 DTO、8192 URL 上限）由本子类声明；
+/// URL 校验、超时、重试退避、HTTP 状态分类与异常包装由 <see cref="WebFetchProviderBase"/> 统一提供。
+/// API key 通过环境变量 DEEPSEEK_API_KEY 配置，与 <see cref="DeepSeekSearchProvider"/> 共享同一 API Key。
 /// </summary>
 public sealed partial class DeepSeekFetchProvider : WebFetchProviderBase {
     private const string Endpoint = "https://api.deepseek.com/v1/tools/fetch";
-
     private const string DefaultApiKeyEnvVar = "DEEPSEEK_API_KEY";
 
     private readonly IApiClient _apiClient;
@@ -36,16 +36,20 @@ public sealed partial class DeepSeekFetchProvider : WebFetchProviderBase {
     public override bool IsAvailable => !string.IsNullOrWhiteSpace(_apiKey);
 
     /// <inheritdoc />
+    protected override int MaxUrlLength => 8192;
+
+    /// <inheritdoc />
+    protected override string? UnavailableReason => string.IsNullOrWhiteSpace(_apiKey) ? "DEEPSEEK_API_KEY not configured" : null;
+
+    /// <inheritdoc />
+    protected override string BuildHttpFailureMessage(HttpStatusCode statusCode, WebFetchFailureKind kind)
+        => kind == WebFetchFailureKind.AuthFailed
+            ? $"DeepSeek Fetch authentication failed (HTTP {(int)statusCode}); check DEEPSEEK_API_KEY"
+            : base.BuildHttpFailureMessage(statusCode, kind);
+
+    /// <inheritdoc />
     protected override async Task<WebFetchResult> FetchCoreAsync(string url, CancellationToken cancellationToken) {
         var apiKey = _apiKey ?? "";
-        if (string.IsNullOrEmpty(apiKey)) {
-            return new WebFetchResult(false, url, ErrorMessage: "DEEPSEEK_API_KEY not configured");
-        }
-
-        if (string.IsNullOrWhiteSpace(url) || url.Length > 8192) {
-            return new WebFetchResult(false, url, ErrorMessage: "URL is empty or exceeds 8192 characters");
-        }
-
         var dto = new DeepSeekFetchRequestDto { Url = url };
         var body = JsonSerializer.Serialize(dto, DeepSeekFetchJsonContext.Default.DeepSeekFetchRequestDto);
 
@@ -57,17 +61,32 @@ public sealed partial class DeepSeekFetchProvider : WebFetchProviderBase {
             SkipRetry = true
         };
         var response = await _apiClient.SendAsync(apiRequest, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-
-        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var result = JsonSerializer.Deserialize(json, DeepSeekFetchJsonContext.Default.DeepSeekFetchResponseDto);
-
-        var content = result?.Content ?? "";
-        if (string.IsNullOrEmpty(content)) {
-            return new WebFetchResult(false, url, ErrorMessage: "DeepSeek Fetch returned empty content");
+        if (!response.IsSuccessStatusCode) {
+            Logger?.LogWarning("DeepSeek Fetch 失败: {Url}, Status={Status}", url, (int)response.StatusCode);
+            return CreateHttpFailure(url, response);
         }
 
-        var title = result?.Title ?? "";
+        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        DeepSeekFetchResponseDto? result;
+        try {
+            result = JsonSerializer.Deserialize(json, DeepSeekFetchJsonContext.Default.DeepSeekFetchResponseDto);
+        } catch (JsonException ex) {
+            return CreateFailure(url, WebFetchFailureKind.InvalidResponse,
+                $"DeepSeek Fetch returned invalid JSON: {ex.Message}", statusCode: 200);
+        }
+
+        if (result is null) {
+            return CreateFailure(url, WebFetchFailureKind.InvalidResponse,
+                "DeepSeek Fetch returned an empty response", statusCode: 200);
+        }
+
+        var content = result.Content ?? "";
+        if (string.IsNullOrEmpty(content)) {
+            return CreateFailure(url, WebFetchFailureKind.EmptyContent,
+                "DeepSeek Fetch returned empty content", statusCode: 200);
+        }
+
+        var title = result.Title ?? "";
         var fullContent = string.IsNullOrEmpty(title) ? content : $"# {title}\n\n{content}";
         var bytes = Encoding.UTF8.GetByteCount(fullContent);
 
@@ -77,7 +96,8 @@ public sealed partial class DeepSeekFetchProvider : WebFetchProviderBase {
             ContentType: "text/markdown",
             Bytes: bytes,
             StatusCode: 200,
-            StatusText: "OK");
+            StatusText: "OK",
+            ProviderName: Name);
     }
 }
 

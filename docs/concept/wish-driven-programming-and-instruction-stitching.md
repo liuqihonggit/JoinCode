@@ -45,7 +45,24 @@ Claude 的模型表现确实强，尤其在模糊指令和意图识别上——�
 
 单任务就是这样被延长成多任务的：本来只会做一个点的模型，在配对样本里直接看见「做完 A 之后怎么接 B」。衔接不是额外教的，它是两两配对天然的副产物——每一对样本都在教一次「上一段收尾、下一段开头」。
 
-不过这个「指数增长」是有条件的。组合泛化（compositional generalization）的文献结论偏冷：SCAN（Lake & Baroni, 2018）、COGS（Kim & Linzen, 2020）都显示，随机拼合的训练对会让模型学成表层的字面拼接启发，在 OOD 组合上大面积失败。**只有配对携带依赖结构——任务标签、结果标签、依赖边——指数增长才有依据；否则涨的只是数据量。** 而数据量也有天花板：在数据受限的设定下，同一批数据重复训练的边际收益递减（Muennighoff et al., 2023）。
+配着看，它就像一个 **1v1 打拳晋升的擂台**：
+
+```mermaid
+flowchart BT
+    T1["T1 · 单任务<br/>链长 1"] --> P12
+    T2["T2 · 单任务<br/>链长 1"] --> P12
+    T3["T3 · 单任务<br/>链长 1"] --> P34
+    T4["T4 · 单任务<br/>链长 1"] --> P34
+    P12["第 1 轮 1v1 胜者<br/>T1→T2 · 链长 2"] --> P1234
+    P34["第 1 轮 1v1 胜者<br/>T3→T4 · 链长 2"] --> P1234
+    P1234["第 2 轮 1v1 胜者<br/>T1→T2→T3→T4 · 链长 4"] --> W["第 k 轮：链长 2^k<br/>任务理解能力指数增长"]
+    L["接不上 / 练坏<br/>判负，回滚重配"] -.-> P12
+    L -.-> P34
+```
+
+读法：同一层任意两个任务都能上擂台（不是固定对阵表），n 个单任务两两可配约 n²/2 组，这是「二次方」的来源；每轮 1v1 胜者把两段任务接成一段，再以更强选手的身份进入下一轮，链长按 1 → 2 → 4 → … → 2^k 翻倍。接不上、练坏的一对判负，回滚重配；不相关 / 互斥的对由关系标签提前筛掉，根本不上擂台（见下一节）。
+
+不过这个「指数增长」是有条件的。组合泛化（compositional generalization）的文献结论偏冷：SCAN（Lake & Baroni, 2018）与 COGS（Kim & Linzen, 2020）都显示，模型在分布内可以靠 mix-and-match 做得很顺，一旦测试集换成需要系统性组合的 OOD 切分，表现就大幅下跌——COGS 上分布内准确率 96–99%，组合泛化只有 16–35%。**只有配对携带依赖结构——任务标签、结果标签、依赖边——指数增长才有依据；否则涨的只是数据量。** 而数据量也有天花板：在数据受限的设定下，同一批数据重复训练的边际收益递减（Muennighoff et al., 2023）。
 
 ### 3. 前置判据：不相关，还是不能衔接
 
@@ -77,7 +94,30 @@ Claude 的模型表现确实强，尤其在模糊指令和意图识别上——�
 
 只有第 2、3 档才叫「整体回滚」。**单个配对失败属于局部负迁移，按第 1 档处理即可，不触发全局回滚。** 因此「不配对怎么办？表示练坏了，回滚再来」，对应的正是这条协议：不将就，退回上一个被评测认可的收敛点，重配、重练。
 
-### 5. 语料上就四列标签
+### 5. 训练闭环：一张图
+
+```mermaid
+flowchart TD
+    A["单点任务语料<br/>T1 … Tn（一小段一小段录入）"] --> B["单点训练<br/>建立单点基线"]
+    B --> C{"两两配对采样<br/>关系标签判定"}
+    C -- "不相关 / 互斥" --> X["丢弃<br/>不入采样、不进负样本"]
+    C -- "有序依赖 A→B / 可交换" --> D["构造配对样本<br/>任务标签 + 结果标签"]
+    D --> E["配对训练<br/>混入单点回放"]
+    E --> F{"held-out 评测<br/>单点保持 / 长任务完成度"}
+    F -- "通过" --> G["接受为当前检查点<br/>继续配对，延长任务链"]
+    G --> C
+    F -- "不通过：保持率↓ / 完成度↓ / 训练失稳" --> H{"退化范围"}
+    H -- "局部：单个配对负迁移" --> I["① 数据级<br/>剔除或降权该批配对"]
+    I --> C
+    H -- "阶段级：配比或课程不当" --> J["② 课程级<br/>回退上一阶段数据配比"]
+    J --> E
+    H -- "全局：灾难性遗忘或发散" --> K["③ 检查点级<br/>回退最后收敛 checkpoint"]
+    K --> D
+```
+
+图中「二次方」指表征重整带来的组合放大，不指样本条数；①②③ 三档与上一节的分级回滚协议一一对应。
+
+### 6. 语料上就四列标签
 
 任务标签、结果标签、关系标签、完成度判据。配对采样、是否练坏的判断、完成度评估，都能从同一份语料自动派生。
 
@@ -110,7 +150,7 @@ Claude 的模型表现确实强，尤其在模糊指令和意图识别上——�
 
 即使指令可以在文档里先记录再执行，任务中还是会不断出现额外开销：忘记埋点要回头补、要不要提前干涉、是否分批实现，反复权衡都变成大量的 token 浪费和时间浪费。
 
-训练目标里并没有「浪费 token 就推高停止概率」的直接项。EOS 提前出现，更接近文献里的三条老问题：上下文里有效信号被稀释（context dilution）、训练语料中终止位置分布偏早、长度外推不足（length extrapolation）叠加曝光偏差（exposure bias；S. Bengio et al., 2015）——结果就是模型在长任务尚未完成处抢先输出 EOS（premature termination）。反复犹豫、补漏、权衡吐出的 token，正好在放大这三件事。
+训练目标里并没有「浪费 token 就推高停止概率」的直接项。EOS 提前出现，更接近长上下文建模里常见的几类解释：上下文里有效信号被稀释（context dilution）、训练语料中终止位置分布偏早、长度外推不足（length extrapolation）叠加曝光偏差（exposure bias；S. Bengio et al., 2015）——结果就是模型在长任务尚未完成处抢先输出 EOS（premature termination）。反复犹豫、补漏、权衡吐出的 token，正好在放大这几件事。
 
 这不是模型本身可以控制的。Agent 侧的补丁——任务状态机、上下文压缩、待办清单、验证环（test-time scaffolding）——有效，但成本随任务长度增加，且让模型自己调用 task 工具停止，也只是临场打补丁，不治本；它与训练侧是两条腿，不互斥，但不能替代训练出来的衔接能力。
 
@@ -137,12 +177,14 @@ Claude 的模型表现确实强，尤其在模糊指令和意图识别上——�
 | 文中说法 | 文献术语 | 代表工作 |
 |----------|----------|----------|
 | 一小段一小段录入 | curriculum learning | Bengio et al., 2009 |
-| 两两配对练衔接 | compositional generalization / skill composition | Lake & Baroni, 2018；Kim & Linzen, 2020 |
-| 数据重复堆量 | data-constrained scaling / diminishing returns of repeated data | Muennighoff et al., 2023 |
-| 练坏了 | catastrophic forgetting / negative transfer / training instability | McCloskey & Cohen, 1989；Kirkpatrick et al., 2017 |
+| 两两配对练衔接 | compositional generalization | Lake & Baroni, 2018；Kim & Linzen, 2020 |
+| 数据重复堆量 | data-constrained scaling（重复数据边际收益递减） | Muennighoff et al., 2023 |
+| 练坏了（灾难性遗忘） | catastrophic forgetting | McCloskey & Cohen, 1989；Kirkpatrick et al., 2017 |
 | 回滚（数据级/课程级/检查点级） | data filtering / curriculum rollback / checkpoint rollback & early stopping | — |
-| 提前 EOS | premature termination / exposure bias / length extrapolation | S. Bengio et al., 2015 |
+| 提前 EOS 中的曝光偏差 | exposure bias（scheduled sampling） | S. Bengio et al., 2015 |
 | 局部编辑接缝 | latent-space inpainting / temporal consistency | — |
+
+表中文献已按出版方页面核对（ICML / PMLR、ACL Anthology、NeurIPS Proceedings、PNAS）；它们只支撑对应术语，不表示原文提出本文的配对训练主张。
 
 ## 收尾
 

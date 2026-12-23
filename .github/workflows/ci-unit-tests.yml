@@ -194,7 +194,9 @@ jobs:
   # 首次 PR 曾排队 15 分钟未分配到 runner 被取消；Linux 实际运行仅约 50s，故超时收紧到 8 分钟。
   platform-guard-live:
     name: Platform guard live (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    # docs_only 时所有 step 都跳过，但 job 仍须先分配到 runner 才会结束；macOS 公共池排队久，
+    # 文档模式直接路由到 ubuntu 立即完成，check 名仍按 matrix.os 保持不变。
+    runs-on: ${{ inputs.docs_only == 'true' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 8
     strategy:
       fail-fast: false

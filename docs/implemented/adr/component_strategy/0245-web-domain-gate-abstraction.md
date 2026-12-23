@@ -23,7 +23,10 @@
 
 - 每个供应商门闸放在 `web/domain_gates/providers/<supplier>/`，继承 `WebDomainGateBase`；在 `resources/composition/services/web.yaml` 追加一条 `service/IWebDomainGate` 实现条目即完成装配，不改中间件、工具层与调用方。
 - 现有实现：`AnthropicDomainGate`（`Name="Anthropic"`，调用 Anthropic 私有预检 `https://api.anthropic.com/api/web/domain_info?domain=...`，仅当响应 2xx 且含 `"can_fetch":true` 判 Allowed，否则 Blocked；非 2xx 判 CheckFailed）。
-- 其他供应商暂无独立域名预检 API（OpenAI 仅支持调用方传 `filters.allowed_domains/blocked_domains`；DeepSeek 在抓取/搜索时由服务端判定 403 或 `url_not_allowed`），不为其建空壳门闸；服务端拒绝由抓取提供商失败路径回传给 LLM。
+- 其他供应商暂无独立域名预检 API，不为其建空壳门闸：
+  - OpenAI 无独立 URL Fetch 工具，网页访问只通过 Responses API 的 `web_search`（推理模型支持 `open_page` / `find_in_page` 动作）；域名控制仅支持调用方传 `filters.allowed_domains` / `blocked_domains`（各最多 100 个，仅 Responses API `web_search`），没有查询某域名是否被拦截的预检接口。
+  - DeepSeek 有独立抓取接口 `POST /v1/tools/fetch`，被安全策略拒绝时返回 HTTP 403；服务端联网工具 `deepseek_read_url` 在响应块内返回 `url_not_allowed` / `url_not_accessible` / `unavailable`；Search API 仅支持在 query 中用 `site:` / `-site:` 语法限定域名，联网工具明确拒绝 `allowed_domains` / `blocked_domains` / `user_location`（HTTP 400）；没有独立预检接口。
+  - 当前 `DeepSeekFetchProvider` 将 403 作为提供商失败抛出并由 `WebService` 记录后回退本地抓取管道；若需把服务端拒绝映射为策略错误，应在抓取提供商层解析，不在门闸链新增空壳。
 
 ### D3 中间件门闸链语义
 
@@ -37,7 +40,7 @@
 |------|----------|
 | 保留具体类 `DomainBlocklistChecker` 并加 `if (provider == ...)` 分支 | 每新增供应商都要改共享类与中间件，仍保留品牌硬编码 |
 | 用 `Dictionary<供应商, 支持的工具列表>` 在工具层静态声明 | 把「运行时由供应商表达的错误」提前写成静态专属文案，回到已清理的专属设计；能力探测应走运行时诊断与提供方链 |
-| 为 OpenAI/DeepSeek 建无实现门闸空壳 | 无独立预检接口，空壳只增加装配噪声；服务端拒绝信息应在抓取提供商层映射 |
+| 为 OpenAI/DeepSeek 建无实现门闸空壳 | 两者均无独立域名预检接口，空壳只增加装配噪声；服务端拒绝如需映射为策略错误，应在抓取提供商层处理 |
 
 ## 3. 后果
 

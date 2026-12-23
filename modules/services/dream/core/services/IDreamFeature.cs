@@ -18,19 +18,19 @@ public interface IDreamFeature {
     /// <param name="taskId">任务ID</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>任务状态，如果不存在返回null</returns>
-    Task<DreamTaskState?> GetTaskStatusAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<DreamTaskState?> GetTaskStatusAsync(TaskId taskId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取所有任务
     /// </summary>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>任务字典</returns>
-    Task<IReadOnlyDictionary<string, DreamTaskState>> ListTasksAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyDictionary<TaskId, DreamTaskState>> ListTasksAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 终止任务
     /// </summary>
     /// <param name="taskId">任务ID</param>
     /// <param name="cancellationToken">取消令牌</param>
-    Task KillTaskAsync(string taskId, CancellationToken cancellationToken = default);
+    Task KillTaskAsync(TaskId taskId, CancellationToken cancellationToken = default);
 }

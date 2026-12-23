@@ -6,9 +6,9 @@ namespace Core.Scheduling;
 /// </summary>
 public sealed class ParallelTaskScheduler : IDisposable {
     private readonly IClockService _clock;
-    private readonly ConcurrentDictionary<string, ScheduledTask> _scheduledTasks = new();
-    private readonly ConcurrentDictionary<string, List<string>> _taskDependencies = new();
-    private readonly ConcurrentDictionary<string, List<string>> _reverseDependencies = new();
+    private readonly ConcurrentDictionary<TaskId, ScheduledTask> _scheduledTasks = new();
+    private readonly ConcurrentDictionary<TaskId, List<TaskId>> _taskDependencies = new();
+    private readonly ConcurrentDictionary<TaskId, List<TaskId>> _reverseDependencies = new();
     private readonly ConcurrentBag<TaskCompletionEvent> _completionEvents = new();
     private int _taskCounter;
 
@@ -49,27 +49,27 @@ public sealed class ParallelTaskScheduler : IDisposable {
         string description,
         int requiredAgents,
         TodoPriority priority,
-        List<string>? dependencies = null) {
-        var taskId = $"scheduled-task-{Interlocked.Increment(ref _taskCounter):D3}";
+        List<TaskId>? dependencies = null) {
+        var taskId = TaskId.From($"scheduled-task-{Interlocked.Increment(ref _taskCounter):D3}");
         var task = new ScheduledTask {
-            Id = taskId,
+            Id = taskId.Value,
             Name = taskName,
             Description = description,
             RequiredAgents = requiredAgents,
             Priority = priority,
             Status = ScheduledTaskStatus.Pending,
-            Dependencies = dependencies ?? new List<string>(),
+            Dependencies = dependencies?.Select(d => d.Value).ToList() ?? new List<string>(),
             CreatedAt = _clock.GetUtcNow()
         };
 
         _scheduledTasks[taskId] = task;
 
         if (dependencies?.Count > 0) {
-            _taskDependencies[taskId] = new List<string>(dependencies);
+            _taskDependencies[taskId] = new List<TaskId>(dependencies);
             foreach (var dep in dependencies) {
                 _reverseDependencies.AddOrUpdate(
                     dep,
-                    new List<string> { taskId },
+                    new List<TaskId> { taskId },
                     (_, list) => { list.Add(taskId); return list; });
             }
         }
@@ -95,7 +95,7 @@ public sealed class ParallelTaskScheduler : IDisposable {
     /// </summary>
     public IEnumerable<ScheduledTask> GetExecutableTasks() {
         return _scheduledTasks.Values
-            .Where(t => t.Status == ScheduledTaskStatus.Pending && AreDependenciesMet(t.Id))
+            .Where(t => t.Status == ScheduledTaskStatus.Pending && AreDependenciesMet(TaskId.From(t.Id)))
             .OrderByDescending(t => t.Priority);
     }
 
@@ -111,7 +111,7 @@ public sealed class ParallelTaskScheduler : IDisposable {
     /// <summary>
     /// 更新任务状态
     /// </summary>
-    public bool UpdateTaskStatus(string taskId, ScheduledTaskStatus newStatus, string? message = null) {
+    public bool UpdateTaskStatus(TaskId taskId, ScheduledTaskStatus newStatus, string? message = null) {
         if (!_scheduledTasks.TryGetValue(taskId, out var task)) {
             return false;
         }
@@ -133,7 +133,7 @@ public sealed class ParallelTaskScheduler : IDisposable {
     /// <summary>
     /// 检查任务依赖是否已满足
     /// </summary>
-    public bool AreDependenciesMet(string taskId) {
+    public bool AreDependenciesMet(TaskId taskId) {
         if (!_taskDependencies.TryGetValue(taskId, out var dependencies)) {
             return true;
         }
@@ -149,7 +149,7 @@ public sealed class ParallelTaskScheduler : IDisposable {
     /// <summary>
     /// 获取依赖于指定任务的其他任务
     /// </summary>
-    public IEnumerable<ScheduledTask> GetDependentTasks(string taskId) {
+    public IEnumerable<ScheduledTask> GetDependentTasks(TaskId taskId) {
         if (!_reverseDependencies.TryGetValue(taskId, out var dependentIds)) {
             return [];
         }
@@ -178,7 +178,7 @@ public sealed class ParallelTaskScheduler : IDisposable {
     /// <summary>
     /// 等待任务完成
     /// </summary>
-    public async Task WaitForTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+    public async Task WaitForTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         while (!cancellationToken.IsCancellationRequested) {
             if (_scheduledTasks.TryGetValue(taskId, out var task)) {
                 if (task.Status == ScheduledTaskStatus.Completed || task.Status == ScheduledTaskStatus.Failed) {
@@ -287,7 +287,7 @@ public sealed class TaskStatusChangedEventArgs : EventArgs {
 /// <summary>
 /// 任务完成事件
 /// </summary>
-public sealed record TaskCompletionEvent(string TaskId, DateTime CompletedAt);
+public sealed record TaskCompletionEvent(TaskId TaskId, DateTime CompletedAt);
 
 /// <summary>
 /// 调度器报告

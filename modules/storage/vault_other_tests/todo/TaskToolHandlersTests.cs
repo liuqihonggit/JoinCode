@@ -45,7 +45,7 @@ public sealed class TaskToolHandlersTests {
     [Fact]
     public async Task TaskGetAsync_TaskNotFound_ReturnsTaskNotFoundDiagnostic() {
         var sut = CreateSut();
-        _taskServiceMock.Setup(s => s.GetTaskAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        _taskServiceMock.Setup(s => s.GetTaskAsync(It.IsAny<TaskId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((TaskItem?)null);
 
         var result = await sut.TaskGetAsync("ghost-id").ConfigureAwait(true);

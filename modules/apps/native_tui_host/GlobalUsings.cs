@@ -10,6 +10,7 @@ global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Configuration;
 global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Exceptions;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Prompts;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Mcp.Registry;

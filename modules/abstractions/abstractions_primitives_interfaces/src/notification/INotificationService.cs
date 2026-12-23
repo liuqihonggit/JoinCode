@@ -12,7 +12,7 @@ public interface INotificationService {
     /// <param name="description">任务描述。</param>
     /// <param name="success">是否成功。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    Task NotifyTaskCompletedAsync(string taskId, string description, bool success, CancellationToken cancellationToken = default);
+    Task NotifyTaskCompletedAsync(TaskId taskId, string description, bool success, CancellationToken cancellationToken = default);
 
     /// <summary>异步通知 Agent 消息。</summary>
     /// <param name="agentId">Agent 标识。</param>

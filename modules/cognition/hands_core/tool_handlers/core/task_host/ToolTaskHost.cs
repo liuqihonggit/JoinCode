@@ -8,7 +8,7 @@ namespace Tools.Handlers;
 /// 因此不会随回合无限增长。</para>
 /// </summary>
 public sealed class ToolTaskHost : IToolTaskHost {
-    private readonly ConcurrentDictionary<string, ToolTaskEntry> _tasks = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<TaskId, ToolTaskEntry> _tasks = new();
     private readonly IClockService _clock;
     private readonly IActiveRuntimeClock? _runtimeClock;
     private readonly ILogger<ToolTaskHost>? _logger;
@@ -42,8 +42,8 @@ public sealed class ToolTaskHost : IToolTaskHost {
     }
 
     /// <inheritdoc />
-    public ToolTaskHandle? TryRestart(string taskId) {
-        if (string.IsNullOrWhiteSpace(taskId)) return null;
+    public ToolTaskHandle? TryRestart(TaskId taskId) {
+        if (taskId.IsEmpty) return null;
         if (!_tasks.TryGetValue(taskId, out var entry)) return null;
         if (entry.Execute is null || entry.Status is not ToolTaskStatus.Running) return null;
         if (!entry.TryCancel(_clock.GetUtcNow())) return null;
@@ -53,12 +53,12 @@ public sealed class ToolTaskHost : IToolTaskHost {
         var restartOptions = entry.Options with { Lifecycle = null };
         _logger?.LogWarning("[ToolTaskHost] 重启任务 {OldTaskId} -> 第 {Attempt} 次尝试 {Tool}",
             taskId, entry.Attempt + 1, entry.ToolName);
-        return Launch(restartOptions, entry.Execute, entry.Attempt + 1, retriedFrom: taskId);
+        return Launch(restartOptions, entry.Execute, entry.Attempt + 1, retriedFrom: taskId.Value);
     }
 
     private ToolTaskHandle Launch(
         ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute, int attempt, string? retriedFrom) {
-        var taskId = "tooltask-" + Guid.NewGuid().ToString("N")[..12];
+        var taskId = TaskId.From("tooltask-" + Guid.NewGuid().ToString("N")[..12]);
         var retryMaxAttempts = _retryPolicy?.EffectiveMaxAttempts(options) ?? 1;
         var entry = new ToolTaskEntry(taskId, options, _clock.GetUtcNow(), _runtimeClock, attempt, retriedFrom, retryMaxAttempts) {
             Execute = execute,
@@ -73,14 +73,14 @@ public sealed class ToolTaskHost : IToolTaskHost {
     }
 
     /// <inheritdoc />
-    public ToolTaskSnapshot? TryGet(string taskId) {
-        if (string.IsNullOrWhiteSpace(taskId)) return null;
+    public ToolTaskSnapshot? TryGet(TaskId taskId) {
+        if (taskId.IsEmpty) return null;
         return _tasks.TryGetValue(taskId, out var entry) ? entry.ToSnapshot(_clock.GetUtcNow(), _runtimeClock) : null;
     }
 
     /// <inheritdoc />
-    public Task<ToolResult>? TryGetCompletion(string taskId) {
-        if (string.IsNullOrWhiteSpace(taskId)) return null;
+    public Task<ToolResult>? TryGetCompletion(TaskId taskId) {
+        if (taskId.IsEmpty) return null;
         return _tasks.TryGetValue(taskId, out var entry) ? entry.Completion : null;
     }
 
@@ -96,8 +96,8 @@ public sealed class ToolTaskHost : IToolTaskHost {
     }
 
     /// <inheritdoc />
-    public bool TryCancel(string taskId) {
-        if (string.IsNullOrWhiteSpace(taskId)) return false;
+    public bool TryCancel(TaskId taskId) {
+        if (taskId.IsEmpty) return false;
         if (!_tasks.TryGetValue(taskId, out var entry)) return false;
 
         if (!entry.TryCancel(_clock.GetUtcNow())) return false;
@@ -290,7 +290,7 @@ internal sealed class ToolTaskEntry {
     /// <param name="retriedFrom">由哪个任务句柄重启而来；首次为 null。</param>
     /// <param name="retryMaxAttempts">本次调用生效的最大尝试次数（含首次；1=不自动重试，DSG066 协议出参）。</param>
     public ToolTaskEntry(
-        string taskId, ToolTaskStartOptions options, DateTimeOffset startedAt,
+        TaskId taskId, ToolTaskStartOptions options, DateTimeOffset startedAt,
         IActiveRuntimeClock? runtimeClock = null, int attempt = 1, string? retriedFrom = null, int retryMaxAttempts = 1) {
         TaskId = taskId;
         ToolName = options.ToolName;
@@ -359,7 +359,7 @@ internal sealed class ToolTaskEntry {
     }
 
     /// <summary>句柄。</summary>
-    public string TaskId { get; }
+    public TaskId TaskId { get; }
 
     /// <summary>工具名。</summary>
     public string ToolName { get; }

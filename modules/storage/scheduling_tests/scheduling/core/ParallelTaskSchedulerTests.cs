@@ -39,7 +39,7 @@ public class ParallelTaskSchedulerTests {
         var t1 = _scheduler.RegisterTask("a", "desc", 1, TodoPriority.Low);
         _scheduler.RegisterTask("b", "desc", 1, TodoPriority.Low);
 
-        _scheduler.UpdateTaskStatus(t1.Id, ScheduledTaskStatus.Completed);
+        _scheduler.UpdateTaskStatus(TaskId.From(t1.Id), ScheduledTaskStatus.Completed);
 
         _scheduler.GetTasksByStatus(ScheduledTaskStatus.Completed).Should().HaveCount(1);
         _scheduler.GetTasksByStatus(ScheduledTaskStatus.Pending).Should().HaveCount(1);
@@ -48,13 +48,13 @@ public class ParallelTaskSchedulerTests {
     [Fact]
     public void GetExecutableTasks_ShouldRespectDependencies() {
         var t1 = _scheduler.RegisterTask("a", "desc", 1, TodoPriority.Low);
-        var t2 = _scheduler.RegisterTask("b", "desc", 1, TodoPriority.High, new List<string> { t1.Id });
+        var t2 = _scheduler.RegisterTask("b", "desc", 1, TodoPriority.High, new List<TaskId> { TaskId.From(t1.Id) });
 
         var executable = _scheduler.GetExecutableTasks().ToList();
         executable.Should().ContainSingle();
         executable[0].Id.Should().Be(t1.Id);
 
-        _scheduler.UpdateTaskStatus(t1.Id, ScheduledTaskStatus.Completed);
+        _scheduler.UpdateTaskStatus(TaskId.From(t1.Id), ScheduledTaskStatus.Completed);
 
         executable = _scheduler.GetExecutableTasks().ToList();
         executable.Should().ContainSingle();
@@ -76,7 +76,7 @@ public class ParallelTaskSchedulerTests {
     [Fact]
     public void GetFirstWaveTasks_ShouldReturnTasksWithoutDependencies() {
         var t1 = _scheduler.RegisterTask("a", "desc", 1, TodoPriority.Low);
-        _scheduler.RegisterTask("b", "desc", 1, TodoPriority.Low, new List<string> { t1.Id });
+        _scheduler.RegisterTask("b", "desc", 1, TodoPriority.Low, new List<TaskId> { TaskId.From(t1.Id) });
 
         var firstWave = _scheduler.GetFirstWaveTasks().ToList();
         firstWave.Should().ContainSingle();
@@ -90,7 +90,7 @@ public class ParallelTaskSchedulerTests {
         TaskStatusChangedEventArgs? captured = null;
         using var subscription2 = _scheduler.SubscribeTaskStatusChanged((_, e) => captured = e);
 
-        var result = _scheduler.UpdateTaskStatus(task.Id, ScheduledTaskStatus.InProgress, "started");
+        var result = _scheduler.UpdateTaskStatus(TaskId.From(task.Id), ScheduledTaskStatus.InProgress, "started");
 
         result.Should().BeTrue();
         _scheduler.GetTasksByStatus(ScheduledTaskStatus.InProgress).ToList()[0].Status.Should().Be(ScheduledTaskStatus.InProgress);
@@ -104,7 +104,7 @@ public class ParallelTaskSchedulerTests {
         var before = DateTime.UtcNow.AddSeconds(-1);
         var task = _scheduler.RegisterTask("a", "desc", 1, TodoPriority.Low);
 
-        _scheduler.UpdateTaskStatus(task.Id, ScheduledTaskStatus.Completed);
+        _scheduler.UpdateTaskStatus(TaskId.From(task.Id), ScheduledTaskStatus.Completed);
 
         var completed = _scheduler.GetTasksByStatus(ScheduledTaskStatus.Completed).ToList()[0];
         completed.CompletedAt.Should().BeAfter(before);
@@ -112,23 +112,23 @@ public class ParallelTaskSchedulerTests {
 
     [Fact]
     public void UpdateTaskStatus_NonExistent_ShouldReturnFalse() {
-        _scheduler.UpdateTaskStatus("missing", ScheduledTaskStatus.Completed).Should().BeFalse();
+        _scheduler.UpdateTaskStatus(TaskId.From("missing"), ScheduledTaskStatus.Completed).Should().BeFalse();
     }
 
     [Fact]
     public void AreDependenciesMet_MissingDependencyTask_ShouldReturnFalse() {
-        var task = _scheduler.RegisterTask("a", "desc", 1, TodoPriority.Low, new List<string> { "missing" });
+        var task = _scheduler.RegisterTask("a", "desc", 1, TodoPriority.Low, new List<TaskId> { TaskId.From("missing") });
 
-        _scheduler.AreDependenciesMet(task.Id).Should().BeFalse();
+        _scheduler.AreDependenciesMet(TaskId.From(task.Id)).Should().BeFalse();
     }
 
     [Fact]
     public void GetDependentTasks_ShouldReturnReverseDependencies() {
         var t1 = _scheduler.RegisterTask("a", "desc", 1, TodoPriority.Low);
-        var t2 = _scheduler.RegisterTask("b", "desc", 1, TodoPriority.Low, new List<string> { t1.Id });
-        var t3 = _scheduler.RegisterTask("c", "desc", 1, TodoPriority.Low, new List<string> { t1.Id });
+        var t2 = _scheduler.RegisterTask("b", "desc", 1, TodoPriority.Low, new List<TaskId> { TaskId.From(t1.Id) });
+        var t3 = _scheduler.RegisterTask("c", "desc", 1, TodoPriority.Low, new List<TaskId> { TaskId.From(t1.Id) });
 
-        var dependents = _scheduler.GetDependentTasks(t1.Id);
+        var dependents = _scheduler.GetDependentTasks(TaskId.From(t1.Id));
         dependents.Should().HaveCount(2);
         dependents.Select(t => t.Id).Should().Contain(t2.Id).And.Contain(t3.Id);
     }
@@ -137,8 +137,8 @@ public class ParallelTaskSchedulerTests {
     public void GetReport_ShouldCalculateCounts() {
         var t1 = _scheduler.RegisterTask("a", "desc", 1, TodoPriority.Low);
         var t2 = _scheduler.RegisterTask("b", "desc", 1, TodoPriority.Low);
-        _scheduler.UpdateTaskStatus(t1.Id, ScheduledTaskStatus.Completed);
-        _scheduler.UpdateTaskStatus(t2.Id, ScheduledTaskStatus.Failed);
+        _scheduler.UpdateTaskStatus(TaskId.From(t1.Id), ScheduledTaskStatus.Completed);
+        _scheduler.UpdateTaskStatus(TaskId.From(t2.Id), ScheduledTaskStatus.Failed);
 
         var report = _scheduler.GetReport();
         report.TotalTasks.Should().Be(2);
@@ -159,8 +159,8 @@ public class ParallelTaskSchedulerTests {
     public async Task WaitForTaskAsync_ShouldCompleteWhenTaskFinished() {
         var task = _scheduler.RegisterTask("a", "desc", 1, TodoPriority.Low);
 
-        var waitTask = _scheduler.WaitForTaskAsync(task.Id, CancellationToken.None);
-        _scheduler.UpdateTaskStatus(task.Id, ScheduledTaskStatus.Completed);
+        var waitTask = _scheduler.WaitForTaskAsync(TaskId.From(task.Id), CancellationToken.None);
+        _scheduler.UpdateTaskStatus(TaskId.From(task.Id), ScheduledTaskStatus.Completed);
 
         await waitTask.WaitAsync(TimeSpan.FromSeconds(2));
         waitTask.IsCompletedSuccessfully.Should().BeTrue();
@@ -172,8 +172,8 @@ public class ParallelTaskSchedulerTests {
         var t2 = _scheduler.RegisterTask("b", "desc", 1, TodoPriority.Low);
 
         var waitTask = _scheduler.WaitForAllAsync(CancellationToken.None);
-        _scheduler.UpdateTaskStatus(t1.Id, ScheduledTaskStatus.Completed);
-        _scheduler.UpdateTaskStatus(t2.Id, ScheduledTaskStatus.Failed);
+        _scheduler.UpdateTaskStatus(TaskId.From(t1.Id), ScheduledTaskStatus.Completed);
+        _scheduler.UpdateTaskStatus(TaskId.From(t2.Id), ScheduledTaskStatus.Failed);
 
         await waitTask.WaitAsync(TimeSpan.FromSeconds(2));
         waitTask.IsCompletedSuccessfully.Should().BeTrue();

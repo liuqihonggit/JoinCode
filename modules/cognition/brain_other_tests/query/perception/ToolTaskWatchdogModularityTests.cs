@@ -165,8 +165,8 @@ public sealed class ToolTaskWatchdogModularityTests {
         var host = new Mock<IToolTaskHost>();
         host.Setup(h => h.List(It.IsAny<string?>()))
             .Returns([Snapshot(TimeSpan.FromHours(1.2), toolName: "read_file")]);
-        host.Setup(h => h.TryRestart("tooltask-slow"))
-            .Returns(new ToolTaskHandle("tooltask-new", Task.FromResult(new ToolResult())));
+        host.Setup(h => h.TryRestart(TaskId.From("tooltask-slow")))
+            .Returns(new ToolTaskHandle(TaskId.From("tooltask-new"), Task.FromResult(new ToolResult())));
         var waker = new CompletionWaker();
         var monitor = new ToolTaskWatchdogMonitor(
             host.Object, Options() with { EnableAutoRecovery = true }, waker: waker,
@@ -174,7 +174,7 @@ public sealed class ToolTaskWatchdogModularityTests {
 
         await monitor.ScanEventsAsync();
 
-        host.Verify(h => h.TryRestart("tooltask-slow"), Times.Once);
+        host.Verify(h => h.TryRestart(TaskId.From("tooltask-slow")), Times.Once);
         await waker.Completed.Task.WaitAsync(TimeSpan.FromSeconds(3));
         waker.Calls.Should().Contain(WakeReason.BackgroundTaskCompleted)
             .And.Contain(WakeReason.ToolHardLimit);
@@ -233,7 +233,7 @@ public sealed class ToolTaskWatchdogModularityTests {
 
     private static ToolTaskSnapshot Snapshot(
         TimeSpan elapsed, ToolTaskStatus status = ToolTaskStatus.Running, string toolName = "write", string groupId = "file") =>
-        new("tooltask-slow", toolName, groupId, "session-a",
+        new(TaskId.From("tooltask-slow"), toolName, groupId, "session-a",
             DateTimeOffset.UtcNow - elapsed, status, elapsed, null, null);
 
     private sealed class StubProbe(string name, int order, string? text, bool fail = false) : IToolTaskWatchdogEvidenceProbe {

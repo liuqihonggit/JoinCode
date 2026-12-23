@@ -1,4 +1,4 @@
-﻿namespace Host.Tests.Bridge;
+namespace Host.Tests.Bridge;
 
 /// <summary>
 /// 后台任务事件泵测试（M8-8）— ForkCompleted/TeammateCompleted 事件 → OnBackgroundTask 四参 upsert、
@@ -24,8 +24,8 @@ public sealed class BackgroundTaskEventPumpTests {
         public void OnTimingSummary(string summary) { }
         public void OnDone(TokenUsage? usage, string? modelId, string? stopReason = null) { }
 
-        public void OnBackgroundTask(string kind, string taskId, string description, string state, string? detail = null) {
-            Calls.Add((kind, taskId, description, state));
+        public void OnBackgroundTask(string kind, TaskId taskId, string description, string state, string? detail = null) {
+            Calls.Add((kind, taskId.Value, description, state));
             Details.Add(detail);
         }
     }
@@ -267,7 +267,7 @@ public sealed class BackgroundTaskEventPumpTests {
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null);
         pump.Bind(consumer);
 
-        await pump.StopTaskAsync("fork", "fork-123");
+        await pump.StopTaskAsync("fork", TaskId.From("fork-123"));
 
         forkManager.VerifyAll();
         Assert.Equal([("fork", "fork-123", "", "cancelled")], consumer.Calls);
@@ -284,7 +284,7 @@ public sealed class BackgroundTaskEventPumpTests {
         await using var pump = new BackgroundTaskEventPump(forkManager: null, teammateExecutor: teammateExecutor.Object);
         pump.Bind(consumer);
 
-        await pump.StopTaskAsync("teammate", "teammate-9");
+        await pump.StopTaskAsync("teammate", TaskId.From("teammate-9"));
 
         teammateExecutor.VerifyAll();
         Assert.Equal([("teammate", "teammate-9", "", "cancelled")], consumer.Calls);
@@ -302,7 +302,7 @@ public sealed class BackgroundTaskEventPumpTests {
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor.Object);
         pump.Bind(consumer);
 
-        await pump.StopTaskAsync("fork", "fork-404");
+        await pump.StopTaskAsync("fork", TaskId.From("fork-404"));
 
         Assert.Empty(consumer.Calls);
         teammateExecutor.Verify(m => m.StopTeammateAsync(It.IsAny<TeammateId>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -317,9 +317,9 @@ public sealed class BackgroundTaskEventPumpTests {
         pump.Bind(consumer);
 
         // 未知 kind
-        await pump.StopTaskAsync("warp", "task-1");
+        await pump.StopTaskAsync("warp", TaskId.From("task-1"));
         // kind 对应查询面未注册（teammate 面缺失）
-        await pump.StopTaskAsync("teammate", "teammate-1");
+        await pump.StopTaskAsync("teammate", TaskId.From("teammate-1"));
 
         Assert.Empty(consumer.Calls);
         forkManager.Verify(m => m.CancelForkAsync(It.IsAny<ForkId>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -334,7 +334,7 @@ public sealed class BackgroundTaskEventPumpTests {
             .Verifiable();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null);
 
-        await pump.StopTaskAsync("fork", "fork-7");
+        await pump.StopTaskAsync("fork", TaskId.From("fork-7"));
 
         forkManager.VerifyAll();
     }
@@ -344,12 +344,12 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task StopTask_ShellKind_CancelsRegistryAndPushesCancelled() {
         var registry = new Mock<ISystemActuatorRegistry>();
-        registry.Setup(r => r.CancelTaskAsync("local_bash_1", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        registry.Setup(r => r.CancelTaskAsync(TaskId.From("local_bash_1"), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var consumer = new RecordingConsumer();
         await using var pump = new BackgroundTaskEventPump(null, null, shellRegistry: registry.Object);
         pump.Bind(consumer);
 
-        await pump.StopTaskAsync(BackgroundTaskKinds.Shell, "local_bash_1");
+        await pump.StopTaskAsync(BackgroundTaskKinds.Shell, TaskId.From("local_bash_1"));
 
         Assert.Equal([("shell", "local_bash_1", "", "cancelled")], consumer.Calls);
     }
@@ -362,13 +362,13 @@ public sealed class BackgroundTaskEventPumpTests {
         registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([
                 new SystemActuatorBackgroundTaskInfo {
-                    TaskId = "local_bash_1", Command = "dotnet build", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Running,
+                    TaskId = TaskId.From("local_bash_1"), Command = "dotnet build", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Running,
                     ActiveElapsed = TimeSpan.FromMinutes(3), Suspended = TimeSpan.FromHours(2),
                 },
                 new SystemActuatorBackgroundTaskInfo {
-                    TaskId = "local_bash_3", Command = "npm run dev", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Running,
+                    TaskId = TaskId.From("local_bash_3"), Command = "npm run dev", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Running,
                 },
-                new SystemActuatorBackgroundTaskInfo { TaskId = "local_bash_2", Command = "dotnet test", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Completed },
+                new SystemActuatorBackgroundTaskInfo { TaskId = TaskId.From("local_bash_2"), Command = "dotnet test", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Completed },
             ]);
         var consumer = new RecordingConsumer();
         await using var pump = new BackgroundTaskEventPump(null, null, shellRegistry: registry.Object);
@@ -399,7 +399,7 @@ public sealed class BackgroundTaskEventPumpTests {
             forkManager.Object, teammateExecutor: null,
             waker: waker.Object, mailbox: mailbox, sessionId: "sess-1");
 
-        await pump.StopTaskAsync("fork", "fork-123");
+        await pump.StopTaskAsync("fork", TaskId.From("fork-123"));
 
         waker.Verify(w => w.WakeAsync("sess-1", WakeReason.BackgroundTaskCancelled,
             It.Is<string>(t => t.Contains("background-cancelled") && t.Contains("fork-123")),
@@ -423,7 +423,7 @@ public sealed class BackgroundTaskEventPumpTests {
             forkManager: null, teammateExecutor.Object,
             waker: waker.Object, mailbox: mailbox, sessionId: "sess-1");
 
-        await pump.StopTaskAsync("teammate", "teammate-9");
+        await pump.StopTaskAsync("teammate", TaskId.From("teammate-9"));
 
         Assert.True(mailbox.HasPending("sess-1"), "轮内必须走注入邮箱，否则主代理永远不知道任务被关");
     }
@@ -437,7 +437,7 @@ public sealed class BackgroundTaskEventPumpTests {
         var waker = new Mock<IAgentWaker>();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null, waker: waker.Object);
 
-        await pump.StopTaskAsync("fork", "fork-9");
+        await pump.StopTaskAsync("fork", TaskId.From("fork-9"));
 
         waker.Verify(w => w.WakeAsync(It.IsAny<string>(), It.IsAny<WakeReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -450,7 +450,7 @@ public sealed class BackgroundTaskEventPumpTests {
     public async Task PublishSnapshot_IncludesRunningManagedToolTasks() {
         var toolHost = new Mock<IToolTaskHost>();
         toolHost.Setup(h => h.List(It.IsAny<string?>()))
-            .Returns([ToolSnapshot("tooltask-1", ToolTaskStatus.Running), ToolSnapshot("tooltask-2", ToolTaskStatus.Completed)]);
+            .Returns([ToolSnapshot(TaskId.From("tooltask-1"), ToolTaskStatus.Running), ToolSnapshot(TaskId.From("tooltask-2"), ToolTaskStatus.Completed)]);
         var consumer = new RecordingConsumer();
         await using var pump = new BackgroundTaskEventPump(
             forkManager: null, teammateExecutor: null, sessionId: "sess-1", toolTaskHost: toolHost.Object);
@@ -467,25 +467,25 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task StopTask_ManagedTool_CancelsOnlyRunningTask() {
         var toolHost = new Mock<IToolTaskHost>();
-        toolHost.Setup(h => h.TryGet("tooltask-1")).Returns(ToolSnapshot("tooltask-1", ToolTaskStatus.Running));
-        toolHost.Setup(h => h.TryCancel("tooltask-1")).Returns(true);
-        toolHost.Setup(h => h.TryGet("tooltask-2")).Returns(ToolSnapshot("tooltask-2", ToolTaskStatus.Completed));
+        toolHost.Setup(h => h.TryGet(TaskId.From("tooltask-1"))).Returns(ToolSnapshot(TaskId.From("tooltask-1"), ToolTaskStatus.Running));
+        toolHost.Setup(h => h.TryCancel(TaskId.From("tooltask-1"))).Returns(true);
+        toolHost.Setup(h => h.TryGet(TaskId.From("tooltask-2"))).Returns(ToolSnapshot(TaskId.From("tooltask-2"), ToolTaskStatus.Completed));
         var consumer = new RecordingConsumer();
         await using var pump = new BackgroundTaskEventPump(
             forkManager: null, teammateExecutor: null, toolTaskHost: toolHost.Object);
         pump.Bind(consumer);
 
-        await pump.StopTaskAsync("tool", "tooltask-1");
-        await pump.StopTaskAsync("tool", "tooltask-2");
+        await pump.StopTaskAsync("tool", TaskId.From("tooltask-1"));
+        await pump.StopTaskAsync("tool", TaskId.From("tooltask-2"));
 
-        toolHost.Verify(h => h.TryCancel("tooltask-1"), Times.Once);
-        toolHost.Verify(h => h.TryCancel("tooltask-2"), Times.Never, "已终态的任务没有可取消的东西");
+        toolHost.Verify(h => h.TryCancel(TaskId.From("tooltask-1")), Times.Once);
+        toolHost.Verify(h => h.TryCancel(TaskId.From("tooltask-2")), Times.Never, "已终态的任务没有可取消的东西");
         var call = Assert.Single(consumer.Calls);
         Assert.Equal(("tool", "tooltask-1", "", "cancelled"), call);
     }
 
     /// <summary>构造托管任务快照</summary>
-    private static ToolTaskSnapshot ToolSnapshot(string taskId, ToolTaskStatus status) =>
+    private static ToolTaskSnapshot ToolSnapshot(TaskId taskId, ToolTaskStatus status) =>
         new(taskId, "code_build", "code", "sess-1", DateTimeOffset.UtcNow.AddMinutes(-1),
             status, TimeSpan.FromSeconds(30), Result: null, Error: null);
 

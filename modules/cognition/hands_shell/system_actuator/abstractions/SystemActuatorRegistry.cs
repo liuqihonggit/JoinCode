@@ -17,7 +17,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     private readonly ShellExecutionConfig? _config;
     private readonly SessionToolMap? _toolMap;
     private readonly IAgentWaker? _agentWaker;
-    private ImmutableHamT<string, SystemActuatorBackgroundTaskEntry> _tasks = ImmutableHamT<string, SystemActuatorBackgroundTaskEntry>.Empty;
+    private ImmutableHamT<TaskId, SystemActuatorBackgroundTaskEntry> _tasks = ImmutableHamT<TaskId, SystemActuatorBackgroundTaskEntry>.Empty;
     private int _disposed;
 
     /// <summary>
@@ -184,7 +184,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     }
 
     /// <inheritdoc />
-    public Task<SystemActuatorBackgroundTaskInfo?> GetTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+    public Task<SystemActuatorBackgroundTaskInfo?> GetTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         if (Volatile.Read(ref _tasks).TryGetValue(taskId, out var entry))
             return Task.FromResult<SystemActuatorBackgroundTaskInfo?>(ToInfo(entry));
         return Task.FromResult<SystemActuatorBackgroundTaskInfo?>(null);
@@ -200,14 +200,14 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     }
 
     /// <inheritdoc />
-    public Task<bool> CancelTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+    public Task<bool> CancelTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         if (!Volatile.Read(ref _tasks).TryGetValue(taskId, out var entry)) return Task.FromResult(false);
 
         if (entry.Context is not null && BackgroundTaskStateTransitions.CanCancel(entry.Status)) {
             try { entry.Context.Kill(); } catch (Exception ex) { _logger?.LogDebug(ex, "杀死后台任务进程失败: {TaskId}", taskId); }
             // ADR 0172 观测：显式停止先摘除生命周期条目，避免进程随后退出被误记成"继续等"
             // ADR 0177：停止计数由 MarkExplicitStop 内部记一次，这里不再重复记（旧实现记两次）
-            _toolMap?.MarkExplicitStop(taskId);
+            _toolMap?.MarkExplicitStop(taskId.Value);
         }
 
         entry.Status = TaskExecutionStatus.Cancelled;
@@ -218,7 +218,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     }
 
     /// <inheritdoc />
-    public async Task<SystemActuatorBackgroundTaskInfo> WaitForTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+    public async Task<SystemActuatorBackgroundTaskInfo> WaitForTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         if (!Volatile.Read(ref _tasks).TryGetValue(taskId, out var entry))
             throw new InvalidOperationException($"Background task not found: {taskId}");
 
@@ -230,7 +230,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     }
 
     /// <inheritdoc />
-    public Task<string> GetTaskOutputAsync(string taskId, CancellationToken cancellationToken = default) {
+    public Task<string> GetTaskOutputAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         if (Volatile.Read(ref _tasks).TryGetValue(taskId, out var entry))
             return Task.FromResult(BuildTaskOutput(entry));
         return Task.FromResult(string.Empty);
@@ -324,7 +324,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
             }
         }
 
-        Interlocked.Exchange(ref _tasks, ImmutableHamT<string, SystemActuatorBackgroundTaskEntry>.Empty);
+        Interlocked.Exchange(ref _tasks, ImmutableHamT<TaskId, SystemActuatorBackgroundTaskEntry>.Empty);
     }
 
     #endregion
@@ -351,7 +351,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     private SystemActuatorBackgroundTaskInfo ToInfo(SystemActuatorBackgroundTaskEntry entry) {
         var active = TimeSpan.Zero;
         var suspended = TimeSpan.Zero;
-        if (_toolMap?.Get(entry.TaskId) is { } lifecycle) {
+        if (_toolMap?.Get(entry.TaskId.Value) is { } lifecycle) {
             active = _toolMap.ActiveElapsed(lifecycle);
             var wall = DateTime.UtcNow - lifecycle.StartTime;
             suspended = wall > active ? wall - active : TimeSpan.Zero;
@@ -394,7 +394,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
             """;
 
         // DSG058：完成是事实 —— 带任务键入队；同键的进度/告警断言在入队时就地作废。
-        _notificationQueue?.EnqueueNotice(entry.AgentId, xml, $"task:{entry.TaskId}", NoticeKind.Fact, entry.TaskId);
+        _notificationQueue?.EnqueueNotice(entry.AgentId, xml, $"task:{entry.TaskId}", NoticeKind.Fact, entry.TaskId.Value);
 
         // ADR 0172: 到期交权后会话可能已经没有在途轮次，光入队等于没人看 —— 空闲时直接开轮叫醒主代理
         if (_agentWaker is { } waker && entry.SessionId is { Length: > 0 } sessionId) {
@@ -420,7 +420,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
 
     private class SystemActuatorBackgroundTaskEntry {
         /// <summary>获取任务 ID。</summary>
-        public required string TaskId { get; init; }
+        public required TaskId TaskId { get; init; }
         /// <summary>获取命令文本。</summary>
         public required string Command { get; init; }
         /// <summary>获取或设置工作目录（可为 null）。</summary>

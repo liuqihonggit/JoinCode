@@ -5,7 +5,7 @@ namespace Core.Scheduling.Runtime;
 /// 任务运行时 — 管理运行时任务的创建、依赖、调度、持久化与恢复,基于 DAG 检测循环依赖
 /// </summary>
 public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposable {
-    private readonly ConcurrentDictionary<string, RuntimeTask> _tasks = new();
+    private readonly ConcurrentDictionary<TaskId, RuntimeTask> _tasks = new();
     private readonly ConcurrentDag<string> _dag = new();
     private readonly ILogger<TaskRuntime>? _logger;
     private readonly IClockService _clock;
@@ -61,7 +61,7 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
             _dag.AddNode(new DagNode<string> { Id = taskId, Payload = taskId });
         }
 
-        _tasks[taskId] = task;
+        _tasks[TaskId.From(taskId)] = task;
 
         _logger?.LogInformation(L.T(StringKey.RuntimeCreateTaskLog), taskId, input.Description);
 
@@ -69,11 +69,11 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
     }
 
     /// <inheritdoc/>
-    public Task<OperationResult<RuntimeTask?>> UpdateTaskAsync(string taskId, RuntimeTaskUpdate update, CancellationToken cancellationToken = default) {
+    public Task<OperationResult<RuntimeTask?>> UpdateTaskAsync(TaskId taskId, RuntimeTaskUpdate update, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(update);
 
         if (!_tasks.TryGetValue(taskId, out var task)) {
-            return Task.FromResult(OperationResult<RuntimeTask?>.Fail(L.T(StringKey.RuntimeTaskNotExist, taskId)));
+            return Task.FromResult(OperationResult<RuntimeTask?>.Fail(L.T(StringKey.RuntimeTaskNotExist, taskId.Value)));
         }
 
         if (update.Description is not null) task.Description = update.Description;
@@ -134,40 +134,40 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
     }
 
     /// <inheritdoc/>
-    public Task<OperationResult<RuntimeTask?>> GetTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+    public Task<OperationResult<RuntimeTask?>> GetTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         if (!_tasks.TryGetValue(taskId, out var task)) {
-            return Task.FromResult(OperationResult<RuntimeTask?>.Fail(L.T(StringKey.RuntimeTaskNotExist, taskId)));
+            return Task.FromResult(OperationResult<RuntimeTask?>.Fail(L.T(StringKey.RuntimeTaskNotExist, taskId.Value)));
         }
 
         return Task.FromResult(OperationResult<RuntimeTask?>.Ok(task));
     }
 
     /// <inheritdoc/>
-    public async Task<OperationResult<RuntimeTask?>> SetDependencyAsync(string taskId, string dependsOnTaskId, CancellationToken cancellationToken = default) {
+    public async Task<OperationResult<RuntimeTask?>> SetDependencyAsync(TaskId taskId, TaskId dependsOnTaskId, CancellationToken cancellationToken = default) {
         if (!_tasks.ContainsKey(taskId)) {
-            return OperationResult<RuntimeTask?>.Fail(L.T(StringKey.RuntimeTaskNotExist, taskId));
+            return OperationResult<RuntimeTask?>.Fail(L.T(StringKey.RuntimeTaskNotExist, taskId.Value));
         }
 
         if (!_tasks.ContainsKey(dependsOnTaskId)) {
             return OperationResult<RuntimeTask?>.Fail(L.T(StringKey.DepTaskNotExist, dependsOnTaskId));
         }
 
-        if (await _dag.WouldCreateCycleAsync(dependsOnTaskId, taskId, cancellationToken).ConfigureAwait(false)) {
+        if (await _dag.WouldCreateCycleAsync(dependsOnTaskId.Value, taskId.Value, cancellationToken).ConfigureAwait(false)) {
             return OperationResult<RuntimeTask?>.Fail(L.T(StringKey.CircularDependencyRejected));
         }
 
-        if (!_dag.Nodes.ContainsKey(taskId))
-            await _dag.AddNodeAsync(new DagNode<string> { Id = taskId, Payload = taskId }, cancellationToken).ConfigureAwait(false);
-        if (!_dag.Nodes.ContainsKey(dependsOnTaskId))
-            await _dag.AddNodeAsync(new DagNode<string> { Id = dependsOnTaskId, Payload = dependsOnTaskId }, cancellationToken).ConfigureAwait(false);
+        if (!_dag.Nodes.ContainsKey(taskId.Value))
+            await _dag.AddNodeAsync(new DagNode<string> { Id = taskId.Value, Payload = taskId.Value }, cancellationToken).ConfigureAwait(false);
+        if (!_dag.Nodes.ContainsKey(dependsOnTaskId.Value))
+            await _dag.AddNodeAsync(new DagNode<string> { Id = dependsOnTaskId.Value, Payload = dependsOnTaskId.Value }, cancellationToken).ConfigureAwait(false);
 
-        var edgeResult = await _dag.AddEdgeAsync(new DagEdge { FromId = dependsOnTaskId, ToId = taskId, Label = "DEPENDS_ON" }, cancellationToken).ConfigureAwait(false);
+        var edgeResult = await _dag.AddEdgeAsync(new DagEdge { FromId = dependsOnTaskId.Value, ToId = taskId.Value, Label = "DEPENDS_ON" }, cancellationToken).ConfigureAwait(false);
         if (!edgeResult.Success) {
             return OperationResult<RuntimeTask?>.Fail(L.T(StringKey.DependencyAlreadyExists));
         }
 
         if (_tasks.TryGetValue(taskId, out var task)) {
-            task.Dependencies.Add(dependsOnTaskId);
+            task.Dependencies.Add(dependsOnTaskId.Value);
         }
 
         _logger?.LogDebug(L.T(StringKey.RuntimeSetDepLog), taskId, dependsOnTaskId);
@@ -176,8 +176,8 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
     }
 
     /// <inheritdoc/>
-    public async Task<OperationResult<RuntimeTask?>> RemoveDependencyAsync(string taskId, string dependsOnTaskId, CancellationToken cancellationToken = default) {
-        if (!_dag.TryGetEdge(dependsOnTaskId, taskId, out var edgeToRemove)) {
+    public async Task<OperationResult<RuntimeTask?>> RemoveDependencyAsync(TaskId taskId, TaskId dependsOnTaskId, CancellationToken cancellationToken = default) {
+        if (!_dag.TryGetEdge(dependsOnTaskId.Value, taskId.Value, out var edgeToRemove)) {
             return OperationResult<RuntimeTask?>.Fail(L.T(StringKey.DepNotExist, dependsOnTaskId));
         }
 
@@ -187,14 +187,14 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
         }
 
         if (_tasks.TryGetValue(taskId, out var task)) {
-            task.Dependencies.Remove(dependsOnTaskId);
+            task.Dependencies.Remove(dependsOnTaskId.Value);
         }
 
         return OperationResult<RuntimeTask?>.Ok(task ?? throw new InvalidOperationException($"Task {taskId} not found after TryGetValue succeeded."));
     }
 
     /// <inheritdoc/>
-    public Task<bool> CanExecuteTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+    public Task<bool> CanExecuteTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         if (!_tasks.TryGetValue(taskId, out var task)) {
             return Task.FromResult(false);
         }
@@ -208,7 +208,7 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
         }
 
         foreach (var depId in task.Dependencies) {
-            if (_tasks.TryGetValue(depId, out var depTask)) {
+            if (_tasks.TryGetValue(TaskId.From(depId), out var depTask)) {
                 if (depTask.Status != TaskExecutionStatus.Completed) {
                     return Task.FromResult(false);
                 }
@@ -332,7 +332,7 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
                 task.ErrorMessage = L.T(StringKey.CrashRecoveryMsg);
             }
 
-            _tasks[task.Id] = task;
+            _tasks[TaskId.From(task.Id)] = task;
 
             if (task.Dependencies is { Count: > 0 }) {
                 _dag.AddNode(new DagNode<string> { Id = task.Id, Payload = task.Id });

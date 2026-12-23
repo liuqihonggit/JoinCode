@@ -17,7 +17,7 @@ public sealed record DreamTurn {
 public sealed class DreamTaskState {
     // 基础任务字段
     /// <summary>任务 ID</summary>
-    public required string Id { get; init; }
+    public required TaskId Id { get; init; }
     /// <summary>任务类型（固定为 Dream）</summary>
     public TaskType Type => TaskType.Dream;
     /// <summary>任务状态</summary>

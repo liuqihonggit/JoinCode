@@ -203,7 +203,7 @@ public sealed class TasksCommandTest {
 
         output.Should().Contain("多余参数: extra");
         output.Should().Contain("用法: /tasks kill <id>");
-        taskService.Verify(s => s.StopTaskAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        taskService.Verify(s => s.StopTaskAsync(It.IsAny<TaskId>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public sealed class TasksCommandTest {
     [Fact]
     public async Task Detail_ShowsCanonicalLowercasePriority() {
         var (cmd, context, taskService) = Arrange("detail task-1");
-        taskService.Setup(s => s.GetTaskAsync("task-1", It.IsAny<CancellationToken>()))
+        taskService.Setup(s => s.GetTaskAsync(TaskId.From("task-1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TaskItem {
                 Id = "task-1",
                 Title = "详情任务",

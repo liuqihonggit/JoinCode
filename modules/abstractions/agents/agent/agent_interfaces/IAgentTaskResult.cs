@@ -7,7 +7,7 @@ public interface IAgentTaskResult {
     /// <summary>
     /// 任务唯一标识符
     /// </summary>
-    string TaskId { get; }
+    TaskId TaskId { get; }
 
     /// <summary>
     /// 任务是否成功完成

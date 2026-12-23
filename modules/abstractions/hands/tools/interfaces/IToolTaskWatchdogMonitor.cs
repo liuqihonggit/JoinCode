@@ -9,7 +9,7 @@ namespace JoinCode.Abstractions.Tools;
 /// <param name="Ticket">当前升级票据；未升级或已关单为 null。</param>
 /// <param name="RecoveryNote">自动恢复结果说明；未触发为 null。</param>
 public sealed record ToolTaskWatchdogStatus(
-    string TaskId,
+    TaskId TaskId,
     ToolTaskHealthState Health,
     string RecommendedAction,
     ToolTaskEscalationTicket? Ticket,
@@ -23,7 +23,7 @@ public sealed record ToolTaskWatchdogStatus(
 public interface IToolTaskWatchdogMonitor {
     /// <summary>查询单个任务的看门狗状态；未命中返回 null。</summary>
     /// <param name="taskId">任务句柄。</param>
-    ToolTaskWatchdogStatus? TryGetStatus(string taskId);
+    ToolTaskWatchdogStatus? TryGetStatus(TaskId taskId);
 
     /// <summary>列出看门狗状态；<paramref name="sessionId"/> 非空时只保留该会话的任务。</summary>
     /// <param name="sessionId">会话 id（可选）。</param>
@@ -31,12 +31,12 @@ public interface IToolTaskWatchdogMonitor {
 
     /// <summary>查询升级票据；未升级或已关单返回 null。</summary>
     /// <param name="taskId">任务句柄。</param>
-    ToolTaskEscalationTicket? TryGetTicket(string taskId);
+    ToolTaskEscalationTicket? TryGetTicket(TaskId taskId);
 
     /// <summary>确认升级票据处置动作；票据不在等待确认态或已确认返回 false。</summary>
     /// <param name="taskId">任务句柄。</param>
     /// <param name="action">处置动作（<c>cancel</c> / <c>wait</c> 等）。</param>
-    bool TryConfirmTicket(string taskId, string action);
+    bool TryConfirmTicket(TaskId taskId, string action);
 
     /// <summary>清空指定会话的监控状态（会话翻页/结束清理时调用；不负责取消宿主任务）。</summary>
     /// <param name="sessionId">会话 id。</param>

@@ -349,7 +349,7 @@ public sealed class BridgeServeLoopTests {
             .Verifiable();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null);
         using var stdin = new StringReader(string.Join('\n',
-            WriteRequest(new CliBridge.BridgeRequest.StopTask("fork", "fork-123")),
+            WriteRequest(new CliBridge.BridgeRequest.StopTask("fork", TaskId.From("fork-123"))),
             WriteRequest(new CliBridge.BridgeRequest.Quit())));
         await using var stdout = new StringWriter();
 
@@ -365,7 +365,7 @@ public sealed class BridgeServeLoopTests {
     [Fact]
     public async Task StopTask_WithoutPump_SkipsSilently() {
         using var stdin = new StringReader(string.Join('\n',
-            WriteRequest(new CliBridge.BridgeRequest.StopTask("fork", "fork-404")),
+            WriteRequest(new CliBridge.BridgeRequest.StopTask("fork", TaskId.From("fork-404"))),
             WriteRequest(new CliBridge.BridgeRequest.Quit())));
         await using var stdout = new StringWriter();
 

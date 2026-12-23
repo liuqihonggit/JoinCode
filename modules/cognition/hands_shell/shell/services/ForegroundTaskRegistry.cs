@@ -3,7 +3,7 @@ namespace Services.Shell;
 /// <summary>
 /// 前台任务注册表实现 — 基于 MapRegistry，对齐 TS registerForeground/backgroundAll
 /// </summary>
-public sealed partial class ForegroundTaskRegistry : MapRegistry<string, ISystemActuatorCommandContext>, IForegroundTaskRegistry {
+public sealed partial class ForegroundTaskRegistry : MapRegistry<TaskId, ISystemActuatorCommandContext>, IForegroundTaskRegistry {
 
     /// <summary>
     /// 构造前台任务注册表
@@ -22,14 +22,14 @@ public sealed partial class ForegroundTaskRegistry : MapRegistry<string, ISystem
     }
 
     /// <inheritdoc />
-    public new void Unregister(string taskId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
+    public new void Unregister(TaskId taskId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taskId.Value);
         RemoveCore(taskId);
     }
 
     /// <inheritdoc />
     public IEnumerable<string> BackgroundAll() {
-        var backgrounded = new List<string>();
+        var backgrounded = new List<TaskId>();
 
         foreach (var kvp in EntriesCore) {
             var context = kvp.Value;
@@ -49,7 +49,7 @@ public sealed partial class ForegroundTaskRegistry : MapRegistry<string, ISystem
             RemoveCore(taskId);
         }
 
-        return backgrounded;
+        return backgrounded.Select(id => id.Value);
     }
 
     /// <inheritdoc />

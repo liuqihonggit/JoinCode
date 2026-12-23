@@ -79,7 +79,7 @@ public sealed class TodoServiceTests {
         result.CreatedCount.Should().Be(0);
         result.UpdatedCount.Should().Be(1);
         result.CurrentTodos.Should().ContainSingle(t => t.Content == "Updated" && t.Status == TodoStatusEnumConstants.InProgress);
-        _taskRuntime.Updates.Should().ContainSingle(u => u.TaskId == id);
+        _taskRuntime.Updates.Should().ContainSingle(u => u.TaskId == TaskId.From(id));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class TodoServiceTests {
         result.DeletedCount.Should().Be(1);
         result.CurrentTodos.Should().BeEmpty();
         _taskRuntime.Updates.Should().ContainSingle(u =>
-            u.TaskId == id && u.Update.Status == TaskExecutionStatus.Cancelled);
+            u.TaskId == TaskId.From(id) && u.Update.Status == TaskExecutionStatus.Cancelled);
     }
 
     [Fact]
@@ -283,7 +283,7 @@ public sealed class TodoServiceTests {
         await sut.UpdateTodoAsync("u2", content: "New", status: TodoStatusEnumConstants.InProgress, priority: TodoPriorityEnumConstants.Medium).ConfigureAwait(true);
 
         _taskRuntime.Updates.Should().ContainSingle(u =>
-            u.TaskId == "u2" &&
+            u.TaskId == TaskId.From("u2") &&
             u.Update.Description == "New" &&
             u.Update.Status == TaskExecutionStatus.Running &&
             u.Update.Priority == RuntimeTaskPriority.Next);

@@ -30,14 +30,14 @@ public class ShellToolHandlersDiagnosticTests {
 
     [Fact]
     public void BuildTaskNotFoundDiagnostic_ReturnsCorrectStructure() {
-        var diagnostic = ShellToolHandlers.BuildTaskNotFoundDiagnostic("task-123");
+        var diagnostic = ShellToolHandlers.BuildTaskNotFoundDiagnostic(TaskId.From("task-123"));
         diagnostic.Reason.Should().Be("任务未找到");
         diagnostic.Details.Should().Contain(d => d.Key == "task_id" && d.Value == "task-123");
     }
 
     [Fact]
     public void BuildCancelFailedDiagnostic_ReturnsCorrectStructure() {
-        var diagnostic = ShellToolHandlers.BuildCancelFailedDiagnostic("task-456");
+        var diagnostic = ShellToolHandlers.BuildCancelFailedDiagnostic(TaskId.From("task-456"));
         diagnostic.Reason.Should().Be("取消任务失败");
         diagnostic.Details.Should().Contain(d => d.Key == "task_id" && d.Value == "task-456");
         diagnostic.Suggestions.Should().HaveCount(2);

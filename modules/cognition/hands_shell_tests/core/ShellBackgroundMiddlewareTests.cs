@@ -7,7 +7,7 @@ public sealed class ShellBackgroundMiddlewareTests {
     [Fact]
     public async Task Background_RegistrationSucceeds_DoesNotDisposeContext() {
         var resultTcs = new TaskCompletionSource<SystemActuatorExecutionResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var cmdContext = CreateCommandContext("task-1", resultTcs.Task);
+        var cmdContext = CreateCommandContext(TaskId.From("task-1"), resultTcs.Task);
         var registry = CreateRegistry(cmdContext.Object);
         await using var sut = new ShellBackgroundMiddleware(registry.Object);
 
@@ -20,7 +20,7 @@ public sealed class ShellBackgroundMiddlewareTests {
     [Fact]
     public async Task Background_RegistrationThrows_DisposesContextAndRethrows() {
         var resultTcs = new TaskCompletionSource<SystemActuatorExecutionResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var cmdContext = CreateCommandContext("task-2", resultTcs.Task);
+        var cmdContext = CreateCommandContext(TaskId.From("task-2"), resultTcs.Task);
         var registry = new Mock<ISystemActuatorRegistry>();
         registry.Setup(r => r.RegisterContextAsync(cmdContext.Object, null, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("registry failed"));
@@ -32,12 +32,12 @@ public sealed class ShellBackgroundMiddlewareTests {
         cmdContext.Verify(c => c.DisposeAsync(), Times.Once, "注册失败时必须释放上下文，避免进程/输出收集器泄漏");
     }
 
-    private static Mock<ISystemActuatorCommandContext> CreateCommandContext(string taskId, Task<SystemActuatorExecutionResult> resultTask) {
+    private static Mock<ISystemActuatorCommandContext> CreateCommandContext(TaskId taskId, Task<SystemActuatorExecutionResult> resultTask) {
         var cmdContext = new Mock<ISystemActuatorCommandContext>();
         cmdContext.SetupGet(c => c.TaskId).Returns(taskId);
         cmdContext.SetupGet(c => c.Command).Returns("echo bg");
         cmdContext.SetupGet(c => c.ResultTask).Returns(resultTask);
-        cmdContext.Setup(c => c.Background(It.IsAny<string>())).Returns(true);
+        cmdContext.Setup(c => c.Background(It.IsAny<TaskId>())).Returns(true);
         cmdContext.Setup(c => c.DisposeAsync()).Returns(ValueTask.CompletedTask);
         return cmdContext;
     }

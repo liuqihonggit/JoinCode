@@ -18,8 +18,8 @@ public sealed class BackgroundStatusDigestProviderTests {
     public async Task BuildDigestAsync_ListsOnlyRunningShellTasks_WithTaskIdAndCommand() {
         var registry = new Mock<ISystemActuatorRegistry>();
         registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
-            ShellTask("local_bash_run01", "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-3)),
-            ShellTask("local_bash_done1", "dotnet test", TaskState.Completed, DateTime.UtcNow.AddMinutes(-9)),
+            ShellTask(TaskId.From("local_bash_run01"), "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-3)),
+            ShellTask(TaskId.From("local_bash_done1"), "dotnet test", TaskState.Completed, DateTime.UtcNow.AddMinutes(-9)),
         ]);
         var provider = new BackgroundStatusDigestProvider(shellRegistry: registry.Object);
 
@@ -36,7 +36,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     public async Task BuildDigestAsync_DedupesProcessTableEntryAlreadyInRegistry() {
         var registry = new Mock<ISystemActuatorRegistry>();
         registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
-            ShellTask("local_bash_run01", "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-3)),
+            ShellTask(TaskId.From("local_bash_run01"), "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-3)),
         ]);
         var toolMap = new SessionToolMap();
         toolMap.Register(Lifecycle("bash:dotnet build", pid: 4242, backgroundTaskId: "local_bash_run01"));
@@ -54,8 +54,8 @@ public sealed class BackgroundStatusDigestProviderTests {
     public async Task BuildDigestAsync_IncludesManagedToolTasksAndAgents() {
         var toolTaskHost = new Mock<IToolTaskHost>();
         toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
-            new ToolTaskSnapshot("tooltask-a1", "web_search", "search", null, DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(40), null, null),
-            new ToolTaskSnapshot("tooltask-b2", "code_audit", "code", null, DateTimeOffset.UtcNow, ToolTaskStatus.Completed, TimeSpan.FromMinutes(2), null, null),
+            new ToolTaskSnapshot(TaskId.From("tooltask-a1"), "web_search", "search", null, DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(40), null, null),
+            new ToolTaskSnapshot(TaskId.From("tooltask-b2"), "code_audit", "code", null, DateTimeOffset.UtcNow, ToolTaskStatus.Completed, TimeSpan.FromMinutes(2), null, null),
         ]);
         var agents = new Mock<IAgentLifecycleManager>();
         agents.Setup(a => a.GetRunningAgentsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
@@ -76,7 +76,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     public async Task BuildDigestAsync_ShowsTransientRetryNoteForRunningManagedTask() {
         var toolTaskHost = new Mock<IToolTaskHost>();
         toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
-            new ToolTaskSnapshot("tooltask-r3t4", "gh_run_wait", "github", "session-a", DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(20), null, null) {
+            new ToolTaskSnapshot(TaskId.From("tooltask-r3t4"), "gh_run_wait", "github", "session-a", DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(20), null, null) {
                 Subject = "Run 12345", WaitKey = "gh_run_wait:acme/repo:12345", Attempt = 2,
                 LastRetryError = "Bad Gateway", NextRetryAt = DateTimeOffset.UtcNow.AddSeconds(8),
             },
@@ -94,7 +94,7 @@ public sealed class BackgroundStatusDigestProviderTests {
         var registry = new Mock<ISystemActuatorRegistry>();
         registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
             Enumerable.Range(0, BackgroundStatusDigestProvider.MaxEntries + 2)
-                .Select(i => ShellTask($"local_bash_task{i:00}", $"cmd {i}", TaskState.Running, DateTime.UtcNow.AddMinutes(-i)))
+                .Select(i => ShellTask(TaskId.From($"local_bash_task{i:00}"), $"cmd {i}", TaskState.Running, DateTime.UtcNow.AddMinutes(-i)))
                 .ToList());
         var provider = new BackgroundStatusDigestProvider(shellRegistry: registry.Object);
 
@@ -109,10 +109,10 @@ public sealed class BackgroundStatusDigestProviderTests {
     public async Task BuildDigestAsync_GroupsSameTargetWaitsIntoOneLine() {
         var toolTaskHost = new Mock<IToolTaskHost>();
         toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
-            new ToolTaskSnapshot("tooltask-1a2b", "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-12), ToolTaskStatus.Running, TimeSpan.FromMinutes(12), null, null) {
+            new ToolTaskSnapshot(TaskId.From("tooltask-1a2b"), "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-12), ToolTaskStatus.Running, TimeSpan.FromMinutes(12), null, null) {
                 Subject = "等 CI PR#738", WaitKey = "gh_pr_wait:acme/repo#738",
             },
-            new ToolTaskSnapshot("tooltask-5e6f", "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-3), ToolTaskStatus.Running, TimeSpan.FromMinutes(3), null, null) {
+            new ToolTaskSnapshot(TaskId.From("tooltask-5e6f"), "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-3), ToolTaskStatus.Running, TimeSpan.FromMinutes(3), null, null) {
                 Subject = "等 CI PR#738", WaitKey = "gh_pr_wait:acme/repo#738",
             },
         ]);
@@ -152,10 +152,10 @@ public sealed class BackgroundStatusDigestProviderTests {
     public async Task BuildDigestAsync_BlankWaitKeys_DoNotMergeDistinctTargets() {
         var toolTaskHost = new Mock<IToolTaskHost>();
         toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
-            new ToolTaskSnapshot("tooltask-aaa1", "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-9), ToolTaskStatus.Running, TimeSpan.FromMinutes(9), null, null) {
+            new ToolTaskSnapshot(TaskId.From("tooltask-aaa1"), "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-9), ToolTaskStatus.Running, TimeSpan.FromMinutes(9), null, null) {
                 Subject = "等 CI PR#738", WaitKey = " ",
             },
-            new ToolTaskSnapshot("tooltask-bbb2", "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-4), ToolTaskStatus.Running, TimeSpan.FromMinutes(4), null, null) {
+            new ToolTaskSnapshot(TaskId.From("tooltask-bbb2"), "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-4), ToolTaskStatus.Running, TimeSpan.FromMinutes(4), null, null) {
                 Subject = "等 CI PR#740", WaitKey = "",
             },
         ]);
@@ -172,7 +172,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     [Fact]
     public async Task BuildDigestAsync_FoldsHandlesBeyondGroupCap() {
         var tasks = Enumerable.Range(0, BackgroundStatusDigestProvider.MaxHandlesPerGroup + 2)
-            .Select(i => new ToolTaskSnapshot($"tooltask-h{i:0000}", "gh_pr_wait", "github", null,
+            .Select(i => new ToolTaskSnapshot(TaskId.From($"tooltask-h{i:0000}"), "gh_pr_wait", "github", null,
                 DateTimeOffset.UtcNow.AddMinutes(-i), ToolTaskStatus.Running, TimeSpan.FromMinutes(i), null, null) {
                 Subject = "等 CI PR#738", WaitKey = "gh_pr_wait:acme/repo#738",
             })
@@ -196,7 +196,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     public async Task CheckAwaitHandlesAsync_RejectsNamedHandleThatIsNotRunning() {
         var toolTaskHost = new Mock<IToolTaskHost>();
         toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
-            new ToolTaskSnapshot("tooltask-1a2b", "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-12), ToolTaskStatus.Running, TimeSpan.FromMinutes(12), null, null) {
+            new ToolTaskSnapshot(TaskId.From("tooltask-1a2b"), "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-12), ToolTaskStatus.Running, TimeSpan.FromMinutes(12), null, null) {
                 Subject = "等 CI PR#738", WaitKey = "gh_pr_wait:acme/repo#738",
             },
         ]);
@@ -214,7 +214,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     public async Task CheckAwaitHandlesAsync_MatchesBareBase36HandleFromShellRegistry() {
         var registry = new Mock<ISystemActuatorRegistry>();
         registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
-            ShellTask("bll9azupt", "Start-Sleep -Seconds 120", TaskState.Running, DateTime.UtcNow.AddMinutes(-1)),
+            ShellTask(TaskId.From("bll9azupt"), "Start-Sleep -Seconds 120", TaskState.Running, DateTime.UtcNow.AddMinutes(-1)),
         ]);
         var provider = new BackgroundStatusDigestProvider(shellRegistry: registry.Object);
 
@@ -230,7 +230,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     public async Task CheckAwaitHandlesAsync_WithoutNamedHandle_DoesNotReject() {
         var registry = new Mock<ISystemActuatorRegistry>();
         registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
-            ShellTask("local_bash_run01", "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-3)),
+            ShellTask(TaskId.From("local_bash_run01"), "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-3)),
         ]);
         var provider = new BackgroundStatusDigestProvider(shellRegistry: registry.Object);
 
@@ -360,7 +360,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     public async Task CollectPerceptionAsync_CarriesInspectHintForEachBackgroundSource() {
         var registry = new Mock<ISystemActuatorRegistry>();
         registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
-            ShellTask("local_bash_9c8d", "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-1)),
+            ShellTask(TaskId.From("local_bash_9c8d"), "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-1)),
         ]);
         var toolMap = new SessionToolMap();
         toolMap.Register(Lifecycle("Bash", 5353));
@@ -373,7 +373,7 @@ public sealed class BackgroundStatusDigestProviderTests {
         });
         var toolTaskHost = new Mock<IToolTaskHost>();
         toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
-            new ToolTaskSnapshot("tooltask-a1", "web_search", "search", null, DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(40), null, null),
+            new ToolTaskSnapshot(TaskId.From("tooltask-a1"), "web_search", "search", null, DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(40), null, null),
         ]);
         var agents = new Mock<IAgentLifecycleManager>();
         agents.Setup(a => a.GetRunningAgentsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
@@ -407,7 +407,7 @@ public sealed class BackgroundStatusDigestProviderTests {
 
     /// <summary>构造一条 shell 后台任务信息 — 只填摘要关心的字段。</summary>
     private static SystemActuatorBackgroundTaskInfo ShellTask(
-        string taskId, string command, TaskState status, DateTime createdAt) => new() {
+        TaskId taskId, string command, TaskState status, DateTime createdAt) => new() {
         TaskId = taskId,
         Command = command,
         Status = status,

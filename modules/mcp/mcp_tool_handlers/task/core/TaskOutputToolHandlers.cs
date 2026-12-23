@@ -40,7 +40,7 @@ public partial class TaskOutputToolHandlers {
         var outputType = TaskOutputTypeExtensions.FromValue(output_type ?? "all") ?? TaskOutputType.All;
 
         try {
-            var task = await _taskService.GetTaskAsync(task_id, cancellationToken).ConfigureAwait(false);
+            var task = await _taskService.GetTaskAsync(TaskId.From(task_id), cancellationToken).ConfigureAwait(false);
             if (task == null)
                 return ToolResultBuilder.Error().WithText(L.T(StringKey.TaskNotFound, task_id)).Build();
 

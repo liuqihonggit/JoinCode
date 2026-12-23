@@ -39,7 +39,7 @@ public static class BackgroundEventTexts {
     /// <param name="kind">任务类别（fork / teammate / subagent / shell）</param>
     /// <param name="taskId">任务标识</param>
     /// <returns>注入文本</returns>
-    public static string UserCancelled(string kind, string taskId) =>
+    public static string UserCancelled(string kind, TaskId taskId) =>
         $"""
         <background-cancelled by="user" kind="{kind}" task_id="{taskId}">
         用户已在前台手动关闭该后台任务，它不会再产生结果。
@@ -81,7 +81,7 @@ public static class BackgroundEventTexts {
     /// <param name="attempts">实际尝试次数（含首次；托管瞬态重试或看门狗重启都会递增，&gt;1 时标注 attempts/retried）。</param>
     /// <returns>注入文本。</returns>
     public static string ToolTaskCompleted(
-        string toolName, string taskId, TimeSpan elapsed, string? resultText, bool isError,
+        string toolName, TaskId taskId, TimeSpan elapsed, string? resultText, bool isError,
         string? agentId = null, string? subject = null, int attempts = 1) {
         var retried = attempts > 1;
         var retryAttributes = retried ? $" attempts=\"{attempts}\" retried=\"true\"" : string.Empty;

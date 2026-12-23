@@ -58,7 +58,7 @@ public class CronJitterHelperTests {
         var taskId = "abcd1234";
 
         var baseResult = CronJitterHelper.NextCronRunMs("0 9 * * *", from.ToUnixTimeMilliseconds());
-        var jitteredResult = CronJitterHelper.JitteredNextCronRunMs("0 9 * * *", from.ToUnixTimeMilliseconds(), taskId);
+        var jitteredResult = CronJitterHelper.JitteredNextCronRunMs("0 9 * * *", from.ToUnixTimeMilliseconds(), TaskId.From(taskId));
 
         Assert.NotNull(baseResult);
         Assert.NotNull(jitteredResult);
@@ -72,7 +72,7 @@ public class CronJitterHelperTests {
         var taskId = "abcd1234";
 
         var baseResult = CronJitterHelper.NextCronRunMs("0 9 * * *", from.ToUnixTimeMilliseconds());
-        var jitteredResult = CronJitterHelper.OneShotJitteredNextCronRunMs("0 9 * * *", from.ToUnixTimeMilliseconds(), taskId);
+        var jitteredResult = CronJitterHelper.OneShotJitteredNextCronRunMs("0 9 * * *", from.ToUnixTimeMilliseconds(), TaskId.From(taskId));
 
         Assert.NotNull(baseResult);
         Assert.NotNull(jitteredResult);

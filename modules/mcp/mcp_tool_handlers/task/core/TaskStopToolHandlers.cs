@@ -41,7 +41,7 @@ public partial class TaskStopToolHandlers {
             return ToolResultBuilder.Error().WithText("Missing required parameter: task_id").Build();
 
         try {
-            var taskMatch = await _taskService.GetRunningTaskByIdAsync(id, cancellationToken).ConfigureAwait(false);
+            var taskMatch = await _taskService.GetRunningTaskByIdAsync(TaskId.From(id), cancellationToken).ConfigureAwait(false);
             var agentMatch = await _agentCoordinator.GetRunningAgentByIdAsync(id, cancellationToken).ConfigureAwait(false);
 
             if (taskMatch is null && agentMatch is null)
@@ -53,7 +53,7 @@ public partial class TaskStopToolHandlers {
             if (taskMatch is not null) {
                 taskType = "task";
                 command = taskMatch.Description;
-                await _taskService.StopTaskAsync(id, false, cancellationToken).ConfigureAwait(false);
+                await _taskService.StopTaskAsync(TaskId.From(id), false, cancellationToken).ConfigureAwait(false);
             }
 
             if (agentMatch is not null) {
@@ -66,7 +66,7 @@ public partial class TaskStopToolHandlers {
 
             var output = new TaskStopOutput(
                 Message: $"Successfully stopped task: {id} ({command})",
-                TaskId: id,
+                TaskId: TaskId.From(id),
                 TaskType: taskType ?? "unknown",
                 Command: command
             );
@@ -103,7 +103,7 @@ public partial class TaskStopToolHandlers {
 
         var tasks = ids.Select(async id => {
             try {
-                var taskStopped = await _taskService.StopTaskAsync(id, false, cancellationToken).ConfigureAwait(false);
+                var taskStopped = await _taskService.StopTaskAsync(TaskId.From(id), false, cancellationToken).ConfigureAwait(false);
                 var agentStopped = await _agentCoordinator.StopAgentAsync(id, cancellationToken).ConfigureAwait(false);
                 return (Id: id, Success: taskStopped || agentStopped, Detail: taskStopped || agentStopped ? "stopped" : "not found");
             } catch (Exception ex) when (ex is not OperationCanceledException) {
@@ -188,7 +188,7 @@ public partial class TaskStopToolHandlers {
 
 internal sealed record TaskStopOutput(
     string Message,
-    string TaskId,
+    TaskId TaskId,
     string TaskType,
     string? Command
 );

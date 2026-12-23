@@ -51,7 +51,7 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
                 deletedCount++;
 
                 if (_taskRuntime != null) {
-                    pendingTasks.Add(_taskRuntime.UpdateTaskAsync(todoId, new RuntimeTaskUpdate { Status = TaskExecutionStatus.Cancelled }, cancellationToken));
+                    pendingTasks.Add(_taskRuntime.UpdateTaskAsync(TaskId.From(todoId), new RuntimeTaskUpdate { Status = TaskExecutionStatus.Cancelled }, cancellationToken));
                 }
 
                 continue;
@@ -109,7 +109,7 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
         }
 
         if (_taskRuntime != null) {
-            pendingTasks.Add(_taskRuntime.UpdateTaskAsync(todoId, new RuntimeTaskUpdate {
+            pendingTasks.Add(_taskRuntime.UpdateTaskAsync(TaskId.From(todoId), new RuntimeTaskUpdate {
                 Description = todoInput.Content,
                 Status = MapStatus(todoInput.Status),
                 Priority = MapPriority(todoPriority)
@@ -166,7 +166,7 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
         }
 
         if (_taskRuntime != null) {
-            await _taskRuntime.UpdateTaskAsync(todoId, new RuntimeTaskUpdate {
+            await _taskRuntime.UpdateTaskAsync(TaskId.From(todoId), new RuntimeTaskUpdate {
                 Description = content,
                 Status = status != null ? MapStatus(status) : null,
                 Priority = priority != null ? MapPriority(priority) : null

@@ -62,7 +62,7 @@ public partial class NotificationServiceTests {
         var taskId = "task-123";
         var description = "Test task";
 
-        await _notificationService.NotifyTaskCompletedAsync(taskId, description, true).ConfigureAwait(true);
+        await _notificationService.NotifyTaskCompletedAsync(TaskId.From(taskId), description, true).ConfigureAwait(true);
 
         _loggerMock.Verify(
             x => x.Log(
@@ -81,7 +81,7 @@ public partial class NotificationServiceTests {
         var taskId = "task-123";
         var description = "Test task";
 
-        await _notificationService.NotifyTaskCompletedAsync(taskId, description, false).ConfigureAwait(true);
+        await _notificationService.NotifyTaskCompletedAsync(TaskId.From(taskId), description, false).ConfigureAwait(true);
 
         _loggerMock.Verify(
             x => x.Log(
@@ -167,7 +167,7 @@ public partial class ConsoleNotificationServiceTests {
         var taskId = "task-123";
         var description = "Test task";
 
-        await _consoleNotificationService.NotifyTaskCompletedAsync(taskId, description, true).ConfigureAwait(true);
+        await _consoleNotificationService.NotifyTaskCompletedAsync(TaskId.From(taskId), description, true).ConfigureAwait(true);
 
         _loggerMock.Verify(
             x => x.Log(
@@ -186,7 +186,7 @@ public partial class ConsoleNotificationServiceTests {
         var taskId = "task-123";
         var description = "Test task";
 
-        await _consoleNotificationService.NotifyTaskCompletedAsync(taskId, description, false).ConfigureAwait(true);
+        await _consoleNotificationService.NotifyTaskCompletedAsync(TaskId.From(taskId), description, false).ConfigureAwait(true);
 
         _loggerMock.Verify(
             x => x.Log(

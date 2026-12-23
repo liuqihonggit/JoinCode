@@ -195,15 +195,15 @@ public sealed class TasksCommandTests {
             It.IsAny<CancellationToken>()))
             .ReturnsAsync(OperationResult<TaskItem?>.Ok(null));
 
-        mock.Setup(s => s.GetTaskAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        mock.Setup(s => s.GetTaskAsync(It.IsAny<TaskId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((TaskItem?)null);
 
         // StopTaskAsync 有两个重载: (string, string?, CancellationToken) 和 (string, bool, CancellationToken)
         // TasksCommand 调用第一个(string reason 版本)
-        mock.Setup(s => s.StopTaskAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        mock.Setup(s => s.StopTaskAsync(It.IsAny<TaskId>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(OperationResult<TaskItem?>.Fail(""));
 
-        mock.Setup(s => s.StopTaskAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+        mock.Setup(s => s.StopTaskAsync(It.IsAny<TaskId>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
         return mock.Object;

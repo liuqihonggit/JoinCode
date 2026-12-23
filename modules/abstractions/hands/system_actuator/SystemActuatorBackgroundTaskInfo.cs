@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public sealed record SystemActuatorBackgroundTaskInfo {
     /// <summary>获取后台任务 ID。</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>获取命令字符串。</summary>
     public required string Command { get; init; }
     /// <summary>获取任务执行状态。</summary>

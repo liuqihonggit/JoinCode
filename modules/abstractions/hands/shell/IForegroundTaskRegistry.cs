@@ -13,7 +13,7 @@ public interface IForegroundTaskRegistry : IRegistry {
     /// <summary>
     /// 注销前台任务
     /// </summary>
-    void Unregister(string taskId);
+    void Unregister(TaskId taskId);
 
     /// <summary>
     /// 后台化所有前台任务 — 对齐 TS backgroundAll

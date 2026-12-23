@@ -1,4 +1,4 @@
-﻿namespace Dream.Tests.Commands;
+namespace Dream.Tests.Commands;
 
 /// <summary>
 /// /dream 与 /dream-tasks 命令单元测试
@@ -15,7 +15,7 @@ public sealed class DreamCommandTests {
     public async Task DreamCommand_ExecuteAsync_ForceArgument_OutputsForceMode() {
         var feature = new Mock<IDreamFeature>();
         feature.Setup(f => f.ExecuteAsync(It.Is<DreamRequest>(r => r.Force), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DreamResult.Success("ok", "t1", 1, 0));
+            .ReturnsAsync(DreamResult.Success("ok", TaskId.From("t1"), 1, 0));
         var ctx = new FakeCommandContext { Arguments = ["force"] };
         await using var command = new DreamCommand("Dream", feature.Object);
 
@@ -28,7 +28,7 @@ public sealed class DreamCommandTests {
     public async Task DreamCommand_ExecuteAsync_NoForceArgument_OutputsAutoMode() {
         var feature = new Mock<IDreamFeature>();
         feature.Setup(f => f.ExecuteAsync(It.Is<DreamRequest>(r => !r.Force), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DreamResult.Success("ok", "t1", 1, 0));
+            .ReturnsAsync(DreamResult.Success("ok", TaskId.From("t1"), 1, 0));
         var ctx = new FakeCommandContext();
         await using var command = new DreamCommand("Dream", feature.Object);
 
@@ -67,7 +67,7 @@ public sealed class DreamCommandTests {
     public async Task DreamCommand_ExecuteAsync_SuccessResultWithContent_OutputsSuccessAndDetails() {
         var feature = new Mock<IDreamFeature>();
         feature.Setup(f => f.ExecuteAsync(It.IsAny<DreamRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DreamResult.Success("memory", "t1", 3, 42));
+            .ReturnsAsync(DreamResult.Success("memory", TaskId.From("t1"), 3, 42));
         var ctx = new FakeCommandContext { Arguments = ["force"] };
         await using var command = new DreamCommand("Dream", feature.Object);
 
@@ -84,7 +84,7 @@ public sealed class DreamCommandTests {
     public async Task DreamCommand_ExecuteAsync_EmptySuccessResult_OutputsWarning() {
         var feature = new Mock<IDreamFeature>();
         feature.Setup(f => f.ExecuteAsync(It.IsAny<DreamRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DreamResult.Success(string.Empty, "t1", 1, 0));
+            .ReturnsAsync(DreamResult.Success(string.Empty, TaskId.From("t1"), 1, 0));
         var ctx = new FakeCommandContext();
         await using var command = new DreamCommand("Dream", feature.Object);
 
@@ -139,7 +139,7 @@ public sealed class DreamCommandTests {
     public async Task DreamTasksCommand_ExecuteAsync_List_NoTasks_OutputsNoTasks() {
         var feature = new Mock<IDreamFeature>();
         feature.Setup(f => f.ListTasksAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, DreamTaskState>());
+            .ReturnsAsync(new Dictionary<TaskId, DreamTaskState>());
         var ctx = new FakeCommandContext();
         await using var command = new DreamTasksCommand("Dream", feature.Object);
 
@@ -151,9 +151,9 @@ public sealed class DreamCommandTests {
     [Fact]
     public async Task DreamTasksCommand_ExecuteAsync_List_WithTasks_OutputsTasks() {
         var feature = new Mock<IDreamFeature>();
-        var tasks = new Dictionary<string, DreamTaskState> {
-            ["d12345678"] = new() {
-                Id = "d12345678",
+        var tasks = new Dictionary<TaskId, DreamTaskState> {
+            [TaskId.From("d12345678")] = new() {
+                Id = TaskId.From("d12345678"),
                 Description = "dreaming",
                 StartTime = DateTime.UtcNow,
                 SessionsReviewing = 2,
@@ -162,8 +162,8 @@ public sealed class DreamCommandTests {
                 PriorMtime = 0
             }
         };
-        tasks["d12345678"].FilesTouched.Add("file.md");
-        tasks["d12345678"].Turns.Add(new DreamTurn { Text = "turn text", ToolUseCount = 1 });
+        tasks[TaskId.From("d12345678")].FilesTouched.Add("file.md");
+        tasks[TaskId.From("d12345678")].Turns.Add(new DreamTurn { Text = "turn text", ToolUseCount = 1 });
 
         feature.Setup(f => f.ListTasksAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(tasks);
@@ -182,16 +182,16 @@ public sealed class DreamCommandTests {
     [Fact]
     public async Task DreamTasksCommand_ExecuteAsync_List_LastTurnPreview_Truncated() {
         var feature = new Mock<IDreamFeature>();
-        var tasks = new Dictionary<string, DreamTaskState> {
-            ["d12345678"] = new() {
-                Id = "d12345678",
+        var tasks = new Dictionary<TaskId, DreamTaskState> {
+            [TaskId.From("d12345678")] = new() {
+                Id = TaskId.From("d12345678"),
                 Description = "dreaming",
                 StartTime = DateTime.UtcNow,
                 SessionsReviewing = 1,
                 PriorMtime = 0
             }
         };
-        tasks["d12345678"].Turns.Add(new DreamTurn { Text = new string('x', 100), ToolUseCount = 0 });
+        tasks[TaskId.From("d12345678")].Turns.Add(new DreamTurn { Text = new string('x', 100), ToolUseCount = 0 });
 
         feature.Setup(f => f.ListTasksAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(tasks);
@@ -217,7 +217,7 @@ public sealed class DreamCommandTests {
     [Fact]
     public async Task DreamTasksCommand_ExecuteAsync_KillNonExistentTask_OutputsError() {
         var feature = new Mock<IDreamFeature>();
-        feature.Setup(f => f.GetTaskStatusAsync("missing", It.IsAny<CancellationToken>()))
+        feature.Setup(f => f.GetTaskStatusAsync(TaskId.From("missing"), It.IsAny<CancellationToken>()))
             .ReturnsAsync((DreamTaskState?)null);
         var ctx = new FakeCommandContext { Arguments = ["kill", "missing"] };
         await using var command = new DreamTasksCommand("Dream", feature.Object);
@@ -230,9 +230,9 @@ public sealed class DreamCommandTests {
     [Fact]
     public async Task DreamTasksCommand_ExecuteAsync_KillTerminalTask_OutputsWarning() {
         var feature = new Mock<IDreamFeature>();
-        feature.Setup(f => f.GetTaskStatusAsync("d12345678", It.IsAny<CancellationToken>()))
+        feature.Setup(f => f.GetTaskStatusAsync(TaskId.From("d12345678"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DreamTaskState {
-                Id = "d12345678",
+                Id = TaskId.From("d12345678"),
                 Description = "dreaming",
                 StartTime = DateTime.UtcNow,
                 SessionsReviewing = 1,
@@ -250,9 +250,9 @@ public sealed class DreamCommandTests {
     [Fact]
     public async Task DreamTasksCommand_ExecuteAsync_KillRunningTask_Success() {
         var feature = new Mock<IDreamFeature>();
-        feature.Setup(f => f.GetTaskStatusAsync("d12345678", It.IsAny<CancellationToken>()))
+        feature.Setup(f => f.GetTaskStatusAsync(TaskId.From("d12345678"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DreamTaskState {
-                Id = "d12345678",
+                Id = TaskId.From("d12345678"),
                 Description = "dreaming",
                 StartTime = DateTime.UtcNow,
                 SessionsReviewing = 1,
@@ -264,7 +264,7 @@ public sealed class DreamCommandTests {
 
         await command.ExecuteAsync(ctx).ConfigureAwait(true);
 
-        feature.Verify(f => f.KillTaskAsync("d12345678", It.IsAny<CancellationToken>()), Times.Once);
+        feature.Verify(f => f.KillTaskAsync(TaskId.From("d12345678"), It.IsAny<CancellationToken>()), Times.Once);
         Assert.Contains(ctx.Successes, s => s.Contains("已终止"));
     }
 

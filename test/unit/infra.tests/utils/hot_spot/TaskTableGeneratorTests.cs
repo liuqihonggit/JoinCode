@@ -80,7 +80,7 @@ public sealed class TaskTableGeneratorTests
             MakeEntry("T2", "任务2")
         };
 
-        var result = _sut.UpdateStatus(entries, "T1", "completed");
+        var result = _sut.UpdateStatus(entries, JoinCode.Abstractions.Ids.TaskId.From("T1"), "completed");
 
         result.Should().Contain("completed");
         result.Should().NotContain("| T1 | 任务1 | src/T1.cs | worker |  | 编译通过 |  |  | pending |");

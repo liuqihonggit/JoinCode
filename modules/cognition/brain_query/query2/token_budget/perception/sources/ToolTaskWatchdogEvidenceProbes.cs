@@ -108,7 +108,7 @@ public sealed class ShellTaskEvidenceProbe : IToolTaskWatchdogEvidenceProbe {
             || taskIdElement.GetString() is not { Length: > 0 } shellTaskId)
             return null;
 
-        var task = await _systemActuator.GetTaskAsync(shellTaskId, cancellationToken).ConfigureAwait(false);
+        var task = await _systemActuator.GetTaskAsync(TaskId.From(shellTaskId), cancellationToken).ConfigureAwait(false);
         return task is null
             ? null
             : $"shell={task.Status} active={ToolTaskWatchdogText.Format(task.ActiveElapsed)} exit={task.ExitCode} " +

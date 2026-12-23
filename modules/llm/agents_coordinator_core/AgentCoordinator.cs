@@ -79,7 +79,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     }
 
     private void OnStateChanged(object? sender, AgentStateChangedEventArgs e) {
-        TaskStatusChanged?.Invoke(this, new AgentTaskStatusChangedEventArgs(e.AgentId, e.OldState, e.NewState));
+        TaskStatusChanged?.Invoke(this, new AgentTaskStatusChangedEventArgs(TaskId.From(e.AgentId), e.OldState, e.NewState));
         TeammateChanged?.Invoke(this, new TeammateChangedEventArgs {
             AgentId = e.AgentId,
             OldState = e.OldState.ToAgentStatus(),

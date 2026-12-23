@@ -13,7 +13,7 @@ public sealed class DreamContext : PipelineContextBase {
     /// <summary>会话 ID 集合</summary>
     public IEnumerable<string> SessionIds { get; set; } = [];
     /// <summary>任务 ID</summary>
-    public string? TaskId { get; set; }
+    public TaskId? TaskId { get; set; }
     /// <summary>系统提示词</summary>
     public string? SystemPrompt { get; set; }
     /// <summary>用户提示词</summary>

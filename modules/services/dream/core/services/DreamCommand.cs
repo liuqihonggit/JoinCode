@@ -181,7 +181,7 @@ public sealed partial class DreamTasksCommand : PluginResourceBase, ICommand {
         }
 
         var taskId = context.Arguments[1];
-        var task = await _dreamFeature.GetTaskStatusAsync(taskId, cancellationToken).ConfigureAwait(false);
+        var task = await _dreamFeature.GetTaskStatusAsync(TaskId.From(taskId), cancellationToken).ConfigureAwait(false);
 
         if (task == null) {
             context.OutputError($"任务不存在: {taskId}");
@@ -194,7 +194,7 @@ public sealed partial class DreamTasksCommand : PluginResourceBase, ICommand {
         }
 
         context.Output($"正在终止任务 {taskId}...");
-        await _dreamFeature.KillTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
+        await _dreamFeature.KillTaskAsync(TaskId.From(taskId), cancellationToken).ConfigureAwait(false);
         context.OutputSuccess($"任务 {taskId} 已终止");
     }
 }

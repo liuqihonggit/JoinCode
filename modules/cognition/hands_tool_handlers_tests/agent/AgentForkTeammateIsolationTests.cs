@@ -119,7 +119,7 @@ public sealed class AgentForkTeammateIsolationTests {
         mock.Setup(x => x.ExecuteTeammateAsync(It.IsAny<InProcessTeammateDefinition>(), It.IsAny<CancellationToken>()))
             .Callback<InProcessTeammateDefinition, CancellationToken>((d, _) => capture(d))
             .ReturnsAsync(new AgentTaskResult {
-                TaskId = "test",
+                TaskId = TaskId.From("test"),
                 IsSuccess = true,
                 Output = "",
                 ExecutionTimeMs = 0,

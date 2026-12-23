@@ -61,7 +61,7 @@ public sealed partial class CronSchedulerService : IWorkflowService, IAsyncDispo
                     ServiceMessageType.CronTaskFired.ToValue(),
                     ServiceName,
                     new CronTaskFiredEvent {
-                        TaskId = task.Id,
+                        TaskId = TaskId.From(task.Id),
                         Prompt = task.Prompt,
                         CronExpression = task.CronExpression
                     })).ConfigureAwait(false);
@@ -128,7 +128,7 @@ public sealed partial class CronSchedulerService : IWorkflowService, IAsyncDispo
 /// </summary>
 public sealed record CronTaskFiredEvent {
     /// <summary>任务 ID</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>任务提示词</summary>
     public required string Prompt { get; init; }
     /// <summary>Cron 表达式</summary>

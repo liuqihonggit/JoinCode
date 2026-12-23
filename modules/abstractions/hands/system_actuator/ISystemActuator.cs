@@ -109,7 +109,7 @@ public interface ISystemActuatorCommandContext : ISystemActuatorLifecycle {
     /// <summary>
     /// 任务 ID
     /// </summary>
-    string TaskId { get; }
+    TaskId TaskId { get; }
 
     /// <summary>
     /// 当前状态
@@ -134,7 +134,7 @@ public interface ISystemActuatorCommandContext : ISystemActuatorLifecycle {
     /// <summary>
     /// 将进程转为后台运行 — 不杀进程，只改变状态标记
     /// </summary>
-    bool Background(string taskId);
+    bool Background(TaskId taskId);
 
     /// <summary>
     /// 杀进程 — tree-kill(SIGKILL) 强制终止整个进程树

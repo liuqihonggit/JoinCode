@@ -8,7 +8,7 @@ public sealed class AgentTaskResult : IAgentTaskResult {
     private readonly ConcurrentDictionary<string, JsonElement> _metadata = new();
 
     /// <inheritdoc />
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
 
     /// <inheritdoc />
     public required bool IsSuccess { get; init; }
@@ -55,7 +55,7 @@ public sealed class AgentTaskResult : IAgentTaskResult {
     /// <param name="executionTimeMs">执行耗时</param>
     /// <returns>任务结果</returns>
     public static AgentTaskResult Success(
-        string taskId,
+        TaskId taskId,
         string agentId,
         string output,
         long executionTimeMs) {
@@ -79,7 +79,7 @@ public sealed class AgentTaskResult : IAgentTaskResult {
     /// <param name="executionTimeMs">执行耗时</param>
     /// <returns>任务结果</returns>
     public static AgentTaskResult Failure(
-        string taskId,
+        TaskId taskId,
         string agentId,
         string error,
         long executionTimeMs = 0) {

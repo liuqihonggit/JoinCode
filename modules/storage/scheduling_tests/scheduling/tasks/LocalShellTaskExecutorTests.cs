@@ -23,14 +23,14 @@ public class LocalShellTaskExecutorTests {
             .ReturnsAsync(shellResult);
 
         var definition = new LocalShellTaskDefinition {
-            TaskId = "shell-001",
+            TaskId = TaskId.From("shell-001"),
             Command = "echo hello"
         };
 
         var result = await _executor.ExecuteShellAsync(definition).ConfigureAwait(true);
 
         result.IsSuccess.Should().BeTrue();
-        result.TaskId.Should().Be("shell-001");
+        result.TaskId.Value.Should().Be("shell-001");
         result.AgentId.Should().Be("local-shell");
         result.Output.Should().Be("hello world");
     }
@@ -44,14 +44,14 @@ public class LocalShellTaskExecutorTests {
             .ReturnsAsync(shellResult);
 
         var definition = new LocalShellTaskDefinition {
-            TaskId = "shell-002",
+            TaskId = TaskId.From("shell-002"),
             Command = "bad_cmd"
         };
 
         var result = await _executor.ExecuteShellAsync(definition).ConfigureAwait(true);
 
         result.IsSuccess.Should().BeFalse();
-        result.TaskId.Should().Be("shell-002");
+        result.TaskId.Value.Should().Be("shell-002");
         result.AgentId.Should().Be("local-shell");
         result.Error.Should().Be("command not found");
     }
@@ -72,7 +72,7 @@ public class LocalShellTaskExecutorTests {
             .ReturnsAsync(shellResult);
 
         var definition = new LocalShellTaskDefinition {
-            TaskId = "shell-003",
+            TaskId = TaskId.From("shell-003"),
             Command = "cmd"
         };
 
@@ -92,14 +92,14 @@ public class LocalShellTaskExecutorTests {
             .ReturnsAsync(shellResult);
 
         var definition = new LocalShellTaskDefinition {
-            TaskId = "ps-001",
+            TaskId = TaskId.From("ps-001"),
             Command = "Get-Date"
         };
 
         var result = await _executor.ExecutePowerShellAsync(definition).ConfigureAwait(true);
 
         result.IsSuccess.Should().BeTrue();
-        result.TaskId.Should().Be("ps-001");
+        result.TaskId.Value.Should().Be("ps-001");
         result.AgentId.Should().Be("local-powershell");
         result.Output.Should().Be("PS output");
     }
@@ -113,7 +113,7 @@ public class LocalShellTaskExecutorTests {
             .ReturnsAsync(shellResult);
 
         var definition = new LocalShellTaskDefinition {
-            TaskId = "ps-002",
+            TaskId = TaskId.From("ps-002"),
             Command = "bad_ps"
         };
 
@@ -138,7 +138,7 @@ public class LocalShellTaskExecutorTests {
             .ThrowsAsync(new InvalidOperationException("Service crashed"));
 
         var definition = new LocalShellTaskDefinition {
-            TaskId = "shell-crash",
+            TaskId = TaskId.From("shell-crash"),
             Command = "crash"
         };
 

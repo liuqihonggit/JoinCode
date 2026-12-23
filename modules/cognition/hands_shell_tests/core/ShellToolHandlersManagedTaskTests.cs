@@ -15,7 +15,7 @@ public sealed class ShellToolHandlersManagedTaskTests {
     [Fact]
     public void FormatManagedToolTasksSection_RunningTask_CarriesHandleStatusElapsed() {
         var text = ShellToolHandlers.FormatManagedToolTasksSection([
-            Task("tooltask-abc123def456", "bash", ToolTaskStatus.Running, TimeSpan.FromSeconds(42)),
+            Task(TaskId.From("tooltask-abc123def456"), "bash", ToolTaskStatus.Running, TimeSpan.FromSeconds(42)),
         ]);
 
         text.Should().Contain("Managed tool tasks (1)");
@@ -32,7 +32,7 @@ public sealed class ShellToolHandlersManagedTaskTests {
     [InlineData(ToolTaskStatus.Cancelled, "killed")]
     [InlineData(ToolTaskStatus.Abandoned, "killed")]
     public void FormatManagedToolTasksSection_UsesPanelStatusWords(ToolTaskStatus status, string expected) {
-        ShellToolHandlers.FormatManagedToolTasksSection([Task("tooltask-1", "gh_run_wait", status, TimeSpan.FromSeconds(5))])
+        ShellToolHandlers.FormatManagedToolTasksSection([Task(TaskId.From("tooltask-1"), "gh_run_wait", status, TimeSpan.FromSeconds(5))])
             .Should().Contain(expected);
     }
 
@@ -40,7 +40,7 @@ public sealed class ShellToolHandlersManagedTaskTests {
     [Fact]
     public void FormatManagedToolTasksSection_FailedTask_ShowsError() {
         var text = ShellToolHandlers.FormatManagedToolTasksSection([
-            Task("tooltask-1", "codegen", ToolTaskStatus.Failed, TimeSpan.FromSeconds(3), error: "exit code 1"),
+            Task(TaskId.From("tooltask-1"), "codegen", ToolTaskStatus.Failed, TimeSpan.FromSeconds(3), error: "exit code 1"),
         ]);
 
         text.Should().Contain("failed");
@@ -52,8 +52,8 @@ public sealed class ShellToolHandlersManagedTaskTests {
     public void FormatManagedToolTasksSection_RunningBeforeFinished() {
         var now = DateTimeOffset.UtcNow;
         var text = ShellToolHandlers.FormatManagedToolTasksSection([
-            Task("tooltask-finished", "ls", ToolTaskStatus.Completed, TimeSpan.FromSeconds(1), startedAt: now),
-            Task("tooltask-running", "dotnet", ToolTaskStatus.Running, TimeSpan.FromSeconds(9), startedAt: now.AddSeconds(-30)),
+            Task(TaskId.From("tooltask-finished"), "ls", ToolTaskStatus.Completed, TimeSpan.FromSeconds(1), startedAt: now),
+            Task(TaskId.From("tooltask-running"), "dotnet", ToolTaskStatus.Running, TimeSpan.FromSeconds(9), startedAt: now.AddSeconds(-30)),
         ]);
 
         text.IndexOf("tooltask-running", StringComparison.Ordinal)
@@ -64,7 +64,7 @@ public sealed class ShellToolHandlersManagedTaskTests {
     [Fact]
     public void FormatManagedToolTasksSection_CapsListedTasks() {
         var tasks = Enumerable.Range(0, ShellToolHandlers.MaxManagedTasksListed + 3)
-            .Select(index => Task($"tooltask-{index:D2}", "bash", ToolTaskStatus.Completed, TimeSpan.FromSeconds(1)))
+            .Select(index => Task(TaskId.From($"tooltask-{index:D2}"), "bash", ToolTaskStatus.Completed, TimeSpan.FromSeconds(1)))
             .ToArray();
 
         var text = ShellToolHandlers.FormatManagedToolTasksSection(tasks);
@@ -74,7 +74,7 @@ public sealed class ShellToolHandlersManagedTaskTests {
     }
 
     private static ToolTaskSnapshot Task(
-        string taskId, string toolName, ToolTaskStatus status, TimeSpan elapsed,
+        TaskId taskId, string toolName, ToolTaskStatus status, TimeSpan elapsed,
         string? error = null, DateTimeOffset? startedAt = null) =>
         new(taskId, toolName, "shell", "session-1", startedAt ?? DateTimeOffset.UtcNow, status, elapsed, null, error);
 }

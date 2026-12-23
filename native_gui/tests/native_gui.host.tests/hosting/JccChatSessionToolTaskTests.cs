@@ -18,12 +18,12 @@ public sealed class JccChatSessionToolTaskTests {
         var tasks = await session.GetBackgroundToolTasksAsync();
 
         var task = tasks.Should().ContainSingle().Subject;
-        task.TaskId.Should().Be(mine.TaskId);
+        task.TaskId.Should().Be(mine.TaskId.Value);
         task.ToolName.Should().Be("code_build");
         task.GroupId.Should().Be("code");
         task.State.Should().Be(ToolTaskStatus.Running);
         task.Error.Should().BeNull();
-        tasks.Should().NotContain(t => t.TaskId == other.TaskId, "面板只能显示本会话的任务");
+        tasks.Should().NotContain(t => t.TaskId == other.TaskId.Value, "面板只能显示本会话的任务");
         host.CancelSession("s-1");
         host.CancelSession("s-2");
     }
@@ -50,9 +50,9 @@ public sealed class JccChatSessionToolTaskTests {
         await done.Completion;
         await using var session = NewSession(host, "s-1");
 
-        (await session.StopBackgroundToolTaskAsync(running.TaskId)).Should().BeTrue();
+        (await session.StopBackgroundToolTaskAsync(running.TaskId.Value)).Should().BeTrue();
         host.TryGet(running.TaskId)?.Status.Should().Be(ToolTaskStatus.Cancelled);
-        (await session.StopBackgroundToolTaskAsync(done.TaskId)).Should().BeFalse("已终态的任务没有可停止的东西");
+        (await session.StopBackgroundToolTaskAsync(done.TaskId.Value)).Should().BeFalse("已终态的任务没有可停止的东西");
         (await session.StopBackgroundToolTaskAsync("tooltask-unknown")).Should().BeFalse();
     }
 
@@ -66,7 +66,7 @@ public sealed class JccChatSessionToolTaskTests {
         var foreign = host.Start(new ToolTaskStartOptions("code_build", "code", "s-2"), Never);
         await using var session = NewSession(host, "s-1");
 
-        (await session.StopBackgroundToolTaskAsync(foreign.TaskId)).Should().BeFalse("不能停别的会话的任务");
+        (await session.StopBackgroundToolTaskAsync(foreign.TaskId.Value)).Should().BeFalse("不能停别的会话的任务");
         host.TryGet(foreign.TaskId)?.Status.Should().Be(ToolTaskStatus.Running, "被拒绝的取消不能真的把任务停掉");
         host.CancelSession("s-2");
     }

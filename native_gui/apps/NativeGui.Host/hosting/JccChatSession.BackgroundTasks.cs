@@ -63,7 +63,7 @@ internal sealed partial class JccChatSession {
 
         var tasks = taskHost.List(sessionId)
             .Select(snapshot => new BackgroundToolTaskInfo(
-                snapshot.TaskId,
+                snapshot.TaskId.Value,
                 snapshot.ToolName,
                 snapshot.GroupId,
                 snapshot.Status,
@@ -87,7 +87,7 @@ internal sealed partial class JccChatSession {
             return Task.FromResult(false);
 
         // 已终态的任务没有可停止的东西 —— 先查一次让"停不掉"与"本来就结束了"都返回 false，不再依赖 TryCancel 的副作用。
-        var snapshot = taskHost.TryGet(taskId);
+        var snapshot = taskHost.TryGet(TaskId.From(taskId));
         if (snapshot is null || snapshot.Status != ToolTaskStatus.Running)
             return Task.FromResult(false);
 
@@ -99,7 +99,7 @@ internal sealed partial class JccChatSession {
             return Task.FromResult(false);
         }
 
-        return Task.FromResult(taskHost.TryCancel(taskId));
+        return Task.FromResult(taskHost.TryCancel(TaskId.From(taskId)));
     }
 
     /// <summary>
@@ -163,7 +163,7 @@ internal sealed partial class JccChatSession {
         if (info.BackgroundTaskId is { Length: > 0 } backgroundTaskId
             && _services.GetService<ISystemActuatorRegistry>() is { } registry) {
             // UI 层项目禁 ConfigureAwait(false)（JCC3014）— 该门面在宿主侧异步路径上调用
-            return await registry.CancelTaskAsync(backgroundTaskId, cancellationToken);
+            return await registry.CancelTaskAsync(TaskId.From(backgroundTaskId), cancellationToken);
         }
 
         return toolMap.TryStop(info.Key);
@@ -218,7 +218,7 @@ internal sealed partial class JccChatSession {
         if (string.IsNullOrWhiteSpace(sessionId))
             return;
 
-        var text = JoinCode.Abstractions.Interfaces.BackgroundEventTexts.UserCancelled(kind, taskId);
+        var text = JoinCode.Abstractions.Interfaces.BackgroundEventTexts.UserCancelled(kind, TaskId.From(taskId));
         JoinCode.Abstractions.Interfaces.BackgroundEventMetrics.RecordUserCancelled();
         var mailbox = _services.GetService<ISteerInputMailbox>();
         var waker = _services.GetService<IAgentWaker>();

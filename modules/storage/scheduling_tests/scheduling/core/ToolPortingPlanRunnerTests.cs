@@ -89,7 +89,7 @@ public class ToolPortingPlanRunnerTests {
         var plan = runner.GenerateAssignmentPlan();
         var assignment = plan.Assignments.First();
 
-        assignment.TaskId.Should().NotBeNullOrEmpty();
+        assignment.TaskId.Value.Should().NotBeNullOrEmpty();
         assignment.TaskName.Should().NotBeNullOrEmpty();
         assignment.Description.Should().NotBeNullOrEmpty();
         assignment.RequiredAgents.Should().BeGreaterThan(0);
@@ -379,7 +379,7 @@ public class ToolPortingPlanRunnerTests {
         {
             new()
             {
-                TaskId = "task-001",
+                TaskId = TaskId.From("task-001"),
                 TaskName = "测试任务",
                 Description = "任务描述",
                 RequiredAgents = 2,
@@ -427,7 +427,7 @@ public class ToolPortingPlanRunnerTests {
     [Fact]
     public void TaskAgentAssignment_Properties_ShouldWorkCorrectly() {
         var assignment = new TaskAgentAssignment {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             TaskName = "Agent 调度核心框架",
             Description = "调度器接口、状态管理、生命周期管理、内存快照",
             RequiredAgents = 2,
@@ -437,7 +437,7 @@ public class ToolPortingPlanRunnerTests {
             AgentWorkScopes = new List<string> { "范围1", "范围2" }
         };
 
-        assignment.TaskId.Should().Be("task-001");
+        assignment.TaskId.Value.Should().Be("task-001");
         assignment.TaskName.Should().Be("Agent 调度核心框架");
         assignment.Description.Should().Be("调度器接口、状态管理、生命周期管理、内存快照");
         assignment.RequiredAgents.Should().Be(2);

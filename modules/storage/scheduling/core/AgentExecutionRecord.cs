@@ -8,7 +8,7 @@ public sealed class AgentExecutionRecord {
     /// <summary>
     /// 任务 ID
     /// </summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
 
     /// <summary>
     /// 任务名称

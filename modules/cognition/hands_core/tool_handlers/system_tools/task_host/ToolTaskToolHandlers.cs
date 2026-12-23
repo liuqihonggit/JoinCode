@@ -37,7 +37,7 @@ public sealed class ToolTaskToolHandlers {
         if (string.IsNullOrWhiteSpace(task_id))
             return Error("task_id 不能为空");
 
-        var snapshot = _host.TryGet(task_id);
+        var snapshot = _host.TryGet(TaskId.From(task_id));
         if (snapshot is null)
             return Error($"未知 task_id: {task_id}（可能已被会话收尾清理）");
 
@@ -45,7 +45,7 @@ public sealed class ToolTaskToolHandlers {
             return Describe(snapshot);
 
         if (block ?? false) {
-            var completion = _host.TryGetCompletion(task_id);
+            var completion = _host.TryGetCompletion(TaskId.From(task_id));
             if (completion is null)
                 return Error($"task_id {task_id} 的完成信号不可用");
             var budget = timeout_ms is > 0 ? timeout_ms.Value : DefaultWaitMilliseconds;
@@ -53,11 +53,11 @@ public sealed class ToolTaskToolHandlers {
                 await completion.WaitAsync(TimeSpan.FromMilliseconds(budget), cancellationToken).ConfigureAwait(false);
             } catch (TimeoutException) {
                 // 等待超时不是失败：任务仍在跑，模型可以稍后再查或直接取消。
-                return Running(_host.TryGet(task_id) ?? snapshot, budget);
+                return Running(_host.TryGet(TaskId.From(task_id)) ?? snapshot, budget);
             }
         }
 
-        return Describe(_host.TryGet(task_id) ?? snapshot);
+        return Describe(_host.TryGet(TaskId.From(task_id)) ?? snapshot);
     }
 
     /// <summary>
@@ -74,19 +74,19 @@ public sealed class ToolTaskToolHandlers {
         if (string.IsNullOrWhiteSpace(task_id))
             return Error("task_id 不能为空");
 
-        var snapshot = _host.TryGet(task_id);
+        var snapshot = _host.TryGet(TaskId.From(task_id));
         if (snapshot is null)
             return Error($"未知 task_id: {task_id}（可能已被会话收尾清理）");
         if (snapshot.Status != ToolTaskStatus.Running)
             return Describe(snapshot);
 
-        var completion = _host.TryGetCompletion(task_id);
+        var completion = _host.TryGetCompletion(TaskId.From(task_id));
         if (completion is null)
             return Error($"task_id {task_id} 的完成信号不可用");
 
         // AI 明确选择等待：若该任务正处于升级票据待确认态，确认动作 wait（ADR 0227）。
-        if (_watchdog?.TryGetTicket(task_id) is { State: ToolTaskEscalationState.AwaitingConfirmation })
-            _watchdog.TryConfirmTicket(task_id, "wait");
+        if (_watchdog?.TryGetTicket(TaskId.From(task_id)) is { State: ToolTaskEscalationState.AwaitingConfirmation })
+            _watchdog.TryConfirmTicket(TaskId.From(task_id), "wait");
 
         var pump = pump_ms is > 0 ? pump_ms.Value : DefaultPumpMilliseconds;
         var slice = Math.Max(1, pump);
@@ -94,11 +94,11 @@ public sealed class ToolTaskToolHandlers {
         var winner = await Task.WhenAny(completion, delay).ConfigureAwait(false);
         if (winner == completion) {
             await completion.ConfigureAwait(false);
-            return Describe(_host.TryGet(task_id) ?? snapshot);
+            return Describe(_host.TryGet(TaskId.From(task_id)) ?? snapshot);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return Running(_host.TryGet(task_id) ?? snapshot, slice);
+        return Running(_host.TryGet(TaskId.From(task_id)) ?? snapshot, slice);
     }
 
     /// <summary>
@@ -113,15 +113,15 @@ public sealed class ToolTaskToolHandlers {
         if (string.IsNullOrWhiteSpace(task_id))
             return Task.FromResult(Error("task_id 不能为空"));
 
-        var snapshot = _host.TryGet(task_id);
+        var snapshot = _host.TryGet(TaskId.From(task_id));
         if (snapshot is null)
             return Task.FromResult(Error($"未知 task_id: {task_id}（可能已被会话收尾清理）"));
         if (snapshot.Status != ToolTaskStatus.Running)
             return Task.FromResult(Success($"任务 {task_id} 已是终态（{ToolTaskStatusWords.Panel(snapshot.Status)}），无需取消"));
 
-        var cancelled = _host.TryCancel(task_id);
+        var cancelled = _host.TryCancel(TaskId.From(task_id));
         if (cancelled)
-            _watchdog?.TryConfirmTicket(task_id, "cancel");
+            _watchdog?.TryConfirmTicket(TaskId.From(task_id), "cancel");
         return Task.FromResult(cancelled
             ? Success($"已取消 {task_id}（{snapshot.ToolName}，已运行 {FormatElapsed(snapshot)}）")
             : Error($"取消 {task_id} 失败：任务可能在取消瞬间已结束，请用 tool_task_wait 确认"));
@@ -211,7 +211,7 @@ public sealed class ToolTaskToolHandlers {
     private static string AttemptText(ToolTaskSnapshot snapshot) =>
         snapshot.RetryMaxAttempts > 1 ? $"{snapshot.Attempt}/{snapshot.RetryMaxAttempts}" : snapshot.Attempt.ToString();
 
-    private void AppendWatchdogBrief(StringBuilder text, string taskId) {
+    private void AppendWatchdogBrief(StringBuilder text, TaskId taskId) {
         if (_watchdog?.TryGetStatus(taskId) is not { } status)
             return;
         text.Append("  health=").Append(HealthWord(status.Health));
@@ -227,7 +227,7 @@ public sealed class ToolTaskToolHandlers {
             text.Append("  ").Append(status.RecoveryNote);
     }
 
-    private string WatchdogLine(string taskId) {
+    private string WatchdogLine(TaskId taskId) {
         if (_watchdog?.TryGetStatus(taskId) is not { } status)
             return string.Empty;
         var ticket = status.Ticket is { } t

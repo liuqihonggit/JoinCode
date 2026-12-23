@@ -481,7 +481,7 @@ public sealed class CliSession {
                     var taskId = Guid.NewGuid().ToString("N")[..8];
                     commandOutput.Append($"命令执行超过 5s，已转后台 (任务ID: {taskId})\n");
                     commandOutput.Append("使用 /tasks 查看任务状态\n");
-                    _ = ObserveBackgroundCommandAsync(execTask, originalOut, taskId, commandName);
+                    _ = ObserveBackgroundCommandAsync(execTask, originalOut, TaskId.From(taskId), commandName);
                     result = ChatCommandResult.Continue();
                 } else {
                     result = await execTask.ConfigureAwait(false);
@@ -502,7 +502,7 @@ public sealed class CliSession {
         return (result, commandOutput.ToString());
     }
 
-    private Task ObserveBackgroundCommandAsync(Task execTask, TextWriter originalOut, string taskId, string commandName) =>
+    private Task ObserveBackgroundCommandAsync(Task execTask, TextWriter originalOut, TaskId taskId, string commandName) =>
         execTask.ContinueWith(t => {
             try {
                 originalOut.WriteLine(t.IsFaulted
@@ -518,7 +518,7 @@ public sealed class CliSession {
             }
         }, TaskScheduler.Default);
 
-    private void ReportBackgroundCommandFailure(Exception? failure, string commandName, string taskId) {
+    private void ReportBackgroundCommandFailure(Exception? failure, string commandName, TaskId taskId) {
         var telemetry = _deps.OptionalServices?.Core.ServiceProvider?.GetService<ITelemetryService>();
         telemetry.RecordError(
             "command",
@@ -526,7 +526,7 @@ public sealed class CliSession {
             new Dictionary<string, string> {
                 ["command"] = commandName,
                 ["phase"] = "background",
-                ["task_id"] = taskId,
+                ["task_id"] = taskId.Value,
             });
     }
 

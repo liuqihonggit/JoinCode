@@ -78,10 +78,10 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
         try {
             // 生成新任务ID - HighWaterMarkManager 内部已处理锁
             var newId = await _highWaterMarkManager.IncrementAndGetAsync(cancellationToken).ConfigureAwait(false);
-            var taskId = $"task-{newId:D4}";
+            var taskId = TaskId.From($"task-{newId:D4}");
 
             var task = new TaskItem {
-                Id = taskId,
+                Id = taskId.Value,
                 Title = title,
                 Description = description,
                 Status = TaskState.Pending.ToStateString(),
@@ -96,7 +96,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
 
             await _taskFileWriter.WriteAtomicAsync(filePath, metadata, cancellationToken).ConfigureAwait(false);
 
-            _logger?.LogInformation(L.T(StringKey.CreateTaskLog), taskId, title);
+            _logger?.LogInformation(L.T(StringKey.CreateTaskLog), taskId.Value, title);
 
             return OperationResult<TaskItem?>.Ok(task);
         } catch (Exception ex) {
@@ -158,7 +158,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
     }
 
     /// <inheritdoc />
-    public async Task<TaskItem?> GetTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+    public async Task<TaskItem?> GetTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
         var filePath = _options.GetTaskFilePath(taskId);
@@ -216,7 +216,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
 
     /// <inheritdoc />
     public async Task<OperationResult<TaskItem?>> StopTaskAsync(
-        string taskId,
+        TaskId taskId,
         string? reason,
         CancellationToken cancellationToken = default) {
         return await UpdateTaskAsync(new UpdateTaskRequest { TaskId = taskId, Status = TaskState.Stopped.ToStateString() }, cancellationToken).ConfigureAwait(false);
@@ -224,7 +224,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<TaskDependency>> GetTaskDependenciesAsync(
-        string taskId,
+        TaskId taskId,
         CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
@@ -238,7 +238,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
         var dependencies = metadata.Dependencies
             .Select(depId => new TaskDependency {
                 TaskId = taskId,
-                DependsOnTaskId = depId,
+                DependsOnTaskId = TaskId.From(depId),
                 DependencyType = TaskDependencyType.Blocks
             })
             .ToList();
@@ -248,8 +248,8 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
 
     /// <inheritdoc />
     public async Task<OperationResult<TaskItem?>> SetTaskDependencyAsync(
-        string taskId,
-        string dependsOnTaskId,
+        TaskId taskId,
+        TaskId dependsOnTaskId,
         TaskDependencyType dependencyType = TaskDependencyType.Blocks,
         CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
@@ -274,10 +274,10 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
 
             var updated = latest with {
                 Dependencies = dependencyType == TaskDependencyType.Blocks
-                    ? latest.Dependencies.Concat(new[] { dependsOnTaskId }).ToList()
+                    ? latest.Dependencies.Concat(new[] { dependsOnTaskId.Value }).ToList()
                     : latest.Dependencies,
                 BlockedBy = dependencyType == TaskDependencyType.Blocks
-                    ? latest.BlockedBy.Concat(new[] { dependsOnTaskId }).ToList()
+                    ? latest.BlockedBy.Concat(new[] { dependsOnTaskId.Value }).ToList()
                     : latest.BlockedBy
             };
 
@@ -292,8 +292,8 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
 
     /// <inheritdoc />
     public async Task<OperationResult<TaskItem?>> RemoveTaskDependencyAsync(
-        string taskId,
-        string dependsOnTaskId,
+        TaskId taskId,
+        TaskId dependsOnTaskId,
         CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
@@ -316,8 +316,8 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
             }
 
             var updated = latest with {
-                Dependencies = latest.Dependencies.Where(d => d != dependsOnTaskId).ToList(),
-                BlockedBy = latest.BlockedBy.Where(d => d != dependsOnTaskId).ToList()
+                Dependencies = latest.Dependencies.Where(d => d != dependsOnTaskId.Value).ToList(),
+                BlockedBy = latest.BlockedBy.Where(d => d != dependsOnTaskId.Value).ToList()
             };
 
             await _fileOperationService.WriteFileAsync(filePath, updated.ToJson(), cancellationToken).ConfigureAwait(false);
@@ -330,7 +330,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
     }
 
     /// <inheritdoc />
-    public async Task<bool> CanExecuteTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+    public async Task<bool> CanExecuteTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         var task = await GetTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
         if (task == null) {
             return false;
@@ -350,7 +350,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
 
     /// <inheritdoc />
     public async Task<bool> StopTaskAsync(
-        string taskId,
+        TaskId taskId,
         bool force,
         CancellationToken cancellationToken = default) {
         var result = await UpdateTaskAsync(new UpdateTaskRequest { TaskId = taskId, Status = TaskState.Stopped.ToStateString() }, cancellationToken).ConfigureAwait(false);
@@ -370,7 +370,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
     }
 
     /// <inheritdoc />
-    public async Task<RunningTaskInfo?> GetRunningTaskByIdAsync(string taskId, CancellationToken cancellationToken = default) {
+    public async Task<RunningTaskInfo?> GetRunningTaskByIdAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         var task = await GetTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
         if (task is not null && task.Status == TaskExecutionStatusEnumConstants.Running) {
             return new RunningTaskInfo {
@@ -392,7 +392,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
         // 找到最高ID
         var allTasks = await _taskFileReader.ReadAllAsync(_options.TaskDirectoryPath, cancellationToken).ConfigureAwait(false);
         var maxId = allTasks
-            .Select(t => ParseTaskId(t.Id))
+            .Select(t => ParseTaskId(TaskId.From(t.Id)))
             .DefaultIfEmpty(0)
             .Max();
 
@@ -420,7 +420,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
     /// <summary>
     /// 删除任务
     /// </summary>
-    public async Task<bool> DeleteTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+    public async Task<bool> DeleteTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
         var filePath = _options.GetTaskFilePath(taskId);
@@ -440,13 +440,14 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
     /// <summary>
     /// 从任务ID解析整数值
     /// </summary>
-    private static int ParseTaskId(string taskId) {
+    private static int ParseTaskId(TaskId taskId) {
         // 移除 "task-" 前缀 - 使用 Span 避免 Substring 分配
-        if (taskId.StartsWith("task-", StringComparison.OrdinalIgnoreCase)) {
-            return int.TryParse(taskId.AsSpan(5), out var parsedValue) ? parsedValue : 0;
+        var raw = taskId.Value;
+        if (raw.StartsWith("task-", StringComparison.OrdinalIgnoreCase)) {
+            return int.TryParse(raw.AsSpan(5), out var parsedValue) ? parsedValue : 0;
         }
 
-        if (int.TryParse(taskId, out var value)) {
+        if (int.TryParse(raw, out var value)) {
             return value;
         }
         return 0;

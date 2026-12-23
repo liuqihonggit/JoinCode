@@ -87,7 +87,7 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
         var sessionId = ResolveSessionId();
 
         var definition = new InProcessTeammateDefinition {
-            TaskId = teammateId.Value,
+            TaskId = TaskId.From(teammateId.Value),
             TeammateId = teammateId,
             Task = context.Prompt,
             ParentSessionId = sessionId,

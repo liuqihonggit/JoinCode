@@ -119,7 +119,7 @@ public sealed class AppStateSelectorsTests : IDisposable {
 
     [Fact]
     public void SelectTask_ExistingTask_ReturnsTask() {
-        var selector = _selectors.SelectTask("task-1");
+        var selector = _selectors.SelectTask(TaskId.From("task-1"));
 
         selector.CurrentValue.Should().NotBeNull();
         selector.CurrentValue!.Name.Should().Be("Task One");
@@ -127,7 +127,7 @@ public sealed class AppStateSelectorsTests : IDisposable {
 
     [Fact]
     public void SelectTask_NonExistingTask_ReturnsNull() {
-        var selector = _selectors.SelectTask("missing-task");
+        var selector = _selectors.SelectTask(TaskId.From("missing-task"));
 
         selector.CurrentValue.Should().BeNull();
     }
@@ -137,7 +137,7 @@ public sealed class AppStateSelectorsTests : IDisposable {
         var selector = _selectors.SelectRunningTasks();
 
         selector.CurrentValue.Should().HaveCount(1);
-        selector.CurrentValue[0].TaskId.Should().Be("task-1");
+        selector.CurrentValue[0].TaskId.Value.Should().Be("task-1");
     }
 
     [Fact]
@@ -344,9 +344,9 @@ public sealed class AppStateSelectorsTests : IDisposable {
                 ["agent-2"] = new() { AgentId = "agent-2", Name = "Beta", Status = AgentStatus.Idle }
             }),
             Tasks = ImmutableHamT.CreateRange(new Dictionary<string, JoinCode.Abstractions.State.TaskState> {
-                ["task-1"] = new() { TaskId = "task-1", Name = "Task One", Status = TaskExecutionStatus.Running },
-                ["task-2"] = new() { TaskId = "task-2", Name = "Task Two", Status = TaskExecutionStatus.Pending },
-                ["task-3"] = new() { TaskId = "task-3", Name = "Task Three", Status = TaskExecutionStatus.Completed }
+                ["task-1"] = new() { TaskId = TaskId.From("task-1"), Name = "Task One", Status = TaskExecutionStatus.Running },
+                ["task-2"] = new() { TaskId = TaskId.From("task-2"), Name = "Task Two", Status = TaskExecutionStatus.Pending },
+                ["task-3"] = new() { TaskId = TaskId.From("task-3"), Name = "Task Three", Status = TaskExecutionStatus.Completed }
             }),
             Config = new ConfigState {
                 DebugLog = true,

@@ -146,7 +146,7 @@ public sealed class ToolTaskHostTests {
         await handle.Completion;
 
         Assert.False(host.TryCancel(handle.TaskId));
-        Assert.False(host.TryCancel("tooltask-unknown"));
+        Assert.False(host.TryCancel(TaskId.From("tooltask-unknown")));
     }
 
     [Fact]
@@ -291,16 +291,16 @@ public sealed class ToolTaskHostTests {
         await handle.Completion;
 
         Assert.Null(host.TryRestart(handle.TaskId));
-        Assert.Null(host.TryRestart("tooltask-unknown"));
-        Assert.Null(host.TryRestart(" "));
+        Assert.Null(host.TryRestart(TaskId.From("tooltask-unknown")));
+        Assert.Null(host.TryRestart(TaskId.From(" ")));
     }
 
     [Fact]
     public void TryGet_UnknownOrBlankId_ReturnsNull() {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
 
-        Assert.Null(host.TryGet("tooltask-missing"));
-        Assert.Null(host.TryGet("  "));
+        Assert.Null(host.TryGet(TaskId.From("tooltask-missing")));
+        Assert.Null(host.TryGet(TaskId.From("  ")));
     }
 }
 

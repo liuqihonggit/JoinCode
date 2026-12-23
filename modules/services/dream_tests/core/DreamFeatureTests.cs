@@ -1,4 +1,4 @@
-﻿
+
 namespace Dream.Tests;
 
 /// <summary>
@@ -187,7 +187,7 @@ public sealed class DreamFeatureTests {
         Assert.True(result.IsSuccess);
 
         // 验证任务已注册并完成
-        var task = await _taskRegistry.GetTaskStateAsync(result.TaskId!).ConfigureAwait(true);
+        var task = await _taskRegistry.GetTaskStateAsync(result.TaskId!.Value).ConfigureAwait(true);
         Assert.NotNull(task);
         Assert.Equal(DreamTaskStatus.Completed, task.Status);
         Assert.Single(task.Turns);
@@ -205,7 +205,7 @@ public sealed class DreamFeatureTests {
         var result = await _feature.ExecuteAsync(new DreamRequest()).ConfigureAwait(true);
 
         // Act
-        var task = await _feature.GetTaskStatusAsync(result.TaskId!).ConfigureAwait(true);
+        var task = await _feature.GetTaskStatusAsync(result.TaskId!.Value).ConfigureAwait(true);
 
         // Assert
         Assert.NotNull(task);
@@ -215,7 +215,7 @@ public sealed class DreamFeatureTests {
     [Fact]
     public async Task GetTaskStatusAsync_NonExistentTask_ReturnsNull() {
         // Act
-        var task = await _feature.GetTaskStatusAsync("nonexistent").ConfigureAwait(true);
+        var task = await _feature.GetTaskStatusAsync(TaskId.From("nonexistent")).ConfigureAwait(true);
 
         // Assert
         Assert.Null(task);

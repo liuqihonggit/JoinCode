@@ -7,7 +7,7 @@ public sealed record UpdateTaskRequest {
     /// <summary>
     /// 任务ID
     /// </summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
 
     /// <summary>
     /// 新标题（null 表示不更新）

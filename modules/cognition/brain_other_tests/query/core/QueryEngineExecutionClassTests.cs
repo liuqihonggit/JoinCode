@@ -352,7 +352,7 @@ public sealed class QueryEngineExecutionClassTests {
         // 到点之后任务还在托管中继续，最终能拿到结果 —— 这正是"编译 4 分钟不该被 3 分钟预算杀掉"。
         gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "built" }] });
         var taskId = Assert.IsType<string>(fakeHost.LastTaskId);
-        var completion = fakeHost.TryGetCompletion(taskId);
+        var completion = fakeHost.TryGetCompletion(TaskId.From(taskId));
         Assert.NotNull(completion);
         var final = await completion.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("built", final.GetFirstText());
@@ -783,18 +783,18 @@ public sealed class QueryEngineExecutionClassTests {
             if (options.Lifecycle is not null)
                 options.Lifecycle.TryComplete(result, DateTimeOffset.UtcNow);
             _completion = Task.FromResult(result);
-            return new ToolTaskHandle("tooltask-sync", _completion);
+            return new ToolTaskHandle(TaskId.From("tooltask-sync"), _completion);
         }
 
-        public ToolTaskSnapshot? TryGet(string taskId) => null;
+        public ToolTaskSnapshot? TryGet(TaskId taskId) => null;
 
-        public Task<ToolResult>? TryGetCompletion(string taskId) => _completion;
+        public Task<ToolResult>? TryGetCompletion(TaskId taskId) => _completion;
 
         public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) => [];
 
-        public bool TryCancel(string taskId) => false;
+        public bool TryCancel(TaskId taskId) => false;
 
-        public ToolTaskHandle? TryRestart(string taskId) => null;
+        public ToolTaskHandle? TryRestart(TaskId taskId) => null;
 
         public int CancelSession(string sessionId) => 0;
 
@@ -850,40 +850,40 @@ public sealed class QueryEngineExecutionClassTests {
             var completion = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
             _completions[taskId] = completion;
             _snapshots.Add(new ToolTaskSnapshot(
-                taskId, options.ToolName, options.GroupId, options.SessionId,
+                TaskId.From(taskId), options.ToolName, options.GroupId, options.SessionId,
                 DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.Zero, null, null) { WaitKey = options.WaitKey });
             var cts = new CancellationTokenSource();
             _tokens.Add(cts);
-            _ = RunAsync(execute, cts.Token, taskId, completion);
-            return new ToolTaskHandle(taskId, completion.Task);
+            _ = RunAsync(execute, cts.Token, TaskId.From(taskId), completion);
+            return new ToolTaskHandle(TaskId.From(taskId), completion.Task);
         }
 
         private async Task RunAsync(
-            Func<CancellationToken, Task<ToolResult>> execute, CancellationToken token, string taskId, TaskCompletionSource<ToolResult> completion) {
+            Func<CancellationToken, Task<ToolResult>> execute, CancellationToken token, TaskId taskId, TaskCompletionSource<ToolResult> completion) {
             try {
                 completion.TrySetResult(await execute(token));
             } catch (OperationCanceledException) {
-                _cancelled.Add(taskId);
+                _cancelled.Add(taskId.Value);
                 completion.TrySetResult(new ToolResult { IsError = true });
             } catch (Exception ex) {
                 completion.TrySetException(ex);
             }
         }
 
-        public ToolTaskSnapshot? TryGet(string taskId) => null;
+        public ToolTaskSnapshot? TryGet(TaskId taskId) => null;
 
-        public Task<ToolResult>? TryGetCompletion(string taskId) => _completions.TryGetValue(taskId, out var t) ? t.Task : null;
+        public Task<ToolResult>? TryGetCompletion(TaskId taskId) => _completions.TryGetValue(taskId.Value, out var t) ? t.Task : null;
 
         public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) =>
             _snapshots.Where(snapshot => sessionId is null || snapshot.SessionId == sessionId)
                 .Where(snapshot => agentId is null || snapshot.OwnerAgentId == agentId).ToArray();
 
-        public bool TryCancel(string taskId) {
-            _cancelled.Add(taskId);
+        public bool TryCancel(TaskId taskId) {
+            _cancelled.Add(taskId.Value);
             return true;
         }
 
-        public ToolTaskHandle? TryRestart(string taskId) => null;
+        public ToolTaskHandle? TryRestart(TaskId taskId) => null;
 
         public int CancelSession(string sessionId) => 0;
 

@@ -23,8 +23,8 @@ public class TaskServiceEnhancedTests {
 
         // Act
         var result = await _taskService.SetTaskDependencyAsync(
-            task1.Id,
-            task2.Id,
+            TaskId.From(task1.Id),
+            TaskId.From(task2.Id),
             TaskDependencyType.Blocks).ConfigureAwait(true);
 
         // Assert
@@ -39,8 +39,8 @@ public class TaskServiceEnhancedTests {
 
         // Act
         var result = await _taskService.SetTaskDependencyAsync(
-            task.Id,
-            "non-existent-id").ConfigureAwait(true);
+            TaskId.From(task.Id),
+            TaskId.From("non-existent-id")).ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -53,10 +53,10 @@ public class TaskServiceEnhancedTests {
         var task1 = await CreateTestTask("Task 1", "Description 1").ConfigureAwait(true);
         var task2 = await CreateTestTask("Task 2", "Description 2").ConfigureAwait(true);
 
-        await _taskService.SetTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
 
         // Act
-        var result = await _taskService.SetTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
+        var result = await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -71,11 +71,11 @@ public class TaskServiceEnhancedTests {
         var task3 = await CreateTestTask("Task 3", "Description 3").ConfigureAwait(true);
 
         // task1 -> task2 -> task3
-        await _taskService.SetTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
-        await _taskService.SetTaskDependencyAsync(task2.Id, task3.Id).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task2.Id), TaskId.From(task3.Id)).ConfigureAwait(true);
 
         // Act - 尝试创建 task3 -> task1 (循环依赖)
-        var result = await _taskService.SetTaskDependencyAsync(task3.Id, task1.Id).ConfigureAwait(true);
+        var result = await _taskService.SetTaskDependencyAsync(TaskId.From(task3.Id), TaskId.From(task1.Id)).ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -88,7 +88,7 @@ public class TaskServiceEnhancedTests {
         var task = await CreateTestTask("Task 1", "Description 1").ConfigureAwait(true);
 
         // Act
-        var dependencies = await _taskService.GetTaskDependenciesAsync(task.Id).ConfigureAwait(true);
+        var dependencies = await _taskService.GetTaskDependenciesAsync(TaskId.From(task.Id)).ConfigureAwait(true);
 
         // Assert
         dependencies.Should().BeEmpty();
@@ -101,16 +101,16 @@ public class TaskServiceEnhancedTests {
         var task2 = await CreateTestTask("Task 2", "Description 2").ConfigureAwait(true);
         var task3 = await CreateTestTask("Task 3", "Description 3").ConfigureAwait(true);
 
-        await _taskService.SetTaskDependencyAsync(task1.Id, task2.Id, TaskDependencyType.Blocks).ConfigureAwait(true);
-        await _taskService.SetTaskDependencyAsync(task1.Id, task3.Id, TaskDependencyType.Soft).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id), TaskDependencyType.Blocks).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task3.Id), TaskDependencyType.Soft).ConfigureAwait(true);
 
         // Act
-        var dependencies = await _taskService.GetTaskDependenciesAsync(task1.Id).ConfigureAwait(true);
+        var dependencies = await _taskService.GetTaskDependenciesAsync(TaskId.From(task1.Id)).ConfigureAwait(true);
 
         // Assert
         dependencies.Should().HaveCount(2);
-        dependencies.Should().Contain(d => d.DependsOnTaskId == task2.Id && d.DependencyType == TaskDependencyType.Blocks);
-        dependencies.Should().Contain(d => d.DependsOnTaskId == task3.Id && d.DependencyType == TaskDependencyType.Soft);
+        dependencies.Should().Contain(d => d.DependsOnTaskId == TaskId.From(task2.Id) && d.DependencyType == TaskDependencyType.Blocks);
+        dependencies.Should().Contain(d => d.DependsOnTaskId == TaskId.From(task3.Id) && d.DependencyType == TaskDependencyType.Soft);
     }
 
     [Fact]
@@ -119,15 +119,15 @@ public class TaskServiceEnhancedTests {
         var task1 = await CreateTestTask("Task 1", "Description 1").ConfigureAwait(true);
         var task2 = await CreateTestTask("Task 2", "Description 2").ConfigureAwait(true);
 
-        await _taskService.SetTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
 
         // Act
-        var result = await _taskService.RemoveTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
+        var result = await _taskService.RemoveTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeTrue();
 
-        var dependencies = await _taskService.GetTaskDependenciesAsync(task1.Id).ConfigureAwait(true);
+        var dependencies = await _taskService.GetTaskDependenciesAsync(TaskId.From(task1.Id)).ConfigureAwait(true);
         dependencies.Should().BeEmpty();
     }
 
@@ -138,7 +138,7 @@ public class TaskServiceEnhancedTests {
         var task2 = await CreateTestTask("Task 2", "Description 2").ConfigureAwait(true);
 
         // Act
-        var result = await _taskService.RemoveTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
+        var result = await _taskService.RemoveTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -151,7 +151,7 @@ public class TaskServiceEnhancedTests {
         var task = await CreateTestTask("Task 1", "Description 1").ConfigureAwait(true);
 
         // Act
-        var canExecute = await _taskService.CanExecuteTaskAsync(task.Id).ConfigureAwait(true);
+        var canExecute = await _taskService.CanExecuteTaskAsync(TaskId.From(task.Id)).ConfigureAwait(true);
 
         // Assert
         canExecute.Should().BeTrue();
@@ -163,13 +163,13 @@ public class TaskServiceEnhancedTests {
         var task1 = await CreateTestTask("Task 1", "Description 1").ConfigureAwait(true);
         var task2 = await CreateTestTask("Task 2", "Description 2").ConfigureAwait(true);
 
-        await _taskService.SetTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
 
         // 完成依赖任务
-        await _taskService.UpdateTaskAsync(new UpdateTaskRequest { TaskId = task2.Id, Status = "completed" }).ConfigureAwait(true);
+        await _taskService.UpdateTaskAsync(new UpdateTaskRequest { TaskId = TaskId.From(task2.Id), Status = "completed" }).ConfigureAwait(true);
 
         // Act
-        var canExecute = await _taskService.CanExecuteTaskAsync(task1.Id).ConfigureAwait(true);
+        var canExecute = await _taskService.CanExecuteTaskAsync(TaskId.From(task1.Id)).ConfigureAwait(true);
 
         // Assert
         canExecute.Should().BeTrue();
@@ -181,10 +181,10 @@ public class TaskServiceEnhancedTests {
         var task1 = await CreateTestTask("Task 1", "Description 1").ConfigureAwait(true);
         var task2 = await CreateTestTask("Task 2", "Description 2").ConfigureAwait(true);
 
-        await _taskService.SetTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
 
         // Act
-        var canExecute = await _taskService.CanExecuteTaskAsync(task1.Id).ConfigureAwait(true);
+        var canExecute = await _taskService.CanExecuteTaskAsync(TaskId.From(task1.Id)).ConfigureAwait(true);
 
         // Assert
         canExecute.Should().BeFalse();
@@ -193,7 +193,7 @@ public class TaskServiceEnhancedTests {
     [Fact]
     public async Task CanExecuteTaskAsync_WithNonExistentTask_ShouldReturnFalse() {
         // Act
-        var canExecute = await _taskService.CanExecuteTaskAsync("non-existent-id").ConfigureAwait(true);
+        var canExecute = await _taskService.CanExecuteTaskAsync(TaskId.From("non-existent-id")).ConfigureAwait(true);
 
         // Assert
         canExecute.Should().BeFalse();
@@ -203,10 +203,10 @@ public class TaskServiceEnhancedTests {
     public async Task CanExecuteTaskAsync_WithInProgressStatus_ShouldReturnFalse() {
         // Arrange
         var task = await CreateTestTask("Task 1", "Description 1").ConfigureAwait(true);
-        await _taskService.UpdateTaskAsync(new UpdateTaskRequest { TaskId = task.Id, Status = "in_progress" }).ConfigureAwait(true);
+        await _taskService.UpdateTaskAsync(new UpdateTaskRequest { TaskId = TaskId.From(task.Id), Status = "in_progress" }).ConfigureAwait(true);
 
         // Act
-        var canExecute = await _taskService.CanExecuteTaskAsync(task.Id).ConfigureAwait(true);
+        var canExecute = await _taskService.CanExecuteTaskAsync(TaskId.From(task.Id)).ConfigureAwait(true);
 
         // Assert
         canExecute.Should().BeFalse();
@@ -220,10 +220,10 @@ public class TaskServiceEnhancedTests {
         var task3 = await CreateTestTask("Task 3", "Description 3").ConfigureAwait(true);
 
         // Act
-        await _taskService.SetTaskDependencyAsync(task1.Id, task2.Id, TaskDependencyType.Blocks).ConfigureAwait(true);
-        await _taskService.SetTaskDependencyAsync(task1.Id, task3.Id, TaskDependencyType.Soft).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id), TaskDependencyType.Blocks).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task3.Id), TaskDependencyType.Soft).ConfigureAwait(true);
 
-        var dependencies = await _taskService.GetTaskDependenciesAsync(task1.Id).ConfigureAwait(true);
+        var dependencies = await _taskService.GetTaskDependenciesAsync(TaskId.From(task1.Id)).ConfigureAwait(true);
 
         // Assert
         dependencies.Should().HaveCount(2);
@@ -239,10 +239,10 @@ public class TaskServiceEnhancedTests {
         var task2 = await CreateTestTask("Task 2", "Description 2").ConfigureAwait(true);
 
         // Act
-        await _taskService.SetTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
         var after = DateTime.UtcNow.AddSeconds(1);
 
-        var dependencies = await _taskService.GetTaskDependenciesAsync(task1.Id).ConfigureAwait(true);
+        var dependencies = await _taskService.GetTaskDependenciesAsync(TaskId.From(task1.Id)).ConfigureAwait(true);
 
         // Assert
         dependencies.Should().HaveCount(1);
@@ -256,17 +256,17 @@ public class TaskServiceEnhancedTests {
         var task1 = await CreateTestTask("Task 1", "Description 1").ConfigureAwait(true);
         var task2 = await CreateTestTask("Task 2", "Description 2").ConfigureAwait(true);
 
-        await _taskService.SetTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
 
         // 最初不能执行
-        var canExecuteBefore = await _taskService.CanExecuteTaskAsync(task1.Id).ConfigureAwait(true);
+        var canExecuteBefore = await _taskService.CanExecuteTaskAsync(TaskId.From(task1.Id)).ConfigureAwait(true);
         canExecuteBefore.Should().BeFalse();
 
         // Act - 移除依赖
-        await _taskService.RemoveTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
+        await _taskService.RemoveTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
 
         // Assert - 现在可以执行
-        var canExecuteAfter = await _taskService.CanExecuteTaskAsync(task1.Id).ConfigureAwait(true);
+        var canExecuteAfter = await _taskService.CanExecuteTaskAsync(TaskId.From(task1.Id)).ConfigureAwait(true);
         canExecuteAfter.Should().BeTrue();
     }
 
@@ -277,23 +277,23 @@ public class TaskServiceEnhancedTests {
         var task2 = await CreateTestTask("Task 2", "Description 2").ConfigureAwait(true);
         var task3 = await CreateTestTask("Task 3", "Description 3").ConfigureAwait(true);
 
-        await _taskService.SetTaskDependencyAsync(task1.Id, task2.Id).ConfigureAwait(true);
-        await _taskService.SetTaskDependencyAsync(task1.Id, task3.Id).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task2.Id)).ConfigureAwait(true);
+        await _taskService.SetTaskDependencyAsync(TaskId.From(task1.Id), TaskId.From(task3.Id)).ConfigureAwait(true);
 
         // 只完成一个依赖
-        await _taskService.UpdateTaskAsync(new UpdateTaskRequest { TaskId = task2.Id, Status = "completed" }).ConfigureAwait(true);
+        await _taskService.UpdateTaskAsync(new UpdateTaskRequest { TaskId = TaskId.From(task2.Id), Status = "completed" }).ConfigureAwait(true);
 
         // Act
-        var canExecute = await _taskService.CanExecuteTaskAsync(task1.Id).ConfigureAwait(true);
+        var canExecute = await _taskService.CanExecuteTaskAsync(TaskId.From(task1.Id)).ConfigureAwait(true);
 
         // Assert - 还有一个依赖未完成
         canExecute.Should().BeFalse();
 
         // 完成另一个依赖
-        await _taskService.UpdateTaskAsync(new UpdateTaskRequest { TaskId = task3.Id, Status = "completed" }).ConfigureAwait(true);
+        await _taskService.UpdateTaskAsync(new UpdateTaskRequest { TaskId = TaskId.From(task3.Id), Status = "completed" }).ConfigureAwait(true);
 
         // Act again
-        canExecute = await _taskService.CanExecuteTaskAsync(task1.Id).ConfigureAwait(true);
+        canExecute = await _taskService.CanExecuteTaskAsync(TaskId.From(task1.Id)).ConfigureAwait(true);
 
         // Assert - 现在可以执行
         canExecute.Should().BeTrue();

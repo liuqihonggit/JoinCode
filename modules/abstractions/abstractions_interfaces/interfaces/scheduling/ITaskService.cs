@@ -40,26 +40,26 @@ public interface ITaskService : IAsyncDisposable {
     /// 停止任务
     /// </summary>
     Task<OperationResult<TaskItem?>> StopTaskAsync(
-        string taskId,
+        TaskId taskId,
         string? reason,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取任务
     /// </summary>
-    Task<TaskItem?> GetTaskAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<TaskItem?> GetTaskAsync(TaskId taskId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取任务依赖关系
     /// </summary>
-    Task<IReadOnlyList<TaskDependency>> GetTaskDependenciesAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<TaskDependency>> GetTaskDependenciesAsync(TaskId taskId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 设置任务依赖关系
     /// </summary>
     Task<OperationResult<TaskItem?>> SetTaskDependencyAsync(
-        string taskId,
-        string dependsOnTaskId,
+        TaskId taskId,
+        TaskId dependsOnTaskId,
         TaskDependencyType dependencyType = TaskDependencyType.Blocks,
         CancellationToken cancellationToken = default);
 
@@ -67,19 +67,19 @@ public interface ITaskService : IAsyncDisposable {
     /// 移除任务依赖关系
     /// </summary>
     Task<OperationResult<TaskItem?>> RemoveTaskDependencyAsync(
-        string taskId,
-        string dependsOnTaskId,
+        TaskId taskId,
+        TaskId dependsOnTaskId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 检查任务是否可以执行（所有依赖是否满足）
     /// </summary>
-    Task<bool> CanExecuteTaskAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<bool> CanExecuteTaskAsync(TaskId taskId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 停止正在运行的任务
     /// </summary>
-    Task<bool> StopTaskAsync(string taskId, bool force, CancellationToken cancellationToken = default);
+    Task<bool> StopTaskAsync(TaskId taskId, bool force, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取所有正在运行的任务
@@ -92,5 +92,5 @@ public interface ITaskService : IAsyncDisposable {
     /// <param name="taskId">任务 ID</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>运行中的任务信息；不存在或非运行状态返回 null</returns>
-    Task<RunningTaskInfo?> GetRunningTaskByIdAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<RunningTaskInfo?> GetRunningTaskByIdAsync(TaskId taskId, CancellationToken cancellationToken = default);
 }

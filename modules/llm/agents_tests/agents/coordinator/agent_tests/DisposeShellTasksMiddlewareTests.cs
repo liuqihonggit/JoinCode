@@ -46,11 +46,11 @@ public sealed class DisposeShellTasksMiddlewareTests {
 
         public ToolTaskHandle Start(ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute) =>
             throw new NotSupportedException();
-        public ToolTaskSnapshot? TryGet(string taskId) => null;
-        public Task<ToolResult>? TryGetCompletion(string taskId) => null;
+        public ToolTaskSnapshot? TryGet(TaskId taskId) => null;
+        public Task<ToolResult>? TryGetCompletion(TaskId taskId) => null;
         public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) => [];
-        public bool TryCancel(string taskId) => false;
-        public ToolTaskHandle? TryRestart(string taskId) => null;
+        public bool TryCancel(TaskId taskId) => false;
+        public ToolTaskHandle? TryRestart(TaskId taskId) => null;
         public int CancelSession(string sessionId) => 0;
 
         public int CancelByAgent(string agentId) {

@@ -20,9 +20,9 @@ public sealed class DreamTaskRegistryTests {
         var taskId = await _registry.RegisterDreamTaskAsync(request).ConfigureAwait(true);
 
         // Assert
-        Assert.NotNull(taskId);
-        Assert.StartsWith("d", taskId);
-        Assert.Equal(9, taskId.Length);
+        Assert.False(taskId.IsEmpty);
+        Assert.StartsWith("d", taskId.Value);
+        Assert.Equal(9, taskId.Value.Length);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class DreamTaskRegistryTests {
     [Fact]
     public async Task GetTaskState_NonExistentTask_ShouldReturnNull() {
         // Act
-        var task = await _registry.GetTaskStateAsync("nonexistent").ConfigureAwait(true);
+        var task = await _registry.GetTaskStateAsync(TaskId.From("nonexistent")).ConfigureAwait(true);
 
         // Assert
         Assert.Null(task);
@@ -74,7 +74,7 @@ public sealed class DreamTaskRegistryTests {
 
         // Act & Assert
         var exception = await Record.ExceptionAsync(() =>
-            _registry.AddDreamTurnAsync("nonexistent", turn, Array.Empty<string>())).ConfigureAwait(true);
+            _registry.AddDreamTurnAsync(TaskId.From("nonexistent"), turn, Array.Empty<string>())).ConfigureAwait(true);
         Assert.Null(exception);
     }
 

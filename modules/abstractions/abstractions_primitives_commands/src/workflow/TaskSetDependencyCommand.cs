@@ -6,9 +6,9 @@ namespace JoinCode.Abstractions.Commands;
 public sealed record TaskSetDependencyCommand(
     [Required(ErrorMessage = "task_id 不能为空")]
     [StringLength(50, ErrorMessage = "任务ID过长")]
-    string TaskId,
+    TaskId TaskId,
     [Required(ErrorMessage = "depends_on_task_id 不能为空")]
     [StringLength(50, ErrorMessage = "依赖任务ID过长")]
-    string DependsOnTaskId,
+    TaskId DependsOnTaskId,
     [StringLength(20, ErrorMessage = "依赖类型过长")]
     string? DependencyType);

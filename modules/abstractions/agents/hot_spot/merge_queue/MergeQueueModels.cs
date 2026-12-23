@@ -9,7 +9,7 @@ public sealed record MergeQueueItem {
     /// <summary>获取工作树分支。</summary>
     public required string WorktreeBranch { get; init; }
     /// <summary>获取任务标识。</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>获取入队时间。</summary>
     public required DateTimeOffset EnqueuedAt { get; init; }
 }

@@ -60,7 +60,7 @@ public sealed class DreamTaskPersistenceTests : IDisposable {
     [Fact]
     public async Task LoadAsync_NonExistentTask_ShouldReturnNull() {
         // Act
-        var loaded = await _persistence.LoadAsync("nonexistent").ConfigureAwait(true);
+        var loaded = await _persistence.LoadAsync(TaskId.From("nonexistent")).ConfigureAwait(true);
 
         // Assert
         Assert.Null(loaded);
@@ -130,8 +130,8 @@ public sealed class DreamTaskPersistenceTests : IDisposable {
         var remaining = await _persistence.LoadAllAsync().ConfigureAwait(true);
         Assert.Equal(2, remaining.Count);
         // 应该保留最新的2个
-        Assert.Contains(remaining, t => t.Id == "completed3");
-        Assert.Contains(remaining, t => t.Id == "completed4");
+        Assert.Contains(remaining, t => t.Id == TaskId.From("completed3"));
+        Assert.Contains(remaining, t => t.Id == TaskId.From("completed4"));
     }
 
     [Fact]
@@ -150,14 +150,14 @@ public sealed class DreamTaskPersistenceTests : IDisposable {
         // Assert
         var remaining = await _persistence.LoadAllAsync().ConfigureAwait(true);
         Assert.Single(remaining);
-        Assert.Equal("running", remaining[0].Id);
+        Assert.Equal("running", remaining[0].Id.Value);
     }
 
     [Fact]
     public async Task SaveAsync_ShouldPersistAllFields() {
         // Arrange
         var task = new DreamTaskState {
-            Id = "test123",
+            Id = TaskId.From("test123"),
             Description = "test description",
             StartTime = new DateTime(2024, 1, 15, 10, 30, 0, DateTimeKind.Utc),
             EndTime = new DateTime(2024, 1, 15, 10, 35, 0, DateTimeKind.Utc),
@@ -200,25 +200,25 @@ public sealed class DreamTaskPersistenceTests : IDisposable {
     [Trait("Category", "Deterministic")]
     [Fact]
     public async Task LoadAsync_NullTaskId_ThrowsArgumentNullException() {
-        await Assert.ThrowsAsync<ArgumentNullException>(() => _persistence.LoadAsync(null!)).ConfigureAwait(true);
+        await Assert.ThrowsAsync<ArgumentException>(() => _persistence.LoadAsync(default)).ConfigureAwait(true);
     }
 
     [Trait("Category", "Deterministic")]
     [Fact]
     public async Task LoadAsync_EmptyTaskId_ThrowsArgumentException() {
-        await Assert.ThrowsAsync<ArgumentException>(() => _persistence.LoadAsync("")).ConfigureAwait(true);
+        await Assert.ThrowsAsync<ArgumentException>(() => _persistence.LoadAsync(TaskId.From(""))).ConfigureAwait(true);
     }
 
     [Trait("Category", "Deterministic")]
     [Fact]
     public async Task LoadAsync_WhitespaceTaskId_ThrowsArgumentException() {
-        await Assert.ThrowsAsync<ArgumentException>(() => _persistence.LoadAsync("   ")).ConfigureAwait(true);
+        await Assert.ThrowsAsync<ArgumentException>(() => _persistence.LoadAsync(TaskId.From("   "))).ConfigureAwait(true);
     }
 
     [Trait("Category", "Deterministic")]
     [Fact]
     public async Task LoadAsync_DirectoryTraversalTaskId_ThrowsArgumentException() {
-        var ex = await Assert.ThrowsAsync<ArgumentException>(() => _persistence.LoadAsync("../etc")).ConfigureAwait(true);
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => _persistence.LoadAsync(TaskId.From("../etc"))).ConfigureAwait(true);
         Assert.Contains("..", ex.Message);
     }
 
@@ -226,19 +226,19 @@ public sealed class DreamTaskPersistenceTests : IDisposable {
     [Fact]
     public async Task LoadAsync_PathSeparatorInTaskId_ThrowsArgumentException() {
         // '/' 在 Windows + Linux 均为非法文件名字符(跨平台确定性)
-        await Assert.ThrowsAsync<ArgumentException>(() => _persistence.LoadAsync("a/b")).ConfigureAwait(true);
+        await Assert.ThrowsAsync<ArgumentException>(() => _persistence.LoadAsync(TaskId.From("a/b"))).ConfigureAwait(true);
     }
 
     [Trait("Category", "Deterministic")]
     [Fact]
     public async Task DeleteAsync_NullTaskId_ThrowsArgumentNullException() {
-        await Assert.ThrowsAsync<ArgumentNullException>(() => _persistence.DeleteAsync(null!)).ConfigureAwait(true);
+        await Assert.ThrowsAsync<ArgumentException>(() => _persistence.DeleteAsync(default)).ConfigureAwait(true);
     }
 
     [Trait("Category", "Deterministic")]
     [Fact]
     public async Task DeleteAsync_DirectoryTraversalTaskId_ThrowsArgumentException() {
-        await Assert.ThrowsAsync<ArgumentException>(() => _persistence.DeleteAsync("../evil")).ConfigureAwait(true);
+        await Assert.ThrowsAsync<ArgumentException>(() => _persistence.DeleteAsync(TaskId.From("../evil"))).ConfigureAwait(true);
     }
 
     [Trait("Category", "Deterministic")]
@@ -255,7 +255,7 @@ public sealed class DreamTaskPersistenceTests : IDisposable {
     }
 
     private static DreamTaskState CreateTestTask(string? id = null, DateTime? startTime = null) => new() {
-        Id = id ?? TaskIdGenerator.GenerateTaskId(TaskType.Dream),
+        Id = TaskId.From(id ?? TaskIdGenerator.GenerateTaskId(TaskType.Dream)),
         Description = "test",
         StartTime = startTime ?? DateTime.UtcNow,
         SessionsReviewing = 5,

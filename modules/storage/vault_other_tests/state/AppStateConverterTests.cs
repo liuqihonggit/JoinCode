@@ -31,7 +31,7 @@ public sealed class AppStateConverterTests {
         }),
         Tasks = ImmutableHamT.CreateRange(new Dictionary<string, JoinCode.Abstractions.State.TaskState> {
             ["task-1"] = new() {
-                TaskId = "task-1", Name = "Task One", Description = "desc",
+                TaskId = TaskId.From("task-1"), Name = "Task One", Description = "desc",
                 Status = TaskExecutionStatus.Running, AgentId = "agent-1",
                 SubTaskIds = ImmutableList.Create("task-2"),
                 Progress = 50, Result = "ok",
@@ -80,7 +80,7 @@ public sealed class AppStateConverterTests {
         var doc = AppStateConverter.ToDocument(state);
         doc.Tasks.Should().ContainKey("task-1");
         var task = doc.Tasks["task-1"];
-        task.TaskId.Should().Be("task-1");
+        task.TaskId.Value.Should().Be("task-1");
         task.Name.Should().Be("Task One");
         task.Status.Should().Be(TaskExecutionStatus.Running);
         task.Progress.Should().Be(50);

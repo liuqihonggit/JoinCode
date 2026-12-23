@@ -40,7 +40,7 @@ public class InProcessTeammateTaskExecutorTests {
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
-            TaskId = "tm-001",
+            TaskId = TaskId.From("tm-001"),
             TeammateId = TeammateId.From("teammate-1"),
             Task = "Do something"
         };
@@ -48,7 +48,7 @@ public class InProcessTeammateTaskExecutorTests {
         var result = await _executor.ExecuteTeammateAsync(definition).ConfigureAwait(true);
 
         result.IsSuccess.Should().BeTrue();
-        result.TaskId.Should().Be("tm-001");
+        result.TaskId.Value.Should().Be("tm-001");
         result.AgentId.Should().Be("teammate-1");
         result.Output.Should().Be("Task completed successfully");
     }
@@ -76,7 +76,7 @@ public class InProcessTeammateTaskExecutorTests {
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
-            TaskId = "tm-002",
+            TaskId = TaskId.From("tm-002"),
             TeammateId = TeammateId.From("teammate-2"),
             Task = "Fail task"
         };
@@ -116,7 +116,7 @@ public class InProcessTeammateTaskExecutorTests {
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
-            TaskId = "tm-003",
+            TaskId = TaskId.From("tm-003"),
             TeammateId = TeammateId.From("teammate-3"),
             Task = "Task"
         };
@@ -189,7 +189,7 @@ public class InProcessTeammateTaskExecutorTests {
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
-            TaskId = "tm-ct",
+            TaskId = TaskId.From("tm-ct"),
             TeammateId = TeammateId.From("teammate-ct"),
             Task = "Continuous task",
             ContinuousMode = true
@@ -243,7 +243,7 @@ public class InProcessTeammateTaskExecutorTests {
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
-            TaskId = "tm-int",
+            TaskId = TaskId.From("tm-int"),
             TeammateId = TeammateId.From("teammate-int"),
             Task = "Interrupt test",
             ContinuousMode = true
@@ -286,7 +286,7 @@ public class InProcessTeammateTaskExecutorTests {
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
-            TaskId = "tm-snap",
+            TaskId = TaskId.From("tm-snap"),
             TeammateId = TeammateId.From("teammate-snap"),
             Task = "Snapshot task description",
             ContinuousMode = true,
@@ -350,7 +350,7 @@ public class InProcessTeammateTaskExecutorTests {
             worktreeManager: worktreeManagerMock.Object);
 
         var definition = new InProcessTeammateDefinition {
-            TaskId = "tm-wt",
+            TaskId = TaskId.From("tm-wt"),
             TeammateId = TeammateId.From("teammate-wt"),
             Task = "Worktree task",
             IsolationMode = AgentIsolationMode.Worktree
@@ -401,7 +401,7 @@ public class InProcessTeammateTaskExecutorTests {
             worktreeManager: worktreeManagerMock.Object);
 
         var definition = new InProcessTeammateDefinition {
-            TaskId = "tm-deg",
+            TaskId = TaskId.From("tm-deg"),
             TeammateId = TeammateId.From("teammate-deg"),
             Task = "Degrade task",
             IsolationMode = AgentIsolationMode.Worktree

@@ -109,11 +109,11 @@ public class LongRunningTaskRegistryTests {
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var taskId = "task-1";
 
-        var rejected = await registry.ContinueTaskAsync(taskId, 1);
+        var rejected = await registry.ContinueTaskAsync(TaskId.From(taskId), 1);
 
         rejected.State.Should().Be(LongRunningTaskState.InvalidState);
         rejected.Stderr.Should().Contain("仅超时任务可以继续");
-        registry.GetTask(taskId).Should().NotBeNull("被拒绝的续期不得移除运行中任务");
+        registry.GetTask(TaskId.From(taskId)).Should().NotBeNull("被拒绝的续期不得移除运行中任务");
 
         gate.SetResult(Success());
         (await startTask).State.Should().Be(LongRunningTaskState.Completed);
@@ -164,13 +164,13 @@ public class LongRunningTaskRegistryTests {
 
         var startTask = registry.StartTaskAsync(Command, "Bash", null, 1);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        var stopped = registry.StopTaskWithResult("task-1");
+        var stopped = registry.StopTaskWithResult(TaskId.From("task-1"));
         stopped.State.Should().Be(LongRunningTaskState.Stopped);
 
         gate.SetResult(Success());
         var final = await startTask;
         final.State.Should().Be(LongRunningTaskState.Stopped, "Stop 后并发完成的结果必须保持 Stopped");
-        registry.GetTask("task-1").Should().BeNull();
+        registry.GetTask(TaskId.From("task-1")).Should().BeNull();
     }
 
     [Fact]
@@ -182,6 +182,6 @@ public class LongRunningTaskRegistryTests {
         await FluentActions.Awaiting(() => registry.StartTaskAsync(Command, "Bash", null, 1))
             .Should().ThrowAsync<OperationCanceledException>();
 
-        registry.GetTask("task-1").Should().BeNull("取消异常不得留下僵尸任务");
+        registry.GetTask(TaskId.From("task-1")).Should().BeNull("取消异常不得留下僵尸任务");
     }
 }

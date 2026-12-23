@@ -5,7 +5,7 @@ namespace Hands.Tests.Shell;
 /// 默认阻塞、超时返回部分输出且不取消任务、block=false 立即返回当前快照。
 /// </summary>
 public sealed class ShellBackgroundOutputWaitTests {
-    private const string TaskId = "task-1";
+    private static readonly TaskId TaskId = TaskId.From("task-1");
 
     [Fact]
     public void ResolveWaitOptions_NoArguments_DefaultsToBlocking30s() {
@@ -82,7 +82,7 @@ public sealed class ShellBackgroundOutputWaitTests {
         result.Content[0].Text.Should()
             .Contain("<retrieval_status>not_ready</retrieval_status>")
             .And.Contain("line 1");
-        registry.Verify(r => r.WaitForTaskAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+        registry.Verify(r => r.WaitForTaskAsync(It.IsAny<TaskId>(), It.IsAny<CancellationToken>()), Times.Never,
             "block=false 必须立即返回当前快照，不得进入等待");
     }
 
@@ -92,7 +92,7 @@ public sealed class ShellBackgroundOutputWaitTests {
         var info = CreateInfo(TaskExecutionStatus.Running);
         registry.Setup(r => r.GetTaskAsync(TaskId, It.IsAny<CancellationToken>())).ReturnsAsync(info);
         registry.Setup(r => r.WaitForTaskAsync(TaskId, It.IsAny<CancellationToken>()))
-            .Returns(async (string _, CancellationToken ct) => {
+            .Returns(async (TaskId _, CancellationToken ct) => {
                 await Task.Delay(Timeout.Infinite, ct);
                 return info;
             });
@@ -105,7 +105,7 @@ public sealed class ShellBackgroundOutputWaitTests {
             .Contain("<retrieval_status>timeout</retrieval_status>")
             .And.Contain("<status>running</status>")
             .And.Contain("partial line");
-        registry.Verify(r => r.CancelTaskAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+        registry.Verify(r => r.CancelTaskAsync(It.IsAny<TaskId>(), It.IsAny<CancellationToken>()), Times.Never,
             "超时只结束本次等待，必须保留仍在运行的后台任务");
     }
 
@@ -115,7 +115,7 @@ public sealed class ShellBackgroundOutputWaitTests {
         var info = CreateInfo(TaskExecutionStatus.Running);
         registry.Setup(r => r.GetTaskAsync(TaskId, It.IsAny<CancellationToken>())).ReturnsAsync(info);
         registry.Setup(r => r.WaitForTaskAsync(TaskId, It.IsAny<CancellationToken>()))
-            .Returns(async (string _, CancellationToken ct) => {
+            .Returns(async (TaskId _, CancellationToken ct) => {
                 await Task.Delay(Timeout.Infinite, ct);
                 return info;
             });
@@ -130,10 +130,10 @@ public sealed class ShellBackgroundOutputWaitTests {
     [Fact]
     public async Task ReadBackgroundOutputAsync_UnknownTask_ReturnsErrorResult() {
         var registry = new Mock<ISystemActuatorRegistry>();
-        registry.Setup(r => r.GetTaskAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        registry.Setup(r => r.GetTaskAsync(It.IsAny<TaskId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((SystemActuatorBackgroundTaskInfo?)null);
 
-        var result = await ShellToolHandlers.ReadBackgroundOutputAsync(registry.Object, "missing", block: null, timeoutMs: null, CancellationToken.None);
+        var result = await ShellToolHandlers.ReadBackgroundOutputAsync(registry.Object, TaskId.From("missing"), block: null, timeoutMs: null, CancellationToken.None);
 
         result.IsError.Should().BeTrue();
         result.Content[0].Text.Should().Contain("Task not found");

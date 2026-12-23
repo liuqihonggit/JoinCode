@@ -141,7 +141,7 @@ public sealed partial class ToolPortingPlanRunner : ServiceEntity {
         var secondWave = tasks.Where(t => t.Dependencies.Any()).ToList();
 
         var assignments = tasks.Select(t => new TaskAgentAssignment {
-            TaskId = t.Id,
+            TaskId = TaskId.From(t.Id),
             TaskName = t.Name,
             Description = t.Description,
             RequiredAgents = t.RequiredAgents,
@@ -396,7 +396,7 @@ public sealed partial class TaskAssignmentPlan {
 /// </summary>
 public sealed partial class TaskAgentAssignment {
     /// <summary>任务唯一标识</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>任务名称</summary>
     public required string TaskName { get; init; }
     /// <summary>任务描述</summary>

@@ -346,7 +346,7 @@ public sealed partial class AgentServiceImpl {
         IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result, AgentStatus status,
         (long? DurationMs, int? ToolUseCount, int? TokenCount) completion) {
         var notification = new JoinCode.Abstractions.Interfaces.AgentTaskNotification {
-            TaskId = subAgent.ObjectId.UniqueId,
+            TaskId = TaskId.From(subAgent.ObjectId.UniqueId),
             Status = status.ToValue(),
             Description = subAgent.Descriptor.Task,
             ToolUseId = null,

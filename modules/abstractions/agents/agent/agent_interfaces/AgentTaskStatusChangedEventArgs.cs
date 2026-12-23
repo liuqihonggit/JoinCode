@@ -8,7 +8,7 @@ public sealed class AgentTaskStatusChangedEventArgs : EventArgs {
     /// <summary>
     /// 任务 ID
     /// </summary>
-    public string TaskId { get; }
+    public TaskId TaskId { get; }
 
     /// <summary>
     /// 旧状态
@@ -34,7 +34,7 @@ public sealed class AgentTaskStatusChangedEventArgs : EventArgs {
     /// 构造函数
     /// </summary>
     public AgentTaskStatusChangedEventArgs(
-        string taskId,
+        TaskId taskId,
         TaskExecutionStatus oldStatus,
         TaskExecutionStatus newStatus,
         string? message = null) {

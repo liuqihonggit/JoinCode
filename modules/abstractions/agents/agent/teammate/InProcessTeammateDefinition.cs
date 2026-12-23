@@ -5,7 +5,7 @@ namespace Core.Scheduling.Tasks;
 /// </summary>
 public sealed partial class InProcessTeammateDefinition {
     /// <summary>任务唯一标识。</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>teammate 唯一标识。</summary>
     public required TeammateId TeammateId { get; init; }
     /// <summary>任务描述。</summary>

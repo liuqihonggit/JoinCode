@@ -77,4 +77,4 @@ public sealed class ToolTaskEscalationStateMachine {
 /// <param name="ConfirmedAction">已确认的处置动作；未确认为 null。</param>
 /// <param name="RaisedAt">升级发生时间。</param>
 public sealed record ToolTaskEscalationTicket(
-    string TicketId, string TaskId, ToolTaskEscalationState State, string? ConfirmedAction, DateTimeOffset RaisedAt);
+    string TicketId, TaskId TaskId, ToolTaskEscalationState State, string? ConfirmedAction, DateTimeOffset RaisedAt);

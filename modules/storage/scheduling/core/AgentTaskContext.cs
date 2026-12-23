@@ -9,7 +9,7 @@ public sealed class AgentTaskContext : IAgentTaskContext {
     private readonly ConcurrentDictionary<int, StructuredTaskEntry> _structuredTasks = new();
 
     /// <inheritdoc/>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
 
     /// <inheritdoc/>
     public required int AgentIndex { get; init; }
@@ -33,7 +33,7 @@ public sealed class AgentTaskContext : IAgentTaskContext {
     public int Priority { get; init; } = 0;
 
     /// <inheritdoc/>
-    public string? ParentTaskId { get; init; }
+    public TaskId? ParentTaskId { get; init; }
 
     /// <inheritdoc/>
     public Dictionary<string, JsonElement> GetMetadata() => new(_metadata);
@@ -99,7 +99,7 @@ public sealed class AgentTaskContext : IAgentTaskContext {
         string subDescription,
         string subWorkScope) {
         var subContext = new AgentTaskContext {
-            TaskId = subTaskId,
+            TaskId = TaskId.From(subTaskId),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = subWorkScope,

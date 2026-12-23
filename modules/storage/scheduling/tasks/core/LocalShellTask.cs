@@ -29,7 +29,7 @@ public sealed partial class LocalShellTaskDefinition {
     /// <summary>
     /// 任务 ID — 唯一标识本次任务执行
     /// </summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
 
     /// <summary>
     /// 要执行的命令文本

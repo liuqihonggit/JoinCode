@@ -26,7 +26,7 @@ public interface IRemoteAgentTaskExecutor {
     /// </summary>
     /// <param name="taskId">要取消的任务Id</param>
     /// <param name="ct">取消令牌</param>
-    Task CancelRemoteAsync(string taskId, CancellationToken ct = default);
+    Task CancelRemoteAsync(TaskId taskId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -34,7 +34,7 @@ public interface IRemoteAgentTaskExecutor {
 /// </summary>
 public sealed partial class RemoteAgentTaskDefinition {
     /// <summary>任务唯一标识</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>远程端点地址</summary>
     public required string Endpoint { get; init; }
     /// <summary>任务描述</summary>
@@ -125,7 +125,7 @@ public sealed partial class RemoteAgentTaskExecutor : ServiceEntity, IRemoteAgen
     }
 
     /// <inheritdoc/>
-    public async Task CancelRemoteAsync(string taskId, CancellationToken ct = default) {
+    public async Task CancelRemoteAsync(TaskId taskId, CancellationToken ct = default) {
         try {
             await _httpClient.DeleteAsync($"/api/agent/cancel/{taskId}", ct).ConfigureAwait(false);
         } catch (Exception ex) {
@@ -164,7 +164,7 @@ public sealed partial class RemoteAgentTaskExecutor : ServiceEntity, IRemoteAgen
 /// </summary>
 public sealed partial class RemoteAgentExecuteRequest {
     /// <summary>任务唯一标识</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>任务描述</summary>
     public required string TaskDescription { get; init; }
     /// <summary>系统提示词,为空时使用远程端默认值</summary>

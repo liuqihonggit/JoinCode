@@ -38,19 +38,19 @@ public class ExecutionContextTests {
     public async Task TryMarkCompleted_ShouldReturnTrueOnlyOnce() {
         await using var context = new Core.Scheduling.ExecutionContext(new ExecutionOptions { MaxConcurrentTasks = 2 }, CancellationToken.None);
 
-        context.TryMarkCompleted("id-1").Should().BeTrue();
-        context.TryMarkCompleted("id-1").Should().BeFalse();
-        context.IsCompleted("id-1").Should().BeTrue();
+        context.TryMarkCompleted(TaskId.From("id-1")).Should().BeTrue();
+        context.TryMarkCompleted(TaskId.From("id-1")).Should().BeFalse();
+        context.IsCompleted(TaskId.From("id-1")).Should().BeTrue();
     }
 
     [Fact]
     public async Task GetCompletedTaskIds_ShouldReturnSnapshot() {
         await using var context = new Core.Scheduling.ExecutionContext(new ExecutionOptions { MaxConcurrentTasks = 1 }, CancellationToken.None);
 
-        context.TryMarkCompleted("a");
-        context.TryMarkCompleted("b");
+        context.TryMarkCompleted(TaskId.From("a"));
+        context.TryMarkCompleted(TaskId.From("b"));
 
-        context.GetCompletedTaskIds().Should().Contain("a").And.Contain("b");
+        context.GetCompletedTaskIds().Should().Contain(TaskId.From("a")).And.Contain(TaskId.From("b"));
     }
 
     [Fact]

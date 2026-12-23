@@ -241,7 +241,7 @@ public sealed class MailboxNoticeSink : IToolTaskWatchdogNoticeSink {
                 $"{System.Security.SecurityElement.Escape(notice.Text)}</watchdog>",
                 $"watchdog:{notice.Snapshot.TaskId}",
                 NoticeKind.Warning,
-                notice.Snapshot.TaskId);
+                notice.Snapshot.TaskId.Value);
         } else {
             var ticketId = notice.TicketId ?? $"escalation:{notice.Snapshot.TaskId}";
             _mailbox.EnqueueNotice(
@@ -250,7 +250,7 @@ public sealed class MailboxNoticeSink : IToolTaskWatchdogNoticeSink {
                 $"allowed=\"cancel,wait,retry,switch_tool\">{System.Security.SecurityElement.Escape(notice.Text)}</watchdog>",
                 $"watchdog:{notice.Snapshot.TaskId}",
                 NoticeKind.HardLimit,
-                notice.Snapshot.TaskId);
+                notice.Snapshot.TaskId.Value);
         }
         return Task.FromResult(ToolTaskWatchdogSinkOutcome.Handled);
     }

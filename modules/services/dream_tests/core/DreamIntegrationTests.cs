@@ -1,4 +1,4 @@
-﻿
+
 namespace Dream.Tests;
 
 /// <summary>
@@ -48,7 +48,7 @@ public sealed class DreamIntegrationTests {
         Assert.NotNull(result.TaskId);
 
         // 验证任务状态
-        var task = await taskRegistry.GetTaskStateAsync(result.TaskId).ConfigureAwait(true);
+        var task = await taskRegistry.GetTaskStateAsync(result.TaskId!.Value).ConfigureAwait(true);
         Assert.NotNull(task);
         Assert.Equal(DreamTaskStatus.Completed, task.Status);
         Assert.Equal(DreamPhase.Starting, task.Phase);
@@ -59,7 +59,7 @@ public sealed class DreamIntegrationTests {
         // 验证可以通过 Feature 查询到任务
         var tasks = await feature.ListTasksAsync().ConfigureAwait(true);
         Assert.Single(tasks);
-        Assert.Contains(result.TaskId, tasks.Keys);
+        Assert.Contains(result.TaskId!.Value, tasks.Keys);
     }
 
     /// <summary>
@@ -129,7 +129,7 @@ public sealed class DreamIntegrationTests {
         Assert.True(result.IsSuccess);
 
         // 查询
-        var task = await feature.GetTaskStatusAsync(result.TaskId!).ConfigureAwait(true);
+        var task = await feature.GetTaskStatusAsync(result.TaskId!.Value).ConfigureAwait(true);
         Assert.NotNull(task);
         Assert.Equal(DreamTaskStatus.Completed, task.Status);
         Assert.True(task.IsTerminal);
@@ -238,7 +238,7 @@ public sealed class DreamIntegrationTests {
         var result = await feature.ExecuteAsync(new DreamRequest()).ConfigureAwait(true);
 
         // Assert
-        var task = await taskRegistry.GetTaskStateAsync(result.TaskId!).ConfigureAwait(true);
+        var task = await taskRegistry.GetTaskStateAsync(result.TaskId!.Value).ConfigureAwait(true);
         Assert.NotNull(task);
         Assert.True(task.EndTime.HasValue);
         Assert.True(task.StartTime <= task.EndTime.Value);

@@ -26,7 +26,7 @@ public class TaskOutputToolHandlersTests {
 
     [Fact]
     public async Task GetTaskOutputAsync_TaskNotFound_ReturnsError() {
-        _taskService.Setup(x => x.GetTaskAsync("missing", It.IsAny<CancellationToken>()))
+        _taskService.Setup(x => x.GetTaskAsync(TaskId.From("missing"), It.IsAny<CancellationToken>()))
             .ReturnsAsync((TaskItem?)null);
 
         var result = await _handler.GetTaskOutputAsync("missing", cancellationToken: CancellationToken.None).ConfigureAwait(true);
@@ -37,7 +37,7 @@ public class TaskOutputToolHandlersTests {
 
     [Fact]
     public async Task GetTaskOutputAsync_TaskFound_ReturnsSuccess() {
-        _taskService.Setup(x => x.GetTaskAsync("id", It.IsAny<CancellationToken>()))
+        _taskService.Setup(x => x.GetTaskAsync(TaskId.From("id"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TaskItem { Id = "id", Title = "Test", Description = "output", Status = "completed" });
 
         var result = await _handler.GetTaskOutputAsync("id", cancellationToken: CancellationToken.None).ConfigureAwait(true);
@@ -49,7 +49,7 @@ public class TaskOutputToolHandlersTests {
 
     [Fact]
     public async Task GetTaskOutputAsync_ServiceThrows_ReturnsError() {
-        _taskService.Setup(x => x.GetTaskAsync("id", It.IsAny<CancellationToken>()))
+        _taskService.Setup(x => x.GetTaskAsync(TaskId.From("id"), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("boom"));
 
         var result = await _handler.GetTaskOutputAsync("id", cancellationToken: CancellationToken.None).ConfigureAwait(true);

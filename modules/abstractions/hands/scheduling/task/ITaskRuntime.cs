@@ -5,22 +5,22 @@ public interface ITaskRuntime {
     Task<OperationResult<RuntimeTask?>> CreateTaskAsync(RuntimeTaskInput input, CancellationToken cancellationToken = default);
 
     /// <summary>异步更新指定任务。</summary>
-    Task<OperationResult<RuntimeTask?>> UpdateTaskAsync(string taskId, RuntimeTaskUpdate update, CancellationToken cancellationToken = default);
+    Task<OperationResult<RuntimeTask?>> UpdateTaskAsync(TaskId taskId, RuntimeTaskUpdate update, CancellationToken cancellationToken = default);
 
     /// <summary>异步按查询条件列出任务。</summary>
     Task<RuntimeTaskListResult> ListTasksAsync(RuntimeTaskQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>异步获取指定任务。</summary>
-    Task<OperationResult<RuntimeTask?>> GetTaskAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<OperationResult<RuntimeTask?>> GetTaskAsync(TaskId taskId, CancellationToken cancellationToken = default);
 
     /// <summary>异步设置任务依赖关系。</summary>
-    Task<OperationResult<RuntimeTask?>> SetDependencyAsync(string taskId, string dependsOnTaskId, CancellationToken cancellationToken = default);
+    Task<OperationResult<RuntimeTask?>> SetDependencyAsync(TaskId taskId, TaskId dependsOnTaskId, CancellationToken cancellationToken = default);
 
     /// <summary>异步移除任务依赖关系。</summary>
-    Task<OperationResult<RuntimeTask?>> RemoveDependencyAsync(string taskId, string dependsOnTaskId, CancellationToken cancellationToken = default);
+    Task<OperationResult<RuntimeTask?>> RemoveDependencyAsync(TaskId taskId, TaskId dependsOnTaskId, CancellationToken cancellationToken = default);
 
     /// <summary>异步判断指定任务是否可执行。</summary>
-    Task<bool> CanExecuteTaskAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<bool> CanExecuteTaskAsync(TaskId taskId, CancellationToken cancellationToken = default);
 
     /// <summary>异步出队所有就绪任务。</summary>
     Task<IReadOnlyList<RuntimeTask>> DequeueReadyTasksAsync(CancellationToken cancellationToken = default);

@@ -189,10 +189,10 @@ public partial class ShellToolHandlers : ShellToolBase {
                 return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
             }
 
-            var task = await _registry.GetTaskAsync(task_id, cancellationToken).ConfigureAwait(false);
+            var task = await _registry.GetTaskAsync(TaskId.From(task_id), cancellationToken).ConfigureAwait(false);
 
             if (task == null) {
-                var diag = BuildTaskNotFoundDiagnostic(task_id);
+                var diag = BuildTaskNotFoundDiagnostic(TaskId.From(task_id));
                 return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
             }
 
@@ -359,7 +359,7 @@ public partial class ShellToolHandlers : ShellToolBase {
         [McpToolParameter("Max wait in milliseconds when block=true (optional, default 30000, max 600000)", Required = false, DefaultValue = "30000")] int? timeout_ms = null,
         CancellationToken cancellationToken = default) {
         try {
-            return await ReadBackgroundOutputAsync(_registry, task_id, block, timeout_ms, cancellationToken).ConfigureAwait(false);
+            return await ReadBackgroundOutputAsync(_registry, TaskId.From(task_id), block, timeout_ms, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return ToolExceptionDiagnosticHelper.BuildErrorResult("shell_background_output", ex, _logger, "task_id", task_id ?? "(null)");
         }
@@ -378,10 +378,10 @@ public partial class ShellToolHandlers : ShellToolBase {
                 return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
             }
 
-            var cancelled = await _registry.CancelTaskAsync(task_id, cancellationToken).ConfigureAwait(false);
+            var cancelled = await _registry.CancelTaskAsync(TaskId.From(task_id), cancellationToken).ConfigureAwait(false);
 
             if (!cancelled) {
-                var diag = BuildCancelFailedDiagnostic(task_id);
+                var diag = BuildCancelFailedDiagnostic(TaskId.From(task_id));
                 return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
             }
 
@@ -460,18 +460,18 @@ public partial class ShellToolHandlers : ShellToolBase {
             details: [new DiagnosticDetail("field", "task_id")],
             suggestions: ["提供非空的 task_id 参数"]);
 
-    internal static ToolDiagnostic BuildTaskNotFoundDiagnostic(string taskId) =>
+    internal static ToolDiagnostic BuildTaskNotFoundDiagnostic(TaskId taskId) =>
         ToolDiagnostic.Create(
             reason: "任务未找到",
             formattedMessage: $"Task not found: {taskId}",
-            details: [new DiagnosticDetail("task_id", taskId)],
+            details: [new DiagnosticDetail("task_id", taskId.Value)],
             suggestions: ["使用 shell_background_list 查看所有后台任务"]);
 
-    internal static ToolDiagnostic BuildCancelFailedDiagnostic(string taskId) =>
+    internal static ToolDiagnostic BuildCancelFailedDiagnostic(TaskId taskId) =>
         ToolDiagnostic.Create(
             reason: "取消任务失败",
             formattedMessage: $"Cannot cancel task {taskId} — task may not exist or already completed",
-            details: [new DiagnosticDetail("task_id", taskId)],
+            details: [new DiagnosticDetail("task_id", taskId.Value)],
             suggestions: ["确认任务 ID 是否正确", "任务可能已完成或不存在"]);
 
     #endregion

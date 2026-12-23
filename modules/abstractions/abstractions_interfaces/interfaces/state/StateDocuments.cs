@@ -73,7 +73,7 @@ public sealed class AgentStateDocument {
 /// </summary>
 public sealed class TaskStateDocument {
     /// <summary>获取或设置任务标识。</summary>
-    public string TaskId { get; init; } = string.Empty;
+    public TaskId TaskId { get; init; } = JoinCode.Abstractions.Ids.TaskId.Empty;
     /// <summary>获取或设置任务名称。</summary>
     public string Name { get; init; } = string.Empty;
     /// <summary>获取或设置任务描述。</summary>

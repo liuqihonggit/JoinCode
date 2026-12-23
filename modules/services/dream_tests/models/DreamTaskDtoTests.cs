@@ -7,7 +7,7 @@ public sealed class DreamTaskDtoTests {
     [Fact]
     public void FromState_MapsAllProperties() {
         var state = new DreamTaskState {
-            Id = "d12345678",
+            Id = TaskId.From("d12345678"),
             Description = "dreaming",
             StartTime = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             EndTime = new DateTime(2024, 1, 1, 1, 0, 0, DateTimeKind.Utc),
@@ -53,7 +53,7 @@ public sealed class DreamTaskDtoTests {
 
         var state = dto.ToState();
 
-        Assert.Equal("d12345678", state.Id);
+        Assert.Equal("d12345678", state.Id.Value);
         Assert.Equal(DreamTaskStatus.Completed, state.Status);
         Assert.Equal(DreamPhase.Updating, state.Phase);
         Assert.Equal("dreaming", state.Description);
@@ -103,7 +103,7 @@ public sealed class DreamTaskDtoTests {
     [Fact]
     public void Roundtrip_PreservesValues() {
         var original = new DreamTaskState {
-            Id = "d12345678",
+            Id = TaskId.From("d12345678"),
             Description = "dreaming",
             StartTime = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             EndTime = new DateTime(2024, 1, 1, 1, 0, 0, DateTimeKind.Utc),

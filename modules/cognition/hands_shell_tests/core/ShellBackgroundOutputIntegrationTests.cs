@@ -11,7 +11,7 @@ public sealed class ShellBackgroundOutputIntegrationTests {
         var resultTcs = new TaskCompletionSource<SystemActuatorExecutionResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var stdout = "partial line";
         var context = new Mock<ISystemActuatorCommandContext>();
-        context.SetupGet(c => c.TaskId).Returns("real-task-1");
+        context.SetupGet(c => c.TaskId).Returns(TaskId.From("real-task-1"));
         context.SetupGet(c => c.Command).Returns("sleep 6");
         context.SetupGet(c => c.ResultTask).Returns(resultTcs.Task);
         context.Setup(c => c.GetCurrentStdout()).Returns(() => stdout);
@@ -20,7 +20,7 @@ public sealed class ShellBackgroundOutputIntegrationTests {
         await registry.RegisterContextAsync(context.Object);
 
         var notReady = await ShellToolHandlers.ReadBackgroundOutputAsync(
-            registry, "real-task-1", block: false, timeoutMs: null, CancellationToken.None);
+            registry, TaskId.From("real-task-1"), block: false, timeoutMs: null, CancellationToken.None);
         notReady.IsError.Should().BeFalse();
         notReady.Content[0].Text.Should()
             .Contain("<retrieval_status>not_ready</retrieval_status>")
@@ -28,7 +28,7 @@ public sealed class ShellBackgroundOutputIntegrationTests {
             .And.Contain("partial line");
 
         var timedOut = await ShellToolHandlers.ReadBackgroundOutputAsync(
-            registry, "real-task-1", block: true, timeoutMs: 150, CancellationToken.None);
+            registry, TaskId.From("real-task-1"), block: true, timeoutMs: 150, CancellationToken.None);
         timedOut.IsError.Should().BeFalse();
         timedOut.Content[0].Text.Should()
             .Contain("<retrieval_status>timeout</retrieval_status>")
@@ -38,7 +38,7 @@ public sealed class ShellBackgroundOutputIntegrationTests {
         resultTcs.SetResult(new SystemActuatorExecutionResult { Stdout = "final line", Stderr = string.Empty, ExitCode = 0 });
 
         var success = await ShellToolHandlers.ReadBackgroundOutputAsync(
-            registry, "real-task-1", block: true, timeoutMs: 3_000, CancellationToken.None);
+            registry, TaskId.From("real-task-1"), block: true, timeoutMs: 3_000, CancellationToken.None);
         success.IsError.Should().BeFalse();
         success.Content[0].Text.Should()
             .Contain("<retrieval_status>success</retrieval_status>")

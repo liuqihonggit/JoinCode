@@ -9,7 +9,7 @@ public sealed partial class PersistentDreamTaskRegistry : IDreamTaskRegistry, IA
     private readonly ILogger<PersistentDreamTaskRegistry>? _logger;
 
     // 内存缓存（活跃任务）— ConcurrentDictionary 无锁读写
-    private readonly ConcurrentDictionary<string, DreamTaskState> _activeTasks = new();
+    private readonly ConcurrentDictionary<TaskId, DreamTaskState> _activeTasks = new();
     private int _disposed;
 
     /// <summary>
@@ -32,8 +32,8 @@ public sealed partial class PersistentDreamTaskRegistry : IDreamTaskRegistry, IA
     }
 
     /// <inheritdoc />
-    public async Task<string> RegisterDreamTaskAsync(DreamTaskRegistrationRequest request, CancellationToken ct = default) {
-        var taskId = TaskIdGenerator.GenerateTaskId(TaskType.Dream);
+    public async Task<TaskId> RegisterDreamTaskAsync(DreamTaskRegistrationRequest request, CancellationToken ct = default) {
+        var taskId = TaskId.From(TaskIdGenerator.GenerateTaskId(TaskType.Dream));
 
         var task = new DreamTaskState {
             Id = taskId,
@@ -57,7 +57,7 @@ public sealed partial class PersistentDreamTaskRegistry : IDreamTaskRegistry, IA
     }
 
     /// <inheritdoc />
-    public async Task AddDreamTurnAsync(string taskId, DreamTurn turn, IReadOnlyList<string> touchedPaths, CancellationToken ct = default) {
+    public async Task AddDreamTurnAsync(TaskId taskId, DreamTurn turn, IReadOnlyList<string> touchedPaths, CancellationToken ct = default) {
         if (!_activeTasks.TryGetValue(taskId, out var task)) return;
 
         task.AddTurn(turn, touchedPaths);
@@ -67,7 +67,7 @@ public sealed partial class PersistentDreamTaskRegistry : IDreamTaskRegistry, IA
     }
 
     /// <inheritdoc />
-    public async Task CompleteDreamTaskAsync(string taskId, CancellationToken ct = default) {
+    public async Task CompleteDreamTaskAsync(TaskId taskId, CancellationToken ct = default) {
         if (!_activeTasks.TryRemove(taskId, out var task)) return;
 
         task.Complete();
@@ -79,7 +79,7 @@ public sealed partial class PersistentDreamTaskRegistry : IDreamTaskRegistry, IA
     }
 
     /// <inheritdoc />
-    public async Task FailDreamTaskAsync(string taskId, CancellationToken ct = default) {
+    public async Task FailDreamTaskAsync(TaskId taskId, CancellationToken ct = default) {
         if (!_activeTasks.TryRemove(taskId, out var task)) return;
 
         task.Fail();
@@ -91,7 +91,7 @@ public sealed partial class PersistentDreamTaskRegistry : IDreamTaskRegistry, IA
     }
 
     /// <inheritdoc />
-    public async Task KillDreamTaskAsync(string taskId, CancellationToken ct = default) {
+    public async Task KillDreamTaskAsync(TaskId taskId, CancellationToken ct = default) {
         if (!_activeTasks.TryGetValue(taskId, out var task)) return;
 
         if (task.IsTerminal) return;
@@ -111,7 +111,7 @@ public sealed partial class PersistentDreamTaskRegistry : IDreamTaskRegistry, IA
     }
 
     /// <inheritdoc />
-    public async Task<DreamTaskState?> GetTaskStateAsync(string taskId, CancellationToken ct = default) {
+    public async Task<DreamTaskState?> GetTaskStateAsync(TaskId taskId, CancellationToken ct = default) {
         // 先从内存缓存查找
         if (_activeTasks.TryGetValue(taskId, out var activeTask)) {
             return activeTask;
@@ -122,8 +122,8 @@ public sealed partial class PersistentDreamTaskRegistry : IDreamTaskRegistry, IA
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyDictionary<string, DreamTaskState>> GetAllTasksAsync(CancellationToken ct = default) {
-        var result = new Dictionary<string, DreamTaskState>();
+    public async Task<IReadOnlyDictionary<TaskId, DreamTaskState>> GetAllTasksAsync(CancellationToken ct = default) {
+        var result = new Dictionary<TaskId, DreamTaskState>();
 
         // 添加活跃任务
         foreach (var (id, task) in _activeTasks) {

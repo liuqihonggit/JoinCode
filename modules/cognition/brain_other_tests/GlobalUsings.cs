@@ -2,6 +2,7 @@ global using System.Diagnostics.CodeAnalysis;
 global using System.Net;
 global using System.Net.Http;
 global using JoinCode.Abstractions.Hooks;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Models.Diff;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;

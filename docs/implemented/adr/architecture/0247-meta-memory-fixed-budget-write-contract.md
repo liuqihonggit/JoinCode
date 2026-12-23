@@ -69,7 +69,7 @@ public interface IMetaMemoryService {
 
 ### D6 验收与门禁
 
-- 关→开二值真机验收：`jcc prompt --section memory`（注入与超限截断）、`jcc mcp_call memory_meta_write`（开关、预算内写入、超限拒写、子开关、参数覆盖、写后下一回合注入）、`jcc mcp_call write|edit`（通用文件工具被 `guard-meta-memory` 拒绝且文件不变、其他文件不受影响）；证据与输出见 TASK359 与 TASK361。
+- 关→开二值真机验收：`jcc prompt --section memory`（注入与超限截断）、`jcc mcp_call memory_meta_write`（开关、预算内写入、超限拒写、子开关、参数覆盖、写后下一回合注入）、`jcc mcp_call write|edit`（通用文件工具被 `guard-meta-memory` 拒绝且文件不变、其他文件不受影响）；证据与输出见 TASK359 与 TASK360。
 - 静态门禁：`Verify-FeatureFlagCatalog.py`（开关层级/参数消费点）、`Verify-PromptYamlConsistency.py`、`Verify-ToolSurface.py`、`Verify-ToolExecutionPolicy.py`、`Verify-ToolParamNames.py`、`Verify-PartCatalog.py`、`Verify-NodeFactoryCoverage.py`、`Verify-NodeConsistency.py`、`Verify-ToolNodes.ps1 -DeclarationsOnly` 全部通过。
 
 ## 2. 边界与未纳入项

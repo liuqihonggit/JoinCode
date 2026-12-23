@@ -16,7 +16,7 @@ public enum MouseAction {
     /// <summary>左键双击（两次按下松开）</summary>
     [EnumValue("double_click")] DoubleClick,
 
-    /// <summary>左键三击（三次按下松开；对齐 Claude triple_click 独立成员，TASK343）</summary>
+    /// <summary>左键三击（三次按下松开）</summary>
     [EnumValue("triple_click")] TripleClick,
 
     /// <summary>中键单击</summary>
@@ -34,12 +34,12 @@ public enum MouseAction {
     /// <summary>右键松开</summary>
     [EnumValue("right_up")] RightUp,
 
-    /// <summary>滚轮滚动（方向由增量符号决定；对齐 Claude scroll / OpenAI scroll / 微软 wheel_mouse_input）。</summary>
+    /// <summary>滚轮滚动（方向由增量符号决定）。</summary>
     [EnumValue("wheel")] Wheel,
 }
 
 /// <summary>
-/// 滚轮滚动方向 — 对齐 Claude scroll 的 scroll_direction（up/down/left/right）。
+/// 滚轮滚动方向（up/down/left/right）。
 /// </summary>
 public enum ScrollDirection {
     /// <summary>向上滚动</summary>

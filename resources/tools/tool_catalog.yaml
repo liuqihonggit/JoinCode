@@ -2522,7 +2522,7 @@ tools:
     group: slash
     tier: secondary
     mode: host
-    summary: "目标自主循环引擎 — 直接启动并持续执行，独立评估器判定达成后关闭"
+    summary: "目标自主循环引擎 — 持续执行直到目标达成并由 AI 主动关闭"
   - id: goal_swarm
     group: slash
     tier: secondary

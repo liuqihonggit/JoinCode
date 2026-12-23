@@ -11,7 +11,7 @@ namespace JoinCode.CliNode.Web;
 /// <summary>
 /// web 分组的本地命令表 — 只用 BCL（HttpClient / FileStream），不引用引擎 / DI / IWebService。
 /// <para>本地实现 3 个: download_file（分块并发 + 断点续传 + MD5）、web_to_markdown（HTML→Markdown）、
-/// web_fetch（抓取 + 二级模型加工，模型用 HttpClient 直调，见 WebLlm）。</para>
+/// web_fetch（抓取 + 二级模型加工，模型经共享 CliNodeLlm 按供应商协议分派）。</para>
 /// <para>未登记的工具（web_search / web_browser）由 Program 转发宿主：前者是 7 家 provider 的选择矩阵，
 /// 后者需要浏览器实例，都不适合在短生命周期 exe 里另起一套。</para>
 /// 参数名与 [McpToolParameter] 特性逐一对应，说明不在此重复。
@@ -225,7 +225,7 @@ internal static class WebCommands {
 
         string processed;
         try {
-            processed = await WebLlm.AskAsync(BuildFetchPrompt(markdown, prompt), ct).ConfigureAwait(false);
+            processed = await CliNodeLlm.AskAsync(BuildFetchPrompt(markdown, prompt), ct).ConfigureAwait(false);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             // 二级模型不可用不该让整个抓取失败：退回正文摘要，并把原因写清楚
             var excerpt = markdown.Length > FallbackExcerptChars ? markdown[..FallbackExcerptChars] : markdown;

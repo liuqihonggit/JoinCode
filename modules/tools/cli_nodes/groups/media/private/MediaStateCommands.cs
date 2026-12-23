@@ -142,7 +142,7 @@ internal static partial class MediaCommands {
         var rec = JsonSerializer.Deserialize(File.ReadAllText(recPath), AdvancedJsonContext.Default.RecordingSession);
         var stepsPath = StateFile("recording_steps");
         var steps = File.Exists(stepsPath) ? File.ReadAllText(stepsPath) : "[]";
-        var reply = await MediaLlm.AskTextAsync(
+        var reply = await CliNodeLlm.AskTextAsync(
             "You abstract a recorded UI operation sequence into a parameterized logic pattern. Return concise JSON.",
             $"会话「{rec?.Name}」录制了 {steps.Length} 字节操作。请抽象出参数化操作模式，以 JSON 返回。\n操作: " + Truncate(steps, 6000), ct).ConfigureAwait(false);
         Console.Out.WriteLine(reply);
@@ -154,7 +154,7 @@ internal static partial class MediaCommands {
         var pattern = Required(o, "pattern", "optimize_steps");
         var parameters = Get(o, "parameters", "");
         var steps = Get(o, "steps", "");
-        var reply = await MediaLlm.AskTextAsync("You optimize UI operation sequences. Return concise JSON with suggestions.",
+        var reply = await CliNodeLlm.AskTextAsync("You optimize UI operation sequences. Return concise JSON with suggestions.",
             $"模式「{name}」: {pattern}\n参数: {parameters}\n步骤: {steps}\n请提出优化建议（合并冗余/缩短等待/替代操作），以 JSON 返回。", ct).ConfigureAwait(false);
         Console.Out.WriteLine(reply);
         return 0;
@@ -171,7 +171,7 @@ internal static partial class MediaCommands {
         if (parameters.Length > 0) prompt.Append($"参数化描述: {parameters}\n");
         if (steps.Length > 0) prompt.Append($"参考步骤: {steps}\n");
         prompt.Append("请生成具体操作步骤 JSON。");
-        var reply = await MediaLlm.AskTextAsync("You translate high-level UI logic into concrete steps. Return JSON array of {kind,x,y,text}.",
+        var reply = await CliNodeLlm.AskTextAsync("You translate high-level UI logic into concrete steps. Return JSON array of {kind,x,y,text}.",
             prompt.ToString(), ct).ConfigureAwait(false);
         Console.Out.WriteLine(reply);
         return 0;
@@ -371,8 +371,10 @@ internal static partial class MediaCommands {
         var filePath = Required(o, "file_path", "voice_transcribe");
         var language = Get(o, "language", "zh");
         if (!File.Exists(filePath)) throw new ArgumentException($"语音文件不存在: {filePath}");
-        // Whisper OpenAI-compatible /audio/transcriptions，端点从同一 settings.json 读
-        var cfg = MediaLlm.ResolveConfig();
+        // 语音转写走 openai-compatible /audio/transcriptions；配置与其它工具同源（settings.yml + providers_llm）。
+        var cfg = CliNodeLlm.ResolveConfig();
+        if (!string.Equals(cfg.Protocol, CliNodeLlmProtocols.OpenAiCompatible, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException($"当前 LLM 协议 '{cfg.Protocol}'（供应商 '{cfg.Provider}'）不支持语音转写：/audio/transcriptions 仅支持 {CliNodeLlmProtocols.OpenAiCompatible} 协议。");
         using var form = new MultipartFormDataContent();
         form.Add(new ByteArrayContent(File.ReadAllBytes(filePath)), "file", Path.GetFileName(filePath));
         form.Add(new StringContent(cfg.Model), "model");
@@ -383,6 +385,8 @@ internal static partial class MediaCommands {
         using var http = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("MediaStateCommands.HttpTimeoutMs") };
         using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);
         var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        if (!resp.IsSuccessStatusCode)
+            throw new ArgumentException($"语音转写失败: HTTP {(int)resp.StatusCode} {(body.Length > 200 ? body[..200] : body)}");
         try {
             var json = JsonDocument.Parse(body);
             Console.Out.WriteLine(json.RootElement.TryGetProperty("text", out var t) ? t.GetString() : body);

@@ -1,4 +1,5 @@
 ﻿global using JoinCode.Abstractions.Tools;
+global using JoinCode.CliNode.Llm;
 global using Microsoft.Win32.SafeHandles;
 global using System.Collections.Frozen;
 global using System.Diagnostics;

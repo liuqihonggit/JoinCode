@@ -29,7 +29,7 @@ public static class PromptSuggestionFilter {
     private static readonly Regex PrefixLabelRegex = new(@"^\w+:\s");
     private static readonly Regex MultiSentenceRegex = new(@"[.!?]\s+[A-Z]");
     private static readonly Regex EvaluativeRegex = new(@"thanks|thank you|looks good|sounds good|that works|that worked|that's all|nice|great|perfect|makes sense|awesome|excellent", RegexOptions.IgnoreCase);
-    private static readonly Regex ClaudeVoiceRegex = new(@"^(let me|i'll|i've|i'm|i can|i would|i think|i notice|here's|here is|here are|that's|this is|this will|you can|you should|you could|sure,|of course|certainly)", RegexOptions.IgnoreCase);
+    private static readonly Regex AssistantVoiceRegex = new(@"^(let me|i'll|i've|i'm|i can|i would|i think|i notice|here's|here is|here are|that's|this is|this will|you can|you should|you could|sure,|of course|certainly)", RegexOptions.IgnoreCase);
 
     /// <summary>
     /// 检查建议是否应该被过滤
@@ -79,7 +79,7 @@ public static class PromptSuggestionFilter {
             return true;
 
         // 过滤 JoinCode 的声音
-        if (ClaudeVoiceRegex.IsMatch(suggestion))
+        if (AssistantVoiceRegex.IsMatch(suggestion))
             return true;
 
         return false;

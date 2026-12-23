@@ -1,4 +1,4 @@
-// LLM 共享逻辑 — CodeLlm / MediaLlm 两个独立 exe 通过 <Compile Include> 链接同一份源码。
+// LLM 共享逻辑 — code/media/web 三个独立 exe 通过 <Compile Include> 链接同一份源码。
 namespace JoinCode.CliNode.Llm;
 
 internal static class CliNodeLlmShared {

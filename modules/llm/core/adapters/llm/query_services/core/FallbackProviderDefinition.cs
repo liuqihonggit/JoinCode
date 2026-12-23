@@ -1,10 +1,13 @@
-
 namespace Api.LLM.QueryServices;
 
+/// <summary>
+/// 回退供应商定义 — 当调用方未注入 <see cref="IProviderDefinition"/> 时，按协议默认策略子类提供端点/认证兜底。
+/// </summary>
 internal sealed class FallbackProviderDefinition : IProviderDefinition {
     private readonly IProviderDefinition? _inner;
     private readonly ProtocolKind _protocol;
     private readonly IModelConfigLoader? _modelConfigLoader;
+    private readonly ProtocolProviderDefaultsBase _defaults;
 
     /// <summary>构造回退供应商定义。</summary>
     /// <param name="protocol">协议类型。</param>
@@ -12,6 +15,7 @@ internal sealed class FallbackProviderDefinition : IProviderDefinition {
     public FallbackProviderDefinition(ProtocolKind protocol, IModelConfigLoader? modelConfigLoader = null) {
         _protocol = protocol;
         _modelConfigLoader = modelConfigLoader;
+        _defaults = ProtocolProviderDefaultsBase.For(protocol);
     }
 
     /// <summary>构造回退供应商定义。</summary>
@@ -19,6 +23,7 @@ internal sealed class FallbackProviderDefinition : IProviderDefinition {
     public FallbackProviderDefinition(IProviderDefinition inner) {
         _inner = inner;
         _protocol = inner.Protocol;
+        _defaults = ProtocolProviderDefaultsBase.For(_protocol);
     }
 
     /// <summary>获取供应商类型。</summary>
@@ -30,9 +35,9 @@ internal sealed class FallbackProviderDefinition : IProviderDefinition {
     /// <summary>获取显示名称。</summary>
     public string DisplayName => _inner?.DisplayName ?? _protocol.ToValue();
     /// <summary>获取默认模型标识。</summary>
-    public string DefaultModelId => _inner?.DefaultModelId ?? _modelConfigLoader?.GetDefaultModelId(ProtocolToConfigKey()) ?? string.Empty;
+    public string DefaultModelId => _inner?.DefaultModelId ?? _modelConfigLoader?.GetDefaultModelId(_defaults.ConfigKey) ?? string.Empty;
     /// <summary>获取默认快速模型标识。</summary>
-    public string DefaultFastModelId => _inner?.DefaultFastModelId ?? _modelConfigLoader?.GetDefaultFastModelId(ProtocolToConfigKey()) ?? string.Empty;
+    public string DefaultFastModelId => _inner?.DefaultFastModelId ?? _modelConfigLoader?.GetDefaultFastModelId(_defaults.ConfigKey) ?? string.Empty;
     /// <summary>获取默认端点。</summary>
     public string? DefaultEndpoint => _inner?.DefaultEndpoint;
     /// <summary>获取 API Key 环境变量名。</summary>
@@ -49,22 +54,11 @@ internal sealed class FallbackProviderDefinition : IProviderDefinition {
 
     /// <summary>获取基础 URL。</summary>
     /// <param name="config">供应商配置。</param>
-    public string GetBaseUrl(ProviderConfig config) => _inner?.GetBaseUrl(config) ?? _protocol switch {
-        ProtocolKind.Anthropic => !string.IsNullOrEmpty(config.Endpoint) ? config.Endpoint.TrimEnd('/') + "/" : JccEndpoints.AnthropicApiBase,
-        ProtocolKind.Azure => $"{config.Endpoint?.TrimEnd('/')}/openai/deployments/{config.ModelId}",
-        _ => !string.IsNullOrEmpty(config.Endpoint) ? config.Endpoint.TrimEnd('/') + "/" : JccEndpoints.OpenAiApiBase
-    };
+    public string GetBaseUrl(ProviderConfig config) => _inner?.GetBaseUrl(config) ?? _defaults.GetBaseUrl(config);
 
     /// <summary>获取聊天端点。</summary>
     /// <param name="config">供应商配置。</param>
-    public string GetChatEndpoint(ProviderConfig config) => _inner?.GetChatEndpoint(config) ?? _protocol switch {
-        ProtocolKind.Anthropic => "v1/messages",
-        ProtocolKind.Azure => $"chat/completions?api-version={config.ApiVersion}",
-        ProtocolKind.OpenAiResponses => "responses",
-        _ => !string.IsNullOrEmpty(config.Endpoint) && config.Endpoint.TrimEnd('/').EndsWith("chat/completions", StringComparison.OrdinalIgnoreCase)
-            ? string.Empty
-            : "chat/completions"
-    };
+    public string GetChatEndpoint(ProviderConfig config) => _inner?.GetChatEndpoint(config) ?? _defaults.GetChatEndpoint(config);
 
     /// <summary>配置 HTTP 客户端。</summary>
     /// <param name="client">HTTP 客户端。</param>
@@ -74,27 +68,6 @@ internal sealed class FallbackProviderDefinition : IProviderDefinition {
             _inner.ConfigureHttpClient(client, config);
             return;
         }
-
-        if (string.IsNullOrEmpty(config.ApiKey)) return;
-
-        switch (_protocol) {
-            case ProtocolKind.Anthropic:
-            client.DefaultRequestHeaders.Add("x-api-key", config.ApiKey);
-            client.DefaultRequestHeaders.Add("anthropic-version", "2024-10-22");
-            break;
-            case ProtocolKind.Azure:
-            client.DefaultRequestHeaders.Add("api-key", config.ApiKey);
-            break;
-            default:
-            client.DefaultRequestHeaders.Add("Authorization", $"Bearer {config.ApiKey}");
-            break;
-        }
+        _defaults.ConfigureHttpClient(client, config);
     }
-
-    private string ProtocolToConfigKey() => _protocol switch {
-        ProtocolKind.Anthropic => VendorKindEnumConstants.Anthropic,
-        ProtocolKind.Agnes => VendorKindEnumConstants.Agnes,
-        ProtocolKind.Azure => VendorKindEnumConstants.OpenAi,
-        _ => VendorKindEnumConstants.OpenAi
-    };
 }

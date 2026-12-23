@@ -2,7 +2,7 @@ namespace Tools.Handlers;
 
 /// <summary>
 /// 通用桌面剪贴板工具 — 包装既有 IClipboardService，暴露读写为 MCP 工具（TASK343）。
-/// 对齐 Claude 扩展工具集 read_clipboard/write_clipboard 与微软 W365 桌面族 clipboard。
+/// 提供 read_clipboard/write_clipboard 剪贴板读写工具。
 /// </summary>
 [McpToolDispatch(ToolCategory.DesktopControl)]
 public class ClipboardToolHandlers {

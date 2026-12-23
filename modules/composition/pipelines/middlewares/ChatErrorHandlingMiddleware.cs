@@ -130,14 +130,5 @@ internal sealed partial class ChatErrorHandlingMiddleware : ServiceEntity, Core.
         return "SSL 证书校验失败（证书链不受信任）";
     }
 
-    internal static string GetEndpointHint(Exception ex) {
-        var msg = ex.Message;
-        if (msg.Contains("localhost") || msg.Contains("127.0.0.1"))
-            return "本地服务";
-        if (msg.Contains("api.openai.com"))
-            return "OpenAI";
-        if (msg.Contains("api.anthropic.com"))
-            return "Anthropic";
-        return "API 服务";
-    }
+    internal static string GetEndpointHint(Exception ex) => EndpointHintResolver.Resolve(ex);
 }

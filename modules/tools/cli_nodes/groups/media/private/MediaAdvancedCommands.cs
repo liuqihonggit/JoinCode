@@ -154,7 +154,7 @@ internal static partial class MediaCommands {
     private static async Task<int> ImageDescribeAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
         var img = Required(o, "imageBase64", "image_describe");
         var maxLabels = GetInt(o, "maxLabels", 10);
-        var reply = await MediaLlm.AskVisionAsync(DescribeSystem, $"请分析这张图片，最多识别 {maxLabels} 个标签，以JSON格式返回。", img, "image/png", ct).ConfigureAwait(false);
+        var reply = await CliNodeLlm.AskVisionAsync(DescribeSystem, $"请分析这张图片，最多识别 {maxLabels} 个标签，以JSON格式返回。", img, "image/png", ct).ConfigureAwait(false);
         var result = CliNodeLlmShared.ParseLoose<ImageDescResult>(reply, AdvancedJsonContext.Default.ImageDescResult);
         if (result is null) { Console.Out.WriteLine($"LLM 响应（未解析为结构化JSON）:\n{reply}"); return 0; }
         var sb = new StringBuilder();
@@ -180,7 +180,7 @@ internal static partial class MediaCommands {
         var maxDepth = GetInt(o, "maxDepth", 3);
         var tokenBudget = Math.Clamp(GetInt(o, "tokenBudget", 2000), 100, 32000);
         var system = $"You analyze a specific image label in depth. Current depth {depth}/{maxDepth}. Keep the reply within {tokenBudget} tokens. Return concise JSON with attributes.";
-        var reply = await MediaLlm.AskVisionAsync(system, $"深入分析标签「{label}」的属性细节，以JSON返回。", img, "image/png", ct).ConfigureAwait(false);
+        var reply = await CliNodeLlm.AskVisionAsync(system, $"深入分析标签「{label}」的属性细节，以JSON返回。", img, "image/png", ct).ConfigureAwait(false);
         Console.Out.WriteLine(reply);
         return 0;
     }
@@ -189,7 +189,7 @@ internal static partial class MediaCommands {
         var img = Get(o, "base64Screenshot", "");
         if (img.Length == 0) img = BclPng.EncodeBase64(CaptureRegion(0, 0, User32.GetSystemMetrics(0), User32.GetSystemMetrics(1)));
         var system = "You detect UI elements in screenshots. Return JSON array of {name,type,x,y,width,height,description}.";
-        var reply = await MediaLlm.AskVisionAsync(system, "列出截图中的所有 UI 元素，以 JSON 数组返回。", img, "image/png", ct).ConfigureAwait(false);
+        var reply = await CliNodeLlm.AskVisionAsync(system, "列出截图中的所有 UI 元素，以 JSON 数组返回。", img, "image/png", ct).ConfigureAwait(false);
         Console.Out.WriteLine(reply);
         return 0;
     }
@@ -199,7 +199,7 @@ internal static partial class MediaCommands {
         var img = Get(o, "base64Screenshot", "");
         if (img.Length == 0) img = BclPng.EncodeBase64(CaptureRegion(0, 0, User32.GetSystemMetrics(0), User32.GetSystemMetrics(1)));
         var system = "You locate a described UI element in a screenshot. Return JSON {found,x,y,width,height,confidence,description}.";
-        var reply = await MediaLlm.AskVisionAsync(system, $"在截图中定位这个元素: {desc}。以 JSON 返回。", img, "image/png", ct).ConfigureAwait(false);
+        var reply = await CliNodeLlm.AskVisionAsync(system, $"在截图中定位这个元素: {desc}。以 JSON 返回。", img, "image/png", ct).ConfigureAwait(false);
         Console.Out.WriteLine(reply);
         return 0;
     }
@@ -207,7 +207,7 @@ internal static partial class MediaCommands {
     private static async Task<int> TemporalAggregateAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
         var framesJson = Required(o, "framesJson", "temporal_aggregate");
         var prompt = Get(o, "analysisPrompt", "分析这些帧随时间的变化，返回 JSON 摘要。");
-        var reply = await MediaLlm.AskTextAsync("You aggregate information across multiple frames. Return concise JSON.", prompt + "\n\n帧数据: " + Truncate(framesJson, 8000), ct).ConfigureAwait(false);
+        var reply = await CliNodeLlm.AskTextAsync("You aggregate information across multiple frames. Return concise JSON.", prompt + "\n\n帧数据: " + Truncate(framesJson, 8000), ct).ConfigureAwait(false);
         Console.Out.WriteLine(reply);
         return 0;
     }
@@ -216,7 +216,7 @@ internal static partial class MediaCommands {
         Required(o, "sceneId", "desktop_detect"); // 保留参数校验，状态由场景文件承载
         var img = BclPng.EncodeBase64(CaptureRegion(0, 0, User32.GetSystemMetrics(0), User32.GetSystemMetrics(1)));
         var system = "You detect desktop UI elements for computer use. Return JSON array of {name,type,x,y,width,height}.";
-        var reply = await MediaLlm.AskVisionAsync(system, "识别桌面截图中的可交互元素，以 JSON 数组返回。", img, "image/png", ct).ConfigureAwait(false);
+        var reply = await CliNodeLlm.AskVisionAsync(system, "识别桌面截图中的可交互元素，以 JSON 数组返回。", img, "image/png", ct).ConfigureAwait(false);
         Console.Out.WriteLine(reply);
         return 0;
     }

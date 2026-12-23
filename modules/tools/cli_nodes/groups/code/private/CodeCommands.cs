@@ -1,5 +1,5 @@
 // code 组下沉 handler — 9 个 C# LLM 分析/生成 + 3 个 recall 文件读取 + 10 个 lsp_*。
-// 全部只用 BCL：LLM 用 HttpClient 直调（CodeLlm，不引 SDK）；recall 读 ~/.jcc/notebook/default/*.json；
+// 全部只用 BCL：LLM 经共享 CliNodeLlm 按供应商协议分派（不引 SDK）；recall 读 ~/.jcc/notebook/default/*.json；
 // lsp_* 由 exe 自己起语言服务器进程（LspConnection，JSON-RPC over stdio），不再依赖宿主常驻实例。
 
 
@@ -185,7 +185,7 @@ internal static partial class CodeCommands {
 
     private static async Task<int> AskAndPrintAsync(string prompt, CancellationToken ct) {
         try {
-            var reply = await CodeLlm.AskTextAsync("你是专业的 C# 开发助手。", prompt, ct).ConfigureAwait(false);
+            var reply = await CliNodeLlm.AskTextAsync("你是专业的 C# 开发助手。", prompt, ct).ConfigureAwait(false);
             Console.Out.Write(reply);
             return 0;
         } catch (ArgumentException ex) {

@@ -1,8 +1,8 @@
 namespace Services.Web;
 
 /// <summary>
-/// Anthropic web_search 共享核心逻辑 — 由 <see cref="AnthropicSearchProvider"/> 和 <see cref="WebService"/> 共用。
-/// 提取自原 WebService.SearchAsync 的 private 方法，消除复制粘贴（ADR 0138）。
+/// Anthropic web_search 协议格式辅助 — 只承载 Anthropic web_search_20250305 工具 schema、提示词与元数据解析。
+/// 公共流程由 <see cref="LlmWebSearchProviderBase"/> 统一提供，Anthropic 差异由 <see cref="AnthropicSearchProvider"/> 声明。
 /// </summary>
 internal static class AnthropicWebSearchCore {
     /// <summary>
@@ -74,24 +74,7 @@ internal static class AnthropicWebSearchCore {
         return results;
     }
 
-    /// <summary>
-    /// 从文本内容中提取搜索结果链接（回退方案，兼容非 Anthropic provider）
-    /// </summary>
-    public static void ExtractResultsFromText(string content, List<SearchResultItem> results) {
-        var linkRegex = new Regex(@"\[([^\]]+)\]\((https?://[^)]+)\)", RegexOptions.Compiled);
-        var matches = linkRegex.Matches(content);
-
-        foreach (Match match in matches) {
-            var title = match.Groups[1].Value.Trim();
-            var url = match.Groups[2].Value.Trim();
-
-            if (results.Any(r => r.Url.Equals(url, StringComparison.OrdinalIgnoreCase)))
-                continue;
-
-            results.Add(new SearchResultItem(title, url));
-        }
     }
-}
 
 /// <summary>
 /// web_search 工具 schema DTO — 对齐 TS 版 BetaWebSearchTool20250305

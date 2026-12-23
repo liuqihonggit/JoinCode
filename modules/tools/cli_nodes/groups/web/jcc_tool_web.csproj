@@ -15,6 +15,10 @@
     <ProjectReference Include="$(RepoRoot)modules/generators/cli_permission_analyzer/CliPermission.Analyzer.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
+    <Compile Include="$(RepoRoot)modules/tools/cli_nodes/shared/CliNodeLlmDtos.cs" Link="Shared/CliNodeLlmDtos.cs" />
+    <Compile Include="$(RepoRoot)modules/tools/cli_nodes/shared/CliNodeLlmShared.cs" Link="Shared/CliNodeLlmShared.cs" />
+    <Compile Include="$(RepoRoot)modules/tools/cli_nodes/shared/CliNodeLlmConfigResolver.cs" Link="Shared/CliNodeLlmConfigResolver.cs" />
+    <Compile Include="$(RepoRoot)modules/tools/cli_nodes/shared/CliNodeLlmClients.cs" Link="Shared/CliNodeLlmClients.cs" />
   </ItemGroup>
 
 </Project>

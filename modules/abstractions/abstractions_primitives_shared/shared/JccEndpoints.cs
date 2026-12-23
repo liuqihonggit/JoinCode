@@ -114,11 +114,6 @@ public static class JccEndpoints {
     public const string ChromeIntegrationUrl = "https://jcc.dev/chrome";
 
     /// <summary>
-    /// 域名黑名单检查 API 基址（不含 ?domain= 查询参数）
-    /// </summary>
-    public const string DomainBlocklistApiBase = "https://api.anthropic.com/api/web/domain_info";
-
-    /// <summary>
     /// GitHub App 安装地址（Claude 兼容）
     /// </summary>
     public const string GitHubAppInstallUrl = "https://github.com/apps/claude";

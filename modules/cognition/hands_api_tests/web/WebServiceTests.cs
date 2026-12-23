@@ -10,7 +10,7 @@ public sealed class WebServiceTests {
 
     private async Task<WebService> CreateService() {
         var cache = new WebFetchCache();
-        await using var domainChecker = new DomainBlocklistChecker(_apiClientMock.Object, cache);
+        await using var domainGate = new AnthropicDomainGate(_apiClientMock.Object, cache);
         await using var binaryStorage = new BinaryContentStorage(new IO.FileSystem.PhysicalFileSystem());
 
         var middlewares = new IMiddleware<WebContext>[]
@@ -18,7 +18,7 @@ public sealed class WebServiceTests {
             new MetricsMiddleware<WebContext>(),
             new WebValidationMiddleware(),
             new WebCacheCheckMiddleware(cache),
-            new WebDomainCheckMiddleware(domainChecker),
+            new WebDomainCheckMiddleware([domainGate]),
             new WebFetchMiddleware(_apiClientMock.Object),
             new WebContentProcessingMiddleware(new HtmlToMarkdownConverter(), binaryStorage),
             new WebCacheWriteMiddleware(cache)

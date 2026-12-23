@@ -612,7 +612,6 @@
 | `DiminishingReturnsDetector.ConsecutiveThreshold` | 3 | `JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_CONSECUTIVE_THRESHOLD` | ConsecutiveThreshold（cognition） |
 | `DiminishingReturnsDetector.LowValueThreshold` | 0.1 | `JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_LOW_VALUE_THRESHOLD` | LowValueThreshold（cognition） |
 | `DiminishingReturnsDetector.MinimumSampleSize` | 2 | `JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_MINIMUM_SAMPLE_SIZE` | MinimumSampleSize（cognition） |
-| `DomainBlocklistChecker.CheckTimeoutMs` | 10000 | `JCC_PARAM_DOMAIN_BLOCKLIST_CHECKER_CHECK_TIMEOUT_MS` | DomainBlocklistChecker CheckTimeout（时长；默认 10 秒） |
 | `DynamicKeywordConfig.RegexTimeoutMs` | 500 | `JCC_PARAM_DYNAMIC_KEYWORD_CONFIG_REGEX_TIMEOUT_MS` | DynamicKeywordConfig RegexTimeout（时长；默认 500 毫秒） |
 | `DynamicKeywordConfigService.DebounceIntervalMs` | 200 | `JCC_PARAM_DYNAMIC_KEYWORD_CONFIG_SERVICE_DEBOUNCE_INTERVAL_MS` | DynamicKeywordConfigService DebounceInterval（时长；默认 200 毫秒） |
 | `EnvironmentToolHandlers.MaxWaitForIdleSeconds` | 120 | `JCC_PARAM_ENVIRONMENT_TOOL_HANDLERS_MAX_WAIT_FOR_IDLE_SECONDS` | 桌面 wait_for_idle 最大等待（秒） |
@@ -756,6 +755,7 @@
 | `VoiceOptions.SilenceTimeoutMs` | 3000 | `JCC_PARAM_VOICE_OPTIONS_SILENCE_TIMEOUT_MS` | VoiceOptions SilenceTimeout（时长；默认 3 秒） |
 | `VoiceService.DelayMs` | 100 | `JCC_PARAM_VOICE_SERVICE_DELAY_MS` | VoiceService Delay（时长；默认 100 毫秒） |
 | `WebContentProcessingMiddleware.MaxMarkdownLength` | 100000 | `JCC_PARAM_WEB_CONTENT_PROCESSING_MIDDLEWARE_MAX_MARKDOWN_LENGTH` | Web 内容处理 Markdown 长度上限 |
+| `WebDomainGate.CheckTimeoutMs` | 10000 | `JCC_PARAM_WEB_DOMAIN_GATE_CHECK_TIMEOUT_MS` | WebDomainGate CheckTimeout（时长；默认 10 秒） |
 | `WebFetchCache.CacheTtlMs` | 900000 | `JCC_PARAM_WEB_FETCH_CACHE_CACHE_TTL_MS` | WebFetchCache CacheTtl（时长；默认 15 分钟） |
 | `WebFetchCache.DomainCheckTtlMs` | 300000 | `JCC_PARAM_WEB_FETCH_CACHE_DOMAIN_CHECK_TTL_MS` | WebFetchCache DomainCheckTtl（时长；默认 5 分钟） |
 | `WebFetchCache.ExpirationScanFrequency1Ms` | 120000 | `JCC_PARAM_WEB_FETCH_CACHE_EXPIRATION_SCAN_FREQUENCY1_MS` | WebFetchCache ExpirationScanFrequency（时长；默认 2 分钟） |

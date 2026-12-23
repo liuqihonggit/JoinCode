@@ -669,13 +669,13 @@ parameters:
     fail_safe: true
     group: cognition
     description: "DynamicKeywordConfigService DebounceInterval（时长；默认 200 毫秒）"
-  - key: DomainBlocklistChecker.CheckTimeoutMs
-    env: JCC_PARAM_DOMAIN_BLOCKLIST_CHECKER_CHECK_TIMEOUT_MS
+  - key: WebDomainGate.CheckTimeoutMs
+    env: JCC_PARAM_WEB_DOMAIN_GATE_CHECK_TIMEOUT_MS
     type: long
     default: 10000
     fail_safe: true
     group: cognition
-    description: "DomainBlocklistChecker CheckTimeout（时长；默认 10 秒）"
+    description: "WebDomainGate CheckTimeout（时长；默认 10 秒）"
   - key: WebFetchCache.CacheTtlMs
     env: JCC_PARAM_WEB_FETCH_CACHE_CACHE_TTL_MS
     type: long

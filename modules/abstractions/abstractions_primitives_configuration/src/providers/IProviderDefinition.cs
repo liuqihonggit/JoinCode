@@ -132,11 +132,6 @@ public interface IProviderDefinition {
     OAuthConfig? GetOAuthConfig() => null;
 
     /// <summary>
-    /// 是否支持Web搜索（Anthropic服务端搜索等）
-    /// </summary>
-    bool SupportsWebSearch => false;
-
-    /// <summary>
     /// 判断 auth.json 中的凭证是否为复合格式（如 Azure 存储了 JSON 对象而非纯 API Key）
     /// </summary>
     bool IsCompoundAuthFormat(string apiKey) => false;

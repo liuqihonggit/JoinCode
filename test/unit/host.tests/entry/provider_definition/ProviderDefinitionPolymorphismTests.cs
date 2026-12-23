@@ -98,18 +98,6 @@ public sealed class ProviderDefinitionPolymorphismTests {
     }
 
     [Fact]
-    public void Anthropic_SupportsWebSearch_ShouldBeTrue() {
-        IProviderDefinition def = new Core.Configuration.Providers.AnthropicCompatibleProviderDefinition(ModelConfigLoader);
-        def.SupportsWebSearch.Should().BeTrue();
-    }
-
-    [Fact]
-    public void OpenAI_SupportsWebSearch_ShouldBeFalse() {
-        IProviderDefinition def = new Core.Configuration.Providers.OpenAiCompatibleProviderDefinition(ModelConfigLoader, "openai");
-        def.SupportsWebSearch.Should().BeFalse();
-    }
-
-    [Fact]
     public void Azure_SupportsOAuth_ShouldBeTrue() {
         IProviderDefinition def = new Core.Configuration.Providers.AzureProviderDefinition(ModelConfigLoader);
         def.SupportsOAuth.Should().BeTrue();

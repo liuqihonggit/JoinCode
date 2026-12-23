@@ -10,11 +10,11 @@ jcc-tool-media — media 工具分组（63 个工具）
   drag_with_hover                    拖拽到目标位置并悬停等待弹出菜单,然后可选点击弹出项
   multi_click                        按顺序点击多个坐标,每步之间可配置等待时间
   mouse_click                        在指定屏幕坐标执行鼠标点击
-  triple_click                       在指定坐标执行左键三击（对齐 Claude triple_click）
+  triple_click                       在指定坐标执行左键三击
   mouse_move                         移动光标到指定坐标
   mouse_drag                         从起点拖拽到终点
   key_press                          按下按键（虚拟键码）
-  hold_key                           长按按键指定时长后松开（对齐 Claude hold_key）
+  hold_key                           长按按键指定时长后松开
   type_text                          输入文本（支持 Unicode 中文）
   scroll                             在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount）
   show_desktop_overlay               在桌面上显示高亮框标注区域位置。用GDI在桌面画框,超时自动清除。用于向用户实际标注桌面上找到的东西。前置:可用screenshot+detect_ui_elements获取坐标
@@ -99,7 +99,7 @@ jcc-tool-media — media 工具分组（63 个工具）
     --action                     string    可选   动作: click/right_click/double_click/triple_click/middle/left_down/left_up  默认=click
     --modifiers                  string    可选   修饰键: none/shift/control/alt/win（可组合用 |）  默认=none
 
-  triple_click — 在指定坐标执行左键三击（x/y 可省略=当前光标，modifiers 带修饰键；对齐 Claude triple_click 独立成员）
+  triple_click — 在指定坐标执行左键三击（x/y 可省略=当前光标，modifiers 带修饰键）
     --x                          integer   可选   X 坐标（屏幕像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）
     --y                          integer   可选   Y 坐标（屏幕像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）
     --modifiers                  string    可选   修饰键: none/shift/control/alt/win（可组合用 |）  默认=none
@@ -119,16 +119,16 @@ jcc-tool-media — media 工具分组（63 个工具）
   key_press — 按下按键（虚拟键码）
     --virtualKey                 integer   必填   Win32 虚拟键码（如 0x0D=回车）
     --modifiers                  string    可选   修饰键: none/shift/control/alt/win（可组合用 |）  默认=none
-    --repeat                     integer   可选   重复次数（≥1，对齐 Claude key.repeat）  默认=1
+    --repeat                     integer   可选   重复次数（≥1；开关关闭时忽略并视为 1）  默认=1
 
-  hold_key — 长按按键指定时长后松开（对齐 Claude hold_key，TASK343）
+  hold_key — 长按按键指定时长后松开
     --virtualKey                 integer   必填   Win32 虚拟键码（如 0x0D=回车）
     --durationMs                 integer   必填   按住时长（毫秒，1-60000）
     --modifiers                  string    可选   修饰键: none/shift/control/alt/win  默认=none
 
   type_text — 输入文本（支持 Unicode 中文）
     --text                       string    必填   要输入的文本
-  scroll — 在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount；对齐 Claude scroll，TASK343）
+  scroll — 在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount）
     --x                          integer   必填   X 坐标（屏幕像素）
     --y                          integer   必填   Y 坐标（屏幕像素）
     --direction                  string    必填   滚动方向: up/down/left/right

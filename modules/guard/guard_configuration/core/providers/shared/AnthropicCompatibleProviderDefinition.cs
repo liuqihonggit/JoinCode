@@ -110,9 +110,6 @@ public sealed class AnthropicCompatibleProviderDefinition : IProviderDefinition 
         => !string.IsNullOrWhiteSpace(config.ApiKey) || config.EnableOAuthTokenSupport;
 
     /// <inheritdoc />
-    public bool SupportsWebSearch => true;
-
-    /// <inheritdoc />
     public IEnumerable<ModelEntry> AvailableModels => _modelConfigLoader.GetModels(_providerName);
     /// <inheritdoc />
     public string? ResolveAlias(string input) => _modelConfigLoader.ResolveAlias(_providerName, input);

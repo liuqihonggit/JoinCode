@@ -45,8 +45,8 @@ public class DesktopInputToolHandlers {
         return ToolResultBuilder.Success().WithText($"鼠标{actionLabel} ({rx},{ry}){FormatModifierSuffix(mod, modifiers)}: {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
-    /// <summary>三击（Claude computer_toolset 独立成员 triple_click，TASK343；TASK345 补修饰键与可选坐标）</summary>
-    [McpTool("triple_click", "在指定坐标执行左键三击（x/y 可省略=当前光标，modifiers 带修饰键；对齐 Claude triple_click 独立成员）", "desktop")]
+    /// <summary>三击（TASK343；TASK345 补修饰键与可选坐标）</summary>
+    [McpTool("triple_click", "在指定坐标执行左键三击（x/y 可省略=当前光标，modifiers 带修饰键）", "desktop")]
     public async Task<ToolResult> TripleClickAsync(
         [McpToolParameter("X 坐标（像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）", Required = false)] int? x = null,
         [McpToolParameter("Y 坐标（像素；省略=当前光标，需 JCC_MOUSE_INPUT_EXTENDED）", Required = false)] int? y = null,
@@ -95,7 +95,7 @@ public class DesktopInputToolHandlers {
     public async Task<ToolResult> KeyPressAsync(
         [McpToolParameter("Win32 虚拟键码（如 0x0D=回车）", Required = true)] int virtualKey,
         [McpToolParameter("修饰键: none/shift/control/alt/win（可组合用 |）", Required = false)] string modifiers = "none",
-        [McpToolParameter("重复次数（≥1，对齐 Claude key.repeat；开关关闭时忽略并视为 1）", Required = false)] int repeat = 1,
+        [McpToolParameter("重复次数（≥1；开关关闭时忽略并视为 1）", Required = false)] int repeat = 1,
         CancellationToken ct = default) {
         var mod = ParseKeyModifier(modifiers);
         var effectiveRepeat = FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended) ? Math.Max(1, repeat) : 1;
@@ -103,8 +103,8 @@ public class DesktopInputToolHandlers {
         return ToolResultBuilder.Success().WithText($"按键 VK_{virtualKey:X2}+{modifiers}x{effectiveRepeat}: {(op.Succeeded ? "成功" : op.Error)}").Build();
     }
 
-    /// <summary>长按（对齐 Claude hold_key，TASK343）</summary>
-    [McpTool("hold_key", "长按按键指定时长后松开（对齐 Claude hold_key）", "desktop")]
+    /// <summary>长按（TASK343）</summary>
+    [McpTool("hold_key", "长按按键指定时长后松开", "desktop")]
     public async Task<ToolResult> HoldKeyAsync(
         [McpToolParameter("Win32 虚拟键码（如 0x0D=回车）", Required = true)] int virtualKey,
         [McpToolParameter("按住时长（毫秒，1-60000）", Required = true)] int durationMs,
@@ -154,7 +154,7 @@ public class DesktopInputToolHandlers {
         return steps;
     }
 
-    /// <summary>滚轮滚动（对齐 Claude scroll / OpenAI scroll / 微软 wheel_mouse_input，TASK343）</summary>
+    /// <summary>滚轮滚动（TASK343）</summary>
     [McpTool("scroll", "在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount）", "desktop")]
     public async Task<ToolResult> ScrollAsync(
         [McpToolParameter("X 坐标（像素）", Required = true)] int x,

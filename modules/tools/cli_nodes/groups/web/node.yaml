@@ -26,4 +26,4 @@ tools:
     description: "Fetch a URL and convert its HTML content to Markdown format"
   - id: web_search
     mode: host
-    description: "Search the web for up-to-date information (requires Anthropic provider)"
+    description: "Search the web for up-to-date information"

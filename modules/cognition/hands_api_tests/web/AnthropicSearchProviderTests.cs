@@ -11,9 +11,9 @@ public sealed class AnthropicSearchProviderTests {
 
     private readonly Mock<IQueryService> _queryServiceMock = new();
 
-    private static ProviderConfig CreateProviderConfig(bool supportsWebSearch = true) {
+    private static ProviderConfig CreateProviderConfig(ProtocolKind protocol = ProtocolKind.Anthropic) {
         var definitionMock = new Mock<IProviderDefinition>();
-        definitionMock.SetupGet(d => d.SupportsWebSearch).Returns(supportsWebSearch);
+        definitionMock.SetupGet(d => d.Protocol).Returns(protocol);
         definitionMock.SetupGet(d => d.DefaultFastModelId).Returns(DefaultAnthropicFastModelId);
         definitionMock.SetupGet(d => d.Vendor).Returns(VendorKind.Anthropic);
         definitionMock.SetupGet(d => d.ProviderName).Returns("anthropic");
@@ -30,23 +30,23 @@ public sealed class AnthropicSearchProviderTests {
         };
     }
 
-    private AnthropicSearchProvider CreateProvider(bool supportsWebSearch = true)
+    private AnthropicSearchProvider CreateProvider(ProtocolKind protocol = ProtocolKind.Anthropic)
         => new(
             clock: SystemClockService.Instance,
             queryService: _queryServiceMock.Object,
-            providerConfig: CreateProviderConfig(supportsWebSearch));
+            providerConfig: CreateProviderConfig(protocol));
 
     #region IsAvailable
 
     [Fact]
-    public async Task IsAvailable_WhenSupportsWebSearch_ReturnsTrue() {
-        await using var provider = CreateProvider(supportsWebSearch: true);
+    public async Task IsAvailable_WhenAnthropicProtocol_ReturnsTrue() {
+        await using var provider = CreateProvider(ProtocolKind.Anthropic);
         provider.IsAvailable.Should().BeTrue();
     }
 
     [Fact]
-    public async Task IsAvailable_WhenNotSupportWebSearch_ReturnsFalse() {
-        await using var provider = CreateProvider(supportsWebSearch: false);
+    public async Task IsAvailable_WhenOtherProtocol_ReturnsFalse() {
+        await using var provider = CreateProvider(ProtocolKind.OpenAiCompatible);
         provider.IsAvailable.Should().BeFalse();
     }
 
@@ -61,14 +61,14 @@ public sealed class AnthropicSearchProviderTests {
 
     #endregion
 
-    #region SearchAsync - Provider 检查
+    #region SearchAsync - 协议检查
 
     [Fact]
-    public async Task SearchAsync_NotSupportWebSearch_ReturnsError() {
-        await using var provider = CreateProvider(supportsWebSearch: false);
+    public async Task SearchAsync_OtherProtocol_ReturnsError() {
+        await using var provider = CreateProvider(ProtocolKind.OpenAiCompatible);
         var result = await provider.SearchAsync(new SearchRequest("test")).ConfigureAwait(true);
         result.Success.Should().BeFalse();
-        result.ErrorMessage.Should().Contain("does not support web search");
+        result.ErrorMessage.Should().Contain("does not support");
     }
 
     #endregion

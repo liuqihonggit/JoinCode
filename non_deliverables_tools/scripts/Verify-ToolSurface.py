@@ -12,6 +12,10 @@
   python non_deliverables_tools/scripts/Verify-ToolSurface.py
   python non_deliverables_tools/scripts/Verify-ToolSurface.py --live=artifacts/bin/JoinCode/Debug/net10.0
 退出码：0 全通过 / 1 有漂移 / 2 环境不满足（--live 指定的 exe 不存在）。
+
+附表5 工具声明中立性：node.yaml 的 description 与 tool_catalog.yaml 的 summary
+不得出现「requires/需要/仅支持/仅限 … provider/供应商」式专属文案；工具始终可调，
+能力不支持由运行时错误告知 LLM。
 """
 from __future__ import annotations
 
@@ -223,6 +227,22 @@ def main() -> int:
         failures.append(f"节点 {missing} 未在 base.yaml cli-commands 声明")
     for extra in sorted(profile_set - node_set):
         failures.append(f"profile 声明了不存在的命令节点 {extra}")
+
+    # 表5：工具声明中立性 — 描述只写工具做什么，不写“需要 X 供应商”
+    print("\n=== 表5 工具声明中立性 ===")
+    exclusivity = re.compile(r"(requires|需要|仅支持|仅限).{0,16}(provider|供应商)", re.I)
+    surfaces = [ROOT / "resources/tools/tool_catalog.yaml"] + sorted(GROUPS_DIR.glob("*/node.yaml"))
+    neutral_hits: list[str] = []
+    for surface in surfaces:
+        for lineno, line in enumerate(surface.read_text(encoding="utf-8").splitlines(), 1):
+            stripped = line.strip()
+            if (stripped.startswith("summary:") or stripped.startswith("description:")) and exclusivity.search(stripped):
+                neutral_hits.append(f"{surface.relative_to(ROOT).as_posix()}:{lineno}: {stripped}")
+    if neutral_hits:
+        for hit in neutral_hits:
+            failures.append(f"工具声明含供应商专属文案: {hit}")
+    else:
+        print("  [OK] 工具描述无供应商专属文案")
 
     print()
     if failures:

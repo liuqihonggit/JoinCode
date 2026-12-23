@@ -1,8 +1,8 @@
 namespace Services.Web;
 
 /// <summary>
-/// Anthropic web_search 供应商 — 复用现有 Anthropic 服务端 web_search_20250305 工具链路。
-/// 仅当 ProviderConfig.Definition.SupportsWebSearch 为 true 时可用。
+/// Anthropic web_search 供应商 — 复用 Anthropic 协议的 web_search_20250305 服务端工具链路。
+/// 当前 LLM 采用 Anthropic 协议且存在查询服务时可用；端点不支持该工具时由 <see cref="SearchProviderCoordinator"/> 继续尝试下一供应商。
 /// 优先级 500，由 <see cref="AnthropicWebSearchCore"/> 提供共享逻辑。
 /// </summary>
 public sealed partial class AnthropicSearchProvider : SearchProviderBase {
@@ -17,7 +17,7 @@ public sealed partial class AnthropicSearchProvider : SearchProviderBase {
     /// </summary>
     /// <param name="clock">时钟服务，用于生成搜索提示词中的当前日期。</param>
     /// <param name="queryService">可选的查询服务，用于执行 Anthropic web_search。</param>
-    /// <param name="providerConfig">可选的供应商配置，用于判断是否支持 WebSearch。</param>
+    /// <param name="providerConfig">可选的供应商配置，用于判断当前协议与读取快速模型 ID。</param>
     /// <param name="logger">可选日志记录器。</param>
     public AnthropicSearchProvider(
         IClockService? clock = null,
@@ -38,17 +38,18 @@ public sealed partial class AnthropicSearchProvider : SearchProviderBase {
 
     /// <inheritdoc />
     public override bool IsAvailable =>
-        _providerConfig is { Definition.SupportsWebSearch: true } && _queryService is not null;
+        _providerConfig is { Definition: { Protocol: ProtocolKind.Anthropic } } && _queryService is not null;
 
     /// <inheritdoc />
     protected override async Task<SearchProviderResult> SearchCoreAsync(SearchRequest request, CancellationToken cancellationToken) {
         var providerConfig = _providerConfig;
         var queryService = _queryService;
-        if (providerConfig is null || queryService is null) {
-            return new SearchProviderResult(false, Name, [], 0, "Anthropic provider not available");
+        var definition = providerConfig?.Definition;
+        if (providerConfig is null || queryService is null || definition is null) {
+            return new SearchProviderResult(false, Name, [], 0, "Query service not available");
         }
-        if (providerConfig.Definition is not { SupportsWebSearch: true }) {
-            return new SearchProviderResult(false, Name, [], 0, "Anthropic provider does not support web search");
+        if (definition.Protocol != ProtocolKind.Anthropic) {
+            return new SearchProviderResult(false, Name, [], 0, "Current provider protocol does not support server-side web search");
         }
 
         var chatHistory = new MessageList();
@@ -60,7 +61,7 @@ public sealed partial class AnthropicSearchProvider : SearchProviderBase {
             Temperature = 0,
             MaxTokens = 4096,
             FastMode = true,
-            FastModelId = providerConfig.Definition.DefaultFastModelId,
+            FastModelId = definition.DefaultFastModelId,
             ExtensionData = new Dictionary<string, JsonElement> {
                 ["web_search_tool"] = webSearchToolSchema
             }

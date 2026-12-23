@@ -193,14 +193,14 @@ public class WebToolHandlers {
     }
 
     /// <summary>
-    /// 异步执行 Web 搜索，返回匹配查询的链接列表（需要 Anthropic 供应商支持）。
+    /// 异步执行 Web 搜索，返回匹配查询的链接列表。
     /// </summary>
     /// <param name="query">搜索查询字符串。</param>
     /// <param name="allowed_domains">可选的允许域名白名单。</param>
     /// <param name="blocked_domains">可选的屏蔽域名黑名单。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>包含搜索结果链接列表与诊断信息的工具结果。</returns>
-    [McpTool(WebToolNameEnumConstants.WebSearch, "Search the web for up-to-date information (requires Anthropic provider)", "web", ConcurrencySafe = true)]
+    [McpTool(WebToolNameEnumConstants.WebSearch, "Search the web for up-to-date information", "web", ConcurrencySafe = true)]
     public async Task<ToolResult> WebSearchAsync(
         [McpToolParameter("Search query")] string query,
         [McpToolParameter("Only include results from these domains", Required = false)] string[]? allowed_domains = null,

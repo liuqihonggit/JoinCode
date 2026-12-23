@@ -5,7 +5,7 @@
   <RootNamespace>JoinCode.Sdk</RootNamespace>
     <AssemblyName>JoinCode.Sdk</AssemblyName>
     <PackageId>JoinCode.Sdk</PackageId>
-    <Description>JoinCode SDK 聚合包 — 一行代码启动 AI Coding 助手</Description>
+    <Description>JoinCode SDK 聚合包 — 一行代码启动通用编程智能体</Description>
     <AllowPack>true</AllowPack>
     <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
     <JccApiVisibility>public</JccApiVisibility>

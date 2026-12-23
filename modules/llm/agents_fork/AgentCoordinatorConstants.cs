@@ -64,6 +64,6 @@ public static class AgentCoordinatorConstants {
     /// </summary>
     public static class SystemPrompts {
         /// <summary>子 Agent 系统消息模板</summary>
-        public const string SubAgentSystemMessage = "你是一个专业的助手，正在执行以下任务: {0}";
+        public const string SubAgentSystemMessage = "你是一个通用编程智能体，正在执行以下任务: {0}";
     }
 }

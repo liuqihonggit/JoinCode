@@ -32,7 +32,7 @@ public class CodeGenerationToolHandlers {
         }
 
         var promptBuilder = new StringBuilder(1024);
-        promptBuilder.AppendLine("你是一位专业的 C# 开发专家。请根据以下需求生成高质量的 C# 代码。");
+        promptBuilder.AppendLine("你是一位专业的代码生成专家。请根据以下需求生成高质量的 C# 代码。");
         promptBuilder.AppendLine();
         promptBuilder.AppendLine("## 需求描述");
         promptBuilder.AppendLine(description);

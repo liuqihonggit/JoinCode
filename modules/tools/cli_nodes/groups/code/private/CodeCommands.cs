@@ -50,7 +50,7 @@ internal static partial class CodeCommands {
         var code = Required(o, "code", "analyze_csharp_code");
         var focus = Get(o, "focus", "all");
         var prompt = $"""
-            你是一位资深的 C# 代码审查专家。请分析以下代码并提供详细的改进建议。
+            你是一位资深的代码审查专家。请分析以下 C# 代码并提供详细的改进建议。
 
             ## 待分析代码
             ```csharp
@@ -127,7 +127,7 @@ internal static partial class CodeCommands {
         var context = Get(o, "context", "");
         var framework = Get(o, "framework_version", "");
         var prompt = $"""
-            你是一位专业的 C# 开发专家。请根据描述生成 C# 代码。
+            你是一位专业的代码生成专家。请根据描述生成 C# 代码。
 
             需求: {desc}
             {(!string.IsNullOrEmpty(context) ? "上下文: " + context + "\n" : "")}
@@ -172,7 +172,7 @@ internal static partial class CodeCommands {
 
     private static Task<int> WorkflowGenerateCodeAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
         var requirement = Required(o, "requirement", "mcp_ai_workflow_workflow_generate_code");
-        var prompt = $"你是一位专业的 C# 开发专家。请根据以下需求生成完整代码:\n{requirement}\n只输出代码与简要说明。";
+        var prompt = $"你是一位专业的代码生成专家。请根据以下需求生成完整代码:\n{requirement}\n只输出代码与简要说明。";
         return AskAndPrintAsync(prompt, ct);
     }
 
@@ -185,7 +185,7 @@ internal static partial class CodeCommands {
 
     private static async Task<int> AskAndPrintAsync(string prompt, CancellationToken ct) {
         try {
-            var reply = await CliNodeLlm.AskTextAsync("你是专业的 C# 开发助手。", prompt, ct).ConfigureAwait(false);
+            var reply = await CliNodeLlm.AskTextAsync("你是通用编程智能体。", prompt, ct).ConfigureAwait(false);
             Console.Out.Write(reply);
             return 0;
         } catch (ArgumentException ex) {

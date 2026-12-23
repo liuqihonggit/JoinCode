@@ -1,6 +1,6 @@
 # JoinCode SDK
 
-一行代码启动 AI Coding 助手。
+一行代码启动通用编程智能体。
 
 ## 安装
 

@@ -31,7 +31,7 @@ public class CodeAnalysisToolHandlers {
         }
 
         var promptBuilder = new StringBuilder(1024);
-        promptBuilder.AppendLine("你是一位资深的 C# 代码审查专家。请分析以下代码并提供详细的改进建议。");
+        promptBuilder.AppendLine("你是一位资深的代码审查专家。请分析以下 C# 代码并提供详细的改进建议。");
         promptBuilder.AppendLine();
         promptBuilder.AppendLine("## 待分析代码");
         promptBuilder.AppendLine("```csharp");

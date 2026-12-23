@@ -113,7 +113,7 @@
 | [`JoinCode`](../../apps/cli/JoinCode.csproj) | 可执行入口 | JoinCode 命令行工具 |
 | [`JoinCode.Engine`](../../apps/engine/JoinCode.Engine.csproj) | 库 | JoinCode 引擎库 — 会话/回合驱动/协议层（ADR 0143：GUI/TUI/CLI 多宿主共享，协议层唯一数据源） |
 | [`NativeTui.Host`](../../apps/native_tui_host/NativeTui.Host.csproj) | 库 | NativeTui 宿主 — 进程内直连 jcc 引擎（ADR 0143 阶段二：IEventConsumer 事件直喂 ReplView，零协议税） |
-| [`Sdk`](../../apps/sdk/Sdk.csproj) | 库 | JoinCode SDK 聚合包 — 一行代码启动 AI Coding 助手 |
+| [`Sdk`](../../apps/sdk/Sdk.csproj) | 库 | JoinCode SDK 聚合包 — 一行代码启动通用编程智能体 |
 
 <a id="domain-async_primitives"></a>
 

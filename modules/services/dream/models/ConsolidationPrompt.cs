@@ -55,6 +55,34 @@ public static class ConsolidationPrompt {
     }
 
     /// <summary>
+    /// 构建无工具元记忆整合提示词 — 现有元记忆 + 会话摘录 → 完整替换正文（受 MemoryWiringDreamPersist 开关控制）。
+    /// </summary>
+    /// <param name="currentMemory">当前元记忆正文。</param>
+    /// <param name="maxBytes">UTF-8 字节预算。</param>
+    /// <param name="transcriptExcerpts">会话摘录。</param>
+    /// <param name="sessionCount">会话数量。</param>
+    /// <returns>系统提示词与用户提示词。</returns>
+    public static DreamPrompts BuildMetaMemoryPrompts(
+        string currentMemory,
+        int maxBytes,
+        string transcriptExcerpts,
+        int sessionCount) {
+        var catalog = PromptResourceLoader.Default;
+        var current = string.IsNullOrEmpty(currentMemory) ? "（当前为空）" : currentMemory;
+        var excerpts = string.IsNullOrEmpty(transcriptExcerpts) ? "（无可用会话摘录）" : transcriptExcerpts;
+        var system = catalog.RenderBlock("dream_consolidation", "meta_memory_system", new Dictionary<string, string> {
+            ["meta_current_memory"] = current,
+            ["meta_current_bytes"] = MetaMemoryContract.CountBytes(currentMemory).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["meta_max_bytes"] = maxBytes.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
+        var user = catalog.RenderBlock("dream_consolidation", "meta_memory_user", new Dictionary<string, string> {
+            ["session_count"] = sessionCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["session_excerpts"] = excerpts,
+        });
+        return new DreamPrompts(system, user);
+    }
+
+    /// <summary>
     /// 工具约束说明 — 正文来自 <c>resources/prompts/templates/dream/dream_consolidation.yml</c>。
     /// </summary>
     public static string ToolConstraints =>

@@ -13,6 +13,25 @@ public static class ExtractMemoriesSection {
     private const string ResourceName = "extract_memories";
 
     /// <summary>
+    /// 构建固定预算元记忆合并提示词（合并写入 .jcc/MEMORY.md，唯一工具 memory_meta_write）。
+    /// </summary>
+    /// <param name="newMessageCount">最近待分析消息估算数。</param>
+    /// <param name="currentContent">当前元记忆完整正文（空内容用占位文本）。</param>
+    /// <param name="maxBytes">UTF-8 字节预算。</param>
+    /// <returns>子代理提示词。</returns>
+    public static string BuildMetaMemoryUpdatePrompt(int newMessageCount, string currentContent, int maxBytes) {
+        var catalog = PromptResourceLoader.Default;
+        var content = string.IsNullOrEmpty(currentContent) ? "（当前为空）" : currentContent;
+        return catalog.RenderBlock(ResourceName, "meta_memory_update", new Dictionary<string, string> {
+            ["new_message_count"] = newMessageCount.ToString(CultureInfo.InvariantCulture),
+            ["meta_current_content"] = content,
+            ["meta_current_bytes"] = MetaMemoryContract.CountBytes(currentContent).ToString(CultureInfo.InvariantCulture),
+            ["meta_max_bytes"] = maxBytes.ToString(CultureInfo.InvariantCulture),
+            ["meta_write_tool"] = MemoryToolNameEnumConstants.MemoryMetaWrite,
+        });
+    }
+
+    /// <summary>
     /// 构建记忆提取提示词（仅自动记忆模式）
     /// </summary>
     public static string BuildExtractAutoOnlyPrompt(int newMessageCount, string existingMemories, bool skipIndex = false) =>

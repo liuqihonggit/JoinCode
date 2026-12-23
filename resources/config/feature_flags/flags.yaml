@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（44 项）
+# flags：布尔安全开关（50 项）
 schema_version: 1
 
 flags:
@@ -300,10 +300,10 @@ flags:
   - key: MetaMemory
     env: JCC_META_MEMORY
     type: bool
-    default: false
+    default: true
     fail_safe: true
     group: behavior
-    description: "2K 元记忆固定预算闭环总开关（默认关闭试点；关闭保持既有 memory 段双路径读取与通用文件工具语义，TASK359）"
+    description: "2K 元记忆固定预算闭环总开关（默认启用；关闭保持既有 memory 段双路径读取与通用文件工具语义，TASK359）"
   - key: MetaMemoryInject
     parent: MetaMemory
     env: JCC_META_MEMORY_INJECT
@@ -328,3 +328,50 @@ flags:
     fail_safe: true
     group: behavior
     description: "写入防御链 guard-meta-memory 步骤拦截通用 file_write/file_edit 等改写元记忆路径（关闭不拦截，TASK359）"
+  - key: MemoryWiring
+    env: JCC_MEMORY_WIRING
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "记忆模块接线修复总开关（默认启用；关闭回退修复前各接入点语义，TASK360）"
+  - key: MemoryWiringRememberSkill
+    parent: MemoryWiring
+    env: JCC_MEMORY_WIRING_REMEMBER_SKILL
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "remember 技能改用 memory_meta_write 并携带结构化参数（关闭回退旧技能定义，TASK360）"
+  - key: MemoryWiringPostSampling
+    parent: MemoryWiring
+    env: JCC_MEMORY_WIRING_POST_SAMPLING
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "Post-sampling 回调从 DI 自动注册到管理器（关闭不自动注册，TASK360）"
+  - key: MemoryWiringExtractMeta
+    parent: MemoryWiring
+    env: JCC_MEMORY_WIRING_EXTRACT_META
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "ExtractMemories 子代理改为合并写入规范元记忆 .jcc/MEMORY.md（关闭回退 .jcc/memory 主题文件模式，TASK360）"
+  - key: MemoryWiringMemoryCommand
+    parent: MemoryWiring
+    env: JCC_MEMORY_WIRING_MEMORY_COMMAND
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "/memory 命令与 MemoryPaths 统一到 memdir 实际目录并展示元记忆（关闭回退旧目录展示，TASK360）"
+  - key: MemoryWiringDreamPersist
+    parent: MemoryWiring
+    env: JCC_MEMORY_WIRING_DREAM_PERSIST
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "Dream 整合结果落盘到规范元记忆 .jcc/MEMORY.md（关闭只记录 DreamTurn 不落盘，TASK360）"

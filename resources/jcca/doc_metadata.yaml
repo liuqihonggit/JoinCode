@@ -695,3 +695,6 @@ documents:
   - path: docs/implemented/adr/architecture/0247-meta-memory-fixed-budget-write-contract.md
     kind: ADR
     valid_until: "2027-12-24"
+  - path: docs/implemented/adr/architecture/0248-memory-wiring-unified-entry-and-switches.md
+    kind: ADR
+    valid_until: "2027-12-24"

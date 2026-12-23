@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **44** / 阈值 **6** / 参数 **1181** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **50** / 阈值 **6** / 参数 **1181** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -69,10 +69,16 @@
 | `WorktreeAutoReclaim` | true | `JCC_WORKTREE_AUTO_RECLAIM` | 子代理 worktree 自动回收总开关（任务自然结束回收无变更 worktree + 会话启动清扫残留；关闭恢复仅显式 worktree_remove 语义，TASK346） |
 | `WorktreeReclaimOnComplete` | true | `JCC_WORKTREE_RECLAIM_ON_COMPLETE` | 子代理任务自然结束后自动回收 worktree（无未提交变更且无独有提交才删，有变更保留；关闭不回收，TASK346） |
 | `WorktreeReclaimOnStartup` | true | `JCC_WORKTREE_RECLAIM_ON_STARTUP` | 会话启动与后台家政清扫当前工作区 .jcc/worktrees 下超过宽限期的干净无独有提交临时 worktree（关闭不扫描，TASK346） |
-| `MetaMemory` | false | `JCC_META_MEMORY` | 2K 元记忆固定预算闭环总开关（默认关闭试点；关闭保持既有 memory 段双路径读取与通用文件工具语义，TASK359） |
+| `MetaMemory` | true | `JCC_META_MEMORY` | 2K 元记忆固定预算闭环总开关（默认启用；关闭保持既有 memory 段双路径读取与通用文件工具语义，TASK359） |
 | `MetaMemoryInject` | true | `JCC_META_MEMORY_INJECT` | 每回合注入 2K 元记忆（读 .jcc/MEMORY.md，带预算头/超限截断提示；关闭回退 MemorySection 既有双路径无上限读取，TASK359） |
 | `MetaMemoryWriteTool` | true | `JCC_META_MEMORY_WRITE_TOOL` | 启用 LLM 专用写工具 memory_meta_write（整篇覆盖+超限拒绝不落盘；关闭时工具拒绝写入，元记忆只读注入，TASK359） |
 | `MetaMemoryWriteGuard` | true | `JCC_META_MEMORY_WRITE_GUARD` | 写入防御链 guard-meta-memory 步骤拦截通用 file_write/file_edit 等改写元记忆路径（关闭不拦截，TASK359） |
+| `MemoryWiring` | true | `JCC_MEMORY_WIRING` | 记忆模块接线修复总开关（默认启用；关闭回退修复前各接入点语义，TASK360） |
+| `MemoryWiringRememberSkill` | true | `JCC_MEMORY_WIRING_REMEMBER_SKILL` | remember 技能改用 memory_meta_write 并携带结构化参数（关闭回退旧技能定义，TASK360） |
+| `MemoryWiringPostSampling` | true | `JCC_MEMORY_WIRING_POST_SAMPLING` | Post-sampling 回调从 DI 自动注册到管理器（关闭不自动注册，TASK360） |
+| `MemoryWiringExtractMeta` | true | `JCC_MEMORY_WIRING_EXTRACT_META` | ExtractMemories 子代理改为合并写入规范元记忆 .jcc/MEMORY.md（关闭回退 .jcc/memory 主题文件模式，TASK360） |
+| `MemoryWiringMemoryCommand` | true | `JCC_MEMORY_WIRING_MEMORY_COMMAND` | /memory 命令与 MemoryPaths 统一到 memdir 实际目录并展示元记忆（关闭回退旧目录展示，TASK360） |
+| `MemoryWiringDreamPersist` | true | `JCC_MEMORY_WIRING_DREAM_PERSIST` | Dream 整合结果落盘到规范元记忆 .jcc/MEMORY.md（关闭只记录 DreamTurn 不落盘，TASK360） |
 
 ## 安全阈值（thresholds）
 

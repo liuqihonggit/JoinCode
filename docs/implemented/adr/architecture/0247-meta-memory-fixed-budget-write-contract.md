@@ -58,7 +58,7 @@ public interface IMetaMemoryService {
 
 | 开关 | 父级 | 环境变量 | 默认 | fail_safe | 语义 |
 |---|---|---|---|---|---|
-| `MetaMemory` | — | `JCC_META_MEMORY` | `false`（试点默认关闭） | `true` | 总开关；关闭保持既有记忆读取与文件工具语义 |
+| `MetaMemory` | — | `JCC_META_MEMORY` | `true`（ADR 0248 起默认开启） | `true` | 总开关；关闭保持既有记忆读取与文件工具语义 |
 | `MetaMemoryInject` | `MetaMemory` | `JCC_META_MEMORY_INJECT` | `true` | `true` | 每回合注入 2K 元记忆与预算头/超限提示；关闭回退旧双路径读取 |
 | `MetaMemoryWriteTool` | `MetaMemory` | `JCC_META_MEMORY_WRITE_TOOL` | `true` | `true` | 启用 `memory_meta_write`；关闭时工具拒绝写入 |
 | `MetaMemoryWriteGuard` | `MetaMemory` | `JCC_META_MEMORY_WRITE_GUARD` | `true` | `true` | 写入防御链拦截通用文件工具改写元记忆路径；关闭放行 |

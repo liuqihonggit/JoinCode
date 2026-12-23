@@ -73,8 +73,42 @@ public sealed class ExtractMemoriesCallbackTests {
         }
 
         forkMock.Verify(f => f.ForkAsync(
-            It.Is<ForkOptions>(o => o.TaskDescription == "extract_memories"),
+            It.Is<ForkOptions>(o => o.TaskDescription.Contains("memory_meta_write", StringComparison.Ordinal)
+                && o.AllowedTools.SequenceEqual(new[] { MemoryToolNameEnumConstants.MemoryMetaWrite })),
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public void BuildMetaMemoryUpdatePrompt_ContainsMetaPathBudgetAndWriteTool() {
+        var prompt = ExtractMemoriesSection.BuildMetaMemoryUpdatePrompt(5, "existing-meta", 2048);
+
+        prompt.Should().Contain(".jcc/MEMORY.md");
+        prompt.Should().Contain(MemoryToolNameEnumConstants.MemoryMetaWrite);
+        prompt.Should().Contain("2048");
+        prompt.Should().Contain("existing-meta");
+    }
+
+    [Fact]
+    public async Task OnPostSamplingAsync_MetaMemoryMode_ReadsCanonicalMetaAndPassesPromptToFork() {
+        var fs = CreateFileSystem();
+        var metaPath = MetaMemoryContract.ResolvePath(fs.GetCurrentDirectory());
+        fs.WriteAllText(metaPath, "既有结论：固定预算 2K");
+
+        var forkMock = new Mock<IForkSubAgentManager>();
+        ForkOptions? captured = null;
+        forkMock.Setup(f => f.ForkAsync(It.IsAny<ForkOptions>(), It.IsAny<CancellationToken>()))
+            .Callback<ForkOptions, CancellationToken>((o, _) => captured = o)
+            .ReturnsAsync(new ForkResult { ForkId = "fork-1", State = ForkState.Completed });
+
+        await using var callback = CreateCallback(fs, forkMock.Object);
+        await callback.OnPostSamplingAsync(CreateContext()).ConfigureAwait(true);
+
+        captured.Should().NotBeNull();
+        captured!.TaskDescription.Should().Contain("既有结论：固定预算 2K");
+        captured.TaskDescription.Should().Contain(".jcc/MEMORY.md");
+        captured.TaskDescription.Should().Contain("memory_meta_write");
+        captured.AllowedTools.Should().ContainSingle().Which.Should().Be(MemoryToolNameEnumConstants.MemoryMetaWrite);
+        captured.UseExactTools.Should().BeTrue();
     }
 
     [Fact]
@@ -104,7 +138,7 @@ public sealed class ExtractMemoriesCallbackTests {
         await callback.OnPostSamplingAsync(context).ConfigureAwait(true);
 
         forkMock.Verify(f => f.ForkAsync(
-            It.Is<ForkOptions>(o => o.SystemPrompt != null),
+            It.Is<ForkOptions>(o => o.SystemPrompt != null && o.TaskDescription.Contains("memory_meta_write", StringComparison.Ordinal)),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 }

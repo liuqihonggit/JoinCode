@@ -16,6 +16,9 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         Diag.WriteLine($"[REPO-CASE] audit={JccFeatureFlags.RepoCaseAuditEnabled}");
         Diag.WriteLine($"[GH-ROUTING] dynamic={JccFeatureFlags.GitHubApiDynamicRoutingEnabled} latency={JccFeatureFlags.GitHubApiLatencyRoutingEnabled}");
         Diag.WriteLine($"[META-MEMORY] master={JccFeatureFlags.MetaMemoryEnabled} inject={JccFeatureFlags.MetaMemoryInjectEnabled} writeTool={JccFeatureFlags.MetaMemoryWriteToolEnabled} guard={JccFeatureFlags.MetaMemoryWriteGuardEnabled} maxBytes={MetaMemoryContract.GetMaxBytes()}");
+        var postSamplingManager = host.Services.GetService<Core.Hooks.Lifecycle.PostSamplingCallbackManager>();
+        postSamplingManager?.EnsureAutoRegistered();
+        Diag.WriteLine($"[MEMORY-WIRING] master={JccFeatureFlags.MemoryWiringEnabled} rememberSkill={JccFeatureFlags.MemoryWiringRememberSkillEnabled} postSampling={JccFeatureFlags.MemoryWiringPostSamplingEnabled} extractMeta={JccFeatureFlags.MemoryWiringExtractMetaEnabled} memoryCommand={JccFeatureFlags.MemoryWiringMemoryCommandEnabled} dreamPersist={JccFeatureFlags.MemoryWiringDreamPersistEnabled} postSamplingCallbacks={postSamplingManager?.RegisteredCount ?? 0}");
 
         var housekeeping = await RunHousekeepingAsync(host, ct).ConfigureAwait(false);
 

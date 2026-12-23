@@ -97,10 +97,7 @@ public sealed partial class SkillExecutionMiddleware : ServiceEntity, ISkillMidd
             throw new InvalidOperationException(ContractsErrorMessages.ToolStepMustSpecifyTool);
         }
 
-        var prompt = step.Prompt != null ? _variableResolver.Resolve(step.Prompt, variables) : "";
-        var arguments = new Dictionary<string, JsonElement> {
-            ["input"] = JsonSerializer.SerializeToElement(prompt, SkillsJsonContext.Default.String)
-        };
+        var arguments = BuildToolArguments(step, variables);
 
         var result = await _toolExecutionGateway.ExecuteAsync(step.Tool, arguments, context.CancellationToken).ConfigureAwait(false);
 
@@ -110,6 +107,22 @@ public sealed partial class SkillExecutionMiddleware : ServiceEntity, ISkillMidd
         }
 
         return result.GetFirstText() ?? "";
+    }
+
+    private Dictionary<string, JsonElement> BuildToolArguments(SkillStep step, Dictionary<string, JsonElement> variables) {
+        if (step.ToolArguments.Count > 0) {
+            var explicitArguments = new Dictionary<string, JsonElement>(step.ToolArguments.Count, StringComparer.Ordinal);
+            foreach (var (key, template) in step.ToolArguments) {
+                var resolved = _variableResolver.Resolve(template, variables);
+                explicitArguments[key] = JsonSerializer.SerializeToElement(resolved, SkillsJsonContext.Default.String);
+            }
+            return explicitArguments;
+        }
+
+        var prompt = step.Prompt != null ? _variableResolver.Resolve(step.Prompt, variables) : "";
+        return new Dictionary<string, JsonElement> {
+            ["input"] = JsonSerializer.SerializeToElement(prompt, SkillsJsonContext.Default.String)
+        };
     }
 
     private async Task<string?> ExecutePromptStepAsync(

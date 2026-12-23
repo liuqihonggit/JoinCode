@@ -133,7 +133,7 @@ public enum JccFeatureFlag {
     /// <summary>Goal 蜂群 DAG 子开关（<c>JCC_GOAL_SWARM</c>，未设置=启用；关闭拒绝 /goal_swarm 启动）。</summary>
     GoalSwarm,
 
-    /// <summary>2K 元记忆固定预算闭环总开关（<c>JCC_META_MEMORY</c>，未设置=关闭，试点；关闭保持既有 memory 段与文件工具语义，TASK359）。</summary>
+    /// <summary>2K 元记忆固定预算闭环总开关（<c>JCC_META_MEMORY</c>，未设置=启用；关闭保持既有 memory 段与文件工具语义，TASK359）。</summary>
     MetaMemory,
 
     /// <summary>每回合注入固定预算元记忆（<c>JCC_META_MEMORY_INJECT</c>，未设置=启用；关闭回退 MemorySection 既有双路径无上限读取，TASK359）。</summary>
@@ -144,4 +144,22 @@ public enum JccFeatureFlag {
 
     /// <summary>写入防御链拦截通用文件工具写元记忆路径（<c>JCC_META_MEMORY_WRITE_GUARD</c>，未设置=启用；关闭不拦截，TASK359）。</summary>
     MetaMemoryWriteGuard,
+
+    /// <summary>记忆模块接线修复总开关（<c>JCC_MEMORY_WIRING</c>，未设置=启用；关闭回退修复前各接入点语义，TASK360）。</summary>
+    MemoryWiring,
+
+    /// <summary>remember 技能改用 memory_meta_write 并携带结构化参数（<c>JCC_MEMORY_WIRING_REMEMBER_SKILL</c>，未设置=启用；关闭回退旧技能定义，TASK360）。</summary>
+    MemoryWiringRememberSkill,
+
+    /// <summary>Post-sampling 回调从 DI 自动注册到管理器（<c>JCC_MEMORY_WIRING_POST_SAMPLING</c>，未设置=启用；关闭不自动注册，TASK360）。</summary>
+    MemoryWiringPostSampling,
+
+    /// <summary>ExtractMemories 子代理改为合并写入规范元记忆（<c>JCC_MEMORY_WIRING_EXTRACT_META</c>，未设置=启用；关闭回退 .jcc/memory 主题文件模式，TASK360）。</summary>
+    MemoryWiringExtractMeta,
+
+    /// <summary>/memory 命令与 MemoryPaths 统一到 memdir 实际目录并展示元记忆（<c>JCC_MEMORY_WIRING_MEMORY_COMMAND</c>，未设置=启用；关闭回退旧目录展示，TASK360）。</summary>
+    MemoryWiringMemoryCommand,
+
+    /// <summary>Dream 整合结果落盘到规范元记忆（<c>JCC_MEMORY_WIRING_DREAM_PERSIST</c>，未设置=启用；关闭只记录 DreamTurn 不落盘，TASK360）。</summary>
+    MemoryWiringDreamPersist,
 }

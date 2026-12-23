@@ -10,6 +10,7 @@ public sealed partial class DreamFeature : ServiceEntity, IDreamFeature {
     private readonly IDreamTaskRegistry _taskRegistry;
     private readonly AutoDreamConfig _config;
     private readonly MiddlewarePipeline<DreamContext>? _pipeline;
+    private readonly IFileSystem? _fileSystem;
     private readonly ILogger<DreamFeature>? _logger;
 
     /// <summary>
@@ -21,19 +22,22 @@ public sealed partial class DreamFeature : ServiceEntity, IDreamFeature {
     /// <param name="config">自动做梦配置</param>
     /// <param name="pipeline">中间件管道（可选）</param>
     /// <param name="logger">日志记录器</param>
+    /// <param name="fileSystem">文件系统（可选，启用元记忆落盘时必需）</param>
     public DreamFeature(
         IChatCompletionClient chatCompletionClient,
         ISessionScanner sessionScanner,
         IDreamTaskRegistry taskRegistry,
         AutoDreamConfig? config = null,
         MiddlewarePipeline<DreamContext>? pipeline = null,
-        ILogger<DreamFeature>? logger = null) {
+        ILogger<DreamFeature>? logger = null,
+        IFileSystem? fileSystem = null) {
         _chatCompletionClient = chatCompletionClient ?? throw new ArgumentNullException(nameof(chatCompletionClient));
         _sessionScanner = sessionScanner ?? throw new ArgumentNullException(nameof(sessionScanner));
         _taskRegistry = taskRegistry ?? throw new ArgumentNullException(nameof(taskRegistry));
         _config = config ?? new AutoDreamConfig();
         _pipeline = pipeline;
         _logger = logger;
+        _fileSystem = fileSystem;
     }
 
     /// <inheritdoc />
@@ -134,8 +138,7 @@ public sealed partial class DreamFeature : ServiceEntity, IDreamFeature {
             cancellationToken).ConfigureAwait(false);
 
         // 4. 构建提示词
-        var systemPrompt = BuildSystemPrompt();
-        var userPrompt = BuildConsolidationPrompt(sessionIds);
+        var (systemPrompt, userPrompt, useMetaMemory) = await BuildConsolidationPromptsAsync(sessionIds, cancellationToken).ConfigureAwait(false);
 
         // 5. 调用LLM进行整合
         var chatHistory = new MessageList();
@@ -146,16 +149,55 @@ public sealed partial class DreamFeature : ServiceEntity, IDreamFeature {
             chatHistory,
             cancellationToken).ConfigureAwait(false);
 
-        // 6. 记录回合
+        // 6. 元记忆模式下校验落盘并记录回合
+        (string TurnText, IReadOnlyList<string> TouchedPaths) recorded;
+        if (useMetaMemory) {
+            recorded = await PersistMetaMemoryAsync(taskId, consolidationResult, cancellationToken).ConfigureAwait(false);
+        } else {
+            recorded = (consolidationResult, Array.Empty<string>());
+        }
+
         await _taskRegistry.AddDreamTurnAsync(
             taskId,
-            new DreamTurn { Text = consolidationResult, ToolUseCount = 0 },
-            Array.Empty<string>(),
+            new DreamTurn { Text = recorded.TurnText, ToolUseCount = 0 },
+            recorded.TouchedPaths,
             cancellationToken).ConfigureAwait(false);
 
         // 7. 完成任务
         await _taskRegistry.CompleteDreamTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
-        return (consolidationResult, taskId);
+        return (recorded.TurnText, taskId);
+    }
+
+    private async Task<(string SystemPrompt, string UserPrompt, bool UseMetaMemory)> BuildConsolidationPromptsAsync(
+        IReadOnlyList<string> sessionIds, CancellationToken cancellationToken) {
+        if (_fileSystem is not null && DreamMetaMemoryStore.IsEnabled) {
+            var prompts = await DreamMetaMemoryStore.BuildPromptsAsync(
+                _fileSystem, _config, sessionIds, cancellationToken).ConfigureAwait(false);
+            return (prompts.SystemPrompt, prompts.UserPrompt, true);
+        }
+        return (BuildSystemPrompt(), BuildConsolidationPrompt(sessionIds), false);
+    }
+
+    private async Task<(string TurnText, IReadOnlyList<string> TouchedPaths)> PersistMetaMemoryAsync(
+        string taskId, string consolidationResult, CancellationToken cancellationToken) {
+        if (_fileSystem is null) {
+            throw new InvalidOperationException("Dream 元记忆落盘需要 IFileSystem");
+        }
+
+        var persist = await DreamMetaMemoryStore.TryPersistAsync(
+            _fileSystem, _config, consolidationResult, cancellationToken).ConfigureAwait(false);
+        if (!persist.Success || persist.Path is not { } persistedPath) {
+            await _taskRegistry.AddDreamTurnAsync(
+                taskId,
+                new DreamTurn { Text = consolidationResult, ToolUseCount = 0 },
+                Array.Empty<string>(),
+                cancellationToken).ConfigureAwait(false);
+            await _taskRegistry.FailDreamTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
+            throw new InvalidOperationException($"Dream 整合结果未落盘: {persist.Message}");
+        }
+
+        _logger?.LogInformation("[Dream] 元记忆已落盘 path={Path} bytes={Bytes}", persistedPath, persist.Bytes);
+        return (persist.Content, [persistedPath]);
     }
 
     /// <summary>

@@ -90,9 +90,13 @@ public sealed partial class MemoryPaths : ServiceEntity, IMemoryPaths {
     }
 
     /// <summary>
-    /// 获取默认基础目录
+    /// 获取默认基础目录 — 默认与 MemdirOptions.StoragePath / AppDataConstants.Paths.MemdirDirectory 同源；
+    /// MemoryWiring 关闭时回退历史 ~/.jcc/memories 目录以便二值验收。
     /// </summary>
     private static string GetDefaultBaseDirectory() {
+        if (JccFeatureFlags.MemoryWiringEnabled && JccFeatureFlags.MemoryWiringMemoryCommandEnabled) {
+            return AppDataConstants.Paths.MemdirDirectory;
+        }
         return Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             AppDataConstants.AppDataFolder,

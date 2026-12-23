@@ -15,4 +15,13 @@ public static class SlashCommandParts {
     /// <returns>斜杠命令注册表（以查询接口视角返回）。</returns>
     public static ISlashCommandRegistry CreateSlashCommandRegistry(IServiceProvider services) =>
         services.GetRequiredService<ChatCommandRegistry>();
+
+    /// <summary>
+    /// <see cref="JoinCode.Abstractions.Interfaces.ICommandRegistry"/> 别名 — 指向宿主注册的 <see cref="ChatCommandRegistry"/> 单例。
+    /// 插件命令注册钩子（如 Dream 的 /dream、/dream-tasks）经此写入与 TUI/CLI 相同的命令表。
+    /// </summary>
+    /// <param name="services">DI 容器。</param>
+    /// <returns>插件可写命令注册表。</returns>
+    public static JoinCode.Abstractions.Interfaces.ICommandRegistry CreateCommandRegistry(IServiceProvider services) =>
+        services.GetRequiredService<ChatCommandRegistry>();
 }

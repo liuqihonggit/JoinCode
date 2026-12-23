@@ -37,7 +37,7 @@ public sealed class MemoryCommand : ChatCommandBase {
             break;
             case MemorySubCommandEnumConstants.Open:
             if (RejectExtraArgs(args, "/memory open")) return ChatCommandResult.Continue();
-            await OpenMemoryDirectoryAsync(context.GetCommandServices().FileSystem, ChatCommandBase.GetService<IProcessService>(context)).ConfigureAwait(false);
+            await OpenMemoryDirectoryAsync(context, context.GetCommandServices().FileSystem, ChatCommandBase.GetService<IProcessService>(context)).ConfigureAwait(false);
             break;
             case MemorySubCommandEnumConstants.Add:
             await AddMemoryAsync(context, args).ConfigureAwait(false);
@@ -92,7 +92,7 @@ public sealed class MemoryCommand : ChatCommandBase {
     /// 对齐 TS: MemoryCommand — Dialog + MemoryFileSelector
     /// </summary>
     private static async Task ListMemoryFilesAsync(ChatCommandContext context) {
-        var files = GetMemoryFilePaths(context.GetCommandServices().FileSystem);
+        var files = GetMemoryFilePaths(context.GetCommandServices().FileSystem, context);
 
         // 交互模式：使用 Selector 组件
         // 对齐 TS: MemoryFileSelector — 上下键选择记忆文件+Enter编辑+Esc取消
@@ -139,7 +139,7 @@ public sealed class MemoryCommand : ChatCommandBase {
     /// 对齐 TS: MemoryFileSelector — 选择文件后打开编辑器
     /// </summary>
     private static async Task EditMemoryFileAsync(string[] args, ChatCommandContext context) {
-        var files = GetMemoryFilePaths(context.GetCommandServices().FileSystem);
+        var files = GetMemoryFilePaths(context.GetCommandServices().FileSystem, context);
 
         // 有明确参数时只接受编号：把任意路径当记忆文件打开会静默创建/编辑错文件
         if (args.Length >= 2) {
@@ -184,8 +184,8 @@ public sealed class MemoryCommand : ChatCommandBase {
         await ListMemoryFilesAsync(context).ConfigureAwait(false);
     }
 
-    private static async Task OpenMemoryDirectoryAsync(IFileSystem fs, IProcessService? processService) {
-        var memDir = Path.Combine(AppDataConstants.Paths.JccDirectory, "memories");
+    private static async Task OpenMemoryDirectoryAsync(ChatCommandContext context, IFileSystem fs, IProcessService? processService) {
+        var memDir = ResolveAutoMemoryDirectory(context);
         DirectoryHelper.EnsureDirectoryExists(fs, memDir);
 
         if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
@@ -232,7 +232,7 @@ public sealed class MemoryCommand : ChatCommandBase {
         }
     }
 
-    private static List<(string Label, string Path, string Description, bool Exists)> GetMemoryFilePaths(IFileSystem fs) {
+    private static List<(string Label, string Path, string Description, bool Exists)> GetMemoryFilePaths(IFileSystem fs, ChatCommandContext context) {
         var homeDir = AppDataConstants.Paths.JccDirectory;
         var cwd = Environment.CurrentDirectory;
         var files = new List<(string Label, string Path, string Description, bool Exists)>();
@@ -249,12 +249,27 @@ public sealed class MemoryCommand : ChatCommandBase {
         var claudePath = Path.Combine(cwd, ClaudeCompatConstants.ProjectRulesFileName);
         files.Add(("项目 CLAUDE 规则", claudePath, DisplayPath(claudePath), fs.FileExists(claudePath)));
 
-        // 自动记忆目录的唯一真相是 MemoryPaths：<用户目录>/<appData>/memories。
-        // 旧写法在 JccDirectory 后面又拼了一次 AppDataFolder，实际指向 ~/.jcc/.jcc/memories。
-        var autoMemDir = Path.Combine(AppDataConstants.Paths.JccDirectory, "memories");
+        if (JccFeatureFlags.MetaMemoryEnabled && JccFeatureFlags.MemoryWiringEnabled && JccFeatureFlags.MemoryWiringMemoryCommandEnabled) {
+            var metaPath = MetaMemoryContract.ResolvePath(cwd);
+            files.Add(("元记忆（固定 2K）", metaPath, DisplayPath(metaPath), fs.FileExists(metaPath)));
+        }
+
+        var autoMemDir = ResolveAutoMemoryDirectory(context);
         files.Add(("自动记忆目录", autoMemDir, DisplayPath(autoMemDir) + "/", fs.DirectoryExists(autoMemDir)));
 
         return files;
+    }
+
+    /// <summary>
+    /// 解析自动记忆目录 — MemoryWiring 开启时以 IMemoryPaths / MemdirOptions.StoragePath 为唯一真相（默认 ~/.jcc/memdir）；
+    /// 关闭时回退旧展示路径 ~/.jcc/memories 便于关→开二值验收。
+    /// </summary>
+    private static string ResolveAutoMemoryDirectory(ChatCommandContext context) {
+        if (JccFeatureFlags.MemoryWiringEnabled && JccFeatureFlags.MemoryWiringMemoryCommandEnabled) {
+            return context.Services.GetService<Core.Memdir.IMemoryPaths>()?.GetBaseMemoryDirectory()
+                ?? AppDataConstants.Paths.MemdirDirectory;
+        }
+        return Path.Combine(AppDataConstants.Paths.JccDirectory, "memories");
     }
 
     /// <summary>把绝对路径显示成人能读的形式：用户目录下用 <c>~</c>，项目内用 <c>./</c>，其余原样（斜杠统一）。</summary>

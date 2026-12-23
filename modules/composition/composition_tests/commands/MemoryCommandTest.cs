@@ -85,6 +85,18 @@ public sealed class MemoryCommandTest {
     }
 
     [Fact]
+    public async Task Execute_NoArgs_MetaMemoryWiring_ShowsMetaMemoryAndCanonicalMemdir() {
+        var fs = TestFileSystem.Current;
+        var (cmd, context) = Arrange("", fileSystem: fs);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("元记忆（固定 2K）", "开启元记忆后 /memory 列表应展示规范 .jcc/MEMORY.md");
+        output.Should().Contain("memdir", "自动记忆目录应与 MemoryPaths/MemdirOptions 默认目录 ~/.jcc/memdir 同源");
+    }
+
+    [Fact]
     public async Task Execute_UnknownAction_ShowsErrorAndAvailableActions() {
         var (cmd, context) = Arrange("bogus");
 
@@ -471,7 +483,7 @@ public sealed class MemoryCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("记忆目录：", "非交互(测试环境)回退打印目录路径而非真实打开");
-        output.Should().Contain("memories");
+        output.Should().Contain("memdir", "默认 MemoryWiring 开启时展示与存储统一的 ~/.jcc/memdir 目录");
     }
 
     [Fact]

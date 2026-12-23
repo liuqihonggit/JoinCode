@@ -18,6 +18,10 @@ public sealed class SkillStep {
     [JsonPropertyName("tool")]
     public string? Tool { get; init; }
 
+    /// <summary>获取结构化工具参数模板（值支持 {{变量}} 替换后按字符串安全序列化）。</summary>
+    [JsonPropertyName("tool_arguments")]
+    public Dictionary<string, string> ToolArguments { get; init; } = [];
+
     /// <summary>获取提示文本。</summary>
     [JsonPropertyName("prompt")]
     public string? Prompt { get; init; }

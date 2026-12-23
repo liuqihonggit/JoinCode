@@ -173,6 +173,13 @@ public sealed partial class SkillExecutor {
     private Dictionary<string, JsonElement> ParseToolArguments(SkillStep step) {
         var arguments = new Dictionary<string, JsonElement>();
 
+        if (step.ToolArguments.Count > 0) {
+            foreach (var (key, template) in step.ToolArguments) {
+                arguments[key] = JsonSerializer.SerializeToElement(ReplaceVariables(template), SkillsJsonContext.Default.String);
+            }
+            return arguments;
+        }
+
         if (!string.IsNullOrEmpty(step.Prompt)) {
             var processedPrompt = ReplaceVariables(step.Prompt);
 

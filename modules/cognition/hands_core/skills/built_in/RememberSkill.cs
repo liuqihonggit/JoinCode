@@ -1,8 +1,7 @@
-
 namespace Core.Skills.BuiltIn;
 
 /// <summary>
-/// 记忆技能 — 保存重要信息到记忆，支持分类和重要程度标记
+/// 记忆技能 — 保存重要信息到元记忆（固定 2K 预算，唯一写入口 memory_meta_write）
 /// </summary>
 public sealed class RememberSkill {
     /// <summary>
@@ -10,6 +9,40 @@ public sealed class RememberSkill {
     /// </summary>
     /// <returns>记忆技能的技能定义</returns>
     public static SkillDefinition CreateDefinition() {
+        return JccFeatureFlags.MemoryWiringEnabled && JccFeatureFlags.MemoryWiringRememberSkillEnabled
+            ? CreateMetaMemoryDefinition()
+            : CreateLegacyDefinition();
+    }
+
+    private static SkillDefinition CreateMetaMemoryDefinition() {
+        return new SkillDefinition {
+            Name = "remember",
+            Description = "把合并后的完整元记忆正文整篇写入 .jcc/MEMORY.md（固定 2K 字节预算；超限拒绝不落盘）",
+            Version = "2.0",
+            Parameters = new Dictionary<string, SkillParameter> {
+                ["content"] = new() { Type = "string", Description = "完整元记忆正文（整篇覆盖；先合并注入的现有元记忆，UTF-8 字节数不得超过预算）", Required = true }
+            },
+            Steps = new List<SkillStep>
+            {
+                new() {
+                    Id = "persist",
+                    Type = SkillStepType.Tool,
+                    Tool = MemoryToolNameEnumConstants.MemoryMetaWrite,
+                    Description = "整篇写入固定预算元记忆",
+                    Prompt = "把合并后的完整元记忆正文通过 memory_meta_write 整篇写入 .jcc/MEMORY.md（UTF-8 不得超过 2K 字节）。\n先基于上下文中已注入的现有元记忆合并本次要记住的信息：只保留不可推导的重大结论与简单提示，删除重复、临时和可推导内容；超限时先精简再写。\n调用参数 content 必须是合并后的完整正文；工具返回超限失败时不得改用 file_write/file_edit，应精简后重试 memory_meta_write。",
+                    ToolArguments = new Dictionary<string, string> {
+                        ["content"] = "{{content}}"
+                    }
+                }
+            },
+            RequiresConfirmation = false,
+            TimeoutSeconds = 60,
+            Tags = new List<string> { "memory", "remember", "persist", "meta-memory" }.AsReadOnly(),
+            Permissions = new List<string> { "memory.write" }.AsReadOnly()
+        };
+    }
+
+    private static SkillDefinition CreateLegacyDefinition() {
         return new SkillDefinition {
             Name = "remember",
             Description = "保存重要信息到记忆",

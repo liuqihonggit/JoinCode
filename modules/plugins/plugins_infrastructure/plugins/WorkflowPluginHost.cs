@@ -114,9 +114,10 @@ public sealed class WorkflowPluginHost : PluginResourceBase, IPluginHost {
                 return result;
             }
 
-            // 注册命令钩子
+            // 注册命令钩子 — 必须写入宿主共享注册表（TUI/CLI 命令分发读取同一实例），
+// 插件容器内的 ICommandRegistry 若不存在则回退；hook 自身从插件容器解析 IDreamFeature 等实现。
             if (_plugin is ICommandRegistrationHook hook) {
-                var registry = _pluginServiceProvider.GetService<ICommandRegistry>();
+                var registry = _sharedCommandRegistry ?? _pluginServiceProvider.GetService<ICommandRegistry>();
                 if (registry != null) {
                     hook.RegisterCommands(registry, _pluginServiceProvider);
                     _logger?.LogInformation("插件 {PluginName} 已注册命令钩子", _plugin.Name);

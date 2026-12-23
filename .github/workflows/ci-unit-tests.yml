@@ -185,23 +185,17 @@ jobs:
           path: '**/*.trx'
           retention-days: 7
 
-  # 平台护栏真机宿主环境（ADR 0239 / TASK335）— 在真实 Ubuntu 与 macOS runner 上跑 PlatformGuard 测试：
+  # 平台护栏真机宿主环境（ADR 0239 / TASK335）— 在真实 Ubuntu runner 上跑 PlatformGuard 测试：
   # 路由器必须选中本机平台护栏（LinuxPlatformGuard / MacOsPlatformGuard），
   # 本机高危路径/命令必须拦截、安全路径必须放行。任一平台规则或路由在该 OS 失效 → CI 变红。
-  # 与 guard 单测域的分工：单测在 ubuntu 跑全量（含 Linux 真机用例）；本 job 额外覆盖 macOS，
-  # 并复用 build 产出的 packed 组件包，只编测试工程本身（约一次增量测试编译）。
-  # macOS 固定用 Intel x64 标签（macos-15-intel）：macos-latest 现为 macOS 26 Arm64，公共池容量紧张，
-  # 首次 PR 曾排队 15 分钟未分配到 runner 被取消；Linux 实际运行仅约 50s，故超时收紧到 8 分钟。
+  # 与 guard 单测域的分工：单测在 ubuntu 跑全量（含 Linux 真机用例）；本 job 复用 build 产出的
+  # packed 组件包，只编测试工程本身（约一次增量测试编译）。
+  # macOS 真机实例（macos-15-intel）已挪到 ci-daily-main-verify.yml 每日定时跑：
+  # 该 runner 公共池稀缺，实测排队 6 分钟、真跑仅 73 秒，每次 push 触发只会让 PR 长时间挂 pending 且浪费并发槽。
   platform-guard-live:
-    name: Platform guard live (${{ matrix.os }})
-    # docs_only 时所有 step 都跳过，但 job 仍须先分配到 runner 才会结束；macOS 公共池排队久，
-    # 文档模式直接路由到 ubuntu 立即完成，check 名仍按 matrix.os 保持不变。
-    runs-on: ${{ inputs.docs_only == 'true' && 'ubuntu-24.04' || matrix.os }}
+    name: Platform guard live (ubuntu-24.04)
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-15-intel]
     steps:
       - name: Checkout
         if: ${{ inputs.docs_only != 'true' }}
@@ -215,21 +209,10 @@ jobs:
         shell: bash
         run: |
           set -e
-          RID_ARG=""
-          if [ "$RUNNER_OS" = "macOS" ]; then
-            # Directory.Build.props 在 Unix 默认给 linux-x64；macOS runner 必须改用宿主 RID 才能启动 testhost
-            if [ "$(uname -m)" = "arm64" ]; then
-              RID_ARG="-p:RuntimeIdentifier=osx-arm64"
-            else
-              RID_ARG="-p:RuntimeIdentifier=osx-x64"
-            fi
-          fi
-          echo "PLATFORM_GUARD_RID_ARG=$RID_ARG" >> "$GITHUB_ENV"
           dotnet build modules/guard/guard_security_tests/Guard.Security.Tests.csproj \
             -c Debug --nologo -m \
             -p:UsePackedComponents=true \
-            -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none \
-            $RID_ARG
+            -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
       - name: Run platform guard live tests
         if: ${{ inputs.docs_only != 'true' }}
         shell: bash
@@ -237,7 +220,6 @@ jobs:
           set -e
           dotnet test modules/guard/guard_security_tests/Guard.Security.Tests.csproj \
             -c Debug --no-build --no-restore --nologo \
-            $PLATFORM_GUARD_RID_ARG \
             --filter "FullyQualifiedName~PlatformGuard" \
             --logger "console;verbosity=normal"
 

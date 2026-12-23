@@ -171,6 +171,42 @@ jobs:
     with:
       docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}
 
+  # macOS 平台护栏真机验证：runner 公共池稀缺（实测排队 ~6 分钟、真跑 73 秒），
+  # 每次 PR push 跑得不偿失，挪到每日一轮 + workflow_dispatch 手动触发。
+  platform-guard-macos:
+    needs: [detect, build]
+    if: needs.detect.outputs.changed == 'true' && needs.detect.outputs.non-docs == 'true'
+    name: Platform guard live (macos-15-intel)
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-test-env
+      - name: Build platform guard tests with packed components
+        shell: bash
+        run: |
+          set -e
+          if [ "$(uname -m)" = "arm64" ]; then
+            RID_ARG="-p:RuntimeIdentifier=osx-arm64"
+          else
+            RID_ARG="-p:RuntimeIdentifier=osx-x64"
+          fi
+          echo "PLATFORM_GUARD_RID_ARG=$RID_ARG" >> "$GITHUB_ENV"
+          dotnet build modules/guard/guard_security_tests/Guard.Security.Tests.csproj \
+            -c Debug --nologo -m \
+            -p:UsePackedComponents=true \
+            -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none \
+            $RID_ARG
+      - name: Run platform guard live tests
+        shell: bash
+        run: |
+          set -e
+          dotnet test modules/guard/guard_security_tests/Guard.Security.Tests.csproj \
+            -c Debug --no-build --no-restore --nologo \
+            $PLATFORM_GUARD_RID_ARG \
+            --filter "FullyQualifiedName~PlatformGuard" \
+            --logger "console;verbosity=normal"
+
   integration:
     needs: [detect, build]
     if: needs.detect.outputs.changed == 'true'

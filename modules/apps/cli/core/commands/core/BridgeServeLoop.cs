@@ -89,7 +89,8 @@ internal static class BridgeServeLoop {
         TurnExecutor executeTurn,
         CancellationToken ct,
         PermissionModeApplier? applyPermissionMode = null,
-        BackgroundTaskEventPump? backgroundPump = null) {
+        BackgroundTaskEventPump? backgroundPump = null,
+        Action? onInterrupt = null) {
         var synced = TextWriter.Synchronized(stdout);
         // 会话级事件（background_task）走独立消费器：并发回合下「借用某个回合的 ackSeq」无定义，
         // 且 background_task 本就不打 queryId（ADR 0165）
@@ -121,7 +122,7 @@ internal static class BridgeServeLoop {
                         }
                         if (request is Cli.Bridge.BridgeRequest.Submit { Seq: { } newSeq })
                             lastProcessedSeq = newSeq;
-                        exit = DispatchRequest(request, synced, runs, executeTurn, applyPermissionMode, backgroundPump);
+                        exit = DispatchRequest(request, synced, runs, executeTurn, applyPermissionMode, backgroundPump, onInterrupt);
                     }
                     break;
             }
@@ -153,7 +154,8 @@ internal static class BridgeServeLoop {
         ConcurrentDictionary<string, TurnRun> runs,
         TurnExecutor executeTurn,
         PermissionModeApplier? applyPermissionMode,
-        BackgroundTaskEventPump? backgroundPump) {
+        BackgroundTaskEventPump? backgroundPump,
+        Action? onInterrupt) {
         switch (request) {
             case Cli.Bridge.BridgeRequest.Submit(var text, var images): {
                 // 缺 text 的提交在引擎侧会以空输入触发 NRE（英文原文上屏），协议层先拒绝并给可行动错误
@@ -181,6 +183,8 @@ internal static class BridgeServeLoop {
                 return false;
             }
             case Cli.Bridge.BridgeRequest.Interrupt:
+                // 用户 Esc/中断主代理时联动停止活跃蜂群（保留子代理快照）；回调异步投递不阻塞协议读循环。
+                onInterrupt?.Invoke();
                 // ADR 0165：定向取消 — 带 queryId 时只取消该查询；未命中视为过期/他人的打断（迟到的 Esc
                 // 不得误杀新提交）。无 queryId 是旧客户端语义：取消全部在途。
                 if (request.QueryId is { } target) {
@@ -204,6 +208,7 @@ internal static class BridgeServeLoop {
                     _ = backgroundPump.StopTaskAsync(kind, taskId, CancellationToken.None);
                 return false;
             case Cli.Bridge.BridgeRequest.Quit:
+                onInterrupt?.Invoke();
                 return true;
             default:
                 return false;

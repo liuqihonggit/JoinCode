@@ -147,5 +147,11 @@ internal sealed class LifecycleController(ReplShell host) {
                 host._hostState.Notifications.Enqueue("再按一次 esc 清空输入", timeout: TimeSpan.FromMilliseconds(ReplShell.EscapeDoubleClickWindowMs));
             }
         }
+        else if (isDoubleTap)
+        {
+            // 空闲时双击 Esc：停止仍在后台运行的蜂群子代理（主代理中断回调同步暂停蜂群并保留快照）
+            host._uiState.LastEscapeMs = 0;
+            host._engine.Interrupt();
+        }
     }
 }

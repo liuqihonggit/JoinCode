@@ -120,6 +120,10 @@ public enum SystemToolName {
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     GoalUpdate,
 
+    [EnumValue("swarm_control")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    SwarmControl,
+
     [EnumValue("resume_timed_out_task")]
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     ResumeTimedOutTask,

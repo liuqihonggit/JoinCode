@@ -22,9 +22,7 @@ public sealed partial class GoalSwarmCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context);
         if (ChatCommandBase.IsHelpFlag(args)) {
-            TerminalHelper.WriteLine($"用法: {Usage}");
-            TerminalHelper.WriteLine("示例: /goal_swarm 完成认证重构并补齐测试 --verify '全部测试通过' --budget 200000");
-            TerminalHelper.WriteLine("生命周期: /goal status | pause | resume | clear");
+            WriteHelp();
             return ChatCommandResult.Continue();
         }
         if (string.IsNullOrWhiteSpace(args)) {
@@ -78,5 +76,12 @@ public sealed partial class GoalSwarmCommand : ChatCommandBase {
             ChatCommandBase.HandleError("蜂群目标", ex);
         }
         return ChatCommandResult.Continue();
+    }
+
+    private void WriteHelp() {
+        TerminalHelper.WriteLine($"用法: {Usage}");
+        TerminalHelper.WriteLine("示例: /goal_swarm 完成认证重构并补齐测试 --verify '全部测试通过' --budget 200000");
+        TerminalHelper.WriteLine("生命周期: /goal status | pause | resume | clear（pause/停止蜂群保留子代理思考快照，resume 从未完成子代理继续）");
+        TerminalHelper.WriteLine("子代理控制: 主代理工具 swarm_control（status/stop/restart/block/unblock，支持 #序号、NodeId、all+except）；Esc 两次可停止蜂群");
     }
 }

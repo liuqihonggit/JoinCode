@@ -66,18 +66,19 @@ public sealed class ExitSafetyTests
         Assert.Equal(2, engine.Interrupts);
     }
 
-    /// <summary>闲时空输入连击 Esc → 永不退出（原行为 _running=false 移除）。</summary>
+    /// <summary>闲时空输入双击 Esc → 不退出，但触发中断以便停止后台蜂群（第三击超出窗口不再触发）。</summary>
     [Fact]
-    public void Idle_EscapeEmptyInput_NeverExits()
+    public void Idle_EscapeEmptyInput_DoubleTapInterruptsWithoutExit()
     {
         var (shell, engine, _) = CreateShell();
 
         shell.HandleKey(Esc());
+        Assert.Equal(0, engine.Interrupts);
         shell.HandleKey(Esc());
         shell.HandleKey(Esc());
 
         Assert.True(shell.IsRunning);
-        Assert.Equal(0, engine.Interrupts);
+        Assert.Equal(1, engine.Interrupts);
     }
 
     /// <summary>闲时有文本 Esc 单击 → 不清空（防误触 — 首击仅提示通知）。</summary>

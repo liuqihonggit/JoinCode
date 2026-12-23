@@ -17,6 +17,7 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     private readonly PermissionModeApplier? _applyPermissionMode;
     private readonly BackgroundTaskEventPump? _backgroundPump;
     private readonly NewConversationStarter? _startNewConversation;
+    private readonly Action? _onInterrupt;
     // 查询状态只由 Actor 单写者修改；ConcurrentDictionary 供读侧无锁观察
     private readonly Channel<TurnCommand> _commands = Channel.CreateBounded<TurnCommand>(
         new BoundedChannelOptions(64) { SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait });
@@ -33,11 +34,13 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     /// 后台任务事件泵（M8-8 可选 — 回合终态后快照下发，null = 无后台任务事件）与新会话启动器
     ///（G3 可选 — 生产侧绑定 SessionEpochSwitcher.BeginNewAsync，null = 无会话概念宿主纯标记零成本）。</summary>
     public EngineTurnClient(TurnExecutor executeTurn, PermissionModeApplier? applyPermissionMode = null,
-        BackgroundTaskEventPump? backgroundPump = null, NewConversationStarter? startNewConversation = null) {
+        BackgroundTaskEventPump? backgroundPump = null, NewConversationStarter? startNewConversation = null,
+        Action? onInterrupt = null) {
         _executeTurn = executeTurn;
         _applyPermissionMode = applyPermissionMode;
         _backgroundPump = backgroundPump;
         _startNewConversation = startNewConversation;
+        _onInterrupt = onInterrupt;
         // 启动握手等无查询身份的会话级事件走独立 consumer（不污染查询事件归因）
         _bootstrapConsumer = new InProcessEventConsumer(_events, messageIds: _messageIds);
         _ = Task.Run(ProcessCommandsAsync);
@@ -239,6 +242,8 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     }
 
     private void HandleInterrupt(string? queryId) {
+        // 停止主代理（Esc/中断）必须同步停止活跃蜂群，避免后台子代理继续跑偏；回调内异步投递，不阻塞回合 Actor。
+        _onInterrupt?.Invoke();
         if (queryId is null) {
             foreach (var run in _runs.Values)
                 run.Cancel();

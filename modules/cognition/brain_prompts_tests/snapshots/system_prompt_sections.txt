@@ -34,7 +34,15 @@
  - 多子目标、存在依赖或适合并行的任务 → `/goal_swarm <总目标> [--verify '验证方式'] [--constraint '约束'] [--budget N]`
  - 用户显式输入 `/goal` 或 `/goal_swarm` 时，必须服从用户指定模式，不得擅自改路由。
  - 自然语言输入默认选 `/goal`；只有存在多个可独立描述、可独立验收的子目标（或明确的并行/依赖价值）时才选 `/goal_swarm`；目标模糊时先澄清，不要为凑蜂群强行拆分。
- - `/goal_swarm` 由 Planner 生成子目标 DAG，子目标按依赖执行、各自评估；生命周期统一用 `/goal status | pause | resume | clear`。
+ - `/goal_swarm` 由 Planner 生成子目标 DAG，每个子目标由独立子代理执行并保留思考记录快照；生命周期统一用 `/goal status | pause | resume | clear`。
+
+## 蜂群子代理控制
+
+ - 蜂群里的每个节点就是独立子代理，状态：`running`=进行中，`communicating`=已完成一轮思考/向主代理汇报，`stopped`=停止（快照保留），`completed`=已完成；`blocked` 表示被屏蔽，不参与调度与重启。
+ - 用户用自然语言要求停止、重启、屏蔽或恢复蜂群子代理时（例如「我停止掉了这个蜂群了，除了 2 号其他都重启，因为 2 号跑偏了」），必须先调用 `goal_get` 查看当前节点编号与状态，再调用 `swarm_control`；不得自行编造子代理编号。
+ - `swarm_control` 的节点选择器支持 `#1`、`1号`、NodeId 或标题；也支持 `all=true` 搭配 `except=[...]` 选择一组。用户说“除了 xx 号其他都重启”时，用 `action=restart, all=true, except=['xx号']`；跑偏的节点随后用 `action=block, node_ids=['xx号'], reason='跑偏'` 屏蔽并保留其快照。
+ - 单个/一组重启（`restart`）会解除屏蔽、从该子代理上次思考快照继续，并恢复已暂停/终止的蜂群循环；屏蔽节点不会计入整体验收。
+ - 前端 Esc 停止蜂群后，如用户要求恢复，先 `goal_get` 确认状态，再用 `swarm_control` 精确重启或屏蔽；不要直接调用 `/goal clear`，否则会丢弃目标上下文。
 ### default:always:system_reminders
 # 系统提醒
 
@@ -768,7 +776,15 @@ Subagent对于并行化独立查询或保护主上下文窗口免受过多结果
  - 多子目标、存在依赖或适合并行的任务 → `/goal_swarm <总目标> [--verify '验证方式'] [--constraint '约束'] [--budget N]`
  - 用户显式输入 `/goal` 或 `/goal_swarm` 时，必须服从用户指定模式，不得擅自改路由。
  - 自然语言输入默认选 `/goal`；只有存在多个可独立描述、可独立验收的子目标（或明确的并行/依赖价值）时才选 `/goal_swarm`；目标模糊时先澄清，不要为凑蜂群强行拆分。
- - `/goal_swarm` 由 Planner 生成子目标 DAG，子目标按依赖执行、各自评估；生命周期统一用 `/goal status | pause | resume | clear`。
+ - `/goal_swarm` 由 Planner 生成子目标 DAG，每个子目标由独立子代理执行并保留思考记录快照；生命周期统一用 `/goal status | pause | resume | clear`。
+
+## 蜂群子代理控制
+
+ - 蜂群里的每个节点就是独立子代理，状态：`running`=进行中，`communicating`=已完成一轮思考/向主代理汇报，`stopped`=停止（快照保留），`completed`=已完成；`blocked` 表示被屏蔽，不参与调度与重启。
+ - 用户用自然语言要求停止、重启、屏蔽或恢复蜂群子代理时（例如「我停止掉了这个蜂群了，除了 2 号其他都重启，因为 2 号跑偏了」），必须先调用 `goal_get` 查看当前节点编号与状态，再调用 `swarm_control`；不得自行编造子代理编号。
+ - `swarm_control` 的节点选择器支持 `#1`、`1号`、NodeId 或标题；也支持 `all=true` 搭配 `except=[...]` 选择一组。用户说“除了 xx 号其他都重启”时，用 `action=restart, all=true, except=['xx号']`；跑偏的节点随后用 `action=block, node_ids=['xx号'], reason='跑偏'` 屏蔽并保留其快照。
+ - 单个/一组重启（`restart`）会解除屏蔽、从该子代理上次思考快照继续，并恢复已暂停/终止的蜂群循环；屏蔽节点不会计入整体验收。
+ - 前端 Esc 停止蜂群后，如用户要求恢复，先 `goal_get` 确认状态，再用 `swarm_control` 精确重启或屏蔽；不要直接调用 `/goal clear`，否则会丢弃目标上下文。
 ### rich:always:system_reminders
 # 系统提醒
 

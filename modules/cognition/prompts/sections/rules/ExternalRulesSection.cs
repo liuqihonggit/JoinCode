@@ -25,14 +25,19 @@ public static class ExternalRulesSection {
         sb.AppendLine();
         sb.AppendLine(SectionResources.Block("external_rules", "source_note"));
         sb.AppendLine();
+        sb.AppendLine("<external_rules>");
 
         foreach (var rule in alwaysApplyRules) {
+            sb.AppendLine($"<rule name=\"{XmlTag.EscapeAttribute(rule.Name)}\" source=\"{XmlTag.EscapeAttribute(rule.SourcePath)}\">");
             sb.AppendLine($"## {rule.Name}");
             sb.AppendLine();
             sb.AppendLine(rule.Content);
+            sb.AppendLine("</rule>");
             sb.AppendLine();
         }
 
+        sb.AppendLine("</external_rules>");
+        sb.AppendLine();
         sb.AppendLine(SectionResources.Block("external_rules", "footer"));
 
         return sb.ToString();

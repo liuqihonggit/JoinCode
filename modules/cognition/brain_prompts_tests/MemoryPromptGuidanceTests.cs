@@ -13,6 +13,8 @@ public class MemoryPromptGuidanceTests {
         var content = await MemorySection.GetContentAsync();
 
         content.Should().NotBeNull();
+        content.Should().Contain("<memory_context>");
+        content.Should().Contain("</memory_context>");
         content.Should().Contain("## 写记忆");
         content.Should().Contain("只记不可从代码、git 或现状推导");
         content.Should().Contain("踩坑记录写清当前条件");

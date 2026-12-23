@@ -10,11 +10,15 @@ blocks:
   header: |-
     # 记忆
 
+    <memory_context>
     {{memory_content}}
+    </memory_context>
   extracted: |-
     以下信息是从之前的对话中提取的相关记忆：
 
+    <memory source="MEMORY.md">
     {{content}}
+    </memory>
   placeholder: |-
     以下信息是从之前的对话中提取的相关记忆：
 

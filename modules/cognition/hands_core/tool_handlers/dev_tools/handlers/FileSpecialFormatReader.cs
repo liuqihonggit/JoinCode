@@ -396,7 +396,10 @@ internal sealed class FileSpecialFormatReader {
         _telemetry.RecordFileOperationTelemetry(filePath, FileOperationTypeEnumConstants.Read);
         _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.Ok);
 
-        var builder = ToolResultBuilder.Success().WithText(result.GetText());
+        var notebookText = result.GetText();
+        var wrappedNotebook = XmlTag.Wrap("file_content", $"\n{notebookText.TrimEnd()}\n",
+            ("path", filePath), ("format", "notebook"));
+        var builder = ToolResultBuilder.Success().WithText(wrappedNotebook);
 
         if (result.Images is { Count: > 0 }) {
             foreach (var image in result.Images) {

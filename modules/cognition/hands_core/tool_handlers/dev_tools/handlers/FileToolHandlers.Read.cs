@@ -194,7 +194,17 @@ public partial class FileToolHandlers {
     private string BuildReadResponseText(string filePath, FileReadResult result, bool compactPrefix) {
         var numberedContent = AddLineNumbers(result.Content, result.StartLine, compactPrefix);
         var response = new StringBuilder(256);
+        response.Append("<file_content");
+        response.Append(" path=\"").Append(XmlTag.EscapeAttribute(filePath)).Append('"');
+        response.Append(" start_line=\"").Append(result.StartLine).Append('"');
+        response.Append(" lines=\"").Append(result.NumLines).Append('"');
+        response.Append(" total_lines=\"").Append(result.TotalLines).Append("\">");
+        response.AppendLine();
         response.Append(numberedContent);
+        if (numberedContent.Length > 0 && !numberedContent.EndsWith('\n')) {
+            response.AppendLine();
+        }
+        response.AppendLine("</file_content>");
         // 对齐 TS: FileReadTool — 记忆文件新鲜度提示
         if (MemoryFreshnessNote.IsMemoryFile(filePath)) {
             var mtimeMs = new DateTimeOffset(_fs.GetLastWriteTimeUtc(filePath)).ToUnixTimeMilliseconds();

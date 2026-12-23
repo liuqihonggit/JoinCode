@@ -133,12 +133,8 @@ public sealed partial class ShellOutputMiddleware : ServiceEntity, IShellMiddlew
             processedStdout = result.BuildPersistedOutputMessage();
         }
 
-        // stderr + interrupted 处理 — 对齐 TS errorMessage
-        var errorMessage = (result.Stderr ?? string.Empty).Trim();
-        if (result.Interrupted) {
-            if (errorMessage.Length > 0) errorMessage += Environment.NewLine;
-            errorMessage += "<error>Command was aborted before completion</error>";
-        }
+        // stderr 处理 — 对齐 TS errorMessage；中断标记保留独立 <error> 标签
+        var stderrText = (result.Stderr ?? string.Empty).Trim();
 
         // 后台任务信息 — 对齐 TS backgroundInfo
         var backgroundInfo = BuildBackgroundInfo(result);
@@ -151,16 +147,19 @@ public sealed partial class ShellOutputMiddleware : ServiceEntity, IShellMiddlew
                 ? $"[Exit code: {result.ExitCode}]"
                 : null;
 
-        // 拼接最终输出 — 对齐 TS [processedStdout, errorMessage, backgroundInfo].filter(Boolean).join('\n')
-        var parts = new List<string>(5);
-        if (processedStdout.Length > 0) parts.Add(processedStdout);
-        if (errorMessage.Length > 0) parts.Add(errorMessage);
-        if (backgroundInfo.Length > 0) parts.Add(backgroundInfo);
-        if (interpretationInfo is not null) parts.Add(interpretationInfo);
+        // 按边界标签拼接：stdout/stderr 是命令输出数据，元数据页脚单独包裹
+        var parts = new List<string>(7);
+        if (processedStdout.Length > 0) parts.Add($"<stdout>\n{processedStdout}\n</stdout>");
+        if (stderrText.Length > 0) parts.Add($"<stderr>\n{stderrText}\n</stderr>");
+        if (result.Interrupted) parts.Add("<error>Command was aborted before completion</error>");
+        if (backgroundInfo.Length > 0) parts.Add($"<background_info>{backgroundInfo}</background_info>");
+        if (result.ExitCode.HasValue) parts.Add($"<exit_code>{result.ExitCode.Value}</exit_code>");
 
-        // 结构化元数据页脚 — Markdown 表格 + JSON 代码块,供 AI 解析消费
-        parts.Add(result.ToMarkdownSummary().TrimEnd());
-        parts.Add(result.ToJsonBlock());
+        var metadataParts = new List<string>(3);
+        if (interpretationInfo is not null) metadataParts.Add(interpretationInfo);
+        metadataParts.Add(result.ToMarkdownSummary().TrimEnd());
+        metadataParts.Add(result.ToJsonBlock());
+        parts.Add($"<execution_metadata>\n{string.Join(Environment.NewLine, metadataParts)}\n</execution_metadata>");
 
         var output = string.Join(Environment.NewLine, parts);
         return string.IsNullOrEmpty(output) ? "(No output)" : output;

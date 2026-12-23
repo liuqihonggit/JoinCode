@@ -377,16 +377,25 @@ public partial class McpClientToolHandlers : ServiceEntity {
                 builder.WithText(L.T(StringKey.ToolCallSuccess));
             }
 
+            var textContents = new List<string>();
             foreach (var content in result.Content) {
                 if (content.Type == ToolContentType.Image && !string.IsNullOrEmpty(content.Data) && !string.IsNullOrEmpty(content.MimeType)) {
                     var imageData = await MaybeResizeImageAsync(content.Data, content.MimeType).ConfigureAwait(false);
                     builder.WithImage(imageData.base64, imageData.mediaType);
                 } else if (content.Type == ToolContentType.Resource && !string.IsNullOrEmpty(content.Data) && !string.IsNullOrEmpty(content.MimeType)) {
                     var binaryText = await PersistBlobToTextBlockAsync(content.Data, content.MimeType, connection_name).ConfigureAwait(false);
-                    builder.WithText(binaryText);
+                    textContents.Add(binaryText);
                 } else if (!string.IsNullOrEmpty(content.Text)) {
-                    builder.WithText(content.Text);
+                    textContents.Add(content.Text);
                 }
+            }
+
+            if (textContents.Count > 0) {
+                var wrappedResult = XmlTag.Wrap("mcp_result", $"\n{string.Join(Environment.NewLine, textContents)}\n",
+                    ("connection", connection_name),
+                    ("tool", tool_name),
+                    ("is_error", result.IsError ? "true" : "false"));
+                builder.WithText(wrappedResult);
             }
 
             return builder.Build();
@@ -497,14 +506,19 @@ public partial class McpClientToolHandlers : ServiceEntity {
                 response.AppendLine(L.T(StringKey.LabelMimeType, result.Data.MimeType));
             }
             response.AppendLine();
-            response.AppendLine("---");
-            response.AppendLine();
+
+            var resourceOpening = $"<mcp_resource uri=\"{XmlTag.EscapeAttribute(result.Data.Uri)}\" mime_type=\"{XmlTag.EscapeAttribute(result.Data.MimeType ?? string.Empty)}\">";
 
             if (!string.IsNullOrEmpty(result.Data.Text)) {
+                response.AppendLine(resourceOpening);
                 response.AppendLine(result.Data.Text);
+                response.AppendLine("</mcp_resource>");
             } else if (!string.IsNullOrEmpty(result.Data.Blob)) {
                 var mimeType = result.Data.MimeType;
                 if (McpBinaryHelper.IsImageMimeType(mimeType)) {
+                    response.AppendLine(resourceOpening);
+                    response.AppendLine($"[Image content: {mimeType}]");
+                    response.AppendLine("</mcp_resource>");
                     var builder = ToolResultBuilder.Success();
                     builder.WithText(response.ToString());
                     var imageData = await MaybeResizeImageAsync(result.Data.Blob ?? string.Empty, mimeType ?? "image/png").ConfigureAwait(false);
@@ -512,7 +526,9 @@ public partial class McpClientToolHandlers : ServiceEntity {
                     return builder.Build();
                 } else {
                     var binaryText = await PersistBlobToTextBlockAsync(result.Data.Blob ?? string.Empty, mimeType, connection_name).ConfigureAwait(false);
+                    response.AppendLine(resourceOpening);
                     response.AppendLine(binaryText);
+                    response.AppendLine("</mcp_resource>");
                 }
             }
 

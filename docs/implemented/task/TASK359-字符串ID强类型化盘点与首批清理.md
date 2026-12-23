@@ -1,6 +1,6 @@
 # TASK359 字符串 ID 强类型化（盘点 + 首批清理）
 
-- 状态：已完成
+- 状态：进行中
 - 日期：2026-12-24
 - 范围：全仓 `modules/**/*.cs`（盘点）；`modules/abstractions/abstractions_primitives_shared/ids`、`modules/abstractions/agents`、`modules/llm/agents_coordinator_backend`、`modules/llm/agents_team`、`test/unit/abs.core.tests`（首批清理）
 
@@ -73,7 +73,7 @@ Top 30（decls=声明数，files=含声明的文件数，uses=标识符引用数
 |---|---|---|---|
 | 1 | `PaneId`（22 处声明 / 6 文件） | `IPaneBackend` 接口、4 个后端实现、`TeammateLayoutManager`、`CreatePaneResult` | 全仓编译 + 相关测试 + 新增 JSON 契约测试通过 |
 | 2 | `GoalId`（35 处声明 / 43 文件） | `GoalState`、`IGoalEngine` / `IGoalRegistry` / `IGoalStateStore` / `ITaskRuntime`、`GoalEngine`、`GoalStateStore`、`PersistentGoalRegistry`、`TaskRuntime`、测试 | 同上 |
-| 3 | `TeammateId`（57 / 33）与 `SessionId` 周边先做边界收敛（DTO/JSON 先行，接口签名后置） | llm/storage/abstractions | 同上 |
+| 3 | `TeammateId`（57 / 33）与 `SessionId` 周边先做边界收敛（DTO/JSON 先行，接口签名后置） | llm/storage/abstractions | 同上（`TeammateId` 已完成；`SessionId` 边界留批 4） |
 | 4 | 高频核心 ID：`SessionId`（774 / 563）、`AgentId`（561 / 356）、`TaskId`（253 / 158）、`TeamId`（187 / 82） | 跨 10+ 域，需全仓编译 + E2E/真机冒烟 | 全仓编译 + 真机 `jcc` 冒烟 + 受影响测试全绿 |
 | 5 | `RequestId` / `ToolUseId` / `ToolCallId` / `ClientId` / `QueryId` / `ExecutionId` 等 UUID 或协议型 ID | 按 UUID 型 → class 约定 | 同上 |
 | 6 | 长尾（≤4 处声明，246 种）与数值型（约 120 处） | 逐域清理，按域提交 | 同上 |
@@ -86,6 +86,7 @@ Top 30（decls=声明数，files=含声明的文件数，uses=标识符引用数
 |---|---|---|---|
 | `ids/PaneId.cs`：`readonly record struct PaneId`（`From`/`Parse`/`TryParse`/`IsEmpty`/`Value`）+ `PaneIdJsonConverter`（JSON 裸字符串，null→空标识） | `IPaneBackend` / `ITeammateLayoutManager` 签名、`CreatePaneResult.PaneId`、`TmuxPaneBackend` / `ITerm2PaneBackend` / `InProcessPaneBackend` / `PaneBackendSelector`、`TeammateLayoutManager.TeammateEntry` | 已实现 | 全仓 240 项目编译通过（含分析器）；`TypedIdJsonContractTests` 8/8；`UnifiedSpawnMainAgentTests` 8/8 |
 | `ids/GoalId.cs`：`readonly record struct GoalId` + `GoalIdJsonConverter`（JSON 裸字符串，null→空标识） | `GoalState.GoalId`（`GoalId`）、`AgentProfile` / `AgentSpawnOptions` / `AgentDescriptor` / `SubAgentOptions` / `RuntimeTask` / `RuntimeTaskQuery` / `RuntimeTaskInput` / `AgentCreateContext`（`GoalId?`）、`IGoalEngine.RehydrateAsync`、`IGoalRegistry.GetEngine/SetCurrent`、`IGoalStateStore.LoadAsync/DeleteAsync`、`ITaskRuntime.RecoverTasksAsync`、`GoalEngine`（`GenerateGoalId` 返回 `GoalId`）、`GoalStateStore`、`PersistentGoalRegistry`（`ConcurrentDictionary<GoalId, GoalEngine>`）、`ContinuationPromptBuilder`、`GoalStateValidationMiddleware`、`TaskPersistActor` / `TaskRuntime` / `FakeTaskRuntime`、`AgentBase.GetByGoalId`、`SecretaryRegistry` / `TodoService` 边界 `GoalId.From(...)`；15 个项目补 `global using JoinCode.Abstractions.Ids;`；测试改用 `GoalId.From` / `.Value` / `.IsEmpty` | 已实现 | 全仓 240 项目编译通过；`Clock.Tests` Goal 212/212、`Composition.Tests` Goal 74/74、`Integration.Tests` Goal 38/38、`Abs.Core.Tests` `TypedIdJsonContractTests` 8/8 全绿 |
+| `ids/TeammateId.cs`：`readonly record struct TeammateId` + `TeammateIdJsonConverter`（JSON 裸字符串，null→空标识） | `IInProcessTeammateTaskExecutor` 全部方法签名与 `GetActiveTeammatesAsync` 返回 `IEnumerable<TeammateId>`、`InProcessTeammateDefinition` / `TeammateCompletedEventArgs` / `TeammateStateSnapshot`、`IPaneBackend` / `ITeammateLayoutManager` 及 4 个后端实现、`TeammateLayoutManager` 字典键、`TeammateRegistry`（字典键 / `GetAllTeammateIds` 返回 `TeammateId[]`）、`TeammateExecutionContext`（`Func<TeammateId, ...>` / 并行字典）、7 个 Teammate 命令记录、`TeammateCleanupHelper` / `TeammateLoopRunner` / `InProcessTeammateTaskExecutor`、`TeammateRegistrationMiddleware` / `TeammateExecutionMiddleware` / `TeammateContinuousModeMiddleware`、`AgentForkMiddleware` / `SubAgentControlToolHandlers` / `TeammatePaneMiddleware` / `DisposePaneMiddleware`、`BackgroundTaskEventPump`、`JccChatSession.BackgroundTasks`、`PlanApprovalMessageRouter`（移除仅存不读的 `string TeammateId` 元组元素）；邮件/任务结果等仍为 string 的对外边界用 `.Value` 显式出口；项目 GlobalUsings 补 `JoinCode.Abstractions.Ids`（含 `native_gui/apps/NativeGui.Host/core/GlobalUsings.cs`） | 已实现 | 全仓 240 项目编译通过；`TypedIdJsonContractTests` 12/12、`Scheduling.Tests` 42/42、`Hands.ToolHandlers.Tests` 11/11、`Agents.Tests` 8/8、`Host.Tests` 28/28、`NativeGui.Host.Tests` 16/16 全绿 |
 
 ## 验证记录
 
@@ -101,7 +102,17 @@ Top 30（decls=声明数，files=含声明的文件数，uses=标识符引用数
 - 全仓带分析器编译：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` → `[build] 通过：240 个项目，用时 02:17.88`，退出码 0。
 - 门禁：`Verify-StyleGate.py`（0 问题）、`Verify-TaskNumbering.py`、`Verify-LineEndings.py`、`Verify-JccaRegulation.py` 全部 exit 0；`Verify-DocMetadata.py --check-index` 修正 `docs/README.md` task 计数（215→216）后通过。
 - 真机 `jcc` 冒烟：`artifacts/bin/JoinCode/Debug/net10.0/jcc.exe --version` → `JoinCode v1.0.0.0` / `运行时: .NET 10.0.9`，退出码 0；`jcc.exe --help` → 正常打印用法，退出码 0。
-- 未验证路径：真机 `jcc.exe` 交互式 Goal 循环端到端冒烟未在本批次执行（本轮变更均为签名/值类型替换，已由 240 项目编译 + 332 条相关测试覆盖调用面）；后续批 3~6（TeammateId/SessionId/AgentId/TaskId/TeamId/UUID 型/长尾）未开始。
+- 第三批（TeammateId）增量编译：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed -IncludeUntracked -NoAnalyzers` → `[build] 通过：14 个项目，用时 00:07.65`，退出码 0；全仓 `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` → `[build] 通过：240 个项目，用时 00:15.17`，退出码 0。
+- TeammateId 相关测试（全部 `--no-build`）：
+  - `test/unit/abs.core.tests/Abs.Core.Tests.csproj --filter "FullyQualifiedName~TypedIdJsonContractTests"` → 通过 12 / 失败 0。
+  - `modules/storage/scheduling_tests/Scheduling.Tests.csproj --filter "FullyQualifiedName~Teammate|FullyQualifiedName~TaskRuntime"` → 通过 42 / 失败 0。
+  - `modules/cognition/hands_tool_handlers_tests/Hands.ToolHandlers.Tests.csproj --filter "FullyQualifiedName~SubAgent|FullyQualifiedName~AgentFork"` → 通过 11 / 失败 0。
+  - `modules/llm/agents_tests/Agents.Tests.csproj --filter "FullyQualifiedName~UnifiedSpawnMainAgentTests|FullyQualifiedName~TeammateLayout|FullyQualifiedName~TeammatePane|FullyQualifiedName~DisposePane"` → 通过 8 / 失败 0。
+  - `test/unit/host.tests/Host.Tests.csproj --filter "FullyQualifiedName~BackgroundTaskEventPumpTests"` → 通过 28 / 失败 0。
+  - `native_gui/tests/native_gui.host.tests/NativeGui.Host.Tests.csproj --filter "FullyQualifiedName~Background|FullyQualifiedName~SubSession"` → 通过 16 / 失败 0。
+- 未验证路径：真机 `jcc.exe` 交互式 Goal / 队友循环端到端冒烟未在本批次执行（本轮变更均为签名/值类型替换，已由 240 项目编译 + 117 条相关测试覆盖调用面）；后续批 4~6（SessionId/AgentId/TaskId/TeamId/UUID 型/长尾）未开始。
+
+<!-- 🤖 Auto Decision: `PlanApprovalMessageRouter._teammateRoutings` 中只存不读的 `string TeammateId` 元组元素直接移除，只保留路由循环列表；替代方案为改成 `TeammateId` 字段，因值从未被读取、保留徒增类型噪音故不取；验证：240 项目全仓编译通过。 -->
 
 <!-- 🤖 Auto Decision: 采用 `readonly record struct` + `From`/`Value`/`IsEmpty` 无隐式转换，JSON 用自带转换器保持裸字符串；替代方案为 class 或隐式转换，因值语义零堆分配且隐式转换会放过裸字符串穿透故不取；验证：240 项目全仓编译 + 8/8 JSON 契约 + 330+ 相关测试全绿。 -->
 <!-- 🤖 Auto Decision: `PersistentGoalRegistry._currentGoalId` 由 `volatile string?` 改为 `GoalId?`（去掉 volatile），可用性判空改 `is { } current` / `IsEmpty ? null`；替代方案为保留 string? 字段在访问处转换，因保留裸字符串字段与目标相悖故不取；验证：Goal 相关集成测试 38/38 通过。 -->

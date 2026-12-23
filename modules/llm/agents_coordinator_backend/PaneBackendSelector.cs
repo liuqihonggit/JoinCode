@@ -33,7 +33,7 @@ public sealed partial class PaneBackendSelector : ServiceEntity, JoinCode.Abstra
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>面板创建结果</returns>
     public Task<JoinCode.Abstractions.Interfaces.CreatePaneResult> CreateTeammatePaneAsync(
-        string teammateId, string command, CancellationToken cancellationToken = default)
+        TeammateId teammateId, string command, CancellationToken cancellationToken = default)
         => _backend.CreateTeammatePaneAsync(teammateId, command, cancellationToken);
 
     /// <summary>

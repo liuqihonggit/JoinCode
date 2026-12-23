@@ -34,9 +34,9 @@ internal sealed class TeammateCleanupHelper {
     /// 清理 teammate 资源 — mailbox polling + broker 注销 + worktree + agent + lifecycleCts
     /// 注意：_pendingMessages.TryRemove 由 Actor Consumer 执行，不在此处
     /// </summary>
-    public async Task CleanupTeammateAsync(string teammateId, TeammateState state) {
+    public async Task CleanupTeammateAsync(TeammateId teammateId, TeammateState state) {
         StopMailboxPollingIfNeeded(teammateId);
-        _messageBroker.UnregisterAgent(teammateId);
+        _messageBroker.UnregisterAgent(teammateId.Value);
         await CleanupWorktreeSafelyAsync(teammateId, state).ConfigureAwait(false);
         await DisposeAgentSafelyAsync(teammateId, state).ConfigureAwait(false);
         state.LifecycleCts.Dispose();
@@ -45,7 +45,7 @@ internal sealed class TeammateCleanupHelper {
     /// <summary>
     /// 安全清理 worktree — 有变更保留并记录 reason,无变更移除,失败仅警告
     /// </summary>
-    private async Task CleanupWorktreeSafelyAsync(string teammateId, TeammateState state) {
+    private async Task CleanupWorktreeSafelyAsync(TeammateId teammateId, TeammateState state) {
         if (_worktreeManager is null) return;
         try {
             var cleanupDetail = await _worktreeManager.CleanupWorktreeAsync(state.Agent.ObjectId.UniqueId, cancellationToken: CancellationToken.None).ConfigureAwait(false);
@@ -61,7 +61,7 @@ internal sealed class TeammateCleanupHelper {
     /// <summary>
     /// 安全释放 Agent 资源 — 失败仅警告
     /// </summary>
-    private async Task DisposeAgentSafelyAsync(string teammateId, TeammateState state) {
+    private async Task DisposeAgentSafelyAsync(TeammateId teammateId, TeammateState state) {
         try {
             await _agentLifecycleManager.DisposeAgentAsync(state.Agent.ObjectId.UniqueId, CancellationToken.None).ConfigureAwait(false);
         } catch (Exception ex) {
@@ -70,24 +70,24 @@ internal sealed class TeammateCleanupHelper {
     }
 
     /// <summary>按需停止邮箱轮询。</summary>
-    public void StopMailboxPollingIfNeeded(string teammateId) {
+    public void StopMailboxPollingIfNeeded(TeammateId teammateId) {
         if (_mailboxPoller == null) return;
-        var sessionId = _messageBroker.GetSessionId(teammateId);
+        var sessionId = _messageBroker.GetSessionId(teammateId.Value);
         if (sessionId is null) return;
         try {
-            _mailboxPoller.StopPolling(teammateId, sessionId);
+            _mailboxPoller.StopPolling(teammateId.Value, sessionId);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to stop mailbox polling for teammate {TeammateId}", teammateId);
         }
     }
 
     /// <summary>按需启动邮箱轮询。</summary>
-    public void StartMailboxPollingIfNeeded(string teammateId) {
+    public void StartMailboxPollingIfNeeded(TeammateId teammateId) {
         if (_mailboxPoller == null) return;
-        var sessionId = _messageBroker.GetSessionId(teammateId);
+        var sessionId = _messageBroker.GetSessionId(teammateId.Value);
         if (sessionId is null) return;
         try {
-            _mailboxPoller.StartPolling(teammateId, sessionId);
+            _mailboxPoller.StartPolling(teammateId.Value, sessionId);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to start mailbox polling for teammate {TeammateId}", teammateId);
         }

@@ -26,7 +26,7 @@ public sealed partial class DisposePaneMiddleware : ServiceEntity, IAgentDispose
     public async Task InvokeAsync(AgentDisposeContext ctx, MiddlewareDelegate<AgentDisposeContext> next, CancellationToken ct) {
         if (_layoutManager is not null) {
             try {
-                await _layoutManager.RemoveTeammatePaneAsync(ctx.AgentId, ctx.CancellationToken).ConfigureAwait(false);
+                await _layoutManager.RemoveTeammatePaneAsync(TeammateId.From(ctx.AgentId), ctx.CancellationToken).ConfigureAwait(false);
             } catch (Exception ex) {
                 _logger.LogWarning(ex, "[AgentCoordinator] 移除 Teammate {AgentId} Pane 失败", ctx.AgentId);
             }

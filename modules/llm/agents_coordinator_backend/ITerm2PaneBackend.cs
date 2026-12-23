@@ -6,7 +6,7 @@ namespace Core.Agents.Coordinator;
 public sealed partial class ITerm2PaneBackend : ServiceEntity, JoinCode.Abstractions.Interfaces.IPaneBackend {
     private readonly ILogger<ITerm2PaneBackend>? _logger;
     private readonly IProcessService _processService;
-    private readonly Dictionary<string, PaneId> _paneSessions = new(StringComparer.Ordinal);
+    private readonly Dictionary<TeammateId, PaneId> _paneSessions = new();
     private int _paneCounter;
 
     /// <summary>后端类型标识，固定为 iTerm2</summary>
@@ -37,7 +37,7 @@ public sealed partial class ITerm2PaneBackend : ServiceEntity, JoinCode.Abstract
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>面板创建结果，包含面板 ID 与后端类型</returns>
     public async Task<JoinCode.Abstractions.Interfaces.CreatePaneResult> CreateTeammatePaneAsync(
-        string teammateId, string command, CancellationToken cancellationToken = default) {
+        TeammateId teammateId, string command, CancellationToken cancellationToken = default) {
         var paneId = PaneId.From($"iterm2-{Interlocked.Increment(ref _paneCounter)}");
         _paneSessions[teammateId] = paneId;
 

@@ -1,7 +1,7 @@
 namespace Core.Scheduling.Tasks;
 
 internal sealed record RegisterTeammateCmd(
-    string TeammateId,
+    TeammateId TeammateId,
     TeammateState State,
     Channel<CoordinatorMessage> PendingChannel,
     TaskCompletionSource Tcs) : ITeammateCommand;

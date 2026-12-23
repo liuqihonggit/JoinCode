@@ -1,5 +1,5 @@
 namespace Core.Scheduling.Tasks;
 
 internal sealed record TryCleanupTeammateCmd(
-    string TeammateId,
+    TeammateId TeammateId,
     TaskCompletionSource Tcs) : ITeammateCommand;

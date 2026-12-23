@@ -54,7 +54,7 @@ public sealed class BackgroundTaskEventPumpTests {
     }
 
     private static TeammateStateSnapshot TeammateSnapshot(string teammateId, string task = "调研渲染链") =>
-        new(TeammateId: teammateId, ParentSessionId: "sess-1", Task: task, IsIdle: false, TurnCount: 3, LastResult: null);
+        new(TeammateId: TeammateId.From(teammateId), ParentSessionId: "sess-1", Task: task, IsIdle: false, TurnCount: 3, LastResult: null);
 
     /// <summary>ForkCompleted → ("fork", forkId, taskDescription, state) 四参直推 — completed 终态。</summary>
     [Fact]
@@ -98,9 +98,9 @@ public sealed class BackgroundTaskEventPumpTests {
         await pump.StartAsync();
 
         teammateExecutor.Raise(m => m.TeammateCompleted += null,
-            new TeammateCompletedEventArgs { TeammateId = "teammate-9", Task = "调研渲染链", IsSuccess = true });
+            new TeammateCompletedEventArgs { TeammateId = TeammateId.From("teammate-9"), Task = "调研渲染链", IsSuccess = true });
         teammateExecutor.Raise(m => m.TeammateCompleted += null,
-            new TeammateCompletedEventArgs { TeammateId = "teammate-8", Task = "修复构建", IsSuccess = false });
+            new TeammateCompletedEventArgs { TeammateId = TeammateId.From("teammate-8"), Task = "修复构建", IsSuccess = false });
 
         Assert.Equal(
             [("teammate", "teammate-9", "调研渲染链", "completed"), ("teammate", "teammate-8", "修复构建", "failed")],
@@ -277,7 +277,7 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task StopTask_Teammate_StopsAndPushesCancelledUpsert() {
         var teammateExecutor = new Mock<IInProcessTeammateTaskExecutor>();
-        teammateExecutor.Setup(m => m.StopTeammateAsync("teammate-9", It.IsAny<CancellationToken>()))
+        teammateExecutor.Setup(m => m.StopTeammateAsync(TeammateId.From("teammate-9"), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask)
             .Verifiable();
         var consumer = new RecordingConsumer();
@@ -305,7 +305,7 @@ public sealed class BackgroundTaskEventPumpTests {
         await pump.StopTaskAsync("fork", "fork-404");
 
         Assert.Empty(consumer.Calls);
-        teammateExecutor.Verify(m => m.StopTeammateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        teammateExecutor.Verify(m => m.StopTeammateAsync(It.IsAny<TeammateId>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     /// <summary>未知 kind / 对应查询面未注册 — 零分派零推送（面板不可能存在对应条目，防脏数据直插）。</summary>
@@ -413,7 +413,7 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task StopTask_FallsBackToMailbox_When_TurnRunning() {
         var teammateExecutor = new Mock<IInProcessTeammateTaskExecutor>();
-        teammateExecutor.Setup(m => m.StopTeammateAsync("teammate-9", It.IsAny<CancellationToken>()))
+        teammateExecutor.Setup(m => m.StopTeammateAsync(TeammateId.From("teammate-9"), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var waker = new Mock<IAgentWaker>();
         waker.Setup(w => w.WakeAsync(It.IsAny<string>(), It.IsAny<WakeReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))

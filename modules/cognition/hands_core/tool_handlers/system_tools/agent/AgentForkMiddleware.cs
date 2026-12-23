@@ -83,11 +83,11 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
     private async Task ExecuteTeammatePathAsync(AgentToolContext context, CancellationToken ct) {
         if (_teammateExecutor is null) return;
 
-        var teammateId = $"teammate-{Guid.NewGuid():N}";
+        var teammateId = TeammateId.From($"teammate-{Guid.NewGuid():N}");
         var sessionId = ResolveSessionId();
 
         var definition = new InProcessTeammateDefinition {
-            TaskId = teammateId,
+            TaskId = teammateId.Value,
             TeammateId = teammateId,
             Task = context.Prompt,
             ParentSessionId = sessionId,
@@ -100,7 +100,7 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
 
         JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel.Current?.Emit(
             JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentStarted(
-                teammateId,
+                teammateId.Value,
                 name: "teammate",
                 description: context.Prompt,
                 role: AgentRole.Coordinator.ToValue()));

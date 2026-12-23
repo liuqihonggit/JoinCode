@@ -41,7 +41,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         var definition = new InProcessTeammateDefinition {
             TaskId = "tm-001",
-            TeammateId = "teammate-1",
+            TeammateId = TeammateId.From("teammate-1"),
             Task = "Do something"
         };
 
@@ -77,7 +77,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         var definition = new InProcessTeammateDefinition {
             TaskId = "tm-002",
-            TeammateId = "teammate-2",
+            TeammateId = TeammateId.From("teammate-2"),
             Task = "Fail task"
         };
 
@@ -117,7 +117,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         var definition = new InProcessTeammateDefinition {
             TaskId = "tm-003",
-            TeammateId = "teammate-3",
+            TeammateId = TeammateId.From("teammate-3"),
             Task = "Task"
         };
 
@@ -147,7 +147,7 @@ public class InProcessTeammateTaskExecutorTests {
             .Setup(x => x.SendAsync("teammate-1", message, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
-        var result = await _executor.SendMessageToTeammateAsync("teammate-1", message).ConfigureAwait(true);
+        var result = await _executor.SendMessageToTeammateAsync(TeammateId.From("teammate-1"), message).ConfigureAwait(true);
 
         result.Should().BeTrue();
         _messageBrokerMock.Verify(x => x.SendAsync("teammate-1", message, It.IsAny<CancellationToken>()), Times.Once);
@@ -155,7 +155,7 @@ public class InProcessTeammateTaskExecutorTests {
 
     [Fact]
     public async Task StopTeammateAsync_NonExistentTeammate_ShouldNotThrow() {
-        var act = () => _executor.StopTeammateAsync("nonexistent");
+        var act = () => _executor.StopTeammateAsync(TeammateId.From("nonexistent"));
 
         await act.Should().NotThrowAsync().ConfigureAwait(true);
     }
@@ -190,7 +190,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         var definition = new InProcessTeammateDefinition {
             TaskId = "tm-ct",
-            TeammateId = "teammate-ct",
+            TeammateId = TeammateId.From("teammate-ct"),
             Task = "Continuous task",
             ContinuousMode = true
         };
@@ -205,14 +205,14 @@ public class InProcessTeammateTaskExecutorTests {
             await Task.Delay(100).ConfigureAwait(true);
         }
 
-        await _executor.StopTeammateAsync("teammate-ct").ConfigureAwait(true);
+        await _executor.StopTeammateAsync(TeammateId.From("teammate-ct")).ConfigureAwait(true);
 
         executeCallCount.Should().BeGreaterThanOrEqualTo(2, "第一次失败后循环应重试而非退出");
     }
 
     [Fact]
     public async Task InterruptTeammateAsync_WhenTeammateNotExists_ShouldReturnFalse() {
-        var result = await _executor.InterruptTeammateAsync("nonexistent").ConfigureAwait(true);
+        var result = await _executor.InterruptTeammateAsync(TeammateId.From("nonexistent")).ConfigureAwait(true);
 
         result.Should().BeFalse();
     }
@@ -244,7 +244,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         var definition = new InProcessTeammateDefinition {
             TaskId = "tm-int",
-            TeammateId = "teammate-int",
+            TeammateId = TeammateId.From("teammate-int"),
             Task = "Interrupt test",
             ContinuousMode = true
         };
@@ -254,7 +254,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         await Task.Delay(300).ConfigureAwait(true);
 
-        var result = await _executor.InterruptTeammateAsync("teammate-int").ConfigureAwait(true);
+        var result = await _executor.InterruptTeammateAsync(TeammateId.From("teammate-int")).ConfigureAwait(true);
 
         result.Should().BeTrue();
 
@@ -262,9 +262,9 @@ public class InProcessTeammateTaskExecutorTests {
         workCancelled.Should().BeTrue();
 
         var active = await _executor.GetActiveTeammatesAsync().ConfigureAwait(true);
-        active.Should().Contain("teammate-int");
+        active.Should().Contain(TeammateId.From("teammate-int"));
 
-        await _executor.StopTeammateAsync("teammate-int").ConfigureAwait(true);
+        await _executor.StopTeammateAsync(TeammateId.From("teammate-int")).ConfigureAwait(true);
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         var definition = new InProcessTeammateDefinition {
             TaskId = "tm-snap",
-            TeammateId = "teammate-snap",
+            TeammateId = TeammateId.From("teammate-snap"),
             Task = "Snapshot task description",
             ContinuousMode = true,
             ParentSessionId = "parent-session-1"
@@ -299,13 +299,13 @@ public class InProcessTeammateTaskExecutorTests {
         await Task.Delay(200).ConfigureAwait(true);
 
         var snapshots = await _executor.GetActiveTeammateSnapshotsAsync().ConfigureAwait(true);
-        var snap = snapshots.FirstOrDefault(s => s.TeammateId == "teammate-snap");
+        var snap = snapshots.FirstOrDefault(s => s.TeammateId == TeammateId.From("teammate-snap"));
 
         snap.Should().NotBeNull();
         snap!.Task.Should().Be("Snapshot task description");
         snap.ParentSessionId.Should().Be("parent-session-1");
 
-        await _executor.StopTeammateAsync("teammate-snap").ConfigureAwait(true);
+        await _executor.StopTeammateAsync(TeammateId.From("teammate-snap")).ConfigureAwait(true);
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         var definition = new InProcessTeammateDefinition {
             TaskId = "tm-wt",
-            TeammateId = "teammate-wt",
+            TeammateId = TeammateId.From("teammate-wt"),
             Task = "Worktree task",
             IsolationMode = AgentIsolationMode.Worktree
         };
@@ -402,7 +402,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         var definition = new InProcessTeammateDefinition {
             TaskId = "tm-deg",
-            TeammateId = "teammate-deg",
+            TeammateId = TeammateId.From("teammate-deg"),
             Task = "Degrade task",
             IsolationMode = AgentIsolationMode.Worktree
         };

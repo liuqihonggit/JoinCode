@@ -14,9 +14,9 @@ public sealed partial class InProcessPaneBackend : ServiceEntity, JoinCode.Abstr
     /// <param name="command">面板启动命令（占位实现忽略此参数）</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>面板创建结果，面板 ID 等于队友 ID</returns>
-    public Task<JoinCode.Abstractions.Interfaces.CreatePaneResult> CreateTeammatePaneAsync(string teammateId, string command, CancellationToken cancellationToken = default) {
+    public Task<JoinCode.Abstractions.Interfaces.CreatePaneResult> CreateTeammatePaneAsync(TeammateId teammateId, string command, CancellationToken cancellationToken = default) {
         return Task.FromResult(new JoinCode.Abstractions.Interfaces.CreatePaneResult {
-            PaneId = PaneId.From(teammateId),
+            PaneId = PaneId.From(teammateId.Value),
             BackendType = JoinCode.Abstractions.Interfaces.BackendType.InProcess
         });
     }

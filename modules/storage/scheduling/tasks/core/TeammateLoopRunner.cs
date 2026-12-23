@@ -5,16 +5,16 @@ namespace Core.Scheduling.Tasks;
 /// </summary>
 internal interface ITeammateRuntime {
     /// <summary>设置当前 per-turn workCts（供 Interrupt 读取）</summary>
-    Task SetCurrentWorkCtsAsync(string teammateId, CancellationTokenSource workCts, CancellationToken ct);
+    Task SetCurrentWorkCtsAsync(TeammateId teammateId, CancellationTokenSource workCts, CancellationToken ct);
 
     /// <summary>清空当前 per-turn workCts</summary>
-    Task ClearCurrentWorkCtsAsync(string teammateId);
+    Task ClearCurrentWorkCtsAsync(TeammateId teammateId);
 
     /// <summary>尝试清理 teammate（从活跃表移除 + 资源清理）</summary>
-    Task TryCleanupTeammateAsync(string teammateId);
+    Task TryCleanupTeammateAsync(TeammateId teammateId);
 
     /// <summary>获取 teammate 的待处理消息通道</summary>
-    Channel<CoordinatorMessage>? GetPendingChannel(string teammateId);
+    Channel<CoordinatorMessage>? GetPendingChannel(TeammateId teammateId);
 
     /// <summary>记录遥测指标</summary>
     void RecordTeammateMetrics(string operation, bool isSuccess);
@@ -84,7 +84,7 @@ internal sealed class TeammateLoopRunner {
         TeammateState state,
         CancellationToken lifecycleCt) {
         var subAgentContext = new SubAgentContext {
-            AgentId = definition.TeammateId,
+            AgentId = definition.TeammateId.Value,
             Role = AgentRole.Executor,
             Variant = ExecutorVariant.Teammate,
             Task = definition.Task,
@@ -204,7 +204,7 @@ internal sealed class TeammateLoopRunner {
     }
 
     private async Task<TeammateWaitResult> WaitForNextPromptOrShutdownAsync(
-        string teammateId, CancellationToken lifecycleCt) {
+        TeammateId teammateId, CancellationToken lifecycleCt) {
         var channel = _runtime.GetPendingChannel(teammateId);
         if (channel is null) {
             await WaitForCancellationAsync(lifecycleCt).ConfigureAwait(false);
@@ -237,10 +237,10 @@ internal sealed class TeammateLoopRunner {
         }
     }
 
-    private async Task NotifyIdleAsync(string teammateId, TeammateState state, string? lastResult) {
+    private async Task NotifyIdleAsync(TeammateId teammateId, TeammateState state, string? lastResult) {
         try {
             var idleNotification = new TeammateIdleNotification {
-                AgentId = teammateId,
+                AgentId = teammateId.Value,
                 TeamName = state.TeammateMeta.TeamName,
                 LastResult = lastResult
             };
@@ -248,7 +248,7 @@ internal sealed class TeammateLoopRunner {
             var content = JsonSerializer.Serialize(idleNotification, TeammateMessageJsonContext.Default.TeammateIdleNotification);
 
             var message = new CoordinatorMessage {
-                FromAgentId = teammateId,
+                FromAgentId = teammateId.Value,
                 ToAgentId = AgentRole.Coordinator.ToValue(),
                 MessageType = TeammateMessageType.IdleNotification.ToValue(),
                 Content = content
@@ -291,7 +291,7 @@ internal sealed class TeammateLoopRunner {
     /// </summary>
     private sealed class TeammateWorkScope : IAsyncDisposable {
         private readonly ITeammateRuntime _runtime;
-        private readonly string _teammateId;
+        private readonly TeammateId _teammateId;
         private readonly CancellationTokenSource _workCts;
         private int _disposed;
 
@@ -304,7 +304,7 @@ internal sealed class TeammateLoopRunner {
         /// <param name="runtime">Teammate 运行时回调</param>
         /// <param name="teammateId">Teammate 标识</param>
         /// <param name="lifecycleCt">生命周期取消令牌</param>
-        public TeammateWorkScope(ITeammateRuntime runtime, string teammateId, CancellationToken lifecycleCt) {
+        public TeammateWorkScope(ITeammateRuntime runtime, TeammateId teammateId, CancellationToken lifecycleCt) {
             _runtime = runtime;
             _teammateId = teammateId;
             _workCts = CancellationTokenSource.CreateLinkedTokenSource(lifecycleCt);

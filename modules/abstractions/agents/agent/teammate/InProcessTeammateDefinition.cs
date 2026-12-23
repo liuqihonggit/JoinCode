@@ -7,7 +7,7 @@ public sealed partial class InProcessTeammateDefinition {
     /// <summary>任务唯一标识。</summary>
     public required string TaskId { get; init; }
     /// <summary>teammate 唯一标识。</summary>
-    public required string TeammateId { get; init; }
+    public required TeammateId TeammateId { get; init; }
     /// <summary>任务描述。</summary>
     public required string Task { get; init; }
     /// <summary>系统提示词,可选,覆盖默认 Agent 系统提示。</summary>

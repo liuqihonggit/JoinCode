@@ -79,9 +79,48 @@ public sealed class TypedIdJsonContractTests {
         GoalId.TryParse("g3", out var parsed).Should().BeTrue();
         parsed.Value.Should().Be("g3");
     }
+
+    internal sealed record TeammateRef {
+        public TeammateId TeammateId { get; init; }
+        public TeammateId? OptionalTeammateId { get; init; }
+    }
+
+    [Fact]
+    public void TeammateId_Serializes_AsBareString() {
+        var dto = new TeammateRef { TeammateId = TeammateId.From("teammate-abc") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.TeammateRef);
+        json.Should().Be("""{"teammateId":"teammate-abc","optionalTeammateId":null}""");
+    }
+
+    [Fact]
+    public void TeammateId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"teammateId":"teammate-1","optionalTeammateId":"teammate-2"}""", PaneIdTestJsonContext.Default.TeammateRef);
+        dto.Should().NotBeNull();
+        dto.TeammateId.Should().Be(TeammateId.From("teammate-1"));
+        dto.OptionalTeammateId.Should().Be(TeammateId.From("teammate-2"));
+    }
+
+    [Fact]
+    public void TeammateId_Null_Deserializes_ToEmpty() {
+        var dto = JsonSerializer.Deserialize("""{"teammateId":null}""", PaneIdTestJsonContext.Default.TeammateRef);
+        dto.Should().NotBeNull();
+        dto.TeammateId.IsEmpty.Should().BeTrue();
+        dto.TeammateId.Should().Be(TeammateId.Empty);
+    }
+
+    [Fact]
+    public void TeammateId_NullAndEmpty_AreEquivalent() {
+        TeammateId.From(null).Should().Be(TeammateId.Empty);
+        TeammateId.From("").Should().Be(TeammateId.Empty);
+        TeammateId.Parse("teammate-x").Value.Should().Be("teammate-x");
+        TeammateId.TryParse(null, out _).Should().BeFalse();
+        TeammateId.TryParse("teammate-y", out var parsed).Should().BeTrue();
+        parsed.Value.Should().Be("teammate-y");
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(TypedIdJsonContractTests.PaneRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.GoalRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.TeammateRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

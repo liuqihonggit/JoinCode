@@ -78,7 +78,7 @@ public sealed class UnifiedSpawnMainAgentTests {
         var ctx = CreateMainAgentContext();
         await mw.InvokeAsync(ctx, NoopNext, default);
 
-        layoutManager.Verify(x => x.CreateTeammatePaneAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        layoutManager.Verify(x => x.CreateTeammatePaneAsync(It.IsAny<TeammateId>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.False(ctx.TeammatePaneCreated);
     }
 

@@ -30,7 +30,7 @@ public interface IPaneBackend {
     BackendType BackendType { get; }
 
     /// <summary>异步创建队友面板。</summary>
-    Task<CreatePaneResult> CreateTeammatePaneAsync(string teammateId, string command, CancellationToken cancellationToken = default);
+    Task<CreatePaneResult> CreateTeammatePaneAsync(TeammateId teammateId, string command, CancellationToken cancellationToken = default);
 
     /// <summary>异步向指定面板发送命令。</summary>
     Task SendCommandToPaneAsync(PaneId paneId, string command, CancellationToken cancellationToken = default);
@@ -53,13 +53,13 @@ public interface IPaneBackend {
 /// </summary>
 public interface ITeammateLayoutManager {
     /// <summary>异步创建队友面板。</summary>
-    Task<CreatePaneResult> CreateTeammatePaneAsync(string teammateId, string agentType, string command, CancellationToken cancellationToken = default);
+    Task<CreatePaneResult> CreateTeammatePaneAsync(TeammateId teammateId, string agentType, string command, CancellationToken cancellationToken = default);
 
     /// <summary>为队友分配颜色。</summary>
-    string AssignTeammateColor(string teammateId);
+    string AssignTeammateColor(TeammateId teammateId);
 
     /// <summary>异步移除队友面板。</summary>
-    Task RemoveTeammatePaneAsync(string teammateId, CancellationToken cancellationToken = default);
+    Task RemoveTeammatePaneAsync(TeammateId teammateId, CancellationToken cancellationToken = default);
 
     /// <summary>异步重新平衡布局。</summary>
     Task RebalanceLayoutAsync(CancellationToken cancellationToken = default);

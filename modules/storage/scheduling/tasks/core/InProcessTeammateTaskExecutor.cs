@@ -112,7 +112,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
             await pipeline.ExecuteAsync(ctx, ct).ConfigureAwait(false);
         }
 
-        return ctx.Result ?? AgentTaskResult.Failure(definition.TaskId, definition.TeammateId, "Pipeline produced no result", 0);
+        return ctx.Result ?? AgentTaskResult.Failure(definition.TaskId, definition.TeammateId.Value, "Pipeline produced no result", 0);
     }
 
     private async Task<AgentTaskResult> ExecuteTeammateDirectAsync(InProcessTeammateDefinition definition, CancellationToken ct) {
@@ -133,7 +133,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
                 scope.Detach();
 
                 var elapsed = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
-                return AgentTaskResult.Success(definition.TaskId, definition.TeammateId, "Teammate started in continuous mode", elapsed);
+                return AgentTaskResult.Success(definition.TaskId, definition.TeammateId.Value, "Teammate started in continuous mode", elapsed);
             }
 
             if (definition.PlanModeRequired && _planModeManager != null && !_planModeManager.IsInPlanMode) {
@@ -145,30 +145,30 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
 
             RecordTeammateMetrics("execute", result.IsSuccess);
             return result.IsSuccess
-                ? AgentTaskResult.Success(definition.TaskId, definition.TeammateId, result.Output ?? string.Empty, elapsed2)
-                : AgentTaskResult.Failure(definition.TaskId, definition.TeammateId, result.Error ?? "Teammate execution failed", elapsed2);
+                ? AgentTaskResult.Success(definition.TaskId, definition.TeammateId.Value, result.Output ?? string.Empty, elapsed2)
+                : AgentTaskResult.Failure(definition.TaskId, definition.TeammateId.Value, result.Error ?? "Teammate execution failed", elapsed2);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             throw;
         } catch (Exception ex) {
             var elapsed = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
             _logger?.LogError(ex, L.T(StringKey.InProcessTeammateFailedLog, definition.TeammateId));
             RecordTeammateMetrics("execute", false);
-            return AgentTaskResult.Failure(definition.TaskId, definition.TeammateId, ex.Message, elapsed);
+            return AgentTaskResult.Failure(definition.TaskId, definition.TeammateId.Value, ex.Message, elapsed);
         }
     }
 
     /// <inheritdoc/>
-    public async Task<bool> SendMessageToTeammateAsync(string teammateId, CoordinatorMessage message, CancellationToken ct = default) {
+    public async Task<bool> SendMessageToTeammateAsync(TeammateId teammateId, CoordinatorMessage message, CancellationToken ct = default) {
         if (_registry.TryGetChannel(teammateId, out var channel)) {
             await channel.Writer.WriteAsync(message, ct).ConfigureAwait(false);
         }
 
-        return await _messageBroker.SendAsync(teammateId, message, ct).ConfigureAwait(false);
+        return await _messageBroker.SendAsync(teammateId.Value, message, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
-    public Task<IEnumerable<string>> GetActiveTeammatesAsync(CancellationToken ct = default) {
-        return Task.FromResult<IEnumerable<string>>(_registry.GetAllTeammateIds());
+    public Task<IEnumerable<TeammateId>> GetActiveTeammatesAsync(CancellationToken ct = default) {
+        return Task.FromResult<IEnumerable<TeammateId>>(_registry.GetAllTeammateIds());
     }
 
     /// <summary>
@@ -179,21 +179,21 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
     }
 
     /// <inheritdoc/>
-    public async Task StopTeammateAsync(string teammateId, CancellationToken ct = default) {
+    public async Task StopTeammateAsync(TeammateId teammateId, CancellationToken ct = default) {
         var tcs = TcsFactory.Create();
         Tell(new StopTeammateCmd(teammateId, tcs));
         await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
-    public async Task TerminateTeammateAsync(string teammateId, string? reason = null, CancellationToken ct = default) {
+    public async Task TerminateTeammateAsync(TeammateId teammateId, string? reason = null, CancellationToken ct = default) {
         if (!_registry.Contains(teammateId)) {
             return;
         }
 
         var shutdownMsg = new CoordinatorMessage {
             FromAgentId = AgentRole.Coordinator.ToValue(),
-            ToAgentId = teammateId,
+            ToAgentId = teammateId.Value,
             MessageType = TeammateMessageType.ShutdownRequest.ToValue(),
             Content = reason ?? "Teammate shutdown requested"
         };
@@ -204,7 +204,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
     }
 
     /// <inheritdoc/>
-    public Task<bool> IsTeammateIdleAsync(string teammateId, CancellationToken ct = default) {
+    public Task<bool> IsTeammateIdleAsync(TeammateId teammateId, CancellationToken ct = default) {
         return Task.FromResult(_registry.TryGetState(teammateId, out var state) && state.IsIdle);
     }
 
@@ -213,7 +213,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
     /// 不 cancel lifecycle，teammate 进 idle 等待 next prompt（对齐 TS 原版 inProcessRunner ESC 行为）。
     /// 若 teammate 不存在或当前无活跃 work，返回 false。
     /// </summary>
-    public async Task<bool> InterruptTeammateAsync(string teammateId, CancellationToken ct = default) {
+    public async Task<bool> InterruptTeammateAsync(TeammateId teammateId, CancellationToken ct = default) {
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         Tell(new InterruptTeammateCmd(teammateId, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
@@ -292,17 +292,17 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
 
     // --- ITeammateRuntime 实现 ---
 
-    async Task ITeammateRuntime.SetCurrentWorkCtsAsync(string teammateId, CancellationTokenSource workCts, CancellationToken lifecycleCt) {
+    async Task ITeammateRuntime.SetCurrentWorkCtsAsync(TeammateId teammateId, CancellationTokenSource workCts, CancellationToken lifecycleCt) {
         var tcs = TcsFactory.Create();
         Tell(new SetWorkCtsCmd(teammateId, workCts, tcs));
         await AskAwait(tcs, lifecycleCt).ConfigureAwait(false);
     }
 
-    async Task ITeammateRuntime.ClearCurrentWorkCtsAsync(string teammateId) {
+    async Task ITeammateRuntime.ClearCurrentWorkCtsAsync(TeammateId teammateId) {
         Tell(new ClearWorkCtsCmd(teammateId));
     }
 
-    async Task ITeammateRuntime.TryCleanupTeammateAsync(string teammateId) {
+    async Task ITeammateRuntime.TryCleanupTeammateAsync(TeammateId teammateId) {
         try {
             var tcs = TcsFactory.Create();
             Tell(new TryCleanupTeammateCmd(teammateId, tcs));
@@ -312,7 +312,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
         }
     }
 
-    Channel<CoordinatorMessage>? ITeammateRuntime.GetPendingChannel(string teammateId) {
+    Channel<CoordinatorMessage>? ITeammateRuntime.GetPendingChannel(TeammateId teammateId) {
         _registry.TryGetChannel(teammateId, out var channel);
         return channel;
     }
@@ -366,7 +366,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
         private readonly InProcessTeammateTaskExecutor _owner;
         private readonly InProcessTeammateDefinition _definition;
         private readonly CancellationToken _externalCt;
-        private readonly string _teammateId;
+        private readonly TeammateId _teammateId;
 
         private IAgent? _agent;
         private bool _brokerRegistered;
@@ -415,7 +415,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
             }
 
             var sessionId = _definition.ParentSessionId ?? _owner._subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
-            _owner._messageBroker.RegisterAgent(_teammateId, sessionId);
+            _owner._messageBroker.RegisterAgent(_teammateId.Value, sessionId);
             _brokerRegistered = true;
             _owner._cleanupHelper.StartMailboxPollingIfNeeded(_teammateId);
 
@@ -464,7 +464,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
 
         private TeammateState CreateTeammateState(IAgent agent, CancellationTokenSource lifecycleCts, string sessionId) {
             var teammateMeta = new TeammateMeta {
-                AgentName = _teammateId,
+                AgentName = _teammateId.Value,
                 TeamName = _definition.TeamName ?? "default",
                 Color = _definition.Color,
                 PlanModeRequired = _definition.PlanModeRequired,
@@ -519,7 +519,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
             _lifecycleCts = null;
             if (_brokerRegistered) {
                 _owner._cleanupHelper.StopMailboxPollingIfNeeded(_teammateId);
-                _owner._messageBroker.UnregisterAgent(_teammateId);
+                _owner._messageBroker.UnregisterAgent(_teammateId.Value);
             }
             if (_agent is not null) {
                 try {

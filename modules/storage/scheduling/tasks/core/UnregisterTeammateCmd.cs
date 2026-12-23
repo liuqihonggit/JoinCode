@@ -1,3 +1,3 @@
 namespace Core.Scheduling.Tasks;
 
-internal sealed record UnregisterTeammateCmd(string TeammateId) : ITeammateCommand;
+internal sealed record UnregisterTeammateCmd(TeammateId TeammateId) : ITeammateCommand;

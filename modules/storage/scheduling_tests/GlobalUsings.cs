@@ -13,6 +13,7 @@ global using JoinCode.Abstractions.Clock;
 global using JoinCode.Abstractions.Configuration;
 global using JoinCode.Abstractions.Configuration.Execution;
 global using JoinCode.Abstractions.Configuration.Settings;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Interfaces.Scheduling;
 global using JoinCode.Abstractions.Localization;

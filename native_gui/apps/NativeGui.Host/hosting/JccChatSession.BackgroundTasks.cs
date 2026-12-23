@@ -188,8 +188,8 @@ internal sealed partial class JccChatSession {
         var teammateExecutor = _services.GetService<IInProcessTeammateTaskExecutor>();
         if (teammateExecutor is not null) {
             var teammates = await teammateExecutor.GetActiveTeammatesAsync(cancellationToken);
-            if (teammates.Contains(agentId)) {
-                await teammateExecutor.StopTeammateAsync(agentId, cancellationToken);
+            if (teammates.Contains(TeammateId.From(agentId))) {
+                await teammateExecutor.StopTeammateAsync(TeammateId.From(agentId), cancellationToken);
                 return true;
             }
         }
@@ -238,7 +238,7 @@ internal sealed partial class JccChatSession {
         var teammateExecutor = _services.GetService<IInProcessTeammateTaskExecutor>();
         if (teammateExecutor is null)
             return false;
-        return await teammateExecutor.InterruptTeammateAsync(agentId, cancellationToken);
+        return await teammateExecutor.InterruptTeammateAsync(TeammateId.From(agentId), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -276,10 +276,10 @@ internal sealed partial class JccChatSession {
             foreach (var s in snapshots) {
                 if (s.ParentSessionId != parentSessionId)
                     continue;
-                var title = $"子会话 {s.TeammateId.AsSpan(0, Math.Min(8, s.TeammateId.Length)).ToString()}";
-                var worktree = await GetSubAgentWorktreePathAsync(s.TeammateId, cancellationToken);
+                var title = $"子会话 {s.TeammateId.Value.AsSpan(0, Math.Min(8, s.TeammateId.Value.Length)).ToString()}";
+                var worktree = await GetSubAgentWorktreePathAsync(s.TeammateId.Value, cancellationToken);
                 var state = s.IsIdle ? "Idle" : "Running";
-                result.Add(new SubSessionInfo(s.TeammateId, s.ParentSessionId ?? parentSessionId, title, state, worktree));
+                result.Add(new SubSessionInfo(s.TeammateId.Value, s.ParentSessionId ?? parentSessionId, title, state, worktree));
             }
         }
 

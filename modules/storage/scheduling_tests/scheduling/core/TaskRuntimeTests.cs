@@ -211,7 +211,7 @@ public class TaskRuntimeTests : IDisposable {
 
     [Fact]
     public async Task ExecuteInProcessTeammateAsync_WithoutExecutor_ShouldThrow() {
-        var act = () => _runtime.ExecuteInProcessTeammateAsync(new InProcessTeammateDefinition { TaskId = "x", TeammateId = "t", Task = "task" });
+        var act = () => _runtime.ExecuteInProcessTeammateAsync(new InProcessTeammateDefinition { TaskId = "x", TeammateId = TeammateId.From("t"), Task = "task" });
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 }

@@ -71,7 +71,7 @@ public sealed partial class SubAgentControlToolHandlers : ServiceEntity {
             return ToolResultBuilder.Error().WithText("pause 需要 id 参数").Build();
         if (_teammateExecutor is null)
             return ToolResultBuilder.Error().WithText("teammate 执行器未注入，暂停不可用").Build();
-        var ok = await _teammateExecutor.InterruptTeammateAsync(agentId, ct).ConfigureAwait(false);
+        var ok = await _teammateExecutor.InterruptTeammateAsync(TeammateId.From(agentId), ct).ConfigureAwait(false);
         return ok ? ToolResultBuilder.Success().WithText($"子代理 {agentId} 已暂停（进 idle 等 next prompt）").Build()
                   : ToolResultBuilder.Error().WithText($"暂停失败：子代理 {agentId} 不存在或非 teammate 路径").Build();
     }
@@ -92,7 +92,7 @@ public sealed partial class SubAgentControlToolHandlers : ServiceEntity {
         var agents = await _agentService.GetRunningAgentsAsync(ct).ConfigureAwait(false);
         var count = 0;
         foreach (var agent in agents) {
-            if (await _teammateExecutor.InterruptTeammateAsync(agent.Id, ct).ConfigureAwait(false))
+            if (await _teammateExecutor.InterruptTeammateAsync(TeammateId.From(agent.Id), ct).ConfigureAwait(false))
                 count++;
         }
         return ToolResultBuilder.Success().WithText($"已暂停 {count} 个子代理").Build();

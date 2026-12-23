@@ -123,8 +123,8 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
         try {
             var teammates = await _teammateExecutor.GetActiveTeammateSnapshotsAsync(ct).ConfigureAwait(false);
             foreach (var teammate in teammates) {
-                consumer.OnBackgroundTask(BackgroundTaskKinds.Teammate, teammate.TeammateId, teammate.Task ?? string.Empty, BackgroundTaskStates.Running);
-                consumer.OnTaskStarted(teammate.TeammateId, teammate.Task ?? string.Empty, taskType: "teammate");
+                consumer.OnBackgroundTask(BackgroundTaskKinds.Teammate, teammate.TeammateId.Value, teammate.Task ?? string.Empty, BackgroundTaskStates.Running);
+                consumer.OnTaskStarted(teammate.TeammateId.Value, teammate.Task ?? string.Empty, taskType: "teammate");
             }
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "后台任务泵 teammate 快照查询失败，跳过本批");
@@ -198,7 +198,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
                 await forkManager.CancelForkAsync(taskId, ct).ConfigureAwait(false);
                 dispatched = true;
             } else if (kind == BackgroundTaskKinds.Teammate && _teammateExecutor is { } teammateExecutor) {
-                await teammateExecutor.StopTeammateAsync(taskId, ct).ConfigureAwait(false);
+                await teammateExecutor.StopTeammateAsync(TeammateId.From(taskId), ct).ConfigureAwait(false);
                 dispatched = true;
             } else if (kind == BackgroundTaskKinds.Shell && _shellRegistry is { } shellRegistry) {
                 dispatched = await shellRegistry.CancelTaskAsync(taskId, ct).ConfigureAwait(false);
@@ -282,8 +282,8 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     /// TASK073 Phase 3 — 同时触发 OnTaskNotification（NDJSON 专用，更详细的事件字段）。</summary>
     private void OnTeammateCompleted(object? sender, TeammateCompletedEventArgs e) {
         var state = e.IsSuccess ? BackgroundTaskStates.Completed : BackgroundTaskStates.Failed;
-        _consumer?.OnBackgroundTask(BackgroundTaskKinds.Teammate, e.TeammateId, e.Task, state);
-        _consumer?.OnTaskNotification(e.TeammateId, e.IsSuccess ? "completed" : "failed", e.Task ?? string.Empty);
+        _consumer?.OnBackgroundTask(BackgroundTaskKinds.Teammate, e.TeammateId.Value, e.Task, state);
+        _consumer?.OnTaskNotification(e.TeammateId.Value, e.IsSuccess ? "completed" : "failed", e.Task ?? string.Empty);
     }
 
     /// <summary>ForkState → 协议四值：[EnumValue] 唯一数据源取值，merged 折叠 completed

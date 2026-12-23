@@ -15,7 +15,7 @@ public sealed partial class PlanApprovalMessageRouter : ServiceEntity, IPlanAppr
     private readonly IAgentMessageRouteLoopFactory _routeLoopFactory;
     private CancellationTokenSource? _leaderCts;
     private Task? _leaderRoutingTask;
-    private readonly List<(string TeammateId, IAgentMessageRouteLoop Loop)> _teammateRoutings = [];
+    private readonly List<IAgentMessageRouteLoop> _teammateRoutings = [];
 
     /// <summary>初始化计划审批消息路由器</summary>
     /// <param name="messageBroker">消息邮箱，用于订阅/发布审批消息</param>
@@ -57,7 +57,7 @@ public sealed partial class PlanApprovalMessageRouter : ServiceEntity, IPlanAppr
     public void StartTeammateRouting(string teammateAgentId) {
         // 经 AgentMessageRouteLoop 单一职责循环 — ct 传递为类内构造契约，
         // 防 ReceiveAsync 漏传 ct 缺陷模式再犯（同 AgentServiceImpl:679 缺陷）
-        _teammateRoutings.Add((teammateAgentId, StartTeammateLoop(teammateAgentId)));
+        _teammateRoutings.Add(StartTeammateLoop(teammateAgentId));
     }
 
     /// <summary>构造并启动 Teammate 响应路由循环（所有权随返回值转移给调用方列表 — StopRoutingAsync 统一收尾）。</summary>
@@ -82,7 +82,7 @@ public sealed partial class PlanApprovalMessageRouter : ServiceEntity, IPlanAppr
     /// 停止 Leader 侧路由 + Teammate 侧路由（全部收尾）
     /// </summary>
     public async Task StopRoutingAsync() {
-        foreach (var (_, loop) in _teammateRoutings) {
+        foreach (var loop in _teammateRoutings) {
             await loop.DisposeAsync().ConfigureAwait(false);
         }
 

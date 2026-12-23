@@ -50,7 +50,7 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>面板创建结果，包含面板 ID 与后端类型</returns>
     public async Task<JoinCode.Abstractions.Interfaces.CreatePaneResult> CreateTeammatePaneAsync(
-        string teammateId, string command, CancellationToken cancellationToken = default) {
+        TeammateId teammateId, string command, CancellationToken cancellationToken = default) {
         using var guard = await _creationGate.AcquireAsync(cancellationToken).ConfigureAwait(false);
 
         if (_insideTmux)
@@ -124,7 +124,7 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
     }
 
     private async Task<JoinCode.Abstractions.Interfaces.CreatePaneResult> CreatePaneInsideTmuxAsync(
-        string teammateId, string command, CancellationToken cancellationToken) {
+        TeammateId teammateId, string command, CancellationToken cancellationToken) {
         if (_leaderPaneId is null) {
             var tmuxPane = Environment.GetEnvironmentVariable("TMUX_PANE");
             if (!string.IsNullOrEmpty(tmuxPane)) {
@@ -166,7 +166,7 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
     }
 
     private async Task<JoinCode.Abstractions.Interfaces.CreatePaneResult> CreatePaneExternalSessionAsync(
-        string teammateId, string command, CancellationToken cancellationToken) {
+        TeammateId teammateId, string command, CancellationToken cancellationToken) {
         if (_managedPanes.Count == 0) {
             var result = await RunTmuxAsync(GetSwarmTmuxArgs("new-session", "-d", "-s", "claude-swarm", "-n", "swarm-view", "-P", "-F", "#{pane_id}"), cancellationToken).ConfigureAwait(false);
             var paneId = PaneId.From(result.Output.Trim());

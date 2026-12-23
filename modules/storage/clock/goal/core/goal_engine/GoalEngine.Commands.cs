@@ -155,12 +155,23 @@ public sealed partial class GoalEngine {
             Constraints = [.. n.Constraints],
             DependsOn = [.. n.DependsOn],
             Status = n.Status,
+            AgentId = n.AgentId,
+            ConversationSnapshot = CloneSnapshot(n.ConversationSnapshot),
+            SnapshotUpdatedAt = n.SnapshotUpdatedAt,
+            IsBlocked = n.IsBlocked,
+            StopReason = n.StopReason,
             Output = n.Output,
             Error = n.Error,
             Evaluation = n.Evaluation,
             TurnsCompleted = n.TurnsCompleted,
             TokensUsed = n.TokensUsed,
         }).ToList();
+
+    private static List<ApiMessageDocument> CloneSnapshot(IReadOnlyList<ApiMessageDocument>? source) =>
+        source?.Select(doc => new ApiMessageDocument {
+            Role = doc.Role,
+            Content = doc.Content,
+        }).ToList() ?? [];
 
     private async Task<GoalState> StartDirectAsync(
         string objective,
@@ -218,12 +229,29 @@ public sealed partial class GoalEngine {
         await cmd.Reply.Task.ConfigureAwait(false);
     }
 
+    /// <summary>停止蜂群 — 停止所有子代理并暂停目标，保留思考快照（仅 Swarm 模式生效）。</summary>
+    public async Task StopSwarmAsync(string? reason = null, CancellationToken cancellationToken = default) {
+        var cmd = new StopSwarmCmd { Reason = reason, CancellationToken = cancellationToken };
+        await _commandChannel.Writer.WriteAsync(cmd, cancellationToken).ConfigureAwait(false);
+        await cmd.Reply.Task.ConfigureAwait(false);
+    }
+
+    /// <summary>控制蜂群子代理 — status/stop/restart/block/unblock，支持单个与分组选择。</summary>
+    public async Task<SwarmControlResult> ControlSwarmAsync(SwarmControlRequest request, CancellationToken cancellationToken = default) {
+        var cmd = new SwarmControlCmd { Request = request, CancellationToken = cancellationToken };
+        await _commandChannel.Writer.WriteAsync(cmd, cancellationToken).ConfigureAwait(false);
+        var raw = await cmd.Reply.Task.ConfigureAwait(false) ?? throw new InvalidOperationException("SwarmControl 命令未返回结果");
+        return raw as SwarmControlResult ?? throw new InvalidOperationException("SwarmControl 返回了意外的结果类型");
+    }
+
     private async Task PauseViaPipelineAsync(CancellationToken cancellationToken) {
 
         if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
         GoalStateTransitions.Transit(_run.State, GoalOperation.Pause);
         _run.State.PausedAt = _deps.Clock.GetUtcNow();
+        MarkSwarmNodesStopped(_run.State, "蜂群已停止");
+        CancelAllSwarmNodeOperations();
 
 
         var ctx = new GoalLifecycleContext {
@@ -255,7 +283,8 @@ public sealed partial class GoalEngine {
 
         GoalStateTransitions.Transit(_run.State, GoalOperation.Pause);
         _run.State.PausedAt = _deps.Clock.GetUtcNow();
-
+        MarkSwarmNodesStopped(_run.State, "蜂群已停止");
+        CancelAllSwarmNodeOperations();
 
         _run.EngineCts?.Cancel();
         await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
@@ -278,6 +307,7 @@ public sealed partial class GoalEngine {
 
         GoalStateTransitions.Transit(_run.State, GoalOperation.Resume);
         _run.State.PausedAt = null;
+        PrepareSwarmForResume(_run.State);
 
 
         var ctx = new GoalLifecycleContext {
@@ -307,6 +337,7 @@ public sealed partial class GoalEngine {
 
         GoalStateTransitions.Transit(_run.State, GoalOperation.Resume);
         _run.State.PausedAt = null;
+        PrepareSwarmForResume(_run.State);
 
 
         StartEngineLoop();
@@ -329,6 +360,8 @@ public sealed partial class GoalEngine {
 
         GoalStateTransitions.Transit(_run.State, GoalOperation.Clear);
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
+        MarkSwarmNodesStopped(_run.State, "目标已清除");
+        CancelAllSwarmNodeOperations();
 
 
         var ctx = new GoalLifecycleContext {
@@ -365,7 +398,8 @@ public sealed partial class GoalEngine {
 
         GoalStateTransitions.Transit(_run.State, GoalOperation.Clear);
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
-
+        MarkSwarmNodesStopped(_run.State, "目标已清除");
+        CancelAllSwarmNodeOperations();
 
         _run.EngineCts?.Cancel();
         await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
@@ -452,6 +486,8 @@ public sealed partial class GoalEngine {
         GoalStateTransitions.Transit(_run.State, GoalOperation.MarkCompleted);
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
         _run.State.LastEvaluation = GoalEvaluationResult.Completed(reason);
+        MarkSwarmNodesStopped(_run.State, "目标已完成");
+        CancelAllSwarmNodeOperations();
 
 
         var ctx = new GoalLifecycleContext {
@@ -494,6 +530,8 @@ public sealed partial class GoalEngine {
         GoalStateTransitions.Transit(_run.State, GoalOperation.MarkCompleted);
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
         _run.State.LastEvaluation = GoalEvaluationResult.Completed(reason);
+        MarkSwarmNodesStopped(_run.State, "目标已完成");
+        CancelAllSwarmNodeOperations();
 
 
         _run.EngineCts?.Cancel();
@@ -522,6 +560,8 @@ public sealed partial class GoalEngine {
         GoalStateTransitions.Transit(_run.State, GoalOperation.MarkUnmet);
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
         _run.State.LastEvaluation = GoalEvaluationResult.NotCompleted(reason);
+        MarkSwarmNodesStopped(_run.State, "目标已结束");
+        CancelAllSwarmNodeOperations();
 
 
         var ctx = new GoalLifecycleContext {
@@ -565,6 +605,8 @@ public sealed partial class GoalEngine {
         GoalStateTransitions.Transit(_run.State, GoalOperation.MarkUnmet);
         _run.State.AchievedAt = _deps.Clock.GetUtcNow();
         _run.State.LastEvaluation = GoalEvaluationResult.NotCompleted(reason);
+        MarkSwarmNodesStopped(_run.State, "目标已结束");
+        CancelAllSwarmNodeOperations();
 
 
         _run.EngineCts?.Cancel();

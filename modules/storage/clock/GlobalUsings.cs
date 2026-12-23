@@ -35,6 +35,7 @@ global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;
 global using Services.Notification;
 global using Structura.Dag;
+global using System.Collections.Concurrent;
 global using System.Collections.Frozen;
 global using System.Collections.Immutable;
 global using System.Diagnostics.CodeAnalysis;

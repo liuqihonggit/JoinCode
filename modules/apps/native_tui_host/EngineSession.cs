@@ -292,10 +292,24 @@ public sealed class EngineSession : IAsyncDisposable {
             },
             BuildPermissionModeApplier(checker),
             backgroundPump,
-            () => StartNewConversationAsync(engine, chatService));
+            () => StartNewConversationAsync(engine, chatService),
+            () => StopActiveSwarmOnInterrupt(engine.Services));
         turnClientRef = client;
         EnsureWakeTarget();
         return client;
+    }
+
+    /// <summary>主代理被 Esc/中断停止时联动停止活跃蜂群（保留子代理思考快照，供后续重启）。</summary>
+    private static void StopActiveSwarmOnInterrupt(IServiceProvider services) {
+        var goalEngine = services.GetService<IGoalEngine>();
+        if (goalEngine?.CurrentState is not { Mode: GoalMode.Swarm })
+            return;
+        if (!goalEngine.IsRunning)
+            return;
+        // 后台命令通道异步落盘暂停状态，不阻塞 TUI 回合 Actor 的 interrupt 回执；异常由 FireAndForgetTask 统一观察。
+        _ = FireAndForgetTask<Unit>.Run(
+            async _ => await goalEngine.StopSwarmAsync("主代理被中断", CancellationToken.None).ConfigureAwait(false),
+            "tui-stop-swarm-on-interrupt");
     }
 
     private static async Task<LoginStatus> ResolveLoginStatusAsync(EngineSessionFactory.Result engine, CancellationToken cancellationToken) {

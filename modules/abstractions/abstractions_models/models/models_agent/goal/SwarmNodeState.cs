@@ -19,6 +19,16 @@ public sealed class SwarmNodeState {
     public List<string> DependsOn { get; init; } = [];
     /// <summary>节点执行状态</summary>
     public GoalNodeStatus Status { get; set; } = GoalNodeStatus.Pending;
+    /// <summary>最近一次执行该节点的子代理 ID</summary>
+    public string? AgentId { get; set; }
+    /// <summary>子代理思考记录快照 — 每轮用户指令与子代理输出按顺序持久化，重启后作为上下文继续</summary>
+    public List<ApiMessageDocument> ConversationSnapshot { get; set; } = [];
+    /// <summary>最近一次快照更新时间</summary>
+    public DateTime? SnapshotUpdatedAt { get; set; }
+    /// <summary>是否被主代理屏蔽 — 屏蔽后不参与调度与重启，快照保留</summary>
+    public bool IsBlocked { get; set; }
+    /// <summary>最近一次停止/屏蔽原因</summary>
+    public string? StopReason { get; set; }
     /// <summary>最近一轮输出</summary>
     public string? Output { get; set; }
     /// <summary>失败原因</summary>

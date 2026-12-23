@@ -100,7 +100,9 @@ public sealed partial class GoalEngine {
         string prompt,
         int? remainingTokenBudget,
         CancellationToken ct,
-        string? description = null) {
+        string? description = null,
+        IReadOnlyList<ApiMessageDocument>? conversationSnapshot = null,
+        string? graphNodeId = null) {
         var serviceProvider = _deps.ServiceProvider
             ?? throw new InvalidOperationException("[GoalEngine] 缺少 IServiceProvider，无法执行目标回合");
         var agentService = serviceProvider.GetService<IAgentService>()
@@ -112,14 +114,19 @@ public sealed partial class GoalEngine {
             Role = AgentRole.Executor,
             Variant = ExecutorVariant.Code,
             GoalId = state.GoalId,
+            GraphNodeId = graphNodeId,
             TokenBudget = remainingTokenBudget,
             FreshContext = true,
             PermissionMode = PermissionMode.Unattended.ToValue(),
+            ConversationSnapshot = conversationSnapshot,
         };
 
         var chunks = new List<string>();
         var tokensUsed = 0;
+        string? agentId = null;
         await foreach (var chunk in agentService.RunAgentStreamAsync(options, ct).ConfigureAwait(false)) {
+            if (agentId is null && !string.IsNullOrEmpty(chunk.AgentId))
+                agentId = chunk.AgentId;
             switch (chunk.Type) {
                 case AgentStreamChunkType.Content when !string.IsNullOrEmpty(chunk.Content):
                     chunks.Add(chunk.Content);
@@ -133,7 +140,7 @@ public sealed partial class GoalEngine {
             }
         }
 
-        return new GoalRoundOutput(string.Concat(chunks), tokensUsed);
+        return new GoalRoundOutput(string.Concat(chunks), tokensUsed, agentId);
     }
 
     private async Task MarkBudgetLimitedAsync() {
@@ -165,7 +172,7 @@ public sealed partial class GoalEngine {
         await RestorePermissionModeAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
-    private readonly record struct GoalRoundOutput(string Text, int TokensUsed);
+    private readonly record struct GoalRoundOutput(string Text, int TokensUsed, string? AgentId = null);
 
     private string GenerateGoalId() {
         var counter = Interlocked.Increment(ref _run.GoalCounter);
@@ -230,6 +237,12 @@ public sealed partial class GoalEngine {
         } catch (OperationCanceledException) {
         }
 
+        var state = _run.State;
+        if (state is { Mode: GoalMode.Swarm }) {
+            MarkSwarmNodesStopped(state, "会话已关闭");
+            CancelAllSwarmNodeOperations();
+            await PersistStateAsync(CancellationToken.None).ConfigureAwait(false);
+        }
         _run.EngineCts?.Cancel();
         await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
 
@@ -366,6 +379,15 @@ public sealed partial class GoalEngine {
                 c.Reply.SetResult(null);
                 break;
 
+            case StopSwarmCmd c:
+                await HandleStopSwarmAsync(c).ConfigureAwait(false);
+                c.Reply.SetResult(null);
+                break;
+
+            case SwarmControlCmd c:
+                c.Reply.SetResult(await HandleSwarmControlAsync(c.Request, c.CancellationToken).ConfigureAwait(false));
+                break;
+
             case ClearCmd c:
                 await ExecuteLifecycleAsync(c.CancellationToken, ClearViaPipelineAsync, ClearDirectAsync).ConfigureAwait(false);
                 c.Reply.SetResult(null);
@@ -434,6 +456,16 @@ public sealed partial class GoalEngine {
     }
 
     private sealed class PauseCmd : GoalEngineCommand {
+        internal CancellationToken CancellationToken { get; init; }
+    }
+
+    private sealed class StopSwarmCmd : GoalEngineCommand {
+        internal string? Reason { get; init; }
+        internal CancellationToken CancellationToken { get; init; }
+    }
+
+    private sealed class SwarmControlCmd : GoalEngineCommand {
+        internal required SwarmControlRequest Request { get; init; }
         internal CancellationToken CancellationToken { get; init; }
     }
 

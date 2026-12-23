@@ -26,6 +26,12 @@ public interface IGoalEngine {
     /// <summary>暂停目标</summary>
     Task PauseAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>停止蜂群（停止所有子代理并暂停目标；保留各子代理思考快照，仅 Swarm 模式生效）</summary>
+    Task StopSwarmAsync(string? reason = null, CancellationToken cancellationToken = default);
+
+    /// <summary>控制蜂群子代理（status/stop/restart/block/unblock，支持单个/分组/all+except 选择器）</summary>
+    Task<SwarmControlResult> ControlSwarmAsync(SwarmControlRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>恢复目标</summary>
     Task ResumeAsync(CancellationToken cancellationToken = default);
 

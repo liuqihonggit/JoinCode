@@ -87,4 +87,9 @@ public sealed record AgentSpawnOptions {
     /// 系统提示词覆盖
     /// </summary>
     public string? SystemPrompt { get; init; }
+
+    /// <summary>
+    /// 子代理历史对话快照 — 非空时作为子代理初始上下文注入，用于停止/重启后从既有思考记录继续
+    /// </summary>
+    public IReadOnlyList<ApiMessageDocument>? ConversationSnapshot { get; init; }
 }

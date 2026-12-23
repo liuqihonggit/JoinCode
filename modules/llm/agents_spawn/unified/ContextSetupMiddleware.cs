@@ -43,6 +43,7 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
         if (skills is not null && skills.Count > 0 && _serviceProvider is not null) {
             initialMessageList = await BuildSkillPreloadMessageListAsync(skills, ct).ConfigureAwait(false);
         }
+        initialMessageList = MergeConversationSnapshot(initialMessageList, context.SpawnOptions.ConversationSnapshot);
 
         var isBackground = context.SpawnOptions.RunInBackground;
 
@@ -185,6 +186,23 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
             }
         }
         return messageList;
+    }
+
+    /// <summary>合并 skill 预加载与子代理历史快照 — 快照消息按原顺序追加，保证停止/重启可续接思考记录。</summary>
+    private static MessageList? MergeConversationSnapshot(
+        MessageList? skillPreload,
+        IReadOnlyList<ApiMessageDocument>? snapshot) {
+        if (snapshot is null || snapshot.Count == 0)
+            return skillPreload;
+
+        var merged = skillPreload ?? new MessageList();
+        foreach (var doc in snapshot) {
+            var role = Enum.TryParse<MessageRole>(doc.Role, ignoreCase: true, out var parsed)
+                ? parsed
+                : MessageRole.User;
+            merged.Add(new ApiMessage(role, doc.Content));
+        }
+        return merged;
     }
 
     private CacheSafeParams? BuildFilteredCacheSafeParams(

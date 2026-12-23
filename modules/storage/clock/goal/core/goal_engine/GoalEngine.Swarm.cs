@@ -9,7 +9,7 @@ public sealed partial class GoalEngine {
             await PlanSwarmAsync(state, ct).ConfigureAwait(false);
 
         foreach (var node in state.SwarmNodes) {
-            if (node.Status == GoalNodeStatus.Running)
+            if (node.Status is GoalNodeStatus.Running or GoalNodeStatus.Communicating)
                 node.Status = GoalNodeStatus.Pending;
         }
 
@@ -17,40 +17,57 @@ public sealed partial class GoalEngine {
             if (_run.State is null || state.Status != GoalStatus.Pursuing)
                 return;
 
-            state.TokensUsed = state.SwarmNodes.Sum(n => n.TokensUsed);
-            state.TurnsCompleted = state.SwarmNodes.Sum(n => n.TurnsCompleted);
+            SyncSwarmTotals(state);
             if (state.TokenBudget is > 0 && state.TokensUsed >= state.TokenBudget.Value) {
                 await MarkBudgetLimitedAsync().ConfigureAwait(false);
                 return;
             }
 
-            var failed = state.SwarmNodes.FirstOrDefault(n => n.Status == GoalNodeStatus.Failed);
+            var failed = state.SwarmNodes.FirstOrDefault(n => !n.IsBlocked && n.Status == GoalNodeStatus.Failed);
             if (failed is not null) {
                 await MarkUnmetAsync($"蜂群子目标失败 {failed.NodeId}: {failed.Error ?? "未知原因"}", CancellationToken.None).ConfigureAwait(false);
                 return;
             }
 
             var ready = state.SwarmNodes
-                .Where(n => n.Status == GoalNodeStatus.Pending && AllDependenciesCompleted(state, n))
+                .Where(n => !n.IsBlocked && n.Status == GoalNodeStatus.Pending && AllDependenciesCompleted(state, n))
                 .ToList();
 
             if (ready.Count == 0) {
-                if (state.SwarmNodes.Any(n => n.Status == GoalNodeStatus.Pending)) {
-                    await MarkUnmetAsync("蜂群 DAG 无法继续：存在未满足依赖的子目标", CancellationToken.None).ConfigureAwait(false);
+                if (await HandleNoReadySwarmNodesAsync(state, ct).ConfigureAwait(false))
                     return;
-                }
-
-                await EvaluateAndCloseSwarmAsync(state, ct).ConfigureAwait(false);
-                return;
+                continue;
             }
 
             var tasks = ready.Select(node => RunSwarmNodeAsync(state, node, ct)).ToList();
             await Task.WhenAll(tasks).ConfigureAwait(false);
 
-            state.TokensUsed = state.SwarmNodes.Sum(n => n.TokensUsed);
-            state.TurnsCompleted = state.SwarmNodes.Sum(n => n.TurnsCompleted);
+            SyncSwarmTotals(state);
             await PersistStateAsync(ct).ConfigureAwait(false);
         }
+    }
+
+    private async Task<bool> HandleNoReadySwarmNodesAsync(GoalState state, CancellationToken ct) {
+        if (state.SwarmNodes.Any(n => !n.IsBlocked && n.Status == GoalNodeStatus.Pending)) {
+            await MarkUnmetAsync("蜂群 DAG 无法继续：存在未满足依赖的子目标", CancellationToken.None).ConfigureAwait(false);
+            return true;
+        }
+
+        var stopped = state.SwarmNodes.FirstOrDefault(n => !n.IsBlocked && n.Status == GoalNodeStatus.Stopped);
+        if (stopped is not null) {
+            await MarkUnmetAsync(
+                $"蜂群子目标 {stopped.NodeId} 已停止，需通过 swarm_control 重启或屏蔽后再继续",
+                CancellationToken.None).ConfigureAwait(false);
+            return true;
+        }
+
+        await EvaluateAndCloseSwarmAsync(state, ct).ConfigureAwait(false);
+        return true;
+    }
+
+    private static void SyncSwarmTotals(GoalState state) {
+        state.TokensUsed = state.SwarmNodes.Sum(n => n.TokensUsed);
+        state.TurnsCompleted = state.SwarmNodes.Sum(n => n.TurnsCompleted);
     }
 
     private async Task PlanSwarmAsync(GoalState state, CancellationToken ct) {
@@ -77,53 +94,61 @@ public sealed partial class GoalEngine {
         await PersistStateAsync(ct).ConfigureAwait(false);
     }
 
-    private async Task RunSwarmNodeAsync(GoalState state, SwarmNodeState node, CancellationToken ct) {
+    private async Task RunSwarmNodeAsync(GoalState state, SwarmNodeState node, CancellationToken swarmCt) {
         var constraints = MergeConstraints(state.Constraints, node.Constraints);
-        while (!ct.IsCancellationRequested) {
-            var estimatedUsed = state.SwarmNodes.Sum(n => n.TokensUsed);
-            if (state.TokenBudget is > 0 && estimatedUsed >= state.TokenBudget.Value) {
-                node.Status = GoalNodeStatus.Pending;
-                return;
+        var nodeCts = RegisterSwarmNodeCts(node.NodeId, swarmCt);
+        var ct = nodeCts.Token;
+        try {
+            while (!ct.IsCancellationRequested && !node.IsBlocked) {
+                var estimatedUsed = state.SwarmNodes.Sum(n => n.TokensUsed);
+                if (state.TokenBudget is > 0 && estimatedUsed >= state.TokenBudget.Value) {
+                    node.Status = GoalNodeStatus.Pending;
+                    return;
+                }
+
+                node.Status = GoalNodeStatus.Running;
+                var roundNumber = node.TurnsCompleted + 1;
+                var prompt = BuildSwarmNodeRoundPrompt(state, node, constraints, roundNumber);
+                var roundOutput = await ExecuteGoalRoundAsync(
+                    state, roundNumber, prompt, RemainingSwarmBudget(state, estimatedUsed), ct,
+                    $"swarm-{node.NodeId}-round", [.. node.ConversationSnapshot], node.NodeId).ConfigureAwait(false);
+                if (ct.IsCancellationRequested || node.IsBlocked)
+                    return;
+
+                ApplySwarmRoundOutput(node, prompt, roundNumber, roundOutput);
+                node.Status = GoalNodeStatus.Communicating;
+
+                var evaluation = await EvaluateObjectiveAsync(
+                    node.Objective, node.Verification, constraints, roundOutput.Text, ct).ConfigureAwait(false);
+                if (ct.IsCancellationRequested || node.IsBlocked)
+                    return;
+
+                node.Evaluation = evaluation;
+                if (evaluation.IsCompleted) {
+                    node.Status = GoalNodeStatus.Completed;
+                    node.StopReason = null;
+                    _deps.Logger?.LogInformation("[GoalEngine] 蜂群子代理完成: {GoalId}/{NodeId}, 轮次 {Turns}",
+                        state.GoalId, node.NodeId, node.TurnsCompleted);
+                    return;
+                }
             }
-
-            node.Status = GoalNodeStatus.Running;
-            var roundNumber = node.TurnsCompleted + 1;
-            var roundOutput = await ExecuteSwarmNodeRoundAsync(state, node, constraints, roundNumber, estimatedUsed, ct).ConfigureAwait(false);
-            if (ct.IsCancellationRequested) {
-                node.Status = GoalNodeStatus.Pending;
-                return;
+        } catch (OperationCanceledException) {
+            if (node.Status is GoalNodeStatus.Running or GoalNodeStatus.Communicating) {
+                node.Status = GoalNodeStatus.Stopped;
+                node.StopReason ??= node.IsBlocked ? "子代理被屏蔽" : "子代理已停止";
             }
-
-            node.TurnsCompleted = roundNumber;
-            node.TokensUsed += roundOutput.TokensUsed;
-            node.Output = roundOutput.Text;
-
-            var evaluation = await EvaluateObjectiveAsync(
-                node.Objective,
-                node.Verification,
-                constraints,
-                roundOutput.Text,
-                ct).ConfigureAwait(false);
-            node.Evaluation = evaluation;
-
-            if (evaluation.IsCompleted) {
-                node.Status = GoalNodeStatus.Completed;
-                _deps.Logger?.LogInformation("[GoalEngine] 蜂群子目标完成: {GoalId}/{NodeId}, 轮次 {Turns}",
-                    state.GoalId, node.NodeId, node.TurnsCompleted);
-                return;
-            }
+        } finally {
+            UnregisterSwarmNodeCts(node.NodeId, nodeCts);
         }
     }
 
-    private async Task<GoalRoundOutput> ExecuteSwarmNodeRoundAsync(
+    private string BuildSwarmNodeRoundPrompt(
         GoalState state,
         SwarmNodeState node,
         List<string> constraints,
-        int roundNumber,
-        int estimatedUsed,
-        CancellationToken ct) {
+        int roundNumber) {
         var upstreamResults = BuildUpstreamResults(state, node);
-        var prompt = ContinuationPromptBuilder.BuildSwarmNodePrompt(
+        return ContinuationPromptBuilder.BuildSwarmNodePrompt(
             state.GoalId,
             state.Objective,
             node.NodeId,
@@ -136,32 +161,54 @@ public sealed partial class GoalEngine {
             node.TokensUsed,
             state.TokenBudget,
             node.Evaluation);
-        var remainingBudget = state.TokenBudget.HasValue
-            ? Math.Max(1, state.TokenBudget.Value - estimatedUsed)
-            : (int?)null;
+    }
 
-        try {
-            return await ExecuteGoalRoundAsync(
-                state,
-                roundNumber,
-                prompt,
-                remainingBudget,
-                ct,
-                $"swarm-{node.NodeId}-round").ConfigureAwait(false);
-        } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-            node.Status = GoalNodeStatus.Pending;
-            throw;
-        }
+    private static int? RemainingSwarmBudget(GoalState state, int estimatedUsed) =>
+        state.TokenBudget.HasValue ? Math.Max(1, state.TokenBudget.Value - estimatedUsed) : null;
+
+    private void ApplySwarmRoundOutput(
+        SwarmNodeState node,
+        string prompt,
+        int roundNumber,
+        GoalRoundOutput output) {
+        node.TurnsCompleted = roundNumber;
+        node.TokensUsed += output.TokensUsed;
+        node.AgentId = output.AgentId ?? node.AgentId;
+        node.Output = output.Text;
+        AppendSwarmSnapshot(node, prompt, output.Text);
+    }
+
+    private void AppendSwarmSnapshot(SwarmNodeState node, string prompt, string output) {
+        node.ConversationSnapshot ??= [];
+        node.ConversationSnapshot.Add(new ApiMessageDocument {
+            Role = "user",
+            Content = prompt,
+        });
+        node.ConversationSnapshot.Add(new ApiMessageDocument {
+            Role = "assistant",
+            Content = output,
+        });
+        node.SnapshotUpdatedAt = _deps.Clock.GetUtcNow();
+    }
+
+    private CancellationTokenSource RegisterSwarmNodeCts(string nodeId, CancellationToken swarmCt) {
+        var nodeCts = CancellationTokenSource.CreateLinkedTokenSource(swarmCt);
+        if (_run.SwarmNodeCancels.TryGetValue(nodeId, out var previous) && !ReferenceEquals(previous, nodeCts))
+            TryCancelSwarmNodeCts(previous);
+        _run.SwarmNodeCancels[nodeId] = nodeCts;
+        return nodeCts;
+    }
+
+    private void UnregisterSwarmNodeCts(string nodeId, CancellationTokenSource nodeCts) {
+        if (_run.SwarmNodeCancels.TryGetValue(nodeId, out var current) && ReferenceEquals(current, nodeCts))
+            _run.SwarmNodeCancels.TryRemove(nodeId, out _);
+        nodeCts.Dispose();
     }
 
     private async Task EvaluateAndCloseSwarmAsync(GoalState state, CancellationToken ct) {
         var summary = BuildSwarmSummary(state);
         var evaluation = await EvaluateObjectiveAsync(
-            state.Objective,
-            state.Verification,
-            state.Constraints,
-            summary,
-            ct).ConfigureAwait(false);
+            state.Objective, state.Verification, state.Constraints, summary, ct).ConfigureAwait(false);
         state.LastEvaluation = evaluation;
         await PersistStateAsync(ct).ConfigureAwait(false);
 
@@ -206,8 +253,13 @@ public sealed partial class GoalEngine {
     }
 
     private static string BuildSwarmSummary(GoalState state) {
-        var parts = state.SwarmNodes.Select(n =>
-            $"### Node {n.NodeId} — {n.Title}\nObjective:\n{n.Objective}\nVerification:\n{n.Verification}\nResult:\n{n.Output ?? "（无输出）"}");
+        var parts = state.SwarmNodes
+            .Where(n => !n.IsBlocked)
+            .Select(n => $"### Node {n.NodeId} — {n.Title}\nObjective:\n{n.Objective}\nVerification:\n{n.Verification}\nResult:\n{n.Output ?? "（无输出）"}")
+            .ToList();
+        var blocked = state.SwarmNodes.Where(n => n.IsBlocked).Select(n => n.NodeId).ToList();
+        if (blocked.Count > 0)
+            parts.Add($"已屏蔽子代理（不参与本次验收）: {string.Join(", ", blocked)}");
         return string.Join("\n\n", parts);
     }
 

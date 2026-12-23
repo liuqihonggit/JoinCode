@@ -48,10 +48,13 @@ public sealed class GoalToolHandlers {
                 response.AppendLine("Swarm nodes: planning...");
             } else {
                 var completed = state.SwarmNodes.Count(n => n.Status == GoalNodeStatus.Completed);
-                response.AppendLine($"Swarm nodes: {completed}/{state.SwarmNodes.Count} completed");
-                foreach (var node in state.SwarmNodes) {
+                response.AppendLine($"Swarm nodes: {completed}/{state.SwarmNodes.Count} completed (use #index, NodeId, or 'N号' as selectors in swarm_control)");
+                for (var i = 0; i < state.SwarmNodes.Count; i++) {
+                    var node = state.SwarmNodes[i];
                     var deps = node.DependsOn.Count > 0 ? $" <- {string.Join(",", node.DependsOn)}" : string.Empty;
-                    response.AppendLine($"- [{node.Status.ToValue()}] {node.NodeId} — {node.Title}{deps}");
+                    var blocked = node.IsBlocked ? " [BLOCKED]" : string.Empty;
+                    var reason = string.IsNullOrWhiteSpace(node.StopReason) ? string.Empty : $" reason={node.StopReason}";
+                    response.AppendLine($"- #{i + 1} [{node.Status.ToValue()}]{blocked} {node.NodeId} — {node.Title}{deps} | agent={node.AgentId ?? "-"} | turns={node.TurnsCompleted} | snapshot={node.ConversationSnapshot.Count}{reason}");
                 }
             }
         }
@@ -67,6 +70,30 @@ public sealed class GoalToolHandlers {
         return Task.FromResult(ToolResultBuilder.Success()
             .WithText(response.ToString())
             .Build());
+    }
+
+    /// <summary>
+    /// 控制蜂群子代理 — 支持查看状态、停止、重启、屏蔽与解除屏蔽单个或一组子代理。
+    /// </summary>
+    [McpTool(SystemToolNameEnumConstants.SwarmControl, "Control GoalSwarm subagents (goal_swarm). Actions: status/stop/restart/block/unblock. Select nodes via node_ids (accepts NodeId, '#1', '1号'), or all=true with optional except=[...]. Restart preserves each subagent's thinking snapshot and resumes the swarm loop. For user requests like 'stop the swarm, restart all except #2 because #2 went off track': call restart with all=true and except=['2号'], then block node_ids=['2号'] with reason. Never invent node numbers; check goal_get first.", "goal")]
+    public async Task<ToolResult> ControlSwarmAsync(
+        [McpToolParameter("Control action", Required = true, EnumValues = new[] { "status", "stop", "restart", "block", "unblock" })] string action,
+        [McpToolParameter("Node selectors: NodeId, '#1', '1号', or title", Required = false)] string[]? node_ids = null,
+        [McpToolParameter("Select all subagents", Required = false)] bool all = false,
+        [McpToolParameter("Node selectors to exclude from selection", Required = false)] string[]? except = null,
+        [McpToolParameter("Reason for stop/restart/block", Required = false)] string? reason = null,
+        CancellationToken cancellationToken = default) {
+        var result = await _goalEngine.ControlSwarmAsync(new SwarmControlRequest {
+            Action = action,
+            NodeIds = node_ids?.ToList() ?? [],
+            All = all,
+            Except = except?.ToList() ?? [],
+            Reason = reason,
+        }, cancellationToken).ConfigureAwait(false);
+
+        return result.Success
+            ? ToolResultBuilder.Success().WithText(result.Message).Build()
+            : ToolResultBuilder.Error().WithText(result.Message).Build();
     }
 
     /// <summary>

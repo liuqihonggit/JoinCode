@@ -251,7 +251,7 @@ public sealed class MemoryCommand : ChatCommandBase {
 
         if (JccFeatureFlags.MetaMemoryEnabled && JccFeatureFlags.MemoryWiringEnabled && JccFeatureFlags.MemoryWiringMemoryCommandEnabled) {
             var metaPath = MetaMemoryContract.ResolvePath(cwd);
-            files.Add(("元记忆（固定 2K）", metaPath, DisplayPath(metaPath), fs.FileExists(metaPath)));
+            files.Add(($"元记忆（项目常驻，上限 {MetaMemoryContract.GetMaxChars()} 字符）", metaPath, DisplayPath(metaPath), fs.FileExists(metaPath)));
         }
 
         var autoMemDir = ResolveAutoMemoryDirectory(context);

@@ -30,7 +30,7 @@ public sealed class DreamMetaMemoryStoreTests {
         fs.CreateDirectory(dir);
         fs.WriteAllText(path, "旧内容");
 
-        var oversize = new string('x', MetaMemoryContract.GetMaxBytes() + 1);
+        var oversize = new string('x', MetaMemoryContract.GetMaxChars() + 1);
         var result = await DreamMetaMemoryStore.TryPersistAsync(fs, config, oversize).ConfigureAwait(true);
 
         result.Success.Should().BeFalse();
@@ -40,10 +40,10 @@ public sealed class DreamMetaMemoryStoreTests {
 
     [Fact]
     public void BuildMetaMemoryPrompts_ContainsCurrentContentAndBudget() {
-        var (system, user) = ConsolidationPrompt.BuildMetaMemoryPrompts("现有元记忆", 2048, "用户提到关键约束", 2);
+        var (system, user) = ConsolidationPrompt.BuildMetaMemoryPrompts("现有元记忆", 40000, "用户提到关键约束", 2);
 
         system.Should().Contain("现有元记忆");
-        system.Should().Contain("2048");
+        system.Should().Contain("40000");
         user.Should().Contain("用户提到关键约束");
         user.Should().Contain("2 个会话");
     }

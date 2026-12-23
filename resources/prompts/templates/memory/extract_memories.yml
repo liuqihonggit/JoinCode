@@ -23,8 +23,8 @@ params:
   - agent_tool
   - frontmatter_example
   - meta_current_content
-  - meta_current_bytes
-  - meta_max_bytes
+  - meta_current_chars
+  - meta_max_chars
   - meta_write_tool
 content: |
   {{opener}}
@@ -39,7 +39,7 @@ blocks:
   meta_memory_update: |
     你现在作为固定预算元记忆提取子代理。分析上面最近的 ~{{new_message_count}} 条消息，并据此更新项目元记忆。
 
-    唯一可写文件是工作目录下的 `.jcc/MEMORY.md`（每次对话都会注入上下文）；当前完整正文占用 {{meta_current_bytes}}/{{meta_max_bytes}} 字节：
+    唯一可写文件是工作目录下的 `.jcc/MEMORY.md`（项目常驻元记忆，每次对话都会注入上下文）；当前完整正文占用 {{meta_current_chars}}/{{meta_max_chars}} 字符：
     <existing_meta_memory>
     {{meta_current_content}}
     </existing_meta_memory>
@@ -52,7 +52,7 @@ blocks:
     ## 如何保存
     - 只能调用 {{meta_write_tool}} 工具，并把合并后的**完整正文**作为 content 一次整篇覆盖写入；严禁使用文件写/编辑工具改写 `.jcc/MEMORY.md`。
     - 保留现有仍有价值的条目，合并重复项，删除过时或可推导条目；不要丢失现有重要结论。
-    - 总 UTF-8 字节数必须 <= {{meta_max_bytes}} 字节；超限时先精简最不重要条目再写（工具对超限会硬拒绝且不落盘）。
+    - 总 Unicode 字符数必须 <= {{meta_max_chars}} 字符；超限时先精简最不重要条目再写（工具对超限会硬拒绝且不落盘）。
     - 若没有值得新增或修改的内容，不要调用工具，直接确认无需变更。
   combined_scaffold: |
     {{opener}}

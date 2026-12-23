@@ -57,7 +57,7 @@ public sealed partial class DreamRecordTurnMiddleware : ServiceEntity, IDreamMid
 
             turnText = persist.Content;
             touchedPaths = [persistedPath];
-            _logger?.LogInformation("[Dream] 元记忆已落盘 path={Path} bytes={Bytes}", persistedPath, persist.Bytes);
+            _logger?.LogInformation("[Dream] 元记忆已落盘 path={Path} chars={Chars}", persistedPath, persist.Chars);
         }
 
         await _taskRegistry.AddDreamTurnAsync(

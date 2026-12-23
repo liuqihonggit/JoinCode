@@ -511,10 +511,10 @@ parameters:
   - key: MemoryRecallMiddleware.MaxTotalChars
     env: JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_TOTAL_CHARS
     type: int
-    default: 1500
+    default: 2500
     fail_safe: true
     group: cognition
-    description: "注入文本总字符上限 —— 这是本行为唯一的上下文成本。"
+    description: "查询期相关记忆召回注入文本总字符上限（默认 2500，对齐 WorkBuddy 整理主题目录预算）"
   - key: MemoryRecallMiddleware.MaxContentChars
     env: JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_CONTENT_CHARS
     type: int

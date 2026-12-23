@@ -344,12 +344,12 @@ public sealed class WriteDefenseService {
 
         var displayPath = MetaMemoryContract.GetDisplayPath();
         var writeTool = MemoryToolNameEnumConstants.MemoryMetaWrite;
-        var maxBytes = MetaMemoryContract.GetMaxBytes();
+        var maxChars = MetaMemoryContract.GetMaxChars();
         var diag = ToolDiagnostic.Create(
             "MetaMemoryWriteRejected",
-            $"元记忆文件 {displayPath} 只能通过 {writeTool} 工具整篇覆盖写入（固定预算 {maxBytes} 字节，超限拒绝）；通用文件工具禁止改写该路径。",
+            $"元记忆文件 {displayPath} 只能通过 {writeTool} 工具整篇覆盖写入（固定预算 {maxChars} 字符，超限拒绝）；通用文件工具禁止改写该路径。",
             [new DiagnosticDetail("filePath", ctx.ResolvedPath), new DiagnosticDetail("reason", "MetaMemoryWriteGuard")],
-            [$"调用 {writeTool} 并传入完整替换内容（UTF-8 ≤ {maxBytes} 字节）。"]);
+            [$"调用 {writeTool} 并传入完整替换内容（Unicode ≤ {maxChars} 字符）。"]);
 
         RecordFileMetrics(ctx.Operation, FileOperationResult.Rejected);
         return ValueTask.FromResult<ToolResult?>(

@@ -92,7 +92,7 @@ public sealed class MemoryCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("元记忆（固定 2K）", "开启元记忆后 /memory 列表应展示规范 .jcc/MEMORY.md");
+        output.Should().Contain("元记忆（项目常驻，上限 40000 字符）", "开启元记忆后 /memory 列表应展示规范 .jcc/MEMORY.md 与字符预算");
         output.Should().Contain("memdir", "自动记忆目录应与 MemoryPaths/MemdirOptions 默认目录 ~/.jcc/memdir 同源");
     }
 

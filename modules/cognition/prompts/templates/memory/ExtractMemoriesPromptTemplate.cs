@@ -17,16 +17,16 @@ public static class ExtractMemoriesSection {
     /// </summary>
     /// <param name="newMessageCount">最近待分析消息估算数。</param>
     /// <param name="currentContent">当前元记忆完整正文（空内容用占位文本）。</param>
-    /// <param name="maxBytes">UTF-8 字节预算。</param>
+    /// <param name="maxChars">Unicode 字符预算。</param>
     /// <returns>子代理提示词。</returns>
-    public static string BuildMetaMemoryUpdatePrompt(int newMessageCount, string currentContent, int maxBytes) {
+    public static string BuildMetaMemoryUpdatePrompt(int newMessageCount, string currentContent, int maxChars) {
         var catalog = PromptResourceLoader.Default;
         var content = string.IsNullOrEmpty(currentContent) ? "（当前为空）" : currentContent;
         return catalog.RenderBlock(ResourceName, "meta_memory_update", new Dictionary<string, string> {
             ["new_message_count"] = newMessageCount.ToString(CultureInfo.InvariantCulture),
             ["meta_current_content"] = content,
-            ["meta_current_bytes"] = MetaMemoryContract.CountBytes(currentContent).ToString(CultureInfo.InvariantCulture),
-            ["meta_max_bytes"] = maxBytes.ToString(CultureInfo.InvariantCulture),
+            ["meta_current_chars"] = MetaMemoryContract.CountChars(currentContent).ToString(CultureInfo.InvariantCulture),
+            ["meta_max_chars"] = maxChars.ToString(CultureInfo.InvariantCulture),
             ["meta_write_tool"] = MemoryToolNameEnumConstants.MemoryMetaWrite,
         });
     }

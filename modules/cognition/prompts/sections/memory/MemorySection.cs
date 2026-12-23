@@ -69,33 +69,33 @@ public static class MemorySection {
             sb.AppendLine(SectionResources.Block("memory", "recording"));
             return;
         }
-        var maxBytesText = metaRender.MaxBytes.ToString(CultureInfo.InvariantCulture);
-        var usedBytesText = metaRender.UsedBytes.ToString(CultureInfo.InvariantCulture);
+        var maxCharsText = metaRender.MaxChars.ToString(CultureInfo.InvariantCulture);
+        var usedCharsText = metaRender.UsedChars.ToString(CultureInfo.InvariantCulture);
         var recordingBlock = JccFeatureFlags.MetaMemoryWriteToolEnabled
             ? SectionResources.RenderBlock("memory", "meta_recording",
                 ("write_tool", MemoryToolNameEnumConstants.MemoryMetaWrite),
                 ("path", MetaMemoryContract.GetDisplayPath()),
-                ("max_bytes", maxBytesText),
-                ("used_bytes", usedBytesText))
+                ("max_chars", maxCharsText),
+                ("used_chars", usedCharsText))
             : SectionResources.RenderBlock("memory", "meta_recording_readonly",
                 ("path", MetaMemoryContract.GetDisplayPath()),
-                ("max_bytes", maxBytesText),
-                ("used_bytes", usedBytesText));
+                ("max_chars", maxCharsText),
+                ("used_chars", usedCharsText));
         sb.AppendLine(recordingBlock);
     }
 
     /// <summary>
     /// 元记忆注入渲染结果 — 供主流程拼接预算提示。
     /// </summary>
-    private sealed record MetaMemoryRender(string Block, int UsedBytes, int MaxBytes, bool Truncated);
+    private sealed record MetaMemoryRender(string Block, int UsedChars, int MaxChars, bool Truncated);
 
     /// <summary>
     /// 加载固定预算元记忆（规范路径仅一处：<c>{cwd}/{AppDataFolder}/MEMORY.md</c>）；
-    /// 文件超限时读取侧截断到预算内并附带超限告警（写侧仍会硬拒绝并引导 AI 精简）。
+    /// 文件超限时读取侧按 Unicode 字符截断到预算内并附带超限告警（写侧仍会硬拒绝并引导 AI 精简）。
     /// </summary>
     private static async Task<MetaMemoryRender> LoadMetaMemoryAsync(IFileSystem fs) {
-        var maxBytes = MetaMemoryContract.GetMaxBytes();
-        var maxBytesText = maxBytes.ToString(CultureInfo.InvariantCulture);
+        var maxChars = MetaMemoryContract.GetMaxChars();
+        var maxCharsText = maxChars.ToString(CultureInfo.InvariantCulture);
         var displayPath = MetaMemoryContract.GetDisplayPath();
         var path = MetaMemoryContract.ResolvePath(fs.GetCurrentDirectory());
 
@@ -109,29 +109,29 @@ public static class MemorySection {
 
         if (string.IsNullOrWhiteSpace(content)) {
             var emptyBlock = SectionResources.RenderBlock("memory", "meta_empty",
-                ("path", displayPath), ("max_bytes", maxBytesText));
-            return new MetaMemoryRender(emptyBlock, 0, maxBytes, false);
+                ("path", displayPath), ("max_chars", maxCharsText));
+            return new MetaMemoryRender(emptyBlock, 0, maxChars, false);
         }
 
-        var usedBytes = MetaMemoryContract.CountBytes(content);
+        var usedChars = MetaMemoryContract.CountChars(content);
         var truncated = false;
         var body = content;
         var truncatedNotice = string.Empty;
-        if (usedBytes > maxBytes) {
-            body = MetaMemoryContract.TruncateToByteBudget(content, maxBytes, out truncated);
+        if (usedChars > maxChars) {
+            body = MetaMemoryContract.TruncateToCharBudget(content, maxChars, out truncated);
             truncatedNotice = SectionResources.RenderBlock("memory", "meta_truncated_notice",
-                ("used_bytes", usedBytes.ToString(CultureInfo.InvariantCulture)),
-                ("max_bytes", maxBytesText));
+                ("used_chars", usedChars.ToString(CultureInfo.InvariantCulture)),
+                ("max_chars", maxCharsText));
         }
 
         var block = SectionResources.RenderBlock("memory", "meta_extracted",
             ("path", displayPath),
-            ("used_bytes", usedBytes.ToString(CultureInfo.InvariantCulture)),
-            ("max_bytes", maxBytesText),
+            ("used_chars", usedChars.ToString(CultureInfo.InvariantCulture)),
+            ("max_chars", maxCharsText),
             ("over_budget", truncated ? "true" : "false"),
             ("content", body.TrimEnd()),
             ("truncated_notice", truncatedNotice));
-        return new MetaMemoryRender(block, usedBytes, maxBytes, truncated);
+        return new MetaMemoryRender(block, usedChars, maxChars, truncated);
     }
 
     /// <summary>

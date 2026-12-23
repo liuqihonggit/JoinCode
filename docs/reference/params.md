@@ -69,8 +69,8 @@
 | `WorktreeAutoReclaim` | true | `JCC_WORKTREE_AUTO_RECLAIM` | 子代理 worktree 自动回收总开关（任务自然结束回收无变更 worktree + 会话启动清扫残留；关闭恢复仅显式 worktree_remove 语义，TASK346） |
 | `WorktreeReclaimOnComplete` | true | `JCC_WORKTREE_RECLAIM_ON_COMPLETE` | 子代理任务自然结束后自动回收 worktree（无未提交变更且无独有提交才删，有变更保留；关闭不回收，TASK346） |
 | `WorktreeReclaimOnStartup` | true | `JCC_WORKTREE_RECLAIM_ON_STARTUP` | 会话启动与后台家政清扫当前工作区 .jcc/worktrees 下超过宽限期的干净无独有提交临时 worktree（关闭不扫描，TASK346） |
-| `MetaMemory` | true | `JCC_META_MEMORY` | 2K 元记忆固定预算闭环总开关（默认启用；关闭保持既有 memory 段双路径读取与通用文件工具语义，TASK359） |
-| `MetaMemoryInject` | true | `JCC_META_MEMORY_INJECT` | 每回合注入 2K 元记忆（读 .jcc/MEMORY.md，带预算头/超限截断提示；关闭回退 MemorySection 既有双路径无上限读取，TASK359） |
+| `MetaMemory` | true | `JCC_META_MEMORY` | 项目常驻元记忆固定字符预算闭环总开关（默认启用；关闭保持既有 memory 段双路径读取与通用文件工具语义，TASK359） |
+| `MetaMemoryInject` | true | `JCC_META_MEMORY_INJECT` | 每回合注入项目常驻字符预算元记忆（读 .jcc/MEMORY.md，带预算头/超限截断提示；关闭回退 MemorySection 既有双路径无上限读取，TASK359） |
 | `MetaMemoryWriteTool` | true | `JCC_META_MEMORY_WRITE_TOOL` | 启用 LLM 专用写工具 memory_meta_write（整篇覆盖+超限拒绝不落盘；关闭时工具拒绝写入，元记忆只读注入，TASK359） |
 | `MetaMemoryWriteGuard` | true | `JCC_META_MEMORY_WRITE_GUARD` | 写入防御链 guard-meta-memory 步骤拦截通用 file_write/file_edit 等改写元记忆路径（关闭不拦截，TASK359） |
 | `MemoryWiring` | true | `JCC_MEMORY_WIRING` | 记忆模块接线修复总开关（默认启用；关闭回退修复前各接入点语义，TASK360） |
@@ -640,7 +640,7 @@
 | `LoopPatternDetectorConfig.WindowSize` | 100 | `JCC_PARAM_LOOP_PATTERN_DETECTOR_CONFIG_WINDOW_SIZE` | 循环模式检测器基类默认窗口大小 |
 | `MemoryRecallMiddleware.MaxContentChars` | 240 | `JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_CONTENT_CHARS` | 单条内容截断长度。 |
 | `MemoryRecallMiddleware.MaxMemories` | 5 | `JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_MEMORIES` | 查询期记忆召回单轮最多注入条数 |
-| `MemoryRecallMiddleware.MaxTotalChars` | 1500 | `JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_TOTAL_CHARS` | 注入文本总字符上限 —— 这是本行为唯一的上下文成本。 |
+| `MemoryRecallMiddleware.MaxTotalChars` | 2500 | `JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_TOTAL_CHARS` | 查询期相关记忆召回注入文本总字符上限（默认 2500，对齐 WorkBuddy 整理主题目录预算） |
 | `MemoryRecallMiddleware.MinQueryLength` | 4 | `JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MIN_QUERY_LENGTH` | 触发召回的最小输入长度（基准用「含空格」，中文没有词边界，改用字符数）。 |
 | `MemoryRecallMiddleware.MinTopScore` | 0.15 | `JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MIN_TOP_SCORE` | 最高分低于此值视为「全不相关」，宁可不注入。 |
 | `MessageHealer.DefaultMaxToolResultChars` | 50000 | `JCC_PARAM_MESSAGE_HEALER_DEFAULT_MAX_TOOL_RESULT_CHARS` | 消息修复默认截断工具结果的最大字符数 |
@@ -1231,7 +1231,7 @@
 | `MemoryType.ProjectRetentionMs` | 7776000000 | `JCC_PARAM_MEMORY_TYPE_PROJECT_RETENTION_MS` | MemoryType ProjectRetention（时长；默认 90 天） |
 | `MemoryType.ReferenceRetentionMs` | 2592000000 | `JCC_PARAM_MEMORY_TYPE_REFERENCE_RETENTION_MS` | MemoryType ReferenceRetention（时长；默认 30 天） |
 | `MemoryType.UserRetentionMs` | 31536000000 | `JCC_PARAM_MEMORY_TYPE_USER_RETENTION_MS` | MemoryType UserRetention（时长；默认 365 天） |
-| `MetaMemory.MaxBytes` | 2048 | `JCC_PARAM_META_MEMORY_MAX_BYTES` | 元记忆固定字节预算（UTF-8 字节；默认 2048=2K；读侧超限截断、写侧超限拒绝不落盘，TASK359） |
+| `MetaMemory.MaxChars` | 40000 | `JCC_PARAM_META_MEMORY_MAX_CHARS` | 项目常驻元记忆固定字符预算（Unicode 字符；默认 40000，对齐 WorkBuddy 项目记忆索引+标题上限；读侧超限截断、写侧超限拒绝不落盘） |
 | `ParallelTaskScheduler.Delay1Ms` | 100 | `JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY1_MS` | ParallelTaskScheduler Delay（时长；默认 100 毫秒） |
 | `ParallelTaskScheduler.DelayMs` | 100 | `JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY_MS` | ParallelTaskScheduler Delay（时长；默认 100 毫秒） |
 | `RemoteAgentTask.BackoffBaseMs` | 500 | `JCC_PARAM_REMOTE_AGENT_TASK_BACKOFF_BASE_MS` | 重试退避基础间隔（毫秒，按剩余重试次数线性放大） |

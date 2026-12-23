@@ -38,7 +38,7 @@ public static class DreamMetaMemoryStore {
             : string.Empty;
         var sessionList = sessionIds.ToList();
         var excerpts = await BuildTranscriptExcerptsAsync(fs, sessionList, ct).ConfigureAwait(false);
-        return ConsolidationPrompt.BuildMetaMemoryPrompts(current, MetaMemoryContract.GetMaxBytes(), excerpts, sessionList.Count);
+        return ConsolidationPrompt.BuildMetaMemoryPrompts(current, MetaMemoryContract.GetMaxChars(), excerpts, sessionList.Count);
     }
 
     /// <summary>校验并整篇写入元记忆（超预算/空内容拒绝且不落盘）。</summary>
@@ -57,10 +57,10 @@ public static class DreamMetaMemoryStore {
             return new DreamPersistResult(false, null, string.Empty, 0, "整合结果为空");
         }
 
-        var maxBytes = MetaMemoryContract.GetMaxBytes();
-        var bytes = MetaMemoryContract.CountBytes(content);
-        if (bytes > maxBytes) {
-            return new DreamPersistResult(false, null, content, bytes, $"整合结果 {bytes} 字节超出元记忆预算 {maxBytes} 字节");
+        var maxChars = MetaMemoryContract.GetMaxChars();
+        var chars = MetaMemoryContract.CountChars(content);
+        if (chars > maxChars) {
+            return new DreamPersistResult(false, null, content, chars, $"整合结果 {chars} 字符超出元记忆预算 {maxChars} 字符");
         }
 
         var metaPath = ResolveMetaPath(config, fs);
@@ -69,7 +69,7 @@ public static class DreamMetaMemoryStore {
             fs.CreateDirectory(dir);
         }
         await fs.WriteAllTextAsync(metaPath, content, ct).ConfigureAwait(false);
-        return new DreamPersistResult(true, metaPath, content, bytes, $"已写入 {bytes}/{maxBytes} 字节");
+        return new DreamPersistResult(true, metaPath, content, chars, $"已写入 {chars}/{maxChars} 字符");
     }
 
     private static string Normalize(string raw) {
@@ -128,6 +128,6 @@ public sealed record DreamPrompts(string SystemPrompt, string UserPrompt);
 /// <param name="Success">是否成功写入。</param>
 /// <param name="Path">写入路径（失败为 null）。</param>
 /// <param name="Content">规范化后的完整正文。</param>
-/// <param name="Bytes">UTF-8 字节数。</param>
+/// <param name="Chars">Unicode 字符数。</param>
 /// <param name="Message">说明信息。</param>
-public sealed record DreamPersistResult(bool Success, string? Path, string Content, int Bytes, string Message);
+public sealed record DreamPersistResult(bool Success, string? Path, string Content, int Chars, string Message);

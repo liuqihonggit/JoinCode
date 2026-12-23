@@ -340,10 +340,10 @@ parameters:
     fail_safe: true
     group: storage
     description: "最近搜索历史默认返回条数"
-  - key: MetaMemory.MaxBytes
-    env: JCC_PARAM_META_MEMORY_MAX_BYTES
+  - key: MetaMemory.MaxChars
+    env: JCC_PARAM_META_MEMORY_MAX_CHARS
     type: int
-    default: 2048
+    default: 40000
     fail_safe: true
     group: storage
-    description: "元记忆固定字节预算（UTF-8 字节；默认 2048=2K；读侧超限截断、写侧超限拒绝不落盘，TASK359）"
+    description: "项目常驻元记忆固定字符预算（Unicode 字符；默认 40000，对齐 WorkBuddy 项目记忆索引+标题上限；读侧超限截断、写侧超限拒绝不落盘）"

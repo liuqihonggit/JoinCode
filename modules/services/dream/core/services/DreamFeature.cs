@@ -196,7 +196,7 @@ public sealed partial class DreamFeature : ServiceEntity, IDreamFeature {
             throw new InvalidOperationException($"Dream 整合结果未落盘: {persist.Message}");
         }
 
-        _logger?.LogInformation("[Dream] 元记忆已落盘 path={Path} bytes={Bytes}", persistedPath, persist.Bytes);
+        _logger?.LogInformation("[Dream] 元记忆已落盘 path={Path} chars={Chars}", persistedPath, persist.Chars);
         return (persist.Content, [persistedPath]);
     }
 

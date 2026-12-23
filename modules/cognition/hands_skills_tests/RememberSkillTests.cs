@@ -13,7 +13,7 @@ public sealed class RememberSkillTests {
         step.ToolArguments.Should().ContainKey("content");
         step.ToolArguments["content"].Should().Be("{{content}}");
         skill.Steps.SelectMany(s => new[] { s.Tool }).Should().NotContain("memory_save");
-        skill.Description.Should().Contain("2K");
+        skill.Description.Should().Contain("40,000");
     }
 
     [Fact]

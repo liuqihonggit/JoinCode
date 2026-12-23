@@ -80,11 +80,11 @@ public sealed class ExtractMemoriesCallbackTests {
 
     [Fact]
     public void BuildMetaMemoryUpdatePrompt_ContainsMetaPathBudgetAndWriteTool() {
-        var prompt = ExtractMemoriesSection.BuildMetaMemoryUpdatePrompt(5, "existing-meta", 2048);
+        var prompt = ExtractMemoriesSection.BuildMetaMemoryUpdatePrompt(5, "existing-meta", 40000);
 
         prompt.Should().Contain(".jcc/MEMORY.md");
         prompt.Should().Contain(MemoryToolNameEnumConstants.MemoryMetaWrite);
-        prompt.Should().Contain("2048");
+        prompt.Should().Contain("40000");
         prompt.Should().Contain("existing-meta");
     }
 
@@ -92,7 +92,7 @@ public sealed class ExtractMemoriesCallbackTests {
     public async Task OnPostSamplingAsync_MetaMemoryMode_ReadsCanonicalMetaAndPassesPromptToFork() {
         var fs = CreateFileSystem();
         var metaPath = MetaMemoryContract.ResolvePath(fs.GetCurrentDirectory());
-        fs.WriteAllText(metaPath, "既有结论：固定预算 2K");
+        fs.WriteAllText(metaPath, "既有结论：固定预算 40000 字符");
 
         var forkMock = new Mock<IForkSubAgentManager>();
         ForkOptions? captured = null;
@@ -104,7 +104,7 @@ public sealed class ExtractMemoriesCallbackTests {
         await callback.OnPostSamplingAsync(CreateContext()).ConfigureAwait(true);
 
         captured.Should().NotBeNull();
-        captured!.TaskDescription.Should().Contain("既有结论：固定预算 2K");
+        captured!.TaskDescription.Should().Contain("既有结论：固定预算 40000 字符");
         captured.TaskDescription.Should().Contain(".jcc/MEMORY.md");
         captured.TaskDescription.Should().Contain("memory_meta_write");
         captured.AllowedTools.Should().ContainSingle().Which.Should().Be(MemoryToolNameEnumConstants.MemoryMetaWrite);

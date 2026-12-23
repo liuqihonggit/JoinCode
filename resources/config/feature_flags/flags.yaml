@@ -303,7 +303,7 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: "2K 元记忆固定预算闭环总开关（默认启用；关闭保持既有 memory 段双路径读取与通用文件工具语义，TASK359）"
+    description: "项目常驻元记忆固定字符预算闭环总开关（默认启用；关闭保持既有 memory 段双路径读取与通用文件工具语义，TASK359）"
   - key: MetaMemoryInject
     parent: MetaMemory
     env: JCC_META_MEMORY_INJECT
@@ -311,7 +311,7 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: "每回合注入 2K 元记忆（读 .jcc/MEMORY.md，带预算头/超限截断提示；关闭回退 MemorySection 既有双路径无上限读取，TASK359）"
+    description: "每回合注入项目常驻字符预算元记忆（读 .jcc/MEMORY.md，带预算头/超限截断提示；关闭回退 MemorySection 既有双路径无上限读取，TASK359）"
   - key: MetaMemoryWriteTool
     parent: MetaMemory
     env: JCC_META_MEMORY_WRITE_TOOL

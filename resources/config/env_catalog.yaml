@@ -659,7 +659,7 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "Dream 整合结果落盘到规范元记忆（默认开启；关闭只记录 DreamTurn 不落盘）。"
-  - name: JCC_PARAM_META_MEMORY_MAX_BYTES
+  - name: JCC_PARAM_META_MEMORY_MAX_CHARS
     category: "工具与外围"
     audience: user
-    description: "元记忆固定字节预算（UTF-8 字节，默认 2048；读侧超限截断、写侧超限拒绝）。"
+    description: "项目常驻元记忆固定字符预算（Unicode 字符，默认 40000；读侧超限截断、写侧超限拒绝）。"

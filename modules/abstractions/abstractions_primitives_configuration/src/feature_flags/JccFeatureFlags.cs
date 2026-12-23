@@ -129,7 +129,7 @@ public static class JccFeatureFlags {
     /// <summary>Goal 蜂群 DAG 子开关启用（默认启用；关闭拒绝 /goal_swarm 启动）。</summary>
     public static bool GoalSwarmEnabled => IsEnabled(JccFeatureFlag.GoalSwarm);
 
-    /// <summary>2K 元记忆固定预算闭环总开关（默认启用；关闭保持既有 memory 段与文件工具语义，TASK359）。</summary>
+    /// <summary>项目常驻元记忆固定字符预算闭环总开关（默认启用；关闭保持既有 memory 段与文件工具语义，TASK359）。</summary>
     public static bool MetaMemoryEnabled => IsEnabled(JccFeatureFlag.MetaMemory);
 
     /// <summary>每回合注入固定预算元记忆启用（默认启用；关闭回退 MemorySection 既有双路径无上限读取，TASK359）。</summary>

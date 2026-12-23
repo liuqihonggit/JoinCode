@@ -15,11 +15,11 @@ public class MetaMemoryToolHandlers {
     }
 
     /// <summary>
-    /// 整篇覆盖元记忆；超过固定字节预算时返回失败且不落盘。
+    /// 整篇覆盖元记忆；超过固定字符预算时返回失败且不落盘。
     /// </summary>
-    [McpTool(MemoryToolNameEnumConstants.MemoryMetaWrite, "Replace the fixed-budget (2K) meta memory; fails when over budget", "memory")]
+    [McpTool(MemoryToolNameEnumConstants.MemoryMetaWrite, "Replace the fixed-budget (40000 characters by default) meta memory; fails when over budget", "memory")]
     public async Task<ToolResult> MemoryMetaWriteAsync(
-        [McpToolParameter("Full replacement content for the meta memory file (UTF-8, must fit the byte budget)")] string content,
+        [McpToolParameter("Full replacement content for the meta memory file (Unicode characters, must fit the character budget)")] string content,
         CancellationToken cancellationToken = default) {
         if (!JccFeatureFlags.MetaMemoryEnabled || !JccFeatureFlags.MetaMemoryWriteToolEnabled) {
             var disabled = $"元记忆写入工具未启用（需开启总开关 {JccFeatureFlag.MetaMemory} 与子开关 {JccFeatureFlag.MetaMemoryWriteTool}，如设置环境变量 JCC_META_MEMORY=1）；未写入任何内容。";

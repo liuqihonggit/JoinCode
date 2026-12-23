@@ -67,11 +67,11 @@ public sealed partial class ExtractMemoriesCallback : ServiceEntity, IPostSampli
         var currentContent = _fileSystem.FileExists(metaPath)
             ? await _fileSystem.ReadAllTextAsync(metaPath, context.CancellationToken).ConfigureAwait(false)
             : string.Empty;
-        var maxBytes = MetaMemoryContract.GetMaxBytes();
-        var userPrompt = ExtractMemoriesSection.BuildMetaMemoryUpdatePrompt(newMessageCount, currentContent, maxBytes);
+        var maxChars = MetaMemoryContract.GetMaxChars();
+        var userPrompt = ExtractMemoriesSection.BuildMetaMemoryUpdatePrompt(newMessageCount, currentContent, maxChars);
 
-        _logger?.LogDebug("ExtractMemories 元记忆提示词已构建，路径={Path} 当前字节={Bytes}/{Max} 长度={Length}",
-            metaPath, MetaMemoryContract.CountBytes(currentContent), maxBytes, userPrompt.Length);
+        _logger?.LogDebug("ExtractMemories 元记忆提示词已构建，路径={Path} 当前字符={Chars}/{Max} 长度={Length}",
+            metaPath, MetaMemoryContract.CountChars(currentContent), maxChars, userPrompt.Length);
 
         return new ForkOptions {
             ParentSessionId = context.SessionId ?? string.Empty,
@@ -82,7 +82,7 @@ public sealed partial class ExtractMemoriesCallback : ServiceEntity, IPostSampli
             ShareCache = false,
             ShareContext = false,
             MaxIterations = 3,
-            SystemPrompt = "你是固定预算元记忆提取子代理。唯一可用工具是 memory_meta_write；合并现有元记忆与最近对话后整篇覆盖写入 .jcc/MEMORY.md，不得超过字节预算，完成后停止。不要调用任何其他工具。"
+            SystemPrompt = "你是固定预算元记忆提取子代理。唯一可用工具是 memory_meta_write；合并现有元记忆与最近对话后整篇覆盖写入 .jcc/MEMORY.md，不得超过字符预算，完成后停止。不要调用任何其他工具。"
         };
     }
 

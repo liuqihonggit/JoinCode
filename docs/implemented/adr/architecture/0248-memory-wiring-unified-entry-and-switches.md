@@ -15,8 +15,8 @@
 
 ### D1 记忆分层与唯一真相
 
-- **固定 2K 元记忆**：`.jcc/MEMORY.md` 是唯一每回合自动注入的正文（复用 `memory` 动态段，位于 `project_rules`/AGENTS.md 之后）；`MetaMemory` 总开关默认改为 `true`，预算 `MetaMemory.MaxBytes=2048` 不变。
-- **长期可检索存储**：`~/.jcc/memdir`（`AppDataConstants.Paths.MemdirDirectory`）作为 `memory_*` 工具、`/memory` 与 memdir 服务的统一目录；`/memory` 列表同时展示“元记忆（固定 2K）”与规范 memdir 目录，`/memory open` 打开同一目录。
+- **项目常驻元记忆**：`.jcc/MEMORY.md` 是唯一每回合自动注入的正文（复用 `memory` 动态段，位于 `project_rules`/AGENTS.md 之后）；`MetaMemory` 总开关默认改为 `true`，预算按 `MetaMemory.MaxChars` 字符口径（默认 40000，对齐 WorkBuddy 项目记忆索引+标题上限，见 ADR 0247）。
+- **长期可检索存储**：`~/.jcc/memdir`（`AppDataConstants.Paths.MemdirDirectory`）作为 `memory_*` 工具、`/memory` 与 memdir 服务的统一目录；`/memory` 列表同时展示“元记忆（项目常驻，上限 40000 字符）”与规范 memdir 目录，`/memory open` 打开同一目录。
 - **会话工作态**：`.jcc/session-memory.md` 仍由 `SessionMemoryExtractionCallback` 维护，不并入元记忆。
 - **子代理专属记忆**：`AgentMemoryService` 仅服务 spawn 子代理按 `agentType + scope` 隔离的私有记忆，不接入主代理每回合注入链；主代理记忆统一走本 ADR 的元记忆/ memdir 两层。
 
@@ -24,7 +24,7 @@
 
 - `remember` 技能（`MemoryWiringRememberSkill` 开启）：单步骤 Tool 定义 `memory_meta_write`，结构化参数 `ToolArguments["content"]="{{content}}"`；技能执行中间件 `SkillExecutionMiddleware` 与 `SkillExecutor` 共用同一结构化参数语义，不再拼接 `input` 兜底。
 - `ExtractMemoriesCallback`（`MemoryWiringExtractMeta` 开启）：读取 `MetaMemoryContract.ResolvePath(cwd)` 当前正文，用 `ExtractMemoriesSection.BuildMetaMemoryUpdatePrompt` 生成提示，**完整传入 `ForkOptions.TaskDescription`**（子代理实际指令），`AllowedTools=[memory_meta_write]`、`UseExactTools=true`、`MaxIterations=3`；关闭回退旧 `.jcc/memory/*.md` 主题文件模式。
-- Dream 整合（`MemoryWiringDreamPersist` 开启）：`DreamMetaMemoryStore` 读取当前元记忆与会话 transcript 尾部摘录生成合并提示，校验输出去围栏/非空/`<= MaxBytes`，超限或失败不落盘并把任务标记失败；成功整篇写入 `.jcc/MEMORY.md` 并记入 `touchedPaths`。
+- Dream 整合（`MemoryWiringDreamPersist` 开启）：`DreamMetaMemoryStore` 读取当前元记忆与会话 transcript 尾部摘录生成合并提示，校验输出去围栏/非空/`<= MaxChars`，超限或失败不落盘并把任务标记失败；成功整篇写入 `.jcc/MEMORY.md` 并记入 `touchedPaths`。
 - 所有写入仍由 `memory_meta_write` / `MetaMemoryService` 的固定预算契约把关；`guard-meta-memory` 继续拦截通用文件工具改写该路径。
 
 ### D3 回调自动注册与命令/技能可达性
@@ -52,6 +52,6 @@
 
 ## 2. 替代方案与否决理由
 
-- 新增多套记忆写入工具：会让 LLM 面对多个相近入口并绕开 2K 预算；统一复用 `memory_meta_write` 单写入口，其他入口只负责生成“合并后的完整正文”。
+- 新增多套记忆写入工具：会让 LLM 面对多个相近入口并绕开字符预算；统一复用 `memory_meta_write` 单写入口，其他入口只负责生成“合并后的完整正文”。
 - 将 `AgentMemoryService` 并入主代理注入：其按 agentType+scope 的隔离语义与主代理全局元记忆冲突，且会引入第二份每回合注入；保留为子代理专属并明确边界。
 - 在 `PostSamplingCallbackManager` 构造注入回调集合：与 `MagicDocsManager` 形成 DI 循环；改为可选容器惰性幂等注册。

@@ -30,14 +30,8 @@ public static class CacheTtlResolver {
     /// <param name="baseUrl">provider 的 base_url，可为 null 或空串。</param>
     /// <returns>缓存 TTL 时长。</returns>
     public static TimeSpan DefaultCacheTtl(string? baseUrl) {
-        var vendor = DetectCacheVendor(baseUrl);
-        if (string.Equals(vendor, "dashscope", StringComparison.Ordinal)) {
-            return DashScopeTtl;
-        }
-        if (string.Equals(vendor, VendorKind.Anthropic.ToValue(), StringComparison.Ordinal)) {
-            return AnthropicTtl;
-        }
-        return DeepSeekDefaultTtl;
+        var host = OfficialProviderHost(baseUrl);
+        return CacheTtlPolicyCatalog.Find(host)?.Ttl ?? DeepSeekDefaultTtl;
     }
 
     /// <summary>
@@ -48,16 +42,7 @@ public static class CacheTtlResolver {
     /// <returns>vendor 标识："dashscope"/"anthropic"/"deepseek"/空串。</returns>
     public static string DetectCacheVendor(string? baseUrl) {
         var host = OfficialProviderHost(baseUrl);
-        switch (true) {
-            case true when host == "dashscope.aliyuncs.com" || host.EndsWith(".dashscope.aliyuncs.com", StringComparison.Ordinal) || host.EndsWith(".maas.aliyuncs.com", StringComparison.Ordinal):
-            return "dashscope";
-            case true when host == "api.deepseek.com" || host.EndsWith(".deepseek.com", StringComparison.Ordinal):
-            return VendorKind.DeepSeek.ToValue();
-            case true when host == "api.anthropic.com" || host.EndsWith(".anthropic.com", StringComparison.Ordinal):
-            return VendorKind.Anthropic.ToValue();
-            default:
-            return string.Empty;
-        }
+        return CacheTtlPolicyCatalog.Find(host)?.Vendor ?? string.Empty;
     }
 
     /// <summary>

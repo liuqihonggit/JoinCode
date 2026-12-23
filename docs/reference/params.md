@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **40** / 阈值 **6** / 参数 **1182** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **40** / 阈值 **6** / 参数 **1180** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -23,7 +23,7 @@
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
 | `storage` | 48 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
-| `tools` | 91 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
+| `tools` | 89 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
 
@@ -1239,7 +1239,7 @@
 | `TranscriptFileWriter.MaxPastedContentLength` | 1024 | `JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH` | 转录文件中粘贴内容内联的最大长度 |
 | `WorkflowTaskExecutor.BackoffBaseMs` | 200 | `JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS` | 任务重试退避基础间隔（毫秒，按尝试次数线性放大） |
 
-### tools（91）
+### tools（89）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1249,9 +1249,9 @@
 | `CacheGitHubApiClient.LogTtlMs` | 604800000 | `JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_LOG_TTL_MS` | CacheGitHubApiClient LogTtl（时长；默认 7 天） |
 | `CacheGitHubApiClient.RunIdReverseLookupTtlMs` | 300000 | `JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_RUN_ID_REVERSE_LOOKUP_TTL_MS` | CacheGitHubApiClient RunIdReverseLookupTtl（时长；默认 5 分钟） |
 | `CacheGitHubApiClient.SearchTtlMs` | 120000 | `JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_SEARCH_TTL_MS` | CacheGitHubApiClient SearchTtl（时长；默认 2 分钟） |
+| `CliNodeLlm.HttpTimeoutMs` | 180000 | `JCC_PARAM_CLI_NODE_LLM_HTTP_TIMEOUT_MS` | CLI 节点二级模型调用 HTTP 超时（毫秒，默认 3 分钟） |
 | `CliToolSearch.ResultSummaryLimit` | 180 | `JCC_PARAM_CLI_TOOL_SEARCH_RESULT_SUMMARY_LIMIT` | 工具搜索结果摘要字符上限 |
 | `CliToolSearch.TreeSummaryLimit` | 110 | `JCC_PARAM_CLI_TOOL_SEARCH_TREE_SUMMARY_LIMIT` | 工具搜索结果目录树每行摘要字符上限 |
-| `CodeLlm.HttpTimeoutMs` | 180000 | `JCC_PARAM_CODE_LLM_HTTP_TIMEOUT_MS` | code 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟） |
 | `FilePatchCommands.MaxDiagnosticDiffs` | 5 | `JCC_PARAM_FILE_PATCH_COMMANDS_MAX_DIAGNOSTIC_DIFFS` | 补丁应用失败时展示的诊断差异数上限 |
 | `FilePatchCommands.TruncateAt` | 120 | `JCC_PARAM_FILE_PATCH_COMMANDS_TRUNCATE_AT` | 补丁应用输出行截断长度 |
 | `GhCiFailureLogs.MaxBytesPerJob` | 5242880 | `JCC_PARAM_GH_CI_FAILURE_LOGS_MAX_BYTES_PER_JOB` | 单个失败 job 日志落盘最大字节数（超出截断并标注，DSG066 P8） |
@@ -1296,7 +1296,6 @@
 | `MediaCommands.MoveStepDelayMs` | 8 | `JCC_PARAM_MEDIA_COMMANDS_MOVE_STEP_DELAY_MS` | 鼠标移动每一步的间隔（毫秒） |
 | `MediaCommands.MoveSteps` | 20 | `JCC_PARAM_MEDIA_COMMANDS_MOVE_STEPS` | 鼠标移动插值步数（越大越平滑） |
 | `MediaCommands.OverlayFrameDelayMs` | 50 | `JCC_PARAM_MEDIA_COMMANDS_OVERLAY_FRAME_DELAY_MS` | 叠加层动画帧间隔（毫秒） |
-| `MediaLlm.HttpTimeoutMs` | 180000 | `JCC_PARAM_MEDIA_LLM_HTTP_TIMEOUT_MS` | media 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟） |
 | `MediaStateCommands.ClickDelayMs` | 60 | `JCC_PARAM_MEDIA_STATE_COMMANDS_CLICK_DELAY_MS` | media 单击按下/抬起间隔（毫秒） |
 | `MediaStateCommands.HttpTimeoutMs` | 180000 | `JCC_PARAM_MEDIA_STATE_COMMANDS_HTTP_TIMEOUT_MS` | media 状态工具 HTTP 超时（毫秒，默认 3 分钟） |
 | `NotebookCommands.PreviewLength` | 80 | `JCC_PARAM_NOTEBOOK_COMMANDS_PREVIEW_LENGTH` | Notebook 命令预览截断长度 |
@@ -1333,7 +1332,6 @@
 | `WebCommands.HttpTimeoutMs` | 1800000 | `JCC_PARAM_WEB_COMMANDS_HTTP_TIMEOUT_MS` | web 工具 HTTP 总超时（毫秒，默认 30 分钟） |
 | `WebCommands.MaxFetchMarkdownChars` | 100000 | `JCC_PARAM_WEB_COMMANDS_MAX_FETCH_MARKDOWN_CHARS` | Web 抓取 Markdown 最大字符数 |
 | `WebCommands.MinChunkBytes` | 1048576 | `JCC_PARAM_WEB_COMMANDS_MIN_CHUNK_BYTES` | web 抓取内容分块的最小块大小（字节） |
-| `WebLlm.HttpTimeoutMs` | 180000 | `JCC_PARAM_WEB_LLM_HTTP_TIMEOUT_MS` | web 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟） |
 
 ## TUI 参数（tui_params.yml）
 

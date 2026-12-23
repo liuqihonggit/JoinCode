@@ -289,7 +289,7 @@ public class DesktopInputToolHandlers {
         _ => MouseAction.Click,
     };
 
-    /// <summary>解析滚动方向字符串（对齐 Claude scroll_direction）</summary>
+    /// <summary>解析滚动方向字符串（up/down/left/right）</summary>
     internal static ScrollDirection ParseScrollDirection(string direction) => direction.ToLowerInvariant() switch {
         "down" => ScrollDirection.Down,
         "left" => ScrollDirection.Left,

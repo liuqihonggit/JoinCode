@@ -26,7 +26,7 @@ public static class SemanticTestCaseRepository {
         new() { Id = "S-019", Query = "GhReleaseCreateAsync", ExpectedFile = "GitHubToolHandlers.Release.cs", Description = "函数 GhReleaseCreateAsync 所在文件 GitHubToolHandlers.Release.cs" },
         new() { Id = "S-020", Query = "SerializeObject", ExpectedFile = "McpJsonSerializer.cs", Description = "函数 SerializeObject 所在文件 McpJsonSerializer.cs" },
         new() { Id = "S-021", Query = "GetSnapshot", ExpectedFile = "CommandQueue.cs", Description = "函数 GetSnapshot 所在文件 CommandQueue.cs" },
-        new() { Id = "S-022", Query = "SupportsMaxEffort", ExpectedFile = "AnthropicProviderDefinition.cs", Description = "函数 SupportsMaxEffort 所在文件 AnthropicProviderDefinition.cs" },
+        new() { Id = "S-022", Query = "SupportsMaxEffort", ExpectedFile = "AnthropicCompatibleProviderDefinition.cs", Description = "函数 SupportsMaxEffort 所在文件 AnthropicCompatibleProviderDefinition.cs" },
         new() { Id = "S-023", Query = "InitializeAsync", ExpectedFile = "OnboardingFlowController.cs", Description = "函数 InitializeAsync 所在文件 OnboardingFlowController.cs" },
         new() { Id = "S-024", Query = "InvokeAsync", ExpectedFile = "ReplLoopStep.cs", Description = "函数 InvokeAsync 所在文件 ReplLoopStep.cs" },
         new() { Id = "S-025", Query = "CheckSnapshotAsync", ExpectedFile = "AgentMemoryService.cs", Description = "函数 CheckSnapshotAsync 所在文件 AgentMemoryService.cs" },

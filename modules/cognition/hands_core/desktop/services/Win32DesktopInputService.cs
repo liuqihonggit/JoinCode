@@ -75,7 +75,7 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
                 SendMouseEvent(upFlag);
             }
 
-            // 双击/三击：首次 down/up 已发出，其余次数在此补发（对齐 Claude double_click/triple_click 独立动作）。
+            // 双击/三击：首次 down/up 已发出，其余次数在此补发。
             var extraClicks = ExtraClickCount(action);
             for (var i = 0; i < extraClicks; i++) {
                 await Task.Delay(ClickIntervalMs, cancellationToken).ConfigureAwait(false);
@@ -147,7 +147,7 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
         return Task.FromResult(BuildOperation(DesktopOperationKind.KeyPress, x: 0, y: 0, text: $"VK_{virtualKey:X2}x{repeat}", modifiers: modifiers, succeeded: true));
     }
 
-    /// <summary>长按（按住持续时长后松开，对齐 Claude hold_key）</summary>
+    /// <summary>长按（按住持续时长后松开）</summary>
     public async Task<DesktopOperation> KeyHoldAsync(int virtualKey, int durationMs, KeyModifier modifiers = KeyModifier.None, CancellationToken cancellationToken = default) {
         var env = DesktopEnvironmentGuard.CheckInteractiveDesktop();
         if (!env.IsInteractive) {

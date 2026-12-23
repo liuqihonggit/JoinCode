@@ -22,14 +22,14 @@ public static class ChromeAutomationSection {
     /// <summary>
     /// JoinCode in Chrome 技能提示（正文来自 yml 的 <c>skill_hint</c> 块）。
     /// </summary>
-    public static string ClaudeInChromeSkillHint =>
+    public static string SkillHint =>
         SectionResources.RenderBlock("chrome_automation", "skill_hint",
             ("skill", SkillToolNameEnumConstants.Skill));
 
     /// <summary>
     /// 带 WebBrowser 的 JoinCode in Chrome 技能提示（正文来自 yml 的 <c>skill_hint_with_web_browser</c> 块）。
     /// </summary>
-    public static string ClaudeInChromeSkillHintWithWebBrowser =>
+    public static string SkillHintWithWebBrowser =>
         SectionResources.RenderBlock("chrome_automation", "skill_hint_with_web_browser",
             ("skill", SkillToolNameEnumConstants.Skill));
 

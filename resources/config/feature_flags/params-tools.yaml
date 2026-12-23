@@ -256,13 +256,13 @@ parameters:
     fail_safe: true
     group: tools
     description: "web 工具 HTTP 总超时（毫秒，默认 30 分钟）"
-  - key: WebLlm.HttpTimeoutMs
-    env: JCC_PARAM_WEB_LLM_HTTP_TIMEOUT_MS
+  - key: CliNodeLlm.HttpTimeoutMs
+    env: JCC_PARAM_CLI_NODE_LLM_HTTP_TIMEOUT_MS
     type: long
     default: 180000
     fail_safe: true
     group: tools
-    description: "web 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟）"
+    description: "CLI 节点二级模型调用 HTTP 超时（毫秒，默认 3 分钟）"
   - key: ToolSkillCommands.ProcessTimeoutMs
     env: JCC_PARAM_TOOL_SKILL_COMMANDS_PROCESS_TIMEOUT_MS
     type: long
@@ -326,13 +326,6 @@ parameters:
     fail_safe: true
     group: tools
     description: "叠加层动画帧间隔（毫秒）"
-  - key: MediaLlm.HttpTimeoutMs
-    env: JCC_PARAM_MEDIA_LLM_HTTP_TIMEOUT_MS
-    type: long
-    default: 180000
-    fail_safe: true
-    group: tools
-    description: "media 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟）"
   - key: MediaStateCommands.ClickDelayMs
     env: JCC_PARAM_MEDIA_STATE_COMMANDS_CLICK_DELAY_MS
     type: long
@@ -347,13 +340,6 @@ parameters:
     fail_safe: true
     group: tools
     description: "media 状态工具 HTTP 超时（毫秒，默认 3 分钟）"
-  - key: CodeLlm.HttpTimeoutMs
-    env: JCC_PARAM_CODE_LLM_HTTP_TIMEOUT_MS
-    type: long
-    default: 180000
-    fail_safe: true
-    group: tools
-    description: "code 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟）"
   - key: LspConnection.ShutdownTimeoutMs
     env: JCC_PARAM_LSP_CONNECTION_SHUTDOWN_TIMEOUT_MS
     type: long

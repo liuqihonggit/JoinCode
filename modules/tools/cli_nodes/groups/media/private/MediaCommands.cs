@@ -209,7 +209,7 @@ internal static partial class MediaCommands {
         return 0;
     }
 
-    /// <summary>三击（Claude triple_click 独立成员，TASK343；TASK345 补修饰键与可选坐标）</summary>
+    /// <summary>三击（独立鼠标动作，支持修饰键与可选坐标）</summary>
     private static Task<int> TripleClickAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
         if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.ComputerUseExtended)) {
             Console.Error.WriteLine("triple_click 已关闭（JCC_COMPUTER_USE_EXTENDED=false）");

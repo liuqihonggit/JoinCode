@@ -12,7 +12,7 @@ public sealed class InstallGitHubAppCommandNonInteractiveTests {
     /// <summary>有当前仓库 → 非交互直接用它（不再弹 Selector）。</summary>
     [Fact]
     public async Task ChooseRepo_NonInteractive_WithCurrentRepo_UsesIt() {
-        var result = await InstallGitHubAppCommand.ChooseRepoAsync(
+        var result = await new InstallGitHubAppCommand().ChooseRepoAsync(
             "owner/repo", nonInteractive: true, CancellationToken.None);
 
         result.Should().Be("owner/repo");
@@ -21,7 +21,7 @@ public sealed class InstallGitHubAppCommandNonInteractiveTests {
     /// <summary>无当前仓库 → 非交互返回 null（走 ExecuteAsync 既有的"安装已取消"路径）。</summary>
     [Fact]
     public async Task ChooseRepo_NonInteractive_NoCurrentRepo_ReturnsNull() {
-        var result = await InstallGitHubAppCommand.ChooseRepoAsync(
+        var result = await new InstallGitHubAppCommand().ChooseRepoAsync(
             string.Empty, nonInteractive: true, CancellationToken.None);
 
         result.Should().BeNull();
@@ -30,7 +30,7 @@ public sealed class InstallGitHubAppCommandNonInteractiveTests {
     /// <summary>非交互选工作流 → 基准默认两个都装。</summary>
     [Fact]
     public async Task SelectWorkflows_NonInteractive_ReturnsBothDefaults() {
-        var result = await InstallGitHubAppCommand.SelectWorkflowsAsync(
+        var result = await new InstallGitHubAppCommand().SelectWorkflowsAsync(
             nonInteractive: true, CancellationToken.None);
 
         result.Should().BeEquivalentTo(["claude", "claude-review"]);
@@ -43,7 +43,7 @@ public sealed class InstallGitHubAppCommandNonInteractiveTests {
         var prior = Environment.GetEnvironmentVariable(keyVar);
         Environment.SetEnvironmentVariable(keyVar, "sk-local-test-key");
         try {
-            var result = await InstallGitHubAppCommand.ChooseApiKeyMethodAsync(
+            var result = await new InstallGitHubAppCommand().ChooseApiKeyMethodAsync(
                 nonInteractive: true, CancellationToken.None);
 
             result.SecretName.Should().Be(ProviderEnvVarEnumConstants.AnthropicApiKey);
@@ -61,7 +61,7 @@ public sealed class InstallGitHubAppCommandNonInteractiveTests {
         var prior = Environment.GetEnvironmentVariable(keyVar);
         Environment.SetEnvironmentVariable(keyVar, null);
         try {
-            var result = await InstallGitHubAppCommand.ChooseApiKeyMethodAsync(
+            var result = await new InstallGitHubAppCommand().ChooseApiKeyMethodAsync(
                 nonInteractive: true, CancellationToken.None);
 
             result.Should().Be(default);

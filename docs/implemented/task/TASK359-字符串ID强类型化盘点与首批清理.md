@@ -1,0 +1,107 @@
+# TASK359 字符串 ID 强类型化（盘点 + 首批清理）
+
+- 状态：已完成
+- 日期：2026-12-24
+- 范围：全仓 `modules/**/*.cs`（盘点）；`modules/abstractions/abstractions_primitives_shared/ids`、`modules/abstractions/agents`、`modules/llm/agents_coordinator_backend`、`modules/llm/agents_team`、`test/unit/abs.core.tests`（首批清理）
+
+## 目标
+
+消除跨方法、跨接口、跨 DTO 以裸字符串传递 ID 的写法：ID 参数/属性/字段/返回值一律改为强类型（结构体或类），由类型区分「会话 ID 」「目标 ID」「面板 ID」，编译期拦住错传；JSON 等对外格式保持裸字符串不变，由转换器负责编解码。
+
+## 盘点（基线）
+
+扫描规则：`\bstring\??\s+(@?[A-Za-z_][A-Za-z0-9_]*Id)\b`（`modules/**/*.cs`，排除 obj/bin）。数值型（`long` / `int`）与同名既有类型另行登记。
+
+- 字符串型 ID：**361 种**（大小写归一后）、**4453 处声明**、**22711 处标识符引用**、覆盖 **137 个 csproj**。
+- 分布：50+ 处声明 15 种；10–49 处 48 种；5–9 处 41 种；2–4 处 98 种；1 处 159 种（长尾多为局部变量/单点参数）。
+- 既有强类型 ID 先例：`ObjectId`（实体）、`JsonRpcId`（JSON-RPC）、`PrId` / `RunId` / `WorkflowId` 等 20 个 gh API 数值型 readonly record struct（命名空间 `McpToolDispatch`，声明在 `modules/tools/gh/api/*Id.cs`）；后续批次遇到同名类型复用而不是新建同名类型。
+
+Top 30（decls=声明数，files=含声明的文件数，uses=标识符引用数，modules=主要域:声明数）：
+
+| ID | decls | files | uses | modules |
+|---|---:|---:|---:|---|
+| sessionid | 774 | 563 | 3818 | cognition:195, services:174, abstractions:173 |
+| agentid | 561 | 356 | 2852 | llm:256, abstractions:195, cognition:66 |
+| taskid | 253 | 158 | 1359 | cognition:69, abstractions:65, storage:62 |
+| teamid | 187 | 82 | 769 | llm:101, abstractions:44, storage:41 |
+| nodeid | 166 | 117 | 570 | composition:51, apps:26, llm:24 |
+| modelid | 162 | 170 | 741 | abstractions:75, apps:18, guard:17 |
+| clientid | 112 | 61 | 526 | mcp:63, services:24, abstractions:18 |
+| requestid | 94 | 89 | 504 | abstractions:33, services:22, apps:13 |
+| tooluseid | 89 | 74 | 286 | abstractions:28, guard:19, cognition:11 |
+| runid | 83 | 33 | 411 | tools:83（gh 已有数值型 `RunId`） |
+| toolid | 78 | 43 | 305 | abstractions:38, tools:28, generators:10 |
+| consumerid | 60 | 78 | 323 | composition:39, abstractions:11, guard:4 |
+| teammateid | 57 | 33 | 256 | storage:35, abstractions:12, llm:10 |
+| environmentid | 52 | 49 | 244 | services:50, abstractions:2 |
+| toolcallid | 51 | 59 | 232 | cognition:26, abstractions:12, apps:9 |
+| ruleid | 44 | 51 | 277 | guard:14, abstractions:12, llm:9 |
+| sandboxid | 40 | 18 | 151 | guard:28, abstractions:9, cognition:3 |
+| groupid | 39 | 37 | 186 | abstractions:31, cognition:7, apps:1 |
+| queryid | 39 | 31 | 237 | apps:17, cognition:13, storage:5 |
+| goalid | 35 | 43 | 201 | storage:17, abstractions:15, llm:3 |
+| workflowid | 33 | 22 | 134 | storage:31（gh 已有数值型 `WorkflowId`） |
+| executionid | 32 | 10 | 142 | guard:15, abstractions:9, llm:6 |
+| buildid | 29 | 17 | 237 | cognition:22, abstractions:6, composition:1 |
+| forkid | 29 | 16 | 176 | llm:24, abstractions:5 |
+| chunkid | 29 | 17 | 143 | perception:24, abstractions:5 |
+| spanid | 27 | 26 | 106 | abstractions:15, mcp:6, cognition:5 |
+| analyzerid | 26 | 119 | 219 | generators:26（分析器常量标识） |
+| jobid | 25 | 29 | 198 | tools:24, cognition:1 |
+| sceneid | 25 | 18 | 95 | cognition:18, abstractions:6, tools:1 |
+| messageid | 24 | 39 | 187 | llm:14, abstractions:6, guard:4 |
+| paneid | 22 | 6 | 90 | llm:17, abstractions:5 |
+
+原始清单（仅本机临时扫描产物，不入库）：`.xxx/id-scan/string-id-inventory.json`（全量 361 种）、`.xxx/id-scan/string-id-occurrences.tsv`（逐处声明）。
+
+数值型（`long` / `int`）另见约 120 处声明（如 `jobId` 31 处、`runId` 20 处、`processId` 26 处，均在 gh API、MCP 请求注册、进程管理等边界）；UUID 型多为 `Guid.NewGuid().ToString()` 生成后以字符串形态保存的 ID（`RequestId`、`MessageId`、`EventId`、`BridgeId` 等）。
+
+## 约定（强类型 ID 样式）
+
+1. **数值型**（long/int）→ `readonly record struct XxxId { long Value }`，构造校验正数；既有 `modules/tools/gh/api/*Id.cs` 为准。
+2. **UUID 型** → `sealed record class XxxId`，封装 `Guid Value`；空白/`Guid.Empty` 为非法。
+3. **字符串型** → `readonly record struct XxxId`，封装 `string Value`；null 与空串归一化为空标识（`IsEmpty`），与 `default` 等值；提供 `From(string?)` / `Parse(string)` / `TryParse(string?, out XxxId)`。
+4. **不提供 string ↔ ID 隐式转换**：只允许显式 `From`/`Parse`/`Value`/`ToString()`，防止裸字符串继续穿透签名。
+5. **落点**：契约层 `modules/abstractions/abstractions_primitives_shared/ids/XxxId.cs`，命名空间 `JoinCode.Abstractions.Ids`（该工程被 118/137 个声明项目可达；未全局导入的项目在 `GlobalUsings.cs` 增加 `global using JoinCode.Abstractions.Ids;`）。
+6. **JSON 线上格式不变**：每个 ID 自带 `[JsonConverter(typeof(XxxIdJsonConverter))]`，序列化为裸字符串；`null` 反序列化为空标识；非字符串 token 抛 `JsonException`；AOT 源码生成上下文（`JsonSerializerContext`）直接支持。
+7. **同名冲突**：已有同名既有类型（`RunId` / `WorkflowId` / `PrId` / `RepoId` / `IssueId` / `LabelId` / `ReleaseId` / `RunJobId` / `RunArtifactId` / `SshKeyId` / `GpgKeyId` / `CacheId` / `AutolinkId` / `RulesetId` / `DeployKeyId` / `ReleaseAssetId`）时先判定语义是否同一 ID，同一则复用，不同则改名后再建，不得制造 `using` 歧义。
+8. **名称型 ID 单列**：`modelId` / `toolId` / `analyzerId` / `languageId` 等语义是配置名或常量名而非实体标识，逐项确认后决定是否强类型化，不与实体 ID 混批。
+
+## 分批计划
+
+| 批次 | 范围 | 改动面 | 退出判据 |
+|---|---|---|---|
+| 1 | `PaneId`（22 处声明 / 6 文件） | `IPaneBackend` 接口、4 个后端实现、`TeammateLayoutManager`、`CreatePaneResult` | 全仓编译 + 相关测试 + 新增 JSON 契约测试通过 |
+| 2 | `GoalId`（35 处声明 / 43 文件） | `GoalState`、`IGoalEngine` / `IGoalRegistry` / `IGoalStateStore` / `ITaskRuntime`、`GoalEngine`、`GoalStateStore`、`PersistentGoalRegistry`、`TaskRuntime`、测试 | 同上 |
+| 3 | `TeammateId`（57 / 33）与 `SessionId` 周边先做边界收敛（DTO/JSON 先行，接口签名后置） | llm/storage/abstractions | 同上 |
+| 4 | 高频核心 ID：`SessionId`（774 / 563）、`AgentId`（561 / 356）、`TaskId`（253 / 158）、`TeamId`（187 / 82） | 跨 10+ 域，需全仓编译 + E2E/真机冒烟 | 全仓编译 + 真机 `jcc` 冒烟 + 受影响测试全绿 |
+| 5 | `RequestId` / `ToolUseId` / `ToolCallId` / `ClientId` / `QueryId` / `ExecutionId` 等 UUID 或协议型 ID | 按 UUID 型 → class 约定 | 同上 |
+| 6 | 长尾（≤4 处声明，246 种）与数值型（约 120 处） | 逐域清理，按域提交 | 同上 |
+
+每批落地后：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed` 编译、相关测试项目全绿、门禁脚本（`Verify-StyleGate.py` / `Verify-DocMetadata.py` / `Verify-TaskNumbering.py`）exit 0，再提交。
+
+## 落地清单（四列验收表）
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `ids/PaneId.cs`：`readonly record struct PaneId`（`From`/`Parse`/`TryParse`/`IsEmpty`/`Value`）+ `PaneIdJsonConverter`（JSON 裸字符串，null→空标识） | `IPaneBackend` / `ITeammateLayoutManager` 签名、`CreatePaneResult.PaneId`、`TmuxPaneBackend` / `ITerm2PaneBackend` / `InProcessPaneBackend` / `PaneBackendSelector`、`TeammateLayoutManager.TeammateEntry` | 已实现 | 全仓 240 项目编译通过（含分析器）；`TypedIdJsonContractTests` 8/8；`UnifiedSpawnMainAgentTests` 8/8 |
+| `ids/GoalId.cs`：`readonly record struct GoalId` + `GoalIdJsonConverter`（JSON 裸字符串，null→空标识） | `GoalState.GoalId`（`GoalId`）、`AgentProfile` / `AgentSpawnOptions` / `AgentDescriptor` / `SubAgentOptions` / `RuntimeTask` / `RuntimeTaskQuery` / `RuntimeTaskInput` / `AgentCreateContext`（`GoalId?`）、`IGoalEngine.RehydrateAsync`、`IGoalRegistry.GetEngine/SetCurrent`、`IGoalStateStore.LoadAsync/DeleteAsync`、`ITaskRuntime.RecoverTasksAsync`、`GoalEngine`（`GenerateGoalId` 返回 `GoalId`）、`GoalStateStore`、`PersistentGoalRegistry`（`ConcurrentDictionary<GoalId, GoalEngine>`）、`ContinuationPromptBuilder`、`GoalStateValidationMiddleware`、`TaskPersistActor` / `TaskRuntime` / `FakeTaskRuntime`、`AgentBase.GetByGoalId`、`SecretaryRegistry` / `TodoService` 边界 `GoalId.From(...)`；15 个项目补 `global using JoinCode.Abstractions.Ids;`；测试改用 `GoalId.From` / `.Value` / `.IsEmpty` | 已实现 | 全仓 240 项目编译通过；`Clock.Tests` Goal 212/212、`Composition.Tests` Goal 74/74、`Integration.Tests` Goal 38/38、`Abs.Core.Tests` `TypedIdJsonContractTests` 8/8 全绿 |
+
+## 验证记录
+
+- 盘点：Python 扫描 `modules/**/*.cs`（排除 `obj`/`bin`），得到 361 种 / 4453 处声明 / 22711 处引用 / 137 个 csproj；逐处清单 `.xxx/id-scan/string-id-occurrences.tsv`。
+- 首批（PaneId）增量编译：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed -IncludeUntracked -NoAnalyzers` → `[build] 通过：4 个项目，用时 00:24.36`，退出码 0。
+- 第二批（GoalId）增量编译：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed -IncludeUntracked -NoAnalyzers` → `[build] 通过：240 个项目，用时 00:14.43`，退出码 0。
+- 强类型 ID JSON 线上契约测试（PaneId + GoalId）：`dotnet test test/unit/abs.core.tests/Abs.Core.Tests.csproj --no-build --filter "FullyQualifiedName~TypedIdJsonContractTests"` → 通过 8 / 失败 0 / 跳过 0。
+- Goal 相关测试：
+  - `dotnet test modules/storage/clock_tests/Clock.Tests.csproj --no-build --filter "FullyQualifiedName~Goal"` → 通过 212 / 失败 0。
+  - `dotnet test modules/composition/composition_tests/Composition.Tests.csproj --no-build --filter "FullyQualifiedName~Goal"` → 通过 74 / 失败 0。
+  - `dotnet test test/integration/integration.tests/Integration.Tests.csproj --no-build --filter "FullyQualifiedName~Goal"` → 通过 38 / 失败 0。
+  - `dotnet test modules/llm/agents_tests/Agents.Tests.csproj --no-build --filter "FullyQualifiedName~UnifiedSpawnMainAgentTests"` → 通过 8 / 失败 0。
+- 全仓带分析器编译：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` → `[build] 通过：240 个项目，用时 02:17.88`，退出码 0。
+- 门禁：`Verify-StyleGate.py`（0 问题）、`Verify-TaskNumbering.py`、`Verify-LineEndings.py`、`Verify-JccaRegulation.py` 全部 exit 0；`Verify-DocMetadata.py --check-index` 修正 `docs/README.md` task 计数（215→216）后通过。
+- 真机 `jcc` 冒烟：`artifacts/bin/JoinCode/Debug/net10.0/jcc.exe --version` → `JoinCode v1.0.0.0` / `运行时: .NET 10.0.9`，退出码 0；`jcc.exe --help` → 正常打印用法，退出码 0。
+- 未验证路径：真机 `jcc.exe` 交互式 Goal 循环端到端冒烟未在本批次执行（本轮变更均为签名/值类型替换，已由 240 项目编译 + 332 条相关测试覆盖调用面）；后续批 3~6（TeammateId/SessionId/AgentId/TaskId/TeamId/UUID 型/长尾）未开始。
+
+<!-- 🤖 Auto Decision: 采用 `readonly record struct` + `From`/`Value`/`IsEmpty` 无隐式转换，JSON 用自带转换器保持裸字符串；替代方案为 class 或隐式转换，因值语义零堆分配且隐式转换会放过裸字符串穿透故不取；验证：240 项目全仓编译 + 8/8 JSON 契约 + 330+ 相关测试全绿。 -->
+<!-- 🤖 Auto Decision: `PersistentGoalRegistry._currentGoalId` 由 `volatile string?` 改为 `GoalId?`（去掉 volatile），可用性判空改 `is { } current` / `IsEmpty ? null`；替代方案为保留 string? 字段在访问处转换，因保留裸字符串字段与目标相悖故不取；验证：Goal 相关集成测试 38/38 通过。 -->

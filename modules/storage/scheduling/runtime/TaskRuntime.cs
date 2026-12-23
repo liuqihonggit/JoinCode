@@ -284,14 +284,14 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
     }
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<RuntimeTask>> RecoverTasksAsync(string? goalId = null, CancellationToken cancellationToken = default) {
+    public async Task<IReadOnlyList<RuntimeTask>> RecoverTasksAsync(GoalId? goalId = null, CancellationToken cancellationToken = default) {
         if (_deps.FileOperationService is null || _deps.PersistenceDirectory is null) {
             return Array.Empty<RuntimeTask>();
         }
         return await _persistActor.RecoverTasksAsync(goalId, cancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task<IReadOnlyList<RuntimeTask>> RecoverTasksCoreAsync(string? goalId, CancellationToken cancellationToken) {
+    internal async Task<IReadOnlyList<RuntimeTask>> RecoverTasksCoreAsync(GoalId? goalId, CancellationToken cancellationToken) {
         var fileOp = _deps.FileOperationService;
         if (fileOp is null || _deps.PersistenceDirectory is not { } persistenceDir) {
             return Array.Empty<RuntimeTask>();

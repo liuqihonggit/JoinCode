@@ -66,7 +66,7 @@ public sealed record AgentSpawnOptions {
     /// <summary>
     /// Goal 绑定标识 — 该 Agent 服务于哪个 Goal
     /// </summary>
-    public string? GoalId { get; init; }
+    public GoalId? GoalId { get; init; }
 
     /// <summary>
     /// Graph 节点绑定标识 — 该 Agent 绑定到 Goal Graph 的哪个节点

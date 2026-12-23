@@ -6,7 +6,7 @@ namespace Core.Scheduling.Runtime;
 internal interface ITaskPersistCommand;
 
 internal sealed record PersistCmd(CancellationToken Ct, TaskCompletionSource Tcs) : ITaskPersistCommand;
-internal sealed record RecoverCmd(string? GoalId, CancellationToken Ct, TaskCompletionSource<IReadOnlyList<RuntimeTask>> Tcs) : ITaskPersistCommand;
+internal sealed record RecoverCmd(GoalId? GoalId, CancellationToken Ct, TaskCompletionSource<IReadOnlyList<RuntimeTask>> Tcs) : ITaskPersistCommand;
 
 /// <summary>
 /// TaskRuntime 持久化 Actor — 序列化 Persist/Recover 文件 I/O，消除 AsyncLock 锁内长 await。
@@ -35,7 +35,7 @@ internal sealed class TaskPersistActor : ActorBase<ITaskPersistCommand, Unit> {
     }
 
     /// <summary>从持久化存储恢复任务列表</summary>
-    public async Task<IReadOnlyList<RuntimeTask>> RecoverTasksAsync(string? goalId, CancellationToken ct) {
+    public async Task<IReadOnlyList<RuntimeTask>> RecoverTasksAsync(GoalId? goalId, CancellationToken ct) {
         var tcs = TcsFactory.Create<IReadOnlyList<RuntimeTask>>();
         Tell(new RecoverCmd(goalId, ct, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);

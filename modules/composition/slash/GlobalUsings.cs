@@ -10,6 +10,7 @@ global using Core.Agents;
 global using Core.Agents.Meeting;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Configuration.Providers;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.LLM;
 global using JoinCode.Abstractions.Models.Agent;

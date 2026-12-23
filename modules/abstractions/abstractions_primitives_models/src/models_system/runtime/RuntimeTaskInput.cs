@@ -7,7 +7,7 @@ public sealed record RuntimeTaskInput {
     /// <summary>获取或设置任务优先级。</summary>
     public RuntimeTaskPriority Priority { get; init; } = RuntimeTaskPriority.Later;
     /// <summary>获取或设置目标 ID。</summary>
-    public string? GoalId { get; init; }
+    public GoalId? GoalId { get; init; }
     /// <summary>获取或设置代理 ID。</summary>
     public string? AgentId { get; init; }
     /// <summary>获取或设置依赖任务 ID 列表。</summary>

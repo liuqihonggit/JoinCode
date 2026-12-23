@@ -92,7 +92,7 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
             pendingTasks.Add(_taskRuntime.CreateTaskAsync(new RuntimeTaskInput {
                 Description = todoInput.Content,
                 Priority = MapPriority(todoPriority),
-                GoalId = todoInput.ParentId,
+                GoalId = GoalId.From(todoInput.ParentId),
                 IsLightweight = true,
                 IsDurable = false
             }, cancellationToken));

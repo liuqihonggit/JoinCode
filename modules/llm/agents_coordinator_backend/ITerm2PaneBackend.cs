@@ -6,7 +6,7 @@ namespace Core.Agents.Coordinator;
 public sealed partial class ITerm2PaneBackend : ServiceEntity, JoinCode.Abstractions.Interfaces.IPaneBackend {
     private readonly ILogger<ITerm2PaneBackend>? _logger;
     private readonly IProcessService _processService;
-    private readonly Dictionary<string, string> _paneSessions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PaneId> _paneSessions = new(StringComparer.Ordinal);
     private int _paneCounter;
 
     /// <summary>后端类型标识，固定为 iTerm2</summary>
@@ -38,7 +38,7 @@ public sealed partial class ITerm2PaneBackend : ServiceEntity, JoinCode.Abstract
     /// <returns>面板创建结果，包含面板 ID 与后端类型</returns>
     public async Task<JoinCode.Abstractions.Interfaces.CreatePaneResult> CreateTeammatePaneAsync(
         string teammateId, string command, CancellationToken cancellationToken = default) {
-        var paneId = $"iterm2-{Interlocked.Increment(ref _paneCounter)}";
+        var paneId = PaneId.From($"iterm2-{Interlocked.Increment(ref _paneCounter)}");
         _paneSessions[teammateId] = paneId;
 
         try {
@@ -67,11 +67,11 @@ public sealed partial class ITerm2PaneBackend : ServiceEntity, JoinCode.Abstract
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="command">要发送的命令文本</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task SendCommandToPaneAsync(string paneId, string command, CancellationToken cancellationToken = default) {
+    public async Task SendCommandToPaneAsync(PaneId paneId, string command, CancellationToken cancellationToken = default) {
         try {
             await _processService.ExecuteAsync(new ProcessOptions {
                 FileName = "it2",
-                ArgumentList = new[] { "send-text", "--no-newline", command, "--pane", paneId },
+                ArgumentList = new[] { "send-text", "--no-newline", command, "--pane", paneId.Value },
                 TimeoutMs = 5000,
                 RedirectStandardOutput = false,
                 RedirectStandardError = false
@@ -87,7 +87,7 @@ public sealed partial class ITerm2PaneBackend : ServiceEntity, JoinCode.Abstract
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="colorHex">十六进制颜色值</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public Task SetPaneBorderColorAsync(string paneId, string colorHex, CancellationToken cancellationToken = default) {
+    public Task SetPaneBorderColorAsync(PaneId paneId, string colorHex, CancellationToken cancellationToken = default) {
         _logger?.LogDebug("iTerm2 pane border color not directly supported for pane {PaneId}", paneId);
         return Task.CompletedTask;
     }
@@ -98,11 +98,11 @@ public sealed partial class ITerm2PaneBackend : ServiceEntity, JoinCode.Abstract
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="title">面板标题文本</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task SetPaneTitleAsync(string paneId, string title, CancellationToken cancellationToken = default) {
+    public async Task SetPaneTitleAsync(PaneId paneId, string title, CancellationToken cancellationToken = default) {
         try {
             await _processService.ExecuteAsync(new ProcessOptions {
                 FileName = "it2",
-                ArgumentList = new[] { "set-title", title, "--pane", paneId },
+                ArgumentList = new[] { "set-title", title, "--pane", paneId.Value },
                 TimeoutMs = 5000,
                 RedirectStandardOutput = false,
                 RedirectStandardError = false
@@ -117,11 +117,11 @@ public sealed partial class ITerm2PaneBackend : ServiceEntity, JoinCode.Abstract
     /// </summary>
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task KillPaneAsync(string paneId, CancellationToken cancellationToken = default) {
+    public async Task KillPaneAsync(PaneId paneId, CancellationToken cancellationToken = default) {
         try {
             await _processService.ExecuteAsync(new ProcessOptions {
                 FileName = "it2",
-                ArgumentList = new[] { "close-pane", "--pane", paneId },
+                ArgumentList = new[] { "close-pane", "--pane", paneId.Value },
                 TimeoutMs = 5000,
                 RedirectStandardOutput = false,
                 RedirectStandardError = false

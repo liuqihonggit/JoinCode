@@ -174,9 +174,9 @@ public sealed partial class GoalEngine {
 
     private readonly record struct GoalRoundOutput(string Text, int TokensUsed, string? AgentId = null);
 
-    private string GenerateGoalId() {
+    private GoalId GenerateGoalId() {
         var counter = Interlocked.Increment(ref _run.GoalCounter);
-        return $"goal_{counter:D4}_{_deps.Clock.GetUtcNow():yyyyMMddHHmmss}";
+        return GoalId.From($"goal_{counter:D4}_{_deps.Clock.GetUtcNow():yyyyMMddHHmmss}");
     }
 
     private ValueTask OnHeartbeatAsync(CancellationToken cancellationToken) {
@@ -295,7 +295,7 @@ public sealed partial class GoalEngine {
         }
     }
 
-    private async Task RegisterMainAgentAsync(string goalId, string objective, int? tokenBudget) {
+    private async Task RegisterMainAgentAsync(GoalId goalId, string objective, int? tokenBudget) {
         var mainAgents = Core.Agents.Coordinator.AgentBase.GetMainAgents();
         if (mainAgents.Count > 0) {
             _deps.Logger?.LogInformation("[GoalEngine] mainAgent 已存在: {AgentId}, 跳过注册", mainAgents[0].Id);
@@ -479,7 +479,7 @@ public sealed partial class GoalEngine {
 
     private sealed class RehydrateCmd : GoalEngineCommand {
         internal CancellationToken CancellationToken { get; init; }
-        internal string? GoalId { get; init; }
+        internal GoalId? GoalId { get; init; }
     }
 
     private sealed class MarkCompletedCmd : GoalEngineCommand {

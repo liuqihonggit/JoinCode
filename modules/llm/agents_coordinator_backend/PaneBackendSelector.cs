@@ -42,7 +42,7 @@ public sealed partial class PaneBackendSelector : ServiceEntity, JoinCode.Abstra
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="command">要发送的命令文本</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public Task SendCommandToPaneAsync(string paneId, string command, CancellationToken cancellationToken = default)
+    public Task SendCommandToPaneAsync(PaneId paneId, string command, CancellationToken cancellationToken = default)
         => _backend.SendCommandToPaneAsync(paneId, command, cancellationToken);
 
     /// <summary>
@@ -51,7 +51,7 @@ public sealed partial class PaneBackendSelector : ServiceEntity, JoinCode.Abstra
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="colorHex">十六进制颜色值</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public Task SetPaneBorderColorAsync(string paneId, string colorHex, CancellationToken cancellationToken = default)
+    public Task SetPaneBorderColorAsync(PaneId paneId, string colorHex, CancellationToken cancellationToken = default)
         => _backend.SetPaneBorderColorAsync(paneId, colorHex, cancellationToken);
 
     /// <summary>
@@ -60,7 +60,7 @@ public sealed partial class PaneBackendSelector : ServiceEntity, JoinCode.Abstra
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="title">面板标题文本</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public Task SetPaneTitleAsync(string paneId, string title, CancellationToken cancellationToken = default)
+    public Task SetPaneTitleAsync(PaneId paneId, string title, CancellationToken cancellationToken = default)
         => _backend.SetPaneTitleAsync(paneId, title, cancellationToken);
 
     /// <summary>
@@ -68,7 +68,7 @@ public sealed partial class PaneBackendSelector : ServiceEntity, JoinCode.Abstra
     /// </summary>
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public Task KillPaneAsync(string paneId, CancellationToken cancellationToken = default)
+    public Task KillPaneAsync(PaneId paneId, CancellationToken cancellationToken = default)
         => _backend.KillPaneAsync(paneId, cancellationToken);
 
     /// <summary>

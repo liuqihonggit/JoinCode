@@ -27,7 +27,7 @@ public sealed record AgentCreateContext {
     public string? Instruction { get; init; }
 
     /// <summary>目标 ID。</summary>
-    public string? GoalId { get; init; }
+    public GoalId? GoalId { get; init; }
 
     /// <summary>图节点 ID。</summary>
     public string? GraphNodeId { get; init; }

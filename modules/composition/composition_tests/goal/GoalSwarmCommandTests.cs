@@ -11,7 +11,7 @@ public sealed class GoalSwarmCommandTests {
         engine
             .Setup(e => e.StartSwarmAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
             .ReturnsAsync(new GoalState {
-                GoalId = "goal-swarm-1",
+                GoalId = GoalId.From("goal-swarm-1"),
                 Objective = "完成认证重构",
                 Verification = "全部测试通过",
                 Mode = GoalMode.Swarm,

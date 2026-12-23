@@ -17,7 +17,7 @@ public enum BackendType {
 /// </summary>
 public sealed record CreatePaneResult {
     /// <summary>获取面板 ID。</summary>
-    public required string PaneId { get; init; }
+    public required PaneId PaneId { get; init; }
     /// <summary>获取后端类型。</summary>
     public required BackendType BackendType { get; init; }
 }
@@ -33,16 +33,16 @@ public interface IPaneBackend {
     Task<CreatePaneResult> CreateTeammatePaneAsync(string teammateId, string command, CancellationToken cancellationToken = default);
 
     /// <summary>异步向指定面板发送命令。</summary>
-    Task SendCommandToPaneAsync(string paneId, string command, CancellationToken cancellationToken = default);
+    Task SendCommandToPaneAsync(PaneId paneId, string command, CancellationToken cancellationToken = default);
 
     /// <summary>异步设置面板边框颜色。</summary>
-    Task SetPaneBorderColorAsync(string paneId, string colorHex, CancellationToken cancellationToken = default);
+    Task SetPaneBorderColorAsync(PaneId paneId, string colorHex, CancellationToken cancellationToken = default);
 
     /// <summary>异步设置面板标题。</summary>
-    Task SetPaneTitleAsync(string paneId, string title, CancellationToken cancellationToken = default);
+    Task SetPaneTitleAsync(PaneId paneId, string title, CancellationToken cancellationToken = default);
 
     /// <summary>异步终止指定面板。</summary>
-    Task KillPaneAsync(string paneId, CancellationToken cancellationToken = default);
+    Task KillPaneAsync(PaneId paneId, CancellationToken cancellationToken = default);
 
     /// <summary>异步重新平衡所有面板布局。</summary>
     Task RebalancePanesAsync(CancellationToken cancellationToken = default);

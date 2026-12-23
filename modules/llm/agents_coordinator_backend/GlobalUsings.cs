@@ -2,6 +2,7 @@ global using Core.Utils;
 global using Infrastructure.Subprocess;
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Entity;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Utils;
 global using Microsoft.Extensions.Logging;

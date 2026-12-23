@@ -29,7 +29,7 @@ public interface ITaskRuntime {
     Task PersistAsync(CancellationToken cancellationToken = default);
 
     /// <summary>异步恢复任务,可按目标标识过滤。</summary>
-    Task<IReadOnlyList<RuntimeTask>> RecoverTasksAsync(string? goalId = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<RuntimeTask>> RecoverTasksAsync(GoalId? goalId = null, CancellationToken cancellationToken = default);
 
     /// <summary>清空所有任务。</summary>
     void Clear();

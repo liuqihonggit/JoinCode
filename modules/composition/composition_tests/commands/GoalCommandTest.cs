@@ -18,7 +18,7 @@ public sealed class GoalCommandTest {
         string objective = "优化启动性能",
         GoalStatus status = GoalStatus.Pursuing,
         string verification = "") => new() {
-        GoalId = id,
+        GoalId = GoalId.From(id),
         Objective = objective,
         Verification = verification,
         Status = status,
@@ -38,7 +38,7 @@ public sealed class GoalCommandTest {
         engine.Setup(e => e.PauseAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         engine.Setup(e => e.ResumeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         engine.Setup(e => e.ClearAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        engine.Setup(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<string?>())).Returns(Task.CompletedTask);
+        engine.Setup(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<GoalId?>())).Returns(Task.CompletedTask);
         return engine;
     }
 
@@ -87,7 +87,7 @@ public sealed class GoalCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        engine.Verify(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Once,
+        engine.Verify(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<GoalId?>()), Times.Once,
             "空参应先尝试从持久化恢复目标");
         engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Never,
             "空参无活跃目标时不得偷偷启动 GoalSpec 收集或空目标");
@@ -208,7 +208,7 @@ public sealed class GoalCommandTest {
         GoalState? state = null;
         var engine = new Mock<IGoalEngine>();
         engine.Setup(e => e.CurrentState).Returns(() => state);
-        engine.Setup(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+        engine.Setup(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<GoalId?>()))
             .Callback(() => state = Goal(status: GoalStatus.Paused))
             .Returns(Task.CompletedTask);
         engine.Setup(e => e.ResumeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
@@ -217,7 +217,7 @@ public sealed class GoalCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        engine.Verify(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Once,
+        engine.Verify(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<GoalId?>()), Times.Once,
             "无当前目标时 resume 应先恢复持久化状态");
         engine.Verify(e => e.ResumeAsync(It.IsAny<CancellationToken>()), Times.Once, "resume 应恢复目标");
         output.Should().Contain("◎ /goal 已恢复");
@@ -474,7 +474,7 @@ public sealed class GoalCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        engine.Verify(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Once,
+        engine.Verify(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<GoalId?>()), Times.Once,
             "单例 GoalEngine 是唯一真相源，空参先恢复自身持久化状态");
         output.Should().Contain("当前没有活跃目标");
         registry.Verify(r => r.RehydrateAllAsync(It.IsAny<CancellationToken>()), Times.Never,

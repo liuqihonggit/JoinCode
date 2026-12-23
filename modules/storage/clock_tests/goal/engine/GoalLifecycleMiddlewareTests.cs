@@ -4,7 +4,7 @@ public sealed class GoalLifecycleMiddlewareTests {
     private static GoalLifecycleContext CreateContext(GoalOperation operation, GoalState? state = null, IToolPermissionManager? permissionManager = null, string? reason = null) {
         return new GoalLifecycleContext {
             Operation = operation,
-            State = state ?? new GoalState { GoalId = "g1", Objective = "test", Status = GoalStatus.Pursuing },
+            State = state ?? new GoalState { GoalId = GoalId.From("g1"), Objective = "test", Status = GoalStatus.Pursuing },
             ChatHistory = new MessageList(),
             Heartbeat = new Mock<IGoalHeartbeat>().Object,
             PermissionManager = permissionManager,
@@ -202,7 +202,7 @@ public sealed class GoalLifecycleMiddlewareTests {
         var clock = new Mock<IClockService>();
         clock.Setup(x => x.GetUtcNow()).Returns(DateTime.UtcNow);
         await using var middleware = new GoalStateTransitionMiddleware(clock.Object);
-        var state = new GoalState { GoalId = "g1", Objective = "test", Status = initialStatus };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test", Status = initialStatus };
         var ctx = CreateContext(operation, state: state);
 
         await middleware.InvokeAsync(ctx, Next, CancellationToken.None).ConfigureAwait(true);
@@ -217,7 +217,7 @@ public sealed class GoalLifecycleMiddlewareTests {
         var now = DateTime.UtcNow;
         clock.Setup(x => x.GetUtcNow()).Returns(now);
         await using var middleware = new GoalStateTransitionMiddleware(clock.Object);
-        var state = new GoalState { GoalId = "g1", Objective = "test", Status = GoalStatus.Pursuing };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test", Status = GoalStatus.Pursuing };
         var ctx = CreateContext(GoalOperation.Pause, state: state);
 
         await middleware.InvokeAsync(ctx, Next, CancellationToken.None).ConfigureAwait(true);
@@ -229,7 +229,7 @@ public sealed class GoalLifecycleMiddlewareTests {
     public async Task GoalStateTransitionMiddleware_Resume_ClearsPausedAt() {
         var clock = new Mock<IClockService>();
         await using var middleware = new GoalStateTransitionMiddleware(clock.Object);
-        var state = new GoalState { GoalId = "g1", Objective = "test", Status = GoalStatus.Paused, PausedAt = DateTime.UtcNow };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test", Status = GoalStatus.Paused, PausedAt = DateTime.UtcNow };
         var ctx = CreateContext(GoalOperation.Resume, state: state);
 
         await middleware.InvokeAsync(ctx, Next, CancellationToken.None).ConfigureAwait(true);
@@ -243,7 +243,7 @@ public sealed class GoalLifecycleMiddlewareTests {
         var now = DateTime.UtcNow;
         clock.Setup(x => x.GetUtcNow()).Returns(now);
         await using var middleware = new GoalStateTransitionMiddleware(clock.Object);
-        var state = new GoalState { GoalId = "g1", Objective = "test", Status = GoalStatus.Pursuing };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test", Status = GoalStatus.Pursuing };
         var ctx = CreateContext(GoalOperation.MarkCompleted, state: state, reason: "done");
 
         await middleware.InvokeAsync(ctx, Next, CancellationToken.None).ConfigureAwait(true);
@@ -260,7 +260,7 @@ public sealed class GoalLifecycleMiddlewareTests {
         var now = DateTime.UtcNow;
         clock.Setup(x => x.GetUtcNow()).Returns(now);
         await using var middleware = new GoalStateTransitionMiddleware(clock.Object);
-        var state = new GoalState { GoalId = "g1", Objective = "test", Status = GoalStatus.Pursuing };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test", Status = GoalStatus.Pursuing };
         var ctx = CreateContext(GoalOperation.MarkUnmet, state: state, reason: "not done");
 
         await middleware.InvokeAsync(ctx, Next, CancellationToken.None).ConfigureAwait(true);
@@ -276,7 +276,7 @@ public sealed class GoalLifecycleMiddlewareTests {
         var clock = new Mock<IClockService>();
         clock.Setup(x => x.GetUtcNow()).Returns(DateTime.UtcNow);
         await using var middleware = new GoalStateTransitionMiddleware(clock.Object);
-        var state = new GoalState { GoalId = "g1", Objective = "test", Status = GoalStatus.Pursuing };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test", Status = GoalStatus.Pursuing };
         var ctx = CreateContext(GoalOperation.MarkCompleted, state: state);
 
         await middleware.InvokeAsync(ctx, Next, CancellationToken.None).ConfigureAwait(true);
@@ -300,7 +300,7 @@ public sealed class GoalLifecycleMiddlewareTests {
     [InlineData(GoalOperation.MarkUnmet, GoalStatus.Paused, false)]
     public async Task GoalStateValidationMiddleware_ValidatesOperations(GoalOperation operation, GoalStatus status, bool expectedValid, string? goalId = null) {
         await using var middleware = new GoalStateValidationMiddleware();
-        var state = new GoalState { GoalId = goalId ?? string.Empty, Objective = "test", Status = status };
+        var state = new GoalState { GoalId = GoalId.From(goalId), Objective = "test", Status = status };
         var ctx = CreateContext(operation, state: state);
 
         await middleware.InvokeAsync(ctx, (c, ct) => Task.CompletedTask, CancellationToken.None).ConfigureAwait(true);

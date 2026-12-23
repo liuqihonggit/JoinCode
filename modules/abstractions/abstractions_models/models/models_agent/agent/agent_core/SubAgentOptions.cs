@@ -55,7 +55,7 @@ public sealed class SubAgentOptions {
     /// <summary>获取努力级别。</summary>
     public string? Effort { get; init; }
     /// <summary>获取目标标识。</summary>
-    public string? GoalId { get; init; }
+    public GoalId? GoalId { get; init; }
     /// <summary>获取图节点标识。</summary>
     public string? GraphNodeId { get; init; }
     /// <summary>获取 Token 预算。</summary>

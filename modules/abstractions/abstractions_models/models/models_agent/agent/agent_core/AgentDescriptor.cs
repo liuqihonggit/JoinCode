@@ -53,7 +53,7 @@ public sealed class AgentDescriptor {
     /// <summary>
     /// 所属 GoalId — 该 Agent 服务于哪个 Goal
     /// </summary>
-    public string? GoalId { get; init; }
+    public GoalId? GoalId { get; init; }
 
     /// <summary>
     /// 所属 Graph 节点 Id — 该 Agent 绑定到 Graph 的哪个节点

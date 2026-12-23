@@ -48,7 +48,7 @@ internal sealed class SecretaryRegistry {
             DisplayName = "秘书",
             SystemPrompt = secretarySystemPrompt,
             SubagentName = $"secretary-{ownerId}",
-            GoalId = ownerId,
+            GoalId = GoalId.From(ownerId),
         };
 
         var secretary = await _spawnFunc("等待队长指令", secretaryOptions, cancellationToken).ConfigureAwait(false);

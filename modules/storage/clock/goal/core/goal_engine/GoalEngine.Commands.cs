@@ -257,7 +257,7 @@ public sealed partial class GoalEngine {
         var ctx = new GoalLifecycleContext {
             Operation = GoalOperation.Pause,
             CancellationToken = cancellationToken,
-            State = _run.State ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Paused },
+            State = _run.State ?? new GoalState { GoalId = GoalId.Empty, Objective = string.Empty, Status = GoalStatus.Paused },
             ChatHistory = _run.ChatHistory,
             Heartbeat = _deps.Heartbeat,
             PermissionManager = _deps.PermissionManager,
@@ -313,7 +313,7 @@ public sealed partial class GoalEngine {
         var ctx = new GoalLifecycleContext {
             Operation = GoalOperation.Resume,
             CancellationToken = cancellationToken,
-            State = _run.State ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Pursuing },
+            State = _run.State ?? new GoalState { GoalId = GoalId.Empty, Objective = string.Empty, Status = GoalStatus.Pursuing },
             ChatHistory = _run.ChatHistory,
             Heartbeat = _deps.Heartbeat,
             PermissionManager = _deps.PermissionManager,
@@ -367,7 +367,7 @@ public sealed partial class GoalEngine {
         var ctx = new GoalLifecycleContext {
             Operation = GoalOperation.Clear,
             CancellationToken = cancellationToken,
-            State = _run.State ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Unmet },
+            State = _run.State ?? new GoalState { GoalId = GoalId.Empty, Objective = string.Empty, Status = GoalStatus.Unmet },
             ChatHistory = _run.ChatHistory,
             Heartbeat = _deps.Heartbeat,
             PermissionManager = _deps.PermissionManager,
@@ -431,18 +431,18 @@ public sealed partial class GoalEngine {
     /// 从持久化存储恢复活跃目标状态 — 进程重启后调用以恢复未完成的目标。
     /// 指定 goalId 时恢复该特定目标；未指定时恢复第一个活跃目标（单 goal 场景）。
     /// </summary>
-    public async Task RehydrateAsync(CancellationToken cancellationToken = default, string? goalId = null) {
+    public async Task RehydrateAsync(CancellationToken cancellationToken = default, GoalId? goalId = null) {
         var cmd = new RehydrateCmd { CancellationToken = cancellationToken, GoalId = goalId };
         await _commandChannel.Writer.WriteAsync(cmd, cancellationToken).ConfigureAwait(false);
         await cmd.Reply.Task.ConfigureAwait(false);
     }
 
-    private async Task RehydrateCoreAsync(CancellationToken cancellationToken, string? goalId) {
+    private async Task RehydrateCoreAsync(CancellationToken cancellationToken, GoalId? goalId) {
         if (_deps.StateStore is null || _run.SessionId is null) return;
         try {
             GoalState? target;
             if (goalId is not null) {
-                target = await _deps.StateStore.LoadAsync(_run.SessionId, goalId, cancellationToken).ConfigureAwait(false);
+                target = await _deps.StateStore.LoadAsync(_run.SessionId, goalId.Value, cancellationToken).ConfigureAwait(false);
             } else {
                 var activeGoals = await _deps.StateStore.GetActiveGoalsAsync(_run.SessionId, cancellationToken).ConfigureAwait(false);
                 target = activeGoals.Count > 0 ? activeGoals[0] : null;
@@ -494,7 +494,7 @@ public sealed partial class GoalEngine {
             Operation = GoalOperation.MarkCompleted,
             Reason = reason,
             CancellationToken = cancellationToken,
-            State = _run.State ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Achieved },
+            State = _run.State ?? new GoalState { GoalId = GoalId.Empty, Objective = string.Empty, Status = GoalStatus.Achieved },
             ChatHistory = _run.ChatHistory,
             Heartbeat = _deps.Heartbeat,
             PermissionManager = _deps.PermissionManager,
@@ -568,7 +568,7 @@ public sealed partial class GoalEngine {
             Operation = GoalOperation.MarkUnmet,
             Reason = reason,
             CancellationToken = cancellationToken,
-            State = _run.State ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Unmet },
+            State = _run.State ?? new GoalState { GoalId = GoalId.Empty, Objective = string.Empty, Status = GoalStatus.Unmet },
             ChatHistory = _run.ChatHistory,
             Heartbeat = _deps.Heartbeat,
             PermissionManager = _deps.PermissionManager,

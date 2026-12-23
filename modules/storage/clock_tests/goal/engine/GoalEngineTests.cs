@@ -183,7 +183,7 @@ public sealed class GoalEngineTests {
 
             Assert.NotNull(state);
             Assert.Equal("实现用户注册功能", state.Objective);
-            Assert.NotEmpty(state.GoalId);
+            Assert.False(state.GoalId.IsEmpty);
             Assert.Empty(state.Constraints);
             Assert.Null(state.TokenBudget);
         } finally {

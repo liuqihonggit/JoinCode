@@ -44,7 +44,7 @@ public sealed class GoalRehydrateTests {
         var store = CreateStore();
         try {
             var state = new GoalState {
-                GoalId = "goal-test-001",
+                GoalId = GoalId.From("goal-test-001"),
                 Objective = "实现用户注册功能",
                 Status = GoalStatus.Pursuing,
                 SessionId = SessionId,
@@ -60,10 +60,10 @@ public sealed class GoalRehydrateTests {
 
             await store.SaveAsync(state, CancellationToken.None);
 
-            var loaded = await store.LoadAsync(SessionId, "goal-test-001", CancellationToken.None);
+            var loaded = await store.LoadAsync(SessionId, GoalId.From("goal-test-001"), CancellationToken.None);
 
             loaded.Should().NotBeNull();
-            loaded!.GoalId.Should().Be("goal-test-001");
+            loaded!.GoalId.Value.Should().Be("goal-test-001");
             loaded.Objective.Should().Be("实现用户注册功能");
             loaded.Status.Should().Be(GoalStatus.Pursuing);
             loaded.SessionId.Should().Be(SessionId);
@@ -80,15 +80,15 @@ public sealed class GoalRehydrateTests {
     public async Task GoalStateStore_GetActiveGoals_FiltersCompleted() {
         var store = CreateStore();
         try {
-            await store.SaveAsync(new GoalState { GoalId = "g1", Objective = "活跃目标", Status = GoalStatus.Pursuing, SessionId = SessionId }, CancellationToken.None);
-            await store.SaveAsync(new GoalState { GoalId = "g2", Objective = "暂停目标", Status = GoalStatus.Paused, SessionId = SessionId }, CancellationToken.None);
-            await store.SaveAsync(new GoalState { GoalId = "g3", Objective = "已完成目标", Status = GoalStatus.Achieved, SessionId = SessionId }, CancellationToken.None);
-            await store.SaveAsync(new GoalState { GoalId = "g4", Objective = "未完成目标", Status = GoalStatus.Unmet, SessionId = SessionId }, CancellationToken.None);
+            await store.SaveAsync(new GoalState { GoalId = GoalId.From("g1"), Objective = "活跃目标", Status = GoalStatus.Pursuing, SessionId = SessionId }, CancellationToken.None);
+            await store.SaveAsync(new GoalState { GoalId = GoalId.From("g2"), Objective = "暂停目标", Status = GoalStatus.Paused, SessionId = SessionId }, CancellationToken.None);
+            await store.SaveAsync(new GoalState { GoalId = GoalId.From("g3"), Objective = "已完成目标", Status = GoalStatus.Achieved, SessionId = SessionId }, CancellationToken.None);
+            await store.SaveAsync(new GoalState { GoalId = GoalId.From("g4"), Objective = "未完成目标", Status = GoalStatus.Unmet, SessionId = SessionId }, CancellationToken.None);
 
             var active = await store.GetActiveGoalsAsync(SessionId, CancellationToken.None);
 
             active.Should().HaveCount(2);
-            active.Select(s => s.GoalId).Should().BeEquivalentTo(["g1", "g2"]);
+            active.Select(s => s.GoalId.Value).Should().BeEquivalentTo(["g1", "g2"]);
         } finally {
             Cleanup();
         }
@@ -98,14 +98,14 @@ public sealed class GoalRehydrateTests {
     public async Task GoalStateStore_SessionIsolation_DifferentSessionsDoNotMix() {
         var store = CreateStore();
         try {
-            await store.SaveAsync(new GoalState { GoalId = "g-a", Objective = "会话A目标", Status = GoalStatus.Pursuing, SessionId = "session-a" }, CancellationToken.None);
-            await store.SaveAsync(new GoalState { GoalId = "g-b", Objective = "会话B目标", Status = GoalStatus.Pursuing, SessionId = "session-b" }, CancellationToken.None);
+            await store.SaveAsync(new GoalState { GoalId = GoalId.From("g-a"), Objective = "会话A目标", Status = GoalStatus.Pursuing, SessionId = "session-a" }, CancellationToken.None);
+            await store.SaveAsync(new GoalState { GoalId = GoalId.From("g-b"), Objective = "会话B目标", Status = GoalStatus.Pursuing, SessionId = "session-b" }, CancellationToken.None);
 
             var activeA = await store.GetActiveGoalsAsync("session-a", CancellationToken.None);
             var activeB = await store.GetActiveGoalsAsync("session-b", CancellationToken.None);
 
-            activeA.Should().ContainSingle().Which.GoalId.Should().Be("g-a");
-            activeB.Should().ContainSingle().Which.GoalId.Should().Be("g-b");
+            activeA.Should().ContainSingle().Which.GoalId.Value.Should().Be("g-a");
+            activeB.Should().ContainSingle().Which.GoalId.Value.Should().Be("g-b");
         } finally {
             Cleanup();
         }
@@ -116,7 +116,7 @@ public sealed class GoalRehydrateTests {
         var store = CreateStore();
         try {
             var originalState = new GoalState {
-                GoalId = "goal-rehydrate-001",
+                GoalId = GoalId.From("goal-rehydrate-001"),
                 Objective = "重构认证模块",
                 Status = GoalStatus.Pursuing,
                 SessionId = SessionId,
@@ -136,7 +136,7 @@ public sealed class GoalRehydrateTests {
             await engine.RehydrateAsync(CancellationToken.None);
 
             engine.CurrentState.Should().NotBeNull();
-            engine.CurrentState!.GoalId.Should().Be("goal-rehydrate-001");
+            engine.CurrentState!.GoalId.Value.Should().Be("goal-rehydrate-001");
             engine.CurrentState.Objective.Should().Be("重构认证模块");
             engine.CurrentState.Status.Should().Be(GoalStatus.Pursuing);
             engine.CurrentState.Constraints.Should().ContainSingle().Which.Should().Be("保持向后兼容");
@@ -173,12 +173,12 @@ public sealed class GoalRehydrateTests {
     public async Task GoalStateStore_Delete_RemovesState() {
         var store = CreateStore();
         try {
-            await store.SaveAsync(new GoalState { GoalId = "g-del", Objective = "待删除", Status = GoalStatus.Pursuing, SessionId = SessionId }, CancellationToken.None);
-            (await store.LoadAsync(SessionId, "g-del", CancellationToken.None)).Should().NotBeNull();
+            await store.SaveAsync(new GoalState { GoalId = GoalId.From("g-del"), Objective = "待删除", Status = GoalStatus.Pursuing, SessionId = SessionId }, CancellationToken.None);
+            (await store.LoadAsync(SessionId, GoalId.From("g-del"), CancellationToken.None)).Should().NotBeNull();
 
-            await store.DeleteAsync(SessionId, "g-del", CancellationToken.None);
+            await store.DeleteAsync(SessionId, GoalId.From("g-del"), CancellationToken.None);
 
-            (await store.LoadAsync(SessionId, "g-del", CancellationToken.None)).Should().BeNull();
+            (await store.LoadAsync(SessionId, GoalId.From("g-del"), CancellationToken.None)).Should().BeNull();
         } finally {
             Cleanup();
         }

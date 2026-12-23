@@ -20,6 +20,7 @@ global using JoinCode.Abstractions.Configuration.Providers;
 global using JoinCode.Abstractions.Configuration.Settings;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Exceptions;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Insights;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Interfaces.Cache;

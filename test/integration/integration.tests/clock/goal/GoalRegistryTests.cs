@@ -30,7 +30,7 @@ public sealed class GoalRegistryTests : IDisposable {
     /// <summary>
     /// 预存一个活跃 GoalState 到持久化存储。
     /// </summary>
-    private async Task<GoalState> SeedGoalAsync(string goalId, string objective) {
+    private async Task<GoalState> SeedGoalAsync(GoalId goalId, string objective) {
         var state = new GoalState {
             GoalId = goalId,
             Objective = objective,
@@ -56,21 +56,21 @@ public sealed class GoalRegistryTests : IDisposable {
 
     [Fact]
     public async Task RehydrateAllAsync_TwoActiveGoals_RestoresBoth() {
-        await SeedGoalAsync("goal-a", "实现功能A");
-        await SeedGoalAsync("goal-b", "实现功能B");
+        await SeedGoalAsync(GoalId.From("goal-a"), "实现功能A");
+        await SeedGoalAsync(GoalId.From("goal-b"), "实现功能B");
 
         var registry = CreateRegistry();
         await registry.RehydrateAllAsync(CancellationToken.None);
 
         var active = await registry.ListActiveGoalsAsync(CancellationToken.None);
         active.Should().HaveCount(2);
-        active.Select(s => s.GoalId).Should().BeEquivalentTo(["goal-a", "goal-b"]);
+        active.Select(s => s.GoalId.Value).Should().BeEquivalentTo(["goal-a", "goal-b"]);
     }
 
     [Fact]
     public async Task RehydrateAllAsync_SetsFirstAsCurrent() {
-        await SeedGoalAsync("goal-first", "第一个目标");
-        await SeedGoalAsync("goal-second", "第二个目标");
+        await SeedGoalAsync(GoalId.From("goal-first"), "第一个目标");
+        await SeedGoalAsync(GoalId.From("goal-second"), "第二个目标");
 
         var registry = CreateRegistry();
         await registry.RehydrateAllAsync(CancellationToken.None);
@@ -81,41 +81,41 @@ public sealed class GoalRegistryTests : IDisposable {
 
     [Fact]
     public async Task SetCurrent_SwitchesActiveGoal() {
-        await SeedGoalAsync("goal-x", "目标X");
-        await SeedGoalAsync("goal-y", "目标Y");
+        await SeedGoalAsync(GoalId.From("goal-x"), "目标X");
+        await SeedGoalAsync(GoalId.From("goal-y"), "目标Y");
 
         var registry = CreateRegistry();
         await registry.RehydrateAllAsync(CancellationToken.None);
 
-        var switched = registry.SetCurrent("goal-y");
+        var switched = registry.SetCurrent(GoalId.From("goal-y"));
         switched.Should().BeTrue();
         registry.CurrentEngine.Should().NotBeNull();
 
-        var engineY = registry.GetEngine("goal-y");
+        var engineY = registry.GetEngine(GoalId.From("goal-y"));
         engineY.Should().NotBeNull();
         engineY!.CurrentState.Should().NotBeNull();
     }
 
     [Fact]
     public async Task SetCurrent_UnknownGoalId_ReturnsFalse() {
-        await SeedGoalAsync("goal-real", "真实目标");
+        await SeedGoalAsync(GoalId.From("goal-real"), "真实目标");
 
         var registry = CreateRegistry();
         await registry.RehydrateAllAsync(CancellationToken.None);
 
-        registry.SetCurrent("goal-nonexistent").Should().BeFalse();
+        registry.SetCurrent(GoalId.From("goal-nonexistent")).Should().BeFalse();
     }
 
     [Fact]
     public async Task GetEngine_ReturnsCorrectInstance() {
-        await SeedGoalAsync("goal-get-1", "目标1");
-        await SeedGoalAsync("goal-get-2", "目标2");
+        await SeedGoalAsync(GoalId.From("goal-get-1"), "目标1");
+        await SeedGoalAsync(GoalId.From("goal-get-2"), "目标2");
 
         var registry = CreateRegistry();
         await registry.RehydrateAllAsync(CancellationToken.None);
 
-        var engine1 = registry.GetEngine("goal-get-1");
-        var engine2 = registry.GetEngine("goal-get-2");
+        var engine1 = registry.GetEngine(GoalId.From("goal-get-1"));
+        var engine2 = registry.GetEngine(GoalId.From("goal-get-2"));
 
         engine1.Should().NotBeNull();
         engine2.Should().NotBeNull();

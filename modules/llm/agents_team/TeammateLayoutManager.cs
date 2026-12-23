@@ -14,7 +14,7 @@ public sealed partial class TeammateLayoutManager : ServiceEntity, JoinCode.Abst
     private readonly ConcurrentDictionary<string, TeammateEntry> _teammates = new(StringComparer.Ordinal);
     private int _colorIndex;
 
-    private record TeammateEntry(string PaneId, string Color);
+    private record TeammateEntry(PaneId PaneId, string Color);
 
     /// <summary>
     /// 当前面板后端类型

@@ -30,7 +30,7 @@ public sealed record AgentProfile {
     public string? Instruction { get; init; }
 
     /// <summary>Goal 标识。</summary>
-    public string? GoalId { get; init; }
+    public GoalId? GoalId { get; init; }
 
     /// <summary>图节点标识。</summary>
     public string? GraphNodeId { get; init; }

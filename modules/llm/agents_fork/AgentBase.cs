@@ -696,7 +696,7 @@ public class AgentBase : Entity, IAgent {
     /// <summary>
     /// 按 GoalId 获取 Agent — 替代 AgentRegistry.GetByGoalId
     /// </summary>
-    public static IReadOnlyList<AgentBase> GetByGoalId(string goalId) {
+    public static IReadOnlyList<AgentBase> GetByGoalId(GoalId goalId) {
         if (GetCurrentScope() is not { } scope) return [];
         return scope.GetAll<AgentBase>().Where(a => a.Descriptor.GoalId == goalId).ToList();
     }

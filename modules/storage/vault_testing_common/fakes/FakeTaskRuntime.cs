@@ -84,7 +84,7 @@ public sealed class FakeTaskRuntime : ITaskRuntime {
     /// <summary>异步恢复任务列表。</summary>
     /// <param name="goalId">目标 ID（可选，为 null 则恢复全部）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    public Task<IReadOnlyList<RuntimeTask>> RecoverTasksAsync(string? goalId = null, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<RuntimeTask>> RecoverTasksAsync(GoalId? goalId = null, CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<RuntimeTask>>(Array.Empty<RuntimeTask>());
 
     /// <summary>清除所有记录。</summary>

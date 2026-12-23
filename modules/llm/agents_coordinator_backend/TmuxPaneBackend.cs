@@ -13,11 +13,11 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
     private readonly ILogger<TmuxPaneBackend>? _logger;
     private readonly IProcessService _processService;
     private readonly AsyncGate _creationGate = new();
-    private readonly HashSet<string> _managedPanes = new(StringComparer.Ordinal);
+    private readonly HashSet<PaneId> _managedPanes = new();
     private readonly string? _swarmSocket;
     private readonly bool _insideTmux;
     private string? _windowTarget;
-    private string? _leaderPaneId;
+    private PaneId? _leaderPaneId;
 
     /// <summary>后端类型标识，固定为 Tmux</summary>
     public JoinCode.Abstractions.Interfaces.BackendType BackendType => JoinCode.Abstractions.Interfaces.BackendType.Tmux;
@@ -66,8 +66,8 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="command">要发送的命令文本</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task SendCommandToPaneAsync(string paneId, string command, CancellationToken cancellationToken = default) {
-        var args = GetTmuxArgs("send-keys", "-t", paneId, command, "Enter");
+    public async Task SendCommandToPaneAsync(PaneId paneId, string command, CancellationToken cancellationToken = default) {
+        var args = GetTmuxArgs("send-keys", "-t", paneId.Value, command, "Enter");
         var result = await RunTmuxAsync(args, cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)
             throw new InvalidOperationException($"Failed to send command to pane {paneId}: {result.Error}");
@@ -79,12 +79,12 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="colorHex">十六进制颜色值，自动转换为 tmux colour256 颜色名</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task SetPaneBorderColorAsync(string paneId, string colorHex, CancellationToken cancellationToken = default) {
+    public async Task SetPaneBorderColorAsync(PaneId paneId, string colorHex, CancellationToken cancellationToken = default) {
         var tmuxColor = HexToTmuxColor(colorHex);
 
-        await RunTmuxAsync(GetTmuxArgs("select-pane", "-t", paneId, "-P", $"fg={tmuxColor}"), cancellationToken).ConfigureAwait(false);
-        await RunTmuxAsync(GetTmuxArgs("set-option", "-p", "-t", paneId, "pane-border-style", $"fg={tmuxColor}"), cancellationToken).ConfigureAwait(false);
-        await RunTmuxAsync(GetTmuxArgs("set-option", "-p", "-t", paneId, "pane-active-border-style", $"fg={tmuxColor}"), cancellationToken).ConfigureAwait(false);
+        await RunTmuxAsync(GetTmuxArgs("select-pane", "-t", paneId.Value, "-P", $"fg={tmuxColor}"), cancellationToken).ConfigureAwait(false);
+        await RunTmuxAsync(GetTmuxArgs("set-option", "-p", "-t", paneId.Value, "pane-border-style", $"fg={tmuxColor}"), cancellationToken).ConfigureAwait(false);
+        await RunTmuxAsync(GetTmuxArgs("set-option", "-p", "-t", paneId.Value, "pane-active-border-style", $"fg={tmuxColor}"), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -93,8 +93,8 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="title">面板标题文本</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task SetPaneTitleAsync(string paneId, string title, CancellationToken cancellationToken = default) {
-        await RunTmuxAsync(GetTmuxArgs("select-pane", "-t", paneId, "-T", title), cancellationToken).ConfigureAwait(false);
+    public async Task SetPaneTitleAsync(PaneId paneId, string title, CancellationToken cancellationToken = default) {
+        await RunTmuxAsync(GetTmuxArgs("select-pane", "-t", paneId.Value, "-T", title), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -102,8 +102,8 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
     /// </summary>
     /// <param name="paneId">目标面板 ID</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task KillPaneAsync(string paneId, CancellationToken cancellationToken = default) {
-        var result = await RunTmuxAsync(GetTmuxArgs("kill-pane", "-t", paneId), cancellationToken).ConfigureAwait(false);
+    public async Task KillPaneAsync(PaneId paneId, CancellationToken cancellationToken = default) {
+        var result = await RunTmuxAsync(GetTmuxArgs("kill-pane", "-t", paneId.Value), cancellationToken).ConfigureAwait(false);
         _managedPanes.Remove(paneId);
 
         if (result.ExitCode != 0)
@@ -115,9 +115,9 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
     /// </summary>
     /// <param name="cancellationToken">取消令牌</param>
     public async Task RebalancePanesAsync(CancellationToken cancellationToken = default) {
-        if (_insideTmux && _leaderPaneId is not null && _windowTarget is not null) {
+        if (_insideTmux && _leaderPaneId is { } leaderPaneId && _windowTarget is not null) {
             await RunTmuxAsync(GetTmuxArgs("select-layout", "-t", _windowTarget, "main-vertical"), cancellationToken).ConfigureAwait(false);
-            await RunTmuxAsync(GetTmuxArgs("resize-pane", "-t", _leaderPaneId, "-x", "30%"), cancellationToken).ConfigureAwait(false);
+            await RunTmuxAsync(GetTmuxArgs("resize-pane", "-t", leaderPaneId.Value, "-x", "30%"), cancellationToken).ConfigureAwait(false);
         } else if (_windowTarget is not null) {
             await RunTmuxAsync(GetSwarmTmuxArgs("select-layout", "-t", _windowTarget, "tiled"), cancellationToken).ConfigureAwait(false);
         }
@@ -126,18 +126,21 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
     private async Task<JoinCode.Abstractions.Interfaces.CreatePaneResult> CreatePaneInsideTmuxAsync(
         string teammateId, string command, CancellationToken cancellationToken) {
         if (_leaderPaneId is null) {
-            _leaderPaneId = Environment.GetEnvironmentVariable("TMUX_PANE");
-            _windowTarget = _leaderPaneId;
+            var tmuxPane = Environment.GetEnvironmentVariable("TMUX_PANE");
+            if (!string.IsNullOrEmpty(tmuxPane)) {
+                _leaderPaneId = PaneId.From(tmuxPane);
+                _windowTarget = tmuxPane;
+            }
         }
 
         var leaderPaneId = _leaderPaneId ?? throw new InvalidOperationException("Leader pane ID not set.");
 
         if (_managedPanes.Count == 0) {
-            var result = await RunTmuxAsync(["split-window", "-t", leaderPaneId, "-h", "-l", "70%", "-P", "-F", "#{pane_id}"], cancellationToken).ConfigureAwait(false);
-            var paneId = result.Output.Trim();
+            var result = await RunTmuxAsync(["split-window", "-t", leaderPaneId.Value, "-h", "-l", "70%", "-P", "-F", "#{pane_id}"], cancellationToken).ConfigureAwait(false);
+            var paneId = PaneId.From(result.Output.Trim());
 
             _managedPanes.Add(paneId);
-            _windowTarget = paneId;
+            _windowTarget = paneId.Value;
 
             await Task.Delay(FeatureFlagCatalog.GetTimeSpan("TmuxPaneBackend.DelayMs"), cancellationToken).ConfigureAwait(false);
             await SendCommandToPaneAsync(paneId, command, cancellationToken).ConfigureAwait(false);
@@ -150,8 +153,8 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
         var targetPane = _managedPanes.ElementAt(targetIndex);
         var splitFlag = splitVertically ? "-v" : "-h";
 
-        var splitResult = await RunTmuxAsync(["split-window", "-t", targetPane, splitFlag, "-P", "-F", "#{pane_id}"], cancellationToken).ConfigureAwait(false);
-        var newPaneId = splitResult.Output.Trim();
+        var splitResult = await RunTmuxAsync(["split-window", "-t", targetPane.Value, splitFlag, "-P", "-F", "#{pane_id}"], cancellationToken).ConfigureAwait(false);
+        var newPaneId = PaneId.From(splitResult.Output.Trim());
 
         _managedPanes.Add(newPaneId);
 
@@ -166,7 +169,7 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
         string teammateId, string command, CancellationToken cancellationToken) {
         if (_managedPanes.Count == 0) {
             var result = await RunTmuxAsync(GetSwarmTmuxArgs("new-session", "-d", "-s", "claude-swarm", "-n", "swarm-view", "-P", "-F", "#{pane_id}"), cancellationToken).ConfigureAwait(false);
-            var paneId = result.Output.Trim();
+            var paneId = PaneId.From(result.Output.Trim());
 
             _managedPanes.Add(paneId);
             _windowTarget = "claude-swarm:swarm-view";
@@ -182,13 +185,13 @@ public sealed partial class TmuxPaneBackend : ServiceEntity, JoinCode.Abstractio
         var targetIndex = (_managedPanes.Count - 1) / 2;
         var targetPane = _managedPanes.ElementAt(targetIndex);
 
-        var splitResult = await RunTmuxAsync(GetSwarmTmuxArgs("split-window", "-t", targetPane, splitFlag, "-P", "-F", "#{pane_id}"), cancellationToken).ConfigureAwait(false);
-        var newPaneId = splitResult.Output.Trim();
+        var splitResult = await RunTmuxAsync(GetSwarmTmuxArgs("split-window", "-t", targetPane.Value, splitFlag, "-P", "-F", "#{pane_id}"), cancellationToken).ConfigureAwait(false);
+        var newPaneId = PaneId.From(splitResult.Output.Trim());
 
         _managedPanes.Add(newPaneId);
 
         await Task.Delay(FeatureFlagCatalog.GetTimeSpan("TmuxPaneBackend.Delay3Ms"), cancellationToken).ConfigureAwait(false);
-        await RunTmuxAsync(GetSwarmTmuxArgs("send-keys", "-t", newPaneId, command, "Enter"), cancellationToken).ConfigureAwait(false);
+        await RunTmuxAsync(GetSwarmTmuxArgs("send-keys", "-t", newPaneId.Value, command, "Enter"), cancellationToken).ConfigureAwait(false);
         await RebalancePanesAsync(cancellationToken).ConfigureAwait(false);
 
         return new JoinCode.Abstractions.Interfaces.CreatePaneResult { PaneId = newPaneId, BackendType = JoinCode.Abstractions.Interfaces.BackendType.Tmux };

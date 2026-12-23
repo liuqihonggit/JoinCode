@@ -77,7 +77,7 @@ public sealed class GoalStateTransitionsTests {
     [InlineData(GoalStatus.Pursuing, GoalOperation.MarkCompleted, GoalStatus.Achieved)]
     [InlineData(GoalStatus.Unmet, GoalOperation.Start, GoalStatus.Pursuing)]
     public void Transit_ShouldUpdateStatus_WhenTransitionAllowed(GoalStatus from, GoalOperation operation, GoalStatus expected) {
-        var state = new GoalState { GoalId = "g1", Objective = "test", Status = from };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test", Status = from };
 
         GoalStateTransitions.Transit(state, operation);
 
@@ -90,7 +90,7 @@ public sealed class GoalStateTransitionsTests {
     [InlineData(GoalStatus.Unmet, GoalOperation.MarkCompleted)]
     [InlineData(GoalStatus.Unmet, GoalOperation.Pause)]
     public void Transit_ShouldThrowAndKeepStatus_WhenTransitionIllegal(GoalStatus from, GoalOperation operation) {
-        var state = new GoalState { GoalId = "g1", Objective = "test", Status = from };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test", Status = from };
         var expectedTarget = GoalStateTransitions.TargetStatus(operation);
 
         var act = () => GoalStateTransitions.Transit(state, operation);

@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Models.Goal;
 /// </summary>
 public sealed class GoalState {
     /// <summary>获取目标标识。</summary>
-    public string GoalId { get; init; } = string.Empty;
+    public GoalId GoalId { get; init; } = JoinCode.Abstractions.Ids.GoalId.Empty;
     /// <summary>获取目标描述。</summary>
     public string Objective { get; init; } = string.Empty;
     /// <summary>获取验证方式/验收标准 — 每轮注入并供独立评估器判定完成。</summary>

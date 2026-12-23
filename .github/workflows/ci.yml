@@ -89,6 +89,9 @@ jobs:
     uses: ./.github/workflows/ci-build.yml
     with:
       docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}
+      # PR 快车道只跑单测/门禁；E2E 与 integration 已迁到 ci-daily-main-verify.yml（每天 04:00 UTC），
+      # 这里不再生成 99MB 的 e2e-exes artifact（无消费方，纯浪费上传与存储）。
+      upload-e2e-exes: 'false'
 
   architecture:
     needs: detect
@@ -104,14 +107,8 @@ jobs:
     with:
       docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}
 
-  integration:
-    needs: [detect, build]
-    uses: ./.github/workflows/ci-integration.yml
-    with:
-      docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}
+  # integration / e2e（含 E2E Mock Server 四片、Sync、MCP+Smoke）已迁到每日主干验证：
+  # 它们依赖 99MB e2e-exes 与 4 分钟级分片，是 push-CI 超 5 分钟的主因。每日 04:00 UTC
+  # 的 ci-daily-main-verify.yml 已调用同两个 workflow，且定时跑不受 PR 保护规则阻塞；
+  # 分支保护 required checks 已同步剔除对应 9 个 context。
 
-  e2e:
-    needs: [detect, build]
-    uses: ./.github/workflows/ci-e2e.yml
-    with:
-      docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}

@@ -1,0 +1,36 @@
+name: CI Main Component Cache Warm
+
+# 为什么需要这个工作流：
+# PR 的组件增量构建（ADR 0187）以「main 上最近一次 component-pkgs 缓存里的哈希清单」为基线。
+# actions/cache 的 PR merge-ref 缓存不能被其他 PR 复用，唯一可被所有 PR restore-key 命中的
+# 是 main 分支自己保存的缓存。而现有 CI 只在 PR 触发，main 缓存只能靠每日 04:00 UTC 的
+# main verify 刷新 —— 一天里任何一次代码合入后，后续 PR 都拿到过期清单 → Resolve 判 full
+# → 每次白付 ~157s 全量编译（PR #1155 实测 build 223s、全 run 8m11s）。
+#
+# 合入即暖一次 main 缓存：每次 push main 只跑 build 复用工作流（增量编译新合入的改动并
+# 保存新 key），不上传任何 artifact；后续 PR 的 restore-key 立刻拿到 ≤1 次合入前的清单，
+# 正常代码 PR 走 incremental（几十秒），非组件改动直接 reuse（0 编译）。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'modules/**'
+      - 'resources/**'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'global.json'
+      - 'nuget.config'
+      - 'build/sln/**'
+      - 'build/component-packages.json'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-main-cache-warm
+  cancel-in-progress: false
+
+jobs:
+  warm:
+    uses: ./.github/workflows/ci-build.yml
+    with:
+      docs_only: 'false'
+      upload-e2e-exes: 'false'

@@ -8,6 +8,11 @@ on:
         type: string
         required: false
         default: 'false'
+      upload-e2e-exes:
+        description: '是否上传 e2e-exes artifact（PR 快车道不跑 E2E/integration 时传 false）'
+        type: string
+        required: false
+        default: 'true'
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -185,7 +190,7 @@ jobs:
           retention-days: 1
 
       - name: Upload E2E Exes
-        if: ${{ inputs.docs_only != 'true' }}
+        if: ${{ inputs.docs_only != 'true' && inputs.upload-e2e-exes != 'false' }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-exes

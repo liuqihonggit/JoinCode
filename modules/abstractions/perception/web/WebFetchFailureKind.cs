@@ -46,3 +46,34 @@ public enum WebFetchFailureKind {
     /// <summary>其他未知失败。</summary>
     Unknown
 }
+
+/// <summary>
+/// 网页抓取失败分类助手 — 统一 HTTP 状态码到 <see cref="WebFetchFailureKind"/> 的映射与可重试判定，
+/// 供抓取供应商父类与本地抓取中间件共用，避免各自维护一份状态码规则。
+/// </summary>
+public static class WebFetchFailureClassifier {
+    /// <summary>
+    /// 将 HTTP 状态码映射为失败分类。
+    /// </summary>
+    /// <param name="statusCode">HTTP 状态码。</param>
+    /// <returns>失败分类。</returns>
+    public static WebFetchFailureKind FromHttpStatus(int statusCode) => statusCode switch {
+        400 => WebFetchFailureKind.InvalidRequest,
+        401 => WebFetchFailureKind.AuthFailed,
+        402 => WebFetchFailureKind.InsufficientBalance,
+        403 => WebFetchFailureKind.PolicyBlocked,
+        404 => WebFetchFailureKind.NotFound,
+        408 => WebFetchFailureKind.Timeout,
+        429 => WebFetchFailureKind.RateLimited,
+        >= 500 => WebFetchFailureKind.Transient,
+        _ => WebFetchFailureKind.Unknown
+    };
+
+    /// <summary>
+    /// 判断失败分类是否可重试（限流、超时、上游临时故障）。
+    /// </summary>
+    /// <param name="kind">失败分类。</param>
+    /// <returns>true 表示可重试。</returns>
+    public static bool IsRetryable(WebFetchFailureKind kind)
+        => kind is WebFetchFailureKind.RateLimited or WebFetchFailureKind.Timeout or WebFetchFailureKind.Transient;
+}

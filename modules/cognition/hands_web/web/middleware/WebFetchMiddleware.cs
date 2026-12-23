@@ -23,10 +23,6 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
     private readonly Func<string, IPAddress[]> _dnsResolver;
 
     /// <inheritdoc />
-
-    /// <inheritdoc />
-
-    /// <inheritdoc />
     public async Task InvokeAsync(WebContext context, MiddlewareDelegate<WebContext> next, CancellationToken ct) {
         WebFetchResult fetchResult;
         try {
@@ -35,7 +31,7 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
             context.Result = new WebFetchResult(false, context.Url,
                 StatusCode: (int)status,
                 ErrorMessage: $"Failed to fetch {context.Url}: HTTP {(int)status} {status}",
-                FailureKind: status == HttpStatusCode.Forbidden ? WebFetchFailureKind.PolicyBlocked : WebFetchFailureKind.Unknown);
+                FailureKind: WebFetchFailureClassifier.FromHttpStatus((int)status));
             return;
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             context.Result = new WebFetchResult(false, context.Url,

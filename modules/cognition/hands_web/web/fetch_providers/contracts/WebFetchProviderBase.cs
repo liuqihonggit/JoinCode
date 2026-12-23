@@ -154,18 +154,8 @@ public abstract class WebFetchProviderBase : IWebFetchProvider, IAsyncDisposable
     /// </summary>
     /// <param name="statusCode">HTTP 状态码。</param>
     /// <returns>失败分类。</returns>
-    protected virtual WebFetchFailureKind ClassifyStatusCode(HttpStatusCode statusCode) => (int)statusCode switch {
-        400 => WebFetchFailureKind.InvalidRequest,
-        401 => WebFetchFailureKind.AuthFailed,
-        402 => WebFetchFailureKind.InsufficientBalance,
-        403 => WebFetchFailureKind.PolicyBlocked,
-        404 => WebFetchFailureKind.NotFound,
-        408 => WebFetchFailureKind.Timeout,
-        429 => WebFetchFailureKind.RateLimited,
-        >= 500 => WebFetchFailureKind.Transient,
-        >= 400 => WebFetchFailureKind.Unknown,
-        _ => WebFetchFailureKind.Unknown
-    };
+    protected virtual WebFetchFailureKind ClassifyStatusCode(HttpStatusCode statusCode)
+        => WebFetchFailureClassifier.FromHttpStatus((int)statusCode);
 
     /// <summary>
     /// 构造 HTTP 失败的面向调用方文案；子类可覆写为供应商术语。
@@ -191,7 +181,7 @@ public abstract class WebFetchProviderBase : IWebFetchProvider, IAsyncDisposable
     /// <param name="result">失败结果。</param>
     /// <returns>true 表示可重试。</returns>
     protected virtual bool IsRetryable(WebFetchResult result)
-        => result.FailureKind is WebFetchFailureKind.RateLimited or WebFetchFailureKind.Timeout or WebFetchFailureKind.Transient;
+        => WebFetchFailureClassifier.IsRetryable(result.FailureKind);
 
     /// <summary>
     /// 计算下一次重试前的等待时间 — 优先使用供应商返回的 Retry-After，否则按指数退避并受最大退避限制。

@@ -21,8 +21,9 @@ public interface IWebFetchProvider {
     bool IsAvailable { get; }
 
     /// <summary>
-    /// 异步获取指定 URL 的网页内容。实现方应吞掉自身异常并返回失败的 <see cref="WebFetchResult"/>，
-    /// 仅在不可恢复的框架异常时抛出。
+    /// 异步获取指定 URL 的网页内容。
+    /// 返回失败的 <see cref="WebFetchResult"/> 并填写 <see cref="WebFetchResult.FailureKind"/> 与 <see cref="WebFetchResult.ProviderName"/>；
+    /// 继承 <see cref="WebFetchProviderBase"/> 时子类只需实现核心获取逻辑，异常与超时由基类统一归并。
     /// </summary>
     /// <param name="url">待抓取的网页 URL。</param>
     /// <param name="cancellationToken">取消令牌。</param>

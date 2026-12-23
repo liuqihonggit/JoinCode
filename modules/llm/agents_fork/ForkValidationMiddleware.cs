@@ -33,7 +33,7 @@ public sealed partial class ForkValidationMiddleware : ServiceEntity, IForkMiddl
 
             context.IsValidated = false;
             context.ValidationFailureReason = "Fork 递归防护: 当前已在 fork 子代理上下文中，禁止再次 fork";
-            context.ForkId = $"fork-rejected-{Guid.NewGuid():N}";
+            context.ForkId = ForkId.From($"fork-rejected-{Guid.NewGuid():N}");
             context.FinalState = ForkState.Failed;
             context.FinalResult = context.ValidationFailureReason;
 
@@ -48,7 +48,7 @@ public sealed partial class ForkValidationMiddleware : ServiceEntity, IForkMiddl
 
             context.IsValidated = false;
             context.ValidationFailureReason = $"Fork 递归深度超限: 当前深度 {context.ForkDepth} 已达到最大深度 {context.Options.MaxForkDepth}";
-            context.ForkId = $"fork-depth-exceeded-{Guid.NewGuid():N}";
+            context.ForkId = ForkId.From($"fork-depth-exceeded-{Guid.NewGuid():N}");
             context.FinalState = ForkState.Failed;
             context.FinalResult = context.ValidationFailureReason;
 

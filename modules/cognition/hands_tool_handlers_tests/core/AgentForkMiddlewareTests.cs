@@ -13,7 +13,7 @@ public class AgentForkMiddlewareTests {
         var forkManager = new Mock<IForkSubAgentManager>();
         forkManager.Setup(f => f.ForkAsync(It.IsAny<ForkOptions>(), It.IsAny<CancellationToken>()))
             .Callback<ForkOptions, CancellationToken>((o, _) => capturedOptions = o)
-            .ReturnsAsync(new ForkResult { ForkId = "fork-1", State = ForkState.Running });
+            .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-1"), State = ForkState.Running });
 
         await using var sut = new AgentForkMiddleware(
             new SubAgentContextAccessor(),
@@ -84,7 +84,7 @@ public class AgentForkMiddlewareTests {
         var forkManager = new Mock<IForkSubAgentManager>();
         forkManager.Setup(f => f.ForkAsync(It.IsAny<JoinCode.Abstractions.Interfaces.ForkOptions>(), It.IsAny<CancellationToken>()))
             .Callback<JoinCode.Abstractions.Interfaces.ForkOptions, CancellationToken>((o, _) => capturedOptions = o)
-            .ReturnsAsync(new ForkResult { ForkId = "fork-2", State = ForkState.Running });
+            .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-2"), State = ForkState.Running });
 
         var contextManager = new Mock<JoinCode.Abstractions.Interfaces.IChatContextManager>();
         contextManager.SetupGet(c => c.SessionId).Returns("chat-session-9");

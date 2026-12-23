@@ -117,10 +117,49 @@ public sealed class TypedIdJsonContractTests {
         TeammateId.TryParse("teammate-y", out var parsed).Should().BeTrue();
         parsed.Value.Should().Be("teammate-y");
     }
+
+    internal sealed record ForkRef {
+        public ForkId ForkId { get; init; }
+        public ForkId? OptionalForkId { get; init; }
+    }
+
+    [Fact]
+    public void ForkId_Serializes_AsBareString() {
+        var dto = new ForkRef { ForkId = ForkId.From("fork-abc") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.ForkRef);
+        json.Should().Be("""{"forkId":"fork-abc","optionalForkId":null}""");
+    }
+
+    [Fact]
+    public void ForkId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"forkId":"fork-1","optionalForkId":"fork-2"}""", PaneIdTestJsonContext.Default.ForkRef);
+        dto.Should().NotBeNull();
+        dto.ForkId.Should().Be(ForkId.From("fork-1"));
+        dto.OptionalForkId.Should().Be(ForkId.From("fork-2"));
+    }
+
+    [Fact]
+    public void ForkId_Null_Deserializes_ToEmpty() {
+        var dto = JsonSerializer.Deserialize("""{"forkId":null}""", PaneIdTestJsonContext.Default.ForkRef);
+        dto.Should().NotBeNull();
+        dto.ForkId.IsEmpty.Should().BeTrue();
+        dto.ForkId.Should().Be(ForkId.Empty);
+    }
+
+    [Fact]
+    public void ForkId_NullAndEmpty_AreEquivalent() {
+        ForkId.From(null).Should().Be(ForkId.Empty);
+        ForkId.From("").Should().Be(ForkId.Empty);
+        ForkId.Parse("fork-x").Value.Should().Be("fork-x");
+        ForkId.TryParse(null, out _).Should().BeFalse();
+        ForkId.TryParse("fork-y", out var parsed).Should().BeTrue();
+        parsed.Value.Should().Be("fork-y");
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(TypedIdJsonContractTests.PaneRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.GoalRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.TeammateRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ForkRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

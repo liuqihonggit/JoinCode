@@ -8,10 +8,10 @@ public interface IForkSubAgentManager {
     Task<IReadOnlyList<ForkSubAgent>> GetActiveForksAsync(CancellationToken ct = default);
 
     /// <summary>合并指定分叉子智能体的结果。</summary>
-    Task<ForkResult> MergeForkAsync(string forkId, CancellationToken ct = default);
+    Task<ForkResult> MergeForkAsync(ForkId forkId, CancellationToken ct = default);
 
     /// <summary>取消指定分叉子智能体。</summary>
-    Task CancelForkAsync(string forkId, CancellationToken ct = default);
+    Task CancelForkAsync(ForkId forkId, CancellationToken ct = default);
 
     /// <summary>分叉完成事件。</summary>
     event EventHandler<ForkCompletedEventArgs>? ForkCompleted;
@@ -63,7 +63,7 @@ public sealed class ForkOptions {
 
 public sealed class ForkSubAgent {
     /// <summary>获取分叉标识。</summary>
-    public required string ForkId { get; init; }
+    public required ForkId ForkId { get; init; }
     /// <summary>获取父会话标识。</summary>
     public required string ParentSessionId { get; init; }
     /// <summary>获取分叉状态。</summary>
@@ -86,7 +86,7 @@ public enum ForkState {
 
 public sealed class ForkResult {
     /// <summary>获取分叉标识。</summary>
-    public required string ForkId { get; init; }
+    public required ForkId ForkId { get; init; }
     /// <summary>获取分叉状态。</summary>
     public required ForkState State { get; init; }
     /// <summary>获取结果。</summary>
@@ -97,7 +97,7 @@ public sealed class ForkResult {
 
 public sealed class ForkCompletedEventArgs : EventArgs {
     /// <summary>获取分叉标识。</summary>
-    public required string ForkId { get; init; }
+    public required ForkId ForkId { get; init; }
     /// <summary>获取分叉状态。</summary>
     public required ForkState State { get; init; }
     /// <summary>获取任务描述。</summary>

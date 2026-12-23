@@ -344,7 +344,7 @@ public sealed class BridgeServeLoopTests {
     [Fact]
     public async Task StopTask_DispatchesToPump_EmitsCancelledBackgroundTask() {
         var forkManager = new Mock<IForkSubAgentManager>();
-        forkManager.Setup(m => m.CancelForkAsync("fork-123", It.IsAny<CancellationToken>()))
+        forkManager.Setup(m => m.CancelForkAsync(ForkId.From("fork-123"), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask)
             .Verifiable();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null);

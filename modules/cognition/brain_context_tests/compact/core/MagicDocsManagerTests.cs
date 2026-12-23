@@ -174,7 +174,7 @@ public sealed class MagicDocsManagerTests {
         fs.WriteAllText("/test/project/guide.md", "# MAGIC DOC: Guide\nContent");
         var forkMock = new Mock<IForkSubAgentManager>();
         forkMock.Setup(f => f.ForkAsync(It.IsAny<ForkOptions>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ForkResult { ForkId = "fork-1", State = ForkState.Completed });
+            .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-1"), State = ForkState.Completed });
 
         await using var manager = CreateManager(fs, forkMock.Object);
 

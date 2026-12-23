@@ -39,7 +39,7 @@ public sealed class PromptSuggestionCallbackTests {
     public async Task OnPostSamplingAsync_WithForkManager_CallsForkAsync() {
         var forkMock = new Mock<IForkSubAgentManager>();
         forkMock.Setup(f => f.ForkAsync(It.IsAny<ForkOptions>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ForkResult { ForkId = "fork-1", State = ForkState.Completed, Result = "run the tests" });
+            .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-1"), State = ForkState.Completed, Result = "run the tests" });
 
         await using var callback = CreateCallback(forkMock.Object);
         var context = CreateContext();
@@ -54,7 +54,7 @@ public sealed class PromptSuggestionCallbackTests {
     public async Task OnPostSamplingAsync_FilteredSuggestion_DoesNotLogAsValid() {
         var forkMock = new Mock<IForkSubAgentManager>();
         forkMock.Setup(f => f.ForkAsync(It.IsAny<ForkOptions>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ForkResult { ForkId = "fork-1", State = ForkState.Completed, Result = "done" });
+            .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-1"), State = ForkState.Completed, Result = "done" });
 
         await using var callback = CreateCallback(forkMock.Object);
         var context = CreateContext();
@@ -79,7 +79,7 @@ public sealed class PromptSuggestionCallbackTests {
     public async Task OnPostSamplingAsync_ForkReturnsFailed_DoesNotProcessResult() {
         var forkMock = new Mock<IForkSubAgentManager>();
         forkMock.Setup(f => f.ForkAsync(It.IsAny<ForkOptions>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ForkResult { ForkId = "fork-1", State = ForkState.Failed });
+            .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-1"), State = ForkState.Failed });
 
         await using var callback = CreateCallback(forkMock.Object);
         var context = CreateContext();

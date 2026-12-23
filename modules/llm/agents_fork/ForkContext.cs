@@ -12,7 +12,7 @@ public sealed class ForkContext {
     /// <summary>
     /// 生成的 Fork ID（Manager 在管道执行前设置）
     /// </summary>
-    public string ForkId { get; set; } = string.Empty;
+    public ForkId ForkId { get; set; } = JoinCode.Abstractions.Ids.ForkId.Empty;
 
     /// <summary>
     /// Fork 创建时间（Manager 在管道执行前设置）

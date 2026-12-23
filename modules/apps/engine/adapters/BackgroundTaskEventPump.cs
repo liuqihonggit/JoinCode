@@ -107,10 +107,10 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
         try {
             var forks = await _forkManager.GetActiveForksAsync(ct).ConfigureAwait(false);
             foreach (var fork in forks) {
-                consumer.OnBackgroundTask(BackgroundTaskKinds.Fork, fork.ForkId,
+                consumer.OnBackgroundTask(BackgroundTaskKinds.Fork, fork.ForkId.Value,
                     NormalizeForkDescription(fork.TaskDescription), MapForkState(fork.State));
                 if (MapForkState(fork.State) == BackgroundTaskStates.Running)
-                    consumer.OnTaskStarted(fork.ForkId, NormalizeForkDescription(fork.TaskDescription), taskType: "fork");
+                    consumer.OnTaskStarted(fork.ForkId.Value, NormalizeForkDescription(fork.TaskDescription), taskType: "fork");
             }
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "后台任务泵 fork 快照查询失败，跳过本批");
@@ -195,7 +195,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
         var dispatched = false;
         try {
             if (kind == BackgroundTaskKinds.Fork && _forkManager is { } forkManager) {
-                await forkManager.CancelForkAsync(taskId, ct).ConfigureAwait(false);
+                await forkManager.CancelForkAsync(ForkId.From(taskId), ct).ConfigureAwait(false);
                 dispatched = true;
             } else if (kind == BackgroundTaskKinds.Teammate && _teammateExecutor is { } teammateExecutor) {
                 await teammateExecutor.StopTeammateAsync(TeammateId.From(taskId), ct).ConfigureAwait(false);
@@ -267,14 +267,14 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     /// Bind 前到达的事件丢弃（组装顺序保证泵先 Bind 后 Start，仅测试直接触发可能越过）。
     /// TASK073 Phase 3 — 同时触发 OnTaskNotification（NDJSON 专用，更详细的事件字段）。</summary>
     private void OnForkCompleted(object? sender, ForkCompletedEventArgs e) {
-        _consumer?.OnBackgroundTask(BackgroundTaskKinds.Fork, e.ForkId, e.TaskDescription, MapForkState(e.State));
+        _consumer?.OnBackgroundTask(BackgroundTaskKinds.Fork, e.ForkId.Value, e.TaskDescription, MapForkState(e.State));
         var status = MapForkState(e.State) switch {
             BackgroundTaskStates.Completed => "completed",
             BackgroundTaskStates.Failed => "failed",
             BackgroundTaskStates.Cancelled => "stopped",
             _ => "failed"
         };
-        _consumer?.OnTaskNotification(e.ForkId, status, e.TaskDescription ?? string.Empty);
+        _consumer?.OnTaskNotification(e.ForkId.Value, status, e.TaskDescription ?? string.Empty);
     }
 
     /// <summary>TeammateCompleted → OnBackgroundTask("teammate", teammateId, task, 终态)。

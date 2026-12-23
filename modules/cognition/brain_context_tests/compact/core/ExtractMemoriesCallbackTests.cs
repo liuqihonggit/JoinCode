@@ -61,7 +61,7 @@ public sealed class ExtractMemoriesCallbackTests {
         var fs = CreateFileSystem();
         var forkMock = new Mock<IForkSubAgentManager>();
         forkMock.Setup(f => f.ForkAsync(It.IsAny<ForkOptions>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ForkResult { ForkId = "fork-1", State = ForkState.Completed });
+            .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-1"), State = ForkState.Completed });
 
         await using var callback = CreateCallback(fs, forkMock.Object);
         var context = CreateContext();
@@ -97,7 +97,7 @@ public sealed class ExtractMemoriesCallbackTests {
 
         var forkMock = new Mock<IForkSubAgentManager>();
         forkMock.Setup(f => f.ForkAsync(It.IsAny<ForkOptions>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ForkResult { ForkId = "fork-1", State = ForkState.Completed });
+            .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-1"), State = ForkState.Completed });
 
         await using var callback = CreateCallback(fs, forkMock.Object);
         var context = CreateContext();

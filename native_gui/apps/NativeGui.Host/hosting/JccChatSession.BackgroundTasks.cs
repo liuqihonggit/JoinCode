@@ -33,7 +33,7 @@ internal sealed partial class JccChatSession {
                 if (fork.State != ForkState.Running)
                     continue;
                 result.Add(new BackgroundAgentInfo(
-                    fork.ForkId,
+                    fork.ForkId.Value,
                     Name: "fork",
                     Description: $"fork {fork.ForkId}",
                     State: AgentStatus.Running,
@@ -197,8 +197,8 @@ internal sealed partial class JccChatSession {
         var forkManager = _services.GetService<IForkSubAgentManager>();
         if (forkManager is not null) {
             var forks = await forkManager.GetActiveForksAsync(cancellationToken);
-            if (forks.Any(f => f.ForkId == agentId)) {
-                await forkManager.CancelForkAsync(agentId, cancellationToken);
+            if (forks.Any(f => f.ForkId == ForkId.From(agentId))) {
+                await forkManager.CancelForkAsync(ForkId.From(agentId), cancellationToken);
                 return true;
             }
         }
@@ -290,9 +290,9 @@ internal sealed partial class JccChatSession {
             foreach (var f in forks) {
                 if (f.ParentSessionId != parentSessionId)
                     continue;
-                var title = $"子会话 {f.ForkId.AsSpan(0, Math.Min(8, f.ForkId.Length)).ToString()}";
-                var worktree = await GetSubAgentWorktreePathAsync(f.ForkId, cancellationToken);
-                result.Add(new SubSessionInfo(f.ForkId, f.ParentSessionId, title, f.State.ToString(), worktree));
+                var title = $"子会话 {f.ForkId.Value.AsSpan(0, Math.Min(8, f.ForkId.Value.Length)).ToString()}";
+                var worktree = await GetSubAgentWorktreePathAsync(f.ForkId.Value, cancellationToken);
+                result.Add(new SubSessionInfo(f.ForkId.Value, f.ParentSessionId, title, f.State.ToString(), worktree));
             }
         }
 

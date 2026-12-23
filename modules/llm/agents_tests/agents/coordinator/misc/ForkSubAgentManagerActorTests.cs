@@ -62,7 +62,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         result.State.Should().Be(ForkState.Completed);
         result.Result.Should().Be("Fork completed");
         result.SharedCache.Should().NotBeNull();
-        result.ForkId.Should().StartWith("fork-");
+        result.ForkId.Value.Should().StartWith("fork-");
     }
 
     [Fact]
@@ -277,7 +277,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
 
     [Fact]
     public async Task CancelForkAsync_NonExistentFork_ShouldNotThrow() {
-        var act = () => _manager.CancelForkAsync("nonexistent");
+        var act = () => _manager.CancelForkAsync(ForkId.From("nonexistent"));
 
         await act.Should().NotThrowAsync().ConfigureAwait(true);
     }

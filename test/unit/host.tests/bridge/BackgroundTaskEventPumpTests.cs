@@ -32,7 +32,7 @@ public sealed class BackgroundTaskEventPumpTests {
 
     private static ForkCompletedEventArgs ForkCompleted(ForkState state, string taskDescription = "检查README") =>
         new() {
-            ForkId = "fork-123",
+            ForkId = ForkId.From("fork-123"),
             State = state,
             TaskDescription = taskDescription,
             Result = "ok",
@@ -112,8 +112,8 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task PublishSnapshot_UpsertsForksByState_AndTeammatesAsRunning() {
         var forkManager = CreateForkManager(
-            new ForkSubAgent { ForkId = "fork-1", ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow },
-            new ForkSubAgent { ForkId = "fork-2", ParentSessionId = "sess-1", State = ForkState.Completed, CreatedAt = DateTime.UtcNow, Result = "ok" });
+            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow },
+            new ForkSubAgent { ForkId = ForkId.From("fork-2"), ParentSessionId = "sess-1", State = ForkState.Completed, CreatedAt = DateTime.UtcNow, Result = "ok" });
         var teammateExecutor = CreateTeammateExecutor(TeammateSnapshot("teammate-1"), TeammateSnapshot("teammate-2", "写单测"));
         var consumer = new RecordingConsumer();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor.Object);
@@ -135,8 +135,8 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task PublishSnapshot_ForkDescription_PassedThrough() {
         var forkManager = CreateForkManager(
-            new ForkSubAgent { ForkId = "fork-1", ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow, TaskDescription = "后台调研渲染链" },
-            new ForkSubAgent { ForkId = "fork-2", ParentSessionId = "sess-1", State = ForkState.Completed, CreatedAt = DateTime.UtcNow, Result = "ok", TaskDescription = "已完成的分叉任务" });
+            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow, TaskDescription = "后台调研渲染链" },
+            new ForkSubAgent { ForkId = ForkId.From("fork-2"), ParentSessionId = "sess-1", State = ForkState.Completed, CreatedAt = DateTime.UtcNow, Result = "ok", TaskDescription = "已完成的分叉任务" });
         var consumer = new RecordingConsumer();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null);
         pump.Bind(consumer);
@@ -160,7 +160,7 @@ public sealed class BackgroundTaskEventPumpTests {
     [InlineData("   ")]
     public async Task PublishSnapshot_ForkBlankDescription_FallsBackToEmpty(string? description) {
         var forkManager = CreateForkManager(
-            new ForkSubAgent { ForkId = "fork-1", ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow, TaskDescription = description });
+            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow, TaskDescription = description });
         var consumer = new RecordingConsumer();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null);
         pump.Bind(consumer);
@@ -220,7 +220,7 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task PublishSnapshot_WithoutBind_IsNoOp() {
         var forkManager = CreateForkManager(
-            new ForkSubAgent { ForkId = "fork-1", ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow });
+            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow });
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null);
 
         await pump.PublishSnapshotAsync();
@@ -260,7 +260,7 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task StopTask_Fork_CancelsAndPushesCancelledUpsert() {
         var forkManager = new Mock<IForkSubAgentManager>();
-        forkManager.Setup(m => m.CancelForkAsync("fork-123", It.IsAny<CancellationToken>()))
+        forkManager.Setup(m => m.CancelForkAsync(ForkId.From("fork-123"), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask)
             .Verifiable();
         var consumer = new RecordingConsumer();
@@ -295,7 +295,7 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task StopTask_EngineCallThrows_DoesNotPushCancelledUpsert() {
         var forkManager = new Mock<IForkSubAgentManager>();
-        forkManager.Setup(m => m.CancelForkAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        forkManager.Setup(m => m.CancelForkAsync(It.IsAny<ForkId>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("actor disposed"));
         var teammateExecutor = new Mock<IInProcessTeammateTaskExecutor>();
         var consumer = new RecordingConsumer();
@@ -322,14 +322,14 @@ public sealed class BackgroundTaskEventPumpTests {
         await pump.StopTaskAsync("teammate", "teammate-1");
 
         Assert.Empty(consumer.Calls);
-        forkManager.Verify(m => m.CancelForkAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        forkManager.Verify(m => m.CancelForkAsync(It.IsAny<ForkId>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     /// <summary>Bind 前停止调用 — consumer 未就绪零推送（引擎分派仍执行 — 停止语义不依赖消费面就绪）。</summary>
     [Fact]
     public async Task StopTask_BeforeBind_EngineStillCancelled_NoPush() {
         var forkManager = new Mock<IForkSubAgentManager>();
-        forkManager.Setup(m => m.CancelForkAsync("fork-7", It.IsAny<CancellationToken>()))
+        forkManager.Setup(m => m.CancelForkAsync(ForkId.From("fork-7"), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask)
             .Verifiable();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null);
@@ -389,7 +389,7 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task StopTask_NotifiesMainAgent_When_SessionIdle() {
         var forkManager = new Mock<IForkSubAgentManager>();
-        forkManager.Setup(m => m.CancelForkAsync("fork-123", It.IsAny<CancellationToken>()))
+        forkManager.Setup(m => m.CancelForkAsync(ForkId.From("fork-123"), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var waker = new Mock<IAgentWaker>();
         waker.Setup(w => w.WakeAsync("sess-1", WakeReason.BackgroundTaskCancelled, It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -432,7 +432,7 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task StopTask_Without_SessionId_SkipsNotify() {
         var forkManager = new Mock<IForkSubAgentManager>();
-        forkManager.Setup(m => m.CancelForkAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        forkManager.Setup(m => m.CancelForkAsync(It.IsAny<ForkId>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var waker = new Mock<IAgentWaker>();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null, waker: waker.Object);

@@ -98,6 +98,7 @@ public class SkillToolHandlers {
 
     private static ToolResult FormatSkillExecutionResult(SkillResult result) {
         var response = new StringBuilder(256);
+        response.AppendLine($"<skill_result skill=\"{XmlTag.EscapeAttribute(result.SkillName)}\" success=\"{(result.Success ? "true" : "false")}\">");
         response.AppendLine(L.T(StringKey.LabelSkill, result.SkillName));
 
         if (result.DurationMs.HasValue) {
@@ -114,10 +115,12 @@ public class SkillToolHandlers {
                 response.AppendLine(L.T(StringKey.SkillExecutionSuccessNoOutput));
             }
 
+            response.AppendLine("</skill_result>");
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
         }
 
         response.AppendLine($"{L.T(StringKey.LabelError)} {result.ErrorMessage ?? L.T(StringKey.SkillExecutionFailed)}");
+        response.AppendLine("</skill_result>");
         return ToolResultBuilder.Error().WithText(response.ToString()).Build();
     }
 
@@ -166,29 +169,7 @@ public class SkillToolHandlers {
 
         var ctx = new ExecutionContext(cancellationToken);
         var result = await SkillService.ExecuteAsync(skill_name, parameters, ctx).ConfigureAwait(false);
-
-        var response = new StringBuilder(256);
-        response.AppendLine(L.T(StringKey.LabelSkill, result.SkillName));
-
-        if (result.DurationMs.HasValue) {
-            response.AppendLine(L.T(StringKey.LabelExecutionTime, result.DurationMs.Value));
-        }
-
-        response.AppendLine();
-
-        if (result.Success) {
-            if (!string.IsNullOrEmpty(result.Output)) {
-                response.AppendLine(L.T(StringKey.LabelOutput));
-                response.AppendLine(result.Output);
-            } else {
-                response.AppendLine(L.T(StringKey.SkillExecutionSuccessNoOutput));
-            }
-
-            return ToolResultBuilder.Success().WithText(response.ToString()).Build();
-        } else {
-            response.AppendLine($"{L.T(StringKey.LabelError)} {result.ErrorMessage ?? L.T(StringKey.SkillExecutionFailed)}");
-            return ToolResultBuilder.Error().WithText(response.ToString()).Build();
-        }
+        return FormatSkillExecutionResult(result);
     }
 
     /// <summary>
@@ -326,7 +307,8 @@ public class SkillToolHandlers {
         if (!string.IsNullOrEmpty(output)) {
             resultBuilder.AppendLine();
             resultBuilder.AppendLine("Result:");
-            resultBuilder.AppendLine(output);
+            resultBuilder.AppendLine(XmlTag.Wrap("skill_result", $"\n{output.TrimEnd()}\n",
+                ("skill", skillName), ("mode", "fork")));
         }
         var toolResult = ToolResultBuilder.Success().WithText(resultBuilder.ToString()).Build();
         // 对齐 TS: onProgress 进度消息传递给 UI
@@ -340,12 +322,13 @@ public class SkillToolHandlers {
     /// </summary>
     private string BuildSkillPromptContent(SkillDefinition skillDef, string? args) {
         var promptBuilder = new StringBuilder(1024);
+        string? baseDir = null;
 
         // 对齐 TS: Base directory 注入 — "Base directory for this skill: {baseDir}"
         if (skillDef.SourcePath is not null) {
-            var baseDir = System.IO.Path.GetDirectoryName(skillDef.SourcePath);
+            baseDir = System.IO.Path.GetDirectoryName(skillDef.SourcePath)?.Replace('\\', '/');
             if (!string.IsNullOrEmpty(baseDir)) {
-                promptBuilder.AppendLine($"Base directory for this skill: {baseDir.Replace('\\', '/')}");
+                promptBuilder.AppendLine($"Base directory for this skill: {baseDir}");
                 promptBuilder.AppendLine();
             }
         }
@@ -382,7 +365,9 @@ public class SkillToolHandlers {
             }
         }
 
-        return promptBuilder.ToString();
+        return XmlTag.Wrap("skill", $"\n{promptBuilder.ToString().TrimEnd()}\n",
+            ("name", skillDef.Name),
+            ("source", baseDir ?? skillDef.SourcePath?.Replace('\\', '/')));
     }
 
     /// <summary>

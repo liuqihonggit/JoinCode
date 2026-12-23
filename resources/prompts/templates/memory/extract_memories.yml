@@ -53,7 +53,9 @@ blocks:
   manifest: |
     ## 现有记忆文件
 
+    <existing_memories>
     {{existing_memories}}
+    </existing_memories>
 
     在写入之前检查此列表 - 更新现有文件而不是创建重复项。
   auto_only_intro: |

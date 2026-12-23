@@ -25,9 +25,15 @@ content: |
      （如终端模拟器渲染结果、Unicode UCD 测试套件、ClaudeCode 原始测试套件、跨终端 CI 矩阵、形式化证明、模糊测试覆盖率）
 
   ### 调研范围
+  <research_scope>
   - C# 侧：{{csharp_path}}
   - 基准侧：{{baseline_path}}
-  - 原始规范：{{original_spec}}（必填,禁止留空）
+  </research_scope>
+
+  <original_spec>
+  {{original_spec}}
+  </original_spec>
+  原始规范必填,禁止留空。
 
   ### 返回结构化报告（返回体上限 {{return_line_limit}} 行,超出落盘只返摘要）
   - 四问回答（每问 ≥3 条具体内容,禁止空泛原则）

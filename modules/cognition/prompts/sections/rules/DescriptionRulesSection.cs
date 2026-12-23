@@ -46,15 +46,20 @@ public static class DescriptionRulesSection {
         sb.AppendLine();
         sb.AppendLine(SectionResources.Block("description_rules", "source_note"));
         sb.AppendLine();
+        sb.AppendLine("<external_rules>");
 
         foreach (var rule in matchingRules) {
+            sb.AppendLine($"<rule name=\"{XmlTag.EscapeAttribute(rule.Name)}\" source=\"{XmlTag.EscapeAttribute(rule.SourcePath)}\">");
             sb.AppendLine($"## {rule.Name}");
             sb.AppendLine(SectionResources.RenderBlock("description_rules", "scenario", ("description", rule.Description)));
             sb.AppendLine();
             sb.AppendLine(rule.Content);
+            sb.AppendLine("</rule>");
             sb.AppendLine();
         }
 
+        sb.AppendLine("</external_rules>");
+        sb.AppendLine();
         sb.AppendLine(SectionResources.Block("description_rules", "footer"));
 
         return sb.ToString();

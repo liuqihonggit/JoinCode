@@ -12,6 +12,8 @@ public sealed class EnvironmentSectionTests {
         content.Should().NotBeNull();
         content.Should().Contain("当前日期");
         content.Should().Contain(DateTime.Now.ToString("yyyy-MM-dd"));
+        content.Should().Contain("<environment>");
+        content.Should().Contain("</environment>");
     }
 
     [Fact]

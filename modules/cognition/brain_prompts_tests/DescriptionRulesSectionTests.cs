@@ -55,6 +55,8 @@ public sealed class DescriptionRulesSectionTests {
         content.Should().Contain("Bug修复规则");
         content.Should().Contain("修复bug时请先写测试");
         content.Should().Contain("修复bug时使用");
+        content.Should().Contain("<external_rules>");
+        content.Should().Contain("<rule name=\"Bug修复规则\"");
     }
 
     [Fact]

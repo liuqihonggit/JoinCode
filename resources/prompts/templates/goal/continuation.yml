@@ -97,7 +97,9 @@ blocks:
     {{constraints}}
 
     Upstream Results:
+    <upstream_results>
     {{upstream_results}}
+    </upstream_results>
 
     Budget:
     {{budget_lines}}

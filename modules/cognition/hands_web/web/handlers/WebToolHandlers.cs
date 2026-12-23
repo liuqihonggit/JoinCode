@@ -150,8 +150,11 @@ public class WebToolHandlers {
             finalResult += $"\n\n[Binary content ({result.ContentType}, {sizeStr}) also saved to {result.PersistedPath}]";
         }
 
+        var wrappedResult = XmlTag.Wrap("web_content", $"\n{finalResult}\n",
+            ("url", url), ("status", result.StatusCode.ToString()));
+
         return ToolResultBuilder.Success()
-            .WithText(finalResult)
+            .WithText(wrappedResult)
             .WithEntityMetadata(EntityMetadataEntry.Int("http_status_code", result.StatusCode))
             .WithEntityMetadata(EntityMetadataEntry.Long("content_length", result.Bytes))
             .Build();
@@ -208,8 +211,10 @@ public class WebToolHandlers {
         }
 
         RecordWebMetrics("to_markdown", "ok", result.Bytes);
+        var wrappedMarkdown = XmlTag.Wrap("web_content", $"\n{markdownContent}\n",
+            ("url", url), ("status", result.StatusCode.ToString()));
         return ToolResultBuilder.Success()
-            .WithText(markdownContent)
+            .WithText(wrappedMarkdown)
             .WithEntityMetadata(EntityMetadataEntry.Int("http_status_code", result.StatusCode))
             .WithEntityMetadata(EntityMetadataEntry.Long("content_length", result.Bytes))
             .Build();
@@ -256,6 +261,7 @@ public class WebToolHandlers {
         }
 
         var response = new StringBuilder();
+        response.AppendLine($"<web_search_results query=\"{XmlTag.EscapeAttribute(query)}\">");
 
         // 对齐 TS 版 mapToolResultToToolResultBlockParam 格式
         if (result.Results.Count > 0) {
@@ -273,12 +279,14 @@ public class WebToolHandlers {
             response.AppendLine("No links found.");
         }
 
+        response.AppendLine("</web_search_results>");
+
         if (result.DurationSeconds > 0) {
             response.AppendLine();
-            response.AppendLine($"Search completed in {result.DurationSeconds:F1}s");
+            response.AppendLine($"<search_metadata>Search completed in {result.DurationSeconds:F1}s</search_metadata>");
         }
 
-        // 对齐 TS 版: 强制提醒包含来源
+        // 对齐 TS 版: 强制提醒包含来源 — 系统指令放在数据标签之外
         response.AppendLine();
         response.AppendLine("REMINDER: You MUST include the sources above in your response using markdown hyperlinks: [Title](URL)");
 

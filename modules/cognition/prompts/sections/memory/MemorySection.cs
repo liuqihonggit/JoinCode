@@ -28,7 +28,9 @@ public static class MemorySection {
                 var dailyLogPrompt = await dailyLogPromptBuilder().ConfigureAwait(false);
                 if (!string.IsNullOrWhiteSpace(dailyLogPrompt)) {
                     sb.AppendLine();
-                    sb.AppendLine(dailyLogPrompt);
+                    sb.AppendLine("<memory_daily_log>");
+                    sb.AppendLine(dailyLogPrompt.TrimEnd());
+                    sb.AppendLine("</memory_daily_log>");
                 }
             } catch (Exception ex) {
                 sb.AppendLine();
@@ -41,7 +43,9 @@ public static class MemorySection {
                 var searchHistoryPrompt = await searchHistoryPromptBuilder(string.Empty).ConfigureAwait(false);
                 if (!string.IsNullOrWhiteSpace(searchHistoryPrompt)) {
                     sb.AppendLine();
-                    sb.AppendLine(searchHistoryPrompt);
+                    sb.AppendLine("<memory_search_history>");
+                    sb.AppendLine(searchHistoryPrompt.TrimEnd());
+                    sb.AppendLine("</memory_search_history>");
                 }
             } catch (Exception ex) {
                 sb.AppendLine();

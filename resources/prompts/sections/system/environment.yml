@@ -15,6 +15,10 @@ blocks:
     # 环境
   intro: |-
     您在以下环境中被调用：
+  open_tag: |-
+    <environment>
+  close_tag: |-
+    </environment>
   date_line: |-
     当前日期: {{date}}
   cwd_line: |-

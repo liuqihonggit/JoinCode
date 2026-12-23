@@ -13,6 +13,8 @@ content: |-
 
   以下规则来自项目配置文件（如 {{app_data_folder}}/{{rules_folder}}/{{project_rules_file}}）：
 
+  <project_rules source="{{app_data_folder}}/{{rules_folder}}/{{project_rules_file}}">
   {{project_rules}}
+  </project_rules>
 
   这些规则定义了该项目的特定约定和要求。在协助用户时，请始终遵循这些规则。

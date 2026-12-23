@@ -299,8 +299,7 @@ public class McpResourceToolHandlers {
             }
 
             response.AppendLine();
-            response.AppendLine("---");
-            response.AppendLine();
+            response.AppendLine($"<mcp_resource uri=\"{XmlTag.EscapeAttribute(uri)}\" client=\"{XmlTag.EscapeAttribute(clientId)}\" mime_type=\"{XmlTag.EscapeAttribute(result.Data.MimeType ?? string.Empty)}\">");
 
             if (!string.IsNullOrEmpty(result.Data.Text)) {
                 response.AppendLine(result.Data.Text);
@@ -308,7 +307,7 @@ public class McpResourceToolHandlers {
                 response.AppendLine($"[Binary data: {result.Data.Blob.Length} characters]");
             }
 
-            response.AppendLine();
+            response.AppendLine("</mcp_resource>");
 
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
         } catch (Exception ex) when (ex is not OperationCanceledException) {
@@ -344,6 +343,7 @@ public class McpResourceToolHandlers {
             response.AppendLine();
             response.AppendLine("Messages:");
             response.AppendLine();
+            response.AppendLine($"<mcp_prompt name=\"{XmlTag.EscapeAttribute(promptName)}\" client=\"{XmlTag.EscapeAttribute(clientId)}\">");
 
             foreach (var message in result.Data.Messages) {
                 var roleIcon = message.Role switch {
@@ -363,6 +363,8 @@ public class McpResourceToolHandlers {
 
                 response.AppendLine();
             }
+
+            response.AppendLine("</mcp_prompt>");
 
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
         } catch (Exception ex) when (ex is not OperationCanceledException) {

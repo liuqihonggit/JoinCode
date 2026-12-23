@@ -62,6 +62,9 @@ public static class ExtractMemoriesSection {
             : catalog.RenderBlock(ResourceName, "manifest", new Dictionary<string, string> {
                 ["existing_memories"] = existingMemories,
             });
+        if (!string.IsNullOrEmpty(manifest)) {
+            manifest = XmlTag.Wrap("existing_manifest", $"\n{manifest.TrimEnd()}\n");
+        }
 
         return catalog.RenderBlock(ResourceName, "opener", new Dictionary<string, string> {
             ["new_message_count"] = newMessageCount.ToString(CultureInfo.InvariantCulture),

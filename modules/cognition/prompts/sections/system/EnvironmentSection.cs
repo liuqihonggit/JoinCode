@@ -40,15 +40,17 @@ public static class EnvironmentSection {
         }
 
         if (!string.IsNullOrWhiteSpace(additionalInfo)) {
-            items.Add(additionalInfo);
+            items.Add(XmlTag.Wrap("additional_info", additionalInfo));
         }
 
         var result = new System.Text.StringBuilder();
         result.AppendLine(SectionResources.Block("environment", "title"));
         result.AppendLine(SectionResources.Block("environment", "intro"));
+        result.AppendLine(SectionResources.Block("environment", "open_tag"));
         foreach (var item in items) {
             result.AppendLine($" - {item}");
         }
+        result.AppendLine(SectionResources.Block("environment", "close_tag"));
 
         return result.ToString().TrimEnd();
     }

@@ -50,5 +50,6 @@
 - `dotnet test modules\llm\agents_tests\Agents.Tests.csproj --no-restore --filter "FullyQualifiedName~ContextSetupMiddleware"`：25/25 通过。
 - `dotnet test modules\composition\composition_tests\Composition.Tests.csproj --no-restore --filter "FullyQualifiedName~Goal"`：74/74 通过。
 - `dotnet test native_tui\tests\NativeTui.Tests\NativeTui.Tests.csproj --no-restore --filter "FullyQualifiedName~ExitSafetyTests"`：11/11 通过。
+- `dotnet test modules\cognition\brain_prompts_tests\Brain.Prompts.Tests.csproj --no-restore --filter "FullyQualifiedName~GoalDrivenSectionTests|FullyQualifiedName~SystemPromptSectionSnapshotTests"`：7/7 通过。
 - `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`：退出码 0，240 个项目通过。
 - 门禁：`Verify-JccaRegulation.py`、`Verify-DocMetadata.py`、`Verify-ToolSurface.py`、`Verify-SlashCommandPolicies.py`、`Verify-PromptYamlConsistency.py`、`Verify-ToolExecutionPolicy.py`、`Verify-StyleGate.py`、`Verify-ToolGroupNodes.py` 全部退出码 0。

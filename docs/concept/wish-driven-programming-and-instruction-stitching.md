@@ -62,7 +62,7 @@ flowchart BT
 
 读法：同一层任意两个任务都能上擂台（不是固定对阵表），n 个单任务两两可配约 n²/2 组，这是「二次方」的来源；每轮 1v1 胜者把两段任务接成一段，再以更强选手的身份进入下一轮，链长按 1 → 2 → 4 → … → 2^k 翻倍。接不上、练坏的一对判负，回滚重配；不相关 / 互斥的对由关系标签提前筛掉，根本不上擂台（见下一节）。
 
-不过这个「指数增长」是有条件的。组合泛化（compositional generalization）的文献结论偏冷：SCAN（Lake & Baroni, 2018）、COGS（Kim & Linzen, 2020）都显示，随机拼合的训练对会让模型学成表层的字面拼接启发，在 OOD 组合上大面积失败。**只有配对携带依赖结构——任务标签、结果标签、依赖边——指数增长才有依据；否则涨的只是数据量。** 而数据量也有天花板：在数据受限的设定下，同一批数据重复训练的边际收益递减（Muennighoff et al., 2023）。
+不过这个「指数增长」是有条件的。组合泛化（compositional generalization）的文献结论偏冷：SCAN（Lake & Baroni, 2018）与 COGS（Kim & Linzen, 2020）都显示，模型在分布内可以靠 mix-and-match 做得很顺，一旦测试集换成需要系统性组合的 OOD 切分，表现就大幅下跌——COGS 上分布内准确率 96–99%，组合泛化只有 16–35%。**只有配对携带依赖结构——任务标签、结果标签、依赖边——指数增长才有依据；否则涨的只是数据量。** 而数据量也有天花板：在数据受限的设定下，同一批数据重复训练的边际收益递减（Muennighoff et al., 2023）。
 
 ### 3. 前置判据：不相关，还是不能衔接
 
@@ -150,7 +150,7 @@ flowchart TD
 
 即使指令可以在文档里先记录再执行，任务中还是会不断出现额外开销：忘记埋点要回头补、要不要提前干涉、是否分批实现，反复权衡都变成大量的 token 浪费和时间浪费。
 
-训练目标里并没有「浪费 token 就推高停止概率」的直接项。EOS 提前出现，更接近文献里的三条老问题：上下文里有效信号被稀释（context dilution）、训练语料中终止位置分布偏早、长度外推不足（length extrapolation）叠加曝光偏差（exposure bias；S. Bengio et al., 2015）——结果就是模型在长任务尚未完成处抢先输出 EOS（premature termination）。反复犹豫、补漏、权衡吐出的 token，正好在放大这三件事。
+训练目标里并没有「浪费 token 就推高停止概率」的直接项。EOS 提前出现，更接近长上下文建模里常见的几类解释：上下文里有效信号被稀释（context dilution）、训练语料中终止位置分布偏早、长度外推不足（length extrapolation）叠加曝光偏差（exposure bias；S. Bengio et al., 2015）——结果就是模型在长任务尚未完成处抢先输出 EOS（premature termination）。反复犹豫、补漏、权衡吐出的 token，正好在放大这几件事。
 
 这不是模型本身可以控制的。Agent 侧的补丁——任务状态机、上下文压缩、待办清单、验证环（test-time scaffolding）——有效，但成本随任务长度增加，且让模型自己调用 task 工具停止，也只是临场打补丁，不治本；它与训练侧是两条腿，不互斥，但不能替代训练出来的衔接能力。
 
@@ -177,12 +177,14 @@ flowchart TD
 | 文中说法 | 文献术语 | 代表工作 |
 |----------|----------|----------|
 | 一小段一小段录入 | curriculum learning | Bengio et al., 2009 |
-| 两两配对练衔接 | compositional generalization / skill composition | Lake & Baroni, 2018；Kim & Linzen, 2020 |
-| 数据重复堆量 | data-constrained scaling / diminishing returns of repeated data | Muennighoff et al., 2023 |
-| 练坏了 | catastrophic forgetting / negative transfer / training instability | McCloskey & Cohen, 1989；Kirkpatrick et al., 2017 |
+| 两两配对练衔接 | compositional generalization | Lake & Baroni, 2018；Kim & Linzen, 2020 |
+| 数据重复堆量 | data-constrained scaling（重复数据边际收益递减） | Muennighoff et al., 2023 |
+| 练坏了（灾难性遗忘） | catastrophic forgetting | McCloskey & Cohen, 1989；Kirkpatrick et al., 2017 |
 | 回滚（数据级/课程级/检查点级） | data filtering / curriculum rollback / checkpoint rollback & early stopping | — |
-| 提前 EOS | premature termination / exposure bias / length extrapolation | S. Bengio et al., 2015 |
+| 提前 EOS 中的曝光偏差 | exposure bias（scheduled sampling） | S. Bengio et al., 2015 |
 | 局部编辑接缝 | latent-space inpainting / temporal consistency | — |
+
+表中文献已按出版方页面核对（ICML / PMLR、ACL Anthology、NeurIPS Proceedings、PNAS）；它们只支撑对应术语，不表示原文提出本文的配对训练主张。
 
 ## 收尾
 

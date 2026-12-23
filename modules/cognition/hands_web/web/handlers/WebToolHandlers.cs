@@ -73,14 +73,37 @@ public class WebToolHandlers {
         RecordWebMetrics("fetch", "failed");
         var errorMsg = result.ErrorMessage ?? "Failed to fetch web content";
         errorMsg += $"\n[诊断] URL: {url}, HTTP 状态码: {result.StatusCode}";
+        var details = BuildFetchFailureDetails(url, result.StatusCode, result.FailureKind, result.ProviderName);
+        var suggestions = BuildFetchFailureSuggestions(result.FailureKind);
         return ToolResultBuilder.Error()
             .WithText(errorMsg)
-            .WithDiagnostic(ToolDiagnostic.Create("FetchFailed", errorMsg,
-                [new DiagnosticDetail("url", url), new DiagnosticDetail("statusCode", result.StatusCode.ToString())],
-                ["检查 URL 是否正确、网络是否可用、目标服务器是否正常。"]))
+            .WithDiagnostic(ToolDiagnostic.Create("FetchFailed", errorMsg, details, suggestions))
             .WithEntityMetadata(EntityMetadataEntry.Int("http_status_code", result.StatusCode))
             .Build();
     }
+
+    private static List<DiagnosticDetail> BuildFetchFailureDetails(
+        string url,
+        int statusCode,
+        WebFetchFailureKind failureKind,
+        string? providerName) {
+        var details = new List<DiagnosticDetail> {
+            new("url", url),
+            new("statusCode", statusCode.ToString())
+        };
+        if (providerName is not null) {
+            details.Add(new DiagnosticDetail("provider", providerName));
+        }
+        if (failureKind != WebFetchFailureKind.None) {
+            details.Add(new DiagnosticDetail("failure_kind", failureKind.ToString()));
+        }
+        return details;
+    }
+
+    private static string[] BuildFetchFailureSuggestions(WebFetchFailureKind failureKind)
+        => failureKind == WebFetchFailureKind.PolicyBlocked
+            ? ["目标被安全策略拒绝，不要尝试绕过；请改用其他来源或向用户说明。"]
+            : ["检查 URL 是否正确", "检查网络是否可用", "检查目标服务器是否正常"];
 
     private ToolResult BuildFetchRedirectResult(string prompt, WebFetchResult result) {
         var statusText = result.RedirectStatusCode switch {
@@ -159,7 +182,7 @@ public class WebToolHandlers {
 
         if (!result.Success) {
             RecordWebMetrics("to_markdown", "failed");
-            var diag = BuildFetchFailedDiagnostic(url, result.StatusCode, result.ErrorMessage);
+            var diag = BuildFetchFailedDiagnostic(url, result.StatusCode, result.ErrorMessage, result.FailureKind, result.ProviderName);
             return ToolResultBuilder.Error()
                 .WithText(diag.FormattedMessage)
                 .WithDiagnostic(diag)
@@ -193,14 +216,14 @@ public class WebToolHandlers {
     }
 
     /// <summary>
-    /// 异步执行 Web 搜索，返回匹配查询的链接列表（需要 Anthropic 供应商支持）。
+    /// 异步执行 Web 搜索，返回匹配查询的链接列表。
     /// </summary>
     /// <param name="query">搜索查询字符串。</param>
     /// <param name="allowed_domains">可选的允许域名白名单。</param>
     /// <param name="blocked_domains">可选的屏蔽域名黑名单。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>包含搜索结果链接列表与诊断信息的工具结果。</returns>
-    [McpTool(WebToolNameEnumConstants.WebSearch, "Search the web for up-to-date information (requires Anthropic provider)", "web", ConcurrencySafe = true)]
+    [McpTool(WebToolNameEnumConstants.WebSearch, "Search the web for up-to-date information", "web", ConcurrencySafe = true)]
     public async Task<ToolResult> WebSearchAsync(
         [McpToolParameter("Search query")] string query,
         [McpToolParameter("Only include results from these domains", Required = false)] string[]? allowed_domains = null,
@@ -324,16 +347,20 @@ public class WebToolHandlers {
             formattedMessage: validationError,
             details: [new DiagnosticDetail("validation_error", validationError)]);
 
-    internal static ToolDiagnostic BuildFetchFailedDiagnostic(string url, int statusCode, string? errorMessage) =>
-        ToolDiagnostic.Create(
+    internal static ToolDiagnostic BuildFetchFailedDiagnostic(
+        string url,
+        int statusCode,
+        string? errorMessage,
+        WebFetchFailureKind failureKind = WebFetchFailureKind.None,
+        string? providerName = null) {
+        var details = BuildFetchFailureDetails(url, statusCode, failureKind, providerName);
+        var suggestions = BuildFetchFailureSuggestions(failureKind);
+        return ToolDiagnostic.Create(
             reason: "FetchFailed",
             formattedMessage: errorMessage ?? "Failed to fetch web content",
-            details:
-            [
-                new DiagnosticDetail("url", url),
-                new DiagnosticDetail("statusCode", statusCode.ToString())
-            ],
-            suggestions: ["检查 URL 是否正确", "检查网络是否可用", "检查目标服务器是否正常"]);
+            details: details,
+            suggestions: suggestions);
+    }
 
     internal static ToolDiagnostic BuildRedirectDiagnostic(string originalUrl, string redirectUrl, int redirectStatusCode) =>
         ToolDiagnostic.Create(

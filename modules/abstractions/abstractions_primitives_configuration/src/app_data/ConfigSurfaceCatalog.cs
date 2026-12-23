@@ -97,6 +97,9 @@ public static class ConfigSurfaceCatalog {
         new("dsh-message-feedback.json", ConfigSurfaceCategory.State, "不要手改", "DSH 族（dsh-*）", "DSH 消息反馈"),
         new("dsh_journal/", ConfigSurfaceCategory.State, "不要手改", "DSH 族（dsh_*）", "DSH 日志/流水"),
         new("dsh_attachments/", ConfigSurfaceCategory.State, "不要手改", "DSH 族（dsh_*）", "DSH 附件存储"),
+        new("environment/", ConfigSurfaceCategory.State, "不要手改", "状态族（无前缀）", "环境事件收件箱（git 分支/HEAD 变化摘要等）"),
+        new("perception/", ConfigSurfaceCategory.State, "不要手改", "状态族（无前缀）", "感知台账与 A/B 实验报表状态"),
+        new("update-check.json", ConfigSurfaceCategory.State, "可删（会自动重建）", "状态族（无前缀）", "启动更新检查状态"),
         // ── 可再生缓存（可清）──
         new("runtime/", ConfigSurfaceCategory.Cache, "可删（自动重建）", "缓存族（无前缀）", "运行日志/崩溃转储/工具结果/剪贴板/诊断"),
         new("traces/", ConfigSurfaceCategory.Cache, "可删（自动重建）", "追踪族（traces/）", "工具调用追踪 jsonl（tool-trace-*.jsonl，追加式诊断产物）"),

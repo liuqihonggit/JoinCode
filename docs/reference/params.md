@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **40** / 阈值 **6** / 参数 **1178** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **40** / 阈值 **6** / 参数 **1182** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -13,7 +13,7 @@
 | `abstractions` | 306 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 87 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
-| `cognition` | 208 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
+| `cognition` | 212 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 31 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 68 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 64 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
@@ -562,7 +562,7 @@
 | `V2ReplBridgeTransport.EventJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS` | 桥 v2 事件上传抖动范围（毫秒） |
 | `V2ReplBridgeTransport.EventMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE` | 桥 v2 事件上传最大队列深度 |
 
-### cognition（208）
+### cognition（212）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -612,7 +612,6 @@
 | `DiminishingReturnsDetector.ConsecutiveThreshold` | 3 | `JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_CONSECUTIVE_THRESHOLD` | ConsecutiveThreshold（cognition） |
 | `DiminishingReturnsDetector.LowValueThreshold` | 0.1 | `JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_LOW_VALUE_THRESHOLD` | LowValueThreshold（cognition） |
 | `DiminishingReturnsDetector.MinimumSampleSize` | 2 | `JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_MINIMUM_SAMPLE_SIZE` | MinimumSampleSize（cognition） |
-| `DomainBlocklistChecker.CheckTimeoutMs` | 10000 | `JCC_PARAM_DOMAIN_BLOCKLIST_CHECKER_CHECK_TIMEOUT_MS` | DomainBlocklistChecker CheckTimeout（时长；默认 10 秒） |
 | `DynamicKeywordConfig.RegexTimeoutMs` | 500 | `JCC_PARAM_DYNAMIC_KEYWORD_CONFIG_REGEX_TIMEOUT_MS` | DynamicKeywordConfig RegexTimeout（时长；默认 500 毫秒） |
 | `DynamicKeywordConfigService.DebounceIntervalMs` | 200 | `JCC_PARAM_DYNAMIC_KEYWORD_CONFIG_SERVICE_DEBOUNCE_INTERVAL_MS` | DynamicKeywordConfigService DebounceInterval（时长；默认 200 毫秒） |
 | `EnvironmentToolHandlers.MaxWaitForIdleSeconds` | 120 | `JCC_PARAM_ENVIRONMENT_TOOL_HANDLERS_MAX_WAIT_FOR_IDLE_SECONDS` | 桌面 wait_for_idle 最大等待（秒） |
@@ -756,6 +755,7 @@
 | `VoiceOptions.SilenceTimeoutMs` | 3000 | `JCC_PARAM_VOICE_OPTIONS_SILENCE_TIMEOUT_MS` | VoiceOptions SilenceTimeout（时长；默认 3 秒） |
 | `VoiceService.DelayMs` | 100 | `JCC_PARAM_VOICE_SERVICE_DELAY_MS` | VoiceService Delay（时长；默认 100 毫秒） |
 | `WebContentProcessingMiddleware.MaxMarkdownLength` | 100000 | `JCC_PARAM_WEB_CONTENT_PROCESSING_MIDDLEWARE_MAX_MARKDOWN_LENGTH` | Web 内容处理 Markdown 长度上限 |
+| `WebDomainGate.CheckTimeoutMs` | 10000 | `JCC_PARAM_WEB_DOMAIN_GATE_CHECK_TIMEOUT_MS` | WebDomainGate CheckTimeout（时长；默认 10 秒） |
 | `WebFetchCache.CacheTtlMs` | 900000 | `JCC_PARAM_WEB_FETCH_CACHE_CACHE_TTL_MS` | WebFetchCache CacheTtl（时长；默认 15 分钟） |
 | `WebFetchCache.DomainCheckTtlMs` | 300000 | `JCC_PARAM_WEB_FETCH_CACHE_DOMAIN_CHECK_TTL_MS` | WebFetchCache DomainCheckTtl（时长；默认 5 分钟） |
 | `WebFetchCache.ExpirationScanFrequency1Ms` | 120000 | `JCC_PARAM_WEB_FETCH_CACHE_EXPIRATION_SCAN_FREQUENCY1_MS` | WebFetchCache ExpirationScanFrequency（时长；默认 2 分钟） |
@@ -764,6 +764,10 @@
 | `WebFetchCache.MaxDomainCheckEntries` | 128 | `JCC_PARAM_WEB_FETCH_CACHE_MAX_DOMAIN_CHECK_ENTRIES` | WebFetch 域名预检缓存条目上限 |
 | `WebFetchMiddleware.MaxHttpContentLength` | 10485760 | `JCC_PARAM_WEB_FETCH_MIDDLEWARE_MAX_HTTP_CONTENT_LENGTH` | MaxHttpContentLength（cognition） |
 | `WebFetchMiddleware.MaxRedirects` | 10 | `JCC_PARAM_WEB_FETCH_MIDDLEWARE_MAX_REDIRECTS` | MaxRedirects（cognition） |
+| `WebFetchProvider.MaxAttempts` | 3 | `JCC_PARAM_WEB_FETCH_PROVIDER_MAX_ATTEMPTS` | WebFetchProvider 最大尝试次数（含首次；默认 3） |
+| `WebFetchProvider.RequestTimeoutMs` | 30000 | `JCC_PARAM_WEB_FETCH_PROVIDER_REQUEST_TIMEOUT_MS` | WebFetchProvider 单次请求超时（时长；默认 30 秒） |
+| `WebFetchProvider.RetryBaseDelayMs` | 500 | `JCC_PARAM_WEB_FETCH_PROVIDER_RETRY_BASE_DELAY_MS` | WebFetchProvider 重试基础退避（时长；默认 500 毫秒） |
+| `WebFetchProvider.RetryMaxDelayMs` | 5000 | `JCC_PARAM_WEB_FETCH_PROVIDER_RETRY_MAX_DELAY_MS` | WebFetchProvider 重试最大退避（时长；默认 5 秒） |
 | `WebValidationMiddleware.MaxUrlLength` | 2000 | `JCC_PARAM_WEB_VALIDATION_MIDDLEWARE_MAX_URL_LENGTH` | MaxUrlLength（cognition） |
 | `Win32DesktopInputService.ClickIntervalMs` | 50 | `JCC_PARAM_WIN32_DESKTOP_INPUT_SERVICE_CLICK_INTERVAL_MS` | ClickIntervalMs（cognition） |
 | `Win32DesktopInputService.DragStepCount` | 20 | `JCC_PARAM_WIN32_DESKTOP_INPUT_SERVICE_DRAG_STEP_COUNT` | DragStepCount（cognition） |

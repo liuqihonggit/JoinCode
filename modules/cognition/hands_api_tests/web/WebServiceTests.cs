@@ -8,9 +8,9 @@ public sealed class WebServiceTests {
     private readonly Mock<IApiClient> _apiClientMock = new();
     private readonly Mock<ISearchProviderCoordinator> _coordinatorMock = new();
 
-    private async Task<WebService> CreateService() {
+    private async Task<WebService> CreateService(IWebFetchProvider[]? fetchProviders = null) {
         var cache = new WebFetchCache();
-        await using var domainChecker = new DomainBlocklistChecker(_apiClientMock.Object, cache);
+        await using var domainGate = new AnthropicDomainGate(_apiClientMock.Object, cache);
         await using var binaryStorage = new BinaryContentStorage(new IO.FileSystem.PhysicalFileSystem());
 
         var middlewares = new IMiddleware<WebContext>[]
@@ -18,14 +18,14 @@ public sealed class WebServiceTests {
             new MetricsMiddleware<WebContext>(),
             new WebValidationMiddleware(),
             new WebCacheCheckMiddleware(cache),
-            new WebDomainCheckMiddleware(domainChecker),
+            new WebDomainCheckMiddleware([domainGate]),
             new WebFetchMiddleware(_apiClientMock.Object),
             new WebContentProcessingMiddleware(new HtmlToMarkdownConverter(), binaryStorage),
             new WebCacheWriteMiddleware(cache)
         };
         var pipeline = new MiddlewarePipeline<WebContext>(middlewares.Cast<IMiddleware<WebContext>>());
 
-        return new WebService(pipeline, cache, _coordinatorMock.Object, Array.Empty<IWebFetchProvider>());
+        return new WebService(pipeline, cache, _coordinatorMock.Object, fetchProviders ?? []);
     }
 
     #region SearchAsync - 输入验证
@@ -129,6 +129,61 @@ public sealed class WebServiceTests {
         _coordinatorMock.Verify(
             c => c.SearchAsync(It.Is<SearchRequest>(r => r.BlockedDomains != null && r.BlockedDomains.Contains("bad.com")), It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    #endregion
+
+    #region FetchAsync - 提供商失败分类
+
+    [Fact]
+    public async Task FetchAsync_ProviderPolicyBlocked_ReturnsPolicyError_WithoutLocalPipelineFallback() {
+        using var env = EnvVarScope.Set("DEEPSEEK_API_KEY", "test-key");
+        _apiClientMock
+            .Setup(c => c.SendAsync(It.IsAny<ApiRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.Forbidden) {
+                Content = new StringContent("{}", Encoding.UTF8, "application/json")
+            });
+        await using var provider = new DeepSeekFetchProvider(_apiClientMock.Object, new FakeConfigRoot());
+        await using var service = await CreateService([provider]);
+
+        var result = await service.FetchAsync("https://example.com");
+
+        result.Success.Should().BeFalse();
+        result.FailureKind.Should().Be(WebFetchFailureKind.PolicyBlocked);
+        result.ProviderName.Should().Be("DeepSeek");
+        result.StatusCode.Should().Be(403);
+        result.ErrorMessage.Should().Contain("safety policy");
+        _apiClientMock.Verify(c => c.SendAsync(It.IsAny<ApiRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task FetchAsync_ProviderAuthFailed_FallsBackToLocalPipeline() {
+        using var env = EnvVarScope.Set("DEEPSEEK_API_KEY", "test-key");
+        _apiClientMock
+            .Setup(c => c.SendAsync(It.IsAny<ApiRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ApiRequest request, CancellationToken _) => {
+                if (request.Path.StartsWith("https://api.deepseek.com", StringComparison.OrdinalIgnoreCase)) {
+                    return new HttpResponseMessage(HttpStatusCode.Unauthorized) {
+                        Content = new StringContent("{}", Encoding.UTF8, "application/json")
+                    };
+                }
+                if (request.Path.StartsWith("https://api.anthropic.com", StringComparison.OrdinalIgnoreCase)) {
+                    return new HttpResponseMessage(HttpStatusCode.OK) {
+                        Content = new StringContent("{\"can_fetch\":true}")
+                    };
+                }
+                return new HttpResponseMessage(HttpStatusCode.OK) {
+                    Content = new StringContent("<html><body>Fallback local content</body></html>", Encoding.UTF8, "text/html")
+                };
+            });
+        await using var provider = new DeepSeekFetchProvider(_apiClientMock.Object, new FakeConfigRoot());
+        await using var service = await CreateService([provider]);
+
+        var result = await service.FetchAsync("https://example.com");
+
+        result.Success.Should().BeTrue();
+        result.Content.Should().Contain("Fallback local content");
+        _apiClientMock.Verify(c => c.SendAsync(It.IsAny<ApiRequest>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
     }
 
     #endregion

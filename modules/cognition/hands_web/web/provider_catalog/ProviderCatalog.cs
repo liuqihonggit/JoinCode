@@ -36,7 +36,10 @@ public sealed class ProviderCatalog : IProviderCatalog {
             .Concat(searchDescriptors)
             .Concat(fetchDescriptors)
             .ToImmutableArray();
-        _byName = FrozenDictionary.ToFrozenDictionary(_all, d => d.Name, StringComparer.OrdinalIgnoreCase);
+        // 不同类别可同名（如 DeepSeek 同时为 LLM / Search / Fetch 供应商）；按类别查询用 GetByCategory，TryGet 取首个匹配。
+        _byName = _all
+            .GroupBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+            .ToFrozenDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     }
 
     /// <inheritdoc />

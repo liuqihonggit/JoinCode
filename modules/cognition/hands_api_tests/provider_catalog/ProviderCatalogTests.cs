@@ -50,6 +50,34 @@ public sealed class ProviderCatalogTests {
             => Task.FromResult(new SearchProviderResult(false, Name, [], 0, "fake"));
     }
 
+    private sealed class FakeFetchProvider : IWebFetchProvider {
+        public string Name { get; }
+        public int Priority => 100;
+        public bool IsAvailable { get; }
+        public FakeFetchProvider(string name, bool available) {
+            Name = name;
+            IsAvailable = available;
+        }
+        public Task<WebFetchResult> FetchAsync(string url, CancellationToken cancellationToken = default)
+            => Task.FromResult(new WebFetchResult(false, url, ErrorMessage: "fake"));
+    }
+
+    [Fact]
+    public void SameVendorNameAcrossCategories_DoesNotThrow_AndCategoryLookupIsolates() {
+        var llmRegistry = new FakeLlmRegistry(
+            new FakeLlmDefinition("deepseek", "DeepSeek", ProtocolKind.OpenAiCompatible, "sk-test")
+        );
+        var searchProviders = new ISearchProvider[] { new FakeSearchProvider("DeepSeek", 90, true) };
+        var fetchProviders = new IWebFetchProvider[] { new FakeFetchProvider("DeepSeek", true) };
+
+        var catalog = new Services.Web.ProviderCatalog.ProviderCatalog(llmRegistry, searchProviders, fetchProviders);
+
+        catalog.GetAll().Should().HaveCount(3);
+        catalog.GetByCategory(ProviderCategory.Fetch).Should().ContainSingle(d => d.Name == "DeepSeek");
+        catalog.GetByCategory(ProviderCategory.Search).Should().ContainSingle(d => d.Name == "DeepSeek");
+        catalog.GetByCategory(ProviderCategory.Llm).Should().ContainSingle(d => d.Name == "deepseek");
+    }
+
     [Fact]
     public void GetAll_ReturnsLlmAndSearchProviders() {
         var llmRegistry = new FakeLlmRegistry(

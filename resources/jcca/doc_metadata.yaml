@@ -194,6 +194,12 @@ documents:
   - path: docs/implemented/adr/architecture/0244-perception-daemon-independent-process.md
     kind: ADR
     valid_until: "2027-12-22"
+  - path: docs/implemented/adr/component_strategy/0245-web-domain-gate-abstraction.md
+    kind: ADR
+    valid_until: "2027-12-24"
+  - path: docs/implemented/adr/component_strategy/0246-web-fetch-provider-template-and-policy-failures.md
+    kind: ADR
+    valid_until: "2027-12-24"
   - path: docs/implemented/adr/cli_jcc/0066-prefix-exclamation-command.md
     kind: ADR
     valid_until: "2027-12-22"

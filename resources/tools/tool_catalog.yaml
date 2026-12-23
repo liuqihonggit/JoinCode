@@ -1704,7 +1704,7 @@ tools:
     group: media
     tier: secondary
     mode: local
-    summary: "长按按键指定时长后松开（对齐 Claude hold_key）"
+    summary: "长按按键指定时长后松开"
   - id: image_describe
     group: media
     tier: secondary
@@ -1854,7 +1854,7 @@ tools:
     group: media
     tier: secondary
     mode: local
-    summary: "在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount；对齐 Claude scroll）"
+    summary: "在指定坐标滚动滚轮（方向 up/down/left/right，格数 amount）"
   - id: show_desktop_overlay
     group: media
     tier: secondary
@@ -1899,7 +1899,7 @@ tools:
     group: media
     tier: secondary
     mode: local
-    summary: "在指定坐标执行左键三击（对齐 Claude triple_click 独立成员）"
+    summary: "在指定坐标执行左键三击（x/y 可省略=当前光标，modifiers 带修饰键）"
   - id: type_text
     group: media
     tier: secondary
@@ -3336,7 +3336,7 @@ tools:
     group: web
     tier: secondary
     mode: host
-    summary: "Search the web for up-to-date information (requires Anthropic provider)"
+    summary: "Search the web for up-to-date information"
   - id: web_to_markdown
     group: web
     tier: secondary

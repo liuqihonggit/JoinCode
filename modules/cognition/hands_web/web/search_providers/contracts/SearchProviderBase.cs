@@ -3,7 +3,6 @@ namespace Services.Web;
 /// <summary>
 /// 搜索供应商抽象基类 — 提供公共骨架（Stopwatch 计时 + try-catch 错误处理 + 日志记录）。
 /// 子类只需实现 <see cref="SearchCoreAsync"/> 核心搜索逻辑，无需关心计时和异常包装。
-/// 类似 DSH LlmAdapter 的"抽象类 + 默认实现 + 选择性覆写"模式。
 /// </summary>
 public abstract class SearchProviderBase : ISearchProvider, IAsyncDisposable {
     private readonly ILogger? _logger;

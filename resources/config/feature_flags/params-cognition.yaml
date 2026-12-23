@@ -669,13 +669,41 @@ parameters:
     fail_safe: true
     group: cognition
     description: "DynamicKeywordConfigService DebounceInterval（时长；默认 200 毫秒）"
-  - key: DomainBlocklistChecker.CheckTimeoutMs
-    env: JCC_PARAM_DOMAIN_BLOCKLIST_CHECKER_CHECK_TIMEOUT_MS
+  - key: WebFetchProvider.MaxAttempts
+    env: JCC_PARAM_WEB_FETCH_PROVIDER_MAX_ATTEMPTS
+    type: int
+    default: 3
+    fail_safe: true
+    group: cognition
+    description: "WebFetchProvider 最大尝试次数（含首次；默认 3）"
+  - key: WebFetchProvider.RequestTimeoutMs
+    env: JCC_PARAM_WEB_FETCH_PROVIDER_REQUEST_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "WebFetchProvider 单次请求超时（时长；默认 30 秒）"
+  - key: WebFetchProvider.RetryBaseDelayMs
+    env: JCC_PARAM_WEB_FETCH_PROVIDER_RETRY_BASE_DELAY_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "WebFetchProvider 重试基础退避（时长；默认 500 毫秒）"
+  - key: WebFetchProvider.RetryMaxDelayMs
+    env: JCC_PARAM_WEB_FETCH_PROVIDER_RETRY_MAX_DELAY_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "WebFetchProvider 重试最大退避（时长；默认 5 秒）"
+  - key: WebDomainGate.CheckTimeoutMs
+    env: JCC_PARAM_WEB_DOMAIN_GATE_CHECK_TIMEOUT_MS
     type: long
     default: 10000
     fail_safe: true
     group: cognition
-    description: "DomainBlocklistChecker CheckTimeout（时长；默认 10 秒）"
+    description: "WebDomainGate CheckTimeout（时长；默认 10 秒）"
   - key: WebFetchCache.CacheTtlMs
     env: JCC_PARAM_WEB_FETCH_CACHE_CACHE_TTL_MS
     type: long

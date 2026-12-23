@@ -39,7 +39,7 @@ ISearchProvider (统一抽象)
   ├─ SerperSearchProvider        (Priority=200, SERPER_API_KEY, Google 结果)
   ├─ BraveSearchProvider         (Priority=300, BRAVE_API_KEY)
   ├─ SearXNGSearchProvider       (Priority=400, SEARXNG_URL, 自托管)
-  ├─ AnthropicSearchProvider     (Priority=500, 现有逻辑提取, 仅 Anthropic provider 可用)
+  ├─ AnthropicSearchProvider     (Priority=500, 当前 LLM 采用 Anthropic 协议时可用, 失败由链继续兜底)
   └─ SubAgentSearchProvider      (Priority=999, 兜底, WebFetch + LLM 整理)
 ```
 
@@ -53,7 +53,7 @@ ISearchProvider (统一抽象)
 
 4. **配置驱动** — 各 provider 通过环境变量激活：`TAVILY_API_KEY`/`SERPER_API_KEY`/`BRAVE_API_KEY`/`SEARXNG_URL`。未配置的 provider `IsAvailable=false` 自动跳过
 
-5. **现有 Anthropic 逻辑保留** — 提取为 `AnthropicSearchProvider`，仅当 `ProviderConfig.Definition.SupportsWebSearch=true` 时 `IsAvailable=true`。原有 `web_search_20250305` 服务端搜索链路不变
+5. **Anthropic 协议服务端搜索作为普通后端** — `AnthropicSearchProvider` 在当前 LLM 采用 Anthropic 协议且存在查询服务时 `IsAvailable=true`（不再使用按品牌声明能力的 `IProviderDefinition.SupportsWebSearch` 旗标）；端点不支持 `web_search_20250305` 时由协调器继续尝试下一供应商。原有服务端搜索链路不变
 
 6. **`WebService.SearchAsync` 改造** — 删除 `SupportsWebSearch` 检查，改为委托 `SearchProviderCoordinator.SearchAsync`。输入验证（空 query、allowed+blocked 互斥）保留在 WebService 层
 
@@ -105,7 +105,7 @@ modules/cognition/hands/web/
 
 - **正向**：任何 provider 都能用 WebSearch；多供应商容错；兜底保证永不返回"不可用"
 - **负向**：新增 6 个 provider 类 + 1 个 Coordinator，代码量增加；需配置多个 API key 才能用上对应供应商
-- **中性**：现有 `WebServiceTests` 中 `SupportsWebSearch=false` 返回错误的测试需改为"所有 provider 不可用时走兜底"
+- **中性**：`SupportsWebSearch` 品牌能力旗标及其测试已移除；Anthropic 后端可用性按 Anthropic 协议判定，工具描述不写供应商专属约束
 
 ## 验收
 

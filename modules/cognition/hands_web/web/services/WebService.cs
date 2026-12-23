@@ -3,7 +3,7 @@ namespace Services.Web;
 /// <summary>
 /// Web服务实现 — URL获取、缓存、域名安全检查、重定向安全、HTML转Markdown
 /// 对齐TS版 WebFetchTool/utils.ts 的核心逻辑
-/// FetchAsync 优先尝试 IWebFetchProvider 供应商（如 DeepSeek Fetch），全失败回退到中间件管道
+/// FetchAsync 按 Priority 尝试 IWebFetchProvider 供应商（如 DeepSeek Fetch），策略拒绝短路返回，其余失败回退到中间件管道
 /// SearchAsync 直接实现
 /// </summary>
 public sealed partial class WebService : ServiceEntity, IWebService {
@@ -33,7 +33,7 @@ public sealed partial class WebService : ServiceEntity, IWebService {
         _pipeline = pipeline;
         _cache = cache;
         _searchCoordinator = searchCoordinator;
-        _fetchProviders = fetchProviders.ToImmutableArray();
+        _fetchProviders = fetchProviders.OrderBy(p => p.Priority).ToImmutableArray();
         _telemetryService = telemetryService;
         _logger = logger;
     }
@@ -84,6 +84,10 @@ public sealed partial class WebService : ServiceEntity, IWebService {
                     return result;
                 }
                 _logger?.LogWarning("Fetch 供应商 {Name} 失败: {Error}", provider.Name, result.ErrorMessage);
+                if (result.FailureKind == WebFetchFailureKind.PolicyBlocked) {
+                    _logger?.LogWarning("Fetch 供应商 {Name} 策略拒绝 URL，停止回退本地管道: {Url}", provider.Name, url);
+                    return result;
+                }
             } catch (OperationCanceledException) {
                 throw;
             } catch (Exception ex) {

@@ -21,7 +21,7 @@
 | Bridge 地址 | `BridgeApiClient.cs` + `BridgeMain.Helpers.cs` | `http://localhost:3456` 和 `https://claude.ai` 分散 |
 | Azure OAuth | `AzureProviderDefinition.cs` | 端点写死，无法配置 |
 | MCP 注册表 | `McpOfficialRegistry.cs` | `const string`，无法覆盖 |
-| 域名黑名单 API | `DomainBlocklistChecker.cs` | URL 写死 |
+| 域名黑名单 API | `AnthropicDomainGate.cs` | URL 写死 |
 | Chrome 集成 | `ChromeIntegrationService.cs` | URL 写死 |
 
 部分地址可通过环境变量覆盖（`JCC_ENDPOINT`、`JCC_API_BASE_URL`），但基础设施地址（GitHub API、MCP 注册表、OAuth）完全游离在配置体系之外。
@@ -60,7 +60,6 @@ public static class JccEndpoints
 
     // 其他
     public const string ChromeIntegrationUrl = "https://jcc.dev/chrome";
-    public const string DomainBlocklistApiBase = "https://api.anthropic.com/api/web/domain_info";
 }
 ```
 
@@ -103,7 +102,7 @@ public static class JccEndpointsResolver
 | `AzureProviderDefinition.cs` | OAuth 端点 → `JccEndpoints.AzureOAuth*` |
 | `BridgeApiClient.cs` | `http://localhost:3456` → `JccEndpoints.DefaultBridgeLocal` |
 | `BridgeMain.Helpers.cs` | `https://claude.ai` → `JccEndpoints.DefaultBridgeRemote` |
-| `DomainBlocklistChecker.cs` | URL → `JccEndpoints.DomainBlocklistApiBase` |
+| `AnthropicDomainGate.cs` | Anthropic 专属门闸自持域名预检 URL，不再挂共享 `JccEndpoints` |
 | `ChromeIntegrationService.cs` | URL → `JccEndpoints.ChromeIntegrationUrl` |
 
 ## 替代方案

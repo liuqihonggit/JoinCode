@@ -82,13 +82,85 @@ public sealed class DeepSeekFetchProviderTests {
     }
 
     [Fact]
-    public async Task FetchAsync_ApiError_ReturnsFailure() {
+    public async Task FetchAsync_ApiError_RetriesThenReturnsTransientFailure() {
         using var env = EnvVarScope.Set("DEEPSEEK_API_KEY", "test-key");
-        await using var provider = new DeepSeekFetchProvider(CreateJsonApiClient("{}", HttpStatusCode.InternalServerError).Object, new FakeConfigRoot());
+        var mock = CreateJsonApiClient("{}", HttpStatusCode.InternalServerError);
+        await using var provider = new DeepSeekFetchProvider(mock.Object, new FakeConfigRoot());
 
         var result = await provider.FetchAsync("https://example.com");
 
         result.Success.Should().BeFalse();
+        result.FailureKind.Should().Be(WebFetchFailureKind.Transient);
+        result.StatusCode.Should().Be(500);
+        result.ProviderName.Should().Be("DeepSeek");
+        result.ErrorMessage.Should().Contain("DeepSeek Fetch");
+        mock.Verify(c => c.SendAsync(It.IsAny<ApiRequest>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+    }
+
+    [Fact]
+    public async Task FetchAsync_Forbidden_MapsToPolicyBlocked_WithoutRetry() {
+        using var env = EnvVarScope.Set("DEEPSEEK_API_KEY", "test-key");
+        var mock = CreateJsonApiClient("""{"error":{"message":"Fetch request was rejected by safety policy"}}""", HttpStatusCode.Forbidden);
+        await using var provider = new DeepSeekFetchProvider(mock.Object, new FakeConfigRoot());
+
+        var result = await provider.FetchAsync("https://example.com");
+
+        result.Success.Should().BeFalse();
+        result.FailureKind.Should().Be(WebFetchFailureKind.PolicyBlocked);
+        result.StatusCode.Should().Be(403);
+        result.ProviderName.Should().Be("DeepSeek");
+        result.ErrorMessage.Should().Contain("safety policy");
+        mock.Verify(c => c.SendAsync(It.IsAny<ApiRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task FetchAsync_TooManyRequestsThenSuccess_RetriesAndSucceeds() {
+        using var env = EnvVarScope.Set("DEEPSEEK_API_KEY", "test-key");
+        var calls = 0;
+        var mock = new Mock<IApiClient>();
+        mock.Setup(c => c.SendAsync(It.IsAny<ApiRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => {
+                calls++;
+                return calls == 1
+                    ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Content = new StringContent("{}", Encoding.UTF8, "application/json") }
+                    : new HttpResponseMessage(HttpStatusCode.OK) {
+                        Content = new StringContent("""{"title":"Ok","content":"Recovered"}""", Encoding.UTF8, "application/json")
+                    };
+            });
+        await using var provider = new DeepSeekFetchProvider(mock.Object, new FakeConfigRoot());
+
+        var result = await provider.FetchAsync("https://example.com");
+
+        result.Success.Should().BeTrue();
+        result.Content.Should().Be("# Ok\n\nRecovered");
+        calls.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task FetchAsync_Unauthorized_MapsToAuthFailed_WithoutRetry() {
+        using var env = EnvVarScope.Set("DEEPSEEK_API_KEY", "test-key");
+        var mock = CreateJsonApiClient("{}", HttpStatusCode.Unauthorized);
+        await using var provider = new DeepSeekFetchProvider(mock.Object, new FakeConfigRoot());
+
+        var result = await provider.FetchAsync("https://example.com");
+
+        result.Success.Should().BeFalse();
+        result.FailureKind.Should().Be(WebFetchFailureKind.AuthFailed);
+        result.ErrorMessage.Should().Contain("DEEPSEEK_API_KEY");
+        mock.Verify(c => c.SendAsync(It.IsAny<ApiRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task FetchAsync_NonHttpUrl_ReturnsInvalidUrl_WithoutCallingApi() {
+        using var env = EnvVarScope.Set("DEEPSEEK_API_KEY", "test-key");
+        var mock = CreateJsonApiClient("{}");
+        await using var provider = new DeepSeekFetchProvider(mock.Object, new FakeConfigRoot());
+
+        var result = await provider.FetchAsync("ftp://example.com/file");
+
+        result.Success.Should().BeFalse();
+        result.FailureKind.Should().Be(WebFetchFailureKind.InvalidUrl);
+        mock.Verify(c => c.SendAsync(It.IsAny<ApiRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

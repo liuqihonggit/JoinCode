@@ -136,9 +136,6 @@ public abstract class OpenAICompatibleProviderDefinitionBase : IProviderDefiniti
     public virtual OAuthConfig? GetOAuthConfig() => null;
 
     /// <inheritdoc />
-    public virtual bool SupportsWebSearch => false;
-
-    /// <inheritdoc />
     public virtual bool RequiresInteractiveEndpoint => false;
 
     /// <inheritdoc />

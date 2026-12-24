@@ -44,7 +44,7 @@ public sealed class ArgumentSubstitutorTests {
 
     [Fact]
     public void Substitute_SessionId_ReplacesPlaceholder() {
-        _sut.Substitute("session: ${CLAUDE_SESSION_ID}", null, sessionId: "sess-123")
+        _sut.Substitute("session: ${CLAUDE_SESSION_ID}", null, sessionId: SessionId.From("sess-123"))
             .Should().Be("session: sess-123");
     }
 

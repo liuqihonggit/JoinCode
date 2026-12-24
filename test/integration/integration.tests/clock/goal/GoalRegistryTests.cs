@@ -10,7 +10,7 @@ public sealed class GoalRegistryTests : IDisposable {
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "jcc-goal-registry-" + Guid.NewGuid().ToString("N")[..8]);
     private readonly ServiceProvider _serviceProvider;
     private readonly GoalStateStore _store;
-    private const string SessionId = "test-session-registry";
+    private static readonly SessionId SessionId = SessionId.From("test-session-registry");
     private bool _disposed;
 
     public GoalRegistryTests() {

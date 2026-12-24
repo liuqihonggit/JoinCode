@@ -12,7 +12,7 @@ public sealed record ToolTraceRecord {
     [JsonPropertyName("spanId")] public string? SpanId { get; init; }
 
     /// <summary>会话 ID（来自 SubAgentContext，可为空）。</summary>
-    [JsonPropertyName("sessionId")] public string? SessionId { get; init; }
+    [JsonPropertyName("sessionId")] public SessionId? SessionId { get; init; }
 
     /// <summary>Agent ID（来自 SubAgentContext，可为空）。</summary>
     [JsonPropertyName("agentId")] public AgentId? AgentId { get; init; }

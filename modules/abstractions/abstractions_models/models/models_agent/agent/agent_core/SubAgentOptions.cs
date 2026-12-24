@@ -51,7 +51,7 @@ public sealed class SubAgentOptions {
     /// <summary>获取内容替换状态。</summary>
     public JoinCode.Abstractions.LLM.Chat.ContentReplacementState? ContentReplacementState { get; init; }
     /// <summary>获取会话标识。</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
     /// <summary>获取努力级别。</summary>
     public string? Effort { get; init; }
     /// <summary>获取目标标识。</summary>

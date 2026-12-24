@@ -102,7 +102,7 @@ public partial class ChatService : IChatService {
     public async IAsyncEnumerable<string> SendMessageStreamAsync(string message, [EnumeratorCancellation] CancellationToken cancellationToken = default) {
         using var queryScope = ChatQueryScope.Enter(conversationTurn: NextConversationTurn(), sessionId: _contextManager.SessionId);
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-        var context = new ChatMiddlewareContext { Message = message, SpanName = "chat.send.stream", ConversationTurn = queryScope.ConversationTurn, ToolUseContext = queryScope.ToolUseContext, SessionId = queryScope.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId, QueryId = queryScope.QueryId, SkipDToTPreCheck = true };
+        var context = new ChatMiddlewareContext { Message = message, SpanName = "chat.send.stream", ConversationTurn = queryScope.ConversationTurn, ToolUseContext = queryScope.ToolUseContext, SessionId = queryScope.SessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId), QueryId = queryScope.QueryId, SkipDToTPreCheck = true };
 
         await foreach (var evt in _middlewarePipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false)) {
             if (evt.Type == ChatStreamEventType.Content && evt.Content is not null) {
@@ -121,7 +121,7 @@ public partial class ChatService : IChatService {
         // 发送提醒注入 — system-reminder 形态追加到消息末尾（10 分钟冷却；与 SessionController 共享静态 Instance，
         // GUI 主链路与 TUI 回退路径互斥覆盖，冷却防双注入）
         message = SendReminderInjector.Instance.Append(message);
-        var context = new ChatMiddlewareContext { Message = message, SpanName = "chat.send.events", ConversationTurn = queryScope.ConversationTurn, ToolUseContext = queryScope.ToolUseContext, SessionId = queryScope.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId, QueryId = queryScope.QueryId, EventConsumer = eventConsumer, RequireRoundGate = RoundGatePolicy.IsEnabledForChatPipeline() };
+        var context = new ChatMiddlewareContext { Message = message, SpanName = "chat.send.events", ConversationTurn = queryScope.ConversationTurn, ToolUseContext = queryScope.ToolUseContext, SessionId = queryScope.SessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId), QueryId = queryScope.QueryId, EventConsumer = eventConsumer, RequireRoundGate = RoundGatePolicy.IsEnabledForChatPipeline() };
 
         await foreach (var evt in _middlewarePipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false)) {
             yield return evt;
@@ -136,7 +136,7 @@ public partial class ChatService : IChatService {
     public async Task<string> SendMessageAsync(string message, CancellationToken cancellationToken = default) {
         using var queryScope = ChatQueryScope.Enter(conversationTurn: NextConversationTurn(), sessionId: _contextManager.SessionId);
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-        var context = new ChatMiddlewareContext { Message = message, SpanName = "chat.send.sync", ConversationTurn = queryScope.ConversationTurn, ToolUseContext = queryScope.ToolUseContext, SessionId = queryScope.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId, QueryId = queryScope.QueryId, SkipDToTPreCheck = true };
+        var context = new ChatMiddlewareContext { Message = message, SpanName = "chat.send.sync", ConversationTurn = queryScope.ConversationTurn, ToolUseContext = queryScope.ToolUseContext, SessionId = queryScope.SessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId), QueryId = queryScope.QueryId, SkipDToTPreCheck = true };
 
         var responseBuilder = new StringBuilder();
 
@@ -160,11 +160,12 @@ public partial class ChatService : IChatService {
     private int NextConversationTurn() => Interlocked.Increment(ref _conversationTurn) - 1;
 
     /// <summary>会话翻页/清空时取消旧会话后台任务并清看门狗状态（ADR 0227）。</summary>
-    private void CancelSessionBackgroundTasks(string? sessionId) {
-        if (string.IsNullOrWhiteSpace(sessionId))
+    private void CancelSessionBackgroundTasks(SessionId? sessionId) {
+        if (sessionId is null || sessionId.Value.IsEmpty)
             return;
-        var cancelled = _toolTaskHost?.CancelSession(sessionId) ?? 0;
-        _watchdogMonitor?.ClearSession(sessionId);
+        var sid = sessionId.Value;
+        var cancelled = _toolTaskHost?.CancelSession(sid) ?? 0;
+        _watchdogMonitor?.ClearSession(sid);
         if (cancelled > 0)
             _logger?.LogInformation("[WATCHDOG] 会话结束取消后台任务 {SessionId} count={Count}", sessionId, cancelled);
     }
@@ -185,7 +186,7 @@ public partial class ChatService : IChatService {
         if (_transcriptService is null) {
             // 无 transcript 服务（极简宿主/测试）：没有磁盘代次可翻，退回清内存
             await ClearHistoryAsync(cancellationToken).ConfigureAwait(false);
-            return _contextManager.SessionId;
+            return _contextManager.SessionId.Value;
         }
 
         return await SessionEpochSwitcher.BeginNewAsync(

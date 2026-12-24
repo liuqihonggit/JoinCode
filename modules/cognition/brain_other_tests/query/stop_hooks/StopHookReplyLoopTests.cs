@@ -10,10 +10,10 @@ namespace Core.Tests.StopHooks;
 public sealed class StopHookReplyLoopTests {
     /// <summary>可编程阻断序列 + 会话 ID 捕获的假 Stop hook 管理器。</summary>
     private sealed class FakeStopHookManager : IQueryStopHookManager {
-        public List<string> SeenSessionIds { get; } = [];
+        public List<SessionId> SeenSessionIds { get; } = [];
         public Queue<StopHookResult> Results { get; } = new();
 
-        public Task<StopHookResult> ExecuteStopHooksAsync(string sessionId, string reason, CancellationToken ct = default) {
+        public Task<StopHookResult> ExecuteStopHooksAsync(SessionId sessionId, string reason, CancellationToken ct = default) {
             SeenSessionIds.Add(sessionId);
             return Task.FromResult(Results.Count > 0 ? Results.Dequeue() : StopHookResult.Continue());
         }
@@ -22,7 +22,7 @@ public sealed class StopHookReplyLoopTests {
         public void UnregisterStopHook(string hookName) { }
     }
 
-    private static QueryMiddlewareContext CreateContext(string? sessionId = null) => new() {
+    private static QueryMiddlewareContext CreateContext(SessionId? sessionId = null) => new() {
         UserInput = "test",
         ChatHistory = new MessageList(),
         Config = new QueryEngineConfig(),
@@ -47,11 +47,11 @@ public sealed class StopHookReplyLoopTests {
         var manager = new FakeStopHookManager();
         manager.Results.Enqueue(StopHookResult.Block("任务未完成，请继续收尾"));
 
-        var (context, seen) = await RunHookAsync(manager, CreateContext(sessionId: "my-session-42")).ConfigureAwait(true);
+        var (context, seen) = await RunHookAsync(manager, CreateContext(sessionId: SessionId.From("my-session-42"))).ConfigureAwait(true);
 
         context.StopHookBlockingMessages.Should().ContainSingle("hook 主动阻断应产生回灌消息");
         context.StopHookBlockingMessages[0].Should().Be("任务未完成，请继续收尾");
-        seen.SeenSessionIds.Should().Contain("my-session-42", "sessionId 应从 QueryOptions 透传（旧硬编码修复）");
+        seen.SeenSessionIds.Should().Contain(SessionId.From("my-session-42"), "sessionId 应从 QueryOptions 透传（旧硬编码修复）");
     }
 
     [Fact]

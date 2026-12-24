@@ -24,7 +24,7 @@ public sealed record ChatRoomState {
     public ImmutableList<TeamMessage> MessagesByTime { get; init; } = ImmutableList<TeamMessage>.Empty;
 
     /// <summary>会话 ID（文件邮箱需要）</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>团队级允许路径（不可变，Path → TeamAllowedPath）</summary>
     public ImmutableHamT<string, TeamAllowedPath> AllowedPaths { get; init; } = ImmutableHamT<string, TeamAllowedPath>.Empty;

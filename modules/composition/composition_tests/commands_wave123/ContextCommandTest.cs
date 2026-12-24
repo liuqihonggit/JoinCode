@@ -42,7 +42,7 @@ public sealed class ContextCommandTest {
         };
         var context = new ChatCommandContext {
             Arguments = "",
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
         };

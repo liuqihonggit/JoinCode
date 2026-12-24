@@ -40,7 +40,7 @@ public sealed partial class BridgeMainTests {
     public void BridgeWorkItem_WorkType_DefaultNull() {
         var item = new BridgeWorkItem {
             WorkId = "work-001",
-            SessionId = "s1",
+            SessionId = SessionId.From("s1"),
         };
         Assert.Null(item.WorkType);
     }
@@ -49,7 +49,7 @@ public sealed partial class BridgeMainTests {
     public void BridgeWorkItem_WorkType_Healthcheck() {
         var item = new BridgeWorkItem {
             WorkId = "work-001",
-            SessionId = "s1",
+            SessionId = SessionId.From("s1"),
             WorkType = "healthcheck",
         };
         Assert.Equal("healthcheck", item.WorkType);
@@ -59,7 +59,7 @@ public sealed partial class BridgeMainTests {
     public void BridgeWorkItem_WorkType_Session() {
         var item = new BridgeWorkItem {
             WorkId = "work-002",
-            SessionId = "s2",
+            SessionId = SessionId.From("s2"),
             WorkType = "session",
         };
         Assert.Equal("session", item.WorkType);
@@ -69,7 +69,7 @@ public sealed partial class BridgeMainTests {
     public void BridgeWorkItem_Secret_Field() {
         var item = new BridgeWorkItem {
             WorkId = "work-003",
-            SessionId = "s3",
+            SessionId = SessionId.From("s3"),
             Secret = "dGVzdA",
         };
         Assert.Equal("dGVzdA", item.Secret);

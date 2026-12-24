@@ -7,7 +7,7 @@ namespace Core.Bridge;
 public sealed partial class BridgeQRCodeData {
     /// <summary>会话 ID</summary>
     [JsonPropertyName("sessionId")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>连接端点</summary>
     [JsonPropertyName("endpoint")]
@@ -28,7 +28,7 @@ public sealed partial class BridgeQRCodeData {
 public sealed partial class BridgeSessionDisplay {
     /// <summary>会话 ID</summary>
     [JsonPropertyName("sessionId")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>客户端名称</summary>
     [JsonPropertyName("clientName")]
@@ -50,7 +50,7 @@ public sealed partial class BridgeSessionDisplay {
 public sealed partial class BridgeUIService : ServiceEntity {
     private readonly ILogger<BridgeUIService>? _logger;
     private readonly IClockService _clock;
-    private readonly ConcurrentDictionary<string, BridgeSessionDisplay> _activeSessions;
+    private readonly ConcurrentDictionary<SessionId, BridgeSessionDisplay> _activeSessions;
 
     /// <summary>
     /// 构造 BridgeUIService
@@ -62,7 +62,7 @@ public sealed partial class BridgeUIService : ServiceEntity {
         IClockService? clock = null) {
         _logger = logger;
         _clock = clock ?? SystemClockService.Instance;
-        _activeSessions = new ConcurrentDictionary<string, BridgeSessionDisplay>();
+        _activeSessions = new ConcurrentDictionary<SessionId, BridgeSessionDisplay>();
     }
 
     /// <summary>
@@ -74,11 +74,10 @@ public sealed partial class BridgeUIService : ServiceEntity {
     /// <param name="ct">取消令牌</param>
     /// <returns>QR 码数据</returns>
     public Task<BridgeQRCodeData> GenerateQRDataAsync(
-        string sessionId,
+        SessionId sessionId,
         string endpoint,
         int? ttlMs = null,
         CancellationToken ct = default) {
-        ArgumentNullException.ThrowIfNull(sessionId);
         ArgumentNullException.ThrowIfNull(endpoint);
 
         var token = GenerateAuthToken();
@@ -131,7 +130,7 @@ public sealed partial class BridgeUIService : ServiceEntity {
 
         sb.AppendLine("│  └───────────────────────┘  │");
         sb.AppendLine("│                             │");
-        sb.AppendLine($"│  Session: {qrData.SessionId[..Math.Min(qrData.SessionId.Length, 16)]}  │");
+        sb.AppendLine($"│  Session: {qrData.SessionId.Value[..Math.Min(qrData.SessionId.Value.Length, 16)]}  │");
         sb.AppendLine($"│  Expires: {expiresTime}  │");
         sb.AppendLine("└─────────────────────────────┘");
 
@@ -198,7 +197,7 @@ public sealed partial class BridgeUIService : ServiceEntity {
     /// 从活跃列表移除会话
     /// </summary>
     /// <param name="sessionId">会话 ID</param>
-    public void UnregisterSession(string sessionId) {
+    public void UnregisterSession(SessionId sessionId) {
         if (_activeSessions.TryRemove(sessionId, out _)) {
             _logger?.LogDebug("[BridgeUIService] 移除会话: {SessionId}", sessionId);
         }

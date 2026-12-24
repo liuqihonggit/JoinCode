@@ -89,9 +89,9 @@ public sealed partial class MagicDocsManager : ServiceEntity, IFileReadListener,
 
         _logger?.LogDebug("Magic Docs 更新提示词已构建: {FilePath}", doc.FilePath);
 
-        if (_forkManager is not null && context.SessionId is not null) {
+        if (_forkManager is not null && context.SessionId is { } parentSessionId && !parentSessionId.IsEmpty) {
             var forkOptions = new ForkOptions {
-                ParentSessionId = context.SessionId,
+                ParentSessionId = parentSessionId.Value,
                 TaskDescription = "magic_docs",
                 AllowedTools = [FileToolNameEnumConstants.FileEdit],
                 UseExactTools = true,

@@ -143,7 +143,7 @@ public sealed class FaultInjectionBridgeApiClient : IDisposable {
     /// <param name="sessionId">会话标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>重连响应,失败时返回 null</returns>
-    public Task<BridgeReconnectResponse?> ReconnectSessionAsync(string environmentId, string sessionId, CancellationToken ct) {
+    public Task<BridgeReconnectResponse?> ReconnectSessionAsync(string environmentId, SessionId sessionId, CancellationToken ct) {
         CheckFault("reconnectSession");
         return _inner.ReconnectSessionAsync(environmentId, sessionId, ct);
     }

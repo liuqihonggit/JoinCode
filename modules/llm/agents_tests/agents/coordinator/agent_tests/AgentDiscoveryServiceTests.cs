@@ -20,9 +20,9 @@ public sealed class AgentDiscoveryServiceTests : IAsyncDisposable {
         _service = new AgentDiscoveryService(_fs, _tempRegistryPath, null, _clockMock.Object);
     }
 
-    private static AgentRegistryInfo CreateAgentInfo(AgentId agentId, string sessionId = "session1") => new() {
+    private static AgentRegistryInfo CreateAgentInfo(AgentId agentId, SessionId? sessionId = null) => new() {
         AgentId = agentId,
-        SessionId = sessionId,
+        SessionId = sessionId ?? SessionId.From("session1"),
         ProcessId = Environment.ProcessId,
         DisplayName = agentId.Value,
         Role = "Worker",
@@ -43,7 +43,7 @@ public sealed class AgentDiscoveryServiceTests : IAsyncDisposable {
         var info = CreateAgentInfo(AgentId.From("agent-002"));
         await _service.RegisterAsync(info);
 
-        await _service.UnregisterAsync(AgentId.From("agent-002"), "session1");
+        await _service.UnregisterAsync(AgentId.From("agent-002"), SessionId.From("session1"));
         var discovered = await _service.DiscoverAsync();
 
         discovered.Should().NotContain(a => a.AgentId == AgentId.From("agent-002"));
@@ -70,12 +70,12 @@ public sealed class AgentDiscoveryServiceTests : IAsyncDisposable {
 
     [Fact]
     public async Task DiscoverBySessionAsync_FiltersBySession() {
-        var info1 = CreateAgentInfo(AgentId.From("agent-a"), "session1");
-        var info2 = CreateAgentInfo(AgentId.From("agent-b"), "session2");
+        var info1 = CreateAgentInfo(AgentId.From("agent-a"), SessionId.From("session1"));
+        var info2 = CreateAgentInfo(AgentId.From("agent-b"), SessionId.From("session2"));
         await _service.RegisterAsync(info1);
         await _service.RegisterAsync(info2);
 
-        var session1Agents = await _service.DiscoverBySessionAsync("session1");
+        var session1Agents = await _service.DiscoverBySessionAsync(SessionId.From("session1"));
 
         session1Agents.Should().ContainSingle(a => a.AgentId == AgentId.From("agent-a"));
         session1Agents.Should().NotContain(a => a.AgentId == AgentId.From("agent-b"));
@@ -91,7 +91,7 @@ public sealed class AgentDiscoveryServiceTests : IAsyncDisposable {
 
         var laterTime = baseTime + TimeSpan.FromSeconds(5);
         _clockMock.Setup(c => c.GetUtcNow()).Returns(laterTime);
-        await _service.HeartbeatAsync(AgentId.From("agent-hb"), "session1");
+        await _service.HeartbeatAsync(AgentId.From("agent-hb"), SessionId.From("session1"));
 
         var discovered = await _service.DiscoverAsync();
         var agent = discovered.Should().ContainSingle(a => a.AgentId == AgentId.From("agent-hb")).Subject;

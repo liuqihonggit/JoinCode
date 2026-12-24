@@ -103,7 +103,7 @@ public sealed partial class ContextFoldExecutor {
         if (_notebookService is not null) {
             try {
                 foldId = await _notebookService.SaveFoldArchiveAsync(
-                    "default", foldable, summary, cancellationToken).ConfigureAwait(false);
+                    SessionId.From("default"), foldable, summary, cancellationToken).ConfigureAwait(false);
             } catch (Exception ex) {
                 _logger?.LogWarning(ex, "Failed to save fold archive to notebook, continuing without archive");
             }

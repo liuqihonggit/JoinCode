@@ -31,7 +31,7 @@ public sealed class V1BridgeInitContext : ITokenValidationContext, INullCheckCon
     /// <summary>会话入口 URL</summary>
     public string? SessionIngressUrl { get; set; }
     /// <summary>会话 ID</summary>
-    public string? SessionId { get; set; }
+    public SessionId? SessionId { get; set; }
     /// <summary>桥初始化状态</summary>
     public BridgeInitState? State { get; set; }
     /// <summary>工作轮询循环</summary>

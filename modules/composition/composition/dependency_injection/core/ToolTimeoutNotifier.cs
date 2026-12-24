@@ -44,8 +44,8 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         // ADR 0171: 会话身份优先取生命周期条目随行带出的 SessionId。
         // 监控循环跑在 hosted service 的 Task.Run 里，ExecutionContext 中没有子代理作用域，
         // 只能作兜底（历史上工具在有作用域的调用栈内被通知时才会命中）。
-        var sessionId = info.SessionId ?? SubAgentContext.Current?.SessionId;
-        if (string.IsNullOrEmpty(sessionId)) {
+        var sessionIdOrNull = info.SessionId ?? SubAgentContext.Current?.SessionId;
+        if (sessionIdOrNull is not { } sessionId || sessionId.IsEmpty) {
             _logger?.LogWarning("[ToolTimeoutNotifier] 工具条目无会话归因，无法唤醒宿主（ADR 0171 需补 SessionId）: {ToolName} 实例={Instance} PID={Pid}",
                 info.ToolName, info.InstanceId ?? "-", info.ProcessId);
             return ToolNoticeReceipt.Undeliverable;
@@ -67,8 +67,8 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         _logger?.LogWarning("[ToolTimeoutNotifier] 工具到期待决（未终止）: {ToolName} 已运行 {Elapsed}s PID={Pid} Agent={Agent}",
             info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, info.AgentId is { } timeoutAgentId ? timeoutAgentId.Value : "main");
 
-        var sessionId = info.SessionId ?? SubAgentContext.Current?.SessionId;
-        if (string.IsNullOrEmpty(sessionId))
+        var sessionIdOrNull = info.SessionId ?? SubAgentContext.Current?.SessionId;
+        if (sessionIdOrNull is not { } sessionId || sessionId.IsEmpty)
             return ToolNoticeReceipt.Undeliverable;
 
         return await DeliverAsync(
@@ -82,8 +82,8 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         _logger?.LogWarning("[ToolTimeoutNotifier] 工具即将越过硬上限: {ToolName} 已运行 {Elapsed}s PID={Pid}",
             info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId);
 
-        var sessionId = info.SessionId ?? SubAgentContext.Current?.SessionId;
-        if (string.IsNullOrEmpty(sessionId))
+        var sessionIdOrNull = info.SessionId ?? SubAgentContext.Current?.SessionId;
+        if (sessionIdOrNull is not { } sessionId || sessionId.IsEmpty)
             return ToolNoticeReceipt.Undeliverable;
 
         return await DeliverAsync(
@@ -96,7 +96,7 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     /// <para>ADR 0177：只有主代理一定会看到的两条路径返回 Delivered，其余一律 Undeliverable —— 未送达不处决。</para>
     /// </summary>
     private async Task<ToolNoticeReceipt> DeliverAsync(
-        string sessionId, JoinCode.Abstractions.Interfaces.WakeReason reason, string prompt,
+        SessionId sessionId, JoinCode.Abstractions.Interfaces.WakeReason reason, string prompt,
         NoticeKind kind, string key, string handle, AgentId? agentId, CancellationToken ct) {
         if (_waker is null) {
             Enqueue(sessionId, kind, key, handle, agentId, prompt);
@@ -125,7 +125,7 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     }
 
     /// <summary>把断言放进通知队列；未装配队列时回退 steer 邮箱（旧行为）。</summary>
-    private void Enqueue(string sessionId, NoticeKind kind, string key, string handle, AgentId? agentId, string prompt) {
+    private void Enqueue(SessionId sessionId, NoticeKind kind, string key, string handle, AgentId? agentId, string prompt) {
         if (_notifications is not null && JccFeatureFlags.NotifyCompactionEnabled) {
             _notifications.EnqueueNotice(agentId?.Value, prompt, key, kind, handle);
             return;

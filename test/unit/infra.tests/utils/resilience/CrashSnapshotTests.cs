@@ -46,7 +46,7 @@ public sealed class CrashSnapshotTests {
             ToolName = "Bash",
             TurnIndex = 3,
             RequestId = "req-123",
-            SessionId = "sess-456"
+            SessionId = SessionId.From("sess-456")
         };
         var snapshot = new CrashSnapshot("ToolFence", CrashSeverity.Error, ex, ctx);
 

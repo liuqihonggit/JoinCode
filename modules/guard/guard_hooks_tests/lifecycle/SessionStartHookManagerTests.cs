@@ -85,7 +85,7 @@ public class SessionStartHookManagerTests {
     }
 
     private static SessionStartHookContext CreateContext() => new() {
-        SessionId = "session-001",
+        SessionId = SessionId.From("session-001"),
         Source = "tui",
     };
 
@@ -94,7 +94,7 @@ public class SessionStartHookManagerTests {
                 HookEvent.SessionStart,
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<string?>(),
-                It.IsAny<string?>(),
+                It.IsAny<SessionId?>(),
                 It.IsAny<CancellationToken>()))
             .Returns(ToAsyncEnumerable(results));
     }

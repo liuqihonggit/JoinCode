@@ -10,19 +10,19 @@ public sealed class NullBridgeLoggerTests {
         logger.PrintBanner(new BridgeConfig(), "env1");
         logger.UpdateIdleStatus();
         logger.UpdateReconnectingStatus("5s", "10s");
-        logger.UpdateSessionStatus("session1", "1m", BridgeSessionActivity.Thinking, []);
+        logger.UpdateSessionStatus(SessionId.From("session1"), "1m", BridgeSessionActivity.Thinking, []);
         logger.ClearStatus();
         logger.SetRepoInfo("repo", "main");
         logger.SetDebugLogPath("/tmp/debug.log");
-        logger.SetAttached("session1");
+        logger.SetAttached(SessionId.From("session1"));
         logger.UpdateFailedStatus("connection lost");
         logger.ToggleQr();
         logger.UpdateSessionCount(1, 5, BridgeSpawnMode.SingleSession);
         logger.SetSpawnModeDisplay(BridgeSpawnMode.Worktree);
-        logger.AddSession("session1", "http://example.com");
-        logger.UpdateSessionActivity("session1", BridgeSessionActivity.ToolUse);
-        logger.SetSessionTitle("session1", "My Session");
-        logger.RemoveSession("session1");
+        logger.AddSession(SessionId.From("session1"), "http://example.com");
+        logger.UpdateSessionActivity(SessionId.From("session1"), BridgeSessionActivity.ToolUse);
+        logger.SetSessionTitle(SessionId.From("session1"), "My Session");
+        logger.RemoveSession(SessionId.From("session1"));
         logger.RefreshDisplay();
 
         Assert.True(true); // 无异常即通过

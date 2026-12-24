@@ -23,7 +23,7 @@ public sealed partial class AgentRegistry {
     /// <param name="agentId">Agent 标识符。</param>
     /// <param name="sessionId">会话标识符（可选）。</param>
     /// <param name="capabilities">能力标签列表（可选，用于按能力路由）。</param>
-    public void Register(AgentId agentId, string? sessionId = null, List<string>? capabilities = null) {
+    public void Register(AgentId agentId, SessionId? sessionId = null, List<string>? capabilities = null) {
         var now = DateTimeOffset.UtcNow;
         var info = new AgentInfo {
             AgentId = agentId,
@@ -172,7 +172,7 @@ public sealed record AgentInfo {
 
     /// <summary>会话标识符。</summary>
     [JsonPropertyName("session_id")]
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>连接时间。</summary>
     [JsonPropertyName("connected_at")]

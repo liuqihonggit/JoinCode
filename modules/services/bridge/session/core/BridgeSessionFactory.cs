@@ -25,7 +25,7 @@ public sealed partial class BridgeSessionFactory {
 
         var now = _timeProvider.GetUtcNow();
         return new BridgeSession {
-            SessionId = Guid.NewGuid().ToString("N"),
+            SessionId = SessionId.From(Guid.NewGuid().ToString("N")),
             ClientId = clientId,
             CreatedAt = now,
             LastActiveAt = now,

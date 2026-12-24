@@ -15,7 +15,7 @@ public sealed class SessionControllerSubagentEventTests
         var services = new ServiceCollection();
         var sp = services.BuildServiceProvider();
         var chatService = CreateMockChatService(events);
-        return new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp);
+        return new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"), sp);
     }
 
     /// <summary>AgentStarted 事件 — 路由 OnSubagentStarted（id/名称/描述全字段）。</summary>
@@ -201,7 +201,7 @@ public sealed class SessionControllerSubagentEventTests
         var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine, logger: null);
         var sp = new ServiceCollection().BuildServiceProvider();
         var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
-        return new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp, mainAgent: agent);
+        return new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"), sp, mainAgent: agent);
     }
 
     /// <summary>mock QueryEngine — chunk 流的 enumerator 在 yield 前回调（模拟工具执行段发射子代理事件到通道）。</summary>

@@ -97,7 +97,7 @@ public sealed class SessionHandler : ControlRequestHandlerBase {
                 if (string.IsNullOrWhiteSpace(sessionId))
                     return CreateErrorResponse(request, "Missing 'sessionId' parameter");
 
-                await _sessionRunner.StopSessionAsync(sessionId, cancellationToken).ConfigureAwait(false);
+                await _sessionRunner.StopSessionAsync(SessionId.From(sessionId), cancellationToken).ConfigureAwait(false);
                 return CreateSuccessResponse(request);
             }
 
@@ -106,7 +106,7 @@ public sealed class SessionHandler : ControlRequestHandlerBase {
                 if (string.IsNullOrWhiteSpace(sessionId))
                     return CreateErrorResponse(request, "Missing 'sessionId' parameter");
 
-                var keptAlive = await _sessionRunner.KeepAliveAsync(sessionId, cancellationToken).ConfigureAwait(false);
+                var keptAlive = await _sessionRunner.KeepAliveAsync(SessionId.From(sessionId), cancellationToken).ConfigureAwait(false);
                 return keptAlive
                     ? CreateSuccessResponse(request)
                     : CreateErrorResponse(request, "Session not found or already closed");
@@ -300,7 +300,7 @@ public sealed class PeerHandler : ControlRequestHandlerBase {
                 if (string.IsNullOrWhiteSpace(sessionId))
                     return CreateErrorResponse(request, "Missing 'sessionId' parameter");
 
-                await _peerSessionManager.ClosePeerSessionAsync(sessionId, cancellationToken).ConfigureAwait(false);
+                await _peerSessionManager.ClosePeerSessionAsync(SessionId.From(sessionId), cancellationToken).ConfigureAwait(false);
                 return CreateSuccessResponse(request);
             }
 

@@ -35,7 +35,7 @@ public enum ToolTaskStatus {
 /// <param name="OwnerAgentId">派发该任务的 Agent 标识（DSG069）；null 表示未知/独立宿主，按会话收口。</param>
 /// <param name="Bot">派发该任务的 bot 类型（DSG069，如 code/explore/plan/coordinator）；null 表示未知。</param>
 public sealed record ToolTaskStartOptions(
-    string ToolName, string GroupId, string? SessionId, string? Subject = null, string? WaitKey = null,
+    string ToolName, string GroupId, SessionId? SessionId, string? Subject = null, string? WaitKey = null,
     ToolCallLifecycle? Lifecycle = null, ToolTaskProgressSink? ProgressSink = null,
     ToolRetryOverride? Retry = null, string? OwnerAgentId = null, string? Bot = null);
 
@@ -69,7 +69,7 @@ public sealed record ToolTaskSnapshot(
     TaskId TaskId,
     string ToolName,
     string GroupId,
-    string? SessionId,
+    SessionId? SessionId,
     DateTimeOffset StartedAt,
     ToolTaskStatus Status,
     TimeSpan Elapsed,
@@ -147,7 +147,7 @@ public interface IToolTaskHost {
     Task<ToolResult>? TryGetCompletion(TaskId taskId);
 
     /// <summary>列出任务；<paramref name="sessionId"/> 非空时只列该会话，<paramref name="agentId"/> 非空时只列该 Agent 派发的任务。</summary>
-    IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null);
+    IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null);
 
     /// <summary>取消一个仍在执行的任务；已终态返回 false。</summary>
     bool TryCancel(TaskId taskId);
@@ -161,7 +161,7 @@ public interface IToolTaskHost {
     ToolTaskHandle? TryRestart(TaskId taskId);
 
     /// <summary>会话收尾：取消该会话全部在跑任务并清表，返回取消数量。</summary>
-    int CancelSession(string sessionId);
+    int CancelSession(SessionId sessionId);
 
     /// <summary>
     /// Bot 收尾（DSG069）：取消该 <paramref name="agentId"/> 派发的全部在跑任务并移除其条目，返回取消数量。

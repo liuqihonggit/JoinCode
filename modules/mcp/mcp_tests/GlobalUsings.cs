@@ -6,3 +6,4 @@ global using JoinCode.Abstractions.Models.Todo;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;
 global using McpToolDispatch;
+global using JoinCode.Abstractions.Ids;

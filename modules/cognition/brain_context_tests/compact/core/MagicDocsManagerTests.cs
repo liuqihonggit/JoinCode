@@ -93,7 +93,7 @@ public sealed class MagicDocsManagerTests {
 
         var context = new PostSamplingContext {
             QuerySource = "subagent",
-            SessionId = "session-1",
+            SessionId = SessionId.From("session-1"),
             CancellationToken = CancellationToken.None
         };
 
@@ -109,7 +109,7 @@ public sealed class MagicDocsManagerTests {
 
         var context = new PostSamplingContext {
             QuerySource = "repl_main_thread",
-            SessionId = "session-1",
+            SessionId = SessionId.From("session-1"),
             CancellationToken = CancellationToken.None
         };
 
@@ -135,7 +135,7 @@ public sealed class MagicDocsManagerTests {
 
         var context = new PostSamplingContext {
             QuerySource = "repl_main_thread",
-            SessionId = "session-1",
+            SessionId = SessionId.From("session-1"),
             CancellationToken = CancellationToken.None
         };
 
@@ -159,7 +159,7 @@ public sealed class MagicDocsManagerTests {
 
         var context = new PostSamplingContext {
             QuerySource = "repl_main_thread",
-            SessionId = "session-1",
+            SessionId = SessionId.From("session-1"),
             CancellationToken = CancellationToken.None
         };
 
@@ -185,7 +185,7 @@ public sealed class MagicDocsManagerTests {
 
         var context = new PostSamplingContext {
             QuerySource = "repl_main_thread",
-            SessionId = "session-1",
+            SessionId = SessionId.From("session-1"),
             CancellationToken = CancellationToken.None
         };
 
@@ -212,7 +212,7 @@ public sealed class MagicDocsManagerTests {
 
         var context = new PostSamplingContext {
             QuerySource = "repl_main_thread",
-            SessionId = "session-1",
+            SessionId = SessionId.From("session-1"),
             CancellationToken = CancellationToken.None
         };
 
@@ -258,7 +258,7 @@ public sealed class MagicDocsManagerTests {
 
         var context = new PostSamplingContext {
             QuerySource = "repl_main_thread",
-            SessionId = "session-1",
+            SessionId = SessionId.From("session-1"),
             CancellationToken = CancellationToken.None
         };
 

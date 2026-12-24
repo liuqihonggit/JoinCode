@@ -42,8 +42,8 @@ internal sealed class GoalEngineRunState {
     public MessageList ChatHistory { get; } = new();
     /// <summary>完成源（volatile）。</summary>
     public volatile TaskCompletionSource? CompletionTcs;
-    /// <summary>会话标识（volatile）。</summary>
-    public volatile string? SessionId;
+    /// <summary>会话标识。</summary>
+    public SessionId? SessionId;
     /// <summary>释放标记（Interlocked）。</summary>
     public int Disposed;
     /// <summary>待注入下一轮的停滞告警文本（Interlocked 读写）。</summary>

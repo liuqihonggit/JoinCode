@@ -73,7 +73,7 @@ public sealed partial class DiagnosticLogRecorder : ServiceEntity, IChatMiddlewa
         }
     }
 
-    private static DiagnosticLogEntry? MapEventToEntry(ChatStreamEvent evt, string sessionId) {
+    private static DiagnosticLogEntry? MapEventToEntry(ChatStreamEvent evt, SessionId sessionId) {
         return evt.Type switch {
             ChatStreamEventType.ToolCallStart => new DiagnosticLogEntry {
                 EventType = "tool_start",
@@ -122,8 +122,8 @@ public sealed partial class DiagnosticLogRecorder : ServiceEntity, IChatMiddlewa
         };
     }
 
-    private static string BuildLogPath(string sessionId) {
-        return Path.Combine(AppDataConstants.Paths.SessionsDirectory, sessionId, "diag", $"{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}.json");
+    private static string BuildLogPath(SessionId sessionId) {
+        return Path.Combine(AppDataConstants.Paths.SessionsDirectory, sessionId.Value, "diag", $"{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}.json");
     }
 
     private async Task EnsureDiagDirectoryAsync(string logPath) {
@@ -147,7 +147,7 @@ public sealed record DiagnosticLogEntry {
     /// <summary>时间戳</summary>
     public required DateTimeOffset Timestamp { get; init; }
     /// <summary>会话标识</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>
     /// 追踪ID — 每条日志唯一标识，用于构建追踪链
@@ -211,7 +211,7 @@ internal sealed class DiagnosticEntryWriter : IAsyncDisposable {
         var dto = new DiagnosticLogEntryDto {
             Ts = entry.Timestamp,
             Event = entry.EventType,
-            Session = entry.SessionId,
+            Session = entry.SessionId.Value,
             Trace = entry.TraceId,
             Anomaly = entry.IsAnomaly ? true : null,
             Data = entry.Data,

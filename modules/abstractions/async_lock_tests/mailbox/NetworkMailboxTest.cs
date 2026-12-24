@@ -24,7 +24,7 @@ public class NetworkMailboxTest {
         await using var mailbox = new NetworkMailbox(adapter);
         await mailbox.StartAsync();
 
-        mailbox.RegisterAgent(AgentId.From("agent-1"), "session-1");
+        mailbox.RegisterAgent(AgentId.From("agent-1"), SessionId.From("session-1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
         var msg = new CoordinatorMessage { FromAgentId = "sender", ToAgentId = "agent-1", MessageType = "text", Content = "hello" };
 
@@ -41,8 +41,8 @@ public class NetworkMailboxTest {
         await using var mailbox = new NetworkMailbox(adapter);
         await mailbox.StartAsync();
 
-        mailbox.RegisterAgent(AgentId.From("agent-1"), "s1");
-        mailbox.RegisterAgent(AgentId.From("agent-2"), "s1");
+        mailbox.RegisterAgent(AgentId.From("agent-1"), SessionId.From("s1"));
+        mailbox.RegisterAgent(AgentId.From("agent-2"), SessionId.From("s1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-2"));
         var msg = new CoordinatorMessage { FromAgentId = "sender", ToAgentId = "all", MessageType = "text", Content = "broadcast" };
@@ -60,8 +60,8 @@ public class NetworkMailboxTest {
         await using var mailbox = new NetworkMailbox(adapter);
         await mailbox.StartAsync();
 
-        mailbox.RegisterAgent(AgentId.From("agent-1"), "s1");
-        mailbox.RegisterAgent(AgentId.From("agent-2"), "s1");
+        mailbox.RegisterAgent(AgentId.From("agent-1"), SessionId.From("s1"));
+        mailbox.RegisterAgent(AgentId.From("agent-2"), SessionId.From("s1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-2"));
         var msg = new CoordinatorMessage { FromAgentId = "sender", ToAgentId = "all", MessageType = "text", Content = "broadcast" };
@@ -79,7 +79,7 @@ public class NetworkMailboxTest {
         await using var mailbox = new NetworkMailbox(adapter);
         await mailbox.StartAsync();
 
-        mailbox.RegisterAgent(AgentId.From("agent-1"), "s1");
+        mailbox.RegisterAgent(AgentId.From("agent-1"), SessionId.From("s1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
 
         adapter.Deliver(new PlatformMessage("remote-user", "agent-1", "from-remote", DateTimeOffset.UtcNow));

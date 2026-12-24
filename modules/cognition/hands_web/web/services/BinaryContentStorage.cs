@@ -76,7 +76,8 @@ public sealed partial class BinaryContentStorage : ServiceEntity, IBinaryContent
     /// sessionId 从 SubAgentContext.Current 获取（AsyncLocal），无上下文时回退到 "shared"
     /// </summary>
     private string GetToolResultsDirectory() {
-        var sessionId = SubAgentContext.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        var contextSessionId = SubAgentContext.Current?.SessionId;
+        var sessionId = contextSessionId is { IsEmpty: false } ? contextSessionId.Value.Value : global::Core.Utils.SessionIdFactory.DefaultSessionId;
         var safeId = sessionId.Replace('/', '_').Replace('\\', '_');
         return Path.Combine(AppDataConstants.Paths.SessionsDirectory, safeId, AppDataConstants.ToolResultsFolderName);
     }

@@ -17,7 +17,7 @@ public sealed class QueryOptions {
     /// <summary>获取内容替换状态。</summary>
     public ContentReplacementState? ContentReplacementState { get; init; }
     /// <summary>获取会话标识。</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
     /// <summary>获取不持久化的工具集合。</summary>
     public HashSet<string> NeverPersistTools { get; init; } = [];
     /// <summary>获取写入转录回调。</summary>

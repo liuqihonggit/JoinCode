@@ -50,7 +50,7 @@ public sealed class BriefCommandTest {
         };
         var context = new ChatCommandContext {
             Arguments = arguments,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
         };
@@ -205,7 +205,7 @@ public sealed class BriefCommandTest {
         };
         var context = new ChatCommandContext {
             Arguments = "on",
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
         };

@@ -26,8 +26,8 @@ public sealed partial class PersistentDreamTaskRegistry : IDreamTaskRegistry, IA
     }
 
     /// <inheritdoc />
-    public void SetSessionId(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public void SetSessionId(SessionId sessionId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         _persistence.SetSessionId(sessionId);
     }
 

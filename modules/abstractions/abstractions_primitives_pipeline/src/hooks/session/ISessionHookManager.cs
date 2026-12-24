@@ -8,7 +8,7 @@ public interface ISessionHookManager : IHookManager {
     /// 添加会话钩子
     /// </summary>
     Task AddSessionHookAsync(
-        string sessionId,
+        SessionId sessionId,
         HookEvent hookEvent,
         string? matcher,
         HookCommand hook,
@@ -18,7 +18,7 @@ public interface ISessionHookManager : IHookManager {
     /// 添加函数钩子
     /// </summary>
     Task<string> AddFunctionHookAsync(
-        string sessionId,
+        SessionId sessionId,
         HookEvent hookEvent,
         string? matcher,
         Func<HookInput, CancellationToken, Task<HookResult>> callback,
@@ -30,7 +30,7 @@ public interface ISessionHookManager : IHookManager {
     /// 移除函数钩子
     /// </summary>
     Task RemoveFunctionHookAsync(
-        string sessionId,
+        SessionId sessionId,
         HookEvent hookEvent,
         string hookId,
         CancellationToken cancellationToken = default);
@@ -39,7 +39,7 @@ public interface ISessionHookManager : IHookManager {
     /// 移除会话钩子
     /// </summary>
     Task RemoveSessionHookAsync(
-        string sessionId,
+        SessionId sessionId,
         HookEvent hookEvent,
         string? matcher,
         HookCommand hook,

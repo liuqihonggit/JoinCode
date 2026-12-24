@@ -41,14 +41,14 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
             ? await FindMostRecentSessionIdAsync(transcriptService, Environment.CurrentDirectory, ct).ConfigureAwait(false)
             : await FindSessionByIdOrTitleAsync(transcriptService, options.ResumeSessionId ?? throw new InvalidOperationException("ResumeSessionId required"), ct).ConfigureAwait(false);
 
-        if (sessionId is null) {
+        if (sessionId is not { } targetSessionId) {
             if (await HandleMissingSessionAsync(context, options.ContinueSession, options.ResumeSessionId).ConfigureAwait(false)) {
                 await next(context, ct).ConfigureAwait(false);
             }
             return;
         }
 
-        await RestoreMessagesAsync(context, transcriptService, sessionId, ct).ConfigureAwait(false);
+        await RestoreMessagesAsync(context, transcriptService, targetSessionId, ct).ConfigureAwait(false);
         await next(context, ct).ConfigureAwait(false);
     }
 
@@ -67,7 +67,7 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
         var resumeId = resumeSessionId ?? throw new InvalidOperationException("ResumeSessionId required");
         Diag.WriteLine($"[STEP] SessionResume: 未找到会话: {resumeId}");
         context.ExitCode = (int)ExitCode.SessionResumeFailed;
-        context.StructuredError = Cli.Output.CliErrorCatalog.ResourceSessionNotFound(resumeId);
+        context.StructuredError = Cli.Output.CliErrorCatalog.ResourceSessionNotFound(global::JoinCode.Abstractions.Ids.SessionId.From(resumeId));
         if (context.OutputContract is null) {
             Cli.TerminalHelper.WriteLine($"错误: 未找到会话 '{resumeId}'");
             Cli.TerminalHelper.WriteLine("使用 /session list 查看可用会话列表");
@@ -78,7 +78,7 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
     private static async Task RestoreMessagesAsync(
         StartupContext context,
         ITranscriptService transcriptService,
-        string sessionId,
+        SessionId sessionId,
         CancellationToken ct) {
         // 加载历史消息 — 过滤非消息条目(custom-title/content-replacement/agent-name 等 Type 非空)
         var entries = await transcriptService.LoadTranscriptAsync(sessionId, ct).ConfigureAwait(false);
@@ -98,7 +98,7 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
         context.Session?.OverrideSessionId(sessionId);
 
         var customTitle = await transcriptService.GetCustomTitleAsync(sessionId, ct).ConfigureAwait(false);
-        var title = string.IsNullOrEmpty(customTitle) ? sessionId : customTitle;
+        var title = string.IsNullOrEmpty(customTitle) ? sessionId.Value : customTitle;
         Cli.TerminalHelper.WriteLine($"已恢复会话: {title} ({messages.Count} 条消息)");
         Diag.WriteLine($"[STEP] SessionResume: restored {sessionId} with {messages.Count} messages");
     }
@@ -111,7 +111,7 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
     /// --resume 按 id 显式指定不走此过滤（显式选择允许跨项目，对齐 TS resume 语义）。
     /// currentProject 参数化（internal — 单元测试注入确定性项目路径，不改进程 cwd）。
     /// </summary>
-    internal static async Task<string?> FindMostRecentSessionIdAsync(ITranscriptService service, string currentProject, CancellationToken ct) {
+    internal static async Task<SessionId?> FindMostRecentSessionIdAsync(ITranscriptService service, string currentProject, CancellationToken ct) {
         var summaries = await service.ListTranscriptsAsync(limit: 100, ct).ConfigureAwait(false);
         var normalizedCurrent = NormalizeProjectPath(currentProject);
         foreach (var summary in summaries) {
@@ -135,11 +135,12 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
     /// 按 sessionId 精确匹配或 customTitle 模糊匹配查找会话
     /// 对齐 TS: resume.tsx call 函数 — UUID → customTitle
     /// </summary>
-    private static async Task<string?> FindSessionByIdOrTitleAsync(ITranscriptService service, string searchTerm, CancellationToken ct) {
+    private static async Task<SessionId?> FindSessionByIdOrTitleAsync(ITranscriptService service, string searchTerm, CancellationToken ct) {
         // 1. UUID 精确匹配
         try {
-            if (await service.TranscriptExistsAsync(searchTerm, ct).ConfigureAwait(false)) {
-                return searchTerm;
+            var candidate = global::JoinCode.Abstractions.Ids.SessionId.From(searchTerm);
+            if (await service.TranscriptExistsAsync(candidate, ct).ConfigureAwait(false)) {
+                return candidate;
             }
         } catch (ArgumentException) {
             // searchTerm 含非法字符，跳过精确匹配

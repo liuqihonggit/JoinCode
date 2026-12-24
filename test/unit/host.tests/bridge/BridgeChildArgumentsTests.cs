@@ -11,7 +11,7 @@ namespace Host.Tests.Bridge;
 public sealed class BridgeChildArgumentsTests {
     /// <summary>全字段都填满的子进程选项 — 尽量把可选分支都激活，门禁才有效。</summary>
     private static BridgeSubprocessOptions FullOptions() => new() {
-        SessionId = "cse_abc123",
+        SessionId = SessionId.From("cse_abc123"),
         SdkUrl = "wss://ingress.example/sdk/cse_abc123",
         AccessToken = "token-xyz",
         Dir = "/tmp/work",
@@ -83,7 +83,7 @@ public sealed class BridgeChildArgumentsTests {
         BridgeSubprocessSpawner.BuildChildArguments(FullOptions())
             .Should().Contain(JccCliArgEnumConstants.DebugLog);
 
-        BridgeSubprocessSpawner.BuildChildArguments(new BridgeSubprocessOptions { SessionId = "cse_quiet" })
+        BridgeSubprocessSpawner.BuildChildArguments(new BridgeSubprocessOptions { SessionId = SessionId.From("cse_quiet") })
             .Should().NotContain(JccCliArgEnumConstants.DebugLog);
     }
 
@@ -91,7 +91,7 @@ public sealed class BridgeChildArgumentsTests {
     [Fact]
     public void BuildChildArguments_PassesScriptArgsThroughFirst() {
         var args = BridgeSubprocessSpawner.BuildChildArguments(new BridgeSubprocessOptions {
-            SessionId = "cse_script",
+            SessionId = SessionId.From("cse_script"),
             ScriptArgs = ["--vendor", "test-provider"],
         });
 

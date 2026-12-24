@@ -158,7 +158,7 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
             : scope?.DeniedTools ?? [];
         var authorization = CliAuthorizationBrokerRuntime.EnsureEnvironment(
             scope?.AgentId ?? AgentId.From("main"),
-            scope?.SessionId ?? "main",
+            scope?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From("main"),
             scope?.AllowedTools ?? [],
             deniedTools,
             scope?.PermissionMode);

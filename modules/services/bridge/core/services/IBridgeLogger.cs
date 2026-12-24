@@ -18,7 +18,7 @@ public interface IBridgeLogger {
     void UpdateReconnectingStatus(string delayStr, string elapsedStr);
 
     /// <summary>更新会话状态</summary>
-    void UpdateSessionStatus(string sessionId, string elapsed, BridgeSessionActivity activity, IReadOnlyList<string> trail);
+    void UpdateSessionStatus(SessionId sessionId, string elapsed, BridgeSessionActivity activity, IReadOnlyList<string> trail);
 
     /// <summary>清除状态</summary>
     void ClearStatus();
@@ -30,7 +30,7 @@ public interface IBridgeLogger {
     void SetDebugLogPath(string path);
 
     /// <summary>设置已附加状态</summary>
-    void SetAttached(string sessionId);
+    void SetAttached(SessionId sessionId);
 
     /// <summary>更新失败状态</summary>
     void UpdateFailedStatus(string error);
@@ -45,16 +45,16 @@ public interface IBridgeLogger {
     void SetSpawnModeDisplay(BridgeSpawnMode? mode);
 
     /// <summary>添加会话</summary>
-    void AddSession(string sessionId, string url);
+    void AddSession(SessionId sessionId, string url);
 
     /// <summary>更新会话活动</summary>
-    void UpdateSessionActivity(string sessionId, BridgeSessionActivity activity);
+    void UpdateSessionActivity(SessionId sessionId, BridgeSessionActivity activity);
 
     /// <summary>设置会话标题</summary>
-    void SetSessionTitle(string sessionId, string title);
+    void SetSessionTitle(SessionId sessionId, string title);
 
     /// <summary>移除会话</summary>
-    void RemoveSession(string sessionId);
+    void RemoveSession(SessionId sessionId);
 
     /// <summary>刷新显示</summary>
     void RefreshDisplay();
@@ -71,7 +71,7 @@ public sealed class NullBridgeLogger : IBridgeLogger {
     /// <summary>更新重连中状态 — 空实现</summary>
     public void UpdateReconnectingStatus(string delayStr, string elapsedStr) { }
     /// <summary>更新会话状态 — 空实现</summary>
-    public void UpdateSessionStatus(string sessionId, string elapsed, BridgeSessionActivity activity, IReadOnlyList<string> trail) { }
+    public void UpdateSessionStatus(SessionId sessionId, string elapsed, BridgeSessionActivity activity, IReadOnlyList<string> trail) { }
     /// <summary>清除状态 — 空实现</summary>
     public void ClearStatus() { }
     /// <summary>设置仓库信息 — 空实现</summary>
@@ -79,7 +79,7 @@ public sealed class NullBridgeLogger : IBridgeLogger {
     /// <summary>设置调试日志路径 — 空实现</summary>
     public void SetDebugLogPath(string path) { }
     /// <summary>设置已附加状态 — 空实现</summary>
-    public void SetAttached(string sessionId) { }
+    public void SetAttached(SessionId sessionId) { }
     /// <summary>更新失败状态 — 空实现</summary>
     public void UpdateFailedStatus(string error) { }
     /// <summary>切换 QR 码显示 — 空实现</summary>
@@ -89,13 +89,13 @@ public sealed class NullBridgeLogger : IBridgeLogger {
     /// <summary>设置生成模式显示 — 空实现</summary>
     public void SetSpawnModeDisplay(BridgeSpawnMode? mode) { }
     /// <summary>添加会话 — 空实现</summary>
-    public void AddSession(string sessionId, string url) { }
+    public void AddSession(SessionId sessionId, string url) { }
     /// <summary>更新会话活动 — 空实现</summary>
-    public void UpdateSessionActivity(string sessionId, BridgeSessionActivity activity) { }
+    public void UpdateSessionActivity(SessionId sessionId, BridgeSessionActivity activity) { }
     /// <summary>设置会话标题 — 空实现</summary>
-    public void SetSessionTitle(string sessionId, string title) { }
+    public void SetSessionTitle(SessionId sessionId, string title) { }
     /// <summary>移除会话 — 空实现</summary>
-    public void RemoveSession(string sessionId) { }
+    public void RemoveSession(SessionId sessionId) { }
     /// <summary>刷新显示 — 空实现</summary>
     public void RefreshDisplay() { }
 }
@@ -118,11 +118,11 @@ public sealed class HeadlessBridgeLogger : IBridgeLogger {
         => _log($"registered environmentId={environmentId} dir={config.Dir} spawnMode={config.SpawnMode.ToValue()} capacity={config.MaxSessions}");
 
     /// <summary>添加会话</summary>
-    public void AddSession(string sessionId, string url)
+    public void AddSession(SessionId sessionId, string url)
         => _log($"session attached {sessionId}");
 
     /// <summary>移除会话</summary>
-    public void RemoveSession(string sessionId)
+    public void RemoveSession(SessionId sessionId)
         => _log($"session detached {sessionId}");
 
     // ===== TUI 渲染 — 全部 noop =====
@@ -132,7 +132,7 @@ public sealed class HeadlessBridgeLogger : IBridgeLogger {
     /// <summary>noop</summary>
     public void UpdateReconnectingStatus(string delayStr, string elapsedStr) { }
     /// <summary>noop</summary>
-    public void UpdateSessionStatus(string sessionId, string elapsed, BridgeSessionActivity activity, IReadOnlyList<string> trail) { }
+    public void UpdateSessionStatus(SessionId sessionId, string elapsed, BridgeSessionActivity activity, IReadOnlyList<string> trail) { }
     /// <summary>noop</summary>
     public void ClearStatus() { }
     /// <summary>noop</summary>
@@ -140,7 +140,7 @@ public sealed class HeadlessBridgeLogger : IBridgeLogger {
     /// <summary>noop</summary>
     public void SetDebugLogPath(string path) { }
     /// <summary>noop</summary>
-    public void SetAttached(string sessionId) { }
+    public void SetAttached(SessionId sessionId) { }
     /// <summary>noop</summary>
     public void UpdateFailedStatus(string error) { }
     /// <summary>noop</summary>
@@ -150,9 +150,9 @@ public sealed class HeadlessBridgeLogger : IBridgeLogger {
     /// <summary>noop</summary>
     public void SetSpawnModeDisplay(BridgeSpawnMode? mode) { }
     /// <summary>noop</summary>
-    public void UpdateSessionActivity(string sessionId, BridgeSessionActivity activity) { }
+    public void UpdateSessionActivity(SessionId sessionId, BridgeSessionActivity activity) { }
     /// <summary>noop</summary>
-    public void SetSessionTitle(string sessionId, string title) { }
+    public void SetSessionTitle(SessionId sessionId, string title) { }
     /// <summary>noop</summary>
     public void RefreshDisplay() { }
 }

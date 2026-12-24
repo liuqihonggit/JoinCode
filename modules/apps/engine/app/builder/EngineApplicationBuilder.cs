@@ -627,7 +627,7 @@ public sealed class EngineApplicationBuilder {
             var requestBody = JsonSerializer.Serialize(
                 new HubAgentRegisterRequest {
                     AgentId = agentId,
-                    SessionId = $"session-{Guid.NewGuid():N}"[..18],
+                    SessionId = SessionId.From($"session-{Guid.NewGuid():N}"[..18]),
                     Capabilities = [],
                 },
                 HubModelsJsonContext.Default.HubAgentRegisterRequest);

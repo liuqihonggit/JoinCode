@@ -93,5 +93,5 @@ public interface ICronTaskStore : IStore {
     Task<IReadOnlyList<CronTask>> GetTasksByAgentIdAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>设置会话隔离标识 — 持久化按 {baseDir}/{sessionId}/ 隔离</summary>
-    void SetSessionId(string sessionId);
+    void SetSessionId(SessionId sessionId);
 }

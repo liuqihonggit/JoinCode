@@ -7,7 +7,7 @@ public sealed class SystemActuatorExecOptions {
     /// <summary>
     /// 会话 ID — 用于 CWD 追踪文件命名
     /// </summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>
     /// 沙箱临时目录

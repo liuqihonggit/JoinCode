@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.LLM.Chat;
 
 public sealed record TranscriptEntry {
     /// <summary>获取会话标识。</summary>
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
     /// <summary>获取角色。</summary>
     public string Role { get; init; } = string.Empty;
     /// <summary>获取内容。</summary>
@@ -63,18 +63,18 @@ public sealed record TranscriptEntry {
     /// <summary>
     /// 创建带有指定 SessionId 的副本
     /// </summary>
-    public TranscriptEntry WithSessionId(string sessionId) => this with { SessionId = sessionId };
+    public TranscriptEntry WithSessionId(SessionId sessionId) => this with { SessionId = sessionId };
 
     /// <summary>
     /// 创建带有 Agent 元数据的副本（设置 SessionId、AgentId、IsSidechain）
     /// </summary>
-    public TranscriptEntry WithAgentMeta(string sessionId, AgentId agentId) =>
+    public TranscriptEntry WithAgentMeta(SessionId sessionId, AgentId agentId) =>
         this with { SessionId = sessionId, AgentId = agentId, IsSidechain = true };
 }
 
 public sealed class TranscriptSummary {
     /// <summary>获取会话标识。</summary>
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
     /// <summary>获取创建时间。</summary>
     public DateTime CreatedAt { get; init; }
     /// <summary>获取最后修改时间。</summary>

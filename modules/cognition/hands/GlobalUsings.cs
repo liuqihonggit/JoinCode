@@ -1,4 +1,4 @@
-﻿global using static Tools.Handlers.FileToolHandlers;
+global using static Tools.Handlers.FileToolHandlers;
 global using System.Collections.Immutable;
 global using Core.Configuration;
 global using Core.Hooks.Execution.Interception;
@@ -134,3 +134,4 @@ global using System.Buffers;
 global using Structura.Collections;
 global using System.IO.Compression;
 global using System.Formats.Tar;
+global using JoinCode.Abstractions.Ids;

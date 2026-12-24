@@ -27,7 +27,7 @@ public interface IToolTaskWatchdogMonitor {
 
     /// <summary>列出看门狗状态；<paramref name="sessionId"/> 非空时只保留该会话的任务。</summary>
     /// <param name="sessionId">会话 id（可选）。</param>
-    IReadOnlyList<ToolTaskWatchdogStatus> ListStatuses(string? sessionId = null);
+    IReadOnlyList<ToolTaskWatchdogStatus> ListStatuses(SessionId? sessionId = null);
 
     /// <summary>查询升级票据；未升级或已关单返回 null。</summary>
     /// <param name="taskId">任务句柄。</param>
@@ -40,5 +40,5 @@ public interface IToolTaskWatchdogMonitor {
 
     /// <summary>清空指定会话的监控状态（会话翻页/结束清理时调用；不负责取消宿主任务）。</summary>
     /// <param name="sessionId">会话 id。</param>
-    void ClearSession(string sessionId);
+    void ClearSession(SessionId sessionId);
 }

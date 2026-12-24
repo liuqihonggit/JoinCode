@@ -14,7 +14,7 @@ public sealed class V2TransportOptions {
     public required string IngressToken { get; init; }
 
     /// <summary>会话 ID</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>Worker epoch（POST /bridge 返回或 registerWorker 获取）</summary>
     public int? Epoch { get; init; }

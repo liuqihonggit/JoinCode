@@ -16,7 +16,7 @@ public static partial class BridgeRemoteCore {
         int initialHistoryCap,
         Func<string, string[]>? toSDKMessages,
         IReplBridgeTransport transport,
-        string sessionId,
+        SessionId sessionId,
         CancellationToken ct,
         HashSet<string>? previouslyFlushedUUIDs = null) {
         var eligible = FilterEligibleMessages(messages, initialHistoryCap, previouslyFlushedUUIDs);
@@ -89,7 +89,7 @@ public static partial class BridgeRemoteCore {
         BoundedUUIDSet recentPostedUUIDs,
         Func<string, string[]>? toSDKMessages,
         IReplBridgeTransport transport,
-        string sessionId,
+        SessionId sessionId,
         CancellationToken ct = default) {
         var msgs = flushGate.End();
         if (msgs.Length == 0) return;

@@ -14,7 +14,7 @@ public sealed class ArgumentSubstitutor {
         string? args,
         IReadOnlyList<string>? argumentNames = null,
         string? skillDirectory = null,
-        string? sessionId = null,
+        SessionId? sessionId = null,
         bool appendIfNoPlaceholder = true) {
         if (string.IsNullOrEmpty(content))
             return content;
@@ -63,9 +63,9 @@ public sealed class ArgumentSubstitutor {
             result = result.Replace(ClaudeCompatConstants.TemplateSkillDir, normalizedPath);
         }
 
-        if (!string.IsNullOrEmpty(sessionId) && result.Contains(ClaudeCompatConstants.TemplateSessionId)) {
+        if (sessionId is { } sid && !sid.IsEmpty && result.Contains(ClaudeCompatConstants.TemplateSessionId)) {
             hasPlaceholder = true;
-            result = result.Replace(ClaudeCompatConstants.TemplateSessionId, sessionId);
+            result = result.Replace(ClaudeCompatConstants.TemplateSessionId, sid.Value);
         }
 
         if (!hasPlaceholder && appendIfNoPlaceholder && !string.IsNullOrWhiteSpace(args)) {

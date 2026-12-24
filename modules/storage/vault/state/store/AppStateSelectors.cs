@@ -27,7 +27,7 @@ public sealed partial class AppStateSelectors : ServiceEntity {
     /// <summary>
     /// 选择当前会话 ID
     /// </summary>
-    public IStoreSelector<AppState, string> SelectSessionId() {
+    public IStoreSelector<AppState, SessionId> SelectSessionId() {
         RecordSelectorMetrics("session", "sessionId");
         return _store.Select(state => state.Session.SessionId);
     }
@@ -318,7 +318,7 @@ public sealed partial class AppStateSelectors : ServiceEntity {
 /// 会话概览记录
 /// </summary>
 public sealed record SessionOverview(
-    string SessionId,
+    SessionId SessionId,
     string? CurrentModel,
     int MessageCount,
     bool IsPlanMode

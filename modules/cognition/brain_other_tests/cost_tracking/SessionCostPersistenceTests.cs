@@ -25,7 +25,7 @@ public class SessionCostPersistenceTests {
             await using var persistence = CreatePersistence(tracker);
             _fileOpMock.Setup(f => f.FileExists(It.IsAny<string>())).Returns(false);
 
-            var result = await persistence.RestoreCostStateForSessionAsync("nonexistent-session").ConfigureAwait(true);
+            var result = await persistence.RestoreCostStateForSessionAsync(SessionId.From("nonexistent-session")).ConfigureAwait(true);
 
             result.Should().BeNull();
         }
@@ -35,14 +35,14 @@ public class SessionCostPersistenceTests {
     public async Task SaveCurrentSessionCostsAsync_ValidSession_ShouldWriteFile() {
         var tracker = CreateCostTracker();
         await using (tracker) {
-            tracker.RecordUsage("test-model", 100, 50, "test-session");
+            tracker.RecordUsage("test-model", 100, 50, SessionId.From("test-session"));
 
             await using var persistence = CreatePersistence(tracker);
             _fileOpMock.Setup(f => f.DirectoryExists(It.IsAny<string>())).Returns(true);
             _fileOpMock.Setup(f => f.WriteFileAsync(It.Is<string>(p => p.Contains("costs")), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(FileWriteResult.SuccessResult("path", "content", FileToolName.FileWrite.ToValue()));
 
-            await persistence.SaveCurrentSessionCostsAsync("test-session").ConfigureAwait(true);
+            await persistence.SaveCurrentSessionCostsAsync(SessionId.From("test-session")).ConfigureAwait(true);
 
             _fileOpMock.Verify(
                 f => f.WriteFileAsync(It.Is<string>(p => p.Contains("costs") && p.EndsWith("test-session.json")), It.IsAny<string>(), It.IsAny<CancellationToken>()),
@@ -54,7 +54,7 @@ public class SessionCostPersistenceTests {
     public async Task SaveAndRestore_RoundTrip_ShouldPreserveData() {
         var tracker = CreateCostTracker();
         await using (tracker) {
-            tracker.RecordUsage("test-model", 100, 50, "session-rt");
+            tracker.RecordUsage("test-model", 100, 50, SessionId.From("session-rt"));
 
             await using var persistence = CreatePersistence(tracker);
 
@@ -66,13 +66,13 @@ public class SessionCostPersistenceTests {
             _fileOpMock.Setup(f => f.WriteFileAsync(It.Is<string>(p => !p.Contains("session-rt")), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(FileWriteResult.SuccessResult("path", "content", FileToolName.FileWrite.ToValue()));
 
-            await persistence.SaveCurrentSessionCostsAsync("session-rt").ConfigureAwait(true);
+            await persistence.SaveCurrentSessionCostsAsync(SessionId.From("session-rt")).ConfigureAwait(true);
 
             _fileOpMock.Setup(f => f.FileExists(It.IsAny<string>())).Returns(true);
             _fileOpMock.Setup(f => f.ReadFileAsync(It.Is<string>(p => p.Contains("session-rt")), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(FileReadResult.SuccessResult("path", savedJson, 1, 1, 1));
 
-            var result = await persistence.RestoreCostStateForSessionAsync("session-rt").ConfigureAwait(true);
+            var result = await persistence.RestoreCostStateForSessionAsync(SessionId.From("session-rt")).ConfigureAwait(true);
 
             result.Should().NotBeNull();
             result!.RequestCount.Should().Be(1);
@@ -86,7 +86,7 @@ public class SessionCostPersistenceTests {
         var tracker = CreateCostTracker();
         await using (tracker) {
             await using var persistence = CreatePersistence(tracker);
-            var act = async () => await persistence.SaveCurrentSessionCostsAsync("").ConfigureAwait(true);
+            var act = async () => await persistence.SaveCurrentSessionCostsAsync(SessionId.Empty).ConfigureAwait(true);
 
             await act.Should().ThrowAsync<ArgumentException>().ConfigureAwait(true);
         }
@@ -97,7 +97,7 @@ public class SessionCostPersistenceTests {
         var tracker = CreateCostTracker();
         await using (tracker) {
             await using var persistence = CreatePersistence(tracker);
-            var act = async () => await persistence.RestoreCostStateForSessionAsync("  ").ConfigureAwait(true);
+            var act = async () => await persistence.RestoreCostStateForSessionAsync(SessionId.From("  ")).ConfigureAwait(true);
 
             await act.Should().ThrowAsync<ArgumentException>().ConfigureAwait(true);
         }
@@ -112,7 +112,7 @@ public class SessionCostPersistenceTests {
             _fileOpMock.Setup(f => f.ReadFileAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(FileReadResult.FailureResult("path", "read error"));
 
-            var result = await persistence.RestoreCostStateForSessionAsync("session-fail").ConfigureAwait(true);
+            var result = await persistence.RestoreCostStateForSessionAsync(SessionId.From("session-fail")).ConfigureAwait(true);
 
             result.Should().BeNull();
         }
@@ -122,14 +122,14 @@ public class SessionCostPersistenceTests {
     public async Task SaveCurrentSessionCostsAsync_WriteFailure_ShouldNotThrow() {
         var tracker = CreateCostTracker();
         await using (tracker) {
-            tracker.RecordUsage("test-model", 100, 50, "session-wf");
+            tracker.RecordUsage("test-model", 100, 50, SessionId.From("session-wf"));
 
             await using var persistence = CreatePersistence(tracker);
             _fileOpMock.Setup(f => f.DirectoryExists(It.IsAny<string>())).Returns(true);
             _fileOpMock.Setup(f => f.WriteFileAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(FileWriteResult.FailureResult("path", "write error"));
 
-            var act = async () => await persistence.SaveCurrentSessionCostsAsync("session-wf").ConfigureAwait(true);
+            var act = async () => await persistence.SaveCurrentSessionCostsAsync(SessionId.From("session-wf")).ConfigureAwait(true);
 
             await act.Should().NotThrowAsync().ConfigureAwait(true);
         }

@@ -8,7 +8,7 @@ internal static class PerceptionExperimentAssigner {
     private const string Salt = "jcc-perception-experiment-v1";
 
     /// <summary>按会话 ID 确定性分配变体；权重必须为正（目录加载时已校验）。</summary>
-    public static PerceptionExperimentVariant Assign(PerceptionExperimentDescriptor experiment, string sessionId) {
+    public static PerceptionExperimentVariant Assign(PerceptionExperimentDescriptor experiment, SessionId sessionId) {
         var totalWeight = experiment.Variants.Sum(static variant => variant.Weight);
         var key = $"{experiment.Id}:{experiment.Version}:{sessionId}:{Salt}";
         var digest = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(key));

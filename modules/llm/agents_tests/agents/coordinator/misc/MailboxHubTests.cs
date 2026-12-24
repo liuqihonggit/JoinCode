@@ -17,7 +17,7 @@ public sealed class MailboxHubTests {
         ToAgentId = "agent1",
         MessageType = "text",
         Content = "hello",
-        SessionId = "session1",
+        SessionId = SessionId.From("session1"),
     };
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class MailboxHubTests {
 
     [Fact]
     public async Task SendAsync_File_DelegatesToFileMailbox() {
-        _inProcessMock.Setup(m => m.GetSessionId(AgentId.From("agent1"))).Returns("session1");
+        _inProcessMock.Setup(m => m.GetSessionId(AgentId.From("agent1"))).Returns(SessionId.From("session1"));
         _fileMailboxMock.Setup(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreateMailboxMessage());
 
@@ -62,7 +62,7 @@ public sealed class MailboxHubTests {
 
     [Fact]
     public async Task SendAsync_File_NoSessionId_ReturnsFalse() {
-        _inProcessMock.Setup(m => m.GetSessionId(AgentId.From("agent1"))).Returns((string?)null);
+        _inProcessMock.Setup(m => m.GetSessionId(AgentId.From("agent1"))).Returns((SessionId?)null);
 
         var hub = new MailboxHub(_inProcessMock.Object, _fileMailboxMock.Object);
         var message = CreateMessage();
@@ -90,9 +90,9 @@ public sealed class MailboxHubTests {
     public void RegisterAgent_DelegatesToInProcessMailbox() {
         var hub = new MailboxHub(_inProcessMock.Object);
 
-        hub.RegisterAgent(AgentId.From("agent1"), "session1");
+        hub.RegisterAgent(AgentId.From("agent1"), SessionId.From("session1"));
 
-        _inProcessMock.Verify(m => m.RegisterAgent(AgentId.From("agent1"), "session1"), Times.Once);
+        _inProcessMock.Verify(m => m.RegisterAgent(AgentId.From("agent1"), SessionId.From("session1")), Times.Once);
     }
 
     [Fact]
@@ -229,10 +229,10 @@ public sealed class MailboxHubTests {
     public async Task RegisterAgentAsync_InProcess_StoresChannelPreference() {
         var hub = new MailboxHub(_inProcessMock.Object);
 
-        await hub.RegisterAgentAsync(AgentId.From("agent1"), MailboxKind.InProcess, "session1");
+        await hub.RegisterAgentAsync(AgentId.From("agent1"), MailboxKind.InProcess, SessionId.From("session1"));
 
         hub.GetAgentChannel(AgentId.From("agent1")).Should().Be(MailboxKind.InProcess);
-        _inProcessMock.Verify(m => m.RegisterAgent(AgentId.From("agent1"), "session1"), Times.Once);
+        _inProcessMock.Verify(m => m.RegisterAgent(AgentId.From("agent1"), SessionId.From("session1")), Times.Once);
     }
 
     [Fact]

@@ -53,7 +53,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     [Fact]
     public async Task BuildDigestAsync_IncludesManagedToolTasksAndAgents() {
         var toolTaskHost = new Mock<IToolTaskHost>();
-        toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
+        toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
             new ToolTaskSnapshot(TaskId.From("tooltask-a1"), "web_search", "search", null, DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(40), null, null),
             new ToolTaskSnapshot(TaskId.From("tooltask-b2"), "code_audit", "code", null, DateTimeOffset.UtcNow, ToolTaskStatus.Completed, TimeSpan.FromMinutes(2), null, null),
         ]);
@@ -75,8 +75,8 @@ public sealed class BackgroundStatusDigestProviderTests {
     [Fact]
     public async Task BuildDigestAsync_ShowsTransientRetryNoteForRunningManagedTask() {
         var toolTaskHost = new Mock<IToolTaskHost>();
-        toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
-            new ToolTaskSnapshot(TaskId.From("tooltask-r3t4"), "gh_run_wait", "github", "session-a", DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(20), null, null) {
+        toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
+            new ToolTaskSnapshot(TaskId.From("tooltask-r3t4"), "gh_run_wait", "github", SessionId.From("session-a"), DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(20), null, null) {
                 Subject = "Run 12345", WaitKey = "gh_run_wait:acme/repo:12345", Attempt = 2,
                 LastRetryError = "Bad Gateway", NextRetryAt = DateTimeOffset.UtcNow.AddSeconds(8),
             },
@@ -108,7 +108,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     [Fact]
     public async Task BuildDigestAsync_GroupsSameTargetWaitsIntoOneLine() {
         var toolTaskHost = new Mock<IToolTaskHost>();
-        toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
+        toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
             new ToolTaskSnapshot(TaskId.From("tooltask-1a2b"), "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-12), ToolTaskStatus.Running, TimeSpan.FromMinutes(12), null, null) {
                 Subject = "等 CI PR#738", WaitKey = "gh_pr_wait:acme/repo#738",
             },
@@ -151,7 +151,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     [Fact]
     public async Task BuildDigestAsync_BlankWaitKeys_DoNotMergeDistinctTargets() {
         var toolTaskHost = new Mock<IToolTaskHost>();
-        toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
+        toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
             new ToolTaskSnapshot(TaskId.From("tooltask-aaa1"), "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-9), ToolTaskStatus.Running, TimeSpan.FromMinutes(9), null, null) {
                 Subject = "等 CI PR#738", WaitKey = " ",
             },
@@ -178,7 +178,7 @@ public sealed class BackgroundStatusDigestProviderTests {
             })
             .ToList();
         var toolTaskHost = new Mock<IToolTaskHost>();
-        toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns(tasks);
+        toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns(tasks);
         var provider = new BackgroundStatusDigestProvider(toolTaskHost: toolTaskHost.Object);
 
         var digest = await provider.BuildDigestAsync();
@@ -195,7 +195,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     [Fact]
     public async Task CheckAwaitHandlesAsync_RejectsNamedHandleThatIsNotRunning() {
         var toolTaskHost = new Mock<IToolTaskHost>();
-        toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
+        toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
             new ToolTaskSnapshot(TaskId.From("tooltask-1a2b"), "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-12), ToolTaskStatus.Running, TimeSpan.FromMinutes(12), null, null) {
                 Subject = "等 CI PR#738", WaitKey = "gh_pr_wait:acme/repo#738",
             },
@@ -372,7 +372,7 @@ public sealed class BackgroundStatusDigestProviderTests {
             RecentBuilds = [QueueEntry("b-0001", "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
         });
         var toolTaskHost = new Mock<IToolTaskHost>();
-        toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
+        toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
             new ToolTaskSnapshot(TaskId.From("tooltask-a1"), "web_search", "search", null, DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(40), null, null),
         ]);
         var agents = new Mock<IAgentLifecycleManager>();

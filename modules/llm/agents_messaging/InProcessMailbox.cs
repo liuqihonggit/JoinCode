@@ -104,7 +104,7 @@ public sealed partial class InProcessMailbox : MailboxBase<CoordinatorMessage>, 
         if (_mailboxService is null) return;
 
         var sessionId = GetSessionId(agentId);
-        if (string.IsNullOrEmpty(sessionId)) return;
+        if (sessionId is null || sessionId.Value.IsEmpty) return;
 
         try {
             var request = new MailboxSendRequest {
@@ -112,7 +112,7 @@ public sealed partial class InProcessMailbox : MailboxBase<CoordinatorMessage>, 
                 ToAgentId = agentId.Value,
                 MessageType = message.MessageType,
                 Content = message.Content,
-                SessionId = sessionId
+                SessionId = sessionId.Value
             };
 
             await _mailboxService.SendAsync(request, cancellationToken).ConfigureAwait(false);

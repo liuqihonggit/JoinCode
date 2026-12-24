@@ -117,7 +117,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
 
     private async Task<ChatCommandResult> ExecuteViaRegistryAsync(IGoalRegistry registry, ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context);
-        if (!string.IsNullOrWhiteSpace(context.SessionId)) registry.SetSessionId(context.SessionId);
+        if (!context.SessionId.IsEmpty) registry.SetSessionId(context.SessionId);
         await registry.RehydrateAllAsync(context.CancellationToken).ConfigureAwait(false);
         if (string.IsNullOrEmpty(args)) {
             var goals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);

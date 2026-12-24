@@ -58,7 +58,7 @@ public sealed class TranscriptPersistIntegrationTests : IAsyncLifetime {
 
         _serviceProvider = services.BuildServiceProvider();
         // 引擎 sessionId 同源初始化 — T10 五段式工厂（{日期}-{项目}-{分支}-parent-{seq}）
-        _serviceProvider.GetRequiredService<IChatContextManager>().SwitchSession(Core.Utils.SessionIdFactory.CreateParent());
+        _serviceProvider.GetRequiredService<IChatContextManager>().SwitchSession(global::JoinCode.Abstractions.Ids.SessionId.From(Core.Utils.SessionIdFactory.CreateParent()));
         return _serviceProvider;
     }
 
@@ -81,7 +81,7 @@ public sealed class TranscriptPersistIntegrationTests : IAsyncLifetime {
             entries.All(e => e.SessionId == sessionId).Should().BeTrue();
 
             // T10：磁盘目录必须是五段式真实 ID，禁止 default/乱格式
-            sessionId.Should().MatchRegex(@"^\d{8}-\d{4}-.+-parent-\d+$");
+            sessionId.Value.Should().MatchRegex(@"^\d{8}-\d{4}-.+-parent-\d+$");
         }
     }
 

@@ -80,10 +80,10 @@ public sealed class AppEventBusTests {
         AppEvent? received = null;
 
         await eventBus.SubscribeAsync(ServiceMessageType.SessionStarted, e => received = e).ConfigureAwait(true);
-        await eventBus.PublishAsync(AppEvent.Create(ServiceMessageType.SessionStarted, sessionId: "session-123")).ConfigureAwait(true);
+        await eventBus.PublishAsync(AppEvent.Create(ServiceMessageType.SessionStarted, sessionId: SessionId.From("session-123"))).ConfigureAwait(true);
 
         Assert.NotNull(received);
-        Assert.Equal("session-123", received.SessionId);
+        Assert.Equal(SessionId.From("session-123"), received.SessionId!.Value);
     }
 
     [Fact]

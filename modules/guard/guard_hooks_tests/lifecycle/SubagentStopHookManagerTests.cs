@@ -60,9 +60,9 @@ public class SubagentStopHookManagerTests {
                 HookEvent.SubagentStop,
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<string?>(),
-                It.IsAny<string?>(),
+                It.IsAny<SessionId?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns((HookEvent _, Dictionary<string, JsonElement> payload, string? _, string? _, CancellationToken _) => {
+            .Returns((HookEvent _, Dictionary<string, JsonElement> payload, string? _, SessionId? _, CancellationToken _) => {
                 capturedPayload = payload;
                 return AsyncEnumerable.Empty<HookResult>();
             });
@@ -84,9 +84,9 @@ public class SubagentStopHookManagerTests {
                 HookEvent.SubagentStop,
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<string?>(),
-                It.IsAny<string?>(),
+                It.IsAny<SessionId?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns((HookEvent _, Dictionary<string, JsonElement> payload, string? _, string? _, CancellationToken _) => {
+            .Returns((HookEvent _, Dictionary<string, JsonElement> payload, string? _, SessionId? _, CancellationToken _) => {
                 capturedPayload = payload;
                 return AsyncEnumerable.Empty<HookResult>();
             });
@@ -104,7 +104,7 @@ public class SubagentStopHookManagerTests {
         string? worktreePath = null,
         bool isSuccess = true) {
         return new SubagentStopHookContext {
-            SessionId = "session-001",
+            SessionId = SessionId.From("session-001"),
             AgentId = agentId ?? AgentId.From("agent-001"),
             AgentType = agentType,
             WorktreePath = worktreePath,
@@ -117,7 +117,7 @@ public class SubagentStopHookManagerTests {
                 HookEvent.SubagentStop,
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<string?>(),
-                It.IsAny<string?>(),
+                It.IsAny<SessionId?>(),
                 It.IsAny<CancellationToken>()))
             .Returns(ToAsyncEnumerable(results));
     }

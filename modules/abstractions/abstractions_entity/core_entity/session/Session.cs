@@ -51,7 +51,7 @@ public sealed class Session : Entity {
     /// </summary>
     public SessionState ToSessionState(ImmutableList<ApiMessageState> messages)
         => new() {
-            SessionId = UniqueId,
+            SessionId = global::JoinCode.Abstractions.Ids.SessionId.From(UniqueId),
             SystemPrompt = SystemPrompt ?? string.Empty,
             MessageList = messages,
             StartedAt = CreatedAt,

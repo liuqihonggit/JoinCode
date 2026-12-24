@@ -47,7 +47,7 @@ public sealed partial class DesktopHandoffService : ServiceEntity, IDesktopHando
     /// <param name="sessionId">要交接的会话 ID</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>交接成功返回 true；桌面应用未检测到返回 false</returns>
-    public Task<bool> HandoffToDesktopAsync(string sessionId, CancellationToken ct = default) {
+    public Task<bool> HandoffToDesktopAsync(SessionId sessionId, CancellationToken ct = default) {
         if (!IsDesktopAvailable) {
             _logger?.LogWarning("桌面应用未检测到，无法转移会话");
             return Task.FromResult(false);

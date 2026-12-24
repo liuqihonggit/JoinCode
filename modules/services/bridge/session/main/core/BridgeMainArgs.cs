@@ -34,7 +34,7 @@ public sealed class BridgeMainArgs {
     public bool? CreateSessionInDir { get; init; }
 
     /// <summary>恢复会话 ID — --session-id &lt;id&gt;</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>继续上次会话 — -c/--continue</summary>
     public bool ContinueSession { get; init; }
@@ -112,7 +112,7 @@ public static class BridgeMainArgsParser {
             SpawnMode = spawnMode,
             Capacity = capacity,
             CreateSessionInDir = result.CreateSessionInDir,
-            SessionId = result.SessionId,
+            SessionId = result.SessionId is { } sessionId ? SessionId.From(sessionId) : null,
             ContinueSession = result.Continue,
             Help = result.Help,
             Error = error,

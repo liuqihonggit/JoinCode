@@ -9,7 +9,7 @@ namespace Composition.Tests.Commands;
 public sealed class ForkCommandTest {
     private static TranscriptEntry Entry(string role, string content, bool isSidechain = false) =>
         new() {
-            SessionId = "parent-session",
+            SessionId = SessionId.From("parent-session"),
             Role = role,
             Content = content,
             Timestamp = DateTime.UtcNow,
@@ -18,12 +18,13 @@ public sealed class ForkCommandTest {
 
     private static (ForkCommand Command, ChatCommandContext Context, Mock<ITranscriptService> Transcript) Arrange(
         string arguments = "",
-        string sessionId = "parent-session",
+        SessionId? sessionId = null,
         Mock<ITranscriptService>? transcript = null) {
+        var sid = sessionId ?? SessionId.From("parent-session");
         var service = transcript ?? new Mock<ITranscriptService>();
         var services = CommandTestHarness.CreateServices(
             configureDi: di => di.AddSingleton(service.Object));
-        var context = CommandTestHarness.CreateContext(services, arguments: arguments, sessionId: sessionId);
+        var context = CommandTestHarness.CreateContext(services, arguments: arguments, sessionId: sid);
         return (new ForkCommand(), context, service);
     }
 
@@ -41,20 +42,20 @@ public sealed class ForkCommandTest {
 
     [Fact]
     public async Task Execute_WithoutActiveSession_ShowsError() {
-        var (cmd, context, transcript) = Arrange(sessionId: "");
+        var (cmd, context, transcript) = Arrange(sessionId: SessionId.Empty);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("当前无活跃会话");
-        transcript.Verify(t => t.LoadTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+        transcript.Verify(t => t.LoadTranscriptAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()),
             Times.Never, "无会话 ID 时不应加载转录");
     }
 
     [Fact]
     public async Task Execute_EmptyTranscript_ShowsError() {
         var transcript = new Mock<ITranscriptService>();
-        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TranscriptEntry>());
         var (cmd, context, _) = Arrange(transcript: transcript);
 
@@ -67,7 +68,7 @@ public sealed class ForkCommandTest {
     [Fact]
     public async Task Execute_OnlySidechainEntries_ShowsError() {
         var transcript = new Mock<ITranscriptService>();
-        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TranscriptEntry> {
                 Entry("user", "side question", isSidechain: true),
                 Entry("assistant", "side answer", isSidechain: true),
@@ -83,7 +84,7 @@ public sealed class ForkCommandTest {
     [Fact]
     public async Task Execute_MainlineMessages_CopiesToForkSession() {
         var transcript = new Mock<ITranscriptService>();
-        transcript.Setup(t => t.LoadTranscriptAsync("parent-session", It.IsAny<CancellationToken>()))
+        transcript.Setup(t => t.LoadTranscriptAsync(SessionId.From("parent-session"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TranscriptEntry> {
                 Entry("user", "Hello World"),
                 Entry("assistant", "Hi there"),
@@ -91,9 +92,9 @@ public sealed class ForkCommandTest {
             });
         IReadOnlyList<TranscriptEntry>? forkedEntries = null;
         string? forkSessionId = null;
-        transcript.Setup(t => t.AppendEntriesAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
-            .Callback<string, IReadOnlyList<TranscriptEntry>, CancellationToken>((id, entries, _) => {
-                forkSessionId = id;
+        transcript.Setup(t => t.AppendEntriesAsync(It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+            .Callback<SessionId, IReadOnlyList<TranscriptEntry>, CancellationToken>((id, entries, _) => {
+                forkSessionId = id.Value;
                 forkedEntries = entries;
             })
             .Returns(Task.CompletedTask);
@@ -110,7 +111,7 @@ public sealed class ForkCommandTest {
         forkedEntries.Should().OnlyContain(e => !e.IsSidechain, "复制的条目 IsSidechain 应重置为 false");
         forkedEntries[0].Role.Should().Be("user", "复制应保留消息角色");
         forkedEntries[0].Content.Should().Be("Hello World", "复制应保留消息内容");
-        forkedEntries.Select(e => e.SessionId).Should().AllBe(forkSessionId,
+        forkedEntries.Select(e => e.SessionId.Value).Should().AllBe(forkSessionId,
             "复制后的条目 SessionId 应全部指向 fork 会话");
         output.Should().Contain("已创建对话分支");
         output.Should().Contain("消息数: 2");
@@ -121,9 +122,9 @@ public sealed class ForkCommandTest {
     [Fact]
     public async Task Execute_CustomTitle_OverridesDerivedTitle() {
         var transcript = new Mock<ITranscriptService>();
-        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TranscriptEntry> { Entry("user", "Hello World") });
-        transcript.Setup(t => t.AppendEntriesAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+        transcript.Setup(t => t.AppendEntriesAsync(It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var (cmd, context, _) = Arrange(arguments: "my-branch", transcript: transcript);
 
@@ -137,9 +138,9 @@ public sealed class ForkCommandTest {
     [Fact]
     public async Task Execute_QuotedCustomTitle_StripsOuterQuotes() {
         var transcript = new Mock<ITranscriptService>();
-        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TranscriptEntry> { Entry("user", "Hello World") });
-        transcript.Setup(t => t.AppendEntriesAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+        transcript.Setup(t => t.AppendEntriesAsync(It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var (cmd, context, _) = Arrange(arguments: "\"带 空格 分支\"", transcript: transcript);
 
@@ -154,9 +155,9 @@ public sealed class ForkCommandTest {
     public async Task Execute_LongFirstPrompt_TruncatesTitleWithEllipsis() {
         var longPrompt = new string('x', 150);
         var transcript = new Mock<ITranscriptService>();
-        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TranscriptEntry> { Entry("user", longPrompt) });
-        transcript.Setup(t => t.AppendEntriesAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+        transcript.Setup(t => t.AppendEntriesAsync(It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var (cmd, context, _) = Arrange(transcript: transcript);
 
@@ -170,7 +171,7 @@ public sealed class ForkCommandTest {
     [Fact]
     public async Task Execute_LoadFailure_ConvergesToHandledError() {
         var transcript = new Mock<ITranscriptService>();
-        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        transcript.Setup(t => t.LoadTranscriptAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("boom"));
         var (cmd, context, _) = Arrange(transcript: transcript);
 
@@ -178,7 +179,7 @@ public sealed class ForkCommandTest {
 
         result.ShouldContinue.Should().BeTrue("转录加载异常应被收敛,不应中断会话循环");
         output.Should().Contain("创建分支失败: boom");
-        transcript.Verify(t => t.AppendEntriesAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()),
+        transcript.Verify(t => t.AppendEntriesAsync(It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()),
             Times.Never, "加载失败时不应写入任何 fork 条目");
     }
 
@@ -198,10 +199,11 @@ public sealed class ForkCommandTest {
 public sealed class SessionCommandTest {
     private static (SessionCommand Command, ChatCommandContext Context, Mock<ITranscriptService> Transcript) Arrange(
         string arguments,
-        string sessionId = "current-session") {
+        SessionId? sessionId = null) {
+        var sid = sessionId ?? SessionId.From("current-session");
         var transcript = new Mock<ITranscriptService>();
         var services = CommandTestHarness.CreateServices(configureDi: di => di.AddSingleton(transcript.Object));
-        var context = CommandTestHarness.CreateContext(services, arguments: arguments, sessionId: sessionId);
+        var context = CommandTestHarness.CreateContext(services, arguments: arguments, sessionId: sid);
         return (new SessionCommand(), context, transcript);
     }
 
@@ -213,7 +215,7 @@ public sealed class SessionCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知参数: extra");
-        transcript.Verify(t => t.DeleteTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+        transcript.Verify(t => t.DeleteTranscriptAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()),
             Times.Never, "多写了 token 说明用户意图不明确，不能照删第一个 ID");
     }
 
@@ -224,7 +226,7 @@ public sealed class SessionCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("未知选项: --force");
-        transcript.Verify(t => t.DeleteTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+        transcript.Verify(t => t.DeleteTranscriptAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()),
             Times.Never, "伪选项不能被当成会话 ID 去删除");
     }
 

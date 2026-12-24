@@ -171,17 +171,17 @@ public sealed class AgentWakerNoticeSink : IToolTaskWatchdogNoticeSink {
                 ? ToolTaskWatchdogSinkOutcome.Handled
                 : ToolTaskWatchdogSinkOutcome.Fallback);
         }
-        if (string.IsNullOrWhiteSpace(snapshot.SessionId)) {
+        if (snapshot.SessionId is not { } sid || sid.IsEmpty) {
             Diag.WriteLine($"[WATCHDOG] wake {prefix} skipped task={snapshot.TaskId} reason=no-session");
             return Task.FromResult(notice.Level is ToolTaskWatchdogNoticeLevel.Suspect
                 ? ToolTaskWatchdogSinkOutcome.Handled
                 : ToolTaskWatchdogSinkOutcome.Fallback);
         }
-        return DeliverAsync(notice, prefix, snapshot.SessionId, cancellationToken);
+        return DeliverAsync(notice, prefix, sid, cancellationToken);
     }
 
     private async Task<ToolTaskWatchdogSinkOutcome> DeliverAsync(
-        ToolTaskWatchdogNotice notice, string prefix, string sessionId, CancellationToken cancellationToken) {
+        ToolTaskWatchdogNotice notice, string prefix, SessionId sessionId, CancellationToken cancellationToken) {
         var reason = notice.Level is ToolTaskWatchdogNoticeLevel.Suspect ? WakeReason.ToolWarning : WakeReason.ToolHardLimit;
         var outcome = await WakeAsync(sessionId, reason, notice.Text, cancellationToken).ConfigureAwait(false);
         Diag.WriteLine($"[WATCHDOG] wake {prefix} task={notice.Snapshot.TaskId} session={sessionId} outcome={outcome}");
@@ -197,7 +197,7 @@ public sealed class AgentWakerNoticeSink : IToolTaskWatchdogNoticeSink {
     }
 
     private async Task<WakeOutcome> WakeAsync(
-        string sessionId, WakeReason reason, string text, CancellationToken cancellationToken) {
+        SessionId sessionId, WakeReason reason, string text, CancellationToken cancellationToken) {
         var waker = _waker;
         if (waker is null)
             return WakeOutcome.NoTarget;

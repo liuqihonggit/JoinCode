@@ -29,7 +29,7 @@ public sealed partial class MessageDumpMiddleware : ServiceEntity, IQueryMiddlew
         // 开关在服务内部已判一次；这里再判一次是为了关闭时连钩子调用栈都不进。
         if (Environment.GetEnvironmentVariable(JccEnvVar.DumpMessages.ToValue()) != "1") return;
 
-        var sessionId = context.Options?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        var sessionId = context.Options?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
         Diag.WriteLine($"[DUMP] 转储 {context.ChatHistory.Count} 条消息, session={sessionId}");
         await _dumper.DumpMessageListAsync(context.ChatHistory, sessionId, 0, 0).ConfigureAwait(false);
     }

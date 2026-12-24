@@ -9,9 +9,9 @@ public interface IAnalyticsService {
     /// <summary>记录工具错误。</summary>
     void TrackToolError(string toolName, string errorMessage, Dictionary<string, JsonElement>? data = null, string? agentName = null);
     /// <summary>记录代理启动。</summary>
-    void TrackAgentStart(string agentName, string? sessionId = null);
+    void TrackAgentStart(string agentName, SessionId? sessionId = null);
     /// <summary>异步记录代理完成。</summary>
-    Task TrackAgentCompleteAsync(string agentName, bool success, double durationMs, string? sessionId = null);
+    Task TrackAgentCompleteAsync(string agentName, bool success, double durationMs, SessionId? sessionId = null);
     /// <summary>获取工具使用统计。</summary>
     List<ToolUsageStatistics> GetToolUsageStatistics(int? days = null);
     /// <summary>获取使用量报告。</summary>

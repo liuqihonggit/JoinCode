@@ -86,7 +86,7 @@ public static class SlashCommandRunner {
         var toolRegistry = services.GetService<IToolRegistry>();
         var cmdMap = toolRegistry is not null ? new CmdMap(commandRegistry, toolRegistry) : null;
         var chatContext = services.GetService<IChatContextManager>();
-        var sessionId = chatContext?.SessionId ?? string.Empty;
+        var sessionId = chatContext?.SessionId ?? SessionId.Empty;
         var parseResult = commandRegistry.Parse(input);
         if (!parseResult.IsSuccess) {
             var parseError = $"解析失败: {parseResult.ErrorMessage}";
@@ -139,7 +139,7 @@ public static class SlashCommandRunner {
     }
 
     private static ChatCommandContext CreateCommandContext(
-        ChatCommandParseResult parseResult, CancellationToken cancellationToken, string sessionId, IChatContextManager? chatContext,
+        ChatCommandParseResult parseResult, CancellationToken cancellationToken, SessionId sessionId, IChatContextManager? chatContext,
         IServiceProvider services, ChatCommandRegistry commandRegistry, IToolRegistry? toolRegistry, IEventConsumer? eventConsumer,
         Action? clearScreen, Func<string, bool>? confirm, Func<string, string?>? prompt, Func<string, string?>? readPassword,
         Func<SessionPickerRequest, CancellationToken, Task<string?>>? beginSessionPicker) => new() {

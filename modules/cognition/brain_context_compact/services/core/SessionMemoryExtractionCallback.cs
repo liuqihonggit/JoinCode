@@ -45,11 +45,11 @@ public sealed partial class SessionMemoryExtractionCallback : ServiceEntity, IPo
 
             _logger?.LogDebug("SessionMemory 提取提示词已构建，长度={Length}", prompt.Length);
 
-            if (_forkManager is not null && context.SessionId is not null) {
+            if (_forkManager is not null && context.SessionId is { } parentSessionId && !parentSessionId.IsEmpty) {
                 var memoryPath = _extractionService.GetMemoryFilePath();
 
                 var forkOptions = new ForkOptions {
-                    ParentSessionId = context.SessionId,
+                    ParentSessionId = parentSessionId.Value,
                     TaskDescription = "session_memory",
                     AllowedTools = [FileToolNameEnumConstants.FileEdit],
                     UseExactTools = true,

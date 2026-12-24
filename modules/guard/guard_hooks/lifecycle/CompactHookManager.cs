@@ -23,7 +23,7 @@ public sealed partial class CompactHookManager : ServiceEntity, ICompactHookMana
     /// <inheritdoc/>
     public async Task<CompactHookResult> OnPreCompactAsync(CompactHookContext context, CancellationToken ct = default) {
         var payload = new Dictionary<string, JsonElement> {
-            ["sessionId"] = JsonElementHelper.FromString(context.SessionId),
+            ["sessionId"] = JsonElementHelper.FromString(context.SessionId.Value),
             ["trigger"] = JsonElementHelper.FromString(context.Trigger),
             ["currentTokenCount"] = JsonElementHelper.FromInt32(context.CurrentTokenCount),
             ["targetTokenCount"] = JsonElementHelper.FromInt32(context.TargetTokenCount),
@@ -76,7 +76,7 @@ public sealed partial class CompactHookManager : ServiceEntity, ICompactHookMana
         RecordCompactMetrics(context.Trigger, result.Compacted, result.PreCompactTokenCount - result.PostCompactTokenCount);
 
         var payload = new Dictionary<string, JsonElement> {
-            ["sessionId"] = JsonElementHelper.FromString(context.SessionId),
+            ["sessionId"] = JsonElementHelper.FromString(context.SessionId.Value),
             ["trigger"] = JsonElementHelper.FromString(context.Trigger),
             ["compacted"] = JsonElementHelper.FromBoolean(result.Compacted),
             ["level"] = JsonElementHelper.FromString(result.Level),

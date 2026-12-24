@@ -23,7 +23,7 @@ public sealed class PostSamplingContext {
     /// <summary>
     /// 当前会话 ID
     /// </summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>
     /// 取消令牌

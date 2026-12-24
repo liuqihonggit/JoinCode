@@ -252,7 +252,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         _hookOrchestratorMock.Setup(x => x.ExecuteHooksAsync(
                 HookEvent.WorktreeCreate,
                 It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(),
-                It.IsAny<string?>(), It.IsAny<string?>(), default))
+                It.IsAny<string?>(), It.IsAny<SessionId?>(), default))
             .Returns(ToAsyncEnumerable(hookResults));
 
         await _manager.CreateWorktreeAsync(agentId).ConfigureAwait(true);
@@ -260,7 +260,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         await WaitVerificationAsync(() => _hookOrchestratorMock.Verify(x => x.ExecuteHooksAsync(
             HookEvent.WorktreeCreate,
             It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(),
-            It.IsAny<string?>(), It.IsAny<string?>(), default), Times.AtLeastOnce), TimeSpan.FromMilliseconds(500));
+            It.IsAny<string?>(), It.IsAny<SessionId?>(), default), Times.AtLeastOnce), TimeSpan.FromMilliseconds(500));
     }
 
     [Fact]
@@ -277,7 +277,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         _hookOrchestratorMock.Setup(x => x.ExecuteHooksAsync(
                 HookEvent.WorktreeRemove,
                 It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(),
-                It.IsAny<string?>(), It.IsAny<string?>(), default))
+                It.IsAny<string?>(), It.IsAny<SessionId?>(), default))
             .Returns(ToAsyncEnumerable(hookResults));
 
         await _manager.CreateWorktreeAsync(agentId).ConfigureAwait(true);
@@ -286,7 +286,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         await WaitVerificationAsync(() => _hookOrchestratorMock.Verify(x => x.ExecuteHooksAsync(
             HookEvent.WorktreeRemove,
             It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(),
-            It.IsAny<string?>(), It.IsAny<string?>(), default), Times.AtLeastOnce), TimeSpan.FromMilliseconds(500));
+            It.IsAny<string?>(), It.IsAny<SessionId?>(), default), Times.AtLeastOnce), TimeSpan.FromMilliseconds(500));
     }
 
     [Fact]
@@ -386,7 +386,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         _hookOrchestratorMock.Setup(x => x.ExecuteHooksAsync(
                 HookEvent.WorktreeCreate,
                 It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(),
-                It.IsAny<string?>(), It.IsAny<string?>(), default))
+                It.IsAny<string?>(), It.IsAny<SessionId?>(), default))
             .Returns(ToAsyncEnumerable(hookResults));
 
         var created = await _manager.CreateWorktreeAsync(AgentId.From("test-agent-empty-hook-msg")).ConfigureAwait(true);

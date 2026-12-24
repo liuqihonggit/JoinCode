@@ -16,14 +16,14 @@ public sealed class DesktopCommandTest {
         var handoff = new Mock<IDesktopHandoffService>();
         handoff.Setup(h => h.IsDesktopAvailable).Returns(isAvailable);
         handoff.Setup(h => h.DesktopConnectionInfo).Returns(connectionInfo);
-        handoff.Setup(h => h.HandoffToDesktopAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        handoff.Setup(h => h.HandoffToDesktopAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(handoffResult);
 
         var services = CommandTestHarness.CreateServices(
             configureDi: di => {
                 if (withService) di.AddSingleton(handoff.Object);
             });
-        var context = CommandTestHarness.CreateContext(services, sessionId: "sess-desktop", arguments: arguments);
+        var context = CommandTestHarness.CreateContext(services, sessionId: SessionId.From("sess-desktop"), arguments: arguments);
         return (new DesktopCommand(), handoff, context);
     }
 
@@ -35,7 +35,7 @@ public sealed class DesktopCommandTest {
 
         output.Should().Contain("未知参数: extra");
         output.Should().Contain("用法: /desktop");
-        handoff.Verify(h => h.HandoffToDesktopAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+        handoff.Verify(h => h.HandoffToDesktopAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()), Times.Never,
             "参数错误时不应移交会话");
     }
 
@@ -48,7 +48,7 @@ public sealed class DesktopCommandTest {
         result.ShouldContinue.Should().BeTrue();
         result.IsHandled.Should().BeTrue();
         output.Should().BeEmpty("移交服务缺失应静默降级");
-        handoff.Verify(h => h.HandoffToDesktopAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        handoff.Verify(h => h.HandoffToDesktopAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class DesktopCommandTest {
         output.Should().Contain("未检测到桌面应用。");
         output.Should().Contain("请安装 jcc-desktop 桌面应用");
         output.Should().Contain("/bridge 命令通过命名管道连接");
-        handoff.Verify(h => h.HandoffToDesktopAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        handoff.Verify(h => h.HandoffToDesktopAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class DesktopCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        handoff.Verify(h => h.HandoffToDesktopAsync("sess-desktop", It.IsAny<CancellationToken>()), Times.Once,
+        handoff.Verify(h => h.HandoffToDesktopAsync(SessionId.From("sess-desktop"), It.IsAny<CancellationToken>()), Times.Once,
             "移交应携带当前会话 ID");
         output.Should().Contain("会话 sess-desktop 已转移到桌面应用");
         output.Should().Contain("named-pipe://jcc-desktop");

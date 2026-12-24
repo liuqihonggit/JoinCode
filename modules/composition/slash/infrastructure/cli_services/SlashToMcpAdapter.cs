@@ -53,7 +53,7 @@ public sealed class SlashToMcpAdapter : IToolHandler {
             Arguments = args,
             CancellationToken = cancellationToken,
             // LLM 经 MCP 调斜杠命令时同样要带引擎会话标识（否则 /cost session、/rename 等按空 ID 记账/落盘）
-            SessionId = chatContext?.SessionId ?? string.Empty,
+            SessionId = chatContext?.SessionId ?? SessionId.Empty,
             SessionStartedAt = chatContext?.SessionStartedAtUtc ?? DateTime.UtcNow,
             Services = _serviceProvider,
         };

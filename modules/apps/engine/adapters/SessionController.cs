@@ -20,7 +20,7 @@ public sealed partial class SessionController {
     /// <summary>本回合总成本美元（对齐 ClaudeCode SDK total_cost_usd 语义）。</summary>
     /// <summary>本回合 API 耗时毫秒（对齐 ClaudeCode SDK duration_api_ms 语义）。</summary>
     /// <summary>本回合工具调用记录（工具名+callId），用于 onDone 时构造 tool_use_summary 事件。</summary>
-    private readonly string _sessionId;
+    private readonly SessionId _sessionId;
 
     /// <summary>后台现状投影（ADR 0198）— 可空：宿主未装配时保持旧行为（不注入摘要）。</summary>
     private readonly IBackgroundStatusDigest? _backgroundDigest;
@@ -73,7 +73,7 @@ public sealed partial class SessionController {
         IChatService chatService,
         IEventConsumer consumer,
         TurnDiffService turnDiffService,
-        string sessionId,
+        SessionId sessionId,
         IServiceProvider? serviceProvider = null,
         IClockService? clock = null,
         AgentBase? mainAgent = null,
@@ -240,7 +240,7 @@ public sealed partial class SessionController {
     public async Task<SessionTurnResult> StreamResponseAsync(string input, CancellationToken cancellationToken) {
         // ADR 0167 — 本回合的会话代次在入口钉住。CLI 侧 controller 长生命周期（一次构造多次回合），
         // `/clear` 换代后 _sessionId 会过期；TUI 侧每查询新建 controller，两者都取「当前指针」的快照。
-        var turnSessionId = _deps.ServiceProvider?.GetService<IChatContextManager>()?.SessionId ?? _sessionId;
+        var turnSessionId = _deps.ServiceProvider?.GetService<IChatContextManager>()?.SessionId is { } contextSessionId && !contextSessionId.IsEmpty ? contextSessionId : _sessionId;
         using var queryScope = Core.Context.ChatQueryScope.Enter(sessionId: turnSessionId);
         // TASK137 — 本回合查询身份外泄给宿主：NDJSON/SDK 出口按它归因
         LastQueryId = queryScope.QueryId;
@@ -298,7 +298,7 @@ public sealed partial class SessionController {
     }
 
     private async Task<SessionTurnResult> CompleteTurnSuccessAsync(
-        TurnStreamState streamState, string turnSessionId, CancellationToken cancellationToken,
+        TurnStreamState streamState, SessionId turnSessionId, CancellationToken cancellationToken,
         bool timedOut, int apiTimeoutMs, DateTime requestTimestamp) {
         LastResponse = streamState.FullResponse.ToString();
         // 等待思考内容持久化完成，避免 fire-and-forget 丢失
@@ -334,7 +334,7 @@ public sealed partial class SessionController {
     }
 
     private async Task<SessionTurnResult?> RunMainAgentTurnAsync(
-        AgentBase mainAgent, string input, string turnSessionId, CancellationToken timeoutToken,
+        AgentBase mainAgent, string input, SessionId turnSessionId, CancellationToken timeoutToken,
         CancellationToken cancellationToken, TurnStreamState state) {
         // TASK130-A6 — 主链会话初始化：chatinit-pipeline（context-load / cost-restore /
         // config-change / session-start-hook）只在无主代理的 ChatService 回落链里被触发
@@ -440,7 +440,7 @@ public sealed partial class SessionController {
         return SessionTurnResult.Error(emptyMsg, partialResponse: string.Empty);
     }
 
-    private async Task<SessionTurnResult> HandleStreamExceptionAsync(Exception ex, string turnSessionId, TurnStreamState state) {
+    private async Task<SessionTurnResult> HandleStreamExceptionAsync(Exception ex, SessionId turnSessionId, TurnStreamState state) {
         LastResponse = state.FullResponse.ToString();
         await StoreThinkingIfAnyAsync(state.ThinkingContent, state.LastModelId, turnSessionId, CancellationToken.None).ConfigureAwait(false);
         TryRecordCrashSnapshot(ex, turnSessionId);
@@ -460,7 +460,7 @@ public sealed partial class SessionController {
         return SessionTurnResult.Error(ex.Message, LastResponse, originalException: ex);
     }
 
-    private void TryRecordCrashSnapshot(Exception ex, string turnSessionId) {
+    private void TryRecordCrashSnapshot(Exception ex, SessionId turnSessionId) {
         var crashStore = _deps.ServiceProvider?.GetService<ICrashSnapshotStore>();
         if (crashStore is null
             || ex is OperationCanceledException

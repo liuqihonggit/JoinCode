@@ -30,8 +30,8 @@ public sealed partial class ToolResultFileService : ServiceEntity, JoinCode.Abst
     /// <param name="toolUseId">工具调用标识,作为文件名</param>
     /// <param name="content">工具结果内容</param>
     /// <returns>持久化结果,包含文件路径、原始大小、预览与是否截断标志</returns>
-    public async ValueTask<JoinCode.Abstractions.LLM.Chat.PersistedToolResult> PersistToolResult(string sessionId, string toolUseId, string content) {
-        var dir = Path.Combine(_baseDir, sessionId);
+    public async ValueTask<JoinCode.Abstractions.LLM.Chat.PersistedToolResult> PersistToolResult(SessionId sessionId, string toolUseId, string content) {
+        var dir = Path.Combine(_baseDir, sessionId.Value);
         _fs.CreateDirectory(dir);
 
         var filename = SanitizeFilename(toolUseId) + ".txt";
@@ -72,8 +72,8 @@ public sealed partial class ToolResultFileService : ServiceEntity, JoinCode.Abst
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>持久化结果,包含文件路径、原始大小、预览与是否截断标志</returns>
     public async Task<JoinCode.Abstractions.LLM.Chat.PersistedToolResult> PersistToolResultAsync(
-        string sessionId, string toolUseId, string content, CancellationToken cancellationToken = default) {
-        var dir = Path.Combine(_baseDir, sessionId);
+        SessionId sessionId, string toolUseId, string content, CancellationToken cancellationToken = default) {
+        var dir = Path.Combine(_baseDir, sessionId.Value);
         _fs.CreateDirectory(dir);
 
         var filename = SanitizeFilename(toolUseId) + ".txt";
@@ -107,8 +107,8 @@ public sealed partial class ToolResultFileService : ServiceEntity, JoinCode.Abst
     /// <param name="sessionId">会话标识</param>
     /// <param name="toolUseId">工具调用标识</param>
     /// <returns>工具结果内容;文件不存在或读取失败返回 null</returns>
-    public async ValueTask<string?> ReadToolResult(string sessionId, string toolUseId) {
-        var dir = Path.Combine(_baseDir, sessionId);
+    public async ValueTask<string?> ReadToolResult(SessionId sessionId, string toolUseId) {
+        var dir = Path.Combine(_baseDir, sessionId.Value);
         var filename = SanitizeFilename(toolUseId) + ".txt";
         var filepath = Path.Combine(dir, filename);
 

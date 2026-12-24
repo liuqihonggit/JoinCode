@@ -120,10 +120,10 @@ public sealed class McpHttpServer : ServiceEntity {
     }
 
     private async Task HandlePostAsync(HttpListenerContext ctx, CancellationToken ct) {
-        var sessionId = ctx.Request.Headers["Mcp-Session-Id"];
+        var sessionId = global::JoinCode.Abstractions.Ids.SessionId.From(ctx.Request.Headers["Mcp-Session-Id"]);
 
         // 有状态模式:带 session 但不存在 → 404(会话过期)
-        if (!_statelessMode && !string.IsNullOrEmpty(sessionId) && !_sessions.Contains(sessionId)) {
+        if (!_statelessMode && !sessionId.IsEmpty && !_sessions.Contains(sessionId)) {
             ctx.Response.StatusCode = 404;
             ctx.Response.Close();
             return;
@@ -154,7 +154,7 @@ public sealed class McpHttpServer : ServiceEntity {
         // 有状态模式:initialize 请求响应分配新 session
         if (!_statelessMode && IsInitializeRequest(body)) {
             var newSessionId = GenerateSessionId();
-            _sessions.Register(newSessionId);
+            _sessions.Register(global::JoinCode.Abstractions.Ids.SessionId.From(newSessionId));
             ctx.Response.Headers["Mcp-Session-Id"] = newSessionId;
         }
 
@@ -168,8 +168,8 @@ public sealed class McpHttpServer : ServiceEntity {
 
     private async Task HandleGetAsync(HttpListenerContext ctx, CancellationToken ct) {
         // 无状态模式或无 session → 不支持 GET SSE 推送
-        var sessionId = ctx.Request.Headers["Mcp-Session-Id"];
-        if (_statelessMode || string.IsNullOrEmpty(sessionId)) {
+        var sessionId = global::JoinCode.Abstractions.Ids.SessionId.From(ctx.Request.Headers["Mcp-Session-Id"]);
+        if (_statelessMode || sessionId.IsEmpty) {
             ctx.Response.StatusCode = 405;
             ctx.Response.Close();
             return;
@@ -216,8 +216,8 @@ public sealed class McpHttpServer : ServiceEntity {
     }
 
     private void HandleDelete(HttpListenerContext ctx) {
-        var sessionId = ctx.Request.Headers["Mcp-Session-Id"];
-        if (!string.IsNullOrEmpty(sessionId)) {
+        var sessionId = global::JoinCode.Abstractions.Ids.SessionId.From(ctx.Request.Headers["Mcp-Session-Id"]);
+        if (!sessionId.IsEmpty) {
             _sessions.Remove(sessionId);
         }
         ctx.Response.StatusCode = 204;

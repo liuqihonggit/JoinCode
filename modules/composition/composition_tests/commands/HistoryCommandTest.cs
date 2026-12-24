@@ -18,7 +18,7 @@ public sealed class HistoryCommandTest {
         };
         var context = new ChatCommandContext {
             Arguments = arguments,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
         };

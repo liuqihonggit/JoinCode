@@ -107,7 +107,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         var (command, workingDirectory, fs, actuator) = request.Target;
         var (timeoutMs, shouldAutoBackground, useSandbox, sandboxTmpDir) = request.Control;
         var (logger, toolMap, agentId, clock) = request.Deps;
-        var sessionId = global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        var sessionId = global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
         var options = new SystemActuatorExecOptions {
             SessionId = sessionId,
             UseSandbox = useSandbox,

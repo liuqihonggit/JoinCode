@@ -21,7 +21,7 @@ public sealed class ThinkbackCommandTest {
         };
         var context = new ChatCommandContext {
             Arguments = arguments,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
         };
@@ -32,7 +32,7 @@ public sealed class ThinkbackCommandTest {
         string content = "分析用户需求",
         string? modelId = "test-model",
         DateTime? timestamp = null) => new() {
-        SessionId = "test-session",
+        SessionId = SessionId.From("test-session"),
         Content = content,
         ModelId = modelId,
         Timestamp = timestamp ?? new DateTime(2026, 1, 15, 10, 30, 0, DateTimeKind.Utc),
@@ -49,7 +49,7 @@ public sealed class ThinkbackCommandTest {
         };
         var context = new ChatCommandContext {
             Arguments = "",
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
         };
@@ -64,14 +64,14 @@ public sealed class ThinkbackCommandTest {
     [Fact]
     public async Task Execute_EmptyArgs_DefaultsToSingleEntry() {
         var store = new Mock<IThinkingStore>();
-        store.Setup(s => s.GetRecentAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        store.Setup(s => s.GetRecentAsync(It.IsAny<SessionId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ThinkingEntry>());
         var (cmd, context, _) = Arrange(store: store);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        store.Verify(s => s.GetRecentAsync("test-session", 1, It.IsAny<CancellationToken>()), Times.Once,
+        store.Verify(s => s.GetRecentAsync(SessionId.From("test-session"), 1, It.IsAny<CancellationToken>()), Times.Once,
             "空参默认回放最近 1 条");
         output.Should().Contain("思考回放:");
     }
@@ -81,14 +81,14 @@ public sealed class ThinkbackCommandTest {
     [InlineData("10", 10)]
     public async Task Execute_NumericArgs_RequestsExactCount(string arguments, int expectedCount) {
         var store = new Mock<IThinkingStore>();
-        store.Setup(s => s.GetRecentAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        store.Setup(s => s.GetRecentAsync(It.IsAny<SessionId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ThinkingEntry>());
         var (cmd, context, _) = Arrange(arguments: arguments, store: store);
 
         var (result, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        store.Verify(s => s.GetRecentAsync("test-session", expectedCount, It.IsAny<CancellationToken>()), Times.Once,
+        store.Verify(s => s.GetRecentAsync(SessionId.From("test-session"), expectedCount, It.IsAny<CancellationToken>()), Times.Once,
             "数字参数应作为回放条数");
     }
 
@@ -99,7 +99,7 @@ public sealed class ThinkbackCommandTest {
     [InlineData("2 extra")]
     public async Task Execute_InvalidArgs_ShowsUsageWithoutReadingStore(string arguments) {
         var store = new Mock<IThinkingStore>();
-        store.Setup(s => s.GetRecentAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        store.Setup(s => s.GetRecentAsync(It.IsAny<SessionId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ThinkingEntry>());
         var (cmd, context, _) = Arrange(arguments: arguments, store: store);
 
@@ -108,14 +108,14 @@ public sealed class ThinkbackCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("无效参数:");
         output.Should().Contain("/thinkback [count]");
-        store.Verify(s => s.GetRecentAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never,
+        store.Verify(s => s.GetRecentAsync(It.IsAny<SessionId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never,
             $"非法参数 '{arguments}' 不能静默按默认 1 条回放");
     }
 
     [Fact]
     public async Task Execute_NoEntries_ShowsEmptyHint() {
         var store = new Mock<IThinkingStore>();
-        store.Setup(s => s.GetRecentAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        store.Setup(s => s.GetRecentAsync(It.IsAny<SessionId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ThinkingEntry>());
         var (cmd, context, _) = Arrange(store: store);
 
@@ -129,7 +129,7 @@ public sealed class ThinkbackCommandTest {
     [Fact]
     public async Task Execute_WithEntry_RendersModelTimestampAndContent() {
         var store = new Mock<IThinkingStore>();
-        store.Setup(s => s.GetRecentAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        store.Setup(s => s.GetRecentAsync(It.IsAny<SessionId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ThinkingEntry> { Entry(content: "用户需要排序算法\n考虑性能优化") });
         var (cmd, context, _) = Arrange(store: store);
 
@@ -147,7 +147,7 @@ public sealed class ThinkbackCommandTest {
     [Fact]
     public async Task Execute_EntryWithoutModel_OmitsModelLine() {
         var store = new Mock<IThinkingStore>();
-        store.Setup(s => s.GetRecentAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        store.Setup(s => s.GetRecentAsync(It.IsAny<SessionId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ThinkingEntry> { Entry(modelId: null) });
         var (cmd, context, _) = Arrange(store: store);
 
@@ -161,7 +161,7 @@ public sealed class ThinkbackCommandTest {
     [Fact]
     public async Task Execute_MultipleEntries_NumbersInReverseOrder() {
         var store = new Mock<IThinkingStore>();
-        store.Setup(s => s.GetRecentAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        store.Setup(s => s.GetRecentAsync(It.IsAny<SessionId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ThinkingEntry> {
                 Entry(content: "较新的思考"),
                 Entry(content: "较旧的思考"),
@@ -174,7 +174,7 @@ public sealed class ThinkbackCommandTest {
         output.Should().Contain("── 思考 #2 ──");
         output.Should().Contain("── 思考 #1 ──", "列表首条(最新)应编号为总数");
         output.Should().Contain("共 2 条思考记录");
-        store.Verify(s => s.GetRecentAsync("test-session", 2, It.IsAny<CancellationToken>()), Times.Once);
+        store.Verify(s => s.GetRecentAsync(SessionId.From("test-session"), 2, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

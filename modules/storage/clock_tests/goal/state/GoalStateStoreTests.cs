@@ -2,7 +2,7 @@ namespace Core.Goal.Tests;
 
 
 public sealed class GoalStateStoreTests {
-    private const string SessionId = "test-session";
+    private static readonly SessionId SessionId = SessionId.From("test-session");
 
     private static GoalStateStore CreateStore(InMemoryFileSystem? fs = null, string? baseDir = null) {
         fs ??= new InMemoryFileSystem();

@@ -18,14 +18,14 @@ public interface IAgentDiscovery : IAsyncDisposable {
     /// <param name="sessionId">会话标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    Task UnregisterAsync(AgentId agentId, string sessionId, CancellationToken cancellationToken = default);
+    Task UnregisterAsync(AgentId agentId, SessionId sessionId, CancellationToken cancellationToken = default);
 
     /// <summary>更新心跳时间 — 证明 agent 仍然活跃</summary>
     /// <param name="agentId">Agent 标识</param>
     /// <param name="sessionId">会话标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    Task HeartbeatAsync(AgentId agentId, string sessionId, CancellationToken cancellationToken = default);
+    Task HeartbeatAsync(AgentId agentId, SessionId sessionId, CancellationToken cancellationToken = default);
 
     /// <summary>发现所有活跃 agent（心跳未超时）</summary>
     /// <param name="cancellationToken">取消令牌</param>
@@ -36,7 +36,7 @@ public interface IAgentDiscovery : IAsyncDisposable {
     /// <param name="sessionId">会话标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>活跃 agent 列表</returns>
-    Task<IReadOnlyList<AgentRegistryInfo>> DiscoverBySessionAsync(string sessionId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AgentRegistryInfo>> DiscoverBySessionAsync(SessionId sessionId, CancellationToken cancellationToken = default);
 
     /// <summary>启动心跳循环 — 定期更新心跳时间</summary>
     /// <param name="agentId">Agent 标识</param>
@@ -44,5 +44,5 @@ public interface IAgentDiscovery : IAsyncDisposable {
     /// <param name="interval">心跳间隔（默认10秒）</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>表示异步操作的任务（循环直到取消）</returns>
-    Task StartHeartbeatLoopAsync(AgentId agentId, string sessionId, TimeSpan? interval = null, CancellationToken cancellationToken = default);
+    Task StartHeartbeatLoopAsync(AgentId agentId, SessionId sessionId, TimeSpan? interval = null, CancellationToken cancellationToken = default);
 }

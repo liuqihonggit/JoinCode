@@ -76,5 +76,5 @@ public sealed class ShellToolHandlersManagedTaskTests {
     private static ToolTaskSnapshot Task(
         TaskId taskId, string toolName, ToolTaskStatus status, TimeSpan elapsed,
         string? error = null, DateTimeOffset? startedAt = null) =>
-        new(taskId, toolName, "shell", "session-1", startedAt ?? DateTimeOffset.UtcNow, status, elapsed, null, error);
+        new(taskId, toolName, "shell", SessionId.From("session-1"), startedAt ?? DateTimeOffset.UtcNow, status, elapsed, null, error);
 }

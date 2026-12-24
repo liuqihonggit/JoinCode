@@ -221,7 +221,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
         if (_run.CurrentSessionId is null) return;
 
         try {
-            await _deps.ApiClient.ArchiveSessionAsync(_run.CurrentSessionId, ct).ConfigureAwait(false);
+            await _deps.ApiClient.ArchiveSessionAsync(global::JoinCode.Abstractions.Ids.SessionId.From(_run.CurrentSessionId), ct).ConfigureAwait(false);
             _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 会话已归档");
         } catch (Exception ex) {
             _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 归档会话失败");
@@ -484,7 +484,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
 
         // 更新当前工作状态
         _run.CurrentWorkId = work.WorkId;
-        _run.CurrentSessionId = work.SessionId;
+        _run.CurrentSessionId = work.SessionId.Value;
         _run.CurrentIngressToken = ingressToken;
 
         // 通知外部调用方 — 由外部创建传输并设置
@@ -603,7 +603,7 @@ public sealed class BridgeWorkPollOptions {
 /// </summary>
 public sealed class BridgeWorkReceivedEventArgs : EventArgs {
     /// <summary>会话标识</summary>
-    public string SessionId { get; }
+    public SessionId SessionId { get; }
 
     /// <summary>会话入口令牌</summary>
     public string? IngressToken { get; }
@@ -633,7 +633,7 @@ public sealed class BridgeWorkReceivedEventArgs : EventArgs {
     /// <param name="apiBaseUrl">API 基础 URL</param>
     /// <param name="useCcrV2">是否使用 CCR v2 协议</param>
     public BridgeWorkReceivedEventArgs(
-        string sessionId,
+        SessionId sessionId,
         string? ingressToken,
         string workId,
         string? sdkUrl,

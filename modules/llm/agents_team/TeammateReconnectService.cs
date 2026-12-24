@@ -54,7 +54,7 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
                 Color = member.ColorHex,
                 IsActive = member.IsActive,
                 Mode = member.PermissionMode,
-                SessionId = member.AgentId.Value,
+                SessionId = global::JoinCode.Abstractions.Ids.SessionId.From(member.AgentId.Value),
                 WorktreePath = member.WorktreePath
             };
         }
@@ -80,7 +80,7 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>团队上下文（当前实现始终返回 null）</returns>
     public Task<JoinCode.Abstractions.Interfaces.TeamContext?> RestoreFromTranscriptAsync(
-        string sessionId, CancellationToken cancellationToken = default) {
+        SessionId sessionId, CancellationToken cancellationToken = default) {
         _logger?.LogDebug("Transcript-based context restoration not yet implemented for session {SessionId}", sessionId);
         return Task.FromResult<JoinCode.Abstractions.Interfaces.TeamContext?>(null);
     }

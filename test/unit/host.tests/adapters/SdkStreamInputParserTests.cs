@@ -215,7 +215,7 @@ public sealed class SdkStreamInputParserTests {
     public void ReplayEcho_UsesRealUserMessageShapeWithoutIsReplay() {
         var echo = SdkUserMessage.Create(
             new SdkMessageBody { Role = "user", Content = [new SdkTextBlock { Text = "你好" }] },
-            "session-1");
+            SessionId.From("session-1"));
         var json = RelaxedJsonSerializer.Serialize(echo, JoinCode.Cli.Output.CliOutputJsonContext.Default);
 
         using var document = JsonDocument.Parse(json);

@@ -37,7 +37,7 @@ public sealed class BridgeStatusUtilTests {
 
     [Fact]
     public void BuildBridgeSessionUrl_ReturnsCorrectUrl() {
-        var url = BridgeStatusUtil.BuildBridgeSessionUrl("sess1", "env123");
+        var url = BridgeStatusUtil.BuildBridgeSessionUrl(SessionId.From("sess1"), "env123");
         Assert.Equal("https://claude.ai/bridge/env123/sess1", url);
     }
 

@@ -12,5 +12,5 @@ public interface IChatInitializer {
     /// <summary>
     /// 保存当前成本
     /// </summary>
-    Task SaveCurrentCostsAsync(string sessionId, CancellationToken cancellationToken = default);
+    Task SaveCurrentCostsAsync(SessionId sessionId, CancellationToken cancellationToken = default);
 }

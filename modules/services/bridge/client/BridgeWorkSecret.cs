@@ -151,7 +151,7 @@ public static class BridgeWorkSecretDecoder {
     /// <param name="apiBaseUrl">API 基础 URL</param>
     /// <param name="sessionId">会话 ID</param>
     /// <returns>WebSocket SDK URL</returns>
-    public static string BuildSdkUrl(string apiBaseUrl, string sessionId) {
+    public static string BuildSdkUrl(string apiBaseUrl, SessionId sessionId) {
         var isLocalhost = apiBaseUrl.Contains("localhost", StringComparison.OrdinalIgnoreCase)
                        || apiBaseUrl.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase);
         var protocol = isLocalhost ? "ws" : "wss";
@@ -177,7 +177,7 @@ public static class BridgeWorkSecretDecoder {
     /// <param name="apiBaseUrl">API 基础 URL</param>
     /// <param name="sessionId">会话 ID</param>
     /// <returns>CCR v2 会话 HTTP(S) URL</returns>
-    public static string BuildCCRv2SdkUrl(string apiBaseUrl, string sessionId) {
+    public static string BuildCCRv2SdkUrl(string apiBaseUrl, SessionId sessionId) {
         var baseSpan = apiBaseUrl.AsSpan().TrimEnd('/');
         return $"{baseSpan}/v1/code/sessions/{sessionId}";
     }

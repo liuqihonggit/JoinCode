@@ -56,7 +56,7 @@ public sealed partial class BridgeMainTests {
         var pointerService = new BridgePointerService(fs);
 
         await pointerService.WriteAsync("C:\\test", new BridgePointer {
-            SessionId = "existing-session",
+            SessionId = SessionId.From("existing-session"),
             EnvironmentId = "env-123",
             Source = BridgePointerSource.Standalone.ToValue(),
         }).ConfigureAwait(true);
@@ -82,7 +82,7 @@ public sealed partial class BridgeMainTests {
         var deps = BridgeTestHelperMethods.CreateDeps();
         await using var main = new BridgeMain(deps);
 
-        var result = await main.RunAsync(new BridgeMainArgs { SessionId = "direct-session-id" }).ConfigureAwait(true);
+        var result = await main.RunAsync(new BridgeMainArgs { SessionId = SessionId.From("direct-session-id") }).ConfigureAwait(true);
     }
 
     #endregion

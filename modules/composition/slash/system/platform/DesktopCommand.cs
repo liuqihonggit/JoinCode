@@ -28,7 +28,7 @@ public sealed class DesktopCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        var sessionId = context.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        var sessionId = context.SessionId.IsEmpty ? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId) : context.SessionId;
         var success = await handoffService.HandoffToDesktopAsync(sessionId).ConfigureAwait(false);
 
         if (success) {

@@ -1,4 +1,4 @@
-﻿
+
 namespace Core.Tests.CostTracking;
 
 public class CostTrackerTests : IDisposable, IAsyncLifetime {
@@ -55,11 +55,11 @@ public class CostTrackerTests : IDisposable, IAsyncLifetime {
 
     [Fact]
     public void RecordUsage_WithSessionId_ShouldTrackBySession() {
-        var sessionId = "test-session-001";
+        var sessionId = SessionId.From("test-session-001");
 
         _costTracker.RecordUsage("model-a", 1000, 500, sessionId);
         _costTracker.RecordUsage("model-a", 2000, 1000, sessionId);
-        _costTracker.RecordUsage("model-a", 500, 200, "other-session");
+        _costTracker.RecordUsage("model-a", 500, 200, SessionId.From("other-session"));
 
         var sessionStats = _costTracker.GetSessionStatistics(sessionId);
         sessionStats.RequestCount.Should().Be(2);
@@ -183,7 +183,7 @@ public class CostTrackerTests : IDisposable, IAsyncLifetime {
     [Fact]
     public void GetSessionStatistics_UnknownSession_ShouldReturnEmptyStats() {
         // Act
-        var stats = _costTracker.GetSessionStatistics("non-existent-session");
+        var stats = _costTracker.GetSessionStatistics(SessionId.From("non-existent-session"));
 
         // Assert
         stats.RequestCount.Should().Be(0);

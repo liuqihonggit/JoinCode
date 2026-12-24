@@ -30,7 +30,7 @@ public sealed partial class TeammateSpawnMiddleware : ServiceEntity, ITeammateEx
             MaxIterations = definition.MaxIterations,
             ContentReplacementState = _subAgentContextAccessor.Current?.ContentReplacementState?.Clone(),
             // 与 TeammateRegistrationMiddleware / TeammateLoopRunner 同一口径：definition 已带父会话时优先用
-            SessionId = definition.ParentSessionId ?? _subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId,
+            SessionId = definition.ParentSessionId is not null ? global::JoinCode.Abstractions.Ids.SessionId.From(definition.ParentSessionId) : (_subAgentContextAccessor.Current?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId)),
         };
 
         var agent = await _agentLifecycleManager.SpawnSubAgentAsync(definition.Task, options, ct).ConfigureAwait(false);

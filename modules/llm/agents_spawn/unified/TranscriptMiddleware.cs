@@ -38,7 +38,7 @@ public sealed partial class TranscriptMiddleware : ServiceEntity, IUnifiedSpawnM
 
         // T10：挂到当前引擎会话 — 此前写死 "default" 致子代理全部落入 default/subagents/，
         // 与主会话脱钩；现取 IChatContextManager.SessionId（引擎唯一数据源）
-        var ownerSessionId = _contextManager?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        var ownerSessionId = _contextManager?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
         var userPrompt = context.SpawnOptions?.Prompt ?? context.SpawnOptions?.Description ?? context.Task;
         await AppendTranscriptEntryAsync(ownerSessionId, context.AgentId, "system", context.SystemPrompt, ct).ConfigureAwait(false);
         await AppendTranscriptEntryAsync(ownerSessionId, context.AgentId, "user", userPrompt, ct).ConfigureAwait(false);
@@ -46,7 +46,7 @@ public sealed partial class TranscriptMiddleware : ServiceEntity, IUnifiedSpawnM
         await next(context, ct).ConfigureAwait(false);
     }
 
-    private async Task AppendTranscriptEntryAsync(string ownerSessionId, AgentId agentId, string role, string content, CancellationToken cancellationToken) {
+    private async Task AppendTranscriptEntryAsync(SessionId ownerSessionId, AgentId agentId, string role, string content, CancellationToken cancellationToken) {
         try {
             await (_transcriptService ?? throw new InvalidOperationException("TranscriptService not available")).AppendEntryAsync(ownerSessionId, agentId, new TranscriptEntry {
                 SessionId = ownerSessionId,

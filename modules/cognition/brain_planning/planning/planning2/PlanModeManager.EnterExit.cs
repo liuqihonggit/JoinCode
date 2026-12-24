@@ -52,7 +52,7 @@ public sealed partial class PlanModeManager {
         var sessionState = CurrentSessionState();
         var sessionSeq = Interlocked.Increment(ref _sessionSlugSequence);
         sessionState.CurrentSessionSlug ??= PlanSlugGenerator.GetOrCreateSlug(
-            $"session_{sessionSeq}_{_clock.GetUtcNow():yyyyMMddHHmmss}", _fs, _logger);
+            SessionId.From($"session_{sessionSeq}_{_clock.GetUtcNow():yyyyMMddHHmmss}"), _fs, _logger);
 
         return new PlanState {
             PlanId = planId,
@@ -134,7 +134,7 @@ public sealed partial class PlanModeManager {
                 FromAgentId = agentContext.AgentId.Value, ToAgentId = "team-lead",
                 MessageType = TeammateMessageTypeEnumConstants.PlanApprovalRequest,
                 Content = JsonSerializer.Serialize(requestMessage, PlanJsonContext.Default.PlanApprovalRequestMessage),
-                SessionId = agentContext.SessionId ?? ""
+                SessionId = agentContext.SessionId ?? SessionId.Empty
             }, cancellationToken).ConfigureAwait(false);
             RecordPlanMetrics("exit_approval_requested", true);
             return BuildApprovalAwaitingResult(plan, requestId);

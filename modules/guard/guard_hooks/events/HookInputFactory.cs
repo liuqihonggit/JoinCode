@@ -18,7 +18,7 @@ public static class HookInputFactory {
         string toolName,
         string toolUseId,
         Dictionary<string, JsonElement> input,
-        string? sessionId = null) {
+        SessionId? sessionId = null) {
         return new HookInput {
             Event = hookEvent,
             Matcher = toolName,
@@ -45,7 +45,7 @@ public static class HookInputFactory {
         HookEvent hookEvent,
         string source,
         Dictionary<string, JsonElement>? additionalPayload = null,
-        string? sessionId = null) {
+        SessionId? sessionId = null) {
         var payload = new Dictionary<string, JsonElement> {
             ["source"] = JsonElementHelper.FromString(source)
         };
@@ -79,7 +79,7 @@ public static class HookInputFactory {
         Dictionary<string, JsonElement> input,
         string? permissionMode = null,
         List<PermissionUpdate>? suggestions = null,
-        string? sessionId = null) {
+        SessionId? sessionId = null) {
         return new HookInput {
             Event = HookEvent.PermissionRequest,
             Matcher = toolName,

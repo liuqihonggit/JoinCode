@@ -28,19 +28,19 @@ public sealed class PerceptionLedger : IPerceptionLedger {
     /// <param name="fileSystem">文件系统抽象。</param>
     /// <param name="sessionId">会话 ID。</param>
     /// <param name="queryId">查询 ID。</param>
-    public PerceptionLedger(string directoryPath, IFileSystem fileSystem, string? sessionId, string queryId) {
+    public PerceptionLedger(string directoryPath, IFileSystem fileSystem, SessionId? sessionId, string queryId) {
         ArgumentException.ThrowIfNullOrWhiteSpace(directoryPath);
         ArgumentNullException.ThrowIfNull(fileSystem);
         ArgumentException.ThrowIfNullOrWhiteSpace(queryId);
         _fs = fileSystem;
-        _sessionId = SanitizeSegment(sessionId, "default");
+        _sessionId = SanitizeSegment(sessionId?.Value, "default");
         _queryId = SanitizeSegment(queryId, Guid.NewGuid().ToString("N")[..12]);
         DirectoryPath = directoryPath;
         FilePath = Path.Combine(directoryPath, _sessionId, _queryId + ".jsonl");
     }
 
     /// <summary>默认台账（<c>{JccDirectory}/perception/ledger</c>）。</summary>
-    public static PerceptionLedger CreateDefault(string? sessionId, string queryId) =>
+    public static PerceptionLedger CreateDefault(SessionId? sessionId, string queryId) =>
         new(Path.Combine(AppDataPaths.Default.JccDirectory, "perception", "ledger"), FileSystemFactory.Create(), sessionId, queryId);
 
     /// <inheritdoc />
@@ -51,7 +51,7 @@ public sealed class PerceptionLedger : IPerceptionLedger {
                 Timestamp = string.IsNullOrWhiteSpace(entry.Timestamp)
                     ? DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
                     : entry.Timestamp,
-                SessionId = string.IsNullOrWhiteSpace(entry.SessionId) ? _sessionId : entry.SessionId,
+                SessionId = entry.SessionId.IsEmpty ? SessionId.From(_sessionId) : entry.SessionId,
                 QueryId = string.IsNullOrWhiteSpace(entry.QueryId) ? _queryId : entry.QueryId,
             };
             var json = RelaxedJsonSerializer.Serialize(normalized, PerceptionLedgerJsonContext.Default);

@@ -13,7 +13,7 @@ public sealed class CliEventConsumerQueryIdTests {
 
     [Fact]
     public void OnText_InsideQueryScope_StampsQueryId() {
-        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions { SessionId = "s-ndjson" });
+        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions { SessionId = SessionId.From("s-ndjson") });
         string captured;
         using (Core.Context.ChatQueryScope.Enter("q-ndjson-1")) {
             captured = CaptureConsole(() => {
@@ -28,7 +28,7 @@ public sealed class CliEventConsumerQueryIdTests {
 
     [Fact]
     public void OnText_OutsideQueryScope_OmitsQueryIdField() {
-        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions { SessionId = "s-ndjson" });
+        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions { SessionId = SessionId.From("s-ndjson") });
 
         var captured = CaptureConsole(() => {
             consumer.OnText("你好");
@@ -41,7 +41,7 @@ public sealed class CliEventConsumerQueryIdTests {
 
     [Fact]
     public void SdkResultMessage_WithQueryId_WritesSnakeCaseField() {
-        var message = JoinCode.Cli.Output.SdkResultMessage.Create("s-1") with { QueryId = "q-result-1" };
+        var message = JoinCode.Cli.Output.SdkResultMessage.Create(SessionId.From("s-1")) with { QueryId = "q-result-1" };
 
         var json = System.Text.Json.JsonSerializer.Serialize(
             message, JoinCode.Cli.Output.CliOutputJsonContext.Default.SdkResultMessage);
@@ -51,7 +51,7 @@ public sealed class CliEventConsumerQueryIdTests {
 
     [Fact]
     public void SdkResultMessage_WithoutQueryId_OmitsField() {
-        var message = JoinCode.Cli.Output.SdkResultMessage.Create("s-1");
+        var message = JoinCode.Cli.Output.SdkResultMessage.Create(SessionId.From("s-1"));
 
         var json = System.Text.Json.JsonSerializer.Serialize(
             message, JoinCode.Cli.Output.CliOutputJsonContext.Default.SdkResultMessage);

@@ -16,7 +16,7 @@ public sealed class DshSessionFeedbackTests {
         services.Sessions.AttachTranscripts(transcripts);
         await services.Settings.InitializeAsync(CancellationToken.None);
         await services.Feedback.InitializeAsync(CancellationToken.None);
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "user", Content = "请排查慢查询" });
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "user", Content = "请排查慢查询" });
         return (services, new DshRpcDispatcher(services), transcripts);
     }
 

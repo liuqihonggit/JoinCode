@@ -20,7 +20,7 @@ public sealed class FacetCacheServicePureLogicTests {
         IReadOnlyDictionary<string, int>? goalCategories = null,
         IReadOnlyDictionary<string, int>? userSatisfactionCounts = null,
         IReadOnlyDictionary<string, int>? frictionCounts = null) => new() {
-        SessionId = "s1",
+        SessionId = SessionId.From("s1"),
         UnderlyingGoal = underlyingGoal ?? string.Empty,
         Outcome = outcome,
         BriefSummary = briefSummary,
@@ -108,35 +108,35 @@ public sealed class FacetCacheServicePureLogicTests {
     [Fact]
     public async Task GetFacetFilePath_PlainSessionId_CombinesDirSessionIdFileName() {
         await using var sut = CreateSut("/test/facets");
-        var path = sut.GetFacetFilePath("session-001");
+        var path = sut.GetFacetFilePath(SessionId.From("session-001"));
         path.Should().Be(Path.Combine("/test/facets", "session-001", "usage-facet.json"));
     }
 
     [Fact]
     public async Task GetFacetFilePath_SessionIdWithForwardSlash_ReplacedWithUnderscore() {
         await using var sut = CreateSut("/test/facets");
-        var path = sut.GetFacetFilePath("dir/sub/session");
+        var path = sut.GetFacetFilePath(SessionId.From("dir/sub/session"));
         path.Should().Be(Path.Combine("/test/facets", "dir_sub_session", "usage-facet.json"));
     }
 
     [Fact]
     public async Task GetFacetFilePath_SessionIdWithBackslash_ReplacedWithUnderscore() {
         await using var sut = CreateSut("/test/facets");
-        var path = sut.GetFacetFilePath(@"dir\sub\session");
+        var path = sut.GetFacetFilePath(SessionId.From(@"dir\sub\session"));
         path.Should().Be(Path.Combine("/test/facets", "dir_sub_session", "usage-facet.json"));
     }
 
     [Fact]
     public async Task GetFacetFilePath_SessionIdWithMixedSeparators_AllReplacedWithUnderscore() {
         await using var sut = CreateSut("/test/facets");
-        var path = sut.GetFacetFilePath(@"dir/sub\mix");
+        var path = sut.GetFacetFilePath(SessionId.From(@"dir/sub\mix"));
         path.Should().Be(Path.Combine("/test/facets", "dir_sub_mix", "usage-facet.json"));
     }
 
     [Fact]
     public async Task GetFacetFilePath_AlwaysEndsWithUsageFacetJson() {
         await using var sut = CreateSut("/test/facets");
-        var path = sut.GetFacetFilePath("any-session-id");
+        var path = sut.GetFacetFilePath(SessionId.From("any-session-id"));
         path.Should().EndWith("usage-facet.json");
     }
 
@@ -145,8 +145,8 @@ public sealed class FacetCacheServicePureLogicTests {
     [Fact]
     public async Task GetFacetFilePath_Deterministic_SameInputSameOutput() {
         await using var sut = CreateSut("/test/facets");
-        var p1 = sut.GetFacetFilePath("session-1");
-        var p2 = sut.GetFacetFilePath("session-1");
+        var p1 = sut.GetFacetFilePath(SessionId.From("session-1"));
+        var p2 = sut.GetFacetFilePath(SessionId.From("session-1"));
         p1.Should().Be(p2);
     }
 }

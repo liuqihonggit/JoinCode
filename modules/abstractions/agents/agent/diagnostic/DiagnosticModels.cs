@@ -50,7 +50,7 @@ public sealed record DiagnosticEvent {
     public string? RawData { get; init; }
 
     /// <summary>会话 ID</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>附加属性</summary>
     public Dictionary<string, string> Properties { get; init; } = new();

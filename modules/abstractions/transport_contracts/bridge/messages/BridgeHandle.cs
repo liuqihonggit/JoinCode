@@ -24,7 +24,7 @@ public enum BridgeState {
 /// </summary>
 public interface IReplBridgeHandle {
     /// <summary>会话 ID（cse_* 格式）— 对齐 TS 端 bridgeSessionId</summary>
-    string SessionId { get; }
+    SessionId SessionId { get; }
 
     /// <summary>环境 ID — 对齐 TS 端 environmentId</summary>
     string EnvironmentId { get; }

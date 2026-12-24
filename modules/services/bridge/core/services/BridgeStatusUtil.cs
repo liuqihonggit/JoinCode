@@ -74,7 +74,7 @@ public static class BridgeStatusUtil {
     /// <summary>
     /// 构建 session 活跃时的 URL — 对齐 TS 端 buildBridgeSessionUrl
     /// </summary>
-    public static string BuildBridgeSessionUrl(string sessionId, string environmentId, string? ingressUrl = null) {
+    public static string BuildBridgeSessionUrl(SessionId sessionId, string environmentId, string? ingressUrl = null) {
         var baseUrl = ingressUrl ?? "https://claude.ai";
         return $"{baseUrl}/bridge/{environmentId}/{sessionId}";
     }

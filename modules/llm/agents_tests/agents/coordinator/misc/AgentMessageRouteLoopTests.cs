@@ -17,7 +17,7 @@ public sealed class AgentMessageRouteLoopTests
     public async Task ShutdownWithNoMessages_CompletesWithinDeadline()
     {
         var broker = CreateBroker();
-        broker.RegisterAgent(AgentId.From("agent-1"), "session-1");
+        broker.RegisterAgent(AgentId.From("agent-1"), SessionId.From("session-1"));
         await using var loop = new AgentMessageRouteLoop(broker, AgentId.From("agent-1"), static (_, _) => Task.CompletedTask);
         loop.Start();
 
@@ -30,7 +30,7 @@ public sealed class AgentMessageRouteLoopTests
     public async Task Start_RoutesMessagesToHandler()
     {
         var broker = CreateBroker();
-        broker.RegisterAgent(AgentId.From("agent-1"), "session-1");
+        broker.RegisterAgent(AgentId.From("agent-1"), SessionId.From("session-1"));
         await broker.WaitForCommandsDrainedAsync();
         var tcs = new TaskCompletionSource<CoordinatorMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var loop = new AgentMessageRouteLoop(broker, AgentId.From("agent-1"), (msg, _) => { tcs.TrySetResult(msg); return Task.CompletedTask; });
@@ -46,7 +46,7 @@ public sealed class AgentMessageRouteLoopTests
     public async Task AfterShutdown_NewMessagesNotRouted()
     {
         var broker = CreateBroker();
-        broker.RegisterAgent(AgentId.From("agent-1"), "session-1");
+        broker.RegisterAgent(AgentId.From("agent-1"), SessionId.From("session-1"));
         await broker.WaitForCommandsDrainedAsync();
         var received = new List<CoordinatorMessage>();
         await using var loop = new AgentMessageRouteLoop(broker, AgentId.From("agent-1"), (msg, _) => { received.Add(msg); return Task.CompletedTask; });

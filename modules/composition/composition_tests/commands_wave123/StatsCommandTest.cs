@@ -111,13 +111,13 @@ public sealed class StatsCommandTest {
     [Fact]
     public async Task Execute_Session_ScopesToSessionStatisticsWithId() {
         var tracker = new Mock<IUsageTracker>();
-        tracker.Setup(t => t.GetSessionStatistics(It.IsAny<string>())).Returns(CreateEmptyStats());
+        tracker.Setup(t => t.GetSessionStatistics(It.IsAny<SessionId>())).Returns(CreateEmptyStats());
         var (cmd, context, _) = Arrange("session", tracker: tracker);
 
         var (result, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        tracker.Verify(t => t.GetSessionStatistics("test-session"), Times.Once,
+        tracker.Verify(t => t.GetSessionStatistics(SessionId.From("test-session")), Times.Once,
             "session 范围应携带当前会话 ID 查询");
     }
 
@@ -179,7 +179,7 @@ public sealed class StatsCommandTest {
         scanner.Setup(s => s.ScanAllSessionsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<InsightSessionMeta> {
                 new() {
-                    SessionId = "session-1",
+                    SessionId = SessionId.From("session-1"),
                     ProjectPath = "D:\\project\\w2",
                     StartTime = DateTime.UtcNow.AddDays(-1),
                     DurationMinutes = 42,

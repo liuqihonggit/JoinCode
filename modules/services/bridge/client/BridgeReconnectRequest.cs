@@ -10,5 +10,5 @@ public sealed partial class BridgeReconnectRequest {
 
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 }

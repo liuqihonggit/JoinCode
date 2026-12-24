@@ -27,7 +27,7 @@ internal sealed partial class JccChatSession {
     /// <summary>切换会话 — 通过 IChatContextManager.SwitchSession 按 sessionId 隔离对话历史</summary>
     public void SwitchSession(string sessionId) {
         var ctxMgr = _services.GetService<IChatContextManager>();
-        ctxMgr?.SwitchSession(sessionId);
+        ctxMgr?.SwitchSession(SessionId.From(sessionId));
     }
 
     /// <summary>
@@ -41,7 +41,7 @@ internal sealed partial class JccChatSession {
         if (_services.GetService<ISteerInputMailbox>() is not { } mailbox) {
             return false;
         }
-        mailbox.Enqueue(sessionId, text);
+        mailbox.Enqueue(SessionId.From(sessionId), text);
         return true;
     }
 

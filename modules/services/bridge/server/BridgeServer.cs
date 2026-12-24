@@ -208,7 +208,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
             }
             await SendWelcomeAsync(clientId, cancellationToken).ConfigureAwait(false);
             _bridgeUIService?.RegisterSession(new BridgeSessionDisplay {
-                SessionId = clientId,
+                SessionId = global::JoinCode.Abstractions.Ids.SessionId.From(clientId),
                 ClientName = clientId,
                 Status = "connected",
                 ConnectedAt = _clock.GetUtcNowOffset().ToUnixTimeMilliseconds()
@@ -289,7 +289,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
             var session = _sessionRunner.GetByClientId(clientId);
             if (session != null) await _sessionRunner.StopSessionAsync(session.SessionId).ConfigureAwait(false);
         }
-        _bridgeUIService?.UnregisterSession(clientId);
+        _bridgeUIService?.UnregisterSession(global::JoinCode.Abstractions.Ids.SessionId.From(clientId));
         _clientRegistry.TryRemove(clientId);
         _logger?.LogInformation("[BridgeServer] 客户端 {ClientId} 已断开", clientId);
     }

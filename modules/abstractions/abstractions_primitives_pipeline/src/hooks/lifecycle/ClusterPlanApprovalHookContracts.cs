@@ -18,7 +18,7 @@ public interface IClusterPlanApprovalHookManager {
 /// </summary>
 public sealed partial class ClusterPlanApprovalHookContext {
     /// <summary>会话标识</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>计划目标描述</summary>
     public required string Objective { get; init; }
     /// <summary>集群计划实例</summary>

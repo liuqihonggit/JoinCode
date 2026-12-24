@@ -11,7 +11,7 @@ public interface IQueryStopHookManager : IHookManager {
     /// <param name="reason">停止原因</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>停止 Hook 执行结果</returns>
-    Task<StopHookResult> ExecuteStopHooksAsync(string sessionId, string reason, CancellationToken ct = default);
+    Task<StopHookResult> ExecuteStopHooksAsync(SessionId sessionId, string reason, CancellationToken ct = default);
 
     /// <summary>
     /// 注册停止 Hook
@@ -79,7 +79,7 @@ public sealed partial class StopHookContext {
     /// <summary>
     /// 会话 ID
     /// </summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>
     /// 停止原因
@@ -192,8 +192,8 @@ public sealed partial class QueryStopHookManager : ServiceEntity, IQueryStopHook
     /// <param name="reason">停止原因</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>停止 Hook 执行结果</returns>
-    public async Task<StopHookResult> ExecuteStopHooksAsync(string sessionId, string reason, CancellationToken ct = default) {
-        ArgumentNullException.ThrowIfNull(sessionId);
+    public async Task<StopHookResult> ExecuteStopHooksAsync(SessionId sessionId, string reason, CancellationToken ct = default) {
+        if (sessionId.IsEmpty) throw new ArgumentException("会话标识不能为空", nameof(sessionId));
         ArgumentNullException.ThrowIfNull(reason);
 
         var context = new StopHookContext {

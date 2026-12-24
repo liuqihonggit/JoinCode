@@ -74,7 +74,7 @@ internal static class SlashCallExecutor {
         var resumeSessionId = FlatSubCommandRouter.GetOptionValue(args, "--resume") ?? FlatSubCommandRouter.GetOptionValue(args, "-r");
         if (!ValidateSlashCommandArgs(canonicalName, argsJson)) return 1;
         var context = new ChatCommandContext {
-            Arguments = argsJson, CancellationToken = ct, Services = services, SessionId = resumeSessionId ?? string.Empty,
+            Arguments = argsJson, CancellationToken = ct, Services = services, SessionId = SessionId.From(resumeSessionId),
         };
         await command.ExecuteAsync(context).ConfigureAwait(false);
         return 0;

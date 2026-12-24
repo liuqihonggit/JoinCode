@@ -12,7 +12,7 @@ public sealed class DshPermissionPlanProjectionTests {
     private static async Task<(DshHostServices Services, State.TranscriptService Transcripts, PlaceholderChatSession Engine)> CreateAsync() {
         var fs = new InMemoryFileSystem();
         var transcripts = new State.TranscriptService(fs, "/test/sessions");
-        await transcripts.AppendEntryAsync(SessionId, new TranscriptEntry {
+        await transcripts.AppendEntryAsync(global::JoinCode.Abstractions.Ids.SessionId.From(SessionId), new TranscriptEntry {
             Role = "user",
             Content = "写个计划",
             Timestamp = new DateTime(2026, 10, 23, 10, 0, 0, DateTimeKind.Utc),

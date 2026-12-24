@@ -185,7 +185,7 @@ public sealed class BridgeMainArgsTests {
     [Fact]
     public void Parse_SessionId() {
         var result = BridgeMainArgsParser.Parse([JccCliArgEnumConstants.SessionId, "cse_123"]);
-        Assert.Equal("cse_123", result.SessionId);
+        Assert.Equal(SessionId.From("cse_123"), result.SessionId);
     }
 
     [Fact]

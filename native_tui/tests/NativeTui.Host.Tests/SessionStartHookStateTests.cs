@@ -10,17 +10,17 @@ public sealed class SessionStartHookStateTests {
     public void TryBegin_SameSession_OnlyFirstWins() {
         var state = new JoinCode.Adapters.SessionStartHookState();
 
-        Assert.True(state.TryBegin("s-1"));
-        Assert.False(state.TryBegin("s-1"), "同一代 hook 只跑一次，失败/取消也不重试");
+        Assert.True(state.TryBegin(SessionId.From("s-1")));
+        Assert.False(state.TryBegin(SessionId.From("s-1")), "同一代 hook 只跑一次，失败/取消也不重试");
     }
 
     [Fact]
     public void TryBegin_AfterEpochSwitch_AllowsNewEpoch() {
         var state = new JoinCode.Adapters.SessionStartHookState();
 
-        Assert.True(state.TryBegin("s-old"));
-        Assert.True(state.TryBegin("s-new"), "/clear 换代后新会话必须重新触发 SessionStart");
-        Assert.False(state.TryBegin("s-new"));
+        Assert.True(state.TryBegin(SessionId.From("s-old")));
+        Assert.True(state.TryBegin(SessionId.From("s-new")), "/clear 换代后新会话必须重新触发 SessionStart");
+        Assert.False(state.TryBegin(SessionId.From("s-new")));
     }
 
     [Fact]
@@ -28,9 +28,9 @@ public sealed class SessionStartHookStateTests {
         var state = new JoinCode.Adapters.SessionStartHookState();
 
         // /clear 显式跑完 SessionStart(clear) 后标记本代
-        state.MarkRan("s-cleared");
+        state.MarkRan(SessionId.From("s-cleared"));
 
-        Assert.False(state.TryBegin("s-cleared"),
+        Assert.False(state.TryBegin(SessionId.From("s-cleared")),
             "同一代已由 /clear 显式跑过，新代首个查询不得重复注入 hook 输出");
     }
 
@@ -38,7 +38,7 @@ public sealed class SessionStartHookStateTests {
     public void MarkRan_DoesNotBlockNextEpoch() {
         var state = new JoinCode.Adapters.SessionStartHookState();
 
-        state.MarkRan("s-cleared");
-        Assert.True(state.TryBegin("s-next"));
+        state.MarkRan(SessionId.From("s-cleared"));
+        Assert.True(state.TryBegin(SessionId.From("s-next")));
     }
 }

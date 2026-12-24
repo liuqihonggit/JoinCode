@@ -378,7 +378,7 @@ partial class Program {
     private static void WriteStructuredErrorToStdout(Cli.Output.CliStructuredError error, bool isNdjson) {
         try {
             if (isNdjson) {
-                var resultMessage = Cli.Output.SdkResultMessage.Create(System.Guid.NewGuid().ToString("N")) with {
+                var resultMessage = Cli.Output.SdkResultMessage.Create(SessionId.From(System.Guid.NewGuid().ToString("N"))) with {
                     Subtype = "error_during_execution",
                     IsError = true,
                     Result = null,

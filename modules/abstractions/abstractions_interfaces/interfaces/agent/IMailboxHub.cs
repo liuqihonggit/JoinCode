@@ -17,7 +17,7 @@ public interface IMailboxHub {
     IAsyncEnumerable<CoordinatorMessage> ReceiveAsync(AgentId agentId, CancellationToken ct = default);
 
     /// <summary>注册 agent 到指定通道</summary>
-    ValueTask RegisterAgentAsync(AgentId agentId, string? sessionId = null, CancellationToken ct = default);
+    ValueTask RegisterAgentAsync(AgentId agentId, SessionId? sessionId = null, CancellationToken ct = default);
 
     /// <summary>注销 agent 邮箱</summary>
     ValueTask UnregisterAgentAsync(AgentId agentId, CancellationToken ct = default);
@@ -26,5 +26,5 @@ public interface IMailboxHub {
     AgentId[] GetRegisteredAgents();
 
     /// <summary>获取 agent 的会话 ID</summary>
-    string? GetSessionId(AgentId agentId);
+    SessionId? GetSessionId(AgentId agentId);
 }

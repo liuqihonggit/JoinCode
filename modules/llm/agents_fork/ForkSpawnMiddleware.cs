@@ -73,13 +73,14 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
         var agentOptions = BuildAgentOptions(context, cacheSafeParams, initialMessageList, forkTracker);
         context.AgentOptions = agentOptions;
 
+        var parentSessionId = global::JoinCode.Abstractions.Ids.SessionId.From(context.Options.ParentSessionId);
         var agent = await _lifecycleManager.SpawnSubAgentAsync(
-            forkDirective, agentOptions, ct, context.Options.ParentSessionId).ConfigureAwait(false);
-        _messageBroker.RegisterAgent(AgentId.From(agent.ObjectId.UniqueId), context.Options.ParentSessionId);
+            forkDirective, agentOptions, ct, parentSessionId.Value).ConfigureAwait(false);
+        _messageBroker.RegisterAgent(AgentId.From(agent.ObjectId.UniqueId), parentSessionId);
         context.Agent = agent;
 
         await ApplyWorktreeIsolationAsync(agent, agentOptions, context, ct).ConfigureAwait(false);
-        StartMailboxPollingIfNeeded(AgentId.From(agent.ObjectId.UniqueId), context.Options.ParentSessionId);
+        StartMailboxPollingIfNeeded(AgentId.From(agent.ObjectId.UniqueId), parentSessionId);
         RegisterHotSpotIntegration(agent);
         _logger?.LogInformation("Fork {ForkId} created for parent session {ParentSessionId}",
             context.ForkId, context.Options.ParentSessionId);
@@ -155,7 +156,7 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
         agentBase.Ports.DeferredMailService = _deferredMailService;
     }
 
-    private void StartMailboxPollingIfNeeded(AgentId agentId, string sessionId) {
+    private void StartMailboxPollingIfNeeded(AgentId agentId, SessionId sessionId) {
         if (_mailboxPoller == null) return;
 
         try {

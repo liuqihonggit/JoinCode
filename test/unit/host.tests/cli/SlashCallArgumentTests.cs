@@ -43,7 +43,7 @@ public sealed class SlashCallArgumentTests {
         Arguments = raw,
         CancellationToken = CancellationToken.None,
         Services = new EmptyServices(),
-        SessionId = ""
+        SessionId = SessionId.Empty
     };
 
     private sealed class EmptyServices : IServiceProvider {

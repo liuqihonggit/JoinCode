@@ -24,7 +24,7 @@ public sealed class PeerSessionManagerTests : IAsyncDisposable {
 
         // Assert
         session.Should().NotBeNull();
-        session.SessionId.Should().NotBeNullOrEmpty();
+        session.SessionId.Value.Should().NotBeNullOrEmpty();
         session.LocalPeerId.Should().Be(localPeerId);
         session.RemotePeerId.Should().Be(remotePeerId);
         session.Status.Should().Be(PeerSessionStatus.Connecting);
@@ -82,7 +82,7 @@ public sealed class PeerSessionManagerTests : IAsyncDisposable {
         await using var sut = CreateSut();
 
         // Act
-        var result = sut.GetPeerSession("non-existent-session");
+        var result = sut.GetPeerSession(SessionId.From("non-existent-session"));
 
         // Assert
         result.Should().BeNull();

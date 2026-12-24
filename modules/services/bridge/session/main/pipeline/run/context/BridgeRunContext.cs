@@ -16,7 +16,7 @@ public sealed class BridgeRunContext : PipelineContextBase {
     /// <summary>基础 URL</summary>
     public string? BaseUrl { get; set; }
     /// <summary>恢复会话 ID</summary>
-    public string? ResumeSessionId { get; set; }
+    public SessionId? ResumeSessionId { get; set; }
     /// <summary>复用环境 ID</summary>
     public string? ReuseEnvironmentId { get; set; }
     /// <summary>恢复指针目录</summary>
@@ -30,7 +30,7 @@ public sealed class BridgeRunContext : PipelineContextBase {
     /// <summary>Bridge 配置</summary>
     public BridgeConfig? Config { get; set; }
     /// <summary>初始会话 ID</summary>
-    public string? InitialSessionId { get; set; }
+    public SessionId? InitialSessionId { get; set; }
     /// <summary>令牌刷新调度器</summary>
     public BridgeTokenRefreshScheduler? TokenRefreshScheduler { get; set; }
 }

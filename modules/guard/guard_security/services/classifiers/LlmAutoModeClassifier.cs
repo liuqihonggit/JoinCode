@@ -48,7 +48,7 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
 
     /// <summary>按实际模式、代理作用域、声明目录及本次规则结果隔离候选，不把规则指纹当作全局策略版本。</summary>
     private sealed record JudgeCacheKey(
-        string SessionId, AgentId AgentId, DateTime AgentCreatedAt,
+        SessionId SessionId, AgentId AgentId, DateTime AgentCreatedAt,
         PermissionMode Mode, OperationType OperationType, bool Shadow, string ArgumentsHash,
         SecurityClassification RuleClassification, SecurityAction RuleAction, double RuleConfidence);
 
@@ -229,11 +229,11 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
     /// <summary>预算按代理任务作用域计数；无可靠代理身份时不启用预算，避免把不同任务混成一个桶。</summary>
     private static string? CreateBudgetKey() {
         var agent = SubAgentContext.Current;
-        if (agent is null || string.IsNullOrWhiteSpace(agent.SessionId) || agent.AgentId.IsEmpty) {
+        if (agent is null || agent.SessionId is not { } agentSessionId || agentSessionId.IsEmpty || agent.AgentId.IsEmpty) {
             return null;
         }
 
-        var identity = $"{agent.SessionId}|{agent.AgentId.Value}|{agent.CreatedAt.Ticks}";
+        var identity = $"{agentSessionId.Value}|{agent.AgentId.Value}|{agent.CreatedAt.Ticks}";
         return Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(identity)));
     }
 
@@ -263,9 +263,9 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
         if (!string.Equals(request.ToolName, ShellToolNameEnumConstants.Bash, StringComparison.Ordinal) ||
             mode is not (PermissionMode.Auto or PermissionMode.Unattended) ||
             SubAgentContext.Current is not { } agent ||
-            agent.SessionId is not { Length: > 0 } sessionId || sessionId.Length > MaxCacheIdentityLength ||
+            agent.SessionId is not { } sessionIdValue || sessionIdValue.IsEmpty || sessionIdValue.Value.Length > MaxCacheIdentityLength ||
             agent.AgentId.IsEmpty || agent.AgentId.Value.Length > MaxCacheIdentityLength ||
-            string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(agent.AgentId.Value)) {
+            string.IsNullOrWhiteSpace(agent.AgentId.Value)) {
             return null;
         }
         var agentId = agent.AgentId.Value;
@@ -275,7 +275,7 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
             return null;
         }
 
-        return new JudgeCacheKey(sessionId, agent.AgentId, agent.CreatedAt,
+        return new JudgeCacheKey(sessionIdValue, agent.AgentId, agent.CreatedAt,
             mode.GetValueOrDefault(), request.OperationType, shadow, fingerprint, rule.Classification, rule.Action, rule.Confidence);
     }
 
@@ -592,7 +592,7 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
         AppendHashFrame(hash, System.Text.Encoding.UTF8.GetBytes(request.CacheMode?.ToValue() ?? "unknown"));
         AppendHashFrame(hash, System.Text.Encoding.UTF8.GetBytes(operation));
         if (SubAgentContext.Current is { } agent) {
-            AppendHashFrame(hash, System.Text.Encoding.UTF8.GetBytes(agent.SessionId ?? ""));
+            AppendHashFrame(hash, System.Text.Encoding.UTF8.GetBytes(agent.SessionId?.Value ?? ""));
             AppendHashFrame(hash, System.Text.Encoding.UTF8.GetBytes(agent.AgentId.Value));
             AppendHashFrame(hash, System.Text.Encoding.UTF8.GetBytes(agent.CreatedAt.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         }

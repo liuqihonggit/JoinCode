@@ -142,7 +142,7 @@ public partial class ShakeWindowToolHandlers {
                 ToAgentId = "all-agents",
                 MessageType = "shake",
                 Content = $"{machine}:{pid}:{reason ?? ""}",
-                SessionId = "shake-broadcast"
+                SessionId = SessionId.From("shake-broadcast")
             }, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "广播震动消息失败");

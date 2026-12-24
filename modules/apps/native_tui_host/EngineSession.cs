@@ -55,7 +55,7 @@ public sealed class EngineSession : IAsyncDisposable {
     /// <summary>当前会话标识 — 历史种子排除当前会话防双份。
     /// ADR 0167 — 必须实时读 <see cref="IChatContextManager.SessionId"/>：`/clear` 换代后工厂生成的
     /// init 快照（`_engine.SessionId`）已过期，新查询的 SessionController 会拿旧 id 写旧 transcript。</summary>
-    public string SessionId =>
+    public SessionId SessionId =>
         _engine.Services.GetService<IChatContextManager>()?.SessionId ?? _engine.SessionId;
 
     /// <summary>重发 session_info 事件 — 模型/供应商切换等运行时状态变化后刷新 banner（ReplBridgeDriver.ApplySessionInfo 差分上屏）。
@@ -257,12 +257,12 @@ public sealed class EngineSession : IAsyncDisposable {
     }
 
     /// <summary>会话翻页前取消旧会话在跑后台任务并清看门狗状态（ADR 0227）。</summary>
-    private static void CancelOldSessionBackgroundTasks(IServiceProvider services, string? sessionId) {
-        if (string.IsNullOrWhiteSpace(sessionId))
+    private static void CancelOldSessionBackgroundTasks(IServiceProvider services, SessionId? sessionId) {
+        if (sessionId is not { } sid || sid.IsEmpty)
             return;
-        var cancelled = services.GetService<IToolTaskHost>()?.CancelSession(sessionId) ?? 0;
-        services.GetService<IToolTaskWatchdogMonitor>()?.ClearSession(sessionId);
-        Diag.WriteLine($"[WATCHDOG] session end cancelled tasks session={sessionId} count={cancelled}");
+        var cancelled = services.GetService<IToolTaskHost>()?.CancelSession(sid) ?? 0;
+        services.GetService<IToolTaskWatchdogMonitor>()?.ClearSession(sid);
+        Diag.WriteLine($"[WATCHDOG] session end cancelled tasks session={sid} count={cancelled}");
     }
 
     private static EngineTurnClient CreateTurnClient(EngineSessionFactory.Result engine, IChatService chatService, PermissionChecker? checker, BackgroundTaskEventPump? backgroundPump, TuiCommandCallbacks commandCallbacks, JoinCode.Abstractions.Interfaces.ISessionStartHookState sessionStartHookState, ObjectId sessionObjectId) {
@@ -272,7 +272,7 @@ public sealed class EngineSession : IAsyncDisposable {
         void EnsureWakeTarget() {
             if (wakeRegistry is null || turnClientRef is null) return;
             var wakeSessionId = engine.Services.GetService<IChatContextManager>()?.SessionId ?? engine.SessionId;
-            if (string.IsNullOrWhiteSpace(wakeSessionId)) return;
+            if (wakeSessionId.IsEmpty) return;
             wakeTarget ??= new TuiAgentWakeTarget(turnClientRef);
             wakeRegistry.Register(wakeSessionId, wakeTarget);
         }

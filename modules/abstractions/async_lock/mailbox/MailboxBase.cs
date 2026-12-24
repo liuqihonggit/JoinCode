@@ -79,7 +79,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     /// </summary>
     /// <param name="agentId">Agent 标识</param>
     /// <param name="sessionId">可选会话 ID（跨进程邮箱用于路由）</param>
-    public void RegisterAgent(AgentId agentId, string? sessionId = null)
+    public void RegisterAgent(AgentId agentId, SessionId? sessionId = null)
         => Tell(new RegisterAgentCmd<TMessage>(agentId, sessionId));
 
     /// <summary>
@@ -109,7 +109,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     /// <summary>获取指定 Agent 关联的会话 ID。</summary>
     /// <param name="agentId">Agent 标识</param>
     /// <returns>会话 ID；未关联时返回 null</returns>
-    public string? GetSessionId(AgentId agentId) => _agentMailboxes.GetValueOrDefault(agentId)?.SessionId;
+    public SessionId? GetSessionId(AgentId agentId) => _agentMailboxes.GetValueOrDefault(agentId)?.SessionId;
 
     /// <summary>获取指定 Agent 通道的当前消息数（无界通道返回 0）。</summary>
     public int GetAgentMessageCount(AgentId agentId)
@@ -204,7 +204,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     protected Channel<TMessage>? GetAgentChannel(AgentId agentId)
         => _agentMailboxes.GetValueOrDefault(agentId)?.Channel;
 
-    private void HandleRegisterAgent(AgentId agentId, string? sessionId) {
+    private void HandleRegisterAgent(AgentId agentId, SessionId? sessionId) {
         if (_agentMailboxes.ContainsKey(agentId)) return;
 
         var channel = Channel.CreateBounded<TMessage>(new BoundedChannelOptions(_agentBackpressure.Capacity) {

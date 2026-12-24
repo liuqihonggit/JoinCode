@@ -216,7 +216,7 @@ public sealed partial class MailboxHub : IMailboxHub {
     /// <param name="sessionId">会话 ID（文件邮箱需要）。</param>
     /// <param name="role">聊天室角色（默认 Member）— ADR 0111 决策7，用于 AdminOnly 可见性过滤。</param>
     /// <param name="ct">取消令牌。</param>
-    public async ValueTask RegisterAgentAsync(AgentId agentId, MailboxKind kind = MailboxKind.InProcess, string? sessionId = null, ChatRoomRole role = ChatRoomRole.Member, CancellationToken ct = default) {
+    public async ValueTask RegisterAgentAsync(AgentId agentId, MailboxKind kind = MailboxKind.InProcess, SessionId? sessionId = null, ChatRoomRole role = ChatRoomRole.Member, CancellationToken ct = default) {
         _agentChannels.Register(agentId, kind, role);
 
         switch (kind) {
@@ -233,13 +233,13 @@ public sealed partial class MailboxHub : IMailboxHub {
     }
 
     /// <summary>IMailboxHub 显式实现 — 简化注册（默认 InProcess 通道）</summary>
-    ValueTask IMailboxHub.RegisterAgentAsync(AgentId agentId, string? sessionId, CancellationToken ct)
+    ValueTask IMailboxHub.RegisterAgentAsync(AgentId agentId, SessionId? sessionId, CancellationToken ct)
         => RegisterAgentAsync(agentId, MailboxKind.InProcess, sessionId, ChatRoomRole.Member, ct);
 
     /// <summary>
     /// 注册 agent 到进程内邮箱（遗留同步重载 — InProcess 通道，同步注册）。
     /// </summary>
-    public void RegisterAgent(AgentId agentId, string? sessionId = null) {
+    public void RegisterAgent(AgentId agentId, SessionId? sessionId = null) {
         _agentChannels.SetChannel(agentId, MailboxKind.InProcess);
         _inProcess.RegisterAgent(agentId, sessionId);
     }
@@ -285,7 +285,7 @@ public sealed partial class MailboxHub : IMailboxHub {
     }
 
     /// <summary>获取 agent 的会话 ID（从进程内邮箱查询）。</summary>
-    public string? GetSessionId(AgentId agentId) => _inProcess.GetSessionId(agentId);
+    public SessionId? GetSessionId(AgentId agentId) => _inProcess.GetSessionId(agentId);
 
     /// <summary>获取 agent 注册的通道类型。</summary>
     public MailboxKind GetAgentChannel(AgentId agentId)
@@ -298,7 +298,7 @@ public sealed partial class MailboxHub : IMailboxHub {
         }
 
         var sessionId = _inProcess.GetSessionId(agentId);
-        if (string.IsNullOrEmpty(sessionId)) {
+        if (sessionId is null || sessionId.Value.IsEmpty) {
             _logger?.LogWarning("No session ID for agent {AgentId}, cannot send file mailbox message", agentId);
             return false;
         }
@@ -309,7 +309,7 @@ public sealed partial class MailboxHub : IMailboxHub {
                 ToAgentId = agentId.Value,
                 MessageType = message.MessageType,
                 Content = message.Content,
-                SessionId = sessionId
+                SessionId = sessionId.Value
             };
 
             await _fileMailbox.SendAsync(request, ct).ConfigureAwait(false);

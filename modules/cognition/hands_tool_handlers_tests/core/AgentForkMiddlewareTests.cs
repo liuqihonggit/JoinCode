@@ -87,7 +87,7 @@ public class AgentForkMiddlewareTests {
             .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-2"), State = ForkState.Running });
 
         var contextManager = new Mock<JoinCode.Abstractions.Interfaces.IChatContextManager>();
-        contextManager.SetupGet(c => c.SessionId).Returns("chat-session-9");
+        contextManager.SetupGet(c => c.SessionId).Returns(SessionId.From("chat-session-9"));
 
         await using var sut = new AgentForkMiddleware(
             new SubAgentContextAccessor(),

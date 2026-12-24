@@ -222,7 +222,7 @@ public sealed class LlmAutoModeClassifierTests {
         await classifier.ClassifyAsync(CreateCacheRequest());
 
         var nextAgent = dimension == "agent" ? CreateCacheScope(agentId: AgentId.From("other-agent")) : agent;
-        if (dimension == "session") nextAgent.SessionId = "other-session";
+        if (dimension == "session") nextAgent.SessionId = SessionId.From("other-session");
         if (dimension == "cwd") nextAgent.CwdOverride = Path.Combine(Path.GetTempPath(), "other-worktree");
         using var nextScope = nextAgent.EnterScope();
         var request = CreateCacheRequest(mode: dimension == "mode" ? PermissionMode.Unattended : PermissionMode.Auto,
@@ -662,7 +662,7 @@ public sealed class LlmAutoModeClassifierTests {
         AgentId = agentId ?? AgentId.From("cache-agent"),
         Role = JoinCode.Abstractions.Models.Agent.AgentRole.Executor,
         Task = "Judge cache test",
-        SessionId = "cache-session",
+        SessionId = SessionId.From("cache-session"),
         CwdOverride = Path.Combine(Path.GetTempPath(), "judge-cache-worktree"),
     };
 

@@ -57,7 +57,7 @@ public sealed class MailboxActorLostUpdateTests {
         ToAgentId = "agent",
         MessageType = "text",
         Content = content,
-        SessionId = "session"
+        SessionId = SessionId.From("session")
     };
 
     private static string Line(CoordinatorMessage message) =>

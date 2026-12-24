@@ -119,7 +119,7 @@ internal sealed class AppEventPayload {
     /// <summary>获取事件数据。</summary>
     public object? Data { get; init; }
     /// <summary>获取会话标识。</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 }
 
 /// <summary>

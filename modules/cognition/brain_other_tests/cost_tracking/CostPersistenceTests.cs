@@ -29,8 +29,8 @@ public class CostPersistenceTests : IDisposable {
 
         // Act - 创建第一个tracker并记录用量
         await using var tracker1 = new CostTracker(_fileOperationService, storagePath: storagePath, NullLogger<CostTracker>.Instance);
-        tracker1.RecordUsage("model-a", 1000, 500, "session-1");
-        tracker1.RecordUsage("model-b", 2000, 1000, "session-1");
+        tracker1.RecordUsage("model-a", 1000, 500, SessionId.From("session-1"));
+        tracker1.RecordUsage("model-b", 2000, 1000, SessionId.From("session-1"));
 
         // Assert - 直接验证内存中的记录，无需等待文件保存
         var stats1 = tracker1.GetTotalStatistics();
@@ -43,7 +43,7 @@ public class CostPersistenceTests : IDisposable {
     public async Task CostTracker_ShouldMaintainSessionInfo() {
         // Arrange
         var storagePath = $"{_storageDir}/usage_sessions.json";
-        var sessionId = "test-session-abc";
+        var sessionId = SessionId.From("test-session-abc");
 
         // Act
         await using var tracker = new CostTracker(_fileOperationService, storagePath: storagePath, NullLogger<CostTracker>.Instance);
@@ -139,7 +139,7 @@ public class CostPersistenceTests : IDisposable {
             PromptTokens = 1000,
             CompletionTokens = 500,
             CostUsd = 0.05m,
-            SessionId = "test-session"
+            SessionId = SessionId.From("test-session")
         };
 
         // Act

@@ -601,8 +601,8 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
 
     /// <summary>解析当前查询所属会话 ID — QueryOptions 未透传时回退宿主的当前会话（CLI/TUI/GUI 均应落同一 meta.json）。</summary>
     private string? ResolveSituationSessionId(QueryMiddlewareContext context) {
-        if (!string.IsNullOrWhiteSpace(context.Options?.SessionId)) return context.Options.SessionId;
-        return _serviceProvider?.GetService<IChatContextManager>()?.SessionId;
+        if (context.Options?.SessionId is { } sid && !sid.IsEmpty) return sid.Value;
+        return _serviceProvider?.GetService<IChatContextManager>()?.SessionId.Value;
     }
 
     /// <summary>
@@ -616,7 +616,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
 
         var maxAttempts = FeatureFlagCatalog.GetInt("PerceptionSession.WatchdogRecoveryMaxAttempts");
         return new ToolTaskRecoveryExecutor(host, maxAttempts,
-            (restarted, toolName, sessionId) => ScheduleCompletionWake(restarted, host, toolName, sessionId));
+            (restarted, toolName, sessionId) => ScheduleCompletionWake(restarted, host, toolName, global::JoinCode.Abstractions.Ids.SessionId.From(sessionId)));
     }
 
     /// <summary>

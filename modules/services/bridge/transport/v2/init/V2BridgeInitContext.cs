@@ -19,7 +19,7 @@ public sealed class V2BridgeInitContext : ITokenValidationContext, INullCheckCon
     /// <summary>访问令牌 — 认证后填充</summary>
     public string? AccessToken { get; set; }
     /// <summary>会话标识 — 创建会话后填充</summary>
-    public string? SessionId { get; set; }
+    public SessionId? SessionId { get; set; }
     /// <summary>桥接远程凭据 — 含 API 基址、Worker JWT 等</summary>
     public BridgeRemoteCredentials? Credentials { get; set; }
     /// <summary>桥接传输实例 — 建立传输后填充</summary>

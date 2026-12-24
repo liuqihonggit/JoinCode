@@ -12,7 +12,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test input", CancellationToken.None).ConfigureAwait(true);
 
@@ -32,7 +32,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -56,7 +56,7 @@ public sealed class SessionControllerTests {
         };
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session");
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"));
 
         await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -76,7 +76,7 @@ public sealed class SessionControllerTests {
         };
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session");
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -91,7 +91,7 @@ public sealed class SessionControllerTests {
     public async Task StreamResponseAsync_HookSystemMessage_DeliveredOnlyDuringTurn() {
         var consumer = new RecordingEventConsumer();
         var chatService = CreateHookPublishingChatService("来自 PreToolUse 的旁白");
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session");
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -115,7 +115,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -131,7 +131,7 @@ public sealed class SessionControllerTests {
             _ => new OperationCanceledException());
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -144,7 +144,7 @@ public sealed class SessionControllerTests {
             _ => throw new InvalidOperationException("API error"));
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -161,7 +161,7 @@ public sealed class SessionControllerTests {
         services.AddSingleton(crashStore.Object);
         await using var sp = services.BuildServiceProvider();
         var controller = new SessionController(
-            chatService, new RecordingEventConsumer(), new TurnDiffService(), "test-session", serviceProvider: sp);
+            chatService, new RecordingEventConsumer(), new TurnDiffService(), SessionId.From("test-session"), serviceProvider: sp);
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -179,7 +179,7 @@ public sealed class SessionControllerTests {
         services.AddSingleton(crashStore.Object);
         await using var sp = services.BuildServiceProvider();
         var controller = new SessionController(
-            chatService, new RecordingEventConsumer(), new TurnDiffService(), "test-session", serviceProvider: sp);
+            chatService, new RecordingEventConsumer(), new TurnDiffService(), SessionId.From("test-session"), serviceProvider: sp);
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -197,7 +197,7 @@ public sealed class SessionControllerTests {
         var aggEx = new AggregateException("Both streaming and non-streaming fallback failed", inner1, inner2);
         var chatService = CreateMockChatService(_ => aggEx);
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session");
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -219,7 +219,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -239,7 +239,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -261,7 +261,7 @@ public sealed class SessionControllerTests {
         };
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session");
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -282,7 +282,7 @@ public sealed class SessionControllerTests {
         };
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session");
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -302,7 +302,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -314,7 +314,7 @@ public sealed class SessionControllerTests {
     [Fact]
     public async Task StreamResponseAsync_Done_StoresThinkingContent() {
         var thinkingStore = new Mock<IThinkingStore>();
-        thinkingStore.Setup(s => s.StoreAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        thinkingStore.Setup(s => s.StoreAsync(It.IsAny<SessionId>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var services = new ServiceCollection();
         services.AddSingleton(thinkingStore.Object);
@@ -329,12 +329,12 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session", sp);
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"), sp);
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
         Assert.True(result.Succeeded);
-        thinkingStore.Verify(s => s.StoreAsync("test-session", "deep thought", "gpt-4o", It.IsAny<CancellationToken>()), Times.Once);
+        thinkingStore.Verify(s => s.StoreAsync(SessionId.From("test-session"), "deep thought", "gpt-4o", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -346,7 +346,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -366,7 +366,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -383,7 +383,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -395,7 +395,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         Assert.True(controller.IsRunning);
         controller.Stop();
@@ -430,7 +430,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session", sp);
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"), sp);
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -451,7 +451,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -472,7 +472,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(events);
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session");
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -497,7 +497,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session", sp, mainAgent: agent);
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"), sp, mainAgent: agent);
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -515,7 +515,7 @@ public sealed class SessionControllerTests {
 
         var contextManager = new Mock<IChatContextManager>();
         contextManager.SetupGet(c => c.CurrentMessageCount).Returns(0);
-        contextManager.SetupGet(c => c.SessionId).Returns("test-session");
+        contextManager.SetupGet(c => c.SessionId).Returns(SessionId.From("test-session"));
         contextManager.Setup(c => c.AddAssistantMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         contextManager.Setup(c => c.SaveContextAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         // startSnapshot 在 PreProcess 前取（空）→ TASK145 注入快照读取 → 结束 snapshot 含 user+assistant
@@ -529,8 +529,8 @@ public sealed class SessionControllerTests {
 
         var transcriptService = new Mock<ITranscriptService>();
         IReadOnlyList<TranscriptEntry>? capturedEntries = null;
-        transcriptService.Setup(t => t.AppendEntriesAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
-            .Callback((string _, IReadOnlyList<TranscriptEntry> entries, CancellationToken _) => capturedEntries = entries)
+        transcriptService.Setup(t => t.AppendEntriesAsync(It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+            .Callback((SessionId _, IReadOnlyList<TranscriptEntry> entries, CancellationToken _) => capturedEntries = entries)
             .Returns(Task.CompletedTask);
 
         var services = new ServiceCollection();
@@ -540,12 +540,12 @@ public sealed class SessionControllerTests {
 
         var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp, mainAgent: agent);
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"), sp, mainAgent: agent);
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
         Assert.True(result.Succeeded, result.ErrorMessage);
-        transcriptService.Verify(t => t.AppendEntriesAsync("test-session", It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()), Times.Once,
+        transcriptService.Verify(t => t.AppendEntriesAsync(SessionId.From("test-session"), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()), Times.Once,
             "主代理路径应在完成后写 transcript 增量条目");
         Assert.NotNull(capturedEntries);
         if (capturedEntries is not { } entries) return;
@@ -573,7 +573,7 @@ public sealed class SessionControllerTests {
         var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
         var consumer = new RecordingEventConsumer();
         var turnDiffService = new TurnDiffService();
-        var controller = new SessionController(chatService, consumer, turnDiffService, "test-session", sp, mainAgent: agent);
+        var controller = new SessionController(chatService, consumer, turnDiffService, SessionId.From("test-session"), sp, mainAgent: agent);
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -617,7 +617,7 @@ public sealed class SessionControllerTests {
 
         var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp, mainAgent: agent);
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"), sp, mainAgent: agent);
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -675,7 +675,7 @@ public sealed class SessionControllerTests {
 
         var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp, mainAgent: agent);
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"), sp, mainAgent: agent);
 
         await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -698,7 +698,7 @@ public sealed class SessionControllerTests {
 
         var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp, mainAgent: agent);
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"), sp, mainAgent: agent);
 
         await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -718,7 +718,7 @@ public sealed class SessionControllerTests {
 
         var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp, mainAgent: agent);
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"), sp, mainAgent: agent);
 
         await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -776,7 +776,7 @@ public sealed class SessionControllerTests {
             .AddSingleton(resolver.Object)
             .BuildServiceProvider();
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp);
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"), sp);
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
         Assert.True(result.Succeeded, result.ErrorMessage);
@@ -817,7 +817,7 @@ public sealed class SessionControllerTests {
             .AddSingleton(resolver.Object)
             .BuildServiceProvider();
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp);
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"), sp);
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -835,7 +835,7 @@ public sealed class SessionControllerTests {
             historyMessages: 3,
             summaryText: "unused");
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session");
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"));
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
 
@@ -873,7 +873,7 @@ public sealed class SessionControllerTests {
             .AddSingleton(resolver.Object)
             .BuildServiceProvider();
         var consumer = new RecordingEventConsumer();
-        var controller = new SessionController(chatService.Object, consumer, new TurnDiffService(), "test-session", sp);
+        var controller = new SessionController(chatService.Object, consumer, new TurnDiffService(), SessionId.From("test-session"), sp);
 
         var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
         Assert.True(result.Succeeded, result.ErrorMessage);
@@ -913,7 +913,7 @@ public sealed class SessionControllerTests {
         await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine, logger: null);
         var consumer = new RecordingEventConsumer();
         _ = new SessionController(
-            CreateMockChatService(Array.Empty<ChatStreamEvent>()), consumer, new TurnDiffService(), "test-session", mainAgent: agent);
+            CreateMockChatService(Array.Empty<ChatStreamEvent>()), consumer, new TurnDiffService(), SessionId.From("test-session"), mainAgent: agent);
 
         agent.Ports.RetryNotifier.Should().NotBeNull("主代理路径构造期应绑定 RetryNotifier");
         Assert.NotNull(agent.Ports.RetryNotifier);
@@ -928,7 +928,7 @@ public sealed class SessionControllerTests {
     public void Constructor_WithoutMainAgent_NoRetryBinding() {
         var consumer = new RecordingEventConsumer();
         // 无 mainAgent 构造不抛即可（无 agent 可挂）
-        _ = new SessionController(CreateMockChatService(Array.Empty<ChatStreamEvent>()), consumer, new TurnDiffService(), "test-session");
+        _ = new SessionController(CreateMockChatService(Array.Empty<ChatStreamEvent>()), consumer, new TurnDiffService(), SessionId.From("test-session"));
         Assert.Empty(consumer.Retries);
     }
 
@@ -939,7 +939,7 @@ public sealed class SessionControllerTests {
             CreateMockChatService(Array.Empty<ChatStreamEvent>()),
             new RecordingEventConsumer(),
             new TurnDiffService(),
-            "test-session");
+            SessionId.From("test-session"));
 
         var structuredJson = JsonDocument.Parse("""{"name":"test","value":42}""").RootElement.Clone();
         var chunk = new AgentStreamChunk {
@@ -963,7 +963,7 @@ public sealed class SessionControllerTests {
             CreateMockChatService(Array.Empty<ChatStreamEvent>()),
             new RecordingEventConsumer(),
             new TurnDiffService(),
-            "test-session");
+            SessionId.From("test-session"));
 
         var chunk = new AgentStreamChunk {
             Type = AgentStreamChunkType.Complete,
@@ -983,7 +983,7 @@ public sealed class SessionControllerTests {
             CreateMockChatService([ChatStreamEvent.Text("ok"), ChatStreamEvent.Done()]),
             new RecordingEventConsumer(),
             new TurnDiffService(),
-            "test-session");
+            SessionId.From("test-session"));
 
         // 先通过 ApplyCompletionChunk 设置 LastStructuredOutput
         var structuredJson = JsonDocument.Parse("""{"status":"done"}""").RootElement.Clone();

@@ -48,7 +48,7 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
     /// <returns>已发送的邮箱消息</returns>
     public async ValueTask<MailboxMessage> SendAsync(MailboxSendRequest request, CancellationToken ct = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(request.ToAgentId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.SessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.SessionId.Value);
 
         var message = new MailboxMessage {
             MessageId = GenerateMessageId(),
@@ -81,7 +81,7 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
     /// <param name="ct">取消令牌</param>
     /// <returns>未读消息只读列表</returns>
     public async ValueTask<IReadOnlyList<MailboxMessage>> ReadUnreadAsync(
-        AgentId agentId, string sessionId, CancellationToken ct = default) {
+        AgentId agentId, SessionId sessionId, CancellationToken ct = default) {
         var cursor = await GetOrCreateCursorAsync(agentId, sessionId, ct).ConfigureAwait(false);
         return await ReadSinceAsync(agentId, sessionId, cursor.LastReadLineIndex, ct).ConfigureAwait(false);
     }
@@ -95,7 +95,7 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
     /// <param name="ct">取消令牌</param>
     /// <returns>消息只读列表</returns>
     public async ValueTask<IReadOnlyList<MailboxMessage>> ReadSinceAsync(
-        AgentId agentId, string sessionId, int sinceLineIndex, CancellationToken ct = default) {
+        AgentId agentId, SessionId sessionId, int sinceLineIndex, CancellationToken ct = default) {
         var filePath = GetMailboxFilePath(sessionId, agentId);
         if (!_fs.FileExists(filePath)) {
             return Array.Empty<MailboxMessage>();
@@ -113,7 +113,7 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
     public async ValueTask MarkAsReadAsync(
-        AgentId agentId, string sessionId, IEnumerable<string> messageIds,
+        AgentId agentId, SessionId sessionId, IEnumerable<string> messageIds,
         CancellationToken ct = default) {
         var filePath = GetMailboxFilePath(sessionId, agentId);
         if (!_fs.FileExists(filePath)) {
@@ -146,7 +146,7 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
     /// <param name="ct">取消令牌</param>
     /// <returns>未读消息数量</returns>
     public async ValueTask<int> GetUnreadCountAsync(
-        AgentId agentId, string sessionId, CancellationToken ct = default) {
+        AgentId agentId, SessionId sessionId, CancellationToken ct = default) {
         var messages = await ReadUnreadAsync(agentId, sessionId, ct).ConfigureAwait(false);
         return messages.Count(m => !m.IsRead);
     }
@@ -159,7 +159,7 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
     /// <param name="ct">取消令牌</param>
     /// <returns>邮箱读取游标</returns>
     public ValueTask<MailboxReadCursor> GetOrCreateCursorAsync(
-        AgentId agentId, string sessionId, CancellationToken ct = default) {
+        AgentId agentId, SessionId sessionId, CancellationToken ct = default) {
         var cursorKey = GetCursorKey(agentId, sessionId);
 
         if (_cursors.TryGetValue(cursorKey, out var cursor)) {
@@ -184,7 +184,7 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
     /// <param name="ct">取消令牌</param>
     /// <returns>消息只读列表</returns>
     public async ValueTask<IReadOnlyList<MailboxMessage>> ReadAllAsync(
-        AgentId agentId, string sessionId, CancellationToken ct = default) {
+        AgentId agentId, SessionId sessionId, CancellationToken ct = default) {
         return await ReadSinceAsync(agentId, sessionId, 0, ct).ConfigureAwait(false);
     }
 
@@ -215,7 +215,7 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
         }
     }
 
-    private MailboxActorRef GetOrCreateActor(string sessionId, AgentId agentId) {
+    private MailboxActorRef GetOrCreateActor(SessionId sessionId, AgentId agentId) {
         var key = GetCursorKey(agentId, sessionId);
         return GetOrAddActor(key, _ => {
             var filePath = GetMailboxFilePath(sessionId, agentId);
@@ -223,20 +223,20 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
         });
     }
 
-    private string GetMailboxFilePath(string sessionId, AgentId agentId) {
-        ValidateId(sessionId, nameof(sessionId));
+    private string GetMailboxFilePath(SessionId sessionId, AgentId agentId) {
+        ValidateId(sessionId.Value, nameof(sessionId));
         ValidateId(agentId.Value, nameof(agentId));
-        return Path.Combine(_mailboxRoot, sessionId, $"{agentId}.json");
+        return Path.Combine(_mailboxRoot, sessionId.Value, $"{agentId}.json");
     }
 
-    private void EnsureMailboxDirectoryExists(string sessionId, AgentId agentId) {
-        var dir = Path.Combine(_mailboxRoot, sessionId);
+    private void EnsureMailboxDirectoryExists(SessionId sessionId, AgentId agentId) {
+        var dir = Path.Combine(_mailboxRoot, sessionId.Value);
         if (!_fs.DirectoryExists(dir)) {
             _fs.CreateDirectory(dir);
         }
     }
 
-    private static string GetCursorKey(AgentId agentId, string sessionId) {
+    private static string GetCursorKey(AgentId agentId, SessionId sessionId) {
         return $"{sessionId}:{agentId}";
     }
 

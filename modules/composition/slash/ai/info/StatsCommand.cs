@@ -68,7 +68,7 @@ public sealed class StatsCommand : ChatCommandBase {
         if (costTracker is not null) {
             var costStats = scope switch {
                 "total" => costTracker.GetTotalStatistics(),
-                "session" => string.IsNullOrEmpty(context.SessionId)
+                "session" => context.SessionId.IsEmpty
                     ? new CostStatistics()
                     : costTracker.GetSessionStatistics(context.SessionId),
                 _ => costTracker.GetTodayStatistics()

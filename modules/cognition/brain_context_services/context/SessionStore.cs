@@ -13,20 +13,19 @@ internal sealed class SessionStore : ISessionStore {
     /// 靠这个上限防止长会话内存线性增长；按最近访问淘汰，在途查询每回合 GetLog 都会刷新访问时间。</summary>
     internal static readonly int MaxRetainedSessions = FeatureFlagCatalog.GetInt("SessionStore.MaxRetainedSessions"); // yaml默认 16
 
-    private string _sessionId;
-    private ImmutableHamT<string, AppendOnlyLog> _logs = ImmutableHamT<string, AppendOnlyLog>.Empty;
+    private SessionId _sessionId;
+    private ImmutableHamT<SessionId, AppendOnlyLog> _logs = ImmutableHamT<SessionId, AppendOnlyLog>.Empty;
 
     /// <summary>代次最近访问时间戳（Stopwatch tick）— 只用于淘汰排序，不参与数据语义。</summary>
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _lastAccess =
-        new(StringComparer.Ordinal);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<SessionId, long> _lastAccess = new();
 
     /// <summary>构造对话历史存储</summary>
     /// <param name="sessionId">初始会话标识</param>
-    public SessionStore(string sessionId) {
+    public SessionStore(SessionId sessionId) {
         _sessionId = sessionId;
     }
 
-    private AppendOnlyLog GetOrAddLog(string sessionId) {
+    private AppendOnlyLog GetOrAddLog(SessionId sessionId) {
         _lastAccess[sessionId] = System.Diagnostics.Stopwatch.GetTimestamp();
         if (_logs.TryGetValue(sessionId, out var existing)) return existing;
         var newLog = new AppendOnlyLog();
@@ -46,8 +45,8 @@ internal sealed class SessionStore : ISessionStore {
     internal int RetainedSessionCount => _logs.Count;
 
     /// <summary>显式 sessionId 解析 — null/空时用当前指针（ADR 0167）。</summary>
-    private string Resolve(string? sessionId) =>
-        string.IsNullOrEmpty(sessionId) ? _sessionId : sessionId;
+    private SessionId Resolve(SessionId? sessionId) =>
+        sessionId is { IsEmpty: false } ? sessionId.Value : _sessionId;
 
     /// <inheritdoc />
     public int Count => CountOf(null);
@@ -71,22 +70,21 @@ internal sealed class SessionStore : ISessionStore {
     public int TruncateTo(int index) => TruncateTo(index, null);
 
     /// <inheritdoc />
-    public void SwitchSession(string sessionId) {
+    public void SwitchSession(SessionId sessionId) {
         _sessionId = sessionId;
         EvictExcessEpochs(sessionId);
     }
 
     /// <summary>代次数量超过上限时，按最近访问时间淘汰最久未用的其它代（TASK135 B3）。
     /// 当前代与正在访问的代受保护；在途查询每回合都会 GetLog 刷新时间戳，正常情况下不会被选中。</summary>
-    private void EvictExcessEpochs(string protectedSessionId) {
+    private void EvictExcessEpochs(SessionId protectedSessionId) {
         var snapshot = _logs;
         var excess = snapshot.Count - MaxRetainedSessions;
         if (excess <= 0) return;
 
         var current = _sessionId;
         var victims = snapshot
-            .Where(kv => !string.Equals(kv.Key, current, StringComparison.Ordinal)
-                         && !string.Equals(kv.Key, protectedSessionId, StringComparison.Ordinal))
+            .Where(kv => kv.Key != current && kv.Key != protectedSessionId)
             .OrderBy(kv => _lastAccess.TryGetValue(kv.Key, out var tick) ? tick : long.MinValue)
             .Take(excess)
             .Select(kv => kv.Key)
@@ -98,30 +96,30 @@ internal sealed class SessionStore : ISessionStore {
     }
 
     /// <inheritdoc />
-    public int CountOf(string? sessionId) => GetOrAddLog(Resolve(sessionId)).Count;
+    public int CountOf(SessionId? sessionId) => GetOrAddLog(Resolve(sessionId)).Count;
 
     /// <inheritdoc />
-    public AppendOnlyLog GetLog(string? sessionId) => GetOrAddLog(Resolve(sessionId));
+    public AppendOnlyLog GetLog(SessionId? sessionId) => GetOrAddLog(Resolve(sessionId));
 
     /// <inheritdoc />
-    public IReadOnlyList<ApiMessage> ToMessages(string? sessionId) => GetOrAddLog(Resolve(sessionId)).ToMessages();
+    public IReadOnlyList<ApiMessage> ToMessages(SessionId? sessionId) => GetOrAddLog(Resolve(sessionId)).ToMessages();
 
     /// <inheritdoc />
-    public void Append(ApiMessage message, string? sessionId) => GetOrAddLog(Resolve(sessionId)).Append(message);
+    public void Append(ApiMessage message, SessionId? sessionId) => GetOrAddLog(Resolve(sessionId)).Append(message);
 
     /// <inheritdoc />
-    public void CompactInPlace(IReadOnlyList<ApiMessage> messages, string? sessionId) =>
+    public void CompactInPlace(IReadOnlyList<ApiMessage> messages, SessionId? sessionId) =>
         GetOrAddLog(Resolve(sessionId)).CompactInPlace(messages);
 
     /// <inheritdoc />
-    public int TrimLastTurn(string? sessionId) => GetOrAddLog(Resolve(sessionId)).TrimLastTurn();
+    public int TrimLastTurn(SessionId? sessionId) => GetOrAddLog(Resolve(sessionId)).TrimLastTurn();
 
     /// <inheritdoc />
-    public int TruncateTo(int index, string? sessionId) => GetOrAddLog(Resolve(sessionId)).TruncateTo(index);
+    public int TruncateTo(int index, SessionId? sessionId) => GetOrAddLog(Resolve(sessionId)).TruncateTo(index);
 
     /// <inheritdoc />
-    public bool ReleaseSession(string sessionId) {
-        if (string.IsNullOrEmpty(sessionId)) return false;
+    public bool ReleaseSession(SessionId sessionId) {
+        if (sessionId.IsEmpty) return false;
         while (true) {
             var current = _logs;
             if (!current.TryGetValue(sessionId, out _)) return false;

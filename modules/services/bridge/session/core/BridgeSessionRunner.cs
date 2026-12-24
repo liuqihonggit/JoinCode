@@ -121,7 +121,7 @@ public sealed partial class BridgeSessionRunner : ServiceEntity {
     /// <param name="sessionId">会话标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <exception cref="KeyNotFoundException">会话不存在</exception>
-    public Task StopSessionAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public Task StopSessionAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         if (!_registry.TryGet(sessionId, out var session)) {
             throw new KeyNotFoundException($"[BRG009] 会话不存在: {sessionId}");
         }
@@ -154,7 +154,7 @@ public sealed partial class BridgeSessionRunner : ServiceEntity {
     /// </summary>
     /// <param name="sessionId">会话标识</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public Task SuspendSessionAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public Task SuspendSessionAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         if (!_registry.TryGet(sessionId, out var session)) {
             throw new KeyNotFoundException($"[BRG010] 会话不存在: {sessionId}");
         }
@@ -184,7 +184,7 @@ public sealed partial class BridgeSessionRunner : ServiceEntity {
     /// </summary>
     /// <param name="sessionId">会话标识</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public Task ResumeSessionAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public Task ResumeSessionAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         if (!_registry.TryGet(sessionId, out var session)) {
             throw new KeyNotFoundException($"[BRG011] 会话不存在: {sessionId}");
         }
@@ -214,7 +214,7 @@ public sealed partial class BridgeSessionRunner : ServiceEntity {
     /// </summary>
     /// <param name="sessionId">会话标识</param>
     /// <returns>会话实例，不存在则返回 null</returns>
-    public BridgeSession? GetSession(string sessionId) {
+    public BridgeSession? GetSession(SessionId sessionId) {
         return _registry.TryGet(sessionId, out var session) ? session : null;
     }
 
@@ -233,7 +233,7 @@ public sealed partial class BridgeSessionRunner : ServiceEntity {
     /// <param name="sessionId">会话标识</param>
     /// <param name="snapshot">会话快照</param>
     /// <returns>会话存在返回 true</returns>
-    public bool TryCreateSnapshot(string sessionId, [NotNullWhen(true)] out BridgeSessionSnapshot? snapshot) {
+    public bool TryCreateSnapshot(SessionId sessionId, [NotNullWhen(true)] out BridgeSessionSnapshot? snapshot) {
         var session = GetSession(sessionId);
         if (session is null) {
             snapshot = null;
@@ -303,7 +303,7 @@ public sealed partial class BridgeSessionRunner : ServiceEntity {
     /// <param name="sessionId">会话标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>刷新是否成功</returns>
-    public Task<bool> KeepAliveAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public Task<bool> KeepAliveAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         if (!_registry.TryGet(sessionId, out var session)) {
             _logger?.LogWarning("[SessionRunner] KeepAlive 失败，会话不存在: {SessionId}", sessionId);
             return Task.FromResult(false);

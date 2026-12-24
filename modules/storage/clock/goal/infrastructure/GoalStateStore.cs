@@ -25,7 +25,7 @@ public sealed class GoalStateStore : IGoalStateStore {
     /// <summary>
     /// 加载目标状态（不存在返回 null）
     /// </summary>
-    public async Task<GoalState?> LoadAsync(string sessionId, GoalId goalId, CancellationToken cancellationToken = default) {
+    public async Task<GoalState?> LoadAsync(SessionId sessionId, GoalId goalId, CancellationToken cancellationToken = default) {
         var path = GetPath(sessionId, goalId);
         if (!_fs.FileExists(path))
             return null;
@@ -53,7 +53,7 @@ public sealed class GoalStateStore : IGoalStateStore {
     /// <summary>
     /// 删除目标状态
     /// </summary>
-    public Task DeleteAsync(string sessionId, GoalId goalId, CancellationToken cancellationToken = default) {
+    public Task DeleteAsync(SessionId sessionId, GoalId goalId, CancellationToken cancellationToken = default) {
         var path = GetPath(sessionId, goalId);
         if (_fs.FileExists(path))
             _fs.DeleteFile(path);
@@ -63,7 +63,7 @@ public sealed class GoalStateStore : IGoalStateStore {
     /// <summary>
     /// 获取指定会话的所有未完成目标（Status=Pursuing 或 Paused）
     /// </summary>
-    public async Task<IReadOnlyList<GoalState>> GetActiveGoalsAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public async Task<IReadOnlyList<GoalState>> GetActiveGoalsAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         var sessionDir = GetSessionDir(sessionId);
         if (!_fs.DirectoryExists(sessionDir))
             return [];
@@ -84,6 +84,6 @@ public sealed class GoalStateStore : IGoalStateStore {
         return results.Where(r => r is not null).Cast<GoalState>().ToList();
     }
 
-    private string GetSessionDir(string sessionId) => _fs.CombinePath(_baseDir, sessionId);
-    private string GetPath(string sessionId, GoalId goalId) => _fs.CombinePath(GetSessionDir(sessionId), $"{goalId}.json");
+    private string GetSessionDir(SessionId sessionId) => _fs.CombinePath(_baseDir, sessionId.Value);
+    private string GetPath(SessionId sessionId, GoalId goalId) => _fs.CombinePath(GetSessionDir(sessionId), $"{goalId}.json");
 }

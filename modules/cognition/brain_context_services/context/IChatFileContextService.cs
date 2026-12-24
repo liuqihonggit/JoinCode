@@ -12,5 +12,5 @@ public interface IChatFileContextService {
     /// <summary>
     /// 异步转储消息列表（JCC_DUMP_MESSAGES=1）
     /// </summary>
-    Task DumpMessageListAsync(IList<ApiMessage> messages, string sessionId, int conversationTurn, int toolCallIteration);
+    Task DumpMessageListAsync(IList<ApiMessage> messages, SessionId sessionId, int conversationTurn, int toolCallIteration);
 }

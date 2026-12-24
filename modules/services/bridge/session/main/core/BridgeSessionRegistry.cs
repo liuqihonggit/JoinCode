@@ -5,7 +5,7 @@ namespace Core.Bridge;
 /// 提供注册、查找、遍历、原子更新等操作
 /// </summary>
 internal sealed class BridgeSessionRegistry {
-    private readonly ConcurrentDictionary<string, BridgeSessionState> _sessions = new();
+    private readonly ConcurrentDictionary<SessionId, BridgeSessionState> _sessions = new();
 
     // ── 查询 ──
 
@@ -13,35 +13,35 @@ internal sealed class BridgeSessionRegistry {
     public int Count => _sessions.Count;
 
     /// <summary>是否已有指定会话</summary>
-    public bool Has(string sessionId) => _sessions.ContainsKey(sessionId);
+    public bool Has(SessionId sessionId) => _sessions.ContainsKey(sessionId);
 
     /// <summary>是否为 V2 会话</summary>
-    public bool IsV2(string sessionId) => _sessions.TryGetValue(sessionId, out var s) && s.IsV2;
+    public bool IsV2(SessionId sessionId) => _sessions.TryGetValue(sessionId, out var s) && s.IsV2;
 
     /// <summary>是否已超时</summary>
-    public bool IsTimedOut(string sessionId) => _sessions.TryGetValue(sessionId, out var s) && s.IsTimedOut;
+    public bool IsTimedOut(SessionId sessionId) => _sessions.TryGetValue(sessionId, out var s) && s.IsTimedOut;
 
     /// <summary>是否有 worktree</summary>
-    public bool HasWorktree(string sessionId) => _sessions.TryGetValue(sessionId, out var s) && s.WorktreePath is not null;
+    public bool HasWorktree(SessionId sessionId) => _sessions.TryGetValue(sessionId, out var s) && s.WorktreePath is not null;
 
     /// <summary>获取兼容 ID — 对齐 TS 端 sessionCompatIds.get(sessionId) ?? sessionId</summary>
-    public string GetCompatId(string sessionId)
-        => _sessions.TryGetValue(sessionId, out var s) && s.CompatId is not null ? s.CompatId : sessionId;
+    public string GetCompatId(SessionId sessionId)
+        => _sessions.TryGetValue(sessionId, out var s) && s.CompatId is not null ? s.CompatId : sessionId.Value;
 
     /// <summary>获取会话句柄</summary>
-    public BridgeSubprocessHandle? GetHandle(string sessionId)
+    public BridgeSubprocessHandle? GetHandle(SessionId sessionId)
         => _sessions.TryGetValue(sessionId, out var s) ? s.Handle : null;
 
     /// <summary>获取完整会话状态（内部访问，用于需要多个字段的场景）</summary>
-    internal BridgeSessionState? GetState(string sessionId)
+    internal BridgeSessionState? GetState(SessionId sessionId)
         => _sessions.TryGetValue(sessionId, out var s) ? s : null;
 
     /// <summary>获取入口令牌</summary>
-    public string? GetIngressToken(string sessionId)
+    public string? GetIngressToken(SessionId sessionId)
         => _sessions.TryGetValue(sessionId, out var s) ? s.IngressToken : null;
 
     /// <summary>获取 worktree 路径</summary>
-    public bool TryGetWorktree(string sessionId, out string? worktreePath) {
+    public bool TryGetWorktree(SessionId sessionId, out string? worktreePath) {
         if (_sessions.TryGetValue(sessionId, out var s) && s.WorktreePath is not null) {
             worktreePath = s.WorktreePath;
             return true;
@@ -51,7 +51,7 @@ internal sealed class BridgeSessionRegistry {
     }
 
     /// <summary>获取会话持续时间（毫秒）</summary>
-    public long GetDurationMs(string sessionId, IClockService clock)
+    public long GetDurationMs(SessionId sessionId, IClockService clock)
         => _sessions.TryGetValue(sessionId, out var s)
             ? (long)(clock.GetUtcNow() - s.StartTime).TotalMilliseconds
             : 0L;
@@ -64,29 +64,29 @@ internal sealed class BridgeSessionRegistry {
         => _sessions.Values.Select(s => s.Handle).OfType<BridgeSubprocessHandle>();
 
     /// <summary>获取所有会话 ID 的快照拷贝</summary>
-    public string[] GetAllSessionIds() => _sessions.Keys.ToArray();
+    public SessionId[] GetAllSessionIds() => _sessions.Keys.ToArray();
 
     /// <summary>获取所有会话状态（sessionId → state）</summary>
-    public IEnumerable<KeyValuePair<string, BridgeSessionState>> GetAllStates() => _sessions;
+    public IEnumerable<KeyValuePair<SessionId, BridgeSessionState>> GetAllStates() => _sessions;
 
     /// <summary>获取所有工作 ID</summary>
     public IEnumerable<string> GetAllWorkIds() => _sessions.Values.Select(s => s.WorkId);
 
     /// <summary>获取所有有 worktree 的会话 ID</summary>
-    public IEnumerable<string> GetAllWorktreeSessionIds()
+    public IEnumerable<SessionId> GetAllWorktreeSessionIds()
         => _sessions.Where(kvp => kvp.Value.WorktreePath is not null).Select(kvp => kvp.Key);
 
     /// <summary>获取所有兼容 ID 映射（sessionId → compatId）</summary>
 
-    public IEnumerable<KeyValuePair<string, string>> GetAllCompatIds()
+    public IEnumerable<KeyValuePair<SessionId, string>> GetAllCompatIds()
         => _sessions
             .Where(kvp => kvp.Value.CompatId is not null)
-            .Select(kvp => new KeyValuePair<string, string>(kvp.Key, kvp.Value.CompatId ?? string.Empty));
+            .Select(kvp => new KeyValuePair<SessionId, string>(kvp.Key, kvp.Value.CompatId ?? string.Empty));
 
     /// <summary>获取最近注册的会话（按注册时间最新）</summary>
-    public KeyValuePair<string, BridgeSubprocessHandle?>? GetLastSession() {
+    public KeyValuePair<SessionId, BridgeSubprocessHandle?>? GetLastSession() {
         if (_sessions.Count == 0) return null;
-        var latestSessionId = string.Empty;
+        var latestSessionId = SessionId.Empty;
         var latestTime = DateTime.MinValue;
         foreach (var (sessionId, state) in _sessions) {
             if (state.StartTime > latestTime) {
@@ -95,24 +95,24 @@ internal sealed class BridgeSessionRegistry {
             }
         }
         return _sessions.TryGetValue(latestSessionId, out var s)
-            ? new KeyValuePair<string, BridgeSubprocessHandle?>(latestSessionId, s.Handle)
+            ? new KeyValuePair<SessionId, BridgeSubprocessHandle?>(latestSessionId, s.Handle)
             : null;
     }
 
     // ── 修改 ──
 
     /// <summary>注册或覆盖会话状态</summary>
-    public void Register(string sessionId, BridgeSessionState state) => _sessions[sessionId] = state;
+    public void Register(SessionId sessionId, BridgeSessionState state) => _sessions[sessionId] = state;
 
     /// <summary>标记会话已超时</summary>
-    public void MarkTimedOut(string sessionId)
+    public void MarkTimedOut(SessionId sessionId)
         => _sessions.AddOrUpdate(
             sessionId,
             _ => throw new InvalidOperationException($"Session {sessionId} not found"),
             (_, old) => old with { IsTimedOut = true });
 
     /// <summary>清除超时标记 — 返回是否曾被标记为超时</summary>
-    public bool RemoveTimedOut(string sessionId) {
+    public bool RemoveTimedOut(SessionId sessionId) {
         while (_sessions.TryGetValue(sessionId, out var s)) {
             if (!s.IsTimedOut) return false;
             if (_sessions.TryUpdate(sessionId, s with { IsTimedOut = false }, s)) return true;
@@ -121,21 +121,21 @@ internal sealed class BridgeSessionRegistry {
     }
 
     /// <summary>更新入口令牌</summary>
-    public void UpdateIngressToken(string sessionId, string token)
+    public void UpdateIngressToken(SessionId sessionId, string token)
         => _sessions.AddOrUpdate(
             sessionId,
             _ => throw new InvalidOperationException($"Session {sessionId} not found"),
             (_, old) => old with { IngressToken = token });
 
     /// <summary>更新 worktree 路径</summary>
-    public void UpdateWorktree(string sessionId, string path)
+    public void UpdateWorktree(SessionId sessionId, string path)
         => _sessions.AddOrUpdate(
             sessionId,
             _ => throw new InvalidOperationException($"Session {sessionId} not found"),
             (_, old) => old with { WorktreePath = path });
 
     /// <summary>移除 worktree 记录并返回路径</summary>
-    public bool RemoveWorktree(string sessionId, out string? worktreePath) {
+    public bool RemoveWorktree(SessionId sessionId, out string? worktreePath) {
         while (_sessions.TryGetValue(sessionId, out var s)) {
             if (s.WorktreePath is null) {
                 worktreePath = null;
@@ -149,10 +149,10 @@ internal sealed class BridgeSessionRegistry {
     }
 
     /// <summary>移除会话</summary>
-    public void Remove(string sessionId) => _sessions.TryRemove(sessionId, out _);
+    public void Remove(SessionId sessionId) => _sessions.TryRemove(sessionId, out _);
 
     /// <summary>获取兼容 ID（内部，供 CleanupSession 跨 tracker 协作）</summary>
-    internal bool TryGetCompatId(string sessionId, out string? compatId) {
+    internal bool TryGetCompatId(SessionId sessionId, out string? compatId) {
         compatId = _sessions.TryGetValue(sessionId, out var s) ? s.CompatId : null;
         return compatId is not null;
     }

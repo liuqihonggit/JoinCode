@@ -1,4 +1,4 @@
-﻿
+
 namespace Bridge.Tests.Phase7D;
 
 public sealed class BridgeRemoteCoreTests {
@@ -72,7 +72,7 @@ public sealed class BridgeRemoteCoreTests {
     [Fact]
     public async Task ArchiveSession_NullToken_ReturnsSkipped() {
         var result = await BridgeSessionApi.ArchiveAsync(
-            sessionId: "cse_test",
+            sessionId: SessionId.From("cse_test"),
             baseUrl: "https://api.example.com",
             accessToken: null,
             orgUUID: "org-123",
@@ -116,7 +116,7 @@ public sealed class BridgeRemoteCoreTests {
 
     [Fact]
     public async Task MakeResultMessage_ContainsSessionId() {
-        var result = BridgeMessaging.MakeResultMessage("cse_test123");
+        var result = BridgeMessaging.MakeResultMessage(SessionId.From("cse_test123"));
         Assert.Contains("cse_test123", result);
         Assert.Contains("\"type\":\"result\"", result);
         Assert.Contains("\"subtype\":\"success\"", result);
@@ -130,7 +130,7 @@ public sealed class BridgeRemoteCoreTests {
     public async Task FlushHistory_NoMessages_NoWrite() {
         await using var transport = new MockTransport();
         await BridgeRemoteCore.FlushHistoryAsync(
-            [], 0, null, transport, "cse_test", CancellationToken.None).ConfigureAwait(true);
+            [], 0, null, transport, SessionId.From("cse_test"), CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(0, transport.WriteBatchCallCount);
     }
 
@@ -139,7 +139,7 @@ public sealed class BridgeRemoteCoreTests {
         await using var transport = new MockTransport();
         var messages = new[] { "msg1", "msg2", "msg3", "msg4", "msg5" };
         await BridgeRemoteCore.FlushHistoryAsync(
-            messages, initialHistoryCap: 3, null, transport, "cse_test", CancellationToken.None).ConfigureAwait(true);
+            messages, initialHistoryCap: 3, null, transport, SessionId.From("cse_test"), CancellationToken.None).ConfigureAwait(true);
         // 应该只发送最后 3 条消息
         Assert.Equal(1, transport.WriteBatchCallCount);
         Assert.Equal(3, transport.LastBatch!.Count);
@@ -153,7 +153,7 @@ public sealed class BridgeRemoteCoreTests {
         await using var transport = new MockTransport();
         var messages = new[] { "msg1", "msg2", "msg3" };
         await BridgeRemoteCore.FlushHistoryAsync(
-            messages, initialHistoryCap: 0, null, transport, "cse_test", CancellationToken.None).ConfigureAwait(true);
+            messages, initialHistoryCap: 0, null, transport, SessionId.From("cse_test"), CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(1, transport.WriteBatchCallCount);
         Assert.Equal(3, transport.LastBatch!.Count);
     }
@@ -164,7 +164,7 @@ public sealed class BridgeRemoteCoreTests {
         var messages = new[] { "raw1", "raw2" };
         Func<string, string[]> toSDK = msg => [$"sdk_{msg}"];
         await BridgeRemoteCore.FlushHistoryAsync(
-            messages, initialHistoryCap: 0, toSDK, transport, "cse_test", CancellationToken.None).ConfigureAwait(true);
+            messages, initialHistoryCap: 0, toSDK, transport, SessionId.From("cse_test"), CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(1, transport.WriteBatchCallCount);
         Assert.Equal(2, transport.LastBatch!.Count);
         Assert.Equal("sdk_raw1", transport.LastBatch[0]);
@@ -184,7 +184,7 @@ public sealed class BridgeRemoteCoreTests {
         var msgs = flushGate.End();
         Assert.Empty(msgs);
 
-        BridgeRemoteCore.DrainFlushGate(flushGate, uuidSet, null, transport, "cse_test");
+        BridgeRemoteCore.DrainFlushGate(flushGate, uuidSet, null, transport, SessionId.From("cse_test"));
         Assert.Equal(0, transport.WriteBatchCallCount);
     }
 
@@ -197,7 +197,7 @@ public sealed class BridgeRemoteCoreTests {
         flushGate.Start();
         flushGate.Enqueue("queued1", "queued2");
 
-        BridgeRemoteCore.DrainFlushGate(flushGate, uuidSet, null, transport, "cse_test");
+        BridgeRemoteCore.DrainFlushGate(flushGate, uuidSet, null, transport, SessionId.From("cse_test"));
         Assert.Equal(1, transport.WriteBatchCallCount);
         Assert.Equal(2, transport.LastBatch!.Count);
         Assert.Equal("queued1", transport.LastBatch[0]);
@@ -214,7 +214,7 @@ public sealed class BridgeRemoteCoreTests {
         flushGate.Start();
         flushGate.Enqueue("raw1");
 
-        BridgeRemoteCore.DrainFlushGate(flushGate, uuidSet, toSDK, transport, "cse_test");
+        BridgeRemoteCore.DrainFlushGate(flushGate, uuidSet, toSDK, transport, SessionId.From("cse_test"));
         Assert.Equal(1, transport.WriteBatchCallCount);
         Assert.Single(transport.LastBatch!);
         Assert.Equal("sdk_raw1", transport.LastBatch![0]);

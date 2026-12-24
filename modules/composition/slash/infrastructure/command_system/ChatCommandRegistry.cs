@@ -258,7 +258,7 @@ internal sealed class LegacyCommandContext : JoinCode.Abstractions.Interfaces.IC
     /// <summary>获取参数数组。</summary>
     public string[] Arguments => _context.Arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries);
     /// <summary>获取会话标识。</summary>
-    public string SessionId => _context.SessionId;
+    public SessionId SessionId => _context.SessionId;
     /// <summary>获取日志记录器。</summary>
     public ILogger Logger { get; } = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     /// <summary>获取控制台输出接口。</summary>

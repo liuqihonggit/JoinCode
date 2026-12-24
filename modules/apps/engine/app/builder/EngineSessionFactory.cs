@@ -61,7 +61,7 @@ public sealed class EngineSessionFactory {
         /// transcript 落盘/内存桶/meta 全部以此为准；调用方（CliSession 等）复用此值，
         /// 禁止各自再 Generate 造成双源分裂（对齐"sessionId 唯一数据源=引擎"原则）
         /// </summary>
-        public required string SessionId { get; init; }
+        public required SessionId SessionId { get; init; }
 
         /// <summary>异步可释放 Host — 调用方用 <c>await using</c> 确保异步 DisposeAsync 释放,避免同步 Dispose 线程池死锁</summary>
         public required IAsyncHost Host { get; init; }
@@ -143,7 +143,7 @@ public sealed class EngineSessionFactory {
         // 统一会话 ID — 工厂生成一次，引擎内存桶 + transcript 落盘 + 调用方（CliSession 等）三方同源。
         // 此前 CLI/GUI/TUI 各自管理 sessionId（CLI=CliSession.Generate、GUI=GUID、TUI=引擎 default），
         // transcript 落盘下沉到 TranscriptPersistMiddleware 后，sessionId 唯一数据源必须是引擎
-        var engineSessionId = SessionIdGenerator.Generate();
+        var engineSessionId = SessionId.From(SessionIdGenerator.Generate());
         host.Services.GetService<IChatContextManager>()?.SwitchSession(engineSessionId);
 
         await InitializeRuntimeServicesAsync(host.Services, modelConfigLoader, options, fs, cancellationToken).ConfigureAwait(false);

@@ -38,7 +38,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
 
         // Assert
         session.Should().NotBeNull();
-        session.SessionId.Should().NotBeNullOrEmpty();
+        session.SessionId.Value.Should().NotBeNullOrEmpty();
         session.ClientId.Should().Be("client-001");
         session.Status.Should().Be(BridgeSessionStatus.Active);
         session.CreatedAt.Should().BeCloseTo(_fakeTime.GetUtcNow(), TimeSpan.FromSeconds(5));
@@ -98,7 +98,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
         var fakeId = Guid.NewGuid().ToString("N");
 
         // Act
-        var found = _sut.GetSession(fakeId);
+        var found = _sut.GetSession(SessionId.From(fakeId));
 
         // Assert
         found.Should().BeNull();
@@ -239,7 +239,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public void CreateSnapshot_ShouldReturnNull_WhenSessionNotFound() {
         // Act
-        var created = _sut.TryCreateSnapshot("non-existent-session", out var snapshot);
+        var created = _sut.TryCreateSnapshot(SessionId.From("non-existent-session"), out var snapshot);
 
         // Assert
         created.Should().BeFalse();

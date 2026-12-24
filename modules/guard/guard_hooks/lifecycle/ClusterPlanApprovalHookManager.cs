@@ -26,7 +26,7 @@ public sealed partial class ClusterPlanApprovalHookManager : ServiceEntity, IClu
         ArgumentNullException.ThrowIfNull(context);
 
         var payload = new Dictionary<string, JsonElement> {
-            ["session_id"] = JsonElementHelper.FromString(context.SessionId),
+            ["session_id"] = JsonElementHelper.FromString(context.SessionId.Value),
             ["objective"] = JsonElementHelper.FromString(context.Objective),
             ["is_decomposable"] = JsonElementHelper.FromBoolean(context.Plan.Decomposition.IsDecomposable),
             ["sub_task_count"] = JsonElementHelper.FromInt64(context.Plan.Decomposition.SubTasks.Count),

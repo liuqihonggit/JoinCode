@@ -5,12 +5,12 @@ public sealed class ToolTaskWatchdogMonitorHostedServiceTests {
     [Fact]
     public async Task Start_StartsResidentLoop_And_Stop_CancelsEachSessionOnce() {
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([
-            Snapshot(TaskId.From("tooltask-a1"), "session-a"),
-            Snapshot(TaskId.From("tooltask-a2"), "session-a"),
-            Snapshot(TaskId.From("tooltask-b1"), "session-b"),
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
+            Snapshot(TaskId.From("tooltask-a1"), SessionId.From("session-a")),
+            Snapshot(TaskId.From("tooltask-a2"), SessionId.From("session-a")),
+            Snapshot(TaskId.From("tooltask-b1"), SessionId.From("session-b")),
         ]);
-        host.Setup(h => h.CancelSession(It.IsAny<string>())).Returns(1);
+        host.Setup(h => h.CancelSession(It.IsAny<SessionId>())).Returns(1);
         var waker = new RecordingWaker();
         var monitor = new Core.Query.Perception.ToolTaskWatchdogMonitor(
             host.Object, Options(), waker: waker);
@@ -23,8 +23,8 @@ public sealed class ToolTaskWatchdogMonitorHostedServiceTests {
         await service.StopAsync(CancellationToken.None);
         await service.StopAsync(CancellationToken.None);
 
-        host.Verify(h => h.CancelSession("session-a"), Times.Once);
-        host.Verify(h => h.CancelSession("session-b"), Times.Once);
+        host.Verify(h => h.CancelSession(SessionId.From("session-a")), Times.Once);
+        host.Verify(h => h.CancelSession(SessionId.From("session-b")), Times.Once);
         monitor.TryGetStatus(TaskId.From("tooltask-a1")).Should().BeNull("宿主收尾清空监控状态");
         monitor.TryGetStatus(TaskId.From("tooltask-b1")).Should().BeNull();
     }
@@ -32,30 +32,30 @@ public sealed class ToolTaskWatchdogMonitorHostedServiceTests {
     [Fact]
     public void Dispose_AlsoCancelsSessionsAndIsIdempotent() {
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot(TaskId.From("tooltask-d1"), "session-d")]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([Snapshot(TaskId.From("tooltask-d1"), SessionId.From("session-d"))]);
         var monitor = new Core.Query.Perception.ToolTaskWatchdogMonitor(host.Object, Options());
         var service = new ToolTaskWatchdogMonitorHostedService(monitor, host.Object);
 
         service.Dispose();
         service.Dispose();
 
-        host.Verify(h => h.CancelSession("session-d"), Times.Once);
+        host.Verify(h => h.CancelSession(SessionId.From("session-d")), Times.Once);
     }
 
     private static Core.Query.Perception.ToolTaskWatchdogOptions Options() => new(
         TimeSpan.FromMinutes(5), TimeSpan.FromHours(1), TimeSpan.FromMilliseconds(30));
 
-    private static ToolTaskSnapshot Snapshot(TaskId taskId, string sessionId) =>
+    private static ToolTaskSnapshot Snapshot(TaskId taskId, SessionId sessionId) =>
         new(taskId, "write", "file", sessionId,
             DateTimeOffset.UtcNow - TimeSpan.FromMinutes(10), ToolTaskStatus.Running, TimeSpan.FromMinutes(10), null, null);
 
     private sealed class RecordingWaker : IAgentWaker {
-        private readonly ConcurrentQueue<(string SessionId, WakeReason Reason, string Text)> _calls = new();
+        private readonly ConcurrentQueue<(SessionId SessionId, WakeReason Reason, string Text)> _calls = new();
 
         public TaskCompletionSource<WakeReason> FirstWake { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public IReadOnlyList<(string SessionId, WakeReason Reason, string Text)> Calls => _calls.ToArray();
+        public IReadOnlyList<(SessionId SessionId, WakeReason Reason, string Text)> Calls => _calls.ToArray();
 
-        public Task<WakeOutcome> WakeAsync(string sessionId, WakeReason reason, string text, CancellationToken ct = default) {
+        public Task<WakeOutcome> WakeAsync(SessionId sessionId, WakeReason reason, string text, CancellationToken ct = default) {
             _calls.Enqueue((sessionId, reason, text));
             FirstWake.TrySetResult(reason);
             return Task.FromResult(WakeOutcome.StartedTurn);

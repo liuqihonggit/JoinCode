@@ -25,7 +25,7 @@ public sealed record AppStateDocument {
 /// </summary>
 public sealed class SessionStateDocument {
     /// <summary>获取或设置会话标识。</summary>
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
     /// <summary>获取或设置系统提示词。</summary>
     public string SystemPrompt { get; init; } = string.Empty;
     /// <summary>获取或设置消息列表。</summary>

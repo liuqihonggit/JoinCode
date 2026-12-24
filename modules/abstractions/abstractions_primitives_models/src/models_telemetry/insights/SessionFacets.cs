@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Insights;
 /// </summary>
 public sealed class SessionFacets {
     /// <summary>获取会话标识。</summary>
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
 
     /// <summary>用户根本想达成什么</summary>
     public string UnderlyingGoal { get; init; } = string.Empty;

@@ -130,7 +130,7 @@ public sealed partial class SessionController {
     /// <remarks>
     /// 先置位再执行：hook 跑的是外部命令，失败或取消都不重试，避免每回合重复产生副作用。
     /// </remarks>
-    private async Task EnsureSessionStartHookAsync(string sessionId, CancellationToken ct) {
+    private async Task EnsureSessionStartHookAsync(SessionId sessionId, CancellationToken ct) {
         if (_deps.ServiceProvider is null) return;
         if (!_deps.SessionStartHookState.TryBegin(sessionId)) return;
 
@@ -145,7 +145,7 @@ public sealed partial class SessionController {
     /// 主代理路径预处理 — 对齐 PreChatMiddleware + ModalityValidationMiddleware：
     /// 文件上下文 + prompt injection + context 准备 + prompt 状态记录 + 模态验证
     /// </summary>
-    private async Task<MainAgentPreprocess> PreProcessMainAgentAsync(string input, string sessionId, CancellationToken ct) {
+    private async Task<MainAgentPreprocess> PreProcessMainAgentAsync(string input, SessionId sessionId, CancellationToken ct) {
         if (_deps.ServiceProvider is null) return new MainAgentPreprocess(null, null, null);
 
         var fileContextService = _deps.ServiceProvider.GetService<IChatFileContextService>();
@@ -264,7 +264,7 @@ public sealed partial class SessionController {
     /// 主代理路径后处理 — 对齐 SaveContextMiddleware + CleanupInjectionsMiddleware：
     /// 回写 assistant 响应 → 持久化上下文 → 清理注入
     /// </summary>
-    private async Task PostProcessMainAgentAsync(PreprocessResult? preprocessResult, string assistantResponse, int startCount, string? modelId, string sessionId, CancellationToken ct) {
+    private async Task PostProcessMainAgentAsync(PreprocessResult? preprocessResult, string assistantResponse, int startCount, string? modelId, SessionId sessionId, CancellationToken ct) {
         if (_deps.ServiceProvider is null) return;
 
         var contextManager = _deps.ServiceProvider.GetService<IChatContextManager>();
@@ -314,7 +314,7 @@ public sealed partial class SessionController {
         }
     }
 
-    private async Task AppendTranscriptAsync(IChatContextManager contextManager, int startCount, string? modelId, string sessionId, CancellationToken ct) {
+    private async Task AppendTranscriptAsync(IChatContextManager contextManager, int startCount, string? modelId, SessionId sessionId, CancellationToken ct) {
         var transcriptService = _deps.ServiceProvider?.GetService<ITranscriptService>();
         if (transcriptService is null)
             return;
@@ -354,7 +354,7 @@ public sealed partial class SessionController {
     /// <summary>
     /// 持久化思考内容 — 等待完成并记录失败，避免 fire-and-forget 静默丢失
     /// </summary>
-    private async Task StoreThinkingIfAnyAsync(StringBuilder thinkingContent, string? modelId, string sessionId, CancellationToken ct) {
+    private async Task StoreThinkingIfAnyAsync(StringBuilder thinkingContent, string? modelId, SessionId sessionId, CancellationToken ct) {
         if (thinkingContent.Length == 0) return;
         var thinkingStore = _deps.ServiceProvider?.GetService<IThinkingStore>();
         if (thinkingStore is null) return;

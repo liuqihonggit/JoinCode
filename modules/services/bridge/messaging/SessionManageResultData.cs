@@ -4,7 +4,7 @@ namespace Core.Bridge;
 public sealed class SessionManageResultData {
     /// <summary>会话 ID</summary>
     [JsonPropertyName("sessionId")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>会话状态</summary>
     [JsonPropertyName("status")]

@@ -36,14 +36,14 @@ public sealed partial class LifecycleSpawnMiddleware : ServiceEntity, IUnifiedSp
         }
 
         var subOptions = context.ResolvedSubOptions ?? context.SubOptions;
-        var parentSessionId = context.ParentSessionId ?? _subAgentContextAccessor.Current?.SessionId;
+        var parentSessionId = !string.IsNullOrWhiteSpace(context.ParentSessionId) ? context.ParentSessionId : _subAgentContextAccessor.Current?.SessionId?.Value;
         var agent = await _lifecycleManager.SpawnSubAgentAsync(context.Task, subOptions, context.CancellationToken, parentSessionId).ConfigureAwait(false);
         context.Agent = agent;
 
         if (context.SpawnOptions is not null) {
             if (agent.Context is not null) {
                 agent.Context.ParentAgentId = _subAgentContextAccessor.Current?.AgentId.Value;
-                agent.Context.SessionId = parentSessionId ?? agent.SessionId.UniqueId;
+                agent.Context.SessionId = global::JoinCode.Abstractions.Ids.SessionId.From(parentSessionId ?? agent.SessionId.UniqueId);
             }
         }
 

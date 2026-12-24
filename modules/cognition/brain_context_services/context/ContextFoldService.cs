@@ -74,7 +74,7 @@ internal sealed class ContextFoldService : IContextFoldService {
     public async Task<ContextFoldResult> FoldIfNeededAsync(
         ContextFoldDecision decision,
         AgentId? agentId,
-        string? sessionId,
+        SessionId? sessionId,
         CancellationToken cancellationToken) {
         if (_foldExecutor == null) {
             if (decision is ContextFoldDecision.FoldNormal or ContextFoldDecision.FoldAggressive) {
@@ -99,7 +99,7 @@ internal sealed class ContextFoldService : IContextFoldService {
     private async Task<ContextFoldResult> RunFoldCoreAsync(
         ContextFoldDecision decision,
         AgentId? agentId,
-        string? sessionId,
+        SessionId? sessionId,
         CancellationToken cancellationToken) {
         var executor = _foldExecutor ?? throw new InvalidOperationException("Fold executor not initialized");
         var snip = SnipStaleIfNeeded(decision, agentId, sessionId, out var snipCompletedResult);
@@ -133,7 +133,7 @@ internal sealed class ContextFoldService : IContextFoldService {
         return foldResult;
     }
 
-    private SnipStats SnipStaleIfNeeded(ContextFoldDecision decision, AgentId? agentId, string? sessionId, out ContextFoldResult? completedResult) {
+    private SnipStats SnipStaleIfNeeded(ContextFoldDecision decision, AgentId? agentId, SessionId? sessionId, out ContextFoldResult? completedResult) {
         completedResult = null;
         var snip = ContextFoldDecider.SnipStaleToolResults(
             _sessionStore.GetLog(sessionId), _contextWindowResolver.ResolveCurrentContextWindow(), _thresholds);

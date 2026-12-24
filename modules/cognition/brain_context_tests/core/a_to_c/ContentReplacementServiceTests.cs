@@ -23,7 +23,7 @@ public sealed class ContentReplacementServiceTests {
             CreateToolMessage("tool_1", largeContent),
         };
 
-        var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, "session1").ConfigureAwait(true);
+        var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1")).ConfigureAwait(true);
 
         // 应该有一条 tool 消息被替换为 persisted-output 预览
         var toolMsg = result.FirstOrDefault(m => m.Role == MessageRole.Tool);
@@ -62,7 +62,7 @@ public sealed class ContentReplacementServiceTests {
             CreateToolMessage("tool_3", content80K3),
         };
 
-        var (result, _) = await service.ApplyToolResultBudgetAsync(messages, state, "session1").ConfigureAwait(true);
+        var (result, _) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1")).ConfigureAwait(true);
 
         // 至少有一个工具结果应该被持久化（最大的那个）
         var persistedCount = result.Count(m => m.Role == MessageRole.Tool && m.Content?.Contains("<persisted-output>") == true);
@@ -92,7 +92,7 @@ public sealed class ContentReplacementServiceTests {
             CreateToolMessage("tool_2", content50K),
         };
 
-        var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, "session1").ConfigureAwait(true);
+        var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1")).ConfigureAwait(true);
 
         // 不应有任何持久化
         var persistedCount = result.Count(m => m.Role == MessageRole.Tool && m.Content?.Contains("<persisted-output>") == true);
@@ -124,14 +124,14 @@ public sealed class ContentReplacementServiceTests {
         };
 
         // 第一次调用: 持久化
-        var (result1, newlyReplaced1) = await service.ApplyToolResultBudgetAsync(messages, state, "session1").ConfigureAwait(true);
+        var (result1, newlyReplaced1) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1")).ConfigureAwait(true);
         var firstReplacement = result1.First(m => m.Role == MessageRole.Tool).Content;
 
         // newlyReplaced 应有记录
         newlyReplaced1.Should().ContainSingle(r => r.ToolUseId == "tool_1");
 
         // 第二次调用: 应重新应用相同的替换字符串
-        var (result2, newlyReplaced2) = await service.ApplyToolResultBudgetAsync(messages, state, "session1").ConfigureAwait(true);
+        var (result2, newlyReplaced2) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1")).ConfigureAwait(true);
         var secondReplacement = result2.First(m => m.Role == MessageRole.Tool).Content;
 
         secondReplacement.Should().Be(firstReplacement);
@@ -159,7 +159,7 @@ public sealed class ContentReplacementServiceTests {
             CreateToolMessage("tool_1", largeContent, toolName: "read"),
         };
 
-        var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, "session1", neverPersist).ConfigureAwait(true);
+        var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1"), neverPersist).ConfigureAwait(true);
 
         // Read 工具不应被持久化
         var toolMsg = result.First(m => m.Role == MessageRole.Tool);
@@ -195,7 +195,7 @@ public sealed class ContentReplacementServiceTests {
             CreateToolMessage("tool_2", content120K),
         };
 
-        var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, "session1").ConfigureAwait(true);
+        var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1")).ConfigureAwait(true);
 
         // 每个 user message 组的 120K < 200K，不应持久化
         var persistedCount = result.Count(m => m.Role == MessageRole.Tool && m.Content?.Contains("<persisted-output>") == true);
@@ -239,7 +239,7 @@ public sealed class ContentReplacementServiceTests {
 
         // 先做一次预算检查，产生 replacement
         var state1 = new ContentReplacementState();
-        var (_, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state1, "session1").ConfigureAwait(true);
+        var (_, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state1, SessionId.From("session1")).ConfigureAwait(true);
         newlyReplaced.Should().NotBeEmpty();
 
         // 用原始消息 + 记录重建状态（传入原始消息，非 budgeted 消息）
@@ -375,7 +375,7 @@ public sealed class ContentReplacementServiceTests {
         var fileService = new MockToolResultFileService();
         await using var service = CreateService();
 
-        var result = await service.MaybePersistLargeToolResult("TestTool", "id1", "", "session1");
+        var result = await service.MaybePersistLargeToolResult("TestTool", "id1", "", SessionId.From("session1"));
 
         result.Should().NotBeNull();
         result.Should().Contain("TestTool");
@@ -391,7 +391,7 @@ public sealed class ContentReplacementServiceTests {
         await using var service = CreateService();
 
         var smallContent = new string('a', 1000);
-        var result = await service.MaybePersistLargeToolResult("TestTool", "id1", smallContent, "session1");
+        var result = await service.MaybePersistLargeToolResult("TestTool", "id1", smallContent, SessionId.From("session1"));
 
         result.Should().BeNull();
     }
@@ -406,7 +406,7 @@ public sealed class ContentReplacementServiceTests {
         await using var service = CreateService();
 
         var largeContent = new string('x', 250_000);
-        var result = await service.MaybePersistLargeToolResult("TestTool", "id1", largeContent, "session1");
+        var result = await service.MaybePersistLargeToolResult("TestTool", "id1", largeContent, SessionId.From("session1"));
 
         result.Should().NotBeNull();
         result.Should().Contain("<persisted-output>");
@@ -438,7 +438,7 @@ public sealed class ContentReplacementServiceTests {
 
         // read 工具的阈值为 -1 (Infinity)，永不持久化
         var largeContent = new string('x', 250_000);
-        var result = await service.MaybePersistLargeToolResult("read", "id1", largeContent, "session1");
+        var result = await service.MaybePersistLargeToolResult("read", "id1", largeContent, SessionId.From("session1"));
 
         result.Should().BeNull();
     }
@@ -470,7 +470,7 @@ public sealed class ContentReplacementServiceTests {
     /// Mock IToolResultFileService — 模拟持久化到磁盘
     /// </summary>
     private sealed class MockToolResultFileService : IToolResultFileService {
-        public ValueTask<PersistedToolResult> PersistToolResult(string sessionId, string toolUseId, string content) {
+        public ValueTask<PersistedToolResult> PersistToolResult(SessionId sessionId, string toolUseId, string content) {
             var (preview, hasMore) = GeneratePreview(content, ContentReplacementConstants.PreviewSizeChars);
             return ValueTask.FromResult(new PersistedToolResult {
                 Filepath = $"/mock/tool-results/{sessionId}/{SanitizeFilename(toolUseId)}.txt",
@@ -481,11 +481,11 @@ public sealed class ContentReplacementServiceTests {
             });
         }
 
-        public async Task<PersistedToolResult> PersistToolResultAsync(string sessionId, string toolUseId, string content, CancellationToken cancellationToken = default) {
+        public async Task<PersistedToolResult> PersistToolResultAsync(SessionId sessionId, string toolUseId, string content, CancellationToken cancellationToken = default) {
             return await PersistToolResult(sessionId, toolUseId, content);
         }
 
-        public ValueTask<string?> ReadToolResult(string sessionId, string toolUseId) => ValueTask.FromResult<string?>(null);
+        public ValueTask<string?> ReadToolResult(SessionId sessionId, string toolUseId) => ValueTask.FromResult<string?>(null);
 
         private static (string Preview, bool HasMore) GeneratePreview(string content, int maxChars) {
             if (content.Length <= maxChars) return (content, false);

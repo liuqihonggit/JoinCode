@@ -123,11 +123,11 @@ public sealed partial class AgentPromptBuilder : ServiceEntity, JoinCode.Abstrac
     private async Task AppendTeamContextAsync(StringBuilder sb, CancellationToken cancellationToken) {
         var currentCtx = _subAgentContextAccessor.Current;
         if (currentCtx is null) return;
-        if (string.IsNullOrWhiteSpace(currentCtx.SessionId) || currentCtx.SessionId == global::Core.Utils.SessionIdFactory.DefaultSessionId) return;
+        if (currentCtx.SessionId is not { } sessionId || sessionId.IsEmpty || sessionId.Value == global::Core.Utils.SessionIdFactory.DefaultSessionId) return;
         var initService = ResolvedTeammateInitService;
         if (initService is null) return;
         try {
-            var initContext = await initService.BuildInitContextAsync(JoinCode.Abstractions.Ids.TeamId.From(currentCtx.SessionId), currentCtx.AgentId, cancellationToken).ConfigureAwait(false);
+            var initContext = await initService.BuildInitContextAsync(JoinCode.Abstractions.Ids.TeamId.From(sessionId.Value), currentCtx.AgentId, cancellationToken).ConfigureAwait(false);
             if (initContext is null) return;
             sb.AppendLine();
             sb.AppendLine("=== 团队上下文 ===");

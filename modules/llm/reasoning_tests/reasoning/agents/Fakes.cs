@@ -97,7 +97,7 @@ internal sealed class FakeMessageBroker : IMailbox {
     public List<CoordinatorMessage> SentMessages { get; } = [];
     public List<CoordinatorMessage> BroadcastMessages { get; } = [];
 
-    public void RegisterAgent(AgentId agentId, string? sessionId = null) { }
+    public void RegisterAgent(AgentId agentId, SessionId? sessionId = null) { }
 
     public void UnregisterAgent(AgentId agentId) { }
 
@@ -117,7 +117,7 @@ internal sealed class FakeMessageBroker : IMailbox {
 
     public AgentId[] GetRegisteredAgents() => [];
 
-    public string? GetSessionId(AgentId agentId) => null;
+    public SessionId? GetSessionId(AgentId agentId) => null;
 }
 
 /// <summary>

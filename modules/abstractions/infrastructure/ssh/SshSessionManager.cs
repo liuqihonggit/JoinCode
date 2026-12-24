@@ -6,7 +6,7 @@ namespace Core.Ssh;
 public interface ISshCommand;
 
 internal sealed record CreateSessionCmd(SshSessionConfig Config, CancellationToken Ct, TaskCompletionSource<ISshSession> Tcs) : ISshCommand;
-internal sealed record DestroySessionCmd(string SessionId, CancellationToken Ct, TaskCompletionSource Tcs) : ISshCommand;
+internal sealed record DestroySessionCmd(SessionId SessionId, CancellationToken Ct, TaskCompletionSource Tcs) : ISshCommand;
 internal sealed record CleanupSessionsCmd(TaskCompletionSource Tcs) : ISshCommand;
 
 /// <summary>
@@ -26,8 +26,8 @@ public sealed partial class SshSessionManager : ActorBase<ISshCommand, Unit>, IS
         _logger = logger;
         _telemetryService = telemetryService;
     }
-    private ImmutableHamT<string, SshSession> _sessions = ImmutableHamT<string, SshSession>.Empty;
-    private readonly ConcurrentDictionary<string, IDisposable> _sessionSubscriptions = new();
+    private ImmutableHamT<SessionId, SshSession> _sessions = ImmutableHamT<SessionId, SshSession>.Empty;
+    private readonly ConcurrentDictionary<SessionId, IDisposable> _sessionSubscriptions = new();
     private readonly ILogger<SshSessionManager>? _logger;
     private readonly IFileSystem _fs;
     private readonly ITelemetryService? _telemetryService;
@@ -59,7 +59,7 @@ public sealed partial class SshSessionManager : ActorBase<ISshCommand, Unit>, IS
     /// </summary>
     /// <param name="sessionId">会话标识</param>
     /// <returns>命中时返回会话实例，未命中时返回 null</returns>
-    public ISshSession? GetSession(string sessionId) {
+    public ISshSession? GetSession(SessionId sessionId) {
         return Volatile.Read(ref _sessions).TryGetValue(sessionId, out var session) ? session : null;
     }
 
@@ -79,7 +79,7 @@ public sealed partial class SshSessionManager : ActorBase<ISshCommand, Unit>, IS
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步销毁操作的任务</returns>
     public async Task DestroySessionAsync(
-        string sessionId,
+        SessionId sessionId,
         CancellationToken ct = default) {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _isDisposed) != 0, this);
 
@@ -149,7 +149,7 @@ public sealed partial class SshSessionManager : ActorBase<ISshCommand, Unit>, IS
 
                 await Task.WhenAll(sessions.Select(s => s.DisposeAsync().AsTask())).ConfigureAwait(false);
 
-                Volatile.Write(ref _sessions, ImmutableHamT<string, SshSession>.Empty);
+                Volatile.Write(ref _sessions, ImmutableHamT<SessionId, SshSession>.Empty);
                 cmd.Tcs.TrySetResult();
                 break;
             }

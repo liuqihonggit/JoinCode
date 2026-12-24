@@ -14,15 +14,15 @@ public interface ISteerInputMailbox {
     /// <summary>把一段用户输入投递到该会话的注入邮箱（空文本忽略）。</summary>
     /// <param name="sessionId">目标会话 ID</param>
     /// <param name="text">用户输入文本</param>
-    void Enqueue(string sessionId, string text);
+    void Enqueue(SessionId sessionId, string text);
 
     /// <summary>该会话是否有待注入的输入（步末「不结束轮次」判断用）。</summary>
     /// <param name="sessionId">目标会话 ID</param>
     /// <returns>有待注入返回 true</returns>
-    bool HasPending(string sessionId);
+    bool HasPending(SessionId sessionId);
 
     /// <summary>取走该会话全部待注入输入（FIFO 顺序，取走后邮箱清空）。</summary>
     /// <param name="sessionId">目标会话 ID</param>
     /// <returns>按投递顺序排列的输入文本；无待注入返回空集合</returns>
-    IReadOnlyList<string> DrainAll(string sessionId);
+    IReadOnlyList<string> DrainAll(SessionId sessionId);
 }

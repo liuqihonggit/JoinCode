@@ -140,7 +140,7 @@ public sealed class DshTurnRunnerTests {
     public async Task Start_WithoutEngine_ReturnsNotReady() {
         var fs = new InMemoryFileSystem();
         await using var transcripts = new State.TranscriptService(fs, SessionsDir);
-        await transcripts.EnsureSessionAsync(SessionId, new SessionInfo { Id = SessionId });
+        await transcripts.EnsureSessionAsync(global::JoinCode.Abstractions.Ids.SessionId.From(SessionId), new SessionInfo { Id = SessionId });
 
         var result = await new DshTurnRunner(new DshHostServices(fs)).StartAsync(
             new DshSessionPromptArgs { RequestId = "r", SessionId = SessionId, Content = [new() { Text = "hi" }] },
@@ -379,7 +379,7 @@ public sealed class DshTurnRunnerTests {
             var transcripts = new State.TranscriptService(fs, SessionsDir);
             services.Sessions.AttachTranscripts(transcripts);
             if (createSession) {
-                await transcripts.EnsureSessionAsync(SessionId, new SessionInfo { Id = SessionId, ProjectPath = "/ws" });
+                await transcripts.EnsureSessionAsync(global::JoinCode.Abstractions.Ids.SessionId.From(SessionId), new SessionInfo { Id = SessionId, ProjectPath = "/ws" });
             }
             if (mutation is { } initial) {
                 await fs.WriteAllTextAsync("/ws/a.txt", initial.Before);

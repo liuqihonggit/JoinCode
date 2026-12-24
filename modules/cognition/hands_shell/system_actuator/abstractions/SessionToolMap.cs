@@ -23,7 +23,7 @@ public sealed record ToolLifecycleInfo(
     /// 工具所属会话 ID — 让监控循环（不在子代理作用域内）也能按会话寻址（ADR 0171）
     /// <para>null 表示未归因：历史调用点、单元测试构造，或工具在无会话作用域内启动。</para>
     /// </summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>
     /// 工具实例唯一键 — 同一命令并发多个实例时区分彼此（ADR 0171）
@@ -138,7 +138,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         var anchored = info with { ActiveAnchorMs = (long)_clock.Active.TotalMilliseconds };
         _tools[anchored.Key] = anchored;
         _logger?.LogDebug("[SessionToolMap] 注册工具 {Name} 实例={Instance} PID={Pid} Agent={Agent} Session={Session}",
-            anchored.ToolName, anchored.InstanceId ?? "-", anchored.ProcessId, anchored.AgentId, anchored.SessionId ?? "-");
+            anchored.ToolName, anchored.InstanceId ?? "-", anchored.ProcessId, anchored.AgentId, anchored.SessionId.HasValue ? anchored.SessionId.Value.Value : "-");
     }
 
     /// <summary>
@@ -200,11 +200,11 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <param name="command">原始命令</param>
     /// <param name="sessionId">限定会话；null 表示不限</param>
     /// <param name="agentId">限定代理；null 表示不限</param>
-    public int KillByCommand(string command, string? sessionId = null, AgentId? agentId = null) {
+    public int KillByCommand(string command, SessionId? sessionId = null, AgentId? agentId = null) {
         var toolName = BuildToolName(command);
         var killed = 0;
         foreach (var info in _tools.Values.Where(t => string.Equals(t.ToolName, toolName, StringComparison.Ordinal)
-                     && (sessionId is null || string.Equals(t.SessionId, sessionId, StringComparison.Ordinal))
+                     && (sessionId is null || t.SessionId == sessionId)
                      && (agentId is null || t.AgentId == agentId)).ToList()) {
             if (TryKillProcess(info))
                 killed++;
@@ -400,7 +400,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                         BackgroundEventMetrics.RecordHardKilledUndelivered();
                         _logger?.LogWarning(
                             "[SessionToolMap] 硬上限提醒在 {Window} 活跃时长内未能送达任何决策方，按资源兜底终止 {Name} 实例={Instance} PID={Pid} 会话={Session}（ADR 0177）",
-                            (int)UndeliveredFallback.TotalMinutes, info.ToolName, info.InstanceId ?? "-", info.ProcessId, info.SessionId ?? "-");
+                            (int)UndeliveredFallback.TotalMinutes, info.ToolName, info.InstanceId ?? "-", info.ProcessId, info.SessionId.HasValue ? info.SessionId.Value.Value : "-");
                         TryKillProcess(info);
                     }
                 } catch (OperationCanceledException) {

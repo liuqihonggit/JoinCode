@@ -81,7 +81,7 @@ public sealed class ChatMiddlewareContext {
     /// <summary>
     /// 当前会话 ID — 由 ChatService 在创建 context 时从 ContextManager 获取，供 DiagnosticLogRecorder 等中间件用作目录名
     /// </summary>
-    public string SessionId { get; init; } = global::Core.Utils.SessionIdFactory.DefaultSessionId;
+    public SessionId SessionId { get; init; } = SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
 
     /// <summary>
     /// 当前查询 ID（ADR 0165）— 由 ChatService 从 <c>ChatQueryScope</c> 带入，供 transcript 旁路等

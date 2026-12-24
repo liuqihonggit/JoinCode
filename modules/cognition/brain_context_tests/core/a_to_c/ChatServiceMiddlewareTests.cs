@@ -1,4 +1,4 @@
-﻿namespace Brain.Tests.Context;
+namespace Brain.Tests.Context;
 
 /// <summary>
 /// ChatService 中间件管道单元测试 — 验证管道构建、排序、短路、清理、ToolUseContext 共享
@@ -46,11 +46,11 @@ public sealed class ChatServiceMiddlewareTests {
     [Fact]
     public async Task StartNewConversationAsync_WithTranscriptService_SwitchesSession() {
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.SetupGet(c => c.SessionId).Returns("s-old");
+        contextManager.SetupGet(c => c.SessionId).Returns(SessionId.From("s-old"));
         contextManager.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new MessageList());
         contextManager.Setup(c => c.SaveContextAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var transcript = new Mock<ITranscriptService>();
-        transcript.Setup(t => t.EnsureSessionAsync(It.IsAny<string>(), It.IsAny<SessionInfo>(), It.IsAny<CancellationToken>()))
+        transcript.Setup(t => t.EnsureSessionAsync(It.IsAny<SessionId>(), It.IsAny<SessionInfo>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         var middlewarePipeline = new StreamMiddlewarePipeline<ChatMiddlewareContext, ChatStreamEvent>(
@@ -65,9 +65,9 @@ public sealed class ChatServiceMiddlewareTests {
         var newSessionId = await service.StartNewConversationAsync("/repo").ConfigureAwait(true);
 
         newSessionId.Should().NotBe("s-old", "会话翻页必须换新 id，否则旧代记录会被新回合续写");
-        contextManager.Verify(c => c.SwitchSession(newSessionId), Times.Once);
+        contextManager.Verify(c => c.SwitchSession(SessionId.From(newSessionId)), Times.Once);
         transcript.Verify(t => t.EnsureSessionAsync(
-            newSessionId, It.Is<SessionInfo>(info => info.ProjectPath == "/repo"), It.IsAny<CancellationToken>()),
+            SessionId.From(newSessionId), It.Is<SessionInfo>(info => info.ProjectPath == "/repo"), It.IsAny<CancellationToken>()),
             Times.Once, "新会话必须落 meta，否则 /resume 列表看不到它");
     }
 

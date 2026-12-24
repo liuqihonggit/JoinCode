@@ -15,7 +15,8 @@ public sealed class ExtractMemoriesCallbackTests {
         return new ExtractMemoriesCallback(fs, forkManager);
     }
 
-    private static PostSamplingContext CreateContext(string? querySource = "repl_main_thread", string? sessionId = "test-session") {
+    private static PostSamplingContext CreateContext(string? querySource = "repl_main_thread", SessionId? sessionId = null) {
+        sessionId ??= SessionId.From("test-session");
         return new PostSamplingContext {
             EstimatedTokenCount = 5000,
             ToolCallsSinceLastExtraction = 0,

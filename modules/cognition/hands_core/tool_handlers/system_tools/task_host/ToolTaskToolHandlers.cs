@@ -136,7 +136,7 @@ public sealed class ToolTaskToolHandlers {
     public Task<ToolResult> ToolTaskListAsync(
         [McpToolParameter("Only list tasks of this session (optional)", Required = false)] string? session_id = null,
         CancellationToken cancellationToken = default) {
-        var tasks = _host.List(session_id);
+        var tasks = _host.List(string.IsNullOrWhiteSpace(session_id) ? null : SessionId.From(session_id));
         if (tasks.Count == 0)
             return Task.FromResult(Success("当前没有后台工具任务"));
 

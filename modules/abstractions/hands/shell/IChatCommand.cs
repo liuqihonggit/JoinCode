@@ -22,7 +22,7 @@ public sealed class ChatCommandContext {
     /// <summary>
     /// 会话ID
     /// </summary>
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
 
     /// <summary>
     /// 清屏回调（可选，由REPL循环注入）

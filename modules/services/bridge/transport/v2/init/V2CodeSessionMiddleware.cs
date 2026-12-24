@@ -36,11 +36,12 @@ internal sealed partial class V2CodeSessionMiddleware : ServiceEntity, IMiddlewa
             return;
         }
 
-        ctx.SessionId = sessionId;
+        var typedSessionId = global::JoinCode.Abstractions.Ids.SessionId.From(sessionId);
+        ctx.SessionId = typedSessionId;
 
         // 对齐 TS 端: updateBridgeSessionTitle — best-effort
         _ = BridgeSessionApi.UpdateTitleAsync(
-            sessionId, ctx.Parameters.Title,
+            typedSessionId, ctx.Parameters.Title,
             ctx.Parameters.BaseUrl,
             ctx.AccessToken ?? throw new InvalidOperationException("AccessToken not set."),
             ctx.Parameters.OrgUUID,

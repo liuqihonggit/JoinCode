@@ -1,4 +1,4 @@
-﻿namespace Core.Tests.Context;
+namespace Core.Tests.Context;
 
 /// <summary>
 /// TASK130-A6：SessionStart 上下文的两端。
@@ -20,23 +20,23 @@ public class SessionStartContextTests {
             .ReturnsAsync(new SessionStartHookResult { AdditionalContext = "本仓库禁止直接提交到 main" });
         await using var sut = new SessionStartHookMiddleware(manager.Object, store);
 
-        await sut.InvokeAsync(CreateInitContext("session-a"), NoopInitNext, CancellationToken.None).ConfigureAwait(true);
+        await sut.InvokeAsync(CreateInitContext(SessionId.From("session-a")), NoopInitNext, CancellationToken.None).ConfigureAwait(true);
 
-        store.Get("session-a").Should().Be("本仓库禁止直接提交到 main");
+        store.Get(SessionId.From("session-a")).Should().Be("本仓库禁止直接提交到 main");
     }
 
     [Fact]
     public async Task InitHook_WithoutContext_ClearsPreviousSession() {
         var store = new SessionStartContextStore();
-        store.Set("session-a", "上一轮的上下文");
+        store.Set(SessionId.From("session-a"), "上一轮的上下文");
         var manager = new Mock<ISessionStartHookManager>();
         manager.Setup(m => m.OnSessionStartAsync(It.IsAny<SessionStartHookContext>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SessionStartHookResult());
         await using var sut = new SessionStartHookMiddleware(manager.Object, store);
 
-        await sut.InvokeAsync(CreateInitContext("session-a"), NoopInitNext, CancellationToken.None).ConfigureAwait(true);
+        await sut.InvokeAsync(CreateInitContext(SessionId.From("session-a")), NoopInitNext, CancellationToken.None).ConfigureAwait(true);
 
-        store.Get("session-a").Should().BeNull("/clear 重跑 init 时旧上下文不许残留");
+        store.Get(SessionId.From("session-a")).Should().BeNull("/clear 重跑 init 时旧上下文不许残留");
     }
 
     [Fact]
@@ -47,9 +47,9 @@ public class SessionStartContextTests {
             .ReturnsAsync(new SessionStartHookResult { InitialUserMessage = "继续上次的重构" });
         await using var sut = new SessionStartHookMiddleware(manager.Object, store);
 
-        await sut.InvokeAsync(CreateInitContext("session-a"), NoopInitNext, CancellationToken.None).ConfigureAwait(true);
+        await sut.InvokeAsync(CreateInitContext(SessionId.From("session-a")), NoopInitNext, CancellationToken.None).ConfigureAwait(true);
 
-        store.Get("session-a").Should().BeNull(
+        store.Get(SessionId.From("session-a")).Should().BeNull(
             "initialUserMessage 不消费：插入会凭空产生一个用户回合（TASK130 A6 判定）");
     }
 
@@ -63,7 +63,7 @@ public class SessionStartContextTests {
         var nextCalled = false;
 
         await sut.InvokeAsync(
-            CreateInitContext("session-a"),
+            CreateInitContext(SessionId.From("session-a")),
             (_, _) => {
                 nextCalled = true;
                 return Task.CompletedTask;
@@ -71,7 +71,7 @@ public class SessionStartContextTests {
             CancellationToken.None).ConfigureAwait(true);
 
         nextCalled.Should().BeTrue("OnError=Continue，阻断只记日志不改管道行为（既有语义）");
-        store.Get("session-a").Should().BeNull();
+        store.Get(SessionId.From("session-a")).Should().BeNull();
     }
 
     // ── 消费端：每回合 ────────────────────────────────────────────
@@ -79,8 +79,8 @@ public class SessionStartContextTests {
     [Fact]
     public async Task Preprocess_SameSession_InjectsSingleDynamicMessage() {
         var store = new SessionStartContextStore();
-        store.Set("session-a", "本仓库禁止直接提交到 main");
-        var context = ChatSpy("session-a", out var captured);
+        store.Set(SessionId.From("session-a"), "本仓库禁止直接提交到 main");
+        var context = ChatSpy(SessionId.From("session-a"), out var captured);
         await using var sut = new SessionStartContextMiddleware(context.Object, store);
 
         await sut.InvokeAsync(new PreprocessContext { Message = "hi" }, NoopPreprocessNext, CancellationToken.None).ConfigureAwait(true);
@@ -92,7 +92,7 @@ public class SessionStartContextTests {
     [Fact]
     public async Task Preprocess_EmptyStore_InjectsNothing() {
         var store = new SessionStartContextStore();
-        var context = ChatSpy("session-a", out var captured);
+        var context = ChatSpy(SessionId.From("session-a"), out var captured);
         await using var sut = new SessionStartContextMiddleware(context.Object, store);
 
         await sut.InvokeAsync(new PreprocessContext { Message = "hi" }, NoopPreprocessNext, CancellationToken.None).ConfigureAwait(true);
@@ -103,8 +103,8 @@ public class SessionStartContextTests {
     [Fact]
     public async Task Preprocess_OtherSession_DoesNotLeak() {
         var store = new SessionStartContextStore();
-        store.Set("session-a", "A 的上下文");
-        var context = ChatSpy("session-b", out var captured);
+        store.Set(SessionId.From("session-a"), "A 的上下文");
+        var context = ChatSpy(SessionId.From("session-b"), out var captured);
         await using var sut = new SessionStartContextMiddleware(context.Object, store);
 
         await sut.InvokeAsync(new PreprocessContext { Message = "hi" }, NoopPreprocessNext, CancellationToken.None).ConfigureAwait(true);
@@ -115,9 +115,9 @@ public class SessionStartContextTests {
     [Fact]
     public async Task Preprocess_WriteThrows_StillCallsNext() {
         var store = new SessionStartContextStore();
-        store.Set("session-a", "x");
+        store.Set(SessionId.From("session-a"), "x");
         var context = new Mock<IChatContextManager>();
-        context.SetupGet(m => m.SessionId).Returns("session-a");
+        context.SetupGet(m => m.SessionId).Returns(SessionId.From("session-a"));
         context.Setup(m => m.AddDynamicSystemMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("写炸了"));
         await using var sut = new SessionStartContextMiddleware(context.Object, store);
@@ -150,13 +150,13 @@ public class SessionStartContextTests {
         nextCalled.Should().BeTrue();
     }
 
-    private static ChatInitContext CreateInitContext(string sessionId) => new() {
+    private static ChatInitContext CreateInitContext(SessionId sessionId) => new() {
         ToolUseContext = new ToolUseContext(),
         ContextManager = new Mock<IChatContextManager>().Object,
         SessionId = sessionId,
     };
 
-    private static Mock<IChatContextManager> ChatSpy(string sessionId, out List<string> captured) {
+    private static Mock<IChatContextManager> ChatSpy(SessionId sessionId, out List<string> captured) {
         var list = new List<string>();
         captured = list;
         var mock = new Mock<IChatContextManager>();

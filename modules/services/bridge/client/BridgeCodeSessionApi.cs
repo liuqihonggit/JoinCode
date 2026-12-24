@@ -122,7 +122,7 @@ public static class BridgeCodeSessionApi {
     /// POST /v1/code/sessions/{id}/bridge → worker_jwt + api_base_url + expires_in + worker_epoch
     /// </summary>
     public static async Task<BridgeRemoteCredentials?> FetchRemoteCredentialsAsync(
-        string sessionId,
+        SessionId sessionId,
         string baseUrl,
         string accessToken,
         int timeoutMs,

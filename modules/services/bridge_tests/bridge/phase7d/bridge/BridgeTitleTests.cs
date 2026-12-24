@@ -160,7 +160,7 @@ public sealed partial class BridgeMainTests {
     public void BridgeSubprocessOptions_OnFirstUserMessage_CanBeSet() {
         Action<string>? callback = _ => { };
         var opts = new BridgeSubprocessOptions {
-            SessionId = "test",
+            SessionId = SessionId.From("test"),
             OnFirstUserMessage = callback,
         };
         Assert.NotNull(opts.OnFirstUserMessage);
@@ -168,14 +168,14 @@ public sealed partial class BridgeMainTests {
 
     [Fact]
     public void BridgeSubprocessOptions_OnFirstUserMessage_DefaultNull() {
-        var opts = new BridgeSubprocessOptions { SessionId = "test" };
+        var opts = new BridgeSubprocessOptions { SessionId = SessionId.From("test") };
         Assert.Null(opts.OnFirstUserMessage);
     }
 
     [Fact]
     public async Task OnFirstUserMessage_TitledSessionsPreventsDuplicate() {
         var deps = BridgeTestHelperMethods.CreateDeps();
-        var setSessionTitleCalls = new List<(string SessionId, string Title)>();
+        var setSessionTitleCalls = new List<(SessionId SessionId, string Title)>();
         deps.BridgeLogger = new TestBridgeLogger {
             OnSetSessionTitle = (sid, t) => setSessionTitleCalls.Add((sid, t)),
         };
@@ -191,9 +191,9 @@ public sealed partial class BridgeMainTests {
     [Fact]
     public async Task OnFirstUserMessage_UpdatesServerTitle() {
         var deps = BridgeTestHelperMethods.CreateDeps();
-        var updateTitleCalls = new List<(string SessionId, string Title)>();
+        var updateTitleCalls = new List<(SessionId SessionId, string Title)>();
         deps.UpdateSessionTitle = (sid, title, _) => {
-            updateTitleCalls.Add((sid, title));
+            updateTitleCalls.Add((SessionId.From(sid), title));
             return Task.CompletedTask;
         };
 
@@ -210,20 +210,20 @@ public sealed partial class BridgeMainTests {
     [Fact]
     public async Task GetSessionTitleAsync_InvalidSessionId_ReturnsNull() {
         await using var apiClient = BridgeTestHelperMethods.CreateMockApiClient();
-        var title = await apiClient.GetSessionTitleAsync("../../etc/passwd").ConfigureAwait(true);
+        var title = await apiClient.GetSessionTitleAsync(SessionId.From("../../etc/passwd")).ConfigureAwait(true);
         Assert.Null(title);
     }
 
     [Fact]
     public async Task UpdateSessionTitleAsync_InvalidSessionId_DoesNotThrow() {
         await using var apiClient = BridgeTestHelperMethods.CreateMockApiClient();
-        await apiClient.UpdateSessionTitleAsync("../../etc/passwd", "title").ConfigureAwait(true);
+        await apiClient.UpdateSessionTitleAsync(SessionId.From("../../etc/passwd"), "title").ConfigureAwait(true);
     }
 
     [Fact]
     public async Task UpdateSessionTitleAsync_EmptyTitle_DoesNotThrow() {
         await using var apiClient = BridgeTestHelperMethods.CreateMockApiClient();
-        await apiClient.UpdateSessionTitleAsync("session-123", "").ConfigureAwait(true);
+        await apiClient.UpdateSessionTitleAsync(SessionId.From("session-123"), "").ConfigureAwait(true);
     }
 
     #endregion

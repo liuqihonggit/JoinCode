@@ -22,7 +22,7 @@ public sealed class TranscriptFileWriterPasteStoreTests : IAsyncDisposable {
     public async Task AppendEntryAsync_SmallContent_ShouldStoreInline() {
         var filePath = Path.Combine(_tempDir, "test.jsonl");
         var entry = new TranscriptEntry {
-            SessionId = "s1",
+            SessionId = SessionId.From("s1"),
             Role = "user",
             Content = "short text",
             Timestamp = DateTime.UtcNow
@@ -47,7 +47,7 @@ public sealed class TranscriptFileWriterPasteStoreTests : IAsyncDisposable {
 
         var filePath = Path.Combine(_tempDir, "large.jsonl");
         var entry = new TranscriptEntry {
-            SessionId = "s1",
+            SessionId = SessionId.From("s1"),
             Role = "user",
             Content = largeContent,
             Timestamp = DateTime.UtcNow
@@ -98,7 +98,7 @@ public sealed class TranscriptFileWriterPasteStoreTests : IAsyncDisposable {
 
         var filePath = Path.Combine(_tempDir, "nopaste.jsonl");
         var entry = new TranscriptEntry {
-            SessionId = "s1",
+            SessionId = SessionId.From("s1"),
             Role = "user",
             Content = largeContent,
             Timestamp = DateTime.UtcNow

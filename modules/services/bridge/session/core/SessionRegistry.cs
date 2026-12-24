@@ -8,8 +8,8 @@ namespace Core.Bridge;
 /// 创建时同时写入,关闭时只移除 client 映射,清理时才移除 session
 /// </summary>
 internal sealed class SessionRegistry {
-    private readonly ConcurrentDictionary<string, BridgeSession> _sessions = new();
-    private readonly ConcurrentDictionary<string, string> _clientIdToSessionId = new();
+    private readonly ConcurrentDictionary<SessionId, BridgeSession> _sessions = new();
+    private readonly ConcurrentDictionary<string, SessionId> _clientIdToSessionId = new();
 
     /// <summary>添加会话 — 同时写入 session 和 client 映射</summary>
     public void Add(BridgeSession session) {
@@ -18,7 +18,7 @@ internal sealed class SessionRegistry {
     }
 
     /// <summary>尝试获取会话 by sessionId</summary>
-    public bool TryGet(string sessionId, [MaybeNullWhen(false)] out BridgeSession session)
+    public bool TryGet(SessionId sessionId, [MaybeNullWhen(false)] out BridgeSession session)
         => _sessions.TryGetValue(sessionId, out session);
 
     /// <summary>根据 clientId 获取会话</summary>
@@ -32,11 +32,11 @@ internal sealed class SessionRegistry {
         => _clientIdToSessionId.TryRemove(clientId, out _);
 
     /// <summary>检查 clientId 映射的 sessionId 是否匹配</summary>
-    public bool IsClientMappedTo(string clientId, string sessionId)
+    public bool IsClientMappedTo(string clientId, SessionId sessionId)
         => _clientIdToSessionId.TryGetValue(clientId, out var mappedId) && mappedId == sessionId;
 
     /// <summary>移除会话（清理时调用）</summary>
-    public bool Remove(string sessionId)
+    public bool Remove(SessionId sessionId)
         => _sessions.TryRemove(sessionId, out _);
 
     /// <summary>所有会话的快照拷贝 — 用于枚举</summary>

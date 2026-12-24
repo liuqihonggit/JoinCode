@@ -15,17 +15,17 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     }
 
     /// <summary>构造一条消息记录。</summary>
-    private static TranscriptEntry NewEntry(string role, string content, string sessionId = "session-1") =>
-        new() { Role = role, Content = content, SessionId = sessionId, Timestamp = DateTime.UtcNow };
+    private static TranscriptEntry NewEntry(string role, string content, SessionId? sessionId = null) =>
+        new() { Role = role, Content = content, SessionId = sessionId ?? SessionId.From("session-1"), Timestamp = DateTime.UtcNow };
 
     /// <summary>旁路快照写入 → 读端收编最后一行（累积全文，最全的那条）。</summary>
     [Fact]
     public async Task LoadTranscriptAsync_AdoptsLastStreamingSnapshot() {
-        await _service.AppendEntryAsync("s-stream", NewEntry("user", "问题", "s-stream")).ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync("s-stream", null, null, "残稿第一段").ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync("s-stream", null, null, "残稿第一段 + 第二段").ConfigureAwait(true);
+        await _service.AppendEntryAsync(SessionId.From("s-stream"), NewEntry("user", "问题", SessionId.From("s-stream"))).ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-stream"), null, null, "残稿第一段").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-stream"), null, null, "残稿第一段 + 第二段").ConfigureAwait(true);
 
-        var entries = await _service.LoadTranscriptAsync("s-stream").ConfigureAwait(true);
+        var entries = await _service.LoadTranscriptAsync(SessionId.From("s-stream")).ConfigureAwait(true);
 
         Assert.Equal(2, entries.Count);
         Assert.Equal("问题", entries[0].Content);
@@ -36,11 +36,11 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     /// <summary>主 transcript 已含同一段内容（回合正常落盘后残留的旁路）→ 不重复追加。</summary>
     [Fact]
     public async Task LoadTranscriptAsync_WhenMainAlreadyContains_DoesNotDuplicate() {
-        await _service.AppendEntryAsync("s-dup", NewEntry("user", "问题", "s-dup")).ConfigureAwait(true);
-        await _service.AppendEntryAsync("s-dup", NewEntry("assistant", "完整回复内容", "s-dup")).ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync("s-dup", null, null, "完整回复内容").ConfigureAwait(true);
+        await _service.AppendEntryAsync(SessionId.From("s-dup"), NewEntry("user", "问题", SessionId.From("s-dup"))).ConfigureAwait(true);
+        await _service.AppendEntryAsync(SessionId.From("s-dup"), NewEntry("assistant", "完整回复内容", SessionId.From("s-dup"))).ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-dup"), null, null, "完整回复内容").ConfigureAwait(true);
 
-        var entries = await _service.LoadTranscriptAsync("s-dup").ConfigureAwait(true);
+        var entries = await _service.LoadTranscriptAsync(SessionId.From("s-dup")).ConfigureAwait(true);
 
         Assert.Equal(2, entries.Count);
         Assert.Single(entries, e => e.Content == "完整回复内容");
@@ -49,11 +49,11 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     /// <summary>清理旁路后不再收编（回合正常落盘路径的收尾）。</summary>
     [Fact]
     public async Task ClearStreamingAsync_ThenLoad_DoesNotAdopt() {
-        await _service.AppendEntryAsync("s-clear", NewEntry("user", "问题", "s-clear")).ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync("s-clear", null, null, "残稿").ConfigureAwait(true);
-        await _service.ClearStreamingAsync("s-clear", null).ConfigureAwait(true);
+        await _service.AppendEntryAsync(SessionId.From("s-clear"), NewEntry("user", "问题", SessionId.From("s-clear"))).ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-clear"), null, null, "残稿").ConfigureAwait(true);
+        await _service.ClearStreamingAsync(SessionId.From("s-clear"), null).ConfigureAwait(true);
 
-        var entries = await _service.LoadTranscriptAsync("s-clear").ConfigureAwait(true);
+        var entries = await _service.LoadTranscriptAsync(SessionId.From("s-clear")).ConfigureAwait(true);
 
         Assert.Single(entries);
         Assert.DoesNotContain(entries, e => e.Content == "残稿");
@@ -62,7 +62,7 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     /// <summary>空内容不落旁路（避免 0 字符残稿把空行收编成幽灵消息）。</summary>
     [Fact]
     public async Task AppendStreamingSnapshotAsync_EmptyContent_WritesNothing() {
-        await _service.AppendStreamingSnapshotAsync("s-empty", null, null, string.Empty).ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-empty"), null, null, string.Empty).ConfigureAwait(true);
 
         Assert.False(_fs.FileExists("/test/streaming-transcript/s-empty/streaming.jsonl"));
     }
@@ -70,7 +70,7 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     /// <summary>清理不存在的旁路是 no-op（幂等）。</summary>
     [Fact]
     public async Task ClearStreamingAsync_WithoutFile_IsNoOp() {
-        await _service.ClearStreamingAsync("s-none", "q-none").ConfigureAwait(true);
+        await _service.ClearStreamingAsync(SessionId.From("s-none"), "q-none").ConfigureAwait(true);
 
         Assert.False(_fs.FileExists("/test/streaming-transcript/s-none/streaming.q-none.jsonl"));
     }
@@ -80,8 +80,8 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     /// <summary>两条并发查询各写各的旁路文件，后写者不覆盖前者。</summary>
     [Fact]
     public async Task AppendStreamingSnapshotAsync_DifferentQueries_WriteSeparateFiles() {
-        await _service.AppendStreamingSnapshotAsync("s-multi", "q-a", null, "查询 A 的正文").ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync("s-multi", "q-b", null, "查询 B 的正文").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-multi"), "q-a", null, "查询 A 的正文").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-multi"), "q-b", null, "查询 B 的正文").ConfigureAwait(true);
 
         Assert.True(_fs.FileExists("/test/streaming-transcript/s-multi/streaming.q-a.jsonl"));
         Assert.True(_fs.FileExists("/test/streaming-transcript/s-multi/streaming.q-b.jsonl"));
@@ -90,10 +90,10 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     /// <summary>一条查询正常收尾清理旁路，不得删掉仍在运行的另一条查询的残稿。</summary>
     [Fact]
     public async Task ClearStreamingAsync_OnlyClearsOwnQuery() {
-        await _service.AppendStreamingSnapshotAsync("s-iso", "q-done", null, "已完成的查询").ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync("s-iso", "q-live", null, "仍在流式的查询").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-iso"), "q-done", null, "已完成的查询").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-iso"), "q-live", null, "仍在流式的查询").ConfigureAwait(true);
 
-        await _service.ClearStreamingAsync("s-iso", "q-done").ConfigureAwait(true);
+        await _service.ClearStreamingAsync(SessionId.From("s-iso"), "q-done").ConfigureAwait(true);
 
         Assert.False(_fs.FileExists("/test/streaming-transcript/s-iso/streaming.q-done.jsonl"));
         Assert.True(_fs.FileExists("/test/streaming-transcript/s-iso/streaming.q-live.jsonl"),
@@ -103,11 +103,11 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     /// <summary>收编时按查询分组：两条残稿各自成条，不互相覆盖（A 崩溃、B 正常时不把 A 的内容挂到 B 名下）。</summary>
     [Fact]
     public async Task LoadTranscriptAsync_AdoptsEachQuerySnapshotSeparately() {
-        await _service.AppendEntryAsync("s-group", NewEntry("user", "同一个会话的两个问题", "s-group")).ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync("s-group", "q-a", null, "A 的残稿").ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync("s-group", "q-b", null, "B 的残稿").ConfigureAwait(true);
+        await _service.AppendEntryAsync(SessionId.From("s-group"), NewEntry("user", "同一个会话的两个问题", SessionId.From("s-group"))).ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-group"), "q-a", null, "A 的残稿").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-group"), "q-b", null, "B 的残稿").ConfigureAwait(true);
 
-        var entries = await _service.LoadTranscriptAsync("s-group").ConfigureAwait(true);
+        var entries = await _service.LoadTranscriptAsync(SessionId.From("s-group")).ConfigureAwait(true);
 
         Assert.Equal(3, entries.Count);
         Assert.Contains(entries, e => e.Content == "A 的残稿");
@@ -119,25 +119,25 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     /// <summary>收编后残稿进入主 transcript 并删除旁路文件。</summary>
     [Fact]
     public async Task LoadTranscriptAsync_AdoptionPersistsToMainAndRemovesSidecar() {
-        await _service.AppendEntryAsync("s-once", NewEntry("user", "问题", "s-once")).ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync("s-once", "q-once", null, "被打断的回复").ConfigureAwait(true);
+        await _service.AppendEntryAsync(SessionId.From("s-once"), NewEntry("user", "问题", SessionId.From("s-once"))).ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-once"), "q-once", null, "被打断的回复").ConfigureAwait(true);
 
-        await _service.LoadTranscriptAsync("s-once").ConfigureAwait(true);
+        await _service.LoadTranscriptAsync(SessionId.From("s-once")).ConfigureAwait(true);
 
         Assert.False(_fs.FileExists("/test/streaming-transcript/s-once/streaming.q-once.jsonl"),
             "收编即消费 — 旁路必须删除，否则每次加载都重复收编同一条残稿");
-        var reloaded = await _service.LoadTranscriptAsync("s-once").ConfigureAwait(true);
+        var reloaded = await _service.LoadTranscriptAsync(SessionId.From("s-once")).ConfigureAwait(true);
         Assert.Single(reloaded, e => e.Content == "被打断的回复");
     }
 
     /// <summary>连续两次加载，残稿只出现一次（幂等）。</summary>
     [Fact]
     public async Task LoadTranscriptAsync_Twice_AdoptsOnce() {
-        await _service.AppendEntryAsync("s-idem", NewEntry("user", "问题", "s-idem")).ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync("s-idem", "q-idem", null, "只该出现一次").ConfigureAwait(true);
+        await _service.AppendEntryAsync(SessionId.From("s-idem"), NewEntry("user", "问题", SessionId.From("s-idem"))).ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-idem"), "q-idem", null, "只该出现一次").ConfigureAwait(true);
 
-        var first = await _service.LoadTranscriptAsync("s-idem").ConfigureAwait(true);
-        var second = await _service.LoadTranscriptAsync("s-idem").ConfigureAwait(true);
+        var first = await _service.LoadTranscriptAsync(SessionId.From("s-idem")).ConfigureAwait(true);
+        var second = await _service.LoadTranscriptAsync(SessionId.From("s-idem")).ConfigureAwait(true);
 
         Assert.Equal(2, first.Count);
         Assert.Equal(2, second.Count);

@@ -134,7 +134,7 @@ public static class BridgeSessionApi {
     /// GET /v1/sessions/{sessionId} — 返回 (environment_id, title)
     /// </summary>
     public static async Task<BridgeSessionLookup> GetAsync(
-        string sessionId,
+        SessionId sessionId,
         string baseUrl,
         string accessToken,
         string orgUUID,
@@ -144,7 +144,7 @@ public static class BridgeSessionApi {
             return new BridgeSessionLookup(null, null);
         }
 
-        var compatId = SessionIdCompat.ToCompatSessionId(sessionId);
+        var compatId = SessionIdCompat.ToCompatSessionId(sessionId.Value);
         var url = $"{baseUrl.TrimEnd('/')}/v1/sessions/{compatId}";
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -177,7 +177,7 @@ public static class BridgeSessionApi {
     /// PATCH /v1/sessions/{sessionId} — best-effort, 错误被吞掉
     /// </summary>
     public static async Task UpdateTitleAsync(
-        string sessionId,
+        SessionId sessionId,
         string title,
         string baseUrl,
         string accessToken,
@@ -189,7 +189,7 @@ public static class BridgeSessionApi {
             return;
         }
 
-        var compatId = SessionIdCompat.ToCompatSessionId(sessionId);
+        var compatId = SessionIdCompat.ToCompatSessionId(sessionId.Value);
         var url = $"{baseUrl.TrimEnd('/')}/v1/sessions/{compatId}";
 
         var body = JsonSerializer.Serialize(new BridgeUpdateTitleRequest { Title = title }, BridgeJsonContext.Default.BridgeUpdateTitleRequest);
@@ -220,7 +220,7 @@ public static class BridgeSessionApi {
     /// POST /v1/sessions/{sessionId}/archive — 409=已归档
     /// </summary>
     public static async Task<string> ArchiveAsync(
-        string sessionId,
+        SessionId sessionId,
         string baseUrl,
         string? accessToken,
         string? orgUUID,
@@ -231,7 +231,7 @@ public static class BridgeSessionApi {
             return "skipped_no_token";
         }
 
-        var compatId = SessionIdCompat.ToCompatSessionId(sessionId);
+        var compatId = SessionIdCompat.ToCompatSessionId(sessionId.Value);
         var url = $"{baseUrl.TrimEnd('/')}/v1/sessions/{compatId}/archive";
 
         using var request = new HttpRequestMessage(HttpMethod.Post, url) {
@@ -275,7 +275,7 @@ public static class BridgeSessionApi {
     /// </summary>
     public static async Task<string?> ReconnectAsync(
         string environmentId,
-        string sessionId,
+        SessionId sessionId,
         string baseUrl,
         string accessToken,
         string orgUUID,
@@ -319,7 +319,7 @@ public static class BridgeSessionApi {
     /// </summary>
     public static async Task<BridgeReconnectResponse?> ReconnectSessionAsync(
         string environmentId,
-        string sessionId,
+        SessionId sessionId,
         HttpClient httpClient,
         CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(httpClient);

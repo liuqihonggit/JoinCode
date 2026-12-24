@@ -34,7 +34,7 @@ public sealed class HubAgentRegisterRequest {
 
     /// <summary>会话标识符。</summary>
     [JsonPropertyName("session_id")]
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
 
     /// <summary>Agent 能力列表。</summary>
     [JsonPropertyName("capabilities")]

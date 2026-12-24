@@ -9,14 +9,14 @@ public static partial class BridgeRemoteCore {
     /// 注册 v1 传输回调 — 对齐 TS 端 wireTransport
     /// </summary>
     internal static void WireV1TransportCallbacks(
-        IReplBridgeTransport transport, string sessionId, BridgeCoreParams parameters, BridgeInitState state,
+        IReplBridgeTransport transport, SessionId sessionId, BridgeCoreParams parameters, BridgeInitState state,
         BridgeWorkPollLoop pollLoop, ILogger? logger, CancellationToken ct) {
         transport.SetOnConnect(() => HandleV1Connected(transport, sessionId, parameters, state, pollLoop, logger));
         transport.SetOnData(data => HandleV1Data(data, transport, sessionId, parameters, state, ct));
         transport.SetOnClose(code => HandleV1Closed(code ?? 0, transport, sessionId, parameters, state, pollLoop, logger));
     }
 
-    private static void HandleV1Connected(IReplBridgeTransport transport, string sessionId, BridgeCoreParams parameters, BridgeInitState state, BridgeWorkPollLoop pollLoop, ILogger? logger) {
+    private static void HandleV1Connected(IReplBridgeTransport transport, SessionId sessionId, BridgeCoreParams parameters, BridgeInitState state, BridgeWorkPollLoop pollLoop, ILogger? logger) {
         if (state.TornDown) return;
         if (pollLoop.CurrentTransport != transport) return;
         logger?.LogInformation("Bridge v1: 传输已连接");
@@ -39,7 +39,7 @@ public static partial class BridgeRemoteCore {
         }
     }
 
-    private static void HandleV1Data(string data, IReplBridgeTransport transport, string sessionId, BridgeCoreParams parameters, BridgeInitState state, CancellationToken ct) {
+    private static void HandleV1Data(string data, IReplBridgeTransport transport, SessionId sessionId, BridgeCoreParams parameters, BridgeInitState state, CancellationToken ct) {
         BridgeMessaging.HandleIngressMessage(data, state.RecentPostedUUIDs, state.RecentInboundUUIDs,
             onInboundMessage: parameters.OnInboundMessage,
             onPermissionResponse: parameters.OnPermissionResponse,
@@ -53,7 +53,7 @@ public static partial class BridgeRemoteCore {
             });
     }
 
-    private static void HandleV1Closed(int code, IReplBridgeTransport transport, string sessionId, BridgeCoreParams parameters, BridgeInitState state, BridgeWorkPollLoop pollLoop, ILogger? logger) {
+    private static void HandleV1Closed(int code, IReplBridgeTransport transport, SessionId sessionId, BridgeCoreParams parameters, BridgeInitState state, BridgeWorkPollLoop pollLoop, ILogger? logger) {
         if (pollLoop.CurrentTransport != transport) return;
         logger?.LogWarning("Bridge v1: 传输永久关闭 (code={Code})", code);
         var closedSeq = transport.GetLastSequenceNum();

@@ -24,7 +24,7 @@ internal sealed partial class V1SessionCreationMiddleware : ServiceEntity, IMidd
             return;
         }
 
-        ctx.SessionId = sessionId;
+        ctx.SessionId = global::JoinCode.Abstractions.Ids.SessionId.From(sessionId);
         ctx.Logger?.LogInformation("Bridge v1: 会话已创建: {SessionId}", sessionId);
         await next(ctx, ct).ConfigureAwait(false);
     }

@@ -12,7 +12,7 @@ public sealed class McpMockServerEngine {
     private readonly McpMockServerConfig _config;
     private readonly ILogger? _logger;
     private readonly Dictionary<string, McpToolDefinition> _toolsByName;
-    private string? _sessionId;
+    private SessionId? _sessionId;
     private int _requestCount;
     private int _toolCallCount;
 
@@ -93,7 +93,7 @@ public sealed class McpMockServerEngine {
     }
 
     /// <summary>会话 ID（首次 initialize 后生成）</summary>
-    public string? SessionId => _sessionId;
+    public SessionId? SessionId => _sessionId;
 
     /// <summary>总请求数（统计用）</summary>
     public int RequestCount => _requestCount;
@@ -102,7 +102,7 @@ public sealed class McpMockServerEngine {
     public int ToolCallCount => _toolCallCount;
 
     private string HandleInitialize(JsonElement id) {
-        _sessionId ??= $"mock-{Guid.NewGuid():N}";
+        _sessionId ??= global::JoinCode.Abstractions.Ids.SessionId.From($"mock-{Guid.NewGuid():N}");
 
         var result = new Mcp.MockServer.Models.InitializeResult {
             ProtocolVersion = _config.ProtocolVersion,

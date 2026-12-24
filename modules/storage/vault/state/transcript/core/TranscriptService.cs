@@ -31,8 +31,8 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     }
 
     /// <inheritdoc />
-    public async Task AppendEntryAsync(string sessionId, TranscriptEntry entry, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task AppendEntryAsync(SessionId sessionId, TranscriptEntry entry, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         ArgumentNullException.ThrowIfNull(entry);
 
         var filePath = GetTranscriptPath(sessionId);
@@ -42,8 +42,8 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     }
 
     /// <inheritdoc />
-    public async Task AppendEntriesAsync(string sessionId, IReadOnlyList<TranscriptEntry> entries, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task AppendEntriesAsync(SessionId sessionId, IReadOnlyList<TranscriptEntry> entries, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         ArgumentNullException.ThrowIfNull(entries);
 
         if (entries.Count == 0) return;
@@ -54,8 +54,8 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<TranscriptEntry>> LoadTranscriptAsync(string sessionId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task<IReadOnlyList<TranscriptEntry>> LoadTranscriptAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         var filePath = GetTranscriptPath(sessionId);
         var entries = await _writer.LoadTranscriptAsync(filePath, cancellationToken).ConfigureAwait(false);
         var adopted = await AdoptStreamingPartialAsync(sessionId, entries, cancellationToken).ConfigureAwait(false);
@@ -75,8 +75,8 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     }
 
     /// <inheritdoc />
-    public async Task AppendStreamingSnapshotAsync(string sessionId, string? queryId, int? turnSeq, string content, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task AppendStreamingSnapshotAsync(SessionId sessionId, string? queryId, int? turnSeq, string content, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         if (string.IsNullOrEmpty(content)) return;
 
         var filePath = GetStreamingPath(sessionId, queryId);
@@ -94,8 +94,8 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     }
 
     /// <inheritdoc />
-    public Task ClearStreamingAsync(string sessionId, string? queryId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public Task ClearStreamingAsync(SessionId sessionId, string? queryId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         cancellationToken.ThrowIfCancellationRequested();
 
         var filePath = GetStreamingPath(sessionId, queryId);
@@ -123,7 +123,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>收编后的记录列表（无旁路或已收编时原样返回）。</returns>
     private async Task<IReadOnlyList<TranscriptEntry>> AdoptStreamingPartialAsync(
-        string sessionId, IReadOnlyList<TranscriptEntry> entries, CancellationToken cancellationToken) {
+        SessionId sessionId, IReadOnlyList<TranscriptEntry> entries, CancellationToken cancellationToken) {
         var sessionDir = GetSessionDir(sessionId);
         if (!_fs.DirectoryExists(sessionDir)) return entries;
 
@@ -193,7 +193,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     /// <summary>删除旁路文件；失败只记日志（下次加载再收编一次，不致命）。</summary>
     /// <param name="streamingPath">旁路文件路径。</param>
     /// <param name="sessionId">会话标识（日志用）。</param>
-    private Task DeleteSidecarSafeAsync(string streamingPath, string sessionId) {
+    private Task DeleteSidecarSafeAsync(string streamingPath, SessionId sessionId) {
         try {
             if (_fs.FileExists(streamingPath)) {
                 _fs.DeleteFile(streamingPath);
@@ -233,7 +233,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     }
 
     /// <summary>用于排序和选取会话的元数据,不包含转录正文。</summary>
-    private readonly record struct TranscriptCandidate(string SessionId, string Path, bool IsJsonl, DateTime CreatedAt, DateTime LastModifiedAt);
+    private readonly record struct TranscriptCandidate(SessionId SessionId, string Path, bool IsJsonl, DateTime CreatedAt, DateTime LastModifiedAt);
 
     /// <summary>按目录枚举顺序收集可读的候选元数据,不打开转录文件。</summary>
     private List<TranscriptCandidate> CollectTranscriptCandidates(CancellationToken cancellationToken) {
@@ -248,7 +248,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
                 var (transcriptPath, isJsonl) = ResolveTranscriptFile(dir);
                 if (transcriptPath is null) continue;
 
-                candidates.Add(new TranscriptCandidate(sessionId, transcriptPath, isJsonl,
+                candidates.Add(new TranscriptCandidate(global::JoinCode.Abstractions.Ids.SessionId.From(sessionId), transcriptPath, isJsonl,
                     _fs.GetCreationTimeUtc(dir), _fs.GetLastWriteTimeUtc(transcriptPath)));
             } catch (Exception ex) when (ex is not OperationCanceledException) {
                 _logger?.LogWarning(ex, "TranscriptService: 跳过不可读会话目录");
@@ -333,8 +333,8 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     }
 
     /// <inheritdoc />
-    public Task<bool> DeleteTranscriptAsync(string sessionId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public Task<bool> DeleteTranscriptAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
 
         var sessionDir = GetSessionDir(sessionId);
         if (!_fs.DirectoryExists(sessionDir)) {
@@ -352,14 +352,14 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     }
 
     /// <inheritdoc />
-    public Task<bool> TranscriptExistsAsync(string sessionId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public Task<bool> TranscriptExistsAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         return Task.FromResult(_fs.FileExists(GetTranscriptPath(sessionId)) || _fs.FileExists(GetLegacyTranscriptPath(sessionId)));
     }
 
     /// <inheritdoc />
-    public async Task SaveCustomTitleAsync(string sessionId, string customTitle, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task SaveCustomTitleAsync(SessionId sessionId, string customTitle, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         ArgumentNullException.ThrowIfNull(customTitle);
         var normalizedTitle = customTitle.Trim();
         if (normalizedTitle.Length == 0 || normalizedTitle.Any(char.IsControl))
@@ -377,14 +377,14 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
         await AppendEntryAsync(sessionId, entry, cancellationToken).ConfigureAwait(false);
         // 已写入的 meta.json 同步最新标题，避免列表/恢复仍要扫全文或因标题缺失显示为未命名（ADR 0237）
         var info = await GetSessionInfoAsync(sessionId, cancellationToken).ConfigureAwait(false)
-            ?? new SessionInfo { Id = sessionId, CreatedAt = _clock.GetUtcNow() };
+            ?? new SessionInfo { Id = sessionId.Value, CreatedAt = _clock.GetUtcNow() };
         await SaveSessionInfoAsync(sessionId, info with { CustomTitle = normalizedTitle }, cancellationToken).ConfigureAwait(false);
         _logger?.LogDebug("Custom title saved for session {SessionId}: {Title}", sessionId, normalizedTitle);
     }
 
     /// <inheritdoc />
-    public async Task<string?> GetCustomTitleAsync(string sessionId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task<string?> GetCustomTitleAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
 
         var entries = await LoadTranscriptAsync(sessionId, cancellationToken).ConfigureAwait(false);
 
@@ -405,7 +405,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     /// 使用 TranscriptEntry.Type = "content-replacement" 存储
     /// Content 字段存储 JSON 序列化的记录数组
     /// </summary>
-    public async Task InsertContentReplacementAsync(string sessionId, IReadOnlyList<JoinCode.Abstractions.LLM.Chat.ContentReplacementRecord> records, CancellationToken cancellationToken = default) {
+    public async Task InsertContentReplacementAsync(SessionId sessionId, IReadOnlyList<JoinCode.Abstractions.LLM.Chat.ContentReplacementRecord> records, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(records);
         if (records.Count == 0) return;
 
@@ -425,8 +425,8 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     /// <summary>
     /// 对齐 TS loadTranscriptFile — 从 transcript 加载内容替换记录
     /// </summary>
-    public async Task<IReadOnlyList<JoinCode.Abstractions.LLM.Chat.ContentReplacementRecord>> LoadContentReplacementsAsync(string sessionId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task<IReadOnlyList<JoinCode.Abstractions.LLM.Chat.ContentReplacementRecord>> LoadContentReplacementsAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
 
         var entries = await LoadTranscriptAsync(sessionId, cancellationToken).ConfigureAwait(false);
         var records = new List<JoinCode.Abstractions.LLM.Chat.ContentReplacementRecord>();
@@ -461,7 +461,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     /// <param name="sessionId">会话标识。</param>
     /// <param name="queryId">查询标识；null 落到遗留单旁路文件。</param>
     /// <returns>旁路 JSONL 绝对路径。</returns>
-    private string GetStreamingPath(string sessionId, string? queryId) {
+    private string GetStreamingPath(SessionId sessionId, string? queryId) {
         var dir = GetSessionDir(sessionId);
         if (string.IsNullOrEmpty(queryId)) {
             return Path.Combine(dir, StreamingFileName);
@@ -471,32 +471,32 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
         return Path.Combine(dir, $"streaming.{queryId}.jsonl");
     }
 
-    private string GetTranscriptPath(string sessionId) {
-        TranscriptFileWriter.ValidateId(sessionId, nameof(sessionId));
-        return Path.Combine(_sessionsDirectory, sessionId, "transcript.jsonl");
+    private string GetTranscriptPath(SessionId sessionId) {
+        TranscriptFileWriter.ValidateId(sessionId.Value, nameof(sessionId));
+        return Path.Combine(_sessionsDirectory, sessionId.Value, "transcript.jsonl");
     }
 
     /// <summary>存量会话路径(JSON 数组格式,ADR 0144 前的会话) — 读取回退与迁移源。</summary>
-    private string GetLegacyTranscriptPath(string sessionId) {
-        TranscriptFileWriter.ValidateId(sessionId, nameof(sessionId));
-        return Path.Combine(_sessionsDirectory, sessionId, "transcript.json");
+    private string GetLegacyTranscriptPath(SessionId sessionId) {
+        TranscriptFileWriter.ValidateId(sessionId.Value, nameof(sessionId));
+        return Path.Combine(_sessionsDirectory, sessionId.Value, "transcript.json");
     }
 
-    private string GetSessionDir(string sessionId) {
-        TranscriptFileWriter.ValidateId(sessionId, nameof(sessionId));
-        return Path.Combine(_sessionsDirectory, sessionId);
+    private string GetSessionDir(SessionId sessionId) {
+        TranscriptFileWriter.ValidateId(sessionId.Value, nameof(sessionId));
+        return Path.Combine(_sessionsDirectory, sessionId.Value);
     }
 
-    private string GetMetaPath(string sessionId) {
-        TranscriptFileWriter.ValidateId(sessionId, nameof(sessionId));
-        return Path.Combine(_sessionsDirectory, sessionId, "meta.json");
+    private string GetMetaPath(SessionId sessionId) {
+        TranscriptFileWriter.ValidateId(sessionId.Value, nameof(sessionId));
+        return Path.Combine(_sessionsDirectory, sessionId.Value, "meta.json");
     }
 
     /// <summary>
     /// 保存会话信息到 {sessionId}/meta.json — 统一入口,替代 SessionData 直写
     /// </summary>
-    public async Task SaveSessionInfoAsync(string sessionId, SessionInfo info, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task SaveSessionInfoAsync(SessionId sessionId, SessionInfo info, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         ArgumentNullException.ThrowIfNull(info);
 
         var metaPath = GetMetaPath(sessionId);
@@ -505,7 +505,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
             DirectoryHelper.EnsureDirectoryExists(_fs, dir);
         }
 
-        var infoWithId = info with { Id = sessionId };
+        var infoWithId = info with { Id = sessionId.Value };
         if (string.IsNullOrEmpty(infoWithId.ProjectName) && !string.IsNullOrEmpty(infoWithId.ProjectPath)) {
             infoWithId = infoWithId with { ProjectName = Path.GetFileName(infoWithId.ProjectPath) };
         }
@@ -523,8 +523,8 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     /// <summary>
     /// 加载会话信息 — 不存在或损坏返回 null
     /// </summary>
-    public async Task<SessionInfo?> GetSessionInfoAsync(string sessionId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task<SessionInfo?> GetSessionInfoAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         var metaPath = GetMetaPath(sessionId);
         if (!_fs.FileExists(metaPath)) return null;
 
@@ -540,8 +540,8 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     /// <summary>
     /// 确保会话实体存在（幂等）— 建目录 + meta.json + 空 transcript.jsonl；已存在不覆盖。
     /// </summary>
-    public async Task<bool> EnsureSessionAsync(string sessionId, SessionInfo info, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task<bool> EnsureSessionAsync(SessionId sessionId, SessionInfo info, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         ArgumentNullException.ThrowIfNull(info);
 
         var created = !_fs.FileExists(GetTranscriptPath(sessionId));
@@ -577,7 +577,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
 
             try {
                 var entries = await ReadLegacyJsonlEntriesAsync(file, cancellationToken).ConfigureAwait(false);
-                await WriteJsonlEntriesAsync(sessionId, entries, cancellationToken).ConfigureAwait(false);
+                await WriteJsonlEntriesAsync(global::JoinCode.Abstractions.Ids.SessionId.From(sessionId), entries, cancellationToken).ConfigureAwait(false);
             } catch (Exception ex) when (ex is not OperationCanceledException) {
                 _logger?.LogWarning(ex, "Failed to migrate legacy transcript {SessionId}", sessionId);
             }
@@ -601,7 +601,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
                 var entries = RelaxedJsonSerializer.Deserialize(json, TranscriptJsonContext.Default.ListTranscriptEntry);
                 if (entries is null || entries.Count == 0) continue;
 
-                await WriteJsonlEntriesAsync(sessionId, entries, cancellationToken).ConfigureAwait(false);
+                await WriteJsonlEntriesAsync(global::JoinCode.Abstractions.Ids.SessionId.From(sessionId), entries, cancellationToken).ConfigureAwait(false);
                 _logger?.LogInformation("Migrated session transcript {SessionId} to JSONL (json→jsonl)", sessionId);
             } catch (Exception ex) when (ex is not OperationCanceledException) {
                 _logger?.LogWarning(ex, "Failed to migrate session transcript {SessionId} to JSONL", sessionId);
@@ -627,7 +627,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     }
 
     /// <summary>写 JSONL 条目到 {id}/transcript.jsonl — 目标已存在跳过(幂等);空条目列表跳过。</summary>
-    private async Task WriteJsonlEntriesAsync(string sessionId, List<TranscriptEntry> entries, CancellationToken cancellationToken) {
+    private async Task WriteJsonlEntriesAsync(SessionId sessionId, List<TranscriptEntry> entries, CancellationToken cancellationToken) {
         var newDir = GetSessionDir(sessionId);
         var newPath = GetTranscriptPath(sessionId);
         if (_fs.FileExists(newPath)) return; // 幂等

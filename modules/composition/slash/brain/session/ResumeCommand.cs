@@ -63,8 +63,8 @@ public sealed class ResumeCommand : ChatCommandBase {
         // L3.1: 先尝试 UUID 精确匹配
         if (transcriptService is not null) {
             try {
-                if (await transcriptService.TranscriptExistsAsync(searchTerm, context.CancellationToken).ConfigureAwait(false)) {
-                    await ResumeSessionAsync(searchTerm, context, ResumeEntrypoint.SlashCommandSessionId).ConfigureAwait(false);
+                if (await transcriptService.TranscriptExistsAsync(SessionId.From(searchTerm), context.CancellationToken).ConfigureAwait(false)) {
+                    await ResumeSessionAsync(SessionId.From(searchTerm), context, ResumeEntrypoint.SlashCommandSessionId).ConfigureAwait(false);
                     return;
                 }
             } catch (ArgumentException) {
@@ -87,7 +87,7 @@ public sealed class ResumeCommand : ChatCommandBase {
 
         if (titleMatches.Count == 1) {
             // 唯一匹配 → 直接恢复
-            await ResumeSessionAsync(titleMatches[0].Id, context, ResumeEntrypoint.SlashCommandTitle).ConfigureAwait(false);
+            await ResumeSessionAsync(SessionId.From(titleMatches[0].Id), context, ResumeEntrypoint.SlashCommandTitle).ConfigureAwait(false);
             return;
         }
 
@@ -130,7 +130,7 @@ public sealed class ResumeCommand : ChatCommandBase {
                     title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)) {
                     var info = await transcriptService.GetSessionInfoAsync(summary.SessionId, cancellationToken).ConfigureAwait(false);
                     results.Add(new SessionLiteData {
-                        Id = summary.SessionId,
+                        Id = summary.SessionId.Value,
                         ProjectPath = info?.ProjectPath ?? string.Empty,
                         CustomTitle = title,
                         CreatedAt = info?.CreatedAt ?? summary.CreatedAt,
@@ -200,7 +200,7 @@ public sealed class ResumeCommand : ChatCommandBase {
         // 过滤可恢复会话：排除当前会话
         // 对齐 TS: filterResumableSessions — 排除 sidechain + 当前会话
         var resumableEntries = liteEntries
-            .Where(e => e.Id != currentSessionId)
+            .Where(e => e.Id != currentSessionId.Value)
             .OrderByDescending(e => e.LastModified)
             .Take(20)
             .ToList();
@@ -213,7 +213,7 @@ public sealed class ResumeCommand : ChatCommandBase {
         // 构建会话条目（L3.3: Lite 模式 — 标题取 customTitle，元数据行由 BuildSessionMetadata 统一生成）
         var entries = new List<SessionEntry>();
         foreach (var lite in resumableEntries) {
-            entries.Add(new SessionEntry(lite.Id, BuildSessionPreview(lite), BuildSessionMetadata(lite), lite));
+            entries.Add(new SessionEntry(SessionId.From(lite.Id), BuildSessionPreview(lite), BuildSessionMetadata(lite), lite));
         }
         return entries;
     }
@@ -318,7 +318,7 @@ public sealed class ResumeCommand : ChatCommandBase {
             return;
         }
 
-        await ResumeSessionAsync(selectedId, context, ResumeEntrypoint.SlashCommandPicker).ConfigureAwait(false);
+        await ResumeSessionAsync(SessionId.From(selectedId), context, ResumeEntrypoint.SlashCommandPicker).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -336,7 +336,7 @@ public sealed class ResumeCommand : ChatCommandBase {
 
         foreach (var summary in summaries) {
             var lite = new SessionLiteData {
-                Id = summary.SessionId,
+                Id = summary.SessionId.Value,
                 LastModified = summary.LastModifiedAt,
                 MessageCount = summary.MessageCount,
                 FilePath = string.Empty
@@ -374,14 +374,14 @@ public sealed class ResumeCommand : ChatCommandBase {
     /// <summary>
     /// 会话条目（供 Selector 使用）— Preview 为主标题行，Metadata 为 dim 副标题行（相对时间 · 分支 · 消息数）。
     /// </summary>
-    internal sealed record SessionEntry(string SessionId, string Preview, string Metadata, SessionLiteData LiteData);
+    internal sealed record SessionEntry(SessionId SessionId, string Preview, string Metadata, SessionLiteData LiteData);
 
     /// <summary>
     /// 恢复指定会话
     /// 对齐 TS: call 函数 — UUID 精确匹配 + 直接恢复
     /// L3.5: 添加 ResumeEntrypoint 追踪
     /// </summary>
-    internal static async Task ResumeSessionAsync(string sessionId, ChatCommandContext context, ResumeEntrypoint entrypoint) {
+    internal static async Task ResumeSessionAsync(SessionId sessionId, ChatCommandContext context, ResumeEntrypoint entrypoint) {
         var transcriptService = ChatCommandBase.GetService<ITranscriptService>(context, typeof(ITranscriptService));
         if (transcriptService is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}ITranscriptService 不可用，无法恢复会话{AnsiStyleEnumConstants.Reset}");
@@ -411,7 +411,7 @@ public sealed class ResumeCommand : ChatCommandBase {
             await RestoreSessionCostAsync(sessionId, context).ConfigureAwait(false);
             await context.GetCommandServices().ChatService.LoadSessionMessagesAsync(messages, context.CancellationToken).ConfigureAwait(false);
             var customTitle = await transcriptService.GetCustomTitleAsync(sessionId, context.CancellationToken).ConfigureAwait(false);
-            var title = string.IsNullOrEmpty(customTitle) ? sessionId : customTitle;
+            var title = string.IsNullOrEmpty(customTitle) ? sessionId.Value : customTitle;
             TerminalHelper.WriteLine($"{TerminalColors.Success}{string.Format(L.T(StringKey.HostResumeRestored), title)}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine(string.Format(L.T(StringKey.HostResumeMessageCount), messages.Count));
             PrintRecentResumeMessages(entries);
@@ -422,7 +422,7 @@ public sealed class ResumeCommand : ChatCommandBase {
         }
     }
 
-    private static void WriteSessionNotFound(string sessionId) {
+    private static void WriteSessionNotFound(SessionId sessionId) {
         TerminalHelper.WriteLine($"{TerminalColors.Error}{string.Format(L.T(StringKey.HostResumeSessionNotFound), sessionId)}{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"{TerminalColors.Muted}{L.T(StringKey.HostResumeHintList)}{AnsiStyleEnumConstants.Reset}");
     }
@@ -431,7 +431,7 @@ public sealed class ResumeCommand : ChatCommandBase {
         entries.Where(e => string.IsNullOrEmpty(e.Type) && (e.Role == "user" || e.Role == "assistant"))
             .Select(e => new ApiMessageRecord { Role = e.Role, Content = e.Content }).ToList();
 
-    private static async Task ShowCrossProjectResumeCommandAsync(string sessionId, string projectPath, ChatCommandContext context) {
+    private static async Task ShowCrossProjectResumeCommandAsync(SessionId sessionId, string projectPath, ChatCommandContext context) {
         // 不同项目 — 生成命令并复制到剪贴板
         var command = $"cd {projectPath} && jcc --resume {sessionId}";
         var clipboardService = context.GetCommandServices().ClipboardService;
@@ -445,7 +445,7 @@ public sealed class ResumeCommand : ChatCommandBase {
         if (clipboardService is not null) TerminalHelper.WriteLine(L.T(StringKey.HostResumeClipboardCopied));
     }
 
-    private static async Task RestoreSessionCostAsync(string sessionId, ChatCommandContext context) {
+    private static async Task RestoreSessionCostAsync(SessionId sessionId, ChatCommandContext context) {
         // /resume 命令路径未恢复目标会话成本（对齐基准 save+reset+restore）
         var sessionCostPersistence = context.Services?.GetService<ISessionCostPersistence>();
         var sessionStats = context.Services?.GetService<ISessionStats>();
@@ -569,14 +569,14 @@ public sealed class ResumeCommand : ChatCommandBase {
     /// <summary>
     /// 保存会话（供其他组件调用）
     /// </summary>
-    public static async Task SaveSessionAsync(string sessionId, List<SessionMessage> messages, IFileSystem fs, CancellationToken cancellationToken = default, IClockService? clock = null) {
+    public static async Task SaveSessionAsync(SessionId sessionId, List<SessionMessage> messages, IFileSystem fs, CancellationToken cancellationToken = default, IClockService? clock = null) {
         var c = clock ?? SystemClockService.Instance;
         if (!fs.DirectoryExists(SessionsPath)) {
             DirectoryHelper.EnsureDirectoryExists(fs, SessionsPath);
         }
 
         var session = new SessionData {
-            Id = sessionId,
+            Id = sessionId.Value,
             ProjectPath = Environment.CurrentDirectory,
             CreatedAt = c.GetUtcNow(),
             Messages = messages

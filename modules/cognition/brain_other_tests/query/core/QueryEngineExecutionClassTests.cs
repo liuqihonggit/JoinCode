@@ -82,12 +82,12 @@ public sealed class QueryEngineExecutionClassTests {
     }
 
     private sealed class RecordingWaker(WakeOutcome outcome = WakeOutcome.StartedTurn) : IAgentWaker {
-        private readonly ConcurrentQueue<(string SessionId, WakeReason Reason, string Text)> _calls = new();
+        private readonly ConcurrentQueue<(SessionId SessionId, WakeReason Reason, string Text)> _calls = new();
         private int _count;
 
-        public IReadOnlyCollection<(string SessionId, WakeReason Reason, string Text)> Calls => _calls;
+        public IReadOnlyCollection<(SessionId SessionId, WakeReason Reason, string Text)> Calls => _calls;
 
-        public Task<WakeOutcome> WakeAsync(string sessionId, WakeReason reason, string text, CancellationToken ct = default) {
+        public Task<WakeOutcome> WakeAsync(SessionId sessionId, WakeReason reason, string text, CancellationToken ct = default) {
             _calls.Enqueue((sessionId, reason, text));
             Interlocked.Increment(ref _count);
             return Task.FromResult(outcome);
@@ -479,7 +479,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
             new PolicyProvider(CustomPolicy(), fakeHost, waker));
-        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = "session-b5" });
+        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = SessionId.From("session-b5") });
         var taskId = Assert.IsType<string>(result.BackgroundTaskId);
 
         gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "final answer" }] });
@@ -488,7 +488,7 @@ public sealed class QueryEngineExecutionClassTests {
             await Task.Delay(20);
 
         var call = Assert.Single(waker.Calls.ToArray());
-        Assert.Equal("session-b5", call.SessionId);
+        Assert.Equal(SessionId.From("session-b5"), call.SessionId);
         Assert.Equal(WakeReason.BackgroundTaskCompleted, call.Reason);
         Assert.Contains(taskId, call.Text, StringComparison.Ordinal);
         Assert.Contains("不是新一次调用", call.Text, StringComparison.Ordinal);
@@ -520,7 +520,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
             new PolicyProvider(CustomPolicy(), fakeHost, waker, queue));
-        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = "session-busy" });
+        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = SessionId.From("session-busy") });
         var taskId = Assert.IsType<string>(result.BackgroundTaskId);
 
         gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "final answer" }] });
@@ -556,11 +556,11 @@ public sealed class QueryEngineExecutionClassTests {
             new PolicyProvider(CustomPolicy(), fakeHost, waker, queue));
 
         var subAgent = new SubAgentContext {
-            AgentId = AgentId.From("sub-7"), Role = AgentRole.Executor, Task = "跑一个长任务", SessionId = "session-parent",
+            AgentId = AgentId.From("sub-7"), Role = AgentRole.Executor, Task = "跑一个长任务", SessionId = SessionId.From("session-parent"),
         };
         ToolResult? pending = null;
         using (subAgent.EnterScope()) {
-            pending = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = "session-parent" });
+            pending = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = SessionId.From("session-parent") });
         }
         Assert.Equal(ToolResultState.Pending, pending.State);
 
@@ -638,7 +638,7 @@ public sealed class QueryEngineExecutionClassTests {
                 It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
                 FakeToolTaskHost.BlockingExecution(ct));
-        var options = new QueryOptions { SessionId = "session-dup" };
+        var options = new QueryOptions { SessionId = SessionId.From("session-dup") };
         var provider = new PolicyProvider(CustomPolicy(), fakeHost);
 
         ToolResult first;
@@ -683,7 +683,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCallWithArgs(
             "long_backend", """{"description":"等 CI PR#42","_retry_max_attempts":5}""")), registry, provider);
-        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = "session-proto" });
+        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = SessionId.From("session-proto") });
 
         Assert.Equal(ToolResultState.Pending, result.State);
         Assert.Contains("历史失败建议：", result.GetFirstText(), StringComparison.Ordinal);
@@ -708,7 +708,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCallWithArgs(
             "long_backend", """{"_foo":"bar"}""")), registry, new PolicyProvider(CustomPolicy(), fakeHost));
-        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = "session-proto" });
+        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = SessionId.From("session-proto") });
 
         Assert.True(result.IsError);
         Assert.Equal(ToolErrorCode.SchemaValidationUnknownField.ToValue(), result.ErrorCode);
@@ -790,13 +790,13 @@ public sealed class QueryEngineExecutionClassTests {
 
         public Task<ToolResult>? TryGetCompletion(TaskId taskId) => _completion;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) => [];
+        public IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null) => [];
 
         public bool TryCancel(TaskId taskId) => false;
 
         public ToolTaskHandle? TryRestart(TaskId taskId) => null;
 
-        public int CancelSession(string sessionId) => 0;
+        public int CancelSession(SessionId sessionId) => 0;
 
         public int CancelByAgent(AgentId agentId) => 0;
     }
@@ -874,7 +874,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         public Task<ToolResult>? TryGetCompletion(TaskId taskId) => _completions.TryGetValue(taskId.Value, out var t) ? t.Task : null;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) =>
+        public IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null) =>
             _snapshots.Where(snapshot => sessionId is null || snapshot.SessionId == sessionId)
                 .Where(snapshot => agentId is null || snapshot.OwnerAgentId == agentId?.Value).ToArray();
 
@@ -885,7 +885,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         public ToolTaskHandle? TryRestart(TaskId taskId) => null;
 
-        public int CancelSession(string sessionId) => 0;
+        public int CancelSession(SessionId sessionId) => 0;
 
         public int CancelByAgent(AgentId agentId) => 0;
 

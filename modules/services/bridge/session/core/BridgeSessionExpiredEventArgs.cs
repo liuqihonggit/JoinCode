@@ -5,7 +5,7 @@ namespace Core.Bridge;
 /// </summary>
 public sealed class BridgeSessionExpiredEventArgs : EventArgs {
     /// <summary>会话标识</summary>
-    public string SessionId { get; }
+    public SessionId SessionId { get; }
     /// <summary>客户端标识</summary>
     public string ClientId { get; }
 
@@ -14,7 +14,7 @@ public sealed class BridgeSessionExpiredEventArgs : EventArgs {
     /// </summary>
     /// <param name="sessionId">会话标识</param>
     /// <param name="clientId">客户端标识</param>
-    public BridgeSessionExpiredEventArgs(string sessionId, string clientId) {
+    public BridgeSessionExpiredEventArgs(SessionId sessionId, string clientId) {
         SessionId = sessionId;
         ClientId = clientId;
     }

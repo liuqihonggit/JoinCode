@@ -92,7 +92,7 @@ public sealed partial class ReactiveCompactService : ServiceEntity, IReactiveCom
         try {
             var droppedMessages = droppedGroups.SelectMany(g => g).ToList();
             await _notebookService.SaveFoldArchiveAsync(
-                "default", droppedMessages, droppedSummary, cancellationToken).ConfigureAwait(false);
+                global::JoinCode.Abstractions.Ids.SessionId.From("default"), droppedMessages, droppedSummary, cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) { throw; } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to save reactive compact archive to notebook, continuing without archive");
         }

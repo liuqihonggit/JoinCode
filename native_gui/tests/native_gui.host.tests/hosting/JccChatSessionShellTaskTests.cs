@@ -102,7 +102,7 @@ public sealed class JccChatSessionShellTaskTests {
             WarningThreshold: TimeSpan.FromMinutes(5),
             KillThreshold: TimeSpan.FromMinutes(20)) {
             InstanceId = instance,
-            SessionId = sessionId,
+            SessionId = sessionId is null ? null : SessionId.From(sessionId),
         };
 
     /// <summary>构造注入了工具生命周期表的会话门面</summary>
@@ -118,7 +118,7 @@ public sealed class JccChatSessionShellTaskTests {
         }
         if (sessionId is not null) {
             var context = new Mock<IChatContextManager>();
-            context.SetupGet(c => c.SessionId).Returns(sessionId);
+            context.SetupGet(c => c.SessionId).Returns(SessionId.From(sessionId));
             services.AddSingleton(context.Object);
         }
         var provider = services.BuildServiceProvider();

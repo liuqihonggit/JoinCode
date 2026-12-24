@@ -20,7 +20,7 @@ public sealed record ToolTimeoutInfo(
     /// 工具所属会话 ID — 由生命周期条目带出，供监控循环（不在子代理作用域内）正确寻址（ADR 0171）
     /// <para>null 表示该条目没有归因信息（历史调用点或单元测试构造），此时消费方回退到作用域兜底。</para>
     /// </summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>
     /// 工具实例唯一键 — 同一命令并发多个实例时区分彼此（ADR 0171）

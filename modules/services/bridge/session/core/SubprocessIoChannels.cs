@@ -15,7 +15,7 @@ internal sealed class SubprocessIoChannels : IAsyncDisposable {
     private readonly Queue<string> _stderrQueue;
     private readonly Queue<string> _activityQueue;
     private readonly ILogger? _logger;
-    private readonly string _sessionId;
+    private readonly SessionId _sessionId;
     private readonly CancellationTokenSource _readCts;
     private Task? _stdoutReadTask;
     private StreamWriter? _transcriptStream;
@@ -44,7 +44,7 @@ internal sealed class SubprocessIoChannels : IAsyncDisposable {
     /// <summary>
     /// 构造 IO 通道 — 订阅 stderr 事件、初始化队列和读取取消令牌
     /// </summary>
-    public SubprocessIoChannels(IInteractiveProcess process, ResilientSubprocess? resilientSubprocess, ILogger? logger, string sessionId) {
+    public SubprocessIoChannels(IInteractiveProcess process, ResilientSubprocess? resilientSubprocess, ILogger? logger, SessionId sessionId) {
         _process = process;
         _resilientSubprocess = resilientSubprocess;
         _logger = logger;

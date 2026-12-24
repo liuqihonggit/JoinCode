@@ -13,7 +13,7 @@ internal sealed record CliAuthorizationAuditEntry {
     public AgentId? AgentId { get; init; }
 
     /// <summary>来源会话。</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>权限模式快照。</summary>
     public string? PermissionMode { get; init; }

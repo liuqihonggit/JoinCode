@@ -89,7 +89,7 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
         }
 
         return BuildSessionMeta(new SessionMetaInput(
-            new SessionBasics(sessionId, creationTimeUtc, durationMinutes, stats.UserMessageCount, stats.AssistantMessageCount),
+            new SessionBasics(global::JoinCode.Abstractions.Ids.SessionId.From(sessionId), creationTimeUtc, durationMinutes, stats.UserMessageCount, stats.AssistantMessageCount),
             new SessionUsage(stats.InputTokens, stats.OutputTokens, stats.UserInterruptions, stats.ToolErrors),
             new SessionToolStats(stats.ToolCounts, stats.Languages, stats.ToolErrorCategories),
             new SessionGitStats(stats.GitCommits, stats.GitPushes, stats.LinesAdded, stats.LinesRemoved, stats.ModifiedFiles),

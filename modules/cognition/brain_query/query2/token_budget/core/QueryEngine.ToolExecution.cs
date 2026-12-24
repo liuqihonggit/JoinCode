@@ -414,19 +414,19 @@ public sealed partial class QueryEngine {
     /// 回合结束不该让"结果没人送"。</para>
     /// </summary>
     private void ScheduleCompletionWake(
-        ToolTaskHandle handle, IToolTaskHost host, string toolName, string? sessionId) {
-        if (string.IsNullOrWhiteSpace(sessionId))
+        ToolTaskHandle handle, IToolTaskHost host, string toolName, SessionId? sessionId) {
+        if (sessionId is not { } sid || sid.IsEmpty)
             return;
         var waker = _serviceProvider?.GetService<IAgentWaker>();
         if (waker is null)
             return;
         // 发起方身份必须在这里取：等任务跑完时，回调线程上的 AsyncLocal 已不一定是当初那个子代理。
         var agentId = SubAgentContext.Current?.AgentId;
-        _ = WakeWhenToolTaskCompletesAsync(handle, host, toolName, sessionId, waker, agentId);
+        _ = WakeWhenToolTaskCompletesAsync(handle, host, toolName, sid, waker, agentId);
     }
 
     private async Task WakeWhenToolTaskCompletesAsync(
-        ToolTaskHandle handle, IToolTaskHost host, string toolName, string sessionId, IAgentWaker waker, AgentId? agentId) {
+        ToolTaskHandle handle, IToolTaskHost host, string toolName, SessionId sessionId, IAgentWaker waker, AgentId? agentId) {
         try {
             var result = await handle.Completion.ConfigureAwait(false);
             var snapshot = host.TryGet(handle.TaskId);
@@ -551,7 +551,7 @@ public sealed partial class QueryEngine {
         // 内容替换 — 由 ContentReplacementMiddleware 通过上下文提供 IContentReplacementService
         // MaybePersistLargeToolResult 是即时持久化（非预算机制），在添加历史时调用
         if (context.ContentReplacementService is not null && !result.IsError && !string.IsNullOrEmpty(toolResultText)) {
-            var sessionId = context.Options?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+            var sessionId = context.Options?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
             var replacement = await context.ContentReplacementService.MaybePersistLargeToolResult(
                 toolCall.ToolName, toolCall.ToolCallId ?? string.Empty, toolResultText, sessionId).ConfigureAwait(false);
             if (replacement is not null)

@@ -38,7 +38,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         string toolName,
         string toolUseId,
         string content,
-        string sessionId) {
+        SessionId sessionId) {
         // 对齐 TS isToolResultContentEmpty — 空结果替换为标记文本
         // inc-4586: 空 tool_result 在 prompt 尾部会导致某些模型发出停止序列
         if (string.IsNullOrWhiteSpace(content)) {
@@ -94,7 +94,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
     public async Task<JoinCode.Abstractions.Brain.Context.ContentReplacementOutcome> ApplyToolResultBudgetAsync(
         IReadOnlyList<ApiMessage> messages,
         ContentReplacementState state,
-        string sessionId,
+        SessionId sessionId,
         HashSet<string>? neverPersistTools = null,
         CancellationToken cancellationToken = default) {
         neverPersistTools ??= [];
@@ -142,7 +142,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
     }
 
     private async Task<(bool Success, string ToolCallId, string? Replacement)> PersistCandidateAsync(
-        (string ToolCallId, string Content) c, string sessionId,
+        (string ToolCallId, string Content) c, SessionId sessionId,
         ContentReplacementState state, Dictionary<string, string> replacementMap, CancellationToken cancellationToken) {
         try {
             var persisted = await _fileService.PersistToolResultAsync(sessionId, c.ToolCallId, c.Content, cancellationToken).ConfigureAwait(false);

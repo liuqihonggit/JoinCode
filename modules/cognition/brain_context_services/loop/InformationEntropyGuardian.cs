@@ -21,7 +21,7 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
     private readonly IReadOnlyList<ILoopDetectionLayer> _textLoopChain;
     private readonly IReadOnlyList<ILoopDetectionLayer> _toolCallChain;
 
-    private string _sessionId = "";
+    private global::JoinCode.Abstractions.Ids.SessionId _sessionId = global::JoinCode.Abstractions.Ids.SessionId.Empty;
     private int _conversationTurn;
     private int _toolCallCount;
     private int _lastSbCheckLength;
@@ -107,7 +107,7 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
     /// <summary>
     /// 设置当前会话上下文 — 供 QueryLoopMiddleware 在每轮开始时调用
     /// </summary>
-    public void SetContext(string sessionId, int conversationTurn, int toolCallCount) {
+    public void SetContext(SessionId sessionId, int conversationTurn, int toolCallCount) {
         _sessionId = sessionId;
         _conversationTurn = conversationTurn;
         _toolCallCount = toolCallCount;

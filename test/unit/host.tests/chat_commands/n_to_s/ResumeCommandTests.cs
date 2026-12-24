@@ -175,13 +175,13 @@ public sealed class ResumeCommandTests {
             .Setup(t => t.ListTranscriptsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([
                 new TranscriptSummary {
-                    SessionId = "s1",
+                    SessionId = SessionId.From("s1"),
                     LastModifiedAt = now.AddMinutes(-5),
                     MessageCount = 12,
                 },
             ]);
-        transcript.Setup(t => t.GetCustomTitleAsync("s1", It.IsAny<CancellationToken>())).ReturnsAsync("修登录跳转");
-        transcript.Setup(t => t.GetSessionInfoAsync("s1", It.IsAny<CancellationToken>())).ReturnsAsync(new SessionInfo {
+        transcript.Setup(t => t.GetCustomTitleAsync(SessionId.From("s1"), It.IsAny<CancellationToken>())).ReturnsAsync("修登录跳转");
+        transcript.Setup(t => t.GetSessionInfoAsync(SessionId.From("s1"), It.IsAny<CancellationToken>())).ReturnsAsync(new SessionInfo {
             Id = "s1",
             ProjectPath = Environment.CurrentDirectory,
             BranchName = "main",
@@ -193,7 +193,7 @@ public sealed class ResumeCommandTests {
         SessionPickerRequest? captured = null;
         var context = new ChatCommandContext {
             Arguments = string.Empty,
-            SessionId = "current-session",
+            SessionId = SessionId.From("current-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(
                 new CommandServices {
@@ -218,7 +218,7 @@ public sealed class ResumeCommandTests {
         }
 
         captured.Entries.Should().HaveCount(1);
-        captured.Entries[0].SessionId.Should().Be("s1");
+        captured.Entries[0].SessionId.Should().Be(SessionId.From("s1"));
         captured.Entries[0].Preview.Should().Be("修登录跳转");
         captured.Entries[0].Metadata.Should().Contain("main").And.Contain("12 条消息");
     }

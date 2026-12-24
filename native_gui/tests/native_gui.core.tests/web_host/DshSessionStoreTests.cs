@@ -35,12 +35,12 @@ public sealed class DshSessionStoreTests {
     [Fact]
     public async Task List_ProjectsEngineSession_IntoDshShape() {
         var (store, transcripts) = CreateStore();
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry {
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry {
             Role = "user",
             Content = "写个斐波那契",
             Timestamp = new DateTime(2026, 10, 19, 12, 0, 0, DateTimeKind.Utc),
         });
-        await transcripts.SaveSessionInfoAsync("s1", new SessionInfo {
+        await transcripts.SaveSessionInfoAsync(SessionId.From("s1"), new SessionInfo {
             Id = "s1",
             ProjectPath = @"C:\demo\proj-a",
             Vendor = "deepseek",
@@ -74,7 +74,7 @@ public sealed class DshSessionStoreTests {
     [Fact]
     public async Task Rename_WritesCustomTitle_VisibleInList() {
         var (store, transcripts) = CreateStore();
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "user", Content = "hi" });
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "user", Content = "hi" });
 
         var renamed = await store.RenameAsync("s1", "斐波那契任务", CancellationToken.None);
 
@@ -95,7 +95,7 @@ public sealed class DshSessionStoreTests {
     public async Task Dispatcher_SessionList_ReturnsEngineItems() {
         var fs = new InMemoryFileSystem();
         await using var transcripts = new State.TranscriptService(fs, SessionsDir);
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "user", Content = "hi" });
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "user", Content = "hi" });
         var services = new DshHostServices(fs, "/test/dsh-workspaces.json");
         services.Sessions.AttachTranscripts(transcripts);
         var dispatcher = new DshRpcDispatcher(services);
@@ -113,7 +113,7 @@ public sealed class DshSessionStoreTests {
     public async Task Dispatcher_SessionRename_ValidatesAndGuides() {
         var fs = new InMemoryFileSystem();
         await using var transcripts = new State.TranscriptService(fs, SessionsDir);
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "user", Content = "hi" });
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "user", Content = "hi" });
         var services = new DshHostServices(fs, "/test/dsh-workspaces.json");
         services.Sessions.AttachTranscripts(transcripts);
         var dispatcher = new DshRpcDispatcher(services);
@@ -139,7 +139,7 @@ public sealed class DshSessionStoreTests {
     public async Task Journal_SurvivesRestart_AndPageEndsAtRequestedCursor() {
         var fs = new InMemoryFileSystem();
         await using var transcripts = new State.TranscriptService(fs, SessionsDir);
-        await transcripts.EnsureSessionAsync("s1", new SessionInfo { Id = "s1", ProjectPath = "/ws" });
+        await transcripts.EnsureSessionAsync(SessionId.From("s1"), new SessionInfo { Id = "s1", ProjectPath = "/ws" });
         var first = new DshHostServices(fs, "/test/dsh-workspaces.json", "/test/dsh_journal");
         first.Sessions.AttachTranscripts(transcripts);
 
@@ -170,7 +170,7 @@ public sealed class DshSessionStoreTests {
     public async Task Dispatcher_MessageFeedbackList_ReturnsEmptySuccess() {
         var fs = new InMemoryFileSystem();
         await using var transcripts = new State.TranscriptService(fs, SessionsDir);
-        await transcripts.EnsureSessionAsync("s1", new SessionInfo { Id = "s1", ProjectPath = "/ws" });
+        await transcripts.EnsureSessionAsync(SessionId.From("s1"), new SessionInfo { Id = "s1", ProjectPath = "/ws" });
         var services = new DshHostServices(fs, "/test/dsh-workspaces.json");
         services.Sessions.AttachTranscripts(transcripts);
         var dispatcher = new DshRpcDispatcher(services);
@@ -187,10 +187,10 @@ public sealed class DshSessionStoreTests {
     public async Task Dispatcher_SessionPage_ReturnsOlderRecords() {
         var fs = new InMemoryFileSystem();
         await using var transcripts = new State.TranscriptService(fs, SessionsDir);
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "user", Content = "第一条" });
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "assistant", Content = "第一答" });
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "user", Content = "第二条" });
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "assistant", Content = "第二答" });
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "user", Content = "第一条" });
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "assistant", Content = "第一答" });
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "user", Content = "第二条" });
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "assistant", Content = "第二答" });
         var services = new DshHostServices(fs, "/test/dsh-workspaces.json");
         services.Sessions.AttachTranscripts(transcripts);
         var dispatcher = new DshRpcDispatcher(services);
@@ -243,7 +243,7 @@ public sealed class DshSessionStoreTests {
     [Fact]
     public async Task Projections_BlankSession_ReportedBlank() {
         var (store, transcripts) = CreateStore();
-        await transcripts.EnsureSessionAsync("fresh", new SessionInfo {
+        await transcripts.EnsureSessionAsync(SessionId.From("fresh"), new SessionInfo {
             Id = "fresh",
             ProjectPath = @"C:\demo\fresh",
             Vendor = "deepseek",
@@ -270,8 +270,8 @@ public sealed class DshSessionStoreTests {
 
         created.SessionId.Should().NotBeNullOrWhiteSpace();
         created.AgentPreset.Should().Be("standard");
-        (await transcripts.TranscriptExistsAsync(created.SessionId)).Should().BeTrue();
-        var info = await transcripts.GetSessionInfoAsync(created.SessionId)
+        (await transcripts.TranscriptExistsAsync(SessionId.From(created.SessionId))).Should().BeTrue();
+        var info = await transcripts.GetSessionInfoAsync(SessionId.From(created.SessionId))
             ?? throw new InvalidOperationException("CreateAsync 未写出 meta.json");
         info.ProjectPath.Should().Be(@"C:\demo\proj-b");
         info.Vendor.Should().Be("deepseek");
@@ -286,13 +286,13 @@ public sealed class DshSessionStoreTests {
     [Fact]
     public async Task Create_WithRequestedSessionId_KeepsExistingTranscript() {
         var (store, transcripts) = CreateStore();
-        await transcripts.AppendEntryAsync("kept", new TranscriptEntry { Role = "user", Content = "已有内容" });
+        await transcripts.AppendEntryAsync(SessionId.From("kept"), new TranscriptEntry { Role = "user", Content = "已有内容" });
 
         var created = await store.CreateAsync("kept", @"C:\demo\proj-c", "deepseek", "deepseek-chat", CancellationToken.None)
             ?? throw new InvalidOperationException("CreateAsync 未返回会话");
 
         created.SessionId.Should().Be("kept");
-        var entries = await transcripts.LoadTranscriptAsync("kept");
+        var entries = await transcripts.LoadTranscriptAsync(SessionId.From("kept"));
         entries.Should().ContainSingle();
         var items = await store.ListAsync(50, CancellationToken.None);
         items.Should().ContainSingle();
@@ -314,7 +314,7 @@ public sealed class DshSessionStoreTests {
     [Fact]
     public async Task Snapshot_BlankSession_OpensEmptyJournalWithProjections() {
         var (store, transcripts) = CreateStore();
-        await transcripts.EnsureSessionAsync("blank-1", new SessionInfo {
+        await transcripts.EnsureSessionAsync(SessionId.From("blank-1"), new SessionInfo {
             Id = "blank-1",
             ProjectPath = @"C:\demo\proj-e",
             CreatedAt = new DateTime(2026, 10, 19, 12, 0, 0, DateTimeKind.Utc),
@@ -342,9 +342,9 @@ public sealed class DshSessionStoreTests {
     public async Task Snapshot_WithMessages_ReportsSeqAndTitle() {
         var (store, transcripts) = CreateStore();
         var promptAt = new DateTime(2026, 5, 6, 7, 8, 9, DateTimeKind.Utc);
-        await transcripts.AppendEntryAsync("s2", new TranscriptEntry { Role = "user", Content = "hi", Timestamp = promptAt });
-        await transcripts.AppendEntryAsync("s2", new TranscriptEntry { Role = "assistant", Content = "yo", Timestamp = promptAt.AddSeconds(2) });
-        await transcripts.SaveCustomTitleAsync("s2", "聊两句");
+        await transcripts.AppendEntryAsync(SessionId.From("s2"), new TranscriptEntry { Role = "user", Content = "hi", Timestamp = promptAt });
+        await transcripts.AppendEntryAsync(SessionId.From("s2"), new TranscriptEntry { Role = "assistant", Content = "yo", Timestamp = promptAt.AddSeconds(2) });
+        await transcripts.SaveCustomTitleAsync(SessionId.From("s2"), "聊两句");
 
         var snapshot = await store.SnapshotAsync("s2", CancellationToken.None)
             ?? throw new InvalidOperationException("SnapshotAsync 未返回快照");
@@ -365,7 +365,7 @@ public sealed class DshSessionStoreTests {
     public async Task List_WithUserMessage_ReportsLastPromptAt() {
         var (store, transcripts) = CreateStore();
         var promptAt = new DateTime(2026, 5, 6, 7, 8, 9, DateTimeKind.Utc);
-        await transcripts.AppendEntryAsync("s3", new TranscriptEntry { Role = "user", Content = "hi", Timestamp = promptAt });
+        await transcripts.AppendEntryAsync(SessionId.From("s3"), new TranscriptEntry { Role = "user", Content = "hi", Timestamp = promptAt });
 
         var items = await store.ListAsync(10, CancellationToken.None);
 
@@ -405,8 +405,8 @@ public sealed class DshSessionStoreTests {
         var sessionId = result.Value.GetValueOrDefault().GetProperty("sessionId").GetString()
             ?? throw new InvalidOperationException("session/create 未返回 sessionId");
         sessionId.Should().NotBeNullOrWhiteSpace();
-        (await transcripts.TranscriptExistsAsync(sessionId)).Should().BeTrue();
-        var info = await transcripts.GetSessionInfoAsync(sessionId)
+        (await transcripts.TranscriptExistsAsync(SessionId.From(sessionId))).Should().BeTrue();
+        var info = await transcripts.GetSessionInfoAsync(SessionId.From(sessionId))
             ?? throw new InvalidOperationException("session/create 未写出 meta.json");
         info.ProjectPath.Should().Be(@"C:\demo\proj-d");
     }
@@ -415,7 +415,7 @@ public sealed class DshSessionStoreTests {
     public async Task Dispatcher_SessionProjections_ReturnsValuesOrNull() {
         var fs = new InMemoryFileSystem();
         await using var transcripts = new State.TranscriptService(fs, SessionsDir);
-        await transcripts.EnsureSessionAsync("blank-1", new SessionInfo { Id = "blank-1", ProjectPath = @"C:\demo\p" });
+        await transcripts.EnsureSessionAsync(SessionId.From("blank-1"), new SessionInfo { Id = "blank-1", ProjectPath = @"C:\demo\p" });
         var services = new DshHostServices(fs, "/test/dsh-workspaces.json");
         services.Sessions.AttachTranscripts(transcripts);
         var dispatcher = new DshRpcDispatcher(services);
@@ -447,7 +447,7 @@ public sealed class DshSessionStoreTests {
         result.Ok.Should().BeTrue(result.Error?.Message);
         var sessionId = result.Value.GetValueOrDefault().GetProperty("sessionId").GetString()
             ?? throw new InvalidOperationException("session/create 未返回 sessionId");
-        var info = await transcripts.GetSessionInfoAsync(sessionId)
+        var info = await transcripts.GetSessionInfoAsync(SessionId.From(sessionId))
             ?? throw new InvalidOperationException("session/create 未写出 meta.json");
         info.ProjectPath.Should().Be(wsPath);
         var reloaded = await services.Workspaces.FindAsync(workspace.WorkspaceId)

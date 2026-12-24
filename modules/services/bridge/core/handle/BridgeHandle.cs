@@ -23,7 +23,7 @@ public static class BridgeHandle {
         // 对齐 TS 端: setReplBridgeHandle 中调用 updateSessionBridgeId
         // 发布（或清除）bridge session ID 到 PID 文件，以便本地 peer 去重
         var compatId = handle is not null
-            ? SessionIdCompat.ToCompatSessionId(handle.SessionId)
+            ? SessionIdCompat.ToCompatSessionId(handle.SessionId.Value)
             : null;
         _ = _sessionService?.UpdateBridgeSessionIdAsync(compatId);
     }
@@ -41,6 +41,6 @@ public static class BridgeHandle {
         var handle = _handle;
         if (handle is null) return null;
 
-        return SessionIdCompat.ToCompatSessionId(handle.SessionId);
+        return SessionIdCompat.ToCompatSessionId(handle.SessionId.Value);
     }
 }

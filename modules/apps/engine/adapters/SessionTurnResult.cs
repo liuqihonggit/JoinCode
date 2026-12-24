@@ -78,13 +78,13 @@ public sealed class SessionStartHookState : ISessionStartHookState {
     /// <summary>取得本代 SessionStart 的执行权 — 同代只成功一次；sessionId 变化即换代，重置后允许再跑。</summary>
     /// <param name="sessionId">本回合所属会话代次。</param>
     /// <returns>true 表示调用方获得执行权（先置位，失败/取消不重试）。</returns>
-    public bool TryBegin(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public bool TryBegin(SessionId sessionId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
 
-        if (!string.Equals(Volatile.Read(ref _sessionId), sessionId, StringComparison.Ordinal)) {
+        if (!string.Equals(Volatile.Read(ref _sessionId), sessionId.Value, StringComparison.Ordinal)) {
             // 换代：新代尚未跑过。旧代迟到的回合也会走到这里补跑一次 —— 代价是偶发多一次
             // SessionStart，远小于「新代完全不跑」的代价。
-            Interlocked.Exchange(ref _sessionId, sessionId);
+            Interlocked.Exchange(ref _sessionId, sessionId.Value);
             Interlocked.Exchange(ref _ran, 0);
         }
 
@@ -94,9 +94,9 @@ public sealed class SessionStartHookState : ISessionStartHookState {
     /// <summary>标记该代已跑过 —— /clear 等显式执行过 SessionStart 的入口调用，
     /// 避免新代首个查询再跑一次 startup 版（hook 输出会被重复注入上下文）。</summary>
     /// <param name="sessionId">已跑过 hook 的会话代次。</param>
-    public void MarkRan(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
-        Interlocked.Exchange(ref _sessionId, sessionId);
+    public void MarkRan(SessionId sessionId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
+        Interlocked.Exchange(ref _sessionId, sessionId.Value);
         Interlocked.Exchange(ref _ran, 1);
     }
 }

@@ -72,7 +72,7 @@ public static class BridgeInboundAttachments {
 
     public static async Task<string> ResolveInboundAttachmentsAsync(
         List<BridgeInboundAttachment> attachments,
-        string sessionId,
+        SessionId sessionId,
         HttpClient httpClient,
         IFileSystem fs,
         IBatchDownloader batchDownloader,
@@ -81,7 +81,7 @@ public static class BridgeInboundAttachments {
 
         var uploadDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            AppDataConstants.AppDataFolder, "uploads", sessionId);
+            AppDataConstants.AppDataFolder, "uploads", sessionId.Value);
 
         fs.CreateDirectory(uploadDir);
 
@@ -124,7 +124,7 @@ public static class BridgeInboundAttachments {
     public static async Task<string> ResolveAndPrependAsync(
         JsonElement msg,
         string content,
-        string sessionId,
+        SessionId sessionId,
         HttpClient httpClient,
         IFileSystem fs,
         IBatchDownloader batchDownloader,

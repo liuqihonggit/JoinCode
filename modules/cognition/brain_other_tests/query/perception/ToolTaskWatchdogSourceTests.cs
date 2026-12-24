@@ -65,7 +65,7 @@ public sealed class ToolTaskWatchdogSourceTests {
             },
         };
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([snapshot]);
         var actuator = new Mock<ISystemActuatorRegistry>();
         actuator.Setup(a => a.GetTaskAsync(TaskId.From("shell-1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SystemActuatorBackgroundTaskInfo {
@@ -99,7 +99,7 @@ public sealed class ToolTaskWatchdogSourceTests {
         networkProbe.Setup(p => p.TryGetSnapshot())
             .Returns(new NetworkReconnectEvidence(3, 1, 2, 0, 1, now));
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot(TimeSpan.FromMinutes(10))]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([Snapshot(TimeSpan.FromMinutes(10))]);
         var source = new ToolTaskWatchdogSource(
             host.Object, Suspect, Escalate, () => now, lockProbe: lockProbe.Object, networkProbe: networkProbe.Object);
 
@@ -116,7 +116,7 @@ public sealed class ToolTaskWatchdogSourceTests {
         var now = DateTimeOffset.UtcNow;
         var snapshot = Snapshot(TimeSpan.FromHours(2));
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([snapshot]);
         var mailbox = new Mock<IAgentNotificationQueue>();
         var source = new ToolTaskWatchdogSource(
             host.Object, Suspect, Escalate, () => now, mailbox: mailbox.Object);
@@ -134,7 +134,7 @@ public sealed class ToolTaskWatchdogSourceTests {
         var now = DateTimeOffset.UtcNow;
         var running = Snapshot(TimeSpan.FromHours(2));
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([running]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([running]);
         var mailbox = new Mock<IAgentNotificationQueue>();
         string? notice = null;
         mailbox.Setup(m => m.EnqueueNotice(
@@ -156,7 +156,7 @@ public sealed class ToolTaskWatchdogSourceTests {
         confirmed.State.Should().Be(ToolTaskEscalationState.Confirmed);
         confirmed.ConfirmedAction.Should().Be("cancel");
 
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([running with { Status = ToolTaskStatus.Cancelled }]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([running with { Status = ToolTaskStatus.Cancelled }]);
         await source.CollectAsync();
 
         source.TryGetTicket(TaskId.From("tooltask-slow")).Should().BeNull();
@@ -166,10 +166,10 @@ public sealed class ToolTaskWatchdogSourceTests {
     public async Task Collect_EscalatedReadOnlyTask_AutoRestartsWithExecutor() {
         var now = DateTimeOffset.UtcNow;
         var snapshot = new ToolTaskSnapshot(
-            TaskId.From("tooltask-slow"), "read_file", "file", "session",
+            TaskId.From("tooltask-slow"), "read_file", "file", SessionId.From("session"),
             now - TimeSpan.FromHours(2), ToolTaskStatus.Running, TimeSpan.FromHours(2), null, null);
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([snapshot]);
         host.Setup(h => h.TryRestart(TaskId.From("tooltask-slow")))
             .Returns(new ToolTaskHandle(TaskId.From("tooltask-new"), Task.FromResult(new ToolResult())));
         ToolTaskHandle? restartedSeen = null;
@@ -192,7 +192,7 @@ public sealed class ToolTaskWatchdogSourceTests {
     public async Task Collect_EscalatedWriteTask_NeverAutoRestarts() {
         var now = DateTimeOffset.UtcNow;
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot(TimeSpan.FromHours(2))]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([Snapshot(TimeSpan.FromHours(2))]);
         var executor = new ToolTaskRecoveryExecutor(host.Object, 2);
         var source = new ToolTaskWatchdogSource(
             host.Object, Suspect, Escalate, () => now, recovery: executor);
@@ -216,7 +216,7 @@ public sealed class ToolTaskWatchdogSourceTests {
             },
         };
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([snapshot]);
         var source = new ToolTaskWatchdogSource(host.Object, Suspect, Escalate, () => now);
 
         var result = await source.CollectAsync();
@@ -230,7 +230,7 @@ public sealed class ToolTaskWatchdogSourceTests {
     [Fact]
     public async Task Collect_SuspectThenEscalate_UsesDistinctEventIds() {
         var host = new Mock<IToolTaskHost>();
-        host.SetupSequence(h => h.List(It.IsAny<string?>()))
+        host.SetupSequence(h => h.List(It.IsAny<SessionId?>()))
             .Returns([Snapshot(TimeSpan.FromMinutes(6))])
             .Returns([Snapshot(TimeSpan.FromHours(1.2))]);
         var source = new ToolTaskWatchdogSource(host.Object, Suspect, Escalate);
@@ -260,11 +260,11 @@ public sealed class ToolTaskWatchdogSourceTests {
 
     private static ToolTaskWatchdogSource CreateSource(ToolTaskSnapshot snapshot) {
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([snapshot]);
         return new ToolTaskWatchdogSource(host.Object, Suspect, Escalate);
     }
 
     private static ToolTaskSnapshot Snapshot(TimeSpan elapsed, ToolTaskStatus status = ToolTaskStatus.Running) =>
-        new(TaskId.From("tooltask-slow"), "write", "file", "session",
+        new(TaskId.From("tooltask-slow"), "write", "file", SessionId.From("session"),
             DateTimeOffset.UtcNow - elapsed, status, elapsed, null, null);
 }

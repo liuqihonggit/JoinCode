@@ -88,7 +88,7 @@ internal sealed class PerceptionDaemonHttpServer : IAsyncDisposable {
         if (IsMethodPath(method, "GET", path, PerceptionDaemonRoutes.Snapshot)) {
             var sessionId = request.QueryString["session_id"];
             var since = ParseLong(request.QueryString["since"]);
-            var snapshot = await _host.InvokeAsync(() => _host.BuildSnapshot(sessionId, since), cancellationToken).ConfigureAwait(false);
+            var snapshot = await _host.InvokeAsync(() => _host.BuildSnapshot(SessionId.From(sessionId), since), cancellationToken).ConfigureAwait(false);
             await WriteJsonAsync(context, 200, snapshot, cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -100,7 +100,7 @@ internal sealed class PerceptionDaemonHttpServer : IAsyncDisposable {
 
         if (IsMethodPath(method, "GET", path, PerceptionDaemonRoutes.Watches)) {
             var sessionId = request.QueryString["session_id"];
-            var list = await _host.InvokeAsync(() => _host.ListWatches(sessionId), cancellationToken).ConfigureAwait(false);
+            var list = await _host.InvokeAsync(() => _host.ListWatches(SessionId.From(sessionId)), cancellationToken).ConfigureAwait(false);
             await WriteJsonAsync(context, 200, list, cancellationToken).ConfigureAwait(false);
             return;
         }

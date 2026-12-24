@@ -22,7 +22,7 @@ internal sealed class ResponseAccumulator {
 /// <summary>SDK 会话信息 — system/init 消息所需的一次性会话描述。</summary>
 internal sealed class SdkSessionInfo {
     /// <summary>会话 ID（恢复会话时更新）。</summary>
-    public string? SessionId { get; set; }
+    public SessionId? SessionId { get; set; }
 
     /// <summary>system/init 是否已发送。</summary>
     public bool SystemInitSent { get; set; }

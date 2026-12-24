@@ -48,10 +48,10 @@ public sealed class DisposeShellTasksMiddlewareTests {
             throw new NotSupportedException();
         public ToolTaskSnapshot? TryGet(TaskId taskId) => null;
         public Task<ToolResult>? TryGetCompletion(TaskId taskId) => null;
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) => [];
+        public IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null) => [];
         public bool TryCancel(TaskId taskId) => false;
         public ToolTaskHandle? TryRestart(TaskId taskId) => null;
-        public int CancelSession(string sessionId) => 0;
+        public int CancelSession(SessionId sessionId) => 0;
 
         public int CancelByAgent(AgentId agentId) {
             LastCancelledAgent = agentId.Value;

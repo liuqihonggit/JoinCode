@@ -9,7 +9,7 @@ public static class BridgeMessaging {
     /// 构造结果成功消息 — 对齐 TS 端 makeResultMessage
     /// 使用 StringBuilder 避免 JSON 注入，AOT 合规
     /// </summary>
-    public static string MakeResultMessage(string sessionId) {
+    public static string MakeResultMessage(SessionId sessionId) {
         var msg = new BridgeResultMessageDto {
             SessionId = sessionId,
             Uuid = Guid.NewGuid().ToString("D"),
@@ -198,7 +198,7 @@ public static class BridgeMessaging {
     private static async Task HandleInitializeAsync(
         IReplBridgeTransport transport,
         string requestId,
-        string sessionId,
+        SessionId sessionId,
         CancellationToken ct) {
         var json = new StringBuilder()
             .Append("{\"type\":\"control_response\",\"request_id\":\"").Append(requestId)
@@ -219,7 +219,7 @@ public static class BridgeMessaging {
     private static async Task SendControlResponseAsync(
         IReplBridgeTransport transport,
         string requestId,
-        string sessionId,
+        SessionId sessionId,
         bool success,
         string? error = null,
         CancellationToken ct = default) {
@@ -349,7 +349,7 @@ public static class BridgeMessaging {
     /// 向 JSON 消息注入 session_id 字段 — 对齐 TS 端 sdkMsg => ({ ...sdkMsg, session_id })
     /// 如果消息已包含 session_id 则不覆盖
     /// </summary>
-    public static string InjectSessionId(string json, string sessionId) {
+    public static string InjectSessionId(string json, SessionId sessionId) {
         try {
             using var doc = JsonDocument.Parse(json);
             // 如果已有 session_id，不覆盖

@@ -45,13 +45,13 @@ public enum WakeOutcome {
 public interface IAgentWakeTarget {
     /// <summary>该会话当前是否有轮次在跑</summary>
     /// <param name="sessionId">会话 ID</param>
-    bool IsTurnRunning(string sessionId);
+    bool IsTurnRunning(SessionId sessionId);
 
     /// <summary>空闲时开一轮，把文本作为该轮输入</summary>
     /// <param name="sessionId">会话 ID</param>
     /// <param name="text">作为该轮输入的文本</param>
     /// <returns>受理返回 true；宿主拒绝或不可用返回 false</returns>
-    bool TryStartTurn(string sessionId, string text);
+    bool TryStartTurn(SessionId sessionId, string text);
 }
 
 /// <summary>
@@ -61,15 +61,15 @@ public interface IAgentWakeTargetRegistry {
     /// <summary>登记会话的唤醒目标（同会话后登记者覆盖前者）</summary>
     /// <param name="sessionId">会话 ID</param>
     /// <param name="target">宿主侧的唤醒目标</param>
-    void Register(string sessionId, IAgentWakeTarget target);
+    void Register(SessionId sessionId, IAgentWakeTarget target);
 
     /// <summary>注销会话的唤醒目标</summary>
     /// <param name="sessionId">会话 ID</param>
-    void Unregister(string sessionId);
+    void Unregister(SessionId sessionId);
 
     /// <summary>该会话是否已登记唤醒目标</summary>
     /// <param name="sessionId">会话 ID</param>
-    bool HasTarget(string sessionId);
+    bool HasTarget(SessionId sessionId);
 }
 
 /// <summary>
@@ -85,7 +85,7 @@ public interface IAgentWaker {
     /// <param name="reason">事件类别（用于冷却分档）</param>
     /// <param name="text">注入该轮的文本</param>
     /// <param name="ct">取消令牌</param>
-    Task<WakeOutcome> WakeAsync(string sessionId, WakeReason reason, string text, CancellationToken ct = default);
+    Task<WakeOutcome> WakeAsync(SessionId sessionId, WakeReason reason, string text, CancellationToken ct = default);
 
     /// <summary>投递计数快照 — posted/started/running-noop/throttled/no-target/rejected</summary>
     AgentWakeStats GetStats();

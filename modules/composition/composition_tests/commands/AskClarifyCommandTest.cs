@@ -37,7 +37,7 @@ public sealed class AskClarifyCommandTest {
         };
         var context = new ChatCommandContext {
             Arguments = arguments,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
         };
@@ -99,7 +99,7 @@ public sealed class AskClarifyCommandTest {
         };
         var context = new ChatCommandContext {
             Arguments = "需求",
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
         };
@@ -125,7 +125,7 @@ public sealed class AskClarifyCommandTest {
         };
         var context = new ChatCommandContext {
             Arguments = "做一个 todo 应用",
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
         };

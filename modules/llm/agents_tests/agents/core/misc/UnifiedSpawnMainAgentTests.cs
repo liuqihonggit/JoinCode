@@ -92,7 +92,7 @@ public sealed class UnifiedSpawnMainAgentTests {
         var ctx = CreateMainAgentContext();
         await mw.InvokeAsync(ctx, NoopNext, default);
 
-        transcriptService.Verify(x => x.AppendEntryAsync(It.IsAny<string>(), It.IsAny<AgentId>(), It.IsAny<TranscriptEntry>(), It.IsAny<CancellationToken>()), Times.Never);
+        transcriptService.Verify(x => x.AppendEntryAsync(It.IsAny<SessionId>(), It.IsAny<AgentId>(), It.IsAny<TranscriptEntry>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class UnifiedSpawnMainAgentTests {
         var ctx = CreateMainAgentContext();
         await mw.InvokeAsync(ctx, NoopNext, default);
 
-        messageBroker.Verify(x => x.RegisterAgent(It.IsAny<AgentId>(), It.IsAny<string?>()), Times.Never);
+        messageBroker.Verify(x => x.RegisterAgent(It.IsAny<AgentId>(), It.IsAny<SessionId?>()), Times.Never);
         Assert.False(ctx.MessageRegistered);
     }
 

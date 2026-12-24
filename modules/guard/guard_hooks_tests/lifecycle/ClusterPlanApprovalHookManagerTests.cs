@@ -61,9 +61,9 @@ public class ClusterPlanApprovalHookManagerTests {
                 HookEvent.ClusterPlanApproval,
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<string?>(),
-                It.IsAny<string?>(),
+                It.IsAny<SessionId?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns((HookEvent _, Dictionary<string, JsonElement> payload, string? _, string? _, CancellationToken _) => {
+            .Returns((HookEvent _, Dictionary<string, JsonElement> payload, string? _, SessionId? _, CancellationToken _) => {
                 capturedPayload = payload;
                 return AsyncEnumerable.Empty<HookResult>();
             });
@@ -82,7 +82,7 @@ public class ClusterPlanApprovalHookManagerTests {
         var plan = CreatePlan();
         plan.ValidationResult = ClusterPlanValidationResult.Valid([]);
         var context = new ClusterPlanApprovalHookContext {
-            SessionId = "session-001",
+            SessionId = SessionId.From("session-001"),
             Objective = "test",
             Plan = plan
         };
@@ -92,9 +92,9 @@ public class ClusterPlanApprovalHookManagerTests {
                 HookEvent.ClusterPlanApproval,
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<string?>(),
-                It.IsAny<string?>(),
+                It.IsAny<SessionId?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns((HookEvent _, Dictionary<string, JsonElement> payload, string? _, string? _, CancellationToken _) => {
+            .Returns((HookEvent _, Dictionary<string, JsonElement> payload, string? _, SessionId? _, CancellationToken _) => {
                 capturedPayload = payload;
                 return AsyncEnumerable.Empty<HookResult>();
             });
@@ -114,7 +114,7 @@ public class ClusterPlanApprovalHookManagerTests {
 
     private static ClusterPlanApprovalHookContext CreateContext() {
         return new ClusterPlanApprovalHookContext {
-            SessionId = "session-001",
+            SessionId = SessionId.From("session-001"),
             Objective = "test objective",
             Plan = CreatePlan()
         };
@@ -136,7 +136,7 @@ public class ClusterPlanApprovalHookManagerTests {
                 HookEvent.ClusterPlanApproval,
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<string?>(),
-                It.IsAny<string?>(),
+                It.IsAny<SessionId?>(),
                 It.IsAny<CancellationToken>()))
             .Returns(ToAsyncEnumerable(results));
     }

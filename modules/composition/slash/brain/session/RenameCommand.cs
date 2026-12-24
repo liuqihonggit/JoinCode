@@ -37,7 +37,7 @@ public sealed class RenameCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        if (string.IsNullOrWhiteSpace(context.SessionId)) {
+        if (context.SessionId.IsEmpty) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}当前无活跃会话，无法重命名；请先开始对话或运行 /resume 恢复会话{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
@@ -49,7 +49,7 @@ public sealed class RenameCommand : ChatCommandBase {
                 var oldTitle = await transcriptService.GetCustomTitleAsync(context.SessionId, context.CancellationToken).ConfigureAwait(false);
                 await transcriptService.SaveCustomTitleAsync(context.SessionId, newName, context.CancellationToken).ConfigureAwait(false);
 
-                var fromTitle = string.IsNullOrEmpty(oldTitle) ? context.SessionId : oldTitle;
+                var fromTitle = string.IsNullOrEmpty(oldTitle) ? context.SessionId.Value : oldTitle;
                 TerminalHelper.WriteLine($"{TerminalColors.Success}会话已重命名: {fromTitle} → {newName}{AnsiStyleEnumConstants.Reset}");
             } else {
                 // 回退: 无 TranscriptService 时使用直接文件操作（旧模式）
@@ -81,11 +81,11 @@ public sealed class RenameCommand : ChatCommandBase {
         var json = await fs.ReadAllTextAsync(sessionFile, context.CancellationToken).ConfigureAwait(false);
         var session = RelaxedJsonSerializer.Deserialize(json, CliJsonContext.Default.SessionData);
 
-        var oldName = session?.Id ?? context.SessionId;
+        var oldName = session?.Id ?? context.SessionId.Value;
 
         var newSessionFile = Path.Combine(sessionsDir, $"{newName}.json");
 
-        if (fs.FileExists(newSessionFile) && !string.Equals(newName, context.SessionId, StringComparison.OrdinalIgnoreCase)) {
+        if (fs.FileExists(newSessionFile) && !string.Equals(newName, context.SessionId.Value, StringComparison.OrdinalIgnoreCase)) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}会话 '{newName}' 已存在{AnsiStyleEnumConstants.Reset}");
             return;
         }
@@ -96,7 +96,7 @@ public sealed class RenameCommand : ChatCommandBase {
             await fs.WriteAllTextAsync(sessionFile, updatedJson, context.CancellationToken).ConfigureAwait(false);
         }
 
-        if (!string.Equals(context.SessionId, newName, StringComparison.OrdinalIgnoreCase)) {
+        if (!string.Equals(context.SessionId.Value, newName, StringComparison.OrdinalIgnoreCase)) {
             fs.MoveFile(sessionFile, newSessionFile, overwrite: false);
         }
 

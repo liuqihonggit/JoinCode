@@ -5,7 +5,7 @@ public interface IChatContextManager {
     /// <summary>
     /// 当前会话标识 — 对齐 TS getSessionId()
     /// </summary>
-    string SessionId { get; }
+    SessionId SessionId { get; }
 
     /// <summary>
     /// 当前会话开始时间（UTC）— SwitchSession 时重置；命令宿主据此展示会话持续时间
@@ -18,11 +18,11 @@ public interface IChatContextManager {
     int CurrentMessageCount { get; }
 
     /// <summary>切换会话 — 按 sessionId 隔离对话历史，切回时自动恢复对应桶</summary>
-    void SwitchSession(string sessionId);
+    void SwitchSession(SessionId sessionId);
 
     /// <summary>释放已封存的会话桶（ADR 0167 — `/clear` 换代号后旧代不再驻留内存）</summary>
     /// <param name="sessionId">要释放的会话标识</param>
-    void ReleaseSession(string sessionId);
+    void ReleaseSession(SessionId sessionId);
 
     /// <summary>加载上下文。</summary>
     /// <param name="cancellationToken">取消令牌。</param>

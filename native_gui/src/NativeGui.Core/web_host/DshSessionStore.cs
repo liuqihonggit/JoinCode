@@ -76,7 +76,7 @@ internal sealed class DshSessionStore {
 
     /// <summary>会话是否存在（引擎存储未就绪时恒 false）</summary>
     internal async Task<bool> ExistsAsync(string sessionId, CancellationToken cancellationToken) =>
-        _transcripts is { } transcripts && await transcripts.TranscriptExistsAsync(sessionId, cancellationToken);
+        _transcripts is { } transcripts && await transcripts.TranscriptExistsAsync(SessionId.From(sessionId), cancellationToken);
 
     /// <summary>
     /// 按字面量搜索会话消息内容（user/assistant 普通消息），每会话取最佳命中片段；
@@ -97,7 +97,7 @@ internal sealed class DshSessionStore {
             if (BestSnippet(entries, normalized) is not { } snippet) {
                 continue;
             }
-            items.Add(new DshSessionSearchItem { SessionId = summary.SessionId, Snippet = snippet });
+            items.Add(new DshSessionSearchItem { SessionId = summary.SessionId.Value, Snippet = snippet });
             if (items.Count > SearchResultLimit) {
                 break;
             }
@@ -110,7 +110,7 @@ internal sealed class DshSessionStore {
         if (_transcripts is not { } transcripts) {
             return false;
         }
-        var entries = await transcripts.LoadTranscriptAsync(sessionId, cancellationToken);
+        var entries = await transcripts.LoadTranscriptAsync(SessionId.From(sessionId), cancellationToken);
         return DshTranscriptProjector.Project(sessionId, entries)
             .Where(record => string.Equals(record.Event.Type, "assistant/message", StringComparison.Ordinal))
             .Any(record => record.Event.Data.TryGetProperty("message", out var message)
@@ -161,25 +161,25 @@ internal sealed class DshSessionStore {
         if (_transcripts is not { } transcripts) {
             return [];
         }
-        var currentCwd = NormalizePath((await transcripts.GetSessionInfoAsync(currentSessionId, cancellationToken))?.ProjectPath);
+        var currentCwd = NormalizePath((await transcripts.GetSessionInfoAsync(SessionId.From(currentSessionId), cancellationToken))?.ProjectPath);
         var summaries = await transcripts.ListTranscriptsAsync(ReferenceScanLimit, cancellationToken);
         var matches = new List<DshSessionReferenceCandidate>();
         foreach (var summary in summaries) {
             cancellationToken.ThrowIfCancellationRequested();
-            if (string.Equals(summary.SessionId, currentSessionId, StringComparison.Ordinal)) {
+            if (string.Equals(summary.SessionId.Value, currentSessionId, StringComparison.Ordinal)) {
                 continue;
             }
             var title = await transcripts.GetCustomTitleAsync(summary.SessionId, cancellationToken);
             var info = await transcripts.GetSessionInfoAsync(summary.SessionId, cancellationToken);
-            var label = string.IsNullOrWhiteSpace(title) ? summary.SessionId : title.Trim();
+            var label = string.IsNullOrWhiteSpace(title) ? summary.SessionId.Value : title.Trim();
             var cwd = info?.ProjectPath;
-            if (!MatchesReferenceQuery(query, label, summary.SessionId, cwd)) {
+            if (!MatchesReferenceQuery(query, label, summary.SessionId.Value, cwd)) {
                 continue;
             }
             var normalizedCwd = NormalizePath(cwd);
             matches.Add(new DshSessionReferenceCandidate {
                 Mention = $"@{label}",
-                SessionId = summary.SessionId,
+                SessionId = summary.SessionId.Value,
                 Label = label,
                 DisplayTitle = string.IsNullOrWhiteSpace(title) ? null : label,
                 Cwd = string.IsNullOrWhiteSpace(cwd) ? null : cwd,
@@ -231,11 +231,11 @@ internal sealed class DshSessionStore {
         if (_transcripts is not { } transcripts) {
             return null;
         }
-        if (!await transcripts.TranscriptExistsAsync(sessionId, cancellationToken)) {
+        if (!await transcripts.TranscriptExistsAsync(SessionId.From(sessionId), cancellationToken)) {
             return null;
         }
-        await transcripts.SaveCustomTitleAsync(sessionId, title, cancellationToken);
-        var entries = await transcripts.LoadTranscriptAsync(sessionId, cancellationToken);
+        await transcripts.SaveCustomTitleAsync(SessionId.From(sessionId), title, cancellationToken);
+        var entries = await transcripts.LoadTranscriptAsync(SessionId.From(sessionId), cancellationToken);
         return (title, entries.Count);
     }
 
@@ -247,15 +247,15 @@ internal sealed class DshSessionStore {
         var customTitle = await transcripts.GetCustomTitleAsync(summary.SessionId, cancellationToken);
         var info = await transcripts.GetSessionInfoAsync(summary.SessionId, cancellationToken);
         var entries = await transcripts.LoadTranscriptAsync(summary.SessionId, cancellationToken);
-        var journalEvents = _journal is null ? [] : await _journal.LoadAsync(summary.SessionId, cancellationToken);
+        var journalEvents = _journal is null ? [] : await _journal.LoadAsync(summary.SessionId.Value, cancellationToken);
         return new DshSessionListItem {
-            SessionId = summary.SessionId,
+            SessionId = summary.SessionId.Value,
             UpdatedAt = ToUnixMilliseconds(summary.LastModifiedAt),
             AgentAvailable = true,
             Running = false,
             Blank = entries.Count == 0,
             Cwd = info?.ProjectPath ?? "",
-            Projections = ProjectValues(summary.SessionId, customTitle, info, entries, journalEvents),
+            Projections = ProjectValues(summary.SessionId.Value, customTitle, info, entries, journalEvents),
         };
     }
 
@@ -372,12 +372,12 @@ internal sealed class DshSessionStore {
         if (_transcripts is not { } transcripts) {
             return null;
         }
-        if (!await transcripts.TranscriptExistsAsync(sessionId, cancellationToken)) {
+        if (!await transcripts.TranscriptExistsAsync(SessionId.From(sessionId), cancellationToken)) {
             return null;
         }
-        var customTitle = await transcripts.GetCustomTitleAsync(sessionId, cancellationToken);
-        var info = await transcripts.GetSessionInfoAsync(sessionId, cancellationToken);
-        var entries = await transcripts.LoadTranscriptAsync(sessionId, cancellationToken);
+        var customTitle = await transcripts.GetCustomTitleAsync(SessionId.From(sessionId), cancellationToken);
+        var info = await transcripts.GetSessionInfoAsync(SessionId.From(sessionId), cancellationToken);
+        var entries = await transcripts.LoadTranscriptAsync(SessionId.From(sessionId), cancellationToken);
         var journalEvents = _journal is null ? [] : await _journal.LoadAsync(sessionId, cancellationToken);
         return (ProjectValues(sessionId, customTitle, info, entries, journalEvents), info, entries);
     }
@@ -387,7 +387,7 @@ internal sealed class DshSessionStore {
         if (_transcripts is not { } transcripts) {
             return null;
         }
-        return (await transcripts.GetSessionInfoAsync(sessionId, cancellationToken))?.ProjectPath;
+        return (await transcripts.GetSessionInfoAsync(SessionId.From(sessionId), cancellationToken))?.ProjectPath;
     }
 
     /// <summary>
@@ -432,7 +432,7 @@ internal sealed class DshSessionStore {
             ModelId = modelId ?? "",
             CreatedAt = DateTime.UtcNow,
         };
-        await transcripts.EnsureSessionAsync(resolvedId, info, cancellationToken);
+        await transcripts.EnsureSessionAsync(SessionId.From(resolvedId), info, cancellationToken);
         return (resolvedId, DefaultAgentPreset);
     }
 
@@ -449,21 +449,21 @@ internal sealed class DshSessionStore {
             return null;
         }
         // meta 缺失但转录存在的历史会话（旧宿主写入/JSONL 迁移遗留）容错：构造最小 SessionInfo 继续分叉
-        var sourceInfo = await transcripts.GetSessionInfoAsync(sourceSessionId, cancellationToken);
+        var sourceInfo = await transcripts.GetSessionInfoAsync(SessionId.From(sourceSessionId), cancellationToken);
         if (sourceInfo is null) {
-            if (!await transcripts.TranscriptExistsAsync(sourceSessionId, cancellationToken)) {
+            if (!await transcripts.TranscriptExistsAsync(SessionId.From(sourceSessionId), cancellationToken)) {
                 return null;
             }
             sourceInfo = new SessionInfo { Id = sourceSessionId, CreatedAt = DateTime.UtcNow };
         }
         var newId = Guid.NewGuid().ToString("N");
-        await transcripts.EnsureSessionAsync(newId, sourceInfo with {
+        await transcripts.EnsureSessionAsync(SessionId.From(newId), sourceInfo with {
             Id = newId,
             CreatedAt = DateTime.UtcNow,
         }, cancellationToken);
-        var entries = await transcripts.LoadTranscriptAsync(sourceSessionId, cancellationToken);
+        var entries = await transcripts.LoadTranscriptAsync(SessionId.From(sourceSessionId), cancellationToken);
         if (entries.Count > 0) {
-            await transcripts.AppendEntriesAsync(newId, entries, cancellationToken);
+            await transcripts.AppendEntriesAsync(SessionId.From(newId), entries, cancellationToken);
         }
         var events = await journal.LoadAsync(sourceSessionId, cancellationToken);
         foreach (var journalEvent in events) {

@@ -8,7 +8,7 @@ internal sealed class ToolTaskWatchdogRegistry {
     private readonly ConcurrentDictionary<TaskId, ToolTaskHealthStateMachine> _states = new();
     private readonly ConcurrentDictionary<TaskId, EscalationInfo> _escalations = new();
     private readonly ConcurrentDictionary<TaskId, string> _recommendations = new();
-    private readonly ConcurrentDictionary<TaskId, string?> _taskSessions = new();
+    private readonly ConcurrentDictionary<TaskId, SessionId?> _taskSessions = new();
 
     /// <summary>票据号格式 — 与工具面/真机探针约定一致。</summary>
     public static string TicketIdFor(TaskId taskId) => $"escalation:{taskId}";
@@ -22,7 +22,7 @@ internal sealed class ToolTaskWatchdogRegistry {
         _recommendations[taskId] = action.ToString();
 
     /// <summary>记录任务所属会话（会话清理用）。</summary>
-    public void SetSession(TaskId taskId, string? sessionId) => _taskSessions[taskId] = sessionId;
+    public void SetSession(TaskId taskId, SessionId? sessionId) => _taskSessions[taskId] = sessionId;
 
     /// <summary>取或建升级票据条目。</summary>
     public EscalationInfo GetOrAddEscalation(TaskId taskId, DateTimeOffset raisedAt) =>
@@ -73,11 +73,11 @@ internal sealed class ToolTaskWatchdogRegistry {
     }
 
     /// <summary>清空指定会话的全部监控状态（不负责取消宿主任务）。</summary>
-    public void ClearSession(string sessionId) {
-        if (string.IsNullOrWhiteSpace(sessionId))
+    public void ClearSession(SessionId sessionId) {
+        if (sessionId.IsEmpty)
             return;
         foreach (var pair in _taskSessions) {
-            if (!string.Equals(pair.Value, sessionId, StringComparison.Ordinal))
+            if (pair.Value != sessionId)
                 continue;
             RemoveTask(pair.Key);
         }

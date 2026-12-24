@@ -52,7 +52,7 @@ public sealed class LoopDiagnosticJournal : ActorBase<IJournalCommand, Unit> {
     /// 记录一条正常日志，分配 traceId，异步加入滑动窗口
     /// 前台调用：只入队，不阻塞
     /// </summary>
-    public JournalEntry Record(string eventType, string sessionId, int conversationTurn, int toolCallCount, Dictionary<string, string>? data = null) {
+    public JournalEntry Record(string eventType, SessionId sessionId, int conversationTurn, int toolCallCount, Dictionary<string, string>? data = null) {
         var entry = new JournalEntry {
             TraceId = Guid.NewGuid().ToString("N")[..12],
             EventType = eventType,
@@ -74,7 +74,7 @@ public sealed class LoopDiagnosticJournal : ActorBase<IJournalCommand, Unit> {
     /// </summary>
     public LoopAnomalyRecord OnLoopDetected(
         string detectorLayer,
-        string sessionId,
+        SessionId sessionId,
         int conversationTurn,
         int toolCallCount,
         int triggerCount,
@@ -187,7 +187,7 @@ public sealed record JournalEntry {
     /// <summary>事件类型，如 loop_anomaly、guardian_detect 等</summary>
     public required string EventType { get; init; }
     /// <summary>会话标识</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>时间戳</summary>
     public required DateTimeOffset Timestamp { get; init; }
     /// <summary>对话轮次</summary>
@@ -208,7 +208,7 @@ public sealed record LoopAnomalyRecord {
     /// <summary>触发检测器层名（OutputLoop、LogicFingerprint、ToolCallSequence、ShannonEntropy）</summary>
     public required string DetectorLayer { get; init; }
     /// <summary>会话标识</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>对话轮次</summary>
     public required int ConversationTurn { get; init; }
     /// <summary>工具调用次数</summary>

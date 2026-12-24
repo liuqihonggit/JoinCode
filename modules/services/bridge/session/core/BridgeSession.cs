@@ -7,7 +7,7 @@ namespace Core.Bridge;
 public sealed class BridgeSession {
     /// <summary>会话唯一标识</summary>
     [JsonPropertyName("sessionId")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>客户端标识</summary>
     [JsonPropertyName("clientId")]

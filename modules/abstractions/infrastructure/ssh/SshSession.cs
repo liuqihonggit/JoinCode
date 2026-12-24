@@ -17,7 +17,7 @@ public sealed class SshSession : ISshSession {
     private CancellationTokenSource? _keepAliveCts;
 
     /// <summary>获取本次会话的唯一标识符</summary>
-    public string SessionId { get; }
+    public SessionId SessionId { get; }
     /// <summary>获取 SSH 会话配置</summary>
     public SshSessionConfig Config { get; }
     /// <summary>获取当前连接状态</summary>
@@ -46,7 +46,7 @@ public sealed class SshSession : ISshSession {
         Config = config;
         _fs = fs;
         _logger = logger;
-        SessionId = Guid.NewGuid().ToString("N")[..16];
+        SessionId = global::JoinCode.Abstractions.Ids.SessionId.From(Guid.NewGuid().ToString("N")[..16]);
         _portForwardManager = new SshPortForwardManager(logger);
         _stateMachine = new StateMachine<SshConnectionState>(SshTransitions, SshConnectionState.Disconnected);
         _stateMachine.SetStateChangedHandler(OnStateChanged);

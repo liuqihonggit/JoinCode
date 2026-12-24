@@ -21,7 +21,7 @@ public sealed class CoordinatorMessage {
     public DateTime Timestamp { get; init; } = DateTime.UtcNow;
 
     /// <summary>会话标识 — 文件邮箱层用于定位 JSONL 文件，进程内邮箱层可为 null</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>是否已读 — 文件邮箱层标记消息已读状态</summary>
     public bool IsRead { get; set; }

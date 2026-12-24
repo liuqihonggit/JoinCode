@@ -13,17 +13,17 @@ public interface ISessionTagService {
     /// <summary>
     /// 为会话添加标签
     /// </summary>
-    bool AddTag(string sessionId, string tag);
+    bool AddTag(SessionId sessionId, string tag);
 
     /// <summary>
     /// 为会话移除标签
     /// </summary>
-    bool RemoveTag(string sessionId, string tag);
+    bool RemoveTag(SessionId sessionId, string tag);
 
     /// <summary>
     /// 获取会话的所有标签
     /// </summary>
-    IEnumerable<string> GetTags(string sessionId);
+    IEnumerable<string> GetTags(SessionId sessionId);
 
     /// <summary>
     /// 获取所有会话的标签映射

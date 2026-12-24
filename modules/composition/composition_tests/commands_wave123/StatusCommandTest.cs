@@ -133,7 +133,7 @@ public sealed class StatusCommandTest {
     [Fact]
     public async Task Execute_TrackerWithZeroTokens_ShowsNoDataHint() {
         var tracker = new Mock<IUsageTracker>();
-        tracker.Setup(t => t.GetSessionStatistics(It.IsAny<string>()))
+        tracker.Setup(t => t.GetSessionStatistics(It.IsAny<SessionId>()))
             .Returns(new TokenUsageStatistics());
         var (cmd, context) = Arrange(usageTracker: tracker);
 
@@ -145,7 +145,7 @@ public sealed class StatusCommandTest {
     [Fact]
     public async Task Execute_TrackerWithUsage_ShowsTokenBreakdown() {
         var tracker = new Mock<IUsageTracker>();
-        tracker.Setup(t => t.GetSessionStatistics("test-session")).Returns(new TokenUsageStatistics {
+        tracker.Setup(t => t.GetSessionStatistics(SessionId.From("test-session"))).Returns(new TokenUsageStatistics {
             TotalRequests = 2,
             TotalInputTokens = 100,
             TotalOutputTokens = 50,

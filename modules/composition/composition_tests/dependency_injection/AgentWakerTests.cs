@@ -19,10 +19,10 @@ public sealed class AgentWakerTests {
         public List<string> Started { get; } = [];
 
         /// <inheritdoc />
-        public bool IsTurnRunning(string sessionId) => Running;
+        public bool IsTurnRunning(SessionId sessionId) => Running;
 
         /// <inheritdoc />
-        public bool TryStartTurn(string sessionId, string text) {
+        public bool TryStartTurn(SessionId sessionId, string text) {
             if (ThrowOnStart)
                 throw new InvalidOperationException("宿主开轮失败");
             Started.Add(text);
@@ -34,7 +34,7 @@ public sealed class AgentWakerTests {
     public async Task Wake_Should_Return_NoTarget_When_Session_Not_Registered() {
         var waker = new AgentWaker();
 
-        var outcome = await waker.WakeAsync("s-1", WakeReason.AgentCompleted, "<notification/>");
+        var outcome = await waker.WakeAsync(SessionId.From("s-1"), WakeReason.AgentCompleted, "<notification/>");
 
         outcome.Should().Be(WakeOutcome.NoTarget);
         waker.GetStats().NoTarget.Should().Be(1);
@@ -44,9 +44,9 @@ public sealed class AgentWakerTests {
     public async Task Wake_Should_Not_Start_Turn_When_Running() {
         var target = new FakeWakeTarget { Running = true };
         var waker = new AgentWaker();
-        waker.Register("s-1", target);
+        waker.Register(SessionId.From("s-1"), target);
 
-        var outcome = await waker.WakeAsync("s-1", WakeReason.AgentCompleted, "<notification/>");
+        var outcome = await waker.WakeAsync(SessionId.From("s-1"), WakeReason.AgentCompleted, "<notification/>");
 
         outcome.Should().Be(WakeOutcome.RunningNoop);
         target.Started.Should().BeEmpty("轮次在跑时不得重复投递，交由步首排空消费");
@@ -57,9 +57,9 @@ public sealed class AgentWakerTests {
     public async Task Wake_Should_Start_Turn_When_Idle() {
         var target = new FakeWakeTarget();
         var waker = new AgentWaker();
-        waker.Register("s-1", target);
+        waker.Register(SessionId.From("s-1"), target);
 
-        var outcome = await waker.WakeAsync("s-1", WakeReason.AgentCompleted, "<notification/>");
+        var outcome = await waker.WakeAsync(SessionId.From("s-1"), WakeReason.AgentCompleted, "<notification/>");
 
         outcome.Should().Be(WakeOutcome.StartedTurn);
         target.Started.Should().ContainSingle().Which.Should().Be("<notification/>");
@@ -70,10 +70,10 @@ public sealed class AgentWakerTests {
     public async Task Wake_Should_Throttle_Same_Reason_Within_Cooldown() {
         var target = new FakeWakeTarget();
         var waker = new AgentWaker();
-        waker.Register("s-1", target);
+        waker.Register(SessionId.From("s-1"), target);
 
-        var first = await waker.WakeAsync("s-1", WakeReason.ToolWarning, "第一次");
-        var second = await waker.WakeAsync("s-1", WakeReason.ToolWarning, "第二次");
+        var first = await waker.WakeAsync(SessionId.From("s-1"), WakeReason.ToolWarning, "第一次");
+        var second = await waker.WakeAsync(SessionId.From("s-1"), WakeReason.ToolWarning, "第二次");
 
         first.Should().Be(WakeOutcome.StartedTurn);
         second.Should().Be(WakeOutcome.Throttled);
@@ -84,10 +84,10 @@ public sealed class AgentWakerTests {
     public async Task Wake_Should_Not_Throttle_Different_Reason() {
         var target = new FakeWakeTarget();
         var waker = new AgentWaker();
-        waker.Register("s-1", target);
+        waker.Register(SessionId.From("s-1"), target);
 
-        await waker.WakeAsync("s-1", WakeReason.ToolWarning, "告警");
-        var other = await waker.WakeAsync("s-1", WakeReason.AgentCompleted, "完成");
+        await waker.WakeAsync(SessionId.From("s-1"), WakeReason.ToolWarning, "告警");
+        var other = await waker.WakeAsync(SessionId.From("s-1"), WakeReason.AgentCompleted, "完成");
 
         other.Should().Be(WakeOutcome.StartedTurn, "不同类别独立冷却，不得互相吞掉");
         target.Started.Should().HaveCount(2);
@@ -97,9 +97,9 @@ public sealed class AgentWakerTests {
     public async Task Wake_Should_Reject_When_Target_Throws() {
         var target = new FakeWakeTarget { ThrowOnStart = true };
         var waker = new AgentWaker();
-        waker.Register("s-1", target);
+        waker.Register(SessionId.From("s-1"), target);
 
-        var outcome = await waker.WakeAsync("s-1", WakeReason.AgentFailed, "<notification/>");
+        var outcome = await waker.WakeAsync(SessionId.From("s-1"), WakeReason.AgentFailed, "<notification/>");
 
         outcome.Should().Be(WakeOutcome.Rejected);
         waker.GetStats().Rejected.Should().Be(1);
@@ -108,10 +108,10 @@ public sealed class AgentWakerTests {
     [Fact]
     public void Registry_Should_Report_Target_And_Forget_On_Unregister() {
         var waker = new AgentWaker();
-        waker.Register("s-1", new FakeWakeTarget());
+        waker.Register(SessionId.From("s-1"), new FakeWakeTarget());
 
-        waker.HasTarget("s-1").Should().BeTrue();
-        waker.Unregister("s-1");
-        waker.HasTarget("s-1").Should().BeFalse();
+        waker.HasTarget(SessionId.From("s-1")).Should().BeTrue();
+        waker.Unregister(SessionId.From("s-1"));
+        waker.HasTarget(SessionId.From("s-1")).Should().BeFalse();
     }
 }

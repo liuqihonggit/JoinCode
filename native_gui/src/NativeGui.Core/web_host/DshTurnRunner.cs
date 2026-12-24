@@ -84,7 +84,7 @@ internal sealed class DshTurnRunner {
         if (engine.WakeTargets is not { } registry)
             return;
         _wakeTarget ??= new DshAgentWakeTarget(this, _services.Streams);
-        registry.Register(sessionId, _wakeTarget);
+        registry.Register(SessionId.From(sessionId), _wakeTarget);
     }
 
     /// <summary>

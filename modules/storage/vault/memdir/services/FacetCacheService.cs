@@ -23,7 +23,7 @@ public sealed partial class FacetCacheService : ServiceEntity, IFacetCacheServic
     }
 
     /// <inheritdoc />
-    public async Task<SessionFacets?> LoadAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public async Task<SessionFacets?> LoadAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         var filePath = GetFacetFilePath(sessionId);
         if (!_fs.FileExists(filePath)) {
             return null;
@@ -67,7 +67,7 @@ public sealed partial class FacetCacheService : ServiceEntity, IFacetCacheServic
     }
 
     /// <inheritdoc />
-    public async Task<bool> IsValidAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public async Task<bool> IsValidAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         var facets = await LoadAsync(sessionId, cancellationToken).ConfigureAwait(false);
         return facets is not null;
     }
@@ -83,9 +83,9 @@ public sealed partial class FacetCacheService : ServiceEntity, IFacetCacheServic
             && facets.UserSatisfactionCounts.Count > 0;
     }
 
-    internal string GetFacetFilePath(string sessionId) {
+    internal string GetFacetFilePath(SessionId sessionId) {
         // 清理 sessionId 中的路径分隔符
-        var safeName = sessionId.Replace('/', '_').Replace('\\', '_');
+        var safeName = sessionId.Value.Replace('/', '_').Replace('\\', '_');
         return Path.Combine(_facetsDirectory, safeName, "usage-facet.json");
     }
 

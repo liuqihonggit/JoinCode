@@ -19,7 +19,7 @@ public interface IHookOrchestrator {
         HookEvent hookEvent,
         Dictionary<string, JsonElement> payload,
         string? matcher = null,
-        string? sessionId = null,
+        SessionId? sessionId = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

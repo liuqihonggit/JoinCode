@@ -13,7 +13,7 @@ public interface IContextArchiveService {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>生成的 fold ID（格式：fold-{timestamp}-{shortHash}）</returns>
     Task<string> SaveFoldArchiveAsync(
-        string sessionId,
+        SessionId sessionId,
         IReadOnlyList<ApiMessage> foldableMessages,
         string summary,
         CancellationToken cancellationToken = default);
@@ -25,7 +25,7 @@ public interface IContextArchiveService {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>存档条目列表（包含 foldId、摘要预览、时间、消息数）</returns>
     Task<IReadOnlyList<ContextArchiveEntry>> ListArchivesAsync(
-        string sessionId,
+        SessionId sessionId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -36,7 +36,7 @@ public interface IContextArchiveService {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>存档的完整 JSON 内容；不存在时返回 null</returns>
     Task<string?> ReadArchiveAsync(
-        string sessionId,
+        SessionId sessionId,
         string foldId,
         CancellationToken cancellationToken = default);
 
@@ -48,7 +48,7 @@ public interface IContextArchiveService {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>匹配的存档条目列表</returns>
     Task<IReadOnlyList<ContextArchiveEntry>> SearchArchivesAsync(
-        string sessionId,
+        SessionId sessionId,
         string keyword,
         CancellationToken cancellationToken = default);
 }

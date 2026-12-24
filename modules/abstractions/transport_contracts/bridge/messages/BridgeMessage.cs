@@ -457,7 +457,7 @@ public class BridgeToolDefinition {
 public class SkillContext {
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
 
     /// <summary>用户 ID</summary>
     [JsonPropertyName("user_id")]

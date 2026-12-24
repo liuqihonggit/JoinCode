@@ -95,10 +95,10 @@ public static class PerceptionExperimentReport {
         };
     }
 
-    private static Dictionary<string, string> ResolveSessionVariants(IReadOnlyList<PerceptionLedgerEntry> entries) {
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+    private static Dictionary<SessionId, string> ResolveSessionVariants(IReadOnlyList<PerceptionLedgerEntry> entries) {
+        var result = new Dictionary<SessionId, string>();
         foreach (var entry in entries) {
-            if (string.IsNullOrEmpty(entry.SessionId) || string.IsNullOrEmpty(entry.Variant)) continue;
+            if (entry.SessionId.IsEmpty || string.IsNullOrEmpty(entry.Variant)) continue;
             result.TryAdd(entry.SessionId, entry.Variant);
         }
         return result;

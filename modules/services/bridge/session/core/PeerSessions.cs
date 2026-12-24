@@ -19,7 +19,7 @@ public enum PeerSessionStatus {
 public sealed partial class PeerSession {
     /// <summary>会话 ID</summary>
     [JsonPropertyName("sessionId")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>本地节点 ID</summary>
     [JsonPropertyName("localPeerId")]
@@ -44,7 +44,7 @@ public sealed partial class PeerSession {
 /// </summary>
 public sealed partial class PeerSessionManager : ServiceEntity {
     private readonly ILogger<PeerSessionManager>? _logger;
-    private readonly ConcurrentDictionary<string, PeerSession> _sessions;
+    private readonly ConcurrentDictionary<SessionId, PeerSession> _sessions;
     private int _asyncDisposed;
 
     /// <summary>对等会话已连接事件</summary>
@@ -71,7 +71,7 @@ public sealed partial class PeerSessionManager : ServiceEntity {
     public PeerSessionManager(ILogger<PeerSessionManager>? logger = null)
         : base(nameof(PeerSessionManager)) {
         _logger = logger;
-        _sessions = new ConcurrentDictionary<string, PeerSession>();
+        _sessions = new ConcurrentDictionary<SessionId, PeerSession>();
     }
 
     /// <summary>
@@ -91,7 +91,7 @@ public sealed partial class PeerSessionManager : ServiceEntity {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _asyncDisposed) != 0, this);
 
         var session = new PeerSession {
-            SessionId = Guid.NewGuid().ToString("N"),
+            SessionId = global::JoinCode.Abstractions.Ids.SessionId.From(Guid.NewGuid().ToString("N")),
             LocalPeerId = localPeerId,
             RemotePeerId = remotePeerId,
             Status = PeerSessionStatus.Connecting,
@@ -112,9 +112,7 @@ public sealed partial class PeerSessionManager : ServiceEntity {
     /// </summary>
     /// <param name="sessionId">会话 ID</param>
     /// <param name="ct">取消令牌</param>
-    public Task ClosePeerSessionAsync(string sessionId, CancellationToken ct = default) {
-        ArgumentNullException.ThrowIfNull(sessionId);
-
+    public Task ClosePeerSessionAsync(SessionId sessionId, CancellationToken ct = default) {
         if (_sessions.TryRemove(sessionId, out var session)) {
             session.Status = PeerSessionStatus.Disconnected;
 
@@ -132,7 +130,7 @@ public sealed partial class PeerSessionManager : ServiceEntity {
     /// </summary>
     /// <param name="sessionId">会话 ID</param>
     /// <returns>对等会话，不存在则返回 null</returns>
-    public PeerSession? GetPeerSession(string sessionId) {
+    public PeerSession? GetPeerSession(SessionId sessionId) {
         _sessions.TryGetValue(sessionId, out var session);
         return session;
     }
@@ -150,7 +148,7 @@ public sealed partial class PeerSessionManager : ServiceEntity {
     /// </summary>
     /// <param name="sessionId">会话 ID</param>
     /// <param name="ct">取消令牌</param>
-    public Task MarkConnectedAsync(string sessionId, CancellationToken ct = default) {
+    public Task MarkConnectedAsync(SessionId sessionId, CancellationToken ct = default) {
         if (_sessions.TryGetValue(sessionId, out var session)) {
             if (session.Status != PeerSessionStatus.Connecting) {
                 _logger?.LogDebug(
@@ -177,7 +175,7 @@ public sealed partial class PeerSessionManager : ServiceEntity {
     /// <param name="message">Bridge 消息</param>
     /// <param name="ct">取消令牌</param>
     public async Task SendMessageToPeerAsync(
-        string sessionId,
+        SessionId sessionId,
         BridgeMessage message,
         CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(message);
@@ -251,7 +249,7 @@ public sealed partial class PeerSessionEventArgs : EventArgs {
 /// </summary>
 public sealed partial class PeerMessageEventArgs : EventArgs {
     /// <summary>会话 ID</summary>
-    public string SessionId { get; }
+    public SessionId SessionId { get; }
 
     /// <summary>发送的 Bridge 消息</summary>
     public BridgeMessage Message { get; }
@@ -261,7 +259,7 @@ public sealed partial class PeerMessageEventArgs : EventArgs {
     /// </summary>
     /// <param name="sessionId">会话 ID</param>
     /// <param name="message">Bridge 消息</param>
-    public PeerMessageEventArgs(string sessionId, BridgeMessage message) {
+    public PeerMessageEventArgs(SessionId sessionId, BridgeMessage message) {
         SessionId = sessionId;
         Message = message;
     }

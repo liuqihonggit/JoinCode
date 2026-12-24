@@ -31,7 +31,7 @@ public interface IDreamTaskPersistence {
     Task CleanupCompletedAsync(int keepCount, CancellationToken ct = default);
 
     /// <summary>设置会话隔离标识 — 路径变为 {storageDir}/{sessionId}/</summary>
-    void SetSessionId(string sessionId);
+    void SetSessionId(SessionId sessionId);
 }
 
 /// <summary>
@@ -65,9 +65,9 @@ public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence
     }
 
     /// <inheritdoc />
-    public void SetSessionId(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
-        _storageDir = Path.Combine(_baseStorageDir, sessionId);
+    public void SetSessionId(SessionId sessionId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
+        _storageDir = Path.Combine(_baseStorageDir, sessionId.Value);
     }
 
     /// <inheritdoc />

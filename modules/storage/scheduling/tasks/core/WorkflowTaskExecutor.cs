@@ -354,7 +354,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
         var options = new SubAgentOptions {
             AdditionalInstructions = step.Variant.HasValue ? $"Agent type: {step.Variant.Value.ToValue()}" : (step.Role != default ? $"Agent role: {step.Role.ToValue()}" : null),
             ContentReplacementState = _subAgentContextAccessor.Current?.ContentReplacementState?.Clone(),
-            SessionId = _subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId,
+            SessionId = _subAgentContextAccessor.Current?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId),
         };
 
         var agent = await _agentLifecycleManager.SpawnSubAgentAsync(description, options, ct).ConfigureAwait(false);

@@ -257,7 +257,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
     }
 
     private static string GetSessionId(IAgent agent) {
-        return agent.Context?.SessionId ?? agent.ObjectId.UniqueId;
+        return agent.Context?.SessionId?.Value ?? agent.ObjectId.UniqueId;
     }
 
     private static string? GetParentAgentId(IAgent agent) {

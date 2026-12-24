@@ -1,4 +1,4 @@
-﻿
+
 namespace Bridge.Tests.Phase7B;
 
 public sealed class BridgeTokenRefreshSchedulerTests {
@@ -12,7 +12,7 @@ public sealed class BridgeTokenRefreshSchedulerTests {
             });
 
         // 10 秒过期 → 应调度刷新
-        scheduler.ScheduleFromExpiresIn("session1", 10);
+        scheduler.ScheduleFromExpiresIn(SessionId.From("session1"), 10);
 
         // 验证不抛异常
         Assert.True(true);
@@ -33,8 +33,8 @@ public sealed class BridgeTokenRefreshSchedulerTests {
             },
             timeProvider: fakeTime);
 
-        scheduler.ScheduleFromExpiresIn("session1", 1);
-        scheduler.Cancel("session1");
+        scheduler.ScheduleFromExpiresIn(SessionId.From("session1"), 1);
+        scheduler.Cancel(SessionId.From("session1"));
 
         // 推进时间超过调度延迟，确认回调未执行
         fakeTime.Advance(TimeSpan.FromSeconds(2));
@@ -53,8 +53,8 @@ public sealed class BridgeTokenRefreshSchedulerTests {
                 Label = "test",
             });
 
-        scheduler.ScheduleFromExpiresIn("session1", 1);
-        scheduler.ScheduleFromExpiresIn("session2", 1);
+        scheduler.ScheduleFromExpiresIn(SessionId.From("session1"), 1);
+        scheduler.ScheduleFromExpiresIn(SessionId.From("session2"), 1);
 
         scheduler.CancelAll();
 
@@ -72,8 +72,8 @@ public sealed class BridgeTokenRefreshSchedulerTests {
             });
 
         // 两次 Schedule 同一个 session，不应抛异常
-        scheduler.ScheduleFromExpiresIn("session1", 5);
-        scheduler.ScheduleFromExpiresIn("session1", 10);
+        scheduler.ScheduleFromExpiresIn(SessionId.From("session1"), 5);
+        scheduler.ScheduleFromExpiresIn(SessionId.From("session1"), 10);
 
         Assert.True(true);
         scheduler.CancelAll();

@@ -8,7 +8,7 @@ public sealed class ServerControlRequestHandlers {
     public IReplBridgeTransport? Transport { get; init; }
 
     /// <summary>当前会话 ID</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>是否仅出站模式（所有可变请求返回错误）</summary>
     public bool OutboundOnly { get; init; }

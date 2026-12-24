@@ -79,7 +79,7 @@ internal sealed class TeamMessageDispatcher {
                     ToAgentId = m,
                     MessageType = message.MessageType,
                     Content = message.Content,
-                    SessionId = sessionId
+                    SessionId = sessionId.Value
                 }, cancellationToken).AsTask())
                 .ToArray();
 
@@ -122,7 +122,7 @@ internal sealed class TeamMessageDispatcher {
                     ToAgentId = targetAgentId,
                     MessageType = messageType,
                     Content = content,
-                    SessionId = sessionId
+                    SessionId = sessionId.Value
                 }, cancellationToken).ConfigureAwait(false);
             } catch (Exception ex2) when (ex2 is not OperationCanceledException) {
                 _logger?.LogWarning(ex2, "持久化直发消息到文件邮箱失败");

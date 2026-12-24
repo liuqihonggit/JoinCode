@@ -91,7 +91,7 @@ internal sealed class BridgeSessionMonitor {
             || _owner._deps.WorktreeService is null) return;
         try {
             await _owner._deps.WorktreeService.RemoveAgentWorktreeAsync(
-                AgentId.From(work.SessionId), force: false, cancellationToken: ct).ConfigureAwait(false);
+                AgentId.From(work.SessionId.Value), force: false, cancellationToken: ct).ConfigureAwait(false);
             _owner.Services.Logger?.LogInformation("BridgeMain: cleaned up worktree for session {SessionId}", work.SessionId);
         } catch (Exception ex) {
             _owner.Services.Logger?.LogDebug(ex, "BridgeMain: worktree cleanup failed for {SessionId} (non-fatal)", work.SessionId);
@@ -174,7 +174,7 @@ internal sealed class BridgeSessionMonitor {
             foreach (var sessionId in worktreeSessionIds) {
                 try {
                     await _owner._deps.WorktreeService.RemoveAgentWorktreeAsync(
-                        AgentId.From(sessionId), force: true, cancellationToken: ct).ConfigureAwait(false);
+                        AgentId.From(sessionId.Value), force: true, cancellationToken: ct).ConfigureAwait(false);
                 } catch (Exception ex) {
                     _owner.Services.Logger?.LogDebug(ex, "BridgeMain: worktree cleanup failed for {SessionId} (non-fatal)", sessionId);
                 }

@@ -25,7 +25,7 @@ internal sealed class BridgePointerManager : IDisposable {
     }
 
     /// <summary>写入崩溃恢复指针</summary>
-    public async Task WritePointerAsync(BridgeConfig config, string sessionId, string? environmentId) {
+    public async Task WritePointerAsync(BridgeConfig config, SessionId sessionId, string? environmentId) {
         try {
             var pointer = new BridgePointer {
                 SessionId = sessionId,
@@ -39,7 +39,7 @@ internal sealed class BridgePointerManager : IDisposable {
     }
 
     /// <summary>启动崩溃恢复指针刷新定时器 — 每小时刷新 mtime</summary>
-    public void StartPointerRefreshTimer(BridgeConfig config, string sessionId, string? environmentId) {
+    public void StartPointerRefreshTimer(BridgeConfig config, SessionId sessionId, string? environmentId) {
         _refreshTimer?.Dispose();
         _refreshTimer = new Timer(async _ => {
             await WritePointerAsync(config, sessionId, environmentId).ConfigureAwait(false);

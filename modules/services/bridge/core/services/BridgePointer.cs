@@ -24,7 +24,7 @@ public enum BridgePointerSource {
 public sealed class BridgePointer {
     /// <summary>会话 ID</summary>
     [JsonPropertyName("sessionId")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>环境 ID</summary>
     [JsonPropertyName("environmentId")]

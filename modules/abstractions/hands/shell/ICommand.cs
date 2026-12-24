@@ -48,7 +48,7 @@ public interface ICommandContext {
     /// <summary>
     /// 当前会话ID
     /// </summary>
-    string SessionId { get; }
+    SessionId SessionId { get; }
 
     /// <summary>
     /// 日志记录器

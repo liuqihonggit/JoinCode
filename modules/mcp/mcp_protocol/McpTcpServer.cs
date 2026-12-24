@@ -175,10 +175,10 @@ public sealed class McpTcpServer : ServiceEntity {
     }
 
     private async Task HandlePostAsync(Stream stream, HttpRequestInfo request, CancellationToken ct) {
-        var sessionId = request.Headers.GetValueOrDefault("Mcp-Session-Id");
+        var sessionId = global::JoinCode.Abstractions.Ids.SessionId.From(request.Headers.GetValueOrDefault("Mcp-Session-Id"));
 
         // 有状态模式:带 session 但不存在 → 404
-        if (!_statelessMode && !string.IsNullOrEmpty(sessionId) && !_sessions.Contains(sessionId)) {
+        if (!_statelessMode && !sessionId.IsEmpty && !_sessions.Contains(sessionId)) {
             await WriteResponseAsync(stream, 404, "Not Found", null, ct).ConfigureAwait(false);
             return;
         }
@@ -199,7 +199,7 @@ public sealed class McpTcpServer : ServiceEntity {
         Dictionary<string, string>? extraHeaders = null;
         if (!_statelessMode && IsInitializeRequest(request.Body)) {
             var newSessionId = GenerateSessionId();
-            _sessions.Register(newSessionId);
+            _sessions.Register(global::JoinCode.Abstractions.Ids.SessionId.From(newSessionId));
             extraHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
                 ["Mcp-Session-Id"] = newSessionId
             };
@@ -210,8 +210,8 @@ public sealed class McpTcpServer : ServiceEntity {
     }
 
     private async Task HandleDeleteAsync(Stream stream, HttpRequestInfo request) {
-        var sessionId = request.Headers.GetValueOrDefault("Mcp-Session-Id");
-        if (!string.IsNullOrEmpty(sessionId)) {
+        var sessionId = global::JoinCode.Abstractions.Ids.SessionId.From(request.Headers.GetValueOrDefault("Mcp-Session-Id"));
+        if (!sessionId.IsEmpty) {
             _sessions.Remove(sessionId);
         }
         await WriteResponseAsync(stream, 204, "No Content", null, default).ConfigureAwait(false);

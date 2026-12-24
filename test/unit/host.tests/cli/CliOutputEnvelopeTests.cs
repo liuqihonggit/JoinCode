@@ -335,7 +335,7 @@ public sealed class CliOutputEnvelopeTests {
     [Fact]
     public void Create_WithDataAndError_ShouldSerializeBothFields() {
         var data = new CliNonInteractiveResult(5, "");
-        var error = CliErrorCatalog.ResourceSessionNotFound("test-session-id");
+        var error = CliErrorCatalog.ResourceSessionNotFound(SessionId.From("test-session-id"));
         var json = CliOutputEnvelope<CliNonInteractiveResult>.Create(data, ok: false, error).ToJsonString();
 
         json.Should().Contain("\"ok\":false");

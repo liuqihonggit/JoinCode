@@ -19,7 +19,7 @@ public static class SessionStartHookRunner {
     public static async Task<SessionStartHookResult?> RunAsync(
         ISessionStartHookManager? manager,
         ISessionStartContextStore? store,
-        string sessionId,
+        SessionId sessionId,
         string source,
         ILogger? logger = null,
         CancellationToken ct = default) {

@@ -42,7 +42,7 @@ public sealed record TokenUsageRecord {
     /// <summary>
     /// 会话 ID
     /// </summary>
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
 
     /// <summary>
     /// API 调用持续时间（毫秒）
@@ -57,17 +57,17 @@ public interface ICostTracker {
     /// <summary>
     /// 记录 Token 使用
     /// </summary>
-    void RecordUsage(string model, int promptTokens, int completionTokens, string? sessionId = null);
+    void RecordUsage(string model, int promptTokens, int completionTokens, SessionId? sessionId = null);
 
     /// <summary>
     /// 记录 Token 使用（含缓存 Token）
     /// </summary>
-    void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, string? sessionId = null);
+    void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, SessionId? sessionId = null);
 
     /// <summary>
     /// 记录 Token 使用（含缓存 Token 和 API 持续时间）
     /// </summary>
-    void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, double apiDurationMs, string? sessionId = null);
+    void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, double apiDurationMs, SessionId? sessionId = null);
 
     /// <summary>
     /// 记录代码变更行数
@@ -77,7 +77,7 @@ public interface ICostTracker {
     /// <summary>
     /// 获取会话统计
     /// </summary>
-    CostStatistics GetSessionStatistics(string sessionId);
+    CostStatistics GetSessionStatistics(SessionId sessionId);
 
     /// <summary>
     /// 获取今日统计

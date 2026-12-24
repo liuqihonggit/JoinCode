@@ -183,7 +183,7 @@ public sealed class CostTrackerCalculateStatisticsTests {
             CacheCreationTokens = cacheCreation,
             CacheReadTokens = cacheRead,
             CostUsd = cost,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             ApiDurationMs = apiDurationMs
         };
 }

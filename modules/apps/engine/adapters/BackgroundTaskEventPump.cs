@@ -20,7 +20,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     private readonly ILogger<BackgroundTaskEventPump>? _logger;
     private readonly IAgentWaker? _waker;
     private readonly ISteerInputMailbox? _mailbox;
-    private readonly string? _sessionId;
+    private readonly SessionId? _sessionId;
     private volatile IEventConsumer? _consumer;
     private int _subscribed;
 
@@ -39,7 +39,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
         ILogger<BackgroundTaskEventPump>? logger = null,
         IAgentWaker? waker = null,
         ISteerInputMailbox? mailbox = null,
-        string? sessionId = null,
+        SessionId? sessionId = null,
         ISystemActuatorRegistry? shellRegistry = null,
         IToolTaskHost? toolTaskHost = null) {
         _forkManager = forkManager;
@@ -228,7 +228,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     /// <param name="kind">任务类别</param>
     /// <param name="taskId">任务标识</param>
     private async Task NotifyUserCancelledAsync(string kind, TaskId taskId) {
-        if (_sessionId is not { Length: > 0 } sessionId)
+        if (_sessionId is not { } sessionId || sessionId.IsEmpty)
             return;
 
         var text = BackgroundEventTexts.UserCancelled(kind, taskId);

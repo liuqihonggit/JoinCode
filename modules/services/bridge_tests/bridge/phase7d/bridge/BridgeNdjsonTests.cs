@@ -187,7 +187,7 @@ public sealed partial class BridgeMainTests {
     public void BridgeSubprocessOptions_OnPermissionRequest_CanBeSet() {
         Action<BridgePermissionRequest, string?>? callback = (_, _) => { };
         var opts = new BridgeSubprocessOptions {
-            SessionId = "test",
+            SessionId = SessionId.From("test"),
             OnPermissionRequest = callback,
         };
         Assert.NotNull(opts.OnPermissionRequest);
@@ -197,7 +197,7 @@ public sealed partial class BridgeMainTests {
     public void BridgeSubprocessOptions_OnActivity_CanBeSet() {
         Action<BridgeNdjsonActivity>? callback = _ => { };
         var opts = new BridgeSubprocessOptions {
-            SessionId = "test",
+            SessionId = SessionId.From("test"),
             OnActivity = callback,
         };
         Assert.NotNull(opts.OnActivity);

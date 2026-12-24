@@ -23,7 +23,7 @@ public sealed partial class SessionHookHelper : ServiceEntity {
     /// <summary>
     /// 执行 SessionStart Hook — 对齐 TS processSessionStartHooks
     /// </summary>
-    public async Task ExecuteSessionStartHookAsync(string sessionId, string source, CancellationToken ct) {
+    public async Task ExecuteSessionStartHookAsync(SessionId sessionId, string source, CancellationToken ct) {
         if (_sessionStartHookManager is null) return;
 
         try {
@@ -40,12 +40,12 @@ public sealed partial class SessionHookHelper : ServiceEntity {
     /// <summary>
     /// 执行 SessionEnd Hook — 对齐 TS executeSessionEndHooks
     /// </summary>
-    public async Task ExecuteSessionEndHookAsync(string sessionId, string reason, CancellationToken ct) {
+    public async Task ExecuteSessionEndHookAsync(SessionId sessionId, string reason, CancellationToken ct) {
         if (_hookOrchestrator is null) return;
 
         try {
             var payload = new Dictionary<string, JsonElement> {
-                ["sessionId"] = JsonElementHelper.FromString(sessionId),
+                ["sessionId"] = JsonElementHelper.FromString(sessionId.Value),
                 ["reason"] = JsonElementHelper.FromString(reason)
             };
 

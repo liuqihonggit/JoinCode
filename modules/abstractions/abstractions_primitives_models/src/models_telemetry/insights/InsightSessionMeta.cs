@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Insights;
 /// </summary>
 public sealed class InsightSessionMeta {
     /// <summary>获取会话标识。</summary>
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
     /// <summary>获取项目路径。</summary>
     public string ProjectPath { get; init; } = string.Empty;
     /// <summary>获取开始时间。</summary>

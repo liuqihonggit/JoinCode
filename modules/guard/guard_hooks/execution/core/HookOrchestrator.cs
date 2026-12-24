@@ -119,7 +119,7 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
         HookEvent hookEvent,
         Dictionary<string, JsonElement> payload,
         string? matcher = null,
-        string? sessionId = null,
+        SessionId? sessionId = null,
         CancellationToken cancellationToken = default) {
         var input = new HookInput {
             Event = hookEvent,
@@ -190,7 +190,7 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
 
                 if (functionHook.Once == true && input.SessionId != null) {
                     await _sessionHookManager.RemoveFunctionHookAsync(
-                        input.SessionId,
+                        input.SessionId.Value,
                         input.Event,
                         functionHook.Id,
                         cancellationToken).ConfigureAwait(false);
@@ -213,7 +213,7 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
 
         var sessionHooks = input.SessionId != null
             ? await _sessionHookManager.GetSessionHooksAsync(
-                input.SessionId,
+                input.SessionId.Value,
                 input.Event,
                 cancellationToken).ConfigureAwait(false)
             : new List<SourcedHookConfig>();
@@ -225,7 +225,7 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
 
         var functionHooks = input.SessionId != null
             ? await _sessionHookManager.GetSessionFunctionHooksAsync(
-                input.SessionId,
+                input.SessionId.Value,
                 input.Event,
                 cancellationToken).ConfigureAwait(false)
             : new List<FunctionHook>();

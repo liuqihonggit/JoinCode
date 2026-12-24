@@ -45,7 +45,7 @@ public sealed partial class RunResumeMiddleware : ServiceEntity, IBridgeRunMiddl
             ctx.ResumeSessionId = ctx.Args.SessionId;
             try {
                 var envId = await _deps.ApiClient.GetBridgeSessionEnvironmentIdAsync(
-                    ctx.ResumeSessionId, ct).ConfigureAwait(false);
+                    ctx.ResumeSessionId.Value, ct).ConfigureAwait(false);
                 if (envId is not null) {
                     ctx.ReuseEnvironmentId = envId;
                     _logger.LogInformation("BridgeMain: resuming session {SessionId} on environment {EnvId}",

@@ -53,14 +53,14 @@ public sealed partial class RegisterMessageMiddleware : ServiceEntity, IUnifiedS
         await next(context, ct).ConfigureAwait(false);
     }
 
-    private async Task InitializeTeammateHooksIfNeededAsync(AgentId agentId, string? sessionId, CancellationToken cancellationToken) {
+    private async Task InitializeTeammateHooksIfNeededAsync(AgentId agentId, SessionId? sessionId, CancellationToken cancellationToken) {
         if (ResolvedTeammateInitService is null || sessionId is null) return;
 
         var teamId = _subAgentContextAccessor.Current?.TeamId;
         if (teamId is not { IsEmpty: false } resolvedTeamId) return;
 
         try {
-            await ResolvedTeammateInitService.InitializeTeammateHooksAsync(resolvedTeamId, agentId, sessionId, cancellationToken).ConfigureAwait(false);
+            await ResolvedTeammateInitService.InitializeTeammateHooksAsync(resolvedTeamId, agentId, sessionId.Value, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) {
             _logger.LogWarning(ex, "[RegisterMessage] 初始化 Teammate {AgentId} 钩子失败", agentId);
         }

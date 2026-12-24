@@ -46,7 +46,7 @@ internal sealed class ContextPersistenceService : IContextPersistenceService {
     }
 
     /// <inheritdoc />
-    public async Task LoadAsync(string sessionId, CancellationToken cancellationToken) {
+    public async Task LoadAsync(SessionId sessionId, CancellationToken cancellationToken) {
         await using var span = _telemetryService?.StartSpan("context.load", TelemetrySpanKind.Server);
         try {
             var (systemPrompt, chatHistory) = await _stateService.LoadStateAsync(cancellationToken).ConfigureAwait(false);
@@ -96,7 +96,7 @@ internal sealed class ContextPersistenceService : IContextPersistenceService {
     /// 冷恢复剪裁 — 会话空闲超 vendor 缓存 TTL 时服务端缓存已冷，重写前缀零额外
     /// miss 成本，此时剪裁过期大工具结果给全价首请求瘦身。
     /// </summary>
-    private async Task TryColdResumePruneAsync(SessionMeta? meta, string sessionId, CancellationToken cancellationToken) {
+    private async Task TryColdResumePruneAsync(SessionMeta? meta, SessionId sessionId, CancellationToken cancellationToken) {
         if (meta is null || meta.UpdatedAtUtcTicks <= 0) {
             return;
         }
@@ -133,7 +133,7 @@ internal sealed class ContextPersistenceService : IContextPersistenceService {
     }
 
     /// <inheritdoc />
-    public async Task SaveAsync(string sessionId, CancellationToken cancellationToken) {
+    public async Task SaveAsync(SessionId sessionId, CancellationToken cancellationToken) {
         await using var span = _telemetryService?.StartSpan("context.save", TelemetrySpanKind.Server);
         try {
             await SaveCoreAsync(sessionId, cancellationToken).ConfigureAwait(false);
@@ -149,7 +149,7 @@ internal sealed class ContextPersistenceService : IContextPersistenceService {
     /// <summary>
     /// 保存核心逻辑（由 Actor Consumer 串行调用，无显式锁）
     /// </summary>
-    private async Task SaveCoreAsync(string sessionId, CancellationToken cancellationToken) {
+    private async Task SaveCoreAsync(SessionId sessionId, CancellationToken cancellationToken) {
         var staticPrefix = _promptStore.StaticPrompt;
         var conversationSnapshot = new MessageList(_sessionStore.ToMessages(sessionId));
 

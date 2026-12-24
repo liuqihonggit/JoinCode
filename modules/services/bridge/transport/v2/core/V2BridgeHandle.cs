@@ -16,7 +16,7 @@ internal sealed class V2BridgeHandle : IReplBridgeHandle {
     private volatile BridgeState _bridgeState;
 
     /// <summary>会话 ID</summary>
-    public string SessionId { get; }
+    public SessionId SessionId { get; }
     /// <summary>环境 ID</summary>
     public string EnvironmentId { get; }
     /// <summary>会话入口 URL</summary>
@@ -74,7 +74,7 @@ internal sealed class V2BridgeHandle : IReplBridgeHandle {
             var onUserMessage = _params.OnUserMessage;
             foreach (var msg in messages) {
                 var text = BridgeMessaging.ExtractTitleText(msg);
-                if (text is not null && onUserMessage(text, SessionId)) {
+                if (text is not null && onUserMessage(text, SessionId.Value)) {
                     _state.UserMessageCallbackDone = true;
                     break;
                 }

@@ -31,7 +31,7 @@ internal sealed class CliSessionRuntime {
     /// <summary>会话 ObjectId。</summary>
     public required ObjectId SessionObjectId { get; init; }
     /// <summary>会话 ID（可被覆盖以恢复原会话）。</summary>
-    public required string SessionId { get; set; }
+    public required SessionId SessionId { get; set; }
     /// <summary>宿主级后台取消源。</summary>
     public CancellationTokenSource BackgroundCts { get; } = new();
 }

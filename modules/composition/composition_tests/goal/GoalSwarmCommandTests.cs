@@ -27,7 +27,7 @@ public sealed class GoalSwarmCommandTests {
         };
         var context = new ChatCommandContext {
             Arguments = arguments,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
             Prompt = _ => "",

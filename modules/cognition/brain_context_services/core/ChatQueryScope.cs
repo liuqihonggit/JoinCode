@@ -9,7 +9,7 @@ public sealed class ChatQueryScope : IDisposable {
     private readonly AsyncLocalScope<ChatQueryScope> _scope;
     private bool _disposed;
 
-    private ChatQueryScope(string queryId, int conversationTurn, string? sessionId) {
+    private ChatQueryScope(string queryId, int conversationTurn, SessionId? sessionId) {
         QueryId = queryId;
         ConversationTurn = conversationTurn;
         SessionId = sessionId;
@@ -36,12 +36,12 @@ public sealed class ChatQueryScope : IDisposable {
 
     /// <summary>本查询所属的会话代次（ADR 0167）— ChatService 在查询开始时快照 <c>IChatContextManager.SessionId</c>。
     /// `/clear` 换 sessionId 之后，在途查询的读写仍按这个代次解析，不会被搬到新代；null = 跟随当前指针。</summary>
-    public string? SessionId { get; }
+    public SessionId? SessionId { get; }
 
     /// <summary>进入查询作用域（queryId 空时生成；conversationTurn 与 sessionId 由调用方提供）。Dispose 恢复外层作用域。</summary>
-    public static ChatQueryScope Enter(string? queryId = null, int conversationTurn = 0, string? sessionId = null) {
+    public static ChatQueryScope Enter(string? queryId = null, int conversationTurn = 0, SessionId? sessionId = null) {
         var effective = string.IsNullOrWhiteSpace(queryId) ? $"q-{Guid.NewGuid():N}" : queryId;
-        return new ChatQueryScope(effective, conversationTurn, string.IsNullOrWhiteSpace(sessionId) ? null : sessionId);
+        return new ChatQueryScope(effective, conversationTurn, sessionId is null || sessionId.Value.IsEmpty ? null : sessionId);
     }
 
     /// <summary>退出作用域（幂等）。</summary>

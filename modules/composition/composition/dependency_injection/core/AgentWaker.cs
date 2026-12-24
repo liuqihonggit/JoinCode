@@ -12,7 +12,7 @@ public sealed class AgentWaker : JoinCode.Abstractions.Interfaces.IAgentWaker, J
     /// <summary>同类事件冷却窗口（毫秒）— 一次投递窗口内的重复事件直接丢弃</summary>
     private static readonly int WakeCooldownMs = FeatureFlagCatalog.GetInt("AgentWaker.WakeCooldownMs"); // yaml默认 500
 
-    private readonly ConcurrentDictionary<string, JoinCode.Abstractions.Interfaces.IAgentWakeTarget> _targets = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<SessionId, JoinCode.Abstractions.Interfaces.IAgentWakeTarget> _targets = new();
     private readonly ConcurrentDictionary<string, long> _lastWakeTicks = new(StringComparer.Ordinal);
     private readonly ILogger<AgentWaker>? _logger;
 
@@ -29,29 +29,29 @@ public sealed class AgentWaker : JoinCode.Abstractions.Interfaces.IAgentWaker, J
     }
 
     /// <inheritdoc />
-    public void Register(string sessionId, JoinCode.Abstractions.Interfaces.IAgentWakeTarget target) {
-        if (string.IsNullOrWhiteSpace(sessionId) || target is null)
+    public void Register(SessionId sessionId, JoinCode.Abstractions.Interfaces.IAgentWakeTarget target) {
+        if (sessionId.IsEmpty || target is null)
             return;
         _targets[sessionId] = target;
         _logger?.LogInformation("[AgentWaker] 注册唤醒目标 session={Session} target={Target}", sessionId, target.GetType().Name);
     }
 
     /// <inheritdoc />
-    public void Unregister(string sessionId) {
+    public void Unregister(SessionId sessionId) {
         if (_targets.TryRemove(sessionId, out _))
             _logger?.LogInformation("[AgentWaker] 注销唤醒目标 session={Session}", sessionId);
     }
 
     /// <inheritdoc />
-    public bool HasTarget(string sessionId) => !string.IsNullOrWhiteSpace(sessionId) && _targets.ContainsKey(sessionId);
+    public bool HasTarget(SessionId sessionId) => !sessionId.IsEmpty && _targets.ContainsKey(sessionId);
 
     /// <inheritdoc />
     public Task<JoinCode.Abstractions.Interfaces.WakeOutcome> WakeAsync(
-        string sessionId,
+        SessionId sessionId,
         JoinCode.Abstractions.Interfaces.WakeReason reason,
         string text,
         CancellationToken ct = default) {
-        if (ct.IsCancellationRequested || string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(text)) {
+        if (ct.IsCancellationRequested || sessionId.IsEmpty || string.IsNullOrWhiteSpace(text)) {
             Interlocked.Increment(ref _rejected);
             return Task.FromResult(JoinCode.Abstractions.Interfaces.WakeOutcome.Rejected);
         }
@@ -100,7 +100,7 @@ public sealed class AgentWaker : JoinCode.Abstractions.Interfaces.IAgentWaker, J
         Interlocked.Read(ref _rejected));
 
     /// <summary>冷却判定 — 同一 (会话, 类别) 在窗口内只放行一次</summary>
-    private bool TryAcquireCooldown(string sessionId, JoinCode.Abstractions.Interfaces.WakeReason reason) {
+    private bool TryAcquireCooldown(SessionId sessionId, JoinCode.Abstractions.Interfaces.WakeReason reason) {
         var key = $"{sessionId}|{reason}";
         var now = Environment.TickCount64;
         if (_lastWakeTicks.TryGetValue(key, out var last) && now - last < WakeCooldownMs)

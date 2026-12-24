@@ -88,7 +88,7 @@ public sealed class Program {
             }
 
             ctx.Response.ContentType = "application/json";
-            ctx.Response.Headers["Mcp-Session-Id"] = engine.SessionId ?? "mock-session";
+            ctx.Response.Headers["Mcp-Session-Id"] = engine.SessionId?.Value ?? "mock-session";
 
             Console.Error.WriteLine($"[Mcp.MockServer] -> {responseJson}");
             await ctx.Response.WriteAsync(responseJson);
@@ -110,7 +110,7 @@ public sealed class Program {
             }
 
             ctx.Response.ContentType = "application/json";
-            ctx.Response.Headers["Mcp-Session-Id"] = engine.SessionId ?? "mock-session";
+            ctx.Response.Headers["Mcp-Session-Id"] = engine.SessionId?.Value ?? "mock-session";
 
             Console.Error.WriteLine($"[Mcp.MockServer] -> {responseJson}");
             await ctx.Response.WriteAsync(responseJson);

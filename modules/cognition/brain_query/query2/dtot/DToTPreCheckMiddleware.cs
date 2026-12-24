@@ -70,7 +70,7 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
             return;
         }
 
-        var sessionId = context.Options?.SessionId ?? SessionIdFactory.DefaultSessionId;
+        var sessionId = context.Options?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(SessionIdFactory.DefaultSessionId);
         var userInput = StripSystemReminders(context.UserInput);
         Diag.WriteLine($"[DTOT-ENTER] session={sessionId}, input={Truncate(userInput, 80)}");
 
@@ -88,7 +88,7 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
         }
     }
 
-    private async Task<bool> RunPreCheckAsync(QueryMiddlewareContext context, string sessionId, string userInput, CancellationToken ct) {
+    private async Task<bool> RunPreCheckAsync(QueryMiddlewareContext context, SessionId sessionId, string userInput, CancellationToken ct) {
         var catalog = CatalogOverride ?? _catalog.Value;
         var store = StateStoreOverride ?? _stateStore;
         var stateId = DToTStateStore.BuildStateId(sessionId);

@@ -3,7 +3,7 @@ namespace JoinCode.Adapters;
 /// <summary>SDK 会话初始化选项 — 把 14 个平铺构造参数收敛为单一对象。</summary>
 public sealed record SdkSessionInitOptions {
     /// <summary>会话 ID。</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
     /// <summary>工具名列表。</summary>
     public System.Collections.Generic.IReadOnlyList<string>? Tools { get; init; }
     /// <summary>模型标识。</summary>
@@ -99,7 +99,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     public bool IsFirstToken => _response.IsFirstToken;
 
     /// <summary>更新会话 ID — 恢复会话时由 CliSession.OverrideSessionId 调用，确保 NDJSON 输出的 session_id 与恢复的会话一致</summary>
-    public void UpdateSessionId(string sessionId) => _session.SessionId = sessionId;
+    public void UpdateSessionId(SessionId sessionId) => _session.SessionId = sessionId;
 
     /// <summary>重置状态（新一轮对话前调用）</summary>
     public void Reset() {
@@ -450,7 +450,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     private void EnsureSystemInit() {
         if (_session.SystemInitSent) return;
         _session.SystemInitSent = true;
-        _session.SessionId ??= System.Guid.NewGuid().ToString("N");
+        _session.SessionId ??= SessionId.From(System.Guid.NewGuid().ToString("N"));
         WriteSdkJson(Cli.Output.SdkSystemInitMessage.Create(_session.SessionId) with {
             ClaudeCodeVersion = _session.Version ?? System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? string.Empty,
             Cwd = System.IO.Directory.GetCurrentDirectory(),

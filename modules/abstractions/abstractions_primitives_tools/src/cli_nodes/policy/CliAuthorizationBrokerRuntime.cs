@@ -16,7 +16,7 @@ public static class CliAuthorizationBrokerRuntime {
     /// <returns>broker 管道名与 token 环境变量。</returns>
     public static IReadOnlyDictionary<string, string> EnsureEnvironment(
         AgentId agentId,
-        string sessionId,
+        SessionId sessionId,
         IEnumerable<string> allowedTools,
         IEnumerable<string> deniedTools,
         string? permissionMode) {

@@ -22,7 +22,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SKIP_DIRS = {".git", ".xxx", "obj", "bin", "artifacts", ".vs", "node_modules", ".nuget", ".arts", ".codeartsdoer"}
+SKIP_DIRS = {".git", ".xxx", ".jcc", "obj", "bin", "artifacts", ".vs", "node_modules", ".nuget", ".arts", ".codeartsdoer"}
 
 PROJECT_RE = re.compile(r'Path="([^"]+\.csproj)"')
 

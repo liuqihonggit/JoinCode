@@ -238,7 +238,7 @@ def read_text(path):
 
 ALLOW_RE = re.compile(r'style-allow:\s*([a-z0-9-]+)\s*[—-]\s*(\S.*)')
 USING_RE = re.compile(r'^\s*using\s+(static\s+)?[A-Za-z_][\w.]*\s*(=\s*[^;]+)?;', re.M)
-PRAGMA_RE = re.compile(r'^\s*#pragma\s+warning\s+disable[^\n]*', re.M)
+PRAGMA_RE = re.compile(r'^[ \t]*#pragma\s+warning\s+disable[^\n]*', re.M)
 PRAGMA_JCC1018_RE = re.compile(r'^\s*#pragma\s+warning\s+disable\s+JCC1018\b')
 ASYNC_VOID_DECL_RE = re.compile(r'\basync\s+void\s+([A-Za-z_]\w*)\s*\(([^)]*)\)')
 UNBOUNDED_RE = re.compile(r'Channel\.CreateUnbounded')

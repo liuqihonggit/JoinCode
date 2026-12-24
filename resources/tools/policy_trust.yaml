@@ -34,7 +34,7 @@ policies:
     executables:
       - jcc-tool-media.exe
   - id: cli.search
-    hash: 445f575a863abf90073b06ae5c150f9f65a1157f7b5110edc15fe3b573fea646
+    hash: 7f292e49d28d15f71ad6a46bd713d69f0ba0d019f4c393e800afa880dbfd4b26
     executables:
       - jcc-tool-search.exe
   - id: cli.shell

@@ -161,6 +161,20 @@ public static class FastProjectLoader {
         }
     }
 
+    /// <summary>按程序集简单名去重，保留先加入的引用（项目/包引用优先于运行时框架 DLL）。</summary>
+    internal static List<MetadataReference> DeduplicateReferencesByAssemblyName(List<MetadataReference> references) {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<MetadataReference>(references.Count);
+        foreach (var reference in references) {
+            var path = (reference as PortableExecutableReference)?.FilePath;
+            var key = string.IsNullOrEmpty(path)
+                ? reference.Display ?? string.Empty
+                : Path.GetFileNameWithoutExtension(path) ?? string.Empty;
+            if (seen.Add(key)) result.Add(reference);
+        }
+        return result;
+    }
+
     private const string ImplicitUsingsSource = """
         global using System;
         global using System.Collections.Generic;
@@ -315,6 +329,7 @@ public static class FastProjectLoader {
             var reference = GetOrCreateReference(frameworkDll);
             if (reference is not null) metadataReferences.Add(reference);
         }
+        metadataReferences = DeduplicateReferencesByAssemblyName(metadataReferences);
 
         // 编译选项
         var nullable = msbuildProject.GetPropertyValue("Nullable");

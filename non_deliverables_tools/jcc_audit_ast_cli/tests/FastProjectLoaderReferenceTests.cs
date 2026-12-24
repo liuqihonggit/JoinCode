@@ -46,4 +46,18 @@ public class FastProjectLoaderReferenceTests {
         implementsIAsyncDisposable.Should().BeTrue("DualDisposable 应实现 IAsyncDisposable");
     }
 
+    [Fact]
+    public void DeduplicateReferencesByAssemblyName_Keeps_First_Reference_Per_Simple_Name() {
+        var runtimeDir = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory();
+        var first = MetadataReference.CreateFromFile(Path.Combine(runtimeDir, "System.Private.CoreLib.dll"));
+        var duplicate = MetadataReference.CreateFromFile(Path.Combine(runtimeDir, "System.Private.CoreLib.dll"));
+        var second = MetadataReference.CreateFromFile(Path.Combine(runtimeDir, "System.Console.dll"));
+
+        var result = FastProjectLoader.DeduplicateReferencesByAssemblyName(new List<MetadataReference> { first, duplicate, second });
+
+        result.Should().HaveCount(2);
+        result[0].Should().BeSameAs(first);
+        result[1].Should().BeSameAs(second);
+    }
+
 }

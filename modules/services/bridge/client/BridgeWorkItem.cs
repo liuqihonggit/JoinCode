@@ -6,7 +6,7 @@ namespace Core.Bridge;
 public sealed partial class BridgeWorkItem {
     /// <summary>工作 ID</summary>
     [JsonPropertyName("work_id")]
-    public required string WorkId { get; init; }
+    public required WorkId WorkId { get; init; }
 
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]

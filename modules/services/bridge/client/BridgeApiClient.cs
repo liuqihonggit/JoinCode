@@ -229,20 +229,20 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// </summary>
     public async Task AcknowledgeWorkAsync(
         EnvironmentId environmentId,
-        string workId,
+        WorkId workId,
         string? sessionToken = null,
         CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(environmentId);
         ArgumentException.ThrowIfNullOrWhiteSpace(environmentId.Value);
-        ArgumentException.ThrowIfNullOrWhiteSpace(workId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(workId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value) || !BridgeApiErrors.ValidateBridgeId(workId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value) || !BridgeApiErrors.ValidateBridgeId(workId.Value)) {
             throw new ArgumentException("bridgeId and workId must match pattern: ^[a-zA-Z0-9_-]+$");
         }
 
         await _requestExecutor.SendWithRetryAsync(async token => {
             using var request = new HttpRequestMessage(HttpMethod.Post,
-                $"/v1/environments/bridge/{environmentId}/work/{workId}/ack");
+                $"/v1/environments/bridge/{environmentId}/work/{workId.Value}/ack");
 
             // 对齐 TS 端: sessionToken 作为 Authorization Bearer header
             if (!string.IsNullOrEmpty(sessionToken)) {
@@ -262,19 +262,19 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// </summary>
     public async Task StopWorkAsync(
         EnvironmentId environmentId,
-        string workId,
+        WorkId workId,
         CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(environmentId);
         ArgumentException.ThrowIfNullOrWhiteSpace(environmentId.Value);
-        ArgumentException.ThrowIfNullOrWhiteSpace(workId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(workId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value) || !BridgeApiErrors.ValidateBridgeId(workId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value) || !BridgeApiErrors.ValidateBridgeId(workId.Value)) {
             throw new ArgumentException("bridgeId and workId must match pattern: ^[a-zA-Z0-9_-]+$");
         }
 
         await _requestExecutor.SendWithOAuthAndNetworkRetryAsync(async token => {
             using var request = new HttpRequestMessage(HttpMethod.Post,
-                $"/v1/environments/bridge/{environmentId}/work/{workId}/stop");
+                $"/v1/environments/bridge/{environmentId}/work/{workId.Value}/stop");
             _requestExecutor.SetAuthHeader(request);
 
             var response = await _httpClient.SendAsync(request, token).ConfigureAwait(false);
@@ -386,20 +386,20 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// </summary>
     public async Task<BridgeHeartbeatResponse?> HeartbeatWorkAsync(
         EnvironmentId environmentId,
-        string workId,
+        WorkId workId,
         string? sessionToken = null,
         CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(environmentId);
         ArgumentException.ThrowIfNullOrWhiteSpace(environmentId.Value);
-        ArgumentException.ThrowIfNullOrWhiteSpace(workId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(workId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value) || !BridgeApiErrors.ValidateBridgeId(workId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value) || !BridgeApiErrors.ValidateBridgeId(workId.Value)) {
             throw new ArgumentException("bridgeId and workId must match pattern: ^[a-zA-Z0-9_-]+$");
         }
 
         try {
             using var request = new HttpRequestMessage(HttpMethod.Post,
-                $"/v1/environments/bridge/{environmentId}/work/{workId}/heartbeat");
+                $"/v1/environments/bridge/{environmentId}/work/{workId.Value}/heartbeat");
 
             // 对齐 TS 端: sessionToken 作为 Authorization Bearer header
             if (!string.IsNullOrEmpty(sessionToken)) {

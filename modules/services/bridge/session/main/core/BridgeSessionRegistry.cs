@@ -70,7 +70,7 @@ internal sealed class BridgeSessionRegistry {
     public IEnumerable<KeyValuePair<SessionId, BridgeSessionState>> GetAllStates() => _sessions;
 
     /// <summary>获取所有工作 ID</summary>
-    public IEnumerable<string> GetAllWorkIds() => _sessions.Values.Select(s => s.WorkId);
+    public IEnumerable<WorkId> GetAllWorkIds() => _sessions.Values.Select(s => s.WorkId);
 
     /// <summary>获取所有有 worktree 的会话 ID</summary>
     public IEnumerable<SessionId> GetAllWorktreeSessionIds()

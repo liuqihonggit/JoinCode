@@ -975,6 +975,47 @@ public sealed class TypedIdJsonContractTests {
         parsed.Should().Be(TraceId.From("trace-y"));
         TraceId.New().Value.Should().HaveLength(32);
     }
+
+    internal sealed record WorkRef {
+        public WorkId WorkId { get; init; } = WorkId.Empty;
+    }
+
+    [Fact]
+    public void WorkId_Serializes_AsBareString() {
+        var dto = new WorkRef { WorkId = WorkId.From("work-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.WorkRef);
+        json.Should().Be("""{"workId":"work-001"}""");
+    }
+
+    [Fact]
+    public void WorkId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"workId":"work_abc"}""", PaneIdTestJsonContext.Default.WorkRef);
+        dto.Should().NotBeNull();
+        dto.WorkId.Should().Be(WorkId.From("work_abc"));
+        var blank = JsonSerializer.Deserialize("""{"workId":" "}""", PaneIdTestJsonContext.Default.WorkRef);
+        blank!.WorkId.Should().Be(WorkId.Empty);
+    }
+
+    [Fact]
+    public void WorkId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"workId":123}""", PaneIdTestJsonContext.Default.WorkRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void WorkId_FromParseTryParse_NormalizesBlank() {
+        WorkId.From(null).Should().Be(WorkId.Empty);
+        WorkId.From(" ").Should().Be(WorkId.Empty);
+        WorkId.Empty.Value.Should().Be("");
+        WorkId.Parse("work-x").ToString().Should().Be("work-x");
+        var parseBlank = () => WorkId.Parse(" ");
+        parseBlank.Should().Throw<ArgumentException>();
+        WorkId.TryParse(null, out _).Should().BeFalse();
+        WorkId.TryParse(" ", out _).Should().BeFalse();
+        WorkId.TryParse("work-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(WorkId.From("work-y"));
+        WorkId.New().Value.Should().HaveLength(32);
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -1002,4 +1043,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.ChunkRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.HookRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.TraceRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.WorkRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

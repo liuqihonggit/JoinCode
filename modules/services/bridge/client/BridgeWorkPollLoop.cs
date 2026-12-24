@@ -31,7 +31,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
     public string? CurrentSessionId => _run.CurrentSessionId;
 
     /// <summary>当前正在处理的工作项标识</summary>
-    public string? CurrentWorkId => _run.CurrentWorkId;
+    public WorkId? CurrentWorkId => _run.CurrentWorkId;
 
     /// <summary>当前活跃的桥传输实例</summary>
     public IReplBridgeTransport? CurrentTransport => _run.CurrentTransport;
@@ -609,7 +609,7 @@ public sealed class BridgeWorkReceivedEventArgs : EventArgs {
     public string? IngressToken { get; }
 
     /// <summary>工作项标识</summary>
-    public string WorkId { get; }
+    public WorkId WorkId { get; }
 
     /// <summary>SDK URL</summary>
     public string? SdkUrl { get; }
@@ -635,7 +635,7 @@ public sealed class BridgeWorkReceivedEventArgs : EventArgs {
     public BridgeWorkReceivedEventArgs(
         SessionId sessionId,
         string? ingressToken,
-        string workId,
+        WorkId workId,
         string? sdkUrl,
         string? apiBaseUrl,
         bool useCcrV2 = false) {

@@ -57,7 +57,7 @@ public sealed class HandleWorkContext : IPipelineContext {
     internal BridgeSessionTracker Tracker { get; set; } = new();
 
     /// <summary>停止工作委托（Work ID, 取消令牌）</summary>
-    internal Func<string, CancellationToken, Task>? StopWorkAsync { get; set; }
+    internal Func<WorkId, CancellationToken, Task>? StopWorkAsync { get; set; }
     /// <summary>清理任务跟踪委托</summary>
     internal Action<Task>? TrackCleanup { get; set; }
     /// <summary>容量唤醒回调</summary>

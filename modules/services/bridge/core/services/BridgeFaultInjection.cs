@@ -157,7 +157,7 @@ public sealed class FaultInjectionBridgeApiClient : IDisposable {
     /// <param name="ct">取消令牌</param>
     /// <returns>心跳响应,失败时返回 null</returns>
     public Task<BridgeHeartbeatResponse?> HeartbeatWorkAsync(
-        EnvironmentId environmentId, string workId, string? sessionToken = null, CancellationToken ct = default) {
+        EnvironmentId environmentId, WorkId workId, string? sessionToken = null, CancellationToken ct = default) {
         CheckFault("heartbeatWork");
         return _inner.HeartbeatWorkAsync(environmentId, workId, sessionToken, ct);
     }
